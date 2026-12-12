@@ -10580,3 +10580,62 @@ msgstr "um número abaixo de zero não tem raiz quadrada"
 
 msgid "Enter copies it"
 msgstr "Enter copia"
+
+msgid "names"
+msgstr "nomes"
+
+
+msgid "show takes icons, names or theme"
+msgstr "show aceita icons, names ou theme"
+
+
+msgid "the bar shows %s already"
+msgstr "a barra já mostra %s"
+
+
+msgid "the bar shows %s"
+msgstr "a barra mostra %s"
+
+
+msgid "home shows %s already"
+msgstr "home já mostra %s"
+
+
+msgid "home shows %s"
+msgstr "home mostra %s"
+
+
+msgid "bar show"
+msgstr "mostrar na barra"
+
+
+msgid "home show"
+msgstr "mostrar em home"
+
+
+msgid "pad show"
+msgstr "mostrar no pad"
+
+
+msgid "the pad shows %s"
+msgstr "o pad mostra %s"
+
+
+msgid "bar: pad show takes icons, names or theme"
+msgstr "bar: pad show aceita icons, names ou theme"
+
+
+msgid "%s: show takes icons, names or theme"
+msgstr "%s: show aceita icons, names ou theme"
+
+
+msgid "pad show takes icons, names or theme"
+msgstr "pad show aceita icons, names ou theme"
+
+
+msgid "the pad shows %s already"
+msgstr "o pad já mostra %s"
+
+
+msgid "the pad shows %s %s %s%s"
+msgstr "o pad mostra %s %s %s%s"

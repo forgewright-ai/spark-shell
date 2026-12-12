@@ -62,7 +62,7 @@ rrggbb; none: WINPAD_LIT's, as on the others), WINPAD_HALF (half the title's siz
 half a space at a button's sides; none: whole spaces), WINPAD_TERM (the
 terminal's app), WINPAD_TITLE and WINPAD_TERM_TITLE (the title format after
 the buttons),
-WINPAD_ALPHA, WINPAD_FONT, WINPAD_VIEW (icons, the default, or titles: a slot a
+WINPAD_ALPHA, WINPAD_FONT, PAD_SHOW (icons, the default, or names: a slot a
 window with its title), WINPAD_BAND (on: a band with its words; off, the
 default), WINPAD_GAP (the pixels off an edge, 8), WINPAD_PLACE, WINPAD_WIDTH,
 WINPAD_SIDE_WIDTH, WINPAD_HEIGHT (the most height, 0: as many rows as needed),
@@ -199,7 +199,7 @@ fn config() -> spark_winpad::app::Config {
             voice_state: env("WINPAD_VOICE_STATE").map(Into::into),
         },
         place: env("WINPAD_PLACE").and_then(|p| Place::parse(&p)).unwrap_or_default(),
-        view: View::parse(env("WINPAD_VIEW").as_deref()),
+        view: View::parse(env("PAD_SHOW").as_deref(), env("WINPAD_VIEW").as_deref()),
         width: num("WINPAD_WIDTH", 0),
         side_width: num("WINPAD_SIDE_WIDTH", 36),
         height: num("WINPAD_HEIGHT", 0),

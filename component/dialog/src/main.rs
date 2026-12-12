@@ -1047,7 +1047,7 @@ fn main() {
         if prefs_at.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
             prefs_at = Some(Instant::now());
             let prefs = spark_dialog::preferences::read();
-            // icons before the apps' names (#230): DIALOG_ICONS on, in a terminal that draws sixel, drawn at the cell's
+            // icons before the apps' names (#230): HOME_SHOW icons, in a terminal that draws sixel, drawn at the cell's
             // size; turned on, or the cell's size changed, the catalog is read again for icons drawn at it
             // a window of the dialog's own draws them larger, and the one of an app's details larger still: asked for
             // at that size, in the screen's pixels, and drawn smaller in a row
@@ -1057,7 +1057,7 @@ fn main() {
                     .map(|(cw, chh)| chh.min(cw * spark_dialog::page::ICON_CELLS as u32))
                     .unwrap_or(0),
             };
-            let icons = !prefs.icons_off && pictures && px >= 8;
+            let icons = !prefs.names && pictures && px >= 8;
             if prefs.spacing != app.apps.spacing {
                 app.apps.spacing = prefs.spacing;
                 dirty = true;

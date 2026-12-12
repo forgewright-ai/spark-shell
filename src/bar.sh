@@ -542,7 +542,7 @@ bar_fact_notifications() {
 bar_facts() {   # -> the line for spark's bar: the look, then a fact a module, in the arrangement's order
     SND=$(snd_tool)
     # read each line: a change in Settings, a move, a pin or a hide shows at the next
-    _bw=''; [ "$(bar_style BAR_GLYPHS signs)" != words ] || _bw=1
+    _bw=''; [ "$(bar_show_now)" != names ] || _bw=1
     family_set "$(bar_style GLYPH_FAMILY stone)"
     bar_signs
     arrange_read
@@ -557,7 +557,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     bar_group() { [ -z "$group" ] || { line="${line:+$line,}${group%\"separator_block_width\":*}\"separator_block_width\":$BAR_GROUP_GAP}"; group=''; }; }   # the last block takes BAR_GROUP_GAP
     SND=$(snd_tool)
     # read each line: a Settings change shows at once
-    _bw=''; [ "$(bar_style BAR_GLYPHS signs)" != words ] || _bw=1
+    _bw=''; [ "$(bar_show_now)" != names ] || _bw=1
     family_set "$(bar_style GLYPH_FAMILY stone)"
     bar_signs
     if [ -n "$_bw" ]; then
@@ -847,6 +847,12 @@ bar_font_follow() {   # BAR_TEXT=auto: the font follows the screen; _bff is the 
     if [ -z "${_bff:-}" ] && [ "$(wm_bar_config "$_bfb" | jq -r '.font // empty' 2>/dev/null)" = "pango:$_bfn" ]; then _bff=$_bfn; return 0; fi   # the first pass: the font sway has
     wm_send "bar $_bfb font pango:$_bfn" >/dev/null 2>&1 && { _bff=$_bfn; layout_refit_soon; } || :
 }
+bar_show_now() {   # -> icons or names, the bar's choice in the config now: BAR_SHOW, else the old BAR_GLYPHS through SHOW_KEYS (words is names)
+    _bsn=$(bar_style BAR_SHOW '' | tr -d "\"'")   # quotes a hand wrote taken off, as config_load reads them
+    if [ -z "$_bsn" ]; then if [ "$(bar_style BAR_GLYPHS '' | tr -d "\"'")" = words ]; then _bsn=names; else _bsn=icons; fi; fi
+    case $_bsn in names) ;; *) _bsn=icons ;; esac
+    printf '%s' "$_bsn"
+}
 bar_style() { _bv=$(sed -n "s/^$1=//p" "$CONFIG" 2>/dev/null | tail -1); printf '%s' "${_bv:-$2}"; }   # bar_style KEY DEFAULT -> the config's value now
 bar_loop_pid() {   # -> the status loop's pid, from its file; false when none runs. The file outlives a crash and a restart of the machine, and by then its pid is another program's: SIGUSR1 would end that program
     [ -s "$BAR_PID" ] || return 1
@@ -954,12 +960,13 @@ bar_size_step() {   # bar_size_step auto|N|bigger|smaller -> the receipt, or exi
     _bts=$(bar_line_font "$(font_spec)"); _bts=${_bts##* }
     if [ "$_btn" = auto ]; then echo "$(tl 'bar size auto, %s now %s it follows the screen' "$_bts" "$PANEL_SEP")"; else echo "$(tl 'bar size %s' "$_btn")"; fi
 }
-bar_labels_step() {   # bar_labels_step on|off -> the receipt; 1 when refused: the bar in its words (BAR_GLYPHS words) or in its icons (signs)
-    case $1 in on) _blw=words ;; off) _blw=signs ;; theme) own_follow BAR_GLYPHS || return 1; bar_redraw; own_said BAR_GLYPHS; return 0 ;; *) echo "$(tl 'labels takes on, off or theme')"; return 1 ;; esac
-    ! config_is BAR_GLYPHS "$_blw" || ! own_is BAR_GLYPHS || { echo "$(tl 'text labels are %s already' "$(tl "$1")")"; return 1; }   # the same value chosen while it followed the theme: made yours (#a5-cascade)
-    own_keep BAR_GLYPHS BAR_GLYPHS "$_blw" || return 1; BAR_GLYPHS=$_blw; export BAR_GLYPHS; bar_redraw   # yours now: a theme leaves it (#a5-cascade)
-    echo "$(tl 'text labels %s' "$(tl "$1")")"
+bar_show_step() {   # bar_show_step icons|names|theme -> the receipt; 1 when refused: the bar's modules by their icons or their names (#a5-cascade)
+    case $1 in icons|names) ;; theme) own_follow BAR_SHOW || return 1; bar_redraw; own_said BAR_SHOW; return 0 ;; *) echo "$(tl 'show takes icons, names or theme')"; return 1 ;; esac
+    ! config_is BAR_SHOW "$1" || ! own_is BAR_SHOW || { echo "$(tl 'the bar shows %s already' "$(tl "$1")")"; return 1; }   # the same value chosen while it followed the theme: made yours
+    own_keep BAR_SHOW BAR_SHOW "$1" || return 1; BAR_SHOW=$1; export BAR_SHOW; bar_redraw   # yours now: a theme leaves it
+    echo "$(tl 'the bar shows %s' "$(tl "$1")")"
 }
+bar_labels_step() { case $1 in on) bar_show_step names ;; off) bar_show_step icons ;; *) bar_show_step "$1" ;; esac; }   # bar labels on|off|theme, before bar show (#a5-cascade): on is names
 bar_motion_step() {   # bar_motion_step on|off -> the receipt; 1 when refused: a number flowing to its new level, or changing at once (BAR_MOTION)
     case $1 in on) _bmw=yes ;; off) _bmw=no ;; *) echo "$(tl 'motion takes on or off')"; return 1 ;; esac
     ! config_is BAR_MOTION "$_bmw" || { echo "$(tl 'bar motion is %s already' "$(tl "$1")")"; return 1; }
@@ -968,7 +975,7 @@ bar_motion_step() {   # bar_motion_step on|off -> the receipt; 1 when refused: a
 }
 bar_onoff_verb() {   # bar_onoff_verb labels|motion [on|off|theme] -- as it is, or set; theme for labels alone
     case $1 in
-        labels) _bov=off; [ "$BAR_GLYPHS" != words ] || _bov=on; _bos=bar_labels_step; _bow='text labels %s' ;;
+        labels) verb_moved 'bar labels' 'bar show'; _bov=off; [ "$BAR_SHOW" != names ] || _bov=on; _bos=bar_labels_step; _bow='text labels %s' ;;
         *) _bov=on; [ "$BAR_MOTION" != no ] || _bov=off; _bos=bar_motion_step; _bow='bar motion %s' ;;
     esac
     case ${2:-} in
@@ -1024,8 +1031,10 @@ bar_move_verb() {   # bar_move_verb WORD... -> 0 where the words are a move's: d
     esac
 }
 cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [auto|N|bigger|smaller] | labels [on|off] | motion [on|off] | tray [on|off] | workspaces [COUNT] | pin [MODULE...] | unpin|hide|show MODULE... | gauge MODULE... [on|off] | move NAME WHERE [OTHER] | settings MODULE | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
-    case ${1:-} in labels) config_mend ;; esac   # labels sets BAR_GLYPHS again: a bad value of it does not stop it
+    case ${1:-} in labels|show) config_mend ;; esac   # labels and show set BAR_SHOW again: a bad value of it does not stop them
     config_load
+    # show icons, names or theme: the bar's one choice (#a5-cascade), no module having such a name; show MODULE goes on below
+    if [ "${1:-}" = show ] && [ $# = 2 ]; then case $2 in icons|names|theme) bar_desktop_here; bar_show_step "$2" || exit 1; return ;; esac; fi
     # pin, unpin, hide, show, gauge and move are verbs before their own words alone: modules' names, a gauge's on or
     # off, a move's place. A sentence that begins with one (show the clock, move the bar down) is words, below
     # shellcheck disable=SC2086   # a gauge's names, split on purpose: each one is the table's own word

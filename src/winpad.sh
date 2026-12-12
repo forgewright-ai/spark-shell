@@ -95,15 +95,15 @@ winpad_run() {   # winpad_run [--keys] -- spark-winpad started in its own sessio
     _pdlog=${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-winpad.log
     mkdir_private "$STATE_DIR"
     (
-        # WINPAD_BAND on|off, WINPAD_BAND_HEX its color; WINPAD_GAP the outer gap; WINPAD_VIEW icons|titles; WINPAD_HEIGHT 0 as many as needed
+        # WINPAD_BAND on|off, WINPAD_BAND_HEX its color; WINPAD_GAP the outer gap; PAD_SHOW icons|names (WINPAD_VIEW before #a5-cascade part b); WINPAD_HEIGHT 0 as many as needed
         SPARK_SHELL=$REPO/spark-shell; winpad_look_vars
         WINPAD_LOOK_FILE=$(winpad_look_file); write_whole "$WINPAD_LOOK_FILE" winpad_look_lines 2>/dev/null || :   # the look of now, for a pad its keeper starts again
         WINPAD_REST=idle   # the idle screen's workspaces (layout_idle): the pad is off a screen that shows one
         WINPAD_PLACE=$WINPAD_PLACE WINPAD_WIDTH=$WINPAD_WIDTH WINPAD_SIDE_WIDTH=$WINPAD_SIDE_WIDTH WINPAD_HEIGHT=${WINPAD_HEIGHT:-0} WINPAD_BAR=$(bar_place)
         WINPAD_BAR_STATE=''; ! sparkbar_draws || WINPAD_BAR_STATE=$(sparkbar_file state)   # where spark's bar draws, its state file says the room it keeps for a pad whose place is the bar; with no such bar that pad stands at the bottom's middle
         WINPAD_VOICE=$(voice_here && echo yes || echo no) WINPAD_VOICE_STATE=$(voice_state)
-        WINPAD_TERM=$TERM_NAME WINPAD_TERM_ALSO=$TERM_APP_PREFIX WINPAD_TITLE=$BAND_TITLE WINPAD_TERM_TITLE=$BAND_TERM_TITLE WINPAD_BAND=${WINPAD_BAND:-off} WINPAD_VIEW=${WINPAD_VIEW:-icons} WINPAD_PINS=$(winpad_pins) WINPAD_GAP=${GAPS_OUTER:-} WINPAD_LOCK=$(winpad_lock) WINPAD_STATE=$(winpad_state) WINPAD_BAR_PID=$BAR_PID
-        export WINPAD_PINS WINPAD_LOOK_FILE WINPAD_DIM WINPAD_BAR_STATE WINPAD_URGENT_LIT WINPAD_CLOSE_INK WINPAD_REST SPARK_SHELL WINPAD_VOICE WINPAD_VOICE_STATE WINPAD_TERM_ALSO WINPAD_FG WINPAD_ACCENT WINPAD_MUTED WINPAD_GROUND WINPAD_CLOSE WINPAD_MIN WINPAD_FILL WINPAD_TERM WINPAD_TITLE WINPAD_TERM_TITLE WINPAD_SURFACE WINPAD_LIT WINPAD_BAND_HEX WINPAD_ALPHA WINPAD_FONT WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_HEIGHT WINPAD_BAR WINPAD_BAND WINPAD_VIEW WINPAD_GAP WINPAD_LOCK WINPAD_STATE WINPAD_BAR_PID
+        WINPAD_TERM=$TERM_NAME WINPAD_TERM_ALSO=$TERM_APP_PREFIX WINPAD_TITLE=$BAND_TITLE WINPAD_TERM_TITLE=$BAND_TERM_TITLE WINPAD_BAND=${WINPAD_BAND:-off} PAD_SHOW=${PAD_SHOW:-icons} WINPAD_PINS=$(winpad_pins) WINPAD_GAP=${GAPS_OUTER:-} WINPAD_LOCK=$(winpad_lock) WINPAD_STATE=$(winpad_state) WINPAD_BAR_PID=$BAR_PID
+        export WINPAD_PINS WINPAD_LOOK_FILE WINPAD_DIM WINPAD_BAR_STATE WINPAD_URGENT_LIT WINPAD_CLOSE_INK WINPAD_REST SPARK_SHELL WINPAD_VOICE WINPAD_VOICE_STATE WINPAD_TERM_ALSO WINPAD_FG WINPAD_ACCENT WINPAD_MUTED WINPAD_GROUND WINPAD_CLOSE WINPAD_MIN WINPAD_FILL WINPAD_TERM WINPAD_TITLE WINPAD_TERM_TITLE WINPAD_SURFACE WINPAD_LIT WINPAD_BAND_HEX WINPAD_ALPHA WINPAD_FONT WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_HEIGHT WINPAD_BAR WINPAD_BAND PAD_SHOW WINPAD_GAP WINPAD_LOCK WINPAD_STATE WINPAD_BAR_PID
         apart sh -c "$WINPAD_KEEP" "$_pdc" "$@" </dev/null >/dev/null 2>"$_pdlog" &
     )
 }
@@ -249,7 +249,14 @@ winpad_pin() {   # winpad_pin pin|unpin ID -- the setting changed, with its rece
 }
 winpad_kept() { [ "$WINPAD_PLACE" != bar ] || ! sparkbar_draws || printf '; kept for a place off the bar'; }   # what a band or a view is while the pad is on the bar, which shows neither
 winpad_band_words() { if [ "$1" = on ]; then echo "$(tl 'its band says pad and how many wait')"; else echo "$(tl 'no band, its grip and its icons alone')"; fi; }   # winpad_band_words on|off -> what the pad shows, in words
-winpad_view_words() { if [ "$1" = titles ]; then echo "$(tl 'a slot a window, its icon, its app and its title')"; else echo "$(tl 'one icon a window, its title beside it on hover')"; fi; }   # winpad_view_words icons|titles -> how the pad shows its windows, in words
+pad_show_step() {   # pad_show_step icons|names|theme -> the receipt; 1 when refused: the pad's windows by their apps' icons, or their names (#a5-cascade)
+    case $1 in icons|names) ;; theme) own_follow PAD_SHOW || return 1; winpad_again; own_said PAD_SHOW; return 0 ;; *) echo "$(tl 'pad show takes icons, names or theme')"; return 1 ;; esac
+    ! config_is PAD_SHOW "$1" || ! own_is PAD_SHOW || { echo "$(tl 'the pad shows %s already' "$(tl "$1")")"; return 1; }   # the same value chosen while it followed the theme: made yours
+    own_keep PAD_SHOW PAD_SHOW "$1" || return 1; PAD_SHOW=$1; export PAD_SHOW   # yours now: a theme leaves it
+    winpad_again   # drawn again that way
+    echo "$(tl 'the pad shows %s %s %s%s' "$(tl "$1")" "$PANEL_SEP" "$(winpad_view_words "$1")" "$(winpad_kept)")"
+}
+winpad_view_words() { if [ "$1" = names ]; then echo "$(tl 'a slot a window, its icon, its app and its title')"; else echo "$(tl 'one icon a window, its title beside it on hover')"; fi; }   # winpad_view_words icons|titles -> how the pad shows its windows, in words
 layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band [on|off]|view [icons|titles]|pin ID|unpin ID|start|again] -- the pad
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own Dock')"
     case ${1:-} in
@@ -278,18 +285,14 @@ layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band 
             config_set WINPAD_BAND "$2" >/dev/null; WINPAD_BAND=$2; export WINPAD_BAND
             winpad_again   # drawn again, with the band or without it
             echo "$(tl 'pad band %s %s %s%s' "$2" "$PANEL_SEP" "$(winpad_band_words "$2")" "$(winpad_kept)")"; return ;;
-        view) [ "$#" -le 2 ] || refuse "$(tl 'pad view takes icons or titles')"   # WINPAD_VIEW
-            case ${2:-} in
-                '') echo "$(tl 'pad view %s %s %s%s' "$WINPAD_VIEW" "$PANEL_SEP" "$(winpad_view_words "$WINPAD_VIEW")" "$(winpad_kept)")"; return ;;
-                icons|titles) ;;
-                *) refuse "$(tl 'pad view takes icons or titles')" ;;
-            esac
-            [ "$2" != "$WINPAD_VIEW" ] || refuse "$(tl "the pad's view is %s already" "$2")"
-            config_set WINPAD_VIEW "$2" >/dev/null; WINPAD_VIEW=$2; export WINPAD_VIEW
-            winpad_again   # drawn again in that view
-            echo "$(tl 'pad view %s %s %s%s' "$2" "$PANEL_SEP" "$(winpad_view_words "$2")" "$(winpad_kept)")"; return ;;
+        show) [ "$#" -le 2 ] || refuse "$(tl 'pad show takes icons, names or theme')"   # PAD_SHOW (#a5-cascade)
+            [ -n "${2:-}" ] || { echo "$(tl 'the pad shows %s %s %s%s' "$(tl "$PAD_SHOW")" "$PANEL_SEP" "$(winpad_view_words "$PAD_SHOW")" "$(winpad_kept)")"; return; }
+            pad_show_step "$2" || exit 1; return ;;
+        view) verb_moved 'desktop pad view' 'desktop pad show'; [ "$#" -le 2 ] || refuse "$(tl 'pad view takes icons or titles')"   # before pad show: titles is names
+            case ${2:-} in '') layout_pad show ;; icons) layout_pad show icons ;; titles) layout_pad show names ;; *) refuse "$(tl 'pad view takes icons or titles')" ;; esac
+            return ;;
         ''|keys|toggle|start|again) ;;
-        *) refuse "pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or view icons|titles" ;;
+        *) refuse "pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme" ;;
     esac
     [ "${1:-}" != again ] || { winpad_again; return 0; }
     wm_up || { [ "${1:-}" != start ] || return 0; refuse "$(tl "the pad is the desktop's: run it inside it")"; }

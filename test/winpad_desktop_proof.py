@@ -179,7 +179,7 @@ def pad_binary():
 
 def shim(root, binary):
     """spark-winpad as spark-shell starts it, read on the way: a script named spark-winpad writes the environment
-    spark-shell hands the pad (its colors, WINPAD_GAP, WINPAD_BAND, WINPAD_VIEW, WINPAD_HEIGHT) and points the pad's
+    spark-shell hands the pad (its colors, WINPAD_GAP, WINPAD_BAND, PAD_SHOW, WINPAD_HEIGHT) and points the pad's
     SPARK_SHELL at a second one, which writes each call the pad makes and runs spark-shell with it. The apps
     adapter and the assets stay beside it, for the icons."""
     folder = root / "shim"
@@ -397,7 +397,7 @@ def round_in(palette, binary, evidence):
            "XCURSOR_PATH": str(root / ".local/share/icons"), "XCURSOR_THEME": "proof-blank", "XCURSOR_SIZE": "24"}
     # SPARK_SHELL_BAR too: this is the pad with sway's own bar, where a pad whose place is the bar (the default)
     # stands at the bottom's middle; a spark-bar named here would have spark-shell take the bar for spark's
-    for name in ("SWAYSOCK", "I3SOCK", "WAYLAND_DISPLAY", "DISPLAY", "WINPAD_BAND", "WINPAD_GAP", "WINPAD_VIEW", "WINPAD_HEIGHT",
+    for name in ("SWAYSOCK", "I3SOCK", "WAYLAND_DISPLAY", "DISPLAY", "WINPAD_BAND", "WINPAD_GAP", "PAD_SHOW", "WINPAD_VIEW", "WINPAD_HEIGHT",
                  "SPARK_SHELL_BAR"):
         env.pop(name, None)
     # a real swaybar on top, its line spark-shell's own, so the bar's block is the one people see
@@ -608,8 +608,8 @@ def round_in(palette, binary, evidence):
         gap = int(given.get("WINPAD_GAP") or 8)
         ok(given.get("WINPAD_BAND") in (None, "off") and gap == GAP, "spark-shell hands the pad the band off and the outer gap as its margin",
            {k: given.get(k) for k in ("WINPAD_BAND", "WINPAD_GAP")})
-        ok(given.get("WINPAD_VIEW") in (None, "icons") and given.get("WINPAD_HEIGHT") in (None, "0"),
-           "and the icons view, as many rows as needed, by default", {k: given.get(k) for k in ("WINPAD_VIEW", "WINPAD_HEIGHT")})
+        ok(given.get("PAD_SHOW") in (None, "icons") and given.get("WINPAD_HEIGHT") in (None, "0"),
+           "and the icons view, as many rows as needed, by default", {k: given.get(k) for k in ("PAD_SHOW", "WINPAD_HEIGHT")})
         m = lengths(given.get("WINPAD_FONT", ""))
         SLOT, CELL, BAND, TOOL, CTL, LEAD = m["slot"], m["cell"], m["band"], m["tool"], m["ctl"], m["lead"]   # at 16 px: 228, 40, 24, 36, 24, 20
         ROW = TOOL                             # a row of icons is as high as one cell: the grip's room is at its left
@@ -1092,8 +1092,8 @@ def round_in(palette, binary, evidence):
 
         # 16. the titled view: a slot a window, its words as the dialog's, the edge and the grip as on the icons
         shell("desktop", "pad", "band", "off")
-        said = shell("desktop", "pad", "view", "titles")
-        wait_for(lambda: handed_env().get("WINPAD_VIEW") == "titles" and pad_pid(), "the pad again in the titled view (%s)" % said)
+        said = shell("desktop", "pad", "show", "names")
+        wait_for(lambda: handed_env().get("PAD_SHOW") == "names" and pad_pid(), "the pad again in the titled view, by the apps' names (%s)" % said)
         minimize(a)
         titled = CELL                    # a titled row: as high as a slot, the grip's room at its left
         settle(lambda: bottom() == edge - gap - titled - GAP)
@@ -1341,8 +1341,8 @@ def round_in(palette, binary, evidence):
         ok("count 1\n" in said and on_pad(dialog.pid),
            "home minimized waits in sway's scratchpad and not on the pad: of it and a window named spark, the pad holds one", said)
         capture("dialog-off-pad")
-        said = shell("desktop", "pad", "view", "icons")
-        wait_for(lambda: handed_env().get("WINPAD_VIEW") in (None, "icons") and pad_pid(), "the pad in the icons view (%s)" % said)
+        said = shell("desktop", "pad", "show", "icons")
+        wait_for(lambda: handed_env().get("PAD_SHOW") in (None, "icons") and pad_pid(), "the pad in the icons view (%s)" % said)
         # the keeper (v0.143): a winpad that ends by itself is started again; one stopped on purpose stays stopped
         was = pad_pid()
         os.kill(was, signal.SIGKILL)

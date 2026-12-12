@@ -14,8 +14,9 @@ pub enum Spacing {
 pub struct Preferences {
     pub twelve: bool,
     pub monday: bool,
-    /// DIALOG_ICONS=off: the apps listed without their icons (#230). On when the line is absent.
-    pub icons_off: bool,
+    /// HOME_SHOW=names: the apps listed by their names alone, no icons (#230, #a5-cascade). Icons when the line is
+    /// absent. A config from before names it DIALOG_ICONS (off is names), read when HOME_SHOW is not there.
+    pub names: bool,
     pub spacing: Spacing,
     /// Home's switches (v0.193): DIALOG_ATTACH=no, DIALOG_MODEL=no and DIALOG_SEMANTIC=no turn off the composer's
     /// plus, its model and the search by meaning while the dialog runs. On when the line is absent.
@@ -39,6 +40,8 @@ fn attach_types(v: &str) -> Option<Vec<String>> {
 impl Preferences {
     pub fn parse(text: &str) -> Self {
         let mut p = Self::default();
+        // the one choice by its new name, else its old one (spark-shell on writes the new one once): the new wins
+        let (mut show, mut old): (Option<bool>, Option<bool>) = (None, None);
         for line in text.lines() {
             // a value as config_load reads it: quotes around it taken off, so DIALOG_ATTACH="no" is no as well
             let line = match line.trim().split_once('=') {
@@ -50,8 +53,10 @@ impl Preferences {
                 "CLOCK_FORMAT=24" => p.twelve = false,
                 "WEEK_START=monday" => p.monday = true,
                 "WEEK_START=sunday" => p.monday = false,
-                "DIALOG_ICONS=off" => p.icons_off = true,
-                "DIALOG_ICONS=on" => p.icons_off = false,
+                "HOME_SHOW=names" => show = Some(true),
+                "HOME_SHOW=icons" => show = Some(false),
+                "DIALOG_ICONS=off" => old = Some(true),
+                "DIALOG_ICONS=on" => old = Some(false),
                 "DIALOG_SPACING=none" => p.spacing = Spacing::None,
                 "DIALOG_SPACING=groups" => p.spacing = Spacing::Groups,
                 "DIALOG_SPACING=rows" => p.spacing = Spacing::Rows,
@@ -68,6 +73,7 @@ impl Preferences {
                 }
             }
         }
+        p.names = show.or(old).unwrap_or(false);
         p
     }
 }
@@ -101,11 +107,11 @@ mod tests {
         assert!(!p.twelve);
         assert!(p.monday);
         assert!(!Preferences::parse("CLOCK_FORMAT=$(echo 12)\nWEEK_START=other").twelve);
-        // icons are on unless the config says off (#230)
-        assert!(!Preferences::parse("").icons_off);
-        assert!(Preferences::parse("DIALOG_ICONS=off\n").icons_off);
-        assert!(!Preferences::parse("DIALOG_ICONS=off\nDIALOG_ICONS=on\n").icons_off);
-        assert!(!Preferences::parse("DIALOG_ICONS=no\n").icons_off);
+        // icons unless the config says names (#230, #a5-cascade)
+        assert!(!Preferences::parse("").names);
+        assert!(Preferences::parse("HOME_SHOW=names\n").names);
+        assert!(!Preferences::parse("HOME_SHOW=names\nHOME_SHOW=icons\n").names);
+        assert!(!Preferences::parse("HOME_SHOW=no\n").names);
         // the room around the apps: groups unless the config says none or rows
         assert_eq!(Preferences::parse("").spacing, Spacing::Groups);
         assert_eq!(Preferences::parse("DIALOG_SPACING=rows\n").spacing, Spacing::Rows);
@@ -122,7 +128,24 @@ mod tests {
         assert_eq!(Preferences::parse("DIALOG_SPACING=lots\n").spacing, Spacing::Groups);
         // a value in quotes, as a hand may write it and config_load reads it (v0.193; v0.192 read it so)
         let p = Preferences::parse("DIALOG_ATTACH=\"no\"\nDIALOG_MODEL='no'\nDIALOG_SEMANTIC=\"no\"\nDIALOG_ICONS=\"off\"\n");
-        assert!(p.attach_off && p.model_off && p.semantic_off && p.icons_off);
+        assert!(p.attach_off && p.model_off && p.semantic_off && p.names);
         assert_eq!(Preferences::parse("DIALOG_SPACING=\"rows\"\n").spacing, Spacing::Rows);
+    }
+
+    /// #a5-cascade part b, red's ask: the new key alone, the old key alone (quoted too), and both with the new one
+    /// winning wherever it stands, so a dialog started before spark-shell on wrote the new key draws what the person chose.
+    #[test]
+    fn home_show_reads_the_new_key_else_the_old_one() {
+        assert!(Preferences::parse("HOME_SHOW=names\n").names, "the new key alone");
+        assert!(Preferences::parse("DIALOG_ICONS=off\n").names, "the old key alone: off is names");
+        assert!(Preferences::parse("DIALOG_ICONS=\"off\"\n").names, "the old key quoted");
+        assert!(Preferences::parse("DIALOG_ICONS='off'\n").names, "the old key in single quotes");
+        assert!(!Preferences::parse("DIALOG_ICONS=on\n").names);
+        assert!(!Preferences::parse("HOME_SHOW=icons\nDIALOG_ICONS=off\n").names, "both: the new one wins");
+        assert!(
+            !Preferences::parse("DIALOG_ICONS=off\nHOME_SHOW=icons\n").names,
+            "both, the old one first: the new one wins"
+        );
+        assert!(Preferences::parse("DIALOG_ICONS=on\nHOME_SHOW=\"names\"\n").names, "the new one quoted wins");
     }
 }

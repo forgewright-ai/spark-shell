@@ -1469,8 +1469,8 @@ else
         && ok "on --dry-run: the pad's settings it would rename are said, the config as it was (v0.143)" || bad "config renames dry" "$out"
     out=$(padon || :)
     printf '%s\n' "$out" | grep -q '^ok     config       3 settings of the pad are WINPAD_ now' && grep -qx 'WINPAD_PLACE=left center' "$_pc" && grep -qx 'WINPAD_SIDE_WIDTH=72' "$_pc" \
-        && [ "$(grep -c '^WINPAD_VIEW=' "$_pc")" = 1 ] && grep -qx 'WINPAD_VIEW=icons' "$_pc" && ! grep -q '^PAD_' "$_pc" \
-        && ok "on: the pad's settings named PAD_ are written under their WINPAD_ names, once; one held under both keeps its new line (v0.143)" || bad "config renames" "$out | $(grep 'PAD_' "$_pc")"
+        && [ "$(grep -c '^PAD_SHOW=' "$_pc")" = 1 ] && grep -qx 'PAD_SHOW=icons' "$_pc" && ! grep -q '^WINPAD_VIEW=' "$_pc" && ! grep -qE '^PAD_(PLACE|WIDTH|SIDE_WIDTH|HEIGHT|VIEW|BAND)=' "$_pc" \
+        && ok "on: the pad's settings named PAD_ are written under their WINPAD_ names, once; one held under both keeps its new line (v0.143); its view then PAD_SHOW (#a5-cascade)" || bad "config renames" "$out | $(grep 'PAD_' "$_pc")"
     out=$(padon || :)
     ! printf '%s\n' "$out" | grep -q ' config .*WINPAD_' && ok "on again: no setting is left to rename" || bad "config renames twice" "$out"
     # the renaming holds the config's lock as any change does (#31): paused before its move (SPARK_SHELL_CONFIG_HOLD,
@@ -1483,7 +1483,8 @@ else
     _cri=0; until [ -e "$H/hold-s.waits" ] || [ -e "$H/hold-s.here" ] || [ "$_cri" -ge 100 ]; do sleep 0.05; _cri=$((_cri + 1)); done
     _crw=no; [ ! -e "$H/hold-s.waits" ] || _crw=waits
     : > "$H/hold-r.go"; wait "$_crq" || :; wait "$_crp" || :
-    printf '%s\n' "$_crh" | grep -qx 'WINPAD_HEIGHT=40' && ! printf '%s\n' "$_crh" | grep -q '^PAD_' && [ "$_crw" = waits ] && grep -qx 'WINPAD_HEIGHT=40' "$_pc" && ! grep -q '^PAD_' "$_pc" && grep -qx 'WEEK_START=monday' "$_pc" && [ ! -e "$_pc.lock" ] \
+    _cro='^PAD_(PLACE|WIDTH|SIDE_WIDTH|HEIGHT|VIEW|BAND)='   # v0.142's names; PAD_SHOW is today's (#a5-cascade)
+    printf '%s\n' "$_crh" | grep -qx 'WINPAD_HEIGHT=40' && ! printf '%s\n' "$_crh" | grep -qE "$_cro" && [ "$_crw" = waits ] && grep -qx 'WINPAD_HEIGHT=40' "$_pc" && ! grep -qE "$_cro" "$_pc" && grep -qx 'WEEK_START=monday' "$_pc" && [ ! -e "$_pc.lock" ] \
         && ok "on: the renaming holds the config's lock: a change started while it is paused before its move waits, and both stay (#31)" || bad "config renames lock" "$_crw | $_crh | $(cat "$_pc" "$H/hold-r.out" "$H/hold-s.out" 2>&1)"
     cp "$H/cfg.renames" "$_pc"
     # the voice row (v0.144): VOICE=no leaves it out; your own engine is taken as it is; the check says the same
@@ -4859,7 +4860,7 @@ mkdir -p "$H/padbin" "$H/run"
 cat > "$H/padbin/spark-winpad" <<'WINPAD_STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$HOME/pad.log"
-env | grep -E '^(SPARK_SHELL|WINPAD_[A-Z_]+)=' | sort > "$HOME/winpad.env"
+env | grep -E '^(SPARK_SHELL|WINPAD_[A-Z_]+|PAD_SHOW)=' | sort > "$HOME/winpad.env"
 trap 'echo usr1 >> "$HOME/pad.sig"' USR1
 trap 'echo hup >> "$HOME/pad.sig"' HUP
 trap 'echo usr2 >> "$HOME/pad.sig"; if grep -qx "hidden 1" "$WINPAD_STATE"; then printf "hidden 0\n" > "$WINPAD_STATE"; else printf "hidden 1\n" > "$WINPAD_STATE"; fi' USR2
@@ -4893,7 +4894,7 @@ _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAR=top' && printf '%s\n' "$_pe" | grep -qx "WINPAD_LOCK=$H/run/spark-shell-winpad.pid" && printf '%s\n' "$_pe" | grep -qx "WINPAD_STATE=$H/run/spark-shell-winpad.state" \
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_ACCENT=ff5555' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_FG=aaaaaa' && [ "$(printf '%s\n' "$_pe" | grep -cE '^WINPAD_(SURFACE|LIT|BAND_HEX|MUTED)=[0-9a-f]{6}$')" = 4 ] \
     && [ "$(printf '%s\n' "$_pe" | grep -cE '^WINPAD_(URGENT_LIT|CLOSE_INK)=[0-9a-f]{6}$')" = 2 ] && printf '%s\n' "$_pe" | grep -qx 'WINPAD_REST=idle' \
-    && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAND=off' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_GAP=8' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_VIEW=icons' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=0' \
+    && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAND=off' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_GAP=8' && printf '%s\n' "$_pe" | grep -qx 'PAD_SHOW=icons' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=0' \
     && printf '%s\n' "$_pe" | grep -qE '^WINPAD_FONT=.+ [0-9]+(px)?$' && printf '%s\n' "$_pe" | grep -qE '^WINPAD_ALPHA=[0-9.]+$' && printf '%s\n' "$_pe" | grep -q '^WINPAD_BAR_PID=' \
     && ok "desktop pad keys (Super+minus): no pad running, spark-winpad starts with --keys, the look, the place, the bar's place and its files in its environment (v0.133); the band's setting, its color apart, and the outer gap as its margin (#265, #266); the view, icons by default, and the height, 0 by default (#269)" || bad "pad keys start" "rc=$rc $out $(cat "$HOME/pad.log" 2>&1) | $_pe"
 # the pad on the bar is a piece of it, at a bar size of yours; at an edge of its own, the titles' size; with none, FONT's (the titles are sway's text)
@@ -4980,7 +4981,7 @@ cp "$H/cfg.pad" "$cfg"
 # the pad's settings as a config from v0.142 or before names them: read as they are until on writes the new names (v0.143)
 pad_down; printf 'PAD_PLACE=left center\nPAD_SIDE_WIDTH=72\nPAD_VIEW=titles\n' >> "$cfg"; pad_tree; padr keys; pad_up
 _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
-printf '%s\n' "$_pe" | grep -qx 'WINPAD_PLACE=left center' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_SIDE_WIDTH=72' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_VIEW=titles' \
+printf '%s\n' "$_pe" | grep -qx 'WINPAD_PLACE=left center' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_SIDE_WIDTH=72' && printf '%s\n' "$_pe" | grep -qx 'PAD_SHOW=names' \
     && ok "config: the pad's settings under their names through v0.142 (PAD_PLACE, PAD_SIDE_WIDTH, PAD_VIEW) are read as they are (v0.143)" || bad "pad old names" "rc=$rc $out $_pe"
 pad_down; cp "$H/cfg.pad" "$cfg"
 # the pad's band (#266): off by default, a switch of its own in the config; a running pad starts again to take it
@@ -5025,9 +5026,9 @@ GONE_STUB
 fi
 # on the bar the pad shows neither its band nor a view: the receipt says they are kept
 printf 'WINPAD_PLACE=bar\n' >> "$cfg"; mkdir -p "$H/barhere"; printf '#!/bin/sh\n' > "$H/barhere/spark-bar"; chmod +x "$H/barhere/spark-bar"
-_pk1=$(SPARK_SHELL_BAR=$H/barhere/spark-bar XDG_RUNTIME_DIR=$H/run SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" desktop pad view 2>&1); _pk2=$(SPARK_SHELL_BAR=$H/barhere/spark-bar XDG_RUNTIME_DIR=$H/run SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" desktop pad band on 2>&1)
-[ "$_pk1" = "pad view icons $dot one icon a window, its title beside it on hover; kept for a place off the bar" ] && [ "$_pk2" = "pad band on $dot its band says pad and how many wait; kept for a place off the bar" ] \
-    && ok "desktop pad band, view: with the pad on spark's bar, which shows neither, the receipt says they are kept" || bad "pad kept" "$_pk1 | $_pk2"
+_pk1=$(SPARK_SHELL_BAR=$H/barhere/spark-bar XDG_RUNTIME_DIR=$H/run SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" desktop pad show 2>&1); _pk2=$(SPARK_SHELL_BAR=$H/barhere/spark-bar XDG_RUNTIME_DIR=$H/run SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" desktop pad band on 2>&1)
+[ "$_pk1" = "the pad shows icons $dot one icon a window, its title beside it on hover; kept for a place off the bar" ] && [ "$_pk2" = "pad band on $dot its band says pad and how many wait; kept for a place off the bar" ] \
+    && ok "desktop pad band, show: with the pad on spark's bar, which shows neither, the receipt says they are kept" || bad "pad kept" "$_pk1 | $_pk2"
 cp "$H/cfg.pad" "$cfg"
 # the config is replaced in one step (v0.152): written beside it and moved onto it, so whoever reads it meets the old file or
 # the new one. cp emptied it first, and a bar started in that moment came back on the defaults. Its mode stays, nothing is
@@ -5043,19 +5044,23 @@ printf 'WINPAD_BAND=maybe\n' >> "$cfg"; padr band
 sed -i.bak '/^WINPAD_BAND=/d' "$cfg"; rm -f "$cfg.bak"
 rm -f "$HOME/win.log"; rc=0; out=$(WINPAD_BAND=c3d0ee XDG_RUNTIME_DIR=$H/run SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" desktop pad band 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ "$out" = "pad band off $dot no band, its grip and its icons alone" ] && ok "config: a band's color a pad of v0.134 hands down as WINPAD_BAND, in no config file, leaves the default (#266)" || bad "pad band old pad env" "rc=$rc $out"
-# the pad's view (#269): icons by default, titles a switch of its own in the config; a running pad starts again to take it
-padr view
-[ "$rc" = 0 ] && [ "$out" = "pad view icons $dot one icon a window, its title beside it on hover" ] && ! grep -q '^WINPAD_VIEW=' "$cfg" && ok "desktop pad view: icons by default, said in one line, nothing written (#269)" || bad "pad view bare" "rc=$rc $out"
-padr view titles
-[ "$rc" = 0 ] && [ "$out" = "pad view titles $dot a slot a window, its icon, its app and its title" ] && grep -qx 'WINPAD_VIEW=titles' "$cfg" && ok "desktop pad view titles: in the config, with its receipt (#269)" || bad "pad view titles" "rc=$rc $out $(grep WINPAD_ "$cfg")"
-padr view
-[ "$rc" = 0 ] && [ "$out" = "pad view titles $dot a slot a window, its icon, its app and its title" ] && ok "desktop pad view: the view the config holds, said in one line (#269)" || bad "pad view bare titles" "rc=$rc $out"
-padr view titles
-[ "$rc" = 1 ] && [ "$out" = "spark-shell desktop: the pad's view is titles already" ] && ok "desktop pad view titles: titles already, refused in one line (#269)" || bad "pad view again" "rc=$rc $out"
-padr view grid
-_pv1=$rc$out; padr view icons titles
-[ "$_pv1" = '1spark-shell desktop: pad view takes icons or titles' ] && [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad view takes icons or titles' ] && grep -qx 'WINPAD_VIEW=titles' "$cfg" \
-    && ok "desktop pad view: another word, or two, refused in one line, the config as it was (#269)" || bad "pad view word" "$_pv1 | rc=$rc $out"
+# the pad's show (#269, #a5-cascade): icons by default, names a choice of its own in the config; a running pad starts again to take it
+padr show
+[ "$rc" = 0 ] && [ "$out" = "the pad shows icons $dot one icon a window, its title beside it on hover" ] && ! grep -q '^PAD_SHOW=' "$cfg" && ok "desktop pad show: icons by default, said in one line, nothing written (#269)" || bad "pad show bare" "rc=$rc $out"
+padr show names
+[ "$rc" = 0 ] && [ "$out" = "the pad shows names $dot a slot a window, its icon, its app and its title" ] && grep -qx 'PAD_SHOW=names' "$cfg" && ok "desktop pad show names: in the config, with its receipt (#269)" || bad "pad show names" "rc=$rc $out $(grep PAD_ "$cfg")"
+padr show
+[ "$rc" = 0 ] && [ "$out" = "the pad shows names $dot a slot a window, its icon, its app and its title" ] && ok "desktop pad show: the choice the config holds, said in one line (#269)" || bad "pad show bare names" "rc=$rc $out"
+padr show names
+[ "$rc" = 1 ] && [ "$out" = "the pad shows names already" ] && ok "desktop pad show names: names already, refused in one line (#269)" || bad "pad show again" "rc=$rc $out"
+padr show grid
+_pv1=$rc$out; padr show icons names
+[ "$_pv1" = '1pad show takes icons, names or theme' ] && [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad show takes icons, names or theme' ] && grep -qx 'PAD_SHOW=names' "$cfg" \
+    && ok "desktop pad show: another word, or two, refused in one line, the config as it was (#269)" || bad "pad show word" "$_pv1 | rc=$rc $out"
+padr view icons
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q 'desktop pad view is spark-shell desktop pad show now' && grep -qx 'PAD_SHOW=icons' "$cfg" \
+    && ok "desktop pad view, the old verb, kept one release: it says where it moved and sets PAD_SHOW (#a5-cascade)" || bad "pad view moved" "rc=$rc $out"
+padr show names >/dev/null
 # pins (#a4-pad-arrange): ids from anyone, read as data; a verb with a receipt writes them, and nothing else is written
 _pp=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="firefox ../x --help /usr/bin/x org.gnome.Nautilus firefox a\$b .hidden $(seq -f 'app%g' 1 30 | tr '\n' ' ')"; winpad_pins)
 _pp1=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="../x firefox"; winpad_pins)   # the last id, with no space after it, counts too
@@ -5095,14 +5100,14 @@ _pkh=$(awk -F '\t' '$1 ~ /"windows$/ && $3 ~ /desktop-window-up/ && NF == 3 { pr
     && ok "Super+Ctrl+arrow: the README, the template and Help say one line, naming no edge (#a4-pad-up)" || bad "window keys line" "$_pkr | $_pkt | $_pkh"
 padr place 'bottom center' 0 36 76
 pad_tree; padr keys; pad_up
-_pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'WINPAD_VIEW=titles' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
+_pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'PAD_SHOW=names' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
 _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
-padr view icons
+padr show icons
 _pi=0; while [ "$_pi" -lt 40 ] && [ "$(grep -c '' "$HOME/pad.log" 2>/dev/null)" -lt 2 ]; do sleep 0.1; _pi=$((_pi + 1)); done
-_pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'WINPAD_VIEW=icons' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
-[ "$rc" = 0 ] && [ "$out" = "pad view icons $dot one icon a window, its title beside it on hover" ] && grep -qx 'WINPAD_VIEW=icons' "$cfg" && printf '%s\n' "$_pe" | grep -qx 'WINPAD_VIEW=titles' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=76' \
-    && [ "$(grep -c '' "$HOME/pad.log")" = 2 ] && grep -qx 'WINPAD_VIEW=icons' "$HOME/winpad.env" && grep -qx 'WINPAD_HEIGHT=76' "$HOME/winpad.env" && grep -qx 'WINPAD_BAND=off' "$HOME/winpad.env" && grep -qE '^WINPAD_BAND_HEX=[0-9a-f]{6}$' "$HOME/winpad.env" && grep -qx 'WINPAD_GAP=8' "$HOME/winpad.env" \
-    && ok "desktop pad view icons: a running pad in titles, its height in its environment, starts again in icons, the band and the gap as they were (#269)" || bad "pad view again pad" "rc=$rc $out $(cat "$HOME/pad.log" "$HOME/winpad.env" 2>&1) | $_pe"
+_pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'PAD_SHOW=icons' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
+[ "$rc" = 0 ] && [ "$out" = "the pad shows icons $dot one icon a window, its title beside it on hover" ] && grep -qx 'PAD_SHOW=icons' "$cfg" && printf '%s\n' "$_pe" | grep -qx 'PAD_SHOW=names' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=76' \
+    && [ "$(grep -c '' "$HOME/pad.log")" = 2 ] && grep -qx 'PAD_SHOW=icons' "$HOME/winpad.env" && grep -qx 'WINPAD_HEIGHT=76' "$HOME/winpad.env" && grep -qx 'WINPAD_BAND=off' "$HOME/winpad.env" && grep -qE '^WINPAD_BAND_HEX=[0-9a-f]{6}$' "$HOME/winpad.env" && grep -qx 'WINPAD_GAP=8' "$HOME/winpad.env" \
+    && ok "desktop pad show icons: a running pad in names, its height in its environment, starts again in icons, the band and the gap as they were (#269)" || bad "pad show again pad" "rc=$rc $out $(cat "$HOME/pad.log" "$HOME/winpad.env" 2>&1) | $_pe"
 if [ "$(uname -s)" != Darwin ]; then
     # a new look is worn by the running pad in place (v0.171): its look file written, then SIGHUP, none started again,
     # so it never blinks out. This block's config and palette are put back after
@@ -5128,12 +5133,14 @@ if [ "$(uname -s)" != Darwin ]; then
     cp "$H/cfg.relook" "$cfg"; cp "$H/theme.relook" "$HOME/.config/spark/theme.env"
 fi
 pad_down
-for _pk in WINPAD_VIEW=grid WINPAD_VIEW=Icons 'WINPAD_VIEW=icons titles'; do
-    printf '%s\n' "$_pk" >> "$cfg"; padr view
-    [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "${_pk} in " && printf '%s\n' "$out" | grep -q ': icons or titles$' || bad "pad view config $_pk" "rc=$rc $out"
-    sed -i.bak '$d' "$cfg"; rm -f "$cfg.bak"
+for _pk in PAD_SHOW=grid PAD_SHOW=Icons 'PAD_SHOW=icons names'; do
+    printf '%s\n' "$_pk" >> "$cfg"; padr
+    [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "${_pk} in " && printf '%s\n' "$out" | grep -q ': icons or names$' || bad "pad show config $_pk" "rc=$rc $out"
+    padr show icons
+    [ "$rc" = 0 ] && grep -qx 'PAD_SHOW=icons' "$cfg" && ! grep -qF "$_pk" "$cfg" || bad "pad show mends $_pk" "rc=$rc $out"
+    sed -i.bak '/^PAD_SHOW=/d' "$cfg"; rm -f "$cfg.bak"
 done
-ok "config: WINPAD_VIEW other than icons or titles refused in one line (#269)"
+ok "config: PAD_SHOW other than icons or names refused in one line, and pad show, which sets it again, mends it (#269, #a5-cascade)"
 for _pk in WINPAD_HEIGHT=-1 WINPAD_HEIGHT=76px WINPAD_HEIGHT=076 WINPAD_HEIGHT=10000 'WINPAD_HEIGHT=7 6'; do
     printf '%s\n' "$_pk" >> "$cfg"; padr view
     [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "${_pk} in " && printf '%s\n' "$out" | grep -qF ': pixels, 0 to 9999 (0: as many rows as needed)' || bad "pad height config $_pk" "rc=$rc $out"
@@ -7688,8 +7695,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 289 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 289 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 291 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 291 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"
@@ -9136,23 +9143,23 @@ rm -rf "$_sn"
 _ocf=$HOME/.config/spark-shell/config; _oth=$HOME/.config/spark-shell/themes/owntest
 mkdir -p "$_oth"; cp "$REPO/gallery/theme/nord.env" "$_oth/palette.env"; printf 'FORMAT=2\nPALETTE=nord\nDIALOG_ICONS=on\nDIALOG_SPACING=none\nBAR_GLYPHS=words\n' > "$_oth/look.env"
 _op=$(sh -c '. "$1/src/config.sh"; own_parse "$2"; printf "%s" "$_own"' sh "$REPO" "$(printf 'TEXT_SIZE $(touch %s/owned) "DIALOG_ICONS" NOPE\nBAR_GLYPHS  BAR_GLYPHS ;rm -rf x' "$H")")
-[ "$_op" = 'BAR_GLYPHS TEXT_SIZE' ] && [ ! -e "$H/owned" ] \
-    && ok "THEME_OWN's parser (#a5-cascade): a command substitution, a quoted key, an unknown key, a newline, a duplicate and a semicolon: the known names alone, once each, in their order, nothing run" || bad "own parse" "[$_op] $(ls "$H/owned" 2>&1)"
+[ "$_op" = 'BAR_SHOW TEXT_SIZE' ] && [ ! -e "$H/owned" ] \
+    && ok "THEME_OWN's parser (#a5-cascade): a command substitution, a quoted key, an unknown key, a newline, a duplicate and a semicolon: the known names alone, once each, in their order, nothing run; an old name (BAR_GLYPHS) read as its new one" || bad "own parse" "[$_op] $(ls "$H/owned" 2>&1)"
 printf 'DESKTOP=sway\nTHEME=owntest\nTHEME_OWN=$(touch %s/owned) DIALOG_ICONS\n' "$H" > "$_ocf"
 st=0; _os0=$(sh "$SH" home spacing rows 2>&1) || st=$?
 [ "$st" = 1 ] && printf '%s' "$_os0" | grep -q 'refused, these lines are not KEY=value' && [ ! -e "$H/owned" ] && ! grep -q '^DIALOG_SPACING=' "$_ocf" \
     && ok "THEME_OWN with a command substitution in the config (#a5-cascade): the config is refused whole before anything reads it, nothing run, nothing written" || bad "own hostile config" "$st $_os0"
 printf 'DESKTOP=sway\nTHEME=owntest\nTHEME_OWN=NOPE DIALOG_ICONS  DIALOG_ICONS BAR_GLYPHSX\n' > "$_ocf"
 _os1=$(sh "$SH" home spacing rows 2>&1) || :; _ol1=$(sed -n 's/^THEME_OWN=//p' "$_ocf")
-[ "$_ol1" = 'DIALOG_ICONS DIALOG_SPACING' ] && grep -qx 'DIALOG_SPACING=rows' "$_ocf" \
+[ "$_ol1" = 'HOME_SHOW DIALOG_SPACING' ] && grep -qx 'DIALOG_SPACING=rows' "$_ocf" \
     && ok "home spacing rows (#a5-cascade): the value and THEME_OWN written together; a THEME_OWN line with an unknown key, a near name and a duplicate read as the one known name in it" || bad "own write" "$_os1 [$_ol1] $(cat "$_ocf")"
 printf 'DESKTOP=sway\nTHEME=nord\nTHEME_OWN=\n' > "$_ocf"
-sh "$SH" home icons off >/dev/null 2>&1 || :; sh "$SH" home spacing rows >/dev/null 2>&1 || :; sh "$SH" theme owntest >/dev/null 2>&1 || :
-grep -qx 'DIALOG_ICONS=off' "$_ocf" && grep -qx 'DIALOG_SPACING=rows' "$_ocf" && grep -qx 'BAR_GLYPHS=words' "$_ocf" && grep -qx 'THEME_OWN=DIALOG_ICONS DIALOG_SPACING' "$_ocf" \
-    && ok "theme apply (#a5-cascade): it writes no key on THEME_OWN (your icons and spacing stay), and brings the text labels, which follow it" || bad "own kept by apply" "$(cat "$_ocf")"
-_ob1=$(sh "$SH" home icons theme 2>&1) || :; st=0; _ob2=$(sh "$SH" home icons theme 2>&1) || st=$?
-[ "$_ob1" = 'app icons follows the theme' ] && grep -qx 'DIALOG_ICONS=on' "$_ocf" && grep -qx 'THEME_OWN=DIALOG_SPACING' "$_ocf" && [ "$st" = 1 ] && [ "$_ob2" = 'app icons follows the theme already' ] \
-    && ok "home icons theme (#a5-cascade): back to the theme's own value and off THEME_OWN, said; again, refused with why" || bad "own follow" "$_ob1 | $st $_ob2 | $(cat "$_ocf")"
+sh "$SH" home show names >/dev/null 2>&1 || :; sh "$SH" home spacing rows >/dev/null 2>&1 || :; sh "$SH" theme owntest >/dev/null 2>&1 || :
+grep -qx 'HOME_SHOW=names' "$_ocf" && grep -qx 'DIALOG_SPACING=rows' "$_ocf" && grep -qx 'BAR_SHOW=names' "$_ocf" && grep -qx 'THEME_OWN=HOME_SHOW DIALOG_SPACING' "$_ocf" \
+    && ok "theme apply (#a5-cascade): it writes no key on THEME_OWN (home's show and spacing stay), and brings the bar's show, which follows it, from a theme saved with the old BAR_GLYPHS=words" || bad "own kept by apply" "$(cat "$_ocf")"
+_ob1=$(sh "$SH" home show theme 2>&1) || :; st=0; _ob2=$(sh "$SH" home show theme 2>&1) || st=$?
+[ "$_ob1" = 'home show follows the theme' ] && grep -qx 'HOME_SHOW=icons' "$_ocf" && grep -qx 'THEME_OWN=DIALOG_SPACING' "$_ocf" && [ "$st" = 1 ] && [ "$_ob2" = 'home show follows the theme already' ] \
+    && ok "home show theme (#a5-cascade): back to the theme's own value and off THEME_OWN, said; again, refused with why" || bad "own follow" "$_ob1 | $st $_ob2 | $(cat "$_ocf")"
 printf 'DESKTOP=sway\nTHEME=owntest\nDIALOG_SPACING=rows\nBAR_GLYPHS=words\nDIALOG_ICONS=on\n' > "$_ocf"
 _of1=$(sh "$SH" theme nord 2>&1) || :
 grep -qx 'THEME_OWN=DIALOG_SPACING' "$_ocf" && printf '%s' "$_of1" | grep -q 'kept as yours, the theme leaves them: app spacing$' \
@@ -9161,8 +9168,34 @@ grep -qx 'THEME_OWN=DIALOG_SPACING' "$_ocf" && printf '%s' "$_of1" | grep -q 'ke
 # first after the update, then a theme that gives icons on: the icons stay off, and the setter's receipt names them
 printf 'DESKTOP=sway\nTHEME=owntest\nDIALOG_ICONS=off\nFONT=DejaVu Sans Mono:size=12\n' > "$_ocf"; printf 'FORMAT=2\nPALETTE=nord\nDIALOG_ICONS=on\n' > "$_oth/look.env"
 _om1=$(sh "$SH" theme text 14 2>&1) || :; sh "$SH" theme owntest >/dev/null 2>&1 || :
-grep -qx 'DIALOG_ICONS=off' "$_ocf" && grep -qx 'THEME_OWN=DIALOG_ICONS TEXT_SIZE' "$_ocf" && printf '%s\n' "$_om1" | grep -qx 'kept as yours, the theme leaves them: app icons' \
-    && ok "the first marking where a setter first writes THEME_OWN (#a5-cascade): app icons off from before stay off through the next theme, and theme text 14 says it kept them" || bad "own first by a setter" "$_om1 | $(cat "$_ocf")"
+grep -qx 'DIALOG_ICONS=off' "$_ocf" && ! grep -q '^HOME_SHOW=' "$_ocf" && grep -qx 'THEME_OWN=HOME_SHOW TEXT_SIZE' "$_ocf" && printf '%s\n' "$_om1" | grep -qx 'kept as yours, the theme leaves them: home show' \
+    && ok "the first marking where a setter first writes THEME_OWN (#a5-cascade): app icons off from before (the old DIALOG_ICONS, read as home's show and never rewritten here) stay off through the next theme, and theme text 14 says it kept them" || bad "own first by a setter" "$_om1 | $(cat "$_ocf")"
+# the three choices by one name (#a5-cascade part b): a config from before is read through SHOW_KEYS with no write; spark-shell on
+# writes the new keys once (unquoted, the new one winning, an unknown old value dropped); an old verb kept in undo lands in the new key
+printf 'DESKTOP=sway\nTHEME=owntest\nDIALOG_ICONS="off"\nBAR_GLYPHS="words"\n' > "$_ocf"; cp "$_ocf" "$H/show.before"
+_sw1=$(sh "$SH" home show 2>&1) || :; _sw2=$(env -u BAR_SHOW sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; CONFIG=$2; bar_show_now' sh "$REPO" "$_ocf" 2>&1) || :   # what the bar draws by
+[ "$_sw1" = 'home shows names' ] && [ "$_sw2" = names ] && cmp -s "$_ocf" "$H/show.before" \
+    && ok "a config from before the show keys (#a5-cascade): DIALOG_ICONS=\"off\" read as home showing names, BAR_GLYPHS=\"words\" as the bar's names; nothing written at load" || bad "show read" "$_sw1 | $_sw2 | $(cat "$_ocf")"
+printf 'DESKTOP=sway\nBAR_GLYPHS="words"\nDIALOG_ICONS=off\nHOME_SHOW=icons\nWINPAD_VIEW=maybe\n' > "$_ocf"
+sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; CONFIG=$2; config_show_renames' sh "$REPO" "$_ocf" >/dev/null 2>&1 || :
+grep -qx 'BAR_SHOW=names' "$_ocf" && grep -qx 'HOME_SHOW=icons' "$_ocf" && ! grep -q '^PAD_SHOW=' "$_ocf" && ! grep -qE '^(BAR_GLYPHS|DIALOG_ICONS|WINPAD_VIEW)=' "$_ocf" && [ "$(grep -c '^HOME_SHOW=' "$_ocf")" = 1 ] \
+    && ok "spark-shell on's one write of the show keys (#a5-cascade): a quoted old value unquoted, the new key already there wins, an unknown old value dropped, the old lines gone" || bad "show renames" "$(cat "$_ocf")"
+printf 'DESKTOP=sway\nTHEME=owntest\nDIALOG_ICONS=off\n' > "$_ocf"
+sh "$SH" home icons on >/dev/null 2>&1 || :; _sw3=$(sh "$SH" home show 2>&1) || :
+grep -qx 'HOME_SHOW=icons' "$_ocf" && [ "$_sw3" = 'home shows icons' ] \
+    && ok "an undo kept before the show keys (#a5-cascade): home icons on, the old inverse, lands in HOME_SHOW and wins over the old line" || bad "show undo across" "$_sw3 | $(cat "$_ocf")"
+# no theme ever set the pad's view, so a WINPAD_VIEW line is the person's (red, #201): before spark-shell on, at it with a
+# THEME_OWN line and without one, a theme that gives PAD_SHOW=icons leaves the pad in names
+printf 'FORMAT=2\nPALETTE=nord\nPAD_SHOW=icons\n' > "$_oth/look.env"; _sw=''
+printf 'DESKTOP=sway\nTHEME=nord\nTHEME_OWN=DIALOG_SPACING\nWINPAD_VIEW=titles\n' > "$_ocf"
+sh "$SH" theme owntest >/dev/null 2>&1 || :; grep -q '^PAD_SHOW=' "$_ocf" && _sw="$_sw [before on: $(cat "$_ocf")]"
+printf 'DESKTOP=sway\nTHEME=nord\nTHEME_OWN=DIALOG_SPACING\nWINPAD_VIEW=titles\n' > "$_ocf"
+sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; config_show_renames' sh "$REPO" >/dev/null 2>&1 || :; sh "$SH" theme owntest >/dev/null 2>&1 || :
+grep -qx 'PAD_SHOW=names' "$_ocf" && grep -qx 'THEME_OWN=PAD_SHOW DIALOG_SPACING' "$_ocf" || _sw="$_sw [on, a line: $(cat "$_ocf")]"
+printf 'DESKTOP=sway\nTHEME=nord\nWINPAD_VIEW=titles\n' > "$_ocf"
+sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; config_show_renames' sh "$REPO" >/dev/null 2>&1 || :; sh "$SH" theme owntest >/dev/null 2>&1 || :
+grep -qx 'PAD_SHOW=names' "$_ocf" && grep -q '^THEME_OWN=.*PAD_SHOW' "$_ocf" || _sw="$_sw [on, no line: $(cat "$_ocf")]"
+[ -z "$_sw" ] && ok "the pad's old view is the person's (red, #201): a theme with PAD_SHOW=icons leaves WINPAD_VIEW=titles in names before spark-shell on, and after it, with a THEME_OWN line and without one, PAD_SHOW on THEME_OWN" || bad "pad show kept from a theme" "$_sw"
 rm -rf "$_oth"
 printf 'DIALOG_ANIMATION=fireworks\n' >> "$HOME/.config/spark-shell/config"; st=0; o=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -ne 0 ] && printf '%s' "$o" | grep -q 'DIALOG_ANIMATION=fireworks' && ok "config: DIALOG_ANIMATION holds to none and the six (#122)" || bad "animation config" "$st $o"
@@ -9251,7 +9284,7 @@ ok "config: DIALOG_ATTACH, DIALOG_MODEL and DIALOG_TALK take yes or no, DIALOG_A
 printf 'DESKTOP=sway\nAI_ACCESS=maybe\n' > "$HOME/.config/spark-shell/config"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell: AI_ACCESS=maybe in .*: off, read or act$' && ok "config: AI_ACCESS takes off, read or act; anything else is refused in one line (A2)" || bad "AI_ACCESS refused" "st=$st $out"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u DO_NOT_DISTURB -u MEMORY_GUARD -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
+grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u DO_NOT_DISTURB -u MEMORY_GUARD -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^PAD_SHOW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^HOME_SHOW=icons$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_SHOW=icons$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
     && ok "config: the dialog's keys, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES the bar's five workspaces" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
 # the local gate (#155): every python3 test ci.yml runs is in the gate's list, read from ci.yml itself, with the lint and the
 # dialog's checks; the pre-push hook runs its quick part
@@ -12039,12 +12072,12 @@ if [ "$(uname -s)" != Darwin ]; then
         and ([.rows[] | select(.id | test("[Ww]orkspaces"))] | length == 0)' "$H/trows.json" >/dev/null \
         && ok "provide theme rows (#183, #248, v0.193): the glyph family a value, stone first, each with its own signs; no text labels, app icons or spacing, which moved; no workspaces row" || bad "bar rows" "$(jq -c '[.rows[] | select(.group == "text and bar")]' "$H/trows.json")"
     mcp theme "$(call 1 theme_glyphs '{"to":"words"}')" "$(call 2 theme_glyphs '{"to":"words"}')" "$(call 3 theme_family '{"to":"star"}')" "$(call 4 theme_family '{"to":"star"}')" "$(call 5 theme_family '{"to":"runes"}')" "$(call 6 theme_workspaces '{"to":"numbers"}')"
-    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'text labels on' ] \
-        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'text labels are on already' ] \
+    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'the bar shows names' ] \
+        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'the bar shows names already' ] \
         && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = 'icon set star' ] && ans 3 | jq -e '.result.structuredContent.undo == {name: "theme_family", arguments: {to: "stone"}} and .result.structuredContent.palette.GLYPH_FAMILY == "star"' >/dev/null \
         && [ "$(ans 4 | jq -r '.result.content[0].text')" = 'the icon set is star already' ] && ans 5 | jq -e '.error.message | startswith("theme_family: to is one of stone, star, banner")' >/dev/null \
-        && ans 6 | jq -e '.error != null' >/dev/null && grep -qx 'BAR_GLYPHS=words' "$cfg" && grep -qx 'GLYPH_FAMILY=star' "$cfg" \
-        && ok "provide theme_glyphs, bar_labels before v0.193, and theme_family (#160, #248): each a step with its receipt, kept in the config, the family in the palette the dialog wears; the same value again refused, a family not of the three refused, theme_workspaces gone" || bad "bar steps" "$(cut -c1-400 "$H/mcp.out")"
+        && ans 6 | jq -e '.error != null' >/dev/null && grep -qx 'BAR_SHOW=names' "$cfg" && grep -qx 'GLYPH_FAMILY=star' "$cfg" \
+        && ok "provide theme_glyphs, bar_view before v0.193 (words is names, #a5-cascade), and theme_family (#160, #248): each a step with its receipt, kept in the config, the family in the palette the dialog wears; the same value again refused, a family not of the three refused, theme_workspaces gone" || bad "bar steps" "$(cut -c1-400 "$H/mcp.out")"
     # the bar's own section: where it sits, a check on the place it has; its text size a value left and right change,
     # auto first with its own size, then every size, one list whatever is in use (v0.166); the tray a switch, off
     mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/brows.json"
@@ -12052,15 +12085,15 @@ if [ "$(uname -s)" != Darwin ]; then
         and (.rows[1] | .tool == {name: "bar_bottom", arguments: {}} and .group == "place") and (.rows[2] | .text == "hidden" and .tool == {name: "bar_off", arguments: {}})
         and (.rows[] | select(.id == "bar:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.at == 0 and .step.values[0].sent == "auto" and (.step.values[0].shown | test("^auto [0-9]+$"))
             and .step.values[1].sent == "6" and .step.values[35].sent == "40" and .step.set == {name: "bar_size", arguments: {}} and .step.key == "size")
-        and (.rows[] | select(.id == "bar:row:text-labels") | .switch == {on: true, turn_on: {name: "bar_labels", arguments: {state: "on"}}, turn_off: {name: "bar_labels", arguments: {state: "off"}}})
+        and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}], at: 1, set: {name: "bar_view", arguments: {}}, key: "state", words: ["back", "next"], kind: "list"} and .more == [{name: "bar_view", arguments: {state: "theme"}, said: "the theme\u0027s"}])
         and (.rows[] | select(.id == "bar:row:motion") | .switch.on == true and .switch.turn_off == {name: "bar_motion", arguments: {state: "off"}})
-        and ([.rows[] | select(.group == "pad") | .id] == ["bar:row:pad-place", "bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-view", "bar:row:pad-band"])
+        and ([.rows[] | select(.group == "pad") | .id] == ["bar:row:pad-place", "bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-show", "bar:row:pad-band"])
         and (.rows[] | select(.id == "bar:row:pad-place") | .step.values[.step.at].sent == "bar" and .step.set.name == "pad_place")
         and ([.rows[] | select(.group == "appearance")] | length == 0)
         and (.rows[] | select(.id == "bar:row:workspaces") | (.step.values | length) == 10 and .step.at == 4 and .step.values[4].sent == "5"
             and .step.set == {name: "bar_workspaces", arguments: {}} and .step.key == "count")
         and (.rows[] | select(.id == "bar:row:tray") | .switch == {on: false, turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}})' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows (v0.193): the top checked, the bottom and hidden a tool each; under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; text labels, on (theme set words above); the tray a switch, off; motion on; the pad's six rows, its place on the bar; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
+        && ok "provide bar rows (v0.193): the top checked, the bottom and hidden a tool each; under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; show, names (theme set words above), with the theme's; the tray a switch, off; motion on; the pad's six rows, its place on the bar; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
     _bauto=$(jq -r '.rows[] | select(.id == "bar:row:size") | .step.values[0].shown' "$H/brows.json")
     mcp bar "$(call 1 bar_size '{"size":"14"}')" "$(call 2 bar_size '{"size":"huge"}')" "$(rq 3 resources/read '{"uri":"spark-shell://bar/rows"}')" "$(call 4 bar_text '{"size":"15"}')" "$(call 5 bar_motion '{"state":"off"}')" "$(call 6 bar_labels '{"state":"off"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar size 14' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_size", arguments: {size: "auto"}}' >/dev/null \
@@ -12068,8 +12101,8 @@ if [ "$(uname -s)" != Darwin ]; then
         && ans 3 | jq -r '.result.contents[0].text' | jq -e --arg auto "$_bauto" '.rows[] | select(.id == "bar:row:size") | .step.values[.step.at].sent == "14" and .step.values[0].shown == $auto and (.step.values | length) == 36' >/dev/null \
         && [ "$(ans 4 | jq -r '.result.structuredContent.receipt')" = 'bar size 15' ] && grep -qx 'BAR_TEXT=15' "$cfg" \
         && [ "$(ans 5 | jq -r '.result.structuredContent.receipt')" = 'bar motion off' ] && ans 5 | jq -e '.result.structuredContent.undo == {name: "bar_motion", arguments: {state: "on"}}' >/dev/null && grep -qx 'BAR_MOTION=no' "$cfg" \
-        && [ "$(ans 6 | jq -r '.result.structuredContent.receipt')" = 'text labels off' ] && grep -qx 'BAR_GLYPHS=signs' "$cfg" \
-        && ok "provide bar_size, bar_text its name before v0.193, bar_motion and bar_labels: a size kept in the config, its undo back to auto, the list the same with 14 in use and auto still its own size; a word that is no size refused; motion and labels a step with its undo" || bad "bar_size call" "$(cut -c1-400 "$H/mcp.out")"
+        && [ "$(ans 6 | jq -r '.result.structuredContent.receipt')" = 'the bar shows icons' ] && grep -qx 'BAR_SHOW=icons' "$cfg" \
+        && ok "provide bar_size, bar_text its name before v0.193, bar_motion and bar_labels: a size kept in the config, its undo back to auto, the list the same with 14 in use and auto still its own size; a word that is no size refused; motion and labels (bar_view's old name, off is icons) a step with its undo" || bad "bar_size call" "$(cut -c1-400 "$H/mcp.out")"
     mcp bar "$(call 1 bar_workspaces '{"count":"7"}')" "$(call 2 bar_workspaces '{"count":"11"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar workspaces 7' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_workspaces", arguments: {count: "5"}}' >/dev/null && grep -qx 'BAR_WORKSPACES=7' "$cfg" \
         && ans 2 | jq -e '.error.message | startswith("bar_workspaces: count is one of 1, 2, 3")' >/dev/null \
@@ -12132,10 +12165,10 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "provide bar_module, bar_move and bar_restore (v0.171): a value and a move are kept in the config and shown by the rows read after, each with an undo that names the whole arrangement as it was; that undo puts the four keys back; a gauge for the time is refused in the module's own words, and so are a place and a name outside the tools' lists; a move names no row, so any module or group may be moved; a restore of a name the table does not have, or of a part left empty, writes nothing, and one that pins a module with no level writes no pin and no gauge; the shipped order where it stands is refused; with sway's bar the section has no module's row" || bad "bar arrangement tools" "$_c8 | $_r9 $_c9 | $_nb | $_ua | $(for _ai in 2 3 4 5 6 7; do a8 "$_ai" | cut -c1-230; done | tr '\n' ' ') | $_c10 $(for _ai in 1 2 3 4; do a9 "$_ai" | cut -c1-230; done | tr '\n' ' ')"
     rm -f "$H/mcp.arr" "$H/mcp.arr2" "$H/brows2.json"
     sh "$SH" bar text auto >/dev/null 2>&1 || :
-    sh "$SH" bar labels on >/dev/null 2>&1 || :   # the bar in words to save (the bar's test above left them off)
-    sh "$SH" theme save barlook >/dev/null 2>&1; sh "$SH" bar labels off >/dev/null 2>&1 || :; sh "$SH" bar labels theme >/dev/null 2>&1 || :; sh "$SH" theme family stone >/dev/null 2>&1; sh "$SH" theme barlook >/dev/null 2>&1
-    grep -qx 'BAR_GLYPHS=words' "$th_dir/barlook/look.env" && grep -qx 'GLYPH_FAMILY=star' "$th_dir/barlook/look.env" && ! grep -q '^BAR_WORKSPACES=' "$th_dir/barlook/look.env" && grep -qx 'BAR_GLYPHS=words' "$cfg" && grep -qx 'GLYPH_FAMILY=star' "$cfg" \
-        && ok "theme save keeps the bar's set and the glyph family, and the theme brings them back once the labels follow it (#160, #248, #a5-cascade)" || bad "bar look kept" "$(cat "$th_dir/barlook/look.env" 2>&1; grep -E 'BAR_|GLYPH_' "$cfg")"
+    sh "$SH" bar show names >/dev/null 2>&1 || :   # the bar in names to save (the bar's test above left it in icons)
+    sh "$SH" theme save barlook >/dev/null 2>&1; sh "$SH" bar show icons >/dev/null 2>&1 || :; sh "$SH" bar show theme >/dev/null 2>&1 || :; sh "$SH" theme family stone >/dev/null 2>&1; sh "$SH" theme barlook >/dev/null 2>&1
+    grep -qx 'BAR_SHOW=names' "$th_dir/barlook/look.env" && grep -qx 'GLYPH_FAMILY=star' "$th_dir/barlook/look.env" && ! grep -q '^BAR_WORKSPACES=' "$th_dir/barlook/look.env" && grep -qx 'BAR_SHOW=names' "$cfg" && grep -qx 'GLYPH_FAMILY=star' "$cfg" \
+        && ok "theme save keeps the bar's show and the glyph family, and the theme brings them back once the show follows it (#160, #248, #a5-cascade)" || bad "bar look kept" "$(cat "$th_dir/barlook/look.env" 2>&1; grep -E 'BAR_|GLYPH_' "$cfg")"
     # a theme saved before the families (#248): its BAR_WORKSPACES, whatever its value, is read without an error and changes nothing
     printf 'BAR_WORKSPACES=numbers\n' >> "$th_dir/barlook/look.env"; sed -i.bak '/^GLYPH_FAMILY=/d' "$th_dir/barlook/look.env"; rm -f "$th_dir/barlook/look.env.bak"
     sh "$SH" theme family banner >/dev/null 2>&1; st=0; out=$(sh "$SH" theme barlook 2>&1) || st=$?
@@ -12144,10 +12177,10 @@ if [ "$(uname -s)" != Darwin ]; then
     printf 'GLYPH_FAMILY=runes\n' >> "$th_dir/barlook/look.env"; st=0; out=$(sh "$SH" theme barlook 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'its GLYPH_FAMILY is not stone, star or banner' && grep -qx 'GLYPH_FAMILY=banner' "$cfg" \
         && ok "a saved theme naming a family not of the three is refused, nothing changed (#248)" || bad "theme family refuse" "st=$st $out"
-    sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete barlook </dev/null >/dev/null 2>&1; sh "$SH" bar labels off >/dev/null 2>&1 || :; sh "$SH" theme family stone >/dev/null 2>&1
-    printf 'BAR_GLYPHS=letters\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
-    [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'BAR_GLYPHS=letters in .*: signs or words' && ok "config: BAR_GLYPHS other than signs or words is refused in one line (#160)" || bad "bar glyphs refuse" "st=$st $out"
-    sed -i.bak '/^BAR_GLYPHS=letters$/d' "$cfg"; rm -f "$cfg.bak"
+    sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete barlook </dev/null >/dev/null 2>&1; sh "$SH" bar show icons >/dev/null 2>&1 || :; sh "$SH" theme family stone >/dev/null 2>&1
+    printf 'BAR_SHOW=letters\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
+    [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'BAR_SHOW=letters in .*: icons or names' && ok "config: BAR_SHOW other than icons or names is refused in one line (#160, #a5-cascade)" || bad "bar glyphs refuse" "st=$st $out"
+    sed -i.bak '/^BAR_SHOW=letters$/d' "$cfg"; rm -f "$cfg.bak"
     printf 'GLYPH_FAMILY=runes\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'GLYPH_FAMILY=runes in .*: stone, star or banner' && ok "config: GLYPH_FAMILY other than stone, star or banner is refused in one line (#248)" || bad "family refuse" "st=$st $out"
     sed -i.bak '/^GLYPH_FAMILY=runes$/d' "$cfg"; rm -f "$cfg.bak"
@@ -12194,21 +12227,23 @@ if [ "$(uname -s)" != Darwin ]; then
     # the apps' icons (#230): a switch in Settings > home's apps (v0.193); a step with its undo, the same value again a
     # refusal; kept with a saved theme and brought back; a wrong word in the config refused in one line
     mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/hrows.json"
-    jq -e '.rows[] | select(.id == "home:row:app-icons") | .switch == {on: true, turn_on: {name: "home_icons", arguments: {to: "on"}}, turn_off: {name: "home_icons", arguments: {to: "off"}}} and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
-        && ok "provide home rows (#230, v0.193): app icons a switch, on, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
-    mcp home "$(call 1 home_icons '{"to":"off"}')" "$(call 2 home_icons '{"to":"off"}')" "$(call 3 home_icons '{"to":"maybe"}')"
-    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'app icons off' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "home_icons" and .arguments.to == "on"' >/dev/null \
-        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'app icons are off already' ] && ans 3 | jq -e '.error.message | startswith("home_icons:")' >/dev/null && grep -qx 'DIALOG_ICONS=off' "$cfg" \
-        && ok "provide home_icons (#230): a step with its receipt and undo, kept in the config; the same value again refused, a wrong word too" || bad "icons steps" "$(cut -c1-400 "$H/mcp.out")"
-    mcp home "$(call 1 home_icons '{"to":"theme"}')" "$(rq 2 resources/read '{"uri":"spark-shell://home/rows"}')"
-    ans 1 | jq -e '.result.structuredContent | .receipt == "app icons follows the theme" and .undo.name == "home_icons" and .undo.arguments.to == "off"' >/dev/null \
-        && ! ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:app-icons") | .more[]? | select(.arguments.to == "theme")' >/dev/null 2>&1 \
-        && ok "provide home_icons theme (#a5-cascade): back to the theme's with its receipt, and its undo puts off back (yours again); the row offers no way back once it follows" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
-    sh "$SH" home icons off >/dev/null 2>&1
-    sh "$SH" theme save iconlook >/dev/null 2>&1; sh "$SH" home icons on >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1; _ic1=$(sed -n 's/^DIALOG_ICONS=//p' "$cfg")
-    sh "$SH" home icons theme >/dev/null 2>&1; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1
-    grep -qx 'DIALOG_ICONS=off' "$th_dir/iconlook/look.env" && [ "$_ic1" = on ] && grep -qx 'DIALOG_ICONS=off' "$cfg" \
-        && ok "theme save keeps the app icons; a theme leaves the icons you set, and brings its own once they follow the theme (#230, #a5-cascade)" || bad "icons look kept" "$_ic1 $(cat "$th_dir/iconlook/look.env" 2>&1; grep 'DIALOG_ICONS\|THEME_OWN' "$cfg")"
+    jq -e '.rows[] | select(.id == "home:row:show") | .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}], at: 0, set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
+        && ok "provide home rows (#230, v0.193, #a5-cascade): show, icons or names, at icons, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
+    mcp home "$(call 1 home_view '{"to":"names"}')" "$(call 2 home_view '{"to":"names"}')" "$(call 3 home_view '{"to":"maybe"}')" "$(call 4 home_icons '{"to":"on"}')" "$(call 5 home_view '{"to":"names"}')"
+    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'home shows names' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "home_view" and .arguments.to == "icons"' >/dev/null \
+        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'home shows names already' ] && ans 3 | jq -e '.error.message | startswith("home_view:")' >/dev/null \
+        && [ "$(ans 4 | jq -r '.result.structuredContent.receipt')" = 'home shows icons' ] && grep -qx 'HOME_SHOW=names' "$cfg" \
+        && ok "provide home_view (#230, #a5-cascade), and home_icons its old name (on is icons): a step with its receipt and undo, kept in the config; the same value again refused, a wrong word too" || bad "icons steps" "$(cut -c1-400 "$H/mcp.out")"
+    mcp home "$(call 1 home_view '{"to":"theme"}')" "$(rq 2 resources/read '{"uri":"spark-shell://home/rows"}')"
+    ans 1 | jq -e '.result.structuredContent | .receipt == "home show follows the theme" and .undo.name == "home_view" and .undo.arguments.to == "names"' >/dev/null \
+        && ! ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .more[]? | select(.arguments.to == "theme")' >/dev/null 2>&1 \
+        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .text == "show (the theme\u0027s)"' >/dev/null 2>&1 \
+        && ok "provide home_view theme (#a5-cascade): back to the theme's with its receipt, and its undo puts names back (yours again); the row says it follows and offers no way back" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
+    sh "$SH" home show names >/dev/null 2>&1
+    sh "$SH" theme save iconlook >/dev/null 2>&1; sh "$SH" home show icons >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1; _ic1=$(sed -n 's/^HOME_SHOW=//p' "$cfg")
+    sh "$SH" home show theme >/dev/null 2>&1; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1
+    grep -qx 'HOME_SHOW=names' "$th_dir/iconlook/look.env" && [ "$_ic1" = icons ] && grep -qx 'HOME_SHOW=names' "$cfg" \
+        && ok "theme save keeps home's show; a theme leaves the show you set, and brings its own once it follows the theme (#230, #a5-cascade)" || bad "icons look kept" "$_ic1 $(cat "$th_dir/iconlook/look.env" 2>&1; grep 'HOME_SHOW\|THEME_OWN' "$cfg")"
     sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete iconlook </dev/null >/dev/null 2>&1; sh "$SH" home icons on >/dev/null 2>&1
     # a saved theme carries its screensaver (v0.193): saved with art, the clock chosen after, the theme brings art back;
     # a theme saved before, with no DISPLAY_SAVER line, leaves the one in use
@@ -12217,9 +12252,9 @@ if [ "$(uname -s)" != Darwin ]; then
     sh "$SH" theme saver clock >/dev/null 2>&1; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme saverlook >/dev/null 2>&1; _sv2=$(sed -n 's/^DISPLAY_SAVER=//p' "$cfg")
     [ "$_sv1" = art ] && [ "$_sv2" = clock ] && ok "theme save keeps the screensaver, and the theme brings it back; one saved without it leaves yours (v0.193)" || bad "saver look kept" "$_sv1 $_sv2 $(cat "$th_dir/saverlook/look.env" 2>&1)"
     sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete saverlook </dev/null >/dev/null 2>&1
-    printf 'DIALOG_ICONS=yes\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
-    [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'DIALOG_ICONS=yes in .*: on or off' && ok "config: DIALOG_ICONS other than on or off is refused in one line (#230)" || bad "icons refuse" "st=$st $out"
-    sed -i.bak '/^DIALOG_ICONS=yes$/d' "$cfg"; rm -f "$cfg.bak"
+    printf 'HOME_SHOW=yes\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
+    [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'HOME_SHOW=yes in .*: icons or names' && ok "config: HOME_SHOW other than icons or names is refused in one line (#230, #a5-cascade)" || bad "icons refuse" "st=$st $out"
+    sed -i.bak '/^HOME_SHOW=yes$/d' "$cfg"; rm -f "$cfg.bak"
     # their space (#232): a value in Settings > home's apps that left and right change, groups to begin with; a step with its
     # undo, the same value again a refusal; kept with a saved theme and brought back; a wrong word refused in one line
     jq -e '.rows[] | select(.id == "home:row:app-spacing") | .step == {values: [{shown: "none", sent: "none"}, {shown: "groups", sent: "groups"}, {shown: "rows", sent: "rows"}], at: 1, set: {name: "home_spacing", arguments: {}}, key: "to", words: ["less", "more"]} and .group == "apps"' "$H/hrows.json" >/dev/null \
@@ -12235,16 +12270,16 @@ if [ "$(uname -s)" != Darwin ]; then
     printf 'DIALOG_SPACING=lots\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'DIALOG_SPACING=lots in .*: none, groups or rows' && ok "config: DIALOG_SPACING other than none, groups or rows is refused in one line (#232)" || bad "spacing refuse" "st=$st $out"
     # a bad value of a key home or bar sets again does not stop the page that fixes it, nor its verb (v0.193: the rows moved there)
-    printf 'DIALOG_ICONS=yes\nBAR_GLYPHS=letters\n' >> "$cfg"
+    printf 'HOME_SHOW=yes\nBAR_SHOW=letters\n' >> "$cfg"
     mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" "$(call 2 home_spacing '{"to":"none"}')" || :
-    _hm=$(ans 1 | jq -r '.result.contents[0].text' 2>/dev/null | jq -r '[.rows[] | select(.id == "home:row:app-icons")] | length' 2>/dev/null)
+    _hm=$(ans 1 | jq -r '.result.contents[0].text' 2>/dev/null | jq -r '[.rows[] | select(.id == "home:row:show")] | length' 2>/dev/null)
     _hs=$(ans 2 | jq -r '.result.structuredContent.receipt' 2>/dev/null)
-    mcp bar "$(call 1 bar_labels '{"state":"on"}')" || :
+    mcp bar "$(call 1 bar_view '{"state":"names"}')" || :
     _hb=$(ans 1 | jq -r '.result.structuredContent.receipt' 2>/dev/null)
-    st=0; out=$(sh "$SH" home icons off 2>&1) || st=$?
-    [ "$_hm" = 1 ] && [ "$_hs" = 'app spacing none' ] && grep -qx 'DIALOG_SPACING=none' "$cfg" && [ "$_hb" = 'text labels on' ] && grep -qx 'BAR_GLYPHS=words' "$cfg" \
-        && [ "$st" = 0 ] && grep -qx 'DIALOG_ICONS=off' "$cfg" \
-        && ok "config: a bad DIALOG_SPACING, DIALOG_ICONS or BAR_GLYPHS does not stop home's page, bar_labels or home icons, which set it again (v0.193)" || bad "mend home bar" "hm=$_hm hs=$_hs hb=$_hb st=$st $out"
+    st=0; out=$(sh "$SH" home show names 2>&1) || st=$?
+    [ "$_hm" = 1 ] && [ "$_hs" = 'app spacing none' ] && grep -qx 'DIALOG_SPACING=none' "$cfg" && [ "$_hb" = 'the bar shows names' ] && grep -qx 'BAR_SHOW=names' "$cfg" \
+        && [ "$st" = 0 ] && grep -qx 'HOME_SHOW=names' "$cfg" \
+        && ok "config: a bad DIALOG_SPACING, HOME_SHOW or BAR_SHOW does not stop home's page, bar_view or home show, which set it again (v0.193, #a5-cascade)" || bad "mend home bar" "hm=$_hm hs=$_hs hb=$_hb st=$st $out"
     sh "$SH" home icons on >/dev/null 2>&1; sh "$SH" home spacing groups >/dev/null 2>&1; sh "$SH" bar labels off >/dev/null 2>&1 || :
     sed -i.bak '/^DIALOG_SPACING=lots$/d' "$cfg"; rm -f "$cfg.bak"
     # a theme of yours named saver, kept from before saver was a word (v0.193): the bare word applies it, with a name it sets the screensaver
@@ -12289,24 +12324,24 @@ done > "$H/guard.json"
 cp "$H/cfg.guard" "$cfg"
 _gd=$(jq -rs '
     def own: select(.id | test("^(display|theme):(screen|brightness|touch)[:/]|^theme:settings:|^theme:show:|^theme:more$") | not);
-    [.[] | .page as $p | .rows[] | own | ({p: $p, t: (.text | ascii_downcase)}, (.group // empty | {p: $p, t: ascii_downcase}),
+    [.[] | .page as $p | .rows[] | own | ((if (.id | test(":row:(pad-)?show$")) then empty else {p: $p, t: (.text | ascii_downcase)} end),   # show: one row on three pages (#a5-cascade) (.group // empty | {p: $p, t: ascii_downcase}),
         ([.tool.name?, .step.set.name?, .switch.turn_on.name?, .switch.turn_off.name?][] | select(. != null) | {p: $p, t: ("setter " + .)}))] as $r
     | [$r | group_by(.t)[] | select((map(.p) | unique | length) > 1) | "\(.[0].t): \(map(.p) | unique | join(" "))"] | join("; ")' "$H/guard.json")
 # the setters of each key: what a row of its page sends; the bar modules' keys where the page has modules (sway's own bar has none)
 _gm=''; _gmods=$(jq -s '[.[] | select(.page == "bar") | .rows[] | select(.id | startswith("bar:row:module-"))] | length' "$H/guard.json")
-for _gk in $(grep -oE '^(DIALOG|BAR|WINPAD|DISPLAY)_[A-Z_]+' "$REPO/config.example" | sort -u); do
+for _gk in $(grep -oE '^(DIALOG|BAR|WINPAD|DISPLAY|HOME|PAD)_[A-Z_]+' "$REPO/config.example" | sort -u); do
     case $_gk in
         BAR_OVERFLOW|DIALOG_TALK) continue ;;   # the allow list: a narrow bar's order, and talk, which spark's voice gates
         BAR_GAUGES|BAR_HIDE|BAR_ORDER|BAR_PINS) [ "$_gmods" -gt 0 ] || continue; _gt='bar_module bar_move' ;;
-        BAR_GLYPHS) _gt=bar_labels ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom' ;; BAR_TEXT) _gt=bar_size ;;
+        BAR_SHOW) _gt=bar_view ;; HOME_SHOW) _gt=home_view ;; PAD_SHOW) _gt=pad_view ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom' ;; BAR_TEXT) _gt=bar_size ;;
         BAR_TRAY) _gt=bar_tray ;; BAR_WORKSPACES) _gt=bar_workspaces ;; DIALOG_ANIMATION) _gt=animations ;;
-        DIALOG_ATTACH) _gt=home_attach ;; DIALOG_ATTACH_TYPES) _gt=home_types ;; DIALOG_ICONS) _gt=home_icons ;; DIALOG_MODEL) _gt=home_model ;;
+        DIALOG_ATTACH) _gt=home_attach ;; DIALOG_ATTACH_TYPES) _gt=home_types ;; DIALOG_MODEL) _gt=home_model ;;
         DIALOG_SEMANTIC) _gt=home_semantic ;; DIALOG_SPACING) _gt=home_spacing ;; DISPLAY_IDLE) _gt=display_idle ;; DISPLAY_LOCK) _gt=display_lock ;;
-        DISPLAY_SAVER) _gt=theme_saver ;; WINPAD_BAND) _gt=pad_band ;; WINPAD_VIEW) _gt=pad_view ;; WINPAD_*) _gt=pad_place ;;
+        DISPLAY_SAVER) _gt=theme_saver ;; WINPAD_BAND) _gt=pad_band ;; WINPAD_*) _gt=pad_place ;;
         *) _gm="$_gm $_gk"; continue ;;   # a key the guard has never seen: a row for it, or the allow list
     esac
     # a Mac has no desktop: its pages hold no pad, no text labels, no screensaver, no dialog motion
-    case $(uname -s):$_gk in Darwin:WINPAD_*|Darwin:BAR_GLYPHS|Darwin:DISPLAY_SAVER|Darwin:DIALOG_ANIMATION) continue ;; esac
+    case $(uname -s):$_gk in Darwin:WINPAD_*|Darwin:PAD_SHOW|Darwin:BAR_SHOW|Darwin:DISPLAY_SAVER|Darwin:DIALOG_ANIMATION) continue ;; esac
     jq -e -s --arg t "$_gt" '($t | split(" ")) as $want | [.[] | .rows[] | .tool.name?, .step.set.name?, .switch.turn_on.name?, (.children // "" | select(endswith("/animations")) | "animations")] | any(. as $n | $want | index($n))' "$H/guard.json" >/dev/null || _gm="$_gm $_gk"
 done
 [ -z "$_gd" ] && [ -z "$_gm" ] && [ "$(jq -s length "$H/guard.json")" = 4 ] \
@@ -12933,7 +12968,7 @@ _l=$(T list | sed -n '/^Saved/,/^Bundled/p' | sed -n 's/^  \([^ ]*\).*/\1/p' | t
     && ok "what a killed change left: listed as no theme, the only copy put back, the rest cleared; a part that is neither is left alone" || bad "recovery" "$_l | $(ls -A "$th" | tr '\n' ' ')"
 # a bad look value never blocks the verb that sets it; every other verb still refuses the config
 _n=''
-for _c in 'GLYPH_FAMILY=moss|family stone' 'DIALOG_ANIMATION=sparkle|animation moon' 'ALPHA=7|transparency 10' 'WALLPAPER=mountainz|wallpaper default' 'POINTER=x y z|pointer default' 'BAR_GLYPHS=runes|glyphs signs' 'WALLPAPER_MOTION=maybe|motion off' 'DIALOG_ICONS=x|icons on' 'DIALOG_SPACING=x|spacing groups' 'FONT=(;|face neon' 'FONT=Monaspace Neon:size=99999|text 12' 'THEME=a b/../c|nord'; do
+for _c in 'GLYPH_FAMILY=moss|family stone' 'DIALOG_ANIMATION=sparkle|animation moon' 'ALPHA=7|transparency 10' 'WALLPAPER=mountainz|wallpaper default' 'POINTER=x y z|pointer default' 'BAR_SHOW=runes|glyphs signs' 'WALLPAPER_MOTION=maybe|motion off' 'HOME_SHOW=x|icons on' 'DIALOG_SPACING=x|spacing groups' 'FONT=(;|face neon' 'FONT=Monaspace Neon:size=99999|text 12' 'THEME=a b/../c|nord'; do
     reset; _k=${_c%%=*}; grep -v "^$_k=" "$cfg" > "$cfg.x"; printf 'DESKTOP=sway\n%s\n' "${_c%%|*}" >> "$cfg.x"; mv "$cfg.x" "$cfg"
     rc=0; sh "$SH" status >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || _n="$_n [$_c: status $rc]"
     [ "$(uname -s)" != Darwin ] || case $_k in WALLPAPER|FONT|WALLPAPER_MOTION) continue ;; esac
