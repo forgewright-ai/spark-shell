@@ -3878,6 +3878,7 @@ def session(d, parts):
 
 def main():
     fenced()
+    print("bar proof: words in %s, %d from %s" % (LANG_CODE, len(WORDS), "lang/%s.po" % LANG_CODE if WORDS else "no catalog"), flush=True)   # a LANG that stops reaching the proof shows here
     for tool in ("sway", "swaymsg", "foot", "grim", "wtype", "jq"):
         if not shutil.which(tool):
             raise SystemExit("missing native tool: " + tool)
