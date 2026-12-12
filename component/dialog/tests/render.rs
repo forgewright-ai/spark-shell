@@ -588,7 +588,7 @@ fn help_is_a_list_by_subject_with_key_chips() {
     );
     app.sel = app.picks().iter().position(|it| matches!(it, Item::Key(w, ..) if w == "ask spark")).unwrap();
     assert_eq!(app.selected_line().as_deref(), Some("ask spark \u{b7} Ctrl+Enter"));
-    assert_eq!(app.shortcuts(), 48, "30 of the dialog's and 18 of the desktop's");
+    assert_eq!(app.shortcuts(), 49, "31 of the dialog's and 18 of the desktop's");
     render(&app, "help");
     // words typed keep the rows they name, under their subjects, and the note goes
     app.input = "window".into();
