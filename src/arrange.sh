@@ -4,7 +4,7 @@
 # and every module. The config holds what the person chose (BAR_ORDER, BAR_HIDE, BAR_PINS, BAR_GAUGES): each line of
 # the bar reads it again, and arrange_write alone writes the four keys, together. A change reads them first, outside the
 # config's lock: of two made in the same instant, a drop on the bar and a step in home, the later one is kept whole
-# sets: BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_FRAME BAR_GROUPS BAR_GROUP_OF BAR_HIDDEN_SHIPPED BAR_LEVELS BAR_MODULES BAR_SAYS_OF BAR_STATUS BAR_TABLE BAR_TABLE_GROUPS BAR_TOGGLES
+# sets: BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_ENUM_SETTINGS BAR_FRAME BAR_GROUPS BAR_GROUP_OF BAR_HIDDEN_SHIPPED BAR_LEVELS BAR_MODULES BAR_SAYS_OF BAR_STATUS BAR_TABLE BAR_TABLE_GROUPS BAR_TOGGLES
 # reads: CONFIG PANEL_CACHE PANEL_SEP
 
 # a group a row: its name | its words. The rows' order is the shipped one (what plays, the network, the screen,
@@ -19,26 +19,26 @@ time|keyboard, battery, time and notifications'
 # a module a row, in the shipped order, its group's rows together:
 #   its name | its group | level, where it has one | toggle, where a click changes it in place and opens nothing
 #   | here: 0 where this machine has it | says: its fact, added to the line | click: what a click on it does
-#   | its plain name | what it shows
+#   | its plain name | what it shows | page: the page of home that holds its own settings, - for none (#a5-bar-module-row)
 # A later module is one row here, those three functions (src/bar.sh) and its icon. A name is never built from the config
-BAR_TABLE='pad|now|-|toggle|bar_here_always|bar_fact_pad|bar_click_pad|windows on the pad|the windows that wait on the pad
-due|now|-|-|bar_here_always|bar_fact_due|bar_click_due|reminder due|a reminder that is due
-media|now|-|toggle|bar_here_media|bar_fact_media|bar_click_media|now playing|now playing: a click plays or pauses it, the wheel skips
-lan|network|-|-|bar_here_lan|bar_fact_lan|bar_click_open|wired network|the wired network
-bt|network|-|-|bar_here_bt|bar_fact_bt|bar_click_open|bluetooth|bluetooth
-wifi|network|level|-|bar_here_wifi|bar_fact_wifi|bar_click_open|wi-fi|wi-fi; pinned, its signal as a number, with a gauge or none
-light|screen|level|-|bar_here_light|bar_fact_light|bar_click_light|brightness|the brightness of the screen the bar is on; pinned, a number sets it, with a gauge or none
-mic|sound|level|-|bar_here_always|bar_fact_mic|bar_click_sound|microphone|the microphone, a red dot while something records; pinned, its level
-out|sound|level|toggle|bar_here_always|bar_fact_out|bar_click_sound|volume|the sound, its sign mutes; pinned, a number sets the level, with a gauge or none
-cpu|power|level|-|bar_here_cpu|bar_fact_cpu|bar_click_vital|cpu|how busy the processor is since the last line; pinned, its number, with a gauge or none
-memory|power|level|-|bar_here_memory|bar_fact_memory|bar_click_vital|memory|the memory in use; pinned, its number, with a gauge or none
-temp|power|level|-|bar_here_temp|bar_fact_temp|bar_click_vital|temperature|the temperature of the processor; pinned, its number in degrees, with a gauge or none
-disk|power|level|-|bar_here_disk|bar_fact_disk|bar_click_vital|disk|how full the disk that holds your home folder is; pinned, its number, with a gauge or none
-kb|time|-|toggle|bar_here_kb|bar_fact_kb|bar_click_kb|keyboard|the keyboard layout in use
-osk|time|-|toggle|bar_here_osk|bar_fact_osk|bar_click_osk|on-screen keyboard|the on-screen keyboard, where a touchscreen is: a tap shows or hides it
-bat|time|-|-|bar_here_bat|bar_fact_bat|bar_click_open|battery|the battery
-clock|time|-|-|bar_here_always|bar_fact_clock|bar_click_open|time|the time
-notifications|time|-|-|bar_here_notifications|bar_fact_notifications|bar_click_notifications|notifications|the notifications not seen; a moon in do not disturb'
+BAR_TABLE='pad|now|-|toggle|bar_here_always|bar_fact_pad|bar_click_pad|windows on the pad|the windows that wait on the pad|-
+due|now|-|-|bar_here_always|bar_fact_due|bar_click_due|reminder due|a reminder that is due|reminders
+media|now|-|toggle|bar_here_media|bar_fact_media|bar_click_media|now playing|now playing: a click plays or pauses it, the wheel skips|media
+lan|network|-|-|bar_here_lan|bar_fact_lan|bar_click_open|wired network|the wired network|lan
+bt|network|-|-|bar_here_bt|bar_fact_bt|bar_click_open|bluetooth|bluetooth|bt
+wifi|network|level|-|bar_here_wifi|bar_fact_wifi|bar_click_open|wi-fi|wi-fi; pinned, its signal as a number, with a gauge or none|wifi
+light|screen|level|-|bar_here_light|bar_fact_light|bar_click_light|brightness|the brightness of the screen the bar is on; pinned, a number sets it, with a gauge or none|display
+mic|sound|level|-|bar_here_always|bar_fact_mic|bar_click_sound|microphone|the microphone, a red dot while something records; pinned, its level|sound
+out|sound|level|toggle|bar_here_always|bar_fact_out|bar_click_sound|volume|the sound, its sign mutes; pinned, a number sets the level, with a gauge or none|sound
+cpu|power|level|-|bar_here_cpu|bar_fact_cpu|bar_click_vital|cpu|how busy the processor is since the last line; pinned, its number, with a gauge or none|-
+memory|power|level|-|bar_here_memory|bar_fact_memory|bar_click_vital|memory|the memory in use; pinned, its number, with a gauge or none|-
+temp|power|level|-|bar_here_temp|bar_fact_temp|bar_click_vital|temperature|the temperature of the processor; pinned, its number in degrees, with a gauge or none|-
+disk|power|level|-|bar_here_disk|bar_fact_disk|bar_click_vital|disk|how full the disk that holds your home folder is; pinned, its number, with a gauge or none|-
+kb|time|-|toggle|bar_here_kb|bar_fact_kb|bar_click_kb|keyboard|the keyboard layout in use|keyboard
+osk|time|-|toggle|bar_here_osk|bar_fact_osk|bar_click_osk|on-screen keyboard|the on-screen keyboard, where a touchscreen is: a tap shows or hides it|-
+bat|time|-|-|bar_here_bat|bar_fact_bat|bar_click_open|battery|the battery|bat
+clock|time|-|-|bar_here_always|bar_fact_clock|bar_click_open|time|the time|clock
+notifications|time|-|-|bar_here_notifications|bar_fact_notifications|bar_click_notifications|notifications|the notifications not seen; a moon in do not disturb|notifications'
 # the modules a bar is shipped without, the vitals (v0.176): hidden until the person shows them, and where a saved
 # order does not name them (arrange_new)
 BAR_HIDDEN_SHIPPED='cpu memory temp disk'
@@ -52,11 +52,13 @@ BAR_FRAME=''
 BAR_GROUP_OF=' '
 BAR_SAYS_OF=' '
 BAR_TOGGLES=''
+BAR_ENUM_SETTINGS=''
 BAR_GROUPS=''
-while IFS='|' read -r _atn _atg _atl _att _ath _ats _atr; do
+while IFS='|' read -r _atn _atg _atl _att _ath _ats _atc _atpn _atw _atp; do
     BAR_MODULES="$BAR_MODULES $_atn"; BAR_GROUP_OF="$BAR_GROUP_OF$_atn=$_atg "; BAR_SAYS_OF="$BAR_SAYS_OF$_atn=$_ats "
     [ "$_atl" != level ] || BAR_LEVELS="${BAR_LEVELS:+$BAR_LEVELS }$_atn"
     [ "$_att" != toggle ] || BAR_TOGGLES="${BAR_TOGGLES:+$BAR_TOGGLES }$_atn"
+    [ "$_atp" = - ] || BAR_ENUM_SETTINGS="${BAR_ENUM_SETTINGS:+$BAR_ENUM_SETTINGS|}$_atn"   # the modules with settings of their own
     if [ "$_atg" = time ]; then BAR_FRAME="${BAR_FRAME:+$BAR_FRAME }$_atn"; else BAR_STATUS="${BAR_STATUS:+$BAR_STATUS }$_atn"; fi
 done <<EOF
 $BAR_TABLE
@@ -74,17 +76,19 @@ for _atn in ${BAR_MODULES#workspaces }; do BAR_ENUM_MODULES="${BAR_ENUM_MODULES:
 for _atn in $BAR_STATUS $BAR_GROUPS default; do BAR_ENUM_MOVES="${BAR_ENUM_MOVES:+$BAR_ENUM_MOVES|}$_atn"; done
 
 # arrange_row NAME -> its row: _ag its group, _al level or nothing, _at toggle or nothing, _ah _as _ac its three
-# functions, _an its plain name, _aw what it shows; 1 for a name the table does not have
+# functions, _an its plain name, _aw what it shows, _ap the page of its own settings or nothing; 1 for a name the
+# table does not have
 arrange_row() {
-    while IFS='|' read -r _arn _ag _al _at _ah _as _ac _an _aw; do
+    while IFS='|' read -r _arn _ag _al _at _ah _as _ac _an _aw _ap; do
         [ "$_arn" = "$1" ] || continue
         [ "$_al" = level ] || _al=''
         [ "$_at" = toggle ] || _at=''
+        [ "$_ap" != - ] || _ap=''
         return 0
     done <<EOF
 $BAR_TABLE
 EOF
-    _ag=''; _al=''; _at=''; _ah=''; _as=''; _ac=''; _an=''; _aw=''
+    _ag=''; _al=''; _at=''; _ah=''; _as=''; _ac=''; _an=''; _aw=''; _ap=''
     return 1
 }
 # arrange_group NAME -> _ag, its group, with no walk of the table; 1 and nothing for a name the table does not have.
@@ -415,6 +419,13 @@ arrange_module() {   # arrange_module "NAME to=VALUE" -> the receipt
     arrange_write
     case $_mov in gauge) echo "$(tl '%s pinned with gauge' "$_mop")" ;; *) echo "$_mop $_mov" ;; esac
 }
+arrange_settings() {   # arrange_settings NAME -- home at the page of a module's own settings (#a5-bar-module-row)
+    arrange_row "${1:-}" || refuse_in bar "$(tl '%s is no module of the bar' "${1:-}")"
+    [ -n "$_ap" ] || refuse_in bar "$(tl '%s has no settings of its own' "$_an")"
+    bar_desktop_here
+    bar_panel_open "$_ap"
+    echo "$(tl 'the settings of %s, opened' "$_an")"
+}
 arrange_step() {   # arrange_step "NAME to=WHERE [other=OTHER]" | default -> the move's receipt; 1 with why when it is not made
     _stn=${1%% *}; _stw=''; _sto=''
     case $1 in *' to='*) _stw=${1#* to=}; _stw=${_stw%% *} ;; esac
@@ -451,6 +462,6 @@ arrange_rows() {
     for _rom in $_order; do
         arrange_row "$_rom" && "$_ah" || continue
         _rov=$(arrange_value "$_rom"); _rol=''; [ -z "$_al" ] || _rol=1; _rox=1; [ "$_ag" != time ] || _rox=''
-        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$_rom" "$_an" "$(arrange_group_words "$_ag")" "$_rov" "$_rol" "$_rox"
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$_rom" "$_an" "$(arrange_group_words "$_ag")" "$_rov" "$_rol" "$_rox" "$_ap"
     done
 }

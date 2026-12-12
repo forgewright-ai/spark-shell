@@ -664,7 +664,7 @@ bar_click_level() {   # bar_click_level RELX WIDTH -> l, the level a click there
     [ "$2" -gt 0 ] || return 1
     l=$(( ($1 * 100 / $2 + 2) / 5 * 5 )); [ "$l" -le 100 ] || l=100; [ "$l" -ge 0 ] || l=0
 }
-bar_click_open() { [ "$3" != 1 ] || bar_panel_open "$1"; }   # a module with nothing to set on the bar: its section
+bar_click_open() { [ "$3" != 1 ] || ! arrange_row "$1" || [ -z "$_ap" ] || bar_panel_open "$_ap"; }   # a module with nothing to set on the bar: the page of its own settings, as the bar's table names it
 bar_click_pad() { [ "$3" != 1 ] || sh "$REPO/spark-shell" desktop pad toggle >/dev/null 2>&1 || :; }
 bar_click_due() { [ "$3" != 1 ] || bar_panel_open reminders; }
 bar_click_media() {   # the sign and the text play or pause; the wheel skips, up to the next track and down to the one before
@@ -1022,7 +1022,7 @@ bar_move_verb() {   # bar_move_verb WORD... -> 0 where the words are a move's: d
         *) return 1 ;;
     esac
 }
-cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [auto|N|bigger|smaller] | labels [on|off] | motion [on|off] | tray [on|off] | workspaces [COUNT] | pin [MODULE...] | unpin|hide|show MODULE... | gauge MODULE... [on|off] | move NAME WHERE [OTHER] | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
+cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [auto|N|bigger|smaller] | labels [on|off] | motion [on|off] | tray [on|off] | workspaces [COUNT] | pin [MODULE...] | unpin|hide|show MODULE... | gauge MODULE... [on|off] | move NAME WHERE [OTHER] | settings MODULE | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
     case ${1:-} in labels) config_mend ;; esac   # labels sets BAR_GLYPHS again: a bad value of it does not stop it
     config_load
     # pin, unpin, hide, show, gauge and move are verbs before their own words alone: modules' names, a gauge's on or
@@ -1039,6 +1039,7 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [aut
         volume) shift; bar_volume_key "${1:-}"; return ;;
         light) shift; case ${1:-} in up|down) light_set "$1" >/dev/null || :; return ;; *) refuse_in bar "light takes up or down" ;; esac ;;
         panel) shift; cmd_panel "$@"; return ;;
+        settings) shift; [ $# = 1 ] || refuse_in bar "settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')"; arrange_settings "$1"; return ;;
         top|bottom) bar_where "$1"; return ;;
         size) shift; bar_size "$@"; return ;;
         text) shift; verb_moved 'bar text' 'bar size'; bar_size "$@"; return ;;   # bar size since v0.193, for one update
@@ -1051,7 +1052,7 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [aut
         seen) return 0 ;;   # v0.169's mako config says it at each one it shows, until that mako ends: the server counts them now
         again) [ "$OS" = Darwin ] || { [ "${2:-}" = font ] && sparkbar_has_font; } || { sparkbar_again; layout_refit_soon; }; return 0 ;;   # the status loop's, apart from it: a new font, which a verb may have given the bar already
         on|off|'') ;;
-        -*) refuse_in bar "$1 is not a bar command: on, off, top, bottom, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, keys, status, volume, panel, or words for what you want" ;;
+        -*) refuse_in bar "$1 is not a bar command: on, off, top, bottom, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want" ;;
         *) [ "$OS" != Darwin ] || refuse_in bar "not on macOS, which has its own desktop"; bar_want "$*"; return ;;
     esac
     which=both; case ${LAYOUT_ON:-} in terminal) which=rooms ;; desktop) which=windows ;; esac

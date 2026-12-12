@@ -1207,6 +1207,10 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             // one of a row's steps, in the provider's words: a row of its own, no sign
             if let Some(c) = app.steps_row.as_ref().and_then(|r| r.tool.iter().chain(r.more.iter()).nth(*k)) {
                 pen.put(4, y, &app.step_words(c), pal.fg, false, lit);
+                if let Some(k) = c.key.as_deref().filter(|_| c.children.is_none()) {
+                    pen.chip(pen.end(y).saturating_sub(cells(k) as u16 + 4), y, k);
+                    // the key that runs it too, as a row's key is drawn (#a5-bar-module-row)
+                }
                 if c.children.is_some() {
                     // a choice: what it has now, then the arrow that says a list opens
                     let end = pen.end(y).saturating_sub(2);
