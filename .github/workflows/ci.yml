@@ -643,8 +643,9 @@ jobs:
           su ada -c "SPARK_SHELL_FENCE=ci python3 -I -W ignore::DeprecationWarning '$GITHUB_WORKSPACE/test/notifications_bus_test.py'"
           # the lock before a sleep under logind, against a stand-in manager on a private bus: the lock runs before the delay is let go, and a lock that hangs is cut at its wait
           su ada -c "SPARK_SHELL_FENCE=ci python3 -I '$GITHUB_WORKSPACE/test/sleep_lock_test.py'"
-          # the lock for real on this family's sway: no key reaches the session while it is up, a killed lock leaves it locked, the password through PAM unlocks. This container's PAM service for the lock lets anyone in, written here and nowhere else
+          # the lock for real on this family's sway: no key reaches the session while it is up, a wrong password and a killed lock leave it locked, the right password through PAM unlocks. This container's PAM service for the lock asks for the proof's own word, written here and nowhere else
           python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam > /etc/pam.d/spark-shell-lock
+          python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam-word > /usr/local/bin/spark-shell-lock-proof && chmod 755 /usr/local/bin/spark-shell-lock-proof
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/lock_desktop_proof.py' \$HOME/proof/lock"
       - name: the memory guard under real pressure, in a 256 MB cgroup of its own (test/memory_proof.py)
         # root makes the cgroup; the guard, spark-shell and everything in the
