@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- `spark-shell theme check FILE` judges a theme file the way an install
+  does and changes nothing: no theme is saved and the look stays.
+- A theme file or a gallery picture is refused when its PNG does not
+  hold the pixels its header says, before anything draws it.
+
 ## v0.217.1
 
 - Installing a theme file saves the theme in your themes and leaves

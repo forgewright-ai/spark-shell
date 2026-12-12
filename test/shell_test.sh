@@ -10915,7 +10915,7 @@ k2=''; for _xb in link script loop key; do
 done
 rc3=0; k3=$(sh "$SH" theme check "$H/nord.spark-theme" 2>&1) || rc3=$?; k4=$(sh "$SH" theme install "$H/nord.spark-theme" 2>&1 | tail -1)
 k5=changed; [ "$(ls -A "$th_dir" | paste -sd ' ' -)" != "$_ck0" ] || [ "$(cksum < "$cfg")" != "$_ck1" ] || k5=same
-sh "$SH" theme install "$_xf" >/dev/null 2>&1; rc6=0; k6=$(sh "$SH" theme check "$_xf" 2>&1) || rc6=$?; sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null
+sh "$SH" theme install "$_xf" >/dev/null 2>&1 || :; rc6=0; k6=$(sh "$SH" theme check "$_xf" 2>&1) || rc6=$?; sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null
 rc7=0; k7=$(sh "$SH" theme check 2>&1) || rc7=$?
 k8=''; for _xb in swell clipped; do k8="$k8|$(sh "$SH" theme check "$H/$_xb.spark-theme" 2>&1 | tail -1)|$(sh "$SH" theme install "$H/$_xb.spark-theme" 2>&1 | tail -1)"; done
 rc9=0; k9=$(sh "$SH" theme check "$H/sound.spark-theme" 2>&1) || rc9=$?
