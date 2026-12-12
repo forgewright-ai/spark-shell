@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # ---------------------------------------------- verbs: theme, font, quiet
 # sets: MOTION_DIR MOTION_NOW THEME_COLOR_WORDS THEME_WORDS WORDS_TAKE
-# reads: ANIMATION_NAMES CONFIG CONFIG_DIR CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GALLERY_KEYS GLYPH_FAMILIES LOOKS_DIR LOOK_FORMAT MODE NEON NEON_OLD NL OS PALETTE_DIR PALETTE_MARK PALETTE_WHY PANEL_SEP PANEL_TICK PATH_REFUSED PM RENDERED REPO ROOT SCENE_MAKE STATE_DIR TAB TERMINAL_SEEN TERM_PALETTE_FORMATS THEME_ENV THEME_FILE_PICTURE_MAX THEME_KEYS THEME_TRASH TMP WALL_NAMES WALL_SCENES WALL_SHIPPED
+# reads: ANIMATION_NAMES CONFIG CONFIG_DIR CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GALLERY_KEYS GLYPH_FAMILIES LOOKS_DIR LOOK_FORMAT MODE NEON NEON_OLD NL OS PALETTE_DIR PALETTE_MARK PALETTE_WHY PANEL_SEP PANEL_TICK PATH_REFUSED PM RENDERED REPO ROOT SCENE_MAKE STATE_DIR TAB TERMINAL_SEEN TERM_PALETTE_FORMATS THEME_ENV THEME_FILE_PICTURE_MAX THEME_KEYS THEME_OWN_KEYS THEME_TRASH TMP WALL_NAMES WALL_SCENES WALL_SHIPPED
 refuse_in() { echo "spark-shell $1: $2"; exit 1; }   # refuse_in VERB SENTENCE
 seat_on() { _r=$(rc_files); _r=${_r%% *}; [ -L "$HOME/$_r" ] && [ "$(readlink "$HOME/$_r")" = "$(rc_tree)/$_r" ]; }
 look_now() {   # after a palette change
@@ -105,6 +105,68 @@ look_taken() {   # the config's lines for what look_take changed, in one step; 1
     for _k in $_ltk; do eval "_v=\$$_k"; set -- "$@" "$_k" "$_v"; done
     config_keep "$@"
 }
+# --- a component's own settings (#a5-cascade): THEME_OWN lists the keys the person set themselves, and a theme apply
+# writes none of them. own_parse (src/config.sh) reads it and writes it
+own_is() { case " ${THEME_OWN:-} " in *" $1 "*) ;; *) return 1 ;; esac; }   # own_is KEY -> 0 when the person made KEY their own
+own_with() {   # own_with KEY add|drop -> _own: THEME_OWN with KEY added or taken off
+    _oww=''
+    for _owk in ${THEME_OWN:-}; do [ "$_owk" = "$1" ] || _oww="$_oww $_owk"; done
+    [ "$2" != add ] || _oww="$_oww $1"
+    own_parse "$_oww"
+}
+own_keep() {   # own_keep MARK KEY VALUE -- KEY set by the person: its line and THEME_OWN with MARK, one write under the lock
+    own_with "$1" add
+    config_keep "$2" "$3" THEME_OWN "$_own" || return 1
+    THEME_OWN=$_own; export THEME_OWN
+}
+own_follow() {   # own_follow KEY -- KEY back to the theme's value and off THEME_OWN, one write under the lock; 1 and why when it follows already
+    own_is "$1" || { echo "$(tl '%s follows the theme already' "$(own_word "$1")")"; return 1; }
+    _ofv=$(theme_value_of "$1" "${THEME:-}" "$(theme_dir "${THEME:-}")")
+    own_with "$1" drop
+    if [ "$1" = TEXT_SIZE ]; then _ofw=$(font_with '' "$_ofv"); config_keep FONT "$_ofw" THEME_OWN "$_own" || return 1; FONT=$_ofw; export FONT
+    else config_keep "$1" "$_ofv" THEME_OWN "$_own" || return 1; eval "$1=\$_ofv"; export "${1?}"; fi
+    THEME_OWN=$_own; export THEME_OWN
+}
+own_said() { echo "$(tl '%s follows the theme' "$(own_word "$1")")"; }   # own_said KEY -> the receipt of own_follow
+own_word() {   # own_word KEY -> the setting's name as its row says it
+    case $1 in
+        BAR_GLYPHS) tl 'text labels' ;; DIALOG_ICONS) tl 'app icons' ;; DIALOG_SPACING) tl 'app spacing' ;;
+        DIALOG_ANIMATION) tl 'animation' ;; TEXT_SIZE) tl 'text size' ;;
+    esac
+}
+own_words() {   # own_words KEYS -> their names, a comma between
+    _owo=''
+    for _owk in $1; do _owo="${_owo:+$_owo, }$(own_word "$_owk")"; done
+    printf '%s' "$_owo"
+}
+theme_value_of() {   # theme_value_of KEY NAME DIRECTORY [given] -> what the theme gives KEY, else its default (given: nothing); DIRECTORY read only through look_ok
+    _tvd=$3; [ -z "$_tvd" ] || look_ok "$_tvd" >/dev/null || _tvd=''
+    if [ "$1" = DIALOG_ANIMATION ]; then theme_animation_for "$2" "$_tvd"; return; fi
+    _tvv=''
+    if [ -n "$_tvd" ]; then
+        if [ "$1" = TEXT_SIZE ]; then
+            _tvv=$(look_get "$_tvd" TEXT_SIZE)
+            [ -n "$_tvv" ] || case $(look_get "$_tvd" FONT) in *size=[0-9]*) _tvv=$(look_get "$_tvd" FONT); _tvv=${_tvv##*size=}; _tvv=${_tvv%%[!0-9]*} ;; esac
+        else _tvv=$(look_get "$_tvd" "$1"); fi
+    fi
+    [ -n "$_tvv" ] || [ "${4:-}" != given ] || return 0
+    [ -n "$_tvv" ] || case $1 in BAR_GLYPHS) _tvv=signs ;; DIALOG_ICONS) _tvv=on ;; DIALOG_SPACING) _tvv=groups ;; TEXT_SIZE) _tvv=11 ;; esac
+    printf '%s' "$_tvv"
+}
+own_now() { if [ "$1" = TEXT_SIZE ]; then look_font_size; else eval "printf '%s' \"\${$1:-}\""; fi; }   # own_now KEY -> its value in use
+own_first() {   # -> _own_first: at the first apply since THEME_OWN came (no line of it in the config), the keys whose value
+    # differs from what the outgoing theme gives them: the person set those, so they stay theirs
+    _own_first=''
+    grep -q '^THEME_OWN=' "$CONFIG" 2>/dev/null && return 0
+    _ofd=$(theme_dir "${THEME:-}")
+    for _ofk in $THEME_OWN_KEYS; do
+        _ofv=$(own_now "$_ofk"); [ -n "$_ofv" ] || continue   # empty follows the theme: an animation empty is the palette's own
+        _oft=$(theme_value_of "$_ofk" "${THEME:-}" "$_ofd" given); [ -n "$_oft" ] || continue   # a key the theme gives no value never changed it
+        [ "$_ofv" = "$_oft" ] || _own_first="${_own_first:+$_own_first }$_ofk"
+    done
+    own_parse "$_own_first"; _own_first=$_own; THEME_OWN=$_own; export THEME_OWN
+    _ltk="$_ltk THEME_OWN"   # its line written with the apply's, even empty: the next apply has one
+}
 theme_animation_for() {   # NAME DIRECTORY -> the transition the theme requests
     if [ -n "$2" ]; then
         _taf=$(look_get "$2" ANIMATION)
@@ -120,19 +182,23 @@ theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
     [ "$name" = none ] || palette_render "$name" || refuse_in theme "$PALETTE_WHY"
     PALETTE_RENDERED=$name   # for theme_files
     pm_detect
+    own_first
     if [ -n "$_td" ]; then
         _lfc=$(look_get "$_td" FACE); _lsz=$(look_get "$_td" TEXT_SIZE)
+        ! own_is TEXT_SIZE || _lsz=$(look_font_size)   # the text size is yours: the theme brings its face alone
         for _k in WALLPAPER FONT ALPHA POINTER; do
             _v=$(look_get "$_td" "$_k")
             [ "$_k:$_v" != WALLPAPER:picture ] || _v=$_td/$(look_get "$_td" PICTURE)
             [ "$_k" != FONT ] || [ -z "$_lfc$_lsz" ] || _v=$(font_with "$_lfc" "$_lsz")   # format 2: face and size
             [ "$_k" != FONT ] || case $_v:$FONT in "$NEON_OLD"*:"$NEON"*) _v="$NEON${_v#"$NEON_OLD"}" ;; esac   # the old face renamed, its size kept
             [ "$_k" != FONT ] || [ -z "$_v" ] || face_word "${_v%%:*}" >/dev/null || _v="${FONT%%:*}${_v#"${_v%%:*}"}"   # a curated face only; the size always
+            [ "$_k" != FONT ] || [ -z "$_v" ] || ! own_is TEXT_SIZE || [ -n "$_lfc$(look_get "$_td" TEXT_SIZE)" ] || _v=$(FONT=$_v font_with '' "$(look_font_size)")   # format 1: its size is yours
             [ -n "$_v" ] || [ "$_k" = POINTER ] || continue
             [ "$_k" != POINTER ] || grep -q '^POINTER=' "$_td/look.env" 2>/dev/null || continue   # no POINTER line: yours stays
             look_take "$_k" "$_v"
         done
         for _k in BAR_GLYPHS GLYPH_FAMILY DIALOG_ICONS DIALOG_SPACING; do   # never WALLPAPER_MOTION: moving or still is yours, whatever the theme (v0.174.1)
+            ! own_is "$_k" || continue   # the person's own (#a5-cascade)
             _v=$(look_get "$_td" "$_k"); [ -z "$_v" ] || look_take "$_k" "$_v"
         done
         # its screensaver (v0.193), where one runs here; a theme saved before keeps yours
@@ -140,13 +206,12 @@ theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
     elif [ "$name" != none ] && [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] && ! wall_yours && _w=$(wall_for_palette "$name") && [ "$_w" != "$WALLPAPER" ]; then look_take WALLPAPER "$_w"   # the palette's drawing, unless a picture of yours
     elif [ "$name" = none ] && [ "${THEME:-none}" != none ] && ! art_wall_theirs && [ "${WALLPAPER:-default}" != default ]; then look_take WALLPAPER default   # leaving a theme for none, its picture goes with it (a theme of yours keeps its own in its folder): the plain ground; a picture or a color of yours stays. THEME is still the one left. None worn again (theme_wear) keeps a drawing you chose
     else _w=''; fi
-    # none is yours, and stays, unless the theme in use asked for it: then the next theme brings its own (a theme with no motion
-    # left every theme after it with none)
-    _tan=''; [ "$DIALOG_ANIMATION" != none ] || [ "$(theme_animation_for "${THEME:-}" "$(theme_dir "${THEME:-}")")" = none ] || _tan=yours
-    [ "$name" = none ] || [ -n "$_tan" ] || look_take DIALOG_ANIMATION "$(theme_animation_for "$name" "$_td")"
+    # the animation the theme brings, unless it is yours (#a5-cascade: a none you chose is on THEME_OWN, the first apply marks one)
+    [ "$name" = none ] || own_is DIALOG_ANIMATION || look_take DIALOG_ANIMATION "$(theme_animation_for "$name" "$_td")"
     look_take THEME "$name"
     look_taken || return 1
     case $_ltk in *' THEME') [ "$MODE" = dry ] || row ok config "THEME=$name ($CONFIG)" ;; esac
+    [ -z "$_own_first" ] || [ "$MODE" = dry ] || row ok theme "$(tl 'kept as yours, the theme leaves them: %s' "$(own_words "$_own_first")")"
     theme_files
     _painted=0
     look_now
@@ -721,15 +786,20 @@ theme_wallpaper() {   # theme_wallpaper [PATH|DRAWING|COLOR|default]
 theme_text() {   # theme_text [N|bigger|smaller] -- the pointer follows
     _sz=$(look_font_size); [ -n "$_sz" ] || refuse_in theme "FONT=$FONT has no size to change (the config)"
     [ -n "${1:-}" ] || { echo "$(tl 'text %s %s the pointer %s pixels' "$_sz" "$PANEL_SEP" "$(pointer_size_for "$_sz")")"; return; }
-    case $1 in bigger|smaller) ;; [6-9]|[1-3][0-9]|40) ;; *) refuse_in theme "text takes a size, 6 to 40, or bigger or smaller" ;; esac
+    case $1 in bigger|smaller|theme) ;; [6-9]|[1-3][0-9]|40) ;; *) refuse_in theme "text takes a size, 6 to 40, bigger, smaller or theme" ;; esac
     text_step "$1" || exit 1
 }
-text_step() {   # text_step N|bigger|smaller -> the receipt; 1 when refused
+text_step() {   # text_step N|bigger|smaller|theme -> the receipt; 1 when refused
     _sz=$(look_font_size); [ -n "$_sz" ] || { echo "FONT=$FONT has no size to change (the config)"; return 1; }
+    if [ "$1" = theme ]; then   # the theme's size again (#a5-cascade)
+        own_follow TEXT_SIZE || return 1; look_apply "the text is at the theme's size" || return 1; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; login_follow >/dev/null 2>&1 || :
+        own_said TEXT_SIZE; return 0
+    fi
     case $1 in bigger) _new=$((_sz + 1)) ;; smaller) _new=$((_sz - 1)) ;; *) _new=$1 ;; esac
     [ "$_new" -ge 6 ] && [ "$_new" -le 40 ] || { echo "$(tl 'text size %s stays (6 to 40)' "$_sz")"; return 1; }
     _f=$(printf '%s' "$FONT" | sed "s/size=$_sz/size=$_new/")
-    config_set FONT "$_f" >/dev/null; FONT=$_f; export FONT; look_apply "the text is at $_new" || return 1; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; login_follow >/dev/null 2>&1 || :
+    own_keep TEXT_SIZE FONT "$_f" || return 1; FONT=$_f; export FONT; look_apply "the text is at $_new" || return 1;   # the size yours now: a theme brings its face alone (#a5-cascade)
+    [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; login_follow >/dev/null 2>&1 || :
     echo "$(tl 'text at %s %s new windows and the bar take it; the pointer %s pixels' "$_new" "$PANEL_SEP" "$(pointer_size_for "$_new")")"
 }
 theme_face() {   # theme_face [neon|argon|xenon|radon|krypton]
@@ -756,10 +826,11 @@ anim_step() {   # anim_step NAME|none|next|back -> the receipt; 1 when refused
     # shellcheck disable=SC2086   # the names, a word each, on purpose
     case $1 in
         next|back) _an=$(printf '%s\n' none $ANIMATION_NAMES | awk -v c="$(anim_now)" -v d="$1" '{ n[NR] = $0; if ($0 == c) i = NR } END { if (!i) i = 1; print n[d == "next" ? i % NR + 1 : (i + NR - 2) % NR + 1] }') ;;
+        theme) own_follow DIALOG_ANIMATION || return 1; dialog_look; own_said DIALOG_ANIMATION; return 0 ;;
         own) anim_folder own '' >/dev/null || { echo "the theme has no opening and closing of its own -- spark-shell theme reel open|close FILE"; return 1; }; _an=own ;;
-        *) case " none $ANIMATION_NAMES " in *" $1 "*) _an=$1 ;; *) echo "$(tl 'animation takes none, %s, next or back' "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return 1 ;; esac ;;
+        *) case " none $ANIMATION_NAMES " in *" $1 "*) _an=$1 ;; *) echo "$(tl 'animation takes none, %s, next, back or theme' "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return 1 ;; esac ;;
     esac
-    config_set DIALOG_ANIMATION "$_an" >/dev/null; DIALOG_ANIMATION=$_an; export DIALOG_ANIMATION
+    own_keep DIALOG_ANIMATION DIALOG_ANIMATION "$_an" || return 1; DIALOG_ANIMATION=$_an; export DIALOG_ANIMATION   # yours now: a theme leaves it (#a5-cascade)
     dialog_look   # a home that is open, in another window, closes with it
     if [ "$_an" = none ]; then echo "$(tl 'animation none %s the dialog opens and closes with no motion' "$PANEL_SEP")"; else echo "$(tl "animation %s %s from the dialog's next opening" "$_an" "$PANEL_SEP")"; fi
 }

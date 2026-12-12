@@ -8388,7 +8388,7 @@ mcp theme "$(call 1 theme_palette '{"name":"nord"}')" "$(call 2 theme_palette '{
 nfg=$(sed -n 's/^THEME_FG=#//p' "$REPO/gallery/theme/nord.env"); nbg=$(sed -n 's/^THEME_BG=#//p' "$REPO/gallery/theme/nord.env")
 ans 1 | jq -e --arg f "$nfg" --arg b "$nbg" '.result.structuredContent.palette | (.HEX_FG | ascii_downcase) == ($f | ascii_downcase) and (.PANEL_BG | test("^[0-9a-fA-F]{6}$")) and (.PANEL_BG | ascii_downcase) != ($b | ascii_downcase) and (keys == (["GLYPH_FAMILY", "HEX_ACCENT", "HEX_FG", "PANEL_BG", "PANEL_HI", "PANEL_MUTED"] + [range(16) | "HEX_ANSI_\(.)"] | sort)) and .GLYPH_FAMILY == "stone" and all(to_entries[] | select(.key | startswith("HEX_ANSI_")); .value | test("^[0-9a-fA-F]{6}$"))' >/dev/null \
     && ok "provide theme: a step's result carries the palette as it is now, the dialog's surface a shade off the background, so the dialog repaints itself; the glyph family with it (#248), and the 16 colors a drawn piece takes (#247)" || bad "theme palette in result" "$(ans 1 | jq -c .result.structuredContent.palette) fg=$nfg bg=$nbg"
-[ "$(ans 2 | jq -r .error.code)" = -32602 ] && ans 2 | jq -e '.error.message | startswith("theme_palette: name is one of ") and contains("nord") and contains("none")' >/dev/null && [ "$(ans 3 | jq -r .error.message)" = "theme_text: size is one of bigger, smaller, $(awk 'BEGIN { for (i = 6; i <= 40; i++) printf "%s%d", (i > 6 ? ", " : ""), i }')" ] && [ "$(ans 4 | jq -r .error.message)" = 'theme_alpha: no argument x' ] \
+[ "$(ans 2 | jq -r .error.code)" = -32602 ] && ans 2 | jq -e '.error.message | startswith("theme_palette: name is one of ") and contains("nord") and contains("none")' >/dev/null && [ "$(ans 3 | jq -r .error.message)" = "theme_text: size is one of bigger, smaller, theme, $(awk 'BEGIN { for (i = 6; i <= 40; i++) printf "%s%d", (i > 6 ? ", " : ""), i }')" ] && [ "$(ans 4 | jq -r .error.message)" = 'theme_alpha: no argument x' ] \
     && [ "$(ans 5 | jq -r .error.message)" = 'no tool wifi_connect in theme' ] && [ "$(ans 6 | jq -r .error.code)" = -32602 ] && [ "$(ans 7 | jq -r .error.message)" = 'theme_alpha: value is a number, 0 to 1' ] \
     && ok "provide: a palette no row offers is outside the schema's enum, -32602 with the names; an argument outside its schema, an argument it lacks, another section's tool and a name of another shape are -32602" || bad "provide refusals" "$(cat "$H/mcp.out")"
 mcp theme "$(call 1 theme_palette '{"name":"none"}')"; grep -q '^THEME=none$' "$HOME/.config/spark-shell/config" && [ "$(ans 1 | jq -c '.result.structuredContent.undo')" = '{"name":"theme_palette","arguments":{"name":"nord"}}' ] \
@@ -9109,9 +9109,37 @@ for e in $(sed -n 's/^ANIM_PAIRED="\(.*\)"$/\1/p' "$SRC"); do [ -d "$REPO/galler
     && ok "theme: a palette brings its piece (nord the tide), none stays none, every one of the 16 palettes paired with a piece it has (#122)" || bad "animation pairs" "$a1 $a2 missing: ${a3:-}"
 # a theme that asks for no motion leaves the next its own: that none was the theme's, not yours (v0.170.2 kept it for every theme after)
 _sn=$HOME/.config/spark-shell/themes/still-study; mkdir -p "$_sn"; cp "$REPO/gallery/theme/nord.env" "$_sn/palette.env"; printf 'FORMAT=2\nPALETTE=nord\nANIMATION=none\n' > "$_sn/look.env"
+sh "$SH" theme animation theme >/dev/null 2>&1   # the none set above is yours: back to the theme's, so a theme brings its own again (#a5-cascade)
 sh "$SH" theme still-study >/dev/null 2>&1; a4=$(sed -n 's/^DIALOG_ANIMATION=//p' "$HOME/.config/spark-shell/config"); sh "$SH" theme nord >/dev/null 2>&1; a5=$(sed -n 's/^DIALOG_ANIMATION=//p' "$HOME/.config/spark-shell/config")
 [ "$a4" = none ] && [ "$a5" = tide ] && ok "theme: after a theme that asks for no motion, the next theme brings its own piece (nord the tide)" || bad "animation after a still theme" "$a4 $a5"
 rm -rf "$_sn"
+# a component's own settings (#a5-cascade): THEME_OWN lists the keys the person set, read and written through one parser;
+# a theme apply writes none of them; "theme" takes one back to the theme's; the first apply marks what differed
+_ocf=$HOME/.config/spark-shell/config; _oth=$HOME/.config/spark-shell/themes/owntest
+mkdir -p "$_oth"; cp "$REPO/gallery/theme/nord.env" "$_oth/palette.env"; printf 'FORMAT=2\nPALETTE=nord\nDIALOG_ICONS=on\nDIALOG_SPACING=none\nBAR_GLYPHS=words\n' > "$_oth/look.env"
+_op=$(sh -c '. "$1/src/config.sh"; own_parse "$2"; printf "%s" "$_own"' sh "$REPO" "$(printf 'TEXT_SIZE $(touch %s/owned) "DIALOG_ICONS" NOPE\nBAR_GLYPHS  BAR_GLYPHS ;rm -rf x' "$H")")
+[ "$_op" = 'BAR_GLYPHS TEXT_SIZE' ] && [ ! -e "$H/owned" ] \
+    && ok "THEME_OWN's parser (#a5-cascade): a command substitution, a quoted key, an unknown key, a newline, a duplicate and a semicolon: the known names alone, once each, in their order, nothing run" || bad "own parse" "[$_op] $(ls "$H/owned" 2>&1)"
+printf 'DESKTOP=sway\nTHEME=owntest\nTHEME_OWN=$(touch %s/owned) DIALOG_ICONS\n' "$H" > "$_ocf"
+st=0; _os0=$(sh "$SH" home spacing rows 2>&1) || st=$?
+[ "$st" = 1 ] && printf '%s' "$_os0" | grep -q 'refused, these lines are not KEY=value' && [ ! -e "$H/owned" ] && ! grep -q '^DIALOG_SPACING=' "$_ocf" \
+    && ok "THEME_OWN with a command substitution in the config (#a5-cascade): the config is refused whole before anything reads it, nothing run, nothing written" || bad "own hostile config" "$st $_os0"
+printf 'DESKTOP=sway\nTHEME=owntest\nTHEME_OWN=NOPE DIALOG_ICONS  DIALOG_ICONS BAR_GLYPHSX\n' > "$_ocf"
+_os1=$(sh "$SH" home spacing rows 2>&1) || :; _ol1=$(sed -n 's/^THEME_OWN=//p' "$_ocf")
+[ "$_ol1" = 'DIALOG_ICONS DIALOG_SPACING' ] && grep -qx 'DIALOG_SPACING=rows' "$_ocf" \
+    && ok "home spacing rows (#a5-cascade): the value and THEME_OWN written together; a THEME_OWN line with an unknown key, a near name and a duplicate read as the one known name in it" || bad "own write" "$_os1 [$_ol1] $(cat "$_ocf")"
+printf 'DESKTOP=sway\nTHEME=nord\nTHEME_OWN=\n' > "$_ocf"
+sh "$SH" home icons off >/dev/null 2>&1 || :; sh "$SH" home spacing rows >/dev/null 2>&1 || :; sh "$SH" theme owntest >/dev/null 2>&1 || :
+grep -qx 'DIALOG_ICONS=off' "$_ocf" && grep -qx 'DIALOG_SPACING=rows' "$_ocf" && grep -qx 'BAR_GLYPHS=words' "$_ocf" && grep -qx 'THEME_OWN=DIALOG_ICONS DIALOG_SPACING' "$_ocf" \
+    && ok "theme apply (#a5-cascade): it writes no key on THEME_OWN (your icons and spacing stay), and brings the text labels, which follow it" || bad "own kept by apply" "$(cat "$_ocf")"
+_ob1=$(sh "$SH" home icons theme 2>&1) || :; st=0; _ob2=$(sh "$SH" home icons theme 2>&1) || st=$?
+[ "$_ob1" = 'app icons follows the theme' ] && grep -qx 'DIALOG_ICONS=on' "$_ocf" && grep -qx 'THEME_OWN=DIALOG_SPACING' "$_ocf" && [ "$st" = 1 ] && [ "$_ob2" = 'app icons follows the theme already' ] \
+    && ok "home icons theme (#a5-cascade): back to the theme's own value and off THEME_OWN, said; again, refused with why" || bad "own follow" "$_ob1 | $st $_ob2 | $(cat "$_ocf")"
+printf 'DESKTOP=sway\nTHEME=owntest\nDIALOG_SPACING=rows\nBAR_GLYPHS=words\nDIALOG_ICONS=on\n' > "$_ocf"
+_of1=$(sh "$SH" theme nord 2>&1) || :
+grep -qx 'THEME_OWN=DIALOG_SPACING' "$_ocf" && printf '%s' "$_of1" | grep -q 'kept as yours, the theme leaves them: app spacing$' \
+    && ok "theme apply, the first since THEME_OWN came (#a5-cascade): a key that differs from what the outgoing theme gave is marked yours and named in the receipt; one the theme gave is not" || bad "own first" "$(cat "$_ocf") | $_of1"
+rm -rf "$_oth"
 printf 'DIALOG_ANIMATION=fireworks\n' >> "$HOME/.config/spark-shell/config"; st=0; o=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -ne 0 ] && printf '%s' "$o" | grep -q 'DIALOG_ANIMATION=fireworks' && ok "config: DIALOG_ANIMATION holds to none and the six (#122)" || bad "animation config" "$st $o"
 printf 'DESKTOP=sway\nTHEME=tokyonight-night\n' > "$HOME/.config/spark-shell/config"
@@ -9177,7 +9205,7 @@ a1=$(sed -n 's/^DIALOG_ANIMATION=//p' "$HOME/.config/spark-shell/config")
     && { [ "$(uname -s)" = Darwin ] || jq -e '.rows[] | select(.id == "theme:row:dialog-motion") | .columns == ["moon"] and .children == "spark-shell://theme/rows/animations" and .tool == null' "$H/trows.json" >/dev/null; } \
     && ok "theme animation, a palette with no pieces drawn ahead (#247): every piece in its list, the one set kept and played, none its own; the step names draw:moon for the dialog to draw" \
     || bad "animation any palette" "$o1 | $a1 | $(ans 2 | jq -c .result.structuredContent 2>&1) | $(cat "$H/anims.json") $(jq -c '.rows[] | select(.id == "theme:row:dialog-motion")' "$H/trows.json" 2>&1)"
-printf 'DESKTOP=sway\nTHEME=mine\nDIALOG_ANIMATION=ripple\n' > "$HOME/.config/spark-shell/config"; sh "$SH" theme nord >/dev/null 2>&1
+printf 'DESKTOP=sway\nTHEME=mine\nDIALOG_ANIMATION=ripple\nTHEME_OWN=\n' > "$HOME/.config/spark-shell/config"; sh "$SH" theme nord >/dev/null 2>&1   # ripple not yours: THEME_OWN says none (#a5-cascade)
 [ "$(sh "$SH" theme animation 2>&1 | cut -d' ' -f1-2)" = 'animation tide' ] && ok "theme animation: a shipped palette after a palette of yours brings its own piece" || bad "animation back" "$(sh "$SH" theme animation 2>&1)"
 cp "$H/config.anim" "$HOME/.config/spark-shell/config"; rm -f "$HOME/.config/spark-shell/themes/mine.env"
 mkdir -p "$H/gio"; cat > "$H/gio/gio" <<'STUB'
@@ -11182,7 +11210,7 @@ rc=0; out=$(sh "$SH" theme delete winter-desk 2>&1) || rc=$?
 out=$(sh "$SH" theme text); [ "$out" = "text 12 $SEP the pointer 24 pixels" ] && ok "theme text (bare): the size and the pointer's pixels" || bad "theme text bare" "$out"
 out=$(sh "$SH" theme text 16); [ "$out" = "text at 16 $SEP new windows and the bar take it; the pointer 32 pixels" ] && grep -qx 'FONT=DejaVu Sans Mono:size=16' "$cfg" && ok "theme text 16: FONT's size, the pointer 32 from 14 points" || bad "theme text 16" "$out $(grep FONT "$cfg")"
 rc=0; out=$(sh "$SH" theme text 99 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: text takes a size, 6 to 40, or bigger or smaller' ] && grep -qx 'FONT=DejaVu Sans Mono:size=16' "$cfg" && ok "theme text 99: refused in one line, FONT kept" || bad "theme text 99" "rc=$rc $out"
+[ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: text takes a size, 6 to 40, bigger, smaller or theme' ] && grep -qx 'FONT=DejaVu Sans Mono:size=16' "$cfg" && ok "theme text 99: refused in one line, FONT kept" || bad "theme text 99" "rc=$rc $out"
 out=$(sh "$SH" theme text smaller); [ "$out" = "text at 15 $SEP new windows and the bar take it; the pointer 32 pixels" ] && ok "theme text smaller: one point less" || bad "theme text smaller" "$out"
 sh "$SH" theme text 12 >/dev/null
 out=$(sh "$SH" theme transparency); [ "$out" = 'transparency 5%' ] && ok "theme transparency (bare): the percent" || bad "transparency bare" "$out"
@@ -12142,9 +12170,15 @@ if [ "$(uname -s)" != Darwin ]; then
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'app icons off' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "home_icons" and .arguments.to == "on"' >/dev/null \
         && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'app icons are off already' ] && ans 3 | jq -e '.error.message | startswith("home_icons:")' >/dev/null && grep -qx 'DIALOG_ICONS=off' "$cfg" \
         && ok "provide home_icons (#230): a step with its receipt and undo, kept in the config; the same value again refused, a wrong word too" || bad "icons steps" "$(cut -c1-400 "$H/mcp.out")"
-    sh "$SH" theme save iconlook >/dev/null 2>&1; sh "$SH" home icons on >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1
-    grep -qx 'DIALOG_ICONS=off' "$th_dir/iconlook/look.env" && grep -qx 'DIALOG_ICONS=off' "$cfg" \
-        && ok "theme save keeps the app icons, and the theme brings them back (#230)" || bad "icons look kept" "$(cat "$th_dir/iconlook/look.env" 2>&1; grep DIALOG_ICONS "$cfg")"
+    mcp home "$(call 1 home_icons '{"to":"theme"}')" "$(rq 2 resources/read '{"uri":"spark-shell://home/rows"}')"
+    ans 1 | jq -e '.result.structuredContent | .receipt == "app icons follows the theme" and .undo.name == "home_icons" and .undo.arguments.to == "off"' >/dev/null \
+        && ! ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:app-icons") | .more[]? | select(.arguments.to == "theme")' >/dev/null 2>&1 \
+        && ok "provide home_icons theme (#a5-cascade): back to the theme's with its receipt, and its undo puts off back (yours again); the row offers no way back once it follows" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
+    sh "$SH" home icons off >/dev/null 2>&1
+    sh "$SH" theme save iconlook >/dev/null 2>&1; sh "$SH" home icons on >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1; _ic1=$(sed -n 's/^DIALOG_ICONS=//p' "$cfg")
+    sh "$SH" home icons theme >/dev/null 2>&1; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1
+    grep -qx 'DIALOG_ICONS=off' "$th_dir/iconlook/look.env" && [ "$_ic1" = on ] && grep -qx 'DIALOG_ICONS=off' "$cfg" \
+        && ok "theme save keeps the app icons; a theme leaves the icons you set, and brings its own once they follow the theme (#230, #a5-cascade)" || bad "icons look kept" "$_ic1 $(cat "$th_dir/iconlook/look.env" 2>&1; grep 'DIALOG_ICONS\|THEME_OWN' "$cfg")"
     sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete iconlook </dev/null >/dev/null 2>&1; sh "$SH" home icons on >/dev/null 2>&1
     # a saved theme carries its screensaver (v0.193): saved with art, the clock chosen after, the theme brings art back;
     # a theme saved before, with no DISPLAY_SAVER line, leaves the one in use

@@ -1,5 +1,14 @@
 # Changelog
 
+## vnext
+
+- A theme leaves the settings you made yourself: text labels, app icons,
+  app spacing, the dialog's animation and the text size stay as you set
+  them when you change themes. Their row in settings offers "the
+  theme's" to follow the theme again, and Ctrl+Z puts yours back. The
+  first theme change after this update keeps each of these that
+  differs from what your theme gave, and names them.
+
 ## v0.212.1
 
 - At the largest text sizes, home draws its page in a full-screen window

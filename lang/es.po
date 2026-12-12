@@ -10437,3 +10437,33 @@ msgstr "nada reciente todavía"
 
 msgid "delete %s for good?"
 msgstr "¿eliminar definitivamente %s?"
+
+msgid "labels takes on, off or theme"
+msgstr "labels admite on, off o theme"
+
+msgid "icons takes on, off or theme"
+msgstr "icons admite on, off o theme"
+
+msgid "spacing takes none, groups, rows or theme"
+msgstr "spacing admite none, groups, rows o theme"
+
+msgid "animation takes none, %s, next, back or theme"
+msgstr "animation toma none, %s, next, back o theme"
+
+msgid "%s: %s takes on, off or theme"
+msgstr "%s: %s admite on, off o theme"
+
+msgid "%s follows the theme already"
+msgstr "%s ya sigue el tema"
+
+msgid "%s follows the theme"
+msgstr "%s sigue el tema"
+
+msgid "animation"
+msgstr "animación"
+
+msgid "kept as yours, the theme leaves them: %s"
+msgstr "se quedan como tuyos, el tema no los cambia: %s"
+
+msgid "the theme's"
+msgstr "del tema"
