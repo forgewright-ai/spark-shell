@@ -8,6 +8,14 @@
   decimal comma or point, and needs no model or network; a sum written
   wrong says why. The model's calc tool uses the same calculator.
 
+## v0.215.1
+
+- A provider now ends within a second of being told to stop while a
+  call is running. Under bash a stop that arrived as the provider began
+  waiting for its clock was acted on only at the clock's next tick, and
+  a clock that had been suspended never ticked. A call also times out
+  when its clock is suspended.
+
 ## v0.215
 
 - A theme leaves the settings you made yourself: text labels, app icons,
