@@ -1469,8 +1469,8 @@ else
         && ok "on --dry-run: the pad's settings it would rename are said, the config as it was (v0.143)" || bad "config renames dry" "$out"
     out=$(padon || :)
     printf '%s\n' "$out" | grep -q '^ok     config       3 settings of the pad are WINPAD_ now' && grep -qx 'WINPAD_PLACE=left center' "$_pc" && grep -qx 'WINPAD_SIDE_WIDTH=72' "$_pc" \
-        && [ "$(grep -c '^WINPAD_VIEW=' "$_pc")" = 1 ] && grep -qx 'WINPAD_VIEW=icons' "$_pc" && ! grep -q '^PAD_' "$_pc" \
-        && ok "on: the pad's settings named PAD_ are written under their WINPAD_ names, once; one held under both keeps its new line (v0.143)" || bad "config renames" "$out | $(grep 'PAD_' "$_pc")"
+        && [ "$(grep -c '^PAD_SHOW=' "$_pc")" = 1 ] && grep -qx 'PAD_SHOW=icons' "$_pc" && ! grep -q '^WINPAD_VIEW=' "$_pc" && ! grep -qE '^PAD_(PLACE|WIDTH|SIDE_WIDTH|HEIGHT|VIEW|BAND)=' "$_pc" \
+        && ok "on: the pad's settings named PAD_ are written under their WINPAD_ names, once; one held under both keeps its new line (v0.143); its view then PAD_SHOW (#a5-cascade)" || bad "config renames" "$out | $(grep 'PAD_' "$_pc")"
     out=$(padon || :)
     ! printf '%s\n' "$out" | grep -q ' config .*WINPAD_' && ok "on again: no setting is left to rename" || bad "config renames twice" "$out"
     # the renaming holds the config's lock as any change does (#31): paused before its move (SPARK_SHELL_CONFIG_HOLD,
@@ -4893,7 +4893,7 @@ _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAR=top' && printf '%s\n' "$_pe" | grep -qx "WINPAD_LOCK=$H/run/spark-shell-winpad.pid" && printf '%s\n' "$_pe" | grep -qx "WINPAD_STATE=$H/run/spark-shell-winpad.state" \
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_ACCENT=ff5555' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_FG=aaaaaa' && [ "$(printf '%s\n' "$_pe" | grep -cE '^WINPAD_(SURFACE|LIT|BAND_HEX|MUTED)=[0-9a-f]{6}$')" = 4 ] \
     && [ "$(printf '%s\n' "$_pe" | grep -cE '^WINPAD_(URGENT_LIT|CLOSE_INK)=[0-9a-f]{6}$')" = 2 ] && printf '%s\n' "$_pe" | grep -qx 'WINPAD_REST=idle' \
-    && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAND=off' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_GAP=8' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_VIEW=icons' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=0' \
+    && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAND=off' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_GAP=8' && printf '%s\n' "$_pe" | grep -qx 'PAD_SHOW=icons' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=0' \
     && printf '%s\n' "$_pe" | grep -qE '^WINPAD_FONT=.+ [0-9]+(px)?$' && printf '%s\n' "$_pe" | grep -qE '^WINPAD_ALPHA=[0-9.]+$' && printf '%s\n' "$_pe" | grep -q '^WINPAD_BAR_PID=' \
     && ok "desktop pad keys (Super+minus): no pad running, spark-winpad starts with --keys, the look, the place, the bar's place and its files in its environment (v0.133); the band's setting, its color apart, and the outer gap as its margin (#265, #266); the view, icons by default, and the height, 0 by default (#269)" || bad "pad keys start" "rc=$rc $out $(cat "$HOME/pad.log" 2>&1) | $_pe"
 # the pad on the bar is a piece of it, at a bar size of yours; at an edge of its own, the titles' size; with none, FONT's (the titles are sway's text)
@@ -4980,7 +4980,7 @@ cp "$H/cfg.pad" "$cfg"
 # the pad's settings as a config from v0.142 or before names them: read as they are until on writes the new names (v0.143)
 pad_down; printf 'PAD_PLACE=left center\nPAD_SIDE_WIDTH=72\nPAD_VIEW=titles\n' >> "$cfg"; pad_tree; padr keys; pad_up
 _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
-printf '%s\n' "$_pe" | grep -qx 'WINPAD_PLACE=left center' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_SIDE_WIDTH=72' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_VIEW=titles' \
+printf '%s\n' "$_pe" | grep -qx 'WINPAD_PLACE=left center' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_SIDE_WIDTH=72' && printf '%s\n' "$_pe" | grep -qx 'PAD_SHOW=names' \
     && ok "config: the pad's settings under their names through v0.142 (PAD_PLACE, PAD_SIDE_WIDTH, PAD_VIEW) are read as they are (v0.143)" || bad "pad old names" "rc=$rc $out $_pe"
 pad_down; cp "$H/cfg.pad" "$cfg"
 # the pad's band (#266): off by default, a switch of its own in the config; a running pad starts again to take it
@@ -5043,19 +5043,23 @@ printf 'WINPAD_BAND=maybe\n' >> "$cfg"; padr band
 sed -i.bak '/^WINPAD_BAND=/d' "$cfg"; rm -f "$cfg.bak"
 rm -f "$HOME/win.log"; rc=0; out=$(WINPAD_BAND=c3d0ee XDG_RUNTIME_DIR=$H/run SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" desktop pad band 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ "$out" = "pad band off $dot no band, its grip and its icons alone" ] && ok "config: a band's color a pad of v0.134 hands down as WINPAD_BAND, in no config file, leaves the default (#266)" || bad "pad band old pad env" "rc=$rc $out"
-# the pad's view (#269): icons by default, titles a switch of its own in the config; a running pad starts again to take it
-padr view
-[ "$rc" = 0 ] && [ "$out" = "pad view icons $dot one icon a window, its title beside it on hover" ] && ! grep -q '^WINPAD_VIEW=' "$cfg" && ok "desktop pad view: icons by default, said in one line, nothing written (#269)" || bad "pad view bare" "rc=$rc $out"
-padr view titles
-[ "$rc" = 0 ] && [ "$out" = "pad view titles $dot a slot a window, its icon, its app and its title" ] && grep -qx 'WINPAD_VIEW=titles' "$cfg" && ok "desktop pad view titles: in the config, with its receipt (#269)" || bad "pad view titles" "rc=$rc $out $(grep WINPAD_ "$cfg")"
-padr view
-[ "$rc" = 0 ] && [ "$out" = "pad view titles $dot a slot a window, its icon, its app and its title" ] && ok "desktop pad view: the view the config holds, said in one line (#269)" || bad "pad view bare titles" "rc=$rc $out"
-padr view titles
-[ "$rc" = 1 ] && [ "$out" = "spark-shell desktop: the pad's view is titles already" ] && ok "desktop pad view titles: titles already, refused in one line (#269)" || bad "pad view again" "rc=$rc $out"
-padr view grid
-_pv1=$rc$out; padr view icons titles
-[ "$_pv1" = '1spark-shell desktop: pad view takes icons or titles' ] && [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad view takes icons or titles' ] && grep -qx 'WINPAD_VIEW=titles' "$cfg" \
-    && ok "desktop pad view: another word, or two, refused in one line, the config as it was (#269)" || bad "pad view word" "$_pv1 | rc=$rc $out"
+# the pad's show (#269, #a5-cascade): icons by default, names a choice of its own in the config; a running pad starts again to take it
+padr show
+[ "$rc" = 0 ] && [ "$out" = "the pad shows icons $dot one icon a window, its title beside it on hover" ] && ! grep -q '^PAD_SHOW=' "$cfg" && ok "desktop pad show: icons by default, said in one line, nothing written (#269)" || bad "pad show bare" "rc=$rc $out"
+padr show names
+[ "$rc" = 0 ] && [ "$out" = "the pad shows names $dot a slot a window, its icon, its app and its title" ] && grep -qx 'PAD_SHOW=names' "$cfg" && ok "desktop pad show names: in the config, with its receipt (#269)" || bad "pad show names" "rc=$rc $out $(grep PAD_ "$cfg")"
+padr show
+[ "$rc" = 0 ] && [ "$out" = "the pad shows names $dot a slot a window, its icon, its app and its title" ] && ok "desktop pad show: the choice the config holds, said in one line (#269)" || bad "pad show bare names" "rc=$rc $out"
+padr show names
+[ "$rc" = 1 ] && [ "$out" = "spark-shell desktop: the pad shows names already" ] && ok "desktop pad show names: names already, refused in one line (#269)" || bad "pad show again" "rc=$rc $out"
+padr show grid
+_pv1=$rc$out; padr show icons names
+[ "$_pv1" = '1spark-shell desktop: pad show takes icons, names or theme' ] && [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad show takes icons, names or theme' ] && grep -qx 'PAD_SHOW=names' "$cfg" \
+    && ok "desktop pad show: another word, or two, refused in one line, the config as it was (#269)" || bad "pad show word" "$_pv1 | rc=$rc $out"
+padr view icons
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q 'desktop pad view is spark-shell desktop pad show now' && grep -qx 'PAD_SHOW=icons' "$cfg" \
+    && ok "desktop pad view, the old verb, kept one release: it says where it moved and sets PAD_SHOW (#a5-cascade)" || bad "pad view moved" "rc=$rc $out"
+padr show names >/dev/null
 # pins (#a4-pad-arrange): ids from anyone, read as data; a verb with a receipt writes them, and nothing else is written
 _pp=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="firefox ../x --help /usr/bin/x org.gnome.Nautilus firefox a\$b .hidden $(seq -f 'app%g' 1 30 | tr '\n' ' ')"; winpad_pins)
 _pp1=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="../x firefox"; winpad_pins)   # the last id, with no space after it, counts too
@@ -5095,14 +5099,14 @@ _pkh=$(awk -F '\t' '$1 ~ /"windows$/ && $3 ~ /desktop-window-up/ && NF == 3 { pr
     && ok "Super+Ctrl+arrow: the README, the template and Help say one line, naming no edge (#a4-pad-up)" || bad "window keys line" "$_pkr | $_pkt | $_pkh"
 padr place 'bottom center' 0 36 76
 pad_tree; padr keys; pad_up
-_pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'WINPAD_VIEW=titles' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
+_pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'PAD_SHOW=names' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
 _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
-padr view icons
+padr show icons
 _pi=0; while [ "$_pi" -lt 40 ] && [ "$(grep -c '' "$HOME/pad.log" 2>/dev/null)" -lt 2 ]; do sleep 0.1; _pi=$((_pi + 1)); done
-_pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'WINPAD_VIEW=icons' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
-[ "$rc" = 0 ] && [ "$out" = "pad view icons $dot one icon a window, its title beside it on hover" ] && grep -qx 'WINPAD_VIEW=icons' "$cfg" && printf '%s\n' "$_pe" | grep -qx 'WINPAD_VIEW=titles' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=76' \
-    && [ "$(grep -c '' "$HOME/pad.log")" = 2 ] && grep -qx 'WINPAD_VIEW=icons' "$HOME/winpad.env" && grep -qx 'WINPAD_HEIGHT=76' "$HOME/winpad.env" && grep -qx 'WINPAD_BAND=off' "$HOME/winpad.env" && grep -qE '^WINPAD_BAND_HEX=[0-9a-f]{6}$' "$HOME/winpad.env" && grep -qx 'WINPAD_GAP=8' "$HOME/winpad.env" \
-    && ok "desktop pad view icons: a running pad in titles, its height in its environment, starts again in icons, the band and the gap as they were (#269)" || bad "pad view again pad" "rc=$rc $out $(cat "$HOME/pad.log" "$HOME/winpad.env" 2>&1) | $_pe"
+_pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'PAD_SHOW=icons' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
+[ "$rc" = 0 ] && [ "$out" = "the pad shows icons $dot one icon a window, its title beside it on hover" ] && grep -qx 'PAD_SHOW=icons' "$cfg" && printf '%s\n' "$_pe" | grep -qx 'PAD_SHOW=names' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=76' \
+    && [ "$(grep -c '' "$HOME/pad.log")" = 2 ] && grep -qx 'PAD_SHOW=icons' "$HOME/winpad.env" && grep -qx 'WINPAD_HEIGHT=76' "$HOME/winpad.env" && grep -qx 'WINPAD_BAND=off' "$HOME/winpad.env" && grep -qE '^WINPAD_BAND_HEX=[0-9a-f]{6}$' "$HOME/winpad.env" && grep -qx 'WINPAD_GAP=8' "$HOME/winpad.env" \
+    && ok "desktop pad show icons: a running pad in names, its height in its environment, starts again in icons, the band and the gap as they were (#269)" || bad "pad show again pad" "rc=$rc $out $(cat "$HOME/pad.log" "$HOME/winpad.env" 2>&1) | $_pe"
 if [ "$(uname -s)" != Darwin ]; then
     # a new look is worn by the running pad in place (v0.171): its look file written, then SIGHUP, none started again,
     # so it never blinks out. This block's config and palette are put back after
@@ -5128,12 +5132,12 @@ if [ "$(uname -s)" != Darwin ]; then
     cp "$H/cfg.relook" "$cfg"; cp "$H/theme.relook" "$HOME/.config/spark/theme.env"
 fi
 pad_down
-for _pk in WINPAD_VIEW=grid WINPAD_VIEW=Icons 'WINPAD_VIEW=icons titles'; do
-    printf '%s\n' "$_pk" >> "$cfg"; padr view
-    [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "${_pk} in " && printf '%s\n' "$out" | grep -q ': icons or titles$' || bad "pad view config $_pk" "rc=$rc $out"
+for _pk in PAD_SHOW=grid PAD_SHOW=Icons 'PAD_SHOW=icons names'; do
+    printf '%s\n' "$_pk" >> "$cfg"; padr show
+    [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "${_pk} in " && printf '%s\n' "$out" | grep -q ': icons or names$' || bad "pad show config $_pk" "rc=$rc $out"
     sed -i.bak '$d' "$cfg"; rm -f "$cfg.bak"
 done
-ok "config: WINPAD_VIEW other than icons or titles refused in one line (#269)"
+ok "config: PAD_SHOW other than icons or names refused in one line (#269, #a5-cascade)"
 for _pk in WINPAD_HEIGHT=-1 WINPAD_HEIGHT=76px WINPAD_HEIGHT=076 WINPAD_HEIGHT=10000 'WINPAD_HEIGHT=7 6'; do
     printf '%s\n' "$_pk" >> "$cfg"; padr view
     [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "${_pk} in " && printf '%s\n' "$out" | grep -qF ': pixels, 0 to 9999 (0: as many rows as needed)' || bad "pad height config $_pk" "rc=$rc $out"
@@ -12150,7 +12154,7 @@ if [ "$(uname -s)" != Darwin ]; then
     sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete barlook </dev/null >/dev/null 2>&1; sh "$SH" bar show icons >/dev/null 2>&1 || :; sh "$SH" theme family stone >/dev/null 2>&1
     printf 'BAR_SHOW=letters\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'BAR_SHOW=letters in .*: icons or names' && ok "config: BAR_SHOW other than icons or names is refused in one line (#160, #a5-cascade)" || bad "bar glyphs refuse" "st=$st $out"
-    sed -i.bak '/^BAR_GLYPHS=letters$/d' "$cfg"; rm -f "$cfg.bak"
+    sed -i.bak '/^BAR_SHOW=letters$/d' "$cfg"; rm -f "$cfg.bak"
     printf 'GLYPH_FAMILY=runes\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'GLYPH_FAMILY=runes in .*: stone, star or banner' && ok "config: GLYPH_FAMILY other than stone, star or banner is refused in one line (#248)" || bad "family refuse" "st=$st $out"
     sed -i.bak '/^GLYPH_FAMILY=runes$/d' "$cfg"; rm -f "$cfg.bak"
@@ -12224,7 +12228,7 @@ if [ "$(uname -s)" != Darwin ]; then
     sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete saverlook </dev/null >/dev/null 2>&1
     printf 'HOME_SHOW=yes\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'HOME_SHOW=yes in .*: icons or names' && ok "config: HOME_SHOW other than icons or names is refused in one line (#230, #a5-cascade)" || bad "icons refuse" "st=$st $out"
-    sed -i.bak '/^DIALOG_ICONS=yes$/d' "$cfg"; rm -f "$cfg.bak"
+    sed -i.bak '/^HOME_SHOW=yes$/d' "$cfg"; rm -f "$cfg.bak"
     # their space (#232): a value in Settings > home's apps that left and right change, groups to begin with; a step with its
     # undo, the same value again a refusal; kept with a saved theme and brought back; a wrong word refused in one line
     jq -e '.rows[] | select(.id == "home:row:app-spacing") | .step == {values: [{shown: "none", sent: "none"}, {shown: "groups", sent: "groups"}, {shown: "rows", sent: "rows"}], at: 1, set: {name: "home_spacing", arguments: {}}, key: "to", words: ["less", "more"]} and .group == "apps"' "$H/hrows.json" >/dev/null \

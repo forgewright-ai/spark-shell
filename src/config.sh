@@ -120,7 +120,7 @@ config_pad_place() { [ "$WINPAD_PLACE" = bar ] || winpad_place_ok "$WINPAD_PLACE
 config_load() {
     CONFIG_BAD=''
     load_env "$CONFIG" || exit 1
-    config_show_names
+    config_pad_names; config_show_names   # v0.142's PAD_VIEW, then WINPAD_VIEW, read as PAD_SHOW
     : "${PROMPT:=starship}"
     : "${PROMPT_STYLE:=minimal}"
     : "${DESKTOP:=none}"
