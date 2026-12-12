@@ -27,8 +27,15 @@ pub fn calc(text: &str, mark: char) -> Option<Calc> {
         Ok(t) => t,
         Err(why) => return Some(Calc::Reason(why)),
     };
-    if !tokens.iter().any(Token::is_operator) {
-        return None; // a lone number, 2024: a search, not a sum
+    if !tokens.iter().any(Token::is_operator) || searched(text) {
+        return None; // a lone number, 2024, a date or a phone number: a search, not a sum
+    }
+    if tokens
+        .iter()
+        .enumerate()
+        .any(|(i, t)| *t == Token::Of && (i == 0 || tokens[i - 1] != Token::Percent))
+    {
+        return None; // "1 of 2": words; "of" follows a percent alone
     }
     if text.chars().count() > MAX_CHARS {
         return Some(Calc::Reason(tr("a sum is 200 characters at most")));
@@ -65,6 +72,16 @@ pub fn main() -> ! {
         None => eprintln!("{}", tr("that is no sum: digits, + - * / ^, parentheses, percent and sqrt")),
     }
     std::process::exit(1)
+}
+
+/// Numbers joined by hyphens alone (2024-12-11, 555-1234), or three and more joined by slashes alone (12/11/2026):
+/// a date or a phone number typed to search, never a sum, so Enter still opens what the words find. 1/3 is a sum.
+fn searched(text: &str) -> bool {
+    let t = text.trim();
+    let numbers = |p: &[&str]| p.iter().all(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit()));
+    let hyphens: Vec<&str> = t.split('-').collect();
+    let slashes: Vec<&str> = t.split('/').collect();
+    (hyphens.len() >= 2 && numbers(&hyphens)) || (slashes.len() >= 3 && numbers(&slashes))
 }
 
 fn tr(msg: &str) -> String {
@@ -329,7 +346,8 @@ impl Dec {
         if scale > PLACES {
             let cut = ten(scale - PLACES)?;
             let half = cut / 2;
-            coef = if coef >= 0 { (coef + half) / cut } else { (coef - half) / cut };
+            let pushed = if coef >= 0 { coef.checked_add(half) } else { coef.checked_sub(half) };
+            coef = pushed.ok_or_else(too_large)? / cut;
             scale = PLACES;
         }
         let d = Dec::new(coef, scale);
@@ -356,6 +374,7 @@ impl Dec {
         self.add(&other.neg())
     }
 
+    /// The number with its sign turned: within MAX_DIGITS digits, far from the type's edge, so it cannot overflow.
     fn neg(&self) -> Dec {
         Dec {
             coef: -self.coef,
@@ -435,18 +454,19 @@ impl Dec {
     }
 }
 
-/// The whole square root of n (n at least 0), by Newton's steps.
+/// The whole square root of n (n at least 0), by Newton's steps in u128, where x + n / x cannot overflow.
 fn isqrt(n: i128) -> i128 {
+    let n = n.unsigned_abs();
     if n < 2 {
-        return n;
+        return n as i128;
     }
     let mut x = n;
-    let mut y = (x + 1) / 2;
+    let mut y = x / 2 + 1;
     while y < x {
         x = y;
         y = (x + n / x) / 2;
     }
-    x
+    x as i128
 }
 
 #[cfg(test)]
@@ -488,6 +508,13 @@ mod tests {
         assert_eq!(answer("-7 / 2").as_deref(), Some("-3.5"));
         assert_eq!(answer("2^-2").as_deref(), Some("0.25"));
         assert_eq!(answer("19.99 * 3").as_deref(), Some("59.97"));
+        assert_eq!(answer("10 - 3").as_deref(), Some("7"), "spaced, a hyphen is a minus");
+        // a product near the edge of the number type: rounded with a checked step, never a wrapped sign (red on #198)
+        match calc("1.3043817825332782212 * 1.3043817825332782212", '.') {
+            Some(Calc::Answer(a)) => assert_eq!(a, "1.701411834605"),
+            Some(Calc::Reason(_)) => {}
+            None => panic!("a sum"),
+        }
     }
 
     #[test]
@@ -522,6 +549,10 @@ mod tests {
             "__import__('os')",
             "$(rm -rf /)",
             "2 + x",
+            "2024-12-11",
+            "555-1234",
+            "12/11/2026",
+            "1 of 2",
         ] {
             assert_eq!(calc(text, '.'), None, "{text:?}");
         }

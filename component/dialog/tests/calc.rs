@@ -55,7 +55,7 @@ fn a_wrong_sum_says_why_and_no_answer_row_shows() {
 
 #[test]
 fn plain_words_show_no_answer_row() {
-    for words in ["firefox", "2024", "notes for tuesday", "what is 2+2"] {
+    for words in ["firefox", "2024", "notes for tuesday", "what is 2+2", "2024-12-11", "555-1234", "12/11/2026"] {
         let mut a = home();
         typed(&mut a, words);
         assert!(!a.items().iter().any(|it| matches!(it, Item::Calc(_))), "{words}");
