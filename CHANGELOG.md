@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.217
 
 - The bar, home and the window pad each have a "show" row with the same
   two words: icons or names. A theme sets all three, and a row you
