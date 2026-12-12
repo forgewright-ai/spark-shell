@@ -31,11 +31,14 @@ tmpd() { _td=$(mktemp -d) && printf '%s\n' "$_td" >> "$TMPDIRS" && printf '%s\n'
 # a temp folder of the suite's own for everything it runs. With no runtime folder named, spark-shell adopts
 # $TMPDIR/UID-runtime-dir when it is the user's own (runtime_adopt), and under /tmp on a desktop in use that is the
 # session's: a bare run of the suite there wrote into it (2026-12-12). Where a run would look is held to a folder
-# the suite made, with nothing there yet, or the suite stops before its first test
-TMPDIR=$(tmpd); export TMPDIR
-suite_runtime=$TMPDIR/$(id -u)-runtime-dir
-if ! grep -qxF "$TMPDIR" "$TMPDIRS" || [ ! -d "$TMPDIR" ] || [ -e "$suite_runtime" ] || [ -L "$suite_runtime" ]; then
-    echo "shell_test: the runtime folder its runs would adopt is not in a folder the suite made ($suite_runtime)" >&2; rm -f "$TMPDIRS"; exit 1
+# the suite made, with nothing there yet, or the suite stops before its first test. Linux alone: a Mac adopts no
+# runtime folder, and its mktemp makes folders outside TMPDIR, which a provider's own folder is held to
+if [ "$(uname -s)" != Darwin ]; then
+    TMPDIR=$(tmpd); export TMPDIR
+    suite_runtime=$TMPDIR/$(id -u)-runtime-dir
+    if ! grep -qxF "$TMPDIR" "$TMPDIRS" || [ ! -d "$TMPDIR" ] || [ -e "$suite_runtime" ] || [ -L "$suite_runtime" ]; then
+        echo "shell_test: the runtime folder its runs would adopt is not in a folder the suite made ($suite_runtime)" >&2; rm -f "$TMPDIRS"; exit 1
+    fi
 fi
 # the suite's own exit status kept: under set -e a command of the trap that failed (a chmod in a tree a test left) ended
 # the suite with 1 after 0 failed
