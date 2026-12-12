@@ -246,7 +246,11 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Ubuntu, which says ID_LIKE=debian (nothing installed)
-        run: sudo apt-get update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p' distro/debian.env) >/dev/null
+        # only Ubuntu's own sources are read. The runner's image also lists Microsoft's, which this needs nothing
+        # from, and one 403 from it failed the touch row's update (2026-12-12, run 48944201894, green on the rerun)
+        run: |
+          sudo find /etc/apt/sources.list.d -type f ! -name ubuntu.sources -delete
+          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME
         run: |
           python3 -I test/held.py timeout --foreground 1500 sh test/shell_test.sh --parallel   # this row alone runs it beside held descriptors 8, 9 and 12 (#135, test/held.py); only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 39, so a hang says where it is (#172)
@@ -258,7 +262,7 @@ jobs:
         # the release zip spark-shell pins, fetched and held to its sha256;
         # fc-query reads each face's charset
         run: |
-          command -v fc-query >/dev/null 2>&1 || { sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq fontconfig >/dev/null; }
+          command -v fc-query >/dev/null 2>&1 || { sudo find /etc/apt/sources.list.d -type f ! -name ubuntu.sources -delete && sudo apt-get -o Acquire::Retries=3 update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq fontconfig >/dev/null; }
           python3 -I test/glyph_check.py
           python3 -I test/modules_check.py
           python3 -I test/icons_check.py
@@ -699,6 +703,7 @@ jobs:
         run: |
           set -eu
           pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p' distro/debian.env | tr '\n' ' ')
+          sudo find /etc/apt/sources.list.d -type f ! -name ubuntu.sources -delete   # Ubuntu's own sources only, as the Ubuntu row above says
           sudo apt-get -o Acquire::Retries=3 update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq $pkgs dbus keepassxc qtwayland5 wtype seatd jq >/dev/null
           sway --version
