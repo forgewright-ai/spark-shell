@@ -12,14 +12,18 @@ note_name() {   # note_name FILE -> its first non-empty line, the heading's hash
     printf '%s\n' "$_nn"
 }
 # a note is NOTES_DIR/FILE.md or, in a category, NOTES_DIR/CATEGORY/FILE.md (#a5-notes): one level, a category a plain folder
-note_part_ok() {   # note_part_ok NAME -> 0 when NAME is a plain folder or file name: no slash, NUL or newline, not . or .., no leading dot, 60 characters at most
-    case $1 in ''|.*|*/*) return 1 ;; esac
-    [ "$(printf '%s' "$1" | tr -d '\n\r' | wc -c | tr -d ' ')" = "$(printf '%s' "$1" | wc -c | tr -d ' ')" ] || return 1
+note_part_ok() {   # note_part_ok NAME -> 0 when NAME is a plain folder or file name: no slash, NUL, newline or other control, no |
+    # (the rows' field mark), not . or .., no leading dot, 60 characters at most
+    case $1 in ''|.*|*/*|*'|'*) return 1 ;; esac
+    [ "$(printf '%s' "$1" | tr -d '[:cntrl:]' | wc -c | tr -d ' ')" = "$(printf '%s' "$1" | wc -c | tr -d ' ')" ] || return 1
     [ "$(printf '%s' "$1" | wc -m | tr -d ' ')" -le 60 ]
 }
 note_id_ok() {   # note_id_ok ID -> 0 for FILE.md or CATEGORY/FILE.md, each part a plain name: "a/../b", "/x" and "a//b" refused
     case $1 in *.md) ;; *) return 1 ;; esac
     case $1 in */*/*) return 1 ;; */*) note_part_ok "${1%%/*}" && note_part_ok "${1#*/}" ;; *) note_part_ok "$1" ;; esac
+}
+note_tags() {   # note_tags FILE -> its tags, #words in its text after a space or at a line's start, once each, five at most (#a5-notes)
+    grep -oE '(^|[[:space:]])#[[:alnum:]_][[:alnum:]_-]*' "$1" 2>/dev/null | sed 's/^[[:space:]]*//' | awk '!seen[tolower($0)]++' | head -5 | tr '\n' ' ' | sed 's/ $//' | scrub_text | cut_chars 80
 }
 note_id_of() { printf '%s' "${1#"$NOTES_DIR"/}"; }   # note_id_of FILE -> its id: FILE.md, or CATEGORY/FILE.md
 note_category_of() { case $1 in */*) printf '%s' "${1%%/*}" ;; esac; }   # note_category_of ID -> its category, empty for none

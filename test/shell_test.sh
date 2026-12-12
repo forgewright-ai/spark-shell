@@ -7954,6 +7954,17 @@ grep -qx -- '- milk' "$H/notes/shop/list.md" || _nc="$_nc [append: $(head -c 300
 [ -f "$H/outside/away.md" ] && ans 2 | jq -e '.result.isError == true or .error != null' >/dev/null || _nc="$_nc [link: $(ans 2 | head -c 200)]"
 [ -z "$_nc" ] && ok "notes categories (#a5-notes): a.. path, a root, an empty part, a dot folder, two levels, a dot file and 61 letters refused; a note in a category listed with it, a dot folder and a link skipped; trash and restore inside a category; a restore after the category went comes back with no category and says so; the model's append into a category" || bad "notes categories" "$_nc"
 rm -rf "$H/notes/shop" "$H/notes/.hidden" "$H/notes/plan.md" "$H/notes/loose.md" "$H/notes/linked" "$H/outside"; unset SPARK_SHELL_NO_GIO
+# the notes page (#a5-notes): the notes in no category first, then each category under its heading, by name, the newest
+# first inside it; a note's tags after its title; Home's short form the newest five from any category
+_nr=''; _nrd=$H/notes; mkdir -p "$_nrd/zoo" "$_nrd/art"
+printf '# Feed\nthe #cats and #dogs\nsee page#anchor\n' > "$_nrd/zoo/feed.md"; printf '# Paint\n' > "$_nrd/art/paint.md"; printf '# Ink\n#cats\n' > "$_nrd/art/ink.md"; printf '# Loose one\n' > "$_nrd/one.md"
+touch -t 202601010101 "$_nrd/art/paint.md"; touch -t 202601020101 "$_nrd/art/ink.md"; touch -t 202601030101 "$_nrd/zoo/feed.md"; touch -t 202601040101 "$_nrd/one.md"
+mcp notes "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')"
+_nrj=$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | select(.tool.name? == "notes_open") | select(.tool.arguments.name | test("^(one|art/|zoo/)")) | [.text, (.group // "")]]')
+[ "$_nrj" = '[["Loose one",""],["Ink  #cats","art"],["Paint","art"],["Feed  #cats #dogs","zoo"]]' ] || _nr="$_nr [page: $_nrj]"
+_nrh=$(sh "$SH" panel notes --list 2>&1 | grep -c 'Feed\|Ink\|Paint\|Loose one' || :); [ "$_nrh" = 4 ] || _nr="$_nr [home: $_nrh $(sh "$SH" panel notes --list 2>&1 | head -8 | tr '\n' '|')]"
+[ -z "$_nr" ] && ok "notes page (#a5-notes): no category first, then each category by name, the newest first inside it; tags after the title, a page#anchor no tag; Home the newest from any category" || bad "notes page" "$_nr"
+rm -rf "$_nrd/zoo" "$_nrd/art" "$_nrd/one.md"
 printf '#!/bin/sh\ncase "$1" in +%%s) echo 1234567890 ;; *) exec %s "$@" ;; esac\n' "$(command -v date)" > "$H/.local/bin/date"
 chmod +x "$H/.local/bin/date"
 mcp reminders "$(call 1 reminders_add '{"words":"2099-01-01 10:00 AX result fixture"}')" "$(call 2 reminders_add '{"words":"2099-01-02 10:00 AX second fixture"}')"
