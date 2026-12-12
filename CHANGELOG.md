@@ -2,6 +2,11 @@
 
 ## vnext
 
+- On the bar's settings page, a module's row has the action "its
+  settings": F4, the actions or a right click open the page of that
+  module's own settings, and Esc comes back to the row. The pad, the
+  vitals and the on-screen keyboard have no settings of their own, so
+  their rows have no such action.
 - A theme leaves the settings you made yourself: text labels, app icons,
   app spacing, the dialog's animation and the text size stay as you set
   them when you change themes. Their row in settings offers "the

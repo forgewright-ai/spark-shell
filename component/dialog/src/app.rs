@@ -1297,6 +1297,14 @@ pub struct App {
     cols_held: std::cell::RefCell<Option<(View, Vec<usize>, u16)>>,
 }
 
+/// The page a module's "its settings" step names (#a5-bar-module-row); none for any other call, or one spark made
+/// with no page, which goes to the provider as the bar's settings verb.
+fn module_page(call: &Call) -> Option<String> {
+    (call.name == MODULE_SETTINGS)
+        .then(|| call.arguments.get("page")?.as_str().map(str::to_string))
+        .flatten()
+}
+
 /// The view a name opens: home's own places, the bar's clock (the Calendar), else the section of that
 /// provider; none for a name nothing here answers to. The start's --home and a bar click share it.
 fn view_named(providers: &[Provider], name: &str) -> Option<View> {
@@ -1314,6 +1322,24 @@ fn view_named(providers: &[Provider], name: &str) -> Option<View> {
 /// The steps that make a new thing in a place (a note, a reminder): the row that offers one wears the New key, which
 /// does it there (v0.169), as F7 makes a folder among files.
 const NEW_STEPS: [&str; 2] = ["notes_new", "reminders_add"];
+
+/// The step that opens the page of a bar module's own settings (#a5-bar-module-row): the dialog goes there itself,
+/// so Esc comes back to the module's row. Its "page" argument names the page, from the bar's table.
+const MODULE_SETTINGS: &str = "bar_settings";
+
+/// The open key worn by each module's "its settings" step, so the actions show it (#a5-bar-module-row).
+fn key_settings_steps(rows: &mut [model::Row], key: &str) {
+    if key.is_empty() {
+        return;
+    }
+    for c in rows
+        .iter_mut()
+        .flat_map(|r| r.more.iter_mut())
+        .filter(|c| c.name == MODULE_SETTINGS && c.key.is_none())
+    {
+        c.key = Some(key.to_string());
+    }
+}
 
 fn key_new_rows(rows: &mut [model::Row], key: &str) {
     if key.is_empty() {
@@ -2038,6 +2064,7 @@ impl App {
                         lower_titles(&mut rows.rows); // a window's title is a label (the dialog design notes)
                     }
                     key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
+                    key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
                     self.providers[idx].rows = rows;
                     self.hold_rows(idx);
                     self.providers[idx].ready = true;
@@ -4773,6 +4800,9 @@ impl App {
         if key == HintKey::Open {
             if let Some((p, uri)) = crate::appearance::terminal_palette(self) {
                 return self.open_children(p, &uri);
+            }
+            if self.module_settings_key() {
+                return;
             }
         }
         match key {
@@ -7798,6 +7828,9 @@ impl App {
         if step.call.name == "about_open" {
             return self.go(View::About); // the about is the dialog's own page, no provider's step
         }
+        if let Some(page) = module_page(&step.call) {
+            return self.open_module_settings(&page);
+        }
         if step.who == Who::Undo {
             self.undo = None; // the undo at hand is taken, wherever it came from (its row, "undo", spark)
         }
@@ -8221,6 +8254,7 @@ impl App {
         }
         let mut rows = rows;
         key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
+        key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
         self.providers[idx].rows = rows;
         self.providers[idx].dirty = false;
         self.providers[idx].last_read = Some(Instant::now());
@@ -9729,6 +9763,31 @@ impl App {
     /// The lit row's steps, when it has steps of its own (its more): F9 opens them as a list of their own, words typed
     /// or not, Enter runs one, Esc comes back to the words (#112). The row is kept as it was, so the list stands while
     /// its folder is read again.
+    /// The page of a bar module's own settings, opened from its row's step (#a5-bar-module-row): Esc comes back to
+    /// the row. A page this machine lacks (no Bluetooth adapter) is said, and the row stays lit.
+    fn open_module_settings(&mut self, page: &str) {
+        match view_named(&self.providers, page) {
+            Some(v) => self.go(v),
+            None => {
+                let name = self.lit_row().map(|(_, r)| r.text).unwrap_or_else(|| page.to_string());
+                self.reply(Mark::Note, &spark_theme::lang::trf("this computer has no %s page", &name));
+            }
+        }
+    }
+
+    /// The open key on a module of the bar: its "its settings" step, as the actions would run it. False on any
+    /// other row, so the key goes on to its other meanings.
+    fn module_settings_key(&mut self) -> bool {
+        let Some((_, row)) = self.lit_row().filter(|_| self.in_list) else {
+            return false;
+        };
+        let Some(k) = row.tool.iter().chain(row.more.iter()).position(|c| c.name == MODULE_SETTINGS) else {
+            return false;
+        };
+        self.act_step(k);
+        true
+    }
+
     fn open_steps(&mut self) -> bool {
         if !self.in_list || self.mode != Mode::Normal || self.picking.is_some() || self.attaching.is_some() {
             return false;

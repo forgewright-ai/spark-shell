@@ -6419,6 +6419,13 @@ PANELBAR
     nohide="hide and show need spark-bar: sway's bar draws the bar here, and it shows every module (spark-shell on desktop)"
     mods='pad due media lan bt wifi light mic out cpu memory temp disk kb osk bat clock notifications'
     nshown() { printf '%s\n' "$1" | grep -c "^[a-z]*  *$2 *$dot " || :; }   # nshown LIST VALUE -> how many lines say so: shown, pinned, 'pinned with gauge' or hidden
+    # the bar's table (#a5-bar-module-row): every module a line of ten fields, its page last; the readers take the tenth
+    sed -n "/^BAR_TABLE='/,/'$/p" "$REPO/src/arrange.sh" | sed "s/^BAR_TABLE='//; s/'$//" | awk -F'|' 'NF != 10 { bad = 1 } { n++ } END { exit bad || n < 18 }' \
+        && ok "bar table: each module a line of ten fields, the page of its own settings last" || bad "bar table: a line that is not ten fields"
+    st=0; out=$(sh "$SH" bar settings cpu 2>&1) || st=$?; st2=0; out2=$(sh "$SH" bar settings nosuch 2>&1) || st2=$?; st3=0; out3=$(sh "$SH" bar settings 2>&1) || st3=$?
+    [ "$st:$st2:$st3" = 1:1:1 ] && [ "$out" = "spark-shell bar: cpu has no settings of its own" ] && [ "$out2" = "spark-shell bar: nosuch is no module of the bar" ] \
+        && [ "$out3" = "spark-shell bar: settings takes one module: due, media, lan, bt, wifi, light, mic, out, kb, bat, clock, notifications" ] \
+        && ok "bar settings (#a5-bar-module-row): a module with no settings of its own, a name that is no module and no name each refused with why, before any desktop is asked for" || bad "bar settings refusals: $st:$out / $st2:$out2 / $st3:$out3"
     st=0; out=$(sh "$SH" bar pin 2>&1) || st=$?
     _rf=''; for _v in 'unpin out' 'pin mic' 'hide lan' 'show lan'; do
         _w=$nopin; case $_v in hide*|show*) _w=$nohide ;; esac   # a hide's refusal never speaks of pins
@@ -7681,8 +7688,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 287 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 287 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 288 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 288 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -7935,7 +7942,7 @@ jq -e -s 'all(.[]; (.name | test("^[a-z][a-z0-9_]{0,63}$")) and (.title | test("
     && ok "provide: every tool name is lower case with underscores, every title a sentence of plain words with its argument in capitals, 60 at most" || bad "tool shapes" "$(jq -r '.name + " | " + .title' "$H/tools.all")"
 jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.destructiveHint | type) == "boolean" and (.idempotentHint | type) == "boolean" and .openWorldHint == false)' "$H/tools.all" >/dev/null \
     && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove clock_zone files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end theme_delete vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close' ] \
-    && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find home_talk system_check system_measure about_open files_show files_attach files_find files_say' ] \
+    && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings home_talk system_check system_measure about_open files_show files_attach files_find files_say' ] \
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
@@ -12085,6 +12092,12 @@ if [ "$(uname -s)" != Darwin ]; then
         and ($m[] | select(.step.set.arguments.name == "clock") | .text == "time" and .group == "keyboard, battery, time and notifications" and (.step.values | length) == 2 and (has("place") | not))
         and (.rows[-1] | .text == "reset to default" and .tool == {name: "bar_move", arguments: {name: "default"}})' "$H/brows.json" >/dev/null \
         && ok "provide bar rows, the modules (v0.171): after the section's own rows, each module this machine has under its group, in the bar's order; its value a step left and right change, four values for a level and two for another; its two moves, and none for the time; the last row the shipped order" || bad "bar module rows" "$(jq -c '[.rows[] | select(.step.set.name == "bar_module" or .tool.name == "bar_move")]' "$H/brows.json" 2>&1 | cut -c1-900)"
+    jq -e '([.rows[] | select(.step.set.name == "bar_module")]) as $m
+        | ($m[] | select(.step.set.arguments.name == "out") | .more == [{name: "bar_settings", arguments: {name: "out", page: "sound"}, said: "its settings"}])
+        and ($m[] | select(.step.set.arguments.name == "clock") | .more == [{name: "bar_settings", arguments: {name: "clock", page: "clock"}, said: "its settings"}])
+        and ($m[] | select(.step.set.arguments.name == "lan") | (.more | map(.arguments.page)) == ["lan"])
+        and ([$m[] | select(.step.set.arguments.name | IN("pad", "cpu", "memory", "temp", "disk", "osk")) | ((.more // []) | length)] | all(. == 0))' "$H/brows.json" >/dev/null \
+        && ok "provide bar rows, a module's own settings (#a5-bar-module-row): out's row has the step that opens the sound page, the time's the clock, the wire's its page; the pad, the vitals and the on-screen keyboard have none" || bad "bar module rows: the settings step"
     a8() { jq -c --argjson i "$1" 'select(.id == $i)' "$H/mcp.arr"; }
     a9() { jq -c --argjson i "$1" 'select(.id == $i)' "$H/mcp.arr2"; }
     [ "$(a8 2 | jq -r '.result.structuredContent.receipt')" = 'volume pinned' ] && [ "$_ua" = '{"arrangement":"pad,due,media,lan,bt,wifi,light,mic,out,cpu,memory,temp,disk/cpu,memory,temp,disk/out/out"}' ] && [ "$(a8 2 | jq -r '.result.structuredContent.undo.name')" = bar_restore ] \

@@ -120,6 +120,7 @@ pub fn keys() -> Vec<Key> {
         k("calendar", "the month before or after", &[HintKey::Left, HintKey::Right]),
         k("apps", "move the lit app's category up or down", &up_down),
         k("bar", "move the lit module or its group", &up_down),
+        k("bar", "open the lit module's own settings", &[HintKey::Open]),
         k(
             "display",
             "move the lit screen beside another",

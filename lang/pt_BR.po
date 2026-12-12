@@ -10476,6 +10476,18 @@ msgstr "nada recente ainda"
 msgid "delete %s for good?"
 msgstr "excluir definitivamente %s?"
 
+msgid "its settings"
+msgstr "suas configurações"
+
+msgid "%s has no settings of its own"
+msgstr "%s não tem configurações próprias"
+
+msgid "the settings of %s, opened"
+msgstr "configurações de %s, abertas"
+
+msgid "open the lit module's own settings"
+msgstr "abrir as configurações próprias do módulo destacado"
+
 msgid "labels takes on, off or theme"
 msgstr "labels aceita on, off ou theme"
 
