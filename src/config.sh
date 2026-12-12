@@ -115,6 +115,9 @@ config_show_names() {   # a config from before #a5-cascade part b names the thre
         if [ "$_cst" = "$_csw" ]; then eval "$_csk=names"; else eval "$_csk=icons"; fi
         export "${_csk?}"
     done
+    # no theme ever set the pad's view, so a WINPAD_VIEW line is the person's: a theme leaves it (red, #201). Read from the
+    # file's lines, as a second load finds PAD_SHOW set by the first
+    case ${WINPAD_VIEW:-} in icons|titles) grep -q '^PAD_SHOW=' "$CONFIG" 2>/dev/null || { THEME_OWN="${THEME_OWN:-} PAD_SHOW"; export THEME_OWN; } ;; esac
 }
 config_pad_place() { [ "$WINPAD_PLACE" = bar ] || winpad_place_ok "$WINPAD_PLACE" || { echo "spark-shell: WINPAD_PLACE=$WINPAD_PLACE in $CONFIG: bar, or top, bottom, left or right and center, start, end or pixels along that edge (bottom center), or free X Y" >&2; exit 1; }; }
 config_load() {
@@ -203,7 +206,7 @@ config_load() {
     winpad_width_ok "$WINPAD_HEIGHT" 0 || { echo "spark-shell: WINPAD_HEIGHT=$WINPAD_HEIGHT in $CONFIG: pixels, 0 to 9999 (0: as many rows as needed)" >&2; exit 1; }
     # the pad's view: icons, one a window with its title on hover; titles, a slot a window with icon, app and title
     : "${PAD_SHOW:=icons}"   # the pad's windows: their apps' icons, or their names
-    case $PAD_SHOW in icons|names) ;; *) echo "spark-shell: PAD_SHOW=$PAD_SHOW in $CONFIG: icons or names" >&2; exit 1 ;; esac
+    case $PAD_SHOW in icons|names) ;; *) config_bad PAD_SHOW icons "icons or names" ;; esac   # as its siblings: the pad's show verbs mend it (red, #201)
     # the pad's band: off (the handle alone) or on. A pad hands its band's color down as WINPAD_BAND to what it
     # runs, so a value the config does not hold is that color and falls back to off
     : "${WINPAD_BAND:=off}"
@@ -301,18 +304,30 @@ config_show_renames() {   # spark-shell on: the three choices a config from befo
 }
 config_show_renamed() {   # -> the config's lines with each old choice under its new name: its value unquoted, the old value that meant
     # names gives names and any other known one icons; a value outside the old ones is dropped (the default stands); a new key
-    # already there wins, and its old line goes
-    awk -v table="$SHOW_KEYS" '
+    # already there wins, and its old line goes. A WINPAD_VIEW the person set puts PAD_SHOW on THEME_OWN in the same write, as
+    # no theme ever set the pad's view (red, #201); with no THEME_OWN line yet, the line is the first marking's and PAD_SHOW
+    _csown=''
+    if ! grep -q '^PAD_SHOW=' "$CONFIG"; then
+        case $(sed -n 's/^WINPAD_VIEW=//p' "$CONFIG" | tail -1 | tr -d "\"'") in
+            icons|titles)
+                if grep -q '^THEME_OWN=' "$CONFIG"; then own_parse "$(sed -n 's/^THEME_OWN=//p' "$CONFIG" | tail -1 | tr -d "\"'") PAD_SHOW"
+                else own_first; own_parse "$_own_first PAD_SHOW"; fi
+                _csown=$_own ;;
+        esac
+    fi
+    awk -v table="$SHOW_KEYS" -v own="$_csown" '
         BEGIN { n = split(table, t, " "); for (i = 1; i <= n; i++) { split(t[i], f, ":"); newof[f[2]] = f[1]; named[f[2]] = f[3] }
                 known["BAR_GLYPHS"] = " signs words "; known["DIALOG_ICONS"] = " on off "; known["WINPAD_VIEW"] = " icons titles " }
         NR == FNR { k = $0; sub(/=.*/, "", k); have[k] = 1; next }
         { k = $0; sub(/=.*/, "", k) }
+        own != "" && k == "THEME_OWN" { if (!ownput) print "THEME_OWN=" own; ownput = 1; next }
         k in newof {
             v = substr($0, length(k) + 2); gsub(/^["\047]|["\047]$/, "", v)
             if (!(newof[k] in have) && index(known[k], " " v " ")) { print newof[k] "=" (v == named[k] ? "names" : "icons"); have[newof[k]] = 1 }
             next
         }
-        { print }' "$CONFIG" "$CONFIG"
+        { print }
+        END { if (own != "" && !ownput) print "THEME_OWN=" own }' "$CONFIG" "$CONFIG"
 }
 # every change of the config holds its lock from its read to the move (#31): two changes at once read the same lines, so
 # the second one's file dropped the first one's key, and both said ok

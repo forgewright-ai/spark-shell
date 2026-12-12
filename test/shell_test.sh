@@ -5134,11 +5134,13 @@ if [ "$(uname -s)" != Darwin ]; then
 fi
 pad_down
 for _pk in PAD_SHOW=grid PAD_SHOW=Icons 'PAD_SHOW=icons names'; do
-    printf '%s\n' "$_pk" >> "$cfg"; padr show
+    printf '%s\n' "$_pk" >> "$cfg"; padr
     [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "${_pk} in " && printf '%s\n' "$out" | grep -q ': icons or names$' || bad "pad show config $_pk" "rc=$rc $out"
-    sed -i.bak '$d' "$cfg"; rm -f "$cfg.bak"
+    padr show icons
+    [ "$rc" = 0 ] && grep -qx 'PAD_SHOW=icons' "$cfg" && ! grep -qF "$_pk" "$cfg" || bad "pad show mends $_pk" "rc=$rc $out"
+    sed -i.bak '/^PAD_SHOW=/d' "$cfg"; rm -f "$cfg.bak"
 done
-ok "config: PAD_SHOW other than icons or names refused in one line (#269, #a5-cascade)"
+ok "config: PAD_SHOW other than icons or names refused in one line, and pad show, which sets it again, mends it (#269, #a5-cascade)"
 for _pk in WINPAD_HEIGHT=-1 WINPAD_HEIGHT=76px WINPAD_HEIGHT=076 WINPAD_HEIGHT=10000 'WINPAD_HEIGHT=7 6'; do
     printf '%s\n' "$_pk" >> "$cfg"; padr view
     [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "${_pk} in " && printf '%s\n' "$out" | grep -qF ': pixels, 0 to 9999 (0: as many rows as needed)' || bad "pad height config $_pk" "rc=$rc $out"
@@ -9182,6 +9184,18 @@ printf 'DESKTOP=sway\nTHEME=owntest\nDIALOG_ICONS=off\n' > "$_ocf"
 sh "$SH" home icons on >/dev/null 2>&1 || :; _sw3=$(sh "$SH" home show 2>&1) || :
 grep -qx 'HOME_SHOW=icons' "$_ocf" && [ "$_sw3" = 'home shows icons' ] \
     && ok "an undo kept before the show keys (#a5-cascade): home icons on, the old inverse, lands in HOME_SHOW and wins over the old line" || bad "show undo across" "$_sw3 | $(cat "$_ocf")"
+# no theme ever set the pad's view, so a WINPAD_VIEW line is the person's (red, #201): before spark-shell on, at it with a
+# THEME_OWN line and without one, a theme that gives PAD_SHOW=icons leaves the pad in names
+printf 'FORMAT=2\nPALETTE=nord\nPAD_SHOW=icons\n' > "$_oth/look.env"; _sw=''
+printf 'DESKTOP=sway\nTHEME=nord\nTHEME_OWN=DIALOG_SPACING\nWINPAD_VIEW=titles\n' > "$_ocf"
+sh "$SH" theme owntest >/dev/null 2>&1 || :; grep -q '^PAD_SHOW=' "$_ocf" && _sw="$_sw [before on: $(cat "$_ocf")]"
+printf 'DESKTOP=sway\nTHEME=nord\nTHEME_OWN=DIALOG_SPACING\nWINPAD_VIEW=titles\n' > "$_ocf"
+sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; config_show_renames' sh "$REPO" >/dev/null 2>&1 || :; sh "$SH" theme owntest >/dev/null 2>&1 || :
+grep -qx 'PAD_SHOW=names' "$_ocf" && grep -qx 'THEME_OWN=PAD_SHOW DIALOG_SPACING' "$_ocf" || _sw="$_sw [on, a line: $(cat "$_ocf")]"
+printf 'DESKTOP=sway\nTHEME=nord\nWINPAD_VIEW=titles\n' > "$_ocf"
+sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; config_show_renames' sh "$REPO" >/dev/null 2>&1 || :; sh "$SH" theme owntest >/dev/null 2>&1 || :
+grep -qx 'PAD_SHOW=names' "$_ocf" && grep -q '^THEME_OWN=.*PAD_SHOW' "$_ocf" || _sw="$_sw [on, no line: $(cat "$_ocf")]"
+[ -z "$_sw" ] && ok "the pad's old view is the person's (red, #201): a theme with PAD_SHOW=icons leaves WINPAD_VIEW=titles in names before spark-shell on, and after it, with a THEME_OWN line and without one, PAD_SHOW on THEME_OWN" || bad "pad show kept from a theme" "$_sw"
 rm -rf "$_oth"
 printf 'DIALOG_ANIMATION=fireworks\n' >> "$HOME/.config/spark-shell/config"; st=0; o=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -ne 0 ] && printf '%s' "$o" | grep -q 'DIALOG_ANIMATION=fireworks' && ok "config: DIALOG_ANIMATION holds to none and the six (#122)" || bad "animation config" "$st $o"

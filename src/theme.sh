@@ -179,7 +179,7 @@ own_first() {   # -> _own_first: where THEME_OWN is first written (no line of it
         _oft=$(theme_value_of "$_ofk" "${THEME:-}" "$_ofd" given); [ -n "$_oft" ] || continue   # a key the theme gives no value never changed it
         [ "$_ofv" = "$_oft" ] || _own_first="${_own_first:+$_own_first }$_ofk"
     done
-    own_parse "$_own_first"; _own_first=$_own; THEME_OWN=$_own; export THEME_OWN
+    own_parse "$_own_first ${THEME_OWN:-}"; _own_first=$_own; THEME_OWN=$_own; export THEME_OWN   # with what the load knew yours (a WINPAD_VIEW line)
     _ltk="${_ltk:-} THEME_OWN"   # in an apply: its line written with the apply's, even empty; a setter writes it itself
 }
 theme_animation_for() {   # NAME DIRECTORY -> the transition the theme requests
