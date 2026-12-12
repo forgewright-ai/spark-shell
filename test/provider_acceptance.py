@@ -3219,7 +3219,6 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                     elif stop == 'ticker': self.assertIn('monitor stopped',replies[1]['error']['message'])
                     else: self.assertIn('timed out',replies[1]['error']['message'])
                     self.assert_stopped(int(marker.read_text()))
-                    if stop == 'suspended': self.assert_stopped(tickers[0])
                     self.assert_stopped(tickers[0])
                 finally:
                     if process.poll() is None:
