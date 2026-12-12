@@ -920,19 +920,20 @@ if want 5; then
 mkdir -p "$HOME/.config/yazi"; printf '# rendered by spark-shell\n' > "$HOME/.config/yazi/theme.toml"; printf 'mine\n' > "$HOME/.config/yazi/theme.toml.bak"
 : > "$HOME/.config/spark/hook.bash"; : > "$HOME/.config/spark/hook.zsh"   # spark installed here: off keeps its hook line
 # dictation that listens, a stand-in by its pid file (Linux: a Mac has no desktop to dictate into): the full off ends it, as off desktop does
-_vop=''
+# its files are in the runtime folder, which off is given here: with none named it makes one of its own
+_vop=''; _vor=''
 if [ "$(uname -s)" != Darwin ]; then
-    mkdir -p "$XDG_STATE_HOME/spark-shell/spark-shell-voice"
+    _vor=$H/vrun; mkdir -p "$_vor/spark-shell-voice"; chmod 700 "$_vor"
     sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' spark-shell & _vop=$!
-    echo "$_vop" > "$XDG_STATE_HOME/spark-shell/spark-shell-voice/pid"
+    echo "$_vop" > "$_vor/spark-shell-voice/pid"
 fi
-out=$(sh "$SH" off --dry-run); _od=$out
+out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run); _od=$out
 printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.tmux\.conf' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
     && ok "off --dry-run: would rows for the rc link, the renders and the .bak, then the count" || bad "off dry-run rows" "$out"
 printf '%s\n' "$out" | grep -q "^would  rc .*/$rc1 -- spark's hook line kept\$" && ok "off --dry-run: the hook line off would append is a would row" || bad "off dry-run hook row" "$out"
 [ -L "$HOME/$rc1" ] && [ -f "$HOME/.tmux.conf" ] && [ -f "$HOME/.config/yazi/theme.toml.bak" ] && [ -f "$HOME/.config/spark-shell/sgr.sh" ] \
     && ok "off --dry-run: touched nothing (the rc link, the renders and the .bak still there)" || bad "off dry-run wrote" "$(ls -la "$HOME" "$HOME/.config/yazi")"
-out=$(sh "$SH" off)
+out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off)
 _odp=$(printf '%s\n' "$_od" | off_parts would); _oop=$(printf '%s\n' "$out" | off_parts ok)
 [ -n "$_odp" ] && [ "$_odp" = "$_oop" ] && ok "off --dry-run names every part off then acts on, and no other" || bad "off dry-run parts" "would: $_odp | did: $_oop"
 if [ -n "$_vop" ]; then
