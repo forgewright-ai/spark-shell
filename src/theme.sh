@@ -115,11 +115,13 @@ own_with() {   # own_with KEY add|drop -> _own: THEME_OWN with KEY added or take
     own_parse "$_oww"
 }
 own_keep() {   # own_keep MARK KEY VALUE -- KEY set by the person: its line and THEME_OWN with MARK, one write under the lock
+    own_first; own_first_said   # THEME_OWN's first line: what differed from the theme in use is marked yours first
     own_with "$1" add
     config_keep "$2" "$3" THEME_OWN "$_own" || return 1
     THEME_OWN=$_own; export THEME_OWN
 }
 own_follow() {   # own_follow KEY -- KEY back to the theme's value and off THEME_OWN, one write under the lock; 1 and why when it follows already
+    own_first; own_first_said
     own_is "$1" || { echo "$(tl '%s follows the theme already' "$(own_word "$1")")"; return 1; }
     _ofv=$(theme_value_of "$1" "${THEME:-}" "$(theme_dir "${THEME:-}")")
     own_with "$1" drop
@@ -153,8 +155,9 @@ theme_value_of() {   # theme_value_of KEY NAME DIRECTORY [given] -> what the the
     [ -n "$_tvv" ] || case $1 in BAR_GLYPHS) _tvv=signs ;; DIALOG_ICONS) _tvv=on ;; DIALOG_SPACING) _tvv=groups ;; TEXT_SIZE) _tvv=11 ;; esac
     printf '%s' "$_tvv"
 }
+own_first_said() { [ -z "$_own_first" ] || echo "$(tl 'kept as yours, the theme leaves them: %s' "$(own_words "$_own_first")")"; }   # the first marking, said where THEME_OWN's line is first written
 own_now() { if [ "$1" = TEXT_SIZE ]; then look_font_size; else eval "printf '%s' \"\${$1:-}\""; fi; }   # own_now KEY -> its value in use
-own_first() {   # -> _own_first: at the first apply since THEME_OWN came (no line of it in the config), the keys whose value
+own_first() {   # -> _own_first: where THEME_OWN is first written (no line of it in the config: an apply or a setter), the keys whose value
     # differs from what the outgoing theme gives them: the person set those, so they stay theirs
     _own_first=''
     grep -q '^THEME_OWN=' "$CONFIG" 2>/dev/null && return 0
@@ -165,7 +168,7 @@ own_first() {   # -> _own_first: at the first apply since THEME_OWN came (no lin
         [ "$_ofv" = "$_oft" ] || _own_first="${_own_first:+$_own_first }$_ofk"
     done
     own_parse "$_own_first"; _own_first=$_own; THEME_OWN=$_own; export THEME_OWN
-    _ltk="$_ltk THEME_OWN"   # its line written with the apply's, even empty: the next apply has one
+    _ltk="${_ltk:-} THEME_OWN"   # in an apply: its line written with the apply's, even empty; a setter writes it itself
 }
 theme_animation_for() {   # NAME DIRECTORY -> the transition the theme requests
     if [ -n "$2" ]; then
@@ -211,7 +214,7 @@ theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
     look_take THEME "$name"
     look_taken || return 1
     case $_ltk in *' THEME') [ "$MODE" = dry ] || row ok config "THEME=$name ($CONFIG)" ;; esac
-    [ -z "$_own_first" ] || [ "$MODE" = dry ] || row ok theme "$(tl 'kept as yours, the theme leaves them: %s' "$(own_words "$_own_first")")"
+    [ -z "$_own_first" ] || [ "$MODE" = dry ] || row ok theme "$(tl 'kept as yours, the theme leaves them: %s' "$(own_words "$_own_first")")"   # the apply's own receipt names it as a row
     theme_files
     _painted=0
     look_now

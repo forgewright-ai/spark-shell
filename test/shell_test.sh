@@ -9146,6 +9146,12 @@ printf 'DESKTOP=sway\nTHEME=owntest\nDIALOG_SPACING=rows\nBAR_GLYPHS=words\nDIAL
 _of1=$(sh "$SH" theme nord 2>&1) || :
 grep -qx 'THEME_OWN=DIALOG_SPACING' "$_ocf" && printf '%s' "$_of1" | grep -q 'kept as yours, the theme leaves them: app spacing$' \
     && ok "theme apply, the first since THEME_OWN came (#a5-cascade): a key that differs from what the outgoing theme gave is marked yours and named in the receipt; one the theme gave is not" || bad "own first" "$(cat "$_ocf") | $_of1"
+# the first marking where THEME_OWN is first written by a setter (red, #193): icons set off long ago, the text size changed
+# first after the update, then a theme that gives icons on: the icons stay off, and the setter's receipt names them
+printf 'DESKTOP=sway\nTHEME=owntest\nDIALOG_ICONS=off\nFONT=DejaVu Sans Mono:size=12\n' > "$_ocf"; printf 'FORMAT=2\nPALETTE=nord\nDIALOG_ICONS=on\n' > "$_oth/look.env"
+_om1=$(sh "$SH" theme text 14 2>&1) || :; sh "$SH" theme owntest >/dev/null 2>&1 || :
+grep -qx 'DIALOG_ICONS=off' "$_ocf" && grep -qx 'THEME_OWN=DIALOG_ICONS TEXT_SIZE' "$_ocf" && printf '%s\n' "$_om1" | grep -qx 'kept as yours, the theme leaves them: app icons' \
+    && ok "the first marking where a setter first writes THEME_OWN (#a5-cascade): app icons off from before stay off through the next theme, and theme text 14 says it kept them" || bad "own first by a setter" "$_om1 | $(cat "$_ocf")"
 rm -rf "$_oth"
 printf 'DIALOG_ANIMATION=fireworks\n' >> "$HOME/.config/spark-shell/config"; st=0; o=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -ne 0 ] && printf '%s' "$o" | grep -q 'DIALOG_ANIMATION=fireworks' && ok "config: DIALOG_ANIMATION holds to none and the six (#122)" || bad "animation config" "$st $o"
