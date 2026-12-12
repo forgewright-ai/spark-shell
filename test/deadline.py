@@ -48,12 +48,15 @@ def listing():
     sys.stdout.flush()
 
 
+STOPS = (signal.SIGHUP, signal.SIGTERM)
+
+
 class Told(Exception):
     """a HUP or a TERM reached the deadline itself"""
 
 
 def told(number, frame):
-    for s in (signal.SIGHUP, signal.SIGTERM):
+    for s in STOPS:
         signal.signal(s, signal.SIG_IGN)   # once: the stop below is not cut by a second one
     raise Told(number)
 
@@ -75,7 +78,7 @@ def stop(child, line, grace):
 def run(seconds, lines, grace):
     start = time.monotonic()
     end = start + seconds
-    for s in (signal.SIGHUP, signal.SIGTERM):
+    for s in STOPS:
         signal.signal(s, told)
     try:
         return run_lines(seconds, lines, grace, end, running := [])
@@ -95,12 +98,17 @@ def run_lines(seconds, lines, grace, end, running):
         if not line or line.startswith("#"):
             continue
         words = shlex.split(line)
+        # HUP and TERM are held from the start to the note of what runs: one that landed between the two found the
+        # command before, already ended, and this one ran on in its own group. The command starts with both open.
+        held = signal.pthread_sigmask(signal.SIG_BLOCK, STOPS)
         try:
-            child = subprocess.Popen(words, stdin=subprocess.DEVNULL, preexec_fn=os.setpgrp)
+            child = subprocess.Popen(words, stdin=subprocess.DEVNULL, preexec_fn=lambda: (os.setpgrp(), signal.pthread_sigmask(signal.SIG_SETMASK, held)))
         except OSError as e:
+            signal.pthread_sigmask(signal.SIG_SETMASK, held)
             print(f"deadline: cannot start: {line}: {e.strerror}", flush=True)
             return 127
         running.append((child, line))
+        signal.pthread_sigmask(signal.SIG_SETMASK, held)
         try:
             status = child.wait(max(0.0, end - time.monotonic()))
         except subprocess.TimeoutExpired:
@@ -159,6 +167,8 @@ def cases():
         case(f"a {name} to the deadline itself names the running command, stops it and says where it was: {number}",
              [f"{sh} -c 'trap \"echo == part, cut short; exit 1\" TERM; kill -{name} $PPID; {long} & wait $!'", f"{sh} -c 'echo later'"], 20, number,
              said=(f"deadline: got SIG{name} after ", f"while running: {sh} -c ", "== what runs", "== part, cut short"), unsaid=("later",), within=10)
+    case("a command starts with HUP and TERM open: its own TERM handler runs", [f"{sh} -c 'trap \"echo heard; exit 0\" TERM; kill -TERM $$; sleep 1; echo deaf'"], 20, 0,
+         said=("heard",), unsaid=("deaf",))
     left = subprocess.run(["ps", "-A", "-o", "args="], capture_output=True, text=True).stdout
     if any(a.strip() == long for a in left.splitlines()):
         print("  FAIL nothing a command stopped by a HUP or a TERM started runs on")
