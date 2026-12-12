@@ -10906,6 +10906,7 @@ mk("nord", [("look.env", b"FORMAT=2\nWALLPAPER=default\n"), ("palette.env", pal)
 mk("swell", [("look.env", b"FORMAT=2\nWALLPAPER=picture\nPICTURE=swell.png\n"), ("palette.env", pal), ("swell.png", png(7000, 4000, zlib.compress(rows)))])
 mk("clipped", [("look.env", b"FORMAT=2\nWALLPAPER=picture\nPICTURE=clipped.png\n"), ("palette.env", pal), ("clipped.png", png(16, 8, zlib.compress(rows)[:60]))])
 mk("sound", [("look.env", b"FORMAT=2\nWALLPAPER=picture\nPICTURE=sound.png\n"), ("palette.env", pal), ("sound.png", png(16, 8, zlib.compress(rows)))])
+mk("stowed", [("look.env", b"FORMAT=2\nWALLPAPER=picture\nPICTURE=stowed.png\n"), ("palette.env", pal), ("stowed.png", png(16, 8, zlib.compress(rows) + b"a note"))])
 EOF
 _ck0=$(ls -A "$th_dir" | paste -sd ' ' -); _ck1=$(cksum < "$cfg")
 rc=0; k1=$(sh "$SH" theme check "$_xf" 2>&1) || rc=$?
@@ -10919,6 +10920,9 @@ sh "$SH" theme install "$_xf" >/dev/null 2>&1 || :; rc6=0; k6=$(sh "$SH" theme c
 rc7=0; k7=$(sh "$SH" theme check 2>&1) || rc7=$?
 k8=''; for _xb in swell clipped; do k8="$k8|$(sh "$SH" theme check "$H/$_xb.spark-theme" 2>&1 | tail -1)|$(sh "$SH" theme install "$H/$_xb.spark-theme" 2>&1 | tail -1)"; done
 rc9=0; k9=$(sh "$SH" theme check "$H/sound.spark-theme" 2>&1) || rc9=$?
+rc10=0; k10=$(sh "$SH" theme check "$H/stowed.spark-theme" 2>&1) || rc10=$?
+[ "$rc10$k10" = '1spark-shell theme: stowed.spark-theme does not pass: its stowed.png is a PNG with data after its pixels' ] \
+    && ok "theme check FILE: a good PNG with a few bytes stowed after its pixels, inside its data and its checksum right, is refused" || bad "theme check stowed" "$rc10 $k10"
 [ "$rc$k1" = '0shore.spark-theme passes: the theme shore, its files checked as an install checks them' ] && [ -z "$k2" ] \
     && [ "$rc3$k3" = "1spark-shell theme: nord.spark-theme does not pass: nord is a theme of spark-shell's own" ] && [ "$k4" = "spark-shell theme: nord.spark-theme was not installed: nord is a theme of spark-shell's own" ] \
     && [ "$k5" = same ] && [ "$rc6$k6" = "0$k1" ] && [ "$rc7$k7" = '1spark-shell theme: check takes one theme file -- spark-shell theme export NAME spark-theme writes one' ] \

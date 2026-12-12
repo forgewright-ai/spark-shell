@@ -511,6 +511,8 @@ def png_whole(data):
                 raise ValueError("a PNG that holds more than its header says")
     if got != said or not inflate.eof:   # eof: its packed pixels end as they must, not in mid stream
         raise ValueError("a PNG whose pixels are not the ones its header says")
+    if inflate.unused_data:   # bytes past the pixels' end, inside the picture's data: nothing a picture has
+        raise ValueError("a PNG with data after its pixels")
 
 
 def picture_size(path):
