@@ -626,7 +626,7 @@ panel_layout_save() {   # panel_layout_save NAME -> this workspace, as a layout
     [ -s "$TMP/open.apps" ] || { echo "$(tl 'nothing is open on this workspace')"; return 1; }
     _name=$(layout_name_of "$1"); [ -n "$_name" ] || { echo "$(tl 'a name for it, in letters')"; return 1; }
     [ ! -e "$LAYOUTS_DIR/$_name" ] || { echo "$(tl '%s is a layout already: rename it, or delete it first' "$_name")"; return 1; }   # never over a layout: no yes needed
-    mkdir -p "$LAYOUTS_DIR"
+    mkdir -p "$LAYOUTS_DIR" 2>/dev/null || { echo "$(tl 'could not save %s' "$_name")"; return 1; }
     write_whole "$LAYOUTS_DIR/$_name" jq -R -s --arg w "$1" --arg why "$(tl 'saved %s' "$(lang_date '%e %b %Y' | sed 's/^ *//')")" --arg ar "$(win_now)" 'split("\n") | map(select(. != "")) | {words: $w, why: $why, main: {app: .[0]}, side: [.[1:][] | {app: .}]} + (if $ar == "split" then {} else {arrange: $ar} end)' "$TMP/open.apps" \
         || { echo "$(tl 'could not save %s' "$_name")"; return 1; }   # no set -e here: the panel runs its acts under an if
     echo "saved $_name: $(paste -sd, "$TMP/open.apps" | sed 's/,/, /g')"

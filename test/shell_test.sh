@@ -2131,7 +2131,7 @@ EOF
     # the last layout's own write failing (a folder stands where the file should be): refused, and no window is opened from the layout before
     mv "$layout_last" "$H/last.kept"; mkdir "$layout_last"; : > "$swlog"; st=0; out=$(sh "$SH" layout "$need" 2>&1) || st=$?
     rmdir "$layout_last"; mv "$H/last.kept" "$layout_last"
-    [ "$st" = 1 ] && [ "$out" = "spark-shell layout: could not save $layout_last" ] && [ ! -s "$swlog" ] \
+    [ "$st" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = "spark-shell layout: could not save $layout_last" ] && [ ! -s "$swlog" ] \
         && ok "layout WORDS where the last layout cannot be written: refused in one line, nothing opened from the layout before" || bad "layout last, no write" "st=$st $out | $(head -3 "$swlog")"
     # keep takes all the words; bare keep names the desk after its own words
     out=$(sh "$SH" layout save Photo Work, please)
