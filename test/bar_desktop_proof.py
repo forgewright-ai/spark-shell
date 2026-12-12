@@ -817,6 +817,7 @@ class Desk:
         self.children, self.pointer, self.guard, self.stopped, self.left, self.reaps = [], None, None, False, None, False
         self.finger = None
         self.seen, self.signs, self.shots, self.kept, self.space, self.windows = set(), set("\u2026\u26a0"), 0, 0, (W, H), []
+        self.kb_seen, self.left_key = [], None   # the bar's keyboard line each time it changed, as read; a key typed with no keyboard on the bar
         self.cell, self.high = CELL, BAR
         # the pad's build, where SPARK_SHELL_WINPAD names one: the session is handed it, as a machine that has the pad
         named = os.environ.get("SPARK_SHELL_WINPAD", "")
@@ -1086,7 +1087,12 @@ class Desk:
         if not text:
             return None
         self.seen.add(text)
-        return State(text)
+        s = State(text)
+        # the keyboard's coming and going as this proof read it: when it held the keys, was on a bar surface, and its
+        # counts, newest last (a read is every 20 ms in a wait, so a time here is when it was seen, not when it was)
+        if s.keyboard and (not self.kb_seen or self.kb_seen[-1][1][:2] != s.keyboard[:2]):
+            self.kb_seen = self.kb_seen[-11:] + [(time.time(), s.keyboard)]
+        return s
 
     def until(self, test, what, seconds=20, said=None):
         """The state file once it says `test`; a timeout says what was waited for and what the file said."""
@@ -1104,7 +1110,10 @@ class Desk:
         # the last key typed while the bar had the keys, if it came and a wait after it is over: said in the failure
         # itself, so a wait a step catches on purpose (told's slices) says nothing (#a4-touch)
         last, keyed = getattr(self, "last_key", None), ""
-        if last and last[2] and time.time() - last[3] < seconds + 30:
+        left = self.left_key
+        if left and time.time() - left[1] < seconds + 30:
+            keyed = "; keys: %s was typed while the bar showed the keys and its keyboard was on no bar surface (said above)" % left[0]
+        elif last and last[2] and time.time() - last[3] < seconds + 30:
             label, before, after, _ = last
             keyed = "; keys: %s counted, not acted on (keys %d to %d; keymaps %d to %d; on the bar %d; its keysym 0x%x, the keys on %d)" % (
                 label, before[3], after[3], before[2], after[2], after[1], after[4], after[5])
@@ -1150,6 +1159,16 @@ class Desk:
 
     def ask(self, kind):
         return json.loads(self.sway("-r", "-t", kind) or "null") or []
+
+    def sway_focus(self):
+        """What sway's tree says has the keys: a window's id, app and name, or none (a layer's surface is not in it)."""
+        def walk(n):
+            yield n
+            for key in ("nodes", "floating_nodes"):
+                for child in n.get(key, []):
+                    yield from walk(child)
+        tree = self.ask("get_tree")
+        return next(((n.get("id"), n.get("type"), n.get("app_id"), (n.get("name") or "")[:40]) for n in (walk(tree) if tree else ()) if n.get("focused")), None)
 
     def focused_space(self):
         return next((w["num"] for w in self.ask("get_workspaces") if w.get("focused")), None)
@@ -1420,6 +1439,18 @@ class Desk:
         then waits in vain says it was counted and not acted on (until)."""
         held = self.state() if not label.startswith("logo+") else None   # Super chords are sway's bindings
         before = self.kb_line() if held and held.focused() else None   # the bar has the keys: a key is the bar's to count
+        if before and not before[1]:
+            # the bar shows the keys (a target is marked) and its keyboard is on none of its surfaces: it came, since
+            # the bar marks a target only then, and went. The key below then goes elsewhere and no step said why
+            # (v0.217's car, ubuntu-26.04: Tab from the menu, waited 5 s, not a word of the keys). Said, not waited
+            # out and not typed again.
+            self.left_key = (label, time.time())
+            t0 = self.kb_seen[0][0] if self.kb_seen else time.time()
+            print("keys: %s typed while the bar shows the keys on %s and its keyboard is on no bar surface; the bar's keyboard"
+                  " (held, on the bar, keymaps, keys, keysym, keys on, wait ms) %s; its line as read, newest last (s, held, on the bar,"
+                  " keys) %s; sway's seats (name, focus) %s; sway's focused node %s"
+                  % (label, held.focused(), before, [("%.2f" % (t - t0), k[0], k[1], k[3]) for t, k in self.kb_seen],
+                     [(x.get("name"), x.get("focus")) for x in self.ask("get_seats")], self.sway_focus()), flush=True)
         subprocess.run(argv, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
         if not before or not before[1]:
             return   # no keys on the bar (sway's own binding, Super and the bar's key; a key for a window): it counts none
