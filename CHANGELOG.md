@@ -7,6 +7,11 @@
   module's own settings, and Esc comes back to the row. The pad, the
   vitals and the on-screen keyboard have no settings of their own, so
   their rows have no such action.
+- A provider now ends within a second of being told to stop while a
+  call is running. Under bash a stop that arrived as the provider began
+  waiting for its clock was acted on only at the clock's next tick, and
+  a clock that had been suspended never ticked. A call also times out
+  when its clock is suspended.
 
 ## v0.212.1
 

@@ -3168,7 +3168,11 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                          " Path(os.environ['HOME']+'/read.pid').write_text(str(os.getpid()))\n time.sleep(30)\n"
                          "os.execv("+repr(shutil.which('awk'))+",sys.argv)\n")
         probe.chmod(0o700)
-        for stop in ('cancel', 'timeout', 'ticker', 'shutdown'):
+        # Where sh's read can end its own wait and say so (bash from 4 on; not dash, not macOS's bash 3.2) a suspended
+        # clock is one more stop: the call still times out. Without it the provider waited on that clock for good, and
+        # a TERM that landed as the read began was run only when the read returned (the 'shutdown' case, now and then).
+        bounded = subprocess.run(['sh', '-c', '[ "${BASH_VERSINFO:-0}" -ge 4 ]']).returncode == 0
+        for stop in ('cancel', 'timeout', 'ticker') + (('suspended',) if bounded else ()) + ('shutdown',):
             with self.subTest(stop=stop):
                 marker = self.home / "read.pid"
                 marker.unlink(missing_ok=True)
@@ -3191,6 +3195,8 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                     self.assertEqual(len(tickers), 1)
                     if stop == 'ticker':
                         os.kill(tickers[0], signal.SIGKILL)
+                    if stop == 'suspended':
+                        os.kill(tickers[0], signal.SIGSTOP)
                     if stop == 'shutdown':
                         # Even a suspended clock must not hold provider exit
                         # open while its worker and subscriptions are reaped.
@@ -3213,6 +3219,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                     elif stop == 'ticker': self.assertIn('monitor stopped',replies[1]['error']['message'])
                     else: self.assertIn('timed out',replies[1]['error']['message'])
                     self.assert_stopped(int(marker.read_text()))
+                    if stop == 'suspended': self.assert_stopped(tickers[0])
                     self.assert_stopped(tickers[0])
                 finally:
                     if process.poll() is None:

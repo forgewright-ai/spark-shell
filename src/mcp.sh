@@ -151,6 +151,9 @@ provide_main() {   # provide_main SECTION
     case $sec in display|theme) ;; *) false ;; esac && { if saver_can; then SAVER_CAN_NOW=1; else SAVER_CAN_NOW=0; fi; } || :   # python3 asked once, not per read (theme shows the savers since v0.193)
     [ "$sec" != system ] || system_sbom_warm
     exec 3>&1 1>&2 6<&0   # fd 3 the wire out, fd 6 the wire in
+    # read -t where a timeout says so with a status over 128: bash from 4 on. bash 3.2 (macOS's sh) answers 1, as the
+    # clock's end does, and dash has no -t; both read as before
+    PROVIDE_TICK_WAIT=''; [ "${BASH_VERSINFO:-0}" -lt 4 ] || PROVIDE_TICK_WAIT='-t 1'
     PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; CALL_TICKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
     _subscription_index=0
     REM_DELETED=$TMP/deleted   # kept for undo until the provider ends
@@ -694,7 +697,14 @@ provide_wait_call() {   # ID -- monitor the existing worker; no reply after a ca
         fi
         _i=$((_i + 1))
         if [ -n "$CALL_TICKER" ]; then
-            if ! IFS= read -r _tick <&7; then
+            # The wait for a tick ends by itself where the shell can do that: bash runs a trap only between
+            # commands, so a TERM that lands as this read starts waits for the read to return, and a clock that was
+            # suspended never lets it (a provider's shutdown passed five seconds on Arch and Fedora, four times in
+            # four days). A status over 128 is that wait's end or a signal, not the clock's end.
+            _tick_rc=0
+            # shellcheck disable=SC2086,SC3045   # one option and its value, or nothing; -t only under bash 4 and later
+            IFS= read -r ${PROVIDE_TICK_WAIT:-} _tick <&7 || _tick_rc=$?
+            if [ "$_tick_rc" -ne 0 ] && [ "$_tick_rc" -le 128 ]; then
                 _stopped=unconfirmed; _monitor_failed=1; provide_stop_worker "$_w"; break
             fi
         else sleep 0.1; fi
