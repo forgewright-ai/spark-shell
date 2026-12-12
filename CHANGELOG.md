@@ -1,10 +1,12 @@
 # Changelog
 
-## v0.217
+## vnext
 
 - Home has a text size of its own. Settings > home > size, or
   spark-shell home size, sets it from 6 to 40; auto, the default,
   follows the text size. Home takes it the next time it opens.
+
+## v0.217
 
 - The bar, home and the window pad each have a "show" row with the same
   two words: icons or names. A theme sets all three, and a row you
