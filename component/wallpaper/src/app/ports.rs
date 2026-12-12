@@ -40,8 +40,8 @@ pub trait Renderer<S> {
     fn load(&mut self, screen: &Screen, surface: S, video: &Loop, scaling: Scaling) -> Result<(), String>;
     /// True when the screen's loop has a new frame to draw.
     fn frame_ready(&mut self, screen: &str) -> bool;
-    /// Draws the screen's current frame at the screen's size and shows it.
-    fn render(&mut self, screen: &Screen);
+    /// Draws the screen's current frame at the screen's size and shows it; an error is a frame that did not reach it.
+    fn render(&mut self, screen: &Screen) -> Result<(), String>;
     fn pause(&mut self, screen: &str);
     fn resume(&mut self, screen: &str);
     /// Stops the screen's loop and lets its surface go.
