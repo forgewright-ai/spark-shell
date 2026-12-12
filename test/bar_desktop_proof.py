@@ -98,6 +98,58 @@ from desk import Pointer, fenced  # noqa: E402  the repo's virtual pointer: moti
 
 W, H = 1920, 1080
 OUT = "HEADLESS-1"
+
+
+def catalog():
+    """The run's language as the shell picks it from the locale the proof passes on (src/lang.sh lang_from: LC_ALL,
+    LC_MESSAGES, then LANG; the region's own catalog first), and its words from lang/CODE.po: message -> its
+    translation, a plural message -> its forms. English, or a language with no catalog, is an empty one."""
+    locale = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or ""
+    for part in locale.split(":"):
+        code = part.split(".")[0].split("@")[0]
+        for name in (code, code.split("_")[0]):
+            po = REPO / "lang" / (name + ".po")
+            if name and name not in ("C", "POSIX", "en") and po.is_file():
+                text_po = po.read_text(encoding="utf-8")
+                words, key, plural = {}, None, None
+                for line in text_po.splitlines():
+                    m = re.match(r'(msgid|msgid_plural|msgstr(?:\[(\d)\])?) "(.*)"$', line)
+                    if not m:
+                        continue
+                    text = re.sub(r'\\(.)', lambda e: {"n": "\n", "t": "\t"}.get(e.group(1), e.group(1)), m.group(3))
+                    if m.group(1) == "msgid":
+                        key, plural = text, None
+                    elif m.group(1) == "msgid_plural":
+                        plural = []
+                    elif plural is not None:
+                        plural.append(text)
+                        if text:
+                            words[key] = plural
+                    elif key and text:
+                        words[key] = text
+                return name, words, "plural=(n > 1)" in text_po   # the header's rule: pt_BR counts 0 as one
+    return "en", {}, False
+
+
+LANG_CODE, WORDS, ZERO_IS_ONE = catalog()
+
+
+def tl(message, *args):
+    """A message as the shell says it in the run's language (src/lang.sh tl): with ARGS, the message is a printf
+    format of %s and %%."""
+    said = WORDS.get(message, message)
+    said = said if isinstance(said, str) else message
+    return said % args if args else said
+
+
+def tln(n, one, many, *args):
+    """A counted message as the shell says it (src/lang.sh tln): N its first %s, the form as the language counts N."""
+    forms = WORDS.get(one)
+    if isinstance(forms, list) and len(forms) == 2:
+        said = forms[int(n > 1 if ZERO_IS_ONE else n != 1)]
+    else:
+        said = one if n == 1 else many
+    return said % ((str(n),) + args)
 BAR, TEXT, MARK, CELL = 36, 16, 24, 10       # the spec's sizes at 12 points: the bar, its text, the menu's width, a cell
 OVERFLOW = "kb wifi mic out bat"             # the config's order here, not the default one; lan and bt are not named
 MODULES = "pad due media lan bt wifi light mic out cpu memory temp disk kb osk bat clock notifications".split()   # the shipped order, a group's modules together (src/arrange.sh)
@@ -1257,7 +1309,7 @@ class Desk:
     def says(self, out, muted=False, mic=50, mic_muted=False, seconds=20):
         """The sound set from outside, a line asked for, and the state file once the bar shows it."""
         self.sound(out, muted, mic, mic_muted)
-        want = ("output muted" if muted else "output %d%%" % out, "microphone muted" if mic_muted else "microphone %d%%" % mic)
+        want = (tl("output muted") if muted else tl("output %s%%", str(out)), tl("microphone muted") if mic_muted else tl("microphone %s%%", str(mic)))
         return self.told(lambda s: s.status == "ok" and (s.named("out.name"), s.named("mic.name")) == want and (s.levels.get("out"), s.levels.get("mic")) == (out, mic),
                          "the bar to show %s and %s" % want, seconds)
 
@@ -1424,7 +1476,7 @@ class Desk:
         b = s.bar()
         return bool(s.status == "ok" and not s.mode and not s.resting and len(s.outputs) == 1 and b and b.width == W and b.edge == "top" and not b.dropped
                     and s.ids() == REST and all(t.state == "ok" for t in b.targets) and dict(s.levels) == {"wifi": 70, "out": 40, "mic": 50}
-                    and (s.named("out.name"), s.named("mic.name")) == ("output 40%", "microphone 50%")
+                    and (s.named("out.name"), s.named("mic.name")) == (tl("output %s%%", "40"), tl("microphone %s%%", "50"))
                     and s.find("workspace:1").flags == {"selected", "visible"} and ("empty" in s.find("workspace:2").flags) == (not self.windows)
                     and not any(t.flags & {"focused", "hover", "urgent"} for t in b.targets))
 
@@ -1693,7 +1745,7 @@ def identity(d):
     for name, full_glyph, light_glyph in FAMILIES:
         if name != "stone":
             said = d.shell("theme", "family", name)
-            ok(said.returncode == 0 and said.said == "icon set " + name, "spark-shell theme family %s" % name, (said.returncode, said.said))
+            ok(said.returncode == 0 and said.said == tl("icon set %s", name), "spark-shell theme family %s" % name, (said.returncode, said.said))
         got = {}
 
         def family():
@@ -1762,7 +1814,7 @@ def identity(d):
     said = d.shell("bar", "workspaces", "5")
     five = ["workspace:%d" % n for n in range(1, 6)]
     s5 = d.until(lambda s: d.bar_pid() not in (None, pid) and [t.id for t in s.spaces()] == five, "five places after spark-shell bar workspaces 5", 30)
-    ok(said.returncode == 0 and said.said == "bar workspaces 5" and d.conf("BAR_WORKSPACES") == "5" and d.bar_env().get("BAR_WORKSPACES") == "5"
+    ok(said.returncode == 0 and said.said == tl("bar workspaces %s", "5") and d.conf("BAR_WORKSPACES") == "5" and d.bar_env().get("BAR_WORKSPACES") == "5"
        and [t.rect for t in s5.spaces()] == [t.rect for t in spaces[:5]],
        "spark-shell bar workspaces 5: BAR_WORKSPACES=5 in the config, the bar started again with it, and the run is five places where the first five stood", (said.said, s5.brief()))
     d.sway("workspace", "number", "7")
@@ -1790,11 +1842,11 @@ def behavior(d):
     full, light = pair_of(d, strip, s)
     # the pointer: the sign mutes
     d.click(sign.mid)
-    quiet = d.until(lambda s: s.find("out.name").state == "muted" and s.named("out.name") == "output muted", "out muted by a click on its sign")
+    quiet = d.until(lambda s: s.find("out.name").state == "muted" and s.named("out.name") == tl("output muted"), "out muted by a click on its sign")
     ok(d.muted("out") and d.log()[-1:] == ["set-mute 50 1"] and not d.opened() and quiet.levels.get("out") == 40,
        "pointer: a click on out's sign mutes: the sound tool's switch is thrown, the level stays, and nothing is opened", (d.muted("out"), d.log()[-2:], d.opened(), quiet.brief()))
     d.click(sign.mid)
-    d.until(lambda s: s.find("out.name").state == "ok" and s.named("out.name") == "output 40%", "out unmuted by a second click")
+    d.until(lambda s: s.find("out.name").state == "ok" and s.named("out.name") == tl("output %s%%", "40"), "out unmuted by a second click")
     ok(not d.muted("out"), "pointer: a second click unmutes")
     # the gauge sets the level where the click was
     into = gauge.w * 8 // 10
@@ -1802,7 +1854,7 @@ def behavior(d):
     n = len(d.log())
     d.click(gauge.x + into)
     d.away()
-    d.told(lambda s: s.named("out.name") == "output %d%%" % want and s.levels.get("out") == want, "the click on the gauge to set %d" % want)
+    d.told(lambda s: s.named("out.name") == tl("output %s%%", str(want)) and s.levels.get("out") == want, "the click on the gauge to set %d" % want)
     good, saw = seen(lambda: (lambda g: (g == gauge_of(want), g))(gauge_reads(d.strip(), gauge, full, light)))
     ok(good and d.level("out") == want == 80 and d.log()[n:] == ["set-volume -l 1.0 50 %d%%" % want],
        "pointer: a click %d px into the gauge's %d sets the level where the click was, to 5: the sound tool was told %d%%, and on the screen the gauge has four full cells" % (into, gauge.w, want),
@@ -1815,7 +1867,7 @@ def behavior(d):
         d.wheel(notch)
         level -= 5 * notch
         try:
-            d.told(lambda s, level=level: s.named("out.name") == "output %d%%" % level and s.levels.get("out") == level, "the wheel on %s to make it %d" % (ident, level))
+            d.told(lambda s, level=level: s.named("out.name") == tl("output %s%%", str(level)) and s.levels.get("out") == level, "the wheel on %s to make it %d" % (ident, level))
         except AssertionError as late:   # what the sound tool heard says whether the notch was lost before the shell or after it
             raise AssertionError("%s; the sound tool heard %s and is at %s" % (late, d.log()[n:], d.level("out"))) from None
         went.append(d.level("out"))
@@ -1828,7 +1880,7 @@ def behavior(d):
     d.away()
     wrong = d.told(lambda s: s.find("out.name").state == "wrong" and s.levels.get("out") == level and not s.hovered(), "out to say wrong, its level back at %d" % level)
     seen_red = seen(lambda: (lambda t: (t == ["alert"], t))(place(d.strip(), sign).tone(ground, d.tones)))
-    ok(wrong.named("out.name") == "output could not be changed" and d.level("out") == level
+    ok(wrong.named("out.name") == tl("output could not be changed") and d.level("out") == level
        and d.log()[-1:] == ["set-volume -l 1.0 50 %d%%" % (level + 5)] and not stays(base, wrong.rects()) and seen_red[0] and all(t.state == "ok" for t in wrong.targets() if t.module != "out"),
        "a change that fails: the sound tool refused the notch, and the line is the truth: the level is back at %d, out says wrong, could not be changed, its sign red on the screen, in the same cells; nothing else is touched" % level,
        (wrong.brief(), d.level("out"), d.log()[-1:], stays(base, wrong.rects()), seen_red))
@@ -1837,7 +1889,7 @@ def behavior(d):
     d.over(gauge)
     d.wheel(-1)
     level += 5
-    d.told(lambda s: s.find("out.name").state == "ok" and s.named("out.name") == "output %d%%" % level and s.levels.get("out") == level, "the next change, one that works, to clear it")
+    d.told(lambda s: s.find("out.name").state == "ok" and s.named("out.name") == tl("output %s%%", str(level)) and s.levels.get("out") == level, "the next change, one that works, to clear it")
     ok(d.level("out") == level, "the next change that works clears it: out is at %d, and says so" % level, d.level("out"))
     # motion is the look's to say: the config's BAR_MOTION=no travels in the next line, to the same process
     d.configure("BAR_MOTION=no\nBAR_HIDE=lan\n")   # the wire off the bar too: the line that hides it is the config's new one, and moves nothing else
@@ -1846,7 +1898,7 @@ def behavior(d):
     d.over(gauge)
     d.wheel(1)
     level -= 5
-    d.told(lambda s: s.named("out.name") == "output %d%%" % level and s.levels.get("out") == level, "a notch with no motion")
+    d.told(lambda s: s.named("out.name") == tl("output %s%%", str(level)) and s.levels.get("out") == level, "a notch with no motion")
     ok(look.get("motion") == "no" and d.level("out") == level and d.bar_pid() == pid,
        "with BAR_MOTION=no in the config the next line's look says motion no, to the same process, and a notch still sets the level", (look, d.level("out"), pid, d.bar_pid()))
     d.configure()
@@ -1856,7 +1908,7 @@ def behavior(d):
     n = len(d.log())
     d.over(mic)
     d.wheel(-1)
-    shown = d.told(lambda s: s.named("mic.name") == "microphone 55%" and s.levels.get("mic") == 55, "the wheel on the mic's sign to make it 55")
+    shown = d.told(lambda s: s.named("mic.name") == tl("microphone %s%%", "55") and s.levels.get("mic") == 55, "the wheel on the mic's sign to make it 55")
     ok(d.level("mic") == 55 and d.level("out") == 40 and d.log()[n:] == ["set-volume -l 1.0 52 55%"] and not shown.find("mic.gauge"),
        "pointer: the wheel on the mic's sign, which has no gauge on the bar, sets the mic's level, 55, and out's stays", (d.level("mic"), d.level("out"), d.log()[n:]))
     d.says(40)
@@ -1922,7 +1974,7 @@ def behavior(d):
        "spark-shell bar unpin out: its gauge and its number go, ten cells its sign closes up toward the time; its level stays and the device is not touched; the same process", (said.said, d.conf("BAR_PINS"), bare.brief()))
     said = d.shell("bar", "unpin", "mic")
     none = d.until(lambda s: not s.find("mic.gauge") and not s.find("out.gauge"), "no gauge on the bar")
-    ok(said.returncode == 0 and "no gauge now" in said.said and d.conf("BAR_PINS") == "none" and not [t for t in none.targets() if t.kind == "level"] and d.bar_pid() == pid,
+    ok(said.returncode == 0 and tl("the bar shows no gauge now") in said.said and d.conf("BAR_PINS") == "none" and not [t for t in none.targets() if t.kind == "level"] and d.bar_pid() == pid,
        "spark-shell bar unpin mic: no level is pinned, the config says none, and the bar has no gauge", (said.said, d.conf("BAR_PINS"), none.brief()))
     said = d.shell("bar", "pin", "out")
     again = d.until(lambda s: s.rects() == base, "out's gauge and number back, every target where it was")
@@ -1940,7 +1992,7 @@ def behavior(d):
     # it close up the gauge's five cells and the one beside them; on, every target is where it first was
     said = d.shell("bar", "gauge", "out", "off")
     plain = d.until(lambda s: not s.find("out.gauge") and s.find("out.pct") and s.find("out.name").x == base["out.name"][0] + 6 * cell, "out pinned with its number alone")
-    ok(said.returncode == 0 and "a number for out" in said.said and (d.conf("BAR_PINS"), d.conf("BAR_GAUGES")) == ("out", "none") and d.bar_pid() == pid
+    ok(said.returncode == 0 and tl("the bar shows a number for %s", "out") in said.said and (d.conf("BAR_PINS"), d.conf("BAR_GAUGES")) == ("out", "none") and d.bar_pid() == pid
        and plain.find("lan.name").x == base["lan.name"][0] + 6 * cell and not stays(base, plain.rects(), ("lan.name", "bt.name", "wifi.name", "mic.name", "out.name")),
        "spark-shell bar gauge out off: out stays pinned with its number alone, the config says no gauge, its sign and what stands left of it close up six cells and what stands right stays; the same process",
        (said.said, d.conf("BAR_PINS"), d.conf("BAR_GAUGES"), plain.brief()))
@@ -2057,7 +2109,7 @@ def behavior(d):
     d.until(lambda s: s.find("out.name").x < s.find("mic.name").x, "the volume first in its group, by the verb")
     undone = d.shell("bar", "panel", "undo", "all")
     restored = d.until(lambda s: s.rects() == base, "the arrangement put back by the undo")
-    ok(reset.returncode == 0 and said.returncode == 0 and said.said == "volume moved first in sound" and undone.returncode == 0 and "the bar is as it was" in undone.said and d.conf("BAR_ORDER") == shipped,
+    ok(reset.returncode == 0 and said.returncode == 0 and said.said == tl("%s moved %s in %s", "volume", "first", "sound") and undone.returncode == 0 and tl("the bar is as it was") in undone.said and d.conf("BAR_ORDER") == shipped,
        "spark-shell bar move default, then move out first, and the undo home keeps for it: the volume stood first in its group, and the undo put the shipped order back, every target where it was",
        (reset.said, said.said, undone.said, d.conf("BAR_ORDER"), restored.brief()))
     d.away()
@@ -2083,17 +2135,17 @@ def behavior(d):
     ok(True, "keys: the keyboards configured again while the bar has them: the bar keeps the keys")
     d.focus("out.name")
     d.key("Return")
-    s = d.until(lambda s: s.named("out.name") == "output muted", "Enter on out's sign to mute")
+    s = d.until(lambda s: s.named("out.name") == tl("output muted"), "Enter on out's sign to mute")
     ok(d.muted("out") and s.focused() == "out.name", "keys: Enter on out's sign mutes, and the keys stay on it: a toggle", (d.muted("out"), s.focused()))
     d.key("space")
-    s = d.until(lambda s: s.named("out.name") == "output 40%", "Space to unmute")
+    s = d.until(lambda s: s.named("out.name") == tl("output %s%%", "40"), "Space to unmute")
     ok(not d.muted("out") and s.focused() == "out.name", "keys: Space unmutes, the keys still there", (d.muted("out"), s.focused()))
     d.key("Tab")
     d.until(lambda s: s.focused() == "out.gauge", "Tab to the gauge")
     n, levels = len(d.log()), []
     for name, level in (("End", 100), ("Home", 0), ("Up", 5), ("Up", 10), ("Down", 5)):
         d.key(name)
-        s = d.told(lambda s, level=level: s.named("out.name") == "output %d%%" % level and s.levels.get("out") == level, "%s on the gauge to make it %d%%" % (name, level))
+        s = d.told(lambda s, level=level: s.named("out.name") == tl("output %s%%", str(level)) and s.levels.get("out") == level, "%s on the gauge to make it %d%%" % (name, level))
         levels.append(d.level("out"))
     tail = ["set-volume -l 1.0 50 " + v for v in ("100%", "0%", "5%", "10%", "5%")]
     ok(levels == [100, 0, 5, 10, 5] and d.log()[n:] == tail and s.focused() == "out.gauge",
@@ -2105,7 +2157,7 @@ def behavior(d):
         way.append(d.until(lambda s, ident=ident: s.focused() == ident, "%s to move the keys to %s" % (name, ident), 5).levels.get("out"))
     moved_none = d.log()[n:]
     d.key("Up")
-    s = d.told(lambda s: s.named("out.name") == "output 10%" and s.levels.get("out") == 10, "Up on out's sign to make it 10%")
+    s = d.told(lambda s: s.named("out.name") == tl("output %s%%", "10") and s.levels.get("out") == 10, "Up on out's sign to make it 10%")
     on_sign = (d.level("out"), s.focused(), d.log()[n:])
     d.focus("lan.name")
     d.key("Up")
@@ -2140,7 +2192,7 @@ def behavior(d):
     ok(kept and home == [dialog] and d.asked()[asked:] == switch and not [a for a in d.asked() if "type:" in a],
        "keys: Enter on the keyboard's layout, a toggle, keeps the keys on the bar and opens nothing; the shell asks sway to switch only where every keyboard under an identifier has a layout (%d here), never every keyboard at once" % len(switch),
        (home, d.asked(), seat))
-    ok(said.said == "the bar has the keys: the arrows move, Enter acts, Esc leaves" and home[-1:] == [dialog],
+    ok(said.said == tl("the bar has the keys: the arrows move, Enter acts, Esc leaves") and home[-1:] == [dialog],
        "keys: spark-shell bar keys says so, and Enter on the menu opens home", (said.said, home))
     d.keys_on()
     d.until(lambda s: s.focused() == "menu", "Super+%s again" % d.keys_key)
@@ -2205,10 +2257,10 @@ def behavior(d):
     d.keys_on()
     d.until(lambda s: s.focused() == "menu", "Super+%s once again" % d.keys_key)
     d.click(sign.mid)
-    s = d.until(lambda s: s.named("out.name") == "output muted", "a click on out's sign, the bar having the keys")
+    s = d.until(lambda s: s.named("out.name") == tl("output muted"), "a click on out's sign, the bar having the keys")
     ok(d.muted("out") and s.focused() == "menu", "pointer: while the bar has the keys a click on the bar still reaches it: out's sign mutes, and the keys stay where they were", (d.muted("out"), s.focused()))
     d.click(sign.mid)
-    d.until(lambda s: s.named("out.name") == "output 10%", "out unmuted")
+    d.until(lambda s: s.named("out.name") == tl("output %s%%", "10"), "out unmuted")
     d.key("Escape")
     d.until(lambda s: not s.focused(), "Escape to give the keyboard back")
     d.away()
@@ -2255,8 +2307,9 @@ def states(d):
             "kb.name": "ok", "kb.text": "ok", "bat.name": "wrong", "bat.text": "wrong", "clock.text": "ok", "notifications.name": "ok", "notifications.text": "ok"}
     hard = d.told(lambda s: {t.id: t.state for t in s.parts()} == want, "the bar to say what is not well")
     words = {i: hard.named(i) for i in ("pad.name", "lan.name", "bt.name", "wifi.name", "out.name", "mic.name", "bat.text", "notifications.name")}
-    ok(words == {"pad.name": "pad hidden, 1 windows", "lan.name": "lan not connected", "bt.name": "bluetooth off", "wifi.name": "wifi not connected", "out.name": "output muted",
-                 "mic.name": "microphone 50%, recording", "bat.text": "battery 9% low", "notifications.name": "notifications, 2 not seen"}
+    ok(words == {"pad.name": tln(1, "pad hidden, %s windows", "pad hidden, %s windows"), "lan.name": tl("lan not connected"), "bt.name": tl("bluetooth off"),
+                 "wifi.name": tl("wifi not connected"), "out.name": tl("output muted"), "mic.name": tl("microphone %s%%", "50") + tl(", recording"),
+                 "bat.text": tl("battery %s%% low", "9"), "notifications.name": tl("notifications, %s not seen", "2")}
        and dict(hard.levels) == {"out": 40, "mic": 50} and not stays(base, hard.rects()) and hard.find("pad.name").kind == "toggle",
        "the state file: out muted with its level and no number, the wire and the low battery wrong, bluetooth, wifi and the pad off, the mic records, the notifications counted; each says so in words, and no target that was there has moved",
        (words, hard.brief(), stays(base, hard.rects())))
@@ -2297,7 +2350,7 @@ def states(d):
     d.flag("bt-alone", True)
     d.configure("DO_NOT_DISTURB=yes\n")
     d.sway("[pid=%d]" % d.windows[1].pid, "urgent", "enable")
-    asks = d.told(lambda s: s.find("due.name").state == "asks" and "urgent" in s.find("workspace:2").flags and s.find("bt.name").state == "missing" and s.named("notifications.name") == "do not disturb",
+    asks = d.told(lambda s: s.find("due.name").state == "asks" and "urgent" in s.find("workspace:2").flags and s.find("bt.name").state == "missing" and s.named("notifications.name") == tl("do not disturb"),
                   "a reminder due, workspace 2 asking, bluetooth alone, do not disturb")
     due, two, alone, quiet = asks.find("due.name"), asks.find("workspace:2"), asks.find("bt.name"), asks.find("notifications.name")
     d.line()
@@ -2312,10 +2365,10 @@ def states(d):
         there = inside(only["attention"], [(due.x - cell // 2 - x0, 0, due.w + cell, high), (two.x - x0, 0, two.w, high)])   # a face with no such sign draws its number, wider than a cell
         return got == (["attention"], ["attention"], ["dim"], ["text"]) and all(shape) and not there and not only["alert"] and not stray, (got, shape, there[:4], only["alert"][:4], stray[:4])
     _, saw = seen(asking)
-    ok(saw[0][:2] == (["attention"], ["attention"]) and saw[1][0] and not saw[2] and not saw[3] and not saw[4] and due.name.startswith("reminder due: the proof") and due.kind == "open"
+    ok(saw[0][:2] == (["attention"], ["attention"]) and saw[1][0] and not saw[2] and not saw[3] and not saw[4] and due.name.startswith(tl("reminder due: %s", "the proof")) and due.kind == "open"
        and asks.named("workspace:2") == "workspace 2",
        "what asks: a reminder due is its sign alone in the attention color, and a workspace with a window that asks is its three cells of the full glyph in that color; the attention color is nowhere else, and no red", (saw, asks.brief()))
-    ok(alone.name == "bluetooth on" and saw[0][2] == ["dim"] and saw[1][1],
+    ok(alone.name == tl("bluetooth on") and saw[0][2] == ["dim"] and saw[1][1],
        "bluetooth on with nothing connected says missing: its icon is not the one with a device, and dim", (saw, asks.brief()))
     ok(quiet.state == "ok" and quiet.rect == (base["notifications.name"][0], 0, 2 * cell, high) and saw[0][3] == ["text"] and saw[1][2],
        "do not disturb: the notifications' icon is another one, in the text's color, in the flag's cells", (saw, asks.brief()))
@@ -2330,7 +2383,7 @@ def states(d):
     d.line()
     ok(lost.status == "ok" and lost.find("out.gauge").rect == gauge.rect and lost.find("out.gauge").kind == "open" and lost.find("out.pct").rect == (gauge.x + 7 * cell, 0, cell, high)
        and lost.find("out.pct").kind == "open" and not stays(base, lost.rects(), ("out.pct",))
-       and lost.named("out.name") == "output not available: no audio system found" and lost.named("mic.name") == "microphone not available: no audio system found"
+       and lost.named("out.name") == tl("output not available: %s", tl("no audio system found")) and lost.named("mic.name") == tl("microphone not available: %s", tl("no audio system found"))
        and lost.find("out.name").kind == "toggle" and all(t.state == "ok" for t in lost.targets() if t.module not in ("out", "mic")),
        "no sound device: out and the mic say missing and why; out's gauge stands empty and its number is a dash in the middle of its three cells, neither sets anything, and every other target is where it was and as it was",
        (stays(base, lost.rects(), ("out.pct",)), lost.brief()))
@@ -2888,9 +2941,9 @@ def geometry(d):
     (copied, copy_saw), lit = drag(high // 2, held_at, held_in_its_half)
     # two clicks after it, each answered: the shell has read by now whatever the drop sent
     d.click(sign.mid)
-    d.until(lambda s: s.named("out.name") == "output muted", "out muted by a click after the drop")
+    d.until(lambda s: s.named("out.name") == tl("output muted"), "out muted by a click after the drop")
     d.click(sign.mid)
-    s = d.until(lambda s: s.named("out.name") == "output 40%", "out unmuted")
+    s = d.until(lambda s: s.named("out.name") == tl("output %s%%", "40"), "out unmuted")
     moving = moves()
     ok(not any(t.x <= bare < t.x + t.w for t in s.targets()) and d.bar_pid() == pid and s.bar().edge == "top" and d.conf("BAR_POSITION") == was and not moving
        and s.rects() == base,
@@ -2971,10 +3024,10 @@ def geometry(d):
     d.key("Escape")
     d.until(lambda s: not s.focused(other), "Escape to give the keyboard back")
     d.click(at_["x"] + sign.mid, at_["y"] + high // 2)
-    both_say = d.until(lambda s: s.named("out.name", other) == "output muted" and s.named("out.name") == "output muted", "out muted by a click on the second screen's bar")
+    both_say = d.until(lambda s: s.named("out.name", other) == tl("output muted") and s.named("out.name") == tl("output muted"), "out muted by a click on the second screen's bar")
     ok(not s.focused(OUT) and d.muted("out"), "the keys go to the bar of the screen that has the focus, and a click on the second screen's bar acts: out is muted, and both bars say so", both_say.brief())
     d.click(at_["x"] + sign.mid, at_["y"] + high // 2)
-    s = d.until(lambda s: s.named("out.name") == "output 40%", "out unmuted")
+    s = d.until(lambda s: s.named("out.name") == tl("output %s%%", "40"), "out unmuted")
     # the second screen at rest, by its own rest workspace, as the idle screen names it; the first is not
     idle, second = "%s %s" % (RESTS, other), s.rects(other)
     area = lambda key: next((w["rect"] for w in d.ask("get_workspaces") if key in (w["name"], w["num"])), None)   # noqa: E731  a workspace's rectangle, by its name or its number
@@ -3154,7 +3207,7 @@ def pad(d):
 
     def module_on(s):
         """Whether a state has the pad's module, in sight: ok, one window."""
-        return s.named("pad.name") == "pad, 1 windows" and s.find("pad.name").state == "ok"
+        return s.named("pad.name") == tln(1, "pad, %s windows", "pad, %s windows") and s.find("pad.name").state == "ok"
 
     def placed(test):
         """The config's WINPAD_PLACE once it says `test`, as spark-shell desktop pad place writes it."""
@@ -3166,7 +3219,7 @@ def pad(d):
         d.padded = True
         good, saw = shown()
         env, node = environ_of(pid), d.node(waits.pid) or {}
-        ok(said.returncode == 0 and said.said.startswith("the window is on the pad") and d.space_of(waits.pid) == "__i3_scratch"
+        ok(said.returncode == 0 and said.said.startswith(tl("the window is %s", "on the pad")) and d.space_of(waits.pid) == "__i3_scratch"
            and any(mark.startswith("_spark-shell.min.") for mark in node.get("marks", [])) and env.get("WINPAD_PLACE") == "bar" and env.get("WINPAD_BAR_STATE") == str(d.state_file),
            "spark-shell desktop window min: the window waits in the scratchpad under spark-shell's mark, and spark-winpad is started for it, the build SPARK_SHELL_WINPAD names, its place the bar, the default, with the bar's state file named to it",
            (said.said, node.get("marks"), cmdline(pid), env.get("WINPAD_PLACE"), env.get("WINPAD_BAR_STATE")))
@@ -3198,13 +3251,13 @@ def pad(d):
         off = d.told(lambda s: s.find("pad.name").state == "off", "the pad's module on the bar, off, the pad hidden")
         good, saw = bare()
         module = next((module for module in d.line()[1:] if module.get("name") == "pad"), {})
-        ok(said.said == "the pad is hidden" and d.pad_says() == (True, 1) and good and off.named("pad.name") == "pad hidden, 1 windows" and module.get("state") == "off" and d.pad_pid() == pid,
+        ok(said.said == tl("the pad is %s", "hidden") and d.pad_says() == (True, 1) and good and off.named("pad.name") == tln(1, "pad hidden, %s windows", "pad hidden, %s windows") and module.get("state") == "off" and d.pad_pid() == pid,
            "hidden (spark-shell desktop pad toggle): the pad's cells are gone from the bar, and the module named pad is back on the line, off: pad hidden, 1 windows; the same pad runs", (said.said, d.pad_says(), saw, off.brief(), module))
         said = d.shell("desktop", "pad", "toggle")
         back = d.told(lambda s: not s.find("pad.name") and s.rects() == base, "no module of the pad on the bar, the pad in sight again")
         good, saw = shown()
         names_ = [module.get("name") for module in d.line()[1:]]
-        ok(said.said == "the pad is back in sight" and d.pad_says() == (False, 1) and good and "pad" not in names_ and d.pad_pid() == pid,
+        ok(said.said == tl("the pad is %s", "back in sight") and d.pad_says() == (False, 1) and good and "pad" not in names_ and d.pad_pid() == pid,
            "a second toggle shows it again: the cells are back in their room, and the module is gone from the line", (said.said, d.pad_says(), saw, names_, back.brief()))
         # dragged by its grip, the pointer still on the bar: the pad is shown on the bar, where it lands
         before = below()
@@ -3279,7 +3332,7 @@ def pad(d):
         said = d.shell("desktop", "pad", "place", "bar", "0", "36", "0")
         again = settle(lambda: (lambda p: p if p not in (None, pid) else None)(d.pad_pid()), 10)
         good, saw = shown()
-        ok(said.returncode == 0 and said.said == "the pad sits on the bar, after the workspaces" and d.conf("WINPAD_PLACE") == "bar" and again and good and settle(lambda: d.area() == free, 10),
+        ok(said.returncode == 0 and said.said == tl("the pad sits %s", tl("on the bar, after the workspaces")) and d.conf("WINPAD_PLACE") == "bar" and again and good and settle(lambda: d.area() == free, 10),
            "spark-shell desktop pad place bar: the pad is started again on the bar, its cell in its room, and the strip is given back", (said.said, d.conf("WINPAD_PLACE"), pid, again, saw, d.area()))
         # two lines again, each asked for after the one before was read: the second was made with the new pad in sight on the bar
         d.says(45)
@@ -3784,10 +3837,10 @@ def heat(d):
     for words in (("show", "temp"), ("pin", "temp")):
         said = d.shell("bar", *words)
         ok(said.returncode == 0, "spark-shell bar %s: the heat on the bar" % " ".join(words), said.said[-200:])
-    mild = d.until(lambda s: s.find("temp.pct") and s.named("temp.name") == "temperature 47\u00b0C", "the heat at 47 degrees, pinned", 20)
+    mild = d.until(lambda s: s.find("temp.pct") and s.named("temp.name") == tl("temperature %s", "47\u00b0C"), "the heat at 47 degrees, pinned", 20)
     for text, said in (("105000", "105"), ("-5000", "-5")):
         d.machine("class/hwmon/hwmon0/temp1_input", text + "\n")
-        now = d.until(lambda s, said=said: s.named("temp.name") == "temperature %s\u00b0C" % said, "the heat at %s degrees" % said, 20)
+        now = d.until(lambda s, said=said: s.named("temp.name") == tl("temperature %s", "%s\u00b0C" % said), "the heat at %s degrees" % said, 20)
         d.shot("heat-" + said)
         moved = stays(mild.rects(), now.rects())
         ok(now.find("temp.pct") and now.find("temp.gauge") and not moved and set(now.rects()) == set(mild.rects()),
@@ -3825,6 +3878,7 @@ def session(d, parts):
 
 def main():
     fenced()
+    print("bar proof: words in %s, %d from %s" % (LANG_CODE, len(WORDS), "lang/%s.po" % LANG_CODE if WORDS else "no catalog"), flush=True)   # a LANG that stops reaching the proof shows here
     for tool in ("sway", "swaymsg", "foot", "grim", "wtype", "jq"):
         if not shutil.which(tool):
             raise SystemExit("missing native tool: " + tool)
