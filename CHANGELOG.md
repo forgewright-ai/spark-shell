@@ -1,5 +1,16 @@
 # Changelog
 
+## vnext
+
+- spark-shell off stops dictation that is listening, as off desktop
+  does.
+- off --dry-run and off desktop --dry-run list every step the real run
+  takes.
+- A part of the desktop that setup fetched and could not put in place
+  is said, with the step to take; it was said installed.
+- A layout is saved whole or not at all: a save that fails midway
+  leaves the layout as it was.
+
 ## v0.217
 
 - The bar, home and the window pad each have a "show" row with the same

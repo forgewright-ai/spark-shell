@@ -269,7 +269,8 @@ cmd_off() {   # cmd_off [desktop|login]
     if [ "${1:-}" = desktop ]; then
         config_set DESKTOP none
         DESKTOP=none; export DESKTOP
-        hand_back $DESKTOP_RENDERED .config/starship-foot.toml .config/alsa/asoundrc
+        # shellcheck disable=SC2046   # a list of paths, a word each
+        hand_back $(off_renders desktop)
         user_dirs_off
         mimeapps_off
         portal_off
@@ -283,9 +284,9 @@ cmd_off() {   # cmd_off [desktop|login]
         wifi_keys_off
         firewall_permissions_off
         power_off
-    power_sleep_off
-    lock_pam_off
-    accounts_off
+        power_sleep_off
+        lock_pam_off
+        accounts_off
         mcp_off
         semantic_off
         voice_off
@@ -305,7 +306,8 @@ cmd_off() {   # cmd_off [desktop|login]
             case $(readlink "$p") in "$REPO"/*) restore_one "$p" ;; esac
         fi
     done
-    hand_back $RENDERED .config/starship.toml .config/starship-foot.toml .config/yazi/theme.toml $DESKTOP_RENDERED .config/mako/config .config/alsa/asoundrc   # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
+    # shellcheck disable=SC2046   # a list of paths, a word each
+    hand_back $(off_renders)
     [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
@@ -324,6 +326,7 @@ cmd_off() {   # cmd_off [desktop|login]
     accounts_off
     mcp_off
     semantic_off
+    [ "$OS" = Darwin ] || voice_off
     [ "$OS" = Darwin ] || sparkbar_off
     [ "$OS" = Darwin ] || memory_off
     [ "$OS" = Darwin ] || media_off
@@ -351,8 +354,13 @@ cmd_off() {   # cmd_off [desktop|login]
     echo "$(tl 'open a new shell (exec $SHELL)')"
 }
 
+off_renders() {   # off_renders [desktop] -> the renders off hands back, off desktop's alone when asked: one list for the run and its dry run
+    # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
+    [ "${1:-}" = desktop ] || printf '%s ' "$RENDERED" .config/starship.toml .config/yazi/theme.toml .config/mako/config
+    printf '%s ' "$DESKTOP_RENDERED" .config/starship-foot.toml .config/alsa/asoundrc
+}
 # The dry run of off: would rows, nothing touched, by the same gates as
-# the real run.
+# the real run, and every step of it: each step says its own would row.
 off_would() {   # off_would [desktop|login]
     if [ "${1:-}" = login ]; then
         [ "$LOGIN" = no ] || row would config "LOGIN=no ($CONFIG)"
@@ -360,15 +368,18 @@ off_would() {   # off_would [desktop|login]
         dry_close
         return 0
     fi
-    _mo=$(mcp_mine); [ -z "$_mo" ] || row would mcp "take$_mo off spark's MCP list"
+    mcp_off
     semantic_off
+    [ "$OS" = Darwin ] || voice_off
     [ "$OS" = Darwin ] || sparkbar_off
-    [ "$OS" = Darwin ] || clipboard_off
     [ "$OS" = Darwin ] || memory_off
+    [ "$OS" = Darwin ] || media_off
+    [ "$OS" = Darwin ] || notify_off
+    [ "$OS" = Darwin ] || clipboard_off
     ! machine_there || row would machine "remove what the desktop told spark's prompt line ($(files_home "$(machine_dir)"))"
     if [ "${1:-}" = desktop ]; then
         [ "$DESKTOP" = none ] || row would config "DESKTOP=none ($CONFIG)"
-        list=$DESKTOP_RENDERED
+        list=$(off_renders desktop)
     else
         for f in $(rc_files); do
             p=$HOME/$f
@@ -381,7 +392,7 @@ off_would() {   # off_would [desktop|login]
             after=$rcf; if [ -L "$rcf" ]; then case $(readlink "$rcf") in "$REPO"/*) after=$rcf.bak ;; esac; fi
             grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$rcf -- spark's hook line kept"
         fi
-        list="$RENDERED .config/starship.toml .config/yazi/theme.toml $DESKTOP_RENDERED"
+        list=$(off_renders)
     fi
     for rel in $list; do
         p=$HOME/$rel
@@ -391,6 +402,7 @@ off_would() {   # off_would [desktop|login]
         if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
         else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
     done
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; pointer_off; }
     old_greetd_off
     [ "${1:-}" = desktop ] || login_screen_off
     seat_off

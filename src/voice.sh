@@ -167,7 +167,11 @@ voice_listen() {   # voice_listen hold|now -- the session: the engine's words in
     voice_drop_want
     rm -f "$_vld/pid" "$_vld/engine" "$_vld/leash" "$_vld/words"
 }
-voice_off() { voice_stop || rm -f "$(voice_want)"; }   # off desktop: no session is left listening; the ear and its engine stay
+voice_off() {   # off, off desktop: no session is left listening; the ear and its engine stay
+    if ! voice_pid >/dev/null; then [ "$MODE" = dry ] || rm -f "$(voice_want)"; return 0; fi
+    if [ "$MODE" = dry ]; then row would voice "dictation stopped"; return 0; fi
+    voice_stop || :; row ok voice "dictation stopped"
+}
 voice_status() {
     if voice_pid >/dev/null; then echo "$(tl 'voice: listening')"
     elif voice_here; then echo 'voice: ready (hold Super+Space, or click the mic on a window)'

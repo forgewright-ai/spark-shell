@@ -540,7 +540,7 @@ layout_make() {   # layout_make NEED -> the layout laid out
     layout_refuse_windows "$TMP/layout.json" || refuse "$(tl 'no window of the answer may open')"   # before a file holds it
     LAYOUT_REFUSED=0; [ ! -s "$TMP/refused" ] || LAYOUT_REFUSED=1
     mkdir_private "$(dirname "$LAYOUT_LAST")"
-    jq --arg w "$1" --arg ch "$changed" --argjson full "$(layout_words_full "$1")" '{words: $w, by: "spark"} + . | if $ch == "" then . else del(.why) end | if $full then .main.fullscreen = true else . end' "$TMP/layout.json" > "$LAYOUT_LAST"
+    write_whole "$LAYOUT_LAST" jq --arg w "$1" --arg ch "$changed" --argjson full "$(layout_words_full "$1")" '{words: $w, by: "spark"} + . | if $ch == "" then . else del(.why) end | if $full then .main.fullscreen = true else . end' "$TMP/layout.json"
     layout_render "$LAYOUT_LAST"
     layout_keep "$1"
     if [ -n "${ASKED:-}" ]; then layout_show ''; else layout_show "spark-shell layout save NAME saves it"; fi   # the panel has its save row
@@ -552,7 +552,7 @@ layout_keep() {   # layout_keep WORDS
 }
 # by spark: a layout of the model's, held to the model's gate wherever it is copied; one you saved from your windows, or
 # wrote, has no such mark and is yours
-layout_copy() { jq 'del(.suggested) | .by = "spark"' "$1" > "$TMP/layout.copy" 2>/dev/null && cp "$TMP/layout.copy" "$2"; }   # layout_copy FILE TO -- the last layout or a kept one: what opened, not what was suggested
+layout_copy() { write_whole "$2" jq 'del(.suggested) | .by = "spark"' "$1" 2>/dev/null; }   # layout_copy FILE TO -- the last layout or a kept one: what opened, not what was suggested
 layout_yours() { case $1 in "$LAYOUTS_DIR"/*) jq -e '.by != "spark"' "$1" >/dev/null 2>&1 ;; *) return 1 ;; esac; }   # layout_yours FILE -> 0 for a saved one with no mark
 layout_kept_file() {   # layout_kept_file NAME -> its saved or kept file
     case $1 in ''|.*|*/*) return 1 ;; esac
