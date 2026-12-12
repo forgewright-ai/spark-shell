@@ -77,3 +77,13 @@ fn enter_on_the_answer_copies_it_through_the_plain_copy() {
     );
     assert_eq!(a.apps.copy_said.as_deref(), Some("copied 84"));
 }
+
+#[test]
+fn typed_and_enter_copies_the_answer_with_no_arrow_key() {
+    let mut a = home();
+    typed(&mut a, "15% of 80");
+    assert!(a.in_list, "the answer is lit as the words come");
+    assert_eq!(a.picks().get(a.sel), Some(&Item::Calc(Calc::Answer("12".into()))));
+    a.enter();
+    assert_eq!(a.apps.copy_said.as_deref(), Some("copied 12"));
+}

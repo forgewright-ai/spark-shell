@@ -4188,7 +4188,11 @@ impl App {
         } else {
             self.best().filter(|_| !self.query().trim().is_empty())
         };
-        named.or_else(|| self.meaning_pick()).or_else(|| self.ask_pick())
+        // a sum's answer on Home is lit first, so Enter copies it (#a5-calculator)
+        let answer = (self.view == View::Home)
+            .then(|| self.picks().iter().position(|it| matches!(it, Item::Calc(crate::calc::Calc::Answer(_)))))
+            .flatten();
+        answer.or(named).or_else(|| self.meaning_pick()).or_else(|| self.ask_pick())
     }
 
     /// Enter on the ask row: the words go to spark as a request. From a place whose prompt is a filter (Apps, a
