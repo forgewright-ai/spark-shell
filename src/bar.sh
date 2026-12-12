@@ -966,7 +966,7 @@ bar_motion_step() {   # bar_motion_step on|off -> the receipt; 1 when refused: a
     config_set BAR_MOTION "$_bmw" >/dev/null; BAR_MOTION=$_bmw; export BAR_MOTION; bar_redraw   # each line says the motion (bar_look)
     echo "$(tl 'bar motion %s' "$(tl "$1")")"
 }
-bar_onoff_verb() {   # bar_onoff_verb labels|motion [on|off] -- as it is, or set
+bar_onoff_verb() {   # bar_onoff_verb labels|motion [on|off|theme] -- as it is, or set; theme for labels alone
     case $1 in
         labels) _bov=off; [ "$BAR_GLYPHS" != words ] || _bov=on; _bos=bar_labels_step; _bow='text labels %s' ;;
         *) _bov=on; [ "$BAR_MOTION" != no ] || _bov=off; _bos=bar_motion_step; _bow='bar motion %s' ;;
@@ -974,7 +974,8 @@ bar_onoff_verb() {   # bar_onoff_verb labels|motion [on|off] -- as it is, or set
     case ${2:-} in
         '') echo "$(tl "$_bow" "$(tl "$_bov")")" ;;
         on|off) bar_desktop_here; "$_bos" "$2" || exit 1 ;;
-        *) refuse_in bar "$1 takes on or off" ;;
+        theme) [ "$1" = labels ] || refuse_in bar "$1 takes on or off"; bar_desktop_here; "$_bos" theme || exit 1 ;;   # the labels back to the theme (#a5-cascade)
+        *) [ "$1" != labels ] || refuse_in bar "labels takes on, off or theme"; refuse_in bar "$1 takes on or off" ;;
     esac
 }
 bar_workspaces() {   # bar_workspaces [COUNT]
