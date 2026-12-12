@@ -1483,7 +1483,8 @@ else
     _cri=0; until [ -e "$H/hold-s.waits" ] || [ -e "$H/hold-s.here" ] || [ "$_cri" -ge 100 ]; do sleep 0.05; _cri=$((_cri + 1)); done
     _crw=no; [ ! -e "$H/hold-s.waits" ] || _crw=waits
     : > "$H/hold-r.go"; wait "$_crq" || :; wait "$_crp" || :
-    printf '%s\n' "$_crh" | grep -qx 'WINPAD_HEIGHT=40' && ! printf '%s\n' "$_crh" | grep -q '^PAD_' && [ "$_crw" = waits ] && grep -qx 'WINPAD_HEIGHT=40' "$_pc" && ! grep -q '^PAD_' "$_pc" && grep -qx 'WEEK_START=monday' "$_pc" && [ ! -e "$_pc.lock" ] \
+    _cro='^PAD_(PLACE|WIDTH|SIDE_WIDTH|HEIGHT|VIEW|BAND)='   # v0.142's names; PAD_SHOW is today's (#a5-cascade)
+    printf '%s\n' "$_crh" | grep -qx 'WINPAD_HEIGHT=40' && ! printf '%s\n' "$_crh" | grep -qE "$_cro" && [ "$_crw" = waits ] && grep -qx 'WINPAD_HEIGHT=40' "$_pc" && ! grep -qE "$_cro" "$_pc" && grep -qx 'WEEK_START=monday' "$_pc" && [ ! -e "$_pc.lock" ] \
         && ok "on: the renaming holds the config's lock: a change started while it is paused before its move waits, and both stay (#31)" || bad "config renames lock" "$_crw | $_crh | $(cat "$_pc" "$H/hold-r.out" "$H/hold-s.out" 2>&1)"
     cp "$H/cfg.renames" "$_pc"
     # the voice row (v0.144): VOICE=no leaves it out; your own engine is taken as it is; the check says the same
@@ -4859,7 +4860,7 @@ mkdir -p "$H/padbin" "$H/run"
 cat > "$H/padbin/spark-winpad" <<'WINPAD_STUB'
 #!/bin/sh
 printf '%s\n' "$*" >> "$HOME/pad.log"
-env | grep -E '^(SPARK_SHELL|WINPAD_[A-Z_]+)=' | sort > "$HOME/winpad.env"
+env | grep -E '^(SPARK_SHELL|WINPAD_[A-Z_]+|PAD_SHOW)=' | sort > "$HOME/winpad.env"
 trap 'echo usr1 >> "$HOME/pad.sig"' USR1
 trap 'echo hup >> "$HOME/pad.sig"' HUP
 trap 'echo usr2 >> "$HOME/pad.sig"; if grep -qx "hidden 1" "$WINPAD_STATE"; then printf "hidden 0\n" > "$WINPAD_STATE"; else printf "hidden 1\n" > "$WINPAD_STATE"; fi' USR2
@@ -5025,9 +5026,9 @@ GONE_STUB
 fi
 # on the bar the pad shows neither its band nor a view: the receipt says they are kept
 printf 'WINPAD_PLACE=bar\n' >> "$cfg"; mkdir -p "$H/barhere"; printf '#!/bin/sh\n' > "$H/barhere/spark-bar"; chmod +x "$H/barhere/spark-bar"
-_pk1=$(SPARK_SHELL_BAR=$H/barhere/spark-bar XDG_RUNTIME_DIR=$H/run SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" desktop pad view 2>&1); _pk2=$(SPARK_SHELL_BAR=$H/barhere/spark-bar XDG_RUNTIME_DIR=$H/run SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" desktop pad band on 2>&1)
-[ "$_pk1" = "pad view icons $dot one icon a window, its title beside it on hover; kept for a place off the bar" ] && [ "$_pk2" = "pad band on $dot its band says pad and how many wait; kept for a place off the bar" ] \
-    && ok "desktop pad band, view: with the pad on spark's bar, which shows neither, the receipt says they are kept" || bad "pad kept" "$_pk1 | $_pk2"
+_pk1=$(SPARK_SHELL_BAR=$H/barhere/spark-bar XDG_RUNTIME_DIR=$H/run SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" desktop pad show 2>&1); _pk2=$(SPARK_SHELL_BAR=$H/barhere/spark-bar XDG_RUNTIME_DIR=$H/run SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" desktop pad band on 2>&1)
+[ "$_pk1" = "the pad shows icons $dot one icon a window, its title beside it on hover; kept for a place off the bar" ] && [ "$_pk2" = "pad band on $dot its band says pad and how many wait; kept for a place off the bar" ] \
+    && ok "desktop pad band, show: with the pad on spark's bar, which shows neither, the receipt says they are kept" || bad "pad kept" "$_pk1 | $_pk2"
 cp "$H/cfg.pad" "$cfg"
 # the config is replaced in one step (v0.152): written beside it and moved onto it, so whoever reads it meets the old file or
 # the new one. cp emptied it first, and a bar started in that moment came back on the defaults. Its mode stays, nothing is
@@ -5051,10 +5052,10 @@ padr show names
 padr show
 [ "$rc" = 0 ] && [ "$out" = "the pad shows names $dot a slot a window, its icon, its app and its title" ] && ok "desktop pad show: the choice the config holds, said in one line (#269)" || bad "pad show bare names" "rc=$rc $out"
 padr show names
-[ "$rc" = 1 ] && [ "$out" = "spark-shell desktop: the pad shows names already" ] && ok "desktop pad show names: names already, refused in one line (#269)" || bad "pad show again" "rc=$rc $out"
+[ "$rc" = 1 ] && [ "$out" = "the pad shows names already" ] && ok "desktop pad show names: names already, refused in one line (#269)" || bad "pad show again" "rc=$rc $out"
 padr show grid
 _pv1=$rc$out; padr show icons names
-[ "$_pv1" = '1spark-shell desktop: pad show takes icons, names or theme' ] && [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad show takes icons, names or theme' ] && grep -qx 'PAD_SHOW=names' "$cfg" \
+[ "$_pv1" = '1pad show takes icons, names or theme' ] && [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad show takes icons, names or theme' ] && grep -qx 'PAD_SHOW=names' "$cfg" \
     && ok "desktop pad show: another word, or two, refused in one line, the config as it was (#269)" || bad "pad show word" "$_pv1 | rc=$rc $out"
 padr view icons
 [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q 'desktop pad view is spark-shell desktop pad show now' && grep -qx 'PAD_SHOW=icons' "$cfg" \
