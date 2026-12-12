@@ -637,7 +637,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"]}
                    elif $s == "theme" and .id == "theme:row:clock" then .switch = {on: $clock, turn_on: {name: "theme_clock", arguments: {to: "on"}}, turn_off: {name: "theme_clock", arguments: {to: "off"}}}
                    elif $s == "bar" and .id == "bar:row:show" then   # one choice on three pages (#a5-cascade): icons or names, the same two words
-                     (["icons", "names"]) as $v | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($barshow)) // 0), set: {name: "bar_view", arguments: {}}, key: "state", words: ["back", "next"], kind: "list"}
+                     (["icons", "names"]) as $v | .step = {values: [$v[] | {shown: tr, sent: .}], at: (($v | index($barshow)) // 0), set: {name: "bar_view", arguments: {}}, key: "state", words: ["back", "next"], kind: "list"}
                    elif $s == "bar" and .id == "bar:row:motion" then .switch = {on: ($barmotion != "no"), turn_on: {name: "bar_motion", arguments: {state: "on"}}, turn_off: {name: "bar_motion", arguments: {state: "off"}}}
                    elif $s == "bar" and .id == "bar:row:pad-place" then   # the place of the pad: on the bar, or an edge at the place along it it has, else its middle; free where it is
                      ($pad.place | split(" ")) as $w | ($pad | {width, side, height}) as $size
@@ -651,10 +651,10 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | .step = {values: [$nums[] | {shown: (if . == 0 and $k == "width" then "full" elif . == 0 then "as needed" else (tostring as $t | "%s px" | trf($t)) end), sent: tostring}],
                                 at: ($nums | index($cur)), set: {name: "pad_place", arguments: (($rest | with_entries(select(.key != "place"))) + {place: $pad.place})}, key: $k, words: ["less", "more"], number: true}
                    elif $s == "bar" and .id == "bar:row:pad-show" then
-                     (["icons", "names"]) as $v | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($pad.view)) // 0), set: {name: "pad_view", arguments: {}}, key: "view", words: ["back", "next"], kind: "list"}
+                     (["icons", "names"]) as $v | .step = {values: [$v[] | {shown: tr, sent: .}], at: (($v | index($pad.view)) // 0), set: {name: "pad_view", arguments: {}}, key: "view", words: ["back", "next"], kind: "list"}
                    elif $s == "bar" and .id == "bar:row:pad-band" then .switch = {on: ($pad.band == "on"), turn_on: {name: "pad_band", arguments: {state: "on"}}, turn_off: {name: "pad_band", arguments: {state: "off"}}}
                    elif $s == "home" and .id == "home:row:show" then
-                     (["icons", "names"]) as $v | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($homeshow)) // 0), set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"}
+                     (["icons", "names"]) as $v | .step = {values: [$v[] | {shown: tr, sent: .}], at: (($v | index($homeshow)) // 0), set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"}
                    elif $s == "home" and .id == "home:row:app-spacing" then
                      ["none", "groups", "rows"] as $v
                      | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($spacing)) // 1), set: {name: "home_spacing", arguments: {}}, key: "to", words: ["less", "more"]}
@@ -759,7 +759,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
               else . end)
             | .rows |= map(({"bar:row:show": ["BAR_SHOW", "bar_view", "state"], "home:row:show": ["HOME_SHOW", "home_view", "to"], "bar:row:pad-show": ["PAD_SHOW", "pad_view", "view"], "home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"]}[.id]) as $o
                 | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}])
-                  elif $o != null and ($o[0] | test("_SHOW$")) then .text = ((.text | tr) + " (" + ("the theme\u0027s" | tr) + ")")
+                  elif $o != null and ($o[0] | test("_SHOW$")) and .step != null then .step.values[.step.at].shown = ((.step.values[.step.at].shown | tr) + " (" + ("the theme\u0027s" | tr) + ")")
                   else . end)   # a setting made yours: the way back to the theme; one that follows says so (#a5-cascade)
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then
                 {name:"notes_append", arguments:{name:.tool.arguments.name}, ask:["text"], said:"append"} as $append |
