@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- The bar shows the keys on its first item only once the keyboard has
+  reached it. Before, the line under the menu could appear a moment
+  early, and a key pressed in that moment went to the window instead.
+
 ## v0.217
 
 - The bar, home and the window pad each have a "show" row with the same

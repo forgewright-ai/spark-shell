@@ -612,8 +612,12 @@ impl App {
             o.layout = bar::layout(&scene, &self.cfg.prefs, &self.m);
             // the pointer stays where it is: what is under it now
             o.hover = self.pointer.as_ref().filter(|p| p.out == Some(oi)).and_then(|p| o.layout.hit(p.pos.0, p.pos.1));
-            // the keys stay on their target; when it is gone, on the first
-            if self.keys.as_deref() == Some(o.name.as_str()) && o.focus.as_deref().and_then(|id| o.layout.find(id)).is_none() {
+            // the keys stay on their target; once the keyboard has come, on the first when it is gone: while
+            // sway's keyboard is still waited for no target is picked, and a new layout in that wait (the mode's
+            // line, a tick of the status) marked the first one here, so the bar said the keys were on with no
+            // keyboard, a millisecond most times and now and then far longer, and a key typed then went elsewhere
+            // (#203)
+            if self.keys.as_deref() == Some(o.name.as_str()) && self.keys_entry.given() && o.focus.as_deref().and_then(|id| o.layout.find(id)).is_none() {
                 o.focus = o.layout.targets.first().map(|t| t.id.clone());
             }
         }

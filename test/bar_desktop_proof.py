@@ -1433,6 +1433,20 @@ class Desk:
     def chord(self, modifier, name):
         self.typed("%s+%s" % (modifier, name), ["wtype", "-s", "80", "-M", modifier, "-k", name, "-m", modifier, "-s", "40"], 10)
 
+    def first_mark(self, seconds):
+        """The bar's keyboard line in the first state that marks a target, the state file read again and again with
+        no wait; None when none is marked in time or the bar writes no such line."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            try:
+                text = self.state_file.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            s = State(text) if text else None
+            if s is not None and any(s.focused(o) for o in s.outputs):
+                return s.keyboard
+        return None
+
     def kb_line(self):
         """The bar's keyboard line: held, on a bar surface, keymaps, keys; None where the bar writes none."""
         s = self.state()
@@ -2230,6 +2244,21 @@ def behavior(d):
        (home, d.asked(), seat))
     ok(said.said == tl("the bar has the keys: the arrows move, Enter acts, Esc leaves") and home[-1:] == [dialog],
        "keys: spark-shell bar keys says so, and Enter on the menu opens home", (said.said, home))
+    # the mark and the keyboard in one read (#203): the first state that marks a target says the keyboard is on a bar
+    # surface. A new layout while sway's keyboard was still waited for marked the menu by itself (the mode's line
+    # comes with every asking by the binding), a millisecond early most times and now and then far longer, and a
+    # key typed then was lost: read with no wait between two reads, so that millisecond is seen
+    early = []
+    for _ in range(6):
+        d.keys_on()
+        first = d.first_mark(6)
+        if not first or not first[1]:
+            early.append(first)
+        d.until(lambda s: s.focused() == "menu", "Super+%s, the keyboard on the bar" % d.keys_key)
+        d.key("Escape")
+        d.until(lambda s: not s.focused(), "Escape to give the keyboard back")
+    ok(not early, "keys: the first state that marks a target says the keyboard is on the bar, six askings by Super+%s read with no wait: nothing is marked while sway's keyboard is still waited for" % d.keys_key,
+       early)
     d.keys_on()
     d.until(lambda s: s.focused() == "menu", "Super+%s again" % d.keys_key)
     # the bar shows the keys only once sway's keyboard has entered it (bar::KeysEntry): a key typed straight after
