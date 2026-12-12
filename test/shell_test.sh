@@ -5213,8 +5213,11 @@ cat > /dev/null   # the leash's end ends it
 EAR_HOLD
 chmod +x "$H/vx/ear-hold"
 sed -i.bak '/^VOICE_ENGINE=/d' "$cfg"; rm -f "$cfg.bak"; printf 'VOICE_ENGINE=%s\n' "$H/vx/ear-hold" >> "$cfg"
-vclean; vrun toggle; _vt1=$out; sleep 0.6
-_vt2=$(tr '\n' ' ' 2>/dev/null < "$vstate"); _vt3=$(cat "$H/run/spark-shell-voice/pid" 2>/dev/null)
+# the state once it carries the engine's last level, waited for up to 5 s: a fixed 0.6 s read "level 2" on a slow row,
+# the typed word between the two levels not yet done (openSUSE, 2026-12-12, run 49016399420)
+vclean; vrun toggle; _vt1=$out
+_vti=0; while [ "$_vti" -lt 50 ]; do _vt2=$(tr '\n' ' ' 2>/dev/null < "$vstate") || _vt2=''; [ "$_vt2" != 'listening 1 level 1 ' ] || break; sleep 0.1; _vti=$((_vti + 1)); done
+_vt3=$(cat "$H/run/spark-shell-voice/pid" 2>/dev/null)
 vrun status; case $out in *listening*) _vt5=alive ;; *) _vt5="$out" ;; esac
 vrun toggle; _vt4=$out
 _vti=0; while [ "$_vti" -lt 50 ]; do vrun status; case $out in *ready*) break ;; esac; sleep 0.1; _vti=$((_vti + 1)); done
