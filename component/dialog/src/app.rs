@@ -9050,7 +9050,9 @@ impl App {
             // part that holds them
             View::Home if self.pixels => {
                 if self.in_list {
-                    add(&mut v, "Open", "Enter");
+                    // a sum's answer is copied, the rest opened (#a5-calculator): one word for Enter on one screen
+                    let answer = matches!(self.picks().get(self.sel), Some(Item::Calc(crate::calc::Calc::Answer(_))));
+                    add(&mut v, if answer { "Copy" } else { "Open" }, "Enter");
                 }
                 if !self.list_keys && !self.picks().is_empty() {
                     add(&mut v, "List", "\u{2193}");

@@ -87,3 +87,19 @@ fn typed_and_enter_copies_the_answer_with_no_arrow_key() {
     a.enter();
     assert_eq!(a.apps.copy_said.as_deref(), Some("copied 12"));
 }
+
+/// One key, one word on one screen (red on #198): with the answer lit, the key row says Copy for Enter, not Open.
+#[test]
+fn the_key_row_says_copy_for_enter_on_the_answer() {
+    let mut a = home();
+    a.pixels = true;
+    typed(&mut a, "12*7");
+    let words: Vec<String> = a.hint().into_iter().map(|(w, _)| w.trim().to_string()).collect();
+    assert!(words.iter().any(|w| w == "Copy"), "{words:?}");
+    assert!(!words.iter().any(|w| w == "Open"), "{words:?}");
+    let mut b = home();
+    b.pixels = true;
+    typed(&mut b, "calendar");
+    let words: Vec<String> = b.hint().into_iter().map(|(w, _)| w.trim().to_string()).collect();
+    assert!(words.iter().any(|w| w == "Open"), "plain words still open: {words:?}");
+}

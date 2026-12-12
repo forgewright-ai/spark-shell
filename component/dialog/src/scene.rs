@@ -2812,6 +2812,7 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let room = f.page.right - f.page.left;
         let look = match frame::shown(app, items) {
             Some((_, Item::Dest(d))) => frame::dest(app, pen, d, room),
+            Some((_, Item::Calc(crate::calc::Calc::Answer(answer)))) => frame::answer(app, &answer),
             Some((_, it)) => match (app.prov_of(&it), app.row_ref(&it)) {
                 (Some(p), Some(r)) => frame::row(app, pen, p, r, room),
                 _ => frame::Look::default(),
