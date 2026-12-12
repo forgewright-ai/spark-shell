@@ -625,6 +625,13 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
         | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
+        # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
+        # the theme step, the last lit while it follows; then the row words say what the theme gives, as the row no longer shows it
+        def show_row($now; $key; $tool; $arg): (($own | split(" ") | index($key)) != null) as $mine
+            | .step = {values: [{shown: ("icons" | tr), sent: "icons"}, {shown: ("names" | tr), sent: "names"}, {shown: ("the theme\u0027s" | tr), sent: "theme"}],
+                       at: (if $mine then ((["icons", "names"] | index($now)) // 0) else 2 end),
+                       set: {name: $tool, arguments: {}}, key: $arg, words: ["back", "next"], kind: "list"}
+            | .columns = (if $mine then [] else [("the theme gives %s" | trf($now | tr))] end);
             $chipf[0] as $chips | .rows |= map(
                 (if $s == "theme" and ((.group // "") | test("^(dark|light|custom)$")) and $chips[.text] != null then .chip = $chips[.text] else . end)
                 | (if $s == "theme" and ((.group // "") | test("^(dark|light)$")) and (.tool.name // "") == "theme_palette"
@@ -637,7 +644,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"]}
                    elif $s == "theme" and .id == "theme:row:clock" then .switch = {on: $clock, turn_on: {name: "theme_clock", arguments: {to: "on"}}, turn_off: {name: "theme_clock", arguments: {to: "off"}}}
                    elif $s == "bar" and .id == "bar:row:show" then   # one choice on three pages (#a5-cascade): icons or names, the same two words
-                     (["icons", "names"]) as $v | .step = {values: [$v[] | {shown: tr, sent: .}], at: (($v | index($barshow)) // 0), set: {name: "bar_view", arguments: {}}, key: "state", words: ["back", "next"], kind: "list"}
+                     show_row($barshow; "BAR_SHOW"; "bar_view"; "state")
                    elif $s == "bar" and .id == "bar:row:motion" then .switch = {on: ($barmotion != "no"), turn_on: {name: "bar_motion", arguments: {state: "on"}}, turn_off: {name: "bar_motion", arguments: {state: "off"}}}
                    elif $s == "bar" and .id == "bar:row:pad-place" then   # the place of the pad: on the bar, or an edge at the place along it it has, else its middle; free where it is
                      ($pad.place | split(" ")) as $w | ($pad | {width, side, height}) as $size
@@ -651,10 +658,10 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | .step = {values: [$nums[] | {shown: (if . == 0 and $k == "width" then "full" elif . == 0 then "as needed" else (tostring as $t | "%s px" | trf($t)) end), sent: tostring}],
                                 at: ($nums | index($cur)), set: {name: "pad_place", arguments: (($rest | with_entries(select(.key != "place"))) + {place: $pad.place})}, key: $k, words: ["less", "more"], number: true}
                    elif $s == "bar" and .id == "bar:row:pad-show" then
-                     (["icons", "names"]) as $v | .step = {values: [$v[] | {shown: tr, sent: .}], at: (($v | index($pad.view)) // 0), set: {name: "pad_view", arguments: {}}, key: "view", words: ["back", "next"], kind: "list"}
+                     show_row($pad.view; "PAD_SHOW"; "pad_view"; "view")
                    elif $s == "bar" and .id == "bar:row:pad-band" then .switch = {on: ($pad.band == "on"), turn_on: {name: "pad_band", arguments: {state: "on"}}, turn_off: {name: "pad_band", arguments: {state: "off"}}}
                    elif $s == "home" and .id == "home:row:show" then
-                     (["icons", "names"]) as $v | .step = {values: [$v[] | {shown: tr, sent: .}], at: (($v | index($homeshow)) // 0), set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"}
+                     show_row($homeshow; "HOME_SHOW"; "home_view"; "to")
                    elif $s == "home" and .id == "home:row:app-spacing" then
                      ["none", "groups", "rows"] as $v
                      | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($spacing)) // 1), set: {name: "home_spacing", arguments: {}}, key: "to", words: ["less", "more"]}
@@ -757,10 +764,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 ({power_lock: $desktopkeys["desktop.desktop-lock"], power_logout: $desktopkeys["desktop.exit"], power_restart: "F11", power_shutdown: "F12"}[.tool.name // ""] // null) as $k
                 | if $k == null then . else .key = $k end
               else . end)
-            | .rows |= map(({"bar:row:show": ["BAR_SHOW", "bar_view", "state"], "home:row:show": ["HOME_SHOW", "home_view", "to"], "bar:row:pad-show": ["PAD_SHOW", "pad_view", "view"], "home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"]}[.id]) as $o
-                | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}])
-                  elif $o != null and ($o[0] | test("_SHOW$")) then .text = (.text + " (the theme\u0027s)")   # on the name, English as every row name is today: a step word over 12 characters folds the row to one cut value
-                  else . end)   # a setting made yours: the way back to the theme; one that follows says so (#a5-cascade)
+            | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"]}[.id]) as $o
+                | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows hold it as their third step
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then
                 {name:"notes_append", arguments:{name:.tool.arguments.name}, ask:["text"], said:"append"} as $append |
                 [. + {more:(.more + [$append, {name:"notes_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}, {name:"notes_trash", arguments:{name:.tool.arguments.name}, said:"trash"}])}]

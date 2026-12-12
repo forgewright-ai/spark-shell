@@ -7710,14 +7710,14 @@ _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/inp
     || bad "calc tool" "$_cc1 | $_cca | $_cci | $(ls "$_cdb") | $_cc3 | $_cc4"
 # the show row says its two words in the person's language, the same on every page (#a5-cascade part b)
 _sl=''
-for _slw in 'es:iconos:nombres' "pt_BR:$(printf '\303\255')cones:nomes"; do   # i acute, as bytes
-    IFS=: read -r _sll _sli _sln <<EOF
+for _slw in 'es:iconos:nombres:del tema' "pt_BR:$(printf '\303\255')cones:nomes:do tema"; do   # i acute, as bytes
+    IFS=: read -r _sll _sli _sln _slm <<EOF
 $_slw
 EOF
     ( SPARK_LANG=$_sll; export SPARK_LANG; mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" )
-    ans 1 | jq -r '.result.contents[0].text' | jq -e --arg i "$_sli" --arg n "$_sln" '.rows[] | select(.id == "home:row:show") | (.text | startswith("show")) and .step.values[0].shown == $i and .step.values[1].shown == $n and ([.step.values[].sent] == ["icons", "names"])' >/dev/null 2>&1 || _sl="$_sl [$_sll: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:show") | [.text, .step.values]' 2>&1)]"
+    ans 1 | jq -r '.result.contents[0].text' | jq -e --arg i "$_sli" --arg n "$_sln" --arg m "$_slm" '.rows[] | select(.id == "home:row:show") | .text == "show" and ([.step.values[].shown] == [$i, $n, $m]) and ([.step.values[].sent] == ["icons", "names", "theme"])' >/dev/null 2>&1 || _sl="$_sl [$_sll: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:show") | [.text, .step.values]' 2>&1)]"
 done
-[ -z "$_sl" ] && ok "home's show row in es and pt_BR (#a5-cascade): its two words in the language (the row names stay as every row's), icons and names sent as they are" || bad "show row words" "$_sl"
+[ -z "$_sl" ] && ok "home's show row in es and pt_BR (#a5-cascade): its three steps in the language (the row names stay as every row's), icons, names and theme sent as they are" || bad "show row words" "$_sl"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -12095,7 +12095,7 @@ if [ "$(uname -s)" != Darwin ]; then
         and (.rows[1] | .tool == {name: "bar_bottom", arguments: {}} and .group == "place") and (.rows[2] | .text == "hidden" and .tool == {name: "bar_off", arguments: {}})
         and (.rows[] | select(.id == "bar:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.at == 0 and .step.values[0].sent == "auto" and (.step.values[0].shown | test("^auto [0-9]+$"))
             and .step.values[1].sent == "6" and .step.values[35].sent == "40" and .step.set == {name: "bar_size", arguments: {}} and .step.key == "size")
-        and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}], at: 1, set: {name: "bar_view", arguments: {}}, key: "state", words: ["back", "next"], kind: "list"} and .more == [{name: "bar_view", arguments: {state: "theme"}, said: "the theme\u0027s"}])
+        and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 1, set: {name: "bar_view", arguments: {}}, key: "state", words: ["back", "next"], kind: "list"} and .more == [] and .columns == [])
         and (.rows[] | select(.id == "bar:row:motion") | .switch.on == true and .switch.turn_off == {name: "bar_motion", arguments: {state: "off"}})
         and ([.rows[] | select(.group == "pad") | .id] == ["bar:row:pad-place", "bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-show", "bar:row:pad-band"])
         and (.rows[] | select(.id == "bar:row:pad-place") | .step.values[.step.at].sent == "bar" and .step.set.name == "pad_place")
@@ -12103,7 +12103,7 @@ if [ "$(uname -s)" != Darwin ]; then
         and (.rows[] | select(.id == "bar:row:workspaces") | (.step.values | length) == 10 and .step.at == 4 and .step.values[4].sent == "5"
             and .step.set == {name: "bar_workspaces", arguments: {}} and .step.key == "count")
         and (.rows[] | select(.id == "bar:row:tray") | .switch == {on: false, turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}})' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows (v0.193): the top checked, the bottom and hidden a tool each; under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; show, names (theme set words above), with the theme's; the tray a switch, off; motion on; the pad's six rows, its place on the bar; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
+        && ok "provide bar rows (v0.193): the top checked, the bottom and hidden a tool each; under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; show, names (theme set words above), the theme's its third step; the tray a switch, off; motion on; the pad's six rows, its place on the bar; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
     _bauto=$(jq -r '.rows[] | select(.id == "bar:row:size") | .step.values[0].shown' "$H/brows.json")
     mcp bar "$(call 1 bar_size '{"size":"14"}')" "$(call 2 bar_size '{"size":"huge"}')" "$(rq 3 resources/read '{"uri":"spark-shell://bar/rows"}')" "$(call 4 bar_text '{"size":"15"}')" "$(call 5 bar_motion '{"state":"off"}')" "$(call 6 bar_labels '{"state":"off"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar size 14' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_size", arguments: {size: "auto"}}' >/dev/null \
@@ -12237,8 +12237,8 @@ if [ "$(uname -s)" != Darwin ]; then
     # the apps' icons (#230): a switch in Settings > home's apps (v0.193); a step with its undo, the same value again a
     # refusal; kept with a saved theme and brought back; a wrong word in the config refused in one line
     mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/hrows.json"
-    jq -e '.rows[] | select(.id == "home:row:show") | .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}], at: 0, set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
-        && ok "provide home rows (#230, v0.193, #a5-cascade): show, icons or names, at icons, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
+    jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 2, set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} and .columns == ["the theme gives icons"] and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
+        && ok "provide home rows (#230, v0.193, #a5-cascade): show, one line, its steps icons, names and the theme's, the last lit while it follows, and the row's words say what the theme gives, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
     mcp home "$(call 1 home_view '{"to":"names"}')" "$(call 2 home_view '{"to":"names"}')" "$(call 3 home_view '{"to":"maybe"}')" "$(call 4 home_icons '{"to":"on"}')" "$(call 5 home_view '{"to":"names"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'home shows names' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "home_view" and .arguments.to == "icons"' >/dev/null \
         && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'home shows names already' ] && ans 3 | jq -e '.error.message | startswith("home_view:")' >/dev/null \
@@ -12247,8 +12247,8 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp home "$(call 1 home_view '{"to":"theme"}')" "$(rq 2 resources/read '{"uri":"spark-shell://home/rows"}')"
     ans 1 | jq -e '.result.structuredContent | .receipt == "home show follows the theme" and .undo.name == "home_view" and .undo.arguments.to == "names"' >/dev/null \
         && ! ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .more[]? | select(.arguments.to == "theme")' >/dev/null 2>&1 \
-        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .text == "show (the theme\u0027s)" and .step.values[.step.at].shown == "icons"' >/dev/null 2>&1 \
-        && ok "provide home_view theme (#a5-cascade): back to the theme's with its receipt, and its undo puts names back (yours again); the row says show (the theme's) and offers no way back" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
+        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step.values[.step.at].sent == "theme" and .columns == ["the theme gives icons"]' >/dev/null 2>&1 \
+        && ok "provide home_view theme (#a5-cascade): back to the theme's with its receipt, and its undo puts names back (yours again); the row's lit step is the theme's, and it says what the theme gives" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
     sh "$SH" home show names >/dev/null 2>&1
     sh "$SH" theme save iconlook >/dev/null 2>&1; sh "$SH" home show icons >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1; _ic1=$(sed -n 's/^HOME_SHOW=//p' "$cfg")
     sh "$SH" home show theme >/dev/null 2>&1; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1

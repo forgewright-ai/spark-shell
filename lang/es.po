@@ -10601,3 +10601,6 @@ msgstr "el pad ya muestra %s"
 
 msgid "the pad shows %s %s %s%s"
 msgstr "el pad muestra %s %s %s%s"
+
+msgid "the theme gives %s"
+msgstr "el tema da %s"
