@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- Installing a theme file saves the theme in your themes and leaves
+  the look as it is; choose the theme to use it. Only a person installs
+  a theme file.
+
 ## v0.217
 
 - The bar, home and the window pad each have a "show" row with the same
