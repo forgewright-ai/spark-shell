@@ -7695,8 +7695,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 291 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 291 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 292 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 292 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"
@@ -7918,10 +7918,10 @@ ans 0 | jq -e '.result.contents[0].uri == "spark-shell://notes/rows" and .error 
 rm -f "$H/notes/behind-196.md"
 printf '# Shopping list\n- oat milk\n' > "$H/notes/shop-169.md"; printf 'plain first line\nthe vet on friday\n' > "$H/notes/vet-169.md"
 mcp notes "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://notes/page/$(b64u 'notes:open shop-169.md')\"}")" "$(rq 3 resources/read "{\"uri\":\"spark-shell://notes/rows/find/$(b64u 'vet friday')\"}")"
-ans 1 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.id == "notes:open shop-169.md")][0] | ([.more[].name] == ["notes_append", "notes_rename", "notes_trash"]) and (.page | startswith("spark-shell://notes/page/"))) and ([.rows[] | select(.text | startswith("append to"))] == [])' >/dev/null \
+ans 1 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.id == "notes:open shop-169.md")][0] | ([.more[].name] == ["notes_rename", "notes_trash", "notes_move"]) and (.page | startswith("spark-shell://notes/page/"))) and ([.rows[] | select(.text | startswith("append to"))] == [])' >/dev/null \
     && ans 2 | jq -r '.result.contents[0].text' | jq -e '.lines == ["Shopping list", "- oat milk"]' >/dev/null \
     && ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[].id] == ["notes:open vet-169.md"]' >/dev/null \
-    && ok "provide notes: append, rename and trash behind a note's row, no row of its own for append; Space shows the note; the notes that say every word, for a search from Home (#169)" || bad "notes steps" "$(head -c 900 "$H/mcp.out")"
+    && ok "provide notes: rename, trash and move behind a note's row, append off it (the model's own, #a5-notes); Space shows the note; the notes that say every word, for a search from Home (#169)" || bad "notes steps" "$(head -c 900 "$H/mcp.out")"
 export SPARK_SHELL_NO_GIO=1   # the trash by the spec here: a Mac's Homebrew gio would put the note in this Mac's own Trash
 mcp notes "$(call 1 notes_rename '{"name":"shop-169.md","to":"Groceries"}')" "$(call 2 notes_rename '{"name":"vet-169.md","to":"Luna at the vet"}')" "$(call 3 notes_trash '{"name":"vet-169.md"}')" "$(call 4 notes_rename '{"name":"../x.md","to":"no"}')"
 [ "$(sed -n 1p "$H/notes/shop-169.md")" = '# Groceries' ] && ans 1 | jq -e '.result.structuredContent == {receipt: "Shopping list renamed to Groceries", undo: {name: "notes_rename", arguments: {name: "shop-169.md", to: "Shopping list", expected:"Groceries"}}}' >/dev/null \
@@ -7964,7 +7964,22 @@ _nrj=$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | select(.tool
 [ "$_nrj" = '[["Loose one",""],["Ink  #cats","art"],["Paint","art"],["Feed  #cats #dogs","zoo"]]' ] || _nr="$_nr [page: $_nrj]"
 _nrh=$(sh "$SH" panel notes --list 2>&1 | grep -c 'Feed\|Ink\|Paint\|Loose one' || :); [ "$_nrh" = 4 ] || _nr="$_nr [home: $_nrh $(sh "$SH" panel notes --list 2>&1 | head -8 | tr '\n' '|')]"
 [ -z "$_nr" ] && ok "notes page (#a5-notes): no category first, then each category by name, the newest first inside it; tags after the title, a page#anchor no tag; Home the newest from any category" || bad "notes page" "$_nr"
-rm -rf "$_nrd/zoo" "$_nrd/art" "$_nrd/one.md"
+rm -rf "${_nrd:?}/zoo" "${_nrd:?}/art" "${_nrd:?}/one.md"
+# move (#a5-notes): into a new category, made; out of one, the emptied category gone; never over a note of that name; a name
+# that differs from a category only by case refused; undo moves it back
+_nm=''; SPARK_SHELL_NO_GIO=1; export SPARK_SHELL_NO_GIO
+printf '# Trip\n' > "$_nrd/trip.md"; mkdir -p "$_nrd/Travel" "$_nrd/home"; printf '# Other\n' > "$_nrd/home/trip.md"; printf '# Keep\n' > "$_nrd/Travel/keep.md"
+mcp notes "$(call 1 notes_move '{"name":"trip.md","to":"plans"}')"; _nmu=$(ans 1 | jq -c '.result.structuredContent.undo // {}')
+[ -f "$_nrd/plans/trip.md" ] && [ ! -e "$_nrd/trip.md" ] && [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'Trip moved to plans' ] \
+    && [ "$_nmu" = '{"name":"notes_move","arguments":{"name":"plans/trip.md","to":""}}' ] || _nm="$_nm [new: $(head -c 300 "$H/mcp.out")]"
+mcp notes "$(call 1 notes_move "$(printf '%s' "$_nmu" | jq -c .arguments)")"; [ -f "$_nrd/trip.md" ] && [ ! -e "$_nrd/plans" ] || _nm="$_nm [undo: $(head -c 300 "$H/mcp.out") $(ls "$_nrd")]"
+mcp notes "$(call 1 notes_move '{"name":"trip.md","to":"home"}')" "$(call 2 notes_move '{"name":"trip.md","to":"travel"}')" "$(call 3 notes_move '{"name":"trip.md","to":"../x"}')"
+ans 1 | jq -r '.result.content[0].text' | grep -q 'home holds a note of that file name already: nothing moved' && [ "$(sed -n 1p "$_nrd/home/trip.md")" = '# Other' ] || _nm="$_nm [over: $(ans 1 | head -c 200)]"
+ans 2 | jq -r '.result.content[0].text' | grep -q 'Travel is a category already: a name may not differ only by case' || _nm="$_nm [case: $(ans 2 | head -c 200)]"
+ans 3 | jq -e '.error != null or .result.isError == true' >/dev/null && [ ! -e "$H/x" ] || _nm="$_nm [path: $(ans 3 | head -c 200)]"
+[ -f "$_nrd/trip.md" ] || _nm="$_nm [trip gone]"
+[ -z "$_nm" ] && ok "notes move (#a5-notes): into a new category, made; undo back out, the emptied category gone; over a note of that name and a case-only clash refused with their lines; a path refused" || bad "notes move" "$_nm"
+rm -rf "${_nrd:?}/trip.md" "${_nrd:?}/Travel" "${_nrd:?}/home"; unset SPARK_SHELL_NO_GIO
 printf '#!/bin/sh\ncase "$1" in +%%s) echo 1234567890 ;; *) exec %s "$@" ;; esac\n' "$(command -v date)" > "$H/.local/bin/date"
 chmod +x "$H/.local/bin/date"
 mcp reminders "$(call 1 reminders_add '{"words":"2099-01-01 10:00 AX result fixture"}')" "$(call 2 reminders_add '{"words":"2099-01-02 10:00 AX second fixture"}')"
@@ -8228,7 +8243,7 @@ _ao="$(ans 1 | jq -c '.result.tools') | $(ans 2 | jq -r .error.message) | $(ans 
 mcp_person notes "$(rq 1 tools/list)" "$(rq 3 resources/read '{"uri":"spark-shell://notes/rows"}')"
 _ap="$(ans 1 | jq -r '.result.tools | length') $(ans 3 | jq -r '.result.contents[0].mimeType')"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-[ "$_ar" = 'notes_find | the AI only reads on this account: notes_new changes something | application/json' ] && [ "$_ao" = '[] | the AI is off on this account: notes_find is not run | -32002 the AI is off on this account: it reads nothing here' ] && [ "$_ap" = '8 application/json' ] \
+[ "$_ar" = 'notes_find | the AI only reads on this account: notes_new changes something | application/json' ] && [ "$_ao" = '[] | the AI is off on this account: notes_find is not run | -32002 the AI is off on this account: it reads nothing here' ] && [ "$_ap" = '9 application/json' ] \
     && ok "provide: AI_ACCESS=read lists a model the tools that read and refuses one that changes; off lists none, runs none and reads no rows; the person's own channel sees every tool and row whatever the setting says (A2)" || bad "ai access" "read: $_ar | off: $_ao | person: $_ap"
 # the vault's helper (A2): a made password is 20 characters with a lower, an upper, a digit and a symbol; with no session
 # bus the state is none and a step is refused in one line; the sleep watcher says its usage with no command; the accounts'

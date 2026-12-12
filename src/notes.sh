@@ -22,6 +22,24 @@ note_id_ok() {   # note_id_ok ID -> 0 for FILE.md or CATEGORY/FILE.md, each part
     case $1 in *.md) ;; *) return 1 ;; esac
     case $1 in */*/*) return 1 ;; */*) note_part_ok "${1%%/*}" && note_part_ok "${1#*/}" ;; *) note_part_ok "$1" ;; esac
 }
+notes_category_clash() {   # notes_category_clash NAME -> 0 unless another category differs from NAME only by case; that one said
+    [ -n "$1" ] && [ -d "$NOTES_DIR" ] || return 0
+    for _ncd in "$NOTES_DIR"/*/; do _ncd=${_ncd%/}; _ncd=${_ncd##*/}; [ "$_ncd" != "$1" ] || return 0; done
+    for _ncd in "$NOTES_DIR"/*/; do _ncd=${_ncd%/}; _ncd=${_ncd##*/}
+        [ "$(printf '%s' "$_ncd" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" ] || { printf '%s' "$_ncd"; return 1; }
+    done; return 0
+}
+note_move() {   # note_move ID CATEGORY -- under notes' lock: the note into CATEGORY (empty: out of one), a new category made private;
+    # refused over a note of that name, and when the note is gone; the category it left goes when nothing is left in it
+    _nmf=$NOTES_DIR/$1; [ -f "$_nmf" ] && [ ! -L "$_nmf" ] || { echo "$(tl 'no note is called %s now' "$1")"; return 1; }
+    _nmd=$NOTES_DIR; [ -z "$2" ] || _nmd=$NOTES_DIR/$2
+    [ ! -L "$_nmd" ] || { echo "$(tl '%s is a link, which notes never follow' "$2")"; return 1; }
+    [ -d "$_nmd" ] || { [ ! -e "$_nmd" ] && mkdir_private "$_nmd"; } || { echo "$(tl 'could not make the category %s' "$2")"; return 1; }
+    _nmt=$_nmd/${1##*/}
+    [ ! -e "$_nmt" ] && [ ! -L "$_nmt" ] || { echo "$(tl '%s holds a note of that file name already: nothing moved' "${2:-the notes folder}")"; return 1; }
+    ln "$_nmf" "$_nmt" 2>/dev/null && rm -f "$_nmf" || { [ ! -e "$_nmt" ] && mv -n "$_nmf" "$_nmt" && [ ! -e "$_nmf" ]; } || { echo "$(tl 'could not move %s' "${1##*/}")"; return 1; }   # a link then an unlink: never over a file made meanwhile
+    case $1 in */*) rmdir "$NOTES_DIR/${1%%/*}" 2>/dev/null || : ;; esac   # an emptied category goes; one holding anything stays
+}
 note_tags() {   # note_tags FILE -> its tags, #words in its text after a space or at a line's start, once each, five at most (#a5-notes)
     grep -oE '(^|[[:space:]])#[[:alnum:]_][[:alnum:]_-]*' "$1" 2>/dev/null | sed 's/^[[:space:]]*//' | awk '!seen[tolower($0)]++' | head -5 | tr '\n' ' ' | sed 's/ $//' | scrub_text | cut_chars 80
 }

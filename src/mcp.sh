@@ -485,7 +485,7 @@ provide_notes_append() {   # provide_notes_append ID ARGS -- the text skips the 
 }
 provide_notes_step() {   # provide_notes_step ID TOOL ARGS -- rename, trash or restore by exact filename, CATEGORY/FILE.md in a category (#a5-notes)
     printf '%s' "$3" | jq -e --arg t "$2" 'type == "object" and (.name | type == "string" and length <= 255 and test("^([^./\u0000-\u001f\u007f][^/\u0000-\u001f\u007f]*/)?[^./\u0000-\u001f\u007f][^/\u0000-\u001f\u007f]*[.]md$"))
-        and (if $t == "notes_rename" then (keys - ["expected","name","to"] == []) and (.to | type == "string" and length > 0 and length <= 255 and (test("[\u0000-\u001f\u007f-\u009f]") | not)) else (keys - ["name","expected","item"]) == [] end)' >/dev/null 2>&1 \
+        and (if $t == "notes_move" then (keys - ["name","to"] == []) and (.to | type == "string" and length <= 255) elif $t == "notes_rename" then (keys - ["expected","name","to"] == []) and (.to | type == "string" and length > 0 and length <= 255 and (test("[\u0000-\u001f\u007f-\u009f]") | not)) else (keys - ["name","expected","item"]) == [] end)' >/dev/null 2>&1 \
         || { rpc_error "$1" -32602 "$2 takes a note's exact filename$([ "$2" != notes_rename ] || echo ', and a title of 1 to 255 characters')"; return 0; }
     _nsn=$(printf '%s' "$3" | jq -r .name)
     note_id_ok "$_nsn" || { rpc_error "$1" -32602 "$2 takes a note's exact filename, or its category and filename"; return 0; }
@@ -493,7 +493,7 @@ provide_notes_step() {   # provide_notes_step ID TOOL ARGS -- rename, trash or r
     _nsc=$(note_category_of "$_nsn")
     [ -z "$_nsc" ] || [ ! -L "$_nsd/$_nsc" ] || { provide_refuse "$1" "notes: $_nsc is a link, which notes never follow"; return 0; }
     _nsf=$_nsd/$_nsn
-    case $2 in notes_rename|notes_trash) [ -f "$_nsf" ] && [ ! -L "$_nsf" ] || { provide_refuse "$1" "notes: no note is called $_nsn now"; return 0; } ;; esac
+    case $2 in notes_rename|notes_trash|notes_move) [ -f "$_nsf" ] && [ ! -L "$_nsf" ] || { provide_refuse "$1" "notes: no note is called $_nsn now"; return 0; } ;; esac
     if [ "$2" = notes_trash ] && [ "$(printf '%s' "$3" | jq -r '.expected // ""')" != "" ]; then
         _nsv=$(python3 -I "$REPO/lib/file_state.py" "$_nsf")
         [ "$_nsv" = "$(printf '%s' "$3" | jq -r .expected)" ] || { provide_refuse "$1" 'the note changed since this undo receipt; those changes are left alone'; return; }
@@ -510,6 +510,16 @@ provide_notes_step() {   # provide_notes_step ID TOOL ARGS -- rename, trash or r
             _nsw=$(note_name "$_nsf")
             if _nsx=$(files_trash "$_nsf"); then files_result "$1" "$_nsw is in the trash" notes_restore "$(jq -cn --arg n "$_nsn" '{name: $n}')"
             else provide_refuse "$1" "notes: $_nsx"; fi ;;
+        notes_move)   # into a category, a new one made, or out of one; never over a note of that name; an emptied category goes
+            _nst=$(printf '%s' "$3" | jq -r .to)
+            [ -z "$_nst" ] || note_part_ok "$_nst" || { provide_refuse "$1" "notes: $_nst is no plain folder name: no slash, no dot first, 60 letters at most"; PROOTS=$_nsp; return 0; }
+            [ "$_nst" != "$_nsc" ] || { provide_refuse "$1" "notes: $(note_name "$_nsf") is in ${_nst:-no category} already"; PROOTS=$_nsp; return 0; }
+            _nsk=$(notes_category_clash "$_nst") || { provide_refuse "$1" "notes: $_nsk is a category already: a name may not differ only by case"; PROOTS=$_nsp; return 0; }
+            _nsb=${_nsn##*/}; _nsi=$_nsb; [ -z "$_nst" ] || _nsi=$_nst/$_nsb
+            _nsw=$(note_name "$_nsf")
+            if _nsx=$(locked "$NOTES_DIR/.edit.lock" notes 5 note_move "$_nsn" "$_nst" 2>&1); then
+                files_result "$1" "$_nsw moved to ${_nst:-no category}" notes_move "$(jq -cn --arg n "$_nsi" --arg t "$_nsc" '{name: $n, to: $t}')"
+            else provide_refuse "$1" "notes: ${_nsx:-could not move $_nsw}"; fi ;;
         notes_restore)   # back into its category; one renamed or gone since: back with no category, and the line says so
             _nsr=''; _nso=$_nsf; if [ -n "$_nsc" ] && [ ! -d "$_nsd/$_nsc" ]; then _nsr=$_nsc; _nsn=${_nsn#*/}; _nsf=$_nsd/$_nsn; fi
             if _nsx=$(files_restore "$_nso" "$(printf '%s' "$3" | jq -r '.item // ""')" "$_nsf"); then
@@ -561,7 +571,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     if [ -n "$_tq" ] && printf '%s' "$_args" | jq -e --arg k "$_tq" 'type == "object" and has($k)' >/dev/null; then _protected=1; fi
     [ -z "$_protected" ] || provide_authorize "$1" "$_name" "$_args" || { rpc_error "$1" -32602 "$_name requires local human authorization for this call"; return 0; }
     [ "$_name" != notes_append ] || { provide_special "$1" provide_notes_append "$1" "$_args"; return 0; }
-    case $_name in notes_rename|notes_trash|notes_restore) provide_special "$1" provide_notes_step "$1" "$_name" "$_args"; return 0 ;; esac
+    case $_name in notes_rename|notes_trash|notes_restore|notes_move) provide_special "$1" provide_notes_step "$1" "$_name" "$_args"; return 0 ;; esac
     case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac
     [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
     [ "$sec" != clipboard ] || { provide_special "$1" provide_clipboard_call "$1" "$_name" "$_args"; return 0; }   # the history: its own steps, a person's alone
