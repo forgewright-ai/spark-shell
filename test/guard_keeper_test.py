@@ -100,10 +100,10 @@ class Keeper(unittest.TestCase):
     def test_five_ends_within_a_minute_are_given_up_and_said(self):
         self.keep("crash")
         self.assertEqual(self.keeper.wait(timeout=20), 0)
-        self.assertEqual(self.started(), 6)
+        self.assertEqual(self.started(), 5)
         self.assertEqual(self.keeper.stdout.read(), "gone\n")
         self.assertFalse(self.pid.exists(), "a pid file left names a guard that does not run")
-        self.assertEqual(self.keeper.stderr.read().count("started again"), 5)
+        self.assertEqual(self.keeper.stderr.read().count("started again"), 4)
 
 
 if __name__ == "__main__":

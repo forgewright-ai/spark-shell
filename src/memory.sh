@@ -70,9 +70,9 @@ memory_pid() {   # -> the running guard's pid, from its pid file; false when non
 }
 # the keeper: the guard again when it ends by itself (a crash, a signal of another's). A stop on purpose takes the pid
 # file away first (memory_stop), and the keeper ends there; an end the guard chose (0) and wrong arguments (2) are no
-# crash either, as the bar's keeper has it. A guard that ends five times within a minute of its start
-# is given up: the keeper's last line says so, and memory_notices makes it a notification
-MEMORY_KEEP='n=0; while :; do t=$(date +%s); "$@" & p=$!; echo "$p" > "$0"; wait "$p"; rc=$?; case $rc in 0|2) break ;; esac; [ "$(cat "$0" 2>/dev/null)" = "$p" ] || break; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -le 5 ] || { rm -f "$0"; echo gone; break; }; echo "spark-guard ended ($rc): started again" >&2; sleep 1; [ -e "$0" ] || break; done'
+# crash either, as the bar's keeper has it. A guard that ends five times within a minute of its start is given up at
+# the fifth end, with no start after it: the keeper's last line says so, and memory_notices makes it a notification
+MEMORY_KEEP='n=0; while :; do t=$(date +%s); "$@" & p=$!; echo "$p" > "$0"; wait "$p"; rc=$?; case $rc in 0|2) break ;; esac; [ "$(cat "$0" 2>/dev/null)" = "$p" ] || break; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -lt 5 ] || { rm -f "$0"; echo gone; break; }; echo "spark-guard ended ($rc): started again" >&2; sleep 1; [ -e "$0" ] || break; done'
 memory_run() {   # the guard under its keeper until it is stopped, its pid in the pid file, each of its lines a notification
     _mrc=$(memory_cmd) || return 1
     # shellcheck disable=SC2046   # the keep list, a name a word
