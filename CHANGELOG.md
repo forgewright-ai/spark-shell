@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.213
 
 - On the bar's settings page, a module's row has the action "its
   settings": F4, the actions or a right click open the page of that
