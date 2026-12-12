@@ -639,5 +639,6 @@ look_burst() {   # one frame: all made ready, then sent while the wallpaper draw
     [ -n "${LOOK_PREVIEW:-}" ] || ! desktop_wanted || winpad_relook   # worn in place: started again, the pad blinked out
     [ -n "${LOOK_PREVIEW:-}" ] || dialog_look   # a home that is open wears it, whoever changed the look: it kept the old colors and face until it was closed
     [ -n "${LOOK_PREVIEW:-}" ] || ! desktop_wanted || idle_relook   # an idle screen that is up wears it too: its clock over the art kept the old colors
+    [ -n "${LOOK_PREVIEW:-}" ] || ! desktop_wanted || ! wm_session || lock_warm_soon   # the lock's stills of the new pictures, made before a lock needs them
 }
 

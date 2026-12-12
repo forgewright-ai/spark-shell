@@ -3824,16 +3824,29 @@ case " $nargs " in *" lock --font DejaVu Sans Mono 12 --ground 000000 --vault $R
     && ok "desktop lock: spark-dialog's own lock where its PAM service is, the palette handed over, the wallpaper its picture, swaylock never asked" || bad "native lock" "rc=$rc $n1 $(cat "$HOME/dialog.env" 2>&1)"
 nlock 1
 [ "$rc" = 1 ] && [ ! -e "$HOME/swaylock.args" ] && ok "desktop lock: a native lock the compositor refused, and no lock up: not locked, said so" || bad "native lock refused" "rc=$rc"
-# a picture the native lock cannot read (a JPEG; it reads a PNG alone) reaches it as a PNG still, made once: no black lock
+# a picture the native lock cannot read (a JPEG; it reads a PNG alone) reaches it as a PNG still. The lock never makes
+# the still itself: a conversion that takes its time (two seconds here) would hold a lock that a sleep does not wait for
 mkdir -p "$H/nrs"; printf '\377\330\377\340 a JPEG' > "$H/nwall.jpg"
-printf '#!/bin/sh\necho "$*" >> "$HOME/rsvg.calls"\nwhile [ $# -gt 0 ]; do [ "$1" != -o ] || o=$2; shift; done\nprintf "\\211PNG\\015\\012\\032\\012" > "$o"\n' > "$H/nrs/rsvg-convert"; chmod +x "$H/nrs/rsvg-convert"
+printf '#!/bin/sh\necho "$*" >> "$HOME/rsvg.calls"\nwhile [ $# -gt 0 ]; do [ "$1" != -o ] || o=$2; shift; done\nsleep 2\nprintf "\\211PNG\\015\\012\\032\\012" > "$o"\n' > "$H/nrs/rsvg-convert"; chmod +x "$H/nrs/rsvg-convert"
 printf 'DESKTOP=sway\nWALLPAPER=%s\n' "$H/nwall.jpg" > "$HOME/.config/spark-shell/config"; rm -f "$HOME/rsvg.calls"
-_np=$PATH; PATH="$H/nrs:$PATH"; nlock 0; _nj1=$nargs; nlock 0; _nj2=$nargs; PATH=$_np
+nstill() { ls "$XDG_STATE_HOME"/spark-shell/wallpapers/lock/*-3840x2160.png 2>/dev/null | sed -n 1p; }   # the lock's still of the wallpaper, once it is made
+nstill_wait() { _nsw=0; while [ "$_nsw" -lt 150 ] && [ -z "$(nstill)" ]; do sleep 0.1; _nsw=$((_nsw + 1)); done; }
+_np=$PATH; PATH="$H/nrs:$PATH"; nlock 0; _nj0=$nargs; _nj0s=$(nstill); _nj0rc=$rc
+nstill_wait; nlock 0; _nj1=$nargs; nlock 0; _nj2=$nargs
+[ "$_nj0rc" = 0 ] && [ -n "$_nj0" ] && case " $_nj0 " in *' --picture '*) false ;; *) true ;; esac && [ -z "$_nj0s" ] \
+    && ok "desktop lock: a JPEG wallpaper with no still made yet: the lock is up at once on the bare ground, and never waits for the conversion" || bad "native lock jpeg, no still" "rc=$_nj0rc $_nj0 | $_nj0s"
 _njp=$(printf '%s\n' "$_nj1" | sed -n 's/.* --picture \([^ ]*\).*/\1/p')
-[ "$rc" = 0 ] && case $_njp in */wallpapers/lock/*-3840x2160.png) true ;; *) false ;; esac && [ "$(od -An -tx1 -N4 < "$_njp" | tr -d ' \n')" = 89504e47 ] \
-    && [ "$_nj2" = "$_nj1" ] && [ "$(grep -c . "$HOME/rsvg.calls")" = 1 ] \
-    && ok "desktop lock: a JPEG wallpaper reaches the native lock as a PNG still of the screen's size, made once and kept" || bad "native lock jpeg" "$_nj1 | $_nj2 | $(cat "$HOME/rsvg.calls" 2>&1)"
-printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$HOME/rsvg.calls"
+[ "$rc" = 0 ] && [ -n "$_njp" ] && [ "$_njp" = "$(nstill)" ] && [ "$(od -An -tx1 -N4 < "$_njp" | tr -d ' \n')" = 89504e47 ] \
+    && [ "$_nj2" = "$_nj1" ] && [ "$(grep -c . "$HOME/rsvg.calls")" = 1 ] && [ -z "$(find "$XDG_STATE_HOME/spark-shell/wallpapers/lock" -type f ! -name '*.png')" ] \
+    && ok "desktop lock: the still is made apart, once, whole: the next lock shows the JPEG as a PNG still of the screen's size, and it is kept" || bad "native lock jpeg" "$_nj1 | $_nj2 | $(cat "$HOME/rsvg.calls" 2>&1) | $(ls "$XDG_STATE_HOME"/spark-shell/wallpapers/lock 2>&1)"
+# a change of wallpaper inside the desktop makes the new picture's still ahead, so the first lock after it has its picture
+printf '\377\330\377\340 another JPEG' > "$H/nwall2.jpg"; rm -rf "$XDG_STATE_HOME/spark-shell/wallpapers/lock" "$HOME/rsvg.calls"
+_nwo=$(SWAYSOCK=$H/no-sway SPARK_SHELL_ROOT=$H/nroot XDG_RUNTIME_DIR=$H/run WAYLAND_DISPLAY=wayland-1 PATH="$H/lx:$PATH" sh "$SH" theme wallpaper "$H/nwall2.jpg" 2>&1) || :
+nstill_wait; nlock 0
+case " $nargs " in *" --picture $(nstill) "*) [ -n "$(nstill)" ] ;; *) false ;; esac \
+    && ok "theme wallpaper inside the desktop: the lock's still of the new picture is made ahead, and the first lock after it shows it" || bad "lock still at a wallpaper change" "$_nwo | $nargs | $(nstill)"
+PATH=$_np
+printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$H/nwall2.jpg" "$HOME/rsvg.calls"
 rm -f "$H/nroot/etc/pam.d/spark-shell-lock" "$HOME/swaylock.calls"; nlock 0
 [ "$rc" = 0 ] && [ ! -e "$HOME/dialog.args" ] && [ -e "$HOME/swaylock.calls" ] && ok "desktop lock: no PAM service written: swaylock locks" || bad "native lock no pam" "rc=$rc"
 rm -rf "$XDG_DATA_HOME/spark-shell/spark-dialog" "$HOME/dialog.args" "$HOME/dialog.env" "$HOME/dialog.rc" "$HOME/swaylock.calls" "$H/nroot"

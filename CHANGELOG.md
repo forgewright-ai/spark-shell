@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- The lock before sleep is faster and tested. It comes up at once and
+  no longer waits for a wallpaper to be converted; the first lock
+  after a new JPEG wallpaper may show a plain background.
+
 ## v0.217
 
 - The bar, home and the window pad each have a "show" row with the same
