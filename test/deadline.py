@@ -19,6 +19,13 @@ part's last lines. A command still there GRACE seconds later (60; the
 DEADLINE_GRACE environment variable names another) has its whole group ended
 with KILL. The status is 124 either way.
 
+A HUP or a TERM to the deadline itself is said the same way ("deadline: got
+SIGHUP after N s, while running: COMMAND"), with the list of what runs; the
+command is told to stop as at the deadline, and the status is 128 plus the
+signal's number. A command that a signal ended is named with that signal. The
+macOS row once ended with status 129 after 2 min 47 s and not one line of the
+suite, whose parts print at their end (2026-12-12, #192's car).
+
 Alone, it runs its own cases."""
 import os
 import shlex
@@ -41,8 +48,48 @@ def listing():
     sys.stdout.flush()
 
 
+class Told(Exception):
+    """a HUP or a TERM reached the deadline itself"""
+
+
+def told(number, frame):
+    for s in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(s, signal.SIG_IGN)   # once: the stop below is not cut by a second one
+    raise Told(number)
+
+
+def stop(child, line, grace):
+    """TERM to the command alone, then KILL to what is left in its group"""
+    child.terminate()
+    try:
+        child.wait(grace)
+    except subprocess.TimeoutExpired:
+        print(f"deadline: still there {grace} s after TERM, its group ended with KILL: {line}", flush=True)
+    try:
+        os.killpg(child.pid, signal.SIGKILL)   # what the command left in its group, the command too if it stayed
+    except OSError:
+        pass
+    child.wait()
+
+
 def run(seconds, lines, grace):
-    end = time.monotonic() + seconds
+    start = time.monotonic()
+    end = start + seconds
+    for s in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(s, told)
+    try:
+        return run_lines(seconds, lines, grace, end, running := [])
+    except Told as t:
+        child, line = running[-1] if running else (None, "nothing yet")
+        print(f"deadline: got {signal.Signals(t.args[0]).name} after {time.monotonic() - start:.0f} s, while running: {line}", flush=True)
+        listing()
+        if child is not None and child.poll() is None:
+            stop(child, line, grace)
+        return 128 + t.args[0]
+
+
+def run_lines(seconds, lines, grace, end, running):
+    start = end - seconds
     for line in lines:
         line = line.strip()
         if not line or line.startswith("#"):
@@ -53,24 +100,20 @@ def run(seconds, lines, grace):
         except OSError as e:
             print(f"deadline: cannot start: {line}: {e.strerror}", flush=True)
             return 127
+        running.append((child, line))
         try:
             status = child.wait(max(0.0, end - time.monotonic()))
         except subprocess.TimeoutExpired:
             print(f"deadline: cut after {seconds} s: {line}", flush=True)
             listing()
-            child.terminate()
-            try:
-                child.wait(grace)
-            except subprocess.TimeoutExpired:
-                print(f"deadline: still there {grace} s after TERM, its group ended with KILL: {line}", flush=True)
-            try:
-                os.killpg(child.pid, signal.SIGKILL)   # what the command left in its group, the command too if it stayed
-            except OSError:
-                pass
-            child.wait()
+            stop(child, line, grace)
             return 124
+        if status < 0:
+            print(f"deadline: ended by {signal.Signals(-status).name} after {time.monotonic() - start:.0f} s: {line}", flush=True)
+            listing()
+            return 128 - status
         if status != 0:
-            return status if status > 0 else 128 - status
+            return status
     return 0
 
 
@@ -110,6 +153,16 @@ def cases():
     print(("  ok   " if ok else "  FAIL ") + "nothing a cut command started in its group runs on")
     if not ok:
         bad.append("left running")
+    case("a command a signal ended is named with the signal: 129", [f"{sh} -c 'kill -HUP $$'", f"{sh} -c 'echo later'"], 20, 129,
+         said=("deadline: ended by SIGHUP after ", "== what runs"), unsaid=("later",))
+    for name, number in (("HUP", 129), ("TERM", 143)):   # a real signal, from the command to the deadline above it
+        case(f"a {name} to the deadline itself names the running command, stops it and says where it was: {number}",
+             [f"{sh} -c 'trap \"echo == part, cut short; exit 1\" TERM; kill -{name} $PPID; {long} & wait $!'", f"{sh} -c 'echo later'"], 20, number,
+             said=(f"deadline: got SIG{name} after ", f"while running: {sh} -c ", "== what runs", "== part, cut short"), unsaid=("later",), within=10)
+    left = subprocess.run(["ps", "-A", "-o", "args="], capture_output=True, text=True).stdout
+    if any(a.strip() == long for a in left.splitlines()):
+        print("  FAIL nothing a command stopped by a HUP or a TERM started runs on")
+        bad.append("left running after a signal")
     case("a command that cannot start is said: 127", ["/nonexistent/command here"], 20, 127, said=("deadline: cannot start: ",))
     print(f"deadline: {'FAILED: ' + ', '.join(bad) if bad else 'its cases hold'}")
     return 1 if bad else 0
