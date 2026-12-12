@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.213
 
 - A moving wallpaper whose frame fails to reach one screen draws it
   again, where it used to freeze on that screen. After three failed
