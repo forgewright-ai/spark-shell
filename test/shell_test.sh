@@ -2128,6 +2128,11 @@ EOF
     [ "$st" = 1 ] && cmp -s "$desks/studio" "$H/studio.was" && [ "$(find "$desks" -type f | wc -l | tr -d ' ')" = 1 ] \
         && ok "layout save over a layout, the write failing midway: refused, the layout whole as it was, nothing left beside it" || bad "layout save cut" "st=$st $out $(ls -la "$desks")"
     rm -rf "$H/cutcp" "$H/studio.was"
+    # the last layout's own write failing (a folder stands where the file should be): refused, and no window is opened from the layout before
+    mv "$layout_last" "$H/last.kept"; mkdir "$layout_last"; : > "$swlog"; st=0; out=$(sh "$SH" layout "$need" 2>&1) || st=$?
+    rmdir "$layout_last"; mv "$H/last.kept" "$layout_last"
+    [ "$st" = 1 ] && [ "$out" = "spark-shell layout: could not save $layout_last" ] && [ ! -s "$swlog" ] \
+        && ok "layout WORDS where the last layout cannot be written: refused in one line, nothing opened from the layout before" || bad "layout last, no write" "st=$st $out | $(head -3 "$swlog")"
     # keep takes all the words; bare keep names the desk after its own words
     out=$(sh "$SH" layout save Photo Work, please)
     printf '%s\n' "$out" | grep -q "^saved photo-work-please -- " && [ -f "$desks/photo-work-please" ] && ok "layout save WORDS: every word, lowercased, joined by -" || bad "keep words" "$out $(ls "$desks")"
@@ -8494,6 +8499,13 @@ ans 9 | jq -e '.result.tools[] | select(.name == "layout_save") | .annotations.d
     && [ "$(ans 2 | jq -c '.result.structuredContent.undo')" = '{"name":"layout_delete","arguments":{"name":"webdev"}}' ] && [ -f "$HOME/.config/spark-shell/layouts/webdev" ] \
     && [ "$(ans 3 | jq -r '.result.content[0].text')" = 'webdev is a layout already: rename it, or delete it first' ] && [ "$(ans 3 | jq -r '.result.isError')" = true ] \
     && ok "provide layout_save: not destructive, so no yes; a new name is saved with its undo (layout delete); a name in use is refused, nothing written over (#96)" || bad "layout save" "$(cat "$H/mcp.out" "$H/mcp.err")"
+# a layouts folder that takes no write (a file stands where the folder should be, so root is stopped too): the step says it could not save, an error, and nothing is saved
+mv "$HOME/.config/spark-shell/layouts" "$H/layouts.kept"; : > "$HOME/.config/spark-shell/layouts"
+mcp layout "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(call 2 layout_save '{"name":"nowrite"}')"
+_lnw=$(ans 2 | jq -r '.result.content[0].text'); _lne=$(ans 2 | jq -r '.result.isError'); _lnf=$(cat "$HOME/.config/spark-shell/layouts")
+rm -f "$HOME/.config/spark-shell/layouts"; mv "$H/layouts.kept" "$HOME/.config/spark-shell/layouts"
+[ "$_lnw" = 'could not save nowrite' ] && [ "$_lne" = true ] && [ -z "$_lnf" ] && [ ! -e "$HOME/.config/spark-shell/layouts/nowrite" ] \
+    && ok "provide layout_save where the layouts folder takes no write: it says it could not save, an error, never saved, and no file" || bad "layout save, no write" "$_lnw | $_lne | $(cat "$H/mcp.out" "$H/mcp.err")"
 # several windows: the dialog left out, a terminal by the program inside it (a shell when none runs), each app by the
 # name a layout knows it; the apps and the processes read once for them all (#196)
 printf '#!/bin/sh\n[ "$*" = "-eo pid=,ppid=,comm=" ] || exit 1\nprintf "    1     0 init\\n 4242     1 foot\\n 4243  4242 /usr/bin/sleep\\n 4244  4242 sh\\n"\n' > "$H/ls/ps"; chmod +x "$H/ls/ps"   # the processes: a terminal (4242) with a program inside it

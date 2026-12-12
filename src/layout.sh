@@ -540,7 +540,8 @@ layout_make() {   # layout_make NEED -> the layout laid out
     layout_refuse_windows "$TMP/layout.json" || refuse "$(tl 'no window of the answer may open')"   # before a file holds it
     LAYOUT_REFUSED=0; [ ! -s "$TMP/refused" ] || LAYOUT_REFUSED=1
     mkdir_private "$(dirname "$LAYOUT_LAST")"
-    write_whole "$LAYOUT_LAST" jq --arg w "$1" --arg ch "$changed" --argjson full "$(layout_words_full "$1")" '{words: $w, by: "spark"} + . | if $ch == "" then . else del(.why) end | if $full then .main.fullscreen = true else . end' "$TMP/layout.json"
+    write_whole "$LAYOUT_LAST" jq --arg w "$1" --arg ch "$changed" --argjson full "$(layout_words_full "$1")" '{words: $w, by: "spark"} + . | if $ch == "" then . else del(.why) end | if $full then .main.fullscreen = true else . end' "$TMP/layout.json" \
+        || refuse "$(tl 'could not save %s' "$LAYOUT_LAST")"   # never on with the layout before, shown as if new
     layout_render "$LAYOUT_LAST"
     layout_keep "$1"
     if [ -n "${ASKED:-}" ]; then layout_show ''; else layout_show "spark-shell layout save NAME saves it"; fi   # the panel has its save row
