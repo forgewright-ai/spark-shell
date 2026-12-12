@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.213
 
 - A sum typed on Home shows its answer as the first row before Enter:
   12*7, 15% of 80, (3 + 4) * 2, 2^10, sqrt 2. Enter copies it. The
