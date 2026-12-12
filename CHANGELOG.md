@@ -9,6 +9,13 @@
   first theme change after this update keeps each of these that
   differs from what your theme gave, and names them.
 
+## v0.214
+
+- A moving wallpaper whose frame fails to reach one screen draws it
+  again, where it used to freeze on that screen. After three failed
+  frames in a row, that screen shows the theme's still picture, and the
+  other screens play on.
+
 ## v0.213
 
 - On the bar's settings page, a module's row has the action "its
