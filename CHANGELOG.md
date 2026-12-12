@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- When another part of the screen takes the keyboard while the bar has
+  the keys, and does not give it back within a second, the bar lets the
+  keys go as Escape does. Before, the line under the item stayed with
+  no keyboard behind it.
+
 ## v0.217.2
 
 - The bar shows the keys on its first item only once the keyboard has
