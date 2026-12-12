@@ -336,6 +336,7 @@ fn known(it: &Item) -> bool {
             | Item::Row(..)
             | Item::More(..)
             | Item::Ask
+            | Item::Calc(_)
             | Item::Setting(_)
             | Item::Step(..)
             | Item::Title(_)
@@ -1874,6 +1875,14 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 let words: String = app.input.split_whitespace().collect::<Vec<_>>().join(" ");
                 Some((one, plain("ask spark", words, false)))
             }
+            Item::Calc(crate::calc::Calc::Answer(answer)) => Some((one, plain(&format!("= {answer}"), spark_theme::lang::tr("Enter copies it"), false))),
+            Item::Calc(crate::calc::Calc::Reason(why)) => {
+                let mut k = plain(why, String::new(), false);
+                if let K::One { muted, .. } = &mut k {
+                    *muted = true;
+                }
+                Some((one, k))
+            }
             // a note (no step, no value, nothing to pick) longer than its line goes on under it (v0.176.3: power's
             // reason was cut in a wide window)
             // the width the list draws its words in: a caller's room keeps a pad of its own or none, and a row ends at
@@ -2803,6 +2812,7 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let room = f.page.right - f.page.left;
         let look = match frame::shown(app, items) {
             Some((_, Item::Dest(d))) => frame::dest(app, pen, d, room),
+            Some((_, Item::Calc(crate::calc::Calc::Answer(answer)))) => frame::answer(app, &answer),
             Some((_, it)) => match (app.prov_of(&it), app.row_ref(&it)) {
                 (Some(p), Some(r)) => frame::row(app, pen, p, r, room),
                 _ => frame::Look::default(),

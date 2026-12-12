@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the window
-# reads: BAR_FULL CONFIG_DIR OS PANEL_APP PANEL_CROSS PANEL_DOWN PANEL_IN PANEL_LOOKS PANEL_MARK PANEL_ORDER PANEL_PROMPT PANEL_SEP PANEL_TICK PANEL_UP PULSE REPO TAB THEME_KEYS TMP
+# reads: BAR_FULL CONFIG_DIR DIALOG_BIN OS PANEL_APP PANEL_CROSS PANEL_DOWN PANEL_IN PANEL_LOOKS PANEL_MARK PANEL_ORDER PANEL_PROMPT PANEL_SEP PANEL_TICK PANEL_UP PULSE REPO TAB THEME_KEYS TMP
 panel_quit() { kill "${FZF:-}" 2>/dev/null || :; panel_tick_stop; panel_pulse_kill; core_stop_call; stty echo 2>/dev/null || :; }
 panel_native_open() {   # SECTION -- a fresh host owns its traps, observer and fullscreen recovery
     panel_quit; panel_full_back; wifi_session_stop
@@ -277,15 +277,15 @@ bar_panel_open() {   # bar_panel_open [SECTION] -- home opened or focused, as th
 # --- home's settings (v0.193): its apps, its search and what its composer offers, each a config key the dialog reads
 # once a second, so a change shows in home at once
 home_icons_step() {   # home_icons_step on|off -> the receipt; 1 when refused
-    case $1 in on|off) ;; *) echo "$(tl 'icons takes on or off')"; return 1 ;; esac
-    ! config_is DIALOG_ICONS "$1" || { echo "$(tl 'app icons are %s already' "$1")"; return 1; }
-    config_set DIALOG_ICONS "$1" >/dev/null; DIALOG_ICONS=$1; export DIALOG_ICONS
+    case $1 in on|off) ;; theme) own_follow DIALOG_ICONS || return 1; own_said DIALOG_ICONS; return 0 ;; *) echo "$(tl 'icons takes on, off or theme')"; return 1 ;; esac
+    ! config_is DIALOG_ICONS "$1" || ! own_is DIALOG_ICONS || { echo "$(tl 'app icons are %s already' "$1")"; return 1; }   # the same value chosen while it followed the theme: made yours (#a5-cascade)
+    own_keep DIALOG_ICONS DIALOG_ICONS "$1" || return 1; DIALOG_ICONS=$1; export DIALOG_ICONS   # yours now: a theme leaves it (#a5-cascade)
     echo "$(tl 'app icons %s' "$1")"
 }
 home_spacing_step() {   # home_spacing_step none|groups|rows -> the receipt; 1 when refused
-    case $1 in none|groups|rows) ;; *) echo "$(tl 'spacing takes none, groups or rows')"; return 1 ;; esac
-    ! config_is DIALOG_SPACING "$1" || { echo "$(tl 'app spacing is %s already' "$1")"; return 1; }
-    config_set DIALOG_SPACING "$1" >/dev/null; DIALOG_SPACING=$1; export DIALOG_SPACING
+    case $1 in none|groups|rows) ;; theme) own_follow DIALOG_SPACING || return 1; own_said DIALOG_SPACING; return 0 ;; *) echo "$(tl 'spacing takes none, groups, rows or theme')"; return 1 ;; esac
+    ! config_is DIALOG_SPACING "$1" || ! own_is DIALOG_SPACING || { echo "$(tl 'app spacing is %s already' "$1")"; return 1; }
+    own_keep DIALOG_SPACING DIALOG_SPACING "$1" || return 1; DIALOG_SPACING=$1; export DIALOG_SPACING   # yours now: a theme leaves it (#a5-cascade)
     echo "$(tl 'app spacing %s' "$1")"
 }
 home_switch_step() {   # home_switch_step semantic|attach|model|clipboard on|off -> the receipt; 1 when refused
@@ -301,6 +301,13 @@ home_switch_step() {   # home_switch_step semantic|attach|model|clipboard on|off
     fi
     [ "$1" != clipboard ] || clipboard_follow   # on: the watcher starts; off: it ends and the history is deleted
     echo "$(tl '%s %s' "$(tl "$_hsw")" "$(tl "$2")")"
+}
+home_calc_step() {   # home_calc_step SUM -> its answer; 1 and why when there is none (#a5-calculator). The dialog's own parser,
+    # spark-dialog calc, run directly with the sum on its input: no shell reads the sum, no eval, awk, bc or model
+    _hcb=${SPARK_SHELL_DIALOG:-$DIALOG_BIN}
+    [ -x "$_hcb" ] || { echo "$(tl 'the calculator is in spark-dialog, which is not installed (spark-shell on desktop)')"; return 1; }
+    _hca=$(printf '%s' "$1" | "$_hcb" calc 2>&1) || { echo "$_hca"; return 1; }
+    echo "$(tl '%s is %s' "$1" "$_hca")"
 }
 home_types_ok() { printf '%s\n' "$1" | grep -qE '^[a-z0-9]{1,8}( [a-z0-9]{1,8})*$'; }   # home_types_ok "txt md": as config_load holds DIALOG_ATTACH_TYPES
 home_types_step() {   # home_types_step "TYPES" -> the receipt; 1 when refused
@@ -327,6 +334,7 @@ cmd_home() {   # cmd_home [icons [on|off] | spacing [SET] | semantic [on|off] | 
             fi
             home_switch_step "$1" "$2" || exit 1 ;;
         types) shift; [ $# -gt 0 ] || { echo "$(tl 'attach takes %s' "$DIALOG_ATTACH_TYPES")"; return 0; }; home_types_step "$*" || exit 1 ;;
+        calc) shift; [ $# -gt 0 ] || refuse_in home "calc takes a sum: spark-shell home calc '12*7'"; home_calc_step "$*" || exit 1 ;;
         *) refuse_in home "$1 is not one of home's settings: icons, spacing, semantic, attach, types, model or clipboard" ;;
     esac
 }

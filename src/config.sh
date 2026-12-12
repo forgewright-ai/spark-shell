@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the config: the readers of the settings and the theme
-# sets: ANIMATION_NAMES ANIM_PAINTED ANIM_PAIRED CONFIG_BAD CONFIG_MEND CONFIG_UNSET GLYPH_FAMILIES KB_RE LOOK_KEYS PATH_REFUSED PATH_SAID SAVER_NAMES SAVER_OWN THEME_KEYS
+# sets: ANIMATION_NAMES ANIM_PAINTED ANIM_PAIRED CONFIG_BAD CONFIG_MEND CONFIG_UNSET GLYPH_FAMILIES KB_RE LOOK_KEYS PATH_REFUSED PATH_SAID SAVER_NAMES SAVER_OWN THEME_KEYS THEME_OWN_KEYS
 # reads: BAR_LEVELS BAR_MODULES CONFIG CONFIG_DIR INPUT_KEYS LOOKS_DIR MODE OS PALETTE_DIR REPO TERM_NAME
 GLYPH_FAMILIES='stone star banner'
 # load_env FILE [env] -> each KEY=value exported; the file wins over the
@@ -30,7 +30,7 @@ load_env() {
     done < "$1"
 }
 # the keys spark-shell exports; a shell or desktop it starts gets them unset
-CONFIG_UNSET='-u WINPAD_PINS -u PROMPT -u PROMPT_STYLE -u DESKTOP -u FONT -u WALLPAPER -u POINTER -u POINTER_TAP -u POINTER_SCROLL -u POINTER_SPEED -u MOUSE_SPEED -u MOUSE_ACCEL -u MOUSE_SCROLL -u MOUSE_SCROLL_SPEED -u MOUSE_PRIMARY -u TOUCHPAD_SPEED -u TOUCHPAD_TAP -u TOUCHPAD_SCROLL -u TOUCHPAD_SCROLL_SPEED -u TOUCHPAD_CLICK -u TOUCHPAD_TYPING_OFF -u TOUCHPAD_MOUSE_OFF -u KEY_REPEAT_DELAY -u KEY_REPEAT_RATE -u KEY_CAPS -u KEY_COMPOSE -u ALPHA -u THEME -u CONSOLE_FONT -u QUIET_LOGIN -u QUIET_BOOT -u DESKTOP_BAR -u BAR_POSITION -u BAR_TEXT -u BAR_TRAY -u BAR_PINS -u BAR_HIDE -u BAR_ORDER -u BAR_GAUGES -u BAR_OVERFLOW -u BAR_MOTION -u WINDOWS -u LOGIN -u DIALOG_SEMANTIC -u CLIPBOARD_HISTORY -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u DO_NOT_DISTURB -u MEMORY_GUARD -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'
+CONFIG_UNSET='-u THEME_OWN -u WINPAD_PINS -u PROMPT -u PROMPT_STYLE -u DESKTOP -u FONT -u WALLPAPER -u POINTER -u POINTER_TAP -u POINTER_SCROLL -u POINTER_SPEED -u MOUSE_SPEED -u MOUSE_ACCEL -u MOUSE_SCROLL -u MOUSE_SCROLL_SPEED -u MOUSE_PRIMARY -u TOUCHPAD_SPEED -u TOUCHPAD_TAP -u TOUCHPAD_SCROLL -u TOUCHPAD_SCROLL_SPEED -u TOUCHPAD_CLICK -u TOUCHPAD_TYPING_OFF -u TOUCHPAD_MOUSE_OFF -u KEY_REPEAT_DELAY -u KEY_REPEAT_RATE -u KEY_CAPS -u KEY_COMPOSE -u ALPHA -u THEME -u CONSOLE_FONT -u QUIET_LOGIN -u QUIET_BOOT -u DESKTOP_BAR -u BAR_POSITION -u BAR_TEXT -u BAR_TRAY -u BAR_PINS -u BAR_HIDE -u BAR_ORDER -u BAR_GAUGES -u BAR_OVERFLOW -u BAR_MOTION -u WINDOWS -u LOGIN -u DIALOG_SEMANTIC -u CLIPBOARD_HISTORY -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u DO_NOT_DISTURB -u MEMORY_GUARD -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'
 
 # short_host -> this machine's short name; on a Mac LocalHostName, by
 # scutil's full path (/usr/sbin is not on every PATH; hostname -s moves)
@@ -43,6 +43,19 @@ short_host() {
 
 # a value no key takes refuses the config, but in a theme's verb (config_mend): there a look's key is its default, said
 # once, or the verb that sets the key could never run. It stays in CONFIG_BAD until it is set
+# the components' settings a theme gives a default for and the person may make their own (#a5-cascade): THEME_OWN lists
+# those that are theirs, and a theme apply writes none of them. TEXT_SIZE stands for the size in FONT; its face is the theme's
+THEME_OWN_KEYS='BAR_GLYPHS DIALOG_ICONS DIALOG_SPACING DIALOG_ANIMATION TEXT_SIZE'
+# one parser for THEME_OWN, read and written: names of THEME_OWN_KEYS only, once each, in that list's order; anything
+# else, a duplicate or an empty entry is dropped, never acted on
+own_parse() {   # own_parse WORDS -> _own: the keys of THEME_OWN_KEYS among WORDS, once each; no process
+    _own=''
+    case $- in *f*) _opg='' ;; *) _opg=1; set -f ;; esac
+    for _opk in $THEME_OWN_KEYS; do
+        for _opw in $1; do [ "$_opw" != "$_opk" ] || { _own="${_own:+$_own }$_opk"; break; }; done
+    done
+    [ -z "$_opg" ] || set +f
+}
 LOOK_KEYS='THEME WALLPAPER FONT ALPHA POINTER DIALOG_ANIMATION DIALOG_ICONS DIALOG_SPACING BAR_GLYPHS GLYPH_FAMILY WALLPAPER_MOTION DISPLAY_SAVER'
 CONFIG_MEND=''
 CONFIG_BAD=''
@@ -150,6 +163,8 @@ config_load() {
     case $DIALOG_SPACING in none|groups|rows) ;; *) config_bad DIALOG_SPACING groups "none, groups or rows" ;; esac
     : "${BAR_GLYPHS:=signs}"   # the bar's glyphs: signs or words
     case $BAR_GLYPHS in signs|words) ;; *) config_bad BAR_GLYPHS signs "signs or words" ;; esac
+    : "${THEME_OWN:=}"   # the components' settings the person made, which a theme leaves alone (#a5-cascade)
+    own_parse "$THEME_OWN"; THEME_OWN=$_own   # anything but the keys' names is dropped
     : "${GLYPH_FAMILY:=stone}"   # the theme's glyph family: the dialog's signs and waits, the bar's gauges and workspaces
     case " $GLYPH_FAMILIES " in *" $GLYPH_FAMILY "*) ;; *) config_bad GLYPH_FAMILY stone "stone, star or banner" ;; esac
     : "${WALLPAPER_MOTION:=off}"   # a moving wallpaper where the drawing has one: on or off
@@ -214,7 +229,7 @@ config_load() {
         input_valid "$k" "$v" || { echo "$(tl 'spark-shell: invalid %s in %s' "$k" "$CONFIG")" >&2; exit 1; }
     done
     export $INPUT_KEYS
-    export WINPAD_PINS PROMPT PROMPT_STYLE DESKTOP FONT WALLPAPER ALPHA THEME CONSOLE_FONT QUIET_LOGIN QUIET_BOOT DESKTOP_BAR BAR_POSITION BAR_TEXT BAR_TRAY BAR_WORKSPACES BAR_PINS BAR_HIDE BAR_OVERFLOW BAR_MOTION WINDOWS DIALOG_ATTACH DIALOG_ATTACH_TYPES DIALOG_MODEL DIALOG_TALK DIALOG_SEMANTIC CLIPBOARD_HISTORY DIALOG_ANIMATION DIALOG_ICONS DIALOG_SPACING BAR_GLYPHS GLYPH_FAMILY WALLPAPER_MOTION LOGIN DISPLAY_IDLE DISPLAY_LOCK DISPLAY_SAVER KEYBOARD KEYBOARD_INDEX POINTER DO_NOT_DISTURB MEMORY_GUARD VOICE VOICE_ENGINE VOICE_PREFIX VOICE_SUFFIX WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_BAND WINPAD_VIEW WINPAD_HEIGHT
+    export THEME_OWN WINPAD_PINS PROMPT PROMPT_STYLE DESKTOP FONT WALLPAPER ALPHA THEME CONSOLE_FONT QUIET_LOGIN QUIET_BOOT DESKTOP_BAR BAR_POSITION BAR_TEXT BAR_TRAY BAR_WORKSPACES BAR_PINS BAR_HIDE BAR_OVERFLOW BAR_MOTION WINDOWS DIALOG_ATTACH DIALOG_ATTACH_TYPES DIALOG_MODEL DIALOG_TALK DIALOG_SEMANTIC CLIPBOARD_HISTORY DIALOG_ANIMATION DIALOG_ICONS DIALOG_SPACING BAR_GLYPHS GLYPH_FAMILY WALLPAPER_MOTION LOGIN DISPLAY_IDLE DISPLAY_LOCK DISPLAY_SAVER KEYBOARD KEYBOARD_INDEX POINTER DO_NOT_DISTURB MEMORY_GUARD VOICE VOICE_ENGINE VOICE_PREFIX VOICE_SUFFIX WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_BAND WINPAD_VIEW WINPAD_HEIGHT
 }
 words_in() { for _wi in $1; do case " $2 " in *" $_wi "*) ;; *) return 1 ;; esac; done; }   # words_in WORDS KNOWN -> 0 when each of WORDS is one of KNOWN
 winpad_place_ok() { printf '%s\n' "$1" | grep -qE '^(bar|(top|bottom|left|right) (center|start|end|[0-9]{1,5})|free [0-9]{1,5} [0-9]{1,5})$'; }   # winpad_place_ok PLACE -> 0 for the bar, an edge and where along it (bottom center, left 300), or free X Y

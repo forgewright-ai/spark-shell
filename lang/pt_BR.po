@@ -10487,3 +10487,96 @@ msgstr "configurações de %s, abertas"
 
 msgid "open the lit module's own settings"
 msgstr "abrir as configurações próprias do módulo destacado"
+
+msgid "labels takes on, off or theme"
+msgstr "labels aceita on, off ou theme"
+
+msgid "icons takes on, off or theme"
+msgstr "icons aceita on, off ou theme"
+
+msgid "spacing takes none, groups, rows or theme"
+msgstr "spacing aceita none, groups, rows ou theme"
+
+msgid "animation takes none, %s, next, back or theme"
+msgstr "animation recebe none, %s, next, back ou theme"
+
+msgid "%s: %s takes on, off or theme"
+msgstr "%s: %s aceita on, off ou theme"
+
+msgid "%s follows the theme already"
+msgstr "%s já segue o tema"
+
+msgid "%s follows the theme"
+msgstr "%s segue o tema"
+
+msgid "animation"
+msgstr "animação"
+
+msgid "kept as yours, the theme leaves them: %s"
+msgstr "ficam como seus, o tema não os muda: %s"
+
+msgid "the theme's"
+msgstr "do tema"
+
+msgid "the calculator is in spark-dialog, which is not installed (spark-shell on desktop)"
+msgstr "a calculadora está no spark-dialog, que não está instalado (spark-shell on desktop)"
+
+msgid "%s is %s"
+msgstr "%s é %s"
+
+msgid "home: calc takes a sum"
+msgstr "home: calc aceita uma conta"
+
+msgid "copied %s"
+msgstr "%s copiado"
+
+msgid "a sum is 200 characters at most"
+msgstr "uma conta tem no máximo 200 caracteres"
+
+msgid "a parenthesis closes nothing"
+msgstr "um parêntese não fecha nada"
+
+msgid "an operator is missing between two numbers"
+msgstr "falta um operador entre dois números"
+
+msgid "that is no sum: digits, + - * / ^, parentheses, percent and sqrt"
+msgstr "isso não é uma conta: dígitos, + - * / ^, parênteses, porcentagem e sqrt"
+
+msgid "leave the thousands mark out"
+msgstr "tire o separador de milhar"
+
+msgid "a number has one decimal mark at most"
+msgstr "um número tem no máximo uma marca decimal"
+
+msgid "a number has 30 digits at most"
+msgstr "um número tem no máximo 30 dígitos"
+
+msgid "no power of a power"
+msgstr "não há potência de potência"
+
+msgid "too many parentheses inside each other"
+msgstr "parênteses demais uns dentro dos outros"
+
+msgid "a parenthesis is not closed"
+msgstr "um parêntese não está fechado"
+
+msgid "a number is missing"
+msgstr "falta um número"
+
+msgid "the answer has more than 30 digits"
+msgstr "o resultado tem mais de 30 dígitos"
+
+msgid "a number cannot be divided by zero"
+msgstr "um número não pode ser dividido por zero"
+
+msgid "a power takes a whole number"
+msgstr "uma potência aceita um número inteiro"
+
+msgid "the power is too large"
+msgstr "a potência é grande demais"
+
+msgid "a number below zero has no square root"
+msgstr "um número abaixo de zero não tem raiz quadrada"
+
+msgid "Enter copies it"
+msgstr "Enter copia"

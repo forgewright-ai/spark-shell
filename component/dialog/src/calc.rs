@@ -1,0 +1,592 @@
+//! The calculator on Home's line (#a5-calculator): one function from text to an answer or a reason. A hand-written
+//! parser of a small grammar over exact decimal numbers, never floats: digits, + - * / ^, parentheses, percent and
+//! sqrt, with the language's decimal mark. It never runs anything. Every limit is checked before the work it guards:
+//! the line's length, the parentheses' depth, the digits of a number and of an answer, the size of a power.
+//!
+//! Text that is not a sum (words, a lone number) gives nothing, so Home shows no row for it.
+
+/// What a sum comes to: the answer as the person writes numbers, or why there is none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Calc {
+    Answer(String),
+    Reason(String),
+}
+
+/// The longest line read as a sum.
+pub const MAX_CHARS: usize = 200;
+/// The most digits a number, a step on the way or an answer may have.
+pub const MAX_DIGITS: u32 = 30;
+/// The most parentheses open at once.
+const MAX_DEPTH: usize = 32;
+/// The places a division, a square root or a product keeps: 1/3 shows twelve and no more.
+const PLACES: u32 = 12;
+
+/// The sum in `text`, read with `mark` as the decimal mark; none for text that is not a sum.
+pub fn calc(text: &str, mark: char) -> Option<Calc> {
+    let tokens = match tokens(text, mark)? {
+        Ok(t) => t,
+        Err(why) => return Some(Calc::Reason(why)),
+    };
+    if !tokens.iter().any(Token::is_operator) || searched(text) {
+        return None; // a lone number, 2024, a date or a phone number: a search, not a sum
+    }
+    if tokens
+        .iter()
+        .enumerate()
+        .any(|(i, t)| *t == Token::Of && (i == 0 || tokens[i - 1] != Token::Percent))
+    {
+        return None; // "1 of 2": words; "of" follows a percent alone
+    }
+    if text.chars().count() > MAX_CHARS {
+        return Some(Calc::Reason(tr("a sum is 200 characters at most")));
+    }
+    let mut p = Parser { tokens, at: 0, depth: 0 };
+    let answer = p.expr().and_then(|(v, _)| match p.tokens.get(p.at) {
+        None => Ok(v),
+        Some(Token::Close) => Err(tr("a parenthesis closes nothing")),
+        Some(_) => Err(tr("an operator is missing between two numbers")),
+    });
+    Some(match answer {
+        Ok(v) => Calc::Answer(v.said(mark)),
+        Err(why) => Calc::Reason(why),
+    })
+}
+
+/// `spark-dialog calc`: the sum on stdin, its answer on stdout and 0; why there is none on stderr and 1. The MCP tool
+/// calc runs it directly with the sum on its input, never through a shell. The point is the decimal mark: a model
+/// writes numbers that way.
+pub fn main() -> ! {
+    use std::io::Read;
+    let mut text = String::new();
+    let read = std::io::stdin().take(MAX_CHARS as u64 * 4 + 1).read_to_string(&mut text);
+    if read.is_err() || text.len() > MAX_CHARS * 4 {
+        eprintln!("{}", tr("a sum is 200 characters at most"));
+        std::process::exit(1);
+    }
+    match calc(text.trim(), '.') {
+        Some(Calc::Answer(a)) => {
+            println!("{a}");
+            std::process::exit(0)
+        }
+        Some(Calc::Reason(why)) => eprintln!("{why}"),
+        None => eprintln!("{}", tr("that is no sum: digits, + - * / ^, parentheses, percent and sqrt")),
+    }
+    std::process::exit(1)
+}
+
+/// Numbers joined by hyphens alone (2024-12-11, 555-1234), or three and more joined by slashes alone (12/11/2026):
+/// a date or a phone number typed to search, never a sum, so Enter still opens what the words find. 1/3 is a sum.
+fn searched(text: &str) -> bool {
+    let t = text.trim();
+    let numbers = |p: &[&str]| p.iter().all(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit()));
+    let hyphens: Vec<&str> = t.split('-').collect();
+    let slashes: Vec<&str> = t.split('/').collect();
+    (hyphens.len() >= 2 && numbers(&hyphens)) || (slashes.len() >= 3 && numbers(&slashes))
+}
+
+fn tr(msg: &str) -> String {
+    spark_theme::lang::tr(msg)
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum Token {
+    Num(Dec),
+    Plus,
+    Minus,
+    Times,
+    Over,
+    Power,
+    Open,
+    Close,
+    Percent,
+    Of,
+    Sqrt,
+}
+
+impl Token {
+    fn is_operator(&self) -> bool {
+        !matches!(self, Token::Num(_) | Token::Open | Token::Close)
+    }
+}
+
+/// The line as tokens: none when it holds a word that is not "of" or "sqrt", or a sign no sum has (it is words, not
+/// a sum); a reason when it is a sum written wrong (the other mark between digits, a number too long).
+fn tokens(text: &str, mark: char) -> Option<Result<Vec<Token>, String>> {
+    let other = if mark == ',' { '.' } else { ',' };
+    let c: Vec<char> = text.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    let mut bad = None;
+    while i < c.len() {
+        let ch = c[i];
+        if ch.is_whitespace() {
+            i += 1;
+        } else if ch.is_ascii_digit() || ch == mark {
+            let start = i;
+            while i < c.len() && (c[i].is_ascii_digit() || c[i] == mark || c[i] == other) {
+                i += 1;
+            }
+            let word: String = c[start..i].iter().collect();
+            match number(&word, mark, other) {
+                Ok(n) => out.push(Token::Num(n)),
+                Err(why) => {
+                    bad.get_or_insert(why);
+                }
+            }
+        } else if ch.is_alphabetic() {
+            let start = i;
+            while i < c.len() && c[i].is_alphabetic() {
+                i += 1;
+            }
+            let word: String = c[start..i].iter().collect::<String>().to_lowercase();
+            match word.as_str() {
+                "of" => out.push(Token::Of),
+                "sqrt" => out.push(Token::Sqrt),
+                _ => return None,
+            }
+        } else {
+            out.push(match ch {
+                '+' => Token::Plus,
+                '-' | '\u{2212}' => Token::Minus,
+                '*' | '\u{d7}' => Token::Times,
+                '/' | '\u{f7}' => Token::Over,
+                '^' => Token::Power,
+                '(' => Token::Open,
+                ')' => Token::Close,
+                '%' => Token::Percent,
+                _ => return None,
+            });
+            i += 1;
+        }
+    }
+    Some(match bad {
+        Some(why) => Err(why),
+        None => Ok(out),
+    })
+}
+
+/// One number as typed: digits with at most one decimal mark; the other mark is a thousands mark, which the sum leaves out.
+fn number(word: &str, mark: char, other: char) -> Result<Dec, String> {
+    if word.contains(other) {
+        return Err(tr("leave the thousands mark out"));
+    }
+    if word.matches(mark).count() > 1 || word == mark.to_string() {
+        return Err(tr("a number has one decimal mark at most"));
+    }
+    let (whole, part) = word.split_once(mark).unwrap_or((word, ""));
+    let digits = format!("{whole}{part}");
+    let significant = digits.trim_start_matches('0');
+    if significant.len() > MAX_DIGITS as usize || part.len() > MAX_DIGITS as usize {
+        return Err(tr("a number has 30 digits at most"));
+    }
+    let coef: i128 = if digits.is_empty() {
+        0
+    } else {
+        digits.parse().map_err(|_| tr("a number has 30 digits at most"))?
+    };
+    Ok(Dec::new(coef, part.len() as u32))
+}
+
+struct Parser {
+    tokens: Vec<Token>,
+    at: usize,
+    depth: usize,
+}
+
+/// A value, and whether it was written as a percent on its own (50 + 10% adds a tenth of 50, as a pocket calculator does).
+type Term = (Dec, bool);
+
+impl Parser {
+    fn peek(&self) -> Option<&Token> {
+        self.tokens.get(self.at)
+    }
+
+    fn take(&mut self, t: &Token) -> bool {
+        if self.peek() == Some(t) {
+            self.at += 1;
+            return true;
+        }
+        false
+    }
+
+    /// expr: a term, then + or - and a term, again and again. A term that is a percent alone is that share of the left.
+    fn expr(&mut self) -> Result<Term, String> {
+        let (mut left, mut alone) = self.term()?;
+        loop {
+            let minus = match self.peek() {
+                Some(Token::Plus) => false,
+                Some(Token::Minus) => true,
+                _ => return Ok((left, alone)),
+            };
+            self.at += 1;
+            let (right, percent) = self.term()?;
+            let right = if percent { left.mul(&right)? } else { right };
+            left = if minus { left.sub(&right)? } else { left.add(&right)? };
+            alone = false;
+        }
+    }
+
+    /// term: a power, then * or / and a power, again and again.
+    fn term(&mut self) -> Result<Term, String> {
+        let (mut left, mut alone) = self.power()?;
+        loop {
+            let over = match self.peek() {
+                Some(Token::Times) => false,
+                Some(Token::Over) => true,
+                _ => return Ok((left, alone)),
+            };
+            self.at += 1;
+            let (right, _) = self.power()?;
+            left = if over { left.div(&right)? } else { left.mul(&right)? };
+            alone = false;
+        }
+    }
+
+    /// power: a unary, and at most one ^ with a whole number after it; a power of a power is refused.
+    fn power(&mut self) -> Result<Term, String> {
+        let (base, alone) = self.unary()?;
+        if !self.take(&Token::Power) {
+            return Ok((base, alone));
+        }
+        let (exponent, _) = self.unary()?;
+        if self.peek() == Some(&Token::Power) {
+            return Err(tr("no power of a power"));
+        }
+        Ok((base.pow(&exponent)?, false))
+    }
+
+    /// unary: - or sqrt before it, or a value with % after it, and "of" a value after that.
+    fn unary(&mut self) -> Result<Term, String> {
+        if self.take(&Token::Minus) {
+            let (v, alone) = self.unary()?;
+            return Ok((v.neg(), alone));
+        }
+        if self.take(&Token::Plus) {
+            return self.unary();
+        }
+        if self.take(&Token::Sqrt) {
+            let (v, _) = self.unary()?;
+            return Ok((v.sqrt()?, false));
+        }
+        let v = self.primary()?;
+        if !self.take(&Token::Percent) {
+            return Ok((v, false));
+        }
+        let share = v.div(&Dec::new(100, 0))?;
+        if self.take(&Token::Of) {
+            let (of, _) = self.unary()?;
+            return Ok((share.mul(&of)?, false));
+        }
+        Ok((share, true))
+    }
+
+    /// primary: a number, or a sum in parentheses, as deep as MAX_DEPTH.
+    fn primary(&mut self) -> Result<Dec, String> {
+        match self.tokens.get(self.at).cloned() {
+            Some(Token::Num(n)) => {
+                self.at += 1;
+                Ok(n)
+            }
+            Some(Token::Open) => {
+                self.at += 1;
+                self.depth += 1;
+                if self.depth > MAX_DEPTH {
+                    return Err(tr("too many parentheses inside each other"));
+                }
+                let (v, _) = self.expr()?;
+                if !self.take(&Token::Close) {
+                    return Err(tr("a parenthesis is not closed"));
+                }
+                self.depth -= 1;
+                Ok(v)
+            }
+            Some(Token::Close) => Err(tr("a parenthesis closes nothing")),
+            _ => Err(tr("a number is missing")),
+        }
+    }
+}
+
+/// An exact decimal: coef / 10^scale, at most PLACES places and MAX_DIGITS digits, trailing zeros taken off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Dec {
+    coef: i128,
+    scale: u32,
+}
+
+fn ten(n: u32) -> Result<i128, String> {
+    10i128.checked_pow(n).ok_or_else(too_large)
+}
+
+fn too_large() -> String {
+    tr("the answer has more than 30 digits")
+}
+
+/// The digits of a whole number (0 has one).
+fn digits(n: i128) -> u32 {
+    if n == 0 {
+        1
+    } else {
+        n.unsigned_abs().ilog10() + 1
+    }
+}
+
+impl Dec {
+    fn new(coef: i128, scale: u32) -> Dec {
+        let mut d = Dec { coef, scale };
+        while d.scale > 0 && d.coef % 10 == 0 {
+            d.coef /= 10;
+            d.scale -= 1;
+        }
+        d
+    }
+
+    /// Rounded to PLACES places (half away from zero), and refused past MAX_DIGITS digits.
+    fn kept(coef: i128, scale: u32) -> Result<Dec, String> {
+        let (mut coef, mut scale) = (coef, scale);
+        if scale > PLACES {
+            let cut = ten(scale - PLACES)?;
+            let half = cut / 2;
+            let pushed = if coef >= 0 { coef.checked_add(half) } else { coef.checked_sub(half) };
+            coef = pushed.ok_or_else(too_large)? / cut;
+            scale = PLACES;
+        }
+        let d = Dec::new(coef, scale);
+        if digits(d.coef) > MAX_DIGITS {
+            return Err(too_large());
+        }
+        Ok(d)
+    }
+
+    /// Both at one scale, for adding and comparing.
+    fn aligned(&self, other: &Dec) -> Result<(i128, i128, u32), String> {
+        let scale = self.scale.max(other.scale);
+        let a = self.coef.checked_mul(ten(scale - self.scale)?).ok_or_else(too_large)?;
+        let b = other.coef.checked_mul(ten(scale - other.scale)?).ok_or_else(too_large)?;
+        Ok((a, b, scale))
+    }
+
+    fn add(&self, other: &Dec) -> Result<Dec, String> {
+        let (a, b, scale) = self.aligned(other)?;
+        Dec::kept(a.checked_add(b).ok_or_else(too_large)?, scale)
+    }
+
+    fn sub(&self, other: &Dec) -> Result<Dec, String> {
+        self.add(&other.neg())
+    }
+
+    /// The number with its sign turned: within MAX_DIGITS digits, far from the type's edge, so it cannot overflow.
+    fn neg(&self) -> Dec {
+        Dec {
+            coef: -self.coef,
+            scale: self.scale,
+        }
+    }
+
+    fn mul(&self, other: &Dec) -> Result<Dec, String> {
+        let coef = self.coef.checked_mul(other.coef).ok_or_else(too_large)?;
+        Dec::kept(coef, self.scale + other.scale)
+    }
+
+    /// The quotient to PLACES places, rounded.
+    fn div(&self, other: &Dec) -> Result<Dec, String> {
+        if other.coef == 0 {
+            return Err(tr("a number cannot be divided by zero"));
+        }
+        // self/other = (a / b) * 10^(other.scale - self.scale); worked at PLACES + 1 places, then rounded
+        let places = PLACES + 1;
+        let shift = places as i64 + other.scale as i64 - self.scale as i64;
+        let (num, den) = if shift >= 0 {
+            (self.coef.checked_mul(ten(shift as u32)?).ok_or_else(too_large)?, other.coef)
+        } else {
+            (self.coef, other.coef.checked_mul(ten((-shift) as u32)?).ok_or_else(too_large)?)
+        };
+        Dec::kept(num / den, places)
+    }
+
+    /// A whole power, its size bounded before it is worked out; a negative one divides.
+    fn pow(&self, exponent: &Dec) -> Result<Dec, String> {
+        if exponent.scale != 0 {
+            return Err(tr("a power takes a whole number"));
+        }
+        let n = exponent.coef.unsigned_abs();
+        let whole = (self.coef / ten(self.scale)?).unsigned_abs();
+        // the answer's digits are about the base's whole digits times the power: bounded before any work
+        if n > 128 || (whole > 1 && (whole.ilog10() as u128 + 1) * n > MAX_DIGITS as u128 + 1) {
+            return Err(tr("the power is too large"));
+        }
+        let mut out = Dec::new(1, 0);
+        for _ in 0..n {
+            out = out.mul(self)?;
+        }
+        if exponent.coef < 0 {
+            Dec::new(1, 0).div(&out)
+        } else {
+            Ok(out)
+        }
+    }
+
+    /// The square root to PLACES places (rounded down).
+    fn sqrt(&self) -> Result<Dec, String> {
+        if self.coef < 0 {
+            return Err(tr("a number below zero has no square root"));
+        }
+        // sqrt(coef / 10^scale) = sqrt(coef * 10^(2*PLACES - scale)) / 10^PLACES
+        let up = 2 * PLACES as i64 - self.scale as i64;
+        let n = if up >= 0 {
+            self.coef.checked_mul(ten(up as u32)?).ok_or_else(too_large)?
+        } else {
+            self.coef / ten((-up) as u32)?
+        };
+        Dec::kept(isqrt(n), PLACES)
+    }
+
+    /// As the person reads it: the sign, the whole part, the language's mark and the places.
+    fn said(&self, mark: char) -> String {
+        let sign = if self.coef < 0 { "-" } else { "" };
+        let s = self.coef.unsigned_abs().to_string();
+        let scale = self.scale as usize;
+        if scale == 0 {
+            return format!("{sign}{s}");
+        }
+        let padded = format!("{s:0>width$}", width = scale + 1);
+        let (whole, part) = padded.split_at(padded.len() - scale);
+        format!("{sign}{whole}{mark}{part}")
+    }
+}
+
+/// The whole square root of n (n at least 0), by Newton's steps in u128, where x + n / x cannot overflow.
+fn isqrt(n: i128) -> i128 {
+    let n = n.unsigned_abs();
+    if n < 2 {
+        return n as i128;
+    }
+    let mut x = n;
+    let mut y = x / 2 + 1;
+    while y < x {
+        x = y;
+        y = (x + n / x) / 2;
+    }
+    x as i128
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn answer(text: &str) -> Option<String> {
+        match calc(text, '.') {
+            Some(Calc::Answer(a)) => Some(a),
+            _ => None,
+        }
+    }
+
+    fn reason(text: &str) -> Option<String> {
+        match calc(text, '.') {
+            Some(Calc::Reason(r)) => Some(r),
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn the_specs_examples() {
+        assert_eq!(answer("12*7").as_deref(), Some("84"));
+        assert_eq!(answer("1200 / 12").as_deref(), Some("100"));
+        assert_eq!(answer("(3 + 4) * 2").as_deref(), Some("14"));
+        assert_eq!(answer("15% of 80").as_deref(), Some("12"));
+        assert_eq!(answer("2^10").as_deref(), Some("1024"));
+        assert_eq!(answer("50 + 10%").as_deref(), Some("55"));
+        assert_eq!(answer("50 - 10%").as_deref(), Some("45"));
+        assert_eq!(answer("sqrt 2").as_deref(), Some("1.414213562373"));
+        assert_eq!(answer("sqrt(16) + 1").as_deref(), Some("5"));
+    }
+
+    #[test]
+    fn exact_for_money_and_twelve_places() {
+        assert_eq!(answer("0.1 + 0.2").as_deref(), Some("0.3"));
+        assert_eq!(answer("1/3").as_deref(), Some("0.333333333333"));
+        assert_eq!(answer("2/3").as_deref(), Some("0.666666666667"));
+        assert_eq!(answer("-7 / 2").as_deref(), Some("-3.5"));
+        assert_eq!(answer("2^-2").as_deref(), Some("0.25"));
+        assert_eq!(answer("19.99 * 3").as_deref(), Some("59.97"));
+        assert_eq!(answer("10 - 3").as_deref(), Some("7"), "spaced, a hyphen is a minus");
+        // a product near the edge of the number type: rounded with a checked step, never a wrapped sign (red on #198)
+        match calc("1.3043817825332782212 * 1.3043817825332782212", '.') {
+            Some(Calc::Answer(a)) => assert_eq!(a, "1.701411834605"),
+            Some(Calc::Reason(_)) => {}
+            None => panic!("a sum"),
+        }
+    }
+
+    #[test]
+    fn a_wrong_sum_says_why_and_shows_no_answer() {
+        assert_eq!(reason("5 / 0").as_deref(), Some("a number cannot be divided by zero"));
+        assert_eq!(reason("9^9^9").as_deref(), Some("no power of a power"));
+        assert_eq!(reason("(3 + 4").as_deref(), Some("a parenthesis is not closed"));
+        assert_eq!(reason("3 + 4)").as_deref(), Some("a parenthesis closes nothing"));
+        assert_eq!(reason("5 +").as_deref(), Some("a number is missing"));
+        assert_eq!(reason("2^0.5").as_deref(), Some("a power takes a whole number"));
+        assert_eq!(reason("99^99").as_deref(), Some("the power is too large"));
+        assert_eq!(reason("sqrt -4").as_deref(), Some("a number below zero has no square root"));
+        assert_eq!(reason("1,000 + 1").as_deref(), Some("leave the thousands mark out"));
+        assert_eq!(reason("1,000").as_deref(), Some("leave the thousands mark out"));
+        assert!(reason(&format!("{} * 2", "9".repeat(31))).is_some(), "a number past 30 digits");
+        assert!(
+            reason(&format!("{} * {}", "9".repeat(20), "9".repeat(20))).is_some(),
+            "an answer past 30 digits is a reason, never rounded"
+        );
+    }
+
+    #[test]
+    fn words_and_a_lone_number_are_no_sum() {
+        for text in [
+            "",
+            "2024",
+            "firefox",
+            "notes 12",
+            "what is 2+2",
+            "1e9 + 1",
+            "os.system(1)",
+            "__import__('os')",
+            "$(rm -rf /)",
+            "2 + x",
+            "2024-12-11",
+            "555-1234",
+            "12/11/2026",
+            "1 of 2",
+        ] {
+            assert_eq!(calc(text, '.'), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn the_languages_decimal_mark() {
+        assert_eq!(calc("1,5 * 2", ','), Some(Calc::Answer("3".into())));
+        assert_eq!(calc("1/4", ','), Some(Calc::Answer("0,25".into())));
+        assert_eq!(calc("1.000 + 1", ','), Some(Calc::Reason("leave the thousands mark out".into())));
+    }
+
+    /// A thousand hostile lines: none runs anything (nothing here can), none shows an answer, each is done in a tenth
+    /// of a second.
+    #[test]
+    fn a_thousand_hostile_lines() {
+        let mut lines = Vec::new();
+        for i in 0..1000usize {
+            lines.push(match i % 8 {
+                0 => format!("{}1{}", "(".repeat(33 + i % 100), ")".repeat(33 + i % 100)),
+                1 => format!("{} + 1", "9".repeat(31 + i % 150)),
+                2 => format!("__import__('os').system('{i}')"),
+                3 => format!("eval({i}*{i})"),
+                4 => format!("9^9^{i}"),
+                5 => "1+".repeat(100 + i % 50),
+                6 => format!("({i} / 0)"),
+                _ => format!("$(echo {i}) ; rm"),
+            });
+        }
+        for line in &lines {
+            let t0 = std::time::Instant::now();
+            let got = calc(line, '.');
+            assert!(t0.elapsed() < std::time::Duration::from_millis(100), "{line:.40}");
+            assert!(!matches!(got, Some(Calc::Answer(_))), "{line:.40} gave {got:?}");
+        }
+    }
+}

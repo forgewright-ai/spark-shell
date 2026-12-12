@@ -476,19 +476,16 @@ impl Renderer<WlSurface> for MpvRenderer {
         self.video(screen).is_some_and(|v| v.core.frame_ready(screen))
     }
 
-    fn render(&mut self, screen: &Screen) {
+    fn render(&mut self, screen: &Screen) -> Result<(), String> {
         let Some(video) = self.videos.iter_mut().find(|v| v.name == screen.name) else {
-            return;
+            return Ok(());
         };
-        let drawn = video
+        video
             .target
             .make_current()
             .and_then(|()| video.target.follow(screen))
             .and_then(|(w, h)| video.core.draw(w, h))
-            .and_then(|()| video.target.swap());
-        if let Err(e) = drawn {
-            eprintln!("spark-wallpaper: {}: {e}", screen.name);
-        }
+            .and_then(|()| video.target.swap())
     }
 
     fn pause(&mut self, screen: &str) {
