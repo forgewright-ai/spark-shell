@@ -9205,7 +9205,7 @@ _dm=$(jq -r '.title + "|" + ([.rows[] | select(.group == "the theme'"'"'s own") 
 # dialog drawing it in the palette's colors: the verb, the list and the row as for a shipped palette, no piece its own, and
 # the step names draw:PIECE where a shipped palette names a folder (#193's lock is gone)
 cp "$HOME/.config/spark-shell/config" "$H/config.anim"; palette_fixture mine '#fe8019'
-printf 'DESKTOP=sway\nTHEME=mine\nDIALOG_ANIMATION=ripple\n' > "$HOME/.config/spark-shell/config"
+printf 'DESKTOP=sway\nTHEME=mine\nDIALOG_ANIMATION=ripple\nTHEME_OWN=\n' > "$HOME/.config/spark-shell/config"   # a config written since THEME_OWN came (#a5-cascade)
 o1=$(sh "$SH" theme animation 2>&1)
 mcp theme "$(rq 1 initialize '{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}')" "$(call 2 theme_animation '{"to":"moon"}')" "$(rq 3 resources/read '{"uri":"spark-shell://theme/rows/animations"}')" "$(rq 4 resources/read '{"uri":"spark-shell://theme/rows"}')"
 ans 3 | jq -r '.result.contents[0].text' > "$H/anims.json"; ans 4 | jq -r '.result.contents[0].text' > "$H/trows.json"
