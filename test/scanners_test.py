@@ -492,18 +492,18 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
 
 
 def stuck_sane():
-    """Ubuntu 26.04's SANE 1.4.0, its version when it is: after a color page from its test backend, scanimage is now
-    and then left with one thread, waiting for good on the dynamic loader's lock (ld-linux, by /proc maps) that the
-    backend's reader thread held when it went (lab runs 47665678345 and 47666013070: up to 3 photos in 5 on some
-    runners, none under strace, PNM as JPEG). Nothing when SANE is another."""
+    """SANE 1.4.0, its version when it is: after a color page from its test backend, scanimage is now and then left
+    with one thread, waiting for good on the dynamic loader's lock (ld-linux, by /proc maps) that the backend's
+    reader thread held when it went (lab runs 47665678345 and 47666013070 on Ubuntu 26.04: up to 3 photos in 5 on
+    some runners, none under strace, PNM as JPEG). Known by SANE's own version, whatever the family: Arch's 1.4.0 did
+    the same once (2026-12-12, run 49012960207, the photo, "the scanner did not answer in time"), and Fedora and
+    Void ship it too. Nothing when SANE is another."""
     try:
-        release = dict(line.split("=", 1) for line in Path("/etc/os-release").read_text().splitlines() if "=" in line)
-    except OSError:
+        said = subprocess.run(["scanimage", "--version"], capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
         return ""
-    if release.get("ID") != "ubuntu" or release.get("VERSION_ID", "").strip('"') != "26.04":
-        return ""
-    version = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "libsane1"], capture_output=True, text=True).stdout.strip()
-    return version if version.startswith("1.4.0") else ""
+    version = re.search(r"backend version (\S+)", said)
+    return version.group(1) if version and version.group(1).startswith("1.4.0") else ""
 
 
 class RealSane(unittest.TestCase):
@@ -532,8 +532,8 @@ class RealSane(unittest.TestCase):
                                  (["photo", "png"], scanners.whole_png)):
                 with self.subTest(words=words):
                     if words[0] == "photo" and stuck:
-                        self.skipTest("Ubuntu 26.04's SANE (libsane1 %s): its test scanner leaves scanimage deadlocked after a "
-                                      "color page now and then, on the dynamic loader's lock; the document scanned" % stuck)
+                        self.skipTest("SANE %s: its test scanner leaves scanimage deadlocked after a color page now and then, "
+                                      "on the dynamic loader's lock; the document scanned" % stuck)
                     out = subprocess.run([sys.executable, "-I", str(REPO / "lib/scanners.py"), words[0], "test:0", *words[1:]],
                                          text=True, capture_output=True, env=env, timeout=120)
                     self.assertEqual(out.returncode, 0, out.stderr)
