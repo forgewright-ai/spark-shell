@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- voice: the ear hears, the words go in the terminal's line, the band shows it
 # sets: EAR_BIN VOICE_DIR VOICE_MODEL_SHA256 VOICE_MODEL_URL VOICE_PINS_THEN VOICE_PUNCT_SHA256 VOICE_PUNCT_URL VOICE_REWRITE_SHA256 VOICE_REWRITE_URL VOICE_RUNTIME_SHA256 VOICE_RUNTIME_URL VOICE_TAP_MS
-# reads: DIALOG_URL OS REPO STATE_DIR TMP
+# reads: DIALOG_URL MODE OS REPO STATE_DIR TMP
 EAR_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-ear
 VOICE_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/ear   # the engine: lib/ and model/
 VOICE_TAP_MS=${SPARK_SHELL_VOICE_TAP_MS:-300}; case $VOICE_TAP_MS in ''|*[!0-9]*) VOICE_TAP_MS=300 ;; esac   # a tap: the key up within this of the key down; tests: longer, where two starts take more than that
