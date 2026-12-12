@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- The battery shown is the machine's own: a mouse's or a keyboard's
+  battery no longer stands in for it.
+- spark-shell update --dry-run refuses a clone with changes of its own,
+  as update does.
+- spark-shell off hands back the spark-shell link in ~/.local/bin.
+
 ## v0.217.1
 
 - Installing a theme file saves the theme in your themes and leaves
