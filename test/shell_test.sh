@@ -10875,10 +10875,15 @@ sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null; _xm0=$(sed -n 's/^THEME=
 mcp theme "$(rq 1 tools/list)" "$(call 2 theme_install "$(jq -cn --arg p "$_xf" '{path: $p}')")"
 _xm1=$(ans 1 | jq -r '[.result.tools[].name] | index("theme_install") == null'); _xm2=$(ans 2 | jq -c '.error.message // .result.isError')
 _xm3=no; [ -d "$th_dir/shore" ] || _xm3=yes
-mcp_person theme "$(pinit spark-dialog)" "$(rq 1 tools/list)"; _xm4=$(ans 1 | jq -r '[.result.tools[].name] | index("theme_install") != null')
+mcp_person theme "$(rq 1 tools/list)"; _xm4=$(ans 1 | jq -r '[.result.tools[].name] | index("theme_install") != null')
 [ "$_xm1" = true ] && printf '%s' "$_xm2" | grep -q 'requires local human authorization' && [ "$_xm3" = yes ] && [ "$(sed -n 's/^THEME=//p' "$cfg")" = "$_xm0" ] && [ "$_xm4" = true ] \
     && ok "theme install FILE is a person's act: a model is not offered theme_install and its call is refused, nothing saved, the theme in use as it was; the dialog, a person's, is offered it" \
     || bad "theme install person" "$_xm1 | $_xm2 | $_xm3 | $_xm0 $(sed -n 's/^THEME=//p' "$cfg") | $_xm4"
+# the dialog's call, past its authorization, reaches the theme step's install: a good file says its receipt and is done
+sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null || :; _xd0=$(sed -n 's/^THEME=//p' "$cfg")
+_xd=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; panel_act theme install "$2"; echo "rc=$?"; rm -rf "$TMP"' sh "$REPO" "$_xf" 2>&1 </dev/null) || :
+case $_xd in 'saved the theme shore from shore.spark-theme in your themes'*rc=0) true ;; *) false ;; esac && [ -d "$th_dir/shore" ] && [ "$(sed -n 's/^THEME=//p' "$cfg")" = "$_xd0" ] \
+    && ok "the dialog's theme install of a good file: its receipt said and done, the theme saved and the one in use as it was" || bad "theme install dialog" "$_xd"
 sh "$SH" theme "$_xt" >/dev/null 2>&1; cp "$H/cfg.file" "$cfg"; rm -rf "$th_dir/shore" "${_xf%/*}"/shore*.spark-theme
 # hostile and broken files (v0.167): a stranger's theme, a damaged picture, the wrong kind of file. Each is refused in one
 # plain line with its name and the reason, and the theme stays as it was; what comes in or goes out carries no metadata
