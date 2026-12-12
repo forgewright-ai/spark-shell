@@ -12360,7 +12360,7 @@ for _gk in $(grep -oE '^(DIALOG|BAR|WINPAD|DISPLAY|HOME|PAD)_[A-Z_]+' "$REPO/con
     case $_gk in
         BAR_OVERFLOW|DIALOG_TALK) continue ;;   # the allow list: a narrow bar's order, and talk, which spark's voice gates
         BAR_GAUGES|BAR_HIDE|BAR_ORDER|BAR_PINS) [ "$_gmods" -gt 0 ] || continue; _gt='bar_module bar_move' ;;
-        BAR_SHOW) _gt=bar_view ;; HOME_SHOW) _gt=home_view ;; PAD_SHOW) _gt=pad_view ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom' ;; BAR_TEXT) _gt=bar_size ;;
+        BAR_SHOW) _gt=bar_view ;; HOME_SHOW) _gt=home_view ;; HOME_TEXT) _gt=home_size ;; PAD_SHOW) _gt=pad_view ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom' ;; BAR_TEXT) _gt=bar_size ;;
         BAR_TRAY) _gt=bar_tray ;; BAR_WORKSPACES) _gt=bar_workspaces ;; DIALOG_ANIMATION) _gt=animations ;;
         DIALOG_ATTACH) _gt=home_attach ;; DIALOG_ATTACH_TYPES) _gt=home_types ;; DIALOG_MODEL) _gt=home_model ;;
         DIALOG_SEMANTIC) _gt=home_semantic ;; DIALOG_SPACING) _gt=home_spacing ;; DISPLAY_IDLE) _gt=display_idle ;; DISPLAY_LOCK) _gt=display_lock ;;
