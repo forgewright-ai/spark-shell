@@ -1112,7 +1112,12 @@ class Desk:
         last, keyed = getattr(self, "last_key", None), ""
         left = self.left_key
         if left and time.time() - left[1] < seconds + 30:
-            keyed = "; keys: %s was typed while the bar showed the keys and its keyboard was on no bar surface (said above)" % left[0]
+            # and whether the keyboard came back in this wait, and how soon: the bar keeps the keys on through a leave
+            # (sway's configure leaves and enters at once), so a leave with no enter after it is the case to tell apart
+            t0 = self.kb_seen[0][0] if self.kb_seen else time.time()
+            keyed = ("; keys: %s was typed while the bar showed the keys and its keyboard was on no bar surface (said above), %.2f s"
+                     " before this wait's end; the keyboard's line as read to the end, newest last (s, held, on the bar, keys) %s"
+                     % (left[0], time.time() - left[1], [("%.2f" % (t - t0), k[0], k[1], k[3]) for t, k in self.kb_seen]))
         elif last and last[2] and time.time() - last[3] < seconds + 30:
             label, before, after, _ = last
             keyed = "; keys: %s counted, not acted on (keys %d to %d; keymaps %d to %d; on the bar %d; its keysym 0x%x, the keys on %d)" % (
