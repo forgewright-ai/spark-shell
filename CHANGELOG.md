@@ -1,6 +1,22 @@
 # Changelog
 
-## vnext
+## v0.215
+
+- A theme leaves the settings you made yourself: text labels, app icons,
+  app spacing, the dialog's animation and the text size stay as you set
+  them when you change themes. Their row in settings offers "the
+  theme's" to follow the theme again, and Ctrl+Z puts yours back. The
+  first theme change after this update keeps each of these that
+  differs from what your theme gave, and names them.
+
+## v0.214
+
+- A moving wallpaper whose frame fails to reach one screen draws it
+  again, where it used to freeze on that screen. After three failed
+  frames in a row, that screen shows the theme's still picture, and the
+  other screens play on.
+
+## v0.213
 
 - On the bar's settings page, a module's row has the action "its
   settings": F4, the actions or a right click open the page of that

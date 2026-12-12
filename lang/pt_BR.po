@@ -10487,3 +10487,33 @@ msgstr "configurações de %s, abertas"
 
 msgid "open the lit module's own settings"
 msgstr "abrir as configurações próprias do módulo destacado"
+
+msgid "labels takes on, off or theme"
+msgstr "labels aceita on, off ou theme"
+
+msgid "icons takes on, off or theme"
+msgstr "icons aceita on, off ou theme"
+
+msgid "spacing takes none, groups, rows or theme"
+msgstr "spacing aceita none, groups, rows ou theme"
+
+msgid "animation takes none, %s, next, back or theme"
+msgstr "animation recebe none, %s, next, back ou theme"
+
+msgid "%s: %s takes on, off or theme"
+msgstr "%s: %s aceita on, off ou theme"
+
+msgid "%s follows the theme already"
+msgstr "%s já segue o tema"
+
+msgid "%s follows the theme"
+msgstr "%s segue o tema"
+
+msgid "animation"
+msgstr "animação"
+
+msgid "kept as yours, the theme leaves them: %s"
+msgstr "ficam como seus, o tema não os muda: %s"
+
+msgid "the theme's"
+msgstr "do tema"

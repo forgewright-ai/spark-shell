@@ -18,7 +18,12 @@ struct Slot {
     asked: Option<Instant>,
     /// The renderer has a frame (or a new size) not drawn yet.
     pending: bool,
+    /// Frames in a row that did not reach the screen.
+    failed: u8,
 }
+
+/// Frames in a row that fail before a screen falls to its still picture (#a5-wallpaper-recover).
+const FAILS_TO_STILL: u8 = 3;
 
 pub struct Wallpaper {
     config: Config,
@@ -46,16 +51,19 @@ impl Wallpaper {
                     slot.asked = None;
                     let command = slot.playback.on(Event::FrameShown);
                     obey(command, slot, renderer);
-                    draw_if_due(slot, now, display, renderer);
+                    let failed = draw_if_due(slot, now, display, renderer);
+                    return self.fall_to_still(failed, display, renderer);
                 }
             }
             Input::RendererWoke => {
+                let mut failed = Ok(());
                 for slot in self.slots.iter_mut().filter(|s| s.screen.is_some()) {
                     if renderer.frame_ready(&slot.name) {
                         slot.pending = true;
                     }
-                    draw_if_due(slot, now, display, renderer);
+                    failed = failed.and(draw_if_due(slot, now, display, renderer));
                 }
+                return self.fall_to_still(failed, display, renderer);
             }
             Input::Tick => {
                 for slot in &mut self.slots {
@@ -95,6 +103,7 @@ impl Wallpaper {
             screen: None,
             asked: None,
             pending: false,
+            failed: 0,
         };
         self.slots.push(slot);
     }
@@ -134,8 +143,23 @@ impl Wallpaper {
             slot.pending = true;
         }
         slot.screen = Some(screen);
-        draw_if_due(slot, now, display, renderer);
-        Ok(())
+        let failed = draw_if_due(slot, now, display, renderer);
+        self.fall_to_still(failed, display, renderer)
+    }
+
+    /// A screen whose frames failed FAILS_TO_STILL times in a row: its loop stops and its surface goes, as a screen
+    /// that leaves does, so its still picture shows until the next theme or the screen is plugged in again; the
+    /// error, said once, names it and why. The other screens go on.
+    fn fall_to_still<D, R>(&mut self, failed: Result<(), (String, String)>, display: &mut D, renderer: &mut R) -> Result<(), String>
+    where
+        D: Display,
+        R: Renderer<D::Surface>,
+    {
+        let Err((name, why)) = failed else { return Ok(()) };
+        self.remove(&name, display, renderer);
+        Err(format!(
+            "{name}: {why}; {FAILS_TO_STILL} frames in a row did not reach it, so it shows its still picture"
+        ))
     }
 }
 
@@ -150,20 +174,34 @@ fn obey<S, R: Renderer<S>>(command: Option<Command>, slot: &Slot, renderer: &mut
 }
 
 /// Draws the screen when it has something new and the compositor showed
-/// the last drawing: a hidden screen is never drawn twice.
-fn draw_if_due<D, R>(slot: &mut Slot, now: Instant, display: &mut D, renderer: &mut R)
+/// the last drawing: a hidden screen is never drawn twice. A frame that
+/// fails stays pending, so the next wake draws it again; the error is the
+/// screen and why once FAILS_TO_STILL have failed in a row.
+fn draw_if_due<D, R>(slot: &mut Slot, now: Instant, display: &mut D, renderer: &mut R) -> Result<(), (String, String)>
 where
     D: Display,
     R: Renderer<D::Surface>,
 {
-    let Some(screen) = &slot.screen else { return };
+    let Some(screen) = &slot.screen else { return Ok(()) };
     if !slot.pending || slot.asked.is_some() {
-        return;
+        return Ok(());
     }
     display.request_frame(&slot.name);
-    renderer.render(screen);
-    slot.asked = Some(now);
-    slot.pending = false;
+    match renderer.render(screen) {
+        Ok(()) => {
+            slot.asked = Some(now);
+            slot.pending = false;
+            slot.failed = 0;
+            Ok(())
+        }
+        Err(why) => {
+            slot.failed += 1;
+            if slot.failed >= FAILS_TO_STILL {
+                return Err((slot.name.clone(), why));
+            }
+            Ok(())
+        }
+    }
 }
 
 #[cfg(test)]
@@ -179,6 +217,8 @@ mod tests {
     struct Fake {
         log: Rc<RefCell<Vec<String>>>,
         frames: Rc<RefCell<Vec<String>>>,
+        /// One entry a failed draw: a screen named here has its next render fail.
+        fails: Rc<RefCell<Vec<String>>>,
         refuse: bool,
     }
 
@@ -228,8 +268,16 @@ mod tests {
             frames.retain(|f| f != screen);
             had
         }
-        fn render(&mut self, screen: &Screen) {
+        fn render(&mut self, screen: &Screen) -> Result<(), String> {
             self.say(format!("render {} {}x{}", screen.name, screen.size.width, screen.size.height));
+            let mut fails = self.fails.borrow_mut();
+            match fails.iter().position(|f| f == &screen.name) {
+                Some(i) => {
+                    fails.remove(i);
+                    Err("the swap failed".into())
+                }
+                None => Ok(()),
+            }
         }
         fn pause(&mut self, screen: &str) {
             self.say(format!("pause {screen}"));
@@ -255,6 +303,7 @@ mod tests {
             let renderer = Fake {
                 log: display.log.clone(),
                 frames: display.frames.clone(),
+                fails: display.fails.clone(),
                 refuse: false,
             };
             let config = Config {
@@ -401,6 +450,75 @@ mod tests {
         w.renderer.has_frame("DP-3");
         w.send(Input::RendererWoke);
         assert_eq!(w.display.take(), Vec::<String>::new());
+    }
+
+    /// #a5-wallpaper-recover: a frame that did not reach its screen is drawn again at the next wake, and playing goes on.
+    #[test]
+    fn a_failed_frame_is_drawn_again_and_playing_goes_on() {
+        let mut w = World::playing();
+        w.renderer.fails.borrow_mut().push("DP-3".into());
+        w.renderer.has_frame("DP-3");
+        w.send(Input::RendererWoke);
+        assert_eq!(w.display.take(), vec!["ask DP-3", "render DP-3 1920x1080"], "drawn, and it failed");
+        w.send(Input::RendererWoke);
+        assert_eq!(
+            w.display.take(),
+            vec!["ask DP-3", "render DP-3 1920x1080"],
+            "still pending: drawn again, and it reached the screen"
+        );
+        w.send(Input::FrameShown("DP-3".into()));
+        assert_eq!(w.display.take(), Vec::<String>::new(), "nothing left to draw: the loop plays on");
+        w.renderer.has_frame("DP-3");
+        w.send(Input::RendererWoke);
+        assert_eq!(w.display.take(), vec!["ask DP-3", "render DP-3 1920x1080"]);
+    }
+
+    /// #a5-wallpaper-recover: three frames in a row that fail drop that screen to its still picture, said once with
+    /// its name and why; the other screen keeps playing.
+    #[test]
+    fn three_failed_frames_fall_to_the_still_picture_and_the_other_screen_plays() {
+        let mut w = World::playing();
+        w.send(Input::ScreenAdded("HDMI-A-1".into()));
+        w.send(World::ready("HDMI-A-1", 2560, 1440));
+        w.send(Input::FrameShown("HDMI-A-1".into()));
+        w.display.take();
+        w.renderer
+            .fails
+            .borrow_mut()
+            .extend(["DP-3".to_string(), "DP-3".to_string(), "DP-3".to_string()]);
+        w.renderer.has_frame("DP-3");
+        w.send(Input::RendererWoke);
+        w.send(Input::RendererWoke);
+        w.display.take();
+        let said = w.at(0, Input::RendererWoke).unwrap_err();
+        assert_eq!(said, "DP-3: the swap failed; 3 frames in a row did not reach it, so it shows its still picture");
+        assert_eq!(w.display.take(), vec!["ask DP-3", "render DP-3 1920x1080", "unload DP-3", "remove DP-3"]);
+        w.renderer.has_frame("HDMI-A-1");
+        w.send(Input::RendererWoke);
+        assert_eq!(
+            w.display.take(),
+            vec!["ask HDMI-A-1", "render HDMI-A-1 2560x1440"],
+            "the other screen plays on, and DP-3 is not tried again"
+        );
+    }
+
+    /// A frame that reaches the screen between failures starts the count again: only three in a row fall to the still.
+    #[test]
+    fn a_good_frame_between_failures_starts_the_count_again() {
+        let mut w = World::playing();
+        w.renderer.fails.borrow_mut().extend(["DP-3".to_string(), "DP-3".to_string()]);
+        w.renderer.has_frame("DP-3");
+        w.send(Input::RendererWoke);
+        w.send(Input::RendererWoke);
+        w.send(Input::RendererWoke);
+        w.send(Input::FrameShown("DP-3".into()));
+        w.renderer.fails.borrow_mut().extend(["DP-3".to_string(), "DP-3".to_string()]);
+        w.renderer.has_frame("DP-3");
+        w.send(Input::RendererWoke);
+        w.send(Input::RendererWoke);
+        w.send(Input::RendererWoke);
+        let log = w.display.take();
+        assert!(!log.iter().any(|l| l == "remove DP-3"), "two, one that reached it, two: still playing: {log:?}");
     }
 
     #[test]
