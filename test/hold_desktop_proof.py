@@ -170,7 +170,8 @@ def main():
             d.until(lambda: "started again" in said(), "the helper's end to be said", 15)
         except desk.NotRun:
             pass
-        row = [line for line in d.shell("check", seconds=120).stdout.splitlines() if line.split()[1:2] == ["hold"]]
+        # check ends 1 where another row of this desk fails (Void: no power rule in a container); the hold row is what is read
+        row = [line for line in d.sh("sh", str(REPO / "spark-shell"), "check", seconds=120).stdout.splitlines() if line.split()[1:2] == ["hold"]]
         ok(len(helpers) == 1 and "its helper ended and was started again, 1 times" in said() and len(row) == 1 and row[0].startswith("warn") and "started again" in row[0],
            "the helper killed while a hold stands: started again, and desktop hold and check's row (a warn) say it ended", (helpers, said(), row))
         w, _ = watcher()
