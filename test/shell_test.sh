@@ -1072,6 +1072,14 @@ for rc in linux/.bashrc macos/.zshrc; do
         && ok "rc files: $rc keeps the order (starship, sgr.sh, spark's hook, zoxide)" || bad "$rc order" "starship $l_st sgr $l_sgr hook $l_hook zoxide $l_zo"
     l_you=$(grep -n 'config/spark-shell/rc' "$REPO/template/$rc" | grep -v '^[0-9]*:#' | head -1 | cut -d: -f1)
     [ -n "$l_you" ] && [ "$l_you" -gt "$l_zo" ] && ok "rc files: $rc sources ~/.config/spark-shell/rc (yours) last" || bad "$rc yours" "line $l_you vs zoxide $l_zo"
+    # that line is the file's last word: with no rc of yours it must leave status 0, or the first prompt of every new shell shows a failure
+    _ry=$(sed -n "${l_you}p" "$REPO/template/$rc"); _rh=$(mktemp -d); _rs=bash; command -v bash >/dev/null 2>&1 || _rs=zsh
+    _r0=0; HOME=$_rh "$_rs" -c "$_ry" >/dev/null 2>&1 || _r0=$?
+    mkdir -p "$_rh/.config/spark-shell"; echo 'echo mine' > "$_rh/.config/spark-shell/rc"
+    _r1=$(HOME=$_rh "$_rs" -c "$_ry" 2>&1) || :
+    [ "$_r0" = 0 ] && [ "$_r1" = mine ] && [ "$(tail -n 1 "$REPO/template/$rc")" = "$_ry" ] \
+        && ok "rc files: $rc ends with status 0 when you have no rc of your own (the first prompt shows no failure), and runs yours when you have one" || bad "$rc last status" "no rc: $_r0, with one: $_r1"
+    rm -rf "$_rh"
 done
 for t in minimal full; do
     st_t=$REPO/template/.config/starship.toml.$t

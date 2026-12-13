@@ -1,10 +1,15 @@
 # Changelog
 
-## vnext
+## v0.219.7
 
 - The notifications' own steps reach a server started before an
   update, until the next login restarts it; a step that reaches no
   server says so.
+
+## v0.219.6
+
+- The first prompt of a new shell no longer shows a failure when you
+  have no ~/.config/spark-shell/rc of your own.
 
 ## v0.219.5
 
