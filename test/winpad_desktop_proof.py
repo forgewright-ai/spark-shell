@@ -1337,10 +1337,11 @@ def round_in(palette, binary, evidence):
                 if not n:
                     return None
                 r, d = n["rect"], n["deco_rect"]
-                if d["height"] <= 4:   # sway lays the band out a frame after "border normal" (0 px high before it, yellow on #261)
+                if d["height"] <= 4:   # sway lays the band out a frame after "border normal": 0 px high before it
                     return None
                 y, h = r["y"] - d["height"] + 2, d["height"] - 4
-                left, right = (r["x"] + 8, y, 100, h), (r["x"] + r["width"] - 68, y, 60, h)
+                # tile-or-float ends 12 px and three of the title's cells before the band's end: further in with a wider font
+                left, right = (r["x"] + 8, y, 100, h), (r["x"] + r["width"] - 160, y, 150, h)
                 try:
                     ls = [(left[0] + c[0] + c[1] // 2, y + h // 2) for c in glyphs(env, left) if c[1] <= 14][:3]
                     rs = [(right[0] + c[0] + c[1] // 2, y + h // 2) for c in glyphs(env, right) if c[1] <= 14][-1:]
@@ -1358,6 +1359,9 @@ def round_in(palette, binary, evidence):
                 return w
 
             subprocess.run(["swaymsg", "workspace", "8"], env=env, capture_output=True)
+            # the marks are markup in the title (the pad's title_format), which sway draws only with a pango font, as
+            # spark-shell's render sets one; this sway's config has none, so the step sets it
+            subprocess.run(["swaymsg", "font pango:monospace 11"], env=env, capture_output=True)
             for floating in (False, True):
                 kind = "floating" if floating else "tiled"
                 w = titled("MARKS", floating)
