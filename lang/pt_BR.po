@@ -10687,3 +10687,90 @@ msgstr "QUIET_BOOT=yes -- sem menu nem mensagens ao iniciar (sudo)"
 
 msgid "spark-shell off puts both back and sets them to no."
 msgstr "spark-shell off desfaz os dois e os define como no."
+
+msgid "%s takes a module's name: %s"
+msgstr "%s recebe o nome de um módulo: %s"
+
+msgid "the workspaces stay on the bar (spark-shell bar off --desktop hides the bar)"
+msgstr "as áreas de trabalho ficam na barra (spark-shell bar off --desktop oculta a barra)"
+
+msgid "%s is hidden (spark-shell bar show %s)"
+msgstr "%s está oculto (spark-shell bar show %s)"
+
+msgid "%s is not pinned: it has no gauge to take off"
+msgstr "%s não está fixado: não tem indicador para tirar"
+
+msgid "%s pinned already"
+msgstr "%s já está fixado"
+
+msgid "%s not pinned"
+msgstr "%s não está fixado"
+
+msgid "%s hidden already"
+msgstr "%s já está oculto"
+
+msgid "%s not hidden"
+msgstr "%s não está oculto"
+
+msgid "%s has its gauge already"
+msgstr "%s já tem seu indicador"
+
+msgid "%s has no gauge already"
+msgstr "%s já não tem indicador"
+
+msgid "pinned %s"
+msgstr "%s fixado"
+
+msgid "unpinned %s"
+msgstr "%s sem fixar"
+
+msgid "gauge on %s"
+msgstr "indicador em %s"
+
+msgid "gauge off %s"
+msgstr "sem indicador em %s"
+
+msgid "the shortcut is off the bar, not the device"
+msgstr "o atalho sai da barra, não o dispositivo"
+
+msgid "hidden %s"
+msgstr "%s oculto"
+
+msgid "the bar's order is the shipped one already"
+msgstr "a barra já está na ordem de fábrica"
+
+msgid "spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)"
+msgstr "spark-shell bar move NOME first, last, left, right, before NOME ou after NOME; um NOME é um módulo (%s) ou um grupo (%s)"
+
+msgid "%s is no module and no group of the bar: %s"
+msgstr "%s não é um módulo nem um grupo da barra: %s"
+
+msgid "%s stays at the bar's end"
+msgstr "%s fica no fim da barra"
+
+msgid "%s cannot stand %s itself"
+msgstr "%s não pode ficar %s de si mesmo"
+
+msgid "%s moves inside its group, %s (%s); the group moves as one: spark-shell bar move %s %s GROUP"
+msgstr "%s se move dentro do seu grupo, %s (%s); o grupo se move inteiro: spark-shell bar move %s %s GRUPO"
+
+msgid "%s is at the status's end already"
+msgstr "%s já está no fim do status"
+
+msgid "%s stands there already"
+msgstr "%s já está aí"
+
+msgid "%s refused: %s"
+msgstr "%s recusou: %s"
+
+msgid "pad place takes PLACE WIDTH SIDE [HEIGHT]: %s"
+msgstr "pad place recebe LUGAR LARGURA LADO [ALTURA]: %s"
+
+msgid "pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme"
+msgstr "pad recebe keys, toggle, place LUGAR LARGURA LADO [ALTURA], band on|off ou show icons|names|theme"
+
+msgid "spark-winpad is not installed -- spark-shell on desktop"
+msgstr "spark-winpad não está instalado -- spark-shell on desktop"
+
+msgid "workspace"
+msgstr "área de trabalho"

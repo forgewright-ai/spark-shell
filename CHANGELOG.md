@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- In Spanish and Portuguese, the bar's arrange steps (pin, hide, show,
+  move, gauge), the pad's and the window's refusals and the bar's
+  workspace names say their words in your language.
+
 ## v0.219.5
 
 - The README says how to go back to an earlier release: check out its
