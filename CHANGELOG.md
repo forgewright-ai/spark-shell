@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- An extract or a compress now always starts. Before, when the files
+  page read the job's row at the very moment the job began, the job
+  gave up without a word, and ten seconds later its row said it had
+  ended without finishing.
+
 ## v0.219.10
 
 - An update now restarts an older notifications server when nothing is
