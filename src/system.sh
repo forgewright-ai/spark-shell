@@ -64,9 +64,21 @@ system_running_state() {   # -> "3.1 of 15 GB in use": the memory the running pr
     _trn=0; for _trp in "$BAR_PROC"/[0-9]*; do [ ! -d "$_trp" ] || _trn=$((_trn + 1)); done; tln "$_trn" '%s process' '%s processes'; echo
 }
 system_mem_kb() { awk -v k="$1" '$1 == k ":" { print $2; exit }' "$BAR_PROC/meminfo" 2>/dev/null || :; }   # system_mem_kb MemTotal -> kB
-system_details_state() {   # -> "Void Linux, 16 GB memory"
-    _tsn=$(system_os NAME); _tsm=$(system_mem_kb MemTotal)
-    _tsg=''; [ -z "$_tsm" ] || _tsg=$(tl '%s GB memory' "$(awk -v k="$_tsm" 'BEGIN { printf "%d", k / 1048576 + 0.5 }')")
+system_vram_kb() {   # -> the graphics' own memory in kB, the largest a card says (amdgpu's mem_info_vram_total); nothing under 1 GB
+    _tvk=0
+    for _tvf in "$BAR_SYS"/class/drm/card[0-9]*/device/mem_info_vram_total; do
+        [ -r "$_tvf" ] || continue; read -r _tvb < "$_tvf" 2>/dev/null || continue
+        case $_tvb in ''|*[!0-9]*) continue ;; esac
+        _tvb=$((_tvb / 1024)); [ "$_tvb" -le "$_tvk" ] || _tvk=$_tvb
+    done
+    [ "$_tvk" -lt 1048576 ] || printf '%s\n' "$_tvk"
+}
+system_details_state() {   # -> "Void Linux, 16 GB memory", and what the graphics holds where a card says: the firmware's share of a
+    # machine's memory (an integrated GPU's) is not in MemTotal, so 128 GB with 32 for graphics read 94 (the owner's laptop)
+    _tsn=$(system_os NAME); _tsm=$(system_mem_kb MemTotal); _tsv=$(system_vram_kb)
+    _gb() { awk -v k="$1" 'BEGIN { printf "%d", k / 1048576 + 0.5 }'; }
+    _tsg=''; if [ -n "$_tsm" ] && [ -n "$_tsv" ]; then _tsg=$(tl '%s GB memory, %s GB for graphics' "$(_gb "$_tsm")" "$(_gb "$_tsv")")
+    elif [ -n "$_tsm" ]; then _tsg=$(tl '%s GB memory' "$(_gb "$_tsm")"); fi
     printf '%s\n' "${_tsn:-Linux}${_tsg:+, $_tsg}"
 }
 system_package_count() {   # -> how many packages the package manager has installed, or nothing
@@ -224,6 +236,7 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
     _tst=$(system_mem_kb MemTotal); _tsa=$(system_mem_kb MemAvailable); _tsm=''
     [ -z "$_tst" ] || _tsm="$(storage_kb "$_tst")${_tsa:+, $(tl '%s used' "$(storage_kb $((_tst - _tsa)))")}"
     _tsg=$(for _d in "$BAR_SYS"/class/drm/card[0-9]*; do [ -L "$_d/device/driver" ] && basename "$(readlink "$_d/device/driver")"; done 2>/dev/null | sort -u | paste -sd, - | sed 's/,/, /g')
+    _tsv=$(system_vram_kb); [ -z "$_tsv" ] || _tsg="${_tsg:+$_tsg, }$(tl '%s memory' "$(storage_kb "$_tsv")")"
     _tsb=''; for _b in "$BAR_SYS"/class/power_supply/BAT*; do
         [ -r "$_b/capacity" ] || continue; _tsb="$(cat "$_b/capacity")%"
         _tsf=$(cat "$_b/energy_full" 2>/dev/null || cat "$_b/charge_full" 2>/dev/null); _tsfd=$(cat "$_b/energy_full_design" 2>/dev/null || cat "$_b/charge_full_design" 2>/dev/null)

@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- The system page says what the graphics holds beside the memory:
+  "94 GB memory, 32 GB for graphics" where the firmware gives part of
+  a machine's memory to graphics, which the memory alone hid.
+
 ## v0.219.6
 
 - The first prompt of a new shell no longer shows a failure when you

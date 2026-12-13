@@ -10649,3 +10649,9 @@ msgstr "QUIET_BOOT=yes -- sin menú ni mensajes al arrancar (sudo)"
 
 msgid "spark-shell off puts both back and sets them to no."
 msgstr "spark-shell off deshace ambos y los pone en no."
+
+msgid "%s GB memory, %s GB for graphics"
+msgstr "%s GB de memoria, %s GB para gráficos"
+
+msgid "%s memory"
+msgstr "%s de memoria"

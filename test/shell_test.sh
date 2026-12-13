@@ -8442,6 +8442,14 @@ if [ "$(uname -s)" != Darwin ]; then
     # the memory guard's row closes the page, after a gap: its state, and the step to the other one
     [ "$(rows 4 | jq -c '.rows[-2:] | [.[0].id, (.[1] | .id, .text, .columns, .line, .tool)]')" = "$(jq -cn --arg s "$SEP" '["system:gap:1", "system:memory-guard", "memory guard", ["on"], "memory guard \($s) on", {name: "system_memory_guard", arguments: {state: "off"}, said: "turn off"}]')" ] \
         && ok "system running: the memory guard's row last, after a gap, on with the step that turns it off (v0.200)" || bad "system memory guard row" "$(rows 4 | jq -c '.rows[-2:]')"
+# the memory the system page says, and what the graphics holds where a card says it (the owner's laptop: 128 GB, 32 of it
+# to graphics, read "94 GB memory"); nothing said for a card under 1 GB
+_vd=$H/vram; rm -rf "$_vd"; mkdir -p "$_vd/sys/class/drm/card0/device" "$_vd/proc"; printf 'MemTotal:       98566144 kB\nMemAvailable:   60000000 kB\n' > "$_vd/proc/meminfo"
+vsay() { SPARK_SHELL_SYS=$_vd/sys SPARK_SHELL_PROC=$_vd/proc SPARK_OS_RELEASE=/nonexistent sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; system_details_state' sh "$REPO"; }
+_v0=$(vsay); echo 34359738368 > "$_vd/sys/class/drm/card0/device/mem_info_vram_total"; _v1=$(vsay)
+echo 536870912 > "$_vd/sys/class/drm/card0/device/mem_info_vram_total"; _v2=$(vsay); rm -rf "${_vd:?}"
+[ "$_v0" = 'Linux, 94 GB memory' ] && [ "$_v1" = 'Linux, 94 GB memory, 32 GB for graphics' ] && [ "$_v2" = 'Linux, 94 GB memory' ] \
+    && ok "system details: the memory, and the graphics' own where a card says it (32 of 128 GB read as 94 before); a card under 1 GB says nothing" || bad "system details memory" "$_v0 | $_v1 | $_v2"
     _mgf=$(sh "$SH" panel system memory-guard off 2>&1) || :; _mgk=$(grep '^MEMORY_GUARD=' "$HOME/.config/spark-shell/config" || :)
     _mgt=$(SPARK_SHELL_PROC=$MG/proc SPARK_SHELL_GUARD=$MG/bin/spark-guard sh "$SH" panel system memory-guard on 2>&1) || :
     st=0; _mgb=$(sh "$SH" panel system memory-guard maybe 2>&1) || st=$?
