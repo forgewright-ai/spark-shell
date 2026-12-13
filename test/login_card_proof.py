@@ -158,8 +158,9 @@ def main():
                     "export HEX_BG=101418 HEX_FG=d0d4d8 HEX_ACCENT=7aa2f7 HEX_MUTED=6b7280 HEX_ANSI_1=f7768e HEX_ANSI_2=9ece6a\n"
                     "export PANEL_BG=101418 PANEL_HI=1f2933 PANEL_MUTED=6b7280\n"
                     "export GREETD_SOCK='%s'\n"
-                    "exec '%s' login --window --signed-in '%s' --last '%s' --font 'DejaVu Sans Mono 12' --desktop on --restart true --shutdown true 2>>'%s'\n"
-                    % (sock, dialog, mark, last, log))
+                    "'%s' login --window --signed-in '%s' --last '%s' --font 'DejaVu Sans Mono 12' --desktop on --restart true --shutdown true 2>>'%s'\n"
+                    "echo \"the card ended with status $?\" >> '%s'\n"
+                    % (sock, dialog, mark, last, log, log))
     card.chmod(0o755)
     d = desk.Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1920, 1080, "normal"),), config=(("WALLPAPER", "none"),))
 
@@ -184,6 +185,17 @@ def main():
         except desk.NotRun:
             print("  the card's own words (%s):\n%s" % (log, log.read_text() if log.exists() else "none: it was never started"), flush=True)
             print("  the windows: %r" % [(w.get("app_id"), w.get("name")) for w in d.windows()], flush=True)
+            cards = []
+            for proc in Path("/proc").glob("[0-9]*"):
+                try:
+                    words = (proc / "cmdline").read_bytes().split(b"\0")
+                except OSError:
+                    continue
+                if len(words) > 1 and words[0].endswith(b"spark-dialog") and words[1] == b"login":
+                    cards.append(int(proc.name))
+            print("  the card's processes: %r" % cards, flush=True)
+            swaylog = d.out / "sway.log"
+            print("  sway's last words:\n%s" % ("\n".join(swaylog.read_text(errors="replace").splitlines()[-25:]) if swaylog.exists() else "none"), flush=True)
             raise
         time.sleep(1)
         d.sh("grim", str(out / "card.png"))
