@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- The desktop's first terminal is a terminal like any other. Closing
+  it, or typing exit in it, closes it and no longer logs you out.
+  Super+Shift+e and the power page log out, and both ask first. It
+  takes effect at your next login.
+
 ## v0.219.14
 
 - In Spanish and Portuguese, the bar's arrange steps (pin, hide, show,
