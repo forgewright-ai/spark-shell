@@ -620,6 +620,14 @@ pub fn run(pidfile: &str) -> Result<(), String> {
     let handle = event_loop.handle();
     let mut app = App::new(&globals, &queue.handle(), lib)?;
     queue.roundtrip(&mut app).map_err(|e| format!("the compositor: {e}"))?;
+    // a seat there at the start is bound and never announced (sctk calls new_seat for later ones), and a seat that
+    // says no capability gives no new_capability: sway 1.9 with a virtual keyboard alone, Ubuntu 24.04's (red on #236).
+    // A virtual keyboard needs no capability: it goes on the first seat there is
+    if app.keys.is_none() {
+        if let Some(seat) = app.seats.seats().next() {
+            app.keys_on(&seat);
+        }
+    }
     if app.keys.is_none() {
         app.free();
         return Err("the compositor has no seat to type on".into());

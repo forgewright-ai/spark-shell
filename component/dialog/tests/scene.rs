@@ -1656,16 +1656,34 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     // home is a target after the way back, whose box comes first (#a5-touch-home): clicked on its own word
     let home = word(&s, "home");
     assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Home));
-    assert_eq!(s.hit(80.0, 78.0), Some(&Target::Crumb(folder_uri("/data/me"))), "files: your home");
-    assert_eq!(s.hit(150.0, 78.0), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
-    assert_eq!(s.hit(230.0, 78.0), None, "research is where you are");
-    // K1: back, view and actions; open once a row is lit
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::View, HintKey::Actions]);
+    // each level clicked on its own word: the way back before them moves them, by the face's own widths
+    let crumbs: Vec<(String, f64)> = words(&s)
+        .into_iter()
+        .filter(|w| w.3 == Size::Small && w.2 == home.1 && w.0 != " / " && !w.0.contains("items"))
+        .map(|w| (w.0, w.1))
+        .collect();
+    let at = |k: usize| s.hit(crumbs[k].1 + 3.0, 78.0);
+    assert_eq!(crumbs.len(), 4, "home, your home, documents, research: {crumbs:?}");
+    assert_eq!(at(1), Some(&Target::Crumb(folder_uri("/data/me"))), "files: your home");
+    assert_eq!(at(2), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
+    assert_eq!(at(3), None, "research is where you are");
+    // K1: the path line's way back (#a5-touch-home), then back, view and actions; open once a row is lit
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Escape, HintKey::View, HintKey::Actions]);
     assert_eq!(s.hit(300.0, 141.0 + 10.0), Some(&Target::Pick(1)));
     a.down();
     a.down();
     let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions]);
+    assert_eq!(
+        keys(&s),
+        [
+            HintKey::Escape,
+            HintKey::Escape,
+            HintKey::Enter,
+            HintKey::Select,
+            HintKey::View,
+            HintKey::Actions
+        ]
+    );
     // the lit row's bar from the window's edge to its other edge, its name bold with the line under it
     assert!(fills(&s, LIT).contains(&(0.0, 141.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
     assert!(word(&s, "figures").3, "the lit name is bold");
