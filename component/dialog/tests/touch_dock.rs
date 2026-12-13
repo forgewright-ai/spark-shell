@@ -136,6 +136,10 @@ fn below_home_the_path_line_starts_with_a_way_back_and_every_tap_there_is_9_mm()
         "a tap on the arrow is Esc"
     );
     let tall = |t: &Target| s.hits.iter().filter(|h| &h.target == t).all(|h| h.h >= TAP);
+    // as wide as high, a thumb's (purple's line 93), and drawn at the text's own size
+    let esc = s.hits.iter().find(|h| h.target == Target::Key(HintKey::Escape) && h.y < 120.0).unwrap();
+    assert!(esc.w >= TAP, "the way back's box is {} wide", esc.w);
+    assert_eq!(arrow.2, spark_dialog::draw::Size::Main);
     assert!(
         tall(&Target::Key(HintKey::Escape)) && tall(&Target::Home),
         "9 mm at least: {:?}",

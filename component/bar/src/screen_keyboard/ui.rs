@@ -288,7 +288,9 @@ impl App {
                 }
                 let (ink, bold) = match cap.look {
                     Look::Char => (k.fg, false),
-                    Look::Word => (k.muted, false),
+                    // a word on a key (esc, tab, space) in the text's own ink, as a letter: muted it could not be read
+                    // on the key's fill under a dark theme (purple's line 93); the small second legends keep the muted
+                    Look::Word => (k.fg, false),
                     Look::Action | Look::On => (k.accent, true),
                 };
                 c.glyph(cap.x, cap.y, cap.w, cap.h, cap.label, ink, bold, false, 0.0);

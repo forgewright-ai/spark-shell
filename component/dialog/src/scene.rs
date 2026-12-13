@@ -1239,8 +1239,10 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     let tap_top = (base - m.sup / 2.0 - m.px(TAP) / 2.0).round();
     // the way back first, on any page below home: a tap is Esc, as a finger has no key for it
     if app.can_go_back() && app.view != View::Home {
-        let w = pen.text(x, base, "\u{2190}", Size::Small, t.accent, false);
-        pen.hit(x - m.px(8.0), tap_top, w + m.px(16.0), m.px(TAP), Target::Key(HintKey::Escape));
+        // at the text's own size, to read as a way back; its box a thumb's, as wide as it is high (purple's line 93)
+        let w = pen.text(x, base, "\u{2190}", Size::Main, t.accent, false);
+        let bw = m.px(TAP).max(w + m.px(16.0));
+        pen.hit(x + w / 2.0 - bw / 2.0, tap_top, bw, m.px(TAP), Target::Key(HintKey::Escape));
         x += w + m.px(12.0);
     }
     let last = names.len() - 1;

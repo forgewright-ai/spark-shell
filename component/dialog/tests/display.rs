@@ -611,8 +611,8 @@ fn a_screens_page_is_its_settings_on_one_column() {
         .collect();
     assert_eq!(
         names,
-        ["\u{2190}", "home", "display", "T24i-30", "resolution"],
-        "the way back first (#a5-touch-home)"
+        ["home", "display", "T24i-30", "resolution"],
+        "the way back stands before them at the text's size (#a5-touch-home)"
     );
     let at = word(&s, "display");
     assert_eq!(s.hit(at.0 + 3.0, at.1 + 5.0), Some(&Target::BackBy(2)));

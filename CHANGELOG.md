@@ -10,6 +10,9 @@
   are a thumb's size.
 - The on-screen keyboard shows at once: Super+k and the bar's button
   could show nothing until something else moved.
+- The on-screen keyboard's word keys (esc, tab, shift, space) are
+  drawn in the text's ink, as letters are: under a dark theme they
+  could not be read.
 - A page slow to start at login is waited for once more, and a page
   that stops says so on its own page, not on another.
 - The calculator rounds a product of two long numbers instead of
