@@ -13620,7 +13620,8 @@ else
     # program's name with a sign in it is shown with ? in its place; a helper that is not running is said under it;
     # with no service, or one whose pid is another program now, nothing holds
     if [ -r /proc/self/comm ]; then
-        _hr=$(tmpd); chmod 700 "$_hr"; cp "$(command -v sleep)" "$_hr/spark-hold"; "$_hr/spark-hold" 60 & _hp=$!
+        _hr=$(tmpd); chmod 700 "$_hr"; printf '#!/bin/sh\nwhile :; do sleep 1; done\n' > "$_hr/spark-hold"; chmod +x "$_hr/spark-hold"; "$_hr/spark-hold" & _hp=$!   # a script run by its own name: the kernel names the process after it
+        _i=0; while [ "$_i" -lt 30 ] && [ "$(cat "/proc/$_hp/comm" 2>/dev/null)" != spark-hold ]; do sleep 0.1; _i=$((_i + 1)); done
         _hs=$(date -d '2026-01-02 14:02' +%s)
         hsaid() { XDG_RUNTIME_DIR=$_hr sh "$SH" desktop hold 2>&1; }
         _h0=$(hsaid)

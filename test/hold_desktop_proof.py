@@ -14,6 +14,7 @@ No real lock is started here and no account's password is asked: the timer's com
 
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
@@ -51,6 +52,11 @@ def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="hold-evidence."))
     out.mkdir(parents=True, exist_ok=True)
     d = desk.Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1280, 720, "normal"),), config=(("WALLPAPER", "none"),))
+    # the service's helper is the installed dialog, as spark-shell on desktop leaves it
+    own = d.home / ".local/share/spark-shell/spark-dialog"
+    own.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(dialog, own)
+    own.chmod(0o755)
     fired, state = out / "fired", None
     running = []
 
@@ -84,7 +90,13 @@ def main():
     try:
         d.start()
         state = d.run / "spark-shell-hold.state"
-        d.until(state.exists, "the hold's service, started by sway at login", 20)
+        try:
+            d.until(state.exists, "the hold's service, started by sway at login", 20)
+        except desk.NotRun:
+            log = d.run / "spark-shell-hold.log"
+            print("  the service's own words: %s" % (log.read_text() if log.exists() else "none: it was never started"), flush=True)
+            print("  spark-shell desktop hold start says: %r" % (d.sh("sh", str(REPO / "spark-shell"), "desktop", "hold", "start", seconds=30).stderr[-300:],), flush=True)
+            raise
         ok(said() == "nothing holds the screen", "sway starts the service at login, and nothing holds the screen", said())
 
         w, _ = watcher()
