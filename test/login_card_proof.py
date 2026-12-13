@@ -179,7 +179,12 @@ def main():
     try:
         d.start()
         d.sway("exec %s" % card)
-        d.until(lambda: any(w.get("focused") for w in window()), "the login card's window with the keys", 30)
+        try:
+            d.until(lambda: any(w.get("focused") for w in window()), "the login card's window with the keys", 30)
+        except desk.NotRun:
+            print("  the card's own words (%s):\n%s" % (log, log.read_text() if log.exists() else "none: it was never started"), flush=True)
+            print("  the windows: %r" % [(w.get("app_id"), w.get("name")) for w in d.windows()], flush=True)
+            raise
         time.sleep(1)
         d.sh("grim", str(out / "card.png"))
         ok(len(window()) == 1 and not mark.exists(), "the card draws in a window of its own (spark-login), nobody signed in", (window(), mark.exists()))
