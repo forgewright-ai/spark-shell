@@ -145,16 +145,22 @@ notes_act() {   # notes_act new|open|add|find [ARG]
         *) echo "$(tl '%s is not something notes does' "$1")"; return 1 ;;
     esac
 }
-note_create() (   # TITLE SLUG -- publish a complete new file without replacing any existing name
+note_create() (   # TITLE SLUG -- publish a complete new file without replacing any existing name; in NOTES_CATEGORY when set (#a5-notes)
     mkdir_private "$NOTES_DIR" || exit 1
+    _ncd=$NOTES_DIR
+    if [ -n "${NOTES_CATEGORY:-}" ]; then   # a category: a plain name, never a link, made when new
+        note_part_ok "$NOTES_CATEGORY" || exit 1
+        _ncd=$NOTES_DIR/$NOTES_CATEGORY; [ ! -L "$_ncd" ] || exit 1
+        [ -d "$_ncd" ] || mkdir_private "$_ncd" || exit 1
+    fi
     umask 077
-    _nct=$(mktemp "$NOTES_DIR/.new.XXXXXX") || exit 1
+    _nct=$(mktemp "$_ncd/.new.XXXXXX") || exit 1
     trap 'rm -f "$_nct"' EXIT
     printf '# %s\n' "$1" > "$_nct" || exit 1
-    _ncf=$NOTES_DIR/$2.md; _ncn=2
+    _ncf=$_ncd/$2.md; _ncn=2
     while ! ln "$_nct" "$_ncf" 2>/dev/null; do
         [ -e "$_ncf" ] || [ -L "$_ncf" ] || exit 1
-        _ncf=$NOTES_DIR/$2-$_ncn.md; _ncn=$((_ncn + 1))
+        _ncf=$_ncd/$2-$_ncn.md; _ncn=$((_ncn + 1))
     done
     printf '%s\n' "$_ncf"
 )

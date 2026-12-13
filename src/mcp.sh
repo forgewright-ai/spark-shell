@@ -606,6 +606,11 @@ provide_call_value() {   # provide_call_value ID -- _v the value, _plain the arg
     PANEL_PASS=''; [ -z "$_tq" ] || PANEL_PASS=$(printf '%s' "$_args" | jq -r --arg q "$_tq" '.[$q] // ""')   # a password: never a file, never a line out
     case $_name in
         wifi_hidden) _v=$_plain ;;
+        notes_new|notes_add)   # a category, read from the call itself, never from the text (#a5-notes)
+            NOTES_CATEGORY=$(printf '%s' "$_args" | jq -r '.category // ""'); export NOTES_CATEGORY
+            [ -z "$NOTES_CATEGORY" ] || note_part_ok "$NOTES_CATEGORY" || { provide_refuse "$1" "notes: $NOTES_CATEGORY is no plain folder name: no slash, no dot first, 60 letters at most"; return 1; }
+            _nca=$(notes_category_clash "$NOTES_CATEGORY") || { provide_refuse "$1" "notes: $_nca is a category already: a name may not differ only by case"; return 1; }
+            [ "$_name" = notes_new ] && _v='' || _v=$(printf '%s' "$_args" | jq -r '.text // ""') ;;
         notes_open) _resolved=$(note_file "$_v") || { provide_refuse "$1" 'select one note by its filename; that name is missing or ambiguous'; return 1; }; _v=$(note_id_of "$_resolved") ;;
         reminders_done|reminders_snooze|reminders_delete) _resolved=$(rem_find "$_v") || { provide_refuse "$1" 'select one reminder by its UID; that name is missing or ambiguous'; return 1; }; _v=$(printf '%s' "$_resolved" | cut -f2) ;;
         window_focus|window_close) win_label > "$TMP/win.labels"; WIN_LABELS_READ=1   # read once for check, name and step

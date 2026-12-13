@@ -283,9 +283,9 @@ tool_spec_window() {   # the window tools
 }
 tool_spec_notes() {   # the notes tools
     case $1 in
-        notes_new)         _ts=notes _ta=new _th='' _tt='notes new' _td='Open a blank note in the editor for the person to write. No supplied text is saved.' ;;
+        notes_new)         _ts=notes _ta=new _te='category?:name' _th='' _tt='notes new' _td='Open a blank note in the editor for the person to write. No supplied text is saved. category puts it in a category, a new one made.' ;;
         notes_open)        _ts=notes _ta=open _tp=name _tk=string _th=o _tt='notes open NAME' _td='Only open a note in the editor; this does not append or save supplied text. To append text, use notes_append. Use the filename from the row; duplicate titles are not identities.' ;;
-        notes_add)         _ts=notes _ta=add _tp=text _tk=string _th=f _tt='notes add TEXT' _td='Create a new note: text is the literal heading, never an invented filename or filename prefix. The result gives the actual filename. To add a body or append to an existing note, use notes_append with that filename and separate text. The legacy NAME: TEXT syntax still appends when NAME already exists.' ;;
+        notes_add)         _ts=notes _ta=add _tp=text _tk=string _te='category?:name' _th=f _tt='notes add TEXT' _td='Create a new note: text is the literal heading, never an invented filename or filename prefix. The result gives the actual filename. To add a body or append to an existing note, use notes_append with that filename and separate text. The legacy NAME: TEXT syntax still appends when NAME already exists.' ;;
         notes_append)      _ts=notes _ta=append _tp=name _tk=string _th=f _tt='notes append NAME' _td='Append text verbatim as a bullet, preserving spaces and line breaks. name is an exact existing filename from a row or result, never a guessed title.' ;;
         notes_find)        _ts=notes _ta=find _tp=words _tk=string _th=rf _tt='notes find WORDS' _td='Which notes say these words, and the line that does.' ;;
         notes_rename)      _ts=notes _ta=rename _tp=name _tk=string _th='' _tt='notes rename NAME' _td='Give a note a new title, its first line. name is its exact filename from the row; to is the new title. Undo puts the old title back.' ;;

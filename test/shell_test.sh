@@ -7980,6 +7980,14 @@ ans 3 | jq -e '.error != null or .result.isError == true' >/dev/null && [ ! -e "
 [ -f "$_nrd/trip.md" ] || _nm="$_nm [trip gone]"
 [ -z "$_nm" ] && ok "notes move (#a5-notes): into a new category, made; undo back out, the emptied category gone; over a note of that name and a case-only clash refused with their lines; a path refused" || bad "notes move" "$_nm"
 rm -rf "${_nrd:?}/trip.md" "${_nrd:?}/Travel" "${_nrd:?}/home"; unset SPARK_SHELL_NO_GIO
+# a new note in a category (#a5-notes): made there, the category made when new; a category that is no plain name refused
+_na=''
+mcp notes "$(call 1 notes_add '{"text":"Packing list","category":"trips"}')" "$(call 2 notes_add '{"text":"Bad one","category":"../out"}')" "$(call 3 notes_add '{"text":"Loose one"}')"
+[ -f "$_nrd/trips/packing-list.md" ] && [ "$(sed -n 1p "$_nrd/trips/packing-list.md")" = '# Packing list' ] || _na="$_na [made: $(ans 1 | head -c 300)]"
+ans 2 | jq -e '.error != null or .result.isError == true' >/dev/null && [ ! -e "$H/out" ] && [ ! -e "$_nrd/bad-one.md" ] || _na="$_na [bad: $(ans 2 | head -c 300)]"
+[ -f "$_nrd/loose-one.md" ] || _na="$_na [loose: $(ans 3 | head -c 300)]"
+[ -z "$_na" ] && ok "notes add with a category (#a5-notes): made in it, the category made new; ../out refused, nothing made; with none, loose as before" || bad "notes add category" "$_na"
+rm -rf "${_nrd:?}/trips" "${_nrd:?}/loose-one.md"
 printf '#!/bin/sh\ncase "$1" in +%%s) echo 1234567890 ;; *) exec %s "$@" ;; esac\n' "$(command -v date)" > "$H/.local/bin/date"
 chmod +x "$H/.local/bin/date"
 mcp reminders "$(call 1 reminders_add '{"words":"2099-01-01 10:00 AX result fixture"}')" "$(call 2 reminders_add '{"words":"2099-01-02 10:00 AX second fixture"}')"
