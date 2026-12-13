@@ -1334,11 +1334,18 @@ def round_in(palette, binary, evidence):
 
             def marks(pid):   # the band's marks as the screen shows them: close, minimize and fill; tile-or-float
                 n = node(pid)
+                if not n:
+                    return None
                 r, d = n["rect"], n["deco_rect"]
+                if d["height"] <= 4:   # sway lays the band out a frame after "border normal" (0 px high before it, yellow on #261)
+                    return None
                 y, h = r["y"] - d["height"] + 2, d["height"] - 4
                 left, right = (r["x"] + 8, y, 100, h), (r["x"] + r["width"] - 68, y, 60, h)
-                ls = [(left[0] + c[0] + c[1] // 2, y + h // 2) for c in glyphs(env, left) if c[1] <= 14][:3]
-                rs = [(right[0] + c[0] + c[1] // 2, y + h // 2) for c in glyphs(env, right) if c[1] <= 14][-1:]
+                try:
+                    ls = [(left[0] + c[0] + c[1] // 2, y + h // 2) for c in glyphs(env, left) if c[1] <= 14][:3]
+                    rs = [(right[0] + c[0] + c[1] // 2, y + h // 2) for c in glyphs(env, right) if c[1] <= 14][-1:]
+                except subprocess.CalledProcessError:   # a box grim cannot read: not drawn yet
+                    return None
                 return ls + rs if len(ls) == 3 and len(rs) == 1 else None
 
             def titled(name, floating=False):
