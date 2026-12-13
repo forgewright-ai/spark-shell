@@ -2557,7 +2557,8 @@ impl App {
                 if !rows.is_empty() {
                     rows.push(Item::Blank);
                 }
-                if let Some(g) = r.group.as_ref().filter(|_| !choice) {
+                // a group led by its own heading row (a category of notes, #a5-notes) keeps its gap and draws no words above it
+                if let Some(g) = r.group.as_ref().filter(|_| !choice && r.sign != "heading") {
                     rows.push(Item::Heading(g.clone()));
                 }
                 group = r.group.clone();

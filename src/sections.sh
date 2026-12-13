@@ -443,13 +443,13 @@ panel_rows_notes() {   # a new note, the newest five and a more row; full, all o
         # renames it (#a5-notes, purple's line 62: no heading above it, the name once)
         if [ "${2:-}" = full ] && [ -z "${NOTES_WORDS:-}" ] && [ -n "$_c" ] && [ "$_c" != "$_npc" ]; then
             _ncn=$(awk -F '\t' -v c="$_c" '$1 == c { print $2 }' "$TMP/notes.counts")
-            printf -- '-\t%s\tcategory-color %s\t|%s|\n' "$_c" "$_c" "$(tln "${_ncn:-0}" '%s note' '%s notes')"
+            printf -- '-\t%s\tcategory-color %s\t%s|%s|\n' "$_c" "$_c" "$_c" "$(tln "${_ncn:-0}" '%s note' '%s notes')"
         fi
         _npc=$_c
         _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 5 ]; then continue; fi
         grep -q '[^[:space:]]' "$_f" 2>/dev/null || _nm=$(tl 'empty note')   # nothing written: its file's stamp is no title
         _ntg=${_ntg#|}; [ -z "$_ntg" ] || _nm="$_nm  $_ntg"   # its tags after its title: typing #word finds them in the row's line
-        printf -- '-\t%s\topen %s\t|%s|\n' "$_nm" "$(note_id_of "$_f")" "$(read_once "when.$_e" note_when "$_e")"   # its day once a read; its category's row above it, no heading
+        printf -- '-\t%s\topen %s\t%s|%s|\n' "$_nm" "$(note_id_of "$_f")" "$_c" "$(read_once "when.$_e" note_when "$_e")"   # its day once a read; its group its category's, led by that category's own row (purple's line 63: the gap, no heading words)
     done < "$TMP/notes.lt"
     [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(tl '%s more' $((_n - 5)))"
 }

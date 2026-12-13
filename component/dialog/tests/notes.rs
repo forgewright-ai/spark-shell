@@ -34,7 +34,7 @@ fn note(id: &str, text: &str, group: Option<&str>) -> Value {
 }
 
 fn category(name: &str) -> Value {
-    json!({"id": format!("notes:category-color {name}"), "sign": "blank", "text": name, "group": name, "columns": [], "children": null,
+    json!({"id": format!("notes:category-color {name}"), "sign": "heading", "text": name, "group": name, "columns": [], "children": null,
         "tool": {"name": "notes_category_color", "arguments": {"name": name}},
         "more": [{"name": "notes_category_rename", "arguments": {"name": name}, "ask": ["to"], "said": "rename"}]})
 }
@@ -170,4 +170,24 @@ fn enter_on_a_category_steps_its_color_and_the_key_bar_says_so() {
         c.iter().any(|v| v["name"] == "notes_category_color" && v["arguments"]["name"] == "zoo"),
         "the lit category, zoo: {c:?}"
     );
+}
+
+#[test]
+fn a_category_leads_its_group_with_a_gap_and_no_heading_words() {
+    let (app, _rx, _calls) = started();
+    let items = app.items();
+    assert!(
+        !items.iter().any(|it| matches!(it, Item::Heading(_))),
+        "no heading words over a category: {items:?}"
+    );
+    let at = |text: &str| {
+        items
+            .iter()
+            .position(|it| matches!(it, Item::Row(p, r) if app.providers[*p].rows.rows[*r].text == text))
+            .unwrap()
+    };
+    for name in ["art", "zoo"] {
+        let k = at(name);
+        assert!(k > 0 && matches!(items[k - 1], Item::Blank), "a gap above {name}: {items:?}");
+    }
 }

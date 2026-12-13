@@ -1711,6 +1711,7 @@ fn of_row(r: &crate::model::Row) -> K {
         "dot" => "dot",
         "ring" => "ring",
         "check" => "check",
+        "heading" => "heading", // a row that heads its group: its name in the accent, no glyph (#a5-notes)
         "cross" => "cross",
         _ => "",
     };
@@ -2482,7 +2483,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 if let Some(icon) = icon {
                     nx += pen.row_icon(icon, x, mid, m.px(24.0), m.px(12.0), on);
                 }
-                if !sign.is_empty() {
+                if !sign.is_empty() && *sign != "heading" {
                     let (glyph, color) = match *sign {
                         "dot" => (app.glyphs.dot, t.accent),
                         "ring" => (app.glyphs.ring, t.ink),
@@ -2556,7 +2557,14 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 let wx = (area.left + column).max(nx);
                 let room = if words.is_empty() { e - nx } else { (wx - m.px(16.0) - nx).max(6.0 * m.cw) };
                 let name = pen.fit(name, Size::Main, room);
-                let w = pen.text(nx, base, &name, Size::Main, if *muted { t.muted } else { t.ink }, on);
+                let ink = if *sign == "heading" {
+                    t.accent
+                } else if *muted {
+                    t.muted
+                } else {
+                    t.ink
+                };
+                let w = pen.text(nx, base, &name, Size::Main, ink, on);
                 if !words.is_empty() {
                     let wx = wx.max(nx + w + m.px(16.0));
                     let words = pen.fit(words, Size::Small, e - wx);

@@ -8008,9 +8008,10 @@ printf '# Feed\nthe #cats and #dogs\nsee page#anchor\n' > "$_nrd/zoo/feed.md"; p
 touch -t 202601010101 "$_nrd/art/paint.md"; touch -t 202601020101 "$_nrd/art/ink.md"; touch -t 202601030101 "$_nrd/zoo/feed.md"; touch -t 202601040101 "$_nrd/one.md"
 mcp notes "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')"
 _nrj=$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | select(.tool.name? == "notes_open" or .tool.name? == "notes_category_color") | select(.tool.arguments.name | test("^(one|art|zoo)")) | [.text, (.group // ""), (.columns[0] // "")]]')
-[ "$_nrj" = '[["Loose one","","Jan 4"],["art","","2 notes"],["Ink  #cats","","Jan 2"],["Paint","","Jan 1"],["zoo","","1 note"],["Feed  #cats #dogs","","Jan 3"]]' ] || _nr="$_nr [page: $_nrj]"
+[ "$_nrj" = '[["Loose one","","Jan 4"],["art","art","2 notes"],["Ink  #cats","art","Jan 2"],["Paint","art","Jan 1"],["zoo","zoo","1 note"],["Feed  #cats #dogs","zoo","Jan 3"]]' ] \
+    && [ "$(ans 1 | jq -r '.result.contents[0].text' | jq -r '[.rows[] | select(.tool.name? == "notes_category_color") | .sign] | unique | join(",")')" = heading ] || _nr="$_nr [page: $_nrj]"
 _nrh=$(sh "$SH" panel notes --list 2>&1 | grep -c 'Feed\|Ink\|Paint\|Loose one' || :); [ "$_nrh" = 4 ] || _nr="$_nr [home: $_nrh $(sh "$SH" panel notes --list 2>&1 | head -8 | tr '\n' '|')]"
-[ -z "$_nr" ] && ok "notes page (#a5-notes): no category first, then each category by name, its own row leading its notes with its count and no heading above it, the newest first inside it; tags after the title, a page#anchor no tag; Home the newest from any category" || bad "notes page" "$_nr"
+[ -z "$_nr" ] && ok "notes page (#a5-notes): no category first, then each category by name, its own row leading its group with its count, signed a heading (no heading words above it, the group's gap kept), the newest first inside it; tags after the title, a page#anchor no tag; Home the newest from any category" || bad "notes page" "$_nr"
 rm -rf "${_nrd:?}/zoo" "${_nrd:?}/art" "${_nrd:?}/one.md"
 # move (#a5-notes): into a new category, made; out of one, the emptied category gone; never over a note of that name; a name
 # that differs from a category only by case refused; undo moves it back
