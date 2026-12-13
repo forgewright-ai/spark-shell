@@ -5809,7 +5809,7 @@ spark-shell changes how this machine works:
 
   packages     sway swaybg foot foot-terminfo ttf-dejavu curl openssh swaylock
                grim slurp wl-clipboard wl-mirror brightnessctl ddcutil librsvg
-               poppler otf-monaspace libnotify udisks2 gvfs-smb gvfs-nfs
+               poppler otf-monaspace libnotify udisks2 polkit gvfs-smb gvfs-nfs
                xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk
                gsettings-desktop-schemas bluez bluez-utils python-dbus
                python-gobject xorg-xwayland xorg-xrandr mpv mpv-mpris playerctl

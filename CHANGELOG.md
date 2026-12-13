@@ -7,6 +7,9 @@
   arranged them.
 - When the firewall check stops a package install, the packages row
   says so; it said the package manager could not install them.
+- On Arch, Fedora and openSUSE Tumbleweed, spark-shell on desktop
+  installs polkit: the firewall and network pages need it, and a
+  minimal install may lack it.
 
 - On Void and openSUSE Tumbleweed, when the package manager says the
   system must be upgraded before a package can go in, spark-shell on
