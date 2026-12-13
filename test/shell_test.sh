@@ -9725,9 +9725,9 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-# ten of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
+# eleven of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
 # notify-update (an update with the session running)
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 12 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 13 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'
@@ -13616,6 +13616,29 @@ else
     SPARK_SHELL_NO_CHIME=1 WAYLAND_DISPLAY=wayland-1 sh "$SH" bar due >/dev/null 2>&1 || :
     for _i in $(seq 1 50); do [ -s "$HOME/home.asked" ] && break; sleep .1; done
     [ "$(cat "$HOME/home.asked" 2>/dev/null)" = reminders ] && ok "a click on a reminder's notification: its sender hears the action and opens home at the reminders" || bad "reminder click" "$(cat "$HOME/home.asked" "$nlog" 2>&1)"
+    # the screen's hold, said: who holds is read from the service's state file, a line a program with the time it began; a
+    # program's name with a sign in it is shown with ? in its place; a helper that is not running is said under it;
+    # with no service, or one whose pid is another program now, nothing holds
+    if [ -r /proc/self/comm ]; then
+        _hr=$(tmpd); chmod 700 "$_hr"; cp "$(command -v sleep)" "$_hr/spark-hold"; "$_hr/spark-hold" 60 & _hp=$!
+        _hs=$(date -d '2026-01-02 14:02' +%s)
+        hsaid() { XDG_RUNTIME_DIR=$_hr sh "$SH" desktop hold 2>&1; }
+        _h0=$(hsaid)
+        printf '{"pid": %s, "holds": [{"program": "firefox", "since": %s}, {"program": "m;pv", "since": %s}], "helper": "up", "ended": 0}\n' "$_hp" "$_hs" "$((_hs + 60))" > "$_hr/spark-shell-hold.state"
+        _h1=$(hsaid)
+        printf '{"pid": %s, "holds": [{"program": "firefox", "since": %s}], "helper": "down", "ended": 2}\n' "$_hp" "$_hs" > "$_hr/spark-shell-hold.state"
+        _h2=$(hsaid)
+        printf '{"pid": %s, "holds": [], "helper": "none", "ended": 0}\n' "$_hp" > "$_hr/spark-shell-hold.state"
+        _h3=$(hsaid)
+        printf '{"pid": %s, "holds": [{"program": "firefox", "since": %s}], "helper": "up", "ended": 0}\n' "$$" "$_hs" > "$_hr/spark-shell-hold.state"
+        _h4=$(hsaid)
+        kill "$_hp" 2>/dev/null || :; wait "$_hp" 2>/dev/null || :
+        [ "$_h0" = 'nothing holds the screen' ] && [ "$_h1" = "the screen is held by firefox since 14:02
+the screen is held by m?pv since 14:03" ] && [ "$_h2" = "the screen is held by firefox since 14:02
+its helper is not running, so the idle screen and the lock come up as usual" ] && [ "$_h3" = 'nothing holds the screen' ] && [ "$_h4" = 'nothing holds the screen' ] \
+            && ok "desktop hold: who holds the screen, a line a program with the time it began, a sign in a name shown as ?; a helper that is not running said under it; no service, no hold, or a state file whose pid is another program: nothing holds" \
+            || bad "desktop hold said" "$_h0 | $_h1 | $_h2 | $_h3 | $_h4"
+    fi
     rm -f "$H/.local/bin/python3" "$HOME/notify.click" "$HOME/home.asked"
     rm -f "$HOME/calendar/vet.ics"
     # the drives: what lsblk and df say, a stand-in udisksctl

@@ -21,6 +21,8 @@ pub mod goto;
 pub mod grid;
 pub mod help;
 pub mod helper;
+#[cfg(target_os = "linux")]
+pub mod hold;
 pub mod icons;
 #[cfg(target_os = "linux")]
 pub mod idle;

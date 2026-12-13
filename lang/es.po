@@ -10675,3 +10675,21 @@ msgstr "QUIET_BOOT=yes -- sin menú ni mensajes al arrancar (sudo)"
 
 msgid "spark-shell off puts both back and sets them to no."
 msgstr "spark-shell off deshace ambos y los pone en no."
+
+msgid "nothing holds the screen"
+msgstr "nada retiene la pantalla"
+
+msgid "the screen is held by %s since %s"
+msgstr "%s retiene la pantalla desde las %s"
+
+msgid "its helper is not running, so the idle screen and the lock come up as usual"
+msgstr "su ayudante no está en marcha, así que la pantalla de reposo y el bloqueo aparecen como siempre"
+
+msgid "its helper ended and was started again, %s times"
+msgstr "su ayudante terminó y se inició de nuevo, %s veces"
+
+msgid "not on macOS, which holds its own screen"
+msgstr "no en macOS, que retiene su propia pantalla"
+
+msgid "hold takes start or stop, or nothing to say who holds the screen"
+msgstr "hold admite start o stop, o nada para decir quién retiene la pantalla"

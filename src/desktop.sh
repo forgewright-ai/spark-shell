@@ -78,6 +78,7 @@ cmd_desktop() {
         pad) shift; layout_pad "$@"; return ;;
         capture) shift; layout_capture "$@"; return ;;
         notifications) shift; layout_notifications "$@"; return ;;
+        hold) shift; layout_hold "$@"; return ;;
         clipboard) shift; cmd_clipboard "$@"; return ;;
         media) shift; layout_media "$@"; return ;;
         storage) shift; layout_storage "$@"; return ;;

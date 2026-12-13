@@ -350,6 +350,11 @@ exec @REPO@/spark-shell desktop power sleep-watch
 # a program notifies and none runs (~/.local/share/dbus-1/services).
 exec @REPO@/spark-shell desktop notifications start
 
+# The screen's hold: a program that plays a video asks the session's screen saver name to hold
+# the idle screen and the lock, and lets go when it stops. Started here at login; the session bus
+# starts it too when a program asks and none runs (~/.local/share/dbus-1/services).
+exec @REPO@/spark-shell desktop hold start
+
 # The clipboard's history, when settings > home turned it on: its watcher, started again if it ends.
 exec @REPO@/spark-shell desktop clipboard start
 

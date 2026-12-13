@@ -772,6 +772,7 @@ fn main() {
     #[cfg(target_os = "linux")]
     match std::env::args().nth(1).as_deref() {
         Some("idle") => spark_dialog::idle::main(),
+        Some("hold") => spark_dialog::hold::main(),
         Some("lock") => spark_dialog::lock::main(),
         Some("pam") => spark_dialog::lock::worker(),
         Some("clip") => spark_dialog::clip::main(),

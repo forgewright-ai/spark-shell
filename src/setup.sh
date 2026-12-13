@@ -310,6 +310,7 @@ cmd_off() {   # cmd_off [desktop|login]
         memory_off
         media_off
         notify_off
+        hold_off
         clipboard_off
         machine_off
         echo "packages stay installed -- the package manager removes them if you want"
@@ -344,6 +345,7 @@ cmd_off() {   # cmd_off [desktop|login]
     [ "$OS" = Darwin ] || memory_off
     [ "$OS" = Darwin ] || media_off
     [ "$OS" = Darwin ] || notify_off
+    [ "$OS" = Darwin ] || hold_off
     [ "$OS" = Darwin ] || clipboard_off
     machine_off
     pm_detect
@@ -398,6 +400,7 @@ off_would() {   # off_would [desktop|login]
     [ "$OS" = Darwin ] || memory_off
     [ "$OS" = Darwin ] || media_off
     [ "$OS" = Darwin ] || notify_off
+    [ "$OS" = Darwin ] || hold_off
     [ "$OS" = Darwin ] || clipboard_off
     ! machine_there || row would machine "remove what the desktop told spark's prompt line ($(files_home "$(machine_dir)"))"
     if [ "${1:-}" = desktop ]; then
@@ -562,6 +565,7 @@ cmd_check_lines() {   # the checks, a row each; false when one fails
     check_dialog
     check_semantic
     check_voice
+    check_hold
     check_apps
     check_bar
     check_top
