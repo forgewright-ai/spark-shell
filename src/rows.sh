@@ -621,7 +621,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 columns: ((.[5] // "") | split("|") | .[1:2] | map(select(. != ""))),
                 children: (if .[0] == ($s + ":more") then $u else null end), group: ((.[5] // "") | split("|") | .[0] | if . == "" or . == null then null else . end)}
                 + ((.[5] // "") | split("|") | .[2] // "" | if . == "" then {} else {date: .} end)
-                + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true} else {} end)   # a time stands at the end of its row (v0.169)
+                + (if ($s == "notes" and (.[3] == "notes_open" or .[3] == "notes_category_color")) or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true} else {} end)   # a time stands at the end of its row (v0.169)
                 + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no "))) or ($s == "wifi" and (.[0] | test(":row:(why|looking)$")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
                 + (if $s == "scanners" and .[3] == "scanners_photo" then {more: [{name: "scanners_photo", arguments: ((.[4] | fromjson) + {format: "png"}), said: "scan as PNG"}]} else {} end)   # the PNG of a photo is a step; Enter keeps the JPEG
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
@@ -779,7 +779,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then
                 [. + {tool: (.tool + {said: "edit"}), more:(.more + [{name:"notes_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}, {name:"notes_trash", arguments:{name:.tool.arguments.name}, said:"trash", key:"F8"},
                     {name:"notes_move", arguments:{name:.tool.arguments.name}, said:"move", key:"F6", children:("spark-shell://notes/rows/move/" + (.tool.arguments.name | @base64 | gsub("=";"") | gsub("[+]";"-") | gsub("/";"_")))}])}   # append leaves the row: edit, its Enter, takes its place (#a5-notes); the model still appends; move opens its list of categories
-                  + (if .group != null and $notecolors[.group] != null then {swatch: $notecolors[.group]} else {} end)]
+                  + ((.tool.arguments.name | if test("/") then split("/")[0] else null end) as $c | if $c != null and $notecolors[$c] != null then {swatch: $notecolors[$c]} else {} end)]
               elif $s == "notes" and (.tool.name // "") == "notes_category_color" then   # the row of a category: its color beside it, Enter steps the color, F2 renames it
                 [. + {tool: (.tool + {said: "color"}), more:(.more + [{name:"notes_category_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}])}
                   + (if $notecolors[.tool.arguments.name] != null then {swatch: $notecolors[.tool.arguments.name]} else {} end)]

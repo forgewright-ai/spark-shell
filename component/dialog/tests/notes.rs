@@ -159,6 +159,7 @@ fn enter_on_a_category_steps_its_color_and_the_key_bar_says_so() {
     let (mut app, rx, calls) = started();
     lit_on(&mut app, "zoo");
     assert!(hint_words(&app).contains("Color Enter"), "the key bar names the color: {}", hint_words(&app));
+    assert!(!hint_words(&app).contains("View F3"), "a category has nothing for F3: {}", hint_words(&app));
     app.enter();
     assert!(
         pump(&mut app, &rx, |_| calls.lock().unwrap().iter().any(|v| v["name"] == "notes_category_color")),

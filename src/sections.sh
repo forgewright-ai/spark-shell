@@ -436,15 +436,20 @@ panel_rows_notes() {   # a new note, the newest five and a more row; full, all o
     # (#a5-notes); Home's short form stays the newest five from any category
     if [ "${2:-}" = full ] && [ -s "$TMP/notes.l" ]; then awk -F '\t' '{ print ($4 == "" ? "0" : "1" tolower($4)) "\t" NR "\t" $0 }' "$TMP/notes.l" | sort -t "$TAB" -k1,1 -k2,2n | cut -f3- > "$TMP/notes.g" && mv "$TMP/notes.g" "$TMP/notes.l"; fi
     _npc=''; notes_with_tags "$TMP/notes.l" > "$TMP/notes.lt"
+    [ "${2:-}" != full ] || awk -F '\t' '$4 != "" { n[$4]++ } END { for (c in n) print c "\t" n[c] }' "$TMP/notes.l" > "$TMP/notes.counts"
     while IFS="$TAB" read -r _e _nm _f _ntg _c; do
         [ -z "${NOTES_WORDS:-}" ] || note_says "$_f" "$NOTES_WORDS" || continue   # a search from Home: the notes that say every word
-        # a category's own row first under its heading: Enter steps its color, F2 renames it (#a5-notes)
-        if [ "${2:-}" = full ] && [ -z "${NOTES_WORDS:-}" ] && [ -n "$_c" ] && [ "$_c" != "$_npc" ]; then printf -- '-\t%s\tcategory-color %s\t%s||\n' "$_c" "$_c" "$_c"; fi
+        # a category's own row leads its notes, as their heading: its color, its name and its count; Enter steps its color, F2
+        # renames it (#a5-notes, purple's line 62: no heading above it, the name once)
+        if [ "${2:-}" = full ] && [ -z "${NOTES_WORDS:-}" ] && [ -n "$_c" ] && [ "$_c" != "$_npc" ]; then
+            _ncn=$(awk -F '\t' -v c="$_c" '$1 == c { print $2 }' "$TMP/notes.counts")
+            printf -- '-\t%s\tcategory-color %s\t|%s|\n' "$_c" "$_c" "$(tln "${_ncn:-0}" '%s note' '%s notes')"
+        fi
         _npc=$_c
         _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 5 ]; then continue; fi
         grep -q '[^[:space:]]' "$_f" 2>/dev/null || _nm=$(tl 'empty note')   # nothing written: its file's stamp is no title
         _ntg=${_ntg#|}; [ -z "$_ntg" ] || _nm="$_nm  $_ntg"   # its tags after its title: typing #word finds them in the row's line
-        printf -- '-\t%s\topen %s\t%s|%s|\n' "$_nm" "$(note_id_of "$_f")" "$_c" "$(read_once "when.$_e" note_when "$_e")"   # its category the row's group; its day once a read
+        printf -- '-\t%s\topen %s\t|%s|\n' "$_nm" "$(note_id_of "$_f")" "$(read_once "when.$_e" note_when "$_e")"   # its day once a read; its category's row above it, no heading
     done < "$TMP/notes.lt"
     [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(tl '%s more' $((_n - 5)))"
 }

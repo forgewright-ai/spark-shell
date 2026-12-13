@@ -9238,7 +9238,10 @@ impl App {
                     add(&mut v, "Open", "Enter");
                 }
                 // the function keys in their order, each with its one word (v0.169): view, new, actions
-                if rows.iter().any(|r| r.page.is_some()) {
+                // on the notes page, F3 where the lit row has a page to show: a note, never a category (#a5-notes)
+                let notes_page = matches!(&self.view, View::Section(p) if self.providers[*p].label == "notes");
+                let lit_unseen = notes_page && self.in_list && self.lit_row().is_some_and(|(_, r)| r.page.is_none());
+                if rows.iter().any(|r| r.page.is_some()) && !lit_unseen {
                     add(&mut v, if crate::appearance::gallery(&self.view) { "Wallpaper" } else { "View" }, "F3");
                 }
                 let new = self.cfg.keys.label(HintKey::New).to_string();
