@@ -2,9 +2,9 @@
 
 ## vnext
 
-- The system page says what the graphics holds beside the memory:
-  "94 GB memory, 32 GB for graphics" where the firmware gives part of
-  a machine's memory to graphics, which the memory alone hid.
+- The system page says the machine's memory and what the firmware
+  sets aside for its GPU: "128 GB memory, 32 GB of it set aside for
+  the GPU", where it said 94 GB.
 
 ## v0.219.6
 

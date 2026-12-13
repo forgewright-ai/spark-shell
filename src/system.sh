@@ -73,11 +73,49 @@ system_vram_kb() {   # -> the graphics' own memory in kB, the largest a card say
     done
     [ "$_tvk" -lt 1048576 ] || printf '%s\n' "$_tvk"
 }
-system_details_state() {   # -> "Void Linux, 16 GB memory", and what the graphics holds where a card says: the firmware's share of a
-    # machine's memory (an integrated GPU's) is not in MemTotal, so 128 GB with 32 for graphics read 94 (the owner's laptop)
-    _tsn=$(system_os NAME); _tsm=$(system_mem_kb MemTotal); _tsv=$(system_vram_kb)
+system_blocks_kb() {   # -> the memory the kernel manages, in kB: its memory blocks present and online times their size; nothing where it does not say
+    _tbs=$(cat "$BAR_SYS/devices/system/memory/block_size_bytes" 2>/dev/null) || return 0
+    case $_tbs in ''|*[!0-9a-fA-F]*) return 0 ;; esac
+    _tbn=0
+    for _tbd in "$BAR_SYS"/devices/system/memory/memory[0-9]*; do
+        [ -d "$_tbd" ] || continue
+        [ ! -r "$_tbd/online" ] || [ "$(cat "$_tbd/online" 2>/dev/null)" = 1 ] || continue
+        _tbn=$((_tbn + 1))
+    done
+    [ "$_tbn" -gt 0 ] || return 0
+    printf '%s\n' "$(( _tbn * (0x$_tbs / 1024) ))"
+}
+system_memmap_kb() {   # TYPE -> the firmware's memory map in kB: the sum of its regions of TYPE, or the largest with "largest TYPE"; nothing where it cannot be read
+    _tml=''; [ "$1" != largest ] || { _tml=1; shift; }
+    _tmt=0; _tmr=''
+    for _tmd in "$BAR_SYS"/firmware/memmap/[0-9]*; do
+        [ -r "$_tmd/type" ] || continue; _tmr=1
+        [ "$(cat "$_tmd/type" 2>/dev/null)" = "$1" ] || continue
+        _tms=$(cat "$_tmd/start" 2>/dev/null); _tme=$(cat "$_tmd/end" 2>/dev/null)
+        case $_tms$_tme in 0x*0x*) ;; *) continue ;; esac
+        _tmk=$(( (_tme - _tms + 1) / 1024 ))
+        if [ -n "$_tml" ]; then [ "$_tmk" -le "$_tmt" ] || _tmt=$_tmk; else _tmt=$((_tmt + _tmk)); fi
+    done
+    [ -z "$_tmr" ] || printf '%s\n' "$_tmt"
+}
+system_set_aside() {   # VRAM_KB [BLOCKS_KB] -> 0 when the graphics' memory is a share the firmware set aside of the machine's, by
+    # two checks that must agree (purple's line 102): the firmware's map holds a reserved region at least that large, and
+    # what the kernel manages with it fits in what the map lists. A card of its own, or a map not read: no
+    _tsr=$(system_memmap_kb largest Reserved); [ -n "$_tsr" ] && [ "$_tsr" -ge "$1" ] || return 1
+    [ -n "${2:-}" ] || return 0
+    _tsa=$(( $(system_memmap_kb 'System RAM') + $(system_memmap_kb Reserved) ))
+    [ $(( $2 + $1 )) -le "$_tsa" ]
+}
+system_details_state() {   # -> "Void Linux, 16 GB memory"; where the firmware sets a share of the machine's memory aside for an
+    # integrated GPU, the machine's total first and the share after (the owner's laptop: "128 GB memory, 32 GB of it set
+    # aside for the GPU", where MemTotal read 94): the kernel's memory blocks and the share, or "about" where the blocks
+    # cannot be read. A card with memory of its own leaves the row as it was
+    _tsn=$(system_os NAME); _tsm=$(system_mem_kb MemTotal); _tsv=$(system_vram_kb); _tsk=$(system_blocks_kb)
     _gb() { awk -v k="$1" 'BEGIN { printf "%d", k / 1048576 + 0.5 }'; }
-    _tsg=''; if [ -n "$_tsm" ] && [ -n "$_tsv" ]; then _tsg=$(tl '%s GB memory, %s GB for graphics' "$(_gb "$_tsm")" "$(_gb "$_tsv")")
+    _tsg=''
+    if [ -n "$_tsm" ] && [ -n "$_tsv" ] && system_set_aside "$_tsv" "$_tsk"; then
+        if [ -n "$_tsk" ]; then _tsg=$(tl '%s GB memory, %s GB of it set aside for the GPU' "$(_gb $((_tsk + _tsv)))" "$(_gb "$_tsv")")
+        else _tsg=$(tl 'about %s GB memory, %s GB of it set aside for the GPU' "$(_gb $((_tsm + _tsv)))" "$(_gb "$_tsv")"); fi
     elif [ -n "$_tsm" ]; then _tsg=$(tl '%s GB memory' "$(_gb "$_tsm")"); fi
     printf '%s\n' "${_tsn:-Linux}${_tsg:+, $_tsg}"
 }

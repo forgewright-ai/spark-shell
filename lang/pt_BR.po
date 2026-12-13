@@ -10688,8 +10688,12 @@ msgstr "QUIET_BOOT=yes -- sem menu nem mensagens ao iniciar (sudo)"
 msgid "spark-shell off puts both back and sets them to no."
 msgstr "spark-shell off desfaz os dois e os define como no."
 
-msgid "%s GB memory, %s GB for graphics"
-msgstr "%s GB de memória, %s GB para gráficos"
 
 msgid "%s memory"
 msgstr "%s de memória"
+
+msgid "%s GB memory, %s GB of it set aside for the GPU"
+msgstr "%s GB de memória, %s GB reservados para a GPU"
+
+msgid "about %s GB memory, %s GB of it set aside for the GPU"
+msgstr "cerca de %s GB de memória, %s GB reservados para a GPU"

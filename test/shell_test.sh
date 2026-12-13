@@ -8442,14 +8442,24 @@ if [ "$(uname -s)" != Darwin ]; then
     # the memory guard's row closes the page, after a gap: its state, and the step to the other one
     [ "$(rows 4 | jq -c '.rows[-2:] | [.[0].id, (.[1] | .id, .text, .columns, .line, .tool)]')" = "$(jq -cn --arg s "$SEP" '["system:gap:1", "system:memory-guard", "memory guard", ["on"], "memory guard \($s) on", {name: "system_memory_guard", arguments: {state: "off"}, said: "turn off"}]')" ] \
         && ok "system running: the memory guard's row last, after a gap, on with the step that turns it off (v0.200)" || bad "system memory guard row" "$(rows 4 | jq -c '.rows[-2:]')"
-# the memory the system page says, and what the graphics holds where a card says it (the owner's laptop: 128 GB, 32 of it
-# to graphics, read "94 GB memory"); nothing said for a card under 1 GB
-_vd=$H/vram; rm -rf "$_vd"; mkdir -p "$_vd/sys/class/drm/card0/device" "$_vd/proc"; printf 'MemTotal:       98566144 kB\nMemAvailable:   60000000 kB\n' > "$_vd/proc/meminfo"
+# the memory the system page says (purple's line 102, the owner's words): where the firmware sets a share of the machine's
+# memory aside for an integrated GPU, the machine's total (the kernel's memory blocks and the share) and the share; "about"
+# where the blocks cannot be read; a card with memory of its own, or no card, as it was
+_vd=$H/vram; rm -rf "$_vd"
+vfix() {   # vfix BLOCKS(of 2048 MiB, 0 for none) VRAM_GIB RESERVED_GIB
+    rm -rf "$_vd"; mkdir -p "$_vd/sys/class/drm/card0/device" "$_vd/sys/firmware/memmap/0" "$_vd/sys/firmware/memmap/1" "$_vd/proc"
+    printf 'MemTotal:       98466144 kB\nMemAvailable:   60000000 kB\n' > "$_vd/proc/meminfo"
+    [ "$2" = 0 ] || echo $(( $2 * 1073741824 )) > "$_vd/sys/class/drm/card0/device/mem_info_vram_total"
+    printf 'System RAM\n' > "$_vd/sys/firmware/memmap/0/type"; printf '0x0\n' > "$_vd/sys/firmware/memmap/0/start"; printf '0x%x\n' $(( 96 * 1073741824 + 268435456 - 1 )) > "$_vd/sys/firmware/memmap/0/end"
+    printf 'Reserved\n' > "$_vd/sys/firmware/memmap/1/type"; printf '0x%x\n' $(( 100 * 1073741824 )) > "$_vd/sys/firmware/memmap/1/start"; printf '0x%x\n' $(( 100 * 1073741824 + $3 * 1073741824 + 536870912 - 1 )) > "$_vd/sys/firmware/memmap/1/end"
+    if [ "$1" != 0 ]; then mkdir -p "$_vd/sys/devices/system/memory"; printf '80000000\n' > "$_vd/sys/devices/system/memory/block_size_bytes"
+        _vb=0; while [ "$_vb" -lt "$1" ]; do mkdir -p "$_vd/sys/devices/system/memory/memory$_vb"; echo 1 > "$_vd/sys/devices/system/memory/memory$_vb/online"; _vb=$((_vb + 1)); done; fi
+}
 vsay() { SPARK_SHELL_SYS=$_vd/sys SPARK_SHELL_PROC=$_vd/proc SPARK_OS_RELEASE=/nonexistent sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; system_details_state' sh "$REPO"; }
-_v0=$(vsay); echo 34359738368 > "$_vd/sys/class/drm/card0/device/mem_info_vram_total"; _v1=$(vsay)
-echo 536870912 > "$_vd/sys/class/drm/card0/device/mem_info_vram_total"; _v2=$(vsay); rm -rf "${_vd:?}"
-[ "$_v0" = 'Linux, 94 GB memory' ] && [ "$_v1" = 'Linux, 94 GB memory, 32 GB for graphics' ] && [ "$_v2" = 'Linux, 94 GB memory' ] \
-    && ok "system details: the memory, and the graphics' own where a card says it (32 of 128 GB read as 94 before); a card under 1 GB says nothing" || bad "system details memory" "$_v0 | $_v1 | $_v2"
+vfix 48 32 32; _v1=$(vsay); vfix 0 32 32; _v2=$(vsay); vfix 48 24 0; _v3=$(vsay); vfix 48 0 0; _v4=$(vsay); rm -rf "${_vd:?}"
+[ "$_v1" = 'Linux, 128 GB memory, 32 GB of it set aside for the GPU' ] && [ "$_v2" = 'Linux, about 126 GB memory, 32 GB of it set aside for the GPU' ] \
+    && [ "$_v3" = 'Linux, 94 GB memory' ] && [ "$_v4" = 'Linux, 94 GB memory' ] \
+    && ok "system details: an integrated GPU's share is said after the machine's total (the kernel's blocks and the share: 128 where MemTotal read 94), about where the blocks cannot be read; a card with memory of its own, or none, as it was" || bad "system details memory" "$_v1 | $_v2 | $_v3 | $_v4"
     _mgf=$(sh "$SH" panel system memory-guard off 2>&1) || :; _mgk=$(grep '^MEMORY_GUARD=' "$HOME/.config/spark-shell/config" || :)
     _mgt=$(SPARK_SHELL_PROC=$MG/proc SPARK_SHELL_GUARD=$MG/bin/spark-guard sh "$SH" panel system memory-guard on 2>&1) || :
     st=0; _mgb=$(sh "$SH" panel system memory-guard maybe 2>&1) || st=$?
