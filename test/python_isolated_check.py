@@ -6,8 +6,8 @@ and does not put the script's folder or the current one first on it. So a file d
 PYTHONPATH cannot run inside spark-shell's own code, which handles Wi-Fi keys, VPN profiles and root steps.
 
 Three things are checked:
-  1. every start of Python in spark-shell and src/*.sh carries -I (a lib/*.py script, an inline -c, a script on stdin),
-     whatever names the interpreter (python3, or a variable that holds one);
+  1. every start of Python in spark-shell and src/*.sh carries -I, whatever names the interpreter (python3, or a
+     variable that holds one) and whatever names the script (a path, a variable, a name built from one, -c, stdin);
   2. every lib/*.py the shell starts loads under -I from another folder, with a trap on PYTHONPATH and one in a
      scratch user site: its neighbors in lib/ are found, and neither trap runs;
   3. no lib/*.py can be run by its own path, which would skip -I: none is executable, and the shell names none as a
@@ -23,6 +23,9 @@ import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START = re.compile(r"(?<![A-Za-z0-9_./-])(?:python3|\"\$[A-Za-z_]*python[A-Za-z_]*\")((?: -[A-Za-z]+)*) (\"?\$REPO/lib/([a-z_]+)\.py|-c\b|- )")
+# any start at all, for the -I rule: the interpreter, its flags, then a word that begins a script's name or an option (a
+# quote, a $, a < or a -). "python3 is not installed" in a row's words is followed by a letter, and is no start
+ANY_START = re.compile(r"(?<![A-Za-z0-9_./-])(?:python3|\"\$[A-Za-z_]*python[A-Za-z_]*\")((?: -[A-Za-z]+)*) (?=[\"'$<-])")
 BY_PATH = re.compile(r"(?:^|[;&|(]|\bexec|\$\()\s*\"?\$REPO/lib/[a-z_]+\.py")   # a lib script as a command word
 LOAD = ("import importlib.util, sys\n"
         "spec = importlib.util.spec_from_file_location('started', sys.argv[1])\n"
@@ -31,8 +34,35 @@ LOAD = ("import importlib.util, sys\n"
 TRAP = "import os\nopen(os.environ['TRAP_MARK'], 'a').write('%s\\n')\n"
 
 
+def unisolated(line):
+    """-> how many starts of Python on LINE lack -I, and how many starts it holds"""
+    found = [match.group(1).split() for match in ANY_START.finditer(line)]
+    return sum(1 for flags in found if "-I" not in flags), len(found)
+
+
+def rule():
+    """-> (problems, count) of the -I rule over the shell: every start, by any name"""
+    problems, count = [], 0
+    for path in [os.path.join(REPO, "spark-shell")] + sorted(glob.glob(os.path.join(REPO, "src", "*.sh"))):
+        for number, line in enumerate(open(path, encoding="utf-8"), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            bare, here = unisolated(line)
+            count += here
+            if bare:
+                problems.append("%s:%d starts python3 without -I" % (os.path.relpath(path, REPO), number))
+    return problems, count
+
+
+def rule_holds():
+    """-> whether the rule sees what it must: a start by a variable, by a built name, by a path, inline; and no start in a row's words"""
+    flagged = ['python3 "$VAULT_PY" x', 'python3 -B "$REPO/lib/motion_$1.py"', "python3 -c 'import dbus'", 'exec "$_tick_python" -S "$REPO/lib/mcp_input.py"', 'python3 - <<EOF']
+    passed = ['python3 -I "$VAULT_PY" x', 'python3 -B -I "$REPO/lib/a.py"', 'row todo x "python3 is not installed"', 'command -v python3 >/dev/null']
+    return all(unisolated(line)[0] == 1 for line in flagged) and all(unisolated(line)[0] == 0 for line in passed)
+
+
 def starts():
-    """-> (file, line number, flags, script name or '') for each start of Python in the shell"""
+    """-> (file, line number, flags, script name or '') for each start of a named lib script, for the load test"""
     found = []
     for path in [os.path.join(REPO, "spark-shell")] + sorted(glob.glob(os.path.join(REPO, "src", "*.sh"))):
         for number, line in enumerate(open(path, encoding="utf-8"), 1):
@@ -95,11 +125,10 @@ def traps_fire(scratch):
 
 
 def main():
-    problems = []
+    problems, count = rule()
+    if not rule_holds():
+        problems.append("the -I rule misses a start it must see, or takes a row's words for one: this check would prove nothing")
     found = starts()
-    for path, number, flags, script in found:
-        if "-I" not in flags:
-            problems.append("%s:%d starts python3 %s without -I" % (path, number, script or "inline"))
     problems += by_path()
     scripts = sorted({script for _, _, _, script in found if script})
     with tempfile.TemporaryDirectory() as scratch:
@@ -115,7 +144,7 @@ def main():
     if problems:
         print("python isolated check: %d problems" % len(problems))
         return 1
-    print("python isolated check: %d starts in the shell, each with -I; %d scripts load so, their neighbors found, no trap run; none runs by its own path" % (len(found), len(scripts)))
+    print("python isolated check: %d starts in the shell, each with -I; %d scripts load so, their neighbors found, no trap run; none runs by its own path" % (count, len(scripts)))
     return 0
 
 
