@@ -257,6 +257,7 @@ jobs:
           python3 test/apps_test.py
           python3 test/bluetooth_test.py
           python3 -I test/bar_keeper_test.py
+          python3 -I test/guard_keeper_test.py
           python3 test/provider_acceptance.py
       - name: every glyph of every family is in the curated fonts and one cell wide (#248)
         # the release zip spark-shell pins, fetched and held to its sha256;
@@ -507,7 +508,11 @@ jobs:
     needs: [lint, plan, pins, winpad, guard, ear, bar, dialog-build]   # the pad's, the ear's, the bar's and the dialog's builds, proven on each family's sway (test/winpad_desktop_proof.py, test/voice_desktop_proof.py, test/bar_desktop_proof.py)
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' desktop ') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # a row takes 13 minutes with its packages in one. On a slow mirror the packages took 14 minutes on both Ubuntu
+    # rows at once, and the job's 25 then cut the memory guard's proof, 84 s into it, a step that was at no fault
+    # (2026-12-12, run 49029104337; 70 s on the rerun). The packages have 20 minutes of their own, said at their
+    # step, and the job has room for them and the rest.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -577,6 +582,7 @@ jobs:
           persist-credentials: false
       - run: date +%s > /tmp/install.t0
       - name: the family's packages, every list but the login screen's (quiet; a refusal is shown by a second try)
+        timeout-minutes: 20   # one to two minutes as a rule; a mirror slower than this fails here, by name
         run: |
           pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p' "distro/$DISTRO.env" | tr '\n' ' ')
           sh -c "$INSTALL $pkgs >/dev/null" || sh -c "$INSTALL $pkgs"

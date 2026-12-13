@@ -8,7 +8,7 @@
 # spark-shell's door to it: the list read from the state file, a step asked over the bus. The look and do not
 # disturb go the other way, in a file of KEY=value lines the server reads at its start and when told to
 NOTIFY_NAME=org.freedesktop.Notifications
-NOTIFY_OWN=ai.forgewright.SparkShell.Notifications   # the server's own methods, beside the standard ones
+NOTIFY_OWN=ai.forgewright.SparkShell.Notifications   # the server's own methods and their own bus name, beside the standard ones
 NOTIFY_STANDS_FOR=x-canonical-private-synchronous   # a notification's hint: it takes the place of the one its app sent under the same word (lib/notifications.py; mako and dunst know it too)
 notify_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-notifications.$1"; }   # notify_file state|look|log -> the server's file of that kind, in the runtime folder
 notify_here() { [ -z "${SPARK_SHELL_NO_NOTIFY:-}" ] && command -v python3 >/dev/null 2>&1 && command -v dbus-send >/dev/null 2>&1; }   # what the server and a step take; SPARK_SHELL_NO_NOTIFY: for the tests
@@ -28,7 +28,8 @@ notify_pid() {   # -> the running server's pid, from its state file; false when 
 notify_draws() { [ "$(jq -r '.drawer' "$(notify_file state)" 2>/dev/null)" = true ]; }   # the server has a drawer: what comes pops up
 notify_call() {   # notify_call INTERFACE.METHOD [ARG...] -> the answer's last line; false when no server of ours runs, or it does not answer in three seconds
     notify_pid >/dev/null || return 1
-    _ncr=$(dbus-send --session --print-reply --reply-timeout=3000 --dest="$NOTIFY_NAME" /org/freedesktop/Notifications "$@" 2>/dev/null) || return 1
+    _ncd=$NOTIFY_NAME; case $1 in "$NOTIFY_OWN".*) _ncd=$NOTIFY_OWN ;; esac   # the own steps go to their own name: the server refuses them under the standard one
+    _ncr=$(dbus-send --session --print-reply --reply-timeout=3000 --dest="$_ncd" /org/freedesktop/Notifications "$@" 2>/dev/null) || return 1
     printf '%s\n' "$_ncr" | tail -1
 }
 notify_owner() {   # -> the pid and the name of the program that holds the notifications' name on the bus; nothing when none does

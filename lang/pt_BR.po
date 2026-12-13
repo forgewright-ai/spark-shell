@@ -10120,6 +10120,12 @@ msgstr "%s e mais %s foram encerrados para manter a área de trabalho funcionand
 msgid "Memory is running out"
 msgstr "A memória está acabando"
 
+msgid "The memory guard stopped"
+msgstr "A guarda de memória parou"
+
+msgid "It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more."
+msgstr "Ela terminou cinco vezes e não foi iniciada de novo. Nada encerra um programa quando a memória acaba: spark-shell check diz mais."
+
 msgid "Nothing of yours is left to stop."
 msgstr "Não resta nenhum programa seu para encerrar."
 
