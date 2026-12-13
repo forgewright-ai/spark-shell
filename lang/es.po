@@ -10082,6 +10082,12 @@ msgstr "Se detuvieron %s y %s más para mantener el escritorio en marcha."
 msgid "Memory is running out"
 msgstr "La memoria se está agotando"
 
+msgid "The memory guard stopped"
+msgstr "La guardia de memoria se detuvo"
+
+msgid "It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more."
+msgstr "Terminó cinco veces y no se volvió a iniciar. Nada detiene un programa cuando la memoria se agota: spark-shell check dice más."
+
 msgid "Nothing of yours is left to stop."
 msgstr "No queda ningún programa tuyo que detener."
 
@@ -10628,3 +10634,18 @@ msgstr "tamaño de home %s"
 
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size admite auto, un tamaño de 6 a 40, bigger o smaller"
+
+msgid "spark-shell on also applies these from your config"
+msgstr "spark-shell on aplica también esto desde tu configuración"
+
+msgid "(%s); they change how this machine starts:"
+msgstr "(%s); cambian cómo arranca este equipo:"
+
+msgid "LOGIN=yes -- the login screen on tty1 at the next boot (sudo)"
+msgstr "LOGIN=yes -- pantalla de inicio en tty1 tras reiniciar (sudo)"
+
+msgid "QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)"
+msgstr "QUIET_BOOT=yes -- sin menú ni mensajes al arrancar (sudo)"
+
+msgid "spark-shell off puts both back and sets them to no."
+msgstr "spark-shell off deshace ambos y los pone en no."

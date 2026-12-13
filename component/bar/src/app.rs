@@ -857,6 +857,21 @@ impl App {
         self.write_state();
     }
 
+    /// Sway's keyboard left the bar while it had the keys: gone for good when it has not come back to the keyer
+    /// after KEYS_LEFT_MS, and then the keys go back as on Escape, nothing acted on.
+    fn keys_left(&mut self) {
+        let Some(left) = self.keys_entry.leave() else { return };
+        let _ = self
+            .handle
+            .insert_source(Timer::from_duration(Duration::from_millis(bar::KEYS_LEFT_MS)), move |_, _, app: &mut App| {
+                if app.keys_entry.gone(left) {
+                    eprintln!("spark-bar: the keyboard left the bar and did not come back; the keys go back");
+                    app.keys_off();
+                }
+                TimeoutAction::Drop
+            });
+    }
+
     /// The keys' first target picked on an output, drawn and written at once.
     fn keys_pick(&mut self, name: &str, first: Option<String>) {
         if let Some(at) = self.keys_asked_at.take() {
@@ -1934,6 +1949,7 @@ impl Dispatch2<WlKeyboard, App> for KeyData {
             }
             wl_keyboard::Event::Leave { .. } => {
                 app.kb_trace.on = false;
+                app.keys_left();
                 app.write_state();
             }
             wl_keyboard::Event::Modifiers {

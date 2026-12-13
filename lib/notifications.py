@@ -9,7 +9,9 @@ person did. LOOK is spark-shell's file of KEY=value lines: the drawer's colors, 
 disturb. With no DRAWER, or one that ended five times in a minute, nothing pops up: the list is kept all the same.
 It ends with the desktop it was started under: when its drawer ends and the compositor's socket is gone.
 
-Beside the standard interface it answers seven methods of its own (OWN), for spark-shell alone: Seen(au) and
+Beside the standard interface it answers seven methods of its own (OWN), under a bus name of their own (OWN as well),
+for spark-shell alone: a call must be addressed to that name and come from a process that runs this tree's spark-shell,
+or its child (ours()); another is refused and changes nothing. Seen(au) and
 Dismiss(au), an id of 0 for every one; Restore(), the last one that left on the screen again; Reload(), LOOK read
 again; Open(), the stack takes the keys; Pause() and Resume(), around the idle screen: what would pop up waits,
 and shows after.
@@ -244,6 +246,41 @@ def last_id(path):
 PROCESS_NAME = b"spark-notices"   # the server's name among the processes: python3 says nothing of whose it is, and spark-notify is the drawer
 
 
+ENTRY = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "spark-shell"))
+
+
+def runs_entry(pid):
+    """-> True when process PID runs this tree's spark-shell: one of its first arguments is that file, a link to it
+    followed (~/.local/bin/spark-shell is one)."""
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            args = f.read().split(b"\0")[:4]
+        cwd = os.readlink("/proc/%d/cwd" % pid)
+    except (OSError, ValueError):
+        return False
+    for a in args:
+        a = a.decode("utf-8", "replace")
+        if "/" in a and os.path.realpath(os.path.join(cwd, a)) == ENTRY:
+            return True
+    return False
+
+
+def parent_of(pid):
+    """-> the parent's pid of PID, 0 when it cannot be read."""
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            return int(f.read().rsplit(")", 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        return 0
+
+
+def ours(pid):
+    """-> True when PID is spark-shell's own: it runs the entry, or its parent does (dbus-send started by a step of
+    spark-shell's, in the shell or in a subshell of it). A sandboxed app reaches the bus through its proxy, whose
+    process runs no entry of ours."""
+    return bool(pid) and (runs_entry(pid) or runs_entry(parent_of(pid)))
+
+
 def name_process():
     """This process by PROCESS_NAME, where the kernel has prctl: System's keep list and the memory guard know it by that."""
     try:
@@ -267,6 +304,12 @@ def serve(state_path, look_path, drawer_cmd):
     except dbus.exceptions.NameExistsException:
         print("notifications: another program holds %s and shows them" % NAME, file=sys.stderr)
         return 0
+    try:   # the own methods' name: a caller allowed only org.freedesktop.Notifications cannot address them
+        own_name = dbus.service.BusName(OWN, bus, do_not_queue=True)
+    except dbus.exceptions.NameExistsException:
+        own_name = None
+        print("notifications: another program holds %s: spark-shell's own steps are refused" % OWN, file=sys.stderr)
+    daemon = bus.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus")
     loop = GLib.MainLoop()
 
     class Server(dbus.service.Object):
@@ -471,16 +514,27 @@ def serve(state_path, look_path, drawer_cmd):
         def ActionInvoked(self, nid, key):
             pass
 
-        # --- spark-shell's own
-        @dbus.service.method(OWN, in_signature="au", out_signature="")
-        def Seen(self, ids):
+        # --- spark-shell's own: each first asks ours_only
+        def ours_only(self, msg, sender):
+            """A call to the own name, from spark-shell's own process; any other raises and changes nothing."""
+            try:
+                pid = int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus"))
+            except dbus.exceptions.DBusException:
+                pid = 0
+            if own_name is None or msg.get_destination() != OWN or not ours(pid):
+                raise dbus.exceptions.DBusException("spark-shell's own steps are for spark-shell alone", name=OWN + ".Refused")
+
+        @dbus.service.method(OWN, in_signature="au", out_signature="", sender_keyword="sender", message_keyword="msg")
+        def Seen(self, ids, sender=None, msg=None):
+            self.ours_only(msg, sender)
             self.book.look([int(i) for i in ids])
             self.write()
 
-        @dbus.service.method(OWN, in_signature="au", out_signature="")
-        def Dismiss(self, ids):
+        @dbus.service.method(OWN, in_signature="au", out_signature="", sender_keyword="sender", message_keyword="msg")
+        def Dismiss(self, ids, sender=None, msg=None):
             """The person sent these away from the screen by a step of spark-shell's: looked at, and their apps hear
             a person dismissed them."""
+            self.ours_only(msg, sender)
             ids = {int(i) for i in ids}
             gone = [n["id"] for n in self.book.shown if 0 in ids or n["id"] in ids]
             for nid in gone:
@@ -488,8 +542,9 @@ def serve(state_path, look_path, drawer_cmd):
             self.left(gone, DISMISSED)
             self.write()
 
-        @dbus.service.method(OWN, in_signature="", out_signature="b")
-        def Restore(self):
+        @dbus.service.method(OWN, in_signature="", out_signature="b", sender_keyword="sender", message_keyword="msg")
+        def Restore(self, sender=None, msg=None):
+            self.ours_only(msg, sender)
             back = self.book.restore(self.draws())
             if back is None:
                 return False
@@ -499,20 +554,23 @@ def serve(state_path, look_path, drawer_cmd):
             self.write()
             return True
 
-        @dbus.service.method(OWN, in_signature="", out_signature="")
-        def Reload(self):
+        @dbus.service.method(OWN, in_signature="", out_signature="", sender_keyword="sender", message_keyword="msg")
+        def Reload(self, sender=None, msg=None):
+            self.ours_only(msg, sender)
             self.reload()
             self.tell({"look": self.look})
             self.write()
 
-        @dbus.service.method(OWN, in_signature="", out_signature="")
-        def Open(self):
+        @dbus.service.method(OWN, in_signature="", out_signature="", sender_keyword="sender", message_keyword="msg")
+        def Open(self, sender=None, msg=None):
+            self.ours_only(msg, sender)
             self.tell({"open": True})
 
-        @dbus.service.method(OWN, in_signature="", out_signature="")
-        def Pause(self):
+        @dbus.service.method(OWN, in_signature="", out_signature="", sender_keyword="sender", message_keyword="msg")
+        def Pause(self, sender=None, msg=None):
             """The idle screen is up: what is on the screen leaves it and waits here, with what comes meanwhile. A
             critical one stays in sight."""
+            self.ours_only(msg, sender)
             if not self.paused:
                 self.paused = True
                 for note in self.book.shown:
@@ -520,9 +578,10 @@ def serve(state_path, look_path, drawer_cmd):
                         self.tell({"close": note["id"]})
                 self.write()
 
-        @dbus.service.method(OWN, in_signature="", out_signature="")
-        def Resume(self):
+        @dbus.service.method(OWN, in_signature="", out_signature="", sender_keyword="sender", message_keyword="msg")
+        def Resume(self, sender=None, msg=None):
             """The person is back: what waited shows, each with its whole time."""
+            self.ours_only(msg, sender)
             if self.paused:
                 self.paused = False
                 for note in reversed(self.book.shown):
