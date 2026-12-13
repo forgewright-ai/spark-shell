@@ -13168,7 +13168,7 @@ else
     notify_state '[]' '[]'; rm -f "$HOME/bus.asked" "$(nfile look)"
     nb_bus sh "$SH" theme nord >/dev/null 2>&1 || :; _l1=$(cat "$(nfile look)" 2>/dev/null || :); _a1=$(grep -c 'SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)
     nb_bus sh "$SH" theme nord >/dev/null 2>&1 || :; _a2=$(grep -c 'SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)
-    rm -f "$HOME/bus.asked"; nb_bus sh "$SH" theme solarized-light >/dev/null 2>&1 || :; _nl=$(cat "$(nfile look)" 2>/dev/null || :); _a3=$(grep -c 'SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)
+    rm -f "$HOME/bus.asked"; nb_bus sh "$SH" theme solarized-light >/dev/null 2>&1 || :; _nl=$(cat "$(nfile look)" 2>/dev/null || :); _a3=$(grep -c -- '--dest=ai.forgewright.SparkShell.Notifications .*SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)   # the own steps to their own name
     nlk() { printf '%s\n' "$_nl" | sed -n "s/^$1=//p"; }
     _fg=$(sed -n 's/^foreground=//p' "$HOME/.config/foot/foot.ini" | head -1); _r1=$(sed -n 's/^regular1=//p' "$HOME/.config/foot/foot.ini" | head -1); _m20=$(sed -n 's/^20=//p' "$HOME/.config/foot/foot.ini")
     sh "$SH" theme none >/dev/null 2>&1 || :

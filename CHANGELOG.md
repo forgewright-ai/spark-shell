@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The notifications' own interface answers under its own name,
+  ai.forgewright.SparkShell.Notifications, and checks its callers.
+
 ## v0.219.1
 
 - The memory guard is started again when it ends by itself. When it
