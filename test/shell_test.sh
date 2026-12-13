@@ -6582,7 +6582,7 @@ PANELBAR
         && [ "$st6" = 0 ] && [ "$out6" = "unpinned out $dot the bar shows no gauge now" ] && [ "$st7" = 1 ] && [ "$out7" = "$out4" ] && grep -qx 'BAR_HIDE=lan out cpu memory temp disk' "$cfg" \
         && ok "bar hide and show: a module hidden already, one not hidden, the workspaces and no name at all are refused in one line; a hidden level takes no pin until it is shown, and gives one up" || bad "bar hide refuse" "$st $out | $st2 $out2 | $st3 $out3 | $st4 $out4 | $st5 $out5 | $st6 $out6 | $st7 $out7"
     # in Spanish (the owner's Arch, 2026-12-13): the arrange steps' and the pad's words in the language, the names as they are
-    _es1=$(LANG_UI=es pb hide lan 2>&1 || :); _es2=$(LANG_UI=es sh "$SH" desktop pad nothing 2>&1 || :)
+    _es1=$(SPARK_LANG=es pb hide lan 2>&1 || :); _es2=$(SPARK_LANG=es sh "$SH" desktop pad nothing 2>&1 || :)
     case $_es1 in *'lan ya est'*' oculto'*) ;; *) _es1="[$_es1]" ;; esac; case $_es2 in *'pad toma keys, toggle'*) ;; *) _es2="[$_es2]" ;; esac
     case $_es1$_es2 in *'['*) bad "bar and pad in Spanish" "$_es1 | $_es2" ;; *) ok "bar and pad in Spanish: a refusal of the arrange steps and the pad's own say their words in the language" ;; esac
     st=0; out=$(pb show lan out 2>&1) || st=$?; st2=0; out2=$(pb pin out 2>&1) || st2=$?
