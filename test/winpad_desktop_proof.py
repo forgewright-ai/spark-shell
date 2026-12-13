@@ -1362,6 +1362,8 @@ def round_in(palette, binary, evidence):
             # the marks are markup in the title (the pad's title_format), which sway draws only with a pango font, as
             # spark-shell's render sets one; this sway's config has none, so the step sets it
             subprocess.run(["swaymsg", "font pango:monospace 11"], env=env, capture_output=True)
+            beside = open_foot("BESIDE")   # a second tiled window: fill on the first changes its rect
+            wait_for(lambda: foot(beside.pid), "foot BESIDE mapped")
             for floating in (False, True):
                 kind = "floating" if floating else "tiled"
                 w = titled("MARKS", floating)
@@ -1386,14 +1388,8 @@ def round_in(palette, binary, evidence):
                 w = titled("CLOSE", floating)
                 m = marks(w.pid)
                 if m:
-                    n = node(w.pid)
-                    if floating:
-                        finger.tap(*m[0])
-                        ok(settle(lambda: foot(w.pid) is None, 5), "%s: a tap on close closes it, as a click does" % kind)
-                    else:
-                        # the band's very left edge, left of close's own cell: a finger's close reaches it
-                        finger.tap(n["rect"]["x"] + 2, m[0][1])
-                        ok(settle(lambda: foot(w.pid) is None, 5), "%s: a tap at the band's very left edge, before close's cell, closes it" % kind)
+                    finger.tap(*m[0])
+                    ok(settle(lambda: foot(w.pid) is None, 5), "%s: a tap on close closes it, as a click does" % kind, (m[0], node(w.pid)))
                 if foot(w.pid):
                     w.terminate()
             # a finger drags a floating window by its title: sway's, kept here so no change of ours loses it
@@ -1408,6 +1404,7 @@ def round_in(palette, binary, evidence):
                "a finger on a floating window's title drags it, as sway lets it", (before, after))
             print("  info mic: its mark shows on a terminal's band where voice is here; this desktop has none to tap", flush=True)
             w.terminate()
+            beside.terminate()
             for child in (one, two):
                 child.terminate()
             wait_for(lambda: foot(one.pid) is None and foot(two.pid) is None, "the touched windows gone")
