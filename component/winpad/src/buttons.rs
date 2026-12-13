@@ -539,9 +539,19 @@ mod tests {
         let band = b[0].rect;
         assert_eq!(finger_glyph_at(band, 10.0, 8.0, 50.0, false), Some(Glyph::Close), "the band's very left edge");
         assert_eq!(glyph_at(band, 10.0, 8.0, 50.0, false), None, "the pointer's cells are as they were");
-        assert_eq!(finger_glyph_at(band, 10.0, 791.0, 50.0, false), Some(Glyph::Float), "the band's very right edge");
+        assert_eq!(
+            finger_glyph_at(band, 10.0, 791.0, 50.0, false),
+            Some(Glyph::Float),
+            "the band's very right edge"
+        );
         assert_eq!(glyph_at(band, 10.0, 791.0, 50.0, false), None);
-        for (x, g) in [(35.0, Some(Glyph::Close)), (65.0, Some(Glyph::Min)), (95.0, Some(Glyph::Fill)), (765.0, Some(Glyph::Float)), (300.0, None)] {
+        for (x, g) in [
+            (35.0, Some(Glyph::Close)),
+            (65.0, Some(Glyph::Min)),
+            (95.0, Some(Glyph::Fill)),
+            (765.0, Some(Glyph::Float)),
+            (300.0, None),
+        ] {
             assert_eq!(finger_glyph_at(band, 10.0, x, 50.0, false), g, "at {x}");
         }
         assert_eq!(finger_glyph_at(band, 10.0, 120.0, 50.0, true), Some(Glyph::Mic));

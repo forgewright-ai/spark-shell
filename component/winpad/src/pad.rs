@@ -677,7 +677,12 @@ pub struct Words {
 pub fn words() -> &'static Words {
     static WORDS: std::sync::OnceLock<Words> = std::sync::OnceLock::new();
     WORDS.get_or_init(|| {
-        let word = |key: &str, en: &str| std::env::var(key).ok().filter(|v| !v.trim().is_empty() && v.len() <= 80).unwrap_or_else(|| en.into());
+        let word = |key: &str, en: &str| {
+            std::env::var(key)
+                .ok()
+                .filter(|v| !v.trim().is_empty() && v.len() <= 80)
+                .unwrap_or_else(|| en.into())
+        };
         let count = |key: &str, en: &str| Some(word(key, en)).filter(|v| v.matches("%s").count() == 1).unwrap_or_else(|| en.into());
         Words {
             pad: word("WINPAD_WORD_PAD", "pad"),
