@@ -8,7 +8,7 @@
 # spark-shell's door to it: the list read from the state file, a step asked over the bus. The look and do not
 # disturb go the other way, in a file of KEY=value lines the server reads at its start and when told to
 NOTIFY_NAME=org.freedesktop.Notifications
-NOTIFY_OWN=ai.forgewright.SparkShell.Notifications   # the server's own methods, beside the standard ones
+NOTIFY_OWN=ai.forgewright.SparkShell.Notifications   # the server's own methods and their own bus name, beside the standard ones
 NOTIFY_STANDS_FOR=x-canonical-private-synchronous   # a notification's hint: it takes the place of the one its app sent under the same word (lib/notifications.py; mako and dunst know it too)
 notify_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-notifications.$1"; }   # notify_file state|look|log -> the server's file of that kind, in the runtime folder
 notify_here() { [ -z "${SPARK_SHELL_NO_NOTIFY:-}" ] && command -v python3 >/dev/null 2>&1 && command -v dbus-send >/dev/null 2>&1; }   # what the server and a step take; SPARK_SHELL_NO_NOTIFY: for the tests
@@ -28,8 +28,21 @@ notify_pid() {   # -> the running server's pid, from its state file; false when 
 notify_draws() { [ "$(jq -r '.drawer' "$(notify_file state)" 2>/dev/null)" = true ]; }   # the server has a drawer: what comes pops up
 notify_call() {   # notify_call INTERFACE.METHOD [ARG...] -> the answer's last line; false when no server of ours runs, or it does not answer in three seconds
     notify_pid >/dev/null || return 1
-    _ncr=$(dbus-send --session --print-reply --reply-timeout=3000 --dest="$NOTIFY_NAME" /org/freedesktop/Notifications "$@" 2>/dev/null) || return 1
+    _ncd=$NOTIFY_NAME; case $1 in "$NOTIFY_OWN".*) _ncd=$NOTIFY_OWN ;; esac   # the own steps go to their own name: the server refuses them under the standard one
+    if ! _ncr=$(dbus-send --session --print-reply --reply-timeout=3000 --dest="$_ncd" /org/freedesktop/Notifications "$@" 2>/dev/null); then
+        # a server of ours started before the update that gave the own steps their own name (v0.219.2): it holds the
+        # standard name alone until it restarts, and answers them there. The new server never does: a refusal, no
+        # answer, or a name held by another stays a failure
+        [ "$_ncd" = "$NOTIFY_OWN" ] && notify_own_unheld || return 1
+        _ncr=$(dbus-send --session --print-reply --reply-timeout=3000 --dest="$NOTIFY_NAME" /org/freedesktop/Notifications "$@" 2>/dev/null) || return 1
+    fi
     printf '%s\n' "$_ncr" | tail -1
+}
+notify_own_unheld() {   # nobody holds the own name, the bus says (NameHasNoOwner, never a timeout), and our running server holds the standard one
+    case $(dbus-send --session --print-reply --reply-timeout=3000 --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.GetNameOwner "string:$NOTIFY_OWN" 2>&1) in
+        *NameHasNoOwner*) ;; *) return 1 ;;
+    esac
+    _nou=$(notify_owner) && [ -n "$_nou" ] && [ "${_nou%% *}" = "$(notify_pid)" ]
 }
 notify_owner() {   # -> the pid and the name of the program that holds the notifications' name on the bus; nothing when none does
     _nop=$(dbus-send --session --print-reply --reply-timeout=3000 --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.GetConnectionUnixProcessID "string:$NOTIFY_NAME" 2>/dev/null | sed -n 's/^ *uint32 \([0-9][0-9]*\)$/\1/p') || return 0
@@ -169,14 +182,16 @@ notify_act() {   # notify_act do-not-disturb on|off | dismiss | restore | open -
             bar_redraw ;;
         dismiss) _nai=$(notify_list_now list | cut -d "$US" -f1 | paste -sd, -); [ -n "$_nai" ] || { echo "$(tl 'nothing to dismiss')"; return 1; }
             # by their ids, the ones the person saw: sent away by their own hand, so looked at, and their apps hear a person did it
-            notify_call "$NOTIFY_OWN.Dismiss" "array:uint32:$_nai" >/dev/null || :
+            notify_call "$NOTIFY_OWN.Dismiss" "array:uint32:$_nai" >/dev/null || { echo "$(tl 'the notifications server did not answer: nothing changed')"; return 1; }
             bar_redraw; echo "dismissed" ;;
         restore) [ -n "$(notify_list_now history)" ] || { echo "$(tl 'nothing in the history')"; return 1; }
-            case $(notify_call "$NOTIFY_OWN.Restore") in
+            _nar=$(notify_call "$NOTIFY_OWN.Restore") || { echo "$(tl 'the notifications server did not answer: nothing changed')"; return 1; }
+            case $_nar in
                 *'boolean true') echo "$(tl 'the last one is on the screen again')" ;;
                 *) echo "$(tl 'the last one stays in the list: nothing pops up now')"; return 1 ;;
             esac ;;
-        open) [ -n "$(notify_list_now list)" ] && notify_call "$NOTIFY_OWN.Open" >/dev/null || { echo "$(tl 'nothing on the screen to open')"; return 1; }
+        open) [ -n "$(notify_list_now list)" ] || { echo "$(tl 'nothing on the screen to open')"; return 1; }
+            notify_call "$NOTIFY_OWN.Open" >/dev/null || { echo "$(tl 'the notifications server did not answer: nothing changed')"; return 1; }
             echo "$(tl 'the notifications have the keys')" ;;
         *) echo "$(tl '%s is not something notifications does' "$1")"; return 1 ;;
     esac

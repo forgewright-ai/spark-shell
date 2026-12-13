@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.219.8
 
 - Wi-Fi no longer shows "wifi stopped: it did not answer" at a cold
   login: each page answers home's first question before its slow
@@ -9,6 +9,49 @@
   iw and the kernel's list say none (a minimal Arch showed 0 bars). A
   network the page cannot join says why: no name, not an access point,
   enterprise, unsupported security, or not ready to join.
+
+## v0.219.7
+
+- The notifications' own steps reach a server started before an
+  update, until the next login restarts it; a step that reaches no
+  server says so.
+
+## v0.219.6
+
+- The first prompt of a new shell no longer shows a failure when you
+  have no ~/.config/spark-shell/rc of your own.
+
+## v0.219.5
+
+- The README says how to go back to an earlier release: check out its
+  tag and run spark-shell on from it. Your settings stay as they are.
+
+## v0.219.4
+
+- spark-shell off takes the login screen and the quiet boot out of
+  your config too, so a later spark-shell on does not bring them
+  back.
+- spark-shell off desktop takes the login screen off with the
+  desktop: it no longer leaves a login screen for a desktop that is
+  off.
+- spark-shell on names a login screen or a quiet boot your config
+  holds before it asks to continue.
+
+## v0.219.3
+
+- spark-shell off stops dictation that is listening, as off desktop
+  does.
+- off --dry-run and off desktop --dry-run list every step the real run
+  takes.
+- A part of the desktop that setup fetched and could not put in place
+  is said, with the step to take; it was said installed.
+- A layout is saved whole or not at all: a save that fails midway
+  leaves the layout as it was.
+
+## v0.219.2
+
+- The notifications' own interface answers under its own name,
+  ai.forgewright.SparkShell.Notifications, and checks its callers.
 
 ## v0.219.1
 
