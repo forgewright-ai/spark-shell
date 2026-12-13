@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------------- renders
-# sets: DESKTOP_RENDERED MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
+# sets: DESKTOP_RENDERED MICRO_SCHEME MICRO_SETTINGS MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
 # reads: CONFIG_DIR HEX_KEYS INPUT_KEYS MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ART_STILLS_CONF SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
 # a symlink for a file used as-is, a rendered file where a value is baked
 # in. A file marked `rendered by spark-shell` is ours to render again; any
@@ -144,7 +144,48 @@ render_put() {   # render_put DST -- $TMP/render in its place, in one step; a li
 }
 
 # what on renders and off hands back; sgr.sh is the prompt's color, sourced by the rc files
-RENDERED=".tmux.conf .config/btop/btop.conf .config/spark-shell/sgr.sh"
+RENDERED=".tmux.conf .config/btop/btop.conf .config/spark-shell/sgr.sh .config/micro/colorschemes/spark-shell.micro"
+# micro, the editor the families install (#231), wears that scheme: its settings.json names it where the person has no
+# colorscheme of their own. A JSON file takes no marker, so what on did is kept beside it: "file" (it wrote the file)
+# or "key" (it added the key to the person's own); off takes back that and nothing else
+MICRO_SETTINGS=.config/micro/settings.json
+MICRO_SCHEME=spark-shell
+micro_record() { printf '%s/micro.settings' "$STATE_DIR"; }
+micro_settings_on() {   # the row of on: micro's settings.json names our scheme, where the person names none
+    _mss=$HOME/$MICRO_SETTINGS
+    if [ ! -e "$_mss" ]; then
+        if [ "$MODE" = dry ]; then row would look "$_mss -- micro wears the terminal's colors"; return 0; fi
+        mkdir -p "${_mss%/*}" && printf '{\n    "colorscheme": "%s"\n}\n' "$MICRO_SCHEME" > "$_mss" || { write_failed look "$_mss could not be written"; return 0; }
+        mkdir_private "$STATE_DIR"; echo file > "$(micro_record)"
+        row render look "$_mss"
+    elif ! jq -e 'type == "object"' "$_mss" >/dev/null 2>&1; then
+        row ok look "$_mss is not micro's JSON as on reads it: left as it is"
+    elif jq -e 'has("colorscheme")' "$_mss" >/dev/null 2>&1; then
+        if [ "$(jq -r '.colorscheme' "$_mss")" = "$MICRO_SCHEME" ]; then ok look "$_mss"
+        else row ok look "$_mss -- micro keeps your colorscheme, $(jq -r '.colorscheme' "$_mss")"; fi
+    else
+        if [ "$MODE" = dry ]; then row would look "$_mss -- micro wears the terminal's colors (the rest of the file as it is)"; return 0; fi
+        jq --arg s "$MICRO_SCHEME" '. + {colorscheme: $s}' "$_mss" > "$TMP/micro.json" && cat "$TMP/micro.json" > "$_mss" \
+            || { write_failed look "$_mss could not be written"; return 0; }
+        mkdir_private "$STATE_DIR"; echo key > "$(micro_record)"
+        row render look "$_mss"
+    fi
+}
+micro_settings_off() {   # what on wrote in micro's settings.json taken back: the file it made, or the key it added, while they say ours
+    _mss=$HOME/$MICRO_SETTINGS; _msr=$(micro_record)
+    [ -f "$_msr" ] || return 0
+    _msk=$(cat "$_msr")
+    if [ -f "$_mss" ] && [ "$(jq -r '.colorscheme // ""' "$_mss" 2>/dev/null)" = "$MICRO_SCHEME" ]; then
+        if [ "$_msk" = file ] && jq -e --arg s "$MICRO_SCHEME" '. == {colorscheme: $s}' "$_mss" >/dev/null 2>&1; then
+            if [ "$MODE" = dry ]; then row would restore "$_mss -- removed (spark-shell made it)"; return 0; fi
+            rm -f "$_mss"; row ok restore "$_mss -- removed (spark-shell made it)"
+        else
+            if [ "$MODE" = dry ]; then row would restore "$_mss -- its colorscheme line removed, the rest yours"; return 0; fi
+            jq 'del(.colorscheme)' "$_mss" > "$TMP/micro.json" && cat "$TMP/micro.json" > "$_mss" && row ok restore "$_mss -- its colorscheme line removed, the rest yours"
+        fi
+    fi
+    [ "$MODE" = dry ] || rm -f "$_msr"
+}
 rc_files() { if [ "$OS" = Darwin ]; then echo ".zshrc .zprofile"; else echo ".bashrc .bash_profile"; fi; }
 rc_tree() { if [ "$OS" = Darwin ]; then echo "$REPO/template/macos"; else echo "$REPO/template/linux"; fi; }
 # the desktop's renders, only with DESKTOP=sway on Linux; off hands them

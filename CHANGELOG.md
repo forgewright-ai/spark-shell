@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- micro, spark-shell's editor, wears the theme: on gives it a color
+  scheme of the terminal's own colors, where you have none of your
+  own, and off takes it back.
+
 ## v0.219.12
 
 - A reminder of yours stays in the list until you say it is done,
