@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The README says how to go back to an earlier release: check out its
+  tag and run spark-shell on from it. Your settings stay as they are.
+
 ## v0.218
 
 - Home has a text size of its own. Settings > home > size, or

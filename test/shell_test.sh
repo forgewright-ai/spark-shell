@@ -12501,6 +12501,17 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     [ "$rc" -eq 0 ] && [ "$first" = "spark-shell update: v9.6, signed by spark-shell-release (was v9.1)" ] \
         && [ "$(printf '%s\n' "$out" | wc -l)" -gt 1 ] && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.6^{commit}')" ] \
         && ok "update with the seat on: the move, then on --yes from the new tree" || bad "update: seat on" "$rc $out"
+    # the way back, by the README's own lines: the release before checked out by its tag and on run from it. The
+    # settings stay, one a later release added among them, and update moves forward again
+    _wb=$(sed -n 's/^    \(git checkout -q --detach\) vX\.Y$/\1/p' "$REPO/README.md"); _wo=$(sed -n 's/^    \(\.\/spark-shell on\)$/\1/p' "$REPO/README.md" | tail -n 1)
+    _wc=$HOME/.config/spark-shell/config; mkdir -p "${_wc%/*}"; printf 'A_SETTING_OF_A_LATER_RELEASE=kept\n' >> "$_wc"; cp "$_wc" "$U/config.was"
+    # shellcheck disable=SC2086   # the README's words are command lines
+    out=$(cd "$U/c" && $_wb v9.1 && $_wo --yes 2>&1) && rc=0 || rc=$?
+    _wf=$(sh "$C" update --dry-run 2>&1 | sed -n 1p)
+    [ -n "$_wb" ] && [ -n "$_wo" ] && [ "$rc" -eq 0 ] && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.1^{commit}')" ] && cmp -s "$_wc" "$U/config.was" \
+        && case $_wf in 'spark-shell update: would move v9.1 -> v9.6, signed by spark-shell-release'*) true ;; *) false ;; esac \
+        && ok "README: the way back to the release before: its tag checked out, on run from it, the settings as they were, and update moves forward again" || bad "README way back" "rc=$rc $_wb | $_wo | $out | $_wf | $(diff "$_wc" "$U/config.was" 2>&1 | head -3)"
+    out=$(sh "$C" update 2>&1) || :   # forward again, where the tests below start from
     # a tag is up before its release: a seat stays where it is until the build can be fetched (the owner's box, v0.124.2)
     mkdir -p "$U/bin" "$U/rel"
     printf '#!/bin/sh\ncase "$1" in -m) echo x86_64 ;; *) exec "%s" "$@" ;; esac\n' "$(command -v uname)" > "$U/bin/uname"; chmod +x "$U/bin/uname"
