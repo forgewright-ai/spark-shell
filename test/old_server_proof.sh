@@ -19,3 +19,4 @@ sleep 0.5; after=$(jq -c '[.shown[].summary]' "$D/run/spark-shell-notifications.
 own=$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner ai.forgewright.SparkShell.Notifications 2>&1)
 echo "$L: own name held $own | before $before | dismiss rc=$rc \"$said\" | after $after"
 kill $SP $DP 2>/dev/null; wait 2>/dev/null
+[ "$before" = '["canary-notice"]' ] && [ "$after" = '[]' ]   # the notice was up, and the shell's dismiss took it away
