@@ -25,14 +25,19 @@ fail=0
 ok() { printf '  ok   %s\n' "$1"; }
 bad() { fail=$((fail + 1)); printf '  FAIL %s   %s\n' "$1" "${2:-}"; }
 as_user() { su "$U" -c "cd '$H' && $1"; }   # as_user COMMAND -- as the plain user, no terminal
-at_terminal() {   # at_terminal COMMAND -- as the plain user at a terminal: a pty on its input and output, a question answered yes when it is asked (pacman drops what was typed before it asks)
+at_terminal() {   # at_terminal COMMAND -- as the plain user at a terminal: a pty on its input and output, a question answered when it is asked (pacman drops what was typed before it asks): yes, or Enter where it offers its own choice. Ten minutes at most, then status 124
     python3 -I - su "$U" -c "cd '$H' && $1" <<'PTY'
-import os, pty, select, subprocess, sys
+import os, pty, select, subprocess, sys, time
 ours, theirs = pty.openpty()
 run = subprocess.Popen(sys.argv[1:], stdin=theirs, stdout=theirs, stderr=theirs)
 os.close(theirs)
 said = b""
+end = time.monotonic() + 600
 while True:
+    if time.monotonic() > end:   # a question nobody answers: said, with the words it stopped at, never waited out
+        run.kill()
+        os.write(1, b"\ninstall proof: no end after ten minutes; the last words were above\n")
+        sys.exit(124)
     ready, _, _ = select.select([ours], [], [], 1)
     if not ready:
         if run.poll() is not None:
@@ -46,8 +51,12 @@ while True:
         break
     os.write(1, data.replace(b"\r\n", b"\n"))
     said = (said + data)[-200:]
-    if said.rstrip(b" ").endswith((b"[y/N]", b"[Y/n]")):
+    asked = said.rstrip(b" ")
+    if asked.endswith((b"[y/N]", b"[Y/n]")):
         os.write(ours, b"y\n")
+        said = b""
+    elif asked.endswith(b"):") and b"(default" in asked[-40:]:   # pacman's choice among providers: its own first
+        os.write(ours, b"\n")
         said = b""
 sys.exit(run.wait())
 PTY
@@ -122,7 +131,7 @@ else
         grep -qx 'MY_OWN_SETTING=kept' "$H/.config/spark-shell/config" && grep -qx 'DESKTOP=sway' "$H/.config/spark-shell/config" && ok "the person's settings are as they left them: their own line and the desktop" || bad "settings after the upgrade" "$(cat "$H/.config/spark-shell/config" 2>&1)"
         chk=$(as_user "$quiet '$C/spark-shell' check" 2>&1 || :)
         printf '%s\n' "$chk" | grep -q '^ok     look ' && ! printf '%s\n' "$chk" | grep -q 'out of date' && ok "check after the upgrade: the settings files are this commit's, none out of date" || bad "check after the upgrade" "$(printf '\n%s' "$chk" | grep -v '^ok ')"
-        echo "  check's rows after the upgrade that are not ok (no session, no seat and no init here):"
+        echo "  check's rows after the upgrade that are not ok (no session, no seat and no init here; this proof fetches no font, so the desktop row warns of it where nothing graver comes first):"
         printf '%s\n' "$chk" | grep -v '^ok ' | cut -c1-200 | sed 's/^/    /' || echo '    none'
     fi
 fi
