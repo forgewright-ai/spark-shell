@@ -1,5 +1,20 @@
 # Changelog
 
+## vnext
+
+- Touch in home: a finger on a field that is not a password brings
+  the docked on-screen keyboard, and home moves and shrinks to stay
+  above it; the keyboard goes with home, and home gets its size back
+  unless you moved it. A password field keeps its keypad. Below home,
+  the path line starts with a way back, and its taps and the key chips
+  are a thumb's size.
+- The on-screen keyboard shows at once: Super+k and the bar's button
+  could show nothing until something else moved.
+- A page slow to start at login is waited for once more, and a page
+  that stops says so on its own page, not on another.
+- The calculator rounds a product of two long numbers instead of
+  saying it has more than 30 digits.
+
 ## v0.219.1
 
 - The memory guard is started again when it ends by itself. When it

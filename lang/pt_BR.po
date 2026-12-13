@@ -10672,3 +10672,21 @@ msgstr "tamanho de home %s"
 
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
+
+msgid "dock-home takes the pixels home needs"
+msgstr "dock-home recebe os pixels de que o início precisa"
+
+msgid "home is not open"
+msgstr "o início não está aberto"
+
+msgid "too little room above the on-screen keyboard: %s pixels"
+msgstr "pouco espaço acima do teclado na tela: %s pixels"
+
+msgid "home is above the on-screen keyboard"
+msgstr "o início está acima do teclado na tela"
+
+msgid "home is back as it was"
+msgstr "o início voltou a ficar como estava"
+
+msgid "home stays where it was put"
+msgstr "o início fica onde foi colocado"

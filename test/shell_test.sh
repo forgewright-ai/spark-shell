@@ -4216,6 +4216,45 @@ rc=0; out3=$(osk desktop keyboard screen up) || rc=$?
 [ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is off' ] && ! lives "${_okp:-0}" && [ "$rc" != 0 ] \
     && [ "$(osk desktop keyboard screen off)" = 'the on-screen keyboard is off' ] \
     && ok "keyboard screen toggle: Super+k's, on then off; a word that is no state is refused" || bad "keyboard screen toggle" "$out | $out2 | rc=$rc $out3"
+# home above the docked keyboard (#a5-touch-home): sway moves no floating window out of a layer's room, so dock-home turns
+# the keyboard on, fits home's height to the room above its strip and centres it; undock-home turns off the keyboard it
+# opened and gives home its size and place back, unless the person moved it; too little room is status 3, the keyboard
+# as it was (the dialog then opens its keypad). A stand-in sway answers the area and home's rect from files
+mkdir -p "$H/dock/bin" "$H/dock/run"; _dk=$H/dock
+printf '1044' > "$_dk/area_h"; printf '658 158 604 764' > "$_dk/home"
+cat > "$_dk/bin/swaymsg" <<DOCK
+#!/bin/sh
+d=$_dk
+printf '%s\n' "\$*" >> "\$d/log"
+case "\$*" in
+    "-t get_version") echo '{"human_readable":"1.10"}' ;;
+    "-t get_workspaces") printf '[{"focused":true,"rect":{"x":0,"y":36,"width":1920,"height":%s}}]\n' "\$(cat "\$d/area_h")" ;;
+    "-t get_tree") set -- \$(cat "\$d/home"); printf '{"nodes":[{"app_id":"spark-dialog","rect":{"x":%s,"y":%s,"width":%s,"height":%s}}]}\n' "\$1" "\$2" "\$3" "\$4" ;;
+    "-- exec "*) sh -c "\$3" </dev/null >/dev/null 2>&1 & ;;
+    *"resize set height "*" px, move position center") c=\$*; set -- \$(cat "\$d/home"); n=\$(printf '%s' "\$c" | sed 's/.*resize set height \([0-9]*\) px.*/\1/'); n=\${n:-\$4}
+        h=\$(cat "\$d/area_h"); printf '%s %s %s %s' "\$1" "\$(( 36 + (h - n) / 2 ))" "\$3" "\$n" > "\$d/home" ;;
+    *"resize set height "*" px, move position "*) printf '%s' "\$*" | sed 's/.*resize set height \([0-9]*\) px, move position \([0-9]*\) \([0-9]*\).*/\2 \3 604 \1/' > "\$d/home" ;;
+esac
+DOCK
+cat > "$_dk/spark-bar" <<DOCKBAR
+#!/bin/sh
+[ "\$1" = keyboard ] || exit 2
+echo \$\$ > "\$2"; printf '653' > "$_dk/area_h"; trap "printf 1044 > '$_dk/area_h'; rm -f \"\$2\"; exit 0" TERM
+while :; do sleep 0.2; done
+DOCKBAR
+chmod +x "$_dk/bin/swaymsg" "$_dk/spark-bar"
+dock() { SWAYSOCK=$_dk/sock XDG_RUNTIME_DIR=$_dk/run SPARK_SHELL_BAR=$_dk/spark-bar PATH="$_dk/bin:$H/lx:$PATH" sh "$SH" "$@" 2>&1; }
+_dko=''
+rc=0; out=$(dock desktop keyboard screen dock-home 200) || rc=$?; _dkp=$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null)
+{ [ "$rc" = 0 ] && [ "$out" = 'home is above the on-screen keyboard' ] && lives "${_dkp:-0}" && [ "$(cat "$_dk/home")" = '658 52 604 621' ]; } || _dko="$_dko [dock: rc=$rc $out $(cat "$_dk/home")]"
+rc=0; out=$(dock desktop keyboard screen undock-home) || rc=$?
+{ [ "$rc" = 0 ] && ! lives "${_dkp:-0}" && [ "$(cat "$_dk/home")" = '658 158 604 764' ] && [ ! -e "$_dk/run/spark-shell-bar.keyboard.home" ]; } || _dko="$_dko [undock: rc=$rc $out $(cat "$_dk/home")]"
+dock desktop keyboard screen dock-home 200 >/dev/null; printf '700 300 604 500' > "$_dk/home"   # the person moved and sized it meanwhile
+dock desktop keyboard screen undock-home >/dev/null; [ "$(cat "$_dk/home")" = '700 300 604 500' ] || _dko="$_dko [moved: $(cat "$_dk/home")]"
+printf '658 158 604 764' > "$_dk/home"
+rc=0; out=$(dock desktop keyboard screen dock-home 700) || rc=$?
+{ [ "$rc" = 3 ] && [ "$out" = 'too little room above the on-screen keyboard: 621 pixels' ] && [ ! -s "$_dk/run/spark-shell-bar.keyboard" ] && [ "$(cat "$_dk/area_h")" = 1044 ]; } || _dko="$_dko [short: rc=$rc $out]"
+[ -z "$_dko" ] && ok "dock-home: the keyboard on and home fitted above its strip (621 of 764 pixels, centred); undock-home: off, and home's size and place back, but where the person moved it it stays; too little room is status 3 with the keyboard off again" || bad "dock-home" "$_dko"
 if [ -r /proc/self/cmdline ]; then   # a pid file left by a job that is gone, its pid another program's now: that one is never ended
     sleep 300 & _oks=$!; echo "$_oks" > "$H/osk/run/spark-shell-bar.keyboard"
     out=$(osk desktop keyboard screen off); _okg=0; kill -0 "$_oks" 2>/dev/null && _okg=1; kill -9 "$_oks" 2>/dev/null; wait "$_oks" 2>/dev/null || :   # wait gives the killed sleep's 137, and set -e would end the suite
