@@ -434,9 +434,13 @@ panel_rows_notes() {   # a new note, the newest five and a more row; full, all o
     notes_list > "$TMP/notes.l"; _n=0
     # the full page: the notes in no category first, then each category under its heading, by name, the newest first inside it
     # (#a5-notes); Home's short form stays the newest five from any category
-    if [ "${2:-}" = full ] && [ -s "$TMP/notes.l" ]; then awk -F '\t' '{ print ($4 == "" ? "0" : "1" tolower($4)) "\t" NR "\t" $0 }' "$TMP/notes.l" | sort -t "$TAB" -k1,1 -k2,2n | cut -f3- > "$TMP/notes.g" && mv "$TMP/notes.g" "$TMP/notes.l"; fi
-    _npc=''; notes_with_tags "$TMP/notes.l" > "$TMP/notes.lt"
-    [ "${2:-}" != full ] || awk -F '\t' '$4 != "" { n[$4]++ } END { for (c in n) print c "\t" n[c] }' "$TMP/notes.l" > "$TMP/notes.counts"
+    # one sort: no category (an empty fourth field) first, then the categories by name in any case, the newest first in each
+    if [ "${2:-}" = full ] && [ -s "$TMP/notes.l" ]; then sort -t "$TAB" -k4,4f -k4,4 -k1,1nr -o "$TMP/notes.l" "$TMP/notes.l"; fi
+    _npc=''; : > "$TMP/notes.lt"   # no notes, no awk: a read of an empty folder stays in its spawn budget (#196)
+    if [ -s "$TMP/notes.l" ]; then
+        _ncf=''; [ "${2:-}" != full ] || _ncf=$TMP/notes.counts   # the full page counts each category's notes in the same awk (#196's budget)
+        notes_with_tags "$TMP/notes.l" "$_ncf" > "$TMP/notes.lt"
+    fi
     while IFS="$TAB" read -r _e _nm _f _ntg _c; do
         [ -z "${NOTES_WORDS:-}" ] || note_says "$_f" "$NOTES_WORDS" || continue   # a search from Home: the notes that say every word
         # a category's own row leads its notes, as their heading: its color, its name and its count; Enter steps its color, F2

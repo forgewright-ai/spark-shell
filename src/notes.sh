@@ -82,10 +82,11 @@ notes_colors_json() {   # -> {"CATEGORY": "#rrggbb"} for every category that has
         _ncj=$(printf '%s' "$_ncj" | jq -c --arg k "$_ncd" --arg v "$(notes_color_hex "$_ncc")" '. + {($k): $v}')
     done; printf '%s' "$_ncj"
 }
-notes_with_tags() {   # notes_with_tags LIST -> each line of LIST as EPOCH<tab>NAME<tab>FILE<tab>|TAGS<tab>CATEGORY: its tags, #words after a
+notes_with_tags() {   # notes_with_tags LIST [COUNTS] -> each line of LIST as EPOCH<tab>NAME<tab>FILE<tab>|TAGS<tab>CATEGORY: its tags, #words after a
     # space or at a line's start, once each, five at most, read by one awk for the whole list (#a5-notes); |TAGS is never empty, so
-    # an empty category, last, cannot close the fields up
-    awk -F '\t' -v OFS='\t' '{
+    # an empty category, last, cannot close the fields up; with COUNTS, each category's count of notes there as NAME<tab>N, in the same pass
+    awk -F '\t' -v OFS='\t' -v counts="${2:-}" '{
+        if ($4 != "") per[$4]++
         f = $3; tags = ""; n = 0; split("", seen)
         while ((getline l < f) > 0) {
             s = " " l
@@ -95,7 +96,8 @@ notes_with_tags() {   # notes_with_tags LIST -> each line of LIST as EPOCH<tab>N
                 s = substr(s, RSTART + RLENGTH)
             }
         }
-        close(f); print $1, $2, $3, "|" tags, $4 }' "$1"
+        close(f); print $1, $2, $3, "|" tags, $4 }
+        END { if (counts != "") { printf "" > counts; for (c in per) print c, per[c] > counts } }' "$1"
 }
 note_id_of() { printf '%s' "${1#"$NOTES_DIR"/}"; }   # note_id_of FILE -> its id: FILE.md, or CATEGORY/FILE.md
 note_category_of() { case $1 in */*) printf '%s' "${1%%/*}" ;; esac; }   # note_category_of ID -> its category, empty for none
