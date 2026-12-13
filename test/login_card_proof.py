@@ -17,6 +17,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import shutil
 import socket
 import struct
 import sys
@@ -153,14 +154,15 @@ def main():
     greetd = Greetd(sock)
     greetd.start()
     # the card as template/login/run starts it: the palette in its environment, then spark-dialog login and its words
+    power = shutil.which("true") or "/bin/true"   # the card takes its power commands as absolute paths: one that does nothing
     card = out / "card.sh"
     card.write_text("#!/bin/sh\n"
                     "export HEX_BG=101418 HEX_FG=d0d4d8 HEX_ACCENT=7aa2f7 HEX_MUTED=6b7280 HEX_ANSI_1=f7768e HEX_ANSI_2=9ece6a\n"
                     "export PANEL_BG=101418 PANEL_HI=1f2933 PANEL_MUTED=6b7280\n"
                     "export GREETD_SOCK='%s'\n"
-                    "'%s' login --window --signed-in '%s' --last '%s' --font 'DejaVu Sans Mono 12' --desktop on --restart true --shutdown true 2>>'%s'\n"
+                    "'%s' login --window --signed-in '%s' --last '%s' --font 'DejaVu Sans Mono 12' --desktop on --restart '%s' --shutdown '%s' 2>>'%s'\n"
                     "echo \"the card ended with status $?\" >> '%s'\n"
-                    % (sock, dialog, mark, last, log, log))
+                    % (sock, dialog, mark, last, power, power, log, log))
     card.chmod(0o755)
     d = desk.Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1920, 1080, "normal"),), config=(("WALLPAPER", "none"),))
 
