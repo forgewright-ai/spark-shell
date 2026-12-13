@@ -653,7 +653,7 @@ case "$*" in
     "-t -f RUNNING general") echo running ;;
     "-g GENERAL.NM-MANAGED device show wlan0") echo yes ;;
     "-t -e yes -f SIGNAL,SECURITY,SSID dev wifi list --rescan auto") printf '80:WPA2:cafe\n' ;;
-    "-t -e yes -f IN-USE,SSID dev wifi list")
+    "-t -e yes -f IN-USE,SSID dev wifi list --rescan no")
         if [ -f "$HOME/wifi.native.json" ]; then jq -r '.active as $p | .profiles[$p].connection.id // empty | "*:" + .' "$HOME/wifi.native.json"
         else printf '*:home\n'; fi ;;
     "--ask dev wifi connect cafe ifname wlan0 hidden no"|"--ask dev wifi connect cafe ifname wlan0 hidden yes") IFS= read -r pw || exit 4; printf '%s\n' "$pw" >> "$log"; printf 'Password (802-11-wireless-security.psk): \n'
@@ -1072,6 +1072,14 @@ for rc in linux/.bashrc macos/.zshrc; do
         && ok "rc files: $rc keeps the order (starship, sgr.sh, spark's hook, zoxide)" || bad "$rc order" "starship $l_st sgr $l_sgr hook $l_hook zoxide $l_zo"
     l_you=$(grep -n 'config/spark-shell/rc' "$REPO/template/$rc" | grep -v '^[0-9]*:#' | head -1 | cut -d: -f1)
     [ -n "$l_you" ] && [ "$l_you" -gt "$l_zo" ] && ok "rc files: $rc sources ~/.config/spark-shell/rc (yours) last" || bad "$rc yours" "line $l_you vs zoxide $l_zo"
+    # that line is the file's last word: with no rc of yours it must leave status 0, or the first prompt of every new shell shows a failure
+    _ry=$(sed -n "${l_you}p" "$REPO/template/$rc"); _rh=$(mktemp -d); _rs=bash; command -v bash >/dev/null 2>&1 || _rs=zsh
+    _r0=0; HOME=$_rh "$_rs" -c "$_ry" >/dev/null 2>&1 || _r0=$?
+    mkdir -p "$_rh/.config/spark-shell"; echo 'echo mine' > "$_rh/.config/spark-shell/rc"
+    _r1=$(HOME=$_rh "$_rs" -c "$_ry" 2>&1) || :
+    [ "$_r0" = 0 ] && [ "$_r1" = mine ] && [ "$(tail -n 1 "$REPO/template/$rc")" = "$_ry" ] \
+        && ok "rc files: $rc ends with status 0 when you have no rc of your own (the first prompt shows no failure), and runs yours when you have one" || bad "$rc last status" "no rc: $_r0, with one: $_r1"
+    rm -rf "$_rh"
 done
 for t in minimal full; do
     st_t=$REPO/template/.config/starship.toml.$t
@@ -5724,6 +5732,23 @@ out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2
     && ok "spark-shell notes add and find" || bad "notes add/find command" "$(sh "$SH" notes find eggs 2>&1)"
 rm -f "$HOME/swaymsg.log"; out=$(SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes the jabra mic levels </dev/null 2>&1)
 [ "$out" = 'opened the jabra mic levels' ] && grep -qxF -- "-- exec foot -e true '$HOME/notes/jabra.md'" "$HOME/swaymsg.log" && ok "spark-shell notes NAME: away from a terminal, the note opens in the desktop's" || bad "notes open command" "$out"
+# a fresh machine with no editor (the first Arch install of 2026-12-13): a new note makes no file and says what to do;
+# with micro on PATH and no EDITOR the note opens in micro (EDITORS_PLAIN, micro first)
+_ne=''; _nep=$H/noeditor; mkdir -p "$_nep/micro"
+for _d in /usr/local/bin /usr/bin /bin; do for _x in "$_d"/*; do _b=${_x##*/}
+    case $_b in vi|vim|vim.*|nvi|nvim|ex|view|nano|rnano|micro|xdg-mime|ed|emacs*|mg|jed|joe|kak|hx|helix) continue ;; esac
+    [ -x "$_x" ] && [ ! -e "$_nep/$_b" ] && ln -s "$_x" "$_nep/$_b"; done; done
+printf '#!/bin/sh\nexit 0\n' > "$_nep/micro/micro"; chmod +x "$_nep/micro/micro"
+_nec=$(find "$HOME/notes" -name '*.md' | grep -c .)
+( unset EDITOR VISUAL; SWAYSOCK=$H/sock PATH="$H/lx:$_nep"; export SWAYSOCK PATH; mcp notes "$(call 1 notes_new)" )
+ans 1 | jq -r '.result.content[0].text' | grep -qF 'no editor here: spark-shell on installs micro' && [ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] \
+    || _ne="$_ne [none: $(ans 1 | head -c 300) $_nec $(find "$HOME/notes" -name '*.md' | grep -c .)]"
+rm -f "$HOME/swaymsg.log"
+( unset EDITOR VISUAL; SWAYSOCK=$H/sock PATH="$H/lx:$_nep/micro:$_nep"; export SWAYSOCK PATH; mcp notes "$(call 1 notes_new)" )
+grep -q "^-- exec foot -e micro '$HOME/notes/[0-9-]*\.md'$" "$HOME/swaymsg.log" || _ne="$_ne [micro: $(ans 1 | head -c 300) $(cat "$HOME/swaymsg.log" 2>&1)]"
+find "$HOME/notes" -maxdepth 1 -name '[0-9][0-9][0-9][0-9]-*.md' -newer "$_nep/micro/micro" -exec rm -f {} +
+rm -rf "${_nep:?}"
+[ -z "$_ne" ] && ok "a new note with no editor here: no file made, the row names spark-shell on, which installs micro; with micro on PATH and no EDITOR, the note opens in micro" || bad "no editor" "$_ne"
 rc=0; out=$(sh "$SH" notes nothing like it 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell notes: no unique note named nothing like it; use its filename (spark-shell notes lists them)' ] && ok "spark-shell notes NAME: no such note, refused" || bad "notes refuse" "rc=$rc $out"
 out=$(sh "$SH" reminders add tomorrow 7:30pm feed the cat 2>&1); [ "$out" = 'reminder tomorrow 19:30 feed the cat' ] && ok "spark-shell reminders add: the day, the time, the words" || bad "reminders add command" "$out"
 out=$(sh "$SH" reminders 2>&1); printf '%s\n' "$out" | grep -q '^tomorrow$' && printf '%s\n' "$out" | grep -q '^  19:30  *feed the cat$' && printf '%s\n' "$out" | grep -q '^later$' \
@@ -6057,6 +6082,15 @@ else
     case $_iwt in ' 80% 70%'|' 80% 70% 80% 70%') _iwo=1 ;; *) _iwo='' ;; esac
     [ -n "$_iwo" ] && [ ! -e "$H/iwcwd/ran" ] && ok "wifi's level is iw's signal line, under dash and bash: a network named like one is a name, and what is no number is not read" || bad "wifi name" "$_iwt $(ls "$H/iwcwd") $line"
     rm -rf "$H/iwbin" "$H/iwcwd" "$H/iw.out"
+    # no iw, and a driver that leaves /proc/net/wireless empty (a minimal Arch): NetworkManager's own number, from the list it
+    # holds (--rescan no)
+    mkdir -p "$H/nmbin"; cp "$SPARK_SHELL_PROC/net/wireless" "$H/wireless.keep"; sed -i.bak '/wlan0:/d' "$SPARK_SHELL_PROC/net/wireless"
+    printf '#!/bin/sh\n[ "$*" = "-t -f IN-USE,SIGNAL dev wifi list ifname wlan0 --rescan no" ] || exit 1\nprintf " :40\\n*:73\\n"\n' > "$H/nmbin/nmcli"
+    printf '#!/bin/sh\nexit 1\n' > "$H/nmbin/iw"; chmod +x "$H/nmbin/nmcli" "$H/nmbin/iw"
+    line=$(PATH="$H/nmbin:$PATH" sh "$SH" bar status --once)
+    _nml=$(printf '%s' "$line" | jq -r '.[] | select(.name == "wifi" and .instance == "gauge") | .label')
+    cp "$H/wireless.keep" "$SPARK_SHELL_PROC/net/wireless"; rm -rf "$H/nmbin" "$H/wireless.keep" "$SPARK_SHELL_PROC/net/wireless.bak"
+    case $_nml in *73%*) ok "wifi's level with no iw and no /proc/net/wireless line: NetworkManager's number for the network in use (73%)" ;; *) bad "wifi level from NetworkManager" "$_nml" ;; esac
     # the words set (#160): the kind words where the signs were, in the colors the signs take (the accent for what is on and
     # connected), the gauges as they were, the battery its word and its number
     printf 'BAR_GLYPHS=words\n' >> "$HOME/.config/spark-shell/config"; line=$(sh "$SH" bar status --once)
@@ -9942,6 +9976,21 @@ if [ "$(uname -s)" != Darwin ]; then
     mkdir -p "$H/globdir"; : > "$H/globdir/Jx"; printf 'out\tuse J*\tout J*\n' > "$H/.local/state/spark-shell/panel/undo"
     out=$(cd "$H/globdir" && sh "$SH" panel undo all 2>&1 || :)
     [ "$out" = "$(printf '\342\234\227') J* is not in the list now" ] && ok "undo: a step's ARG with a glob is played as written, never as the files it matches" || bad "undo glob" "$out"
+    # every provider answers initialize before its section's slow work: with nmcli and the Wi-Fi and VPN observers taking
+    # 6 s each, initialize and a ping are answered in under 3 s, and none of them ran (the dialog gives initialize 5 s; a
+    # cold login made Wi-Fi's "it did not answer" on a page that was not its own)
+    _slow=$H/slowstart; mkdir -p "$_slow"; _pyreal=$(command -v python3); _nmreal=$(command -v nmcli || echo /nonexistent)
+    printf '#!/bin/sh\necho "nmcli $*" >> "%s/ran"; sleep 6; exec "%s" "$@"\n' "$_slow" "$_nmreal" > "$_slow/nmcli"
+    printf '#!/bin/sh\ncase "$*" in *wifi_session.py*|*vpn_session*) echo "python3 $*" >> "%s/ran"; sleep 6 ;; esac\nexec "%s" "$@"\n' "$_slow" "$_pyreal" > "$_slow/python3"
+    chmod +x "$_slow/nmcli" "$_slow/python3"; touch "$H/nm.on"; _late=''
+    for _sec in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$REPO/src/rows.sh"); do
+        rm -f "$_slow/ran"; _t0=$(date +%s%N)
+        ( PATH="$_slow:$PATH"; export PATH; mcp "$_sec" "$(rq 1 ping)" ) >/dev/null 2>&1 || :
+        _ms=$(( ($(date +%s%N) - _t0) / 1000000 ))
+        { [ "$_ms" -lt 3000 ] && [ ! -s "$_slow/ran" ] && [ "$(ans 1 | jq -r '.result | type')" = object ]; } || _late="$_late [$_sec ${_ms}ms $(tr '\n' ';' 2>/dev/null < "$_slow/ran" | cut -c1-160)]"
+    done
+    rm -f "$H/nm.on"; rm -rf "${_slow:?}"
+    [ -z "$_late" ] && ok "provide: every section answers initialize and a ping in under 3 s with nmcli and the Wi-Fi and VPN observers slowed to 6 s, none of them run first" || bad "initialize before the slow work" "$_late"
     unset SWAYSOCK
 fi
 fi

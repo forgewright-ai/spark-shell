@@ -1,6 +1,24 @@
 # Changelog
 
-## vnext
+## v0.219.9
+
+- A fresh machine can write a note: micro joins the terminal tools on
+  every family (micro-editor on openSUSE), and a note opens in micro,
+  then nano, then vi when EDITOR names none. With no editor at all, a
+  new note makes no empty file and says that spark-shell on installs
+  micro. A machine with EDITOR set opens notes as before.
+
+## v0.219.8
+
+- Wi-Fi no longer shows "wifi stopped: it did not answer" at a cold
+  login: each page answers home's first question before its slow
+  work, and Wi-Fi and the VPN start watching the network at their first
+  read. The bar's Wi-Fi level reads NetworkManager's own number where
+  iw and the kernel's list say none (a minimal Arch showed 0 bars). A
+  network the page cannot join says why: no name, not an access point,
+  enterprise, unsupported security, or not ready to join.
+
+## v0.219.7
 
 - An update now restarts an older notifications server when nothing
   is on the screen; with notices showing, or a server from before
@@ -8,6 +26,11 @@
 - The notifications' own steps reach a server started before an
   update, until the next login restarts it; a step that reaches no
   server says so.
+
+## v0.219.6
+
+- The first prompt of a new shell no longer shows a failure when you
+  have no ~/.config/spark-shell/rc of your own.
 
 ## v0.219.5
 
