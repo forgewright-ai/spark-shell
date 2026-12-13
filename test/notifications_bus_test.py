@@ -31,16 +31,18 @@ BUS_CONF = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configur
 <policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy>
 </busconfig>
 """
-# the real home's folders a server or a step of spark-shell's writes in: a test that touches one fails, loudly
+# the files a notifications server writes in a home it was started with: one of these in the real home changing is
+# this test's server, never the session's own (the session's live in its runtime folder), and fails it, loudly. The
+# folders around them are not watched: a desktop in use writes its own state there meanwhile
 REAL_HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
-WATCHED = [REAL_HOME / ".local/state/spark-shell", REAL_HOME / ".config/spark-shell", REAL_HOME / ".local/share/dbus-1"]
+WATCHED = [REAL_HOME / ".local/state/spark-shell", REAL_HOME / ".local/share/dbus-1/services"]
 
 
 def real_home_marks():
-    """Every file under the watched folders of the real home, with its time: what a test must leave as it was."""
+    """The notifications server's files in the real home, with their times: what a test must leave as it was."""
     marks = {}
     for top in WATCHED:
-        for f in top.rglob("*") if top.is_dir() else ():
+        for f in top.glob("*otification*") if top.is_dir() else ():
             try:
                 marks[str(f)] = f.stat().st_mtime_ns
             except OSError:
@@ -295,6 +297,31 @@ class Signals(unittest.TestCase):
             self.notify(self.b, "in between", drawn=False)
         self.start()
         self.assertGreater(self.notify(self.b, "to the new one"), nid, "the next server goes on from the newest id")
+
+    def test_a_notify_already_on_its_way_when_it_ends_gets_an_error_never_a_lost_id(self):
+        """red on #239: the server held still, EndIfIdle and then a Notify are queued for it, the Notify addressed to its
+        own connection as one the bus had already routed there. Let go, it ends first, and the Notify gets an error."""
+        owner = self.connect().get_name_owner(NAME)
+        os.kill(self.server.pid, signal.SIGSTOP)
+        try:
+            ends = subprocess.Popen(["sh", "-c", 'dbus-send --session --print-reply --reply-timeout=5000 "$@"; e=$?; exit $e', str(REPO / "spark-shell"),
+                                     "--dest=" + OWN, PATH, OWN + ".EndIfIdle"], env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.address),
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            time.sleep(1)   # its call is with the bus, queued for the held server, before the Notify
+            said = []
+            self.b.get_object(owner, PATH).Notify("mail", dbus.UInt32(0), "", "in flight", "a body", [], {}, -1, dbus_interface=NAME,
+                                                  reply_handler=lambda nid: said.append(("id", int(nid))),
+                                                  error_handler=lambda e: said.append(("error", e.get_dbus_name())))
+            self.pump(0.3)
+        finally:
+            os.kill(self.server.pid, signal.SIGCONT)
+        out, _ = ends.communicate(timeout=10)
+        self.assertIn("boolean true", out, "nothing was on the screen: it ended")
+        self.until(lambda: said, "the Notify answered")
+        # an error, never an id: the server's own Ended where it dispatches the call, the bus's NoReply where it ended
+        # first (as on GLib 2.84, the box's): either way the app hears it was not shown
+        self.assertEqual(said[0][0], "error", "an error back, never an id from the ended server: %s" % said)
+        self.assertIn(said[0][1], (OWN + ".Ended", "org.freedesktop.DBus.Error.NoReply"))
 
     def test_end_if_idle_with_a_card_on_the_screen_says_no_and_stays(self):
         self.notify(self.b, "still here")

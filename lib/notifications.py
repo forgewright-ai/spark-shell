@@ -494,6 +494,7 @@ def serve(state_path, look_path, drawer_cmd):
         # byte_arrays: a picture among the hints comes as one string of bytes, never an object a byte
         @dbus.service.method(NAME, in_signature="susssasa{sv}i", out_signature="u", byte_arrays=True, sender_keyword="sender")
         def Notify(self, app, replaces, icon, summary, body, actions, hints, timeout, sender=None):
+            self.not_ended()
             note = self.book.note(app, int(replaces), summary, body, [str(a) for a in actions], dict(hints), int(timeout),
                                   sender=str(sender or ""))
             pops = self.book.pops(note, self.draws())
@@ -511,6 +512,7 @@ def serve(state_path, look_path, drawer_cmd):
 
         @dbus.service.method(NAME, in_signature="u", out_signature="", sender_keyword="sender")
         def CloseNotification(self, nid, sender=None):
+            self.not_ended()
             """Its own sender's call alone: another app's word closes nothing."""
             if self.book.owner(int(nid)) == str(sender or "") and self.book.close(int(nid)):
                 self.left([int(nid)], CLOSED)
@@ -529,8 +531,15 @@ def serve(state_path, look_path, drawer_cmd):
             pass
 
         # --- spark-shell's own: each first asks ours_only
+        def not_ended(self):
+            """Ended for a newer server (EndIfIdle): a call the bus had already handed this one, before its names went,
+            gets an error back, never an id from a server that is gone (red on #239)."""
+            if self.handed:
+                raise dbus.exceptions.DBusException("this notifications server ended for a newer one: send it again", name=OWN + ".Ended")
+
         def ours_only(self, msg, sender):
             """A call to the own name, from spark-shell's own process; any other raises and changes nothing."""
+            self.not_ended()
             try:
                 pid = int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus"))
             except dbus.exceptions.DBusException:
