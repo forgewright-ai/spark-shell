@@ -632,6 +632,10 @@ pub fn run(pidfile: &str) -> Result<(), String> {
         .map_err(|e| format!("event loop: {}", e.error))?;
     // the app it types into, as sway says the focus moves; none where no sway answers
     follow(&handle, &mut app.board, FOLLOW_AGAIN);
+    // docked at once: the loop turns only after an event, and none may come until something moves (a Super+k that
+    // showed nothing, #a5-touch-home)
+    app.turn();
+    let _ = conn.flush();
     let ran = event_loop.run(None, &mut app, |app| {
         app.turn();
         if app.stop {
