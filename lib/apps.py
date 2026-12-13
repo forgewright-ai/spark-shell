@@ -6,7 +6,6 @@ DBus activation and desktop actions. Rust owns the Apps workflow/preferences.
 Only an explicit launch operation executes a discovered application's data.
 """
 import base64
-from contextlib import contextmanager
 import ctypes as C
 import ctypes.util
 import hashlib
@@ -95,22 +94,6 @@ def most_recent(app, tree):
             return latest
         raise RuntimeError("Cannot reliably order matching windows in separate groups; choose a window in Workspace or use Application default")
     return choose(tree)
-
-
-@contextmanager
-def launch_stdio():
-    # Desktop children must not inherit the host's JSON pipes. Keep the adapter's
-    # descriptors for its receipt, and let the application outlive the helper.
-    saved = [os.dup(fd) for fd in (0, 1, 2)]
-    try:
-        with open(os.devnull, "r+b", buffering=0) as null:
-            for fd in (0, 1, 2):
-                os.dup2(null.fileno(), fd)
-            yield
-    finally:
-        for fd, copy in enumerate(saved):
-            os.dup2(copy, fd)
-            os.close(copy)
 
 
 # GLib's known terminal list (gdesktopappinfo.c). A private xterm -e bridge
@@ -283,7 +266,6 @@ class Desktop:
 
     def launch(self, ident, mode):
         info = self.entry(ident)  # Revalidate the identity immediately before execution.
-        context = None
         try:
             app = self.record(info)
             before = []
@@ -311,36 +293,44 @@ class Desktop:
             if self.gio.g_desktop_app_info_get_boolean(info, b"Terminal") and terminal_fallback():
                 os.environ["PATH"] = str(Path(__file__).resolve().parent / "shim") + os.pathsep + os.environ["PATH"]
                 os.environ["SPARK_APPS_TERMINAL_ID"] = ident.removesuffix(".desktop")
-            context = self.gio.g_app_launch_context_new()
-            with launch_stdio():
-                if mode == "new":
-                    if not app["new_window"]:
-                        raise RuntimeError("This app does not declare a New window action")
-                    # Standard desktop actions own their execution semantics.
-                    self.gio.g_desktop_app_info_launch_action(info, app["new_window"].encode(), context)
-                else:
-                    error = C.POINTER(GError)()
-                    if not self.gio.g_app_info_launch(info, None, context, C.byref(error)):
-                        message = self.text(error.contents.message) if error else "The desktop launcher refused this request"
-                        if error:
-                            self.glib.g_error_free(error)
-                        raise RuntimeError(message)
+            # the watcher starts it (lib/launch_watch.py): the program is its child, so a slow start gets a card until
+            # its first window, and a failure before any says how it ended
+            watcher = subprocess.Popen([sys.executable, "-I", str(Path(__file__).resolve().parent / "launch_watch.py"), ident, mode],
+                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                       start_new_session=True, text=True)
+            watcher.returncode = 0   # it outlives this helper on purpose: nothing here waits for it
+            try:
+                said = json.loads(watcher.stdout.readline() or "{}")
+            except ValueError:
+                said = {}
+            if "error" in said or "pid" not in said:
+                raise RuntimeError(said.get("error") or tr("The desktop launcher refused this request"))
             previous = {w["id"] for w in before}
             deadline = time.monotonic() + 1.5
+            answer = None
             while compositor.session() and time.monotonic() < deadline:
                 try:
                     opened = matching(app, window_tree())
                     if any(w["id"] not in previous for w in opened):
-                        return {"message": app["name"].lower() + " opened", "confirmed": True}
-                    if mode != "new" and any(w.get("focused") for w in opened):
-                        return {"message": app["name"].lower() + " focused", "confirmed": True}
+                        answer = {"message": app["name"].lower() + " opened", "confirmed": True}
+                    elif mode != "new" and any(w.get("focused") for w in opened):
+                        answer = {"message": app["name"].lower() + " focused", "confirmed": True}
                 except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired):
                     break
+                if answer:
+                    break
                 time.sleep(.1)
+            try:
+                watcher.stdin.write("confirmed\n" if answer else "unconfirmed\n")
+                watcher.stdin.close()
+            except OSError:
+                pass
+            if answer:
+                return answer
+            if compositor.session():
+                return {"message": tr("%s is starting; a card shows until its window opens") % app["name"].lower(), "confirmed": False}
             return {"message": app["name"].lower() + " started; no window of its own seen yet", "confirmed": False}
         finally:
-            if context:
-                self.gobject.g_object_unref(context)
             self.gobject.g_object_unref(info)
 
 
