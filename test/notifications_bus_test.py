@@ -311,7 +311,9 @@ class Signals(unittest.TestCase):
             said = []
             self.b.get_object(owner, PATH).Notify("mail", dbus.UInt32(0), "", "in flight", "a body", [], {}, -1, dbus_interface=NAME,
                                                   reply_handler=lambda nid: said.append(("id", int(nid))),
-                                                  error_handler=lambda e: said.append(("error", e.get_dbus_name())))
+                                                  error_handler=lambda e: said.append(("error", e.get_dbus_name())),
+                                                  timeout=5)   # a late call may meet no answer at all (orange forced it on the
+            # box, 21 of 21): within the 10 s wait below it is NoReply, never a hang (red on #254)
             self.pump(0.3)
         finally:
             os.kill(self.server.pid, signal.SIGCONT)
@@ -319,9 +321,10 @@ class Signals(unittest.TestCase):
         self.assertIn("boolean true", out, "nothing was on the screen: it ended")
         self.until(lambda: said, "the Notify answered")
         # an error, never an id: the server's own Ended where it dispatches the call, the bus's NoReply where it ended
-        # first (as on GLib 2.84, the box's): either way the app hears it was not shown
+        # first (as on GLib 2.84, the box's), or the bus's ServiceUnknown where the call reached the bus after the
+        # connection had gone (a slow CI runner, red on #249's run): each way the app hears it was not shown
         self.assertEqual(said[0][0], "error", "an error back, never an id from the ended server: %s" % said)
-        self.assertIn(said[0][1], (OWN + ".Ended", "org.freedesktop.DBus.Error.NoReply"))
+        self.assertIn(said[0][1], (OWN + ".Ended", "org.freedesktop.DBus.Error.NoReply", "org.freedesktop.DBus.Error.ServiceUnknown"))
 
     def test_end_if_idle_with_a_card_on_the_screen_says_no_and_stays(self):
         self.notify(self.b, "still here")
