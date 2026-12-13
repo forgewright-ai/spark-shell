@@ -1,9 +1,10 @@
 # shellcheck extended-analysis=false
 # --- reminders
-# sets: CAL_DIR REM_CHIME REM_DONE_DAYS REM_FIRED
-# reads: PANEL_CACHE REPO STATE_DIR TAB TMP US
+# sets: CAL_DIR REM_CHIME REM_DONE_DAYS REM_FIRED REM_SINCE
+# reads: PANEL_CACHE REPO ROOT STATE_DIR TAB TMP US
 CAL_DIR=$HOME/calendar
 REM_FIRED=$STATE_DIR/reminders.fired
+REM_SINCE=$STATE_DIR/reminders.since   # the minute from which a reminder of yours rings however late it is seen: written once, at the first look after this rule came
 REM_CHIME=$REPO/asset/chime.wav
 cut_chars() { jq -Rr --argjson n "$1" '.[0:$n]' 2>/dev/null || cut -c1-"$1"; }   # cut_chars N -> each line N characters at most, never half a character
 rem_local() {   # rem_local ICS-TIME [TZID] -> YYYYMMDDHHMM in local time, or nothing
@@ -21,8 +22,9 @@ rem_local() {   # rem_local ICS-TIME [TZID] -> YYYYMMDDHHMM in local time, or no
 rem_all() {   # -> START<tab>UID<tab>SUMMARY<tab>FILE per event of ~/calendar, cached while the folder is unchanged
     [ -d "$CAL_DIR" ] || return 0
     _rc=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/spark-shell}; _rc=${_rc:-$STATE_DIR}/reminders.list
-    # the cache key: the day, and every file's name, size and mtime; a step here drops the cache too (rem_forget)
-    _key="$(date +%Y%m%d) $({ stat -c '%n %s %Y' "$CAL_DIR"/*.ics 2>/dev/null || stat -f '%N %z %m' "$CAL_DIR"/*.ics 2>/dev/null || :; } | cksum)"
+    # the cache key: the day, the zone (the times kept are local: another zone moves them), and every file's name, size
+    # and mtime; a step here drops the cache too (rem_forget)
+    _key="$(date +%Y%m%d%z) ${TZ:-} $(readlink "$ROOT/etc/localtime" 2>/dev/null || :) $({ stat -c '%n %s %Y' "$CAL_DIR"/*.ics 2>/dev/null || stat -f '%N %z %m' "$CAL_DIR"/*.ics 2>/dev/null || :; } | cksum)"
     if [ -f "$_rc" ] && [ "$(sed -n 1p "$_rc")" = "$_key" ]; then sed 1d "$_rc"; return 0; fi
     for _f in "$CAL_DIR"/*.ics; do
         [ -f "$_f" ] && [ ! -L "$_f" ] || continue
@@ -50,11 +52,9 @@ rem_all() {   # -> START<tab>UID<tab>SUMMARY<tab>FILE per event of ~/calendar, c
     mkdir_private "$(dirname "$_rc")"; { echo "$_key"; cat "$TMP/rem.all"; } > "$_rc.new" && mv "$_rc.new" "$_rc"
     cat "$TMP/rem.all"
 }
-rem_list() { read_once rem.list rem_list_now; }   # -> the events from a day ago on, soonest first
-rem_list_now() {
-    _cut=$(when_of "$(( $(date +%s) - 86400 ))" %Y%m%d%H%M)
-    rem_all | awk -F '\t' -v c="$_cut" '$1 >= c'
-}
+rem_list() { read_once rem.list rem_list_now; }   # -> the events from a day ago on and, however old, the reminders spark-shell wrote that are not marked done; soonest first
+rem_day_ago() { when_of "$(( $(date +%s) - 86400 ))" %Y%m%d%H%M; }   # -> a day ago: an event of another calendar older than this is out of the list, and one of ours is late
+rem_list_now() { rem_all | awk -F '\t' -v c="$(rem_day_ago)" '$1 >= c || $2 ~ /^spark-shell-/'; }
 rem_rows() { read_once rem.rows rem_rows_now; }   # -> START<tab>UID<tab>SUMMARY<tab>FILE<tab>GROUP|COLUMN|DAY|UID<tab>OURS (1 or 0) per reminder
 rem_rows_now() {
     _now=$(date +%Y%m%d%H%M); _d1=$(rem_day 1); _d6=$(rem_day 6)
@@ -75,8 +75,9 @@ rem_group() {   # rem_group START NOW [TOMORROW SIXTH] -> due, today, tomorrow, 
 rem_hm() { _rhm=${1#????????}; printf '%s:%s' "${_rhm%??}" "${_rhm#??}"; }   # rem_hm START -> HH:MM
 rem_column() {   # rem_column START GROUP -> the column: 17:00, Fri 20:00, Tue 27 10:00, Tue 3 Nov 16:30
     _d=${1%????}; _e=$(date -d "$_d" +%s 2>/dev/null || date -j -f %Y%m%d%H%M "${_d}1200" +%s 2>/dev/null) || { rem_hm "$1"; return; }
+    [ "$2" != due ] || [ "$_d" != "$(date +%Y%m%d)" ] || { rem_hm "$1"; return; }   # due today: its time; due on an earlier day: its day too, as a later one
     case $2 in
-        due|today|tomorrow) rem_hm "$1" ;;
+        today|tomorrow) rem_hm "$1" ;;
         'this week') echo "$(when_said "$_e" %a) $(rem_hm "$1")" ;;
         *) if [ "${_d%??}" = "$(date +%Y%m)" ]; then echo "$(when_said "$_e" '%a %d' | sed 's/ 0/ /') $(rem_hm "$1")"
            else echo "$(when_said "$_e" '%a %d %b' | sed 's/ 0/ /') $(rem_hm "$1")"; fi ;;
@@ -272,14 +273,22 @@ rem_due() {   # -> UID<tab>SUMMARY of the latest reminder due, and one chime whe
     [ -z "$(find "$REM_FIRED.lock" -maxdepth 0 -mmin +1 2>/dev/null)" ] || lock_drop "$REM_FIRED.lock"   # a lock left by a pass that was killed
     # REM_LOOK: a look (check, status) rings nothing and marks nothing
     if [ -z "${REM_LOOK:-}" ] && lock_take "$REM_FIRED.lock"; then   # the bar and the tmux line both ask: one at a time, so the chime plays once
-        _new=$(grep -vxF -f "$REM_FIRED" "$TMP/rem.keys" | grep -c . || :)
+        # it rings when it is due for the first time, and either within the last day or since the late rule began here:
+        # one of yours from before that comes back in the list and is silent
+        [ -s "$REM_SINCE" ] || date +%Y%m%d%H%M > "$REM_SINCE"
+        _late=$(rem_day_ago)
+        _rings=$(grep -vxF -f "$REM_FIRED" "$TMP/rem.keys" | awk -v d="$_late" -v s="$(cat "$REM_SINCE")" '$2 >= d || $2 >= s' | tail -n 1) || :
         cp "$TMP/rem.keys" "$REM_FIRED"   # the ones due now, and no more: the file never grows
         lock_drop "$REM_FIRED.lock"
-        [ "${_new:-0}" -eq 0 ] || [ -n "${SPARK_SHELL_NO_CHIME:-}" ] || rem_chime
-        [ "${_new:-0}" -eq 0 ] || notify_send x-spark-shell.reminder "$(tail -1 "$TMP/rem.due" | cut -f3)" "due now" reminders 'open Reminders'
+        [ -z "$_rings" ] || rem_ring "${_rings% *}" "${_rings##* }" "$_late"
     fi
     [ -s "$TMP/rem.due" ] || return 0
     tail -1 "$TMP/rem.due" | cut -f2,3
+}
+rem_ring() {   # rem_ring UID START LATE -- the chime and the notification of a reminder due for the first time; one seen more than a day late (before LATE) says when it was due
+    [ -n "${SPARK_SHELL_NO_CHIME:-}" ] || rem_chime
+    _rrw='due now'; [ "$2" -ge "$3" ] || _rrw=$(tl 'was due %s' "$(rem_column "$2" due)")
+    notify_send x-spark-shell.reminder "$(awk -F '\t' -v u="$1" -v s="$2" '$2 == u && $1 == s { print $3; exit }' "$TMP/rem.due")" "$_rrw" reminders 'open Reminders'
 }
 rem_chime() {   # the short sound once, not waited for: PipeWire, else ALSA, else afplay (macOS)
     [ -r "$REM_CHIME" ] || return 0

@@ -13295,6 +13295,30 @@ else
     SPARK_SHELL_NO_CHIME=1 WAYLAND_DISPLAY=wayland-1 sh "$SH" bar due >/dev/null 2>&1 || :; SPARK_SHELL_NO_CHIME=1 WAYLAND_DISPLAY=wayland-1 sh "$SH" bar due >/dev/null 2>&1 || :
     for _i in $(seq 1 30); do [ -s "$nlog" ] && break; sleep .1; done; sleep 0.3
     [ "$(cat "$nlog" 2>/dev/null)" = '-a|spark-shell|-c|x-spark-shell.reminder|-A|default=open Reminders|--|call the vet|due now|' ] && ok "a reminder due: one notification, spark-shell's, with its kind and what a click on it does, in words (#71)" || bad "reminder notification" "$(cat "$nlog" 2>&1)"
+    # one of yours seen more than a day late stays in the list, with its day, until it is marked done. From before the late
+    # rule began on this machine it is silent; one that came due after that rings once and says when it was due. An event
+    # another calendar wrote that long ago stays out, as before
+    rem_ics() { printf 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:%s\r\nDTSTART:%s\r\nSUMMARY:%s\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' "$2" "$3" "$4" > "$HOME/calendar/$1.ics"; }   # rem_ics FILE UID DTSTART SUMMARY
+    rem_pass() { SPARK_SHELL_NO_CHIME=1 WAYLAND_DISPLAY=wayland-1 sh "$SH" bar due >/dev/null 2>&1 || :; }   # the bar's look at what is due
+    _rsince=$HOME/.local/state/spark-shell/reminders.since
+    rem_ics old spark-shell-test-old@box "$(ago 4320)" 'renew the passport'; rem_ics theirs khal-long-past "$(ago 4320)" 'a meeting long past'
+    date +%Y%m%d%H%M > "$_rsince"; rm -f "$nlog"; rem_pass; rem_pass; sleep 0.6
+    _rl=$(NL reminders --list)
+    printf '%s\n' "$_rl" | grep 'renew the passport' | grep -Eq '[A-Za-z]{3} +[0-9]{1,2}( [A-Za-z]{3})? [0-9]{2}:[0-9]{2}' && ! printf '%s\n' "$_rl" | grep -q 'a meeting long past' && [ ! -s "$nlog" ] \
+        && ok "a reminder of yours three days late, from before the late rule began here: in the list with its day, and silent; another calendar's event that old stays out" || bad "reminder late, before the rule" "$_rl | $(cat "$nlog" 2>&1)"
+    printf '%s' "$(ago 7200)" | tr -d T | cut -c1-12 > "$_rsince"; rem_ics late spark-shell-test-late@box "$(ago 2880)" 'pay the rent'
+    rm -f "$nlog"; rem_pass; rem_pass
+    for _i in $(seq 1 30); do [ -s "$nlog" ] && break; sleep .1; done; sleep 0.3
+    [ "$(grep -c . "$nlog" 2>/dev/null)" = 1 ] && grep -Eq '^-a\|spark-shell\|-c\|x-spark-shell.reminder\|-A\|default=open Reminders\|--\|pay the rent\|was due [A-Za-z]{3} +[0-9]{1,2}( [A-Za-z]{3})? [0-9]{2}:[0-9]{2}\|$' "$nlog" \
+        && ok "a reminder of yours that came due after the late rule began, seen two days late: it rings once and says when it was due" || bad "reminder late, after the rule" "$(cat "$nlog" 2>&1)"
+    NL reminders 'done' pay the rent >/dev/null 2>&1 || :
+    NL reminders --list | grep -q 'pay the rent' && bad "reminder late, done" "$(NL reminders --list)" || ok "a late reminder marked done leaves the list"
+    # the list's cache holds local times: an event with a time in UTC is listed by the zone the list is read in, the same day
+    _rz=$( (TZ=UTC0 date -d '+1 day' +%Y%m%d 2>/dev/null || TZ=UTC0 date -v+1d +%Y%m%d) )T120000Z; rem_ics zone khal-zone "$_rz" 'the zone check'
+    _rz1=$(TZ=UTC0 NL reminders --list | grep 'the zone check'); _rz2=$(TZ='<+03>-3' NL reminders --list | grep 'the zone check')
+    case $_rz1 in *12:00*) true ;; *) false ;; esac && case $_rz2 in *15:00*) true ;; *) false ;; esac \
+        && ok "reminders in another zone, the same day: an event with a UTC time is listed at the new zone's time, not the cached one's" || bad "reminder zone" "$_rz1 | $_rz2"
+    rm -f "$HOME/calendar/old.ics" "$HOME/calendar/theirs.ics" "$HOME/calendar/late.ics" "$HOME/calendar/zone.ics" "$_rsince"; rm -rf "$HOME/calendar/done"
     # a click on it: notify-send says the action, and home opens at the reminders
     rm -f "$HOME/.local/state/spark-shell/reminders.fired" "$nlog" "$HOME/home.asked"; touch "$HOME/notify.click"
     printf '#!/bin/sh\ncase "$2" in open) printf "%%s\\n" "$4" >> "$HOME/home.asked"; exit 0 ;; esac\nexec %s "$@"\n' "$fixture_python" > "$H/.local/bin/python3"; chmod +x "$H/.local/bin/python3"
