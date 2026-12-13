@@ -368,6 +368,37 @@ fn category_and_launch_are_choice_rows_that_open_a_checked_list() {
 }
 
 #[test]
+fn an_app_the_adapter_marks_starts_hidden_and_the_persons_show_holds() {
+    // purple line 94: distro/apps-hidden names apps a package pulls in that no one uses as one (qv4l2, qvidcap); the
+    // adapter marks them hidden_default, and they wait under hidden apps until the person shows one
+    let mut a = app();
+    a.apps.pending = Some((7, "catalog".into()));
+    a.apps
+        .receive(
+            7,
+            json!({"apps":[
+                {"id":"camera.desktop","name":"camera","categories":["AudioVideo"]},
+                {"id":"qv4l2.desktop","name":"Qt V4L2 test Utility","categories":["AudioVideo"],"hidden_default":true},
+                {"id":"qvidcap.desktop","name":"Qt V4L2 video capture utility","categories":["AudioVideo"],"hidden_default":true}
+            ]}),
+        )
+        .unwrap();
+    assert_eq!(
+        a.apps.visible("").iter().map(|e| e.id.as_str()).collect::<Vec<_>>(),
+        ["camera.desktop"],
+        "the marked ones start hidden"
+    );
+    assert_eq!(line(&lines(&a), &Action::Hidden).value, "2", "under hidden apps, two");
+    act(&mut a, Action::Hidden);
+    pick(&mut a, Action::Launch("qv4l2.desktop".into()));
+    act(&mut a, Action::Visibility("qv4l2.desktop".into()));
+    a.apps.prefs = Preferences::load(&a.apps.path).unwrap();
+    assert!(!a.apps.preference("qv4l2.desktop").hidden, "the person's show holds, after a restart too");
+    assert!(a.apps.preference("qvidcap.desktop").hidden);
+    cleanup(&a);
+}
+
+#[test]
 fn hidden_apps_are_a_list_of_their_own_and_never_leak_into_the_homes_search() {
     let mut a = app();
     a.apps.pending = Some((7, "catalog".into()));

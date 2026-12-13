@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- A tap or click on home's three bars goes to home's first page from
+  any page; there it clears the search.
+- Settings' last group is headed general, not spark.
+- Apps a package pulls in that no one opens, such as qv4l2, start
+  hidden in home's apps.
+
 ## v0.219.13
 
 - Before spark-shell on desktop asks to continue, it names every

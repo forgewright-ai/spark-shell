@@ -26,6 +26,14 @@ class Contracts(unittest.TestCase):
             with self.assertRaises(ValueError):
                 apps.request(data)
 
+    def test_the_apps_hidden_by_default_are_the_trees_list(self):
+        # purple line 94: distro/apps-hidden, an id and its reason a line; the adapter marks them for home
+        self.assertEqual(apps.hidden_by_default(), {"footclient.desktop", "foot-server.desktop", "qv4l2.desktop", "qvidcap.desktop"})
+        for line in apps.HIDDEN_LIST.read_text().splitlines():
+            if line and not line.startswith("#"):
+                self.assertTrue(len(line.split("\t")) == 2 and line.split("\t")[1].strip(), "each with its reason: %r" % line)
+        self.assertEqual(apps.hidden_by_default(Path("/nonexistent")), set(), "no list: none hidden by it")
+
     def test_exact_window_identity_and_compositor_focus_order(self):
         one = {"id": 1, "app_id": "org.example.Editor", "name": "one"}
         two = {"id": 2, "app_id": "org.example.Editor", "name": "two"}

@@ -45,6 +45,18 @@ def run(argv, timeout=4, limit=131072):
     return result.stdout[:limit].strip()
 
 
+HIDDEN_LIST = Path(__file__).resolve().parent.parent / "distro" / "apps-hidden"
+
+
+def hidden_by_default(path=HIDDEN_LIST):
+    """-> the desktop ids home hides until the person shows them: distro/apps-hidden's first column, # lines aside."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return set()
+    return {line.split("\t", 1)[0].strip() for line in lines if line.strip() and not line.startswith("#")}
+
+
 def windows(tree):
     """Compositor focus order within each container (not a global timestamp)."""
     if tree.get("app_id") or tree.get("window_properties"):
@@ -223,6 +235,10 @@ class Desktop:
                 node = node.contents.next
         finally:
             self.glib.g_list_free(head)
+        # the apps hidden by default (distro/apps-hidden): home shows them under hidden apps until the person shows one
+        hidden = hidden_by_default()
+        for app in apps:
+            app["hidden_default"] = app["id"] in hidden
         # the name as the desktop entry writes it, in its spelling; the order by it whatever its case
         return {"apps": sorted(apps, key=lambda a: (a["name"].lower(), a["id"])), "source": "System desktop entries (GIO)"}
 
