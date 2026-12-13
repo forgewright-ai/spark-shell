@@ -10299,8 +10299,11 @@ todo   guard        the spark-guard fetched for v9.11 is not the one the tree pi
     mkdir -p "$H/nocp"; printf '#!/bin/sh\ncase "$*" in *.local/share/spark-shell/spark-*.new) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v cp)" > "$H/nocp/cp"; chmod +x "$H/nocp/cp"
     cp "$H/assets/v9.9/spark-dialog-x86_64-linux-gnu" "$H/assets/v9.10/spark-bar-x86_64-linux-gnu" "$H/assets/v9.11/"; rm -f "$bin" "$bbin" "$gbin"
     _gp=$PATH; PATH=$H/nocp:$PATH; out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on --yes 2>&1 | grep -E '^[a-z]+ +(dialog|bar|guard) ' || :); PATH=$_gp
-    [ "$out" = "todo   dialog       could not write $bin -- spark-shell on again
+    [ "$out" = "fetch  dialog       spark-dialog for v9.11
+todo   dialog       could not write $bin -- spark-shell on again
+fetch  bar          spark-bar for v9.11
 todo   bar          could not write $bbin -- spark-shell on again
+fetch  guard        spark-guard for v9.11
 todo   guard        could not write $gbin -- spark-shell on again" ] && [ -z "$(find "$H/.local/share/spark-shell" -name 'spark-*.new')" ] && [ ! -e "$bin" ] && [ ! -e "$bbin" ] && [ ! -e "$gbin" ] \
         && ok "on: a build whose copy fails is said, not said installed, and nothing is left beside it (the dialog, the bar, the guard)" || bad "build copy fails" "$out"
     rm -rf "$H/nocp"
