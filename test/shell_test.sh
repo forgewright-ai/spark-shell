@@ -9868,7 +9868,7 @@ if [ "$(uname -s)" != Darwin ]; then
         rm -f "$_slow/ran"; _t0=$(date +%s%N)
         ( PATH="$_slow:$PATH"; export PATH; mcp "$_sec" "$(rq 1 ping)" ) >/dev/null 2>&1 || :
         _ms=$(( ($(date +%s%N) - _t0) / 1000000 ))
-        { [ "$_ms" -lt 3000 ] && [ ! -s "$_slow/ran" ] && [ "$(ans 1 | jq -r '.result | type')" = object ]; } || _late="$_late [$_sec ${_ms}ms $(tr '\n' ';' < "$_slow/ran" 2>/dev/null | cut -c1-160)]"
+        { [ "$_ms" -lt 3000 ] && [ ! -s "$_slow/ran" ] && [ "$(ans 1 | jq -r '.result | type')" = object ]; } || _late="$_late [$_sec ${_ms}ms $(tr '\n' ';' 2>/dev/null < "$_slow/ran" | cut -c1-160)]"
     done
     rm -f "$H/nm.on"; rm -rf "${_slow:?}"
     [ -z "$_late" ] && ok "provide: every section answers initialize and a ping in under 3 s with nmcli and the Wi-Fi and VPN observers slowed to 6 s, none of them run first" || bad "initialize before the slow work" "$_late"
