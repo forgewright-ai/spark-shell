@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- spark-shell starts every Python program of its own isolated
+  (python3 -I): Python's path variables and your own site-packages
+  no longer reach its code.
+
 ## v0.219.8
 
 - Wi-Fi no longer shows "wifi stopped: it did not answer" at a cold

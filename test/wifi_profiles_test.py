@@ -538,6 +538,8 @@ else: raise SystemExit(1)
 ''',
             "python3": "#!" + sys.executable + "\n" + '''import json,os,sys
 from pathlib import Path
+flags=[]
+while len(sys.argv)>1 and sys.argv[1] in ('-I','-B'): flags.append(sys.argv.pop(1))   # the shell starts its Python isolated: the script is the first word after the flags
 if len(sys.argv)>1 and sys.argv[1].endswith('/lib/wifi_profiles.py'):
  sys.path.insert(0,os.environ['WIFI_PROFILE_REPO']+'/test')
  from wifi_profiles_test import NativeFixture,wifi
@@ -552,7 +554,7 @@ if len(sys.argv)>1 and sys.argv[1].endswith('/lib/wifi_profiles.py'):
   print(json.dumps(result)); raise SystemExit(0)
  except wifi.Refused as error:
   print(json.dumps({'status':error.status,'receipt':str(error)})); raise SystemExit(1)
-os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
+os.execv(sys.executable,[sys.executable,*flags,*sys.argv[1:]])
 '''}
         for name, text in programs.items():
             path = self.bins / name

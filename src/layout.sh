@@ -268,7 +268,7 @@ layout_term_line() {   # layout_term_line JSON INDEX APP ARGS -> the exec foot l
         if all(.[]; type == "number" and . == floor) and .[0] >= 20 and .[0] <= 240 and .[1] >= 5 and .[1] <= 100 then "\(.[0]) \(.[1])" else empty end' "$1")
     if [ -n "$_min" ]; then
         _lease=$(mktemp "$TMP/term.XXXXXX"); echo wait > "$_lease"
-        printf 'exec %s\n' "$(term_run "python3 $REPO/lib/layout.py $_lease $_min $(layout_launch "$3" "$4")")"
+        printf 'exec %s\n' "$(term_run "python3 -I $REPO/lib/layout.py $_lease $_min $(layout_launch "$3" "$4")")"
     else printf 'exec %s\n' "$(term_run "$(layout_launch "$3" "$4")")"; fi
 }
 layout_terminal_ready() {   # false when a lease did not confirm

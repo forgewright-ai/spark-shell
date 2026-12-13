@@ -468,7 +468,7 @@ cmd_follow() {
 # The desktop's keys are the `# key: ` sentences in the sway template, one
 # source (the README carries them verbatim and the suite holds it to them).
 LAYOUT_SEEN=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell/desktop.seen
-layout_keys() { python3 "$REPO/lib/home.py" keys "$(wm_config_template)"; }
+layout_keys() { python3 -I "$REPO/lib/home.py" keys "$(wm_config_template)"; }
 status_next() {   # the first sentence that applies, as a next row; nothing off, no row
     if [ -z "$(spark_bin)" ]; then n=spark; s="Install spark, the local AI: github.com/forgewright-ai/spark."
     elif [ -n "$(desktop_na)" ]; then return 0

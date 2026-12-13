@@ -498,7 +498,7 @@ tool_json() {   # tool_json NAME -> the tool as tools/list says it
     provide_person_ok || _tq=''   # credentials are never offered to the model
     _natives=null
     case $_ts in vpn|firewall)   # the contract's schemas once for a list of its tools, kept while the list is made
-        [ "${_natives_of:-}" = "$_ts" ] || { _natives_all=$(python3 "$REPO/lib/${_ts}_contract.py" schemas) || return 1; _natives_of=$_ts; }
+        [ "${_natives_of:-}" = "$_ts" ] || { _natives_all=$(python3 -I "$REPO/lib/${_ts}_contract.py" schemas) || return 1; _natives_of=$_ts; }
         _natives=$_natives_all ;;
     esac
     jq -cn --argjson natives "$_natives" --arg n "$1" --arg t "$_tt" --arg d "$_td" --arg p "$_tp" --arg k "$_tk" --arg q "$_tq" --arg w "$_tw" --arg h "$_th" --arg x "$_te" '
@@ -553,7 +553,7 @@ provide_tools() {   # provide_tools SECTION -> the section's tools as one JSON a
 PROVIDE_CLIENT=''
 provide_person_init() {
     PROVIDE_PERSON=''; PROVIDE_PYTHON=''
-    _auth_runtime=$(python3 "$REPO/lib/authorization.py" available 2>/dev/null) || _auth_runtime=''
+    _auth_runtime=$(python3 -I "$REPO/lib/authorization.py" available 2>/dev/null) || _auth_runtime=''
     case $_auth_runtime in available) PROVIDE_PERSON=1; PROVIDE_PYTHON=1 ;; python) PROVIDE_PYTHON=1 ;; esac
 }
 provide_python_ok() { [ "${PROVIDE_PYTHON:-}" = 1 ]; }
@@ -562,7 +562,7 @@ provide_person_ok() { [ "${PROVIDE_PERSON:-}" = 1 ]; }
 provide_authorize() {   # ID NAME ARGUMENTS -- one exact, single-use grant outside the model's channel
     provide_person_ok || return 1
     _authorized=$(printf '%s' "$3" | jq -c --argjson id "$1" --arg n "$2" '{id:$id,name:$n,arguments:.}' \
-        | python3 "$REPO/lib/authorization.py") || return 1
+        | python3 -I "$REPO/lib/authorization.py") || return 1
     [ "$_authorized" = authorized ]
 }
 provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
@@ -580,7 +580,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     THEME_ENUM_NOW=''; [ "$1" != theme ] || THEME_ENUM_NOW=$(theme_enum)   # the palette names once for this read, not once a row
     WIFI_TOOL_READ=''; [ "$1" != wifi ] || { WIFI_TOOL_NOW=$(wifi_tool); WIFI_TOOL_READ=1; }   # the wifi manager once for this read
     ROWS_READ=$TMP/once; read_once_end   # asked once a read; none left from a read cut short
-    _pr_keys='{}'; case $1 in window|power) _pr_keys=$(python3 "$REPO/lib/home.py" map "$(wm_config_template)") ;; esac
+    _pr_keys='{}'; case $1 in window|power) _pr_keys=$(python3 -I "$REPO/lib/home.py" map "$(wm_config_template)") ;; esac
     case $1 in window|layout) win_facts > "$TMP/win.facts"; WIN_FACTS_READ=1 ;; esac   # the tree read once a read
     printf '{}' > "$TMP/rows.chips"; _pr_size=''; _pr_anim=''; _pr_trn=0; _pr_tr=''
     if [ "$1" = theme ]; then
@@ -815,7 +815,7 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
 }
 provide_window_rows() {   # provide_window_rows URI -> a picker as a rows resource: arrange, move/ID or place/ID
     win_facts > "$TMP/win.facts"
-    _pwk=$(python3 "$REPO/lib/home.py" map "$(wm_config_template)")
+    _pwk=$(python3 -I "$REPO/lib/home.py" map "$(wm_config_template)")
     family_set "$(bar_style GLYPH_FAMILY stone)"
     _pwm=$(for _n in 1 2 3 4 5 6 7 8 9 10; do bar_ws_label "$_n"; echo; done | jq -R . | jq -cs .)   # the bar's labels, one a line
     jq -cn --slurpfile facts "$TMP/win.facts" --argjson keys "$_pwk" --argjson marks "$_pwm" --argjson places "${BAR_WORKSPACES:-5}" --arg uri "${1#spark-shell://window/rows/}" '
@@ -1010,7 +1010,7 @@ provide_title() { [ "$1" != about ] || return 0; [ "$1" != system ] || return 0;
 
 tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (tool_spec's _tp, _tk, _tq and _te), nothing when they do
     case $_ts in vpn|firewall)
-        _cb=$(printf '%s' "$1" | python3 "$REPO/lib/${_ts}_contract.py" check "${_ts}_$(printf '%s' "$_ta" | tr - _)") && [ -z "$_cb" ] && return
+        _cb=$(printf '%s' "$1" | python3 -I "$REPO/lib/${_ts}_contract.py" check "${_ts}_$(printf '%s' "$_ta" | tr - _)") && [ -z "$_cb" ] && return
         printf '%s\n' "${_cb:-the arguments could not be checked}"   # a checker that ends without a reason refuses too
         return ;;
     esac

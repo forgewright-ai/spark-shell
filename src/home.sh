@@ -270,7 +270,7 @@ cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS
     else panel_list "$what"; fi
 }
 bar_panel_open() {   # bar_panel_open [SECTION] -- home opened or focused, as the desktop key does
-    python3 "$REPO/lib/home.py" open "$REPO/spark-shell" "${1:-}" >/dev/null 2>&1 </dev/null &
+    python3 -I "$REPO/lib/home.py" open "$REPO/spark-shell" "${1:-}" >/dev/null 2>&1 </dev/null &
 }
 
 

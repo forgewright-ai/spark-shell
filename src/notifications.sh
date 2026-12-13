@@ -88,9 +88,9 @@ notify_serve() {   # notify_serve [--bus] -> false when the bus asked and no ser
     notify_look > "$(notify_file look)" || { case ${1:-} in --bus) return 1 ;; esac; return 0; }
     case ${1:-} in --bus)
         rm -rf "$TMP"   # no end of this shell comes after the exec to remove it
-        exec python3 "$REPO/lib/notifications.py" "$(notify_file state)" "$(notify_file look)" ${_nsd:+"$_nsd" "$SPARKBAR_NOTIFY"} </dev/null >/dev/null 2>"$(notify_file log)" ;;
+        exec python3 -I "$REPO/lib/notifications.py" "$(notify_file state)" "$(notify_file look)" ${_nsd:+"$_nsd" "$SPARKBAR_NOTIFY"} </dev/null >/dev/null 2>"$(notify_file log)" ;;
     esac
-    apart python3 "$REPO/lib/notifications.py" "$(notify_file state)" "$(notify_file look)" ${_nsd:+"$_nsd" "$SPARKBAR_NOTIFY"} </dev/null >/dev/null 2>"$(notify_file log)" &
+    apart python3 -I "$REPO/lib/notifications.py" "$(notify_file state)" "$(notify_file look)" ${_nsd:+"$_nsd" "$SPARKBAR_NOTIFY"} </dev/null >/dev/null 2>"$(notify_file log)" &
 }
 notify_wait() { _nwn=0; until notify_pid >/dev/null; do [ "$_nwn" -lt 50 ] || return 1; sleep 0.1; _nwn=$((_nwn + 1)); done; }   # five seconds at most for a server asked for to be up
 notify_stale() {   # notify_stale PID -> true for a server that cannot draw on this desktop: one started under another compositor (a login before this one), or with no drawer where one runs now
