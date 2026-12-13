@@ -10666,3 +10666,117 @@ msgstr "tamanho de home %s"
 
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
+
+msgid "%s is not something the calendar does"
+msgstr "%s não é algo que o calendário faz"
+
+msgid "%s lap"
+msgstr "%s volta"
+
+msgid "%s laps"
+msgstr "%s voltas"
+
+msgid "%s no bar of ours runs, so it cannot ring; the calendar shows the time left"
+msgstr "%s nenhuma barra nossa está rodando, então ele não pode tocar; o calendário mostra o tempo restante"
+
+msgid "%s s"
+msgstr "%s s"
+
+msgid "a length is like 10m, 1h30m or 90s, 24 hours at most"
+msgstr "uma duração é como 10m, 1h30m ou 90s, 24 horas no máximo"
+
+msgid "a timer file does not read, and is left alone: %s"
+msgstr "um arquivo de timer não pode ser lido e fica como está: %s"
+
+msgid "a timer of %s"
+msgstr "um timer de %s"
+
+msgid "a timer takes one minute or five more"
+msgstr "um timer aceita um ou cinco minutos a mais"
+
+msgid "again, %s"
+msgstr "de novo, %s"
+
+msgid "ended"
+msgstr "terminado"
+
+msgid "five timers run already, the most there can be"
+msgstr "já há cinco timers rodando, o máximo"
+
+msgid "going on, %s left"
+msgstr "continua, faltam %s"
+
+msgid "it ended %s ago"
+msgstr "terminou há %s"
+
+msgid "lap %s at %s"
+msgstr "volta %s em %s"
+
+msgid "new timer"
+msgstr "timer novo"
+
+msgid "no timer is called %s now"
+msgstr "nenhum timer se chama %s agora"
+
+msgid "paused, %s left"
+msgstr "pausado, faltam %s"
+
+msgid "stopwatch 00:00 %s the clock changed"
+msgstr "cronômetro 00:00 %s o relógio mudou"
+
+msgid "stopwatch"
+msgstr "cronômetro"
+
+msgid "that timer cannot come back"
+msgstr "esse timer não pode voltar"
+
+msgid "that timer has ended, so it does not come back"
+msgstr "esse timer já terminou, então não volta"
+
+msgid "the stopwatch is cleared"
+msgstr "o cronômetro foi zerado"
+
+msgid "the stopwatch is not running"
+msgstr "o cronômetro não está rodando"
+
+msgid "the stopwatch keeps 99 laps at most"
+msgstr "o cronômetro guarda no máximo 99 voltas"
+
+msgid "the stopwatch runs"
+msgstr "o cronômetro está rodando"
+
+msgid "the stopwatch stopped at %s"
+msgstr "o cronômetro parou em %s"
+
+msgid "the time is up"
+msgstr "o tempo acabou"
+
+msgid "the timer could not be kept"
+msgstr "não foi possível guardar o timer"
+
+msgid "the timer could not be stopped"
+msgstr "não foi possível parar o timer"
+
+msgid "the timer has ended"
+msgstr "o timer terminou"
+
+msgid "the timer is back"
+msgstr "o timer voltou"
+
+msgid "the timer is stopped"
+msgstr "o timer está parado"
+
+msgid "the timer"
+msgstr "o timer"
+
+msgid "timer %s: %s left"
+msgstr "timer %s: faltam %s"
+
+msgid "timer"
+msgstr "timer"
+
+msgid "timer: %s left"
+msgstr "timer: faltam %s"
+
+msgid "timers"
+msgstr "timers"
