@@ -10668,3 +10668,9 @@ msgstr "QUIET_BOOT=yes -- sin menú ni mensajes al arrancar (sudo)"
 
 msgid "spark-shell off puts both back and sets them to no."
 msgstr "spark-shell off deshace ambos y los pone en no."
+
+msgid "%s did not answer in %s seconds; open the page again to try once more"
+msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarlo de nuevo"
+
+msgid "spark-shell sbom: %s did not answer in %s seconds; try again"
+msgstr "spark-shell sbom: %s no respondió en %s segundos; inténtalo de nuevo"

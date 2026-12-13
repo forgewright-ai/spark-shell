@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- On macOS the software page waits on Homebrew 20 seconds at most,
+  then says it did not answer, where it waited with no limit.
+
 ## v0.219.10
 
 - An update now restarts an older notifications server when nothing is

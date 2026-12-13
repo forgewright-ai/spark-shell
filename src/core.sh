@@ -8,6 +8,18 @@ CONFIG=$CONFIG_DIR/config
 SPARK_CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/spark
 THEME_ENV=$SPARK_CONFIG_DIR/theme.env
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell
+in_time() {   # in_time SECONDS CMD... -> CMD's status, or 124 when it had not ended by then (it is sent TERM); macOS has no timeout(1).
+    # The watcher's own status says whether it fired, as a TERM'd CMD can be waited for before the watcher has ended
+    _itc=$1; shift
+    "$@" & _itp=$!
+    ( _itf=0; trap 'kill "$_its" 2>/dev/null; exit "$_itf"' TERM; _its=''; sleep "$_itc" & _its=$!; wait "$_its"
+      _itf=124; kill -TERM "$_itp" 2>/dev/null; exit 124 ) & _itw=$!
+    _itr=0; wait "$_itp" 2>/dev/null || _itr=$?
+    kill -TERM "$_itw" 2>/dev/null || :
+    _itx=0; wait "$_itw" 2>/dev/null || _itx=$?
+    [ "$_itx" -ne 124 ] || return 124
+    return "$_itr"
+}
 mkdir_private() { [ -d "$1" ] || (umask 077 && mkdir -p "$1"); }   # mkdir_private DIR -- 0700, when absent
 # What a call starts and leaves running holds nothing of its starter's: no descriptor past 2, and none of the names a
 # dialog's host gives its provider for them (its consent and agent endpoints at 9 and 8, its lifetime pipe past 9,

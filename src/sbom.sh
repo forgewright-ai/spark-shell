@@ -31,7 +31,10 @@ sbom_entries_now() {
         done
     done
 }
-sbom_collect() {   # -> $TMP/sbom: NAME VERSION LICENSE REASON DESCRIPTION COMMANDS ENTRIES (tab-separated; KIND first)
+SBOM_SECONDS=${SPARK_SHELL_PKG_SECONDS:-20}   # how long a package manager that may reach the network is waited for
+sbom_collect() {   # -> $TMP/sbom: NAME VERSION LICENSE REASON DESCRIPTION COMMANDS ENTRIES (tab-separated; KIND first); $TMP/late
+    # names a manager that did not answer in time
+    rm -f "$TMP/late"
     sbom_entries
     pm_detect 2>/dev/null || true
     : > "$TMP/files"   # PACKAGE<tab>PATH for every command and entry a package ships
@@ -62,18 +65,24 @@ sbom_collect() {   # -> $TMP/sbom: NAME VERSION LICENSE REASON DESCRIPTION COMMA
                   printf "%s\t%s\t%s\t%s\t%s\n", n, v, ((pv in L) && L[pv] != "" ? L[pv] : "?"), ((pv in M) ? "chosen" : "dependency"), d }' > "$TMP/pkgs"
             cut -f1 "$TMP/pkgs" | sed "s|^|$ROOT/var/db/xbps/.|; s|\$|-files.plist|" | xargs grep -oHE '/usr/bin/[^<]+|/usr/share/applications/[^<]+\.desktop' 2>/dev/null \
                 | awk -v p="$ROOT/var/db/xbps/." '{ i = index($0, "-files.plist:"); print substr($0, length(p) + 1, i - length(p) - 1) "\t" substr($0, i + 13) }' >> "$TMP/files" ;;
-        dnf|zypper)   # one rpm database under both; dnf keeps who asked for a package, zypper does not
-            if [ "$PM" = dnf ]; then dnf -q repoquery --userinstalled --qf '%{name}\n' 2>/dev/null | sort > "$TMP/manual"; else : > "$TMP/manual"; fi
+        dnf|zypper)   # one rpm database under both; dnf keeps who asked for a package, zypper does not. dnf's query may
+            # refresh its repositories over the network first: past the time limit, who asked is not said, as on zypper
+            _sbd=''
+            if [ "$PM" = dnf ] && in_time "$SBOM_SECONDS" dnf -q repoquery --userinstalled --qf '%{name}\n' > "$TMP/manual.raw" 2>/dev/null; then
+                _sbd=1; sort "$TMP/manual.raw" > "$TMP/manual"; else : > "$TMP/manual"; fi
             rpm -qa --qf '%{NAME}\t%{VERSION}-%{RELEASE}\t%{LICENSE}\t?\t%{SUMMARY}\n' 2>/dev/null | while IFS='	' read -r n v l _ d; do
-                if grep -qx "$n" "$TMP/manual"; then r=chosen; elif [ "$PM" = dnf ]; then r=dependency; else r='?'; fi
+                if grep -qx "$n" "$TMP/manual"; then r=chosen; elif [ -n "$_sbd" ]; then r=dependency; else r='?'; fi
                 printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$v" "${l:-?}" "$r" "$d"
                 rpm -ql "$n" 2>/dev/null | grep -E '^/usr/bin/[^/]+$|/applications/[^/]+\.desktop$' | sed "s/^/$n\t/" >> "$TMP/files"
             done > "$TMP/pkgs" ;;
-        brew)
-            brew info --json=v2 --installed 2>/dev/null | jq -r '
+        brew)   # Homebrew may fetch its index over the network first: past the time limit, $TMP/late names it and the list is empty
+            if in_time "$SBOM_SECONDS" env HOMEBREW_NO_AUTO_UPDATE=1 brew info --json=v2 --installed > "$TMP/brew.json" 2>/dev/null; then :
+            else [ $? -ne 124 ] || echo Homebrew > "$TMP/late"; : > "$TMP/brew.json"; fi
+            jq -r '
                 (.formulae[] | [.name, (.installed[0].version // .versions.stable // "?"), (.license // "?"),
                     (if (.installed[0].installed_on_request // false) then "chosen" else "dependency" end), (.desc // "")] | @tsv),
-                (.casks[] | [.token, (.installed // .version // "?"), "?", "chosen", (.desc // "")] | @tsv)' > "$TMP/pkgs" 2>/dev/null
+                (.casks[] | [.token, (.installed // .version // "?"), "?", "chosen", (.desc // "")] | @tsv)' < "$TMP/brew.json" > "$TMP/pkgs" 2>/dev/null
+            [ -s "$TMP/pkgs" ] || { : > "$TMP/sbom"; return 0; }   # no answer in time: no more of Homebrew asked
             prefix=$(brew --prefix 2>/dev/null)
             while IFS='	' read -r n _ _ _ _; do
                 for b in "$prefix/opt/$n/bin"/*; do [ -x "$b" ] && printf '%s\t/usr/bin/%s\n' "$n" "${b##*/}"; done
@@ -112,6 +121,7 @@ cmd_sbom() {   # sbom [apps|tools|parts|NAME] [--json]
     for a in "$@"; do case $a in --json) json=1 ;; -*) ;; *) pick=$a ;; esac; done
     command -v jq >/dev/null 2>&1 || { echo "$(tl 'spark-shell sbom: jq is not installed (spark-shell on)')"; return 1; }
     sbom_collect
+    [ -s "$TMP/sbom" ] || [ ! -s "$TMP/late" ] || { echo "$(tl 'spark-shell sbom: %s did not answer in %s seconds; try again' "$(cat "$TMP/late")" "$SBOM_SECONDS")"; return 1; }
     [ -s "$TMP/sbom" ] || { echo "$(tl 'spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps, brew)')"; return 1; }
     if [ "$json" = 1 ]; then
         mkdir_private "$(dirname "$SBOM_JSON")"
