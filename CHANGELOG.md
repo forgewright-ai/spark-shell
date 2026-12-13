@@ -2,6 +2,12 @@
 
 ## vnext
 
+- spark-shell off removes the file of screen stills it wrote, and says
+  which settings it keeps: your config, and your screens as you
+  arranged them.
+- When the firewall check stops a package install, the packages row
+  says so; it said the package manager could not install them.
+
 - On Void and openSUSE Tumbleweed, when the package manager says the
   system must be upgraded before a package can go in, spark-shell on
   asks, then runs the system's own upgrade, which asks its own

@@ -437,6 +437,20 @@ printf '%s\\n' "$*" >> "$HOME/services"
                 self.assertIn("DESKTOP=sway\n", self.config.read_text())
                 self.assertTrue((self.root / ".config/sway/config").exists())
 
+    def test_the_firewall_check_stopping_the_install_is_said_as_its_own_stop_not_the_package_managers(self):
+        for name in ("fedora", "opensuse"):
+            with self.subTest(family=name):
+                self.setUp()
+                self.family(name)
+                (self.bins / "systemd-analyze").unlink()   # the check's own tools are not here: it cannot be made
+                result = self.run_shell("on", "desktop", "--yes")
+                self.assert_nothing_done(result)
+                self.assertFalse(self.transactions(), "the package manager was asked")
+                row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
+                self.assertEqual(row, "todo   packages     the firewall check stopped the install before %s was asked -- once it passes, spark-shell on desktop" % self.MANAGER[name])
+                self.assertNotIn("could not install", result.stdout)
+                self.assertIn("firewall: native service preset verification is unavailable", result.stderr)
+
     def test_behind_its_repository_the_upgrade_is_asked_first_then_run_at_the_terminal_and_the_install_goes_in(self):
         for name, status, upgrades, said in self.BEHIND:
             with self.subTest(family=name, status=status):

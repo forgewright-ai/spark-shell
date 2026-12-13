@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN SEEN
-# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_VERSION OS PM PROVIDE_SECTIONS RENDERED REPO SEMANTIC_MODEL SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP WM_NAME YES
+# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_VERSION OS PKG_GUARD PM PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -230,6 +230,10 @@ packages_install() {   # packages_install AGAIN PACKAGE... -- the missing packag
         _pis=0; pkg_install_on "$@" || _pis=$?
     fi
     if [ "$_pis" = 0 ]; then ok packages "installed"; return 0; fi
+    case $PKG_GUARD in   # its own line, printed above, says what it found
+        before) packages_stop "the firewall check stopped the install before $PM was asked -- once it passes, $_pia"; return 1 ;;
+        after) packages_stop "the packages are in, and the firewall check after them did not pass -- once it does, $_pia"; return 1 ;;
+    esac
     _pif=$(pkg_said)
     packages_stop "$PM could not install: $*${_pif:+ ($_pif)} -- once that is fixed, $_pia"
 }
@@ -287,7 +291,7 @@ cmd_off() {   # cmd_off [desktop|login]
         config_set LOGIN no
         LOGIN=no; export LOGIN
         login_screen_off
-        echo "packages stay installed -- the package manager removes them if you want"
+        off_keeps
         return 0
     fi
     if [ "${1:-}" = desktop ]; then
@@ -297,6 +301,7 @@ cmd_off() {   # cmd_off [desktop|login]
         hand_back $(off_renders desktop)
         user_dirs_off
         mimeapps_off
+        art_stills_off
         portal_off
         pointer_off
         old_greetd_off
@@ -320,7 +325,7 @@ cmd_off() {   # cmd_off [desktop|login]
         notify_off
         clipboard_off
         machine_off
-        echo "packages stay installed -- the package manager removes them if you want"
+        off_keeps
         return 0
     fi
     for f in $(rc_files) .local/bin/spark-shell; do   # the rc files, and spark-shell on PATH
@@ -329,7 +334,7 @@ cmd_off() {   # cmd_off [desktop|login]
     done
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
     old_greetd_off
@@ -371,10 +376,15 @@ cmd_off() {   # cmd_off [desktop|login]
     fi
     tmux_reload
     console_now
-    echo "packages stay installed -- the package manager removes them if you want"
+    off_keeps
     echo "$(tl 'open a new shell (exec $SHELL)')"
 }
 
+off_keeps() {   # an off's last words: what it leaves on purpose, the packages and the person's own settings
+    echo "packages stay installed -- the package manager removes them if you want"
+    _okk=$CONFIG; [ ! -f "$SCREENS_CONF" ] || _okk="$_okk and $SCREENS_CONF (your screens as you arranged them)"
+    [ ! -f "$CONFIG" ] && [ ! -f "$SCREENS_CONF" ] || echo "your settings stay: $_okk"
+}
 off_renders() {   # off_renders [desktop] -> the renders off hands back, off desktop's alone when asked: one list for the run and its dry run
     # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
     [ "${1:-}" = desktop ] || printf '%s ' "$RENDERED" .config/starship.toml .config/yazi/theme.toml .config/mako/config
@@ -423,7 +433,7 @@ off_would() {   # off_would [desktop|login]
         if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
         else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
     done
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; pointer_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; pointer_off; }
     old_greetd_off
     [ "${1:-}" = desktop ] || login_screen_off
     seat_off
