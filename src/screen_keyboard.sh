@@ -67,7 +67,8 @@ screen_keyboard_undock_home() {   # the keyboard home opened goes; home's size a
     read -r _sko _sx _sy _sw _sh _so < "$_skf"; rm -f "$_skf"
     [ "$_sko" != yes ] || screen_keyboard_off >/dev/null
     if [ "$(screen_keyboard_home_rect)" = "$_so" ]; then
-        wm_cmd "[app_id=\"spark-dialog\"] resize set height $_sh px, move position $_sx $_sy" >/dev/null 2>&1 || :
+        # absolute: the tree's rect is in the outputs' layout, and a plain move position counts from the workspace's corner
+        wm_cmd "[app_id=\"spark-dialog\"] resize set height $_sh px, move absolute position $_sx $_sy" >/dev/null 2>&1 || :
         echo "$(tl 'home is back as it was')"
     else echo "$(tl 'home stays where it was put')"; fi
 }

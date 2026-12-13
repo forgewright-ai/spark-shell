@@ -4233,7 +4233,7 @@ case "\$*" in
     "-- exec "*) sh -c "\$3" </dev/null >/dev/null 2>&1 & ;;
     *"resize set height "*" px, move position center") c=\$*; set -- \$(cat "\$d/home"); n=\$(printf '%s' "\$c" | sed 's/.*resize set height \([0-9]*\) px.*/\1/'); n=\${n:-\$4}
         h=\$(cat "\$d/area_h"); printf '%s %s %s %s' "\$1" "\$(( 36 + (h - n) / 2 ))" "\$3" "\$n" > "\$d/home" ;;
-    *"resize set height "*" px, move position "*) printf '%s' "\$*" | sed 's/.*resize set height \([0-9]*\) px, move position \([0-9]*\) \([0-9]*\).*/\2 \3 604 \1/' > "\$d/home" ;;
+    *"resize set height "*" px, move absolute position "*) printf '%s' "\$*" | sed 's/.*resize set height \([0-9]*\) px, move absolute position \([0-9]*\) \([0-9]*\).*/\2 \3 604 \1/' > "\$d/home" ;;
 esac
 DOCK
 cat > "$_dk/spark-bar" <<DOCKBAR
