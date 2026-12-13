@@ -10675,3 +10675,6 @@ msgstr "QUIET_BOOT=yes -- sin menú ni mensajes al arrancar (sudo)"
 
 msgid "spark-shell off puts both back and sets them to no."
 msgstr "spark-shell off deshace ambos y los pone en no."
+
+msgid "%s is the terminal, every window of it: close the window instead"
+msgstr "%s es la terminal, todas sus ventanas: cierra la ventana en su lugar"

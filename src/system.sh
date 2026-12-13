@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the system provider: the machine as the system place shows it (named tools through v0.152)
 # sets: SYSTEM_CHECK SYSTEM_CHECK_FRESH SYSTEM_KEEP SYSTEM_SBOM SYSTEM_SPACE SYSTEM_SPACE_FRESH SYSTEM_SPACE_SHOWN SYSTEM_SPACE_WAIT
-# reads: BAR_PROC BAR_SYS LANG_POINT PANEL_SEP PM REPO SBOM_JSON STATE_DIR TAB TMP WM_OWN
+# reads: BAR_PROC BAR_SYS LANG_POINT PANEL_SEP PM REPO SBOM_JSON STATE_DIR TAB TERM_OWN TMP WM_OWN
 system_state_names() {   # the section opens (provide, panel): what it kept under tools, its name through v0.152, moves to its name, once; its kept package count goes, a new one is read
     [ ! -d "$STATE_DIR/tools" ] || [ -e "$STATE_DIR/system" ] || mv "$STATE_DIR/tools" "$STATE_DIR/system" 2>/dev/null || :
     [ ! -e "$STATE_DIR/panel/tools.packages" ] || rm -f "$STATE_DIR/panel/tools.packages" 2>/dev/null || :
@@ -423,7 +423,7 @@ system_running_read() {   # -> $TMP/running.tsv, the programs now, sway's window
     python3 -I "$REPO/lib/running.py" list "$BAR_PROC" "$TMP/running.state" "$TMP/running.windows" > "$TMP/running.tsv" 2>/dev/null
 }
 system_users() { awk -F: '{ printf "%s\t%s\n", $3, $1 }' /etc/passwd 2>/dev/null | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'; }   # -> {"0": "root",...}
-SYSTEM_KEEP="$WM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices dbus-daemon dbus-run-session pipewire pipewire-pulse wireplumber Xwayland xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gnome-keyring-daemon"   # never ended from here, and never stopped by the memory guard: the desktop's own parts and the dialog
+SYSTEM_KEEP="$WM_OWN $TERM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices dbus-daemon dbus-run-session pipewire pipewire-pulse wireplumber Xwayland xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gnome-keyring-daemon"   # never ended from here, and never stopped by the memory guard: the desktop's own parts and the dialog
 system_running_page() {   # -> every program, the busiest first, with put in front and end; then the memory guard, on or off, with its floor
     system_running_read
     jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg state "$(system_running_state)" --slurpfile T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" --arg pt "${LANG_POINT:-.}" --arg guard "$(memory_state)" --arg floor "$(memory_floor_said)" '
@@ -482,7 +482,7 @@ system_gate() {   # system_gate ACTION [ARG] -> ARG as the step takes it (exit 0
         front) _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$(tl '%s is not running' "$2")"; return 1; }
             [ -n "$(printf '%s' "$_tgl" | cut -f10)" ] || { echo "$(tl '%s has no window' "$2")"; return 1; }
             printf '%s\n' "$2"; return 0 ;;
-        end) case " $SYSTEM_KEEP " in *" $2 "*) case $2 in sway) echo "$(tl 'sway is the desktop: use log out in power')" ;; spark-dialog) echo "$(tl 'the dialog closes with Esc')" ;; *) echo "$(tl '%s is part of the desktop: use log out in power' "$2")" ;; esac; return 1 ;; esac
+        end) case " $SYSTEM_KEEP " in *" $2 "*) case $2 in sway) echo "$(tl 'sway is the desktop: use log out in power')" ;; spark-dialog) echo "$(tl 'the dialog closes with Esc')" ;; ${TERM_OWN% *}|${TERM_OWN#* }) echo "$(tl '%s is the terminal, every window of it: close the window instead' "$2")" ;; *) echo "$(tl '%s is part of the desktop: use log out in power' "$2")" ;; esac; return 1 ;; esac
             system_running_read; _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$(tl '%s is not running' "$2")"; return 1; }
             _tgu=$(printf '%s' "$_tgl" | cut -f6)
             [ "$_tgu" = "$(id -u)" ] || { echo "$2 belongs to $(printf '%s\n' "$_tgu" | tr ',' '\n' | grep -vx "$(id -u)" | head -1 | while read -r _u; do awk -F: -v u="$_u" '$3 == u { print $1; f = 1 } END { if (!f) print "user " u }' /etc/passwd; done) and cannot be ended here"; return 1; }

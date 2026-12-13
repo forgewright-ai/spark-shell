@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- System, running: the terminal's row no longer offers end, which
+  closed every terminal window at once; end by its name says to close
+  the window instead.
+
 ## v0.219.12
 
 - A reminder of yours stays in the list until you say it is done,
