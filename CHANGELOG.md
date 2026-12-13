@@ -2,11 +2,10 @@
 
 ## vnext
 
-- A reminder of yours stays in the list until you mark it done,
+- A reminder of yours stays in the list until you say it is done,
   however late it is seen, and shows its day. One seen more than a day
   late rings once and says when it was due. Reminders from before this
-  release that were never marked done come back in the list, with no
-  sound.
+  release that were never done come back in the list, with no sound.
 - After a change of time zone the reminders show their new times at
   once, not the next day.
 
