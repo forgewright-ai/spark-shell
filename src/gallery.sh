@@ -10,7 +10,8 @@ GALLERY_PUBLISH_URL=https://github.com/forgewright-ai/spark-shell-gallery/upload
 GALLERY_PUBLISH_MEANS='it becomes public
 your GitHub name is shown as its author
 you state it is your own work
-you give it to the public domain (CC0 1.0)'   # what publishing means, a line each: said before anything is written or opened, in the terminal and on Home's page alike
+you give it to the public domain (CC0 1.0)
+it appears after a check and a review'   # what publishing means, a line each: said before anything is written or opened, in the terminal and on Home's page alike
 GALLERY_GIT=$STATE_DIR/gallery.git
 GALLERY_FLOOR=$STATE_DIR/gallery.floor
 GALLERY_FORMAT=1
@@ -210,9 +211,20 @@ theme_check() {   # theme_check FILE -- a theme file judged as an install judges
     theme_file_judged "$1" "does not pass"
     echo "$_gx passes: the theme $_gn, its files checked as an install checks them"
 }
-theme_publish() {   # theme_publish NAME -- a theme of yours offered to the Gallery, once the person has read what that means and said yes: its theme file written to the downloads folder and judged as an install judges it, then the Gallery's upload page opened in the browser. spark-shell sends nothing and holds no account: the pull request is the person's own, made in their browser
+theme_source() {   # theme_source NAME -> where a saved theme came from: yours (made here), a theme file or the Gallery; nothing for a theme that is not a saved one
+    [ "$(theme_kind "$1")" = saved ] || return 0
+    _gsd=$(theme_dir "$1")
+    if [ -e "$_gsd/.guest" ]; then echo "a theme file"
+    elif [ -n "$(look_get "$_gsd" GALLERY)" ]; then echo "the Gallery"
+    else echo "yours"; fi
+}
+theme_publish() {   # theme_publish NAME -- a theme you made (never one that came from a file or the Gallery: the person states it is their own work) offered to the Gallery, once the person has read what that means and said yes: its theme file written to the downloads folder and judged as an install judges it, then the Gallery's upload page opened in the browser. spark-shell sends nothing and holds no account: the pull request is the person's own, made in their browser
     [ $# -eq 1 ] || refuse_in theme "publish takes one theme of yours"
-    [ "$(theme_kind "$1")" = saved ] || refuse_in theme "publish takes a theme of yours -- spark-shell theme save NAME keeps the look in use as one"
+    case $(theme_source "$1") in
+        yours) ;;
+        '') refuse_in theme "publish takes a theme of yours -- spark-shell theme save NAME keeps the look in use as one" ;;
+        *) refuse_in theme "$1 came from $(theme_source "$1"): only a theme you made can be published" ;;
+    esac
     if [ -z "${THEME_PUBLISH_SAID:-}" ]; then   # Home's page said it and the person chose its step; a terminal says it here and asks
         echo "Publishing $1 to the Gallery means:"; printf '%s\n' "$GALLERY_PUBLISH_MEANS" | sed 's/^/  /'
         step_yes "publish $1" || refuse_in theme "nothing was written and nothing was opened"

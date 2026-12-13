@@ -8,8 +8,9 @@
   hold the pixels its header says, before anything draws it.
 - A theme of yours has "publish to the Gallery". Its page says what
   publishing means: it becomes public, your GitHub name is shown as its
-  author, you state it is your own work, and you give it to the public
-  domain (CC0 1.0). One step then writes the theme file to Downloads and
+  author, you state it is your own work, you give it to the public
+  domain (CC0 1.0), and it appears in the Gallery after a check and a
+  review. One step then writes the theme file to Downloads and
   opens the Gallery's page in your browser, where you add it yourself.
   `spark-shell theme publish NAME` does the same in a terminal, after a
   typed yes.

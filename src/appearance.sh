@@ -290,7 +290,7 @@ appearance_detail() {
     jq -cn --arg name "$1" --arg title "$(theme_title "$1")" --arg ref "$(palette_reference "$1")" --arg current "${THEME:-none}" --arg chip "$_ad_chip" \
         --arg wall "$_ad_wall" --arg anim "$_ad_anim" --arg face "$_ad_face" --arg family "$_ad_family" --arg alpha "$_ad_alpha" --arg size "$_ad_size" \
         --arg sep "$PANEL_SEP" --rawfile t "$TMP/theme.titles" --argjson art "$(art_of "$1")" \
---arg source "$(theme_source "$1" "$_ad_kind" "$_ad_dir")" \
+--arg source "$(theme_source "$1")" \
         --argjson mine "$([ "$_ad_kind" = saved ] && echo true || echo false)" --argjson folder "$([ -n "$_ad_dir" ] && echo true || echo false)" \
         --argjson desktop "$([ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] && echo true || echo false)" '
         ($t | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $titles
@@ -320,21 +320,15 @@ appearance_detail() {
                   {id: "theme:manage:delete", group: "manage", text: "delete", tool: {name: "theme_delete", arguments: {name: $name}}}]
                else [{id: "theme:manage:duplicate", group: "manage", text: "duplicate as yours", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}}] end)
             + (if $folder then [{id: "theme:manage:export", group: "manage", text: "export", columns: ["a theme file in Downloads"], tool: {name: "theme_export", arguments: {name: $name}}}] else [] end)
-            + (if $mine and $folder then [{id: "theme:manage:publish", group: "manage", text: "publish to the Gallery", sign: "opens", columns: ["public, under your GitHub name"],
+            + (if $source == "yours" and $folder then [{id: "theme:manage:publish", group: "manage", text: "publish to the Gallery", sign: "opens", columns: ["public, under your GitHub name"],
                   children: ("spark-shell://theme/rows/publish/" + $name)}] else [] end))}'
 }
 appearance_publish() {   # appearance_publish THEME -> what publishing a theme of yours means, said before anything is written or opened, then the one step that does it
-    [ "$(theme_kind "$1")" = saved ] && [ -n "$(theme_dir "$1")" ] || return 1
+    [ "$(theme_source "$1")" = yours ] && [ -n "$(theme_dir "$1")" ] || return 1
     jq -cn --arg name "$1" --arg label "$(theme_title "$1")" --arg means "$GALLERY_PUBLISH_MEANS" '
         {title: "publish to the Gallery", state: $label, rows: (
             [$means | split("\n") | to_entries[] | {id: "theme:publish:means-\(.key + 1)", group: "publishing means", text: .value}]
             + [{id: "theme:publish:go", group: "publish", text: "write the theme file", sign: "opens", columns: ["in Downloads, then your browser"], tool: {name: "theme_publish", arguments: {name: $name}}}])}'
-}
-theme_source() {   # theme_source NAME KIND DIR -> where a theme of yours came from: yours, a theme file or the Gallery; nothing for one spark-shell ships
-    [ "$2" = saved ] || return 0
-    if [ -e "$3/.guest" ]; then echo "a theme file"
-    elif [ -n "$(look_get "$3" GALLERY)" ]; then echo "the Gallery"
-    else echo "yours"; fi
 }
 appearance_art() {   # appearance_art THEME -> its wallpaper per screen: one screen, a portrait screen and the panels its family has; each a preview, none applied
     case $(theme_kind "$1") in shipped|bundled|yours|saved|look) ;; *) return 1 ;; esac

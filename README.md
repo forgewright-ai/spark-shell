@@ -426,8 +426,9 @@ way and changes nothing.
 To offer a theme of yours to everyone, choose "publish to the Gallery" on
 its page, or `spark-shell theme publish NAME`. It says first what that
 means: the theme becomes public, your GitHub name is shown as its author,
-you state it is your own work, and you give it to the public domain (CC0
-1.0). Then it writes the theme file to the downloads folder and opens the
+you state it is your own work, you give it to the public domain (CC0
+1.0), and it appears in the Gallery after a check and a review. Then it
+writes the theme file to the downloads folder and opens the
 [Gallery's](https://github.com/forgewright-ai/spark-shell-gallery) page
 in your browser, where you add the file yourself. spark-shell sends
 nothing.

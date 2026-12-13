@@ -10865,7 +10865,7 @@ mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/yours"}')" "$
     "$(call 3 theme_export '{"name":"shore"}')"
 x10=$(ans 1 | jq -c '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:new:file") | [.text, .pick.tool, .pick.types]')
 x11=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
-[ "$x10" = '["from a theme file","theme_install",["spark-theme"]]' ] && [ "$x11" = 'rename duplicate delete export publish to the Gallery' ] \
+[ "$x10" = '["from a theme file","theme_install",["spark-theme"]]' ] && [ "$x11" = 'rename duplicate delete export' ] \
     && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = "saved $_xf" ] \
     && ok "provide theme: Your themes takes a theme file (picked, .spark-theme); a theme with its folder has Export, the same file again kept once" \
     || bad "theme file provide" "$x10 | $x11 | $(ans 3 | head -c 300)"
@@ -10934,36 +10934,43 @@ rc10=0; k10=$(sh "$SH" theme check "$H/stowed.spark-theme" 2>&1) || rc10=$?
 # page opens in the browser (a stand-in here) and nothing else leaves; Home says what publishing means before the one
 # step, a person's alone; a theme's page says where it came from
 mkdir -p "$H/pub"; printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/pub/opened"\n' "$H" > "$H/pub/open"; cp "$H/pub/open" "$H/pub/xdg-open"; chmod +x "$H/pub/open" "$H/pub/xdg-open"
-sh "$SH" theme install "$_xf" >/dev/null 2>&1 || :
+sh "$SH" theme install "$_xf" >/dev/null 2>&1 || :   # shore: a theme that came from a file
+sh "$SH" theme save pub-mine >/dev/null 2>&1; cp -R "$th_dir/pub-mine" "$th_dir/pub-kept"; printf 'GALLERY=gallery-v9\n' >> "$th_dir/pub-kept/look.env"   # one made here, and one as the Gallery leaves it
 _pc=$(ls "${_xf%/*}" | wc -l)
-rc0=0; p0=$(printf 'no\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish shore 2>&1) || rc0=$?; p0=$(printf '%s\n' "$p0" | tail -1 | sed 's/^type yes to publish shore: //')
-rcn=0; PATH="$H/pub:$PATH" sh "$SH" theme publish shore >/dev/null 2>&1 </dev/null || rcn=$?
+rc0=0; p0=$(printf 'no\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish pub-mine 2>&1) || rc0=$?; p0=$(printf '%s\n' "$p0" | tail -1 | sed 's/^type yes to publish pub-mine: //')
+rcn=0; PATH="$H/pub:$PATH" sh "$SH" theme publish pub-mine >/dev/null 2>&1 </dev/null || rcn=$?
 _pb=no; [ -e "$H/pub/opened" ] || [ "$(ls "${_xf%/*}" | wc -l)" != "$_pc" ] || _pb=yes   # after a no and after no terminal: no file more, nothing opened
-rc=0; p1=$(printf 'yes\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish shore 2>&1) || rc=$?
-p1s=$(printf '%s\n' "$p1" | sed -n '1,5p' | paste -sd '|' -); p1=$(printf '%s\n' "$p1" | tail -1 | sed 's/^type yes to publish shore: //')   # the question and the answer's line share one: the test types no new line
+rc=0; p1=$(printf 'yes\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish pub-mine 2>&1) || rc=$?
+p1s=$(printf '%s\n' "$p1" | sed -n '1,6p' | paste -sd '|' -); p1=$(printf '%s\n' "$p1" | tail -1 | sed 's/^type yes to publish pub-mine: //')   # the question and the answer's line share one: the test types no new line
 _pn=0; while [ ! -s "$H/pub/opened" ] && [ "$_pn" -lt 20 ]; do sleep 0.1; _pn=$((_pn + 1)); done; p2=$(cat "$H/pub/opened" 2>/dev/null || :)
 _pf=${p1#saved }; _pf=${_pf%% and opened*}; rc3=0; p3=$(sh "$SH" theme check "$_pf" 2>&1) || rc3=$?
 rc4=0; p4=$(PATH="$H/pub:$PATH" sh "$SH" theme publish nord 2>&1) || rc4=$?
-mcp_person theme "$(pinit spark-dialog)" "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/publish/shore"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/gallery/shore"}')" \
-    "$(rq 3 tools/list)" "$(rq 4 resources/read '{"uri":"spark-shell://theme/rows/publish/nord"}')"
+p4f=$(printf 'yes\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish shore 2>&1 | tail -1) || :; p4g=$(printf 'yes\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish pub-kept 2>&1 | tail -1) || :
+p4n=$(wc -l < "$H/pub/opened" | tr -d ' ')
+mcp_person theme "$(pinit spark-dialog)" "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/publish/pub-mine"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/gallery/shore"}')" \
+    "$(rq 3 tools/list)" "$(rq 4 resources/read '{"uri":"spark-shell://theme/rows/publish/nord"}')" "$(rq 5 resources/read '{"uri":"spark-shell://theme/rows/publish/shore"}')" \
+    "$(rq 6 resources/read '{"uri":"spark-shell://theme/rows/gallery/pub-mine"}')" "$(rq 7 resources/read '{"uri":"spark-shell://theme/rows/gallery/pub-kept"}')" "$(rq 8 resources/read '{"uri":"spark-shell://theme/rows/publish/pub-kept"}')"
+p12=$(for _pq in 2 6 7; do ans "$_pq" | jq -r '.result.contents[0].text | fromjson | (.rows[] | select(.id == "theme:detail:source") | .columns[0]) + "=" + ([.rows[] | select(.id == "theme:manage:publish")] | length | tostring)'; done | paste -sd '|' -)
+p13="$(ans 5 | jq -r '.error.code') $(ans 8 | jq -r '.error.code')"
 p5=$(ans 1 | jq -r '.result.contents[0].text | fromjson | [.rows[] | .text] | join("|")')
 p6=$(ans 1 | jq -c '.result.contents[0].text | fromjson | [.rows[] | select(.tool or .children) | [.id, .tool.name, .sign]]')
-p7=$(ans 2 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:detail:source") | .columns[0]')
 p8=$(ans 3 | jq -c '.result.tools[] | select(.name == "theme_publish") | [._meta["spark-shell/person"], ._meta["spark-shell/opens"]]'); p9=$(ans 4 | jq -r '.error.code')
-mcp theme "$(rq 1 tools/list)" "$(call 2 theme_publish '{"name":"shore"}')"
+mcp theme "$(rq 1 tools/list)" "$(call 2 theme_publish '{"name":"pub-mine"}')"
 p10=$(ans 1 | jq -r '[.result.tools[].name] | index("theme_publish") == null'); p11=$(ans 2 | jq -c '.error.message // .result.isError')
 [ "$rc0$p0" = '1spark-shell theme: nothing was written and nothing was opened' ] && [ "$_pb" = yes ] && [ "$rcn" = 1 ] \
-    && [ "$p1s" = 'Publishing shore to the Gallery means:|  it becomes public|  your GitHub name is shown as its author|  you state it is your own work|  you give it to the public domain (CC0 1.0)' ] \
+    && [ "$p1s" = 'Publishing pub-mine to the Gallery means:|  it becomes public|  your GitHub name is shown as its author|  you state it is your own work|  you give it to the public domain (CC0 1.0)|  it appears after a check and a review' ] \
     && [ "$rc" = 0 ] && case $p1 in "saved $_pf and opened the Gallery's page in the browser: add the file there and tick the statement") true ;; *) false ;; esac \
     && [ "$p2" = 'https://github.com/forgewright-ai/spark-shell-gallery/upload/main/published' ] && [ -f "$_pf" ] && [ "$rc3" = 0 ] \
     && [ "$rc4$p4" = '1spark-shell theme: publish takes a theme of yours -- spark-shell theme save NAME keeps the look in use as one' ] \
-    && ok "theme publish NAME: the terminal says the four statements and asks; a no, and no terminal, write and open nothing; a yes writes the theme file to Downloads, which passes theme check, and opens the Gallery's upload page once and nothing else; a theme that is not yours is refused" \
-    || bad "theme publish" "$rc0 $p0 $_pb $rcn | $p1s | $rc $p1 | $p2 | $rc3 $p3 | $rc4 $p4"
-[ "$p5" = 'it becomes public|your GitHub name is shown as its author|you state it is your own work|you give it to the public domain (CC0 1.0)|write the theme file' ] \
-    && [ "$p6" = '[["theme:publish:go","theme_publish","opens"]]' ] && [ "$p7" = 'a theme file' ] && [ "$p8" = '[true,true]' ] && [ "$p9" = -32002 ] \
+    && [ "$p4f" = 'spark-shell theme: shore came from a theme file: only a theme you made can be published' ] && [ "$p4g" = 'spark-shell theme: pub-kept came from the Gallery: only a theme you made can be published' ] && [ "$p4n" = 1 ] \
+    && ok "theme publish NAME: the terminal says what publishing means, five lines, and asks; a no, and no terminal, write and open nothing; a yes writes the theme file to Downloads, which passes theme check, and opens the Gallery's upload page once and nothing else; a palette, a theme that came from a file and one that came from the Gallery are each refused in one line, nothing more opened" \
+    || bad "theme publish" "$rc0 $p0 $_pb $rcn | $p1s | $rc $p1 | $p2 | $rc3 $p3 | $rc4 $p4 | $p4f | $p4g | $p4n"
+[ "$p5" = 'it becomes public|your GitHub name is shown as its author|you state it is your own work|you give it to the public domain (CC0 1.0)|it appears after a check and a review|write the theme file' ] \
+    && [ "$p6" = '[["theme:publish:go","theme_publish","opens"]]' ] && [ "$p12" = 'a theme file=0|yours=1|the Gallery=0' ] && [ "$p13" = '-32002 -32002' ] && [ "$p8" = '[true,true]' ] && [ "$p9" = -32002 ] \
     && [ "$p10" = true ] && printf '%s' "$p11" | grep -q 'requires local human authorization' \
-    && ok "provide theme: publishing's page says its four statements before its one step, which opens; the step is a person's (a model is not offered theme_publish and its call is refused); a theme installed from a file says so on its page; no such page for a theme that is not yours" \
-    || bad "theme publish provide" "$p5 | $p6 | $p7 | $p8 | $p9 | $p10 | $p11"
+    && ok "provide theme: publishing's page says its five lines before its one step, which opens; the step is a person's (a model is not offered theme_publish and its call is refused); a theme's page says where it came from, and only one made here has the publish row and its page" \
+    || bad "theme publish provide" "$p5 | $p6 | $p12 | $p13 | $p8 | $p9 | $p10 | $p11"
+rm -rf "$th_dir/pub-mine" "$th_dir/pub-kept" "${_xf%/*}"/pub-mine*.spark-theme
 sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null || :
 sh "$SH" theme "$_xt" >/dev/null 2>&1; cp "$H/cfg.file" "$cfg"; rm -rf "$th_dir/shore" "${_xf%/*}"/shore*.spark-theme
 # hostile and broken files (v0.167): a stranger's theme, a damaged picture, the wrong kind of file. Each is refused in one
