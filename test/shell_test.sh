@@ -247,7 +247,11 @@ noon_tz() {   # -> a zone whose clock reads about noon now, for a test of today 
 }
 py3=$(command -v python3 || :)   # the real one (console_stubs put a fake in $H/lx); a container without it: the stub makes no socket, and the start waits its 5 s
 media_stub() {   # a playerctl of this home: the players are $HOME/players' lines, as spark-shell's format asks for them (the instance, the name, the status, the artist and the title, a tab between); what it is asked goes to $HOME/players.asked; --follow says a line at each change of the file, its pid in $HOME/players.follow
-    cat > "$H/.local/bin/playerctl" <<'PLAYERCTL'
+    # written beside and moved in, never in place: Linux refuses to open a program for writing while a process is
+    # starting it ("Text file busy"), and a bar's loop left from the test before may be starting this one. Under
+    # set -e that ended the whole bar part (Ubuntu, 2026-12-13, run 49144733405: "cannot create
+    # .../.local/bin/playerctl: Text file busy", status 2)
+    cat > "$H/.local/bin/.playerctl.new" <<'PLAYERCTL'
 #!/bin/sh
 printf '%s\n' "$*" >> "$HOME/players.asked"
 player=''; act=''; follow=''
@@ -273,7 +277,7 @@ case $act in
     *) exit 1 ;;
 esac
 PLAYERCTL
-    chmod +x "$H/.local/bin/playerctl"
+    chmod +x "$H/.local/bin/.playerctl.new"; mv -f "$H/.local/bin/.playerctl.new" "$H/.local/bin/playerctl"
 }
 notify_stub() {   # the notifications' server stood in for in this home: a dbus-send that writes what it is asked to $HOME/bus.asked and does a step's part on the state file notify_state wrote; the session bus is a name alone, nothing is sent to one
     cat > "$H/.local/bin/dbus-send" <<'DBUS'
@@ -6538,7 +6542,13 @@ EVSWAY_STUB
         ev_up; for _i in $(seq 1 100); do [ "$(grep -c '^\[{' "$H/bar.out")" -ge 1 ] && break; sleep .1; done
         _bpf=$(cat "$H/.local/state/spark-shell/bar.pid" 2>/dev/null || :); kill "$rp" 2>/dev/null || :; wait "$rp" 2>/dev/null || :   # the bar that read the line is gone
         kill -USR1 "$bp" 2>/dev/null || :   # a redraw: the next line is written to no one
-        for _i in $(seq 1 50); do kill -0 "$bp" 2>/dev/null || break; sleep .1; done; _lg=''; kill -0 "$bp" 2>/dev/null || _lg=gone; wait "$bp" 2>/dev/null || :; ev_end
+        # twenty seconds for the loop to end at that write, ended as soon as it has. One that has not is ended here
+        # before it is waited for: the wait had no limit, so a loop still running after five seconds on a slow row
+        # held the whole bar part to the suite's deadline (Debian, 2026-12-13, job 151185392085: this FAIL, then
+        # exit 124 at 1500 s)
+        for _i in $(seq 1 200); do kill -0 "$bp" 2>/dev/null || break; sleep .1; done; _lg=''; kill -0 "$bp" 2>/dev/null || _lg=gone
+        [ -n "$_lg" ] || kill -KILL "$bp" 2>/dev/null || :
+        wait "$bp" 2>/dev/null || :; ev_end
         [ "$_bpf" = "$bp" ] && [ "$_lg" = gone ] && [ ! -e "$H/.local/state/spark-shell/bar.pid" ] && ev_gone && [ "$_e3" = "$_e2" ] || _wf="$_wf $_ign($_bpf $bp $_lg $(ls "$H/.local/state/spark-shell/bar.pid" 2>/dev/null || :) $_e2 $_e3 $(ev_gone || echo watcher))"
         kill "$bp" 2>/dev/null || :; ev_kill
     done
@@ -6569,7 +6579,7 @@ PANELBAR
         && ok "a bar of another name gone without a word, a shell between it and its status: the closed end of the clicks' pipe ends the loop, and within 2 s nothing of it runs, its lines, their sleep, the workspaces' subscriber and playerctl among them (v0.176)" || bad "loop outlives a bar of another name" "loop $_lp, its tree:$_lt, subscriber $_ev, playerctl $_pf; left after $_i tenths:$_la$_lw | $(tail -2 "$H/bar.err" 2>/dev/null)"
     for _k in $_la; do kill -9 "$_k" 2>/dev/null || :; done
     rm -f "$H/panelbar" "$H/clicks.fifo" "$H/loop.pid" "$HOME/players" "$HOME/players.follow" "$HOME/players.asked" "$HOME/ev.pid" "$HOME/ev.log"
-    printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
+    rm -f "$H/.local/bin/playerctl"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"   # a new file, never the one a loop may be starting
     rm -rf "$H/evsway" "$H/bar.fifo" "$HOME/ev.log" "$HOME/ev.pid"
     # the pins and the hidden (v0.148), the config's two keys: a pin puts a level's control, a gauge and a number, on the
     # bar, and a hide takes a module off it. Sway's bar shows every module: where spark-bar draws no bar the list still
