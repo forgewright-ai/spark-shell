@@ -10666,3 +10666,6 @@ msgstr "tamanho de home %s"
 
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
+
+msgid "%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] "
+msgstr "%s não conseguiu instalar: %s. %s atualiza este sistema com o repositório; executar agora? [s/N] "
