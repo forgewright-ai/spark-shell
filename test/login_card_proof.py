@@ -10,8 +10,8 @@ What this proves is the card and the protocol. It does not prove PAM, a seat or 
 greetd's place and starts nothing. A real sign-in through greetd is the Debian VM proof's.
 
 The stand-in's socket is in the proof's own folder, and the proof stops before it starts anything where GREETD_SOCK is
-already set: it never speaks to a real greetd. The password is a word of the proof's own; afterwards it is in no file
-of the run and in no process's arguments."""
+already set: it never speaks to a real greetd. Both passwords are words of the proof's own. While the card is up after
+the wrong one, neither is in the card's arguments or its environment; afterwards neither is in a file of the run."""
 
 import json
 import os
@@ -23,7 +23,6 @@ import struct
 import sys
 import tempfile
 import threading
-import time
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
@@ -31,7 +30,7 @@ import desk   # noqa: E402
 
 USER = "ada"
 CANARY = "login-card-canary-7f3a"   # the right password: a word nobody's account has
-WRONG = "not-the-word"
+WRONG = "login-card-wrong-2b9e"     # the wrong one, a canary too: the card holds it while it stays up
 failed = 0
 
 
@@ -117,24 +116,43 @@ class Greetd(threading.Thread):
         return [what for k, what in self.heard if k == kind]
 
 
+def cards():
+    """-> the pids of the dialog in its login mode"""
+    found = []
+    for proc in Path("/proc").glob("[0-9]*"):
+        try:
+            words = (proc / "cmdline").read_bytes().split(b"\0")
+        except OSError:
+            continue
+        if len(words) > 1 and words[0].endswith(b"spark-dialog") and words[1] == b"login":
+            found.append(int(proc.name))
+    return found
+
+
+def card_holds_a_word():
+    """-> where a password shows in the running card: its arguments or its environment, as any program of the person can read them"""
+    found = []
+    for pid in cards():
+        for part in ("cmdline", "environ"):
+            try:
+                held = (Path("/proc") / str(pid) / part).read_bytes()
+            except OSError:
+                continue
+            found += ["%s of the card (%d): %s" % (part, pid, name) for name, word in (("the wrong password", WRONG), ("the right password", CANARY)) if word.encode() in held]
+    return found
+
+
 def holds_the_word(out):
-    """-> where CANARY is after the run: a file under OUT, or a process's arguments"""
-    word, found = CANARY.encode(), []
+    """-> the files under OUT that hold either password after the run"""
+    found = []
     for path in out.rglob("*"):
         if path.is_file() and not path.is_symlink():
             try:
-                if word in path.read_bytes():
-                    found.append(str(path))
+                held = path.read_bytes()
             except OSError:
-                pass
-    for proc in Path("/proc").glob("[0-9]*"):
-        if proc.name == str(os.getpid()):
-            continue
-        try:
-            if word in (proc / "cmdline").read_bytes():
-                found.append("the arguments of process %s" % proc.name)
-        except OSError:
-            pass
+                continue
+            if CANARY.encode() in held or WRONG.encode() in held:
+                found.append(str(path))
     return found
 
 
@@ -187,19 +205,11 @@ def main():
         except desk.NotRun:
             print("  the card's own words (%s):\n%s" % (log, log.read_text() if log.exists() else "none: it was never started"), flush=True)
             print("  the windows: %r" % [(w.get("app_id"), w.get("name")) for w in d.windows()], flush=True)
-            cards = []
-            for proc in Path("/proc").glob("[0-9]*"):
-                try:
-                    words = (proc / "cmdline").read_bytes().split(b"\0")
-                except OSError:
-                    continue
-                if len(words) > 1 and words[0].endswith(b"spark-dialog") and words[1] == b"login":
-                    cards.append(int(proc.name))
-            print("  the card's processes: %r" % cards, flush=True)
+            print("  the card's processes: %r" % cards(), flush=True)
             swaylog = d.out / "sway.log"
             print("  sway's last words:\n%s" % ("\n".join(swaylog.read_text(errors="replace").splitlines()[-25:]) if swaylog.exists() else "none"), flush=True)
             raise
-        time.sleep(1)
+        d.quiet()
         d.sh("grim", str(out / "card.png"))
         ok(len(window()) == 1 and not mark.exists(), "the card draws in a window of its own (spark-login), nobody signed in", (window(), mark.exists()))
 
@@ -207,20 +217,24 @@ def main():
         heard("create_session", 1, "the card to ask greetd for a session")
         ok(greetd.said("create_session")[:1] == [USER], "a user name typed: the card asks greetd for that user's session", greetd.heard)
 
-        time.sleep(1)
+        d.quiet()   # the card has drawn its question
         type_line(WRONG)
         heard("post_auth_message_response", 1, "the card to answer greetd's question")
         heard("cancel_session", 1, "the card to cancel the refused session")
-        time.sleep(2)
+        d.quiet()
         d.sh("grim", str(out / "wrong.png"))
         ok(greetd.said("post_auth_message_response")[:1] == ["wrong"] and len(greetd.said("cancel_session")) >= 1,
            "a wrong password: greetd refuses it and the card cancels that session", greetd.heard)
         ok(len(window()) == 1 and not mark.exists() and not greetd.said("start_session"),
            "after the wrong password the card stays: no mark, no session asked for", (window(), mark.exists(), greetd.heard))
+        # the card is up and has just handled a password: what any program of the person can read of it holds none (wtype,
+        # which carried the word in its own arguments, has ended: d.key waits for it)
+        shows = card_holds_a_word()
+        ok(len(cards()) == 1 and not shows, "while the card is up after a password, none is in its arguments or its environment", (cards(), shows))
 
         heard("create_session", 2, "the card to begin again for the same user")
         ok(greetd.said("create_session")[1:2] == [USER], "the card begins again for the same user, on a new connection", greetd.heard)
-        time.sleep(1)
+        d.quiet()
         type_line(CANARY)
         heard("start_session", 1, "the card to ask for the session's start")
         try:
@@ -241,9 +255,8 @@ def main():
         d.stop()
         greetd.listening.close()
     (out / "heard.txt").write_text("".join("%s %r\n" % (kind, what) for kind, what in greetd.heard))
-    time.sleep(1)
     where = holds_the_word(out)
-    ok(not where, "the password is in no file of the run and in no process's arguments afterwards", where)
+    ok(not where, "neither password is in a file of the run afterwards", where)
     print("login card proof: %s; the screens are in %s" % ("every step holds" if failed == 0 else "%d failed" % failed, out), flush=True)
     return 1 if failed else 0
 
