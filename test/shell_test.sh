@@ -1022,6 +1022,15 @@ _mc4=$(jq -c -S . "$HOME/.config/micro/settings.json")
 [ "$_mc1" = '{"colorscheme":"spark-shell","tabsize":4}' ] && [ "$_mc2" = '{"tabsize":4}' ] && [ "$_mc3" = '{"colorscheme":"monokai","tabsize":2}' ] && [ "$_mc4" = "$_mc3" ] \
     && printf '%s\n' "$_mco" | grep -q 'micro keeps your colorscheme, monokai' \
     && ok "on and off: micro's settings.json of yours gets the colorscheme line and loses that alone; a colorscheme of yours is left, by both" || bad "micro settings of yours" "$_mc1 | $_mc2 | $_mc3 | $_mc4"
+# a settings.json that is a link, into dotfiles or to nothing, is never written through (red on #258)
+printf '{"tabsize": 8}\n' > "$HOME/dotfiles-micro.json"
+ln -sf "$HOME/dotfiles-micro.json" "$HOME/.config/micro/settings.json"
+sh "$SH" on --yes >/dev/null
+_mcl=$(cat "$HOME/dotfiles-micro.json")
+rm -f "$HOME/.config/micro/settings.json"; ln -s "$HOME/gone-micro.json" "$HOME/.config/micro/settings.json"
+sh "$SH" on --yes >/dev/null
+[ "$_mcl" = '{"tabsize": 8}' ] && [ ! -e "$HOME/gone-micro.json" ] && [ -L "$HOME/.config/micro/settings.json" ] \
+    && ok "on: micro's settings.json as a link, to a file or to nothing, is left as it is: nothing written through it" || bad "micro settings link" "$_mcl | $(ls -la "$HOME"/gone-micro.json 2>&1)"
 
 # off removes nothing of yours (v0.153.1), as on does not: a render you changed since is kept beside it by its time, then
 # the file from before comes back; so is a file of your own that stands where a render was

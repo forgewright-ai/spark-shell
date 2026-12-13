@@ -153,7 +153,9 @@ MICRO_SCHEME=spark-shell
 micro_record() { printf '%s/micro.settings' "$STATE_DIR"; }
 micro_settings_on() {   # the row of on: micro's settings.json names our scheme, where the person names none
     _mss=$HOME/$MICRO_SETTINGS
-    if [ ! -e "$_mss" ]; then
+    if [ -L "$_mss" ]; then   # a link (into your dotfiles, or to nothing): yours, never written through (red on #258)
+        row ok look "$_mss is a link: left as it is"
+    elif [ ! -e "$_mss" ]; then
         if [ "$MODE" = dry ]; then row would look "$_mss -- micro wears the terminal's colors"; return 0; fi
         mkdir -p "${_mss%/*}" && printf '{\n    "colorscheme": "%s"\n}\n' "$MICRO_SCHEME" > "$_mss" || { write_failed look "$_mss could not be written"; return 0; }
         mkdir_private "$STATE_DIR"; echo file > "$(micro_record)"
@@ -175,7 +177,7 @@ micro_settings_off() {   # what on wrote in micro's settings.json taken back: th
     _mss=$HOME/$MICRO_SETTINGS; _msr=$(micro_record)
     [ -f "$_msr" ] || return 0
     _msk=$(cat "$_msr")
-    if [ -f "$_mss" ] && [ "$(jq -r '.colorscheme // ""' "$_mss" 2>/dev/null)" = "$MICRO_SCHEME" ]; then
+    if [ -f "$_mss" ] && [ ! -L "$_mss" ] && [ "$(jq -r '.colorscheme // ""' "$_mss" 2>/dev/null)" = "$MICRO_SCHEME" ]; then
         if [ "$_msk" = file ] && jq -e --arg s "$MICRO_SCHEME" '. == {colorscheme: $s}' "$_mss" >/dev/null 2>&1; then
             if [ "$MODE" = dry ]; then row would restore "$_mss -- removed (spark-shell made it)"; return 0; fi
             rm -f "$_mss"; row ok restore "$_mss -- removed (spark-shell made it)"
