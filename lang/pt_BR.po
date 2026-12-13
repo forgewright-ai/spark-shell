@@ -10675,6 +10675,8 @@ msgstr "home: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
 
 msgid "no editor here: spark-shell on installs micro, or set EDITOR in ~/.config/spark-shell/rc"
 msgstr "não há editor: spark-shell on instala o micro, ou defina EDITOR em ~/.config/spark-shell/rc"
+msgid "the notifications server did not answer: nothing changed"
+msgstr "o servidor de notificações não respondeu: nada mudou"
 
 msgid "spark-shell on also applies these from your config"
 msgstr "spark-shell on aplica também isto a partir da sua configuração"

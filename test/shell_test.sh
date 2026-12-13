@@ -279,11 +279,16 @@ notify_stub() {   # the notifications' server stood in for in this home: a dbus-
     cat > "$H/.local/bin/dbus-send" <<'DBUS'
 #!/bin/sh
 printf '%s\n' "$*" >> "$HOME/bus.asked"
+case "$*" in *--dest=ai.forgewright.SparkShell.Notifications\ *)   # bus.old: a server older than its own name; bus.refuse: one that refuses
+    [ ! -e "$HOME/bus.old" ] || { echo "Error org.freedesktop.DBus.Error.ServiceUnknown: The name ai.forgewright.SparkShell.Notifications was not provided by any .service files" >&2; exit 1; }
+    [ ! -e "$HOME/bus.refuse" ] || { echo "Error ai.forgewright.SparkShell.Notifications.Refused: spark-shell's own steps are for spark-shell alone" >&2; exit 1; } ;;
+esac
 f=$(cat "$HOME/bus.state" 2>/dev/null)
 for last in "$@"; do :; done; ids=${last##*uint32:}   # the ids a step names, in its last word. Never a pattern on $*: dash cuts the words joined, bash each word
 edit() { [ -s "$f" ] && jq -c "$@" "$f" > "$f.new" && mv "$f.new" "$f"; }
 count='([.shown[], .history[]] | map(.id)) as $held | .unseen = ([$held[] | select(. as $x | ($r.seen // []) | index($x) | not)] | length)'
 case "$*" in
+    *GetNameOwner*) [ ! -e "$HOME/bus.old" ] || { echo "Error org.freedesktop.DBus.Error.NameHasNoOwner: Could not get owner of name" >&2; exit 1; }; printf 'method return\n   string ":1.5"\n' ;;
     *GetConnectionUnixProcessID*) [ -s "$HOME/bus.owner" ] || exit 1; printf 'method return\n   uint32 %s\n' "$(cat "$HOME/bus.owner")" ;;
     *Notifications.CloseNotification*) edit --argjson i "$ids" '(.shown | map(select(.id == $i))) as $g | .shown |= map(select(.id != $i)) | .history = ($g + .history)' ;;
     *Notifications.Dismiss*) edit --arg i "$ids" '($i | split(",") | map(tonumber)) as $l | (.shown | map(select(.id as $x | $l | index($x)))) as $g | .shown |= map(select(.id as $x | $l | index($x) | not))
@@ -648,7 +653,7 @@ case "$*" in
     "-t -f RUNNING general") echo running ;;
     "-g GENERAL.NM-MANAGED device show wlan0") echo yes ;;
     "-t -e yes -f SIGNAL,SECURITY,SSID dev wifi list --rescan auto") printf '80:WPA2:cafe\n' ;;
-    "-t -e yes -f IN-USE,SSID dev wifi list")
+    "-t -e yes -f IN-USE,SSID dev wifi list --rescan no")
         if [ -f "$HOME/wifi.native.json" ]; then jq -r '.active as $p | .profiles[$p].connection.id // empty | "*:" + .' "$HOME/wifi.native.json"
         else printf '*:home\n'; fi ;;
     "--ask dev wifi connect cafe ifname wlan0 hidden no"|"--ask dev wifi connect cafe ifname wlan0 hidden yes") IFS= read -r pw || exit 4; printf '%s\n' "$pw" >> "$log"; printf 'Password (802-11-wireless-security.psk): \n'
@@ -1067,6 +1072,14 @@ for rc in linux/.bashrc macos/.zshrc; do
         && ok "rc files: $rc keeps the order (starship, sgr.sh, spark's hook, zoxide)" || bad "$rc order" "starship $l_st sgr $l_sgr hook $l_hook zoxide $l_zo"
     l_you=$(grep -n 'config/spark-shell/rc' "$REPO/template/$rc" | grep -v '^[0-9]*:#' | head -1 | cut -d: -f1)
     [ -n "$l_you" ] && [ "$l_you" -gt "$l_zo" ] && ok "rc files: $rc sources ~/.config/spark-shell/rc (yours) last" || bad "$rc yours" "line $l_you vs zoxide $l_zo"
+    # that line is the file's last word: with no rc of yours it must leave status 0, or the first prompt of every new shell shows a failure
+    _ry=$(sed -n "${l_you}p" "$REPO/template/$rc"); _rh=$(mktemp -d); _rs=bash; command -v bash >/dev/null 2>&1 || _rs=zsh
+    _r0=0; HOME=$_rh "$_rs" -c "$_ry" >/dev/null 2>&1 || _r0=$?
+    mkdir -p "$_rh/.config/spark-shell"; echo 'echo mine' > "$_rh/.config/spark-shell/rc"
+    _r1=$(HOME=$_rh "$_rs" -c "$_ry" 2>&1) || :
+    [ "$_r0" = 0 ] && [ "$_r1" = mine ] && [ "$(tail -n 1 "$REPO/template/$rc")" = "$_ry" ] \
+        && ok "rc files: $rc ends with status 0 when you have no rc of your own (the first prompt shows no failure), and runs yours when you have one" || bad "$rc last status" "no rc: $_r0, with one: $_r1"
+    rm -rf "$_rh"
 done
 for t in minimal full; do
     st_t=$REPO/template/.config/starship.toml.$t
@@ -6069,6 +6082,15 @@ else
     case $_iwt in ' 80% 70%'|' 80% 70% 80% 70%') _iwo=1 ;; *) _iwo='' ;; esac
     [ -n "$_iwo" ] && [ ! -e "$H/iwcwd/ran" ] && ok "wifi's level is iw's signal line, under dash and bash: a network named like one is a name, and what is no number is not read" || bad "wifi name" "$_iwt $(ls "$H/iwcwd") $line"
     rm -rf "$H/iwbin" "$H/iwcwd" "$H/iw.out"
+    # no iw, and a driver that leaves /proc/net/wireless empty (a minimal Arch): NetworkManager's own number, from the list it
+    # holds (--rescan no)
+    mkdir -p "$H/nmbin"; cp "$SPARK_SHELL_PROC/net/wireless" "$H/wireless.keep"; sed -i.bak '/wlan0:/d' "$SPARK_SHELL_PROC/net/wireless"
+    printf '#!/bin/sh\n[ "$*" = "-t -f IN-USE,SIGNAL dev wifi list ifname wlan0 --rescan no" ] || exit 1\nprintf " :40\\n*:73\\n"\n' > "$H/nmbin/nmcli"
+    printf '#!/bin/sh\nexit 1\n' > "$H/nmbin/iw"; chmod +x "$H/nmbin/nmcli" "$H/nmbin/iw"
+    line=$(PATH="$H/nmbin:$PATH" sh "$SH" bar status --once)
+    _nml=$(printf '%s' "$line" | jq -r '.[] | select(.name == "wifi" and .instance == "gauge") | .label')
+    cp "$H/wireless.keep" "$SPARK_SHELL_PROC/net/wireless"; rm -rf "$H/nmbin" "$H/wireless.keep" "$SPARK_SHELL_PROC/net/wireless.bak"
+    case $_nml in *73%*) ok "wifi's level with no iw and no /proc/net/wireless line: NetworkManager's number for the network in use (73%)" ;; *) bad "wifi level from NetworkManager" "$_nml" ;; esac
     # the words set (#160): the kind words where the signs were, in the colors the signs take (the accent for what is on and
     # connected), the gauges as they were, the battery its word and its number
     printf 'BAR_GLYPHS=words\n' >> "$HOME/.config/spark-shell/config"; line=$(sh "$SH" bar status --once)
@@ -9703,7 +9725,8 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 10 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+# ten of the desktop job's, and old-server: this tree's shell against the release before the own steps' name (v0.219.2)
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 11 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'
@@ -9952,6 +9975,21 @@ if [ "$(uname -s)" != Darwin ]; then
     mkdir -p "$H/globdir"; : > "$H/globdir/Jx"; printf 'out\tuse J*\tout J*\n' > "$H/.local/state/spark-shell/panel/undo"
     out=$(cd "$H/globdir" && sh "$SH" panel undo all 2>&1 || :)
     [ "$out" = "$(printf '\342\234\227') J* is not in the list now" ] && ok "undo: a step's ARG with a glob is played as written, never as the files it matches" || bad "undo glob" "$out"
+    # every provider answers initialize before its section's slow work: with nmcli and the Wi-Fi and VPN observers taking
+    # 6 s each, initialize and a ping are answered in under 3 s, and none of them ran (the dialog gives initialize 5 s; a
+    # cold login made Wi-Fi's "it did not answer" on a page that was not its own)
+    _slow=$H/slowstart; mkdir -p "$_slow"; _pyreal=$(command -v python3); _nmreal=$(command -v nmcli || echo /nonexistent)
+    printf '#!/bin/sh\necho "nmcli $*" >> "%s/ran"; sleep 6; exec "%s" "$@"\n' "$_slow" "$_nmreal" > "$_slow/nmcli"
+    printf '#!/bin/sh\ncase "$*" in *wifi_session.py*|*vpn_session*) echo "python3 $*" >> "%s/ran"; sleep 6 ;; esac\nexec "%s" "$@"\n' "$_slow" "$_pyreal" > "$_slow/python3"
+    chmod +x "$_slow/nmcli" "$_slow/python3"; touch "$H/nm.on"; _late=''
+    for _sec in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$REPO/src/rows.sh"); do
+        rm -f "$_slow/ran"; _t0=$(date +%s%N)
+        ( PATH="$_slow:$PATH"; export PATH; mcp "$_sec" "$(rq 1 ping)" ) >/dev/null 2>&1 || :
+        _ms=$(( ($(date +%s%N) - _t0) / 1000000 ))
+        { [ "$_ms" -lt 3000 ] && [ ! -s "$_slow/ran" ] && [ "$(ans 1 | jq -r '.result | type')" = object ]; } || _late="$_late [$_sec ${_ms}ms $(tr '\n' ';' 2>/dev/null < "$_slow/ran" | cut -c1-160)]"
+    done
+    rm -f "$H/nm.on"; rm -rf "${_slow:?}"
+    [ -z "$_late" ] && ok "provide: every section answers initialize and a ping in under 3 s with nmcli and the Wi-Fi and VPN observers slowed to 6 s, none of them run first" || bad "initialize before the slow work" "$_late"
     unset SWAYSOCK
 fi
 fi
@@ -12691,6 +12729,23 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     [ "$rc" -eq 0 ] && [ "$first" = "spark-shell update: v9.6, signed by spark-shell-release (was v9.1)" ] \
         && [ "$(printf '%s\n' "$out" | wc -l)" -gt 1 ] && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.6^{commit}')" ] \
         && ok "update with the seat on: the move, then on --yes from the new tree" || bad "update: seat on" "$rc $out"
+    # the way back, by the README's own lines: the tag's signature checked by this tree's allowed-signers, the release
+    # before checked out by its tag and on run from it. The settings stay, one a later release added among them, and
+    # update moves forward again. A tag no key in allowed-signers signed stops at the first line: nothing is checked out
+    _wv=$(sed -n '/^    git -c gpg\.format=ssh .* \\$/{N;s/ \\\n *\(verify-tag\) vX\.Y$/ \1/;s/^    //;p;}' "$REPO/README.md")
+    _wb=$(sed -n 's/^    \(git checkout -q --detach\) vX\.Y$/\1/p' "$REPO/README.md"); _wo=$(sed -n 's/^    \(\.\/spark-shell on\)$/\1/p' "$REPO/README.md" | tail -n 1)
+    _wc=$HOME/.config/spark-shell/config; mkdir -p "${_wc%/*}"; printf 'A_SETTING_OF_A_LATER_RELEASE=kept\n' >> "$_wc"; cp "$_wc" "$U/config.was"
+    # shellcheck disable=SC2086   # the README's words are command lines
+    _wn=''; for _wt in v9.2 v9.3; do ( cd "$U/c" && $_wv "$_wt" && $_wb "$_wt" ) >/dev/null 2>&1 && _wn="$_wn $_wt"; done   # v9.2 unsigned, v9.3 another key's
+    _wh=$(git -C "$U/c" rev-parse HEAD)
+    case $_wv in 'git -c gpg.format=ssh -c gpg.ssh.allowedSignersFile=allowed-signers verify-tag') true ;; *) false ;; esac && [ -z "$_wn" ] && [ "$_wh" = "$(git -C "$U/c" rev-parse 'v9.6^{commit}')" ] \
+        && ok "README: the way back checks the tag's signature first: a tag no key in allowed-signers signed, or another key's, stops there and nothing is checked out" || bad "README way back, unsigned" "$_wv | passed:$_wn | $_wh"
+    out=$(cd "$U/c" && $_wv v9.1 >/dev/null 2>&1 && $_wb v9.1 && $_wo --yes 2>&1) && rc=0 || rc=$?
+    _wf=$(sh "$C" update --dry-run 2>&1 | sed -n 1p)
+    [ -n "$_wb" ] && [ -n "$_wo" ] && [ "$rc" -eq 0 ] && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.1^{commit}')" ] && cmp -s "$_wc" "$U/config.was" \
+        && case $_wf in 'spark-shell update: would move v9.1 -> v9.6, signed by spark-shell-release'*) true ;; *) false ;; esac \
+        && ok "README: the way back to the release before: its tag's signature good, the tag checked out, on run from it, the settings as they were, and update moves forward again" || bad "README way back" "rc=$rc $_wb | $_wo | $out | $_wf | $(diff "$_wc" "$U/config.was" 2>&1 | head -3)"
+    out=$(sh "$C" update 2>&1) || :   # forward again, where the tests below start from
     # a tag is up before its release: a seat stays where it is until the build can be fetched (the owner's box, v0.124.2)
     mkdir -p "$U/bin" "$U/rel"
     printf '#!/bin/sh\ncase "$1" in -m) echo x86_64 ;; *) exec "%s" "$@" ;; esac\n' "$(command -v uname)" > "$U/bin/uname"; chmod +x "$U/bin/uname"
@@ -13397,6 +13452,23 @@ else
     rm -f "$HOME/bus.asked"; SWAYSOCK=$H/sock sh "$SH" desktop notifications dismiss >/dev/null 2>&1 || :; _a1=$(grep -c 'Notifications' "$HOME/bus.asked" || :); _a2=$(paste -sd'|' - < "$HOME/bus.asked" | sed 's/[^|]*Notifications\.//g'); _n3=$(nb); _nf3=$(nf)
     [ "$_n1" = "dnd=$_dnd count=$_note 2" ] && [ "$_a1" = 1 ] && [ "$_a2" = 'Dismiss array:uint32:9' ] && [ "$_n3" = "dnd=$_dnd count=$_note 1" ] && [ "$(jq -c '[.shown, [.history[] | .id]]' "$(cat "$HOME/bus.state")")" = '[[],[9,12]]' ] \
         && ok "bar: the notifications nobody looked at, the flag and how many beside do not disturb; dismiss sends the one on the screen away as a person's own hand does, by its id, so it is looked at: the one that left before stays counted (#71)" || bad "bar count" "$_n1 | $_a1 $_a2 | $_n3 | $(cat "$(cat "$HOME/bus.state")")"
+    # a server started before the update that gave the own steps their own name (v0.219.2) holds the standard name alone
+    # until the next login: the step goes there; a server that refuses it under the own name is never asked again under
+    # the standard one, and nothing changes
+    notify_state '[[9, "firefox", "Download complete"]]' '[]'; : > "$HOME/bus.old"; printf '%s\n' "$NSTAND" > "$HOME/bus.owner"; rm -f "$HOME/bus.asked"
+    SWAYSOCK=$H/sock nb_bus sh "$SH" desktop notifications dismiss >/dev/null 2>&1 || :; rm -f "$HOME/bus.old"
+    _o1=$(grep 'Dismiss' "$HOME/bus.asked" | sed 's/.*--dest=\([^ ]*\) .*/\1/' | paste -sd'|' -); _o2=$(jq -c '.shown' "$(cat "$HOME/bus.state")")
+    notify_state '[[9, "firefox", "Download complete"]]' '[]'; printf '%s\n' "$NSTAND" > "$HOME/bus.owner"; : > "$HOME/bus.refuse"; rm -f "$HOME/bus.asked"
+    _o3=0; _o6=$(SWAYSOCK=$H/sock nb_bus sh "$SH" desktop notifications dismiss 2>&1) || _o3=$?; rm -f "$HOME/bus.refuse"
+    _o4=$(grep -c 'Dismiss' "$HOME/bus.asked"); _o5=$(jq -c '[.shown[].id]' "$(cat "$HOME/bus.state")")
+    # the standard name held by another program while ours says it runs: words, never a call to that program
+    sleep 300 & _ost=$!; printf '%s\n' "$_ost" > "$HOME/bus.owner"; : > "$HOME/bus.old"; rm -f "$HOME/bus.asked"
+    _o7=0; _o8=$(SWAYSOCK=$H/sock nb_bus sh "$SH" desktop notifications dismiss 2>&1) || _o7=$?
+    kill "$_ost" 2>/dev/null || :; rm -f "$HOME/bus.old" "$HOME/bus.owner"; _o9=$(grep -c -- '--dest=org.freedesktop.Notifications .*Dismiss' "$HOME/bus.asked" || :)
+    [ "$_o1" = 'ai.forgewright.SparkShell.Notifications|org.freedesktop.Notifications' ] && [ "$_o2" = '[]' ] \
+        && [ "$_o3" = 1 ] && [ "$_o4" = 1 ] && [ "$_o5" = '[9]' ] && [ "$_o6" = 'the notifications server did not answer: nothing changed' ] \
+        && [ "$_o7" = 1 ] && [ "$_o9" = 0 ] && [ "$_o8" = 'the notifications server did not answer: nothing changed' ] \
+        && ok "notifications: a server of ours older than the own steps' name gets them under the standard name until it restarts; a refusal under the own name is never sent again under the standard one, and says nothing changed; another program's name gets words, no call" || bad "notifications old server" "$_o1 | $_o2 | rc=$_o3 asked=$_o4 $_o5 $_o6 | rc=$_o7 $_o9 $_o8"
     notify_state '[[14, "chat", "Ping"]]' '[[12, "firefox", "Saved"]]'; _n4=$(nb)
     cp "$HOME/.config/spark-shell/config" "$H/config.keep"; printf 'BAR_GLYPHS=words\n' >> "$HOME/.config/spark-shell/config"; _n5=$(nb); _nf5=$(nf); cp "$H/config.keep" "$HOME/.config/spark-shell/config"
     # the block's click on the bar looks at every one: an id of 0 says so
