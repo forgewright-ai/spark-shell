@@ -8287,7 +8287,10 @@ sd_seed() {   # sd_seed REPO DATA -- seed ada from them, then its desktop; the s
     (export FROM_OWNER=w FROM_REPO="$1" FROM_DATA="$2"; PATH="$H/sd/bin:$PATH"; eval "$_sdf"; seed ada && seed_desktop ada)
 }
 mv "$H/sd/data/spark-bar" "$H/sd/data/bar.real"   # the owner's binaries first; the other's bar comes back below
-_sdr=0; sd_seed "$H/sd/repo" "$H/sd/data" || _sdr=$?
+_sdr=0; sd_seed "$H/sd/repo" "$H/sd/data" 2> "$H/sd/first.err" || _sdr=$?
+# what the first seed did, kept for the failure's line: the later seeds empty the calls and the home, and the line
+# said only "ok=no" (Arch, 2026-12-13, run 49123945842, on a branch that touches no account)
+_sdfirst="status $_sdr; calls: $(paste -sd ',' - 2>/dev/null < "$H/sd/calls" || :); files: $(cd "$H/sd/home" 2>/dev/null && find . -type f 2>/dev/null | sort | paste -sd ' ' - || :); said: $(head -c 300 "$H/sd/first.err" 2>/dev/null | tr '\n' ' ' || :)"
 _sdok=no
 [ "$_sdr" = 0 ] && [ -x "$H/sd/home/.spark-shell/spark-shell" ] && [ -f "$H/sd/home/.spark-shell/sub/f" ] \
     && [ -x "$H/sd/home/.local/share/spark-shell/spark-dialog" ] && [ ! -e "$H/sd/home/.local/share/spark-shell/models" ] \
@@ -8305,7 +8308,7 @@ eval "$(sed -n '/^accounts_plain()/p' "$REPO/src/accounts.sh")"
     && printf '%s\n' "$_sdo" | awk 'NF == 4 && $1 < $2 && $2 < $3 && $3 < $4 { f = 1 } END { exit !f }' \
     && accounts_plain ada /srv/ada/.spark-shell /srv/ada/.local/share/spark-shell && ! accounts_plain "/srv/o'neil" && ! accounts_plain '/a|b' && ! accounts_plain '/a&b' \
     && ok "accounts helper add: the new home gets this install's clone and binaries, read as its owner and written as the account; a linked install, a linked binary or another's binary refused; seeded and its groups before the root check, its desktop after the password" \
-    || bad "accounts seed" "ok=$_sdok refused=$_sdl1/$_sdc1 $_sdl2 $_sdl3 leak=$_sdleak order=$_sdo $(cat "$H/sd/calls" 2>&1)"
+    || bad "accounts seed" "ok=$_sdok refused=$_sdl1/$_sdc1 $_sdl2 $_sdl3 leak=$_sdleak order=$_sdo; the first seed: $_sdfirst"
 rm -rf "$H/sd"; unset -f sd_seed
 # a person's step to the dialog alone (v0.129.2): another client that names itself (spark's MCP list, the prompt line, spark
 # do) neither sees it nor calls it; nor does a client with no name
