@@ -28,6 +28,18 @@ a_picture() {   # a_picture FILE... -- each a whole PNG of one pixel, whatever i
 # fresh, every run (v0.129.2). A folder a test left unreadable is made readable first
 TMPDIRS=$(mktemp)
 tmpd() { _td=$(mktemp -d) && printf '%s\n' "$_td" >> "$TMPDIRS" && printf '%s\n' "$_td"; }   # tmpd -> a new folder, gone at the end
+# a temp folder of the suite's own for everything it runs. With no runtime folder named, spark-shell adopts
+# $TMPDIR/UID-runtime-dir when it is the user's own (runtime_adopt), and under /tmp on a desktop in use that is the
+# session's: a bare run of the suite there wrote into it (2026-12-12). Where a run would look is held to a folder
+# the suite made, with nothing there yet, or the suite stops before its first test. Linux alone: a Mac adopts no
+# runtime folder, and its mktemp makes folders outside TMPDIR, which a provider's own folder is held to
+if [ "$(uname -s)" != Darwin ]; then
+    TMPDIR=$(tmpd); export TMPDIR
+    suite_runtime=$TMPDIR/$(id -u)-runtime-dir
+    if ! grep -qxF "$TMPDIR" "$TMPDIRS" || [ ! -d "$TMPDIR" ] || [ -e "$suite_runtime" ] || [ -L "$suite_runtime" ]; then
+        echo "shell_test: the runtime folder its runs would adopt is not in a folder the suite made ($suite_runtime)" >&2; rm -f "$TMPDIRS"; exit 1
+    fi
+fi
 # the suite's own exit status kept: under set -e a command of the trap that failed (a chmod in a tree a test left) ended
 # the suite with 1 after 0 failed
 _rc=0   # set again inside the trap; named here so shellcheck sees it
@@ -296,6 +308,7 @@ notify_state() {   # notify_state SHOWN HISTORY [PID] -- the server's state file
     jq -cn --argjson p "$_nsp" --arg b "$(sed 's/.*) //' "/proc/$_nsp/stat" 2>/dev/null | cut -d ' ' -f 20)" --argjson s "$1" --argjson h "$2" 'def n: map({id: .[0], app: .[1], summary: .[2]});
         {pid: $p, born: $b, last: 0, drawer: true, dnd: false, paused: false, unseen: (($s + $h) | length), shown: ($s | n), history: ($h | n)}' > "$_nsf"
 }
+off_parts() { awk -v s="$1" '$1 == s && $2 != "config" { print $2 }' | sort -u | paste -sd' ' -; }   # off_parts would|ok < an off's lines -> the parts its rows of that kind name, once each; config apart: the run writes it without a row
 pstate() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -c1; }   # pstate PID -> its state's letter: S while it sleeps, Z once it ended and nobody took its end, nothing after
 desktop_stubs() {
     for t in sway swaymsg foot; do
@@ -918,13 +931,35 @@ if want 5; then
 # a yazi theme v0.35 rendered over one of yours (.bak): off hands yours back
 mkdir -p "$HOME/.config/yazi"; printf '# rendered by spark-shell\n' > "$HOME/.config/yazi/theme.toml"; printf 'mine\n' > "$HOME/.config/yazi/theme.toml.bak"
 : > "$HOME/.config/spark/hook.bash"; : > "$HOME/.config/spark/hook.zsh"   # spark installed here: off keeps its hook line
-out=$(sh "$SH" off --dry-run); _offdry=$out
+# dictation that listens, a stand-in by its pid file (Linux: a Mac has no desktop to dictate into): the full off ends it, as off desktop does
+# its files are in the runtime folder, which off is given here: with none named it makes one of its own
+_vop=''; _vor=''
+if [ "$(uname -s)" != Darwin ]; then
+    _vor=$H/vrun; mkdir -p "$_vor/spark-shell-voice"; chmod 700 "$_vor"
+    # a pid file that names another spark-shell (the pid taken since, or a file gone stale): that process is not stopped, and no row says it was
+    sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' "$REPO/spark-shell" status & _vnp=$!
+    echo "$_vnp" > "$_vor/spark-shell-voice/pid"
+    _vno=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run 2>&1; XDG_RUNTIME_DIR=$_vor sh "$SH" desktop voice off 2>&1) || :
+    _vns=$(pstate "$_vnp"); kill "$_vnp" 2>/dev/null || :; wait "$_vnp" 2>/dev/null || :
+    case $_vns in ''|Z) false ;; *) ! printf '%s\n' "$_vno" | grep -q '^[a-z]* *voice ' ;; esac \
+        && ok "voice off: a process the pid file names that is a spark-shell but no voice session is left running" || bad "voice off stopped another" "$_vns | $_vno"
+    sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' "$REPO/spark-shell" desktop voice --listen now & _vop=$!
+    echo "$_vop" > "$_vor/spark-shell-voice/pid"
+fi
+out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run); _od=$out; _offdry=$out
 printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.tmux\.conf' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
     && ok "off --dry-run: would rows for the rc link, the renders and the .bak, then the count" || bad "off dry-run rows" "$out"
 printf '%s\n' "$out" | grep -q "^would  rc .*/$rc1 -- spark's hook line kept\$" && ok "off --dry-run: the hook line off would append is a would row" || bad "off dry-run hook row" "$out"
 [ -L "$HOME/$rc1" ] && [ -f "$HOME/.tmux.conf" ] && [ -f "$HOME/.config/yazi/theme.toml.bak" ] && [ -f "$HOME/.config/spark-shell/sgr.sh" ] \
     && ok "off --dry-run: touched nothing (the rc link, the renders and the .bak still there)" || bad "off dry-run wrote" "$(ls -la "$HOME" "$HOME/.config/yazi")"
-out=$(sh "$SH" off)
+out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off)
+_odp=$(printf '%s\n' "$_od" | off_parts would); _oop=$(printf '%s\n' "$out" | off_parts ok)
+[ -n "$_odp" ] && [ "$_odp" = "$_oop" ] && ok "off --dry-run names every part off then acts on, and no other" || bad "off dry-run parts" "would: $_odp | did: $_oop"
+if [ -n "$_vop" ]; then
+    _vos=$(pstate "$_vop"); kill "$_vop" 2>/dev/null || :; wait "$_vop" 2>/dev/null || :
+    printf '%s\n' "$_od" | grep -qx 'would  voice        dictation stopped' && printf '%s\n' "$out" | grep -qx 'ok     voice        dictation stopped' && case $_vos in ''|Z) : ;; *) false ;; esac \
+        && ok "off: dictation that listens is stopped, as off desktop stops it, and off --dry-run says it would" || bad "off voice" "$_vos | $(printf '%s\n' "$_od" "$out" | grep voice)"
+fi
 [ ! -e "$HOME/.config/yazi/theme.toml.bak" ] && [ "$(cat "$HOME/.config/yazi/theme.toml")" = mine ] && ok "off: a yazi theme of yours comes back from .bak (v0.35's render gone)" || bad "yazi hand-back" "$(ls -la "$HOME/.config/yazi")"
 if [ "$rc1" = .bashrc ]; then
     [ ! -L "$HOME/.bashrc" ] && grep -q yours "$HOME/.bashrc" && ok "off: the rc file came back from .bak" || bad "rc restore" "$(ls -la "$HOME")"
@@ -2089,6 +2124,17 @@ EOF
     out=$(sh "$SH" layout save studio)
     printf '%s\n' "$out" | grep -q "^saved studio -- spark-shell layout studio opens it ($desks/studio)\$" && [ "$(jq -S 'del(.suggested)' "$layout_last")" = "$(jq -S . "$desks/studio")" ] && ! jq -e 'has("suggested")' "$desks/studio" >/dev/null \
         && ok "layout save NAME: layout.last saved as layouts/NAME without what was only suggested, said in one line" || bad "keep" "$out"
+    # a save over it whose write fails midway (a copy that leaves half and fails): the layout stays whole, as it was
+    mkdir -p "$H/cutcp"; printf '#!/bin/sh\nfor _a do _l=$_a; done\ncase $_l in */layouts/*) printf cut > "$_l"; exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v cp)" > "$H/cutcp/cp"; chmod +x "$H/cutcp/cp"
+    cp "$desks/studio" "$H/studio.was"; _lp=$PATH; PATH=$H/cutcp:$PATH; st=0; out=$(sh "$SH" layout save studio 2>&1) || st=$?; PATH=$_lp
+    [ "$st" = 1 ] && cmp -s "$desks/studio" "$H/studio.was" && [ "$(find "$desks" -type f | wc -l | tr -d ' ')" = 1 ] \
+        && ok "layout save over a layout, the write failing midway: refused, the layout whole as it was, nothing left beside it" || bad "layout save cut" "st=$st $out $(ls -la "$desks")"
+    rm -rf "$H/cutcp" "$H/studio.was"
+    # the last layout's own write failing (a folder stands where the file should be): refused, and no window is opened from the layout before
+    mv "$layout_last" "$H/last.kept"; mkdir "$layout_last"; : > "$swlog"; st=0; out=$(sh "$SH" layout "$need" 2>&1) || st=$?
+    rmdir "$layout_last"; mv "$H/last.kept" "$layout_last"
+    [ "$st" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = "spark-shell layout: could not save $layout_last" ] && [ ! -s "$swlog" ] \
+        && ok "layout WORDS where the last layout cannot be written: refused in one line, nothing opened from the layout before" || bad "layout last, no write" "st=$st $out | $(head -3 "$swlog")"
     # keep takes all the words; bare keep names the desk after its own words
     out=$(sh "$SH" layout save Photo Work, please)
     printf '%s\n' "$out" | grep -q "^saved photo-work-please -- " && [ -f "$desks/photo-work-please" ] && ok "layout save WORDS: every word, lowercased, joined by -" || bad "keep words" "$out $(ls "$desks")"
@@ -8500,6 +8546,13 @@ ans 9 | jq -e '.result.tools[] | select(.name == "layout_save") | .annotations.d
     && [ "$(ans 2 | jq -c '.result.structuredContent.undo')" = '{"name":"layout_delete","arguments":{"name":"webdev"}}' ] && [ -f "$HOME/.config/spark-shell/layouts/webdev" ] \
     && [ "$(ans 3 | jq -r '.result.content[0].text')" = 'webdev is a layout already: rename it, or delete it first' ] && [ "$(ans 3 | jq -r '.result.isError')" = true ] \
     && ok "provide layout_save: not destructive, so no yes; a new name is saved with its undo (layout delete); a name in use is refused, nothing written over (#96)" || bad "layout save" "$(cat "$H/mcp.out" "$H/mcp.err")"
+# a layouts folder that takes no write (a file stands where the folder should be, so root is stopped too): the step says it could not save, an error, and nothing is saved
+mv "$HOME/.config/spark-shell/layouts" "$H/layouts.kept"; : > "$HOME/.config/spark-shell/layouts"
+mcp layout "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(call 2 layout_save '{"name":"nowrite"}')"
+_lnw=$(ans 2 | jq -r '.result.content[0].text'); _lne=$(ans 2 | jq -r '.result.isError'); _lnf=$(cat "$HOME/.config/spark-shell/layouts")
+rm -f "$HOME/.config/spark-shell/layouts"; mv "$H/layouts.kept" "$HOME/.config/spark-shell/layouts"
+[ "$_lnw" = 'could not save nowrite' ] && [ "$_lne" = true ] && [ -z "$_lnf" ] && [ ! -e "$HOME/.config/spark-shell/layouts/nowrite" ] \
+    && ok "provide layout_save where the layouts folder takes no write: it says it could not save, an error, never saved, and no file" || bad "layout save, no write" "$_lnw | $_lne | $(cat "$H/mcp.out" "$H/mcp.err")"
 # several windows: the dialog left out, a terminal by the program inside it (a shell when none runs), each app by the
 # name a layout knows it; the apps and the processes read once for them all (#196)
 printf '#!/bin/sh\n[ "$*" = "-eo pid=,ppid=,comm=" ] || exit 1\nprintf "    1     0 init\\n 4242     1 foot\\n 4243  4242 /usr/bin/sleep\\n 4244  4242 sh\\n"\n' > "$H/ls/ps"; chmod +x "$H/ls/ps"   # the processes: a terminal (4242) with a program inside it
@@ -10173,6 +10226,15 @@ STUB
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/other.pub")" > "$C/allowed-signers"; out=$(gon --yes)
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/key.pub")" > "$C/allowed-signers"
     [ "$out" = 'todo   guard        v9.11 is not signed by a key in allowed-signers: spark-guard not installed' ] && [ ! -e "$gbin" ] && ok "on: a tag no key in allowed-signers signed installs no spark-guard" || bad "guard unsigned" "$out"
+    # a build that cannot be put in place (its copy fails): said so, never said installed, nothing left beside it
+    mkdir -p "$H/nocp"; printf '#!/bin/sh\ncase "$*" in *.local/share/spark-shell/spark-*.new) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v cp)" > "$H/nocp/cp"; chmod +x "$H/nocp/cp"
+    cp "$H/assets/v9.9/spark-dialog-x86_64-linux-gnu" "$H/assets/v9.10/spark-bar-x86_64-linux-gnu" "$H/assets/v9.11/"; rm -f "$bin" "$bbin" "$gbin"
+    _gp=$PATH; PATH=$H/nocp:$PATH; out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on --yes 2>&1 | grep -E '^[a-z]+ +(dialog|bar|guard) ' || :); PATH=$_gp
+    [ "$out" = "todo   dialog       could not write $bin -- spark-shell on again
+todo   bar          could not write $bbin -- spark-shell on again
+todo   guard        could not write $gbin -- spark-shell on again" ] && [ -z "$(find "$H/.local/share/spark-shell" -name 'spark-*.new')" ] && [ ! -e "$bin" ] && [ ! -e "$bbin" ] && [ ! -e "$gbin" ] \
+        && ok "on: a build whose copy fails is said, not said installed, and nothing is left beside it (the dialog, the bar, the guard)" || bad "build copy fails" "$out"
+    rm -rf "$H/nocp"
     printf 'DESKTOP=sway\nMEMORY_GUARD=no\n' > "$HOME/.config/spark-shell/config"; out=$(gon --dry-run); printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
     [ "$out" = 'skip   guard        MEMORY_GUARD=no' ] && [ ! -e "$gbin" ] && ok "on with the memory guard off: a skip, nothing fetched" || bad "guard off" "$out"
     rm -f "$H/.local/bin/uname"
@@ -13625,9 +13687,11 @@ EOF
     printf '%s\n' "$out" | grep -q '^ok     storage      udisks2 mounts and ejects drives for you$' && printf '%s\n' "$out" | grep -q '^ok     power        lock, log out' && printf '%s\n' "$out" | grep -q '^ok     notify       the notifications show on the desktop$' \
         && ok "check: the notify, storage and power rows" || bad "check rows" "$out"
     sleep 300 & _nop=$!
-    notify_state '[]' '[]' "$_nop"; _noff=$(sh "$SH" off desktop 2>&1 || :); _nok=$(pstate "$_nop"); kill "$_nop" 2>/dev/null || :; wait "$_nop" 2>/dev/null || :
+    notify_state '[]' '[]' "$_nop"; _ndry=$(sh "$SH" off desktop --dry-run 2>&1 || :); _noff=$(sh "$SH" off desktop 2>&1 || :); _nok=$(pstate "$_nop"); kill "$_nop" 2>/dev/null || :; wait "$_nop" 2>/dev/null || :
     printf '%s\n' "$_noff" | grep -q "^ok *notify *the notifications' server ended" && case $_nok in ''|Z) : ;; *) false ;; esac \
         && ok "off desktop: the notifications' server ends, and the name is free for a program of yours" || bad "off notify" "$_nok | $_noff"
+    _ndp=$(printf '%s\n' "$_ndry" | off_parts would); _nop2=$(printf '%s\n' "$_noff" | off_parts ok)
+    [ -n "$_ndp" ] && [ "$_ndp" = "$_nop2" ] && ok "off desktop --dry-run names every part off desktop then acts on, and no other" || bad "off desktop dry-run parts" "would: $_ndp | did: $_nop2"
     [ ! -L "$HOME/.config/mpv/scripts/mpris.so" ] && [ ! -e "$HOME/.local/state/spark-shell/media.mpv" ] && printf '%s\n' "$_noff" | grep -q '^ok *media .*mpris.so removed' \
         && ok "off desktop: the link to mpv's MPRIS plugin goes, by its record" || bad "off media link" "$(ls -la "$HOME/.config/mpv/scripts" 2>&1) | $_noff"
     rm -rf "$H/root/usr/lib64/mpv"
