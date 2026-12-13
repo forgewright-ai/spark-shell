@@ -529,6 +529,24 @@ provide_notes_step() {   # provide_notes_step ID TOOL ARGS -- rename, trash or r
     esac
     PROOTS=$_nsp
 }
+provide_notes_category() {   # provide_notes_category ID TOOL ARGS -- a category renamed, or its color stepped (#a5-notes)
+    _ncn=$(printf '%s' "$3" | jq -r 'if type == "object" and (.name | type == "string") then .name else "" end')
+    note_part_ok "$_ncn" && [ -d "$NOTES_DIR/$_ncn" ] && [ ! -L "$NOTES_DIR/$_ncn" ] || { provide_refuse "$1" "notes: no category is called $_ncn now"; return 0; }
+    case $2 in
+        notes_category_rename)
+            _nct=$(printf '%s' "$3" | jq -r '.to // ""')
+            note_part_ok "$_nct" || { provide_refuse "$1" "notes: $_nct is no plain folder name: no slash, no dot first, 60 letters at most"; return 0; }
+            [ "$_nct" != "$_ncn" ] || { provide_refuse "$1" "notes: the category is called $_ncn already"; return 0; }
+            _nck=$(notes_category_clash "$_nct") || { [ "$_nck" = "$_ncn" ] || { provide_refuse "$1" "notes: $_nck is a category already: a name may not differ only by case"; return 0; }; }
+            if _ncx=$(locked "$NOTES_DIR/.edit.lock" notes 5 note_category_rename "$_ncn" "$_nct" 2>&1); then
+                files_result "$1" "the category $_ncn is $_nct now" notes_category_rename "$(jq -cn --arg n "$_nct" --arg t "$_ncn" '{name: $n, to: $t}')"
+            else provide_refuse "$1" "notes: ${_ncx:-could not rename $_ncn}"; fi ;;
+        notes_category_color)   # the next of the palette's six colors, then none; no undo, none needed
+            _ncc=$(notes_color_of "$_ncn"); case $_ncc in '') _ncc=1 ;; 6) _ncc='' ;; *) _ncc=$((_ncc + 1)) ;; esac
+            if notes_color_set "$_ncn" "$_ncc"; then : > "$TMP/no-undo"; files_result "$1" "$(tl 'the category %s in %s' "$_ncn" "$(notes_color_word "$_ncc")")"
+            else provide_refuse "$1" "notes: could not keep the color of $_ncn"; fi ;;
+    esac
+}
 provide_ask() {   # worker question: the parent relays it; the reader delivers its exact answer
     [ -n "${CLIENT_ELICITATION:-}" ] || return 1
     _aid="ask-$1"
@@ -572,6 +590,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     [ -z "$_protected" ] || provide_authorize "$1" "$_name" "$_args" || { rpc_error "$1" -32602 "$_name requires local human authorization for this call"; return 0; }
     [ "$_name" != notes_append ] || { provide_special "$1" provide_notes_append "$1" "$_args"; return 0; }
     case $_name in notes_rename|notes_trash|notes_restore|notes_move) provide_special "$1" provide_notes_step "$1" "$_name" "$_args"; return 0 ;; esac
+    case $_name in notes_category_rename|notes_category_color) provide_special "$1" provide_notes_category "$1" "$_name" "$_args"; return 0 ;; esac
     case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac
     [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
     [ "$sec" != clipboard ] || { provide_special "$1" provide_clipboard_call "$1" "$_name" "$_args"; return 0; }   # the history: its own steps, a person's alone

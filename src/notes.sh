@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- notes
 # sets: NOTES_DIR
-# reads: PANEL_SEP TAB TMP
+# reads: CONFIG_DIR PANEL_SEP TAB TMP
 NOTES_DIR=$HOME/notes
 when_said() { lang_date "$2" -d "@$1" 2>/dev/null || lang_date "$2" -r "$1" 2>/dev/null; }   # when_said EPOCH FORMAT -> the date in the person's words (lang_date)
 when_of() { date -d "@$1" "+$2" 2>/dev/null || date -r "$1" "+$2" 2>/dev/null; }   # when_of EPOCH FORMAT (GNU date, else BSD's)
@@ -40,6 +40,27 @@ note_move() {   # note_move ID CATEGORY -- under notes' lock: the note into CATE
     ln "$_nmf" "$_nmt" 2>/dev/null && rm -f "$_nmf" || { [ ! -e "$_nmt" ] && mv -n "$_nmf" "$_nmt" && [ ! -e "$_nmf" ]; } || { echo "$(tl 'could not move %s' "${1##*/}")"; return 1; }   # a link then an unlink: never over a file made meanwhile
     case $1 in */*) rmdir "$NOTES_DIR/${1%%/*}" 2>/dev/null || : ;; esac   # an emptied category goes; one holding anything stays
 }
+notes_colors_file() { printf '%s' "$CONFIG_DIR/notes-colors"; }   # one line a category: N<tab>NAME, N a palette number 1 to 6
+notes_color_of() {   # notes_color_of CATEGORY -> its palette number, 1 to 6, empty for none; a line with a name that is no plain name, or no number, is skipped
+    [ -f "$(notes_colors_file)" ] || return 0
+    while IFS="$TAB" read -r _nco _ncn; do
+        case $_nco in [1-6]) ;; *) continue ;; esac
+        note_part_ok "$_ncn" && [ "$_ncn" = "$1" ] || continue
+        printf '%s' "$_nco"; return 0
+    done < "$(notes_colors_file)"
+}
+notes_color_set() {   # notes_color_set CATEGORY N -- CATEGORY's line written with N (empty: none), the others kept, one write
+    note_part_ok "$1" || return 1
+    _ncsf=$(notes_colors_file); mkdir_private "${_ncsf%/*}" || return 1
+    { [ ! -f "$_ncsf" ] || awk -F '\t' -v n="$1" '$2 != n' "$_ncsf"; [ -z "$2" ] || printf '%s\t%s\n' "$2" "$1"; } > "$_ncsf.new" && mv -f "$_ncsf.new" "$_ncsf"
+}
+note_category_rename() {   # note_category_rename NAME TO -- under notes' lock: the folder renamed, its color with it; never onto another
+    _ncr=$NOTES_DIR/$1; [ -d "$_ncr" ] && [ ! -L "$_ncr" ] || { echo "$(tl 'no category is called %s now' "$1")"; return 1; }
+    [ ! -e "$NOTES_DIR/$2" ] && [ ! -L "$NOTES_DIR/$2" ] || { echo "$(tl '%s is taken: nothing renamed' "$2")"; return 1; }
+    mv -n "$_ncr" "$NOTES_DIR/$2" && [ ! -e "$_ncr" ] || { echo "$(tl 'could not rename %s' "$1")"; return 1; }
+    _ncc=$(notes_color_of "$1"); [ -z "$_ncc" ] || { notes_color_set "$1" '' && notes_color_set "$2" "$_ncc"; } || :
+}
+notes_color_word() { case $1 in 1) tl red ;; 2) tl green ;; 3) tl yellow ;; 4) tl blue ;; 5) tl magenta ;; 6) tl cyan ;; *) tl 'no color' ;; esac; }   # the palette color's word
 note_tags() {   # note_tags FILE -> its tags, #words in its text after a space or at a line's start, once each, five at most (#a5-notes)
     grep -oE '(^|[[:space:]])#[[:alnum:]_][[:alnum:]_-]*' "$1" 2>/dev/null | sed 's/^[[:space:]]*//' | awk '!seen[tolower($0)]++' | head -5 | tr '\n' ' ' | sed 's/ $//' | scrub_text | cut_chars 80
 }
