@@ -57,7 +57,7 @@ def rule():
 def rule_holds():
     """-> whether the rule sees what it must: a start by a variable, by a built name, by a path, inline; and no start in a row's words"""
     flagged = ['python3 "$VAULT_PY" x', 'python3 -B "$REPO/lib/motion_$1.py"', "python3 -c 'import dbus'", 'exec "$_tick_python" -S "$REPO/lib/mcp_input.py"', 'python3 - <<EOF']
-    passed = ['python3 -I "$VAULT_PY" x', 'python3 -B -I "$REPO/lib/a.py"', 'row todo x "python3 is not installed"', 'command -v python3 >/dev/null']
+    passed = ['python3 -I "$VAULT_PY" x', 'python3 -B -I "$REPO/lib/apps.py"', 'row todo x "python3 is not installed"', 'command -v python3 >/dev/null']
     return all(unisolated(line)[0] == 1 for line in flagged) and all(unisolated(line)[0] == 0 for line in passed)
 
 
