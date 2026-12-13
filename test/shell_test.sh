@@ -28,6 +28,18 @@ a_picture() {   # a_picture FILE... -- each a whole PNG of one pixel, whatever i
 # fresh, every run (v0.129.2). A folder a test left unreadable is made readable first
 TMPDIRS=$(mktemp)
 tmpd() { _td=$(mktemp -d) && printf '%s\n' "$_td" >> "$TMPDIRS" && printf '%s\n' "$_td"; }   # tmpd -> a new folder, gone at the end
+# a temp folder of the suite's own for everything it runs. With no runtime folder named, spark-shell adopts
+# $TMPDIR/UID-runtime-dir when it is the user's own (runtime_adopt), and under /tmp on a desktop in use that is the
+# session's: a bare run of the suite there wrote into it (2026-12-12). Where a run would look is held to a folder
+# the suite made, with nothing there yet, or the suite stops before its first test. Linux alone: a Mac adopts no
+# runtime folder, and its mktemp makes folders outside TMPDIR, which a provider's own folder is held to
+if [ "$(uname -s)" != Darwin ]; then
+    TMPDIR=$(tmpd); export TMPDIR
+    suite_runtime=$TMPDIR/$(id -u)-runtime-dir
+    if ! grep -qxF "$TMPDIR" "$TMPDIRS" || [ ! -d "$TMPDIR" ] || [ -e "$suite_runtime" ] || [ -L "$suite_runtime" ]; then
+        echo "shell_test: the runtime folder its runs would adopt is not in a folder the suite made ($suite_runtime)" >&2; rm -f "$TMPDIRS"; exit 1
+    fi
+fi
 # the suite's own exit status kept: under set -e a command of the trap that failed (a chmod in a tree a test left) ended
 # the suite with 1 after 0 failed
 _rc=0   # set again inside the trap; named here so shellcheck sees it
@@ -296,6 +308,7 @@ notify_state() {   # notify_state SHOWN HISTORY [PID] -- the server's state file
     jq -cn --argjson p "$_nsp" --arg b "$(sed 's/.*) //' "/proc/$_nsp/stat" 2>/dev/null | cut -d ' ' -f 20)" --argjson s "$1" --argjson h "$2" 'def n: map({id: .[0], app: .[1], summary: .[2]});
         {pid: $p, born: $b, last: 0, drawer: true, dnd: false, paused: false, unseen: (($s + $h) | length), shown: ($s | n), history: ($h | n)}' > "$_nsf"
 }
+off_parts() { awk -v s="$1" '$1 == s && $2 != "config" { print $2 }' | sort -u | paste -sd' ' -; }   # off_parts would|ok < an off's lines -> the parts its rows of that kind name, once each; config apart: the run writes it without a row
 pstate() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -c1; }   # pstate PID -> its state's letter: S while it sleeps, Z once it ended and nobody took its end, nothing after
 desktop_stubs() {
     for t in sway swaymsg foot; do
@@ -918,13 +931,42 @@ if want 5; then
 # a yazi theme v0.35 rendered over one of yours (.bak): off hands yours back
 mkdir -p "$HOME/.config/yazi"; printf '# rendered by spark-shell\n' > "$HOME/.config/yazi/theme.toml"; printf 'mine\n' > "$HOME/.config/yazi/theme.toml.bak"
 : > "$HOME/.config/spark/hook.bash"; : > "$HOME/.config/spark/hook.zsh"   # spark installed here: off keeps its hook line
-out=$(sh "$SH" off --dry-run); _offdry=$out
+# dictation that listens, a stand-in by its pid file (Linux: a Mac has no desktop to dictate into): the full off ends it, as off desktop does
+# its files are in the runtime folder, which off is given here: with none named it makes one of its own
+_vop=''; _vor=''
+if [ "$(uname -s)" != Darwin ]; then
+    _vor=$H/vrun; mkdir -p "$_vor/spark-shell-voice"; chmod 700 "$_vor"
+    # a pid file that names another spark-shell (the pid taken since, or a file gone stale): that process is not stopped, and no row says it was
+    sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' "$REPO/spark-shell" status & _vnp=$!
+    echo "$_vnp" > "$_vor/spark-shell-voice/pid"
+    _vno=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run 2>&1; XDG_RUNTIME_DIR=$_vor sh "$SH" desktop voice off 2>&1) || :
+    _vns=$(pstate "$_vnp"); kill "$_vnp" 2>/dev/null || :; wait "$_vnp" 2>/dev/null || :
+    case $_vns in ''|Z) false ;; *) ! printf '%s\n' "$_vno" | grep -q '^[a-z]* *voice ' ;; esac \
+        && ok "voice off: a process the pid file names that is a spark-shell but no voice session is left running" || bad "voice off stopped another" "$_vns | $_vno"
+    sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' "$REPO/spark-shell" desktop voice --listen now & _vop=$!
+    echo "$_vop" > "$_vor/spark-shell-voice/pid"
+fi
+# a login screen and a quiet boot held in the config: off takes both keys out, so a later on (--yes among them) never brings them back unasked
+mkdir -p "$HOME/.config/spark-shell"; printf 'LOGIN=yes\nQUIET_BOOT=yes\n' >> "$HOME/.config/spark-shell/config"
+out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run); _od=$out; _offdry=$out
 printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.tmux\.conf' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
     && ok "off --dry-run: would rows for the rc link, the renders and the .bak, then the count" || bad "off dry-run rows" "$out"
 printf '%s\n' "$out" | grep -q "^would  rc .*/$rc1 -- spark's hook line kept\$" && ok "off --dry-run: the hook line off would append is a would row" || bad "off dry-run hook row" "$out"
 [ -L "$HOME/$rc1" ] && [ -f "$HOME/.tmux.conf" ] && [ -f "$HOME/.config/yazi/theme.toml.bak" ] && [ -f "$HOME/.config/spark-shell/sgr.sh" ] \
     && ok "off --dry-run: touched nothing (the rc link, the renders and the .bak still there)" || bad "off dry-run wrote" "$(ls -la "$HOME" "$HOME/.config/yazi")"
-out=$(sh "$SH" off)
+out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off)
+_odp=$(printf '%s\n' "$_od" | off_parts would); _oop=$(printf '%s\n' "$out" | off_parts ok)
+[ -n "$_odp" ] && [ "$_odp" = "$_oop" ] && ok "off --dry-run names every part off then acts on, and no other" || bad "off dry-run parts" "would: $_odp | did: $_oop"
+_okc=$HOME/.config/spark-shell/config
+printf '%s\n' "$_od" | grep -qxF "would  config       LOGIN=no ($_okc)" && printf '%s\n' "$_od" | grep -qxF "would  config       QUIET_BOOT=no ($_okc)" \
+    && printf '%s\n' "$out" | grep -qxF "ok     config       LOGIN=no ($_okc)" && printf '%s\n' "$out" | grep -qxF "ok     config       QUIET_BOOT=no ($_okc)" \
+    && grep -qx 'LOGIN=no' "$_okc" && grep -qx 'QUIET_BOOT=no' "$_okc" && ! grep -q '=yes$' "$_okc" \
+    && ok "off: a login screen and a quiet boot held in the config are taken out of it, each a would row in the dry run, so the next on does not bring them back" || bad "off boot keys" "$(printf '%s\n' "$_od" "$out" | grep ' config '; cat "$_okc")"
+if [ -n "$_vop" ]; then
+    _vos=$(pstate "$_vop"); kill "$_vop" 2>/dev/null || :; wait "$_vop" 2>/dev/null || :
+    printf '%s\n' "$_od" | grep -qx 'would  voice        dictation stopped' && printf '%s\n' "$out" | grep -qx 'ok     voice        dictation stopped' && case $_vos in ''|Z) : ;; *) false ;; esac \
+        && ok "off: dictation that listens is stopped, as off desktop stops it, and off --dry-run says it would" || bad "off voice" "$_vos | $(printf '%s\n' "$_od" "$out" | grep voice)"
+fi
 [ ! -e "$HOME/.config/yazi/theme.toml.bak" ] && [ "$(cat "$HOME/.config/yazi/theme.toml")" = mine ] && ok "off: a yazi theme of yours comes back from .bak (v0.35's render gone)" || bad "yazi hand-back" "$(ls -la "$HOME/.config/yazi")"
 if [ "$rc1" = .bashrc ]; then
     [ ! -L "$HOME/.bashrc" ] && grep -q yours "$HOME/.bashrc" && ok "off: the rc file came back from .bak" || bad "rc restore" "$(ls -la "$HOME")"
@@ -2089,6 +2131,17 @@ EOF
     out=$(sh "$SH" layout save studio)
     printf '%s\n' "$out" | grep -q "^saved studio -- spark-shell layout studio opens it ($desks/studio)\$" && [ "$(jq -S 'del(.suggested)' "$layout_last")" = "$(jq -S . "$desks/studio")" ] && ! jq -e 'has("suggested")' "$desks/studio" >/dev/null \
         && ok "layout save NAME: layout.last saved as layouts/NAME without what was only suggested, said in one line" || bad "keep" "$out"
+    # a save over it whose write fails midway (a copy that leaves half and fails): the layout stays whole, as it was
+    mkdir -p "$H/cutcp"; printf '#!/bin/sh\nfor _a do _l=$_a; done\ncase $_l in */layouts/*) printf cut > "$_l"; exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v cp)" > "$H/cutcp/cp"; chmod +x "$H/cutcp/cp"
+    cp "$desks/studio" "$H/studio.was"; _lp=$PATH; PATH=$H/cutcp:$PATH; st=0; out=$(sh "$SH" layout save studio 2>&1) || st=$?; PATH=$_lp
+    [ "$st" = 1 ] && cmp -s "$desks/studio" "$H/studio.was" && [ "$(find "$desks" -type f | wc -l | tr -d ' ')" = 1 ] \
+        && ok "layout save over a layout, the write failing midway: refused, the layout whole as it was, nothing left beside it" || bad "layout save cut" "st=$st $out $(ls -la "$desks")"
+    rm -rf "$H/cutcp" "$H/studio.was"
+    # the last layout's own write failing (a folder stands where the file should be): refused, and no window is opened from the layout before
+    mv "$layout_last" "$H/last.kept"; mkdir "$layout_last"; : > "$swlog"; st=0; out=$(sh "$SH" layout "$need" 2>&1) || st=$?
+    rmdir "$layout_last"; mv "$H/last.kept" "$layout_last"
+    [ "$st" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = "spark-shell layout: could not save $layout_last" ] && [ ! -s "$swlog" ] \
+        && ok "layout WORDS where the last layout cannot be written: refused in one line, nothing opened from the layout before" || bad "layout last, no write" "st=$st $out | $(head -3 "$swlog")"
     # keep takes all the words; bare keep names the desk after its own words
     out=$(sh "$SH" layout save Photo Work, please)
     printf '%s\n' "$out" | grep -q "^saved photo-work-please -- " && [ -f "$desks/photo-work-please" ] && ok "layout save WORDS: every word, lowercased, joined by -" || bad "keep words" "$out $(ls "$desks")"
@@ -5772,6 +5825,25 @@ rc=0; out=$(A on </dev/null 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "spark-shell: nothing was changed." ] && ok "warning: no answer at all is No" || bad "warning eof" "rc=$rc $out"
 snap > "$snap_b"
 cmp -s "$snap_a" "$snap_b" && ok "warning: a refused or stopped on leaves HOME byte for byte as it was" || bad "warning HOME changed" "$(diff "$snap_a" "$snap_b" | head -5)"
+# a login screen or a quiet boot the config holds is applied by any on: the screen names it before the question, whatever noun was given
+mkdir -p "$HOME/.config/spark-shell" "$H/root/etc/default" "$H/root/usr/sbin"; printf 'LOGIN=yes\nQUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
+printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '#!/bin/sh\n' > "$H/root/usr/sbin/update-grub"; chmod +x "$H/root/usr/sbin/update-grub"   # a boot spark-shell may quiet
+rc=0; out=$(printf 'n\n' | A on 2>&1) || rc=$?
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qxF 'spark-shell on also applies these from your config' \
+    && printf '%s\n' "$out" | grep -qxF "($HOME/.config/spark-shell/config); they change how this machine starts:" \
+    && printf '%s\n' "$out" | grep -qxF 'spark-shell off puts both back and sets them to no.' \
+    && printf '%s\n' "$out" | grep -qx '  login        LOGIN=yes -- the login screen on tty1 at the next boot (sudo)' \
+    && printf '%s\n' "$out" | grep -qx '  boot         QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)' \
+    && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] \
+    && ok "warning: on names the login screen and the quiet boot your config holds, before the question" || bad "warning boot keys" "rc=$rc $out"
+printf 'QUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
+out=$(printf 'n\n' | A on 2>&1) || :
+printf '%s\n' "$out" | grep -q '^  boot         QUIET_BOOT=yes' && ! printf '%s\n' "$out" | grep -q '^  login        LOGIN=yes' \
+    && ok "warning: only the one the config holds is named" || bad "warning boot key alone" "$out"
+rm -f "$H/root/usr/sbin/update-grub" "$H/root/etc/default/grub"
+out=$(printf 'n\n' | A on 2>&1) || :
+! printf '%s\n' "$out" | grep -q 'QUIET_BOOT=yes\|also applies these' && ok "warning: a quiet boot this machine's boot cannot take is not named as a change (the run's skip row says why)" || bad "warning boot skip" "$out"
+rm -f "$HOME/.config/spark-shell/config"
 rm -f "$snap_a" "$snap_b"
 [ ! -e "$H/sudo.log" ] && ok "warning: a refused or stopped on asks sudo nothing" || bad "warning sudo" "$(cat "$H/sudo.log")"
 # the desktop: the distro's PKG_DESKTOP, the login, Void's two lines
@@ -8450,7 +8522,15 @@ EOF
     # a script, named by its own name as an interpreter's script is; a copy of sleep is a uutils multicall on
     # Ubuntu 26.04, which knows no such name and exits at once; it sleeps in itself, so no child is left behind
     printf '#!/usr/bin/env python3\nimport time\ntime.sleep(600)\n' > "$H/spark-test-sleeper"; chmod +x "$H/spark-test-sleeper"
-    "$H/spark-test-sleeper" & _tsl=$!; sleep 0.5
+    # asked to end once it is the program it is named for, waited for up to 5 s: until its interpreter runs it, the
+    # process is still this shell's copy and then env, and the page knows no spark-test-sleeper. A fixed 0.5 s was
+    # too short once on the reference machine (2026-12-12: "spark-test-sleeper is not running", wait=none)
+    "$H/spark-test-sleeper" & _tsl=$!
+    _tsi=0; while [ "$_tsi" -lt 50 ]; do
+        _tsc=$(tr '\000' ' ' 2>/dev/null < "/proc/$_tsl/cmdline") || _tsc=''
+        case $_tsc in *python*spark-test-sleeper*) case $_tsc in *env\ *) ;; *) break ;; esac ;; esac
+        sleep 0.1; _tsi=$((_tsi + 1))
+    done
     (SPARK_SHELL_PROC=/proc; export SPARK_SHELL_PROC; mcp system "$(call 1 system_end '{"name":"spark-test-sleeper"}')")   # the real one: the section's bar fixture set a fake
     # its death is read from wait, not kill -0: until this shell reaps it, a child that ended is a zombie, and dash reaps
     # it only here; never a wait on one still running (600 seconds)
@@ -8524,6 +8604,13 @@ ans 9 | jq -e '.result.tools[] | select(.name == "layout_save") | .annotations.d
     && [ "$(ans 2 | jq -c '.result.structuredContent.undo')" = '{"name":"layout_delete","arguments":{"name":"webdev"}}' ] && [ -f "$HOME/.config/spark-shell/layouts/webdev" ] \
     && [ "$(ans 3 | jq -r '.result.content[0].text')" = 'webdev is a layout already: rename it, or delete it first' ] && [ "$(ans 3 | jq -r '.result.isError')" = true ] \
     && ok "provide layout_save: not destructive, so no yes; a new name is saved with its undo (layout delete); a name in use is refused, nothing written over (#96)" || bad "layout save" "$(cat "$H/mcp.out" "$H/mcp.err")"
+# a layouts folder that takes no write (a file stands where the folder should be, so root is stopped too): the step says it could not save, an error, and nothing is saved
+mv "$HOME/.config/spark-shell/layouts" "$H/layouts.kept"; : > "$HOME/.config/spark-shell/layouts"
+mcp layout "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(call 2 layout_save '{"name":"nowrite"}')"
+_lnw=$(ans 2 | jq -r '.result.content[0].text'); _lne=$(ans 2 | jq -r '.result.isError'); _lnf=$(cat "$HOME/.config/spark-shell/layouts")
+rm -f "$HOME/.config/spark-shell/layouts"; mv "$H/layouts.kept" "$HOME/.config/spark-shell/layouts"
+[ "$_lnw" = 'could not save nowrite' ] && [ "$_lne" = true ] && [ -z "$_lnf" ] && [ ! -e "$HOME/.config/spark-shell/layouts/nowrite" ] \
+    && ok "provide layout_save where the layouts folder takes no write: it says it could not save, an error, never saved, and no file" || bad "layout save, no write" "$_lnw | $_lne | $(cat "$H/mcp.out" "$H/mcp.err")"
 # several windows: the dialog left out, a terminal by the program inside it (a shell when none runs), each app by the
 # name a layout knows it; the apps and the processes read once for them all (#196)
 printf '#!/bin/sh\n[ "$*" = "-eo pid=,ppid=,comm=" ] || exit 1\nprintf "    1     0 init\\n 4242     1 foot\\n 4243  4242 /usr/bin/sleep\\n 4244  4242 sh\\n"\n' > "$H/ls/ps"; chmod +x "$H/ls/ps"   # the processes: a terminal (4242) with a program inside it
@@ -10197,6 +10284,15 @@ STUB
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/other.pub")" > "$C/allowed-signers"; out=$(gon --yes)
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/key.pub")" > "$C/allowed-signers"
     [ "$out" = 'todo   guard        v9.11 is not signed by a key in allowed-signers: spark-guard not installed' ] && [ ! -e "$gbin" ] && ok "on: a tag no key in allowed-signers signed installs no spark-guard" || bad "guard unsigned" "$out"
+    # a build that cannot be put in place (its copy fails): said so, never said installed, nothing left beside it
+    mkdir -p "$H/nocp"; printf '#!/bin/sh\ncase "$*" in *.local/share/spark-shell/spark-*.new) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v cp)" > "$H/nocp/cp"; chmod +x "$H/nocp/cp"
+    cp "$H/assets/v9.9/spark-dialog-x86_64-linux-gnu" "$H/assets/v9.10/spark-bar-x86_64-linux-gnu" "$H/assets/v9.11/"; rm -f "$bin" "$bbin" "$gbin"
+    _gp=$PATH; PATH=$H/nocp:$PATH; out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on --yes 2>&1 | grep -E '^[a-z]+ +(dialog|bar|guard) ' || :); PATH=$_gp
+    [ "$out" = "todo   dialog       could not write $bin -- spark-shell on again
+todo   bar          could not write $bbin -- spark-shell on again
+todo   guard        could not write $gbin -- spark-shell on again" ] && [ -z "$(find "$H/.local/share/spark-shell" -name 'spark-*.new')" ] && [ ! -e "$bin" ] && [ ! -e "$bbin" ] && [ ! -e "$gbin" ] \
+        && ok "on: a build whose copy fails is said, not said installed, and nothing is left beside it (the dialog, the bar, the guard)" || bad "build copy fails" "$out"
+    rm -rf "$H/nocp"
     printf 'DESKTOP=sway\nMEMORY_GUARD=no\n' > "$HOME/.config/spark-shell/config"; out=$(gon --dry-run); printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
     [ "$out" = 'skip   guard        MEMORY_GUARD=no' ] && [ ! -e "$gbin" ] && ok "on with the memory guard off: a skip, nothing fetched" || bad "guard off" "$out"
     rm -f "$H/.local/bin/uname"
@@ -10536,6 +10632,18 @@ else
         && printf '%s\n' "$out" | grep -q "^ok     login        the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$" \
         && ok "Void: off login after it: every file gone, the package's config.toml back" || bad "void off" "$out $(find "$H/root/etc/spark-shell" "$H/root/usr/local" 2>&1)"
     out=$(LC off login 2>&1); ! printf '%s\n' "$out" | grep -q '^\(ok\|todo\) *login' && ok "Void: off login twice: nothing left, nothing said" || bad "void off twice" "$out"
+    # off desktop with the login screen on: that screen exists only to start this desktop, so it goes with it, said in the run and its dry run
+    LC on login --yes >/dev/null 2>&1 || :
+    _odl=$(ls "$le" 2>&1); _odd=$(LC off desktop --dry-run 2>&1 || :); _odl2=$(ls "$le" 2>&1)
+    out=$(LC off desktop 2>&1 || :)
+    grep -qx 'LOGIN=no' "$HOME/.config/spark-shell/config" && grep -qx 'DESKTOP=none' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -q '^\(ok\|todo\) *login ' \
+        && { [ ! -e "$le" ] || [ "$(cat "$le/boot" 2>/dev/null)" = off ]; } && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] \
+        && printf '%s\n' "$_odd" | grep -q "^would  login        the console login on tty1 from the next boot, the login screen's files removed (sudo)\$" \
+        && printf '%s\n' "$_odd" | grep -q '^would  config       LOGIN=no ' && [ "$_odl" = "$_odl2" ] \
+        && ok "Void: off desktop with the login screen on takes the screen off too (LOGIN=no, the boot back to the console login), each a would row in its dry run" || bad "void off desktop login" "dry: $_odd | run: $out | $(ls "$le" 2>&1)"
+    sh "$H/boot.sh"; LC off login >/dev/null 2>&1 || :
+    [ -L "$H/root/etc/runit/runsvdir/default/agetty-tty1" ] && [ ! -e "$H/root/etc/runit/runsvdir/default/greetd" ] && [ ! -e "$le" ] \
+        && ok "Void: after off desktop the next boot has the console login on tty1, no login screen for a desktop that is off" || bad "void off desktop boot" "$(ls -la "$H/root/etc/runit/runsvdir/default" "$le" 2>&1)"
     # visudo refuses: nothing written
     sed 's|/usr/bin/reboot|BAD|' "$C/template/login/sudoers" > "$H/s" && cp "$H/s" "$C/template/login/sudoers"
     out=$(LC on login --yes 2>&1 || :)
@@ -13185,7 +13293,7 @@ else
     notify_state '[]' '[]'; rm -f "$HOME/bus.asked" "$(nfile look)"
     nb_bus sh "$SH" theme nord >/dev/null 2>&1 || :; _l1=$(cat "$(nfile look)" 2>/dev/null || :); _a1=$(grep -c 'SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)
     nb_bus sh "$SH" theme nord >/dev/null 2>&1 || :; _a2=$(grep -c 'SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)
-    rm -f "$HOME/bus.asked"; nb_bus sh "$SH" theme solarized-light >/dev/null 2>&1 || :; _nl=$(cat "$(nfile look)" 2>/dev/null || :); _a3=$(grep -c 'SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)
+    rm -f "$HOME/bus.asked"; nb_bus sh "$SH" theme solarized-light >/dev/null 2>&1 || :; _nl=$(cat "$(nfile look)" 2>/dev/null || :); _a3=$(grep -c -- '--dest=ai.forgewright.SparkShell.Notifications .*SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)   # the own steps to their own name
     nlk() { printf '%s\n' "$_nl" | sed -n "s/^$1=//p"; }
     _fg=$(sed -n 's/^foreground=//p' "$HOME/.config/foot/foot.ini" | head -1); _r1=$(sed -n 's/^regular1=//p' "$HOME/.config/foot/foot.ini" | head -1); _m20=$(sed -n 's/^20=//p' "$HOME/.config/foot/foot.ini")
     sh "$SH" theme none >/dev/null 2>&1 || :
@@ -13591,6 +13699,47 @@ EOF
     [ "$(ans 1 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"restarting"}' ] && grep -qx 'systemctl reboot' "$HOME/power.log" \
         && [ "$(ans 2 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"back from suspend"}' ] && grep -qx 'swaylock' "$HOME/power.log" && grep -qx 'systemctl suspend' "$HOME/power.log" && ! grep -qs 'power suspend' "$HOME/swaymsg.log" \
         && ok "power restart: logind restarts it; power suspend: the screen locks, logind suspends, and the receipt comes on waking (the dialog design notes, v0.127)" || bad "power calls" "$(cat "$H/mcp.out") $(cat "$HOME/power.log" "$HOME/swaymsg.log" 2>&1)"
+    # shut down and log out, run: logind powers the machine off, the compositor is told to exit
+    rm -f "$HOME/power.log" "$HOME/swaymsg.log"
+    pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
+$(mcp_wire)
+$(call 1 power_shutdown)
+$(call 2 power_logout)
+EOF
+    [ "$(ans 1 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"shutting down"}' ] && grep -qx 'systemctl poweroff' "$HOME/power.log" \
+        && [ "$(ans 2 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"logging out"}' ] && grep -qx 'exit' "$HOME/swaymsg.log" \
+        && ok "power shut down: logind powers it off; power log out: the compositor is told to exit" || bad "power shutdown, logout" "$(cat "$H/mcp.out") $(cat "$HOME/power.log" "$HOME/swaymsg.log" 2>&1)"
+    # what will not happen is said, each in its own words: logind refusing (another login is open), a compositor that
+    # does not exit, a suspend that does not start, and a machine that cannot suspend at all (its row is gone, so the step is refused)
+    cp "$H/.local/bin/systemctl" "$H/systemctl.kept"; cp "$H/.local/bin/swaymsg" "$H/swaymsg.kept"
+    printf '#!/bin/sh\necho "systemctl $*" >> "$HOME/power.log"\necho "Operation inhibited by another session." >&2\nexit 1\n' > "$H/.local/bin/systemctl"
+    printf '#!/bin/sh\ncase "$*" in "-t get_version") echo "{\\"human_readable\\":\\"stub\\"}" ;; "-t get_tree") echo "{}" ;; exit) exit 1 ;; *) echo "$*" >> "$HOME/swaymsg.log" ;; esac\n' > "$H/.local/bin/swaymsg"
+    rm -f "$HOME/power.log" "$HOME/swaymsg.log"
+    pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
+$(mcp_wire)
+$(call 1 power_shutdown)
+$(call 2 power_restart)
+$(call 3 power_logout)
+$(call 4 power_suspend)
+EOF
+    cp "$H/systemctl.kept" "$H/.local/bin/systemctl"; cp "$H/swaymsg.kept" "$H/.local/bin/swaymsg"
+    echo 'disk' > "$S/power/state"
+    pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp2.out" 2>/dev/null <<EOF
+$(mcp_wire)
+$(call 5 power_suspend)
+EOF
+    echo 'freeze mem disk' > "$S/power/state"
+    _pn5=$(grep '"id":5' "$H/mcp2.out" | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")' 2>/dev/null || :)
+    [ "$(ans 1 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not: Operation inhibited by another session.|true' ] \
+        && [ "$(ans 2 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not: Operation inhibited by another session.|true' ] \
+        && [ "$(ans 3 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'logging out
+sway did not exit|true' ] \
+        && [ "$(ans 4 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'suspending
+the machine did not suspend|true' ] \
+        && [ "$_pn5" = 'suspend is not in the list now|true' ] \
+        && ok "power, refused: what logind will not do is said in its own words, a compositor that does not exit and a suspend that does not start are said, and a machine that cannot suspend has no suspend step to take; each an error" \
+        || bad "power refusals" "$(cat "$H/mcp.out") | $_pn5"
+    rm -f "$H/systemctl.kept" "$H/swaymsg.kept" "$H/mcp2.out"
     rm -rf "$H/root/run/systemd" "$HOME/power.log"; mkdir -p "$H/root/etc/runit" "$H/root/usr/bin"
     printf '#!/bin/sh\n' > "$H/root/usr/bin/zzz"; printf '#!/bin/sh\n' > "$H/root/usr/bin/reboot"; chmod +x "$H/root/usr/bin/zzz" "$H/root/usr/bin/reboot"
     printf '#!/bin/sh\necho "visudo $*" >> "$HOME/root.log"\n[ ! -e "$HOME/visudo.no" ]\n' > "$H/.local/bin/visudo"; chmod +x "$H/.local/bin/visudo"
@@ -13617,6 +13766,14 @@ EOF
         && grep -qxF "$me ALL=(root) NOPASSWD: /usr/bin/zzz \"\", /usr/bin/reboot \"\", /usr/bin/poweroff \"\"" "$sud" && [ "$(ls -l "$sud" | cut -c1-10)" = '-r--r-----' ] \
         && grep -qF "subject.user == \"$me\"" "$pol" && grep -qF '"org.freedesktop.udisks2.filesystem-mount"' "$pol" && ! grep -q 'filesystem-mount-system\|encrypted-unlock' "$pol" \
         && ok "runit: on desktop writes the sudo rule (zzz, reboot, poweroff, no argument, 0440, checked by visudo) and the polkit rule for your drives alone (#72, #73)" || bad "runit rules" "$out $(cat "$sud" "$pol" 2>&1)"
+    # the accounts helper and its sudo rule, the widest rule on desktop writes: the administrators' group, that one command, a password asked for each change
+    _ah=$H/root/usr/local/lib/spark-shell/accounts; _as=$H/root/etc/sudoers.d/spark-shell-accounts; _ar=$HOME/.local/state/spark-shell/accounts.root
+    sh "$SH" on desktop --yes -v 2>&1 | grep -q '^ok     accounts     administrators change accounts from the dialog (/usr/local/lib/spark-shell/accounts)$' \
+        && [ "$(ls -l "$_ah" | cut -c1-10)" = '-rwxr-xr-x' ] && [ "$(ls -l "$_as" | cut -c1-10)" = '-r--r-----' ] && [ -s "$_ar" ] \
+        && grep -qE '^%[a-z]+ ALL=\(root\) /usr/local/lib/spark-shell/accounts$' "$_as" && [ "$(grep -c '^%' "$_as")" = 1 ] \
+        && grep -qxF 'Defaults!/usr/local/lib/spark-shell/accounts timestamp_timeout=0, passwd_tries=1' "$_as" && ! grep -q 'NOPASSWD' "$_as" && ! grep -q '@[A-Z_]*@' "$_as" "$_ah" \
+        && ok "on desktop writes the accounts helper (0755) and its sudo rule, by its record: one group, that one command, a password for each change and never NOPASSWD, 0440" \
+        || bad "accounts rule" "$(ls -l "$_ah" "$_as" "$_ar" 2>&1) $(cat "$_as" 2>&1)"
     _vs=$(grep -c . "$HOME/root.log"); out=$(sh "$SH" on desktop --yes -v 2>&1 || :)
     [ "$(grep -c . "$HOME/root.log")" = "$_vs" ] && printf '%s\n' "$out" | grep -q '^ok     power ' && ok "runit: on again finds both rules as written and writes neither" || bad "runit rules again" "$out"
     # the drives' rule follows logind: elogind's seats make polkit see the local, active session; with none it sees no session
@@ -13649,15 +13806,19 @@ EOF
     printf '%s\n' "$out" | grep -q '^ok     storage      udisks2 mounts and ejects drives for you$' && printf '%s\n' "$out" | grep -q '^ok     power        lock, log out' && printf '%s\n' "$out" | grep -q '^ok     notify       the notifications show on the desktop$' \
         && ok "check: the notify, storage and power rows" || bad "check rows" "$out"
     sleep 300 & _nop=$!
-    notify_state '[]' '[]' "$_nop"; _noff=$(sh "$SH" off desktop 2>&1 || :); _nok=$(pstate "$_nop"); kill "$_nop" 2>/dev/null || :; wait "$_nop" 2>/dev/null || :
+    notify_state '[]' '[]' "$_nop"; _ndry=$(sh "$SH" off desktop --dry-run 2>&1 || :); _noff=$(sh "$SH" off desktop 2>&1 || :); _nok=$(pstate "$_nop"); kill "$_nop" 2>/dev/null || :; wait "$_nop" 2>/dev/null || :
     printf '%s\n' "$_noff" | grep -q "^ok *notify *the notifications' server ended" && case $_nok in ''|Z) : ;; *) false ;; esac \
         && ok "off desktop: the notifications' server ends, and the name is free for a program of yours" || bad "off notify" "$_nok | $_noff"
+    _ndp=$(printf '%s\n' "$_ndry" | off_parts would); _nop2=$(printf '%s\n' "$_noff" | off_parts ok)
+    [ -n "$_ndp" ] && [ "$_ndp" = "$_nop2" ] && ok "off desktop --dry-run names every part off desktop then acts on, and no other" || bad "off desktop dry-run parts" "would: $_ndp | did: $_nop2"
     [ ! -L "$HOME/.config/mpv/scripts/mpris.so" ] && [ ! -e "$HOME/.local/state/spark-shell/media.mpv" ] && printf '%s\n' "$_noff" | grep -q '^ok *media .*mpris.so removed' \
         && ok "off desktop: the link to mpv's MPRIS plugin goes, by its record" || bad "off media link" "$(ls -la "$HOME/.config/mpv/scripts" 2>&1) | $_noff"
     rm -rf "$H/root/usr/lib64/mpv"
     [ ! -e "$hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] && ok "off desktop: the sleep hook gone, by its record" || bad "off sleep hook" "$(ls -R "$H/root/etc/zzz.d" 2>&1)"
     [ ! -e "$sud" ] && [ ! -e "$pol" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sudoers" ] && [ ! -e "$HOME/.local/state/spark-shell/storage.polkit" ] && [ ! -e "$svc" ] \
         && ok "off desktop: both rules gone, by spark-shell's records, and the notifications' service file with them" || bad "off rules" "$(ls -R "$H/root/etc" 2>&1)"
+    [ ! -e "$_ah" ] && [ ! -e "$_as" ] && [ ! -e "$_ar" ] && printf '%s\n' "$_noff" | grep -q '^ok *accounts *the accounts helper and its sudo rule are gone$' \
+        && ok "off desktop: the accounts helper and its sudo rule gone, by the record, and the record with them" || bad "off accounts rule" "$(ls -l "$_ah" "$_as" "$_ar" 2>&1) $(printf '%s\n' "$_noff" | grep accounts)"
     rm -rf "$H/root/etc/runit"
 fi
 
