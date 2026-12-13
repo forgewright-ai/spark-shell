@@ -8,7 +8,7 @@
   after a restart, saying how late when it missed its end. Enter pauses
   a timer and goes on, F8 stops it, and its actions add a minute or
   five; up to five run at once, 24 hours at most.
-- A stopwatch in the calendar: Enter starts and stops it, F6 marks a
+- A stopwatch in the calendar: Enter starts and stops it, F6 takes a
   lap, F8 clears it. It runs with the dialog shut.
 
 ## v0.218.2
