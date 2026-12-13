@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The first prompt of a new shell no longer shows a failure when you
+  have no ~/.config/spark-shell/rc of your own.
+
 ## v0.219.1
 
 - The memory guard is started again when it ends by itself. When it
