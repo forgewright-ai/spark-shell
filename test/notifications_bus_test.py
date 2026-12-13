@@ -311,7 +311,9 @@ class Signals(unittest.TestCase):
             said = []
             self.b.get_object(owner, PATH).Notify("mail", dbus.UInt32(0), "", "in flight", "a body", [], {}, -1, dbus_interface=NAME,
                                                   reply_handler=lambda nid: said.append(("id", int(nid))),
-                                                  error_handler=lambda e: said.append(("error", e.get_dbus_name())))
+                                                  error_handler=lambda e: said.append(("error", e.get_dbus_name())),
+                                                  timeout=5)   # a late call may meet no answer at all (orange forced it on the
+            # box, 21 of 21): within the 10 s wait below it is NoReply, never a hang (red on #254)
             self.pump(0.3)
         finally:
             os.kill(self.server.pid, signal.SIGCONT)
