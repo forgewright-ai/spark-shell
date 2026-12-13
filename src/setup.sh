@@ -191,10 +191,14 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
         pkgs="$PKG_SHELL $PKG_CLI $PKG_CONSOLE"
         if desktop_wanted || login_wanted; then pkgs="$pkgs $PKG_DESKTOP"; fi
         if desktop_wanted; then pkgs="$pkgs $PKG_SOUND"; fi
-        # pulseaudio stays until its replacement is chosen
-        if [ "$PM" = pacman ] && desktop_wanted && pkg_installed pulseaudio; then
-            pkgs=$(printf '%s\n' $pkgs | grep -vx pipewire-pulse | paste -sd ' ' -)
-            row todo sound "pulseaudio is installed, and pipewire-pulse takes its place -- sudo pacman -S pipewire-pulse (it asks before removing pulseaudio)"
+        # a sound server already here stays until the person chooses its replacement: pacman asks before it removes one
+        if [ "$PM" = pacman ] && desktop_wanted; then
+            for _pair in pulseaudio:pipewire-pulse jack2:pipewire-jack; do
+                _here=${_pair%:*}; _ours=${_pair#*:}
+                pkg_installed "$_here" || continue
+                pkgs=$(printf '%s\n' $pkgs | grep -vx "$_ours" | paste -sd ' ' -)
+                row todo sound "$_here is installed, and $_ours takes its place -- sudo pacman -S $_ours (it asks before removing $_here)"
+            done
         fi
         if login_wanted; then pkgs="$pkgs $PKG_LOGIN"; fi
         # shellcheck disable=SC2086

@@ -10,6 +10,9 @@
 - On Arch, Fedora and openSUSE Tumbleweed, spark-shell on desktop
   installs polkit: the firewall and network pages need it, and a
   minimal install may lack it.
+- On Arch, spark-shell on desktop names pipewire-jack, so pacman no
+  longer asks which provider of jack to take. Where jack2 is already
+  installed it stays, and a row says how to replace it.
 
 - On Void and openSUSE Tumbleweed, when the package manager says the
   system must be upgraded before a package can go in, spark-shell on
