@@ -1653,7 +1653,9 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     assert!(!words(&s).iter().any(|w| w.0.starts_with("this folder")));
     assert_eq!(word(&s, "4 items \u{b7} 12 KB"), (576.0 - 15.0 * M.sw, 82.0 - M.sup, Size::Small, false));
     // where you are: home, the place, each folder from your home down; all but the last go there
-    assert_eq!(s.hit(30.0, 78.0), Some(&Target::Home));
+    // home is a target after the way back, whose box comes first (#a5-touch-home): clicked on its own word
+    let home = word(&s, "home");
+    assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Home));
     assert_eq!(s.hit(80.0, 78.0), Some(&Target::Crumb(folder_uri("/data/me"))), "files: your home");
     assert_eq!(s.hit(150.0, 78.0), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
     assert_eq!(s.hit(230.0, 78.0), None, "research is where you are");
