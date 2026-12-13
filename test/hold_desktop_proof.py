@@ -79,6 +79,13 @@ def main():
         running.append(w)
         return w, time.time()
 
+    def fired_at():
+        """-> when the timer fired, or None: its file with the time in it (the command makes the file, then writes it)"""
+        try:
+            return float(fired.read_text())
+        except (OSError, ValueError):
+            return None
+
     def end(process):
         if process.poll() is None:
             process.terminate()
@@ -112,7 +119,7 @@ def main():
 
         w, _ = watcher()
         time.sleep(TIMER + 3)
-        ok(fired.exists(), "with nothing held the idle timer fires (%d s)" % TIMER)
+        ok(fired_at() is not None, "with nothing held the idle timer fires (%d s)" % TIMER)
         end(w)
 
         c = caller()
@@ -128,10 +135,10 @@ def main():
         c.stdout.readline()
         let_go = time.time()
         try:
-            d.until(fired.exists, "the timer after the hold went", TIMER + 6)
+            d.until(lambda: fired_at() is not None, "the timer after the hold went", TIMER + 6)
         except desk.NotRun:
             pass
-        after = float(fired.read_text()) - let_go if fired.exists() else None
+        after = fired_at() - let_go if fired_at() is not None else None
         ok(after is not None and after >= TIMER - 0.5, "the caller lets go: the timer starts again from zero and fires (%s s after)" % ("%.1f" % after if after is not None else "never"), after)
         ok(said() == "nothing holds the screen", "and nothing holds the screen", said())
         end(w)
@@ -146,10 +153,10 @@ def main():
         c.wait()
         gone = time.time()
         try:
-            d.until(fired.exists, "the timer after the caller left the bus", TIMER + 8)
+            d.until(lambda: fired_at() is not None, "the timer after the caller left the bus", TIMER + 8)
         except desk.NotRun:
             pass
-        ok(fired.exists() and float(fired.read_text()) - gone >= TIMER - 0.5, "a caller that leaves the bus without a word lets go: the timer fires")
+        ok(fired_at() is not None and fired_at() - gone >= TIMER - 0.5, "a caller that leaves the bus without a word lets go: the timer fires")
         end(w)
 
         # the helper dies while a hold stands: the service starts it again, and desktop hold and check's row say so
@@ -182,11 +189,11 @@ def main():
         os.kill(pid, signal.SIGKILL)   # the service gone with no time to tidy
         killed = time.time()
         try:
-            d.until(fired.exists, "the timer after the service was killed", TIMER + 8)
+            d.until(lambda: fired_at() is not None, "the timer after the service was killed", TIMER + 8)
         except desk.NotRun:
             pass
-        ok(held and fired.exists() and float(fired.read_text()) - killed >= TIMER - 0.5,
-           "the service killed while a hold stands: its helper ends with it and the timer fires; a hold never outlives what keeps it", (held, fired.exists()))
+        ok(held and fired_at() is not None and fired_at() - killed >= TIMER - 0.5,
+           "the service killed while a hold stands: its helper ends with it and the timer fires; a hold never outlives what keeps it", (held, fired_at()))
     finally:
         for process in running:
             end(process)

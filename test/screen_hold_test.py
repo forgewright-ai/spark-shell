@@ -29,6 +29,18 @@ REASON = "canary-reason-4c1d"       # what a caller sends as its reason: found n
 APPLICATION = "canary-app-9e2b"     # and as its own name: never believed
 
 
+def children_of(parent):
+    """-> the pids whose parent is PARENT"""
+    found = []
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            if int(stat.read_text().rsplit(") ", 1)[1].split()[1]) == parent:
+                found.append(int(stat.parent.name))
+        except (OSError, IndexError, ValueError):
+            continue
+    return found
+
+
 class HoldsStand(unittest.TestCase):
     def test_a_hold_is_let_go_by_its_own_connection_alone(self):
         holds = screen_hold.Holds()
@@ -191,7 +203,8 @@ class ServiceOnABus(unittest.TestCase):
         self.assertEqual(len(self.said()["holds"]), 1, "another connection let the hold go")
 
         # the helper dies while the hold stands: counted, and up again within the service's look
-        helper_pids = [int(p) for p in subprocess.run(["pgrep", "-P", str(self.service.pid)], capture_output=True, text=True).stdout.split()]
+        helper_pids = children_of(self.service.pid)   # read from /proc: CI's containers have no pgrep
+        self.assertEqual(len(helper_pids), 1, "the service has one child, its helper")
         for pid in helper_pids:
             os.kill(pid, signal.SIGKILL)
         self.until(lambda: self.said()["ended"] >= 1 and self.said()["helper"] == "up", "the helper counted as ended and up again", 15)
