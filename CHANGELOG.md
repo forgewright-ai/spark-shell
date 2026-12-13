@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- A fresh machine can write a note: micro joins the terminal tools on
+  every family (micro-editor on openSUSE), and a note opens in micro,
+  then nano, then vi when EDITOR names none. With no editor at all, a
+  new note makes no empty file and says that spark-shell on installs
+  micro. A machine with EDITOR set opens notes as before.
+
 ## v0.219.1
 
 - The memory guard is started again when it ends by itself. When it

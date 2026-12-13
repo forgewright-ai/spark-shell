@@ -107,6 +107,7 @@ cmd_notes() {   # spark-shell notes [new | NAME | open NAME | add WORDS | find W
             [ -s "$TMP/notes.l" ] || { echo "no notes yet in ~/notes (spark-shell notes new writes one)"; return 0; }
             while IFS="$TAB" read -r _e _nm _f; do printf '  %-14s %s\n' "$(note_when "$_e")" "$_nm"; done < "$TMP/notes.l" ;;
         new) [ $# -eq 1 ] || refuse_in notes "new takes no words (spark-shell notes add WORDS writes them)"
+            if [ -t 0 ] && [ -t 1 ]; then editor_pick >/dev/null || refuse_in notes "$(editor_none_said)"; fi   # no editor: no empty file
             mkdir_private "$NOTES_DIR"; _f=$NOTES_DIR/$(date +%Y-%m-%d-%H%M%S).md; [ -e "$_f" ] || (umask 077 && printf '# \n' > "$_f")
             note_here "$_f" "a new note" ;;
         add|find) _a=$1; shift; [ $# -gt 0 ] || refuse_in notes "$_a takes the words"
@@ -119,7 +120,7 @@ cmd_notes() {   # spark-shell notes [new | NAME | open NAME | add WORDS | find W
 }
 note_here() {   # note_here FILE NAME
     if [ -t 0 ] && [ -t 1 ]; then
-        _ed=$(editor_pick) || refuse_in notes "no editor here: set EDITOR in ~/.config/spark-shell/rc"
+        _ed=$(editor_pick) || refuse_in notes "$(editor_none_said)"
         # shellcheck disable=SC2086   # EDITOR may carry its flags
         $_ed "$1"
         [ "$2" != "a new note" ] || [ "$(cat "$1" 2>/dev/null)" != '# ' ] || { rm -f "$1"; echo "$(tl 'nothing written, so no new note')"; }
