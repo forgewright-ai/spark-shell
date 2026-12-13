@@ -612,8 +612,12 @@ impl App {
             o.layout = bar::layout(&scene, &self.cfg.prefs, &self.m);
             // the pointer stays where it is: what is under it now
             o.hover = self.pointer.as_ref().filter(|p| p.out == Some(oi)).and_then(|p| o.layout.hit(p.pos.0, p.pos.1));
-            // the keys stay on their target; when it is gone, on the first
-            if self.keys.as_deref() == Some(o.name.as_str()) && o.focus.as_deref().and_then(|id| o.layout.find(id)).is_none() {
+            // the keys stay on their target; once the keyboard has come, on the first when it is gone: while
+            // sway's keyboard is still waited for no target is picked, and a new layout in that wait (the mode's
+            // line, a tick of the status) marked the first one here, so the bar said the keys were on with no
+            // keyboard, a millisecond most times and now and then far longer, and a key typed then went elsewhere
+            // (#203)
+            if self.keys.as_deref() == Some(o.name.as_str()) && self.keys_entry.given() && o.focus.as_deref().and_then(|id| o.layout.find(id)).is_none() {
                 o.focus = o.layout.targets.first().map(|t| t.id.clone());
             }
         }
@@ -851,6 +855,21 @@ impl App {
         self.apply_keyers();
         self.dirty = true;
         self.write_state();
+    }
+
+    /// Sway's keyboard left the bar while it had the keys: gone for good when it has not come back to the keyer
+    /// after KEYS_LEFT_MS, and then the keys go back as on Escape, nothing acted on.
+    fn keys_left(&mut self) {
+        let Some(left) = self.keys_entry.leave() else { return };
+        let _ = self
+            .handle
+            .insert_source(Timer::from_duration(Duration::from_millis(bar::KEYS_LEFT_MS)), move |_, _, app: &mut App| {
+                if app.keys_entry.gone(left) {
+                    eprintln!("spark-bar: the keyboard left the bar and did not come back; the keys go back");
+                    app.keys_off();
+                }
+                TimeoutAction::Drop
+            });
     }
 
     /// The keys' first target picked on an output, drawn and written at once.
@@ -1930,6 +1949,7 @@ impl Dispatch2<WlKeyboard, App> for KeyData {
             }
             wl_keyboard::Event::Leave { .. } => {
                 app.kb_trace.on = false;
+                app.keys_left();
                 app.write_state();
             }
             wl_keyboard::Event::Modifiers {

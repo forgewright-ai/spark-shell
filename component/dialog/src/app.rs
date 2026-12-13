@@ -8215,7 +8215,13 @@ impl App {
                 }
                 // the receipt, every line of it, for typed words alone: a click's row shows what it did (#196)
                 // the workspace place says each change on the status row, as apps does (the dialog design notes)
-                let says = step.typed || WORKSPACE_SAYS.contains(&step.call.name.as_str()) || NOTES_SAYS.contains(&step.call.name.as_str());
+                // and an undo says what it put back, in its provider's own words: after it nothing is held, so the
+                // line is its receipt alone. An undo is not undone: its answer carries one as any write's does (a
+                // restore's is the trash again), and offering it made Ctrl+Z a toggle, a second press putting the
+                // file back in the trash under a bare "undo" with no words (#208)
+                let undone = step.who == Who::Undo;
+                let says =
+                    step.typed || WORKSPACE_SAYS.contains(&step.call.name.as_str()) || NOTES_SAYS.contains(&step.call.name.as_str()) || (undone && !batch_step);
                 if says && !self.opened {
                     let receipt = sc.get("receipt").and_then(Value::as_str).unwrap_or(text).to_string();
                     if privacy.text_safe(&receipt) {
@@ -8226,7 +8232,9 @@ impl App {
                 }
                 self.undo = None;
                 self.files.undo_more.clear(); // a batch's undo past this step goes with the undo it followed
-                self.offer_undo(idx, &step.line, &sc, &privacy);
+                if !undone {
+                    self.offer_undo(idx, &step.line, &sc, &privacy);
+                }
             }
         }
         if let Err(e) = &outcome {

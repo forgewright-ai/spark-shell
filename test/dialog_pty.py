@@ -690,8 +690,14 @@ def undo_key(binary, env, home):
         os.write(fd, b"\x1a")          # Ctrl+Z
         assert wait_for(lambda: os.path.exists(path)), "Ctrl+Z did not bring the file back: " + screen.text()[-900:]
         assert os.waitpid(pid, os.WNOHANG)[0] == 0, "Ctrl+Z stopped or closed the dialog"
-        assert wait_for(lambda: "undoCtrl+Z" not in shown()), "the undo chip stayed with no undo held: " + screen.text()[-900:]
-        ok(True, "Ctrl+Z (byte 0x1a) runs the undo of F8's trash: the file is back, the dialog runs, the chip is gone")
+        # the restore's answer read first: its receipt on the status row. Looked at before that, the chip was gone
+        # only because the answer had not come, and with the answer it came back: an undo was held again (#208)
+        assert wait_for(lambda: "undoable.txtisback" in status()), "the undo's receipt did not show: %r; " % status() + screen.text()[-900:]
+        assert "undo" not in status().replace("undoable.txt", "") and "undoCtrl+Z" not in shown(), "an undo is held after the undo ran: %r; " % status() + screen.text()[-900:]
+        os.write(fd, b"\x1a")          # Ctrl+Z again: nothing is held, so nothing is done
+        assert not wait_for(lambda: not os.path.exists(path), 1.5), "a second Ctrl+Z took the file away again"
+        assert os.waitpid(pid, os.WNOHANG)[0] == 0 and "undoCtrl+Z" not in shown(), "a second Ctrl+Z stopped the dialog or brought the chip back"
+        ok(True, "Ctrl+Z (byte 0x1a) runs the undo of F8's trash: the file is back and the line says so, the dialog runs, no undo is held after it, and a second Ctrl+Z does nothing")
     except AssertionError as e:
         ok(False, "Ctrl+Z through the terminal", str(e))
     finally:
