@@ -106,7 +106,11 @@ fn pixel() -> Option<OwnedFd> {
 pub fn main() -> ! {
     if std::env::args().nth(2).is_some() {
         print!("{USAGE}");
-        std::process::exit(if matches!(std::env::args().nth(2).as_deref(), Some("-h" | "--help")) { 0 } else { 2 });
+        std::process::exit(if matches!(std::env::args().nth(2).as_deref(), Some("-h" | "--help")) {
+            0
+        } else {
+            2
+        });
     }
     if !wayland_sys::client::is_lib_available() {
         eprintln!("spark-dialog hold -- libwayland-client.so.0 is missing");
@@ -137,7 +141,13 @@ pub fn main() -> ! {
     let layer = shell.get_layer_surface(&surface, None, Layer::Background, "spark-shell-hold".to_string(), &qh, ());
     layer.set_size(1, 1);
     surface.commit();
-    let mut state = Hold { surface, shm, manager, buffer: None, inhibitor: None };
+    let mut state = Hold {
+        surface,
+        shm,
+        manager,
+        buffer: None,
+        inhibitor: None,
+    };
     // the input closing is the end of the hold: whoever keeps it open has let go, or is gone
     std::thread::spawn(|| {
         let mut sink = [0u8; 256];
