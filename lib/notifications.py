@@ -116,6 +116,9 @@ class Book:
             ms = min(int(timeout), TIME_MOST)
         pairs = [(str(actions[i]), cut(actions[i + 1], "label")) for i in range(0, len(actions) - 1, 2)]
         pairs = [(key, label) for key, label in pairs if len(key) <= KEY_MOST][:ACTIONS_MOST]
+        if launch:   # what the watcher says and no more: a short summary, one short plain line, no action (red on #255)
+            pairs, summary = [], str(summary)[:LAUNCH_MOST]
+            body = (plain(body).splitlines() or [""])[0][:LAUNCH_MOST]
         stands_for = cut(hints.get(STANDS_FOR, ""), "category")
         if not replaces and stands_for:
             replaces = next((n["id"] for n in self.shown if n["sender"] == sender and n["app"] == cut(app, "app") and n.get("stands_for") == stands_for), 0)
@@ -291,15 +294,22 @@ WATCH = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__))
 LAUNCH_HINT = "x-spark-shell-launch"
 
 
+LAUNCH_MOST = 80   # a launch card's summary and its one line below, in characters: what the watcher says, no more
+
+
 def runs_watch(pid):
-    """-> True when process PID runs this tree's lib/launch_watch.py: the one sender whose LAUNCH_HINT counts."""
+    """-> True when process PID runs this tree's lib/launch_watch.py, started as lib/apps.py starts it: a python3 whose
+    arguments are -I and that file, nothing before them. The watcher's path named anywhere else (python3 any.py
+    WATCH) is not it (red on #255): only the watcher's own code gets a launch card."""
     try:
         with open("/proc/%d/cmdline" % pid, "rb") as f:
-            args = f.read().split(b"\0")[:4]
+            args = [a.decode("utf-8", "replace") for a in f.read().split(b"\0")]
         cwd = os.readlink("/proc/%d/cwd" % pid)
+        exe = os.path.basename(os.readlink("/proc/%d/exe" % pid))
     except (OSError, ValueError):
         return False
-    return any("/" in a and os.path.realpath(os.path.join(cwd, a)) == WATCH for a in (x.decode("utf-8", "replace") for x in args))
+    return (exe.startswith("python3") and len(args) >= 3 and args[1] == "-I"
+            and os.path.realpath(os.path.join(cwd, args[2])) == WATCH)
 
 
 def ours(pid):

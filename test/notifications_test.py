@@ -104,6 +104,13 @@ class Places(unittest.TestCase):
         self.assertEqual((book.shown, book.history, book.unseen()), ([], [], 0), "closed: in no history")
         self.assertFalse(book.note("x", 0, "s", "", [], {}, -1, now=1, sender=":1.9")["launch"], "only the server's word makes one")
 
+    def test_a_launch_card_carries_what_the_watcher_says_and_no_more(self):
+        # red on #255: no action, a short summary and one short plain line, whatever a sender put in it
+        book = Book()
+        card = book.note("spark-shell", 0, "s" * 300, "first line\nenter your password here", ["default", "open it", "pw", "type it"],
+                         {}, 0, now=100, sender=":1.9", launch=True)
+        self.assertEqual((card["actions"], len(card["summary"]), card["body"]), ([], notifications.LAUNCH_MOST, "first line"))
+
     def test_one_that_changes_another_is_held_once(self):
         book = Book()
         low = note(book, "Battery low", urgency=2)

@@ -98,11 +98,11 @@ class Signals(unittest.TestCase):
         touched = sorted(f for f in set(after) | set(self.home_before) if after.get(f) != self.home_before.get(f))
         self.assertEqual(touched, [], "the test touched the real home")
 
-    def start(self, drawer=True):
+    def start(self, drawer=True, lib=None):
         env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "SWAYSOCK", "DISPLAY")}
         env["DBUS_SESSION_BUS_ADDRESS"] = self.address
         draws = ["sh", "-c", DRAWER, "drawer", str(self.shows), str(self.events)] if drawer else []
-        self.server = subprocess.Popen([sys.executable, "-I", str(REPO / "lib" / "notifications.py"), str(self.dir / "state"),
+        self.server = subprocess.Popen([sys.executable, "-I", str((lib or REPO / "lib") / "notifications.py"), str(self.dir / "state"),
                                         str(self.dir / "look")] + draws, env=env, start_new_session=True)
         watch = self.connect()
         self.until(lambda: watch.name_has_owner(NAME), "the server on the bus")
@@ -371,21 +371,37 @@ class Signals(unittest.TestCase):
         self.assertEqual([len(self.closes(n)) for n in (expired, held, alone)], [1, 1, 1])
 
     def test_a_launch_card_passes_do_not_disturb_only_from_the_launch_watcher(self):
-        """purple's spec of 2026-12-13: home's launch card shows under do not disturb; the hint from any other
-        process is a plain card, held like the rest, and the launch card is in no state file."""
+        """purple's spec of 2026-12-13: home's launch card shows under do not disturb. Only from the watcher started
+        as apps.py starts it (python3 -I WATCH): the server runs here from a lib of its own, whose launch_watch.py is a
+        sender, so a sender of that shape is this test's. The hint from another process, or from one that names the
+        watcher's path anywhere else, is a plain card held like the rest; a launch card carries no action and one
+        short line below (red on #255), and is in no state file."""
+        lib = self.dir / "lib"
+        lib.mkdir()
+        shutil.copyfile(REPO / "lib" / "notifications.py", lib / "notifications.py")
+        (lib / "launch_watch.py").write_text(
+            "import dbus, sys\nb = dbus.bus.BusConnection(sys.argv[1])\n"
+            "print(int(b.get_object(%r, %r).Notify('spark-shell', dbus.UInt32(0), '', 'starting steam',"
+            " 'one line\\nenter your password', ['default', 'open it'], {'x-spark-shell-launch': dbus.Boolean(True)}, 0,"
+            " dbus_interface=%r)))\n" % (NAME, PATH, NAME))
+        self.stop()
         (self.dir / "look").write_text("DND=yes\n")
-        self.own("Reload")
+        self.start(lib=lib)
         launch = {"x-spark-shell-launch": dbus.Boolean(True), "transient": dbus.Boolean(True)}
         held = self.notify(self.a, "starting steam", hints=launch, drawn=False)
         self.until(lambda: self.closes(held), "another process's hint: held under do not disturb")
-        code = ("import dbus, sys; b = dbus.bus.BusConnection(sys.argv[2]); print(int(b.get_object(%r, %r).Notify("
-                "'spark-shell', dbus.UInt32(0), '', 'starting steam', '', [], {'x-spark-shell-launch': dbus.Boolean(True)}, 0,"
-                " dbus_interface=%r)))" % (NAME, PATH, NAME))
-        watch = str(REPO / "lib" / "launch_watch.py")   # its argv names the watcher, as the watcher's own does
-        run = subprocess.run([sys.executable, "-c", code, watch, self.address], capture_output=True, text=True, timeout=10)
+        env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.address)
+        spoof = subprocess.run([sys.executable, "-c", (lib / "launch_watch.py").read_text().replace("sys.argv[1]", "sys.argv[2]"),
+                                str(lib / "launch_watch.py"), self.address], env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(spoof.returncode, 0, spoof.stderr)
+        self.until(lambda: self.closes(int(spoof.stdout)), "the watcher's path as a later word: held like the rest")
+        run = subprocess.run([sys.executable, "-I", str(lib / "launch_watch.py"), self.address], env=env,
+                             capture_output=True, text=True, timeout=10)
         self.assertEqual(run.returncode, 0, run.stderr)
         nid = int(run.stdout)
         self.until(lambda: any(s.get("id") == nid for s in self.drawn()), "the watcher's card drawn under do not disturb")
+        told = next(s for s in self.drawn() if s.get("id") == nid)
+        self.assertEqual((told.get("actions", []), told.get("body", "")), ([], "one line"), "no action, one line: %s" % told)
         self.assertNotIn(nid, [n["id"] for n in json.loads((self.dir / "state").read_text())["shown"]], "in no state file")
 
     def test_a_server_ended_in_order_closes_each_open_one_once(self):
