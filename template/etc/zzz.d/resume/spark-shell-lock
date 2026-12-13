@@ -1,0 +1,7 @@
+#!/bin/sh
+# rendered by spark-shell from template/etc/zzz.d/resume/spark-shell-lock -- spark-shell off desktop removes it
+# With no logind (runit) nothing tells a session that the machine woke. zzz runs this then, as root: the desktop
+# of @USER@ is told, as that user, to lock first when no lock is up (one that could not come up before the sleep),
+# fifteen seconds at most. It reads nothing and decides nothing itself.
+timeout 15 su -s /bin/sh -c 'exec "$0" desktop power lock-wake' @USER@ @REPO@/spark-shell </dev/null >/dev/null 2>&1 9<&-   # 9: zzz's lock, never the desktop's to keep
+exit 0

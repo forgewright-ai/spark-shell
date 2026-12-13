@@ -28,6 +28,7 @@ repositories; the fonts and the model are pinned to one release.
 - fd -- https://github.com/sharkdp/fd -- MIT/Apache-2.0.
 - jq -- https://github.com/jqlang/jq -- MIT.
 - btop -- https://github.com/aristocratos/btop -- Apache-2.0.
+- micro -- https://github.com/zyedidia/micro -- MIT.
 - kbd -- https://kbd-project.org/ -- GPL-2.0-or-later.
 
 ## The desktop
