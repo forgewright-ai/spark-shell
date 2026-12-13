@@ -1,5 +1,16 @@
 # Changelog
 
+## vnext
+
+- A timer: type timer 10m, timer 1h30m or timer 90s tea over the
+  calendar. The bar shows the time left beside the clock, and the timer
+  rings at its end with the reminder's chime and a notification, even
+  after a restart, saying how late when it missed its end. Enter pauses
+  a timer and goes on, F8 stops it, and its actions add a minute or
+  five; up to five run at once, 24 hours at most.
+- A stopwatch in the calendar: Enter starts and stops it, F6 marks a
+  lap, F8 clears it. It runs with the dialog shut.
+
 ## v0.218.2
 
 - The battery shown is the machine's own: a mouse's or a keyboard's
