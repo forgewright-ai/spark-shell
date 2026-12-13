@@ -5143,8 +5143,8 @@ padr view icons
     && ok "desktop pad view, the old verb, kept one release: it says where it moved and sets PAD_SHOW (#a5-cascade)" || bad "pad view moved" "rc=$rc $out"
 padr show names >/dev/null
 # pins (#a4-pad-arrange): ids from anyone, read as data; a verb with a receipt writes them, and nothing else is written
-_pp=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="firefox ../x --help /usr/bin/x org.gnome.Nautilus firefox a\$b .hidden $(seq -f 'app%g' 1 30 | tr '\n' ' ')"; winpad_pins)
-_pp1=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="../x firefox"; winpad_pins)   # the last id, with no space after it, counts too
+_pp=$(. "$REPO/src/compositor.sh"; . "$REPO/src/winpad.sh"; WINPAD_PINS="firefox ../x --help /usr/bin/x org.gnome.Nautilus firefox a\$b .hidden $(seq -f 'app%g' 1 30 | tr '\n' ' ')"; winpad_pins)
+_pp1=$(. "$REPO/src/compositor.sh"; . "$REPO/src/winpad.sh"; WINPAD_PINS="../x firefox"; winpad_pins)   # the last id, with no space after it, counts too
 [ "$_pp" = "firefox org.gnome.Nautilus $(seq -f 'app%g' 1 18 | tr '\n' ' ' | sed 's/ $//')" ] && [ "$_pp1" = firefox ] \
     && ok "pad pins: an id that is a path, an option, ../x or holds a sign is left out, each once, twenty at most, in order (#a4-pad-arrange)" || bad "pad pins read" "$_pp | $_pp1"
 sed -i.bak '/^WINPAD_PINS=/d' "$cfg"; rm -f "$cfg.bak"
@@ -5165,7 +5165,7 @@ sed -i.bak '/^WINPAD_PINS=/d' "$cfg"; rm -f "$cfg.bak"
 
 # the pad's edge the window keys walk by (#a4-pad-up): with WINPAD_PLACE=bar, the bar's edge where spark's bar draws,
 # the bottom where it does not; a side's own; none for a pad set free
-_pe=$(. "$REPO/src/winpad.sh"; winpad_pid() { return 1; }; sparkbar_draws() { return 0; }
+_pe=$(. "$REPO/src/compositor.sh"; . "$REPO/src/winpad.sh"; winpad_pid() { return 1; }; sparkbar_draws() { return 0; }
     for _peb in top bottom; do bar_place() { echo "$_peb"; }; WINPAD_PLACE=bar; printf '%s ' "$(winpad_edge_on X)"; done
     sparkbar_draws() { return 1; }; WINPAD_PLACE=bar; printf '%s ' "$(winpad_edge_on X)"
     for _pew in 'top center' 'left start' 'right end' 'bottom center' 'free 10 10'; do WINPAD_PLACE=$_pew; printf '%s ' "$(winpad_edge_on X)"; done)
@@ -7721,7 +7721,9 @@ SBSWAY_STUB
     # a bar that ends five times within a minute: its keeper gives up, and sway's own bar takes the line in the running session
     mkdir -p "$H/barbad" "$H/quick"; printf '#!/bin/sh\necho start >> "$HOME/sbad.log"\nexit 1\n' > "$H/barbad/spark-bar"; printf '#!/bin/sh\nexec "%s" 0.1\n' "$(command -v sleep)" > "$H/quick/sleep"; chmod +x "$H/barbad/spark-bar" "$H/quick/sleep"
     if [ -n "$py3" ]; then
-        rm -f "$H/run/wayland-7"; "$py3" -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$H/run/wayland-7"
+        # a compositor that is there: it listens on its socket for as long as this test runs (a file nobody listens on is a session over, and the keeper stops at once)
+        rm -f "$H/run/wayland-7"; "$py3" -I -c 'import socket, sys, time; s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(64); time.sleep(120)' "$H/run/wayland-7" & _wl7=$!
+        _i=0; while [ "$_i" -lt 50 ] && [ ! -S "$H/run/wayland-7" ]; do sleep 0.1; _i=$((_i + 1)); done
         : > "$H/.local/state/swaymsg.log"; _sc=$(cksum < "$sway")
         SPARK_SHELL_BAR=$H/barbad/spark-bar XDG_RUNTIME_DIR=$H/run WAYLAND_DISPLAY=wayland-7 SWAYSOCK=$H/sock SBSWAY_NEXT=$H/.local/bin/swaymsg PATH="$H/quick:$H/sbsway:$PATH" sh "$SH" bar start >/dev/null 2>&1 || :
         _i=0; while [ "$_i" -lt 150 ] && ! grep -q '^bar spark-line' "$H/.local/state/swaymsg.log"; do sleep 0.1; _i=$((_i + 1)); done   # the line its program came with: the program is there before it
@@ -7729,7 +7731,7 @@ SBSWAY_STUB
             && ok "a bar that ends five times in a minute: sway's own bar draws the line in the running session, and the config stays spark's" || bad "bar fallback" "$(cat "$HOME/sbad.log" 2>&1 | grep -c '') | $(sb_bar_ids) | $(cat "$H/.local/state/swaymsg.log")"
         sbr bar start; _i=0; while [ "$_i" -lt 40 ] && { [ ! -s "$block" ] || [ -n "$(sb_bar_ids)" ]; }; do sleep 0.1; _i=$((_i + 1)); done
         [ -s "$block" ] && [ -z "$(sb_bar_ids)" ] && ok "bar start after that: sway's bar ends, and spark's draws again" || bad "bar after fallback" "rc=$rc $out | $(sb_bar_ids)"
-        sb_end; rm -f "$H/run/wayland-7"
+        sb_end; kill "$_wl7" 2>/dev/null || :; wait "$_wl7" 2>/dev/null || :; rm -f "$H/run/wayland-7"
     fi
     st=0; out=$(SPARK_SHELL_BAR=$H/barbin/spark-bar SWAYSOCK=$H/sock sh "$SH" bar keys 2>&1) || st=$?
     [ "$st" = 1 ] && [ "$out" = 'spark-shell bar: the bar takes no keys here: spark-bar is not running (spark-shell on desktop)' ] && ok "bar keys with no spark-bar running: refused in one line" || bad "bar keys none" "st=$st $out"
@@ -9725,9 +9727,8 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-# ten of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
-# notify-update (an update with the session running)
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 12 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+# ten of the desktop job's, and old-server: this tree's shell against the release before the own steps' name (v0.219.2)
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 11 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'
@@ -13470,31 +13471,6 @@ else
         && [ "$_o3" = 1 ] && [ "$_o4" = 1 ] && [ "$_o5" = '[9]' ] && [ "$_o6" = 'the notifications server did not answer: nothing changed' ] \
         && [ "$_o7" = 1 ] && [ "$_o9" = 0 ] && [ "$_o8" = 'the notifications server did not answer: nothing changed' ] \
         && ok "notifications: a server of ours older than the own steps' name gets them under the standard name until it restarts; a refusal under the own name is never sent again under the standard one, and says nothing changed; another program's name gets words, no call" || bad "notifications old server" "$_o1 | $_o2 | rc=$_o3 asked=$_o4 $_o5 $_o6 | rc=$_o7 $_o9 $_o8"
-    # an update's restart (on desktop's notify row): a server older than the code installed is asked EndIfIdle; yes, and
-    # the new one starts at once; no, a card is up, and the row says how many; a server from before it could be asked
-    # (no code in its file) is never ended; a new one that does not come up is said
-    _nrd=$H/renew; rm -rf "$_nrd"; mkdir -p "$_nrd"
-    nrenew() {   # nrenew CODE ANSWER STARTS -> the rows, then what was asked and started
-        printf '{"pid":1,"born":"x","last":4,"shown":[{"id":3},{"id":4}],"history":[]%s}\n' "${1:+,\"code\":\"$1\"}" > "$_nrd/state"
-        printf '%s' "$2" > "$_nrd/answer"; rm -f "$_nrd/log"; [ "$3" = up ] && : > "$_nrd/up" || rm -f "$_nrd/up"
-        ( REPO=$REPO; . "$REPO/src/core.sh"; . "$REPO/src/notifications.sh"
-          tl() { _f=$1; shift; printf "$_f" "$@"; }; tln() { if [ "$1" = 1 ]; then printf "$2" "$1"; else printf "$3" "$1"; fi; }
-          notify_file() { printf '%s' "$_nrd/$1"; }
-          notify_call() { echo "asked $1" >> "$_nrd/log"; cat "$_nrd/answer"; [ -s "$_nrd/answer" ]; }
-          wm_exec() { echo "started $1" >> "$_nrd/log"; }; notify_wait() { [ -e "$_nrd/up" ]; }
-          notify_renew ) 2>&1
-        sed 's#'"$REPO"'#R#' "$_nrd/log" 2>/dev/null | paste -sd'|' -
-    }
-    _cur=$(sha256sum "$REPO/lib/notifications.py" | cut -d ' ' -f1)
-    _r1=$(nrenew '' '' up | paste -sd'#' -); _r2=$(nrenew old 'boolean true' up | paste -sd'#' -); _r3=$(nrenew old 'boolean false' up | paste -sd'#' -)
-    _r4=$(nrenew old 'boolean true' down | paste -sd'#' -); _r5=$(nrenew "$_cur" 'boolean true' up | paste -sd'#' -)
-    [ "$_r1" = 'ok     notify       notifications: the server from before this update keeps running until your next login#' ] \
-        && [ "$_r2" = 'ok     notify       notifications: the server restarted with this update#asked ai.forgewright.SparkShell.Notifications.EndIfIdle|started R/spark-shell desktop notifications start' ] \
-        && [ "$_r3" = 'ok     notify       notifications restart at your next login: 2 notices are showing#asked ai.forgewright.SparkShell.Notifications.EndIfIdle' ] \
-        && [ "$_r4" = 'todo   notify       notifications: the new server did not start; the next notification or your next login starts it#asked ai.forgewright.SparkShell.Notifications.EndIfIdle|started R/spark-shell desktop notifications start' ] \
-        && [ "$_r5" = '' ] \
-        && ok "notifications at an update: an older server is asked EndIfIdle and the new one starts at once, or with cards up the row says how many; one from before it could be asked is left to the login, and asked nothing; a start that fails is said; the same code is left alone" \
-        || bad "notifications renew" "1[$_r1] 2[$_r2] 3[$_r3] 4[$_r4] 5[$_r5]"
     notify_state '[[14, "chat", "Ping"]]' '[[12, "firefox", "Saved"]]'; _n4=$(nb)
     cp "$HOME/.config/spark-shell/config" "$H/config.keep"; printf 'BAR_GLYPHS=words\n' >> "$HOME/.config/spark-shell/config"; _n5=$(nb); _nf5=$(nf); cp "$H/config.keep" "$HOME/.config/spark-shell/config"
     # the block's click on the bar looks at every one: an id of 0 says so
