@@ -206,6 +206,11 @@ bar_wifi_pct() {   # -> "PERCENT ADDR", else nothing
             q=$(awk -v i="$i:" '$1 == i {gsub(/\./, "", $3); print $3; exit}' "$BAR_PROC/net/wireless" 2>/dev/null)
             ! bar_whole "$q" || lvl=$(( q * 100 / 70 ))
         fi
+        if [ -z "$lvl" ] && command -v nmcli >/dev/null 2>&1; then   # NetworkManager's own number, 0-100: no iw, and a driver
+            # that leaves /proc/net/wireless empty (a minimal Arch); the list it holds, never a rescan: 13 ms on his laptop
+            q=$(nmcli -t -f IN-USE,SIGNAL dev wifi list ifname "$i" --rescan no 2>/dev/null | awk -F: '$1 == "*" { print $2; exit }')
+            ! bar_whole "$q" || lvl=$q
+        fi
         [ -n "$lvl" ] || lvl=0; [ "$lvl" -ge 0 ] || lvl=0; [ "$lvl" -le 100 ] || lvl=100
         printf '%s %s\n' "$lvl" "$(bar_addr "$i")"
         return

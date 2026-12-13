@@ -1,5 +1,15 @@
 # Changelog
 
+## vnext
+
+- Wi-Fi no longer shows "wifi stopped: it did not answer" at a cold
+  login: each page answers home's first question before its slow
+  work, and Wi-Fi and the VPN start watching the network at their first
+  read. The bar's Wi-Fi level reads NetworkManager's own number where
+  iw and the kernel's list say none (a minimal Arch showed 0 bars). A
+  network the page cannot join says why: no name, not an access point,
+  enterprise, unsupported security, or not ready to join.
+
 ## v0.219.1
 
 - The memory guard is started again when it ends by itself. When it

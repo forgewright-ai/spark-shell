@@ -635,7 +635,7 @@ case "$*" in
     "-t -f RUNNING general") echo running ;;
     "-g GENERAL.NM-MANAGED device show wlan0") echo yes ;;
     "-t -e yes -f SIGNAL,SECURITY,SSID dev wifi list --rescan auto") printf '80:WPA2:cafe\n' ;;
-    "-t -e yes -f IN-USE,SSID dev wifi list")
+    "-t -e yes -f IN-USE,SSID dev wifi list --rescan no")
         if [ -f "$HOME/wifi.native.json" ]; then jq -r '.active as $p | .profiles[$p].connection.id // empty | "*:" + .' "$HOME/wifi.native.json"
         else printf '*:home\n'; fi ;;
     "--ask dev wifi connect cafe ifname wlan0 hidden no"|"--ask dev wifi connect cafe ifname wlan0 hidden yes") IFS= read -r pw || exit 4; printf '%s\n' "$pw" >> "$log"; printf 'Password (802-11-wireless-security.psk): \n'
@@ -5980,6 +5980,15 @@ else
     case $_iwt in ' 80% 70%'|' 80% 70% 80% 70%') _iwo=1 ;; *) _iwo='' ;; esac
     [ -n "$_iwo" ] && [ ! -e "$H/iwcwd/ran" ] && ok "wifi's level is iw's signal line, under dash and bash: a network named like one is a name, and what is no number is not read" || bad "wifi name" "$_iwt $(ls "$H/iwcwd") $line"
     rm -rf "$H/iwbin" "$H/iwcwd" "$H/iw.out"
+    # no iw, and a driver that leaves /proc/net/wireless empty (a minimal Arch): NetworkManager's own number, from the list it
+    # holds (--rescan no)
+    mkdir -p "$H/nmbin"; cp "$SPARK_SHELL_PROC/net/wireless" "$H/wireless.keep"; sed -i.bak '/wlan0:/d' "$SPARK_SHELL_PROC/net/wireless"
+    printf '#!/bin/sh\n[ "$*" = "-t -f IN-USE,SIGNAL dev wifi list ifname wlan0 --rescan no" ] || exit 1\nprintf " :40\\n*:73\\n"\n' > "$H/nmbin/nmcli"
+    printf '#!/bin/sh\nexit 1\n' > "$H/nmbin/iw"; chmod +x "$H/nmbin/nmcli" "$H/nmbin/iw"
+    line=$(PATH="$H/nmbin:$PATH" sh "$SH" bar status --once)
+    _nml=$(printf '%s' "$line" | jq -r '.[] | select(.name == "wifi" and .instance == "gauge") | .label')
+    cp "$H/wireless.keep" "$SPARK_SHELL_PROC/net/wireless"; rm -rf "$H/nmbin" "$H/wireless.keep" "$SPARK_SHELL_PROC/net/wireless.bak"
+    case $_nml in *73%*) ok "wifi's level with no iw and no /proc/net/wireless line: NetworkManager's number for the network in use (73%)" ;; *) bad "wifi level from NetworkManager" "$_nml" ;; esac
     # the words set (#160): the kind words where the signs were, in the colors the signs take (the accent for what is on and
     # connected), the gauges as they were, the battery its word and its number
     printf 'BAR_GLYPHS=words\n' >> "$HOME/.config/spark-shell/config"; line=$(sh "$SH" bar status --once)
@@ -9848,6 +9857,21 @@ if [ "$(uname -s)" != Darwin ]; then
     mkdir -p "$H/globdir"; : > "$H/globdir/Jx"; printf 'out\tuse J*\tout J*\n' > "$H/.local/state/spark-shell/panel/undo"
     out=$(cd "$H/globdir" && sh "$SH" panel undo all 2>&1 || :)
     [ "$out" = "$(printf '\342\234\227') J* is not in the list now" ] && ok "undo: a step's ARG with a glob is played as written, never as the files it matches" || bad "undo glob" "$out"
+    # every provider answers initialize before its section's slow work: with nmcli and the Wi-Fi and VPN observers taking
+    # 6 s each, initialize and a ping are answered in under 3 s, and none of them ran (the dialog gives initialize 5 s; a
+    # cold login made Wi-Fi's "it did not answer" on a page that was not its own)
+    _slow=$H/slowstart; mkdir -p "$_slow"; _pyreal=$(command -v python3); _nmreal=$(command -v nmcli || echo /nonexistent)
+    printf '#!/bin/sh\necho "nmcli $*" >> "%s/ran"; sleep 6; exec "%s" "$@"\n' "$_slow" "$_nmreal" > "$_slow/nmcli"
+    printf '#!/bin/sh\ncase "$*" in *wifi_session.py*|*vpn_session*) echo "python3 $*" >> "%s/ran"; sleep 6 ;; esac\nexec "%s" "$@"\n' "$_slow" "$_pyreal" > "$_slow/python3"
+    chmod +x "$_slow/nmcli" "$_slow/python3"; touch "$H/nm.on"; _late=''
+    for _sec in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$REPO/src/rows.sh"); do
+        rm -f "$_slow/ran"; _t0=$(date +%s%N)
+        ( PATH="$_slow:$PATH"; export PATH; mcp "$_sec" "$(rq 1 ping)" ) >/dev/null 2>&1 || :
+        _ms=$(( ($(date +%s%N) - _t0) / 1000000 ))
+        { [ "$_ms" -lt 3000 ] && [ ! -s "$_slow/ran" ] && [ "$(ans 1 | jq -r '.result | type')" = object ]; } || _late="$_late [$_sec ${_ms}ms $(tr '\n' ';' < "$_slow/ran" 2>/dev/null | cut -c1-160)]"
+    done
+    rm -f "$H/nm.on"; rm -rf "${_slow:?}"
+    [ -z "$_late" ] && ok "provide: every section answers initialize and a ping in under 3 s with nmcli and the Wi-Fi and VPN observers slowed to 6 s, none of them run first" || bad "initialize before the slow work" "$_late"
     unset SWAYSOCK
 fi
 fi

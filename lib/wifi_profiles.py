@@ -22,6 +22,23 @@ PROPERTIES = "org.freedesktop.DBus.Properties"
 UNJOINED = "the selected network did not connect (a changed password, or out of reach?)"
 
 
+
+def why_not(mutable, named, station, security, observer):
+    """-> the word a network that cannot be joined here says in its row, in a person's terms; empty for one that can."""
+    if mutable:
+        return ""
+    if not named:
+        return "no name"
+    if not station:
+        return "not an access point"   # ad hoc, mesh: joined another way
+    if security == "enterprise":
+        return "enterprise"
+    if security == "unsupported":
+        return "unsupported security"   # WEP, WPA1 alone, OWE
+    if observer is None:
+        return "not ready to join"
+    return ""
+
 class Refused(Exception):
     def __init__(self, message, status="failed", native=""):
         super().__init__(message)
@@ -237,6 +254,7 @@ class Profiles:
                        connected=str(path) == active and state == 100,
                        mutable=observer is not None and bool(ssid) and mode == 2
                                and security in ("open", "wpa2", "wpa3"))
+            row["why"] = why_not(row["mutable"], bool(ssid), mode == 2, security, observer)
             rows.append(row)
         if observer is not None and before != observer.version():
             return None
@@ -281,6 +299,7 @@ class Profiles:
                        connected=str(path) == current and state == "completed",
                        mutable=observer is not None and bool(ssid) and mode == "infrastructure"
                                and security in ("open", "wpa2", "wpa3"))
+            row["why"] = why_not(row["mutable"], bool(ssid), mode == "infrastructure", security, observer)
             rows.append(row)
         if gone:
             self.get(self.device_path, interface, "State")   # a service that ended is an error, not an empty list
@@ -322,6 +341,7 @@ class Profiles:
                        strength=max(0, min(100, 2 * (int(signal) // 100 + 100))),
                        connected=str(path) == str(station.get("ConnectedNetwork", "")) and station.get("State") == "connected",
                        mutable=observer is not None and not known and security in ("open", "psk"))
+            row["why"] = why_not(row["mutable"] or known, True, True, security, observer)
             rows.append(row)
         return rows
 
