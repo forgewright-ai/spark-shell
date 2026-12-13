@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # ---------------------------------------------------------------- the bar
-# sets: BAR_BT BAR_BT_OFF BAR_CPU BAR_DEGREES BAR_DEV BAR_DISK BAR_DND BAR_DND_PLAIN BAR_DUE BAR_DUE_PLAIN BAR_FULL BAR_GAP BAR_GROUP_GAP BAR_KB BAR_KB_PLAIN BAR_LAN BAR_LIGHT BAR_MEMORY BAR_MIC BAR_MIC_OFF BAR_NOTE BAR_OUT BAR_OUT_OFF BAR_PAD BAR_PALETTE BAR_PID BAR_PLAY BAR_PLAY_OFF BAR_PROC BAR_SHADE BAR_STEPS BAR_SYS BAR_TEMP BAR_VITALS BAR_WIFI BAR_WS_ORDER
+# sets: BAR_BT BAR_BT_OFF BAR_CPU BAR_DEGREES BAR_DEV BAR_DISK BAR_DND BAR_DND_PLAIN BAR_DUE BAR_DUE_PLAIN BAR_FULL BAR_GAP BAR_GROUP_GAP BAR_KB BAR_KB_PLAIN BAR_LAN BAR_LIGHT BAR_MEMORY BAR_MIC BAR_MIC_OFF BAR_NOTE BAR_OUT BAR_OUT_OFF BAR_PAD BAR_PALETTE BAR_PID BAR_PLAY BAR_PLAY_OFF BAR_PROC BAR_SHADE BAR_STEPS BAR_SYS BAR_TEMP BAR_TIMER BAR_VITALS BAR_WIFI BAR_WS_ORDER
 # reads: BAR_ENUM_SETTINGS BAR_GROUPS BAR_MODULES BAR_TOGGLES CONFIG GLYPH_FAMILIES LANG_FN LAYOUT_ON OS PANEL_DOT PANEL_SEP PANEL_WARN REPO STATE_DIR TAB THEME_KEYS TMP WM_TRAY
 # spark's bar, or sway's own where it cannot run, reads `spark-shell bar status`:
 # i3bar JSON every 15 s and on SIGUSR1 to the pid in STATE_DIR/bar.pid
@@ -23,6 +23,7 @@ BAR_MIC_OFF=$(printf '\342\227\213')  # U+25CB white circle
 BAR_LIGHT=$(printf '\342\230\274')    # U+263C white sun with rays
 BAR_KB=$(printf '\342\214\227')       # U+2317 viewdata square
 BAR_DUE=$(printf '\342\247\227')      # U+29D7 black hourglass
+BAR_TIMER=$(printf '\342\217\261')    # U+23F1 stopwatch: a timer's time left (#a5-timer)
 BAR_DND=$(printf '\342\217\276')      # U+23FE power sleep symbol
 BAR_NOTE=$(printf '\342\232\221')     # U+2691 black flag
 BAR_PAD=$(printf '\342\212\237')      # U+229F squared minus
@@ -45,7 +46,7 @@ BAR_DISK=${BAR_DISK##* }
 BAR_KB_PLAIN=$(printf '\342\214\250')    # U+2328 keyboard
 BAR_DUE_PLAIN=$(printf '\342\227\267')   # U+25F7 white circle with upper right quadrant
 BAR_DND_PLAIN=$(printf '\342\230\276')   # U+263E last quarter moon
-bar_signs() { case $(font_spec) in 'Monaspace '*) ;; *) BAR_KB=$BAR_KB_PLAIN; BAR_DUE=$BAR_DUE_PLAIN; BAR_DND=$BAR_DND_PLAIN ;; esac; }   # a bar whose face is no Monaspace takes them; a line runs in a subshell, so the next one starts from Monaspace's again
+bar_signs() { case $(font_spec) in 'Monaspace '*) ;; *) BAR_KB=$BAR_KB_PLAIN; BAR_DUE=$BAR_DUE_PLAIN; BAR_TIMER=$BAR_DUE_PLAIN; BAR_DND=$BAR_DND_PLAIN ;; esac; }   # a bar whose face is no Monaspace takes them; a line runs in a subshell, so the next one starts from Monaspace's again
 # a test holds every glyph to one cell
 family_set() {   # family_set FAMILY -- sets FAM_NOW and the FAM_ glyphs
     case $1 in star|banner) ;; *) set -- stone ;; esac
@@ -487,6 +488,15 @@ bar_fact_due() {   # a reminder due: its sign alone, asking
     bar_sign "$BAR_DUE" due due
     bar_fact due "$_bg" '' 0 asks "$(tl 'reminder due: %s' "$(printf '%s' "${due#*"$TAB"}" | cut_chars 28)")"
 }
+bar_fact_timer() {   # the timer to end next: its time left, minutes until the last minute, then seconds; and each end rung
+    # once, as the loop passes each second (#a5-timer): there only while a timer runs, beside the clock (the founder: accept the shift)
+    timer_ring 2>/dev/null || :
+    _btn=$(timer_next); [ -n "$_btn" ] || return 0
+    _bts=$(timer_words_left "${_btn%%"$TAB"*}"); _btw=${_btn#*"$TAB"}
+    bar_sign "$BAR_TIMER" timer stopwatch
+    if [ -n "$_btw" ]; then _btl=$(tl 'timer %s: %s left' "$(printf '%s' "$_btw" | cut_chars 28)" "$_bts"); else _btl=$(tl 'timer: %s left' "$_bts"); fi
+    bar_fact timer "$_bg" "$_bts" 8 ok "$_btl"
+}
 bar_fact_light() {   # the brightness, a level the bar sets: the focused screen's, and for spark's bar each screen's own
     lt=$(light_get); case $lt in ''|*[!0-9]*) return 0 ;; esac
     bar_sign "$BAR_LIGHT" light light
@@ -655,6 +665,11 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
         bar_add "$(bar_block "$_bvm" '' "$(bar_span "$HEX_MUTED" "$_bvk") $(bar_span "$c" "$_vl$_bvu")" "$((_kw + 4 + _bvc))" "$_bvl")"   # the sign, a cell, three digits and the unit
     done
     bar_group
+    # a timer's time left, beside the time, while one runs; each end rung as the line passes (#a5-timer)
+    timer_ring 2>/dev/null || :
+    _btn=$(timer_next)
+    if [ -n "$_btn" ]; then _bts=$(timer_words_left "${_btn%%"$TAB"*}"); bar_kw "$BAR_TIMER"
+        bar_add "$(bar_block timer '' "$(bar_span "$HEX_MUTED" "$BAR_TIMER") $_bts" "$((_kw + 9))" "$(tl 'timer: %s left' "$_bts")")"; fi
     # the date and the time, one block
     _cd=$(lang_date '%a %d %b'); _ct=$(clock_text); bar_cells "$_cd $_ct"
     bar_add "$(bar_block clock '' "$(bar_span "$HEX_MUTED" "$_cd") $_ct" "$_bc" "$(tl 'date %s, time %s' "$_cd" "$_ct")")"
@@ -671,6 +686,7 @@ bar_click_level() {   # bar_click_level RELX WIDTH -> l, the level a click there
 bar_click_open() { [ "$3" != 1 ] || ! arrange_row "$1" || [ -z "$_ap" ] || bar_panel_open "$_ap"; }   # a module with nothing to set on the bar: the page of its own settings, as the bar's table names it
 bar_click_pad() { [ "$3" != 1 ] || sh "$REPO/spark-shell" desktop pad toggle >/dev/null 2>&1 || :; }
 bar_click_due() { [ "$3" != 1 ] || bar_panel_open reminders; }
+bar_click_timer() { [ "$3" != 1 ] || bar_panel_open clock; }   # the calendar, where the timers are
 bar_click_media() {   # the sign and the text play or pause; the wheel skips, up to the next track and down to the one before
     case $3 in 1) media_act toggle >/dev/null 2>&1 || : ;; 4) media_act next >/dev/null 2>&1 || : ;; 5) media_act previous >/dev/null 2>&1 || : ;; esac
 }

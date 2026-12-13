@@ -250,7 +250,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
         storage) storage_act "$_a" "$_arg" ;;
         power) power_act "$_a" ;;
         display) panel_act_display ;;
-        clock) time_setting "$_a" "$_arg" ;;
+        clock) case $_a in timer-*|stopwatch-*) timer_act "$_a" "$_arg" ;; *) time_setting "$_a" "$_arg" ;; esac ;;   # the timers and the stopwatch (#a5-timer)
         language) lang_setting "$_a" "$_arg" ;;
         mouse) input_setting mouse "$_a" "$_arg" ;;
         touchpad) input_setting touchpad "$_a" "$_arg" ;;
