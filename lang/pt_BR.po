@@ -10666,3 +10666,9 @@ msgstr "tamanho de home %s"
 
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
+
+msgid "The screen did not lock"
+msgstr "A tela não foi bloqueada"
+
+msgid "The machine woke with the session open. Super+Escape locks it."
+msgstr "A máquina acordou com a sessão aberta. Super+Escape bloqueia."

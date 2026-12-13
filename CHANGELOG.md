@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- When the lock cannot come up before the machine sleeps, the screens
+  go dark and the lock comes first on waking. If it still cannot lock,
+  a notification says so.
+
 ## v0.218
 
 - Home has a text size of its own. Settings > home > size, or

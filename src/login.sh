@@ -80,6 +80,7 @@ storage_check() {   # the storage row of check
 }
 power_check() {   # the power row of check
     if [ -z "$(power_tool)" ]; then chk power warn "$(power_why)" "spark-shell on desktop"
+    elif power_sleep_here && [ -e "$STATE_DIR/power.sleep" ] && ! power_sleep_written; then chk power warn "the hooks that lock around a suspend are not as spark-shell writes them" "spark-shell on desktop"
     elif power_sleeps; then chk power ok "lock, log out, suspend, restart and shut down from the dialog"
     else chk power ok "lock, log out, restart and shut down from the dialog (this machine cannot suspend)"; fi
 }

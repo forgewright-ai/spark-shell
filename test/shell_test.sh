@@ -8241,7 +8241,7 @@ st=0; _ve=$(env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$H/norun" python3 -
 st2=0; _sl=$(python3 -I "$REPO/lib/sleep_lock.py" 2>&1) || st2=$?
 _ac=$(. "$REPO/src/accounts.sh"; DISTRO=debian; accounts_can "users,sudo,lpadmin,kvm"; accounts_can "users"; DISTRO=void; accounts_can "wheel,audio")
 [ "${#_vg}" = 20 ] && printf '%s' "$_vg" | grep -q '[a-z]' && printf '%s' "$_vg" | grep -q '[A-Z]' && printf '%s' "$_vg" | grep -q '[0-9]' && printf '%s' "$_vg" | grep -q '[!#$%&*+=?@^_-]' \
-    && [ "$_vs" = none ] && [ "$st" = 2 ] && [ "$_ve" = 'no session bus here' ] && [ "$st2" = 2 ] && [ "$_sl" = 'sleep_lock.py LOCK-COMMAND...' ] \
+    && [ "$_vs" = none ] && [ "$st" = 2 ] && [ "$_ve" = 'no session bus here' ] && [ "$st2" = 2 ] && [ "$_sl" = 'sleep_lock.py LOCK OWED WAKE' ] \
     && [ "$_ac" = "$(printf 'administer the machine, printers, virtual machines\nits own files and the desktop\nadminister the machine, devices')" ] \
     && ok "vault.py: a made password is 20 characters of every kind; with no session bus the state is none and a step is refused in one line, exit 2; sleep_lock.py with no command says its usage, exit 2; accounts_can names what the groups let an account do, the admin group by family (A2)" || bad "vault.py" "$_vg | $_vs | $st $_ve | $st2 $_sl | $_ac"
 # the memory guard (v0.200): its notification's words, critical and one of its category; its check row; the names it
@@ -13522,7 +13522,7 @@ EOF
     printf '%s\n' "$out0" | grep -qx 'todo   power        the sudoers file could not be written: Read-only file system -- spark-shell on desktop again' && [ ! -e "$sud" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sudoers" ] \
         && ! printf '%s\n' "$out0" | grep -q 'stopped there' && ! printf '%s\n' "$out0" | grep -q '^ok     power ' \
         && ok "runit: a sudoers file that cannot be written is a todo row with the reason, not said to be in place, nothing recorded; on goes on" || bad "power unwritable" "rc=$rc $(printf '%s' "$out0" | tr '\n' '|')"
-    hook=$H/root/etc/zzz.d/suspend/spark-shell-lock-$(id -un); mkdir -p "$H/root/etc/zzz.d/suspend"
+    hook=$H/root/etc/zzz.d/suspend/spark-shell-lock-$(id -un); wake_hook=$H/root/etc/zzz.d/resume/spark-shell-lock-$(id -un); mkdir -p "$H/root/etc/zzz.d/suspend" "$H/root/etc/zzz.d/resume"
     nowrite "$H/.local/bin" "$hook"; out0=$(sh "$SH" on desktop --yes 2>&1 || :); nowrite "$H/.local/bin"
     printf '%s\n' "$out0" | grep -qx 'todo   lock         the sleep hook could not be written: Read-only file system -- spark-shell on desktop again' && [ ! -e "$hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] \
         && ok "runit: a sleep hook that cannot be written is a todo row with the reason, nothing recorded" || bad "sleep hook unwritable" "$(printf '%s' "$out0" | grep -i lock)"
@@ -13531,6 +13531,12 @@ EOF
     printf '%s\n' "$out" | grep -q '^ok     lock         the desktop locks before a lid or a sleep key suspends (/etc/zzz.d/suspend/spark-shell-lock-'"$(id -un)"')$' && [ -x "$hook" ] && sh -n "$hook" && ! grep -q '@[A-Z]*@' "$hook" \
         && grep -qxF "timeout 10 su -s /bin/sh -c 'exec \"\$0\" desktop power lock-first' $(id -un) $REPO/spark-shell </dev/null >/dev/null 2>&1 9<&-   # 9: zzz's lock, never the desktop lock's to keep" "$hook" \
         && ok "runit: on desktop writes zzz's own hook: the desktop is locked as its user before a suspend, ten seconds at most" || bad "sleep hook" "$(printf '%s' "$out" | grep -i lock) $(cat "$hook" 2>&1)"
+    [ -x "$wake_hook" ] && sh -n "$wake_hook" && ! grep -q '@[A-Z]*@' "$wake_hook" && [ "$(grep -cv '^#' "$wake_hook")" = 2 ] \
+        && grep -qxF "timeout 15 su -s /bin/sh -c 'exec \"\$0\" desktop power lock-wake' $(id -un) $REPO/spark-shell </dev/null >/dev/null 2>&1 9<&-   # 9: zzz's lock, never the desktop's to keep" "$wake_hook" \
+        && ok "runit: on desktop writes zzz's hook for waking beside it: one fixed command as the desktop's user, fifteen seconds at most, nothing read" || bad "wake hook" "$(cat "$wake_hook" 2>&1)"
+    echo '# changed' >> "$wake_hook"; _wkc=$(sh "$SH" check 2>&1 | grep '^[a-zA-Z]* *power ' || :); out=$(sh "$SH" on desktop --yes 2>&1 || :)
+    [ "$_wkc" = 'warn   power        the hooks that lock around a suspend are not as spark-shell writes them -- spark-shell on desktop' ] && ! grep -q '# changed' "$wake_hook" \
+        && ok "check: a hook that is not as spark-shell writes it is a warning with its remedy, and on desktop writes it again" || bad "wake hook check" "$_wkc | $(tail -2 "$wake_hook" 2>&1)"
     printf '%s\n' "$out" | grep -q '^ok     power        you suspend, restart and shut down from the dialog (/etc/sudoers.d/spark-shell-power)$' && printf '%s\n' "$out1" | grep -q '^ok     storage      you mount and eject drives (/etc/polkit-1/rules.d/50-spark-shell-storage.rules)$' \
         && grep -qxF "$me ALL=(root) NOPASSWD: /usr/bin/zzz \"\", /usr/bin/reboot \"\", /usr/bin/poweroff \"\"" "$sud" && [ "$(ls -l "$sud" | cut -c1-10)" = '-r--r-----' ] \
         && grep -qF "subject.user == \"$me\"" "$pol" && grep -qF '"org.freedesktop.udisks2.filesystem-mount"' "$pol" && ! grep -q 'filesystem-mount-system\|encrypted-unlock' "$pol" \
@@ -13562,6 +13568,36 @@ EOF
         rm -f "$H/lfproc/4444/environ"; printf '#!/bin/sh\nexit 0\n' > "$H/lf/sleep"; chmod +x "$H/lf/sleep"; _l1=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l1=$?
         printf '#!/bin/sh\nexit 1\n' > "$H/lf/pgrep"; rm -f "$HOME/lf.log"; _l2=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l2=$?
         [ "$_l1" = 1 ] && [ "$_l2" = 0 ] && [ ! -e "$HOME/lf.log" ] && ok "desktop power lock-first: a desktop that does not lock is a failure, no desktop is none" || bad "power lock-first no" "$_l1 $_l2 $(cat "$HOME/lf.log" 2>&1)"
+        # a sleep that comes with no lock up: the lock is owed. Recorded, said in the log, the screens off; on waking the lock
+        # comes first and the screens come on only after it; a lock that fails on waking too gets its ten seconds, then
+        # the screens come on and a notification that stays says the session is open
+        lfs=$H/lfrun/sway-ipc.$(id -u).4242.sock; lfo=$H/lfrun/spark-shell-lock.owed; lfl=$HOME/.local/state/spark-shell/lock.log
+        printf '#!/bin/sh\ncase "$*" in *"-x sway") echo 4242 ;; *swaylock*) [ ! -e "%s/lfproc/4444/environ" ] || echo 4444 ;; *) exit 1 ;; esac\n' "$H" > "$H/lf/pgrep"
+        lfr() { env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" "$@"; }   # a hook's su: no session of its own
+        rm -f "$HOME/lf.log" "$lfo" "$lfl"; _lo=0; lfr sh "$SH" desktop power lock-first >/dev/null 2>&1 || _lo=$?
+        [ "$_lo" = 1 ] && [ -e "$lfo" ] && [ "$(tail -n 1 "$HOME/lf.log")" = "$lfs -- output * power off" ] && grep -q 'the desktop was not locked when the machine went to sleep: it locks first on waking$' "$lfl" \
+            && ok "desktop power lock-first with a lock that does not come up: the machine sleeps with the lock owed: recorded, said in the lock's log, the screens off" || bad "lock owed" "$_lo $(cat "$HOME/lf.log" "$lfl" 2>&1) $(ls "$H/lfrun")"
+        rm -f "$HOME/lf.log"; lfr sh "$SH" desktop power lock-wake >/dev/null 2>&1 || :
+        [ "$(cat "$HOME/lf.log")" = "$lfs -- exec $REPO/spark-shell desktop power lock-wake" ] && ok "desktop power lock-wake from the resume hook: the session is told to do it itself" || bad "lock wake from a hook" "$(cat "$HOME/lf.log" 2>&1)"
+        # inside the session: a lock that comes up (the stand-in lock appears as a process of this session)
+        printf '#!/bin/sh\necho swaylock >> "$HOME/lf.log"\nprintf "SWAYSOCK=%%s\\0" "%s" > "%s/lfproc/4444/environ"\n' "$lfs" "$H" > "$H/lf/swaylock"
+        printf '#!/bin/sh\nprintf "%%s\\n" "$(printf "%%s|" "$@")" >> "$HOME/lf.notify"\n' > "$H/lf/notify-send"; chmod +x "$H/lf/swaylock" "$H/lf/notify-send"
+        lfw() { SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" WAYLAND_DISPLAY=wayland-1 SWAYSOCK=$lfs PATH="$H/lf:$PATH" sh "$SH" desktop power lock-wake; }   # the session's own
+        rm -f "$HOME/lf.log" "$HOME/lf.notify"; _lw=0; lfw >/dev/null 2>&1 || _lw=$?
+        [ "$_lw" = 0 ] && [ ! -e "$lfo" ] && [ "$(sed -n 1p "$HOME/lf.log")" = "$lfs -- output * power off" ] && [ "$(tail -n 1 "$HOME/lf.log")" = "$lfs -- output * power on" ] \
+            && [ "$(grep -n -x swaylock "$HOME/lf.log" | head -1 | cut -d: -f1)" -lt "$(grep -n 'power on$' "$HOME/lf.log" | cut -d: -f1)" ] && [ ! -e "$HOME/lf.notify" ] && grep -q 'locked on waking$' "$lfl" \
+            && ok "desktop power lock-wake with no lock up: the screens stay off, the lock comes first, the screens come on only once the session is locked; the record goes" || bad "lock on wake" "$_lw $(cat "$HOME/lf.log" "$lfl" 2>&1)"
+        rm -f "$HOME/lf.log"; _lw=0; lfw >/dev/null 2>&1 || _lw=$?
+        [ "$_lw" = 0 ] && [ ! -e "$HOME/lf.log" ] && ok "desktop power lock-wake with a lock up and nothing owed: nothing is touched" || bad "lock on wake, locked" "$_lw $(cat "$HOME/lf.log" 2>&1)"
+        # a lock that does not come up on waking either, with no record of the sleep: tried for its ten seconds
+        rm -f "$H/lfproc/4444/environ" "$HOME/lf.log" "$HOME/lf.notify" "$lfo"; printf '#!/bin/sh\necho swaylock >> "$HOME/lf.log"\nexit 1\n' > "$H/lf/swaylock"
+        _lt=$(date +%s); _lw=0; lfw >/dev/null 2>&1 || _lw=$?; _lt=$(( $(date +%s) - _lt ))
+        [ "$_lw" = 1 ] && [ "$_lt" -ge 9 ] && [ "$_lt" -le 40 ] && [ "$(sed -n 1p "$HOME/lf.log")" = "$lfs -- output * power off" ] && [ "$(tail -n 1 "$HOME/lf.log")" = "$lfs -- output * power on" ] \
+            && [ "$(grep -c -x swaylock "$HOME/lf.log")" -ge 2 ] && grep -q 'the lock did not come up on waking: the session is open$' "$lfl" \
+            && [ "$(cat "$HOME/lf.notify")" = "-a|spark-shell|-u|critical|-h|string:x-canonical-private-synchronous:x-spark-shell.lock|-c|x-spark-shell.lock|--|The screen did not lock|The machine woke with the session open. Super+Escape locks it.|" ] \
+            && ok "desktop power lock-wake with a lock that fails, nothing recorded: tried for ten seconds with the screens off, then the screens come on and a notification that stays says the session is open" \
+            || bad "lock on wake fails" "$_lw ${_lt}s $(cat "$HOME/lf.log" "$HOME/lf.notify" "$lfl" 2>&1 | tail -8)"
+        rm -f "$H/lf/swaylock" "$H/lf/notify-send" "$HOME/lf.log" "$HOME/lf.notify"
     fi
     out=$(sh "$SH" check 2>&1 || :)
     printf '%s\n' "$out" | grep -q '^ok     storage      udisks2 mounts and ejects drives for you$' && printf '%s\n' "$out" | grep -q '^ok     power        lock, log out' && printf '%s\n' "$out" | grep -q '^ok     notify       the notifications show on the desktop$' \
@@ -13573,7 +13609,7 @@ EOF
     [ ! -L "$HOME/.config/mpv/scripts/mpris.so" ] && [ ! -e "$HOME/.local/state/spark-shell/media.mpv" ] && printf '%s\n' "$_noff" | grep -q '^ok *media .*mpris.so removed' \
         && ok "off desktop: the link to mpv's MPRIS plugin goes, by its record" || bad "off media link" "$(ls -la "$HOME/.config/mpv/scripts" 2>&1) | $_noff"
     rm -rf "$H/root/usr/lib64/mpv"
-    [ ! -e "$hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] && ok "off desktop: the sleep hook gone, by its record" || bad "off sleep hook" "$(ls -R "$H/root/etc/zzz.d" 2>&1)"
+    [ ! -e "$hook" ] && [ ! -e "$wake_hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] && ok "off desktop: the sleep hook and the wake hook gone, by their record" || bad "off sleep hook" "$(ls -R "$H/root/etc/zzz.d" 2>&1)"
     [ ! -e "$sud" ] && [ ! -e "$pol" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sudoers" ] && [ ! -e "$HOME/.local/state/spark-shell/storage.polkit" ] && [ ! -e "$svc" ] \
         && ok "off desktop: both rules gone, by spark-shell's records, and the notifications' service file with them" || bad "off rules" "$(ls -R "$H/root/etc" 2>&1)"
     rm -rf "$H/root/etc/runit"
