@@ -9,6 +9,33 @@
   update, until the next login restarts it; a step that reaches no
   server says so.
 
+## v0.219.5
+
+- The README says how to go back to an earlier release: check out its
+  tag and run spark-shell on from it. Your settings stay as they are.
+
+## v0.219.4
+
+- spark-shell off takes the login screen and the quiet boot out of
+  your config too, so a later spark-shell on does not bring them
+  back.
+- spark-shell off desktop takes the login screen off with the
+  desktop: it no longer leaves a login screen for a desktop that is
+  off.
+- spark-shell on names a login screen or a quiet boot your config
+  holds before it asks to continue.
+
+## v0.219.3
+
+- spark-shell off stops dictation that is listening, as off desktop
+  does.
+- off --dry-run and off desktop --dry-run list every step the real run
+  takes.
+- A part of the desktop that setup fetched and could not put in place
+  is said, with the step to take; it was said installed.
+- A layout is saved whole or not at all: a save that fails midway
+  leaves the layout as it was.
+
 ## v0.219.2
 
 - The notifications' own interface answers under its own name,
