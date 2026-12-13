@@ -98,13 +98,13 @@ system_memmap_kb() {   # TYPE -> the firmware's memory map in kB: the sum of its
     done
     [ -z "$_tmr" ] || printf '%s\n' "$_tmt"
 }
-system_set_aside() {   # VRAM_KB [BLOCKS_KB] -> 0 when the graphics' memory is a share the firmware set aside of the machine's, by
-    # two checks that must agree (purple's line 102): the firmware's map holds a reserved region at least that large, and
-    # what the kernel manages with it fits in what the map lists. A card of its own, or a map not read: no
-    _tsr=$(system_memmap_kb largest Reserved); [ -n "$_tsr" ] && [ "$_tsr" -ge "$1" ] || return 1
-    [ -n "${2:-}" ] || return 0
-    _tsa=$(( $(system_memmap_kb 'System RAM') + $(system_memmap_kb Reserved) ))
-    [ $(( $2 + $1 )) -le "$_tsa" ]
+system_set_aside() {   # VRAM_KB -> 0 when the graphics' memory is a share the firmware set aside of the machine's: the firmware's
+    # map holds a reserved region of that size, the share and a little of the firmware's own (16910 MiB for 16384 on the
+    # box), under 2 GiB more. A card with memory of its own, a reserved region of another size, or a map not read: no.
+    # Never claimed where it is not there (purple's line 102); a fit of blocks and share in the map's sum told nothing
+    # more, as the blocks are the map's RAM (red on #241)
+    _tsr=$(system_memmap_kb largest Reserved); [ -n "$_tsr" ] || return 1
+    [ "$_tsr" -ge "$1" ] && [ "$_tsr" -lt $(( $1 + 2097152 )) ]
 }
 system_details_state() {   # -> "Void Linux, 16 GB memory"; where the firmware sets a share of the machine's memory aside for an
     # integrated GPU, the machine's total first and the share after (the owner's laptop: "128 GB memory, 32 GB of it set
@@ -113,7 +113,7 @@ system_details_state() {   # -> "Void Linux, 16 GB memory"; where the firmware s
     _tsn=$(system_os NAME); _tsm=$(system_mem_kb MemTotal); _tsv=$(system_vram_kb); _tsk=$(system_blocks_kb)
     _gb() { awk -v k="$1" 'BEGIN { printf "%d", k / 1048576 + 0.5 }'; }
     _tsg=''
-    if [ -n "$_tsm" ] && [ -n "$_tsv" ] && system_set_aside "$_tsv" "$_tsk"; then
+    if [ -n "$_tsm" ] && [ -n "$_tsv" ] && system_set_aside "$_tsv"; then
         if [ -n "$_tsk" ]; then _tsg=$(tl '%s GB memory, %s GB of it set aside for the GPU' "$(_gb $((_tsk + _tsv)))" "$(_gb "$_tsv")")
         else _tsg=$(tl 'about %s GB memory, %s GB of it set aside for the GPU' "$(_gb $((_tsm + _tsv)))" "$(_gb "$_tsv")"); fi
     elif [ -n "$_tsm" ]; then _tsg=$(tl '%s GB memory' "$(_gb "$_tsm")"); fi
