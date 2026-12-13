@@ -1283,11 +1283,12 @@ else: os.execv(''' + repr(shutil.which("stat")) + ''', ['stat']+a)
         for filename in ("first.md", "second.md"):
             (notes / filename).write_bytes(original)
         rows = self.rows("notes")
-        # append is behind each note's row, no row of its own (#169)
+        # append leaves the rows (#a5-notes): no row and no action of a row offers it; a note's row has rename, trash and
+        # move, and the model's notes_append stays a tool of its own
         self.assertFalse([r for r in rows if r.get("tool") and r["tool"]["name"] == "notes_append"])
-        direct = [m for r in rows for m in r.get("more", []) if m["name"] == "notes_append"]
-        self.assertEqual({m["arguments"]["name"] for m in direct}, {"first.md", "second.md"})
-        self.assertTrue(all(m["ask"] == ["text"] for m in direct))
+        self.assertFalse([m for r in rows for m in r.get("more", []) if m["name"] == "notes_append"])
+        steps = {r["tool"]["arguments"]["name"]: [m["name"] for m in r.get("more", [])] for r in rows if r.get("tool") and r["tool"]["name"] == "notes_open"}
+        self.assertEqual(steps, {"first.md": ["notes_rename", "notes_trash", "notes_move"], "second.md": ["notes_rename", "notes_trash", "notes_move"]})
         tools = self.provider("notes", rpc(1, "tools/list"))[1]["result"]["tools"]
         typed = next(t for t in tools if t["name"] == "notes_append")
         self.assertEqual(typed["inputSchema"]["required"], ["name", "text"])
