@@ -14,9 +14,8 @@ note_name() {   # note_name FILE -> its first non-empty line, the heading's hash
 # a note is NOTES_DIR/FILE.md or, in a category, NOTES_DIR/CATEGORY/FILE.md (#a5-notes): one level, a category a plain folder
 note_part_ok() {   # note_part_ok NAME -> 0 when NAME is a plain folder or file name: no slash, NUL, newline or other control, no |
     # (the rows' field mark), not . or .., no leading dot, 60 characters at most
-    case $1 in ''|.*|*/*|*'|'*) return 1 ;; esac
-    [ "$(printf '%s' "$1" | tr -d '[:cntrl:]' | wc -c | tr -d ' ')" = "$(printf '%s' "$1" | wc -c | tr -d ' ')" ] || return 1
-    [ "$(printf '%s' "$1" | wc -m | tr -d ' ')" -le 60 ]
+    case $1 in ''|.*|*/*|*'|'*|*[[:cntrl:]]*) return 1 ;; esac   # patterns, no process: a read checks every folder's name
+    [ ${#1} -le 60 ] || [ "$(printf '%s' "$1" | wc -m | tr -d ' ')" -le 60 ]   # letters, not bytes, counted only past 60 bytes
 }
 note_id_ok() {   # note_id_ok ID -> 0 for FILE.md or CATEGORY/FILE.md, each part a plain name: "a/../b", "/x" and "a//b" refused
     case $1 in *.md) ;; *) return 1 ;; esac
@@ -68,7 +67,8 @@ notes_color_hex() {   # notes_color_hex N -> the theme's palette color N as #rrg
 }
 notes_colors_json() {   # -> {"CATEGORY": "#rrggbb"} for every category that has a color
     _ncj='{}'; [ -d "$NOTES_DIR" ] || { printf '%s' "$_ncj"; return 0; }
-    for _ncd in "$NOTES_DIR"/*/; do _ncd=${_ncd%/}; _ncd=${_ncd##*/}; note_part_ok "$_ncd" || continue
+    [ -s "$(notes_colors_file)" ] || { printf '%s' "$_ncj"; return 0; }   # no color kept: nothing to read
+    for _ncd in "$NOTES_DIR"/*/; do [ -d "$_ncd" ] || continue; _ncd=${_ncd%/}; _ncd=${_ncd##*/}; note_part_ok "$_ncd" || continue
         _ncc=$(notes_color_of "$_ncd"); [ -n "$_ncc" ] || continue
         _ncj=$(printf '%s' "$_ncj" | jq -c --arg k "$_ncd" --arg v "$(notes_color_hex "$_ncc")" '. + {($k): $v}')
     done; printf '%s' "$_ncj"
@@ -83,7 +83,7 @@ notes_list_now() {
     [ -d "$NOTES_DIR" ] || return 0
     { for _f in "$NOTES_DIR"/*.md; do [ -f "$_f" ] && [ ! -L "$_f" ] || continue; printf '%s\t%s\t%s\t\n' "$(mtime_of "$_f")" "$(note_name "$_f")" "$_f"; done
       for _d in "$NOTES_DIR"/*/; do   # a category: a folder, never a link, never a dot folder; another program's Markdown folder shows as one
-          _d=${_d%/}; [ -d "$_d" ] && [ ! -L "$_d" ] && note_part_ok "${_d##*/}" || continue
+          _d=${_d%/}; [ -d "$_d" ] && [ ! -L "$_d" ] || continue; note_part_ok "${_d##*/}" || continue
           for _f in "$_d"/*.md; do [ -f "$_f" ] && [ ! -L "$_f" ] || continue; printf '%s\t%s\t%s\t%s\n' "$(mtime_of "$_f")" "$(note_name "$_f")" "$_f" "${_d##*/}"; done
       done; } | sort -t "$TAB" -k1,1nr
 }
