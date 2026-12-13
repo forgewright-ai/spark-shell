@@ -38,7 +38,7 @@ case ${1:-} in
     *) echo "usage: sh test/prove.sh [--quick | --list]" >&2; exit 2 ;;
 esac
 
-PROOFS='layout window desktop winpad voice bar clipboard lock memory journeys'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
+PROOFS='layout window desktop winpad voice bar clipboard lock memory install journeys'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
 steps() {
     printf '%s\n' gate 'suite'
     [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network' 'native VPN' 'native firewall'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
@@ -111,6 +111,7 @@ proof() {   # proof NAME -- one of the desktop job's proofs, on a headless sway 
             bar) apart "$d" env SPARK_SHELL_WINPAD="$pad" SPARK_SHELL_BAR="$bar" timeout 600 python3 -I "$REPO/test/bar_desktop_proof.py" "$d/evidence" ;;
             clipboard) apart "$d" env SPARK_SHELL_DIALOG="$REPO/component/target/release/spark-dialog" timeout 300 python3 -I "$REPO/test/clipboard_desktop_proof.py" ;;
             lock) apart "$d" env SPARK_SHELL_DIALOG="$REPO/component/target/release/spark-dialog" timeout 300 python3 -I "$REPO/test/lock_desktop_proof.py" "$d/evidence" ;;
+            install) apart "$d" env SPARK_SHELL_FENCE=ci timeout 900 sh "$REPO/test/install_proof.sh" ;;
             memory) apart "$d" timeout 300 python3 -I "$REPO/test/memory_proof.py" "$REPO/component/target/release/spark-guard" ;;
         esac
     )
@@ -161,6 +162,7 @@ if [ -z "$quick" ]; then
         for p in $PROOFS; do
             if [ "$p" = journeys ] && ! command -v bwrap >/dev/null 2>&1; then echo "skip  proof journeys (no bwrap here: CI's desktop job runs them)"; continue; fi
             if [ "$p" = lock ] && [ "$(cat /etc/pam.d/spark-shell-lock 2>/dev/null)" != "$(python3 -I test/lock_desktop_proof.py --pam)" ]; then echo "skip  proof lock (the lock's PAM service here is a person's, and the proof types no password into it: CI's desktop job runs it)"; continue; fi
+            if [ "$p" = install ]; then echo "skip  proof install (it installs packages with a real sudo in a bare container: CI's desktop job runs it, never a machine in use)"; continue; fi
             if [ "$p" = memory ] && [ "$(id -u)" != 0 ]; then echo "skip  proof memory (its cgroup takes root to make: CI's desktop job runs it)"; continue; fi
             step "proof $p" proof "$p"
         done

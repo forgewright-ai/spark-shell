@@ -575,6 +575,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           persist-credentials: false
+      - name: spark-shell on desktop as a plain user through this family's own package manager, then off, then the upgrade from the release before (test/install_proof.sh)
+        # the product's own install path with a real sudo, which the packages step below never ran: it installs as root
+        # with the distribution's command. The proof's plain user gets sudo with no password by a file this step's
+        # script writes in this container, and nowhere else. python3 and sudo first: the proof's own two tools.
+        # This is where the family's packages go in now, so a slow mirror shows here: 20 minutes of its own, as the
+        # packages step below has (a slow mirror took them 13 min 52 s on 2026-12-12; 70 s as a rule)
+        timeout-minutes: 20
+        env:
+          SPARK_SHELL_FENCE: ci
+        run: |
+          sh -c "$INSTALL sudo python3 >/dev/null 2>&1" || sh -c "$INSTALL sudo python >/dev/null 2>&1" || sh -c "$INSTALL sudo python3"
+          sh test/install_proof.sh
       - run: date +%s > /tmp/install.t0
       - name: the family's packages, every list but the login screen's (quiet; a refusal is shown by a second try)
         run: |
