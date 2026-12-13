@@ -4246,7 +4246,7 @@ chmod +x "$_dk/bin/swaymsg" "$_dk/spark-bar"
 dock() { SWAYSOCK=$_dk/sock XDG_RUNTIME_DIR=$_dk/run SPARK_SHELL_BAR=$_dk/spark-bar PATH="$_dk/bin:$H/lx:$PATH" sh "$SH" "$@" 2>&1; }
 _dko=''
 rc=0; out=$(dock desktop keyboard screen dock-home 200) || rc=$?; _dkp=$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null)
-{ [ "$rc" = 0 ] && [ "$out" = 'home is above the on-screen keyboard' ] && lives "${_dkp:-0}" && [ "$(cat "$_dk/home")" = '658 52 604 621' ]; } || _dko="$_dko [dock: rc=$rc $out $(cat "$_dk/home")]"
+{ [ "$rc" = 0 ] && [ "$out" = 'home is above the on-screen keyboard' ] && kill -0 "${_dkp:-0}" 2>/dev/null && [ "$(cat "$_dk/home")" = '658 52 604 621' ]; } || _dko="$_dko [dock: rc=$rc $out $(cat "$_dk/home")]"
 rc=0; out=$(dock desktop keyboard screen undock-home) || rc=$?
 { [ "$rc" = 0 ] && ! lives "${_dkp:-0}" && [ "$(cat "$_dk/home")" = '658 158 604 764' ] && [ ! -e "$_dk/run/spark-shell-bar.keyboard.home" ]; } || _dko="$_dko [undock: rc=$rc $out $(cat "$_dk/home")]"
 dock desktop keyboard screen dock-home 200 >/dev/null; printf '700 300 604 500' > "$_dk/home"   # the person moved and sized it meanwhile
