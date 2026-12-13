@@ -30,7 +30,7 @@ verb_close() {   # verb_close SENTENCE -> a verb's last line
     else echo "$1"; fi
 }
 
-THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export check'   # no theme may be named one
+THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export check publish'   # no theme may be named one
 cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
     config_mend; [ -n "${THEME_LOCKED:-}" ] || config_load   # under the lock it is read already
     [ "$MODE" != dry ] || theme_dry_takes "$@"
@@ -44,6 +44,7 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
                 palette_export "$2" "${3:-env}"; return
             fi ;;
         check) if [ $# -gt 1 ] || [ -z "$(theme_kind check)" ]; then shift; theme_check "$@"; return; fi ;;   # a theme file judged, nothing changed; a theme of yours named check (before it was a word): the bare word applies it
+        publish) if [ $# -gt 1 ] || [ -z "$(theme_kind publish)" ]; then shift; theme_publish "$@"; return; fi ;;   # a theme of yours named publish (before it was a word): the bare word applies it
         # these ask, fetch or think first, and take the themes' lock themselves once they change one
         save) shift; theme_save "$@"; return ;;
         delete) shift; theme_delete "$@"; return ;;

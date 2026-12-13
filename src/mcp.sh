@@ -393,9 +393,9 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
             if case $_ap in */*) appearance_preview_art "${_ap%%/*}" "${_ap#*/}" "$_af" ;; *) appearance_preview "$_ap" "$_af" ;; esac > "$TMP/theme.preview"; then
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/theme.preview")"
             else rpc_error "$1" -32002 "no wallpaper at that uri"; fi ;;
-        theme:resources/read:spark-shell://theme/rows/palette/?*|theme:resources/read:spark-shell://theme/rows/exports/?*)
+        theme:resources/read:spark-shell://theme/rows/palette/?*|theme:resources/read:spark-shell://theme/rows/exports/?*|theme:resources/read:spark-shell://theme/rows/publish/?*)
             _path=${3#spark-shell://theme/rows/}
-            case ${_path%%/*} in palette) _read=appearance_palette ;; exports) _read=appearance_exports ;; esac
+            case ${_path%%/*} in palette) _read=appearance_palette ;; exports) _read=appearance_exports ;; publish) _read=appearance_publish ;; esac
             if "$_read" "${_path#*/}" > "$TMP/terminal.rows"; then
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/terminal.rows")"
             else rpc_error "$1" -32002 "no palette at that uri"; fi ;;

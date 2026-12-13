@@ -6,6 +6,15 @@
   does and changes nothing: no theme is saved and the look stays.
 - A theme file or a gallery picture is refused when its PNG does not
   hold the pixels its header says, before anything draws it.
+- A theme of yours has "publish to the Gallery". Its page says what
+  publishing means: it becomes public, your GitHub name is shown as its
+  author, you state it is your own work, and you give it to the public
+  domain (CC0 1.0). One step then writes the theme file to Downloads and
+  opens the Gallery's page in your browser, where you add it yourself.
+  `spark-shell theme publish NAME` does the same in a terminal, after a
+  typed yes.
+- A theme's page says where it came from: yours, a theme file or the
+  Gallery.
 
 ## v0.217.1
 
