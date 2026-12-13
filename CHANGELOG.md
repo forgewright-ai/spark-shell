@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- After a compositor that crashed, the bar, the window buttons and the
+  clipboard's keeper stop at once; they tried to start again five
+  times with nothing to draw on.
+
 ## v0.219.10
 
 - An update now restarts an older notifications server when nothing is
