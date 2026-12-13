@@ -59,7 +59,7 @@ cmd_desktop() {
         voice) shift; voice_cmd "$@"; return ;;
         memory) shift; memory_cmd_desktop "$@"; return ;;
         keys) layout_keys; return ;;
-        lock) theme_load 2>/dev/null || :; layout_lock; return ;;
+        lock) theme_load 2>/dev/null || :; if [ "${2:-}" = --warm ]; then lock_warm; else layout_lock; fi; return ;;   # --warm: the lock's stills made ahead (lock_warm_soon)
         idle) shift; theme_load 2>/dev/null || :; layout_idle "$@"; return ;;   # a failed palette must not keep the lock away
         network) shift; layout_network "$@"; return ;;
         time) shift; layout_time "$@"; return ;;
@@ -764,16 +764,16 @@ layout_lock() {
         # the vault's helper: a finger or a key opens no keyring, and the card then asks for its password
         set -- --font "$(bar_font "$(font_spec)")" --ground "$_lg" --vault "$VAULT_PY"
         if wall_there; then
-            _las=$(art_screens 2>/dev/null)
-            while IFS="$TAB" read -r _ln _li _la _lt _ls _lr _lx _lm; do
-                [ -n "$_ln" ] && [ "$_lr" != landscape ] || continue
-                _lf=$(art_screen_file "$_lx" "$_lm" "$_ls") && [ -n "$_lf" ] && _lf=$(lock_picture "$_lf" "$_ls") && set -- "$@" --picture "$_ln=$_lf"
+            _lw=''
+            while IFS="$TAB" read -r _ln _lf _ls; do
+                [ -n "$_ln" ] || continue
+                if ! _lf=$(lock_picture "$_lf" "$_ls"); then _lw=1
+                elif [ "$_ln" = - ]; then set -- "$@" --picture "$_lf"
+                else set -- "$@" --picture "$_ln=$_lf"; fi
             done <<EOF
-$_las
+$(lock_sources)
 EOF
-            # every screen without a still of its own shows the wallpaper: made at the largest screen's size
-            _lb=$(printf '%s\n' "$_las" | awk -F '\t' 'split($5, s, "x") == 2 && s[1] * s[2] > m { m = s[1] * s[2]; b = $5 } END { print b }')
-            ! _lf=$(lock_picture "$(wall_path)" "${_lb:-3840x2160}") || set -- "$@" --picture "$_lf"
+            [ -z "$_lw" ] || lock_warm_soon   # a still not made yet: this lock shows the bare ground there, the next one the picture
         fi
         export HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 PANEL_BG PANEL_HI PANEL_MUTED PANEL_BAND
         # 0: locked, and the lock closed the vault with it (its PAM opens it again with the password). 1: refused, as
@@ -800,16 +800,52 @@ EOF
     vault_close   # the keyring with the desktop: swaylock's own PAM opens none, the vault's step asks its password
 }
 # spark-dialog's lock reads a PNG of 4096 pixels a side at most: a picture of another kind (a theme's JPEG) or larger
-# would leave it the bare ground. It gets a PNG still of such a picture, made once a size and kept beside the wallpapers
+# would leave it the bare ground. It gets a PNG still of such a picture, kept beside the wallpapers. The lock never
+# makes one: a conversion has no time limit, and a lock before a sleep has seconds. A still that is not made leaves
+# that lock the bare ground and is made apart for the next; a change of wallpaper or theme makes them ahead
 LOCK_SIDE_MOST=4096
-lock_picture() {   # lock_picture FILE WxH -> FILE when the lock reads it, else its PNG still filling WxH; false when none can be made
-    _lps=$(png_size "$1")
-    if [ -n "$_lps" ] && [ "${_lps% *}" -le "$LOCK_SIDE_MOST" ] && [ "${_lps#* }" -le "$LOCK_SIDE_MOST" ]; then printf '%s' "$1"; return 0; fi
-    _lpz=$(printf '%s' "$2" | awk -F x -v m="$LOCK_SIDE_MOST" '$1 > 0 && $2 > 0 { s = ($1 > $2 ? $1 : $2) > m ? m / ($1 > $2 ? $1 : $2) : 1; printf "%dx%d", $1 * s, $2 * s }')
-    [ -n "$_lpz" ] || return 1
-    _lpo=$WALL_CACHE/lock/$(printf '%s' "$1" | cksum | cut -d' ' -f1)-$_lpz.png
-    if [ ! -s "$_lpo" ] || [ "$1" -nt "$_lpo" ]; then mkdir_state "$WALL_CACHE/lock"; pic_fill "$1" "$_lpz" "$_lpo" || return 1; fi
+lock_reads() {   # lock_reads FILE -- the lock reads FILE as it is
+    _lrs=$(png_size "$1")
+    [ -n "$_lrs" ] && [ "${_lrs% *}" -le "$LOCK_SIDE_MOST" ] && [ "${_lrs#* }" -le "$LOCK_SIDE_MOST" ]
+}
+lock_still_size() {   # lock_still_size WxH -> WxH brought within the side the lock reads; nothing for no size
+    printf '%s' "$1" | awk -F x -v m="$LOCK_SIDE_MOST" '$1 > 0 && $2 > 0 { s = ($1 > $2 ? $1 : $2) > m ? m / ($1 > $2 ? $1 : $2) : 1; printf "%dx%d", $1 * s, $2 * s }'
+}
+lock_still() {   # lock_still FILE WxH -> where FILE's PNG still filling WxH is kept; false for no size
+    _lsz=$(lock_still_size "$2"); [ -n "$_lsz" ] || return 1
+    printf '%s/lock/%s-%s.png' "$WALL_CACHE" "$(printf '%s' "$1" | cksum | cut -d' ' -f1)" "$_lsz"
+}
+lock_still_fresh() { [ -s "$2" ] && [ ! "$1" -nt "$2" ]; }   # lock_still_fresh FILE STILL -- STILL is made, and FILE has not changed since
+lock_picture() {   # lock_picture FILE WxH -> FILE when the lock reads it, else its still when one is made and fresh; false when none is
+    if lock_reads "$1"; then printf '%s' "$1"; return 0; fi
+    _lpo=$(lock_still "$1" "$2") && lock_still_fresh "$1" "$_lpo" || return 1
     printf '%s' "$_lpo"
+}
+lock_sources() {   # -> NAME<tab>FILE<tab>WxH for each picture the lock shows: a screen's own still, then the wallpaper for every other screen (NAME -), at the largest screen's size
+    _lss=$(art_screens 2>/dev/null) || _lss=''
+    printf '%s\n' "$_lss" | while IFS="$TAB" read -r _ln _li _la _lt _ls _lr _lx _lm; do
+        [ -n "$_ln" ] && [ "$_lr" != landscape ] || continue
+        _lf=$(art_screen_file "$_lx" "$_lm" "$_ls") && [ -n "$_lf" ] || continue
+        printf '%s\t%s\t%s\n' "$_ln" "$_lf" "$_ls"
+    done
+    _lb=$(printf '%s\n' "$_lss" | awk -F '\t' 'split($5, s, "x") == 2 && s[1] * s[2] > m { m = s[1] * s[2]; b = $5 } END { print b }')
+    printf -- '-\t%s\t%s\n' "$(wall_path)" "${_lb:-3840x2160}"
+}
+lock_still_make() {   # lock_still_make FILE WxH -- FILE's still made, where the lock cannot read FILE and no fresh one is kept; whole or not at all
+    ! lock_reads "$1" || return 0
+    _lmo=$(lock_still "$1" "$2") || return 1
+    ! lock_still_fresh "$1" "$_lmo" || return 0
+    mkdir_state "$WALL_CACHE/lock"
+    if pic_fill "$1" "$(lock_still_size "$2")" "$_lmo.$$" && mv "$_lmo.$$" "$_lmo"; then return 0; fi
+    rm -f "$_lmo.$$"; return 1
+}
+lock_warm() {   # every still the lock would show, made now where it is not
+    wall_there || return 0
+    lock_sources | while IFS="$TAB" read -r _wn _wf _ws; do lock_still_make "$_wf" "$_ws" || :; done
+}
+lock_warm_soon() {   # lock_warm apart from its caller: a lock, or a change of wallpaper or theme, never waits for a picture
+    wall_there || return 0
+    apart sh "$REPO/spark-shell" desktop lock --warm </dev/null >/dev/null 2>&1 &
 }
 lock_ring() {   # lock_ring CMD ARG... -- CMD ARG... and the ring in the palette
     # e6: 90% of the background, the layout box too (swaylock's own is black)

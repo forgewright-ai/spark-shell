@@ -178,6 +178,10 @@ BAR_POSITION=top
 # text sets this.
 BAR_TEXT=auto
 
+# Home's text size: auto (the text size) or a size from 6 to 40. Home
+# takes it the next time it opens. spark-shell home size sets this.
+HOME_TEXT=auto
+
 # The icons apps put in the tray (Steam, a chat app) at the bar's end:
 # yes or no. No keeps the bar in its own glyphs; the apps run the same.
 # spark-shell bar tray on|off sets this.
