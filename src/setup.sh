@@ -44,7 +44,7 @@ on_warning_boot() {   # on_warning_boot [desktop|login] -- before the question: 
         printf '%s %s' "$_owl" "$_owq" ) || return 0
     case $_owb in 'no no') return 0 ;; esac
     printf '\n%s\n%s\n\n' "$(tl 'spark-shell on also applies these from your config')" "$(tl '(%s); they change how this machine starts:' "$CONFIG")"
-    case $_owb in yes*) warn_wrap login "$(tl 'LOGIN=yes -- tty1 shows the login screen from the next boot (sudo)')" ;; esac
+    case $_owb in yes*) warn_wrap login "$(tl 'LOGIN=yes -- the login screen on tty1 at the next boot (sudo)')" ;; esac
     case $_owb in *' yes') warn_wrap boot "$(tl 'QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)')" ;; esac
     printf '\n%s\n' "$(tl 'spark-shell off puts both back and sets them to no.')"
 }

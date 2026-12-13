@@ -10673,11 +10673,11 @@ msgstr "spark-shell on aplica também isto a partir da sua configuração"
 msgid "(%s); they change how this machine starts:"
 msgstr "(%s); mudam como esta máquina inicia:"
 
-msgid "LOGIN=yes -- tty1 shows the login screen from the next boot (sudo)"
-msgstr "LOGIN=yes -- o tty1 mostra a tela de login a partir da próxima inicialização (sudo)"
+msgid "LOGIN=yes -- the login screen on tty1 at the next boot (sudo)"
+msgstr "LOGIN=yes -- tela de login no tty1 após reiniciar (sudo)"
 
 msgid "QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)"
-msgstr "QUIET_BOOT=yes -- sem menu de inicialização nem mensagens do kernel (sudo)"
+msgstr "QUIET_BOOT=yes -- sem menu nem mensagens ao iniciar (sudo)"
 
 msgid "spark-shell off puts both back and sets them to no."
 msgstr "spark-shell off desfaz os dois e os define como no."

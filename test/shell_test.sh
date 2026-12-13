@@ -5810,7 +5810,7 @@ rc=0; out=$(printf 'n\n' | A on 2>&1) || rc=$?
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qxF 'spark-shell on also applies these from your config' \
     && printf '%s\n' "$out" | grep -qxF "($HOME/.config/spark-shell/config); they change how this machine starts:" \
     && printf '%s\n' "$out" | grep -qxF 'spark-shell off puts both back and sets them to no.' \
-    && printf '%s\n' "$out" | grep -qx '  login        LOGIN=yes -- tty1 shows the login screen from the next boot' \
+    && printf '%s\n' "$out" | grep -qx '  login        LOGIN=yes -- the login screen on tty1 at the next boot (sudo)' \
     && printf '%s\n' "$out" | grep -qx '  boot         QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)' \
     && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] \
     && ok "warning: on names the login screen and the quiet boot your config holds, before the question" || bad "warning boot keys" "rc=$rc $out"
