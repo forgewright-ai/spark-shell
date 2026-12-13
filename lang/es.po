@@ -10634,3 +10634,18 @@ msgstr "tamaño de home %s"
 
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size admite auto, un tamaño de 6 a 40, bigger o smaller"
+
+msgid "spark-shell on also applies these from your config"
+msgstr "spark-shell on aplica también esto desde tu configuración"
+
+msgid "(%s); they change how this machine starts:"
+msgstr "(%s); cambian cómo arranca este equipo:"
+
+msgid "LOGIN=yes -- the login screen on tty1 at the next boot (sudo)"
+msgstr "LOGIN=yes -- pantalla de inicio en tty1 tras reiniciar (sudo)"
+
+msgid "QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)"
+msgstr "QUIET_BOOT=yes -- sin menú ni mensajes al arrancar (sudo)"
+
+msgid "spark-shell off puts both back and sets them to no."
+msgstr "spark-shell off deshace ambos y los pone en no."
