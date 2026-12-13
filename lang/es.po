@@ -10604,3 +10604,63 @@ msgstr "el pad muestra %s %s %s%s"
 
 msgid "the theme gives %s"
 msgstr "el tema da %s"
+
+msgid "edit"
+msgstr "editar"
+
+msgid "%s holds a note of that file name already: nothing moved"
+msgstr "%s ya tiene una nota con ese nombre de archivo: nada se movió"
+
+msgid "%s is a link, which notes never follow"
+msgstr "%s es un enlace, y las notas nunca siguen enlaces"
+
+msgid "%s is taken: nothing renamed"
+msgstr "%s ya existe: nada se renombró"
+
+msgid "a new category"
+msgstr "una categoría nueva"
+
+msgid "could not make the category %s"
+msgstr "no se pudo crear la categoría %s"
+
+msgid "could not move %s"
+msgstr "no se pudo mover %s"
+
+msgid "could not rename %s"
+msgstr "no se pudo renombrar %s"
+
+msgid "move %s to"
+msgstr "mover %s a"
+
+msgid "no category is called %s now"
+msgstr "ninguna categoría se llama %s ahora"
+
+msgid "no category"
+msgstr "sin categoría"
+
+msgid "no color"
+msgstr "sin color"
+
+msgid "no note is called %s now"
+msgstr "ninguna nota se llama %s ahora"
+
+msgid "the category %s in %s"
+msgstr "la categoría %s en %s"
+
+msgid "red"
+msgstr "rojo"
+
+msgid "green"
+msgstr "verde"
+
+msgid "yellow"
+msgstr "amarillo"
+
+msgid "blue"
+msgstr "azul"
+
+msgid "magenta"
+msgstr "magenta"
+
+msgid "cyan"
+msgstr "cian"
