@@ -774,8 +774,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 [. + {more:(.more + [{name:"notes_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}, {name:"notes_trash", arguments:{name:.tool.arguments.name}, said:"trash"},
                     {name:"notes_move", arguments:{name:.tool.arguments.name}, said:"move", children:("spark-shell://notes/rows/move/" + (.tool.arguments.name | @base64 | gsub("=";"") | gsub("[+]";"-") | gsub("/";"_")))}])}   # append leaves the row: edit, its Enter, takes its place (#a5-notes); the model still appends; move opens its list of categories
                   + (if .group != null and $notecolors[.group] != null then {swatch: $notecolors[.group]} else {} end)]
-              elif $s == "notes" and (.tool.name // "") == "notes_category_color" then   # the row of a category: its color beside it, F2 renames it, F4 steps the color
-                [. + {key: "F4", more:(.more + [{name:"notes_category_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}])}
+              elif $s == "notes" and (.tool.name // "") == "notes_category_color" then   # the row of a category: its color beside it, Enter steps the color, F2 renames it
+                [. + {more:(.more + [{name:"notes_category_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}])}
                   + (if $notecolors[.tool.arguments.name] != null then {swatch: $notecolors[.tool.arguments.name]} else {} end)]
               else [.] end) | .rows |= (add // [])' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile

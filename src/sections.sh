@@ -438,7 +438,7 @@ panel_rows_notes() {   # a new note, the newest five and a more row; full, all o
     _npc=''
     while IFS="$TAB" read -r _e _nm _f _c; do
         [ -z "${NOTES_WORDS:-}" ] || note_says "$_f" "$NOTES_WORDS" || continue   # a search from Home: the notes that say every word
-        # a category's own row first under its heading: Enter or its key steps its color, F2 renames it (#a5-notes)
+        # a category's own row first under its heading: Enter steps its color, F2 renames it (#a5-notes)
         if [ "${2:-}" = full ] && [ -z "${NOTES_WORDS:-}" ] && [ -n "$_c" ] && [ "$_c" != "$_npc" ]; then printf -- '-\t%s\tcategory-color %s\t%s||\n' "$_c" "$_c" "$_c"; fi
         _npc=$_c
         _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 5 ]; then continue; fi
