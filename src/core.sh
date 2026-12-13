@@ -76,6 +76,11 @@ row() {
     [ "$1" != would ] || would=$((would + 1))
     [ "$1" != todo ] || todos=$((todos + 1))
 }
+size_mb() { echo "$(( ($1 + 500000) / 1000000 )) MB"; }   # size_mb BYTES -> "310 MB": decimal megabytes, as a download says them
+fetching() {   # fetching PART WHAT [BYTES] -- the row a fetch prints as it starts, so no step is silent for minutes; none in a dry run, whose would row says it
+    [ "$MODE" != dry ] || return 0
+    row fetch "$1" "$2${3:+, $(size_mb "$3")}"
+}
 write_failed() { row todo "$1" "$2"; [ "$failed" -gt 0 ] || failed_said=$2; failed=$((failed + 1)); }   # write_failed PART WORDS
 dry_close() { if [ "$would" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "$(tl '%s to do' "$would")"; fi; }
 loud() { [ "$MODE" = dry ] || [ "$VERBOSE" = 1 ]; }

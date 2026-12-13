@@ -10672,3 +10672,9 @@ msgstr "tamanho de home %s"
 
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
+
+msgid "open a new shell (exec $SHELL): it reads your new shell files"
+msgstr "abra um novo shell (exec $SHELL): ele lê seus novos arquivos de shell"
+
+msgid "then log out and log in on the first console (tty1) to start the desktop"
+msgstr "depois saia e entre no primeiro console (tty1) para iniciar o desktop"

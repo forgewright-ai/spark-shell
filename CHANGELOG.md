@@ -1,5 +1,16 @@
 # Changelog
 
+## vnext
+
+- Before spark-shell on desktop asks to continue, it names every
+  download besides the packages with its size (the fonts, the search
+  model, the speech models, its own programs) and what they come to.
+- Each download prints a row as it starts, so no step is silent for
+  minutes.
+- spark-shell on desktop ends with the next step in words: open a
+  new shell, then log out and log in on the first console to start
+  the desktop.
+
 ## v0.219.1
 
 - The memory guard is started again when it ends by itself. When it

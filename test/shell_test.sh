@@ -1667,7 +1667,7 @@ z.close()' "$fz/monaspace.zip"
         rm -f "$H/fc-neon"
         printf 'ID=void\n' > "$H/os-void"
         out=$(printf 'n\n' | SPARK_OS_RELEASE="$H/os-void" SPARK_SHELL_TEST_TTY=1 sh "$SH" on desktop 2>&1 || :)
-        printf '%s\n' "$out" | grep -qx '  font         Monaspace Neon 1.400 from GitHub to your fonts, sha256 checked' && ok "warning: on desktop says the font's download where the family has no package (Void)" || bad "font: warning" "$out"
+        printf '%s\n' "$out" | grep -qx '  font         Monaspace Neon 1.400 and its other faces from GitHub to your' && printf '%s\n' "$out" | grep -qx '               fonts, 56 MB, sha256 checked' && ok "warning: on desktop says the font's download where the family has no package (Void)" || bad "font: warning" "$out"
     fi
     export SPARK_SHELL_FONT_URL=none
 else
@@ -3305,6 +3305,12 @@ printf '%s\n' "$out" | grep -q '^would  desktop      seatd: link /etc/sv/seatd i
 out=$(L on desktop --yes </dev/null 2>&1); st=$?
 [ "$st" -eq 0 ] && [ -L "$H/root/var/service/seatd" ] && [ "$(readlink "$H/root/var/service/seatd")" = /etc/sv/seatd ] \
     && ok "Void: on desktop links /etc/sv/seatd into /var/service" || bad "void seatd link" "st=$st $out"
+# on desktop's last words, apart from what ran above: the new shell and why, then the step that starts the desktop (none inside a desktop, where it runs already)
+[ "$(printf '%s\n' "$out" | tail -n 3)" = "
+open a new shell (exec \$SHELL): it reads your new shell files
+then log out and log in on the first console (tty1) to start the desktop" ] \
+    && ! SWAYSOCK=/nonexistent/sway.sock L on desktop --yes </dev/null 2>&1 | grep -q 'log out and log in' \
+    && ok "on desktop ends with the next step in words: a new shell and why, then log out and in on the first console to start the desktop; not said inside a desktop" || bad "on desktop last words" "$(printf '%s\n' "$out" | tail -n 4)"
 grep -q "^_seatd:x:990:$me\$" "$H/root/etc/group" && grep -qx "usermod -aG _seatd $me" "$H/log" && ok "Void: on desktop adds you to _seatd (usermod -aG)" || bad "void group" "$(cat "$H/root/etc/group" "$H/log")"
 [ -f "$HOME/.local/state/spark-shell/seatd.linked" ] && [ -f "$HOME/.local/state/spark-shell/seatd.group" ] && ok "Void: both steps recorded (seatd.linked, seatd.group)" || bad "void records" "$(ls "$HOME/.local/state/spark-shell" 2>&1)"
 printf '%s\n' "$out" | grep -q "^ok     desktop      $me is in the _seatd group now: it takes effect at your next login\$" && ok "Void: one line says the group takes effect at the next login" || bad "void group line" "$out"
@@ -5760,6 +5766,21 @@ rm -f "$snap_a" "$snap_b"
 # the desktop: the distro's PKG_DESKTOP, the login, Void's two lines
 printf 'ID=arch\n' > "$H/os-release"
 rc=0; out=$(printf 'n\n' | A on desktop 2>&1) || rc=$?
+# what it fetches besides the packages is read apart: the release has programs and voice for x86_64 alone, so those two rows follow the machine
+_wf=$(printf '%s\n' "$out" | sed -n '/^  font /,/^  in all /p'); out=$(printf '%s\n' "$out" | sed '/^  font /,/^  in all /d')
+case $(uname -m) in
+    x86_64|amd64) _wfw="  font         Monaspace's other faces from GitHub to your fonts, 56 MB, sha256
+               checked
+  voice        the speech models from GitHub (sherpa-onnx), 645 MB, sha256
+               checked, for dictation
+  programs     spark-shell's own from its release (the dialog, bar and four
+               more), 8 MB, sha256 checked
+  in all       about 708 MB to fetch, the packages aside" ;;
+    *) _wfw="  font         Monaspace's other faces from GitHub to your fonts, 56 MB, sha256
+               checked
+  in all       about 56 MB to fetch, the packages aside" ;;
+esac
+[ "$_wf" = "$_wfw" ] && ok "warning: on desktop names every fetch besides the packages with its size (the font's faces, and voice and spark-shell's own programs where the release has them), then what they come to" || bad "warning fetches" "$_wf"
 [ "$rc" = 1 ] && [ "$out" = "spark-shell replaces your shell files, installs packages
 and changes the console colors.
 spark-shell on desktop --dry-run shows every change.
@@ -10014,10 +10035,13 @@ with tarfile.open(h + "/assets/rewrite.tar.bz2", "w:bz2") as t:
     ear_dir=$H/.local/share/spark-shell/ear; ear_bin=$H/.local/share/spark-shell/spark-ear
     voice_on() { SPARK_SHELL_DIALOG_URL="file://$H/assets" SPARK_SHELL_VOICE_RUNTIME_URL="file://$H/assets/runtime.tar.bz2" SPARK_SHELL_VOICE_MODEL_URL="file://$H/assets/model.tar.bz2" SPARK_SHELL_VOICE_PUNCT_URL="file://$H/assets/punct.tar.bz2" SPARK_SHELL_VOICE_REWRITE_URL="file://$H/assets/rewrite.tar.bz2" sh "$C/spark-shell" on "$@" 2>&1; }
     rm -rf "$ear_dir" "$ear_bin"
-    out=$(voice_on --dry-run || :)
-    printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear for v9.9 and its models (sherpa-onnx 2.0.1, English, 620 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked$' \
+    out=$(voice_on --dry-run || :); _vfd=$(printf '%s\n' "$out" | grep -c '^fetch ' || :)
+    printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear for v9.9 and its models (sherpa-onnx 2.0.1, English, 645 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked$' \
         && [ ! -e "$ear_bin" ] && ok "on --dry-run: the voice says what it would fetch and fetches nothing (v0.144)" || bad "voice dry" "$(printf '%s\n' "$out" | grep voice)"
     out=$(voice_on --yes || :)
+    # each fetch says it starts, with its size where spark-shell pins one, so no step is silent for minutes; a dry run fetches nothing and says none
+    [ "$(printf '%s\n' "$out" | grep '^fetch  voice ' | tr '\n' '|')" = "fetch  voice        the ear|fetch  voice        the engine's library, 10 MB|fetch  voice        the model, 103 MB|fetch  voice        the punctuation model, 31 MB|fetch  voice        the rewriting model, 501 MB|" ] && [ "$_vfd" = 0 ] \
+        && ok "on: voice's five fetches each print a row as they start, four with their size; a dry run prints none" || bad "voice fetch rows" "$_vfd $(printf '%s\n' "$out" | grep '^fetch ')"
     printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models installed ($ear_dir), sha256 checked$" \
         && [ -x "$ear_bin" ] && [ "$(sum256 "$ear_bin")" = "$sha_ear" ] \
         && [ "$(cat "$ear_dir/lib/libsherpa-onnx-c-api.so")" = 'the engine' ] && [ -f "$ear_dir/lib/libonnxruntime.so" ] \
@@ -10144,13 +10168,15 @@ STUB
     out=$(bon --dry-run)
     [ "$out" = 'would  bar          fetch spark-bar for v9.10 and check its sha256' ] && [ ! -e "$bbin" ] && ok "on --dry-run: spark-bar it would fetch is said, nothing fetched (v0.147)" || bad "bar dry" "$out"
     out=$(bon --yes)
-    [ "$out" = "ok     bar          spark-bar installed for v9.10 ($bbin), sha256 checked" ] && [ -x "$bbin" ] && [ "$(sum256 "$bbin")" = "$sha_bar" ] \
+    [ "$out" = "fetch  bar          spark-bar for v9.10
+ok     bar          spark-bar installed for v9.10 ($bbin), sha256 checked" ] && [ -x "$bbin" ] && [ "$(sum256 "$bbin")" = "$sha_bar" ] \
         && grep -q "^exec_always $C/spark-shell bar start\$" "$bsway" && ! grep -q '^bar {$' "$bsway" \
         && ok "on: spark-bar fetched for the signed tag, its sha256 the tag's own tree pins, installed; sway's config starts it and holds no bar of sway's" || bad "bar install" "$out $(grep -n '^bar\|bar start' "$bsway")"
     out=$(bon --dry-run)
     [ "$out" = "ok     bar          $bbin, the sha256 v9.10 pins" ] && ok "on --dry-run: spark-bar in place is ok" || bad "bar ok" "$out"
     rm -f "$bbin"; printf 'x' >> "$H/assets/v9.10/spark-bar-x86_64-linux-gnu"; out=$(bon --yes)
-    [ "$out" = 'todo   bar          the spark-bar fetched for v9.10 is not the one the tree pins: not installed' ] && [ ! -e "$bbin" ] && grep -q '^bar {$' "$bsway" && ! grep -q 'bar start' "$bsway" \
+    [ "$out" = 'fetch  bar          spark-bar for v9.10
+todo   bar          the spark-bar fetched for v9.10 is not the one the tree pins: not installed' ] && [ ! -e "$bbin" ] && grep -q '^bar {$' "$bsway" && ! grep -q 'bar start' "$bsway" \
         && ok "on: a spark-bar fetched with another sha256 is refused, nothing installed, and sway's own bar is in the config again" || bad "bar tampered" "$out"
     cp "$H/stub-bar" "$H/assets/v9.10/spark-bar-x86_64-linux-gnu"
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/other.pub")" > "$C/allowed-signers"; out=$(bon --yes)
@@ -10176,13 +10202,15 @@ STUB
     out=$(gon --dry-run)
     case $out in 'would  guard        fetch spark-guard for v9.11 and check its sha256: when memory runs out it stops one of your programs, never the desktop'*) [ ! -e "$gbin" ] && ok "on --dry-run: the spark-guard it would fetch is said, with what it does, nothing fetched (v0.200)" || bad "guard dry" "$out" ;; *) bad "guard dry" "$out" ;; esac
     out=$(gon --yes)
-    [ "$out" = "ok     guard        spark-guard installed for v9.11 ($gbin), sha256 checked" ] && [ -x "$gbin" ] && [ "$(sum256 "$gbin")" = "$sha_guard" ] \
-        && ok "on: spark-guard fetched for the signed tag, its sha256 the tag's own tree pins, installed (v0.200)" || bad "guard install" "$out"
+    [ "$out" = "fetch  guard        spark-guard for v9.11
+ok     guard        spark-guard installed for v9.11 ($gbin), sha256 checked" ] && [ -x "$gbin" ] && [ "$(sum256 "$gbin")" = "$sha_guard" ] \
+        && ok "on: spark-guard fetched for the signed tag, said as the fetch starts, its sha256 the tag's own tree pins, installed (v0.200)" || bad "guard install" "$out"
     out=$(gon --dry-run); _go=$(sh "$C/spark-shell" off --dry-run 2>&1 | grep '^[a-z]* *guard  ' || :)
     [ "$out" = "ok     guard        $gbin, the sha256 v9.11 pins" ] && [ "$_go" = "would  guard        the memory guard ended and removed ($gbin)" ] \
         && ok "on --dry-run: spark-guard in place is ok; off --dry-run says it would end and remove it" || bad "guard ok" "$out / $_go"
     rm -f "$gbin"; printf 'x' >> "$H/assets/v9.11/spark-guard-x86_64-linux-gnu"; out=$(gon --yes)
-    [ "$out" = 'todo   guard        the spark-guard fetched for v9.11 is not the one the tree pins: not installed' ] && [ ! -e "$gbin" ] \
+    [ "$out" = 'fetch  guard        spark-guard for v9.11
+todo   guard        the spark-guard fetched for v9.11 is not the one the tree pins: not installed' ] && [ ! -e "$gbin" ] \
         && ok "on: a spark-guard fetched with another sha256 is refused, nothing installed" || bad "guard tampered" "$out"
     cp "$H/stub-guard" "$H/assets/v9.11/spark-guard-x86_64-linux-gnu"
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/other.pub")" > "$C/allowed-signers"; out=$(gon --yes)
@@ -10200,6 +10228,10 @@ fi
 if want 22b; then
 # A clone of this tree whose pins are a small file's (the tree's model is 310 MB), spark a stub, spark's
 # engines stand-ins that write their words and stay up, curl's health answer a file. No socket is made.
+# each file on desktop fetches has its bytes beside its sha256, the two moving together: the consent screen and the fetch's own row read the size from there
+grep -q '^NEON_SHA256=ab66d71be751495f679727332a3345597943bd4d7beebca03f5cde04bf994de7 ' "$REPO/src/font.sh" && grep -q '^NEON_SIZE=55607551 ' "$REPO/src/font.sh" \
+    && [ "$(grep -A1 '^VOICE_[A-Z]*_SHA256=' "$REPO/src/voice.sh" | grep -o '^VOICE_[A-Z]*_SIZE=[0-9]*' | tr '\n' ' ')" = 'VOICE_RUNTIME_SIZE=9710131 VOICE_MODEL_SIZE=102813625 VOICE_PUNCT_SIZE=30667839 VOICE_REWRITE_SIZE=501350460 ' ] \
+    && ok "sizes: the font's zip and voice's four files each have their bytes on the line after their sha256" || bad "pinned sizes" "$(grep -n '_SIZE=' "$REPO/src/font.sh" "$REPO/src/voice.sh")"
 grep -qx 'SEMANTIC_SHA256=2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135' "$SRC" && grep -qx 'SEMANTIC_SIZE=309855456   # bytes, 310 MB' "$SRC" \
     && grep -q '^SEMANTIC_URL=${SPARK_SHELL_SEMANTIC_URL:-https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/6ea3e3a309d12a4779cfda98b8c19800d2d5da71/embeddinggemma-2-Q8_0.gguf}' "$SRC" \
     && ok "semantic: the model pinned in the tree by its revision, its sha256 and its size" || bad "semantic pins" "$(grep -n '^SEMANTIC_' "$SRC")"
@@ -10239,10 +10271,10 @@ STUB
     out=$(sh "$S" check 2>&1 || :)
     printf '%s\n' "$out" | grep -qx 'FAIL   semantic     the model is missing -- spark-shell on' && ok "check: spark and its engine here, the model missing: a fail, on its remedy" || bad "check semantic missing" "$(printf '%s\n' "$out" | grep semantic)"
     out=$(printf 'n\n' | SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" SPARK_SHELL_TEST_TTY=1 sh "$S" on desktop 2>&1 || :)
-    printf '%s\n' "$out" | grep -q '^  search       EmbeddingGemma 2 from Hugging Face, 310 MB, sha256 checked, for' \
+    printf '%s\n' "$out" | grep -q '^  search       EmbeddingGemma 2 from Hugging Face, [0-9][0-9]* MB, sha256 checked, for' \
         && ok "warning: on desktop, with spark, names the model it fetches, its size and its check" || bad "semantic warning" "$out"
     out=$(SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" sh "$S" on --dry-run 2>&1 || :)
-    printf '%s\n' "$out" | grep -qx "would  semantic     fetch EmbeddingGemma 2 (310 MB) for the dialog's search by meaning and check its sha256" && [ ! -e "$M" ] \
+    printf '%s\n' "$out" | grep -qx "would  semantic     fetch EmbeddingGemma 2 ([0-9][0-9]* MB) for the dialog's search by meaning and check its sha256" && [ ! -e "$M" ] \
         && ok "on --dry-run: the model would be fetched and checked, nothing fetched" || bad "semantic would" "$(printf '%s\n' "$out" | grep semantic)"
     # install: a file with another sha256 refused, the pinned one put in place
     out=$(SPARK_SHELL_SEMANTIC_URL="file://$H/other.gguf" sh "$S" on --yes 2>&1 || :)

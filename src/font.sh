@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------- the console font
-# sets: FACES_OTHER FONT_FACES MAC_FACES MAC_SYSTEM_FACES NEON NEON_MOVED NEON_OLD NEON_PS NEON_PS_OLD NEON_SHA256 NEON_STYLES NEON_URL NEON_VERSION NEON_WOULD
+# sets: FACES_OTHER FONT_FACES MAC_FACES MAC_SYSTEM_FACES NEON NEON_MOVED NEON_OLD NEON_PS NEON_PS_OLD NEON_SHA256 NEON_SIZE NEON_STYLES NEON_URL NEON_VERSION NEON_WOULD
 # reads: CONFIG MODE OS REPO ROOT STATE_DIR TERM_NAME THEME_ENV TMP
 # console-setup (Debian), vconsole.conf (Arch), rc.conf (Void).
 console_shape() {   # -> setup | vconsole | rcconf
@@ -126,6 +126,7 @@ NEON_PS_OLD=Menlo-Regular                  # Terminal.app's default face
 NEON_VERSION=1.400
 NEON_URL=${SPARK_SHELL_FONT_URL:-https://github.com/githubnext/monaspace/releases/download/v1.400/monaspace-static-v1.400.zip}   # tests: a file:// zip, or none
 NEON_SHA256=ab66d71be751495f679727332a3345597943bd4d7beebca03f5cde04bf994de7   # the zip's sha256 (GitHub's listing)
+NEON_SIZE=55607551   # the zip's bytes, 56 MB: moves with the sha256
 NEON_STYLES='Regular Bold Italic BoldItalic'   # the styles foot uses
 NEON_MOVED=$STATE_DIR/font.moved           # after the move an old face is a choice
 if [ "$OS" = Darwin ]; then NEON_DIR=$HOME/Library/Fonts; else NEON_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/fonts/monaspace-neon; fi
@@ -193,7 +194,8 @@ neon_install() {   # the font row of `on`
     if [ "$OS" = Darwin ]; then _nkeep="Terminal.app keeps its font"; else _nkeep="$TERM_NAME draws $NEON_OLD"; fi
     [ "$NEON_URL" != none ] || { skip font "no release to fetch $NEON from (SPARK_SHELL_FONT_URL=none): $_nkeep"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo font "curl is not installed, so $NEON cannot be fetched: $_nkeep -- spark-shell on desktop installs curl"; return 0; }
-    need font "fetch $NEON $NEON_VERSION from GitHub (56 MB), check its sha256 and put its four faces in $NEON_DIR" || { NEON_WOULD=1; return 0; }
+    need font "fetch $NEON $NEON_VERSION from GitHub ($(size_mb "$NEON_SIZE")), check its sha256 and put its four faces in $NEON_DIR" || { NEON_WOULD=1; return 0; }
+    fetching font "$NEON $NEON_VERSION from GitHub" "$NEON_SIZE"
     _nz=$TMP/monaspace.zip; _nd=$TMP/monaspace; mkdir -p "$_nd"
     if ! curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 -o "$_nz" "$NEON_URL" 2>/dev/null; then
         rm -f "$_nz"; row todo font "could not fetch $NEON: $_nkeep until spark-shell on fetches it"; acting=0; return 0
@@ -277,6 +279,7 @@ faces_install() {   # the faces row of `on`
     need faces "put Monaspace Argon, Xenon, Radon and Krypton, four styles each, in $(dirname "$(face_dir argon)"), from the zip the font row checks" || return 0
     _nz=$TMP/monaspace.zip; _fd=$TMP/faces; mkdir -p "$_fd"
     if [ ! -s "$_nz" ] || [ "$(sha256_of "$_nz")" != "$NEON_SHA256" ]; then   # unless the font row fetched it
+        fetching faces "Monaspace $NEON_VERSION from GitHub" "$NEON_SIZE"
         if ! curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 30 -o "$_nz" "$NEON_URL" 2>/dev/null; then
             rm -f "$_nz"; row todo faces "could not fetch the faces: theme face takes neon until spark-shell on fetches them"; acting=0; return 0
         fi
