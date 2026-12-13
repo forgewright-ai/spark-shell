@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- notes
 # sets: NOTES_DIR
-# reads: CONFIG_DIR PANEL_SEP TAB TMP
+# reads: CONFIG_DIR PANEL_SEP TAB THEME_ENV TMP
 NOTES_DIR=$HOME/notes
 when_said() { lang_date "$2" -d "@$1" 2>/dev/null || lang_date "$2" -r "$1" 2>/dev/null; }   # when_said EPOCH FORMAT -> the date in the person's words (lang_date)
 when_of() { date -d "@$1" "+$2" 2>/dev/null || date -r "$1" "+$2" 2>/dev/null; }   # when_of EPOCH FORMAT (GNU date, else BSD's)
@@ -61,6 +61,18 @@ note_category_rename() {   # note_category_rename NAME TO -- under notes' lock: 
     _ncc=$(notes_color_of "$1"); [ -z "$_ncc" ] || { notes_color_set "$1" '' && notes_color_set "$2" "$_ncc"; } || :
 }
 notes_color_word() { case $1 in 1) tl red ;; 2) tl green ;; 3) tl yellow ;; 4) tl blue ;; 5) tl magenta ;; 6) tl cyan ;; *) tl 'no color' ;; esac; }   # the palette color's word
+notes_color_hex() {   # notes_color_hex N -> the theme's palette color N as #rrggbb, else a plain one
+    _nch=$(sed -n "s/^HEX_ANSI_$1=\"\{0,1\}\([0-9a-fA-F]\{6\}\)\"\{0,1\}$/\1/p" "${THEME_ENV:-/nonexistent}" 2>/dev/null | head -1)
+    [ -n "$_nch" ] || case $1 in 1) _nch=cc6666 ;; 2) _nch=88aa66 ;; 3) _nch=ccaa55 ;; 4) _nch=6688cc ;; 5) _nch=aa77bb ;; 6) _nch=66aaaa ;; esac
+    printf '#%s' "$(printf '%s' "$_nch" | tr 'A-F' 'a-f')"
+}
+notes_colors_json() {   # -> {"CATEGORY": "#rrggbb"} for every category that has a color
+    _ncj='{}'; [ -d "$NOTES_DIR" ] || { printf '%s' "$_ncj"; return 0; }
+    for _ncd in "$NOTES_DIR"/*/; do _ncd=${_ncd%/}; _ncd=${_ncd##*/}; note_part_ok "$_ncd" || continue
+        _ncc=$(notes_color_of "$_ncd"); [ -n "$_ncc" ] || continue
+        _ncj=$(printf '%s' "$_ncj" | jq -c --arg k "$_ncd" --arg v "$(notes_color_hex "$_ncc")" '. + {($k): $v}')
+    done; printf '%s' "$_ncj"
+}
 note_tags() {   # note_tags FILE -> its tags, #words in its text after a space or at a line's start, once each, five at most (#a5-notes)
     grep -oE '(^|[[:space:]])#[[:alnum:]_][[:alnum:]_-]*' "$1" 2>/dev/null | sed 's/^[[:space:]]*//' | awk '!seen[tolower($0)]++' | head -5 | tr '\n' ' ' | sed 's/ $//' | scrub_text | cut_chars 80
 }

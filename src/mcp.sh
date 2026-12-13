@@ -456,6 +456,16 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
         *:resources/read:"spark-shell://$sec/page/"?*)
             if _pid=$(files_unb64 "${3#"spark-shell://$sec/page/"}") && provide_page "$sec" "$_pid" > "$TMP/rowpage.json" 2>/dev/null && [ -s "$TMP/rowpage.json" ]; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rowpage.json")"
             else rpc_error "$1" -32002 "no page at that uri"; fi ;;
+        notes:resources/read:spark-shell://notes/rows/move/?*)   # a note's move: each category, no category, a new one (#a5-notes)
+            if _nmi=$(files_unb64 "${3##*/}") && note_id_ok "$_nmi" && _nmf=$(note_file "$_nmi"); then
+                _nmc=$(note_category_of "$_nmi"); _nmt=$(note_name "$_nmf")
+                { [ ! -d "$NOTES_DIR" ] || for _nmd in "$NOTES_DIR"/*/; do _nmd=${_nmd%/}; _nmd=${_nmd##*/}; [ ! -L "$NOTES_DIR/$_nmd" ] && note_part_ok "$_nmd" && [ "$_nmd" != "$_nmc" ] && printf '%s\n' "$_nmd"; done; } > "$TMP/notes.cats" || :
+                rpc_result "$1" "$(jq -Rn -c --arg u "$3" --arg id "$_nmi" --arg c "$_nmc" --arg t "$(tl 'move %s to' "$_nmt")" --arg none "$(tl 'no category')" --arg new "$(tl 'a new category')" '
+                    [inputs | select(. != "") | {id: ("notes:move:" + .), sign: "blank", text: ., tool: {name: "notes_move", arguments: {name: $id, to: .}}, more: [], columns: [], children: null, group: null, back: true}] as $cats
+                    | {title: $t, state: null, rows: ($cats + (if $c != "" then [{id: "notes:move:", sign: "blank", text: $none, tool: {name: "notes_move", arguments: {name: $id, to: ""}}, more: [], columns: [], children: null, group: null, back: true}] else [] end)
+                        + [{id: "notes:move:new", sign: "blank", text: $new, tool: {name: "notes_move", arguments: {name: $id}, ask: ["to"]}, more: [], columns: [], children: null, group: null, back: true}]), short: []}
+                    | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' < "$TMP/notes.cats")"
+            else rpc_error "$1" -32002 "no note at that uri"; fi ;;
         notes:resources/read:spark-shell://notes/rows/find/?*)
             if NOTES_WORDS=$(files_unb64 "${3##*/}") && [ -n "$NOTES_WORDS" ] && provide_rows notes > "$TMP/notes.found.json"; then
                 rpc_result "$1" "$(jq -c --arg u "$3" '.rows |= map(select(.tool.name == "notes_open")) | .short = [] | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/notes.found.json")"
