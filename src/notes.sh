@@ -73,8 +73,20 @@ notes_colors_json() {   # -> {"CATEGORY": "#rrggbb"} for every category that has
         _ncj=$(printf '%s' "$_ncj" | jq -c --arg k "$_ncd" --arg v "$(notes_color_hex "$_ncc")" '. + {($k): $v}')
     done; printf '%s' "$_ncj"
 }
-note_tags() {   # note_tags FILE -> its tags, #words in its text after a space or at a line's start, once each, five at most (#a5-notes)
-    grep -oE '(^|[[:space:]])#[[:alnum:]_][[:alnum:]_-]*' "$1" 2>/dev/null | sed 's/^[[:space:]]*//' | awk '!seen[tolower($0)]++' | head -5 | tr '\n' ' ' | sed 's/ $//' | scrub_text | cut_chars 80
+notes_with_tags() {   # notes_with_tags LIST -> each line of LIST as EPOCH<tab>NAME<tab>FILE<tab>|TAGS<tab>CATEGORY: its tags, #words after a
+    # space or at a line's start, once each, five at most, read by one awk for the whole list (#a5-notes); |TAGS is never empty, so
+    # an empty category, last, cannot close the fields up
+    awk -F '\t' -v OFS='\t' '{
+        f = $3; tags = ""; n = 0; split("", seen)
+        while ((getline l < f) > 0) {
+            s = " " l
+            while (n < 5 && match(s, /[[:space:]]#[[:alnum:]_][[:alnum:]_-]*/)) {
+                t = substr(s, RSTART + 1, RLENGTH - 1); k = tolower(t)
+                if (!(k in seen) && length(tags) + length(t) < 80) { seen[k] = 1; tags = tags (n ? " " : "") t; n++ }
+                s = substr(s, RSTART + RLENGTH)
+            }
+        }
+        close(f); print $1, $2, $3, "|" tags, $4 }' "$1"
 }
 note_id_of() { printf '%s' "${1#"$NOTES_DIR"/}"; }   # note_id_of FILE -> its id: FILE.md, or CATEGORY/FILE.md
 note_category_of() { case $1 in */*) printf '%s' "${1%%/*}" ;; esac; }   # note_category_of ID -> its category, empty for none
