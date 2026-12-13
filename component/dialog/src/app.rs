@@ -6683,6 +6683,9 @@ impl App {
             self.listen_cancelled = true;
             self.jobs.push(Job::StopListening);
         }
+        // the docked keyboard home brought goes with home's focus: it would type into the window that has it now, a
+        // password field among them; the lock takes the focus too (red on #236). Its own keys take no focus
+        self.undock();
     }
 
     // ---- the want and the steps

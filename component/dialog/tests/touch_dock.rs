@@ -179,3 +179,20 @@ fn a_start_that_did_not_answer_twice_stops_off_the_message_line_unless_its_page_
         assert_eq!(said.contains("wifi stopped"), own, "said on its own page alone: {said}");
     }
 }
+
+#[test]
+fn the_docked_keyboard_goes_when_home_loses_the_focus() {
+    // red on #236: docked on home's search, then a tap on another window, a browser's password field: it went on typing there
+    let mut app = home();
+    app.finger = true;
+    app.focus_prompt();
+    app.helper(Helper::Dock, Ok("home is above the on-screen keyboard".into()));
+    assert_eq!(app.dock, Dock::Up);
+    app.focus_lost();
+    assert_eq!(app.dock, Dock::Off);
+    assert_eq!(dock_args(&app).last().map(|a| a[4].as_str()), Some("undock-home"));
+    // nothing docked: nothing asked
+    let mut b = home();
+    b.focus_lost();
+    assert!(dock_args(&b).is_empty());
+}
