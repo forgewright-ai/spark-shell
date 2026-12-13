@@ -6,6 +6,65 @@
   go dark and the lock comes first on waking. If it still cannot lock,
   a notification says so.
 
+## v0.219.5
+
+- The README says how to go back to an earlier release: check out its
+  tag and run spark-shell on from it. Your settings stay as they are.
+
+## v0.219.4
+
+- spark-shell off takes the login screen and the quiet boot out of
+  your config too, so a later spark-shell on does not bring them
+  back.
+- spark-shell off desktop takes the login screen off with the
+  desktop: it no longer leaves a login screen for a desktop that is
+  off.
+- spark-shell on names a login screen or a quiet boot your config
+  holds before it asks to continue.
+
+## v0.219.3
+
+- spark-shell off stops dictation that is listening, as off desktop
+  does.
+- off --dry-run and off desktop --dry-run list every step the real run
+  takes.
+- A part of the desktop that setup fetched and could not put in place
+  is said, with the step to take; it was said installed.
+- A layout is saved whole or not at all: a save that fails midway
+  leaves the layout as it was.
+
+## v0.219.2
+
+- The notifications' own interface answers under its own name,
+  ai.forgewright.SparkShell.Notifications, and checks its callers.
+
+## v0.219.1
+
+- The memory guard is started again when it ends by itself. When it
+  cannot be kept running, a notification says so.
+
+## v0.219
+
+- `spark-shell theme check FILE` judges a theme file the way an install
+  does and changes nothing: no theme is saved and the look stays.
+- A theme file or a gallery picture is refused when its PNG does not
+  hold the pixels its header says, before anything draws it.
+
+## v0.218.2
+
+- The battery shown is the machine's own: a mouse's or a keyboard's
+  battery no longer stands in for it.
+- spark-shell update --dry-run refuses a clone with changes of its own,
+  as update does.
+- spark-shell off hands back the spark-shell link in ~/.local/bin.
+
+## v0.218.1
+
+- When another part of the screen takes the keyboard while the bar has
+  the keys, and does not give it back within a second, the bar lets the
+  keys go as Escape does. Before, the line under the item stayed with
+  no keyboard behind it.
+
 ## v0.218
 
 - Home has a text size of its own. Settings > home > size, or

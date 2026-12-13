@@ -8,6 +8,8 @@
                                         to extend it on a screen of another shape
   look.py picture FILE                  "png W H" or "jpeg W H": the kind and the size its header
                                         says, read before anything decodes it (the gallery's check)
+  look.py whole FILE                    nothing, when a PNG's pixels inflate to exactly what its header
+                                        says, counted and never kept; a JPEG is not read
   look.py shown FILE                    "KIND W H" for a whole PNG, JPEG, WebP or GIF a screen can show,
                                         metadata and all (a wallpaper of the person's own)
   look.py loop FILE                     "W H" for an MP4 of one H.264 video, every byte of it in the file
@@ -464,6 +466,53 @@ def jpeg_jfif(data, start, end):
     if data[start + 4:start + 9] != b"JFIF\0" or end - start < 18:
         return b""
     return b"\xff\xe0\x00\x10" + data[start + 4:start + 16] + b"\0\0"   # no small picture in it either
+
+
+ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))   # an interlaced PNG's seven passes: the first pixel's x and y, then the steps
+
+
+def png_bytes_said(header):
+    """-> the bytes a PNG's pixels inflate to, as its header says: a filter byte and the samples of each
+    row, of each of its seven passes when it is interlaced."""
+    width, height, depth, color, _, _, interlace = struct.unpack(">IIBBBBB", header)
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
+    if channels is None or depth not in (1, 2, 4, 8, 16) or interlace not in (0, 1):
+        raise ValueError("a PNG of a color type or depth no picture has")
+
+    def rows(w, h):
+        return h * (1 + (w * channels * depth + 7) // 8) if w > 0 and h > 0 else 0
+
+    if not interlace:
+        return rows(width, height)
+    return sum(rows((width - x + dx - 1) // dx, (height - y + dy - 1) // dy) for x, y, dx, dy in ADAM7)
+
+
+def inflated_sizes(inflate, buf):
+    """-> the size of each piece BUF inflates to, a MiB a piece at most and none kept."""
+    while True:
+        out = inflate.decompress(buf, 1 << 20)
+        yield len(out)
+        buf = inflate.unconsumed_tail
+        if not buf and len(out) < 1 << 20:   # a full piece with no input left: more may wait, so ask again
+            return
+
+
+def png_whole(data):
+    """ValueError unless a PNG's pixels inflate to exactly the bytes its header says: a small file that
+    would grow to gigabytes is refused, not drawn, and so is one cut short. Asked once its header's size
+    is within what a picture may have (gallery_picture_ok), so what is counted is bounded."""
+    said, got, inflate = png_bytes_said(data[16:29]), 0, zlib.decompressobj()
+    for kind, start, end in png_parts(data):
+        if kind != b"IDAT":
+            continue
+        for size in inflated_sizes(inflate, data[start + 8:end - 4]):
+            got += size
+            if got > said:
+                raise ValueError("a PNG that holds more than its header says")
+    if got != said or not inflate.eof:   # eof: its packed pixels end as they must, not in mid stream
+        raise ValueError("a PNG whose pixels are not the ones its header says")
+    if inflate.unused_data:   # bytes past the pixels' end, inside the picture's data: nothing a picture has
+        raise ValueError("a PNG with data after its pixels")
 
 
 def picture_size(path):
@@ -1074,13 +1123,17 @@ def main(argv):
             sys.stderr.write("%s\n" % e)
             return 1
         return 0
-    if argv[1] in ("picture", "shown", "loop", "reel"):
+    if argv[1] in ("picture", "whole", "shown", "loop", "reel"):
         if len(argv) != 3:
             sys.stderr.write("%s takes a file\n" % argv[1])
             return 1
         try:
             if argv[1] == "picture":
                 print("%s %d %d" % picture_size(argv[2]))
+            elif argv[1] == "whole":
+                data = read_file(argv[2])
+                if is_png(data):
+                    png_whole(data)
             elif argv[1] == "shown":
                 print("%s %d %d" % picture_shown(argv[2]))
             elif argv[1] == "loop":

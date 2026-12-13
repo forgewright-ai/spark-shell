@@ -84,6 +84,7 @@ import re
 import resource
 import shutil
 import signal
+import socket
 import struct
 import subprocess
 import sys
@@ -797,6 +798,88 @@ def bar_binary():
         if candidate.is_file():
             return candidate
     raise SystemExit("no spark-bar: build component/bar/ (cargo build --release) or name it in SPARK_SHELL_BAR")
+
+
+class KeyTaker:
+    """A client of its own that takes sway's keyboard for good: one transparent pixel on the overlay layer that asks
+    for the keyboard alone, above the bar's keyer. Nothing sent to sway does that: a focus or a workspace change
+    under an exclusive layer leaves and enters again within a few ms (sway 1.12, measured). Speaks the Wayland wire
+    protocol itself (registry, sync, wl_compositor, wl_shm, zwlr_layer_shell_v1), as the window proof's strip does."""
+
+    def __init__(self, env):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(5)
+        self.sock.connect(str(Path(env["XDG_RUNTIME_DIR"]) / env["WAYLAND_DISPLAY"]))
+        self.next, self.buf, self.globals, self.serial, self.layer = 2, b"", {}, None, None
+        self.req(1, 1, struct.pack("I", self.new()))   # wl_display.get_registry: object 2
+        self.sync()
+        self.compositor, self.shm, self.shell = (self.bind(name, version) for name, version in
+                                                 (("wl_compositor", 4), ("wl_shm", 1), ("zwlr_layer_shell_v1", 1)))
+        fd = os.memfd_create("taker")
+        os.ftruncate(fd, 4)
+        pool = self.new()
+        message = struct.pack("II", self.shm, (16 << 16) | 0) + struct.pack("Ii", pool, 4)   # wl_shm.create_pool, the fd beside
+        self.sock.sendmsg([message], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, struct.pack("i", fd))])
+        os.close(fd)
+        self.buffer = self.new()
+        self.req(pool, 0, struct.pack("IiiiiI", self.buffer, 0, 1, 1, 4, 0))   # create_buffer: 1x1, argb8888
+        self.sync()
+
+    def new(self):
+        self.next += 1
+        return self.next - 1
+
+    def req(self, obj, op, args=b""):
+        self.sock.sendall(struct.pack("II", obj, ((8 + len(args)) << 16) | op) + args)
+
+    def bind(self, name, version):
+        nid = self.new()
+        text = name.encode() + b"\0"
+        self.req(2, 0, struct.pack("II", self.globals[name], len(text)) + text + b"\0" * (-len(text) % 4) + struct.pack("II", version, nid))
+        return nid
+
+    def sync(self):
+        done = self.new()
+        self.req(1, 0, struct.pack("I", done))
+        while True:
+            while len(self.buf) < 8 or len(self.buf) < struct.unpack("II", self.buf[:8])[1] >> 16:
+                part = self.sock.recv(65536)
+                if not part:
+                    raise RuntimeError("the compositor closed the taker's connection")
+                self.buf += part
+            obj, head = struct.unpack("II", self.buf[:8])
+            size, op = head >> 16, head & 0xffff
+            data, self.buf = self.buf[8:size], self.buf[size:]
+            if obj == 1 and op == 0:
+                raise RuntimeError("Wayland error: %r" % data)
+            if obj == 2 and op == 0:   # wl_registry.global
+                n = struct.unpack("I", data[4:8])[0]
+                self.globals[data[8:8 + n - 1].decode()] = struct.unpack("I", data[:4])[0]
+            if obj == self.layer and op == 0:   # zwlr_layer_surface_v1.configure
+                self.serial = struct.unpack("I", data[:4])[0]
+            if obj == done:
+                return
+
+    def take(self):
+        self.surface = self.new()
+        self.req(self.compositor, 0, struct.pack("I", self.surface))   # create_surface
+        self.layer = self.new()
+        self.req(self.shell, 0, struct.pack("IIII", self.layer, self.surface, 0, 3) + struct.pack("I", 6) + b"taker\0\0\0")   # the overlay, sway's output
+        self.req(self.layer, 1, struct.pack("I", 1 | 4))   # anchor: top, left
+        self.req(self.layer, 0, struct.pack("II", 1, 1))
+        self.req(self.layer, 4, struct.pack("I", 1))   # the keyboard, this surface alone
+        self.req(self.surface, 6)   # commit: sway configures it
+        self.sync()
+        self.req(self.layer, 6, struct.pack("I", self.serial))   # ack_configure
+        self.req(self.surface, 1, struct.pack("Iii", self.buffer, 0, 0))   # attach the pixel
+        self.req(self.surface, 6)   # mapped: the keyboard is its
+        self.sync()
+
+    def let_go(self):
+        self.req(self.layer, 7)   # destroy
+        self.req(self.surface, 0)
+        self.sync()
+        self.sock.close()
 
 
 class Desk:
@@ -1876,6 +1959,41 @@ def identity(d):
     ok(said.returncode == 0 and d.conf("BAR_WORKSPACES") == "10", "spark-shell bar workspaces 10 puts the ten back", said.said)
 
 
+def keys_left(d):
+    """A keyboard that really leaves (#207): another surface takes it while the bar has the keys, and it does not
+    come back. The bar gives the keys back after a second, as Escape does, nothing acted on; a key typed after
+    that is the window's."""
+    heard = d.work / "heard"
+    window = subprocess.Popen([d.real_foot, "--title", "proof-heard", "sh", "-c", 'IFS= read -r l; printf %s "$l" > "$1"; sleep 900', "sh", str(heard)],
+                              env=d.env, cwd=str(d.work), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    d.children.append(window)
+    wait_for(lambda: d.node(window.pid), "a terminal that keeps the line typed into it")
+    n, changes = len(d.opened()), len(d.log())
+    d.keys_on()
+    d.until(lambda s: s.focused() == "menu" and s.keyboard and s.keyboard[1], "Super+%s, the keyboard on the bar" % d.keys_key)
+    taker = KeyTaker(d.env)
+    try:
+        taker.take()
+        at = time.monotonic()
+        d.until(lambda s: s.keyboard and not s.keyboard[1], "the keyboard off the bar once another surface took it", 3)
+        still = (d.state() or State("")).focused()   # the mark stays through the first moment: sway's own leave and enter is as short
+        gone = settle(lambda: (lambda s: s is not None and not s.focused())(d.state()), 4)
+        took = time.monotonic() - at
+    finally:
+        taker.let_go()
+    ok(still == "menu" and gone and 0.7 <= took <= 2.5 and len(d.opened()) == n and len(d.log()) == changes,
+       "keys: another surface takes the keyboard for good: the keys stay for the first moment, go back within the second after, and nothing was opened or changed",
+       (still, bool(gone), "%.2f s" % took, d.opened()[n:], (d.state() or State("")).brief()))
+    # the keyboard let go, a key is the window's: nothing of the bar holds it
+    wait_for(lambda: (d.sway_focus() or (None,) * 4)[3] == "proof-heard", "sway's keyboard on the terminal again")
+    d.key("k")
+    d.key("Return")
+    got = settle(lambda: heard.exists() and heard.read_text(), 5)
+    ok(got == "k" and not (d.state() or State("")).focused(), "keys: a key typed after that reaches the window, and the bar marks nothing", (got, (d.state() or State("")).brief()))
+    window.terminate()
+    settle(lambda: not d.node(window.pid), 5)
+
+
 def behavior(d):
     enter("behavior", "the pointer and the keys, through the real status loop and the stand-in sound tool")
     s = d.rest()
@@ -2280,6 +2398,7 @@ def behavior(d):
     d.key("Escape")
     s = d.until(lambda s: not s.focused(), "Escape to give the keyboard back")
     ok(d.focused_space() == 2 and len(d.opened()) == n, "keys: Escape gives the keyboard back and does nothing else", (d.focused_space(), d.opened()[n:]))
+    keys_left(d)
     # the pointer gives the keys back too: a button on a window
     d.away()
     x, y = d.space[0] // 4, H // 2
