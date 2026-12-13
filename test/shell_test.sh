@@ -1106,6 +1106,11 @@ _pw() { SPARK_LANG=$1 sh -c 'REPO=$2; for m in "$2"/src/*.sh; do . "$m"; done 2>
 _pwe=$(_pw en); _pws=$(_pw es)
 [ "$_pwe" = 'pad|%s window|%s windows|home' ] && case $_pws in 'pad|%s ventana|%s ventanas|'*) [ "${_pws##*|}" != home ] ;; *) false ;; esac \
     && ok "language: the pad's words handed over, English as they were and Spanish from the catalog (its two counts as formats, home its own word)" || bad "pad words" "$_pwe | $_pws"
+# a language chosen while the pad runs: the pad is started again, so it says its words in the new one (red on #261)
+_pwa=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; MODE=yes; TMP=$(mktemp -d); config_load 2>/dev/null; lang_init 2>/dev/null
+    winpad_again() { echo pad-again; }; bar_redraw() { :; }; lang_setting use es; lang_setting use en; rm -rf "$TMP"' sh "$REPO" 2>&1)
+[ "$(printf '%s\n' "$_pwa" | grep -c '^pad-again$')" = 2 ] && printf '%s\n' "$_pwa" | grep -qx 'language es' \
+    && ok "language: choosing one starts the pad again, so its words follow" || bad "language pad again" "$_pwa"
 mkdir -p "$H/.config/spark-shell"; printf 'LANG_UI=es\n' > "$H/.config/spark-shell/config"
 _lg=$(env -u SPARK_LANG -u LC_ALL -u LC_MESSAGES -u LANGUAGE LANG=C sh "$SH" panel notes --list 2>&1 | sed -n 1p)
 printf '%s' "$_lg" | grep -q 'a.*n no hay notas' && ok "language: LANG_UI=es in the config wins over the locale" || bad "language: config" "$_lg"
