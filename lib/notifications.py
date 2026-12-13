@@ -9,12 +9,13 @@ person did. LOOK is spark-shell's file of KEY=value lines: the drawer's colors, 
 disturb. With no DRAWER, or one that ended five times in a minute, nothing pops up: the list is kept all the same.
 It ends with the desktop it was started under: when its drawer ends and the compositor's socket is gone.
 
-Beside the standard interface it answers seven methods of its own (OWN), under a bus name of their own (OWN as well),
+Beside the standard interface it answers eight methods of its own (OWN), under a bus name of their own (OWN as well),
 for spark-shell alone: a call must be addressed to that name and come from a process that runs this tree's spark-shell,
 or its child (ours()); another is refused and changes nothing. Seen(au) and
 Dismiss(au), an id of 0 for every one; Restore(), the last one that left on the screen again; Reload(), LOOK read
 again; Open(), the stack takes the keys; Pause() and Resume(), around the idle screen: what would pop up waits,
-and shows after.
+and shows after; EndIfIdle(), an update's: with nothing on the screen it gives up both names and ends for newer code,
+and says yes.
 """
 import fcntl
 import html
@@ -30,6 +31,14 @@ NAME = "org.freedesktop.Notifications"
 PATH = "/org/freedesktop/Notifications"
 OWN = "ai.forgewright.SparkShell.Notifications"
 VERSION = "1"
+# the server's own code, as it started: spark-shell's update compares it with the file installed now, and asks an older
+# server to end when nothing is on the screen (EndIfIdle); a server from before this has none, and is left to the login
+try:
+    with open(os.path.realpath(__file__), "rb") as _f:
+        import hashlib
+        CODE = hashlib.sha256(_f.read()).hexdigest()
+except OSError:
+    CODE = ""
 KEPT = 10            # the history's length
 SHOWN_MOST = 50      # more than these on the screen at once: the oldest leaves
 TEXT_MOST = {"app": 64, "summary": 200, "body": 1000, "category": 64, "label": 40}
@@ -321,6 +330,7 @@ def serve(state_path, look_path, drawer_cmd):
             self.buf = b""
             self.deaths = []
             self.paused = False
+            self.handed = False   # ended for a newer server (EndIfIdle): it writes nothing more
             self.look = {}
             self.reload()
             self.start()
@@ -463,8 +473,12 @@ def serve(state_path, look_path, drawer_cmd):
                 self.NotificationClosed(nid, reason)
 
         def write(self):
+            if self.handed:   # it ended for a newer server: the file is that one's now
+                return
             try:
-                write_state(state_path, self.book.state(os.getpid(), self.draws(), self.paused))
+                state = self.book.state(os.getpid(), self.draws(), self.paused)
+                state["code"] = CODE
+                write_state(state_path, state)
             except OSError as e:
                 print("notifications: %s: %s" % (state_path, e), file=sys.stderr)
 
@@ -561,6 +575,29 @@ def serve(state_path, look_path, drawer_cmd):
             self.tell({"look": self.look})
             self.write()
 
+        @dbus.service.method(OWN, in_signature="", out_signature="b", sender_keyword="sender", message_keyword="msg")
+        def EndIfIdle(self, sender=None, msg=None):
+            """An update brought newer code: with nothing on the screen this server ends for it, and says yes; with a
+            card on the screen it stays, and says no. Checked and done in this one call, as the loop runs one call at
+            a time: no notice comes between the look and the end. Both names go first, so a Notify sent after this
+            waits for the next server (the bus starts it, or spark-shell's update does) and is never lost here."""
+            self.ours_only(msg, sender)
+            if self.book.shown:
+                return False
+            # the file as the next server goes on from it: no server, the newest id kept
+            try:
+                write_state(state_path, Book(self.book.last).state(None, None, False))
+            except OSError:
+                pass
+            self.handed = True
+            for held in (NAME, OWN):
+                try:
+                    bus.release_name(held)
+                except dbus.exceptions.DBusException:
+                    pass
+            GLib.idle_add(lambda: loop.quit() or False)
+            return True
+
         @dbus.service.method(OWN, in_signature="", out_signature="", sender_keyword="sender", message_keyword="msg")
         def Open(self, sender=None, msg=None):
             self.ours_only(msg, sender)
@@ -635,7 +672,8 @@ def serve(state_path, look_path, drawer_cmd):
             except (OSError, subprocess.TimeoutExpired):
                 pass
         try:   # no server and nothing held: the file stays for the newest id, which the next server goes on from
-            write_state(state_path, Book(server.book.last).state(None, None, False))
+            if not server.handed:   # one that ended for a newer server wrote it already: the newer one's is not touched
+                write_state(state_path, Book(server.book.last).state(None, None, False))
         except OSError:
             pass
     return 0

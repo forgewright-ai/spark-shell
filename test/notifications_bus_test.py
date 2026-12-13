@@ -6,6 +6,7 @@ Linux, with dbus-daemon and the distro's dbus-python; CI's desktop rows run it (
 fails there, and is skipped elsewhere)."""
 import json
 import os
+import pwd
 from pathlib import Path
 import shutil
 import signal
@@ -24,6 +25,29 @@ SHOWN_MOST = 50
 # the drawer: what it is told goes to a file; what the person did comes through a pipe of the test's, opened both ways so
 # it never ends between two writes, and passed on at once (a tail -f polls each second in a container, where inotify is
 # not). 3: a command run apart reads /dev/null for its own 0
+BUS_CONF = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig><type>session</type><listen>unix:path=%s</listen><auth>EXTERNAL</auth>
+<policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy>
+</busconfig>
+"""
+# the real home's folders a server or a step of spark-shell's writes in: a test that touches one fails, loudly
+REAL_HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
+WATCHED = [REAL_HOME / ".local/state/spark-shell", REAL_HOME / ".config/spark-shell", REAL_HOME / ".local/share/dbus-1"]
+
+
+def real_home_marks():
+    """Every file under the watched folders of the real home, with its time: what a test must leave as it was."""
+    marks = {}
+    for top in WATCHED:
+        for f in top.rglob("*") if top.is_dir() else ():
+            try:
+                marks[str(f)] = f.stat().st_mtime_ns
+            except OSError:
+                pass
+    return marks
+
+
 DRAWER = 'exec 3<&0; cat <&3 >> "$1" & exec cat 0<> "$2"'
 
 try:
@@ -42,9 +66,16 @@ if MISSING and os.environ.get("SPARK_SHELL_FENCE") == "ci":
 @skipIf(MISSING, MISSING or "")
 class Signals(unittest.TestCase):
     def setUp(self):
+        # never with your home: whatever this starts resolves its files from HOME (the box, 2026-12-13)
+        self.assertNotEqual(Path(os.environ.get("HOME", "")).resolve(), REAL_HOME.resolve(),
+                            "run with a scratch HOME: this test starts servers that write under it")
+        self.home_before = real_home_marks()
         self.dir = Path(tempfile.mkdtemp(prefix="notify-bus."))
-        self.daemon = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1",
-                                        "--address=unix:path=%s" % (self.dir / "bus")], stdout=subprocess.PIPE, text=True)
+        # a bus of its own that starts nothing: the session's config reads your service files, and a call to a free name
+        # started your installed server, with your home (seen on the box, #a5-notify-restart)
+        (self.dir / "bus.conf").write_text(BUS_CONF % (self.dir / "bus"))
+        self.daemon = subprocess.Popen(["dbus-daemon", "--config-file=%s" % (self.dir / "bus.conf"), "--nofork", "--print-address=1"],
+                                       stdout=subprocess.PIPE, text=True)
         self.address = self.daemon.stdout.readline().strip()
         self.shows, self.events = self.dir / "shows", self.dir / "events"
         os.mkfifo(self.events)
@@ -61,6 +92,9 @@ class Signals(unittest.TestCase):
         self.daemon.kill()
         self.daemon.wait()
         shutil.rmtree(self.dir, ignore_errors=True)
+        after = real_home_marks()
+        touched = sorted(f for f in set(after) | set(self.home_before) if after.get(f) != self.home_before.get(f))
+        self.assertEqual(touched, [], "the test touched the real home")
 
     def start(self, drawer=True):
         env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "SWAYSOCK", "DISPLAY")}
@@ -243,6 +277,37 @@ class Signals(unittest.TestCase):
         self.assertEqual(self.closes(nid), [])
         self.own("Dismiss", [nid])
         self.until(lambda: nid not in [n["id"] for n in json.loads((self.dir / "state").read_text())["shown"]], "the own step's dismiss")
+
+    def test_end_if_idle_with_nothing_shown_ends_and_a_notify_after_it_is_never_lost(self):
+        """An update's restart: nothing on the screen, so it says yes, gives up both names in that one call and ends,
+        its file the next server's to go on from. A Notify sent after it, with no server yet, gets an error back, never
+        silence; a new server takes it, and goes on from the newest id."""
+        nid = self.notify(self.b, "gone soon")
+        self.own("Dismiss", [nid])
+        self.until(lambda: not json.loads((self.dir / "state").read_text())["shown"], "nothing on the screen")
+        self.assertTrue(self.own("EndIfIdle"))
+        self.until(lambda: self.server.poll() is not None, "the old server ended")
+        watch = self.connect()
+        self.assertFalse(watch.name_has_owner(NAME) or watch.name_has_owner(OWN), "both names given up")
+        state = json.loads((self.dir / "state").read_text())
+        self.assertEqual((state["pid"], state["last"]), (None, nid), "no server named, the newest id kept")
+        with self.assertRaises(dbus.exceptions.DBusException):   # no server, no service file on this bus: an error, not silence
+            self.notify(self.b, "in between", drawn=False)
+        self.start()
+        self.assertGreater(self.notify(self.b, "to the new one"), nid, "the next server goes on from the newest id")
+
+    def test_end_if_idle_with_a_card_on_the_screen_says_no_and_stays(self):
+        self.notify(self.b, "still here")
+        self.assertFalse(self.own("EndIfIdle"))
+        self.pump()
+        self.assertIsNone(self.server.poll(), "it runs")
+        self.assertTrue(self.connect().name_has_owner(OWN))
+        self.assertEqual([n["summary"] for n in json.loads((self.dir / "state").read_text())["shown"]], ["still here"])
+
+    def test_the_state_names_the_code_the_server_runs(self):
+        import hashlib
+        code = hashlib.sha256((REPO / "lib" / "notifications.py").read_bytes()).hexdigest()
+        self.assertEqual(json.loads((self.dir / "state").read_text()).get("code"), code)
 
     def test_another_senders_word_on_an_id_is_nothing(self):
         mine = self.notify(self.a, "mine", ["reply", "Reply"])

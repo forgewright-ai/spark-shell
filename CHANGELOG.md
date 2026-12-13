@@ -2,6 +2,9 @@
 
 ## vnext
 
+- An update now restarts an older notifications server when nothing
+  is on the screen; with notices showing, or a server from before
+  this change, the update says the next login restarts it.
 - The notifications' own steps reach a server started before an
   update, until the next login restarts it; a step that reaches no
   server says so.
