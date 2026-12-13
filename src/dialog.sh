@@ -108,12 +108,12 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     fi
     _by=$(tag_verify "$_to" 2>&1 | sed -n 's/.*signature for \([^ ]*\) with.*/\1/p' | sed -n 1p)
     _note="${_skipped:+ (skipped, not a signed release:$_skipped)}${_apart:+ (skipped, not ahead of this clone:$_apart)}${_fenced:+ (skipped, a patch that changes what only a release may:$_fenced)}"
+    [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || refuse "the clone has changes of its own (git -C $REPO status) -- nothing moved"   # the dry run too: it says what the run would do
     if [ "$MODE" = dry ]; then
         echo "spark-shell update: would move $_here -> $_to, signed by ${_by:-a key in allowed-signers}$_note"
         ! seat_on || echo "spark-shell update: then spark-shell on --yes, from $_to"
         return 0
     fi
-    [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || refuse "the clone has changes of its own (git -C $REPO status) -- nothing moved"
     git -C "$REPO" -c advice.detachedHead=false checkout -q --detach "refs/tags/$_to" 2>/dev/null || refuse "$(tl 'could not move the clone to %s' "$_to")"
     echo "$(tl 'spark-shell update: %s, signed by %s (was %s)%s' "$_to" "${_by:-a key in allowed-signers}" "$_here" "$_note")"
     seat_on || return 0
@@ -140,7 +140,8 @@ dialog_install() {   # the dialog's row of on: in place as pinned, or fetched fo
     _df=$TMP/spark-dialog
     curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_df" "$DIALOG_URL/$_rt/spark-dialog-$_dt" 2>/dev/null || { rm -f "$_df"; row todo dialog "could not fetch spark-dialog for $_rt -- spark-shell on again"; return 0; }
     [ "$(sha256_of "$_df")" = "$_dw" ] || { rm -f "$_df"; row todo dialog "the spark-dialog fetched for $_rt is not the one the tree pins: not installed"; return 0; }
-    mkdir -p "$(dirname "$DIALOG_BIN")" && cp "$_df" "$DIALOG_BIN.new" && chmod 755 "$DIALOG_BIN.new" && mv "$DIALOG_BIN.new" "$DIALOG_BIN"
+    mkdir -p "$(dirname "$DIALOG_BIN")" && cp "$_df" "$DIALOG_BIN.new" && chmod 755 "$DIALOG_BIN.new" && mv "$DIALOG_BIN.new" "$DIALOG_BIN" \
+        || { rm -f "$DIALOG_BIN.new"; row todo dialog "could not write $DIALOG_BIN -- spark-shell on again"; acting=0; return 0; }
     row ok dialog "installed for $_rt ($DIALOG_BIN), sha256 checked"
 }
 home_stale() {   # on desktop, after the dialog's row: a home put away (in the scratchpad) whose process runs a build an
@@ -183,7 +184,8 @@ wallpaper_install() {   # the wallpaper loop's row of on desktop: in place as pi
     _plf=$TMP/spark-wallpaper
     curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_plf" "$DIALOG_URL/$_plr/spark-wallpaper-$_plt" 2>/dev/null || { rm -f "$_plf"; row todo motion "could not fetch spark-wallpaper for $_plr -- spark-shell on desktop again"; return 0; }
     [ "$(sha256_of "$_plf")" = "$_plw" ] || { rm -f "$_plf"; row todo motion "the spark-wallpaper fetched for $_plr is not the one the tree pins: not installed"; return 0; }
-    mkdir -p "$(dirname "$WALLPAPER_BIN")" && cp "$_plf" "$WALLPAPER_BIN.new" && chmod 755 "$WALLPAPER_BIN.new" && mv "$WALLPAPER_BIN.new" "$WALLPAPER_BIN"
+    mkdir -p "$(dirname "$WALLPAPER_BIN")" && cp "$_plf" "$WALLPAPER_BIN.new" && chmod 755 "$WALLPAPER_BIN.new" && mv "$WALLPAPER_BIN.new" "$WALLPAPER_BIN" \
+        || { rm -f "$WALLPAPER_BIN.new"; row todo motion "could not write $WALLPAPER_BIN -- spark-shell on again"; acting=0; return 0; }
     row ok motion "spark-wallpaper installed for $_plr ($WALLPAPER_BIN), sha256 checked"
 }
 # The look for a home that is open: the dialog reads the file when it changes and wears it, whoever changed the theme
