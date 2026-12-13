@@ -12,6 +12,7 @@ while a hold stands takes its helper with it: the timer fires, so a hold never o
 
 No real lock is started here and no account's password is asked: the timer's command writes a file."""
 
+import json
 import os
 from pathlib import Path
 import shutil
@@ -42,6 +43,16 @@ def ok(cond, what, detail=""):
     print("  %s %s%s" % ("ok  " if cond else "FAIL", what, "" if cond else "   " + repr(detail)), flush=True)
     if not cond:
         failed += 1
+
+
+def helper_of(proc, service):
+    """PROC is the hold's helper: the dialog in its hold mode, a child of SERVICE"""
+    try:
+        words = (proc / "cmdline").read_bytes().split(b"\0")
+        parent = int((proc / "stat").read_text().rsplit(") ", 1)[1].split()[1])
+    except (OSError, IndexError, ValueError):
+        return False
+    return parent == service and len(words) > 1 and words[0].endswith(b"spark-dialog") and words[1] == b"hold"
 
 
 def main():
@@ -141,12 +152,33 @@ def main():
         ok(fired.exists() and float(fired.read_text()) - gone >= TIMER - 0.5, "a caller that leaves the bus without a word lets go: the timer fires")
         end(w)
 
+        # the helper dies while a hold stands: the service starts it again, and desktop hold and check's row say so
+        c = caller()
+        d.until(lambda: "held by" in said(), "the hold whose helper dies", 10)
+        service = int(json.loads(state.read_text())["pid"])
+        helpers = [int(p.name) for p in Path("/proc").glob("[0-9]*") if helper_of(p, service)]
+        for helper in helpers:
+            os.kill(helper, signal.SIGKILL)
+        try:
+            d.until(lambda: "started again" in said(), "the helper's end to be said", 15)
+        except desk.NotRun:
+            pass
+        row = [line for line in d.shell("check", seconds=120).stdout.splitlines() if line.split()[1:2] == ["hold"]]
+        ok(len(helpers) == 1 and "its helper ended and was started again, 1 times" in said() and len(row) == 1 and row[0].startswith("warn") and "started again" in row[0],
+           "the helper killed while a hold stands: started again, and desktop hold and check's row (a warn) say it ended", (helpers, said(), row))
+        w, _ = watcher()
+        time.sleep(TIMER + 2)
+        ok(not fired.exists(), "and the hold stands again under the new helper: the timer does not fire")
+        end(w)
+        end(c)
+        d.until(lambda: said() == "nothing holds the screen", "that caller's hold to go", 10)
+
         c = caller()
         d.until(lambda: "held by" in said(), "the third hold", 10)
         w, _ = watcher()
         time.sleep(TIMER + 2)
         held = not fired.exists()
-        pid = int(__import__("json").loads(state.read_text())["pid"])
+        pid = int(json.loads(state.read_text())["pid"])
         os.kill(pid, signal.SIGKILL)   # the service gone with no time to tidy
         killed = time.time()
         try:

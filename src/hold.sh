@@ -8,7 +8,7 @@
 HOLD_PY=$REPO/lib/screen_hold.py
 hold_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-hold.$1"; }   # hold_file state|log -> the service's file of that kind, in the runtime folder
 hold_can() {   # what the service takes: a session bus, the dialog for its helper, python3 with the distribution's D-Bus bindings
-    [ "$OS" != Darwin ] && notify_bus && [ -x "$DIALOG_BIN" ] && command -v python3 >/dev/null 2>&1 && python3 -I -c 'import dbus, dbus.service, gi' >/dev/null 2>&1
+    [ "$OS" != Darwin ] && notify_bus && [ -x "$DIALOG_BIN" ] && command -v python3 >/dev/null 2>&1 && python3 -I -c 'import dbus.service, dbus.mainloop.glib; from gi.repository import GLib' >/dev/null 2>&1
 }
 hold_pid() {   # -> the running service's pid, from its state file; false when none runs, or the pid is another program now
     _hpf=$(hold_file state); [ -s "$_hpf" ] || return 1
@@ -52,12 +52,16 @@ hold_apply() {   # on desktop's hold row: the service is up in a session that ru
     wm_exec "$REPO/spark-shell desktop hold start" >/dev/null 2>&1 || return 0
     ok hold "a program that plays a video can hold the idle screen and the lock now"
 }
+hold_why() {   # -> the log's last line in plain signs, in brackets: why the helper ended, in its own words; nothing where it left none
+    _hyl=$(tail -n 1 "$(hold_file log)" 2>/dev/null | tr -cd 'A-Za-z0-9 ._:/-' | cut -c1-120)
+    [ -z "$_hyl" ] || printf ' (%s)' "$_hyl"
+}
 hold_helper() {   # -> what is wrong with the helper while a hold stands, or nothing
     _hhs=$(jq -r 'select((.holds | length) > 0) | "\(.helper) \(.ended)"' "$(hold_file state)" 2>/dev/null) || return 0
     case $_hhs in
-        'down '*) echo "$(tl 'its helper is not running, so the idle screen and the lock come up as usual')" ;;
+        'down '*) echo "$(tl 'its helper is not running, so the idle screen and the lock come up as usual')$(hold_why)" ;;
         'up 0'|'') ;;
-        up\ *) echo "$(tl 'its helper ended and was started again, %s times' "${_hhs#up }")" ;;
+        up\ *) echo "$(tl 'its helper ended and was started again, %s times' "${_hhs#up }")$(hold_why)" ;;
     esac
 }
 hold_said() {   # -> who holds the screen and since when, a line a program (its name from its own process, never its word), or that nothing does

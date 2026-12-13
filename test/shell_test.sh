@@ -13634,6 +13634,9 @@ else
         printf '{"pid": %s, "holds": [{"program": "firefox", "since": %s}], "helper": "up", "ended": 0}\n' "$$" "$_hs" > "$_hr/spark-shell-hold.state"
         _h4=$(hsaid)
         kill "$_hp" 2>/dev/null || :; wait "$_hp" 2>/dev/null || :
+        # the bus asks for the service where no sway runs: refused, and nothing is started or written
+        _hb=$(tmpd); chmod 700 "$_hb"; _hbs=0; env -u SWAYSOCK -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$_hb" sh "$SH" desktop hold start --bus >/dev/null 2>&1 || _hbs=$?
+        [ "$_hbs" = 1 ] && [ -z "$(ls -A "$_hb")" ] && ok "desktop hold start --bus outside sway: refused with status 1, no service started and no file written" || bad "hold start outside sway" "status $_hbs, $(ls -A "$_hb")"
         [ "$_h0" = 'nothing holds the screen' ] && [ "$_h1" = "the screen is held by firefox since 14:02
 the screen is held by m?pv since 14:03" ] && [ "$_h2" = "the screen is held by firefox since 14:02
 its helper is not running, so the idle screen and the lock come up as usual" ] && [ "$_h3" = 'nothing holds the screen' ] && [ "$_h4" = 'nothing holds the screen' ] \

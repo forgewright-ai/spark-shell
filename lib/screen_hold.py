@@ -8,7 +8,8 @@ program decides nothing about idle itself. If it ends, the helper's input closes
 a hold never outlives what keeps it.
 
 A hold ends at UnInhibit by the connection that took it, when that connection leaves the bus, or after MOST_SECONDS,
-whichever comes first; a connection holds MOST_EACH at most. Who holds is the caller's own program, read from its
+whichever comes first. The limit is counted on the clock since boot: setting the time back does not stretch a hold, and
+the hours a machine sleeps count, so a hold never waits out a night asleep; a connection holds MOST_EACH at most. Who holds is the caller's own program, read from its
 process, never the name it sends. The reason a caller sends is read and dropped: it is kept nowhere.
 
 STATE is written whole at each change, for `spark-shell desktop hold` and check to read: who holds and since when,
@@ -27,23 +28,31 @@ MOST_SECONDS = 12 * 3600
 MOST_EACH = 16
 
 
+def since_boot():
+    """-> seconds since the machine started, the time asleep counted: a clock nobody can set (where the system has none
+    that counts sleep, the one that only runs awake)"""
+    return time.clock_gettime(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC))
+
+
 class TooMany(Exception):
     """A connection that holds MOST_EACH already."""
 
 
 class Holds:
-    """The holds that stand: each by its cookie, with the connection that took it, its program and its start."""
+    """The holds that stand: each by its cookie, with the connection that took it, its program, when it began by the
+    clock since boot (the limit's) and by the wall's clock (what a person is told)."""
 
     def __init__(self):
         self.by_cookie = {}
 
-    def take(self, owner, program, now):
+    def take(self, owner, program, now, wall=None):
+        """NOW: by the clock since boot. WALL: the time of day it began, for the person; NOW where none is given"""
         if sum(1 for held in self.by_cookie.values() if held["owner"] == owner) >= MOST_EACH:
             raise TooMany()
         cookie = 0
         while cookie == 0 or cookie in self.by_cookie:
             cookie = secrets.randbits(32)
-        self.by_cookie[cookie] = {"owner": owner, "program": program, "since": now}
+        self.by_cookie[cookie] = {"owner": owner, "program": program, "born": now, "since": now if wall is None else wall}
         return cookie
 
     def let_go(self, owner, cookie):
@@ -61,9 +70,9 @@ class Holds:
             del self.by_cookie[cookie]
         return len(mine)
 
-    def expire(self, now):
+    def expire(self, now):   # NOW by the clock since boot
         """-> how many holds reached MOST_SECONDS and went"""
-        old = [cookie for cookie, held in self.by_cookie.items() if now - held["since"] >= MOST_SECONDS]
+        old = [cookie for cookie, held in self.by_cookie.items() if now - held["born"] >= MOST_SECONDS]
         for cookie in old:
             del self.by_cookie[cookie]
         return len(old)
@@ -107,7 +116,7 @@ class Helper:
             self.ended += 1
             self.running = None
         try:
-            self.running = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.running = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)   # its last words go where this service's do: the log check reads
         except OSError:
             self.ended += 1
             return False
@@ -169,7 +178,7 @@ def serve(state_path, helper_command):
             except dbus.exceptions.DBusException:
                 program = "a program"
             try:
-                cookie = holds.take(str(sender), program, time.time())
+                cookie = holds.take(str(sender), program, since_boot(), time.time())
             except TooMany:
                 raise dbus.exceptions.DBusException("this connection holds %d already" % MOST_EACH, name=NAME + ".Error.TooMany")
             changed()
@@ -187,7 +196,7 @@ def serve(state_path, helper_command):
             changed()
 
     def tick():
-        expired = holds.expire(time.time())
+        expired = holds.expire(since_boot())
         if expired or (holds.by_cookie and not helper.up()):
             changed()
         return True

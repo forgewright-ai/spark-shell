@@ -18,6 +18,7 @@ use std::os::fd::{AsFd, FromRawFd, OwnedFd};
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::wl_buffer::WlBuffer;
 use wayland_client::protocol::wl_compositor::WlCompositor;
+use wayland_client::protocol::wl_region::WlRegion;
 use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_client::protocol::wl_shm::{self, WlShm};
 use wayland_client::protocol::wl_shm_pool::WlShmPool;
@@ -52,6 +53,7 @@ impl Dispatch<WlRegistry, GlobalListContents> for Hold {
 }
 
 delegate_noop!(Hold: WlCompositor);
+delegate_noop!(Hold: WlRegion);
 delegate_noop!(Hold: ignore WlSurface);
 delegate_noop!(Hold: ignore WlShm);
 delegate_noop!(Hold: WlShmPool);
@@ -140,6 +142,10 @@ pub fn main() -> ! {
     let surface = compositor.create_surface(&qh, ());
     let layer = shell.get_layer_surface(&surface, None, Layer::Background, "spark-shell-hold".to_string(), &qh, ());
     layer.set_size(1, 1);
+    // no input: an empty region, so a click or a touch on that pixel goes to what is under it
+    let nothing = compositor.create_region(&qh, ());
+    surface.set_input_region(Some(&nothing));
+    nothing.destroy();
     surface.commit();
     let mut state = Hold {
         surface,

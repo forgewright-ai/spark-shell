@@ -65,6 +65,15 @@ class HoldsStand(unittest.TestCase):
         self.assertEqual(holds.expire(1000 + screen_hold.MOST_SECONDS), 1)
         self.assertEqual(list(holds.by_cookie), [young])
 
+    def test_the_limit_is_counted_since_boot_and_the_time_told_is_the_walls(self):
+        holds = screen_hold.Holds()
+        holds.take(":1.5", "firefox", 500, wall=1_800_000_000)
+        self.assertEqual(holds.said(), [{"program": "firefox", "since": 1_800_000_000}])
+        self.assertEqual(holds.expire(500 + screen_hold.MOST_SECONDS - 1), 0, "the wall's clock was taken for the limit")
+        self.assertEqual(holds.expire(500 + screen_hold.MOST_SECONDS), 1)
+        first, second = screen_hold.since_boot(), screen_hold.since_boot()
+        self.assertGreaterEqual(second, first)
+
     def test_who_holds_is_one_line_a_program_the_oldest_first(self):
         holds = screen_hold.Holds()
         holds.take(":1.5", "firefox", 300)
