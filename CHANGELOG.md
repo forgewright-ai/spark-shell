@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.219.2
 
 - The notifications' own interface answers under its own name,
   ai.forgewright.SparkShell.Notifications, and checks its callers.
