@@ -1323,7 +1323,7 @@ fn view_named(providers: &[Provider], name: &str) -> Option<View> {
 
 /// The steps that make a new thing in a place (a note, a reminder): the row that offers one wears the New key, which
 /// does it there (v0.169), as F7 makes a folder among files.
-const NEW_STEPS: [&str; 2] = ["notes_new", "reminders_add"];
+const NEW_STEPS: [&str; 3] = ["notes_new", "reminders_add", "timer_start"];
 
 /// The step that opens the page of a bar module's own settings (#a5-bar-module-row): the dialog goes there itself,
 /// so Esc comes back to the module's row. Its "page" argument names the page, from the bar's table.
@@ -4817,6 +4817,36 @@ impl App {
         }
     }
 
+    /// "timer LENGTH WORDS" typed over the calendar and Enter: the clock section's new timer runs with the words after
+    /// "timer" as its length and words (#a5-timer). Anything else typed there is left to the calendar as before.
+    fn calendar_timer(&mut self) -> bool {
+        if self.mode != Mode::Normal || !self.is_calendar() {
+            return false;
+        }
+        let typed = self.query().trim().to_string();
+        let Some(rest) = typed.strip_prefix("timer ").map(str::trim).filter(|r| !r.is_empty()) else {
+            return false;
+        };
+        let Some(p) = self.providers.iter().position(|q| q.label == "clock") else {
+            return false;
+        };
+        let Some(row) = self.providers[p]
+            .rows
+            .rows
+            .iter()
+            .find(|r| r.tool.as_ref().is_some_and(|t| t.name == "timer_start"))
+            .cloned()
+        else {
+            return false;
+        };
+        let Some(mut call) = row.tool.clone() else { return false };
+        call.ask.clear();
+        call.arguments.insert("length".to_string(), Value::String(rest.to_string()));
+        self.set_input(String::new());
+        self.pick_step(p, call, &row.text);
+        true
+    }
+
     /// The keys that act on the lit row, or the folder on screen: each one says why where it cannot.
     fn row_key(&mut self, key: HintKey) {
         if self.key_held() {
@@ -5814,6 +5844,10 @@ impl App {
     }
 
     fn enter_now(&mut self) {
+        // "timer 10m" typed over the calendar: the new timer's step takes the length and the words after it (#a5-timer)
+        if self.calendar_timer() {
+            return;
+        }
         // the preview's Enter, nothing typed: the file opens in its app, as Files opens it
         if self.preview_key() {
             let Some(pv) = &self.preview else { return };
