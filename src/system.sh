@@ -67,7 +67,7 @@ system_mem_kb() { awk -v k="$1" '$1 == k ":" { print $2; exit }' "$BAR_PROC/memi
 system_vram_kb() {   # -> the graphics' own memory in kB, the largest a card says (amdgpu's mem_info_vram_total); nothing under 1 GB
     _tvk=0
     for _tvf in "$BAR_SYS"/class/drm/card[0-9]*/device/mem_info_vram_total; do
-        [ -r "$_tvf" ] || continue; read -r _tvb < "$_tvf" 2>/dev/null || continue
+        [ -r "$_tvf" ] || continue; read -r _tvb 2>/dev/null < "$_tvf" || continue
         case $_tvb in ''|*[!0-9]*) continue ;; esac
         _tvb=$((_tvb / 1024)); [ "$_tvb" -le "$_tvk" ] || _tvk=$_tvb
     done
