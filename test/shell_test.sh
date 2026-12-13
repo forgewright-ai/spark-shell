@@ -3824,16 +3824,29 @@ case " $nargs " in *" lock --font DejaVu Sans Mono 12 --ground 000000 --vault $R
     && ok "desktop lock: spark-dialog's own lock where its PAM service is, the palette handed over, the wallpaper its picture, swaylock never asked" || bad "native lock" "rc=$rc $n1 $(cat "$HOME/dialog.env" 2>&1)"
 nlock 1
 [ "$rc" = 1 ] && [ ! -e "$HOME/swaylock.args" ] && ok "desktop lock: a native lock the compositor refused, and no lock up: not locked, said so" || bad "native lock refused" "rc=$rc"
-# a picture the native lock cannot read (a JPEG; it reads a PNG alone) reaches it as a PNG still, made once: no black lock
+# a picture the native lock cannot read (a JPEG; it reads a PNG alone) reaches it as a PNG still. The lock never makes
+# the still itself: a conversion that takes its time (two seconds here) would hold a lock that a sleep does not wait for
 mkdir -p "$H/nrs"; printf '\377\330\377\340 a JPEG' > "$H/nwall.jpg"
-printf '#!/bin/sh\necho "$*" >> "$HOME/rsvg.calls"\nwhile [ $# -gt 0 ]; do [ "$1" != -o ] || o=$2; shift; done\nprintf "\\211PNG\\015\\012\\032\\012" > "$o"\n' > "$H/nrs/rsvg-convert"; chmod +x "$H/nrs/rsvg-convert"
+printf '#!/bin/sh\necho "$*" >> "$HOME/rsvg.calls"\nwhile [ $# -gt 0 ]; do [ "$1" != -o ] || o=$2; shift; done\nsleep 2\nprintf "\\211PNG\\015\\012\\032\\012" > "$o"\n' > "$H/nrs/rsvg-convert"; chmod +x "$H/nrs/rsvg-convert"
 printf 'DESKTOP=sway\nWALLPAPER=%s\n' "$H/nwall.jpg" > "$HOME/.config/spark-shell/config"; rm -f "$HOME/rsvg.calls"
-_np=$PATH; PATH="$H/nrs:$PATH"; nlock 0; _nj1=$nargs; nlock 0; _nj2=$nargs; PATH=$_np
+nstill() { ls "$XDG_STATE_HOME"/spark-shell/wallpapers/lock/*-3840x2160.png 2>/dev/null | sed -n 1p; }   # the lock's still of the wallpaper, once it is made
+nstill_wait() { _nsw=0; while [ "$_nsw" -lt 150 ] && [ -z "$(nstill)" ]; do sleep 0.1; _nsw=$((_nsw + 1)); done; }
+_np=$PATH; PATH="$H/nrs:$PATH"; nlock 0; _nj0=$nargs; _nj0s=$(nstill); _nj0rc=$rc
+nstill_wait; nlock 0; _nj1=$nargs; nlock 0; _nj2=$nargs
+[ "$_nj0rc" = 0 ] && [ -n "$_nj0" ] && case " $_nj0 " in *' --picture '*) false ;; *) true ;; esac && [ -z "$_nj0s" ] \
+    && ok "desktop lock: a JPEG wallpaper with no still made yet: the lock is up at once on the bare ground, and never waits for the conversion" || bad "native lock jpeg, no still" "rc=$_nj0rc $_nj0 | $_nj0s"
 _njp=$(printf '%s\n' "$_nj1" | sed -n 's/.* --picture \([^ ]*\).*/\1/p')
-[ "$rc" = 0 ] && case $_njp in */wallpapers/lock/*-3840x2160.png) true ;; *) false ;; esac && [ "$(od -An -tx1 -N4 < "$_njp" | tr -d ' \n')" = 89504e47 ] \
-    && [ "$_nj2" = "$_nj1" ] && [ "$(grep -c . "$HOME/rsvg.calls")" = 1 ] \
-    && ok "desktop lock: a JPEG wallpaper reaches the native lock as a PNG still of the screen's size, made once and kept" || bad "native lock jpeg" "$_nj1 | $_nj2 | $(cat "$HOME/rsvg.calls" 2>&1)"
-printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$HOME/rsvg.calls"
+[ "$rc" = 0 ] && [ -n "$_njp" ] && [ "$_njp" = "$(nstill)" ] && [ "$(od -An -tx1 -N4 < "$_njp" | tr -d ' \n')" = 89504e47 ] \
+    && [ "$_nj2" = "$_nj1" ] && [ "$(grep -c . "$HOME/rsvg.calls")" = 1 ] && [ -z "$(find "$XDG_STATE_HOME/spark-shell/wallpapers/lock" -type f ! -name '*.png')" ] \
+    && ok "desktop lock: the still is made apart, once, whole: the next lock shows the JPEG as a PNG still of the screen's size, and it is kept" || bad "native lock jpeg" "$_nj1 | $_nj2 | $(cat "$HOME/rsvg.calls" 2>&1) | $(ls "$XDG_STATE_HOME"/spark-shell/wallpapers/lock 2>&1)"
+# a change of wallpaper inside the desktop makes the new picture's still ahead, so the first lock after it has its picture
+printf '\377\330\377\340 another JPEG' > "$H/nwall2.jpg"; rm -rf "$XDG_STATE_HOME/spark-shell/wallpapers/lock" "$HOME/rsvg.calls"
+_nwo=$(SWAYSOCK=$H/no-sway SPARK_SHELL_ROOT=$H/nroot XDG_RUNTIME_DIR=$H/run WAYLAND_DISPLAY=wayland-1 PATH="$H/lx:$PATH" sh "$SH" theme wallpaper "$H/nwall2.jpg" 2>&1) || :
+nstill_wait; nlock 0
+case " $nargs " in *" --picture $(nstill) "*) [ -n "$(nstill)" ] ;; *) false ;; esac \
+    && ok "theme wallpaper inside the desktop: the lock's still of the new picture is made ahead, and the first lock after it shows it" || bad "lock still at a wallpaper change" "$_nwo | $nargs | $(nstill)"
+PATH=$_np
+printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$H/nwall2.jpg" "$HOME/rsvg.calls"
 rm -f "$H/nroot/etc/pam.d/spark-shell-lock" "$HOME/swaylock.calls"; nlock 0
 [ "$rc" = 0 ] && [ ! -e "$HOME/dialog.args" ] && [ -e "$HOME/swaylock.calls" ] && ok "desktop lock: no PAM service written: swaylock locks" || bad "native lock no pam" "rc=$rc"
 rm -rf "$XDG_DATA_HOME/spark-shell/spark-dialog" "$HOME/dialog.args" "$HOME/dialog.env" "$HOME/dialog.rc" "$HOME/swaylock.calls" "$H/nroot"
@@ -7695,8 +7708,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 292 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 292 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 293 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 293 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"
@@ -7718,6 +7731,30 @@ EOF
     ans 1 | jq -r '.result.contents[0].text' | jq -e --arg i "$_sli" --arg n "$_sln" --arg m "$_slm" '.rows[] | select(.id == "home:row:show") | .text == "show" and ([.step.values[].shown] == [$i, $n, $m]) and ([.step.values[].sent] == ["icons", "names", "theme"])' >/dev/null 2>&1 || _sl="$_sl [$_sll: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:show") | [.text, .step.values]' 2>&1)]"
 done
 [ -z "$_sl" ] && ok "home's show row in es and pt_BR (#a5-cascade): its three steps in the language (the row names stay as every row's), icons, names and theme sent as they are" || bad "show row words" "$_sl"
+# Home's own text size (#a5-cascade part b, Decided 1): auto follows the text size; a size of its own is the dialog's font
+_hdt=$(printf '\302\267'); _hcf=$HOME/.config/spark-shell/config; cp "$_hcf" "$H/cfg.hometext" 2>/dev/null || :; printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:size=12\n' > "$_hcf"; _ht=''
+_ht0=$(sh "$SH" home size 2>&1); [ "$_ht0" = "home size auto, 12 now $_hdt the text size" ] || _ht="$_ht [bare: $_ht0]"
+_ht1=$(sh "$SH" home size 18 2>&1); grep -qx 'HOME_TEXT=18' "$_hcf" && [ "$_ht1" = "home size 18 $_hdt Home takes it the next time it opens" ] || _ht="$_ht [18: $_ht1]"
+st=0; _ht2=$(sh "$SH" home size 18 2>&1) || st=$?; [ "$st" = 1 ] && [ "$_ht2" = 'home size is 18 already' ] || _ht="$_ht [again: $st $_ht2]"
+_ht3=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); [ "$_ht3" = 'DejaVu Sans Mono 18' ] || _ht="$_ht [font: $_ht3]"
+sh "$SH" home size bigger >/dev/null 2>&1; grep -qx 'HOME_TEXT=19' "$_hcf" || _ht="$_ht [bigger: $(grep HOME_TEXT "$_hcf")]"
+st=0; _ht4=$(sh "$SH" home size 41 2>&1) || st=$?; [ "$st" = 1 ] || _ht="$_ht [41: $st $_ht4]"
+sh "$SH" home size auto >/dev/null 2>&1; _ht5=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); [ "$_ht5" = 'DejaVu Sans Mono 12' ] || _ht="$_ht [auto font: $_ht5]"
+printf 'HOME_TEXT=huge\n' >> "$_hcf"; st=0; _ht6=$(sh "$SH" status 2>&1) || st=$?
+[ "$st" = 1 ] && printf '%s' "$_ht6" | grep -q 'HOME_TEXT=huge in .*: auto, or a size from 6 to 40' || _ht="$_ht [bad: $st $_ht6]"
+st=0; sh "$SH" home size 14 >/dev/null 2>&1 || st=$?; [ "$st" = 0 ] && grep -qx 'HOME_TEXT=14' "$_hcf" && ! grep -q 'HOME_TEXT=huge' "$_hcf" || _ht="$_ht [mend: $st $(grep HOME_TEXT "$_hcf")]"
+mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" "$(call 2 home_size '{"size":"16"}')"
+ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.values[0].shown == "auto 12" and .step.values[.step.at].sent == "14" and .step.set == {name: "home_size", arguments: {}} and .step.key == "size"' >/dev/null 2>&1 || _ht="$_ht [row: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:size")' 2>&1 | cut -c1-300)]"
+ans 2 | jq -e '.result.structuredContent.undo == {name: "home_size", arguments: {size: "14"}}' >/dev/null 2>&1 && grep -qx 'HOME_TEXT=16' "$_hcf" || _ht="$_ht [tool: $(ans 2 | cut -c1-300)]"
+# FONT in pixels (red, #212): auto's number and a size of its own in the one unit, so the row's auto and a size agree
+printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:pixelsize=16\n' > "$_hcf"
+_hp1=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); _hp2=$(sh "$SH" home size 2>&1)
+sh "$SH" home size 18 >/dev/null 2>&1; _hp3=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1)
+mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hp4=$(ans 1 | jq -r '.result.contents[0].text' | jq -r '.rows[] | select(.id == "home:row:size") | .step.values[0].shown' 2>&1)
+[ "$_hp1" = 'DejaVu Sans Mono 16px' ] && [ "$_hp2" = "home size auto, 16 now $_hdt the text size" ] && [ "$_hp3" = 'DejaVu Sans Mono 18px' ] && [ "$_hp4" = 'auto 16' ] \
+    || _ht="$_ht [pixelsize: $_hp1 | $_hp2 | $_hp3 | $_hp4]"
+[ -z "$_ht" ] && ok "home size (#a5-cascade part b, Decided 1): auto follows the text size, a size of its own is Home's font, again refused, 41 refused, a bad HOME_TEXT refused at status and mended by home size; its row auto first then 6 to 40, its tool with its undo; with FONT in pixels, auto and a size in pixels both" || bad "home size" "$_ht"
+cp "$H/cfg.hometext" "$_hcf" 2>/dev/null || :
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -9545,7 +9582,7 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 9 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 10 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'
@@ -12436,7 +12473,7 @@ done > "$H/guard.json"
 cp "$H/cfg.guard" "$cfg"
 _gd=$(jq -rs '
     def own: select(.id | test("^(display|theme):(screen|brightness|touch)[:/]|^theme:settings:|^theme:show:|^theme:more$") | not);
-    [.[] | .page as $p | .rows[] | own | ((if (.id | test(":row:(pad-)?show$")) then empty else {p: $p, t: (.text | ascii_downcase)} end),   # show: one row on three pages (#a5-cascade) (.group // empty | {p: $p, t: ascii_downcase}),
+    [.[] | .page as $p | .rows[] | own | ((if (.id | test(":row:(pad-)?show$|^(bar|home):row:size$")) then empty else {p: $p, t: (.text | ascii_downcase)} end),   # show and size: one row on several pages (#a5-cascade, Decided 1) (.group // empty | {p: $p, t: ascii_downcase}),
         ([.tool.name?, .step.set.name?, .switch.turn_on.name?, .switch.turn_off.name?][] | select(. != null) | {p: $p, t: ("setter " + .)}))] as $r
     | [$r | group_by(.t)[] | select((map(.p) | unique | length) > 1) | "\(.[0].t): \(map(.p) | unique | join(" "))"] | join("; ")' "$H/guard.json")
 # the setters of each key: what a row of its page sends; the bar modules' keys where the page has modules (sway's own bar has none)
@@ -12445,7 +12482,7 @@ for _gk in $(grep -oE '^(DIALOG|BAR|WINPAD|DISPLAY|HOME|PAD)_[A-Z_]+' "$REPO/con
     case $_gk in
         BAR_OVERFLOW|DIALOG_TALK) continue ;;   # the allow list: a narrow bar's order, and talk, which spark's voice gates
         BAR_GAUGES|BAR_HIDE|BAR_ORDER|BAR_PINS) [ "$_gmods" -gt 0 ] || continue; _gt='bar_module bar_move' ;;
-        BAR_SHOW) _gt=bar_view ;; HOME_SHOW) _gt=home_view ;; PAD_SHOW) _gt=pad_view ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom' ;; BAR_TEXT) _gt=bar_size ;;
+        BAR_SHOW) _gt=bar_view ;; HOME_SHOW) _gt=home_view ;; HOME_TEXT) _gt=home_size ;; PAD_SHOW) _gt=pad_view ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom' ;; BAR_TEXT) _gt=bar_size ;;
         BAR_TRAY) _gt=bar_tray ;; BAR_WORKSPACES) _gt=bar_workspaces ;; DIALOG_ANIMATION) _gt=animations ;;
         DIALOG_ATTACH) _gt=home_attach ;; DIALOG_ATTACH_TYPES) _gt=home_types ;; DIALOG_MODEL) _gt=home_model ;;
         DIALOG_SEMANTIC) _gt=home_semantic ;; DIALOG_SPACING) _gt=home_spacing ;; DISPLAY_IDLE) _gt=display_idle ;; DISPLAY_LOCK) _gt=display_lock ;;
