@@ -30,7 +30,7 @@ verb_close() {   # verb_close SENTENCE -> a verb's last line
     else echo "$1"; fi
 }
 
-THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export'   # no theme may be named one
+THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export check'   # no theme may be named one
 cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
     config_mend; [ -n "${THEME_LOCKED:-}" ] || config_load   # under the lock it is read already
     [ "$MODE" != dry ] || theme_dry_takes "$@"
@@ -43,6 +43,7 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
                 if [ "${3:-}" = spark-theme ]; then theme_export_file "$2"; return; fi   # the theme itself, as a file to share
                 palette_export "$2" "${3:-env}"; return
             fi ;;
+        check) if [ $# -gt 1 ] || [ -z "$(theme_kind check)" ]; then shift; theme_check "$@"; return; fi ;;   # a theme file judged, nothing changed; a theme of yours named check (before it was a word): the bare word applies it
         # these ask, fetch or think first, and take the themes' lock themselves once they change one
         save) shift; theme_save "$@"; return ;;
         delete) shift; theme_delete "$@"; return ;;
@@ -91,7 +92,7 @@ theme_change() {   # theme_change WORD ARG... -- one of the theme's words that c
 }
 theme_dry_takes() {   # theme_dry_takes WORD... -- --dry-run shows what a theme, another variant or the look before would change; a word that would be done under it is refused
     case ${1:-show} in
-        none|show|list|screens|gallery|variant|back) return 0 ;;
+        none|show|list|screens|gallery|variant|back|check) return 0 ;;
         export) [ "${3:-}" = spark-theme ] || return 0 ;;
         *) case " $THEME_WORDS " in *" $1 "*) ;; *) case "$*" in *" "*) ;; *) return 0 ;; esac ;; esac ;;
     esac
@@ -755,11 +756,12 @@ theme_back() {   # one look further back each call
     echo "$(tl 'back to %s' "$(theme_words_of "$_n")")"
     theme_apply "$_n" back
 }
-theme_place() {   # theme_place DIR NAME RECEIPT -- a theme from elsewhere, checked, put in place as NAME and used; the gallery's own newer one over its older
+theme_place() {   # theme_place DIR NAME RECEIPT [keep] -- a theme from elsewhere, checked, put in place as NAME and used; keep: saved
+    # alone, the look as it was (a theme file: its apply is the person's own step); the gallery's own newer one over its older
     { [ -n "$(look_get "$1" GALLERY)" ] && [ -n "$(look_get "$PALETTE_DIR/$2" GALLERY)" ]; } || ! dir_there "$PALETTE_DIR/$2" || refuse_in theme "$2 is taken -- another name"
     theme_make "$2" theme_place_files "$1" || refuse_in theme "could not put $2 in place$(store_said)"
     echo "$3"
-    theme_apply "$2"
+    [ "${4:-}" = keep ] || theme_apply "$2"
 }
 theme_place_files() { for _tpf in "$1"/* "$1/.guest"; do [ ! -e "$_tpf" ] || cp "$_tpf" "$2/${_tpf##*/}" 2>"$TMP/store.why" || return 1; done; }   # theme_place_files DIR NEWDIR
 theme_wallpaper() {   # theme_wallpaper [PATH|DRAWING|COLOR|default]

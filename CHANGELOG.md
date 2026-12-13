@@ -1,5 +1,58 @@
 # Changelog
 
+## v0.219
+
+- `spark-shell theme check FILE` judges a theme file the way an install
+  does and changes nothing: no theme is saved and the look stays.
+- A theme file or a gallery picture is refused when its PNG does not
+  hold the pixels its header says, before anything draws it.
+
+## v0.218.2
+
+- The battery shown is the machine's own: a mouse's or a keyboard's
+  battery no longer stands in for it.
+- spark-shell update --dry-run refuses a clone with changes of its own,
+  as update does.
+- spark-shell off hands back the spark-shell link in ~/.local/bin.
+
+## v0.218.1
+
+- When another part of the screen takes the keyboard while the bar has
+  the keys, and does not give it back within a second, the bar lets the
+  keys go as Escape does. Before, the line under the item stayed with
+  no keyboard behind it.
+
+## v0.218
+
+- Home has a text size of its own. Settings > home > size, or
+  spark-shell home size, sets it from 6 to 40; auto, the default,
+  follows the text size. Home takes it the next time it opens.
+
+## v0.217.4
+
+- The lock before sleep is faster and tested. It comes up at once and
+  no longer waits for a wallpaper to be converted; the first lock
+  after a new JPEG wallpaper may show a plain background.
+
+## v0.217.3
+
+- After Ctrl+Z undoes a step, home says what it put back, such as
+  "NAME is back", and holds no undo: a second Ctrl+Z does nothing.
+  Before, a second Ctrl+Z put a restored file back in the trash, under
+  a bare "undo" with no words.
+
+## v0.217.2
+
+- The bar shows the keys on its first item only once the keyboard has
+  reached it. Before, the line under the menu could appear a moment
+  early, and a key pressed in that moment was lost.
+
+## v0.217.1
+
+- Installing a theme file saves the theme in your themes and leaves
+  the look as it is; choose the theme to use it. Only a person installs
+  a theme file.
+
 ## v0.217
 
 - The bar, home and the window pad each have a "show" row with the same

@@ -319,7 +319,7 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         restore) _r=$(cmd_theme restore "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         color) _r=$(cmd_theme color "${_arg%% *}" "${_arg#* color=}" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         export) _r=$(cmd_theme export "$_arg" spark-theme 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
-        install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 '^installed ' ;;
+        install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 -E '^(installed|saved) ' ;;   # a file saves, a gallery name installs
         colors|clock|pair|portrait) _r=$(cmd_theme "$_a" "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         pointer) # shellcheck disable=SC2086   # a cursor theme's name, then its size: two words
             _r=$(cmd_theme pointer $_arg 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
@@ -454,6 +454,7 @@ panel_act_home() {   # home's steps (v0.193): the apps' icons and spacing, searc
     case $_a in
         icons) home_icons_step "$_arg" ;;   # before home show (#a5-cascade)
         view) home_show_step "$_arg" ;;   # home's show: icons, names or theme
+        size) home_size_step "$_arg" ;;   # Home's own text size (#a5-cascade part b)
         spacing) home_spacing_step "$_arg" ;;
         semantic|attach|model|clipboard) home_switch_step "$_a" "$_arg" ;;
         types) home_types_step "$_arg" ;;

@@ -82,7 +82,7 @@ gallery_take() {   # gallery_take NAME DIR -> the entry's files in DIR, each che
         [ "$(wc -c < "$2/${_gp##*/}" | tr -d ' ')" = "$_gz" ] && [ "$(sha256_of "$2/${_gp##*/}")" = "$_gh" ] || { echo "$(tl "%s is not the file the gallery's index names: its size or its sha256 differs" "$_gp")"; return 1; }
     done < "$TMP/gallery.entry"
 }
-gallery_picture_ok() {   # gallery_picture_ok FILE [MAX] -> 0 for a PNG or a JPEG as its name says, within the size (MAX bytes, the gallery's by default) and the pixels allowed, read from its header before anything decodes it; else one line and 1
+gallery_picture_ok() {   # gallery_picture_ok FILE [MAX] -> 0 for a PNG or a JPEG as its name says, within the size (MAX bytes, the gallery's by default) and the pixels allowed, read from its header before anything decodes it, and a PNG whose pixels are the ones its header says; else one line and 1
     [ -f "$1" ] && [ -r "$1" ] || { echo "$(tl 'its picture is not a file that can be read')"; return 1; }
     command -v python3 >/dev/null 2>&1 || { echo "python3 is not installed, and it reads a picture's header"; return 1; }
     _gpm=${2:-$GALLERY_PICTURE_MAX}
@@ -93,6 +93,7 @@ gallery_picture_ok() {   # gallery_picture_ok FILE [MAX] -> 0 for a PNG or a JPE
     case $(printf '%s' "${1##*.}" | tr 'A-Z' 'a-z'):$2 in png:png|jpg:jpeg|jpeg:jpeg) ;; *) echo "$(tl 'its picture is a %s named %s' "$2" "${1##*/}")"; return 1 ;; esac
     [ "$3" -ge 1 ] && [ "$4" -ge 1 ] && { { [ "$3" -le "${GALLERY_PIXELS_MAX%x*}" ] && [ "$4" -le "${GALLERY_PIXELS_MAX#*x}" ]; } || { [ "$4" -le "${GALLERY_PIXELS_MAX%x*}" ] && [ "$3" -le "${GALLERY_PIXELS_MAX#*x}" ]; }; } \
         || { echo "$(tl 'its picture is %sx%s, past %s' "$3" "$4" "$GALLERY_PIXELS_MAX")"; return 1; }
+    _gq=$(python3 -I "$REPO/lib/look.py" whole "$1" 2>&1) || { echo "$(tl 'its picture is %s' "$(printf '%s' "$_gq" | tr -d '\001-\037\177' | cut -c1-80)")"; return 1; }   # within the size allowed, so its pixels are counted: a PNG holds what its header says
 }
 gallery_named() { case ${1:+$2} in "its picture "*) printf 'its %s %s\n' "$1" "${2#its picture }" ;; *) printf '%s\n' "$2" ;; esac; }   # gallery_named FILE WHY -> a picture's why with its file's name: a theme file may hold several; no FILE, WHY as it is
 gallery_theme_ok() {   # gallery_theme_ok DIR [NAME] -> 0 when a theme from the gallery holds data alone, as its format says; NAME's: a theme file's, its own stills, loops, reels and family too; else one line and 1
@@ -185,22 +186,33 @@ theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the
     look_set "$_gd" PALETTE gallery; look_set "$_gd" GALLERY "$GALLERY_TAG"
     theme_locked theme_place "$_gd" "$1" "installed the theme $1 from the gallery's $GALLERY_TAG, signed and its sha256s checked -- spark-shell theme $1 brings it back"
 }
-theme_install_file() {   # theme_install_file FILE -- a theme file (spark-shell theme export): read as data, checked as the gallery's themes are with its own stills, loops and reels, put in place and used
+theme_arrives_ok() {   # theme_arrives_ok DIR NAME -> 0 when a theme that arrives as a file is one this spark-shell takes, on any machine: NAME is no word of spark-shell theme, no change not saved and no theme of spark-shell's own, and DIR holds data alone, as a theme file's format says; else one line and 1. The one judge of a theme file: install and check both ask it
+    case " $THEME_WORDS " in *" $2 "*) echo "$2 is a word of spark-shell theme"; return 1 ;; esac
+    case $2 in *-changed) echo "$2 is the name of a change not saved"; return 1 ;; esac
+    case $(theme_kind "$2") in shipped|bundled) echo "$2 is a theme of spark-shell's own"; return 1 ;; esac
+    gallery_theme_ok "$1" "$2"
+}
+theme_file_judged() {   # theme_file_judged FILE SAID -- a theme file (spark-shell theme export) read as data and judged (theme_arrives_ok): _gx its name as plain words, _gn its theme's name, $_gd/$_gn its files; refused as "FILE SAID: why"
     _gx=$(file_named "$1")
     [ -f "$1" ] && [ ! -L "$1" ] && [ -r "$1" ] || refuse_in theme "$_gx is not a theme file here"
     command -v python3 >/dev/null 2>&1 || refuse_in theme "python3 is not installed, and it reads a theme file"
     _gd=$TMP/theme.file; rm -rf "$_gd"; mkdir -p "$_gd"
-    _gn=$(python3 -I "$REPO/lib/look.py" unpack "$1" "$_gd" 2>"$TMP/gallery.why") || refuse_in theme "$_gx was not installed: $(gallery_why)"
-    case " $THEME_WORDS " in *" $_gn "*) refuse_in theme "$_gx was not installed: $_gn is a word of spark-shell theme" ;; esac
-    case $_gn in *-changed) refuse_in theme "$_gx was not installed: $_gn is the name of a change not saved" ;; esac
+    _gn=$(python3 -I "$REPO/lib/look.py" unpack "$1" "$_gd" 2>"$TMP/gallery.why") || refuse_in theme "$_gx $2: $(gallery_why)"
+    theme_arrives_ok "$_gd/$_gn" "$_gn" > "$TMP/gallery.why" || refuse_in theme "$_gx $2: $(gallery_why)"
+}
+theme_check() {   # theme_check FILE -- a theme file judged as an install judges it, and nothing changed: no theme saved, no look touched. The same file gets the same answer on every machine
+    [ $# -eq 1 ] || refuse_in theme "check takes one theme file -- spark-shell theme export NAME spark-theme writes one"
+    theme_file_judged "$1" "does not pass"
+    echo "$_gx passes: the theme $_gn, its files checked as an install checks them"
+}
+theme_install_file() {   # theme_install_file FILE -- a theme file: judged (theme_file_judged), then saved in your themes and not used
+    theme_file_judged "$1" "was not installed"
     case $(theme_kind "$_gn") in
         '') ;;
         saved) refuse_in theme "a theme of yours is named $_gn -- spark-shell theme rename $_gn NEW first, then install it" ;;
         *) refuse_in theme "$_gn is a theme here already: $_gx was not installed" ;;
     esac
-    gallery_theme_ok "$_gd/$_gn" "$_gn" > "$TMP/gallery.why" || refuse_in theme "$_gx was not installed: $(gallery_why)"
     _gw=$(look_get "$_gd/$_gn" WORDS | tr -cd 'A-Za-z0-9 ,.-' | cut -c1-80); [ -z "$(look_get "$_gd/$_gn" WORDS)" ] || look_set "$_gd/$_gn" WORDS "$_gw"
     : > "$_gd/$_gn/.guest"   # a theme someone else made: its family speaks for itself alone (family_for)
-    theme_locked theme_place "$_gd/$_gn" "$_gn" "installed the theme $_gn from $_gx, its files checked -- spark-shell theme $_gn brings it back"
+    theme_locked theme_place "$_gd/$_gn" "$_gn" "saved the theme $_gn from $_gx in your themes, its files checked -- spark-shell theme $_gn uses it" keep
 }
-

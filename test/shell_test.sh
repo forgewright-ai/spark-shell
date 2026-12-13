@@ -918,7 +918,7 @@ if want 5; then
 # a yazi theme v0.35 rendered over one of yours (.bak): off hands yours back
 mkdir -p "$HOME/.config/yazi"; printf '# rendered by spark-shell\n' > "$HOME/.config/yazi/theme.toml"; printf 'mine\n' > "$HOME/.config/yazi/theme.toml.bak"
 : > "$HOME/.config/spark/hook.bash"; : > "$HOME/.config/spark/hook.zsh"   # spark installed here: off keeps its hook line
-out=$(sh "$SH" off --dry-run)
+out=$(sh "$SH" off --dry-run); _offdry=$out
 printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.tmux\.conf' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
     && ok "off --dry-run: would rows for the rc link, the renders and the .bak, then the count" || bad "off dry-run rows" "$out"
 printf '%s\n' "$out" | grep -q "^would  rc .*/$rc1 -- spark's hook line kept\$" && ok "off --dry-run: the hook line off would append is a would row" || bad "off dry-run hook row" "$out"
@@ -930,6 +930,8 @@ if [ "$rc1" = .bashrc ]; then
     [ ! -L "$HOME/.bashrc" ] && grep -q yours "$HOME/.bashrc" && ok "off: the rc file came back from .bak" || bad "rc restore" "$(ls -la "$HOME")"
 fi
 [ ! -e "$HOME/.tmux.conf" ] && ok "off: a render with no .bak is removed, never a husk" || bad "render removal"
+printf '%s\n' "$_offdry" | grep -qxF "would  rc           $HOME/.local/bin/spark-shell" && [ ! -e "$HOME/.local/bin/spark-shell" ] && [ ! -L "$HOME/.local/bin/spark-shell" ] \
+    && ok "off: spark-shell's link on PATH is handed back, and off --dry-run says it would be" || bad "off PATH link" "$(ls -la "$HOME/.local/bin/spark-shell" 2>&1) | $(printf '%s\n' "$_offdry" | grep 'local/bin')"
 [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && ok "off: sgr.sh is gone (the prompt goes plain)" || bad "sgr removal"
 printf '%s\n' "$out" | grep -q 'packages stay installed' && ok "off: packages stay, said so" || bad "off closing" "$out"
 
@@ -3824,16 +3826,29 @@ case " $nargs " in *" lock --font DejaVu Sans Mono 12 --ground 000000 --vault $R
     && ok "desktop lock: spark-dialog's own lock where its PAM service is, the palette handed over, the wallpaper its picture, swaylock never asked" || bad "native lock" "rc=$rc $n1 $(cat "$HOME/dialog.env" 2>&1)"
 nlock 1
 [ "$rc" = 1 ] && [ ! -e "$HOME/swaylock.args" ] && ok "desktop lock: a native lock the compositor refused, and no lock up: not locked, said so" || bad "native lock refused" "rc=$rc"
-# a picture the native lock cannot read (a JPEG; it reads a PNG alone) reaches it as a PNG still, made once: no black lock
+# a picture the native lock cannot read (a JPEG; it reads a PNG alone) reaches it as a PNG still. The lock never makes
+# the still itself: a conversion that takes its time (two seconds here) would hold a lock that a sleep does not wait for
 mkdir -p "$H/nrs"; printf '\377\330\377\340 a JPEG' > "$H/nwall.jpg"
-printf '#!/bin/sh\necho "$*" >> "$HOME/rsvg.calls"\nwhile [ $# -gt 0 ]; do [ "$1" != -o ] || o=$2; shift; done\nprintf "\\211PNG\\015\\012\\032\\012" > "$o"\n' > "$H/nrs/rsvg-convert"; chmod +x "$H/nrs/rsvg-convert"
+printf '#!/bin/sh\necho "$*" >> "$HOME/rsvg.calls"\nwhile [ $# -gt 0 ]; do [ "$1" != -o ] || o=$2; shift; done\nsleep 2\nprintf "\\211PNG\\015\\012\\032\\012" > "$o"\n' > "$H/nrs/rsvg-convert"; chmod +x "$H/nrs/rsvg-convert"
 printf 'DESKTOP=sway\nWALLPAPER=%s\n' "$H/nwall.jpg" > "$HOME/.config/spark-shell/config"; rm -f "$HOME/rsvg.calls"
-_np=$PATH; PATH="$H/nrs:$PATH"; nlock 0; _nj1=$nargs; nlock 0; _nj2=$nargs; PATH=$_np
+nstill() { ls "$XDG_STATE_HOME"/spark-shell/wallpapers/lock/*-3840x2160.png 2>/dev/null | sed -n 1p; }   # the lock's still of the wallpaper, once it is made
+nstill_wait() { _nsw=0; while [ "$_nsw" -lt 150 ] && [ -z "$(nstill)" ]; do sleep 0.1; _nsw=$((_nsw + 1)); done; }
+_np=$PATH; PATH="$H/nrs:$PATH"; nlock 0; _nj0=$nargs; _nj0s=$(nstill); _nj0rc=$rc
+nstill_wait; nlock 0; _nj1=$nargs; nlock 0; _nj2=$nargs
+[ "$_nj0rc" = 0 ] && [ -n "$_nj0" ] && case " $_nj0 " in *' --picture '*) false ;; *) true ;; esac && [ -z "$_nj0s" ] \
+    && ok "desktop lock: a JPEG wallpaper with no still made yet: the lock is up at once on the bare ground, and never waits for the conversion" || bad "native lock jpeg, no still" "rc=$_nj0rc $_nj0 | $_nj0s"
 _njp=$(printf '%s\n' "$_nj1" | sed -n 's/.* --picture \([^ ]*\).*/\1/p')
-[ "$rc" = 0 ] && case $_njp in */wallpapers/lock/*-3840x2160.png) true ;; *) false ;; esac && [ "$(od -An -tx1 -N4 < "$_njp" | tr -d ' \n')" = 89504e47 ] \
-    && [ "$_nj2" = "$_nj1" ] && [ "$(grep -c . "$HOME/rsvg.calls")" = 1 ] \
-    && ok "desktop lock: a JPEG wallpaper reaches the native lock as a PNG still of the screen's size, made once and kept" || bad "native lock jpeg" "$_nj1 | $_nj2 | $(cat "$HOME/rsvg.calls" 2>&1)"
-printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$HOME/rsvg.calls"
+[ "$rc" = 0 ] && [ -n "$_njp" ] && [ "$_njp" = "$(nstill)" ] && [ "$(od -An -tx1 -N4 < "$_njp" | tr -d ' \n')" = 89504e47 ] \
+    && [ "$_nj2" = "$_nj1" ] && [ "$(grep -c . "$HOME/rsvg.calls")" = 1 ] && [ -z "$(find "$XDG_STATE_HOME/spark-shell/wallpapers/lock" -type f ! -name '*.png')" ] \
+    && ok "desktop lock: the still is made apart, once, whole: the next lock shows the JPEG as a PNG still of the screen's size, and it is kept" || bad "native lock jpeg" "$_nj1 | $_nj2 | $(cat "$HOME/rsvg.calls" 2>&1) | $(ls "$XDG_STATE_HOME"/spark-shell/wallpapers/lock 2>&1)"
+# a change of wallpaper inside the desktop makes the new picture's still ahead, so the first lock after it has its picture
+printf '\377\330\377\340 another JPEG' > "$H/nwall2.jpg"; rm -rf "$XDG_STATE_HOME/spark-shell/wallpapers/lock" "$HOME/rsvg.calls"
+_nwo=$(SWAYSOCK=$H/no-sway SPARK_SHELL_ROOT=$H/nroot XDG_RUNTIME_DIR=$H/run WAYLAND_DISPLAY=wayland-1 PATH="$H/lx:$PATH" sh "$SH" theme wallpaper "$H/nwall2.jpg" 2>&1) || :
+nstill_wait; nlock 0
+case " $nargs " in *" --picture $(nstill) "*) [ -n "$(nstill)" ] ;; *) false ;; esac \
+    && ok "theme wallpaper inside the desktop: the lock's still of the new picture is made ahead, and the first lock after it shows it" || bad "lock still at a wallpaper change" "$_nwo | $nargs | $(nstill)"
+PATH=$_np
+printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$H/nwall2.jpg" "$HOME/rsvg.calls"
 rm -f "$H/nroot/etc/pam.d/spark-shell-lock" "$HOME/swaylock.calls"; nlock 0
 [ "$rc" = 0 ] && [ ! -e "$HOME/dialog.args" ] && [ -e "$HOME/swaylock.calls" ] && ok "desktop lock: no PAM service written: swaylock locks" || bad "native lock no pam" "rc=$rc"
 rm -rf "$XDG_DATA_HOME/spark-shell/spark-dialog" "$HOME/dialog.args" "$HOME/dialog.env" "$HOME/dialog.rc" "$HOME/swaylock.calls" "$H/nroot"
@@ -7125,6 +7140,14 @@ STUB
     out=$(sh "$SH" bar panel bat --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bat        80% $SEP discharging $SEP 2:00 left" ] && printf '%s\n' "$out" | grep -q "^  bat        health 83% of new	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        cycles 123	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        power 20.0 W	bat show$" \
         && ok "panel bat: the charge, the time left from the kernel's numbers, the health, the cycles" || bad "panel bat" "$out"
+    # a mouse's battery (scope Device), listed before the machine's own: the machine's is shown; alone, the machine has no battery
+    _mb=$S/class/power_supply/AAA_mouse; mkdir -p "$_mb"; echo Battery > "$_mb/type"; echo Device > "$_mb/scope"; echo 55 > "$_mb/capacity"; echo Discharging > "$_mb/status"
+    _mb1=$(sh "$SH" bar panel bat --list | sed -n 1p); _mb2=$(SPARK_BAR=1 sh "$SH" bar status --once | jq -r '[.[1:][] | select(.name == "bat") | .text] | join(",")')
+    mv "$S/class/power_supply/BAT0" "$H/BAT0.kept"
+    _mb3=$(sh "$SH" bar panel bat --list 2>&1 || :); _mb4=$(SPARK_BAR=1 sh "$SH" bar status --once | jq -r '[.[1:][] | select(.name == "bat")] | length')
+    mv "$H/BAT0.kept" "$S/class/power_supply/BAT0"; rm -rf "$_mb"
+    [ "$_mb1" = "bat        80% $SEP discharging $SEP 2:00 left" ] && case $_mb2 in *80*) true ;; *) false ;; esac && printf '%s\n' "$_mb3" | grep -q 'no battery' && ! printf '%s\n' "$_mb3" | grep -q 55 && [ "$_mb4" = 0 ] \
+        && ok "a mouse's battery is not the machine's: beside the machine's own the panel and the bar show the machine's, and alone the machine has no battery" || bad "device battery" "$_mb1 | $_mb2 | $_mb3 | $_mb4"
     out=$(sh "$SH" bar panel clock --list)
     B=$(printf '\342\226\210')   # the full block: three bytes, so the patterns below never count characters (the CI containers run in the C locale)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "$(date '+%A %d %B %Y')" ] && [ -z "$(printf '%s\n' "$out" | sed -n 2p)" ] && printf '%s\n' "$out" | sed -n 3p | grep -q "^ \{40\} *$(date '+%B %Y')$" && printf '%s\n' "$out" | sed -n 4p | grep -q " Su  Mo  Tu  We  Th  Fr  Sa$" && [ "$(printf '%s\n' "$out" | sed -n '4,8p' | grep -c "^[$B ]*${B}[$B ]*      ")" = 5 ] && printf '%s\n' "$out" | sed -n '4,8p' | grep -q "$B$B  *$B" && printf '%s\n' "$out" | grep -q "	clock format 12$" && printf '%s\n' "$out" | grep -q "	clock week monday$" \
@@ -7700,8 +7723,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 291 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 291 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 292 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 292 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"
@@ -7723,6 +7746,30 @@ EOF
     ans 1 | jq -r '.result.contents[0].text' | jq -e --arg i "$_sli" --arg n "$_sln" --arg m "$_slm" '.rows[] | select(.id == "home:row:show") | .text == "show" and ([.step.values[].shown] == [$i, $n, $m]) and ([.step.values[].sent] == ["icons", "names", "theme"])' >/dev/null 2>&1 || _sl="$_sl [$_sll: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:show") | [.text, .step.values]' 2>&1)]"
 done
 [ -z "$_sl" ] && ok "home's show row in es and pt_BR (#a5-cascade): its three steps in the language (the row names stay as every row's), icons, names and theme sent as they are" || bad "show row words" "$_sl"
+# Home's own text size (#a5-cascade part b, Decided 1): auto follows the text size; a size of its own is the dialog's font
+_hdt=$(printf '\302\267'); _hcf=$HOME/.config/spark-shell/config; cp "$_hcf" "$H/cfg.hometext" 2>/dev/null || :; printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:size=12\n' > "$_hcf"; _ht=''
+_ht0=$(sh "$SH" home size 2>&1); [ "$_ht0" = "home size auto, 12 now $_hdt the text size" ] || _ht="$_ht [bare: $_ht0]"
+_ht1=$(sh "$SH" home size 18 2>&1); grep -qx 'HOME_TEXT=18' "$_hcf" && [ "$_ht1" = "home size 18 $_hdt Home takes it the next time it opens" ] || _ht="$_ht [18: $_ht1]"
+st=0; _ht2=$(sh "$SH" home size 18 2>&1) || st=$?; [ "$st" = 1 ] && [ "$_ht2" = 'home size is 18 already' ] || _ht="$_ht [again: $st $_ht2]"
+_ht3=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); [ "$_ht3" = 'DejaVu Sans Mono 18' ] || _ht="$_ht [font: $_ht3]"
+sh "$SH" home size bigger >/dev/null 2>&1; grep -qx 'HOME_TEXT=19' "$_hcf" || _ht="$_ht [bigger: $(grep HOME_TEXT "$_hcf")]"
+st=0; _ht4=$(sh "$SH" home size 41 2>&1) || st=$?; [ "$st" = 1 ] || _ht="$_ht [41: $st $_ht4]"
+sh "$SH" home size auto >/dev/null 2>&1; _ht5=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); [ "$_ht5" = 'DejaVu Sans Mono 12' ] || _ht="$_ht [auto font: $_ht5]"
+printf 'HOME_TEXT=huge\n' >> "$_hcf"; st=0; _ht6=$(sh "$SH" status 2>&1) || st=$?
+[ "$st" = 1 ] && printf '%s' "$_ht6" | grep -q 'HOME_TEXT=huge in .*: auto, or a size from 6 to 40' || _ht="$_ht [bad: $st $_ht6]"
+st=0; sh "$SH" home size 14 >/dev/null 2>&1 || st=$?; [ "$st" = 0 ] && grep -qx 'HOME_TEXT=14' "$_hcf" && ! grep -q 'HOME_TEXT=huge' "$_hcf" || _ht="$_ht [mend: $st $(grep HOME_TEXT "$_hcf")]"
+mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" "$(call 2 home_size '{"size":"16"}')"
+ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.values[0].shown == "auto 12" and .step.values[.step.at].sent == "14" and .step.set == {name: "home_size", arguments: {}} and .step.key == "size"' >/dev/null 2>&1 || _ht="$_ht [row: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:size")' 2>&1 | cut -c1-300)]"
+ans 2 | jq -e '.result.structuredContent.undo == {name: "home_size", arguments: {size: "14"}}' >/dev/null 2>&1 && grep -qx 'HOME_TEXT=16' "$_hcf" || _ht="$_ht [tool: $(ans 2 | cut -c1-300)]"
+# FONT in pixels (red, #212): auto's number and a size of its own in the one unit, so the row's auto and a size agree
+printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:pixelsize=16\n' > "$_hcf"
+_hp1=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); _hp2=$(sh "$SH" home size 2>&1)
+sh "$SH" home size 18 >/dev/null 2>&1; _hp3=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1)
+mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hp4=$(ans 1 | jq -r '.result.contents[0].text' | jq -r '.rows[] | select(.id == "home:row:size") | .step.values[0].shown' 2>&1)
+[ "$_hp1" = 'DejaVu Sans Mono 16px' ] && [ "$_hp2" = "home size auto, 16 now $_hdt the text size" ] && [ "$_hp3" = 'DejaVu Sans Mono 18px' ] && [ "$_hp4" = 'auto 16' ] \
+    || _ht="$_ht [pixelsize: $_hp1 | $_hp2 | $_hp3 | $_hp4]"
+[ -z "$_ht" ] && ok "home size (#a5-cascade part b, Decided 1): auto follows the text size, a size of its own is Home's font, again refused, 41 refused, a bad HOME_TEXT refused at status and mended by home size; its row auto first then 6 to 40, its tool with its undo; with FONT in pixels, auto and a size in pixels both" || bad "home size" "$_ht"
+cp "$H/cfg.hometext" "$_hcf" 2>/dev/null || :
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -7979,7 +8026,7 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock storage_unlock system_clean_packages system_fix system_update system_update_system vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock storage_unlock system_clean_packages system_fix system_update system_update_system theme_install vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
 # person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back
@@ -9550,7 +9597,7 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 9 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 10 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'
@@ -10836,9 +10883,9 @@ x1=$(sh "$SH" theme export shore spark-theme 2>&1 | tail -1); _xf=${x1#saved }
 x2=$(tar -tf "$_xf" 2>&1 | paste -sd ' ' -); x3=$(tar -xOf "$_xf" shore/look.env 2>&1 | paste -sd ' ' -)
 mkdir -p "$H/xin"; tar -xf "$_xf" -C "$H/xin" shore/shore.jpg; x4=$(python3 -I "$REPO/lib/look.py" picture "$H/xin/shore/shore.jpg" 2>&1)
 x5=$(sh "$SH" theme export nord 2>&1 | head -1)
-rc6=0; x6=$(sh "$SH" theme install "$_xf" 2>&1) || rc6=$?
+t6=$(sed -n 's/^THEME=//p' "$cfg"); rc6=0; x6=$(sh "$SH" theme install "$_xf" 2>&1) || rc6=$?
 sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null
-x7=$(sh "$SH" theme install "$_xf" 2>&1 | grep -m1 '^installed'); t7=$(sed -n 's/^THEME=//p' "$cfg"); x8=$(python3 -I "$REPO/lib/look.py" picture "$th_dir/shore/shore.jpg" 2>&1)
+x7=$(sh "$SH" theme install "$_xf" 2>&1 | grep -m1 '^saved'); t7=$(sed -n 's/^THEME=//p' "$cfg"); x8=$(python3 -I "$REPO/lib/look.py" picture "$th_dir/shore/shore.jpg" 2>&1)
 python3 -I - "$H" "$th_dir/shore/palette.env" "$_xjpg" <<'EOF'
 import io, sys, tarfile
 h, pal, jpg = sys.argv[1], open(sys.argv[2], "rb").read(), b"\xff\xd8" + bytes(int(o, 8) for o in sys.argv[3].split("\\")[1:])
@@ -10862,19 +10909,79 @@ x9=''; for _xb in link script loop key; do x9="$x9|$(sh "$SH" theme install "$H/
 [ "$x1" = "saved $_xf" ] && [ "${_xf##*/}" = shore.spark-theme ] && [ "$x2" = 'shore/look.env shore/palette.env shore/shore.jpg' ] \
     && [ "$x3" = 'FORMAT=2 PALETTE=picture WALLPAPER=picture PICTURE=shore.jpg FACE=argon ALPHA=0.9 ANIMATION=tide' ] && [ "$x4" = 'jpeg 32 16' ] && [ "$x5" = '# Palette reference: Nord' ] \
     && [ "$rc6" = 1 ] && [ "$x6" = 'spark-shell theme: a theme of yours is named shore -- spark-shell theme rename shore NEW first, then install it' ] \
-    && [ "$x7" = 'installed the theme shore from shore.spark-theme, its files checked -- spark-shell theme shore brings it back' ] && [ "$t7" = shore ] && [ "$x8" = 'jpeg 32 16' ] \
+    && [ "$x7" = 'saved the theme shore from shore.spark-theme in your themes, its files checked -- spark-shell theme shore uses it' ] && [ "$t7" = "$t6" ] && [ "$t7" != shore ] && [ "$x8" = 'jpeg 32 16' ] \
     && [ "$x9" = '|spark-shell theme: bad-link.spark-theme was not installed: it holds a link, a device or a folder: x/x-landscape-1.jpg|spark-shell theme: bad-script.spark-theme was not installed: it holds run.sh, a kind of file a theme has not|spark-shell theme: bad-loop.spark-theme was not installed: its loop x-landscape-1.mp4: it is no MP4|spark-shell theme: bad-key.spark-theme was not installed: its look.env holds POINTER, which a shared theme never sets' ] \
-    && ok "theme export NAME spark-theme: NAME.spark-theme in Downloads, its look as shared (no pointer, no text size), its picture's metadata gone; a palette alone still printed; theme install FILE: read as data, a link, a script, a loop that is no MP4 and a pointer refused, a name of yours kept" \
+    && ok "theme export NAME spark-theme: NAME.spark-theme in Downloads, its look as shared (no pointer, no text size), its picture's metadata gone; a palette alone still printed; theme install FILE: read as data, a link, a script, a loop that is no MP4 and a pointer refused, a name of yours kept; it is saved in your themes, the look as it was (a person applies it)" \
     || bad "theme file" "$x1 | $x2 | $x3 | $x4 | $x5 | $rc6 $x6 | $x7 $t7 $x8 | $x9"
 mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/yours"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/gallery/shore"}')" \
-    "$(call 3 theme_export '{"name":"shore"}')" "$(call 4 theme_install "$(jq -cn --arg p "$H/bad-script.spark-theme" '{path: $p}')")"
+    "$(call 3 theme_export '{"name":"shore"}')"
 x10=$(ans 1 | jq -c '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:new:file") | [.text, .pick.tool, .pick.types]')
 x11=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
 [ "$x10" = '["from a theme file","theme_install",["spark-theme"]]' ] && [ "$x11" = 'rename duplicate delete export' ] \
     && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = "saved $_xf" ] \
-    && ans 4 | jq -e '.result.isError == true and (.result.content[0].text | endswith("it holds run.sh, a kind of file a theme has not"))' >/dev/null \
-    && ok "provide theme: Your themes takes a theme file (picked, .spark-theme); a theme with its folder has Export, the same file again kept once; a bad file refused in one line" \
-    || bad "theme file provide" "$x10 | $x11 | $(ans 3 | head -c 300) | $(ans 4 | head -c 300)"
+    && ok "provide theme: Your themes takes a theme file (picked, .spark-theme); a theme with its folder has Export, the same file again kept once" \
+    || bad "theme file provide" "$x10 | $x11 | $(ans 3 | head -c 300)"
+# a theme file install is a person's act: a model is not offered it and its call is refused, nothing saved and the look
+# as it was; a person's install saves the theme in your themes and leaves the look alone (the theme's own step applies it)
+sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null; _xm0=$(sed -n 's/^THEME=//p' "$cfg")
+mcp theme "$(rq 1 tools/list)" "$(call 2 theme_install "$(jq -cn --arg p "$_xf" '{path: $p}')")"
+_xm1=$(ans 1 | jq -r '[.result.tools[].name] | index("theme_install") == null'); _xm2=$(ans 2 | jq -c '.error.message // .result.isError')
+_xm3=no; [ -d "$th_dir/shore" ] || _xm3=yes
+mcp_person theme "$(rq 1 tools/list)"; _xm4=$(ans 1 | jq -r '[.result.tools[].name] | index("theme_install") != null')
+[ "$_xm1" = true ] && printf '%s' "$_xm2" | grep -q 'requires local human authorization' && [ "$_xm3" = yes ] && [ "$(sed -n 's/^THEME=//p' "$cfg")" = "$_xm0" ] && [ "$_xm4" = true ] \
+    && ok "theme install FILE is a person's act: a model is not offered theme_install and its call is refused, nothing saved, the theme in use as it was; the dialog, a person's, is offered it" \
+    || bad "theme install person" "$_xm1 | $_xm2 | $_xm3 | $_xm0 $(sed -n 's/^THEME=//p' "$cfg") | $_xm4"
+# the dialog's call, past its authorization, reaches the theme step's install: a good file says its receipt and is done
+sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null || :; _xd0=$(sed -n 's/^THEME=//p' "$cfg")
+_xd=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; panel_act theme install "$2"; echo "rc=$?"; rm -rf "$TMP"' sh "$REPO" "$_xf" 2>&1 </dev/null) || :
+case $_xd in 'saved the theme shore from shore.spark-theme in your themes'*rc=0) true ;; *) false ;; esac && [ -d "$th_dir/shore" ] && [ "$(sed -n 's/^THEME=//p' "$cfg")" = "$_xd0" ] \
+    && ok "the dialog's theme install of a good file: its receipt said and done, the theme saved and the one in use as it was" || bad "theme install dialog" "$_xd"
+# theme check FILE: a theme file judged as an install judges it, and nothing changed. Each bad file gets install's own
+# reason; a name that is spark-shell's own is refused on every machine; a theme of yours by that name is install's to refuse
+tar -xOf "$_xf" shore/palette.env > "$H/ck.pal"
+python3 -I - "$H" <<'EOF'
+import io, struct, sys, tarfile, zlib
+h = sys.argv[1]
+pal = open(h + "/ck.pal", "rb").read()
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+def png(width, height, packed):   # a PNG whose header says WIDTH by HEIGHT, its pixel data PACKED as given
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", packed) + chunk(b"IEND", b"")
+def mk(name, members):
+    with tarfile.open(h + "/" + name + ".spark-theme", "w") as t:
+        for n, data in members:
+            ti = tarfile.TarInfo(name + "/" + n)
+            ti.size = len(data)
+            t.addfile(ti, io.BytesIO(data))
+rows = b"".join(b"\0" + bytes((7 * x * y) % 251 for x in range(3 * 16)) for y in range(1, 9))   # eight rows that pack to a few hundred bytes
+mk("nord", [("look.env", b"FORMAT=2\nWALLPAPER=default\n"), ("palette.env", pal)])
+mk("swell", [("look.env", b"FORMAT=2\nWALLPAPER=picture\nPICTURE=swell.png\n"), ("palette.env", pal), ("swell.png", png(7000, 4000, zlib.compress(rows)))])
+mk("clipped", [("look.env", b"FORMAT=2\nWALLPAPER=picture\nPICTURE=clipped.png\n"), ("palette.env", pal), ("clipped.png", png(16, 8, zlib.compress(rows)[:60]))])
+mk("sound", [("look.env", b"FORMAT=2\nWALLPAPER=picture\nPICTURE=sound.png\n"), ("palette.env", pal), ("sound.png", png(16, 8, zlib.compress(rows)))])
+mk("stowed", [("look.env", b"FORMAT=2\nWALLPAPER=picture\nPICTURE=stowed.png\n"), ("palette.env", pal), ("stowed.png", png(16, 8, zlib.compress(rows) + b"a note"))])
+EOF
+_ck0=$(ls -A "$th_dir" | paste -sd ' ' -); _ck1=$(cksum < "$cfg")
+rc=0; k1=$(sh "$SH" theme check "$_xf" 2>&1) || rc=$?
+k2=''; for _xb in link script loop key; do
+    _ki=$(sh "$SH" theme install "$H/bad-$_xb.spark-theme" 2>&1 | tail -1); _kc=$(sh "$SH" theme check "$H/bad-$_xb.spark-theme" 2>&1 | tail -1)
+    case $_kc in *' does not pass: '*) [ "$_kc" = "$(printf '%s' "$_ki" | sed 's/ was not installed: / does not pass: /')" ] || k2="$k2 $_xb" ;; *) k2="$k2 $_xb" ;; esac
+done
+rc3=0; k3=$(sh "$SH" theme check "$H/nord.spark-theme" 2>&1) || rc3=$?; k4=$(sh "$SH" theme install "$H/nord.spark-theme" 2>&1 | tail -1)
+k5=changed; [ "$(ls -A "$th_dir" | paste -sd ' ' -)" != "$_ck0" ] || [ "$(cksum < "$cfg")" != "$_ck1" ] || k5=same
+sh "$SH" theme install "$_xf" >/dev/null 2>&1 || :; rc6=0; k6=$(sh "$SH" theme check "$_xf" 2>&1) || rc6=$?; sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null
+rc7=0; k7=$(sh "$SH" theme check 2>&1) || rc7=$?
+k8=''; for _xb in swell clipped; do k8="$k8|$(sh "$SH" theme check "$H/$_xb.spark-theme" 2>&1 | tail -1)|$(sh "$SH" theme install "$H/$_xb.spark-theme" 2>&1 | tail -1)"; done
+rc9=0; k9=$(sh "$SH" theme check "$H/sound.spark-theme" 2>&1) || rc9=$?
+rc10=0; k10=$(sh "$SH" theme check "$H/stowed.spark-theme" 2>&1) || rc10=$?
+[ "$rc10$k10" = '1spark-shell theme: stowed.spark-theme does not pass: its stowed.png is a PNG with data after its pixels' ] \
+    && ok "theme check FILE: a good PNG with a few bytes stowed after its pixels, inside its data and its checksum right, is refused" || bad "theme check stowed" "$rc10 $k10"
+[ "$rc$k1" = '0shore.spark-theme passes: the theme shore, its files checked as an install checks them' ] && [ -z "$k2" ] \
+    && [ "$rc3$k3" = "1spark-shell theme: nord.spark-theme does not pass: nord is a theme of spark-shell's own" ] && [ "$k4" = "spark-shell theme: nord.spark-theme was not installed: nord is a theme of spark-shell's own" ] \
+    && [ "$k5" = same ] && [ "$rc6$k6" = "0$k1" ] && [ "$rc7$k7" = '1spark-shell theme: check takes one theme file -- spark-shell theme export NAME spark-theme writes one' ] \
+    && [ "$k8" = '|spark-shell theme: swell.spark-theme does not pass: its swell.png is a PNG whose pixels are not the ones its header says|spark-shell theme: swell.spark-theme was not installed: its swell.png is a PNG whose pixels are not the ones its header says|spark-shell theme: clipped.spark-theme does not pass: its clipped.png is a PNG whose pixels are not the ones its header says|spark-shell theme: clipped.spark-theme was not installed: its clipped.png is a PNG whose pixels are not the ones its header says' ] \
+    && [ "$rc9$k9" = '0sound.spark-theme passes: the theme sound, its files checked as an install checks them' ] \
+    && ok "theme check FILE: a theme file judged as an install judges it, a link, a script, a loop that is no MP4 and a pointer each refused with install's own reason; a name of spark-shell's own refused by both; a PNG whose header says 7000 by 4000 over a few rows, and one cut short, refused by both before anything draws them, a whole one taken; no theme saved and the config as it was; a theme of yours by its name does not fail the check" \
+    || bad "theme check" "$rc $k1 |$k2 | $rc3 $k3 | $k4 | $k5 | $rc6 $k6 | $rc7 $k7 | $k8 | $rc9 $k9"
 sh "$SH" theme "$_xt" >/dev/null 2>&1; cp "$H/cfg.file" "$cfg"; rm -rf "$th_dir/shore" "${_xf%/*}"/shore*.spark-theme
 # hostile and broken files (v0.167): a stranger's theme, a damaged picture, the wrong kind of file. Each is refused in one
 # plain line with its name and the reason, and the theme stays as it was; what comes in or goes out carries no metadata
@@ -11240,7 +11347,7 @@ EOF
     heard panel 2 "$_hp/plain.jpg"; f0=$hrc$hout
     heard export reef spark-theme; f1=$hrc$hout; _xf=${hout#saved }; f2=$(tar -tf "$_xf" 2>&1 | paste -sd ' ' -); f3=$(tar -xOf "$_xf" reef/look.env 2>&1 | grep PICTURE)
     f4=$(LC_ALL=C grep -ac 'GPS 51\.5\|Anna.s iPhone\|spoken words\|home sweet\|<home/>' "$_xf") || :; f5=$(LC_ALL=C grep -ac 'Anna.s iPhone' "$_hd/reef-landscape-2.mp4") || :
-    sh "$SH" theme nord >/dev/null 2>&1; sh "$SH" theme delete reef >/dev/null 2>&1 </dev/null; heard install "$_xf"; f6=$(printf '%s\n' "$hout" | grep -c '^installed the theme reef from ')
+    sh "$SH" theme nord >/dev/null 2>&1; sh "$SH" theme delete reef >/dev/null 2>&1 </dev/null; heard install "$_xf"; f6=$(printf '%s\n' "$hout" | grep -c '^saved the theme reef from ' || :)
     [ "$f0" = "1spark-shell theme: panels lead with the theme's picture, and My Photo.jpg is no name for one -- letters, digits, - and _, then .jpg or .png" ] \
         && case $f1 in 0saved\ *) true ;; *) false ;; esac && [ "$f2" = 'reef/family.json reef/look.env reef/palette.env reef/reef-dialog-close.webp reef/reef-dialog-open.webp reef/reef-landscape-1.jpg reef/reef-landscape-1.mp4 reef/reef-landscape-2.jpg reef/reef-landscape-2.mp4 reef/reef-landscape-3.jpg reef/reef-picture.jpg reef/reef-portrait.jpg reef/reef-portrait.mp4' ] \
         && [ "$f3" = PICTURE=reef-picture.jpg ] && [ "$f4" = 0 ] && [ "$f5" = 1 ] && [ "$f6" = 1 ] && [ -f "$th_dir/reef/reef-picture.jpg" ] \
@@ -11253,14 +11360,14 @@ EOF
     [ -z "$g1" ] && [ "$g2" = '1spark-shell theme: sea-changed ends in -changed, the name of a change not saved, so no theme is installed by it' ] && [ -z "$(left "$th_dir")" ] \
         && ok "theme install: a NUL in its look, colors or family, two keys in one, a slow picture, a loop that opens the network, a reel that ends the dialog, the name of a change not saved, an escape in a key: each refused in one plain line, nothing left behind" || bad "theme install hostile" "$g1 | $g2 | $(ls -A "$th_dir")"
     # its family speaks for itself alone: nord is nobody's variant but its own
-    sh "$SH" theme nord >/dev/null 2>&1; i0=$(sh "$SH" theme variant 2>&1); heard install "$_hx/guest.spark-theme"; i1=$(printf '%s\n' "$hout" | grep -c '^installed'); i2=$(sh "$SH" theme variant 2>&1)
+    sh "$SH" theme nord >/dev/null 2>&1; i0=$(sh "$SH" theme variant 2>&1); heard install "$_hx/guest.spark-theme"; i1=$(printf '%s\n' "$hout" | grep -c '^saved' || :); sh "$SH" theme guest >/dev/null 2>&1; i2=$(sh "$SH" theme variant 2>&1)   # saved, then applied: two steps
     sh "$SH" theme nord >/dev/null 2>&1; i3=$(sh "$SH" theme variant 2>&1); rc=0; i4=$(sh "$SH" theme variant light 2>&1) || rc=$?
     [ "$i1" = 1 ] && [ "$i2" = "variant light $SEP dark or light" ] && [ "$i3" = "$i0" ] && [ "$rc" = 1 ] && [ "$i4" = 'spark-shell theme: nord has no light variant' ] \
         && ok "a theme's own family speaks for that theme alone: one that names nord as its dark variant leaves nord as it is" || bad "family guest" "$i0 | $i1 | $i2 | $i3 | $rc $i4"
     # three installs of one file at once: one is put in place whole, the others say so
     sh "$SH" theme nord >/dev/null 2>&1
     for _hn in 1 2 3; do sh "$SH" theme install "$_hx/twice.spark-theme" > "$H/twice.$_hn" 2>&1 </dev/null & done; wait
-    j1=$(cat "$H"/twice.[123] | grep -c '^installed the theme twice from ' || :); j2=$(cat "$H"/twice.[123] | grep -c "^spark-shell theme: \(twice is taken -- another name\|a theme of yours is named twice -- \)" || :)
+    j1=$(cat "$H"/twice.[123] | grep -c '^saved the theme twice from ' || :); j2=$(cat "$H"/twice.[123] | grep -c "^spark-shell theme: \(twice is taken -- another name\|a theme of yours is named twice -- \)" || :)
     [ "$j1" = 1 ] && [ "$j2" = 2 ] && [ "$(ls -A "$th_dir/twice" | paste -sd ' ' -)" = '.guest look.env palette.env' ] && ok "theme install of one file three times at once: one is in place, whole and never one inside another; the others say so" || bad "theme install at once" "$j1 $j2 $(ls -AR "$th_dir/twice") $(cat "$H"/twice.[123] | grep 'spark-shell theme')"
     sh "$SH" theme "$_ht" >/dev/null 2>&1; for _hn in reef guest twice; do sh "$SH" theme delete "$_hn" >/dev/null 2>&1 </dev/null || :; done
     cp "$H/cfg.hostile" "$cfg"; rm -rf "$th_dir/reef" "$th_dir/guest" "$th_dir/twice" "$_hx" "$H/nojq" "${_xf%/*}"/reef*.spark-theme
@@ -12339,7 +12446,7 @@ done > "$H/guard.json"
 cp "$H/cfg.guard" "$cfg"
 _gd=$(jq -rs '
     def own: select(.id | test("^(display|theme):(screen|brightness|touch)[:/]|^theme:settings:|^theme:show:|^theme:more$") | not);
-    [.[] | .page as $p | .rows[] | own | ((if (.id | test(":row:(pad-)?show$")) then empty else {p: $p, t: (.text | ascii_downcase)} end),   # show: one row on three pages (#a5-cascade) (.group // empty | {p: $p, t: ascii_downcase}),
+    [.[] | .page as $p | .rows[] | own | ((if (.id | test(":row:(pad-)?show$|^(bar|home):row:size$")) then empty else {p: $p, t: (.text | ascii_downcase)} end),   # show and size: one row on several pages (#a5-cascade, Decided 1) (.group // empty | {p: $p, t: ascii_downcase}),
         ([.tool.name?, .step.set.name?, .switch.turn_on.name?, .switch.turn_off.name?][] | select(. != null) | {p: $p, t: ("setter " + .)}))] as $r
     | [$r | group_by(.t)[] | select((map(.p) | unique | length) > 1) | "\(.[0].t): \(map(.p) | unique | join(" "))"] | join("; ")' "$H/guard.json")
 # the setters of each key: what a row of its page sends; the bar modules' keys where the page has modules (sway's own bar has none)
@@ -12348,7 +12455,7 @@ for _gk in $(grep -oE '^(DIALOG|BAR|WINPAD|DISPLAY|HOME|PAD)_[A-Z_]+' "$REPO/con
     case $_gk in
         BAR_OVERFLOW|DIALOG_TALK) continue ;;   # the allow list: a narrow bar's order, and talk, which spark's voice gates
         BAR_GAUGES|BAR_HIDE|BAR_ORDER|BAR_PINS) [ "$_gmods" -gt 0 ] || continue; _gt='bar_module bar_move' ;;
-        BAR_SHOW) _gt=bar_view ;; HOME_SHOW) _gt=home_view ;; PAD_SHOW) _gt=pad_view ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom' ;; BAR_TEXT) _gt=bar_size ;;
+        BAR_SHOW) _gt=bar_view ;; HOME_SHOW) _gt=home_view ;; HOME_TEXT) _gt=home_size ;; PAD_SHOW) _gt=pad_view ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom' ;; BAR_TEXT) _gt=bar_size ;;
         BAR_TRAY) _gt=bar_tray ;; BAR_WORKSPACES) _gt=bar_workspaces ;; DIALOG_ANIMATION) _gt=animations ;;
         DIALOG_ATTACH) _gt=home_attach ;; DIALOG_ATTACH_TYPES) _gt=home_types ;; DIALOG_MODEL) _gt=home_model ;;
         DIALOG_SEMANTIC) _gt=home_semantic ;; DIALOG_SPACING) _gt=home_spacing ;; DISPLAY_IDLE) _gt=display_idle ;; DISPLAY_LOCK) _gt=display_lock ;;
@@ -12435,6 +12542,8 @@ if command -v ssh-keygen >/dev/null 2>&1; then
         && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.0^{commit}')" ] \
         && ok "update --dry-run: names the move and the tags skipped (unsigned, another key, another name), moves nothing" || bad "update --dry-run" "$rc $out"
     echo x >> "$U/c/spark-shell"
+    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?
+    [ "$rc" -eq 1 ] && [ "$out" = "spark-shell update: the clone has changes of its own (git -C $U/c status) -- nothing moved" ] && ok "update --dry-run: a clone with changes of its own is refused as the run would refuse it, never a move said" || bad "update --dry-run: dirty clone" "$rc $out"
     out=$(sh "$C" update 2>&1) && rc=0 || rc=$?
     [ "$rc" -eq 1 ] && [ "$out" = "spark-shell update: the clone has changes of its own (git -C $U/c status) -- nothing moved" ] && ok "update: a clone with changes of its own is refused, nothing moved" || bad "update: dirty clone" "$rc $out"
     git -C "$U/c" checkout -q -- spark-shell

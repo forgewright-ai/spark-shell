@@ -298,12 +298,9 @@ cmd_off() {   # cmd_off [desktop|login]
         echo "packages stay installed -- the package manager removes them if you want"
         return 0
     fi
-    for f in $(rc_files); do
+    for f in $(rc_files) .local/bin/spark-shell; do   # the rc files, and spark-shell on PATH
         p=$HOME/$f
-        # only spark-shell's own symlink is handed back
-        if [ -L "$p" ]; then
-            case $(readlink "$p") in "$REPO"/*) restore_one "$p" ;; esac
-        fi
+        ! link_ours "$p" || restore_one "$p"
     done
     hand_back $RENDERED .config/starship.toml .config/starship-foot.toml .config/yazi/theme.toml $DESKTOP_RENDERED .config/mako/config .config/alsa/asoundrc   # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
     [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; }
@@ -351,6 +348,7 @@ cmd_off() {   # cmd_off [desktop|login]
     echo "$(tl 'open a new shell (exec $SHELL)')"
 }
 
+link_ours() { [ -L "$1" ] && case $(readlink "$1") in "$REPO"/*) return 0 ;; *) return 1 ;; esac; }   # link_ours PATH -- a link spark-shell made: only its own is handed back
 # The dry run of off: would rows, nothing touched, by the same gates as
 # the real run.
 off_would() {   # off_would [desktop|login]
@@ -370,10 +368,9 @@ off_would() {   # off_would [desktop|login]
         [ "$DESKTOP" = none ] || row would config "DESKTOP=none ($CONFIG)"
         list=$DESKTOP_RENDERED
     else
-        for f in $(rc_files); do
+        for f in $(rc_files) .local/bin/spark-shell; do
             p=$HOME/$f
-            [ -L "$p" ] || continue
-            case $(readlink "$p") in "$REPO"/*) row would rc "$p" ;; esac
+            ! link_ours "$p" || row would rc "$p"
         done
         # the one write off may do: spark's hook line into the rc file it leaves
         case $OS in Darwin) hook=hook.zsh; rcf=$HOME/.zshrc ;; *) hook=hook.bash; rcf=$HOME/.bashrc ;; esac
