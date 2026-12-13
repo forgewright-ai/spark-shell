@@ -113,10 +113,30 @@ notify_off() {   # off, off desktop: the server ends with the desktop's files, a
 notify_apply() {
     notify_mako_off
     [ "$MODE" = apply ] && notify_up && wm_up || return 0
-    ! notify_pid >/dev/null || return 0
+    if notify_pid >/dev/null; then notify_renew; return 0; fi
     [ -z "$(notify_owner)" ] || return 0
     wm_exec "$REPO/spark-shell desktop notifications start" >/dev/null 2>&1 || return 0
     ok notify "the notifications show now"
+}
+# an update brought newer code than the server that runs: it ends for it when nothing is on the screen, in one call
+# (EndIfIdle), and the new one starts at once. With a card up it stays, and the next login restarts it; a server from
+# before it could be asked (no code in its file) is never ended by an update. Meanwhile the own steps reach it all the
+# same (notify_call). Never a session left with no server: one that does not come back says so
+notify_code() { sha256sum "$REPO/lib/notifications.py" 2>/dev/null | cut -d ' ' -f1; }   # -> the installed server's code, as it hashes its own file
+notify_renew() {
+    _nrf=$(notify_file state); _nrc=$(jq -r '.code // ""' "$_nrf" 2>/dev/null); _nrn=$(notify_code)
+    [ -n "$_nrn" ] && [ "$_nrc" != "$_nrn" ] || return 0
+    if [ -n "$_nrc" ]; then _nre=$(notify_call "$NOTIFY_OWN.EndIfIdle") || _nre=''; else _nre=''; fi
+    case $_nre in
+        *'boolean true')
+            wm_exec "$REPO/spark-shell desktop notifications start" >/dev/null 2>&1 || :
+            if notify_wait; then row ok notify "$(tl 'notifications: the server restarted with this update')"
+            else row todo notify "$(tl 'notifications: the new server did not start; the next notification or your next login starts it')"; fi ;;
+        *'boolean false')
+            _nrs=$(jq '.shown | length' "$_nrf" 2>/dev/null || echo 1)
+            row ok notify "$(tln "$_nrs" 'notifications restart at your next login: %s notice is showing' 'notifications restart at your next login: %s notices are showing')" ;;
+        *) row ok notify "$(tl 'notifications: the server from before this update keeps running until your next login')" ;;
+    esac
 }
 # before v0.170 mako drew them, by a config spark-shell rendered. That render is handed back, and the mako that
 # runs by it ends, a second at most for the name to be free. A mako with a config of your own is yours: it stays,

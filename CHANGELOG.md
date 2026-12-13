@@ -6,6 +6,12 @@
   clipboard's keeper stop at once; they tried to start again five
   times with nothing to draw on.
 
+## v0.219.10
+
+- An update now restarts an older notifications server when nothing is
+  on the screen; with notices showing, or a server from before this
+  change, the update says the next login restarts it.
+
 ## v0.219.9
 
 - A fresh machine can write a note: micro joins the terminal tools on
