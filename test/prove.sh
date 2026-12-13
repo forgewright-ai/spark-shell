@@ -38,7 +38,7 @@ case ${1:-} in
     *) echo "usage: sh test/prove.sh [--quick | --list]" >&2; exit 2 ;;
 esac
 
-PROOFS='layout window desktop winpad voice bar clipboard lock memory journeys'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
+PROOFS='layout window desktop winpad voice bar clipboard lock memory journeys old-server notify-update'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
 steps() {
     printf '%s\n' gate 'suite'
     [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network' 'native VPN' 'native firewall'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
@@ -112,6 +112,13 @@ proof() {   # proof NAME -- one of the desktop job's proofs, on a headless sway 
             clipboard) apart "$d" env SPARK_SHELL_DIALOG="$REPO/component/target/release/spark-dialog" timeout 300 python3 -I "$REPO/test/clipboard_desktop_proof.py" ;;
             lock) apart "$d" env SPARK_SHELL_DIALOG="$REPO/component/target/release/spark-dialog" timeout 300 python3 -I "$REPO/test/lock_desktop_proof.py" "$d/evidence" ;;
             memory) apart "$d" timeout 300 python3 -I "$REPO/test/memory_proof.py" "$REPO/component/target/release/spark-guard" ;;
+            # this tree's shell against the notifications server of the release before the own steps' name, as after an
+            # update with the session still running (v0.219.2 shipped without it)
+            old-server) git -C "$REPO" show v0.219.1:lib/notifications.py > "$d/old.py" \
+                && apart "$d" env OLD_SERVER_DIR="$d" timeout 120 sh "$REPO/test/old_server_proof.sh" "$REPO" "$d/old.py" old ;;
+            # an update with the session running: an older server ended when idle, kept with a card up or from before (#a5-notify-restart)
+            notify-update) git -C "$REPO" show v0.219.1:lib/notifications.py > "$d/old.py" \
+                && apart "$d" env NOTIFY_UPDATE_DIR="$d/u" timeout 180 sh "$REPO/test/notify_update_proof.sh" "$REPO" "$d/old.py" ;;
         esac
     )
 }

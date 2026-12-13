@@ -18,5 +18,7 @@ zoxide MIT
 fd-find MIT/Apache-2.0
 fd MIT/Apache-2.0
 jq MIT
+micro MIT
+micro-editor MIT micro
 btop Apache-2.0
 kbd GPL-2.0-or-later

@@ -10678,6 +10678,24 @@ msgstr "A tela não foi bloqueada"
 
 msgid "The machine woke with the session open. Super+Escape locks it."
 msgstr "A máquina acordou com a sessão aberta. Super+Escape bloqueia."
+msgid "no editor here: spark-shell on installs micro, or set EDITOR in ~/.config/spark-shell/rc"
+msgstr "não há editor: spark-shell on instala o micro, ou defina EDITOR em ~/.config/spark-shell/rc"
+msgid "the notifications server did not answer: nothing changed"
+msgstr "o servidor de notificações não respondeu: nada mudou"
+
+msgid "notifications: the server restarted with this update"
+msgstr "notificações: o servidor reiniciou com esta atualização"
+
+msgid "notifications: the new server did not start; the next notification or your next login starts it"
+msgstr "notificações: o servidor novo não iniciou; a próxima notificação ou o seu próximo login o inicia"
+
+msgid "notifications: the server from before this update keeps running until your next login"
+msgstr "notificações: o servidor de antes desta atualização continua até o seu próximo login"
+
+msgid "notifications restart at your next login: %s notice is showing"
+msgid_plural "notifications restart at your next login: %s notices are showing"
+msgstr[0] "as notificações reiniciam no seu próximo login: %s aviso está na tela"
+msgstr[1] "as notificações reiniciam no seu próximo login: %s avisos estão na tela"
 
 msgid "spark-shell on also applies these from your config"
 msgstr "spark-shell on aplica também isto a partir da sua configuração"
