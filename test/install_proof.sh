@@ -25,16 +25,31 @@ fail=0
 ok() { printf '  ok   %s\n' "$1"; }
 bad() { fail=$((fail + 1)); printf '  FAIL %s   %s\n' "$1" "${2:-}"; }
 as_user() { su "$U" -c "cd '$H' && $1"; }   # as_user COMMAND -- as the plain user, no terminal
-at_terminal() {   # at_terminal ANSWERS COMMAND -- as the plain user at a terminal: a pty on the input, ANSWERS typed there
-    python3 -I - "$1" su "$U" -c "cd '$H' && $2" <<'PTY'
-import os, pty, subprocess, sys
+at_terminal() {   # at_terminal COMMAND -- as the plain user at a terminal: a pty on its input and output, a question answered yes when it is asked (pacman drops what was typed before it asks)
+    python3 -I - su "$U" -c "cd '$H' && $1" <<'PTY'
+import os, pty, select, subprocess, sys
 ours, theirs = pty.openpty()
-run = subprocess.Popen(sys.argv[2:], stdin=theirs)
+run = subprocess.Popen(sys.argv[1:], stdin=theirs, stdout=theirs, stderr=theirs)
 os.close(theirs)
-os.write(ours, sys.argv[1].encode().decode("unicode_escape").encode())
-code = run.wait()
-os.close(ours)
-sys.exit(code)
+said = b""
+while True:
+    ready, _, _ = select.select([ours], [], [], 1)
+    if not ready:
+        if run.poll() is not None:
+            break
+        continue
+    try:
+        data = os.read(ours, 4096)
+    except OSError:   # the terminal's other end closed: the command ended
+        break
+    if not data:
+        break
+    os.write(1, data.replace(b"\r\n", b"\n"))
+    said = (said + data)[-200:]
+    if said.rstrip(b" ").endswith((b"[y/N]", b"[Y/n]")):
+        os.write(ours, b"y\n")
+        said = b""
+sys.exit(run.wait())
 PTY
 }
 home_now() {   # -> a line a file or link of the home, with its bytes' sum or its target; the clone itself apart
@@ -57,8 +72,17 @@ home_now > /tmp/install_proof.home.before
 groups_before=$(id -Gn "$U")
 
 # --- (1) on desktop at a terminal: the family's own package manager, through the product, with a real sudo
+# Fedora and Tumbleweed: before nftables goes in, the product verifies its service presets with systemd's own tools and,
+# after, asks a running systemd that the service is inactive. A container runs no systemd, so there the product stops
+# before any install, as it should. On those two rows nftables goes in first, by the distribution's own command, and
+# every other package through the product: said in the row, never passed over in silence
+case ${FAMILY:-} in fedora|opensuse)
+    : "${INSTALL:?INSTALL names the install command of this family}"
+    sh -c "$INSTALL nftables" >/dev/null 2>&1 || sh -c "$INSTALL nftables"
+    echo "  note nftables was put in first by the distribution's own command: its guard in the product needs a running systemd, which a container has not" ;;
+esac
 t0=$(date +%s); rc=0
-at_terminal 'y\ny\ny\ny\n' "$quiet '$C/spark-shell' on desktop" > /tmp/install_proof.on.log 2>&1 || rc=$?
+at_terminal "$quiet '$C/spark-shell' on desktop" > /tmp/install_proof.on.log 2>&1 || rc=$?
 took=$(( $(date +%s) - t0 ))
 echo "install on ${FAMILY:-this family}: $took s through spark-shell on desktop" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 [ "$rc" = 0 ] && ok "on desktop at a terminal, as a plain user: it ends well ($took s)" || { bad "on desktop" "status $rc"; tail -n 40 /tmp/install_proof.on.log; }
@@ -74,8 +98,9 @@ grep -qx 'DESKTOP=sway' "$H/.config/spark-shell/config" 2>/dev/null && ok "the d
 rc=0; as_user "'$C/spark-shell' off" > /tmp/install_proof.off.log 2>&1 || rc=$?
 [ "$rc" = 0 ] && ok "off: it ends well" || { bad "off" "status $rc"; tail -n 30 /tmp/install_proof.off.log; }
 home_now > /tmp/install_proof.home.after
-# what off may leave in the home: the person's settings, spark-shell's state and data, and caches. Anything else is a finding
-left=$(diff /tmp/install_proof.home.before /tmp/install_proof.home.after | grep '^[<>]' | grep -v -e ' \./\.config/spark-shell/config$' -e ' \./\.local/state/spark-shell/' -e ' \./\.local/share/spark-shell/' -e ' \./\.cache/' || :)
+# what off may leave in the home: the person's settings (the config, and their screens as they arranged them),
+# spark-shell's state and data, and caches. Anything else is a finding, never added here quietly
+left=$(diff /tmp/install_proof.home.before /tmp/install_proof.home.after | grep '^[<>]' | grep -v -e ' \./\.config/spark-shell/config$' -e ' \./\.config/spark-shell/screens\.conf$' -e ' \./\.local/state/spark-shell/' -e ' \./\.local/share/spark-shell/' -e ' \./\.cache/' || :)
 [ -z "$left" ] && ok "off: the home is as it was, the person's own files byte for byte" || bad "off left the home changed" "$(printf '\n%s' "$left" | head -40)"
 etc_after=$(etc_ours | grep -v '/sudoers.d/spark-shell-install-proof$' || :)
 [ "$etc_after" = "$etc_before" ] && ok "off: no file under /etc names spark-shell that did not before" || bad "off left files under /etc" "$(printf '\n%s' "$etc_after")"
@@ -87,7 +112,7 @@ if [ -z "$prior" ]; then bad "the upgrade" "no release tag could be read from Gi
 else
     rc=0
     as_user "git -C '$C' fetch -q --depth 1 https://github.com/forgewright-ai/spark-shell tag '$prior' && git -C '$C' checkout -q --detach '$prior'" || rc=$?
-    [ "$rc" != 0 ] || at_terminal 'y\ny\ny\ny\n' "$quiet '$C/spark-shell' on desktop" > /tmp/install_proof.prior.log 2>&1 || rc=$?
+    [ "$rc" != 0 ] || at_terminal "$quiet '$C/spark-shell' on desktop" > /tmp/install_proof.prior.log 2>&1 || rc=$?
     if [ "$rc" != 0 ]; then bad "the upgrade" "$prior could not be set up (status $rc): not tried"; tail -n 30 /tmp/install_proof.prior.log 2>/dev/null || :
     else
         ok "the release before, $prior, set up as a person has it"
