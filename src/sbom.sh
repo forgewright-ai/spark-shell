@@ -81,7 +81,7 @@ sbom_collect() {   # -> $TMP/sbom: NAME VERSION LICENSE REASON DESCRIPTION COMMA
             jq -r '
                 (.formulae[] | [.name, (.installed[0].version // .versions.stable // "?"), (.license // "?"),
                     (if (.installed[0].installed_on_request // false) then "chosen" else "dependency" end), (.desc // "")] | @tsv),
-                (.casks[] | [.token, (.installed // .version // "?"), "?", "chosen", (.desc // "")] | @tsv)' < "$TMP/brew.json" > "$TMP/pkgs" 2>/dev/null
+                (.casks[] | [.token, (.installed // .version // "?"), "?", "chosen", (.desc // "")] | @tsv)' 2>/dev/null < "$TMP/brew.json" > "$TMP/pkgs"
             [ -s "$TMP/pkgs" ] || { : > "$TMP/sbom"; return 0; }   # no answer in time: no more of Homebrew asked
             prefix=$(brew --prefix 2>/dev/null)
             while IFS='	' read -r n _ _ _ _; do
