@@ -39,6 +39,10 @@ wm_pid() {   # -> your sway's pid: the one whose socket is in this runtime folde
     [ -z "$_wpf" ] || printf '%s\n' "$_wpf"
 }
 wm_socket_of() { printf '%s\n' "${XDG_RUNTIME_DIR:-/nonexistent}/sway-ipc.$(id -u).$1.sock"; }   # wm_socket_of PID
+wm_reach() {   # from outside a session: your sway's socket named for the commands that follow. 1 with no sway of yours, 2 when its socket is not there
+    _wrp=$(wm_pid); [ -n "$_wrp" ] || return 1
+    SWAYSOCK=$(wm_socket_of "$_wrp"); export SWAYSOCK; [ -S "$SWAYSOCK" ] || return 2
+}
 wm_background_pid() {   # -> the session's newest background drawer (swaybg, a child of the sway whose socket is SWAYSOCK); false for none
     _wbs=${SWAYSOCK##*/sway-ipc.}; _wbs=${_wbs%.sock}; _wbs=${_wbs#*.}; case $_wbs in ''|*[!0-9]*) return 1 ;; esac   # sway-ipc.UID.PID.sock -> PID
     for _wbk in $(cat "/proc/$_wbs"/task/*/children 2>/dev/null); do [ "$(cat "/proc/$_wbk/comm" 2>/dev/null)" != swaybg ] || printf '%s %s\n' "$(proc_ticks "$_wbk")" "$_wbk"; done \
