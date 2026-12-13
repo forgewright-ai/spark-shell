@@ -13301,11 +13301,14 @@ else
     rem_ics() { printf 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:%s\r\nDTSTART:%s\r\nSUMMARY:%s\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' "$2" "$3" "$4" > "$HOME/calendar/$1.ics"; }   # rem_ics FILE UID DTSTART SUMMARY
     rem_pass() { SPARK_SHELL_NO_CHIME=1 WAYLAND_DISPLAY=wayland-1 sh "$SH" bar due >/dev/null 2>&1 || :; }   # the bar's look at what is due
     _rsince=$HOME/.local/state/spark-shell/reminders.since
+    # rem_col TITLE -> the time column of that reminder's row, as the dialog is given it; nothing when it has no row
+    rem_col() { printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://reminders/rows"}}' \
+        | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide reminders 2>/dev/null | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -r --arg t "$1" '[.rows[] | select(.text | startswith($t))][0].columns[0] // ""'; }
     rem_ics old spark-shell-test-old@box "$(ago 4320)" 'renew the passport'; rem_ics theirs khal-long-past "$(ago 4320)" 'a meeting long past'
     date +%Y%m%d%H%M > "$_rsince"; rm -f "$nlog"; rem_pass; rem_pass; sleep 0.6
-    _rl=$(NL reminders --list)
-    printf '%s\n' "$_rl" | grep 'renew the passport' | grep -Eq '[A-Za-z]{3} +[0-9]{1,2}( [A-Za-z]{3})? [0-9]{2}:[0-9]{2}' && ! printf '%s\n' "$_rl" | grep -q 'a meeting long past' && [ ! -s "$nlog" ] \
-        && ok "a reminder of yours three days late, from before the late rule began here: in the list with its day, and silent; another calendar's event that old stays out" || bad "reminder late, before the rule" "$_rl | $(cat "$nlog" 2>&1)"
+    _rl=$(NL reminders --list); _rlc=$(rem_col 'renew the passport')
+    printf '%s\n' "$_rl" | grep -q 'renew the passport' && printf '%s\n' "$_rlc" | grep -Eq '^[A-Za-z]{3} +[0-9]{1,2}( [A-Za-z]{3})? [0-9]{2}:[0-9]{2}' && ! printf '%s\n' "$_rl" | grep -q 'a meeting long past' && [ -z "$(rem_col 'a meeting long past')" ] && [ ! -s "$nlog" ] \
+        && ok "a reminder of yours three days late, from before the late rule began here: in the list with its day, and silent; another calendar's event that old stays out" || bad "reminder late, before the rule" "$_rlc | $_rl | $(cat "$nlog" 2>&1)"
     printf '%s' "$(ago 7200)" | tr -d T | cut -c1-12 > "$_rsince"; rem_ics late spark-shell-test-late@box "$(ago 2880)" 'pay the rent'
     rm -f "$nlog"; rem_pass; rem_pass
     for _i in $(seq 1 30); do [ -s "$nlog" ] && break; sleep .1; done; sleep 0.3
@@ -13315,7 +13318,7 @@ else
     NL reminders --list | grep -q 'pay the rent' && bad "reminder late, done" "$(NL reminders --list)" || ok "a late reminder marked done leaves the list"
     # the list's cache holds local times: an event with a time in UTC is listed by the zone the list is read in, the same day
     _rz=$( (TZ=UTC0 date -d '+1 day' +%Y%m%d 2>/dev/null || TZ=UTC0 date -v+1d +%Y%m%d) )T120000Z; rem_ics zone khal-zone "$_rz" 'the zone check'
-    _rz1=$(TZ=UTC0 NL reminders --list | grep 'the zone check'); _rz2=$(TZ='<+03>-3' NL reminders --list | grep 'the zone check')
+    _rz1=$( (TZ=UTC0; export TZ; rem_col 'the zone check') ); _rz2=$( (TZ='<+03>-3'; export TZ; rem_col 'the zone check') )
     case $_rz1 in *12:00*) true ;; *) false ;; esac && case $_rz2 in *15:00*) true ;; *) false ;; esac \
         && ok "reminders in another zone, the same day: an event with a UTC time is listed at the new zone's time, not the cached one's" || bad "reminder zone" "$_rz1 | $_rz2"
     rm -f "$HOME/calendar/old.ics" "$HOME/calendar/theirs.ics" "$HOME/calendar/late.ics" "$HOME/calendar/zone.ics" "$_rsince"; rm -rf "$HOME/calendar/done"
