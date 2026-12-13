@@ -95,6 +95,10 @@ at_terminal "$quiet '$C/spark-shell' on desktop" > /tmp/install_proof.on.log 2>&
 took=$(( $(date +%s) - t0 ))
 echo "install on ${FAMILY:-this family}: $took s through spark-shell on desktop" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 [ "$rc" = 0 ] && ok "on desktop at a terminal, as a plain user: it ends well ($took s)" || { bad "on desktop" "status $rc"; tail -n 40 /tmp/install_proof.on.log; }
+if grep -q '(default=' /tmp/install_proof.on.log; then   # a person meets this question too: its words, as the package manager put them
+    echo "  the package manager asked for a choice, answered with Enter:"
+    grep -B 8 '(default=' /tmp/install_proof.on.log | cut -c1-200 | sed 's/^/    /'
+fi
 echo "  its todo rows on this family (a service that cannot be turned on with no init is a todo row, never a failure):"
 grep '^todo ' /tmp/install_proof.on.log | cut -c1-200 | sed 's/^/    /' || echo '    none'
 dry=$(as_user "$quiet '$C/spark-shell' on desktop --dry-run" 2>&1 || :)
