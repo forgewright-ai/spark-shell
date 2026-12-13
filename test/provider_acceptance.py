@@ -70,6 +70,33 @@ def shutdown_state(process):
     return result
 
 
+def home_state(home):
+    """Every process whose HOME is this fixture's, with its command, what it waits in and what it holds open: a
+    session that does not end is held by one of them, whatever group or session it went to."""
+    found = []
+    if sys.platform != 'linux':
+        return found
+    want = b'HOME=' + str(home).encode()
+    for entry in Path('/proc').iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if want not in (entry / 'environ').read_bytes().split(b'\0'):
+                continue
+            fields = (entry / 'stat').read_text().rsplit(')', 1)[1].split()
+            fds = {}
+            for descriptor in (entry / 'fd').iterdir():
+                try:
+                    fds[descriptor.name] = os.readlink(descriptor)[-60:]
+                except OSError:
+                    pass
+            found.append({'pid': int(entry.name), 'parent': int(fields[1]), 'state': fields[0], 'wait': (entry / 'wchan').read_text().strip(),
+                          'command': (entry / 'cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')[:120], 'fds': fds})
+        except (OSError, ValueError, IndexError):
+            continue
+    return found
+
+
 def title(name, key):
     """The name home says a bundled theme by (v0.172): its own family's title, its palette's own name, else its
     name's words with capitals. NAME as the curation lists it, KEY its folder."""
@@ -1072,9 +1099,19 @@ wait $!
         def session(*calls):
             packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots] + list(calls)
             started = time.monotonic()
-            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
-                                    input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=60)
-            return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}, time.monotonic() - started
+            client = subprocess.Popen([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            try:
+                out, _ = client.communicate("".join(json.dumps(p) + "\n" for p in packets), timeout=60)
+            except subprocess.TimeoutExpired:
+                # which session it was and what held it, before the cleanup takes the evidence: a session did not
+                # end in 60 s once on the reference machine (2026-12-12), and the line said neither
+                what = [(c.get("method"), (c.get("params") or {}).get("name")) for c in calls]
+                held = json.dumps(home_state(self.home))
+                client.kill()
+                client.communicate()
+                self.fail("a provide files session did not end in 60 seconds: %s; the processes of this home: %s" % (what, held))
+            return {p["id"]: p for p in map(json.loads, out.splitlines()) if "id" in p and p["id"] != "roots"}, time.monotonic() - started
         uri = "spark-shell://files/rows/" + base64.b64encode(str(root / "downloads").encode()).decode().rstrip("=").replace("+", "-").replace("/", "_")
 
         def row(replies, n, job):
