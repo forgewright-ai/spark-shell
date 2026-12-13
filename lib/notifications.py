@@ -297,18 +297,19 @@ LAUNCH_HINT = "x-spark-shell-launch"
 LAUNCH_MOST = 80   # a launch card's summary and its one line below, in characters: what the watcher says, no more
 
 
-def runs_watch(pid):
-    """-> True when process PID runs this tree's lib/launch_watch.py, started as lib/apps.py starts it: a python3 whose
-    arguments are -I and that file, nothing before them. The watcher's path named anywhere else (python3 any.py
-    WATCH) is not it (red on #255): only the watcher's own code gets a launch card."""
+def runs_watch(pid, proc="/proc"):
+    """-> True when process PID runs this tree's lib/launch_watch.py, started as lib/apps.py starts it: this server's
+    own python3 (the same file, resolved), its arguments -I and that file, nothing before them. The watcher's path
+    named anywhere else (python3 any.py WATCH), or another program given those arguments, is not it (red on #255):
+    only the watcher's own code gets a launch card."""
     try:
-        with open("/proc/%d/cmdline" % pid, "rb") as f:
+        with open("%s/%d/cmdline" % (proc, pid), "rb") as f:
             args = [a.decode("utf-8", "replace") for a in f.read().split(b"\0")]
-        cwd = os.readlink("/proc/%d/cwd" % pid)
-        exe = os.path.basename(os.readlink("/proc/%d/exe" % pid))
+        cwd = os.readlink("%s/%d/cwd" % (proc, pid))
+        exe = os.path.realpath("%s/%d/exe" % (proc, pid))
     except (OSError, ValueError):
         return False
-    return (exe.startswith("python3") and len(args) >= 3 and args[1] == "-I"
+    return (exe == os.path.realpath(sys.executable) and len(args) >= 3 and args[1] == "-I"
             and os.path.realpath(os.path.join(cwd, args[2])) == WATCH)
 
 

@@ -104,6 +104,25 @@ class Places(unittest.TestCase):
         self.assertEqual((book.shown, book.history, book.unseen()), ([], [], 0), "closed: in no history")
         self.assertFalse(book.note("x", 0, "s", "", [], {}, -1, now=1, sender=":1.9")["launch"], "only the server's word makes one")
 
+    def test_only_the_watcher_as_apps_starts_it_is_the_watcher(self):
+        # red on #255: this server's own python3 with -I and the watcher's file; a renamed binary, the path as a
+        # later word, or no -I are not it. A /proc of the test's own, as the kernel lays it out
+        with tempfile.TemporaryDirectory() as d:
+            def proc(pid, exe, *args):
+                p = Path(d) / str(pid)
+                p.mkdir()
+                (p / "cmdline").write_bytes(b"\0".join(a.encode() for a in args) + b"\0")
+                (p / "cwd").symlink_to("/")
+                (p / "exe").symlink_to(exe)
+            py, watch, other = os.path.realpath(sys.executable), notifications.WATCH, str(Path(d) / "python3x")
+            Path(other).write_text("")
+            proc(1, py, "python3", "-I", watch, "steam.desktop", "default")
+            proc(2, other, "python3x", "-I", watch, "steam.desktop", "default")
+            proc(3, py, "python3", "any.py", watch)
+            proc(4, py, "python3", watch)
+            proc(5, py, "python3", "-I", watch + ".not")
+            self.assertEqual([notifications.runs_watch(n, proc=d) for n in range(1, 7)], [True, False, False, False, False, False])
+
     def test_a_launch_card_carries_what_the_watcher_says_and_no_more(self):
         # red on #255: no action, a short summary and one short plain line, whatever a sender put in it
         book = Book()
