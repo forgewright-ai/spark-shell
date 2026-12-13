@@ -6092,7 +6092,10 @@ else
         sleep .1
     done
     cat "$H/clicks" >&8
-    for _i in $(seq 1 100); do
+    # up to a minute for the five clicks to be acted on, ended as soon as they are: ten seconds were not enough once
+    # on a slow Ubuntu row (2026-12-13, run 49118101834: four of the five sound calls made), and the bar, still at
+    # work when its pipe closed, then failed the two tests after this one too
+    for _i in $(seq 1 600); do
         [ "$(grep -c '^\[{' "$H/bar.out")" -ge 2 ] && [ "$(wc -l 2>/dev/null < "$amlog" || echo 0)" -ge 5 ] && [ "$(wc -l 2>/dev/null < "$H/.local/state/foot.log" || echo 0)" -ge 3 ] && break
         sleep .1
     done
