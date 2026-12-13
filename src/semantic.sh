@@ -178,7 +178,7 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     # its own window under sway wears the window's band (the template's rule): no band row of the dialog's, its words the window's title
     [ "$_dwin" != 1 ] || ! wm_session || set -- "$@" --band off
     # a window the dialog draws itself: the text's face in pango's words
-    [ "$_dwin" != own ] || set -- "$@" --window --font "$(bar_font "$(font_spec)")"
+    [ "$_dwin" != own ] || set -- "$@" --window --font "$(home_font)"   # at Home's own size (HOME_TEXT)
     _ta=$(dialog_transitions); [ -z "$_ta" ] || set -- "$@" --transitions "$_ta"
     # started aside, never waited for; only inside the desktop, whose end stops it (ssh would leave it running)
     if [ -z "$(semantic_why)" ]; then
