@@ -108,12 +108,12 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     fi
     _by=$(tag_verify "$_to" 2>&1 | sed -n 's/.*signature for \([^ ]*\) with.*/\1/p' | sed -n 1p)
     _note="${_skipped:+ (skipped, not a signed release:$_skipped)}${_apart:+ (skipped, not ahead of this clone:$_apart)}${_fenced:+ (skipped, a patch that changes what only a release may:$_fenced)}"
+    [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || refuse "the clone has changes of its own (git -C $REPO status) -- nothing moved"   # the dry run too: it says what the run would do
     if [ "$MODE" = dry ]; then
         echo "spark-shell update: would move $_here -> $_to, signed by ${_by:-a key in allowed-signers}$_note"
         ! seat_on || echo "spark-shell update: then spark-shell on --yes, from $_to"
         return 0
     fi
-    [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || refuse "the clone has changes of its own (git -C $REPO status) -- nothing moved"
     git -C "$REPO" -c advice.detachedHead=false checkout -q --detach "refs/tags/$_to" 2>/dev/null || refuse "$(tl 'could not move the clone to %s' "$_to")"
     echo "$(tl 'spark-shell update: %s, signed by %s (was %s)%s' "$_to" "${_by:-a key in allowed-signers}" "$_here" "$_note")"
     seat_on || return 0

@@ -1,11 +1,26 @@
 # Changelog
 
-## vnext
+## v0.219
 
 - `spark-shell theme check FILE` judges a theme file the way an install
   does and changes nothing: no theme is saved and the look stays.
 - A theme file or a gallery picture is refused when its PNG does not
   hold the pixels its header says, before anything draws it.
+
+## v0.218.2
+
+- The battery shown is the machine's own: a mouse's or a keyboard's
+  battery no longer stands in for it.
+- spark-shell update --dry-run refuses a clone with changes of its own,
+  as update does.
+- spark-shell off hands back the spark-shell link in ~/.local/bin.
+
+## v0.218.1
+
+- When another part of the screen takes the keyboard while the bar has
+  the keys, and does not give it back within a second, the bar lets the
+  keys go as Escape does. Before, the line under the item stayed with
+  no keyboard behind it.
 
 ## v0.218
 

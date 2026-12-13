@@ -2254,11 +2254,20 @@ pub struct KeysEntry {
     waiting: Option<(Option<String>, u64)>,
     asked: u64,
     entered: bool,
+    /// The keyboard left while the keys were given, and which leave it was: gone for good when no enter follows.
+    away: Option<u64>,
+    leaves: u64,
 }
 
 /// How long the bar waits for sway's keyboard on the keyer before it gives the keys back: long, as nothing shows the
 /// keys on meanwhile, and a compositor under a machine's heavy swap stalls past two seconds.
 pub const KEYS_WAIT_MS: u64 = 5000;
+
+/// How long the bar keeps the keys after sway's keyboard left it with no enter after: sway leaves and enters again
+/// within a few ms whenever a keyboard is configured or the focus moves under the keyer, and that must not end the
+/// keys; a keyboard another surface took (a lock, a second exclusive layer) does not come back, and a mark left
+/// with no keyboard is a dead one (#207, the product manager's time: one second, 2026-12-12).
+pub const KEYS_LEFT_MS: u64 = 1000;
 
 impl KeysEntry {
     /// The keys asked for, with the target to pick: the asking's number, for its wait. Asked again while the keyer
@@ -2280,7 +2289,24 @@ impl KeysEntry {
             return None;
         }
         self.entered = true;
+        self.away = None;
         self.waiting.take().map(|(first, _)| first)
+    }
+
+    /// Sway's keyboard left the bar: with the keys given, the leave's number, for its wait; nothing otherwise (the
+    /// keys asked and not yet come have their own wait).
+    pub fn leave(&mut self) -> Option<u64> {
+        if !self.given() {
+            return None;
+        }
+        self.leaves += 1;
+        self.away = Some(self.leaves);
+        self.away
+    }
+
+    /// The wait of leave `n` over: whether the keys go back, the keyboard not having come back to the keyer since.
+    pub fn gone(&self, n: u64) -> bool {
+        self.away == Some(n)
     }
 
     /// The wait of asking `n` over: whether the keys go back, no enter having come for it.
@@ -2301,6 +2327,7 @@ impl KeysEntry {
     pub fn off(&mut self) {
         self.waiting = None;
         self.entered = false;
+        self.away = None;
     }
 }
 
@@ -6729,5 +6756,27 @@ mod tests {
         assert!(!k.expired(first), "an older asking's wait is not this one's");
         assert!(k.expired(second));
         assert!(!k.given());
+    }
+
+    #[test]
+    fn the_keys_go_back_when_the_keyboard_left_and_did_not_come_back() {
+        let mut k = KeysEntry::default();
+        assert_eq!(k.leave(), None, "a leave with no keys asked is nothing to wait on");
+        k.ask(Some("menu".into()));
+        assert_eq!(k.leave(), None, "a leave before the keys came has the asking's own wait");
+        k.enter(true);
+        // sway's leave and enter on a configured keyboard: the keys stay
+        let first = k.leave().expect("a leave with the keys given is waited on");
+        assert_eq!(k.enter(true), None);
+        assert!(!k.gone(first), "the keyboard came back: nothing goes");
+        assert!(k.given());
+        // an enter on another of the bar's surfaces is not the keyer's
+        let second = k.leave().unwrap();
+        k.enter(false);
+        let third = k.leave().unwrap();
+        assert!(!k.gone(second), "an older leave's wait is not the last one's");
+        assert!(k.gone(third), "no enter on the keyer since: the keys go back");
+        k.off();
+        assert!(!k.gone(third), "given back already: the wait finds nothing");
     }
 }

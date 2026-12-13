@@ -918,7 +918,7 @@ if want 5; then
 # a yazi theme v0.35 rendered over one of yours (.bak): off hands yours back
 mkdir -p "$HOME/.config/yazi"; printf '# rendered by spark-shell\n' > "$HOME/.config/yazi/theme.toml"; printf 'mine\n' > "$HOME/.config/yazi/theme.toml.bak"
 : > "$HOME/.config/spark/hook.bash"; : > "$HOME/.config/spark/hook.zsh"   # spark installed here: off keeps its hook line
-out=$(sh "$SH" off --dry-run)
+out=$(sh "$SH" off --dry-run); _offdry=$out
 printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.tmux\.conf' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
     && ok "off --dry-run: would rows for the rc link, the renders and the .bak, then the count" || bad "off dry-run rows" "$out"
 printf '%s\n' "$out" | grep -q "^would  rc .*/$rc1 -- spark's hook line kept\$" && ok "off --dry-run: the hook line off would append is a would row" || bad "off dry-run hook row" "$out"
@@ -930,6 +930,8 @@ if [ "$rc1" = .bashrc ]; then
     [ ! -L "$HOME/.bashrc" ] && grep -q yours "$HOME/.bashrc" && ok "off: the rc file came back from .bak" || bad "rc restore" "$(ls -la "$HOME")"
 fi
 [ ! -e "$HOME/.tmux.conf" ] && ok "off: a render with no .bak is removed, never a husk" || bad "render removal"
+printf '%s\n' "$_offdry" | grep -qxF "would  rc           $HOME/.local/bin/spark-shell" && [ ! -e "$HOME/.local/bin/spark-shell" ] && [ ! -L "$HOME/.local/bin/spark-shell" ] \
+    && ok "off: spark-shell's link on PATH is handed back, and off --dry-run says it would be" || bad "off PATH link" "$(ls -la "$HOME/.local/bin/spark-shell" 2>&1) | $(printf '%s\n' "$_offdry" | grep 'local/bin')"
 [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && ok "off: sgr.sh is gone (the prompt goes plain)" || bad "sgr removal"
 printf '%s\n' "$out" | grep -q 'packages stay installed' && ok "off: packages stay, said so" || bad "off closing" "$out"
 
@@ -7133,6 +7135,14 @@ STUB
     out=$(sh "$SH" bar panel bat --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bat        80% $SEP discharging $SEP 2:00 left" ] && printf '%s\n' "$out" | grep -q "^  bat        health 83% of new	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        cycles 123	bat show$" && printf '%s\n' "$out" | grep -q "^  bat        power 20.0 W	bat show$" \
         && ok "panel bat: the charge, the time left from the kernel's numbers, the health, the cycles" || bad "panel bat" "$out"
+    # a mouse's battery (scope Device), listed before the machine's own: the machine's is shown; alone, the machine has no battery
+    _mb=$S/class/power_supply/AAA_mouse; mkdir -p "$_mb"; echo Battery > "$_mb/type"; echo Device > "$_mb/scope"; echo 55 > "$_mb/capacity"; echo Discharging > "$_mb/status"
+    _mb1=$(sh "$SH" bar panel bat --list | sed -n 1p); _mb2=$(SPARK_BAR=1 sh "$SH" bar status --once | jq -r '[.[1:][] | select(.name == "bat") | .text] | join(",")')
+    mv "$S/class/power_supply/BAT0" "$H/BAT0.kept"
+    _mb3=$(sh "$SH" bar panel bat --list 2>&1 || :); _mb4=$(SPARK_BAR=1 sh "$SH" bar status --once | jq -r '[.[1:][] | select(.name == "bat")] | length')
+    mv "$H/BAT0.kept" "$S/class/power_supply/BAT0"; rm -rf "$_mb"
+    [ "$_mb1" = "bat        80% $SEP discharging $SEP 2:00 left" ] && case $_mb2 in *80*) true ;; *) false ;; esac && printf '%s\n' "$_mb3" | grep -q 'no battery' && ! printf '%s\n' "$_mb3" | grep -q 55 && [ "$_mb4" = 0 ] \
+        && ok "a mouse's battery is not the machine's: beside the machine's own the panel and the bar show the machine's, and alone the machine has no battery" || bad "device battery" "$_mb1 | $_mb2 | $_mb3 | $_mb4"
     out=$(sh "$SH" bar panel clock --list)
     B=$(printf '\342\226\210')   # the full block: three bytes, so the patterns below never count characters (the CI containers run in the C locale)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "$(date '+%A %d %B %Y')" ] && [ -z "$(printf '%s\n' "$out" | sed -n 2p)" ] && printf '%s\n' "$out" | sed -n 3p | grep -q "^ \{40\} *$(date '+%B %Y')$" && printf '%s\n' "$out" | sed -n 4p | grep -q " Su  Mo  Tu  We  Th  Fr  Sa$" && [ "$(printf '%s\n' "$out" | sed -n '4,8p' | grep -c "^[$B ]*${B}[$B ]*      ")" = 5 ] && printf '%s\n' "$out" | sed -n '4,8p' | grep -q "$B$B  *$B" && printf '%s\n' "$out" | grep -q "	clock format 12$" && printf '%s\n' "$out" | grep -q "	clock week monday$" \
@@ -12527,6 +12537,8 @@ if command -v ssh-keygen >/dev/null 2>&1; then
         && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.0^{commit}')" ] \
         && ok "update --dry-run: names the move and the tags skipped (unsigned, another key, another name), moves nothing" || bad "update --dry-run" "$rc $out"
     echo x >> "$U/c/spark-shell"
+    out=$(sh "$C" update --dry-run 2>&1) && rc=0 || rc=$?
+    [ "$rc" -eq 1 ] && [ "$out" = "spark-shell update: the clone has changes of its own (git -C $U/c status) -- nothing moved" ] && ok "update --dry-run: a clone with changes of its own is refused as the run would refuse it, never a move said" || bad "update --dry-run: dirty clone" "$rc $out"
     out=$(sh "$C" update 2>&1) && rc=0 || rc=$?
     [ "$rc" -eq 1 ] && [ "$out" = "spark-shell update: the clone has changes of its own (git -C $U/c status) -- nothing moved" ] && ok "update: a clone with changes of its own is refused, nothing moved" || bad "update: dirty clone" "$rc $out"
     git -C "$U/c" checkout -q -- spark-shell
