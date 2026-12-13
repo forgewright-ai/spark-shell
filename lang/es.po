@@ -10604,3 +10604,6 @@ msgstr "el pad muestra %s %s %s%s"
 
 msgid "the theme gives %s"
 msgstr "el tema da %s"
+
+msgid "%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] "
+msgstr "%s no pudo instalar: %s. %s pone este sistema al día con su repositorio; ¿ejecutarlo ahora? [s/N] "

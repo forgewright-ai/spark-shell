@@ -1,5 +1,16 @@
 # Changelog
 
+## vnext
+
+- On Void and openSUSE Tumbleweed, when the package manager says the
+  system must be upgraded before a package can go in, spark-shell on
+  asks, then runs the system's own upgrade, which asks its own
+  question. It is not offered under --yes, with no terminal, or after
+  spark-shell update: the row says how to get the offer.
+- A package install that fails names the packages and the package
+  manager's own reason, then the next step. On Fedora the row no longer
+  suggests an upgrade: dnf gives no sign that one is needed.
+
 ## v0.217.4
 
 - The lock before sleep is faster and tested. It comes up at once and
