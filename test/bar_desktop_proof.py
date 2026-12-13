@@ -4045,14 +4045,25 @@ def docks(d):
     before = d.area(space)
     ok(before is not None and before[1] > 0, "the bar docked before the keyboard: the windows' area %s" % (before,), before)
     said = d.shell("desktop", "keyboard", "screen", "on")
-    ok(said.returncode == 0, "spark-shell desktop keyboard screen on", said.said[-200:])
+    if said.returncode != 0:   # the keyboard's own words from sway's log, beside the verb's
+        try:
+            said.said += " | sway's log: " + " / ".join(l.strip() for l in (d.work / "sway.log").read_text(errors="replace").splitlines() if "keyboard" in l)[-600:]
+        except OSError:
+            pass
+    ok(said.returncode == 0, "spark-shell desktop keyboard screen on", said.said[-800:])
     at = time.time()
     while time.time() - at < 5 and (d.area(space) or before)[3] > before[3] - 100:   # the strip: hundreds of pixels
         time.sleep(0.05)
     took, after = time.time() - at, d.area(space)
     d.shot("docked")
+    # what the keyboard said, where it says it: started by sway's exec, its errors go to sway's log (red on #236:
+    # the record that tells a sway it cannot bind from a slow start)
+    try:
+        said_kb = [l.strip() for l in (d.work / "sway.log").read_text(errors="replace").splitlines() if "keyboard" in l][-8:]
+    except OSError:
+        said_kb = ["no sway log"]
     ok(after is not None and after[3] <= before[3] - 100 and took <= 1.0,
-       "the keyboard docked in %.2f s (at most 1): the windows' area %s, %s before" % (took, after, before), (took, after, before))
+       "the keyboard docked in %.2f s (at most 1): the windows' area %s, %s before" % (took, after, before), (took, after, before, said_kb))
     said = d.shell("desktop", "keyboard", "screen", "off")
     at = time.time()
     while time.time() - at < 10 and d.area(space) != before:
