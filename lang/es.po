@@ -10634,3 +10634,6 @@ msgstr "tamaño de home %s"
 
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size admite auto, un tamaño de 6 a 40, bigger o smaller"
+
+msgid "the notifications server did not answer: nothing changed"
+msgstr "el servidor de notificaciones no respondió: nada cambió"

@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- The notifications' own steps reach a server started before an
+  update, until the next login restarts it; a step that reaches no
+  server says so.
+
 ## v0.219.2
 
 - The notifications' own interface answers under its own name,

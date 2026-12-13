@@ -267,11 +267,16 @@ notify_stub() {   # the notifications' server stood in for in this home: a dbus-
     cat > "$H/.local/bin/dbus-send" <<'DBUS'
 #!/bin/sh
 printf '%s\n' "$*" >> "$HOME/bus.asked"
+case "$*" in *--dest=ai.forgewright.SparkShell.Notifications\ *)   # bus.old: a server older than its own name; bus.refuse: one that refuses
+    [ ! -e "$HOME/bus.old" ] || { echo "Error org.freedesktop.DBus.Error.ServiceUnknown: The name ai.forgewright.SparkShell.Notifications was not provided by any .service files" >&2; exit 1; }
+    [ ! -e "$HOME/bus.refuse" ] || { echo "Error ai.forgewright.SparkShell.Notifications.Refused: spark-shell's own steps are for spark-shell alone" >&2; exit 1; } ;;
+esac
 f=$(cat "$HOME/bus.state" 2>/dev/null)
 for last in "$@"; do :; done; ids=${last##*uint32:}   # the ids a step names, in its last word. Never a pattern on $*: dash cuts the words joined, bash each word
 edit() { [ -s "$f" ] && jq -c "$@" "$f" > "$f.new" && mv "$f.new" "$f"; }
 count='([.shown[], .history[]] | map(.id)) as $held | .unseen = ([$held[] | select(. as $x | ($r.seen // []) | index($x) | not)] | length)'
 case "$*" in
+    *GetNameOwner*) [ ! -e "$HOME/bus.old" ] || { echo "Error org.freedesktop.DBus.Error.NameHasNoOwner: Could not get owner of name" >&2; exit 1; }; printf 'method return\n   string ":1.5"\n' ;;
     *GetConnectionUnixProcessID*) [ -s "$HOME/bus.owner" ] || exit 1; printf 'method return\n   uint32 %s\n' "$(cat "$HOME/bus.owner")" ;;
     *Notifications.CloseNotification*) edit --argjson i "$ids" '(.shown | map(select(.id == $i))) as $g | .shown |= map(select(.id != $i)) | .history = ($g + .history)' ;;
     *Notifications.Dismiss*) edit --arg i "$ids" '($i | split(",") | map(tonumber)) as $l | (.shown | map(select(.id as $x | $l | index($x)))) as $g | .shown |= map(select(.id as $x | $l | index($x) | not))
@@ -13280,6 +13285,23 @@ else
     rm -f "$HOME/bus.asked"; SWAYSOCK=$H/sock sh "$SH" desktop notifications dismiss >/dev/null 2>&1 || :; _a1=$(grep -c 'Notifications' "$HOME/bus.asked" || :); _a2=$(paste -sd'|' - < "$HOME/bus.asked" | sed 's/[^|]*Notifications\.//g'); _n3=$(nb); _nf3=$(nf)
     [ "$_n1" = "dnd=$_dnd count=$_note 2" ] && [ "$_a1" = 1 ] && [ "$_a2" = 'Dismiss array:uint32:9' ] && [ "$_n3" = "dnd=$_dnd count=$_note 1" ] && [ "$(jq -c '[.shown, [.history[] | .id]]' "$(cat "$HOME/bus.state")")" = '[[],[9,12]]' ] \
         && ok "bar: the notifications nobody looked at, the flag and how many beside do not disturb; dismiss sends the one on the screen away as a person's own hand does, by its id, so it is looked at: the one that left before stays counted (#71)" || bad "bar count" "$_n1 | $_a1 $_a2 | $_n3 | $(cat "$(cat "$HOME/bus.state")")"
+    # a server started before the update that gave the own steps their own name (v0.219.2) holds the standard name alone
+    # until the next login: the step goes there; a server that refuses it under the own name is never asked again under
+    # the standard one, and nothing changes
+    notify_state '[[9, "firefox", "Download complete"]]' '[]'; : > "$HOME/bus.old"; printf '%s\n' "$NSTAND" > "$HOME/bus.owner"; rm -f "$HOME/bus.asked"
+    SWAYSOCK=$H/sock nb_bus sh "$SH" desktop notifications dismiss >/dev/null 2>&1 || :; rm -f "$HOME/bus.old"
+    _o1=$(grep 'Dismiss' "$HOME/bus.asked" | sed 's/.*--dest=\([^ ]*\) .*/\1/' | paste -sd'|' -); _o2=$(jq -c '.shown' "$(cat "$HOME/bus.state")")
+    notify_state '[[9, "firefox", "Download complete"]]' '[]'; printf '%s\n' "$NSTAND" > "$HOME/bus.owner"; : > "$HOME/bus.refuse"; rm -f "$HOME/bus.asked"
+    _o3=0; _o6=$(SWAYSOCK=$H/sock nb_bus sh "$SH" desktop notifications dismiss 2>&1) || _o3=$?; rm -f "$HOME/bus.refuse"
+    _o4=$(grep -c 'Dismiss' "$HOME/bus.asked"); _o5=$(jq -c '[.shown[].id]' "$(cat "$HOME/bus.state")")
+    # the standard name held by another program while ours says it runs: words, never a call to that program
+    sleep 300 & _ost=$!; printf '%s\n' "$_ost" > "$HOME/bus.owner"; : > "$HOME/bus.old"; rm -f "$HOME/bus.asked"
+    _o7=0; _o8=$(SWAYSOCK=$H/sock nb_bus sh "$SH" desktop notifications dismiss 2>&1) || _o7=$?
+    kill "$_ost" 2>/dev/null || :; rm -f "$HOME/bus.old" "$HOME/bus.owner"; _o9=$(grep -c -- '--dest=org.freedesktop.Notifications .*Dismiss' "$HOME/bus.asked" || :)
+    [ "$_o1" = 'ai.forgewright.SparkShell.Notifications|org.freedesktop.Notifications' ] && [ "$_o2" = '[]' ] \
+        && [ "$_o3" = 1 ] && [ "$_o4" = 1 ] && [ "$_o5" = '[9]' ] && [ "$_o6" = 'the notifications server did not answer: nothing changed' ] \
+        && [ "$_o7" = 1 ] && [ "$_o9" = 0 ] && [ "$_o8" = 'the notifications server did not answer: nothing changed' ] \
+        && ok "notifications: a server of ours older than the own steps' name gets them under the standard name until it restarts; a refusal under the own name is never sent again under the standard one, and says nothing changed; another program's name gets words, no call" || bad "notifications old server" "$_o1 | $_o2 | rc=$_o3 asked=$_o4 $_o5 $_o6 | rc=$_o7 $_o9 $_o8"
     notify_state '[[14, "chat", "Ping"]]' '[[12, "firefox", "Saved"]]'; _n4=$(nb)
     cp "$HOME/.config/spark-shell/config" "$H/config.keep"; printf 'BAR_GLYPHS=words\n' >> "$HOME/.config/spark-shell/config"; _n5=$(nb); _nf5=$(nf); cp "$H/config.keep" "$HOME/.config/spark-shell/config"
     # the block's click on the bar looks at every one: an id of 0 says so
