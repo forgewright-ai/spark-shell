@@ -43,17 +43,22 @@ machine that tags fixes by the rule in `test/tag.sh`, a patch (vX.Y.Z)
 alone. The clone checks by its own copy of that rule's list,
 `test/lane.sh`, that the patch changes nothing the list guards.
 
-To go back to an earlier release, check out its tag and run `on` from
-it, with the release's number in place of X.Y:
+To go back to an earlier release, check its tag's signature, check it
+out and run `on` from it, with the release's number in place of X.Y:
 
     cd ~/.spark-shell
+    git -c gpg.format=ssh -c gpg.ssh.allowedSignersFile=allowed-signers \
+        verify-tag vX.Y
     git checkout -q --detach vX.Y
     ./spark-shell on
 
-`git tag --sort=-v:refname` lists the releases, newest first. Your
-settings stay as they are: one the earlier release does not know is
-left alone and counts again after the next update. `spark-shell
-update` moves forward again.
+Stop if the second command does not say the signature is good: `update`
+moves only to a release it has checked this way, and a tag it passed
+over is in the clone all the same. An earlier release lacks the fixes
+made since it (CHANGELOG.md). `git tag --sort=-v:refname` lists the
+releases, newest first. Your settings stay as they are: one the
+earlier release does not know is left alone and counts again after the
+next update. `spark-shell update` moves forward again.
 
 ## Where it runs
 
