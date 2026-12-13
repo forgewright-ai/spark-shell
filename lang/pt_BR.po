@@ -10678,3 +10678,18 @@ msgstr "abra um novo shell (exec $SHELL): ele lê seus novos arquivos de shell"
 
 msgid "then log out and log in on the first console (tty1) to start the desktop"
 msgstr "depois saia e entre no primeiro console (tty1) para iniciar o desktop"
+
+msgid "spark-shell on also applies these from your config"
+msgstr "spark-shell on aplica também isto a partir da sua configuração"
+
+msgid "(%s); they change how this machine starts:"
+msgstr "(%s); mudam como esta máquina inicia:"
+
+msgid "LOGIN=yes -- the login screen on tty1 at the next boot (sudo)"
+msgstr "LOGIN=yes -- tela de login no tty1 após reiniciar (sudo)"
+
+msgid "QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)"
+msgstr "QUIET_BOOT=yes -- sem menu nem mensagens ao iniciar (sudo)"
+
+msgid "spark-shell off puts both back and sets them to no."
+msgstr "spark-shell off desfaz os dois e os define como no."

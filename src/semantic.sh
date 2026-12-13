@@ -125,6 +125,7 @@ mcp_apply() {   # the mcp row of `on desktop`: each provider on spark's MCP list
 mcp_off() {   # off: our lines off spark's MCP list; a server of yours stays
     _sp=$(mcp_spark) || return 0
     _mo="$(mcp_mine)$(mcp_old)"; [ -n "$_mo" ] || return 0
+    if [ "$MODE" = dry ]; then row would mcp "take$_mo off spark's MCP list"; return 0; fi
     for s in $_mo; do "$_sp" mcp rm "$s" </dev/null >/dev/null 2>&1 || :; done
     row ok mcp "$(printf '%s' "$_mo" | wc -w | tr -d ' ') providers off spark's MCP list"
 }

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- voice: the ear hears, the words go in the terminal's line, the band shows it
 # sets: EAR_BIN VOICE_DIR VOICE_MODEL_SHA256 VOICE_MODEL_SIZE VOICE_MODEL_URL VOICE_PINS_THEN VOICE_PUNCT_SHA256 VOICE_PUNCT_SIZE VOICE_PUNCT_URL VOICE_REWRITE_SHA256 VOICE_REWRITE_SIZE VOICE_REWRITE_URL VOICE_RUNTIME_SHA256 VOICE_RUNTIME_SIZE VOICE_RUNTIME_URL VOICE_SIZE VOICE_TAP_MS
-# reads: DIALOG_URL OS REPO STATE_DIR TMP
+# reads: DIALOG_URL MODE OS REPO STATE_DIR TMP
 EAR_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-ear
 VOICE_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/ear   # the engine: lib/ and model/
 VOICE_TAP_MS=${SPARK_SHELL_VOICE_TAP_MS:-300}; case $VOICE_TAP_MS in ''|*[!0-9]*) VOICE_TAP_MS=300 ;; esac   # a tap: the key up within this of the key down; tests: longer, where two starts take more than that
@@ -67,11 +67,15 @@ voice_here() { [ "$VOICE" != no ] && wm_type_here && voice_engine >/dev/null 2>&
 voice_run_dir() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-voice"; }
 voice_want() { printf '%s' "$(voice_run_dir)/want"; }
 voice_state() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-voice.state"; }   # listening 0|1, level 0..7: the band reads it
+voice_is_session() {   # voice_is_session PID -- its command line is a voice session's own (voice_session), not any spark-shell's: a pid file may name a process that took the pid since
+    case " $(tr '\0' ' ' 2>/dev/null < "/proc/$1/cmdline")" in *"/spark-shell desktop voice --listen "*) return 0 ;; esac
+    return 1
+}
 voice_pid() {   # -> the running session's pid; false when none runs, or when what ran is a husk nothing reaped
     _vp=$(cat "$(voice_run_dir)/pid" 2>/dev/null) || return 1
     case $_vp in ''|*[!0-9]*) return 1 ;; esac
     kill -0 "$_vp" 2>/dev/null || return 1
-    [ ! -r "/proc/$_vp/cmdline" ] || tr '\0' ' ' < "/proc/$_vp/cmdline" | grep -q spark-shell || return 1
+    [ ! -r "/proc/$_vp/cmdline" ] || voice_is_session "$_vp" || return 1
     printf '%s\n' "$_vp"
 }
 voice_set_state() { _vss=$(voice_state).$$; printf 'listening %s\nlevel %s\n' "$1" "$2" > "$_vss" 2>/dev/null && mv "$_vss" "$(voice_state)" 2>/dev/null || rm -f "$_vss" 2>/dev/null || :; }
@@ -172,7 +176,11 @@ voice_listen() {   # voice_listen hold|now -- the session: the engine's words in
     voice_drop_want
     rm -f "$_vld/pid" "$_vld/engine" "$_vld/leash" "$_vld/words"
 }
-voice_off() { voice_stop || rm -f "$(voice_want)"; }   # off desktop: no session is left listening; the ear and its engine stay
+voice_off() {   # off, off desktop: no session is left listening; the ear and its engine stay
+    if ! voice_pid >/dev/null; then [ "$MODE" = dry ] || rm -f "$(voice_want)"; return 0; fi
+    if [ "$MODE" = dry ]; then row would voice "dictation stopped"; return 0; fi
+    voice_stop || :; row ok voice "dictation stopped"
+}
 voice_status() {
     if voice_pid >/dev/null; then echo "$(tl 'voice: listening')"
     elif voice_here; then echo 'voice: ready (hold Super+Space, or click the mic on a window)'

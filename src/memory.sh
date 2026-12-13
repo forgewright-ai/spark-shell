@@ -37,7 +37,8 @@ memory_install() {   # the guard's row of on desktop: in place as pinned, or fet
     fetching guard "spark-guard for $_mgr"
     curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_mgf" "$DIALOG_URL/$_mgr/spark-guard-$_mgt" 2>/dev/null || { rm -f "$_mgf"; row todo guard "could not fetch spark-guard for $_mgr -- spark-shell on desktop again"; return 0; }
     [ "$(sha256_of "$_mgf")" = "$_mgw" ] || { rm -f "$_mgf"; row todo guard "the spark-guard fetched for $_mgr is not the one the tree pins: not installed"; return 0; }
-    mkdir -p "$(dirname "$MEMORY_BIN")" && cp "$_mgf" "$MEMORY_BIN.new" && chmod 755 "$MEMORY_BIN.new" && mv "$MEMORY_BIN.new" "$MEMORY_BIN"
+    mkdir -p "$(dirname "$MEMORY_BIN")" && cp "$_mgf" "$MEMORY_BIN.new" && chmod 755 "$MEMORY_BIN.new" && mv "$MEMORY_BIN.new" "$MEMORY_BIN" \
+        || { rm -f "$MEMORY_BIN.new"; row todo guard "could not write $MEMORY_BIN -- spark-shell on again"; acting=0; return 0; }
     row ok guard "spark-guard installed for $_mgr ($MEMORY_BIN), sha256 checked"
     ! memory_pid >/dev/null || memory_stop   # a guard running the build before ends: memory_session starts this one
 }
