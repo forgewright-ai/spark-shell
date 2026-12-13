@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.219.3
 
 - spark-shell off takes the login screen and the quiet boot out of
   your config too, so a later spark-shell on does not bring them
@@ -18,6 +18,23 @@
   is said, with the step to take; it was said installed.
 - A layout is saved whole or not at all: a save that fails midway
   leaves the layout as it was.
+
+## v0.219.2
+
+- The notifications' own interface answers under its own name,
+  ai.forgewright.SparkShell.Notifications, and checks its callers.
+
+## v0.219.1
+
+- The memory guard is started again when it ends by itself. When it
+  cannot be kept running, a notification says so.
+
+## v0.219
+
+- `spark-shell theme check FILE` judges a theme file the way an install
+  does and changes nothing: no theme is saved and the look stays.
+- A theme file or a gallery picture is refused when its PNG does not
+  hold the pixels its header says, before anything draws it.
 
 ## v0.218.2
 

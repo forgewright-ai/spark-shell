@@ -117,7 +117,17 @@ class Signals(unittest.TestCase):
         return nid
 
     def own(self, method, *args):
-        return getattr(self.a.get_object(NAME, PATH), method)(*args, dbus_interface=OWN)
+        """A step of spark-shell's own: dbus-send to the own name, from a shell that runs the entry (its first
+        arguments name REPO/spark-shell), as notify_call runs in it. -> True or False for a boolean answer."""
+        said = []
+        for a in args:   # an array of ids, the one kind of argument the own methods take
+            said.append("array:uint32:" + ",".join(str(int(i)) for i in a))
+        run = subprocess.run(["sh", "-c", 'dbus-send --session --print-reply --reply-timeout=3000 "$@"; e=$?; exit $e',
+                              str(REPO / "spark-shell"), "--dest=" + OWN, PATH, "%s.%s" % (OWN, method)] + said,
+                             env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.address), capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.returncode, 0, "%s refused: %s" % (method, run.stderr))
+        last = run.stdout.strip().splitlines()[-1:] or [""]
+        return last[0].strip() == "boolean true" if "boolean" in last[0] else None
 
     def did(self, **said):
         """The person did something, as the drawer says it; the server has taken it when it writes its state again."""
@@ -161,7 +171,7 @@ class Signals(unittest.TestCase):
         self.own("Restore")
         self.did(event="dismissed", id=nid)
         self.own("Restore")
-        self.own("Dismiss", dbus.Array([dbus.UInt32(nid)], signature="u"))
+        self.own("Dismiss", [nid])
         self.assertEqual(len(self.closes(nid)), 1)
         self.assertEqual(self.history(), ["lunch"])
 
@@ -219,6 +229,20 @@ class Signals(unittest.TestCase):
         self.own("Resume")
         self.until(lambda: len([s for s in self.drawn() if s["id"] == nid]) == 3, "drawn after the idle screen")
         self.assertEqual(self.drawn()[-1]["actions"], [], "after Resume")
+
+    def test_an_own_step_from_another_process_is_refused_and_the_notice_stays(self):
+        """The own steps are spark-shell's: addressed to the standard name, or to the own one from a process that runs
+        no entry of ours, they are refused and nothing changes; from spark-shell's own process they act."""
+        nid = self.notify(self.b, "stays")
+        for dest in (NAME, OWN):
+            with self.assertRaises(dbus.exceptions.DBusException) as refused:
+                self.a.get_object(dest, PATH).Dismiss(dbus.Array([dbus.UInt32(nid)], signature="u"), dbus_interface=OWN)
+            self.assertEqual(refused.exception.get_dbus_name(), OWN + ".Refused", dest)
+        self.pump()
+        self.assertIn(nid, [n["id"] for n in json.loads((self.dir / "state").read_text())["shown"]])
+        self.assertEqual(self.closes(nid), [])
+        self.own("Dismiss", [nid])
+        self.until(lambda: nid not in [n["id"] for n in json.loads((self.dir / "state").read_text())["shown"]], "the own step's dismiss")
 
     def test_another_senders_word_on_an_id_is_nothing(self):
         mine = self.notify(self.a, "mine", ["reply", "Reply"])
