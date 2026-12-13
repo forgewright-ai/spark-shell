@@ -245,6 +245,8 @@ panel_rows_wifi wifi "${3:-}"
 class AccessPoints(unittest.TestCase):
     def test_a_network_that_cannot_be_joined_here_says_why_in_a_word(self):
         self.assertEqual(wifi.why_not(True, True, True, "wpa2", object()), "")
+        self.assertEqual(wifi.why_not(True, True, True, "enterprise", object()), "enterprise")
+        self.assertEqual(wifi.why_not(True, True, True, "unsupported", object()), "unsupported security")
         self.assertEqual(wifi.why_not(False, False, True, "wpa2", object()), "no name")
         self.assertEqual(wifi.why_not(False, True, False, "open", object()), "not an access point")
         self.assertEqual(wifi.why_not(False, True, True, "enterprise", object()), "enterprise")

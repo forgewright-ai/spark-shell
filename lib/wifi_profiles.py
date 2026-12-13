@@ -25,16 +25,16 @@ UNJOINED = "the selected network did not connect (a changed password, or out of 
 
 def why_not(mutable, named, station, security, observer):
     """-> the word a network that cannot be joined here says in its row, in a person's terms; empty for one that can."""
+    if security == "enterprise":   # first: a path whose mutable does not weigh the security still says it (red, #234)
+        return "enterprise"
+    if security == "unsupported":
+        return "unsupported security"   # WEP, WPA1 alone, OWE
     if mutable:
         return ""
     if not named:
         return "no name"
     if not station:
         return "not an access point"   # ad hoc, mesh: joined another way
-    if security == "enterprise":
-        return "enterprise"
-    if security == "unsupported":
-        return "unsupported security"   # WEP, WPA1 alone, OWE
     if observer is None:
         return "not ready to join"
     return ""
