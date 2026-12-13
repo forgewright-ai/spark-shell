@@ -946,6 +946,8 @@ if [ "$(uname -s)" != Darwin ]; then
     sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' "$REPO/spark-shell" desktop voice --listen now & _vop=$!
     echo "$_vop" > "$_vor/spark-shell-voice/pid"
 fi
+# a login screen and a quiet boot held in the config: off takes both keys out, so a later on (--yes among them) never brings them back unasked
+mkdir -p "$HOME/.config/spark-shell"; printf 'LOGIN=yes\nQUIET_BOOT=yes\n' >> "$HOME/.config/spark-shell/config"
 out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run); _od=$out; _offdry=$out
 printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.tmux\.conf' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
     && ok "off --dry-run: would rows for the rc link, the renders and the .bak, then the count" || bad "off dry-run rows" "$out"
@@ -955,6 +957,11 @@ printf '%s\n' "$out" | grep -q "^would  rc .*/$rc1 -- spark's hook line kept\$" 
 out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off)
 _odp=$(printf '%s\n' "$_od" | off_parts would); _oop=$(printf '%s\n' "$out" | off_parts ok)
 [ -n "$_odp" ] && [ "$_odp" = "$_oop" ] && ok "off --dry-run names every part off then acts on, and no other" || bad "off dry-run parts" "would: $_odp | did: $_oop"
+_okc=$HOME/.config/spark-shell/config
+printf '%s\n' "$_od" | grep -qxF "would  config       LOGIN=no ($_okc)" && printf '%s\n' "$_od" | grep -qxF "would  config       QUIET_BOOT=no ($_okc)" \
+    && printf '%s\n' "$out" | grep -qxF "ok     config       LOGIN=no ($_okc)" && printf '%s\n' "$out" | grep -qxF "ok     config       QUIET_BOOT=no ($_okc)" \
+    && grep -qx 'LOGIN=no' "$_okc" && grep -qx 'QUIET_BOOT=no' "$_okc" && ! grep -q '=yes$' "$_okc" \
+    && ok "off: a login screen and a quiet boot held in the config are taken out of it, each a would row in the dry run, so the next on does not bring them back" || bad "off boot keys" "$(printf '%s\n' "$_od" "$out" | grep ' config '; cat "$_okc")"
 if [ -n "$_vop" ]; then
     _vos=$(pstate "$_vop"); kill "$_vop" 2>/dev/null || :; wait "$_vop" 2>/dev/null || :
     printf '%s\n' "$_od" | grep -qx 'would  voice        dictation stopped' && printf '%s\n' "$out" | grep -qx 'ok     voice        dictation stopped' && case $_vos in ''|Z) : ;; *) false ;; esac \
@@ -5796,6 +5803,25 @@ rc=0; out=$(A on </dev/null 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "spark-shell: nothing was changed." ] && ok "warning: no answer at all is No" || bad "warning eof" "rc=$rc $out"
 snap > "$snap_b"
 cmp -s "$snap_a" "$snap_b" && ok "warning: a refused or stopped on leaves HOME byte for byte as it was" || bad "warning HOME changed" "$(diff "$snap_a" "$snap_b" | head -5)"
+# a login screen or a quiet boot the config holds is applied by any on: the screen names it before the question, whatever noun was given
+mkdir -p "$HOME/.config/spark-shell" "$H/root/etc/default" "$H/root/usr/sbin"; printf 'LOGIN=yes\nQUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
+printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '#!/bin/sh\n' > "$H/root/usr/sbin/update-grub"; chmod +x "$H/root/usr/sbin/update-grub"   # a boot spark-shell may quiet
+rc=0; out=$(printf 'n\n' | A on 2>&1) || rc=$?
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qxF 'spark-shell on also applies these from your config' \
+    && printf '%s\n' "$out" | grep -qxF "($HOME/.config/spark-shell/config); they change how this machine starts:" \
+    && printf '%s\n' "$out" | grep -qxF 'spark-shell off puts both back and sets them to no.' \
+    && printf '%s\n' "$out" | grep -qx '  login        LOGIN=yes -- tty1 shows the login screen from the next boot' \
+    && printf '%s\n' "$out" | grep -qx '  boot         QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)' \
+    && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] \
+    && ok "warning: on names the login screen and the quiet boot your config holds, before the question" || bad "warning boot keys" "rc=$rc $out"
+printf 'QUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
+out=$(printf 'n\n' | A on 2>&1) || :
+printf '%s\n' "$out" | grep -q '^  boot         QUIET_BOOT=yes' && ! printf '%s\n' "$out" | grep -q '^  login        LOGIN=yes' \
+    && ok "warning: only the one the config holds is named" || bad "warning boot key alone" "$out"
+rm -f "$H/root/usr/sbin/update-grub" "$H/root/etc/default/grub"
+out=$(printf 'n\n' | A on 2>&1) || :
+! printf '%s\n' "$out" | grep -q 'QUIET_BOOT=yes\|also applies these' && ok "warning: a quiet boot this machine's boot cannot take is not named as a change (the run's skip row says why)" || bad "warning boot skip" "$out"
+rm -f "$HOME/.config/spark-shell/config"
 rm -f "$snap_a" "$snap_b"
 [ ! -e "$H/sudo.log" ] && ok "warning: a refused or stopped on asks sudo nothing" || bad "warning sudo" "$(cat "$H/sudo.log")"
 # the desktop: the distro's PKG_DESKTOP, the login, Void's two lines
@@ -10574,6 +10600,18 @@ else
         && printf '%s\n' "$out" | grep -q "^ok     login        the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$" \
         && ok "Void: off login after it: every file gone, the package's config.toml back" || bad "void off" "$out $(find "$H/root/etc/spark-shell" "$H/root/usr/local" 2>&1)"
     out=$(LC off login 2>&1); ! printf '%s\n' "$out" | grep -q '^\(ok\|todo\) *login' && ok "Void: off login twice: nothing left, nothing said" || bad "void off twice" "$out"
+    # off desktop with the login screen on: that screen exists only to start this desktop, so it goes with it, said in the run and its dry run
+    LC on login --yes >/dev/null 2>&1 || :
+    _odl=$(ls "$le" 2>&1); _odd=$(LC off desktop --dry-run 2>&1 || :); _odl2=$(ls "$le" 2>&1)
+    out=$(LC off desktop 2>&1 || :)
+    grep -qx 'LOGIN=no' "$HOME/.config/spark-shell/config" && grep -qx 'DESKTOP=none' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -q '^\(ok\|todo\) *login ' \
+        && { [ ! -e "$le" ] || [ "$(cat "$le/boot" 2>/dev/null)" = off ]; } && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] \
+        && printf '%s\n' "$_odd" | grep -q "^would  login        the console login on tty1 from the next boot, the login screen's files removed (sudo)\$" \
+        && printf '%s\n' "$_odd" | grep -q '^would  config       LOGIN=no ' && [ "$_odl" = "$_odl2" ] \
+        && ok "Void: off desktop with the login screen on takes the screen off too (LOGIN=no, the boot back to the console login), each a would row in its dry run" || bad "void off desktop login" "dry: $_odd | run: $out | $(ls "$le" 2>&1)"
+    sh "$H/boot.sh"; LC off login >/dev/null 2>&1 || :
+    [ -L "$H/root/etc/runit/runsvdir/default/agetty-tty1" ] && [ ! -e "$H/root/etc/runit/runsvdir/default/greetd" ] && [ ! -e "$le" ] \
+        && ok "Void: after off desktop the next boot has the console login on tty1, no login screen for a desktop that is off" || bad "void off desktop boot" "$(ls -la "$H/root/etc/runit/runsvdir/default" "$le" 2>&1)"
     # visudo refuses: nothing written
     sed 's|/usr/bin/reboot|BAD|' "$C/template/login/sudoers" > "$H/s" && cp "$H/s" "$C/template/login/sudoers"
     out=$(LC on login --yes 2>&1 || :)

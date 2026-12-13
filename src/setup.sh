@@ -36,6 +36,18 @@ warn_wrap() {   # warn_wrap LABEL WORDS... -- one row of the desktop list, wrapp
         }
         print line }'
 }
+on_warning_boot() {   # on_warning_boot [desktop|login] -- before the question: the login screen and quiet boot this run applies because the config holds them, not because it was asked now
+    [ "$OS" != Darwin ] || return 0
+    _owb=$( config_load >/dev/null 2>&1
+        _owl=no; [ "${1:-}" = login ] || ! login_wanted || _owl=yes   # on login names its own above
+        _owq=no; [ "$QUIET_BOOT" != yes ] || [ -n "$(boot_refusal "$(boot_shape)")" ] || _owq=yes   # a boot it cannot quiet is a skip row of the run, as before
+        printf '%s %s' "$_owl" "$_owq" ) || return 0
+    case $_owb in 'no no') return 0 ;; esac
+    printf '\n%s\n%s\n\n' "$(tl 'spark-shell on also applies these from your config')" "$(tl '(%s); they change how this machine starts:' "$CONFIG")"
+    case $_owb in yes*) warn_wrap login "$(tl 'LOGIN=yes -- tty1 shows the login screen from the next boot (sudo)')" ;; esac
+    case $_owb in *' yes') warn_wrap boot "$(tl 'QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)')" ;; esac
+    printf '\n%s\n' "$(tl 'spark-shell off puts both back and sets them to no.')"
+}
 on_warning() {   # on_warning [desktop|login] -- at the very start of on: what it changes, then the question
     noun_ok on "$@"
     asks || return 0
@@ -55,6 +67,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
             warn_wrap power "lets $LOGIN_ACCOUNT run reboot and poweroff, nothing else (sudo)"
         fi
         printf '\n%s\n%s\n' 'spark-shell off login puts the console login back.' 'Packages stay.'
+        on_warning_boot login
         ask_continue
         return 0
     fi
@@ -90,6 +103,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         fi
         printf '\n%s\n%s\n' 'spark-shell off desktop puts the login back.' 'Packages stay.'
     fi
+    on_warning_boot "${1:-}"
     [ "$PM" != pacman ] || printf '\n%s\n' 'On Arch, missing packages require a full system upgrade; pacman asks first.'
     ask_continue
 }
@@ -269,6 +283,7 @@ cmd_off() {   # cmd_off [desktop|login]
     if [ "${1:-}" = desktop ]; then
         config_set DESKTOP none
         DESKTOP=none; export DESKTOP
+        off_boot_keys LOGIN   # the login screen exists only to start this desktop: it goes with it
         # shellcheck disable=SC2046   # a list of paths, a word each
         hand_back $(off_renders desktop)
         user_dirs_off
@@ -276,6 +291,7 @@ cmd_off() {   # cmd_off [desktop|login]
         portal_off
         pointer_off
         old_greetd_off
+        login_screen_off
         seat_off
         sound_off
         light_off
@@ -331,6 +347,7 @@ cmd_off() {   # cmd_off [desktop|login]
     [ "$OS" = Darwin ] || clipboard_off
     machine_off
     pm_detect
+    off_boot_keys LOGIN QUIET_BOOT
     console_off   # the palette, the font, the login screen and the boot, as they were
     # spark's hook line survives the hand-back when spark is installed here
     hook_line=''
@@ -351,6 +368,14 @@ cmd_off() {   # cmd_off [desktop|login]
     echo "$(tl 'open a new shell (exec $SHELL)')"
 }
 
+off_boot_keys() {   # off_boot_keys KEY... -- a setting that changes how the machine boots goes with what it set up: a later on, --yes among them, never brings it back unasked
+    for _obk in "$@"; do
+        config_is "$_obk" yes || continue
+        if [ "$MODE" = dry ]; then row would config "$_obk=no ($CONFIG)"; continue; fi
+        config_set "$_obk" no
+        eval "$_obk=no"
+    done
+}
 off_renders() {   # off_renders [desktop] -> the renders off hands back, off desktop's alone when asked: one list for the run and its dry run
     # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
     [ "${1:-}" = desktop ] || printf '%s ' "$RENDERED" .config/starship.toml .config/yazi/theme.toml .config/mako/config
@@ -377,6 +402,7 @@ off_would() {   # off_would [desktop|login]
     ! machine_there || row would machine "remove what the desktop told spark's prompt line ($(files_home "$(machine_dir)"))"
     if [ "${1:-}" = desktop ]; then
         [ "$DESKTOP" = none ] || row would config "DESKTOP=none ($CONFIG)"
+        off_boot_keys LOGIN
         list=$(off_renders desktop)
     else
         for f in $(rc_files) .local/bin/spark-shell; do
@@ -401,7 +427,7 @@ off_would() {   # off_would [desktop|login]
     done
     [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; pointer_off; }
     old_greetd_off
-    [ "${1:-}" = desktop ] || login_screen_off
+    login_screen_off
     seat_off
     sound_off
     light_off
@@ -413,7 +439,7 @@ off_would() {   # off_would [desktop|login]
     power_sleep_off
     lock_pam_off
     accounts_off
-    if [ "${1:-}" != desktop ]; then pm_detect; console_off; fi
+    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_BOOT; pm_detect; console_off; fi
     dry_close
 }
 

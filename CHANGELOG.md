@@ -2,6 +2,14 @@
 
 ## vnext
 
+- spark-shell off takes the login screen and the quiet boot out of
+  your config too, so a later spark-shell on does not bring them
+  back.
+- spark-shell off desktop takes the login screen off with the
+  desktop: it no longer leaves a login screen for a desktop that is
+  off.
+- spark-shell on names a login screen or a quiet boot your config
+  holds before it asks to continue.
 - spark-shell off stops dictation that is listening, as off desktop
   does.
 - off --dry-run and off desktop --dry-run list every step the real run
