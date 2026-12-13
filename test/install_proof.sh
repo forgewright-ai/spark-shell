@@ -52,7 +52,7 @@ etc_before=$(etc_ours | grep -v '/sudoers.d/spark-shell-install-proof$' || :)
 as_user "mkdir -p .config/sway && printf '# mine: bashrc\n' > .bashrc && printf '# mine: tmux\n' > .tmux.conf && printf '# mine: sway\n' > .config/sway/config && git config --global --add safe.directory '*'"
 chmod -R a+rX "$REPO"
 as_user "git clone -q '$REPO' '$C'"
-tested=$(git -C "$REPO" rev-parse HEAD)
+tested=$(as_user "git -C '$C' rev-parse HEAD")   # asked as the user: the checkout is another's, and git answers its owner and those who say they trust it
 home_now > /tmp/install_proof.home.before
 groups_before=$(id -Gn "$U")
 
