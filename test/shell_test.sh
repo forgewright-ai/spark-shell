@@ -8062,6 +8062,14 @@ mcp notes "$(call 1 notes_category_rename '{"name":"work","to":"Work"}')"
 [ -f "$_nrd/Work/plan.md" ] && [ "$(find "$_nrd" -mindepth 1 -maxdepth 1 -iname work | grep -c .)" = 1 ] && grep -q "$(printf '1\tWork$')" "$HOME/.config/spark-shell/notes-colors" \
     && ! find "$_nrd" -maxdepth 1 -name '.rename*' | grep -q . || _ng="$_ng [case rename: $(ans 1 | head -c 200) $(ls -a "$_nrd" | tr '\n' ' ')]"
 mv "$_nrd/Work" "$_nrd/work.t" && mv "$_nrd/work.t" "$_nrd/work"
+# a disk that keeps case can hold work and Work both: renaming work to Work is refused and leaves work as it was (red, #225)
+mkdir -p "$_nrd/Work"
+if [ "$(find "$_nrd" -mindepth 1 -maxdepth 1 -iname work | grep -c .)" = 2 ]; then
+    mcp notes "$(call 1 notes_category_rename '{"name":"work","to":"Work"}')"
+    ans 1 | jq -r '.result.content[0].text' | grep -q 'Work is taken: nothing renamed' && [ -f "$_nrd/work/plan.md" ] \
+        && ! find "$_nrd" -name '.rename*' | grep -q . || _ng="$_ng [both: $(ans 1 | head -c 200) $(find "$_nrd" | tr '\n' ' ')]"
+    rmdir "$_nrd/Work"
+fi
 [ -z "$_ng" ] && ok "a category's row (#a5-notes): first under its heading, Enter steps its color, beside its notes as well; F2 renames it, a case-only clash refused, a change of case alone renamed, a backslash in its name kept to one color line, the color goes with it, undo renames it back; a note's move lists the other categories, no category and a new one" || bad "notes category row" "$_ng"
 rm -rf "${_nrd:?}/work" "${_nrd:?}/home" "$HOME/.config/spark-shell/notes-colors"
 printf '#!/bin/sh\ncase "$1" in +%%s) echo 1234567890 ;; *) exec %s "$@" ;; esac\n' "$(command -v date)" > "$H/.local/bin/date"

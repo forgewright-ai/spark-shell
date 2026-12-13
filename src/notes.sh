@@ -58,7 +58,10 @@ note_category_rename() {   # note_category_rename NAME TO -- under notes' lock: 
     if [ "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')" ]; then
         # a change of case alone: through a name of its own, as a disk that ignores case sees the new name as the old (red, #225)
         _ncv=$NOTES_DIR/.rename.$$
-        mv -n "$_ncr" "$_ncv" && [ ! -e "$_ncr" ] && mv -n "$_ncv" "$NOTES_DIR/$2" || { [ ! -d "$_ncv" ] || mv -n "$_ncv" "$_ncr"; echo "$(tl 'could not rename %s' "$1")"; return 1; }
+        mv -n "$_ncr" "$_ncv" && [ ! -e "$_ncr" ] || { echo "$(tl 'could not rename %s' "$1")"; return 1; }
+        # a disk that keeps case can hold both names: the new one there already is taken (red, #225)
+        [ ! -e "$NOTES_DIR/$2" ] && [ ! -L "$NOTES_DIR/$2" ] || { mv -n "$_ncv" "$_ncr"; echo "$(tl '%s is taken: nothing renamed' "$2")"; return 1; }
+        mv -n "$_ncv" "$NOTES_DIR/$2" && [ ! -e "$_ncv" ] || { [ ! -d "$_ncv" ] || mv -n "$_ncv" "$_ncr"; echo "$(tl 'could not rename %s' "$1")"; return 1; }
     else
         [ ! -e "$NOTES_DIR/$2" ] && [ ! -L "$NOTES_DIR/$2" ] || { echo "$(tl '%s is taken: nothing renamed' "$2")"; return 1; }
         mv -n "$_ncr" "$NOTES_DIR/$2" && [ ! -e "$_ncr" ] || { echo "$(tl 'could not rename %s' "$1")"; return 1; }
