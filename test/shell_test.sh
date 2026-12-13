@@ -8433,7 +8433,15 @@ EOF
     # a script, named by its own name as an interpreter's script is; a copy of sleep is a uutils multicall on
     # Ubuntu 26.04, which knows no such name and exits at once; it sleeps in itself, so no child is left behind
     printf '#!/usr/bin/env python3\nimport time\ntime.sleep(600)\n' > "$H/spark-test-sleeper"; chmod +x "$H/spark-test-sleeper"
-    "$H/spark-test-sleeper" & _tsl=$!; sleep 0.5
+    # asked to end once it is the program it is named for, waited for up to 5 s: until its interpreter runs it, the
+    # process is still this shell's copy and then env, and the page knows no spark-test-sleeper. A fixed 0.5 s was
+    # too short once on the reference machine (2026-12-12: "spark-test-sleeper is not running", wait=none)
+    "$H/spark-test-sleeper" & _tsl=$!
+    _tsi=0; while [ "$_tsi" -lt 50 ]; do
+        _tsc=$(tr '\000' ' ' 2>/dev/null < "/proc/$_tsl/cmdline") || _tsc=''
+        case $_tsc in *python*spark-test-sleeper*) case $_tsc in *env\ *) ;; *) break ;; esac ;; esac
+        sleep 0.1; _tsi=$((_tsi + 1))
+    done
     (SPARK_SHELL_PROC=/proc; export SPARK_SHELL_PROC; mcp system "$(call 1 system_end '{"name":"spark-test-sleeper"}')")   # the real one: the section's bar fixture set a fake
     # its death is read from wait, not kill -0: until this shell reaps it, a child that ended is a zombie, and dash reaps
     # it only here; never a wait on one still running (600 seconds)
@@ -13574,6 +13582,47 @@ EOF
     [ "$(ans 1 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"restarting"}' ] && grep -qx 'systemctl reboot' "$HOME/power.log" \
         && [ "$(ans 2 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"back from suspend"}' ] && grep -qx 'swaylock' "$HOME/power.log" && grep -qx 'systemctl suspend' "$HOME/power.log" && ! grep -qs 'power suspend' "$HOME/swaymsg.log" \
         && ok "power restart: logind restarts it; power suspend: the screen locks, logind suspends, and the receipt comes on waking (the dialog design notes, v0.127)" || bad "power calls" "$(cat "$H/mcp.out") $(cat "$HOME/power.log" "$HOME/swaymsg.log" 2>&1)"
+    # shut down and log out, run: logind powers the machine off, the compositor is told to exit
+    rm -f "$HOME/power.log" "$HOME/swaymsg.log"
+    pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
+$(mcp_wire)
+$(call 1 power_shutdown)
+$(call 2 power_logout)
+EOF
+    [ "$(ans 1 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"shutting down"}' ] && grep -qx 'systemctl poweroff' "$HOME/power.log" \
+        && [ "$(ans 2 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"logging out"}' ] && grep -qx 'exit' "$HOME/swaymsg.log" \
+        && ok "power shut down: logind powers it off; power log out: the compositor is told to exit" || bad "power shutdown, logout" "$(cat "$H/mcp.out") $(cat "$HOME/power.log" "$HOME/swaymsg.log" 2>&1)"
+    # what will not happen is said, each in its own words: logind refusing (another login is open), a compositor that
+    # does not exit, a suspend that does not start, and a machine that cannot suspend at all (its row is gone, so the step is refused)
+    cp "$H/.local/bin/systemctl" "$H/systemctl.kept"; cp "$H/.local/bin/swaymsg" "$H/swaymsg.kept"
+    printf '#!/bin/sh\necho "systemctl $*" >> "$HOME/power.log"\necho "Operation inhibited by another session." >&2\nexit 1\n' > "$H/.local/bin/systemctl"
+    printf '#!/bin/sh\ncase "$*" in "-t get_version") echo "{\\"human_readable\\":\\"stub\\"}" ;; "-t get_tree") echo "{}" ;; exit) exit 1 ;; *) echo "$*" >> "$HOME/swaymsg.log" ;; esac\n' > "$H/.local/bin/swaymsg"
+    rm -f "$HOME/power.log" "$HOME/swaymsg.log"
+    pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
+$(mcp_wire)
+$(call 1 power_shutdown)
+$(call 2 power_restart)
+$(call 3 power_logout)
+$(call 4 power_suspend)
+EOF
+    cp "$H/systemctl.kept" "$H/.local/bin/systemctl"; cp "$H/swaymsg.kept" "$H/.local/bin/swaymsg"
+    echo 'disk' > "$S/power/state"
+    pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp2.out" 2>/dev/null <<EOF
+$(mcp_wire)
+$(call 5 power_suspend)
+EOF
+    echo 'freeze mem disk' > "$S/power/state"
+    _pn5=$(grep '"id":5' "$H/mcp2.out" | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")' 2>/dev/null || :)
+    [ "$(ans 1 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not: Operation inhibited by another session.|true' ] \
+        && [ "$(ans 2 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not: Operation inhibited by another session.|true' ] \
+        && [ "$(ans 3 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'logging out
+sway did not exit|true' ] \
+        && [ "$(ans 4 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'suspending
+the machine did not suspend|true' ] \
+        && [ "$_pn5" = 'suspend is not in the list now|true' ] \
+        && ok "power, refused: what logind will not do is said in its own words, a compositor that does not exit and a suspend that does not start are said, and a machine that cannot suspend has no suspend step to take; each an error" \
+        || bad "power refusals" "$(cat "$H/mcp.out") | $_pn5"
+    rm -f "$H/systemctl.kept" "$H/swaymsg.kept" "$H/mcp2.out"
     rm -rf "$H/root/run/systemd" "$HOME/power.log"; mkdir -p "$H/root/etc/runit" "$H/root/usr/bin"
     printf '#!/bin/sh\n' > "$H/root/usr/bin/zzz"; printf '#!/bin/sh\n' > "$H/root/usr/bin/reboot"; chmod +x "$H/root/usr/bin/zzz" "$H/root/usr/bin/reboot"
     printf '#!/bin/sh\necho "visudo $*" >> "$HOME/root.log"\n[ ! -e "$HOME/visudo.no" ]\n' > "$H/.local/bin/visudo"; chmod +x "$H/.local/bin/visudo"
@@ -13600,6 +13649,14 @@ EOF
         && grep -qxF "$me ALL=(root) NOPASSWD: /usr/bin/zzz \"\", /usr/bin/reboot \"\", /usr/bin/poweroff \"\"" "$sud" && [ "$(ls -l "$sud" | cut -c1-10)" = '-r--r-----' ] \
         && grep -qF "subject.user == \"$me\"" "$pol" && grep -qF '"org.freedesktop.udisks2.filesystem-mount"' "$pol" && ! grep -q 'filesystem-mount-system\|encrypted-unlock' "$pol" \
         && ok "runit: on desktop writes the sudo rule (zzz, reboot, poweroff, no argument, 0440, checked by visudo) and the polkit rule for your drives alone (#72, #73)" || bad "runit rules" "$out $(cat "$sud" "$pol" 2>&1)"
+    # the accounts helper and its sudo rule, the widest rule on desktop writes: the administrators' group, that one command, a password asked for each change
+    _ah=$H/root/usr/local/lib/spark-shell/accounts; _as=$H/root/etc/sudoers.d/spark-shell-accounts; _ar=$HOME/.local/state/spark-shell/accounts.root
+    sh "$SH" on desktop --yes -v 2>&1 | grep -q '^ok     accounts     administrators change accounts from the dialog (/usr/local/lib/spark-shell/accounts)$' \
+        && [ "$(ls -l "$_ah" | cut -c1-10)" = '-rwxr-xr-x' ] && [ "$(ls -l "$_as" | cut -c1-10)" = '-r--r-----' ] && [ -s "$_ar" ] \
+        && grep -qE '^%[a-z]+ ALL=\(root\) /usr/local/lib/spark-shell/accounts$' "$_as" && [ "$(grep -c '^%' "$_as")" = 1 ] \
+        && grep -qxF 'Defaults!/usr/local/lib/spark-shell/accounts timestamp_timeout=0, passwd_tries=1' "$_as" && ! grep -q 'NOPASSWD' "$_as" && ! grep -q '@[A-Z_]*@' "$_as" "$_ah" \
+        && ok "on desktop writes the accounts helper (0755) and its sudo rule, by its record: one group, that one command, a password for each change and never NOPASSWD, 0440" \
+        || bad "accounts rule" "$(ls -l "$_ah" "$_as" "$_ar" 2>&1) $(cat "$_as" 2>&1)"
     _vs=$(grep -c . "$HOME/root.log"); out=$(sh "$SH" on desktop --yes -v 2>&1 || :)
     [ "$(grep -c . "$HOME/root.log")" = "$_vs" ] && printf '%s\n' "$out" | grep -q '^ok     power ' && ok "runit: on again finds both rules as written and writes neither" || bad "runit rules again" "$out"
     # the drives' rule follows logind: elogind's seats make polkit see the local, active session; with none it sees no session
@@ -13641,6 +13698,8 @@ EOF
     [ ! -e "$hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] && ok "off desktop: the sleep hook gone, by its record" || bad "off sleep hook" "$(ls -R "$H/root/etc/zzz.d" 2>&1)"
     [ ! -e "$sud" ] && [ ! -e "$pol" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sudoers" ] && [ ! -e "$HOME/.local/state/spark-shell/storage.polkit" ] && [ ! -e "$svc" ] \
         && ok "off desktop: both rules gone, by spark-shell's records, and the notifications' service file with them" || bad "off rules" "$(ls -R "$H/root/etc" 2>&1)"
+    [ ! -e "$_ah" ] && [ ! -e "$_as" ] && [ ! -e "$_ar" ] && printf '%s\n' "$_noff" | grep -q '^ok *accounts *the accounts helper and its sudo rule are gone$' \
+        && ok "off desktop: the accounts helper and its sudo rule gone, by the record, and the record with them" || bad "off accounts rule" "$(ls -l "$_ah" "$_as" "$_ar" 2>&1) $(printf '%s\n' "$_noff" | grep accounts)"
     rm -rf "$H/root/etc/runit"
 fi
 

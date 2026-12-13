@@ -70,6 +70,59 @@ def shutdown_state(process):
     return result
 
 
+def home_state(home):
+    """Every process whose HOME is this fixture's, with its command, what it waits in and what it holds open: a
+    session that does not end is held by one of them, whatever group or session it went to."""
+    found = []
+    if sys.platform != 'linux':
+        return found
+    want = b'HOME=' + str(home).encode()
+    for entry in Path('/proc').iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if want not in (entry / 'environ').read_bytes().split(b'\0'):
+                continue
+            fields = (entry / 'stat').read_text().rsplit(')', 1)[1].split()
+            fds = {}
+            for descriptor in (entry / 'fd').iterdir():
+                try:
+                    fds[descriptor.name] = os.readlink(descriptor)[-60:]
+                except OSError:
+                    pass
+            found.append({'pid': int(entry.name), 'parent': int(fields[1]), 'state': fields[0], 'wait': (entry / 'wchan').read_text().strip(),
+                          'command': (entry / 'cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')[:120], 'fds': fds})
+        except (OSError, ValueError, IndexError):
+            continue
+    return found
+
+
+def session_within(argv, env, sent, seconds, home, what):
+    """A session's output, or a failure that says what held it. At SECONDS the processes of HOME are listed before
+    anything is ended; then the session's whole group is ended, and its pipes are waited on for five seconds and no
+    more: a child that went to a session of its own (a job started apart) may still hold one, and a wait with no
+    end there would take the record with it (red's finding on this record's first form)."""
+    client = subprocess.Popen(argv, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        return client.communicate(sent, timeout=seconds)[0]
+    except subprocess.TimeoutExpired:
+        held = json.dumps(home_state(home))
+        try:
+            os.killpg(client.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            client.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        for pipe in (client.stdin, client.stdout, client.stderr):
+            try:
+                pipe.close()
+            except OSError:
+                pass
+        raise AssertionError("a session did not end in %d seconds: %s; the processes of this home: %s" % (seconds, what, held)) from None
+
+
 def title(name, key):
     """The name home says a bundled theme by (v0.172): its own family's title, its palette's own name, else its
     name's words with capitals. NAME as the curation lists it, KEY its folder."""
@@ -1050,6 +1103,33 @@ wait $!
         self.assertFalse((d / "downloads.zip").exists(), "undo trashes the zip")
         self.assertEqual(list(jobs_dir.glob("*.json")), [], "each record taken once and gone")
 
+    def test_a_session_that_does_not_end_says_what_held_it_within_seconds(self):
+        """The record of a session that hangs: a stand-in whose child went to a session of its own and holds the
+        session's pipes, as a job started apart would. The failure comes within seconds, not when the pipes end."""
+        pid_file = self.home / "held.pid"
+        stand_in = ("import os, sys, time\n"
+                    "if os.fork() == 0:\n"
+                    "    os.setsid()\n"
+                    "    open(sys.argv[1], 'w').write(str(os.getpid()))\n"
+                    "    time.sleep(120)\n"
+                    "time.sleep(120)\n")
+        started = time.monotonic()
+        try:
+            with self.assertRaises(AssertionError) as caught:
+                session_within([sys.executable, "-c", stand_in, str(pid_file)], dict(self.env, HOME=str(self.home)), "", 1, self.home, "a stand-in")
+            took = time.monotonic() - started
+            self.assertLess(took, 12, "the failure waits for no pipe")
+            self.assertIn("a session did not end in 1 seconds: a stand-in", str(caught.exception))
+            if sys.platform == "linux":
+                self.assertIn(pid_file.read_text(), str(caught.exception), "the child that holds the pipes is listed")
+            print("  ok   a session that does not end says what held it: %.1f s, its pipes still held by a child apart" % took, file=sys.stderr)
+        finally:
+            if pid_file.exists():
+                try:
+                    os.kill(int(pid_file.read_text()), signal.SIGKILL)
+                except (OSError, ValueError):
+                    pass
+
     def test_an_extract_starts_apart_and_the_page_answers_beside_its_live_job_as_fast_as_alone(self):
         """An extract starts apart (its call returns while the job cannot run yet), the page answers beside its live job
         about as fast as alone, and the job then runs to its end. Bounded by this runner's own read, the median of three
@@ -1072,9 +1152,12 @@ wait $!
         def session(*calls):
             packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots] + list(calls)
             started = time.monotonic()
-            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
-                                    input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=60)
-            return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}, time.monotonic() - started
+            # which session it was and what held it, before the cleanup takes the evidence: a session did not end in
+            # 60 s once on the reference machine (2026-12-12), and the line said neither
+            out = session_within([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], self.env,
+                                 "".join(json.dumps(p) + "\n" for p in packets), 60, self.home,
+                                 "provide files, %s" % [(c.get("method"), (c.get("params") or {}).get("name")) for c in calls])
+            return {p["id"]: p for p in map(json.loads, out.splitlines()) if "id" in p and p["id"] != "roots"}, time.monotonic() - started
         uri = "spark-shell://files/rows/" + base64.b64encode(str(root / "downloads").encode()).decode().rstrip("=").replace("+", "-").replace("/", "_")
 
         def row(replies, n, job):
