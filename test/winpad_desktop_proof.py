@@ -1324,6 +1324,79 @@ def round_in(palette, binary, evidence):
                     settle(lambda: not on_pad(left), 5)
                     ok(not on_pad(left), "a tap on an icon brings its window back, as a click does")
                 capture("touch-tapped")
+            # a finger on a title's marks (the owner, 2026-12-13: they did not answer one): a tap on close, minimize,
+            # fill and tile-or-float acts as the click does, on a tiled window and on a floating one; close's cell for a
+            # finger reaches the band's left edge; and a finger drags a floating window by its title, as sway lets it
+            from voice_desktop_proof import glyphs   # noqa: E402  the ink of a box of the screen, a blank column apart
+
+            def node(pid):
+                return foot(pid)
+
+            def marks(pid):   # the band's marks as the screen shows them: close, minimize and fill; tile-or-float
+                n = node(pid)
+                r, d = n["rect"], n["deco_rect"]
+                y, h = r["y"] - d["height"] + 2, d["height"] - 4
+                left, right = (r["x"] + 8, y, 100, h), (r["x"] + r["width"] - 68, y, 60, h)
+                ls = [(left[0] + c[0] + c[1] // 2, y + h // 2) for c in glyphs(env, left) if c[1] <= 14][:3]
+                rs = [(right[0] + c[0] + c[1] // 2, y + h // 2) for c in glyphs(env, right) if c[1] <= 14][-1:]
+                return ls + rs if len(ls) == 3 and len(rs) == 1 else None
+
+            def titled(name, floating=False):
+                w = open_foot(name)
+                wait_for(lambda: foot(w.pid), "foot %s mapped" % name)
+                if floating:
+                    subprocess.run(["swaymsg", "[pid=%d] floating enable, resize set 700 400, move position center" % w.pid], env=env, capture_output=True)
+                subprocess.run(["swaymsg", "[pid=%d] border normal 2, focus" % w.pid], env=env, capture_output=True)
+                settle(lambda: marks(w.pid) is not None, 6)
+                return w
+
+            subprocess.run(["swaymsg", "workspace", "8"], env=env, capture_output=True)
+            for floating in (False, True):
+                kind = "floating" if floating else "tiled"
+                w = titled("MARKS", floating)
+                m = marks(w.pid)
+                ok(m is not None, "a %s window's band shows its four marks to tap" % kind, m)
+                if not m:
+                    w.terminate()
+                    continue
+                capture("touch-marks-" + kind)
+                was = node(w.pid)["type"]
+                finger.tap(*m[3])
+                ok(settle(lambda: node(w.pid)["type"] != was, 5), "%s: a tap on tile-or-float changes it, as a click does" % kind, node(w.pid)["type"])
+                finger.tap(*marks(w.pid)[3]) if marks(w.pid) else None
+                settle(lambda: node(w.pid)["type"] == was, 5)
+                before = node(w.pid)["rect"]
+                finger.tap(*(marks(w.pid) or m)[2])
+                ok(settle(lambda: node(w.pid)["rect"] != before, 5), "%s: a tap on fill fills the area, as a click does" % kind, (before, node(w.pid)["rect"]))
+                finger.tap(*(marks(w.pid) or m)[1])
+                ok(settle(lambda: on_pad(w.pid), 5), "%s: a tap on minimize puts it on the pad, as a click does" % kind)
+                w.terminate()
+                wait_for(lambda: foot(w.pid) is None, "the minimized foot gone")
+                w = titled("CLOSE", floating)
+                m = marks(w.pid)
+                if m:
+                    n = node(w.pid)
+                    if floating:
+                        finger.tap(*m[0])
+                        ok(settle(lambda: foot(w.pid) is None, 5), "%s: a tap on close closes it, as a click does" % kind)
+                    else:
+                        # the band's very left edge, left of close's own cell: a finger's close reaches it
+                        finger.tap(n["rect"]["x"] + 2, m[0][1])
+                        ok(settle(lambda: foot(w.pid) is None, 5), "%s: a tap at the band's very left edge, before close's cell, closes it" % kind)
+                if foot(w.pid):
+                    w.terminate()
+            # a finger drags a floating window by its title: sway's, kept here so no change of ours loses it
+            w = titled("DRAG", True)
+            n = node(w.pid)
+            before = (n["rect"]["x"], n["rect"]["y"])
+            finger.drag((n["rect"]["x"] + n["rect"]["width"] // 2, n["rect"]["y"] - n["deco_rect"]["height"] // 2),
+                        (n["rect"]["x"] + n["rect"]["width"] // 2 - 200, n["rect"]["y"] - n["deco_rect"]["height"] // 2 + 120), steps=12)
+            time.sleep(0.6)
+            after = (node(w.pid)["rect"]["x"], node(w.pid)["rect"]["y"])
+            ok(abs(after[0] - before[0] + 200) <= 12 and abs(after[1] - before[1] - 120) <= 12,
+               "a finger on a floating window's title drags it, as sway lets it", (before, after))
+            print("  info mic: its mark shows on a terminal's band where voice is here; this desktop has none to tap", flush=True)
+            w.terminate()
             for child in (one, two):
                 child.terminate()
             wait_for(lambda: foot(one.pid) is None and foot(two.pid) is None, "the touched windows gone")

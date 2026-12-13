@@ -336,6 +336,22 @@ pub fn glyph_at(band: Rect, cell: f64, x: f64, y: f64, with_mic: bool) -> Option
     }
 }
 
+/// The button a finger is on: as glyph_at, and close takes the title's padding before it to the band's left edge
+/// and tile-or-float the padding after it to the right edge, so a fingertip at the band's ends still finds them.
+/// The cells the pointer takes and what is drawn stay where they are.
+pub fn finger_glyph_at(band: Rect, cell: f64, x: f64, y: f64, with_mic: bool) -> Option<Glyph> {
+    let [close, _, _, float, _] = glyph_cells(band, cell);
+    let reach_close = Rect::new(band.x, band.y, close.x + close.w - band.x, band.h);
+    let reach_float = Rect::new(float.x, band.y, band.x + band.w - float.x, band.h);
+    if reach_close.has(x, y) {
+        Some(Glyph::Close)
+    } else if reach_float.has(x, y) {
+        Some(Glyph::Float)
+    } else {
+        glyph_at(band, cell, x, y, with_mic)
+    }
+}
+
 fn meets(a: Rect, b: Rect) -> bool {
     a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 }
@@ -518,6 +534,18 @@ mod tests {
         assert_eq!(glyph_at(b[0].rect, 10.0, 120.0, 50.0, true), Some(Glyph::Mic));
         assert_eq!(glyph_at(b[0].rect, 10.0, 180.0, 50.0, true), None);
         assert_eq!(GLYPHS.chars().count(), 9);
+        // a finger (the owner, 2026-12-13): close takes the 12 px before it to the band's left edge, tile-or-float the
+        // 12 px after it to the right edge; between them it finds what the pointer finds, and off the band nothing
+        let band = b[0].rect;
+        assert_eq!(finger_glyph_at(band, 10.0, 8.0, 50.0, false), Some(Glyph::Close), "the band's very left edge");
+        assert_eq!(glyph_at(band, 10.0, 8.0, 50.0, false), None, "the pointer's cells are as they were");
+        assert_eq!(finger_glyph_at(band, 10.0, 791.0, 50.0, false), Some(Glyph::Float), "the band's very right edge");
+        assert_eq!(glyph_at(band, 10.0, 791.0, 50.0, false), None);
+        for (x, g) in [(35.0, Some(Glyph::Close)), (65.0, Some(Glyph::Min)), (95.0, Some(Glyph::Fill)), (765.0, Some(Glyph::Float)), (300.0, None)] {
+            assert_eq!(finger_glyph_at(band, 10.0, x, 50.0, false), g, "at {x}");
+        }
+        assert_eq!(finger_glyph_at(band, 10.0, 120.0, 50.0, true), Some(Glyph::Mic));
+        assert_eq!(finger_glyph_at(band, 10.0, 20.0, 70.0, false), None, "below the band: nothing");
         // the tiled window's button says it tiles, the floating one's that it floats
         assert_eq!((b[0].floating, b[1].floating), (false, true));
     }

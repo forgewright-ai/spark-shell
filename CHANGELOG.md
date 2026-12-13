@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- A finger on a window's title works its buttons, close, minimize,
+  fill and float, as a click does.
+- The pad calls home's window home, and says its words in Spanish and
+  Portuguese.
+
 ## v0.219.12
 
 - A reminder of yours stays in the list until you say it is done,
