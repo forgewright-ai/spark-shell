@@ -1,0 +1,194 @@
+# test/lang_leaks.known -- the English a person can meet that no catalog says yet, a file and its words a line (#a5-leak-check).
+# The suite fails on one that is not here; translate one, and take its line off. Written by:
+#   python3 -I test/lang_leaks.py --source --quiet --known test/lang_leaks.known --write-known
+component/bar/src/app.rs	sway does not answer
+component/bar/src/main.rs	runs only on Linux, under sway
+component/bar/src/main.rs	sway is gone
+component/bar/src/screen_keyboard/ui.rs	the compositor has no seat to type on
+component/bar/src/sway.rs	sway refused the events
+component/dialog/src/files/mod.rs	deleted for good
+component/winpad/src/app.rs	sway does not answer
+component/winpad/src/main.rs	runs only on Linux, under sway
+component/winpad/src/main.rs	yes
+component/winpad/src/pad.rs	pad ? 1 window
+component/winpad/src/sway.rs	sway refused the events
+lib/archive_job.py	the jobs folder is not ours
+lib/home.py	a file to view is a whole path with no control character, 4096 bytes at most
+lib/look.py	a PNG of a color type or depth no picture has
+lib/look.py	a PNG that holds more than its header says
+lib/look.py	a PNG whose pixels are not the ones its header says
+lib/look.py	a PNG with data after its pixels
+lib/notifications.py	spark-shell's own steps are for spark-shell alone
+lib/scanners.py	no document is being scanned
+lib/scanners.py	no document is being scanned; scan a document first
+lib/scanners.py	no whole JPEG
+lib/scanners.py	the document could not be moved to the trash
+lib/scanners.py	the document could not be written
+lib/scanners.py	the document could not be written whole
+lib/scanners.py	the document is being scanned on another scanner
+lib/scanners.py	the feeder is empty
+lib/scanners.py	the scan was cancelled
+src/arrange.sh	$(arrange_group_words "$_amg") is at the status's end already
+src/arrange.sh	$(arrange_group_words "$_amg") stands there already
+src/arrange.sh	$* has its gauge already
+src/arrange.sh	$* has no gauge already
+src/arrange.sh	$* hidden already
+src/arrange.sh	$* not hidden
+src/arrange.sh	$* not pinned
+src/arrange.sh	$* pinned already
+src/arrange.sh	$_amg cannot stand $_amw itself
+src/arrange.sh	$_amn cannot stand $_amw itself
+src/arrange.sh	$_amn is no module and no group of the bar: $BAR_STATUS, $BAR_GROUPS
+src/arrange.sh	$_amn moves inside its group, $_amgr ($_amof); the group moves as one: spark-shell bar move $_amgr $_amw GROUP
+src/arrange.sh	$_amn stands there already
+src/arrange.sh	$_amn stays at the bar's end
+src/arrange.sh	$_amo is no module and no group of the bar: $BAR_STATUS, $BAR_GROUPS
+src/arrange.sh	$_asm has no level to pin: a pin is for $BAR_LEVELS
+src/arrange.sh	$_asm is hidden (spark-shell bar show $_asm)
+src/arrange.sh	$_asm is not pinned: it has no gauge to take off
+src/arrange.sh	$_asv takes a module's name: ${BAR_MODULES#workspaces }
+src/arrange.sh	hidden $* $PANEL_SEP ${_asn}the bar shows $(arrange_list "$_onbar")
+src/arrange.sh	shown $* $PANEL_SEP the bar shows $(arrange_list "$_onbar")
+src/arrange.sh	the bar's order is the shipped one already
+src/art.sh	$(theme_label "$THEME") has no $1 variant
+src/art.sh	screens takes no word
+src/art.sh	sway shows no screen on
+src/art.sh	the screens are the desktop's: run it inside it
+src/art.sh	variant takes dark or light
+src/art.sh	variant takes one word: dark or light
+src/bar.sh	$1 is not a bar command: on, off, top, bottom, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want
+src/bar.sh	$1 takes on or off
+src/bar.sh	light takes up or down
+src/bar.sh	no desktop here (spark-shell on desktop)
+src/bar.sh	no tmux here (spark-shell on installs it)
+src/bar.sh	settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')
+src/bar.sh	volume takes up, down, mute or mic
+src/clipboard.sh	no folder for the clipboard's page in $XDG_RUNTIME_DIR
+src/compositor.sh	input type:%s %s %s\n
+src/desktop.sh	on or off: spark-shell login on
+src/font.sh	$face comes in $(sed -n "s/^$face //p" "$TMP/fonts" | paste -sd' ' -), not $size
+src/font.sh	$face is not a font name (spark-shell font list shows them)
+src/font.sh	$size is not a size: WxH on the console (16x32)
+src/font.sh	$size is not a size: points on macOS, 6 to 72 (13)
+src/font.sh	a face and a size: spark-shell font FACE SIZE (spark-shell font list shows them)
+src/font.sh	list takes no word
+src/font.sh	no console font named $face here (spark-shell font list shows them)
+src/font.sh	no font named $face is installed here (spark-shell font list shows them)
+src/font.sh	none takes no word
+src/font.sh	show takes no word
+src/font.sh	this Linux has no console-setup, vconsole.conf or rc.conf.
+src/gallery.sh	$1 ends in -changed, the name of a change not saved, so no theme is installed by it
+src/gallery.sh	$1 from the gallery's $GALLERY_TAG was not installed: $(gallery_why | sed 's/^its picture/the picture/')
+src/gallery.sh	$1 from the gallery's $GALLERY_TAG was not installed: $(gallery_why)
+src/gallery.sh	$1 is a palette's name here: the gallery's $1 was not installed
+src/gallery.sh	$1 is a wallpaper, and macOS has its own desktop
+src/gallery.sh	$1 is a word of spark-shell theme, so no theme can go by it
+src/gallery.sh	$2 is a theme of spark-shell's own
+src/gallery.sh	$2 is a word of spark-shell theme
+src/gallery.sh	$2 is the name of a change not saved
+src/gallery.sh	$_gn is a theme here already: $_gx was not installed
+src/gallery.sh	$_gx is not a theme file here
+src/gallery.sh	$_gx passes: the theme $_gn, its files checked as an install checks them
+src/gallery.sh	could not put $1 in place
+src/gallery.sh	gallery takes no word
+src/gallery.sh	install takes a gallery name of 40 letters at most
+src/gallery.sh	install takes a gallery name: lowercase letters, digits and -
+src/home.sh	$1 is not one of home's settings: show, spacing, semantic, attach, types, model or clipboard
+src/home.sh	$1 takes on or off
+src/home.sh	open $what settings with spark-shell dialog $what
+src/home.sh	size takes auto, a size from 6 to 40, bigger or smaller
+src/lang.sh	 The person reads Brazilian Portuguese: write every sentence of your answer for them in Brazilian Portuguese.
+src/layout.sh	$1 is not an option here: new, a note's name, add WORDS or find WORDS
+src/layout.sh	$1 is not something reminders does: add, done, snooze, delete or restore
+src/layout.sh	$_a takes the reminder's name (spark-shell reminders lists them)
+src/layout.sh	$_a takes the words
+src/layout.sh	new takes no words (spark-shell notes add WORDS writes them)
+src/layout.sh	no unique note named $*; use its filename (spark-shell notes lists them)
+src/layout.sh	open takes a note's name
+src/mcp.sh	${sec:-a section} is not one: $(printf '%s' "$PROVIDE_SECTIONS $PROVIDE_DIALOG_SECTIONS" | sed 's/ /, /g')
+src/mcp.sh	mkfifo is not installed
+src/mcp.sh	one section: $(printf '%s' "$PROVIDE_SECTIONS" | sed 's/ /, /g')
+src/memory.sh	spark-guard ended ($rc): started again
+src/palette.sh	its $_lk is not icons or names
+src/quiet.sh	$1 is not known here (login or boot)
+src/quiet.sh	$2 is not known here (on or off)
+src/quiet.sh	macOS has no login notice or boot menu to quiet.
+src/render.sh	back up
+src/semantic.sh	$_first is not a section of the dialog
+src/semantic.sh	$_sw, so the dialog keeps its word search
+src/semantic.sh	VPN profiles are kept by NetworkManager, which does not run the network here
+src/semantic.sh	start, stop or status: spark-shell semantic status
+src/semantic.sh	the clone's path holds a space, and a provider is argv words: move it ($REPO)
+src/semantic.sh	the dialog is the Linux desktop's; in a terminal here, spark-shell panel
+src/sparkbar.sh	a full-screen window covers the bar: it takes no keys there
+src/sparkbar.sh	the bar takes no keys here: spark-bar is not running (spark-shell on desktop)
+src/theme.sh	$(file_named "$1") not taken: $(cat "$TMP/adopt.why")
+src/theme.sh	$(file_named "$2") not taken: $(cat "$TMP/adopt.why")
+src/theme.sh	$(file_named "$want") is empty
+src/theme.sh	$1 belongs to the bundled gallery
+src/theme.sh	$1 cannot be shared: $(cat "$TMP/theme.why")
+src/theme.sh	$1 cannot be shared: $(head -1 "$TMP/theme.why")
+src/theme.sh	$1 cannot be shared: its $_txb is $(head -1 "$TMP/theme.why" | cut -c1-80)
+src/theme.sh	$1 could not be exported$(store_said)
+src/theme.sh	$1 is a palette file of yours ($PALETTE_DIR/$1.env): remove the file to drop it
+src/theme.sh	$1 is a palette spark-shell ships, not a saved theme
+src/theme.sh	$_tkn not taken: $_tki$(art_media_why "$_tky")
+src/theme.sh	$_tkn not taken: ${_tky#its picture is }
+src/theme.sh	$_tkn not taken: not a file that can be read
+src/theme.sh	$_tnn is there, but $_rnf could not be removed$(store_said)
+src/theme.sh	$_tpl is the theme's own picture, which leads: it is no panel $1 beside itself
+src/theme.sh	$_tpo is $_tpw too: a pair is one dark and one light
+src/theme.sh	$_trs, but the config still has the animation from before
+src/theme.sh	$name cannot be used: $_lw. Nothing was changed
+src/theme.sh	$name is a word of spark-shell theme, so no theme can go by it
+src/theme.sh	$name kept as it was
+src/theme.sh	${WALLPAPER##*/} is the theme's own picture, which leads: it is no panel $1 beside itself
+src/theme.sh	${_trn:-it} can no longer come back
+src/theme.sh	a theme's name is letters and digits
+src/theme.sh	animation takes one word
+src/theme.sh	clock takes on or off
+src/theme.sh	could not bring $_trn back$(store_said)
+src/theme.sh	could not change the theme's family$(store_said)
+src/theme.sh	could not copy $_dpf$(store_said)
+src/theme.sh	could not copy $_tkn
+src/theme.sh	could not delete $1$(store_said)
+src/theme.sh	could not keep $1$(store_said)
+src/theme.sh	could not keep $_tkf as it was
+src/theme.sh	could not keep the look to change$(store_said)
+src/theme.sh	could not keep the look$(store_said)
+src/theme.sh	could not keep the pointer$(store_said)
+src/theme.sh	could not put $2 in place$(store_said)
+src/theme.sh	could not put $_tkf in place
+src/theme.sh	could not rename $_rnf$(store_said)
+src/theme.sh	could not rename $_rnf$_rns
+src/theme.sh	could not take the colors of $1$(store_said)
+src/theme.sh	face takes one word: neon, argon, xenon, radon or krypton
+src/theme.sh	family takes one word: stone, star or banner
+src/theme.sh	glyphs takes one word: signs or words
+src/theme.sh	icons takes one word: on or off
+src/theme.sh	list takes no word
+src/theme.sh	loop $1 takes an MP4, or none
+src/theme.sh	motion takes one word: on or off
+src/theme.sh	no look before this one in the last ten
+src/theme.sh	no theme of yours named $_rnf
+src/theme.sh	not changed: $_tfw
+src/theme.sh	one wallpaper at a time: spark-shell theme wallpaper X
+src/theme.sh	pair takes a theme in the other light, or none
+src/theme.sh	panel $1 takes a picture, or none
+src/theme.sh	panel takes 2 or 3, then a picture or none
+src/theme.sh	picture takes a picture's path
+src/theme.sh	pointer takes default, or a cursor theme's name and its size in pixels (Adwaita 32)
+src/theme.sh	portrait takes a picture, or none
+src/theme.sh	reel $1 takes an animated WebP, or none
+src/theme.sh	reel takes open or close, then an animated WebP or none
+src/theme.sh	renamed $_rnf to $_tnn, but a family still names $_rnf$_rnw
+src/theme.sh	saver takes one name: $(saver_list | sed 's/ /, /g')
+src/theme.sh	show takes no word
+src/theme.sh	spacing takes one word: none, groups or rows
+src/theme.sh	text takes a size, 6 to 40, bigger, smaller or theme
+src/theme.sh	the downloads folder cannot take $1.spark-theme
+src/theme.sh	the look could not be made$(store_said)
+src/theme.sh	the picture's colors could not be read: $(head -1 "$TMP/store.why")
+src/theme.sh	the pointer is ${_tpv:-default}, but the theme could not keep it$(store_said)
+src/theme.sh	transparency takes a percent, 0 to 50, or more or less
+src/voice.sh	voice: the focus left %s (now %s): nothing more is typed\n

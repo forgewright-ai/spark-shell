@@ -126,7 +126,9 @@ py_tests > "$logs/py"
 while IFS= read -r t; do
     _name=$t
     # shellcheck disable=SC2086   # the line as ci.yml writes it: python3, -I maybe, the file
-    case $t in *dialog_pty.py) [ -z "$rust" ] || step $t component/target/release/spark-dialog ;; *) step $t ;; esac
+    case $t in *dialog_pty.py) [ -z "$rust" ] || step $t component/target/release/spark-dialog ;;
+        *lang_leaks.py) step $t --source --quiet --known test/lang_leaks.known ;;   # as ci.yml runs it: the ratchet, not the whole render
+        *) step $t ;; esac
 done < "$logs/py"
 
 [ -z "$quick" ] || { echo "gate: $n checks passed (the suites are not run with --quick)"; exit 0; }
