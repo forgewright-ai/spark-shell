@@ -51,12 +51,18 @@ notes_color_of() {   # notes_color_of CATEGORY -> its palette number, 1 to 6, em
 notes_color_set() {   # notes_color_set CATEGORY N -- CATEGORY's line written with N (empty: none), the others kept, one write
     note_part_ok "$1" || return 1
     _ncsf=$(notes_colors_file); mkdir_private "${_ncsf%/*}" || return 1
-    { [ ! -f "$_ncsf" ] || awk -F '\t' -v n="$1" '$2 != n' "$_ncsf"; [ -z "$2" ] || printf '%s\t%s\n' "$2" "$1"; } > "$_ncsf.new" && mv -f "$_ncsf.new" "$_ncsf"
+    { [ ! -f "$_ncsf" ] || N=$1 awk -F '\t' '$2 != ENVIRON["N"]' "$_ncsf"; [ -z "$2" ] || printf '%s\t%s\n' "$2" "$1"; } > "$_ncsf.new" && mv -f "$_ncsf.new" "$_ncsf"   # the name from the environment: -v reads a backslash as an escape (red, #225)
 }
 note_category_rename() {   # note_category_rename NAME TO -- under notes' lock: the folder renamed, its color with it; never onto another
     _ncr=$NOTES_DIR/$1; [ -d "$_ncr" ] && [ ! -L "$_ncr" ] || { echo "$(tl 'no category is called %s now' "$1")"; return 1; }
-    [ ! -e "$NOTES_DIR/$2" ] && [ ! -L "$NOTES_DIR/$2" ] || { echo "$(tl '%s is taken: nothing renamed' "$2")"; return 1; }
-    mv -n "$_ncr" "$NOTES_DIR/$2" && [ ! -e "$_ncr" ] || { echo "$(tl 'could not rename %s' "$1")"; return 1; }
+    if [ "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')" ]; then
+        # a change of case alone: through a name of its own, as a disk that ignores case sees the new name as the old (red, #225)
+        _ncv=$NOTES_DIR/.rename.$$
+        mv -n "$_ncr" "$_ncv" && [ ! -e "$_ncr" ] && mv -n "$_ncv" "$NOTES_DIR/$2" || { [ ! -d "$_ncv" ] || mv -n "$_ncv" "$_ncr"; echo "$(tl 'could not rename %s' "$1")"; return 1; }
+    else
+        [ ! -e "$NOTES_DIR/$2" ] && [ ! -L "$NOTES_DIR/$2" ] || { echo "$(tl '%s is taken: nothing renamed' "$2")"; return 1; }
+        mv -n "$_ncr" "$NOTES_DIR/$2" && [ ! -e "$_ncr" ] || { echo "$(tl 'could not rename %s' "$1")"; return 1; }
+    fi
     _ncc=$(notes_color_of "$1"); [ -z "$_ncc" ] || { notes_color_set "$1" '' && notes_color_set "$2" "$_ncc"; } || :
 }
 notes_color_word() { case $1 in 1) tl red ;; 2) tl green ;; 3) tl yellow ;; 4) tl blue ;; 5) tl magenta ;; 6) tl cyan ;; *) tl 'no color' ;; esac; }   # the palette color's word

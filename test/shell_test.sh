@@ -8052,7 +8052,17 @@ mcp notes "$(call 1 notes_category_rename "$_ngu")"; [ -d "$_nrd/work" ] && [ ! 
 mcp notes "$(rq 1 resources/read "{\"uri\":\"spark-shell://notes/rows/move/$(printf 'work/plan.md' | base64 | tr -d '\n=' | tr '+/' '-_')\"}")"
 _ngm=$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | [.text, .tool.arguments.to // "ask", .back]]')
 [ "$_ngm" = '[["home","home",true],["no category","",true],["a new category","ask",true]]' ] || _ng="$_ng [move page: $_ngm]"
-[ -z "$_ng" ] && ok "a category's row (#a5-notes): first under its heading, Enter steps its color, beside its notes as well; F2 renames it, a case-only clash refused, the color goes with it, undo renames it back; a note's move lists the other categories, no category and a new one" || bad "notes category row" "$_ng"
+# a name with a backslash keeps one color line as it steps (awk -v read it as an escape, red on #225); a change of case alone renames
+mkdir -p "$_nrd/a\\b"; printf '# Bs\n' > "$_nrd/a\\b/bs.md"
+mcp notes "$(call 1 notes_category_color '{"name":"a\\b"}')" "$(call 2 notes_category_color '{"name":"a\\b"}')"
+[ "$(grep -c "$(printf '\ta\\\\b$')" "$HOME/.config/spark-shell/notes-colors")" = 1 ] && grep -q "$(printf '^2\ta\\\\b$')" "$HOME/.config/spark-shell/notes-colors" \
+    || _ng="$_ng [backslash: $(ans 2 | head -c 200) $(tr '\t\n' ' |' < "$HOME/.config/spark-shell/notes-colors")]"
+rm -rf "${_nrd:?}/a\\b"
+mcp notes "$(call 1 notes_category_rename '{"name":"work","to":"Work"}')"
+[ -f "$_nrd/Work/plan.md" ] && [ "$(find "$_nrd" -mindepth 1 -maxdepth 1 -iname work | grep -c .)" = 1 ] && grep -q "$(printf '1\tWork$')" "$HOME/.config/spark-shell/notes-colors" \
+    && ! find "$_nrd" -maxdepth 1 -name '.rename*' | grep -q . || _ng="$_ng [case rename: $(ans 1 | head -c 200) $(ls -a "$_nrd" | tr '\n' ' ')]"
+mv "$_nrd/Work" "$_nrd/work.t" && mv "$_nrd/work.t" "$_nrd/work"
+[ -z "$_ng" ] && ok "a category's row (#a5-notes): first under its heading, Enter steps its color, beside its notes as well; F2 renames it, a case-only clash refused, a change of case alone renamed, a backslash in its name kept to one color line, the color goes with it, undo renames it back; a note's move lists the other categories, no category and a new one" || bad "notes category row" "$_ng"
 rm -rf "${_nrd:?}/work" "${_nrd:?}/home" "$HOME/.config/spark-shell/notes-colors"
 printf '#!/bin/sh\ncase "$1" in +%%s) echo 1234567890 ;; *) exec %s "$@" ;; esac\n' "$(command -v date)" > "$H/.local/bin/date"
 chmod +x "$H/.local/bin/date"

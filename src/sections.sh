@@ -442,7 +442,7 @@ panel_rows_notes() {   # a new note, the newest five and a more row; full, all o
         # a category's own row leads its notes, as their heading: its color, its name and its count; Enter steps its color, F2
         # renames it (#a5-notes, purple's line 62: no heading above it, the name once)
         if [ "${2:-}" = full ] && [ -z "${NOTES_WORDS:-}" ] && [ -n "$_c" ] && [ "$_c" != "$_npc" ]; then
-            _ncn=$(awk -F '\t' -v c="$_c" '$1 == c { print $2 }' "$TMP/notes.counts")
+            _ncn=$(C=$_c awk -F '\t' '$1 == ENVIRON["C"] { print $2 }' "$TMP/notes.counts")   # the name from the environment: -v reads a backslash as an escape
             printf -- '-\t%s\tcategory-color %s\t%s|%s|\n' "$_c" "$_c" "$_c" "$(tln "${_ncn:-0}" '%s note' '%s notes')"
         fi
         _npc=$_c
