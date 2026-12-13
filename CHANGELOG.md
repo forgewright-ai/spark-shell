@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- A change of theme, wallpaper, text size or face made from home says
+  when the login screen keeps its old look, and what to run; before,
+  it kept the old look and said nothing.
+
 ## v0.219.15
 
 

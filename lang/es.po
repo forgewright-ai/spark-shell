@@ -10767,3 +10767,6 @@ msgstr "spark-winpad no está instalado -- spark-shell on desktop"
 
 msgid "workspace"
 msgstr "espacio de trabajo"
+
+msgid "the login screen keeps its old look: run spark-shell on login at a terminal"
+msgstr "la pantalla de inicio de sesión conserva su aspecto anterior: ejecuta spark-shell on login en una terminal"
