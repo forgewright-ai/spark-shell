@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- A program opened from home that shows no window at once gets a
+  quiet card until its first window, says so if it fails first, and
+  says it is still starting after two minutes.
+
 ## v0.219.11
 
 - When the lock cannot come up before the machine sleeps, the screens

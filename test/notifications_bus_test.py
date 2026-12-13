@@ -370,6 +370,24 @@ class Signals(unittest.TestCase):
         self.until(lambda: self.closes(alone), "the close of one nothing draws")
         self.assertEqual([len(self.closes(n)) for n in (expired, held, alone)], [1, 1, 1])
 
+    def test_a_launch_card_passes_do_not_disturb_only_from_the_launch_watcher(self):
+        """purple's spec of 2026-12-13: home's launch card shows under do not disturb; the hint from any other
+        process is a plain card, held like the rest, and the launch card is in no state file."""
+        (self.dir / "look").write_text("DND=yes\n")
+        self.own("Reload")
+        launch = {"x-spark-shell-launch": dbus.Boolean(True), "transient": dbus.Boolean(True)}
+        held = self.notify(self.a, "starting steam", hints=launch, drawn=False)
+        self.until(lambda: self.closes(held), "another process's hint: held under do not disturb")
+        code = ("import dbus, sys; b = dbus.bus.BusConnection(sys.argv[2]); print(int(b.get_object(%r, %r).Notify("
+                "'spark-shell', dbus.UInt32(0), '', 'starting steam', '', [], {'x-spark-shell-launch': dbus.Boolean(True)}, 0,"
+                " dbus_interface=%r)))" % (NAME, PATH, NAME))
+        watch = str(REPO / "lib" / "launch_watch.py")   # its argv names the watcher, as the watcher's own does
+        run = subprocess.run([sys.executable, "-c", code, watch, self.address], capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        nid = int(run.stdout)
+        self.until(lambda: any(s.get("id") == nid for s in self.drawn()), "the watcher's card drawn under do not disturb")
+        self.assertNotIn(nid, [n["id"] for n in json.loads((self.dir / "state").read_text())["shown"]], "in no state file")
+
     def test_a_server_ended_in_order_closes_each_open_one_once(self):
         first, second = self.notify(self.a, "first"), self.notify(self.b, "second")
         closed = self.notify(self.a, "closed")
