@@ -10637,6 +10637,29 @@ msgstr "home: size admite auto, un tamaño de 6 a 40, bigger o smaller"
 
 msgid "was due %s"
 msgstr "vencía %s"
+msgid "The screen did not lock"
+msgstr "La pantalla no se bloqueó"
+
+msgid "The machine woke with the session open. Super+Escape locks it."
+msgstr "El equipo despertó con la sesión abierta. Super+Escape la bloquea."
+msgid "no editor here: spark-shell on installs micro, or set EDITOR in ~/.config/spark-shell/rc"
+msgstr "no hay editor: spark-shell on instala micro, o define EDITOR en ~/.config/spark-shell/rc"
+msgid "the notifications server did not answer: nothing changed"
+msgstr "el servidor de notificaciones no respondió: nada cambió"
+
+msgid "notifications: the server restarted with this update"
+msgstr "notificaciones: el servidor se reinició con esta actualización"
+
+msgid "notifications: the new server did not start; the next notification or your next login starts it"
+msgstr "notificaciones: el servidor nuevo no arrancó; lo arranca la próxima notificación o tu próximo inicio de sesión"
+
+msgid "notifications: the server from before this update keeps running until your next login"
+msgstr "notificaciones: el servidor de antes de esta actualización sigue hasta tu próximo inicio de sesión"
+
+msgid "notifications restart at your next login: %s notice is showing"
+msgid_plural "notifications restart at your next login: %s notices are showing"
+msgstr[0] "las notificaciones se reinician en tu próximo inicio de sesión: se muestra %s aviso"
+msgstr[1] "las notificaciones se reinician en tu próximo inicio de sesión: se muestran %s avisos"
 
 msgid "spark-shell on also applies these from your config"
 msgstr "spark-shell on aplica también esto desde tu configuración"
