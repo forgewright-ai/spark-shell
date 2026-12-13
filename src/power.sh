@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the power
-# sets: APP_GROUPS POWER_SUDOERS
+# sets: APP_GROUPS POWER_SLEEP_HOOKS POWER_SUDOERS POWER_WAKE_TRIES
 # reads: BAR_PROC BAR_SYS LAYOUTS_DIR LAYOUT_LAST LAYOUT_WAIT LOCK_PAM MODE NL OS PANEL_APP PANEL_CACHE PANEL_CROSS PANEL_SEP PANEL_TICK REPO ROOT STATE_DIR TAB TERM_CLIENT TERM_NAME THEME_KEYS TMP WALL_NAMES WM_NAME
 POWER_SUDOERS=etc/sudoers.d/spark-shell-power
 about_site() {
@@ -52,14 +52,13 @@ power_keys() {   # -> what the power button and lid do
 POWER_WAKE_TRIES=10   # seconds the lock is tried for on waking
 power_lock_owed_file() { printf '%s/spark-shell-lock.owed' "${XDG_RUNTIME_DIR:-$STATE_DIR}"; }   # there while a sleep began with no lock up
 power_lock_log() { mkdir_private "$STATE_DIR"; printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$STATE_DIR/lock.log"; }   # power_lock_log WORDS -- a line of the lock's own log
-power_session() {   # the desktop's session, named for what follows when this runs outside it (a sleep hook's su, ssh): its runtime folder and sway's socket. 1 for no desktop, 2 for one that cannot be reached
+power_session() {   # the desktop's session, reached for what follows when this runs outside it (a sleep hook's su, ssh): its runtime folder, then the compositor's own way in. 1 for no desktop, 2 for one that cannot be reached
     [ -z "${WAYLAND_DISPLAY:-}" ] || return 0
     # a sleep hook's su sets no runtime folder: logind's where it made one, else the one the desktop made itself
     if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
         if runtime_private "/run/user/$(id -u)"; then XDG_RUNTIME_DIR=/run/user/$(id -u); export XDG_RUNTIME_DIR; else runtime_dir; fi
     fi
-    _pp=$(wm_pid); [ -n "$_pp" ] || return 1
-    SWAYSOCK=$(wm_socket_of "$_pp"); export SWAYSOCK; [ -S "$SWAYSOCK" ] || return 2
+    wm_reach
 }
 power_lock_try() {   # the lock, from inside the session or through sway's socket from outside it; 0 once the session is locked
     if [ -n "${WAYLAND_DISPLAY:-}" ]; then "$REPO/spark-shell" desktop lock >/dev/null 2>&1; return; fi
