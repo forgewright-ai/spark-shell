@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.219.3
+## v0.219.4
 
 - spark-shell off takes the login screen and the quiet boot out of
   your config too, so a later spark-shell on does not bring them
@@ -10,6 +10,9 @@
   off.
 - spark-shell on names a login screen or a quiet boot your config
   holds before it asks to continue.
+
+## v0.219.3
+
 - spark-shell off stops dictation that is listening, as off desktop
   does.
 - off --dry-run and off desktop --dry-run list every step the real run
