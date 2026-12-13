@@ -10648,3 +10648,27 @@ msgstr "o pad mostra %s %s %s%s"
 
 msgid "the theme gives %s"
 msgstr "o tema dá %s"
+
+msgid "home size takes auto, a size from 6 to 40, bigger or smaller"
+msgstr "home size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
+
+msgid "home size %s stays (6 to 40)"
+msgstr "o tamanho de home continua %s (de 6 a 40)"
+
+msgid "home size is %s already"
+msgstr "o tamanho de home já é %s"
+
+msgid "home size %s %s Home takes it the next time it opens"
+msgstr "tamanho de home %s %s Home o usa na próxima vez que abrir"
+
+msgid "home size auto, %s now %s the text size"
+msgstr "tamanho de home auto, agora %s %s o tamanho do texto"
+
+msgid "home size %s %s auto follows the text size"
+msgstr "tamanho de home %s %s auto segue o tamanho do texto"
+
+msgid "home size %s"
+msgstr "tamanho de home %s"
+
+msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
+msgstr "home: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"

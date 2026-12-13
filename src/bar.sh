@@ -161,13 +161,17 @@ bar_timeout() { if command -v timeout >/dev/null 2>&1; then timeout 3 "$@"; else
 # what another program says, a network's name in it, reaches no arithmetic before this: bash runs a command written in an operand, as a[$(command)]
 bar_whole() { [ "${#1}" -le 10 ] && case ${1#-} in ''|0?*|*[!0-9]*) return 1 ;; esac; }   # bar_whole VALUE -> 0 for a whole number, a minus before it or none
 bar_addr() { ip -4 -o addr show dev "$1" scope global 2>/dev/null | awk '{print $4; exit}' | cut -d/ -f1; }   # bar_addr IFACE -> a.b.c.d or nothing
+bat_own() {   # bat_own DIR -- a power supply that is the machine's own battery: a battery, and not a device's (a mouse, a keyboard, a pen: the kernel says scope Device)
+    [ ! -f "$1/type" ] || [ "$(cat "$1/type" 2>/dev/null)" = Battery ] || return 1
+    [ "$(cat "$1/scope" 2>/dev/null)" != Device ]
+}
 on_battery() {   # -> 0 when a battery runs the machine: one discharging, no mains or USB power online
     _obt=1
     for _obp in "$BAR_SYS"/class/power_supply/*; do
         [ -r "$_obp/type" ] || continue
         case $(cat "$_obp/type" 2>/dev/null) in
             Mains|USB|USB_*) [ "$(cat "$_obp/online" 2>/dev/null)" != 1 ] || return 1 ;;
-            Battery) [ "$(cat "$_obp/status" 2>/dev/null)" != Discharging ] || _obt=0 ;;
+            Battery) ! bat_own "$_obp" || [ "$(cat "$_obp/status" 2>/dev/null)" != Discharging ] || _obt=0 ;;
         esac
     done
     return "$_obt"
@@ -232,7 +236,7 @@ bar_power() {   # -> "CAPACITY STATUS", or nothing
     if [ "$OS" = Darwin ]; then mac_battery | awk -F '\t' '{print $1 " " $2}'; return; fi
     for b in "$BAR_SYS"/class/power_supply/*; do
         [ -f "$b/capacity" ] || continue
-        [ ! -f "$b/type" ] || [ "$(cat "$b/type")" = Battery ] || continue
+        bat_own "$b" || continue
         _bcp=$(cat "$b/capacity" 2>/dev/null); bar_whole "$_bcp" || continue
         printf '%s %s\n' "$_bcp" "$(cat "$b/status" 2>/dev/null || echo Unknown)"; return
     done

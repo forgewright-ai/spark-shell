@@ -478,6 +478,7 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
     fi
 }
 panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog
+    printf -- '-\tsize\tshow\t||||size\n'   # Home's own text size, under no heading as the bar's (#a5-cascade part b)
     printf -- '-\tshow\tshow\tapps||||show\n-\tapp spacing\tshow\tapps||||app-spacing\n'
     printf -- '-\tsearch by meaning\tshow\tsearch||||semantic\n'
     printf -- '-\tclipboard history\tshow\tclipboard||||clipboard\n'
