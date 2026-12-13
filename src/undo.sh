@@ -129,7 +129,7 @@ panel_step() {   # panel_step SECTION ACTION [ARG] -> panel_act's line; a step d
     fi
     return 1
 }
-bat_dir() { for b in "$BAR_SYS"/class/power_supply/*; do [ -f "$b/capacity" ] && { [ ! -f "$b/type" ] || [ "$(cat "$b/type")" = Battery ]; } && { echo "$b"; return; }; done; }
+bat_dir() { for b in "$BAR_SYS"/class/power_supply/*; do [ -f "$b/capacity" ] && bat_own "$b" && { echo "$b"; return; }; done; }
 bat_num() { cat "$(bat_dir)/$1" 2>/dev/null || :; }
 bat_left() {   # -> "H:MM left" or "H:MM to full"; nothing when it cannot tell
     if [ "$OS" = Darwin ]; then

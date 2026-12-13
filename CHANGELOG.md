@@ -10,6 +10,14 @@
   either. A #word in a note's text is a tag: it shows after the title,
   and typing #word lists the notes that have it.
 
+## v0.218.2
+
+- The battery shown is the machine's own: a mouse's or a keyboard's
+  battery no longer stands in for it.
+- spark-shell update --dry-run refuses a clone with changes of its own,
+  as update does.
+- spark-shell off hands back the spark-shell link in ~/.local/bin.
+
 ## v0.218.1
 
 - When another part of the screen takes the keyboard while the bar has
