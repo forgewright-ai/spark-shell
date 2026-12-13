@@ -6521,7 +6521,13 @@ EVSWAY_STUB
         ev_up; for _i in $(seq 1 100); do [ "$(grep -c '^\[{' "$H/bar.out")" -ge 1 ] && break; sleep .1; done
         _bpf=$(cat "$H/.local/state/spark-shell/bar.pid" 2>/dev/null || :); kill "$rp" 2>/dev/null || :; wait "$rp" 2>/dev/null || :   # the bar that read the line is gone
         kill -USR1 "$bp" 2>/dev/null || :   # a redraw: the next line is written to no one
-        for _i in $(seq 1 50); do kill -0 "$bp" 2>/dev/null || break; sleep .1; done; _lg=''; kill -0 "$bp" 2>/dev/null || _lg=gone; wait "$bp" 2>/dev/null || :; ev_end
+        # twenty seconds for the loop to end at that write, ended as soon as it has. One that has not is ended here
+        # before it is waited for: the wait had no limit, so a loop still running after five seconds on a slow row
+        # held the whole bar part to the suite's deadline (Debian, 2026-12-13, job 151185392085: this FAIL, then
+        # exit 124 at 1500 s)
+        for _i in $(seq 1 200); do kill -0 "$bp" 2>/dev/null || break; sleep .1; done; _lg=''; kill -0 "$bp" 2>/dev/null || _lg=gone
+        [ -n "$_lg" ] || kill -KILL "$bp" 2>/dev/null || :
+        wait "$bp" 2>/dev/null || :; ev_end
         [ "$_bpf" = "$bp" ] && [ "$_lg" = gone ] && [ ! -e "$H/.local/state/spark-shell/bar.pid" ] && ev_gone && [ "$_e3" = "$_e2" ] || _wf="$_wf $_ign($_bpf $bp $_lg $(ls "$H/.local/state/spark-shell/bar.pid" 2>/dev/null || :) $_e2 $_e3 $(ev_gone || echo watcher))"
         kill "$bp" 2>/dev/null || :; ev_kill
     done
