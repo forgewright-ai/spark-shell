@@ -292,6 +292,8 @@ fi
 . "$REPO/src/reminders.sh"
 # shellcheck source=src/notifications.sh
 . "$REPO/src/notifications.sh"
+# shellcheck source=src/hold.sh
+. "$REPO/src/hold.sh"
 # shellcheck source=src/arrange.sh
 . "$REPO/src/arrange.sh"
 # shellcheck source=src/storage.sh
