@@ -2678,12 +2678,13 @@ EOF
 fi
 # the real dnf, where there is one (the Fedora row): asked from its cache alone with that cache empty, as on a machine
 # that never refreshed, it still says who asked for a package, from the machine's own record, and reaches no network
+# (the system's PATH alone: no stand-in rpm or dnf of an earlier test answers for the real one)
 if [ -f /etc/fedora-release ] && [ -x /usr/bin/dnf ] && [ -x /usr/bin/rpm ] && command -v jq >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
     fresh; mkdir -p "$H/dnfreal" "$H/dnfcache"   # fresh names a fixture os-release: this machine's own is named below
     printf '#!/bin/sh\nexec /usr/bin/dnf --setopt=cachedir=%s "$@"\n' "$H/dnfcache" > "$H/dnfreal/dnf"; chmod +x "$H/dnfreal/dnf"
-    _dt0=$(date +%s); out=$(SPARK_OS_RELEASE=/etc/os-release PATH=$H/dnfreal:$PATH timeout 120 sh "$SH" sbom bash 2>&1 || :); _dt1=$(date +%s)
+    _dt0=$(date +%s); out=$(SPARK_OS_RELEASE=/etc/os-release PATH=$H/dnfreal:/usr/sbin:/usr/bin:/sbin:/bin timeout 120 sh "$SH" sbom bash 2>&1 || :); _dt1=$(date +%s)
     printf '%s\n' "$out" | grep -Eq '^  reason    (chosen|dependency)$' && [ $((_dt1 - _dt0)) -lt 60 ] \
-        && ok "sbom (the real dnf, its cache empty): who asked for bash is said, from the machine's own record ($((_dt1 - _dt0)) s)" || bad "sbom real dnf" "$((_dt1 - _dt0)) s: $out"
+        && ok "sbom (the real dnf, its cache empty): who asked for bash is said, from the machine's own record ($((_dt1 - _dt0)) s)" || bad "sbom real dnf" "$((_dt1 - _dt0)) s: $out | PATH has: $(PATH=$H/dnfreal:/usr/sbin:/usr/bin:/sbin:/bin command -v rpm dnf | tr '\n' ' ')| rpm -qa: $(/usr/bin/rpm -qa 2>&1 | wc -l) | $(/usr/bin/rpm -q bash 2>&1) | dnf -C: $(PATH=$H/dnfreal:/usr/sbin:/usr/bin:/sbin:/bin dnf -C -q repoquery --userinstalled --qf '%{name}\n' 2>&1 | head -3 | tr '\n' ' ')"
 fi
 
 fi
