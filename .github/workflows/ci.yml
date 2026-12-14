@@ -257,6 +257,7 @@ jobs:
           python3 test/apps_test.py
           python3 test/bluetooth_test.py
           python3 -I test/bar_keeper_test.py
+          python3 -I test/running_end_test.py
           python3 -I test/guard_keeper_test.py
           python3 test/provider_acceptance.py
       - name: every glyph of every family is in the curated fonts and one cell wide (#248)

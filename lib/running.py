@@ -4,6 +4,14 @@
   running.py list PROC STATE [WINDOWS]   a TSV line a program, the busiest first:
       NAME CPU PRIVATE RESIDENT COUNT UIDS STARTED PIDS COMMAND WINDOW
   running.py tree PROC PID                PID and every process under it, a pid a line
+  running.py plan PROC NAME UID KEPT SPARED   what ending the program NAME would end: UID's processes of that name
+      and everything they started, a line each, PID<tab>START<tab>NAME. KEPT is a file of names never ended, SPARED
+      a file of pids left out (the dialog's own). It ends 1 with one line where nothing is to be ended:
+      none | spared | other<tab>UID | kept<tab>NAME
+  running.py signal PROC TERM|KILL        the signal to each line of a plan on stdin that is still the process
+      planned (the same start time, read again just before); -> SENT<tab>SKIPPED. Only on this machine's /proc
+  running.py left PROC                    the lines of a plan on stdin that still run
+  running.py strays PROC NAME UID         how many of UID's processes named NAME run that a plan on stdin does not hold
 
 A program is the name of its command's first word (an interpreter's script by the script's
 name), so a program's processes are one line; a kernel thread, which has no command, is not
@@ -16,6 +24,7 @@ window's con id, or empty.
 """
 import json
 import os
+import signal
 import sys
 import time
 
@@ -163,11 +172,100 @@ def tree(proc, root):
     print("\n".join(out))
 
 
+def lines_of(path):
+    return set((read(path) or "").split()) if path else set()
+
+
+def plan(proc, name, uid, kept, spared):
+    """-> (lines, None), or (None, why): what ending NAME would end. Every process of the name is a tree's root or under
+    one, so the trees are UID's processes of that name and all they started; one process in them that is another
+    person's, or one of the kept names, refuses the whole."""
+    _, procs = sample(proc)
+    kept, spared = lines_of(kept), lines_of(spared)
+    named = [pid for pid, p in procs.items() if p["name"] == name and p["uid"] == uid]
+    if not named:
+        return None, "none"
+    todo = [pid for pid in named if pid not in spared]
+    if not todo:
+        return None, "spared"
+    kids = {}
+    for pid, p in procs.items():
+        kids.setdefault(p["ppid"], []).append(pid)
+    seen = []
+    while todo:
+        pid = todo.pop()
+        if pid in seen or pid in spared:
+            continue
+        seen.append(pid)
+        todo.extend(kids.get(pid, []))
+    for pid in seen:
+        if procs[pid]["uid"] != uid:
+            return None, "other\t" + procs[pid]["uid"]
+        if procs[pid]["name"] in kept:
+            return None, "kept\t" + procs[pid]["name"]
+    return ["%s\t%d\t%s" % (pid, procs[pid]["start"], procs[pid]["name"]) for pid in sorted(seen, key=int)], None
+
+
+def planned(text):
+    """-> [(pid, start, line)] of a plan's lines"""
+    out = []
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 3 and parts[0].isdigit() and parts[1].isdigit():
+            out.append((parts[0], int(parts[1]), line))
+    return out
+
+
+def still(proc, text):
+    """-> the plan's lines whose process still runs: the same pid with the same start time; one that ended and waits
+    for its parent has no command and is not counted"""
+    _, procs = sample(proc)
+    return [line for pid, start, line in planned(text) if pid in procs and procs[pid]["start"] == start]
+
+
+def send(proc, word, text):
+    """-> (sent, skipped). A pid whose start time is no longer the planned one is another process now: skipped."""
+    if os.path.realpath(proc) != "/proc":   # a /proc of a test's own names no process of this machine
+        raise SystemExit("running.py signal: only on this machine's /proc")
+    sig = {"TERM": signal.SIGTERM, "KILL": signal.SIGKILL}[word]
+    sent = skipped = 0
+    for pid, start, _ in planned(text):
+        stat = read(os.path.join(proc, pid, "stat"))
+        if not stat:
+            continue   # it ended already
+        fields = stat[stat.rfind(")") + 2:].split()
+        if len(fields) < 20 or int(fields[19]) != start:
+            skipped += 1
+            continue
+        if fields[0] == "Z":
+            continue
+        try:
+            os.kill(int(pid), sig)
+            sent += 1
+        except OSError:
+            pass
+    return sent, skipped
+
+
 def main(argv):
     if argv[:1] == ["list"] and len(argv) >= 3:
         listing(argv[1], argv[2], argv[3] if len(argv) > 3 else "")
     elif argv[:1] == ["tree"] and len(argv) == 3:
         tree(argv[1], argv[2])
+    elif argv[:1] == ["plan"] and len(argv) == 6:
+        lines, why = plan(*argv[1:6])
+        print(why if lines is None else "\n".join(lines))
+        return 1 if lines is None else 0
+    elif argv[:1] == ["signal"] and len(argv) == 3 and argv[2] in ("TERM", "KILL"):
+        print("%d\t%d" % send(argv[1], argv[2], sys.stdin.read()))
+    elif argv[:1] == ["left"] and len(argv) == 2:
+        left = still(argv[1], sys.stdin.read())
+        if left:
+            print("\n".join(left))
+    elif argv[:1] == ["strays"] and len(argv) == 4:
+        held = set(pid for pid, _, _ in planned(sys.stdin.read()))
+        _, procs = sample(argv[1])
+        print(sum(1 for pid, p in procs.items() if p["name"] == argv[2] and p["uid"] == argv[3] and pid not in held))
     else:
         print(__doc__.strip().splitlines()[0], file=sys.stderr)
         return 2

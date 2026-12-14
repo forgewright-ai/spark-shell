@@ -425,8 +425,9 @@ system_running_read() {   # -> $TMP/running.tsv, the programs now, sway's window
 system_users() { awk -F: '{ printf "%s\t%s\n", $3, $1 }' /etc/passwd 2>/dev/null | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'; }   # -> {"0": "root",...}
 SYSTEM_KEEP="$WM_OWN $TERM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices dbus-daemon dbus-run-session pipewire pipewire-pulse wireplumber Xwayland xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gnome-keyring-daemon"   # never ended from here, and never stopped by the memory guard: the desktop's own parts and the dialog
 system_running_page() {   # -> every program, the busiest first, with put in front and end; then the memory guard, on or off, with its floor
+    [ ! -s "$TMP/end.left" ] || ! system_end_wait "$TMP/end.left" 0 || rm -f "$TMP/end.left" "$TMP/end.left.name"   # what an end left has ended since: no force to offer
     system_running_read
-    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg state "$(system_running_state)" --slurpfile T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" --arg pt "${LANG_POINT:-.}" --arg guard "$(memory_state)" --arg floor "$(memory_floor_said)" '
+    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg left "$(cat "$TMP/end.left.name" 2>/dev/null)" --arg state "$(system_running_state)" --slurpfile T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" --arg pt "${LANG_POINT:-.}" --arg guard "$(memory_state)" --arg floor "$(memory_floor_said)" '
         def tr: ($T[0][.] // .);
         def procs($n): if $n == "1" then $p1 else ($pn | sub("%s"; $n)) end;
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
@@ -442,7 +443,8 @@ system_running_page() {   # -> every program, the busiest first, with put in fro
                    + (if $mine then [] else [("user %s" | tr | sub("%s"; $who))] end) | join(" " + $sep + " ")),
                page: ("spark-shell://system/page/" + ($id | b64)),
                tool: (if $g.window != "" then {name: "system_front", arguments: {name: $g.name}, said: ("put in front" | tr)} else null end)}
-            | .more = (if $mine and ($keep | contains(" " + $g.name + " ") | not) then [{name: "system_end", arguments: {name: $g.name}, said: ("end" | tr)}] else [] end)]
+            | .more = (if $mine and ($keep | contains(" " + $g.name + " ") | not) then [{name: "system_end", arguments: {name: $g.name}, said: ("end" | tr)}]
+                       + (if $left == $g.name then [{name: "system_force", arguments: {name: $g.name}, said: ("force" | tr)}] else [] end) else [] end)]
         + [{id: "system:gap:1", sign: "blank", text: "", tool: null, more: [], columns: [], children: null, group: null, muted: true},
            {id: "system:memory-guard", sign: "blank", text: ("memory guard" | tr), more: [], children: null, group: null,
             columns: [($guard | tr)], wide: ([($guard | tr)] + (if $guard == "on" and $floor != "" then [$floor] else [] end)),
@@ -474,6 +476,36 @@ system_dialog_tree() {   # -> the pids never ended from here: this provider's an
     done
     [ -z "$_tdd" ] || python3 -I "$REPO/lib/running.py" tree "$BAR_PROC" "$_tdd" 2>/dev/null
 }
+# ending a program: its processes of yours and everything they started, as lib/running.py plans it. A tree that holds
+# another person's process or one of the kept names is refused whole; the dialog's own processes are left out. The
+# plan is a file of PID<tab>START<tab>NAME lines: before each signal a pid's start time is read again, and one that
+# changed is another process now, skipped and said. Nothing of it is kept beyond the provider's own folder
+system_end_plan() {   # system_end_plan NAME -> $TMP/end.plan; else why not, one line, and 1
+    system_dialog_tree | sort -u > "$TMP/end.spared"
+    printf '%s\n' $SYSTEM_KEEP > "$TMP/end.kept"
+    if _tep=$(python3 -I "$REPO/lib/running.py" plan "$BAR_PROC" "$1" "$(id -u)" "$TMP/end.kept" "$TMP/end.spared" 2>/dev/null); then printf '%s\n' "$_tep" > "$TMP/end.plan"; return 0; fi
+    case $_tep in
+        spared) echo "$(tl '%s is part of the dialog: Esc closes it' "$1")" ;;
+        other"$TAB"*) echo "$(tl '%s runs a process of another user (%s) and cannot be ended here' "$1" "$(awk -F: -v u="${_tep#*"$TAB"}" '$3 == u { print $1; f = 1 } END { if (!f) print "user " u }' /etc/passwd)")" ;;
+        kept"$TAB"*) echo "$(tl '%s runs %s, which is part of the desktop: it cannot be ended here' "$1" "${_tep#*"$TAB"}")" ;;
+        *) echo "$(tl '%s is not running' "$1")" ;;
+    esac
+    return 1
+}
+system_end_signal() { python3 -I "$REPO/lib/running.py" signal "$BAR_PROC" "$1" < "$2" 2>/dev/null || printf '0\t0\n'; }   # system_end_signal TERM|KILL PLAN -> SENT<tab>SKIPPED
+system_end_wait() {   # system_end_wait PLAN TICKS -- until nothing of PLAN runs, a fifth of a second a tick; else what is left in $TMP/end.left, and 1
+    _tww=0
+    while python3 -I "$REPO/lib/running.py" left "$BAR_PROC" < "$1" > "$TMP/end.left.new" 2>/dev/null && [ -s "$TMP/end.left.new" ]; do
+        [ "$_tww" -lt "$2" ] || { mv "$TMP/end.left.new" "$TMP/end.left"; return 1; }
+        sleep 0.2; _tww=$((_tww + 1))
+    done
+    rm -f "$TMP/end.left.new"
+}
+system_end_also() {   # system_end_also NAME SENT<tab>SKIPPED -> what more the receipt says: a pid that was another process by then, and what of the name runs outside what was ended
+    _tak=${2#*"$TAB"}; [ "${_tak:-0}" = 0 ] || printf '; %s' "$(tln "$_tak" '%s id was another process by then and was left alone' '%s ids were other processes by then and were left alone')"
+    _tas=$(python3 -I "$REPO/lib/running.py" strays "$BAR_PROC" "$1" "$(id -u)" < "$TMP/end.plan" 2>/dev/null) || _tas=0
+    [ "${_tas:-0}" = 0 ] || printf '; %s' "$(tln "$_tas" '%s more of it is still running, started outside what was ended' '%s more of it are still running, started outside what was ended')"
+}
 system_gate() {   # system_gate ACTION [ARG] -> ARG as the step takes it (exit 0), or why not (exit 1)
     case $1 in
         check|copy-details|update|export|measure) echo ''; return 0 ;;
@@ -486,6 +518,9 @@ system_gate() {   # system_gate ACTION [ARG] -> ARG as the step takes it (exit 0
             system_running_read; _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$(tl '%s is not running' "$2")"; return 1; }
             _tgu=$(printf '%s' "$_tgl" | cut -f6)
             [ "$_tgu" = "$(id -u)" ] || { echo "$2 belongs to $(printf '%s\n' "$_tgu" | tr ',' '\n' | grep -vx "$(id -u)" | head -1 | while read -r _u; do awk -F: -v u="$_u" '$3 == u { print $1; f = 1 } END { if (!f) print "user " u }' /etc/passwd; done) and cannot be ended here"; return 1; }
+            system_end_plan "$2" || return 1   # every refusal before the yes
+            printf '%s\n' "$2"; return 0 ;;
+        force) [ -s "$TMP/end.left" ] && [ "$(cat "$TMP/end.left.name" 2>/dev/null)" = "$2" ] || { echo "$(tl 'nothing of %s is left to force: end it first' "$2")"; return 1; }
             printf '%s\n' "$2"; return 0 ;;
         memory-guard) case ${2:-} in on|off) printf '%s\n' "$2"; return 0 ;; esac; echo "$(tl 'memory guard takes on or off')"; return 1 ;;
         fix) _tgc=$(system_fix_command "$2") || { echo "$(tl '%s is not a fix the last check gave' "$2")"; return 1; }
@@ -508,16 +543,20 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
         front) _tfc=$(system_program "$2" | cut -f10)
             wm_act "con_id=$_tfc" "focus" >/dev/null 2>&1 || { echo "$(tl '%s did not come to front' "$2")"; return 1; }
             : > "$TMP/opened"; echo "$(tl '%s in front' "$2")" ;;
-        end) system_dialog_tree | sort -u > "$TMP/end.keep"
-            system_program "$2" | cut -f8 | tr ' ' '\n' | grep -vxFf "$TMP/end.keep" | grep . > "$TMP/end.pids" || { echo "$(tl '%s is part of the dialog: Esc closes it' "$2")"; return 1; }
-            while read -r _p; do kill -TERM "$_p" 2>/dev/null || :; done < "$TMP/end.pids"   # the shell's own kill: an external one is procps', not on every machine
-            _tew=0; while [ "$_tew" -lt 25 ]; do
-                # a zombie has ended: its parent has yet to reap it
-                _tel=''; while read -r _p; do [ ! -d "$BAR_PROC/$_p" ] || grep -qs '^State:[[:space:]]*Z' "$BAR_PROC/$_p/status" || { _tel=1; break; }; done < "$TMP/end.pids"
-                [ -n "$_tel" ] || break; sleep 0.2; _tew=$((_tew + 1))
-            done
-            [ -z "$_tel" ] || { echo "$(tl '%s is still running after 5 seconds' "$2")"; return 1; }
-            echo "$2 ended" ;;
+        end) system_end_plan "$2" || return 1
+            _ten=$(grep -c '' "$TMP/end.plan")
+            _tes=$(system_end_signal TERM "$TMP/end.plan")
+            system_end_wait "$TMP/end.plan" 25 || {   # 5 seconds
+                printf '%s\n' "$2" > "$TMP/end.left.name"
+                echo "$(tl '%s is still running after 5 seconds, %s of %s: force ends what is left' "$2" "$(grep -c '' "$TMP/end.left")" "$_ten")"; return 1; }
+            rm -f "$TMP/end.left" "$TMP/end.left.name"
+            echo "$(tl '%s ended' "$2"): $(tln "$_ten" '%s process' '%s processes')$(system_end_also "$2" "$_tes")" ;;
+        force) _tfn=$(grep -c '' "$TMP/end.left")
+            _tes=$(system_end_signal KILL "$TMP/end.left")
+            cp "$TMP/end.left" "$TMP/end.forced"
+            system_end_wait "$TMP/end.forced" 10 || { echo "$(tl '%s could not be forced: %s still running' "$2" "$(grep -c '' "$TMP/end.left")")"; return 1; }
+            rm -f "$TMP/end.left" "$TMP/end.left.name"
+            echo "$(tl '%s forced to end' "$2"): $(tln "$_tfn" '%s process' '%s processes')$(system_end_also "$2" "$_tes")" ;;
         update-system) system_terminal "$(pkg_upgrade_said)" ;;
         copy-details) wm_copy_here || { echo "$(wm_missing copy)"; return 1; }
             system_details_text | wm_copy 2>/dev/null || { echo "$(tl 'cannot copy: the clipboard did not take it')"; return 1; }

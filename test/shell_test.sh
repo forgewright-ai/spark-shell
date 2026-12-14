@@ -8132,7 +8132,7 @@ mcp theme "$(rq 1 initialize '{"protocolVersion":"2025-06-18","capabilities":{},
 jq -e -s 'all(.[]; (.name | test("^[a-z][a-z0-9_]{0,63}$")) and (.title | test("^[a-z][a-z-]*( [a-z-]+| [A-Z]+)*$")) and (.title | length) <= 60)' "$H/tools.all" >/dev/null \
     && ok "provide: every tool name is lower case with underscores, every title a sentence of plain words with its argument in capitals, 60 at most" || bad "tool shapes" "$(jq -r '.name + " | " + .title' "$H/tools.all")"
 jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.destructiveHint | type) == "boolean" and (.idempotentHint | type) == "boolean" and .openWorldHint == false)' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove clock_zone files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end theme_delete vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close' ] \
+    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove clock_zone files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close' ] \
     && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings home_talk calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system window_focus' ] \
@@ -8329,9 +8329,9 @@ rm -rf "$H/sd"; unset -f sd_seed
 mcp_person system "$(pinit spark-dialog)" "$(rq 1 tools/list)"; _pd=$(ans 1 | jq -r '[.result.tools[].name] | join(" ")')
 mcp system "$(rq 1 tools/list)" "$(call 2 system_update)"; _pn="$(ans 1 | jq -r '[.result.tools[].name] | join(" ")'); $(ans 2 | jq -r .error.message)"   # a client with no name
 mcp system "$(pinit spark)" "$(rq 1 tools/list)" "$(call 2 system_update)"; _ps=$(ans 1 | jq -r '[.result.tools[].name] | join(" ")')
-[ "$_pd" = 'system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_measure system_memory_guard system_clean_packages' ] \
-    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_measure system_memory_guard; system_update requires local human authorization for this call" ] \
-    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_measure system_memory_guard' ] \
+[ "$_pd" = 'system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages' ] \
+    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_force system_measure system_memory_guard; system_update requires local human authorization for this call" ] \
+    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_force system_measure system_memory_guard' ] \
     && [ "$(ans 2 | jq -r .error.message)" = 'system_update requires local human authorization for this call' ] \
     && ok "provide system: a person's step to the dialog alone; spark, or a client with no name, sees the rest, and a call of one is refused in one line (v0.129.2)" || bad "person steps" "dialog: $_pd | no name: $_pn | spark: $_ps | $(ans 2)"
 mcp bt "$(call 1 bt_connect '{"name":"bt:x"}')"
@@ -8564,9 +8564,45 @@ EOF
     # its death is read from wait, not kill -0: until this shell reaps it, a child that ended is a zombie, and dash reaps
     # it only here; never a wait on one still running (600 seconds)
     _tsr=$(ans 1 | jq -r .result.structuredContent.receipt)
-    if [ "$_tsr" = 'spark-test-sleeper ended' ]; then _tsw=0; wait "$_tsl" 2>/dev/null || _tsw=$?; else kill "$_tsl" 2>/dev/null || :; wait "$_tsl" 2>/dev/null || :; _tsw=none; fi
-    [ "$_tsr" = 'spark-test-sleeper ended' ] && [ "$_tsw" = 143 ] && ok "system end: every process of the program stopped (TERM), said in the past tense; one ended and not yet reaped counts as ended" \
+    if [ "$_tsr" = 'spark-test-sleeper ended: 1 process' ]; then _tsw=0; wait "$_tsl" 2>/dev/null || _tsw=$?; else kill "$_tsl" 2>/dev/null || :; wait "$_tsl" 2>/dev/null || :; _tsw=none; fi
+    [ "$_tsr" = 'spark-test-sleeper ended: 1 process' ] && [ "$_tsw" = 143 ] && ok "system end: every process of the program stopped (TERM), said in the past tense; one ended and not yet reaped counts as ended" \
         || bad "system end" "$(ans 1) wait=$_tsw"
+    # end is by tree, then force (v0.220): a program that ignores TERM is still running after the 5 seconds, its row then
+    # offers force, and force ends it (two steps, each with the dialog's typed yes); a program with a child ends whole;
+    # one that starts a copy of itself outside its tree as it ends is said as still running; force with no end before
+    # it is refused
+    _fq=$H/fq; mkdir -p "$_fq"
+    printf '#!/usr/bin/env python3\nimport signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(600)\n' > "$_fq/spark-test-stubborn"
+    printf '#!/usr/bin/env python3\nimport subprocess, sys, time\nc = subprocess.Popen(["sleep", "600"])\nopen(sys.argv[1], "w").write(str(c.pid))\ntime.sleep(600)\n' > "$_fq/spark-test-parent"
+    printf '#!/usr/bin/env python3\nimport os, signal, subprocess, sys, time\nif len(sys.argv) > 2:\n    open(sys.argv[1], "w").write(str(os.getpid()))\n    time.sleep(600)\ndef again(*_):\n    subprocess.Popen([sys.executable, sys.argv[0], sys.argv[1], "again"], start_new_session=True)\n    time.sleep(0.5)\n    sys.exit(0)\nsignal.signal(signal.SIGTERM, again)\ntime.sleep(600)\n' > "$_fq/spark-test-phoenix"
+    chmod +x "$_fq"/spark-test-*
+    fq_up() {   # fq_up PID NAME: until the process is the program it is named for
+        _fqi=0; while [ "$_fqi" -lt 50 ]; do
+            _fqc=$(tr '\000' ' ' 2>/dev/null < "/proc/$1/cmdline") || _fqc=''
+            case $_fqc in *python*"$2"*) case $_fqc in *env\ *) ;; *) return 0 ;; esac ;; esac
+            sleep 0.1; _fqi=$((_fqi + 1))
+        done
+    }
+    "$_fq/spark-test-stubborn" & _fq1=$!; "$_fq/spark-test-parent" "$_fq/child" & _fq2=$!; "$_fq/spark-test-phoenix" "$_fq/copy" & _fq3=$!
+    fq_up "$_fq1" spark-test-stubborn; fq_up "$_fq2" spark-test-parent; fq_up "$_fq3" spark-test-phoenix
+    _fqi=0; while [ ! -s "$_fq/child" ] && [ "$_fqi" -lt 50 ]; do sleep 0.1; _fqi=$((_fqi + 1)); done; _fqc=$(cat "$_fq/child" 2>/dev/null)
+    (SPARK_SHELL_PROC=/proc; export SPARK_SHELL_PROC
+     mcp system "$(call 1 system_end '{"name":"spark-test-stubborn"}')" "$(rq 2 resources/read '{"uri":"spark-shell://system/rows/running"}')" "$(call 3 system_force '{"name":"spark-test-stubborn"}')" \
+        "$(call 4 system_end '{"name":"spark-test-parent"}')" "$(call 5 system_end '{"name":"spark-test-phoenix"}')" "$(rq 6 resources/read '{"uri":"spark-shell://system/rows/running"}')")
+    _fqw=0; wait "$_fq1" 2>/dev/null || _fqw=$?; wait "$_fq2" 2>/dev/null || :; wait "$_fq3" 2>/dev/null || :
+    _fqs=$(cat "$_fq/copy" 2>/dev/null); _fqa=no; [ -z "$_fqs" ] || [ ! -d "/proc/$_fqs" ] || { _fqa=yes; kill "$_fqs" 2>/dev/null || :; }
+    [ "$(said 1)" = 'spark-test-stubborn is still running after 5 seconds, 1 of 1: force ends what is left' ] && ans 1 | jq -e '.result.isError' >/dev/null \
+        && [ "$(rows 2 | jq -r '[.rows[] | select(.text == "spark-test-stubborn") | .more[].name] | join(" ")')" = 'system_end system_force' ] \
+        && [ "$(ans 3 | jq -r .result.structuredContent.receipt)" = 'spark-test-stubborn forced to end: 1 process' ] && [ "$_fqw" = 137 ] \
+        && [ "$(rows 6 | jq -r '[.rows[] | .more[]? | select(.name == "system_force")] | length')" = 0 ] \
+        && ok "system end then force: a program that ignores TERM is said as still running after 5 seconds, its row then offers force, force ends it (KILL), and the offer is gone" \
+        || bad "system force" "$(said 1) | $(rows 2 | jq -c '[.rows[] | select(.text == "spark-test-stubborn") | .more]') | $(ans 3) | wait=$_fqw"
+    [ "$(ans 4 | jq -r .result.structuredContent.receipt)" = 'spark-test-parent ended: 2 processes' ] && [ -n "$_fqc" ] && [ ! -d "/proc/$_fqc" ] \
+        && ok "system end: a program ends with everything it started, said by name and count" || bad "system end tree" "$(ans 4) child=$_fqc $(ls -d "/proc/$_fqc" 2>&1)"
+    [ "$(ans 5 | jq -r .result.structuredContent.receipt)" = 'spark-test-phoenix ended: 1 process; 1 more of it is still running, started outside what was ended' ] && [ "$_fqa" = yes ] \
+        && ok "system end: a copy the program started outside its tree as it ended is said as still running" || bad "system end stray" "$(ans 5) copy=$_fqs alive=$_fqa"
+    _fqg=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); system_gate force firefox; echo "rc=$?"; rm -rf "$TMP"' sh "$REPO" 2>&1 </dev/null | paste -sd '|' -)
+    [ "$_fqg" = 'nothing of firefox is left to force: end it first|rc=1' ] && ok "system force with no end before it: refused" || bad "system force gate" "$_fqg"
     # space: home measured, the app caches left out, the trash taken out of its folder, a hidden folder viewed, not opened
     rm -rf "$H/.local/state/spark-shell/system/space"   # a measure an earlier test made (the words walk reads the space rows) is not this one's
     mkdir -p "$H/spacebig" "$H/.spacehid" "$H/.cache/mozilla" "$H/.local/share/Trash/files"

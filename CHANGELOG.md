@@ -5,6 +5,10 @@
 - System, running: the terminal's row no longer offers end, which
   closed every terminal window at once; end by its name says to close
   the window instead.
+- System's end now ends a program with everything it started. If
+  something of it still runs after five seconds, its row offers force,
+  which asks again before it ends what is left. The receipt says how
+  many processes ended.
 
 ## v0.219.12
 
