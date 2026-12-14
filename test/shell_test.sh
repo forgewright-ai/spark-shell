@@ -5291,8 +5291,8 @@ padr view icons
     && ok "desktop pad view, the old verb, kept one release: it says where it moved and sets PAD_SHOW (#a5-cascade)" || bad "pad view moved" "rc=$rc $out"
 padr show names >/dev/null
 # pins (#a4-pad-arrange): ids from anyone, read as data; a verb with a receipt writes them, and nothing else is written
-_pp=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="firefox ../x --help /usr/bin/x org.gnome.Nautilus firefox a\$b .hidden $(seq -f 'app%g' 1 30 | tr '\n' ' ')"; winpad_pins)
-_pp1=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="../x firefox"; winpad_pins)   # the last id, with no space after it, counts too
+_pp=$(. "$REPO/src/compositor.sh"; . "$REPO/src/winpad.sh"; WINPAD_PINS="firefox ../x --help /usr/bin/x org.gnome.Nautilus firefox a\$b .hidden $(seq -f 'app%g' 1 30 | tr '\n' ' ')"; winpad_pins)
+_pp1=$(. "$REPO/src/compositor.sh"; . "$REPO/src/winpad.sh"; WINPAD_PINS="../x firefox"; winpad_pins)   # the last id, with no space after it, counts too
 [ "$_pp" = "firefox org.gnome.Nautilus $(seq -f 'app%g' 1 18 | tr '\n' ' ' | sed 's/ $//')" ] && [ "$_pp1" = firefox ] \
     && ok "pad pins: an id that is a path, an option, ../x or holds a sign is left out, each once, twenty at most, in order (#a4-pad-arrange)" || bad "pad pins read" "$_pp | $_pp1"
 sed -i.bak '/^WINPAD_PINS=/d' "$cfg"; rm -f "$cfg.bak"
@@ -5313,7 +5313,7 @@ sed -i.bak '/^WINPAD_PINS=/d' "$cfg"; rm -f "$cfg.bak"
 
 # the pad's edge the window keys walk by (#a4-pad-up): with WINPAD_PLACE=bar, the bar's edge where spark's bar draws,
 # the bottom where it does not; a side's own; none for a pad set free
-_pe=$(. "$REPO/src/winpad.sh"; winpad_pid() { return 1; }; sparkbar_draws() { return 0; }
+_pe=$(. "$REPO/src/compositor.sh"; . "$REPO/src/winpad.sh"; winpad_pid() { return 1; }; sparkbar_draws() { return 0; }
     for _peb in top bottom; do bar_place() { echo "$_peb"; }; WINPAD_PLACE=bar; printf '%s ' "$(winpad_edge_on X)"; done
     sparkbar_draws() { return 1; }; WINPAD_PLACE=bar; printf '%s ' "$(winpad_edge_on X)"
     for _pew in 'top center' 'left start' 'right end' 'bottom center' 'free 10 10'; do WINPAD_PLACE=$_pew; printf '%s ' "$(winpad_edge_on X)"; done)
@@ -8012,7 +8012,9 @@ SBSWAY_STUB
     # a bar that ends five times within a minute: its keeper gives up, and sway's own bar takes the line in the running session
     mkdir -p "$H/barbad" "$H/quick"; printf '#!/bin/sh\necho start >> "$HOME/sbad.log"\nexit 1\n' > "$H/barbad/spark-bar"; printf '#!/bin/sh\nexec "%s" 0.1\n' "$(command -v sleep)" > "$H/quick/sleep"; chmod +x "$H/barbad/spark-bar" "$H/quick/sleep"
     if [ -n "$py3" ]; then
-        rm -f "$H/run/wayland-7"; "$py3" -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$H/run/wayland-7"
+        # a compositor that is there: it listens on its socket for as long as this test runs (a file nobody listens on is a session over, and the keeper stops at once)
+        rm -f "$H/run/wayland-7"; "$py3" -I -c 'import socket, sys, time; s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(64); time.sleep(120)' "$H/run/wayland-7" & _wl7=$!
+        _i=0; while [ "$_i" -lt 50 ] && [ ! -S "$H/run/wayland-7" ]; do sleep 0.1; _i=$((_i + 1)); done
         : > "$H/.local/state/swaymsg.log"; _sc=$(cksum < "$sway")
         SPARK_SHELL_BAR=$H/barbad/spark-bar XDG_RUNTIME_DIR=$H/run WAYLAND_DISPLAY=wayland-7 SWAYSOCK=$H/sock SBSWAY_NEXT=$H/.local/bin/swaymsg PATH="$H/quick:$H/sbsway:$PATH" sh "$SH" bar start >/dev/null 2>&1 || :
         _i=0; while [ "$_i" -lt 150 ] && ! grep -q '^bar spark-line' "$H/.local/state/swaymsg.log"; do sleep 0.1; _i=$((_i + 1)); done   # the line its program came with: the program is there before it
@@ -8020,7 +8022,7 @@ SBSWAY_STUB
             && ok "a bar that ends five times in a minute: sway's own bar draws the line in the running session, and the config stays spark's" || bad "bar fallback" "$(cat "$HOME/sbad.log" 2>&1 | grep -c '') | $(sb_bar_ids) | $(cat "$H/.local/state/swaymsg.log")"
         sbr bar start; _i=0; while [ "$_i" -lt 40 ] && { [ ! -s "$block" ] || [ -n "$(sb_bar_ids)" ]; }; do sleep 0.1; _i=$((_i + 1)); done
         [ -s "$block" ] && [ -z "$(sb_bar_ids)" ] && ok "bar start after that: sway's bar ends, and spark's draws again" || bad "bar after fallback" "rc=$rc $out | $(sb_bar_ids)"
-        sb_end; rm -f "$H/run/wayland-7"
+        sb_end; kill "$_wl7" 2>/dev/null || :; wait "$_wl7" 2>/dev/null || :; rm -f "$H/run/wayland-7"
     fi
     st=0; out=$(SPARK_SHELL_BAR=$H/barbin/spark-bar SWAYSOCK=$H/sock sh "$SH" bar keys 2>&1) || st=$?
     [ "$st" = 1 ] && [ "$out" = 'spark-shell bar: the bar takes no keys here: spark-bar is not running (spark-shell on desktop)' ] && ok "bar keys with no spark-bar running: refused in one line" || bad "bar keys none" "st=$st $out"
