@@ -85,7 +85,7 @@ bat_end_running() {   # a countdown runs: the pid its file names runs battery-en
     read -r _berp _bers 2>/dev/null < "$(bat_end_pid_file)" || return 1
     case $_berp in ''|*[!0-9]*) return 1 ;; esac
     [ -n "$_bers" ] && [ "$(bat_start_of "$_berp")" = "$_bers" ] || return 1
-    tr '\000' ' ' < "$BAR_PROC/$_berp/cmdline" 2>/dev/null | grep -q ' power battery-end'
+    tr '\000' ' ' 2>/dev/null < "$BAR_PROC/$_berp/cmdline" | grep -q ' power battery-end'
 }
 bat_end_watch() {   # bat_end_watch "PERCENT STATUS SECONDS" -- the countdown started at the last level
     [ "${BATTERY_SHUTDOWN:-yes}" != no ] && [ -n "$1" ] || return 0
