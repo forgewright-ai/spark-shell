@@ -10843,6 +10843,21 @@ else
     grep -q '^export HEX_BG=282828 HEX_FG=ebdbb2 HEX_ACCENT=123456 ' "$le/run" && ok "Void: theme NAME writes the login screen's palette too" || bad "void theme follow" "$(grep HEX_BG "$le/run")"
     ! grep -q 'HEX_ACCENT=123456' "$H/run.held" && [ -x "$le/run" ] && [ -z "$(find "$le" "$ll" -name '*.spark-shell-new')" ] \
         && ok "Void: the screen's programs are replaced by a rename, never written over (Linux refuses a write to a running binary)" || bad "void swap" "$(ls -la "$le" "$ll")"
+    # no root to write with, as from home where sudo would ask a password and there is no terminal: the look changes, the
+    # login screen's files stay, and the change says so in one line, at the terminal and in the dialog's receipt; with a
+    # root again the screen follows and the line is not said
+    _lkl='the login screen keeps its old look: run spark-shell on login at a terminal'
+    palette_fixture kept '#654321'; _lks=$(cksum < "$le/run"); _lkt=0
+    _lk1=$(SPARK_SHELL_ROOT_NONE=1 LC theme kept 2>&1) || _lkt=$?
+    palette_fixture kept2 '#765432'; _lkp=0; _lk2=$(SPARK_SHELL_ROOT_NONE=1 LC panel theme kept2 2>&1) || _lkp=$?
+    _lk3=$(SPARK_SHELL_ROOT_NONE=1 LC panel theme text bigger 2>&1) || :
+    [ "$_lkt" = 0 ] && printf '%s\n' "$_lk1" | grep -qxF "$_lkl" && [ "$_lkp" = 0 ] && [ "$(printf '%s\n' "$_lk2" | sed -n 2p)" = "$_lkl" ] && [ "$(printf '%s\n' "$_lk2" | grep -c '')" = 2 ] \
+        && [ "$(printf '%s\n' "$_lk3" | tail -1)" = "$_lkl" ] && [ "$(cksum < "$le/run")" = "$_lks" ] \
+        && ok "Void: a look change with no root to write with says the login screen keeps its old look, and what to run: theme NAME at the terminal, and the dialog's receipt for a theme and a text size, a second line; the screen's files stay and the change ends 0" \
+        || bad "login kept said" "$_lkt $_lkp | $_lk1 | $_lk2 | $_lk3"
+    _lk4=$(LC panel theme kept 2>&1) || :
+    grep -q 'HEX_ACCENT=654321' "$le/run" && ! printf '%s\n' "$_lk4" | grep -qF "$_lkl" && [ "$(printf '%s\n' "$_lk4" | grep -c '')" = 1 ] \
+        && ok "Void: with a root again the login screen follows the theme and the receipt is its one line" || bad "login follows again" "$_lk4 $(grep HEX_BG "$le/run")"
     rm -f "$H/run.held"
     # off login while greetd runs: the boot goes back, the files stay until it stopped
     out=$(LC off login 2>&1)

@@ -155,7 +155,8 @@ run_closing() {   # the last lines of an on or an off that stopped at a step tha
                   "  spark-shell $run_verb again goes on from there, once that is fixed" ;;
     esac
 }
-root_can() {   # is there a root to write with (now, or at a tty)?
+root_can() {   # is there a root to write with (now, or at a tty)? SPARK_SHELL_ROOT_NONE (tests) answers no
+    [ -z "${SPARK_SHELL_ROOT_NONE:-}" ] || return 1
     [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null || { command -v sudo >/dev/null 2>&1 && [ -t 0 ]; }
 }
 root_sudo_once() {   # root_sudo_once [WHAT] -- the password, once, said why (a no-op after sudo_upfront)
