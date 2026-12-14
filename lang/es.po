@@ -10814,3 +10814,12 @@ msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarl
 
 msgid "spark-shell sbom: %s did not answer in %s seconds; try again"
 msgstr "spark-shell sbom: %s no respondió en %s segundos; inténtalo de nuevo"
+
+msgid "%s memory"
+msgstr "%s de memoria"
+
+msgid "%s GB memory, %s GB of it set aside for the GPU"
+msgstr "%s GB de memoria, %s GB reservados para la GPU"
+
+msgid "about %s GB memory, %s GB of it set aside for the GPU"
+msgstr "unos %s GB de memoria, %s GB reservados para la GPU"
