@@ -2,6 +2,11 @@
 
 ## vnext
 
+- `spark-shell off` also takes the desktop and the quiet login out of
+  the config (`DESKTOP=none`, `QUIET_LOGIN=no`), as it did the login
+  screen and quiet boot. A later `spark-shell on` sets up the terminal
+  alone until you ask for more. `spark-shell off --dry-run` shows each
+  as a row.
 - `spark-shell on desktop` does every step that needs sudo, the login
   screen and quiet boot last of them, before it downloads the search
   model and the voice models. A slow or failed download no longer
