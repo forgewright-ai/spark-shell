@@ -347,7 +347,6 @@ unbound. The defaults:
     The brightness keys set the brightness of the screen in focus.
     Super+equal puts the keyboard on the bar: arrows move and set, Enter acts.
     Drag a module of the bar to move it, or use Ctrl+Left and Ctrl+Right there.
-    Typing exit in the first window also leaves the desktop.
 
 ## Config
 
