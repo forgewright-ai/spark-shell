@@ -10,7 +10,6 @@ component/dialog/src/files/mod.rs	deleted for good
 component/winpad/src/app.rs	sway does not answer
 component/winpad/src/main.rs	runs only on Linux, under sway
 component/winpad/src/main.rs	yes
-component/winpad/src/pad.rs	pad ? 1 window
 component/winpad/src/sway.rs	sway refused the events
 lib/archive_job.py	the jobs folder is not ours
 lib/home.py	a file to view is a whole path with no control character, 4096 bytes at most
@@ -28,28 +27,6 @@ lib/scanners.py	the document could not be written whole
 lib/scanners.py	the document is being scanned on another scanner
 lib/scanners.py	the feeder is empty
 lib/scanners.py	the scan was cancelled
-src/arrange.sh	$(arrange_group_words "$_amg") is at the status's end already
-src/arrange.sh	$(arrange_group_words "$_amg") stands there already
-src/arrange.sh	$* has its gauge already
-src/arrange.sh	$* has no gauge already
-src/arrange.sh	$* hidden already
-src/arrange.sh	$* not hidden
-src/arrange.sh	$* not pinned
-src/arrange.sh	$* pinned already
-src/arrange.sh	$_amg cannot stand $_amw itself
-src/arrange.sh	$_amn cannot stand $_amw itself
-src/arrange.sh	$_amn is no module and no group of the bar: $BAR_STATUS, $BAR_GROUPS
-src/arrange.sh	$_amn moves inside its group, $_amgr ($_amof); the group moves as one: spark-shell bar move $_amgr $_amw GROUP
-src/arrange.sh	$_amn stands there already
-src/arrange.sh	$_amn stays at the bar's end
-src/arrange.sh	$_amo is no module and no group of the bar: $BAR_STATUS, $BAR_GROUPS
-src/arrange.sh	$_asm has no level to pin: a pin is for $BAR_LEVELS
-src/arrange.sh	$_asm is hidden (spark-shell bar show $_asm)
-src/arrange.sh	$_asm is not pinned: it has no gauge to take off
-src/arrange.sh	$_asv takes a module's name: ${BAR_MODULES#workspaces }
-src/arrange.sh	hidden $* $PANEL_SEP ${_asn}the bar shows $(arrange_list "$_onbar")
-src/arrange.sh	shown $* $PANEL_SEP the bar shows $(arrange_list "$_onbar")
-src/arrange.sh	the bar's order is the shipped one already
 src/art.sh	$(theme_label "$THEME") has no $1 variant
 src/art.sh	screens takes no word
 src/art.sh	sway shows no screen on
