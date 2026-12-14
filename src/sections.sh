@@ -428,6 +428,7 @@ panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.18
     if [ -n "$_pt" ] && power_sleeps; then printf -- '-\t%s\tsuspend\tsystem|\n' "$(tl suspend)"
     elif [ -n "$_pt" ]; then printf -- '-\t%s\tshow\tsystem||||no-suspend\n' "$(tl 'suspend: this machine cannot suspend')"; fi
     if [ -n "$_pt" ]; then printf -- '-\t%s\trestart\tsystem|%s\n-\t%s\tshutdown\tsystem|%s\n' "$(tl restart)" "$_pc" "$(tl 'shut down')" "$_pc"; else printf -- '-\t%s\tshow\tsystem||||none\n' "$(power_why)"; fi   # what the machine's buttons do is no step here
+    panel_rows_battery
 }
 panel_rows_notes() {   # a new note, the newest five and a more row; full, all of them; a search from Home keeps the notes that say every word
     printf '%s\t%s\tnew\n' "$PANEL_GO" "$(tl 'new note')"

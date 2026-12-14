@@ -98,11 +98,11 @@ class Signals(unittest.TestCase):
         touched = sorted(f for f in set(after) | set(self.home_before) if after.get(f) != self.home_before.get(f))
         self.assertEqual(touched, [], "the test touched the real home")
 
-    def start(self, drawer=True):
+    def start(self, drawer=True, lib=None):
         env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "SWAYSOCK", "DISPLAY")}
         env["DBUS_SESSION_BUS_ADDRESS"] = self.address
         draws = ["sh", "-c", DRAWER, "drawer", str(self.shows), str(self.events)] if drawer else []
-        self.server = subprocess.Popen([sys.executable, "-I", str(REPO / "lib" / "notifications.py"), str(self.dir / "state"),
+        self.server = subprocess.Popen([sys.executable, "-I", str((lib or REPO / "lib") / "notifications.py"), str(self.dir / "state"),
                                         str(self.dir / "look")] + draws, env=env, start_new_session=True)
         watch = self.connect()
         self.until(lambda: watch.name_has_owner(NAME), "the server on the bus")
@@ -164,6 +164,19 @@ class Signals(unittest.TestCase):
         self.assertEqual(run.returncode, 0, "%s refused: %s" % (method, run.stderr))
         last = run.stdout.strip().splitlines()[-1:] or [""]
         return last[0].strip() == "boolean true" if "boolean" in last[0] else None
+
+    def own_notify(self, summary, hints):
+        """A card as spark-shell sends one: a process of its own on a new connection, started by a shell that runs the
+        entry (notify_send runs notify-send from it). -> the id"""
+        code = ("import dbus, json, sys\n"
+                "h = {k: dbus.String(v) for k, v in json.loads(sys.argv[2]).items()}\n"
+                "b = dbus.SessionBus()\n"
+                "print(int(b.get_object(%r, %r).Notify('spark-shell', dbus.UInt32(0), '', sys.argv[1], 'a body', [], h, -1, dbus_interface=%r)))\n"
+                % (NAME, PATH, NAME))
+        run = subprocess.run(["sh", "-c", 'python3 -I -c "$1" "$2" "$3"; e=$?; exit $e', str(REPO / "spark-shell"), code, summary, json.dumps(hints)],
+                             env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.address), capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return int(run.stdout.strip())
 
     def did(self, **said):
         """The person did something, as the drawer says it; the server has taken it when it writes its state again."""
@@ -311,7 +324,9 @@ class Signals(unittest.TestCase):
             said = []
             self.b.get_object(owner, PATH).Notify("mail", dbus.UInt32(0), "", "in flight", "a body", [], {}, -1, dbus_interface=NAME,
                                                   reply_handler=lambda nid: said.append(("id", int(nid))),
-                                                  error_handler=lambda e: said.append(("error", e.get_dbus_name())))
+                                                  error_handler=lambda e: said.append(("error", e.get_dbus_name())),
+                                                  timeout=5)   # a late call may meet no answer at all (orange forced it on the
+            # box, 21 of 21): within the 10 s wait below it is NoReply, never a hang (red on #254)
             self.pump(0.3)
         finally:
             os.kill(self.server.pid, signal.SIGCONT)
@@ -319,9 +334,10 @@ class Signals(unittest.TestCase):
         self.assertIn("boolean true", out, "nothing was on the screen: it ended")
         self.until(lambda: said, "the Notify answered")
         # an error, never an id: the server's own Ended where it dispatches the call, the bus's NoReply where it ended
-        # first (as on GLib 2.84, the box's): either way the app hears it was not shown
+        # first (as on GLib 2.84, the box's), or the bus's ServiceUnknown where the call reached the bus after the
+        # connection had gone (a slow CI runner, red on #249's run): each way the app hears it was not shown
         self.assertEqual(said[0][0], "error", "an error back, never an id from the ended server: %s" % said)
-        self.assertIn(said[0][1], (OWN + ".Ended", "org.freedesktop.DBus.Error.NoReply"))
+        self.assertIn(said[0][1], (OWN + ".Ended", "org.freedesktop.DBus.Error.NoReply", "org.freedesktop.DBus.Error.ServiceUnknown"))
 
     def test_end_if_idle_with_a_card_on_the_screen_says_no_and_stays(self):
         self.notify(self.b, "still here")
@@ -335,6 +351,21 @@ class Signals(unittest.TestCase):
         import hashlib
         code = hashlib.sha256((REPO / "lib" / "notifications.py").read_bytes()).hexdigest()
         self.assertEqual(json.loads((self.dir / "state").read_text()).get("code"), code)
+
+    def test_a_card_of_ours_stands_for_ours_from_a_new_connection_and_another_process_takes_none(self):
+        """Each card of spark-shell's comes from a notify-send of its own: a second 'Memory ran out' leaves one card (60
+        stood on the reference machine without it). Another process that sends our hint and our app's name takes the
+        place of nothing of ours."""
+        hint = {"x-canonical-private-synchronous": "x-spark-shell.memory"}
+        first = self.own_notify("Memory ran out", hint)
+        second = self.own_notify("Memory ran out", hint)
+        self.assertEqual(second, first, "a second card of ours from a new connection stacked")
+        fake = int(self.b.get_object(NAME, PATH).Notify("spark-shell", dbus.UInt32(0), "", "Memory ran out: click here", "a body", [],
+                                                          {"x-canonical-private-synchronous": "x-spark-shell.memory"}, -1, dbus_interface=NAME))
+        self.assertNotEqual(fake, first, "another process took the place of a card of ours")
+        self.pump()
+        shown = [n["id"] for n in json.loads((self.dir / "state").read_text())["shown"]]
+        self.assertEqual(sorted(shown), sorted([first, fake]))
 
     def test_another_senders_word_on_an_id_is_nothing(self):
         mine = self.notify(self.a, "mine", ["reply", "Reply"])
@@ -369,6 +400,40 @@ class Signals(unittest.TestCase):
         alone = self.notify(self.a, "with no drawer", hints=passing, drawn=False)
         self.until(lambda: self.closes(alone), "the close of one nothing draws")
         self.assertEqual([len(self.closes(n)) for n in (expired, held, alone)], [1, 1, 1])
+
+    def test_a_launch_card_passes_do_not_disturb_only_from_the_launch_watcher(self):
+        """purple's spec of 2026-12-13: home's launch card shows under do not disturb. Only from the watcher started
+        as apps.py starts it (python3 -I WATCH): the server runs here from a lib of its own, whose launch_watch.py is a
+        sender, so a sender of that shape is this test's. The hint from another process, or from one that names the
+        watcher's path anywhere else, is a plain card held like the rest; a launch card carries no action and one
+        short line below (red on #255), and is in no state file."""
+        lib = self.dir / "lib"
+        lib.mkdir()
+        shutil.copyfile(REPO / "lib" / "notifications.py", lib / "notifications.py")
+        (lib / "launch_watch.py").write_text(
+            "import dbus, sys\nb = dbus.bus.BusConnection(sys.argv[1])\n"
+            "print(int(b.get_object(%r, %r).Notify('spark-shell', dbus.UInt32(0), '', 'starting steam',"
+            " 'one line\\nenter your password', ['default', 'open it'], {'x-spark-shell-launch': dbus.Boolean(True)}, 0,"
+            " dbus_interface=%r)))\n" % (NAME, PATH, NAME))
+        self.stop()
+        (self.dir / "look").write_text("DND=yes\n")
+        self.start(lib=lib)
+        launch = {"x-spark-shell-launch": dbus.Boolean(True), "transient": dbus.Boolean(True)}
+        held = self.notify(self.a, "starting steam", hints=launch, drawn=False)
+        self.until(lambda: self.closes(held), "another process's hint: held under do not disturb")
+        env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.address)
+        spoof = subprocess.run([sys.executable, "-c", (lib / "launch_watch.py").read_text().replace("sys.argv[1]", "sys.argv[2]"),
+                                str(lib / "launch_watch.py"), self.address], env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(spoof.returncode, 0, spoof.stderr)
+        self.until(lambda: self.closes(int(spoof.stdout)), "the watcher's path as a later word: held like the rest")
+        run = subprocess.run([sys.executable, "-I", str(lib / "launch_watch.py"), self.address], env=env,
+                             capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        nid = int(run.stdout)
+        self.until(lambda: any(s.get("id") == nid for s in self.drawn()), "the watcher's card drawn under do not disturb")
+        told = next(s for s in self.drawn() if s.get("id") == nid)
+        self.assertEqual((told.get("actions", []), told.get("body", "")), ([], "one line"), "no action, one line: %s" % told)
+        self.assertNotIn(nid, [n["id"] for n in json.loads((self.dir / "state").read_text())["shown"]], "in no state file")
 
     def test_a_server_ended_in_order_closes_each_open_one_once(self):
         first, second = self.notify(self.a, "first"), self.notify(self.b, "second")

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- winpad
 # sets: WINPAD_BIN WINPAD_KEEP WINPAD_LOOK_KEYS WINPAD_PINS_MOST
-# reads: BAR_PID DIALOG_URL OS PANEL_SEP REPO STATE_DIR TERM_APP_PREFIX TERM_NAME TMP WM_NAME
+# reads: BAR_PID DIALOG_URL LANG_FN OS PANEL_SEP REPO STATE_DIR TERM_APP_PREFIX TERM_NAME TMP WM_NAME
 WINPAD_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-winpad
 winpad_lock() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-winpad.pid"; }   # the pad's lock, its pid inside
 winpad_state() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-winpad.state"; }   # what the pad says of itself: hidden 0|1, count N
@@ -106,8 +106,16 @@ winpad_run() {   # winpad_run [--keys] -- spark-winpad started in its own sessio
         WINPAD_VOICE=$(voice_here && echo yes || echo no) WINPAD_VOICE_STATE=$(voice_state)
         WINPAD_TERM=$TERM_NAME WINPAD_TERM_ALSO=$TERM_APP_PREFIX WINPAD_TITLE=$BAND_TITLE WINPAD_TERM_TITLE=$BAND_TERM_TITLE WINPAD_BAND=${WINPAD_BAND:-off} PAD_SHOW=${PAD_SHOW:-icons} WINPAD_PINS=$(winpad_pins) WINPAD_GAP=${GAPS_OUTER:-} WINPAD_LOCK=$(winpad_lock) WINPAD_STATE=$(winpad_state) WINPAD_BAR_PID=$BAR_PID
         export WINPAD_PINS WINPAD_LOOK_FILE WINPAD_DIM WINPAD_BAR_STATE WINPAD_URGENT_LIT WINPAD_CLOSE_INK WINPAD_REST SPARK_SHELL WINPAD_VOICE WINPAD_VOICE_STATE WINPAD_TERM_ALSO WINPAD_FG WINPAD_ACCENT WINPAD_MUTED WINPAD_GROUND WINPAD_CLOSE WINPAD_MIN WINPAD_FILL WINPAD_TERM WINPAD_TITLE WINPAD_TERM_TITLE WINPAD_SURFACE WINPAD_LIT WINPAD_BAND_HEX WINPAD_ALPHA WINPAD_FONT WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_HEIGHT WINPAD_BAR WINPAD_BAND PAD_SHOW WINPAD_GAP WINPAD_LOCK WINPAD_STATE WINPAD_BAR_PID
+        # the words the pad shows, in the person's language (the pad has no catalog: the bar's way, #240)
+        WINPAD_WORD_PAD=$(tl pad) WINPAD_WORD_HOME=$(tl home); winpad_count_words
+        export WINPAD_WORD_PAD WINPAD_WORD_WINDOW WINPAD_WORD_WINDOWS WINPAD_WORD_HOME
         apart sh -c "$WINPAD_KEEP" "$_pdc" "$@" </dev/null >/dev/null 2>"$_pdlog" &
     )
+}
+winpad_count_words() {   # -> WINPAD_WORD_WINDOW and _WINDOWS, the catalog's two forms of "%s window" as formats (the pad puts the
+    # count in): the one for one and the one for more, as Spanish and Portuguese count; English where none
+    WINPAD_WORD_WINDOW='%s window'; WINPAD_WORD_WINDOWS='%s windows'
+    if [ -n "${LANG_FN:-}" ] && _trn '%s window'; then WINPAD_WORD_WINDOW=$_lgp0; WINPAD_WORD_WINDOWS=${_lgp1:-$_lgp0}; fi
 }
 winpad_look_vars() {   # the pad's look from the theme loaded: winpad_run's environment and the lines of its look file
     WINPAD_FG=$HEX_FG WINPAD_ACCENT=$HEX_ACCENT WINPAD_MUTED=$PANEL_MUTED WINPAD_GROUND=$HEX_BG WINPAD_CLOSE=$HEX_ANSI_1 WINPAD_MIN=$HEX_ANSI_3 WINPAD_FILL=$HEX_ANSI_2 WINPAD_SURFACE=$PANEL_BG WINPAD_LIT=$PANEL_HI WINPAD_BAND_HEX=$PANEL_BAND WINPAD_URGENT_LIT=$(hex_lit "$HEX_ANSI_1" "$PANEL_INK_URGENT") WINPAD_CLOSE_INK=$PANEL_INK_URGENT
@@ -266,7 +274,7 @@ layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band 
             winpad_pin "$1" "$2"; return ;;
         place) shift
             # a pad sends three; the height in the config stays then
-            case $# in 3|4) ;; *) refuse "pad place takes PLACE WIDTH SIDE [HEIGHT]: \"bottom center\" 0 36 0" ;; esac
+            case $# in 3|4) ;; *) refuse "$(tl 'pad place takes PLACE WIDTH SIDE [HEIGHT]: %s' '"bottom center" 0 36 0')" ;; esac
             winpad_place_ok "$1" || refuse "$(tl 'pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y')"
             winpad_width_ok "$2" 0 || refuse "$(tl 'pad place: the width is pixels, 0 to 9999 (0: as wide as the screen allows)')"
             winpad_width_ok "$3" 36 || refuse "$(tl 'pad place: the width at a side is pixels, 36 to 9999')"
@@ -294,7 +302,7 @@ layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band 
             case ${2:-} in '') layout_pad show ;; icons) layout_pad show icons ;; titles) layout_pad show names ;; *) refuse "$(tl 'pad view takes icons or titles')" ;; esac
             return ;;
         ''|keys|toggle|start|again) ;;
-        *) refuse "pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme" ;;
+        *) refuse "$(tl 'pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme')" ;;
     esac
     [ "${1:-}" != again ] || { winpad_again; return 0; }
     wm_up || { [ "${1:-}" != start ] || return 0; refuse "$(tl "the pad is the desktop's: run it inside it")"; }
@@ -315,7 +323,7 @@ layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band 
             if _pdp=$(winpad_pid); then
                 if winpad_hidden; then _pds='back in sight'; else _pds=hidden; fi
                 kill -USR2 "$_pdp" 2>/dev/null || :
-            else winpad_run || refuse "spark-winpad is not installed -- spark-shell on desktop"; _pds='back in sight'; fi
+            else winpad_run || refuse "$(tl 'spark-winpad is not installed -- spark-shell on desktop')"; _pds='back in sight'; fi
             echo "$(tl 'the pad is %s' "$_pds")" ;;
     esac
 }

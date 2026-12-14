@@ -72,6 +72,24 @@ pub const RECEIPT_STAYS: std::time::Duration = std::time::Duration::from_secs(8)
 pub const HEIGHT: u16 = 40;
 pub const MIN_WIDTH: u16 = 36;
 pub const MIN_HEIGHT: u16 = 20;
+/// sway's title and border over home's window, in pixels: the room above the docked keyboard counts them.
+pub const DOCK_TITLE_PX: u32 = 40;
+
+/// The room home needs above the docked keyboard (#a5-touch-home): the frame at its least, the line, a list and the
+/// keys (scene::fits, MIN_HEIGHT lines), and sway's title over it. Less, and the keypad comes as before.
+pub fn dock_min(line_px: f64) -> u32 {
+    (MIN_HEIGHT as f64 * line_px).ceil() as u32 + DOCK_TITLE_PX
+}
+
+/// The docked keyboard as home has it (#a5-touch-home): none of home's, asked for, up, or refused this time (too
+/// little room above it, or no keyboard here): the keypad then, as before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dock {
+    Off,
+    Asked,
+    Up,
+    Refused,
+}
 
 /// A face's words parted: the family, its size and the size's unit ("Monaspace Neon 32" is ("Monaspace Neon", 32, ""),
 /// "Monaspace Neon 14px" ("Monaspace Neon", 14, "px")); None where the words end in no size.
@@ -928,6 +946,10 @@ pub enum Helper {
     Client,
     /// spark-shell's own minimize of the focused window, the dialog's (v0.134.3).
     Minimize,
+    /// The docked keyboard brought and home fitted above it (#a5-touch-home); refused: the keypad.
+    Dock,
+    /// The docked keyboard home brought, gone, and home's size back.
+    Undock,
 }
 
 /// What the app asks the outside world to do; main.rs runs each in a thread.
@@ -1153,6 +1175,13 @@ pub struct App {
     keypad_for: Option<(u8, String, View)>,
     /// The press being handled is a finger's: the window says so before its button.
     pub finger: bool,
+    /// The docked keyboard home brought for a plain field, and whether one can come here (spark-shell and sway).
+    pub dock: Dock,
+    pub dock_able: bool,
+    /// An undock asked for whose answer has not come: the window's end runs it itself, as no job outlives it.
+    pub undock_owed: bool,
+    /// A line of the face in pixels, as the last frame drew it: the room the docked keyboard leaves is counted in it.
+    pub line_px: f64,
     /// Requests from this window only. Forms and confirmations never enter here.
     prompt_history: VecDeque<String>,
     history_at: Option<usize>,
@@ -1408,6 +1437,10 @@ impl App {
             keypad: crate::keypad::Keypad::default(),
             keypad_for: None,
             finger: false,
+            dock: Dock::Off,
+            undock_owed: false,
+            dock_able: std::env::var_os("SWAYSOCK").is_some(),
+            line_px: 20.0,
             left_rows: None,
             prompt_history: VecDeque::new(),
             history_at: None,
@@ -1790,6 +1823,12 @@ impl App {
     }
 
     fn lose(&mut self, idx: usize, why: &str) {
+        self.lose_said(idx, why, true)
+    }
+
+    /// A provider lost; `say` false keeps its stop off the message line, where its own page is not shown: its
+    /// section's place says it stopped (a start that did not answer, #a5-wifi-start).
+    fn lose_said(&mut self, idx: usize, why: &str, say: bool) {
         self.clear_pair(idx);
         if self.providers[idx].dead.is_some() {
             return;
@@ -1833,7 +1872,9 @@ impl App {
             self.stop_queue();
             return self.next_step();
         }
-        self.refuse(&format!("{} stopped: {}", label, why));
+        if say {
+            self.refuse(&format!("{} stopped: {}", label, why));
+        }
     }
 
     /// A provider's message. True when it may change what is drawn: a notice that the rows changed only marks
@@ -2411,7 +2452,11 @@ impl App {
                     }
                     self.refuse(&spark_theme::lang::tr("the sound did not answer in time"));
                 }
-                Kind::Init => self.lose(idx, &spark_theme::lang::tr("it did not answer")),
+                Kind::Init => {
+                    // twice the start's time gone (mcp::Server::expired waits once more): lost, said on its own page alone
+                    let own = matches!(&self.view, View::Section(i) | View::Folder(i, _) if *i == idx);
+                    self.lose_said(idx, &spark_theme::lang::tr("it did not answer"), own)
+                }
                 Kind::Watch => self.watching = None,
                 _ => {}
             }
@@ -4931,6 +4976,33 @@ impl App {
         if self.keypad.shown && !self.keypad_up() {
             self.keypad_away();
         }
+        // a secret on the line hides the docked keyboard first, and so does a line that takes no words
+        if matches!(self.dock, Dock::Asked | Dock::Up) && (self.secret_line() || !self.typing_line()) {
+            self.undock();
+        }
+    }
+
+    /// Whether a plain field brings the docked keyboard: spark-shell and sway here, and not refused this time.
+    fn dock_wanted(&self) -> bool {
+        self.dock_able && !self.cfg.spark_shell.is_empty() && self.dock != Dock::Refused
+    }
+
+    /// The docked keyboard home brought goes, and home's size comes back (spark-shell keeps what it was).
+    pub fn undock(&mut self) {
+        if matches!(self.dock, Dock::Asked | Dock::Up) {
+            self.dock = Dock::Off;
+            self.undock_owed = true;
+            self.jobs.push(Job::Run(
+                Helper::Undock,
+                vec![
+                    self.cfg.spark_shell.clone(),
+                    "desktop".into(),
+                    "keyboard".into(),
+                    "screen".into(),
+                    "undock-home".into(),
+                ],
+            ));
+        }
     }
 
     /// The line takes a secret: a hidden answer, or a pairing's PIN or passkey.
@@ -4954,6 +5026,7 @@ impl App {
     pub fn keypad_away(&mut self) {
         self.keypad.shown = false;
         self.keypad_for = None;
+        self.undock();
     }
 
     /// A key of the keypad: a layer key changes the keypad, a letter types as the keyboard's does, del and the action
@@ -5091,7 +5164,23 @@ impl App {
     pub fn focus_prompt(&mut self) {
         // a tap on the line brings the keypad, so a finger alone types: a secret's on a click too, as a click is
         // never a key a keylogger reads; typed words' on a finger's tap alone, as a mouse comes with a keyboard
-        if self.secret_line() || (self.finger && self.typing_line()) {
+        if self.finger && self.typing_line() && !self.secret_line() && self.dock_wanted() {
+            // a plain field: the docked keyboard, home fitted above it; a refusal brings the keypad (#a5-touch-home)
+            if self.dock == Dock::Off {
+                self.dock = Dock::Asked;
+                self.jobs.push(Job::Run(
+                    Helper::Dock,
+                    vec![
+                        self.cfg.spark_shell.clone(),
+                        "desktop".into(),
+                        "keyboard".into(),
+                        "screen".into(),
+                        "dock-home".into(),
+                        dock_min(self.line_px).to_string(),
+                    ],
+                ));
+            }
+        } else if self.secret_line() || (self.finger && self.typing_line()) {
             if !self.keypad_up() {
                 // a passkey's or PIN's digits first, three across as on a phone
                 self.keypad.layer = if matches!(&self.mode, Mode::Pair { .. }) && self.secret_line() {
@@ -6612,6 +6701,9 @@ impl App {
             self.listen_cancelled = true;
             self.jobs.push(Job::StopListening);
         }
+        // the docked keyboard home brought goes with home's focus: it would type into the window that has it now, a
+        // password field among them; the lock takes the focus too (red on #236). Its own keys take no focus
+        self.undock();
     }
 
     // ---- the want and the steps
@@ -8704,6 +8796,28 @@ impl App {
                         .unwrap_or(false);
                 }
             }
+            Helper::Dock => match out {
+                // up, unless it went meanwhile (a secret, a close): then it goes again
+                Ok(_) if self.dock == Dock::Asked => self.dock = Dock::Up,
+                Ok(_) => {
+                    // gone meanwhile: its undock may have run before the keyboard came, so it goes once more
+                    if self.dock == Dock::Off {
+                        self.dock = Dock::Up;
+                        self.undock();
+                    }
+                }
+                // too little room, or no keyboard: the keypad, as before, and no docked keyboard asked for again
+                Err(_) => {
+                    let asked = self.dock == Dock::Asked;
+                    self.dock = Dock::Refused;
+                    if asked && self.typing_line() {
+                        self.keypad.layer = crate::keypad::Layer::Lower;
+                        self.keypad.shown = true;
+                        self.keypad_for = Some(self.pad_key());
+                    }
+                }
+            },
+            Helper::Undock => self.undock_owed = false,
             Helper::Minimize => {
                 // done: the window is on the pad, and the dialog as it was; refused: its one line, past the verb's name
                 if let Err(e) = out {
@@ -10359,6 +10473,7 @@ impl App {
 
     /// The window closes: with the close playing first where the transitions are loaded (Esc, the x).
     pub fn close_window(&mut self) {
+        self.undock();
         // files being copied, moved or trashed: the x stops the batch and the dialog stays; the next x closes
         if self.files_stop_batch() {
             return;

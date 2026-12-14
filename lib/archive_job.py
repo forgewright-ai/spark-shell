@@ -39,6 +39,7 @@ UNTOLD = 86400      # seconds an ended record waits to be shown (#a4-archive-job
 STOP_WAIT = 2.0     # seconds a stop waits for the job to end
 TELL_EVERY = 0.25   # seconds between two writes of the record
 STARTING = 10       # seconds a new job has to take its lock before it counts as dead
+LOCKING = 5         # seconds a job waits for its own lock: a look holds it shared for an instant (held), a second run of the same job for good
 
 
 class Refused(Exception):
@@ -172,7 +173,19 @@ def run(d, job, kind, args):
         pass          # it leads one already
     folder_ok(d)
     lock = os.open(os.path.join(d, job + '.lock'), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    # its lock, waited for a moment: every look at a job (its status, the page's row, a stop) takes the lock shared
+    # for an instant to see whether it is held. With one try and no wait, a look that landed on this instant made
+    # the start fail without a word, and its record read "ended without finishing" once STARTING was over. A second
+    # run of the same job holds it for good and is still refused, LOCKING seconds later.
+    wait_until = time.monotonic() + LOCKING
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:
+            if time.monotonic() >= wait_until:
+                raise
+            time.sleep(0.02)
     with open(os.path.join(d, '.%s.pid' % job), 'w') as f:
         f.write('%d\t%s\n' % (os.getpid(), born(os.getpid())))
     os.replace(os.path.join(d, '.%s.pid' % job), os.path.join(d, job + '.pid'))

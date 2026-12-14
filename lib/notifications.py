@@ -98,10 +98,14 @@ class Book:
         self.open = set()       # the ids whose close is still due: apart from where a record is, since a transient one is not kept
         self.dnd = False
 
-    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender=""):
+    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender="", launch=False, own=False):
         """A notification as an app sent it -> its record, open, and its SENDER's (a unique bus name: the app's name is
         its own word). One that replaces one its sender holds here, on the screen or in the history, keeps its id; so
-        does one that stands for another of its sender's on the screen (the STANDS_FOR hint)."""
+        does one that stands for another of its sender's on the screen (the STANDS_FOR hint). OWN: sent by spark-shell's
+        own process (ours()), kept on the record: one of ours stands for one of ours by the hint across senders, since
+        each of spark-shell's cards comes from a notify-send of its own. Never by an id, and never another app's. LAUNCH: the card of a
+        launch from home (lib/launch_watch.py's, LAUNCH_HINT): it shows under do not disturb, is never kept, never
+        written and never counted, as the answer to the person's own action."""
         try:
             urgency = int(hints.get("urgency", 1))   # a byte on the bus
         except (TypeError, ValueError, OverflowError):
@@ -114,25 +118,30 @@ class Book:
             ms = min(int(timeout), TIME_MOST)
         pairs = [(str(actions[i]), cut(actions[i + 1], "label")) for i in range(0, len(actions) - 1, 2)]
         pairs = [(key, label) for key, label in pairs if len(key) <= KEY_MOST][:ACTIONS_MOST]
+        if launch:   # what the watcher says and no more: a short summary, one short plain line, no action (red on #255)
+            pairs, summary = [], str(summary)[:LAUNCH_MOST]
+            body = (plain(body).splitlines() or [""])[0][:LAUNCH_MOST]
         stands_for = cut(hints.get(STANDS_FOR, ""), "category")
-        if not replaces and stands_for:
-            replaces = next((n["id"] for n in self.shown if n["sender"] == sender and n["app"] == cut(app, "app") and n.get("stands_for") == stands_for), 0)
         nid = int(replaces) if replaces and self.owner(replaces) == sender else 0
+        if not replaces and stands_for:
+            nid = next((n["id"] for n in self.shown if n["app"] == cut(app, "app") and n.get("stands_for") == stands_for
+                        and (n["sender"] == sender or (own and n.get("own")))), 0)
         if not nid:
             self.last = self.last + 1 if self.last < 0xFFFFFFFE else 1
             nid = self.last
         self.open.add(nid)
         return {"id": nid, "sender": sender, "app": cut(app, "app"), "summary": cut(summary, "summary"), "body": cut(plain(body), "body"),
-                "urgency": urgency, "category": cut(hints.get("category", ""), "category"), "stands_for": stands_for,
+                "urgency": urgency, "category": cut(hints.get("category", ""), "category"), "stands_for": stands_for, "own": bool(own),
                 "actions": pairs, "ms": ms,
-                "transient": bool(hints.get("transient", False)), "time": int(now if now is not None else time.time())}
+                "transient": launch or bool(hints.get("transient", False)), "launch": launch,
+                "time": int(now if now is not None else time.time())}
 
     def pops(self, note, drawer):
         """Whether it pops up: a drawer draws it, and do not disturb lets a critical one through alone. One that
         changes a card on the screen changes it there, whatever was set since."""
         if any(n["id"] == note["id"] for n in self.shown):
             return True
-        return bool(drawer) and (not self.dnd or note["urgency"] == 2)
+        return bool(drawer) and (not self.dnd or note["urgency"] == 2 or note.get("launch", False))
 
     def add(self, note, pops):
         """The record takes its place: on the screen, or straight to the history when nothing pops it up. It is
@@ -208,14 +217,15 @@ class Book:
         return note, self.place(note)
 
     def unseen(self):
-        return len({n["id"] for n in self.shown + self.history} - self.seen)
+        return len({n["id"] for n in self.shown + self.history if not n.get("launch")} - self.seen)
 
     def state(self, pid, drawer, paused):
         """What the shell reads: the server that wrote it (its pid and when it was born; none once it ended), the
         newest id handed out, and the two lists by id, app and summary."""
         said = lambda n: {k: n[k] for k in ("id", "app", "summary")}   # noqa: E731
         return {"pid": pid, "born": born(pid) if pid else "", "last": self.last, "drawer": bool(drawer), "dnd": self.dnd,
-                "paused": paused, "unseen": self.unseen(), "shown": [said(n) for n in self.shown], "history": [said(n) for n in self.history]}
+                "paused": paused, "unseen": self.unseen(), "shown": [said(n) for n in self.shown if not n.get("launch")],
+                "history": [said(n) for n in self.history]}
 
 
 def read_look(path):
@@ -281,6 +291,29 @@ def parent_of(pid):
             return int(f.read().rsplit(")", 1)[1].split()[1])
     except (OSError, ValueError, IndexError):
         return 0
+
+
+WATCH = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "launch_watch.py"))
+LAUNCH_HINT = "x-spark-shell-launch"
+
+
+LAUNCH_MOST = 80   # a launch card's summary and its one line below, in characters: what the watcher says, no more
+
+
+def runs_watch(pid, proc="/proc"):
+    """-> True when process PID runs this tree's lib/launch_watch.py, started as lib/apps.py starts it: this server's
+    own python3 (the same file, resolved), its arguments -I and that file, nothing before them. The watcher's path
+    named anywhere else (python3 any.py WATCH), or another program given those arguments, is not it (red on #255):
+    only the watcher's own code gets a launch card."""
+    try:
+        with open("%s/%d/cmdline" % (proc, pid), "rb") as f:
+            args = [a.decode("utf-8", "replace") for a in f.read().split(b"\0")]
+        cwd = os.readlink("%s/%d/cwd" % (proc, pid))
+        exe = os.path.realpath("%s/%d/exe" % (proc, pid))
+    except (OSError, ValueError):
+        return False
+    return (exe == os.path.realpath(sys.executable) and len(args) >= 3 and args[1] == "-I"
+            and os.path.realpath(os.path.join(cwd, args[2])) == WATCH)
 
 
 def ours(pid):
@@ -495,8 +528,20 @@ def serve(state_path, look_path, drawer_cmd):
         @dbus.service.method(NAME, in_signature="susssasa{sv}i", out_signature="u", byte_arrays=True, sender_keyword="sender")
         def Notify(self, app, replaces, icon, summary, body, actions, hints, timeout, sender=None):
             self.not_ended()
+            launch = False
+            if hints.get(LAUNCH_HINT):   # asked of the bus only for this hint: one call a launch card
+                try:
+                    launch = runs_watch(int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus")))
+                except dbus.exceptions.DBusException:
+                    pass
+            own = False
+            if hints.get(STANDS_FOR):   # asked of the bus only for a card that stands for another: one call a card
+                try:
+                    own = ours(int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus")))
+                except dbus.exceptions.DBusException:
+                    pass
             note = self.book.note(app, int(replaces), summary, body, [str(a) for a in actions], dict(hints), int(timeout),
-                                  sender=str(sender or ""))
+                                  sender=str(sender or ""), launch=launch, own=own)
             pops = self.book.pops(note, self.draws())
             self.left(self.book.add(note, pops), EXPIRED)
             if pops:

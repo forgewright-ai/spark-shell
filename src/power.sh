@@ -84,6 +84,7 @@ power_lock_owed() {   # the machine is about to sleep with no lock up: recorded,
 power_lock_wake() {   # on waking: with no lock up, the lock first, whatever the record says; the screens on only once it is up, or when its ten seconds are over
     _pws=0; power_session || _pws=$?
     [ "$_pws" = 0 ] || return 0
+    bat_look || :   # a countdown's deadline that passed while it slept shuts down now, not 15 seconds later
     if [ -z "${WAYLAND_DISPLAY:-}" ]; then wm_exec "$REPO/spark-shell desktop power lock-wake" >/dev/null 2>&1 || :; return 0; fi   # from a hook: the session does it itself, where a notification can be sent
     if wm_lock_up; then [ ! -e "$(power_lock_owed_file)" ] || { rm -f "$(power_lock_owed_file)"; wm_output '*' power on >/dev/null 2>&1 || :; }; return 0; fi
     wm_output '*' power off >/dev/null 2>&1 || :
@@ -103,7 +104,7 @@ power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
             power_lock_before || { echo "$(tl 'the desktop could not be locked, so the machine did not suspend')"; return 1; }   # locked on waking, or no suspend
             echo "suspending"
             if [ "$_pt" = systemd ]; then systemctl suspend >/dev/null 2>&1; else sudo -n /usr/bin/zzz >/dev/null 2>&1; fi || { echo "$(tl 'the machine did not suspend')"; return 1; } ;;
-        logout) wm_up || { echo "log out is the desktop's: Super+Shift+e, or exit in its first window"; return 1; }
+        logout) wm_up || { echo "log out is the desktop's: Super+Shift+e"; return 1; }
             echo "$(tl 'logging out')"; wm_exit >/dev/null 2>&1 || { echo "$(tl '%s did not exit' "$WM_NAME")"; return 1; } ;;
         restart|shutdown) _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
             _pc=reboot; _pw=restarting; [ "$1" = restart ] || { _pc=poweroff; _pw="shutting down"; }
@@ -113,7 +114,7 @@ power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
         *) echo "$(tl '%s is not something power does' "$1")"; return 1 ;;
     esac
 }
-power_act() {   # power_act ACTION -> one line; lock once the dialog closes
+power_act() {   # power_act ACTION [ARG] -> one line; lock once the dialog closes
     case $1 in
         lock) wm_up || { power_now lock; return; }
             # the lock runs in the session, apart from this step: "locked" only once the compositor says it is, never at
@@ -125,6 +126,8 @@ power_act() {   # power_act ACTION -> one line; lock once the dialog closes
             echo "$(tl 'the lock did not come up')"; return 1 ;;
         suspend) power_now suspend > "$TMP/suspend.out" 2>&1 || { cat "$TMP/suspend.out"; return 1; }
             echo "$(tl 'back from suspend')" ;;
+        battery-warning) bat_switch warning "$2" ;;
+        battery-shutdown) bat_switch shutdown "$2" ;;
         *) power_now "$1" ;;
     esac
 }
@@ -292,7 +295,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
         notifications) notify_act "$_a" "$_arg" ;;
         media) media_act "$_a" "$_arg" ;;
         storage) storage_act "$_a" "$_arg" ;;
-        power) power_act "$_a" ;;
+        power) power_act "$_a" "$_arg" ;;
         display) panel_act_display ;;
         clock) time_setting "$_a" "$_arg" ;;
         language) lang_setting "$_a" "$_arg" ;;
@@ -353,17 +356,17 @@ panel_act_sound() {   # the out and mic steps: the device, the level, mute and u
 panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, back, a picture, words, the settings, else a palette's name
     case $_a in
         text|font) text_step "$_arg" ;;   # font: synonym
-        wallpaper) _r=$(cmd_theme wallpaper "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")" ;;
+        wallpaper) _r=$(cmd_theme wallpaper "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")"; login_kept_of "$_r" ;;
         wallpaper-color) _h=$(wall_hex "$_arg") || { echo "a color is a name ($(printf '%s' "$WALL_NAMES" | sed 's/ /, /g')) or #rrggbb"; return 1; }
-            _r=$(cmd_theme wallpaper "$_h" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")" ;;
+            _r=$(cmd_theme wallpaper "$_h" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")"; login_kept_of "$_r" ;;
         wallpaper-picture) _pp=$(wall_picture_ok "$_arg") || { echo "$_pp"; return 1; }
-            _r=$(cmd_theme wallpaper "$_pp" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "${_pp##*/}")" ;;
+            _r=$(cmd_theme wallpaper "$_pp" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "${_pp##*/}")"; login_kept_of "$_r" ;;
         save) _r=$(cmd_theme save "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'saved %s %s spark-shell theme %s brings it back' "$(layout_name_of "$_arg")" "$PANEL_SEP" "$(layout_name_of "$_arg")")" ;;
         delete) _r=$(THEME_UNDO=1; cmd_theme delete "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         restore) _r=$(cmd_theme restore "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         color) _r=$(cmd_theme color "${_arg%% *}" "${_arg#* color=}" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         export) _r=$(cmd_theme export "$_arg" spark-theme 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
-        install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 -E '^(installed|saved) ' ;;   # a file saves, a gallery name installs
+        install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 -E '^(installed|saved) '; login_kept_of "$_r" ;;   # a file saves, a gallery name installs
         colors|clock|pair|portrait) _r=$(cmd_theme "$_a" "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         pointer) # shellcheck disable=SC2086   # a cursor theme's name, then its size: two words
             _r=$(cmd_theme pointer $_arg 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
@@ -387,8 +390,8 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         family) family_step "$_arg" ;;
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
-        theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")" ;;   # an older spelling
-        *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")" ;;   # a palette's name, said by its title
+        theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")"; login_kept_of "$_r" ;;   # an older spelling
+        *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")"; login_kept_of "$_r" ;;   # a palette's name, said by its title
     esac
 }
 panel_act_layout() {   # the layout steps: open, delete, restore, rename, back, new, save, add

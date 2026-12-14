@@ -8,6 +8,101 @@
 - Apps a package pulls in that no one opens, such as qv4l2, start
   hidden in home's apps.
 
+## v0.219.22
+
+- At the battery's last level, 3 percent or above where upower acts,
+  a card counts down one minute and the machine then shuts down
+  cleanly. Plugging in or cancel on the card keeps it on. The power
+  page turns the warning and the shut down on or off.
+
+## v0.219.21
+
+- A program that plays a video can now hold the idle screen and the
+  lock for as long as it plays (it asks the session's screen saver
+  name, as Firefox does). spark-shell desktop hold and check say who
+  holds. Locking by key or from power always works.
+
+## v0.219.20
+
+- spark-shell's own notifications take the place of the one before
+  of the same kind, as they were meant to: the memory guard's cards
+  no longer pile up on the screen. Another app's cards are left alone.
+- `spark-shell off` also takes the desktop and the quiet login out of
+  the config (`DESKTOP=none`, `QUIET_LOGIN=no`), as it did the login
+  screen and quiet boot. A later `spark-shell on` sets up the terminal
+  alone until you ask for more. `spark-shell off --dry-run` shows each
+  as a row.
+
+## v0.219.19
+
+- A low battery warning: one notification when the battery falls to
+  15 percent, with the time left, and one more at 5 percent that
+  stays until dismissed and shows under do not disturb. Never while
+  it charges or for a mouse. BATTERY_WARNING=no in the config turns
+  it off.
+
+## v0.219.18
+
+- Touch in home: a finger on a field that is not a password brings
+  the docked on-screen keyboard, and home moves and shrinks to stay
+  above it; the keyboard goes with home, and home gets its size back
+  unless you moved it. A password field keeps its keypad. Below home,
+  the path line starts with a way back, and its taps and the key chips
+  are a thumb's size.
+- The on-screen keyboard shows at once: Super+k and the bar's button
+  could show nothing until something else moved.
+- The on-screen keyboard's word keys (esc, tab, shift, space) are
+  drawn in the text's ink, as letters are: under a dark theme they
+  could not be read.
+- A page slow to start at login is waited for once more, and a page
+  that stops says so on its own page, not on another.
+- The calculator rounds a product of two long numbers instead of
+  saying it has more than 30 digits.
+- The on-screen keyboard starts on Ubuntu 24.04, where it could stay
+  hidden.
+- The system page says the machine's memory and what the firmware
+  sets aside for its GPU: "128 GB memory, 32 GB of it set aside for
+  the GPU", where it said 94 GB.
+- A change of theme, wallpaper, text size or face made from home says
+  when the login screen keeps its old look, and what to run; before,
+  it kept the old look and said nothing.
+
+## v0.219.17
+
+- A finger on a window's title works its buttons, close, minimize,
+  fill and float, as a click does.
+- The pad calls home's window home, and says its words in Spanish and
+  Portuguese.
+- On macOS the software page waits on Homebrew 20 seconds at most,
+  then says it did not answer, where it waited with no limit.
+- micro, spark-shell's editor, wears the theme: on gives it a color
+  scheme of the terminal's own colors, where you have none of your
+  own, and off takes it back.
+
+## v0.219.16
+
+- A program opened from home that shows no window at once gets a
+  quiet card until its first window, says so if it fails first, and
+  says it is still starting after two minutes.
+- The desktop's first terminal is a terminal like any other. Closing
+  it, or typing exit in it, closes it and no longer logs you out.
+  Super+Shift+e and the power page log out, and both ask first. It
+  takes effect at your next login.
+- An extract or a compress now always starts. Before, when the files
+  page read the job's row at the very moment the job began, the job
+  gave up without a word, and ten seconds later its row said it had
+  ended without finishing.
+
+## v0.219.15
+
+
+
+## v0.219.14
+
+- In Spanish and Portuguese, the bar's arrange steps (pin, hide, show,
+  move, gauge), the pad's and the window's refusals and the bar's
+  workspace names say their words in your language.
+
 ## v0.219.13
 
 - Before spark-shell on desktop asks to continue, it names every

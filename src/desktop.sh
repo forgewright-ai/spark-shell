@@ -78,6 +78,7 @@ cmd_desktop() {
         pad) shift; layout_pad "$@"; return ;;
         capture) shift; layout_capture "$@"; return ;;
         notifications) shift; layout_notifications "$@"; return ;;
+        hold) shift; layout_hold "$@"; return ;;
         clipboard) shift; cmd_clipboard "$@"; return ;;
         media) shift; layout_media "$@"; return ;;
         storage) shift; layout_storage "$@"; return ;;
@@ -236,6 +237,7 @@ idle_clock() {   # the time and the date, each minute; USR1 (idle_relook): a the
     if [ -t 0 ]; then _ist=$(stty -g 2>/dev/null) && stty -icanon -echo min 0 time 10 2>/dev/null && printf '\033[?1003h' || _ist=''; fi
     while :; do
         if [ -n "$_irl" ]; then _irl=''; [ -z "$_pl" ] || idle_plate; fi   # the slots' colors the theme repainted itself
+        bat_look || :   # the battery's warning and its last level come with the idle screen up too, the bar hidden or not
         # shellcheck disable=SC2046   # two numbers, split on purpose
         set -- $(stty size 2>/dev/null || echo 24 80)
         _h=${1:-24}; _d=$(lang_date '%A %e %B' | tr -s ' ')
@@ -540,7 +542,12 @@ layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAY
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own keyboard settings')"
     case ${1:-} in
         repeat-delay|repeat-rate|caps|compose) [ "$#" = 2 ] || refuse "$(tl 'keyboard %s takes one value' "$1")"; input_setting keyboard "$1" "$2" ;;
-        screen) [ "$#" = 2 ] || refuse "$(tl 'keyboard screen takes on, off or toggle')"; screen_keyboard_set "$2" || exit 1 ;;
+        screen) case ${2:-}:$# in
+                dock-home:3) case $3 in ''|*[!0-9]*) refuse "$(tl 'dock-home takes the pixels home needs')" ;; esac; screen_keyboard_dock_home "$3" || exit $? ;;
+                undock-home:2) screen_keyboard_undock_home || exit 1 ;;
+                *:2) screen_keyboard_set "$2" || exit 1 ;;
+                *) refuse "$(tl 'keyboard screen takes on, off or toggle')" ;;
+            esac ;;
         add) [ "$#" = 2 ] || refuse "keyboard add takes one layout (us, br, de+nodeadkeys)"
             case " $KEYBOARD " in *" $2 "*) echo "keyboard $KEYBOARD"; return 0 ;; esac
             layout_keyboard ${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}} "$2" ;;   # sway's own layout stays, the new one beside it
@@ -735,6 +742,7 @@ layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]
         lock-owed) power_lock_owed ;;   # the session's watcher's, under logind: the lock did not come up in its time
         lock-wake) power_lock_wake || exit 1 ;;   # on waking, from the watcher or the resume hook
         sleep-watch) power_sleep_watch ;;   # the session's own, under logind: the lock before a suspend
+        battery-end) bat_end_run ;;   # the countdown to a clean shut down at the battery's last level, started by a look
         *) refuse "$(tl 'power takes lock, suspend, logout, restart or shutdown')" ;;
     esac
 }

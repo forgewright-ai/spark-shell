@@ -815,6 +815,7 @@ bar_status_lines() {   # the lines, one every 15 s and one when asked, in a proc
         _mts=${redraw:-0}   # 1 after a click, a key, a drive
         redraw=0
         storage_notice
+        bat_look || :   # the battery: its warning, and its last level
         if [ -n "$_line" ] && [ "$({ cksum < "$BAR_PALETTE"; } 2>/dev/null || :)" != "$_bp" ]; then   # a new look: the last line recolored; on spark's bar the line that follows at once says it
             _bp=$({ cksum < "$BAR_PALETTE"; } 2>/dev/null || :); _old="$HEX_FG $HEX_ACCENT $HEX_MUTED $HEX_ANSI_1 $HEX_ANSI_3"
             if load_env "$BAR_PALETTE" 2>/dev/null && [ -z "${SPARK_BAR:-}" ]; then bar_recolor "$_line" || break; fi

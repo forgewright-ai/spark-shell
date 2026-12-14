@@ -773,6 +773,7 @@ fn main() {
     #[cfg(target_os = "linux")]
     match std::env::args().nth(1).as_deref() {
         Some("idle") => spark_dialog::idle::main(),
+        Some("hold") => spark_dialog::hold::main(),
         Some("lock") => spark_dialog::lock::main(),
         Some("pam") => spark_dialog::lock::worker(),
         Some("clip") => spark_dialog::clip::main(),
@@ -1124,10 +1125,11 @@ fn main() {
             let frame_drawn = if let Some(w) = &window {
                 let tones = spark_dialog::draw::tones(&pal);
                 let m = metrics(w);
-                // the opening plays alone on the whole window, as the grid has it (#142). Every other frame is the
-                // layout in pixels: its own steps, and inside it the grid's rows of a place it has not drawn yet,
-                // laid at the body's corner and kept inside the body's box
-                // a window too small for the frame is the grid's too: it says to make the window larger
+                app.line_px = m.ch; // the room the docked keyboard leaves home is counted in lines (#a5-touch-home)
+                                    // the opening plays alone on the whole window, as the grid has it (#142). Every other frame is the
+                                    // layout in pixels: its own steps, and inside it the grid's rows of a place it has not drawn yet,
+                                    // laid at the body's corner and kept inside the body's box
+                                    // a window too small for the frame is the grid's too: it says to make the window larger
                 let alone = matches!(app.motion, Some((Reel::Open, _))) || !scene::fits(&m, window_px.0, window_px.1);
                 let mut steps;
                 let (mut ox, mut oy) = (0.0, 0.0);
@@ -2128,6 +2130,15 @@ fn main() {
         }
     }
     let code = app.quit.unwrap_or(0);
+    // nor the docked keyboard home brought: its undock, waited for here, as a job's thread ends with the window
+    if matches!(app.dock, spark_dialog::app::Dock::Asked | spark_dialog::app::Dock::Up) || app.undock_owed {
+        let _ = std::process::Command::new(&app.cfg.spark_shell)
+            .args(["desktop", "keyboard", "screen", "undock-home"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
     // a recording does not outlive the window
     run_job(Job::StopListening, tx.clone(), listening.clone());
     if let Some(term) = term.as_mut() {
