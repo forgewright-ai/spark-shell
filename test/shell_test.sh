@@ -6095,11 +6095,11 @@ L off >/dev/null 2>&1 || :
 # the offer to restart after a run that set up the login screen: a terminal on both ends, not root, nobody else
 # logged in, no graphical session. who and id are stubs: one session, then a second; root
 mkdir -p "$H/rs0" "$H/rs1" "$H/rs2"
-printf '#!/bin/sh\necho "me tty1"\n' > "$H/rs0/who"; printf '#!/bin/sh\necho 0\n' > "$H/rs1/id"; printf '#!/bin/sh\necho "me tty1"; echo "other pts/0"\n' > "$H/rs2/who"
-chmod +x "$H/rs0/who" "$H/rs1/id" "$H/rs2/who"
+printf '#!/bin/sh\necho "me tty1"\n' > "$H/rs0/who"; printf '#!/bin/sh\necho 0\n' > "$H/rs1/id"; printf '#!/bin/sh\necho 1000\n' > "$H/rs0/id"; printf '#!/bin/sh\necho "me tty1"; echo "other pts/0"\n' > "$H/rs2/who"
+chmod +x "$H/rs0/who" "$H/rs0/id" "$H/rs1/id" "$H/rs2/who"
 _rso() { env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK "$@" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/plan.sh'; if plan_restart_can; then echo offer; else echo none; fi" </dev/null 2>&1; }
 _rs="$(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs1:$H/rs0:$PATH")"
-_rs="$_rs $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs2:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both WAYLAND_DISPLAY=wayland-1 REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both SWAYSOCK=/nonexistent/sway.sock REPO="$REPO" PATH="$H/rs0:$PATH")"
+_rs="$_rs $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs2:$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both WAYLAND_DISPLAY=wayland-1 REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both SWAYSOCK=/nonexistent/sway.sock REPO="$REPO" PATH="$H/rs0:$PATH")"
 [ "$_rs" = 'offer none none none none none' ] && ok "restart offer: made at a terminal on both ends; not through a pipe, as root, with a second session logged in, or in a graphical session" || bad "restart offer" "$_rs"
 
 rm -f "$H/sudo.log"
