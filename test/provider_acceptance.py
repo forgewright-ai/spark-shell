@@ -3008,13 +3008,20 @@ Path(sys.argv[4]).write_text(json.dumps(authorization.human_call("storage", {"na
                     self.assertIn(b'"name": "fs:exact"', prompt)
                     os.write(master, answer)
                     deadline = time.monotonic() + 5
+                    seen = b""
                     while not reply.exists() and time.monotonic() < deadline:
                         if select.select([master], [], [], .05)[0]:
                             try:
-                                os.read(master, 4096)
+                                seen += os.read(master, 4096)
                             except OSError:
                                 break
-                    self.assertTrue(reply.exists(), "the consent must finish")
+                    if not reply.exists():
+                        # one miss on a loaded Mac (2026-12-14) said nothing more: what the child was doing says which
+                        # side lost the answer, the line discipline, the signal or the write
+                        state = child.poll()
+                        said = child.stderr.read().decode(errors="replace")[-600:] if state is not None else "(still running)"
+                        self.fail("the consent must finish: child %s, the terminal after the answer %r, its stderr %s"
+                                  % ("exited " + str(state) if state is not None else "still running", seen[-200:], said))
                     result = json.loads(reply.read_text())
                     self.assertEqual(marker.exists(), answer == b"yes\n")
                     if answer != b"yes\n":
