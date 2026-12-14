@@ -79,25 +79,22 @@ def main():
         shot("window-steps")
         for _ in range(4):
             d.key("-k", "Down")   # put in front, move, placement, capture, close
+            time.sleep(0.4)
+        shot("close-lit")
+        before = asked()   # Super+q asked twice already: the row's close must add one
         d.key("-k", "Return")
         shot("close-question")
+        if not d.dialog():
+            raise Broken("Enter on the close step left the dialog: another step ran")
         d.key("-k", "Up", "-k", "Return")
-        d.until(lambda: asked() >= 2, "the row's close to reach the window", 10, Broken)
+        d.until(lambda: asked() > before, "the row's close to reach the window", 10, Broken)
         time.sleep(3)
         if stays.poll() is not None:
             raise Broken("the window that stays ended at close")
-        # what the window list's gate says of this window, asked by a shell of its own as the provider would after the close
+        # the record the row's close left, where the rows read it: the session's runtime folder, by the window id
         stays_id = next(w["id"] for w in d.windows() if w.get("app_id") == "spark-test-stays")
-        gate = d.sh("sh", "-c", 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; echo "$2" > "$TMP/close.failed"; '
-                    'echo "program: $(win_program "$2" || echo none)"; win_end_gate end "$2"; echo "gate: $?"', "sh", str(REPO), str(stays_id), seconds=60)
-        d.said.append("the window's own: pid %s, %s" % (next(w["pid"] for w in d.windows() if w.get("app_id") == "spark-test-stays"),
-                      " | ".join((gate.stdout + gate.stderr).strip().splitlines())[:300]))
-        # which providers the dialog runs, and every close record on disk with what it holds
-        provs = d.sh("sh", "-c", 'for p in /proc/[0-9]*; do c=$(tr "\\000" " " < "$p/cmdline" 2>/dev/null) || continue; '
-                     'case $c in *" provide "*) echo "${p#/proc/}: $c" ;; esac; done', seconds=30)
-        recs = d.sh("sh", "-c", 'find /tmp "${TMPDIR:-/tmp}" -maxdepth 3 -name close.failed -user "$(id -u)" 2>/dev/null | while read -r f; do echo "$f: $(cat "$f")"; done', seconds=30)
-        d.said.append("providers: " + " | ".join(l[-90:] for l in provs.stdout.strip().splitlines())[:900])
-        d.said.append("close records: " + (" | ".join(recs.stdout.strip().splitlines()) or "none"))
+        rec = d.run / ("spark-shell-closed.%s" % stays_id)
+        d.said.append("the close's record %s: %s" % (rec.name, "there" if rec.exists() else "none"))
         find("spark-test-stays")
         d.key("-k", "F9")
         shot("window-offers-end")
@@ -109,6 +106,8 @@ def main():
         shot("window-offers-end-read-again")
         for _ in range(5):
             d.key("-k", "Down")
+            time.sleep(0.4)
+        shot("end-lit")
         d.key("-k", "Return")
         shot("end-question")
         d.key("-k", "Up", "-k", "Return")
@@ -158,6 +157,8 @@ def main():
             (out / "said.txt").write_text("\n".join(d.said + [word]) + "\n")
             d.sh("grim", str(out / "last.png"), seconds=20)
             d.stop()
+    if d and not word.startswith("GREEN"):   # the run itself says what was pressed and seen, not only its artifact
+        print("\n".join("  " + line for line in d.said), flush=True)
     print("force quit proof: %s; its pictures are in %s" % (word, out), flush=True)
     return {"G": 0, "R": 1, "N": 3}[word[0]]
 
