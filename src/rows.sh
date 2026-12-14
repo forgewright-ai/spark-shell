@@ -786,7 +786,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
 provide_rows_place() { case $1 in theme) appearance_sections ;; window) provide_rows_window ;; layout) provide_rows_layout ;; *) cat ;; esac; }   # stdin: a rows resource -> the same as the workspace place shows it
 provide_rows_window() {   # stdin: the window section's rows -> the same with the workspace facts in; no sway: no rows
     screens_json | jq -c 'if type == "array" then . else [] end' > "$TMP/win.screens" 2>/dev/null || echo '[]' > "$TMP/win.screens"   # the screens' models, for the headings
-    jq -c --slurpfile T "$(lang_json)" --slurpfile facts "$TMP/win.facts" --slurpfile screens "$TMP/win.screens" --arg sep "$PANEL_SEP" --arg w_none "$(tl 'no windows')" --arg w_one "$(tl '1 window')" --arg w_many "$(tl '%s windows')" --arg w_nodesk "$(tl 'no desktop')" --arg left "$(win_left)" --arg leftprog "$(_wlf=$(win_left); [ -z "$_wlf" ] || ! win_end_gate end "$_wlf" >/dev/null 2>&1 || win_program "$_wlf" || :)" --arg forced "$(cat "$TMP/end.left.name" 2>/dev/null)" '
+    jq -c --slurpfile T "$(lang_json)" --slurpfile facts "$TMP/win.facts" --slurpfile screens "$TMP/win.screens" --arg sep "$PANEL_SEP" --arg w_none "$(tl 'no windows')" --arg w_one "$(tl '1 window')" --arg w_many "$(tl '%s windows')" --arg w_nodesk "$(tl 'no desktop')" --arg left "$(win_left)" --arg leftprog "$(_wlf=$(win_left); [ -z "$_wlf" ] || ! win_end_gate end "$_wlf" >/dev/null 2>&1 || win_program "$_wlf" || :)" --arg forced "$(cat "$(system_kept end.left.name)" 2>/dev/null)" '
         def tr: ($T[0][.] // .);
         def step($n; $a; $w): {name: $n, arguments: $a, said: $w};
         def outs: $screens[0] // [] | map(select(type == "object" and (.name | type) == "string"));
