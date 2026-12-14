@@ -8450,6 +8450,13 @@ else
     mg_start() { rm -f "$MG/notify.log" "$MG/handed"; XDG_RUNTIME_DIR=$MG SPARK_SHELL_PROC=$MG/proc SPARK_SHELL_GUARD=$MG/bin/spark-guard WAYLAND_DISPLAY=wayland-9 PATH="$MG/bin:$PATH" sh "$SH" desktop memory start >/dev/null 2>&1 || :; }
     mg_start; _mgo=$(ls "$MG/handed" "$MG/notify.log" 2>/dev/null | wc -l | tr -d ' ')
     sed -i.bak '/^MEMORY_GUARD=/d' "$_mgcf"; rm -f "$_mgcf.bak"
+    # the guard's log (guard.log, its stderr): a line each stop, each "nothing left", each end of the guard, with the time
+    # and the memory available then; the program as the notification names it, nothing of a notification's words
+    _mgl=$(printf 'stopped firefox\nstopped a;b$(x)\nnothing\ngone\n' | SPARK_SHELL_PROC=$MG/proc WAYLAND_DISPLAY=wayland-9 PATH="$MG/bin:$PATH" \
+        sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; memory_notices 2>&1 >/dev/null; rm -rf "$TMP"' sh "$REPO" 2>/dev/null | sed 's/^[0-9-]* [0-9:]* //')
+    [ "$_mgl" = "$(printf '%s\n' 'stopped firefox, 5859 MB available' 'stopped a?b??x?, 5859 MB available' 'nothing of yours left to stop, 5859 MB available' 'the guard ended five times and was not started again, 5859 MB available')" ] \
+        && ok "memory guard: its log takes a line each stop, each time nothing was left and the guard's end, with the time and the memory available then; a program's name in plain characters only" \
+        || bad "memory guard log" "$_mgl"
     mg_start; _mgn=$(mg_said 4); _mgm=''
     for _mgw in $(. "$REPO/src/compositor.sh"; . "$REPO/src/terminal.sh"; echo "$WM_OWN $TERM_OWN") spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices dbus-daemon pipewire wireplumber Xwayland xdg-desktop-portal gnome-keyring-daemon; do
         grep -qxF -- "$_mgw" "$MG/handed" 2>/dev/null || _mgm="$_mgm $_mgw"

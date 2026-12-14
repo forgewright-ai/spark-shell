@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The memory guard's log now keeps a line each time it stops a
+  program: the time, the program and the memory available then.
+
 ## v0.219.16
 
 - A program opened from home that shows no window at once gets a
