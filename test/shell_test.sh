@@ -2679,9 +2679,9 @@ fi
 # the real dnf, where there is one (the Fedora row): asked from its cache alone with that cache empty, as on a machine
 # that never refreshed, it still says who asked for a package, from the machine's own record, and reaches no network
 if [ -f /etc/fedora-release ] && [ -x /usr/bin/dnf ] && [ -x /usr/bin/rpm ] && command -v jq >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
-    fresh; mkdir -p "$H/dnfreal" "$H/dnfcache"
+    fresh; mkdir -p "$H/dnfreal" "$H/dnfcache"   # fresh names a fixture os-release: this machine's own is named below
     printf '#!/bin/sh\nexec /usr/bin/dnf --setopt=cachedir=%s "$@"\n' "$H/dnfcache" > "$H/dnfreal/dnf"; chmod +x "$H/dnfreal/dnf"
-    _dt0=$(date +%s); out=$(PATH=$H/dnfreal:$PATH timeout 120 sh "$SH" sbom bash 2>&1 || :); _dt1=$(date +%s)
+    _dt0=$(date +%s); out=$(SPARK_OS_RELEASE=/etc/os-release PATH=$H/dnfreal:$PATH timeout 120 sh "$SH" sbom bash 2>&1 || :); _dt1=$(date +%s)
     printf '%s\n' "$out" | grep -Eq '^  reason    (chosen|dependency)$' && [ $((_dt1 - _dt0)) -lt 60 ] \
         && ok "sbom (the real dnf, its cache empty): who asked for bash is said, from the machine's own record ($((_dt1 - _dt0)) s)" || bad "sbom real dnf" "$((_dt1 - _dt0)) s: $out"
 fi
