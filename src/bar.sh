@@ -179,7 +179,8 @@ on_battery() {   # -> 0 when a battery runs the machine: one discharging, no mai
 # the low battery warning (#a6-low-battery): told once when the machine's own battery is low and once more before it
 # runs out, from the bar's status line and the idle screen's loop; no process of its own. One notification at 15
 # percent, with the time left when the machine reports a rate; one critical one at 5, which stays until dismissed
-# and shows under do not disturb, in the first one's place. A level warns again only after the battery charged 5
+# and shows under do not disturb, sent to take the first one's place (the server does not let it yet: our cards
+# come from a new connection each). A level warns again only after the battery charged 5
 # points above it. Never while it charges, with no battery, or for a mouse's or a keyboard's. Nothing is done to the
 # machine. The state file holds the level last warned at
 bat_warn_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-battery.warned"; }
