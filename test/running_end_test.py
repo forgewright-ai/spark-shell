@@ -90,6 +90,18 @@ class Plan(TestCase):
         self.spared.write_text("10\n11\n")
         self.assertEqual(self.plan("home.py"), (1, "spared"))
 
+    def test_a_plan_read_back_never_reaches_init_or_the_kernels_own(self):
+        # force signals from a record on disk: whatever it says, init and a kernel thread are never the process planned,
+        # root or not (the guard is read on a /proc of the test's own: no signal is sent)
+        sys.path.insert(0, str(RUNNING.parent))
+        import running
+        self.process(1, 0, 0, "tail -f /dev/null")
+        self.process(40, 2, 0, "kworker")
+        self.process(50, 1, 0, "sleeper")
+        self.assertFalse(running.same(str(self.proc), "1", 500, "tail", "0"))
+        self.assertFalse(running.same(str(self.proc), "40", 500, "kworker", "0"))
+        self.assertTrue(running.same(str(self.proc), "50", 500, "sleeper", "0"))
+
     def test_what_still_runs_is_the_same_pid_with_the_same_start(self):
         self.process(10, 1, 1000, "firefox", start=500)
         self.process(11, 1, 1000, "firefox", start=777)   # the pid 11 of the plan ended; this is another process now

@@ -237,6 +237,8 @@ def same(proc, pid, start, name, uid):
     fields = stat[stat.rfind(")") + 2:].split()
     if len(fields) < 20 or fields[0] == "Z":
         return None
+    if pid == "1" or fields[1] in ("0", "2"):   # init and the kernel's own, whatever a plan read back from disk says
+        return False
     owner = ""
     for line in (read(os.path.join(base, "status")) or "").splitlines():
         if line.startswith("Uid:"):
