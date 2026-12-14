@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.219.20
+
+- spark-shell's own notifications take the place of the one before
+  of the same kind, as they were meant to: the memory guard's cards
+  no longer pile up on the screen. Another app's cards are left alone.
+- `spark-shell off` also takes the desktop and the quiet login out of
+  the config (`DESKTOP=none`, `QUIET_LOGIN=no`), as it did the login
+  screen and quiet boot. A later `spark-shell on` sets up the terminal
+  alone until you ask for more. `spark-shell off --dry-run` shows each
+  as a row.
+
 ## v0.219.19
 
 - A low battery warning: one notification when the battery falls to
