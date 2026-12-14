@@ -10830,3 +10830,8 @@ msgstr "%s não abriu nenhuma janela"
 
 msgid "in 2 minutes"
 msgstr "em 2 minutos"
+msgid "%s did not answer in %s seconds; open the page again to try once more"
+msgstr "%s não respondeu em %s segundos; abra a página outra vez para tentar de novo"
+
+msgid "spark-shell sbom: %s did not answer in %s seconds; try again"
+msgstr "spark-shell sbom: %s não respondeu em %s segundos; tente de novo"
