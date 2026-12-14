@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- spark-shell's own notifications take the place of the one before
+  of the same kind, as they were meant to: the memory guard's cards
+  no longer pile up on the screen. Another app's cards are left alone.
+
 ## v0.219.17
 
 - A finger on a window's title works its buttons, close, minimize,
