@@ -7560,13 +7560,13 @@ STUB
             && [ "$(wq_more 6)" = 'window_close=close window_end=end spark-test-window window_force=force spark-test-window' ] \
             && [ "$(ans 7 | jq -r .result.structuredContent.receipt)" = 'spark-test-window forced to end: 1 process' ] && [ "$_wqw" = 137 ] && [ "$(wq_more 8)" = 'window_close=close' ] \
             && ok "a window that does not close: no end offered or taken before a close; after it the row offers to end the program by its name, then force; force ends a program that ignores TERM, and the offers are gone" \
-            || bad "window end" "1: $(wq_more 1) | 2: $(ans 2 | cut -c1-200) | 4: $(wq_more 4) | 5: $(said 5) | 6: $(wq_more 6) | 7: $(ans 7 | cut -c1-200) | wait=$_wqw | 8: $(wq_more 8)"
+            || bad "window end" "rows: $(rows 1 | jq -c '[.rows[]? | {id, t: .tool.name, a: .tool.arguments, m: [.more[]?.name]}]' 2>&1 | cut -c1-600) | 1: $(wq_more 1) | 2: $(ans 2 | cut -c1-200) | 4: $(wq_more 4) | 5: $(said 5) | 6: $(wq_more 6) | 7: $(ans 7 | cut -c1-200) | wait=$_wqw | 8: $(wq_more 8)"
         kill -KILL "$_wq" 2>/dev/null || :
         # a window whose process is the desktop's own (a terminal's, an X window that names Xwayland): no end is offered
         echo 1 > "$HOME/win.pid"
         ( export SWAYSOCK=/tmp/x SPARK_SHELL_PROC=/proc
           mcp window "$(rq 1 resources/read '{"uri":"spark-shell://window/rows"}')" "$(call 3 window_close '{"name":"77"}')" "$(rq 4 resources/read '{"uri":"spark-shell://window/rows"}')" )
-        [ "$(wq_more 4)" = 'window_close=close' ] && ok "a window that did not close and whose program cannot be told (its process is not a program of yours to end): no end offered" || bad "window end untold" "$(wq_more 4)"
+        [ "$(wq_more 4)" = 'window_close=close' ] && ok "a window that did not close and whose program cannot be told (its process is not a program of yours to end): no end offered" || bad "window end untold" "$(wq_more 4) | $(rows 4 | cut -c1-300)"
         # Super+q's second half: sway marked the window and asked it to close. A window still marked is remembered; the
         # same one pressed again within five seconds opens home at the windows; one that closed forgets; an old press
         # is a first press again
@@ -7575,9 +7575,9 @@ STUB
             _wpy=$H/closebin; mkdir -p "$_wpy"; printf '#!/bin/sh\ncase "$*" in *home.py\\ open*) for a; do l=$a; done; echo "$l" >> "$HOME/close.asked"; exit 0 ;; esac\nexec %s "$@"\n' "$(command -v python3)" > "$_wpy/python3"; chmod +x "$_wpy/python3"
             wclosing2() { XDG_RUNTIME_DIR=$_wr SWAYSOCK=/tmp/x PATH="$_wpy:$PATH" sh "$SH" desktop window closing >/dev/null 2>&1 || :; }
             rm -f "$HOME/close.asked"; echo '"_spark_close"' > "$HOME/win.marks"
-            wclosing2; _w1=$(cut -d ' ' -f 1 "$_wr/spark-shell-window.close" 2>/dev/null); _w1a=$(cat "$HOME/close.asked" 2>/dev/null)
-            wclosing2; _w2=$(ls "$_wr"); _w2a=$(cat "$HOME/close.asked" 2>/dev/null)
-            echo '77 1' > "$_wr/spark-shell-window.close"; rm -f "$HOME/close.asked"; wclosing2; _w3=$(cut -d ' ' -f 1 "$_wr/spark-shell-window.close" 2>/dev/null); _w3a=$(cat "$HOME/close.asked" 2>/dev/null)
+            wclosing2; _w1=$(cut -d ' ' -f 1 "$_wr/spark-shell-window.close" 2>/dev/null || :); _w1a=$(cat "$HOME/close.asked" 2>/dev/null || :)
+            wclosing2; _w2=$(ls "$_wr"); _w2a=$(cat "$HOME/close.asked" 2>/dev/null || :)
+            echo '77 1' > "$_wr/spark-shell-window.close"; rm -f "$HOME/close.asked"; wclosing2; _w3=$(cut -d ' ' -f 1 "$_wr/spark-shell-window.close" 2>/dev/null || :); _w3a=$(cat "$HOME/close.asked" 2>/dev/null || :)
             rm -f "$HOME/win.marks"; wclosing2; _w4=$(ls "$_wr")
             [ "$_w1" = 77 ] && [ -z "$_w1a" ] && [ -z "$_w2" ] && [ "$_w2a" = window ] && [ "$_w3" = 77 ] && [ -z "$_w3a" ] && [ -z "$_w4" ] \
                 && ok "Super+q on a window that stays: the first press is remembered, a second within five seconds opens home at the windows, an old press counts as a first, and a window that closed is forgotten; nothing is ended by the key" \
