@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- `spark-shell on desktop` does every step that needs sudo, the login
+  screen and quiet boot last of them, before it downloads the search
+  model and the voice models. A slow or failed download no longer
+  delays or touches how the machine starts.
+
 ## v0.219.16
 
 - A program opened from home that shows no window at once gets a
