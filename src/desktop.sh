@@ -237,7 +237,7 @@ idle_clock() {   # the time and the date, each minute; USR1 (idle_relook): a the
     if [ -t 0 ]; then _ist=$(stty -g 2>/dev/null) && stty -icanon -echo min 0 time 10 2>/dev/null && printf '\033[?1003h' || _ist=''; fi
     while :; do
         if [ -n "$_irl" ]; then _irl=''; [ -z "$_pl" ] || idle_plate; fi   # the slots' colors the theme repainted itself
-        bat_warn || :   # the low battery warning comes with the idle screen up too, the bar hidden or not
+        bat_look || :   # the battery's warning and its last level come with the idle screen up too, the bar hidden or not
         # shellcheck disable=SC2046   # two numbers, split on purpose
         set -- $(stty size 2>/dev/null || echo 24 80)
         _h=${1:-24}; _d=$(lang_date '%A %e %B' | tr -s ' ')
@@ -742,6 +742,7 @@ layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]
         lock-owed) power_lock_owed ;;   # the session's watcher's, under logind: the lock did not come up in its time
         lock-wake) power_lock_wake || exit 1 ;;   # on waking, from the watcher or the resume hook
         sleep-watch) power_sleep_watch ;;   # the session's own, under logind: the lock before a suspend
+        battery-end) bat_end_run ;;   # the countdown to a clean shut down at the battery's last level, started by a look
         *) refuse "$(tl 'power takes lock, suspend, logout, restart or shutdown')" ;;
     esac
 }

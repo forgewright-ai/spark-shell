@@ -10832,6 +10832,39 @@ msgstr "%s no abrió ninguna ventana"
 
 msgid "in 2 minutes"
 msgstr "en 2 minutos"
+
+msgid "Battery at %s percent: shutting down at %s"
+msgstr "Batería al %s por ciento: se apaga a las %s"
+
+msgid "Plug in to keep it on, or cancel."
+msgstr "Conecta el cargador para mantenerlo encendido, o cancela."
+
+msgid "The machine stays on"
+msgstr "El equipo sigue encendido"
+
+msgid "The machine could not shut down"
+msgstr "El equipo no pudo apagarse"
+
+msgid "low battery warning"
+msgstr "aviso de batería baja"
+
+msgid "shut down at low battery"
+msgstr "apagar con batería baja"
+
+msgid "low battery warning on"
+msgstr "aviso de batería baja activado"
+
+msgid "low battery warning off"
+msgstr "aviso de batería baja desactivado"
+
+msgid "shut down at low battery on"
+msgstr "apagar con batería baja activado"
+
+msgid "shut down at low battery off"
+msgstr "apagar con batería baja desactivado"
+
+msgid "it takes on or off"
+msgstr "admite on u off"
 msgid "%s did not answer in %s seconds; open the page again to try once more"
 msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarlo de nuevo"
 

@@ -84,6 +84,7 @@ power_lock_owed() {   # the machine is about to sleep with no lock up: recorded,
 power_lock_wake() {   # on waking: with no lock up, the lock first, whatever the record says; the screens on only once it is up, or when its ten seconds are over
     _pws=0; power_session || _pws=$?
     [ "$_pws" = 0 ] || return 0
+    bat_look || :   # a countdown's deadline that passed while it slept shuts down now, not 15 seconds later
     if [ -z "${WAYLAND_DISPLAY:-}" ]; then wm_exec "$REPO/spark-shell desktop power lock-wake" >/dev/null 2>&1 || :; return 0; fi   # from a hook: the session does it itself, where a notification can be sent
     if wm_lock_up; then [ ! -e "$(power_lock_owed_file)" ] || { rm -f "$(power_lock_owed_file)"; wm_output '*' power on >/dev/null 2>&1 || :; }; return 0; fi
     wm_output '*' power off >/dev/null 2>&1 || :
@@ -113,7 +114,7 @@ power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
         *) echo "$(tl '%s is not something power does' "$1")"; return 1 ;;
     esac
 }
-power_act() {   # power_act ACTION -> one line; lock once the dialog closes
+power_act() {   # power_act ACTION [ARG] -> one line; lock once the dialog closes
     case $1 in
         lock) wm_up || { power_now lock; return; }
             # the lock runs in the session, apart from this step: "locked" only once the compositor says it is, never at
@@ -125,6 +126,8 @@ power_act() {   # power_act ACTION -> one line; lock once the dialog closes
             echo "$(tl 'the lock did not come up')"; return 1 ;;
         suspend) power_now suspend > "$TMP/suspend.out" 2>&1 || { cat "$TMP/suspend.out"; return 1; }
             echo "$(tl 'back from suspend')" ;;
+        battery-warning) bat_switch warning "$2" ;;
+        battery-shutdown) bat_switch shutdown "$2" ;;
         *) power_now "$1" ;;
     esac
 }
@@ -292,7 +295,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
         notifications) notify_act "$_a" "$_arg" ;;
         media) media_act "$_a" "$_arg" ;;
         storage) storage_act "$_a" "$_arg" ;;
-        power) power_act "$_a" ;;
+        power) power_act "$_a" "$_arg" ;;
         display) panel_act_display ;;
         clock) time_setting "$_a" "$_arg" ;;
         language) lang_setting "$_a" "$_arg" ;;
