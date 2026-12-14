@@ -6210,11 +6210,15 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
     _p3=$(cat "$_be/systemctl.log" 2>/dev/null || :); _e3=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :)
     rm -f "$_be/started"; bsh 'bat_look' >/dev/null; _k1=$(started); bset 7 Charging; bsh 'bat_look' >/dev/null; bset 3 Discharging; bsh 'bat_look' >/dev/null; _k2=$(started)
     bset 8 Charging; bsh 'bat_look' >/dev/null; _e4=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :); bset 3 Discharging; bsh 'bat_look' >/dev/null; _k3=$(started)
-    rm -f "$_be/systemctl.log"; echo "deadline $(( $(date +%s) - 300 ))" > "$_be/run/spark-shell-battery.end"
-    _c5=$(date +%s); bsh 'bat_end_run' >/dev/null; _c5=$(( $(date +%s) - _c5 )); _p5=$(cat "$_be/systemctl.log" 2>/dev/null || :)
+    # a deadline left an hour ago by a countdown that died is not taken: a new one waits its own time. Two started at the
+    # same moment, as the bar and the idle clock can, make one countdown and one shut down (the entry's own verb, as a
+    # look starts it, with the test's countdown of 2 seconds)
+    rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end.pid"; echo "deadline $(( $(date +%s) - 3600 ))" > "$_be/run/spark-shell-battery.end"
+    bend() { SPARK_SHELL_BATTERY_COUNT=2 SPARK_SHELL_SYS=$_be/sys SPARK_SHELL_PROC=/proc SPARK_SHELL_ROOT=$_be/root XDG_RUNTIME_DIR=$_be/run WAYLAND_DISPLAY=wayland-9 PATH="$_be/bin:$PATH" sh "$SH" desktop power battery-end >/dev/null 2>&1 </dev/null || :; }
+    _c5=$(date +%s); bend & bend & wait; _c5=$(( $(date +%s) - _c5 )); _p5=$(cat "$_be/systemctl.log" 2>/dev/null || :)
     [ "$_p1" = poweroff ] && [ "$_c1" -ge 1 ] && [ -z "$_p2" ] && [ -z "$_e2" ] && [ -z "$_p3" ] && [ "$_e3" = 'cancelled 3' ] \
-        && [ "$_k1 $_k2 $_e4 $_k3" = '0 0  1' ] && [ "$_p5" = poweroff ] && [ "$_c5" -le 1 ] \
-        && ok "battery countdown: at its deadline the shut down once; plugging in ends it with none; a cancel ends it and holds until 5 points of charge above it; a deadline passed while the machine slept shuts down at once" \
+        && [ "$_k1 $_k2 $_e4 $_k3" = '0 0  1' ] && [ "$_p5" = poweroff ] && [ "$_c5" -ge 1 ] \
+        && ok "battery countdown: at its deadline the shut down once; plugging in ends it with none; a cancel ends it and holds until 5 points of charge above it; a deadline an hour old is not taken, a new one waits its own; two started at once make one shut down" \
         || bad "battery countdown" "1: $_p1 ${_c1}s | 2: [$_p2] [$_e2] | 3: [$_p3] [$_e3] | $_k1 $_k2 [$_e4] $_k3 | 5: $_p5 ${_c5}s"
 fi
 bar_fixture

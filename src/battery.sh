@@ -5,7 +5,8 @@
 # countdown's while it runs. Nothing is said or done while it charges, with no battery, or for a device's battery
 # sets: BATTERY_END_COUNT BATTERY_END_FLOOR BATTERY_END_SPARE
 # reads: BAR_PROC BAR_SYS NOTIFY_STANDS_FOR OS PANEL_DOT REPO ROOT STATE_DIR
-BATTERY_END_COUNT=60    # seconds between the card and the shut down
+BATTERY_END_COUNT=60    # seconds between the card and the shut down (SPARK_SHELL_BATTERY_COUNT, tests: a whole number)
+case ${SPARK_SHELL_BATTERY_COUNT:-} in ''|*[!0-9]*) ;; *) BATTERY_END_COUNT=$SPARK_SHELL_BATTERY_COUNT ;; esac
 BATTERY_END_FLOOR=3     # percent: the last level, where no upower acts sooner
 BATTERY_END_SPARE=30    # seconds: the countdown ends this long before upower's own time
 bat_machine() {   # -> "PERCENT STATUS SECONDS": the machine's own batteries as one (two packs are one machine), energy summed
@@ -78,7 +79,7 @@ bat_end_due() {   # bat_end_due PERCENT [SECONDS] -- at the last level: at BATTE
     [ "$1" -le "$_bep" ] && return 0
     [ -n "$_bet" ] && [ -n "${2:-}" ] && [ "$2" -le "$_bet" ]
 }
-bat_end_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-battery.end"; }   # "deadline EPOCH" while a countdown stands; "cancelled PERCENT"
+bat_end_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-battery.end"; }   # "cancelled PERCENT" while a cancel holds
 bat_end_pid_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-battery.end.pid"; }   # "PID START" of the countdown
 bat_start_of() { awk '{ sub(/^.*\) /, ""); print $20 }' "$BAR_PROC/$1/stat" 2>/dev/null; }   # bat_start_of PID -> its start time, in ticks since boot
 bat_end_running() {   # a countdown runs: the pid its file names runs battery-end and started when the file says
@@ -105,14 +106,19 @@ bat_look() {   # a look at the battery: the warning and the last level, from one
     bat_end_watch "$_blm" || :
 }
 # the countdown: one critical card with a cancel; the battery read each second; at its deadline, on the wall clock, one
-# last read and the power module's own shut down. A deadline kept from before a sleep stands: the wake shuts down at
-# once. Charging, a level above the last, or the cancel ends it; a cancel holds until 5 points of charge above it
+# last read and the power module's own shut down. Each countdown takes its own deadline: one left by a countdown that
+# died is never taken, and a sleep inside a countdown is met by the countdown itself, its clock past its deadline at
+# the wake. Charging, a level above the last, or the cancel ends it; a cancel holds until 5 points of charge above it
+bat_end_take() {   # the countdown's pid file, taken whole or not at all: a second start at the same moment ends there
+    ( set -C; printf '%s %s\n' "$$" "$(bat_start_of "$$")" > "$(bat_end_pid_file)" ) 2>/dev/null && return 0
+    ! bat_end_running || return 1
+    rm -f "$(bat_end_pid_file)"   # one that ended without taking its file away
+    ( set -C; printf '%s %s\n' "$$" "$(bat_start_of "$$")" > "$(bat_end_pid_file)" ) 2>/dev/null
+}
 bat_end_run() {
-    ! bat_end_running || return 0
-    printf '%s %s\n' "$$" "$(bat_start_of "$$")" > "$(bat_end_pid_file)"
+    bat_end_take || return 0
     _bef=$(bat_end_file); _bek=$_bef.cancel; rm -f "$_bek"
-    _bed=$(sed -n 's/^deadline \([0-9][0-9]*\)$/\1/p' "$_bef" 2>/dev/null)
-    [ -n "$_bed" ] || { _bed=$(( $(date +%s) + BATTERY_END_COUNT )); echo "deadline $_bed" > "$_bef"; }
+    _bed=$(( $(date +%s) + BATTERY_END_COUNT ))
     _bem=$(bat_machine)
     if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1; then
         { _bea=$(notify-send -a spark-shell -u critical -h "string:$NOTIFY_STANDS_FOR:x-spark-shell.battery" -c x-spark-shell.battery \
@@ -125,7 +131,7 @@ bat_end_run() {
         # shellcheck disable=SC2086   # three words, split on purpose
         set -- $_bem
         if [ "${2:-}" != Discharging ] || ! bat_end_due "${1:-100}" "${3:-}"; then
-            rm -f "$_bef" "$(bat_end_pid_file)"
+            rm -f "$(bat_end_pid_file)"
             notify_send --replaces x-spark-shell.battery "$(tl 'The machine stays on')" "$(tl 'Battery at %s percent' "${1:-?}")"
             return 0
         fi
