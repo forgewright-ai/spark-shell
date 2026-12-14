@@ -30,9 +30,11 @@ winpad_install() {   # the pad's row of on desktop: in place as pinned, or fetch
     command -v curl >/dev/null 2>&1 || { row todo pad "curl is not installed: spark-winpad cannot be fetched (spark-shell on installs it)"; return 0; }
     need pad "fetch spark-winpad for $_pdr and check its sha256" || return 0
     _pdf=$TMP/spark-winpad
+    fetching pad "spark-winpad for $_pdr"
     curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_pdf" "$DIALOG_URL/$_pdr/spark-winpad-$_pdt" 2>/dev/null || { rm -f "$_pdf"; row todo pad "could not fetch spark-winpad for $_pdr -- spark-shell on desktop again"; return 0; }
     [ "$(sha256_of "$_pdf")" = "$_pdw" ] || { rm -f "$_pdf"; row todo pad "the spark-winpad fetched for $_pdr is not the one the tree pins: not installed"; return 0; }
-    mkdir -p "$(dirname "$WINPAD_BIN")" && cp "$_pdf" "$WINPAD_BIN.new" && chmod 755 "$WINPAD_BIN.new" && mv "$WINPAD_BIN.new" "$WINPAD_BIN"
+    mkdir -p "$(dirname "$WINPAD_BIN")" && cp "$_pdf" "$WINPAD_BIN.new" && chmod 755 "$WINPAD_BIN.new" && mv "$WINPAD_BIN.new" "$WINPAD_BIN" \
+        || { rm -f "$WINPAD_BIN.new"; row todo pad "could not write $WINPAD_BIN -- spark-shell on again"; acting=0; return 0; }
     rm -f "${WINPAD_BIN%/*}/spark-pad"   # the binary under its name through v0.141
     row ok pad "spark-winpad installed for $_pdr ($WINPAD_BIN), sha256 checked"
     _winpad_again=''; winpad_again   # a pad running the build before takes the new one
@@ -264,7 +266,7 @@ layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band 
             winpad_pin "$1" "$2"; return ;;
         place) shift
             # a pad sends three; the height in the config stays then
-            case $# in 3|4) ;; *) refuse "pad place takes PLACE WIDTH SIDE [HEIGHT]: \"bottom center\" 0 36 0" ;; esac
+            case $# in 3|4) ;; *) refuse "$(tl 'pad place takes PLACE WIDTH SIDE [HEIGHT]: %s' '"bottom center" 0 36 0')" ;; esac
             winpad_place_ok "$1" || refuse "$(tl 'pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y')"
             winpad_width_ok "$2" 0 || refuse "$(tl 'pad place: the width is pixels, 0 to 9999 (0: as wide as the screen allows)')"
             winpad_width_ok "$3" 36 || refuse "$(tl 'pad place: the width at a side is pixels, 36 to 9999')"
@@ -292,7 +294,7 @@ layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band 
             case ${2:-} in '') layout_pad show ;; icons) layout_pad show icons ;; titles) layout_pad show names ;; *) refuse "$(tl 'pad view takes icons or titles')" ;; esac
             return ;;
         ''|keys|toggle|start|again) ;;
-        *) refuse "pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme" ;;
+        *) refuse "$(tl 'pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme')" ;;
     esac
     [ "${1:-}" != again ] || { winpad_again; return 0; }
     wm_up || { [ "${1:-}" != start ] || return 0; refuse "$(tl "the pad is the desktop's: run it inside it")"; }
@@ -313,7 +315,7 @@ layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band 
             if _pdp=$(winpad_pid); then
                 if winpad_hidden; then _pds='back in sight'; else _pds=hidden; fi
                 kill -USR2 "$_pdp" 2>/dev/null || :
-            else winpad_run || refuse "spark-winpad is not installed -- spark-shell on desktop"; _pds='back in sight'; fi
+            else winpad_run || refuse "$(tl 'spark-winpad is not installed -- spark-shell on desktop')"; _pds='back in sight'; fi
             echo "$(tl 'the pad is %s' "$_pds")" ;;
     esac
 }

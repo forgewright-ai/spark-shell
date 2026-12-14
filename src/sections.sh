@@ -220,7 +220,7 @@ panel_rows_wifi() {   # one row a network: the one in use, the saved ones in rea
         | ($known | map(select(.rank < 3)) | sort_by(.rank, -(.level | step), .name) | .[].lines[]),
           ($shown[] | (.name | clean) as $n
             | if .mutable then [$ring, $n + " " + (.strength | bars), "connect " + .id, (if .security == "open" then "|open" else "" end)]
-              else ["-", $n + " " + (.strength | bars), "show", "|" + (if .security == "enterprise" then "enterprise" elif .security == "unsupported" then "unsupported security" else "" end) + "|||near-" + key] end),
+              else ["-", $n + " " + (.strength | bars), "show", "|" + (if (.why // "") != "" then .why elif .security == "enterprise" then "enterprise" elif .security == "unsupported" then "unsupported security" else "" end) + "|||near-" + key] end),
           (if ($near | length) == 0 and ($points[0] | any(.kind == "looking")) then ["-", "looking for networks", "show", "||||looking"] else empty end),
           (if ($near | length) > ($shown | length) then ["-", (($near | length) - ($shown | length) | tostring) + " more", "more"] else empty end),
           ($known | map(select(.rank == 3)) | sort_by(.name) | .[].lines[]),

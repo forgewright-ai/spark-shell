@@ -6,6 +6,7 @@ Linux, with dbus-daemon and the distro's dbus-python; CI's desktop rows run it (
 fails there, and is skipped elsewhere)."""
 import json
 import os
+import pwd
 from pathlib import Path
 import shutil
 import signal
@@ -24,6 +25,31 @@ SHOWN_MOST = 50
 # the drawer: what it is told goes to a file; what the person did comes through a pipe of the test's, opened both ways so
 # it never ends between two writes, and passed on at once (a tail -f polls each second in a container, where inotify is
 # not). 3: a command run apart reads /dev/null for its own 0
+BUS_CONF = """<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig><type>session</type><listen>unix:path=%s</listen><auth>EXTERNAL</auth>
+<policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy>
+</busconfig>
+"""
+# the files a notifications server writes in a home it was started with: one of these in the real home changing is
+# this test's server, never the session's own (the session's live in its runtime folder), and fails it, loudly. The
+# folders around them are not watched: a desktop in use writes its own state there meanwhile
+REAL_HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
+WATCHED = [REAL_HOME / ".local/state/spark-shell", REAL_HOME / ".local/share/dbus-1/services"]
+
+
+def real_home_marks():
+    """The notifications server's files in the real home, with their times: what a test must leave as it was."""
+    marks = {}
+    for top in WATCHED:
+        for f in top.glob("*otification*") if top.is_dir() else ():
+            try:
+                marks[str(f)] = f.stat().st_mtime_ns
+            except OSError:
+                pass
+    return marks
+
+
 DRAWER = 'exec 3<&0; cat <&3 >> "$1" & exec cat 0<> "$2"'
 
 try:
@@ -42,9 +68,16 @@ if MISSING and os.environ.get("SPARK_SHELL_FENCE") == "ci":
 @skipIf(MISSING, MISSING or "")
 class Signals(unittest.TestCase):
     def setUp(self):
+        # never with your home: whatever this starts resolves its files from HOME (the box, 2026-12-13)
+        self.assertNotEqual(Path(os.environ.get("HOME", "")).resolve(), REAL_HOME.resolve(),
+                            "run with a scratch HOME: this test starts servers that write under it")
+        self.home_before = real_home_marks()
         self.dir = Path(tempfile.mkdtemp(prefix="notify-bus."))
-        self.daemon = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1",
-                                        "--address=unix:path=%s" % (self.dir / "bus")], stdout=subprocess.PIPE, text=True)
+        # a bus of its own that starts nothing: the session's config reads your service files, and a call to a free name
+        # started your installed server, with your home (seen on the box, #a5-notify-restart)
+        (self.dir / "bus.conf").write_text(BUS_CONF % (self.dir / "bus"))
+        self.daemon = subprocess.Popen(["dbus-daemon", "--config-file=%s" % (self.dir / "bus.conf"), "--nofork", "--print-address=1"],
+                                       stdout=subprocess.PIPE, text=True)
         self.address = self.daemon.stdout.readline().strip()
         self.shows, self.events = self.dir / "shows", self.dir / "events"
         os.mkfifo(self.events)
@@ -61,6 +94,9 @@ class Signals(unittest.TestCase):
         self.daemon.kill()
         self.daemon.wait()
         shutil.rmtree(self.dir, ignore_errors=True)
+        after = real_home_marks()
+        touched = sorted(f for f in set(after) | set(self.home_before) if after.get(f) != self.home_before.get(f))
+        self.assertEqual(touched, [], "the test touched the real home")
 
     def start(self, drawer=True):
         env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "SWAYSOCK", "DISPLAY")}
@@ -117,7 +153,17 @@ class Signals(unittest.TestCase):
         return nid
 
     def own(self, method, *args):
-        return getattr(self.a.get_object(NAME, PATH), method)(*args, dbus_interface=OWN)
+        """A step of spark-shell's own: dbus-send to the own name, from a shell that runs the entry (its first
+        arguments name REPO/spark-shell), as notify_call runs in it. -> True or False for a boolean answer."""
+        said = []
+        for a in args:   # an array of ids, the one kind of argument the own methods take
+            said.append("array:uint32:" + ",".join(str(int(i)) for i in a))
+        run = subprocess.run(["sh", "-c", 'dbus-send --session --print-reply --reply-timeout=3000 "$@"; e=$?; exit $e',
+                              str(REPO / "spark-shell"), "--dest=" + OWN, PATH, "%s.%s" % (OWN, method)] + said,
+                             env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.address), capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.returncode, 0, "%s refused: %s" % (method, run.stderr))
+        last = run.stdout.strip().splitlines()[-1:] or [""]
+        return last[0].strip() == "boolean true" if "boolean" in last[0] else None
 
     def did(self, **said):
         """The person did something, as the drawer says it; the server has taken it when it writes its state again."""
@@ -161,7 +207,7 @@ class Signals(unittest.TestCase):
         self.own("Restore")
         self.did(event="dismissed", id=nid)
         self.own("Restore")
-        self.own("Dismiss", dbus.Array([dbus.UInt32(nid)], signature="u"))
+        self.own("Dismiss", [nid])
         self.assertEqual(len(self.closes(nid)), 1)
         self.assertEqual(self.history(), ["lunch"])
 
@@ -219,6 +265,79 @@ class Signals(unittest.TestCase):
         self.own("Resume")
         self.until(lambda: len([s for s in self.drawn() if s["id"] == nid]) == 3, "drawn after the idle screen")
         self.assertEqual(self.drawn()[-1]["actions"], [], "after Resume")
+
+    def test_an_own_step_from_another_process_is_refused_and_the_notice_stays(self):
+        """The own steps are spark-shell's: addressed to the standard name, or to the own one from a process that runs
+        no entry of ours, they are refused and nothing changes; from spark-shell's own process they act."""
+        nid = self.notify(self.b, "stays")
+        for dest in (NAME, OWN):
+            with self.assertRaises(dbus.exceptions.DBusException) as refused:
+                self.a.get_object(dest, PATH).Dismiss(dbus.Array([dbus.UInt32(nid)], signature="u"), dbus_interface=OWN)
+            self.assertEqual(refused.exception.get_dbus_name(), OWN + ".Refused", dest)
+        self.pump()
+        self.assertIn(nid, [n["id"] for n in json.loads((self.dir / "state").read_text())["shown"]])
+        self.assertEqual(self.closes(nid), [])
+        self.own("Dismiss", [nid])
+        self.until(lambda: nid not in [n["id"] for n in json.loads((self.dir / "state").read_text())["shown"]], "the own step's dismiss")
+
+    def test_end_if_idle_with_nothing_shown_ends_and_a_notify_after_it_is_never_lost(self):
+        """An update's restart: nothing on the screen, so it says yes, gives up both names in that one call and ends,
+        its file the next server's to go on from. A Notify sent after it, with no server yet, gets an error back, never
+        silence; a new server takes it, and goes on from the newest id."""
+        nid = self.notify(self.b, "gone soon")
+        self.own("Dismiss", [nid])
+        self.until(lambda: not json.loads((self.dir / "state").read_text())["shown"], "nothing on the screen")
+        self.assertTrue(self.own("EndIfIdle"))
+        self.until(lambda: self.server.poll() is not None, "the old server ended")
+        watch = self.connect()
+        self.assertFalse(watch.name_has_owner(NAME) or watch.name_has_owner(OWN), "both names given up")
+        state = json.loads((self.dir / "state").read_text())
+        self.assertEqual((state["pid"], state["last"]), (None, nid), "no server named, the newest id kept")
+        with self.assertRaises(dbus.exceptions.DBusException):   # no server, no service file on this bus: an error, not silence
+            self.notify(self.b, "in between", drawn=False)
+        self.start()
+        self.assertGreater(self.notify(self.b, "to the new one"), nid, "the next server goes on from the newest id")
+
+    def test_a_notify_already_on_its_way_when_it_ends_gets_an_error_never_a_lost_id(self):
+        """red on #239: the server held still, EndIfIdle and then a Notify are queued for it, the Notify addressed to its
+        own connection as one the bus had already routed there. Let go, it ends first, and the Notify gets an error."""
+        owner = self.connect().get_name_owner(NAME)
+        os.kill(self.server.pid, signal.SIGSTOP)
+        try:
+            ends = subprocess.Popen(["sh", "-c", 'dbus-send --session --print-reply --reply-timeout=5000 "$@"; e=$?; exit $e', str(REPO / "spark-shell"),
+                                     "--dest=" + OWN, PATH, OWN + ".EndIfIdle"], env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.address),
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            time.sleep(1)   # its call is with the bus, queued for the held server, before the Notify
+            said = []
+            self.b.get_object(owner, PATH).Notify("mail", dbus.UInt32(0), "", "in flight", "a body", [], {}, -1, dbus_interface=NAME,
+                                                  reply_handler=lambda nid: said.append(("id", int(nid))),
+                                                  error_handler=lambda e: said.append(("error", e.get_dbus_name())),
+                                                  timeout=5)   # a late call may meet no answer at all (orange forced it on the
+            # box, 21 of 21): within the 10 s wait below it is NoReply, never a hang (red on #254)
+            self.pump(0.3)
+        finally:
+            os.kill(self.server.pid, signal.SIGCONT)
+        out, _ = ends.communicate(timeout=10)
+        self.assertIn("boolean true", out, "nothing was on the screen: it ended")
+        self.until(lambda: said, "the Notify answered")
+        # an error, never an id: the server's own Ended where it dispatches the call, the bus's NoReply where it ended
+        # first (as on GLib 2.84, the box's), or the bus's ServiceUnknown where the call reached the bus after the
+        # connection had gone (a slow CI runner, red on #249's run): each way the app hears it was not shown
+        self.assertEqual(said[0][0], "error", "an error back, never an id from the ended server: %s" % said)
+        self.assertIn(said[0][1], (OWN + ".Ended", "org.freedesktop.DBus.Error.NoReply", "org.freedesktop.DBus.Error.ServiceUnknown"))
+
+    def test_end_if_idle_with_a_card_on_the_screen_says_no_and_stays(self):
+        self.notify(self.b, "still here")
+        self.assertFalse(self.own("EndIfIdle"))
+        self.pump()
+        self.assertIsNone(self.server.poll(), "it runs")
+        self.assertTrue(self.connect().name_has_owner(OWN))
+        self.assertEqual([n["summary"] for n in json.loads((self.dir / "state").read_text())["shown"]], ["still here"])
+
+    def test_the_state_names_the_code_the_server_runs(self):
+        import hashlib
+        code = hashlib.sha256((REPO / "lib" / "notifications.py").read_bytes()).hexdigest()
+        self.assertEqual(json.loads((self.dir / "state").read_text()).get("code"), code)
 
     def test_another_senders_word_on_an_id_is_nothing(self):
         mine = self.notify(self.a, "mine", ["reply", "Reply"])

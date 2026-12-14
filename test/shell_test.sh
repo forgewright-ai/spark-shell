@@ -28,6 +28,18 @@ a_picture() {   # a_picture FILE... -- each a whole PNG of one pixel, whatever i
 # fresh, every run (v0.129.2). A folder a test left unreadable is made readable first
 TMPDIRS=$(mktemp)
 tmpd() { _td=$(mktemp -d) && printf '%s\n' "$_td" >> "$TMPDIRS" && printf '%s\n' "$_td"; }   # tmpd -> a new folder, gone at the end
+# a temp folder of the suite's own for everything it runs. With no runtime folder named, spark-shell adopts
+# $TMPDIR/UID-runtime-dir when it is the user's own (runtime_adopt), and under /tmp on a desktop in use that is the
+# session's: a bare run of the suite there wrote into it (2026-12-12). Where a run would look is held to a folder
+# the suite made, with nothing there yet, or the suite stops before its first test. Linux alone: a Mac adopts no
+# runtime folder, and its mktemp makes folders outside TMPDIR, which a provider's own folder is held to
+if [ "$(uname -s)" != Darwin ]; then
+    TMPDIR=$(tmpd); export TMPDIR
+    suite_runtime=$TMPDIR/$(id -u)-runtime-dir
+    if ! grep -qxF "$TMPDIR" "$TMPDIRS" || [ ! -d "$TMPDIR" ] || [ -e "$suite_runtime" ] || [ -L "$suite_runtime" ]; then
+        echo "shell_test: the runtime folder its runs would adopt is not in a folder the suite made ($suite_runtime)" >&2; rm -f "$TMPDIRS"; exit 1
+    fi
+fi
 # the suite's own exit status kept: under set -e a command of the trap that failed (a chmod in a tree a test left) ended
 # the suite with 1 after 0 failed
 _rc=0   # set again inside the trap; named here so shellcheck sees it
@@ -235,7 +247,11 @@ noon_tz() {   # -> a zone whose clock reads about noon now, for a test of today 
 }
 py3=$(command -v python3 || :)   # the real one (console_stubs put a fake in $H/lx); a container without it: the stub makes no socket, and the start waits its 5 s
 media_stub() {   # a playerctl of this home: the players are $HOME/players' lines, as spark-shell's format asks for them (the instance, the name, the status, the artist and the title, a tab between); what it is asked goes to $HOME/players.asked; --follow says a line at each change of the file, its pid in $HOME/players.follow
-    cat > "$H/.local/bin/playerctl" <<'PLAYERCTL'
+    # written beside and moved in, never in place: Linux refuses to open a program for writing while a process is
+    # starting it ("Text file busy"), and a bar's loop left from the test before may be starting this one. Under
+    # set -e that ended the whole bar part (Ubuntu, 2026-12-13, run 49144733405: "cannot create
+    # .../.local/bin/playerctl: Text file busy", status 2)
+    cat > "$H/.local/bin/.playerctl.new" <<'PLAYERCTL'
 #!/bin/sh
 printf '%s\n' "$*" >> "$HOME/players.asked"
 player=''; act=''; follow=''
@@ -261,17 +277,22 @@ case $act in
     *) exit 1 ;;
 esac
 PLAYERCTL
-    chmod +x "$H/.local/bin/playerctl"
+    chmod +x "$H/.local/bin/.playerctl.new"; mv -f "$H/.local/bin/.playerctl.new" "$H/.local/bin/playerctl"
 }
 notify_stub() {   # the notifications' server stood in for in this home: a dbus-send that writes what it is asked to $HOME/bus.asked and does a step's part on the state file notify_state wrote; the session bus is a name alone, nothing is sent to one
     cat > "$H/.local/bin/dbus-send" <<'DBUS'
 #!/bin/sh
 printf '%s\n' "$*" >> "$HOME/bus.asked"
+case "$*" in *--dest=ai.forgewright.SparkShell.Notifications\ *)   # bus.old: a server older than its own name; bus.refuse: one that refuses
+    [ ! -e "$HOME/bus.old" ] || { echo "Error org.freedesktop.DBus.Error.ServiceUnknown: The name ai.forgewright.SparkShell.Notifications was not provided by any .service files" >&2; exit 1; }
+    [ ! -e "$HOME/bus.refuse" ] || { echo "Error ai.forgewright.SparkShell.Notifications.Refused: spark-shell's own steps are for spark-shell alone" >&2; exit 1; } ;;
+esac
 f=$(cat "$HOME/bus.state" 2>/dev/null)
 for last in "$@"; do :; done; ids=${last##*uint32:}   # the ids a step names, in its last word. Never a pattern on $*: dash cuts the words joined, bash each word
 edit() { [ -s "$f" ] && jq -c "$@" "$f" > "$f.new" && mv "$f.new" "$f"; }
 count='([.shown[], .history[]] | map(.id)) as $held | .unseen = ([$held[] | select(. as $x | ($r.seen // []) | index($x) | not)] | length)'
 case "$*" in
+    *GetNameOwner*) [ ! -e "$HOME/bus.old" ] || { echo "Error org.freedesktop.DBus.Error.NameHasNoOwner: Could not get owner of name" >&2; exit 1; }; printf 'method return\n   string ":1.5"\n' ;;
     *GetConnectionUnixProcessID*) [ -s "$HOME/bus.owner" ] || exit 1; printf 'method return\n   uint32 %s\n' "$(cat "$HOME/bus.owner")" ;;
     *Notifications.CloseNotification*) edit --argjson i "$ids" '(.shown | map(select(.id == $i))) as $g | .shown |= map(select(.id != $i)) | .history = ($g + .history)' ;;
     *Notifications.Dismiss*) edit --arg i "$ids" '($i | split(",") | map(tonumber)) as $l | (.shown | map(select(.id as $x | $l | index($x)))) as $g | .shown |= map(select(.id as $x | $l | index($x) | not))
@@ -296,6 +317,7 @@ notify_state() {   # notify_state SHOWN HISTORY [PID] -- the server's state file
     jq -cn --argjson p "$_nsp" --arg b "$(sed 's/.*) //' "/proc/$_nsp/stat" 2>/dev/null | cut -d ' ' -f 20)" --argjson s "$1" --argjson h "$2" 'def n: map({id: .[0], app: .[1], summary: .[2]});
         {pid: $p, born: $b, last: 0, drawer: true, dnd: false, paused: false, unseen: (($s + $h) | length), shown: ($s | n), history: ($h | n)}' > "$_nsf"
 }
+off_parts() { awk -v s="$1" '$1 == s && $2 != "config" { print $2 }' | sort -u | paste -sd' ' -; }   # off_parts would|ok < an off's lines -> the parts its rows of that kind name, once each; config apart: the run writes it without a row
 pstate() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -c1; }   # pstate PID -> its state's letter: S while it sleeps, Z once it ended and nobody took its end, nothing after
 desktop_stubs() {
     for t in sway swaymsg foot; do
@@ -635,7 +657,7 @@ case "$*" in
     "-t -f RUNNING general") echo running ;;
     "-g GENERAL.NM-MANAGED device show wlan0") echo yes ;;
     "-t -e yes -f SIGNAL,SECURITY,SSID dev wifi list --rescan auto") printf '80:WPA2:cafe\n' ;;
-    "-t -e yes -f IN-USE,SSID dev wifi list")
+    "-t -e yes -f IN-USE,SSID dev wifi list --rescan no")
         if [ -f "$HOME/wifi.native.json" ]; then jq -r '.active as $p | .profiles[$p].connection.id // empty | "*:" + .' "$HOME/wifi.native.json"
         else printf '*:home\n'; fi ;;
     "--ask dev wifi connect cafe ifname wlan0 hidden no"|"--ask dev wifi connect cafe ifname wlan0 hidden yes") IFS= read -r pw || exit 4; printf '%s\n' "$pw" >> "$log"; printf 'Password (802-11-wireless-security.psk): \n'
@@ -918,13 +940,42 @@ if want 5; then
 # a yazi theme v0.35 rendered over one of yours (.bak): off hands yours back
 mkdir -p "$HOME/.config/yazi"; printf '# rendered by spark-shell\n' > "$HOME/.config/yazi/theme.toml"; printf 'mine\n' > "$HOME/.config/yazi/theme.toml.bak"
 : > "$HOME/.config/spark/hook.bash"; : > "$HOME/.config/spark/hook.zsh"   # spark installed here: off keeps its hook line
-out=$(sh "$SH" off --dry-run); _offdry=$out
+# dictation that listens, a stand-in by its pid file (Linux: a Mac has no desktop to dictate into): the full off ends it, as off desktop does
+# its files are in the runtime folder, which off is given here: with none named it makes one of its own
+_vop=''; _vor=''
+if [ "$(uname -s)" != Darwin ]; then
+    _vor=$H/vrun; mkdir -p "$_vor/spark-shell-voice"; chmod 700 "$_vor"
+    # a pid file that names another spark-shell (the pid taken since, or a file gone stale): that process is not stopped, and no row says it was
+    sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' "$REPO/spark-shell" status & _vnp=$!
+    echo "$_vnp" > "$_vor/spark-shell-voice/pid"
+    _vno=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run 2>&1; XDG_RUNTIME_DIR=$_vor sh "$SH" desktop voice off 2>&1) || :
+    _vns=$(pstate "$_vnp"); kill "$_vnp" 2>/dev/null || :; wait "$_vnp" 2>/dev/null || :
+    case $_vns in ''|Z) false ;; *) ! printf '%s\n' "$_vno" | grep -q '^[a-z]* *voice ' ;; esac \
+        && ok "voice off: a process the pid file names that is a spark-shell but no voice session is left running" || bad "voice off stopped another" "$_vns | $_vno"
+    sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' "$REPO/spark-shell" desktop voice --listen now & _vop=$!
+    echo "$_vop" > "$_vor/spark-shell-voice/pid"
+fi
+# a login screen and a quiet boot held in the config: off takes both keys out, so a later on (--yes among them) never brings them back unasked
+mkdir -p "$HOME/.config/spark-shell"; printf 'LOGIN=yes\nQUIET_BOOT=yes\n' >> "$HOME/.config/spark-shell/config"
+out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run); _od=$out; _offdry=$out
 printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.tmux\.conf' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
     && ok "off --dry-run: would rows for the rc link, the renders and the .bak, then the count" || bad "off dry-run rows" "$out"
 printf '%s\n' "$out" | grep -q "^would  rc .*/$rc1 -- spark's hook line kept\$" && ok "off --dry-run: the hook line off would append is a would row" || bad "off dry-run hook row" "$out"
 [ -L "$HOME/$rc1" ] && [ -f "$HOME/.tmux.conf" ] && [ -f "$HOME/.config/yazi/theme.toml.bak" ] && [ -f "$HOME/.config/spark-shell/sgr.sh" ] \
     && ok "off --dry-run: touched nothing (the rc link, the renders and the .bak still there)" || bad "off dry-run wrote" "$(ls -la "$HOME" "$HOME/.config/yazi")"
-out=$(sh "$SH" off)
+out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off)
+_odp=$(printf '%s\n' "$_od" | off_parts would); _oop=$(printf '%s\n' "$out" | off_parts ok)
+[ -n "$_odp" ] && [ "$_odp" = "$_oop" ] && ok "off --dry-run names every part off then acts on, and no other" || bad "off dry-run parts" "would: $_odp | did: $_oop"
+_okc=$HOME/.config/spark-shell/config
+printf '%s\n' "$_od" | grep -qxF "would  config       LOGIN=no ($_okc)" && printf '%s\n' "$_od" | grep -qxF "would  config       QUIET_BOOT=no ($_okc)" \
+    && printf '%s\n' "$out" | grep -qxF "ok     config       LOGIN=no ($_okc)" && printf '%s\n' "$out" | grep -qxF "ok     config       QUIET_BOOT=no ($_okc)" \
+    && grep -qx 'LOGIN=no' "$_okc" && grep -qx 'QUIET_BOOT=no' "$_okc" && ! grep -q '=yes$' "$_okc" \
+    && ok "off: a login screen and a quiet boot held in the config are taken out of it, each a would row in the dry run, so the next on does not bring them back" || bad "off boot keys" "$(printf '%s\n' "$_od" "$out" | grep ' config '; cat "$_okc")"
+if [ -n "$_vop" ]; then
+    _vos=$(pstate "$_vop"); kill "$_vop" 2>/dev/null || :; wait "$_vop" 2>/dev/null || :
+    printf '%s\n' "$_od" | grep -qx 'would  voice        dictation stopped' && printf '%s\n' "$out" | grep -qx 'ok     voice        dictation stopped' && case $_vos in ''|Z) : ;; *) false ;; esac \
+        && ok "off: dictation that listens is stopped, as off desktop stops it, and off --dry-run says it would" || bad "off voice" "$_vos | $(printf '%s\n' "$_od" "$out" | grep voice)"
+fi
 [ ! -e "$HOME/.config/yazi/theme.toml.bak" ] && [ "$(cat "$HOME/.config/yazi/theme.toml")" = mine ] && ok "off: a yazi theme of yours comes back from .bak (v0.35's render gone)" || bad "yazi hand-back" "$(ls -la "$HOME/.config/yazi")"
 if [ "$rc1" = .bashrc ]; then
     [ ! -L "$HOME/.bashrc" ] && grep -q yours "$HOME/.bashrc" && ok "off: the rc file came back from .bak" || bad "rc restore" "$(ls -la "$HOME")"
@@ -1025,6 +1076,14 @@ for rc in linux/.bashrc macos/.zshrc; do
         && ok "rc files: $rc keeps the order (starship, sgr.sh, spark's hook, zoxide)" || bad "$rc order" "starship $l_st sgr $l_sgr hook $l_hook zoxide $l_zo"
     l_you=$(grep -n 'config/spark-shell/rc' "$REPO/template/$rc" | grep -v '^[0-9]*:#' | head -1 | cut -d: -f1)
     [ -n "$l_you" ] && [ "$l_you" -gt "$l_zo" ] && ok "rc files: $rc sources ~/.config/spark-shell/rc (yours) last" || bad "$rc yours" "line $l_you vs zoxide $l_zo"
+    # that line is the file's last word: with no rc of yours it must leave status 0, or the first prompt of every new shell shows a failure
+    _ry=$(sed -n "${l_you}p" "$REPO/template/$rc"); _rh=$(mktemp -d); _rs=bash; command -v bash >/dev/null 2>&1 || _rs=zsh
+    _r0=0; HOME=$_rh "$_rs" -c "$_ry" >/dev/null 2>&1 || _r0=$?
+    mkdir -p "$_rh/.config/spark-shell"; echo 'echo mine' > "$_rh/.config/spark-shell/rc"
+    _r1=$(HOME=$_rh "$_rs" -c "$_ry" 2>&1) || :
+    [ "$_r0" = 0 ] && [ "$_r1" = mine ] && [ "$(tail -n 1 "$REPO/template/$rc")" = "$_ry" ] \
+        && ok "rc files: $rc ends with status 0 when you have no rc of your own (the first prompt shows no failure), and runs yours when you have one" || bad "$rc last status" "no rc: $_r0, with one: $_r1"
+    rm -rf "$_rh"
 done
 for t in minimal full; do
     st_t=$REPO/template/.config/starship.toml.$t
@@ -1667,7 +1726,7 @@ z.close()' "$fz/monaspace.zip"
         rm -f "$H/fc-neon"
         printf 'ID=void\n' > "$H/os-void"
         out=$(printf 'n\n' | SPARK_OS_RELEASE="$H/os-void" SPARK_SHELL_TEST_TTY=1 sh "$SH" on desktop 2>&1 || :)
-        printf '%s\n' "$out" | grep -qx '  font         Monaspace Neon 1.400 from GitHub to your fonts, sha256 checked' && ok "warning: on desktop says the font's download where the family has no package (Void)" || bad "font: warning" "$out"
+        printf '%s\n' "$out" | grep -qx '  font         Monaspace Neon 1.400 and its other faces from GitHub to your' && printf '%s\n' "$out" | grep -qx '               fonts, 56 MB, sha256 checked' && ok "warning: on desktop says the font's download where the family has no package (Void)" || bad "font: warning" "$out"
     fi
     export SPARK_SHELL_FONT_URL=none
 else
@@ -2089,6 +2148,17 @@ EOF
     out=$(sh "$SH" layout save studio)
     printf '%s\n' "$out" | grep -q "^saved studio -- spark-shell layout studio opens it ($desks/studio)\$" && [ "$(jq -S 'del(.suggested)' "$layout_last")" = "$(jq -S . "$desks/studio")" ] && ! jq -e 'has("suggested")' "$desks/studio" >/dev/null \
         && ok "layout save NAME: layout.last saved as layouts/NAME without what was only suggested, said in one line" || bad "keep" "$out"
+    # a save over it whose write fails midway (a copy that leaves half and fails): the layout stays whole, as it was
+    mkdir -p "$H/cutcp"; printf '#!/bin/sh\nfor _a do _l=$_a; done\ncase $_l in */layouts/*) printf cut > "$_l"; exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v cp)" > "$H/cutcp/cp"; chmod +x "$H/cutcp/cp"
+    cp "$desks/studio" "$H/studio.was"; _lp=$PATH; PATH=$H/cutcp:$PATH; st=0; out=$(sh "$SH" layout save studio 2>&1) || st=$?; PATH=$_lp
+    [ "$st" = 1 ] && cmp -s "$desks/studio" "$H/studio.was" && [ "$(find "$desks" -type f | wc -l | tr -d ' ')" = 1 ] \
+        && ok "layout save over a layout, the write failing midway: refused, the layout whole as it was, nothing left beside it" || bad "layout save cut" "st=$st $out $(ls -la "$desks")"
+    rm -rf "$H/cutcp" "$H/studio.was"
+    # the last layout's own write failing (a folder stands where the file should be): refused, and no window is opened from the layout before
+    mv "$layout_last" "$H/last.kept"; mkdir "$layout_last"; : > "$swlog"; st=0; out=$(sh "$SH" layout "$need" 2>&1) || st=$?
+    rmdir "$layout_last"; mv "$H/last.kept" "$layout_last"
+    [ "$st" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = "spark-shell layout: could not save $layout_last" ] && [ ! -s "$swlog" ] \
+        && ok "layout WORDS where the last layout cannot be written: refused in one line, nothing opened from the layout before" || bad "layout last, no write" "st=$st $out | $(head -3 "$swlog")"
     # keep takes all the words; bare keep names the desk after its own words
     out=$(sh "$SH" layout save Photo Work, please)
     printf '%s\n' "$out" | grep -q "^saved photo-work-please -- " && [ -f "$desks/photo-work-please" ] && ok "layout save WORDS: every word, lowercased, joined by -" || bad "keep words" "$out $(ls "$desks")"
@@ -3305,6 +3375,12 @@ printf '%s\n' "$out" | grep -q '^would  desktop      seatd: link /etc/sv/seatd i
 out=$(L on desktop --yes </dev/null 2>&1); st=$?
 [ "$st" -eq 0 ] && [ -L "$H/root/var/service/seatd" ] && [ "$(readlink "$H/root/var/service/seatd")" = /etc/sv/seatd ] \
     && ok "Void: on desktop links /etc/sv/seatd into /var/service" || bad "void seatd link" "st=$st $out"
+# on desktop's last words, apart from what ran above: the new shell and why, then the step that starts the desktop (none inside a desktop, where it runs already)
+[ "$(printf '%s\n' "$out" | tail -n 3)" = "
+open a new shell (exec \$SHELL): it reads your new shell files
+then log out and log in on the first console (tty1) to start the desktop" ] \
+    && ! SWAYSOCK=/nonexistent/sway.sock L on desktop --yes </dev/null 2>&1 | grep -q 'log out and log in' \
+    && ok "on desktop ends with the next step in words: a new shell and why, then log out and in on the first console to start the desktop; not said inside a desktop" || bad "on desktop last words" "$(printf '%s\n' "$out" | tail -n 4)"
 grep -q "^_seatd:x:990:$me\$" "$H/root/etc/group" && grep -qx "usermod -aG _seatd $me" "$H/log" && ok "Void: on desktop adds you to _seatd (usermod -aG)" || bad "void group" "$(cat "$H/root/etc/group" "$H/log")"
 [ -f "$HOME/.local/state/spark-shell/seatd.linked" ] && [ -f "$HOME/.local/state/spark-shell/seatd.group" ] && ok "Void: both steps recorded (seatd.linked, seatd.group)" || bad "void records" "$(ls "$HOME/.local/state/spark-shell" 2>&1)"
 printf '%s\n' "$out" | grep -q "^ok     desktop      $me is in the _seatd group now: it takes effect at your next login\$" && ok "Void: one line says the group takes effect at the next login" || bad "void group line" "$out"
@@ -5705,6 +5781,23 @@ out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2
     && ok "spark-shell notes add and find" || bad "notes add/find command" "$(sh "$SH" notes find eggs 2>&1)"
 rm -f "$HOME/swaymsg.log"; out=$(SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes the jabra mic levels </dev/null 2>&1)
 [ "$out" = 'opened the jabra mic levels' ] && grep -qxF -- "-- exec foot -e true '$HOME/notes/jabra.md'" "$HOME/swaymsg.log" && ok "spark-shell notes NAME: away from a terminal, the note opens in the desktop's" || bad "notes open command" "$out"
+# a fresh machine with no editor (the first Arch install of 2026-12-13): a new note makes no file and says what to do;
+# with micro on PATH and no EDITOR the note opens in micro (EDITORS_PLAIN, micro first)
+_ne=''; _nep=$H/noeditor; mkdir -p "$_nep/micro"
+for _d in /usr/local/bin /usr/bin /bin; do for _x in "$_d"/*; do _b=${_x##*/}
+    case $_b in vi|vim|vim.*|nvi|nvim|ex|view|nano|rnano|micro|xdg-mime|ed|emacs*|mg|jed|joe|kak|hx|helix) continue ;; esac
+    [ -x "$_x" ] && [ ! -e "$_nep/$_b" ] && ln -s "$_x" "$_nep/$_b"; done; done
+printf '#!/bin/sh\nexit 0\n' > "$_nep/micro/micro"; chmod +x "$_nep/micro/micro"
+_nec=$(find "$HOME/notes" -name '*.md' | grep -c .)
+( unset EDITOR VISUAL; SWAYSOCK=$H/sock PATH="$H/lx:$_nep"; export SWAYSOCK PATH; mcp notes "$(call 1 notes_new)" )
+ans 1 | jq -r '.result.content[0].text' | grep -qF 'no editor here: spark-shell on installs micro' && [ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] \
+    || _ne="$_ne [none: $(ans 1 | head -c 300) $_nec $(find "$HOME/notes" -name '*.md' | grep -c .)]"
+rm -f "$HOME/swaymsg.log"
+( unset EDITOR VISUAL; SWAYSOCK=$H/sock PATH="$H/lx:$_nep/micro:$_nep"; export SWAYSOCK PATH; mcp notes "$(call 1 notes_new)" )
+grep -q "^-- exec foot -e micro '$HOME/notes/[0-9-]*\.md'$" "$HOME/swaymsg.log" || _ne="$_ne [micro: $(ans 1 | head -c 300) $(cat "$HOME/swaymsg.log" 2>&1)]"
+find "$HOME/notes" -maxdepth 1 -name '[0-9][0-9][0-9][0-9]-*.md' -newer "$_nep/micro/micro" -exec rm -f {} +
+rm -rf "${_nep:?}"
+[ -z "$_ne" ] && ok "a new note with no editor here: no file made, the row names spark-shell on, which installs micro; with micro on PATH and no EDITOR, the note opens in micro" || bad "no editor" "$_ne"
 rc=0; out=$(sh "$SH" notes nothing like it 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell notes: no unique note named nothing like it; use its filename (spark-shell notes lists them)' ] && ok "spark-shell notes NAME: no such note, refused" || bad "notes refuse" "rc=$rc $out"
 out=$(sh "$SH" reminders add tomorrow 7:30pm feed the cat 2>&1); [ "$out" = 'reminder tomorrow 19:30 feed the cat' ] && ok "spark-shell reminders add: the day, the time, the words" || bad "reminders add command" "$out"
 out=$(sh "$SH" reminders 2>&1); printf '%s\n' "$out" | grep -q '^tomorrow$' && printf '%s\n' "$out" | grep -q '^  19:30  *feed the cat$' && printf '%s\n' "$out" | grep -q '^later$' \
@@ -5794,11 +5887,45 @@ rc=0; out=$(A on </dev/null 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "spark-shell: nothing was changed." ] && ok "warning: no answer at all is No" || bad "warning eof" "rc=$rc $out"
 snap > "$snap_b"
 cmp -s "$snap_a" "$snap_b" && ok "warning: a refused or stopped on leaves HOME byte for byte as it was" || bad "warning HOME changed" "$(diff "$snap_a" "$snap_b" | head -5)"
+# a login screen or a quiet boot the config holds is applied by any on: the screen names it before the question, whatever noun was given
+mkdir -p "$HOME/.config/spark-shell" "$H/root/etc/default" "$H/root/usr/sbin"; printf 'LOGIN=yes\nQUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
+printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '#!/bin/sh\n' > "$H/root/usr/sbin/update-grub"; chmod +x "$H/root/usr/sbin/update-grub"   # a boot spark-shell may quiet
+rc=0; out=$(printf 'n\n' | A on 2>&1) || rc=$?
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qxF 'spark-shell on also applies these from your config' \
+    && printf '%s\n' "$out" | grep -qxF "($HOME/.config/spark-shell/config); they change how this machine starts:" \
+    && printf '%s\n' "$out" | grep -qxF 'spark-shell off puts both back and sets them to no.' \
+    && printf '%s\n' "$out" | grep -qx '  login        LOGIN=yes -- the login screen on tty1 at the next boot (sudo)' \
+    && printf '%s\n' "$out" | grep -qx '  boot         QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)' \
+    && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] \
+    && ok "warning: on names the login screen and the quiet boot your config holds, before the question" || bad "warning boot keys" "rc=$rc $out"
+printf 'QUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
+out=$(printf 'n\n' | A on 2>&1) || :
+printf '%s\n' "$out" | grep -q '^  boot         QUIET_BOOT=yes' && ! printf '%s\n' "$out" | grep -q '^  login        LOGIN=yes' \
+    && ok "warning: only the one the config holds is named" || bad "warning boot key alone" "$out"
+rm -f "$H/root/usr/sbin/update-grub" "$H/root/etc/default/grub"
+out=$(printf 'n\n' | A on 2>&1) || :
+! printf '%s\n' "$out" | grep -q 'QUIET_BOOT=yes\|also applies these' && ok "warning: a quiet boot this machine's boot cannot take is not named as a change (the run's skip row says why)" || bad "warning boot skip" "$out"
+rm -f "$HOME/.config/spark-shell/config"
 rm -f "$snap_a" "$snap_b"
 [ ! -e "$H/sudo.log" ] && ok "warning: a refused or stopped on asks sudo nothing" || bad "warning sudo" "$(cat "$H/sudo.log")"
 # the desktop: the distro's PKG_DESKTOP, the login, Void's two lines
 printf 'ID=arch\n' > "$H/os-release"
 rc=0; out=$(printf 'n\n' | A on desktop 2>&1) || rc=$?
+# what it fetches besides the packages is read apart: the release has programs and voice for x86_64 alone, so those two rows follow the machine
+_wf=$(printf '%s\n' "$out" | sed -n '/^  font /,/^  in all /p'); out=$(printf '%s\n' "$out" | sed '/^  font /,/^  in all /d')
+case $(uname -m) in
+    x86_64|amd64) _wfw="  font         Monaspace's other faces from GitHub to your fonts, 56 MB, sha256
+               checked
+  voice        the speech models from GitHub (sherpa-onnx), 645 MB, sha256
+               checked, for dictation
+  programs     spark-shell's own from its release (the dialog, bar and four
+               more), 8 MB, sha256 checked
+  in all       about 708 MB to fetch, the packages aside" ;;
+    *) _wfw="  font         Monaspace's other faces from GitHub to your fonts, 56 MB, sha256
+               checked
+  in all       about 56 MB to fetch, the packages aside" ;;
+esac
+[ "$_wf" = "$_wfw" ] && ok "warning: on desktop names every fetch besides the packages with its size (the font's faces, and voice and spark-shell's own programs where the release has them), then what they come to" || bad "warning fetches" "$_wf"
 [ "$rc" = 1 ] && [ "$out" = "spark-shell replaces your shell files, installs packages
 and changes the console colors.
 spark-shell on desktop --dry-run shows every change.
@@ -6019,6 +6146,15 @@ else
     case $_iwt in ' 80% 70%'|' 80% 70% 80% 70%') _iwo=1 ;; *) _iwo='' ;; esac
     [ -n "$_iwo" ] && [ ! -e "$H/iwcwd/ran" ] && ok "wifi's level is iw's signal line, under dash and bash: a network named like one is a name, and what is no number is not read" || bad "wifi name" "$_iwt $(ls "$H/iwcwd") $line"
     rm -rf "$H/iwbin" "$H/iwcwd" "$H/iw.out"
+    # no iw, and a driver that leaves /proc/net/wireless empty (a minimal Arch): NetworkManager's own number, from the list it
+    # holds (--rescan no)
+    mkdir -p "$H/nmbin"; cp "$SPARK_SHELL_PROC/net/wireless" "$H/wireless.keep"; sed -i.bak '/wlan0:/d' "$SPARK_SHELL_PROC/net/wireless"
+    printf '#!/bin/sh\n[ "$*" = "-t -f IN-USE,SIGNAL dev wifi list ifname wlan0 --rescan no" ] || exit 1\nprintf " :40\\n*:73\\n"\n' > "$H/nmbin/nmcli"
+    printf '#!/bin/sh\nexit 1\n' > "$H/nmbin/iw"; chmod +x "$H/nmbin/nmcli" "$H/nmbin/iw"
+    line=$(PATH="$H/nmbin:$PATH" sh "$SH" bar status --once)
+    _nml=$(printf '%s' "$line" | jq -r '.[] | select(.name == "wifi" and .instance == "gauge") | .label')
+    cp "$H/wireless.keep" "$SPARK_SHELL_PROC/net/wireless"; rm -rf "$H/nmbin" "$H/wireless.keep" "$SPARK_SHELL_PROC/net/wireless.bak"
+    case $_nml in *73%*) ok "wifi's level with no iw and no /proc/net/wireless line: NetworkManager's number for the network in use (73%)" ;; *) bad "wifi level from NetworkManager" "$_nml" ;; esac
     # the words set (#160): the kind words where the signs were, in the colors the signs take (the accent for what is on and
     # connected), the gauges as they were, the battery its word and its number
     printf 'BAR_GLYPHS=words\n' >> "$HOME/.config/spark-shell/config"; line=$(sh "$SH" bar status --once)
@@ -6445,7 +6581,13 @@ EVSWAY_STUB
         ev_up; for _i in $(seq 1 100); do [ "$(grep -c '^\[{' "$H/bar.out")" -ge 1 ] && break; sleep .1; done
         _bpf=$(cat "$H/.local/state/spark-shell/bar.pid" 2>/dev/null || :); kill "$rp" 2>/dev/null || :; wait "$rp" 2>/dev/null || :   # the bar that read the line is gone
         kill -USR1 "$bp" 2>/dev/null || :   # a redraw: the next line is written to no one
-        for _i in $(seq 1 50); do kill -0 "$bp" 2>/dev/null || break; sleep .1; done; _lg=''; kill -0 "$bp" 2>/dev/null || _lg=gone; wait "$bp" 2>/dev/null || :; ev_end
+        # twenty seconds for the loop to end at that write, ended as soon as it has. One that has not is ended here
+        # before it is waited for: the wait had no limit, so a loop still running after five seconds on a slow row
+        # held the whole bar part to the suite's deadline (Debian, 2026-12-13, job 151185392085: this FAIL, then
+        # exit 124 at 1500 s)
+        for _i in $(seq 1 200); do kill -0 "$bp" 2>/dev/null || break; sleep .1; done; _lg=''; kill -0 "$bp" 2>/dev/null || _lg=gone
+        [ -n "$_lg" ] || kill -KILL "$bp" 2>/dev/null || :
+        wait "$bp" 2>/dev/null || :; ev_end
         [ "$_bpf" = "$bp" ] && [ "$_lg" = gone ] && [ ! -e "$H/.local/state/spark-shell/bar.pid" ] && ev_gone && [ "$_e3" = "$_e2" ] || _wf="$_wf $_ign($_bpf $bp $_lg $(ls "$H/.local/state/spark-shell/bar.pid" 2>/dev/null || :) $_e2 $_e3 $(ev_gone || echo watcher))"
         kill "$bp" 2>/dev/null || :; ev_kill
     done
@@ -6476,7 +6618,7 @@ PANELBAR
         && ok "a bar of another name gone without a word, a shell between it and its status: the closed end of the clicks' pipe ends the loop, and within 2 s nothing of it runs, its lines, their sleep, the workspaces' subscriber and playerctl among them (v0.176)" || bad "loop outlives a bar of another name" "loop $_lp, its tree:$_lt, subscriber $_ev, playerctl $_pf; left after $_i tenths:$_la$_lw | $(tail -2 "$H/bar.err" 2>/dev/null)"
     for _k in $_la; do kill -9 "$_k" 2>/dev/null || :; done
     rm -f "$H/panelbar" "$H/clicks.fifo" "$H/loop.pid" "$HOME/players" "$HOME/players.follow" "$HOME/players.asked" "$HOME/ev.pid" "$HOME/ev.log"
-    printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
+    rm -f "$H/.local/bin/playerctl"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"   # a new file, never the one a loop may be starting
     rm -rf "$H/evsway" "$H/bar.fifo" "$HOME/ev.log" "$HOME/ev.pid"
     # the pins and the hidden (v0.148), the config's two keys: a pin puts a level's control, a gauge and a number, on the
     # bar, and a hide takes a module off it. Sway's bar shows every module: where spark-bar draws no bar the list still
@@ -6548,6 +6690,10 @@ PANELBAR
         && [ "$st4" = 1 ] && [ "$out4" = 'spark-shell bar: out is hidden (spark-shell bar show out)' ] && [ "$st5" = 1 ] && [ "$out5" = "spark-shell bar: hide takes a module's name: $mods" ] \
         && [ "$st6" = 0 ] && [ "$out6" = "unpinned out $dot the bar shows no gauge now" ] && [ "$st7" = 1 ] && [ "$out7" = "$out4" ] && grep -qx 'BAR_HIDE=lan out cpu memory temp disk' "$cfg" \
         && ok "bar hide and show: a module hidden already, one not hidden, the workspaces and no name at all are refused in one line; a hidden level takes no pin until it is shown, and gives one up" || bad "bar hide refuse" "$st $out | $st2 $out2 | $st3 $out3 | $st4 $out4 | $st5 $out5 | $st6 $out6 | $st7 $out7"
+    # in Spanish (the owner's Arch, 2026-12-13): the arrange steps' and the pad's words in the language, the names as they are
+    _es1=$(SPARK_LANG=es pb hide lan 2>&1 || :); _es2=$(SPARK_LANG=es sh "$SH" desktop pad nothing 2>&1 || :)
+    _esn=''; case $_es1 in *'lan ya est'*' oculto'*) ;; *) _esn=1 ;; esac; case $_es2 in *'pad toma keys, toggle'*) ;; *) _esn=1 ;; esac
+    [ -z "$_esn" ] && ok "bar and pad in Spanish: a refusal of the arrange steps and the pad's own say their words in the language" || bad "bar and pad in Spanish" "$_es1 | $_es2"
     st=0; out=$(pb show lan out 2>&1) || st=$?; st2=0; out2=$(pb pin out 2>&1) || st2=$?
     [ "$st" = 0 ] && [ "$out" = "shown lan out $dot the bar shows workspaces, pad, due, media, lan, bt, wifi, light, mic, out, kb, osk, bat, clock, notifications" ] && grep -qx 'BAR_HIDE=cpu memory temp disk' "$cfg" && [ "$st2" = 0 ] \
         && [ "$(fnames "$(sb)")" = 'look lan bt wifi mic out bat clock' ] && [ "$(fpin)" = out ] \
@@ -8295,7 +8441,7 @@ st=0; _ve=$(env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$H/norun" python3 -
 st2=0; _sl=$(python3 -I "$REPO/lib/sleep_lock.py" 2>&1) || st2=$?
 _ac=$(. "$REPO/src/accounts.sh"; DISTRO=debian; accounts_can "users,sudo,lpadmin,kvm"; accounts_can "users"; DISTRO=void; accounts_can "wheel,audio")
 [ "${#_vg}" = 20 ] && printf '%s' "$_vg" | grep -q '[a-z]' && printf '%s' "$_vg" | grep -q '[A-Z]' && printf '%s' "$_vg" | grep -q '[0-9]' && printf '%s' "$_vg" | grep -q '[!#$%&*+=?@^_-]' \
-    && [ "$_vs" = none ] && [ "$st" = 2 ] && [ "$_ve" = 'no session bus here' ] && [ "$st2" = 2 ] && [ "$_sl" = 'sleep_lock.py LOCK-COMMAND...' ] \
+    && [ "$_vs" = none ] && [ "$st" = 2 ] && [ "$_ve" = 'no session bus here' ] && [ "$st2" = 2 ] && [ "$_sl" = 'sleep_lock.py LOCK OWED WAKE' ] \
     && [ "$_ac" = "$(printf 'administer the machine, printers, virtual machines\nits own files and the desktop\nadminister the machine, devices')" ] \
     && ok "vault.py: a made password is 20 characters of every kind; with no session bus the state is none and a step is refused in one line, exit 2; sleep_lock.py with no command says its usage, exit 2; accounts_can names what the groups let an account do, the admin group by family (A2)" || bad "vault.py" "$_vg | $_vs | $st $_ve | $st2 $_sl | $_ac"
 # the memory guard (v0.200): its notification's words, critical and one of its category; its check row; the names it
@@ -8472,7 +8618,15 @@ EOF
     # a script, named by its own name as an interpreter's script is; a copy of sleep is a uutils multicall on
     # Ubuntu 26.04, which knows no such name and exits at once; it sleeps in itself, so no child is left behind
     printf '#!/usr/bin/env python3\nimport time\ntime.sleep(600)\n' > "$H/spark-test-sleeper"; chmod +x "$H/spark-test-sleeper"
-    "$H/spark-test-sleeper" & _tsl=$!; sleep 0.5
+    # asked to end once it is the program it is named for, waited for up to 5 s: until its interpreter runs it, the
+    # process is still this shell's copy and then env, and the page knows no spark-test-sleeper. A fixed 0.5 s was
+    # too short once on the reference machine (2026-12-12: "spark-test-sleeper is not running", wait=none)
+    "$H/spark-test-sleeper" & _tsl=$!
+    _tsi=0; while [ "$_tsi" -lt 50 ]; do
+        _tsc=$(tr '\000' ' ' 2>/dev/null < "/proc/$_tsl/cmdline") || _tsc=''
+        case $_tsc in *python*spark-test-sleeper*) case $_tsc in *env\ *) ;; *) break ;; esac ;; esac
+        sleep 0.1; _tsi=$((_tsi + 1))
+    done
     (SPARK_SHELL_PROC=/proc; export SPARK_SHELL_PROC; mcp system "$(call 1 system_end '{"name":"spark-test-sleeper"}')")   # the real one: the section's bar fixture set a fake
     # its death is read from wait, not kill -0: until this shell reaps it, a child that ended is a zombie, and dash reaps
     # it only here; never a wait on one still running (600 seconds)
@@ -8546,6 +8700,13 @@ ans 9 | jq -e '.result.tools[] | select(.name == "layout_save") | .annotations.d
     && [ "$(ans 2 | jq -c '.result.structuredContent.undo')" = '{"name":"layout_delete","arguments":{"name":"webdev"}}' ] && [ -f "$HOME/.config/spark-shell/layouts/webdev" ] \
     && [ "$(ans 3 | jq -r '.result.content[0].text')" = 'webdev is a layout already: rename it, or delete it first' ] && [ "$(ans 3 | jq -r '.result.isError')" = true ] \
     && ok "provide layout_save: not destructive, so no yes; a new name is saved with its undo (layout delete); a name in use is refused, nothing written over (#96)" || bad "layout save" "$(cat "$H/mcp.out" "$H/mcp.err")"
+# a layouts folder that takes no write (a file stands where the folder should be, so root is stopped too): the step says it could not save, an error, and nothing is saved
+mv "$HOME/.config/spark-shell/layouts" "$H/layouts.kept"; : > "$HOME/.config/spark-shell/layouts"
+mcp layout "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(call 2 layout_save '{"name":"nowrite"}')"
+_lnw=$(ans 2 | jq -r '.result.content[0].text'); _lne=$(ans 2 | jq -r '.result.isError'); _lnf=$(cat "$HOME/.config/spark-shell/layouts")
+rm -f "$HOME/.config/spark-shell/layouts"; mv "$H/layouts.kept" "$HOME/.config/spark-shell/layouts"
+[ "$_lnw" = 'could not save nowrite' ] && [ "$_lne" = true ] && [ -z "$_lnf" ] && [ ! -e "$HOME/.config/spark-shell/layouts/nowrite" ] \
+    && ok "provide layout_save where the layouts folder takes no write: it says it could not save, an error, never saved, and no file" || bad "layout save, no write" "$_lnw | $_lne | $(cat "$H/mcp.out" "$H/mcp.err")"
 # several windows: the dialog left out, a terminal by the program inside it (a shell when none runs), each app by the
 # name a layout knows it; the apps and the processes read once for them all (#196)
 printf '#!/bin/sh\n[ "$*" = "-eo pid=,ppid=,comm=" ] || exit 1\nprintf "    1     0 init\\n 4242     1 foot\\n 4243  4242 /usr/bin/sleep\\n 4244  4242 sh\\n"\n' > "$H/ls/ps"; chmod +x "$H/ls/ps"   # the processes: a terminal (4242) with a program inside it
@@ -9638,7 +9799,9 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 10 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+# ten of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
+# notify-update (an update with the session running)
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 12 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'
@@ -9887,6 +10050,21 @@ if [ "$(uname -s)" != Darwin ]; then
     mkdir -p "$H/globdir"; : > "$H/globdir/Jx"; printf 'out\tuse J*\tout J*\n' > "$H/.local/state/spark-shell/panel/undo"
     out=$(cd "$H/globdir" && sh "$SH" panel undo all 2>&1 || :)
     [ "$out" = "$(printf '\342\234\227') J* is not in the list now" ] && ok "undo: a step's ARG with a glob is played as written, never as the files it matches" || bad "undo glob" "$out"
+    # every provider answers initialize before its section's slow work: with nmcli and the Wi-Fi and VPN observers taking
+    # 6 s each, initialize and a ping are answered in under 3 s, and none of them ran (the dialog gives initialize 5 s; a
+    # cold login made Wi-Fi's "it did not answer" on a page that was not its own)
+    _slow=$H/slowstart; mkdir -p "$_slow"; _pyreal=$(command -v python3); _nmreal=$(command -v nmcli || echo /nonexistent)
+    printf '#!/bin/sh\necho "nmcli $*" >> "%s/ran"; sleep 6; exec "%s" "$@"\n' "$_slow" "$_nmreal" > "$_slow/nmcli"
+    printf '#!/bin/sh\ncase "$*" in *wifi_session.py*|*vpn_session*) echo "python3 $*" >> "%s/ran"; sleep 6 ;; esac\nexec "%s" "$@"\n' "$_slow" "$_pyreal" > "$_slow/python3"
+    chmod +x "$_slow/nmcli" "$_slow/python3"; touch "$H/nm.on"; _late=''
+    for _sec in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$REPO/src/rows.sh"); do
+        rm -f "$_slow/ran"; _t0=$(date +%s%N)
+        ( PATH="$_slow:$PATH"; export PATH; mcp "$_sec" "$(rq 1 ping)" ) >/dev/null 2>&1 || :
+        _ms=$(( ($(date +%s%N) - _t0) / 1000000 ))
+        { [ "$_ms" -lt 3000 ] && [ ! -s "$_slow/ran" ] && [ "$(ans 1 | jq -r '.result | type')" = object ]; } || _late="$_late [$_sec ${_ms}ms $(tr '\n' ';' 2>/dev/null < "$_slow/ran" | cut -c1-160)]"
+    done
+    rm -f "$H/nm.on"; rm -rf "${_slow:?}"
+    [ -z "$_late" ] && ok "provide: every section answers initialize and a ping in under 3 s with nmcli and the Wi-Fi and VPN observers slowed to 6 s, none of them run first" || bad "initialize before the slow work" "$_late"
     unset SWAYSOCK
 fi
 fi
@@ -10045,10 +10223,13 @@ with tarfile.open(h + "/assets/rewrite.tar.bz2", "w:bz2") as t:
     ear_dir=$H/.local/share/spark-shell/ear; ear_bin=$H/.local/share/spark-shell/spark-ear
     voice_on() { SPARK_SHELL_DIALOG_URL="file://$H/assets" SPARK_SHELL_VOICE_RUNTIME_URL="file://$H/assets/runtime.tar.bz2" SPARK_SHELL_VOICE_MODEL_URL="file://$H/assets/model.tar.bz2" SPARK_SHELL_VOICE_PUNCT_URL="file://$H/assets/punct.tar.bz2" SPARK_SHELL_VOICE_REWRITE_URL="file://$H/assets/rewrite.tar.bz2" sh "$C/spark-shell" on "$@" 2>&1; }
     rm -rf "$ear_dir" "$ear_bin"
-    out=$(voice_on --dry-run || :)
-    printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear for v9.9 and its models (sherpa-onnx 2.0.1, English, 620 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked$' \
+    out=$(voice_on --dry-run || :); _vfd=$(printf '%s\n' "$out" | grep -c '^fetch ' || :)
+    printf '%s\n' "$out" | grep -q '^would  voice        fetch spark-ear for v9.9 and its models (sherpa-onnx 2.0.1, English, 645 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked$' \
         && [ ! -e "$ear_bin" ] && ok "on --dry-run: the voice says what it would fetch and fetches nothing (v0.144)" || bad "voice dry" "$(printf '%s\n' "$out" | grep voice)"
     out=$(voice_on --yes || :)
+    # each fetch says it starts, with its size where spark-shell pins one, so no step is silent for minutes; a dry run fetches nothing and says none
+    [ "$(printf '%s\n' "$out" | grep '^fetch  voice ' | tr '\n' '|')" = "fetch  voice        the ear|fetch  voice        the engine's library, 10 MB|fetch  voice        the model, 103 MB|fetch  voice        the punctuation model, 31 MB|fetch  voice        the rewriting model, 501 MB|" ] && [ "$_vfd" = 0 ] \
+        && ok "on: voice's five fetches each print a row as they start, four with their size; a dry run prints none" || bad "voice fetch rows" "$_vfd $(printf '%s\n' "$out" | grep '^fetch ')"
     printf '%s\n' "$out" | grep -q "^ok     voice        spark-ear and its models installed ($ear_dir), sha256 checked$" \
         && [ -x "$ear_bin" ] && [ "$(sum256 "$ear_bin")" = "$sha_ear" ] \
         && [ "$(cat "$ear_dir/lib/libsherpa-onnx-c-api.so")" = 'the engine' ] && [ -f "$ear_dir/lib/libonnxruntime.so" ] \
@@ -10175,13 +10356,15 @@ STUB
     out=$(bon --dry-run)
     [ "$out" = 'would  bar          fetch spark-bar for v9.10 and check its sha256' ] && [ ! -e "$bbin" ] && ok "on --dry-run: spark-bar it would fetch is said, nothing fetched (v0.147)" || bad "bar dry" "$out"
     out=$(bon --yes)
-    [ "$out" = "ok     bar          spark-bar installed for v9.10 ($bbin), sha256 checked" ] && [ -x "$bbin" ] && [ "$(sum256 "$bbin")" = "$sha_bar" ] \
+    [ "$out" = "fetch  bar          spark-bar for v9.10
+ok     bar          spark-bar installed for v9.10 ($bbin), sha256 checked" ] && [ -x "$bbin" ] && [ "$(sum256 "$bbin")" = "$sha_bar" ] \
         && grep -q "^exec_always $C/spark-shell bar start\$" "$bsway" && ! grep -q '^bar {$' "$bsway" \
         && ok "on: spark-bar fetched for the signed tag, its sha256 the tag's own tree pins, installed; sway's config starts it and holds no bar of sway's" || bad "bar install" "$out $(grep -n '^bar\|bar start' "$bsway")"
     out=$(bon --dry-run)
     [ "$out" = "ok     bar          $bbin, the sha256 v9.10 pins" ] && ok "on --dry-run: spark-bar in place is ok" || bad "bar ok" "$out"
     rm -f "$bbin"; printf 'x' >> "$H/assets/v9.10/spark-bar-x86_64-linux-gnu"; out=$(bon --yes)
-    [ "$out" = 'todo   bar          the spark-bar fetched for v9.10 is not the one the tree pins: not installed' ] && [ ! -e "$bbin" ] && grep -q '^bar {$' "$bsway" && ! grep -q 'bar start' "$bsway" \
+    [ "$out" = 'fetch  bar          spark-bar for v9.10
+todo   bar          the spark-bar fetched for v9.10 is not the one the tree pins: not installed' ] && [ ! -e "$bbin" ] && grep -q '^bar {$' "$bsway" && ! grep -q 'bar start' "$bsway" \
         && ok "on: a spark-bar fetched with another sha256 is refused, nothing installed, and sway's own bar is in the config again" || bad "bar tampered" "$out"
     cp "$H/stub-bar" "$H/assets/v9.10/spark-bar-x86_64-linux-gnu"
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/other.pub")" > "$C/allowed-signers"; out=$(bon --yes)
@@ -10207,18 +10390,32 @@ STUB
     out=$(gon --dry-run)
     case $out in 'would  guard        fetch spark-guard for v9.11 and check its sha256: when memory runs out it stops one of your programs, never the desktop'*) [ ! -e "$gbin" ] && ok "on --dry-run: the spark-guard it would fetch is said, with what it does, nothing fetched (v0.200)" || bad "guard dry" "$out" ;; *) bad "guard dry" "$out" ;; esac
     out=$(gon --yes)
-    [ "$out" = "ok     guard        spark-guard installed for v9.11 ($gbin), sha256 checked" ] && [ -x "$gbin" ] && [ "$(sum256 "$gbin")" = "$sha_guard" ] \
-        && ok "on: spark-guard fetched for the signed tag, its sha256 the tag's own tree pins, installed (v0.200)" || bad "guard install" "$out"
+    [ "$out" = "fetch  guard        spark-guard for v9.11
+ok     guard        spark-guard installed for v9.11 ($gbin), sha256 checked" ] && [ -x "$gbin" ] && [ "$(sum256 "$gbin")" = "$sha_guard" ] \
+        && ok "on: spark-guard fetched for the signed tag, said as the fetch starts, its sha256 the tag's own tree pins, installed (v0.200)" || bad "guard install" "$out"
     out=$(gon --dry-run); _go=$(sh "$C/spark-shell" off --dry-run 2>&1 | grep '^[a-z]* *guard  ' || :)
     [ "$out" = "ok     guard        $gbin, the sha256 v9.11 pins" ] && [ "$_go" = "would  guard        the memory guard ended and removed ($gbin)" ] \
         && ok "on --dry-run: spark-guard in place is ok; off --dry-run says it would end and remove it" || bad "guard ok" "$out / $_go"
     rm -f "$gbin"; printf 'x' >> "$H/assets/v9.11/spark-guard-x86_64-linux-gnu"; out=$(gon --yes)
-    [ "$out" = 'todo   guard        the spark-guard fetched for v9.11 is not the one the tree pins: not installed' ] && [ ! -e "$gbin" ] \
+    [ "$out" = 'fetch  guard        spark-guard for v9.11
+todo   guard        the spark-guard fetched for v9.11 is not the one the tree pins: not installed' ] && [ ! -e "$gbin" ] \
         && ok "on: a spark-guard fetched with another sha256 is refused, nothing installed" || bad "guard tampered" "$out"
     cp "$H/stub-guard" "$H/assets/v9.11/spark-guard-x86_64-linux-gnu"
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/other.pub")" > "$C/allowed-signers"; out=$(gon --yes)
     printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/key.pub")" > "$C/allowed-signers"
     [ "$out" = 'todo   guard        v9.11 is not signed by a key in allowed-signers: spark-guard not installed' ] && [ ! -e "$gbin" ] && ok "on: a tag no key in allowed-signers signed installs no spark-guard" || bad "guard unsigned" "$out"
+    # a build that cannot be put in place (its copy fails): said so, never said installed, nothing left beside it
+    mkdir -p "$H/nocp"; printf '#!/bin/sh\ncase "$*" in *.local/share/spark-shell/spark-*.new) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v cp)" > "$H/nocp/cp"; chmod +x "$H/nocp/cp"
+    cp "$H/assets/v9.9/spark-dialog-x86_64-linux-gnu" "$H/assets/v9.10/spark-bar-x86_64-linux-gnu" "$H/assets/v9.11/"; rm -f "$bin" "$bbin" "$gbin"
+    _gp=$PATH; PATH=$H/nocp:$PATH; out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on --yes 2>&1 | grep -E '^[a-z]+ +(dialog|bar|guard) ' || :); PATH=$_gp
+    [ "$out" = "fetch  dialog       spark-dialog for v9.11
+todo   dialog       could not write $bin -- spark-shell on again
+fetch  bar          spark-bar for v9.11
+todo   bar          could not write $bbin -- spark-shell on again
+fetch  guard        spark-guard for v9.11
+todo   guard        could not write $gbin -- spark-shell on again" ] && [ -z "$(find "$H/.local/share/spark-shell" -name 'spark-*.new')" ] && [ ! -e "$bin" ] && [ ! -e "$bbin" ] && [ ! -e "$gbin" ] \
+        && ok "on: a build whose copy fails is said, not said installed, and nothing is left beside it (the dialog, the bar, the guard)" || bad "build copy fails" "$out"
+    rm -rf "$H/nocp"
     printf 'DESKTOP=sway\nMEMORY_GUARD=no\n' > "$HOME/.config/spark-shell/config"; out=$(gon --dry-run); printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
     [ "$out" = 'skip   guard        MEMORY_GUARD=no' ] && [ ! -e "$gbin" ] && ok "on with the memory guard off: a skip, nothing fetched" || bad "guard off" "$out"
     rm -f "$H/.local/bin/uname"
@@ -10231,6 +10428,10 @@ fi
 if want 22b; then
 # A clone of this tree whose pins are a small file's (the tree's model is 310 MB), spark a stub, spark's
 # engines stand-ins that write their words and stay up, curl's health answer a file. No socket is made.
+# each file on desktop fetches has its bytes beside its sha256, the two moving together: the consent screen and the fetch's own row read the size from there
+grep -q '^NEON_SHA256=ab66d71be751495f679727332a3345597943bd4d7beebca03f5cde04bf994de7 ' "$REPO/src/font.sh" && grep -q '^NEON_SIZE=55607551 ' "$REPO/src/font.sh" \
+    && [ "$(grep -A1 '^VOICE_[A-Z]*_SHA256=' "$REPO/src/voice.sh" | grep -o '^VOICE_[A-Z]*_SIZE=[0-9]*' | tr '\n' ' ')" = 'VOICE_RUNTIME_SIZE=9710131 VOICE_MODEL_SIZE=102813625 VOICE_PUNCT_SIZE=30667839 VOICE_REWRITE_SIZE=501350460 ' ] \
+    && ok "sizes: the font's zip and voice's four files each have their bytes on the line after their sha256" || bad "pinned sizes" "$(grep -n '_SIZE=' "$REPO/src/font.sh" "$REPO/src/voice.sh")"
 grep -qx 'SEMANTIC_SHA256=2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135' "$SRC" && grep -qx 'SEMANTIC_SIZE=309855456   # bytes, 310 MB' "$SRC" \
     && grep -q '^SEMANTIC_URL=${SPARK_SHELL_SEMANTIC_URL:-https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/6ea3e3a309d12a4779cfda98b8c19800d2d5da71/embeddinggemma-2-Q8_0.gguf}' "$SRC" \
     && ok "semantic: the model pinned in the tree by its revision, its sha256 and its size" || bad "semantic pins" "$(grep -n '^SEMANTIC_' "$SRC")"
@@ -10270,10 +10471,10 @@ STUB
     out=$(sh "$S" check 2>&1 || :)
     printf '%s\n' "$out" | grep -qx 'FAIL   semantic     the model is missing -- spark-shell on' && ok "check: spark and its engine here, the model missing: a fail, on its remedy" || bad "check semantic missing" "$(printf '%s\n' "$out" | grep semantic)"
     out=$(printf 'n\n' | SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" SPARK_SHELL_TEST_TTY=1 sh "$S" on desktop 2>&1 || :)
-    printf '%s\n' "$out" | grep -q '^  search       EmbeddingGemma 2 from Hugging Face, 310 MB, sha256 checked, for' \
+    printf '%s\n' "$out" | grep -q '^  search       EmbeddingGemma 2 from Hugging Face, [0-9][0-9]* MB, sha256 checked, for' \
         && ok "warning: on desktop, with spark, names the model it fetches, its size and its check" || bad "semantic warning" "$out"
     out=$(SPARK_SHELL_SEMANTIC_URL="file://$H/model.gguf" sh "$S" on --dry-run 2>&1 || :)
-    printf '%s\n' "$out" | grep -qx "would  semantic     fetch EmbeddingGemma 2 (310 MB) for the dialog's search by meaning and check its sha256" && [ ! -e "$M" ] \
+    printf '%s\n' "$out" | grep -qx "would  semantic     fetch EmbeddingGemma 2 ([0-9][0-9]* MB) for the dialog's search by meaning and check its sha256" && [ ! -e "$M" ] \
         && ok "on --dry-run: the model would be fetched and checked, nothing fetched" || bad "semantic would" "$(printf '%s\n' "$out" | grep semantic)"
     # install: a file with another sha256 refused, the pinned one put in place
     out=$(SPARK_SHELL_SEMANTIC_URL="file://$H/other.gguf" sh "$S" on --yes 2>&1 || :)
@@ -10558,6 +10759,18 @@ else
         && printf '%s\n' "$out" | grep -q "^ok     login        the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$" \
         && ok "Void: off login after it: every file gone, the package's config.toml back" || bad "void off" "$out $(find "$H/root/etc/spark-shell" "$H/root/usr/local" 2>&1)"
     out=$(LC off login 2>&1); ! printf '%s\n' "$out" | grep -q '^\(ok\|todo\) *login' && ok "Void: off login twice: nothing left, nothing said" || bad "void off twice" "$out"
+    # off desktop with the login screen on: that screen exists only to start this desktop, so it goes with it, said in the run and its dry run
+    LC on login --yes >/dev/null 2>&1 || :
+    _odl=$(ls "$le" 2>&1); _odd=$(LC off desktop --dry-run 2>&1 || :); _odl2=$(ls "$le" 2>&1)
+    out=$(LC off desktop 2>&1 || :)
+    grep -qx 'LOGIN=no' "$HOME/.config/spark-shell/config" && grep -qx 'DESKTOP=none' "$HOME/.config/spark-shell/config" && printf '%s\n' "$out" | grep -q '^\(ok\|todo\) *login ' \
+        && { [ ! -e "$le" ] || [ "$(cat "$le/boot" 2>/dev/null)" = off ]; } && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] \
+        && printf '%s\n' "$_odd" | grep -q "^would  login        the console login on tty1 from the next boot, the login screen's files removed (sudo)\$" \
+        && printf '%s\n' "$_odd" | grep -q '^would  config       LOGIN=no ' && [ "$_odl" = "$_odl2" ] \
+        && ok "Void: off desktop with the login screen on takes the screen off too (LOGIN=no, the boot back to the console login), each a would row in its dry run" || bad "void off desktop login" "dry: $_odd | run: $out | $(ls "$le" 2>&1)"
+    sh "$H/boot.sh"; LC off login >/dev/null 2>&1 || :
+    [ -L "$H/root/etc/runit/runsvdir/default/agetty-tty1" ] && [ ! -e "$H/root/etc/runit/runsvdir/default/greetd" ] && [ ! -e "$le" ] \
+        && ok "Void: after off desktop the next boot has the console login on tty1, no login screen for a desktop that is off" || bad "void off desktop boot" "$(ls -la "$H/root/etc/runit/runsvdir/default" "$le" 2>&1)"
     # visudo refuses: nothing written
     sed 's|/usr/bin/reboot|BAD|' "$C/template/login/sudoers" > "$H/s" && cp "$H/s" "$C/template/login/sudoers"
     out=$(LC on login --yes 2>&1 || :)
@@ -12605,6 +12818,23 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     [ "$rc" -eq 0 ] && [ "$first" = "spark-shell update: v9.6, signed by spark-shell-release (was v9.1)" ] \
         && [ "$(printf '%s\n' "$out" | wc -l)" -gt 1 ] && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.6^{commit}')" ] \
         && ok "update with the seat on: the move, then on --yes from the new tree" || bad "update: seat on" "$rc $out"
+    # the way back, by the README's own lines: the tag's signature checked by this tree's allowed-signers, the release
+    # before checked out by its tag and on run from it. The settings stay, one a later release added among them, and
+    # update moves forward again. A tag no key in allowed-signers signed stops at the first line: nothing is checked out
+    _wv=$(sed -n '/^    git -c gpg\.format=ssh .* \\$/{N;s/ \\\n *\(verify-tag\) vX\.Y$/ \1/;s/^    //;p;}' "$REPO/README.md")
+    _wb=$(sed -n 's/^    \(git checkout -q --detach\) vX\.Y$/\1/p' "$REPO/README.md"); _wo=$(sed -n 's/^    \(\.\/spark-shell on\)$/\1/p' "$REPO/README.md" | tail -n 1)
+    _wc=$HOME/.config/spark-shell/config; mkdir -p "${_wc%/*}"; printf 'A_SETTING_OF_A_LATER_RELEASE=kept\n' >> "$_wc"; cp "$_wc" "$U/config.was"
+    # shellcheck disable=SC2086   # the README's words are command lines
+    _wn=''; for _wt in v9.2 v9.3; do ( cd "$U/c" && $_wv "$_wt" && $_wb "$_wt" ) >/dev/null 2>&1 && _wn="$_wn $_wt"; done   # v9.2 unsigned, v9.3 another key's
+    _wh=$(git -C "$U/c" rev-parse HEAD)
+    case $_wv in 'git -c gpg.format=ssh -c gpg.ssh.allowedSignersFile=allowed-signers verify-tag') true ;; *) false ;; esac && [ -z "$_wn" ] && [ "$_wh" = "$(git -C "$U/c" rev-parse 'v9.6^{commit}')" ] \
+        && ok "README: the way back checks the tag's signature first: a tag no key in allowed-signers signed, or another key's, stops there and nothing is checked out" || bad "README way back, unsigned" "$_wv | passed:$_wn | $_wh"
+    out=$(cd "$U/c" && $_wv v9.1 >/dev/null 2>&1 && $_wb v9.1 && $_wo --yes 2>&1) && rc=0 || rc=$?
+    _wf=$(sh "$C" update --dry-run 2>&1 | sed -n 1p)
+    [ -n "$_wb" ] && [ -n "$_wo" ] && [ "$rc" -eq 0 ] && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.1^{commit}')" ] && cmp -s "$_wc" "$U/config.was" \
+        && case $_wf in 'spark-shell update: would move v9.1 -> v9.6, signed by spark-shell-release'*) true ;; *) false ;; esac \
+        && ok "README: the way back to the release before: its tag's signature good, the tag checked out, on run from it, the settings as they were, and update moves forward again" || bad "README way back" "rc=$rc $_wb | $_wo | $out | $_wf | $(diff "$_wc" "$U/config.was" 2>&1 | head -3)"
+    out=$(sh "$C" update 2>&1) || :   # forward again, where the tests below start from
     # a tag is up before its release: a seat stays where it is until the build can be fetched (the owner's box, v0.124.2)
     mkdir -p "$U/bin" "$U/rel"
     printf '#!/bin/sh\ncase "$1" in -m) echo x86_64 ;; *) exec "%s" "$@" ;; esac\n' "$(command -v uname)" > "$U/bin/uname"; chmod +x "$U/bin/uname"
@@ -13207,7 +13437,7 @@ else
     notify_state '[]' '[]'; rm -f "$HOME/bus.asked" "$(nfile look)"
     nb_bus sh "$SH" theme nord >/dev/null 2>&1 || :; _l1=$(cat "$(nfile look)" 2>/dev/null || :); _a1=$(grep -c 'SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)
     nb_bus sh "$SH" theme nord >/dev/null 2>&1 || :; _a2=$(grep -c 'SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)
-    rm -f "$HOME/bus.asked"; nb_bus sh "$SH" theme solarized-light >/dev/null 2>&1 || :; _nl=$(cat "$(nfile look)" 2>/dev/null || :); _a3=$(grep -c 'SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)
+    rm -f "$HOME/bus.asked"; nb_bus sh "$SH" theme solarized-light >/dev/null 2>&1 || :; _nl=$(cat "$(nfile look)" 2>/dev/null || :); _a3=$(grep -c -- '--dest=ai.forgewright.SparkShell.Notifications .*SparkShell.Notifications.Reload$' "$HOME/bus.asked" 2>/dev/null || :)   # the own steps to their own name
     nlk() { printf '%s\n' "$_nl" | sed -n "s/^$1=//p"; }
     _fg=$(sed -n 's/^foreground=//p' "$HOME/.config/foot/foot.ini" | head -1); _r1=$(sed -n 's/^regular1=//p' "$HOME/.config/foot/foot.ini" | head -1); _m20=$(sed -n 's/^20=//p' "$HOME/.config/foot/foot.ini")
     sh "$SH" theme none >/dev/null 2>&1 || :
@@ -13311,6 +13541,48 @@ else
     rm -f "$HOME/bus.asked"; SWAYSOCK=$H/sock sh "$SH" desktop notifications dismiss >/dev/null 2>&1 || :; _a1=$(grep -c 'Notifications' "$HOME/bus.asked" || :); _a2=$(paste -sd'|' - < "$HOME/bus.asked" | sed 's/[^|]*Notifications\.//g'); _n3=$(nb); _nf3=$(nf)
     [ "$_n1" = "dnd=$_dnd count=$_note 2" ] && [ "$_a1" = 1 ] && [ "$_a2" = 'Dismiss array:uint32:9' ] && [ "$_n3" = "dnd=$_dnd count=$_note 1" ] && [ "$(jq -c '[.shown, [.history[] | .id]]' "$(cat "$HOME/bus.state")")" = '[[],[9,12]]' ] \
         && ok "bar: the notifications nobody looked at, the flag and how many beside do not disturb; dismiss sends the one on the screen away as a person's own hand does, by its id, so it is looked at: the one that left before stays counted (#71)" || bad "bar count" "$_n1 | $_a1 $_a2 | $_n3 | $(cat "$(cat "$HOME/bus.state")")"
+    # a server started before the update that gave the own steps their own name (v0.219.2) holds the standard name alone
+    # until the next login: the step goes there; a server that refuses it under the own name is never asked again under
+    # the standard one, and nothing changes
+    notify_state '[[9, "firefox", "Download complete"]]' '[]'; : > "$HOME/bus.old"; printf '%s\n' "$NSTAND" > "$HOME/bus.owner"; rm -f "$HOME/bus.asked"
+    SWAYSOCK=$H/sock nb_bus sh "$SH" desktop notifications dismiss >/dev/null 2>&1 || :; rm -f "$HOME/bus.old"
+    _o1=$(grep 'Dismiss' "$HOME/bus.asked" | sed 's/.*--dest=\([^ ]*\) .*/\1/' | paste -sd'|' -); _o2=$(jq -c '.shown' "$(cat "$HOME/bus.state")")
+    notify_state '[[9, "firefox", "Download complete"]]' '[]'; printf '%s\n' "$NSTAND" > "$HOME/bus.owner"; : > "$HOME/bus.refuse"; rm -f "$HOME/bus.asked"
+    _o3=0; _o6=$(SWAYSOCK=$H/sock nb_bus sh "$SH" desktop notifications dismiss 2>&1) || _o3=$?; rm -f "$HOME/bus.refuse"
+    _o4=$(grep -c 'Dismiss' "$HOME/bus.asked"); _o5=$(jq -c '[.shown[].id]' "$(cat "$HOME/bus.state")")
+    # the standard name held by another program while ours says it runs: words, never a call to that program
+    sleep 300 & _ost=$!; printf '%s\n' "$_ost" > "$HOME/bus.owner"; : > "$HOME/bus.old"; rm -f "$HOME/bus.asked"
+    _o7=0; _o8=$(SWAYSOCK=$H/sock nb_bus sh "$SH" desktop notifications dismiss 2>&1) || _o7=$?
+    kill "$_ost" 2>/dev/null || :; rm -f "$HOME/bus.old" "$HOME/bus.owner"; _o9=$(grep -c -- '--dest=org.freedesktop.Notifications .*Dismiss' "$HOME/bus.asked" || :)
+    [ "$_o1" = 'ai.forgewright.SparkShell.Notifications|org.freedesktop.Notifications' ] && [ "$_o2" = '[]' ] \
+        && [ "$_o3" = 1 ] && [ "$_o4" = 1 ] && [ "$_o5" = '[9]' ] && [ "$_o6" = 'the notifications server did not answer: nothing changed' ] \
+        && [ "$_o7" = 1 ] && [ "$_o9" = 0 ] && [ "$_o8" = 'the notifications server did not answer: nothing changed' ] \
+        && ok "notifications: a server of ours older than the own steps' name gets them under the standard name until it restarts; a refusal under the own name is never sent again under the standard one, and says nothing changed; another program's name gets words, no call" || bad "notifications old server" "$_o1 | $_o2 | rc=$_o3 asked=$_o4 $_o5 $_o6 | rc=$_o7 $_o9 $_o8"
+    # an update's restart (on desktop's notify row): a server older than the code installed is asked EndIfIdle; yes, and
+    # the new one starts at once; no, a card is up, and the row says how many; a server from before it could be asked
+    # (no code in its file) is never ended; a new one that does not come up is said
+    _nrd=$H/renew; rm -rf "$_nrd"; mkdir -p "$_nrd"
+    nrenew() {   # nrenew CODE ANSWER STARTS -> the rows, then what was asked and started
+        printf '{"pid":1,"born":"x","last":4,"shown":[{"id":3},{"id":4}],"history":[]%s}\n' "${1:+,\"code\":\"$1\"}" > "$_nrd/state"
+        printf '%s' "$2" > "$_nrd/answer"; rm -f "$_nrd/log"; [ "$3" = up ] && : > "$_nrd/up" || rm -f "$_nrd/up"
+        ( REPO=$REPO; . "$REPO/src/core.sh"; . "$REPO/src/notifications.sh"
+          tl() { _f=$1; shift; printf "$_f" "$@"; }; tln() { if [ "$1" = 1 ]; then printf "$2" "$1"; else printf "$3" "$1"; fi; }
+          notify_file() { printf '%s' "$_nrd/$1"; }
+          notify_call() { echo "asked $1" >> "$_nrd/log"; cat "$_nrd/answer"; [ -s "$_nrd/answer" ]; }
+          wm_exec() { echo "started $1" >> "$_nrd/log"; }; notify_wait() { [ -e "$_nrd/up" ]; }
+          notify_renew ) 2>&1
+        sed 's#'"$REPO"'#R#' "$_nrd/log" 2>/dev/null | paste -sd'|' -
+    }
+    _cur=$(sha256sum "$REPO/lib/notifications.py" | cut -d ' ' -f1)
+    _r1=$(nrenew '' '' up | paste -sd'#' -); _r2=$(nrenew old 'boolean true' up | paste -sd'#' -); _r3=$(nrenew old 'boolean false' up | paste -sd'#' -)
+    _r4=$(nrenew old 'boolean true' down | paste -sd'#' -); _r5=$(nrenew "$_cur" 'boolean true' up | paste -sd'#' -)
+    [ "$_r1" = 'ok     notify       notifications: the server from before this update keeps running until your next login#' ] \
+        && [ "$_r2" = 'ok     notify       notifications: the server restarted with this update#asked ai.forgewright.SparkShell.Notifications.EndIfIdle|started R/spark-shell desktop notifications start' ] \
+        && [ "$_r3" = 'ok     notify       notifications restart at your next login: 2 notices are showing#asked ai.forgewright.SparkShell.Notifications.EndIfIdle' ] \
+        && [ "$_r4" = 'todo   notify       notifications: the new server did not start; the next notification or your next login starts it#asked ai.forgewright.SparkShell.Notifications.EndIfIdle|started R/spark-shell desktop notifications start' ] \
+        && [ "$_r5" = '' ] \
+        && ok "notifications at an update: an older server is asked EndIfIdle and the new one starts at once, or with cards up the row says how many; one from before it could be asked is left to the login, and asked nothing; a start that fails is said; the same code is left alone" \
+        || bad "notifications renew" "1[$_r1] 2[$_r2] 3[$_r3] 4[$_r4] 5[$_r5]"
     notify_state '[[14, "chat", "Ping"]]' '[[12, "firefox", "Saved"]]'; _n4=$(nb)
     cp "$HOME/.config/spark-shell/config" "$H/config.keep"; printf 'BAR_GLYPHS=words\n' >> "$HOME/.config/spark-shell/config"; _n5=$(nb); _nf5=$(nf); cp "$H/config.keep" "$HOME/.config/spark-shell/config"
     # the block's click on the bar looks at every one: an id of 0 says so
@@ -13399,6 +13671,33 @@ else
     SPARK_SHELL_NO_CHIME=1 WAYLAND_DISPLAY=wayland-1 sh "$SH" bar due >/dev/null 2>&1 || :; SPARK_SHELL_NO_CHIME=1 WAYLAND_DISPLAY=wayland-1 sh "$SH" bar due >/dev/null 2>&1 || :
     for _i in $(seq 1 30); do [ -s "$nlog" ] && break; sleep .1; done; sleep 0.3
     [ "$(cat "$nlog" 2>/dev/null)" = '-a|spark-shell|-c|x-spark-shell.reminder|-A|default=open Reminders|--|call the vet|due now|' ] && ok "a reminder due: one notification, spark-shell's, with its kind and what a click on it does, in words (#71)" || bad "reminder notification" "$(cat "$nlog" 2>&1)"
+    # one of yours seen more than a day late stays in the list, with its day, until it is marked done. From before the late
+    # rule began on this machine it is silent; one that came due after that rings once and says when it was due. An event
+    # another calendar wrote that long ago stays out, as before
+    rem_ics() { printf 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:%s\r\nDTSTART:%s\r\nSUMMARY:%s\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' "$2" "$3" "$4" > "$HOME/calendar/$1.ics"; }   # rem_ics FILE UID DTSTART SUMMARY
+    rem_pass() { SPARK_SHELL_NO_CHIME=1 WAYLAND_DISPLAY=wayland-1 sh "$SH" bar due >/dev/null 2>&1 || :; }   # the bar's look at what is due
+    _rsince=$HOME/.local/state/spark-shell/reminders.since
+    # rem_col TITLE -> the time column of that reminder's row, as the dialog is given it; nothing when it has no row
+    rem_col() { printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://reminders/rows"}}' \
+        | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide reminders 2>/dev/null | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -r --arg t "$1" '[.rows[] | select(.text | startswith($t))][0].columns[0] // ""'; }
+    rem_ics old spark-shell-test-old@box "$(ago 4320)" 'renew the passport'; rem_ics theirs khal-long-past "$(ago 4320)" 'a meeting long past'
+    date +%Y%m%d%H%M > "$_rsince"; rm -f "$nlog"; rem_pass; rem_pass; sleep 0.6
+    _rl=$(NL reminders --list); _rlc=$(rem_col 'renew the passport')
+    printf '%s\n' "$_rl" | grep -q 'renew the passport' && printf '%s\n' "$_rlc" | grep -Eq '^[A-Za-z]{3} +[0-9]{1,2}( [A-Za-z]{3})? [0-9]{2}:[0-9]{2}' && ! printf '%s\n' "$_rl" | grep -q 'a meeting long past' && [ -z "$(rem_col 'a meeting long past')" ] && [ ! -s "$nlog" ] \
+        && ok "a reminder of yours three days late, from before the late rule began here: in the list with its day, and silent; another calendar's event that old stays out" || bad "reminder late, before the rule" "$_rlc | $_rl | $(cat "$nlog" 2>&1)"
+    printf '%s' "$(ago 7200)" | tr -d T | cut -c1-12 > "$_rsince"; rem_ics late spark-shell-test-late@box "$(ago 2880)" 'pay the rent'
+    rm -f "$nlog"; rem_pass; rem_pass
+    for _i in $(seq 1 30); do [ -s "$nlog" ] && break; sleep .1; done; sleep 0.3
+    [ "$(grep -c . "$nlog" 2>/dev/null)" = 1 ] && grep -Eq '^-a\|spark-shell\|-c\|x-spark-shell.reminder\|-A\|default=open Reminders\|--\|pay the rent\|was due [A-Za-z]{3} +[0-9]{1,2}( [A-Za-z]{3})? [0-9]{2}:[0-9]{2}\|$' "$nlog" \
+        && ok "a reminder of yours that came due after the late rule began, seen two days late: it rings once and says when it was due" || bad "reminder late, after the rule" "$(cat "$nlog" 2>&1)"
+    NL reminders 'done' pay the rent >/dev/null 2>&1 || :
+    NL reminders --list | grep -q 'pay the rent' && bad "reminder late, done" "$(NL reminders --list)" || ok "a late reminder marked done leaves the list"
+    # the list's cache holds local times: an event with a time in UTC is listed by the zone the list is read in, the same day
+    _rz=$( (TZ=UTC0 date -d '+1 day' +%Y%m%d 2>/dev/null || TZ=UTC0 date -v+1d +%Y%m%d) )T120000Z; rem_ics zone khal-zone "$_rz" 'the zone check'
+    _rz1=$( (TZ=UTC0; export TZ; rem_col 'the zone check') ); _rz2=$( (TZ='<+03>-3'; export TZ; rem_col 'the zone check') )
+    case $_rz1 in *12:00*) true ;; *) false ;; esac && case $_rz2 in *15:00*) true ;; *) false ;; esac \
+        && ok "reminders in another zone, the same day: an event with a UTC time is listed at the new zone's time, not the cached one's" || bad "reminder zone" "$_rz1 | $_rz2"
+    rm -f "$HOME/calendar/old.ics" "$HOME/calendar/theirs.ics" "$HOME/calendar/late.ics" "$HOME/calendar/zone.ics" "$_rsince"; rm -rf "$HOME/calendar/done"
     # a click on it: notify-send says the action, and home opens at the reminders
     rm -f "$HOME/.local/state/spark-shell/reminders.fired" "$nlog" "$HOME/home.asked"; touch "$HOME/notify.click"
     printf '#!/bin/sh\ncase "$2" in open) printf "%%s\\n" "$4" >> "$HOME/home.asked"; exit 0 ;; esac\nexec %s "$@"\n' "$fixture_python" > "$H/.local/bin/python3"; chmod +x "$H/.local/bin/python3"
@@ -13613,6 +13912,47 @@ EOF
     [ "$(ans 1 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"restarting"}' ] && grep -qx 'systemctl reboot' "$HOME/power.log" \
         && [ "$(ans 2 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"back from suspend"}' ] && grep -qx 'swaylock' "$HOME/power.log" && grep -qx 'systemctl suspend' "$HOME/power.log" && ! grep -qs 'power suspend' "$HOME/swaymsg.log" \
         && ok "power restart: logind restarts it; power suspend: the screen locks, logind suspends, and the receipt comes on waking (the dialog design notes, v0.127)" || bad "power calls" "$(cat "$H/mcp.out") $(cat "$HOME/power.log" "$HOME/swaymsg.log" 2>&1)"
+    # shut down and log out, run: logind powers the machine off, the compositor is told to exit
+    rm -f "$HOME/power.log" "$HOME/swaymsg.log"
+    pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
+$(mcp_wire)
+$(call 1 power_shutdown)
+$(call 2 power_logout)
+EOF
+    [ "$(ans 1 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"shutting down"}' ] && grep -qx 'systemctl poweroff' "$HOME/power.log" \
+        && [ "$(ans 2 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"logging out"}' ] && grep -qx 'exit' "$HOME/swaymsg.log" \
+        && ok "power shut down: logind powers it off; power log out: the compositor is told to exit" || bad "power shutdown, logout" "$(cat "$H/mcp.out") $(cat "$HOME/power.log" "$HOME/swaymsg.log" 2>&1)"
+    # what will not happen is said, each in its own words: logind refusing (another login is open), a compositor that
+    # does not exit, a suspend that does not start, and a machine that cannot suspend at all (its row is gone, so the step is refused)
+    cp "$H/.local/bin/systemctl" "$H/systemctl.kept"; cp "$H/.local/bin/swaymsg" "$H/swaymsg.kept"
+    printf '#!/bin/sh\necho "systemctl $*" >> "$HOME/power.log"\necho "Operation inhibited by another session." >&2\nexit 1\n' > "$H/.local/bin/systemctl"
+    printf '#!/bin/sh\ncase "$*" in "-t get_version") echo "{\\"human_readable\\":\\"stub\\"}" ;; "-t get_tree") echo "{}" ;; exit) exit 1 ;; *) echo "$*" >> "$HOME/swaymsg.log" ;; esac\n' > "$H/.local/bin/swaymsg"
+    rm -f "$HOME/power.log" "$HOME/swaymsg.log"
+    pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
+$(mcp_wire)
+$(call 1 power_shutdown)
+$(call 2 power_restart)
+$(call 3 power_logout)
+$(call 4 power_suspend)
+EOF
+    cp "$H/systemctl.kept" "$H/.local/bin/systemctl"; cp "$H/swaymsg.kept" "$H/.local/bin/swaymsg"
+    echo 'disk' > "$S/power/state"
+    pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp2.out" 2>/dev/null <<EOF
+$(mcp_wire)
+$(call 5 power_suspend)
+EOF
+    echo 'freeze mem disk' > "$S/power/state"
+    _pn5=$(grep '"id":5' "$H/mcp2.out" | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")' 2>/dev/null || :)
+    [ "$(ans 1 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not: Operation inhibited by another session.|true' ] \
+        && [ "$(ans 2 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not: Operation inhibited by another session.|true' ] \
+        && [ "$(ans 3 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'logging out
+sway did not exit|true' ] \
+        && [ "$(ans 4 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'suspending
+the machine did not suspend|true' ] \
+        && [ "$_pn5" = 'suspend is not in the list now|true' ] \
+        && ok "power, refused: what logind will not do is said in its own words, a compositor that does not exit and a suspend that does not start are said, and a machine that cannot suspend has no suspend step to take; each an error" \
+        || bad "power refusals" "$(cat "$H/mcp.out") | $_pn5"
+    rm -f "$H/systemctl.kept" "$H/swaymsg.kept" "$H/mcp2.out"
     rm -rf "$H/root/run/systemd" "$HOME/power.log"; mkdir -p "$H/root/etc/runit" "$H/root/usr/bin"
     printf '#!/bin/sh\n' > "$H/root/usr/bin/zzz"; printf '#!/bin/sh\n' > "$H/root/usr/bin/reboot"; chmod +x "$H/root/usr/bin/zzz" "$H/root/usr/bin/reboot"
     printf '#!/bin/sh\necho "visudo $*" >> "$HOME/root.log"\n[ ! -e "$HOME/visudo.no" ]\n' > "$H/.local/bin/visudo"; chmod +x "$H/.local/bin/visudo"
@@ -13626,7 +13966,7 @@ EOF
     printf '%s\n' "$out0" | grep -qx 'todo   power        the sudoers file could not be written: Read-only file system -- spark-shell on desktop again' && [ ! -e "$sud" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sudoers" ] \
         && ! printf '%s\n' "$out0" | grep -q 'stopped there' && ! printf '%s\n' "$out0" | grep -q '^ok     power ' \
         && ok "runit: a sudoers file that cannot be written is a todo row with the reason, not said to be in place, nothing recorded; on goes on" || bad "power unwritable" "rc=$rc $(printf '%s' "$out0" | tr '\n' '|')"
-    hook=$H/root/etc/zzz.d/suspend/spark-shell-lock-$(id -un); mkdir -p "$H/root/etc/zzz.d/suspend"
+    hook=$H/root/etc/zzz.d/suspend/spark-shell-lock-$(id -un); wake_hook=$H/root/etc/zzz.d/resume/spark-shell-lock-$(id -un); mkdir -p "$H/root/etc/zzz.d/suspend" "$H/root/etc/zzz.d/resume"
     nowrite "$H/.local/bin" "$hook"; out0=$(sh "$SH" on desktop --yes 2>&1 || :); nowrite "$H/.local/bin"
     printf '%s\n' "$out0" | grep -qx 'todo   lock         the sleep hook could not be written: Read-only file system -- spark-shell on desktop again' && [ ! -e "$hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] \
         && ok "runit: a sleep hook that cannot be written is a todo row with the reason, nothing recorded" || bad "sleep hook unwritable" "$(printf '%s' "$out0" | grep -i lock)"
@@ -13635,10 +13975,24 @@ EOF
     printf '%s\n' "$out" | grep -q '^ok     lock         the desktop locks before a lid or a sleep key suspends (/etc/zzz.d/suspend/spark-shell-lock-'"$(id -un)"')$' && [ -x "$hook" ] && sh -n "$hook" && ! grep -q '@[A-Z]*@' "$hook" \
         && grep -qxF "timeout 10 su -s /bin/sh -c 'exec \"\$0\" desktop power lock-first' $(id -un) $REPO/spark-shell </dev/null >/dev/null 2>&1 9<&-   # 9: zzz's lock, never the desktop lock's to keep" "$hook" \
         && ok "runit: on desktop writes zzz's own hook: the desktop is locked as its user before a suspend, ten seconds at most" || bad "sleep hook" "$(printf '%s' "$out" | grep -i lock) $(cat "$hook" 2>&1)"
+    [ -x "$wake_hook" ] && sh -n "$wake_hook" && ! grep -q '@[A-Z]*@' "$wake_hook" && [ "$(grep -cv '^#' "$wake_hook")" = 2 ] \
+        && grep -qxF "timeout 15 su -s /bin/sh -c 'exec \"\$0\" desktop power lock-wake' $(id -un) $REPO/spark-shell </dev/null >/dev/null 2>&1 9<&-   # 9: zzz's lock, never the desktop's to keep" "$wake_hook" \
+        && ok "runit: on desktop writes zzz's hook for waking beside it: one fixed command as the desktop's user, fifteen seconds at most, nothing read" || bad "wake hook" "$(cat "$wake_hook" 2>&1)"
+    echo '# changed' >> "$wake_hook"; _wkc=$(sh "$SH" check 2>&1 | grep '^[a-zA-Z]* *power ' || :); sh "$SH" on desktop --yes >/dev/null 2>&1 || :
+    [ "$_wkc" = 'warn   power        the hooks that lock around a suspend are not as spark-shell writes them -- spark-shell on desktop' ] && ! grep -q '# changed' "$wake_hook" \
+        && ok "check: a hook that is not as spark-shell writes it is a warning with its remedy, and on desktop writes it again" || bad "wake hook check" "$_wkc | $(tail -2 "$wake_hook" 2>&1)"
     printf '%s\n' "$out" | grep -q '^ok     power        you suspend, restart and shut down from the dialog (/etc/sudoers.d/spark-shell-power)$' && printf '%s\n' "$out1" | grep -q '^ok     storage      you mount and eject drives (/etc/polkit-1/rules.d/50-spark-shell-storage.rules)$' \
         && grep -qxF "$me ALL=(root) NOPASSWD: /usr/bin/zzz \"\", /usr/bin/reboot \"\", /usr/bin/poweroff \"\"" "$sud" && [ "$(ls -l "$sud" | cut -c1-10)" = '-r--r-----' ] \
         && grep -qF "subject.user == \"$me\"" "$pol" && grep -qF '"org.freedesktop.udisks2.filesystem-mount"' "$pol" && ! grep -q 'filesystem-mount-system\|encrypted-unlock' "$pol" \
         && ok "runit: on desktop writes the sudo rule (zzz, reboot, poweroff, no argument, 0440, checked by visudo) and the polkit rule for your drives alone (#72, #73)" || bad "runit rules" "$out $(cat "$sud" "$pol" 2>&1)"
+    # the accounts helper and its sudo rule, the widest rule on desktop writes: the administrators' group, that one command, a password asked for each change
+    _ah=$H/root/usr/local/lib/spark-shell/accounts; _as=$H/root/etc/sudoers.d/spark-shell-accounts; _ar=$HOME/.local/state/spark-shell/accounts.root
+    sh "$SH" on desktop --yes -v 2>&1 | grep -q '^ok     accounts     administrators change accounts from the dialog (/usr/local/lib/spark-shell/accounts)$' \
+        && [ "$(ls -l "$_ah" | cut -c1-10)" = '-rwxr-xr-x' ] && [ "$(ls -l "$_as" | cut -c1-10)" = '-r--r-----' ] && [ -s "$_ar" ] \
+        && grep -qE '^%[a-z]+ ALL=\(root\) /usr/local/lib/spark-shell/accounts$' "$_as" && [ "$(grep -c '^%' "$_as")" = 1 ] \
+        && grep -qxF 'Defaults!/usr/local/lib/spark-shell/accounts timestamp_timeout=0, passwd_tries=1' "$_as" && ! grep -q 'NOPASSWD' "$_as" && ! grep -q '@[A-Z_]*@' "$_as" "$_ah" \
+        && ok "on desktop writes the accounts helper (0755) and its sudo rule, by its record: one group, that one command, a password for each change and never NOPASSWD, 0440" \
+        || bad "accounts rule" "$(ls -l "$_ah" "$_as" "$_ar" 2>&1) $(cat "$_as" 2>&1)"
     _vs=$(grep -c . "$HOME/root.log"); out=$(sh "$SH" on desktop --yes -v 2>&1 || :)
     [ "$(grep -c . "$HOME/root.log")" = "$_vs" ] && printf '%s\n' "$out" | grep -q '^ok     power ' && ok "runit: on again finds both rules as written and writes neither" || bad "runit rules again" "$out"
     # the drives' rule follows logind: elogind's seats make polkit see the local, active session; with none it sees no session
@@ -13666,20 +14020,54 @@ EOF
         rm -f "$H/lfproc/4444/environ"; printf '#!/bin/sh\nexit 0\n' > "$H/lf/sleep"; chmod +x "$H/lf/sleep"; _l1=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l1=$?
         printf '#!/bin/sh\nexit 1\n' > "$H/lf/pgrep"; rm -f "$HOME/lf.log"; _l2=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l2=$?
         [ "$_l1" = 1 ] && [ "$_l2" = 0 ] && [ ! -e "$HOME/lf.log" ] && ok "desktop power lock-first: a desktop that does not lock is a failure, no desktop is none" || bad "power lock-first no" "$_l1 $_l2 $(cat "$HOME/lf.log" 2>&1)"
+        # a sleep that comes with no lock up: the lock is owed. Recorded, said in the log, the screens off; on waking the lock
+        # comes first and the screens come on only after it; a lock that fails on waking too gets its ten seconds, then
+        # the screens come on and a notification that stays says the session is open
+        lfs=$H/lfrun/sway-ipc.$(id -u).4242.sock; lfo=$H/lfrun/spark-shell-lock.owed; lfl=$HOME/.local/state/spark-shell/lock.log
+        printf '#!/bin/sh\ncase "$*" in *"-x sway") echo 4242 ;; *swaylock*) [ ! -e "%s/lfproc/4444/environ" ] || echo 4444 ;; *) exit 1 ;; esac\n' "$H" > "$H/lf/pgrep"
+        lfr() { env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" "$@"; }   # a hook's su: no session of its own
+        rm -f "$HOME/lf.log" "$lfo" "$lfl"; _lo=0; lfr sh "$SH" desktop power lock-first >/dev/null 2>&1 || _lo=$?
+        [ "$_lo" = 1 ] && [ -e "$lfo" ] && [ "$(tail -n 1 "$HOME/lf.log")" = "$lfs -- output * power off" ] && grep -q 'the desktop was not locked when the machine went to sleep: it locks first on waking$' "$lfl" \
+            && ok "desktop power lock-first with a lock that does not come up: the machine sleeps with the lock owed: recorded, said in the lock's log, the screens off" || bad "lock owed" "$_lo $(cat "$HOME/lf.log" "$lfl" 2>&1) $(ls "$H/lfrun")"
+        rm -f "$HOME/lf.log"; lfr sh "$SH" desktop power lock-wake >/dev/null 2>&1 || :
+        [ "$(cat "$HOME/lf.log")" = "$lfs -- exec $REPO/spark-shell desktop power lock-wake" ] && ok "desktop power lock-wake from the resume hook: the session is told to do it itself" || bad "lock wake from a hook" "$(cat "$HOME/lf.log" 2>&1)"
+        # inside the session: a lock that comes up (the stand-in lock appears as a process of this session)
+        printf '#!/bin/sh\necho swaylock >> "$HOME/lf.log"\nprintf "SWAYSOCK=%%s\\0WAYLAND_DISPLAY=wayland-1\\0XDG_RUNTIME_DIR=%%s\\0" "%s" "%s/lfrun" > "%s/lfproc/4444/environ"\n' "$lfs" "$H" "$H" > "$H/lf/swaylock"
+        printf '#!/bin/sh\nprintf "%%s\\n" "$(printf "%%s|" "$@")" >> "$HOME/lf.notify"\n' > "$H/lf/notify-send"; chmod +x "$H/lf/swaylock" "$H/lf/notify-send"
+        lfw() { SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" WAYLAND_DISPLAY=wayland-1 SWAYSOCK=$lfs PATH="$H/lf:$PATH" sh "$SH" desktop power lock-wake; }   # the session's own
+        rm -f "$HOME/lf.log" "$HOME/lf.notify"; _lw=0; lfw >/dev/null 2>&1 || _lw=$?
+        [ "$_lw" = 0 ] && [ ! -e "$lfo" ] && [ "$(sed -n 1p "$HOME/lf.log")" = "$lfs -- output * power off" ] && [ "$(tail -n 1 "$HOME/lf.log")" = "$lfs -- output * power on" ] \
+            && [ "$(grep -n -x swaylock "$HOME/lf.log" | head -1 | cut -d: -f1)" -lt "$(grep -n 'power on$' "$HOME/lf.log" | cut -d: -f1)" ] && [ ! -e "$HOME/lf.notify" ] && grep -q 'locked on waking$' "$lfl" \
+            && ok "desktop power lock-wake with no lock up: the screens stay off, the lock comes first, the screens come on only once the session is locked; the record goes" || bad "lock on wake" "$_lw $(cat "$HOME/lf.log" "$lfl" 2>&1)"
+        rm -f "$HOME/lf.log"; _lw=0; lfw >/dev/null 2>&1 || _lw=$?
+        [ "$_lw" = 0 ] && [ ! -e "$HOME/lf.log" ] && ok "desktop power lock-wake with a lock up and nothing owed: nothing is touched" || bad "lock on wake, locked" "$_lw $(cat "$HOME/lf.log" 2>&1)"
+        # a lock that does not come up on waking either, with no record of the sleep: tried for its ten seconds
+        rm -f "$H/lfproc/4444/environ" "$HOME/lf.log" "$HOME/lf.notify" "$lfo"; printf '#!/bin/sh\necho swaylock >> "$HOME/lf.log"\nexit 1\n' > "$H/lf/swaylock"
+        _lt=$(date +%s); _lw=0; lfw >/dev/null 2>&1 || _lw=$?; _lt=$(( $(date +%s) - _lt ))
+        [ "$_lw" = 1 ] && [ "$_lt" -ge 9 ] && [ "$_lt" -le 40 ] && [ "$(sed -n 1p "$HOME/lf.log")" = "$lfs -- output * power off" ] && [ "$(tail -n 1 "$HOME/lf.log")" = "$lfs -- output * power on" ] \
+            && [ "$(grep -c -x swaylock "$HOME/lf.log")" -ge 2 ] && grep -q 'the lock did not come up on waking: the session is open$' "$lfl" \
+            && [ "$(cat "$HOME/lf.notify")" = "-a|spark-shell|-u|critical|-h|string:x-canonical-private-synchronous:x-spark-shell.lock|-c|x-spark-shell.lock|--|The screen did not lock|The machine woke with the session open. Super+Escape locks it.|" ] \
+            && ok "desktop power lock-wake with a lock that fails, nothing recorded: tried for ten seconds with the screens off, then the screens come on and a notification that stays says the session is open" \
+            || bad "lock on wake fails" "$_lw ${_lt}s $(cat "$HOME/lf.log" "$HOME/lf.notify" "$lfl" 2>&1 | tail -8)"
+        rm -f "$H/lf/swaylock" "$H/lf/notify-send" "$HOME/lf.log" "$HOME/lf.notify"
     fi
     out=$(sh "$SH" check 2>&1 || :)
     printf '%s\n' "$out" | grep -q '^ok     storage      udisks2 mounts and ejects drives for you$' && printf '%s\n' "$out" | grep -q '^ok     power        lock, log out' && printf '%s\n' "$out" | grep -q '^ok     notify       the notifications show on the desktop$' \
         && ok "check: the notify, storage and power rows" || bad "check rows" "$out"
     sleep 300 & _nop=$!
-    notify_state '[]' '[]' "$_nop"; _noff=$(sh "$SH" off desktop 2>&1 || :); _nok=$(pstate "$_nop"); kill "$_nop" 2>/dev/null || :; wait "$_nop" 2>/dev/null || :
+    notify_state '[]' '[]' "$_nop"; _ndry=$(sh "$SH" off desktop --dry-run 2>&1 || :); _noff=$(sh "$SH" off desktop 2>&1 || :); _nok=$(pstate "$_nop"); kill "$_nop" 2>/dev/null || :; wait "$_nop" 2>/dev/null || :
     printf '%s\n' "$_noff" | grep -q "^ok *notify *the notifications' server ended" && case $_nok in ''|Z) : ;; *) false ;; esac \
         && ok "off desktop: the notifications' server ends, and the name is free for a program of yours" || bad "off notify" "$_nok | $_noff"
+    _ndp=$(printf '%s\n' "$_ndry" | off_parts would); _nop2=$(printf '%s\n' "$_noff" | off_parts ok)
+    [ -n "$_ndp" ] && [ "$_ndp" = "$_nop2" ] && ok "off desktop --dry-run names every part off desktop then acts on, and no other" || bad "off desktop dry-run parts" "would: $_ndp | did: $_nop2"
     [ ! -L "$HOME/.config/mpv/scripts/mpris.so" ] && [ ! -e "$HOME/.local/state/spark-shell/media.mpv" ] && printf '%s\n' "$_noff" | grep -q '^ok *media .*mpris.so removed' \
         && ok "off desktop: the link to mpv's MPRIS plugin goes, by its record" || bad "off media link" "$(ls -la "$HOME/.config/mpv/scripts" 2>&1) | $_noff"
     rm -rf "$H/root/usr/lib64/mpv"
-    [ ! -e "$hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] && ok "off desktop: the sleep hook gone, by its record" || bad "off sleep hook" "$(ls -R "$H/root/etc/zzz.d" 2>&1)"
+    [ ! -e "$hook" ] && [ ! -e "$wake_hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] && ok "off desktop: the sleep hook and the wake hook gone, by their record" || bad "off sleep hook" "$(ls -R "$H/root/etc/zzz.d" 2>&1)"
     [ ! -e "$sud" ] && [ ! -e "$pol" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sudoers" ] && [ ! -e "$HOME/.local/state/spark-shell/storage.polkit" ] && [ ! -e "$svc" ] \
         && ok "off desktop: both rules gone, by spark-shell's records, and the notifications' service file with them" || bad "off rules" "$(ls -R "$H/root/etc" 2>&1)"
+    [ ! -e "$_ah" ] && [ ! -e "$_as" ] && [ ! -e "$_ar" ] && printf '%s\n' "$_noff" | grep -q '^ok *accounts *the accounts helper and its sudo rule are gone$' \
+        && ok "off desktop: the accounts helper and its sudo rule gone, by the record, and the record with them" || bad "off accounts rule" "$(ls -l "$_ah" "$_as" "$_ar" 2>&1) $(printf '%s\n' "$_noff" | grep accounts)"
     rm -rf "$H/root/etc/runit"
 fi
 

@@ -17,6 +17,111 @@
   that stops says so on its own page, not on another.
 - The calculator rounds a product of two long numbers instead of
   saying it has more than 30 digits.
+- The on-screen keyboard starts on Ubuntu 24.04, where it could stay
+  hidden.
+
+## v0.219.15
+
+
+
+## v0.219.14
+
+- In Spanish and Portuguese, the bar's arrange steps (pin, hide, show,
+  move, gauge), the pad's and the window's refusals and the bar's
+  workspace names say their words in your language.
+
+## v0.219.13
+
+- Before spark-shell on desktop asks to continue, it names every
+  download besides the packages with its size (the fonts, the search
+  model, the speech models, its own programs) and what they come to.
+- Each download prints a row as it starts, so no step is silent for
+  minutes.
+- spark-shell on desktop ends with the next step in words: open a
+  new shell, then log out and log in on the first console to start
+  the desktop.
+
+## v0.219.12
+
+- A reminder of yours stays in the list until you say it is done,
+  however late it is seen, and shows its day. One seen more than a day
+  late rings once and says when it was due. Reminders from before this
+  release that were never done come back in the list, with no sound.
+- After a change of time zone the reminders show their new times at
+  once, not the next day.
+
+## v0.219.11
+
+- When the lock cannot come up before the machine sleeps, the screens
+  go dark and the lock comes first on waking. If it still cannot lock,
+  a notification says so.
+
+## v0.219.10
+
+- An update now restarts an older notifications server when nothing is
+  on the screen; with notices showing, or a server from before this
+  change, the update says the next login restarts it.
+
+## v0.219.9
+
+- A fresh machine can write a note: micro joins the terminal tools on
+  every family (micro-editor on openSUSE), and a note opens in micro,
+  then nano, then vi when EDITOR names none. With no editor at all, a
+  new note makes no empty file and says that spark-shell on installs
+  micro. A machine with EDITOR set opens notes as before.
+
+## v0.219.8
+
+- Wi-Fi no longer shows "wifi stopped: it did not answer" at a cold
+  login: each page answers home's first question before its slow
+  work, and Wi-Fi and the VPN start watching the network at their first
+  read. The bar's Wi-Fi level reads NetworkManager's own number where
+  iw and the kernel's list say none (a minimal Arch showed 0 bars). A
+  network the page cannot join says why: no name, not an access point,
+  enterprise, unsupported security, or not ready to join.
+
+## v0.219.7
+
+- The notifications' own steps reach a server started before an
+  update, until the next login restarts it; a step that reaches no
+  server says so.
+
+## v0.219.6
+
+- The first prompt of a new shell no longer shows a failure when you
+  have no ~/.config/spark-shell/rc of your own.
+
+## v0.219.5
+
+- The README says how to go back to an earlier release: check out its
+  tag and run spark-shell on from it. Your settings stay as they are.
+
+## v0.219.4
+
+- spark-shell off takes the login screen and the quiet boot out of
+  your config too, so a later spark-shell on does not bring them
+  back.
+- spark-shell off desktop takes the login screen off with the
+  desktop: it no longer leaves a login screen for a desktop that is
+  off.
+- spark-shell on names a login screen or a quiet boot your config
+  holds before it asks to continue.
+
+## v0.219.3
+
+- spark-shell off stops dictation that is listening, as off desktop
+  does.
+- off --dry-run and off desktop --dry-run list every step the real run
+  takes.
+- A part of the desktop that setup fetched and could not put in place
+  is said, with the step to take; it was said installed.
+- A layout is saved whole or not at all: a save that fails midway
+  leaves the layout as it was.
+
+## v0.219.2
+
+- The notifications' own interface answers under its own name,
+  ai.forgewright.SparkShell.Notifications, and checks its callers.
 
 ## v0.219.1
 

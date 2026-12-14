@@ -10652,3 +10652,135 @@ msgstr "el inicio vuelve a estar como estaba"
 
 msgid "home stays where it was put"
 msgstr "el inicio se queda donde se puso"
+msgid "open a new shell (exec $SHELL): it reads your new shell files"
+msgstr "abre una shell nueva (exec $SHELL): lee tus nuevos archivos de shell"
+
+msgid "then log out and log in on the first console (tty1) to start the desktop"
+msgstr "después cierra sesión y entra en la primera consola (tty1) para iniciar el escritorio"
+msgid "was due %s"
+msgstr "vencía %s"
+msgid "The screen did not lock"
+msgstr "La pantalla no se bloqueó"
+
+msgid "The machine woke with the session open. Super+Escape locks it."
+msgstr "El equipo despertó con la sesión abierta. Super+Escape la bloquea."
+msgid "no editor here: spark-shell on installs micro, or set EDITOR in ~/.config/spark-shell/rc"
+msgstr "no hay editor: spark-shell on instala micro, o define EDITOR en ~/.config/spark-shell/rc"
+msgid "the notifications server did not answer: nothing changed"
+msgstr "el servidor de notificaciones no respondió: nada cambió"
+
+msgid "notifications: the server restarted with this update"
+msgstr "notificaciones: el servidor se reinició con esta actualización"
+
+msgid "notifications: the new server did not start; the next notification or your next login starts it"
+msgstr "notificaciones: el servidor nuevo no arrancó; lo arranca la próxima notificación o tu próximo inicio de sesión"
+
+msgid "notifications: the server from before this update keeps running until your next login"
+msgstr "notificaciones: el servidor de antes de esta actualización sigue hasta tu próximo inicio de sesión"
+
+msgid "notifications restart at your next login: %s notice is showing"
+msgid_plural "notifications restart at your next login: %s notices are showing"
+msgstr[0] "las notificaciones se reinician en tu próximo inicio de sesión: se muestra %s aviso"
+msgstr[1] "las notificaciones se reinician en tu próximo inicio de sesión: se muestran %s avisos"
+
+msgid "spark-shell on also applies these from your config"
+msgstr "spark-shell on aplica también esto desde tu configuración"
+
+msgid "(%s); they change how this machine starts:"
+msgstr "(%s); cambian cómo arranca este equipo:"
+
+msgid "LOGIN=yes -- the login screen on tty1 at the next boot (sudo)"
+msgstr "LOGIN=yes -- pantalla de inicio en tty1 tras reiniciar (sudo)"
+
+msgid "QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)"
+msgstr "QUIET_BOOT=yes -- sin menú ni mensajes al arrancar (sudo)"
+
+msgid "spark-shell off puts both back and sets them to no."
+msgstr "spark-shell off deshace ambos y los pone en no."
+
+msgid "%s takes a module's name: %s"
+msgstr "%s toma el nombre de un módulo: %s"
+
+msgid "the workspaces stay on the bar (spark-shell bar off --desktop hides the bar)"
+msgstr "los espacios de trabajo se quedan en la barra (spark-shell bar off --desktop oculta la barra)"
+
+msgid "%s is hidden (spark-shell bar show %s)"
+msgstr "%s está oculto (spark-shell bar show %s)"
+
+msgid "%s is not pinned: it has no gauge to take off"
+msgstr "%s no está fijado: no tiene indicador que quitar"
+
+msgid "%s pinned already"
+msgstr "%s ya está fijado"
+
+msgid "%s not pinned"
+msgstr "%s no está fijado"
+
+msgid "%s hidden already"
+msgstr "%s ya está oculto"
+
+msgid "%s not hidden"
+msgstr "%s no está oculto"
+
+msgid "%s has its gauge already"
+msgstr "%s ya tiene su indicador"
+
+msgid "%s has no gauge already"
+msgstr "%s ya no tiene indicador"
+
+msgid "pinned %s"
+msgstr "%s fijado"
+
+msgid "unpinned %s"
+msgstr "%s sin fijar"
+
+msgid "gauge on %s"
+msgstr "indicador en %s"
+
+msgid "gauge off %s"
+msgstr "sin indicador en %s"
+
+msgid "the shortcut is off the bar, not the device"
+msgstr "el atajo sale de la barra, no el dispositivo"
+
+msgid "hidden %s"
+msgstr "%s oculto"
+
+msgid "the bar's order is the shipped one already"
+msgstr "la barra ya tiene el orden de fábrica"
+
+msgid "spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)"
+msgstr "spark-shell bar move NOMBRE first, last, left, right, before NOMBRE o after NOMBRE; un NOMBRE es un módulo (%s) o un grupo (%s)"
+
+msgid "%s is no module and no group of the bar: %s"
+msgstr "%s no es un módulo ni un grupo de la barra: %s"
+
+msgid "%s stays at the bar's end"
+msgstr "%s se queda al final de la barra"
+
+msgid "%s cannot stand %s itself"
+msgstr "%s no puede quedar %s de sí mismo"
+
+msgid "%s moves inside its group, %s (%s); the group moves as one: spark-shell bar move %s %s GROUP"
+msgstr "%s se mueve dentro de su grupo, %s (%s); el grupo se mueve entero: spark-shell bar move %s %s GRUPO"
+
+msgid "%s is at the status's end already"
+msgstr "%s ya está al final del estado"
+
+msgid "%s stands there already"
+msgstr "%s ya está ahí"
+
+msgid "%s refused: %s"
+msgstr "%s se negó: %s"
+
+msgid "pad place takes PLACE WIDTH SIDE [HEIGHT]: %s"
+msgstr "pad place toma LUGAR ANCHO LADO [ALTO]: %s"
+
+msgid "pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme"
+msgstr "pad toma keys, toggle, place LUGAR ANCHO LADO [ALTO], band on|off o show icons|names|theme"
+
+msgid "spark-winpad is not installed -- spark-shell on desktop"
+msgstr "spark-winpad no está instalado -- spark-shell on desktop"
+
+msgid "workspace"
+msgstr "espacio de trabajo"
