@@ -43,18 +43,29 @@ def main():
     def title():
         return (d.dialog() or {}).get("name")
 
+    def find(words):
+        """The search cleared, then WORDS typed, once the page has had time to load its rows: a page still loading
+        lights nothing, and words typed on words already there find nothing"""
+        time.sleep(3)
+        d.key(*(["-k", "BackSpace"] * 40))
+        d.key(words)
+        time.sleep(1.5)
+
+    def asked():
+        return len(closes.read_text().splitlines()) if closes.exists() else 0
+
+    closes = out / "stays.closes"
     try:
         d = Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1920, 1080, "normal"),))
         d.start()
         # the window that stays, and Super+q twice on it: the second press opens home at the windows
-        closes = out / "stays.closes"
         stays = subprocess.Popen([sys.executable, "-I", str(REPO / "test/window_stays.py"), str(closes)], env=d.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         d.procs.append(stays)
         d.until(lambda: any(w.get("app_id") == "spark-test-stays" for w in d.windows()), "the window that stays", 15)
         d.sway('[app_id="spark-test-stays"] focus')
         shot("window-that-stays")
         d.key("-M", "logo", "q", "-m", "logo")
-        d.until(lambda: closes.exists(), "sway to ask the window to close", 10, Broken)
+        d.until(lambda: asked() >= 1, "sway to ask the window to close", 10, Broken)
         time.sleep(1)
         if not any(w.get("app_id") == "spark-test-stays" for w in d.windows()):
             raise Broken("the window that stays closed at Super+q")
@@ -63,7 +74,7 @@ def main():
         d.said.append("the second Super+q opened home: %s" % title())
         shot("second-super-q-opens-home")
         # its row: the steps, close asked on the question page, then end its program
-        d.key("spark-test-stays")
+        find("spark-test-stays")
         d.key("-k", "F9")
         shot("window-steps")
         for _ in range(4):
@@ -71,10 +82,11 @@ def main():
         d.key("-k", "Return")
         shot("close-question")
         d.key("-k", "Up", "-k", "Return")
+        d.until(lambda: asked() >= 2, "the row's close to reach the window", 10, Broken)
         time.sleep(3)
         if stays.poll() is not None:
             raise Broken("the window that stays ended at close")
-        d.key("spark-test-stays")
+        find("spark-test-stays")
         d.key("-k", "F9")
         shot("window-offers-end")
         for _ in range(5):
@@ -94,17 +106,18 @@ def main():
         d.procs.append(hard)
         time.sleep(1)
         go(d, "system")
-        d.key("running")
+        find("running")
         d.key("-k", "Return")
-        time.sleep(2)
-        d.key("spark-test-stubborn")
+        find("spark-test-stubborn")
         shot("running-row")
         d.key("-k", "F9", "-k", "Return")
         shot("system-end-question")
         d.key("-k", "Up", "-k", "Return")
         time.sleep(8)   # its five seconds, and the page read again
         shot("still-running-after-end")
-        d.key("spark-test-stubborn")
+        if hard.poll() is not None:
+            raise Broken("the program that ignores TERM ended at end")
+        find("spark-test-stubborn")
         d.key("-k", "F9")
         shot("force-offered")
         d.key("-k", "Down", "-k", "Return")
