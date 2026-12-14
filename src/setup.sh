@@ -342,6 +342,7 @@ cmd_off() {   # cmd_off [desktop|login]
     done
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
+    micro_settings_off
     [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
@@ -443,6 +444,7 @@ off_would() {   # off_would [desktop|login]
             grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$rcf -- spark's hook line kept"
         fi
         list=$(off_renders)
+        micro_settings_off
     fi
     for rel in $list; do
         p=$HOME/$rel
