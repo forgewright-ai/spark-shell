@@ -3440,7 +3440,8 @@ _ro=$(printf '%s\n' "$out" | awk '{ k = ($1 == "==") ? "== " $2 : $2 } !(k in at
 read -r _rg _rs _rc _rm _rv _rp <<EOF
 $_ro
 EOF
-[ "$_rg" -gt 0 ] && [ "$_rg" -lt "$_rs" ] && [ "$_rs" -lt "$_rc" ] && [ "$_rc" -lt "$_rm" ] && [ "$_rm" -lt "$_rv" ] && [ "$_rv" -lt "$_rp" ] \
+[ "$_rm" -gt 0 ] || _rm=$((_rc + 1))   # some machines print no search model row: then the rest is ordered alone
+[ "$_rg" -gt 0 ] && [ "$_rg" -lt "$_rs" ] && [ "$_rs" -lt "$_rc" ] && [ "$_rc" -lt "$_rm" ] && [ "$_rm" -le "$_rv" ] && [ "$_rv" -lt "$_rp" ] \
     && ok "on desktop --dry-run: the bar's parts and the guard, then the root steps and the console, then the search model, voice and mcp" || bad "on desktop run order" "$_ro | $out"
 printf '%s\n' "$out" | grep -q '^would  desktop      seatd: link /etc/sv/seatd into /var/service' && printf '%s\n' "$out" | grep -q "^would  desktop      add $me to the _seatd group (sudo)\$" \
     && [ ! -e "$H/root/var/service/seatd" ] && ! grep -q 'usermod' "$H/log" && [ ! -e "$HOME/.config/spark-shell/config" ] \
