@@ -8,6 +8,19 @@ CONFIG=$CONFIG_DIR/config
 SPARK_CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/spark
 THEME_ENV=$SPARK_CONFIG_DIR/theme.env
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell
+in_time() {   # in_time SECONDS CMD... -> CMD's status, or 124 when it had not ended by then (TERM, and KILL 2 s on); macOS has no timeout(1).
+    # The watcher's own status says whether it fired, as a TERM'd CMD can be waited for before the watcher has ended
+    _itc=$1; shift
+    "$@" & _itp=$!
+    ( _itf=0; trap 'kill "$_its" 2>/dev/null; exit "$_itf"' TERM; _its=''; sleep "$_itc" & _its=$!; wait "$_its"
+      _itf=124; kill -TERM "$_itp" 2>/dev/null || exit 124
+      sleep 2 & _its=$!; wait "$_its"; kill -KILL "$_itp" 2>/dev/null; exit 124 ) & _itw=$!   # one deaf to TERM: KILL 2 s on
+    _itr=0; wait "$_itp" 2>/dev/null || _itr=$?
+    kill -TERM "$_itw" 2>/dev/null || :
+    _itx=0; wait "$_itw" 2>/dev/null || _itx=$?
+    [ "$_itx" -ne 124 ] || return 124
+    return "$_itr"
+}
 mkdir_private() { [ -d "$1" ] || (umask 077 && mkdir -p "$1"); }   # mkdir_private DIR -- 0700, when absent
 # What a call starts and leaves running holds nothing of its starter's: no descriptor past 2, and none of the names a
 # dialog's host gives its provider for them (its consent and agent endpoints at 9 and 8, its lifetime pipe past 9,
@@ -76,6 +89,11 @@ row() {
     [ "$1" != would ] || would=$((would + 1))
     [ "$1" != todo ] || todos=$((todos + 1))
 }
+size_mb() { echo "$(( ($1 + 500000) / 1000000 )) MB"; }   # size_mb BYTES -> "310 MB": decimal megabytes, as a download says them
+fetching() {   # fetching PART WHAT [BYTES] -- the row a fetch prints as it starts, so no step is silent for minutes; none in a dry run, whose would row says it
+    [ "$MODE" != dry ] || return 0
+    row fetch "$1" "$2${3:+, $(size_mb "$3")}"
+}
 write_failed() { row todo "$1" "$2"; [ "$failed" -gt 0 ] || failed_said=$2; failed=$((failed + 1)); }   # write_failed PART WORDS
 dry_close() { if [ "$would" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "$(tl '%s to do' "$would")"; fi; }
 loud() { [ "$MODE" = dry ] || [ "$VERBOSE" = 1 ]; }
@@ -137,7 +155,8 @@ run_closing() {   # the last lines of an on or an off that stopped at a step tha
                   "  spark-shell $run_verb again goes on from there, once that is fixed" ;;
     esac
 }
-root_can() {   # is there a root to write with (now, or at a tty)?
+root_can() {   # is there a root to write with (now, or at a tty)? SPARK_SHELL_ROOT_NONE (tests) answers no
+    [ -z "${SPARK_SHELL_ROOT_NONE:-}" ] || return 1
     [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null || { command -v sudo >/dev/null 2>&1 && [ -t 0 ]; }
 }
 root_sudo_once() {   # root_sudo_once [WHAT] -- the password, once, said why (a no-op after sudo_upfront)

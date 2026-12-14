@@ -144,6 +144,7 @@ lang_setting() {   # lang_setting use CODE -- keep the language in the config; w
     _lgk=${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell.lang
     { [ -n "${XDG_RUNTIME_DIR:-}" ] || mkdir_private "$STATE_DIR"; } && write_whole "$_lgk" printf '%s\n' "$LANG_NOW" || :
     LANG_SEEN=$LANG_NOW; bar_redraw
+    winpad_again   # the pad takes its words when it starts (#261, red): started again, as a new look starts it
     echo "language $2"
 }
 lang_ask() {   # -> a sentence for a model's brief when the person reads another language, nothing in English

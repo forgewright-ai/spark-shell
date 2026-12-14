@@ -609,7 +609,11 @@ fn a_screens_page_is_its_settings_on_one_column() {
         .filter(|w| w.3 == Size::Small && w.2 == word(&s, "home").1 && w.0 != " / ")
         .map(|w| w.0)
         .collect();
-    assert_eq!(names, ["home", "display", "T24i-30", "resolution"]);
+    assert_eq!(
+        names,
+        ["home", "display", "T24i-30", "resolution"],
+        "the way back stands before them at the text's size (#a5-touch-home)"
+    );
     let at = word(&s, "display");
     assert_eq!(s.hit(at.0 + 3.0, at.1 + 5.0), Some(&Target::BackBy(2)));
 }

@@ -9,12 +9,13 @@ person did. LOOK is spark-shell's file of KEY=value lines: the drawer's colors, 
 disturb. With no DRAWER, or one that ended five times in a minute, nothing pops up: the list is kept all the same.
 It ends with the desktop it was started under: when its drawer ends and the compositor's socket is gone.
 
-Beside the standard interface it answers seven methods of its own (OWN), under a bus name of their own (OWN as well),
+Beside the standard interface it answers eight methods of its own (OWN), under a bus name of their own (OWN as well),
 for spark-shell alone: a call must be addressed to that name and come from a process that runs this tree's spark-shell,
 or its child (ours()); another is refused and changes nothing. Seen(au) and
 Dismiss(au), an id of 0 for every one; Restore(), the last one that left on the screen again; Reload(), LOOK read
 again; Open(), the stack takes the keys; Pause() and Resume(), around the idle screen: what would pop up waits,
-and shows after.
+and shows after; EndIfIdle(), an update's: with nothing on the screen it gives up both names and ends for newer code,
+and says yes.
 """
 import fcntl
 import html
@@ -30,6 +31,14 @@ NAME = "org.freedesktop.Notifications"
 PATH = "/org/freedesktop/Notifications"
 OWN = "ai.forgewright.SparkShell.Notifications"
 VERSION = "1"
+# the server's own code, as it started: spark-shell's update compares it with the file installed now, and asks an older
+# server to end when nothing is on the screen (EndIfIdle); a server from before this has none, and is left to the login
+try:
+    with open(os.path.realpath(__file__), "rb") as _f:
+        import hashlib
+        CODE = hashlib.sha256(_f.read()).hexdigest()
+except OSError:
+    CODE = ""
 KEPT = 10            # the history's length
 SHOWN_MOST = 50      # more than these on the screen at once: the oldest leaves
 TEXT_MOST = {"app": 64, "summary": 200, "body": 1000, "category": 64, "label": 40}
@@ -89,10 +98,12 @@ class Book:
         self.open = set()       # the ids whose close is still due: apart from where a record is, since a transient one is not kept
         self.dnd = False
 
-    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender=""):
+    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender="", launch=False):
         """A notification as an app sent it -> its record, open, and its SENDER's (a unique bus name: the app's name is
         its own word). One that replaces one its sender holds here, on the screen or in the history, keeps its id; so
-        does one that stands for another of its sender's on the screen (the STANDS_FOR hint)."""
+        does one that stands for another of its sender's on the screen (the STANDS_FOR hint). LAUNCH: the card of a
+        launch from home (lib/launch_watch.py's, LAUNCH_HINT): it shows under do not disturb, is never kept, never
+        written and never counted, as the answer to the person's own action."""
         try:
             urgency = int(hints.get("urgency", 1))   # a byte on the bus
         except (TypeError, ValueError, OverflowError):
@@ -105,6 +116,9 @@ class Book:
             ms = min(int(timeout), TIME_MOST)
         pairs = [(str(actions[i]), cut(actions[i + 1], "label")) for i in range(0, len(actions) - 1, 2)]
         pairs = [(key, label) for key, label in pairs if len(key) <= KEY_MOST][:ACTIONS_MOST]
+        if launch:   # what the watcher says and no more: a short summary, one short plain line, no action (red on #255)
+            pairs, summary = [], str(summary)[:LAUNCH_MOST]
+            body = (plain(body).splitlines() or [""])[0][:LAUNCH_MOST]
         stands_for = cut(hints.get(STANDS_FOR, ""), "category")
         if not replaces and stands_for:
             replaces = next((n["id"] for n in self.shown if n["sender"] == sender and n["app"] == cut(app, "app") and n.get("stands_for") == stands_for), 0)
@@ -116,14 +130,15 @@ class Book:
         return {"id": nid, "sender": sender, "app": cut(app, "app"), "summary": cut(summary, "summary"), "body": cut(plain(body), "body"),
                 "urgency": urgency, "category": cut(hints.get("category", ""), "category"), "stands_for": stands_for,
                 "actions": pairs, "ms": ms,
-                "transient": bool(hints.get("transient", False)), "time": int(now if now is not None else time.time())}
+                "transient": launch or bool(hints.get("transient", False)), "launch": launch,
+                "time": int(now if now is not None else time.time())}
 
     def pops(self, note, drawer):
         """Whether it pops up: a drawer draws it, and do not disturb lets a critical one through alone. One that
         changes a card on the screen changes it there, whatever was set since."""
         if any(n["id"] == note["id"] for n in self.shown):
             return True
-        return bool(drawer) and (not self.dnd or note["urgency"] == 2)
+        return bool(drawer) and (not self.dnd or note["urgency"] == 2 or note.get("launch", False))
 
     def add(self, note, pops):
         """The record takes its place: on the screen, or straight to the history when nothing pops it up. It is
@@ -199,14 +214,15 @@ class Book:
         return note, self.place(note)
 
     def unseen(self):
-        return len({n["id"] for n in self.shown + self.history} - self.seen)
+        return len({n["id"] for n in self.shown + self.history if not n.get("launch")} - self.seen)
 
     def state(self, pid, drawer, paused):
         """What the shell reads: the server that wrote it (its pid and when it was born; none once it ended), the
         newest id handed out, and the two lists by id, app and summary."""
         said = lambda n: {k: n[k] for k in ("id", "app", "summary")}   # noqa: E731
         return {"pid": pid, "born": born(pid) if pid else "", "last": self.last, "drawer": bool(drawer), "dnd": self.dnd,
-                "paused": paused, "unseen": self.unseen(), "shown": [said(n) for n in self.shown], "history": [said(n) for n in self.history]}
+                "paused": paused, "unseen": self.unseen(), "shown": [said(n) for n in self.shown if not n.get("launch")],
+                "history": [said(n) for n in self.history]}
 
 
 def read_look(path):
@@ -274,6 +290,29 @@ def parent_of(pid):
         return 0
 
 
+WATCH = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "launch_watch.py"))
+LAUNCH_HINT = "x-spark-shell-launch"
+
+
+LAUNCH_MOST = 80   # a launch card's summary and its one line below, in characters: what the watcher says, no more
+
+
+def runs_watch(pid, proc="/proc"):
+    """-> True when process PID runs this tree's lib/launch_watch.py, started as lib/apps.py starts it: this server's
+    own python3 (the same file, resolved), its arguments -I and that file, nothing before them. The watcher's path
+    named anywhere else (python3 any.py WATCH), or another program given those arguments, is not it (red on #255):
+    only the watcher's own code gets a launch card."""
+    try:
+        with open("%s/%d/cmdline" % (proc, pid), "rb") as f:
+            args = [a.decode("utf-8", "replace") for a in f.read().split(b"\0")]
+        cwd = os.readlink("%s/%d/cwd" % (proc, pid))
+        exe = os.path.realpath("%s/%d/exe" % (proc, pid))
+    except (OSError, ValueError):
+        return False
+    return (exe == os.path.realpath(sys.executable) and len(args) >= 3 and args[1] == "-I"
+            and os.path.realpath(os.path.join(cwd, args[2])) == WATCH)
+
+
 def ours(pid):
     """-> True when PID is spark-shell's own: it runs the entry, or its parent does (dbus-send started by a step of
     spark-shell's, in the shell or in a subshell of it). A sandboxed app reaches the bus through its proxy, whose
@@ -321,6 +360,7 @@ def serve(state_path, look_path, drawer_cmd):
             self.buf = b""
             self.deaths = []
             self.paused = False
+            self.handed = False   # ended for a newer server (EndIfIdle): it writes nothing more
             self.look = {}
             self.reload()
             self.start()
@@ -463,8 +503,12 @@ def serve(state_path, look_path, drawer_cmd):
                 self.NotificationClosed(nid, reason)
 
         def write(self):
+            if self.handed:   # it ended for a newer server: the file is that one's now
+                return
             try:
-                write_state(state_path, self.book.state(os.getpid(), self.draws(), self.paused))
+                state = self.book.state(os.getpid(), self.draws(), self.paused)
+                state["code"] = CODE
+                write_state(state_path, state)
             except OSError as e:
                 print("notifications: %s: %s" % (state_path, e), file=sys.stderr)
 
@@ -480,8 +524,15 @@ def serve(state_path, look_path, drawer_cmd):
         # byte_arrays: a picture among the hints comes as one string of bytes, never an object a byte
         @dbus.service.method(NAME, in_signature="susssasa{sv}i", out_signature="u", byte_arrays=True, sender_keyword="sender")
         def Notify(self, app, replaces, icon, summary, body, actions, hints, timeout, sender=None):
+            self.not_ended()
+            launch = False
+            if hints.get(LAUNCH_HINT):   # asked of the bus only for this hint: one call a launch card
+                try:
+                    launch = runs_watch(int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus")))
+                except dbus.exceptions.DBusException:
+                    pass
             note = self.book.note(app, int(replaces), summary, body, [str(a) for a in actions], dict(hints), int(timeout),
-                                  sender=str(sender or ""))
+                                  sender=str(sender or ""), launch=launch)
             pops = self.book.pops(note, self.draws())
             self.left(self.book.add(note, pops), EXPIRED)
             if pops:
@@ -497,6 +548,7 @@ def serve(state_path, look_path, drawer_cmd):
 
         @dbus.service.method(NAME, in_signature="u", out_signature="", sender_keyword="sender")
         def CloseNotification(self, nid, sender=None):
+            self.not_ended()
             """Its own sender's call alone: another app's word closes nothing."""
             if self.book.owner(int(nid)) == str(sender or "") and self.book.close(int(nid)):
                 self.left([int(nid)], CLOSED)
@@ -515,8 +567,15 @@ def serve(state_path, look_path, drawer_cmd):
             pass
 
         # --- spark-shell's own: each first asks ours_only
+        def not_ended(self):
+            """Ended for a newer server (EndIfIdle): a call the bus had already handed this one, before its names went,
+            gets an error back, never an id from a server that is gone (red on #239)."""
+            if self.handed:
+                raise dbus.exceptions.DBusException("this notifications server ended for a newer one: send it again", name=OWN + ".Ended")
+
         def ours_only(self, msg, sender):
             """A call to the own name, from spark-shell's own process; any other raises and changes nothing."""
+            self.not_ended()
             try:
                 pid = int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus"))
             except dbus.exceptions.DBusException:
@@ -560,6 +619,29 @@ def serve(state_path, look_path, drawer_cmd):
             self.reload()
             self.tell({"look": self.look})
             self.write()
+
+        @dbus.service.method(OWN, in_signature="", out_signature="b", sender_keyword="sender", message_keyword="msg")
+        def EndIfIdle(self, sender=None, msg=None):
+            """An update brought newer code: with nothing on the screen this server ends for it, and says yes; with a
+            card on the screen it stays, and says no. Checked and done in this one call, as the loop runs one call at
+            a time: no notice comes between the look and the end. Both names go first, so a Notify sent after this
+            waits for the next server (the bus starts it, or spark-shell's update does) and is never lost here."""
+            self.ours_only(msg, sender)
+            if self.book.shown:
+                return False
+            # the file as the next server goes on from it: no server, the newest id kept
+            try:
+                write_state(state_path, Book(self.book.last).state(None, None, False))
+            except OSError:
+                pass
+            self.handed = True
+            for held in (NAME, OWN):
+                try:
+                    bus.release_name(held)
+                except dbus.exceptions.DBusException:
+                    pass
+            GLib.idle_add(lambda: loop.quit() or False)
+            return True
 
         @dbus.service.method(OWN, in_signature="", out_signature="", sender_keyword="sender", message_keyword="msg")
         def Open(self, sender=None, msg=None):
@@ -635,7 +717,8 @@ def serve(state_path, look_path, drawer_cmd):
             except (OSError, subprocess.TimeoutExpired):
                 pass
         try:   # no server and nothing held: the file stays for the newest id, which the next server goes on from
-            write_state(state_path, Book(server.book.last).state(None, None, False))
+            if not server.handed:   # one that ended for a newer server wrote it already: the newer one's is not touched
+                write_state(state_path, Book(server.book.last).state(None, None, False))
         except OSError:
             pass
     return 0
