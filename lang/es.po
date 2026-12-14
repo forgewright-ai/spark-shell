@@ -10632,6 +10632,28 @@ msgstr "tamaño de home %s"
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size admite auto, un tamaño de 6 a 40, bigger o smaller"
 
+msgid "dock-home takes the pixels home needs"
+msgstr "dock-home toma los píxeles que necesita el inicio"
+
+msgid "home is not open"
+msgstr "el inicio no está abierto"
+
+msgid "too little room above the on-screen keyboard: %s pixels"
+msgstr "muy poco espacio sobre el teclado en pantalla: %s píxeles"
+
+msgid "home is above the on-screen keyboard"
+msgstr "el inicio está sobre el teclado en pantalla"
+
+msgid "home is back as it was"
+msgstr "el inicio vuelve a estar como estaba"
+
+msgid "home stays where it was put"
+msgstr "el inicio se queda donde se puso"
+msgid "open a new shell (exec $SHELL): it reads your new shell files"
+msgstr "abre una shell nueva (exec $SHELL): lee tus nuevos archivos de shell"
+
+msgid "then log out and log in on the first console (tty1) to start the desktop"
+msgstr "después cierra sesión y entra en la primera consola (tty1) para iniciar el escritorio"
 msgid "was due %s"
 msgstr "vencía %s"
 msgid "The screen did not lock"
@@ -10721,3 +10743,137 @@ msgstr "terminar %s"
 
 msgid "force %s"
 msgstr "forzar %s"
+msgid "%s takes a module's name: %s"
+msgstr "%s toma el nombre de un módulo: %s"
+
+msgid "the workspaces stay on the bar (spark-shell bar off --desktop hides the bar)"
+msgstr "los espacios de trabajo se quedan en la barra (spark-shell bar off --desktop oculta la barra)"
+
+msgid "%s is hidden (spark-shell bar show %s)"
+msgstr "%s está oculto (spark-shell bar show %s)"
+
+msgid "%s is not pinned: it has no gauge to take off"
+msgstr "%s no está fijado: no tiene indicador que quitar"
+
+msgid "%s pinned already"
+msgstr "%s ya está fijado"
+
+msgid "%s not pinned"
+msgstr "%s no está fijado"
+
+msgid "%s hidden already"
+msgstr "%s ya está oculto"
+
+msgid "%s not hidden"
+msgstr "%s no está oculto"
+
+msgid "%s has its gauge already"
+msgstr "%s ya tiene su indicador"
+
+msgid "%s has no gauge already"
+msgstr "%s ya no tiene indicador"
+
+msgid "pinned %s"
+msgstr "%s fijado"
+
+msgid "unpinned %s"
+msgstr "%s sin fijar"
+
+msgid "gauge on %s"
+msgstr "indicador en %s"
+
+msgid "gauge off %s"
+msgstr "sin indicador en %s"
+
+msgid "the shortcut is off the bar, not the device"
+msgstr "el atajo sale de la barra, no el dispositivo"
+
+msgid "hidden %s"
+msgstr "%s oculto"
+
+msgid "the bar's order is the shipped one already"
+msgstr "la barra ya tiene el orden de fábrica"
+
+msgid "spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)"
+msgstr "spark-shell bar move NOMBRE first, last, left, right, before NOMBRE o after NOMBRE; un NOMBRE es un módulo (%s) o un grupo (%s)"
+
+msgid "%s is no module and no group of the bar: %s"
+msgstr "%s no es un módulo ni un grupo de la barra: %s"
+
+msgid "%s stays at the bar's end"
+msgstr "%s se queda al final de la barra"
+
+msgid "%s cannot stand %s itself"
+msgstr "%s no puede quedar %s de sí mismo"
+
+msgid "%s moves inside its group, %s (%s); the group moves as one: spark-shell bar move %s %s GROUP"
+msgstr "%s se mueve dentro de su grupo, %s (%s); el grupo se mueve entero: spark-shell bar move %s %s GRUPO"
+
+msgid "%s is at the status's end already"
+msgstr "%s ya está al final del estado"
+
+msgid "%s stands there already"
+msgstr "%s ya está ahí"
+
+msgid "%s refused: %s"
+msgstr "%s se negó: %s"
+
+msgid "pad place takes PLACE WIDTH SIDE [HEIGHT]: %s"
+msgstr "pad place toma LUGAR ANCHO LADO [ALTO]: %s"
+
+msgid "pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme"
+msgstr "pad toma keys, toggle, place LUGAR ANCHO LADO [ALTO], band on|off o show icons|names|theme"
+
+msgid "spark-winpad is not installed -- spark-shell on desktop"
+msgstr "spark-winpad no está instalado -- spark-shell on desktop"
+
+msgid "workspace"
+msgstr "espacio de trabajo"
+
+msgid "Battery at %s percent"
+msgstr "Batería al %s por ciento"
+
+msgid "Battery at %s percent: plug in or save your work"
+msgstr "Batería al %s por ciento: conecta el cargador o guarda tu trabajo"
+msgid "starting %s"
+msgstr "iniciando %s"
+
+
+msgid "%s is still starting"
+msgstr "%s sigue iniciándose"
+
+
+msgid "%s is starting; a card shows until its window opens"
+msgstr "%s se está iniciando; un aviso se muestra hasta que abra su ventana"
+
+msgid "The desktop launcher refused this request"
+msgstr "El lanzador del escritorio rechazó esta petición"
+
+msgid "%s ended (status %s)"
+msgstr "%s terminó (estado %s)"
+
+msgid "before a window opened"
+msgstr "antes de abrir una ventana"
+
+msgid "%s opened no window"
+msgstr "%s no abrió ninguna ventana"
+
+msgid "in 2 minutes"
+msgstr "en 2 minutos"
+msgid "%s did not answer in %s seconds; open the page again to try once more"
+msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarlo de nuevo"
+
+msgid "spark-shell sbom: %s did not answer in %s seconds; try again"
+msgstr "spark-shell sbom: %s no respondió en %s segundos; inténtalo de nuevo"
+
+msgid "%s memory"
+msgstr "%s de memoria"
+
+msgid "%s GB memory, %s GB of it set aside for the GPU"
+msgstr "%s GB de memoria, %s GB reservados para la GPU"
+
+msgid "about %s GB memory, %s GB of it set aside for the GPU"
+msgstr "unos %s GB de memoria, %s GB reservados para la GPU"
+
+msgid "the login screen keeps its old look: run spark-shell on login at a terminal"
+msgstr "la pantalla de inicio de sesión conserva su aspecto anterior: ejecuta spark-shell on login en una terminal"

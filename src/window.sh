@@ -213,7 +213,7 @@ layout_window_new() {   # layout_window_new -- after layout_window read the tree
             fi
         fi
     fi
-    wm_send "$_nc" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_nc"
+    wm_send "$_nc" >/dev/null 2>&1 || refuse "$(tl '%s refused: %s' "$WM_NAME" "$_nc")"
     winpad_look
     echo "$(tl 'the new window %s' "$_ns")"
 }
@@ -539,7 +539,7 @@ layout_window_do() {   # layout_window_do KIND -- the window _dwid names, else t
             fi ;;
     esac
     if [ -n "$_dc" ]; then   # no command: a move key on a window at the edge, a place key on a window at its place
-        wm_send "${_dpre}[con_id=$2] $_dc$_dpost" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_dc"
+        wm_send "${_dpre}[con_id=$2] $_dc$_dpost" >/dev/null 2>&1 || refuse "$(tl '%s refused: %s' "$WM_NAME" "$_dc")"
         winpad_look
     fi
     if [ -n "$_dpad" ]; then   # the pad shows it, its entry with the keyboard after a key; and the bar's count
@@ -582,7 +582,7 @@ EOF
     if [ "$_dtop" != "$_di" ]; then   # in a container: the group comes back as it left, floating, and every mark in it goes
         _dpre=$(jq -r --argjson t "$_dtop" --argjson i "$_di" '[.. | objects | select(.type == "workspace" and .name == "__i3_scratch") | .floating_nodes[]? | select(.id == $t)
             | .. | objects | select((.marks? | type) == "array" and .id != $i) | . as $c | .marks[] | select(startswith("_spark-shell.min.")) | "[con_id=\($c.id)] unmark \(.); "] | join("")' "$TMP/tree" 2>/dev/null)
-        wm_send "${_dfo}${_dpre}[con_id=$_di] $_dc" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_dc"
+        wm_send "${_dfo}${_dpre}[con_id=$_di] $_dc" >/dev/null 2>&1 || refuse "$(tl '%s refused: %s' "$WM_NAME" "$_dc")"
         winpad_look
         bar_redraw
         if [ -n "$_dpre" ]; then echo "$(tl 'the windows are back, floating')"; else echo "$(tl 'the window is back, floating')"; fi
@@ -615,7 +615,7 @@ EOF
             # shellcheck disable=SC2086   # four numbers, split on purpose
             _dc="$_dc, floating disable, floating enable, border ${BORDER:-normal 1}, resize set width $3 px height $4 px, move absolute position $1 $2$(layout_place_marks "$_dk" "$_di" $_da)"; _ds=$(layout_window_said "$_dk") ;;
     esac
-    wm_send "${_dfo}[con_id=$_di] $_dc" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_dc"
+    wm_send "${_dfo}[con_id=$_di] $_dc" >/dev/null 2>&1 || refuse "$(tl '%s refused: %s' "$WM_NAME" "$_dc")"
     winpad_look
     bar_redraw   # one window fewer on the pad
     echo "$(tl 'the window is back, %s' "$_ds")"

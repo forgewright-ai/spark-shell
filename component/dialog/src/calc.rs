@@ -321,6 +321,34 @@ fn too_large() -> String {
     tr("the answer has more than 30 digits")
 }
 
+/// a * b in full, as its high and low 128 bits.
+fn wide_mul(a: u128, b: u128) -> (u128, u128) {
+    let (a1, a0) = (a >> 64, a & u64::MAX as u128);
+    let (b1, b0) = (b >> 64, b & u64::MAX as u128);
+    let (p00, p01, p10, p11) = (a0 * b0, a0 * b1, a1 * b0, a1 * b1);
+    let mid = (p00 >> 64) + (p01 & u64::MAX as u128) + (p10 & u64::MAX as u128);
+    let lo = (p00 & u64::MAX as u128) | (mid << 64);
+    let hi = p11 + (p01 >> 64) + (p10 >> 64) + (mid >> 64);
+    (hi, lo)
+}
+
+/// A 256-bit number divided by d (under 2^127): the quotient where it fits 128 bits, else none.
+fn div_wide((hi, lo): (u128, u128), d: u128) -> Option<u128> {
+    if hi >= d {
+        return None;
+    }
+    let (mut rem, mut q) = (hi, 0u128);
+    for i in (0..128).rev() {
+        rem = (rem << 1) | ((lo >> i) & 1);
+        q <<= 1;
+        if rem >= d {
+            rem -= d;
+            q |= 1;
+        }
+    }
+    Some(q)
+}
+
 /// The digits of a whole number (0 has one).
 fn digits(n: i128) -> u32 {
     if n == 0 {
@@ -383,8 +411,21 @@ impl Dec {
     }
 
     fn mul(&self, other: &Dec) -> Result<Dec, String> {
-        let coef = self.coef.checked_mul(other.coef).ok_or_else(too_large)?;
-        Dec::kept(coef, self.scale + other.scale)
+        let scale = self.scale + other.scale;
+        if let Some(coef) = self.coef.checked_mul(other.coef) {
+            return Dec::kept(coef, scale);
+        }
+        // two long decimals: the product is rounded, never the numbers it is of. Its 256 bits divided down to
+        // PLACES places first; only an answer still past MAX_DIGITS digits is too large (red's calculator card)
+        if scale <= PLACES {
+            return Err(too_large());
+        }
+        let cut = 10u128.checked_pow(scale - PLACES).ok_or_else(too_large)?;
+        let (hi, lo) = wide_mul(self.coef.unsigned_abs(), other.coef.unsigned_abs());
+        let (lo, carry) = lo.overflowing_add(cut / 2);
+        let q = div_wide((hi + carry as u128, lo), cut).ok_or_else(too_large)?;
+        let q = i128::try_from(q).map_err(|_| too_large())?;
+        Dec::kept(if (self.coef < 0) != (other.coef < 0) { -q } else { q }, PLACES)
     }
 
     /// The quotient to PLACES places, rounded.
@@ -490,6 +531,23 @@ mod tests {
     #[test]
     fn the_specs_examples() {
         assert_eq!(answer("12*7").as_deref(), Some("84"));
+        // the product rounded, never its numbers: two long decimals past the 128 bits a product is worked in
+        assert_eq!(
+            answer("1.234567890123456789012345 * 9.876543210987654321098765").as_deref(),
+            Some("12.193263113702")
+        );
+        assert_eq!(
+            answer("-1.234567890123456789012345 * 9.876543210987654321098765").as_deref(),
+            Some("-12.193263113702")
+        );
+        assert!(
+            reason(&format!("{} * {}", "9".repeat(30), "9".repeat(30))).is_some(),
+            "an answer past 30 digits still is one"
+        );
+        // a percent (purple's line 80): taken off the number before it, as a pocket calculator does; in parentheses
+        // it is a number of its own
+        assert_eq!(answer("100 - 10%").as_deref(), Some("90"));
+        assert_eq!(answer("100 - (10%)").as_deref(), Some("99.9"));
         assert_eq!(answer("1200 / 12").as_deref(), Some("100"));
         assert_eq!(answer("(3 + 4) * 2").as_deref(), Some("14"));
         assert_eq!(answer("15% of 80").as_deref(), Some("12"));

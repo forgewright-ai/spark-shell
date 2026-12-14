@@ -168,17 +168,18 @@ notify_seen() {   # notify_seen [ID...] -- looked at, all by default (an id of 0
     notify_call "$NOTIFY_OWN.Seen" "array:uint32:${_nsi:-0}" >/dev/null || return 0
     bar_redraw
 }
-# notify_send [--critical] CATEGORY SUMMARY [BODY [PLACE WORDS]] -- one of spark-shell's own. With PLACE, a click on it
+# notify_send [--critical|--replaces] CATEGORY SUMMARY [BODY [PLACE WORDS]] -- one of spark-shell's own. With PLACE, a click on it
 # opens home there, and WORDS say so on the card: notify-send waits for the click or the card's end, so it runs in a
 # session of its own and who sent it goes on. One too old to offer an action sends the card alone. A critical one
 # stays until dismissed, shows through do not disturb, and takes the place of the one of its category still on the
-# screen (NOTIFY_STANDS_FOR, the hint a server knows that by)
+# screen (NOTIFY_STANDS_FOR, the hint a server knows that by). --replaces: that place taken at the usual urgency,
+# for a card with no PLACE
 notify_send() {
-    _nsu=''; case $1 in --critical) shift; _nsu="string:$NOTIFY_STANDS_FOR:$1" ;; esac
+    _nsu=''; _nsg=''; case $1 in --critical) shift; _nsg=1; _nsu="string:$NOTIFY_STANDS_FOR:$1" ;; --replaces) shift; _nsu="string:$NOTIFY_STANDS_FOR:$1" ;; esac
     [ -n "${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1 || return 0
-    if [ -z "${4:-}" ]; then notify-send -a spark-shell ${_nsu:+-u critical -h "$_nsu"} -c "$1" -- "$2" "${3:-}" >/dev/null 2>&1 </dev/null || :; return 0; fi
+    if [ -z "${4:-}" ]; then notify-send -a spark-shell ${_nsg:+-u critical} ${_nsu:+-h "$_nsu"} -c "$1" -- "$2" "${3:-}" >/dev/null 2>&1 </dev/null || :; return 0; fi
     _nsc='k=$(notify-send -a spark-shell ${6:+-u critical -h "$6"} -c "$1" -A "default=$5" -- "$2" "$3" 2>/dev/null) || { notify-send -a spark-shell ${6:+-u critical -h "$6"} -c "$1" -- "$2" "$3"; exit 0; }; [ "$k" != default ] || exec "$0" desktop home "$4"'
-    apart sh -c "$_nsc" "$REPO/spark-shell" "$1" "$2" "${3:-}" "$4" "${5:-open it}" "$_nsu" </dev/null >/dev/null 2>&1 &
+    apart sh -c "$_nsc" "$REPO/spark-shell" "$1" "$2" "${3:-}" "$4" "${5:-open it}" "${_nsg:+$_nsu}" </dev/null >/dev/null 2>&1 &
 }
 notify_other() {   # -> the program that shows the notifications when it is not spark-shell's server; nothing when ours does, or none does yet: the bus starts ours at the first one
     ! notify_pid >/dev/null || return 0

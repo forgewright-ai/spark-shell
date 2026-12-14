@@ -36,8 +36,41 @@ import tempfile
 import time
 
 
-def listing():
-    """what runs, for the log: macOS has no /proc for the suite's own list"""
+def opened(pid):
+    """the files a process has open, by number: /proc where there is one, lsof on macOS; nothing when neither says"""
+    fds = "/proc/%d/fd" % pid
+    if os.path.isdir(fds):
+        found = []
+        try:
+            for n in sorted(os.listdir(fds), key=lambda n: int(n) if n.isdigit() else 0):
+                try:
+                    found.append("%s %s" % (n, os.readlink(os.path.join(fds, n))))
+                except OSError:
+                    pass
+        except OSError:
+            pass
+        return found
+    try:
+        out = subprocess.run(["lsof", "-a", "-p", str(pid), "-d", "0-63", "-Fftn"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    found, fd, kind = [], None, ""
+    for line in out.splitlines():   # lsof's fields, one a line: f the number, t the type, n the name
+        if line.startswith("f"):
+            fd, kind = line[1:], ""
+        elif line.startswith("t"):
+            kind = line[1:]
+        elif line.startswith("n") and fd is not None:
+            found.append("%s %s%s" % (fd, line[1:] or "?", " (%s)" % kind if kind in ("PIPE", "FIFO") else ""))
+            fd = None
+    return found
+
+
+def listing(under=None):
+    """what runs, for the log: macOS has no /proc for the suite's own list. With the cut command's pid, what each
+    process under it that has no child of its own has open: such a one waits on a pipe, a FIFO or a lock, and the
+    list of processes alone cannot say which (a provider sat 37 minutes with no child and its input gone, macOS,
+    2026-12-13, run 49118101834, and the cut named nothing it waited on)."""
     try:
         out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,etime=,args="], capture_output=True, text=True, timeout=20).stdout
     except (OSError, subprocess.SubprocessError):
@@ -45,6 +78,21 @@ def listing():
     print("== what runs")
     for line in out.splitlines():
         print(line[:200])
+    if under:
+        rows = []
+        for line in out.splitlines():
+            words = line.split(None, 3)
+            if len(words) == 4 and words[0].isdigit() and words[1].isdigit():
+                rows.append((int(words[0]), int(words[1]), words[3]))
+        below, grew = {under}, True
+        while grew:
+            more = {pid for pid, parent, _ in rows if parent in below} - below
+            below, grew = below | more, bool(more)
+        parents = {parent for _, parent, _ in rows}
+        waiting = [(pid, args) for pid, _, args in rows if pid in below and pid not in parents][:16]
+        print("== what the waiting ones have open (under the command, no child of their own)")
+        for pid, args in waiting:
+            print("%d %s: %s" % (pid, args[:80], "; ".join(opened(pid))[:600] or "nothing said"))
     sys.stdout.flush()
 
 
@@ -85,7 +133,7 @@ def run(seconds, lines, grace):
     except Told as t:
         child, line = running[-1] if running else (None, "nothing yet")
         print(f"deadline: got {signal.Signals(t.args[0]).name} after {time.monotonic() - start:.0f} s, while running: {line}", flush=True)
-        listing()
+        listing(child.pid if child is not None and child.poll() is None else None)
         if child is not None and child.poll() is None:
             stop(child, line, grace)
         return 128 + t.args[0]
@@ -113,7 +161,7 @@ def run_lines(seconds, lines, grace, end, running):
             status = child.wait(max(0.0, end - time.monotonic()))
         except subprocess.TimeoutExpired:
             print(f"deadline: cut after {seconds} s: {line}", flush=True)
-            listing()
+            listing(child.pid)
             stop(child, line, grace)
             return 124
         if status < 0:
@@ -151,7 +199,8 @@ def cases():
     case("a line's words are split as a shell splits them", [f"{sh} -c 'echo \"$1\"' x 'two words'"], 20, 0, said=("two words",))
     case("a command still running at the deadline is named, told to stop and says where it was: 124",
          [f"{sh} -c 'trap \"echo == part, cut short; exit 1\" TERM; {long} & wait $!'", f"{sh} -c 'echo later'"], 1, 124,
-         said=("deadline: cut after 1 s: ", "== what runs", "== part, cut short"), unsaid=("later", "ended with KILL"), within=10)
+         said=("deadline: cut after 1 s: ", "== what runs", "== what the waiting ones have open", f" {long}: 0 ", "== part, cut short"),
+         unsaid=("later", "ended with KILL"), within=15)
     case("the deadline is the whole run's: a second line is cut when the first used the time",
          [f"{sh} -c 'sleep 1'", f"{sh} -c '{long}'"], 2, 124, said=(f"deadline: cut after 2 s: /bin/sh -c '{long}'",), within=10)
     case("a command deaf to the stop has its whole group ended with KILL after the grace: 124",
@@ -166,7 +215,7 @@ def cases():
     for name, number in (("HUP", 129), ("TERM", 143)):   # a real signal, from the command to the deadline above it
         case(f"a {name} to the deadline itself names the running command, stops it and says where it was: {number}",
              [f"{sh} -c 'trap \"echo == part, cut short; exit 1\" TERM; kill -{name} $PPID; {long} & wait $!'", f"{sh} -c 'echo later'"], 20, number,
-             said=(f"deadline: got SIG{name} after ", f"while running: {sh} -c ", "== what runs", "== part, cut short"), unsaid=("later",), within=10)
+             said=(f"deadline: got SIG{name} after ", f"while running: {sh} -c ", "== what runs", "== what the waiting ones have open", "== part, cut short"), unsaid=("later",), within=15)
     case("a command starts with HUP and TERM open: its own TERM handler runs", [f"{sh} -c 'trap \"echo heard; exit 0\" TERM; kill -TERM $$; sleep 1; echo deaf'"], 20, 0,
          said=("heard",), unsaid=("deaf",))
     left = subprocess.run(["ps", "-A", "-o", "args="], capture_output=True, text=True).stdout
