@@ -8,7 +8,7 @@
 # with gaps between windows).
 # spark-shell desktop starts the desktop from a console, and
 # spark-shell desktop keys lists the keys. The desktop opens with one
-# terminal, and typing exit there leaves the desktop.
+# terminal, a terminal like any other: Super+Shift+e leaves the desktop.
 
 set $mod Mod4
 set $term foot
@@ -439,8 +439,10 @@ bindsym $mod+r mode "resize"
 exec @REPO@/spark-shell desktop --pending
 # The pad (spark-winpad) runs for the session: the glyphs on each title band, the focus order, the minimized windows
 exec @REPO@/spark-shell desktop pad start
-# key: Typing exit in the first window also leaves the desktop.
-exec sh -c '$term -e @REPO@/spark-shell desktop --first; swaymsg exit'
+# The first terminal: the keys once, then your shell. A terminal like any other: closing it or typing exit there
+# closes it and nothing more. Before, its end was the session's, with no question, and a window closed by
+# habit logged you out (2026-12-13). Leaving is Super+Shift+e or the power page, which ask.
+exec $term -e @REPO@/spark-shell desktop --first
 
 # Your own lines (#170): every file in this folder, read last, so a line there wins over one
 # above. spark-shell never writes there, and an update keeps a change made to this file by hand

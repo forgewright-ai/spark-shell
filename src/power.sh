@@ -103,7 +103,7 @@ power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
             power_lock_before || { echo "$(tl 'the desktop could not be locked, so the machine did not suspend')"; return 1; }   # locked on waking, or no suspend
             echo "suspending"
             if [ "$_pt" = systemd ]; then systemctl suspend >/dev/null 2>&1; else sudo -n /usr/bin/zzz >/dev/null 2>&1; fi || { echo "$(tl 'the machine did not suspend')"; return 1; } ;;
-        logout) wm_up || { echo "log out is the desktop's: Super+Shift+e, or exit in its first window"; return 1; }
+        logout) wm_up || { echo "log out is the desktop's: Super+Shift+e"; return 1; }
             echo "$(tl 'logging out')"; wm_exit >/dev/null 2>&1 || { echo "$(tl '%s did not exit' "$WM_NAME")"; return 1; } ;;
         restart|shutdown) _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
             _pc=reboot; _pw=restarting; [ "$1" = restart ] || { _pc=poweroff; _pw="shutting down"; }
@@ -353,17 +353,17 @@ panel_act_sound() {   # the out and mic steps: the device, the level, mute and u
 panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, back, a picture, words, the settings, else a palette's name
     case $_a in
         text|font) text_step "$_arg" ;;   # font: synonym
-        wallpaper) _r=$(cmd_theme wallpaper "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")" ;;
+        wallpaper) _r=$(cmd_theme wallpaper "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")"; login_kept_of "$_r" ;;
         wallpaper-color) _h=$(wall_hex "$_arg") || { echo "a color is a name ($(printf '%s' "$WALL_NAMES" | sed 's/ /, /g')) or #rrggbb"; return 1; }
-            _r=$(cmd_theme wallpaper "$_h" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")" ;;
+            _r=$(cmd_theme wallpaper "$_h" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")"; login_kept_of "$_r" ;;
         wallpaper-picture) _pp=$(wall_picture_ok "$_arg") || { echo "$_pp"; return 1; }
-            _r=$(cmd_theme wallpaper "$_pp" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "${_pp##*/}")" ;;
+            _r=$(cmd_theme wallpaper "$_pp" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "${_pp##*/}")"; login_kept_of "$_r" ;;
         save) _r=$(cmd_theme save "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'saved %s %s spark-shell theme %s brings it back' "$(layout_name_of "$_arg")" "$PANEL_SEP" "$(layout_name_of "$_arg")")" ;;
         delete) _r=$(THEME_UNDO=1; cmd_theme delete "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         restore) _r=$(cmd_theme restore "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         color) _r=$(cmd_theme color "${_arg%% *}" "${_arg#* color=}" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         export) _r=$(cmd_theme export "$_arg" spark-theme 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
-        install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 -E '^(installed|saved) ' ;;   # a file saves, a gallery name installs
+        install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 -E '^(installed|saved) '; login_kept_of "$_r" ;;   # a file saves, a gallery name installs
         colors|clock|pair|portrait) _r=$(cmd_theme "$_a" "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         pointer) # shellcheck disable=SC2086   # a cursor theme's name, then its size: two words
             _r=$(cmd_theme pointer $_arg 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
@@ -387,8 +387,8 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         family) family_step "$_arg" ;;
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
-        theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")" ;;   # an older spelling
-        *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")" ;;   # a palette's name, said by its title
+        theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")"; login_kept_of "$_r" ;;   # an older spelling
+        *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")"; login_kept_of "$_r" ;;   # a palette's name, said by its title
     esac
 }
 panel_act_layout() {   # the layout steps: open, delete, restore, rename, back, new, save, add

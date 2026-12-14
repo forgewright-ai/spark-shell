@@ -4134,6 +4134,30 @@ class ArchiveJobs(unittest.TestCase):
         self.assertEqual(self.until(first, ("done",))["state"], "done")
         self.assertEqual(self.until(second, ("done",))["made"], str(self.work / "two.txt"))
 
+    def test_a_look_at_a_job_as_it_starts_does_not_stop_its_start(self):
+        """A look at a job (its status, the page's row) holds the job's lock for an instant, shared, to see whether it
+        is held. A job that took its lock with one try and no wait gave up when a look landed on that instant: its
+        start failed without a word, and ten seconds later its record read "ended without finishing" (the reference
+        machine's gate, 2026-12-13: the job before "a second job waits" never reached running). Held here as a look
+        holds it, for half a second: the job waits for it and runs to its end."""
+        import fcntl
+        path = self.archive(4 << 20)
+        code, job = self.cli("new", self.jobs, "extract", path.name)
+        self.assertEqual(code, 0, job)
+        job = str(job)
+        look = os.open(self.jobs / (job + ".lock"), os.O_RDONLY)
+        fcntl.flock(look, fcntl.LOCK_SH)
+        try:
+            proc = subprocess.Popen([sys.executable, "-I", "-c", self.SLOW, str(REPO / "lib"), "run", str(self.jobs), job, "extract", str(path), str(self.work)],
+                                    env=self.env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.procs.append(proc)
+            time.sleep(0.5)
+            self.assertIsNone(proc.poll(), "the job gave up its start while a look held its lock")
+        finally:
+            fcntl.flock(look, fcntl.LOCK_UN)
+            os.close(look)
+        self.assertEqual(self.until(job, ("done",))["state"], "done")
+
     def test_two_stops_back_to_back_still_leave_nothing_ten_times(self):
         """Two TERMs, as a logout sends them (the desktop's end and the job's own watch) or two presses of Enter: the
         second must not cut the first's cleanup short. Started as the product starts it, through apart."""
