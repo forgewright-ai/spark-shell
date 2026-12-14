@@ -678,6 +678,9 @@ jobs:
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/lock_desktop_proof.py' \$HOME/proof/lock"
           # the login screen's card on this family's sway, speaking greetd's protocol to a stand-in in the proof's own folder: it draws, a wrong password is refused and the card stays, the right one asks for the user's login shell. The card and the protocol, not PAM
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/login_card_proof.py' \$HOME/proof/login"
+          # force quit by the keys on this family's sway: Super+q twice on a window that stays opens home at the windows; its row's close, then end;
+          # on System's running page end, then force, on a program that ignores TERM; each through the question page, a picture of each state
+          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/force_quit_proof.py' \$HOME/proof/quit"
       - name: the memory guard under real pressure, in a 256 MB cgroup of its own (test/memory_proof.py)
         # root makes the cgroup; the guard, spark-shell and everything in the
         # cgroup run as the plain user. Three hogs are stopped before the

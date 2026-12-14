@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""force_quit_pics.py TREE OUT dialog=F bar=F winpad=F -- force quit on a headless sway, by the keys, with a picture of
-each new state for the owner (handover step 13).
+"""force_quit_proof.py OUT -- force quit on a headless sway, by the keys, with a picture of each new state for the owner
+(handover step 13). SPARK_SHELL_DIALOG names the dialog's build; test/prove.sh and CI's desktop job run it.
 
 A window that does not close (test/window_stays.py) is pressed Super+q twice: sway asks it to close, it stays, and the
 second press opens home at the windows. Its row's steps (F9) offer close; close is asked on the question page and taken
@@ -8,10 +8,12 @@ by Up then Enter; the window stays, and its row then offers to end its program; 
 program that ignores TERM is ended the same way, is still running after five seconds, and its row then offers force,
 which ends it. Each step is a picture in OUT; said.txt says what was pressed and seen. Nothing outside the desk is asked.
 """
+import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -23,9 +25,11 @@ STUBBORN = "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\n
 
 
 def main():
-    fenced(whole=True)
-    tree, out = sys.argv[1], Path(sys.argv[2])
-    builds = dict(a.split("=", 1) for a in sys.argv[3:])
+    fenced()
+    dialog = os.environ.get("SPARK_SHELL_DIALOG", "")
+    if not os.access(dialog, os.X_OK):
+        raise SystemExit("SPARK_SHELL_DIALOG names no dialog")
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="quit-evidence."))
     shutil.rmtree(str(out), ignore_errors=True)
     out.mkdir(parents=True)
     d, word, n = None, "NOT-RUN", [0]
@@ -40,7 +44,7 @@ def main():
         return (d.dialog() or {}).get("name")
 
     try:
-        d = Desktop(tree, builds, out / "desk", screens=((1920, 1080, "normal"),))
+        d = Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1920, 1080, "normal"),))
         d.start()
         # the window that stays, and Super+q twice on it: the second press opens home at the windows
         closes = out / "stays.closes"
@@ -123,7 +127,7 @@ def main():
             (out / "said.txt").write_text("\n".join(d.said + [word]) + "\n")
             d.sh("grim", str(out / "last.png"), seconds=20)
             d.stop()
-    print(word)
+    print("force quit proof: %s; its pictures are in %s" % (word, out), flush=True)
     return {"G": 0, "R": 1, "N": 3}[word[0]]
 
 
