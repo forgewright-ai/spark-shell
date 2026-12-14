@@ -4039,6 +4039,43 @@ def heat(d):
     d.shell("bar", "hide", "temp")
 
 
+def docks(d):
+    """The on-screen keyboard docks at once (#a5-touch-home): turned on with no event sent after it, the windows' area
+    is shorter by its strip within a second, and whole again once it is off. It waited for a first event before."""
+    enter("docks", "the on-screen keyboard docked within a second of spark-shell keyboard screen on, with no event sent")
+    space = d.focused_space()
+    at = time.time()   # the bar's own strip docked first: the area without the keyboard is the one under the bar
+    while time.time() - at < 20 and (d.area(space) or (0, 0, 0, 0))[1] == 0:
+        time.sleep(0.05)
+    before = d.area(space)
+    ok(before is not None and before[1] > 0, "the bar docked before the keyboard: the windows' area %s" % (before,), before)
+    said = d.shell("desktop", "keyboard", "screen", "on")
+    if said.returncode != 0:   # the keyboard's own words from sway's log, beside the verb's
+        try:
+            said.said += " | sway's log: " + " / ".join(l.strip() for l in (d.work / "sway.log").read_text(errors="replace").splitlines() if "keyboard" in l)[-600:]
+        except OSError:
+            pass
+    ok(said.returncode == 0, "spark-shell desktop keyboard screen on", said.said[-800:])
+    at = time.time()
+    while time.time() - at < 5 and (d.area(space) or before)[3] > before[3] - 100:   # the strip: hundreds of pixels
+        time.sleep(0.05)
+    took, after = time.time() - at, d.area(space)
+    d.shot("docked")
+    # what the keyboard said, where it says it: started by sway's exec, its errors go to sway's log (red on #236:
+    # the record that tells a sway it cannot bind from a slow start)
+    try:
+        said_kb = [l.strip() for l in (d.work / "sway.log").read_text(errors="replace").splitlines() if "keyboard" in l][-8:]
+    except OSError:
+        said_kb = ["no sway log"]
+    ok(after is not None and after[3] <= before[3] - 100 and took <= 1.0,
+       "the keyboard docked in %.2f s (at most 1): the windows' area %s, %s before" % (took, after, before), (took, after, before, said_kb))
+    said = d.shell("desktop", "keyboard", "screen", "off")
+    at = time.time()
+    while time.time() - at < 10 and d.area(space) != before:
+        time.sleep(0.05)
+    ok(said.returncode == 0 and d.area(space) == before, "spark-shell desktop keyboard screen off: the windows' area whole again", (said.said[-200:], d.area(space)))
+
+
 def session(d, parts):
     """One desktop of the proof's: started, its parts run, ended."""
     global gate
@@ -4079,7 +4116,7 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, lambda number, _: sys.exit(128 + number))
     only = os.environ.get("BAR_PROOF_PARTS", "").split()   # the parts by name, for a run of some of them
-    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat)), (Live, (live,))):
+    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat, docks)), (Live, (live,))):
         parts = [part for part in parts if not only or part.__name__ in only]
         if parts:
             session(desk(evidence.resolve(), binary), parts)

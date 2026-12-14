@@ -424,11 +424,16 @@ login_keyring_off() {   # by the record: the marked lines out of greetd's PAM fi
     if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then root_do rm -f "$ROOT/$LOGIN_ETC/keyring.pam"; ok login "greetd's PAM file is as it was"
     else row todo login "greetd's PAM file keeps spark-shell's keyring lines -- spark-shell off login again"; fi
 }
-login_follow() {   # theme and wallpaper: the login screen takes the new look too, when it is on
+login_kept() { tl 'the login screen keeps its old look: run spark-shell on login at a terminal'; }   # what a look change says when the login screen could not follow
+login_kept_of() { printf '%s\n' "$1" | grep -Fx "$(login_kept)" || :; }   # login_kept_of LINES -> that line, where a run's lines hold it
+login_follow() {   # a change of look: the login screen takes it too, when it is on; where it could not (no root to write with), one line says so
     login_wanted || return 0
     theme_load; EXPR=$(render_expr)
     login_screen_apply
+    [ "$MODE" = apply ] && dialog_ok && [ -n "$(login_files_differ)" ] || return 0
+    echo "$(login_kept)"
 }
+login_follow_said() { login_kept_of "$(login_follow 2>/dev/null)"; }   # the follow for a step with one receipt of its own: quiet but for that line
 login_screen_off() {   # by the records alone: the boot back to getty, the screen's files gone once greetd stopped
     [ "$OS" != Darwin ] && login_screen_traces || return 0
     row_part=login
@@ -476,6 +481,7 @@ render_all() {
     for rel in $RENDERED; do
         render_one "$REPO/template/$rel" "$HOME/$rel"
     done
+    micro_settings_on
     prompt_render
     if desktop_wanted; then desktop_apply; fi
 }

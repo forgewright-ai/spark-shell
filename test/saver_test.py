@@ -192,7 +192,9 @@ ok("\u2588" in r.stdout, "by default the clock is full blocks")
 r = run("spark", "--ascii", "--block", "\u2588", "--frames", "1")
 ok(r.returncode == 2, "--ascii refuses a block that is not ASCII")
 ok(run("spark").returncode == 2, "play with no terminal is exit 2, nothing drawn")
-ok(run("spark", "--frames", "4", "--size", "40x10").stdout == run("spark", "--frames", "4", "--size", "40x10").stdout, "with no --seed, a look at frames is the same each time (seed 0); a played saver takes the time")
+# the clock is left out of the two looks: its minute is drawn in the frames, and two runs on either side of a
+# minute (the gate at 20:20:00 on 2026-12-13) differed by that alone
+ok(run("spark", "--frames", "4", "--size", "40x10", "--no-clock").stdout == run("spark", "--frames", "4", "--size", "40x10", "--no-clock").stdout, "with no --seed, a look at frames is the same each time (seed 0); a played saver takes the time")
 ok(run("--version").stdout.strip() == saver.VERSION, "--version")
 
 # played in a terminal, a key or a mouse move ends it as a signal does (#70), after a moment's
