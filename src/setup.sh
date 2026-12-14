@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN SEEN
-# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
+# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -385,6 +385,7 @@ cmd_off() {   # cmd_off [desktop|login]
     pm_detect
     off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT
     off_desktop_key
+    off_voice_key
     console_off   # the palette, the font, the login screen and the boot, as they were
     # spark's hook line survives the hand-back when spark is installed here
     hook_line=''
@@ -417,6 +418,11 @@ off_desktop_key() {   # a bare off hands the desktop back, so the config stops a
     config_is DESKTOP sway || return 0
     if [ "$MODE" = dry ]; then row would config "DESKTOP=none ($CONFIG)"; return 0; fi
     config_set DESKTOP none   # the config alone: the rest of this run still hands back the desktop it found
+}
+off_voice_key() {   # a bare off puts VOICE back to its default, so the next screen starts from it
+    config_is VOICE no || return 0
+    if [ "$MODE" = dry ]; then row would config "VOICE=yes ($CONFIG)"; return 0; fi
+    config_set VOICE yes
 }
 off_renders() {   # off_renders [desktop] -> the renders off hands back, off desktop's alone when asked: one list for the run and its dry run
     # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
@@ -482,7 +488,7 @@ off_would() {   # off_would [desktop|login]
     power_sleep_off
     lock_pam_off
     accounts_off
-    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT; off_desktop_key; pm_detect; console_off; fi
+    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT; off_desktop_key; off_voice_key; pm_detect; console_off; fi
     dry_close
 }
 

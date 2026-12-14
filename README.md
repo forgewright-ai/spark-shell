@@ -10,7 +10,14 @@ everything else works without one.
 
 ## Before you install
 
-spark-shell changes your machine. `spark-shell on` replaces your shell
+spark-shell changes your machine. `spark-shell on` shows what it can
+set up as numbered rows, each kept or dropped: the terminal, the
+desktop, the login screen, quiet boot and voice input. A number and
+Enter changes a row. On a new machine, `spark-shell on` answered Enter
+and y sets up the desktop, the login screen and quiet boot. Before the
+rows, a clean clone moves to the newest signed release.
+
+`spark-shell on` replaces your shell
 files and the settings of the tools it sets up (yours are saved as
 `.bak` files), installs packages (sudo) and sets the console colors,
 also at boot. On a Mac it sets a terminal profile instead.

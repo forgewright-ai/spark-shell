@@ -1,5 +1,6 @@
 # --- plan: the screen of a plain on, its parts, their marks and the choice
-# sets: PLAN_SHOWN
+# sets: PLAN_SHOWN PLAN_STEP
+# reads: CONFIG MODE NEON_SIZE OS PM PROGRAMS_SIZE SEMANTIC_SIZE TERM_NAME TMP VOICE_SIZE
 # A plain on at a terminal, with no --yes, shows the parts it can set up as
 # numbered rows, each kept or dropped. A number and Enter changes that row,
 # Enter alone goes to the question. A row's base is what the config says now;
@@ -62,7 +63,7 @@ plan_rows() {   # the screen: the nine rows, then the download, the password, th
     else plan_line 1 "$(tl terminal)" "$(tl 'your shell files, the prompt, tmux and micro in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"; fi
     _plp=''; ! wallpaper_target >/dev/null 2>&1 || _plp="; $(tl "spark-shell's own programs, about %s" "$(size_mb "$PROGRAMS_SIZE")")"
     ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _plp="$_plp; $(tl 'the search model, %s' "$(size_mb "$SEMANTIC_SIZE")")"
-    plan_line 2 "$(tl desktop)" "$(plan_says 2 "$(tl 'sway and foot; logging in on tty1 starts it')$_plp")"
+    plan_line 2 "$(tl desktop)" "$(plan_says 2 "$(tl 'sway and %s; logging in on tty1 starts it' "$TERM_NAME")$_plp")"
     plan_line 3 "$(tl 'login screen')" "$(plan_says 3 "$(tl 'on tty1 from the next boot (sudo)')")"
     plan_line 4 "$(tl 'quiet boot')" "$(plan_says 4 "$(tl 'no boot menu, no kernel or login messages, from the next boot (sudo)')")"
     plan_line 5 "$(tl 'voice input')" "$(plan_says 5 "$(tl 'dictation; the speech models, %s' "$(size_mb "$VOICE_SIZE")")")"

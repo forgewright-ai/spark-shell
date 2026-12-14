@@ -980,13 +980,15 @@ printf '%s\n' "$_od" | grep -qxF "would  config       LOGIN=no ($_okc)" && print
 printf '%s\n' "$_od" | grep -qxF "would  config       QUIET_LOGIN=no ($_okc)" && printf '%s\n' "$out" | grep -qxF "ok     config       QUIET_LOGIN=no ($_okc)" && grep -qx 'QUIET_LOGIN=no' "$_okc" \
     && ok "off: a quiet login held in the config is taken out of it too, a would row in the dry run" || bad "off quiet login key" "$(printf '%s\n' "$_od" "$out" | grep ' config '; cat "$_okc")"
 # a desktop held in the config: a bare off takes that key out too, so the next on sets up the terminal alone
-printf 'DESKTOP=sway\n' >> "$_okc"
+printf 'DESKTOP=sway\nVOICE=no\n' >> "$_okc"
 _odk=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run 2>&1) || :
 grep -qx 'DESKTOP=sway' "$_okc" && printf '%s\n' "$_odk" | grep -qxF "would  config       DESKTOP=none ($_okc)" \
     && ok "off --dry-run: a desktop held in the config is a would row, and the config is as it was" || bad "off dry-run desktop key" "$(printf '%s\n' "$_odk" | grep ' config '; cat "$_okc")"
 _odo=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off 2>&1) || :
 printf '%s\n' "$_odo" | grep -qxF "ok     config       DESKTOP=none ($_okc)" && grep -qx 'DESKTOP=none' "$_okc" && ! grep -qx 'DESKTOP=sway' "$_okc" \
     && ok "off: a desktop held in the config is taken out of it, so the next on does not bring the desktop back unasked" || bad "off desktop key" "$(printf '%s\n' "$_odo" | grep ' config '; cat "$_okc")"
+printf '%s\n' "$_odk" | grep -qxF "would  config       VOICE=yes ($_okc)" && printf '%s\n' "$_odo" | grep -qxF "ok     config       VOICE=yes ($_okc)" && grep -qx 'VOICE=yes' "$_okc" \
+    && ok "off: VOICE goes back to its default, a would row in the dry run, so the next screen starts from it" || bad "off voice key" "$(printf '%s\n' "$_odk" "$_odo" | grep ' config '; cat "$_okc")"
 if [ -n "$_vop" ]; then
     _vos=$(pstate "$_vop"); kill "$_vop" 2>/dev/null || :; wait "$_vop" 2>/dev/null || :
     printf '%s\n' "$_od" | grep -qx 'would  voice        dictation stopped' && printf '%s\n' "$out" | grep -qx 'ok     voice        dictation stopped' && case $_vos in ''|Z) : ;; *) false ;; esac \
@@ -13092,6 +13094,28 @@ GPG
     git -C "$U/d" remote set-url origin "$U/gone.git"
     out=$(sh "$D" update --dry-run 2>&1) && rc=0 || rc=$?
     [ "$rc" -eq 1 ] && [ "$out" = "spark-shell update: could not fetch the tags from origin" ] && ok "update: an origin that does not answer is still refused" || bad "update: no origin" "$rc $out"
+    # a plain on at a terminal: before the screen, a clean clone of main moves to the newest release a key in
+    # allowed-signers signed on main's own history (v9.10: v99.0 is unsigned, v50.0 another history's), says the key's
+    # fingerprint, and that tree's on shows the screen. Anything else: one line, and on goes on from the clone as it is
+    _mfp=$(ssh-keygen -lf "$U/key.pub" | awk '{ print $2 }')
+    mon() { printf '\nn\n' | env -u SPARK_SHELL_MOVED SPARK_SHELL_TEST_TTY=1 SPARK_SHELL_DIALOG_URL=none sh "$1/spark-shell" on 2>&1; }
+    git clone -q "$U/origin.git" "$U/m1"; out=$(mon "$U/m1") || :
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "spark-shell: moved to v9.10, signed by spark-shell-release (ED25519 key $_mfp)" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = 'spark-shell on sets up these parts of this machine:' ] \
+        && [ "$(git -C "$U/m1" rev-parse HEAD)" = "$(git -C "$U/m1" rev-parse 'v9.10^{commit}')" ] && [ "$(printf '%s\n' "$out" | grep -c '^spark-shell: moved to')" = 1 ] \
+        && ok "on: a clean clone of main moves to the newest signed release of its history before the screen, says the key's fingerprint, and the new tree shows the screen once" || bad "on: the move" "$out"
+    out=$(mon "$U/m1") || :
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "spark-shell: at v9.10, signed by spark-shell-release (ED25519 key $_mfp)" ] && ok "on: at the newest release, one line says so and who signed it" || bad "on: at the release" "$out"
+    git clone -q "$U/origin.git" "$U/m2"; echo x >> "$U/m2/spark-shell"; _was=$(git -C "$U/m2" rev-parse HEAD); out=$(mon "$U/m2") || :
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'spark-shell: the clone has changes of its own: this clone stays as it is' ] && [ "$(git -C "$U/m2" rev-parse HEAD)" = "$_was" ] \
+        && ok "on: a clone with changes of its own stays, in one line, and on goes on" || bad "on: changes of its own" "$out"
+    git clone -q "$U/origin.git" "$U/m3"; echo mine > "$U/m3/mine"; git -C "$U/m3" add mine; git -C "$U/m3" commit -q -m mine; _was=$(git -C "$U/m3" rev-parse HEAD); out=$(mon "$U/m3") || :
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'spark-shell: the clone has commits of its own: this clone stays as it is' ] && [ "$(git -C "$U/m3" rev-parse HEAD)" = "$_was" ] \
+        && ok "on: a clone with commits of its own stays, in one line" || bad "on: commits of its own" "$out"
+    git clone -q "$U/origin.git" "$U/m4"; git -C "$U/m4" remote set-url origin "$U/gone.git"; _was=$(git -C "$U/m4" rev-parse HEAD); out=$(mon "$U/m4") || :
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'spark-shell: could not fetch the releases from origin: this clone stays as it is' ] && [ "$(git -C "$U/m4" rev-parse HEAD)" = "$_was" ] \
+        && ok "on: no network, the clone stays, in one line" || bad "on: no network" "$out"
+    out=$(printf '\nn\n' | env -u SPARK_SHELL_MOVED SPARK_SHELL_DIALOG_URL=none sh "$U/m4/spark-shell" on --yes --dry-run 2>&1) || :
+    ! printf '%s\n' "$out" | grep -q '^spark-shell: \(moved\|at\|could\)' && ok "on: --yes and --dry-run never move the clone" || bad "on: no move under --yes" "$out"
     unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_CONFIG_NOSYSTEM
     rm -rf "$U"
 else

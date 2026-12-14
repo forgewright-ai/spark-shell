@@ -10864,3 +10864,165 @@ msgstr "cerca de %s GB de memória, %s GB reservados para a GPU"
 
 msgid "the login screen keeps its old look: run spark-shell on login at a terminal"
 msgstr "a tela de login mantém o visual anterior: execute spark-shell on login em um terminal"
+
+msgid "this clone stays as it is"
+msgstr "este clone fica como está"
+
+msgid "spark-shell: no signed release can be checked here (git, ssh-keygen and a clone are needed): %s"
+msgstr "spark-shell: aqui não é possível conferir uma versão assinada (são necessários git, ssh-keygen e um clone): %s"
+
+msgid "spark-shell: the clone is shallow: %s"
+msgstr "spark-shell: o clone é raso: %s"
+
+msgid "spark-shell: the clone has changes of its own: %s"
+msgstr "spark-shell: o clone tem mudanças próprias: %s"
+
+msgid "spark-shell: the clone has commits of its own: %s"
+msgstr "spark-shell: o clone tem commits próprios: %s"
+
+msgid "spark-shell: could not fetch the releases from origin: %s"
+msgstr "spark-shell: não foi possível buscar as versões de origin: %s"
+
+msgid "spark-shell: no release signed by a key in allowed-signers: %s"
+msgstr "spark-shell: nenhuma versão assinada por uma chave de allowed-signers: %s"
+
+msgid "spark-shell: at %s, signed by %s"
+msgstr "spark-shell: em %s, assinada por %s"
+
+msgid "spark-shell: %s is signed, but its release is not published yet: %s"
+msgstr "spark-shell: %s está assinada, mas a versão ainda não foi publicada: %s"
+
+msgid "spark-shell: could not move the clone to %s: %s"
+msgstr "spark-shell: não foi possível mover o clone para %s: %s"
+
+msgid "spark-shell: moved to %s, signed by %s"
+msgstr "spark-shell: movido para %s, assinada por %s"
+
+msgid "it needs the desktop (2)"
+msgstr "precisa da área de trabalho (2)"
+
+msgid "cannot be had yet"
+msgstr "ainda não está disponível"
+
+msgid "no speech build for this machine yet"
+msgstr "ainda não há uma compilação de voz para esta máquina"
+
+msgid "spark-shell on sets up these parts of this machine:"
+msgstr "spark-shell on configura estas partes desta máquina:"
+
+msgid "your shell files, the prompt, tmux and micro; Terminal.app's colors and font; Monaspace, %s"
+msgstr "seus arquivos do shell, o prompt, tmux e micro; as cores e a fonte do Terminal.app; Monaspace, %s"
+
+msgid "your shell files, the prompt, tmux and micro in your colors; the console colors; Monaspace, %s"
+msgstr "seus arquivos do shell, o prompt, tmux e micro nas suas cores; as cores do console; Monaspace, %s"
+
+msgid "spark-shell's own programs, about %s"
+msgstr "os programas próprios do spark-shell, cerca de %s"
+
+msgid "the search model, %s"
+msgstr "o modelo de busca, %s"
+
+msgid "sway and %s; logging in on tty1 starts it"
+msgstr "sway e %s; entrar no tty1 o inicia"
+
+msgid "on tty1 from the next boot (sudo)"
+msgstr "no tty1 a partir da próxima inicialização (sudo)"
+
+msgid "quiet boot"
+msgstr "inicialização silenciosa"
+
+msgid "no boot menu, no kernel or login messages, from the next boot (sudo)"
+msgstr "sem menu de inicialização nem mensagens do kernel ou do login, a partir da próxima inicialização (sudo)"
+
+msgid "dictation; the speech models, %s"
+msgstr "ditado; os modelos de voz, %s"
+
+msgid "local AI"
+msgstr "a IA local"
+
+msgid "the AI's voice"
+msgstr "a voz da IA"
+
+msgid "browser"
+msgstr "navegador"
+
+msgid "mail"
+msgstr "e-mail"
+
+msgid "in all"
+msgstr "no total"
+
+msgid "about %s to fetch, the packages aside"
+msgstr "cerca de %s para baixar, fora os pacotes"
+
+msgid "one password (sudo)"
+msgstr "uma senha (sudo)"
+
+msgid "password"
+msgstr "senha"
+
+msgid "way back"
+msgstr "como voltar"
+
+msgid "spark-shell off puts back what this run sets up; packages stay"
+msgstr "spark-shell off desfaz o que esta execução configurar; os pacotes ficam"
+
+msgid "missing packages require a full system upgrade; pacman asks first"
+msgstr "os pacotes que faltam exigem uma atualização completa do sistema; o pacman pergunta antes"
+
+msgid "upgrade"
+msgstr "atualização"
+
+msgid "A number and Enter changes its row; Enter alone goes on: "
+msgstr "Um número e Enter muda a linha; Enter sozinho segue: "
+
+msgid "the terminal is always set up"
+msgstr "o terminal sempre é configurado"
+
+msgid "%s cannot be changed here: %s"
+msgstr "%s não pode ser mudado aqui: %s"
+
+msgid "%s is not a row: type a number from 1 to 9, or Enter alone"
+msgstr "%s não é uma linha: digite um número de 1 a 9, ou só Enter"
+
+msgid "the packages"
+msgstr "os pacotes"
+
+msgid "the terminal"
+msgstr "o terminal"
+
+msgid "the console"
+msgstr "o console"
+
+msgid "the desktop's programs"
+msgstr "os programas da área de trabalho"
+
+msgid "the steps that need sudo, the login screen and quiet boot last"
+msgstr "os passos que precisam de sudo, por último a tela de login e a inicialização silenciosa"
+
+msgid "the large downloads: the search model and voice"
+msgstr "os downloads grandes: o modelo de busca e a voz"
+
+msgid "step %s of %s: %s"
+msgstr "passo %s de %s: %s"
+
+msgid "the desktop"
+msgstr "a área de trabalho"
+
+msgid "the login screen"
+msgstr "a tela de login"
+
+msgid "and"
+msgstr "e"
+
+msgid "Set up: %s."
+msgstr "Configurado: %s."
+
+msgid "Restart to reach the login screen."
+msgstr "Reinicie para chegar à tela de login."
+
+msgid "restart now? [Y/n] "
+msgstr "reiniciar agora? [S/n] "
+
+msgid "Log out and log in on the first console (tty1) to start the desktop."
+msgstr "Saia e entre no primeiro console (tty1) para iniciar a área de trabalho."

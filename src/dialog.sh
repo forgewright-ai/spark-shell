@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the dialog
 # sets: DIALOG_BIN DIALOG_URL PATCH_SIGNER PROGRAMS_SIZE SEMANTIC_LOG SEMANTIC_MODEL SEMANTIC_SHA256 SEMANTIC_SIZE SEMANTIC_URL WALLPAPER_BIN
-# reads: MODE OS REPO STATE_DIR TMP
+# reads: MODE OS REPO STATE_DIR TMP VERBOSE
 DIALOG_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-dialog
 DIALOG_URL=${SPARK_SHELL_DIALOG_URL:-https://github.com/forgewright-ai/spark-shell/releases/download}   # the release assets; file:// or none in the tests
 # the embedding model, pinned by its sha256 and size
@@ -121,8 +121,9 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
     exec "$REPO/spark-shell" on --yes     # the new tree applies itself
 }
-release_newest() {   # -> the newest release tag here that a key in allowed-signers signed and that fits its kind; false when none
+release_newest() {   # -> the newest release tag on origin's own branches that a key in allowed-signers signed and that fits its kind; false when none
     for _rn in $(git -C "$REPO" tag -l 'v[0-9]*.[0-9]*' --sort=-v:refname); do
+        [ -n "$(git -C "$REPO" for-each-ref --contains "refs/tags/$_rn" refs/remotes 2>/dev/null)" ] || continue   # another history's tag, signed by the same key, is not this clone's
         tag_trusted "$_rn" && patch_fits "$_rn" && { printf '%s\n' "$_rn"; return 0; }
     done
     return 1
@@ -136,7 +137,7 @@ on_move() {   # before the screen of a plain on: a clean clone moves to the newe
     [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" != true ] || { echo "$(tl 'spark-shell: the clone is shallow: %s' "$_mstay")"; return 0; }
     [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || { echo "$(tl 'spark-shell: the clone has changes of its own: %s' "$_mstay")"; return 0; }
     [ -n "$(git -C "$REPO" for-each-ref --contains HEAD refs/remotes refs/tags 2>/dev/null)" ] || { echo "$(tl 'spark-shell: the clone has commits of its own: %s' "$_mstay")"; return 0; }
-    LC_ALL=C git -C "$REPO" fetch -q origin 'refs/tags/*:refs/tags/*' >/dev/null 2>&1 || { echo "$(tl 'spark-shell: could not fetch the releases from origin: %s' "$_mstay")"; return 0; }
+    LC_ALL=C git -C "$REPO" fetch -q origin '+refs/heads/*:refs/remotes/origin/*' 'refs/tags/*:refs/tags/*' >/dev/null 2>&1 || { echo "$(tl 'spark-shell: could not fetch the releases from origin: %s' "$_mstay")"; return 0; }
     _mto=$(release_newest) || { echo "$(tl 'spark-shell: no release signed by a key in allowed-signers: %s' "$_mstay")"; return 0; }
     _mby=$(release_key "$_mto")
     if [ "$(git -C "$REPO" rev-parse HEAD)" = "$(git -C "$REPO" rev-parse "refs/tags/$_mto^{commit}")" ]; then

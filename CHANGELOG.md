@@ -2,6 +2,25 @@
 
 ## vnext
 
+- `spark-shell on` shows what it can set up as numbered rows, each
+  kept or dropped: the terminal, the desktop, the login screen, quiet
+  boot and voice input; the local AI, its voice, the browser and mail
+  are rows that cannot be had yet. A number and Enter changes a row,
+  Enter alone goes to the question. Under the rows: the download, one
+  password (sudo) and the way back.
+- On a new machine, a plain `spark-shell on` answered Enter and y now
+  sets up the desktop, the login screen and quiet boot. On a machine
+  set up before, the rows start from its config, and Enter and y
+  change nothing. `spark-shell on --yes` is as it was.
+- Before the rows, a clean clone moves to the newest release signed
+  by a key in its `allowed-signers` and names that key's fingerprint.
+  A clone with changes or commits of its own, or no network, stays as
+  it is, in one line.
+- The run says each step ("step 2 of 5: the terminal"), ends with one
+  line of what was set up and the one next step, and offers to
+  restart when the login screen was set up and nobody else is logged
+  in.
+- `spark-shell off` also puts `VOICE` back to its default.
 - `spark-shell off` also takes the desktop and the quiet login out of
   the config (`DESKTOP=none`, `QUIET_LOGIN=no`), as it did the login
   screen and quiet boot. A later `spark-shell on` sets up the terminal
