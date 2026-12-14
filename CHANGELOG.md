@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.219.22
+
+- At the battery's last level, 3 percent or above where upower acts,
+  a card counts down one minute and the machine then shuts down
+  cleanly. Plugging in or cancel on the card keeps it on. The power
+  page turns the warning and the shut down on or off.
+
 ## v0.219.21
 
 - A program that plays a video can now hold the idle screen and the
