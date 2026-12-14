@@ -10635,6 +10635,23 @@ msgstr "tamaño de home %s"
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size admite auto, un tamaño de 6 a 40, bigger o smaller"
 
+msgid "dock-home takes the pixels home needs"
+msgstr "dock-home toma los píxeles que necesita el inicio"
+
+msgid "home is not open"
+msgstr "el inicio no está abierto"
+
+msgid "too little room above the on-screen keyboard: %s pixels"
+msgstr "muy poco espacio sobre el teclado en pantalla: %s píxeles"
+
+msgid "home is above the on-screen keyboard"
+msgstr "el inicio está sobre el teclado en pantalla"
+
+msgid "home is back as it was"
+msgstr "el inicio vuelve a estar como estaba"
+
+msgid "home stays where it was put"
+msgstr "el inicio se queda donde se puso"
 msgid "open a new shell (exec $SHELL): it reads your new shell files"
 msgstr "abre una shell nueva (exec $SHELL): lee tus nuevos archivos de shell"
 
@@ -10797,3 +10814,15 @@ msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarl
 
 msgid "spark-shell sbom: %s did not answer in %s seconds; try again"
 msgstr "spark-shell sbom: %s no respondió en %s segundos; inténtalo de nuevo"
+
+msgid "%s memory"
+msgstr "%s de memoria"
+
+msgid "%s GB memory, %s GB of it set aside for the GPU"
+msgstr "%s GB de memoria, %s GB reservados para la GPU"
+
+msgid "about %s GB memory, %s GB of it set aside for the GPU"
+msgstr "unos %s GB de memoria, %s GB reservados para la GPU"
+
+msgid "the login screen keeps its old look: run spark-shell on login at a terminal"
+msgstr "la pantalla de inicio de sesión conserva su aspecto anterior: ejecuta spark-shell on login en una terminal"

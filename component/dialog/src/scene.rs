@@ -363,6 +363,8 @@ const PATH_RULE: f64 = 96.0;
 const FOOT: f64 = 48.0;
 const FOOT_LINE: f64 = 26.0;
 const STATUS: f64 = 28.0;
+/// A tap target's height on the path line (#a5-touch-home): 9 mm at 96 dots an inch, on the sheets' measure.
+pub const TAP: f64 = 36.0;
 const STATUS_AIR: f64 = 12.0;
 /// A window narrower than this shows an app's details as a page, not beside the list.
 const SPLIT_MIN: f64 = 600.0;
@@ -1233,6 +1235,16 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         names.push((sub, None));
     }
     let mut x = g.inset;
+    // a tap's box on this line: 9 mm high, around the words, between the line above and the rule (#a5-touch-home)
+    let tap_top = (base - m.sup / 2.0 - m.px(TAP) / 2.0).round();
+    // the way back first, on any page below home: a tap is Esc, as a finger has no key for it
+    if app.can_go_back() && app.view != View::Home {
+        // at the text's own size, to read as a way back; its box a thumb's, as wide as it is high (purple's line 93)
+        let w = pen.text(x, base, "\u{2190}", Size::Main, t.accent, false);
+        let bw = m.px(TAP).max(w + m.px(16.0));
+        pen.hit(x + w / 2.0 - bw / 2.0, tap_top, bw, m.px(TAP), Target::Key(HintKey::Escape));
+        x += w + m.px(12.0);
+    }
     let last = names.len() - 1;
     for (k, (name, target)) in names.into_iter().enumerate() {
         // the last name is cut where the count starts; an earlier one is short. A file's name is cut in its
@@ -1253,7 +1265,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         };
         let w = pen.text(x, base, &name, Size::Small, color, false);
         if let Some(target) = target.filter(|_| live) {
-            pen.hit(x - m.px(4.0), base - m.sup - m.px(6.0), w + m.px(8.0), m.sh + m.px(10.0), target);
+            pen.hit(x - m.px(4.0), tap_top, w + m.px(8.0), m.px(TAP), target);
         }
         x += w;
         if k < last {
@@ -1478,7 +1490,13 @@ impl Keys {
                 for (i, action) in actions.iter().enumerate() {
                     let a = if actions.len() == 1 { start } else { from + (x - from) * i as f64 / n };
                     let b = from + (x - from) * (i + 1) as f64 / n;
-                    pen.hit(a, base - m.px(21.0), b - a, m.px(33.0), Target::Key(*action));
+                    // a chip's tap is the row's whole height where the keys are one line (#a5-touch-home)
+                    let (ty, th) = if self.lines <= 1 {
+                        (g.foot + 1.0, m.px(FOOT) - 1.0)
+                    } else {
+                        (base - m.px(21.0), m.px(33.0))
+                    };
+                    pen.hit(a, ty, b - a, th, Target::Key(*action));
                 }
             }
             x += m.px(20.0);
