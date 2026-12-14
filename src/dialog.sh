@@ -139,6 +139,9 @@ on_move() {   # before the screen of a plain on: a clean clone moves to the newe
     [ -n "$(git -C "$REPO" for-each-ref --contains HEAD refs/remotes refs/tags 2>/dev/null)" ] || { echo "$(tl 'spark-shell: the clone has commits of its own: %s' "$_mstay")"; return 0; }
     LC_ALL=C git -C "$REPO" fetch -q origin '+refs/heads/*:refs/remotes/origin/*' 'refs/tags/*:refs/tags/*' >/dev/null 2>&1 || { echo "$(tl 'spark-shell: could not fetch the releases from origin: %s' "$_mstay")"; return 0; }
     _mto=$(release_newest) || { echo "$(tl 'spark-shell: no release signed by a key in allowed-signers: %s' "$_mstay")"; return 0; }
+    if _mfl=$(tag_floor tag_trusted) && ! tag_behind "refs/tags/$_mfl" "refs/tags/$_mto"; then   # never below the release this clone already holds
+        echo "$(tl 'spark-shell: origin offers %s, older than %s, which this clone holds: %s' "$_mto" "$_mfl" "$_mstay")"; return 0
+    fi
     _mby=$(release_key "$_mto")
     if [ "$(git -C "$REPO" rev-parse HEAD)" = "$(git -C "$REPO" rev-parse "refs/tags/$_mto^{commit}")" ]; then
         echo "$(tl 'spark-shell: at %s, signed by %s' "$_mto" "$_mby")"; return 0

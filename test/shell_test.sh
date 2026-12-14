@@ -13125,6 +13125,12 @@ GPG
     git clone -q "$U/origin.git" "$U/m4"; git -C "$U/m4" remote set-url origin "$U/gone.git"; _was=$(git -C "$U/m4" rev-parse HEAD); out=$(mon "$U/m4") || :
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'spark-shell: could not fetch the releases from origin: this clone stays as it is' ] && [ "$(git -C "$U/m4" rev-parse HEAD)" = "$_was" ] \
         && ok "on: no network, the clone stays, in one line" || bad "on: no network" "$out"
+    git clone -q "$U/origin.git" "$U/m5"; _was=$(git -C "$U/m5" rev-parse HEAD); _main=$(git -C "$U/origin.git" rev-parse main)
+    git -C "$U/origin.git" update-ref refs/heads/main "$(git -C "$U/origin.git" rev-parse 'v9.7^{commit}')"   # origin's main set back to an older release
+    out=$(mon "$U/m5") || :
+    git -C "$U/origin.git" update-ref refs/heads/main "$_main"
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'spark-shell: origin offers v9.7, older than v9.10, which this clone holds: this clone stays as it is' ] && [ "$(git -C "$U/m5" rev-parse HEAD)" = "$_was" ] \
+        && ok "on: never moves below the release the clone already holds, whatever origin's branches say" || bad "on: below the floor" "$out"
     out=$(printf '\nn\n' | env -u SPARK_SHELL_MOVED SPARK_SHELL_DIALOG_URL=none sh "$U/m4/spark-shell" on --yes --dry-run 2>&1) || :
     ! printf '%s\n' "$out" | grep -q '^spark-shell: \(moved\|at\|could\)' && ok "on: --yes and --dry-run never move the clone" || bad "on: no move under --yes" "$out"
     unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_CONFIG_NOSYSTEM
