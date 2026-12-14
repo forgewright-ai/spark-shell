@@ -804,12 +804,12 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
                     wide: ([($r.columns[0] // ""), ($w.placed | tr)]),
                     line: (([$r.text] + $r.columns + [("workspace %s" | tr | sub("%s"; $w.place)), ($w.placed | tr)]) | map(select(. != "")) | join(" \($sep) ")),
                     tool: ($r.tool + {said: "put in front"}),
-                    more: [step("window_move"; {name: $id}; "move to workspace") + {value: $w.place, children: ("spark-shell://window/rows/move/" + $id)},
+                    more: ([step("window_move"; {name: $id}; "move to workspace") + {value: $w.place, children: ("spark-shell://window/rows/move/" + $id)},
                            step("window_place"; {name: $id}; "placement") + {value: $w.placed, children: ("spark-shell://window/rows/place/" + $id)},
                            step("window_capture"; {what: "window", name: $id}; "capture this window") + (if $capkey == null then {} else {key: $capkey} end),
                            step("window_close"; {name: $id}; "close")]
                           + (if $id == $left and $leftprog != "" then [step("window_end"; {name: $id}; ("end %s" | tr | sub("%s"; $leftprog)))]
-                                + (if $forced == $leftprog then [step("window_force"; {name: $id}; ("force %s" | tr | sub("%s"; $leftprog)))] else [] end) else [] end)}]
+                                + (if $forced == $leftprog then [step("window_force"; {name: $id}; ("force %s" | tr | sub("%s"; $leftprog)))] else [] end) else [] end))}]
                + (if ($f.here.empty // false) then [{id: "window:none", sign: "blank", text: ("no windows here" | tr), tool: null, more: [], columns: [], children: null, group: ($f.here.group | screened), muted: true, ws: $f.here.ws}] else [] end)
                | sort_by([.ws < 0, .ws]) | map(del(.ws))) as $wins
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what != "window")]) as $caps

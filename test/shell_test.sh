@@ -7564,11 +7564,16 @@ STUB
             && ok "a window that does not close: no end offered or taken before a close; after it the row offers to end the program by its name, then force; force ends a program that ignores TERM, and the offers are gone" \
             || bad "window end" "rows: $(wrows 1 | jq -c '[.rows[]? | {id, t: .tool.name, a: .tool.arguments, m: [.more[]?.name]}]' 2>&1 | cut -c1-600) | 1: $(wq_more 1) | 2: $(ans 2 | cut -c1-200) | 4: $(wq_more 4) | 5: $(wsaid 5) | 6: $(wq_more 6) | 7: $(ans 7 | cut -c1-200) | wait=$_wqw | 8: $(wq_more 8)"
         kill -KILL "$_wq" 2>/dev/null || :
-        # a window whose process is the desktop's own (a terminal's, an X window that names Xwayland): no end is offered
-        echo 1 > "$HOME/win.pid"
+        # a window whose process is the desktop's own (a terminal's, an X window that names Xwayland): no end is offered.
+        # A process named as the terminal is, the kept name; never pid 1, which as CI's root is a tail end could take
+        mkdir -p "$H/kept"; printf 'import time\ntime.sleep(600)\n' > "$H/kept/foot"
+        python3 -I "$H/kept/foot" & _wqk=$!
+        _wqi=0; while [ "$_wqi" -lt 50 ]; do case $(tr '\000' ' ' 2>/dev/null < "/proc/$_wqk/cmdline" || :) in *kept/foot*) break ;; esac; sleep 0.1; _wqi=$((_wqi + 1)); done
+        echo "$_wqk" > "$HOME/win.pid"
         ( export SWAYSOCK=/tmp/x SPARK_SHELL_PROC=/proc
           mcp window "$(rq 1 resources/read '{"uri":"spark-shell://window/rows"}')" "$(call 3 window_close '{"name":"77"}')" "$(rq 4 resources/read '{"uri":"spark-shell://window/rows"}')" )
-        [ "$(wq_more 4)" = 'window_close=close' ] && ok "a window that did not close and whose program cannot be told (its process is not a program of yours to end): no end offered" || bad "window end untold" "$(wq_more 4) | $(wrows 4 | cut -c1-300)"
+        kill "$_wqk" 2>/dev/null || :; wait "$_wqk" 2>/dev/null || :
+        [ "$(wq_more 4)" = 'window_close=close' ] && ok "a window that did not close and whose program is one of the desktop's own (the terminal's name): no end offered" || bad "window end untold" "$(wq_more 4) | $(wrows 4 | cut -c1-300)"
         # Super+q's second half: sway marked the window and asked it to close. A window still marked is remembered; the
         # same one pressed again within five seconds opens home at the windows; one that closed forgets; an old press
         # is a first press again
