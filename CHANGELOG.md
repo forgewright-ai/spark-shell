@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.219.21
+
+- A program that plays a video can now hold the idle screen and the
+  lock for as long as it plays (it asks the session's screen saver
+  name, as Firefox does). spark-shell desktop hold and check say who
+  holds. Locking by key or from power always works.
+
 ## v0.219.20
 
 - spark-shell's own notifications take the place of the one before
