@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- `spark-shell off` also takes the desktop and the quiet login out of
+  the config (`DESKTOP=none`, `QUIET_LOGIN=no`), as it did the login
+  screen and quiet boot. A later `spark-shell on` sets up the terminal
+  alone until you ask for more. `spark-shell off --dry-run` shows each
+  as a row.
+
 ## v0.219.15
 
 
