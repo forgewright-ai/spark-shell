@@ -98,10 +98,12 @@ class Book:
         self.open = set()       # the ids whose close is still due: apart from where a record is, since a transient one is not kept
         self.dnd = False
 
-    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender="", launch=False):
+    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender="", launch=False, own=False):
         """A notification as an app sent it -> its record, open, and its SENDER's (a unique bus name: the app's name is
         its own word). One that replaces one its sender holds here, on the screen or in the history, keeps its id; so
-        does one that stands for another of its sender's on the screen (the STANDS_FOR hint). LAUNCH: the card of a
+        does one that stands for another of its sender's on the screen (the STANDS_FOR hint). OWN: sent by spark-shell's
+        own process (ours()), kept on the record: one of ours stands for one of ours by the hint across senders, since
+        each of spark-shell's cards comes from a notify-send of its own. Never by an id, and never another app's. LAUNCH: the card of a
         launch from home (lib/launch_watch.py's, LAUNCH_HINT): it shows under do not disturb, is never kept, never
         written and never counted, as the answer to the person's own action."""
         try:
@@ -120,15 +122,16 @@ class Book:
             pairs, summary = [], str(summary)[:LAUNCH_MOST]
             body = (plain(body).splitlines() or [""])[0][:LAUNCH_MOST]
         stands_for = cut(hints.get(STANDS_FOR, ""), "category")
-        if not replaces and stands_for:
-            replaces = next((n["id"] for n in self.shown if n["sender"] == sender and n["app"] == cut(app, "app") and n.get("stands_for") == stands_for), 0)
         nid = int(replaces) if replaces and self.owner(replaces) == sender else 0
+        if not replaces and stands_for:
+            nid = next((n["id"] for n in self.shown if n["app"] == cut(app, "app") and n.get("stands_for") == stands_for
+                        and (n["sender"] == sender or (own and n.get("own")))), 0)
         if not nid:
             self.last = self.last + 1 if self.last < 0xFFFFFFFE else 1
             nid = self.last
         self.open.add(nid)
         return {"id": nid, "sender": sender, "app": cut(app, "app"), "summary": cut(summary, "summary"), "body": cut(plain(body), "body"),
-                "urgency": urgency, "category": cut(hints.get("category", ""), "category"), "stands_for": stands_for,
+                "urgency": urgency, "category": cut(hints.get("category", ""), "category"), "stands_for": stands_for, "own": bool(own),
                 "actions": pairs, "ms": ms,
                 "transient": launch or bool(hints.get("transient", False)), "launch": launch,
                 "time": int(now if now is not None else time.time())}
@@ -531,8 +534,14 @@ def serve(state_path, look_path, drawer_cmd):
                     launch = runs_watch(int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus")))
                 except dbus.exceptions.DBusException:
                     pass
+            own = False
+            if hints.get(STANDS_FOR):   # asked of the bus only for a card that stands for another: one call a card
+                try:
+                    own = ours(int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus")))
+                except dbus.exceptions.DBusException:
+                    pass
             note = self.book.note(app, int(replaces), summary, body, [str(a) for a in actions], dict(hints), int(timeout),
-                                  sender=str(sender or ""), launch=launch)
+                                  sender=str(sender or ""), launch=launch, own=own)
             pops = self.book.pops(note, self.draws())
             self.left(self.book.add(note, pops), EXPIRED)
             if pops:

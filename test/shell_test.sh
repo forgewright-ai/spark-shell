@@ -961,7 +961,7 @@ if [ "$(uname -s)" != Darwin ]; then
     echo "$_vop" > "$_vor/spark-shell-voice/pid"
 fi
 # a login screen and a quiet boot held in the config: off takes both keys out, so a later on (--yes among them) never brings them back unasked
-mkdir -p "$HOME/.config/spark-shell"; printf 'LOGIN=yes\nQUIET_BOOT=yes\n' >> "$HOME/.config/spark-shell/config"
+mkdir -p "$HOME/.config/spark-shell"; printf 'LOGIN=yes\nQUIET_LOGIN=yes\nQUIET_BOOT=yes\n' >> "$HOME/.config/spark-shell/config"
 out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run); _od=$out; _offdry=$out
 printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.tmux\.conf' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
     && ok "off --dry-run: would rows for the rc link, the renders and the .bak, then the count" || bad "off dry-run rows" "$out"
@@ -976,6 +976,16 @@ printf '%s\n' "$_od" | grep -qxF "would  config       LOGIN=no ($_okc)" && print
     && printf '%s\n' "$out" | grep -qxF "ok     config       LOGIN=no ($_okc)" && printf '%s\n' "$out" | grep -qxF "ok     config       QUIET_BOOT=no ($_okc)" \
     && grep -qx 'LOGIN=no' "$_okc" && grep -qx 'QUIET_BOOT=no' "$_okc" && ! grep -q '=yes$' "$_okc" \
     && ok "off: a login screen and a quiet boot held in the config are taken out of it, each a would row in the dry run, so the next on does not bring them back" || bad "off boot keys" "$(printf '%s\n' "$_od" "$out" | grep ' config '; cat "$_okc")"
+printf '%s\n' "$_od" | grep -qxF "would  config       QUIET_LOGIN=no ($_okc)" && printf '%s\n' "$out" | grep -qxF "ok     config       QUIET_LOGIN=no ($_okc)" && grep -qx 'QUIET_LOGIN=no' "$_okc" \
+    && ok "off: a quiet login held in the config is taken out of it too, a would row in the dry run" || bad "off quiet login key" "$(printf '%s\n' "$_od" "$out" | grep ' config '; cat "$_okc")"
+# a desktop held in the config: a bare off takes that key out too, so the next on sets up the terminal alone
+printf 'DESKTOP=sway\n' >> "$_okc"
+_odk=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run 2>&1) || :
+grep -qx 'DESKTOP=sway' "$_okc" && printf '%s\n' "$_odk" | grep -qxF "would  config       DESKTOP=none ($_okc)" \
+    && ok "off --dry-run: a desktop held in the config is a would row, and the config is as it was" || bad "off dry-run desktop key" "$(printf '%s\n' "$_odk" | grep ' config '; cat "$_okc")"
+_odo=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off 2>&1) || :
+printf '%s\n' "$_odo" | grep -qxF "ok     config       DESKTOP=none ($_okc)" && grep -qx 'DESKTOP=none' "$_okc" && ! grep -qx 'DESKTOP=sway' "$_okc" \
+    && ok "off: a desktop held in the config is taken out of it, so the next on does not bring the desktop back unasked" || bad "off desktop key" "$(printf '%s\n' "$_odo" | grep ' config '; cat "$_okc")"
 if [ -n "$_vop" ]; then
     _vos=$(pstate "$_vop"); kill "$_vop" 2>/dev/null || :; wait "$_vop" 2>/dev/null || :
     printf '%s\n' "$_od" | grep -qx 'would  voice        dictation stopped' && printf '%s\n' "$out" | grep -qx 'ok     voice        dictation stopped' && case $_vos in ''|Z) : ;; *) false ;; esac \
@@ -1636,7 +1646,7 @@ else
     mkdir -p "$HOME/.config/sway"; printf 'mine\n' > "$sway"
     sh "$SH" off >/dev/null
     grep -q mine "$sway" && ok "off: a sway config of yours (no marker) is left alone" || bad "yours removed"
-    sh "$SH" on --yes >/dev/null
+    sh "$SH" on desktop --yes >/dev/null   # off set DESKTOP=none: the desktop comes back when asked for
     [ -f "$sway.bak" ] && grep -q mine "$sway.bak" && grep -q '^# rendered by spark-shell' "$sway" && ok "on: yours moves to .bak, the render takes its place" || bad "sway backup" "$(ls "$HOME/.config/sway")"
     rm -f "$foot"
     out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 sh "$SH" desktop 2>&1 || true)
@@ -2645,6 +2655,7 @@ else
     # off hands the tmux entry back
     sh "$SH" off >/dev/null
     [ ! -e "$tmuxd" ] && ok "off: the tmux entry is gone (no .bak: there was none before)" || bad "tmux entry off" "$(ls "$HOME/.local/share/applications")"
+    printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"   # off set DESKTOP=none, and check counts apps on a desktop alone
     ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^ok     apps         5 apps installed, all allowed' && ok "check after off: tmux is out of the count (five entries)" || bad "check apps after off" "$(printf '%s\n' "$ck" | grep apps)"
     printf 'DESKTOP=none\n' > "$HOME/.config/spark-shell/config"
     ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^ok     apps         na (no desktop)$' && ok "check: apps na with DESKTOP=none" || bad "check apps none" "$(printf '%s\n' "$ck" | grep apps)"
@@ -2661,7 +2672,7 @@ case ${1:-} in
     -ql) case $2 in reader) echo /usr/bin/reader ;; libfoo) echo /usr/lib64/libfoo.so ;; esac ;;
 esac
 EOF
-    printf '#!/bin/sh\ncase "$*" in *--userinstalled*) echo reader ;; esac\n' > "$H/.local/bin/dnf"
+    printf '#!/bin/sh\necho "$*" >> "$HOME/dnf.args"\ncase "$*" in *--userinstalled*) echo reader ;; esac\n' > "$H/.local/bin/dnf"
     chmod +x "$H/.local/bin/rpm" "$H/.local/bin/dnf"
     printf 'ID=fedora\n' > "$H/os-fedora"; printf 'ID=opensuse-tumbleweed\nID_LIKE="suse opensuse"\n' > "$H/os-opensuse"
     st=0; out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom 2>&1) || st=$?
@@ -2669,8 +2680,22 @@ EOF
         && ok "sbom (Fedora): the rows through rpm -qa and rpm -ql, a command a tool, a library a part" || bad "sbom rpm" "st=$st $out"
     out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom reader 2>&1 || :); printf '%s\n' "$out" | grep -q '^  reason    chosen$' && ok "sbom (Fedora): dnf remembers that reader was asked for" || bad "sbom dnf reason" "$out"
     out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom libfoo 2>&1 || :); printf '%s\n' "$out" | grep -q '^  reason    dependency$' && ok "sbom (Fedora): the rest came as dependencies" || bad "sbom dnf dep" "$out"
+    # dnf is asked from its cache alone: no refresh over the network, so no wait to bound (a bound of 20 s once lost
+    # the stand-in's answer under the parallel suite, 2026-12-14, #271)
+    grep -q -- '^-C -q repoquery --userinstalled ' "$HOME/dnf.args" && ! grep -v -- '^-C ' "$HOME/dnf.args" | grep -q . \
+        && ok "sbom (Fedora): dnf is asked from its cache alone (-C), every time" || bad "sbom dnf -C" "$(cat "$HOME/dnf.args" 2>&1)"
     out=$(SPARK_OS_RELEASE=$H/os-opensuse sh "$SH" sbom reader 2>&1 || :); printf '%s\n' "$out" | grep -q '^  reason    ?$' && ok "sbom (openSUSE): zypper keeps no reason, so the row says ?" || bad "sbom zypper reason" "$out"
     SPARK_OS_RELEASE=$H/os-opensuse sh "$SH" sbom --json >/dev/null 2>&1; [ "$(jq -r '.components[0].purl' "$HOME/.local/state/spark-shell/sbom.cdx.json")" = 'pkg:zypper/opensuse/libfoo@2.1-3' ] && ok "sbom --json (openSUSE): the purl names zypper and the family" || bad "sbom purl" "$(cat "$HOME/.local/state/spark-shell/sbom.cdx.json" 2>&1 | head -c 400)"
+fi
+# the real dnf, where there is one (the Fedora row): asked from its cache alone with that cache empty, as on a machine
+# that never refreshed, it still says who asked for a package, from the machine's own record, and reaches no network
+# (the system's PATH alone: no stand-in rpm or dnf of an earlier test answers for the real one)
+if [ -f /etc/fedora-release ] && [ -x /usr/bin/dnf ] && [ -x /usr/bin/rpm ] && command -v jq >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
+    fresh; mkdir -p "$H/dnfreal" "$H/dnfcache"   # fresh names a fixture os-release: this machine's own is named below
+    printf '#!/bin/sh\nexec /usr/bin/dnf --setopt=cachedir=%s "$@"\n' "$H/dnfcache" > "$H/dnfreal/dnf"; chmod +x "$H/dnfreal/dnf"
+    _dt0=$(date +%s); out=$(SPARK_OS_RELEASE=/etc/os-release PATH=$H/dnfreal:/usr/sbin:/usr/bin:/sbin:/bin timeout 120 sh "$SH" sbom bash 2>&1 || :); _dt1=$(date +%s)
+    printf '%s\n' "$out" | grep -Eq '^  reason    (chosen|dependency)$' && [ $((_dt1 - _dt0)) -lt 60 ] \
+        && ok "sbom (the real dnf, its cache empty): who asked for bash is said, from the machine's own record ($((_dt1 - _dt0)) s)" || bad "sbom real dnf" "$((_dt1 - _dt0)) s: $out | PATH has: $(PATH=$H/dnfreal:/usr/sbin:/usr/bin:/sbin:/bin command -v rpm dnf | tr '\n' ' ')| rpm -qa: $(/usr/bin/rpm -qa 2>&1 | wc -l) | $(/usr/bin/rpm -q bash 2>&1) | dnf -C: $(PATH=$H/dnfreal:/usr/sbin:/usr/bin:/sbin:/bin dnf -C -q repoquery --userinstalled --qf '%{name}\n' 2>&1 | head -3 | tr '\n' ' ')"
 fi
 
 fi
@@ -10041,7 +10066,7 @@ st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
 # eleven of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
 # notify-update (an update with the session running)
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 14 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 15 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'
@@ -10672,6 +10697,27 @@ if want 22b; then
 grep -q '^NEON_SHA256=ab66d71be751495f679727332a3345597943bd4d7beebca03f5cde04bf994de7 ' "$REPO/src/font.sh" && grep -q '^NEON_SIZE=55607551 ' "$REPO/src/font.sh" \
     && [ "$(grep -A1 '^VOICE_[A-Z]*_SHA256=' "$REPO/src/voice.sh" | grep -o '^VOICE_[A-Z]*_SIZE=[0-9]*' | tr '\n' ' ')" = 'VOICE_RUNTIME_SIZE=9710131 VOICE_MODEL_SIZE=102813625 VOICE_PUNCT_SIZE=30667839 VOICE_REWRITE_SIZE=501350460 ' ] \
     && ok "sizes: the font's zip and voice's four files each have their bytes on the line after their sha256" || bad "pinned sizes" "$(grep -n '_SIZE=' "$REPO/src/font.sh" "$REPO/src/voice.sh")"
+# every download spark-shell makes is one the consent screen names: each address a curl download reads maps to the size the
+# screen adds up, so a fetch added with no row on the screen fails here. voice's own fetch takes its address as an argument,
+# so its callers' addresses are read. A probe (curl -I) and the search server's health check download nothing
+_fa=$( { grep -h 'curl -fsSL' "$REPO"/src/*.sh | grep -o '\$[A-Z_]*_URL'; grep -ho 'voice_fetch [^|;]*' "$REPO/src/voice.sh" | grep -o '\$[A-Z_]*_URL'; } | sort -u | tr -d '$' | tr '\n' ' ')
+_fw=$(sed -n '/^on_warning_fetches()/,/^}/p' "$REPO/src/setup.sh")
+_fm=''
+for _fv in $_fa; do
+    case $_fv in
+        NEON_URL) _fs=NEON_SIZE ;;
+        SEMANTIC_URL) _fs=SEMANTIC_SIZE ;;
+        DIALOG_URL) _fs=PROGRAMS_SIZE ;;
+        VOICE_RUNTIME_URL|VOICE_MODEL_URL|VOICE_PUNCT_URL|VOICE_REWRITE_URL) _fs=VOICE_SIZE; grep -q "^VOICE_SIZE=.*${_fv%_URL}_SIZE" "$REPO/src/voice.sh" || _fm="$_fm $_fv(not in VOICE_SIZE)" ;;
+        *) _fm="$_fm $_fv(no row on the consent screen)"; continue ;;
+    esac
+    printf '%s\n' "$_fw" | grep -q "\$$_fs" || _fm="$_fm $_fv($_fs is not on the consent screen)"
+done
+_fn=$(cat "$REPO"/src/*.sh | grep -c 'curl -fsSL'); _fu=$(cat "$REPO"/src/*.sh | grep 'curl -fsSL' | grep -vc '\$[A-Z_]*_URL\|"\$2"' || :)
+[ -z "$_fm" ] && [ "$_fa" = 'DIALOG_URL NEON_URL SEMANTIC_URL VOICE_MODEL_URL VOICE_PUNCT_URL VOICE_REWRITE_URL VOICE_RUNTIME_URL ' ] && [ "$_fu" = 0 ] && [ "$_fn" -ge 8 ] \
+    && ok "fetches: every address a download reads has its size on the consent screen (the font, the search model, voice's four files, the release's programs)" || bad "a fetch the consent screen does not name" "missing:$_fm | addresses: $_fa| downloads with no named address: $_fu of $_fn"
+_fo=$(grep -n '\(^\|[ ;(|&]\)\(wget\|aria2c\) ' "$REPO"/src/*.sh "$REPO/spark-shell" | grep -v 'src/core.sh:[0-9]*:mkdir touch ' || :)
+[ -z "$_fo" ] && ok "fetches: no download goes around curl (no wget, no aria2c), so the check above sees every one" || bad "a download by another program" "$_fo"
 grep -qx 'SEMANTIC_SHA256=2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135' "$SRC" && grep -qx 'SEMANTIC_SIZE=309855456   # bytes, 310 MB' "$SRC" \
     && grep -q '^SEMANTIC_URL=${SPARK_SHELL_SEMANTIC_URL:-https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/6ea3e3a309d12a4779cfda98b8c19800d2d5da71/embeddinggemma-2-Q8_0.gguf}' "$SRC" \
     && ok "semantic: the model pinned in the tree by its revision, its sha256 and its size" || bad "semantic pins" "$(grep -n '^SEMANTIC_' "$SRC")"
@@ -13959,6 +14005,33 @@ else
     SPARK_SHELL_NO_CHIME=1 WAYLAND_DISPLAY=wayland-1 sh "$SH" bar due >/dev/null 2>&1 || :
     for _i in $(seq 1 50); do [ -s "$HOME/home.asked" ] && break; sleep .1; done
     [ "$(cat "$HOME/home.asked" 2>/dev/null)" = reminders ] && ok "a click on a reminder's notification: its sender hears the action and opens home at the reminders" || bad "reminder click" "$(cat "$HOME/home.asked" "$nlog" 2>&1)"
+    # the screen's hold, said: who holds is read from the service's state file, a line a program with the time it began; a
+    # program's name with a sign in it is shown with ? in its place; a helper that is not running is said under it;
+    # with no service, or one whose pid is another program now, nothing holds
+    if [ -r /proc/self/comm ]; then
+        _hr=$(tmpd); chmod 700 "$_hr"; printf '#!/bin/sh\nwhile :; do sleep 1; done\n' > "$_hr/spark-hold"; chmod +x "$_hr/spark-hold"; "$_hr/spark-hold" & _hp=$!   # a script run by its own name: the kernel names the process after it
+        _i=0; while [ "$_i" -lt 30 ] && [ "$(cat "/proc/$_hp/comm" 2>/dev/null)" != spark-hold ]; do sleep 0.1; _i=$((_i + 1)); done
+        _hs=$(date -d '2026-01-02 14:02' +%s)
+        hsaid() { XDG_RUNTIME_DIR=$_hr sh "$SH" desktop hold 2>&1; }
+        _h0=$(hsaid)
+        printf '{"pid": %s, "holds": [{"program": "firefox", "since": %s}, {"program": "m;pv", "since": %s}], "helper": "up", "ended": 0}\n' "$_hp" "$_hs" "$((_hs + 60))" > "$_hr/spark-shell-hold.state"
+        _h1=$(hsaid)
+        printf '{"pid": %s, "holds": [{"program": "firefox", "since": %s}], "helper": "down", "ended": 2}\n' "$_hp" "$_hs" > "$_hr/spark-shell-hold.state"
+        _h2=$(hsaid)
+        printf '{"pid": %s, "holds": [], "helper": "none", "ended": 0}\n' "$_hp" > "$_hr/spark-shell-hold.state"
+        _h3=$(hsaid)
+        printf '{"pid": %s, "holds": [{"program": "firefox", "since": %s}], "helper": "up", "ended": 0}\n' "$$" "$_hs" > "$_hr/spark-shell-hold.state"
+        _h4=$(hsaid)
+        kill "$_hp" 2>/dev/null || :; wait "$_hp" 2>/dev/null || :
+        # the bus asks for the service where no sway runs: refused, and nothing is started or written
+        _hb=$(tmpd); chmod 700 "$_hb"; _hbs=0; env -u SWAYSOCK -u WAYLAND_DISPLAY XDG_RUNTIME_DIR="$_hb" sh "$SH" desktop hold start --bus >/dev/null 2>&1 || _hbs=$?
+        [ "$_hbs" = 1 ] && [ -z "$(ls -A "$_hb")" ] && ok "desktop hold start --bus outside sway: refused with status 1, no service started and no file written" || bad "hold start outside sway" "status $_hbs, $(ls -A "$_hb")"
+        [ "$_h0" = 'nothing holds the screen' ] && [ "$_h1" = "the screen is held by firefox since 14:02
+the screen is held by m?pv since 14:03" ] && [ "$_h2" = "the screen is held by firefox since 14:02
+its helper is not running, so the idle screen and the lock come up as usual" ] && [ "$_h3" = 'nothing holds the screen' ] && [ "$_h4" = 'nothing holds the screen' ] \
+            && ok "desktop hold: who holds the screen, a line a program with the time it began, a sign in a name shown as ?; a helper that is not running said under it; no service, no hold, or a state file whose pid is another program: nothing holds" \
+            || bad "desktop hold said" "$_h0 | $_h1 | $_h2 | $_h3 | $_h4"
+    fi
     rm -f "$H/.local/bin/python3" "$HOME/notify.click" "$HOME/home.asked"
     rm -f "$HOME/calendar/vet.ics"
     # the drives: what lsblk and df say, a stand-in udisksctl

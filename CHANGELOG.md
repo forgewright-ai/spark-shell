@@ -14,6 +14,24 @@
   to force it. A second Super+q on a window that did not close opens
   home at the windows. No key ends a program by itself.
 
+## v0.219.21
+
+- A program that plays a video can now hold the idle screen and the
+  lock for as long as it plays (it asks the session's screen saver
+  name, as Firefox does). spark-shell desktop hold and check say who
+  holds. Locking by key or from power always works.
+
+## v0.219.20
+
+- spark-shell's own notifications take the place of the one before
+  of the same kind, as they were meant to: the memory guard's cards
+  no longer pile up on the screen. Another app's cards are left alone.
+- `spark-shell off` also takes the desktop and the quiet login out of
+  the config (`DESKTOP=none`, `QUIET_LOGIN=no`), as it did the login
+  screen and quiet boot. A later `spark-shell on` sets up the terminal
+  alone until you ask for more. `spark-shell off --dry-run` shows each
+  as a row.
+
 ## v0.219.19
 
 - A low battery warning: one notification when the battery falls to

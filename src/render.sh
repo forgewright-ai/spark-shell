@@ -192,7 +192,7 @@ rc_files() { if [ "$OS" = Darwin ]; then echo ".zshrc .zprofile"; else echo ".ba
 rc_tree() { if [ "$OS" = Darwin ]; then echo "$REPO/template/macos"; else echo "$REPO/template/linux"; fi; }
 # the desktop's renders, only with DESKTOP=sway on Linux; off hands them
 # back whatever the config says
-DESKTOP_RENDERED="$TERM_CONFIG_REL $TERM_DIALOG_REL $WM_CONFIG_REL .local/share/applications/spark-shell-tmux.desktop .local/share/applications/spark-shell-pictures.desktop .config/fontconfig/conf.d/50-spark-shell.conf .local/share/dbus-1/services/org.freedesktop.Notifications.service .config/xdg-desktop-portal/sway-portals.conf"   # fontconfig: the wifi bars' family, unhinted; the service file: the bus starts the notifications' server
+DESKTOP_RENDERED="$TERM_CONFIG_REL $TERM_DIALOG_REL $WM_CONFIG_REL .local/share/applications/spark-shell-tmux.desktop .local/share/applications/spark-shell-pictures.desktop .config/fontconfig/conf.d/50-spark-shell.conf .local/share/dbus-1/services/org.freedesktop.Notifications.service .local/share/dbus-1/services/org.freedesktop.ScreenSaver.service .config/xdg-desktop-portal/sway-portals.conf"   # fontconfig: the wifi bars' family, unhinted; the service file: the bus starts the notifications' server
 desktop_na() {   # -> why this machine has no desktop of spark-shell's, or nothing: macOS draws its own, WSL has no seat and Windows draws it
     if [ "$OS" = Darwin ]; then echo "$(tl 'not on macOS, which has its own desktop')"; elif is_wsl; then echo "$(tl 'not on WSL, where Windows draws the desktop')"; fi
 }
@@ -345,5 +345,6 @@ desktop_apply() {
     motion_row
     mcp_apply
     notify_apply
+    hold_apply
 }
 

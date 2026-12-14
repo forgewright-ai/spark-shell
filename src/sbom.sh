@@ -65,10 +65,11 @@ sbom_collect() {   # -> $TMP/sbom: NAME VERSION LICENSE REASON DESCRIPTION COMMA
                   printf "%s\t%s\t%s\t%s\t%s\n", n, v, ((pv in L) && L[pv] != "" ? L[pv] : "?"), ((pv in M) ? "chosen" : "dependency"), d }' > "$TMP/pkgs"
             cut -f1 "$TMP/pkgs" | sed "s|^|$ROOT/var/db/xbps/.|; s|\$|-files.plist|" | xargs grep -oHE '/usr/bin/[^<]+|/usr/share/applications/[^<]+\.desktop' 2>/dev/null \
                 | awk -v p="$ROOT/var/db/xbps/." '{ i = index($0, "-files.plist:"); print substr($0, length(p) + 1, i - length(p) - 1) "\t" substr($0, i + 13) }' >> "$TMP/files" ;;
-        dnf|zypper)   # one rpm database under both; dnf keeps who asked for a package, zypper does not. dnf's query may
-            # refresh its repositories over the network first: past the time limit, who asked is not said, as on zypper
+        dnf|zypper)   # one rpm database under both; dnf keeps who asked for a package, zypper does not. dnf is asked
+            # from its cache alone (-C, dnf 4 and 5): who asked for a package is the machine's own record, and without -C
+            # dnf may refresh its repositories over the network first. A dnf that cannot answer says no reason, as zypper
             _sbd=''
-            if [ "$PM" = dnf ] && in_time "$SBOM_SECONDS" dnf -q repoquery --userinstalled --qf '%{name}\n' > "$TMP/manual.raw" 2>/dev/null; then
+            if [ "$PM" = dnf ] && dnf -C -q repoquery --userinstalled --qf '%{name}\n' > "$TMP/manual.raw" 2>/dev/null; then
                 _sbd=1; sort "$TMP/manual.raw" > "$TMP/manual"; else : > "$TMP/manual"; fi
             rpm -qa --qf '%{NAME}\t%{VERSION}-%{RELEASE}\t%{LICENSE}\t?\t%{SUMMARY}\n' 2>/dev/null | while IFS='	' read -r n v l _ d; do
                 if grep -qx "$n" "$TMP/manual"; then r=chosen; elif [ -n "$_sbd" ]; then r=dependency; else r='?'; fi

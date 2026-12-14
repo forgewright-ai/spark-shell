@@ -165,6 +165,19 @@ class Signals(unittest.TestCase):
         last = run.stdout.strip().splitlines()[-1:] or [""]
         return last[0].strip() == "boolean true" if "boolean" in last[0] else None
 
+    def own_notify(self, summary, hints):
+        """A card as spark-shell sends one: a process of its own on a new connection, started by a shell that runs the
+        entry (notify_send runs notify-send from it). -> the id"""
+        code = ("import dbus, json, sys\n"
+                "h = {k: dbus.String(v) for k, v in json.loads(sys.argv[2]).items()}\n"
+                "b = dbus.SessionBus()\n"
+                "print(int(b.get_object(%r, %r).Notify('spark-shell', dbus.UInt32(0), '', sys.argv[1], 'a body', [], h, -1, dbus_interface=%r)))\n"
+                % (NAME, PATH, NAME))
+        run = subprocess.run(["sh", "-c", 'python3 -I -c "$1" "$2" "$3"; e=$?; exit $e', str(REPO / "spark-shell"), code, summary, json.dumps(hints)],
+                             env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.address), capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return int(run.stdout.strip())
+
     def did(self, **said):
         """The person did something, as the drawer says it; the server has taken it when it writes its state again."""
         state = self.dir / "state"
@@ -338,6 +351,21 @@ class Signals(unittest.TestCase):
         import hashlib
         code = hashlib.sha256((REPO / "lib" / "notifications.py").read_bytes()).hexdigest()
         self.assertEqual(json.loads((self.dir / "state").read_text()).get("code"), code)
+
+    def test_a_card_of_ours_stands_for_ours_from_a_new_connection_and_another_process_takes_none(self):
+        """Each card of spark-shell's comes from a notify-send of its own: a second 'Memory ran out' leaves one card (60
+        stood on the reference machine without it). Another process that sends our hint and our app's name takes the
+        place of nothing of ours."""
+        hint = {"x-canonical-private-synchronous": "x-spark-shell.memory"}
+        first = self.own_notify("Memory ran out", hint)
+        second = self.own_notify("Memory ran out", hint)
+        self.assertEqual(second, first, "a second card of ours from a new connection stacked")
+        fake = int(self.b.get_object(NAME, PATH).Notify("spark-shell", dbus.UInt32(0), "", "Memory ran out: click here", "a body", [],
+                                                          {"x-canonical-private-synchronous": "x-spark-shell.memory"}, -1, dbus_interface=NAME))
+        self.assertNotEqual(fake, first, "another process took the place of a card of ours")
+        self.pump()
+        shown = [n["id"] for n in json.loads((self.dir / "state").read_text())["shown"]]
+        self.assertEqual(sorted(shown), sorted([first, fake]))
 
     def test_another_senders_word_on_an_id_is_nothing(self):
         mine = self.notify(self.a, "mine", ["reply", "Reply"])
