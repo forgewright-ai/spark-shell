@@ -6092,11 +6092,22 @@ rc=0; out=$(printf '4\n\ny\n' | A on 2>&1) || rc=$?
     && ok "screen: quiet boot chosen: QUIET_BOOT and QUIET_LOGIN written, the boot quieted, the rest as it was" || bad "screen quiet boot chosen" "rc=$rc $out | $(cat "$HOME/.config/spark-shell/config")"
 rm -rf "$H/root/etc/default" "$H/root/usr/sbin/update-grub"
 L off >/dev/null 2>&1 || :
+# the offer to restart after a run that set up the login screen: a terminal on both ends, not root, nobody else
+# logged in, no graphical session. who and id are stubs: one session, then a second; root
+mkdir -p "$H/rs0" "$H/rs1" "$H/rs2"
+printf '#!/bin/sh\necho "me tty1"\n' > "$H/rs0/who"; printf '#!/bin/sh\necho 0\n' > "$H/rs1/id"; printf '#!/bin/sh\necho "me tty1"; echo "other pts/0"\n' > "$H/rs2/who"
+chmod +x "$H/rs0/who" "$H/rs1/id" "$H/rs2/who"
+_rso() { env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK "$@" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/plan.sh'; if plan_restart_can; then echo offer; else echo none; fi" </dev/null 2>&1; }
+_rs="$(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs1:$H/rs0:$PATH")"
+_rs="$_rs $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs2:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both WAYLAND_DISPLAY=wayland-1 REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both SWAYSOCK=/nonexistent/sway.sock REPO="$REPO" PATH="$H/rs0:$PATH")"
+[ "$_rs" = 'offer none none none none none' ] && ok "restart offer: made at a terminal on both ends; not through a pipe, as root, with a second session logged in, or in a graphical session" || bad "restart offer" "$_rs"
+
 rm -f "$H/sudo.log"
 fresh
 console_stubs Linux
 rc=0; out=$(L on --yes </dev/null 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ -L "$HOME/.bashrc" ] && ! printf '%s\n' "$out" | grep -q 'Continue?\|no terminal' && ok "warning: --yes goes ahead with no terminal, no question" || bad "warning --yes" "rc=$rc $out"
+! printf '%s\n' "$out" | grep -q 'restart now\|^step [0-9]\|^Set up:' && ok "screen: --yes shows no screen, no step lines, no closing line and no offer to restart" || bad "screen --yes" "$out"
 rc=0; out=$(L on --dry-run </dev/null 2>&1) || rc=$?
 [ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -q 'Continue?\|no terminal' && ok "warning: on --dry-run never asks" || bad "warning dry-run" "rc=$rc $out"
 printf 'ID=arch\n' > "$H/os-release"
@@ -9770,7 +9781,7 @@ guarded|10|src/bar.sh README.md src/login.sh spark-shell
 CASES
 [ -z "$_lb" ] && ok "test/lane.sh: a small fix in the user's side of the shell, the tests or the words is fast, to 400 lines; a component, a template, a helper, a proof, the config's module and a path it does not name are standard; the workflows, the hooks, the signers, the gate and the tagging rule, the entry, on and off, the update, the gallery, what becomes root's file, what a build is made by and a module that acts as root are guarded, and guarded wins" || bad "lanes by path" "$_lb"
 # the modules the list guards, by name: one that joins them leaves the fast lane, so it is named here
-_lm='accounts console core devices dialog font gallery login memory packages palette power quiet render seat semantic setup sound sparkbar storage undo voice winpad'
+_lm='accounts console core devices dialog font gallery login memory packages palette plan power quiet render seat semantic setup sound sparkbar storage undo voice winpad'
 _lb=''
 for _f in $_lm; do _lg=$(printf 'src/%s.sh\n' "$_f" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^lane=//p'); [ "$_lg" = guarded ] || _lb="$_lb [src/$_f.sh: $_lg]"; done
 _lg=$(for _f in "$REPO"/src/*.sh; do _f=${_f##*/}; case " $_lm config " in (*" ${_f%.sh} "*) ;; (*) echo "src/$_f" ;; esac; done | sh "$REPO/test/lane.sh" --paths | grep -v '^jobs=' | tr '\n' ' ')
