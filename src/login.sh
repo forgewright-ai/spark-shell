@@ -476,6 +476,7 @@ render_all() {
     for rel in $RENDERED; do
         render_one "$REPO/template/$rel" "$HOME/$rel"
     done
+    micro_settings_on
     prompt_render
     if desktop_wanted; then desktop_apply; fi
 }

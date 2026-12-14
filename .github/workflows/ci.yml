@@ -669,6 +669,8 @@ jobs:
           python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam > /etc/pam.d/spark-shell-lock
           python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam-word > /usr/local/bin/spark-shell-lock-proof && chmod 755 /usr/local/bin/spark-shell-lock-proof
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/lock_desktop_proof.py' \$HOME/proof/lock"
+          # the login screen's card on this family's sway, speaking greetd's protocol to a stand-in in the proof's own folder: it draws, a wrong password is refused and the card stays, the right one asks for the user's login shell. The card and the protocol, not PAM
+          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/login_card_proof.py' \$HOME/proof/login"
       - name: the memory guard under real pressure, in a 256 MB cgroup of its own (test/memory_proof.py)
         # root makes the cgroup; the guard, spark-shell and everything in the
         # cgroup run as the plain user. Three hogs are stopped before the

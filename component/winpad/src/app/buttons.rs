@@ -95,12 +95,51 @@ impl App {
 
     /// The glyph under a point on a screen's glyph surface, and its window.
     fn glyph_at(&self, oi: usize, pos: (f64, f64)) -> Option<(i64, Glyph)> {
+        self.glyph_under(oi, pos, false)
+    }
+
+    /// The glyph under a point, for the pointer or for a finger: a finger's close reaches the band's left edge and its
+    /// tile-or-float the right edge (buttons::finger_glyph_at), and nothing drawn moves.
+    fn glyph_under(&self, oi: usize, pos: (f64, f64), finger: bool) -> Option<(i64, Glyph)> {
         let name = &self.outs[oi].name;
         self.bands.iter().filter(|b| &b.output == name).find_map(|b| {
-            buttons::glyph_at(b.rect, self.cell, pos.0, pos.1, self.with_mic(b))
+            let g = if finger { buttons::finger_glyph_at } else { buttons::glyph_at };
+            g(b.rect, self.cell, pos.0, pos.1, self.with_mic(b))
                 .filter(|g| *g != Glyph::Float || b.corner)
                 .map(|g| (b.id, g))
         })
+    }
+
+    /// A finger on a screen's glyph surface (the owner, 2026-12-13: the marks did not answer a finger): down keeps the
+    /// glyph under it, up on that same glyph acts as the click does, and a cancel lets go of it.
+    pub(super) fn deco_finger(&mut self, oi: usize, act: crate::touch::Act) {
+        use crate::touch::Act;
+        match act {
+            Act::Press(p) => self.deco_press = self.glyph_under(oi, p, true),
+            Act::Motion(_) => {}
+            Act::Release(p) => {
+                let pressed = self.deco_press.take();
+                if let Some((id, glyph)) = self.glyph_under(oi, p, true).filter(|h| Some(*h) == pressed) {
+                    self.deco_act(id, glyph);
+                }
+            }
+            Act::Cancel => self.deco_press = None,
+        }
+    }
+
+    /// What a glyph does to its window, by the pointer or by a finger.
+    fn deco_act(&mut self, id: i64, glyph: Glyph) {
+        match glyph {
+            Glyph::Close => {
+                let _ = self.ipc.run(&format!("[con_id={id}] kill"));
+            }
+            Glyph::Min => spawn(&self.cfg.spark_shell, &["desktop", "window", "min", &id.to_string()]),
+            Glyph::Fill => spawn(&self.cfg.spark_shell, &["desktop", "window", "toggle", &id.to_string()]),
+            // as Super+Shift+space: a tiled window floats at its own size, as large as its screen allows, and
+            // a floating one tiles again where it left the tiling
+            Glyph::Float => spawn(&self.cfg.spark_shell, &["desktop", "window", "float", &id.to_string()]),
+            Glyph::Mic => spawn(&self.cfg.spark_shell, &["desktop", "voice", "toggle"]),
+        }
     }
 
     /// The pointer on a glyph surface: the hand over a glyph; a press and a release on the same glyph act.
@@ -122,17 +161,7 @@ impl App {
             PointerEventKind::Release { button: BTN_LEFT, .. } => {
                 let pressed = self.deco_press.take();
                 if let Some((id, glyph)) = self.glyph_at(oi, pos).filter(|h| Some(*h) == pressed) {
-                    match glyph {
-                        Glyph::Close => {
-                            let _ = self.ipc.run(&format!("[con_id={id}] kill"));
-                        }
-                        Glyph::Min => spawn(&self.cfg.spark_shell, &["desktop", "window", "min", &id.to_string()]),
-                        Glyph::Fill => spawn(&self.cfg.spark_shell, &["desktop", "window", "toggle", &id.to_string()]),
-                        // as Super+Shift+space: a tiled window floats at its own size, as large as its screen allows, and
-                        // a floating one tiles again where it left the tiling
-                        Glyph::Float => spawn(&self.cfg.spark_shell, &["desktop", "window", "float", &id.to_string()]),
-                        Glyph::Mic => spawn(&self.cfg.spark_shell, &["desktop", "voice", "toggle"]),
-                    }
+                    self.deco_act(id, glyph);
                 }
             }
             PointerEventKind::Leave { .. } => {
