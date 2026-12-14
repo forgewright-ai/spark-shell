@@ -6210,6 +6210,9 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
     _p3=$(cat "$_be/systemctl.log" 2>/dev/null || :); _e3=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :)
     rm -f "$_be/started"; bsh 'bat_look' >/dev/null; _k1=$(started); bset 7 Charging; bsh 'bat_look' >/dev/null; bset 3 Discharging; bsh 'bat_look' >/dev/null; _k2=$(started)
     bset 8 Charging; bsh 'bat_look' >/dev/null; _e4=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :); bset 3 Discharging; bsh 'bat_look' >/dev/null; _k3=$(started)
+    # the test's count is a whole number of 1 or more: 0, junk or a sign falls back to the minute
+    _bc=$(for v in 0 00 -1 abc 2; do SPARK_SHELL_BATTERY_COUNT=$v sh -c '. "$1/src/battery.sh"; echo "$BATTERY_END_COUNT"' sh "$REPO"; done | paste -sd ' ' -)
+    [ "$_bc" = '60 60 60 60 2' ] && ok "battery: the test's count is taken only as a whole number of 1 or more; 0 or anything else is the minute, never now" || bad "battery count" "$_bc"
     # a deadline left an hour ago by a countdown that died is not taken: a new one waits its own time. Two started at the
     # same moment, as the bar and the idle clock can, make one countdown and one shut down (the entry's own verb, as a
     # look starts it, with the test's countdown of 2 seconds)

@@ -5,8 +5,8 @@
 # countdown's while it runs. Nothing is said or done while it charges, with no battery, or for a device's battery
 # sets: BATTERY_END_COUNT BATTERY_END_FLOOR BATTERY_END_SPARE
 # reads: BAR_PROC BAR_SYS NOTIFY_STANDS_FOR OS PANEL_DOT REPO ROOT STATE_DIR
-BATTERY_END_COUNT=60    # seconds between the card and the shut down (SPARK_SHELL_BATTERY_COUNT, tests: a whole number)
-case ${SPARK_SHELL_BATTERY_COUNT:-} in ''|*[!0-9]*) ;; *) BATTERY_END_COUNT=$SPARK_SHELL_BATTERY_COUNT ;; esac
+BATTERY_END_COUNT=60    # seconds between the card and the shut down (SPARK_SHELL_BATTERY_COUNT, tests: a whole number, 1 or more)
+case ${SPARK_SHELL_BATTERY_COUNT:-} in ''|*[!0-9]*) ;; *) [ "$SPARK_SHELL_BATTERY_COUNT" -lt 1 ] || BATTERY_END_COUNT=$SPARK_SHELL_BATTERY_COUNT ;; esac   # 0 or junk: 60, never "now"
 BATTERY_END_FLOOR=3     # percent: the last level, where no upower acts sooner
 BATTERY_END_SPARE=30    # seconds: the countdown ends this long before upower's own time
 bat_machine() {   # -> "PERCENT STATUS SECONDS": the machine's own batteries as one (two packs are one machine), energy summed
