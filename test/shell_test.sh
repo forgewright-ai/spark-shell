@@ -148,7 +148,7 @@ theme_fixture() {   # theme_fixture ACCENT [MUTED] -- a theme.env as today's spa
         done
     } > "$HOME/.config/spark/theme.env"
 }
-RENDERS=".tmux.conf .config/btop/btop.conf .config/starship.toml .config/spark-shell/sgr.sh"
+RENDERS=".tmux.conf .config/btop/btop.conf .config/starship.toml .config/spark-shell/sgr.sh .config/micro/colorschemes/spark-shell.micro"
 
 SH=$REPO/spark-shell
 SRC=$(mktemp); cat "$SH" "$REPO"/src/*.sh > "$SRC"   # the program's text, the entry and its modules, for the checks that read the source
@@ -814,7 +814,12 @@ grep -q 'terminal-features ",foot\*:RGB"' "$HOME/.tmux.conf" && ok "on: content 
 grep -q 'client-attached' "$HOME/.tmux.conf" && bad "the console hook survives" || ok "on: no console hook (the slots need none)"
 grep -q '^force_tty = True' "$HOME/.config/btop/btop.conf" && grep -q '^graph_symbol = "tty"' "$HOME/.config/btop/btop.conf" \
     && ok "on: btop in tty mode, tty graphs" || bad "btop tty mode"
-[ ! -e "$HOME/.config/micro" ] && ok "on: no editor configured (nothing under ~/.config/micro)" || bad "micro touched" "$(ls -R "$HOME/.config/micro")"
+# micro wears the terminal's colors (the owner, 2026-12-13): a scheme of the sixteen names and the default ground, never
+# a color by value, named in a settings.json on made where there was none
+_mcs=$HOME/.config/micro/colorschemes/spark-shell.micro
+_mcbad=$(awk -F'"' '/^color-link / { n = split($2, w, /[ ,]+/); for (i = 1; i <= n; i++) if (w[i] !~ /^(default|bold|underline|italic|reverse|(bright)?(black|red|green|yellow|blue|magenta|cyan|white))$/) print NR ": " w[i] }' "$_mcs" 2>&1)
+[ -s "$_mcs" ] && [ -z "$_mcbad" ] && [ "$(grep -c '^color-link ' "$_mcs")" -ge 30 ] && [ "$(jq -c . "$HOME/.config/micro/settings.json")" = '{"colorscheme":"spark-shell"}' ] \
+    && ok "on: micro wears the terminal's sixteen colors: a scheme with no color by value, named in the settings.json on made" || bad "micro scheme" "$_mcbad | $(cat "$HOME/.config/micro/settings.json" 2>&1)"
 grep -q "EDITOR\|editor = " "$REPO/template/linux/.bashrc" "$REPO/template/macos/.zshrc" && bad "an editor is still configured" || ok "templates: no EDITOR, no git editor"
 # the window's title hook joins the hooks before it with one ';': zoxide 0.9 (Debian 13) ends its own with one, and
 # a second made every prompt say "syntax error near unexpected token ;;"
@@ -984,6 +989,9 @@ fi
 printf '%s\n' "$_offdry" | grep -qxF "would  rc           $HOME/.local/bin/spark-shell" && [ ! -e "$HOME/.local/bin/spark-shell" ] && [ ! -L "$HOME/.local/bin/spark-shell" ] \
     && ok "off: spark-shell's link on PATH is handed back, and off --dry-run says it would be" || bad "off PATH link" "$(ls -la "$HOME/.local/bin/spark-shell" 2>&1) | $(printf '%s\n' "$_offdry" | grep 'local/bin')"
 [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && ok "off: sgr.sh is gone (the prompt goes plain)" || bad "sgr removal"
+printf '%s\n' "$_offdry" | grep -q "^would  restore .*micro/settings.json -- removed (spark-shell made it)" \
+    && [ ! -e "$HOME/.config/micro/settings.json" ] && [ ! -e "$HOME/.config/micro/colorschemes/spark-shell.micro" ] \
+    && ok "off: micro's settings.json and scheme that on made are gone, and off --dry-run says so" || bad "off micro" "$(ls -R "$HOME/.config/micro" 2>&1)"
 printf '%s\n' "$out" | grep -q 'packages stay installed' && ok "off: packages stay, said so" || bad "off closing" "$out"
 
 # a second backup never takes the first's place: .bak stays the file off hands back, a later one sits beside it by its time
@@ -1000,6 +1008,33 @@ sh "$SH" on --yes >/dev/null
 [ "$(ls "$HOME"/.tmux.conf.bak.* 2>/dev/null | wc -l | tr -d ' ')" = 1 ] && ok "on: a file the same as one kept already is not kept twice (btop writes its conf back on every exit)" || bad "backup twice" "$(ls -la "$HOME"/.tmux.conf* 2>&1)"
 sh "$SH" off >/dev/null
 [ "$(cat "$HOME/.tmux.conf")" = 'first of mine' ] && ok "off: the first .bak comes back, the file you had before spark-shell" || bad "off first backup" "$(ls -la "$HOME"/.tmux.conf* 2>&1)"
+
+# micro's settings of your own: on adds its colorscheme to a file that names none, and off takes back that line alone; a
+# colorscheme of yours is never touched, by on or by off
+fresh
+theme_fixture '#ff5555'
+mkdir -p "$HOME/.config/micro"; printf '{\n    "tabsize": 4\n}\n' > "$HOME/.config/micro/settings.json"
+sh "$SH" on --yes >/dev/null
+_mc1=$(jq -c -S . "$HOME/.config/micro/settings.json")
+sh "$SH" off >/dev/null
+_mc2=$(jq -c -S . "$HOME/.config/micro/settings.json")
+printf '{"colorscheme": "monokai", "tabsize": 2}\n' > "$HOME/.config/micro/settings.json"
+_mco=$(sh "$SH" on --yes)
+_mc3=$(jq -c -S . "$HOME/.config/micro/settings.json")
+sh "$SH" off >/dev/null
+_mc4=$(jq -c -S . "$HOME/.config/micro/settings.json")
+[ "$_mc1" = '{"colorscheme":"spark-shell","tabsize":4}' ] && [ "$_mc2" = '{"tabsize":4}' ] && [ "$_mc3" = '{"colorscheme":"monokai","tabsize":2}' ] && [ "$_mc4" = "$_mc3" ] \
+    && printf '%s\n' "$_mco" | grep -q 'micro keeps your colorscheme, monokai' \
+    && ok "on and off: micro's settings.json of yours gets the colorscheme line and loses that alone; a colorscheme of yours is left, by both" || bad "micro settings of yours" "$_mc1 | $_mc2 | $_mc3 | $_mc4"
+# a settings.json that is a link, into dotfiles or to nothing, is never written through (red on #258)
+printf '{"tabsize": 8}\n' > "$HOME/dotfiles-micro.json"
+ln -sf "$HOME/dotfiles-micro.json" "$HOME/.config/micro/settings.json"
+sh "$SH" on --yes >/dev/null
+_mcl=$(cat "$HOME/dotfiles-micro.json")
+rm -f "$HOME/.config/micro/settings.json"; ln -s "$HOME/gone-micro.json" "$HOME/.config/micro/settings.json"
+sh "$SH" on --yes >/dev/null
+[ "$_mcl" = '{"tabsize": 8}' ] && [ ! -e "$HOME/gone-micro.json" ] && [ -L "$HOME/.config/micro/settings.json" ] \
+    && ok "on: micro's settings.json as a link, to a file or to nothing, is left as it is: nothing written through it" || bad "micro settings link" "$_mcl | $(ls -la "$HOME"/gone-micro.json 2>&1)"
 
 # off removes nothing of yours (v0.153.1), as on does not: a render you changed since is kept beside it by its time, then
 # the file from before comes back; so is a file of your own that stands where a render was
