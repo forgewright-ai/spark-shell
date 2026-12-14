@@ -4,6 +4,7 @@
   running.py list PROC STATE [WINDOWS]   a TSV line a program, the busiest first:
       NAME CPU PRIVATE RESIDENT COUNT UIDS STARTED PIDS COMMAND WINDOW
   running.py tree PROC PID                PID and every process under it, a pid a line
+  running.py name PROC PID                the program PID runs, by the name its line of the list has; nothing for none
   running.py plan PROC NAME UID KEPT SPARED   what ending the program NAME would end: UID's processes of that name
       and everything they started, a line each, PID<tab>START<tab>NAME. KEPT is a file of names never ended, SPARED
       a file of pids left out (the dialog's own). It ends 1 with one line where nothing is to be ended:
@@ -287,6 +288,9 @@ def main(argv):
         listing(argv[1], argv[2], argv[3] if len(argv) > 3 else "")
     elif argv[:1] == ["tree"] and len(argv) == 3:
         tree(argv[1], argv[2])
+    elif argv[:1] == ["name"] and len(argv) == 3 and argv[2].isdigit():
+        cmd = read(os.path.join(argv[1], argv[2], "cmdline"), "rb") or b""
+        print(name_of(cmd.split(b"\0")))
     elif argv[:1] == ["plan"] and len(argv) == 6:
         lines, why = plan(*argv[1:6])
         print(why if lines is None else "\n".join(lines))

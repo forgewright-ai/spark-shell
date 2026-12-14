@@ -10747,3 +10747,15 @@ msgid "%s more of it is still running, started outside what was ended"
 msgid_plural "%s more of it are still running, started outside what was ended"
 msgstr[0] "mais %s continua em execução, iniciado fora do que foi encerrado"
 msgstr[1] "mais %s continuam em execução, iniciados fora do que foi encerrado"
+
+msgid "end is for a window that did not close: close it first"
+msgstr "encerrar é para uma janela que não fechou: feche-a primeiro"
+
+msgid "which program this window is cannot be told, so it is not ended here: look in System, running"
+msgstr "não é possível saber qual programa é esta janela, então ela não é encerrada aqui: veja em Sistema, em execução"
+
+msgid "end %s"
+msgstr "encerrar %s"
+
+msgid "force %s"
+msgstr "forçar %s"

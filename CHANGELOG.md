@@ -9,6 +9,10 @@
   something of it still runs after five seconds, its row offers force,
   which asks again before it ends what is left. The receipt says how
   many processes ended.
+- A window that does not close can be ended from the window list:
+  after a close that left it, its row offers to end the program, then
+  to force it. A second Super+q on a window that did not close opens
+  home at the windows. No key ends a program by itself.
 
 ## v0.219.12
 

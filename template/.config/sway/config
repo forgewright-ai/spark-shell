@@ -168,9 +168,9 @@ for_window [app_id="spark-dialog" tiling] move container to workspace spark-home
 # shown where it plays, in one command (#157); only while it tiles, as the dialog's
 for_window [app_id="spark-preview" tiling] floating enable, border none, opacity 0
 no_focus [app_id="spark-preview"]
-# key: Super+q closes the window.
+# key: Super+q closes the window. A second press on a window that did not close opens home at the windows, where its row offers to end the program.
 # action: window.close
-bindsym $mod+q kill
+bindsym $mod+q mark --add _spark_close; kill; exec @REPO@/spark-shell desktop window closing
 # key: Super+Shift+c reloads sway after spark-shell on.
 # action: desktop.reload
 bindsym $mod+Shift+c reload
