@@ -8452,7 +8452,10 @@ else
     sed -i.bak '/^MEMORY_GUARD=/d' "$_mgcf"; rm -f "$_mgcf.bak"
     # the guard's log (guard.log, its stderr): a line each stop, each "nothing left", each end of the guard, with the time
     # and the memory available then; the program as the notification names it, nothing of a notification's words
-    _mgl=$(printf 'stopped firefox\nstopped a;b$(x)\nnothing\ngone\n' | SPARK_SHELL_PROC=$MG/proc WAYLAND_DISPLAY=wayland-9 PATH="$MG/bin:$PATH" \
+    # its notifications go to a stand-in of its own that keeps nothing: sent in the background, they would land in the
+    # next test's log
+    mkdir -p "$MG/quiet"; printf '#!/bin/sh\nexit 0\n' > "$MG/quiet/notify-send"; chmod +x "$MG/quiet/notify-send"
+    _mgl=$(printf 'stopped firefox\nstopped a;b$(x)\nnothing\ngone\n' | SPARK_SHELL_PROC=$MG/proc WAYLAND_DISPLAY=wayland-9 PATH="$MG/quiet:$PATH" \
         sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; memory_notices 2>&1 >/dev/null; rm -rf "$TMP"' sh "$REPO" 2>/dev/null | sed 's/^[0-9-]* [0-9:]* //')
     [ "$_mgl" = "$(printf '%s\n' 'stopped firefox, 5859 MB available' 'stopped a?b??x?, 5859 MB available' 'nothing of yours left to stop, 5859 MB available' 'the guard ended five times and was not started again, 5859 MB available')" ] \
         && ok "memory guard: its log takes a line each stop, each time nothing was left and the guard's end, with the time and the memory available then; a program's name in plain characters only" \
