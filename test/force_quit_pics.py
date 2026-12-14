@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""force_quit_pics.py TREE OUT dialog=F bar=F winpad=F -- force quit on a headless sway, by the keys, with a picture of
+each new state for the owner (handover step 13).
+
+A window that does not close (test/window_stays.py) is pressed Super+q twice: sway asks it to close, it stays, and the
+second press opens home at the windows. Its row's steps (F9) offer close; close is asked on the question page and taken
+by Up then Enter; the window stays, and its row then offers to end its program; that ends it. On System's running page a
+program that ignores TERM is ended the same way, is still running after five seconds, and its row then offers force,
+which ends it. Each step is a picture in OUT; said.txt says what was pressed and seen. Nothing outside the desk is asked.
+"""
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from desk import Broken, Desktop, NotRun, fenced  # noqa: E402
+from journeys import go, open_home  # noqa: E402
+
+REPO = Path(__file__).resolve().parent.parent
+STUBBORN = "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(600)\n"
+
+
+def main():
+    fenced(whole=True)
+    tree, out = sys.argv[1], Path(sys.argv[2])
+    builds = dict(a.split("=", 1) for a in sys.argv[3:])
+    shutil.rmtree(str(out), ignore_errors=True)
+    out.mkdir(parents=True)
+    d, word, n = None, "NOT-RUN", [0]
+
+    def shot(name):
+        n[0] += 1
+        time.sleep(1.5)
+        d.sh("grim", str(out / ("%02d-%s.png" % (n[0], name))), seconds=30)
+        d.said.append("picture %02d-%s" % (n[0], name))
+
+    def title():
+        return (d.dialog() or {}).get("name")
+
+    try:
+        d = Desktop(tree, builds, out / "desk", screens=((1920, 1080, "normal"),))
+        d.start()
+        # the window that stays, and Super+q twice on it: the second press opens home at the windows
+        closes = out / "stays.closes"
+        stays = subprocess.Popen([sys.executable, "-I", str(REPO / "test/window_stays.py"), str(closes)], env=d.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        d.procs.append(stays)
+        d.until(lambda: any(w.get("app_id") == "spark-test-stays" for w in d.windows()), "the window that stays", 15)
+        d.sway('[app_id="spark-test-stays"] focus')
+        shot("window-that-stays")
+        d.key("-M", "logo", "q", "-m", "logo")
+        d.until(lambda: closes.exists(), "sway to ask the window to close", 10, Broken)
+        time.sleep(1)
+        if not any(w.get("app_id") == "spark-test-stays" for w in d.windows()):
+            raise Broken("the window that stays closed at Super+q")
+        d.key("-M", "logo", "q", "-m", "logo")
+        d.until(d.dialog, "home, opened by the second Super+q", 15, Broken)
+        d.said.append("the second Super+q opened home: %s" % title())
+        shot("second-super-q-opens-home")
+        # its row: the steps, close asked on the question page, then end its program
+        d.key("spark-test-stays")
+        d.key("-k", "F9")
+        shot("window-steps")
+        for _ in range(4):
+            d.key("-k", "Down")   # put in front, move, placement, capture, close
+        d.key("-k", "Return")
+        shot("close-question")
+        d.key("-k", "Up", "-k", "Return")
+        time.sleep(3)
+        if stays.poll() is not None:
+            raise Broken("the window that stays ended at close")
+        d.key("spark-test-stays")
+        d.key("-k", "F9")
+        shot("window-offers-end")
+        for _ in range(5):
+            d.key("-k", "Down")
+        d.key("-k", "Return")
+        shot("end-question")
+        d.key("-k", "Up", "-k", "Return")
+        try:
+            stays.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            raise Broken("end from the window's row did not end its program")
+        shot("window-ended")
+        # System, running: a program that ignores TERM, ended, then forced
+        stubborn = d.home / "spark-test-stubborn"
+        stubborn.write_text(STUBBORN)
+        hard = subprocess.Popen([sys.executable, "-I", str(stubborn)], env=d.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        d.procs.append(hard)
+        time.sleep(1)
+        go(d, "system")
+        d.key("running")
+        d.key("-k", "Return")
+        time.sleep(2)
+        d.key("spark-test-stubborn")
+        shot("running-row")
+        d.key("-k", "F9", "-k", "Return")
+        shot("system-end-question")
+        d.key("-k", "Up", "-k", "Return")
+        time.sleep(8)   # its five seconds, and the page read again
+        shot("still-running-after-end")
+        d.key("spark-test-stubborn")
+        d.key("-k", "F9")
+        shot("force-offered")
+        d.key("-k", "Down", "-k", "Return")
+        shot("force-question")
+        d.key("-k", "Up", "-k", "Return")
+        try:
+            hard.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            raise Broken("force did not end the program that ignores TERM")
+        shot("forced")
+        word = "GREEN"
+    except Broken as why:
+        word = "RED %s" % why
+    except NotRun as why:
+        word = "NOT-RUN %s" % why
+    except Exception as why:   # the harness itself
+        word = "NOT-RUN %s: %s" % (type(why).__name__, why)
+    finally:
+        if d:
+            (out / "said.txt").write_text("\n".join(d.said + [word]) + "\n")
+            d.sh("grim", str(out / "last.png"), seconds=20)
+            d.stop()
+    print(word)
+    return {"G": 0, "R": 1, "N": 3}[word[0]]
+
+
+if __name__ == "__main__":
+    sys.exit(main())
