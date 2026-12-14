@@ -541,6 +541,7 @@ system_end_plan() {   # system_end_plan NAME -> $TMP/end.plan; else why not, one
     if _tep=$(python3 -I "$REPO/lib/running.py" plan "$BAR_PROC" "$1" "$(id -u)" "$TMP/end.kept" "$TMP/end.spared" 2>/dev/null); then printf '%s\n' "$_tep" > "$TMP/end.plan"; return 0; fi
     case $_tep in
         spared) echo "$(tl '%s is part of the dialog: Esc closes it' "$1")" ;;
+        init) echo "$(tl '%s is the system itself and is never ended here' "$1")" ;;
         other"$TAB"*) echo "$(tl '%s runs a process of another user (%s) and cannot be ended here' "$1" "$(awk -F: -v u="${_tep#*"$TAB"}" '$3 == u { print $1; f = 1 } END { if (!f) print "user " u }' /etc/passwd)")" ;;
         kept"$TAB"*) echo "$(tl '%s runs %s, which is part of the desktop: it cannot be ended here' "$1" "${_tep#*"$TAB"}")" ;;
         *) echo "$(tl '%s is not running' "$1")" ;;

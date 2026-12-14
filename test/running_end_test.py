@@ -73,6 +73,15 @@ class Plan(TestCase):
         self.process(11, 10, 1000, "sway")
         self.assertEqual(self.plan("session"), (1, "kept\tsway"))
 
+    def test_init_and_the_kernels_own_are_never_planned_whoever_asks(self):
+        # as CI's containers run it, as root: pid 1 is a program of root's own (a tail there), and init on a machine
+        self.process(1, 0, 0, "tail -f /dev/null")
+        self.assertEqual(self.plan("tail", uid=0), (1, "init"))
+        self.process(40, 2, 0, "kworker")   # a kernel thread's parent is kthreadd, pid 2
+        self.assertEqual(self.plan("kworker", uid=0), (1, "init"))
+        self.process(50, 1, 0, "sleeper")   # a program root started is still root's to end
+        self.assertEqual(self.plan("sleeper", uid=0), (0, "50\t500\tsleeper"))
+
     def test_the_dialogs_own_processes_are_left_out(self):
         self.process(10, 1, 1000, "python3 /x/lib/home.py")
         self.process(11, 1, 1000, "python3 /y/home.py", start=510)

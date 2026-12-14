@@ -8,7 +8,7 @@
   running.py plan PROC NAME UID KEPT SPARED   what ending the program NAME would end: UID's processes of that name
       and everything they started, a line each, PID<tab>START<tab>NAME. KEPT is a file of names never ended, SPARED
       a file of pids left out (the dialog's own). It ends 1 with one line where nothing is to be ended:
-      none | spared | other<tab>UID | kept<tab>NAME
+      none | spared | init | other<tab>UID | kept<tab>NAME
   running.py signal PROC TERM|KILL UID    the signal to each line of a plan on stdin that is still the process
       planned: the same start time, name and UID, read again once the process is held (a pidfd; kill where the
       system has none); -> SENT<tab>SKIPPED<tab>pidfd|kill. Only on this machine's /proc
@@ -201,6 +201,8 @@ def plan(proc, name, uid, kept, spared):
         seen.append(pid)
         todo.extend(kids.get(pid, []))
     for pid in seen:
+        if pid == "1" or procs[pid]["ppid"] in ("0", "2"):   # init, or the kernel's own: never, whoever asks (root's end of init brings the machine down)
+            return None, "init"
         if procs[pid]["uid"] != uid:
             return None, "other\t" + procs[pid]["uid"]
         if procs[pid]["name"] in kept:

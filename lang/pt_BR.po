@@ -10932,3 +10932,6 @@ msgstr "cerca de %s GB de memória, %s GB reservados para a GPU"
 
 msgid "the login screen keeps its old look: run spark-shell on login at a terminal"
 msgstr "a tela de login mantém o visual anterior: execute spark-shell on login em um terminal"
+
+msgid "%s is the system itself and is never ended here"
+msgstr "%s é o próprio sistema e nunca é encerrado aqui"
