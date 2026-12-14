@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.219.17
+
+- A finger on a window's title works its buttons, close, minimize,
+  fill and float, as a click does.
+- The pad calls home's window home, and says its words in Spanish and
+  Portuguese.
+- On macOS the software page waits on Homebrew 20 seconds at most,
+  then says it did not answer, where it waited with no limit.
+- micro, spark-shell's editor, wears the theme: on gives it a color
+  scheme of the terminal's own colors, where you have none of your
+  own, and off takes it back.
+
 ## v0.219.16
 
 - A program opened from home that shows no window at once gets a
