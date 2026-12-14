@@ -1600,7 +1600,7 @@ else
     mkdir -p "$HOME/.config/sway"; printf 'mine\n' > "$sway"
     sh "$SH" off >/dev/null
     grep -q mine "$sway" && ok "off: a sway config of yours (no marker) is left alone" || bad "yours removed"
-    sh "$SH" on --yes >/dev/null
+    sh "$SH" on desktop --yes >/dev/null   # off set DESKTOP=none: the desktop comes back when asked for
     [ -f "$sway.bak" ] && grep -q mine "$sway.bak" && grep -q '^# rendered by spark-shell' "$sway" && ok "on: yours moves to .bak, the render takes its place" || bad "sway backup" "$(ls "$HOME/.config/sway")"
     rm -f "$foot"
     out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 sh "$SH" desktop 2>&1 || true)
@@ -2594,6 +2594,7 @@ else
     # off hands the tmux entry back
     sh "$SH" off >/dev/null
     [ ! -e "$tmuxd" ] && ok "off: the tmux entry is gone (no .bak: there was none before)" || bad "tmux entry off" "$(ls "$HOME/.local/share/applications")"
+    printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"   # off set DESKTOP=none, and check counts apps on a desktop alone
     ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^ok     apps         5 apps installed, all allowed' && ok "check after off: tmux is out of the count (five entries)" || bad "check apps after off" "$(printf '%s\n' "$ck" | grep apps)"
     printf 'DESKTOP=none\n' > "$HOME/.config/spark-shell/config"
     ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^ok     apps         na (no desktop)$' && ok "check: apps na with DESKTOP=none" || bad "check apps none" "$(printf '%s\n' "$ck" | grep apps)"
