@@ -10811,3 +10811,28 @@ msgstr "Bateria em %s por cento"
 
 msgid "Battery at %s percent: plug in or save your work"
 msgstr "Bateria em %s por cento: conecte o carregador ou salve seu trabalho"
+msgid "starting %s"
+msgstr "iniciando %s"
+
+
+msgid "%s is still starting"
+msgstr "%s ainda está iniciando"
+
+
+msgid "%s is starting; a card shows until its window opens"
+msgstr "%s está iniciando; um aviso aparece até a janela abrir"
+
+msgid "The desktop launcher refused this request"
+msgstr "O lançador da área de trabalho recusou este pedido"
+
+msgid "%s ended (status %s)"
+msgstr "%s terminou (status %s)"
+
+msgid "before a window opened"
+msgstr "antes de abrir uma janela"
+
+msgid "%s opened no window"
+msgstr "%s não abriu nenhuma janela"
+
+msgid "in 2 minutes"
+msgstr "em 2 minutos"

@@ -90,6 +90,46 @@ class Places(unittest.TestCase):
         self.assertEqual(book.add(held, False), [])
         self.assertEqual((book.shown, [n["id"] for n in book.history], book.unseen()), ([], [held["id"]], 1))
 
+    def test_a_launch_card_shows_under_quiet_and_is_never_kept_written_or_counted(self):
+        # purple's spec of 2026-12-13: the card of a launch from home answers the person's own action
+        book = Book()
+        book.dnd = True
+        card = book.note("spark-shell", 0, "starting steam", "", [], {}, 0, now=100, sender=":1.9", launch=True)
+        self.assertTrue(book.pops(card, drawer=object()), "it shows under do not disturb")
+        self.assertFalse(book.pops(note(book), drawer=object()), "another app's card still does not")
+        book.add(card, True)
+        state = book.state(1, True, False)
+        self.assertEqual((state["shown"], state["history"], state["unseen"]), ([], [], 0), "nothing of it in the state file")
+        self.assertTrue(book.close(card["id"]))
+        self.assertEqual((book.shown, book.history, book.unseen()), ([], [], 0), "closed: in no history")
+        self.assertFalse(book.note("x", 0, "s", "", [], {}, -1, now=1, sender=":1.9")["launch"], "only the server's word makes one")
+
+    def test_only_the_watcher_as_apps_starts_it_is_the_watcher(self):
+        # red on #255: this server's own python3 with -I and the watcher's file; a renamed binary, the path as a
+        # later word, or no -I are not it. A /proc of the test's own, as the kernel lays it out
+        with tempfile.TemporaryDirectory() as d:
+            def proc(pid, exe, *args):
+                p = Path(d) / str(pid)
+                p.mkdir()
+                (p / "cmdline").write_bytes(b"\0".join(a.encode() for a in args) + b"\0")
+                (p / "cwd").symlink_to("/")
+                (p / "exe").symlink_to(exe)
+            py, watch, other = os.path.realpath(sys.executable), notifications.WATCH, str(Path(d) / "python3x")
+            Path(other).write_text("")
+            proc(1, py, "python3", "-I", watch, "steam.desktop", "default")
+            proc(2, other, "python3x", "-I", watch, "steam.desktop", "default")
+            proc(3, py, "python3", "any.py", watch)
+            proc(4, py, "python3", watch)
+            proc(5, py, "python3", "-I", watch + ".not")
+            self.assertEqual([notifications.runs_watch(n, proc=d) for n in range(1, 7)], [True, False, False, False, False, False])
+
+    def test_a_launch_card_carries_what_the_watcher_says_and_no_more(self):
+        # red on #255: no action, a short summary and one short plain line, whatever a sender put in it
+        book = Book()
+        card = book.note("spark-shell", 0, "s" * 300, "first line\nenter your password here", ["default", "open it", "pw", "type it"],
+                         {}, 0, now=100, sender=":1.9", launch=True)
+        self.assertEqual((card["actions"], len(card["summary"]), card["body"]), ([], notifications.LAUNCH_MOST, "first line"))
+
     def test_one_that_changes_another_is_held_once(self):
         book = Book()
         low = note(book, "Battery low", urgency=2)

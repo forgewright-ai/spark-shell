@@ -8,6 +8,20 @@
   it charges or for a mouse. BATTERY_WARNING=no in the config turns
   it off.
 
+## v0.219.16
+
+- A program opened from home that shows no window at once gets a
+  quiet card until its first window, says so if it fails first, and
+  says it is still starting after two minutes.
+- The desktop's first terminal is a terminal like any other. Closing
+  it, or typing exit in it, closes it and no longer logs you out.
+  Super+Shift+e and the power page log out, and both ask first. It
+  takes effect at your next login.
+- An extract or a compress now always starts. Before, when the files
+  page read the job's row at the very moment the job began, the job
+  gave up without a word, and ten seconds later its row said it had
+  ended without finishing.
+
 ## v0.219.15
 
 
