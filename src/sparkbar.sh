@@ -30,6 +30,7 @@ sparkbar_install() {   # the bar's row of on desktop: in place as pinned, or fet
     command -v curl >/dev/null 2>&1 || { row todo bar "curl is not installed: spark-bar cannot be fetched (spark-shell on installs it)"; return 0; }
     need bar "fetch spark-bar for $_sbr and check its sha256" || return 0
     _sbf=$TMP/spark-bar
+    fetching bar "spark-bar for $_sbr"
     curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_sbf" "$DIALOG_URL/$_sbr/spark-bar-$_sbt" 2>/dev/null || { rm -f "$_sbf"; row todo bar "could not fetch spark-bar for $_sbr -- spark-shell on desktop again"; return 0; }
     [ "$(sha256_of "$_sbf")" = "$_sbw" ] || { rm -f "$_sbf"; row todo bar "the spark-bar fetched for $_sbr is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$SPARKBAR_BIN")" && cp "$_sbf" "$SPARKBAR_BIN.new" && chmod 755 "$SPARKBAR_BIN.new" && mv "$SPARKBAR_BIN.new" "$SPARKBAR_BIN" \
@@ -73,10 +74,11 @@ sparkbar_run() {   # spark-bar started in its own session, under its keeper; fal
         BAR_TRAY_OUTPUT=${_sbs% *}; BAR_TRAY_WIDTH=0; [ -z "$_sbs" ] || BAR_TRAY_WIDTH=$(( $(sparkbar_height) * SPARKBAR_TRAY_SLOTS ))
         SPARK_SHELL=$REPO/spark-shell BAR_FONT=$(bar_line_font) BAR_FG=$HEX_FG BAR_ACCENT=$HEX_ACCENT BAR_MUTED=$HEX_MUTED BAR_GROUND=$HEX_BG BAR_LIT=$PANEL_HI BAR_ATTENTION=$PANEL_ATTENTION BAR_INK=$PANEL_INK BAR_ALERT=$HEX_ANSI_1 BAR_ALPHA=$ALPHA
         BAR_REST=idle   # the idle screen's workspaces (layout_idle): the bar is off a screen that shows one
+        BAR_WORKSPACE_WORD=$(tl workspace)   # a workspace's name as a control, in the person's language: the bar has no catalog
         family_set "$GLYPH_FAMILY"; BAR_GAUGE_FULL=$FAM_ON BAR_GAUGE_LIGHT=$FAM_OFF   # never as BAR_FULL or BAR_LIGHT: those are the shell's own signs
         BAR_LOCK=$(sparkbar_file pid) BAR_STATE=$(sparkbar_file state)   # BAR_OVERFLOW as config_load read it
         unset BAR_PINS BAR_HIDE BAR_ORDER BAR_GAUGES   # the arrangement is each line's to say (arrange_read): a bar started with it would hand its line's loop the one of its start
-        export BAR_INK BAR_REST SPARK_SHELL BAR_POSITION BAR_FONT BAR_FG BAR_ACCENT BAR_MUTED BAR_GROUND BAR_LIT BAR_ATTENTION BAR_ALERT BAR_ALPHA BAR_GAUGE_FULL BAR_GAUGE_LIGHT BAR_MOTION BAR_OVERFLOW BAR_TRAY_WIDTH BAR_TRAY_OUTPUT BAR_LOCK BAR_STATE
+        export BAR_INK BAR_REST BAR_WORKSPACE_WORD SPARK_SHELL BAR_POSITION BAR_FONT BAR_FG BAR_ACCENT BAR_MUTED BAR_GROUND BAR_LIT BAR_ATTENTION BAR_ALERT BAR_ALPHA BAR_GAUGE_FULL BAR_GAUGE_LIGHT BAR_MOTION BAR_OVERFLOW BAR_TRAY_WIDTH BAR_TRAY_OUTPUT BAR_LOCK BAR_STATE
         apart sh -c "$SPARKBAR_KEEP" "$_sbc" </dev/null >/dev/null 2>"$_sblog" &
     )
 }

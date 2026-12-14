@@ -540,7 +540,12 @@ layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAY
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own keyboard settings')"
     case ${1:-} in
         repeat-delay|repeat-rate|caps|compose) [ "$#" = 2 ] || refuse "$(tl 'keyboard %s takes one value' "$1")"; input_setting keyboard "$1" "$2" ;;
-        screen) [ "$#" = 2 ] || refuse "$(tl 'keyboard screen takes on, off or toggle')"; screen_keyboard_set "$2" || exit 1 ;;
+        screen) case ${2:-}:$# in
+                dock-home:3) case $3 in ''|*[!0-9]*) refuse "$(tl 'dock-home takes the pixels home needs')" ;; esac; screen_keyboard_dock_home "$3" || exit $? ;;
+                undock-home:2) screen_keyboard_undock_home || exit 1 ;;
+                *:2) screen_keyboard_set "$2" || exit 1 ;;
+                *) refuse "$(tl 'keyboard screen takes on, off or toggle')" ;;
+            esac ;;
         add) [ "$#" = 2 ] || refuse "keyboard add takes one layout (us, br, de+nodeadkeys)"
             case " $KEYBOARD " in *" $2 "*) echo "keyboard $KEYBOARD"; return 0 ;; esac
             layout_keyboard ${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}} "$2" ;;   # sway's own layout stays, the new one beside it
@@ -732,6 +737,8 @@ layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]
             power_keys ;;
         lock|suspend|logout|restart|shutdown) power_now "$1" || exit 1 ;;
         lock-first) power_lock_first || exit 1 ;;   # the sleep hook's, from outside the desktop
+        lock-owed) power_lock_owed ;;   # the session's watcher's, under logind: the lock did not come up in its time
+        lock-wake) power_lock_wake || exit 1 ;;   # on waking, from the watcher or the resume hook
         sleep-watch) power_sleep_watch ;;   # the session's own, under logind: the lock before a suspend
         *) refuse "$(tl 'power takes lock, suspend, logout, restart or shutdown')" ;;
     esac

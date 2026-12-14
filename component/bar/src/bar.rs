@@ -818,11 +818,16 @@ impl Workspace {
         }
     }
 
-    /// Its name as a control: "workspace 2".
+    /// Its name as a control: "workspace 2", the word in the person's language as spark-shell hands it
+    /// (BAR_WORKSPACE_WORD); the bar keeps no catalog of its own.
     pub fn title(&self) -> String {
+        let word = std::env::var("BAR_WORKSPACE_WORD")
+            .ok()
+            .filter(|w| !w.trim().is_empty() && w.chars().count() <= 32 && !w.chars().any(char::is_control));
+        let word = word.as_deref().unwrap_or("workspace");
         match self.num {
-            Some(n) => format!("workspace {n}"),
-            None => format!("workspace {}", self.name).trim().to_string(),
+            Some(n) => format!("{word} {n}"),
+            None => format!("{word} {}", self.name).trim().to_string(),
         }
     }
 
