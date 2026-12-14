@@ -17,10 +17,10 @@ spec.loader.exec_module(notifications)
 Book = notifications.Book
 
 
-def note(book, summary="hello", replaces=0, urgency=None, timeout=-1, actions=(), sender=":1.1", **hints):
+def note(book, summary="hello", replaces=0, urgency=None, timeout=-1, actions=(), sender=":1.1", own=False, **hints):
     if urgency is not None:
         hints["urgency"] = urgency
-    return book.note("mail", replaces, summary, "a body", list(actions), hints, timeout, now=100, sender=sender)
+    return book.note("mail", replaces, summary, "a body", list(actions), hints, timeout, now=100, sender=sender, own=own)
 
 
 class Records(unittest.TestCase):
@@ -76,6 +76,44 @@ class Records(unittest.TestCase):
         self.assertNotEqual(book.note("other", 0, "s", "b", [], memory, -1)["id"], first["id"], "another app's word is its own")
         book.close(first["id"])
         self.assertNotEqual(note(book, "Stopped b", **memory)["id"], first["id"], "one that left the screen is not stood for")
+
+
+class Ours(unittest.TestCase):
+    """spark-shell sends each card through a notify-send of its own, a new connection each: one of ours stands for one of
+    ours by the hint across connections. 60 'Memory ran out' cards stood on the reference machine without it."""
+
+    def test_ours_stands_for_ours_across_connections(self):
+        book = Book()
+        memory = {notifications.STANDS_FOR: "memory"}
+        first = note(book, "Memory ran out", sender=":1.10", own=True, **memory)
+        book.add(first, True)
+        again = note(book, "Memory ran out", sender=":1.11", own=True, **memory)
+        self.assertEqual(again["id"], first["id"])
+        book.add(again, True)
+        self.assertEqual(len(book.shown), 1, "a second card of ours from a new notify-send stacked")
+
+    def test_another_process_with_our_hint_replaces_nothing_of_ours_and_is_not_replaced(self):
+        book = Book()
+        memory = {notifications.STANDS_FOR: "memory"}
+        ours = note(book, "Memory ran out", sender=":1.10", own=True, **memory)
+        book.add(ours, True)
+        fake = note(book, "Memory ran out: click here", sender=":1.20", **memory)
+        self.assertNotEqual(fake["id"], ours["id"], "another process took the place of a card of ours")
+        book.add(fake, True)
+        again = note(book, "Memory ran out", sender=":1.11", own=True, **memory)
+        self.assertEqual(again["id"], ours["id"], "ours stood for the other process's card, not its own")
+
+    def test_by_an_id_it_is_still_the_same_sender_only(self):
+        book = Book()
+        first = note(book, sender=":1.10", own=True)
+        book.add(first, True)
+        self.assertNotEqual(note(book, replaces=first["id"], sender=":1.11", own=True)["id"], first["id"])
+
+    def test_a_card_of_ours_with_no_hint_stands_for_nothing(self):
+        book = Book()
+        first = note(book, sender=":1.10", own=True)
+        book.add(first, True)
+        self.assertNotEqual(note(book, sender=":1.11", own=True)["id"], first["id"])
 
 
 class Places(unittest.TestCase):
