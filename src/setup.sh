@@ -173,6 +173,7 @@ cmd_on() {   # cmd_on [desktop|login]
     done
     theme_files   # the palette first: every render reads theme.env
     render_all
+    if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
     if login_wanted; then login_screen_apply; else login_screen_off; fi
     # spark-shell on PATH, so the prompt and tmux can call it
@@ -181,6 +182,10 @@ cmd_on() {   # cmd_on [desktop|login]
     loud && printf '\n== console\n'
     if [ "$THEME" = none ]; then palette_off all; fi
     console_apply
+    if desktop_wanted; then
+        loud && printf '\n== desktop\n'
+        desktop_models_apply
+    fi
     if [ "$MODE" = dry ]; then
         dry_close
     else

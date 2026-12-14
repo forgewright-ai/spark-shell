@@ -314,9 +314,17 @@ desktop_look_apply() {   # on and on desktop: the renders, the pointer, and a ru
     look_burst   # the open terminals take the look too: after an upgrade, the slots their new shells draw in
 }
 look_inputs() { printf '%s %s %s' "$(winpad_cmd 2>/dev/null || echo -)" "$(voice_here && echo voice || echo -)" "$(sparkbar_cmd 2>/dev/null || echo -)"; }   # what the titles and the bar's lines are rendered from, beyond the look
-desktop_apply() {
+desktop_apply() {   # on's desktop, first part: the renders and the desktop's own fetches; desktop_root_apply and desktop_models_apply follow in cmd_on
     _dai=$(look_inputs)
     desktop_look_apply
+    dialog_install
+    home_stale
+    wallpaper_install
+    sparkbar_install
+    winpad_install
+    memory_install
+}
+desktop_root_apply() {   # on's desktop, second part: the steps that ask root, before the login screen and quiet boot
     seat_apply
     sound_apply
     media_apply
@@ -330,20 +338,16 @@ desktop_apply() {
     power_sleep_apply
     lock_pam_apply
     accounts_apply
-    dialog_install
-    home_stale
+}
+desktop_models_apply() {   # on's desktop, last part: the big fetches after every root step, then what reads them
     semantic_install
-    wallpaper_install
-    sparkbar_install
-    winpad_install
-    memory_install
     voice_install
-    [ "$(look_inputs)" = "$_dai" ] || { EXPR=$(render_expr); desktop_look_apply; }   # a component came: the titles and the bar's lines follow
+    [ "$(look_inputs)" = "$_dai" ] || { EXPR=$(render_expr); desktop_look_apply; }   # a component came: the titles and the bar's lines follow (voice_here gives the bar its mic)
     sparkbar_session   # the bar first: the pad starts after it
     winpad_session
     memory_session
     motion_row
-    mcp_apply
+    mcp_apply   # may read the search model
     notify_apply
     hold_apply
 }

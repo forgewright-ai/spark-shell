@@ -3460,6 +3460,14 @@ fi
 # usermod, gpasswd and pgrep are stubs; /etc/group is the root's.
 void_desktop
 out=$(L on desktop --dry-run </dev/null)
+# the run's order: the desktop's own fetches, then the root steps, the console last of them, then the big fetches
+_ro=$(printf '%s\n' "$out" | awk '{ k = ($1 == "==") ? "== " $2 : $2 } !(k in at) { at[k] = NR } END { print at["guard"]+0, at["storage"]+0, at["== console"]+0, at["semantic"]+0, at["voice"]+0, at["mcp"]+0 }')
+read -r _rg _rs _rc _rm _rv _rp <<EOF
+$_ro
+EOF
+[ "$_rm" -gt 0 ] || _rm=$((_rc + 1))   # some machines print no search model row: then the rest is ordered alone
+[ "$_rg" -gt 0 ] && [ "$_rg" -lt "$_rs" ] && [ "$_rs" -lt "$_rc" ] && [ "$_rc" -lt "$_rm" ] && [ "$_rm" -le "$_rv" ] && [ "$_rv" -lt "$_rp" ] \
+    && ok "on desktop --dry-run: the bar's parts and the guard, then the root steps and the console, then the search model, voice and mcp" || bad "on desktop run order" "$_ro | $out"
 printf '%s\n' "$out" | grep -q '^would  desktop      seatd: link /etc/sv/seatd into /var/service' && printf '%s\n' "$out" | grep -q "^would  desktop      add $me to the _seatd group (sudo)\$" \
     && [ ! -e "$H/root/var/service/seatd" ] && ! grep -q 'usermod' "$H/log" && [ ! -e "$HOME/.config/spark-shell/config" ] \
     && ok "Void: on desktop --dry-run says seatd and the group, touches nothing" || bad "void desktop dry-run" "$out"
