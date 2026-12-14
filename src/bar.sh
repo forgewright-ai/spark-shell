@@ -176,30 +176,6 @@ on_battery() {   # -> 0 when a battery runs the machine: one discharging, no mai
     done
     return "$_obt"
 }
-# the low battery warning (#a6-low-battery): told once when the machine's own battery is low and once more before it
-# runs out, from the bar's status line and the idle screen's loop; no process of its own. One notification at 15
-# percent, with the time left when the machine reports a rate; one critical one at 5, which stays until dismissed
-# and shows under do not disturb, sent to take the first one's place (the server does not let it yet: our cards
-# come from a new connection each). A level warns again only after the battery charged 5
-# points above it. Never while it charges, with no battery, or for a mouse's or a keyboard's. Nothing is done to the
-# machine. The state file holds the level last warned at
-bat_warn_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-battery.warned"; }
-bat_warn() {
-    [ "${BATTERY_WARNING:-yes}" != no ] && [ "$OS" != Darwin ] || return 0
-    _bwp=$(bar_power); [ -n "$_bwp" ] || return 0
-    _bwc=${_bwp%% *}; _bwf=$(bat_warn_file)
-    _bwl=$(cat "$_bwf" 2>/dev/null) || _bwl=''
-    case $_bwl in 5) [ "$_bwc" -lt 10 ] || { _bwl=15; echo 15 > "$_bwf"; } ;; 15) ;; *) _bwl='' ;; esac
-    [ "$_bwl" != 15 ] || [ "$_bwc" -lt 20 ] || { _bwl=''; rm -f "$_bwf"; }
-    [ "${_bwp#* }" = Discharging ] || return 0
-    if [ "$_bwc" -le 5 ] && [ "$_bwl" != 5 ]; then
-        echo 5 > "$_bwf"
-        notify_send --critical x-spark-shell.battery "$(tl 'Battery at %s percent: plug in or save your work' "$_bwc")" "$(bat_left)"
-    elif [ "$_bwc" -le 15 ] && [ -z "$_bwl" ]; then
-        echo 15 > "$_bwf"
-        notify_send --replaces x-spark-shell.battery "$(tl 'Battery at %s percent' "$_bwc")" "$(bat_left)"
-    fi
-}
 bar_wired() {   # -> the wired interfaces; type 1 is ethernet
     for d in "$BAR_SYS"/class/net/*; do
         [ -e "$d/device" ] && [ ! -d "$d/wireless" ] && [ "$(cat "$d/type" 2>/dev/null)" = 1 ] || continue
@@ -839,7 +815,7 @@ bar_status_lines() {   # the lines, one every 15 s and one when asked, in a proc
         _mts=${redraw:-0}   # 1 after a click, a key, a drive
         redraw=0
         storage_notice
-        bat_warn || :
+        bat_look || :   # the battery: its warning, and its last level
         if [ -n "$_line" ] && [ "$({ cksum < "$BAR_PALETTE"; } 2>/dev/null || :)" != "$_bp" ]; then   # a new look: the last line recolored; on spark's bar the line that follows at once says it
             _bp=$({ cksum < "$BAR_PALETTE"; } 2>/dev/null || :); _old="$HEX_FG $HEX_ACCENT $HEX_MUTED $HEX_ANSI_1 $HEX_ANSI_3"
             if load_env "$BAR_PALETTE" 2>/dev/null && [ -z "${SPARK_BAR:-}" ]; then bar_recolor "$_line" || break; fi

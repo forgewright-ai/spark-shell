@@ -6022,7 +6022,7 @@ if [ "$(uname)" != Darwin ]; then
     bw() {   # bw CAPACITY STATUS -> how many notifications were sent so far, after one look
         echo "$1" > "$_bwb/capacity"; echo "$2" > "$_bwb/status"
         SPARK_SHELL_SYS=$_bw/sys XDG_RUNTIME_DIR=$_bw/run WAYLAND_DISPLAY=wayland-9 PATH="$_bw/bin:$PATH" \
-            sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; bat_warn; rm -rf "$TMP"' sh "$REPO" >/dev/null 2>&1 </dev/null || :
+            BATTERY_SHUTDOWN=no SPARK_SHELL_ROOT=$_bw/root sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; apart() { :; }; bat_look; rm -rf "$TMP"' sh "$REPO" >/dev/null 2>&1 </dev/null || :   # no countdown can start here
         _bwn=$(grep -c '' "$_bw/notify.log" 2>/dev/null) || _bwn=0; echo "$_bwn"
     }
     _b1=$(bw 80 Discharging); _b2=$(bw 15 Discharging); _b3=$(bw 14 Discharging); _bl2=$(sed -n 1p "$_bw/notify.log" 2>/dev/null)
@@ -6047,8 +6047,74 @@ if [ "$(uname)" != Darwin ]; then
     sed -i.bak '/^BATTERY_WARNING=/d' "$_bwc"; rm -f "$_bwc.bak"
     echo Device > "$_bwb/scope"; _b2=$(bw 3 Discharging)   # no battery of the machine's own: two devices' at 3 percent
     [ "$_b1 $_b2" = '0 0' ] && ok "low battery: BATTERY_WARNING=no says nothing; a machine with no battery of its own never warns, a mouse at 3 percent beside it" || bad "low battery off" "$_b1 $_b2 $(cat "$_bw/notify.log" 2>&1)"
-    grep -q '^        bat_warn || :$' "$REPO/src/bar.sh" && grep -q '^        bat_warn || :   # the low battery warning comes with the idle screen up too' "$REPO/src/desktop.sh" \
-        && ok "low battery: the bar's status line looks at every line, and the idle screen's clock at every minute" || bad "low battery loops"
+    grep -q '^        bat_look || :   # the battery: its warning, and its last level$' "$REPO/src/bar.sh" && grep -q '^        bat_look || :   # the battery.s warning and its last level come with the idle screen up' "$REPO/src/desktop.sh" \
+        && grep -q '^    bat_look || :   # a countdown.s deadline that passed while it slept' "$REPO/src/power.sh" \
+        && ok "low battery: the bar's status line looks at every line, the idle screen's clock at every minute, and the wake at once" || bad "low battery loops"
+fi
+
+# the clean shut down at the battery's last level (#a6-low-battery, way 2, red's pass of 2026-12-13): the machine's
+# level read as one over every battery; the last level at 3 percent, above upower's own read from its files; a
+# countdown on the wall clock, its pid trusted only while it runs battery-end; a cancel that holds until 5 points of
+# charge; plugging in ends it; at its deadline the power module's own shut down, once. systemctl is a stand-in
+if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
+    _be=$(tmpd); _beb=$_be/sys/class/power_supply/BAT0; _be1=$_be/sys/class/power_supply/BAT1
+    mkdir -p "$_beb" "$_be/run" "$_be/bin" "$_be/root/run/systemd/system" "$_be/root/etc/UPower/UPower.conf.d"; chmod 700 "$_be/run"
+    printf '#!/bin/sh\necho "$*" >> "%s/systemctl.log"\n' "$_be" > "$_be/bin/systemctl"
+    printf '#!/bin/sh\nexit 0\n' > "$_be/bin/notify-send"; chmod +x "$_be/bin/systemctl" "$_be/bin/notify-send"
+    echo Battery > "$_beb/type"
+    bset() { echo "$1" > "$_beb/capacity"; echo "$2" > "$_beb/status"; }   # bset PERCENT STATUS
+    bsh() {   # bsh 'COMMANDS' -> what they print, the modules loaded, starts said instead of made, the countdown 2 seconds
+        SPARK_SHELL_SYS=$_be/sys SPARK_SHELL_PROC=/proc SPARK_SHELL_ROOT=$_be/root XDG_RUNTIME_DIR=$_be/run WAYLAND_DISPLAY=wayland-9 PATH="$_be/bin:$PATH" \
+            sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; BATTERY_END_COUNT=2
+                apart() { echo started >> "$2/started"; }
+                eval "$3"; rm -rf "$TMP"' sh "$REPO" "$_be" "$1" 2>/dev/null </dev/null
+    }
+    started() { _bst=$(grep -c '' "$_be/started" 2>/dev/null) || _bst=0; echo "$_bst"; }
+    # the level: 3 is due and 4 is not; upower's percentage of 5 moves it to 6; upower's time policy is due near its time
+    bset 3 Discharging; _d1=$(bsh 'bat_end_due 3 && echo y || echo n; bat_end_due 4 && echo y || echo n' | paste -sd ' ' -)
+    printf '[UPower]\nPercentageAction=2\n' > "$_be/root/etc/UPower/UPower.conf"; printf '[UPower]\nPercentageAction=5\n' > "$_be/root/etc/UPower/UPower.conf.d/90-local.conf"
+    _d2=$(bsh 'bat_end_due 6 && echo y || echo n; bat_end_due 7 && echo y || echo n' | paste -sd ' ' -)
+    printf '[UPower]\nUsePercentageForPolicy=false\nTimeAction=120\n' > "$_be/root/etc/UPower/UPower.conf.d/90-local.conf"
+    _d3=$(bsh 'bat_end_due 20 210 && echo y || echo n; bat_end_due 20 211 && echo y || echo n; bat_end_due 3 && echo y || echo n' | paste -sd ' ' -)
+    rm -f "$_be/root/etc/UPower/UPower.conf" "$_be/root/etc/UPower/UPower.conf.d/90-local.conf"
+    [ "$_d1 | $_d2 | $_d3" = 'y n | y n | y n y' ] \
+        && ok "battery's last level: 3 percent and not 4; above upower's own percentage, read from its files and drop-ins (5: at 6); on upower's time policy, its time with the countdown and a margin before it" \
+        || bad "battery last level" "$_d1 | $_d2 | $_d3"
+    # two packs are one machine: one at 3 percent beside one at 80 is not the last level
+    mkdir -p "$_be1"; echo Battery > "$_be1/type"
+    echo 3000000 > "$_beb/energy_now"; echo 100000000 > "$_beb/energy_full"; echo 80000000 > "$_be1/energy_now"; echo 100000000 > "$_be1/energy_full"
+    echo 80 > "$_be1/capacity"; echo Discharging > "$_be1/status"; bset 3 Discharging
+    _m2=$(bsh 'bat_machine'); rm -f "$_be/started"; bsh 'bat_look' >/dev/null; _s2=$(started)
+    rm -rf "$_be1"; rm -f "$_beb/energy_now" "$_beb/energy_full"
+    [ "$_m2" = '42 Discharging ' ] && [ "$_s2" = 0 ] && ok "battery: two packs read as one machine (42 percent), so one pack at 3 percent starts nothing" || bad "battery two packs" "$_m2 | $_s2"
+    # a look: started at the last level, discharging; not while charging, not with the row off, not while one runs
+    rm -f "$_be/started"; bset 4 Discharging; bsh 'bat_look' >/dev/null; _l1=$(started); bset 3 Charging; bsh 'bat_look' >/dev/null; _l2=$(started)
+    bset 3 Discharging; BATTERY_SHUTDOWN=no bsh 'bat_look' >/dev/null; _l3=$(started); bsh 'bat_look' >/dev/null; _l4=$(started)
+    # a pid file whose pid runs something else, or a start time not its own, never holds a countdown back
+    sleep 30 & _bsl=$!; printf '%s %s\n' "$_bsl" "$(awk '{ sub(/^.*\) /, ""); print $20 }' "/proc/$_bsl/stat")" > "$_be/run/spark-shell-battery.end.pid"
+    bsh 'bat_look' >/dev/null; _l5=$(started); printf '%s 1\n' "$$" > "$_be/run/spark-shell-battery.end.pid"; bsh 'bat_look' >/dev/null; _l6=$(started)
+    kill "$_bsl" 2>/dev/null || :; wait "$_bsl" 2>/dev/null || :; rm -f "$_be/run/spark-shell-battery.end.pid" "$_be/run/spark-shell-battery.warned"
+    # a fall from 6 to 1 between two looks starts it, and warns once
+    rm -f "$_be/started"; bset 6 Discharging; bsh 'bat_look' >/dev/null; _f1=$(started); bset 1 Discharging; bsh 'bat_look' >/dev/null; _f2=$(started)
+    [ "$_l1 $_l2 $_l3 $_l4 $_l5 $_l6 | $_f1 $_f2" = '0 0 0 1 2 3 | 0 1' ] \
+        && ok "battery: a look starts the countdown at the last level while it discharges, never while it charges or with the row off; a pid file of another program or another start never holds it back; a fall from 6 to 1 starts it" \
+        || bad "battery look" "$_l1 $_l2 $_l3 $_l4 $_l5 $_l6 | $_f1 $_f2"
+    # the countdown: at its deadline the shut down, once; plugging in ends it with none; a cancel ends it and holds until
+    # 5 points of charge above it; a deadline that passed while the machine slept shuts down at once, no fresh minute
+    rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end"; bset 3 Discharging
+    _c1=$(date +%s); bsh 'bat_end_run' >/dev/null; _c1=$(( $(date +%s) - _c1 )); _p1=$(cat "$_be/systemctl.log" 2>/dev/null)
+    rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end"
+    ( sleep 1; bset 3 Charging ) & bsh 'bat_end_run' >/dev/null; wait; _p2=$(cat "$_be/systemctl.log" 2>/dev/null); _e2=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null)
+    bset 3 Discharging; ( sleep 1; : > "$_be/run/spark-shell-battery.end.cancel" ) & bsh 'bat_end_run' >/dev/null; wait
+    _p3=$(cat "$_be/systemctl.log" 2>/dev/null); _e3=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null)
+    rm -f "$_be/started"; bsh 'bat_look' >/dev/null; _k1=$(started); bset 7 Charging; bsh 'bat_look' >/dev/null; bset 3 Discharging; bsh 'bat_look' >/dev/null; _k2=$(started)
+    bset 8 Charging; bsh 'bat_look' >/dev/null; _e4=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null); bset 3 Discharging; bsh 'bat_look' >/dev/null; _k3=$(started)
+    rm -f "$_be/systemctl.log"; echo "deadline $(( $(date +%s) - 300 ))" > "$_be/run/spark-shell-battery.end"
+    _c5=$(date +%s); bsh 'bat_end_run' >/dev/null; _c5=$(( $(date +%s) - _c5 )); _p5=$(cat "$_be/systemctl.log" 2>/dev/null)
+    [ "$_p1" = poweroff ] && [ "$_c1" -ge 1 ] && [ -z "$_p2" ] && [ -z "$_e2" ] && [ -z "$_p3" ] && [ "$_e3" = 'cancelled 3' ] \
+        && [ "$_k1 $_k2 $_e4 $_k3" = '0 0  1' ] && [ "$_p5" = poweroff ] && [ "$_c5" -le 1 ] \
+        && ok "battery countdown: at its deadline the shut down once; plugging in ends it with none; a cancel ends it and holds until 5 points of charge above it; a deadline passed while the machine slept shuts down at once" \
+        || bad "battery countdown" "1: $_p1 ${_c1}s | 2: [$_p2] [$_e2] | 3: [$_p3] [$_e3] | $_k1 $_k2 [$_e4] $_k3 | 5: $_p5 ${_c5}s"
 fi
 bar_fixture
 theme_fixture '#ff5555'
@@ -7915,8 +7981,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 292 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 292 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 294 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 294 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"

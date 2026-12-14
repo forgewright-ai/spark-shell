@@ -7,6 +7,10 @@
   stays until dismissed and shows under do not disturb. Never while
   it charges or for a mouse. BATTERY_WARNING=no in the config turns
   it off.
+- At the battery's last level, 3 percent or above where upower acts,
+  a card counts down one minute and the machine then shuts down
+  cleanly. Plugging in or cancel on the card keeps it on. The power
+  page turns the warning and the shut down on or off.
 
 ## v0.219.16
 

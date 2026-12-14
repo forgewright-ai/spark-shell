@@ -10836,3 +10836,36 @@ msgstr "%s não abriu nenhuma janela"
 
 msgid "in 2 minutes"
 msgstr "em 2 minutos"
+
+msgid "Battery at %s percent: shutting down at %s"
+msgstr "Bateria em %s por cento: desligando às %s"
+
+msgid "Plug in to keep it on, or cancel."
+msgstr "Conecte o carregador para mantê-lo ligado, ou cancele."
+
+msgid "The machine stays on"
+msgstr "A máquina continua ligada"
+
+msgid "The machine could not shut down"
+msgstr "A máquina não conseguiu desligar"
+
+msgid "low battery warning"
+msgstr "aviso de bateria fraca"
+
+msgid "shut down at low battery"
+msgstr "desligar com bateria fraca"
+
+msgid "low battery warning on"
+msgstr "aviso de bateria fraca ativado"
+
+msgid "low battery warning off"
+msgstr "aviso de bateria fraca desativado"
+
+msgid "shut down at low battery on"
+msgstr "desligar com bateria fraca ativado"
+
+msgid "shut down at low battery off"
+msgstr "desligar com bateria fraca desativado"
+
+msgid "it takes on or off"
+msgstr "aceita on ou off"
