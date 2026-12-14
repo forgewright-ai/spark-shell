@@ -7548,7 +7548,9 @@ STUB
             sleep 0.1; _wqi=$((_wqi + 1))
         done
         echo "$_wq" > "$HOME/win.pid"; touch "$HOME/fullscreen" "$HOME/stuck"
-        wq_more() { rows "$1" | jq -r '[.rows[] | select(.tool.arguments.name? == "77") | .more[] | select(.name | test("close|end|force")) | "\(.name)=\(.said)"] | join(" ")'; }
+        wrows() { ans "$1" | jq -c '.result.contents[0].text | fromjson'; }   # this part's own: the system part's rows and said are not here
+        wsaid() { ans "$1" | jq -r '.result.content[0].text'; }
+        wq_more() { wrows "$1" | jq -r '[.rows[] | select(.tool.arguments.name? == "77") | .more[] | select(.name | test("close|end|force")) | "\(.name)=\(.said)"] | join(" ")'; }
         ( export SWAYSOCK=/tmp/x SPARK_SHELL_PROC=/proc
           mcp window "$(rq 1 resources/read '{"uri":"spark-shell://window/rows"}')" "$(call 2 window_end '{"name":"77"}')" "$(call 3 window_close '{"name":"77"}')" \
             "$(rq 4 resources/read '{"uri":"spark-shell://window/rows"}')" "$(call 5 window_end '{"name":"77"}')" "$(rq 6 resources/read '{"uri":"spark-shell://window/rows"}')" \
@@ -7556,17 +7558,17 @@ STUB
         _wqw=0; wait "$_wq" 2>/dev/null || _wqw=$?
         [ "$(wq_more 1)" = 'window_close=close' ] && ans 2 | jq -e '.result.isError // (.error != null)' >/dev/null && ans 3 | jq -e '.result.isError' >/dev/null \
             && [ "$(wq_more 4)" = 'window_close=close window_end=end spark-test-window' ] \
-            && [ "$(said 5)" = 'spark-test-window is still running after 5 seconds, 1 of 1: force ends what is left' ] \
+            && [ "$(wsaid 5)" = 'spark-test-window is still running after 5 seconds, 1 of 1: force ends what is left' ] \
             && [ "$(wq_more 6)" = 'window_close=close window_end=end spark-test-window window_force=force spark-test-window' ] \
             && [ "$(ans 7 | jq -r .result.structuredContent.receipt)" = 'spark-test-window forced to end: 1 process' ] && [ "$_wqw" = 137 ] && [ "$(wq_more 8)" = 'window_close=close' ] \
             && ok "a window that does not close: no end offered or taken before a close; after it the row offers to end the program by its name, then force; force ends a program that ignores TERM, and the offers are gone" \
-            || bad "window end" "rows: $(rows 1 | jq -c '[.rows[]? | {id, t: .tool.name, a: .tool.arguments, m: [.more[]?.name]}]' 2>&1 | cut -c1-600) | 1: $(wq_more 1) | 2: $(ans 2 | cut -c1-200) | 4: $(wq_more 4) | 5: $(said 5) | 6: $(wq_more 6) | 7: $(ans 7 | cut -c1-200) | wait=$_wqw | 8: $(wq_more 8)"
+            || bad "window end" "rows: $(wrows 1 | jq -c '[.rows[]? | {id, t: .tool.name, a: .tool.arguments, m: [.more[]?.name]}]' 2>&1 | cut -c1-600) | 1: $(wq_more 1) | 2: $(ans 2 | cut -c1-200) | 4: $(wq_more 4) | 5: $(wsaid 5) | 6: $(wq_more 6) | 7: $(ans 7 | cut -c1-200) | wait=$_wqw | 8: $(wq_more 8)"
         kill -KILL "$_wq" 2>/dev/null || :
         # a window whose process is the desktop's own (a terminal's, an X window that names Xwayland): no end is offered
         echo 1 > "$HOME/win.pid"
         ( export SWAYSOCK=/tmp/x SPARK_SHELL_PROC=/proc
           mcp window "$(rq 1 resources/read '{"uri":"spark-shell://window/rows"}')" "$(call 3 window_close '{"name":"77"}')" "$(rq 4 resources/read '{"uri":"spark-shell://window/rows"}')" )
-        [ "$(wq_more 4)" = 'window_close=close' ] && ok "a window that did not close and whose program cannot be told (its process is not a program of yours to end): no end offered" || bad "window end untold" "$(wq_more 4) | $(rows 4 | cut -c1-300)"
+        [ "$(wq_more 4)" = 'window_close=close' ] && ok "a window that did not close and whose program cannot be told (its process is not a program of yours to end): no end offered" || bad "window end untold" "$(wq_more 4) | $(wrows 4 | cut -c1-300)"
         # Super+q's second half: sway marked the window and asked it to close. A window still marked is remembered; the
         # same one pressed again within five seconds opens home at the windows; one that closed forgets; an old press
         # is a first press again
