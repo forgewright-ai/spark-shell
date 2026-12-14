@@ -1,0 +1,164 @@
+# --- plan: the screen of a plain on, its parts, their marks and the choice
+# sets: PLAN_SHOWN
+# A plain on at a terminal, with no --yes, shows the parts it can set up as
+# numbered rows, each kept or dropped. A number and Enter changes that row,
+# Enter alone goes to the question. A row's base is what the config says now;
+# only a row whose mark differs from its base writes its keys, so a machine set
+# up before keeps its own state through Enter and y. A fresh machine (no
+# config) starts with every part it can have kept. Rows 6 to 9 cannot be had
+# yet. on --yes never shows the screen.
+PLAN_SHOWN=''
+plan_base() {   # -> the four bases from the config, yes or no: desktop login quiet voice
+    ( config_load >/dev/null 2>&1
+      _pd=no; [ "$DESKTOP" != sway ] || _pd=yes
+      _pl=no; [ "$LOGIN" != yes ] || _pl=yes
+      _pq=no; [ "${QUIET_BOOT:-no}" != yes ] || _pq=yes
+      _pv=yes; [ "${VOICE:-yes}" != no ] || _pv=no
+      printf '%s %s %s %s\n' "$_pd" "$_pl" "$_pq" "$_pv" )
+}
+plan_why() {   # plan_why N -> why row N cannot be had here, or nothing
+    case $1 in
+        2) desktop_na ;;
+        3) login_na ;;
+        4) boot_refusal "$(boot_shape)" ;;
+        5) _pwy=$(plan_voice_na); if [ -n "$_pwy" ]; then printf '%s\n' "$_pwy"
+           elif [ "$PLAN_D" != yes ]; then echo "$(tl 'it needs the desktop (2)')"; fi ;;
+        6|7|8|9) echo "$(tl 'cannot be had yet')" ;;
+    esac
+}
+plan_voice_na() { if [ -n "$(desktop_na)" ]; then desktop_na; elif ! wallpaper_target >/dev/null 2>&1; then echo "$(tl 'no speech build for this machine yet')"; fi; }   # -> why voice cannot be had here, whatever the desktop's mark
+plan_get() { case $1 in 2) echo "$PLAN_D" ;; 3) echo "$PLAN_L" ;; 4) echo "$PLAN_Q" ;; 5) echo "$PLAN_V" ;; esac; }   # plan_get N -> yes or no, row N's mark
+plan_set() { case $1 in 2) PLAN_D=$2 ;; 3) PLAN_L=$2 ;; 4) PLAN_Q=$2 ;; 5) PLAN_V=$2 ;; esac; }   # plan_set N yes|no
+plan_flip() {   # plan_flip N -- row N's mark the other way; voice brings the desktop, a dropped desktop takes voice's mark off the screen
+    if [ "$1" = 5 ] && [ "$PLAN_D" != yes ]; then PLAN_D=yes; PLAN_V=yes; return 0; fi
+    if [ "$(plan_get "$1")" = yes ]; then plan_set "$1" no; else plan_set "$1" yes; fi
+}
+plan_line() {   # plan_line N NAME WORDS -- one row, wrapped within 80 under its words
+    if [ "$1" = 1 ]; then _plm='[x]'
+    elif [ -n "$(plan_why "$1")" ]; then _plm='   '
+    elif [ "$(plan_get "$1")" = yes ]; then _plm='[x]'; else _plm='[ ]'; fi
+    _pln=$1; _plt=$2; shift 2
+    printf '%s\n' "$*" | awk -v h="$(printf '  %s %s %-16s' "$_pln" "$_plm" "$_plt")" '{
+        line = h; n = length(h); first = 1
+        for (i = 1; i <= NF; i++) {
+            if (!first && n + 1 + length($i) > 79) { print line; line = sprintf("%24s", ""); n = 24; first = 1 }
+            if (first) { line = line $i; n += length($i); first = 0 } else { line = line " " $i; n += 1 + length($i) }
+        }
+        print line }'
+}
+plan_says() { _pls=$(plan_why "$1"); if [ -n "$_pls" ]; then printf '%s\n' "$_pls"; else shift; printf '%s\n' "$*"; fi; }   # plan_says N WORDS -> the row's reason when it cannot be had, else WORDS
+plan_bytes() {   # -> what the marks fetch, the packages aside
+    _pb=$NEON_SIZE
+    if [ "$PLAN_D" = yes ] && [ -z "$(desktop_na)" ]; then
+        ! wallpaper_target >/dev/null 2>&1 || _pb=$((_pb + PROGRAMS_SIZE))
+        ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _pb=$((_pb + SEMANTIC_SIZE))
+        if [ "$PLAN_V" = yes ] && [ -z "$(plan_why 5)" ] && ! ( config_load; [ -n "${VOICE_ENGINE:-}" ] ) >/dev/null 2>&1; then _pb=$((_pb + VOICE_SIZE)); fi
+    fi
+    printf '%s\n' "$_pb"
+}
+plan_rows() {   # the screen: the nine rows, then the download, the password, the way back
+    printf '%s\n\n' "$(tl 'spark-shell on sets up these parts of this machine:')"
+    if [ "$OS" = Darwin ]; then plan_line 1 "$(tl terminal)" "$(tl "your shell files, the prompt, tmux and micro; Terminal.app's colors and font; Monaspace, %s" "$(size_mb "$NEON_SIZE")")"
+    else plan_line 1 "$(tl terminal)" "$(tl 'your shell files, the prompt, tmux and micro in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"; fi
+    _plp=''; ! wallpaper_target >/dev/null 2>&1 || _plp="; $(tl "spark-shell's own programs, about %s" "$(size_mb "$PROGRAMS_SIZE")")"
+    ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _plp="$_plp; $(tl 'the search model, %s' "$(size_mb "$SEMANTIC_SIZE")")"
+    plan_line 2 "$(tl desktop)" "$(plan_says 2 "$(tl 'sway and foot; logging in on tty1 starts it')$_plp")"
+    plan_line 3 "$(tl 'login screen')" "$(plan_says 3 "$(tl 'on tty1 from the next boot (sudo)')")"
+    plan_line 4 "$(tl 'quiet boot')" "$(plan_says 4 "$(tl 'no boot menu, no kernel or login messages, from the next boot (sudo)')")"
+    plan_line 5 "$(tl 'voice input')" "$(plan_says 5 "$(tl 'dictation; the speech models, %s' "$(size_mb "$VOICE_SIZE")")")"
+    plan_line 6 "$(tl 'local AI')" "$(plan_why 6)"
+    plan_line 7 "$(tl "the AI's voice")" "$(plan_why 7)"
+    plan_line 8 "$(tl browser)" "$(plan_why 8)"
+    plan_line 9 "$(tl mail)" "$(plan_why 9)"
+    printf '\n'
+    warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")"
+    [ "$OS" = Darwin ] || warn_wrap "$(tl password)" "$(tl 'one password (sudo)')"
+    warn_wrap "$(tl 'way back')" "$(tl 'spark-shell off puts back what this run sets up; packages stay')"
+    [ "$PM" != pacman ] || warn_wrap "$(tl upgrade)" "$(tl 'missing packages require a full system upgrade; pacman asks first')"
+}
+plan_screen() {   # the rows, then a number to change one or Enter to go on; EOF stops with nothing changed
+    PLAN_SHOWN=1
+    set -- $(plan_base)
+    PLAN_BD=$1; PLAN_BL=$2; PLAN_BQ=$3; PLAN_BV=$4
+    if [ -f "$CONFIG" ] || [ "$OS" = Darwin ]; then PLAN_D=$1; PLAN_L=$2; PLAN_Q=$3; PLAN_V=$4
+    else PLAN_D=yes; PLAN_L=yes; PLAN_Q=yes; PLAN_V=yes; fi   # a fresh machine: every part it can have kept
+    plan_rows
+    while :; do
+        printf '\n%s' "$(tl 'A number and Enter changes its row; Enter alone goes on: ')"
+        if ! IFS= read -r _pa; then echo; echo "$(tl 'spark-shell: nothing was changed.')"; exit 1; fi
+        case $_pa in
+            '') return 0 ;;
+            1) echo "$(tl 'the terminal is always set up')" ;;
+            [2-9])
+                if [ "$_pa" = 5 ]; then _paw=$(plan_voice_na); else _paw=$(plan_why "$_pa"); fi
+                if [ -n "$_paw" ]; then echo "$(tl '%s cannot be changed here: %s' "$_pa" "$_paw")"
+                else plan_flip "$_pa"; printf '\n'; plan_rows; fi ;;
+            *) echo "$(tl '%s is not a row: type a number from 1 to 9, or Enter alone' "$_pa")" ;;
+        esac
+    done
+}
+plan_rows_kept() {   # -> the rows whose mark differs from their base, each "N yes|no", one a line
+    [ -n "$PLAN_SHOWN" ] || return 0
+    for _pk in 2 3 4 5; do
+        [ -z "$(plan_why "$_pk")" ] || continue
+        case $_pk in 2) _pkb=$PLAN_BD ;; 3) _pkb=$PLAN_BL ;; 4) _pkb=$PLAN_BQ ;; 5) _pkb=$PLAN_BV ;; esac
+        [ "$(plan_get "$_pk")" = "$_pkb" ] || printf '%s %s\n' "$_pk" "$(plan_get "$_pk")"
+    done
+}
+plan_take() {   # after config_load: the values the screen changed, for this run
+    plan_rows_kept > "$TMP/plan.rows"
+    while read -r _ptn _ptv; do
+        case $_ptn in
+            2) if [ "$_ptv" = yes ]; then DESKTOP=sway; else DESKTOP=none; fi ;;
+            3) LOGIN=$_ptv ;;
+            4) QUIET_BOOT=$_ptv; QUIET_LOGIN=$_ptv ;;
+            5) VOICE=$_ptv ;;
+        esac
+    done < "$TMP/plan.rows"
+    export DESKTOP LOGIN QUIET_BOOT QUIET_LOGIN VOICE
+}
+PLAN_STEP=0
+plan_step() {   # plan_step WORDS -- after the screen, the line before a group: "step 2 of 5: the terminal"
+    [ -n "$PLAN_SHOWN" ] && [ "$MODE" = apply ] || return 0
+    PLAN_STEP=$((PLAN_STEP + 1))
+    _psn=3; ! desktop_wanted || _psn=5   # the packages, the terminal, the system; with the desktop its programs and the large downloads too
+    printf '\n%s\n' "$(tl 'step %s of %s: %s' "$PLAN_STEP" "$_psn" "$*")"
+}
+plan_system_said() { if desktop_wanted || login_wanted || [ "${QUIET_BOOT:-no}" = yes ]; then echo "$(tl 'the steps that need sudo, the login screen and quiet boot last')"; else echo "$(tl 'the console')"; fi; }   # -> the system step's words
+plan_parts_said() {   # -> what this run set up, in one line: "Set up: the terminal, the desktop and quiet boot."
+    _pps=$(tl 'the terminal')
+    ! desktop_wanted || _pps="$_pps|$(tl 'the desktop')"
+    ! login_wanted || _pps="$_pps|$(tl 'the login screen')"
+    [ "${QUIET_BOOT:-no}" != yes ] || [ -n "$(boot_refusal "$(boot_shape)")" ] || _pps="$_pps|$(tl 'quiet boot')"
+    ! desktop_wanted || [ "$VOICE" = no ] || ! wallpaper_target >/dev/null 2>&1 || _pps="$_pps|$(tl 'voice input')"
+    _ppa=$(tl and)
+    echo "$(tl 'Set up: %s.' "$(printf '%s\n' "$_pps" | awk -F'|' -v a="$_ppa" '{ s = $1; for (i = 2; i <= NF; i++) s = s (i == NF ? " " a " " : ", ") $i; print s }')")"
+}
+plan_restart_can() {   # the offer to restart: a terminal on both ends, not root, nobody else logged in, no graphical session
+    { [ -t 0 ] && [ -t 1 ]; } || [ "${SPARK_SHELL_TEST_TTY:-}" = both ] || return 1
+    [ "$(id -u)" != 0 ] || return 1
+    [ "$(who 2>/dev/null | wc -l | tr -d ' ')" -le 1 ] || return 1
+    [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && ! wm_session || return 1
+}
+plan_end() {   # after the screen: one line of what was set up, then the one next step; with the login screen, the offer to restart
+    echo
+    plan_parts_said
+    if login_wanted; then
+        echo "$(tl 'Restart to reach the login screen.')"
+        plan_restart_can || return 0
+        printf '%s' "$(tl 'restart now? [Y/n] ')"
+        IFS= read -r _per || { echo; return 0; }
+        case $_per in ''|y|Y|yes|Yes|s|S|si|sim|Sim) power_now restart ;; esac
+    elif desktop_wanted && ! wm_session; then echo "$(tl 'Log out and log in on the first console (tty1) to start the desktop.')"
+    else echo "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"; fi
+}
+plan_write() {   # after the packages: the values the screen changed, written to the config
+    while read -r _pwn _pwv; do
+        case $_pwn in
+            2) if [ "$_pwv" = yes ]; then config_set DESKTOP sway; else config_set DESKTOP none; fi ;;
+            3) config_set LOGIN "$_pwv" ;;
+            4) config_set QUIET_BOOT "$_pwv"; config_set QUIET_LOGIN "$_pwv" ;;
+            5) config_set VOICE "$_pwv" ;;
+        esac
+    done < "$TMP/plan.rows"
+}

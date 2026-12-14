@@ -93,6 +93,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         [ -z "$(desktop_na)" ] || return 0   # refused next, before anything
     fi
     ask_terminal
+    if [ $# -eq 0 ]; then on_move; plan_screen; ask_continue; return 0; fi   # a plain on: a signed release first, then the parts as rows (src/plan.sh)
     if [ "$OS" = Darwin ]; then
         printf '%s\n' 'spark-shell replaces your shell files, installs packages and' \
             'a font, and changes the Terminal.app colors and font.' 'spark-shell on --dry-run shows every change.'
@@ -143,13 +144,16 @@ cmd_on() {   # cmd_on [desktop|login]
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
+    plan_take
     on_config "$@"
     sudo_upfront
     [ "$MODE" = dry ] || run_verb="on${1:+ $1}"   # from here on it acts: a stop at a failure says the ways on (run_closing)
     loud && printf '== packages\n'
+    plan_step "$(tl 'the packages')"
     on_packages "$@"
     if [ "$MODE" != dry ]; then
         case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway ;; esac
+        plan_write
     fi
     config_renames; config_show_renames
     # why the desktop's packages are not in the row above
@@ -159,6 +163,7 @@ cmd_on() {   # cmd_on [desktop|login]
         skip desktop "DESKTOP=none (the config)"
     fi
     # the font after the packages, before anything renders FONT
+    plan_step "$(tl 'the terminal')"
     neon_install
     neon_move
     faces_install
@@ -173,6 +178,7 @@ cmd_on() {   # cmd_on [desktop|login]
     done
     theme_files   # the palette first: every render reads theme.env
     render_all
+    plan_step "$(plan_system_said)"
     if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
     if login_wanted; then login_screen_apply; else login_screen_off; fi
@@ -184,6 +190,7 @@ cmd_on() {   # cmd_on [desktop|login]
     console_apply
     if desktop_wanted; then
         loud && printf '\n== desktop\n'
+        plan_step "$(tl 'the large downloads: the search model and voice')"
         desktop_models_apply
     fi
     if [ "$MODE" = dry ]; then
@@ -191,7 +198,9 @@ cmd_on() {   # cmd_on [desktop|login]
     else
         theme_seen
         console_now
-        if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else on_next "$@"; fi
+        if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"
+        elif [ -n "$PLAN_SHOWN" ]; then plan_end
+        else on_next "$@"; fi
     fi
 }
 on_next() {   # on_next [desktop|login] -- on's last words, apart from what ran above: the next step, said whole

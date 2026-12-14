@@ -121,6 +121,34 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
     exec "$REPO/spark-shell" on --yes     # the new tree applies itself
 }
+release_newest() {   # -> the newest release tag here that a key in allowed-signers signed and that fits its kind; false when none
+    for _rn in $(git -C "$REPO" tag -l 'v[0-9]*.[0-9]*' --sort=-v:refname); do
+        tag_trusted "$_rn" && patch_fits "$_rn" && { printf '%s\n' "$_rn"; return 0; }
+    done
+    return 1
+}
+release_key() { tag_verify "$1" 2>&1 | sed -n 's/.*signature for \([^ ]*\) with \(.* key [^ ]*\).*/\1 (\2)/p' | sed -n 1p; }   # release_key TAG -> who signed it and the key's fingerprint: "spark-shell-release (ED25519 key SHA256:...)"
+on_move() {   # before the screen of a plain on: a clean clone moves to the newest signed release, by the allowed-signers it started with, and that tree's on runs. Anything else: one line, and on goes on from the clone as it is
+    [ -z "${SPARK_SHELL_MOVED:-}" ] || return 0   # the tree it moved to
+    _mstay=$(tl 'this clone stays as it is')
+    command -v git >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1 && [ -f "$REPO/allowed-signers" ] && git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 \
+        || { echo "$(tl 'spark-shell: no signed release can be checked here (git, ssh-keygen and a clone are needed): %s' "$_mstay")"; return 0; }
+    [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" != true ] || { echo "$(tl 'spark-shell: the clone is shallow: %s' "$_mstay")"; return 0; }
+    [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || { echo "$(tl 'spark-shell: the clone has changes of its own: %s' "$_mstay")"; return 0; }
+    [ -n "$(git -C "$REPO" for-each-ref --contains HEAD refs/remotes refs/tags 2>/dev/null)" ] || { echo "$(tl 'spark-shell: the clone has commits of its own: %s' "$_mstay")"; return 0; }
+    LC_ALL=C git -C "$REPO" fetch -q origin 'refs/tags/*:refs/tags/*' >/dev/null 2>&1 || { echo "$(tl 'spark-shell: could not fetch the releases from origin: %s' "$_mstay")"; return 0; }
+    _mto=$(release_newest) || { echo "$(tl 'spark-shell: no release signed by a key in allowed-signers: %s' "$_mstay")"; return 0; }
+    _mby=$(release_key "$_mto")
+    if [ "$(git -C "$REPO" rev-parse HEAD)" = "$(git -C "$REPO" rev-parse "refs/tags/$_mto^{commit}")" ]; then
+        echo "$(tl 'spark-shell: at %s, signed by %s' "$_mto" "$_mby")"; return 0
+    fi
+    release_up "$_mto" || { echo "$(tl 'spark-shell: %s is signed, but its release is not published yet: %s' "$_mto" "$_mstay")"; return 0; }
+    git -C "$REPO" -c advice.detachedHead=false checkout -q --detach "refs/tags/$_mto" 2>/dev/null || { echo "$(tl 'spark-shell: could not move the clone to %s: %s' "$_mto" "$_mstay")"; return 0; }
+    echo "$(tl 'spark-shell: moved to %s, signed by %s' "$_mto" "$_mby")"
+    rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
+    SPARK_SHELL_MOVED=1; export SPARK_SHELL_MOVED
+    if [ "$VERBOSE" = 1 ]; then exec "$REPO/spark-shell" on --verbose; else exec "$REPO/spark-shell" on; fi
+}
 release_up() {   # release_up TAG -> 0 when TAG's release is published, or there is nothing to fetch here
     # its SBOM, uploaded last, a name no release changes: the dialog's build changed its own in v0.152, and a check by that
     # name kept every older install from moving
