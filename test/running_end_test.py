@@ -95,7 +95,7 @@ class Plan(TestCase):
 
     def test_a_proc_that_is_not_this_machines_is_never_signalled(self):
         self.process(os.getpid(), 1, os.getuid(), "firefox")   # this very test's pid, named in a /proc of the test's own
-        got = run("signal", str(self.proc), "KILL", text="%d\t500\tfirefox\n" % os.getpid())
+        got = run("signal", str(self.proc), "KILL", str(os.getuid()), text="%d\t500\tfirefox\n" % os.getpid())
         self.assertNotEqual(got.returncode, 0)
         self.assertIn("only on this machine's /proc", got.stderr)
 
@@ -103,7 +103,11 @@ class Plan(TestCase):
 @skipUnless(LINUX, "the signal's guard on the start time reads this machine's /proc")
 class Signal(TestCase):
     def setUp(self):
-        self.child = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(600)"])
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        script = Path(self.dir.name) / "sleeper.py"
+        script.write_text("import time\ntime.sleep(600)\n")
+        self.child = subprocess.Popen([sys.executable, "-I", str(script)])
         self.addCleanup(self.end)
         stat = Path("/proc/%d/stat" % self.child.pid).read_text()
         self.start = int(stat[stat.rfind(")") + 2:].split()[19])
@@ -113,15 +117,31 @@ class Signal(TestCase):
             self.child.kill()
         self.child.wait()
 
-    def test_a_pid_whose_start_time_changed_is_skipped(self):
-        got = run("signal", "/proc", "KILL", text="%d\t%d\tsleeper\n" % (self.child.pid, self.start + 1))
-        self.assertEqual(got.stdout.strip(), "0\t1")
-        time.sleep(0.3)
-        self.assertIsNone(self.child.poll(), "a pid that is another process now was signalled")
+    def signal(self, word, start=None, name="sleeper.py", uid=None, proc="/proc"):
+        text = "%d\t%d\t%s\n" % (self.child.pid, self.start if start is None else start, name)
+        return run("signal", proc, word, str(os.getuid() if uid is None else uid), text=text)
 
-    def test_the_process_planned_gets_the_signal(self):
-        got = run("signal", "/proc", "TERM", text="%d\t%d\tsleeper\n" % (self.child.pid, self.start))
-        self.assertEqual(got.stdout.strip(), "1\t0")
+    def lives(self):
+        time.sleep(0.3)
+        return self.child.poll() is None
+
+    def test_a_pid_whose_start_time_changed_is_skipped(self):
+        self.assertEqual(self.signal("KILL", start=self.start + 1).stdout.split("\t")[:2], ["0", "1"])
+        self.assertTrue(self.lives(), "a pid that is another process now was signalled")
+
+    def test_a_pid_that_is_another_program_now_is_skipped(self):
+        # a pid keeps its start time through an exec: the name planned and the name read now differ
+        self.assertEqual(self.signal("KILL", name="firefox").stdout.split("\t")[:2], ["0", "1"])
+        self.assertTrue(self.lives(), "a pid that runs another program now was signalled")
+
+    def test_a_pid_that_is_another_persons_now_is_skipped(self):
+        self.assertEqual(self.signal("KILL", uid=os.getuid() + 1).stdout.split("\t")[:2], ["0", "1"])
+        self.assertTrue(self.lives(), "another person's process was signalled")
+
+    def test_the_process_planned_gets_the_signal_through_what_holds_it(self):
+        got = self.signal("TERM").stdout.strip().split("\t")
+        self.assertEqual(got[:2], ["1", "0"])
+        self.assertEqual(got[2], "pidfd" if hasattr(os, "pidfd_open") and hasattr(signal, "pidfd_send_signal") else "kill")
         self.assertEqual(self.child.wait(timeout=5), -signal.SIGTERM)
 
 

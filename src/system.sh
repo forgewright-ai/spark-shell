@@ -479,7 +479,7 @@ system_dialog_tree() {   # -> the pids never ended from here: this provider's an
 # ending a program: its processes of yours and everything they started, as lib/running.py plans it. A tree that holds
 # another person's process or one of the kept names is refused whole; the dialog's own processes are left out. The
 # plan is a file of PID<tab>START<tab>NAME lines: before each signal a pid's start time is read again, and one that
-# changed is another process now, skipped and said. Nothing of it is kept beyond the provider's own folder
+# changed, or whose name or person changed (a pid lives on through an exec), is another process now, skipped and said. Nothing of it is kept beyond the provider's own folder
 system_end_plan() {   # system_end_plan NAME -> $TMP/end.plan; else why not, one line, and 1
     system_dialog_tree | sort -u > "$TMP/end.spared"
     printf '%s\n' $SYSTEM_KEEP > "$TMP/end.kept"
@@ -492,7 +492,7 @@ system_end_plan() {   # system_end_plan NAME -> $TMP/end.plan; else why not, one
     esac
     return 1
 }
-system_end_signal() { python3 -I "$REPO/lib/running.py" signal "$BAR_PROC" "$1" 2>/dev/null < "$2" || printf '0\t0\n'; }   # system_end_signal TERM|KILL PLAN -> SENT<tab>SKIPPED
+system_end_signal() { python3 -I "$REPO/lib/running.py" signal "$BAR_PROC" "$1" "$(id -u)" 2>/dev/null < "$2" || printf '0\t0\tnone\n'; }   # system_end_signal TERM|KILL PLAN -> SENT<tab>SKIPPED<tab>HOW
 system_end_wait() {   # system_end_wait PLAN TICKS -- until nothing of PLAN runs, a fifth of a second a tick; else what is left in $TMP/end.left, and 1
     _tww=0
     while python3 -I "$REPO/lib/running.py" left "$BAR_PROC" 2>/dev/null < "$1" > "$TMP/end.left.new" && [ -s "$TMP/end.left.new" ]; do
@@ -502,7 +502,7 @@ system_end_wait() {   # system_end_wait PLAN TICKS -- until nothing of PLAN runs
     rm -f "$TMP/end.left.new"
 }
 system_end_also() {   # system_end_also NAME SENT<tab>SKIPPED -> what more the receipt says: a pid that was another process by then, and what of the name runs outside what was ended
-    _tak=${2#*"$TAB"}; [ "${_tak:-0}" = 0 ] || printf '; %s' "$(tln "$_tak" '%s id was another process by then and was left alone' '%s ids were other processes by then and were left alone')"
+    _tak=$(printf '%s\n' "$2" | cut -f2); [ "${_tak:-0}" = 0 ] || printf '; %s' "$(tln "$_tak" '%s id was another process by then and was left alone' '%s ids were other processes by then and were left alone')"
     _tas=$(python3 -I "$REPO/lib/running.py" strays "$BAR_PROC" "$1" "$(id -u)" 2>/dev/null < "$TMP/end.plan") || _tas=0
     [ "${_tas:-0}" = 0 ] || printf '; %s' "$(tln "$_tas" '%s more of it is still running, started outside what was ended' '%s more of it are still running, started outside what was ended')"
 }

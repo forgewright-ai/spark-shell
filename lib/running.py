@@ -8,8 +8,9 @@
       and everything they started, a line each, PID<tab>START<tab>NAME. KEPT is a file of names never ended, SPARED
       a file of pids left out (the dialog's own). It ends 1 with one line where nothing is to be ended:
       none | spared | other<tab>UID | kept<tab>NAME
-  running.py signal PROC TERM|KILL        the signal to each line of a plan on stdin that is still the process
-      planned (the same start time, read again just before); -> SENT<tab>SKIPPED. Only on this machine's /proc
+  running.py signal PROC TERM|KILL UID    the signal to each line of a plan on stdin that is still the process
+      planned: the same start time, name and UID, read again once the process is held (a pidfd; kill where the
+      system has none); -> SENT<tab>SKIPPED<tab>pidfd|kill. Only on this machine's /proc
   running.py left PROC                    the lines of a plan on stdin that still run
   running.py strays PROC NAME UID         how many of UID's processes named NAME run that a plan on stdin does not hold
 
@@ -223,28 +224,62 @@ def still(proc, text):
     return [line for pid, start, line in planned(text) if pid in procs and procs[pid]["start"] == start]
 
 
-def send(proc, word, text):
-    """-> (sent, skipped). A pid whose start time is no longer the planned one is another process now: skipped."""
+def same(proc, pid, start, name, uid):
+    """PID is still the process planned: its start time, its program's name and its person, read now. A pid lives on
+    through an exec with its start time, so the name is read too."""
+    base = os.path.join(proc, pid)
+    stat = read(os.path.join(base, "stat"))
+    if not stat:
+        return None   # it ended already
+    fields = stat[stat.rfind(")") + 2:].split()
+    if len(fields) < 20 or fields[0] == "Z":
+        return None
+    owner = ""
+    for line in (read(os.path.join(base, "status")) or "").splitlines():
+        if line.startswith("Uid:"):
+            owner = line.split()[1]
+            break
+    cmd = read(os.path.join(base, "cmdline"), "rb") or b""
+    return int(fields[19]) == start and owner == uid and name_of(cmd.split(b"\0")) == name
+
+
+def send(proc, word, uid, text):
+    """-> (sent, skipped, how). Each process is held first (a pidfd, where the system has them), then read again, then
+    signalled through what holds it, so the one signalled is the one read. A pid that is no longer the process planned
+    is skipped and counted. HOW: pidfd, or kill where there are none."""
     if os.path.realpath(proc) != "/proc":   # a /proc of a test's own names no process of this machine
         raise SystemExit("running.py signal: only on this machine's /proc")
     sig = {"TERM": signal.SIGTERM, "KILL": signal.SIGKILL}[word]
+    held = hasattr(os, "pidfd_open") and hasattr(signal, "pidfd_send_signal")
     sent = skipped = 0
-    for pid, start, _ in planned(text):
-        stat = read(os.path.join(proc, pid, "stat"))
-        if not stat:
-            continue   # it ended already
-        fields = stat[stat.rfind(")") + 2:].split()
-        if len(fields) < 20 or int(fields[19]) != start:
-            skipped += 1
-            continue
-        if fields[0] == "Z":
-            continue
+    for pid, start, line in planned(text):
+        fd = None
+        if held:
+            try:
+                fd = os.pidfd_open(int(pid))
+            except ProcessLookupError:
+                continue   # it ended already
+            except OSError:
+                held = False   # a kernel without them: kill from here on
         try:
-            os.kill(int(pid), sig)
-            sent += 1
-        except OSError:
-            pass
-    return sent, skipped
+            now = same(proc, pid, start, line.split("\t")[2], uid)
+            if now is None:
+                continue
+            if not now:
+                skipped += 1
+                continue
+            try:
+                if fd is not None:
+                    signal.pidfd_send_signal(fd, sig)
+                else:
+                    os.kill(int(pid), sig)
+                sent += 1
+            except OSError:
+                pass
+        finally:
+            if fd is not None:
+                os.close(fd)
+    return sent, skipped, "pidfd" if held else "kill"
 
 
 def main(argv):
@@ -256,8 +291,8 @@ def main(argv):
         lines, why = plan(*argv[1:6])
         print(why if lines is None else "\n".join(lines))
         return 1 if lines is None else 0
-    elif argv[:1] == ["signal"] and len(argv) == 3 and argv[2] in ("TERM", "KILL"):
-        print("%d\t%d" % send(argv[1], argv[2], sys.stdin.read()))
+    elif argv[:1] == ["signal"] and len(argv) == 4 and argv[2] in ("TERM", "KILL"):
+        print("%d\t%d\t%s" % send(argv[1], argv[2], argv[3], sys.stdin.read()))
     elif argv[:1] == ["left"] and len(argv) == 2:
         left = still(argv[1], sys.stdin.read())
         if left:
