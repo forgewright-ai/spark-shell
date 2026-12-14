@@ -492,10 +492,10 @@ system_end_plan() {   # system_end_plan NAME -> $TMP/end.plan; else why not, one
     esac
     return 1
 }
-system_end_signal() { python3 -I "$REPO/lib/running.py" signal "$BAR_PROC" "$1" < "$2" 2>/dev/null || printf '0\t0\n'; }   # system_end_signal TERM|KILL PLAN -> SENT<tab>SKIPPED
+system_end_signal() { python3 -I "$REPO/lib/running.py" signal "$BAR_PROC" "$1" 2>/dev/null < "$2" || printf '0\t0\n'; }   # system_end_signal TERM|KILL PLAN -> SENT<tab>SKIPPED
 system_end_wait() {   # system_end_wait PLAN TICKS -- until nothing of PLAN runs, a fifth of a second a tick; else what is left in $TMP/end.left, and 1
     _tww=0
-    while python3 -I "$REPO/lib/running.py" left "$BAR_PROC" < "$1" > "$TMP/end.left.new" 2>/dev/null && [ -s "$TMP/end.left.new" ]; do
+    while python3 -I "$REPO/lib/running.py" left "$BAR_PROC" 2>/dev/null < "$1" > "$TMP/end.left.new" && [ -s "$TMP/end.left.new" ]; do
         [ "$_tww" -lt "$2" ] || { mv "$TMP/end.left.new" "$TMP/end.left"; return 1; }
         sleep 0.2; _tww=$((_tww + 1))
     done
@@ -503,7 +503,7 @@ system_end_wait() {   # system_end_wait PLAN TICKS -- until nothing of PLAN runs
 }
 system_end_also() {   # system_end_also NAME SENT<tab>SKIPPED -> what more the receipt says: a pid that was another process by then, and what of the name runs outside what was ended
     _tak=${2#*"$TAB"}; [ "${_tak:-0}" = 0 ] || printf '; %s' "$(tln "$_tak" '%s id was another process by then and was left alone' '%s ids were other processes by then and were left alone')"
-    _tas=$(python3 -I "$REPO/lib/running.py" strays "$BAR_PROC" "$1" "$(id -u)" < "$TMP/end.plan" 2>/dev/null) || _tas=0
+    _tas=$(python3 -I "$REPO/lib/running.py" strays "$BAR_PROC" "$1" "$(id -u)" 2>/dev/null < "$TMP/end.plan") || _tas=0
     [ "${_tas:-0}" = 0 ] || printf '; %s' "$(tln "$_tas" '%s more of it is still running, started outside what was ended' '%s more of it are still running, started outside what was ended')"
 }
 system_gate() {   # system_gate ACTION [ARG] -> ARG as the step takes it (exit 0), or why not (exit 1)
