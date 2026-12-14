@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.219.19
+
+- A low battery warning: one notification when the battery falls to
+  15 percent, with the time left, and one more at 5 percent that
+  stays until dismissed and shows under do not disturb. Never while
+  it charges or for a mouse. BATTERY_WARNING=no in the config turns
+  it off.
+
 ## v0.219.18
 
 - Touch in home: a finger on a field that is not a password brings
