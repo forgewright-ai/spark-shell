@@ -535,8 +535,9 @@ system_dialog_tree() {   # -> the pids never ended from here: this provider's an
 # another person's process or one of the kept names is refused whole; the dialog's own processes are left out. The
 # plan is a file of PID<tab>START<tab>NAME lines: before each signal a pid's start time is read again, and one that
 # changed, or whose name or person changed (a pid lives on through an exec), is another process now, skipped and said. Nothing of it is kept beyond the provider's own folder
-system_kept() { printf '%s/%s' "${PROVIDE_KEEP:-$TMP}" "$1"; }   # system_kept NAME -> a step's record the rows read again: the
-# provider's own folder (PROVIDE_KEEP), not its watcher's, which keeps the dialog's rows fresh in a folder of its own
+system_kept() { printf '%s/spark-shell-%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}" "$1"; }   # system_kept NAME -> a step's record the rows
+# read again: the session's runtime folder, as the pid files are. A step's own folder goes with its process, and the
+# dialog's steps, its rows and the watcher that keeps them fresh are not one process (the force quit proof, #279)
 system_end_plan() {   # system_end_plan NAME -> $TMP/end.plan; else why not, one line, and 1
     system_dialog_tree | sort -u > "$TMP/end.spared"
     printf '%s\n' $SYSTEM_KEEP > "$TMP/end.kept"
@@ -552,7 +553,7 @@ system_end_plan() {   # system_end_plan NAME -> $TMP/end.plan; else why not, one
 }
 system_end_signal() { python3 -I "$REPO/lib/running.py" signal "$BAR_PROC" "$1" "$(id -u)" 2>/dev/null < "$2" || printf '0\t0\tnone\n'; }   # system_end_signal TERM|KILL PLAN -> SENT<tab>SKIPPED<tab>HOW
 system_end_wait() {   # system_end_wait PLAN TICKS -- until nothing of PLAN runs, a fifth of a second a tick; else what is left in end.left (system_kept), and 1
-    _tww=0
+    _tww=0; (umask 077; : > "$(system_kept end.left.new)")   # private: it names your processes
     while python3 -I "$REPO/lib/running.py" left "$BAR_PROC" 2>/dev/null < "$1" > "$(system_kept end.left.new)" && [ -s "$(system_kept end.left.new)" ]; do
         [ "$_tww" -lt "$2" ] || { mv "$(system_kept end.left.new)" "$(system_kept end.left)"; return 1; }
         sleep 0.2; _tww=$((_tww + 1))
@@ -605,7 +606,7 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
             _ten=$(grep -c '' "$TMP/end.plan")
             _tes=$(system_end_signal TERM "$TMP/end.plan")
             system_end_wait "$TMP/end.plan" 25 || {   # 5 seconds
-                printf '%s\n' "$2" > "$(system_kept end.left.name)"
+                (umask 077; printf '%s\n' "$2" > "$(system_kept end.left.name)")
                 echo "$(tl '%s is still running after 5 seconds, %s of %s: force ends what is left' "$2" "$(grep -c '' "$(system_kept end.left)")" "$_ten")"; return 1; }
             rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"
             echo "$(tl '%s ended' "$2"): $(tln "$_ten" '%s process' '%s processes')$(system_end_also "$2" "$_tes")" ;;

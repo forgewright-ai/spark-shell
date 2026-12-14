@@ -648,7 +648,7 @@ win_change() {   # win_change focus|close ID -> one line
         [ "$_wc_rc" -eq 1 ] && [ "$1" = close ] && [ "$_wc_tries" -lt 40 ] || break   # only a close reads again
         sleep 0.05; _wc_tries=$((_wc_tries + 1))
     done
-    [ "$1" != close ] || { rm -f "$(system_kept close.failed)"; [ -n "$_wc_ok" ] || printf '%s\n' "$2" > "$(system_kept close.failed)"; }   # the window a close left: its row offers end
+    [ "$1" != close ] || { rm -f "$(win_closed_file "$2")"; [ -n "$_wc_ok" ] || (umask 077; : > "$(win_closed_file "$2")"); }   # the window a close left: its row offers end
     [ -n "$_wc_ok" ] || { if [ "$1" = close ]; then echo "$(tl '%s did not close: it may be asking something, look at its window' "$_wc_name")"; else echo "$(tl '%s was requested, but the window state did not confirm it; check the window before trying again' "$1")"; fi; return 1; }
     if [ "$1" = close ]; then echo "$_wc_name closed"; else : > "$TMP/opened"; echo "$(tl '%s in front' "$_wc_name")"; fi
     [ -z "${PROVIDE_EFFECT:-}" ] || jq -cn --arg id "$2" --arg title "$_wc_name" --arg operation "$1" \
@@ -658,7 +658,20 @@ win_change() {   # win_change focus|close ID -> one line
 # force (src/system.sh) with every refusal of theirs. The program is the window's process as sway names it; a window
 # with none, or whose process is one of the desktop's own (the terminal behind every one of its windows, Xwayland for
 # an X window that names no process), is refused: nothing says which program it is
-win_left() { cat "$(system_kept close.failed)" 2>/dev/null || :; }   # -> the id of the window a close left, or nothing
+win_closed_file() { system_kept "closed.$1"; }   # win_closed_file ID -> the record of a close that left window ID
+win_left_map() {   # -> {"ID": "PROGRAM"} of the windows a close left that are open still and whose program end may take; a
+    # record of a window that went is taken away
+    _wlm='{}'
+    for _wlf in "$(system_kept closed.)"*; do
+        [ -e "$_wlf" ] || continue
+        _wli=${_wlf##*.}
+        case $_wli in ''|*[!0-9]*) rm -f "$_wlf"; continue ;; esac
+        wm_tree | jq -e --arg id "$_wli" 'any(.. | objects; (.id? | tostring) == $id)' >/dev/null 2>&1 || { rm -f "$_wlf"; continue; }
+        win_end_gate end "$_wli" >/dev/null 2>&1 && _wlp=$(win_program "$_wli") || continue
+        _wlm=$(printf '%s' "$_wlm" | jq -c --arg i "$_wli" --arg p "$_wlp" '. + {($i): $p}')
+    done
+    printf '%s\n' "$_wlm"
+}
 win_program() {   # win_program ID -> the program behind that window; false where it cannot be told
     _wpp=$(wm_tree | jq -r --arg id "$1" '[.. | objects | select((.id? | tostring) == $id) | .pid // 0][0] // 0' 2>/dev/null) || return 1
     case $_wpp in ''|0|*[!0-9]*) return 1 ;; esac
@@ -667,7 +680,7 @@ win_program() {   # win_program ID -> the program behind that window; false wher
     printf '%s\n' "$_wpn"
 }
 win_end_gate() {   # win_end_gate end|force ID -> ID as the step takes it, or why not and 1
-    [ -n "$2" ] && [ "$(win_left)" = "$2" ] || { echo "$(tl 'end is for a window that did not close: close it first')"; return 1; }
+    [ -n "$2" ] && [ -e "$(win_closed_file "$2")" ] || { echo "$(tl 'end is for a window that did not close: close it first')"; return 1; }
     _weg=$(win_program "$2") || { echo "$(tl 'which program this window is cannot be told, so it is not ended here: look in System, running')"; return 1; }
     _wer=$(system_gate "$1" "$_weg") || { printf '%s\n' "$_wer"; return 1; }
     printf '%s\n' "$2"
@@ -675,7 +688,7 @@ win_end_gate() {   # win_end_gate end|force ID -> ID as the step takes it, or wh
 win_end() {   # win_end end|force ID -> System's line for the program behind the window
     _wen=$(win_program "$2") || { echo "$(tl 'which program this window is cannot be told, so it is not ended here: look in System, running')"; return 1; }
     system_act "$1" "$_wen" || return 1
-    rm -f "$(system_kept close.failed)"
+    rm -f "$(win_closed_file "$2")"
 }
 layout_windows_all() { wm_tree | jq '[.. | objects | select(.pid? != null)] | length' 2>/dev/null || echo 0; }   # -> how many windows
 panel_layout_save() {   # panel_layout_save NAME -> this workspace, as a layout

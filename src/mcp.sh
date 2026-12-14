@@ -139,7 +139,6 @@ WANT_UNDO=''   # set around an undo's inverses alone (want_undo_call), never tak
 want_undo_call() { WANT_UNDO=1; want_call "$@"; }   # want_undo_call SECTION TOOL ARGUMENTS -- an inverse of an undo, in a subshell of its own
 provide_main() {   # provide_main SECTION
     sec=$1
-    PROVIDE_KEEP=$TMP   # the provider's own folder: what a step leaves for the rows, read by its watcher too (system_kept)
     provide_person_init
     case " $PROVIDE_SECTIONS $PROVIDE_DIALOG_SECTIONS " in *" $sec "*) ;; *) refuse_in provide "${sec:-a section} is not one: $(printf '%s' "$PROVIDE_SECTIONS $PROVIDE_DIALOG_SECTIONS" | sed 's/ /, /g')" >&2 ;; esac   # stdout is the wire
     [ "$sec" != clipboard ] || clipboard_private_tmp
