@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.219.23
+
+- `spark-shell on desktop` does every step that needs sudo, the login
+  screen and quiet boot last of them, before it downloads the search
+  model and the voice models. A slow or failed download no longer
+  delays or touches how the machine starts.
+- After a compositor that crashed, the bar, the window buttons and the
+  clipboard's keeper stop at once; they tried to start again five
+  times with nothing to draw on.
+
 ## v0.219.22
 
 - At the battery's last level, 3 percent or above where upower acts,
