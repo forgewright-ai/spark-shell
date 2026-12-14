@@ -92,6 +92,12 @@ def main():
                     'echo "program: $(win_program "$2" || echo none)"; win_end_gate end "$2"; echo "gate: $?"', "sh", str(REPO), str(stays_id), seconds=60)
         d.said.append("the window's own: pid %s, %s" % (next(w["pid"] for w in d.windows() if w.get("app_id") == "spark-test-stays"),
                       " | ".join((gate.stdout + gate.stderr).strip().splitlines())[:300]))
+        # which providers the dialog runs, and every close record on disk with what it holds
+        provs = d.sh("sh", "-c", 'for p in /proc/[0-9]*; do c=$(tr "\\000" " " < "$p/cmdline" 2>/dev/null) || continue; '
+                     'case $c in *" provide "*) echo "${p#/proc/}: $c" ;; esac; done', seconds=30)
+        recs = d.sh("sh", "-c", 'find /tmp "${TMPDIR:-/tmp}" -maxdepth 3 -name close.failed -user "$(id -u)" 2>/dev/null | while read -r f; do echo "$f: $(cat "$f")"; done', seconds=30)
+        d.said.append("providers: " + " | ".join(l[-90:] for l in provs.stdout.strip().splitlines())[:900])
+        d.said.append("close records: " + (" | ".join(recs.stdout.strip().splitlines()) or "none"))
         find("spark-test-stays")
         d.key("-k", "F9")
         shot("window-offers-end")
