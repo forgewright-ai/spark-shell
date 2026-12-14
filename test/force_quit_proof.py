@@ -86,9 +86,21 @@ def main():
         time.sleep(3)
         if stays.poll() is not None:
             raise Broken("the window that stays ended at close")
+        # what the window list's gate says of this window, asked by a shell of its own as the provider would after the close
+        stays_id = next(w["id"] for w in d.windows() if w.get("app_id") == "spark-test-stays")
+        gate = d.sh("sh", "-c", 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; echo "$2" > "$TMP/close.failed"; '
+                    'echo "program: $(win_program "$2" || echo none)"; win_end_gate end "$2"; echo "gate: $?"', "sh", str(REPO), str(stays_id), seconds=60)
+        d.said.append("the window's own: pid %s, %s" % (next(w["pid"] for w in d.windows() if w.get("app_id") == "spark-test-stays"),
+                      " | ".join((gate.stdout + gate.stderr).strip().splitlines())[:300]))
         find("spark-test-stays")
         d.key("-k", "F9")
         shot("window-offers-end")
+        # the steps the dialog holds may be the ones from before the close: back to the list, its rows read again, a second look
+        d.key("-k", "Escape")   # one: the steps page back to the list, never the dialog closed
+        time.sleep(4)
+        find("spark-test-stays")
+        d.key("-k", "F9")
+        shot("window-offers-end-read-again")
         for _ in range(5):
             d.key("-k", "Down")
         d.key("-k", "Return")
