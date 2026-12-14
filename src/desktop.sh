@@ -236,6 +236,7 @@ idle_clock() {   # the time and the date, each minute; USR1 (idle_relook): a the
     if [ -t 0 ]; then _ist=$(stty -g 2>/dev/null) && stty -icanon -echo min 0 time 10 2>/dev/null && printf '\033[?1003h' || _ist=''; fi
     while :; do
         if [ -n "$_irl" ]; then _irl=''; [ -z "$_pl" ] || idle_plate; fi   # the slots' colors the theme repainted itself
+        bat_warn || :   # the low battery warning comes with the idle screen up too, the bar hidden or not
         # shellcheck disable=SC2046   # two numbers, split on purpose
         set -- $(stty size 2>/dev/null || echo 24 80)
         _h=${1:-24}; _d=$(lang_date '%A %e %B' | tr -s ' ')

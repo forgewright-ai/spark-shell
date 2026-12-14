@@ -6168,6 +6168,47 @@ full=$(printf '\342\226\210')
 fresh
 desktop_stubs
 layout_stubs
+# the low battery warning (#a6-low-battery): once at 15 percent with the time left, once more at 5, critical and in the
+# first one's place; a level warns again only after 5 points of charge above it; none while charging, with the key
+# off, with no battery of the machine's own, or for a mouse; a fall past both levels between two reads warns once, at
+# the last level. The loop that calls it is the bar's status line, and the idle screen's
+if [ "$(uname)" != Darwin ]; then
+    _bw=$(tmpd); _bwb=$_bw/sys/class/power_supply/BAT0; _bwm=$_bw/sys/class/power_supply/hidpp_battery_0
+    mkdir -p "$_bwb" "$_bwm" "$_bw/run" "$_bw/bin"; chmod 700 "$_bw/run"
+    printf '#!/bin/sh\nprintf "%%s|" "$@" >> "%s/notify.log"; echo >> "%s/notify.log"\n' "$_bw" "$_bw" > "$_bw/bin/notify-send"; chmod +x "$_bw/bin/notify-send"
+    echo Battery > "$_bwb/type"; echo 1000000 > "$_bwb/energy_now"; echo 2000000 > "$_bwb/power_now"
+    echo Battery > "$_bwm/type"; echo Device > "$_bwm/scope"; echo 3 > "$_bwm/capacity"; echo Discharging > "$_bwm/status"
+    bw() {   # bw CAPACITY STATUS -> how many notifications were sent so far, after one look
+        echo "$1" > "$_bwb/capacity"; echo "$2" > "$_bwb/status"
+        SPARK_SHELL_SYS=$_bw/sys XDG_RUNTIME_DIR=$_bw/run WAYLAND_DISPLAY=wayland-9 PATH="$_bw/bin:$PATH" \
+            sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; bat_warn; rm -rf "$TMP"' sh "$REPO" >/dev/null 2>&1 </dev/null || :
+        _bwn=$(grep -c '' "$_bw/notify.log" 2>/dev/null) || _bwn=0; echo "$_bwn"
+    }
+    _b1=$(bw 80 Discharging); _b2=$(bw 15 Discharging); _b3=$(bw 14 Discharging); _bl2=$(sed -n 1p "$_bw/notify.log" 2>/dev/null)
+    _b4=$(bw 5 Discharging); _b5=$(bw 4 Discharging); _bl4=$(sed -n 2p "$_bw/notify.log" 2>/dev/null)
+    _b6=$(bw 9 Charging); _b7=$(bw 9 Discharging)          # not 5 points above the last level yet
+    _b8=$(bw 10 Charging); _b9=$(bw 5 Discharging)          # the last level armed again, the first not
+    _b10=$(bw 14 Charging); _b11=$(bw 14 Discharging)       # 15's needs 20
+    _b12=$(bw 20 Charging); _b13=$(bw 15 Discharging)       # both armed again
+    _b14=$(bw 3 Charging)                                    # low, and charging: nothing
+    _hint='-h|string:x-canonical-private-synchronous:x-spark-shell.battery|-c|x-spark-shell.battery|--|'
+    [ "$_b1 $_b2 $_b3 $_b4 $_b5 $_b6 $_b7 $_b8 $_b9 $_b10 $_b11 $_b12 $_b13 $_b14" = '0 1 1 2 2 2 2 2 3 3 3 3 4 4' ] \
+        && [ "$_bl2" = "-a|spark-shell|${_hint}Battery at 15 percent|0:30 left|" ] && [ "$_bl4" = "-a|spark-shell|-u|critical|${_hint}Battery at 5 percent: plug in or save your work|0:30 left|" ] \
+        && ok "low battery: one notification at 15 percent with the time left, one critical one at 5, both with the same category's hint; a level warns again only after 5 points of charge above it; none while it charges" \
+        || bad "low battery levels" "$_b1 $_b2 $_b3 $_b4 $_b5 $_b6 $_b7 $_b8 $_b9 $_b10 $_b11 $_b12 $_b13 $_b14 | $_bl2 | $_bl4"
+    rm -f "$_bw/notify.log" "$_bw/run/spark-shell-battery.warned" "$_bwb/energy_now" "$_bwb/power_now"
+    _b1=$(bw 16 Discharging); _b2=$(bw 1 Discharging); _bl2=$(sed -n 1p "$_bw/notify.log" 2>/dev/null); _b3=$(bw 1 Discharging)
+    [ "$_b1 $_b2 $_b3" = '0 1 1' ] && [ "$_bl2" = "-a|spark-shell|-u|critical|${_hint}Battery at 1 percent: plug in or save your work||" ] \
+        && ok "low battery: a fall past both levels between two reads warns once, at the last level; with no rate reported no time is said" || bad "low battery fall" "$_b1 $_b2 $_b3 | $_bl2"
+    rm -f "$_bw/notify.log" "$_bw/run/spark-shell-battery.warned"
+    _bwc=$HOME/.config/spark-shell/config; mkdir -p "${_bwc%/*}"; touch "$_bwc"; echo 'BATTERY_WARNING=no' >> "$_bwc"
+    _b1=$(bw 4 Discharging)
+    sed -i.bak '/^BATTERY_WARNING=/d' "$_bwc"; rm -f "$_bwc.bak"
+    echo Device > "$_bwb/scope"; _b2=$(bw 3 Discharging)   # no battery of the machine's own: two devices' at 3 percent
+    [ "$_b1 $_b2" = '0 0' ] && ok "low battery: BATTERY_WARNING=no says nothing; a machine with no battery of its own never warns, a mouse at 3 percent beside it" || bad "low battery off" "$_b1 $_b2 $(cat "$_bw/notify.log" 2>&1)"
+    grep -q '^        bat_warn || :$' "$REPO/src/bar.sh" && grep -q '^        bat_warn || :   # the low battery warning comes with the idle screen up too' "$REPO/src/desktop.sh" \
+        && ok "low battery: the bar's status line looks at every line, and the idle screen's clock at every minute" || bad "low battery loops"
+fi
 bar_fixture
 theme_fixture '#ff5555'
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
@@ -9707,7 +9748,7 @@ ok "config: DIALOG_ATTACH, DIALOG_MODEL and DIALOG_TALK take yes or no, DIALOG_A
 printf 'DESKTOP=sway\nAI_ACCESS=maybe\n' > "$HOME/.config/spark-shell/config"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell: AI_ACCESS=maybe in .*: off, read or act$' && ok "config: AI_ACCESS takes off, read or act; anything else is refused in one line (A2)" || bad "AI_ACCESS refused" "st=$st $out"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u DO_NOT_DISTURB -u MEMORY_GUARD -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^PAD_SHOW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^HOME_SHOW=icons$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_SHOW=icons$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
+grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u DO_NOT_DISTURB -u MEMORY_GUARD -u BATTERY_WARNING -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^PAD_SHOW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^HOME_SHOW=icons$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_SHOW=icons$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
     && ok "config: the dialog's keys, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES the bar's five workspaces" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
 # the local gate (#155): every python3 test ci.yml runs is in the gate's list, read from ci.yml itself, with the lint and the
 # dialog's checks; the pre-push hook runs its quick part

@@ -10784,6 +10784,12 @@ msgstr "spark-winpad no está instalado -- spark-shell on desktop"
 
 msgid "workspace"
 msgstr "espacio de trabajo"
+
+msgid "Battery at %s percent"
+msgstr "Batería al %s por ciento"
+
+msgid "Battery at %s percent: plug in or save your work"
+msgstr "Batería al %s por ciento: conecta el cargador o guarda tu trabajo"
 msgid "starting %s"
 msgstr "iniciando %s"
 
