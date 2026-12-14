@@ -369,7 +369,8 @@ cmd_off() {   # cmd_off [desktop|login]
     [ "$OS" = Darwin ] || clipboard_off
     machine_off
     pm_detect
-    off_boot_keys LOGIN QUIET_BOOT
+    off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT
+    off_desktop_key
     console_off   # the palette, the font, the login screen and the boot, as they were
     # spark's hook line survives the hand-back when spark is installed here
     hook_line=''
@@ -397,6 +398,11 @@ off_boot_keys() {   # off_boot_keys KEY... -- a setting that changes how the mac
         config_set "$_obk" no
         eval "$_obk=no"
     done
+}
+off_desktop_key() {   # a bare off hands the desktop back, so the config stops asking for one: a later on sets up the terminal alone until a person asks again
+    config_is DESKTOP sway || return 0
+    if [ "$MODE" = dry ]; then row would config "DESKTOP=none ($CONFIG)"; return 0; fi
+    config_set DESKTOP none   # the config alone: the rest of this run still hands back the desktop it found
 }
 off_renders() {   # off_renders [desktop] -> the renders off hands back, off desktop's alone when asked: one list for the run and its dry run
     # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
@@ -462,7 +468,7 @@ off_would() {   # off_would [desktop|login]
     power_sleep_off
     lock_pam_off
     accounts_off
-    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_BOOT; pm_detect; console_off; fi
+    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT; off_desktop_key; pm_detect; console_off; fi
     dry_close
 }
 
