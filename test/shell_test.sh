@@ -2661,7 +2661,7 @@ case ${1:-} in
     -ql) case $2 in reader) echo /usr/bin/reader ;; libfoo) echo /usr/lib64/libfoo.so ;; esac ;;
 esac
 EOF
-    printf '#!/bin/sh\ncase "$*" in *--userinstalled*) echo reader ;; esac\n' > "$H/.local/bin/dnf"
+    printf '#!/bin/sh\necho "$*" >> "$HOME/dnf.args"\ncase "$*" in *--userinstalled*) echo reader ;; esac\n' > "$H/.local/bin/dnf"
     chmod +x "$H/.local/bin/rpm" "$H/.local/bin/dnf"
     printf 'ID=fedora\n' > "$H/os-fedora"; printf 'ID=opensuse-tumbleweed\nID_LIKE="suse opensuse"\n' > "$H/os-opensuse"
     st=0; out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom 2>&1) || st=$?
@@ -2669,8 +2669,21 @@ EOF
         && ok "sbom (Fedora): the rows through rpm -qa and rpm -ql, a command a tool, a library a part" || bad "sbom rpm" "st=$st $out"
     out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom reader 2>&1 || :); printf '%s\n' "$out" | grep -q '^  reason    chosen$' && ok "sbom (Fedora): dnf remembers that reader was asked for" || bad "sbom dnf reason" "$out"
     out=$(SPARK_OS_RELEASE=$H/os-fedora sh "$SH" sbom libfoo 2>&1 || :); printf '%s\n' "$out" | grep -q '^  reason    dependency$' && ok "sbom (Fedora): the rest came as dependencies" || bad "sbom dnf dep" "$out"
+    # dnf is asked from its cache alone: no refresh over the network, so no wait to bound (a bound of 20 s once lost
+    # the stand-in's answer under the parallel suite, 2026-12-14, #271)
+    grep -q -- '^-C -q repoquery --userinstalled ' "$HOME/dnf.args" && ! grep -v -- '^-C ' "$HOME/dnf.args" | grep -q . \
+        && ok "sbom (Fedora): dnf is asked from its cache alone (-C), every time" || bad "sbom dnf -C" "$(cat "$HOME/dnf.args" 2>&1)"
     out=$(SPARK_OS_RELEASE=$H/os-opensuse sh "$SH" sbom reader 2>&1 || :); printf '%s\n' "$out" | grep -q '^  reason    ?$' && ok "sbom (openSUSE): zypper keeps no reason, so the row says ?" || bad "sbom zypper reason" "$out"
     SPARK_OS_RELEASE=$H/os-opensuse sh "$SH" sbom --json >/dev/null 2>&1; [ "$(jq -r '.components[0].purl' "$HOME/.local/state/spark-shell/sbom.cdx.json")" = 'pkg:zypper/opensuse/libfoo@2.1-3' ] && ok "sbom --json (openSUSE): the purl names zypper and the family" || bad "sbom purl" "$(cat "$HOME/.local/state/spark-shell/sbom.cdx.json" 2>&1 | head -c 400)"
+fi
+# the real dnf, where there is one (the Fedora row): asked from its cache alone with that cache empty, as on a machine
+# that never refreshed, it still says who asked for a package, from the machine's own record, and reaches no network
+if [ -f /etc/fedora-release ] && [ -x /usr/bin/dnf ] && [ -x /usr/bin/rpm ] && command -v jq >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
+    fresh; mkdir -p "$H/dnfreal" "$H/dnfcache"
+    printf '#!/bin/sh\nexec /usr/bin/dnf --setopt=cachedir=%s "$@"\n' "$H/dnfcache" > "$H/dnfreal/dnf"; chmod +x "$H/dnfreal/dnf"
+    _dt0=$(date +%s); out=$(PATH=$H/dnfreal:$PATH timeout 120 sh "$SH" sbom bash 2>&1 || :); _dt1=$(date +%s)
+    printf '%s\n' "$out" | grep -Eq '^  reason    (chosen|dependency)$' && [ $((_dt1 - _dt0)) -lt 60 ] \
+        && ok "sbom (the real dnf, its cache empty): who asked for bash is said, from the machine's own record ($((_dt1 - _dt0)) s)" || bad "sbom real dnf" "$((_dt1 - _dt0)) s: $out"
 fi
 
 fi
