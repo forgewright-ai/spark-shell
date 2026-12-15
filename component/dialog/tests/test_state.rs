@@ -97,8 +97,8 @@ fn typed_words_pasted_text_a_draft_and_a_reply_never_reach_the_file() {
     app.paste("CLIPBOARDSECRET hunter2");
     app.say(spark_dialog::app::Sign::Done, "REPLYSECRET");
     let text = app.test_state().text();
-    for secret in ["SECRET", "hunter2", "runn", "TYPED", "a state", "its line"] {
-        assert!(!text.contains(secret), "{secret} in {text}");
+    for (k, planted) in ["SECRET", "hunter2", "runn", "TYPED", "a state", "its line"].iter().enumerate() {
+        assert!(!text.contains(planted), "planted word {k} reached the file");
     }
     let keys: Vec<&str> = text.lines().map(|l| l.split('=').next().unwrap()).collect();
     assert_eq!(keys, ["view", "depth", "rows", "lit", "state", "mode", "focus"]);
