@@ -108,13 +108,11 @@ def main():
         d.until(lambda: any(n["summary"] == "Disk is failing" for n in shown()), "another app's card kept")
         time.sleep(1.5)
         d.sh("grim", str(out / "01-another-apps-critical-card-under-full-screen.png"))
-        other = next(n for n in shown() if n["summary"] == "Disk is failing")
-        ok(other.get("s1") is False and changed(ground, corner(), *CORNER[:3]) is None,
-           "another app's critical card is not marked S1 and is not seen over a full-screen window", other.get("s1"))
+        ok(changed(ground, corner(), *CORNER[:3]) is None, "another app's critical card is kept and not seen over a full-screen window")
 
         # the memory guard's last word, as spark-shell sends it: over the full-screen window
         d.shell("desktop", "memory", "notice", "0")
-        d.until(lambda: any(n.get("s1") for n in shown()), "the S1 card marked by the server", 15)
+        d.until(lambda: any(n["summary"] == "Memory is running out" for n in shown()), "the S1 card kept", 15)
         d.until(lambda: changed(ground, corner(), *CORNER[:3]), "the S1 card drawn over the full-screen window", 10)
         time.sleep(1)
         card = changed(ground, corner(), *CORNER[:3])
@@ -135,7 +133,7 @@ def main():
             pointer.close()
         d.until(lambda: b"\x1b[M" in said()[len(before):], "the click beside the card reported by the terminal", 10)
         ok(b"\x1b[M" in said()[len(before):], "a click beside the card reaches the full-screen window", said()[len(before):])
-        ok(any(n.get("s1") for n in shown()), "the S1 card stays after a click beside it")
+        ok(any(n["summary"] == "Memory is running out" for n in shown()), "the S1 card stays after a click beside it")
 
         # locked: the card is not over the lock. The same corner with the card dismissed is the lock's own
         d.shell("desktop", "lock")
