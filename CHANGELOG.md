@@ -10,6 +10,20 @@
   either. A #word in a note's text is a tag: it shows after the title,
   and typing #word lists the notes that have it.
 
+## v0.219.28
+
+- The on-screen keyboard shows capitals under Shift or Caps, and a
+  key's shifted sign under Shift.
+- Notifications: "dismiss all" under two or more open cards clears
+  them at once, by click, tap or the keys.
+- `spark-shell desktop home PAGE` with home open waits for home to go
+  there, and says so and fails when it does not.
+
+## v0.219.27
+
+- In home's window, Up on a question lights its verb, as the keys
+  promise; Enter alone still keeps working.
+
 ## v0.219.26
 
 - spark-shell starts every Python program of its own isolated
