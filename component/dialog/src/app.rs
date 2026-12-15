@@ -7981,8 +7981,10 @@ impl App {
             self.question_back = Some((self.sel, self.in_list));
             self.mode = Mode::Confirm(step);
             // the question's page, keep working lit first (the dialog design notes, v0.127.2): Enter again keeps, and the
-            // verb takes Up or a click, so a bounce on Enter never shuts the machine down
+            // verb takes Up or a click, so a bounce on Enter never shuts the machine down. The list has the keys from the
+            // start: at rest, Up went to the prompt's recall and never reached the verb (A6's force quit proof)
             self.in_list = true;
+            self.list_keys = true;
             self.sel = 1;
             self.chip_focus = None;
             self.reply = None;
