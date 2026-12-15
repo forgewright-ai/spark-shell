@@ -11047,3 +11047,5 @@ msgstr "Cierra la sesión e inicia sesión en la primera consola (tty1) para arr
 
 msgid "spark-shell: origin offers %s, older than %s, which this clone holds: %s"
 msgstr "spark-shell: origin ofrece %s, anterior a %s, que este clon ya tiene: %s"
+msgid "dismiss all"
+msgstr "descartar todas"

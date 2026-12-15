@@ -1152,6 +1152,9 @@ _lg=$(env -u SPARK_LANG LANG=es_ES.UTF-8 LC_ALL=fr_FR.UTF-8 sh "$SH" panel notes
 printf '%s' "$_lg" | grep -q 'no notes yet' && ok "language: a locale with no catalog says English" || bad "language: no catalog" "$_lg"
 _lg=$(SPARK_LANG=es sh "$SH" panel clock --list 2>&1 | grep -c 'reloj de 12 horas.*la semana empieza el lunes\|reloj de 12 horas\|la semana empieza el lunes' || :)
 [ "$_lg" -ge 2 ] && ok "language: SPARK_LANG=es turns the clock's rows (reloj de 12 horas, la semana empieza el lunes)" || bad "language: clock rows" "$(SPARK_LANG=es sh "$SH" panel clock --list 2>&1)"
+# the notifications' drawer takes "dismiss all" in the person's language from its look (the owner, 2026-12-15)
+_nla=$(SPARK_LANG=es sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; lang_init 2>/dev/null; notify_look 2>/dev/null' sh "$REPO" | grep '^all=')
+[ "$_nla" = 'all=descartar todas' ] && ok "language: the notifications' look hands the drawer dismiss all in Spanish" || bad "notify look all" "$_nla"
 # the pad's words (the pad has no catalog): the shell hands them over in the person's language, the counts as the
 # catalog's two forms, so a pad in Spanish says "pad, 3 ventanas" and home is inicio (the owner, 2026-12-13)
 _pw() { SPARK_LANG=$1 sh -c 'REPO=$2; for m in "$2"/src/*.sh; do . "$m"; done 2>/dev/null; lang_init 2>/dev/null; WINPAD_WORD_PAD=$(tl pad) WINPAD_WORD_HOME=$(tl home); winpad_count_words; printf "%s|%s|%s|%s" "$WINPAD_WORD_PAD" "$WINPAD_WORD_WINDOW" "$WINPAD_WORD_WINDOWS" "$WINPAD_WORD_HOME"' sh "$1" "$REPO"; }
@@ -13807,8 +13810,8 @@ else
     nlk() { printf '%s\n' "$_nl" | sed -n "s/^$1=//p"; }
     _fg=$(sed -n 's/^foreground=//p' "$HOME/.config/foot/foot.ini" | head -1); _r1=$(sed -n 's/^regular1=//p' "$HOME/.config/foot/foot.ini" | head -1); _m20=$(sed -n 's/^20=//p' "$HOME/.config/foot/foot.ini")
     sh "$SH" theme none >/dev/null 2>&1 || :
-    [ "$(printf '%s\n' "$_nl" | cut -d= -f1 | paste -sd' ' -)" = 'fg accent muted ground lit alert font width pad_x pad_y anchor motion dnd' ] \
-        && [ "$(printf '%s\n' "$_nl" | tail -7)" = "$(printf 'font=DejaVu Sans Mono 12\nwidth=360\npad_x=18\npad_y=12\nanchor=top\nmotion=yes\ndnd=no')" ] \
+    [ "$(printf '%s\n' "$_nl" | cut -d= -f1 | paste -sd' ' -)" = 'fg accent muted ground lit alert font width pad_x pad_y anchor motion dnd all' ] \
+        && [ "$(printf '%s\n' "$_nl" | tail -8)" = "$(printf 'font=DejaVu Sans Mono 12\nwidth=360\npad_x=18\npad_y=12\nanchor=top\nmotion=yes\ndnd=no\nall=dismiss all')" ] \
         && ! printf '%s\n' "$_nl" | head -6 | grep -qvE '^[a-z]+=[0-9a-f]{6}$' \
         && [ -n "$_fg" ] && [ "$(nlk fg)" = "$_fg" ] && [ "$(nlk alert)" = "$_r1" ] && [ "$(nlk muted)" = "$_m20" ] \
         && [ -n "$_l1" ] && [ "$_l1" != "$_nl" ] && [ "$_a1" = 1 ] && [ "$_a2" = 1 ] && [ "$_a3" = 1 ] \
@@ -13999,7 +14002,7 @@ else
     rm -f "$(nfile state)" "$HOME/server.asked"; rc5=0; WAYLAND_DISPLAY=wayland-1 sh "$SH" desktop notifications start --bus >/dev/null 2>&1 || rc5=$?; _s5=$(cat "$HOME/server.asked" 2>/dev/null || :)
     rm -f "$HOME/server.asked"; rc6=0; env -u DBUS_SESSION_BUS_ADDRESS sh "$SH" desktop notifications start --bus >/dev/null 2>&1 || rc6=$?; _s6=$(cat "$HOME/server.asked" 2>/dev/null || :)
     rm -f "$H/.local/bin/python3" "$H/ndraw" "$HOME/server.asked"
-    [ -z "$_s0" ] && [ "$_s1" = "$REPO/lib/notifications.py $(nfile state) $(nfile look) $H/ndraw notifications" ] && [ "$_l2" = 13 ] && [ "$_s2" = "$REPO/lib/notifications.py $(nfile state) $(nfile look)" ] && [ -z "$_s3" ] && [ "$_k3" = S ] \
+    [ -z "$_s0" ] && [ "$_s1" = "$REPO/lib/notifications.py $(nfile state) $(nfile look) $H/ndraw notifications" ] && [ "$_l2" = 14 ] && [ "$_s2" = "$REPO/lib/notifications.py $(nfile state) $(nfile look)" ] && [ -z "$_s3" ] && [ "$_k3" = S ] \
         && ok "desktop notifications start (v0.170): with no bus, or without what the server takes, nothing; else the look is written and the server runs on its state file and the look, its drawer the spark-bar that can run here, none where none can; one that runs on this desktop is left alone" || bad "notifications start" "[$_s0] | $_s1 | $_l2 | $_s2 | [$_s3] $_k3"
     [ "$_s4" = "$REPO/lib/notifications.py $(nfile state) $(nfile look)" ] && case $_k4 in ''|Z) : ;; *) false ;; esac \
         && ok "desktop notifications start: a server that a desktop before this one left ends, and this desktop's own starts: no login pops nothing up because an old one held the name" || bad "notifications start stale" "$_s4 | $_k4"
