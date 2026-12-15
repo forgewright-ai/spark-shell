@@ -47,100 +47,86 @@ def main():
         d.sway('[app_id="spark-dialog"] focus')
         d.until(lambda: (d.dialog() or {}).get("focused"), "the dialog to have the keys", 10, Broken)
 
+    def state():
+        """the dialog's own word on its page (#287's test state, SPARK_SHELL_TEST_STATE): view, depth, rows, lit, state,
+        mode and focus, never a row's text; {} before it writes one"""
+        try:
+            return dict(line.split("=", 1) for line in (d.run / "spark-dialog.test-state").read_text().splitlines() if "=" in line)
+        except OSError:
+            return {}
+
+    def seen(what):
+        d.said.append("%s: %s" % (what, " ".join("%s=%s" % kv for kv in state().items())))
+
+    def until(test, what, seconds=15):
+        """TEST of the dialog's state, true within SECONDS; a miss is said with the state as it stood"""
+        try:
+            d.until(lambda: test(state()), what, seconds, Broken)
+        except Broken:
+            seen("the dialog at the miss")
+            shot("miss-" + what.split(",")[0].replace(" ", "-").replace("'", ""))
+            raise
+
+    def ready(s):
+        return s.get("state") == "ready"
+
     def find(words):
-        """The search cleared, then WORDS typed, once the page has had time to load its rows: a page still loading
-        lights nothing, and words typed on words already there find nothing"""
-        time.sleep(3)
+        """the page ready, the search cleared, then WORDS typed: a row lit once the dialog has them"""
         focused()
+        until(ready, "the page ready before %s is typed" % (words or "nothing"))
         d.key(*(["-k", "BackSpace"] * 40))
         if words:
             d.key(words)
-        time.sleep(1.5)
+            until(lambda s: ready(s) and s.get("lit", "none") != "none", "a row lit for " + words)
+        seen("found " + (words or "nothing"))
 
-    def rows_px():
-        """The dialog's list as drawn, the search line and the key hints left out: a lit row that moves changes it, a
-        blinking cursor does not"""
-        w = d.dialog()
-        if not w:
-            raise Broken("the dialog is gone")
-        r = w["rect"]
-        return d.grab(r["x"], r["y"] + 110, r["width"], max(1, r["height"] - 210))   # above the reply line
-
-    def drawn(what):
-        """the page's rows drawn, up to thirty seconds: a page whose rows are still loading draws an empty list and
-        answers Enter with the controls are still loading"""
-        def any_row():
-            px = rows_px()
-            return len(set(px[i:i + 3] for i in range(0, len(px), 3))) > 1
-        d.until(any_row, "the rows of " + what, 30, Broken)
-
-    def said_line():
-        """the dialog's reply line, above the key hints: drawn when it answers, as no actions here"""
-        r = d.dialog()["rect"]
-        strip = d.grab(r["x"] + 20, r["y"] + r["height"] - 72, r["width"] - 40, 30)
-        return len(set(strip[i:i + 3] for i in range(0, len(strip), 3))) > 1
-
-    def press(key, what, times=1, tries=1):
-        """KEY pressed TIMES, each only once the dialog's list was seen to change for the one before, up to a deadline;
-        a key the dialog was not ready for (F9 before a row's steps came: no actions here) is pressed again, TRIES in
-        all; a miss takes a picture and says which press of which step it was"""
+    def press(key, what, times=1):
+        """KEY pressed TIMES, each once the dialog's state was seen to change for the one before"""
         for k in range(times):
-            for t in range(tries):
-                focused()
-                before = rows_px()
-                d.key("-k", key)
-                try:
-                    d.until(lambda: rows_px() != before, "%s %d of %d to change the list, %s" % (key, k + 1, times, what), 10, Broken)
-                    break
-                except Broken:
-                    if t + 1 < tries:
-                        continue
-                    shot("lit-when-%s-did-not-move" % key.lower())
-                    raise
-
-    def lit_rows():
-        """the lit row's band in the dialog's pixels: a column at the list's left edge, where only the lit row is drawn;
-        its top, its rows, and the list's top"""
-        r = d.dialog()["rect"]
-        top, height = r["y"] + 110, max(1, r["height"] - 170)
-        col = d.grab(r["x"] + 8, top, 1, height)
-        px = [col[i * 3:i * 3 + 3] for i in range(len(col) // 3)]
-        lit = [i for i, c in enumerate(px) if c != px[-1]]
-        return lit, top
+            focused()
+            before = state()
+            d.key("-k", key)
+            until(lambda s: s != before and ready(s), "%s %d of %d to change the page, %s" % (key, k + 1, times, what))
+        seen(what)
 
     def steps(what):
-        """F9 on the lit row: its steps page. While the row's steps have not come the dialog answers no actions here and
-        the list stays: F9 again, for up to twenty seconds"""
+        """F9 on the lit row: its steps page, a page beneath the list. While the row's steps have not come the dialog
+        answers no actions here and stays: F9 again, for up to twenty seconds"""
+        until(lambda s: ready(s) and s.get("lit", "none") != "none", "a lit row before F9 on " + what)
+        before = state()
         end = time.monotonic() + 20
-        try:   # a row found by its name is lit once the page has its rows; F9 before that answers no actions here
-            d.until(lambda: lit_rows()[0], "a lit row before F9 on " + what, 20, Broken)
-        except Broken:
-            shot("nothing-lit-for-" + what.replace(" ", "-").replace("'", "").replace(",", ""))
-            raise
         while True:
             focused()
-            before = rows_px()
             d.key("-k", "F9")
             try:
-                d.until(lambda: rows_px() != before, "F9 to open the steps of " + what, 4, Broken)
-                return
+                d.until(lambda: state().get("view") != before.get("view") and ready(state()), "F9 to open the steps of " + what, 4, Broken)
+                break
             except Broken:
                 if time.monotonic() > end:
+                    seen("the dialog at the miss")
                     shot("no-steps-for-" + what.replace(" ", "-").replace("'", "").replace(",", ""))
-                    raise Broken("F9 opened no steps of %s in 20 s%s" % (what, " (the dialog said something on its reply line)" if said_line() else ""))
-                time.sleep(1)
+                    raise Broken("F9 opened no steps of %s in 20 s" % what)
+        seen("the steps of " + what)
 
     def ask(what):
-        """Enter on the lit step: its question page seen before anything is pressed on it"""
-        press("Return", "to open the question of " + what)
+        """Enter on the lit step: its question page"""
+        focused()
+        d.key("-k", "Return")
+        until(lambda s: s.get("mode") == "question", "the question of " + what)
+        seen("the question of " + what)
 
     def verb(what):
         """On the question page "keep working" is lit first, and the verb is the row above it: Up lights it, as the page's
         keys promise, and Enter says yes"""
-        press("Up", "to the verb of " + what)
+        before = state()
+        focused()
+        d.key("-k", "Up")
+        until(lambda s: s.get("lit") != before.get("lit"), "Up to the verb of " + what)
+        seen("the verb of %s lit" % what)
         shot("verb-lit-" + what.replace(" ", "-").replace("'", ""))
         focused()
         d.key("-k", "Return")
+        until(lambda s: s.get("mode") != "question", "the question of %s answered" % what)
         d.said.append("Up then Enter on the verb of %s" % what)
 
     def asked():
@@ -149,6 +135,7 @@ def main():
     closes = out / "stays.closes"
     try:
         d = Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1920, 1080, "normal"),))
+        d.env["SPARK_SHELL_TEST_STATE"] = "1"   # the dialog says its page in the runtime folder (#287)
         d.start()
         # the window that stays, and Super+q twice on it: the second press opens home at the windows
         stays = subprocess.Popen([sys.executable, "-I", str(REPO / "test/window_stays.py"), str(closes)], env=d.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -225,13 +212,11 @@ def main():
         d.until(lambda: title() not in (None, was), "home to open at System", 15, Broken)
         d.said.append("home opened at %s" % title())
         # running, a row of System with its page beneath: its name typed lights it, and Enter goes in, as a person does
-        drawn("System")
         find("running")
-        drawn("System, running typed")
-        press("Return", "into System's running page")
-        drawn("System's running page")
+        focused()
+        d.key("-k", "Return")
+        until(lambda s: s.get("view") == "folder:system:running" and ready(s), "System's running page, read")
         find("spark-test-stubborn")
-        drawn("the running page, the program's name typed")
         shot("running-row")
         steps("the program that ignores TERM")
         ask("System's end")
