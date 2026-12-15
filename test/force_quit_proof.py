@@ -42,10 +42,16 @@ def main():
     def title():
         return (d.dialog() or {}).get("name")
 
+    def focused():
+        """the dialog has the keys: wtype types to the focused window, and a window the proof made may hold it"""
+        d.sway('[app_id="spark-dialog"] focus')
+        d.until(lambda: (d.dialog() or {}).get("focused"), "the dialog to have the keys", 10, Broken)
+
     def find(words):
         """The search cleared, then WORDS typed, once the page has had time to load its rows: a page still loading
         lights nothing, and words typed on words already there find nothing"""
         time.sleep(3)
+        focused()
         d.key(*(["-k", "BackSpace"] * 40))
         if words:
             d.key(words)
@@ -72,6 +78,7 @@ def main():
         all; a miss takes a picture and says which press of which step it was"""
         for k in range(times):
             for t in range(tries):
+                focused()
                 before = rows_px()
                 d.key("-k", key)
                 try:
@@ -88,6 +95,7 @@ def main():
         the list stays: F9 again, for up to twenty seconds"""
         end = time.monotonic() + 20
         while True:
+            focused()
             before = rows_px()
             d.key("-k", "F9")
             try:
@@ -209,11 +217,9 @@ def main():
             d.said.append("runtime folders: the dialog's could not be read (pid %s)" % dpid)
         d.until(lambda: title() not in (None, was), "home to open at System", 15, Broken)
         d.said.append("home opened at %s" % title())
-        # running, the fourth row of System (check, updates, space, running): Right goes into a row with a page beneath
-        # it, and only with nothing typed, so the line is cleared and the row reached by Down
-        find("")
-        press("Down", "to running (check, updates, space, running)", 4)
-        press("Right", "into System's running page")
+        # running, a row of System with its page beneath: its name typed lights it, and Enter goes in, as a person does
+        find("running")
+        press("Return", "into System's running page")
         find("spark-test-stubborn")
         shot("running-row")
         steps("the program that ignores TERM")
