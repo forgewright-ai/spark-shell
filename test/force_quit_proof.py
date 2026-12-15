@@ -98,10 +98,25 @@ def main():
                     shot("lit-when-%s-did-not-move" % key.lower())
                     raise
 
+    def lit_rows():
+        """the lit row's band in the dialog's pixels: a column at the list's left edge, where only the lit row is drawn;
+        its top, its rows, and the list's top"""
+        r = d.dialog()["rect"]
+        top, height = r["y"] + 110, max(1, r["height"] - 170)
+        col = d.grab(r["x"] + 8, top, 1, height)
+        px = [col[i * 3:i * 3 + 3] for i in range(len(col) // 3)]
+        lit = [i for i, c in enumerate(px) if c != px[-1]]
+        return lit, top
+
     def steps(what):
         """F9 on the lit row: its steps page. While the row's steps have not come the dialog answers no actions here and
         the list stays: F9 again, for up to twenty seconds"""
         end = time.monotonic() + 20
+        try:   # a row found by its name is lit once the page has its rows; F9 before that answers no actions here
+            d.until(lambda: lit_rows()[0], "a lit row before F9 on " + what, 20, Broken)
+        except Broken:
+            shot("nothing-lit-for-" + what.replace(" ", "-").replace("'", "").replace(",", ""))
+            raise
         while True:
             focused()
             before = rows_px()
@@ -124,11 +139,7 @@ def main():
         person does (Up does not reach it in the windowed dialog today: the dialog's own fix, apart). The lit row is
         found in the dialog's pixels, a column at its left edge, where only the lit row's band is drawn"""
         r = d.dialog()["rect"]
-        top, height = r["y"] + 110, max(1, r["height"] - 170)
-        col = d.grab(r["x"] + 8, top, 1, height)
-        px = [col[i * 3:i * 3 + 3] for i in range(len(col) // 3)]
-        ground = px[-1]
-        lit = [i for i, c in enumerate(px) if c != ground]
+        lit, top = lit_rows()
         if not lit:
             shot("no-lit-row-on-the-question-of-" + what.replace(" ", "-").replace("'", ""))
             raise Broken("no lit row on the question page of " + what)
