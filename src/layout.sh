@@ -107,6 +107,7 @@ cmd_notes() {   # spark-shell notes [new | NAME | open NAME | add WORDS | find W
             [ -s "$TMP/notes.l" ] || { echo "no notes yet in ~/notes (spark-shell notes new writes one)"; return 0; }
             while IFS="$TAB" read -r _e _nm _f _c; do printf '  %-14s %s\n' "$(note_when "$_e")" "$_nm"; done < "$TMP/notes.l" ;;
         new) [ $# -eq 1 ] || refuse_in notes "new takes no words (spark-shell notes add WORDS writes them)"
+            if [ -t 0 ] && [ -t 1 ]; then editor_pick >/dev/null || refuse_in notes "$(editor_none_said)"; fi   # no editor: no empty file
             mkdir_private "$NOTES_DIR"; _f=$NOTES_DIR/$(date +%Y-%m-%d-%H%M%S).md; [ -e "$_f" ] || (umask 077 && printf '# \n' > "$_f")
             note_here "$_f" "a new note" ;;
         add|find) _a=$1; shift; [ $# -gt 0 ] || refuse_in notes "$_a takes the words"
@@ -119,7 +120,7 @@ cmd_notes() {   # spark-shell notes [new | NAME | open NAME | add WORDS | find W
 }
 note_here() {   # note_here FILE NAME
     if [ -t 0 ] && [ -t 1 ]; then
-        _ed=$(editor_pick) || refuse_in notes "no editor here: set EDITOR in ~/.config/spark-shell/rc"
+        _ed=$(editor_pick) || refuse_in notes "$(editor_none_said)"
         # shellcheck disable=SC2086   # EDITOR may carry its flags
         $_ed "$1"
         [ "$2" != "a new note" ] || [ "$(cat "$1" 2>/dev/null)" != '# ' ] || { rm -f "$1"; echo "$(tl 'nothing written, so no new note')"; }
@@ -268,7 +269,7 @@ layout_term_line() {   # layout_term_line JSON INDEX APP ARGS -> the exec foot l
         if all(.[]; type == "number" and . == floor) and .[0] >= 20 and .[0] <= 240 and .[1] >= 5 and .[1] <= 100 then "\(.[0]) \(.[1])" else empty end' "$1")
     if [ -n "$_min" ]; then
         _lease=$(mktemp "$TMP/term.XXXXXX"); echo wait > "$_lease"
-        printf 'exec %s\n' "$(term_run "python3 $REPO/lib/layout.py $_lease $_min $(layout_launch "$3" "$4")")"
+        printf 'exec %s\n' "$(term_run "python3 -I $REPO/lib/layout.py $_lease $_min $(layout_launch "$3" "$4")")"
     else printf 'exec %s\n' "$(term_run "$(layout_launch "$3" "$4")")"; fi
 }
 layout_terminal_ready() {   # false when a lease did not confirm
@@ -540,7 +541,8 @@ layout_make() {   # layout_make NEED -> the layout laid out
     layout_refuse_windows "$TMP/layout.json" || refuse "$(tl 'no window of the answer may open')"   # before a file holds it
     LAYOUT_REFUSED=0; [ ! -s "$TMP/refused" ] || LAYOUT_REFUSED=1
     mkdir_private "$(dirname "$LAYOUT_LAST")"
-    jq --arg w "$1" --arg ch "$changed" --argjson full "$(layout_words_full "$1")" '{words: $w, by: "spark"} + . | if $ch == "" then . else del(.why) end | if $full then .main.fullscreen = true else . end' "$TMP/layout.json" > "$LAYOUT_LAST"
+    write_whole "$LAYOUT_LAST" jq --arg w "$1" --arg ch "$changed" --argjson full "$(layout_words_full "$1")" '{words: $w, by: "spark"} + . | if $ch == "" then . else del(.why) end | if $full then .main.fullscreen = true else . end' "$TMP/layout.json" \
+        || refuse "$(tl 'could not save %s' "$LAYOUT_LAST")"   # never on with the layout before, shown as if new
     layout_render "$LAYOUT_LAST"
     layout_keep "$1"
     if [ -n "${ASKED:-}" ]; then layout_show ''; else layout_show "spark-shell layout save NAME saves it"; fi   # the panel has its save row
@@ -552,7 +554,7 @@ layout_keep() {   # layout_keep WORDS
 }
 # by spark: a layout of the model's, held to the model's gate wherever it is copied; one you saved from your windows, or
 # wrote, has no such mark and is yours
-layout_copy() { jq 'del(.suggested) | .by = "spark"' "$1" > "$TMP/layout.copy" 2>/dev/null && cp "$TMP/layout.copy" "$2"; }   # layout_copy FILE TO -- the last layout or a kept one: what opened, not what was suggested
+layout_copy() { write_whole "$2" jq 'del(.suggested) | .by = "spark"' "$1" 2>/dev/null; }   # layout_copy FILE TO -- the last layout or a kept one: what opened, not what was suggested
 layout_yours() { case $1 in "$LAYOUTS_DIR"/*) jq -e '.by != "spark"' "$1" >/dev/null 2>&1 ;; *) return 1 ;; esac; }   # layout_yours FILE -> 0 for a saved one with no mark
 layout_kept_file() {   # layout_kept_file NAME -> its saved or kept file
     case $1 in ''|.*|*/*) return 1 ;; esac

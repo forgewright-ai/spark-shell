@@ -10082,6 +10082,12 @@ msgstr "Se detuvieron %s y %s más para mantener el escritorio en marcha."
 msgid "Memory is running out"
 msgstr "La memoria se está agotando"
 
+msgid "The memory guard stopped"
+msgstr "La guardia de memoria se detuvo"
+
+msgid "It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more."
+msgstr "Terminó cinco veces y no se volvió a iniciar. Nada detiene un programa cuando la memoria se agota: spark-shell check dice más."
+
 msgid "Nothing of yours is left to stop."
 msgstr "No queda ningún programa tuyo que detener."
 
@@ -10707,3 +10713,415 @@ msgstr "magenta"
 
 msgid "cyan"
 msgstr "cian"
+msgid "dock-home takes the pixels home needs"
+msgstr "dock-home toma los píxeles que necesita el inicio"
+
+msgid "home is not open"
+msgstr "el inicio no está abierto"
+
+msgid "too little room above the on-screen keyboard: %s pixels"
+msgstr "muy poco espacio sobre el teclado en pantalla: %s píxeles"
+
+msgid "home is above the on-screen keyboard"
+msgstr "el inicio está sobre el teclado en pantalla"
+
+msgid "home is back as it was"
+msgstr "el inicio vuelve a estar como estaba"
+
+msgid "home stays where it was put"
+msgstr "el inicio se queda donde se puso"
+msgid "open a new shell (exec $SHELL): it reads your new shell files"
+msgstr "abre una shell nueva (exec $SHELL): lee tus nuevos archivos de shell"
+
+msgid "then log out and log in on the first console (tty1) to start the desktop"
+msgstr "después cierra sesión y entra en la primera consola (tty1) para iniciar el escritorio"
+msgid "was due %s"
+msgstr "vencía %s"
+msgid "The screen did not lock"
+msgstr "La pantalla no se bloqueó"
+
+msgid "The machine woke with the session open. Super+Escape locks it."
+msgstr "El equipo despertó con la sesión abierta. Super+Escape la bloquea."
+msgid "no editor here: spark-shell on installs micro, or set EDITOR in ~/.config/spark-shell/rc"
+msgstr "no hay editor: spark-shell on instala micro, o define EDITOR en ~/.config/spark-shell/rc"
+msgid "the notifications server did not answer: nothing changed"
+msgstr "el servidor de notificaciones no respondió: nada cambió"
+
+msgid "notifications: the server restarted with this update"
+msgstr "notificaciones: el servidor se reinició con esta actualización"
+
+msgid "notifications: the new server did not start; the next notification or your next login starts it"
+msgstr "notificaciones: el servidor nuevo no arrancó; lo arranca la próxima notificación o tu próximo inicio de sesión"
+
+msgid "notifications: the server from before this update keeps running until your next login"
+msgstr "notificaciones: el servidor de antes de esta actualización sigue hasta tu próximo inicio de sesión"
+
+msgid "notifications restart at your next login: %s notice is showing"
+msgid_plural "notifications restart at your next login: %s notices are showing"
+msgstr[0] "las notificaciones se reinician en tu próximo inicio de sesión: se muestra %s aviso"
+msgstr[1] "las notificaciones se reinician en tu próximo inicio de sesión: se muestran %s avisos"
+
+msgid "spark-shell on also applies these from your config"
+msgstr "spark-shell on aplica también esto desde tu configuración"
+
+msgid "(%s); they change how this machine starts:"
+msgstr "(%s); cambian cómo arranca este equipo:"
+
+msgid "LOGIN=yes -- the login screen on tty1 at the next boot (sudo)"
+msgstr "LOGIN=yes -- pantalla de inicio en tty1 tras reiniciar (sudo)"
+
+msgid "QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)"
+msgstr "QUIET_BOOT=yes -- sin menú ni mensajes al arrancar (sudo)"
+
+msgid "spark-shell off puts both back and sets them to no."
+msgstr "spark-shell off deshace ambos y los pone en no."
+
+msgid "nothing holds the screen"
+msgstr "nada retiene la pantalla"
+
+msgid "the screen is held by %s since %s"
+msgstr "%s retiene la pantalla desde las %s"
+
+msgid "its helper is not running, so the idle screen and the lock come up as usual"
+msgstr "su ayudante no está en marcha, así que la pantalla de reposo y el bloqueo aparecen como siempre"
+
+msgid "its helper ended and was started again, %s times"
+msgstr "su ayudante terminó y se inició de nuevo, %s veces"
+
+msgid "not on macOS, which holds its own screen"
+msgstr "no en macOS, que retiene su propia pantalla"
+
+msgid "hold takes start or stop, or nothing to say who holds the screen"
+msgstr "hold admite start o stop, o nada para decir quién retiene la pantalla"
+msgid "%s takes a module's name: %s"
+msgstr "%s toma el nombre de un módulo: %s"
+
+msgid "the workspaces stay on the bar (spark-shell bar off --desktop hides the bar)"
+msgstr "los espacios de trabajo se quedan en la barra (spark-shell bar off --desktop oculta la barra)"
+
+msgid "%s is hidden (spark-shell bar show %s)"
+msgstr "%s está oculto (spark-shell bar show %s)"
+
+msgid "%s is not pinned: it has no gauge to take off"
+msgstr "%s no está fijado: no tiene indicador que quitar"
+
+msgid "%s pinned already"
+msgstr "%s ya está fijado"
+
+msgid "%s not pinned"
+msgstr "%s no está fijado"
+
+msgid "%s hidden already"
+msgstr "%s ya está oculto"
+
+msgid "%s not hidden"
+msgstr "%s no está oculto"
+
+msgid "%s has its gauge already"
+msgstr "%s ya tiene su indicador"
+
+msgid "%s has no gauge already"
+msgstr "%s ya no tiene indicador"
+
+msgid "pinned %s"
+msgstr "%s fijado"
+
+msgid "unpinned %s"
+msgstr "%s sin fijar"
+
+msgid "gauge on %s"
+msgstr "indicador en %s"
+
+msgid "gauge off %s"
+msgstr "sin indicador en %s"
+
+msgid "the shortcut is off the bar, not the device"
+msgstr "el atajo sale de la barra, no el dispositivo"
+
+msgid "hidden %s"
+msgstr "%s oculto"
+
+msgid "the bar's order is the shipped one already"
+msgstr "la barra ya tiene el orden de fábrica"
+
+msgid "spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)"
+msgstr "spark-shell bar move NOMBRE first, last, left, right, before NOMBRE o after NOMBRE; un NOMBRE es un módulo (%s) o un grupo (%s)"
+
+msgid "%s is no module and no group of the bar: %s"
+msgstr "%s no es un módulo ni un grupo de la barra: %s"
+
+msgid "%s stays at the bar's end"
+msgstr "%s se queda al final de la barra"
+
+msgid "%s cannot stand %s itself"
+msgstr "%s no puede quedar %s de sí mismo"
+
+msgid "%s moves inside its group, %s (%s); the group moves as one: spark-shell bar move %s %s GROUP"
+msgstr "%s se mueve dentro de su grupo, %s (%s); el grupo se mueve entero: spark-shell bar move %s %s GRUPO"
+
+msgid "%s is at the status's end already"
+msgstr "%s ya está al final del estado"
+
+msgid "%s stands there already"
+msgstr "%s ya está ahí"
+
+msgid "%s refused: %s"
+msgstr "%s se negó: %s"
+
+msgid "pad place takes PLACE WIDTH SIDE [HEIGHT]: %s"
+msgstr "pad place toma LUGAR ANCHO LADO [ALTO]: %s"
+
+msgid "pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme"
+msgstr "pad toma keys, toggle, place LUGAR ANCHO LADO [ALTO], band on|off o show icons|names|theme"
+
+msgid "spark-winpad is not installed -- spark-shell on desktop"
+msgstr "spark-winpad no está instalado -- spark-shell on desktop"
+
+msgid "workspace"
+msgstr "espacio de trabajo"
+
+msgid "Battery at %s percent"
+msgstr "Batería al %s por ciento"
+
+msgid "Battery at %s percent: plug in or save your work"
+msgstr "Batería al %s por ciento: conecta el cargador o guarda tu trabajo"
+msgid "starting %s"
+msgstr "iniciando %s"
+
+
+msgid "%s is still starting"
+msgstr "%s sigue iniciándose"
+
+
+msgid "%s is starting; a card shows until its window opens"
+msgstr "%s se está iniciando; un aviso se muestra hasta que abra su ventana"
+
+msgid "The desktop launcher refused this request"
+msgstr "El lanzador del escritorio rechazó esta petición"
+
+msgid "%s ended (status %s)"
+msgstr "%s terminó (estado %s)"
+
+msgid "before a window opened"
+msgstr "antes de abrir una ventana"
+
+msgid "%s opened no window"
+msgstr "%s no abrió ninguna ventana"
+
+msgid "in 2 minutes"
+msgstr "en 2 minutos"
+
+msgid "Battery at %s percent: shutting down at %s"
+msgstr "Batería al %s por ciento: se apaga a las %s"
+
+msgid "Plug in to keep it on, or cancel."
+msgstr "Conecta el cargador para mantenerlo encendido, o cancela."
+
+msgid "The machine stays on"
+msgstr "El equipo sigue encendido"
+
+msgid "The machine could not shut down"
+msgstr "El equipo no pudo apagarse"
+
+msgid "low battery warning"
+msgstr "aviso de batería baja"
+
+msgid "shut down at low battery"
+msgstr "apagar con batería baja"
+
+msgid "low battery warning on"
+msgstr "aviso de batería baja activado"
+
+msgid "low battery warning off"
+msgstr "aviso de batería baja desactivado"
+
+msgid "shut down at low battery on"
+msgstr "apagar con batería baja activado"
+
+msgid "shut down at low battery off"
+msgstr "apagar con batería baja desactivado"
+
+msgid "it takes on or off"
+msgstr "admite on u off"
+msgid "%s did not answer in %s seconds; open the page again to try once more"
+msgstr "%s no respondió en %s segundos; abre la página otra vez para intentarlo de nuevo"
+
+msgid "spark-shell sbom: %s did not answer in %s seconds; try again"
+msgstr "spark-shell sbom: %s no respondió en %s segundos; inténtalo de nuevo"
+
+msgid "%s memory"
+msgstr "%s de memoria"
+
+msgid "%s GB memory, %s GB of it set aside for the GPU"
+msgstr "%s GB de memoria, %s GB reservados para la GPU"
+
+msgid "about %s GB memory, %s GB of it set aside for the GPU"
+msgstr "unos %s GB de memoria, %s GB reservados para la GPU"
+
+msgid "the login screen keeps its old look: run spark-shell on login at a terminal"
+msgstr "la pantalla de inicio de sesión conserva su aspecto anterior: ejecuta spark-shell on login en una terminal"
+
+msgid "this clone stays as it is"
+msgstr "este clon se queda como está"
+
+msgid "spark-shell: no signed release can be checked here (git, ssh-keygen and a clone are needed): %s"
+msgstr "spark-shell: aquí no se puede comprobar una versión firmada (hacen falta git, ssh-keygen y un clon): %s"
+
+msgid "spark-shell: the clone is shallow: %s"
+msgstr "spark-shell: el clon es superficial: %s"
+
+msgid "spark-shell: the clone has changes of its own: %s"
+msgstr "spark-shell: el clon tiene cambios propios: %s"
+
+msgid "spark-shell: the clone has commits of its own: %s"
+msgstr "spark-shell: el clon tiene commits propios: %s"
+
+msgid "spark-shell: could not fetch the releases from origin: %s"
+msgstr "spark-shell: no se pudieron traer las versiones de origin: %s"
+
+msgid "spark-shell: no release signed by a key in allowed-signers: %s"
+msgstr "spark-shell: ninguna versión firmada por una clave de allowed-signers: %s"
+
+msgid "spark-shell: at %s, signed by %s"
+msgstr "spark-shell: en %s, firmada por %s"
+
+msgid "spark-shell: %s is signed, but its release is not published yet: %s"
+msgstr "spark-shell: %s está firmada, pero su versión aún no está publicada: %s"
+
+msgid "spark-shell: could not move the clone to %s: %s"
+msgstr "spark-shell: no se pudo mover el clon a %s: %s"
+
+msgid "spark-shell: moved to %s, signed by %s"
+msgstr "spark-shell: movido a %s, firmada por %s"
+
+msgid "it needs the desktop (2)"
+msgstr "necesita el escritorio (2)"
+
+msgid "cannot be had yet"
+msgstr "aún no está disponible"
+
+msgid "no speech build for this machine yet"
+msgstr "aún no hay una compilación de voz para esta máquina"
+
+msgid "spark-shell on sets up these parts of this machine:"
+msgstr "spark-shell on configura estas partes de esta máquina:"
+
+msgid "your shell files, the prompt, tmux and micro; Terminal.app's colors and font; Monaspace, %s"
+msgstr "tus archivos del shell, el prompt, tmux y micro; los colores y la fuente de Terminal.app; Monaspace, %s"
+
+msgid "your shell files, the prompt, tmux and micro in your colors; the console colors; Monaspace, %s"
+msgstr "tus archivos del shell, el prompt, tmux y micro en tus colores; los colores de la consola; Monaspace, %s"
+
+msgid "spark-shell's own programs, about %s"
+msgstr "los programas propios de spark-shell, unos %s"
+
+msgid "the search model, %s"
+msgstr "el modelo de búsqueda, %s"
+
+msgid "sway and %s; logging in on tty1 starts it"
+msgstr "sway y %s; iniciar sesión en tty1 lo arranca"
+
+msgid "on tty1 from the next boot (sudo)"
+msgstr "en tty1 desde el próximo arranque (sudo)"
+
+msgid "quiet boot"
+msgstr "arranque silencioso"
+
+msgid "no boot menu, no kernel or login messages, from the next boot (sudo)"
+msgstr "sin menú de arranque ni mensajes del kernel o del inicio de sesión, desde el próximo arranque (sudo)"
+
+msgid "dictation; the speech models, %s"
+msgstr "dictado; los modelos de voz, %s"
+
+msgid "local AI"
+msgstr "la IA local"
+
+msgid "the AI's voice"
+msgstr "la voz de la IA"
+
+msgid "browser"
+msgstr "navegador"
+
+msgid "mail"
+msgstr "correo"
+
+msgid "in all"
+msgstr "en total"
+
+msgid "about %s to fetch, the packages aside"
+msgstr "unos %s por descargar, sin contar los paquetes"
+
+msgid "one password (sudo)"
+msgstr "una contraseña (sudo)"
+
+msgid "password"
+msgstr "contraseña"
+
+msgid "way back"
+msgstr "vuelta atrás"
+
+msgid "spark-shell off puts back what this run sets up; packages stay"
+msgstr "spark-shell off deshace lo que configure esta ejecución; los paquetes se quedan"
+
+msgid "missing packages require a full system upgrade; pacman asks first"
+msgstr "los paquetes que faltan requieren una actualización completa del sistema; pacman pregunta antes"
+
+msgid "upgrade"
+msgstr "actualización"
+
+msgid "A number and Enter changes its row; Enter alone goes on: "
+msgstr "Un número y Enter cambia su fila; Enter solo sigue: "
+
+msgid "the terminal is always set up"
+msgstr "el terminal siempre se configura"
+
+msgid "%s cannot be changed here: %s"
+msgstr "%s no se puede cambiar aquí: %s"
+
+msgid "%s is not a row: type a number from 1 to 9, or Enter alone"
+msgstr "%s no es una fila: escribe un número del 1 al 9, o solo Enter"
+
+msgid "the packages"
+msgstr "los paquetes"
+
+msgid "the terminal"
+msgstr "el terminal"
+
+msgid "the console"
+msgstr "la consola"
+
+msgid "the desktop's programs"
+msgstr "los programas del escritorio"
+
+msgid "the steps that need sudo, the login screen and quiet boot last"
+msgstr "los pasos que necesitan sudo, al final la pantalla de inicio y el arranque silencioso"
+
+msgid "the large downloads: the search model and voice"
+msgstr "las descargas grandes: el modelo de búsqueda y la voz"
+
+msgid "step %s of %s: %s"
+msgstr "paso %s de %s: %s"
+
+msgid "the desktop"
+msgstr "el escritorio"
+
+msgid "the login screen"
+msgstr "la pantalla de inicio"
+
+msgid "and"
+msgstr "y"
+
+msgid "Set up: %s."
+msgstr "Configurado: %s."
+
+msgid "Restart to reach the login screen."
+msgstr "Reinicia para llegar a la pantalla de inicio."
+
+msgid "restart now? [Y/n] "
+msgstr "¿reiniciar ahora? [S/n] "
+
+msgid "Log out and log in on the first console (tty1) to start the desktop."
+msgstr "Cierra la sesión e inicia sesión en la primera consola (tty1) para arrancar el escritorio."
+
+msgid "spark-shell: origin offers %s, older than %s, which this clone holds: %s"
+msgstr "spark-shell: origin ofrece %s, anterior a %s, que este clon ya tiene: %s"

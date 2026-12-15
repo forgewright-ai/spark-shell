@@ -67,7 +67,7 @@ notify_check() {   # the notify row of check, on a desktop machine
     elif ! command -v notify-send >/dev/null 2>&1; then chk notify warn "notify-send is not installed, so a reminder or a drive plugged in says nothing" "spark-shell on desktop"
     elif [ -z "${WAYLAND_DISPLAY:-}" ]; then chk notify ok "the notifications show on the desktop"
     elif ! notify_bus; then chk notify warn "$(notify_why)" "log out and in again"
-    elif ! python3 -c 'import dbus, dbus.service, gi' 2>/dev/null; then chk notify warn "python3 has no dbus or gobject module, so no notification shows" "spark-shell on desktop"
+    elif ! python3 -I -c 'import dbus, dbus.service, gi' 2>/dev/null; then chk notify warn "python3 has no dbus or gobject module, so no notification shows" "spark-shell on desktop"
     elif [ -n "$(notify_other)" ]; then chk notify warn "$(notify_why)" "end it, and spark-shell's own show at the next one"
     else _nw=''; ! notify_dnd || _nw=', do not disturb on'
         if notify_pid >/dev/null && ! notify_draws; then _nw="$_nw, in home's list alone: no spark-bar draws them here"; fi
@@ -80,6 +80,7 @@ storage_check() {   # the storage row of check
 }
 power_check() {   # the power row of check
     if [ -z "$(power_tool)" ]; then chk power warn "$(power_why)" "spark-shell on desktop"
+    elif power_sleep_here && [ -e "$STATE_DIR/power.sleep" ] && ! power_sleep_written; then chk power warn "the hooks that lock around a suspend are not as spark-shell writes them" "spark-shell on desktop"
     elif power_sleeps; then chk power ok "lock, log out, suspend, restart and shut down from the dialog"
     else chk power ok "lock, log out, restart and shut down from the dialog (this machine cannot suspend)"; fi
 }
@@ -423,11 +424,16 @@ login_keyring_off() {   # by the record: the marked lines out of greetd's PAM fi
     if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then root_do rm -f "$ROOT/$LOGIN_ETC/keyring.pam"; ok login "greetd's PAM file is as it was"
     else row todo login "greetd's PAM file keeps spark-shell's keyring lines -- spark-shell off login again"; fi
 }
-login_follow() {   # theme and wallpaper: the login screen takes the new look too, when it is on
+login_kept() { tl 'the login screen keeps its old look: run spark-shell on login at a terminal'; }   # what a look change says when the login screen could not follow
+login_kept_of() { printf '%s\n' "$1" | grep -Fx "$(login_kept)" || :; }   # login_kept_of LINES -> that line, where a run's lines hold it
+login_follow() {   # a change of look: the login screen takes it too, when it is on; where it could not (no root to write with), one line says so
     login_wanted || return 0
     theme_load; EXPR=$(render_expr)
     login_screen_apply
+    [ "$MODE" = apply ] && dialog_ok && [ -n "$(login_files_differ)" ] || return 0
+    echo "$(login_kept)"
 }
+login_follow_said() { login_kept_of "$(login_follow 2>/dev/null)"; }   # the follow for a step with one receipt of its own: quiet but for that line
 login_screen_off() {   # by the records alone: the boot back to getty, the screen's files gone once greetd stopped
     [ "$OS" != Darwin ] && login_screen_traces || return 0
     row_part=login
@@ -475,6 +481,7 @@ render_all() {
     for rel in $RENDERED; do
         render_one "$REPO/template/$rel" "$HOME/$rel"
     done
+    micro_settings_on
     prompt_render
     if desktop_wanted; then desktop_apply; fi
 }

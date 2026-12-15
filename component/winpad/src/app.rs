@@ -316,6 +316,8 @@ pub struct App {
     /// The seat's touch, bound by the pad itself (#a4-touch), and the one finger it follows, with its screen.
     touch: Option<wayland_client::protocol::wl_touch::WlTouch>,
     finger: crate::touch::Finger,
+    /// The screen whose glyph surface the finger went down on, while it is down there: a title's marks, not the pad.
+    finger_deco: Option<usize>,
     finger_out: Option<usize>,
     /// The apps the catalog knows (#a4-pad-arrange): a pin none of them answers to is left out; None until it is read.
     known: Option<Vec<String>>,
@@ -436,6 +438,7 @@ impl App {
             pointer: None,
             touch: None,
             finger: crate::touch::Finger::default(),
+            finger_deco: None,
             finger_out: None,
             known: None,
             keyboard: None,
@@ -2505,7 +2508,10 @@ impl SeatHandler for App {
                 self.touch = None;
                 // a finger held is let go; with none down, a mouse's press and drag stay as they are
                 if let Some(act) = self.finger.cancel() {
-                    self.touch_act(act);
+                    match self.finger_deco.take() {
+                        Some(di) => self.deco_finger(di, act),
+                        None => self.touch_act(act),
+                    }
                 }
             }
             Capability::Keyboard => self.drop_keyboard(&seat),
@@ -2583,6 +2589,14 @@ impl TouchHandler for App {
         id: i32,
         p: (f64, f64),
     ) {
+        if let Some(di) = self.deco_of(&surface) {
+            // a title's marks: the finger follows the glyph surface it went down on (app/buttons.rs)
+            if let Some(act) = self.finger.down(id, p, self.press.is_some() && self.finger_out.is_none()) {
+                self.finger_deco = Some(di);
+                self.deco_finger(di, act);
+            }
+            return;
+        }
         let Some(oi) = self.out_of(&surface) else { return };
         if let Some(act) = self.finger.down(id, p, self.press.is_some() && self.finger_out.is_none()) {
             self.finger_out = Some(oi);
@@ -2591,19 +2605,28 @@ impl TouchHandler for App {
     }
     fn up(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, _: u32, _: u32, id: i32) {
         if let Some(act) = self.finger.up(id) {
-            self.touch_act(act);
+            match self.finger_deco.take() {
+                Some(di) => self.deco_finger(di, act),
+                None => self.touch_act(act),
+            }
         }
     }
     fn motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, _: u32, id: i32, p: (f64, f64)) {
         if let Some(act) = self.finger.motion(id, p) {
-            self.touch_act(act);
+            match self.finger_deco {
+                Some(di) => self.deco_finger(di, act),
+                None => self.touch_act(act),
+            }
         }
     }
     fn shape(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, _: i32, _: f64, _: f64) {}
     fn orientation(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, _: i32, _: f64) {}
     fn cancel(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch) {
         if let Some(act) = self.finger.cancel() {
-            self.touch_act(act);
+            match self.finger_deco.take() {
+                Some(di) => self.deco_finger(di, act),
+                None => self.touch_act(act),
+            }
         }
     }
 }

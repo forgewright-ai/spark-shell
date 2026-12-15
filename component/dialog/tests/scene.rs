@@ -500,11 +500,14 @@ fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
     assert_eq!(a.list_room(), g.rows);
     // where you are: home is a target, the place is where you are
     assert_eq!(word(&s, "home").2, Size::Small);
-    assert_eq!(s.hit(30.0, 78.0), Some(&Target::Home));
+    // the way back first (#a5-touch-home): its tap is Esc, and home after it is a target
+    assert_eq!(s.hit(30.0, 78.0), Some(&Target::Key(HintKey::Escape)));
+    let home = word(&s, "home");
+    assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Home));
     assert_eq!(
         words(&s).iter().filter(|w| w.0 == "talk").map(|w| w.1).min_by(f64::total_cmp),
-        Some(24.0 + 7.0 * M.sw),
-        "after home and its bar"
+        Some(word(&s, "home").0 + 7.0 * M.sw),
+        "after home and its bar, the way back before them (#a5-touch-home)"
     );
 }
 
@@ -514,7 +517,8 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     assert_eq!(kind(&a), Kind::Apps);
     let s = scene(&mut a, 600.0, 800.0);
     // N1: where you are heads the list, the count at its end
-    assert_eq!(word(&s, "home").0, 24.0);
+    assert_eq!(word(&s, "\u{2190}").0, 24.0, "the way back first (#a5-touch-home)");
+    assert!(word(&s, "home").0 > 24.0);
     let (x, _, size, _) = word(&s, "10 apps");
     assert_eq!((x + 7.0 * M.sw, size), (576.0, Size::Small));
     assert!(fills(&s, LIT).contains(&(24.0, 96.0, 552.0, 1.0)), "the rule under it");
@@ -547,6 +551,7 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     assert_eq!(
         keys,
         [
+            &Target::Key(HintKey::Escape),
             &Target::Key(HintKey::Escape),
             &Target::Key(HintKey::Actions),
             &Target::Key(HintKey::Place(spark_dialog::display::screens::Side::Above)),
@@ -812,7 +817,7 @@ fn settings_are_rows_of_one_line_under_their_groups() {
     let s = scene(&mut a, 600.0, 800.0);
     assert!(s.grid.is_none(), "settings are drawn in pixels");
     let heads: Vec<_> = words(&s).into_iter().filter(|w| w.3 == Size::Small && w.4).map(|w| w.0).collect();
-    assert_eq!(heads, ["appearance", "sound", "network", "notifications", "power", "spark"]);
+    assert_eq!(heads, ["appearance", "sound", "network", "notifications", "power", "general"]);
     assert_eq!(heading(&s, "appearance"), (48.0, 97.0 + 24.0 - M.sup), "appearance first (v0.166)");
     // v0.169: the first setting under its group, one line as home's: its name, then what it is set to in a column
     let name = words(&s).into_iter().find(|w| w.0 == "theme" && w.3 == Size::Main).expect("the theme setting");
@@ -1347,8 +1352,13 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     let keys: Vec<&Target> = s.hits.iter().map(|h| &h.target).filter(|t| matches!(t, Target::Key(_))).collect();
     assert_eq!(
         keys,
-        [&Target::Key(HintKey::Escape), &Target::Key(HintKey::Enter), &Target::Key(HintKey::Tab)],
-        "back to list, open, list"
+        [
+            &Target::Key(HintKey::Escape),
+            &Target::Key(HintKey::Escape),
+            &Target::Key(HintKey::Enter),
+            &Target::Key(HintKey::Tab)
+        ],
+        "the path line's way back (#a5-touch-home), back to list, open, list"
     );
     // a list come back to with its row lit and no key lit it rests, as a place opens (v0.190): the line holds the
     // keys, so the row wears no line; Down hands them to the list, and then it does
@@ -1643,17 +1653,37 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     assert!(!words(&s).iter().any(|w| w.0.starts_with("this folder")));
     assert_eq!(word(&s, "4 items \u{b7} 12 KB"), (576.0 - 15.0 * M.sw, 82.0 - M.sup, Size::Small, false));
     // where you are: home, the place, each folder from your home down; all but the last go there
-    assert_eq!(s.hit(30.0, 78.0), Some(&Target::Home));
-    assert_eq!(s.hit(80.0, 78.0), Some(&Target::Crumb(folder_uri("/data/me"))), "files: your home");
-    assert_eq!(s.hit(150.0, 78.0), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
-    assert_eq!(s.hit(230.0, 78.0), None, "research is where you are");
-    // K1: back, view and actions; open once a row is lit
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::View, HintKey::Actions]);
+    // home is a target after the way back, whose box comes first (#a5-touch-home): clicked on its own word
+    let home = word(&s, "home");
+    assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Home));
+    // each level clicked on its own word: the way back before them moves them, by the face's own widths
+    let crumbs: Vec<(String, f64)> = words(&s)
+        .into_iter()
+        .filter(|w| w.3 == Size::Small && w.2 == home.1 && w.0 != " / " && !w.0.contains("items"))
+        .map(|w| (w.0, w.1))
+        .collect();
+    let at = |k: usize| s.hit(crumbs[k].1 + 3.0, 78.0);
+    assert_eq!(crumbs.len(), 4, "home, your home, documents, research: {crumbs:?}");
+    assert_eq!(at(1), Some(&Target::Crumb(folder_uri("/data/me"))), "files: your home");
+    assert_eq!(at(2), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
+    assert_eq!(at(3), None, "research is where you are");
+    // K1: the path line's way back (#a5-touch-home), then back, view and actions; open once a row is lit
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Escape, HintKey::View, HintKey::Actions]);
     assert_eq!(s.hit(300.0, 141.0 + 10.0), Some(&Target::Pick(1)));
     a.down();
     a.down();
     let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions]);
+    assert_eq!(
+        keys(&s),
+        [
+            HintKey::Escape,
+            HintKey::Escape,
+            HintKey::Enter,
+            HintKey::Select,
+            HintKey::View,
+            HintKey::Actions
+        ]
+    );
     // the lit row's bar from the window's edge to its other edge, its name bold with the line under it
     assert!(fills(&s, LIT).contains(&(0.0, 141.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
     assert!(word(&s, "figures").3, "the lit name is bold");
@@ -1886,7 +1916,15 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
     // the keys say Tab is the other pane
     assert_eq!(
         keys(&s),
-        [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions, HintKey::Tab]
+        [
+            HintKey::Escape,
+            HintKey::Escape,
+            HintKey::Enter,
+            HintKey::Select,
+            HintKey::View,
+            HintKey::Actions,
+            HintKey::Tab
+        ]
     );
     a.tab(false);
     assert_eq!(a.files.other_side, Side::Left, "Tab: the right pane holds the keys");
@@ -1959,7 +1997,12 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     // a click on a row of the details is that row; on a row of the list, the list's, which takes the keys
     assert_eq!(s.hit(400.0, y + 8.0), Some(&Target::Pick(0)));
     assert_eq!(s.hit(100.0, 141.0 + 10.0), Some(&Target::ListRow(1)));
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Tab], "back to list, open, list");
+    // the path line's way back, then the chips' (#a5-touch-home)
+    assert_eq!(
+        keys(&s),
+        [HintKey::Escape, HintKey::Escape, HintKey::Enter, HintKey::Tab],
+        "back, back to list, open, list"
+    );
     // where you are is the folder still, with what it holds
     word(&s, "4 items \u{b7} 12 KB");
     assert_eq!(s.hit(150.0, 78.0), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
@@ -1998,8 +2041,8 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     );
     assert_eq!(
         keys(&s),
-        [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Tab],
-        "close details, open, select, view, details"
+        [HintKey::Escape, HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Tab],
+        "the way back (#a5-touch-home), close details, open, select, view, details"
     );
     a.down();
     a.files_follow();
@@ -2057,7 +2100,7 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
         "the file's name over its page"
     );
     assert!(!words(&s).iter().any(|w| w.0 == "diagram.png"), "the list gave way");
-    assert_eq!(keys(&s), [HintKey::Escape], "back");
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Escape], "the way back (#a5-touch-home), back");
 }
 
 #[test]
@@ -3067,4 +3110,40 @@ fn over_the_key_bar_in_a_short_window_a_press_is_the_keypads() {
             at
         );
     }
+}
+
+#[test]
+fn homes_mark_is_a_target_of_a_fingertip_that_goes_home_and_on_home_clears_the_search() {
+    // the owner, 2026-12-13: the three bars beside the search field go to home's first page from any page; there they
+    // clear the search and put the list at its top. The mark keeps its drawing and its place; the target is at least
+    // 36 px each way (the way back's), short of the text the line holds
+    let mut a = home();
+    let s = scene(&mut a, 600.0, 800.0);
+    let marks = drawn(&s, "menu");
+    assert_eq!(marks.len(), 1, "one mark: {marks:?}");
+    let (x, y, side, _) = marks[0];
+    let (cx, cy) = (x + side / 2.0, y + side / 2.0);
+    assert_eq!(s.hit(cx, cy), Some(&Target::Mark), "the mark itself");
+    let across = (0..120).filter(|i| s.hit(*i as f64, cy) == Some(&Target::Mark)).count();
+    let down = (0..200).filter(|i| s.hit(cx, *i as f64) == Some(&Target::Mark)).count();
+    assert!(across >= 36 && down >= 36, "36 px each way at least: {across} by {down}");
+    assert_eq!(s.hit(48.0 + 2.0, cy), Some(&Target::Prompt), "the line's text is still the line's");
+    // on home's first page: the search cleared, the list at its top
+    a.input = "no".into();
+    a.cursor = 2;
+    a.in_list = true;
+    a.sel = 2;
+    a.mark_home();
+    assert_eq!((a.input.as_str(), a.in_list, a.sel, a.view == View::Home), ("", false, 0, true));
+    // from a page below home: home's first page, as the location line's home goes
+    let mut b = apps();
+    assert!(b.view != View::Home);
+    b.mark_home();
+    assert!(b.view == View::Home, "from Apps: home");
+    let s = scene(&mut b, 600.0, 800.0);
+    assert_eq!(
+        drawn(&s, "menu").iter().map(|m| (m.0, m.1)).collect::<Vec<_>>(),
+        vec![(x, y)],
+        "the mark in its place, unchanged"
+    );
 }

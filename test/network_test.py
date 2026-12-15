@@ -945,6 +945,8 @@ else: sys.exit(1)
             # The separate namespace proof exercises the real GIO/D-Bus read.
             programs["python3"] = "#!" + sys.executable + "\n" + '''import importlib.util,ipaddress,json,os,sys
 from pathlib import Path
+flags=[]
+while len(sys.argv)>1 and sys.argv[1] in ('-I','-B'): flags.append(sys.argv.pop(1))   # the shell starts its Python isolated: the script is the first word after the flags
 if len(sys.argv)>1 and sys.argv[1].endswith('/lib/network.py'):
  spec=importlib.util.spec_from_file_location('fixture_network',sys.argv[1]); module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
  module.lease_dns=lambda *_: None
@@ -954,7 +956,7 @@ if len(sys.argv)>1 and sys.argv[1].endswith('/lib/network.py'):
  module.reapply=lambda device,*_: module.native('device','reapply',device)
  module.identity=lambda *_: dict(bus='a'*32,owner=':1.7',interface='eth0',device='/device/1',active='/active/1',connection='/profile/1',uuid='00000000-1111-2222-3333-444444444444')
  sys.argv=sys.argv[1:]; sys.exit(module.main())
-os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
+os.execv(sys.executable,[sys.executable,*flags,*sys.argv[1:]])
 '''
             for name, content in programs.items():
                 path = bin_dir / name
@@ -1039,6 +1041,7 @@ ip() {   # the kernel's answers, as files; with a file named late, the routes a 
 # the page's own resolver, never the machine's (CI's runner has one, and an eth0): with no file it answers nothing
 resolvectl() { [ "$1 $2" = "dns eth0" ] && [ -e "$PAGE/resolved" ] && cat "$PAGE/resolved"; }
 python3() {   # lib/network.py's answer for one family: its JSON on stdout, a refusal's words on stderr
+    [ "$1" != -I ] || shift   # the page starts it isolated: the script comes after the flag
     _answer=$PAGE/$4.json
     [ -e "$_answer" ] || { echo '{"status": "absent"}'; echo 'no native network profile takes these settings' >&2; return 1; }
     cat "$_answer"; [ ! -e "$PAGE/$4.refused" ] || { cat "$PAGE/$4.refused" >&2; return 1; }

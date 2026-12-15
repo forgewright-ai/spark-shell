@@ -288,7 +288,9 @@ impl App {
                 }
                 let (ink, bold) = match cap.look {
                     Look::Char => (k.fg, false),
-                    Look::Word => (k.muted, false),
+                    // a word on a key (esc, tab, space) in the text's own ink, as a letter: muted it could not be read
+                    // on the key's fill under a dark theme (purple's line 93); the small second legends keep the muted
+                    Look::Word => (k.fg, false),
                     Look::Action | Look::On => (k.accent, true),
                 };
                 c.glyph(cap.x, cap.y, cap.w, cap.h, cap.label, ink, bold, false, 0.0);
@@ -618,6 +620,14 @@ pub fn run(pidfile: &str) -> Result<(), String> {
     let handle = event_loop.handle();
     let mut app = App::new(&globals, &queue.handle(), lib)?;
     queue.roundtrip(&mut app).map_err(|e| format!("the compositor: {e}"))?;
+    // a seat there at the start is bound and never announced (sctk calls new_seat for later ones), and a seat that
+    // says no capability gives no new_capability: sway 1.9 with a virtual keyboard alone, Ubuntu 24.04's (red on #236).
+    // A virtual keyboard needs no capability: it goes on the first seat there is
+    if app.keys.is_none() {
+        if let Some(seat) = app.seats.seats().next() {
+            app.keys_on(&seat);
+        }
+    }
     if app.keys.is_none() {
         app.free();
         return Err("the compositor has no seat to type on".into());
@@ -632,6 +642,10 @@ pub fn run(pidfile: &str) -> Result<(), String> {
         .map_err(|e| format!("event loop: {}", e.error))?;
     // the app it types into, as sway says the focus moves; none where no sway answers
     follow(&handle, &mut app.board, FOLLOW_AGAIN);
+    // docked at once: the loop turns only after an event, and none may come until something moves (a Super+k that
+    // showed nothing, #a5-touch-home)
+    app.turn();
+    let _ = conn.flush();
     let ran = event_loop.run(None, &mut app, |app| {
         app.turn();
         if app.stop {

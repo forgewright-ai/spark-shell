@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the power
-# sets: APP_GROUPS POWER_SUDOERS
+# sets: APP_GROUPS POWER_SLEEP_HOOKS POWER_SUDOERS POWER_WAKE_TRIES
 # reads: BAR_PROC BAR_SYS LAYOUTS_DIR LAYOUT_LAST LAYOUT_WAIT LOCK_PAM MODE NL OS PANEL_APP PANEL_CACHE PANEL_CROSS PANEL_SEP PANEL_TICK REPO ROOT STATE_DIR TAB TERM_CLIENT TERM_NAME THEME_KEYS TMP WALL_NAMES WM_NAME
 POWER_SUDOERS=etc/sudoers.d/spark-shell-power
 about_site() {
@@ -45,16 +45,55 @@ power_keys() {   # -> what the power button and lid do
         ! ls "$BAR_PROC"/acpi/button/lid/*/state >/dev/null 2>&1 || echo "closing the lid $(power_words "$(power_logind HandleLidSwitch suspend)")"
     elif pgrep -x acpid >/dev/null 2>&1; then echo "$(tl 'the power button and the lid: acpid decides (/etc/acpi/handler.sh)%s' "$([ ! -s "$STATE_DIR/power.sleep" ] || printf ', the desktop locked before a suspend')")"; fi
 }
-power_lock_first() {   # from outside (ssh, a sleep hook): through sway's socket
-    if [ -n "${WAYLAND_DISPLAY:-}" ]; then "$REPO/spark-shell" desktop lock >/dev/null 2>&1; return; fi
+# The lock around a sleep. Before it the desktop locks first; a lock that is not up then is owed: the machine sleeps
+# as asked, with its screens off, and on waking the lock comes first and the screens come on only once the compositor
+# says the session is locked, so nothing of the session is drawn in between. A lock that fails on waking too is
+# tried for ten seconds; then the screens come on and a notification that stays says the session is open
+POWER_WAKE_TRIES=10   # seconds the lock is tried for on waking
+power_lock_owed_file() { printf '%s/spark-shell-lock.owed' "${XDG_RUNTIME_DIR:-$STATE_DIR}"; }   # there while a sleep began with no lock up
+power_lock_log() { mkdir_private "$STATE_DIR"; printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" >> "$STATE_DIR/lock.log"; }   # power_lock_log WORDS -- a line of the lock's own log
+power_session() {   # the desktop's session, reached for what follows when this runs outside it (a sleep hook's su, ssh): its runtime folder, then the compositor's own way in. 1 for no desktop, 2 for one that cannot be reached
+    [ -z "${WAYLAND_DISPLAY:-}" ] || return 0
     # a sleep hook's su sets no runtime folder: logind's where it made one, else the one the desktop made itself
     if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
         if runtime_private "/run/user/$(id -u)"; then XDG_RUNTIME_DIR=/run/user/$(id -u); export XDG_RUNTIME_DIR; else runtime_dir; fi
     fi
-    _pp=$(wm_pid); [ -n "$_pp" ] || return 0   # no desktop: nothing to lock
-    _pk=$(wm_socket_of "$_pp"); [ -S "$_pk" ] || return 1
-    wm_exec_at "$_pk" "$REPO/spark-shell desktop lock" >/dev/null 2>&1 || return 1
+    wm_reach
+}
+power_lock_try() {   # the lock, from inside the session or through sway's socket from outside it; 0 once the session is locked
+    if [ -n "${WAYLAND_DISPLAY:-}" ]; then "$REPO/spark-shell" desktop lock >/dev/null 2>&1; return; fi
+    wm_exec "$REPO/spark-shell desktop lock" >/dev/null 2>&1 || return 1
     _pl=0; while [ "$_pl" -lt 28 ]; do wm_lock_up && return 0; sleep 0.25; _pl=$((_pl + 1)); done   # 7 seconds: a lock that ends over its pictures takes 3 of them
+    return 1
+}
+power_lock_before() {   # the lock before a sleep, from the session or from outside it; 0 once locked, and with no desktop, where there is nothing to lock
+    _pbs=0; power_session || _pbs=$?
+    [ "$_pbs" != 1 ] || return 0
+    [ "$_pbs" = 0 ] && power_lock_try
+}
+power_lock_first() {   # a sleep hook's: the machine sleeps whatever this says, so a lock that is not up is owed on waking
+    ! power_lock_before || return 0
+    power_lock_owed; return 1
+}
+power_lock_owed() {   # the machine is about to sleep with no lock up: recorded, said in the log, and the screens off so that waking shows nothing before the lock
+    power_session || return 0
+    : > "$(power_lock_owed_file)"
+    power_lock_log "the desktop was not locked when the machine went to sleep: it locks first on waking"
+    wm_output '*' power off >/dev/null 2>&1 || :
+}
+power_lock_wake() {   # on waking: with no lock up, the lock first, whatever the record says; the screens on only once it is up, or when its ten seconds are over
+    _pws=0; power_session || _pws=$?
+    [ "$_pws" = 0 ] || return 0
+    bat_look || :   # a countdown's deadline that passed while it slept shuts down now, not 15 seconds later
+    if [ -z "${WAYLAND_DISPLAY:-}" ]; then wm_exec "$REPO/spark-shell desktop power lock-wake" >/dev/null 2>&1 || :; return 0; fi   # from a hook: the session does it itself, where a notification can be sent
+    if wm_lock_up; then [ ! -e "$(power_lock_owed_file)" ] || { rm -f "$(power_lock_owed_file)"; wm_output '*' power on >/dev/null 2>&1 || :; }; return 0; fi
+    wm_output '*' power off >/dev/null 2>&1 || :
+    _pwe=$(( $(date +%s) + POWER_WAKE_TRIES )); _pwl=''
+    while [ -z "$_pwl" ] && [ "$(date +%s)" -lt "$_pwe" ]; do if power_lock_try || wm_lock_up; then _pwl=1; else sleep 1; fi; done
+    rm -f "$(power_lock_owed_file)"; wm_output '*' power on >/dev/null 2>&1 || :
+    if [ -n "$_pwl" ]; then power_lock_log "locked on waking"; return 0; fi
+    power_lock_log "the lock did not come up on waking: the session is open"
+    notify_send --critical x-spark-shell.lock "$(tl 'The screen did not lock')" "$(tl 'The machine woke with the session open. Super+Escape locks it.')"
     return 1
 }
 power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
@@ -62,10 +101,10 @@ power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
         lock) "$REPO/spark-shell" desktop lock || return 1; echo "locked" ;;
         suspend) power_sleeps || { echo "$(tl 'this machine cannot suspend')"; return 1; }
             _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
-            power_lock_first || { echo "$(tl 'the desktop could not be locked, so the machine did not suspend')"; return 1; }   # locked on waking, or no suspend
+            power_lock_before || { echo "$(tl 'the desktop could not be locked, so the machine did not suspend')"; return 1; }   # locked on waking, or no suspend
             echo "suspending"
             if [ "$_pt" = systemd ]; then systemctl suspend >/dev/null 2>&1; else sudo -n /usr/bin/zzz >/dev/null 2>&1; fi || { echo "$(tl 'the machine did not suspend')"; return 1; } ;;
-        logout) wm_up || { echo "log out is the desktop's: Super+Shift+e, or exit in its first window"; return 1; }
+        logout) wm_up || { echo "log out is the desktop's: Super+Shift+e"; return 1; }
             echo "$(tl 'logging out')"; wm_exit >/dev/null 2>&1 || { echo "$(tl '%s did not exit' "$WM_NAME")"; return 1; } ;;
         restart|shutdown) _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
             _pc=reboot; _pw=restarting; [ "$1" = restart ] || { _pc=poweroff; _pw="shutting down"; }
@@ -75,7 +114,7 @@ power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
         *) echo "$(tl '%s is not something power does' "$1")"; return 1 ;;
     esac
 }
-power_act() {   # power_act ACTION -> one line; lock once the dialog closes
+power_act() {   # power_act ACTION [ARG] -> one line; lock once the dialog closes
     case $1 in
         lock) wm_up || { power_now lock; return; }
             # the lock runs in the session, apart from this step: "locked" only once the compositor says it is, never at
@@ -87,6 +126,8 @@ power_act() {   # power_act ACTION -> one line; lock once the dialog closes
             echo "$(tl 'the lock did not come up')"; return 1 ;;
         suspend) power_now suspend > "$TMP/suspend.out" 2>&1 || { cat "$TMP/suspend.out"; return 1; }
             echo "$(tl 'back from suspend')" ;;
+        battery-warning) bat_switch warning "$2" ;;
+        battery-shutdown) bat_switch shutdown "$2" ;;
         *) power_now "$1" ;;
     esac
 }
@@ -103,35 +144,41 @@ power_apply() {   # on desktop's power row: the sudo rule
         ok power "you suspend, restart and shut down from the dialog (/$POWER_SUDOERS)"
     else row todo power "the sudoers file could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
 }
-power_sleep_file() { printf "etc/zzz.d/suspend/spark-shell-lock-%s" "$(id -un)"; }   # one a user: each locks its own desktop, and takes away its own
-power_sleep_rule() { render_sed "s|@USER@|$(esc "$(id -un)")|g${NL}s|@REPO@|$(esc "$REPO")|g" "$REPO/template/etc/zzz.d/suspend/spark-shell-lock"; }
-power_sleep_here() { [ "$(init_shape)" = runit ] && [ -x "$ROOT/usr/bin/zzz" ] && [ -d "$ROOT/etc/zzz.d/suspend" ]; }   # -> 0 where zzz runs a hook before a suspend (runit, no logind)
+POWER_SLEEP_HOOKS='suspend resume'   # zzz's two folders: the lock before a suspend, and first on waking when it was not up
+power_sleep_file() { printf "etc/zzz.d/%s/spark-shell-lock-%s" "$1" "$(id -un)"; }   # power_sleep_file suspend|resume -- one a user: each locks its own desktop, and takes away its own
+power_sleep_rule() { render_sed "s|@USER@|$(esc "$(id -un)")|g${NL}s|@REPO@|$(esc "$REPO")|g" "$REPO/template/etc/zzz.d/$1/spark-shell-lock"; }   # power_sleep_rule suspend|resume
+power_sleep_rules() { for _psh in $POWER_SLEEP_HOOKS; do power_sleep_rule "$_psh" > "$TMP/power.sleep.$_psh" || return 1; done; cat "$TMP/power.sleep.suspend" "$TMP/power.sleep.resume" | cksum; }   # the hooks rendered in TMP -> the sum the record holds
+power_sleep_here() { [ "$(init_shape)" = runit ] && [ -x "$ROOT/usr/bin/zzz" ] && [ -d "$ROOT/etc/zzz.d/suspend" ] && [ -d "$ROOT/etc/zzz.d/resume" ]; }   # -> 0 where zzz runs a hook before a suspend and after it (runit, no logind)
+power_sleep_written() {   # both hooks are in place as spark-shell writes them, by the record and by their own bytes
+    _psw=$(power_sleep_rules) && [ "$(cat "$STATE_DIR/power.sleep" 2>/dev/null)" = "$_psw" ] || return 1
+    for _psh in $POWER_SLEEP_HOOKS; do cmp -s "$TMP/power.sleep.$_psh" "$ROOT/$(power_sleep_file "$_psh")" || return 1; done
+}
 # under logind (systemd, elogind) the session is frozen before the sleep hooks run: the desktop's own watcher locks
 # first, on logind's word that the machine is about to sleep, holding a delay lock until it is locked
 power_sleep_watch() {
     [ -n "${WAYLAND_DISPLAY:-}" ] || return 0
     command -v python3 >/dev/null 2>&1 || return 0
     # the keys' own line: a config that will not load still locks, through the fallback
-    exec python3 -I "$REPO/lib/sleep_lock.py" sh -c "'$REPO/spark-shell' desktop lock || $(wm_lock_fallback)"
+    exec python3 -I "$REPO/lib/sleep_lock.py" "'$REPO/spark-shell' desktop lock || $(wm_lock_fallback)" "'$REPO/spark-shell' desktop power lock-owed" "'$REPO/spark-shell' desktop power lock-wake"
 }
 power_sleep_apply() {   # on desktop's lock row: with no logind a lid or a sleep key suspends through acpid, which tells no session: zzz's own hook locks the desktop first
     power_sleep_here || return 0
     case $(id -un) in *[!A-Za-z0-9._-]*) _pq=no ;; *) root_path_ok "$REPO" && _pq=yes || _pq=no ;; esac
     [ "$_pq" = yes ] || { skip lock "a name with a character a root file does not take: a lid suspends unlocked"; return 0; }
-    power_sleep_rule > "$TMP/power.sleep"; _pq=$(cksum < "$TMP/power.sleep")
-    if [ "$(cat "$STATE_DIR/power.sleep" 2>/dev/null)" = "$_pq" ]; then ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file))"; return 0; fi
-    need lock "lock the desktop before a lid or a sleep key suspends: /$(power_sleep_file) (sudo)" && seat_root on "the lock" || return 0
-    if root_try "$TMP/power.sleep" "$ROOT/$(power_sleep_file)" 0755; then
+    if power_sleep_written; then ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file suspend))"; return 0; fi
+    _pq=$(power_sleep_rules)
+    need lock "lock the desktop before a lid or a sleep key suspends, and first on waking when it could not: /$(power_sleep_file suspend) and /$(power_sleep_file resume) (sudo)" && seat_root on "the lock" || return 0
+    if root_try "$TMP/power.sleep.suspend" "$ROOT/$(power_sleep_file suspend)" 0755 && root_try "$TMP/power.sleep.resume" "$ROOT/$(power_sleep_file resume)" 0755; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_pq" > "$STATE_DIR/power.sleep"
-        ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file))"
+        ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file suspend))"
     else row todo lock "the sleep hook could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
 }
 power_sleep_off() {   # by the record only
     [ -e "$STATE_DIR/power.sleep" ] || return 0
     need lock "the hook that locks before a suspend removed, as spark-shell wrote it (sudo)" || return 0
     seat_root off "the lock" || return 0
-    if root_do rm -f "$ROOT/$(power_sleep_file)"; then rm -f "$STATE_DIR/power.sleep"; row ok lock "the hook that locks before a suspend is gone"
-    else row todo lock "/$(power_sleep_file) stays -- spark-shell off desktop again"; fi
+    if root_do rm -f "$ROOT/$(power_sleep_file suspend)" "$ROOT/$(power_sleep_file resume)"; then rm -f "$STATE_DIR/power.sleep"; row ok lock "the hook that locks before a suspend is gone"
+    else row todo lock "/$(power_sleep_file suspend) stays -- spark-shell off desktop again"; fi
 }
 # The lock's PAM service: spark-dialog lock checks the password through the system's own stack, the file
 # a family keeps it in (Debian, Ubuntu and openSUSE common-auth; Arch, Void and Fedora system-auth)
@@ -248,7 +295,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
         notifications) notify_act "$_a" "$_arg" ;;
         media) media_act "$_a" "$_arg" ;;
         storage) storage_act "$_a" "$_arg" ;;
-        power) power_act "$_a" ;;
+        power) power_act "$_a" "$_arg" ;;
         display) panel_act_display ;;
         clock) time_setting "$_a" "$_arg" ;;
         language) lang_setting "$_a" "$_arg" ;;
@@ -309,17 +356,17 @@ panel_act_sound() {   # the out and mic steps: the device, the level, mute and u
 panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, back, a picture, words, the settings, else a palette's name
     case $_a in
         text|font) text_step "$_arg" ;;   # font: synonym
-        wallpaper) _r=$(cmd_theme wallpaper "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")" ;;
+        wallpaper) _r=$(cmd_theme wallpaper "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")"; login_kept_of "$_r" ;;
         wallpaper-color) _h=$(wall_hex "$_arg") || { echo "a color is a name ($(printf '%s' "$WALL_NAMES" | sed 's/ /, /g')) or #rrggbb"; return 1; }
-            _r=$(cmd_theme wallpaper "$_h" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")" ;;
+            _r=$(cmd_theme wallpaper "$_h" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")"; login_kept_of "$_r" ;;
         wallpaper-picture) _pp=$(wall_picture_ok "$_arg") || { echo "$_pp"; return 1; }
-            _r=$(cmd_theme wallpaper "$_pp" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "${_pp##*/}")" ;;
+            _r=$(cmd_theme wallpaper "$_pp" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "${_pp##*/}")"; login_kept_of "$_r" ;;
         save) _r=$(cmd_theme save "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'saved %s %s spark-shell theme %s brings it back' "$(layout_name_of "$_arg")" "$PANEL_SEP" "$(layout_name_of "$_arg")")" ;;
         delete) _r=$(THEME_UNDO=1; cmd_theme delete "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         restore) _r=$(cmd_theme restore "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         color) _r=$(cmd_theme color "${_arg%% *}" "${_arg#* color=}" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         export) _r=$(cmd_theme export "$_arg" spark-theme 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
-        install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 -E '^(installed|saved) ' ;;   # a file saves, a gallery name installs
+        install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 -E '^(installed|saved) '; login_kept_of "$_r" ;;   # a file saves, a gallery name installs
         colors|clock|pair|portrait) _r=$(cmd_theme "$_a" "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         pointer) # shellcheck disable=SC2086   # a cursor theme's name, then its size: two words
             _r=$(cmd_theme pointer $_arg 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
@@ -343,8 +390,8 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         family) family_step "$_arg" ;;
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
-        theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")" ;;   # an older spelling
-        *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")" ;;   # a palette's name, said by its title
+        theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")"; login_kept_of "$_r" ;;   # an older spelling
+        *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")"; login_kept_of "$_r" ;;   # a palette's name, said by its title
     esac
 }
 panel_act_layout() {   # the layout steps: open, delete, restore, rename, back, new, save, add
@@ -627,8 +674,9 @@ panel_layout_save() {   # panel_layout_save NAME -> this workspace, as a layout
     [ -s "$TMP/open.apps" ] || { echo "$(tl 'nothing is open on this workspace')"; return 1; }
     _name=$(layout_name_of "$1"); [ -n "$_name" ] || { echo "$(tl 'a name for it, in letters')"; return 1; }
     [ ! -e "$LAYOUTS_DIR/$_name" ] || { echo "$(tl '%s is a layout already: rename it, or delete it first' "$_name")"; return 1; }   # never over a layout: no yes needed
-    mkdir -p "$LAYOUTS_DIR"
-    jq -R -s --arg w "$1" --arg why "$(tl 'saved %s' "$(lang_date '%e %b %Y' | sed 's/^ *//')")" --arg ar "$(win_now)" 'split("\n") | map(select(. != "")) | {words: $w, why: $why, main: {app: .[0]}, side: [.[1:][] | {app: .}]} + (if $ar == "split" then {} else {arrange: $ar} end)' "$TMP/open.apps" > "$LAYOUTS_DIR/$_name"
+    mkdir -p "$LAYOUTS_DIR" 2>/dev/null || { echo "$(tl 'could not save %s' "$_name")"; return 1; }
+    write_whole "$LAYOUTS_DIR/$_name" jq -R -s --arg w "$1" --arg why "$(tl 'saved %s' "$(lang_date '%e %b %Y' | sed 's/^ *//')")" --arg ar "$(win_now)" 'split("\n") | map(select(. != "")) | {words: $w, why: $why, main: {app: .[0]}, side: [.[1:][] | {app: .}]} + (if $ar == "split" then {} else {arrange: $ar} end)' "$TMP/open.apps" \
+        || { echo "$(tl 'could not save %s' "$_name")"; return 1; }   # no set -e here: the panel runs its acts under an if
     echo "saved $_name: $(paste -sd, "$TMP/open.apps" | sed 's/,/, /g')"
 }
 panel_undo() {   # retain uncompleted inverses; failure stops the recovery plan

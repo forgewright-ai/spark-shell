@@ -664,16 +664,51 @@ pub fn hit(l: &Layout, k: usize, m: &Metrics, x: f64, y: f64, dock: Option<Edge>
     (0..k).find(|&i| item_rect(l, i, m).has(x, y)).map_or(Hit::Nothing, Hit::Item)
 }
 
+/// The words the pad shows, in the person's language: spark-shell hands them over when it starts the pad
+/// (WINPAD_WORD_PAD, _WINDOW, _WINDOWS and _HOME, from its catalog, as the bar takes its own), English where none.
+/// The counts carry %s for the number.
+pub struct Words {
+    pub pad: String,
+    pub window: String,
+    pub windows: String,
+    pub home: String,
+}
+
+pub fn words() -> &'static Words {
+    static WORDS: std::sync::OnceLock<Words> = std::sync::OnceLock::new();
+    WORDS.get_or_init(|| {
+        let word = |key: &str, en: &str| {
+            std::env::var(key)
+                .ok()
+                .filter(|v| !v.trim().is_empty() && v.len() <= 80)
+                .unwrap_or_else(|| en.into())
+        };
+        let count = |key: &str, en: &str| Some(word(key, en)).filter(|v| v.matches("%s").count() == 1).unwrap_or_else(|| en.into());
+        Words {
+            pad: word("WINPAD_WORD_PAD", "pad"),
+            window: count("WINPAD_WORD_WINDOW", "%s window"),
+            windows: count("WINPAD_WORD_WINDOWS", "%s windows"),
+            home: word("WINPAD_WORD_HOME", "home"),
+        }
+    })
+}
+
+/// How many windows, in the person's words: "1 window", "3 windows".
+pub fn count_words(n: usize) -> String {
+    let w = words();
+    (if n == 1 { &w.window } else { &w.windows }).replacen("%s", &n.to_string(), 1)
+}
+
 /// The band's words: pad and how many windows wait, or the lit window's words (`item_line`); pad alone
 /// when there is no room.
 pub fn band_words(w: i32, n: usize, lit: Option<&str>, m: &Metrics) -> String {
+    let pad = &words().pad;
     if !band_says(w, m) {
-        return "pad".into();
+        return pad.clone();
     }
     match lit {
-        Some(t) => format!("pad \u{b7} {t}"),
-        None if n == 1 => "pad \u{b7} 1 window".into(),
-        None => format!("pad \u{b7} {n} windows"),
+        Some(t) => format!("{pad} \u{b7} {t}"),
+        None => format!("{pad} \u{b7} {}", count_words(n)),
     }
 }
 
@@ -689,12 +724,13 @@ pub fn labeled(l: &Layout, m: &Metrics) -> bool {
 
 /// An app's name as spark-shell's win_label makes it, as the dialog names a window: the last dot-separated word
 /// of its app id or X11 class, lowercase (org.mozilla.firefox is firefox); footclient is foot, and the dialog,
-/// spark-dialog, is spark.
+/// spark-dialog, is home: its title says home and Super+Space opens it (the owner's rule of 2026-12-13, one name
+/// for one thing).
 pub fn app_name(app: &str) -> String {
     let name = app.trim().rsplit('.').next().unwrap_or_default().to_lowercase();
     match name.as_str() {
         "footclient" => "foot".into(),
-        DIALOG => "spark".into(),
+        DIALOG => words().home.clone(),
         _ => name,
     }
 }
@@ -758,7 +794,7 @@ pub fn item_words(app: &str, title: &str) -> (String, Option<String>) {
 /// A group's words: its app's name, then how many windows it holds.
 pub fn group_words(app: &str, n: usize) -> (String, Option<String>) {
     let name = app_name(app);
-    let count = format!("{n} windows");
+    let count = count_words(n);
     if name.is_empty() {
         (count, None)
     } else {
@@ -1789,9 +1825,10 @@ mod tests {
         assert_eq!(item_line("pavucontrol", "  Pavucontrol "), "pavucontrol");
         assert_eq!(item_words("org.gnome.Nautilus", ""), ("nautilus".into(), None));
         // the dialog is spark, then its window's title
-        assert_eq!(item_words("spark-dialog", "Home"), ("spark".into(), Some("home".into())));
-        assert_eq!(item_line("spark-dialog", "spark"), "spark");
-        assert_eq!(group_words("spark-dialog", 2), ("spark".into(), Some("2 windows".into())));
+        // home's own window is home on the pad, as its title and Super+Space say (the owner, 2026-12-13)
+        assert_eq!(item_words("spark-dialog", "Home"), ("home".into(), None));
+        assert_eq!(item_line("spark-dialog", "home"), "home");
+        assert_eq!(group_words("spark-dialog", 2), ("home".into(), Some("2 windows".into())));
         // a long title whole and lowercase: the painter cuts it to the slot with an ellipsis
         let long = "PyRadio - Title: A Song With A Title Far Longer Than Any Slot Holds";
         assert_eq!(

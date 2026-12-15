@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- notes
-# sets: NOTES_DIR
+# sets: EDITORS_PLAIN NOTES_DIR
 # reads: CONFIG_DIR PANEL_SEP TAB THEME_ENV TMP
 NOTES_DIR=$HOME/notes
 when_said() { lang_date "$2" -d "@$1" 2>/dev/null || lang_date "$2" -r "$1" 2>/dev/null; }   # when_said EPOCH FORMAT -> the date in the person's words (lang_date)
@@ -148,12 +148,16 @@ editor_entry() {   # -> PROGRAM<tab>EXEC<tab>yes|no (runs in a terminal) for the
     fi
     [ -n "$_EDITOR_ENTRY" ] && printf '%s\n' "$_EDITOR_ENTRY"
 }
-editor_pick() {   # -> EDITOR when its program is here, else the text/plain entry's Exec, else vi; false with none
-    if [ -n "${EDITOR:-}" ] && command -v "${EDITOR%% *}" >/dev/null 2>&1; then printf '%s\n' "$EDITOR"
-    elif _ep=$(editor_entry); then printf '%s\n' "$_ep" | cut -f2
-    elif command -v vi >/dev/null 2>&1; then echo vi
-    else return 1; fi
+# the terminal editors a note falls back to, in order: micro is the one the families install (PKG_CLI, the brewfile), the
+# editor spark makes smart; a default apps choice changes this one line
+EDITORS_PLAIN='micro nano vi'
+editor_pick() {   # -> EDITOR when its program is here, else the text/plain entry's Exec, else the first of EDITORS_PLAIN here; false with none
+    if [ -n "${EDITOR:-}" ] && command -v "${EDITOR%% *}" >/dev/null 2>&1; then printf '%s\n' "$EDITOR"; return 0; fi
+    if _ep=$(editor_entry); then printf '%s\n' "$_ep" | cut -f2; return 0; fi
+    for _epn in $EDITORS_PLAIN; do command -v "$_epn" >/dev/null 2>&1 && { echo "$_epn"; return 0; }; done
+    return 1
 }
+editor_none_said() { tl 'no editor here: spark-shell on installs micro, or set EDITOR in ~/.config/spark-shell/rc'; }
 editor_windowed() {   # -> 0 when the editor is a windowed application: no terminal wraps it
     [ -z "${EDITOR:-}" ] || ! command -v "${EDITOR%% *}" >/dev/null 2>&1 || return 1
     [ "$(editor_entry | cut -f3)" = no ]
@@ -166,13 +170,14 @@ note_slug() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '-' | sed 's/^
 note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the editor
     wm_up || { echo "$(tl "a note opens in the desktop's terminal: %s is the file" "${1#"$HOME"/}")"; return 1; }
     case $1 in *[,\;\'\"]*) echo "$(tl "the file's name holds a comma, a quote or a semicolon, which sway would split: %s" "${1##*/}")"; return 1 ;; esac
-    _ed=$(editor_exec "$1") || { echo "no editor here: set EDITOR in ~/.config/spark-shell/rc"; return 1; }
+    _ed=$(editor_exec "$1") || { editor_none_said; echo; return 1; }
     wm_exec "$_ed" >/dev/null 2>&1 || { echo "$(tl 'could not open %s' "$2")"; return 1; }
     : > "$TMP/opened"; echo "opened $2"
 }
 notes_act() {   # notes_act new|open|add|find [ARG]
     case $1 in
-        new) _f=$(note_create '' "$(date +%Y-%m-%d-%H%M%S)") || return 1
+        new) wm_up && ! editor_pick >/dev/null && { editor_none_said; echo; return 1; }   # no editor: no empty file left behind
+            _f=$(note_create '' "$(date +%Y-%m-%d-%H%M%S)") || return 1
             note_open_file "$_f" "a new note" ;;
         open) _f=$(note_file "$2") || { echo "$(tl 'no unique note named %s; select its file in Notes' "$2")"; return 1; }; note_open_file "$_f" "$(note_name "$_f")" ;;
         add) [ -n "$2" ] || { echo "$(tl 'add takes the words of the note')"; return 1; }

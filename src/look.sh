@@ -356,7 +356,7 @@ pointer_load() {
 pointer_size_for() { case ${1:-12} in ''|[0-9]|1[0-3]) echo 24 ;; 1[4-9]) echo 32 ;; *) echo 48 ;; esac; }   # pointer_size_for TEXT_SIZE -> 24 to 13 points, 32 to 19, 48 above
 pointer_version() { sed -n 's/^VERSION = "\(.*\)".*/\1/p' "$REPO/lib/pointer.py"; }   # the version, without python3
 pointer_drawn() { for _t in $POINTER_THEMES; do [ "$(cat "$POINTER_DIR/$_t/version" 2>/dev/null)" = "$(pointer_version)" ] || return 1; done; }
-pointer_can() { [ "$(python3 "$REPO/lib/pointer.py" --version 2>/dev/null)" = "$(pointer_version)" ]; }   # python3 runs the generator
+pointer_can() { [ "$(python3 -I "$REPO/lib/pointer.py" --version 2>/dev/null)" = "$(pointer_version)" ]; }   # python3 runs the generator
 pointer_fresh() {   # -> "seat * xcursor_theme NAME SIZE+1; " for a drawing newer than sway's: sway reloads only for a new name or size
     _pv=$(cat "$POINTER_DIR/$POINTER_NAME/version" 2>/dev/null || :)
     [ -z "$_pv" ] || [ "$_pv" = "$(cat "$POINTER_SEEN" 2>/dev/null || :)" ] || printf 'seat * xcursor_theme %s %s; ' "$POINTER_NAME" $((POINTER_SIZE + 1))
