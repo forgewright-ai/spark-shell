@@ -17,7 +17,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from desk import Broken, Desktop, NotRun, fenced  # noqa: E402
+from desk import Broken, Desktop, NotRun, Pointer, fenced  # noqa: E402
 from journeys import go, open_home  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
@@ -86,10 +86,29 @@ def main():
         press("Return", "to open the question of " + what)
 
     def verb(what):
-        """On the question page "keep working" is lit first: Up, once seen to move the light to the verb, then Enter.
-        The page is opened by ask() before"""
-        press("Up", "to the verb of " + what)
-        d.key("-k", "Return")
+        """On the question page "keep working" is lit first, and the verb is the row above it: a click on the verb, as a
+        person does (Up does not reach it in the windowed dialog today: the dialog's own fix, apart). The lit row is
+        found in the dialog's pixels, a column at its left edge, where only the lit row's band is drawn"""
+        r = d.dialog()["rect"]
+        top, height = r["y"] + 110, max(1, r["height"] - 170)
+        col = d.grab(r["x"] + 8, top, 1, height)
+        px = [col[i * 3:i * 3 + 3] for i in range(len(col) // 3)]
+        ground = px[-1]
+        lit = [i for i, c in enumerate(px) if c != ground]
+        if not lit:
+            shot("no-lit-row-on-the-question-of-" + what.replace(" ", "-").replace("'", ""))
+            raise Broken("no lit row on the question page of " + what)
+        band = 1
+        while band < len(lit) and lit[band] == lit[0] + band:
+            band += 1
+        x, y = r["x"] + 80, top + lit[0] - band // 2
+        width, tall = d.screens[0][0], d.screens[0][1]
+        pointer = Pointer(d.env)
+        try:
+            pointer.click(round(x * 1440 / width), round(y * 1000 / tall))
+        finally:
+            pointer.close()
+        d.said.append("clicked the verb of %s at %d,%d (the lit band %d rows tall)" % (what, x, y, band))
 
     def asked():
         return len(closes.read_text().splitlines()) if closes.exists() else 0
