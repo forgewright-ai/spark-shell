@@ -55,8 +55,8 @@ notify_anchor() { if [ "$DESKTOP_BAR" = yes ] && [ "$BAR_POSITION" = bottom ]; t
 notify_look() {
     _nls=$(look_font_size); : "${_nls:=12}"
     _nld=no; ! notify_dnd || _nld=yes
-    printf 'fg=%s\naccent=%s\nmuted=%s\nground=%s\nlit=%s\nalert=%s\nfont=%s\nwidth=%s\npad_x=%s\npad_y=%s\nanchor=%s\nmotion=%s\ndnd=%s\n' \
-        "$HEX_FG" "$HEX_ACCENT" "$PANEL_MUTED" "$PANEL_BG" "$PANEL_HI" "$HEX_ANSI_1" "$(bar_font "$(font_spec)")" "$((_nls * 30))" "$((_nls * 3 / 2))" "$_nls" "$(notify_anchor)" "$(bar_style BAR_MOTION yes | tr -d '"')" "$_nld"
+    printf 'fg=%s\naccent=%s\nmuted=%s\nground=%s\nlit=%s\nalert=%s\nfont=%s\nwidth=%s\npad_x=%s\npad_y=%s\nanchor=%s\nmotion=%s\ndnd=%s\nall=%s\n' \
+        "$HEX_FG" "$HEX_ACCENT" "$PANEL_MUTED" "$PANEL_BG" "$PANEL_HI" "$HEX_ANSI_1" "$(bar_font "$(font_spec)")" "$((_nls * 30))" "$((_nls * 3 / 2))" "$_nls" "$(notify_anchor)" "$(bar_style BAR_MOTION yes | tr -d '"')" "$_nld" "$(tl 'dismiss all')"
 }
 notify_reload() {   # a new look, or do not disturb changed: the file written again and a server that runs told to read it; nothing when the file says the same
     notify_pid >/dev/null || return 0

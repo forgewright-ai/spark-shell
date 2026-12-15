@@ -4,6 +4,8 @@
 
 - The on-screen keyboard shows capitals under Shift or Caps, and a
   key's shifted sign under Shift.
+- Notifications: "dismiss all" under two or more open cards clears
+  them at once, by click, tap or the keys.
 
 ## v0.219.23
 
