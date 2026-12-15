@@ -209,6 +209,8 @@ fi
             "SPARK_SHELL_PTS_DIR": str(self.root / "pts"),
             "SPARK_SHELL_FONT_URL": "none", "SPARK_SHELL_DIALOG_URL": "none",
             "FONT": "DejaVu Sans Mono:size=12", "THEME": "none",
+            "SPARK_SHELL_TEST_TTY": "1",   # a person at the terminal; the no-terminal tests clear it
+            "SPARK_SHELL_MOVED": "1",   # a plain on never moves the tree under test to a release
         }
 
     def stub(self, name, body):

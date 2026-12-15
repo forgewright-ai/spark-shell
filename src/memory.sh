@@ -3,7 +3,7 @@
 # desktop's, and a notification says so. The guard (spark-guard, component/guard, pinned like the pad) is the loop
 # alone; this module starts and stops it with the desktop, turns its lines into notifications, and holds its
 # setting, its check row and its rows of on and off
-# sets: MEMORY_BIN MEMORY_FLOOR_PERCENT MEMORY_NOTICE_WINDOW MEMORY_SCRIPTS
+# sets: MEMORY_BIN MEMORY_FLOOR_PERCENT MEMORY_KEEP MEMORY_NOTICE_WINDOW MEMORY_SCRIPTS
 # reads: BAR_PROC CONFIG DIALOG_URL MODE OS REPO STATE_DIR SYSTEM_KEEP TERM_OWN TMP
 MEMORY_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-guard
 MEMORY_FLOOR_PERCENT=5     # the guard acts under this share of all memory (FLOOR_PARTS in component/guard/src/memory.rs)
@@ -34,6 +34,7 @@ memory_install() {   # the guard's row of on desktop: in place as pinned, or fet
     command -v curl >/dev/null 2>&1 || { row todo guard "curl is not installed: spark-guard cannot be fetched (spark-shell on installs it)"; return 0; }
     need guard "fetch spark-guard for $_mgr and check its sha256: when memory runs out it stops one of your programs, never the desktop ($(memory_floor_said))" || return 0
     _mgf=$TMP/spark-guard
+    fetching guard "spark-guard for $_mgr"
     curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_mgf" "$DIALOG_URL/$_mgr/spark-guard-$_mgt" 2>/dev/null || { rm -f "$_mgf"; row todo guard "could not fetch spark-guard for $_mgr -- spark-shell on desktop again"; return 0; }
     [ "$(sha256_of "$_mgf")" = "$_mgw" ] || { rm -f "$_mgf"; row todo guard "the spark-guard fetched for $_mgr is not the one the tree pins: not installed"; return 0; }
     mkdir -p "$(dirname "$MEMORY_BIN")" && cp "$_mgf" "$MEMORY_BIN.new" && chmod 755 "$MEMORY_BIN.new" && mv "$MEMORY_BIN.new" "$MEMORY_BIN" \
@@ -69,10 +70,15 @@ memory_pid() {   # -> the running guard's pid, from its pid file; false when non
     [ ! -r "/proc/$_mpp/comm" ] || [ "$(cat "/proc/$_mpp/comm" 2>/dev/null)" = spark-guard ] || return 1
     printf '%s\n' "$_mpp"
 }
-memory_run() {   # the guard until it ends, its pid in the pid file, each of its lines a notification
+# the keeper: the guard again when it ends by itself (a crash, a signal of another's). A stop on purpose takes the pid
+# file away first (memory_stop), and the keeper ends there; an end the guard chose (0) and wrong arguments (2) are no
+# crash either, as the bar's keeper has it. A guard that ends five times within a minute of its start is given up at
+# the fifth end, with no start after it: the keeper's last line says so, and memory_notices makes it a notification
+MEMORY_KEEP='n=0; while :; do t=$(date +%s); "$@" & p=$!; echo "$p" > "$0"; wait "$p"; rc=$?; case $rc in 0|2) break ;; esac; [ "$(cat "$0" 2>/dev/null)" = "$p" ] || break; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -lt 5 ] || { rm -f "$0"; echo gone; break; }; echo "spark-guard ended ($rc): started again" >&2; sleep 1; [ -e "$0" ] || break; done'
+memory_run() {   # the guard under its keeper until it is stopped, its pid in the pid file, each of its lines a notification
     _mrc=$(memory_cmd) || return 1
     # shellcheck disable=SC2046   # the keep list, a name a word
-    sh -c 'echo "$$" > "$0" && exec "$@"' "$(memory_file)" "$_mrc" $(printf ' --script %s' $MEMORY_SCRIPTS) $(memory_keep) | memory_notices
+    sh -c "$MEMORY_KEEP" "$(memory_file)" "$_mrc" $(printf ' --script %s' $MEMORY_SCRIPTS) $(memory_keep) | memory_notices
 }
 memory_start() {   # memory_start LOG -- layout_start's: the guard for the desktop about to start, where it is on and can run
     memory_can || return 0
@@ -80,21 +86,32 @@ memory_start() {   # memory_start LOG -- layout_start's: the guard for the deskt
     memory_run >/dev/null 2>"$1" </dev/null 8>&- 9>&- &
 }
 memory_start_in_session() { wm_exec "$REPO/spark-shell desktop memory start" >/dev/null 2>&1; }   # the guard for a session that runs, started through sway as the bar is; false where sway does not answer
-memory_stop() {   # the guard ended, two seconds at most; its notifications end with its lines
-    _msp=$(memory_pid) || return 0
+memory_stop() {   # the guard ended, two seconds at most, and its keeper with it: the pid file goes first, which the keeper reads as a stop on purpose
+    _msp=$(memory_pid) || _msp=''
+    rm -f "$(memory_file)"
+    [ -n "$_msp" ] || return 0
     kill "$_msp" 2>/dev/null || :
     _msn=0; while [ "$_msn" -lt 20 ] && kill -0 "$_msp" 2>/dev/null; do sleep 0.1; _msn=$((_msn + 1)); done
-    rm -f "$(memory_file)"
 }
-memory_notices() {   # stdin, the guard's lines -> a notification for each; stops within MEMORY_NOTICE_WINDOW seconds of the first are counted into one
+memory_logged() {   # memory_logged WHAT -- one line on stderr, the guard's log (layout_start's guard.log): the time, what happened, the memory available then
+    _mla=$(awk '$1 == "MemAvailable:" { printf "%d MB", $2 / 1024; exit }' "$BAR_PROC/meminfo" 2>/dev/null) || _mla=''
+    printf '%s %s, %s available\n' "$(date '+%F %T')" "$1" "${_mla:-?}" >&2
+}
+memory_notices() {   # stdin, the guard's lines -> a line each in the guard's log, and a notification; stops within MEMORY_NOTICE_WINDOW seconds of the first are counted into one
     _mnc=0; _mnf=''; _mnt=0
     while read -r _mnk _mnn; do
+        case $_mnk in
+            stopped) memory_logged "stopped $(memory_name "$_mnn")" ;;
+            nothing) memory_logged "nothing of yours left to stop" ;;
+            gone) memory_logged "the guard ended five times and was not started again" ;;
+        esac
         case $_mnk in
             stopped) _mnw=$(date +%s)
                 if [ "$_mnc" -gt 0 ] && [ $((_mnw - _mnt)) -lt "$MEMORY_NOTICE_WINDOW" ]; then _mnc=$((_mnc + 1))
                 else _mnc=1; _mnf=$(memory_name "$_mnn"); _mnt=$_mnw; fi
                 memory_tell "$_mnc" "$_mnf" ;;
             nothing) memory_tell 0 '' ;;
+            gone) memory_tell gone '' ;;   # the keeper's: the guard could not be kept running
         esac
     done
 }
@@ -104,8 +121,9 @@ memory_tell() {   # memory_tell COUNT NAME -- the notification, sent from inside
     _mtp=$(wm_pid) && [ -n "$_mtp" ] || return 0
     wm_exec_at "$(wm_socket_of "$_mtp")" "$REPO/spark-shell desktop memory notice $1 $(sh_q "$2")" >/dev/null 2>&1 || :
 }
-memory_notice() {   # memory_notice COUNT NAME -- COUNT programs were stopped, NAME the first; 0: nothing of yours is left to stop. It stays until dismissed, and a click on it opens System
+memory_notice() {   # memory_notice COUNT NAME | gone -- COUNT programs were stopped, NAME the first; 0: nothing of yours is left to stop; gone: the guard itself could not be kept running. It stays until dismissed, and a click on it opens System
     case $1 in
+        gone) _mns=$(tl 'The memory guard stopped'); _mnb=$(tl 'It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more.') ;;
         0) _mns=$(tl 'Memory is running out'); _mnb=$(tl 'Nothing of yours is left to stop.') ;;
         1) _mns=$(tl 'Memory ran out'); _mnb=$(tl 'Stopped %s to keep the desktop running.' "$2") ;;
         *) _mns=$(tl 'Memory ran out'); _mnb=$(tl 'Stopped %s and %s more to keep the desktop running.' "$2" "$(($1 - 1))") ;;
@@ -115,7 +133,7 @@ memory_notice() {   # memory_notice COUNT NAME -- COUNT programs were stopped, N
 memory_cmd_desktop() {   # spark-shell desktop memory start | notice COUNT NAME -- the session's own: what sway runs for the guard
     case ${1:-} in
         start) memory_can || return 0; ! memory_pid >/dev/null || return 0; memory_run ;;
-        notice) case ${2:-} in ''|*[!0-9]*) return 1 ;; esac; memory_notice "$2" "$(memory_name "${3:-}")" ;;
+        notice) case ${2:-} in gone) ;; ''|*[!0-9]*) return 1 ;; esac; memory_notice "$2" "$(memory_name "${3:-}")" ;;
         *) return 1 ;;
     esac
 }

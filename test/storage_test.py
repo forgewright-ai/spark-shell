@@ -443,6 +443,8 @@ class StorageProvider(unittest.TestCase):
             "lsblk": "#!" + sys.executable + "\nimport os\nfrom pathlib import Path\nprint(Path(os.environ['STORAGE_FIXTURE']).read_text())\n",
             "python3": "#!" + sys.executable + "\n" + '''import os,sys,json
 from pathlib import Path
+flags=[]
+while len(sys.argv)>1 and sys.argv[1] in ('-I','-B'): flags.append(sys.argv.pop(1))   # the shell starts its Python isolated: the script is the first word after the flags
 if len(sys.argv)>1 and sys.argv[1].endswith('/lib/storage.py'):
  sys.path.insert(0,os.environ['STORAGE_REPO']+'/test')
  from storage_test import storage,udisks_fixture
@@ -458,7 +460,7 @@ if len(sys.argv)>1 and sys.argv[1].endswith('/lib/storage.py'):
  storage.udisks_call=call
  from storage_test import CANARY,NativeError
  sys.argv=sys.argv[1:]; raise SystemExit(storage.main())
-os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
+os.execv(sys.executable,[sys.executable,*flags,*sys.argv[1:]])
 ''',
             "udisksctl": "#!" + sys.executable + "\n" + '''import json, os, sys
 from pathlib import Path

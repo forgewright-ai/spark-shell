@@ -1264,9 +1264,10 @@ root_do() { printf '%s\n' "$1" >> "$T/root.log"; "$@"; }
 chk() { printf 'chk %s %s: %s%s\n' "$1" "$2" "$3" "${4:+ -- $4}"; }
 bar_wireless() { cat "$T/radio" 2>/dev/null || :; }   # this machine's radios, as src/bar.sh lists them
 python3() {   # the real one, but a look a test answers itself ($T/says-keys, $T/says-acl), and none at all ($T/no-python)
-    case ${3:-} in keys|acl)
+    _look=${3:-}; [ "${2:-}" != -I ] || _look=${4:-}   # python3 -B -I SCRIPT LOOK: the shell starts it isolated
+    case $_look in keys|acl)
         [ ! -e "$T/no-python" ] || return 127
-        [ ! -e "$T/says-$3" ] || { cat "$T/says-$3"; return 0; } ;;
+        [ ! -e "$T/says-$_look" ] || { cat "$T/says-$_look"; return 0; } ;;
     esac
     command python3 "$@"
 }

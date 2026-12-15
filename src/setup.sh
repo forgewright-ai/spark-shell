@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN SEEN
-# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_VERSION OS PKG_GUARD PM PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP WM_NAME YES
+# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -37,6 +37,36 @@ warn_wrap() {   # warn_wrap LABEL WORDS... -- one row of the desktop list, wrapp
         }
         print line }'
 }
+on_warning_fetches() {   # the rows of what on desktop fetches besides the packages, each with its size, then what they come to: no download is a surprise
+    _owf=$NEON_SIZE
+    if neon_pkg >/dev/null; then warn_wrap font "Monaspace's other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked"
+    else warn_wrap font "Monaspace Neon $NEON_VERSION and its other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked"; fi
+    if ( config_load; semantic_fetches ) >/dev/null 2>&1; then
+        warn_wrap search "EmbeddingGemma 2 from Hugging Face, $(size_mb "$SEMANTIC_SIZE"), sha256 checked, for the dialog's search by meaning"
+        _owf=$((_owf + SEMANTIC_SIZE))
+    fi
+    if wallpaper_target >/dev/null 2>&1; then   # the release has builds for this machine
+        if ( config_load; [ "$VOICE" != no ] && [ -z "${VOICE_ENGINE:-}" ] ) >/dev/null 2>&1; then
+            warn_wrap voice "the speech models from GitHub (sherpa-onnx), $(size_mb "$VOICE_SIZE"), sha256 checked, for dictation"
+            _owf=$((_owf + VOICE_SIZE))
+        fi
+        warn_wrap programs "spark-shell's own from its release (the dialog, bar and four more), $(size_mb "$PROGRAMS_SIZE"), sha256 checked"
+        _owf=$((_owf + PROGRAMS_SIZE))
+    fi
+    warn_wrap 'in all' "about $(awk -v b="$_owf" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }') to fetch, the packages aside"
+}
+on_warning_boot() {   # on_warning_boot [desktop|login] -- before the question: the login screen and quiet boot this run applies because the config holds them, not because it was asked now
+    [ "$OS" != Darwin ] || return 0
+    _owb=$( config_load >/dev/null 2>&1
+        _owl=no; [ "${1:-}" = login ] || ! login_wanted || _owl=yes   # on login names its own above
+        _owq=no; [ "$QUIET_BOOT" != yes ] || [ -n "$(boot_refusal "$(boot_shape)")" ] || _owq=yes   # a boot it cannot quiet is a skip row of the run, as before
+        printf '%s %s' "$_owl" "$_owq" ) || return 0
+    case $_owb in 'no no') return 0 ;; esac
+    printf '\n%s\n%s\n\n' "$(tl 'spark-shell on also applies these from your config')" "$(tl '(%s); they change how this machine starts:' "$CONFIG")"
+    case $_owb in yes*) warn_wrap login "$(tl 'LOGIN=yes -- the login screen on tty1 at the next boot (sudo)')" ;; esac
+    case $_owb in *' yes') warn_wrap boot "$(tl 'QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)')" ;; esac
+    printf '\n%s\n' "$(tl 'spark-shell off puts both back and sets them to no.')"
+}
 on_warning() {   # on_warning [desktop|login] -- at the very start of on: what it changes, then the question
     noun_ok on "$@"
     asks || return 0
@@ -56,6 +86,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
             warn_wrap power "lets $LOGIN_ACCOUNT run reboot and poweroff, nothing else (sudo)"
         fi
         printf '\n%s\n%s\n' 'spark-shell off login puts the console login back.' 'Packages stay.'
+        on_warning_boot login
         ask_continue
         return 0
     fi
@@ -63,6 +94,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         [ -z "$(desktop_na)" ] || return 0   # refused next, before anything
     fi
     ask_terminal
+    if [ $# -eq 0 ]; then on_move; plan_screen; ask_continue; return 0; fi   # a plain on: a signed release first, then the parts as rows (src/plan.sh)
     if [ "$OS" = Darwin ]; then
         printf '%s\n' 'spark-shell replaces your shell files, installs packages and' \
             'a font, and changes the Terminal.app colors and font.' 'spark-shell on --dry-run shows every change.'
@@ -77,8 +109,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         printf '\n%s\n\n' "$(tl 'spark-shell changes how this machine works:')"
         # shellcheck disable=SC2086
         [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND '(sudo)'
-        neon_pkg >/dev/null || warn_wrap font "Monaspace Neon $NEON_VERSION from GitHub to your fonts, sha256 checked"
-        ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || warn_wrap search "EmbeddingGemma 2 from Hugging Face, 310 MB, sha256 checked, for the dialog's search by meaning"
+        on_warning_fetches
         warn_wrap login 'logging in on tty1 starts the desktop'
         warn_wrap '' 'Alt+F2 is a plain shell'
         if [ "$DISTRO" = void ]; then
@@ -91,6 +122,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         fi
         printf '\n%s\n%s\n' 'spark-shell off desktop puts the login back.' 'Packages stay.'
     fi
+    on_warning_boot "${1:-}"
     [ "$PM" != pacman ] || printf '\n%s\n' 'On Arch, missing packages require a full system upgrade; pacman asks first.'
     ask_continue
 }
@@ -113,13 +145,16 @@ cmd_on() {   # cmd_on [desktop|login]
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
+    plan_take
     on_config "$@"
     sudo_upfront
     [ "$MODE" = dry ] || run_verb="on${1:+ $1}"   # from here on it acts: a stop at a failure says the ways on (run_closing)
     loud && printf '== packages\n'
+    plan_step "$(tl 'the packages')"
     on_packages "$@"
     if [ "$MODE" != dry ]; then
         case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway ;; esac
+        plan_write
     fi
     config_renames; config_show_renames
     # why the desktop's packages are not in the row above
@@ -129,6 +164,7 @@ cmd_on() {   # cmd_on [desktop|login]
         skip desktop "DESKTOP=none (the config)"
     fi
     # the font after the packages, before anything renders FONT
+    plan_step "$(tl 'the terminal')"
     neon_install
     neon_move
     faces_install
@@ -143,6 +179,8 @@ cmd_on() {   # cmd_on [desktop|login]
     done
     theme_files   # the palette first: every render reads theme.env
     render_all
+    plan_step "$(plan_system_said)"
+    if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
     if login_wanted; then login_screen_apply; else login_screen_off; fi
     # spark-shell on PATH, so the prompt and tmux can call it
@@ -151,13 +189,24 @@ cmd_on() {   # cmd_on [desktop|login]
     loud && printf '\n== console\n'
     if [ "$THEME" = none ]; then palette_off all; fi
     console_apply
+    if desktop_wanted; then
+        loud && printf '\n== desktop\n'
+        plan_step "$(tl 'the large downloads: the search model and voice')"
+        desktop_models_apply
+    fi
     if [ "$MODE" = dry ]; then
         dry_close
     else
         theme_seen
         console_now
-        if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "$(tl 'open a new shell (exec $SHELL)')"; fi
+        if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"
+        elif [ -n "$PLAN_SHOWN" ]; then plan_end
+        else on_next "$@"; fi
     fi
+}
+on_next() {   # on_next [desktop|login] -- on's last words, apart from what ran above: the next step, said whole
+    printf '\n%s\n' "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"
+    [ "${1:-}" != desktop ] || [ "$OS" = Darwin ] || wm_session || echo "$(tl 'then log out and log in on the first console (tty1) to start the desktop')"
 }
 on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for this run; the config is written after the packages install
     if [ "${1:-}" = login ]; then
@@ -301,6 +350,7 @@ cmd_off() {   # cmd_off [desktop|login]
     if [ "${1:-}" = desktop ]; then
         config_set DESKTOP none
         DESKTOP=none; export DESKTOP
+        off_boot_keys LOGIN   # the login screen exists only to start this desktop: it goes with it
         # shellcheck disable=SC2046   # a list of paths, a word each
         hand_back $(off_renders desktop)
         user_dirs_off
@@ -309,6 +359,7 @@ cmd_off() {   # cmd_off [desktop|login]
         portal_off
         pointer_off
         old_greetd_off
+        login_screen_off
         seat_off
         sound_off
         light_off
@@ -327,6 +378,7 @@ cmd_off() {   # cmd_off [desktop|login]
         memory_off
         media_off
         notify_off
+        hold_off
         clipboard_off
         machine_off
         off_keeps
@@ -338,6 +390,7 @@ cmd_off() {   # cmd_off [desktop|login]
     done
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
+    micro_settings_off
     [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
@@ -361,9 +414,13 @@ cmd_off() {   # cmd_off [desktop|login]
     [ "$OS" = Darwin ] || memory_off
     [ "$OS" = Darwin ] || media_off
     [ "$OS" = Darwin ] || notify_off
+    [ "$OS" = Darwin ] || hold_off
     [ "$OS" = Darwin ] || clipboard_off
     machine_off
     pm_detect
+    off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT
+    off_desktop_key
+    off_voice_key
     console_off   # the palette, the font, the login screen and the boot, as they were
     # spark's hook line survives the hand-back when spark is installed here
     hook_line=''
@@ -389,6 +446,24 @@ off_keeps() {   # an off's last words: what it leaves on purpose, the packages a
     _okk=$CONFIG; [ ! -f "$SCREENS_CONF" ] || _okk="$_okk and $SCREENS_CONF (your screens as you arranged them)"
     [ ! -f "$CONFIG" ] && [ ! -f "$SCREENS_CONF" ] || echo "your settings stay: $_okk"
 }
+off_boot_keys() {   # off_boot_keys KEY... -- a setting that changes how the machine boots goes with what it set up: a later on, --yes among them, never brings it back unasked
+    for _obk in "$@"; do
+        config_is "$_obk" yes || continue
+        if [ "$MODE" = dry ]; then row would config "$_obk=no ($CONFIG)"; continue; fi
+        config_set "$_obk" no
+        eval "$_obk=no"
+    done
+}
+off_desktop_key() {   # a bare off hands the desktop back, so the config stops asking for one: a later on sets up the terminal alone until a person asks again
+    config_is DESKTOP sway || return 0
+    if [ "$MODE" = dry ]; then row would config "DESKTOP=none ($CONFIG)"; return 0; fi
+    config_set DESKTOP none   # the config alone: the rest of this run still hands back the desktop it found
+}
+off_voice_key() {   # a bare off puts VOICE back to its default, so the next screen starts from it
+    config_is VOICE no || return 0
+    if [ "$MODE" = dry ]; then row would config "VOICE=yes ($CONFIG)"; return 0; fi
+    config_set VOICE yes
+}
 off_renders() {   # off_renders [desktop] -> the renders off hands back, off desktop's alone when asked: one list for the run and its dry run
     # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
     [ "${1:-}" = desktop ] || printf '%s ' "$RENDERED" .config/starship.toml .config/yazi/theme.toml .config/mako/config
@@ -411,10 +486,12 @@ off_would() {   # off_would [desktop|login]
     [ "$OS" = Darwin ] || memory_off
     [ "$OS" = Darwin ] || media_off
     [ "$OS" = Darwin ] || notify_off
+    [ "$OS" = Darwin ] || hold_off
     [ "$OS" = Darwin ] || clipboard_off
     ! machine_there || row would machine "remove what the desktop told spark's prompt line ($(files_home "$(machine_dir)"))"
     if [ "${1:-}" = desktop ]; then
         [ "$DESKTOP" = none ] || row would config "DESKTOP=none ($CONFIG)"
+        off_boot_keys LOGIN
         list=$(off_renders desktop)
     else
         for f in $(rc_files) .local/bin/spark-shell; do
@@ -428,6 +505,7 @@ off_would() {   # off_would [desktop|login]
             grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$rcf -- spark's hook line kept"
         fi
         list=$(off_renders)
+        micro_settings_off
     fi
     for rel in $list; do
         p=$HOME/$rel
@@ -439,7 +517,7 @@ off_would() {   # off_would [desktop|login]
     done
     [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; pointer_off; }
     old_greetd_off
-    [ "${1:-}" = desktop ] || login_screen_off
+    login_screen_off
     seat_off
     sound_off
     light_off
@@ -451,7 +529,7 @@ off_would() {   # off_would [desktop|login]
     power_sleep_off
     lock_pam_off
     accounts_off
-    if [ "${1:-}" != desktop ]; then pm_detect; console_off; fi
+    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT; off_desktop_key; off_voice_key; pm_detect; console_off; fi
     dry_close
 }
 
@@ -480,7 +558,7 @@ cmd_follow() {
 # The desktop's keys are the `# key: ` sentences in the sway template, one
 # source (the README carries them verbatim and the suite holds it to them).
 LAYOUT_SEEN=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell/desktop.seen
-layout_keys() { python3 "$REPO/lib/home.py" keys "$(wm_config_template)"; }
+layout_keys() { python3 -I "$REPO/lib/home.py" keys "$(wm_config_template)"; }
 status_next() {   # the first sentence that applies, as a next row; nothing off, no row
     if [ -z "$(spark_bin)" ]; then n=spark; s="Install spark, the local AI: github.com/forgewright-ai/spark."
     elif [ -n "$(desktop_na)" ]; then return 0
@@ -574,6 +652,7 @@ cmd_check_lines() {   # the checks, a row each; false when one fails
     check_dialog
     check_semantic
     check_voice
+    check_hold
     check_apps
     check_bar
     check_top

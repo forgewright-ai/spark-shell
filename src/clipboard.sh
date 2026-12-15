@@ -5,11 +5,11 @@
 # on spark's MCP list, its rows private, its steps a person's. Turned off, and at off desktop, the watcher ends and the
 # file goes.
 # sets: CLIPBOARD_KEEP CLIPBOARD_PY
-# reads: CONFIG MODE REPO SCRUB_JQ STATE_DIR TMP
+# reads: CONFIG MODE REPO SCRUB_JQ STATE_DIR TMP WM_OVER
 CLIPBOARD_PY=$REPO/lib/clipboard.py
 # the keeper: the watcher again when it ends by itself; never once the session is gone, nor after five ends within a
 # minute of their start
-CLIPBOARD_KEEP='n=0; while :; do t=$(date +%s); "$@"; [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/${WAYLAND_DISPLAY:-none}" ] || break; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -le 5 ] || break; sleep 1; done'
+CLIPBOARD_KEEP='n=0; while :; do t=$(date +%s); "$@"; if { '"$WM_OVER"'; }; then break; fi; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -le 5 ] || break; sleep 1; done'
 clipboard_py() { python3 -I "$CLIPBOARD_PY" "$@"; }
 clipboard_file() { printf '%s' "$STATE_DIR/clipboard"; }
 clipboard_pid_file() { printf '%s' "$STATE_DIR/clipboard.pid"; }   # one place, whatever session asks: off from a console finds the watcher

@@ -270,6 +270,8 @@ fi
 . "$REPO/src/quiet.sh"
 # shellcheck source=src/setup.sh
 . "$REPO/src/setup.sh"
+# shellcheck source=src/plan.sh
+. "$REPO/src/plan.sh"
 # shellcheck source=src/bar.sh
 . "$REPO/src/bar.sh"
 # shellcheck source=src/media.sh
@@ -292,6 +294,8 @@ fi
 . "$REPO/src/reminders.sh"
 # shellcheck source=src/notifications.sh
 . "$REPO/src/notifications.sh"
+# shellcheck source=src/hold.sh
+. "$REPO/src/hold.sh"
 # shellcheck source=src/arrange.sh
 . "$REPO/src/arrange.sh"
 # shellcheck source=src/storage.sh
@@ -334,6 +338,8 @@ fi
 . "$REPO/src/screen_keyboard.sh"
 # shellcheck source=src/memory.sh
 . "$REPO/src/memory.sh"
+# shellcheck source=src/battery.sh
+. "$REPO/src/battery.sh"
 # shellcheck source=src/voice.sh
 . "$REPO/src/voice.sh"
 # shellcheck source=src/semantic.sh

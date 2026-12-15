@@ -107,6 +107,7 @@ cmd_notes() {   # spark-shell notes [new | NAME | open NAME | add WORDS | find W
             [ -s "$TMP/notes.l" ] || { echo "no notes yet in ~/notes (spark-shell notes new writes one)"; return 0; }
             while IFS="$TAB" read -r _e _nm _f; do printf '  %-14s %s\n' "$(note_when "$_e")" "$_nm"; done < "$TMP/notes.l" ;;
         new) [ $# -eq 1 ] || refuse_in notes "new takes no words (spark-shell notes add WORDS writes them)"
+            if [ -t 0 ] && [ -t 1 ]; then editor_pick >/dev/null || refuse_in notes "$(editor_none_said)"; fi   # no editor: no empty file
             mkdir_private "$NOTES_DIR"; _f=$NOTES_DIR/$(date +%Y-%m-%d-%H%M%S).md; [ -e "$_f" ] || (umask 077 && printf '# \n' > "$_f")
             note_here "$_f" "a new note" ;;
         add|find) _a=$1; shift; [ $# -gt 0 ] || refuse_in notes "$_a takes the words"
@@ -119,7 +120,7 @@ cmd_notes() {   # spark-shell notes [new | NAME | open NAME | add WORDS | find W
 }
 note_here() {   # note_here FILE NAME
     if [ -t 0 ] && [ -t 1 ]; then
-        _ed=$(editor_pick) || refuse_in notes "no editor here: set EDITOR in ~/.config/spark-shell/rc"
+        _ed=$(editor_pick) || refuse_in notes "$(editor_none_said)"
         # shellcheck disable=SC2086   # EDITOR may carry its flags
         $_ed "$1"
         [ "$2" != "a new note" ] || [ "$(cat "$1" 2>/dev/null)" != '# ' ] || { rm -f "$1"; echo "$(tl 'nothing written, so no new note')"; }
@@ -268,7 +269,7 @@ layout_term_line() {   # layout_term_line JSON INDEX APP ARGS -> the exec foot l
         if all(.[]; type == "number" and . == floor) and .[0] >= 20 and .[0] <= 240 and .[1] >= 5 and .[1] <= 100 then "\(.[0]) \(.[1])" else empty end' "$1")
     if [ -n "$_min" ]; then
         _lease=$(mktemp "$TMP/term.XXXXXX"); echo wait > "$_lease"
-        printf 'exec %s\n' "$(term_run "python3 $REPO/lib/layout.py $_lease $_min $(layout_launch "$3" "$4")")"
+        printf 'exec %s\n' "$(term_run "python3 -I $REPO/lib/layout.py $_lease $_min $(layout_launch "$3" "$4")")"
     else printf 'exec %s\n' "$(term_run "$(layout_launch "$3" "$4")")"; fi
 }
 layout_terminal_ready() {   # false when a lease did not confirm
