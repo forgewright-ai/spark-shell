@@ -1171,18 +1171,17 @@ impl Stack {
                     alpha,
                 });
             }
-            // lit as a card is, by the keys (the row after the last card) or the pointer over it
+            // on the cards' own ground, so any wallpaper under it reads; lit as a card is, by the keys (the row after
+            // the last card) or the pointer over it
             let on = lit == Some(listed);
-            if on {
-                out.push(Draw::Fill {
-                    x: all.x,
-                    y: all.y,
-                    w: all.w,
-                    h: all.h,
-                    tone: Tone::Lit,
-                    alpha,
-                });
-            }
+            out.push(Draw::Fill {
+                x: all.x,
+                y: all.y,
+                w: all.w,
+                h: all.h,
+                tone: if on { Tone::Lit } else { Tone::Ground },
+                alpha,
+            });
             out.push(Draw::Text {
                 x: all.x + self.m.cell,
                 y: all.y,
@@ -1296,7 +1295,8 @@ mod tests {
         s.frame(now, h)
             .into_iter()
             .filter_map(|d| match d {
-                Draw::Fill { x, y, w, h, tone, .. } if tone != Tone::Lit => Some((x, y, w, h, tone)),
+                // a card's ground: not "dismiss all"'s, the width of its words and a cell either side
+                Draw::Fill { x, y, w, h, tone, .. } if tone != Tone::Lit && w != (cells_of(DISMISS_ALL) + 2) as f64 * m().cell => Some((x, y, w, h, tone)),
                 _ => None,
             })
             .collect()
