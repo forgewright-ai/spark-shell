@@ -181,7 +181,13 @@ def main():
         was = title()
         d.sway('[app_id="spark-dialog"] kill')
         d.until(lambda: d.dialog() is None, "home to close", 10)
+        dpid = (d.dialog() or {}).get("pid")
         d.shell("desktop", "home", "system")
+        try:   # whose runtime folder: the dialog's own, beside the desk's the verb ran with (the backlog builder's question)
+            env = dict(e.split(b"=", 1) for e in open("/proc/%d/environ" % d.dialog()["pid"], "rb").read().split(b"\0") if b"=" in e)
+            d.said.append("runtime folders: the dialog's %s, the desk's %s" % (env.get(b"XDG_RUNTIME_DIR", b"?").decode(), d.env.get("XDG_RUNTIME_DIR")))
+        except (OSError, TypeError, KeyError):
+            d.said.append("runtime folders: the dialog's could not be read (pid %s)" % dpid)
         d.until(lambda: title() not in (None, was), "home to open at System", 15, Broken)
         d.said.append("home opened at %s" % title())
         find("running")
