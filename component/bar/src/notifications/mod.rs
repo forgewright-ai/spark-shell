@@ -1156,7 +1156,7 @@ impl Stack {
         let open = self.open();
         let poses = self.poses(now);
         let lit = if self.keys {
-            Some(self.sel).filter(|_| !self.sel_all)
+            (!self.sel_all).then_some(self.sel)
         } else {
             self.hover.filter(|_| open)
         };
