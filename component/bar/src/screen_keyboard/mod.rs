@@ -151,6 +151,11 @@ pub enum Look {
     On,
 }
 
+/// The letters in the upper case, as a key's legend under Shift or Caps.
+const UPPER: [&str; 26] = [
+    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+];
+
 /// One key where it stands on the strip: its words, the shifted symbol in its corner and its fn job's words.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cap {
@@ -268,13 +273,14 @@ impl Board {
             let mut x = x0;
             for k in row {
                 let end = x + k.units * p - GAP;
+                let (label, corner) = self.legends(k.label, k.corner, k.does);
                 out.push(Cap {
                     x: x.round(),
                     y,
                     w: end.round() - x.round(),
                     h: p - GAP,
-                    label: k.label,
-                    corner: k.corner,
+                    label,
+                    corner,
                     second: fn_label(k.does),
                     act: Act::Press(k.does),
                     look: self.look(k.label, k.does),
@@ -283,6 +289,23 @@ impl Board {
             }
         }
         out
+    }
+
+    /// A key's legends as it types now (the owner's tablet, 2026-12-15: Shift and Caps showed no capitals): a letter
+    /// in the upper case under Shift or Caps, not both; a symbol key's shifted sign under Shift, its plain one in the
+    /// corner then.
+    fn legends(&self, label: &'static str, corner: &'static str, does: Does) -> (&'static str, &'static str) {
+        match does {
+            Does::Char { plain, .. } if plain.is_ascii_lowercase() && corner.is_empty() => {
+                if self.shift != self.caps {
+                    (UPPER[(plain as u8 - b'a') as usize], "")
+                } else {
+                    (label, "")
+                }
+            }
+            Does::Char { .. } if self.shift && !corner.is_empty() => (corner, label),
+            _ => (label, corner),
+        }
     }
 
     fn look(&self, label: &str, does: Does) -> Look {
@@ -631,6 +654,40 @@ mod tests {
             let missing: String = (0x20u8..=0x7e).map(char::from).filter(|c| !typed.contains(c)).collect();
             assert_eq!(missing, "", "{layout:?}: characters no key types");
         }
+    }
+
+    #[test]
+    fn shift_and_caps_show_the_capitals_and_shift_the_shifted_signs() {
+        // the owner's tablet, 2026-12-15: the legends follow what a key types now
+        let legend = |b: &Board, plain: char| {
+            let c = *b
+                .caps(1920.0)
+                .iter()
+                .find(|c| matches!(c.act, Act::Press(Does::Char { plain: p, .. }) if p == plain))
+                .unwrap();
+            (c.label, c.corner)
+        };
+        let mut b = Board::default();
+        assert_eq!(
+            (legend(&b, 'q'), legend(&b, '1')),
+            (("q", ""), ("1", "!")),
+            "at rest: lower case, the shifted sign in the corner"
+        );
+        b.shift = true;
+        assert_eq!(
+            (legend(&b, 'q'), legend(&b, '1')),
+            (("Q", ""), ("!", "1")),
+            "under Shift: capitals, the shifted sign large"
+        );
+        b.shift = false;
+        b.caps = true;
+        assert_eq!(
+            (legend(&b, 'q'), legend(&b, '1')),
+            (("Q", ""), ("1", "!")),
+            "under Caps: capitals, digits as they are"
+        );
+        b.shift = true;
+        assert_eq!(legend(&b, 'q'), ("q", ""), "Shift and Caps together: lower case, as they type");
     }
 
     #[test]

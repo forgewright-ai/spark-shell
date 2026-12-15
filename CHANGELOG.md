@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The on-screen keyboard shows capitals under Shift or Caps, and a
+  key's shifted sign under Shift.
+
 ## v0.219.23
 
 - `spark-shell on desktop` does every step that needs sudo, the login
