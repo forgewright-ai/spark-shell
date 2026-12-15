@@ -47,7 +47,8 @@ def main():
         lights nothing, and words typed on words already there find nothing"""
         time.sleep(3)
         d.key(*(["-k", "BackSpace"] * 40))
-        d.key(words)
+        if words:
+            d.key(words)
         time.sleep(1.5)
 
     def rows_px():
@@ -190,8 +191,11 @@ def main():
             d.said.append("runtime folders: the dialog's could not be read (pid %s)" % dpid)
         d.until(lambda: title() not in (None, was), "home to open at System", 15, Broken)
         d.said.append("home opened at %s" % title())
-        find("running")
-        press("Return", "into System's running page")
+        # running, the fourth row of System (check, updates, space, running): Right goes into a row with a page beneath
+        # it, and only with nothing typed, so the line is cleared and the row reached by Down
+        find("")
+        press("Down", "to running (check, updates, space, running)", 4)
+        press("Right", "into System's running page")
         find("spark-test-stubborn")
         shot("running-row")
         steps("the program that ignores TERM")
