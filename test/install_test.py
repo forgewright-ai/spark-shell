@@ -311,7 +311,8 @@ fi
     def test_rejected_consent_mentions_upgrade_and_changes_nothing(self):
         for args in (("on",), ("on", "desktop"), ("on", "login")):
             with self.subTest(args=args):
-                result = self.run_shell(*args, answer="n\n")
+                # a plain on shows its rows first (#275): Enter alone goes to the question, then the refusal
+                result = self.run_shell(*args, answer="\nn\n" if args == ("on",) else "n\n")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("full system upgrade", result.stdout.lower())
                 self.assertFalse(self.transactions())
