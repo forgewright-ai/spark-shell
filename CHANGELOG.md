@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- `spark-shell desktop home PAGE` with home open waits for home to go
+  there, and says so and fails when it does not.
+
 ## v0.219.26
 
 - spark-shell starts every Python program of its own isolated
