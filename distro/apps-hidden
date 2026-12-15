@@ -1,0 +1,8 @@
+# Apps hidden in home's Apps by default (purple line 94): an entry here only for an app a package of ours pulls in
+# that a person did not ask for and cannot use as an app, such as a test utility or a server's launcher. Never to tidy
+# away a real program. A person shows one again under "hidden apps", and that choice holds.
+# One line each: the desktop entry's id, a tab, why.
+footclient.desktop	foot's client: it opens a window of the foot server, which home's own terminal already does
+foot-server.desktop	foot's server: it runs in the background and opens no window of its own
+qv4l2.desktop	a test utility for video devices, pulled in with v4l-utils on Arch
+qvidcap.desktop	a video capture test utility, pulled in with v4l-utils on Arch

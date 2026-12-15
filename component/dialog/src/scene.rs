@@ -98,6 +98,9 @@ pub enum Target {
     Head(String),
     /// Home, on the location line.
     Home,
+    /// Home's mark at the line's start (the owner, 2026-12-13): home's first page from anywhere; there, the search
+    /// cleared and the list at its top.
+    Mark,
     /// The place above this one, on the location line.
     Back,
     /// A place further up it: how many levels.
@@ -992,7 +995,18 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
     let right = g.w - g.inset;
     // home's mark (phase 3): the menu's three bars, as the bar draws them, in the accent; spark's sign no more
     let s = m.px(DRAWN);
-    pen.drawn("menu", g.inset, (top + (m.ch - s) / 2.0).round(), s, t.accent);
+    let mark_y = (top + (m.ch - s) / 2.0).round();
+    pen.drawn("menu", g.inset, mark_y, s, t.accent);
+    // a target at least 36 px each way (a fingertip, as the way back's), centered on the mark and short of the text
+    let (mw, mh) = (m.px(36.0).max(s), m.px(36.0).max(m.ch));
+    let mx = (g.inset + s / 2.0 - mw / 2.0).min(m.px(TEXT) - mw).max(0.0);
+    let mark = Hit {
+        x: mx,
+        y: mark_y + s / 2.0 - mh / 2.0,
+        w: mw.min(m.px(TEXT) - mx),
+        h: mh,
+        target: Target::Mark,
+    };
     // the controls, from the line's end backward: talk, remove, attach or the attached file's name
     let chips = app.chips();
     let mut x = right;
@@ -1109,6 +1123,7 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
             target: Target::Prompt,
         },
     );
+    pen.hits.push(mark);
 }
 
 /// Words drawn a symbol a cell, as the grid draws them: a text that is typed into keeps its cells.

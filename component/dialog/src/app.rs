@@ -394,7 +394,7 @@ pub fn setting_group(label: &str) -> &'static str {
         "power" | "bat" => "power",
         // the person's own: what they keep, never a model's to see
         "passwords" | "accounts" => "security",
-        _ => "spark",
+        _ => "general",
     }
 }
 /// What a search from Home finds, in the order its groups stand (#169): a heading each, the best few
@@ -5434,6 +5434,24 @@ impl App {
             }
             self.back_key();
         }
+    }
+
+    /// Home's mark, tapped or clicked (the owner, 2026-12-13): home's first page from any page, as the location line's
+    /// home goes; on the first page the search cleared and the list at its top. A question waiting there is answered
+    /// as Esc answers it, so nothing is lost unsaid.
+    pub fn mark_home(&mut self) {
+        if self.view != View::Home {
+            return self.go_home();
+        }
+        if self.mode != Mode::Normal {
+            return self.back_key();
+        }
+        if !self.input.is_empty() {
+            self.set_input(String::new());
+        }
+        self.in_list = false;
+        self.sel = 0;
+        self.reply = None;
     }
 
     /// Back, whichever key or click means it: a question waiting is answered no (the draft comes back); the focus on a

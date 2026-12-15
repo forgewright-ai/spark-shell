@@ -817,7 +817,7 @@ fn settings_are_rows_of_one_line_under_their_groups() {
     let s = scene(&mut a, 600.0, 800.0);
     assert!(s.grid.is_none(), "settings are drawn in pixels");
     let heads: Vec<_> = words(&s).into_iter().filter(|w| w.3 == Size::Small && w.4).map(|w| w.0).collect();
-    assert_eq!(heads, ["appearance", "sound", "network", "notifications", "power", "spark"]);
+    assert_eq!(heads, ["appearance", "sound", "network", "notifications", "power", "general"]);
     assert_eq!(heading(&s, "appearance"), (48.0, 97.0 + 24.0 - M.sup), "appearance first (v0.166)");
     // v0.169: the first setting under its group, one line as home's: its name, then what it is set to in a column
     let name = words(&s).into_iter().find(|w| w.0 == "theme" && w.3 == Size::Main).expect("the theme setting");
@@ -3110,4 +3110,40 @@ fn over_the_key_bar_in_a_short_window_a_press_is_the_keypads() {
             at
         );
     }
+}
+
+#[test]
+fn homes_mark_is_a_target_of_a_fingertip_that_goes_home_and_on_home_clears_the_search() {
+    // the owner, 2026-12-13: the three bars beside the search field go to home's first page from any page; there they
+    // clear the search and put the list at its top. The mark keeps its drawing and its place; the target is at least
+    // 36 px each way (the way back's), short of the text the line holds
+    let mut a = home();
+    let s = scene(&mut a, 600.0, 800.0);
+    let marks = drawn(&s, "menu");
+    assert_eq!(marks.len(), 1, "one mark: {marks:?}");
+    let (x, y, side, _) = marks[0];
+    let (cx, cy) = (x + side / 2.0, y + side / 2.0);
+    assert_eq!(s.hit(cx, cy), Some(&Target::Mark), "the mark itself");
+    let across = (0..120).filter(|i| s.hit(*i as f64, cy) == Some(&Target::Mark)).count();
+    let down = (0..200).filter(|i| s.hit(cx, *i as f64) == Some(&Target::Mark)).count();
+    assert!(across >= 36 && down >= 36, "36 px each way at least: {across} by {down}");
+    assert_eq!(s.hit(48.0 + 2.0, cy), Some(&Target::Prompt), "the line's text is still the line's");
+    // on home's first page: the search cleared, the list at its top
+    a.input = "no".into();
+    a.cursor = 2;
+    a.in_list = true;
+    a.sel = 2;
+    a.mark_home();
+    assert_eq!((a.input.as_str(), a.in_list, a.sel, a.view == View::Home), ("", false, 0, true));
+    // from a page below home: home's first page, as the location line's home goes
+    let mut b = apps();
+    assert!(b.view != View::Home);
+    b.mark_home();
+    assert!(b.view == View::Home, "from Apps: home");
+    let s = scene(&mut b, 600.0, 800.0);
+    assert_eq!(
+        drawn(&s, "menu").iter().map(|m| (m.0, m.1)).collect::<Vec<_>>(),
+        vec![(x, y)],
+        "the mark in its place, unchanged"
+    );
 }

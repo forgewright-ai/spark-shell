@@ -24,6 +24,8 @@ pub struct Entry {
     pub launcher: String,
     pub focus: bool,
     pub new_window: bool,
+    /// Hidden until the person shows it: the adapter marks the apps distro/apps-hidden names (purple line 94).
+    pub hidden_default: bool,
     /// The app's icon as the apps adapter cached it at the cell's size (#230): a PNG under icon_dir(), or nothing.
     pub icon: String,
 }
@@ -73,6 +75,7 @@ impl Entry {
             launcher: v["launcher"].as_str().unwrap_or("").into(),
             focus: v["focus"].as_bool().unwrap_or(false),
             new_window: v["new_window"].as_str().is_some_and(|x| !x.is_empty()),
+            hidden_default: v["hidden_default"].as_bool().unwrap_or(false),
         })
     }
 }
@@ -225,8 +228,10 @@ impl State {
         matches!(self.page, Page::Form(_))
     }
     pub fn preference(&self, id: &str) -> Preference {
+        // a choice of the person's holds; else the adapter's mark (distro/apps-hidden), the two of foot's kept for a
+        // catalog read before the mark was there
         self.prefs.apps.get(id).cloned().unwrap_or_else(|| Preference {
-            hidden: matches!(id, "footclient.desktop" | "foot-server.desktop"),
+            hidden: self.entry(id).is_some_and(|e| e.hidden_default) || matches!(id, "footclient.desktop" | "foot-server.desktop"),
             ..Preference::default()
         })
     }
