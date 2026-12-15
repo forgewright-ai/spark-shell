@@ -718,7 +718,8 @@ impl Stack {
         let most = self.most();
         if let Some(last) = targets.len().min(most).checked_sub(1).map(|i| targets[i]) {
             (w, h) = (m.width, last.d + last.h);
-            if self.open() && self.cards.len() > most {
+            // the last line, the rest counted and "dismiss all": room for it whenever it stands (two cards or more)
+            if self.open() && self.cards.len() >= 2 {
                 h += m.gap + m.line;
             }
         }
@@ -1364,7 +1365,7 @@ mod tests {
         let h = s.size(2000).1;
         let f = fills(&s, 2000, h);
         let each = 2.0 * 16.0 + 24.0 * 3.0;
-        assert_eq!(h, 3.0 * each + 2.0 * 8.0);
+        assert_eq!(h, 3.0 * each + 2.0 * 8.0 + 8.0 + 24.0, "three cards and their last line, dismiss all");
         assert!(f.iter().all(|r| r.0 == 0.0 && r.2 == 360.0 && r.3 == each), "each whole and as wide: {f:?}");
         s.leave_pointer(3000);
         assert!(!s.open());
@@ -1562,6 +1563,7 @@ mod tests {
         let h = s.size(1000).1;
         let poses = s.poses(1000);
         let (line, _) = s.line_rect(&poses, h).expect("two cards open: the line stands");
+        assert!(line.y + line.h <= h, "the surface holds the line: {} of {h}", line.y + line.h);
         let all = s.all_rect(&line);
         let (x, y) = (all.x + all.w / 2.0, all.y + all.h / 2.0);
         assert_eq!(s.hit(x, y, 1000, h), Some((0, Part::All)));
