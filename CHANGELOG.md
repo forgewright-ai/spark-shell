@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.219.26
+
+- spark-shell starts every Python program of its own isolated
+  (python3 -I): Python's path variables and your own site-packages
+  no longer reach its code.
+
 ## v0.219.25
 
 - `spark-shell on` shows what it can set up as numbered rows, each
