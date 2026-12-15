@@ -15,8 +15,8 @@ import subprocess
 import sys
 import time
 
-import compositor
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
+import compositor  # noqa: E402
 from spark_lang import tr  # noqa: E402
 
 

@@ -13,6 +13,7 @@ import sys
 import time
 import uuid
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
 from vpn import Lifetime, Refused
 from vpn_connections import Connections
 from vpn_recovery import discover

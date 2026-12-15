@@ -11,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ADAPTER = Path(__file__).resolve().parents[1] / "lib/apps.py"
@@ -25,6 +26,14 @@ class Contracts(unittest.TestCase):
         for data in ([], "text", 3, None):
             with self.assertRaises(ValueError):
                 apps.request(data)
+
+    def test_the_apps_hidden_by_default_are_the_trees_list(self):
+        # purple line 94: distro/apps-hidden, an id and its reason a line; the adapter marks them for home
+        self.assertEqual(apps.hidden_by_default(), {"footclient.desktop", "foot-server.desktop", "qv4l2.desktop", "qvidcap.desktop"})
+        for line in apps.HIDDEN_LIST.read_text().splitlines():
+            if line and not line.startswith("#"):
+                self.assertTrue(len(line.split("\t")) == 2 and line.split("\t")[1].strip(), "each with its reason: %r" % line)
+        self.assertEqual(apps.hidden_by_default(Path("/nonexistent")), set(), "no list: none hidden by it")
 
     def test_exact_window_identity_and_compositor_focus_order(self):
         one = {"id": 1, "app_id": "org.example.Editor", "name": "one"}
@@ -217,6 +226,167 @@ class DesktopEntries(unittest.TestCase):
         self.assertIn("error", self.call(op="launch", id="broken.desktop", mode="focus"))
         self.assertIn("error", self.call(op="details", id="gone.desktop"))
         self.assertEqual(self.call(op="catalog")["apps"], [], "GIO excludes an unavailable executable")
+
+
+
+WATCHER = ADAPTER.parent / "launch_watch.py"
+wspec = importlib.util.spec_from_file_location("launch_watch", WATCHER)
+launch_watch = importlib.util.module_from_spec(wspec)
+wspec.loader.exec_module(launch_watch)
+
+
+requires_linux = unittest.skipUnless(sys.platform.startswith("linux"), "the pid tree is read from /proc, the subreaper is Linux's")
+
+
+@requires_linux
+class LaunchWatch(unittest.TestCase):
+    """The card of a slow launch (purple's spec of 2026-12-13): each way it ends, with real programs that start
+    slowly, fail, hand off or never map, and the window events as a list fed in."""
+
+    @classmethod
+    def setUpClass(cls):
+        import ctypes
+        ctypes.CDLL(None).prctl(launch_watch.PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0)   # as the watcher makes itself
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="launch-watch-test-")
+        self.root = Path(self.tmp.name)
+        self.said, self.closed, self.feed, self.ended_at = [], [], [], None
+
+    def tearDown(self):
+        for p in getattr(self, "procs", []):
+            try:
+                os.killpg(p.pid, 9)
+            except OSError:
+                pass
+        while True:
+            try:
+                if os.waitpid(-1, os.WNOHANG)[0] == 0:
+                    break
+            except ChildProcessError:
+                break
+        self.tmp.cleanup()
+
+    def start(self, script):
+        p = subprocess.Popen(["sh", "-c", script], start_new_session=True)
+        self.procs = getattr(self, "procs", []) + [p]
+        return p.pid
+
+    def events(self, timeout):
+        time.sleep(timeout)
+        out, self.feed = [e for when, e in self.feed if when <= time.monotonic()], [(w, e) for w, e in self.feed if w > time.monotonic()]
+        return out
+
+    def watch(self, pid, ids=("org.example.Slow",), over=lambda: False, none_after=1.5, most=4):
+        w = launch_watch.Watch("slow", ids, pid, [7], lambda text, stay, body="": self.said.append((text + (" / " + body if body else ""), stay)),
+                               lambda: self.closed.append(True), self.events, over, none_after=none_after, most=most, tick=0.1)
+        return w.run()
+
+    def window(self, after, **con):
+        self.feed.append((time.monotonic() + after, {"change": "new", "container": {"id": 99, **con}}))
+
+    def test_slow_then_its_window_closes_the_card(self):
+        pid = self.start("sleep 30")
+        self.window(0.5, app_id="org.example.Slow")
+        self.assertEqual(self.watch(pid), "window")
+        self.assertEqual((self.said, self.closed), ([("starting slow", True)], [True]))
+
+    def test_a_window_already_there_or_of_another_app_is_not_its_window(self):
+        pid = self.start("sleep 30")
+        self.feed.append((0, {"change": "new", "container": {"id": 7, "app_id": "org.example.Slow"}}))
+        self.window(0.2, app_id="org.example.Other")
+        self.window(0.4, window_properties={"class": "org.example.Slow"})
+        self.assertEqual(self.watch(pid), "window", "the X11 class counts, the window there before and another app do not")
+
+    def test_an_early_failing_exit_says_its_status_and_stays_the_usual_time(self):
+        self.assertEqual(self.watch(self.start("sleep 0.3; exit 3")), "failed")
+        self.assertEqual(self.said[-1], ("slow ended (status 3) / before a window opened", False))
+        self.assertEqual(self.closed, [])
+
+    def test_a_launcher_that_hands_off_waits_for_its_child_s_window(self):
+        pidfile = self.root / "child"
+        pid = self.start("sleep 30 & echo $! > %s; exit 0" % pidfile)
+        for _ in range(50):
+            if pidfile.exists() and pidfile.read_text().strip():
+                break
+            time.sleep(0.02)
+        child = int(pidfile.read_text())
+        self.window(0.8, app_id="steamwebhelper", pid=child)   # another app id: its process descends from the launch
+        self.assertEqual(self.watch(pid), "window")
+        self.assertEqual(self.said, [("starting slow", True)], "the launcher's exit 0 said nothing")
+
+    def test_never_maps_with_a_process_alive_says_still_starting_then_ends_at_the_most(self):
+        self.assertEqual(self.watch(self.start("sleep 30")), "most")
+        self.assertEqual(self.said, [("starting slow", True), ("slow is still starting", True)])
+        self.assertEqual(self.closed, [True])
+
+    def test_never_maps_with_nothing_alive_says_no_window_and_goes(self):
+        self.assertEqual(self.watch(0), "none")   # no pid known: a New window action, a D-Bus activated app
+        self.assertEqual(self.said[-1], ("slow opened no window / in 2 minutes", False))
+
+    def test_a_clean_exit_with_nothing_left_closes_the_card(self):
+        self.assertEqual(self.watch(self.start("exit 0")), "done")
+        self.assertEqual((self.said, self.closed), ([("starting slow", True)], [True]))
+
+    def test_the_session_ending_ends_the_watch(self):
+        ends = time.monotonic() + 0.5
+        self.assertEqual(self.watch(self.start("sleep 30"), over=lambda: time.monotonic() > ends), "over")
+        self.assertEqual(self.closed, [True])
+
+    def test_one_watcher_an_app_and_nothing_left_in_the_runtime_folder(self):
+        run = self.root / "run"
+        run.mkdir(mode=0o700)
+        old = os.environ.get("XDG_RUNTIME_DIR")
+        os.environ["XDG_RUNTIME_DIR"] = str(run)
+        try:
+            first = launch_watch.lock_for("org.example.Slow")
+            self.assertIsNotNone(first)
+            self.assertIsNone(launch_watch.lock_for("org.example.Slow"), "a second launch leaves the card to the first")
+            self.assertIsNotNone(launch_watch.lock_for("org.example.Other"))
+        finally:
+            if old is None:
+                del os.environ["XDG_RUNTIME_DIR"]
+            else:
+                os.environ["XDG_RUNTIME_DIR"] = old
+        os.unlink(first[1])
+        os.close(first[0])
+        self.assertEqual(len(list(run.iterdir())), 1, "its lock gone with it: only the other's is there")
+
+    def test_the_event_stream_is_read_whole_across_its_writes(self):
+        fake = self.root / "swaymsg"
+        fake.write_text('#!/bin/sh\nprintf \'{"change":"new","container":{"id":1}}\\n{"change":"fo\'\nsleep 0.2\nprintf \'cus","container":{"id":2}}\\n\'\n')
+        fake.chmod(0o755)
+        events = launch_watch.Events([str(fake)])
+        got = []
+        for _ in range(20):
+            got += events.poll(0.1)
+            if events.ended:
+                break
+        events.close()
+        self.assertEqual([e["container"]["id"] for e in got], [1, 2])
+        self.assertTrue(events.ended, "the stream's end is seen: the session went")
+
+    def test_the_session_is_over_when_nobody_listens_on_its_socket(self):
+        import socket
+        run = self.root / "wl"
+        run.mkdir()
+        env = {"XDG_RUNTIME_DIR": str(run), "WAYLAND_DISPLAY": "wayland-9"}
+        old = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        try:
+            self.assertTrue(launch_watch.session_over(), "no socket file")
+            s = socket.socket(socket.AF_UNIX)
+            s.bind(str(run / "wayland-9"))
+            s.listen(4)
+            self.assertFalse(launch_watch.session_over(), "one listens")
+            s.close()
+            self.assertTrue(launch_watch.session_over(), "the file a dead compositor left: refused")
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
 
 
 if __name__ == "__main__":

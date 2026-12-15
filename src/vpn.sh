@@ -13,7 +13,7 @@ vpn_session_start() {
     rm -f "$TMP/vpn.session"
     [ "$OS" != Darwin ] || return 0
     _vsr=$(exec sh -c 'echo "$PPID"')   # this shell's pid, not $$: the observer checks its parent, and a subshell may fork it
-    ( provide_close_authority; exec python3 "$REPO/lib/vpn_session.py" serve "$TMP" "$_vsr" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- & VPN_SESSION_PID=$!
+    ( provide_close_authority; exec python3 -I "$REPO/lib/vpn_session.py" serve "$TMP" "$_vsr" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- & VPN_SESSION_PID=$!
     _vst=0
     while [ ! -f "$TMP/vpn.session" ] && kill -0 "$VPN_SESSION_PID" 2>/dev/null && [ "$_vst" -lt 50 ]; do sleep .1; _vst=$((_vst + 1)); done
     if [ -f "$TMP/vpn.session" ]; then
@@ -36,7 +36,7 @@ vpn_request() {
     if [ -n "${VPN_SESSION_FILE:-}" ] && [ -f "$VPN_SESSION_FILE" ]; then
         IFS= read -r SPARK_SHELL_VPN_SESSION < "$VPN_SESSION_FILE"; export SPARK_SHELL_VPN_SESSION
     fi
-    python3 "$REPO/lib/vpn_session.py" call
+    python3 -I "$REPO/lib/vpn_session.py" call
 }
 provide_vpn_rows() {
     if printf '%s\n' '{"action":"list","target":null,"value":null}' | vpn_request > "$TMP/vpn.profiles"; then
@@ -127,7 +127,7 @@ provide_vpn_prepared() {   # REFERENCE -- private draft, revalidated before ever
 provide_vpn_call() {   # ID TOOL ARGUMENTS; the caller already consumed one exact human grant
     # Private form values stay in memory and pipes throughout normalization.
     # A request file would retain credentials if this worker were interrupted.
-    if ! _vpn_input=$(printf '%s' "$3" | python3 "$REPO/lib/vpn_contract.py" call "$2"); then
+    if ! _vpn_input=$(printf '%s' "$3" | python3 -I "$REPO/lib/vpn_contract.py" call "$2"); then
         provide_refuse "$1" 'the complete VPN request was refused'; return 0
     fi
     printf '%s' "$_vpn_input" | vpn_request > "$TMP/vpn.result" || :
