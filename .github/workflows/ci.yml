@@ -270,6 +270,7 @@ jobs:
           python3 -I test/modules_check.py
           python3 -I test/icons_check.py
           python3 -I test/paths_check.py
+          python3 -I test/python_isolated_check.py
           python3 -I test/screen_hold_test.py
       - name: the idle screen's savers
         timeout-minutes: 10   # 5 to 7 minutes on 2026-12-09; a hang here is named here, not as the job's whole time
@@ -832,6 +833,9 @@ jobs:
           python3 -I test/netdrive_test.py
           python3 -I test/scanners_test.py
           EOF
+      - name: the shell starts Python isolated, and each script it starts loads so under Apple's python3, no trap run
+        timeout-minutes: 5
+        run: /usr/bin/python3 -I test/python_isolated_check.py
       - name: the Terminal.app helper, built and never applied
         timeout-minutes: 5   # seconds when it works; a hang here is named here
         run: SPARK_SHELL_NO_APPLY=1 /usr/bin/python3 test/terminal_test.py

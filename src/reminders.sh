@@ -190,7 +190,7 @@ rem_match() {   # rem_match ID -> the line by UID or unique title
 rem_find() { rem_list | rem_match "$1"; }   # rem_find NAME|UID -> one line
 rem_time_check() {   # rem_time_check START [TEXT] -> 0 when the local time is unambiguous
     command -v python3 >/dev/null 2>&1 || { echo "$(tl 'Reminders need Python 3 to verify the local time before saving.')"; return 1; }
-    if _rtc=$(python3 "$REPO/lib/reminders.py" "$1" "${2:-}" 2>/dev/null) && [ "$_rtc" = ok ]; then return 0; fi
+    if _rtc=$(python3 -I "$REPO/lib/reminders.py" "$1" "${2:-}" 2>/dev/null) && [ "$_rtc" = ok ]; then return 0; fi
     printf '%s\n' "${_rtc:-The local time could not be verified; check the time settings before saving.}"
     return 1
 }
@@ -223,7 +223,7 @@ rem_act() {   # rem_act add|done|snooze|restore ARG
             rem_time_check "$_s" "$_t" || return 1
             [ "$_s" -gt "$(date +%Y%m%d%H%M)" ] || { echo "$(tl '%s has passed: say a time to come' "$(rem_said "$_s")")"; return 1; }
             _rd=$(rem_list | awk -F '\t' -v s="$_s" -v t="$(panel_lower "$_t")" '$1 == s && tolower($3) == t { print $3; exit }'); [ -z "$_rd" ] || { echo "$(tl '%s %s is a reminder already' "$(rem_said "$_s")" "$_rd")"; return 1; }   # the same words at the same minute: once
-            _u=$(python3 "$REPO/lib/reminders.py" --uid 2>/dev/null) || { echo "$(tl 'could not create a private reminder identity; nothing saved')"; return 1; }
+            _u=$(python3 -I "$REPO/lib/reminders.py" --uid 2>/dev/null) || { echo "$(tl 'could not create a private reminder identity; nothing saved')"; return 1; }
             [ "${#_u}" = 48 ] && printf '%s\n' "$_u" | LC_ALL=C grep -Eq '^spark-shell-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' || { echo 'could not create a private reminder identity; nothing saved'; return 1; }
             mkdir_private "$CAL_DIR"
             _rb=$CAL_DIR/$(date +%s)-$$; _f=$_rb.ics; _rn=2
@@ -302,14 +302,14 @@ rem_due_line() {   # -> "due: WORDS  " for tmux's status line while a reminder i
 }
 
 # --- scanners
-scanner_status_now() { python3 "$REPO/lib/scanners.py" status; }
+scanner_status_now() { python3 -I "$REPO/lib/scanners.py" status; }
 # five minutes, a failure too: SANE asks every backend in turn, about seven seconds, and the dialog reads again in a
 # quarter second. Looking again forgets it
 scanner_status() { panel_kept scanners.status 300 scanner_status_now 'the scanners could not be listed'; }
 scanner_run() {   # scanner_run ACTION [SCANNER [FORMAT]] -> its receipt; exit 1 with the reason
-    if SCANNERS_KNOWN=$PANEL_CACHE/scanners.status python3 "$REPO/lib/scanners.py" "$@" > "$TMP/scanners.result" 2> "$TMP/scanners.error"; then jq -r .receipt "$TMP/scanners.result"
+    if SCANNERS_KNOWN=$PANEL_CACHE/scanners.status python3 -I "$REPO/lib/scanners.py" "$@" > "$TMP/scanners.result" 2> "$TMP/scanners.error"; then jq -r .receipt "$TMP/scanners.result"
     else scrub_text < "$TMP/scanners.error"; return 1; fi
 }
 # the document being scanned, as SCANNER TAB PAGES; nothing when none is open. Its batch lives where lib/scanners.py
 # batch_folder() keeps it: no process when there is none
-scanner_batch() { [ ! -f "${XDG_RUNTIME_DIR:-/nonexistent}/spark-shell/scan/batch.json" ] || python3 "$REPO/lib/scanners.py" batch | jq -r 'select(.scanner) | [.scanner, .pages] | @tsv'; }
+scanner_batch() { [ ! -f "${XDG_RUNTIME_DIR:-/nonexistent}/spark-shell/scan/batch.json" ] || python3 -I "$REPO/lib/scanners.py" batch | jq -r 'select(.scanner) | [.scanner, .pages] | @tsv'; }

@@ -121,7 +121,7 @@ WIFI_KEYS_FOLDER=etc/wpa_supplicant
 wifi_keys_state() {   # -> closed | ours | closable | noacl | open | unknown | fixed | unseen, or "exposed" or "left", a tab and the file (none where it is not named for a command); nothing where no wpa_supplicant runs this machine's radio from a file
     [ "$OS" = Linux ] || return 0
     _wki=$(wifi_if)   # the radio the Wi-Fi page runs: its service's file, as a session there sees it
-    python3 -B "$REPO/lib/wifi_live.py" keys "$ROOT/proc" "$ROOT/$WIFI_KEYS_FOLDER" ${_wki:+"$_wki"} 2>/dev/null || :
+    python3 -B -I "$REPO/lib/wifi_live.py" keys "$ROOT/proc" "$ROOT/$WIFI_KEYS_FOLDER" ${_wki:+"$_wki"} 2>/dev/null || :
 }
 WIFI_KEYS_ACL=0200000001000700ffffffff04000000ffffffff20000000ffffffff   # u::rwx,g::---,o::---, as the kernel keeps it (lib/wifi_live.py OWNER_ONLY)
 wifi_keys_apply() {   # on desktop: the folder's default ACL, where a save would open the file of keys
@@ -141,7 +141,7 @@ wifi_keys_apply() {   # on desktop: the folder's default ACL, where a save would
 }
 wifi_keys_off() {   # by the record only, and only the ACL as on set it: one changed since is its admin's
     [ -e "$STATE_DIR/wifi.keys" ] || return 0
-    case $(python3 -B "$REPO/lib/wifi_live.py" acl "$ROOT/$WIFI_KEYS_FOLDER" 2>/dev/null) in
+    case $(python3 -B -I "$REPO/lib/wifi_live.py" acl "$ROOT/$WIFI_KEYS_FOLDER" 2>/dev/null) in
         ours) ;;
         none|other) [ "$MODE" = dry ] || rm -f "$STATE_DIR/wifi.keys"; return 0 ;;   # gone, or its admin's now: nothing of this code's is left there
         *) return 0 ;;   # not looked at (no python3 here now): the record stays for an off that can look
@@ -362,7 +362,7 @@ wifi_session_start() {   # one observer per Wi-Fi provider, before its first dis
     _wsm=$(wifi_tool); _wsi=$(wifi_if)
     [ -n "$_wsm" ] && [ -n "$_wsi" ] || return 0
     _wsp=$(exec sh -c 'echo "$PPID"')   # this shell's pid, the observer's parent: in a subshell $$ names another
-    ( provide_close_authority; exec python3 "$REPO/lib/wifi_session.py" "$_wsm" "$_wsi" "$TMP" "$_wsp" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & WIFI_SESSION_PID=$!
+    ( provide_close_authority; exec python3 -I "$REPO/lib/wifi_session.py" "$_wsm" "$_wsi" "$TMP" "$_wsp" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & WIFI_SESSION_PID=$!
     _wst=0
     while [ ! -f "$TMP/wifi.session" ] && kill -0 "$WIFI_SESSION_PID" 2>/dev/null && [ "$_wst" -lt 50 ]; do sleep .1; _wst=$((_wst + 1)); done
     if [ -f "$TMP/wifi.session" ]; then
@@ -385,12 +385,12 @@ wifi_session_read() {
     fi
 }
 wifi_profiles() { read_once wifi.profiles wifi_profiles_now; }
-wifi_profiles_now() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" list; }
+wifi_profiles_now() { wifi_session_read; python3 -I "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" list; }
 wifi_access_points() { read_once wifi.points wifi_access_points_now; }
-wifi_access_points_now() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" around; }
+wifi_access_points_now() { wifi_session_read; python3 -I "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" around; }
 wifi_interface() { read_once wifi.interface wifi_interface_now; }   # the rows are built twice a read: asked once
-wifi_interface_now() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" interface; }
-wifi_profile_selected() { python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" show "$1"; }
+wifi_interface_now() { wifi_session_read; python3 -I "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" interface; }
+wifi_profile_selected() { python3 -I "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" show "$1"; }
 wifi_is_ref() {   # profile references cannot be confused with a valid 32-byte SSID
     case $1 in
         wifi:*:*|wifi-ap:*:*|wifi-device:*:*) _wl=${1#*:}; _wr=${_wl#*:}; _wl=${_wl%%:*}; [ "${#_wl}" = 32 ] && [ "${#_wr}" = 64 ] || return 1; case $_wl$_wr in *[!a-f0-9]*) return 1 ;; esac ;;
@@ -402,12 +402,12 @@ wifi_profile_act() {   # ACTION EXACT-REF -- native public profile identity, nev
     [ "$MODE" != dry ] || { echo "$(tl 'would %s the selected native Wi-Fi target' "$1")"; return 0; }
     _wpr=0
     if [ "$1" = hidden ]; then
-        printf '%s\n' "${3:-}" | python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" hidden "$2" "--ssid=$4" --security "$5" > "$TMP/wifi.result" || _wpr=$?
+        printf '%s\n' "${3:-}" | python3 -I "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" hidden "$2" "--ssid=$4" --security "$5" > "$TMP/wifi.result" || _wpr=$?
     elif [ "$1" = join ]; then
-        printf '%s\n' "${3:-}" | python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" join "$2" > "$TMP/wifi.result" || _wpr=$?
+        printf '%s\n' "${3:-}" | python3 -I "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" join "$2" > "$TMP/wifi.result" || _wpr=$?
     else
         wifi_session_read
-        python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" "$1" "$2" > "$TMP/wifi.result" || _wpr=$?
+        python3 -I "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" "$1" "$2" > "$TMP/wifi.result" || _wpr=$?
     fi
     jq -r '.undo // empty' "$TMP/wifi.result" > "$TMP/network.undo"
     jq -r '.status // "unconfirmed"' "$TMP/wifi.result" > "$TMP/action.status"
@@ -447,7 +447,7 @@ network_action() (   # ACTION "DEVICE key=value..." [check] [SECTION]
             [ "${4:-}" = wifi ] || { echo "$(tl 'a Wi-Fi join receipt belongs to Wi-Fi recovery')"; return 1; }
             wifi_session_read
             if [ "$_check" = check ]; then
-                python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" show-recovery "$_value" >/dev/null
+                python3 -I "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" show-recovery "$_value" >/dev/null
             elif [ "$MODE" = dry ]; then echo "$(tl 'would recover the selected native Wi-Fi connection')"
             else wifi_profile_act restore "$_value"; fi
             return ;;
@@ -463,9 +463,9 @@ network_action() (   # ACTION "DEVICE key=value..." [check] [SECTION]
         auto|restore) [ "$#" = 0 ] || return 1 ;;
         *) return 1 ;;
     esac
-    if [ "$_check" = check ]; then python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" --check "$_action" "$_device" "$@"; return; fi
+    if [ "$_check" = check ]; then python3 -I "$REPO/lib/network.py" --state "$STATE_DIR/network" --check "$_action" "$_device" "$@"; return; fi
     if [ "$MODE" = dry ]; then echo "$(tl 'would change native network settings for %s' "$_device")"; return; fi
-    python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_action" "$_device" "$@" > "$TMP/network.result" 2> "$TMP/network.error" || {
+    python3 -I "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_action" "$_device" "$@" > "$TMP/network.result" 2> "$TMP/network.error" || {
         jq -r '.status // "unconfirmed"' "$TMP/network.result" > "$TMP/action.status"
         cat "$TMP/network.error"; return 1;
     }
@@ -511,7 +511,7 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
     : > "$TMP/network.families"
     for _nf in ipv4 ipv6; do
         _show=show; [ "$_nf" != ipv6 ] || _show=show6; _nw=''; _nidle=''
-        if ! python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_show" "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
+        if ! python3 -I "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_show" "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
             # The page is what the interface holds where nothing takes this family's settings (absent), and where
             # NetworkManager does and no connection is in use (idle). Any other refusal is said in its own words.
             case $(jq -r '.status // empty' "$TMP/network.show" 2>/dev/null) in
@@ -572,7 +572,7 @@ layout_network() {
         setup)
             if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "install NetworkManager" || refuse 'network setup unchanged (use --yes to confirm)'; fi
             wifi_setup; return ;;
-        show) [ "$#" = 2 ] || refuse "$(tl 'network show takes an interface')"; python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$2"; return ;;
+        show) [ "$#" = 2 ] || refuse "$(tl 'network show takes an interface')"; python3 -I "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$2"; return ;;
         address) [ "$#" = 4 ] || refuse "$(tl 'network address takes an interface, address with prefix and gateway (or none)')"; _nv="$2 address=$3 gateway=$4" ;;
         dns) [ "$#" = 3 ] || refuse "$(tl 'network dns takes an interface and servers (comma separated, or auto)')"; _nv="$2 servers=$3" ;;
         auto|restore) [ "$#" = 2 ] || refuse "$(tl 'network %s takes one value' "$1")"; _nv=$2 ;;
@@ -582,7 +582,7 @@ layout_network() {
         _nd=${_nv%% *}
         case $_network_family:$_nd in ipv6:net:*|ipv4:net6:*) refuse "$(tl 'the selected native connection belongs to a different IP family')" ;; esac
         case $_nd in net:*:*|net6:*:*) ;; *)
-            _nt=$(python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$_nd" | jq -er .target) || return 1
+            _nt=$(python3 -I "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$_nd" | jq -er .target) || return 1
             _nv=$_nt${_nv#"$_nd"} ;;
         esac
         _ni=${_nv%% *}; _ni=${_ni#*:}; _ni=${_ni%:*}
@@ -604,7 +604,7 @@ bt_running_now() {
 bt_check() {
     if ! command -v bluetoothctl >/dev/null 2>&1; then chk bluetooth warn "bluez is not installed" "spark-shell on desktop"
     elif ! bt_running; then chk bluetooth warn "bluetoothd is not running" "spark-shell on desktop"
-    elif ! python3 -c 'import dbus; from gi.repository import GLib' >/dev/null 2>&1; then chk bluetooth warn "pairing needs the native Python D-Bus bindings" "spark-shell on desktop"
+    elif ! python3 -I -c 'import dbus; from gi.repository import GLib' >/dev/null 2>&1; then chk bluetooth warn "pairing needs the native Python D-Bus bindings" "spark-shell on desktop"
     else chk bluetooth ok "bluetoothd runs; native pairing questions are available"; fi
 }
 bt_apply() {   # the distribution's bluetooth service enabled and started
@@ -649,10 +649,10 @@ bt_list_now() {
         printf '%s\t%s\t%s\t%s\n' "$mac" "$name" "$p" "$c"
     done
 }
-bt_targets() { python3 "$REPO/lib/bluetooth.py" devices list; }
+bt_targets() { python3 -I "$REPO/lib/bluetooth.py" devices list; }
 bt_target_act() {   # ACTION EXACT-REF [VALUE] -- BlueZ revalidates adapter and device
     _btr=0
-    python3 "$REPO/lib/bluetooth.py" devices "$@" --bridge "${BT_BRIDGE:-}" > "$TMP/bt.result" || _btr=$?
+    python3 -I "$REPO/lib/bluetooth.py" devices "$@" --bridge "${BT_BRIDGE:-}" > "$TMP/bt.result" || _btr=$?
     jq -r '.status // "unconfirmed"' "$TMP/bt.result" > "$TMP/action.status"
     jq -r '.receipt // "the Bluetooth result could not be confirmed"' "$TMP/bt.result"
     panel_forget bt.list

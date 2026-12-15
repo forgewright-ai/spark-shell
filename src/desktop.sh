@@ -28,14 +28,14 @@ runtime_adopt() {
 }
 
 # cmd_desktop [WORDS] -- sway as a child, never exec: the EXIT trap cleans TMP
-home_open() { python3 "$REPO/lib/home.py" open "$REPO/spark-shell" "${1:-}"; }   # home_open [VIEW]
+home_open() { python3 -I "$REPO/lib/home.py" open "$REPO/spark-shell" "${1:-}"; }   # home_open [VIEW]
 home_view() {   # home_view FILE -- the file in home's view: the pictures' app xdg-open runs (spark-shell-pictures.desktop); a file the view cannot show, home says why
     [ "$#" = 1 ] && [ -n "$1" ] || refuse "$(tl 'home --file takes one file')"
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own picture viewer')"
     case $1 in *[[:cntrl:]]*) refuse "$(tl 'a name with a control character is not viewed')" ;; esac
     _hv=$1; case $_hv in -*) _hv=./$_hv ;; esac   # a name, never an option of realpath's
     _hv=$(realpath "$_hv" 2>/dev/null) && [ -f "$_hv" ] || refuse "$(tl '%s is not a file' "$1")"
-    python3 "$REPO/lib/home.py" open "$REPO/spark-shell" --file "$_hv"
+    python3 -I "$REPO/lib/home.py" open "$REPO/spark-shell" --file "$_hv"
 }
 cmd_desktop() {
     case ${1:-} in --trial) shift; trial_timer "$@"; return ;; esac   # before the config: a bad line in it never keeps a screen from going back
@@ -54,7 +54,7 @@ cmd_desktop() {
         --full-back) shift; files_full_watch "$@"; return ;;   # the files provider's: a video played over full screen has ended
         --motion) theme_load 2>/dev/null || :; ART_STILLS_READ=1; motion_follow; return ;;   # sway's exec_always: it has read the stills file just now
         --screens) theme_load 2>/dev/null || :; art_screens_changed; return ;;   # the bar's output events: a screen came, went, moved or turned
-        --chat) python3 "$REPO/lib/home.py" open "$REPO/spark-shell" chat; return ;;
+        --chat) python3 -I "$REPO/lib/home.py" open "$REPO/spark-shell" chat; return ;;
         home) if [ "${2:-}" = --file ]; then shift 2; home_view "$@"; else home_open "${2:-}"; fi; return ;;
         voice) shift; voice_cmd "$@"; return ;;
         memory) shift; memory_cmd_desktop "$@"; return ;;
@@ -213,7 +213,7 @@ saver_step() {   # saver_step NAME -> the receipt; 1 when refused (theme saver, 
     config_set DISPLAY_SAVER "$1" >/dev/null; DISPLAY_SAVER=$1; export DISPLAY_SAVER
     echo "$(tl 'idle screen shows %s' "$(saver_words "$1")")"
 }
-saver_can() { case ${SAVER_CAN_NOW:-} in 1) return 0 ;; 0) return 1 ;; esac; _sver=$(saver_version); [ -n "$_sver" ] && [ "$(python3 "$REPO/lib/saver.py" --version 2>/dev/null)" = "$_sver" ]; }   # a real python3, not a stub
+saver_can() { case ${SAVER_CAN_NOW:-} in 1) return 0 ;; 0) return 1 ;; esac; _sver=$(saver_version); [ -n "$_sver" ] && [ "$(python3 -I "$REPO/lib/saver.py" --version 2>/dev/null)" = "$_sver" ]; }   # a real python3, not a stub
 saver_enum() { _sve=''; for _sn in $SAVER_OWN $SAVER_NAMES; do _sve="${_sve:+$_sve|}$_sn"; done; printf '%s' "$_sve"; }   # clock|art|... for a tool's enum, with no process started
 saver_known() { for _sn in $SAVER_OWN $SAVER_NAMES; do [ "$_sn" != "$1" ] || return 0; done; return 1; }   # saver_known NAME
 saver_words() { case $1 in clock) echo "$(tl 'the clock alone')" ;; art) echo "$(tl 'the art, the clock over it')" ;; *) echo "$(tl 'the %s screensaver' "$1")" ;; esac; }   # saver_words NAME
@@ -228,7 +228,7 @@ idle_plate() {   # the clock's colors over the art: the palette's own, on a plat
 }
 idle_clock() {   # the time and the date, each minute; USR1 (idle_relook): a theme applied, the next frame wears it
     _irl=''; trap '_irl=1' USR1   # first: a saver running meanwhile is no reason for the window to close
-    case " $SAVER_OWN " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) if saver_can; then python3 "$REPO/lib/saver.py" "$DISPLAY_SAVER" && return 0; fi ;; esac   # a failure falls through to the clock
+    case " $SAVER_OWN " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) if saver_can; then python3 -I "$REPO/lib/saver.py" "$DISPLAY_SAVER" && return 0; fi ;; esac   # a failure falls through to the clock
     [ "${DISPLAY_SAVER:-clock}" != art ] || [ "$(art_of "${THEME:-none}" | jq -r .clock 2>/dev/null)" != false ] || { idle_side; return 0; }   # a family that rests without a clock
     _pl=''; [ "${DISPLAY_SAVER:-clock}" != art ] || idle_plate
     printf '\033[?25l'; trap 'idle_clock_end; idle_back; exit 0' INT TERM HUP
@@ -264,7 +264,7 @@ idle_clock() {   # the time and the date, each minute; USR1 (idle_relook): a the
 idle_side() {   # the saver without its clock, or nothing
     case ${DISPLAY_SAVER:-clock} in
         clock|art|drift) ;;   # nothing to draw without the clock
-        *) if saver_can; then python3 "$REPO/lib/saver.py" "$DISPLAY_SAVER" --no-clock && return 0; fi ;;
+        *) if saver_can; then python3 -I "$REPO/lib/saver.py" "$DISPLAY_SAVER" --no-clock && return 0; fi ;;
     esac
     printf '\033[?25l\033[2J'; trap 'idle_clock_end; idle_back; exit 0' INT TERM HUP
     _ist=''

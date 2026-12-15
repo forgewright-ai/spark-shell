@@ -445,7 +445,7 @@ else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
-    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py) exec "%s" "$@" ;; esac\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
+    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
     cat > "$H/lx/systemctl" <<'EOF'
 #!/bin/sh
 st=${SPARK_SHELL_ROOT:-$HOME/root}/units
@@ -578,7 +578,7 @@ snap() { ( cd "$H" && find . -print | LC_ALL=C sort && find . -type f -exec cksu
 A() { SPARK_SHELL_TEST_TTY=1 PATH=$H/lx:$PATH sh "$SH" "$@"; }   # spark-shell with an answer on stdin (the assignments on sh, never kept)
 
 native_adapter_fixtures() {
-    printf '#!/bin/sh\ncase $1 in */lib/bluetooth.py|*/lib/wifi_profiles.py|*/lib/wifi_session.py|*/lib/storage.py) exec "%s" "%s/test/native_cli_fixture.py" "$@" ;; esac\nexec "%s" "$@"\n' "$fixture_python" "$REPO" "$fixture_python" > "$H/.local/bin/python3"
+    printf '#!/bin/sh\nf=; [ "$1" != -I ] || { f=-I; shift; }\ncase $1 in */lib/bluetooth.py|*/lib/wifi_profiles.py|*/lib/wifi_session.py|*/lib/storage.py) exec "%s" "%s/test/native_cli_fixture.py" "$@" ;; esac\nexec "%s" $f "$@"\n' "$fixture_python" "$REPO" "$fixture_python" > "$H/.local/bin/python3"
     chmod +x "$H/.local/bin/python3"
 }
 bar_fixture() {   # a wire up, wifi up at 49/70, a bluetooth controller with a device, a battery at 80, two ALSA cards (0 plays and captures, 1 plays)
@@ -4179,8 +4179,8 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
     mkdir -p "$H/svx" "$H/nopy" "$H/pyl" "$H/clk"
     ln -sf "$py3" "$H/svx/python3"                                       # a python3 that runs the savers
     printf '#!/bin/sh\nexit 127\n' > "$H/nopy/python3"                   # one that cannot
-    printf '#!/bin/sh\ncase "$2" in --version|*/lib/apart.py) exec %s "$@" ;; esac\necho "python3 $*" >> "$HOME/py.log"\nexit 0\n' "$py3" > "$H/pyl/python3"   # logs the saver it was asked to run
-    printf '#!/bin/sh\ncase "$2" in --version|*/lib/apart.py) exec %s "$@" ;; esac\nexit 3\n' "$py3" > "$H/clk/python3"                                          # a saver that fails
+    printf '#!/bin/sh\ncase "$2 ${3:-}" in *" --version"|*/lib/apart.py*) exec %s "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "$HOME/py.log"\nexit 0\n' "$py3" > "$H/pyl/python3"   # logs the saver it was asked to run
+    printf '#!/bin/sh\ncase "$2 ${3:-}" in *" --version"|*/lib/apart.py*) exec %s "$@" ;; esac\nexit 3\n' "$py3" > "$H/clk/python3"                                          # a saver that fails
     printf '#!/bin/sh\nexit 1\n' > "$H/clk/sleep"; printf '#!/bin/sh\necho "30 100"\n' > "$H/clk/stty"   # so the clock's loop ends after one drawing
     chmod +x "$H/nopy/python3" "$H/pyl/python3" "$H/clk/python3" "$H/clk/sleep" "$H/clk/stty"
     out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display 2>&1 | sed -n 1p)
@@ -10306,7 +10306,7 @@ if [ "$(uname -s)" != Darwin ]; then
     mv "$H/wpa_cli.keep" "$H/.local/bin/wpa_cli"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
     # the library ends without a word, as a crash does: the page names what it could not read, never a row with no name
     cp "$H/.local/bin/python3" "$H/python3.keep"
-    printf '#!/bin/sh\ncase $1 in */lib/wifi_profiles.py) exit 1 ;; esac\nexec "%s" "$@"\n' "$H/python3.keep" > "$H/.local/bin/python3"
+    printf '#!/bin/sh\n[ "$1" != -I ] || case $2 in */lib/wifi_profiles.py) exit 1 ;; esac\ncase $1 in */lib/wifi_profiles.py) exit 1 ;; esac\nexec "%s" "$@"\n' "$H/python3.keep" > "$H/.local/bin/python3"
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
     mv "$H/python3.keep" "$H/.local/bin/python3"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
     ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, .tool]] == [["connection settings", null], ["the saved networks could not be read", null]]' >/dev/null \
@@ -13982,7 +13982,7 @@ else
     printf '%s\n' "$out" | grep -qF 'browser: hello\033[2Jgone tab' && ! printf '%s' "$out" | LC_ALL=C grep -q "$(printf '\033\|\007\|\342\200\256')" && ok "desktop notifications: an escape written out in a notification stays words, and its control and bidi characters go" || bad "notification escape" "$(printf '%s' "$out" | od -c | head -5)"
     rc=0; out=$(sh "$SH" desktop notifications loud 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: notifications takes do-not-disturb on|off, dismiss, restore or open' ] && ok "desktop notifications WORD: refused in one line" || bad "notifications refuse" "rc=$rc $out"
     # the server's start: nothing where what it takes is not there or no bus is; one that runs is left alone; else the look file is written and python3 runs the server on the state file and the look, with the drawer a spark-bar here gives it
-    rm -f "$(cat "$HOME/bus.state")" "$(nfile look)"; printf '#!/bin/sh\ncase "$1" in */lib/notifications.py) printf "%%s\\n" "$*" >> "$HOME/server.asked"; exit 0 ;; esac\nexec %s "$@"\n' "$fixture_python" > "$H/.local/bin/python3"; chmod +x "$H/.local/bin/python3"
+    rm -f "$(cat "$HOME/bus.state")" "$(nfile look)"; printf '#!/bin/sh\nf=; [ "$1" != -I ] || { f=-I; shift; }\ncase "$1" in */lib/notifications.py) printf "%%s\\n" "$*" >> "$HOME/server.asked"; exit 0 ;; esac\nexec %s $f "$@"\n' "$fixture_python" > "$H/.local/bin/python3"; chmod +x "$H/.local/bin/python3"
     printf '#!/bin/sh\nexit 0\n' > "$H/ndraw"; chmod +x "$H/ndraw"
     env -u DBUS_SESSION_BUS_ADDRESS sh "$SH" desktop notifications start >/dev/null 2>&1 || :; SPARK_SHELL_NO_NOTIFY=1 sh "$SH" desktop notifications start >/dev/null 2>&1 || :; sleep 0.3; _s0=$(cat "$HOME/server.asked" 2>/dev/null || :)
     WAYLAND_DISPLAY=wayland-1 SPARK_SHELL_BAR=$H/ndraw sh "$SH" desktop notifications start >/dev/null 2>&1 || :
@@ -14066,7 +14066,7 @@ else
     rm -f "$HOME/calendar/old.ics" "$HOME/calendar/theirs.ics" "$HOME/calendar/late.ics" "$HOME/calendar/zone.ics" "$_rsince"; rm -rf "$HOME/calendar/done"
     # a click on it: notify-send says the action, and home opens at the reminders
     rm -f "$HOME/.local/state/spark-shell/reminders.fired" "$nlog" "$HOME/home.asked"; touch "$HOME/notify.click"
-    printf '#!/bin/sh\ncase "$2" in open) printf "%%s\\n" "$4" >> "$HOME/home.asked"; exit 0 ;; esac\nexec %s "$@"\n' "$fixture_python" > "$H/.local/bin/python3"; chmod +x "$H/.local/bin/python3"
+    printf '#!/bin/sh\nf=; [ "$1" != -I ] || { f=-I; shift; }\ncase "$2" in open) printf "%%s\\n" "$4" >> "$HOME/home.asked"; exit 0 ;; esac\nexec %s $f "$@"\n' "$fixture_python" > "$H/.local/bin/python3"; chmod +x "$H/.local/bin/python3"
     SPARK_SHELL_NO_CHIME=1 WAYLAND_DISPLAY=wayland-1 sh "$SH" bar due >/dev/null 2>&1 || :
     for _i in $(seq 1 50); do [ -s "$HOME/home.asked" ] && break; sleep .1; done
     [ "$(cat "$HOME/home.asked" 2>/dev/null)" = reminders ] && ok "a click on a reminder's notification: its sender hears the action and opens home at the reminders" || bad "reminder click" "$(cat "$HOME/home.asked" "$nlog" 2>&1)"

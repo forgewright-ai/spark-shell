@@ -26,9 +26,9 @@ import sys
 import time
 import uuid
 
-from network import save
-from wifi_profiles import PROPERTIES, WPA, Refused, Rejected, restored
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
+from network import save  # noqa: E402
+from wifi_profiles import PROPERTIES, WPA, Refused, Rejected, restored  # noqa: E402
 from spark_lang import tr  # noqa: E402
 
 ROOT = "/fi/w1/wpa_supplicant1"
