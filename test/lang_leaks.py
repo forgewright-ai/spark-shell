@@ -3,6 +3,7 @@
 cover yet; CODE is the catalog to check (es when not given, pt_BR, ...).
 
 Run: python3 -I test/lang_leaks.py          (prints each file's leaks, then totals; exit 0)
+     python3 -I test/lang_leaks.py --source --known test/lang_leaks.known   (exit 1 on a leak the list does not hold)
      python3 -I test/lang_leaks.py --quiet  (totals only)
 
 Two parts.
@@ -12,7 +13,7 @@ Two parts.
             translation (the dialog's model.rs hook does it). A leak is any other visible string with an English
             word of two letters or more that test/lang_leaks.allow does not name (names, numbers, paths, devices).
   source    String literals that read as prose, are not a msgid of lang/es.po, and sit outside tr()/trc()/trf()/trn()/tl/tln/spark_lang.tr:
-            Rust (component/{dialog,session,keyboard}/src, outside #[cfg(test)]), Python (lib/*.py: Refused(...),
+            Rust (component/{dialog,session,keyboard,bar,winpad}/src, outside #[cfg(test)]), Python (lib/*.py: Refused(...),
             raise X("...")), sh (src/*.sh: echo/printf/row text).
 
 What it cannot see: text built from pieces (format!("{} {}", a, b) counts its literal only), words that come from
@@ -355,7 +356,7 @@ def rust_leaks(path):
 
 def source_rust():
     res = {}
-    for d in ("dialog", "session", "keyboard"):
+    for d in ("dialog", "session", "keyboard", "bar", "winpad"):
         for p in sorted((REPO / "component" / d / "src").rglob("*.rs")):
             found = rust_leaks(p)
             if found:
@@ -468,7 +469,8 @@ def sh_leaks(path):
         if not line or line.startswith("#"):
             continue
         code = drop_calls(re.sub(r"\s#\s.*$", "", line) if " #" in line else line)
-        for m in re.finditer(r"\b(echo|printf|say|row|refuse\w*|rpc_error|provide_refuse)\b((?:\s+-[-\w]+)*)\s+(?=(?P<arg>[\"'].*))", code):
+        # refuse_in AREA "TEXT": the area is a bare word between the command and its words
+        for m in re.finditer(r"\b(echo|printf|say|row|refuse\w*|rpc_error|provide_refuse)\b((?:\s+-[-\w]+)*)(?:\s+[a-z][a-z0-9_-]*(?=\s+[\"']))?\s+(?=(?P<arg>[\"'].*))", code):
             arg = m.group("arg")
             if arg[0] == '"':
                 s = sh_dq(arg)
@@ -479,7 +481,7 @@ def sh_leaks(path):
                 continue
             if m.group(1) == "printf" and s in ("%s", "%s\\n", "%s\n"):
                 continue
-            t = re.sub(r"\$\{[^}]*\}|\$\([^)]*\)|\$[A-Za-z_0-9]+|\\[nt]|%[sd]", " @ ", re.sub(r"^-\\t", "", s))   # a section row's icon column "-" is no word
+            t = re.sub(r"\$\{[^}]*\}|\$\([^)]*\)|\$[A-Za-z_0-9]+|\$[*@#?!]|\\[nt]|%[sd]", " @ ", re.sub(r"^-\\t", "", s))   # $* and $@ are a variable's words too   # a section row's icon column "-" is no word
             t = " ".join(t.split())
             if prose_like(t, PROSE_SH) and not allowed(s) and not allowed(t) and not pieces_covered(s):
                 out.append((n, s))
@@ -592,7 +594,7 @@ def main():
         bar = source_bar()
         totals["sh bar"] = report("the bar's words and labels (src/bar.sh)", bar, quiet)
         rs = source_rust()
-        for d in ("dialog", "session", "keyboard"):
+        for d in ("dialog", "session", "keyboard", "bar", "winpad"):
             totals[f"Rust {d}"] = report(f"Rust literals, component/{d}", {k: v for k, v in rs.items() if k[0] == d}, quiet)
         py = source_python()
         totals["Python"] = report("Python messages", py, quiet)
@@ -608,6 +610,35 @@ def main():
     print("== most leaks, by file")
     for k, v in sorted(per_file.items(), key=lambda kv: -kv[1])[:10]:
         print(f"  {v:4d}  {k}")
+    # the ratchet (#a5-leak-check): --known FILE lists today's leaks, a file and its words a line; one not there fails the
+    # run, so no new English reaches a person; one there that is gone is said, to take off the list as it is translated
+    known_at = next((argv[i + 1] for i, a in enumerate(argv) if a == "--known" and i + 1 < len(argv)), None)
+    if known_at:
+        found = set()
+        if not only or "--source" in only:
+            for g in (sh, bar, py):
+                for k, v in g.items():
+                    found |= {"%s\t%s" % (k, t) for _, t in v}
+            for (_, f), v in rs.items():
+                found |= {"%s\t%s" % (f, t) for _, t in v}
+        if "--write-known" in argv:
+            try:   # its head of comments kept
+                head = [l + "\n" for l in Path(known_at).read_text(encoding="utf-8").splitlines() if l.startswith("#")]
+            except OSError:
+                head = []
+            Path(known_at).write_text("".join(head) + "".join(sorted(x + "\n" for x in found)), encoding="utf-8")
+            print("lang_leaks: %d known leaks written to %s" % (len(found), known_at))
+            return 0
+        known = {l for l in Path(known_at).read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")}
+        new, gone = sorted(found - known), sorted(known - found)
+        for x in gone:
+            print("gone, take it off %s: %s" % (known_at, x.replace("\t", ": ")))
+        for x in new:
+            print("NEW ENGLISH: %s" % x.replace("\t", ": "))
+        if new:
+            print("lang_leaks: %d new leaks: put the words through tl, or name why in test/lang_leaks.allow" % len(new))
+            return 1
+        print("lang_leaks: no new leak (%d known, %d gone from the list)" % (len(known), len(gone)))
     return 0
 
 
