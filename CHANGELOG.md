@@ -7,6 +7,9 @@
 - Settings' last group is headed general, not spark.
 - Apps a package pulls in that no one opens, such as qv4l2, start
   hidden in home's apps.
+- In home, a row that opens a page ends in the theme's arrow, so you
+  can tell it from a row that selects.
+- F9 lists a row's own action too, where it said "no actions here".
 
 ## v0.219.22
 

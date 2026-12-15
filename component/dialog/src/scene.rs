@@ -1729,7 +1729,7 @@ fn help_row(words: &str, key: &str, muted: bool) -> K {
         muted,
         words: String::new(),
         end: End::None,
-        tail: false,
+        tail: !muted, // a row of help that opens its page; a reference row (muted) opens none
         key: key.to_string(),
     }
 }
@@ -1885,7 +1885,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             muted: false,
                             words,
                             end: End::None,
-                            tail: false,
+                            tail: true, // a setting opens its page
                             key: String::new(),
                         },
                     ))
@@ -2462,6 +2462,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 let base = mid + m.px(6.0);
                 let x = x + pen.row_icon(&Icon::Drawn(icon), x, mid, 0.0, 0.0, on);
                 let w = pen.text(x, base, name, Size::Main, t.ink, on);
+                // every place opens a page: the theme's opens glyph at the row's end, the words before it
+                let end = end - pen.text_end(end, base, app.glyphs.opens, Size::Main, t.muted, false) - m.px(8.0);
                 let wx = area.left + column;
                 let words = pen.fit(words, Size::Small, end - wx);
                 pen.text(wx, base, &words, Size::Small, t.muted, false);
@@ -2472,6 +2474,12 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
             K::App(name, role, icon, id) => {
                 let side = m.px(32.0);
                 let mut nx = x;
+                // a setting (no app id: settings' own list) opens its page: the theme's opens glyph at the row's end
+                let end = if id.is_empty() {
+                    end - pen.text_end(end, mid + m.px(6.0), app.glyphs.opens, Size::Main, t.muted, false) - m.px(8.0)
+                } else {
+                    end
+                };
                 if let Some(icon) = icon {
                     nx += pen.row_icon(icon, x, mid, side, m.px(16.0), on);
                 }
@@ -2538,7 +2546,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 // from the row's end backward: the arrow, the key, then the value or the control
                 let mut e = end;
                 if *tail {
-                    e -= pen.text_end(e, base, crate::ui::MORE, Size::Main, t.muted, false) + m.px(8.0);
+                    e -= pen.text_end(e, base, app.glyphs.opens, Size::Main, t.muted, false) + m.px(8.0);
                 }
                 if !key.is_empty() && shape.bare {
                     e -= pen.text_end(e, base, key, Size::Small, t.muted, false) + m.px(8.0);
@@ -3714,16 +3722,10 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     list(app, pen, &rows, whole, lit(app), list_focus(app), PLACE_SHAPE, app.scroll, key);
 }
 
-/// A place's rows (v0.169), as home's places are: no arrow on a row that opens a page, since every row of a place
-/// opens or does something; a choice keeps the arrow after what it holds.
+/// A place's rows (v0.169), as home's places are. A row that opens a page ends in the theme's opens glyph, as every
+/// such row does (the owner, 2026-12-14: "Yes, add the chevron"): one click opens it, and the mark says so.
 fn place_rows(app: &App, pen: &Pen, items: &[Item], room: f64) -> Vec<Row> {
-    let mut rows = rows_of(app, pen, items, PLACE_SHAPE, room);
-    for r in rows.iter_mut() {
-        if let K::One { tail, end: End::None, .. } = &mut r.k {
-            *tail = false;
-        }
-    }
-    rows
+    rows_of(app, pen, items, PLACE_SHAPE, room)
 }
 
 /// A group's name, its number said once: a workspace's name carries its number framed as the bar draws

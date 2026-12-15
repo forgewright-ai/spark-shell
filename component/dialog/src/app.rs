@@ -9960,7 +9960,9 @@ impl App {
             return false;
         }
         let Some((prov, row)) = self.lit_row() else { return false };
-        if row.more.is_empty() {
+        // the row's own action counts, as the full screen's column lists it (the home walk of 2026-12-14: F9 said "no
+        // actions here" beside a column of them, on 11 pages)
+        if row.more.is_empty() && row.tool.is_none() {
             return false;
         }
         self.steps_of(prov, row);
