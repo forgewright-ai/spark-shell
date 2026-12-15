@@ -151,6 +151,7 @@ theme_fixture() {   # theme_fixture ACCENT [MUTED] -- a theme.env as today's spa
 RENDERS=".tmux.conf .config/btop/btop.conf .config/starship.toml .config/spark-shell/sgr.sh .config/micro/colorschemes/spark-shell.micro"
 
 SH=$REPO/spark-shell
+SPARK_SHELL_MOVED=1; export SPARK_SHELL_MOVED   # a plain on never moves the tree under test to a release; the update section's clones are moved
 SRC=$(mktemp); cat "$SH" "$REPO"/src/*.sh > "$SRC"   # the program's text, the entry and its modules, for the checks that read the source
 sys=$(dirname "$(command -v uname)"):/usr/bin:/bin   # the system's tools alone; a uname put first on PATH (the Linux halves on a Mac) stays
 
@@ -979,13 +980,15 @@ printf '%s\n' "$_od" | grep -qxF "would  config       LOGIN=no ($_okc)" && print
 printf '%s\n' "$_od" | grep -qxF "would  config       QUIET_LOGIN=no ($_okc)" && printf '%s\n' "$out" | grep -qxF "ok     config       QUIET_LOGIN=no ($_okc)" && grep -qx 'QUIET_LOGIN=no' "$_okc" \
     && ok "off: a quiet login held in the config is taken out of it too, a would row in the dry run" || bad "off quiet login key" "$(printf '%s\n' "$_od" "$out" | grep ' config '; cat "$_okc")"
 # a desktop held in the config: a bare off takes that key out too, so the next on sets up the terminal alone
-printf 'DESKTOP=sway\n' >> "$_okc"
+printf 'DESKTOP=sway\nVOICE=no\n' >> "$_okc"
 _odk=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run 2>&1) || :
 grep -qx 'DESKTOP=sway' "$_okc" && printf '%s\n' "$_odk" | grep -qxF "would  config       DESKTOP=none ($_okc)" \
     && ok "off --dry-run: a desktop held in the config is a would row, and the config is as it was" || bad "off dry-run desktop key" "$(printf '%s\n' "$_odk" | grep ' config '; cat "$_okc")"
 _odo=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off 2>&1) || :
 printf '%s\n' "$_odo" | grep -qxF "ok     config       DESKTOP=none ($_okc)" && grep -qx 'DESKTOP=none' "$_okc" && ! grep -qx 'DESKTOP=sway' "$_okc" \
     && ok "off: a desktop held in the config is taken out of it, so the next on does not bring the desktop back unasked" || bad "off desktop key" "$(printf '%s\n' "$_odo" | grep ' config '; cat "$_okc")"
+printf '%s\n' "$_odk" | grep -qxF "would  config       VOICE=yes ($_okc)" && printf '%s\n' "$_odo" | grep -qxF "ok     config       VOICE=yes ($_okc)" && grep -qx 'VOICE=yes' "$_okc" \
+    && ok "off: VOICE goes back to its default, a would row in the dry run, so the next screen starts from it" || bad "off voice key" "$(printf '%s\n' "$_odk" "$_odo" | grep ' config '; cat "$_okc")"
 if [ -n "$_vop" ]; then
     _vos=$(pstate "$_vop"); kill "$_vop" 2>/dev/null || :; wait "$_vop" 2>/dev/null || :
     printf '%s\n' "$_od" | grep -qx 'would  voice        dictation stopped' && printf '%s\n' "$out" | grep -qx 'ok     voice        dictation stopped' && case $_vos in ''|Z) : ;; *) false ;; esac \
@@ -5961,11 +5964,6 @@ rc=0; out=$(L theme -h 2>&1) || rc=$?
 fresh
 console_stubs Linux
 printf '#!/bin/sh\necho "sudo $*" >> "%s/sudo.log"\n' "$H" > "$H/lx/sudo"; chmod +x "$H/lx/sudo"
-warn_on='spark-shell replaces your shell files, installs packages
-and changes the console colors. spark-shell on --dry-run
-shows every change.
-
-Continue? [y/N] spark-shell: nothing was changed.'
 snap_a=$(mktemp); snap_b=$(mktemp)
 snap > "$snap_a"
 rc=0; out=$(L on </dev/null 2>&1) || rc=$?
@@ -5978,32 +5976,46 @@ rc=0; out=$(L on desktop </dev/null 2>&1) || rc=$?
 rc=0; out=$(L desktop on </dev/null 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$out" = "spark-shell: no terminal to ask on -- add --yes to go ahead" ] && ok "warning: desktop on is on desktop, the same line" || bad "warning desktop on" "rc=$rc $out"
 printf 'ID=fixture\n' > "$H/os-release"
+# a plain on: the screen. The parts as numbered rows; a number and Enter changes one, Enter alone goes to the question
 rc=0; out=$(printf 'n\n' | A on 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "$warn_on" ] && ok "warning: on says what it changes and asks; n stops it (exit 1)" || bad "warning text" "rc=$rc $out"
-rc=0; out=$(printf '\n' | A on 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "$warn_on" ] && ok "warning: Enter alone is No" || bad "warning enter" "rc=$rc $out"
+[ "$rc" = 1 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'spark-shell on sets up these parts of this machine:' ] \
+    && printf '%s\n' "$out" | grep -qF 'goes on: n is not a row: type a number from 1 to 9, or Enter alone' && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'spark-shell: nothing was changed.' ] \
+    && ok "screen: a plain on shows the parts as rows; a word that is no row's number is named and refused; no answer stops it (exit 1)" || bad "screen refused word" "rc=$rc $out"
+printf '%s\n' "$out" | grep -q '^  1 \[x\] terminal  ' && printf '%s\n' "$out" | grep -q '^  2 \[x\] desktop  ' && printf '%s\n' "$out" | grep -q '^  3 \[x\] login screen  ' \
+    && printf '%s\n' "$out" | grep -qx '  6     local AI        cannot be had yet' && printf '%s\n' "$out" | grep -qx "  7     the AI's voice  cannot be had yet" \
+    && printf '%s\n' "$out" | grep -qx '  8     browser         cannot be had yet' && printf '%s\n' "$out" | grep -qx '  9     mail            cannot be had yet' \
+    && printf '%s\n' "$out" | grep -qx '  password     one password (sudo)' && printf '%s\n' "$out" | grep -qx '  way back     spark-shell off puts back what this run sets up; packages stay' \
+    && printf '%s\n' "$out" | grep -q '^  in all       about [0-9]* MB to fetch, the packages aside$' && [ "$(printf '%s\n' "$out" | sed '/^A number and Enter/,$d' | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] \
+    && ok "screen: a fresh machine starts with the desktop and the login screen kept, the terminal always; the local AI, its voice, the browser and mail cannot be had yet; the download, one password and the way back under them, within 80" || bad "screen fresh rows" "$out"
+case $(uname -m) in x86_64|amd64) _swv='  5 [x] voice input'; _sws="  programs     spark-shell's own" ;; *) _swv='  5     voice input     no speech build for this machine yet'; _sws='' ;; esac
+printf '%s\n' "$out" | grep -qF "$_swv" && printf '%s\n' "$out" | grep -q '^  4     quiet boot  ' && ok "screen: voice kept where the release has a build for this machine; a boot it cannot quiet has no mark and says why" || bad "screen voice and boot rows" "$out"
+rc=0; out=$(printf '\n\n' | A on 2>&1) || rc=$?
+[ "$rc" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] && ok "screen: Enter alone goes to the question, where Enter alone is No" || bad "screen enter" "rc=$rc $out"
+out=$(printf '1\n6\n2\n' | A on 2>&1) || :
+printf '%s\n' "$out" | grep -qF 'goes on: the terminal is always set up' && printf '%s\n' "$out" | grep -qF 'goes on: 6 cannot be changed here: cannot be had yet' \
+    && printf '%s\n' "$out" | grep -q '^  2 \[ \] desktop  ' && printf '%s\n' "$out" | grep -q '^  5     voice input  ' \
+    && ok "screen: 1 is always kept, a row that cannot be had is not changed, 2 drops the desktop and voice goes with it" || bad "screen flips" "$out"
+out=$(printf '2\n5\n' | A on 2>&1) || :
+if [ -n "$_sws" ]; then [ "$(printf '%s\n' "$out" | grep -c '^  2 \[x\] desktop  ')" = 2 ] && ok "screen: voice brings the desktop back" || bad "screen voice needs the desktop" "$out"
+else printf '%s\n' "$out" | grep -qF 'goes on: 5 cannot be changed here: no speech build for this machine yet' && ok "screen: voice with no build for this machine cannot be changed" || bad "screen voice no build" "$out"; fi
 rc=0; out=$(A on </dev/null 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "spark-shell: nothing was changed." ] && ok "warning: no answer at all is No" || bad "warning eof" "rc=$rc $out"
 snap > "$snap_b"
 cmp -s "$snap_a" "$snap_b" && ok "warning: a refused or stopped on leaves HOME byte for byte as it was" || bad "warning HOME changed" "$(diff "$snap_a" "$snap_b" | head -5)"
-# a login screen or a quiet boot the config holds is applied by any on: the screen names it before the question, whatever noun was given
+# a later run: the marks are the config's, a login screen or a quiet boot it holds among them
 mkdir -p "$HOME/.config/spark-shell" "$H/root/etc/default" "$H/root/usr/sbin"; printf 'LOGIN=yes\nQUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
 printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '#!/bin/sh\n' > "$H/root/usr/sbin/update-grub"; chmod +x "$H/root/usr/sbin/update-grub"   # a boot spark-shell may quiet
-rc=0; out=$(printf 'n\n' | A on 2>&1) || rc=$?
-[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qxF 'spark-shell on also applies these from your config' \
-    && printf '%s\n' "$out" | grep -qxF "($HOME/.config/spark-shell/config); they change how this machine starts:" \
-    && printf '%s\n' "$out" | grep -qxF 'spark-shell off puts both back and sets them to no.' \
-    && printf '%s\n' "$out" | grep -qx '  login        LOGIN=yes -- the login screen on tty1 at the next boot (sudo)' \
-    && printf '%s\n' "$out" | grep -qx '  boot         QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)' \
+rc=0; out=$(printf '\nn\n' | A on 2>&1) || rc=$?
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q '^  2 \[ \] desktop  ' && printf '%s\n' "$out" | grep -q '^  3 \[x\] login screen  ' && printf '%s\n' "$out" | grep -q '^  4 \[x\] quiet boot  ' \
     && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] \
-    && ok "warning: on names the login screen and the quiet boot your config holds, before the question" || bad "warning boot keys" "rc=$rc $out"
+    && ok "screen: a later run's marks are the config's: the login screen and the quiet boot it holds kept, the desktop it does not dropped" || bad "screen config marks" "rc=$rc $out"
 printf 'QUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
-out=$(printf 'n\n' | A on 2>&1) || :
-printf '%s\n' "$out" | grep -q '^  boot         QUIET_BOOT=yes' && ! printf '%s\n' "$out" | grep -q '^  login        LOGIN=yes' \
-    && ok "warning: only the one the config holds is named" || bad "warning boot key alone" "$out"
+out=$(printf '\nn\n' | A on 2>&1) || :
+printf '%s\n' "$out" | grep -q '^  4 \[x\] quiet boot  ' && printf '%s\n' "$out" | grep -q '^  3 \[ \] login screen  ' \
+    && ok "screen: only the one the config holds is kept" || bad "screen boot key alone" "$out"
 rm -f "$H/root/usr/sbin/update-grub" "$H/root/etc/default/grub"
-out=$(printf 'n\n' | A on 2>&1) || :
-! printf '%s\n' "$out" | grep -q 'QUIET_BOOT=yes\|also applies these' && ok "warning: a quiet boot this machine's boot cannot take is not named as a change (the run's skip row says why)" || bad "warning boot skip" "$out"
+out=$(printf '\nn\n' | A on 2>&1) || :
+printf '%s\n' "$out" | grep -q '^  4     quiet boot  ' && ok "screen: a quiet boot this machine's boot cannot take has no mark, and says why" || bad "screen boot skip" "$out"
 rm -f "$HOME/.config/spark-shell/config"
 rm -f "$snap_a" "$snap_b"
 [ ! -e "$H/sudo.log" ] && ok "warning: a refused or stopped on asks sudo nothing" || bad "warning sudo" "$(cat "$H/sudo.log")"
@@ -6073,13 +6085,43 @@ rc=0; out=$(printf 'n\n' | A on desktop 2>&1) || rc=$?
     && ok "warning: a long package list (Void's own) wraps under its column, within 80" || bad "warning wrap" "$out"
 # y and --yes go ahead; --dry-run never asks
 printf 'ID=fixture\n' > "$H/os-release"
-rc=0; out=$(printf 'y\n' | A on 2>&1) || rc=$?
+rc=0; out=$(printf '2\n3\n\ny\n' | A on 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ -L "$HOME/.bashrc" ] && printf '%s\n' "$out" | grep -q '^Continue? \[y/N\] ' && ok "warning: y goes ahead" || bad "warning y" "rc=$rc $out"
+printf '%s\n' "$out" | grep -qx 'step 1 of 3: the packages' && printf '%s\n' "$out" | grep -qx 'step 2 of 3: the terminal' && printf '%s\n' "$out" | grep -qx 'step 3 of 3: the console' \
+    && [ "$(printf '%s\n' "$out" | tail -n 2)" = 'Set up: the terminal.
+open a new shell (exec $SHELL): it reads your new shell files' ] && ! grep -q '^DESKTOP=\|^LOGIN=' "$HOME/.config/spark-shell/config" 2>/dev/null \
+    && ok "screen: the terminal alone: three step lines, one line of what was set up, the new shell; nothing dropped is written" || bad "screen terminal run" "$out | $(cat "$HOME/.config/spark-shell/config" 2>&1)"
+# a machine set up before this release: its own state on the screen, and Enter, y changes nothing in the config
+printf 'DESKTOP=none\nLOGIN=no\nQUIET_LOGIN=yes\nVOICE=yes\n' > "$HOME/.config/spark-shell/config"; cp "$HOME/.config/spark-shell/config" "$H/cfg.was"
+rc=0; out=$(printf '\ny\n' | A on 2>&1) || rc=$?
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q '^  2 \[ \] desktop  ' && printf '%s\n' "$out" | grep -q '^  3 \[ \] login screen  ' && cmp -s "$HOME/.config/spark-shell/config" "$H/cfg.was" \
+    && ok "screen: a machine set up before shows its own state, and Enter, y leaves its config byte for byte" || bad "screen set up before" "rc=$rc $out | $(diff "$H/cfg.was" "$HOME/.config/spark-shell/config")"
+# a row changed: its keys written after the packages, the quiet login with the quiet boot
+mkdir -p "$H/root/etc/default" "$H/root/usr/sbin"; printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '#!/bin/sh\n' > "$H/root/usr/sbin/update-grub"; chmod +x "$H/root/usr/sbin/update-grub"
+printf 'DESKTOP=none\nLOGIN=no\n' > "$HOME/.config/spark-shell/config"
+rc=0; out=$(printf '4\n\ny\n' | A on 2>&1) || rc=$?
+[ "$rc" = 0 ] && grep -qx 'QUIET_BOOT=yes' "$HOME/.config/spark-shell/config" && grep -qx 'QUIET_LOGIN=yes' "$HOME/.config/spark-shell/config" && grep -qx 'DESKTOP=none' "$HOME/.config/spark-shell/config" \
+    && [ -e "$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg" ] && printf '%s\n' "$out" | grep -qx 'step 3 of 3: the steps that need sudo, the login screen and quiet boot last' \
+    && printf '%s\n' "$out" | grep -qx 'Set up: the terminal and quiet boot.' \
+    && ok "screen: quiet boot chosen: QUIET_BOOT and QUIET_LOGIN written, the boot quieted, the rest as it was" || bad "screen quiet boot chosen" "rc=$rc $out | $(cat "$HOME/.config/spark-shell/config")"
+rm -rf "$H/root/etc/default" "$H/root/usr/sbin/update-grub"
+L off >/dev/null 2>&1 || :
+# the offer to restart after a run that set up the login screen: a terminal on both ends, not root, nobody else
+# logged in, no graphical session. who and id are stubs: one session, then a second; root
+mkdir -p "$H/rs0" "$H/rs1" "$H/rs2"
+printf '#!/bin/sh\necho "me tty1"\n' > "$H/rs0/who"; printf '#!/bin/sh\necho 0\n' > "$H/rs1/id"; printf '#!/bin/sh\necho 1000\n' > "$H/rs0/id"; printf '#!/bin/sh\necho "me tty1"; echo "other pts/0"\n' > "$H/rs2/who"
+chmod +x "$H/rs0/who" "$H/rs0/id" "$H/rs1/id" "$H/rs2/who"
+_rso() { env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK "$@" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/plan.sh'; if plan_restart_can; then echo offer; else echo none; fi" </dev/null 2>&1; }
+_rs="$(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs1:$H/rs0:$PATH")"
+_rs="$_rs $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs2:$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both WAYLAND_DISPLAY=wayland-1 REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both SWAYSOCK=/nonexistent/sway.sock REPO="$REPO" PATH="$H/rs0:$PATH")"
+[ "$_rs" = 'offer none none none none none' ] && ok "restart offer: made at a terminal on both ends; not through a pipe, as root, with a second session logged in, or in a graphical session" || bad "restart offer" "$_rs"
+
 rm -f "$H/sudo.log"
 fresh
 console_stubs Linux
 rc=0; out=$(L on --yes </dev/null 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ -L "$HOME/.bashrc" ] && ! printf '%s\n' "$out" | grep -q 'Continue?\|no terminal' && ok "warning: --yes goes ahead with no terminal, no question" || bad "warning --yes" "rc=$rc $out"
+! printf '%s\n' "$out" | grep -q 'restart now\|^step [0-9]\|^Set up:' && ok "screen: --yes shows no screen, no step lines, no closing line and no offer to restart" || bad "screen --yes" "$out"
 rc=0; out=$(L on --dry-run </dev/null 2>&1) || rc=$?
 [ "$rc" = 0 ] && ! printf '%s\n' "$out" | grep -q 'Continue?\|no terminal' && ok "warning: on --dry-run never asks" || bad "warning dry-run" "rc=$rc $out"
 printf 'ID=arch\n' > "$H/os-release"
@@ -6122,12 +6164,10 @@ rc=0; out=$(L quiet boot off </dev/null 2>&1) || rc=$?
 # macOS: the Terminal.app colors, and the font
 fresh
 console_stubs Darwin
-rc=0; out=$(printf 'n\n' | A on 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ "$out" = "spark-shell replaces your shell files, installs packages and
-a font, and changes the Terminal.app colors and font.
-spark-shell on --dry-run shows every change.
-
-Continue? [y/N] spark-shell: nothing was changed." ] && ok "warning (macOS): the font, the Terminal.app colors and font" || bad "warning mac" "rc=$rc $out"
+rc=0; out=$(printf '\nn\n' | A on 2>&1) || rc=$?
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q "Terminal.app's colors and font" && printf '%s\n' "$out" | grep -qx '  2     desktop         not on macOS, which has its own desktop' \
+    && ! printf '%s\n' "$out" | grep -q '^  password ' && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] \
+    && ok "screen (macOS): the terminal with Terminal.app's colors and font; the desktop's rows say why they cannot be had; no sudo" || bad "warning mac" "rc=$rc $out"
 
 fi
 
@@ -9882,7 +9922,7 @@ guarded|10|src/bar.sh README.md src/login.sh spark-shell
 CASES
 [ -z "$_lb" ] && ok "test/lane.sh: a small fix in the user's side of the shell, the tests or the words is fast, to 400 lines; a component, a template, a helper, a proof, the config's module and a path it does not name are standard; the workflows, the hooks, the signers, the gate and the tagging rule, the entry, on and off, the update, the gallery, what becomes root's file, what a build is made by and a module that acts as root are guarded, and guarded wins" || bad "lanes by path" "$_lb"
 # the modules the list guards, by name: one that joins them leaves the fast lane, so it is named here
-_lm='accounts console core devices dialog font gallery login memory packages palette power quiet render seat semantic setup sound sparkbar storage undo voice winpad'
+_lm='accounts console core devices dialog font gallery login memory packages palette plan power quiet render seat semantic setup sound sparkbar storage undo voice winpad'
 _lb=''
 for _f in $_lm; do _lg=$(printf 'src/%s.sh\n' "$_f" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^lane=//p'); [ "$_lg" = guarded ] || _lb="$_lb [src/$_f.sh: $_lg]"; done
 _lg=$(for _f in "$REPO"/src/*.sh; do _f=${_f##*/}; case " $_lm config " in (*" ${_f%.sh} "*) ;; (*) echo "src/$_f" ;; esac; done | sh "$REPO/test/lane.sh" --paths | grep -v '^jobs=' | tr '\n' ' ')
@@ -13208,6 +13248,34 @@ GPG
     git -C "$U/d" remote set-url origin "$U/gone.git"
     out=$(sh "$D" update --dry-run 2>&1) && rc=0 || rc=$?
     [ "$rc" -eq 1 ] && [ "$out" = "spark-shell update: could not fetch the tags from origin" ] && ok "update: an origin that does not answer is still refused" || bad "update: no origin" "$rc $out"
+    # a plain on at a terminal: before the screen, a clean clone of main moves to the newest release a key in
+    # allowed-signers signed on main's own history (v9.10: v99.0 is unsigned, v50.0 another history's), says the key's
+    # fingerprint, and that tree's on shows the screen. Anything else: one line, and on goes on from the clone as it is
+    _mfp=$(ssh-keygen -lf "$U/key.pub" | awk '{ print $2 }')
+    mon() { printf '\nn\n' | env -u SPARK_SHELL_MOVED SPARK_SHELL_TEST_TTY=1 SPARK_SHELL_DIALOG_URL=none sh "$1/spark-shell" on 2>&1; }
+    git clone -q "$U/origin.git" "$U/m1"; out=$(mon "$U/m1") || :
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "spark-shell: moved to v9.10, signed by spark-shell-release (ED25519 key $_mfp)" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = 'spark-shell on sets up these parts of this machine:' ] \
+        && [ "$(git -C "$U/m1" rev-parse HEAD)" = "$(git -C "$U/m1" rev-parse 'v9.10^{commit}')" ] && [ "$(printf '%s\n' "$out" | grep -c '^spark-shell: moved to')" = 1 ] \
+        && ok "on: a clean clone of main moves to the newest signed release of its history before the screen, says the key's fingerprint, and the new tree shows the screen once" || bad "on: the move" "$out"
+    out=$(mon "$U/m1") || :
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "spark-shell: at v9.10, signed by spark-shell-release (ED25519 key $_mfp)" ] && ok "on: at the newest release, one line says so and who signed it" || bad "on: at the release" "$out"
+    git clone -q "$U/origin.git" "$U/m2"; echo x >> "$U/m2/spark-shell"; _was=$(git -C "$U/m2" rev-parse HEAD); out=$(mon "$U/m2") || :
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'spark-shell: the clone has changes of its own: this clone stays as it is' ] && [ "$(git -C "$U/m2" rev-parse HEAD)" = "$_was" ] \
+        && ok "on: a clone with changes of its own stays, in one line, and on goes on" || bad "on: changes of its own" "$out"
+    git clone -q "$U/origin.git" "$U/m3"; echo mine > "$U/m3/mine"; git -C "$U/m3" add mine; git -C "$U/m3" commit -q -m mine; _was=$(git -C "$U/m3" rev-parse HEAD); out=$(mon "$U/m3") || :
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'spark-shell: the clone has commits of its own: this clone stays as it is' ] && [ "$(git -C "$U/m3" rev-parse HEAD)" = "$_was" ] \
+        && ok "on: a clone with commits of its own stays, in one line" || bad "on: commits of its own" "$out"
+    git clone -q "$U/origin.git" "$U/m4"; git -C "$U/m4" remote set-url origin "$U/gone.git"; _was=$(git -C "$U/m4" rev-parse HEAD); out=$(mon "$U/m4") || :
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'spark-shell: could not fetch the releases from origin: this clone stays as it is' ] && [ "$(git -C "$U/m4" rev-parse HEAD)" = "$_was" ] \
+        && ok "on: no network, the clone stays, in one line" || bad "on: no network" "$out"
+    git clone -q "$U/origin.git" "$U/m5"; _was=$(git -C "$U/m5" rev-parse HEAD); _main=$(git -C "$U/origin.git" rev-parse main)
+    git -C "$U/origin.git" update-ref refs/heads/main "$(git -C "$U/origin.git" rev-parse 'v9.7^{commit}')"   # origin's main set back to an older release
+    out=$(mon "$U/m5") || :
+    git -C "$U/origin.git" update-ref refs/heads/main "$_main"
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'spark-shell: origin offers v9.7, older than v9.10, which this clone holds: this clone stays as it is' ] && [ "$(git -C "$U/m5" rev-parse HEAD)" = "$_was" ] \
+        && ok "on: never moves below the release the clone already holds, whatever origin's branches say" || bad "on: below the floor" "$out"
+    out=$(printf '\nn\n' | env -u SPARK_SHELL_MOVED SPARK_SHELL_DIALOG_URL=none sh "$U/m4/spark-shell" on --yes --dry-run 2>&1) || :
+    ! printf '%s\n' "$out" | grep -q '^spark-shell: \(moved\|at\|could\)' && ok "on: --yes and --dry-run never move the clone" || bad "on: no move under --yes" "$out"
     unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_CONFIG_NOSYSTEM
     rm -rf "$U"
 else

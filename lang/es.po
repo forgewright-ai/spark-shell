@@ -10882,3 +10882,168 @@ msgstr "unos %s GB de memoria, %s GB reservados para la GPU"
 
 msgid "the login screen keeps its old look: run spark-shell on login at a terminal"
 msgstr "la pantalla de inicio de sesión conserva su aspecto anterior: ejecuta spark-shell on login en una terminal"
+
+msgid "this clone stays as it is"
+msgstr "este clon se queda como está"
+
+msgid "spark-shell: no signed release can be checked here (git, ssh-keygen and a clone are needed): %s"
+msgstr "spark-shell: aquí no se puede comprobar una versión firmada (hacen falta git, ssh-keygen y un clon): %s"
+
+msgid "spark-shell: the clone is shallow: %s"
+msgstr "spark-shell: el clon es superficial: %s"
+
+msgid "spark-shell: the clone has changes of its own: %s"
+msgstr "spark-shell: el clon tiene cambios propios: %s"
+
+msgid "spark-shell: the clone has commits of its own: %s"
+msgstr "spark-shell: el clon tiene commits propios: %s"
+
+msgid "spark-shell: could not fetch the releases from origin: %s"
+msgstr "spark-shell: no se pudieron traer las versiones de origin: %s"
+
+msgid "spark-shell: no release signed by a key in allowed-signers: %s"
+msgstr "spark-shell: ninguna versión firmada por una clave de allowed-signers: %s"
+
+msgid "spark-shell: at %s, signed by %s"
+msgstr "spark-shell: en %s, firmada por %s"
+
+msgid "spark-shell: %s is signed, but its release is not published yet: %s"
+msgstr "spark-shell: %s está firmada, pero su versión aún no está publicada: %s"
+
+msgid "spark-shell: could not move the clone to %s: %s"
+msgstr "spark-shell: no se pudo mover el clon a %s: %s"
+
+msgid "spark-shell: moved to %s, signed by %s"
+msgstr "spark-shell: movido a %s, firmada por %s"
+
+msgid "it needs the desktop (2)"
+msgstr "necesita el escritorio (2)"
+
+msgid "cannot be had yet"
+msgstr "aún no está disponible"
+
+msgid "no speech build for this machine yet"
+msgstr "aún no hay una compilación de voz para esta máquina"
+
+msgid "spark-shell on sets up these parts of this machine:"
+msgstr "spark-shell on configura estas partes de esta máquina:"
+
+msgid "your shell files, the prompt, tmux and micro; Terminal.app's colors and font; Monaspace, %s"
+msgstr "tus archivos del shell, el prompt, tmux y micro; los colores y la fuente de Terminal.app; Monaspace, %s"
+
+msgid "your shell files, the prompt, tmux and micro in your colors; the console colors; Monaspace, %s"
+msgstr "tus archivos del shell, el prompt, tmux y micro en tus colores; los colores de la consola; Monaspace, %s"
+
+msgid "spark-shell's own programs, about %s"
+msgstr "los programas propios de spark-shell, unos %s"
+
+msgid "the search model, %s"
+msgstr "el modelo de búsqueda, %s"
+
+msgid "sway and %s; logging in on tty1 starts it"
+msgstr "sway y %s; iniciar sesión en tty1 lo arranca"
+
+msgid "on tty1 from the next boot (sudo)"
+msgstr "en tty1 desde el próximo arranque (sudo)"
+
+msgid "quiet boot"
+msgstr "arranque silencioso"
+
+msgid "no boot menu, no kernel or login messages, from the next boot (sudo)"
+msgstr "sin menú de arranque ni mensajes del kernel o del inicio de sesión, desde el próximo arranque (sudo)"
+
+msgid "dictation; the speech models, %s"
+msgstr "dictado; los modelos de voz, %s"
+
+msgid "local AI"
+msgstr "la IA local"
+
+msgid "the AI's voice"
+msgstr "la voz de la IA"
+
+msgid "browser"
+msgstr "navegador"
+
+msgid "mail"
+msgstr "correo"
+
+msgid "in all"
+msgstr "en total"
+
+msgid "about %s to fetch, the packages aside"
+msgstr "unos %s por descargar, sin contar los paquetes"
+
+msgid "one password (sudo)"
+msgstr "una contraseña (sudo)"
+
+msgid "password"
+msgstr "contraseña"
+
+msgid "way back"
+msgstr "vuelta atrás"
+
+msgid "spark-shell off puts back what this run sets up; packages stay"
+msgstr "spark-shell off deshace lo que configure esta ejecución; los paquetes se quedan"
+
+msgid "missing packages require a full system upgrade; pacman asks first"
+msgstr "los paquetes que faltan requieren una actualización completa del sistema; pacman pregunta antes"
+
+msgid "upgrade"
+msgstr "actualización"
+
+msgid "A number and Enter changes its row; Enter alone goes on: "
+msgstr "Un número y Enter cambia su fila; Enter solo sigue: "
+
+msgid "the terminal is always set up"
+msgstr "el terminal siempre se configura"
+
+msgid "%s cannot be changed here: %s"
+msgstr "%s no se puede cambiar aquí: %s"
+
+msgid "%s is not a row: type a number from 1 to 9, or Enter alone"
+msgstr "%s no es una fila: escribe un número del 1 al 9, o solo Enter"
+
+msgid "the packages"
+msgstr "los paquetes"
+
+msgid "the terminal"
+msgstr "el terminal"
+
+msgid "the console"
+msgstr "la consola"
+
+msgid "the desktop's programs"
+msgstr "los programas del escritorio"
+
+msgid "the steps that need sudo, the login screen and quiet boot last"
+msgstr "los pasos que necesitan sudo, al final la pantalla de inicio y el arranque silencioso"
+
+msgid "the large downloads: the search model and voice"
+msgstr "las descargas grandes: el modelo de búsqueda y la voz"
+
+msgid "step %s of %s: %s"
+msgstr "paso %s de %s: %s"
+
+msgid "the desktop"
+msgstr "el escritorio"
+
+msgid "the login screen"
+msgstr "la pantalla de inicio"
+
+msgid "and"
+msgstr "y"
+
+msgid "Set up: %s."
+msgstr "Configurado: %s."
+
+msgid "Restart to reach the login screen."
+msgstr "Reinicia para llegar a la pantalla de inicio."
+
+msgid "restart now? [Y/n] "
+msgstr "¿reiniciar ahora? [S/n] "
+
+msgid "Log out and log in on the first console (tty1) to start the desktop."
+msgstr "Cierra la sesión e inicia sesión en la primera consola (tty1) para arrancar el escritorio."
+
+msgid "spark-shell: origin offers %s, older than %s, which this clone holds: %s"
+msgstr "spark-shell: origin ofrece %s, anterior a %s, que este clon ya tiene: %s"

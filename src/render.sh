@@ -316,6 +316,7 @@ desktop_look_apply() {   # on and on desktop: the renders, the pointer, and a ru
 look_inputs() { printf '%s %s %s' "$(winpad_cmd 2>/dev/null || echo -)" "$(voice_here && echo voice || echo -)" "$(sparkbar_cmd 2>/dev/null || echo -)"; }   # what the titles and the bar's lines are rendered from, beyond the look
 desktop_apply() {   # on's desktop, first part: the renders and the desktop's own fetches; desktop_root_apply and desktop_models_apply follow in cmd_on
     _dai=$(look_inputs)
+    plan_step "$(tl "the desktop's programs")"
     desktop_look_apply
     dialog_install
     home_stale
