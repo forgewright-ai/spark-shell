@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.219.27
+
+- In home's window, Up on a question lights its verb, as the keys
+  promise; Enter alone still keeps working.
+
 ## v0.219.26
 
 - spark-shell starts every Python program of its own isolated
