@@ -66,6 +66,14 @@ def main():
         r = w["rect"]
         return d.grab(r["x"], r["y"] + 110, r["width"], max(1, r["height"] - 210))   # above the reply line
 
+    def drawn(what):
+        """the page's rows drawn, up to thirty seconds: a page whose rows are still loading draws an empty list and
+        answers Enter with the controls are still loading"""
+        def any_row():
+            px = rows_px()
+            return len(set(px[i:i + 3] for i in range(0, len(px), 3))) > 1
+        d.until(any_row, "the rows of " + what, 30, Broken)
+
     def said_line():
         """the dialog's reply line, above the key hints: drawn when it answers, as no actions here"""
         r = d.dialog()["rect"]
@@ -218,9 +226,13 @@ def main():
         d.until(lambda: title() not in (None, was), "home to open at System", 15, Broken)
         d.said.append("home opened at %s" % title())
         # running, a row of System with its page beneath: its name typed lights it, and Enter goes in, as a person does
+        drawn("System")
         find("running")
+        drawn("System, running typed")
         press("Return", "into System's running page")
+        drawn("System's running page")
         find("spark-test-stubborn")
+        drawn("the running page, the program's name typed")
         shot("running-row")
         steps("the program that ignores TERM")
         ask("System's end")
