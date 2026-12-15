@@ -51,6 +51,13 @@ def main():
         d.key(words)
         time.sleep(1.5)
 
+    def verb():
+        """On the question page "keep working" is lit first: Up to the verb, given its moment, then Enter"""
+        time.sleep(0.8)
+        d.key("-k", "Up")
+        time.sleep(0.8)
+        d.key("-k", "Return")
+
     def asked():
         return len(closes.read_text().splitlines()) if closes.exists() else 0
 
@@ -79,14 +86,14 @@ def main():
         shot("window-steps")
         for _ in range(4):
             d.key("-k", "Down")   # put in front, move, placement, capture, close
-            time.sleep(0.4)
+            time.sleep(0.8)
         shot("close-lit")
         before = asked()   # Super+q asked twice already: the row's close must add one
         d.key("-k", "Return")
         shot("close-question")
         if not d.dialog():
             raise Broken("Enter on the close step left the dialog: another step ran")
-        d.key("-k", "Up", "-k", "Return")
+        verb()
         d.until(lambda: asked() > before, "the row's close to reach the window", 10, Broken)
         time.sleep(3)
         if stays.poll() is not None:
@@ -106,11 +113,11 @@ def main():
         shot("window-offers-end-read-again")
         for _ in range(5):
             d.key("-k", "Down")
-            time.sleep(0.4)
+            time.sleep(0.8)
         shot("end-lit")
         d.key("-k", "Return")
         shot("end-question")
-        d.key("-k", "Up", "-k", "Return")
+        verb()
         try:
             stays.wait(timeout=10)
         except subprocess.TimeoutExpired:
@@ -127,9 +134,11 @@ def main():
         d.key("-k", "Return")
         find("spark-test-stubborn")
         shot("running-row")
-        d.key("-k", "F9", "-k", "Return")
+        d.key("-k", "F9")
+        time.sleep(0.8)
+        d.key("-k", "Return")
         shot("system-end-question")
-        d.key("-k", "Up", "-k", "Return")
+        verb()
         time.sleep(8)   # its five seconds, and the page read again
         shot("still-running-after-end")
         if hard.poll() is not None:
@@ -137,9 +146,11 @@ def main():
         find("spark-test-stubborn")
         d.key("-k", "F9")
         shot("force-offered")
-        d.key("-k", "Down", "-k", "Return")
+        d.key("-k", "Down")
+        time.sleep(0.8)
+        d.key("-k", "Return")
         shot("force-question")
-        d.key("-k", "Up", "-k", "Return")
+        verb()
         try:
             hard.wait(timeout=10)
         except subprocess.TimeoutExpired:
