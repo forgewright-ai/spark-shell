@@ -60,19 +60,34 @@ def main():
         r = w["rect"]
         return d.grab(r["x"], r["y"] + 110, r["width"], max(1, r["height"] - 170))
 
-    def press(key, what, times=1):
-        """KEY pressed TIMES, each only once the lit row moved for the one before, up to a deadline; a miss says where"""
+    def press(key, what, times=1, tries=1):
+        """KEY pressed TIMES, each only once the dialog's list was seen to change for the one before, up to a deadline;
+        a key the dialog was not ready for (F9 before a row's steps came: no actions here) is pressed again, TRIES in
+        all; a miss takes a picture and says which press of which step it was"""
         for k in range(times):
-            before = rows_px()
-            d.key("-k", key)
-            try:
-                d.until(lambda: rows_px() != before, "%s %d of %d to move the lit row, %s" % (key, k + 1, times, what), 10, Broken)
-            except Broken:
-                shot("lit-when-%s-did-not-move" % key.lower())
-                raise
+            for t in range(tries):
+                before = rows_px()
+                d.key("-k", key)
+                try:
+                    d.until(lambda: rows_px() != before, "%s %d of %d to change the list, %s" % (key, k + 1, times, what), 10, Broken)
+                    break
+                except Broken:
+                    if t + 1 < tries:
+                        continue
+                    shot("lit-when-%s-did-not-move" % key.lower())
+                    raise
+
+    def steps(what):
+        """F9 on the lit row: its steps page, pressed again while the row's steps had not come yet"""
+        press("F9", "to open the steps of " + what, tries=3)
+
+    def ask(what):
+        """Enter on the lit step: its question page seen before anything is pressed on it"""
+        press("Return", "to open the question of " + what)
 
     def verb(what):
-        """On the question page "keep working" is lit first: Up, once seen to move the light to the verb, then Enter"""
+        """On the question page "keep working" is lit first: Up, once seen to move the light to the verb, then Enter.
+        The page is opened by ask() before"""
         press("Up", "to the verb of " + what)
         d.key("-k", "Return")
 
@@ -100,12 +115,12 @@ def main():
         shot("second-super-q-opens-home")
         # its row: the steps, close asked on the question page, then end its program
         find("spark-test-stays")
-        d.key("-k", "F9")
+        steps("the window")
         shot("window-steps")
         press("Down", "to close (put in front, move, placement, capture, close)", 4)
         shot("close-lit")
         before = asked()   # Super+q asked twice already: the row's close must add one
-        d.key("-k", "Return")
+        ask("the window's close")
         shot("close-question")
         if not d.dialog():
             raise Broken("Enter on the close step left the dialog: another step ran")
@@ -119,17 +134,17 @@ def main():
         rec = d.run / ("spark-shell-closed.%s" % stays_id)
         d.said.append("the close's record %s: %s" % (rec.name, "there" if rec.exists() else "none"))
         find("spark-test-stays")
-        d.key("-k", "F9")
+        steps("the window, after the close")
         shot("window-offers-end")
         # the steps the dialog holds may be the ones from before the close: back to the list, its rows read again, a second look
         d.key("-k", "Escape")   # one: the steps page back to the list, never the dialog closed
         time.sleep(4)
         find("spark-test-stays")
-        d.key("-k", "F9")
+        steps("the window, read again")
         shot("window-offers-end-read-again")
         press("Down", "to end, after close", 5)
         shot("end-lit")
-        d.key("-k", "Return")
+        ask("the window's end")
         shot("end-question")
         verb("the window's end")
         try:
@@ -145,13 +160,11 @@ def main():
         time.sleep(1)
         go(d, "system")
         find("running")
-        d.key("-k", "Return")
+        press("Return", "into System's running page")
         find("spark-test-stubborn")
         shot("running-row")
-        before = rows_px()
-        d.key("-k", "F9")
-        d.until(lambda: rows_px() != before, "F9 to open the program's steps", 10, Broken)
-        d.key("-k", "Return")
+        steps("the program that ignores TERM")
+        ask("System's end")
         shot("system-end-question")
         verb("System's end")
         time.sleep(8)   # its five seconds, and the page read again
@@ -159,10 +172,10 @@ def main():
         if hard.poll() is not None:
             raise Broken("the program that ignores TERM ended at end")
         find("spark-test-stubborn")
-        d.key("-k", "F9")
+        steps("the program, after the end")
         shot("force-offered")
         press("Down", "to force, after end")
-        d.key("-k", "Return")
+        ask("force")
         shot("force-question")
         verb("force")
         try:
