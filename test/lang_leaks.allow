@@ -170,3 +170,4 @@ re:^ ?(swaylock|timeout) -- a command line for sway's idle and lock programs
 =loop\t%s\tportrait\t%s\n -- a row of the art listing: its kind, a label, an id and a state, read by a program
 =sed -- the name of a program in the software list, a package name
 =this notifications server ended for a newer one: send it again -- a D-Bus error name's text an app gets back (lib/notifications.py, #239), never shown to a person
+=running.py signal: only on this machine's /proc -- a refusal inside lib/running.py, read by the shell's end and force, which say their own translated line
