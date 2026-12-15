@@ -503,6 +503,10 @@ pub struct Stack {
     /// The keys are on it (Super+N).
     keys: bool,
     hover: Option<usize>,
+    /// The keys stand on "dismiss all", the row after the last listed card; the pointer is over it (red on #284:
+    /// a row of its own, apart from the cards' indices, so a card that comes or goes moves neither off it).
+    sel_all: bool,
+    hover_all: bool,
     sel: usize,
     drag: Option<Drag>,
     /// The surface's size before the last change, held until the move from it is over.
@@ -525,6 +529,8 @@ impl Stack {
             inside: false,
             keys: false,
             hover: None,
+            sel_all: false,
+            hover_all: false,
             sel: 0,
             drag: None,
             held: (0.0, 0.0),
@@ -694,6 +700,9 @@ impl Stack {
         self.sel = self.sel.min(self.listed().saturating_sub(1));
         if self.hover.is_some_and(|h| h >= self.cards.len()) {
             self.hover = None;
+        }
+        if self.cards.len() < 2 {
+            (self.sel_all, self.hover_all) = (false, false);
         }
         let run = !self.open() && self.drag.is_none();
         for (i, c) in self.cards.iter_mut().enumerate() {
@@ -951,7 +960,9 @@ impl Stack {
             self.settle(now);
             self.inside = true;
         }
-        self.hover = self.hit(x, y, now, height).map(|(i, part)| if part == Part::All { self.listed() } else { i });
+        let hit = self.hit(x, y, now, height);
+        self.hover_all = matches!(hit, Some((_, Part::All)));
+        self.hover = hit.filter(|(_, part)| *part != Part::All).map(|(i, _)| i);
         self.after(now);
         if was || self.cards.is_empty() {
             vec![]
@@ -1075,24 +1086,33 @@ impl Stack {
         if !self.wants_keys() {
             return vec![];
         }
-        // the row after the last card is "dismiss all", where the open stack has two cards or more
-        let all_row = (self.cards.len() >= 2).then(|| self.listed());
-        let last = all_row.unwrap_or(self.listed().max(1) - 1);
+        let last = self.listed().max(1) - 1;
+        // the row after the last listed card is "dismiss all", where the open stack has two cards or more
+        let has_all = self.cards.len() >= 2;
         // up is toward the screen's top: the front card hangs there, or stands at the bottom
         let (up, down) = if self.top {
             (self.sel.saturating_sub(1), (self.sel + 1).min(last))
         } else {
             ((self.sel + 1).min(last), self.sel.saturating_sub(1))
         };
+        // toward the line: past the last listed card onto "dismiss all"; away from it: back onto that card
+        let toward_line = if self.top { Key::Down } else { Key::Up };
         match key {
+            Key::Activate | Key::Delete if self.sel_all => return self.dismiss_all(now),
+            k if self.sel_all && (k == Key::Up || k == Key::Down) => {
+                if k != toward_line {
+                    self.sel_all = false;
+                }
+            }
+            k if has_all && k == toward_line && self.sel == last => self.sel_all = true,
             Key::Up => self.sel = up,
             Key::Down => self.sel = down,
-            Key::Activate | Key::Delete if Some(self.sel) == all_row => return self.dismiss_all(now),
             Key::Activate => return self.act_default(self.sel, now),
             Key::Delete => return self.dismiss(self.sel, now, false),
             Key::Escape => {
                 self.settle(now);
                 self.keys = false;
+                self.sel_all = false;
                 self.after(now);
             }
         }
@@ -1135,7 +1155,12 @@ impl Stack {
         let mut out = vec![];
         let open = self.open();
         let poses = self.poses(now);
-        let lit = if self.keys { Some(self.sel) } else { self.hover.filter(|_| open) };
+        let lit = if self.keys {
+            Some(self.sel).filter(|_| !self.sel_all)
+        } else {
+            self.hover.filter(|_| open)
+        };
+        let all_lit = if self.keys { self.sel_all } else { self.hover_all && open };
         for (i, (c, p)) in self.cards.iter().zip(&poses).enumerate().rev() {
             if p.alpha <= 0.0 || p.h <= 0.0 {
                 continue;
@@ -1173,7 +1198,7 @@ impl Stack {
             }
             // on the cards' own ground, so any wallpaper under it reads; lit as a card is, by the keys (the row after
             // the last card) or the pointer over it
-            let on = lit == Some(listed);
+            let on = all_lit;
             out.push(Draw::Fill {
                 x: all.x,
                 y: all.y,
@@ -1497,7 +1522,7 @@ mod tests {
         assert_eq!(s.sel, 1, "the next one takes its place");
         s.key(Key::Down, 140);
         s.key(Key::Down, 150);
-        assert_eq!(s.sel, 2, "no further than the row after the last card, dismiss all");
+        assert!(s.sel_all && s.sel == 1, "no further than the row after the last card, dismiss all");
         s.key(Key::Up, 160);
         s.key(Key::Up, 170);
         assert_eq!(s.sel, 0);
@@ -1573,6 +1598,42 @@ mod tests {
         one.inside = true;
         let h = one.size(1000).1;
         assert!(one.line_rect(&one.poses(1000), h).is_none(), "one card keeps its own close");
+    }
+
+    #[test]
+    fn dismiss_all_keeps_the_pointer_and_the_keys_when_cards_come_and_go() {
+        // red on #284: after() cleared the pointer's hover off the row and clamped the keys onto a card
+        let all_lit = |s: &Stack, h: f64| {
+            let w = (cells_of(DISMISS_ALL) + 2) as f64 * m().cell;
+            s.frame(3000, h)
+                .iter()
+                .any(|d| matches!(d, Draw::Fill { tone: Tone::Lit, w: fw, .. } if *fw == w))
+        };
+        // the pointer over the row, two cards and no overflow: lit
+        let mut s = stack(2);
+        s.inside = true;
+        let h = s.size(1000).1;
+        let (line, _) = s.line_rect(&s.poses(1000), h).unwrap();
+        let all = s.all_rect(&line);
+        s.point(all.x + 4.0, all.y + 4.0, 1000, h);
+        assert!(all_lit(&s, h), "the pointer lights dismiss all");
+        // the keys on the row, a card arrives, a pointer moves: Enter still clears the stack
+        for moved in [false, true] {
+            let mut s = stack(2);
+            s.open_keys(100);
+            for t in 0..4 {
+                s.key(Key::Down, 110 + t);
+            }
+            assert!(s.sel_all, "the keys on dismiss all");
+            s.show(note(9, "new"), 200);
+            if moved {
+                let h = s.size(300).1;
+                s.point(5.0, 5.0, 300, h);
+            }
+            assert!(s.sel_all, "still on dismiss all after a card came (moved: {moved})");
+            assert_eq!(s.key(Key::Activate, 400).len(), 3, "every card goes (moved: {moved})");
+            assert!(s.is_empty());
+        }
     }
 
     #[test]
@@ -1665,7 +1726,7 @@ mod tests {
         s.key(Key::Down, 1);
         s.key(Key::Down, 2);
         s.key(Key::Down, 3);
-        assert_eq!(s.sel, 3, "the keys stay on the cards listed and their dismiss all");
+        assert!(s.sel_all && s.sel == 2, "the keys stay on the cards listed, then dismiss all");
         assert_eq!(s.hit(10.0, 3.0 * each + 2.0 * 8.0 + 12.0, 1000, h), None, "the line that counts is no card");
         // no room at all: one card still
         s.room(10.0, 2000);
