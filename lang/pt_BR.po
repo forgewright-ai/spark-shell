@@ -11087,3 +11087,9 @@ msgstr "Saia e entre no primeiro console (tty1) para iniciar a área de trabalho
 
 msgid "spark-shell: origin offers %s, older than %s, which this clone holds: %s"
 msgstr "spark-shell: origin oferece %s, anterior a %s, que este clone já tem: %s"
+
+msgid "your settings stay: %s"
+msgstr "suas configurações ficam: %s"
+
+msgid "%s and %s (your screens as you arranged them)"
+msgstr "%s e %s (suas telas como você as organizou)"

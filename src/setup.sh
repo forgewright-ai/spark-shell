@@ -443,8 +443,8 @@ cmd_off() {   # cmd_off [desktop|login]
 
 off_keeps() {   # an off's last words: what it leaves on purpose, the packages and the person's own settings
     echo "packages stay installed -- the package manager removes them if you want"
-    _okk=$CONFIG; [ ! -f "$SCREENS_CONF" ] || _okk="$_okk and $SCREENS_CONF (your screens as you arranged them)"
-    [ ! -f "$CONFIG" ] && [ ! -f "$SCREENS_CONF" ] || echo "your settings stay: $_okk"
+    _okk=$CONFIG; [ ! -f "$SCREENS_CONF" ] || _okk=$(tl '%s and %s (your screens as you arranged them)' "$_okk" "$SCREENS_CONF")
+    [ ! -f "$CONFIG" ] && [ ! -f "$SCREENS_CONF" ] || echo "$(tl 'your settings stay: %s' "$_okk")"
 }
 off_boot_keys() {   # off_boot_keys KEY... -- a setting that changes how the machine boots goes with what it set up: a later on, --yes among them, never brings it back unasked
     for _obk in "$@"; do

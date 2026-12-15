@@ -11049,3 +11049,9 @@ msgstr "Cierra la sesión e inicia sesión en la primera consola (tty1) para arr
 
 msgid "spark-shell: origin offers %s, older than %s, which this clone holds: %s"
 msgstr "spark-shell: origin ofrece %s, anterior a %s, que este clon ya tiene: %s"
+
+msgid "your settings stay: %s"
+msgstr "tus ajustes se quedan: %s"
+
+msgid "%s and %s (your screens as you arranged them)"
+msgstr "%s y %s (tus pantallas como las ordenaste)"
