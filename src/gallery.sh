@@ -214,26 +214,26 @@ theme_check() {   # theme_check FILE -- a theme file judged as an install judges
 theme_source() {   # theme_source NAME -> where a saved theme came from: yours (made here), a theme file or the Gallery; nothing for a theme that is not a saved one
     [ "$(theme_kind "$1")" = saved ] || return 0
     _gsd=$(theme_dir "$1")
-    if [ -e "$_gsd/.guest" ]; then echo "a theme file"
+    if [ -e "$_gsd/.guest" ]; then tl 'a theme file'; echo
     elif [ -n "$(look_get "$_gsd" GALLERY)" ]; then echo "the Gallery"
     else echo "yours"; fi
 }
 theme_publish() {   # theme_publish NAME -- a theme you made (never one that came from a file or the Gallery: the person states it is their own work) offered to the Gallery, once the person has read what that means and said yes: its theme file written to the downloads folder and judged as an install judges it, then the Gallery's upload page opened in the browser. spark-shell sends nothing and holds no account: the pull request is the person's own, made in their browser
-    [ $# -eq 1 ] || refuse_in theme "publish takes one theme of yours"
+    [ $# -eq 1 ] || refuse_in theme "$(tl 'publish takes one theme of yours')"
     case $(theme_source "$1") in
         yours) ;;
         '') refuse_in theme "publish takes a theme of yours -- spark-shell theme save NAME keeps the look in use as one" ;;
-        *) refuse_in theme "$1 came from $(theme_source "$1"): only a theme you made can be published" ;;
+        *) refuse_in theme "$(tl '%s came from %s: only a theme you made can be published' "$1" "$(theme_source "$1")")" ;;
     esac
     if [ -z "${THEME_PUBLISH_SAID:-}" ]; then   # Home's page said it and the person chose its step; a terminal says it here and asks
-        echo "Publishing $1 to the Gallery means:"; printf '%s\n' "$GALLERY_PUBLISH_MEANS" | sed 's/^/  /'
-        step_yes "publish $1" || refuse_in theme "nothing was written and nothing was opened"
+        tl 'Publishing %s to the Gallery means:' "$1"; echo; printf '%s\n' "$GALLERY_PUBLISH_MEANS" | sed 's/^/  /'
+        step_yes "publish $1" || refuse_in theme "$(tl 'nothing was written and nothing was opened')"
     fi
     _gpw=$(theme_export_file "$1") || { printf '%s\n' "$_gpw" | tail -1; exit 1; }
     _gpf=$(printf '%s\n' "$_gpw" | sed -n 's/^saved //p' | tail -1)
     theme_file_judged "$_gpf" "cannot be published"
     browser_open "$GALLERY_PUBLISH_URL" > "$TMP/gallery.why" || refuse_in theme "$_gpf is written, and $(gallery_why) -- $GALLERY_PUBLISH_URL takes it"
-    echo "saved $_gpf and opened the Gallery's page in the browser: add the file there and tick the statement"
+    tl "saved %s and opened the Gallery's page in the browser: add the file there and tick the statement" "$_gpf"; echo
 }
 theme_install_file() {   # theme_install_file FILE -- a theme file: judged (theme_file_judged), then saved in your themes and not used
     theme_file_judged "$1" "was not installed"

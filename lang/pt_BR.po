@@ -11085,3 +11085,21 @@ msgstr "Saia e entre no primeiro console (tty1) para iniciar a área de trabalho
 
 msgid "spark-shell: origin offers %s, older than %s, which this clone holds: %s"
 msgstr "spark-shell: origin oferece %s, anterior a %s, que este clone já tem: %s"
+
+msgid "a theme file"
+msgstr "um arquivo de tema"
+
+msgid "publish takes one theme of yours"
+msgstr "publish aceita um tema seu"
+
+msgid "%s came from %s: only a theme you made can be published"
+msgstr "%s veio de %s: só um tema que você fez pode ser publicado"
+
+msgid "Publishing %s to the Gallery means:"
+msgstr "Publicar %s na Galeria significa:"
+
+msgid "nothing was written and nothing was opened"
+msgstr "nada foi escrito e nada foi aberto"
+
+msgid "saved %s and opened the Gallery's page in the browser: add the file there and tick the statement"
+msgstr "salvo %s e aberta a página da Galeria no navegador: adicione o arquivo lá e marque a declaração"
