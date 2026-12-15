@@ -11,6 +11,284 @@
   manager's own reason, then the next step. On Fedora the row no longer
   suggests an upgrade: dnf gives no sign that one is needed.
 
+## v0.219.26
+
+- spark-shell starts every Python program of its own isolated
+  (python3 -I): Python's path variables and your own site-packages
+  no longer reach its code.
+
+## v0.219.25
+
+- `spark-shell on` shows what it can set up as numbered rows, each
+  kept or dropped: the terminal, the desktop, the login screen, quiet
+  boot and voice input; the local AI, its voice, the browser and mail
+  are rows that cannot be had yet. A number and Enter changes a row,
+  Enter alone goes to the question. Under the rows: the download, one
+  password (sudo) and the way back.
+- On a new machine, a plain `spark-shell on` answered Enter and y now
+  sets up the desktop, the login screen and quiet boot. On a machine
+  set up before, the rows start from its config, and Enter and y
+  change nothing. `spark-shell on --yes` is as it was.
+- Before the rows, a clean clone moves to the newest release signed
+  by a key in its `allowed-signers` and names that key's fingerprint.
+  A clone with changes or commits of its own, or no network, stays as
+  it is, in one line.
+- The run says each step ("step 2 of 5: the terminal"), ends with one
+  line of what was set up and the one next step, and offers to
+  restart when the login screen was set up and nobody else is logged
+  in.
+- `spark-shell off` also puts `VOICE` back to its default.
+- `spark-shell off` also takes the desktop and the quiet login out of
+  the config (`DESKTOP=none`, `QUIET_LOGIN=no`), as it did the login
+  screen and quiet boot. A later `spark-shell on` sets up the terminal
+  alone until you ask for more. `spark-shell off --dry-run` shows each
+  as a row.
+- `spark-shell on desktop` does every step that needs sudo, the login
+  screen and quiet boot last of them, before it downloads the search
+  model and the voice models. A slow or failed download no longer
+  delays or touches how the machine starts.
+
+## v0.219.24
+
+- A tap or click on home's three bars goes to home's first page from
+  any page; there it clears the search.
+- Settings' last group is headed general, not spark.
+- Apps a package pulls in that no one opens, such as qv4l2, start
+  hidden in home's apps.
+- The memory guard's log now keeps a line each time it stops a
+  program: the time, the program and the memory available then.
+
+## v0.219.23
+
+- `spark-shell on desktop` does every step that needs sudo, the login
+  screen and quiet boot last of them, before it downloads the search
+  model and the voice models. A slow or failed download no longer
+  delays or touches how the machine starts.
+- After a compositor that crashed, the bar, the window buttons and the
+  clipboard's keeper stop at once; they tried to start again five
+  times with nothing to draw on.
+
+## v0.219.22
+
+- At the battery's last level, 3 percent or above where upower acts,
+  a card counts down one minute and the machine then shuts down
+  cleanly. Plugging in or cancel on the card keeps it on. The power
+  page turns the warning and the shut down on or off.
+
+## v0.219.21
+
+- A program that plays a video can now hold the idle screen and the
+  lock for as long as it plays (it asks the session's screen saver
+  name, as Firefox does). spark-shell desktop hold and check say who
+  holds. Locking by key or from power always works.
+
+## v0.219.20
+
+- spark-shell's own notifications take the place of the one before
+  of the same kind, as they were meant to: the memory guard's cards
+  no longer pile up on the screen. Another app's cards are left alone.
+- `spark-shell off` also takes the desktop and the quiet login out of
+  the config (`DESKTOP=none`, `QUIET_LOGIN=no`), as it did the login
+  screen and quiet boot. A later `spark-shell on` sets up the terminal
+  alone until you ask for more. `spark-shell off --dry-run` shows each
+  as a row.
+
+## v0.219.19
+
+- A low battery warning: one notification when the battery falls to
+  15 percent, with the time left, and one more at 5 percent that
+  stays until dismissed and shows under do not disturb. Never while
+  it charges or for a mouse. BATTERY_WARNING=no in the config turns
+  it off.
+
+## v0.219.18
+
+- Touch in home: a finger on a field that is not a password brings
+  the docked on-screen keyboard, and home moves and shrinks to stay
+  above it; the keyboard goes with home, and home gets its size back
+  unless you moved it. A password field keeps its keypad. Below home,
+  the path line starts with a way back, and its taps and the key chips
+  are a thumb's size.
+- The on-screen keyboard shows at once: Super+k and the bar's button
+  could show nothing until something else moved.
+- The on-screen keyboard's word keys (esc, tab, shift, space) are
+  drawn in the text's ink, as letters are: under a dark theme they
+  could not be read.
+- A page slow to start at login is waited for once more, and a page
+  that stops says so on its own page, not on another.
+- The calculator rounds a product of two long numbers instead of
+  saying it has more than 30 digits.
+- The on-screen keyboard starts on Ubuntu 24.04, where it could stay
+  hidden.
+- The system page says the machine's memory and what the firmware
+  sets aside for its GPU: "128 GB memory, 32 GB of it set aside for
+  the GPU", where it said 94 GB.
+- A change of theme, wallpaper, text size or face made from home says
+  when the login screen keeps its old look, and what to run; before,
+  it kept the old look and said nothing.
+
+## v0.219.17
+
+- A finger on a window's title works its buttons, close, minimize,
+  fill and float, as a click does.
+- The pad calls home's window home, and says its words in Spanish and
+  Portuguese.
+- On macOS the software page waits on Homebrew 20 seconds at most,
+  then says it did not answer, where it waited with no limit.
+- micro, spark-shell's editor, wears the theme: on gives it a color
+  scheme of the terminal's own colors, where you have none of your
+  own, and off takes it back.
+
+## v0.219.16
+
+- A program opened from home that shows no window at once gets a
+  quiet card until its first window, says so if it fails first, and
+  says it is still starting after two minutes.
+- The desktop's first terminal is a terminal like any other. Closing
+  it, or typing exit in it, closes it and no longer logs you out.
+  Super+Shift+e and the power page log out, and both ask first. It
+  takes effect at your next login.
+- An extract or a compress now always starts. Before, when the files
+  page read the job's row at the very moment the job began, the job
+  gave up without a word, and ten seconds later its row said it had
+  ended without finishing.
+
+## v0.219.15
+
+
+
+## v0.219.14
+
+- In Spanish and Portuguese, the bar's arrange steps (pin, hide, show,
+  move, gauge), the pad's and the window's refusals and the bar's
+  workspace names say their words in your language.
+
+## v0.219.13
+
+- Before spark-shell on desktop asks to continue, it names every
+  download besides the packages with its size (the fonts, the search
+  model, the speech models, its own programs) and what they come to.
+- Each download prints a row as it starts, so no step is silent for
+  minutes.
+- spark-shell on desktop ends with the next step in words: open a
+  new shell, then log out and log in on the first console to start
+  the desktop.
+
+## v0.219.12
+
+- A reminder of yours stays in the list until you say it is done,
+  however late it is seen, and shows its day. One seen more than a day
+  late rings once and says when it was due. Reminders from before this
+  release that were never done come back in the list, with no sound.
+- After a change of time zone the reminders show their new times at
+  once, not the next day.
+
+## v0.219.11
+
+- When the lock cannot come up before the machine sleeps, the screens
+  go dark and the lock comes first on waking. If it still cannot lock,
+  a notification says so.
+
+## v0.219.10
+
+- An update now restarts an older notifications server when nothing is
+  on the screen; with notices showing, or a server from before this
+  change, the update says the next login restarts it.
+
+## v0.219.9
+
+- A fresh machine can write a note: micro joins the terminal tools on
+  every family (micro-editor on openSUSE), and a note opens in micro,
+  then nano, then vi when EDITOR names none. With no editor at all, a
+  new note makes no empty file and says that spark-shell on installs
+  micro. A machine with EDITOR set opens notes as before.
+
+## v0.219.8
+
+- Wi-Fi no longer shows "wifi stopped: it did not answer" at a cold
+  login: each page answers home's first question before its slow
+  work, and Wi-Fi and the VPN start watching the network at their first
+  read. The bar's Wi-Fi level reads NetworkManager's own number where
+  iw and the kernel's list say none (a minimal Arch showed 0 bars). A
+  network the page cannot join says why: no name, not an access point,
+  enterprise, unsupported security, or not ready to join.
+
+## v0.219.7
+
+- The notifications' own steps reach a server started before an
+  update, until the next login restarts it; a step that reaches no
+  server says so.
+
+## v0.219.6
+
+- The first prompt of a new shell no longer shows a failure when you
+  have no ~/.config/spark-shell/rc of your own.
+
+## v0.219.5
+
+- The README says how to go back to an earlier release: check out its
+  tag and run spark-shell on from it. Your settings stay as they are.
+
+## v0.219.4
+
+- spark-shell off takes the login screen and the quiet boot out of
+  your config too, so a later spark-shell on does not bring them
+  back.
+- spark-shell off desktop takes the login screen off with the
+  desktop: it no longer leaves a login screen for a desktop that is
+  off.
+- spark-shell on names a login screen or a quiet boot your config
+  holds before it asks to continue.
+
+## v0.219.3
+
+- spark-shell off stops dictation that is listening, as off desktop
+  does.
+- off --dry-run and off desktop --dry-run list every step the real run
+  takes.
+- A part of the desktop that setup fetched and could not put in place
+  is said, with the step to take; it was said installed.
+- A layout is saved whole or not at all: a save that fails midway
+  leaves the layout as it was.
+
+## v0.219.2
+
+- The notifications' own interface answers under its own name,
+  ai.forgewright.SparkShell.Notifications, and checks its callers.
+
+## v0.219.1
+
+- The memory guard is started again when it ends by itself. When it
+  cannot be kept running, a notification says so.
+
+## v0.219
+
+- `spark-shell theme check FILE` judges a theme file the way an install
+  does and changes nothing: no theme is saved and the look stays.
+- A theme file or a gallery picture is refused when its PNG does not
+  hold the pixels its header says, before anything draws it.
+
+## v0.218.2
+
+- The battery shown is the machine's own: a mouse's or a keyboard's
+  battery no longer stands in for it.
+- spark-shell update --dry-run refuses a clone with changes of its own,
+  as update does.
+- spark-shell off hands back the spark-shell link in ~/.local/bin.
+
+## v0.218.1
+
+- When another part of the screen takes the keyboard while the bar has
+  the keys, and does not give it back within a second, the bar lets the
+  keys go as Escape does. Before, the line under the item stayed with
+  no keyboard behind it.
+
+## v0.218
+
+- Home has a text size of its own. Settings > home > size, or
+  spark-shell home size, sets it from 6 to 40; auto, the default,
+  follows the text size. Home takes it the next time it opens.
+
 ## v0.217.4
 
 - The lock before sleep is faster and tested. It comes up at once and

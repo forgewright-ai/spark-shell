@@ -44,6 +44,7 @@
 #   spark-shell theme gallery         the themes and wallpapers in the gallery
 #   spark-shell theme install NAME    one from the gallery, checked as a release
 #   spark-shell theme install FILE    a theme file (.spark-theme), checked as data
+#   spark-shell theme check FILE      a theme file judged, nothing changed
 #   spark-shell theme variant dark|light  the theme's other variant
 #   spark-shell theme screens         what each screen shows, from the left
 #   spark-shell font FACE SIZE|none   set the console font, or use its own
@@ -269,6 +270,8 @@ fi
 . "$REPO/src/quiet.sh"
 # shellcheck source=src/setup.sh
 . "$REPO/src/setup.sh"
+# shellcheck source=src/plan.sh
+. "$REPO/src/plan.sh"
 # shellcheck source=src/bar.sh
 . "$REPO/src/bar.sh"
 # shellcheck source=src/media.sh
@@ -291,6 +294,8 @@ fi
 . "$REPO/src/reminders.sh"
 # shellcheck source=src/notifications.sh
 . "$REPO/src/notifications.sh"
+# shellcheck source=src/hold.sh
+. "$REPO/src/hold.sh"
 # shellcheck source=src/arrange.sh
 . "$REPO/src/arrange.sh"
 # shellcheck source=src/storage.sh
@@ -333,6 +338,8 @@ fi
 . "$REPO/src/screen_keyboard.sh"
 # shellcheck source=src/memory.sh
 . "$REPO/src/memory.sh"
+# shellcheck source=src/battery.sh
+. "$REPO/src/battery.sh"
 # shellcheck source=src/voice.sh
 . "$REPO/src/voice.sh"
 # shellcheck source=src/semantic.sh

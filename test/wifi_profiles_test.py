@@ -243,6 +243,16 @@ panel_rows_wifi wifi "${3:-}"
 
 
 class AccessPoints(unittest.TestCase):
+    def test_a_network_that_cannot_be_joined_here_says_why_in_a_word(self):
+        self.assertEqual(wifi.why_not(True, True, True, "wpa2", object()), "")
+        self.assertEqual(wifi.why_not(True, True, True, "enterprise", object()), "enterprise")
+        self.assertEqual(wifi.why_not(True, True, True, "unsupported", object()), "unsupported security")
+        self.assertEqual(wifi.why_not(False, False, True, "wpa2", object()), "no name")
+        self.assertEqual(wifi.why_not(False, True, False, "open", object()), "not an access point")
+        self.assertEqual(wifi.why_not(False, True, True, "enterprise", object()), "enterprise")
+        self.assertEqual(wifi.why_not(False, True, True, "unsupported", object()), "unsupported security")
+        self.assertEqual(wifi.why_not(False, True, True, "wpa3", None), "not ready to join")
+
     def test_a_service_that_cannot_be_reached_is_named_as_a_person_knows_it(self):
         # The page shows this line. It names the service, never "the native Wi-Fi service".
         with patch.dict(sys.modules, {"wpa_ctrl": SimpleNamespace(types=None, Bus=lambda device: 1 / 0, boot=lambda: "b" * 32)}):
@@ -528,6 +538,8 @@ else: raise SystemExit(1)
 ''',
             "python3": "#!" + sys.executable + "\n" + '''import json,os,sys
 from pathlib import Path
+flags=[]
+while len(sys.argv)>1 and sys.argv[1] in ('-I','-B'): flags.append(sys.argv.pop(1))   # the shell starts its Python isolated: the script is the first word after the flags
 if len(sys.argv)>1 and sys.argv[1].endswith('/lib/wifi_profiles.py'):
  sys.path.insert(0,os.environ['WIFI_PROFILE_REPO']+'/test')
  from wifi_profiles_test import NativeFixture,wifi
@@ -542,7 +554,7 @@ if len(sys.argv)>1 and sys.argv[1].endswith('/lib/wifi_profiles.py'):
   print(json.dumps(result)); raise SystemExit(0)
  except wifi.Refused as error:
   print(json.dumps({'status':error.status,'receipt':str(error)})); raise SystemExit(1)
-os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
+os.execv(sys.executable,[sys.executable,*flags,*sys.argv[1:]])
 '''}
         for name, text in programs.items():
             path = self.bins / name

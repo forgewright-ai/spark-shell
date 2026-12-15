@@ -1,13 +1,14 @@
 # shellcheck extended-analysis=false
 # --- the dialog
-# sets: DIALOG_BIN DIALOG_URL PATCH_SIGNER SEMANTIC_LOG SEMANTIC_MODEL SEMANTIC_SHA256 SEMANTIC_SIZE SEMANTIC_URL WALLPAPER_BIN
-# reads: MODE OS REPO STATE_DIR TMP
+# sets: DIALOG_BIN DIALOG_URL PATCH_SIGNER PROGRAMS_SIZE SEMANTIC_LOG SEMANTIC_MODEL SEMANTIC_SHA256 SEMANTIC_SIZE SEMANTIC_URL WALLPAPER_BIN
+# reads: MODE OS REPO STATE_DIR TMP VERBOSE
 DIALOG_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-dialog
 DIALOG_URL=${SPARK_SHELL_DIALOG_URL:-https://github.com/forgewright-ai/spark-shell/releases/download}   # the release assets; file:// or none in the tests
 # the embedding model, pinned by its sha256 and size
 SEMANTIC_URL=${SPARK_SHELL_SEMANTIC_URL:-https://huggingface.co/ggml-org/embeddinggemma-2-GGUF/resolve/6ea3e3a309d12a4779cfda98b8c19800d2d5da71/embeddinggemma-2-Q8_0.gguf}   # the tests point it at a file:// one, or none
 SEMANTIC_SHA256=2188ac1deca4b77dffefd603c2776a9d76d9d74ec01841392982ebb840b09135
 SEMANTIC_SIZE=309855456   # bytes, 310 MB
+PROGRAMS_SIZE=8200000   # the release's own programs together (dialog, bar, pad, guard, wallpaper, ear), as v0.219's were: a round figure for the consent screen, each pinned by its sha256 alone
 SEMANTIC_MODEL=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/models/embeddinggemma-2-Q8_0.gguf
 SEMANTIC_LOG=$STATE_DIR/semantic.log
 semantic_where() { SEMANTIC_RUN=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/spark-shell}; SEMANTIC_RUN=${SEMANTIC_RUN:-$STATE_DIR}; SEMANTIC_SOCK=$SEMANTIC_RUN/semantic.sock; SEMANTIC_PID=$SEMANTIC_RUN/semantic.pid; }   # read when asked: XDG_RUNTIME_DIR is set after this file is read
@@ -108,17 +109,49 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     fi
     _by=$(tag_verify "$_to" 2>&1 | sed -n 's/.*signature for \([^ ]*\) with.*/\1/p' | sed -n 1p)
     _note="${_skipped:+ (skipped, not a signed release:$_skipped)}${_apart:+ (skipped, not ahead of this clone:$_apart)}${_fenced:+ (skipped, a patch that changes what only a release may:$_fenced)}"
+    [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || refuse "the clone has changes of its own (git -C $REPO status) -- nothing moved"   # the dry run too: it says what the run would do
     if [ "$MODE" = dry ]; then
         echo "spark-shell update: would move $_here -> $_to, signed by ${_by:-a key in allowed-signers}$_note"
         ! seat_on || echo "spark-shell update: then spark-shell on --yes, from $_to"
         return 0
     fi
-    [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || refuse "the clone has changes of its own (git -C $REPO status) -- nothing moved"
     git -C "$REPO" -c advice.detachedHead=false checkout -q --detach "refs/tags/$_to" 2>/dev/null || refuse "$(tl 'could not move the clone to %s' "$_to")"
     echo "$(tl 'spark-shell update: %s, signed by %s (was %s)%s' "$_to" "${_by:-a key in allowed-signers}" "$_here" "$_note")"
     seat_on || return 0
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
     exec "$REPO/spark-shell" on --yes     # the new tree applies itself
+}
+release_newest() {   # -> the newest release tag on origin's own branches that a key in allowed-signers signed and that fits its kind; false when none
+    for _rn in $(git -C "$REPO" tag -l 'v[0-9]*.[0-9]*' --sort=-v:refname); do
+        [ -n "$(git -C "$REPO" for-each-ref --contains "refs/tags/$_rn" refs/remotes 2>/dev/null)" ] || continue   # another history's tag, signed by the same key, is not this clone's
+        tag_trusted "$_rn" && patch_fits "$_rn" && { printf '%s\n' "$_rn"; return 0; }
+    done
+    return 1
+}
+release_key() { tag_verify "$1" 2>&1 | sed -n 's/.*signature for \([^ ]*\) with \(.* key [^ ]*\).*/\1 (\2)/p' | sed -n 1p; }   # release_key TAG -> who signed it and the key's fingerprint: "spark-shell-release (ED25519 key SHA256:...)"
+on_move() {   # before the screen of a plain on: a clean clone moves to the newest signed release, by the allowed-signers it started with, and that tree's on runs. Anything else: one line, and on goes on from the clone as it is
+    [ -z "${SPARK_SHELL_MOVED:-}" ] || return 0   # the tree it moved to
+    _mstay=$(tl 'this clone stays as it is')
+    command -v git >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1 && [ -f "$REPO/allowed-signers" ] && git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 \
+        || { echo "$(tl 'spark-shell: no signed release can be checked here (git, ssh-keygen and a clone are needed): %s' "$_mstay")"; return 0; }
+    [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" != true ] || { echo "$(tl 'spark-shell: the clone is shallow: %s' "$_mstay")"; return 0; }
+    [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || { echo "$(tl 'spark-shell: the clone has changes of its own: %s' "$_mstay")"; return 0; }
+    [ -n "$(git -C "$REPO" for-each-ref --contains HEAD refs/remotes refs/tags 2>/dev/null)" ] || { echo "$(tl 'spark-shell: the clone has commits of its own: %s' "$_mstay")"; return 0; }
+    LC_ALL=C git -C "$REPO" fetch -q origin '+refs/heads/*:refs/remotes/origin/*' 'refs/tags/*:refs/tags/*' >/dev/null 2>&1 || { echo "$(tl 'spark-shell: could not fetch the releases from origin: %s' "$_mstay")"; return 0; }
+    _mto=$(release_newest) || { echo "$(tl 'spark-shell: no release signed by a key in allowed-signers: %s' "$_mstay")"; return 0; }
+    if _mfl=$(tag_floor tag_trusted) && ! tag_behind "refs/tags/$_mfl" "refs/tags/$_mto"; then   # never below the release this clone already holds
+        echo "$(tl 'spark-shell: origin offers %s, older than %s, which this clone holds: %s' "$_mto" "$_mfl" "$_mstay")"; return 0
+    fi
+    _mby=$(release_key "$_mto")
+    if [ "$(git -C "$REPO" rev-parse HEAD)" = "$(git -C "$REPO" rev-parse "refs/tags/$_mto^{commit}")" ]; then
+        echo "$(tl 'spark-shell: at %s, signed by %s' "$_mto" "$_mby")"; return 0
+    fi
+    release_up "$_mto" || { echo "$(tl 'spark-shell: %s is signed, but its release is not published yet: %s' "$_mto" "$_mstay")"; return 0; }
+    git -C "$REPO" -c advice.detachedHead=false checkout -q --detach "refs/tags/$_mto" 2>/dev/null || { echo "$(tl 'spark-shell: could not move the clone to %s: %s' "$_mto" "$_mstay")"; return 0; }
+    echo "$(tl 'spark-shell: moved to %s, signed by %s' "$_mto" "$_mby")"
+    rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
+    SPARK_SHELL_MOVED=1; export SPARK_SHELL_MOVED
+    if [ "$VERBOSE" = 1 ]; then exec "$REPO/spark-shell" on --verbose; else exec "$REPO/spark-shell" on; fi
 }
 release_up() {   # release_up TAG -> 0 when TAG's release is published, or there is nothing to fetch here
     # its SBOM, uploaded last, a name no release changes: the dialog's build changed its own in v0.152, and a check by that
@@ -138,9 +171,11 @@ dialog_install() {   # the dialog's row of on: in place as pinned, or fetched fo
     command -v curl >/dev/null 2>&1 || { row todo dialog "curl is not installed: the dialog cannot be fetched (spark-shell on installs it)"; return 0; }
     need dialog "fetch spark-dialog for $_rt and check its sha256" || return 0
     _df=$TMP/spark-dialog
+    fetching dialog "spark-dialog for $_rt"
     curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_df" "$DIALOG_URL/$_rt/spark-dialog-$_dt" 2>/dev/null || { rm -f "$_df"; row todo dialog "could not fetch spark-dialog for $_rt -- spark-shell on again"; return 0; }
     [ "$(sha256_of "$_df")" = "$_dw" ] || { rm -f "$_df"; row todo dialog "the spark-dialog fetched for $_rt is not the one the tree pins: not installed"; return 0; }
-    mkdir -p "$(dirname "$DIALOG_BIN")" && cp "$_df" "$DIALOG_BIN.new" && chmod 755 "$DIALOG_BIN.new" && mv "$DIALOG_BIN.new" "$DIALOG_BIN"
+    mkdir -p "$(dirname "$DIALOG_BIN")" && cp "$_df" "$DIALOG_BIN.new" && chmod 755 "$DIALOG_BIN.new" && mv "$DIALOG_BIN.new" "$DIALOG_BIN" \
+        || { rm -f "$DIALOG_BIN.new"; row todo dialog "could not write $DIALOG_BIN -- spark-shell on again"; acting=0; return 0; }
     row ok dialog "installed for $_rt ($DIALOG_BIN), sha256 checked"
 }
 home_stale() {   # on desktop, after the dialog's row: a home put away (in the scratchpad) whose process runs a build an
@@ -181,9 +216,11 @@ wallpaper_install() {   # the wallpaper loop's row of on desktop: in place as pi
     command -v curl >/dev/null 2>&1 || { row todo motion "curl is not installed: spark-wallpaper cannot be fetched (spark-shell on installs it)"; return 0; }
     need motion "fetch spark-wallpaper for $_plr and check its sha256" || return 0
     _plf=$TMP/spark-wallpaper
+    fetching motion "spark-wallpaper for $_plr"
     curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$_plf" "$DIALOG_URL/$_plr/spark-wallpaper-$_plt" 2>/dev/null || { rm -f "$_plf"; row todo motion "could not fetch spark-wallpaper for $_plr -- spark-shell on desktop again"; return 0; }
     [ "$(sha256_of "$_plf")" = "$_plw" ] || { rm -f "$_plf"; row todo motion "the spark-wallpaper fetched for $_plr is not the one the tree pins: not installed"; return 0; }
-    mkdir -p "$(dirname "$WALLPAPER_BIN")" && cp "$_plf" "$WALLPAPER_BIN.new" && chmod 755 "$WALLPAPER_BIN.new" && mv "$WALLPAPER_BIN.new" "$WALLPAPER_BIN"
+    mkdir -p "$(dirname "$WALLPAPER_BIN")" && cp "$_plf" "$WALLPAPER_BIN.new" && chmod 755 "$WALLPAPER_BIN.new" && mv "$WALLPAPER_BIN.new" "$WALLPAPER_BIN" \
+        || { rm -f "$WALLPAPER_BIN.new"; row todo motion "could not write $WALLPAPER_BIN -- spark-shell on again"; acting=0; return 0; }
     row ok motion "spark-wallpaper installed for $_plr ($WALLPAPER_BIN), sha256 checked"
 }
 # The look for a home that is open: the dialog reads the file when it changes and wears it, whoever changed the theme

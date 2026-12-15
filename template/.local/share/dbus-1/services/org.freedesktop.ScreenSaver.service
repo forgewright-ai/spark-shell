@@ -1,0 +1,6 @@
+# rendered by spark-shell from templates/.local/share/dbus-1/services/org.freedesktop.ScreenSaver.service -- edit the template, then spark-shell on
+# The session bus starts the screen's hold when a program asks it to hold the screen and none
+# runs. A file in your own folder comes before the system's: another screen saver's there is not asked.
+[D-BUS Service]
+Name=org.freedesktop.ScreenSaver
+Exec=@REPO@/spark-shell desktop hold start --bus

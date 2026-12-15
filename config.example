@@ -125,6 +125,17 @@ DO_NOT_DISTURB=no
 # this.
 MEMORY_GUARD=yes
 
+# The low battery warning: one notification when the machine's battery
+# falls to 15 percent and one more at 5, which stays until dismissed.
+# Never while it charges, and never for a mouse or a keyboard.
+BATTERY_WARNING=yes
+
+# At the battery's last level (3 percent, or above where upower acts),
+# a card counts down a minute and the machine shuts down cleanly,
+# unless it is plugged in or the card is cancelled. The power page
+# turns both on or off.
+BATTERY_SHUTDOWN=yes
+
 # The bar on the desktop's screen: yes (shown) or no (hidden). It shows
 # the workspaces, then the windows on the pad, a reminder that is due,
 # what plays, lan, bluetooth, wifi, sound out and mic, brightness, the
@@ -177,6 +188,10 @@ BAR_POSITION=top
 # fewer, larger on a taller one) or a size from 6 to 40. spark-shell bar
 # text sets this.
 BAR_TEXT=auto
+
+# Home's text size: auto (the text size) or a size from 6 to 40. Home
+# takes it the next time it opens. spark-shell home size sets this.
+HOME_TEXT=auto
 
 # The icons apps put in the tray (Steam, a chat app) at the bar's end:
 # yes or no. No keeps the bar in its own glyphs; the apps run the same.

@@ -220,7 +220,7 @@ panel_rows_wifi() {   # one row a network: the one in use, the saved ones in rea
         | ($known | map(select(.rank < 3)) | sort_by(.rank, -(.level | step), .name) | .[].lines[]),
           ($shown[] | (.name | clean) as $n
             | if .mutable then [$ring, $n + " " + (.strength | bars), "connect " + .id, (if .security == "open" then "|open" else "" end)]
-              else ["-", $n + " " + (.strength | bars), "show", "|" + (if .security == "enterprise" then "enterprise" elif .security == "unsupported" then "unsupported security" else "" end) + "|||near-" + key] end),
+              else ["-", $n + " " + (.strength | bars), "show", "|" + (if (.why // "") != "" then .why elif .security == "enterprise" then "enterprise" elif .security == "unsupported" then "unsupported security" else "" end) + "|||near-" + key] end),
           (if ($near | length) == 0 and ($points[0] | any(.kind == "looking")) then ["-", "looking for networks", "show", "||||looking"] else empty end),
           (if ($near | length) > ($shown | length) then ["-", (($near | length) - ($shown | length) | tostring) + " more", "more"] else empty end),
           ($known | map(select(.rank == 3)) | sort_by(.name) | .[].lines[]),
@@ -428,6 +428,7 @@ panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.18
     if [ -n "$_pt" ] && power_sleeps; then printf -- '-\t%s\tsuspend\tsystem|\n' "$(tl suspend)"
     elif [ -n "$_pt" ]; then printf -- '-\t%s\tshow\tsystem||||no-suspend\n' "$(tl 'suspend: this machine cannot suspend')"; fi
     if [ -n "$_pt" ]; then printf -- '-\t%s\trestart\tsystem|%s\n-\t%s\tshutdown\tsystem|%s\n' "$(tl restart)" "$_pc" "$(tl 'shut down')" "$_pc"; else printf -- '-\t%s\tshow\tsystem||||none\n' "$(power_why)"; fi   # what the machine's buttons do is no step here
+    panel_rows_battery
 }
 panel_rows_notes() {   # a new note, the newest five and a more row; full, all of them; a search from Home keeps the notes that say every word
     printf '%s\t%s\tnew\n' "$PANEL_GO" "$(tl 'new note')"
@@ -478,6 +479,7 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
     fi
 }
 panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog
+    printf -- '-\tsize\tshow\t||||size\n'   # Home's own text size, under no heading as the bar's (#a5-cascade part b)
     printf -- '-\tshow\tshow\tapps||||show\n-\tapp spacing\tshow\tapps||||app-spacing\n'
     printf -- '-\tsearch by meaning\tshow\tsearch||||semantic\n'
     printf -- '-\tclipboard history\tshow\tclipboard||||clipboard\n'

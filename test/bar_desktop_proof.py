@@ -84,6 +84,7 @@ import re
 import resource
 import shutil
 import signal
+import socket
 import struct
 import subprocess
 import sys
@@ -799,6 +800,88 @@ def bar_binary():
     raise SystemExit("no spark-bar: build component/bar/ (cargo build --release) or name it in SPARK_SHELL_BAR")
 
 
+class KeyTaker:
+    """A client of its own that takes sway's keyboard for good: one transparent pixel on the overlay layer that asks
+    for the keyboard alone, above the bar's keyer. Nothing sent to sway does that: a focus or a workspace change
+    under an exclusive layer leaves and enters again within a few ms (sway 1.12, measured). Speaks the Wayland wire
+    protocol itself (registry, sync, wl_compositor, wl_shm, zwlr_layer_shell_v1), as the window proof's strip does."""
+
+    def __init__(self, env):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(5)
+        self.sock.connect(str(Path(env["XDG_RUNTIME_DIR"]) / env["WAYLAND_DISPLAY"]))
+        self.next, self.buf, self.globals, self.serial, self.layer = 2, b"", {}, None, None
+        self.req(1, 1, struct.pack("I", self.new()))   # wl_display.get_registry: object 2
+        self.sync()
+        self.compositor, self.shm, self.shell = (self.bind(name, version) for name, version in
+                                                 (("wl_compositor", 4), ("wl_shm", 1), ("zwlr_layer_shell_v1", 1)))
+        fd = os.memfd_create("taker")
+        os.ftruncate(fd, 4)
+        pool = self.new()
+        message = struct.pack("II", self.shm, (16 << 16) | 0) + struct.pack("Ii", pool, 4)   # wl_shm.create_pool, the fd beside
+        self.sock.sendmsg([message], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, struct.pack("i", fd))])
+        os.close(fd)
+        self.buffer = self.new()
+        self.req(pool, 0, struct.pack("IiiiiI", self.buffer, 0, 1, 1, 4, 0))   # create_buffer: 1x1, argb8888
+        self.sync()
+
+    def new(self):
+        self.next += 1
+        return self.next - 1
+
+    def req(self, obj, op, args=b""):
+        self.sock.sendall(struct.pack("II", obj, ((8 + len(args)) << 16) | op) + args)
+
+    def bind(self, name, version):
+        nid = self.new()
+        text = name.encode() + b"\0"
+        self.req(2, 0, struct.pack("II", self.globals[name], len(text)) + text + b"\0" * (-len(text) % 4) + struct.pack("II", version, nid))
+        return nid
+
+    def sync(self):
+        done = self.new()
+        self.req(1, 0, struct.pack("I", done))
+        while True:
+            while len(self.buf) < 8 or len(self.buf) < struct.unpack("II", self.buf[:8])[1] >> 16:
+                part = self.sock.recv(65536)
+                if not part:
+                    raise RuntimeError("the compositor closed the taker's connection")
+                self.buf += part
+            obj, head = struct.unpack("II", self.buf[:8])
+            size, op = head >> 16, head & 0xffff
+            data, self.buf = self.buf[8:size], self.buf[size:]
+            if obj == 1 and op == 0:
+                raise RuntimeError("Wayland error: %r" % data)
+            if obj == 2 and op == 0:   # wl_registry.global
+                n = struct.unpack("I", data[4:8])[0]
+                self.globals[data[8:8 + n - 1].decode()] = struct.unpack("I", data[:4])[0]
+            if obj == self.layer and op == 0:   # zwlr_layer_surface_v1.configure
+                self.serial = struct.unpack("I", data[:4])[0]
+            if obj == done:
+                return
+
+    def take(self):
+        self.surface = self.new()
+        self.req(self.compositor, 0, struct.pack("I", self.surface))   # create_surface
+        self.layer = self.new()
+        self.req(self.shell, 0, struct.pack("IIII", self.layer, self.surface, 0, 3) + struct.pack("I", 6) + b"taker\0\0\0")   # the overlay, sway's output
+        self.req(self.layer, 1, struct.pack("I", 1 | 4))   # anchor: top, left
+        self.req(self.layer, 0, struct.pack("II", 1, 1))
+        self.req(self.layer, 4, struct.pack("I", 1))   # the keyboard, this surface alone
+        self.req(self.surface, 6)   # commit: sway configures it
+        self.sync()
+        self.req(self.layer, 6, struct.pack("I", self.serial))   # ack_configure
+        self.req(self.surface, 1, struct.pack("Iii", self.buffer, 0, 0))   # attach the pixel
+        self.req(self.surface, 6)   # mapped: the keyboard is its
+        self.sync()
+
+    def let_go(self):
+        self.req(self.layer, 7)   # destroy
+        self.req(self.surface, 0)
+        self.sync()
+        self.sock.close()
+
+
 class Desk:
     """The proof's desktop: its folders, its stand-ins, its sway, and what it reads and sends there."""
 
@@ -1142,6 +1225,11 @@ class Desk:
     def bar_env(self):
         pid = self.bar_pid()
         return environ_of(pid) if pid else {}
+
+    def space_names(self, n):
+        """A workspace's name as a bar says it: "workspace N" where the proof started the bar, the run's own word
+        where spark-shell did and handed it over (BAR_WORKSPACE_WORD, #240)."""
+        return ("workspace %s" % n, "%s %s" % (tl("workspace"), n))
 
     def pad_pid(self):
         """The pad that runs: spark-winpad holds its lock, its pid inside."""
@@ -1848,13 +1936,13 @@ def identity(d):
             return box == (t.x, d.high // 9, 3 * cell, high - 2 * (high // 9)) and lies and label_stands(cols, cell), (box, lies, cols[:1], cols[-1:])
         return seen(read)
     good, saw = plate(one, first)
-    ok(good and one.name == "workspace 1" and one.flags == {"selected", "visible"},
+    ok(good and one.name in d.space_names(1) and one.flags == {"selected", "visible"},
        "the plate: the workspace this screen shows is a box of the accent over its place, three cells by the bar less a ninth at each end, its label of two characters in the ground's color, in the middle two cells", saw)
     d.sway("workspace", "number", "10")
     s10 = d.until(lambda s: "visible" in s.find("workspace:10").flags, "workspace 10 shown")
     ten, tenth = s10.find("workspace:10"), {}
     good, saw = plate(ten, tenth)
-    ok(good and ten.name == "workspace 10" and tenth.get("data") != first.get("data") and [t.rect for t in s10.spaces()] == [t.rect for t in spaces]
+    ok(good and ten.name in d.space_names(10) and tenth.get("data") != first.get("data") and [t.rect for t in s10.spaces()] == [t.rect for t in spaces]
        and "empty" not in s10.find("workspace:1").flags,
        "the plate on workspace 10: the same box over the run's last place, two digits again and other ones; no place has moved", (saw, s10.brief()))
     d.shot("identity-plate-10")
@@ -1874,6 +1962,41 @@ def identity(d):
     said = d.shell("bar", "workspaces", "10")
     d.until(lambda s: [t.id for t in s.spaces()] == ["workspace:%d" % n for n in range(1, 11)], "ten places again after spark-shell bar workspaces 10", 30)
     ok(said.returncode == 0 and d.conf("BAR_WORKSPACES") == "10", "spark-shell bar workspaces 10 puts the ten back", said.said)
+
+
+def keys_left(d):
+    """A keyboard that really leaves (#207): another surface takes it while the bar has the keys, and it does not
+    come back. The bar gives the keys back after a second, as Escape does, nothing acted on; a key typed after
+    that is the window's."""
+    heard = d.work / "heard"
+    window = subprocess.Popen([d.real_foot, "--title", "proof-heard", "sh", "-c", 'IFS= read -r l; printf %s "$l" > "$1"; sleep 900', "sh", str(heard)],
+                              env=d.env, cwd=str(d.work), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    d.children.append(window)
+    wait_for(lambda: d.node(window.pid), "a terminal that keeps the line typed into it")
+    n, changes = len(d.opened()), len(d.log())
+    d.keys_on()
+    d.until(lambda s: s.focused() == "menu" and s.keyboard and s.keyboard[1], "Super+%s, the keyboard on the bar" % d.keys_key)
+    taker = KeyTaker(d.env)
+    try:
+        taker.take()
+        at = time.monotonic()
+        d.until(lambda s: s.keyboard and not s.keyboard[1], "the keyboard off the bar once another surface took it", 3)
+        still = (d.state() or State("")).focused()   # the mark stays through the first moment: sway's own leave and enter is as short
+        gone = settle(lambda: (lambda s: s is not None and not s.focused())(d.state()), 4)
+        took = time.monotonic() - at
+    finally:
+        taker.let_go()
+    ok(still == "menu" and gone and 0.7 <= took <= 2.5 and len(d.opened()) == n and len(d.log()) == changes,
+       "keys: another surface takes the keyboard for good: the keys stay for the first moment, go back within the second after, and nothing was opened or changed",
+       (still, bool(gone), "%.2f s" % took, d.opened()[n:], (d.state() or State("")).brief()))
+    # the keyboard let go, a key is the window's: nothing of the bar holds it
+    wait_for(lambda: (d.sway_focus() or (None,) * 4)[3] == "proof-heard", "sway's keyboard on the terminal again")
+    d.key("k")
+    d.key("Return")
+    got = settle(lambda: heard.exists() and heard.read_text(), 5)
+    ok(got == "k" and not (d.state() or State("")).focused(), "keys: a key typed after that reaches the window, and the bar marks nothing", (got, (d.state() or State("")).brief()))
+    window.terminate()
+    settle(lambda: not d.node(window.pid), 5)
 
 
 def behavior(d):
@@ -1970,7 +2093,7 @@ def behavior(d):
        "pointer: a click on a place shows its workspace: sway has the focus on 2, the plate is there, and no place has moved", (d.focused_space(), two.brief()))
     d.click(two.find("workspace:5").mid)
     five = d.until(lambda s: "selected" in s.find("workspace:5").flags, "workspace 5 shown by a click on its empty place")
-    ok(d.focused_space() == 5 and "empty" in two.find("workspace:5").flags and "empty" not in five.find("workspace:5").flags and five.find("workspace:5").name == "workspace 5",
+    ok(d.focused_space() == 5 and "empty" in two.find("workspace:5").flags and "empty" not in five.find("workspace:5").flags and five.find("workspace:5").name in d.space_names(5),
        "pointer: a click on a place with no workspace goes there all the same, as Super+5 does: the plate is on 5", (d.focused_space(), five.brief()))
     d.click(five.find("workspace:1").mid)
     one = d.until(lambda s: "selected" in s.find("workspace:1").flags and "empty" in s.find("workspace:5").flags, "workspace 1 shown again, and 5 gone")
@@ -2013,14 +2136,14 @@ def behavior(d):
     left = ("lan.name", "bt.name", "wifi.name", "mic.name")
     said = d.shell("bar", "pin", "mic")
     both = d.until(lambda s: s.find("mic.gauge") and s.find("mic.pct"), "the mic's gauge and number on the bar")
-    ok(said.returncode == 0 and said.said.startswith("pinned mic") and d.conf("BAR_PINS") == "mic out" and d.bar_pid() == pid
+    ok(said.returncode == 0 and said.said.startswith(tl("pinned %s", "mic")) and d.conf("BAR_PINS") == "mic out" and d.bar_pid() == pid
        and all(both.rects()[k][0] == base[k][0] - 10 * cell for k in left) and not stays(base, both.rects(), left)
        and (both.find("mic.gauge").x, both.find("mic.gauge").w, both.find("mic.pct").x, both.find("mic.pct").w) == (base["mic.name"][0] - 7 * cell, 5 * cell, base["mic.name"][0] - cell, 3 * cell),
        "spark-shell bar pin mic: its gauge and its number come beside its sign, ten cells, the number's two digits and its percent sign in its three; its sign and what stands left of it move that far, and what stands right stays; the same process",
        (said.said, d.conf("BAR_PINS"), pid, d.bar_pid(), both.brief()))
     said = d.shell("bar", "unpin", "out")
     bare = d.until(lambda s: not s.find("out.gauge") and not s.find("out.pct") and s.find("mic.gauge"), "out's gauge and number off the bar")
-    ok(said.returncode == 0 and said.said.startswith("unpinned out") and d.conf("BAR_PINS") == "mic" and d.bar_pid() == pid and bare.find("out.name").x == sign.x + 10 * cell and bare.levels.get("out") == 40,
+    ok(said.returncode == 0 and said.said.startswith(tl("unpinned %s", "out")) and d.conf("BAR_PINS") == "mic" and d.bar_pid() == pid and bare.find("out.name").x == sign.x + 10 * cell and bare.levels.get("out") == 40,
        "spark-shell bar unpin out: its gauge and its number go, ten cells its sign closes up toward the time; its level stays and the device is not touched; the same process", (said.said, d.conf("BAR_PINS"), bare.brief()))
     said = d.shell("bar", "unpin", "mic")
     none = d.until(lambda s: not s.find("mic.gauge") and not s.find("out.gauge"), "no gauge on the bar")
@@ -2028,15 +2151,15 @@ def behavior(d):
        "spark-shell bar unpin mic: no level is pinned, the config says none, and the bar has no gauge", (said.said, d.conf("BAR_PINS"), none.brief()))
     said = d.shell("bar", "pin", "out")
     again = d.until(lambda s: s.rects() == base, "out's gauge and number back, every target where it was")
-    ok(said.returncode == 0 and said.said.startswith("pinned out") and d.conf("BAR_PINS") == "out" and d.bar_pid() == pid, "spark-shell bar pin out: it is back, and every target is where it first was", (said.said, again.brief()))
+    ok(said.returncode == 0 and said.said.startswith(tl("pinned %s", "out")) and d.conf("BAR_PINS") == "out" and d.bar_pid() == pid, "spark-shell bar pin out: it is back, and every target is where it first was", (said.said, again.brief()))
     said = d.shell("bar", "hide", "bat")
     gone = d.until(lambda s: not s.find("bat.text"), "the battery off the bar")
-    ok(said.returncode == 0 and said.said.startswith("hidden bat") and shown.replace(" bat,", "") in said.said and d.conf("BAR_HIDE") == "cpu memory temp disk bat" and d.bar_pid() == pid
+    ok(said.returncode == 0 and said.said.startswith(tl("hidden %s", "bat")) and shown.replace(" bat,", "") in said.said and d.conf("BAR_HIDE") == "cpu memory temp disk bat" and d.bar_pid() == pid
        and gone.find("kb.text").x - base["kb.text"][0] == 9 * cell and not stays(base, gone.rects(), [k for k in base if base[k][0] < base["bat.text"][0]]),
        "spark-shell bar hide bat: the battery, beside the keyboard in the time's group, is off the bar and what stood left of it closes up toward the time, nine cells; the same process", (said.said, d.conf("BAR_HIDE"), gone.brief()))
     said = d.shell("bar", "show", "bat")
     again = d.until(lambda s: s.rects() == base, "the battery back, every target where it was")
-    ok(said.returncode == 0 and said.said.startswith("shown bat") and shown in said.said and d.conf("BAR_HIDE") == "cpu memory temp disk" and d.bar_pid() == pid and len(d.log()) == changes,
+    ok(said.returncode == 0 and said.said.startswith(tl("shown %s", "bat")) and shown in said.said and d.conf("BAR_HIDE") == "cpu memory temp disk" and d.bar_pid() == pid and len(d.log()) == changes,
        "spark-shell bar show bat: it is back where it was; through the four verbs the bar was never started again (pid %s) and no sound was changed" % pid, (said.said, again.brief(), pid, d.bar_pid()))
     # the gauge is a setting of its own (v0.171): off, out keeps its number alone, and its sign and what stands left of
     # it close up the gauge's five cells and the one beside them; on, every target is where it first was
@@ -2280,6 +2403,7 @@ def behavior(d):
     d.key("Escape")
     s = d.until(lambda s: not s.focused(), "Escape to give the keyboard back")
     ok(d.focused_space() == 2 and len(d.opened()) == n, "keys: Escape gives the keyboard back and does nothing else", (d.focused_space(), d.opened()[n:]))
+    keys_left(d)
     # the pointer gives the keys back too: a button on a window
     d.away()
     x, y = d.space[0] // 4, H // 2
@@ -2431,7 +2555,7 @@ def states(d):
         return got == (["attention"], ["attention"], ["dim"], ["text"]) and all(shape) and not there and not only["alert"] and not stray, (got, shape, there[:4], only["alert"][:4], stray[:4])
     _, saw = seen(asking)
     ok(saw[0][:2] == (["attention"], ["attention"]) and saw[1][0] and not saw[2] and not saw[3] and not saw[4] and due.name.startswith(tl("reminder due: %s", "the proof")) and due.kind == "open"
-       and asks.named("workspace:2") == "workspace 2",
+       and asks.named("workspace:2") in d.space_names(2),
        "what asks: a reminder due is its sign alone in the attention color, and a workspace with a window that asks is its three cells of the full glyph in that color; the attention color is nowhere else, and no red", (saw, asks.brief()))
     ok(alone.name == tl("bluetooth on") and saw[0][2] == ["dim"] and saw[1][1],
        "bluetooth on with nothing connected says missing: its icon is not the one with a device, and dim", (saw, asks.brief()))
@@ -2865,7 +2989,7 @@ def geometry(d):
     far_ = d.until(lambda s: s.find("workspace:23") and "visible" in s.find("workspace:23").flags, "workspace 23 shown")
     extra = far_.find("workspace:23")
     good, saw = seen(lambda: (lambda r: (r[0] == (extra.x, inset, 3 * cell, high - 2 * inset) and r[1] and label_stands(r[2], cell), r[:2]))(plate_reads(d, d.strip(), extra)))
-    ok(good and [t.id for t in far_.spaces()] == [t.id for t in spaces] + ["workspace:23"] and extra.rect == (run_end, 0, 3 * cell, high) and extra.name == "workspace 23"
+    ok(good and [t.id for t in far_.spaces()] == [t.id for t in spaces] + ["workspace:23"] and extra.rect == (run_end, 0, 3 * cell, high) and extra.name in d.space_names(23)
        and not stays(base, far_.rects()),
        "a workspace outside 1 to 10 gets a place after the tenth: 23 is the eleventh, three cells, the plate while it is shown; no place has moved, and the status has not", (saw, far_.brief()))
     d.sway("workspace", "number", "1")
@@ -3915,6 +4039,43 @@ def heat(d):
     d.shell("bar", "hide", "temp")
 
 
+def docks(d):
+    """The on-screen keyboard docks at once (#a5-touch-home): turned on with no event sent after it, the windows' area
+    is shorter by its strip within a second, and whole again once it is off. It waited for a first event before."""
+    enter("docks", "the on-screen keyboard docked within a second of spark-shell keyboard screen on, with no event sent")
+    space = d.focused_space()
+    at = time.time()   # the bar's own strip docked first: the area without the keyboard is the one under the bar
+    while time.time() - at < 20 and (d.area(space) or (0, 0, 0, 0))[1] == 0:
+        time.sleep(0.05)
+    before = d.area(space)
+    ok(before is not None and before[1] > 0, "the bar docked before the keyboard: the windows' area %s" % (before,), before)
+    said = d.shell("desktop", "keyboard", "screen", "on")
+    if said.returncode != 0:   # the keyboard's own words from sway's log, beside the verb's
+        try:
+            said.said += " | sway's log: " + " / ".join(l.strip() for l in (d.work / "sway.log").read_text(errors="replace").splitlines() if "keyboard" in l)[-600:]
+        except OSError:
+            pass
+    ok(said.returncode == 0, "spark-shell desktop keyboard screen on", said.said[-800:])
+    at = time.time()
+    while time.time() - at < 5 and (d.area(space) or before)[3] > before[3] - 100:   # the strip: hundreds of pixels
+        time.sleep(0.05)
+    took, after = time.time() - at, d.area(space)
+    d.shot("docked")
+    # what the keyboard said, where it says it: started by sway's exec, its errors go to sway's log (red on #236:
+    # the record that tells a sway it cannot bind from a slow start)
+    try:
+        said_kb = [l.strip() for l in (d.work / "sway.log").read_text(errors="replace").splitlines() if "keyboard" in l][-8:]
+    except OSError:
+        said_kb = ["no sway log"]
+    ok(after is not None and after[3] <= before[3] - 100 and took <= 1.0,
+       "the keyboard docked in %.2f s (at most 1): the windows' area %s, %s before" % (took, after, before), (took, after, before, said_kb))
+    said = d.shell("desktop", "keyboard", "screen", "off")
+    at = time.time()
+    while time.time() - at < 10 and d.area(space) != before:
+        time.sleep(0.05)
+    ok(said.returncode == 0 and d.area(space) == before, "spark-shell desktop keyboard screen off: the windows' area whole again", (said.said[-200:], d.area(space)))
+
+
 def session(d, parts):
     """One desktop of the proof's: started, its parts run, ended."""
     global gate
@@ -3955,7 +4116,7 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, lambda number, _: sys.exit(128 + number))
     only = os.environ.get("BAR_PROOF_PARTS", "").split()   # the parts by name, for a run of some of them
-    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat)), (Live, (live,))):
+    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat, docks)), (Live, (live,))):
         parts = [part for part in parts if not only or part.__name__ in only]
         if parts:
             session(desk(evidence.resolve(), binary), parts)

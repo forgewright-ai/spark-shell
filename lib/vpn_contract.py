@@ -5,9 +5,11 @@ Credential forms are human-only host operations, excluded from model discovery.
 """
 import copy
 import json
+import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
 from vpn import Refused, validate
 
 PROFILE = {"type": "string", "pattern": r"^vpn:[0-9a-f]{32}:[0-9a-f]{64}$",

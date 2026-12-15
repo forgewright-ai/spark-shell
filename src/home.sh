@@ -270,7 +270,7 @@ cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS
     else panel_list "$what"; fi
 }
 bar_panel_open() {   # bar_panel_open [SECTION] -- home opened or focused, as the desktop key does
-    python3 "$REPO/lib/home.py" open "$REPO/spark-shell" "${1:-}" >/dev/null 2>&1 </dev/null &
+    python3 -I "$REPO/lib/home.py" open "$REPO/spark-shell" "${1:-}" >/dev/null 2>&1 </dev/null &
 }
 
 
@@ -283,6 +283,18 @@ home_show_step() {   # home_show_step icons|names|theme -> the receipt; 1 when r
     echo "$(tl 'home shows %s' "$(tl "$1")")"
 }
 home_icons_step() { case $1 in on) home_show_step icons ;; off) home_show_step names ;; *) home_show_step "$1" ;; esac; }   # home icons on|off|theme, before home show: off is names
+home_size_now() { _hsn=$(home_font); _hsn=${_hsn##* }; _hsn=${_hsn%px}; printf '%s' "${_hsn%%.*}"; }   # Home's text size now, in points
+home_size_step() {   # home_size_step auto|N|bigger|smaller -> the receipt; 1 when refused: Home's own text size, from its next opening (#a5-cascade part b)
+    _hss=$(home_size_now)
+    case $1 in
+        auto) _hsv=auto ;; bigger) _hsv=$((_hss + 1)) ;; smaller) _hsv=$((_hss - 1)) ;; [6-9]|[1-3][0-9]|40) _hsv=$1 ;;
+        *) echo "$(tl 'home size takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;;
+    esac
+    [ "$_hsv" = auto ] || { [ "$_hsv" -ge 6 ] && [ "$_hsv" -le 40 ]; } || { echo "$(tl 'home size %s stays (6 to 40)' "$_hss")"; return 1; }
+    ! config_is HOME_TEXT "$_hsv" || { echo "$(tl 'home size is %s already' "$_hsv")"; return 1; }
+    config_set HOME_TEXT "$_hsv" >/dev/null || return 1; HOME_TEXT=$_hsv; export HOME_TEXT
+    echo "$(tl 'home size %s %s Home takes it the next time it opens' "$_hsv" "$PANEL_SEP")"
+}
 home_spacing_step() {   # home_spacing_step none|groups|rows -> the receipt; 1 when refused
     case $1 in none|groups|rows) ;; theme) own_follow DIALOG_SPACING || return 1; own_said DIALOG_SPACING; return 0 ;; *) echo "$(tl 'spacing takes none, groups, rows or theme')"; return 1 ;; esac
     ! config_is DIALOG_SPACING "$1" || ! own_is DIALOG_SPACING || { echo "$(tl 'app spacing is %s already' "$1")"; return 1; }
@@ -328,6 +340,9 @@ cmd_home() {   # cmd_home [icons [on|off] | spacing [SET] | semantic [on|off] | 
                 "$(tl '%s %s' "$(tl 'clipboard history')" "$(tl "$(home_onoff "$CLIPBOARD_HISTORY")")")"; return 0 ;;
         show) [ $# -le 2 ] || refuse_in home "show takes icons, names or theme"; [ -n "${2:-}" ] || { echo "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")"; return 0; }; home_show_step "$2" || exit 1 ;;
         icons) verb_moved 'home icons' 'home show'; [ $# -le 2 ] || refuse_in home "icons takes on or off"; [ -n "${2:-}" ] || { echo "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")"; return 0; }; home_icons_step "$2" || exit 1 ;;
+        size) [ $# -le 2 ] || refuse_in home "size takes auto, a size from 6 to 40, bigger or smaller"
+            [ -n "${2:-}" ] || { if [ "$HOME_TEXT" = auto ]; then echo "$(tl 'home size auto, %s now %s the text size' "$(home_size_now)" "$PANEL_SEP")"; else echo "$(tl 'home size %s %s auto follows the text size' "$HOME_TEXT" "$PANEL_SEP")"; fi; return 0; }
+            home_size_step "$2" || exit 1 ;;
         spacing) [ $# -le 2 ] || refuse_in home "spacing takes none, groups or rows"; [ -n "${2:-}" ] || { echo "$(tl 'app spacing %s' "$DIALOG_SPACING")"; return 0; }; home_spacing_step "$2" || exit 1 ;;
         semantic|attach|model|clipboard) [ $# -le 2 ] || refuse_in home "$1 takes on or off"
             if [ -z "${2:-}" ]; then
