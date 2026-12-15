@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.219.24
+
+- A tap or click on home's three bars goes to home's first page from
+  any page; there it clears the search.
+- Settings' last group is headed general, not spark.
+- Apps a package pulls in that no one opens, such as qv4l2, start
+  hidden in home's apps.
+- The memory guard's log now keeps a line each time it stops a
+  program: the time, the program and the memory available then.
+
 ## v0.219.23
 
 - `spark-shell on desktop` does every step that needs sudo, the login
