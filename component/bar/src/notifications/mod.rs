@@ -1457,9 +1457,15 @@ mod tests {
         let mut s = Stack::new(m(), true, true);
         s.show(Note::of(&json!({"id": 1, "summary": "another app's", "urgency": 2, "ms": 0})).unwrap(), 0);
         assert!(!s.s1(), "another critical card stays under");
-        s.show(Note::of(&json!({"id": 2, "summary": "Memory is running out", "urgency": 2, "ms": 0, "s1": true})).unwrap(), 0);
+        s.show(
+            Note::of(&json!({"id": 2, "summary": "Memory is running out", "urgency": 2, "ms": 0, "s1": true})).unwrap(),
+            0,
+        );
         assert!(s.s1(), "an S1 card in sight rises");
-        s.show(Note::of(&json!({"id": 2, "summary": "The machine stays on", "urgency": 1, "ms": 6000})).unwrap(), 0);
+        s.show(
+            Note::of(&json!({"id": 2, "summary": "The machine stays on", "urgency": 1, "ms": 6000})).unwrap(),
+            0,
+        );
         assert!(!s.s1(), "its replacement carries its own mark");
         assert!(!Note::of(&json!({"id": 3, "s1": "yes"})).unwrap().s1, "only a true mark counts");
     }
