@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- In home's window, Up on a question lights its verb, as the keys
+  promise; Enter alone still keeps working.
+
 ## v0.219.25
 
 - `spark-shell on` shows what it can set up as numbered rows, each

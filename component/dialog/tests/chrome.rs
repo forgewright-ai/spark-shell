@@ -1208,6 +1208,45 @@ fn a_double_click_on_a_risky_row_opens_its_question_and_never_answers_it() {
 }
 
 #[test]
+fn in_the_window_up_on_a_question_lights_its_verb_and_enter_alone_keeps_working() {
+    // A6's force quit proof: the windowed dialog (pixels) opened a question at rest, and Up went to the prompt's recall,
+    // never to the verb, though the design notes give the verb Up (v0.127.2)
+    for up in [true, false] {
+        let mut app = home();
+        app.pixels = true;
+        let k = app.providers.len();
+        app.providers.push(provider(
+            "power",
+            "power",
+            json!({"title": "power", "rows": [row("power:restart", "blank", "restart", Some(("power_restart", json!({}))), None)], "short": []}),
+            json!([{"name": "power_restart", "annotations": {"destructiveHint": true}}]),
+        ));
+        app.view = View::Section(k);
+        app.came_from.push(View::Home);
+        let restart = app
+            .picks()
+            .iter()
+            .position(|it| matches!(it, Item::Row(p, 0) if *p == k))
+            .expect("restart is a pick");
+        // by the keys, as the proof does: the row lit at rest (the list has no keys yet), then Enter
+        (app.in_list, app.sel, app.list_keys) = (true, restart, false);
+        app.enter();
+        assert!(matches!(app.mode, Mode::Confirm(_)), "Enter asks: {:?}", app.mode);
+        assert_eq!(app.sel, 1, "keep working lit first");
+        if up {
+            app.up();
+            let verb = app.picks().iter().position(|it| matches!(it, Item::Question(true))).expect("the verb's row");
+            assert_eq!((app.sel, app.in_list), (verb, true), "Up lights the verb");
+            assert!(matches!(app.mode, Mode::Confirm(_)), "and answers nothing yet");
+        } else {
+            app.enter();
+            assert!(!matches!(app.mode, Mode::Confirm(_)), "Enter alone keeps working: the question ends");
+            assert!(app.running.is_none(), "nothing runs");
+        }
+    }
+}
+
+#[test]
 fn a_question_is_a_page_of_choices_and_the_typed_yes_is_gone() {
     // the dialog design notes (v0.127): a risky step opens a page in the frame, its line as the heading, two menu rows,
     // the verb and keep working. The header says the verb, the key bar reads keep Esc, typing is refused, keep
