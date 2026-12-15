@@ -58,7 +58,13 @@ def main():
         if not w:
             raise Broken("the dialog is gone")
         r = w["rect"]
-        return d.grab(r["x"], r["y"] + 110, r["width"], max(1, r["height"] - 170))
+        return d.grab(r["x"], r["y"] + 110, r["width"], max(1, r["height"] - 210))   # above the reply line
+
+    def said_line():
+        """the dialog's reply line, above the key hints: drawn when it answers, as no actions here"""
+        r = d.dialog()["rect"]
+        strip = d.grab(r["x"] + 20, r["y"] + r["height"] - 72, r["width"] - 40, 30)
+        return len(set(strip[i:i + 3] for i in range(0, len(strip), 3))) > 1
 
     def press(key, what, times=1, tries=1):
         """KEY pressed TIMES, each only once the dialog's list was seen to change for the one before, up to a deadline;
@@ -78,8 +84,20 @@ def main():
                     raise
 
     def steps(what):
-        """F9 on the lit row: its steps page, pressed again while the row's steps had not come yet"""
-        press("F9", "to open the steps of " + what, tries=3)
+        """F9 on the lit row: its steps page. While the row's steps have not come the dialog answers no actions here and
+        the list stays: F9 again, for up to twenty seconds"""
+        end = time.monotonic() + 20
+        while True:
+            before = rows_px()
+            d.key("-k", "F9")
+            try:
+                d.until(lambda: rows_px() != before, "F9 to open the steps of " + what, 4, Broken)
+                return
+            except Broken:
+                if time.monotonic() > end:
+                    shot("no-steps-for-" + what.replace(" ", "-").replace("'", "").replace(",", ""))
+                    raise Broken("F9 opened no steps of %s in 20 s%s" % (what, " (the dialog said something on its reply line)" if said_line() else ""))
+                time.sleep(1)
 
     def ask(what):
         """Enter on the lit step: its question page seen before anything is pressed on it"""
