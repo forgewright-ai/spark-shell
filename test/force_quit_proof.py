@@ -18,7 +18,6 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from desk import Broken, Desktop, NotRun, Pointer, fenced  # noqa: E402
-from journeys import go, open_home  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 STUBBORN = "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(600)\n"
@@ -177,7 +176,14 @@ def main():
         hard = subprocess.Popen([sys.executable, "-I", str(stubborn)], env=d.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         d.procs.append(hard)
         time.sleep(1)
-        go(d, "system")
+        # System from a home opened fresh: the one the window's part left is closed first (the desk's own sway), and the
+        # page is seen to be System's before a word is typed
+        was = title()
+        d.sway('[app_id="spark-dialog"] kill')
+        d.until(lambda: d.dialog() is None, "home to close", 10)
+        d.shell("desktop", "home", "system")
+        d.until(lambda: title() not in (None, was), "home to open at System", 15, Broken)
+        d.said.append("home opened at %s" % title())
         find("running")
         press("Return", "into System's running page")
         find("spark-test-stubborn")
