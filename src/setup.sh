@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN SEEN
-# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
+# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -93,6 +93,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         [ -z "$(desktop_na)" ] || return 0   # refused next, before anything
     fi
     ask_terminal
+    if [ $# -eq 0 ]; then on_move; plan_screen; ask_continue; return 0; fi   # a plain on: a signed release first, then the parts as rows (src/plan.sh)
     if [ "$OS" = Darwin ]; then
         printf '%s\n' 'spark-shell replaces your shell files, installs packages and' \
             'a font, and changes the Terminal.app colors and font.' 'spark-shell on --dry-run shows every change.'
@@ -143,13 +144,16 @@ cmd_on() {   # cmd_on [desktop|login]
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
+    plan_take
     on_config "$@"
     sudo_upfront
     [ "$MODE" = dry ] || run_verb="on${1:+ $1}"   # from here on it acts: a stop at a failure says the ways on (run_closing)
     loud && printf '== packages\n'
+    plan_step "$(tl 'the packages')"
     on_packages "$@"
     if [ "$MODE" != dry ]; then
         case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway ;; esac
+        plan_write
     fi
     config_renames; config_show_renames
     # why the desktop's packages are not in the row above
@@ -159,6 +163,7 @@ cmd_on() {   # cmd_on [desktop|login]
         skip desktop "DESKTOP=none (the config)"
     fi
     # the font after the packages, before anything renders FONT
+    plan_step "$(tl 'the terminal')"
     neon_install
     neon_move
     faces_install
@@ -173,6 +178,8 @@ cmd_on() {   # cmd_on [desktop|login]
     done
     theme_files   # the palette first: every render reads theme.env
     render_all
+    plan_step "$(plan_system_said)"
+    if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
     if login_wanted; then login_screen_apply; else login_screen_off; fi
     # spark-shell on PATH, so the prompt and tmux can call it
@@ -181,12 +188,19 @@ cmd_on() {   # cmd_on [desktop|login]
     loud && printf '\n== console\n'
     if [ "$THEME" = none ]; then palette_off all; fi
     console_apply
+    if desktop_wanted; then
+        loud && printf '\n== desktop\n'
+        plan_step "$(tl 'the large downloads: the search model and voice')"
+        desktop_models_apply
+    fi
     if [ "$MODE" = dry ]; then
         dry_close
     else
         theme_seen
         console_now
-        if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else on_next "$@"; fi
+        if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"
+        elif [ -n "$PLAN_SHOWN" ]; then plan_end
+        else on_next "$@"; fi
     fi
 }
 on_next() {   # on_next [desktop|login] -- on's last words, apart from what ran above: the next step, said whole
@@ -373,6 +387,7 @@ cmd_off() {   # cmd_off [desktop|login]
     pm_detect
     off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT
     off_desktop_key
+    off_voice_key
     console_off   # the palette, the font, the login screen and the boot, as they were
     # spark's hook line survives the hand-back when spark is installed here
     hook_line=''
@@ -405,6 +420,11 @@ off_desktop_key() {   # a bare off hands the desktop back, so the config stops a
     config_is DESKTOP sway || return 0
     if [ "$MODE" = dry ]; then row would config "DESKTOP=none ($CONFIG)"; return 0; fi
     config_set DESKTOP none   # the config alone: the rest of this run still hands back the desktop it found
+}
+off_voice_key() {   # a bare off puts VOICE back to its default, so the next screen starts from it
+    config_is VOICE no || return 0
+    if [ "$MODE" = dry ]; then row would config "VOICE=yes ($CONFIG)"; return 0; fi
+    config_set VOICE yes
 }
 off_renders() {   # off_renders [desktop] -> the renders off hands back, off desktop's alone when asked: one list for the run and its dry run
     # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
@@ -471,7 +491,7 @@ off_would() {   # off_would [desktop|login]
     power_sleep_off
     lock_pam_off
     accounts_off
-    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT; off_desktop_key; pm_detect; console_off; fi
+    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT; off_desktop_key; off_voice_key; pm_detect; console_off; fi
     dry_close
 }
 
@@ -500,7 +520,7 @@ cmd_follow() {
 # The desktop's keys are the `# key: ` sentences in the sway template, one
 # source (the README carries them verbatim and the suite holds it to them).
 LAYOUT_SEEN=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell/desktop.seen
-layout_keys() { python3 "$REPO/lib/home.py" keys "$(wm_config_template)"; }
+layout_keys() { python3 -I "$REPO/lib/home.py" keys "$(wm_config_template)"; }
 status_next() {   # the first sentence that applies, as a next row; nothing off, no row
     if [ -z "$(spark_bin)" ]; then n=spark; s="Install spark, the local AI: github.com/forgewright-ai/spark."
     elif [ -n "$(desktop_na)" ]; then return 0

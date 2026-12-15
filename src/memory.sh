@@ -93,9 +93,18 @@ memory_stop() {   # the guard ended, two seconds at most, and its keeper with it
     kill "$_msp" 2>/dev/null || :
     _msn=0; while [ "$_msn" -lt 20 ] && kill -0 "$_msp" 2>/dev/null; do sleep 0.1; _msn=$((_msn + 1)); done
 }
-memory_notices() {   # stdin, the guard's lines -> a notification for each; stops within MEMORY_NOTICE_WINDOW seconds of the first are counted into one
+memory_logged() {   # memory_logged WHAT -- one line on stderr, the guard's log (layout_start's guard.log): the time, what happened, the memory available then
+    _mla=$(awk '$1 == "MemAvailable:" { printf "%d MB", $2 / 1024; exit }' "$BAR_PROC/meminfo" 2>/dev/null) || _mla=''
+    printf '%s %s, %s available\n' "$(date '+%F %T')" "$1" "${_mla:-?}" >&2
+}
+memory_notices() {   # stdin, the guard's lines -> a line each in the guard's log, and a notification; stops within MEMORY_NOTICE_WINDOW seconds of the first are counted into one
     _mnc=0; _mnf=''; _mnt=0
     while read -r _mnk _mnn; do
+        case $_mnk in
+            stopped) memory_logged "stopped $(memory_name "$_mnn")" ;;
+            nothing) memory_logged "nothing of yours left to stop" ;;
+            gone) memory_logged "the guard ended five times and was not started again" ;;
+        esac
         case $_mnk in
             stopped) _mnw=$(date +%s)
                 if [ "$_mnc" -gt 0 ] && [ $((_mnw - _mnt)) -lt "$MEMORY_NOTICE_WINDOW" ]; then _mnc=$((_mnc + 1))

@@ -96,6 +96,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
             || pair_row "$(printf 'disconnect %s' "$_arg")" "$(tl 'bt %s off' "$_arg")" ;;   # connected already: no inverse
         bt:disconnect) pair_row "$(printf 'connect %s' "$_arg")" "$(tl 'bt %s' "$_arg")" ;;
         bt:power) if [ "${_arg%% *}" = off ]; then pair_row "$(printf 'power on adapter=%s' "${_arg##* adapter=}")" "$(tl 'Bluetooth adapter on')"; else pair_row "$(printf 'power off adapter=%s' "${_arg##* adapter=}")" "$(tl 'Bluetooth adapter off')"; fi ;;
+        power:battery-warning|power:battery-shutdown) _bk=${_a#battery-}; _bn=$(bat_state "$_bk"); [ "$_bn" = "$_arg" ] || pair_row "$(printf '%s %s' "$_a" "$_bn")" "$(bat_said "$_bk" "$_bn")" ;;   # already as asked: no inverse
         notifications:do-not-disturb) _nd=off; ! notify_dnd || _nd=on; [ "$_nd" = "$_arg" ] || pair_row "$(printf 'do-not-disturb %s' "$_nd")" "$(tl 'do not disturb %s' "$_nd")" ;;   # already as asked: no inverse
         storage:connect|storage:disconnect|storage:forget|storage:login|storage:restore)   # the share put back whole: saved or not, at login or not, connected or not
             netdrive_parse "${_arg%% *}" > "$TMP/netdrive.inv" || return 0   # the gate's address: one word, its user inside
@@ -410,6 +411,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         bar:tray) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'bar: tray takes on or off')"; return 1 ;; esac ;;
         bar:workspaces) case ${3:-} in [1-9]|10) echo "$3"; return 0 ;; *) echo "$(tl 'bar: workspaces takes a count from 1 to 10')"; return 1 ;; esac ;;
         bar:module|bar:move|bar:restore) printf '%s\n' "${3:-}"; return 0 ;;   # the step's own function says what it does not take
+        power:battery-warning|power:battery-shutdown) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'it takes on or off')"; return 1 ;; esac ;;
         notifications:do-not-disturb) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'notifications: do-not-disturb takes on or off')"; return 1 ;; esac ;;
         storage:open) case ${3:-} in smb://*|nfs://*) netdrive_gate "${3:-}" known; return ;; esac
             storage_list > "$TMP/storage.l"; [ -n "$(storage_find fs "${3:-}")" ] && { echo "$3"; return 0; }; echo "$(tl 'storage: no drive named %s is plugged in' "${3:-?}")"; return 1 ;;   # an unmounted drive mounts first

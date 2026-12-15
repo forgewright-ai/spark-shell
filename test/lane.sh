@@ -146,7 +146,7 @@ area() {
         *deny.toml|*build.rs|.cargo/*|*/.cargo/*|*rust-toolchain*) echo guarded ;;   # how a build is made, and what it may take
         *Cargo.lock|*Cargo.toml) cargo "$1" ;;
         spark-shell) echo guarded ;;                  # the entry: every verb passes through it, the update too, and the help is its head
-        src/setup.sh|src/dialog.sh|src/gallery.sh) echo guarded ;;   # on and off; the update and the gallery, which read a signature and say what is trusted
+        src/setup.sh|src/plan.sh|src/dialog.sh|src/gallery.sh) echo guarded ;;   # on and off, on's screen; the update and the gallery, which read a signature and say what is trusted
         src/render.sh|template/etc/*|template/login/*) echo guarded ;;   # root's own files, and what renders them
         lib/dhcp.py|lib/network.py) echo guarded ;;   # run as root
         src/config.sh) module "$1" standard ;;        # every setting goes through it

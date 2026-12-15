@@ -394,7 +394,7 @@ pub fn setting_group(label: &str) -> &'static str {
         "power" | "bat" => "power",
         // the person's own: what they keep, never a model's to see
         "passwords" | "accounts" => "security",
-        _ => "spark",
+        _ => "general",
     }
 }
 /// What a search from Home finds, in the order its groups stand (#169): a heading each, the best few
@@ -5436,6 +5436,24 @@ impl App {
         }
     }
 
+    /// Home's mark, tapped or clicked (the owner, 2026-12-13): home's first page from any page, as the location line's
+    /// home goes; on the first page the search cleared and the list at its top. A question waiting there is answered
+    /// as Esc answers it, so nothing is lost unsaid.
+    pub fn mark_home(&mut self) {
+        if self.view != View::Home {
+            return self.go_home();
+        }
+        if self.mode != Mode::Normal {
+            return self.back_key();
+        }
+        if !self.input.is_empty() {
+            self.set_input(String::new());
+        }
+        self.in_list = false;
+        self.sel = 0;
+        self.reply = None;
+    }
+
     /// Back, whichever key or click means it: a question waiting is answered no (the draft comes back); the focus on a
     /// control or the draft goes first; then back one view; from the first view the dialog closes.
     pub fn back_key(&mut self) {
@@ -7963,8 +7981,10 @@ impl App {
             self.question_back = Some((self.sel, self.in_list));
             self.mode = Mode::Confirm(step);
             // the question's page, keep working lit first (the dialog design notes, v0.127.2): Enter again keeps, and the
-            // verb takes Up or a click, so a bounce on Enter never shuts the machine down
+            // verb takes Up or a click, so a bounce on Enter never shuts the machine down. The list has the keys from the
+            // start: at rest, Up went to the prompt's recall and never reached the verb (A6's force quit proof)
             self.in_list = true;
+            self.list_keys = true;
             self.sel = 1;
             self.chip_focus = None;
             self.reply = None;

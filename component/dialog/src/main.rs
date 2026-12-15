@@ -706,6 +706,7 @@ fn act(app: &mut App, target: scene::Target) {
         scene::Target::Undo => app.undo_now(),
         scene::Target::Head(label) => app.apps_heading(&label),
         scene::Target::Home => app.go_home(),
+        scene::Target::Mark => app.mark_home(),
         scene::Target::Back => app.back_key(),
         scene::Target::BackBy(levels) => {
             for _ in 0..levels.min(8) {

@@ -14,6 +14,75 @@
   to force it. A second Super+q on a window that did not close opens
   home at the windows. No key ends a program by itself.
 
+## v0.219.27
+
+- In home's window, Up on a question lights its verb, as the keys
+  promise; Enter alone still keeps working.
+
+## v0.219.26
+
+- spark-shell starts every Python program of its own isolated
+  (python3 -I): Python's path variables and your own site-packages
+  no longer reach its code.
+
+## v0.219.25
+
+- `spark-shell on` shows what it can set up as numbered rows, each
+  kept or dropped: the terminal, the desktop, the login screen, quiet
+  boot and voice input; the local AI, its voice, the browser and mail
+  are rows that cannot be had yet. A number and Enter changes a row,
+  Enter alone goes to the question. Under the rows: the download, one
+  password (sudo) and the way back.
+- On a new machine, a plain `spark-shell on` answered Enter and y now
+  sets up the desktop, the login screen and quiet boot. On a machine
+  set up before, the rows start from its config, and Enter and y
+  change nothing. `spark-shell on --yes` is as it was.
+- Before the rows, a clean clone moves to the newest release signed
+  by a key in its `allowed-signers` and names that key's fingerprint.
+  A clone with changes or commits of its own, or no network, stays as
+  it is, in one line.
+- The run says each step ("step 2 of 5: the terminal"), ends with one
+  line of what was set up and the one next step, and offers to
+  restart when the login screen was set up and nobody else is logged
+  in.
+- `spark-shell off` also puts `VOICE` back to its default.
+- `spark-shell off` also takes the desktop and the quiet login out of
+  the config (`DESKTOP=none`, `QUIET_LOGIN=no`), as it did the login
+  screen and quiet boot. A later `spark-shell on` sets up the terminal
+  alone until you ask for more. `spark-shell off --dry-run` shows each
+  as a row.
+- `spark-shell on desktop` does every step that needs sudo, the login
+  screen and quiet boot last of them, before it downloads the search
+  model and the voice models. A slow or failed download no longer
+  delays or touches how the machine starts.
+
+## v0.219.24
+
+- A tap or click on home's three bars goes to home's first page from
+  any page; there it clears the search.
+- Settings' last group is headed general, not spark.
+- Apps a package pulls in that no one opens, such as qv4l2, start
+  hidden in home's apps.
+- The memory guard's log now keeps a line each time it stops a
+  program: the time, the program and the memory available then.
+
+## v0.219.23
+
+- `spark-shell on desktop` does every step that needs sudo, the login
+  screen and quiet boot last of them, before it downloads the search
+  model and the voice models. A slow or failed download no longer
+  delays or touches how the machine starts.
+- After a compositor that crashed, the bar, the window buttons and the
+  clipboard's keeper stop at once; they tried to start again five
+  times with nothing to draw on.
+
+## v0.219.22
+
+- At the battery's last level, 3 percent or above where upower acts,
+  a card counts down one minute and the machine then shuts down
+  cleanly. Plugging in or cancel on the card keeps it on. The power
+  page turns the warning and the shut down on or off.
+
 ## v0.219.21
 
 - A program that plays a video can now hold the idle screen and the

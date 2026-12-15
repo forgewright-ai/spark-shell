@@ -17,7 +17,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from desk import Broken, Desktop, NotRun, Pointer, fenced  # noqa: E402
+from desk import Broken, Desktop, NotRun, fenced  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 STUBBORN = "import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(600)\n"
@@ -135,25 +135,13 @@ def main():
         press("Return", "to open the question of " + what)
 
     def verb(what):
-        """On the question page "keep working" is lit first, and the verb is the row above it: a click on the verb, as a
-        person does (Up does not reach it in the windowed dialog today: the dialog's own fix, apart). The lit row is
-        found in the dialog's pixels, a column at its left edge, where only the lit row's band is drawn"""
-        r = d.dialog()["rect"]
-        lit, top = lit_rows()
-        if not lit:
-            shot("no-lit-row-on-the-question-of-" + what.replace(" ", "-").replace("'", ""))
-            raise Broken("no lit row on the question page of " + what)
-        band = 1
-        while band < len(lit) and lit[band] == lit[0] + band:
-            band += 1
-        x, y = r["x"] + 80, top + lit[0] - band // 2
-        width, tall = d.screens[0][0], d.screens[0][1]
-        pointer = Pointer(d.env)
-        try:
-            pointer.click(round(x * 1440 / width), round(y * 1000 / tall))
-        finally:
-            pointer.close()
-        d.said.append("clicked the verb of %s at %d,%d (the lit band %d rows tall)" % (what, x, y, band))
+        """On the question page "keep working" is lit first, and the verb is the row above it: Up lights it, as the page's
+        keys promise, and Enter says yes"""
+        press("Up", "to the verb of " + what)
+        shot("verb-lit-" + what.replace(" ", "-").replace("'", ""))
+        focused()
+        d.key("-k", "Return")
+        d.said.append("Up then Enter on the verb of %s" % what)
 
     def asked():
         return len(closes.read_text().splitlines()) if closes.exists() else 0

@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the compositor: the one module that names it (sway)
-# sets: LOCK_PAM WM_CONFIG_REL WM_LINE WM_LOGIN_CONF WM_NAME WM_OWN WM_TRAY
+# sets: LOCK_PAM WM_CONFIG_REL WM_LINE WM_LOGIN_CONF WM_NAME WM_OVER WM_OWN WM_TRAY
 # reads: BAR_PROC DIALOG_BIN REPO ROOT TAB VAULT_PY
 WM_NAME=sway
 WM_OWN='sway swaybar swaybg swaymsg swaylock swayidle'   # its own processes: never apps, never ended
@@ -9,6 +9,20 @@ WM_TRAY=spark-tray   # its bar that hosts the apps' icons alone, beside spark's 
 WM_LINE=spark-line   # its bar that runs spark-shell bar status where spark's bar draws none: the id the template gives it, or spark-line.2 and on
 WM_LOGIN_CONF=sway.conf   # the login screen's own config for it, in template/login
 
+# WM_OVER: for a keeper (sh -c), true when the session is over: its socket file is gone, or nobody listens on it (the
+# connection is refused: a compositor that crashed or was killed leaves the file). One that is there counts as alive
+# however slow: a connection it has not taken yet, a wait past two seconds, any other failure and a machine with no
+# python3 all say alive, since a bar a keeper gave up on stays gone until the next login
+WM_OVER='_wmo=${XDG_RUNTIME_DIR:-/nonexistent}/${WAYLAND_DISPLAY:-none}; [ ! -S "$_wmo" ] || python3 -I -c "import socket, sys
+asked = socket.socket(socket.AF_UNIX)
+asked.settimeout(2)
+try:
+    asked.connect(sys.argv[1])
+except ConnectionRefusedError:
+    sys.exit(0)
+except OSError:
+    pass
+sys.exit(1)" "$_wmo" 2>/dev/null'
 wm_session() { [ -n "${SWAYSOCK:-}" ]; }         # inside a session
 wm_live() { [ -S "${SWAYSOCK:-}" ]; }            # its socket is open
 wm_here() { command -v swaymsg >/dev/null 2>&1; }
