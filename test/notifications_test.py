@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -140,6 +141,10 @@ class S1(unittest.TestCase):
         child = 0
         try:
             child = int(run.stdout.readline())
+            for _ in range(100):   # the background job is a fork of the shell until it runs the program
+                if os.path.realpath("/proc/%d/exe" % child) == os.path.realpath(sys.executable):
+                    break
+                time.sleep(0.05)
             self.assertTrue(notifications.sends_s1(child, notify_send=sys.executable), "the program, its parent the entry")
             self.assertFalse(notifications.sends_s1(child, notify_send="/bin/sh"), "another program, its parent the entry")
             self.assertFalse(notifications.sends_s1(os.getpid(), notify_send=sys.executable), "the program, its parent not the entry")

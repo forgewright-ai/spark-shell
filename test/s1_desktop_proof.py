@@ -141,7 +141,7 @@ def main():
         time.sleep(2)
         d.sh("grim", str(out / "03-locked-s1-card-not-over-the-lock.png"))
         with_card = corner()
-        d.shell("notifications", "dismiss")
+        d.shell("desktop", "notifications", "dismiss")
         d.until(lambda: not shown(), "the cards dismissed")
         time.sleep(1.5)
         ok(changed(with_card, corner(), *CORNER[:3]) is None, "locked, the S1 card is not drawn over the lock")
