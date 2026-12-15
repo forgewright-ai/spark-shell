@@ -1,5 +1,14 @@
 # Changelog
 
+## vnext
+
+- Three warnings show over a full-screen window: the battery's
+  shutdown countdown, a shutdown that failed at the battery's last
+  level, and "Memory is running out". They take no keys, and a click
+  beside the card reaches the window. They never show over the lock.
+- Other apps' critical notifications no longer show over a
+  full-screen window. They wait in the notifications list.
+
 ## v0.219.28
 
 - The on-screen keyboard shows capitals under Shift or Caps, and a

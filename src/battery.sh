@@ -4,7 +4,7 @@
 # cancelled. A look runs from the bar's status line, the idle clock and the wake; no process of its own but the
 # countdown's while it runs. Nothing is said or done while it charges, with no battery, or for a device's battery
 # sets: BATTERY_END_COUNT BATTERY_END_FLOOR BATTERY_END_SPARE
-# reads: BAR_PROC BAR_SYS NOTIFY_STANDS_FOR OS PANEL_DOT REPO ROOT STATE_DIR
+# reads: BAR_PROC BAR_SYS NOTIFY_S1 NOTIFY_STANDS_FOR OS PANEL_DOT REPO ROOT STATE_DIR
 BATTERY_END_COUNT=60    # seconds between the card and the shut down (SPARK_SHELL_BATTERY_COUNT, tests: a whole number, 1 or more)
 case ${SPARK_SHELL_BATTERY_COUNT:-} in ''|*[!0-9]*) ;; *) [ "$SPARK_SHELL_BATTERY_COUNT" -lt 1 ] || BATTERY_END_COUNT=$SPARK_SHELL_BATTERY_COUNT ;; esac   # 0 or junk: 60, never "now"
 BATTERY_END_FLOOR=3     # percent: the last level, where no upower acts sooner
@@ -121,7 +121,7 @@ bat_end_run() {
     _bed=$(( $(date +%s) + BATTERY_END_COUNT ))
     _bem=$(bat_machine)
     if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1; then
-        { _bea=$(notify-send -a spark-shell -u critical -h "string:$NOTIFY_STANDS_FOR:x-spark-shell.battery" -c x-spark-shell.battery \
+        { _bea=$(notify-send -a spark-shell -u critical -h "string:$NOTIFY_STANDS_FOR:x-spark-shell.battery" -h "string:$NOTIFY_S1:1" -c x-spark-shell.battery \
               -A "cancel=$(tl 'cancel')" -- "$(tl 'Battery at %s percent: shutting down at %s' "${_bem%% *}" "$(date -d "@$_bed" +%H:%M:%S 2>/dev/null)")" \
               "$(tl 'Plug in to keep it on, or cancel.')" 2>/dev/null); [ "$_bea" != cancel ] || : > "$_bek"; } </dev/null >/dev/null 2>&1 &
     fi
@@ -141,7 +141,7 @@ bat_end_run() {
     rm -f "$(bat_end_pid_file)"
     _beo=$(power_now shutdown 2>&1) && return 0
     echo "cancelled ${1:-0}" > "$_bef"   # it could not: no second try until it charged
-    notify_send --critical x-spark-shell.battery "$(tl 'The machine could not shut down')" "$(printf '%s\n' "$_beo" | tail -1)"
+    notify_send --s1 x-spark-shell.battery "$(tl 'The machine could not shut down')" "$(printf '%s\n' "$_beo" | tail -1)"
 }
 bat_switch() {   # bat_switch warning|shutdown on|off -> one line; the setting kept
     case $1:$2 in
