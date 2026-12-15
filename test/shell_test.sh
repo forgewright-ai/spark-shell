@@ -1107,6 +1107,9 @@ if want 10; then
 grep -q MICRO_TRUECOLOR "$REPO/template/linux/.bashrc" "$REPO/template/macos/.zshrc" && bad "MICRO_TRUECOLOR still exported" || ok "rc files: no MICRO_TRUECOLOR"
 grep -q -- '--no-unicode' "$REPO/template/linux/.bashrc" && grep -q -- '--no-unicode' "$REPO/template/macos/.zshrc" && ok "rc files: fzf asked for ASCII" || bad "fzf opts"
 grep -rEq '#[0-9a-fA-F]{6}' "$REPO/template" && bad "a template names a hex color" "$(grep -rnE '#[0-9a-fA-F]{6}' "$REPO/template" | head -2)" || ok "templates: no hex color anywhere"
+# the dialog's test hook (SPARK_SHELL_TEST_STATE): only a test sets it; no shipped file, unit or config does
+_ts=$(grep -rl --exclude-dir=.git --exclude-dir=target --exclude-dir=test --exclude-dir=tests SPARK_SHELL_TEST_STATE "$REPO" | grep -v -e '/component/dialog/src/test_state\.rs$' -e '/CHANGELOG\.md$')
+[ -z "$_ts" ] && ok "the dialog's test hook: no shipped file sets SPARK_SHELL_TEST_STATE" || bad "SPARK_SHELL_TEST_STATE set outside the tests" "$_ts"
 if command -v bash >/dev/null 2>&1; then
     mkdir -p "$H/ezabin"; printf '#!/bin/sh\nexit 0\n' > "$H/ezabin/eza"; chmod +x "$H/ezabin/eza"
     _ez=$(PATH="$H/ezabin:$PATH" HOME=$H/ezahome EZA_COLORS='' bash --norc -ic ". '$REPO/template/linux/.bashrc' >/dev/null 2>&1; printf %s \"\$EZA_COLORS\"" 2>/dev/null </dev/null || :)
