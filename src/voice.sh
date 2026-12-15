@@ -1,18 +1,23 @@
 # shellcheck extended-analysis=false
 # --- voice: the ear hears, the words go in the terminal's line, the band shows it
-# sets: EAR_BIN VOICE_DIR VOICE_MODEL_SHA256 VOICE_MODEL_URL VOICE_PINS_THEN VOICE_PUNCT_SHA256 VOICE_PUNCT_URL VOICE_REWRITE_SHA256 VOICE_REWRITE_URL VOICE_RUNTIME_SHA256 VOICE_RUNTIME_URL VOICE_TAP_MS
+# sets: EAR_BIN VOICE_DIR VOICE_MODEL_SHA256 VOICE_MODEL_SIZE VOICE_MODEL_URL VOICE_PINS_THEN VOICE_PUNCT_SHA256 VOICE_PUNCT_SIZE VOICE_PUNCT_URL VOICE_REWRITE_SHA256 VOICE_REWRITE_SIZE VOICE_REWRITE_URL VOICE_RUNTIME_SHA256 VOICE_RUNTIME_SIZE VOICE_RUNTIME_URL VOICE_SIZE VOICE_TAP_MS
 # reads: DIALOG_URL MODE OS REPO STATE_DIR TMP
 EAR_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-ear
 VOICE_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/ear   # the engine: lib/ and model/
 VOICE_TAP_MS=${SPARK_SHELL_VOICE_TAP_MS:-300}; case $VOICE_TAP_MS in ''|*[!0-9]*) VOICE_TAP_MS=300 ;; esac   # a tap: the key up within this of the key down; tests: longer, where two starts take more than that
 VOICE_RUNTIME_URL=${SPARK_SHELL_VOICE_RUNTIME_URL:-https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.1/sherpa-onnx-v2.0.1-linux-x64-shared-lib.tar.bz2}   # sherpa-onnx; file:// or none in the tests
 VOICE_RUNTIME_SHA256=532c45bbd41036d83cd70606797529aa8086c2053395a58967736c727625b120
+VOICE_RUNTIME_SIZE=9710131   # each file's bytes, beside its sha256 and moving with it
 VOICE_MODEL_URL=${SPARK_SHELL_VOICE_MODEL_URL:-https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-streaming-fast-conformer-transducer-en-80ms-int8.tar.bz2}   # NVIDIA's streaming FastConformer, English
 VOICE_MODEL_SHA256=7bd33a914e93370a1ba9c2066d9e841bdcad8613fa2a00537c1ae15d851a14d8
+VOICE_MODEL_SIZE=102813625
 VOICE_PUNCT_URL=${SPARK_SHELL_VOICE_PUNCT_URL:-https://github.com/k2-fsa/sherpa-onnx/releases/download/punctuation-models/sherpa-onnx-online-punct-en-2024-08-06.tar.bz2}   # the marks the words wear while they are spoken
 VOICE_PUNCT_SHA256=9f5e5a72c7d2829635bd074fce92b6bbd5b78da8a52e7ad8ed1be933f366b99d
+VOICE_PUNCT_SIZE=30667839
 VOICE_REWRITE_URL=${SPARK_SHELL_VOICE_REWRITE_URL:-https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming.tar.bz2}   # the line read again when the speaking stops
 VOICE_REWRITE_SHA256=99f63605b3a85a54c250c0869670a687b7d6598a47bf2421515e1f839a76e150
+VOICE_REWRITE_SIZE=501350460
+VOICE_SIZE=$((VOICE_RUNTIME_SIZE + VOICE_MODEL_SIZE + VOICE_PUNCT_SIZE + VOICE_REWRITE_SIZE))   # what on desktop fetches for voice, 645 MB, the ear's own program aside
 # an install through v0.166 kept no pin beside what it fetched: it is one of these, the pins every release till then had
 VOICE_PINS_THEN='532c45bbd41036d83cd70606797529aa8086c2053395a58967736c727625b120 7bd33a914e93370a1ba9c2066d9e841bdcad8613fa2a00537c1ae15d851a14d8 9f5e5a72c7d2829635bd074fce92b6bbd5b78da8a52e7ad8ed1be933f366b99d 99f63605b3a85a54c250c0869670a687b7d6598a47bf2421515e1f839a76e150'
 
@@ -195,7 +200,8 @@ voice_cmd() {   # voice_cmd [press|release|toggle|off|status|--listen hold|now]
 }
 
 # the install
-voice_fetch() {   # voice_fetch WHAT URL SHA256 FILE -- the archive at FILE, its sha256 checked; a todo row and false otherwise
+voice_fetch() {   # voice_fetch WHAT URL SHA256 FILE [BYTES] -- the archive at FILE, its sha256 checked; a todo row and false otherwise. It says so as it starts
+    fetching voice "the $1" "${5:-}"
     curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$4" --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$2" 2>/dev/null || { rm -f "$4"; row todo voice "could not fetch the $1 -- spark-shell on desktop again"; return 1; }
     [ "$(sha256_of "$4")" = "$3" ] || { rm -f "$4"; row todo voice "the $1 fetched is not the one spark-shell pins: not installed"; return 1; }
 }
@@ -222,26 +228,26 @@ voice_install() {   # the voice row of on desktop: the ear and its engine in pla
     if ear_ok && voice_engine_here && voice_punct_here && voice_rewrite_here && voice_as_pinned; then ok voice "spark-ear and its models, as pinned ($VOICE_DIR)"; return 0; fi
     [ "$DIALOG_URL" != none ] && [ "$VOICE_RUNTIME_URL" != none ] || { skip voice "no release to fetch from (SPARK_SHELL_DIALOG_URL=none)"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo voice "curl is not installed: the ear cannot be fetched (spark-shell on installs it)"; return 0; }
-    need voice "fetch spark-ear for $_vir and its models (sherpa-onnx 2.0.1, English, 620 MB: the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked" || return 0
+    need voice "fetch spark-ear for $_vir and its models (sherpa-onnx 2.0.1, English, $(size_mb "$VOICE_SIZE"): the words as you speak, their punctuation, and the line read again at the end), the sha256 of each checked" || return 0
     if ! ear_ok; then
         tag_signed "$_vir" || { row todo voice "$_vir is not signed by a key in allowed-signers: spark-ear not installed"; return 0; }
         voice_fetch ear "$DIALOG_URL/$_vir/spark-ear-$_vit" "$_viw" "$TMP/spark-ear" || return 0
         mkdir -p "$(dirname "$EAR_BIN")" && chmod 755 "$TMP/spark-ear" && mv "$TMP/spark-ear" "$EAR_BIN"
     fi
     if [ ! -f "$(voice_lib)" ] || [ ! -f "$VOICE_DIR/lib/libonnxruntime.so" ] || ! voice_pinned lib "$VOICE_RUNTIME_SHA256"; then
-        voice_fetch "engine's library" "$VOICE_RUNTIME_URL" "$VOICE_RUNTIME_SHA256" "$TMP/runtime.tar.bz2" || return 0
+        voice_fetch "engine's library" "$VOICE_RUNTIME_URL" "$VOICE_RUNTIME_SHA256" "$TMP/runtime.tar.bz2" "$VOICE_RUNTIME_SIZE" || return 0
         voice_unpack "$TMP/runtime.tar.bz2" "$VOICE_DIR/lib" libsherpa-onnx-c-api.so libonnxruntime.so && voice_pin lib "$VOICE_RUNTIME_SHA256" || { row todo voice "the engine's library did not unpack"; return 0; }
     fi
     if ! voice_engine_here || ! voice_pinned model "$VOICE_MODEL_SHA256"; then
-        voice_fetch model "$VOICE_MODEL_URL" "$VOICE_MODEL_SHA256" "$TMP/model.tar.bz2" || return 0
+        voice_fetch model "$VOICE_MODEL_URL" "$VOICE_MODEL_SHA256" "$TMP/model.tar.bz2" "$VOICE_MODEL_SIZE" || return 0
         voice_unpack "$TMP/model.tar.bz2" "$(voice_model)" encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt && voice_pin model "$VOICE_MODEL_SHA256" || { row todo voice "the model did not unpack"; return 0; }
     fi
     if ! voice_punct_here || ! voice_pinned punct "$VOICE_PUNCT_SHA256"; then
-        voice_fetch "punctuation model" "$VOICE_PUNCT_URL" "$VOICE_PUNCT_SHA256" "$TMP/punct.tar.bz2" || return 0
+        voice_fetch "punctuation model" "$VOICE_PUNCT_URL" "$VOICE_PUNCT_SHA256" "$TMP/punct.tar.bz2" "$VOICE_PUNCT_SIZE" || return 0
         voice_unpack "$TMP/punct.tar.bz2" "$(voice_punct)" model.onnx bpe.vocab && voice_pin punct "$VOICE_PUNCT_SHA256" || { row todo voice "the punctuation model did not unpack"; return 0; }
     fi
     if ! voice_rewrite_here || ! voice_pinned rewrite "$VOICE_REWRITE_SHA256"; then
-        voice_fetch "rewriting model" "$VOICE_REWRITE_URL" "$VOICE_REWRITE_SHA256" "$TMP/rewrite.tar.bz2" || return 0
+        voice_fetch "rewriting model" "$VOICE_REWRITE_URL" "$VOICE_REWRITE_SHA256" "$TMP/rewrite.tar.bz2" "$VOICE_REWRITE_SIZE" || return 0
         voice_unpack "$TMP/rewrite.tar.bz2" "$(voice_rewrite)" encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt && voice_pin rewrite "$VOICE_REWRITE_SHA256" || { row todo voice "the rewriting model did not unpack"; return 0; }
     fi
     row ok voice "spark-ear and its models installed ($VOICE_DIR), sha256 checked"

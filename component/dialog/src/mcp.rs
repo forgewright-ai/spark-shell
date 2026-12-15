@@ -462,6 +462,13 @@ impl Server {
         let late: Vec<u64> = self.pending.iter().filter(|(_, p)| p.deadline <= now).map(|(k, _)| *k).collect();
         let mut out = Vec::new();
         for id in late {
+            // initialize waited for once more, on the same request: a provider slow to start at a cold login
+            // answers it late, and a second initialize would be refused as one too many (#a5-wifi-start)
+            if let Some(p) = self.pending.get_mut(&id).filter(|p| p.kind == Kind::Init && p.tries == 0) {
+                p.tries = 1;
+                p.deadline = now + T_INIT;
+                continue;
+            }
             if let Some(p) = self.pending.remove(&id) {
                 if !self.outbox.withdraw(id) {
                     self.notify("notifications/cancelled", json!({"requestId": id, "reason": "the dialog stopped waiting"}));
@@ -674,6 +681,23 @@ mod tests {
     /// Params that make a line of half LINE_MAX: more than a pipe holds.
     fn long() -> Value {
         json!({"uri": "a".repeat(LINE_MAX / 2)})
+    }
+
+    #[test]
+    fn initialize_is_waited_for_once_more_on_the_same_request_then_it_ends() {
+        // #a5-wifi-start: a provider slow at a cold login answers initialize late; a second initialize would be refused
+        let (mut s, _input, _output, _said) = deaf();
+        let id = s.request("initialize", json!({}), Kind::Init, T_INIT).expect("asked");
+        let past = Instant::now() + T_INIT + Duration::from_millis(1);
+        assert!(s.expired(past).is_empty(), "its first deadline: waited for once more");
+        let again = s.pending.get(&id).expect("the same request waits");
+        assert_eq!(again.tries, 1);
+        assert!(again.deadline > past, "a new deadline, one start's time on");
+        let later = again.deadline + Duration::from_millis(1);
+        assert_eq!(s.expired(later).iter().map(|(n, _)| *n).collect::<Vec<_>>(), vec![id], "the second: it ends");
+        // another request is never waited for twice
+        let read = s.request("resources/read", json!({}), Kind::Read, T_INIT).expect("asked");
+        assert_eq!(s.expired(Instant::now() + T_INIT * 2).iter().map(|(n, _)| *n).collect::<Vec<_>>(), vec![read]);
     }
 
     #[test]

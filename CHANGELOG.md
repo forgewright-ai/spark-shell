@@ -6,6 +6,151 @@
   (python3 -I): Python's path variables and your own site-packages
   no longer reach its code.
 
+## v0.219.23
+
+- `spark-shell on desktop` does every step that needs sudo, the login
+  screen and quiet boot last of them, before it downloads the search
+  model and the voice models. A slow or failed download no longer
+  delays or touches how the machine starts.
+- After a compositor that crashed, the bar, the window buttons and the
+  clipboard's keeper stop at once; they tried to start again five
+  times with nothing to draw on.
+
+## v0.219.22
+
+- At the battery's last level, 3 percent or above where upower acts,
+  a card counts down one minute and the machine then shuts down
+  cleanly. Plugging in or cancel on the card keeps it on. The power
+  page turns the warning and the shut down on or off.
+
+## v0.219.21
+
+- A program that plays a video can now hold the idle screen and the
+  lock for as long as it plays (it asks the session's screen saver
+  name, as Firefox does). spark-shell desktop hold and check say who
+  holds. Locking by key or from power always works.
+
+## v0.219.20
+
+- spark-shell's own notifications take the place of the one before
+  of the same kind, as they were meant to: the memory guard's cards
+  no longer pile up on the screen. Another app's cards are left alone.
+- `spark-shell off` also takes the desktop and the quiet login out of
+  the config (`DESKTOP=none`, `QUIET_LOGIN=no`), as it did the login
+  screen and quiet boot. A later `spark-shell on` sets up the terminal
+  alone until you ask for more. `spark-shell off --dry-run` shows each
+  as a row.
+
+## v0.219.19
+
+- A low battery warning: one notification when the battery falls to
+  15 percent, with the time left, and one more at 5 percent that
+  stays until dismissed and shows under do not disturb. Never while
+  it charges or for a mouse. BATTERY_WARNING=no in the config turns
+  it off.
+
+## v0.219.18
+
+- Touch in home: a finger on a field that is not a password brings
+  the docked on-screen keyboard, and home moves and shrinks to stay
+  above it; the keyboard goes with home, and home gets its size back
+  unless you moved it. A password field keeps its keypad. Below home,
+  the path line starts with a way back, and its taps and the key chips
+  are a thumb's size.
+- The on-screen keyboard shows at once: Super+k and the bar's button
+  could show nothing until something else moved.
+- The on-screen keyboard's word keys (esc, tab, shift, space) are
+  drawn in the text's ink, as letters are: under a dark theme they
+  could not be read.
+- A page slow to start at login is waited for once more, and a page
+  that stops says so on its own page, not on another.
+- The calculator rounds a product of two long numbers instead of
+  saying it has more than 30 digits.
+- The on-screen keyboard starts on Ubuntu 24.04, where it could stay
+  hidden.
+- The system page says the machine's memory and what the firmware
+  sets aside for its GPU: "128 GB memory, 32 GB of it set aside for
+  the GPU", where it said 94 GB.
+- A change of theme, wallpaper, text size or face made from home says
+  when the login screen keeps its old look, and what to run; before,
+  it kept the old look and said nothing.
+
+## v0.219.17
+
+- A finger on a window's title works its buttons, close, minimize,
+  fill and float, as a click does.
+- The pad calls home's window home, and says its words in Spanish and
+  Portuguese.
+- On macOS the software page waits on Homebrew 20 seconds at most,
+  then says it did not answer, where it waited with no limit.
+- micro, spark-shell's editor, wears the theme: on gives it a color
+  scheme of the terminal's own colors, where you have none of your
+  own, and off takes it back.
+
+## v0.219.16
+
+- A program opened from home that shows no window at once gets a
+  quiet card until its first window, says so if it fails first, and
+  says it is still starting after two minutes.
+- The desktop's first terminal is a terminal like any other. Closing
+  it, or typing exit in it, closes it and no longer logs you out.
+  Super+Shift+e and the power page log out, and both ask first. It
+  takes effect at your next login.
+- An extract or a compress now always starts. Before, when the files
+  page read the job's row at the very moment the job began, the job
+  gave up without a word, and ten seconds later its row said it had
+  ended without finishing.
+
+## v0.219.15
+
+
+
+## v0.219.14
+
+- In Spanish and Portuguese, the bar's arrange steps (pin, hide, show,
+  move, gauge), the pad's and the window's refusals and the bar's
+  workspace names say their words in your language.
+
+## v0.219.13
+
+- Before spark-shell on desktop asks to continue, it names every
+  download besides the packages with its size (the fonts, the search
+  model, the speech models, its own programs) and what they come to.
+- Each download prints a row as it starts, so no step is silent for
+  minutes.
+- spark-shell on desktop ends with the next step in words: open a
+  new shell, then log out and log in on the first console to start
+  the desktop.
+
+## v0.219.12
+
+- A reminder of yours stays in the list until you say it is done,
+  however late it is seen, and shows its day. One seen more than a day
+  late rings once and says when it was due. Reminders from before this
+  release that were never done come back in the list, with no sound.
+- After a change of time zone the reminders show their new times at
+  once, not the next day.
+
+## v0.219.11
+
+- When the lock cannot come up before the machine sleeps, the screens
+  go dark and the lock comes first on waking. If it still cannot lock,
+  a notification says so.
+
+## v0.219.10
+
+- An update now restarts an older notifications server when nothing is
+  on the screen; with notices showing, or a server from before this
+  change, the update says the next login restarts it.
+
+## v0.219.9
+
+- A fresh machine can write a note: micro joins the terminal tools on
+  every family (micro-editor on openSUSE), and a note opens in micro,
+  then nano, then vi when EDITOR names none. With no editor at all, a
+  new note makes no empty file and says that spark-shell on installs
+  micro. A machine with EDITOR set opens notes as before.
+
 ## v0.219.8
 
 - Wi-Fi no longer shows "wifi stopped: it did not answer" at a cold

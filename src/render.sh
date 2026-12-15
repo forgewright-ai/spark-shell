@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------------- renders
-# sets: DESKTOP_RENDERED MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
+# sets: DESKTOP_RENDERED MICRO_SCHEME MICRO_SETTINGS MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
 # reads: CONFIG_DIR HEX_KEYS INPUT_KEYS MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ART_STILLS_CONF SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
 # a symlink for a file used as-is, a rendered file where a value is baked
 # in. A file marked `rendered by spark-shell` is ours to render again; any
@@ -144,12 +144,55 @@ render_put() {   # render_put DST -- $TMP/render in its place, in one step; a li
 }
 
 # what on renders and off hands back; sgr.sh is the prompt's color, sourced by the rc files
-RENDERED=".tmux.conf .config/btop/btop.conf .config/spark-shell/sgr.sh"
+RENDERED=".tmux.conf .config/btop/btop.conf .config/spark-shell/sgr.sh .config/micro/colorschemes/spark-shell.micro"
+# micro, the editor the families install (#231), wears that scheme: its settings.json names it where the person has no
+# colorscheme of their own. A JSON file takes no marker, so what on did is kept beside it: "file" (it wrote the file)
+# or "key" (it added the key to the person's own); off takes back that and nothing else
+MICRO_SETTINGS=.config/micro/settings.json
+MICRO_SCHEME=spark-shell
+micro_record() { printf '%s/micro.settings' "$STATE_DIR"; }
+micro_settings_on() {   # the row of on: micro's settings.json names our scheme, where the person names none
+    _mss=$HOME/$MICRO_SETTINGS
+    if [ -L "$_mss" ]; then   # a link (into your dotfiles, or to nothing): yours, never written through (red on #258)
+        row ok look "$_mss is a link: left as it is"
+    elif [ ! -e "$_mss" ]; then
+        if [ "$MODE" = dry ]; then row would look "$_mss -- micro wears the terminal's colors"; return 0; fi
+        mkdir -p "${_mss%/*}" && printf '{\n    "colorscheme": "%s"\n}\n' "$MICRO_SCHEME" > "$_mss" || { write_failed look "$_mss could not be written"; return 0; }
+        mkdir_private "$STATE_DIR"; echo file > "$(micro_record)"
+        row render look "$_mss"
+    elif ! jq -e 'type == "object"' "$_mss" >/dev/null 2>&1; then
+        row ok look "$_mss is not micro's JSON as on reads it: left as it is"
+    elif jq -e 'has("colorscheme")' "$_mss" >/dev/null 2>&1; then
+        if [ "$(jq -r '.colorscheme' "$_mss")" = "$MICRO_SCHEME" ]; then ok look "$_mss"
+        else row ok look "$_mss -- micro keeps your colorscheme, $(jq -r '.colorscheme' "$_mss")"; fi
+    else
+        if [ "$MODE" = dry ]; then row would look "$_mss -- micro wears the terminal's colors (the rest of the file as it is)"; return 0; fi
+        jq --arg s "$MICRO_SCHEME" '. + {colorscheme: $s}' "$_mss" > "$TMP/micro.json" && cat "$TMP/micro.json" > "$_mss" \
+            || { write_failed look "$_mss could not be written"; return 0; }
+        mkdir_private "$STATE_DIR"; echo key > "$(micro_record)"
+        row render look "$_mss"
+    fi
+}
+micro_settings_off() {   # what on wrote in micro's settings.json taken back: the file it made, or the key it added, while they say ours
+    _mss=$HOME/$MICRO_SETTINGS; _msr=$(micro_record)
+    [ -f "$_msr" ] || return 0
+    _msk=$(cat "$_msr")
+    if [ -f "$_mss" ] && [ ! -L "$_mss" ] && [ "$(jq -r '.colorscheme // ""' "$_mss" 2>/dev/null)" = "$MICRO_SCHEME" ]; then
+        if [ "$_msk" = file ] && jq -e --arg s "$MICRO_SCHEME" '. == {colorscheme: $s}' "$_mss" >/dev/null 2>&1; then
+            if [ "$MODE" = dry ]; then row would restore "$_mss -- removed (spark-shell made it)"; return 0; fi
+            rm -f "$_mss"; row ok restore "$_mss -- removed (spark-shell made it)"
+        else
+            if [ "$MODE" = dry ]; then row would restore "$_mss -- its colorscheme line removed, the rest yours"; return 0; fi
+            jq 'del(.colorscheme)' "$_mss" > "$TMP/micro.json" && cat "$TMP/micro.json" > "$_mss" && row ok restore "$_mss -- its colorscheme line removed, the rest yours"
+        fi
+    fi
+    [ "$MODE" = dry ] || rm -f "$_msr"
+}
 rc_files() { if [ "$OS" = Darwin ]; then echo ".zshrc .zprofile"; else echo ".bashrc .bash_profile"; fi; }
 rc_tree() { if [ "$OS" = Darwin ]; then echo "$REPO/template/macos"; else echo "$REPO/template/linux"; fi; }
 # the desktop's renders, only with DESKTOP=sway on Linux; off hands them
 # back whatever the config says
-DESKTOP_RENDERED="$TERM_CONFIG_REL $TERM_DIALOG_REL $WM_CONFIG_REL .local/share/applications/spark-shell-tmux.desktop .local/share/applications/spark-shell-pictures.desktop .config/fontconfig/conf.d/50-spark-shell.conf .local/share/dbus-1/services/org.freedesktop.Notifications.service .config/xdg-desktop-portal/sway-portals.conf"   # fontconfig: the wifi bars' family, unhinted; the service file: the bus starts the notifications' server
+DESKTOP_RENDERED="$TERM_CONFIG_REL $TERM_DIALOG_REL $WM_CONFIG_REL .local/share/applications/spark-shell-tmux.desktop .local/share/applications/spark-shell-pictures.desktop .config/fontconfig/conf.d/50-spark-shell.conf .local/share/dbus-1/services/org.freedesktop.Notifications.service .local/share/dbus-1/services/org.freedesktop.ScreenSaver.service .config/xdg-desktop-portal/sway-portals.conf"   # fontconfig: the wifi bars' family, unhinted; the service file: the bus starts the notifications' server
 desktop_na() {   # -> why this machine has no desktop of spark-shell's, or nothing: macOS draws its own, WSL has no seat and Windows draws it
     if [ "$OS" = Darwin ]; then echo "$(tl 'not on macOS, which has its own desktop')"; elif is_wsl; then echo "$(tl 'not on WSL, where Windows draws the desktop')"; fi
 }
@@ -271,9 +314,17 @@ desktop_look_apply() {   # on and on desktop: the renders, the pointer, and a ru
     look_burst   # the open terminals take the look too: after an upgrade, the slots their new shells draw in
 }
 look_inputs() { printf '%s %s %s' "$(winpad_cmd 2>/dev/null || echo -)" "$(voice_here && echo voice || echo -)" "$(sparkbar_cmd 2>/dev/null || echo -)"; }   # what the titles and the bar's lines are rendered from, beyond the look
-desktop_apply() {
+desktop_apply() {   # on's desktop, first part: the renders and the desktop's own fetches; desktop_root_apply and desktop_models_apply follow in cmd_on
     _dai=$(look_inputs)
     desktop_look_apply
+    dialog_install
+    home_stale
+    wallpaper_install
+    sparkbar_install
+    winpad_install
+    memory_install
+}
+desktop_root_apply() {   # on's desktop, second part: the steps that ask root, before the login screen and quiet boot
     seat_apply
     sound_apply
     media_apply
@@ -287,20 +338,17 @@ desktop_apply() {
     power_sleep_apply
     lock_pam_apply
     accounts_apply
-    dialog_install
-    home_stale
+}
+desktop_models_apply() {   # on's desktop, last part: the big fetches after every root step, then what reads them
     semantic_install
-    wallpaper_install
-    sparkbar_install
-    winpad_install
-    memory_install
     voice_install
-    [ "$(look_inputs)" = "$_dai" ] || { EXPR=$(render_expr); desktop_look_apply; }   # a component came: the titles and the bar's lines follow
+    [ "$(look_inputs)" = "$_dai" ] || { EXPR=$(render_expr); desktop_look_apply; }   # a component came: the titles and the bar's lines follow (voice_here gives the bar its mic)
     sparkbar_session   # the bar first: the pad starts after it
     winpad_session
     memory_session
     motion_row
-    mcp_apply
+    mcp_apply   # may read the search model
     notify_apply
+    hold_apply
 }
 

@@ -10673,8 +10673,53 @@ msgstr "tamanho de home %s"
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
 
+msgid "dock-home takes the pixels home needs"
+msgstr "dock-home recebe os pixels de que o início precisa"
+
+msgid "home is not open"
+msgstr "o início não está aberto"
+
+msgid "too little room above the on-screen keyboard: %s pixels"
+msgstr "pouco espaço acima do teclado na tela: %s pixels"
+
+msgid "home is above the on-screen keyboard"
+msgstr "o início está acima do teclado na tela"
+
+msgid "home is back as it was"
+msgstr "o início voltou a ficar como estava"
+
+msgid "home stays where it was put"
+msgstr "o início fica onde foi colocado"
+msgid "open a new shell (exec $SHELL): it reads your new shell files"
+msgstr "abra um novo shell (exec $SHELL): ele lê seus novos arquivos de shell"
+
+msgid "then log out and log in on the first console (tty1) to start the desktop"
+msgstr "depois saia e entre no primeiro console (tty1) para iniciar o desktop"
+msgid "was due %s"
+msgstr "venceu %s"
+msgid "The screen did not lock"
+msgstr "A tela não foi bloqueada"
+
+msgid "The machine woke with the session open. Super+Escape locks it."
+msgstr "A máquina acordou com a sessão aberta. Super+Escape bloqueia."
+msgid "no editor here: spark-shell on installs micro, or set EDITOR in ~/.config/spark-shell/rc"
+msgstr "não há editor: spark-shell on instala o micro, ou defina EDITOR em ~/.config/spark-shell/rc"
 msgid "the notifications server did not answer: nothing changed"
 msgstr "o servidor de notificações não respondeu: nada mudou"
+
+msgid "notifications: the server restarted with this update"
+msgstr "notificações: o servidor reiniciou com esta atualização"
+
+msgid "notifications: the new server did not start; the next notification or your next login starts it"
+msgstr "notificações: o servidor novo não iniciou; a próxima notificação ou o seu próximo login o inicia"
+
+msgid "notifications: the server from before this update keeps running until your next login"
+msgstr "notificações: o servidor de antes desta atualização continua até o seu próximo login"
+
+msgid "notifications restart at your next login: %s notice is showing"
+msgid_plural "notifications restart at your next login: %s notices are showing"
+msgstr[0] "as notificações reiniciam no seu próximo login: %s aviso está na tela"
+msgstr[1] "as notificações reiniciam no seu próximo login: %s avisos estão na tela"
 
 msgid "spark-shell on also applies these from your config"
 msgstr "spark-shell on aplica também isto a partir da sua configuração"
@@ -10690,3 +10735,188 @@ msgstr "QUIET_BOOT=yes -- sem menu nem mensagens ao iniciar (sudo)"
 
 msgid "spark-shell off puts both back and sets them to no."
 msgstr "spark-shell off desfaz os dois e os define como no."
+
+msgid "nothing holds the screen"
+msgstr "nada segura a tela"
+
+msgid "the screen is held by %s since %s"
+msgstr "%s segura a tela desde as %s"
+
+msgid "its helper is not running, so the idle screen and the lock come up as usual"
+msgstr "seu auxiliar não está em execução, então a tela de descanso e o bloqueio aparecem como sempre"
+
+msgid "its helper ended and was started again, %s times"
+msgstr "seu auxiliar terminou e foi iniciado de novo, %s vezes"
+
+msgid "not on macOS, which holds its own screen"
+msgstr "não no macOS, que segura a própria tela"
+
+msgid "hold takes start or stop, or nothing to say who holds the screen"
+msgstr "hold aceita start ou stop, ou nada para dizer quem segura a tela"
+msgid "%s takes a module's name: %s"
+msgstr "%s recebe o nome de um módulo: %s"
+
+msgid "the workspaces stay on the bar (spark-shell bar off --desktop hides the bar)"
+msgstr "as áreas de trabalho ficam na barra (spark-shell bar off --desktop oculta a barra)"
+
+msgid "%s is hidden (spark-shell bar show %s)"
+msgstr "%s está oculto (spark-shell bar show %s)"
+
+msgid "%s is not pinned: it has no gauge to take off"
+msgstr "%s não está fixado: não tem indicador para tirar"
+
+msgid "%s pinned already"
+msgstr "%s já está fixado"
+
+msgid "%s not pinned"
+msgstr "%s não está fixado"
+
+msgid "%s hidden already"
+msgstr "%s já está oculto"
+
+msgid "%s not hidden"
+msgstr "%s não está oculto"
+
+msgid "%s has its gauge already"
+msgstr "%s já tem seu indicador"
+
+msgid "%s has no gauge already"
+msgstr "%s já não tem indicador"
+
+msgid "pinned %s"
+msgstr "%s fixado"
+
+msgid "unpinned %s"
+msgstr "%s sem fixar"
+
+msgid "gauge on %s"
+msgstr "indicador em %s"
+
+msgid "gauge off %s"
+msgstr "sem indicador em %s"
+
+msgid "the shortcut is off the bar, not the device"
+msgstr "o atalho sai da barra, não o dispositivo"
+
+msgid "hidden %s"
+msgstr "%s oculto"
+
+msgid "the bar's order is the shipped one already"
+msgstr "a barra já está na ordem de fábrica"
+
+msgid "spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)"
+msgstr "spark-shell bar move NOME first, last, left, right, before NOME ou after NOME; um NOME é um módulo (%s) ou um grupo (%s)"
+
+msgid "%s is no module and no group of the bar: %s"
+msgstr "%s não é um módulo nem um grupo da barra: %s"
+
+msgid "%s stays at the bar's end"
+msgstr "%s fica no fim da barra"
+
+msgid "%s cannot stand %s itself"
+msgstr "%s não pode ficar %s de si mesmo"
+
+msgid "%s moves inside its group, %s (%s); the group moves as one: spark-shell bar move %s %s GROUP"
+msgstr "%s se move dentro do seu grupo, %s (%s); o grupo se move inteiro: spark-shell bar move %s %s GRUPO"
+
+msgid "%s is at the status's end already"
+msgstr "%s já está no fim do status"
+
+msgid "%s stands there already"
+msgstr "%s já está aí"
+
+msgid "%s refused: %s"
+msgstr "%s recusou: %s"
+
+msgid "pad place takes PLACE WIDTH SIDE [HEIGHT]: %s"
+msgstr "pad place recebe LUGAR LARGURA LADO [ALTURA]: %s"
+
+msgid "pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or show icons|names|theme"
+msgstr "pad recebe keys, toggle, place LUGAR LARGURA LADO [ALTURA], band on|off ou show icons|names|theme"
+
+msgid "spark-winpad is not installed -- spark-shell on desktop"
+msgstr "spark-winpad não está instalado -- spark-shell on desktop"
+
+msgid "workspace"
+msgstr "área de trabalho"
+
+msgid "Battery at %s percent"
+msgstr "Bateria em %s por cento"
+
+msgid "Battery at %s percent: plug in or save your work"
+msgstr "Bateria em %s por cento: conecte o carregador ou salve seu trabalho"
+msgid "starting %s"
+msgstr "iniciando %s"
+
+
+msgid "%s is still starting"
+msgstr "%s ainda está iniciando"
+
+
+msgid "%s is starting; a card shows until its window opens"
+msgstr "%s está iniciando; um aviso aparece até a janela abrir"
+
+msgid "The desktop launcher refused this request"
+msgstr "O lançador da área de trabalho recusou este pedido"
+
+msgid "%s ended (status %s)"
+msgstr "%s terminou (status %s)"
+
+msgid "before a window opened"
+msgstr "antes de abrir uma janela"
+
+msgid "%s opened no window"
+msgstr "%s não abriu nenhuma janela"
+
+msgid "in 2 minutes"
+msgstr "em 2 minutos"
+
+msgid "Battery at %s percent: shutting down at %s"
+msgstr "Bateria em %s por cento: desligando às %s"
+
+msgid "Plug in to keep it on, or cancel."
+msgstr "Conecte o carregador para mantê-lo ligado, ou cancele."
+
+msgid "The machine stays on"
+msgstr "A máquina continua ligada"
+
+msgid "The machine could not shut down"
+msgstr "A máquina não conseguiu desligar"
+
+msgid "low battery warning"
+msgstr "aviso de bateria fraca"
+
+msgid "shut down at low battery"
+msgstr "desligar com bateria fraca"
+
+msgid "low battery warning on"
+msgstr "aviso de bateria fraca ativado"
+
+msgid "low battery warning off"
+msgstr "aviso de bateria fraca desativado"
+
+msgid "shut down at low battery on"
+msgstr "desligar com bateria fraca ativado"
+
+msgid "shut down at low battery off"
+msgstr "desligar com bateria fraca desativado"
+
+msgid "it takes on or off"
+msgstr "aceita on ou off"
+msgid "%s did not answer in %s seconds; open the page again to try once more"
+msgstr "%s não respondeu em %s segundos; abra a página outra vez para tentar de novo"
+
+msgid "spark-shell sbom: %s did not answer in %s seconds; try again"
+msgstr "spark-shell sbom: %s não respondeu em %s segundos; tente de novo"
+
+msgid "%s memory"
+msgstr "%s de memória"
+
+msgid "%s GB memory, %s GB of it set aside for the GPU"
+msgstr "%s GB de memória, %s GB reservados para a GPU"
+
+msgid "about %s GB memory, %s GB of it set aside for the GPU"
+msgstr "cerca de %s GB de memória, %s GB reservados para a GPU"
+
+msgid "the login screen keeps its old look: run spark-shell on login at a terminal"
+msgstr "a tela de login mantém o visual anterior: execute spark-shell on login em um terminal"
