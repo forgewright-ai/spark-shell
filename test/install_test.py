@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Installer transactions in an isolated HOME, with no native package manager."""
+import os
 from pathlib import Path
+import pty
 import shutil
 import subprocess
 import sys
@@ -58,7 +60,7 @@ else pkg_install_on nftables; fi
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.fixture.transactions(), ['nftables', 'nftables'])
         self.assertEqual(self.preset.read_text(), 'disable *\n')
-        self.assertEqual(list((self.root / 'tmp').iterdir()), [])
+        self.assertEqual([f.name for f in (self.root / 'tmp').iterdir() if not f.name.startswith('pkg.')], [])
 
     def test_enable_unknown_and_concurrent_edits_refuse_before_package_dispatch(self):
         for mode in ('enabled', 'failed', 'changed', 'added', 'removed', 'unit', 'alias'):
@@ -67,7 +69,7 @@ else pkg_install_on nftables; fi
                 result = self.install(PRESET_FIXTURE=mode)
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(self.fixture.transactions(), [])
-                self.assertEqual(list((self.root / 'tmp').iterdir()), [])
+                self.assertEqual([f.name for f in (self.root / 'tmp').iterdir() if not f.name.startswith('pkg.')], [])
                 shutil.rmtree(self.native / 'run/systemd/transient', ignore_errors=True)
 
     def test_preexisting_native_unit_and_links_are_preserved(self):
@@ -173,7 +175,7 @@ class Install(unittest.TestCase):
         for name in ("sh", "dirname", "sed", "tr", "grep", "sort", "paste", "cut", "awk",
                      "mktemp", "rm", "mkdir", "cat", "date", "readlink", "jq", "ln", "chmod",
                      "env", "head", "tail", "wc", "basename", "cp", "mv", "find", "cmp",
-                     "touch", "rmdir", "python3", "cksum", "printf", "ls"):
+                     "touch", "rmdir", "python3", "cksum", "printf", "ls", "tee"):
             if path := shutil.which(name):
                 (self.bins / name).symlink_to(path)
         self.stub("uname", "echo Linux")
@@ -184,6 +186,7 @@ class Install(unittest.TestCase):
     -Qq) [ "$2" != pulseaudio ] && [ -e "$HOME/installed" ]; exit $? ;;
 esac
 printf '%s\\n' "$*" >> "$HOME/transactions"
+if [ -t 0 ]; then echo terminal; else echo none; fi >> "$HOME/inputs"
 if [ -e "$HOME/fail" ] || { [ "$1" != -Syu ] && [ ! -e "$HOME/allow-stale" ]; }; then
     echo 'error: failed retrieving file: The requested URL returned error: 404' >&2
     exit 1
@@ -215,10 +218,31 @@ fi
         path.write_text("#!/bin/sh\n" + body + "\n")
         path.chmod(0o755)
 
-    def run_shell(self, *args, answer="", **env):
-        return subprocess.run(["/bin/sh", str(REPO / "spark-shell"), *args],
-                              env={**self.env, **env}, input=answer, text=True,
-                              capture_output=True, timeout=30)
+    def run_shell(self, *args, answer="", terminal=True, **env):
+        """spark-shell with a person at a terminal: a pty on its input, ANSWER typed there. terminal=False: nobody, a pipe."""
+        argv = ["/bin/sh", str(REPO / "spark-shell"), *args]
+        if not terminal:
+            return subprocess.run(argv, env={**self.env, **env}, input=answer, text=True, capture_output=True, timeout=30)
+        ours, theirs = pty.openpty()
+        try:
+            run = subprocess.Popen(argv, env={**self.env, **env}, stdin=theirs, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            os.close(theirs)
+            os.write(ours, answer.encode())
+            out, err = run.communicate(timeout=30)
+        finally:
+            os.close(ours)
+        return subprocess.CompletedProcess(argv, run.returncode, out, err)
+
+    def lines(self, name):
+        path = self.root / name
+        return path.read_text().splitlines() if path.exists() else []
+
+    def assert_rows_tidy(self, said):
+        """No row ends in a space or holds two in its words (past the two padded columns)."""
+        for line in said.splitlines():
+            self.assertEqual(line, line.rstrip(), "a line ends in a space: %r" % line)
+            if line[:5] in ("todo ", "ok   ", "would", "skip "):
+                self.assertNotIn("  ", line[20:], "two spaces in a row's words: %r" % line)
 
     def transactions(self):
         path = self.root / "transactions"
@@ -231,6 +255,7 @@ fi
         args = self.transactions()[0].split()
         self.assertEqual(args[:2], ["-Syu", "--needed"])
         self.assertNotIn("--noconfirm", args)
+        self.assertEqual(self.lines("inputs"), ["terminal"], "pacman's question needs the person's terminal")
         self.assertTrue((self.root / ".bash_profile").exists())
 
     def test_package_failure_preserves_files_and_startup_choices(self):
@@ -286,28 +311,32 @@ fi
     def test_rejected_consent_mentions_upgrade_and_changes_nothing(self):
         for args in (("on",), ("on", "desktop"), ("on", "login")):
             with self.subTest(args=args):
-                result = self.run_shell(*args, answer="n\n", SPARK_SHELL_TEST_TTY="1")
+                # a plain on shows its rows first (#275): Enter alone goes to the question, then the refusal
+                result = self.run_shell(*args, answer="\nn\n" if args == ("on",) else "n\n")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("full system upgrade", result.stdout.lower())
                 self.assertFalse(self.transactions())
                 self.assertFalse(self.config.exists())
                 self.assertFalse((self.root / ".bash_profile").exists())
 
-    def test_retry_hint_has_one_space_and_never_the_upgrade_that_failed(self):
+    def test_the_failure_row_names_the_packages_and_pacmans_reason_then_the_next_step(self):
         (self.root / "fail").touch()
-        for args, hint in ((("on",), "run spark-shell on again"),
-                           (("on", "desktop"), "run spark-shell on desktop again"),
-                           (("apply",), "run spark-shell on again")):
+        reason = "(error: failed retrieving file: The requested URL returned error: 404) -- once that is fixed, "
+        for args, again in ((("on",), "spark-shell on"), (("on", "desktop"), "spark-shell on desktop"), (("apply",), "spark-shell on")):
             with self.subTest(args=args):
                 result = self.run_shell(*args, "--yes")
-                self.assertIn(hint, result.stdout)
-                self.assertNotIn("on  ", result.stdout)
+                row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
+                self.assertRegex(row, r"^todo   packages     pacman could not install: \S")
+                self.assertTrue(row.endswith(reason + again), row)
+                self.assertNotIn("again", row)
                 self.assertNotIn("sudo pacman -Syu", result.stdout)
+                self.assert_rows_tidy(result.stdout)
 
     def test_no_terminal_never_reaches_pacmans_question(self):
-        result = self.run_shell("on", "--yes", SPARK_SHELL_TEST_TTY="")
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertFalse(self.transactions(), "pacman asks, and nobody is here")
+        for stands_in in ("", "1"):   # the variable that stands in for a terminal elsewhere never opens pacman's upgrade
+            result = self.run_shell("on", "--yes", terminal=False, SPARK_SHELL_TEST_TTY=stands_in)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertFalse(self.transactions(), "pacman asks, and nobody is here")
         self.assertIn("pacman asks before it upgrades", result.stdout)
         self.assertIn("so they go on", result.stdout)
         self.assertTrue((self.root / ".bash_profile").exists(), "update must still render")
@@ -315,7 +344,7 @@ fi
     def test_no_terminal_desktop_or_login_waits_for_its_packages(self):
         for args in (("on", "desktop"), ("on", "login")):
             with self.subTest(args=args):
-                result = self.run_shell(*args, "--yes", SPARK_SHELL_TEST_TTY="")
+                result = self.run_shell(*args, "--yes", terminal=False)
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertFalse(self.transactions())
                 self.assertFalse(self.config.exists())
@@ -323,7 +352,7 @@ fi
                 self.assertFalse((self.root / ".config/sway/config").exists())
 
     def test_no_terminal_dry_run_says_and_stops_nothing(self):
-        result = self.run_shell("on", "desktop", "--dry-run", SPARK_SHELL_TEST_TTY="")
+        result = self.run_shell("on", "desktop", "--dry-run", terminal=False)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("still to install", result.stdout)
 
@@ -335,7 +364,23 @@ fi
 
 
 class Families(Install):
-    """The stop on a failed install holds off Arch too: it is on the shared path (#217)."""
+    """The shared install path off Arch (#a6-setup-install): a failed install stops every family, and where the
+    package manager's own status says the system must be upgraded first (xbps 16 and 8, zypper 4), the upgrade is
+    offered at a real terminal, asked first, and never passed an answer."""
+    # each stand-in records its arguments and whether its input is a terminal. $HOME/fail holds the status a failed
+    # install ends with; an upgrade (xbps-install -u xbps, -Su; zypper dup) goes to $HOME/upgrades and brings the
+    # system up, so the install after it goes in, unless $HOME/upgrade-fails or $HOME/still-behind say otherwise
+    ACT = r"""input() { if [ -t 0 ]; then echo terminal; else echo none; fi; }
+case "$*" in "-u xbps"|-Su|dup)
+    printf '%s %s\n' "$(input)" "$*" >> "$HOME/upgrades"
+    [ ! -e "$HOME/upgrade-fails" ] || { echo 'the upgrade stopped: no room on the disk' >&2; exit 1; }
+    [ -e "$HOME/still-behind" ] || rm -f "$HOME/fail"
+    exit 0 ;;
+esac
+printf '%s\n' "$*" >> "$HOME/transactions"
+[ ! -e "$HOME/fail" ] || { echo 'it said why it failed' >&2; exit "$(cat "$HOME/fail")"; }
+: > "$HOME/installed"
+"""
     STUBS = {
         "debian": {"apt-get": 'case "$1" in update) exit 0 ;; esac\n%(act)s',
                    "dpkg-query": '[ -e "$HOME/installed" ] && echo "install ok installed"'},
@@ -344,15 +389,15 @@ class Families(Install):
         "fedora": {"dnf": "%(act)s", "rpm": '[ -e "$HOME/installed" ]'},
         "opensuse": {"zypper": "%(act)s", "rpm": '[ -e "$HOME/installed" ]'},
     }
-    SAID = {"debian": "failed (see above) -- run spark-shell on desktop again",
-            "void": "sudo xbps-install -Su, then spark-shell on desktop",
-            "fedora": "sudo dnf upgrade --refresh, then spark-shell on desktop",
-            "opensuse": "sudo zypper dup, then spark-shell on desktop"}
-    ACT = '''printf '%s\\n' "$*" >> "$HOME/transactions"
-[ ! -e "$HOME/fail" ] || { echo 'error: no such package' >&2; exit 1; }
-: > "$HOME/installed"'''
+    MANAGER = {"debian": "apt", "void": "xbps", "fedora": "dnf", "opensuse": "zypper"}
+    BEHIND = (("void", 16, ["terminal -u xbps", "terminal -Su"], "sudo xbps-install -Su"), ("void", 8, ["terminal -Su"], "sudo xbps-install -Su"),
+              ("opensuse", 4, ["terminal dup"], "sudo zypper dup"))
+    # a name not found, a failed sync, a conflict, a lock, a commit error, dnf's one status for everything: none is the answer "upgrade first"
+    NOT_BEHIND = (("void", 2), ("void", 1), ("void", 11), ("opensuse", 104), ("opensuse", 7), ("opensuse", 106), ("opensuse", 8),
+                  ("fedora", 1), ("debian", 100))
+    ANSWERS = ("-y", "--yes", "--non-interactive", "--noconfirm", "--auto-agree-with-licenses", "-n", "--assume-yes")
 
-    def family(self, name):
+    def family(self, name, fail=None):
         (self.bins / "pacman").unlink()
         self.os_release.write_text("ID=%s\n" % name)
         for tool, body in self.STUBS[name].items():
@@ -365,26 +410,128 @@ if [ "${2:-}" = is-enabled ]; then echo disabled; exit 1; fi
 if [ "$1" = --no-pager ]; then echo inactive; exit 0; fi
 printf '%s\\n' "$*" >> "$HOME/services"
 ''')
+        if fail is not None:
+            (self.root / "fail").write_text("%d\n" % fail)
+
+    def assert_nothing_done(self, result):
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(self.config.exists(), "a choice was saved")
+        self.assertFalse((self.root / ".bash_profile").exists())
+        self.assertFalse((self.root / ".config/sway/config").exists())
+        self.assert_rows_tidy(result.stdout)
 
     def test_a_failed_install_stops_each_family_and_the_retry_runs_to_the_end(self):
-        for name in self.STUBS:
-            with self.subTest(family=name):
+        for name, status in self.NOT_BEHIND:
+            with self.subTest(family=name, status=status):
                 self.setUp()
-                self.family(name)
-                (self.root / "fail").touch()
+                self.family(name, fail=status)
                 result = self.run_shell("on", "desktop", "--yes")
-                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertTrue(self.transactions(), "the manager was asked")
-                self.assertIn(self.SAID[name], result.stdout)
-                self.assertNotIn("on  ", result.stdout)
-                self.assertFalse(self.config.exists())
-                self.assertFalse((self.root / ".bash_profile").exists())
-                self.assertFalse((self.root / ".config/sway/config").exists())
+                self.assert_nothing_done(result)
+                self.assertEqual(len(self.transactions()), 1, "the manager was asked once")
+                self.assertFalse(self.lines("upgrades"), "an upgrade on a status that is no answer to upgrade")
+                row = next(line for line in result.stdout.splitlines() if line.startswith("todo   packages"))
+                self.assertRegex(row, r"^todo   packages     %s could not install: \S" % self.MANAGER[name])
+                self.assertTrue(row.endswith("(it said why it failed) -- once that is fixed, spark-shell on desktop"), row)
+                self.assertNotIn("upgrade", row)
+                self.assertNotIn("run it now", result.stdout)
                 (self.root / "fail").unlink()
                 result = self.run_shell("on", "desktop", "--yes")
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("DESKTOP=sway\n", self.config.read_text())
                 self.assertTrue((self.root / ".config/sway/config").exists())
+
+    def test_behind_its_repository_the_upgrade_is_asked_first_then_run_at_the_terminal_and_the_install_goes_in(self):
+        for name, status, upgrades, said in self.BEHIND:
+            with self.subTest(family=name, status=status):
+                self.setUp()
+                self.family(name, fail=status)
+                result = self.run_shell("on", "desktop", answer="y\ny\n")   # on desktop's own question, then the upgrade's
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("%s brings this system up to its repository; run it now? [y/N] " % said, result.stdout)
+                self.assertEqual(self.lines("upgrades"), upgrades)
+                for line in upgrades:
+                    self.assertFalse(set(line.split()) & set(self.ANSWERS), "the upgrade was passed an answer: %s" % line)
+                self.assertEqual(len(self.transactions()), 2, "the install, then once more after the upgrade")
+                self.assertIn("DESKTOP=sway\n", self.config.read_text())
+
+    def test_the_upgrade_is_not_offered_under_yes_nor_with_no_terminal(self):
+        for name, status, _, said in self.BEHIND:
+            for how in ({"terminal": True}, {"terminal": False}, {"terminal": False, "SPARK_SHELL_TEST_TTY": "1"}):
+                with self.subTest(family=name, status=status, how=how):
+                    self.setUp()
+                    self.family(name, fail=status)
+                    result = self.run_shell("on", "desktop", "--yes", **how)
+                    self.assert_nothing_done(result)
+                    self.assertFalse(self.lines("upgrades"))
+                    self.assertNotIn("run it now", result.stdout)
+                    self.assertIn("-- %s brings this system up to its repository; spark-shell on desktop at a terminal, without --yes, offers it" % said, result.stdout)
+
+    def test_a_no_to_the_upgrade_changes_nothing(self):
+        for name, status, _, _ in self.BEHIND:
+            for answer in ("y\nn\n", "y\n\n"):   # no, and Enter alone: the default is no
+                with self.subTest(family=name, status=status, answer=answer):
+                    self.setUp()
+                    self.family(name, fail=status)
+                    result = self.run_shell("on", "desktop", answer=answer)
+                    self.assert_nothing_done(result)
+                    self.assertFalse(self.lines("upgrades"))
+                    self.assertEqual(len(self.transactions()), 1)
+                    self.assertIn("spark-shell: nothing was changed.", result.stdout)
+
+    def test_an_upgrade_that_fails_stops_with_its_own_reason_and_the_install_is_not_tried_again(self):
+        for name, status, _, said in self.BEHIND:
+            with self.subTest(family=name, status=status):
+                self.setUp()
+                self.family(name, fail=status)
+                (self.root / "upgrade-fails").touch()
+                result = self.run_shell("on", "desktop", answer="y\ny\n")
+                self.assert_nothing_done(result)
+                self.assertEqual(len(self.transactions()), 1)
+                self.assertIn("%s did not finish (the upgrade stopped: no room on the disk) -- nothing of spark-shell's was changed; once that is fixed, spark-shell on desktop" % said, result.stdout)
+
+    def test_after_the_upgrade_the_install_is_tried_once_never_in_a_loop(self):
+        for name, status, upgrades, _ in self.BEHIND:
+            with self.subTest(family=name, status=status):
+                self.setUp()
+                self.family(name, fail=status)
+                (self.root / "still-behind").touch()
+                result = self.run_shell("on", "desktop", answer="y\ny\n")
+                self.assert_nothing_done(result)
+                self.assertEqual(self.lines("upgrades"), upgrades, "one upgrade")
+                self.assertEqual(len(self.transactions()), 2, "one more install")
+                self.assertIn("could not install", result.stdout)
+
+    def test_dry_run_says_the_upgrade_would_be_offered_and_runs_nothing(self):
+        for name, said in (("void", "sudo xbps-install -Su"), ("opensuse", "sudo zypper dup")):
+            with self.subTest(family=name):
+                self.setUp()
+                self.family(name)
+                result = self.run_shell("on", "desktop", "--dry-run")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("says the system must be upgraded first, %s is offered, asking first" % said, result.stdout)
+                self.assertFalse(self.transactions())
+                self.assertFalse(self.lines("upgrades"))
+
+    def test_nobody_to_type_a_password_on_goes_on_with_what_needs_no_root_and_a_desktop_waits(self):
+        for name in self.STUBS:
+            with self.subTest(family=name):
+                self.setUp()
+                self.family(name)
+                self.stub("id", 'case "$1" in -u) echo 1000 ;; *) echo fixture ;; esac')
+                self.stub("sudo", "exit 1")   # it wants a password, and nobody is here to type one
+                result = self.run_shell("on", "--yes", terminal=False)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("at a terminal (sudo once); the links and renders need no root, so they go on", result.stdout)
+                self.assertFalse(self.transactions())
+                self.assertTrue((self.root / ".bash_profile").exists(), "the terminal's files need no root")
+                self.assertFalse(self.config.exists() and "DESKTOP=sway" in self.config.read_text())
+                self.setUp()
+                self.family(name)
+                self.stub("id", 'case "$1" in -u) echo 1000 ;; *) echo fixture ;; esac')
+                self.stub("sudo", "exit 1")
+                result = self.run_shell("on", "desktop", "--yes", terminal=False)
+                self.assert_nothing_done(result)
+                self.assertFalse(self.transactions())
 
 
 for _name in [n for n in vars(Install) if n.startswith("test_")]:

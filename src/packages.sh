@@ -62,8 +62,33 @@ pkg_install() {   # pkg_install NAME... -- as root, the manager's own way
 }
 pkg_nobody() {   # -> true when no one here can answer: no terminal, and sudo wants its password or pacman asks before its upgrade
     [ ! -t 0 ] || return 1
-    if [ "$PM" = pacman ] && [ -z "${SPARK_SHELL_TEST_TTY:-}" ]; then return 0; fi
+    [ "$PM" != pacman ] || return 0   # its install is the upgrade, and it asks: with no terminal nobody answers, whatever stands in for one in a test
     [ "$(id -u)" -ne 0 ] && ! sudo -n true 2>/dev/null
+}
+pkg_run() {   # pkg_run CMD ARG... -- CMD run, its status the answer, what it says to its errors shown as it comes and kept for pkg_said. Its input and its output are its own: a question it asks is answered at the terminal
+    : > "$TMP/pkg.said"; rm -f "$TMP/pkg.status"
+    { { "$@" 2>&1 1>&3 3>&- && echo 0 > "$TMP/pkg.status" || echo $? > "$TMP/pkg.status"; } | tee -a "$TMP/pkg.said" >&2; } 3>&1
+    return "$(cat "$TMP/pkg.status" 2>/dev/null || echo 1)"
+}
+pkg_said() { grep . "$TMP/pkg.said" 2>/dev/null | tail -n 1 | scrub_text | cut -c1-160; }   # -> the last line the package manager said to its errors, plain, 160 characters at most; nothing when it said nothing
+# The family's own answer that the system must be upgraded before a package goes in, by the status of a failed install.
+# xbps: 16 (EBUSY, "The 'xbps' package must be updated") and 8 (ENOEXEC, "Transaction aborted due to unresolved
+# shlibs": the package needs libraries newer than the system's). zypper: 4, the one status a dependency it cannot
+# solve ends in; it has no status for a system behind its repository, so an offer on 4 claims none. Every other status
+# is no such answer (a name not found: xbps 2, zypper 104; a failed sync: xbps 1, zypper 106; zypper locked: 7), and
+# apt, dnf and pacman have none: dnf says 1 for everything, and pacman's install is the upgrade
+pkg_behind() {   # pkg_behind STATUS
+    case $PM:$1 in xbps:16|xbps:8|zypper:4) return 0 ;; esac
+    return 1
+}
+pkg_upgrade() {   # pkg_upgrade STATUS -- the family's full upgrade, for a failed install of that status. It is passed no answer and its input is the terminal's, checked here: the one who sees its question answers it. On xbps's 16, xbps itself first, as xbps says
+    [ -t 0 ] || return 1
+    case $PM in
+        xbps) [ "$1" != 16 ] || pkg_run as_root xbps-install -u xbps || return $?
+            pkg_run as_root xbps-install -Su ;;
+        zypper) pkg_run as_root zypper dup ;;
+        *) return 1 ;;
+    esac
 }
 pkg_install_on() {
     # RPM firewall packages apply native service presets. Inspect them with
@@ -78,8 +103,8 @@ pkg_install_on() {
         done ;;
     esac
     # pacman refreshes with the full upgrade and asks before applying it
-    if [ "$PM" = pacman ]; then as_root pacman -Syu --needed "$@" || return $?
-    else pkg_install "$@" || return $?; fi
+    if [ "$PM" = pacman ]; then pkg_run as_root pacman -Syu --needed "$@" || return $?
+    else pkg_run pkg_install "$@" || return $?; fi
     [ -z "$_firewall_new" ] || pkg_firewall_inactive
 }
 
