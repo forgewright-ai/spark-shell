@@ -40,6 +40,7 @@ def main():
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="timer-evidence."))
     out.mkdir(parents=True, exist_ok=True)
     d = desk.Desktop(REPO, {"bar": bar, "dialog": dialog}, out / "desk", screens=((W, H, "normal"),), config=(("WALLPAPER", "none"),))
+    d.env["SPARK_SHELL_NO_CHIME"] = "1"   # the card is measured; no sound leaves a machine the proof runs on
     state = d.home / ".local/state/spark-shell"
     timers, stopwatch = state / "timers", state / "stopwatch"
     cards = d.run / "spark-shell-notifications.state"
