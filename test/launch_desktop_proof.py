@@ -51,6 +51,7 @@ def home_aside(d):
 def case(d, out, name, words, app_id, seconds):
     d.shell("desktop", "home", "apps")
     d.home_seen()
+    d.key(*(["-k", "BackSpace"] * 24))   # home keeps the words of its last visit: the line cleared first
     d.key(words)
     time.sleep(1.5)
     picture(d, out / ("%s-1-typed.png" % name))
