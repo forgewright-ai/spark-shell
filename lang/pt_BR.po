@@ -11232,3 +11232,7 @@ msgstr "não há tela conectada aqui: spark-shell on login o instala"
 
 msgid "no screen is connected here: spark-shell quiet boot on sets it up"
 msgstr "não há tela conectada aqui: spark-shell quiet boot on o instala"
+msgid "notifications restart when the screen is clear: %s notice is showing"
+msgid_plural "notifications restart when the screen is clear: %s notices are showing"
+msgstr[0] "as notificações reiniciam quando a tela ficar livre: %s aviso está na tela"
+msgstr[1] "as notificações reiniciam quando a tela ficar livre: %s avisos estão na tela"
