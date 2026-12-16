@@ -510,22 +510,8 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     let keys = &app.cfg.keys;
     let mut out = vec![];
     let enter = keys.label(HintKey::Enter).to_string();
-    if let Some(t) = &r.tool {
-        out.push(Act::key(&app.step_words(t), &enter, Target::Key(HintKey::Enter)));
-    } else if let Some(sw) = &r.switch {
-        out.push(Act::key(
-            &if sw.on {
-                spark_theme::lang::tr("turn off")
-            } else {
-                spark_theme::lang::tr("turn on")
-            },
-            &enter,
-            Target::Key(HintKey::Enter),
-        ));
-    } else if r.pick.is_some() {
-        out.push(Act::key("choose", &enter, Target::Key(HintKey::Enter))); // as the key bar says it
-    } else if r.children.is_some() {
-        out.push(Act::key("open", &enter, Target::Key(HintKey::Enter)));
+    if let Some(word) = app.enter_word(r) {
+        out.push(Act::key(&word, &enter, Target::Key(HintKey::Enter)));
     }
     if r.page.is_some() {
         out.push(Act::key("view", keys.label(HintKey::View), Target::Key(HintKey::View)));

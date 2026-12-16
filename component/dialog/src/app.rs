@@ -9439,9 +9439,17 @@ impl App {
             // part that holds them
             View::Home if self.pixels => {
                 if self.in_list {
-                    // a sum's answer is copied, the rest opened (#a5-calculator): one word for Enter on one screen
-                    let answer = matches!(self.picks().get(self.sel), Some(Item::Calc(crate::calc::Calc::Answer(_))));
-                    add(&mut v, if answer { "Copy" } else { "Open" }, "Enter");
+                    // one word for Enter on one screen (#a5-calculator, #a5-home-consistency): what it does to the row
+                    // lit, as the panel beside it says; a value row takes the arrows, so it has none
+                    let lit = self.picks().get(self.sel).cloned();
+                    let word = match &lit {
+                        Some(Item::Calc(crate::calc::Calc::Answer(_))) => Some("Copy".to_string()),
+                        Some(it) => self.row_ref(it).map_or(Some("Open".to_string()), |r| self.enter_word(r)),
+                        None => Some("Open".to_string()),
+                    };
+                    if let Some(word) = word {
+                        add(&mut v, &word, "Enter");
+                    }
                 }
                 if !self.list_keys && !self.picks().is_empty() {
                     add(&mut v, "List", "\u{2193}");
@@ -10360,6 +10368,21 @@ impl App {
     fn step_call(&self, k: usize) -> Option<Call> {
         let row = self.steps_row.as_ref()?;
         row.tool.iter().chain(row.more.iter()).nth(k).cloned()
+    }
+
+    /// What Enter does to a row, in the person's language: the panel beside it and home's key row say the same.
+    pub fn enter_word(&self, r: &model::Row) -> Option<String> {
+        if let Some(t) = &r.tool {
+            Some(self.step_words(t))
+        } else if let Some(sw) = &r.switch {
+            Some(spark_theme::lang::tr(if sw.on { "turn off" } else { "turn on" }))
+        } else if r.pick.is_some() {
+            Some(spark_theme::lang::trc("hint", "choose"))
+        } else if r.children.is_some() {
+            Some(spark_theme::lang::trc("hint", "open"))
+        } else {
+            None
+        }
     }
 
     /// A step's words in a list of steps: the provider's own ("move to a folder"), else its verb; the word for a page

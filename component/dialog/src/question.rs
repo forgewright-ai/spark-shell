@@ -58,7 +58,7 @@ fn name_of(call: &Call, rows: &[&Row]) -> Option<String> {
         // a layout's row says its code, and its name beside it
         Some(r) if call.name == "keyboard_remove" => Some(r.columns.first().filter(|c| !c.is_empty()).unwrap_or(&r.text).clone()),
         // a firewall's rule, whose port and interface are what tells it from the next
-        Some(r) if call.name == "firewall_remove_rule" => Some(std::iter::once(&r.text).chain(&r.columns).cloned().collect::<Vec<_>>().join(" ")),
+        Some(r) if matches!(call.name.as_str(), "firewall_remove_rule" | "firewall_rule") => Some(std::iter::once(&r.text).chain(&r.columns).cloned().collect::<Vec<_>>().join(" ")),
         Some(r) => Some(r.text.clone()),
         None => (!opaque(value)).then(|| value.to_string()),
     }
@@ -118,10 +118,19 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         let port = call.arguments.get("port").map(shown).filter(|p| !p.is_empty() && p != "0" && p != "null");
         let port = port.map_or_else(|| tr("all ports"), |p| trf("port %s", &p));
         let through = arg("interface").map_or_else(|| tr("all interfaces"), str::to_string);
+        let rule = [v, d, arg("protocol").unwrap_or("any").to_string()].join(" ");
+        if arg("rule") == Some("new") {
+            return Some(Question {
+                heading: trf("Add the firewall rule %s?", &rule),
+                verb: tr("add"),
+                note: Some(format!("{port}, {through}")),
+            });
+        }
+        // a rule that is there already: the question names it as its row does, and the note says what it becomes
         return Some(Question {
-            heading: trf("Set the firewall rule %s?", &[v, d, arg("protocol").unwrap_or("any").to_string()].join(" ")),
+            heading: trf("Change the firewall rule %s?", &name_of(call, rows)?),
             verb: tr("change"),
-            note: Some(format!("{port}, {through}")),
+            note: Some(trf("it becomes %s", &format!("{rule}, {port}, {through}"))),
         });
     }
     // the addresses: what will be set is the question

@@ -11257,9 +11257,6 @@ msgstr "puerto %s"
 msgid "all interfaces"
 msgstr "todas las interfaces"
 
-msgid "Set the firewall rule %s?"
-msgstr "¿Definir la regla del cortafuegos %s?"
-
 msgid "Use the network's own DNS servers?"
 msgstr "¿Usar los servidores DNS de la red?"
 
@@ -11506,3 +11503,12 @@ msgstr "quitar la fila seleccionada"
 
 msgid "needs spark"
 msgstr "necesita spark"
+
+msgid "Add the firewall rule %s?"
+msgstr "¿Añadir la regla del cortafuegos %s?"
+
+msgid "Change the firewall rule %s?"
+msgstr "¿Cambiar la regla del cortafuegos %s?"
+
+msgid "it becomes %s"
+msgstr "pasa a ser %s"

@@ -3437,3 +3437,39 @@ fn a_switch_among_checked_rows_starts_with_them() {
         assert_eq!([x("speakers"), x("mute"), x("louder")], [x("screen"); 3], "one edge at {w}");
     }
 }
+
+/// On home's search the key row says for Enter what the panel beside the list says: a switch's turn on and turn off, an
+/// action's own word; a value row, which Enter does not change, has no Enter in either.
+#[test]
+fn the_key_row_says_what_enter_does_to_the_found_row() {
+    let call = |name: &str, said: Option<&str>| json!({"name": name, "arguments": {}, "said": said});
+    let switch = |on: bool| json!({"on": on, "turn_on": call("notifications_dnd", None), "turn_off": call("notifications_dnd", None)});
+    for (row, word) in [
+        (json!({"id": "n:a", "sign": "blank", "text": "quokka", "switch": switch(false)}), Some("turn on")),
+        (json!({"id": "n:a", "sign": "blank", "text": "quokka", "switch": switch(true)}), Some("turn off")),
+        (json!({"id": "n:a", "sign": "blank", "text": "quokka", "tool": call("notifications_restore", Some("show again"))}), Some("show again")),
+        (json!({"id": "n:a", "sign": "blank", "text": "quokka", "step": {"values": [{"shown": "1", "sent": "1"}, {"shown": "2", "sent": "2"}], "at": 0,
+            "set": call("notifications_keep", None), "key": "to", "words": ["less", "more"]}}), None),
+    ] {
+        let m = common::at_points(12.0);
+        let mut a = home();
+        let mut p = Provider::new("notifications");
+        p.ready = true;
+        p.rows = spark_dialog::model::rows(&json!({"title": "notifications", "rows": [row]}).to_string()).unwrap();
+        a.providers = vec![p];
+        a.pixels = true;
+        (a.pane_fits, a.wide, a.wide3) = (true, true, true);
+        a.size = size(&a, &m, 1920.0, 1080.0);
+        for c in "quokka".chars() {
+            a.typed(c);
+        }
+        a.in_list = true;
+        assert_eq!(a.picks().get(a.sel), Some(&Item::Row(0, 0)), "the row is found and lit");
+        let hint = a.hint();
+        let said = hint.iter().position(|(t, key)| *key && t == "Enter").map(|i| hint[i - 1].0.trim().to_string());
+        assert_eq!(said.as_deref(), word, "the key row");
+        let s = build(&a, &nord(), &m, 1920.0, 1080.0, &[]);
+        let twice = words(&s).iter().filter(|w| Some(w.0.trim()) == word).count();
+        assert_eq!(twice, if word.is_some() { 2 } else { 0 }, "{word:?} in the panel and in the key row");
+    }
+}

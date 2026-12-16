@@ -100,7 +100,22 @@ fn a_question_says_the_values_it_sets() {
     .unwrap();
     assert_eq!(
         (q.heading.as_str(), q.note.as_deref()),
-        ("Set the firewall rule accept inbound tcp?", Some("port 22, eth0"))
+        ("Add the firewall rule accept inbound tcp?", Some("port 22, eth0"))
+    );
+    assert_eq!(q.verb, "add");
+    // a rule that is there already is changed, and the question names it as its row does
+    let held = rows(json!([{"id": "r", "text": "input accept tcp", "columns": ["port 22", "eth0"],
+        "tool": {"name": "firewall_rule", "arguments": {"target": "t", "rule": "r1"}},
+        "more": [{"name": "firewall_remove_rule", "arguments": {"target": "t", "rule": "r1"}, "said": "remove rule"}]}]));
+    let change = json!({"target": "t", "rule": "r1", "direction": "input", "verdict": "drop", "protocol": "tcp", "port": 443, "interface": ""});
+    let q = of(&call("firewall_rule", change.clone()), &held.iter().collect::<Vec<_>>()).unwrap();
+    assert_eq!(
+        (q.heading.as_str(), q.verb.as_str(), q.note.as_deref()),
+        (
+            "Change the firewall rule input accept tcp port 22 eth0?",
+            "change",
+            Some("it becomes drop inbound tcp, port 443, all interfaces")
+        )
     );
     let q = of(
         &call(
