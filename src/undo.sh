@@ -347,6 +347,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         window:capture) case ${3%% *} in screen|area|window) ;; *) echo "$(tl 'capture takes screen, area or window')"; return 1 ;; esac
             case $3 in *' name='*) _n=$(win_named "${3##* name=}") || { echo "$(tl 'that window is no longer open')"; return 1; }; echo "${3%% *} name=$_n" ;; *) echo "${3%% *}" ;; esac; return 0 ;;
         layout:restore) _n=$(layout_name_of "${3:-}"); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'layout: restore takes the name')"; return 1 ;;
+        window:end|window:force) _n=$(win_named "${3:-}") || { echo "$(tl 'that window is no longer open')"; return 1; }; win_end_gate "$2" "$_n"; return ;;
         window:close|window:focus|apps:close|apps:focus) if _n=$(win_named "${3:-}"); then echo "$_n"; return 0; fi; echo "$(tl 'window: no unique window named %s is open; select it in Workspace' "${3:-?}")"; return 1 ;;
         out:level|mic:level) case $3 in [0-9]|[1-9][0-9]|100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: level takes 0 to 100' "$1")"; return 1 ;; esac ;;
         out:adjust|mic:adjust) case $3 in [0-9]|[1-9][0-9]|100|-[0-9]|-[1-9][0-9]|-100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: adjust takes a whole number of percentage points, -100 to 100' "$1")"; return 1 ;; esac ;;

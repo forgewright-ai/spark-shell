@@ -7,6 +7,38 @@
   file name; F7 makes a new note named by the date and time, and
   categories, tags and colors are gone.
 
+## v0.221.4
+
+
+
+## v0.221.3
+
+- `spark-shell on --yes` sets up what the install screen starts with.
+  On a new machine with a screen connected that is the desktop, voice
+  input, the login screen, which takes the console login on tty1, and
+  quiet boot, which changes the boot settings. A machine set up
+  before keeps what its config holds. With no screen connected, as on
+  a server over ssh, none of the three is set up, and each says the
+  command that does.
+- `spark-shell on terminal --yes` does what `on --yes` did: the
+  terminal, and no part the config does not already hold. Scripts
+  that want the old behavior use it. `spark-shell update` keeps the
+  parts you have.
+
+## v0.221.2
+
+- System, running: the terminal's row no longer offers end, which
+  closed every terminal window at once; end by its name says to close
+  the window instead.
+- System's end now ends a program with everything it started. If
+  something of it still runs after five seconds, its row offers force,
+  which asks again before it ends what is left. The receipt says how
+  many processes ended.
+- A window that does not close can be ended from the window list:
+  after a close that left it, its row offers to end the program, then
+  to force it. A second Super+q on a window that did not close opens
+  home at the windows. No key ends a program by itself.
+
 ## v0.221.1
 
 - Three warnings show over a full-screen window: the battery's

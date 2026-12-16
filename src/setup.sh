@@ -8,8 +8,10 @@
 noun_ok() {   # noun_ok on|off [WORD...]
     [ $# -gt 1 ] || return 0
     [ "$*" != "$1 desktop" ] && [ "$*" != "$1 login" ] || return 0
+    [ "$*" != "on terminal" ] || return 0
     _v=$1; shift; _w=$*
     case $_w in *[!\ ]*) ;; *) _w="an empty word" ;; esac
+    [ "$_v" != on ] || { echo "$(tl 'spark-shell on: %s is not known here (only desktop, login and terminal are)' "$_w")"; exit 1; }
     echo "$(tl 'spark-shell %s: %s is not known here (only desktop and login are)' "$_v" "$_w")"; exit 1
 }
 # on, on desktop and quiet boot on say what they change and ask first;
@@ -139,12 +141,14 @@ boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes
     echo "$(tl 'spark-shell quiet boot off puts it back.')"
     ask_continue
 }
-cmd_on() {   # cmd_on [desktop|login]
+cmd_on() {   # cmd_on [desktop|login|terminal]
     on_warning "$@"
     noun_ok on "$@"
+    _ont=''; [ "${1:-}" != terminal ] || { _ont=1; shift; }   # the terminal, and only the parts the config already holds
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
+    [ $# -gt 0 ] || [ -n "$_ont" ] || [ -n "$PLAN_SHOWN" ] || plan_unseen   # a plain on with no screen: the screen's marks
     plan_take
     on_config "$@"
     sudo_upfront

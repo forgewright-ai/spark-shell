@@ -9473,6 +9473,67 @@ impl App {
         Some((format!("spark-shell://files/preview/{}", crate::search::b64(&home)), p))
     }
 
+    /// Where the dialog is and what is lit, for a test (crate::test_state): never a row's words, a path, the draft or
+    /// a reply.
+    pub fn test_state(&self) -> crate::test_state::State {
+        use crate::test_state::word;
+        let label = |p: usize| self.providers.get(p).map_or("other".to_string(), |pr| word(&pr.label));
+        let view = match &self.view {
+            View::Home => "home".to_string(),
+            View::Apps => "apps".to_string(),
+            View::Help => "help".to_string(),
+            View::Readme => "readme".to_string(),
+            View::Conversation => "chat".to_string(),
+            View::About => "about".to_string(),
+            View::Models => "models".to_string(),
+            View::Talk => "talk".to_string(),
+            View::Connections => "connections".to_string(),
+            View::Preview => "preview".to_string(),
+            View::Steps(_) => "steps".to_string(),
+            View::Dest(d) => format!("dest:{}", DESTS.get(*d).map_or("other".to_string(), |d| word(d.name))),
+            View::Section(p) => format!("section:{}", label(*p)),
+            // system's pages are its own fixed words; any other folder's uri may hold a person's names
+            View::Folder(p, uri) => match uri.strip_prefix("spark-shell://system/rows/") {
+                Some(page) if label(*p) == "system" => format!("folder:system:{}", word(page)),
+                _ => format!("folder:{}", label(*p)),
+            },
+            View::Found(kind, _) => format!("found:{}", word(&format!("{:?}", kind).to_lowercase())),
+        };
+        // the providers this page shows: a place's own sections, never every provider the dialog started (the force
+        // quit proof: one slow or broken section elsewhere held every place loading)
+        let mine = match &self.view {
+            View::Section(p) | View::Folder(p, _) => vec![*p],
+            View::Dest(d) => self.dest_sections(*d),
+            View::Found(..) => (0..self.providers.len()).collect(),
+            _ => vec![],
+        };
+        let folder_here = match &self.view {
+            View::Folder(p, uri) => self.folder.as_ref().is_some_and(|(fp, fu, _)| fp == p && fu == uri),
+            _ => true,
+        };
+        let ready = folder_here
+            && self.wait.is_none()
+            && mine
+                .iter()
+                .filter_map(|p| self.providers.get(*p))
+                // done: lost, or no read in flight and one answered (rows, or an error that left it as it was)
+                .all(|pr| pr.dead.is_some() || (!pr.reading && (pr.ready || pr.read_id.is_some())));
+        let rows = self.picks().len();
+        crate::test_state::State {
+            view,
+            depth: self.came_from.len(),
+            rows,
+            lit: (self.in_list && self.sel < rows).then_some(self.sel),
+            ready,
+            mode: match self.mode {
+                Mode::Normal => "normal",
+                Mode::Listening => "listening",
+                _ => "question",
+            },
+            list: self.in_list,
+        }
+    }
+
     /// The lit row and its provider, where the lit pick is a row.
     pub(crate) fn lit_row(&self) -> Option<(usize, model::Row)> {
         let it = self.picks().get(self.sel).cloned()?;

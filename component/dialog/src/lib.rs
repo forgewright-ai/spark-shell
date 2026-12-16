@@ -58,6 +58,7 @@ pub mod session;
 pub mod sha256;
 pub mod sixel;
 pub mod terminal;
+pub mod test_state;
 pub mod thumbs;
 pub mod ui;
 #[cfg(target_os = "linux")]
