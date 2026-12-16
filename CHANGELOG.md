@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.222.4
+
+- In home, a row that opens a page ends in the theme's arrow, so you
+  can tell it from a row that selects.
+- F9 lists a row's own action too, where it said "no actions here".
+
 ## v0.222.3
 
 
@@ -12,9 +18,6 @@
   still opens them.
 - An app opened with Enter from home takes the screen: home stepped
   aside only when the focus left it before the app said it was open.
-- In home, a row that opens a page ends in the theme's arrow, so you
-  can tell it from a row that selects.
-- F9 lists a row's own action too, where it said "no actions here".
 
 ## v0.222.1
 
