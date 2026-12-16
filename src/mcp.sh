@@ -515,7 +515,7 @@ provide_notes_step() {   # provide_notes_step ID TOOL ARGS -- rename, trash or r
     case $2 in
         notes_rename)
             _nst=$(printf '%s' "$3" | jq -r .to)
-            _nso=$(awk 'NF { sub(/^#+[ \t]*/, ""); print; exit }' "$_nsf"); [ -n "$_nso" ] || _nso=${_nsn%.md}   # for the undo
+            _nso=$(note_name "$_nsf")   # for the undo: the title as note_name reads it, a "#word" line kept whole
             _nsw=$(note_name "$_nsf")
             if note_retitle "$_nsf" "$_nst" "$(printf '%s' "$3" | jq -r ' .expected // ""')"; then files_result "$1" "$_nsw renamed to $(note_name "$_nsf")" notes_rename "$(jq -cn --arg n "$_nsn" --arg t "$_nso" --arg expected "$_nst" '{name: $n, to: $t, expected:$expected}')"
             else provide_refuse "$1" "notes: could not rename $_nsw"; fi ;;
