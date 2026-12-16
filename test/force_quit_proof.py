@@ -114,6 +114,27 @@ def main():
                     raise Broken("F9 opened no steps of %s in 20 s" % what)
         seen("the steps of " + what)
 
+    def steps_once(rows, words, what, seconds=60):
+        """The steps page of the row found by WORDS once it holds ROWS steps: opened, and while it holds fewer, back to
+        the list and opened again, for up to SECONDS. A step that comes with time (force, after an end's five seconds)
+        is waited for, never slept for; one that never comes is a fault of the page, and said so (orange's card)"""
+        t0 = time.monotonic()
+        while True:
+            steps(what)
+            if int(state().get("rows", 0)) >= rows:
+                d.said.append("%s: %d steps after %.1f s" % (what, rows, time.monotonic() - t0))
+                return
+            if time.monotonic() - t0 > seconds:
+                shot("too-few-steps-for-" + what.replace(" ", "-").replace(",", ""))
+                raise Broken("%s holds %s steps after %d s, not %d" % (what, state().get("rows"), seconds, rows))
+            focused()
+            d.key("-k", "Escape")   # one: the steps page back to the list
+            until(lambda s: s.get("view") != "steps" and ready(s), "back to the list from the steps of " + what)
+            time.sleep(1)
+            if state().get("rows") != "1":   # never F9 on another program's row: the words find the one
+                d.key(words)
+            until(lambda s: ready(s) and s.get("rows") == "1" and s.get("lit") == "0", "the one row found by " + words)
+
     def ask(what):
         """Enter on the lit step: its question page"""
         focused()
@@ -228,12 +249,11 @@ def main():
         ask("System's end")
         shot("system-end-question")
         verb("System's end")
-        time.sleep(8)   # its five seconds, and the page read again
-        shot("still-running-after-end")
+        shot("after-end")
+        find("spark-test-stubborn", clear=False, typed=True)   # the page read again, its line as it was
+        steps_once(2, "spark-test-stubborn", "the program, after the end")   # end, and force once the five seconds are over
         if hard.poll() is not None:
             raise Broken("the program that ignores TERM ended at end")
-        find("spark-test-stubborn", clear=False, typed=True)   # the page read again, its line as it was
-        steps("the program, after the end")
         shot("force-offered")
         press("Down", "to force, after end")
         ask("force")

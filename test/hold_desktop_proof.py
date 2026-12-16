@@ -94,7 +94,12 @@ def main():
         except (OSError, ValueError):
             pass
         log = d.run / "spark-shell-hold.log"
-        tail = log.read_text().splitlines()[-6:] if log.exists() else []
+        tail = []
+        for line in log.read_text().splitlines() if log.exists() else []:
+            # a Python warning and the source line it echoes under itself say nothing of the hold
+            if not ("Warning: " in line or line.startswith("  ")):
+                tail.append(line)
+        tail = tail[-6:]
         return "%s; the 1 s timer: %s; the hold's log: %s" % (what, ", ".join(lines) or "nothing", " / ".join(tail) or "none")
 
     def fired_at():
