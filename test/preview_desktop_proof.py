@@ -46,6 +46,24 @@ def square_png(path, side):
                            + chunk(b"IDAT", zlib.compress(row * side)) + chunk(b"IEND", b""))
 
 
+def shapes():
+    """The functions alone, before any desktop. No suite row of CI has rsvg-convert, so they are held here (red on #299)."""
+    with tempfile.TemporaryDirectory(prefix="preview-shapes.") as scratch:
+        env = dict(os.environ, HOME=scratch, SPARK_SHELL_NO_THUMB="1",
+                   XDG_STATE_HOME=scratch + "/state", XDG_CONFIG_HOME=scratch + "/config", XDG_CACHE_HOME=scratch + "/cache")
+
+        def run(body):
+            got = subprocess.run(["sh", "-c", 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$2; art=$1/gallery/core/atlas-awakening/atlas-awakening\n' + body,
+                                  "sh", str(REPO), scratch], env=env, capture_output=True, text=True, timeout=120)
+            return got.stdout.split("\n")[:-1], got.stderr[-300:]
+        said, why = run('for f in landscape-1 portrait; do pic_png "$art-$f.jpg" "$2/$f.png" 960 && png_size "$2/$f.png"; done')
+        ok(said == ["960 540", "540 960"], "a picture drawn small without the thumbnailer: 3840x2160 gives 960x540, a tall one 540x960, no square", (said, why))
+        said, why = run('THUMB_DIR=$2/thumbs; mkdir -p "$THUMB_DIR"\n'
+                        'for f in old after; do pic_drawn "$art-landscape-1.jpg" 960x960 meet "$THUMB_DIR/$f-960.png" && png_size "$THUMB_DIR/$f-960.png"\n'
+                        'wall_thumbs >/dev/null 2>&1 || :; [ -e "$THUMB_DIR/$f-960.png" ] && echo kept || echo gone; done')
+        ok(said == ["960 960", "gone", "960 960", "kept"], "the 960 squares of before are drawn again once; a square picture drawn after is kept", (said, why))
+
+
 def main():
     desk.fenced()
     dialog = os.environ.get("SPARK_SHELL_DIALOG", "")
@@ -53,8 +71,10 @@ def main():
         print("preview proof: SPARK_SHELL_DIALOG names no dialog build", flush=True)
         return 2
     if subprocess.run(["sh", "-c", "command -v rsvg-convert"], capture_output=True).returncode:
-        print("preview proof: no rsvg-convert here; skipped", flush=True)
-        return 0
+        ci = os.environ.get("SPARK_SHELL_FENCE") == "ci"   # every desktop row has it: without it CI would prove nothing and say so to no one
+        print("preview proof: no rsvg-convert here; %s" % ("failed" if ci else "skipped"), flush=True)
+        return 1 if ci else 0
+    shapes()
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="preview-evidence."))
     out.mkdir(parents=True, exist_ok=True)
     d = desk.Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1280, 720, "normal"),), config=(("THEME", "nord"),))
