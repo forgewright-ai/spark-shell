@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.221.2
 
 - System, running: the terminal's row no longer offers end, which
   closed every terminal window at once; end by its name says to close
