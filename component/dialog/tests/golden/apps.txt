@@ -19,8 +19,8 @@
   utilities                                                 
     micro                 text editor                       
                                                             
-    hidden apps                                        2 ›  
-    edit categories                                      ›  
+    hidden apps                                        2 ▸  
+    edit categories                                      ▸  
     refresh apps                                            
                                                             
                                                             

@@ -138,6 +138,24 @@ pub enum Action {
     Undo(Box<Preferences>),
 }
 
+impl Action {
+    /// Whether it goes to a page of its own: an app's details, a list to choose from. A name asked for is no page.
+    pub fn opens_page(&self) -> bool {
+        matches!(
+            self,
+            Action::Details(_)
+                | Action::Technical(_)
+                | Action::Hidden
+                | Action::Categories
+                | Action::Category(_)
+                | Action::Mappings
+                | Action::Mapping(_)
+                | Action::ChooseCategory(_)
+                | Action::ChooseLaunch(_)
+        )
+    }
+}
+
 /// One line of a page, in the row shapes the dialog has (crate::page::Line): a group's heading, the page's
 /// subject, a note, a fact (a label and a value, no action), or a row with a sign, a label, a value and an
 /// arrow. A switch is a row whose sign is a dot or a ring and whose value is on or off, drawn at the value

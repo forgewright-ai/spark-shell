@@ -6,8 +6,8 @@
     btop                                                    
                                                             
     put in front                                            
-    move to workspace                                  2 ›  
-    placement                                   floating ›  
+    move to workspace                                  2 ▸  
+    placement                                   floating ▸  
     capture this window                                     
     close                                                   
                                                             

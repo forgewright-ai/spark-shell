@@ -10,7 +10,7 @@
                                                             
     capture the screen   Print                              
     capture an area      Shift+Print                        
-    arrange windows                         side by side ›  
+    arrange windows                         side by side ▸  
     save this workspace                                     
                                                             
                                                             
