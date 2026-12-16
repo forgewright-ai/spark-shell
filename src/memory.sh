@@ -122,13 +122,14 @@ memory_tell() {   # memory_tell COUNT NAME -- the notification, sent from inside
     wm_exec_at "$(wm_socket_of "$_mtp")" "$REPO/spark-shell desktop memory notice $1 $(sh_q "$2")" >/dev/null 2>&1 || :
 }
 memory_notice() {   # memory_notice COUNT NAME | gone -- COUNT programs were stopped, NAME the first; 0: nothing of yours is left to stop; gone: the guard itself could not be kept running. It stays until dismissed, and a click on it opens System
+    _mnk=--critical
     case $1 in
         gone) _mns=$(tl 'The memory guard stopped'); _mnb=$(tl 'It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more.') ;;
-        0) _mns=$(tl 'Memory is running out'); _mnb=$(tl 'Nothing of yours is left to stop.') ;;
+        0) _mns=$(tl 'Memory is running out'); _mnb=$(tl 'Nothing of yours is left to stop.'); _mnk=--s1 ;;   # S1: over a full-screen window
         1) _mns=$(tl 'Memory ran out'); _mnb=$(tl 'Stopped %s to keep the desktop running.' "$2") ;;
         *) _mns=$(tl 'Memory ran out'); _mnb=$(tl 'Stopped %s and %s more to keep the desktop running.' "$2" "$(($1 - 1))") ;;
     esac
-    notify_send --critical x-spark-shell.memory "$_mns" "$_mnb" system "$(tl 'open System')"
+    notify_send "$_mnk" x-spark-shell.memory "$_mns" "$_mnb" system "$(tl 'open System')"
 }
 memory_cmd_desktop() {   # spark-shell desktop memory start | notice COUNT NAME -- the session's own: what sway runs for the guard
     case ${1:-} in

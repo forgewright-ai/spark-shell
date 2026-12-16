@@ -105,7 +105,7 @@ cmd_notes() {   # spark-shell notes [new | NAME | open NAME | add WORDS | find W
     case ${1:-} in
         '') notes_list > "$TMP/notes.l"
             [ -s "$TMP/notes.l" ] || { echo "no notes yet in ~/notes (spark-shell notes new writes one)"; return 0; }
-            while IFS="$TAB" read -r _e _nm _f; do printf '  %-14s %s\n' "$(note_when "$_e")" "$_nm"; done < "$TMP/notes.l" ;;
+            while IFS="$TAB" read -r _e _nm _f _c; do printf '  %-14s %s\n' "$(note_when "$_e")" "$_nm"; done < "$TMP/notes.l" ;;
         new) [ $# -eq 1 ] || refuse_in notes "new takes no words (spark-shell notes add WORDS writes them)"
             if [ -t 0 ] && [ -t 1 ]; then editor_pick >/dev/null || refuse_in notes "$(editor_none_said)"; fi   # no editor: no empty file
             mkdir_private "$NOTES_DIR"; _f=$NOTES_DIR/$(date +%Y-%m-%d-%H%M%S).md; [ -e "$_f" ] || (umask 077 && printf '# \n' > "$_f")
