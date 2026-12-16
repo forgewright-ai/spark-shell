@@ -2494,7 +2494,7 @@ impl App {
         // a theme is shown by its title (Mars Conquest) and still found by the name a command takes (mars-conquest),
         // which its row's id ends with
         let name = row.id.strip_prefix("theme:").and_then(|id| id.rsplit(':').next()).unwrap_or("");
-        let hay = format!("{} {} {} {}", self.providers[prov].label, row.text, row.line.as_deref().unwrap_or(""), name).to_lowercase();
+        let hay = format!("{} {} {} {} {}", self.providers[prov].label, row.text, row.also, row.line.as_deref().unwrap_or(""), name).to_lowercase();
         words.to_lowercase().split_whitespace().all(|w| hay.contains(w))
     }
 
@@ -3716,11 +3716,11 @@ impl App {
                 if !self.home_finds(p, r) {
                     continue;
                 }
-                let sc = search::score(&words, &r.text).or_else(|| {
+                let sc = r.score(&words).or_else(|| {
                     // every word in the row's words or the section's name, and one at least in the row's
                     let own: Vec<String> = words.iter().filter(|w| !names(w)).cloned().collect();
                     (own.len() < words.len())
-                        .then(|| if own.is_empty() { Some(search::NEAR) } else { search::score(&own, &r.text) })
+                        .then(|| if own.is_empty() { Some(search::NEAR) } else { r.score(&own) })
                         .flatten()
                 });
                 if let Some(sc) = sc {
@@ -3735,7 +3735,7 @@ impl App {
                     continue;
                 }
                 // the provider found it: by its name (a file), or by what it says (a note, whose name may hold none of the words)
-                let sc = search::score(&words, &r.text).unwrap_or(search::NEAR);
+                let sc = r.score(&words).unwrap_or(search::NEAR);
                 add(Found::of(&self.providers[*p].label), sc, &r.text, Item::Hit(i), &mut all);
             }
         }
@@ -3829,7 +3829,7 @@ impl App {
                 let calls = r.calls();
                 let human_only = !calls.is_empty() && !calls.iter().any(|call| prov.tools.iter().any(|tool| tool.name == call.name && !tool.person));
                 if !human_only && self.home_finds(p, r) {
-                    let text = r.line.clone().unwrap_or_else(|| format!("{}: {}", section, r.text));
+                    let text = r.line.clone().unwrap_or_else(|| format!("{}: {}", section, if r.also.is_empty() { &r.text } else { &r.also }));
                     out.push((Item::Row(p, i), text));
                 }
             }
@@ -4184,7 +4184,9 @@ impl App {
             .and_then(|id| id.rsplit(':').next())
             .map(str::to_lowercase)
             .unwrap_or_default();
-        score(&name).max(if other.is_empty() { 0 } else { score(&other) })
+        // a switch is named by its verb too
+        let also = self.row_ref(it).map(|r| r.also.to_lowercase()).unwrap_or_default();
+        [other, also].iter().filter(|n| !n.is_empty()).map(|n| score(n)).fold(score(&name), u8::max)
     }
 
     /// The pick lit as words are typed: the one they name best; the request when they name none (#28),
@@ -6530,6 +6532,7 @@ impl App {
                 id: format!("{id}:value:{}", v.sent),
                 sign: if k == st.at { "dot" } else { "ring" }.to_string(), // as sound marks its outputs
                 text: v.shown.clone(),
+                also: String::new(),
                 tool: if k == st.at { None } else { st.call_at(k) },
                 more: vec![],
                 columns: vec![],

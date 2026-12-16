@@ -27,6 +27,9 @@ pub struct Row {
     pub id: String,
     pub sign: String,
     pub text: String,
+    /// The words a search finds the row by beside its own: a switch's verb as the panel says it (turn on do not disturb),
+    /// which names what Enter does now and never the state it is in.
+    pub also: String,
     pub tool: Option<Call>,
     /// Work that goes on apart from the page (#a4-archive-jobs, an archive job): its state asked for about once a
     /// second while the row shows, and the page read again when it answers. A provider answers and never pushes.
@@ -91,6 +94,11 @@ pub struct Row {
 }
 
 impl Row {
+    /// How well typed words name the row: by its own words, else by its verb.
+    pub fn score(&self, words: &[String]) -> Option<u32> {
+        crate::search::score(words, &self.text).or_else(|| crate::search::score(words, &self.also))
+    }
+
     /// Every call the row offers: its tool, its other steps, each value it can be set to, both ways of a switch.
     pub fn calls(&self) -> Vec<Call> {
         let mut v: Vec<Call> = self.tool.iter().chain(self.more.iter()).cloned().collect();
@@ -624,6 +632,7 @@ pub fn rows(text: &str) -> Option<Rows> {
             id: s(r, "id"),
             sign: s(r, "sign"),
             text: s(r, "text"),
+            also: s(r, "also"),
             tool: r
                 .get("tool")
                 .and_then(call)
