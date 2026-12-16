@@ -4799,10 +4799,16 @@ impl App {
             && self.pending.is_none()
     }
 
-    /// Delete removes the lit object while the list holds the keys; on the prompt it edits the words. False where it is
-    /// the prompt's.
+    /// Whether Delete is the list's: a row lit, and the keys handed to the list or no word on the prompt to edit (a page
+    /// just opened, its first row lit).
+    fn delete_is_the_lists(&self) -> bool {
+        let free = self.mode == Mode::Normal && self.chip_focus.is_none() && self.pending.is_none();
+        self.in_list && free && (self.list_keys || self.input.is_empty())
+    }
+
+    /// Delete removes the lit object where it is the list's; on the prompt it edits the words. False there.
     fn delete_removes(&mut self) -> bool {
-        if !self.list_holds_keys() {
+        if !self.delete_is_the_lists() {
             return false;
         }
         if self.files_pane_view().is_some() {
@@ -4830,7 +4836,7 @@ impl App {
     /// down no list.
     pub fn takes(&self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
         let held = key.kind == ratatui::crossterm::event::KeyEventKind::Repeat && self.cfg.keys.action(*key) == Some(HintKey::Delete);
-        self.cfg.keys.takes(key) && !(held && self.list_holds_keys())
+        self.cfg.keys.takes(key) && !(held && self.delete_is_the_lists())
     }
 
     /// The prompt's own use of a key: the letter typed, Delete and Backspace at the cursor.

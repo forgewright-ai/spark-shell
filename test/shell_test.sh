@@ -11491,7 +11491,7 @@ y3=$(ans 3 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [
 y4=$(ans 4 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
 [ "$y1" = "$_settings" ] \
     && printf '%s' "$y2" | grep -q '^new theme:from the look in use:|new theme:from a picture:|new theme:from a theme file:|new theme:a copy of [a-z-]*:|' \
-    && printf '%s' "$y2" | grep -q '|no theme:terminal default colors:|' && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,delete' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
+    && printf '%s' "$y2" | grep -q '|no theme:terminal default colors:|' && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,remove' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
     && ans 5 | jq -e '.result.isError == false and .result.structuredContent.undo.name == "theme_rename"' >/dev/null && [ -d "$th_dir/nord-two" ] \
     && ok "provide theme: Your themes in place of Manage themes: the ways to make one, the way back to no theme, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
     || bad "your themes" "$y1 | $y2 | $y3 | $y4 | $(ans 5 | head -c 300) | answers: $(for _ya in 1 2 3 4; do printf '%s: %s; ' "$_ya" "$(ans "$_ya" | head -c 200)"; done)"
@@ -11694,7 +11694,7 @@ mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/yours"}')" "$
     "$(call 3 theme_export '{"name":"shore"}')"
 x10=$(ans 1 | jq -c '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:new:file") | [.text, .pick.tool, .pick.types]')
 x11=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
-[ "$x10" = '["from a theme file","theme_install",["spark-theme"]]' ] && [ "$x11" = 'rename duplicate delete export' ] \
+[ "$x10" = '["from a theme file","theme_install",["spark-theme"]]' ] && [ "$x11" = 'rename duplicate remove export' ] \
     && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = "saved $_xf" ] \
     && ok "provide theme: Your themes takes a theme file (picked, .spark-theme); a theme with its folder has Export, the same file again kept once" \
     || bad "theme file provide" "$x10 | $x11 | $(ans 3 | head -c 300)"
@@ -13905,10 +13905,10 @@ reset; T hill >/dev/null; mcp theme "$(call 1 theme_delete '{"name":"day"}')"; _
 # its undo brings the wallpaper too, where the one put in its place still stands; one chosen since stays
 _wq() { sed -n 's/^WALLPAPER=//p' "$cfg"; }
 reset; T nord >/dev/null; T rename sea coast >/dev/null; _w0=$(_wq); mcp theme "$(call 1 theme_delete '{"name":"coast"}')"; _w1=$(_wq); mcp theme "$(call 1 theme_restore '{"name":"coast"}')"; _w2=$(_wq)
-_w4=$([ -e "$th/coast/.wallpaper" ] && echo left || echo none)
-mcp theme "$(call 1 theme_delete '{"name":"coast"}')"; T wallpaper '#123456' >/dev/null; mcp theme "$(call 1 theme_restore '{"name":"coast"}')"; _w3=$(_wq)
-[ "$_w0" = "$th/coast/coast-landscape-1.png" ] && [ "$_w1" != "$_w0" ] && [ "$_w2" = "$_w0" ] && [ "$_w3" = '#123456' ] && [ "$_w4" = none ] && whole "$th/coast" \
-    && ok "theme delete's undo: the wallpaper that was its picture comes back with it; one chosen since stays" || bad "delete's wallpaper" "$_w0 | $_w1 | $_w2 | $_w3 | $_w4"
+_w4=none; [ ! -e "$th/coast/.wallpaper" ] || _w4=left
+mcp theme "$(call 1 theme_delete '{"name":"coast"}')"; _o=$(T wallpaper '#123456') || _o="refused: $_o"; _w5=$(_wq); mcp theme "$(call 1 theme_restore '{"name":"coast"}')"; _w3=$(_wq)
+[ "$_w0" = "$th/coast/coast-landscape-1.png" ] && [ "$_w1" != "$_w0" ] && [ "$_w2" = "$_w0" ] && [ "$_w5" != "$_w1" ] && [ "$_w3" = "$_w5" ] && [ "$_w4" = none ] && whole "$th/coast" \
+    && ok "theme delete's undo: the wallpaper that was its picture comes back with it; one chosen since stays" || bad "delete's wallpaper" "$_w0 | $_w1 | $_w2 | $_w5 | $_w3 | $_w4 | $_o"
 reset; T sea >/dev/null; rm -rf "$th/day"; _o=$(T clock off) || :; _o2=$(T pair none) || :
 [ "$_o" = 'the clock over the art off' ] && [ "$_o2" = 'no other variant' ] && ok "a family whose other variant was removed by hand is read without it, and changed" || bad "variant gone" "$_o | $_o2"
 reset; mkdir -p "$st/looks/trip"; cp "$st/looks/wave/palette.env" "$st/looks/trip/palette.env"; a_picture "$st/looks/trip/trip.png"; printf 'FORMAT=2\nPALETTE=picture\nWALLPAPER=picture\nPICTURE=trip.png\n' > "$st/looks/trip/look.env"

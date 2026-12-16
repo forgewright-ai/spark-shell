@@ -174,6 +174,17 @@ fn delete_edits_the_words_while_the_prompt_has_the_keys() {
 }
 
 #[test]
+fn delete_on_a_page_just_opened_removes_the_row_it_lit() {
+    let (mut app, rx, calls) = section("clipboard", "clipboard_remove", false, Some("clipboard_restore"));
+    app.pixels = true;
+    app.in_list = true; // the first row lit, the keys not handed over yet, no word typed
+    app.list_keys = false;
+    app.sel = app.picks().iter().position(|it| matches!(it, Item::Row(0, 0))).unwrap();
+    press(&mut app, &rx, HintKey::Delete, &calls);
+    assert_eq!(names(&calls), ["clipboard_remove one"]);
+}
+
+#[test]
 fn a_held_key_removes_once_and_still_repeats_in_the_words() {
     let (mut app, _rx, _calls) = section("layout", "layout_delete", false, Some("layout_restore"));
     let held = |code| KeyEvent::new_with_kind(code, KeyModifiers::NONE, KeyEventKind::Repeat);
