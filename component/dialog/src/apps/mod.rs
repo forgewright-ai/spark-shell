@@ -493,7 +493,7 @@ impl State {
             Action::Delete(name) => {
                 let mut prefs = self.prefs.clone();
                 prefs.delete(&name)?;
-                self.change(prefs, format!("{} deleted", name.to_lowercase()), &mut out)?;
+                self.change(prefs, spark_theme::lang::tr("removed %s").replace("%s", &name.to_lowercase()), &mut out)?;
                 if matches!(&self.page, Page::Category(c) if *c == name) {
                     out.navigation = self.back();
                 }

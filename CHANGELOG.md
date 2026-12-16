@@ -2,13 +2,28 @@
 
 ## vnext
 
-- In home, a row that opens a page ends in the theme's arrow, so you
-  can tell it from a row that selects.
-- F9 lists a row's own action too, where it said "no actions here".
 - Every row and button in home is at least 44 pixels tall, so a finger
   can hit it; found results and questions use the same rows as the
   other pages.
 - A file found by a search lists "view" once in its actions.
+
+## v0.222.5
+
+- F8 and Delete remove the selected item on every page that can:
+  layouts, reminders, themes, network drives, apps categories, Wi-Fi
+  networks, Bluetooth devices, printers and the rest, as in files.
+  Delete still edits the words while you type.
+- What can be undone is removed at once, and Ctrl+Z brings back each
+  one in turn. What cannot be undone asks first. A saved theme and a
+  network drive no longer do both.
+- A theme that comes back brings its wallpaper. A recent layout you
+  forget can come back too.
+
+## v0.222.4
+
+- In home, a row that opens a page ends in the theme's arrow, so you
+  can tell it from a row that selects.
+- F9 lists a row's own action too, where it said "no actions here".
 
 ## v0.222.3
 

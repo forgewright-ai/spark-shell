@@ -257,7 +257,7 @@ appearance_yours() {   # the look in use where it is not saved (save it, or put 
                   + [$mine[] | del(._kind, ._room, ._label) | .group = "yours"
                      | .more = [{name: "theme_rename", arguments: {name: .text}, ask: ["to"], said: "rename"},
                                 {name: "theme_duplicate", arguments: {name: .text}, ask: ["to"], said: "duplicate"},
-                                {name: "theme_delete", arguments: {name: .text}, said: "delete"}]])}'
+                                {name: "theme_delete", arguments: {name: .text}, said: "remove"}]])}'
 }
 # A theme's page says what is shown and nothing else: the dialog draws every row it is given. Apply, its terminal
 # palette, its wallpaper per screen and its other variant; what it includes, one line each and only where the theme sets it (a
@@ -315,7 +315,7 @@ appearance_detail() {
             + (if $mine then
                  [{id: "theme:manage:rename", group: "manage", text: "rename", tool: {name: "theme_rename", arguments: {name: $name}, ask: ["to"]}},
                   {id: "theme:manage:duplicate", group: "manage", text: "duplicate", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}},
-                  {id: "theme:manage:delete", group: "manage", text: "delete", tool: {name: "theme_delete", arguments: {name: $name}}}]
+                  {id: "theme:manage:delete", group: "manage", text: "remove", tool: {name: "theme_delete", arguments: {name: $name}}}]
                else [{id: "theme:manage:duplicate", group: "manage", text: "duplicate as yours", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}}] end)
             + (if $folder then [{id: "theme:manage:export", group: "manage", text: "export", columns: ["a theme file in Downloads"], tool: {name: "theme_export", arguments: {name: $name}}}] else [] end))}'
 }

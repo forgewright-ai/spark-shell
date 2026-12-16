@@ -100,6 +100,7 @@ pub fn keys() -> Vec<Key> {
         k("general", "view the selected row", &[HintKey::View]),
         k("general", "show actions", &[HintKey::Actions]),
         k("general", "rename the selected row", &[HintKey::Rename]),
+        k("general", "remove the selected row", &[HintKey::Trash, HintKey::Delete]),
         k("general", "scroll by page", &[HintKey::PageUp, HintKey::PageDown]),
         k("general", "quit", &[HintKey::Quit]),
         k("general", "help for the page you are on", &[HintKey::Help]),
