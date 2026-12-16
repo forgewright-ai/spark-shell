@@ -8,8 +8,8 @@
 #   spark-shell off login             the console login on tty1 again
 #   spark-shell off                   undo it all (packages stay installed)
 #   spark-shell on --dry-run          show what on would change, change nothing
-#   spark-shell on --yes              do not ask first: the parts the screen starts with
-#   spark-shell on terminal [--yes]   the terminal, and the parts your config already holds
+#   spark-shell on --yes              do not ask first: the screen's parts
+#   spark-shell on terminal           the terminal, no new part (asks first)
 #   spark-shell status                show what is set up
 #   spark-shell check                 test the setup (exit 0 when all is ok)
 #   spark-shell firewall [status]     inspect the native managed firewall
