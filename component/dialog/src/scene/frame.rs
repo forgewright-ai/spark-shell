@@ -182,6 +182,20 @@ pub(super) fn draw(app: &App, pen: &mut Pen, f: &Frame, mut look: Look, key: &st
     acts(app, pen, f, look.acts, key);
 }
 
+/// Whether an action goes to a page, so its row ends in the chevron as a list's does: Enter where the row's own does
+/// (a folder's open too, though its row in the list is an object), the view, a step with a list of its own.
+fn goes(app: &App, target: &Target) -> bool {
+    let shown = || app.shown_pick().and_then(|n| app.picks().get(n).cloned());
+    match target {
+        Target::Key(HintKey::Enter) => shown().is_some_and(|it| app.enter_opens(&it)),
+        Target::Key(HintKey::View) => true,
+        Target::Act(k) => shown()
+            .and_then(|it| app.row_ref(&it).and_then(|r| r.tool.iter().chain(r.more.iter()).nth(*k).cloned()))
+            .is_some_and(|c| App::step_opens(&c)),
+        _ => false,
+    }
+}
+
 /// The actions in their column, from its top: each one's words and key, what it is set to, the one in use checked;
 /// a click on one does it.
 pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &str) {
@@ -222,7 +236,7 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
                         muted: target.is_none(),
                         words: String::new(),
                         end: if value.is_empty() { End::None } else { End::Words(value) },
-                        tail: false,
+                        tail: target.as_ref().is_some_and(|t| goes(app, t)),
                         key,
                     },
                 },

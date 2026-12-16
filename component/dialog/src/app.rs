@@ -5390,7 +5390,7 @@ impl App {
                 }
                 Some(Action::Launch(_)) | None => false,
                 // a row with an arrow opens a page
-                Some(_) => !l.tail.is_empty(),
+                Some(a) => a.opens_page(),
             },
             Item::StepOf(k) => self
                 .steps_row
@@ -5959,6 +5959,9 @@ impl App {
         if let Some((_, sel, in_list, scroll, month)) = self.navigation.iter().find(|(view, ..)| *view == self.view) {
             self.sel = *sel;
             self.in_list = *in_list;
+            // a page come back to with its row lit (Enter on "..", a crumb) hands the list the keys, as Esc and Left do:
+            // Up and Down move the light at once (the owner, v0.221)
+            self.list_keys = *in_list;
             self.scroll = *scroll;
             self.month_offset = *month;
         }
@@ -8707,11 +8710,14 @@ impl App {
     /// Whether pick `n` is an object, selected before it is acted on: an app in the list, a file, a folder, a
     /// note, a window, a layout. A place, a setting, a choice, an action of a details page is a menu's row.
     pub fn object_pick(&self, n: usize) -> bool {
-        let Some(it) = self.picks().get(n).cloned() else { return false };
-        if self.row_ref(&it).is_some_and(|r| r.map.is_some()) {
+        self.picks().get(n).is_some_and(|it| self.object(it))
+    }
+
+    fn object(&self, it: &Item) -> bool {
+        if self.row_ref(it).is_some_and(|r| r.map.is_some()) {
             return true; // the map's own ground: a click lights it, as one on a screen does
         }
-        match &it {
+        match it {
             // an app's own row is the object; the managing rows at the list's end are a menu's and act on one
             // click (the dialog design notes, v0.124.4)
             Item::Apps(line) => {
@@ -8719,20 +8725,62 @@ impl App {
             }
             // a window's row and a layout's are the objects of the workspace place; capture, arrange and save are a
             // menu's and act on one click (the dialog design notes)
-            Item::Folder(_) | Item::Row(..) | Item::Hit(_) => self.prov_of(&it).is_some_and(|p| match self.providers[p].label.as_str() {
+            Item::Folder(_) | Item::Row(..) | Item::Hit(_) => self.prov_of(it).is_some_and(|p| match self.providers[p].label.as_str() {
                 "files" | "notes" => true,
                 // system's objects: a program, a package, a folder; its menu rows act on one click (v0.129)
                 "system" => self
-                    .row_ref(&it)
+                    .row_ref(it)
                     .is_some_and(|r| r.id.starts_with("system:program:") || r.id.starts_with("system:package:") || r.id.starts_with("system:folder:")),
                 "window" | "layout" => self
-                    .row_ref(&it)
+                    .row_ref(it)
                     .and_then(|r| r.tool.as_ref())
                     .is_some_and(|t| matches!(t.name.as_str(), "window_focus" | "layout_open")),
                 // an entry of the clipboard's history: a click lights it for Remove, a second copies it; clear history acts on one
-                CLIPBOARD_SECTION => self.row_ref(&it).is_some_and(|r| r.delete.is_some()),
+                CLIPBOARD_SECTION => self.row_ref(it).is_some_and(|r| r.delete.is_some()),
                 _ => false,
             }),
+            _ => false,
+        }
+    }
+
+    /// Whether a row ends in the chevron, in the window and in the grid: Enter goes to a page, and the row is a menu's.
+    /// An object has none, whatever it opens: it is selected first.
+    pub fn opens_page(&self, it: &Item) -> bool {
+        !self.object(it) && self.enter_opens(it)
+    }
+
+    /// Whether a step of a row goes to a page: the view, a list to choose from, the folders to pick from.
+    pub fn step_opens(call: &Call) -> bool {
+        call.children.is_some() || call.pick.is_some() || call.name.ends_with("_preview")
+    }
+
+    /// Whether Enter on this row goes to a page: a place, a list, a page to read, the row's steps, the files to pick
+    /// from. It says what `enter_now` does, branch by branch; a row that acts where it stands goes nowhere.
+    pub fn enter_opens(&self, it: &Item) -> bool {
+        if !self.pickable_item(it) {
+            return false;
+        }
+        if let Some(row) = self.row_ref(it) {
+            if row.switch.is_some() || row.quiet || row.back {
+                return false;
+            }
+            if row.step.as_ref().is_some_and(model::Step::names) || row.children.is_some() {
+                return true;
+            }
+            let own = matches!(it, Item::Row(..)); // a section's own list: home's talk and about are pages of the dialog's
+            let found = matches!(it, Item::Hit(_)); // a row a search found runs its step or shows its steps, no more
+            return match &row.tool {
+                _ if row.pick.is_some() && !found => true,
+                Some(c) => c.pick.is_some() || (own && (c.name == "about_open" || (c.name == "home_talk" && self.cfg.talk))),
+                None => !row.more.is_empty() || (row.page.is_some() && !found),
+            };
+        }
+        match it {
+            Item::Dest(_) | Item::Setting(_) | Item::OpenModels | Item::More(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
+            Item::Key(_, _, go) => go.is_some(),
+            Item::StepOf(k) => self.step_call(*k).is_some_and(|c| Self::step_opens(&c)),
+            Item::Apps(l) => l.action.as_ref().is_some_and(crate::apps::Action::opens_page),
+            Item::Files(l) => l.action.as_ref().is_some_and(crate::files::Action::opens_page),
             _ => false,
         }
     }
@@ -8855,8 +8903,10 @@ impl App {
                     // home keeps its workflow and returns on the next Super+Space.
                     if opened && !self.window_focused {
                         self.stow = true;
-                    } else if launching && !opened {
-                        // a slow app, or one whose window has another name: its window takes the focus when it maps
+                    } else if launching {
+                        // a slow app, or one whose window has another name: its window takes the focus when it maps. A
+                        // confirmed one with home still focused too: sway's focus loss may come after the answer (the
+                        // owner, v0.221: Enter left home on screen); a person back in home sees no focus loss, so stays
                         self.launch_wait = Some(Instant::now() + LAUNCH_WAIT);
                     }
                 }
@@ -10183,7 +10233,9 @@ impl App {
             return false;
         }
         let Some((prov, row)) = self.lit_row() else { return false };
-        if row.more.is_empty() {
+        // the row's own action counts, as the full screen's column lists it (the home walk of 2026-12-14: F9 said "no
+        // actions here" beside a column of them, on 11 pages)
+        if row.more.is_empty() && row.tool.is_none() {
             return false;
         }
         self.steps_of(prov, row);

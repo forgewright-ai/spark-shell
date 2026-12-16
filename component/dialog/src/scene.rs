@@ -1785,7 +1785,7 @@ fn of_row(r: &crate::model::Row) -> K {
         muted: r.muted,
         words,
         end,
-        tail: r.children.is_some() && r.text != ".." && !r.id.starts_with("files:"),
+        tail: false,
         key: r.key.clone().unwrap_or_default(),
     }
 }
@@ -1849,7 +1849,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             out.push(Row { h, pick: None, k: K::Gap(h) });
         }
     };
-    let plain = |name: &str, words: String, tail: bool| K::One {
+    let plain = |name: &str, words: String| K::One {
         icon: None,
         sign: "",
         swatch: vec![],
@@ -1857,7 +1857,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         muted: false,
         words,
         end: End::None,
-        tail,
+        tail: false,
         key: String::new(),
     };
     let mut k = 0;
@@ -1903,10 +1903,10 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 .providers
                 .get(*p)
                 .and_then(|x| x.tools.iter().find(|t| &t.name == name))
-                .map(|t| (one, plain(&crate::app::step_title(&t.title), t.description.clone(), false))),
-            Item::More(_, n) => Some((one, plain(&format!("{} more", n), String::new(), true))),
+                .map(|t| (one, plain(&crate::app::step_title(&t.title), t.description.clone()))),
+            Item::More(_, n) => Some((one, plain(&format!("{} more", n), String::new()))),
             Item::StepOf(n) => app.steps_row.as_ref().and_then(|r| r.tool.iter().chain(r.more.iter()).nth(*n)).map(|c| {
-                let mut k = plain(&app.step_words(c), String::new(), c.children.is_some());
+                let mut k = plain(&app.step_words(c), String::new());
                 if let K::One { key, .. } = &mut k {
                     *key = c.key.clone().unwrap_or_default();
                 }
@@ -1914,11 +1914,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             Item::Ask => {
                 let words: String = app.input.split_whitespace().collect::<Vec<_>>().join(" ");
-                Some((one, plain("ask spark", words, false)))
+                Some((one, plain("ask spark", words)))
             }
-            Item::Calc(crate::calc::Calc::Answer(answer)) => Some((one, plain(&format!("= {answer}"), spark_theme::lang::tr("Enter copies it"), false))),
+            Item::Calc(crate::calc::Calc::Answer(answer)) => Some((one, plain(&format!("= {answer}"), spark_theme::lang::tr("Enter copies it")))),
             Item::Calc(crate::calc::Calc::Reason(why)) => {
-                let mut k = plain(why, String::new(), false);
+                let mut k = plain(why, String::new());
                 if let K::One { muted, .. } = &mut k {
                     *muted = true;
                 }
@@ -1972,8 +1972,6 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     (h, K::Choice(c))
                 } else if row.id.starts_with("theme:detail:") {
                     (one, K::Fact(row.text.clone(), row.columns.join(crate::ui::SEP)))
-                } else if shape.two {
-                    row_two(m, row, one)
                 } else if app.screen_off(row) {
                     (one, of_row(&crate::model::Row { muted: true, ..row.clone() }))
                 } else {
@@ -2008,7 +2006,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 made
             }
             // the row that lands a step in the folder shown
-            Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.what, String::new(), false))),
+            Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.what, String::new()))),
             Item::Title(t) => Some((m.px(28.0), K::Words(t.clone(), Size::Main, false, false))),
             Item::Text(t, muted) => Some((m.px(22.0), K::Words(t.clone(), Size::Small, *muted, false))),
             Item::Note(t) => Some((m.px(22.0), K::Words(t.clone(), Size::Small, true, false))),
@@ -2089,7 +2087,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             } else {
                                 End::Words(value)
                             },
-                            tail: !l.tail.is_empty(),
+                            tail: false,
                             key: l.key.clone(),
                         },
                     ))
@@ -2123,7 +2121,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }
             _ => None,
         };
-        if let Some((h, kind)) = made {
+        if let Some((h, mut kind)) = made {
+            // the chevron says what Enter does, never what the row is made of (App::opens_page)
+            if let K::One { tail, .. } = &mut kind {
+                *tail = app.opens_page(it);
+            }
             out.push(Row {
                 h,
                 pick: if shape.still { None } else { pick(at) },
@@ -2365,6 +2367,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
     // a list with a row checked (a pick list) keeps the check's room on every row, so its names stand in one line
     // and stay there as the check moves from group to group
     let checked = rows.iter().any(|r| matches!(&r.k, K::One { sign: "check", .. }));
+    // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
+    let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if matches!(row.k, K::Head(..)) || at == 0 {
@@ -2470,6 +2474,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 let base = mid + m.px(6.0);
                 let x = x + pen.row_icon(&Icon::Drawn(icon), x, mid, 0.0, 0.0, on);
                 let w = pen.text(x, base, name, Size::Main, t.ink, on);
+                // every place opens a page: the theme's opens glyph at the row's end, the words before it
+                let end = end - pen.text_end(end, base, app.glyphs.opens, Size::Main, t.muted, false) - m.px(8.0);
                 let wx = area.left + column;
                 let words = pen.fit(words, Size::Small, end - wx);
                 pen.text(wx, base, &words, Size::Small, t.muted, false);
@@ -2480,6 +2486,12 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
             K::App(name, role, icon, id) => {
                 let side = m.px(32.0);
                 let mut nx = x;
+                // a setting (no app id: settings' own list) opens its page: the theme's opens glyph at the row's end
+                let end = if id.is_empty() {
+                    end - pen.text_end(end, mid + m.px(6.0), app.glyphs.opens, Size::Main, t.muted, false) - m.px(8.0)
+                } else {
+                    end
+                };
                 if let Some(icon) = icon {
                     nx += pen.row_icon(icon, x, mid, side, m.px(16.0), on);
                 }
@@ -2546,7 +2558,9 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 // from the row's end backward: the arrow, the key, then the value or the control
                 let mut e = end;
                 if *tail {
-                    e -= pen.text_end(e, base, crate::ui::MORE, Size::Main, t.muted, false) + m.px(8.0);
+                    e -= pen.text_end(e, base, app.glyphs.opens, Size::Main, t.muted, false) + m.px(8.0);
+                } else if beside && !key.is_empty() {
+                    e -= pen.width(app.glyphs.opens, Size::Main) + m.px(8.0);
                 }
                 if !key.is_empty() && shape.bare {
                     e -= pen.text_end(e, base, key, Size::Small, t.muted, false) + m.px(8.0);
@@ -2639,6 +2653,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     pick: row.pick,
                     on,
                     focus,
+                    opens: app.glyphs.opens,
                 },
             ),
             K::Map(map) => screens::draw(
@@ -3562,15 +3577,22 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
     let mut beside = Vec::new();
     for (i, it) in app.picks().iter().enumerate() {
         let Some(r) = app.row_ref(it) else { continue };
+        let opening = |r: &crate::model::Row| {
+            let mut k = of_row(r);
+            if let K::One { tail, .. } = &mut k {
+                *tail = app.opens_page(it);
+            }
+            k
+        };
         let row = Row {
             h: m.px(shape.one),
             pick: Some(i),
-            k: of_row(r),
+            k: opening(r),
         };
         match r.id.as_str() {
             "theme:palette:export" | "theme:colors:from" => export.push(row),
             "theme:colors:pair" => beside.push(Row {
-                k: of_row(&crate::model::Row { columns: vec![], ..r.clone() }),
+                k: opening(&crate::model::Row { columns: vec![], ..r.clone() }),
                 ..row
             }),
             "theme:color:BG" | "theme:color:FG" => columns[0].push(row),
@@ -3663,25 +3685,6 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
     }
 }
 
-/// A provider's row as a place's page has it (v0.162): a row of words that is no control is two lines, its name over
-/// its words, as an app's row is; any other row is the row of_row draws.
-fn row_two(m: &Metrics, r: &crate::model::Row, one: f64) -> (f64, K) {
-    let plain = r.step.is_none()
-        && r.switch.is_none()
-        && !r.choice
-        && r.key.is_none()
-        && r.swatch.is_none()
-        && r.chip.is_empty()
-        && matches!(r.sign.as_str(), "" | "blank" | "-" | "opens")
-        && r.columns.iter().any(|c| !c.is_empty());
-    if plain {
-        let words = r.columns.iter().filter(|c| !c.is_empty()).cloned().collect::<Vec<_>>().join(crate::ui::SEP);
-        (m.px(52.0), K::App(r.text.clone(), words, None, String::new()))
-    } else {
-        (one, of_row(r))
-    }
-}
-
 /// The shape of a place's rows (v0.169, as home's): a row one line, its name and what it holds now in a column, a
 /// setting one row, a key at the row's end in the smaller text with no box.
 const PLACE_SHAPE: Shape = Shape {
@@ -3722,16 +3725,10 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     list(app, pen, &rows, whole, lit(app), list_focus(app), PLACE_SHAPE, app.scroll, key);
 }
 
-/// A place's rows (v0.169), as home's places are: no arrow on a row that opens a page, since every row of a place
-/// opens or does something; a choice keeps the arrow after what it holds.
+/// A place's rows (v0.169), as home's places are. A row that opens a page ends in the theme's opens glyph, as every
+/// such row does (the owner, 2026-12-14: "Yes, add the chevron"): one click opens it, and the mark says so.
 fn place_rows(app: &App, pen: &Pen, items: &[Item], room: f64) -> Vec<Row> {
-    let mut rows = rows_of(app, pen, items, PLACE_SHAPE, room);
-    for r in rows.iter_mut() {
-        if let K::One { tail, end: End::None, .. } = &mut r.k {
-            *tail = false;
-        }
-    }
-    rows
+    rows_of(app, pen, items, PLACE_SHAPE, room)
 }
 
 /// A group's name, its number said once: a workspace's name carries its number framed as the bar draws

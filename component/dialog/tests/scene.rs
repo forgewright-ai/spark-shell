@@ -1762,7 +1762,11 @@ fn a_wide_window_picks_with_the_file_in_the_page_and_pick_beside_it() {
     a.sel = 1; // figures
     let s = scene(&mut a, 1920.0, 1080.0);
     let acts: Vec<String> = words(&s).into_iter().filter(|w| w.1 > 1500.0 && w.3 == Size::Main).map(|w| w.0).collect();
-    assert_eq!(acts, vec!["open".to_string()], "{acts:?}");
+    assert_eq!(
+        acts,
+        vec![a.glyphs.opens.to_string(), "open".to_string()],
+        "open goes into the folder: the chevron stands at its end"
+    );
 }
 
 /// v0.160: a wide window shows the lit file beside the list at once, in large type: its name, one line of what it
@@ -2041,8 +2045,15 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     );
     assert_eq!(
         keys(&s),
-        [HintKey::Escape, HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Tab],
-        "the way back (#a5-touch-home), close details, open, select, view, details"
+        [
+            HintKey::Escape,
+            HintKey::Escape,
+            HintKey::Enter,
+            HintKey::Select,
+            HintKey::View,
+            HintKey::Actions
+        ],
+        "the way back (#a5-touch-home), close details, open, select, view, actions on F9 as on every page (v0.221)"
     );
     a.down();
     a.files_follow();
