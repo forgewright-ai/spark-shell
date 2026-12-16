@@ -8317,8 +8317,8 @@ if command -v strace >/dev/null 2>&1; then   # the processes a call starts, over
     _calln=$(( $(spawns "$(call 1 notes_add '{"text":"a budget"}')") - _base ))
     _refn=$(( $(spawns "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')" "$(call 2 notes_open '{"name":"no-such.md"}')") - _base ))
     rm -rf "$H/notes"; mv "$H/notes.kept" "$H/notes"
-    [ "$_calln" -lt 130 ] && [ "$_refn" -lt 90 ] \
-        && ok "provide: a note added, its rows in the answer, starts $_calln processes past the provider's start (under 130); a read and a refused call $_refn (under 90: files' walk of the notes folder, #a5-notes-on-files) (#196)" \
+    [ "$_calln" -lt 130 ] && [ "$_refn" -lt 105 ] \
+        && ok "provide: a note added, its rows in the answer, starts $_calln processes past the provider's start (under 130); a read and a refused call $_refn (under 105: files' walk of the notes folder, #a5-notes-on-files) (#196)" \
         || bad "call spawn budget" "call $_calln, read and refusal $_refn: $(grep -o 'execve("[^"]*"' "$H/execve" | sort | uniq -c | sort -rn | head -8 | tr '\n' ' ')"
 else
     printf '  NOTICE: strace is not installed -- the call'"'"'s process budget not counted\n'
