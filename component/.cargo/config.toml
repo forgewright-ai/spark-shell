@@ -1,0 +1,4 @@
+# What cargo runs (a test above all) keeps its state in target/, never in the home of whoever runs it: the dialog's tests
+# wrote their steps into the person's own step log (~/.local/state/spark-shell/audit), on two machines, 2026-12-16.
+[env]
+XDG_STATE_HOME = { value = "target/state", relative = true, force = true }
