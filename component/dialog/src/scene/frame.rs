@@ -18,7 +18,6 @@ const ACTS: f64 = 440.0;
 /// The rows of a page and of its actions: no click of their own, a key in the smaller text with no box.
 pub(super) const STILL: Shape = Shape {
     two: false,
-    one: 36.0,
     narrow: true,
     still: true,
     pad: 12.0,
@@ -220,7 +219,7 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
         let (row, target) = match a {
             Act::Do { words, key, value, on, target } => (
                 Row {
-                    h: m.px(36.0),
+                    h: m.row(),
                     pick: None,
                     k: K::One {
                         icon: None,

@@ -522,19 +522,19 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     let (x, _, size, _) = word(&s, "10 apps");
     assert_eq!((x + 7.0 * M.sw, size), (576.0, Size::Small));
     assert!(fills(&s, LIT).contains(&(24.0, 96.0, 552.0, 1.0)), "the rule under it");
-    // v0.169: a category is 36 pixels, its name small and bold in the accent with air over it, and no count stands
+    // v0.169: a category is 44 pixels, as a finger hits, its name small and bold in the accent with air over it, and no count stands
     // beside it (the total is on the line that says where you are); an app is 52: its name over what it is
-    assert_eq!(word(&s, "system"), (48.0, 97.0 + 24.0 - M.sup, Size::Small, true));
+    assert_eq!(word(&s, "system"), (48.0, 97.0 + 32.0 - M.sup, Size::Small, true));
     assert!(
         !s.steps.iter().any(|st| matches!(st, Step::Text { text, .. } if text == "4")),
         "no count per group"
     );
-    assert_eq!(word(&s, "btop++"), (96.0, 97.0 + 36.0 + 21.0 - M.up, Size::Main, false));
-    assert_eq!(word(&s, "system monitor"), (96.0, 97.0 + 36.0 + 42.0 - M.sup, Size::Small, false));
-    assert_eq!(word(&s, "foot").1, 97.0 + 36.0 + 52.0 + 21.0 - M.up);
+    assert_eq!(word(&s, "btop++"), (96.0, 97.0 + 44.0 + 21.0 - M.up, Size::Main, false));
+    assert_eq!(word(&s, "system monitor"), (96.0, 97.0 + 44.0 + 42.0 - M.sup, Size::Small, false));
+    assert_eq!(word(&s, "foot").1, 97.0 + 44.0 + 52.0 + 21.0 - M.up);
     assert_eq!(
         word(&s, "web"),
-        (48.0, 97.0 + 36.0 + 4.0 * 52.0 + 12.0 + 24.0 - M.sup, Size::Small, true),
+        (48.0, 97.0 + 44.0 + 4.0 * 52.0 + 12.0 + 32.0 - M.sup, Size::Small, true),
         "air over a group's name"
     );
     // a description has the row's width: never cut by a column
@@ -587,8 +587,8 @@ fn a_list_keeps_its_place_a_drag_moves_it_and_the_lit_row_comes_into_view_when_i
     let (_, y, ..) = word(&s, "micro");
     let bottom = y + M.up - 21.0 + 52.0;
     assert!(
-        bottom + 24.0 <= 97.0 + view && bottom + 52.0 >= 97.0 + view,
-        "the lit row's foot stands 24 pixels or more over the box's: {y}"
+        bottom + 24.0 <= 97.0 + view && bottom + 24.0 + 52.0 >= 97.0 + view,
+        "the lit row's foot stands 24 pixels over the box's, and at most the row its top was brought to: {y}"
     );
     assert!(s.lists[0].at.off > 0.0);
     // the row lit moves up inside what is in view: the list stands still
@@ -651,7 +651,7 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
 fn the_app_spacing_setting_sets_an_apps_row() {
     use spark_dialog::preferences::Spacing;
     let mut a = apps();
-    for (spacing, h) in [(Spacing::None, 40.0), (Spacing::Groups, 46.0), (Spacing::Rows, 52.0)] {
+    for (spacing, h) in [(Spacing::None, 44.0), (Spacing::Groups, 46.0), (Spacing::Rows, 52.0)] {
         a.apps.spacing = spacing;
         let s = scene(&mut a, 600.0, 800.0);
         assert_eq!(word(&s, "foot").1 - word(&s, "btop++").1, h, "{spacing:?}");
@@ -1288,7 +1288,7 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
     // what you do with it, then its facts side by side: the word small, its value under it
     // what you do with it in the actions' column from its top (v0.174), its facts in the page under its name
     let open = words(&s).into_iter().find(|w| w.0 == "open" && w.1 == 1528.0).expect("open, the first action");
-    assert_eq!(open.2, 97.0 + 4.0 + 24.0 - M.up);
+    assert_eq!(open.2, 97.0 + 4.0 + 28.0 - M.up, "in the middle of a row of the list's height");
     let (vx, vy, vs, _) = word(&s, "version");
     let (wx, wy, ws, _) = word(&s, "1.28.0_1");
     assert_eq!((vx, vs, wx, ws), (792.0, Size::Small, 792.0, Size::Main));
@@ -3157,4 +3157,57 @@ fn homes_mark_is_a_target_of_a_fingertip_that_goes_home_and_on_home_clears_the_s
         vec![(x, y)],
         "the mark in its place, unchanged"
     );
+}
+
+/// The text's size in the measures a face of `points` has, as Monaspace's at 12 does.
+fn at_points(points: f64) -> Metrics {
+    let k = points / 12.0;
+    let r = |v: f64| (v * k).round();
+    Metrics {
+        cw: r(M.cw),
+        ch: r(M.ch),
+        up: r(M.up),
+        sw: r(M.sw),
+        sh: r(M.sh),
+        sup: r(M.sup),
+        big: Metrics::big_of(r(M.cw), r(M.up)),
+    }
+}
+
+/// One size (#a5-home-consistency): no row and no other target is under a finger's 44 pixels, at any text size, in a
+/// narrow window, at the tablet's size and in a wide one. A row cut by the list's edge is the list's scroll, not a size.
+#[test]
+fn no_target_is_under_a_fingers_size() {
+    type Make = fn() -> App;
+    let pages: [(&str, Make); 5] = [
+        ("home", home),
+        ("apps", apps),
+        ("app details", || {
+            let mut a = apps();
+            a.down();
+            a.right();
+            a
+        }),
+        ("files", files),
+        ("notes", notes),
+    ];
+    let mut small = std::collections::BTreeSet::new();
+    for points in [10.0, 13.0, 18.0] {
+        let m = at_points(points);
+        for (w, h) in [(700.0, 900.0), (1280.0, 800.0), (1920.0, 1080.0)] {
+            for (name, make) in &pages {
+                let mut a = make();
+                a.size = size(&a, &m, w, h);
+                let s = build(&a, &nord(), &m, w, h, &[]);
+                for t in &s.hits {
+                    let cut = s.lists.iter().any(|l| (t.y - l.y).abs() < 0.5 || (t.y + t.h - l.y - l.h).abs() < 0.5);
+                    if t.w < 44.0 || (t.h < 44.0 && !cut) {
+                        let kind = format!("{:?}", t.target);
+                        small.insert(format!("{name} at {points}: {} {}x{}", kind.split('(').next().unwrap(), t.w, t.h));
+                    }
+                }
+            }
+        }
+    }
+    assert!(small.is_empty(), "{small:#?}");
 }
