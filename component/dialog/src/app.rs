@@ -6554,7 +6554,7 @@ impl App {
             .enumerate()
             .map(|(k, v)| model::Row {
                 id: format!("{id}:value:{}", v.sent),
-                sign: if k == st.at { "dot" } else { "ring" }.to_string(), // as sound marks its outputs
+                sign: if k == st.at { "check" } else { "blank" }.to_string(), // as every list of choices marks the one in use
                 text: v.shown.clone(),
                 also: String::new(),
                 tool: if k == st.at { None } else { st.call_at(k) },
@@ -7206,7 +7206,7 @@ impl App {
         for r in &rows.rows {
             // The active sound device has no switch action. It still counts
             // when resolving a name, including a name shared by two devices.
-            if k == "name" && matches!(tool, "out_use" | "mic_use") && r.tool.is_none() && matches!(r.sign.as_str(), "dot" | "ring") {
+            if k == "name" && matches!(tool, "out_use" | "mic_use") && r.tool.is_none() && matches!(r.sign.as_str(), "check" | "dot" | "ring") {
                 let prefix = format!("{}:show:", tool.trim_end_matches("_use"));
                 if let Some(n) = r.id.strip_prefix(&prefix).filter(|n| !n.is_empty()) {
                     if !names.iter().any(|v| v == n) {
@@ -9846,6 +9846,24 @@ impl App {
     /// A click on an option of a row of one setting (C3, v0.161), the row `n` among the picks: a group's pick `k`
     /// (its place in the group), a switch's side (0 on, 1 off), a value's index among its values.
     pub fn option_at(&mut self, n: usize, k: usize) {
+        // the lit setting's page beside the list of settings: the option is set there, and the list stays where it is
+        if self.view == View::Dest(SETTINGS_DEST) {
+            let lit = self.shown_pick().and_then(|i| self.picks().get(i).cloned());
+            let at = match lit {
+                Some(Item::Setting(i)) => self.providers.iter().position(|p| p.label == SETTINGS[i].0 && p.dead.is_none()),
+                _ => None,
+            };
+            let Some(p) = at else { return };
+            let stood = (self.sel, self.in_list, self.scroll);
+            self.view = View::Section(p);
+            self.option_at(n, k);
+            if self.view == View::Section(p) && self.mode == Mode::Normal {
+                self.view = View::Dest(SETTINGS_DEST);
+                self.keep_lit = None;
+                (self.sel, self.in_list, self.scroll) = stood;
+            }
+            return;
+        }
         self.light(n);
         let Some(item) = self.picks().get(n).cloned() else { return };
         if let Item::Row(p, r) = item {

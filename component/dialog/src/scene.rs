@@ -2060,20 +2060,20 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }
             Item::Model(i) => app.models.get(*i).map(|(name, state)| {
                 let (sign, said) = match state.as_str() {
-                    "serving" => ("dot", "in use"),
-                    "downloaded" => ("ring", "installed"),
+                    "serving" => ("check", "in use"),
+                    "downloaded" => ("blank", "installed"),
                     _ => ("blank", "not downloaded"),
                 };
                 (one, signed(sign, name, state == "-", spark_theme::lang::tr(said).to_string()))
             }),
             Item::ModelOpt(on) => {
                 let words = if *on { "a model answers what you ask" } else { "off" };
-                let sign = if app.model_on == *on { "dot" } else { "ring" };
+                let sign = if app.model_on == *on { "check" } else { "blank" };
                 Some((one, signed(sign, &spark_theme::lang::tr(words), false, String::new())))
             }
             Item::TalkOpt(t) => {
                 let words = if *t == crate::app::Talk::Click { "click the mic to talk" } else { "off" };
-                let sign = if app.talk == *t { "dot" } else { "ring" };
+                let sign = if app.talk == *t { "check" } else { "blank" };
                 Some((one, signed(sign, &spark_theme::lang::tr(words), !app.voice_on, String::new())))
             }
             Item::Conn(0) => {
@@ -2081,7 +2081,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     Some(s) => spark_theme::lang::trf("your spark server, %s", s),
                     None => spark_theme::lang::tr("this computer").to_string(),
                 };
-                Some((one, signed("dot", &at, false, spark_theme::lang::tr("in use").to_string())))
+                Some((one, signed("check", &at, false, spark_theme::lang::tr("in use").to_string())))
             }
             Item::Conn(_) => {
                 let words = spark_theme::lang::tr("another server, a cloud provider");
@@ -4077,7 +4077,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let still = Shape {
         two: false,
         narrow: false,
-        still: true,
+        still: false,
         pad: 12.0,
         c3: true,
         facts: false,
@@ -4092,11 +4092,12 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     }
     let mark = pen.hits.len();
     list(app, pen, &out, page, None, false, still, 0, format!("settings\u{1f}page\u{1f}{label}"));
-    // the page is no list of its own: its options take no click here, the whole of it opens the setting
-    pen.hits.truncate(mark);
+    // an option on the page is a click away; a click anywhere else on it opens the setting
+    let options: Vec<Hit> = pen.hits.split_off(mark).into_iter().filter(|h| matches!(h.target, Target::Option(..))).collect();
     if let Some(n) = shown {
         pen.hit(page.from, page.top, page.to - page.from, page.bottom - page.top, Target::Pick(n));
     }
+    pen.hits.extend(options);
     let mut acts = vec![frame::Act::key("open", app.cfg.keys.label(HintKey::Enter), Target::Key(HintKey::Enter))];
     acts.push(frame::Act::Gap);
     acts.push(frame::Act::Note(purpose.to_string()));

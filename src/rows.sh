@@ -781,6 +781,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      else ($n | sub("_(un)?mute$"; "")) as $d | {on: ($n | endswith("_unmute")), turn_on: {name: ($d + "_mute"), arguments: {}}, turn_off: {name: ($d + "_unmute"), arguments: {}}} end) as $sw
                     | .also = .text | .text = ($w | tr) | .switch = $sw | .tool = null | .sign = "blank" | .columns = []
                     | .id = ($s + ":switch:" + ($n | ltrimstr($s + "_") | ltrimstr("un")) + (if $t.arguments.adapter then ":" + $t.arguments.adapter else "" end)) end)
+            | .rows |= map(if ($s == "out" or $s == "mic" or $s == "language") and .switch == null then   # one of several: the check every list of choices has; a dot says a state (connected)
+                (if .sign == "dot" then .sign = "check" elif .sign == "ring" and .tool then .sign = "blank" else . end) else . end)
+            | .rows |= map(if .id == $s + ":row:none" or .id == $s + ":show:" + ("no scanner found" | tr) then .muted = true else . end)   # nothing here: a fact, said muted as on every page
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile

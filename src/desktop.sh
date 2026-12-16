@@ -390,7 +390,7 @@ input_setting() {
     export "$input_key=$3"
     desktop_file_apply
     [ -n "$(input_sway "$input_key" "$3")" ] || ! wm_session || desktop_reload   # the device's own has no command: a reload resets each device, then gives it the config's lines
-    echo "$1 $2 $3"
+    echo "$(tl "$1 $2") $(tl "$3")"
 }
 
 # TOUCH: a touchscreen or a pen tablet, each on the screen screens.conf maps it to by its id (sway's map_to_output, read at

@@ -1101,7 +1101,7 @@ fn a_wide_window_shows_the_lit_setting_beside_the_list() {
     assert!(words(&s).iter().any(|w| w.0 == "bottom" && w.1 > place.1 && w.2 == place.2));
     assert!(
         !s.hits.iter().any(|h| matches!(h.target, Target::Option(..))),
-        "no option takes a click beside the list"
+        "an option takes a click beside the list"
     );
     assert_eq!(s.hit(1200.0, 500.0), Some(&Target::Pick(0)), "a click on the page opens the setting");
 }
@@ -3320,4 +3320,36 @@ fn a_rows_actions_open_beside_their_list_with_the_keys_in_boxes() {
         a.tab(false);
         assert_eq!((a.view.clone(), a.in_list, a.sel), (View::Section(0), true, 1), "{w}: Tab, its row lit");
     }
+}
+
+/// In the wide settings list, an option on the lit setting's page is chosen by a click on it, and the list stays; a
+/// click elsewhere on the page opens the setting, as it did.
+#[test]
+fn an_option_beside_the_settings_list_is_a_click_away() {
+    let m = common::at_points(12.0);
+    let (w, h) = (1920.0, 1080.0);
+    let mut a = home();
+    let mut pad = Provider::new("touchpad");
+    pad.ready = true;
+    let set = |to: &str| json!({"name": "touchpad_tap", "arguments": {"state": to}});
+    pad.tools = spark_dialog::model::tools(&json!({"tools": [{"name": "touchpad_tap", "annotations": {"readOnlyHint": false, "destructiveHint": false},
+        "inputSchema": {"type": "object", "properties": {"state": {"type": "string", "enum": ["on", "off"]}}, "required": ["state"]}}]}));
+    pad.rows = spark_dialog::model::rows(&json!({"title": "touchpad", "rows": [{"id": "touchpad:row:tap-to-click", "sign": "blank", "text": "tap to click",
+        "switch": {"on": true, "turn_on": set("on"), "turn_off": set("off")}}]}).to_string())
+    .unwrap();
+    a.providers = vec![pad];
+    a.pixels = true;
+    a.view = View::Dest(spark_dialog::app::SETTINGS_DEST);
+    a.came_from = vec![View::Home];
+    (a.pane_fits, a.wide, a.wide3) = (true, true, true);
+    a.size = size(&a, &m, w, h);
+    let at = a.picks().iter().position(|it| matches!(it, Item::Setting(i) if spark_dialog::app::SETTINGS[*i].0 == "touchpad")).expect("the setting");
+    (a.in_list, a.sel) = (true, at);
+    let s = build(&a, &nord(), &m, w, h, &[]);
+    let off = s.hits.iter().find(|t| matches!(t.target, Target::Option(_, 1))).expect("off, beside the list");
+    let Some(Target::Option(n, k)) = s.hit(off.x + off.w / 2.0, off.y + off.h / 2.0).cloned() else { panic!("a click on off is the option's") };
+    a.option_at(n, k);
+    assert!(!a.providers[0].rows.rows[0].switch.as_ref().unwrap().on, "the switch is off");
+    assert_eq!((a.view.clone(), a.sel), (View::Dest(spark_dialog::app::SETTINGS_DEST), at), "the list stays, its setting lit");
+    assert!(matches!(s.hit(1200.0, 900.0), Some(Target::Pick(i)) if *i == at), "elsewhere the page opens the setting");
 }

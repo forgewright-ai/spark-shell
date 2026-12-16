@@ -177,7 +177,7 @@ impl App {
         let folder = folder_actions(rows);
         let row = row.filter(|r| !is_summary(r) && !is_up(r) && !r.job);
         let title = if !checked.is_empty() {
-            format!("{} selected", checked.len())
+            spark_theme::lang::trn(checked.len() as u64, "%s selected", "%s selected")
         } else if let Some(r) = &row {
             r.text.clone()
         } else {
@@ -655,7 +655,7 @@ impl App {
             return None;
         }
         let size: u64 = checked.iter().map(row_size).sum();
-        let mut s = format!("{} selected", checked.len());
+        let mut s = spark_theme::lang::trn(checked.len() as u64, "%s selected", "%s selected");
         if size > 0 {
             s.push_str(&format!("{}{}", crate::ui::SEP, size_words(size)));
         }

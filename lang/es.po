@@ -11439,3 +11439,53 @@ msgstr "¿Cambiar las rutas de la VPN %s?"
 
 msgid "Save the VPN %s?"
 msgstr "¿Guardar la VPN %s?"
+
+msgid "%s selected"
+msgid_plural "%s selected"
+msgstr[0] "%s seleccionado"
+msgstr[1] "%s seleccionados"
+
+msgid "mouse speed"
+msgstr "velocidad del ratón:"
+
+msgid "mouse acceleration"
+msgstr "aceleración del ratón:"
+
+msgid "mouse scroll"
+msgstr "desplazamiento natural del ratón:"
+
+msgid "mouse scroll-speed"
+msgstr "velocidad de desplazamiento del ratón:"
+
+msgid "mouse primary"
+msgstr "botón principal del ratón:"
+
+msgid "touchpad speed"
+msgstr "velocidad del panel táctil:"
+
+msgid "touchpad tap"
+msgstr "tocar para hacer clic:"
+
+msgid "touchpad scroll"
+msgstr "desplazamiento natural del panel táctil:"
+
+msgid "touchpad scroll-speed"
+msgstr "velocidad de desplazamiento del panel táctil:"
+
+msgid "touchpad click"
+msgstr "clic derecho del panel táctil:"
+
+msgid "touchpad typing-off"
+msgstr "panel táctil apagado al escribir:"
+
+msgid "keyboard repeat-delay"
+msgstr "espera de repetición del teclado:"
+
+msgid "keyboard repeat-rate"
+msgstr "velocidad de repetición del teclado:"
+
+msgid "keyboard caps"
+msgstr "Bloq Mayús:"
+
+msgid "keyboard compose"
+msgstr "tecla de composición:"

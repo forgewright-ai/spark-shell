@@ -12,6 +12,12 @@
 - Do not disturb, mute, Bluetooth, the on-screen keyboard, the memory
   guard and the battery's warning and shut down are switches, as every
   other on and off setting is.
+- A question says in plain words what will happen and what it costs.
+- A row's actions open beside its list on every page, with their keys in
+  boxes; the apps' list says F9 for them too.
+- The choice in use has a check in every list, and a click on an option
+  beside the settings list sets it.
+- A keyboard layout shows its name beside its code.
 
 ## v0.222.3
 
