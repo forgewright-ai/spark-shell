@@ -5,6 +5,8 @@
 - Notes: the key row shows the page's keys, as files does; a note's
   rename (F2), move (F6) and trash (F8) are under actions (F9), each
   with its key.
+- Files: recent sits with the trash in a small group at the bottom of
+  your home, recent first; your folders come first.
 
 ## v0.221
 

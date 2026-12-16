@@ -3468,7 +3468,7 @@ impl App {
                 && (words.is_empty() || self.row_matches(p, r, words))
         };
         let mut list = vec![];
-        let mut trash = None;
+        let mut apart: Vec<usize> = Vec::new();
         for (i, r) in rows.rows.iter().enumerate() {
             if !shown(r) {
                 continue;
@@ -3490,9 +3490,10 @@ impl App {
             if i + 1 == rows.rows.len() && i > 0 && r.tool.is_none() && r.children.is_none() && r.page.is_none() && r.step.is_none() && r.switch.is_none() {
                 list.push(Item::Blank); // the summary at the end stands apart; a setting is no summary
             }
-            // the trash is a place of its own, not a folder of your home: it stands apart, last
-            if counted && r.id == "files:trash" {
-                trash = Some(i);
+            // recent and the trash are places of their own, not folders of your home: a small group apart, last, recent
+            // then the trash (the owner, v0.221)
+            if counted && (r.id == "files:recent" || r.id == "files:trash") {
+                apart.push(i);
                 continue;
             }
             // a group starts under its heading, with air above it, as in a section. Your home's own rows need none:
@@ -3507,12 +3508,11 @@ impl App {
             }
             list.push(Item::Folder(i));
         }
-        if let Some(i) = trash {
-            if !list.is_empty() {
-                list.push(Item::Blank);
-            }
-            list.push(Item::Folder(i));
+        apart.sort_by_key(|i| rows.rows[*i].id != "files:recent");
+        if !apart.is_empty() && !list.is_empty() {
+            list.push(Item::Blank);
         }
+        list.extend(apart.into_iter().map(Item::Folder));
         list
     }
 

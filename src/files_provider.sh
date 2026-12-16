@@ -30,10 +30,10 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             _ft=$(files_home "$_fp" | scrub_text); _fhere=$_fp; _fg=''; : > "$TMP/files.rows"; _fst=$(files_order_words "$(files_order "$_fp")")
             if [ "$_ffrom" = 0 ]; then FILES_JOB_FOLDER=$_fp; files_job_rows > "$TMP/jobs.rows"; [ -z "${PROVIDE_TOLD:-}" ] || files_job_told_in > "$TMP/jobs.told"; fi
             files_is_root "$_fp" || printf 'files:up\037opens\037..\037%s\037\037\037\037\037\037up\037\n' "$(files_uri "$(dirname "$_fp")")" >> "$TMP/files.rows"
-            # your home's recent files: one row, first among its folders, opening them (#a4-recent-folder)
-            [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:recent\037opens\037recent\037spark-shell://files/rows/recent\037\037%s\037\037\037\037recentdir\037\n' "$(files_recent_count)" >> "$TMP/files.rows"
             files_list "$_fp" "$_fg" "$_ffrom" >> "$TMP/files.rows"
             [ "${FILES_LEFT:-0}" -eq 0 ] || printf 'files:more\037opens\037the next page\037%s?from=%s\037\037%s more\037\037%s\037\037more\037\n' "$(files_uri "$_fp")" "$FILES_NEXT" "$(files_num "$FILES_LEFT")" "$_fg" >> "$TMP/files.rows"
+            # your home's recent files: one row, after its folders and before the trash, opening them (#a4-recent-folder; the owner, v0.221: a small group at the bottom, recent then trash)
+            [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:recent\037opens\037recent\037spark-shell://files/rows/recent\037\037%s\037\037\037\037recentdir\037\n' "$(files_recent_count)" >> "$TMP/files.rows"
             [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:trash\037opens\037trash\037spark-shell://files/rows/trash\037\037%s\037\037%s\037\037trashdir\037\n' "$(files_trash_count)" "$_fg" >> "$TMP/files.rows"   # the trash's row
             [ "$_fp" != "$(files_home_root)" ] || files_drives | while IFS="$TAB" read -r _fdn _fdm _fdf; do printf 'files:drive:%s\037opens\037%s\037%s\037\037%s\037\037drives\037\037drive\037\n' "$(files_b64 "$_fdm")" "$(printf '%s' "$_fdn" | scrub_text)" "$(files_uri "$_fdm")" "$_fdf"; done >> "$TMP/files.rows"
             # this folder's own row at the end
