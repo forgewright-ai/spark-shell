@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """An app opened from home, for real: on the desktop spark-shell on makes (test/desk.py's Desktop), on a headless sway,
 home opens on its apps, the app's name is typed and Enter opens it. The app's window takes the screen and home steps
-aside (the owner, v0.221: Enter left home on the screen). Twice: foot, whose window comes at once, and an app whose
-window comes seconds later, after the launch's answer, so home's focus leaves it after the answer. Each case leaves a
-picture before Enter and after, in EVIDENCE.
+aside (the owner, v0.221: Enter left home on the screen). Three apps:
 
-    SPARK_SHELL_FENCE=ci SPARK_SHELL_DIALOG=PATH python3 -I test/launch_desktop_proof.py [EVIDENCE]
+  foot       its window comes at once, with the focus
+  slowpoke   its window comes three seconds later: the launch answers unconfirmed first
+  latecomer  its window comes at once and takes no focus, so the launch answers "opened" while home has the keys; the
+             focus goes to it two seconds after. v0.221 left home on the screen here alone (red on #301)
 
-Which comes first at the dialog, sway's focus loss or the launch's answer, is the compositor's to say: the unit tests
-(component/dialog/tests/apps.rs) hold both orders; this proof holds what a person sees."""
+Each leaves a picture before Enter and after, in EVIDENCE.
+
+    SPARK_SHELL_FENCE=ci SPARK_SHELL_DIALOG=PATH python3 -I test/launch_desktop_proof.py [EVIDENCE]"""
 
 import os
 from pathlib import Path
@@ -48,7 +50,17 @@ def home_aside(d):
     return w is None or not w.get("visible")
 
 
-def case(d, out, name, words, app_id, seconds):
+def late_focus(d, app_id):
+    """The window is there, home has the keys two seconds on (the launch answers within 1.5), then the focus moves."""
+    w = d.until(lambda: next((w for w in d.windows() if w.get("app_id") == app_id), None), "%s's window" % app_id)
+    time.sleep(2)
+    home = d.dialog() or {}
+    ok(home.get("visible") and home.get("focused") and not app_shown(d, app_id), "%s's window opened and home kept the keys: the launch answers before the focus moves" % app_id,
+       {"home": home.get("focused"), "app": bool(app_shown(d, app_id))})
+    d.sway("[con_id=%d] focus" % w["id"])
+
+
+def case(d, out, name, words, app_id, seconds, late=False):
     d.shell("desktop", "home", "apps")
     d.home_seen()
     d.key(*(["-k", "BackSpace"] * 24))   # home keeps the words of its last visit: the line cleared first
@@ -57,6 +69,8 @@ def case(d, out, name, words, app_id, seconds):
     picture(d, out / ("%s-1-typed.png" % name))
     d.key("-k", "Return")
     try:
+        if late:
+            late_focus(d, app_id)
         d.until(lambda: app_shown(d, app_id), "%s's window to have the focus" % app_id, seconds)
         d.until(lambda: home_aside(d), "home to step aside", 10)
         shown = True
@@ -89,10 +103,14 @@ def main():
     # a slow app: its window maps three seconds after it starts, so the launch's answer comes before home loses the focus
     (apps / "slowpoke.desktop").write_text("[Desktop Entry]\nType=Application\nName=Slowpoke\n"
                                            "Exec=sh -c 'sleep 3; exec foot --app-id slowpoke'\nTerminal=false\n")
+    (apps / "latecomer.desktop").write_text("[Desktop Entry]\nType=Application\nName=Latecomer\nStartupWMClass=latecomer\n"
+                                            "Exec=foot --app-id latecomer\nTerminal=false\n")
+    (d.home / ".config/sway/config.d/launch.conf").write_text('no_focus [app_id="latecomer"]\n')
     try:
         d.start()
         case(d, out, "foot", "foot", "foot", 15)
         case(d, out, "slowpoke", "slowpoke", "slowpoke", 20)
+        case(d, out, "latecomer", "latecomer", "latecomer", 10, late=True)
     except desk.NotRun as e:
         print("launch proof: not run: %s" % e, flush=True)
         failed_run = True
