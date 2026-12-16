@@ -8741,8 +8741,10 @@ impl App {
                     // home keeps its workflow and returns on the next Super+Space.
                     if opened && !self.window_focused {
                         self.stow = true;
-                    } else if launching && !opened {
-                        // a slow app, or one whose window has another name: its window takes the focus when it maps
+                    } else if launching {
+                        // a slow app, or one whose window has another name: its window takes the focus when it maps. A
+                        // confirmed one with home still focused too: sway's focus loss may come after the answer (the
+                        // owner, v0.221: Enter left home on screen); a person back in home sees no focus loss, so stays
                         self.launch_wait = Some(Instant::now() + LAUNCH_WAIT);
                     }
                 }

@@ -13,6 +13,8 @@
   still opens them.
 - Notes no longer read #words as tags: a note is plain Markdown, titled
   by its first heading or first line, so "#word" shows once, as written.
+- An app opened with Enter from home takes the screen: home stepped
+  aside only when the focus left it before the app said it was open.
 
 ## v0.221
 
