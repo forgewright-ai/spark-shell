@@ -347,6 +347,32 @@ class Signals(unittest.TestCase):
         self.assertTrue(self.connect().name_has_owner(OWN))
         self.assertEqual([n["summary"] for n in json.loads((self.dir / "state").read_text())["shown"]], ["still here"])
 
+    def test_a_card_that_stood_through_an_update_ends_the_old_server_once_the_screen_clears(self):
+        """An update with a card up leaves the older server running (EndIfIdle says no). Once its screen clears it ends
+        itself for the newer code, never before: a card still up keeps it."""
+        self.stop()
+        lib = self.dir / "lib"
+        lib.mkdir()
+        shutil.copyfile(REPO / "lib" / "notifications.py", lib / "notifications.py")
+        self.start(lib=lib)
+        first = self.notify(self.b, "the first")
+        second = self.notify(self.b, "the second")
+        with open(lib / "notifications.py", "a") as f:
+            f.write("\n# an update's newer code\n")
+        self.did(event="dismissed", id=first)
+        self.pump(0.5)
+        self.assertIsNone(self.server.poll(), "a card is still up: it runs")
+        self.did(event="dismissed", id=second)
+        self.until(lambda: self.server.poll() is not None, "the older server to end once its screen cleared")
+        self.assertFalse(self.connect().name_has_owner(OWN), "its names given up")
+        self.assertEqual(json.loads((self.dir / "state").read_text())["shown"], [])
+
+    def test_a_cleared_screen_with_the_same_code_keeps_the_server(self):
+        nid = self.notify(self.b, "only one")
+        self.did(event="dismissed", id=nid)
+        self.pump(0.5)
+        self.assertIsNone(self.server.poll(), "no newer code: it runs")
+
     def test_the_state_names_the_code_the_server_runs(self):
         import hashlib
         code = hashlib.sha256((REPO / "lib" / "notifications.py").read_bytes()).hexdigest()

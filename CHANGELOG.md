@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.222
 
 - Notes is files at the notes folder: the same rows, keys, actions,
   receipts and undo as files, with folders at any depth and the full
@@ -12,6 +12,21 @@
   still opens them.
 - An app opened with Enter from home takes the screen: home stepped
   aside only when the focus left it before the app said it was open.
+
+## v0.221.7
+
+- After an update, the notifications switch to the new code as soon as
+  no notice is on the screen. A notice showing at the update kept the
+  old code until the next login.
+
+## v0.221.6
+
+- Settings' accounts page lists the accounts on a system with no
+  /etc/login.defs; before, it stayed empty there.
+
+## v0.221.5
+
+
 
 ## v0.221.4
 

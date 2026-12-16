@@ -47,6 +47,20 @@ steps() {
 if [ -n "$list" ]; then steps; exit 0; fi
 
 sh test/lane.sh | sed -n 's/^lane=/prove: CI will run this change in the lane /p; s/^why=/prove:   why -- /p'
+# one run a folder: a run clears its folder at its start, and two sessions on this machine once cleared each other's
+# runs in the shared default (each saw "the suite stopped before its end", 2026-12-16). The claim is a folder beside
+# it, made or refused at once, with the run's pid; one whose run has ended is stale and taken over
+run="$out.run"
+if ! mkdir "$run" 2>/dev/null; then
+    _pp=$(cat "$run/pid" 2>/dev/null || :)
+    # a claim with no pid yet is a run between its mkdir and its write, not a stale one, unless it is a minute old
+    if { [ -n "$_pp" ] && kill -0 "$_pp" 2>/dev/null; } || { [ -z "$_pp" ] && [ -z "$(find "$run" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then
+        echo "prove: another run (${_pp:-starting}) is using $out: wait for it, or give this one a folder of its own with PROVE_DIR" >&2; exit 2
+    fi
+    rm -rf "$run"; mkdir "$run" || { echo "prove: $run could not be claimed" >&2; exit 2; }
+fi
+echo "$$" > "$run/pid"
+trap 'rm -rf "$run"' EXIT; trap 'exit 130' INT; trap 'exit 143' TERM
 # the folder is removed whole before a run: only one a run of this made, by the file it left in it. A file a root
 # of the user space made belongs to a sub id, so it is removed from such a space
 if [ -e "$out" ]; then
