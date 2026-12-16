@@ -933,10 +933,7 @@ jobs:
           chmod 755 dialog-build/spark-dialog
           sudo unshare -n sudo -u "$(id -un)" env PATH="$PATH" python3 test/dialog_pty.py dialog-build/spark-dialog
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/dialog/Cargo.toml
-          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
+        run: sh test/deny.sh component/dialog/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   wallpaper:
     # the wallpaper loop (component/wallpaper/, #187): the format, clippy, its tests,
     # the release build twice and its sha256 against component/wallpaper/wallpaper.env, all
@@ -988,10 +985,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/wallpaper/Cargo.toml
-          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
+        run: sh test/deny.sh component/wallpaper/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   winpad:
     # the pad (component/winpad/, v0.133): the format, clippy, its tests, the release
     # build twice and its sha256 against component/winpad/winpad.env, all in the pinned
@@ -1043,10 +1037,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/winpad/Cargo.toml
-          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
+        run: sh test/deny.sh component/winpad/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   guard:
     # the memory guard (component/guard/, v0.200): the format, clippy, its tests,
     # the release build twice and its sha256 against component/guard/guard.env, all
@@ -1098,10 +1089,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/guard/Cargo.toml
-          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
+        run: sh test/deny.sh component/guard/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   ear:
     # the ear (component/ear/, v0.144): the format, clippy, its tests, the release
     # build twice and its sha256 against component/ear/ear.env, all in the pinned
@@ -1153,10 +1141,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/ear/Cargo.toml
-          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
+        run: sh test/deny.sh component/ear/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   bar:
     # the bar (component/bar/, v0.147): the format, clippy, its tests, the release
     # build twice and its sha256 against component/bar/bar.env, all in the pinned
@@ -1208,10 +1193,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/bar/Cargo.toml
-          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
+        run: sh test/deny.sh component/bar/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   pins:
     # the builds' word before the long jobs start. A build that failed stops
     # the run here, and no row runs for a tree that cannot be built. One that
