@@ -340,3 +340,17 @@ fn files_view_of_the_notes_folder_keeps_its_folder_above() {
     assert_eq!(texts(&app).first().map(String::as_str), Some(".."), "files keeps the folder above");
     assert_eq!(app.title(), "files");
 }
+
+#[test]
+fn opened_on_notes_the_page_is_files_view_of_the_notes_folder() {
+    // spark-shell desktop home notes starts the dialog on the notes section (--home notes)
+    let (mut app, rx, tx) = app_with(&["files", "notes"]);
+    let calls: Calls = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(0, "files", files_stub(), tx.clone()));
+    app.servers.push(stub(1, "notes", notes_stub(calls), tx));
+    app.view = View::Section(1);
+    app.start();
+    assert!(pump(&mut app, &rx, |a| landed(a, FLOOR)), "the notes page, not the notes section's rows");
+    assert_eq!(app.notes_floor.as_deref(), Some(FLOOR));
+    assert!(!texts(&app).iter().any(|t| t == ".."), "with its floor");
+}

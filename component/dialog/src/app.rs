@@ -2124,6 +2124,11 @@ impl App {
                                 self.keypad_for = Some(self.pad_key());
                             }
                             self.read_folder(idx, &root);
+                        } else if self.providers[idx].label == "notes" {
+                            // opened on notes (--home notes): the notes page, files' view of the notes folder (crate::notes)
+                            let page = crate::notes::FOLDER.to_string();
+                            self.view = View::Folder(idx, page.clone());
+                            self.read_folder(idx, &page);
                         }
                     }
                 }
