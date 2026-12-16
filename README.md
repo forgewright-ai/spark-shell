@@ -14,8 +14,10 @@ spark-shell changes your machine. `spark-shell on` shows what it can
 set up as numbered rows, each kept or dropped: the terminal, the
 desktop, the login screen, quiet boot and voice input. A number and
 Enter changes a row. On a new machine, `spark-shell on` answered Enter
-and y sets up the desktop, the login screen and quiet boot. Before the
-rows, a clean clone moves to the newest signed release.
+and y sets up the desktop, the login screen and quiet boot, and so does
+`spark-shell on --yes`. `spark-shell on terminal` sets up the terminal
+and no part your config does not already hold. Before the rows, a
+clean clone moves to the newest signed release.
 
 `spark-shell on` replaces your shell
 files and the settings of the tools it sets up (yours are saved as
