@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- After an update, the notifications switch to the new code as soon as
+  no notice is on the screen. A notice showing at the update kept the
+  old code until the next login.
+
 ## v0.221.1
 
 - Three warnings show over a full-screen window: the battery's

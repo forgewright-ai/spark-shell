@@ -11173,3 +11173,8 @@ msgstr "suas configurações ficam: %s"
 
 msgid "%s and %s (your screens as you arranged them)"
 msgstr "%s e %s (suas telas como você as organizou)"
+
+msgid "notifications restart when the screen is clear: %s notice is showing"
+msgid_plural "notifications restart when the screen is clear: %s notices are showing"
+msgstr[0] "as notificações reiniciam quando a tela ficar livre: %s aviso está na tela"
+msgstr[1] "as notificações reiniciam quando a tela ficar livre: %s avisos estão na tela"
