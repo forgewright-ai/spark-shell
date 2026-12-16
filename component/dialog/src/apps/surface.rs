@@ -132,7 +132,9 @@ impl App {
         if self.view != View::Apps || self.apps.page != Page::Categories {
             return false;
         }
-        let Some(Item::Apps(line)) = self.picks().get(self.sel).cloned() else { return false };
+        let Some(Item::Apps(line)) = self.picks().get(self.sel).cloned() else {
+            return false;
+        };
         let Some(Action::Category(c)) = line.action else { return false };
         if c == super::preferences::OTHER {
             return false;

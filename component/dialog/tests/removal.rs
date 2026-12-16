@@ -78,17 +78,31 @@ fn section(label: &str, remove: &'static str, destructive: bool, back: Option<&'
 fn light(app: &mut App, n: usize) {
     app.in_list = true;
     app.list_keys = true;
-    app.sel = app.picks().iter().position(|it| matches!(it, Item::Row(0, r) if *r == n)).expect("the row is a pick");
+    app.sel = app
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Row(0, r) if *r == n))
+        .expect("the row is a pick");
 }
 
 fn press(app: &mut App, rx: &Receiver<Incoming>, key: HintKey, calls: &Calls) {
     let before = calls.lock().unwrap().len();
     app.hint_key(key);
-    assert!(pump(app, rx, |a| calls.lock().unwrap().len() > before && a.running.is_none()), "{key:?}: {:?} {:?}", app.mode, app.reply);
+    assert!(
+        pump(app, rx, |a| calls.lock().unwrap().len() > before && a.running.is_none()),
+        "{key:?}: {:?} {:?}",
+        app.mode,
+        app.reply
+    );
 }
 
 fn names(calls: &Calls) -> Vec<String> {
-    calls.lock().unwrap().iter().map(|(n, a)| format!("{n} {}", a["name"].as_str().or(a["address"].as_str()).unwrap_or(""))).collect()
+    calls
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(n, a)| format!("{n} {}", a["name"].as_str().or(a["address"].as_str()).unwrap_or("")))
+        .collect()
 }
 
 #[test]
@@ -96,7 +110,11 @@ fn f8_and_delete_remove_the_lit_object_and_ctrl_z_walks_back_every_one() {
     let (mut app, rx, calls) = section("layout", "layout_delete", false, Some("layout_restore"));
     light(&mut app, 0);
     press(&mut app, &rx, HintKey::Trash, &calls);
-    assert!(app.reply.as_ref().is_some_and(|r| r.undo && r.text == "layout_delete one"), "its receipt, with undo: {:?}", app.reply);
+    assert!(
+        app.reply.as_ref().is_some_and(|r| r.undo && r.text == "layout_delete one"),
+        "its receipt, with undo: {:?}",
+        app.reply
+    );
     light(&mut app, 1);
     press(&mut app, &rx, HintKey::Delete, &calls);
     // a setting changed in between, then another removal: the setting's undo goes with it, no removal's does
@@ -111,7 +129,15 @@ fn f8_and_delete_remove_the_lit_object_and_ctrl_z_walks_back_every_one() {
     assert!(!app.undo_held() && app.older.is_empty(), "every one is back, none is left");
     assert_eq!(
         names(&calls),
-        ["layout_delete one", "layout_delete two", "set new", "layout_delete three", "layout_restore three", "layout_restore two", "layout_restore one"]
+        [
+            "layout_delete one",
+            "layout_delete two",
+            "set new",
+            "layout_delete three",
+            "layout_restore three",
+            "layout_restore two",
+            "layout_restore one"
+        ]
     );
 }
 
@@ -125,7 +151,11 @@ fn a_settings_undo_goes_with_the_next_step_and_a_removals_stays() {
     app.run(step(&app, "open", json!({"name": "two"}), Who::Person, false)); // it has no undo
     assert!(pump(&mut app, &rx, |a| a.running.is_none() && calls.lock().unwrap().len() == 3));
     press(&mut app, &rx, HintKey::Undo, &calls);
-    assert_eq!(names(&calls).last().unwrap(), "layout_restore one", "the setting's undo went as it always did; the layout's did not");
+    assert_eq!(
+        names(&calls).last().unwrap(),
+        "layout_restore one",
+        "the setting's undo went as it always did; the layout's did not"
+    );
 }
 
 #[test]
@@ -175,7 +205,14 @@ fn a_removal_with_no_undo_asks_by_key_and_leaves_none() {
 fn step(app: &App, name: &str, args: Value, who: Who, typed: bool) -> spark_dialog::app::Step {
     let call = spark_dialog::model::call(&json!({"name": name, "arguments": args})).unwrap();
     assert!(app.providers[0].tools.iter().any(|t| t.name == name));
-    spark_dialog::app::Step { contract: None, prov: 0, call, who, line: name.into(), typed }
+    spark_dialog::app::Step {
+        contract: None,
+        prov: 0,
+        call,
+        who,
+        line: name.into(),
+        typed,
+    }
 }
 
 #[test]
@@ -189,7 +226,10 @@ fn no_question_is_the_persons_own_key_alone() {
         assert!(asks(Who::Person, true), "typed or said: {name}");
         assert!(asks(Who::Model, false) && asks(Who::Undo, false), "a model's, and a planned undo: {name}");
     }
-    for name in REMOVALS.iter().filter(|n| !OWN_REMOVAL.contains(n) && !["layout_delete", "reminders_delete", "clipboard_remove"].contains(n)) {
+    for name in REMOVALS
+        .iter()
+        .filter(|n| !OWN_REMOVAL.contains(n) && !["layout_delete", "reminders_delete", "clipboard_remove"].contains(n))
+    {
         let (app, _rx, _calls) = section("other", name, true, None);
         let tool = app.providers[0].tools.iter().find(|t| t.name == *name).unwrap();
         assert!(app.asks(tool, &step(&app, name, json!({}), Who::Person, false)), "nothing can undo it: {name}");
@@ -215,4 +255,37 @@ fn a_forgotten_drive_comes_back_on_ctrl_z_without_a_question_and_asks_anyone_els
     app.undo = Some(other);
     app.hint_key(HintKey::Undo);
     assert!(matches!(app.mode, Mode::Confirm(_)), "{:?}", app.mode);
+}
+
+#[test]
+fn a_category_of_apps_goes_by_f8_and_every_one_comes_back_in_turn() {
+    use spark_dialog::apps::{Action, Page};
+    let mut app = App::new(spark_dialog::app::Config::default(), &[]);
+    let scratch = std::env::temp_dir().join(format!("removal-apps-{}", std::process::id()));
+    app.apps.path = scratch.join("apps.json"); // never the apps.json of whoever runs it
+    app.apps.prefs.categories = vec!["Work".into(), "Play".into(), "Other".into()];
+    app.view = View::Apps;
+    app.came_from.push(View::Home);
+    app.apps.page = Page::Categories;
+    let light = |app: &mut App, name: &str| {
+        app.in_list = true;
+        app.list_keys = true;
+        let at = |it: &Item| matches!(it, Item::Apps(l) if matches!(&l.action, Some(Action::Category(c)) if c == name));
+        app.sel = app.picks().iter().position(at).expect("the category is a pick");
+    };
+    light(&mut app, "Other");
+    app.hint_key(HintKey::Trash);
+    assert_eq!(app.apps.prefs.categories.len(), 3, "Other is where the rest go: it stays");
+    for (name, key) in [("Work", HintKey::Trash), ("Play", HintKey::Delete)] {
+        light(&mut app, name);
+        app.hint_key(key);
+        assert!(app.reply.as_ref().is_some_and(|r| r.undo), "{name}: {:?}", app.reply);
+    }
+    assert_eq!(app.apps.prefs.categories, ["Other"]);
+    app.hint_key(HintKey::Undo);
+    assert_eq!(app.apps.prefs.categories, ["Play", "Other"]);
+    app.hint_key(HintKey::Undo);
+    assert_eq!(app.apps.prefs.categories, ["Work", "Play", "Other"]);
+    assert!(!app.undo_held());
+    let _ = std::fs::remove_dir_all(&scratch);
 }

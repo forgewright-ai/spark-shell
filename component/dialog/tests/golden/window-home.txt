@@ -17,7 +17,7 @@
     system         health check, disk usage, processes      
                                                             
                                                             
-    help           49 shortcuts                             
+    help           50 shortcuts                             
                                                             
     power          lock, log out, restart, shut down        
                                                             

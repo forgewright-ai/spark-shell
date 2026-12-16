@@ -626,7 +626,7 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
     act(&mut a, Action::Delete("Work".into()));
     assert!(!a.apps.prefs.categories.contains(&"Work".into()));
     assert_eq!(a.apps.page, Page::Categories);
-    assert_eq!(a.reply.as_ref().map(|r| (r.text.as_str(), r.undo)), Some(("work deleted", true)));
+    assert_eq!(a.reply.as_ref().map(|r| (r.text.as_str(), r.undo)), Some(("removed work", true)));
     let system = a.apps.entry(ID).unwrap().categories.clone();
     assert_eq!(a.apps.prefs.category(ID, &system), "Utilities");
     a.undo_now();

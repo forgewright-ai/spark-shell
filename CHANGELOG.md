@@ -1,5 +1,17 @@
 # Changelog
 
+## vnext
+
+- F8 and Delete remove the selected item on every page that can:
+  layouts, reminders, themes, network drives, apps categories, Wi-Fi
+  networks, Bluetooth devices, printers and the rest, as in files.
+  Delete still edits the words while you type.
+- What can be undone is removed at once, and Ctrl+Z brings back each
+  one in turn. What cannot be undone asks first. A saved theme and a
+  network drive no longer do both.
+- A theme that comes back brings its wallpaper. A recent layout you
+  forget can come back too.
+
 ## v0.222
 
 - Notes is files at the notes folder: the same rows, keys, actions,

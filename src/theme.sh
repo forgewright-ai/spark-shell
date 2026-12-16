@@ -378,18 +378,21 @@ theme_delete_ok() {   # theme_delete_ok NAME -- refused unless it is a theme of 
     [ "$1" != "${THEME:-}" ] || refuse_in theme "$1 is the theme in use -- spark-shell theme NAME another first"
 }
 theme_delete_now() {   # theme_delete_now NAME
-    theme_delete_ok "$1"; _tdd=$(theme_dir "$1"); _ltk=''
+    theme_delete_ok "$1"; _tdd=$(theme_dir "$1"); _ltk=''; _tdw=''
     case ${WALLPAPER:-} in "$_tdd"/*)   # its picture is the wallpaper: the one the theme in use brings takes its place
+        _tdw=$WALLPAPER
         look_take WALLPAPER "$(theme_wallpaper_of "${THEME:-none}")"
         look_taken 2>"$TMP/store.why" || refuse_in theme "could not delete $1$(store_said)" ;;
     esac
     if [ -n "${THEME_UNDO:-}" ]; then   # the dialog's undo brings it back
-        { mkdir_private "$THEME_TRASH" && rm -rf "${THEME_TRASH:?}/$1" && mv "$_tdd" "$THEME_TRASH/$1" && touch "$THEME_TRASH/$1"; } 2>"$TMP/store.why"
+        { mkdir_private "$THEME_TRASH" && rm -rf "${THEME_TRASH:?}/$1" && mv "$_tdd" "$THEME_TRASH/$1" && touch "$THEME_TRASH/$1" \
+            && { [ -z "$_tdw" ] || printf '%s\n%s\n' "$_tdw" "$WALLPAPER" > "$THEME_TRASH/$1/.wallpaper"; }; } 2>"$TMP/store.why"   # the wallpaper it was, and the one in its place
     else dir_drop "$_tdd"; fi || refuse_in theme "could not delete $1$(store_said)"
     families_drop "$1"
     [ -n "$(theme_kind "$1")" ] || kept_drop theme "$1" || :   # a name a bundled work still answers to (the copy of yours stood over it) stays among the last looks
-    [ -z "$_ltk" ] || look_apply "deleted $1" || return 1
-    echo "deleted $1${_ltk:+; its picture was the wallpaper, $(wall_now) is now}"
+    _tds=$(tl 'removed %s' "$1")
+    [ -z "$_ltk" ] || look_apply "$_tds" || return 1
+    echo "$_tds${_ltk:+; its picture was the wallpaper, $(wall_now) is now}"
 }
 theme_wallpaper_of() {   # theme_wallpaper_of NAME -> the WALLPAPER the theme brings, default when none
     _two=$(art_wall "$1"); [ "$_two" != picture ] || _two=$(theme_dir "$1")/$(look_get "$(theme_dir "$1")" PICTURE)
@@ -400,7 +403,12 @@ theme_restore() {   # theme_restore NAME -- a theme deleted from the dialog or t
     [ -n "$_trn" ] && [ -d "$THEME_TRASH/$_trn" ] && theme_name_free "$_trn" >/dev/null || refuse_in theme "${_trn:-it} can no longer come back"
     mv "$THEME_TRASH/$_trn" "$PALETTE_DIR/$_trn" 2>"$TMP/store.why" || refuse_in theme "could not bring $_trn back$(store_said)"
     families_back "$_trn" || :
-    echo "$(tl '%s is back' "$_trn")"
+    _trw=$PALETTE_DIR/$_trn/.wallpaper; _ltk=''; _trs=$(tl '%s is back' "$_trn")
+    if [ -f "$_trw" ]; then   # its wallpaper too, where the one put in its place still stands
+        _tro=$(sed -n 1p "$_trw"); _trp=$(sed -n 2p "$_trw"); rm -f "$_trw"
+        case $_tro in "$PALETTE_DIR/$_trn"/*) [ "${WALLPAPER:-}" != "$_trp" ] || [ ! -f "$_tro" ] || { look_take WALLPAPER "$_tro"; look_taken 2>/dev/null && look_apply "$_trs" || _ltk=''; } ;; esac
+    fi
+    echo "$_trs"
 }
 # a family of yours names the themes that are its variants: it follows one that is renamed, deleted or brought back
 families_naming() { for _fnf in "$PALETTE_DIR"/*/family.json "$LOOKS_DIR"/*/family.json "$CONFIG_DIR"/families/*.json; do [ ! -f "$_fnf" ] || printf '%s\n' "$_fnf"; done | tr '\n' '\000' | xargs -0 grep -lF -e "\"$1\"" /dev/null 2>/dev/null; }   # families_naming NAME -> the family files of yours that hold the name
