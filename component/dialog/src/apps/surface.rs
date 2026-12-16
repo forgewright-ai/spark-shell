@@ -59,6 +59,7 @@ impl App {
         let nav = self.apps_navigation();
         // a rename starts from the name as it is, so a letter can be changed (the dialog design notes)
         let prefill = if let Action::Rename(name) = &action { Some(name.clone()) } else { None };
+        let (changed, back) = (self.apps.undo.clone(), matches!(action, Action::Undo(_)));
         match self.apps.activate(action, nav) {
             Ok(Outcome {
                 navigation,
@@ -68,6 +69,15 @@ impl App {
                 copy,
             }) => {
                 self.reply = None;
+                if undo {
+                    // this change's undo is at hand, the one before it put by
+                    let now = std::mem::replace(&mut self.apps.undo, changed);
+                    self.undo_put_by();
+                    self.apps.undo = now;
+                }
+                if back {
+                    self.undo_next();
+                }
                 if let Some(nav) = navigation {
                     self.apps_restore(nav);
                 }
@@ -115,6 +125,20 @@ impl App {
             Some(c) => self.apps_activate(Action::Rename(c)),
             None => self.refuse(&spark_theme::lang::tr("nothing to rename here")),
         }
+    }
+
+    /// F8 or Delete on a category's row among the categories: it goes, its apps back in their own. False elsewhere.
+    pub(crate) fn apps_remove(&mut self) -> bool {
+        if self.view != View::Apps || self.apps.page != Page::Categories {
+            return false;
+        }
+        let Some(Item::Apps(line)) = self.picks().get(self.sel).cloned() else { return false };
+        let Some(Action::Category(c)) = line.action else { return false };
+        if c == super::preferences::OTHER {
+            return false;
+        }
+        self.apps_activate(Action::Delete(c));
+        true
     }
 
     /// F9 on an app in the list, or among the hidden: its details.

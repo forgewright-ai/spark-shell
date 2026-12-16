@@ -265,6 +265,47 @@ pub const OWN_PICK: [&str; 12] = [
     "storage_login",
 ];
 
+/// The steps that remove the object a row is, by their exact names: F8 and Delete run the row's own, the first its
+/// steps name, so an account keeps its home folder and a group goes whole. Files and notes trash by files' own step.
+pub const REMOVALS: [&str; 14] = [
+    "layout_delete",
+    "reminders_delete",
+    "theme_delete",
+    "storage_forget",
+    "clipboard_remove",
+    "wifi_forget",
+    "bt_remove",
+    "keyboard_remove",
+    "printers_remove",
+    "vpn_remove",
+    "firewall_remove_rule",
+    "passwords_remove",
+    "accounts_remove",
+    "accounts_group_remove",
+];
+
+/// The removals their provider calls destructive that a person's own key or click runs with no question: each writes
+/// its undo before it acts and refuses where it cannot. Their words typed or said ask, and so does the model's call.
+pub const OWN_REMOVAL: [&str; 2] = ["theme_delete", "storage_forget"];
+
+/// The undos that bring a removed thing back. One of these is kept when a later step takes its place at hand, so
+/// Ctrl+Z walks back every removal; a setting's undo goes with the next step, as it always did.
+const BRINGS_BACK: [&str; 6] = [
+    "files_restore",
+    "layout_restore",
+    "reminders_restore",
+    "theme_restore",
+    "storage_restore",
+    "clipboard_restore",
+];
+
+/// An undo a later step took the place of, at hand again once the later one is used: a removal's steps (a batch of
+/// files holds several), or Apps' preferences as they were.
+pub enum Older {
+    Steps(Vec<Step>),
+    Apps(Box<crate::apps::preferences::Preferences>),
+}
+
 /// The home's destinations: a name, what it is for, the sections it holds. Home rows are places;
 /// commands are verbs; AI is what the prompt does, not a place.
 pub struct Dest {
@@ -1201,6 +1242,10 @@ pub struct App {
     /// The reply as the clock last saw it, and since when: a receipt leaves after RECEIPT_STAYS.
     reply_seen: Option<(Reply, Instant)>,
     pub undo: Option<Step>,
+    /// The removals' undos behind the one at hand, the newest last. Never one here with none at hand.
+    pub older: Vec<Older>,
+    /// The undo under way is the person's own key or click, never typed, said or planned.
+    undo_own: bool,
     pub queue: VecDeque<Step>,
     /// The commands spark planned, waiting in the input box for Enter (#53).
     pub staged: Option<Staged>,
@@ -1374,6 +1419,19 @@ fn key_settings_steps(rows: &mut [model::Row], key: &str) {
     }
 }
 
+/// The removal key worn by each row's own removal, so its actions show it.
+fn key_removals(rows: &mut [model::Row], key: &str) {
+    if key.is_empty() {
+        return;
+    }
+    for r in rows.iter_mut() {
+        let Some(own) = r.delete.clone() else { continue };
+        if let Some(c) = r.more.iter_mut().find(|c| c.name == own.name && c.arguments == own.arguments) {
+            c.key = Some(key.to_string());
+        }
+    }
+}
+
 fn key_new_rows(rows: &mut [model::Row], key: &str) {
     if key.is_empty() {
         return;
@@ -1456,6 +1514,8 @@ impl App {
             reply: None,
             reply_seen: None,
             undo: None,
+            older: vec![],
+            undo_own: false,
             queue: VecDeque::new(),
             staged: None,
             running: None,
@@ -2111,6 +2171,7 @@ impl App {
                     }
                     key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
                     key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
+                    key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
                     self.providers[idx].rows = rows;
                     self.hold_rows(idx);
                     self.providers[idx].ready = true;
@@ -4738,17 +4799,38 @@ impl App {
             && self.pending.is_none()
     }
 
-    /// Delete on a lit row that names a delete of its own (a clipboard entry, A4) runs that step, while the prompt has no
-    /// letter at its cursor to delete.
-    fn row_delete(&mut self) -> bool {
-        let prompt_done = self.cursor >= self.input.chars().count();
-        if !(self.in_list && prompt_done && self.mode == Mode::Normal && self.pending.is_none() && self.chip_focus.is_none()) {
+    /// Delete removes the lit object while the list holds the keys; on the prompt it edits the words. False where it is
+    /// the prompt's.
+    fn delete_removes(&mut self) -> bool {
+        if !self.list_holds_keys() {
             return false;
+        }
+        if self.files_pane_view().is_some() {
+            self.files_key(HintKey::Trash);
+            return true;
+        }
+        self.row_remove()
+    }
+
+    /// The lit object's removal, as its own step: a row's, or a category of Apps. False where the row has none.
+    fn row_remove(&mut self) -> bool {
+        if !self.in_list {
+            return false;
+        }
+        if self.apps_remove() {
+            return true;
         }
         let Some((p, row)) = self.lit_row() else { return false };
         let Some(call) = row.delete else { return false };
         self.pick_step(p, call, &row.text);
         true
+    }
+
+    /// Whether a key counts: as its binding says, and Delete held counts once where it removes, so holding it walks
+    /// down no list.
+    pub fn takes(&self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
+        let held = key.kind == ratatui::crossterm::event::KeyEventKind::Repeat && self.cfg.keys.action(*key) == Some(HintKey::Delete);
+        self.cfg.keys.takes(key) && !(held && self.list_holds_keys())
     }
 
     /// The prompt's own use of a key: the letter typed, Delete and Backspace at the cursor.
@@ -4887,6 +4969,7 @@ impl App {
         match key {
             HintKey::Rename => self.rename_key(),
             HintKey::Actions => self.actions_key(),
+            HintKey::Trash if self.files_pane_view().is_none() && self.row_remove() => {}
             _ if self.row_named_key(key) => {}
             _ => self.files_key(key),
         }
@@ -5532,7 +5615,13 @@ impl App {
         self.keep_lit = None;
         match std::mem::replace(&mut self.mode, Mode::Normal) {
             // a question let go is a step not run: nothing is said, Esc said it (#196)
-            Mode::Confirm(_) | Mode::Ask { .. } => {
+            let_go @ (Mode::Confirm(_) | Mode::Ask { .. }) => {
+                // an undo let go is still at hand
+                if let Mode::Confirm(step) = let_go {
+                    if step.who == Who::Undo && !self.undo_held() {
+                        self.undo = Some(step);
+                    }
+                }
                 self.hidden = false;
                 self.picker = None;
                 self.input.clear();
@@ -7827,9 +7916,16 @@ impl App {
     }
 
     /// Whether this step waits for its question: every risky step but a person's own pick of a tool on OWN_PICK.
-    /// A tool its provider calls destructive asks whoever picked it.
+    /// A tool its provider calls destructive asks whoever picked it, but for OWN_REMOVAL's on the person's own key, and
+    /// the person's own undo of a forgotten drive.
     pub fn asks(&self, tool: &Tool, step: &Step) -> bool {
-        let own = step.who == Who::Person && !tool.destructive && !LOCAL_RISK.contains(&tool.name.as_str()) && OWN_PICK.contains(&tool.name.as_str());
+        let name = tool.name.as_str();
+        let own = match step.who {
+            Who::Person if LOCAL_RISK.contains(&name) => false,
+            Who::Person => (OWN_PICK.contains(&name) && !tool.destructive) || (OWN_REMOVAL.contains(&name) && !step.typed),
+            Who::Undo => self.undo_own && name == "storage_restore" && step.call.arguments.get("record").and_then(Value::as_str) == Some("forget"),
+            Who::Model => false,
+        };
         self.risky(tool) && !own
     }
 
@@ -8310,7 +8406,8 @@ impl App {
                 // restore's is the trash again), and offering it made Ctrl+Z a toggle, a second press putting the
                 // file back in the trash under a bare "undo" with no words (#208)
                 let undone = step.who == Who::Undo;
-                let says = step.typed || WORKSPACE_SAYS.contains(&step.call.name.as_str()) || (undone && !batch_step);
+                let name = step.call.name.as_str();
+                let says = step.typed || WORKSPACE_SAYS.contains(&name) || REMOVALS.contains(&name) || (undone && !batch_step);
                 if says && !self.opened {
                     let receipt = sc.get("receipt").and_then(Value::as_str).unwrap_or(text).to_string();
                     if privacy.text_safe(&receipt) {
@@ -8319,10 +8416,15 @@ impl App {
                         self.reply(Mark::Done, &spark_theme::lang::tr("the action completed; private details withheld"));
                     }
                 }
-                self.undo = None;
-                self.files.undo_more.clear(); // a batch's undo past this step goes with the undo it followed
-                if !undone {
+                if undone {
+                    self.undo = None; // used: an undo is never put by
+                    self.files.undo_more.clear();
+                } else {
+                    self.undo_put_by();
                     self.offer_undo(idx, &step.line, &sc, &privacy);
+                }
+                if !batch_step {
+                    self.undo_next();
                 }
             }
         }
@@ -8361,8 +8463,38 @@ impl App {
             return self.refuse(&receipt);
         }
         self.reply(Mark::Done, &receipt);
-        self.undo = None;
+        self.undo_put_by();
         self.offer_undo(idx, &receipt, sc, &privacy);
+        self.undo_next();
+    }
+
+    /// A step takes the place of the undo at hand: a removal's is put by, a change of Apps' too (each holds the
+    /// preferences whole, so none may be left out of the walk back); any other goes.
+    pub(crate) fn undo_put_by(&mut self) {
+        let mut steps: Vec<Step> = self.undo.take().into_iter().collect();
+        steps.append(&mut self.files.undo_more);
+        if steps.first().is_some_and(|s| BRINGS_BACK.contains(&s.call.name.as_str())) {
+            self.older.push(Older::Steps(steps));
+        }
+        if let Some(prefs) = self.apps.undo.take() {
+            self.older.push(Older::Apps(Box::new(prefs)));
+        }
+    }
+
+    /// With no undo at hand, the newest one put by is at hand again.
+    pub(crate) fn undo_next(&mut self) {
+        if self.undo_held() {
+            return;
+        }
+        match self.older.pop() {
+            Some(Older::Steps(steps)) => {
+                let mut steps = steps.into_iter();
+                self.undo = steps.next();
+                self.files.undo_more = steps.collect();
+            }
+            Some(Older::Apps(prefs)) => self.apps.undo = Some(*prefs),
+            None => {}
+        }
     }
 
     /// The step that takes a step back, where its answer carries one and no credential with it: Undo at the end of the
@@ -8418,6 +8550,7 @@ impl App {
         let mut rows = rows;
         key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
         key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
+        key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
         self.providers[idx].rows = rows;
         self.providers[idx].dirty = false;
         self.providers[idx].last_read = Some(Instant::now());
@@ -8692,7 +8825,9 @@ impl App {
             return;
         }
         if let Some(u) = self.undo.take() {
+            self.undo_own = true;
             self.run(u);
+            self.undo_own = false;
         } else if self.apps.undo.is_some() {
             self.apps_undo();
         }
@@ -9016,7 +9151,7 @@ impl App {
             HintKey::PageUp => self.page(-1),
             HintKey::PageDown => self.page(1),
             HintKey::Backspace => self.backspace(),
-            HintKey::Delete if self.row_delete() => {}
+            HintKey::Delete if self.delete_removes() => {}
             HintKey::Delete => self.delete(),
             // the way out, with a signal's 130 for the caller
             HintKey::Quit => self.quit = Some(130),
