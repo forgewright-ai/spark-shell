@@ -14,6 +14,20 @@
 - An app opened with Enter from home takes the screen: home stepped
   aside only when the focus left it before the app said it was open.
 
+## v0.221.3
+
+- `spark-shell on --yes` sets up what the install screen starts with.
+  On a new machine with a screen connected that is the desktop, voice
+  input, the login screen, which takes the console login on tty1, and
+  quiet boot, which changes the boot settings. A machine set up
+  before keeps what its config holds. With no screen connected, as on
+  a server over ssh, none of the three is set up, and each says the
+  command that does.
+- `spark-shell on terminal --yes` does what `on --yes` did: the
+  terminal, and no part the config does not already hold. Scripts
+  that want the old behavior use it. `spark-shell update` keeps the
+  parts you have.
+
 ## v0.221.2
 
 - System, running: the terminal's row no longer offers end, which

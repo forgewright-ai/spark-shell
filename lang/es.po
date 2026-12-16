@@ -11182,3 +11182,15 @@ msgstr "tus ajustes se quedan: %s"
 
 msgid "%s and %s (your screens as you arranged them)"
 msgstr "%s y %s (tus pantallas como las ordenaste)"
+
+msgid "spark-shell on: %s is not known here (only desktop, login and terminal are)"
+msgstr "spark-shell on: %s no se conoce aquí (solo desktop, login y terminal)"
+
+msgid "no screen is connected here: spark-shell on desktop sets it up"
+msgstr "no hay pantalla conectada aquí: spark-shell on desktop lo instala"
+
+msgid "no screen is connected here: spark-shell on login sets it up"
+msgstr "no hay pantalla conectada aquí: spark-shell on login lo instala"
+
+msgid "no screen is connected here: spark-shell quiet boot on sets it up"
+msgstr "no hay pantalla conectada aquí: spark-shell quiet boot on lo instala"

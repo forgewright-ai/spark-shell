@@ -61,7 +61,7 @@ def measure(tree, builds, output):
     def timed(*argv, **kwargs):
         start = time.monotonic()
         result = run(*argv, **kwargs)
-        if tuple(argv[-2:]) == ('on', '--yes'):
+        if tuple(argv[-2:]) == ('terminal', '--yes'):
             installation.append(round(time.monotonic()-start, 3))
         return result
     desktop.sh = timed

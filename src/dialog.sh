@@ -71,7 +71,7 @@ patch_fits() {   # patch_fits TAG -- of a trusted TAG: a release key's, or nothi
     case $(sh "$REPO/test/lane.sh" --base "refs/tags/$_pfb" --at "refs/tags/$1" 2>/dev/null | sed -n 's/^lane=//p') in fast|standard) return 0 ;; esac
     return 1
 }
-cmd_update() {   # the clone moves forward to the newest signed tag that holds its commit; then on --yes when the seat is on
+cmd_update() {   # the clone moves forward to the newest signed tag that holds its commit; then on terminal --yes when the seat is on
     REFUSE_AS=update
     config_load
     command -v git >/dev/null 2>&1 || refuse "$(tl 'git is not installed')"
@@ -112,14 +112,14 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || refuse "the clone has changes of its own (git -C $REPO status) -- nothing moved"   # the dry run too: it says what the run would do
     if [ "$MODE" = dry ]; then
         echo "spark-shell update: would move $_here -> $_to, signed by ${_by:-a key in allowed-signers}$_note"
-        ! seat_on || echo "spark-shell update: then spark-shell on --yes, from $_to"
+        ! seat_on || echo "spark-shell update: then spark-shell on terminal --yes, from $_to"
         return 0
     fi
     git -C "$REPO" -c advice.detachedHead=false checkout -q --detach "refs/tags/$_to" 2>/dev/null || refuse "$(tl 'could not move the clone to %s' "$_to")"
     echo "$(tl 'spark-shell update: %s, signed by %s (was %s)%s' "$_to" "${_by:-a key in allowed-signers}" "$_here" "$_note")"
     seat_on || return 0
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
-    exec "$REPO/spark-shell" on --yes     # the new tree applies itself
+    exec "$REPO/spark-shell" on terminal --yes     # the new tree applies what the config holds, never a part it did not have
 }
 release_newest() {   # -> the newest release tag on origin's own branches that a key in allowed-signers signed and that fits its kind; false when none
     for _rn in $(git -C "$REPO" tag -l 'v[0-9]*.[0-9]*' --sort=-v:refname); do

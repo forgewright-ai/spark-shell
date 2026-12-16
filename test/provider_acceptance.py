@@ -1183,10 +1183,15 @@ wait $!
         fcntl.flock(held, fcntl.LOCK_EX)
         started, start = session(call(2, "files_extract", path=str(root / "downloads/disk.img.gz")))
         job = started[2]["result"]["structuredContent"]["lit"][len("files:job:"):]
-        replies, beside = session(rpc(3, "resources/read", uri=uri))
-        self.assertIn("watch", row(replies, 3, job), "the job goes on as the page answers")
+        # beside its job read as alone is: the median of three. One read beside took 9.2 s against 1.9 s alone once on
+        # the reference machine under other sessions' load (2026-12-16), and a single read was the whole measure
+        reads = [session(rpc(3, "resources/read", uri=uri)) for _ in range(3)]
+        beside = sorted(t for _, t in reads)[1]
+        for replies, _ in reads:
+            self.assertIn("watch", row(replies, 3, job), "the job goes on as the page answers")
         self.assertLess(start, alone + 1.0, "the start returns while its job cannot run: apart, a second past a read at most")
-        self.assertLess(beside, alone * 1.5 + 0.25, "the page answers beside its live job about as fast as alone")
+        self.assertLess(beside, alone * 1.5 + 0.25, "the page answers beside its live job about as fast as alone (the three beside: %s, load %s)"
+                        % (", ".join("%.2f" % t for _, t in reads), " ".join("%.1f" % x for x in os.getloadavg())))
         print("  ok   an extract starts apart and the page answers beside it: alone %.2f s, beside %.2f s, start %.2f s" % (alone, beside, start),
               file=sys.stderr)
         fcntl.flock(held, fcntl.LOCK_UN)
