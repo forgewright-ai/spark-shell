@@ -9,6 +9,9 @@
   can hit it; found results and questions use the same rows as the
   other pages.
 - A file found by a search lists "view" once in its actions.
+- Do not disturb, mute, Bluetooth, the on-screen keyboard, the memory
+  guard and the battery's warning and shut down are switches, as every
+  other on and off setting is.
 
 ## v0.222.3
 

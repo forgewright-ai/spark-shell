@@ -774,7 +774,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows hold it as their third step
             | .rows |= map((.tool // {}) as $t | ($t.name // "") as $n   # a setting the panel turns over by a verb is a switch on a page: its own name, and the verb for a search (also)
                 | {notifications_do_not_disturb: "do not disturb", keyboard_screen: "on-screen keyboard", power_battery_warning: "low battery warning", power_battery_shutdown: "shut down at low battery",
-                   bt_power: "bluetooth power", out_mute: "mute", out_unmute: "mute", mic_mute: "mute", mic_unmute: "mute"}[$n] as $w
+                   bt_power: "bluetooth", out_mute: "mute", out_unmute: "mute", mic_mute: "mute", mic_unmute: "mute"}[$n] as $w
                 | if $w == null then . else
                     (if ($t.arguments | has("state"))
                      then {on: ($t.arguments.state == "off"), turn_on: ($t | .arguments.state = "on"), turn_off: ($t | .arguments.state = "off")}
