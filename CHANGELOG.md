@@ -5,8 +5,6 @@
 - Notes: the key row shows the page's keys, as files does; a note's
   rename (F2), move (F6) and trash (F8) are under actions (F9), each
   with its key.
-- Files: recent sits with the trash in a small group at the bottom of
-  your home, recent first; your folders come first.
 - Files: after Enter on "..", Up and Down move the light at once, as
   after Esc; the folder you came from is lit.
 - Files' key row says F9 for actions, as every other page does; Tab

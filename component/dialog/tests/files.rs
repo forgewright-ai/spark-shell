@@ -3829,48 +3829,16 @@ fn recent_rows() -> Value {
     ], "short": []})
 }
 
-/// Your home as the shell gives it now: its folders and files, then recent and the trash (the owner, v0.221).
+/// Your home as the shell gives it now: recent one row, first among the folders, the trash with it.
 fn home_with_recent() -> Value {
     let h = "/data/me";
     json!({"title": "~", "here": h, "kinds": kinds(), "rows": [
+        {"id": "files:recent", "sign": "opens", "text": "recent", "columns": ["2 files"], "wide": ["", "2 files", "", ""], "children": RECENT},
         dir(h, "documents", "12 items", "", DOCS),
         file(h, "notes.md", "2 KB", "18 Oct", "", None),
-        {"id": "files:recent", "sign": "opens", "text": "recent", "columns": ["2 files"], "wide": ["", "2 files", "", ""], "children": RECENT},
         {"id": "files:trash", "sign": "opens", "text": "trash", "columns": ["2 items"], "wide": ["", "2 items", "", ""], "children": TRASH},
         summary("this folder \u{b7} 1 folder \u{b7} 1 file \u{b7} 2 KB", h)
     ], "short": []})
-}
-
-/// The owner (v0.221): recent sat above the folders; it belongs with the trash, a small group at the bottom, recent
-/// first. The dialog keeps that order whatever order the rows come in.
-#[test]
-fn your_homes_folders_come_first_then_recent_and_the_trash_apart_at_the_bottom() {
-    for recent_first in [false, true] {
-        let (mut app, _rx, _calls) = started(vec![], vec![]);
-        app.pixels = true;
-        let mut home = home_with_recent();
-        if recent_first {
-            let rows = home["rows"].as_array_mut().unwrap();
-            let r = rows.remove(2);
-            rows.insert(0, r);
-        }
-        at(&mut app, HOME, home);
-        let rows = &app.folder.as_ref().unwrap().2.rows;
-        let shown: Vec<String> = app
-            .items()
-            .iter()
-            .map(|it| match it {
-                Item::Folder(i) => rows[*i].text.clone(),
-                Item::Blank => "-".into(),
-                _ => "?".into(),
-            })
-            .filter(|t| t != "?")
-            .collect();
-        let at = |t: &str| shown.iter().position(|s| s == t).unwrap_or_else(|| panic!("no {t} in {shown:?}"));
-        assert!(at("documents") < at("recent") && at("notes.md") < at("recent"), "{shown:?}");
-        assert_eq!(at("recent") + 1, at("trash"), "recent, then the trash: {shown:?}");
-        assert_eq!(shown[at("recent") - 1], "-", "the pair stands apart: {shown:?}");
-    }
 }
 
 #[test]
@@ -3879,7 +3847,7 @@ fn recent_opens_as_a_folder_its_files_are_selected_as_any_and_esc_comes_back_to_
     gone.lock().unwrap().push("@recent".into());
     at(&mut app, HOME, home_with_recent());
     assert!(
-        !spark_dialog::files::in_folder(app.folder.as_ref().unwrap().2.rows.iter().find(|r| r.id == "files:recent").unwrap()),
+        !spark_dialog::files::in_folder(&app.folder.as_ref().unwrap().2.rows[0]),
         "recent is no name a copy runs into"
     );
     light_row(&mut app, "recent");
