@@ -1138,7 +1138,7 @@ impl App {
             HintKey::Copy | HintKey::CopyPath => spark_theme::lang::tr("nothing to copy here"),
             HintKey::Move => spark_theme::lang::tr("nothing to move here"),
             HintKey::New => spark_theme::lang::tr("no new folder here"),
-            HintKey::Trash => spark_theme::lang::tr("nothing to trash here"),
+            HintKey::Trash => spark_theme::lang::tr("nothing to remove here"),
             HintKey::Compress => spark_theme::lang::tr("nothing to compress here"),
             _ => spark_theme::lang::tr("no actions here"),
         }
@@ -1567,9 +1567,8 @@ impl App {
         if verb != Verb::Purge {
             self.files.clear_checks();
         }
-        // the batch's undo is its own: the undo standing before it goes, so a refused step can never take it
-        self.undo = None;
-        self.files.undo_more.clear();
+        // the batch's undo is its own: the undo standing before it is put by, so a refused step can never take it
+        self.undo_put_by();
         let calls: Vec<(Call, String)> = steps.iter().map(|(s, n)| (s.call.clone(), n.clone())).collect();
         let mut batch = Batch::new(verb, dest_title, calls, skipped);
         batch.total += seeded.len();
@@ -1680,6 +1679,7 @@ impl App {
         if let Some(r) = self.reply.as_mut() {
             r.undo = self.undo.is_some();
         }
+        self.undo_next();
         if let Some(p) = self.files() {
             self.providers[p].dirty = true;
         }

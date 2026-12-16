@@ -1697,9 +1697,6 @@ msgstr "nada que mostrar"
 msgid "nothing to sort here"
 msgstr "aquí no hay nada que ordenar"
 
-msgid "nothing to trash here"
-msgstr "aquí no hay nada que enviar a la papelera"
-
 msgid "nothing to view here"
 msgstr "aquí no hay nada que ver"
 
@@ -8855,7 +8852,7 @@ msgid "CUPS still lists that printer; the removal is not confirmed"
 msgstr "CUPS aún lista esa impresora; no se confirma que se quitara"
 
 msgid "removed %s"
-msgstr "%s quitada"
+msgstr "se quitó %s"
 
 msgid "this CUPS has no test page to print"
 msgstr "este CUPS no tiene una página de prueba para imprimir"
@@ -11489,3 +11486,20 @@ msgstr "tecla Bloq Mayús:"
 
 msgid "keyboard compose"
 msgstr "tecla de composición:"
+msgid "entry removed"
+msgstr "entrada quitada"
+
+msgid "nothing to remove here"
+msgstr "nada que quitar aquí"
+
+msgid "could not forget %s"
+msgstr "no se pudo olvidar %s"
+
+msgid "forgot %s"
+msgstr "%s olvidado"
+
+msgid "not removed: its undo could not be kept"
+msgstr "no se quitó: no se pudo guardar cómo deshacerlo"
+
+msgid "remove the selected row"
+msgstr "quitar la fila seleccionada"

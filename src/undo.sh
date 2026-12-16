@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- undo: the step and its journal
-# reads: ANIMATION_NAMES BAR_FULL BAR_SYS CONFIG FONT_FACES GLYPH_FAMILIES KB_RE LAYOUTS_DIR LAYOUT_LAST MODE OS ROOT STATE_DIR TAB THEME_COLOR_WORDS TMP US WALL_NAMES WORDS_TAKE YES
+# reads: ANIMATION_NAMES BAR_FULL BAR_SYS CONFIG FONT_FACES GLYPH_FAMILIES KB_RE KEPT_LAYOUTS LAYOUTS_DIR LAYOUT_LAST MODE OS ROOT STATE_DIR TAB THEME_COLOR_WORDS TMP US WALL_NAMES WORDS_TAKE YES
 pair_row() { printf '%s\t%s\n' "$1" "$2"; }   # pair_row COMMAND WORDS -> one receipt line: the command, then what the person reads
 panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORDS" that takes the step back, or nothing
     _p=$1; _a=$2; shift 2; _arg=$*
@@ -17,7 +17,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
             esac
             pair_row "$(printf '%s' "$_back")" "$(tl '%s restored' "$_name")" ;;
         layout:save) _n=$(layout_name_of "$_arg"); [ -z "$_n" ] || [ -e "$LAYOUTS_DIR/$_n" ] || pair_row "$(printf 'delete %s' "$_n")" "$(tl '%s deleted again' "$_n")" ;;
-        layout:delete) [ ! -f "$LAYOUTS_DIR/$_arg" ] || pair_row "$(printf 'restore %s' "$_arg")" "$(tl '%s is back' "$_arg")" ;;
+        layout:delete) [ ! -f "$LAYOUTS_DIR/$_arg" ] && [ ! -f "$KEPT_LAYOUTS/$_arg" ] || pair_row "$(printf 'restore %s' "$_arg")" "$(tl '%s is back' "$_arg")" ;;
         layout:rename) _n=$(layout_name_of "${_arg#* to=}"); [ -z "$_n" ] || pair_row "$(printf 'rename %s to=%s' "$_n" "${_arg%% *}")" "$(tl '%s has its name again' "${_arg%% *}")" ;;
         display:touch) _tcd=${_arg%% *}; [ -z "$(touch_mapped "$_tcd")" ] || return 0   # back to automatic; from a screen, the step's receipt takes it back (none for one off or unplugged)
             _tcn=$(touch_devices | awk -F '\t' -v d="$_tcd" '$1 == d { print $2; exit }'); [ -z "$_tcn" ] || pair_row "$(printf 'touch %s screen=auto' "$_tcd")" "$(tl '%s automatic' "$_tcn")" ;;
@@ -105,7 +105,8 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
             else _iad=$(jq -r .address "$TMP/netdrive.inv"); _in=$(jq -r .name "$TMP/netdrive.inv"); fi
             case $_il in login) _is=login ;; -) _is=yes ;; *) _is=no ;; esac
             _ic=no; [ -z "$_ip" ] || _ic=yes
-            pair_row "$(printf 'restore %s saved=%s connected=%s' "$(netdrive_target "$_iad" "$_iu")" "$_is" "$_ic")" "$(tl '%s as it was' "$_in")" ;;
+            _if=''; [ "$_a" != forget ] || _if=' record=forget'   # a forget's undo reads the record it wrote
+            pair_row "$(printf 'restore %s saved=%s connected=%s%s' "$(netdrive_target "$_iad" "$_iu")" "$_is" "$_ic" "$_if")" "$(tl '%s as it was' "$_in")" ;;
         storage:unlock) pair_row "$(printf 'lock %s' "$_arg")" "$(tl 'the volume locked')" ;;
         storage:mount|storage:unmount) storage_list > "$TMP/storage.l"; _im=$(storage_find fs "$_arg" | cut -d "$US" -f5)
             case $_a:$_im in mount:) pair_row "$(printf 'unmount %s' "$_arg")" "$(tl '%s unmounted' "$_arg")" ;; unmount:?*) pair_row "$(printf 'mount %s' "$_arg")" "$(tl '%s mounted' "$_arg")" ;; esac ;;

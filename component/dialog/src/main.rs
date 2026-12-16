@@ -1864,7 +1864,7 @@ fn main() {
                 shown_icons.clear();
                 dirty = true;
             }
-            Ev::Term(Event::Key(k)) if app.cfg.keys.takes(&k) => {
+            Ev::Term(Event::Key(k)) if app.takes(&k) => {
                 // in a window of its own the dialog asks for the clipboard itself, where a terminal pasted for it:
                 // Ctrl+V or Ctrl+Shift+V the clipboard, Shift+Insert what the pointer last selected; a key a person
                 // bound to an action stays that action's
