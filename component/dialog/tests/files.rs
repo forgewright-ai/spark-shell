@@ -4023,3 +4023,33 @@ fn the_dialogs_folder_read_asks_for_a_jobs_receipt_and_says_so() {
     let read = calls.lock().unwrap().iter().find(|c| c["read"] == DOCS).cloned().unwrap();
     assert_eq!(read["told"], json!(true), "{read}");
 }
+
+/// The owner (v0.221): after Enter on "..", Up moved nothing, as the line held the keys. Every way back to a folder
+/// lands with the list holding the keys and the folder you came from lit, so Up and Down move the light at once.
+#[test]
+fn every_way_back_to_a_folder_hands_the_list_the_keys_on_the_folder_you_came_from() {
+    for way in ["dotdot", "escape", "left", "arrow", "crumb"] {
+        let (mut app, rx, _calls) = started(vec![], vec![]);
+        app.pixels = true;
+        light_row(&mut app, "documents");
+        app.enter();
+        assert!(pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, u, _)| u == DOCS)), "{way}: in documents");
+        match way {
+            "dotdot" => {
+                light_row(&mut app, "..");
+                app.enter();
+            }
+            "escape" => app.escape(),
+            "left" => app.left(),
+            "arrow" => app.back_key(), // the back arrow by the crumbs
+            _ => app.files_go_to(HOME), // the crumb of your home
+        }
+        assert!(pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, u, _)| u == HOME)), "{way}: back home");
+        assert_eq!(lit(&app).as_deref(), Some("documents"), "{way}: the folder you came from is lit");
+        assert_eq!((app.in_list, app.list_keys), (true, true), "{way}: the list holds the keys");
+        app.down();
+        assert_eq!(lit(&app).as_deref(), Some("downloads"), "{way}: Down moves the light at once");
+        app.up();
+        assert_eq!(lit(&app).as_deref(), Some("documents"), "{way}: and Up");
+    }
+}

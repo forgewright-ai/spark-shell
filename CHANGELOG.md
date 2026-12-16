@@ -7,6 +7,8 @@
   with its key.
 - Files: recent sits with the trash in a small group at the bottom of
   your home, recent first; your folders come first.
+- Files: after Enter on "..", Up and Down move the light at once, as
+  after Esc; the folder you came from is lit.
 
 ## v0.221
 

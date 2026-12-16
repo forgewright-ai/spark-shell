@@ -5893,6 +5893,9 @@ impl App {
         if let Some((_, sel, in_list, scroll, month)) = self.navigation.iter().find(|(view, ..)| *view == self.view) {
             self.sel = *sel;
             self.in_list = *in_list;
+            // a page come back to with its row lit (Enter on "..", a crumb) hands the list the keys, as Esc and Left do:
+            // Up and Down move the light at once (the owner, v0.221)
+            self.list_keys = *in_list;
             self.scroll = *scroll;
             self.month_offset = *month;
         }
