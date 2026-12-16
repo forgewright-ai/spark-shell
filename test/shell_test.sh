@@ -13912,15 +13912,16 @@ mcp theme "$(call 1 theme_delete '{"name":"coast"}')"; sed -i.bak 's/^WALLPAPER=
 # what a restore reads beside a theme is the undo's own: notes the folder held before go at the delete, one written since
 # names only the theme's own plain file and a family's file, and a theme that arrives with a dotfile is refused
 _wo=$H/outside.png; a_picture "$_wo"; _vj=$H/victim.json; printf '{"variants":{}}' > "$_vj"; _wn=''
-reset; T hill >/dev/null; _w0=$(_wq); printf '%s\n%s\n' "$th/day/../../../../outside.png" "$_w0" > "$th/day/.wallpaper"; printf '%s\tx\t{}\n' "$_vj" > "$th/day/.families"
+reset; a_picture "$th/day/day.png"; T hill >/dev/null; _w0=$(_wq); printf '%s\n%s\n' "$th/day/../../../../outside.png" "$_w0" > "$th/day/.wallpaper"; printf '%s\tx\t{}\n' "$_vj" > "$th/day/.families"
 mcp theme "$(call 1 theme_delete '{"name":"day"}')"; [ ! -e "$th/.deleted/day/.wallpaper" ] && ! grep -qF "$_vj" "$th/.deleted/day/.families" 2>/dev/null || _wn="$_wn [kept at the delete]"
-_wf=''; for _wg in "$th"/.deleted/day/*.png; do _wf=${_wg##*/}; done; [ -f "$th/.deleted/day/$_wf" ] || _wn="$_wn [day has no picture]"
-for _wp in "$th/day/../day/$_wf" "$_wo" "$th/day/none.png" "$th/day/"; do
+[ -f "$th/.deleted/day/day.png" ] || _wn="$_wn [day has no picture]"
+for _wp in "$th/day/../day/day.png" "$_wo" "$th/day/none.png" "$th/day/"; do
     [ -d "$th/.deleted/day" ] || mcp theme "$(call 1 theme_delete '{"name":"day"}')"
     printf '%s\n%s\n' "$_wp" "$(_wq)" > "$th/.deleted/day/.wallpaper"; printf '%s\tx\t{}\n' "$_vj" > "$th/.deleted/day/.families"
     mcp theme "$(call 1 theme_restore '{"name":"day"}')"; [ "$(_wq)" = "$_w0" ] && whole "$th/day" || _wn="$_wn [$_wp: $(_wq)]"
 done
 [ "$(cat "$_vj")" = '{"variants":{}}' ] || _wn="$_wn [a file that is no family's: $(cat "$_vj")]"
+rm -f "$th/day/day.png"
 for _wd in .wallpaper .families ..x; do
     rm -rf "$H/dot"; cp -R "$th/day" "$H/dot"; : > "$H/dot/$_wd"
     _o=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; gallery_theme_ok "$2" day; rm -rf "$TMP"' sh "$REPO" "$H/dot" 2>/dev/null) || :
