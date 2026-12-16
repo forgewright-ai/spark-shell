@@ -2478,7 +2478,11 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     .take_while(|r| !matches!(r.k, K::Head(..)))
             };
             // a switch among rows that keep the check's room starts its name with theirs
-            set_in = if group().any(|r| matches!(&r.k, K::One { sign: "check", .. })) { 2.0 * m.cw } else { 0.0 };
+            set_in = if group().any(|r| matches!(&r.k, K::One { sign: "check", .. })) {
+                2.0 * m.cw
+            } else {
+                0.0
+            };
             // the names of the rows that have second words: a row with none (a note, a new reminder) moves no column
             // (v0.176.3: the Calendar's time stood past "no reminders ahead")
             let names = group()

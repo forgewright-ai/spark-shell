@@ -3416,11 +3416,14 @@ fn a_switch_among_checked_rows_starts_with_them() {
     let mut p = Provider::new("out");
     p.ready = true;
     let call = |name: &str| json!({"name": name, "arguments": {}});
-    p.rows = spark_dialog::model::rows(&json!({"title": "sound", "rows": [
+    p.rows = spark_dialog::model::rows(
+        &json!({"title": "sound", "rows": [
         {"id": "out:use:1", "sign": "blank", "text": "speakers", "tool": call("out_use")},
         {"id": "out:show:2", "sign": "check", "text": "screen"},
         {"id": "out:switch:mute", "sign": "blank", "text": "mute", "switch": {"on": false, "turn_on": call("out_mute"), "turn_off": call("out_unmute")}},
-        {"id": "out:louder", "sign": "blank", "text": "louder", "tool": call("out_adjust")}]}).to_string())
+        {"id": "out:louder", "sign": "blank", "text": "louder", "tool": call("out_adjust")}]})
+        .to_string(),
+    )
     .unwrap();
     a.providers = vec![p];
     a.pixels = true;
