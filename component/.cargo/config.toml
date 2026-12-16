@@ -1,4 +1,8 @@
-# What cargo runs (a test above all) keeps its state in target/, never in the home of whoever runs it: the dialog's tests
-# wrote their steps into the person's own step log (~/.local/state/spark-shell/audit), on two machines, 2026-12-16.
+# What cargo runs (a test above all) keeps its settings, state, cache and data in target/, never in the home of whoever
+# runs it: the dialog's tests wrote their steps into the person's own step log (~/.local/state/spark-shell/audit), on two
+# machines, 2026-12-16. HOME stays: the toolchain itself lives there.
 [env]
+XDG_CONFIG_HOME = { value = "target/config", relative = true, force = true }
 XDG_STATE_HOME = { value = "target/state", relative = true, force = true }
+XDG_CACHE_HOME = { value = "target/cache", relative = true, force = true }
+XDG_DATA_HOME = { value = "target/data", relative = true, force = true }
