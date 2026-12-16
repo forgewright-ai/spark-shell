@@ -13245,9 +13245,11 @@ fi
 # and DISPLAY_ key of config.example is set by a row, BAR_OVERFLOW and DIALOG_TALK aside. It fails on v0.192's rows,
 # where text size stood on theme and bar, and the screensaver on display and theme
 cp "$cfg" "$H/cfg.guard"; printf 'DESKTOP=sway\nTHEME=nord\nDISPLAY_SAVER=art\n' > "$cfg"
+_gsp=''; [ -e "$H/.local/bin/spark" ] || { _gsp=1; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"; }   # with spark: without it home's rows that need it set nothing
 for _gp in theme display bar home; do
     mcp "$_gp" "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_gp/rows\"}")" && ans 1 | jq -c --arg p "$_gp" '.result.contents[0].text | fromjson | {page: $p, rows: .rows}'
 done > "$H/guard.json"
+[ -z "$_gsp" ] || rm -f "$H/.local/bin/spark"
 cp "$H/cfg.guard" "$cfg"
 _gd=$(jq -rs '
     def own: select(.id | test("^(display|theme):(screen|brightness|touch)[:/]|^theme:settings:|^theme:show:|^theme:more$") | not);
