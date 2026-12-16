@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.220.1
+
+- spark-shell off removes the file of screen stills it wrote, and says
+  which settings it keeps: your config, and your screens as you
+  arranged them.
+- When the firewall check stops a package install, the packages row
+  says so; it said the package manager could not install them.
+- On Arch, Fedora and openSUSE Tumbleweed, spark-shell on desktop
+  installs polkit: the firewall and network pages need it, and a
+  minimal install may lack it.
+- On Arch, spark-shell on desktop names pipewire-jack, so pacman no
+  longer asks which provider of jack to take. Where jack2 is already
+  installed it stays, and a row says how to replace it.
+
 ## v0.220
 
 - On Void and openSUSE Tumbleweed, when the package manager says the
