@@ -3159,27 +3159,12 @@ fn homes_mark_is_a_target_of_a_fingertip_that_goes_home_and_on_home_clears_the_s
     );
 }
 
-/// The text's size in the measures a face of `points` has, as Monaspace's at 12 does.
-fn at_points(points: f64) -> Metrics {
-    let k = points / 12.0;
-    let r = |v: f64| (v * k).round();
-    Metrics {
-        cw: r(M.cw),
-        ch: r(M.ch),
-        up: r(M.up),
-        sw: r(M.sw),
-        sh: r(M.sh),
-        sup: r(M.sup),
-        big: Metrics::big_of(r(M.cw), r(M.up)),
-    }
-}
-
 /// One size (#a5-home-consistency): no row and no other target is under a finger's 44 pixels, at any text size, in a
 /// narrow window, at the tablet's size and in a wide one. A row cut by the list's edge is the list's scroll, not a size.
 #[test]
 fn no_target_is_under_a_fingers_size() {
     type Make = fn() -> App;
-    let pages: [(&str, Make); 9] = [
+    let pages: [(&str, Make); 10] = [
         ("home", home),
         ("apps", apps),
         ("app details", || {
@@ -3206,6 +3191,27 @@ fn no_target_is_under_a_fingers_size() {
             a.view = View::Talk;
             a
         }),
+        ("a question", || {
+            let mut a = files();
+            a.mode = spark_dialog::app::Mode::Confirm(spark_dialog::app::Step {
+                contract: None,
+                prov: 0,
+                call: spark_dialog::model::Call {
+                    name: "files_empty".into(),
+                    arguments: serde_json::Map::new(),
+                    ask: vec![],
+                    said: None,
+                    pick: None,
+                    value: None,
+                    children: None,
+                    key: None,
+                },
+                who: spark_dialog::app::Who::Person,
+                line: "empty the trash".into(),
+                typed: false,
+            });
+            a
+        }),
         ("connections", || {
             let mut a = files();
             a.view = View::Connections;
@@ -3214,20 +3220,14 @@ fn no_target_is_under_a_fingers_size() {
     ];
     let mut small = std::collections::BTreeSet::new();
     for points in [10.0, 13.0, 18.0] {
-        let m = at_points(points);
+        let m = common::at_points(points);
         for (w, h) in [(700.0, 900.0), (1280.0, 800.0), (1920.0, 1080.0)] {
             for (name, make) in &pages {
                 let mut a = make();
                 assert_ne!(kind(&a), Kind::Grid, "{name} is drawn as rows");
                 a.size = size(&a, &m, w, h);
                 let s = build(&a, &nord(), &m, w, h, &[]);
-                for t in &s.hits {
-                    let cut = s.lists.iter().any(|l| (t.y - l.y).abs() < 0.5 || (t.y + t.h - l.y - l.h).abs() < 0.5);
-                    if t.w < 44.0 || (t.h < 44.0 && !cut) {
-                        let kind = format!("{:?}", t.target);
-                        small.insert(format!("{name} at {points}: {} {}x{}", kind.split('(').next().unwrap(), t.w, t.h));
-                    }
-                }
+                small.extend(common::under_a_finger(&s).into_iter().map(|t| format!("{name} at {points}: {t}")));
             }
         }
     }
