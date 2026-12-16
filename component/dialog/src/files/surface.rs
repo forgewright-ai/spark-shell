@@ -1192,7 +1192,7 @@ impl App {
             HintKey::CopyPath => self.files_copy_path(),
             HintKey::Compress => self.files_compress_now(),
             // on the notes page F7 is a new note, no question; a new folder is in the folder's actions (crate::notes)
-            HintKey::New if self.notes_here().is_some() => {
+            HintKey::New if self.notes_here().is_some() && self.picking.is_none() && self.attaching.is_none() && self.mode == Mode::Normal => {
                 if let Some(here) = self.notes_here() {
                     self.notes_new_here(here);
                 }

@@ -2927,9 +2927,9 @@ fn f2_renames_a_layout_and_a_category_from_the_name_as_it_is() {
         {"name": "layout_rename", "title": "layout rename NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "to": {"type": "string"}}}}
     ]}));
     let mut layouts = Provider::new("layout");
-    notes.tools = tools;
-    notes.ready = true;
-    notes.rows = model::rows(
+    layouts.tools = tools;
+    layouts.ready = true;
+    layouts.rows = model::rows(
         &json!({"title": "layout", "rows": [
             {"id": "layout:1", "sign": "blank", "text": "Shopping", "tool": {"name": "layout_open", "arguments": {"name": "shopping"}},
              "more": [{"name": "layout_rename", "arguments": {"name": "shopping"}, "ask": ["to"], "said": "rename"}]},
@@ -2944,7 +2944,7 @@ fn f2_renames_a_layout_and_a_category_from_the_name_as_it_is() {
         ..Config::default()
     };
     let mut app = App::new(cfg, &[]);
-    app.providers = vec![notes];
+    app.providers = vec![layouts];
     app.view = View::Section(0);
     app.came_from = vec![View::Home];
     app.in_list = true;

@@ -86,7 +86,8 @@ fn opened_from_a_page_with_keys_of_its_own_help_leads_with_that_page() {
     let mut app = help_app(None);
     // the notes page: files' view of the notes folder, with its floor (#a5-notes-on-files)
     app.notes_floor = Some("/data/me/notes".into());
-    in_help(&mut app, View::Folder(idx(&app, "files"), "spark-shell://files/rows/notes".into()));
+    let files = idx(&app, "files");
+    in_help(&mut app, View::Folder(files, "spark-shell://files/rows/notes".into()));
     let items = app.items();
     assert_eq!(items[1], Item::Note("the notes you keep".into()), "the notes page");
     assert!(matches!(&items[2], Item::Key(w, ..) if w == "new note"), "{:?}", items[2]);
