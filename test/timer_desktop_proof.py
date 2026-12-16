@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The timer, for real (#a5-timer): on the desktop spark-shell on makes (test/desk.py's Desktop), on a headless sway,
-with spark's bar and the dialog. Typed over the calendar, "timer 10m tea" and "timer 1m eggs" start two; Enter on a
+with spark's bar and the dialog. Typed over the calendar, "timer 10m tea" and "timer 5m eggs" start two; Enter on a
 timer's row pauses it; the stopwatch runs and takes laps by key; the bar shows the time left beside the clock; a third
 timer rings within one second of its end, a notification with its words; no process runs that did not run before.
 
@@ -64,6 +64,24 @@ def main():
         d.key(words)
         d.key("-k", "Return")
 
+    def calendar():
+        """The calendar from anywhere, its rows read: the words typed over it go to its rows."""
+        d.shell("desktop", "home", "clock")
+        time.sleep(3)
+
+    def closed():
+        for _ in range(3):
+            if not d.dialog():
+                return True
+            d.key("-k", "Escape")
+            time.sleep(1)
+        return not d.dialog()
+
+    def step(cond, what):
+        if not cond:
+            d.sh("grim", str(out / ("failed-%s.png" % what.split()[0].lower())))
+        ok(cond, what)
+
     def lit(words):
         """The light on the row that holds WORDS: typed, they leave that row and the new reminder; Down twice."""
         d.key(words)
@@ -74,36 +92,35 @@ def main():
         d.start()
         open_home(d, "1")
         go(d, "clock")
+        time.sleep(3)
         programs = {name for name, found in d.census().items() if found}
 
         typed_over("timer 10m tea")
         tea = d.until(lambda: by_words("tea"), "the timer tea")
-        typed_over("timer 1m eggs")
+        typed_over("timer 5m eggs")
         eggs = d.until(lambda: by_words("eggs"), "the timer eggs")
-        ok(value(eggs, "LENGTH") == "60" and value(tea, "LENGTH") == "600", "timer 10m and timer 1m typed over the calendar start two")
+        ok(value(eggs, "LENGTH") == "300" and value(tea, "LENGTH") == "600", "timer 10m and timer 5m typed over the calendar start two")
 
         lit("tea")
         d.key("-k", "Return")
-        ok(_wait(lambda: value(tea, "LEFT")), "Enter on a timer's row pauses it")
+        step(_wait(lambda: value(tea, "LEFT")), "Enter on a timer's row pauses it")
         lit("stopwatch")
         d.key("-k", "Return")
-        ok(_wait(lambda: stopwatch.exists() and value(stopwatch, "START")), "Enter on the stopwatch's row starts it")
+        step(_wait(lambda: stopwatch.exists() and value(stopwatch, "START")), "Enter on the stopwatch's row starts it")
         time.sleep(2)
         d.key("-k", "F6")
         time.sleep(1)
         d.key("-k", "F6")
-        ok(_wait(lambda: stopwatch.exists() and stopwatch.read_text().count("LAP=") == 2), "F6 takes a lap, twice")
-        d.key("-k", "Escape")
-        time.sleep(2)
+        step(_wait(lambda: stopwatch.exists() and stopwatch.read_text().count("LAP=") == 2), "F6 takes a lap, twice")
+        calendar()
         d.sh("grim", str(out / "01-calendar-two-timers-one-paused-and-the-stopwatch.png"))
 
-        d.key("-k", "Escape")
-        d.until(lambda: not d.dialog(), "home closed", 10)
+        ok(closed(), "home closed")
         time.sleep(2)
         d.sh("grim", str(out / "02-bar-timer-beside-the-clock.png"))
 
         # a third timer, three seconds: it rings within one second of its end
-        go(d, "clock")
+        calendar()
         typed_over("timer 3s ring")
         ring = d.until(lambda: by_words("ring"), "the timer ring")
         end = int(value(ring, "END"))
@@ -111,7 +128,6 @@ def main():
         late = rang - end
         ok(late <= 1.0, "the timer rings within one second of its end, with the bar running", "%.2f s late" % late)
         print("     rang %.2f s after its end; RUNG %s for END %s" % (late, value(ring, "RUNG"), end), flush=True)
-        d.key("-k", "Escape")
         time.sleep(1)
         d.sh("grim", str(out / "03-the-ended-notification.png"))
         now = {name for name, found in d.census().items() if found}

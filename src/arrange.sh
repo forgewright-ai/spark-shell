@@ -163,7 +163,7 @@ EOF
     [ "$_pinned" != none ] || _pinned=''
     arrange_new "$_aro"
     if ! words_in "$_pinned" "$BAR_LEVELS"; then
-        for _arm in ${BAR_MODULES#workspaces }; do case $_arm in media|osk) continue ;; esac; case " $_pinned " in *" $_arm "*) ;; *) _hidden="$_hidden $_arm" ;; esac; done   # a line of v0.147 says nothing of media and osk, made after it
+        for _arm in ${BAR_MODULES#workspaces }; do case $_arm in media|osk|timer) continue ;; esac; case " $_pinned " in *" $_arm "*) ;; *) _hidden="$_hidden $_arm" ;; esac; done   # a line of v0.147 says nothing of media, osk and the timer, made after it
         _pinned=out
     fi
     _argn=''
