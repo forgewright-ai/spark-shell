@@ -2991,7 +2991,10 @@ def execute(section, request):
     Path(sys.argv[3]).write_text(json.dumps(request))
     return {"status": "succeeded"}
 authorization._native_call = execute
-Path(sys.argv[4]).write_text(json.dumps(authorization.human_call("storage", {"name": "storage_mount", "arguments": {"name": "fs:exact"}})))
+# the reply is written aside and renamed into place: the test waits for the name, and once read a file the child had
+# made and not yet written (an empty reply, macOS, 2026-12-15)
+Path(sys.argv[4] + ".new").write_text(json.dumps(authorization.human_call("storage", {"name": "storage_mount", "arguments": {"name": "fs:exact"}})))
+os.replace(sys.argv[4] + ".new", sys.argv[4])
 '''
         for answer in (b"no\n", b"yes\n", b"\x03"):
             with self.subTest(answer=answer):
