@@ -368,14 +368,14 @@ case ${1:-} in
                 printf '{"type":"root","nodes":[{"type":"output","name":"DP-1","nodes":[{"type":"workspace","name":"%s","num":%s,"focused":true,"fullscreen_mode":0,"nodes":[' "$num" "$num"
                 # with $HOME/fullscreen: a fullscreen window (77) on the workspace, and the panel floating under it with the pid the test wrote
                 [ ! -e "$HOME/aerc" ] || { printf '{"type":"con","id":79,"pid":300,"app_id":"foot","name":"aerc"}'; { [ -e "$HOME/fullscreen" ] || [ "$n" -gt 0 ]; } && printf ','; }   # a terminal running aerc
-                [ ! -e "$HOME/fullscreen" ] || { printf '{"type":"con","id":77,"pid":200,"app_id":"firefox","fullscreen_mode":1}'; [ "$n" -eq 0 ] || printf ','; }
+                [ ! -e "$HOME/fullscreen" ] || { printf '{"type":"con","id":77,"pid":%s,"app_id":"firefox","marks":[%s],"fullscreen_mode":1}' "$(cat "$HOME/win.pid" 2>/dev/null || echo 200)" "$(cat "$HOME/win.marks" 2>/dev/null || :)"; [ "$n" -eq 0 ] || printf ','; }
                 while [ "$i" -lt "$n" ]; do [ "$i" -eq 0 ] || printf ','; printf '{"type":"con","pid":%d,"id":%d}' $((100 + i)) $((1000 + i)); i=$((i + 1)); done
                 printf ']'
                 [ ! -e "$HOME/fullscreen" ] || printf ',"floating_nodes":[{"type":"floating_con","id":78,"app_id":"spark-dialog","pid":%s,"fullscreen_mode":0}]' "$(cat "$HOME/panel.ppid" 2>/dev/null || echo 1)"
                 echo '}]}]}' ;;
         esac ;;
     --) shift; echo "$*" >> "$log"
-        case "$*" in '[con_id=77] kill') rm -f "$HOME/fullscreen" ;; '[con_id=79] kill') rm -f "$HOME/aerc" ;; esac ;;
+        case "$*" in '[con_id=77] kill') [ -e "$HOME/stuck" ] || rm -f "$HOME/fullscreen" ;; '[con_id=79] kill') rm -f "$HOME/aerc" ;; esac ;;
 esac
 EOF
     for t in gimp-3.0 firefox micro gone player; do printf '#!/bin/sh\n:\n' > "$H/.local/bin/$t"; done   # gone: an app that opens no window
@@ -1107,6 +1107,9 @@ if want 10; then
 grep -q MICRO_TRUECOLOR "$REPO/template/linux/.bashrc" "$REPO/template/macos/.zshrc" && bad "MICRO_TRUECOLOR still exported" || ok "rc files: no MICRO_TRUECOLOR"
 grep -q -- '--no-unicode' "$REPO/template/linux/.bashrc" && grep -q -- '--no-unicode' "$REPO/template/macos/.zshrc" && ok "rc files: fzf asked for ASCII" || bad "fzf opts"
 grep -rEq '#[0-9a-fA-F]{6}' "$REPO/template" && bad "a template names a hex color" "$(grep -rnE '#[0-9a-fA-F]{6}' "$REPO/template" | head -2)" || ok "templates: no hex color anywhere"
+# the dialog's test hook (SPARK_SHELL_TEST_STATE): only a test sets it; no shipped file, unit or config does
+_ts=$(grep -rl --exclude-dir=.git --exclude-dir=target --exclude-dir=test --exclude-dir=tests SPARK_SHELL_TEST_STATE "$REPO" | grep -v -e '/component/dialog/src/test_state\.rs$' -e '/CHANGELOG\.md$' || :)
+[ -z "$_ts" ] && ok "the dialog's test hook: no shipped file sets SPARK_SHELL_TEST_STATE" || bad "SPARK_SHELL_TEST_STATE set outside the tests" "$_ts"
 if command -v bash >/dev/null 2>&1; then
     mkdir -p "$H/ezabin"; printf '#!/bin/sh\nexit 0\n' > "$H/ezabin/eza"; chmod +x "$H/ezabin/eza"
     _ez=$(PATH="$H/ezabin:$PATH" HOME=$H/ezahome EZA_COLORS='' bash --norc -ic ". '$REPO/template/linux/.bashrc' >/dev/null 2>&1; printf %s \"\$EZA_COLORS\"" 2>/dev/null </dev/null || :)
@@ -1941,7 +1944,7 @@ grep -q '^xwayland enable$' "$REPO/template/.config/sway/config" && ! grep -q '^
 grep -qxF 'bindsym --no-repeat $mod+Ctrl+Left exec @REPO@/spark-shell desktop window tap left' "$REPO/template/.config/sway/config" && grep -qxF 'bindsym $mod+Shift+space exec @REPO@/spark-shell desktop window float' "$REPO/template/.config/sway/config" \
     && grep -qxF 'bindsym $mod+minus exec @REPO@/spark-shell desktop pad keys' "$REPO/template/.config/sway/config" && grep -qxF 'bindsym $mod+m exec @REPO@/spark-shell desktop window min' "$REPO/template/.config/sway/config" \
     && grep -qxF 'bindsym $mod+Left exec @REPO@/spark-shell desktop window focus left' "$REPO/template/.config/sway/config" && grep -qxF 'bindsym $mod+h focus left' "$REPO/template/.config/sway/config" && grep -qxF 'bindsym $mod+Tab exec @REPO@/spark-shell desktop window back' "$REPO/template/.config/sway/config" \
-    && grep -qxF 'bindsym $mod+Shift+Left exec @REPO@/spark-shell desktop window move left' "$REPO/template/.config/sway/config" && grep -qxF 'bindsym $mod+q kill' "$REPO/template/.config/sway/config" && ! grep -q 'mod+Shift+q \|mod+Mod1+Left' "$REPO/template/.config/sway/config" \
+    && grep -qxF 'bindsym $mod+Shift+Left exec @REPO@/spark-shell desktop window move left' "$REPO/template/.config/sway/config" && grep -qxF 'bindsym $mod+q mark --add _spark_close; kill; exec @REPO@/spark-shell desktop window closing' "$REPO/template/.config/sway/config" && ! grep -q 'mod+Shift+q \|mod+Mod1+Left' "$REPO/template/.config/sway/config" \
     && ok "sway template: Super+arrow the focus to the window in sight that way, Super+Ctrl+arrow places the window once a tap, two quick taps to the next screen (v0.175), Super+Shift+arrow moves it, Super+Tab the window before, Super+m the pad, Super+q closes (v0.140)" || bad "sway window keys" "$(grep -n 'mod+Left\|mod+Shift+space\|mod+h ' "$REPO/template/.config/sway/config")"
 grep -qxF 'for_window [tiling] mark --add _spark-shell.new, exec @REPO@/spark-shell desktop window new' "$REPO/template/.config/sway/config" \
     && ok "sway template: a window that opens tiled wears the new mark and runs desktop window new, one rule (#262)" || bad "sway new window rule" "$(grep -n 'for_window' "$REPO/template/.config/sway/config")"
@@ -7694,6 +7697,74 @@ STUB
     [ "$(ans 2 | jq -c '.result.structuredContent.effect')" = '{"kind":"window","id":"77","title":"firefox","operation":"close"}' ] && [ ! -e "$HOME/fullscreen" ] \
         && [ "$_rt" = $((2 * _rr + 2)) ] && grep -qxF '[con_id=77] kill' "$H/.local/state/swaymsg.log" \
         && ok "provide window_close: the windows read once for the call's check, name and step, once to see the window gone, then the rows (#196)" || bad "provide window_close" "trees=$_rt read=$_rr $(ans 2) $(cat "$H/.local/state/swaymsg.log" 2>&1)"
+    # a window that does not close (force quit, part 2): before a close its row offers no end and end is refused; after
+    # a close that left it, the row offers to end the program behind it, by name; that end leaves a program that
+    # ignores TERM running, and the row then offers force, which ends it
+    if [ -r /proc/self/comm ]; then
+        printf '#!/usr/bin/env python3\nimport signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(600)\n' > "$H/spark-test-window"; chmod +x "$H/spark-test-window"
+        "$H/spark-test-window" & _wq=$!
+        _wqi=0; while [ "$_wqi" -lt 50 ]; do
+            _wqc=$(tr '\000' ' ' 2>/dev/null < "/proc/$_wq/cmdline") || _wqc=''
+            case $_wqc in *python*spark-test-window*) case $_wqc in *env\ *) ;; *) break ;; esac ;; esac
+            sleep 0.1; _wqi=$((_wqi + 1))
+        done
+        echo "$_wq" > "$HOME/win.pid"; touch "$HOME/fullscreen" "$HOME/stuck"
+        wrows() { ans "$1" | jq -c '.result.contents[0].text | fromjson'; }   # this part's own: the system part's rows and said are not here
+        wsaid() { ans "$1" | jq -r '.result.content[0].text'; }
+        wq_more() { wrows "$1" | jq -r '[.rows[] | select(.tool.arguments.name? == "77") | .more[] | select(.name | test("close|end|force")) | "\(.name)=\(.said)"] | join(" ")'; }
+        ( export SWAYSOCK=/tmp/x SPARK_SHELL_PROC=/proc
+          mcp window "$(rq 1 resources/read '{"uri":"spark-shell://window/rows"}')" "$(call 2 window_end '{"name":"77"}')" "$(call 3 window_close '{"name":"77"}')" \
+            "$(rq 4 resources/read '{"uri":"spark-shell://window/rows"}')" "$(call 5 window_end '{"name":"77"}')" "$(rq 6 resources/read '{"uri":"spark-shell://window/rows"}')" \
+            "$(call 7 window_force '{"name":"77"}')" "$(rq 8 resources/read '{"uri":"spark-shell://window/rows"}')" )
+        _wqw=0; wait "$_wq" 2>/dev/null || _wqw=$?
+        [ "$(wq_more 1)" = 'window_close=close' ] && ans 2 | jq -e '.result.isError // (.error != null)' >/dev/null && ans 3 | jq -e '.result.isError' >/dev/null \
+            && [ "$(wq_more 4)" = 'window_close=close window_end=end spark-test-window' ] \
+            && [ "$(wsaid 5)" = 'spark-test-window is still running after 5 seconds, 1 of 1: force ends what is left' ] \
+            && [ "$(wq_more 6)" = 'window_close=close window_end=end spark-test-window window_force=force spark-test-window' ] \
+            && [ "$(ans 7 | jq -r .result.structuredContent.receipt)" = 'spark-test-window forced to end: 1 process' ] && [ "$_wqw" = 137 ] && [ "$(wq_more 8)" = 'window_close=close' ] \
+            && ok "a window that does not close: no end offered or taken before a close; after it the row offers to end the program by its name, then force; force ends a program that ignores TERM, and the offers are gone" \
+            || bad "window end" "rows: $(wrows 1 | jq -c '[.rows[]? | {id, t: .tool.name, a: .tool.arguments, m: [.more[]?.name]}]' 2>&1 | cut -c1-600) | 1: $(wq_more 1) | 2: $(ans 2 | cut -c1-200) | 4: $(wq_more 4) | 5: $(wsaid 5) | 6: $(wq_more 6) | 7: $(ans 7 | cut -c1-200) | wait=$_wqw | 8: $(wq_more 8)"
+        kill -KILL "$_wq" 2>/dev/null || :
+        # through the watcher: the dialog's rows come from the provider's watcher, which keeps them in a folder of its own.
+        # After a close that left the window, the watcher sees the provider's record and tells the host the rows changed;
+        # with the record where the watcher does not look, the host is never told and the offer never shows (red, #279)
+        printf 'import time\ntime.sleep(600)\n' > "$H/spark-test-watch"; python3 -I "$H/spark-test-watch" & _wqv=$!
+        _wqi=0; while [ "$_wqi" -lt 50 ]; do case $(tr '\000' ' ' 2>/dev/null < "/proc/$_wqv/cmdline" || :) in *spark-test-watch*) break ;; esac; sleep 0.1; _wqi=$((_wqi + 1)); done
+        echo "$_wqv" > "$HOME/win.pid"; touch "$HOME/fullscreen" "$HOME/stuck"
+        _wv=$( { mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://window/rows"}')" "$(rq 2 resources/subscribe '{"uri":"spark-shell://window/rows"}')" "$(call 3 window_close '{"name":"77"}')"; sleep 8; } \
+            | SWAYSOCK=/tmp/x SPARK_SHELL_PROC=/proc SPARK_SHELL_PROVIDE_POLL=1 mcp_program window 2>/dev/null \
+            | jq -c 'select(.id == 3 or .method == "notifications/resources/updated") | if .id then "closed" else "updated" end' 2>/dev/null | paste -sd ' ' - || :)
+        kill "$_wqv" 2>/dev/null || :; wait "$_wqv" 2>/dev/null || :
+        case $_wv in '"closed" "updated"'*) ok "a close that left the window: the provider's watcher, in its own folder, sees it and tells the host the rows changed, so the offer to end shows in the dialog" ;;
+            *) bad "window end through the watcher" "$_wv" ;; esac
+        # a window whose process is the desktop's own (a terminal's, an X window that names Xwayland): no end is offered.
+        # A process named as the terminal is, the kept name; never pid 1, which as CI's root is a tail end could take
+        mkdir -p "$H/kept"; printf 'import time\ntime.sleep(600)\n' > "$H/kept/foot"
+        python3 -I "$H/kept/foot" & _wqk=$!
+        _wqi=0; while [ "$_wqi" -lt 50 ]; do case $(tr '\000' ' ' 2>/dev/null < "/proc/$_wqk/cmdline" || :) in *kept/foot*) break ;; esac; sleep 0.1; _wqi=$((_wqi + 1)); done
+        echo "$_wqk" > "$HOME/win.pid"
+        ( export SWAYSOCK=/tmp/x SPARK_SHELL_PROC=/proc
+          mcp window "$(rq 1 resources/read '{"uri":"spark-shell://window/rows"}')" "$(call 3 window_close '{"name":"77"}')" "$(rq 4 resources/read '{"uri":"spark-shell://window/rows"}')" )
+        kill "$_wqk" 2>/dev/null || :; wait "$_wqk" 2>/dev/null || :
+        [ "$(wq_more 4)" = 'window_close=close' ] && ok "a window that did not close and whose program is one of the desktop's own (the terminal's name): no end offered" || bad "window end untold" "$(wq_more 4) | $(wrows 4 | cut -c1-300)"
+        # Super+q's second half: sway marked the window and asked it to close. A window still marked is remembered; the
+        # same one pressed again within five seconds opens home at the windows; one that closed forgets; an old press
+        # is a first press again
+        if [ -r /proc/uptime ]; then
+            _wr=$(tmpd); chmod 700 "$_wr"
+            _wpy=$H/closebin; mkdir -p "$_wpy"; printf '#!/bin/sh\ncase "$*" in *home.py\\ open*) for a; do l=$a; done; echo "$l" >> "$HOME/close.asked"; exit 0 ;; esac\nexec %s "$@"\n' "$(command -v python3)" > "$_wpy/python3"; chmod +x "$_wpy/python3"
+            wclosing2() { XDG_RUNTIME_DIR=$_wr SWAYSOCK=/tmp/x PATH="$_wpy:$PATH" sh "$SH" desktop window closing >/dev/null 2>&1 || :; }
+            rm -f "$HOME/close.asked"; echo '"_spark_close"' > "$HOME/win.marks"
+            wclosing2; _w1=$(cut -d ' ' -f 1 "$_wr/spark-shell-window.close" 2>/dev/null || :); _w1a=$(cat "$HOME/close.asked" 2>/dev/null || :)
+            wclosing2; _w2=$(ls "$_wr"); _w2a=$(cat "$HOME/close.asked" 2>/dev/null || :)
+            echo '77 1' > "$_wr/spark-shell-window.close"; rm -f "$HOME/close.asked"; wclosing2; _w3=$(cut -d ' ' -f 1 "$_wr/spark-shell-window.close" 2>/dev/null || :); _w3a=$(cat "$HOME/close.asked" 2>/dev/null || :)
+            rm -f "$HOME/win.marks"; wclosing2; _w4=$(ls "$_wr")
+            [ "$_w1" = 77 ] && [ -z "$_w1a" ] && [ -z "$_w2" ] && [ "$_w2a" = window ] && [ "$_w3" = 77 ] && [ -z "$_w3a" ] && [ -z "$_w4" ] \
+                && ok "Super+q on a window that stays: the first press is remembered, a second within five seconds opens home at the windows, an old press counts as a first, and a window that closed is forgotten; nothing is ended by the key" \
+                || bad "second super q" "1: $_w1 [$_w1a] | 2: [$_w2] [$_w2a] | 3: $_w3 [$_w3a] | 4: [$_w4]"
+        fi
+        rm -f "$HOME/win.pid" "$HOME/win.marks" "$HOME/stuck"
+    fi
     rm -f "$HOME/fullscreen" "$HOME/aerc" "$H/win.list"
     printf 'DESKTOP=sway\nTHEME=dracula\n' > "$HOME/.config/spark-shell/config"
     line=$(sh "$SH" bar status --once)
@@ -8178,8 +8249,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 294 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 294 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 300 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 300 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"
@@ -8425,10 +8496,10 @@ ans 0 | jq -e '.result.contents[0].uri == "spark-shell://notes/rows" and .error 
 rm -f "$H/notes/behind-196.md"
 printf '# Shopping list\n- oat milk\n' > "$H/notes/shop-169.md"; printf 'plain first line\nthe vet on friday\n' > "$H/notes/vet-169.md"
 mcp notes "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://notes/page/$(b64u 'notes:open shop-169.md')\"}")" "$(rq 3 resources/read "{\"uri\":\"spark-shell://notes/rows/find/$(b64u 'vet friday')\"}")"
-ans 1 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.id == "notes:open shop-169.md")][0] | ([.more[].name] == ["notes_append", "notes_rename", "notes_trash"]) and (.page | startswith("spark-shell://notes/page/"))) and ([.rows[] | select(.text | startswith("append to"))] == [])' >/dev/null \
+ans 1 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.id == "notes:open shop-169.md")][0] | ([.more[].name] == ["notes_rename", "notes_trash", "notes_move"]) and (.page | startswith("spark-shell://notes/page/"))) and ([.rows[] | select(.text | startswith("append to"))] == [])' >/dev/null \
     && ans 2 | jq -r '.result.contents[0].text' | jq -e '.lines == ["Shopping list", "- oat milk"]' >/dev/null \
     && ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[].id] == ["notes:open vet-169.md"]' >/dev/null \
-    && ok "provide notes: append, rename and trash behind a note's row, no row of its own for append; Space shows the note; the notes that say every word, for a search from Home (#169)" || bad "notes steps" "$(head -c 900 "$H/mcp.out")"
+    && ok "provide notes: rename, trash and move behind a note's row, append off it (the model's own, #a5-notes); Space shows the note; the notes that say every word, for a search from Home (#169)" || bad "notes steps" "$(head -c 900 "$H/mcp.out")"
 export SPARK_SHELL_NO_GIO=1   # the trash by the spec here: a Mac's Homebrew gio would put the note in this Mac's own Trash
 mcp notes "$(call 1 notes_rename '{"name":"shop-169.md","to":"Groceries"}')" "$(call 2 notes_rename '{"name":"vet-169.md","to":"Luna at the vet"}')" "$(call 3 notes_trash '{"name":"vet-169.md"}')" "$(call 4 notes_rename '{"name":"../x.md","to":"no"}')"
 [ "$(sed -n 1p "$H/notes/shop-169.md")" = '# Groceries' ] && ans 1 | jq -e '.result.structuredContent == {receipt: "Shopping list renamed to Groceries", undo: {name: "notes_rename", arguments: {name: "shop-169.md", to: "Shopping list", expected:"Groceries"}}}' >/dev/null \
@@ -8438,6 +8509,100 @@ mcp notes "$(call 1 notes_rename '{"name":"shop-169.md","to":"Groceries"}')" "$(
 mcp notes "$(call 1 notes_restore '{"name":"vet-169.md"}')"
 [ "$(sed -n 1p "$H/notes/vet-169.md" 2>&1)" = 'Luna at the vet' ] && ans 1 | jq -e '.result.structuredContent.undo.name == "notes_trash"' >/dev/null && ok "notes restore: the note back from the trash as it was (#169)" || bad "notes restore" "$(cat "$H/mcp.out") $(ls "$H/notes")"
 rm -f "$H/notes/shop-169.md" "$H/notes/vet-169.md"; unset SPARK_SHELL_NO_GIO
+# categories (#a5-notes): a folder inside the notes folder, one level; each part a plain name; a link never followed
+_nc=''; SPARK_SHELL_NO_GIO=1; export SPARK_SHELL_NO_GIO
+for _np in 'a/../b.md' '/x.md' 'a//b.md' '.hidden/x.md' 'a/b/c.md' 'a/.x.md' "$(printf 'a%.0s' $(seq 1 61))/x.md" 'x.txt'; do
+    sh -c '. "$1/src/notes.sh"; note_id_ok "$2"' sh "$REPO" "$_np" && _nc="$_nc [allowed: $_np]"
+done
+for _np in 'x.md' 'work/x.md' "$(printf 'a%.0s' $(seq 1 60))/x.md"; do sh -c '. "$1/src/notes.sh"; note_id_ok "$2"' sh "$REPO" "$_np" || _nc="$_nc [refused: $_np]"; done
+mkdir -p "$H/notes/work" "$H/notes/.hidden" "$H/outside"; printf '# Plan\n' > "$H/notes/work/plan.md"; printf '# Hidden\n' > "$H/notes/.hidden/h.md"; printf '# Loose\n' > "$H/notes/loose.md"
+printf '# Away\n' > "$H/outside/away.md"; ln -s "$H/outside" "$H/notes/linked"
+_ncl=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; notes_list_now | cut -f2,4 | sort | tr "\t\n" ":,"; rm -rf "$TMP"' sh "$REPO" 2>&1)
+case ",$_ncl" in *,Loose:,*) ;; *) _nc="$_nc [list: $_ncl]" ;; esac; case ",$_ncl" in *,Plan:work,*) ;; *) _nc="$_nc [list: $_ncl]" ;; esac
+case "$_ncl" in *Hidden*|*Away*) _nc="$_nc [list: $_ncl]" ;; esac
+mcp notes "$(call 1 notes_trash '{"name":"work/plan.md"}')"; [ ! -e "$H/notes/work/plan.md" ] || _nc="$_nc [trash: $(head -c 300 "$H/mcp.out")]"
+_ncu=$(ans 1 | jq -c '.result.structuredContent.undo.arguments // {}'); [ "$_ncu" != '{}' ] || _nc="$_nc [undo: $(head -c 400 "$H/mcp.out")]"
+mcp notes "$(call 1 notes_restore "$_ncu")"; [ -f "$H/notes/work/plan.md" ] || _nc="$_nc [restore: $(head -c 300 "$H/mcp.out")]"
+mcp notes "$(call 1 notes_trash '{"name":"work/plan.md"}')"; _ncu=$(ans 1 | jq -c '.result.structuredContent.undo.arguments'); rmdir "$H/notes/work"
+mcp notes "$(call 1 notes_restore "$_ncu")"; _ncr=$(ans 1 | jq -r '.result.structuredContent.receipt')
+[ -f "$H/notes/plan.md" ] && [ "$_ncr" = 'Plan is back with no category: work is not here now' ] || _nc="$_nc [restore gone: $_ncr]"
+mkdir -p "$H/notes/shop"; printf '# List\n' > "$H/notes/shop/list.md"
+mcp notes "$(call 1 notes_append '{"name":"shop/list.md","text":"milk"}')" "$(call 2 notes_trash '{"name":"linked/away.md"}')"
+grep -qx -- '- milk' "$H/notes/shop/list.md" || _nc="$_nc [append: $(head -c 300 "$H/mcp.out")]"
+[ -f "$H/outside/away.md" ] && ans 2 | jq -e '.result.isError == true or .error != null' >/dev/null || _nc="$_nc [link: $(ans 2 | head -c 200)]"
+[ -z "$_nc" ] && ok "notes categories (#a5-notes): a.. path, a root, an empty part, a dot folder, two levels, a dot file and 61 letters refused; a note in a category listed with it, a dot folder and a link skipped; trash and restore inside a category; a restore after the category went comes back with no category and says so; the model's append into a category" || bad "notes categories" "$_nc"
+rm -rf "$H/notes/shop" "$H/notes/.hidden" "$H/notes/plan.md" "$H/notes/loose.md" "$H/notes/linked" "$H/outside"; unset SPARK_SHELL_NO_GIO
+# the notes page (#a5-notes): the notes in no category first, then each category under its heading, by name, the newest
+# first inside it; a note's tags after its title; Home's short form the newest five from any category
+_nr=''; _nrd=$H/notes; mkdir -p "$_nrd/zoo" "$_nrd/art"
+printf '# Feed\nthe #cats and #dogs\nsee page#anchor\n' > "$_nrd/zoo/feed.md"; printf '# Paint\n' > "$_nrd/art/paint.md"; printf '# Ink\n#cats\n' > "$_nrd/art/ink.md"; printf '# Loose one\n' > "$_nrd/one.md"
+touch -t 202601010101 "$_nrd/art/paint.md"; touch -t 202601020101 "$_nrd/art/ink.md"; touch -t 202601030101 "$_nrd/zoo/feed.md"; touch -t 202601040101 "$_nrd/one.md"
+mcp notes "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')"
+_nrj=$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | select(.tool.name? == "notes_open" or .tool.name? == "notes_category_color") | select(.tool.arguments.name | test("^(one|art|zoo)")) | [.text, (.group // ""), (.columns[0] // "")]]')
+[ "$_nrj" = '[["Loose one","","Jan 4"],["art","art","2 notes"],["Ink  #cats","art","Jan 2"],["Paint","art","Jan 1"],["zoo","zoo","1 note"],["Feed  #cats #dogs","zoo","Jan 3"]]' ] \
+    && [ "$(ans 1 | jq -r '.result.contents[0].text' | jq -r '[.rows[] | select(.tool.name? == "notes_category_color") | .sign] | unique | join(",")')" = heading ] || _nr="$_nr [page: $_nrj]"
+_nrh=$(sh "$SH" panel notes --list 2>&1 | grep -c 'Feed\|Ink\|Paint\|Loose one' || :); [ "$_nrh" = 4 ] || _nr="$_nr [home: $_nrh $(sh "$SH" panel notes --list 2>&1 | head -8 | tr '\n' '|')]"
+[ -z "$_nr" ] && ok "notes page (#a5-notes): no category first, then each category by name, its own row leading its group with its count, signed a heading (no heading words above it, the group's gap kept), the newest first inside it; tags after the title, a page#anchor no tag; Home the newest from any category" || bad "notes page" "$_nr"
+rm -rf "${_nrd:?}/zoo" "${_nrd:?}/art" "${_nrd:?}/one.md"
+# move (#a5-notes): into a new category, made; out of one, the emptied category gone; never over a note of that name; a name
+# that differs from a category only by case refused; undo moves it back
+_nm=''; SPARK_SHELL_NO_GIO=1; export SPARK_SHELL_NO_GIO
+printf '# Trip\n' > "$_nrd/trip.md"; mkdir -p "$_nrd/Travel" "$_nrd/home"; printf '# Other\n' > "$_nrd/home/trip.md"; printf '# Keep\n' > "$_nrd/Travel/keep.md"
+mcp notes "$(call 1 notes_move '{"name":"trip.md","to":"plans"}')"; _nmu=$(ans 1 | jq -c '.result.structuredContent.undo // {}')
+[ -f "$_nrd/plans/trip.md" ] && [ ! -e "$_nrd/trip.md" ] && [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'Trip moved to plans' ] \
+    && [ "$_nmu" = '{"name":"notes_move","arguments":{"name":"plans/trip.md","to":""}}' ] || _nm="$_nm [new: $(head -c 300 "$H/mcp.out")]"
+mcp notes "$(call 1 notes_move "$(printf '%s' "$_nmu" | jq -c .arguments)")"; [ -f "$_nrd/trip.md" ] && [ ! -e "$_nrd/plans" ] || _nm="$_nm [undo: $(head -c 300 "$H/mcp.out") $(ls "$_nrd")]"
+mcp notes "$(call 1 notes_move '{"name":"trip.md","to":"home"}')" "$(call 2 notes_move '{"name":"trip.md","to":"travel"}')" "$(call 3 notes_move '{"name":"trip.md","to":"../x"}')"
+ans 1 | jq -r '.result.content[0].text' | grep -q 'home holds a note of that file name already: nothing moved' && [ "$(sed -n 1p "$_nrd/home/trip.md")" = '# Other' ] || _nm="$_nm [over: $(ans 1 | head -c 200)]"
+ans 2 | jq -r '.result.content[0].text' | grep -q 'Travel is a category already: a name may not differ only by case' || _nm="$_nm [case: $(ans 2 | head -c 200)]"
+ans 3 | jq -e '.error != null or .result.isError == true' >/dev/null && [ ! -e "$H/x" ] || _nm="$_nm [path: $(ans 3 | head -c 200)]"
+[ -f "$_nrd/trip.md" ] || _nm="$_nm [trip gone]"
+[ -z "$_nm" ] && ok "notes move (#a5-notes): into a new category, made; undo back out, the emptied category gone; over a note of that name and a case-only clash refused with their lines; a path refused" || bad "notes move" "$_nm"
+rm -rf "${_nrd:?}/trip.md" "${_nrd:?}/Travel" "${_nrd:?}/home"; unset SPARK_SHELL_NO_GIO
+# a new note in a category (#a5-notes): made there, the category made when new; a category that is no plain name refused
+_na=''
+mcp notes "$(call 1 notes_add '{"text":"Packing list","category":"trips"}')" "$(call 2 notes_add '{"text":"Bad one","category":"../out"}')" "$(call 3 notes_add '{"text":"Loose one"}')"
+[ -f "$_nrd/trips/packing-list.md" ] && [ "$(sed -n 1p "$_nrd/trips/packing-list.md")" = '# Packing list' ] || _na="$_na [made: $(ans 1 | head -c 300)]"
+ans 2 | jq -e '.error != null or .result.isError == true' >/dev/null && [ ! -e "$H/out" ] && [ ! -e "$_nrd/bad-one.md" ] || _na="$_na [bad: $(ans 2 | head -c 300)]"
+[ -f "$_nrd/loose-one.md" ] || _na="$_na [loose: $(ans 3 | head -c 300)]"
+[ -z "$_na" ] && ok "notes add with a category (#a5-notes): made in it, the category made new; ../out refused, nothing made; with none, loose as before" || bad "notes add category" "$_na"
+rm -rf "${_nrd:?}/trips" "${_nrd:?}/loose-one.md"
+# a category's own row (#a5-notes): first under its heading, Enter steps its color through the palette, F2 renames it,
+# undo renames it back; its color beside its notes; a note's move opens the categories, no category, and a new one
+_ng=''; mkdir -p "$_nrd/work" "$_nrd/home"; printf '# Plan\n' > "$_nrd/work/plan.md"; printf '# Fix\n' > "$_nrd/home/fix.md"; rm -f "$HOME/.config/spark-shell/notes-colors"
+mcp notes "$(call 1 notes_category_color '{"name":"work"}')" "$(rq 2 resources/read '{"uri":"spark-shell://notes/rows"}')"
+[ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'the category work in red' ] || _ng="$_ng [color: $(ans 1 | head -c 200)]"
+_ngr=$(ans 2 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | select(.id == "notes:category-color work" or .id == "notes:open work/plan.md" or .id == "notes:open home/fix.md") | [.id, .key, (.swatch // ""), ([.more[]?.name] | join(","))]]')
+case $_ngr in *'["notes:category-color work",null,"#'??????'","notes_category_rename"]'*'["notes:open work/plan.md",null,"#'??????'","notes_rename,notes_trash,notes_move"]'*) ;; *) _ng="$_ng [rows: $_ngr]" ;; esac
+case $_ngr in *'"notes:open home/fix.md",null,""'*) ;; *) _ng="$_ng [no color: $_ngr]" ;; esac
+mcp notes "$(call 1 notes_category_rename '{"name":"work","to":"Home"}')" "$(call 2 notes_category_rename '{"name":"work","to":"jobs"}')"
+ans 1 | jq -r '.result.content[0].text' | grep -q 'home is a category already: a name may not differ only by case' || _ng="$_ng [case: $(ans 1 | head -c 200)]"
+[ -f "$_nrd/jobs/plan.md" ] && [ ! -e "$_nrd/work" ] && grep -q "$(printf '1\tjobs')" "$HOME/.config/spark-shell/notes-colors" || _ng="$_ng [rename: $(ans 2 | head -c 200)]"
+_ngu=$(ans 2 | jq -c '.result.structuredContent.undo.arguments // {}')
+mcp notes "$(call 1 notes_category_rename "$_ngu")"; [ -d "$_nrd/work" ] && [ ! -e "$_nrd/jobs" ] || _ng="$_ng [undo: $(ans 1 | head -c 200)]"
+mcp notes "$(rq 1 resources/read "{\"uri\":\"spark-shell://notes/rows/move/$(printf 'work/plan.md' | base64 | tr -d '\n=' | tr '+/' '-_')\"}")"
+_ngm=$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | [.text, .tool.arguments.to // "ask", .back]]')
+[ "$_ngm" = '[["home","home",true],["no category","",true],["a new category","ask",true]]' ] || _ng="$_ng [move page: $_ngm]"
+# a name with a backslash keeps one color line as it steps (awk -v read it as an escape, red on #225); a change of case alone renames
+mkdir -p "$_nrd/a\\b"; printf '# Bs\n' > "$_nrd/a\\b/bs.md"
+mcp notes "$(call 1 notes_category_color '{"name":"a\\b"}')" "$(call 2 notes_category_color '{"name":"a\\b"}')"
+[ "$(grep -c "$(printf '\ta\\\\b$')" "$HOME/.config/spark-shell/notes-colors")" = 1 ] && grep -q "$(printf '^2\ta\\\\b$')" "$HOME/.config/spark-shell/notes-colors" \
+    || _ng="$_ng [backslash: $(ans 2 | head -c 200) $(tr '\t\n' ' |' < "$HOME/.config/spark-shell/notes-colors")]"
+rm -rf "${_nrd:?}/a\\b"
+mcp notes "$(call 1 notes_category_rename '{"name":"work","to":"Work"}')"
+[ -f "$_nrd/Work/plan.md" ] && [ "$(find "$_nrd" -mindepth 1 -maxdepth 1 -iname work | grep -c .)" = 1 ] && grep -q "$(printf '1\tWork$')" "$HOME/.config/spark-shell/notes-colors" \
+    && ! find "$_nrd" -maxdepth 1 -name '.rename*' | grep -q . || _ng="$_ng [case rename: $(ans 1 | head -c 200) $(ls -a "$_nrd" | tr '\n' ' ')]"
+mv "$_nrd/Work" "$_nrd/work.t" && mv "$_nrd/work.t" "$_nrd/work"
+# a disk that keeps case can hold work and Work both: renaming work to Work is refused and leaves work as it was (red, #225)
+mkdir -p "$_nrd/Work"
+if [ "$(find "$_nrd" -mindepth 1 -maxdepth 1 -iname work | grep -c .)" = 2 ]; then
+    mcp notes "$(call 1 notes_category_rename '{"name":"work","to":"Work"}')"
+    ans 1 | jq -r '.result.content[0].text' | grep -q 'Work is taken: nothing renamed' && [ -f "$_nrd/work/plan.md" ] \
+        && ! find "$_nrd" -name '.rename*' | grep -q . || _ng="$_ng [both: $(ans 1 | head -c 200) $(find "$_nrd" | tr '\n' ' ')]"
+    rmdir "$_nrd/Work"
+fi
+[ -z "$_ng" ] && ok "a category's row (#a5-notes): first under its heading, Enter steps its color, beside its notes as well; F2 renames it, a case-only clash refused, a change of case alone renamed, a backslash in its name kept to one color line, the color goes with it, undo renames it back; a note's move lists the other categories, no category and a new one" || bad "notes category row" "$_ng"
+rm -rf "${_nrd:?}/work" "${_nrd:?}/home" "$HOME/.config/spark-shell/notes-colors"
 printf '#!/bin/sh\ncase "$1" in +%%s) echo 1234567890 ;; *) exec %s "$@" ;; esac\n' "$(command -v date)" > "$H/.local/bin/date"
 chmod +x "$H/.local/bin/date"
 mcp reminders "$(call 1 reminders_add '{"words":"2099-01-01 10:00 AX result fixture"}')" "$(call 2 reminders_add '{"words":"2099-01-02 10:00 AX second fixture"}')"
@@ -8476,7 +8641,7 @@ mcp theme "$(rq 1 initialize '{"protocolVersion":"2025-06-18","capabilities":{},
 jq -e -s 'all(.[]; (.name | test("^[a-z][a-z0-9_]{0,63}$")) and (.title | test("^[a-z][a-z-]*( [a-z-]+| [A-Z]+)*$")) and (.title | length) <= 60)' "$H/tools.all" >/dev/null \
     && ok "provide: every tool name is lower case with underscores, every title a sentence of plain words with its argument in capitals, 60 at most" || bad "tool shapes" "$(jq -r '.name + " | " + .title' "$H/tools.all")"
 jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.destructiveHint | type) == "boolean" and (.idempotentHint | type) == "boolean" and .openWorldHint == false)' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove clock_zone files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end theme_delete vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close' ] \
+    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove clock_zone files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close window_end window_force' ] \
     && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings home_talk calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system window_focus' ] \
@@ -8684,9 +8849,9 @@ rm -rf "$H/sd"; unset -f sd_seed
 mcp_person system "$(pinit spark-dialog)" "$(rq 1 tools/list)"; _pd=$(ans 1 | jq -r '[.result.tools[].name] | join(" ")')
 mcp system "$(rq 1 tools/list)" "$(call 2 system_update)"; _pn="$(ans 1 | jq -r '[.result.tools[].name] | join(" ")'); $(ans 2 | jq -r .error.message)"   # a client with no name
 mcp system "$(pinit spark)" "$(rq 1 tools/list)" "$(call 2 system_update)"; _ps=$(ans 1 | jq -r '[.result.tools[].name] | join(" ")')
-[ "$_pd" = 'system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_measure system_memory_guard system_clean_packages' ] \
-    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_measure system_memory_guard; system_update requires local human authorization for this call" ] \
-    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_measure system_memory_guard' ] \
+[ "$_pd" = 'system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages' ] \
+    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_force system_measure system_memory_guard; system_update requires local human authorization for this call" ] \
+    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_force system_measure system_memory_guard' ] \
     && [ "$(ans 2 | jq -r .error.message)" = 'system_update requires local human authorization for this call' ] \
     && ok "provide system: a person's step to the dialog alone; spark, or a client with no name, sees the rest, and a call of one is refused in one line (v0.129.2)" || bad "person steps" "dialog: $_pd | no name: $_pn | spark: $_ps | $(ans 2)"
 mcp bt "$(call 1 bt_connect '{"name":"bt:x"}')"
@@ -8712,7 +8877,7 @@ _ao="$(ans 1 | jq -c '.result.tools') | $(ans 2 | jq -r .error.message) | $(ans 
 mcp_person notes "$(rq 1 tools/list)" "$(rq 3 resources/read '{"uri":"spark-shell://notes/rows"}')"
 _ap="$(ans 1 | jq -r '.result.tools | length') $(ans 3 | jq -r '.result.contents[0].mimeType')"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-[ "$_ar" = 'notes_find | the AI only reads on this account: notes_new changes something | application/json' ] && [ "$_ao" = '[] | the AI is off on this account: notes_find is not run | -32002 the AI is off on this account: it reads nothing here' ] && [ "$_ap" = '8 application/json' ] \
+[ "$_ar" = 'notes_find | the AI only reads on this account: notes_new changes something | application/json' ] && [ "$_ao" = '[] | the AI is off on this account: notes_find is not run | -32002 the AI is off on this account: it reads nothing here' ] && [ "$_ap" = '11 application/json' ] \
     && ok "provide: AI_ACCESS=read lists a model the tools that read and refuses one that changes; off lists none, runs none and reads no rows; the person's own channel sees every tool and row whatever the setting says (A2)" || bad "ai access" "read: $_ar | off: $_ao | person: $_ap"
 # the vault's helper (A2): a made password is 20 characters with a lower, an upper, a digit and a symbol; with no session
 # bus the state is none and a step is refused in one line; the sleep watcher says its usage with no command; the accounts'
@@ -8739,11 +8904,12 @@ mg_said() {   # mg_said N -> the notify-send stand-in's log once it holds N line
 }
 mg_notice() { rm -f "$MG/notify.log"; WAYLAND_DISPLAY=wayland-9 PATH="$MG/bin:$PATH" sh "$SH" desktop memory notice "$@" >/dev/null 2>&1 || return 0; mg_said 1; }
 _mgh='-a|spark-shell|-u|critical|-h|string:x-canonical-private-synchronous:x-spark-shell.memory|-c|x-spark-shell.memory|-A|default=open System|--|'
+_mgs='-a|spark-shell|-u|critical|-h|string:x-canonical-private-synchronous:x-spark-shell.memory|-h|string:x-spark-shell-s1:1|-c|x-spark-shell.memory|-A|default=open System|--|'   # S1: nothing left to stop
 _mg1=$(mg_notice 1 firefox); _mg3=$(mg_notice 3 firefox); _mg0=$(mg_notice 0); _mgq=$(mg_notice 1 'a;b$(x)'); _mgg=$(mg_notice gone)
 st=0; WAYLAND_DISPLAY=wayland-9 PATH="$MG/bin:$PATH" sh "$SH" desktop memory notice many firefox >/dev/null 2>&1 || st=$?
 [ "$_mg1" = "${_mgh}Memory ran out|Stopped firefox to keep the desktop running.|" ] && [ "$_mg3" = "${_mgh}Memory ran out|Stopped firefox and 2 more to keep the desktop running.|" ] \
-    && [ "$_mg0" = "${_mgh}Memory is running out|Nothing of yours is left to stop.|" ] && [ "$_mgq" = "${_mgh}Memory ran out|Stopped a?b??x? to keep the desktop running.|" ] && [ "$st" = 1 ] \
-    && ok "memory guard: its notification is critical and one of its category, says the program stopped, how many more, or that nothing of yours is left; a name's odd characters are not passed on (v0.200)" \
+    && [ "$_mg0" = "${_mgs}Memory is running out|Nothing of yours is left to stop.|" ] && [ "$_mgq" = "${_mgh}Memory ran out|Stopped a?b??x? to keep the desktop running.|" ] && [ "$st" = 1 ] \
+    && ok "memory guard: its notification is critical and one of its category, says the program stopped, how many more, or that nothing of yours is left, that one S1; a name's odd characters are not passed on (v0.200)" \
     || bad "memory guard notice" "$_mg1 / $_mg3 / $_mg0 / $_mgq / $st"
 [ "$_mgg" = "${_mgh}The memory guard stopped|It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more.|" ] \
     && ok "memory guard: a guard that could not be kept running is said, critical, in the guard's own category" || bad "memory guard gone notice" "$_mgg"
@@ -8781,7 +8947,7 @@ else
     done
     [ "$_mgo" = 0 ] && [ -z "$_mgm" ] && [ "$(grep -A1 -x -- '--script' "$MG/handed" | grep -v '^--' | paste -sd ' ' -)" = 'spark-shell spark-notices' ] \
         && [ "$_mgn" = "$(printf '%s\n' "${_mgh}Memory ran out|Stopped firefox to keep the desktop running.|" "${_mgh}Memory ran out|Stopped firefox and 1 more to keep the desktop running.|" \
-            "${_mgh}Memory ran out|Stopped firefox and 2 more to keep the desktop running.|" "${_mgh}Memory is running out|Nothing of yours is left to stop.|" | sort)" ] \
+            "${_mgh}Memory ran out|Stopped firefox and 2 more to keep the desktop running.|" "${_mgs}Memory is running out|Nothing of yours is left to stop.|" | sort)" ] \
         && ok "memory guard: off starts nothing; on, the guard is handed the compositor's, the terminal's and the desktop's own names, the scripts among them said, and stops close together are one notification that counts them (v0.200)" \
         || bad "memory guard start" "off: $_mgo | not handed:${_mgm:- none} | $(cat "$MG/handed" 2>&1 | paste -sd ' ' -) | $_mgn"
     cp "$MG/cfg" "$_mgcf"
@@ -8807,18 +8973,19 @@ if [ "$(uname -s)" != Darwin ]; then
     tproc 4194401 "$(id -u)" 50 /usr/bin/sway; tproc 4194402 "$(id -u)" 10 /usr/bin/spark-dialog --home; tproc 4194403 "$_ou" 5 /usr/sbin/udevd
     tproc 4194404 0 0; tproc 4194405 "$(id -u)" 300 /usr/lib/firefox/firefox; tproc 4194406 "$(id -u)" 200 /usr/lib/firefox/firefox -contentproc
     tproc 4194407 "$(id -u)" 1 python3 /opt/notes-sync.py; tproc 4194408 "$(id -u)" 0 /usr/bin/swaybar -b bar-0
+    tproc 4194409 "$(id -u)" 0 /usr/bin/foot --server   # the terminal's one process behind every window of it
     (SPARK_SHELL_PROC=$TP; export SPARK_SHELL_PROC; mcp_person system "$(pinit spark-dialog)" "$(rq 1 resources/read '{"uri":"spark-shell://system/rows"}')" "$(rq 2 resources/read '{"uri":"spark-shell://system/rows/check"}')" \
         "$(rq 3 resources/read '{"uri":"spark-shell://system/rows/check/passed"}')" "$(rq 4 resources/read '{"uri":"spark-shell://system/rows/running"}')" \
         "$(rq 5 resources/read "$(jq -cn --arg u "spark-shell://system/page/$(b64u system:program:firefox)" '{uri: $u}')")" \
         "$(call 6 system_end '{"name":"sway"}')" "$(call 7 system_end '{"name":"spark-dialog"}')" "$(call 8 system_end '{"name":"udevd"}')" "$(call 9 system_end '{"name":"nosuch"}')" \
         "$(call 10 system_front '{"name":"firefox"}')" "$(call 11 system_fix '{"command":"rm -rf /"}')" "$(call 12 system_fix '{"command":"spark-shell on"}')" \
         "$(call 13 system_clean_packages)" "$(rq 14 resources/read '{"uri":"spark-shell://system/rows/details"}')" "$(rq 15 resources/read '{"uri":"spark-shell://system/rows/updates"}')" \
-        "$(call 16 system_end '{"name":"swaybar"}')" "$(call 17 system_end '{"name":"spark-bar"}')" "$(call 18 system_end '{"name":"spark-winpad"}')" "$(call 19 system_end '{"name":"spark-wallpaper"}')" \
+        "$(call 16 system_end '{"name":"swaybar"}')" "$(call 17 system_end '{"name":"spark-bar"}')" "$(call 18 system_end '{"name":"spark-winpad"}')" "$(call 19 system_end '{"name":"spark-wallpaper"}')" "$(call 21 system_end '{"name":"foot"}')" "$(call 22 system_end '{"name":"footclient"}')" \
         "$(rq 20 resources/read "$(jq -cn --arg u "spark-shell://system/page/$(b64u system:check)" '{uri: $u}')")")   # a subshell: sh keeps a variable set before a function after it
     rows() { ans "$1" | jq -c '.result.contents[0].text | fromjson'; }
     said() { ans "$1" | jq -r '.result.content[0].text'; }
     [ "$(rows 1 | jq -c '[.rows[] | [.id, .text, .children]]')" = '[["system:check","check","spark-shell://system/rows/check"],["system:updates","updates","spark-shell://system/rows/updates"],["system:space","space","spark-shell://system/rows/space"],["system:running","running","spark-shell://system/rows/running"],["system:software","software","spark-shell://system/rows/software"],["system:about","about","spark-shell://system/rows/details"]]' ] \
-        && [ "$(rows 1 | jq -r '.rows[0].columns[0], .rows[3].columns[0], .rows[0].line')" = "$(printf '3 problems\n8 processes\ncheck %s test the setup and fix problems' "$SEP")" ] \
+        && [ "$(rows 1 | jq -r '.rows[0].columns[0], .rows[3].columns[0], .rows[0].line')" = "$(printf '3 problems\n9 processes\ncheck %s test the setup and fix problems' "$SEP")" ] \
         && rows 1 | jq -e 'all(.rows[]; (.columns[0] | length) > 0)' >/dev/null \
         && ok "provide system: what needs you first (check, updates, space), then running, software and about, each its state and its page as children; about holds the details of the machine (v0.169)" || bad "system rows" "$(rows 1)"
     rows 1 | jq -e --arg p "spark-shell://system/page/$(b64u system:check)" '.rows[0].page == $p and all(.rows[]; .page | startswith("spark-shell://system/page/"))' >/dev/null \
@@ -8830,10 +8997,11 @@ if [ "$(uname -s)" != Darwin ]; then
         && [ "$(rows 2 | jq -r .state)" = '3 problems' ] && [ "$(rows 3 | jq -c '[.rows[] | [.text, .columns[0]]]')" = '[["shell startup","sourced from .zshrc"]]' ] \
         && ok "system check: the problems by plain name, one fix for the two that share it, the passed and the not applicable counted apart, check again with its time" || bad "system check" "$(rows 2)"
     [ "$(rows 4 | jq -c '[.rows[] | select(.id | startswith("system:program:")) | [.text, .columns, ([.more[].name] | join(" ")), .line]]')" = "$(jq -cn --arg s "$SEP" --arg o "$_onl" '[["firefox", ["0%", "3.1 MB"], "system_end", "firefox \($s) 0% cpu \($s) 3.1 MB \($s) 2 processes"],
+            ["foot", ["0%", "1.6 MB"], "", "foot \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"],
             ["notes-sync.py", ["0%", "1.6 MB"], "system_end", "notes-sync.py \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"], ["spark-dialog", ["0%", "1.6 MB"], "", "spark-dialog \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"],
             ["sway", ["0%", "1.6 MB"], "", "sway \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"], ["swaybar", ["0%", "1.6 MB"], "", "swaybar \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"],
             ["udevd", ["0%", "1.6 MB"], "", "udevd \($s) 0% cpu \($s) 1.6 MB \($s) 1 process \($s) user \($o)"]]')" ] \
-        && [ "$(rows 4 | jq -r .state)" = '8 processes' ] && [ "$(ans 5 | jq -r '.result.contents[0].text | fromjson | .lines[2:5] | join("|")')" = 'processes   2|ids         4194405, 4194406|user        you' ] \
+        && [ "$(rows 4 | jq -r .state)" = '9 processes' ] && [ "$(ans 5 | jq -r '.result.contents[0].text | fromjson | .lines[2:5] | join("|")')" = 'processes   2|ids         4194405, 4194406|user        you' ] \
         && ok "system running: a program its command's name (a script by its script), its processes one row, a kernel thread left out; end on the person's own alone, not the desktop's parts or the dialog; its view" || bad "system running" "$(rows 4) $(ans 5)"
     # the memory guard's row closes the page, after a gap: its state, and the step to the other one
     [ "$(rows 4 | jq -c '.rows[-2:] | [.[0].id, (.[1] | .id, .text, .columns, .line, .tool)]')" = "$(jq -cn --arg s "$SEP" '["system:gap:1", "system:memory-guard", "memory guard", ["on"], "memory guard \($s) on", {name: "system_memory_guard", arguments: {state: "off"}, said: "turn off"}]')" ] \
@@ -8879,6 +9047,11 @@ vfix 48 24 40; _v5=$(vsay); rm -rf "${_vd:?}"
         && [ "$(said 18)" = 'spark-winpad is part of the desktop: use log out in power' ] && [ "$(said 19)" = 'spark-wallpaper is part of the desktop: use log out in power' ] \
         && ans 8 | jq -e '.result.isError' >/dev/null && ok "system: end refuses the desktop and its parts, the dialog, another user's program and one not running; front one with no window; a fix the check did not give; a terminal with no desktop; a clean with no package manager" \
         || bad "system refusals" "$(for i in 6 7 8 9 10 11 12 13; do said $i; done | paste -sd '|' -)"
+    # the terminal is one process behind every window of it: its row offers no end (above), end by its name is refused with the way to go, and the guard keeps it by the same list
+    [ "$(said 21)" = 'foot is the terminal, every window of it: close the window instead' ] && [ "$(said 22)" = 'footclient is the terminal, every window of it: close the window instead' ] \
+        && ans 21 | jq -e '.result.isError' >/dev/null && grep -qF '"$SYSTEM_KEEP"; }   # -> the keep list' "$REPO/src/memory.sh" && ! grep -q '^memory_keep.*TERM_OWN' "$REPO/src/memory.sh" \
+        && grep -qF 'SYSTEM_KEEP="$WM_OWN $TERM_OWN spark-shell' "$REPO/src/system.sh" \
+        && ok "system: end on the terminal is refused, by its row and by its name, with the way to go; the page's keep list and the memory guard's are one list" || bad "system end terminal" "$(said 21) | $(said 22)"
     [ "$(rows 14 | jq -c '[.rows[] | .group] | unique')" != '[null]' ] && rows 14 | jq -e 'any(.rows[]; .id == "system:copy-details" and .tool.name == "system_copy_details") and all(.rows[]; .group == null or .group == "hardware" or .group == "operating system" or .group == "desktop")' >/dev/null \
         && rows 15 | jq -e '[.rows[] | .id] | index("system:update") != null' >/dev/null \
         && ok "system details and updates: the facts under hardware, operating system and desktop, copy details; update spark-shell" || bad "system details" "$(rows 14) $(rows 15)"
@@ -8950,9 +9123,45 @@ EOF
     # its death is read from wait, not kill -0: until this shell reaps it, a child that ended is a zombie, and dash reaps
     # it only here; never a wait on one still running (600 seconds)
     _tsr=$(ans 1 | jq -r .result.structuredContent.receipt)
-    if [ "$_tsr" = 'spark-test-sleeper ended' ]; then _tsw=0; wait "$_tsl" 2>/dev/null || _tsw=$?; else kill "$_tsl" 2>/dev/null || :; wait "$_tsl" 2>/dev/null || :; _tsw=none; fi
-    [ "$_tsr" = 'spark-test-sleeper ended' ] && [ "$_tsw" = 143 ] && ok "system end: every process of the program stopped (TERM), said in the past tense; one ended and not yet reaped counts as ended" \
+    if [ "$_tsr" = 'spark-test-sleeper ended: 1 process' ]; then _tsw=0; wait "$_tsl" 2>/dev/null || _tsw=$?; else kill "$_tsl" 2>/dev/null || :; wait "$_tsl" 2>/dev/null || :; _tsw=none; fi
+    [ "$_tsr" = 'spark-test-sleeper ended: 1 process' ] && [ "$_tsw" = 143 ] && ok "system end: every process of the program stopped (TERM), said in the past tense; one ended and not yet reaped counts as ended" \
         || bad "system end" "$(ans 1) wait=$_tsw"
+    # end is by tree, then force (v0.220): a program that ignores TERM is still running after the 5 seconds, its row then
+    # offers force, and force ends it (two steps, each with the dialog's typed yes); a program with a child ends whole;
+    # one that starts a copy of itself outside its tree as it ends is said as still running; force with no end before
+    # it is refused
+    _fq=$H/fq; mkdir -p "$_fq"
+    printf '#!/usr/bin/env python3\nimport signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(600)\n' > "$_fq/spark-test-stubborn"
+    printf '#!/usr/bin/env python3\nimport subprocess, sys, time\nc = subprocess.Popen(["sleep", "600"])\nopen(sys.argv[1], "w").write(str(c.pid))\ntime.sleep(600)\n' > "$_fq/spark-test-parent"
+    printf '#!/usr/bin/env python3\nimport os, signal, subprocess, sys, time\nif len(sys.argv) > 2:\n    open(sys.argv[1], "w").write(str(os.getpid()))\n    time.sleep(600)\ndef again(*_):\n    subprocess.Popen([sys.executable, sys.argv[0], sys.argv[1], "again"], start_new_session=True)\n    time.sleep(0.5)\n    sys.exit(0)\nsignal.signal(signal.SIGTERM, again)\ntime.sleep(600)\n' > "$_fq/spark-test-phoenix"
+    chmod +x "$_fq"/spark-test-*
+    fq_up() {   # fq_up PID NAME: until the process is the program it is named for
+        _fqi=0; while [ "$_fqi" -lt 50 ]; do
+            _fqc=$(tr '\000' ' ' 2>/dev/null < "/proc/$1/cmdline") || _fqc=''
+            case $_fqc in *python*"$2"*) case $_fqc in *env\ *) ;; *) return 0 ;; esac ;; esac
+            sleep 0.1; _fqi=$((_fqi + 1))
+        done
+    }
+    "$_fq/spark-test-stubborn" & _fq1=$!; "$_fq/spark-test-parent" "$_fq/child" & _fq2=$!; "$_fq/spark-test-phoenix" "$_fq/copy" & _fq3=$!
+    fq_up "$_fq1" spark-test-stubborn; fq_up "$_fq2" spark-test-parent; fq_up "$_fq3" spark-test-phoenix
+    _fqi=0; while [ ! -s "$_fq/child" ] && [ "$_fqi" -lt 50 ]; do sleep 0.1; _fqi=$((_fqi + 1)); done; _fqc=$(cat "$_fq/child" 2>/dev/null)
+    (SPARK_SHELL_PROC=/proc; export SPARK_SHELL_PROC
+     mcp system "$(call 1 system_end '{"name":"spark-test-stubborn"}')" "$(rq 2 resources/read '{"uri":"spark-shell://system/rows/running"}')" "$(call 3 system_force '{"name":"spark-test-stubborn"}')" \
+        "$(call 4 system_end '{"name":"spark-test-parent"}')" "$(call 5 system_end '{"name":"spark-test-phoenix"}')" "$(rq 6 resources/read '{"uri":"spark-shell://system/rows/running"}')")
+    _fqw=0; wait "$_fq1" 2>/dev/null || _fqw=$?; wait "$_fq2" 2>/dev/null || :; wait "$_fq3" 2>/dev/null || :
+    _fqs=$(cat "$_fq/copy" 2>/dev/null); _fqa=no; [ -z "$_fqs" ] || [ ! -d "/proc/$_fqs" ] || { _fqa=yes; kill "$_fqs" 2>/dev/null || :; }
+    [ "$(said 1)" = 'spark-test-stubborn is still running after 5 seconds, 1 of 1: force ends what is left' ] && ans 1 | jq -e '.result.isError' >/dev/null \
+        && [ "$(rows 2 | jq -r '[.rows[] | select(.text == "spark-test-stubborn") | .more[].name] | join(" ")')" = 'system_end system_force' ] \
+        && [ "$(ans 3 | jq -r .result.structuredContent.receipt)" = 'spark-test-stubborn forced to end: 1 process' ] && [ "$_fqw" = 137 ] \
+        && [ "$(rows 6 | jq -r '[.rows[] | .more[]? | select(.name == "system_force")] | length')" = 0 ] \
+        && ok "system end then force: a program that ignores TERM is said as still running after 5 seconds, its row then offers force, force ends it (KILL), and the offer is gone" \
+        || bad "system force" "$(said 1) | $(rows 2 | jq -c '[.rows[] | select(.text == "spark-test-stubborn") | .more]') | $(ans 3) | wait=$_fqw"
+    [ "$(ans 4 | jq -r .result.structuredContent.receipt)" = 'spark-test-parent ended: 2 processes' ] && [ -n "$_fqc" ] && { [ ! -d "/proc/$_fqc" ] || grep -qs '^State:[[:space:]]*Z' "/proc/$_fqc/status"; } \
+        && ok "system end: a program ends with everything it started, said by name and count (its child gone, or ended and not yet taken by a parent: CI's containers take none)" || bad "system end tree" "$(ans 4) child=$_fqc $(ls -d "/proc/$_fqc" 2>&1)"
+    [ "$(ans 5 | jq -r .result.structuredContent.receipt)" = 'spark-test-phoenix ended: 1 process; 1 more of it is still running, started outside what was ended' ] && [ "$_fqa" = yes ] \
+        && ok "system end: a copy the program started outside its tree as it ended is said as still running" || bad "system end stray" "$(ans 5) copy=$_fqs alive=$_fqa"
+    _fqg=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); system_gate force firefox; echo "rc=$?"; rm -rf "$TMP"' sh "$REPO" 2>&1 </dev/null | paste -sd '|' -)
+    [ "$_fqg" = 'nothing of firefox is left to force: end it first|rc=1' ] && ok "system force with no end before it: refused" || bad "system force gate" "$_fqg"
     # space: home measured, the app caches left out, the trash taken out of its folder, a hidden folder viewed, not opened
     rm -rf "$H/.local/state/spark-shell/system/space"   # a measure an earlier test made (the words walk reads the space rows) is not this one's
     mkdir -p "$H/spacebig" "$H/.spacehid" "$H/.cache/mozilla" "$H/.local/share/Trash/files"
@@ -10118,9 +10327,9 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-# eleven of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
+# thirteen of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
 # notify-update (an update with the session running)
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 14 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 16 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'

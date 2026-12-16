@@ -347,6 +347,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         window:capture) case ${3%% *} in screen|area|window) ;; *) echo "$(tl 'capture takes screen, area or window')"; return 1 ;; esac
             case $3 in *' name='*) _n=$(win_named "${3##* name=}") || { echo "$(tl 'that window is no longer open')"; return 1; }; echo "${3%% *} name=$_n" ;; *) echo "${3%% *}" ;; esac; return 0 ;;
         layout:restore) _n=$(layout_name_of "${3:-}"); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'layout: restore takes the name')"; return 1 ;;
+        window:end|window:force) _n=$(win_named "${3:-}") || { echo "$(tl 'that window is no longer open')"; return 1; }; win_end_gate "$2" "$_n"; return ;;
         window:close|window:focus|apps:close|apps:focus) if _n=$(win_named "${3:-}"); then echo "$_n"; return 0; fi; echo "$(tl 'window: no unique window named %s is open; select it in Workspace' "${3:-?}")"; return 1 ;;
         out:level|mic:level) case $3 in [0-9]|[1-9][0-9]|100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: level takes 0 to 100' "$1")"; return 1 ;; esac ;;
         out:adjust|mic:adjust) case $3 in [0-9]|[1-9][0-9]|100|-[0-9]|-[1-9][0-9]|-100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: adjust takes a whole number of percentage points, -100 to 100' "$1")"; return 1 ;; esac ;;
@@ -384,9 +385,9 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             _choice=$(snd_choice "$1" "${3:-}") && { printf '%s' "$_choice" | jq -r .ref; return 0; }
             echo "$(tl '%s: select one unique audio device from the list' "$1")"; return 1 ;;
         notes:new) echo ''; return 0 ;;
-        notes:open) _n=$(note_file "${3:-}") && { echo "${_n##*/}"; return 0; }; echo "$(tl 'notes: no unique note named %s; select its file in Notes' "${3:-?}")"; return 1 ;;
+        notes:open) _n=$(note_file "${3:-}") && { note_id_of "$_n"; echo; return 0; }; echo "$(tl 'notes: no unique note named %s; select its file in Notes' "${3:-?}")"; return 1 ;;
         notes:append|notes:rename)
-            _n=$(note_file "${3:-}") && [ "${_n##*/}" = "$3" ] && { printf '%s\n' "$3"; return 0; }
+            _n=$(note_file "${3:-}") && [ "$(note_id_of "$_n")" = "$3" ] && { printf '%s\n' "$3"; return 0; }
             echo "$(tl 'select an existing note by its exact filename')"; return 1 ;;
         reminders:done|reminders:snooze|reminders:delete) _n=$(rem_find "${3:-}" | cut -f2); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'reminders: no unique reminder named %s; select it in Calendar' "${3:-?}")"; return 1 ;;
         reminders:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl "reminders: restore takes the reminder's name")"; return 1 ;;

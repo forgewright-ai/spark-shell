@@ -5,6 +5,39 @@
 - Settings' accounts page lists the accounts on a system with no
   /etc/login.defs; before, it stayed empty there.
 
+## v0.221.2
+
+- System, running: the terminal's row no longer offers end, which
+  closed every terminal window at once; end by its name says to close
+  the window instead.
+- System's end now ends a program with everything it started. If
+  something of it still runs after five seconds, its row offers force,
+  which asks again before it ends what is left. The receipt says how
+  many processes ended.
+- A window that does not close can be ended from the window list:
+  after a close that left it, its row offers to end the program, then
+  to force it. A second Super+q on a window that did not close opens
+  home at the windows. No key ends a program by itself.
+
+## v0.221.1
+
+- Three warnings show over a full-screen window: the battery's
+  shutdown countdown, a shutdown that failed at the battery's last
+  level, and "Memory is running out". They take no keys, and a click
+  beside the card reaches the window. They never show over the lock.
+- Other apps' critical notifications no longer show over a
+  full-screen window. They wait in the notifications list.
+
+## v0.221
+
+- Notes can be kept in categories: a category is a folder in the
+  notes folder, and the notes page lists each under its heading, the
+  notes in no category first. F6 moves a note to a category, a new one
+  or none; F8 puts it in the trash, and Ctrl+Z brings it back. Enter
+  edits a note, and on a category's row steps its color; F2 renames
+  either. A #word in a note's text is a tag: it shows after the title,
+  and typing #word lists the notes that have it.
+
 ## v0.220.1
 
 - spark-shell off removes the file of screen stills it wrote, and says

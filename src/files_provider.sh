@@ -136,13 +136,14 @@ files_trashed() {   # files_trashed PATH [ITEM] -> the name under files/ the tra
         printf '%s\n' "${_fri%.trashinfo}"; break
     done
 }
-files_restore() {   # files_restore PATH [ITEM] -> one line: ITEM, else the newest file the trash holds from PATH, put back where it was
+files_restore() {   # files_restore PATH [ITEM] [TO] -> one line: ITEM, else the newest file the trash holds from PATH, put back where it was, or at TO
     _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash holds %s' "${1##*/}")"; return 1; }
-    [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "$(tl '%s already exists' "${1##*/}")"; return 1; }
+    _frt=${3:-$1}   # where it comes back: a note whose category went comes back in the notes folder itself (#a5-notes)
+    [ ! -e "$_frt" ] && [ ! -L "$_frt" ] || { echo "$(tl '%s already exists' "${_frt##*/}")"; return 1; }
     _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "$(tl 'the trash holds nothing from %s' "${1##*/}")"; return 2; }
-    ( files_trash_in files && mv -- "./$_frn" "$1" ) || { echo "$(tl 'could not bring %s back' "${1##*/}")"; return 1; }
+    ( files_trash_in files && mv -- "./$_frn" "$_frt" ) || { echo "$(tl 'could not bring %s back' "${1##*/}")"; return 1; }
     ( files_trash_in info && rm -f -- "./$_frn.trashinfo" ) || :
-    echo "$(tl '%s is back' "${1##*/}")"
+    echo "$(tl '%s is back' "${_frt##*/}")"
 }
 files_purge() {   # files_purge PATH [ITEM] -> one line: ITEM, else the newest file the trash holds from PATH, deleted for good, its record with it
     _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash holds %s' "${1##*/}")"; return 1; }

@@ -4,7 +4,7 @@
 # alone; this module starts and stops it with the desktop, turns its lines into notifications, and holds its
 # setting, its check row and its rows of on and off
 # sets: MEMORY_BIN MEMORY_FLOOR_PERCENT MEMORY_KEEP MEMORY_NOTICE_WINDOW MEMORY_SCRIPTS
-# reads: BAR_PROC CONFIG DIALOG_URL MODE OS REPO STATE_DIR SYSTEM_KEEP TERM_OWN TMP
+# reads: BAR_PROC CONFIG DIALOG_URL MODE OS REPO STATE_DIR SYSTEM_KEEP TMP
 MEMORY_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-guard
 MEMORY_FLOOR_PERCENT=5     # the guard acts under this share of all memory (FLOOR_PARTS in component/guard/src/memory.rs)
 MEMORY_NOTICE_WINDOW=10    # seconds: stops this close to the first are one notification
@@ -49,7 +49,7 @@ memory_session() {   # on desktop's last guard row: layout_start starts the guar
     memory_start_in_session || { row todo guard "sway did not start the memory guard -- it starts at the next login"; return 0; }
     ok guard "the memory guard runs for this session now"
 }
-memory_keep() { printf '%s %s\n' "$SYSTEM_KEEP" "$TERM_OWN"; }   # -> the keep list, the names the guard never stops: what System's end refuses, which starts with the compositor's own, and the terminal's own
+memory_keep() { printf '%s\n' "$SYSTEM_KEEP"; }   # -> the keep list, the names the guard never stops: the one list System's end refuses by
 memory_here() { grep -q '^MemAvailable:' "$BAR_PROC/meminfo" 2>/dev/null; }   # the kernel says how much memory is available
 memory_can() { [ "$OS" != Darwin ] && [ "$MEMORY_GUARD" = yes ] && memory_here && memory_cmd >/dev/null; }   # the guard is on and can run here
 memory_why() {   # -> why the guard cannot run here though it is on; nothing when it can
@@ -122,13 +122,14 @@ memory_tell() {   # memory_tell COUNT NAME -- the notification, sent from inside
     wm_exec_at "$(wm_socket_of "$_mtp")" "$REPO/spark-shell desktop memory notice $1 $(sh_q "$2")" >/dev/null 2>&1 || :
 }
 memory_notice() {   # memory_notice COUNT NAME | gone -- COUNT programs were stopped, NAME the first; 0: nothing of yours is left to stop; gone: the guard itself could not be kept running. It stays until dismissed, and a click on it opens System
+    _mnk=--critical
     case $1 in
         gone) _mns=$(tl 'The memory guard stopped'); _mnb=$(tl 'It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more.') ;;
-        0) _mns=$(tl 'Memory is running out'); _mnb=$(tl 'Nothing of yours is left to stop.') ;;
+        0) _mns=$(tl 'Memory is running out'); _mnb=$(tl 'Nothing of yours is left to stop.'); _mnk=--s1 ;;   # S1: over a full-screen window
         1) _mns=$(tl 'Memory ran out'); _mnb=$(tl 'Stopped %s to keep the desktop running.' "$2") ;;
         *) _mns=$(tl 'Memory ran out'); _mnb=$(tl 'Stopped %s and %s more to keep the desktop running.' "$2" "$(($1 - 1))") ;;
     esac
-    notify_send --critical x-spark-shell.memory "$_mns" "$_mnb" system "$(tl 'open System')"
+    notify_send "$_mnk" x-spark-shell.memory "$_mns" "$_mnb" system "$(tl 'open System')"
 }
 memory_cmd_desktop() {   # spark-shell desktop memory start | notice COUNT NAME -- the session's own: what sway runs for the guard
     case ${1:-} in

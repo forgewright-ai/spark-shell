@@ -67,6 +67,9 @@ pub struct Note {
     pub actions: Vec<(String, String)>,
     /// How long it stays in sight; none stays until it is dismissed.
     pub ms: Option<u64>,
+    /// One of the very few that would bring the system down (S1): the server marks it, from spark-shell's own sender
+    /// alone, and it rises over a full-screen window.
+    pub s1: bool,
 }
 
 fn text(v: &Value, key: &str) -> String {
@@ -103,6 +106,7 @@ impl Note {
             category: text(v, "category"),
             actions,
             ms: v.get("ms").and_then(Value::as_u64).filter(|ms| *ms > 0).map(|ms| ms.min(TIME_MOST)),
+            s1: v.get("s1").and_then(Value::as_bool).unwrap_or(false),
         })
     }
 
@@ -592,9 +596,9 @@ impl Stack {
         self.keys && !self.cards.is_empty()
     }
 
-    /// A critical one is in sight: it shows over a full-screen window too.
-    pub fn critical(&self) -> bool {
-        self.cards.iter().take(SHOWN).any(|c| c.note.urgency == Urgency::Critical)
+    /// An S1 card is in sight: it shows over a full-screen window too. Any other, critical included, stays under one.
+    pub fn s1(&self) -> bool {
+        self.cards.iter().take(SHOWN).any(|c| c.note.s1)
     }
 
     // --- the moves
@@ -1445,7 +1449,25 @@ mod tests {
         let mut s = Stack::new(m(), true, true);
         s.show(Note::of(&json!({"id": 1, "summary": "Battery", "urgency": 2, "ms": 0})).unwrap(), 0);
         assert_eq!((s.deadline(), s.tick(1_000_000)), (None, vec![]));
-        assert!(s.critical());
+        assert!(!s.s1(), "critical alone stays under a full-screen window");
+    }
+
+    #[test]
+    fn only_an_s1_card_rises_over_a_full_screen_window() {
+        let mut s = Stack::new(m(), true, true);
+        s.show(Note::of(&json!({"id": 1, "summary": "another app's", "urgency": 2, "ms": 0})).unwrap(), 0);
+        assert!(!s.s1(), "another critical card stays under");
+        s.show(
+            Note::of(&json!({"id": 2, "summary": "Memory is running out", "urgency": 2, "ms": 0, "s1": true})).unwrap(),
+            0,
+        );
+        assert!(s.s1(), "an S1 card in sight rises");
+        s.show(
+            Note::of(&json!({"id": 2, "summary": "The machine stays on", "urgency": 1, "ms": 6000})).unwrap(),
+            0,
+        );
+        assert!(!s.s1(), "its replacement carries its own mark");
+        assert!(!Note::of(&json!({"id": 3, "s1": "yes"})).unwrap().s1, "only a true mark counts");
     }
 
     #[test]
