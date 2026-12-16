@@ -333,7 +333,7 @@ fn kind_of(app: &App, items: &[Item]) -> Kind {
         View::Folder(_, ref uri) if uri.as_str() == CLOCK && items.iter().all(known) => Kind::Place,
         View::Steps(_) if theme_steps(app) && items.iter().all(known) => Kind::Page,
         // every other folder, and a row's steps, in its section's body (v0.182: system's pages drew the grid's tight
-        // lines, in a column of their own when full screen). Files' finds stay the grid's: they are home's, not a view
+        // lines, in a column of their own when full screen).
         View::Folder(p, _) | View::Steps(p) if items.iter().all(known) => match app.providers.get(p).map(|x| x.label.as_str()) {
             None => Kind::Grid,
             Some(l) if PLACES.contains(&l) || l == "window" || l == "layout" || l == "files" => Kind::Place,
@@ -1846,7 +1846,7 @@ fn files_line(m: &Metrics, l: &files::Line) -> Option<(f64, K)> {
         return Some((m.px(22.0), K::Words(l.label.clone(), Size::Small, true, false)));
     }
     Some((
-        m.px(36.0),
+        m.row(),
         K::One {
             icon: None,
             sign: "",

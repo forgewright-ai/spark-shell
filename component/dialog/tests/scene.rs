@@ -9,7 +9,7 @@ use spark_dialog::apps::{preferences::Preferences, Page};
 use spark_dialog::draw::{Size, Step};
 use spark_dialog::files::{Pane, Peek, Side};
 use spark_dialog::palette::Palette;
-use spark_dialog::scene::{build, kind, size, Kind, Metrics, PictureAt, Scene, Target};
+use spark_dialog::scene::{self, build, kind, size, Kind, Metrics, PictureAt, Scene, Target};
 
 static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 const M: Metrics = Metrics::SHEET;
@@ -3164,7 +3164,7 @@ fn homes_mark_is_a_target_of_a_fingertip_that_goes_home_and_on_home_clears_the_s
 #[test]
 fn no_target_is_under_a_fingers_size() {
     type Make = fn() -> App;
-    let pages: [(&str, Make); 10] = [
+    let pages: [(&str, Make); 11] = [
         ("home", home),
         ("apps", apps),
         ("app details", || {
@@ -3174,6 +3174,13 @@ fn no_target_is_under_a_fingers_size() {
             a
         }),
         ("files", files),
+        ("a file's actions", || {
+            let mut a = files();
+            (a.in_list, a.sel) = (true, 3);
+            a.hint_key(HintKey::Actions);
+            assert!(matches!(a.files.page, spark_dialog::files::Page::Actions(_)), "its actions are open");
+            a
+        }),
         ("notes", notes),
         ("found", || {
             let mut a = files();
@@ -3225,6 +3232,8 @@ fn no_target_is_under_a_fingers_size() {
             for (name, make) in &pages {
                 let mut a = make();
                 assert_ne!(kind(&a), Kind::Grid, "{name} is drawn as rows");
+                // the window's own words on its width, as main.rs sets them before each frame
+                (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
                 a.size = size(&a, &m, w, h);
                 let s = build(&a, &nord(), &m, w, h, &[]);
                 small.extend(common::under_a_finger(&s).into_iter().map(|t| format!("{name} at {points}: {t}")));
