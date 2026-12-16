@@ -53,8 +53,9 @@ sh test/lane.sh | sed -n 's/^lane=/prove: CI will run this change in the lane /p
 run="$out.run"
 if ! mkdir "$run" 2>/dev/null; then
     _pp=$(cat "$run/pid" 2>/dev/null || :)
-    if [ -n "$_pp" ] && kill -0 "$_pp" 2>/dev/null; then
-        echo "prove: another run ($_pp) is using $out: wait for it, or give this one a folder of its own with PROVE_DIR" >&2; exit 2
+    # a claim with no pid yet is a run between its mkdir and its write, not a stale one, unless it is a minute old
+    if { [ -n "$_pp" ] && kill -0 "$_pp" 2>/dev/null; } || { [ -z "$_pp" ] && [ -z "$(find "$run" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }; then
+        echo "prove: another run (${_pp:-starting}) is using $out: wait for it, or give this one a folder of its own with PROVE_DIR" >&2; exit 2
     fi
     rm -rf "$run"; mkdir "$run" || { echo "prove: $run could not be claimed" >&2; exit 2; }
 fi
