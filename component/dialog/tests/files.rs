@@ -4033,7 +4033,10 @@ fn every_way_back_to_a_folder_hands_the_list_the_keys_on_the_folder_you_came_fro
         app.pixels = true;
         light_row(&mut app, "documents");
         app.enter();
-        assert!(pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, u, _)| u == DOCS)), "{way}: in documents");
+        assert!(
+            pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, u, _)| u == DOCS)),
+            "{way}: in documents"
+        );
         match way {
             "dotdot" => {
                 light_row(&mut app, "..");
@@ -4041,10 +4044,13 @@ fn every_way_back_to_a_folder_hands_the_list_the_keys_on_the_folder_you_came_fro
             }
             "escape" => app.escape(),
             "left" => app.left(),
-            "arrow" => app.back_key(), // the back arrow by the crumbs
+            "arrow" => app.back_key(),  // the back arrow by the crumbs
             _ => app.files_go_to(HOME), // the crumb of your home
         }
-        assert!(pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, u, _)| u == HOME)), "{way}: back home");
+        assert!(
+            pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, u, _)| u == HOME)),
+            "{way}: back home"
+        );
         assert_eq!(lit(&app).as_deref(), Some("documents"), "{way}: the folder you came from is lit");
         assert_eq!((app.in_list, app.list_keys), (true, true), "{way}: the list holds the keys");
         app.down();
