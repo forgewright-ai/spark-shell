@@ -364,9 +364,6 @@ msgstr "ainda não há notas"
 msgid "new note"
 msgstr "nova nota"
 
-msgid "empty note"
-msgstr "nota vazia"
-
 msgid "%s more"
 msgstr "mais %s"
 
@@ -2665,20 +2662,11 @@ msgstr "storage: nenhuma unidade de rede %s está salva ou conectada"
 msgid "add takes the words of the note"
 msgstr "add aceita as palavras da nota"
 
-msgid "more than one note has that title; use its filename before the colon"
-msgstr "mais de uma nota tem esse título; use o nome do arquivo dela antes dos dois-pontos"
-
-msgid "that note file is no longer available"
-msgstr "esse arquivo de nota não está mais disponível"
-
 msgid "could not write the note"
 msgstr "não foi possível escrever a nota"
 
 msgid "find takes the words to look for"
 msgstr "find aceita as palavras a procurar"
-
-msgid "select an existing note by its exact filename"
-msgstr "selecione uma nota existente pelo nome de arquivo exato"
 
 msgid "the note is no longer a regular file"
 msgstr "a nota não é mais um arquivo comum"
@@ -2694,9 +2682,6 @@ msgstr "não foi possível gravar a nota"
 
 msgid "the note changed before readback; the result is unconfirmed"
 msgstr "a nota mudou antes da releitura; o resultado não foi confirmado"
-
-msgid "the note title changed since this receipt"
-msgstr "o título da nota mudou desde este recibo"
 
 msgid "do not disturb on: notifications wait out of sight"
 msgstr "não perturbe ativado: as notificações esperam fora de vista"
@@ -2967,9 +2952,6 @@ msgstr "não no macOS, que tem sua própria tela de login"
 
 msgid "expected is a file version from an undo receipt"
 msgstr "expected é uma versão de arquivo de um recibo de desfazer"
-
-msgid "item is the trash entry from an undo receipt"
-msgstr "item é a entrada da lixeira de um recibo de desfazer"
 
 msgid "spark-shell sbom: jq is not installed (spark-shell on)"
 msgstr "spark-shell sbom: jq não está instalado (spark-shell on)"
@@ -8057,9 +8039,6 @@ msgstr "layout: restore recebe o nome"
 msgid "layout: save takes a name"
 msgstr "layout: save recebe um nome"
 
-msgid "notes: no unique note named %s; select its file in Notes"
-msgstr "notas: nenhuma nota única chamada %s; escolha o arquivo dela em notas"
-
 msgid "notifications: do-not-disturb takes on or off"
 msgstr "notifications: do-not-disturb recebe on ou off"
 
@@ -8539,9 +8518,6 @@ msgstr "nenhuma paleta chamada %s (spark-shell theme list)"
 
 msgid "no player named %s is running"
 msgstr "nenhum player chamado %s está em execução"
-
-msgid "no unique note named %s; select its file in Notes"
-msgstr "nenhuma nota única chamada %s; selecione o arquivo dela em notas"
 
 msgid "not copied: %s"
 msgstr "não copiado: %s"
@@ -10679,40 +10655,8 @@ msgid "edit"
 msgstr "editar"
 
 
-msgid "%s holds a note of that file name already: nothing moved"
-msgstr "%s já tem uma nota com esse nome de arquivo: nada foi movido"
-
-
-msgid "%s is a link, which notes never follow"
-msgstr "%s é um link, e as notas nunca seguem links"
-
-
-msgid "%s is taken: nothing renamed"
-msgstr "%s já existe: nada foi renomeado"
-
-
-msgid "a new category"
-msgstr "uma categoria nova"
-
-
-msgid "could not make the category %s"
-msgstr "não foi possível criar a categoria %s"
-
-
-msgid "could not move %s"
-msgstr "não foi possível mover %s"
-
-
-msgid "could not rename %s"
-msgstr "não foi possível renomear %s"
-
-
 msgid "move %s to"
 msgstr "mover %s para"
-
-
-msgid "no category is called %s now"
-msgstr "nenhuma categoria se chama %s agora"
 
 
 msgid "no category"
@@ -10721,14 +10665,6 @@ msgstr "sem categoria"
 
 msgid "no color"
 msgstr "sem cor"
-
-
-msgid "no note is called %s now"
-msgstr "nenhuma nota se chama %s agora"
-
-
-msgid "the category %s in %s"
-msgstr "a categoria %s em %s"
 
 
 msgid "red"
@@ -11173,3 +11109,21 @@ msgstr "suas configurações ficam: %s"
 
 msgid "%s and %s (your screens as you arranged them)"
 msgstr "%s e %s (suas telas como você as organizou)"
+
+msgid "could not make ~/notes"
+msgstr "não foi possível criar ~/notes"
+
+msgid "that is no folder in ~/notes"
+msgstr "isso não é uma pasta de ~/notes"
+
+msgid "no note is called %s in ~/notes"
+msgstr "nenhuma nota se chama %s em ~/notes"
+
+msgid "~/notes is there and is no folder: notes keeps its notes in a folder of that name"
+msgstr "~/notes existe e não é uma pasta: notas guarda as notas numa pasta com esse nome"
+
+msgid "select an existing note by its path in ~/notes"
+msgstr "escolha uma nota existente pelo caminho em ~/notes"
+
+msgid "notes is not running"
+msgstr "notas não está rodando"

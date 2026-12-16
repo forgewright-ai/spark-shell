@@ -2921,18 +2921,18 @@ fn an_unbound_action_draws_no_key_and_the_others_stand() {
 }
 
 #[test]
-fn f2_renames_a_note_a_layout_and_a_category_from_the_name_as_it_is() {
+fn f2_renames_a_layout_and_a_category_from_the_name_as_it_is() {
     let tools = model::tools(&json!({"tools": [
-        {"name": "notes_open", "title": "notes open NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}}},
-        {"name": "notes_rename", "title": "notes rename NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "to": {"type": "string"}}}}
+        {"name": "layout_open", "title": "layout open NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}}},
+        {"name": "layout_rename", "title": "layout rename NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "to": {"type": "string"}}}}
     ]}));
-    let mut notes = Provider::new("notes");
+    let mut layouts = Provider::new("layout");
     notes.tools = tools;
     notes.ready = true;
     notes.rows = model::rows(
-        &json!({"title": "notes", "rows": [
-            {"id": "notes:1", "sign": "blank", "text": "Shopping", "tool": {"name": "notes_open", "arguments": {"name": "shopping.md"}},
-             "more": [{"name": "notes_rename", "arguments": {"name": "shopping.md"}, "ask": ["to"], "said": "rename"}]},
+        &json!({"title": "layout", "rows": [
+            {"id": "layout:1", "sign": "blank", "text": "Shopping", "tool": {"name": "layout_open", "arguments": {"name": "shopping"}},
+             "more": [{"name": "layout_rename", "arguments": {"name": "shopping"}, "ask": ["to"], "said": "rename"}]},
             {"id": "notes:new", "sign": "opens", "text": "new note", "tool": {"name": "notes_new", "arguments": {}}}
         ], "short": []})
         .to_string(),

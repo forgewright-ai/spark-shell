@@ -37,6 +37,7 @@ pub mod look;
 pub mod machine;
 pub mod mcp;
 pub mod model;
+pub mod notes;
 pub mod page;
 #[cfg(target_os = "linux")]
 pub mod paint;

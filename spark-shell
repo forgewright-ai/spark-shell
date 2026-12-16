@@ -288,6 +288,8 @@ fi
 . "$REPO/src/firewall.sh"
 # shellcheck source=src/sections.sh
 . "$REPO/src/sections.sh"
+# shellcheck source=src/editor.sh
+. "$REPO/src/editor.sh"
 # shellcheck source=src/notes.sh
 . "$REPO/src/notes.sh"
 # shellcheck source=src/reminders.sh

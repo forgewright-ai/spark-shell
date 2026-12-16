@@ -100,6 +100,8 @@ lang_names() {   # lang_names -- sets LANG_MON and LANG_DOW to the short month a
     LANG_MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'; LANG_DOW='Sun Mon Tue Wed Thu Fri Sat'
     [ -z "$LANG_FN" ] || { _lgt=$LANG_MON; _tr "$_lgt" || :; LANG_MON=$_lgt; _lgt=$LANG_DOW; _tr "$_lgt" || :; LANG_DOW=$_lgt; }
 }
+when_said() { lang_date "$2" -d "@$1" 2>/dev/null || lang_date "$2" -r "$1" 2>/dev/null; }   # when_said EPOCH FORMAT -> the date in the person's words (lang_date)
+when_of() { date -d "@$1" "+$2" 2>/dev/null || date -r "$1" "+$2" 2>/dev/null; }   # when_of EPOCH FORMAT (GNU date, else BSD's)
 lang_date() {   # lang_date FORMAT [DATE ARGS] -> date's words in the language: FORMAT is itself a message, its day and month names too (%a and %b by the short names of lang_names)
     _lgdf=$(tl "$1"); shift
     [ -n "$LANG_FN" ] || { LC_ALL=C date "$@" "+$_lgdf"; return; }

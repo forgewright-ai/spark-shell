@@ -290,9 +290,13 @@ files_not_repo_data() {   # files_not_repo_data FILE -> its paths, one a line, o
         done > "$1.repos"
     awk 'FILENAME == ARGV[1] { repo[$0] = 1; next } { n = split($0, a, "/"); d = ""; for (k = 2; k <= n; k++) { d = d "/" a[k]; if (d in repo) next } print }' "$1.repos" "$1"
 }
+files_newest() {   # files_newest ROOT [FIND-TESTS...] -> files_stats' lines of the files under ROOT, the newest first, two of one time by path
+    _fnr=$1; shift
+    files_walk "$_fnr" f "$@" 2>/dev/null | tr '\n' '\000' | files_stats | sort -t "$US" -k3,3nr -k6
+}
 files_recent() {   # -> the files under your home touched in the last FILES_RECENT_DAYS days, the newest first, FILES_RECENT_MAX at most, each with its folder
     rm -f "$TMP/walk.stopped"
-    files_walk "$(files_home_root)" f -mtime "-$FILES_RECENT_DAYS" 2>/dev/null | tr '\n' '\000' | files_stats | sort -t "$US" -k3,3nr | head -n "$FILES_RECENT_MAX" > "$TMP/files.rstats"
+    files_newest "$(files_home_root)" -mtime "-$FILES_RECENT_DAYS" | head -n "$FILES_RECENT_MAX" > "$TMP/files.rstats"
     files_rows_fmt '' yes < "$TMP/files.rstats" | cut -d "$US" -f2- | files_slice 0
 }
 # the search from Home ranks a cached list of the names under your home,
@@ -345,11 +349,12 @@ files_match() {   # files_match WORDS -> the paths under your home whose name ho
           for (i = 1; i <= nw; i++) { if (ws[i] == "") continue; s = one(ws[i], n); if (!s) next; t += s }
           if (t) printf "%d\t%d\t%s\n", t, length(n), $0 }' "$FILES_NAMES" | sort -t "$TAB" -k1,1nr -k2,2n | head -n "$FILES_MATCH_MAX" | cut -f3-
 }
-files_search() {   # files_search find|say|match WORDS -> the rows of a search over every root: find by name, say by contents, match scored; FILES_FOUND_MAX and FILES_SEARCH_T seconds at most
+files_found() {   # files_found find|say|match WORDS [FOLDER] -> the paths a search finds under FOLDER, else every root, a line each, FILES_FOUND_MAX
+    # and FILES_SEARCH_T seconds at most: find by name, say by contents, every word in any order; match scored. False for words no search takes
     _fsw=$(printf '%s' "$2" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//'); [ -n "$_fsw" ] && [ "${#_fsw}" -le 256 ] || return 1
     [ "$(printf '%s' "$_fsw" | tr -d '\000-\037\177')" = "$_fsw" ] || return 1
-    : > "$TMP/files.found"; rm -f "$TMP/walk.stopped"; FILES_WALK_LIMIT=$FILES_SEARCH_T
-    files_roots | while IFS= read -r _fsr; do
+    rm -f "$TMP/walk.stopped"; FILES_WALK_LIMIT=$FILES_SEARCH_T
+    if [ -n "${3:-}" ]; then printf '%s\n' "$3"; else files_roots; fi | while IFS= read -r _fsr; do
         [ -n "$_fsr" ] || continue
         if [ "$1" = match ]; then [ "$_fsr" != "$(files_home_root)" ] || files_match "$_fsw"
         elif [ "$1" = find ]; then
@@ -360,10 +365,20 @@ files_search() {   # files_search find|say|match WORDS -> the rows of a search o
                 [ -z "$_fsk" ] || printf '%s\n' "$_fsf"
             done
         else
-            files_walk "$_fsr" f -size -1024k 2>/dev/null | tr '\n' '\000' | files_low xargs -0 grep -lisFI -- "$_fsw" 2>/dev/null || :
+            files_walk "$_fsr" f -size -1024k 2>/dev/null | tr '\n' '\000' | files_low xargs -0 grep -lisFI -- "${_fsw%% *}" 2>/dev/null | files_say_rest "$_fsw" || :
         fi
-    done | sort | head -n "$FILES_FOUND_MAX" > "$TMP/files.found"
+    done | sort | head -n "$FILES_FOUND_MAX"
     unset FILES_WALK_LIMIT
+}
+files_say_rest() {   # files_say_rest WORDS < paths -> the paths whose text holds every word of WORDS after the first, the one that found them
+    _fsx=${1#* }; [ "$_fsx" != "$1" ] || { cat; return 0; }
+    while IFS= read -r _fsp; do
+        _fsk=1; set -f; for _fsq in $_fsx; do grep -qisFI -- "$_fsq" "$_fsp" 2>/dev/null || { _fsk=''; break; }; done; set +f
+        [ -z "$_fsk" ] || printf '%s\n' "$_fsp"
+    done
+}
+files_search() {   # files_search find|say|match WORDS -> the rows of a search over every root (files_found)
+    files_found "$1" "$2" > "$TMP/files.found" || return 1
     while IFS= read -r _fsf; do files_ok "$_fsf" any || :; done < "$TMP/files.found" | tr '\n' '\000' | files_stats > "$TMP/files.stats"
     awk -F "$US" 'tolower($1) ~ /^dir/ { print substr($0, length($1 $2 $3 $4 $5) + 6) }' "$TMP/files.stats" | tr '\n' '\000' | files_counts > "$TMP/files.counts"
     files_rows_fmt '' yes "$TMP/files.counts" < "$TMP/files.stats" | sort -t "$US" -k1,1 -k4,4 -k6,6 | cut -d "$US" -f2- | files_slice 0   # by kind, name, then path: two of one name in a fixed order

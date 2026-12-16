@@ -151,7 +151,7 @@ impl App {
         let Mode::Ask { step, field, masked } = &self.mode else { return None };
         match step.call.name.as_str() {
             "layout_save" => return Some(spark_theme::lang::tr("a name for this layout")),
-            "layout_rename" | "notes_rename" | "files_rename" => return Some(spark_theme::lang::tr("new name")),
+            "layout_rename" | "files_rename" => return Some(spark_theme::lang::tr("new name")),
             _ => {}
         }
         let plain = field.replace('_', " ");
@@ -327,16 +327,6 @@ pub const SYSTEM_DEST: usize = 6;
 pub const CALENDAR_DEST: usize = 4;
 pub const WORKSPACE_DEST: usize = 2;
 /// The steps of the workspace place whose receipt stands on the status row, as a change of Apps does (the dialog design notes).
-/// The note steps that say their receipt on the status row, with its undo (#a5-notes): F8 leaves "undo Ctrl+Z", as files do.
-const NOTES_SAYS: [&str; 6] = [
-    "notes_trash",
-    "notes_restore",
-    "notes_move",
-    "notes_rename",
-    "notes_category_rename",
-    "notes_category_color",
-];
-
 const WORKSPACE_SAYS: [&str; 13] = [
     "window_split",
     "window_tabs",
@@ -1131,6 +1121,8 @@ pub struct App {
     pub apps: crate::apps::State,
     /// Files' own state over the folder list: checks, pages, the other pane, a batch (crate::files).
     pub files: crate::files::State,
+    /// The notes folder while the notes page shows files' view of it: the floor no list, key or pick goes above (crate::notes).
+    pub notes_floor: Option<String>,
     /// The display section's: the screen chosen in its map, a drag of one, a change on trial (crate::display).
     pub display: crate::display::State,
     pub window_focused: bool,
@@ -1421,6 +1413,7 @@ impl App {
             prompts: Default::default(),
             apps: crate::apps::State::default(),
             files: crate::files::State::default(),
+            notes_floor: None,
             display: Default::default(),
             window_focused: true,
             want_serial: 0,
@@ -2153,6 +2146,7 @@ impl App {
                     self.told(idx, &told);
                 }
                 self.files_land(idx, n, of, rows, error);
+                self.notes_arrive(idx);
             }
             Kind::Hits => {
                 // what a provider found for the words: kept for the words typed now, an answer for older words lands nowhere
@@ -2602,8 +2596,7 @@ impl App {
                 if !rows.is_empty() {
                     rows.push(Item::Blank);
                 }
-                // a group led by its own heading row (a category of notes, #a5-notes) keeps its gap and draws no words above it
-                if let Some(g) = r.group.as_ref().filter(|_| !choice && r.sign != "heading") {
+                if let Some(g) = r.group.as_ref().filter(|_| !choice) {
                     rows.push(Item::Heading(g.clone()));
                 }
                 group = r.group.clone();
@@ -2743,10 +2736,10 @@ impl App {
     fn help_first(&self) -> Option<&'static str> {
         let label = |p: &usize| self.providers.get(*p).map(|x| x.label.as_str()).unwrap_or("");
         match self.came_from.last()? {
+            View::Folder(..) if self.notes_floor.is_some() => Some("notes"),
             View::Folder(p, _) | View::Section(p) if label(p) == "files" => Some("files"),
             View::Folder(p, _) | View::Section(p) if label(p) == "display" => Some("display"),
             View::Folder(p, _) | View::Section(p) if label(p) == "bar" => Some("bar"),
-            View::Section(p) if label(p) == "notes" => Some("notes"),
             View::Dest(d) if *d == CALENDAR_DEST => Some("calendar"),
             View::Preview => Some("view"),
             View::Apps => Some("apps"),
@@ -4889,39 +4882,9 @@ impl App {
         match key {
             HintKey::Rename => self.rename_key(),
             HintKey::Actions => self.actions_key(),
-            _ if self.row_step_key(key) => {}
             _ if self.row_named_key(key) => {}
             _ => self.files_key(key),
         }
-    }
-
-    /// F8 and F6 on a section's lit row: its trash or its move, as F2 is its rename (#a5-notes); a move with a list of
-    /// places opens it. Files keep their own keys.
-    fn row_step_key(&mut self, key: HintKey) -> bool {
-        let suffix = match key {
-            HintKey::Trash => "_trash",
-            HintKey::Move => "_move",
-            _ => return false,
-        };
-        if !matches!(self.view, View::Section(_)) || self.files_pane_view().is_some() || self.files_page_open() {
-            return false;
-        }
-        let lit = self.lit_row().filter(|_| self.in_list);
-        let call = lit.as_ref().and_then(|(_, r)| {
-            r.tool
-                .iter()
-                .chain(r.more.iter())
-                .find(|c| c.name.ends_with(suffix) && !c.name.starts_with("files_"))
-                .cloned()
-        });
-        let (Some((p, row)), Some(call)) = (lit, call) else {
-            return false;
-        };
-        match call.children.clone() {
-            Some(uri) => self.open_children(p, &uri),
-            None => self.pick_step(p, call, &row.text),
-        }
-        true
     }
 
     /// A key a row of the view wears as its own (new note: F7) does that row, as Enter on it would (v0.169). Files
@@ -4932,10 +4895,10 @@ impl App {
             return false;
         }
         let picks = self.picks();
-        let wears = |it: &Item| self.row_ref(it).is_some_and(|r| r.key.as_deref() == Some(label.as_str()));
-        // the lit row first when it wears the key (each category's color, #a5-notes), else the one row that does (new note)
-        let lit = Some(self.sel).filter(|&k| self.in_list && picks.get(k).is_some_and(wears));
-        let Some(at) = lit.or_else(|| picks.iter().position(&wears)) else {
+        let Some(at) = picks
+            .iter()
+            .position(|it| self.row_ref(it).is_some_and(|r| r.key.as_deref() == Some(label.as_str())))
+        else {
             return false;
         };
         self.sel = at;
@@ -5865,8 +5828,11 @@ impl App {
     }
 
     pub(crate) fn go(&mut self, v: View) {
+        self.notes_leave(&v);
         let v = match v {
             View::Section(p) if matches!(self.providers[p].label.as_str(), "window" | "layout") => View::Dest(WORKSPACE_DEST),
+            // the notes page: files' view of the notes folder, once its provider has made and named it (crate::notes)
+            View::Section(p) if self.providers[p].label == "notes" => View::Folder(p, crate::notes::FOLDER.to_string()),
             View::Section(p) => self.files_root(p).map(|root| View::Folder(p, root)).unwrap_or(View::Section(p)),
             other => other,
         };
@@ -8320,6 +8286,12 @@ impl App {
                     }
                 }
                 self.trial_take(idx, &step.call.name, &sc, &privacy, Instant::now());
+                // a new note made on the notes page (F7): the folder on screen holds it now
+                if step.call.name == "notes_new" && self.notes_floor.is_some() {
+                    if let Some(f) = self.files() {
+                        self.refresh_panes(f);
+                    }
+                }
                 // a window put in front closes the dialog when the steps are done; anything else shows it again
                 if sc.get("opened").and_then(Value::as_bool) == Some(true) {
                     self.opened = true;
@@ -8333,8 +8305,7 @@ impl App {
                 // restore's is the trash again), and offering it made Ctrl+Z a toggle, a second press putting the
                 // file back in the trash under a bare "undo" with no words (#208)
                 let undone = step.who == Who::Undo;
-                let says =
-                    step.typed || WORKSPACE_SAYS.contains(&step.call.name.as_str()) || NOTES_SAYS.contains(&step.call.name.as_str()) || (undone && !batch_step);
+                let says = step.typed || WORKSPACE_SAYS.contains(&step.call.name.as_str()) || (undone && !batch_step);
                 if says && !self.opened {
                     let receipt = sc.get("receipt").and_then(Value::as_str).unwrap_or(text).to_string();
                     if privacy.text_safe(&receipt) {
@@ -8901,6 +8872,7 @@ impl App {
             View::Readme => "README".into(),
             View::Conversation => "conversation".into(),
             View::Dest(d) => DESTS[*d].name.to_lowercase(),
+            View::Folder(..) if self.notes_here().is_some() => "notes".into(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) if matches!(self.providers[*p].label.as_str(), "window" | "layout") => "workspaces".into(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) => section_name(&self.providers[*p].label).to_lowercase(),
             View::About => "about".into(),
@@ -9342,41 +9314,11 @@ impl App {
                 if let Some(word) = self.lit_enter_word().filter(|_| theme) {
                     add(&mut v, word, "Enter");
                 }
-                // a note: Enter edits it in the person's editor; the lit row's own steps on their keys (#a5-notes)
-                let notes = matches!(&self.view, View::Section(p) if self.providers[*p].label == "notes");
-                let lit = self.lit_row().filter(|_| self.in_list && notes).map(|(_, r)| r);
-                if lit.as_ref().is_some_and(|r| r.tool.as_ref().is_some_and(|t| t.name == "notes_open")) {
-                    add(&mut v, "Edit", "Enter");
-                }
-                if let Some(r) = lit.as_ref() {
-                    let has = |suffix: &str| {
-                        r.tool
-                            .iter()
-                            .chain(r.more.iter())
-                            .any(|c| c.name.ends_with(suffix) && !c.name.starts_with("files_"))
-                    };
-                    for (suffix, word, key) in [
-                        ("_rename", "Rename", HintKey::Rename),
-                        ("_move", "Move", HintKey::Move),
-                        ("_trash", "Trash", HintKey::Trash),
-                    ] {
-                        let label = self.cfg.keys.label(key).to_string();
-                        if has(suffix) && !label.is_empty() && !matches!(self.view, View::Folder(..)) {
-                            add(&mut v, word, &label);
-                        }
-                    }
-                    if r.tool.as_ref().is_some_and(|t| t.name.ends_with("_color")) {
-                        add(&mut v, "Color", "Enter"); // a category's row: Enter steps its color through the palette
-                    }
-                }
                 if self.pixels && rows.iter().any(|r| r.map.is_some()) {
                     add(&mut v, "Open", "Enter");
                 }
                 // the function keys in their order, each with its one word (v0.169): view, new, actions
-                // on the notes page, F3 where the lit row has a page to show: a note, never a category (#a5-notes)
-                let notes_page = matches!(&self.view, View::Section(p) if self.providers[*p].label == "notes");
-                let lit_unseen = notes_page && self.in_list && self.lit_row().is_some_and(|(_, r)| r.page.is_none());
-                if rows.iter().any(|r| r.page.is_some()) && !lit_unseen {
+                if rows.iter().any(|r| r.page.is_some()) {
                     add(&mut v, if crate::appearance::gallery(&self.view) { "Wallpaper" } else { "View" }, "F3");
                 }
                 let new = self.cfg.keys.label(HintKey::New).to_string();

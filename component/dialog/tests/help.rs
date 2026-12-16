@@ -84,8 +84,15 @@ fn open(app: &mut App, words: &str) -> usize {
 #[test]
 fn opened_from_a_page_with_keys_of_its_own_help_leads_with_that_page() {
     let mut app = help_app(None);
+    // the notes page: files' view of the notes folder, with its floor (#a5-notes-on-files)
+    app.notes_floor = Some("/data/me/notes".into());
+    in_help(&mut app, View::Folder(idx(&app, "files"), "spark-shell://files/rows/notes".into()));
+    let items = app.items();
+    assert_eq!(items[1], Item::Note("the notes you keep".into()), "the notes page");
+    assert!(matches!(&items[2], Item::Key(w, ..) if w == "new note"), "{:?}", items[2]);
+    app.escape();
+    app.notes_floor = None;
     let pages = [
-        (View::Section(idx(&app, "notes")), "the notes you keep", "new note"),
         (
             View::Section(idx(&app, "display")),
             "your screens: their size, scale and place",
@@ -471,7 +478,11 @@ fn a_key_row_opens_its_subjects_page_and_a_general_one_is_reference() {
     assert!(matches!(&app.picks()[n], Item::Key(_, _, Some(_))));
     app.light(n);
     app.enter();
-    assert_eq!(app.view, View::Section(idx(&app, "notes")), "a key row opens its subject's page");
+    assert_eq!(
+        app.view,
+        View::Folder(idx(&app, "notes"), spark_dialog::notes::FOLDER.into()),
+        "a key row opens its subject's page"
+    );
     app.escape();
     // a general key is reference: no page, and Enter does nothing
     let g = key(&app, "go back or close");
