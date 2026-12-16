@@ -741,7 +741,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "keyboard" and .group == "layouts" and (.sign == "check" or (.tool.name // "") == "keyboard_use") then   # a layout: removed among its steps
                      .more += [{name: "keyboard_remove", arguments: {layout: .text}, said: "remove"}]
                    else . end)
-                | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|types|model|talk)$")) then .muted = true else . end))   # what needs spark, muted where spark is not
+                | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|types|model|talk)$"))
+                       then .muted = true | (if .switch then .switch = null | .tool = null | .columns = [("needs spark" | tr)] else . end) else . end))   # what needs spark, muted where spark is not; a switch that cannot act says why in place of its two words
             | (if $s == "theme" then .look_back = {name: "theme_preview", arguments: {name: "off"}}
                  | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", choice:true, columns:[.state],
                               children:"spark-shell://theme/rows/gallery", chip:($chips[.state] // [])}]

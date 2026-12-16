@@ -11541,3 +11541,6 @@ msgstr "não removido: não foi possível guardar como desfazer"
 
 msgid "remove the selected row"
 msgstr "remover a linha selecionada"
+
+msgid "needs spark"
+msgstr "precisa do spark"

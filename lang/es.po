@@ -11503,3 +11503,6 @@ msgstr "no se quitó: no se pudo guardar cómo deshacerlo"
 
 msgid "remove the selected row"
 msgstr "quitar la fila seleccionada"
+
+msgid "needs spark"
+msgstr "necesita spark"
