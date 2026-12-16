@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the system provider: the machine as the system place shows it (named tools through v0.152)
 # sets: SYSTEM_CHECK SYSTEM_CHECK_FRESH SYSTEM_KEEP SYSTEM_SBOM SYSTEM_SPACE SYSTEM_SPACE_FRESH SYSTEM_SPACE_SHOWN SYSTEM_SPACE_WAIT
-# reads: BAR_PROC BAR_SYS LANG_POINT PANEL_SEP PM REPO SBOM_JSON STATE_DIR TAB TMP WM_OWN
+# reads: BAR_PROC BAR_SYS LANG_POINT PANEL_SEP PM REPO SBOM_JSON SBOM_SECONDS STATE_DIR TAB TERM_OWN TMP WM_OWN
 system_state_names() {   # the section opens (provide, panel): what it kept under tools, its name through v0.152, moves to its name, once; its kept package count goes, a new one is read
     [ ! -d "$STATE_DIR/tools" ] || [ -e "$STATE_DIR/system" ] || mv "$STATE_DIR/tools" "$STATE_DIR/system" 2>/dev/null || :
     [ ! -e "$STATE_DIR/panel/tools.packages" ] || rm -f "$STATE_DIR/panel/tools.packages" 2>/dev/null || :
@@ -64,9 +64,59 @@ system_running_state() {   # -> "3.1 of 15 GB in use": the memory the running pr
     _trn=0; for _trp in "$BAR_PROC"/[0-9]*; do [ ! -d "$_trp" ] || _trn=$((_trn + 1)); done; tln "$_trn" '%s process' '%s processes'; echo
 }
 system_mem_kb() { awk -v k="$1" '$1 == k ":" { print $2; exit }' "$BAR_PROC/meminfo" 2>/dev/null || :; }   # system_mem_kb MemTotal -> kB
-system_details_state() {   # -> "Void Linux, 16 GB memory"
-    _tsn=$(system_os NAME); _tsm=$(system_mem_kb MemTotal)
-    _tsg=''; [ -z "$_tsm" ] || _tsg=$(tl '%s GB memory' "$(awk -v k="$_tsm" 'BEGIN { printf "%d", k / 1048576 + 0.5 }')")
+system_vram_kb() {   # -> the graphics' own memory in kB, the largest a card says (amdgpu's mem_info_vram_total); nothing under 1 GB
+    _tvk=0
+    for _tvf in "$BAR_SYS"/class/drm/card[0-9]*/device/mem_info_vram_total; do
+        [ -r "$_tvf" ] || continue; read -r _tvb 2>/dev/null < "$_tvf" || continue
+        case $_tvb in ''|*[!0-9]*) continue ;; esac
+        _tvb=$((_tvb / 1024)); [ "$_tvb" -le "$_tvk" ] || _tvk=$_tvb
+    done
+    [ "$_tvk" -lt 1048576 ] || printf '%s\n' "$_tvk"
+}
+system_blocks_kb() {   # -> the memory the kernel manages, in kB: its memory blocks present and online times their size; nothing where it does not say
+    _tbs=$(cat "$BAR_SYS/devices/system/memory/block_size_bytes" 2>/dev/null) || return 0
+    case $_tbs in ''|*[!0-9a-fA-F]*) return 0 ;; esac
+    _tbn=0
+    for _tbd in "$BAR_SYS"/devices/system/memory/memory[0-9]*; do
+        [ -d "$_tbd" ] || continue
+        [ ! -r "$_tbd/online" ] || [ "$(cat "$_tbd/online" 2>/dev/null)" = 1 ] || continue
+        _tbn=$((_tbn + 1))
+    done
+    [ "$_tbn" -gt 0 ] || return 0
+    printf '%s\n' "$(( _tbn * (0x$_tbs / 1024) ))"
+}
+system_memmap_kb() {   # TYPE -> the firmware's memory map in kB: the sum of its regions of TYPE, or the largest with "largest TYPE"; nothing where it cannot be read
+    _tml=''; [ "$1" != largest ] || { _tml=1; shift; }
+    _tmt=0; _tmr=''
+    for _tmd in "$BAR_SYS"/firmware/memmap/[0-9]*; do
+        [ -r "$_tmd/type" ] || continue; _tmr=1
+        [ "$(cat "$_tmd/type" 2>/dev/null)" = "$1" ] || continue
+        _tms=$(cat "$_tmd/start" 2>/dev/null); _tme=$(cat "$_tmd/end" 2>/dev/null)
+        case $_tms$_tme in 0x*0x*) ;; *) continue ;; esac
+        _tmk=$(( (_tme - _tms + 1) / 1024 ))
+        if [ -n "$_tml" ]; then [ "$_tmk" -le "$_tmt" ] || _tmt=$_tmk; else _tmt=$((_tmt + _tmk)); fi
+    done
+    [ -z "$_tmr" ] || printf '%s\n' "$_tmt"
+}
+system_set_aside() {   # VRAM_KB -> 0 when the graphics' memory is a share the firmware set aside of the machine's: the firmware's
+    # map holds a reserved region of that size, the share and a little of the firmware's own (16910 MiB for 16384 on the
+    # box), under 2 GiB more. A card with memory of its own, a reserved region of another size, or a map not read: no.
+    # Never claimed where it is not there (purple's line 102); a fit of blocks and share in the map's sum told nothing
+    # more, as the blocks are the map's RAM (red on #241)
+    _tsr=$(system_memmap_kb largest Reserved); [ -n "$_tsr" ] || return 1
+    [ "$_tsr" -ge "$1" ] && [ "$_tsr" -lt $(( $1 + 2097152 )) ]
+}
+system_details_state() {   # -> "Void Linux, 16 GB memory"; where the firmware sets a share of the machine's memory aside for an
+    # integrated GPU, the machine's total first and the share after (the owner's laptop: "128 GB memory, 32 GB of it set
+    # aside for the GPU", where MemTotal read 94): the kernel's memory blocks and the share, or "about" where the blocks
+    # cannot be read. A card with memory of its own leaves the row as it was
+    _tsn=$(system_os NAME); _tsm=$(system_mem_kb MemTotal); _tsv=$(system_vram_kb); _tsk=$(system_blocks_kb)
+    _gb() { awk -v k="$1" 'BEGIN { printf "%d", k / 1048576 + 0.5 }'; }
+    _tsg=''
+    if [ -n "$_tsm" ] && [ -n "$_tsv" ] && system_set_aside "$_tsv"; then
+        if [ -n "$_tsk" ]; then _tsg=$(tl '%s GB memory, %s GB of it set aside for the GPU' "$(_gb $((_tsk + _tsv)))" "$(_gb "$_tsv")")
+        else _tsg=$(tl 'about %s GB memory, %s GB of it set aside for the GPU' "$(_gb $((_tsm + _tsv)))" "$(_gb "$_tsv")"); fi
+    elif [ -n "$_tsm" ]; then _tsg=$(tl '%s GB memory' "$(_gb "$_tsm")"); fi
     printf '%s\n' "${_tsn:-Linux}${_tsg:+, $_tsg}"
 }
 system_package_count() {   # -> how many packages the package manager has installed, or nothing
@@ -224,6 +274,7 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
     _tst=$(system_mem_kb MemTotal); _tsa=$(system_mem_kb MemAvailable); _tsm=''
     [ -z "$_tst" ] || _tsm="$(storage_kb "$_tst")${_tsa:+, $(tl '%s used' "$(storage_kb $((_tst - _tsa)))")}"
     _tsg=$(for _d in "$BAR_SYS"/class/drm/card[0-9]*; do [ -L "$_d/device/driver" ] && basename "$(readlink "$_d/device/driver")"; done 2>/dev/null | sort -u | paste -sd, - | sed 's/,/, /g')
+    _tsv=$(system_vram_kb); [ -z "$_tsv" ] || _tsg="${_tsg:+$_tsg, }$(tl '%s memory' "$(storage_kb "$_tsv")")"
     _tsb=''; for _b in "$BAR_SYS"/class/power_supply/BAT*; do
         [ -r "$_b/capacity" ] || continue; _tsb="$(cat "$_b/capacity")%"
         _tsf=$(cat "$_b/energy_full" 2>/dev/null || cat "$_b/charge_full" 2>/dev/null); _tsfd=$(cat "$_b/energy_full_design" 2>/dev/null || cat "$_b/charge_full_design" 2>/dev/null)
@@ -279,7 +330,8 @@ system_sbom_warm() {   # the list built ahead in the background when the kept on
     mkdir_private "$STATE_DIR/system"; lock_take "$SYSTEM_SBOM.lock" || return 0
     ( TMP=$(mktemp -d) && { sbom_collect >/dev/null 2>&1 || :; [ ! -s "$TMP/sbom" ] || mv "$TMP/sbom" "$SYSTEM_SBOM"; rm -rf "$TMP"; }; lock_drop "$SYSTEM_SBOM.lock" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- &
 }
-system_sbom() {   # -> $TMP/sbom, the kept list; one being built ahead is waited for, 9 seconds at most, else built now
+system_sbom() {   # -> $TMP/sbom, the kept list; one being built ahead is waited for, 9 seconds at most, else built now; 1 when
+    # there is none, $TMP/late naming a manager that did not answer in time
     _tsbw=0; while [ -e "$SYSTEM_SBOM.lock" ] && [ "$_tsbw" -lt 45 ]; do sleep 0.2; _tsbw=$((_tsbw + 1)); done
     if system_sbom_fresh; then cp "$SYSTEM_SBOM" "$TMP/sbom"; return 0; fi
     sbom_collect 2>/dev/null || :
@@ -287,7 +339,10 @@ system_sbom() {   # -> $TMP/sbom, the kept list; one being built ahead is waited
     mkdir_private "$STATE_DIR/system"; cp "$TMP/sbom" "$SYSTEM_SBOM"
 }
 system_software_page() {   # -> apps, tools and parts, each its count and its list; export
-    system_sbom || { jq -n '{title: "software", state: "", rows: [{id: "system:fact:none", sign: "blank", text: "no supported package manager here", tool: null, more: [], columns: [], children: null, group: null, muted: true}], short: []}'; return 0; }
+    system_sbom || {
+        if [ -s "$TMP/late" ]; then _tsw=$(tl '%s did not answer in %s seconds; open the page again to try once more' "$(cat "$TMP/late")" "$SBOM_SECONDS")
+        else _tsw=$(tl 'no supported package manager here'); fi
+        jq -n --arg w "$_tsw" '{title: "software", state: "", rows: [{id: "system:fact:none", sign: "blank", text: $w, tool: null, more: [], columns: [], children: null, group: null, muted: true}], short: []}'; return 0; }
     jq -n --arg sep "$PANEL_SEP" --arg a "$(grep -c '^app	' "$TMP/sbom" || :)" --arg t "$(grep -c '^tool	' "$TMP/sbom" || :)" --arg p "$(grep -c '^part	' "$TMP/sbom" || :)" --slurpfile T "$(lang_json)" '
         def tr: ($T[0][.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
@@ -423,10 +478,11 @@ system_running_read() {   # -> $TMP/running.tsv, the programs now, sway's window
     python3 -I "$REPO/lib/running.py" list "$BAR_PROC" "$TMP/running.state" "$TMP/running.windows" > "$TMP/running.tsv" 2>/dev/null
 }
 system_users() { awk -F: '{ printf "%s\t%s\n", $3, $1 }' /etc/passwd 2>/dev/null | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'; }   # -> {"0": "root",...}
-SYSTEM_KEEP="$WM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices dbus-daemon dbus-run-session pipewire pipewire-pulse wireplumber Xwayland xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gnome-keyring-daemon"   # never ended from here, and never stopped by the memory guard: the desktop's own parts and the dialog
+SYSTEM_KEEP="$WM_OWN $TERM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices spark-hold dbus-daemon dbus-run-session pipewire pipewire-pulse wireplumber Xwayland xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gnome-keyring-daemon"   # never ended from here, and never stopped by the memory guard: the desktop's own parts and the dialog
 system_running_page() {   # -> every program, the busiest first, with put in front and end; then the memory guard, on or off, with its floor
+    [ ! -s "$(system_kept end.left)" ] || ! system_end_wait "$(system_kept end.left)" 0 || rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"   # what an end left has ended since: no force to offer
     system_running_read
-    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg state "$(system_running_state)" --slurpfile T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" --arg pt "${LANG_POINT:-.}" --arg guard "$(memory_state)" --arg floor "$(memory_floor_said)" '
+    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg left "$(cat "$(system_kept end.left.name)" 2>/dev/null)" --arg state "$(system_running_state)" --slurpfile T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" --arg pt "${LANG_POINT:-.}" --arg guard "$(memory_state)" --arg floor "$(memory_floor_said)" '
         def tr: ($T[0][.] // .);
         def procs($n): if $n == "1" then $p1 else ($pn | sub("%s"; $n)) end;
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
@@ -442,7 +498,8 @@ system_running_page() {   # -> every program, the busiest first, with put in fro
                    + (if $mine then [] else [("user %s" | tr | sub("%s"; $who))] end) | join(" " + $sep + " ")),
                page: ("spark-shell://system/page/" + ($id | b64)),
                tool: (if $g.window != "" then {name: "system_front", arguments: {name: $g.name}, said: ("put in front" | tr)} else null end)}
-            | .more = (if $mine and ($keep | contains(" " + $g.name + " ") | not) then [{name: "system_end", arguments: {name: $g.name}, said: ("end" | tr)}] else [] end)]
+            | .more = (if $mine and ($keep | contains(" " + $g.name + " ") | not) then [{name: "system_end", arguments: {name: $g.name}, said: ("end" | tr)}]
+                       + (if $left == $g.name then [{name: "system_force", arguments: {name: $g.name}, said: ("force" | tr)}] else [] end) else [] end)]
         + [{id: "system:gap:1", sign: "blank", text: "", tool: null, more: [], columns: [], children: null, group: null, muted: true},
            {id: "system:memory-guard", sign: "blank", text: ("memory guard" | tr), more: [], children: null, group: null,
             columns: [($guard | tr)], wide: ([($guard | tr)] + (if $guard == "on" and $floor != "" then [$floor] else [] end)),
@@ -474,6 +531,40 @@ system_dialog_tree() {   # -> the pids never ended from here: this provider's an
     done
     [ -z "$_tdd" ] || python3 -I "$REPO/lib/running.py" tree "$BAR_PROC" "$_tdd" 2>/dev/null
 }
+# ending a program: its processes of yours and everything they started, as lib/running.py plans it. A tree that holds
+# another person's process or one of the kept names is refused whole; the dialog's own processes are left out. The
+# plan is a file of PID<tab>START<tab>NAME lines: before each signal a pid's start time is read again, and one that
+# changed, or whose name or person changed (a pid lives on through an exec), is another process now, skipped and said. Nothing of it is kept beyond the provider's own folder
+system_kept() { printf '%s/spark-shell-%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}" "$1"; }   # system_kept NAME -> a step's record the rows
+# read again: the session's runtime folder, as the pid files are. A step's own folder goes with its process, and the
+# dialog's steps, its rows and the watcher that keeps them fresh are not one process (the force quit proof, #279)
+system_end_plan() {   # system_end_plan NAME -> $TMP/end.plan; else why not, one line, and 1
+    system_dialog_tree | sort -u > "$TMP/end.spared"
+    printf '%s\n' $SYSTEM_KEEP > "$TMP/end.kept"
+    if _tep=$(python3 -I "$REPO/lib/running.py" plan "$BAR_PROC" "$1" "$(id -u)" "$TMP/end.kept" "$TMP/end.spared" 2>/dev/null); then printf '%s\n' "$_tep" > "$TMP/end.plan"; return 0; fi
+    case $_tep in
+        spared) echo "$(tl '%s is part of the dialog: Esc closes it' "$1")" ;;
+        init) echo "$(tl '%s is the system itself and is never ended here' "$1")" ;;
+        other"$TAB"*) echo "$(tl '%s runs a process of another user (%s) and cannot be ended here' "$1" "$(awk -F: -v u="${_tep#*"$TAB"}" '$3 == u { print $1; f = 1 } END { if (!f) print "user " u }' /etc/passwd)")" ;;
+        kept"$TAB"*) echo "$(tl '%s runs %s, which is part of the desktop: it cannot be ended here' "$1" "${_tep#*"$TAB"}")" ;;
+        *) echo "$(tl '%s is not running' "$1")" ;;
+    esac
+    return 1
+}
+system_end_signal() { python3 -I "$REPO/lib/running.py" signal "$BAR_PROC" "$1" "$(id -u)" 2>/dev/null < "$2" || printf '0\t0\tnone\n'; }   # system_end_signal TERM|KILL PLAN -> SENT<tab>SKIPPED<tab>HOW
+system_end_wait() {   # system_end_wait PLAN TICKS -- until nothing of PLAN runs, a fifth of a second a tick; else what is left in end.left (system_kept), and 1
+    _tww=0; (umask 077; : > "$(system_kept end.left.new)")   # private: it names your processes
+    while python3 -I "$REPO/lib/running.py" left "$BAR_PROC" 2>/dev/null < "$1" > "$(system_kept end.left.new)" && [ -s "$(system_kept end.left.new)" ]; do
+        [ "$_tww" -lt "$2" ] || { mv "$(system_kept end.left.new)" "$(system_kept end.left)"; return 1; }
+        sleep 0.2; _tww=$((_tww + 1))
+    done
+    rm -f "$(system_kept end.left.new)"
+}
+system_end_also() {   # system_end_also NAME SENT<tab>SKIPPED -> what more the receipt says: a pid that was another process by then, and what of the name runs outside what was ended
+    _tak=$(printf '%s\n' "$2" | cut -f2); [ "${_tak:-0}" = 0 ] || printf '; %s' "$(tln "$_tak" '%s id was another process by then and was left alone' '%s ids were other processes by then and were left alone')"
+    _tas=$(python3 -I "$REPO/lib/running.py" strays "$BAR_PROC" "$1" "$(id -u)" 2>/dev/null < "$TMP/end.plan") || _tas=0
+    [ "${_tas:-0}" = 0 ] || printf '; %s' "$(tln "$_tas" '%s more of it is still running, started outside what was ended' '%s more of it are still running, started outside what was ended')"
+}
 system_gate() {   # system_gate ACTION [ARG] -> ARG as the step takes it (exit 0), or why not (exit 1)
     case $1 in
         check|copy-details|update|export|measure) echo ''; return 0 ;;
@@ -482,10 +573,13 @@ system_gate() {   # system_gate ACTION [ARG] -> ARG as the step takes it (exit 0
         front) _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$(tl '%s is not running' "$2")"; return 1; }
             [ -n "$(printf '%s' "$_tgl" | cut -f10)" ] || { echo "$(tl '%s has no window' "$2")"; return 1; }
             printf '%s\n' "$2"; return 0 ;;
-        end) case " $SYSTEM_KEEP " in *" $2 "*) case $2 in sway) echo "$(tl 'sway is the desktop: use log out in power')" ;; spark-dialog) echo "$(tl 'the dialog closes with Esc')" ;; *) echo "$(tl '%s is part of the desktop: use log out in power' "$2")" ;; esac; return 1 ;; esac
+        end) case " $SYSTEM_KEEP " in *" $2 "*) case $2 in sway) echo "$(tl 'sway is the desktop: use log out in power')" ;; spark-dialog) echo "$(tl 'the dialog closes with Esc')" ;; ${TERM_OWN% *}|${TERM_OWN#* }) echo "$(tl '%s is the terminal, every window of it: close the window instead' "$2")" ;; *) echo "$(tl '%s is part of the desktop: use log out in power' "$2")" ;; esac; return 1 ;; esac
             system_running_read; _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$(tl '%s is not running' "$2")"; return 1; }
             _tgu=$(printf '%s' "$_tgl" | cut -f6)
             [ "$_tgu" = "$(id -u)" ] || { echo "$2 belongs to $(printf '%s\n' "$_tgu" | tr ',' '\n' | grep -vx "$(id -u)" | head -1 | while read -r _u; do awk -F: -v u="$_u" '$3 == u { print $1; f = 1 } END { if (!f) print "user " u }' /etc/passwd; done) and cannot be ended here"; return 1; }
+            system_end_plan "$2" || return 1   # every refusal before the yes
+            printf '%s\n' "$2"; return 0 ;;
+        force) [ -s "$(system_kept end.left)" ] && [ "$(cat "$(system_kept end.left.name)" 2>/dev/null)" = "$2" ] || { echo "$(tl 'nothing of %s is left to force: end it first' "$2")"; return 1; }
             printf '%s\n' "$2"; return 0 ;;
         memory-guard) case ${2:-} in on|off) printf '%s\n' "$2"; return 0 ;; esac; echo "$(tl 'memory guard takes on or off')"; return 1 ;;
         fix) _tgc=$(system_fix_command "$2") || { echo "$(tl '%s is not a fix the last check gave' "$2")"; return 1; }
@@ -508,16 +602,20 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
         front) _tfc=$(system_program "$2" | cut -f10)
             wm_act "con_id=$_tfc" "focus" >/dev/null 2>&1 || { echo "$(tl '%s did not come to front' "$2")"; return 1; }
             : > "$TMP/opened"; echo "$(tl '%s in front' "$2")" ;;
-        end) system_dialog_tree | sort -u > "$TMP/end.keep"
-            system_program "$2" | cut -f8 | tr ' ' '\n' | grep -vxFf "$TMP/end.keep" | grep . > "$TMP/end.pids" || { echo "$(tl '%s is part of the dialog: Esc closes it' "$2")"; return 1; }
-            while read -r _p; do kill -TERM "$_p" 2>/dev/null || :; done < "$TMP/end.pids"   # the shell's own kill: an external one is procps', not on every machine
-            _tew=0; while [ "$_tew" -lt 25 ]; do
-                # a zombie has ended: its parent has yet to reap it
-                _tel=''; while read -r _p; do [ ! -d "$BAR_PROC/$_p" ] || grep -qs '^State:[[:space:]]*Z' "$BAR_PROC/$_p/status" || { _tel=1; break; }; done < "$TMP/end.pids"
-                [ -n "$_tel" ] || break; sleep 0.2; _tew=$((_tew + 1))
-            done
-            [ -z "$_tel" ] || { echo "$(tl '%s is still running after 5 seconds' "$2")"; return 1; }
-            echo "$2 ended" ;;
+        end) system_end_plan "$2" || return 1
+            _ten=$(grep -c '' "$TMP/end.plan")
+            _tes=$(system_end_signal TERM "$TMP/end.plan")
+            system_end_wait "$TMP/end.plan" 25 || {   # 5 seconds
+                (umask 077; printf '%s\n' "$2" > "$(system_kept end.left.name)")
+                echo "$(tl '%s is still running after 5 seconds, %s of %s: force ends what is left' "$2" "$(grep -c '' "$(system_kept end.left)")" "$_ten")"; return 1; }
+            rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"
+            echo "$(tl '%s ended' "$2"): $(tln "$_ten" '%s process' '%s processes')$(system_end_also "$2" "$_tes")" ;;
+        force) _tfn=$(grep -c '' "$(system_kept end.left)")
+            _tes=$(system_end_signal KILL "$(system_kept end.left)")
+            cp "$(system_kept end.left)" "$TMP/end.forced"
+            system_end_wait "$TMP/end.forced" 10 || { echo "$(tl '%s could not be forced: %s still running' "$2" "$(grep -c '' "$(system_kept end.left)")")"; return 1; }
+            rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"
+            echo "$(tl '%s forced to end' "$2"): $(tln "$_tfn" '%s process' '%s processes')$(system_end_also "$2" "$_tes")" ;;
         update-system) system_terminal "$(pkg_upgrade_said)" ;;
         copy-details) wm_copy_here || { echo "$(wm_missing copy)"; return 1; }
             system_details_text | wm_copy 2>/dev/null || { echo "$(tl 'cannot copy: the clipboard did not take it')"; return 1; }
@@ -579,7 +677,7 @@ provide_about_rows() {   # -> the about section's rows resource: the facts, proj
     # the keys as sway loaded its config and the files it includes, else as the config file or the template binds them
     # voice's row carries the key that talks only where voice is set up here (help's voice part, #a4-help)
     _avo=no; ! voice_here 2>/dev/null || _avo=yes
-    help_keys | python3 "$REPO/lib/home.py" help "$(wm_config_template)" "$(wm_config_file)" 2>/dev/null \
+    help_keys | python3 -I "$REPO/lib/home.py" help "$(wm_config_template)" "$(wm_config_file)" 2>/dev/null \
         | scrub_text | jq -Rn --arg v "$_av" --arg d "$_ad" --arg p "$_ap" --arg n "$_an" --arg voice "$_avo" --slurpfile T "$(lang_json)" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);

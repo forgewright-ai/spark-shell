@@ -158,7 +158,9 @@ class Desktop:
 
     # --- the desk brought up, and down
     def start(self):
-        got = self.sh("sh", str(self.tree / "spark-shell"), "on", "--yes", seconds=240)
+        # on terminal: the desktop the desk's config holds and nothing it does not, never a login screen or the boot. A
+        # plain on --yes would take the screen's marks, and on desktop refuses where a desk has no console (the touch job)
+        got = self.sh("sh", str(self.tree / "spark-shell"), "on", "terminal", "--yes", seconds=240)
         (self.out / "on.log").write_text(got.stdout + got.stderr)
         conf = self.home / ".config/sway/config"
         if not conf.exists():

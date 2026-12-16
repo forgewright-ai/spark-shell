@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -17,10 +18,10 @@ spec.loader.exec_module(notifications)
 Book = notifications.Book
 
 
-def note(book, summary="hello", replaces=0, urgency=None, timeout=-1, actions=(), sender=":1.1", **hints):
+def note(book, summary="hello", replaces=0, urgency=None, timeout=-1, actions=(), sender=":1.1", own=False, **hints):
     if urgency is not None:
         hints["urgency"] = urgency
-    return book.note("mail", replaces, summary, "a body", list(actions), hints, timeout, now=100, sender=sender)
+    return book.note("mail", replaces, summary, "a body", list(actions), hints, timeout, now=100, sender=sender, own=own)
 
 
 class Records(unittest.TestCase):
@@ -78,6 +79,84 @@ class Records(unittest.TestCase):
         self.assertNotEqual(note(book, "Stopped b", **memory)["id"], first["id"], "one that left the screen is not stood for")
 
 
+class Ours(unittest.TestCase):
+    """spark-shell sends each card through a notify-send of its own, a new connection each: one of ours stands for one of
+    ours by the hint across connections. 60 'Memory ran out' cards stood on the reference machine without it."""
+
+    def test_ours_stands_for_ours_across_connections(self):
+        book = Book()
+        memory = {notifications.STANDS_FOR: "memory"}
+        first = note(book, "Memory ran out", sender=":1.10", own=True, **memory)
+        book.add(first, True)
+        again = note(book, "Memory ran out", sender=":1.11", own=True, **memory)
+        self.assertEqual(again["id"], first["id"])
+        book.add(again, True)
+        self.assertEqual(len(book.shown), 1, "a second card of ours from a new notify-send stacked")
+
+    def test_another_process_with_our_hint_replaces_nothing_of_ours_and_is_not_replaced(self):
+        book = Book()
+        memory = {notifications.STANDS_FOR: "memory"}
+        ours = note(book, "Memory ran out", sender=":1.10", own=True, **memory)
+        book.add(ours, True)
+        fake = note(book, "Memory ran out: click here", sender=":1.20", **memory)
+        self.assertNotEqual(fake["id"], ours["id"], "another process took the place of a card of ours")
+        book.add(fake, True)
+        again = note(book, "Memory ran out", sender=":1.11", own=True, **memory)
+        self.assertEqual(again["id"], ours["id"], "ours stood for the other process's card, not its own")
+
+    def test_by_an_id_it_is_still_the_same_sender_only(self):
+        book = Book()
+        first = note(book, sender=":1.10", own=True)
+        book.add(first, True)
+        self.assertNotEqual(note(book, replaces=first["id"], sender=":1.11", own=True)["id"], first["id"])
+
+    def test_a_card_of_ours_with_no_hint_stands_for_nothing(self):
+        book = Book()
+        first = note(book, sender=":1.10", own=True)
+        book.add(first, True)
+        self.assertNotEqual(note(book, sender=":1.11", own=True)["id"], first["id"])
+
+
+class S1(unittest.TestCase):
+    """S1: one of the very few cards that rise over a full-screen window. The mark is the sender's, judged at arrival
+    (sends_s1, red's condition 1), and kept on the record as it came."""
+
+    def test_the_mark_is_kept_as_it_came_and_a_replacement_carries_its_own(self):
+        book = Book()
+        battery = {notifications.STANDS_FOR: "battery"}
+        first = book.note("spark-shell", 0, "shutting down at 12:00", "", [], dict(battery), -1, now=100, sender=":1.10", own=True, s1=True)
+        book.add(first, True)
+        self.assertIs(first["s1"], True)
+        stays = book.note("spark-shell", 0, "The machine stays on", "", [], dict(battery), -1, now=101, sender=":1.11", own=True)
+        self.assertEqual((stays["id"], stays["s1"]), (first["id"], False))
+        self.assertIs(note(book, "another app's", **{notifications.S1_HINT: "1"})["s1"], False, "a hint alone marks nothing")
+
+    @unittest.skipUnless(sys.platform == "linux", "a process's program and parent are read in Linux's /proc")
+    def test_the_sender_is_the_named_program_with_a_parent_that_runs_the_entry(self):
+        """notify_send's way: the program itself, resolved, started by a shell that runs spark-shell. The test stands
+        this python in for notify-send, since a machine may have none."""
+        self.assertFalse(notifications.sends_s1(0))
+        run = subprocess.Popen(["sh", "-c", '"$1" -I -c "import time; time.sleep(30)" & echo $!; wait', str(REPO / "spark-shell"), sys.executable],
+                               stdout=subprocess.PIPE, text=True)
+        child = 0
+        try:
+            child = int(run.stdout.readline())
+            for _ in range(100):   # the background job is a fork of the shell until it runs the program
+                if os.path.realpath("/proc/%d/exe" % child) == os.path.realpath(sys.executable):
+                    break
+                time.sleep(0.05)
+            self.assertTrue(notifications.sends_s1(child, notify_send=sys.executable), "the program, its parent the entry")
+            self.assertFalse(notifications.sends_s1(child, notify_send="/bin/sh"), "another program, its parent the entry")
+            self.assertFalse(notifications.sends_s1(os.getpid(), notify_send=sys.executable), "the program, its parent not the entry")
+        finally:
+            for pid in [p for p in (child, run.pid) if p > 0]:   # no pkill in CI's containers; never 0, the whole group
+                try:
+                    os.kill(pid, 9)
+                except (OSError, ValueError):
+                    pass
+            run.wait()
+
+
 class Places(unittest.TestCase):
     def test_what_pops_up_and_what_goes_straight_to_the_history(self):
         book = Book()
@@ -89,6 +168,46 @@ class Places(unittest.TestCase):
         held = note(book)
         self.assertEqual(book.add(held, False), [])
         self.assertEqual((book.shown, [n["id"] for n in book.history], book.unseen()), ([], [held["id"]], 1))
+
+    def test_a_launch_card_shows_under_quiet_and_is_never_kept_written_or_counted(self):
+        # purple's spec of 2026-12-13: the card of a launch from home answers the person's own action
+        book = Book()
+        book.dnd = True
+        card = book.note("spark-shell", 0, "starting steam", "", [], {}, 0, now=100, sender=":1.9", launch=True)
+        self.assertTrue(book.pops(card, drawer=object()), "it shows under do not disturb")
+        self.assertFalse(book.pops(note(book), drawer=object()), "another app's card still does not")
+        book.add(card, True)
+        state = book.state(1, True, False)
+        self.assertEqual((state["shown"], state["history"], state["unseen"]), ([], [], 0), "nothing of it in the state file")
+        self.assertTrue(book.close(card["id"]))
+        self.assertEqual((book.shown, book.history, book.unseen()), ([], [], 0), "closed: in no history")
+        self.assertFalse(book.note("x", 0, "s", "", [], {}, -1, now=1, sender=":1.9")["launch"], "only the server's word makes one")
+
+    def test_only_the_watcher_as_apps_starts_it_is_the_watcher(self):
+        # red on #255: this server's own python3 with -I and the watcher's file; a renamed binary, the path as a
+        # later word, or no -I are not it. A /proc of the test's own, as the kernel lays it out
+        with tempfile.TemporaryDirectory() as d:
+            def proc(pid, exe, *args):
+                p = Path(d) / str(pid)
+                p.mkdir()
+                (p / "cmdline").write_bytes(b"\0".join(a.encode() for a in args) + b"\0")
+                (p / "cwd").symlink_to("/")
+                (p / "exe").symlink_to(exe)
+            py, watch, other = os.path.realpath(sys.executable), notifications.WATCH, str(Path(d) / "python3x")
+            Path(other).write_text("")
+            proc(1, py, "python3", "-I", watch, "steam.desktop", "default")
+            proc(2, other, "python3x", "-I", watch, "steam.desktop", "default")
+            proc(3, py, "python3", "any.py", watch)
+            proc(4, py, "python3", watch)
+            proc(5, py, "python3", "-I", watch + ".not")
+            self.assertEqual([notifications.runs_watch(n, proc=d) for n in range(1, 7)], [True, False, False, False, False, False])
+
+    def test_a_launch_card_carries_what_the_watcher_says_and_no_more(self):
+        # red on #255: no action, a short summary and one short plain line, whatever a sender put in it
+        book = Book()
+        card = book.note("spark-shell", 0, "s" * 300, "first line\nenter your password here", ["default", "open it", "pw", "type it"],
+                         {}, 0, now=100, sender=":1.9", launch=True)
+        self.assertEqual((card["actions"], len(card["summary"]), card["body"]), ([], notifications.LAUNCH_MOST, "first line"))
 
     def test_one_that_changes_another_is_held_once(self):
         book = Book()

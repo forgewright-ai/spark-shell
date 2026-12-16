@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the compositor: the one module that names it (sway)
-# sets: LOCK_PAM WM_CONFIG_REL WM_LINE WM_LOGIN_CONF WM_NAME WM_OWN WM_TRAY
+# sets: LOCK_PAM WM_CONFIG_REL WM_LINE WM_LOGIN_CONF WM_NAME WM_OVER WM_OWN WM_TRAY
 # reads: BAR_PROC DIALOG_BIN REPO ROOT TAB VAULT_PY
 WM_NAME=sway
 WM_OWN='sway swaybar swaybg swaymsg swaylock swayidle'   # its own processes: never apps, never ended
@@ -9,6 +9,20 @@ WM_TRAY=spark-tray   # its bar that hosts the apps' icons alone, beside spark's 
 WM_LINE=spark-line   # its bar that runs spark-shell bar status where spark's bar draws none: the id the template gives it, or spark-line.2 and on
 WM_LOGIN_CONF=sway.conf   # the login screen's own config for it, in template/login
 
+# WM_OVER: for a keeper (sh -c), true when the session is over: its socket file is gone, or nobody listens on it (the
+# connection is refused: a compositor that crashed or was killed leaves the file). One that is there counts as alive
+# however slow: a connection it has not taken yet, a wait past two seconds, any other failure and a machine with no
+# python3 all say alive, since a bar a keeper gave up on stays gone until the next login
+WM_OVER='_wmo=${XDG_RUNTIME_DIR:-/nonexistent}/${WAYLAND_DISPLAY:-none}; [ ! -S "$_wmo" ] || python3 -I -c "import socket, sys
+asked = socket.socket(socket.AF_UNIX)
+asked.settimeout(2)
+try:
+    asked.connect(sys.argv[1])
+except ConnectionRefusedError:
+    sys.exit(0)
+except OSError:
+    pass
+sys.exit(1)" "$_wmo" 2>/dev/null'
 wm_session() { [ -n "${SWAYSOCK:-}" ]; }         # inside a session
 wm_live() { [ -S "${SWAYSOCK:-}" ]; }            # its socket is open
 wm_here() { command -v swaymsg >/dev/null 2>&1; }
@@ -39,6 +53,10 @@ wm_pid() {   # -> your sway's pid: the one whose socket is in this runtime folde
     [ -z "$_wpf" ] || printf '%s\n' "$_wpf"
 }
 wm_socket_of() { printf '%s\n' "${XDG_RUNTIME_DIR:-/nonexistent}/sway-ipc.$(id -u).$1.sock"; }   # wm_socket_of PID
+wm_reach() {   # from outside a session: your sway's socket named for the commands that follow. 1 with no sway of yours, 2 when its socket is not there
+    _wrp=$(wm_pid); [ -n "$_wrp" ] || return 1
+    SWAYSOCK=$(wm_socket_of "$_wrp"); export SWAYSOCK; [ -S "$SWAYSOCK" ] || return 2
+}
 wm_background_pid() {   # -> the session's newest background drawer (swaybg, a child of the sway whose socket is SWAYSOCK); false for none
     _wbs=${SWAYSOCK##*/sway-ipc.}; _wbs=${_wbs%.sock}; _wbs=${_wbs#*.}; case $_wbs in ''|*[!0-9]*) return 1 ;; esac   # sway-ipc.UID.PID.sock -> PID
     for _wbk in $(cat "/proc/$_wbs"/task/*/children 2>/dev/null); do [ "$(cat "/proc/$_wbk/comm" 2>/dev/null)" != swaybg ] || printf '%s %s\n' "$(proc_ticks "$_wbk")" "$_wbk"; done \

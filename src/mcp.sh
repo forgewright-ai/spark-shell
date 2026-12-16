@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the wire: the MCP server on stdio, one process on fd 3
 # sets: PROVIDE_POLL PROVIDE_WATCHED WANT_UNDO
-# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL NOTES_DIR OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
+# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
 rpc_result_file() {   # ID [FILE] -- a result from a file or stdin, without copying it through a shell argument
@@ -160,8 +160,10 @@ provide_main() {   # provide_main SECTION
     LAYOUT_DELETED=$TMP/deleted-layouts
     trap '{ provide_stop_ticks; [ -z "$CALL_WORKER" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }; provide_unwatch_all; [ -z "$READER" ] || { provide_stop_worker "$READER"; wait "$READER" 2>/dev/null || :; }; wifi_session_stop; vpn_session_stop; firewall_session_stop; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
     trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # so the EXIT trap runs
-    [ "$sec" != wifi ] || { WIFI_SESSION_FILE=$TMP/wifi.session; export WIFI_SESSION_FILE; wifi_session_start; }
-    [ "$sec" != vpn ] || { VPN_SESSION_FILE=$TMP/vpn.session; export VPN_SESSION_FILE; vpn_session_start; }
+    # the observers start at the first read, call or subscribe (provide_dispatch's refresh), never before initialize is
+    # answered: the dialog gives initialize 5 s, and an observer's start alone may wait that long at a cold login
+    [ "$sec" != wifi ] || { WIFI_SESSION_FILE=$TMP/wifi.session; export WIFI_SESSION_FILE; }
+    [ "$sec" != vpn ] || { VPN_SESSION_FILE=$TMP/vpn.session; export VPN_SESSION_FILE; }
     mkfifo "$TMP/in"
     ( provide_input ) <&6 5>"$TMP/in" 3>&- & READER=$!
     # the FIFO's open waits for the reader's end, and a signal meanwhile (a child that ends) fails it with EINTR on macOS's bash;
@@ -315,8 +317,9 @@ provide_initialize() {   # provide_initialize ID PARAMS -- the client's name and
     [ "$(printf '%s' "$2" | jq -r '.capabilities.roots != null')" != true ] || CLIENT_ROOTS=1
     CLIENT_ELICITATION=''
     [ "$(printf '%s' "$2" | jq -r '.capabilities.elicitation | type == "object"')" != true ] || CLIENT_ELICITATION=1
-    # the scanners' title asks SANE, 8 s on the box, and the dialog gives initialize 5 s: a list not kept waits for the rows, which bring the title
-    _ititle=''; [ "$sec" = scanners ] && ! panel_slow_fresh scanners || _ititle=$(provide_title "$sec")
+    # a title that asks the system (the scanners' SANE, 8 s on the box; Wi-Fi's and the VPN's network manager) waits for the
+    # rows, which bring it, unless a fresh list is kept: the dialog gives initialize 5 s
+    _ititle=''; case $sec in scanners|wifi|vpn) ! panel_slow_fresh "$sec" ;; *) false ;; esac || _ititle=$(provide_title "$sec")
     rpc_result "$1" "$(jq -cn --arg v "$PROVIDE_PROTOCOL" --arg n "$sec" --arg t "$_ititle" --arg ver "$(panel_version)" \
         '{protocolVersion: $v, capabilities: {tools: {}, resources: {subscribe: true}}, serverInfo: {name: $n, title: $t, version: $ver}}')"
 }
@@ -456,6 +459,10 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
         *:resources/read:"spark-shell://$sec/page/"?*)
             if _pid=$(files_unb64 "${3#"spark-shell://$sec/page/"}") && provide_page "$sec" "$_pid" > "$TMP/rowpage.json" 2>/dev/null && [ -s "$TMP/rowpage.json" ]; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rowpage.json")"
             else rpc_error "$1" -32002 "no page at that uri"; fi ;;
+        notes:resources/read:spark-shell://notes/rows/folder)   # the notes page opens: the notes folder, made when missing, for files' view of it (#a5-notes-on-files)
+            if _nfo=$(notes_floor_make) && _nfo=$(notes_floor); then
+                rpc_result "$1" "$(jq -cn --arg u "$3" --arg here "$_nfo" '{title: "notes", here: $here, rows: [], short: []} | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')"
+            else rpc_error "$1" -32002 "${_nfo:-$(tl 'could not make ~/notes')}"; fi ;;
         notes:resources/read:spark-shell://notes/rows/find/?*)
             if NOTES_WORDS=$(files_unb64 "${3##*/}") && [ -n "$NOTES_WORDS" ] && provide_rows notes > "$TMP/notes.found.json"; then
                 rpc_result "$1" "$(jq -c --arg u "$3" '.rows |= map(select(.tool.name == "notes_open")) | .short = [] | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/notes.found.json")"
@@ -467,9 +474,9 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
 }
 provide_notes_append() {   # provide_notes_append ID ARGS -- the text skips the token grammar
     printf '%s' "$2" | jq -e 'type == "object" and keys == ["name","text"]
-        and (.name | type == "string" and length > 0 and length <= 255 and (test("[\u0000-\u001f\u007f-\u009f/]") | not))
+        and (.name | type == "string" and length > 0 and length <= 4096 and (test("[\u0000-\u001f\u007f-\u009f]") | not))   # a path under the notes folder: notes_note holds it there
         and (.text | type == "string" and length > 0 and length <= 16384 and (test("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]") | not))' >/dev/null 2>&1 \
-        || { rpc_error "$1" -32602 'notes_append takes an exact filename and text of 1 to 16384 characters; only tabs and line breaks are allowed controls'; return 0; }
+        || { rpc_error "$1" -32602 'notes_append takes a note by its path in ~/notes and text of 1 to 16384 characters; only tabs and line breaks are allowed controls'; return 0; }
     _pna_name=$(printf '%s' "$2" | jq -r .name)
     printf '%s' "$2" | jq -j .text > "$TMP/note.append" || { provide_refuse "$1" 'the text could not be prepared; nothing appended'; return 0; }
     rm -f "$TMP/action.effect"
@@ -482,36 +489,6 @@ provide_notes_append() {   # provide_notes_append ID ARGS -- the text skips the 
         rm -f "$TMP/note.append"
         provide_refuse "$1" "${_pna_out:-could not append the text; check the note before trying again}"
     fi
-}
-provide_notes_step() {   # provide_notes_step ID TOOL ARGS -- rename, trash or restore by exact filename
-    printf '%s' "$3" | jq -e --arg t "$2" 'type == "object" and (.name | type == "string" and length <= 255 and test("^[^./\u0000-\u001f\u007f][^/\u0000-\u001f\u007f]*[.]md$"))
-        and (if $t == "notes_rename" then (keys - ["expected","name","to"] == []) and (.to | type == "string" and length > 0 and length <= 255 and (test("[\u0000-\u001f\u007f-\u009f]") | not)) else (keys - ["name","expected","item"]) == [] end)' >/dev/null 2>&1 \
-        || { rpc_error "$1" -32602 "$2 takes a note's exact filename$([ "$2" != notes_rename ] || echo ', and a title of 1 to 255 characters')"; return 0; }
-    _nsn=$(printf '%s' "$3" | jq -r .name)
-    _nsd=$(realpath "$NOTES_DIR" 2>/dev/null) || { provide_refuse "$1" "notes: there is no ~/notes"; return 0; }
-    _nsf=$_nsd/$_nsn
-    case $2 in notes_rename|notes_trash) [ -f "$_nsf" ] && [ ! -L "$_nsf" ] || { provide_refuse "$1" "notes: no note is called $_nsn now"; return 0; } ;; esac
-    if [ "$2" = notes_trash ] && [ "$(printf '%s' "$3" | jq -r '.expected // ""')" != "" ]; then
-        _nsv=$(python3 -I "$REPO/lib/file_state.py" "$_nsf")
-        [ "$_nsv" = "$(printf '%s' "$3" | jq -r .expected)" ] || { provide_refuse "$1" 'the note changed since this undo receipt; those changes are left alone'; return; }
-    fi
-    _nsp=${PROOTS:-}; files_home_root > "$TMP/notes.roots"; PROOTS=$TMP/notes.roots   # the home's trash, whatever roots the host gave
-    case $2 in
-        notes_rename)
-            _nst=$(printf '%s' "$3" | jq -r .to)
-            _nso=$(awk 'NF { sub(/^#+[ \t]*/, ""); print; exit }' "$_nsf"); [ -n "$_nso" ] || _nso=${_nsn%.md}   # for the undo
-            _nsw=$(note_name "$_nsf")
-            if note_retitle "$_nsf" "$_nst" "$(printf '%s' "$3" | jq -r ' .expected // ""')"; then files_result "$1" "$_nsw renamed to $(note_name "$_nsf")" notes_rename "$(jq -cn --arg n "$_nsn" --arg t "$_nso" --arg expected "$_nst" '{name: $n, to: $t, expected:$expected}')"
-            else provide_refuse "$1" "notes: could not rename $_nsw"; fi ;;
-        notes_trash)
-            _nsw=$(note_name "$_nsf")
-            if _nsx=$(files_trash "$_nsf"); then files_result "$1" "$_nsw is in the trash" notes_restore "$(jq -cn --arg n "$_nsn" '{name: $n}')"
-            else provide_refuse "$1" "notes: $_nsx"; fi ;;
-        notes_restore)
-            if _nsx=$(files_restore "$_nsf" "$(printf '%s' "$3" | jq -r '.item // ""')"); then files_result "$1" "$(note_name "$_nsf") is back" notes_trash "$(jq -cn --arg n "$_nsn" '{name: $n}')"
-            else provide_refuse "$1" "notes: $_nsx"; fi ;;
-    esac
-    PROOTS=$_nsp
 }
 provide_ask() {   # worker question: the parent relays it; the reader delivers its exact answer
     [ -n "${CLIENT_ELICITATION:-}" ] || return 1
@@ -555,7 +532,6 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     if [ -n "$_tq" ] && printf '%s' "$_args" | jq -e --arg k "$_tq" 'type == "object" and has($k)' >/dev/null; then _protected=1; fi
     [ -z "$_protected" ] || provide_authorize "$1" "$_name" "$_args" || { rpc_error "$1" -32602 "$_name requires local human authorization for this call"; return 0; }
     [ "$_name" != notes_append ] || { provide_special "$1" provide_notes_append "$1" "$_args"; return 0; }
-    case $_name in notes_rename|notes_trash|notes_restore) provide_special "$1" provide_notes_step "$1" "$_name" "$_args"; return 0 ;; esac
     case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac
     [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
     [ "$sec" != clipboard ] || { provide_special "$1" provide_clipboard_call "$1" "$_name" "$_args"; return 0; }   # the history: its own steps, a person's alone
@@ -590,7 +566,11 @@ provide_call_value() {   # provide_call_value ID -- _v the value, _plain the arg
     PANEL_PASS=''; [ -z "$_tq" ] || PANEL_PASS=$(printf '%s' "$_args" | jq -r --arg q "$_tq" '.[$q] // ""')   # a password: never a file, never a line out
     case $_name in
         wifi_hidden) _v=$_plain ;;
-        notes_open) _resolved=$(note_file "$_v") || { provide_refuse "$1" 'select one note by its filename; that name is missing or ambiguous'; return 1; }; _v=${_resolved##*/} ;;
+        notes_new)   # the folder a new note goes in (F7: the one on screen), read from the call itself, held under the notes folder
+            NOTES_FOLDER=$(printf '%s' "$_args" | jq -r '.folder // ""'); export NOTES_FOLDER; _v=''
+            [ -z "$NOTES_FOLDER" ] || { _nfd=$(notes_floor_ok "$NOTES_FOLDER") && [ -d "$_nfd" ]; } || { provide_refuse "$1" "notes: $(tl 'that is no folder in ~/notes')"; return 1; } ;;
+        notes_add) _v=$(printf '%s' "$_args" | jq -r '.text // ""') ;;
+        notes_open) _resolved=$(notes_note "$_v") || { provide_refuse "$1" "notes: $(tl 'no note is called %s in ~/notes' "$_v")"; return 1; }; _v=${_resolved#"$(notes_floor)"/} ;;
         reminders_done|reminders_snooze|reminders_delete) _resolved=$(rem_find "$_v") || { provide_refuse "$1" 'select one reminder by its UID; that name is missing or ambiguous'; return 1; }; _v=$(printf '%s' "$_resolved" | cut -f2) ;;
         window_focus|window_close) win_label > "$TMP/win.labels"; WIN_LABELS_READ=1   # read once for check, name and step
             _v=$(win_named "$_v") || { provide_refuse "$1" 'select one open window by its ID; that name is missing or ambiguous'; return 1; } ;;

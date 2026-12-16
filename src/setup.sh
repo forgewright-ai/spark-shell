@@ -1,15 +1,17 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN SEEN
-# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_VERSION OS PM PROVIDE_SECTIONS RENDERED REPO SEMANTIC_MODEL SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP WM_NAME YES
+# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
 noun_ok() {   # noun_ok on|off [WORD...]
     [ $# -gt 1 ] || return 0
     [ "$*" != "$1 desktop" ] && [ "$*" != "$1 login" ] || return 0
+    [ "$*" != "on terminal" ] || return 0
     _v=$1; shift; _w=$*
     case $_w in *[!\ ]*) ;; *) _w="an empty word" ;; esac
+    [ "$_v" != on ] || { echo "$(tl 'spark-shell on: %s is not known here (only desktop, login and terminal are)' "$_w")"; exit 1; }
     echo "$(tl 'spark-shell %s: %s is not known here (only desktop and login are)' "$_v" "$_w")"; exit 1
 }
 # on, on desktop and quiet boot on say what they change and ask first;
@@ -23,9 +25,10 @@ ask_terminal() {   # before a word is printed: no terminal, one line and exit 1
 ask_continue() {   # the question; anything but y or yes stops here, nothing changed
     printf '\n%s' "$(tl 'Continue? [y/N] ')"
     if ! IFS= read -r _ans; then echo; _ans=''; fi
-    case $_ans in y|Y|yes|Yes|YES|s|S|si|Si|SI|sim|Sim|SIM|"$(printf 's\303\255')") return 0 ;; esac   # yes, si with its accent or sim: a person answers in the language they read
+    ! answer_yes "$_ans" || return 0
     echo "$(tl 'spark-shell: nothing was changed.')"; exit 1
 }
+answer_yes() { case $1 in y|Y|yes|Yes|YES|s|S|si|Si|SI|sim|Sim|SIM|"$(printf 's\303\255')") return 0 ;; esac; return 1; }   # answer_yes ANSWER -- yes, si with its accent or sim: a person answers in the language they read
 warn_wrap() {   # warn_wrap LABEL WORDS... -- one row of the desktop list, wrapped within 80 columns
     _l=$1; shift
     printf '%s\n' "$*" | awk -v l="$_l" '{
@@ -35,6 +38,36 @@ warn_wrap() {   # warn_wrap LABEL WORDS... -- one row of the desktop list, wrapp
             if (first) { line = line $i; n += length($i); first = 0 } else { line = line " " $i; n += 1 + length($i) }
         }
         print line }'
+}
+on_warning_fetches() {   # the rows of what on desktop fetches besides the packages, each with its size, then what they come to: no download is a surprise
+    _owf=$NEON_SIZE
+    if neon_pkg >/dev/null; then warn_wrap font "Monaspace's other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked"
+    else warn_wrap font "Monaspace Neon $NEON_VERSION and its other faces from GitHub to your fonts, $(size_mb "$NEON_SIZE"), sha256 checked"; fi
+    if ( config_load; semantic_fetches ) >/dev/null 2>&1; then
+        warn_wrap search "EmbeddingGemma 2 from Hugging Face, $(size_mb "$SEMANTIC_SIZE"), sha256 checked, for the dialog's search by meaning"
+        _owf=$((_owf + SEMANTIC_SIZE))
+    fi
+    if wallpaper_target >/dev/null 2>&1; then   # the release has builds for this machine
+        if ( config_load; [ "$VOICE" != no ] && [ -z "${VOICE_ENGINE:-}" ] ) >/dev/null 2>&1; then
+            warn_wrap voice "the speech models from GitHub (sherpa-onnx), $(size_mb "$VOICE_SIZE"), sha256 checked, for dictation"
+            _owf=$((_owf + VOICE_SIZE))
+        fi
+        warn_wrap programs "spark-shell's own from its release (the dialog, bar and four more), $(size_mb "$PROGRAMS_SIZE"), sha256 checked"
+        _owf=$((_owf + PROGRAMS_SIZE))
+    fi
+    warn_wrap 'in all' "about $(awk -v b="$_owf" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }') to fetch, the packages aside"
+}
+on_warning_boot() {   # on_warning_boot [desktop|login] -- before the question: the login screen and quiet boot this run applies because the config holds them, not because it was asked now
+    [ "$OS" != Darwin ] || return 0
+    _owb=$( config_load >/dev/null 2>&1
+        _owl=no; [ "${1:-}" = login ] || ! login_wanted || _owl=yes   # on login names its own above
+        _owq=no; [ "$QUIET_BOOT" != yes ] || [ -n "$(boot_refusal "$(boot_shape)")" ] || _owq=yes   # a boot it cannot quiet is a skip row of the run, as before
+        printf '%s %s' "$_owl" "$_owq" ) || return 0
+    case $_owb in 'no no') return 0 ;; esac
+    printf '\n%s\n%s\n\n' "$(tl 'spark-shell on also applies these from your config')" "$(tl '(%s); they change how this machine starts:' "$CONFIG")"
+    case $_owb in yes*) warn_wrap login "$(tl 'LOGIN=yes -- the login screen on tty1 at the next boot (sudo)')" ;; esac
+    case $_owb in *' yes') warn_wrap boot "$(tl 'QUIET_BOOT=yes -- no boot menu, no kernel messages (sudo)')" ;; esac
+    printf '\n%s\n' "$(tl 'spark-shell off puts both back and sets them to no.')"
 }
 on_warning() {   # on_warning [desktop|login] -- at the very start of on: what it changes, then the question
     noun_ok on "$@"
@@ -55,6 +88,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
             warn_wrap power "lets $LOGIN_ACCOUNT run reboot and poweroff, nothing else (sudo)"
         fi
         printf '\n%s\n%s\n' 'spark-shell off login puts the console login back.' 'Packages stay.'
+        on_warning_boot login
         ask_continue
         return 0
     fi
@@ -62,6 +96,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         [ -z "$(desktop_na)" ] || return 0   # refused next, before anything
     fi
     ask_terminal
+    if [ $# -eq 0 ]; then on_move; plan_screen; ask_continue; return 0; fi   # a plain on: a signed release first, then the parts as rows (src/plan.sh)
     if [ "$OS" = Darwin ]; then
         printf '%s\n' 'spark-shell replaces your shell files, installs packages and' \
             'a font, and changes the Terminal.app colors and font.' 'spark-shell on --dry-run shows every change.'
@@ -76,8 +111,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         printf '\n%s\n\n' "$(tl 'spark-shell changes how this machine works:')"
         # shellcheck disable=SC2086
         [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND '(sudo)'
-        neon_pkg >/dev/null || warn_wrap font "Monaspace Neon $NEON_VERSION from GitHub to your fonts, sha256 checked"
-        ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || warn_wrap search "EmbeddingGemma 2 from Hugging Face, 310 MB, sha256 checked, for the dialog's search by meaning"
+        on_warning_fetches
         warn_wrap login 'logging in on tty1 starts the desktop'
         warn_wrap '' 'Alt+F2 is a plain shell'
         if [ "$DISTRO" = void ]; then
@@ -90,6 +124,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         fi
         printf '\n%s\n%s\n' 'spark-shell off desktop puts the login back.' 'Packages stay.'
     fi
+    on_warning_boot "${1:-}"
     [ "$PM" != pacman ] || printf '\n%s\n' 'On Arch, missing packages require a full system upgrade; pacman asks first.'
     ask_continue
 }
@@ -106,19 +141,24 @@ boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes
     echo "$(tl 'spark-shell quiet boot off puts it back.')"
     ask_continue
 }
-cmd_on() {   # cmd_on [desktop|login]
+cmd_on() {   # cmd_on [desktop|login|terminal]
     on_warning "$@"
     noun_ok on "$@"
+    _ont=''; [ "${1:-}" != terminal ] || { _ont=1; shift; }   # the terminal, and only the parts the config already holds
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
+    [ $# -gt 0 ] || [ -n "$_ont" ] || [ -n "$PLAN_SHOWN" ] || plan_unseen   # a plain on with no screen: the screen's marks
+    plan_take
     on_config "$@"
     sudo_upfront
     [ "$MODE" = dry ] || run_verb="on${1:+ $1}"   # from here on it acts: a stop at a failure says the ways on (run_closing)
     loud && printf '== packages\n'
+    plan_step "$(tl 'the packages')"
     on_packages "$@"
     if [ "$MODE" != dry ]; then
         case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway ;; esac
+        plan_write
     fi
     config_renames; config_show_renames
     # why the desktop's packages are not in the row above
@@ -128,10 +168,15 @@ cmd_on() {   # cmd_on [desktop|login]
         skip desktop "DESKTOP=none (the config)"
     fi
     # the font after the packages, before anything renders FONT
+    plan_step "$(tl 'the terminal')"
     neon_install
     neon_move
     faces_install
     private_dirs
+    # notes' category colors went with the categories (#a5-notes-on-files): the file by its exact path
+    if [ -f "$CONFIG_DIR/notes-colors" ] && [ ! -L "$CONFIG_DIR/notes-colors" ]; then
+        if [ "$MODE" = dry ]; then row would notes "remove ${CONFIG_DIR#"$HOME"/}/notes-colors"; else rm -f -- "$CONFIG_DIR/notes-colors" && row ok notes "${CONFIG_DIR#"$HOME"/}/notes-colors removed"; fi
+    fi
     loud && printf '\n== prompt\n'
     on_prompt
     on_terminfo
@@ -142,6 +187,8 @@ cmd_on() {   # cmd_on [desktop|login]
     done
     theme_files   # the palette first: every render reads theme.env
     render_all
+    plan_step "$(plan_system_said)"
+    if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
     if login_wanted; then login_screen_apply; else login_screen_off; fi
     # spark-shell on PATH, so the prompt and tmux can call it
@@ -150,13 +197,24 @@ cmd_on() {   # cmd_on [desktop|login]
     loud && printf '\n== console\n'
     if [ "$THEME" = none ]; then palette_off all; fi
     console_apply
+    if desktop_wanted; then
+        loud && printf '\n== desktop\n'
+        plan_step "$(tl 'the large downloads: the search model and voice')"
+        desktop_models_apply
+    fi
     if [ "$MODE" = dry ]; then
         dry_close
     else
         theme_seen
         console_now
-        if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "$(tl 'open a new shell (exec $SHELL)')"; fi
+        if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"
+        elif [ -n "$PLAN_SHOWN" ]; then plan_end
+        else on_next "$@"; fi
     fi
+}
+on_next() {   # on_next [desktop|login] -- on's last words, apart from what ran above: the next step, said whole
+    printf '\n%s\n' "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"
+    [ "${1:-}" != desktop ] || [ "$OS" = Darwin ] || wm_session || echo "$(tl 'then log out and log in on the first console (tty1) to start the desktop')"
 }
 on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for this run; the config is written after the packages install
     if [ "${1:-}" = login ]; then
@@ -190,10 +248,14 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
         pkgs="$PKG_SHELL $PKG_CLI $PKG_CONSOLE"
         if desktop_wanted || login_wanted; then pkgs="$pkgs $PKG_DESKTOP"; fi
         if desktop_wanted; then pkgs="$pkgs $PKG_SOUND"; fi
-        # pulseaudio stays until its replacement is chosen
-        if [ "$PM" = pacman ] && desktop_wanted && pkg_installed pulseaudio; then
-            pkgs=$(printf '%s\n' $pkgs | grep -vx pipewire-pulse | paste -sd ' ' -)
-            row todo sound "pulseaudio is installed, and pipewire-pulse takes its place -- sudo pacman -S pipewire-pulse (it asks before removing pulseaudio)"
+        # a sound server already here stays until the person chooses its replacement: pacman asks before it removes one
+        if [ "$PM" = pacman ] && desktop_wanted; then
+            for _pair in pulseaudio:pipewire-pulse jack2:pipewire-jack; do
+                _here=${_pair%:*}; _ours=${_pair#*:}
+                pkg_installed "$_here" || continue
+                pkgs=$(printf '%s\n' $pkgs | grep -vx "$_ours" | paste -sd ' ' -)
+                row todo sound "$_here is installed, and $_ours takes its place -- sudo pacman -S $_ours (it asks before removing $_here)"
+            done
         fi
         if login_wanted; then pkgs="$pkgs $PKG_LOGIN"; fi
         # shellcheck disable=SC2086
@@ -213,18 +275,45 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
         else
             _install="install$missing ($PM, sudo)"
             [ "$PM" != pacman ] || _install="full system upgrade and install$missing (pacman -Syu --needed, sudo; pacman asks first)"
+            case $PM in xbps|zypper) _install="$_install; where $PM says the system must be upgraded first, $(pkg_update_said) is offered, asking first" ;; esac
             if need packages "$_install"; then
                 # shellcheck disable=SC2086
-                if pkg_install_on $missing; then ok packages "installed"
-                else
-                    if _up=$(pkg_update_said) && [ -n "$_up" ]; then row todo packages "$PM could not install:$missing -- $_up, then $_again"
-                    else row todo packages "$PM failed (see above) -- run $_again again"; fi
-                    echo "$(tl 'spark-shell: package installation failed; setup stopped before changing shell or desktop files.')" >&2
-                    return 1
-                fi
+                packages_install "$_again" $missing || return 1
             fi
         fi
     fi
+}
+packages_install() {   # packages_install AGAIN PACKAGE... -- the missing packages installed: where the package manager's own answer is that the system must be upgraded first, the upgrade is offered and the install tried once more, never in a loop. 1, after the row that says why, when they are not in
+    _pia=$1; shift
+    _pis=0; pkg_install_on "$@" || _pis=$?
+    if pkg_behind "$_pis"; then
+        packages_upgrade "$_pia" "$_pis" "$@" || return 1
+        _pis=0; pkg_install_on "$@" || _pis=$?
+    fi
+    if [ "$_pis" = 0 ]; then ok packages "installed"; return 0; fi
+    case $PKG_GUARD in   # its own line, printed above, says what it found
+        before) packages_stop "the firewall check stopped the install before $PM was asked -- once it passes, $_pia"; return 1 ;;
+        after) packages_stop "the packages are in, and the firewall check after them did not pass -- once it does, $_pia"; return 1 ;;
+    esac
+    _pif=$(pkg_said)
+    packages_stop "$PM could not install: $*${_pif:+ ($_pif)} -- once that is fixed, $_pia"
+}
+packages_upgrade() {   # packages_upgrade AGAIN STATUS PACKAGE... -- the full upgrade the package manager's STATUS asks for: offered at a real terminal alone, never under --yes (update's on too), our question first and the package manager's own after it. 1 when it is not offered, not wanted, or does not finish
+    _pua=$1; _pus=$2; shift 2; _puc=$(pkg_update_said)
+    if [ "$YES" != 0 ] || [ ! -t 0 ]; then
+        packages_stop "$PM could not install: $* -- $_puc brings this system up to its repository; $_pua at a terminal, without --yes, offers it"; return 1
+    fi
+    printf '%s' "$(tl '%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] ' "$PM" "$*" "$_puc")"
+    IFS= read -r _pun || _pun=''
+    answer_yes "$_pun" || { echo "$(tl 'spark-shell: nothing was changed.')"; return 1; }
+    pkg_upgrade "$_pus" && return 0
+    _puf=$(pkg_said)
+    packages_stop "$_puc did not finish${_puf:+ ($_puf)} -- nothing of spark-shell's was changed; once that is fixed, $_pua"
+}
+packages_stop() {   # packages_stop WORDS -- the packages row of an install that is not in, and the run's last line; 1
+    row todo packages "$1"
+    echo "$(tl 'spark-shell: package installation failed; setup stopped before changing shell or desktop files.')" >&2
+    return 1
 }
 on_prompt() {   # the prompt row: starship from the package manager alone, nothing downloaded. A skip, not a todo: Debian's dry-run still ends in Nothing to do
     if [ "$PROMPT" != starship ]; then skip prompt "PROMPT=$PROMPT (the config): the shell's own"
@@ -263,18 +352,22 @@ cmd_off() {   # cmd_off [desktop|login]
         config_set LOGIN no
         LOGIN=no; export LOGIN
         login_screen_off
-        echo "packages stay installed -- the package manager removes them if you want"
+        off_keeps
         return 0
     fi
     if [ "${1:-}" = desktop ]; then
         config_set DESKTOP none
         DESKTOP=none; export DESKTOP
-        hand_back $DESKTOP_RENDERED .config/starship-foot.toml .config/alsa/asoundrc
+        off_boot_keys LOGIN   # the login screen exists only to start this desktop: it goes with it
+        # shellcheck disable=SC2046   # a list of paths, a word each
+        hand_back $(off_renders desktop)
         user_dirs_off
         mimeapps_off
+        art_stills_off
         portal_off
         pointer_off
         old_greetd_off
+        login_screen_off
         seat_off
         sound_off
         light_off
@@ -283,9 +376,9 @@ cmd_off() {   # cmd_off [desktop|login]
         wifi_keys_off
         firewall_permissions_off
         power_off
-    power_sleep_off
-    lock_pam_off
-    accounts_off
+        power_sleep_off
+        lock_pam_off
+        accounts_off
         mcp_off
         semantic_off
         voice_off
@@ -293,17 +386,20 @@ cmd_off() {   # cmd_off [desktop|login]
         memory_off
         media_off
         notify_off
+        hold_off
         clipboard_off
         machine_off
-        echo "packages stay installed -- the package manager removes them if you want"
+        off_keeps
         return 0
     fi
     for f in $(rc_files) .local/bin/spark-shell; do   # the rc files, and spark-shell on PATH
         p=$HOME/$f
         ! link_ours "$p" || restore_one "$p"
     done
-    hand_back $RENDERED .config/starship.toml .config/starship-foot.toml .config/yazi/theme.toml $DESKTOP_RENDERED .config/mako/config .config/alsa/asoundrc   # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; }
+    # shellcheck disable=SC2046   # a list of paths, a word each
+    hand_back $(off_renders)
+    micro_settings_off
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
     old_greetd_off
@@ -321,13 +417,18 @@ cmd_off() {   # cmd_off [desktop|login]
     accounts_off
     mcp_off
     semantic_off
+    [ "$OS" = Darwin ] || voice_off
     [ "$OS" = Darwin ] || sparkbar_off
     [ "$OS" = Darwin ] || memory_off
     [ "$OS" = Darwin ] || media_off
     [ "$OS" = Darwin ] || notify_off
+    [ "$OS" = Darwin ] || hold_off
     [ "$OS" = Darwin ] || clipboard_off
     machine_off
     pm_detect
+    off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT
+    off_desktop_key
+    off_voice_key
     console_off   # the palette, the font, the login screen and the boot, as they were
     # spark's hook line survives the hand-back when spark is installed here
     hook_line=''
@@ -344,13 +445,41 @@ cmd_off() {   # cmd_off [desktop|login]
     fi
     tmux_reload
     console_now
-    echo "packages stay installed -- the package manager removes them if you want"
+    off_keeps
     echo "$(tl 'open a new shell (exec $SHELL)')"
 }
 
+off_keeps() {   # an off's last words: what it leaves on purpose, the packages and the person's own settings
+    echo "packages stay installed -- the package manager removes them if you want"
+    _okk=$CONFIG; [ ! -f "$SCREENS_CONF" ] || _okk=$(tl '%s and %s (your screens as you arranged them)' "$_okk" "$SCREENS_CONF")
+    [ ! -f "$CONFIG" ] && [ ! -f "$SCREENS_CONF" ] || echo "$(tl 'your settings stay: %s' "$_okk")"
+}
+off_boot_keys() {   # off_boot_keys KEY... -- a setting that changes how the machine boots goes with what it set up: a later on, --yes among them, never brings it back unasked
+    for _obk in "$@"; do
+        config_is "$_obk" yes || continue
+        if [ "$MODE" = dry ]; then row would config "$_obk=no ($CONFIG)"; continue; fi
+        config_set "$_obk" no
+        eval "$_obk=no"
+    done
+}
+off_desktop_key() {   # a bare off hands the desktop back, so the config stops asking for one: a later on sets up the terminal alone until a person asks again
+    config_is DESKTOP sway || return 0
+    if [ "$MODE" = dry ]; then row would config "DESKTOP=none ($CONFIG)"; return 0; fi
+    config_set DESKTOP none   # the config alone: the rest of this run still hands back the desktop it found
+}
+off_voice_key() {   # a bare off puts VOICE back to its default, so the next screen starts from it
+    config_is VOICE no || return 0
+    if [ "$MODE" = dry ]; then row would config "VOICE=yes ($CONFIG)"; return 0; fi
+    config_set VOICE yes
+}
+off_renders() {   # off_renders [desktop] -> the renders off hands back, off desktop's alone when asked: one list for the run and its dry run
+    # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
+    [ "${1:-}" = desktop ] || printf '%s ' "$RENDERED" .config/starship.toml .config/yazi/theme.toml .config/mako/config
+    printf '%s ' "$DESKTOP_RENDERED" .config/starship-foot.toml .config/alsa/asoundrc
+}
 link_ours() { [ -L "$1" ] && case $(readlink "$1") in "$REPO"/*) return 0 ;; *) return 1 ;; esac; }   # link_ours PATH -- a link spark-shell made: only its own is handed back
 # The dry run of off: would rows, nothing touched, by the same gates as
-# the real run.
+# the real run, and every step of it: each step says its own would row.
 off_would() {   # off_would [desktop|login]
     if [ "${1:-}" = login ]; then
         [ "$LOGIN" = no ] || row would config "LOGIN=no ($CONFIG)"
@@ -358,15 +487,20 @@ off_would() {   # off_would [desktop|login]
         dry_close
         return 0
     fi
-    _mo=$(mcp_mine); [ -z "$_mo" ] || row would mcp "take$_mo off spark's MCP list"
+    mcp_off
     semantic_off
+    [ "$OS" = Darwin ] || voice_off
     [ "$OS" = Darwin ] || sparkbar_off
-    [ "$OS" = Darwin ] || clipboard_off
     [ "$OS" = Darwin ] || memory_off
+    [ "$OS" = Darwin ] || media_off
+    [ "$OS" = Darwin ] || notify_off
+    [ "$OS" = Darwin ] || hold_off
+    [ "$OS" = Darwin ] || clipboard_off
     ! machine_there || row would machine "remove what the desktop told spark's prompt line ($(files_home "$(machine_dir)"))"
     if [ "${1:-}" = desktop ]; then
         [ "$DESKTOP" = none ] || row would config "DESKTOP=none ($CONFIG)"
-        list=$DESKTOP_RENDERED
+        off_boot_keys LOGIN
+        list=$(off_renders desktop)
     else
         for f in $(rc_files) .local/bin/spark-shell; do
             p=$HOME/$f
@@ -378,7 +512,8 @@ off_would() {   # off_would [desktop|login]
             after=$rcf; if [ -L "$rcf" ]; then case $(readlink "$rcf") in "$REPO"/*) after=$rcf.bak ;; esac; fi
             grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$rcf -- spark's hook line kept"
         fi
-        list="$RENDERED .config/starship.toml .config/yazi/theme.toml $DESKTOP_RENDERED"
+        list=$(off_renders)
+        micro_settings_off
     fi
     for rel in $list; do
         p=$HOME/$rel
@@ -388,8 +523,9 @@ off_would() {   # off_would [desktop|login]
         if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
         else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
     done
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; pointer_off; }
     old_greetd_off
-    [ "${1:-}" = desktop ] || login_screen_off
+    login_screen_off
     seat_off
     sound_off
     light_off
@@ -401,7 +537,7 @@ off_would() {   # off_would [desktop|login]
     power_sleep_off
     lock_pam_off
     accounts_off
-    if [ "${1:-}" != desktop ]; then pm_detect; console_off; fi
+    if [ "${1:-}" != desktop ]; then off_boot_keys LOGIN QUIET_LOGIN QUIET_BOOT; off_desktop_key; off_voice_key; pm_detect; console_off; fi
     dry_close
 }
 
@@ -430,7 +566,7 @@ cmd_follow() {
 # The desktop's keys are the `# key: ` sentences in the sway template, one
 # source (the README carries them verbatim and the suite holds it to them).
 LAYOUT_SEEN=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell/desktop.seen
-layout_keys() { python3 "$REPO/lib/home.py" keys "$(wm_config_template)"; }
+layout_keys() { python3 -I "$REPO/lib/home.py" keys "$(wm_config_template)"; }
 status_next() {   # the first sentence that applies, as a next row; nothing off, no row
     if [ -z "$(spark_bin)" ]; then n=spark; s="Install spark, the local AI: github.com/forgewright-ai/spark."
     elif [ -n "$(desktop_na)" ]; then return 0
@@ -524,6 +660,7 @@ cmd_check_lines() {   # the checks, a row each; false when one fails
     check_dialog
     check_semantic
     check_voice
+    check_hold
     check_apps
     check_bar
     check_top

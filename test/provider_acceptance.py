@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Native provider contracts in isolated homes; no desktop or personal data."""
+import atexit
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
@@ -22,6 +23,17 @@ from types import SimpleNamespace
 
 
 REPO = Path(__file__).resolve().parents[1]
+
+# never the desktop's own notifications: an archive test's job once showed "notes.txt.gz is ready" on the owner's Mac
+# (2026-12-15), as osascript needs no session. Stand-ins for it and notify-send lead PATH for every test, which copy
+# os.environ; a class that reads what a job said puts its own nearer (ArchiveJobs)
+_SUITE_NOTIFIER = tempfile.mkdtemp(prefix="provider-acceptance-notifier-")
+for _name in ("notify-send", "osascript"):
+    _stand_in = Path(_SUITE_NOTIFIER) / _name
+    _stand_in.write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/said.log"\n' % _SUITE_NOTIFIER)
+    _stand_in.chmod(0o755)
+os.environ["PATH"] = _SUITE_NOTIFIER + os.pathsep + os.environ.get("PATH", "")
+atexit.register(shutil.rmtree, _SUITE_NOTIFIER, True)
 PROGRAM = REPO / "spark-shell"
 sys.path.insert(0, str(REPO / "test"))   # explicit fixture imports also work under python -I
 
@@ -68,6 +80,59 @@ def shutdown_state(process):
         except (OSError, ValueError, IndexError):
             continue
     return result
+
+
+def home_state(home):
+    """Every process whose HOME is this fixture's, with its command, what it waits in and what it holds open: a
+    session that does not end is held by one of them, whatever group or session it went to."""
+    found = []
+    if sys.platform != 'linux':
+        return found
+    want = b'HOME=' + str(home).encode()
+    for entry in Path('/proc').iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if want not in (entry / 'environ').read_bytes().split(b'\0'):
+                continue
+            fields = (entry / 'stat').read_text().rsplit(')', 1)[1].split()
+            fds = {}
+            for descriptor in (entry / 'fd').iterdir():
+                try:
+                    fds[descriptor.name] = os.readlink(descriptor)[-60:]
+                except OSError:
+                    pass
+            found.append({'pid': int(entry.name), 'parent': int(fields[1]), 'state': fields[0], 'wait': (entry / 'wchan').read_text().strip(),
+                          'command': (entry / 'cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')[:120], 'fds': fds})
+        except (OSError, ValueError, IndexError):
+            continue
+    return found
+
+
+def session_within(argv, env, sent, seconds, home, what):
+    """A session's output, or a failure that says what held it. At SECONDS the processes of HOME are listed before
+    anything is ended; then the session's whole group is ended, and its pipes are waited on for five seconds and no
+    more: a child that went to a session of its own (a job started apart) may still hold one, and a wait with no
+    end there would take the record with it (red's finding on this record's first form)."""
+    client = subprocess.Popen(argv, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    try:
+        return client.communicate(sent, timeout=seconds)[0]
+    except subprocess.TimeoutExpired:
+        held = json.dumps(home_state(home))
+        try:
+            os.killpg(client.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            client.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        for pipe in (client.stdin, client.stdout, client.stderr):
+            try:
+                pipe.close()
+            except OSError:
+                pass
+        raise AssertionError("a session did not end in %d seconds: %s; the processes of this home: %s" % (seconds, what, held)) from None
 
 
 def title(name, key):
@@ -674,66 +739,40 @@ wait $!
             reader.join(timeout=2)
             process.stdin.close(); process.stdout.close()
 
-    def test_duplicate_notes_keep_exact_identity_and_ambiguous_append_changes_nothing(self):
+    def test_notes_are_named_by_their_path_under_the_notes_folder(self):
+        # a note's title is its file name (#a5-notes-on-files): rows, the terminal and NAME: TEXT all name it so
         notes = self.home / "notes"
         notes.mkdir()
         for name in ("first.md", "second.md"):
             (notes / name).write_text("# Fixture\n" + name + "\n")
-        rows = [r for r in self.rows("notes") if r["text"] == "Fixture"]
-        self.assertEqual(len({r["id"] for r in rows}), 2)
+        rows = [r for r in self.rows("notes") if r.get("tool") and r["tool"]["name"] == "notes_open"]
+        self.assertEqual({r["text"] for r in rows}, {"first.md", "second.md"})
         self.assertEqual({r["tool"]["arguments"]["name"] for r in rows}, {"first.md", "second.md"})
         before = {p.name: p.read_bytes() for p in notes.iterdir()}
-        for name in ("missing", "Fixture"):
-            cli = subprocess.run(["sh", str(PROGRAM), "notes", name], env=self.env,
-                                 text=True, capture_output=True, timeout=15)
-            self.assertEqual(cli.returncode, 1)
-            self.assertIn("no unique note", cli.stdout)
-        self.assertEqual(before, {p.name: p.read_bytes() for p in notes.iterdir()})
-        result = self.provider("notes", call(1, "notes_add", text="Fixture: ambiguous"))
-        self.assertTrue(result[1]["result"]["isError"])
+        cli = subprocess.run(["sh", str(PROGRAM), "notes", "missing"], env=self.env, text=True, capture_output=True, timeout=15)
+        self.assertEqual(cli.returncode, 1)
+        self.assertIn("no note is called missing", cli.stdout)
         self.assertEqual(before, {p.name: p.read_bytes() for p in notes.iterdir()})
         result = self.provider("notes", call(1, "notes_add", text="second.md: chosen"))
         self.assertFalse(result[1]["result"]["isError"])
         self.assertEqual(result[1]["result"]["structuredContent"]["effect"]["id"], "second.md")
+        result = self.provider("notes", call(1, "notes_add", text="second: again"))
+        self.assertFalse(result[1]["result"]["isError"])
         self.assertEqual((notes / "first.md").read_bytes(), before["first.md"])
-        self.assertTrue((notes / "second.md").read_text().endswith("- chosen\n"))
-        (notes / "second.md").unlink()
-        result = self.provider("notes", call(1, "notes_add", text="second.md: stale"))
-        self.assertTrue(result[1]["result"]["isError"])
-        self.assertEqual(set(p.name for p in notes.iterdir()), {"first.md"})
-
-        # Exact filenames cannot fall back to a title or reach hidden files,
-        # directories, links, or a path outside the notes folder.
-        (notes / "first.md").write_text("# second.md\nuntouched\n")
+        self.assertTrue((notes / "second.md").read_text().endswith("- chosen\n- again\n"))
+        # a hidden note, a folder, a link and a path out are never written through
         (notes / ".hidden.md").write_text("# Hidden\n")
         (notes / "directory.md").mkdir()
         (self.home / "outside.md").write_text("# Outside\n")
         (notes / "link.md").symlink_to(self.home / "outside.md")
-        for name in ("second.md", ".hidden.md", "directory.md", "link.md", "../outside.md"):
+        for name in (".hidden.md", "../outside.md"):
             result = self.provider("notes", call(1, "notes_add", text=name + ": refused"))
             self.assertTrue(result[1]["result"]["isError"], name)
-        self.assertEqual((notes / "first.md").read_text(), "# second.md\nuntouched\n")
+        for name in (".hidden.md", "directory.md", "link.md", "../outside.md"):
+            result = self.provider("notes", call(1, "notes_append", name=name, text="refused"))
+            self.assertTrue(result[1]["result"]["isError"], name)
         self.assertEqual((notes / ".hidden.md").read_text(), "# Hidden\n")
         self.assertEqual((self.home / "outside.md").read_text(), "# Outside\n")
-
-    def test_note_undo_binds_the_trash_entry_and_refuses_later_edits(self):
-        notes = self.home / "notes"
-        notes.mkdir()
-        note = notes / "trip.md"
-        note.write_text("# Trip\nfirst version\n")
-        self.env["SPARK_SHELL_NO_GIO"] = "1"
-        first = self.provider("notes", call(1, "notes_trash", name=note.name))[1]["result"]["structuredContent"]["undo"]
-        note.write_text("# Trip\nsecond version\n")
-        second = self.provider("notes", call(2, "notes_trash", name=note.name))[2]["result"]["structuredContent"]["undo"]
-        self.assertNotEqual(first["arguments"]["item"], second["arguments"]["item"])
-        result = self.provider("notes", call(3, first["name"], **first["arguments"]))[3]["result"]
-        self.assertFalse(result["isError"], result)
-        self.assertIn("first version", note.read_text())
-        inverse = result["structuredContent"]["undo"]
-        note.write_text("# Trip\nexternal edit\n")
-        result = self.provider("notes", call(4, inverse["name"], **inverse["arguments"]))[4]["result"]
-        self.assertTrue(result["isError"])
-        self.assertIn("external edit", note.read_text())
 
     def test_mcp_reused_ids_execute_only_once_and_fractional_ids_do_not_execute(self):
         notes = self.home / "notes"
@@ -1050,6 +1089,33 @@ wait $!
         self.assertFalse((d / "downloads.zip").exists(), "undo trashes the zip")
         self.assertEqual(list(jobs_dir.glob("*.json")), [], "each record taken once and gone")
 
+    def test_a_session_that_does_not_end_says_what_held_it_within_seconds(self):
+        """The record of a session that hangs: a stand-in whose child went to a session of its own and holds the
+        session's pipes, as a job started apart would. The failure comes within seconds, not when the pipes end."""
+        pid_file = self.home / "held.pid"
+        stand_in = ("import os, sys, time\n"
+                    "if os.fork() == 0:\n"
+                    "    os.setsid()\n"
+                    "    open(sys.argv[1], 'w').write(str(os.getpid()))\n"
+                    "    time.sleep(120)\n"
+                    "time.sleep(120)\n")
+        started = time.monotonic()
+        try:
+            with self.assertRaises(AssertionError) as caught:
+                session_within([sys.executable, "-c", stand_in, str(pid_file)], dict(self.env, HOME=str(self.home)), "", 1, self.home, "a stand-in")
+            took = time.monotonic() - started
+            self.assertLess(took, 12, "the failure waits for no pipe")
+            self.assertIn("a session did not end in 1 seconds: a stand-in", str(caught.exception))
+            if sys.platform == "linux":
+                self.assertIn(pid_file.read_text(), str(caught.exception), "the child that holds the pipes is listed")
+            print("  ok   a session that does not end says what held it: %.1f s, its pipes still held by a child apart" % took, file=sys.stderr)
+        finally:
+            if pid_file.exists():
+                try:
+                    os.kill(int(pid_file.read_text()), signal.SIGKILL)
+                except (OSError, ValueError):
+                    pass
+
     def test_an_extract_starts_apart_and_the_page_answers_beside_its_live_job_as_fast_as_alone(self):
         """An extract starts apart (its call returns while the job cannot run yet), the page answers beside its live job
         about as fast as alone, and the job then runs to its end. Bounded by this runner's own read, the median of three
@@ -1072,9 +1138,12 @@ wait $!
         def session(*calls):
             packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots] + list(calls)
             started = time.monotonic()
-            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
-                                    input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=60)
-            return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}, time.monotonic() - started
+            # which session it was and what held it, before the cleanup takes the evidence: a session did not end in
+            # 60 s once on the reference machine (2026-12-12), and the line said neither
+            out = session_within([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], self.env,
+                                 "".join(json.dumps(p) + "\n" for p in packets), 60, self.home,
+                                 "provide files, %s" % [(c.get("method"), (c.get("params") or {}).get("name")) for c in calls])
+            return {p["id"]: p for p in map(json.loads, out.splitlines()) if "id" in p and p["id"] != "roots"}, time.monotonic() - started
         uri = "spark-shell://files/rows/" + base64.b64encode(str(root / "downloads").encode()).decode().rstrip("=").replace("+", "-").replace("/", "_")
 
         def row(replies, n, job):
@@ -1088,10 +1157,15 @@ wait $!
         fcntl.flock(held, fcntl.LOCK_EX)
         started, start = session(call(2, "files_extract", path=str(root / "downloads/disk.img.gz")))
         job = started[2]["result"]["structuredContent"]["lit"][len("files:job:"):]
-        replies, beside = session(rpc(3, "resources/read", uri=uri))
-        self.assertIn("watch", row(replies, 3, job), "the job goes on as the page answers")
+        # beside its job read as alone is: the median of three. One read beside took 9.2 s against 1.9 s alone once on
+        # the reference machine under other sessions' load (2026-12-16), and a single read was the whole measure
+        reads = [session(rpc(3, "resources/read", uri=uri)) for _ in range(3)]
+        beside = sorted(t for _, t in reads)[1]
+        for replies, _ in reads:
+            self.assertIn("watch", row(replies, 3, job), "the job goes on as the page answers")
         self.assertLess(start, alone + 1.0, "the start returns while its job cannot run: apart, a second past a read at most")
-        self.assertLess(beside, alone * 1.5 + 0.25, "the page answers beside its live job about as fast as alone")
+        self.assertLess(beside, alone * 1.5 + 0.25, "the page answers beside its live job about as fast as alone (the three beside: %s, load %s)"
+                        % (", ".join("%.2f" % t for _, t in reads), " ".join("%.1f" % x for x in os.getloadavg())))
         print("  ok   an extract starts apart and the page answers beside it: alone %.2f s, beside %.2f s, start %.2f s" % (alone, beside, start),
               file=sys.stderr)
         fcntl.flock(held, fcntl.LOCK_UN)
@@ -1283,11 +1357,10 @@ else: os.execv(''' + repr(shutil.which("stat")) + ''', ['stat']+a)
         for filename in ("first.md", "second.md"):
             (notes / filename).write_bytes(original)
         rows = self.rows("notes")
-        # append is behind each note's row, no row of its own (#169)
+        # append is the model's own tool: no row and no action of a row offers it; a note's steps are files' (#a5-notes-on-files)
         self.assertFalse([r for r in rows if r.get("tool") and r["tool"]["name"] == "notes_append"])
-        direct = [m for r in rows for m in r.get("more", []) if m["name"] == "notes_append"]
-        self.assertEqual({m["arguments"]["name"] for m in direct}, {"first.md", "second.md"})
-        self.assertTrue(all(m["ask"] == ["text"] for m in direct))
+        steps = {r["tool"]["arguments"]["name"]: [m["name"] for m in r.get("more", [])] for r in rows if r.get("tool") and r["tool"]["name"] == "notes_open"}
+        self.assertEqual(steps, {"first.md": [], "second.md": []})
         tools = self.provider("notes", rpc(1, "tools/list"))[1]["result"]["tools"]
         typed = next(t for t in tools if t["name"] == "notes_append")
         self.assertEqual(typed["inputSchema"]["required"], ["name", "text"])
@@ -1297,13 +1370,13 @@ else: os.execv(''' + repr(shutil.which("stat")) + ''', ['stat']+a)
         result = self.provider("notes", call(1, "notes_append", name="second.md", text=payload))
         self.assertFalse(result[1]["result"]["isError"])
         self.assertEqual(result[1]["result"]["structuredContent"]["effect"],
-                         {"kind":"note", "operation":"appended", "id":"second.md", "title":"Fixture"})
+                         {"kind":"note", "operation":"appended", "id":"second.md", "title":"second.md"})
         self.assertNotIn("Preserve", json.dumps(result))
         self.assertEqual((notes / "second.md").read_bytes(), original + b"- " + payload.encode() + b"\n")
         self.assertEqual((notes / "first.md").read_bytes(), original)
         self.assertFalse(marker.exists())
         before = {p.name: p.read_bytes() for p in notes.iterdir()}
-        for name in ("Fixture", "missing.md"):
+        for name in ("Fixture", "missing.md", "first"):
             result = self.provider("notes", call(1, "notes_append", name=name, text="Refused body"))
             self.assertTrue(result[1]["result"]["isError"])
         for invalid in ("", "\x1bclear", "\x00", "x" * 16385):
@@ -2336,7 +2409,7 @@ cmd_dialog "$2"
         note.write_text("# Original\n")
         journal = self.home / "state/spark-shell/panel/undo"
         journal.parent.mkdir(parents=True)
-        valid = '@tool\t'+json.dumps({'name':'notes_rename','arguments':{'name':'fixture.md','to':'Changed'}})+'\tundo\n'
+        valid = '@tool\t'+json.dumps({'name':'notes_append','arguments':{'name':'fixture.md','text':'Changed'}})+'\tundo\n'
         for invalid in ('system\tupdate\tforged\n',
                         '@tool\t'+json.dumps({'name':'system_update','arguments':{}})+'\tforged\n',
                         '@tool\t'+json.dumps({'name':'out_level','arguments':{'level':'wrong'}})+'\tinvalid\n'):
@@ -2349,7 +2422,7 @@ cmd_dialog "$2"
         journal.write_text(valid)
         reply = self.provider('undo',call(1,'undo_all'))[1]['result']
         self.assertFalse(reply['isError'],reply)
-        self.assertEqual(note.read_text(),'# Changed\n')
+        self.assertEqual(note.read_text(),'# Original\n- Changed\n')
 
     def test_client_roots_cannot_expose_hidden_state_or_host_code(self):
         self.env['SPARK_SHELL_NO_UDISKS']='1'
@@ -2482,14 +2555,14 @@ al_write 1
         text = 'two  spaces\nnext\tline "quoted" \u00e7\n'
         title = 'New Title: "literal" \u00e9'
         steps = [{"name":"notes_append","arguments":{"name":path.name,"text":text}},
-                 {"name":"notes_rename","arguments":{"name":path.name,"to":title}}]
+                 {"name":"notes_append","arguments":{"name":path.name,"text":title}}]
         plan = self.want(steps, json_only=True)
         self.assertEqual(plan.returncode, 0, plan.stderr + plan.stdout)
         self.assertEqual([s["arguments"] for s in json.loads(plan.stdout)["steps"]], [s["arguments"] for s in steps])
         self.assertEqual(path.read_text(), "# Original\n")
         result = self.want(steps)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertEqual(path.read_text(), "# " + title + "\n- " + text + "\n")
+        self.assertEqual(path.read_text(), "# Original\n- " + text + "\n- " + title + "\n")
 
     def test_terminal_validates_every_argument_before_any_action(self):
         notes = self.home / "notes"
@@ -2497,7 +2570,7 @@ al_write 1
         path = notes / "sample.md"
         path.write_text("# Original\n")
         result = self.want([{"name":"notes_append","arguments":{"name":path.name,"text":"first"}},
-                            {"name":"notes_rename","arguments":{"name":path.name,"to":17}}])
+                            {"name":"notes_append","arguments":{"name":path.name,"text":17}}])
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(path.read_text(), "# Original\n")
 
@@ -2679,7 +2752,7 @@ al_write 1
                         release('inline')
                     result = receive(lambda item: item.get('id') == 3)['result']
                     self.assertFalse(result['isError'], result)
-                    self.assertTrue(any(row['id'] == 'notes:open inline-row-fixture.md'
+                    self.assertTrue(any(row['id'] == 'notes:open inline row fixture.md'
                         for row in result['structuredContent']['rows']['rows']))
                     if scenario == 'new_delivery':
                         wait('delivery')
@@ -2907,7 +2980,10 @@ def execute(section, request):
     Path(sys.argv[3]).write_text(json.dumps(request))
     return {"status": "succeeded"}
 authorization._native_call = execute
-Path(sys.argv[4]).write_text(json.dumps(authorization.human_call("storage", {"name": "storage_mount", "arguments": {"name": "fs:exact"}})))
+# the reply is written aside and renamed into place: the test waits for the name, and once read a file the child had
+# made and not yet written (an empty reply, macOS, 2026-12-15)
+Path(sys.argv[4] + ".new").write_text(json.dumps(authorization.human_call("storage", {"name": "storage_mount", "arguments": {"name": "fs:exact"}})))
+os.replace(sys.argv[4] + ".new", sys.argv[4])
 '''
         for answer in (b"no\n", b"yes\n", b"\x03"):
             with self.subTest(answer=answer):
@@ -2925,13 +3001,20 @@ Path(sys.argv[4]).write_text(json.dumps(authorization.human_call("storage", {"na
                     self.assertIn(b'"name": "fs:exact"', prompt)
                     os.write(master, answer)
                     deadline = time.monotonic() + 5
+                    seen = b""
                     while not reply.exists() and time.monotonic() < deadline:
                         if select.select([master], [], [], .05)[0]:
                             try:
-                                os.read(master, 4096)
+                                seen += os.read(master, 4096)
                             except OSError:
                                 break
-                    self.assertTrue(reply.exists(), "the consent must finish")
+                    if not reply.exists():
+                        # one miss on a loaded Mac (2026-12-14) said nothing more: what the child was doing says which
+                        # side lost the answer, the line discipline, the signal or the write
+                        state = child.poll()
+                        said = child.stderr.read().decode(errors="replace")[-600:] if state is not None else "(still running)"
+                        self.fail("the consent must finish: child %s, the terminal after the answer %r, its stderr %s"
+                                  % ("exited " + str(state) if state is not None else "still running", seen[-200:], said))
                     result = json.loads(reply.read_text())
                     self.assertEqual(marker.exists(), answer == b"yes\n")
                     if answer != b"yes\n":
@@ -3162,11 +3245,11 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         notes = self.home / "notes"
         notes.mkdir()
         (notes / "sample.md").write_text("# Sample\n")
-        probe = self.home / "no-root/awk"
+        probe = self.home / "no-root/stat"
         probe.write_text("#!/usr/bin/env python3\nimport os,sys,time\nfrom pathlib import Path\n"
                          "if sys.argv[-1].endswith('/sample.md') and Path(os.environ['HOME']+'/hold-read').exists():\n"
                          " Path(os.environ['HOME']+'/read.pid').write_text(str(os.getpid()))\n time.sleep(30)\n"
-                         "os.execv("+repr(shutil.which('awk'))+",sys.argv)\n")
+                         "os.execv("+repr(shutil.which('stat'))+",sys.argv)\n")
         probe.chmod(0o700)
         # Where sh's read can end its own wait and say so (bash from 4 on; not dash, not macOS's bash 3.2) a suspended
         # clock is one more stop: the call still times out. Without it the provider waited on that clock for good, and
@@ -4050,6 +4133,30 @@ class ArchiveJobs(unittest.TestCase):
         self.assertEqual(self.cli("status", self.jobs, second)[1]["state"], "waiting")
         self.assertEqual(self.until(first, ("done",))["state"], "done")
         self.assertEqual(self.until(second, ("done",))["made"], str(self.work / "two.txt"))
+
+    def test_a_look_at_a_job_as_it_starts_does_not_stop_its_start(self):
+        """A look at a job (its status, the page's row) holds the job's lock for an instant, shared, to see whether it
+        is held. A job that took its lock with one try and no wait gave up when a look landed on that instant: its
+        start failed without a word, and ten seconds later its record read "ended without finishing" (the reference
+        machine's gate, 2026-12-13: the job before "a second job waits" never reached running). Held here as a look
+        holds it, for half a second: the job waits for it and runs to its end."""
+        import fcntl
+        path = self.archive(4 << 20)
+        code, job = self.cli("new", self.jobs, "extract", path.name)
+        self.assertEqual(code, 0, job)
+        job = str(job)
+        look = os.open(self.jobs / (job + ".lock"), os.O_RDONLY)
+        fcntl.flock(look, fcntl.LOCK_SH)
+        try:
+            proc = subprocess.Popen([sys.executable, "-I", "-c", self.SLOW, str(REPO / "lib"), "run", str(self.jobs), job, "extract", str(path), str(self.work)],
+                                    env=self.env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.procs.append(proc)
+            time.sleep(0.5)
+            self.assertIsNone(proc.poll(), "the job gave up its start while a look held its lock")
+        finally:
+            fcntl.flock(look, fcntl.LOCK_UN)
+            os.close(look)
+        self.assertEqual(self.until(job, ("done",))["state"], "done")
 
     def test_two_stops_back_to_back_still_leave_nothing_ten_times(self):
         """Two TERMs, as a logout sends them (the desktop's end and the job's own watch) or two presses of Enter: the

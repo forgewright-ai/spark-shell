@@ -30,7 +30,7 @@ verb_close() {   # verb_close SENTENCE -> a verb's last line
     else echo "$1"; fi
 }
 
-THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export'   # no theme may be named one
+THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export check'   # no theme may be named one
 cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
     config_mend; [ -n "${THEME_LOCKED:-}" ] || config_load   # under the lock it is read already
     [ "$MODE" != dry ] || theme_dry_takes "$@"
@@ -43,6 +43,7 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
                 if [ "${3:-}" = spark-theme ]; then theme_export_file "$2"; return; fi   # the theme itself, as a file to share
                 palette_export "$2" "${3:-env}"; return
             fi ;;
+        check) if [ $# -gt 1 ] || [ -z "$(theme_kind check)" ]; then shift; theme_check "$@"; return; fi ;;   # a theme file judged, nothing changed; a theme of yours named check (before it was a word): the bare word applies it
         # these ask, fetch or think first, and take the themes' lock themselves once they change one
         save) shift; theme_save "$@"; return ;;
         delete) shift; theme_delete "$@"; return ;;
@@ -91,7 +92,7 @@ theme_change() {   # theme_change WORD ARG... -- one of the theme's words that c
 }
 theme_dry_takes() {   # theme_dry_takes WORD... -- --dry-run shows what a theme, another variant or the look before would change; a word that would be done under it is refused
     case ${1:-show} in
-        none|show|list|screens|gallery|variant|back) return 0 ;;
+        none|show|list|screens|gallery|variant|back|check) return 0 ;;
         export) [ "${3:-}" = spark-theme ] || return 0 ;;
         *) case " $THEME_WORDS " in *" $1 "*) ;; *) case "$*" in *" "*) ;; *) return 0 ;; esac ;; esac ;;
     esac
@@ -809,15 +810,16 @@ theme_text() {   # theme_text [N|bigger|smaller] -- the pointer follows
 text_step() {   # text_step N|bigger|smaller|theme -> the receipt; 1 when refused
     _sz=$(look_font_size); [ -n "$_sz" ] || { echo "FONT=$FONT has no size to change (the config)"; return 1; }
     if [ "$1" = theme ]; then   # the theme's size again (#a5-cascade)
-        own_follow TEXT_SIZE || return 1; look_apply "the text is at the theme's size" || return 1; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; login_follow >/dev/null 2>&1 || :
-        own_said TEXT_SIZE; return 0
+        own_follow TEXT_SIZE || return 1; look_apply "the text is at the theme's size" || return 1; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; _lk=$(login_follow_said)
+        own_said TEXT_SIZE; [ -z "$_lk" ] || echo "$_lk"; return 0
     fi
     case $1 in bigger) _new=$((_sz + 1)) ;; smaller) _new=$((_sz - 1)) ;; *) _new=$1 ;; esac
     [ "$_new" -ge 6 ] && [ "$_new" -le 40 ] || { echo "$(tl 'text size %s stays (6 to 40)' "$_sz")"; return 1; }
     _f=$(printf '%s' "$FONT" | sed "s/size=$_sz/size=$_new/")
     own_keep TEXT_SIZE FONT "$_f" || return 1; FONT=$_f; export FONT; look_apply "the text is at $_new" || return 1;   # the size yours now: a theme brings its face alone (#a5-cascade)
-    [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; login_follow >/dev/null 2>&1 || :
+    [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; _lk=$(login_follow_said)
     echo "$(tl 'text at %s %s new windows and the bar take it; the pointer %s pixels' "$_new" "$PANEL_SEP" "$(pointer_size_for "$_new")")"
+    [ -z "$_lk" ] || echo "$_lk"
 }
 theme_face() {   # theme_face [neon|argon|xenon|radon|krypton]
     [ -n "${1:-}" ] || { echo "$(tl 'font %s %s neon, argon, xenon, radon or krypton' "$(face_word "${FONT%%:*}" || printf '%s' "${FONT%%:*}")" "$PANEL_SEP")"; return; }
@@ -830,9 +832,10 @@ face_step() {   # face_step NAME -> the receipt; 1 when refused
     _fn=$(face_name "$1")
     [ "${FONT%%:*}" != "$_fn" ] || ! config_is FONT "$FONT" || { echo "$(tl 'the text is in %s already' "$1")"; return 1; }
     _f="$_fn${FONT#"${FONT%%:*}"}"   # the face swapped, the rest kept
-    config_set FONT "$_f" >/dev/null; FONT=$_f; export FONT; look_apply "the text is in $1" || return 1; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; login_follow >/dev/null 2>&1 || :
+    config_set FONT "$_f" >/dev/null; FONT=$_f; export FONT; look_apply "the text is in $1" || return 1; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; _lk=$(login_follow_said)
     if [ "$1" = neon ] || face_ours "$1"; then echo "$(tl 'text in %s %s new windows and the bar take it' "$1" "$PANEL_SEP")"
     else echo "$(tl 'text in %s %s from spark-shell on, which installs it; neon until then' "$1" "$PANEL_SEP")"; fi
+    [ -z "$_lk" ] || echo "$_lk"
 }
 theme_animation() {   # theme_animation [NAME|none|next|back] -- the dialog's transitions
     [ -n "${1:-}" ] || { echo "$(tl 'animation %s %s none, %s' "$(anim_now)" "$PANEL_SEP" "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return; }

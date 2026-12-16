@@ -207,6 +207,11 @@ bar_wifi_pct() {   # -> "PERCENT ADDR", else nothing
             q=$(awk -v i="$i:" '$1 == i {gsub(/\./, "", $3); print $3; exit}' "$BAR_PROC/net/wireless" 2>/dev/null)
             ! bar_whole "$q" || lvl=$(( q * 100 / 70 ))
         fi
+        if [ -z "$lvl" ] && command -v nmcli >/dev/null 2>&1; then   # NetworkManager's own number, 0-100: no iw, and a driver
+            # that leaves /proc/net/wireless empty (a minimal Arch); the list it holds, never a rescan: 13 ms on his laptop
+            q=$(nmcli -t -f IN-USE,SIGNAL dev wifi list ifname "$i" --rescan no 2>/dev/null | awk -F: '$1 == "*" { print $2; exit }')
+            ! bar_whole "$q" || lvl=$q
+        fi
         [ -n "$lvl" ] || lvl=0; [ "$lvl" -ge 0 ] || lvl=0; [ "$lvl" -le 100 ] || lvl=100
         printf '%s %s\n' "$lvl" "$(bar_addr "$i")"
         return
@@ -826,6 +831,7 @@ bar_status_lines() {   # the lines, one every 15 s and one when asked, in a proc
         _mts=${redraw:-0}   # 1 after a click, a key, a drive
         redraw=0
         storage_notice
+        bat_look || :   # the battery: its warning, and its last level
         if [ -n "$_line" ] && [ "$({ cksum < "$BAR_PALETTE"; } 2>/dev/null || :)" != "$_bp" ]; then   # a new look: the last line recolored; on spark's bar the line that follows at once says it
             _bp=$({ cksum < "$BAR_PALETTE"; } 2>/dev/null || :); _old="$HEX_FG $HEX_ACCENT $HEX_MUTED $HEX_ANSI_1 $HEX_ANSI_3"
             if load_env "$BAR_PALETTE" 2>/dev/null && [ -z "${SPARK_BAR:-}" ]; then bar_recolor "$_line" || break; fi

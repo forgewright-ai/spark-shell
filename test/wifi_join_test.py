@@ -734,11 +734,13 @@ class ProviderJoins(unittest.TestCase):
         self.fixture.write_text(json.dumps({"active": "", "activation": "/", "ap": "/"}))
         self.env["WIFI_JOIN_FIXTURE"] = str(self.fixture)
         script = "#!" + sys.executable + "\n" + '''import os,sys
+flags=[]
+while len(sys.argv)>1 and sys.argv[1] in ('-I','-B'): flags.append(sys.argv.pop(1))   # the shell starts its Python isolated: the script is the first word after the flags
 if len(sys.argv)>1 and sys.argv[1].endswith('/lib/wifi_session.py'):
     raise SystemExit(1)
 if len(sys.argv)>1 and sys.argv[1].endswith('/lib/wifi_profiles.py'):
     os.execv(sys.executable, [sys.executable, os.environ['WIFI_PROFILE_REPO']+'/test/wifi_provider_fixture.py', *sys.argv[1:]])
-os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
+os.execv(sys.executable, [sys.executable, *flags, *sys.argv[1:]])
 '''
         (self.bins / "python3").write_text(script)
         (self.bins / "nmcli").write_text("#!/bin/sh\ncase \"$*\" in *RUNNING*) echo running;; *NM-MANAGED*) echo yes;; *SIGNAL*) echo '80:WPA2:Cafe';; esac\n")

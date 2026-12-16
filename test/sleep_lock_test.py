@@ -98,29 +98,45 @@ class LockBeforeSleep(unittest.TestCase):
         return self.log.read_text().splitlines() if self.log.exists() else []
 
     def watch(self, lock):
-        """lib/sleep_lock.py with LOCK as its lock command, once it holds its delay."""
-        self.watcher = subprocess.Popen([sys.executable, "-I", str(REPO / "lib" / "sleep_lock.py"), "sh", "-c", lock],
+        """lib/sleep_lock.py with LOCK as its lock command, once it holds its delay. Its two other commands say their word in the steps file."""
+        self.steps = self.dir / "steps"
+        said = 'echo %%s >> "%s"' % self.steps
+        self.watcher = subprocess.Popen([sys.executable, "-I", str(REPO / "lib" / "sleep_lock.py"), lock, said % "owed", said % "wake"],
                                         env=self.env, stdin=subprocess.DEVNULL)
         self.until(lambda: self.lines() == ["delay taken: sleep delay"], "the delay taken at its start")
 
-    def test_the_lock_runs_before_the_delay_is_let_go_and_the_delay_is_taken_again_on_waking(self):
+    def stepped(self):
+        return self.steps.read_text().split() if self.steps.exists() else []
+
+    def test_the_lock_runs_before_the_delay_is_let_go_and_on_waking_the_delay_is_taken_again_and_the_wake_step_runs(self):
         self.watch('echo locked > "%s"' % self.locked)
         self.say(True)
         self.until(lambda: "let go" in self.lines(), "the delay let go")
         self.assertTrue(self.locked.exists(), "the delay went before the lock ran")
         self.assertEqual(self.lines(), ["delay taken: sleep delay", "sleep 1", "let go"])
+        self.assertEqual(self.stepped(), [], "a lock that came up owes nothing")
         self.say(False)
-        self.until(lambda: self.lines()[-1] == "delay taken: sleep delay", "the delay taken again on waking")
-        self.assertEqual(self.lines().count("delay taken: sleep delay"), 2)
+        self.until(lambda: self.stepped() == ["wake"], "the wake step")
+        self.assertEqual(self.lines().count("delay taken: sleep delay"), 2, "the delay is taken again before the wake step ends")
 
-    def test_a_lock_that_hangs_is_cut_at_its_wait_and_ended(self):
+    def test_a_lock_that_fails_is_owed_before_the_delay_is_let_go(self):
+        self.watch("exit 1")
+        self.say(True)
+        self.until(lambda: "let go" in self.lines(), "the delay let go")
+        self.assertEqual(self.stepped(), ["owed"], "the delay went before the lock was said to be owed")
+        self.say(False)
+        self.until(lambda: self.stepped() == ["owed", "wake"], "the wake step after a lock that was owed")
+
+    def test_a_lock_that_hangs_is_cut_at_its_wait_ended_and_owed_inside_logind_s_five_seconds(self):
         self.watch('echo $$ > "%s"; exec sleep 60' % self.pid)
         began = time.monotonic()
         self.say(True)
         self.until(lambda: "let go" in self.lines(), "the delay let go", sleep_lock.WAIT + 10)
         took = time.monotonic() - began
         self.assertGreaterEqual(took, sleep_lock.WAIT - 0.5, "the delay went before the lock had its wait")
-        self.assertLess(took, sleep_lock.WAIT + 5, "a lock that hangs held the sleep past its wait")
+        self.assertLess(took, 5 + 1, "the lock and its owed word held the sleep past the five seconds logind gives a delay")
+        self.assertLessEqual(sleep_lock.WAIT + sleep_lock.OWED, 5)
+        self.assertEqual(self.stepped(), ["owed"])
         hung = int(self.pid.read_text())
         self.until(lambda: not Path("/proc/%d" % hung).exists(), "the lock that hung ended")
 
@@ -129,6 +145,7 @@ class LockBeforeSleep(unittest.TestCase):
         time.sleep(1)
         self.assertEqual(self.lines(), ["delay taken: sleep delay"])
         self.assertFalse(self.locked.exists(), "the lock ran with no sleep said")
+        self.assertEqual(self.stepped(), [])
 
 
 if __name__ == "__main__":

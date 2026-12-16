@@ -383,13 +383,16 @@ fn a_provider_that_dies_floods_or_hangs_is_one_line_and_the_dialog_stays() {
     app.start();
     assert!(pump(&mut app, &rx, |a| a.providers[0].dead.is_some()));
     assert_eq!(app.reply.as_ref().unwrap().text, "window stopped: a line over 1 MB");
-    // silent: initialize gets no answer within its 5 s
+    // silent: initialize gets no answer within its 5 s, and is waited for once more (#a5-wifi-start); at the second
+    // deadline it stops, said on its own page alone: home shows no red line for it
     let (mut app, rx, tx) = app_with(&["window"]);
     app.servers.push(stub(0, "window", Box::new(|_, _| {}), tx));
     app.start();
     app.tick(Instant::now() + Duration::from_secs(6));
+    assert!(app.providers[0].dead.is_none(), "waited for once more");
+    app.tick(Instant::now() + Duration::from_secs(12));
     assert!(pump(&mut app, &rx, |a| a.providers[0].dead.is_some()));
-    assert_eq!(app.reply.as_ref().unwrap().text, "window stopped: it did not answer");
+    assert!(app.reply.is_none(), "off its own page: no stop on the message line, {:?}", app.reply);
 }
 
 #[test]
@@ -3316,7 +3319,7 @@ fn settings_stand_in_groups_and_the_home_ends_with_system_help_and_power() {
             _ => None,
         })
         .collect();
-    assert_eq!(heads, vec!["appearance", "sound", "network", "power", "spark"], "{:?}", items);
+    assert_eq!(heads, vec!["appearance", "sound", "network", "power", "general"], "{:?}", items);
     assert!(
         !items
             .iter()

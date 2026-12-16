@@ -21,6 +21,8 @@ pub mod goto;
 pub mod grid;
 pub mod help;
 pub mod helper;
+#[cfg(target_os = "linux")]
+pub mod hold;
 pub mod icons;
 #[cfg(target_os = "linux")]
 pub mod idle;
@@ -35,6 +37,7 @@ pub mod look;
 pub mod machine;
 pub mod mcp;
 pub mod model;
+pub mod notes;
 pub mod page;
 #[cfg(target_os = "linux")]
 pub mod paint;
@@ -55,6 +58,7 @@ pub mod session;
 pub mod sha256;
 pub mod sixel;
 pub mod terminal;
+pub mod test_state;
 pub mod thumbs;
 pub mod ui;
 #[cfg(target_os = "linux")]

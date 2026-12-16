@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -302,11 +303,30 @@ time.sleep(.5)   # the dialog runs while its window is up: home.py reads the win
             self.assertEqual(done.returncode, 0, done.stderr.decode())
             self.assertTrue((root / "launches").read_text().rstrip().endswith("dialog notifications"))
             self.assertFalse(goto.exists(), "a new home takes its section from its argument")
+            # an open home takes the request on its tick: 0. One that does not take it (A6's force quit proof): the
+            # verb says so and fails, and leaves no request behind
+            seen = []
+
+            def take():
+                for _ in range(100):
+                    if goto.exists():
+                        seen.append((goto.read_text(), goto.stat().st_mode & 0o777))
+                        goto.unlink()
+                        return
+                    time.sleep(0.02)
+
+            taker = threading.Thread(target=take)
+            taker.start()
             done = subprocess.run(argv + ["bt"], env=env, capture_output=True, timeout=10)
+            taker.join()
             self.assertEqual(done.returncode, 0, done.stderr.decode())
             self.assertEqual(len((root / "launches").read_text().splitlines()), 1, "home open: no second launch")
-            self.assertEqual(goto.read_text(), "bt\n")
-            self.assertEqual(goto.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(seen, [("bt\n", 0o600)])
+            done = subprocess.run(argv + ["bt"], env=env, capture_output=True, timeout=10)
+            self.assertNotEqual(done.returncode, 0, "a request home did not take is no success")
+            self.assertIn(b"did not take the page asked for (bt)", done.stderr)
+            self.assertFalse(goto.exists(), "and it is not left for a later home")
+            goto.write_text("bt\n")
             for none in ([], [""]):   # Super+Space and the bar's sign ask for no section, an empty word among them
                 done = subprocess.run(argv + none, env=env, capture_output=True, timeout=10)
                 self.assertEqual(done.returncode, 0, done.stderr.decode())

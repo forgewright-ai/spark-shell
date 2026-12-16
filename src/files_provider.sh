@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the files provider: the rows, the trash, opening, the calls
-# reads: LANG_POINT NOTES_DIR FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP PICTURES_APP REPO SCRUB_AWK SCRUB_JQ STATE_DIR TAB TMP US
+# reads: LANG_POINT FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP PICTURES_APP REPO SCRUB_AWK SCRUB_JQ STATE_DIR TAB TMP US
 files_home_state() {   # -> "11 items in ~": what your home holds at its top, one read of the folder, for home's line
     _fhn=0; for _fhe in "$(files_home_root)"/*; do { [ -e "$_fhe" ] || [ -L "$_fhe" ]; } || continue; _fhn=$((_fhn + 1)); done
     case $_fhn in 0) tl 'nothing in ~ yet' ;; 1) tl '1 item in ~' ;; *) tl '%s items in ~' "$_fhn" ;; esac; echo
@@ -209,14 +209,13 @@ files_call_sort() {   # files_call_sort ID TOOL ARGUMENTS -- the folder's order 
 }
 files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=URI|lit=ROW-ID] -- a step's result: the receipt, its undo, the uri to open or the row to light
     _fr=$(jq -cn --arg r "$2" '{receipt: $r}')
-    case ${3:-} in files_restore|notes_restore)
+    case ${3:-} in files_restore)
         _fvi=$(cat "$TMP/trash.item" 2>/dev/null)
         [ -n "$_fvi" ] || { provide_refuse "$1" 'the change completed, but its trash entry could not be confirmed' unconfirmed; return; }
         set -- "$1" "$2" "$3" "$(printf '%s' "$4" | jq -c --arg item "$_fvi" '. + {item:$item}')" "${5:-}" ;;
     esac
-    case ${3:-} in files_rename|files_move|files_trash|notes_trash)
+    case ${3:-} in files_rename|files_move|files_trash)
         _fvp=$(printf '%s' "$4" | jq -r .path)
-        [ "$3" != notes_trash ] || _fvp=$NOTES_DIR/$(printf '%s' "$4" | jq -r .name)
         _fvs=$(python3 -I "$REPO/lib/file_state.py" "$_fvp") || { provide_refuse "$1" 'the change completed, but its undo target could not be confirmed' unconfirmed; return; }
         set -- "$1" "$2" "$3" "$(printf '%s' "$4" | jq -c --arg v "$_fvs" '. + {expected:$v}')" "${5:-}" ;;
     esac
@@ -263,7 +262,7 @@ files_open_with() {   # files_open_with ID PATH [--reveal] -- the path through t
         if { [ -d "$2" ] || [ "${3:-}" = --reveal ]; } && [ -z "$(xdg-mime query default inode/directory 2>/dev/null)" ]; then provide_refuse "$1" "files: no system file manager is configured; folders can still be browsed here"; return 0; fi
     fi
     _before=''; ! wm_session || _before=$(layout_windows_all)
-    if ! python3 "$REPO/lib/launch.py" "$OS" "$2" ${3:-} > "$TMP/open.result" 2> "$TMP/open.error"; then provide_refuse "$1" "$(scrub_text < "$TMP/open.error")"; return 0; fi
+    if ! python3 -I "$REPO/lib/launch.py" "$OS" "$2" ${3:-} > "$TMP/open.result" 2> "$TMP/open.error"; then provide_refuse "$1" "$(scrub_text < "$TMP/open.error")"; return 0; fi
     files_opened "$1" "$_before" "$TMP/open.result"
 }
 provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a path files_ok allows; a write answers with its undo

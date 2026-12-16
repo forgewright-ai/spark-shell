@@ -1,0 +1,356 @@
+//! Notes are files (#a5-notes-on-files): the notes page is files' own view of the notes folder, with a floor. The same
+//! rows, key row and F9 lists as files at that folder, but `..` at the floor and the rows that leave it; F7 makes a
+//! note in the folder on screen; Left, the location line, the second pane and a pick stop at the floor.
+mod common;
+use common::{app_with, frame, ordinary, pump, result, stub, words, Script};
+use serde_json::{json, Value};
+use spark_dialog::app::{App, HintKey, Item, View, DESTS};
+use spark_dialog::files::Page;
+use spark_dialog::mcp::Incoming;
+use spark_dialog::model;
+use std::sync::{Arc, Mutex};
+
+const HOME: &str = "/data/me";
+const FLOOR: &str = "/data/me/notes";
+const WORK: &str = "/data/me/notes/work";
+
+fn uri(path: &str) -> String {
+    format!("spark-shell://files/rows/{}", spark_dialog::search::b64(path))
+}
+
+fn tools() -> Value {
+    let path = json!({"type": "string", "minLength": 2, "maxLength": 4096, "format": "path"});
+    let name = json!({"type": "string", "minLength": 1, "maxLength": 255});
+    let one = |n: &str, props: Value| json!({"name": n, "title": n.replace('_', " "), "inputSchema": {"type": "object", "properties": props, "additionalProperties": false}, "annotations": {"destructiveHint": false}});
+    json!([
+        one("files_open", json!({"path": path})),
+        one("files_browse", json!({"path": path})),
+        one("files_reveal", json!({"path": path})),
+        one("files_app", json!({"path": path})),
+        one("files_preview", json!({"path": path})),
+        one("files_rename", json!({"path": path, "name": name})),
+        one("files_move", json!({"path": path, "to": path})),
+        one("files_copy", json!({"path": path, "to": path})),
+        one("files_trash", json!({"path": path})),
+        one("files_new_folder", json!({"path": path, "name": name})),
+        one("files_new_text", json!({"path": path, "name": name})),
+        one("notes_new", json!({"folder": path}))
+    ])
+}
+
+/// The kinds as the provider writes them where a system file manager is configured: reveal and browse among them.
+fn kinds() -> Value {
+    let steps = json!([
+        {"name": "files_reveal", "said": "reveal in the system file manager"},
+        {"name": "files_rename", "ask": ["name"], "said": "rename"},
+        {"name": "files_move", "pick": "to", "said": "move to a folder"},
+        {"name": "files_copy", "pick": "to", "said": "copy to a folder"},
+        {"name": "files_trash", "said": "trash"}
+    ]);
+    let mut file = vec![
+        json!({"name": "files_app", "said": "open in app"}),
+        json!({"name": "files_preview", "said": "view"}),
+    ];
+    file.extend(steps.as_array().unwrap().iter().cloned());
+    let mut dir = vec![json!({"name": "files_app", "said": "open in app"})];
+    dir.extend(steps.as_array().unwrap().iter().cloned());
+    json!({"file": {"tool": {"name": "files_open", "said": "open"}, "more": file},
+           "dir": {"tool": {"name": "files_browse", "said": "open in the system file manager"}, "more": dir}})
+}
+
+/// A folder's rows as files writes them: `..` but at your home, its folders and files, its own row.
+fn folder(here: &str, up: Option<&str>, dirs: &[&str], files: &[&str]) -> Value {
+    let mut rows = vec![];
+    if let Some(u) = up {
+        rows.push(json!({"id": "files:up", "sign": "opens", "text": "..", "columns": [], "children": uri(u)}));
+    }
+    for d in dirs {
+        let p = format!("{here}/{d}");
+        rows.push(
+            json!({"id": format!("files:dir:{d}"), "sign": "opens", "text": d, "columns": ["1 item"], "children": uri(&p), "kind": "dir", "args": {"path": p}}),
+        );
+    }
+    for f in files {
+        let p = format!("{here}/{f}");
+        rows.push(json!({"id": format!("files:file:{f}"), "sign": "blank", "text": f, "columns": ["12 B", "today"], "kind": "file", "args": {"path": p}}));
+    }
+    rows.push(json!({"id": "files:here", "sign": "opens", "text": "this folder", "columns": [], "more": [
+        {"name": "files_new_folder", "arguments": {"path": here}, "ask": ["name"], "said": "new folder"},
+        {"name": "files_new_text", "arguments": {"path": here}, "ask": ["name"], "said": "new file"},
+        {"name": "files_browse", "arguments": {"path": here}, "said": "open in the system file manager"}]}));
+    let title = here.replacen(HOME, "~", 1);
+    json!({"title": title, "here": here, "kinds": kinds(), "rows": rows, "short": []})
+}
+
+fn rows_of(u: &str) -> Option<Value> {
+    if u == uri(FLOOR) {
+        Some(folder(FLOOR, Some(HOME), &["work"], &["2026-12-15 0912.md", "shop.md"]))
+    } else if u == uri(WORK) {
+        Some(folder(WORK, Some(FLOOR), &[], &["plan.md"]))
+    } else if u == uri(HOME) {
+        Some(folder(HOME, None, &["notes"], &["todo.txt"]))
+    } else {
+        None
+    }
+}
+
+type Calls = Arc<Mutex<Vec<Value>>>;
+
+fn answer(v: &Value, uri: &str, rows: &Value) -> Value {
+    result(
+        &v["id"],
+        json!({"contents": [{"uri": uri, "mimeType": "application/json", "text": rows.to_string()}]}),
+    )
+}
+
+fn files_stub() -> Script {
+    let root = json!({"title": "files", "rows": [{"id": "files:root:a", "sign": "opens", "text": "~", "columns": [], "children": uri(HOME)}], "short": []});
+    Box::new(move |v, send| {
+        let u = v.pointer("/params/uri").and_then(Value::as_str).unwrap_or("").to_string();
+        if v.get("method").and_then(Value::as_str) == Some("resources/read") {
+            if let Some(rows) = rows_of(&u) {
+                return send(answer(v, &u, &rows));
+            }
+        }
+        if let Some(r) = ordinary("files", v, &tools(), &root) {
+            send(r)
+        }
+    })
+}
+
+fn notes_stub(calls: Calls) -> Script {
+    let short = json!({"title": "notes", "rows": [
+        {"id": "notes:new", "sign": "opens", "text": "new note", "tool": {"name": "notes_new", "arguments": {}}, "columns": []},
+        {"id": "notes:open shop.md", "sign": "blank", "text": "shop.md", "tool": {"name": "notes_open", "arguments": {"name": "shop.md"}}, "columns": ["today"]}
+    ], "short": []});
+    Box::new(move |v, send| {
+        let u = v.pointer("/params/uri").and_then(Value::as_str).unwrap_or("").to_string();
+        if v.get("method").and_then(Value::as_str) == Some("resources/read") && u == spark_dialog::notes::FOLDER {
+            calls.lock().unwrap().push(json!({"read": u}));
+            return send(answer(v, &u, &json!({"title": "notes", "here": FLOOR, "rows": [], "short": []})));
+        }
+        if let Some(r) = ordinary("notes", v, &tools(), &short) {
+            return send(r);
+        }
+        if v.get("method").and_then(Value::as_str) == Some("tools/call") {
+            calls.lock().unwrap().push(v["params"].clone());
+            send(result(
+                &v["id"],
+                json!({"content": [{"type": "text", "text": "done"}], "structuredContent": {"receipt": "opened 2026-12-15 0913.md"}, "isError": false}),
+            ));
+        }
+    })
+}
+
+/// Home with files (0) and notes (1) running.
+fn started() -> (App, std::sync::mpsc::Receiver<Incoming>, Calls) {
+    let (mut app, rx, tx) = app_with(&["files", "notes"]);
+    let calls: Calls = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(0, "files", files_stub(), tx.clone()));
+    app.servers.push(stub(1, "notes", notes_stub(calls.clone()), tx));
+    app.start();
+    assert!(
+        pump(&mut app, &rx, |a| a.providers.iter().all(|p| p.ready && !p.rows.rows.is_empty())),
+        "the stubs never got ready"
+    );
+    (app, rx, calls)
+}
+
+fn landed(app: &App, path: &str) -> bool {
+    app.folder
+        .as_ref()
+        .is_some_and(|(p, u, r)| *p == 0 && *u == uri(path) && r.here.as_deref() == Some(path))
+}
+
+/// The notes page opened from home, as its row opens it: files' view of the notes folder, its rows come.
+fn notes_page(app: &mut App, rx: &std::sync::mpsc::Receiver<Incoming>) {
+    let at = app
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Dest(d) if DESTS[*d].name == "notes"))
+        .expect("home has notes");
+    app.light(at);
+    app.enter();
+    assert!(pump(app, rx, |a| landed(a, FLOOR)), "the notes page is files' view of the notes folder");
+}
+
+/// The same folder in files' own view, its rows as they come from the provider.
+fn files_view(app: &mut App, path: &str) {
+    app.notes_floor = None;
+    app.view = View::Folder(0, uri(path));
+    app.folder = Some((0, uri(path), model::rows(&rows_of(&uri(path)).unwrap().to_string()).unwrap()));
+}
+
+fn texts(app: &App) -> Vec<String> {
+    let rows = &app.folder.as_ref().unwrap().2;
+    app.picks()
+        .iter()
+        .filter_map(|it| match it {
+            Item::Folder(i) => Some(rows.rows[*i].text.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn hint(app: &App) -> String {
+    app.hint().iter().map(|(t, _)| t.as_str()).collect()
+}
+
+fn light(app: &mut App, text: &str) {
+    let rows = app.folder.as_ref().unwrap().2.clone();
+    let at = app
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Folder(i) if rows.rows[*i].text == text))
+        .unwrap_or_else(|| panic!("no row {text}"));
+    app.light(at);
+}
+
+/// F9's list on the lit row, as its labels.
+fn actions(app: &mut App) -> Vec<String> {
+    app.hint_key(HintKey::Actions);
+    assert!(matches!(app.files.page, Page::Actions(_)), "F9 opened the actions");
+    let l = app
+        .items()
+        .iter()
+        .filter_map(|it| match it {
+            Item::Files(l) if l.action.is_some() => Some(l.label.clone()),
+            _ => None,
+        })
+        .collect();
+    app.escape();
+    l
+}
+
+const LEAVE: [&str; 3] = ["open in the system file manager", "reveal in the system file manager", "open in app"];
+
+#[test]
+fn the_notes_page_is_files_view_of_the_notes_folder_but_what_leaves_its_floor() {
+    let (mut app, rx, calls) = started();
+    notes_page(&mut app, &rx);
+    assert!(
+        calls.lock().unwrap().iter().any(|c| c["read"] == spark_dialog::notes::FOLDER),
+        "notes named the folder"
+    );
+    assert_eq!(app.title(), "notes");
+    let notes_rows = texts(&app);
+    let notes_bar = hint(&app);
+    let mut on = vec![];
+    for row in ["work", "shop.md", "this folder"] {
+        light(&mut app, row);
+        on.push(actions(&mut app));
+    }
+    files_view(&mut app, FLOOR);
+    assert_eq!(app.title(), "files");
+    let files_rows = texts(&app);
+    assert_eq!(files_rows[0], "..", "files has the folder above");
+    assert_eq!(notes_rows, files_rows[1..], "the same rows but `..` at the floor");
+    assert_eq!(notes_bar, hint(&app), "the same key row: F7 is a new note on it");
+    for (k, row) in ["work", "shop.md", "this folder"].iter().enumerate() {
+        light(&mut app, row);
+        let files = actions(&mut app);
+        let want: Vec<String> = files
+            .iter()
+            .filter(|l| !(LEAVE.contains(&l.as_str()) && (*row != "shop.md" || l.as_str() != "open in app")))
+            .cloned()
+            .collect();
+        assert_eq!(on[k], want, "{row}: files' F9 list without the rows that leave the floor");
+        assert!(files.len() > on[k].len() || *row == "shop.md", "{row}: files offers them");
+    }
+}
+
+#[test]
+fn f7_makes_a_note_in_the_folder_on_screen_with_no_question() {
+    let (mut app, rx, calls) = started();
+    notes_page(&mut app, &rx);
+    light(&mut app, "work");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| landed(a, WORK)), "work opened");
+    app.hint_key(HintKey::New);
+    assert!(
+        pump(&mut app, &rx, |_| calls.lock().unwrap().iter().any(|c| c["name"] == "notes_new")),
+        "F7 ran notes_new"
+    );
+    let c = calls.lock().unwrap().clone();
+    let call = c.iter().find(|c| c["name"] == "notes_new").unwrap();
+    assert_eq!(call["arguments"]["folder"], WORK, "in the folder on screen: {call}");
+    assert!(app.files.page == Page::List, "no question, no form");
+}
+
+#[test]
+fn a_pick_of_a_folder_stops_at_the_floor() {
+    let (mut app, rx, _calls) = started();
+    notes_page(&mut app, &rx);
+    light(&mut app, "shop.md");
+    app.hint_key(HintKey::Move);
+    assert!(app.picking.is_some(), "F6 in one pane picks the folder to move it to");
+    assert!(!texts(&app).iter().any(|t| t == ".."), "the pick lists no folder above the notes folder");
+    app.left();
+    assert!(!landed(&app, HOME), "Left never takes the pick above the floor");
+}
+
+#[test]
+fn left_the_location_line_and_the_second_pane_stop_at_the_floor() {
+    let (mut app, rx, _calls) = started();
+    notes_page(&mut app, &rx);
+    // the second pane opens on the notes folder: no `..` in it either
+    app.size = (120, 40);
+    app.hint_key(HintKey::Pane);
+    let other = app.files.other.as_ref().and_then(|o| o.rows.as_ref()).expect("a second pane");
+    assert!(!other.rows.iter().any(|r| r.text == ".."), "the second pane stops at the floor");
+    app.hint_key(HintKey::Pane);
+    app.size = (60, 40);
+    light(&mut app, "work");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| landed(a, WORK)), "work opened");
+    assert!(
+        texts(&app).first().is_some_and(|t| t == ".."),
+        "under the floor `..` stays: it goes to the notes folder"
+    );
+    // the location line names the folders from the notes folder down
+    let s = frame(&mut app, 900.0, 700.0);
+    let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+    assert!(said.iter().any(|w| w == "work"), "work on the location line: {said:?}");
+    assert!(!said.iter().any(|w| w == "me" || w == "data"), "nothing above the notes folder: {said:?}");
+    // Left goes back to the notes folder, then out of the page, never to your home's folder
+    app.left();
+    assert!(pump(&mut app, &rx, |a| landed(a, FLOOR)), "Left: the notes folder");
+    app.left();
+    assert!(!landed(&app, HOME), "Left never opens the folder above the floor");
+    assert!(app.notes_floor.is_none(), "out of the page: the floor goes with it");
+}
+
+#[test]
+fn files_view_of_the_notes_folder_keeps_its_folder_above() {
+    let (mut app, rx, _calls) = started();
+    notes_page(&mut app, &rx);
+    app.back_key();
+    assert!(app.notes_floor.is_none(), "home: the floor is gone");
+    let f = app
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Dest(d) if DESTS[*d].name == "files"))
+        .unwrap();
+    app.light(f);
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| landed(a, HOME)), "files opened at your home");
+    light(&mut app, "notes");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| landed(a, FLOOR)), "the notes folder in files");
+    assert_eq!(texts(&app).first().map(String::as_str), Some(".."), "files keeps the folder above");
+    assert_eq!(app.title(), "files");
+}
+
+#[test]
+fn opened_on_notes_the_page_is_files_view_of_the_notes_folder() {
+    // spark-shell desktop home notes starts the dialog on the notes section (--home notes)
+    let (mut app, rx, tx) = app_with(&["files", "notes"]);
+    let calls: Calls = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(0, "files", files_stub(), tx.clone()));
+    app.servers.push(stub(1, "notes", notes_stub(calls), tx));
+    app.view = View::Section(1);
+    app.start();
+    assert!(pump(&mut app, &rx, |a| landed(a, FLOOR)), "the notes page, not the notes section's rows");
+    assert_eq!(app.notes_floor.as_deref(), Some(FLOOR));
+    assert!(!texts(&app).iter().any(|t| t == ".."), "with its floor");
+}

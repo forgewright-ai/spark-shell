@@ -5,7 +5,7 @@
 STORAGE_SEEN=$STATE_DIR/storage.seen   # a new drive is said once
 STORAGE_RULE=etc/polkit-1/rules.d/50-spark-shell-storage.rules
 storage_native() { read_once storage.native storage_native_now; }   # -> lib/storage.py's list, read once a rows read
-storage_native_now() { command -v lsblk >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0; python3 "$REPO/lib/storage.py" list; }
+storage_native_now() { command -v lsblk >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0; python3 -I "$REPO/lib/storage.py" list; }
 storage_list() { read_once storage.list storage_list_now; }   # -> "drive NAME DEV SIZE" and "fs NAME DEV SIZE MOUNT DRIVE FSTYPE ID DRIVE LOCK" lines, by US; LOCK locked or unlocked for an encrypted volume
 storage_list_now() {
     storage_native > "$TMP/storage.native" || return 1
@@ -47,8 +47,8 @@ storage_act() {   # storage_act mount|unmount|open|eject|unlock|lock ID -> verif
     case $1:$2 in connect:*|disconnect:*|forget:*|login:*|restore:*|open:smb://*|open:nfs://*) netdrive_act "$@"; return ;; esac
     udisks_here || { echo "$(tl 'udisksctl is not installed (spark-shell on desktop)')"; return 1; }
     _sr=0
-    if [ "$1" = unlock ]; then printf '%s\n' "${PANEL_PASS:-}" | python3 "$REPO/lib/storage.py" unlock "$2" > "$TMP/storage.result" || _sr=$?   # the passphrase on stdin: never an argument, never a file
-    else python3 "$REPO/lib/storage.py" "$1" "$2" > "$TMP/storage.result" || _sr=$?; fi
+    if [ "$1" = unlock ]; then printf '%s\n' "${PANEL_PASS:-}" | python3 -I "$REPO/lib/storage.py" unlock "$2" > "$TMP/storage.result" || _sr=$?   # the passphrase on stdin: never an argument, never a file
+    else python3 -I "$REPO/lib/storage.py" "$1" "$2" > "$TMP/storage.result" || _sr=$?; fi
     jq -r '.status // "unconfirmed"' "$TMP/storage.result" > "$TMP/action.status"
     if [ "$_sr" != 0 ]; then jq -r '.receipt // "the storage operation could not be confirmed"' "$TMP/storage.result"; return 1; fi
     if [ "$1" = open ]; then

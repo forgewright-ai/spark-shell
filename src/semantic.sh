@@ -69,7 +69,8 @@ semantic_install() {   # the semantic row of on desktop: the model in place as p
     if semantic_model_ok; then ok semantic "$SEMANTIC_MODEL, the sha256 spark-shell pins"; return 0; fi
     [ "$SEMANTIC_URL" != none ] || { skip semantic "no model to fetch (SPARK_SHELL_SEMANTIC_URL=none)"; return 0; }
     command -v curl >/dev/null 2>&1 || { row todo semantic "curl is not installed: the model cannot be fetched (spark-shell on installs it)"; return 0; }
-    need semantic "fetch EmbeddingGemma 2 (310 MB) for the dialog's search by meaning and check its sha256" || return 0
+    need semantic "fetch EmbeddingGemma 2 ($(size_mb "$SEMANTIC_SIZE")) for the dialog's search by meaning and check its sha256" || return 0
+    fetching semantic "EmbeddingGemma 2 from Hugging Face" "$SEMANTIC_SIZE"
     mkdir -p "$(dirname "$SEMANTIC_MODEL")"
     curl -fsSL --proto '=https,file' --proto-redir '=https' -o "$SEMANTIC_MODEL.new" --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$SEMANTIC_URL" 2>/dev/null || { rm -f "$SEMANTIC_MODEL.new"; row todo semantic "could not fetch EmbeddingGemma 2 -- spark-shell on again"; return 0; }
     [ "$(sha256_of "$SEMANTIC_MODEL.new")" = "$SEMANTIC_SHA256" ] || { rm -f "$SEMANTIC_MODEL.new"; row todo semantic "the EmbeddingGemma 2 fetched is not the one spark-shell pins: not installed"; return 0; }
@@ -124,6 +125,7 @@ mcp_apply() {   # the mcp row of `on desktop`: each provider on spark's MCP list
 mcp_off() {   # off: our lines off spark's MCP list; a server of yours stays
     _sp=$(mcp_spark) || return 0
     _mo="$(mcp_mine)$(mcp_old)"; [ -n "$_mo" ] || return 0
+    if [ "$MODE" = dry ]; then row would mcp "take$_mo off spark's MCP list"; return 0; fi
     for s in $_mo; do "$_sp" mcp rm "$s" </dev/null >/dev/null 2>&1 || :; done
     row ok mcp "$(printf '%s' "$_mo" | wc -w | tr -d ' ') providers off spark's MCP list"
 }

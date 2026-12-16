@@ -10,12 +10,12 @@
     source                XBPS                              
                                                             
     open                                                    
-    technical details                                    ›  
+    technical details                                    ▸  
                                                             
   preferences                                               
     hide this app                                    ○ off  
-    category                                         web ›  
-    launch                           application default ›  
+    category                                         web ▸  
+    launch                           application default ▸  
                                                             
                                                             
                                                             

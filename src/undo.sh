@@ -96,6 +96,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
             || pair_row "$(printf 'disconnect %s' "$_arg")" "$(tl 'bt %s off' "$_arg")" ;;   # connected already: no inverse
         bt:disconnect) pair_row "$(printf 'connect %s' "$_arg")" "$(tl 'bt %s' "$_arg")" ;;
         bt:power) if [ "${_arg%% *}" = off ]; then pair_row "$(printf 'power on adapter=%s' "${_arg##* adapter=}")" "$(tl 'Bluetooth adapter on')"; else pair_row "$(printf 'power off adapter=%s' "${_arg##* adapter=}")" "$(tl 'Bluetooth adapter off')"; fi ;;
+        power:battery-warning|power:battery-shutdown) _bk=${_a#battery-}; _bn=$(bat_state "$_bk"); [ "$_bn" = "$_arg" ] || pair_row "$(printf '%s %s' "$_a" "$_bn")" "$(bat_said "$_bk" "$_bn")" ;;   # already as asked: no inverse
         notifications:do-not-disturb) _nd=off; ! notify_dnd || _nd=on; [ "$_nd" = "$_arg" ] || pair_row "$(printf 'do-not-disturb %s' "$_nd")" "$(tl 'do not disturb %s' "$_nd")" ;;   # already as asked: no inverse
         storage:connect|storage:disconnect|storage:forget|storage:login|storage:restore)   # the share put back whole: saved or not, at login or not, connected or not
             netdrive_parse "${_arg%% *}" > "$TMP/netdrive.inv" || return 0   # the gate's address: one word, its user inside
@@ -346,6 +347,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         window:capture) case ${3%% *} in screen|area|window) ;; *) echo "$(tl 'capture takes screen, area or window')"; return 1 ;; esac
             case $3 in *' name='*) _n=$(win_named "${3##* name=}") || { echo "$(tl 'that window is no longer open')"; return 1; }; echo "${3%% *} name=$_n" ;; *) echo "${3%% *}" ;; esac; return 0 ;;
         layout:restore) _n=$(layout_name_of "${3:-}"); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'layout: restore takes the name')"; return 1 ;;
+        window:end|window:force) _n=$(win_named "${3:-}") || { echo "$(tl 'that window is no longer open')"; return 1; }; win_end_gate "$2" "$_n"; return ;;
         window:close|window:focus|apps:close|apps:focus) if _n=$(win_named "${3:-}"); then echo "$_n"; return 0; fi; echo "$(tl 'window: no unique window named %s is open; select it in Workspace' "${3:-?}")"; return 1 ;;
         out:level|mic:level) case $3 in [0-9]|[1-9][0-9]|100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: level takes 0 to 100' "$1")"; return 1 ;; esac ;;
         out:adjust|mic:adjust) case $3 in [0-9]|[1-9][0-9]|100|-[0-9]|-[1-9][0-9]|-100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: adjust takes a whole number of percentage points, -100 to 100' "$1")"; return 1 ;; esac ;;
@@ -383,10 +385,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             _choice=$(snd_choice "$1" "${3:-}") && { printf '%s' "$_choice" | jq -r .ref; return 0; }
             echo "$(tl '%s: select one unique audio device from the list' "$1")"; return 1 ;;
         notes:new) echo ''; return 0 ;;
-        notes:open) _n=$(note_file "${3:-}") && { echo "${_n##*/}"; return 0; }; echo "$(tl 'notes: no unique note named %s; select its file in Notes' "${3:-?}")"; return 1 ;;
-        notes:append|notes:rename)
-            _n=$(note_file "${3:-}") && [ "${_n##*/}" = "$3" ] && { printf '%s\n' "$3"; return 0; }
-            echo "$(tl 'select an existing note by its exact filename')"; return 1 ;;
+        notes:open|notes:append) notes_note "${3:-}" >/dev/null && { printf '%s\n' "$3"; return 0; }; echo "notes: $(tl 'no note is called %s in ~/notes' "${3:-?}")"; return 1 ;;
         reminders:done|reminders:snooze|reminders:delete) _n=$(rem_find "${3:-}" | cut -f2); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'reminders: no unique reminder named %s; select it in Calendar' "${3:-?}")"; return 1 ;;
         reminders:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl "reminders: restore takes the reminder's name")"; return 1 ;;
         notes:add|notes:find|reminders:add) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl '%s: %s takes the words' "$1" "$2")"; return 1 ;;
@@ -409,6 +408,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         bar:tray) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'bar: tray takes on or off')"; return 1 ;; esac ;;
         bar:workspaces) case ${3:-} in [1-9]|10) echo "$3"; return 0 ;; *) echo "$(tl 'bar: workspaces takes a count from 1 to 10')"; return 1 ;; esac ;;
         bar:module|bar:move|bar:restore) printf '%s\n' "${3:-}"; return 0 ;;   # the step's own function says what it does not take
+        power:battery-warning|power:battery-shutdown) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'it takes on or off')"; return 1 ;; esac ;;
         notifications:do-not-disturb) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'notifications: do-not-disturb takes on or off')"; return 1 ;; esac ;;
         storage:open) case ${3:-} in smb://*|nfs://*) netdrive_gate "${3:-}" known; return ;; esac
             storage_list > "$TMP/storage.l"; [ -n "$(storage_find fs "${3:-}")" ] && { echo "$3"; return 0; }; echo "$(tl 'storage: no drive named %s is plugged in' "${3:-?}")"; return 1 ;;   # an unmounted drive mounts first

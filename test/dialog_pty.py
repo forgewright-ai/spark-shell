@@ -417,13 +417,28 @@ def apps_meaning(binary, base_env, home):
 class Screen:
     """The cells a 60 by 40 terminal would hold from the bytes a program wrote: the cursor moves applied, the
     colors dropped. A capture of the bytes alone misses a cell the terminal's diff left as it was ("rename"
-    drawn over "hello.txt" keeps its e unsent), and this does not."""
+    drawn over "hello.txt" keeps its e unsent), and this does not.
+
+    `cells` holds whole frames only, as a terminal that knows synchronized output shows them: the dialog starts a
+    frame with ESC[?2026h and ends it with ESC[?2026l, and a read can end in the middle of one. Applied as they
+    came, half a frame stood on the screen for a moment: with the list drawn again after each typed letter, a row
+    stood at its old place and its new one at once, a step that waits for the row's words twice took that for the
+    drawn screen and clicked the old place (help's task, on the Mac under load, 2026-12-12). What is written goes
+    to `work`; `cells` takes it at a frame's end, and at a read's end when no frame is open."""
     def __init__(self, rows=40, cols=60):
         self.rows, self.cols = rows, cols
         self.cells = [[" "] * cols for _ in range(rows)]
+        self.work = [[" "] * cols for _ in range(rows)]
         self.r = self.c = 0
         self.rest = b""
+        self.framed = False
+    def shown(self):
+        self.cells = [row[:] for row in self.work]
     def feed(self, data):
+        self.apply(data)
+        if not self.framed:
+            self.shown()
+    def apply(self, data):
         data = self.rest + data
         try:
             s = data.decode("utf-8")
@@ -453,10 +468,14 @@ class Screen:
                 elif final == "D": self.c = max(0, self.c - n)
                 elif final == "G": self.c = min(self.cols - 1, max(0, n - 1))
                 elif final == "d": self.r = min(self.rows - 1, max(0, n - 1))
-                elif final == "J" and nums and nums[0] == 2: self.cells = [[" "] * self.cols for _ in range(self.rows)]
+                elif final == "J" and nums and nums[0] == 2: self.work = [[" "] * self.cols for _ in range(self.rows)]
                 elif final == "K":
-                    row = self.cells[self.r]
+                    row = self.work[self.r]
                     for k in range(self.c, self.cols): row[k] = " "
+                elif final in "hl" and s[i + 2:j].startswith("?") and 2026 in nums:
+                    self.framed = final == "h"
+                    if not self.framed:
+                        self.shown()
                 i = j + 1
                 continue
             if ch == "\x1b" and i + 1 < len(s) and s[i + 1] == "]":
@@ -479,7 +498,7 @@ class Screen:
             elif ch == "\x08": self.c = max(0, self.c - 1)
             elif ch >= " ":
                 if self.c < self.cols:
-                    self.cells[self.r][self.c] = ch
+                    self.work[self.r][self.c] = ch
                 self.c += 1
             i += 1
     def text(self):

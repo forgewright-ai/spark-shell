@@ -254,7 +254,7 @@ arrange_set() {   # arrange_set pin|unpin|hide|show|gauge|ungauge [MODULE...] --
     _asv=$1; shift; _asy=$(sparkbar_no_pins "$_asv")   # sway's bar shows every module: nothing to pin or to hide there
     _asw=on; [ "$_asv" != ungauge ] || { _asv=gauge; _asw=off; }
     if [ "$#" = 0 ]; then
-        [ "$_asv" = pin ] || refuse_in bar "$_asv takes a module's name: ${BAR_MODULES#workspaces }"
+        [ "$_asv" = pin ] || refuse_in bar "$(tl "%s takes a module's name: %s" "$_asv" "${BAR_MODULES#workspaces }")"
         arrange_listing
         [ -z "$_asy" ] || echo "$_asy"
         return 0
@@ -263,11 +263,11 @@ arrange_set() {   # arrange_set pin|unpin|hide|show|gauge|ungauge [MODULE...] --
     arrange_read
     for _asm in "$@"; do
         case $_asv in
-            pin|unpin|gauge) case " $BAR_LEVELS " in *" $_asm "*) ;; *) refuse_in bar "$_asm has no level to pin: a pin is for $BAR_LEVELS" ;; esac ;;
-            *) [ "$_asm" != workspaces ] || refuse_in bar "the workspaces stay on the bar (spark-shell bar off --desktop hides the bar)" ;;
+            pin|unpin|gauge) case " $BAR_LEVELS " in *" $_asm "*) ;; *) refuse_in bar "$(tl '%s has no level to pin: a pin is for %s' "$_asm" "$BAR_LEVELS")" ;; esac ;;
+            *) [ "$_asm" != workspaces ] || refuse_in bar "$(tl 'the workspaces stay on the bar (spark-shell bar off --desktop hides the bar)')" ;;
         esac
-        case $_asv in pin|gauge) case " $_hidden " in *" $_asm "*) refuse_in bar "$_asm is hidden (spark-shell bar show $_asm)" ;; esac ;; esac
-        [ "$_asv:$_asw" != gauge:off ] || case " $_pinned " in *" $_asm "*) ;; *) refuse_in bar "$_asm is not pinned: it has no gauge to take off" ;; esac
+        case $_asv in pin|gauge) case " $_hidden " in *" $_asm "*) refuse_in bar "$(tl '%s is hidden (spark-shell bar show %s)' "$_asm" "$_asm")" ;; esac ;; esac
+        [ "$_asv:$_asw" != gauge:off ] || case " $_pinned " in *" $_asm "*) ;; *) refuse_in bar "$(tl '%s is not pinned: it has no gauge to take off' "$_asm")" ;; esac
     done
     _asp=''; _ash=''; _asg=''; _asc=''; _asd=''   # the three lists as they become; what changed; a sound device named
     for _asm in ${BAR_MODULES#workspaces }; do
@@ -290,19 +290,21 @@ arrange_set() {   # arrange_set pin|unpin|hide|show|gauge|ungauge [MODULE...] --
         [ -z "$_ag1" ] || _asg="${_asg:+$_asg }$_asm"
     done
     [ -n "$_asc" ] || case $_asv:$_asw in
-        pin:*) refuse_in bar "$* pinned already" ;; unpin:*) refuse_in bar "$* not pinned" ;;
-        hide:*) refuse_in bar "$* hidden already" ;; show:*) refuse_in bar "$* not hidden" ;;
-        gauge:on) refuse_in bar "$* has its gauge already" ;; gauge:off) refuse_in bar "$* has no gauge already" ;;
+        pin:*) refuse_in bar "$(tl '%s pinned already' "$*")" ;; unpin:*) refuse_in bar "$(tl '%s not pinned' "$*")" ;;
+        hide:*) refuse_in bar "$(tl '%s hidden already' "$*")" ;; show:*) refuse_in bar "$(tl '%s not hidden' "$*")" ;;
+        gauge:on) refuse_in bar "$(tl '%s has its gauge already' "$*")" ;; gauge:off) refuse_in bar "$(tl '%s has no gauge already' "$*")" ;;
     esac
     _pinned=$_asp; _hidden=$_ash; _gauged=$_asg
     arrange_write
     arrange_on_bar
     case $_asv in
-        pin|unpin) echo "${_asv}ned $* $PANEL_SEP $(arrange_levels_said)" ;;
-        gauge) echo "gauge $_asw $* $PANEL_SEP $(arrange_levels_said)" ;;
-        hide) _asn=''; [ -z "$_asd" ] || _asn="the shortcut is off the bar, not the device $PANEL_SEP "
-            echo "hidden $* $PANEL_SEP ${_asn}the bar shows $(arrange_list "$_onbar")" ;;
-        show) echo "shown $* $PANEL_SEP the bar shows $(arrange_list "$_onbar")" ;;
+        pin) echo "$(tl 'pinned %s' "$*") $PANEL_SEP $(arrange_levels_said)" ;;
+        unpin) echo "$(tl 'unpinned %s' "$*") $PANEL_SEP $(arrange_levels_said)" ;;
+        gauge) if [ "$_asw" = on ]; then _asg1=$(tl 'gauge on %s' "$*"); else _asg1=$(tl 'gauge off %s' "$*"); fi
+            echo "$_asg1 $PANEL_SEP $(arrange_levels_said)" ;;
+        hide) _asn=''; [ -z "$_asd" ] || _asn="$(tl 'the shortcut is off the bar, not the device') $PANEL_SEP "
+            echo "$(tl 'hidden %s' "$*") $PANEL_SEP ${_asn}$(tl 'the bar shows %s' "$(arrange_list "$_onbar")")" ;;
+        show) echo "$(tl 'shown %s' "$*") $PANEL_SEP $(tl 'the bar shows %s' "$(arrange_list "$_onbar")")" ;;
     esac
 }
 
@@ -344,26 +346,26 @@ arrange_move() {   # arrange_move NAME first|last|left|right | NAME before|after
     arrange_read
     if [ "${1:-}" = default ] && [ "$#" = 1 ]; then
         _order="$BAR_STATUS $BAR_FRAME"; arrange_norm
-        [ "$_now" != "$_kept" ] || refuse_in bar "the bar's order is the shipped one already"
+        [ "$_now" != "$_kept" ] || refuse_in bar "$(tl "the bar's order is the shipped one already")"
         arrange_write
         echo "$(tl "the bar's order is the shipped one again")"; return 0
     fi
     _amn=${1:-}; _amw=${2:-}; _amo=${3:-}
-    _amsay="spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (${BAR_STATUS}) or a group ($BAR_GROUPS)"
+    _amsay=$(tl 'spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (%s) or a group (%s)' "$BAR_STATUS" "$BAR_GROUPS")
     case $_amw in first|last|left|right) [ "$#" = 2 ] || refuse_in bar "$_amsay" ;; before|after) [ "$#" = 3 ] || refuse_in bar "$_amsay" ;; *) refuse_in bar "$_amsay" ;; esac
     _amg=''   # the group that moves, where NAME is one or a step takes a module past its group's end
     if arrange_is_group "$_amn"; then _amg=$_amn
     else
-        arrange_group "$_amn" || refuse_in bar "$_amn is no module and no group of the bar: $BAR_STATUS, $BAR_GROUPS"
-        [ "$_ag" != time ] || refuse_in bar "$_amn stays at the bar's end"
+        arrange_group "$_amn" || refuse_in bar "$(tl '%s is no module and no group of the bar: %s' "$_amn" "$BAR_STATUS, $BAR_GROUPS")"
+        [ "$_ag" != time ] || refuse_in bar "$(tl "%s stays at the bar's end" "$_amn")"
         _amgr=$_ag; arrange_of "$_amgr"; _amof=$_of
         case $_amw in
             left|right) arrange_here $_amof; case " $_here " in *" $_amn "*) ;; *) _here=$_amof ;; esac
                 arrange_beside "$_here" "$_amn" "$_amw"
                 if [ -n "$_beside" ]; then _amo=$_beside; _amw=before; [ "$2" = left ] || _amw=after; else _amg=$_amgr; fi ;;
             before|after)
-                [ "$_amo" != "$_amn" ] || refuse_in bar "$_amn cannot stand $_amw itself"
-                arrange_group "$_amo" && [ "$_ag" = "$_amgr" ] || refuse_in bar "$_amn moves inside its group, $_amgr ($_amof); the group moves as one: spark-shell bar move $_amgr $_amw GROUP" ;;
+                [ "$_amo" != "$_amn" ] || refuse_in bar "$(tl '%s cannot stand %s itself' "$_amn" "$_amw")"
+                arrange_group "$_amo" && [ "$_ag" = "$_amgr" ] || refuse_in bar "$(tl '%s moves inside its group, %s (%s); the group moves as one: spark-shell bar move %s %s GROUP' "$_amn" "$_amgr" "$_amof" "$_amgr" "$_amw")" ;;
         esac
     fi
     arrange_groups
@@ -372,20 +374,20 @@ arrange_move() {   # arrange_move NAME first|last|left|right | NAME before|after
             left|right) _amhg=''   # the groups with a module this machine has: a step passes one of those
                 for _amx in $_groups; do arrange_of "$_amx"; arrange_here $_of; [ -z "$_here" ] && [ "$_amx" != "$_amg" ] || _amhg="${_amhg:+$_amhg }$_amx"; done
                 arrange_beside "$_amhg" "$_amg" "$_amw"
-                [ -n "$_beside" ] || refuse_in bar "$(arrange_group_words "$_amg") is at the status's end already"
+                [ -n "$_beside" ] || refuse_in bar "$(tl "%s is at the status's end already" "$(arrange_group_words "$_amg")")"
                 _amo=$_beside; if [ "$_amw" = left ]; then _amw=before; else _amw=after; fi ;;
             before|after)
-                arrange_is_group "$_amo" || { arrange_group "$_amo" && [ "$_ag" != time ] && _amo=$_ag; } || refuse_in bar "$_amo is no module and no group of the bar: $BAR_STATUS, $BAR_GROUPS"
-                [ "$_amo" != "$_amg" ] || refuse_in bar "$_amg cannot stand $_amw itself" ;;
+                arrange_is_group "$_amo" || { arrange_group "$_amo" && [ "$_ag" != time ] && _amo=$_ag; } || refuse_in bar "$(tl '%s is no module and no group of the bar: %s' "$_amo" "$BAR_STATUS, $BAR_GROUPS")"
+                [ "$_amo" != "$_amg" ] || refuse_in bar "$(tl '%s cannot stand %s itself' "$_amg" "$_amw")" ;;
         esac
         arrange_put "$_groups" "$_amg" "$_amw" "$_amo"
-        [ "$_put" != "$_groups" ] || refuse_in bar "$(arrange_group_words "$_amg") stands there already"
+        [ "$_put" != "$_groups" ] || refuse_in bar "$(tl '%s stands there already' "$(arrange_group_words "$_amg")")"
         _amgs=$_put; _amnew=''
         for _amx in $_amgs; do arrange_of "$_amx"; _amnew="${_amnew:+$_amnew }$_of"; done
         _order="$_amnew $BAR_FRAME"; _amn=$_amg
     else
         arrange_put "$_amof" "$_amn" "$_amw" "$_amo"
-        [ "$_put" != "$_amof" ] || refuse_in bar "$_amn stands there already"
+        [ "$_put" != "$_amof" ] || refuse_in bar "$(tl '%s stands there already' "$_amn")"
         _amin=$_put; _amnew=''
         for _amx in $_groups; do if [ "$_amx" = "$_amgr" ]; then _amnew="${_amnew:+$_amnew }$_amin"; else arrange_of "$_amx"; _amnew="${_amnew:+$_amnew }$_of"; fi; done
         _order="$_amnew $BAR_FRAME"

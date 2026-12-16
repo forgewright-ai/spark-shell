@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # The window keys: a place is a half or a quarter of the workspace's area, a two by two grid;
-# sets: LAYOUT_PLACE_ROUND LAYOUT_PLACE_SLACK LAYOUT_TAP_CS
+# sets: LAYOUT_CLOSE_CS LAYOUT_PLACE_ROUND LAYOUT_PLACE_SLACK LAYOUT_TAP_CS
 # reads: NL OS REPO STATE_DIR TMP WM_NAME
 # Super+Ctrl+arrow walks the table below, by the edge the pad stands at: toward the pad a half or
 # its quarters go to the pad, and the window's entry there takes the keyboard
@@ -213,7 +213,7 @@ layout_window_new() {   # layout_window_new -- after layout_window read the tree
             fi
         fi
     fi
-    wm_send "$_nc" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_nc"
+    wm_send "$_nc" >/dev/null 2>&1 || refuse "$(tl '%s refused: %s' "$WM_NAME" "$_nc")"
     winpad_look
     echo "$(tl 'the new window %s' "$_ns")"
 }
@@ -343,8 +343,23 @@ layout_window_resize() {   # layout_window_resize left|right -- move a two-tile 
     fi
     wm_on "con_id=$1" "resize $_resize width 10px" >/dev/null || refuse "$(tl '%s refused the resize' "$WM_NAME")"
 }
+# Super+q is sway's own kill, at once. sway marks the window first (a mark names one window), then runs `desktop window
+# closing`: a window that still wears the mark did not close yet. A second press on that same window within
+# LAYOUT_CLOSE_CS opens home at the windows, where its row offers to end the program. Nothing is ended by a key
+LAYOUT_CLOSE_CS=500   # hundredths of a second between the two presses
+layout_close_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-window.close"; }
+layout_closing() {   # after Super+q
+    _lcw=$(wm_tree | jq -r '[.. | objects | select((.marks? // []) | index("_spark_close")) | .id][0] // empty' 2>/dev/null) || _lcw=''
+    [ -n "$_lcw" ] || { rm -f "$(layout_close_file)"; return 0; }   # it closed
+    _lcn=$(layout_tap_now); _lci=''; _lct=0
+    read -r _lci _lct 2>/dev/null < "$(layout_close_file)" || :
+    case $_lct in ''|*[!0-9]*) _lct=0 ;; esac
+    if [ "$_lci" = "$_lcw" ] && [ $((_lcn - _lct)) -le "$LAYOUT_CLOSE_CS" ]; then rm -f "$(layout_close_file)"; home_open window
+    else printf '%s %s\n' "$_lcw" "$_lcn" > "$(layout_close_file)"; fi
+}
 layout_window() {   # layout_window float|left|right|up|down|max|min|toggle|restore|fit [ID] | move|focus|tap DIR | resize left|right | back | refit | new -- the focused window, or the window ID; every placed window in sight; the window just opened (the sway rule's); fit: a floating window larger than its screen (the pad's)
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own window keys')"
+    if [ "${1:-}" = closing ]; then wm_session || return 0; layout_closing; return 0; fi   # Super+q's second half: no word to a person, so none refused
     case ${1:-} in float|left|right|up|down|max|min|toggle|restore|refit|new|fit|move|focus|tap|resize|back) ;; *) refuse "$(tl 'window takes float, left, right, up, down, max, min, toggle, restore, move, focus, tap, resize, back or refit')" ;; esac
     wm_session || refuse "$(tl "moves the desktop's windows: run it inside it")"
     case $1 in refit|new|fit) ;; *) layout_key_lock ;; esac   # a key acts on what the press before it left
@@ -524,7 +539,7 @@ layout_window_do() {   # layout_window_do KIND -- the window _dwid names, else t
             fi ;;
     esac
     if [ -n "$_dc" ]; then   # no command: a move key on a window at the edge, a place key on a window at its place
-        wm_send "${_dpre}[con_id=$2] $_dc$_dpost" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_dc"
+        wm_send "${_dpre}[con_id=$2] $_dc$_dpost" >/dev/null 2>&1 || refuse "$(tl '%s refused: %s' "$WM_NAME" "$_dc")"
         winpad_look
     fi
     if [ -n "$_dpad" ]; then   # the pad shows it, its entry with the keyboard after a key; and the bar's count
@@ -567,7 +582,7 @@ EOF
     if [ "$_dtop" != "$_di" ]; then   # in a container: the group comes back as it left, floating, and every mark in it goes
         _dpre=$(jq -r --argjson t "$_dtop" --argjson i "$_di" '[.. | objects | select(.type == "workspace" and .name == "__i3_scratch") | .floating_nodes[]? | select(.id == $t)
             | .. | objects | select((.marks? | type) == "array" and .id != $i) | . as $c | .marks[] | select(startswith("_spark-shell.min.")) | "[con_id=\($c.id)] unmark \(.); "] | join("")' "$TMP/tree" 2>/dev/null)
-        wm_send "${_dfo}${_dpre}[con_id=$_di] $_dc" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_dc"
+        wm_send "${_dfo}${_dpre}[con_id=$_di] $_dc" >/dev/null 2>&1 || refuse "$(tl '%s refused: %s' "$WM_NAME" "$_dc")"
         winpad_look
         bar_redraw
         if [ -n "$_dpre" ]; then echo "$(tl 'the windows are back, floating')"; else echo "$(tl 'the window is back, floating')"; fi
@@ -600,7 +615,7 @@ EOF
             # shellcheck disable=SC2086   # four numbers, split on purpose
             _dc="$_dc, floating disable, floating enable, border ${BORDER:-normal 1}, resize set width $3 px height $4 px, move absolute position $1 $2$(layout_place_marks "$_dk" "$_di" $_da)"; _ds=$(layout_window_said "$_dk") ;;
     esac
-    wm_send "${_dfo}[con_id=$_di] $_dc" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_dc"
+    wm_send "${_dfo}[con_id=$_di] $_dc" >/dev/null 2>&1 || refuse "$(tl '%s refused: %s' "$WM_NAME" "$_dc")"
     winpad_look
     bar_redraw   # one window fewer on the pad
     echo "$(tl 'the window is back, %s' "$_ds")"

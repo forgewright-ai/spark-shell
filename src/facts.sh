@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- facts: what the desktop knows, for the model
 # sets: MACHINE_AT_NOW MACHINE_FACTS_EVERY MACHINE_NAME MACHINE_NOW_EVERY MACHINE_NOW_SOON MACHINE_NO_TOOL MACHINE_READS
-# reads: BAR_SYS LAYOUTS_DIR NOTES_DIR OS PANEL_APP PANEL_CACHE SAVER_NAMES SAVER_OWN TAB TMP WALL_SCENES WALL_SHIPPED WM_NAME
+# reads: BAR_SYS LAYOUTS_DIR OS PANEL_APP PANEL_CACHE SAVER_NAMES SAVER_OWN TAB TMP US WALL_SCENES WALL_SHIPPED WM_NAME
 # spark reads two files there. NAME.facts: what holds while the machine
 # stays as it is, every name as its tool takes it, written only when it
 # changed (spark keeps it in the cached part of its prompt). NAME.now:
@@ -54,7 +54,7 @@ machine_no_tool() {   # -> MACHINE_NO_TOOL as the help writes them, one line
 }
 machine_cmds() {   # -> spark-shell's commands as the help says them, a line a verb; the keys and idle left out
     usage | sed -n 's/^ *\(spark-shell [^ ].*\)$/\1/p' | sed 's/   *.*$//' \
-        | grep -E '^spark-shell (theme|font|layout|notes|reminders|desktop [a-z]+|bar|dialog)( |$)' | grep -vxE 'spark-shell desktop (portals|keys|idle .*|keyboard add .*|keyboard compose .*)|spark-shell theme (variant .*|screens|rename .*|duplicate .*|color .*|colors .*|pointer .*|clock .*|pair .*|portrait .*|panel .*|loop .*|reel .*|install FILE|export NAME spark-theme)' \
+        | grep -E '^spark-shell (theme|font|layout|notes|reminders|desktop [a-z]+|bar|dialog)( |$)' | grep -vxE 'spark-shell desktop (portals|keys|idle .*|keyboard add .*|keyboard compose .*)|spark-shell theme (variant .*|check .*|screens|rename .*|duplicate .*|color .*|colors .*|pointer .*|clock .*|pair .*|portrait .*|panel .*|loop .*|reel .*|install FILE|export NAME spark-theme)' \
         | awk '
             { n = split($0, w, " "); key = w[2]; s = 3; if (key == "desktop") { key = key " " w[3]; s = 4 }
               alt = ""; for (i = s; i <= n; i++) alt = alt (alt == "" ? "" : " ") w[i]
@@ -144,8 +144,8 @@ machine_facts() {   # -> the .facts lines
     # the names: the notes by file, never a word of one
     _mly=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | head -8 | machine_names)
     _mnt=''; _mnn=0
-    if [ -d "$NOTES_DIR" ]; then
-        ls -t -- "$NOTES_DIR"/*.md 2>/dev/null | while IFS= read -r _mnf; do [ ! -f "$_mnf" ] || [ -L "$_mnf" ] || printf '%s\n' "${_mnf##*/}"; done > "$TMP/machine.notes"
+    if _mnf=$(notes_floor); then   # each by its path under the notes folder
+        notes_newest | awk -F "$US" '{ print substr($0, length($1 $2 $3 $4 $5) + 6) }' | while IFS= read -r _mnp; do printf '%s\n' "${_mnp#"$_mnf"/}"; done > "$TMP/machine.notes"
         _mnn=$(grep -c . "$TMP/machine.notes" || :); _mnt=$(head -8 "$TMP/machine.notes" | LC_ALL=C sort | machine_names)   # the newest eight, by name: a note edited is no new fact
         [ "${_mnn:-0}" -le 8 ] || _mnt="$_mnt and $((_mnn - 8)) more"
     fi

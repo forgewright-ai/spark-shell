@@ -98,6 +98,9 @@ pub enum Target {
     Head(String),
     /// Home, on the location line.
     Home,
+    /// Home's mark at the line's start (the owner, 2026-12-13): home's first page from anywhere; there, the search
+    /// cleared and the list at its top.
+    Mark,
     /// The place above this one, on the location line.
     Back,
     /// A place further up it: how many levels.
@@ -363,6 +366,8 @@ const PATH_RULE: f64 = 96.0;
 const FOOT: f64 = 48.0;
 const FOOT_LINE: f64 = 26.0;
 const STATUS: f64 = 28.0;
+/// A tap target's height on the path line (#a5-touch-home): 9 mm at 96 dots an inch, on the sheets' measure.
+pub const TAP: f64 = 36.0;
 const STATUS_AIR: f64 = 12.0;
 /// A window narrower than this shows an app's details as a page, not beside the list.
 const SPLIT_MIN: f64 = 600.0;
@@ -990,7 +995,18 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
     let right = g.w - g.inset;
     // home's mark (phase 3): the menu's three bars, as the bar draws them, in the accent; spark's sign no more
     let s = m.px(DRAWN);
-    pen.drawn("menu", g.inset, (top + (m.ch - s) / 2.0).round(), s, t.accent);
+    let mark_y = (top + (m.ch - s) / 2.0).round();
+    pen.drawn("menu", g.inset, mark_y, s, t.accent);
+    // a target at least 36 px each way (a fingertip, as the way back's), centered on the mark and short of the text
+    let (mw, mh) = (m.px(36.0).max(s), m.px(36.0).max(m.ch));
+    let mx = (g.inset + s / 2.0 - mw / 2.0).min(m.px(TEXT) - mw).max(0.0);
+    let mark = Hit {
+        x: mx,
+        y: mark_y + s / 2.0 - mh / 2.0,
+        w: mw.min(m.px(TEXT) - mx),
+        h: mh,
+        target: Target::Mark,
+    };
     // the controls, from the line's end backward: talk, remove, attach or the attached file's name
     let chips = app.chips();
     let mut x = right;
@@ -1107,6 +1123,7 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
             target: Target::Prompt,
         },
     );
+    pen.hits.push(mark);
 }
 
 /// Words drawn a symbol a cell, as the grid draws them: a text that is typed into keeps its cells.
@@ -1233,6 +1250,16 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         names.push((sub, None));
     }
     let mut x = g.inset;
+    // a tap's box on this line: 9 mm high, around the words, between the line above and the rule (#a5-touch-home)
+    let tap_top = (base - m.sup / 2.0 - m.px(TAP) / 2.0).round();
+    // the way back first, on any page below home: a tap is Esc, as a finger has no key for it
+    if app.can_go_back() && app.view != View::Home {
+        // at the text's own size, to read as a way back; its box a thumb's, as wide as it is high (purple's line 93)
+        let w = pen.text(x, base, "\u{2190}", Size::Main, t.accent, false);
+        let bw = m.px(TAP).max(w + m.px(16.0));
+        pen.hit(x + w / 2.0 - bw / 2.0, tap_top, bw, m.px(TAP), Target::Key(HintKey::Escape));
+        x += w + m.px(12.0);
+    }
     let last = names.len() - 1;
     for (k, (name, target)) in names.into_iter().enumerate() {
         // the last name is cut where the count starts; an earlier one is short. A file's name is cut in its
@@ -1253,7 +1280,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         };
         let w = pen.text(x, base, &name, Size::Small, color, false);
         if let Some(target) = target.filter(|_| live) {
-            pen.hit(x - m.px(4.0), base - m.sup - m.px(6.0), w + m.px(8.0), m.sh + m.px(10.0), target);
+            pen.hit(x - m.px(4.0), tap_top, w + m.px(8.0), m.px(TAP), target);
         }
         x += w;
         if k < last {
@@ -1272,11 +1299,19 @@ fn crumbs(app: &App) -> Option<Vec<(String, Option<Target>)>> {
     let page = app.files_page_open() && !app.files_details_beside();
     let (_, _, rows) = app.folder.as_ref().filter(|_| !page)?;
     let here = rows.here.as_deref()?;
-    let under = if rows.title == "~" { "" } else { rows.title.strip_prefix("~/")? };
-    let home = if under.is_empty() {
-        here
-    } else {
-        here.strip_suffix(under)?.strip_suffix('/')?
+    // the notes page names the folders from the notes folder down, its floor (crate::notes)
+    let floor = app.notes_floor.as_deref().and_then(|f| crate::notes::under(here, f).map(|rest| (f, rest)));
+    let (home, under) = match floor {
+        Some(found) => found,
+        None => {
+            let under = if rows.title == "~" { "" } else { rows.title.strip_prefix("~/")? };
+            let home = if under.is_empty() {
+                here
+            } else {
+                here.strip_suffix(under)?.strip_suffix('/')?
+            };
+            (home, under)
+        }
     };
     let uri = |path: &str| format!("spark-shell://files/rows/{}", b64(path));
     let parts: Vec<&str> = under.split('/').filter(|s| !s.is_empty()).collect();
@@ -1478,7 +1513,13 @@ impl Keys {
                 for (i, action) in actions.iter().enumerate() {
                     let a = if actions.len() == 1 { start } else { from + (x - from) * i as f64 / n };
                     let b = from + (x - from) * (i + 1) as f64 / n;
-                    pen.hit(a, base - m.px(21.0), b - a, m.px(33.0), Target::Key(*action));
+                    // a chip's tap is the row's whole height where the keys are one line (#a5-touch-home)
+                    let (ty, th) = if self.lines <= 1 {
+                        (g.foot + 1.0, m.px(FOOT) - 1.0)
+                    } else {
+                        (base - m.px(21.0), m.px(33.0))
+                    };
+                    pen.hit(a, ty, b - a, th, Target::Key(*action));
                 }
             }
             x += m.px(20.0);
@@ -1744,7 +1785,7 @@ fn of_row(r: &crate::model::Row) -> K {
         muted: r.muted,
         words,
         end,
-        tail: r.children.is_some() && r.text != ".." && !r.id.starts_with("files:"),
+        tail: false,
         key: r.key.clone().unwrap_or_default(),
     }
 }
@@ -1808,7 +1849,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             out.push(Row { h, pick: None, k: K::Gap(h) });
         }
     };
-    let plain = |name: &str, words: String, tail: bool| K::One {
+    let plain = |name: &str, words: String| K::One {
         icon: None,
         sign: "",
         swatch: vec![],
@@ -1816,7 +1857,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         muted: false,
         words,
         end: End::None,
-        tail,
+        tail: false,
         key: String::new(),
     };
     let mut k = 0;
@@ -1862,10 +1903,10 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 .providers
                 .get(*p)
                 .and_then(|x| x.tools.iter().find(|t| &t.name == name))
-                .map(|t| (one, plain(&crate::app::step_title(&t.title), t.description.clone(), false))),
-            Item::More(_, n) => Some((one, plain(&format!("{} more", n), String::new(), true))),
+                .map(|t| (one, plain(&crate::app::step_title(&t.title), t.description.clone()))),
+            Item::More(_, n) => Some((one, plain(&format!("{} more", n), String::new()))),
             Item::StepOf(n) => app.steps_row.as_ref().and_then(|r| r.tool.iter().chain(r.more.iter()).nth(*n)).map(|c| {
-                let mut k = plain(&app.step_words(c), String::new(), c.children.is_some());
+                let mut k = plain(&app.step_words(c), String::new());
                 if let K::One { key, .. } = &mut k {
                     *key = c.key.clone().unwrap_or_default();
                 }
@@ -1873,11 +1914,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             Item::Ask => {
                 let words: String = app.input.split_whitespace().collect::<Vec<_>>().join(" ");
-                Some((one, plain("ask spark", words, false)))
+                Some((one, plain("ask spark", words)))
             }
-            Item::Calc(crate::calc::Calc::Answer(answer)) => Some((one, plain(&format!("= {answer}"), spark_theme::lang::tr("Enter copies it"), false))),
+            Item::Calc(crate::calc::Calc::Answer(answer)) => Some((one, plain(&format!("= {answer}"), spark_theme::lang::tr("Enter copies it")))),
             Item::Calc(crate::calc::Calc::Reason(why)) => {
-                let mut k = plain(why, String::new(), false);
+                let mut k = plain(why, String::new());
                 if let K::One { muted, .. } = &mut k {
                     *muted = true;
                 }
@@ -1931,8 +1972,6 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     (h, K::Choice(c))
                 } else if row.id.starts_with("theme:detail:") {
                     (one, K::Fact(row.text.clone(), row.columns.join(crate::ui::SEP)))
-                } else if shape.two {
-                    row_two(m, row, one)
                 } else if app.screen_off(row) {
                     (one, of_row(&crate::model::Row { muted: true, ..row.clone() }))
                 } else {
@@ -1967,7 +2006,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 made
             }
             // the row that lands a step in the folder shown
-            Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.what, String::new(), false))),
+            Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.what, String::new()))),
             Item::Title(t) => Some((m.px(28.0), K::Words(t.clone(), Size::Main, false, false))),
             Item::Text(t, muted) => Some((m.px(22.0), K::Words(t.clone(), Size::Small, *muted, false))),
             Item::Note(t) => Some((m.px(22.0), K::Words(t.clone(), Size::Small, true, false))),
@@ -2048,7 +2087,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             } else {
                                 End::Words(value)
                             },
-                            tail: !l.tail.is_empty(),
+                            tail: false,
                             key: l.key.clone(),
                         },
                     ))
@@ -2082,7 +2121,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }
             _ => None,
         };
-        if let Some((h, kind)) = made {
+        if let Some((h, mut kind)) = made {
+            // the chevron says what Enter does, never what the row is made of (App::opens_page)
+            if let K::One { tail, .. } = &mut kind {
+                *tail = app.opens_page(it);
+            }
             out.push(Row {
                 h,
                 pick: if shape.still { None } else { pick(at) },
@@ -2324,6 +2367,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
     // a list with a row checked (a pick list) keeps the check's room on every row, so its names stand in one line
     // and stay there as the check moves from group to group
     let checked = rows.iter().any(|r| matches!(&r.k, K::One { sign: "check", .. }));
+    // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
+    let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if matches!(row.k, K::Head(..)) || at == 0 {
@@ -2429,6 +2474,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 let base = mid + m.px(6.0);
                 let x = x + pen.row_icon(&Icon::Drawn(icon), x, mid, 0.0, 0.0, on);
                 let w = pen.text(x, base, name, Size::Main, t.ink, on);
+                // every place opens a page: the theme's opens glyph at the row's end, the words before it
+                let end = end - pen.text_end(end, base, app.glyphs.opens, Size::Main, t.muted, false) - m.px(8.0);
                 let wx = area.left + column;
                 let words = pen.fit(words, Size::Small, end - wx);
                 pen.text(wx, base, &words, Size::Small, t.muted, false);
@@ -2439,6 +2486,12 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
             K::App(name, role, icon, id) => {
                 let side = m.px(32.0);
                 let mut nx = x;
+                // a setting (no app id: settings' own list) opens its page: the theme's opens glyph at the row's end
+                let end = if id.is_empty() {
+                    end - pen.text_end(end, mid + m.px(6.0), app.glyphs.opens, Size::Main, t.muted, false) - m.px(8.0)
+                } else {
+                    end
+                };
                 if let Some(icon) = icon {
                     nx += pen.row_icon(icon, x, mid, side, m.px(16.0), on);
                 }
@@ -2505,7 +2558,9 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 // from the row's end backward: the arrow, the key, then the value or the control
                 let mut e = end;
                 if *tail {
-                    e -= pen.text_end(e, base, crate::ui::MORE, Size::Main, t.muted, false) + m.px(8.0);
+                    e -= pen.text_end(e, base, app.glyphs.opens, Size::Main, t.muted, false) + m.px(8.0);
+                } else if beside && !key.is_empty() {
+                    e -= pen.width(app.glyphs.opens, Size::Main) + m.px(8.0);
                 }
                 if !key.is_empty() && shape.bare {
                     e -= pen.text_end(e, base, key, Size::Small, t.muted, false) + m.px(8.0);
@@ -2598,6 +2653,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     pick: row.pick,
                     on,
                     focus,
+                    opens: app.glyphs.opens,
                 },
             ),
             K::Map(map) => screens::draw(
@@ -3521,15 +3577,22 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
     let mut beside = Vec::new();
     for (i, it) in app.picks().iter().enumerate() {
         let Some(r) = app.row_ref(it) else { continue };
+        let opening = |r: &crate::model::Row| {
+            let mut k = of_row(r);
+            if let K::One { tail, .. } = &mut k {
+                *tail = app.opens_page(it);
+            }
+            k
+        };
         let row = Row {
             h: m.px(shape.one),
             pick: Some(i),
-            k: of_row(r),
+            k: opening(r),
         };
         match r.id.as_str() {
             "theme:palette:export" | "theme:colors:from" => export.push(row),
             "theme:colors:pair" => beside.push(Row {
-                k: of_row(&crate::model::Row { columns: vec![], ..r.clone() }),
+                k: opening(&crate::model::Row { columns: vec![], ..r.clone() }),
                 ..row
             }),
             "theme:color:BG" | "theme:color:FG" => columns[0].push(row),
@@ -3622,25 +3685,6 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
     }
 }
 
-/// A provider's row as a place's page has it (v0.162): a row of words that is no control is two lines, its name over
-/// its words, as an app's row is; any other row is the row of_row draws.
-fn row_two(m: &Metrics, r: &crate::model::Row, one: f64) -> (f64, K) {
-    let plain = r.step.is_none()
-        && r.switch.is_none()
-        && !r.choice
-        && r.key.is_none()
-        && r.swatch.is_none()
-        && r.chip.is_empty()
-        && matches!(r.sign.as_str(), "" | "blank" | "-" | "opens")
-        && r.columns.iter().any(|c| !c.is_empty());
-    if plain {
-        let words = r.columns.iter().filter(|c| !c.is_empty()).cloned().collect::<Vec<_>>().join(crate::ui::SEP);
-        (m.px(52.0), K::App(r.text.clone(), words, None, String::new()))
-    } else {
-        (one, of_row(r))
-    }
-}
-
 /// The shape of a place's rows (v0.169, as home's): a row one line, its name and what it holds now in a column, a
 /// setting one row, a key at the row's end in the smaller text with no box.
 const PLACE_SHAPE: Shape = Shape {
@@ -3681,16 +3725,10 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     list(app, pen, &rows, whole, lit(app), list_focus(app), PLACE_SHAPE, app.scroll, key);
 }
 
-/// A place's rows (v0.169), as home's places are: no arrow on a row that opens a page, since every row of a place
-/// opens or does something; a choice keeps the arrow after what it holds.
+/// A place's rows (v0.169), as home's places are. A row that opens a page ends in the theme's opens glyph, as every
+/// such row does (the owner, 2026-12-14: "Yes, add the chevron"): one click opens it, and the mark says so.
 fn place_rows(app: &App, pen: &Pen, items: &[Item], room: f64) -> Vec<Row> {
-    let mut rows = rows_of(app, pen, items, PLACE_SHAPE, room);
-    for r in rows.iter_mut() {
-        if let K::One { tail, end: End::None, .. } = &mut r.k {
-            *tail = false;
-        }
-    }
-    rows
+    rows_of(app, pen, items, PLACE_SHAPE, room)
 }
 
 /// A group's name, its number said once: a workspace's name carries its number framed as the bar draws

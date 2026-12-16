@@ -1,137 +1,87 @@
 # shellcheck extended-analysis=false
-# --- notes
+# --- notes: the notes page is files' own view of the notes folder, with a floor (#a5-notes-on-files). Files owns the
+# folders and the files; notes keeps the floor and its check, a new note, the short form, the search group and the
+# four tools. A note is named by its path under the notes folder, its title is its file name
 # sets: NOTES_DIR
-# reads: PANEL_SEP TAB TMP
+# reads: NL PANEL_SEP TMP
 NOTES_DIR=$HOME/notes
-when_said() { lang_date "$2" -d "@$1" 2>/dev/null || lang_date "$2" -r "$1" 2>/dev/null; }   # when_said EPOCH FORMAT -> the date in the person's words (lang_date)
-when_of() { date -d "@$1" "+$2" 2>/dev/null || date -r "$1" "+$2" 2>/dev/null; }   # when_of EPOCH FORMAT (GNU date, else BSD's)
-mtime_of() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
-note_name() {   # note_name FILE -> its first non-empty line, the heading's hashes off; else the file's name
-    _nn=$(awk 'NF { sub(/^#+[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit }' "$1" 2>/dev/null | scrub_text | cut_chars 80)
-    [ -n "$_nn" ] || { _nn=${1##*/}; _nn=${_nn%.md}; }
-    printf '%s\n' "$_nn"
+notes_floor_make() {   # -> the notes folder there: made 0700 when missing, never changed when it is; false with the line when its name is taken by no folder
+    [ ! -d "$NOTES_DIR" ] || return 0   # a link to a folder is one too
+    [ ! -e "$NOTES_DIR" ] && [ ! -L "$NOTES_DIR" ] || { echo "$(tl '~/notes is there and is no folder: notes keeps its notes in a folder of that name')"; return 1; }
+    mkdir_private "$NOTES_DIR" 2>/dev/null && [ -d "$NOTES_DIR" ] || { echo "$(tl 'could not make ~/notes')"; return 1; }
 }
-notes_list() { read_once notes.list notes_list_now; }   # -> EPOCH<tab>NAME<tab>FILE per note, the newest first
-notes_list_now() {
-    [ -d "$NOTES_DIR" ] || return 0
-    for _f in "$NOTES_DIR"/*.md; do [ -f "$_f" ] && [ ! -L "$_f" ] || continue; printf '%s\t%s\t%s\n' "$(mtime_of "$_f")" "$(note_name "$_f")" "$_f"; done | sort -t "$TAB" -k1,1nr
+notes_floor() { read_once notes.floor realpath "$NOTES_DIR" 2>/dev/null; }   # -> the notes folder's own path, links followed, asked once a read; false when it is not there
+notes_floor_ok() {   # notes_floor_ok PATH -> PATH's realpath, links followed, when it is the notes folder or lies in it, no part of it hidden (as files
+    # shows it); false otherwise. PATH is under the notes folder, or absolute
+    _nfl=$(notes_floor) || return 1
+    case $1 in /*) _nfp=$1 ;; *) _nfp=$_nfl/$1 ;; esac
+    _nfp=$(realpath "$_nfp" 2>/dev/null) || return 1
+    case $_nfp in "$_nfl"|"$_nfl"/*) ;; *) return 1 ;; esac
+    case /${_nfp#"$_nfl"}/ in */.*/*) return 1 ;; esac
+    printf '%s\n' "$_nfp"
 }
-note_file() {   # note_file ID -> the note's path; a title must name exactly one note
-    # Stable filenames need no title scan. Check the file now, even if a
-    # previous read cached a list; a missing file never falls back to a title.
-    case $1 in
-        *.md)
-            case $1 in .*|*/*) return 1 ;; esac
-            [ -f "$NOTES_DIR/$1" ] && [ ! -L "$NOTES_DIR/$1" ] || return 1
-            printf '%s\n' "$NOTES_DIR/$1"; return 0 ;;
-    esac
-    notes_list | awk -F '\t' -v n="$(panel_lower "$1")" -v id="$1" '
-        { f=$3; sub(/^.*\//,"",f); if (f == id) { exact=$3; ne++ }; if (tolower($2) == n) { title=$3; nt++ } }
-        END { if (ne == 1) print exact; else if (ne > 1) exit 2;
-              else if (id ~ /[.]md$/) exit 1; else if (nt == 1) print title; else if (nt > 1) exit 2; else exit 1 }'
+notes_note() {   # notes_note NAME -> the note NAME names: a file under the notes folder whose own name is no link (a write never goes through one); false otherwise
+    case $1 in /*) _nnl=$1 ;; *) _nnl=$(notes_floor)/$1 || return 1 ;; esac
+    [ ! -L "$_nnl" ] && _nnp=$(notes_floor_ok "$_nnl") && [ -f "$_nnp" ] || return 1
+    printf '%s\n' "$_nnp"
 }
-note_when() {   # note_when EPOCH -> today 09:12, yesterday, Oct 17, or the year
-    _d=$(when_of "$1" %Y%m%d); _now=$(date +%s)
-    if [ "$_d" = "$(date +%Y%m%d)" ]; then echo "$(tl 'today %s' "$(when_of "$1" %H:%M)")"
-    elif [ "$_d" = "$(when_of "$((_now - 86400))" %Y%m%d)" ]; then echo "$(tl 'yesterday')"
-    elif [ "${_d%????}" = "$(date +%Y)" ]; then when_said "$1" '%b %d' | sed 's/ 0/ /'
-    else echo "${_d%????}"; fi
+notes_new_file() {   # notes_new_file FOLDER NAME [TEXT] -> the path of a new note NAME holding TEXT in FOLDER (under the notes folder, the notes folder itself when empty): NAME 2.md and on when NAME is taken; false with the line
+    notes_floor_make || return 1
+    _nnd=$(notes_floor_ok "${1:-.}") && [ -d "$_nnd" ] || { echo "$(tl 'that is no folder in ~/notes')"; return 1; }
+    files_name_ok "$2" || { echo "$(tl 'a name is one plain name: no slash, not hidden, 255 characters at most')"; return 1; }
+    _nnn=$2; [ ! -e "$_nnd/$_nnn" ] && [ ! -L "$_nnd/$_nnn" ] || _nnn=$(files_free "$_nnd" "$_nnn" file)
+    ( set -C; umask 077; if [ -n "${3:-}" ]; then printf '%s\n' "$3"; fi > "$_nnd/$_nnn" ) 2>/dev/null || { echo "$(tl 'could not write the note')"; return 1; }   # O_EXCL: never over a file or through a link made meanwhile
+    printf '%s\n' "$_nnd/$_nnn"
 }
-editor_entry() {   # -> PROGRAM<tab>EXEC<tab>yes|no (runs in a terminal) for the text/plain desktop entry, read once; false without one
-    if [ -z "${_EDITOR_ENTRY_SEEN:-}" ]; then
-        _EDITOR_ENTRY_SEEN=yes; _EDITOR_ENTRY=''
-        if command -v xdg-mime >/dev/null 2>&1 && _ee_d=$(xdg-mime query default text/plain 2>/dev/null) && [ -n "$_ee_d" ]; then
-            for _ee_p in "${XDG_DATA_HOME:-$HOME/.local/share}" $(printf '%s' "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" | tr ':' ' '); do
-                _ee_f=$_ee_p/applications/$_ee_d; [ -f "$_ee_f" ] || continue
-                _ee_x=$(sed -n '/^Exec=/{s/^Exec=//p;q;}' "$_ee_f" | sed 's/^env [^ ]* //; s/ *%[a-zA-Z]//g; s/  */ /g; s/^ *//; s/ *$//')
-                [ -n "$_ee_x" ] || break
-                _ee_n=${_ee_x%% *}; _ee_t=no; ! grep -q '^Terminal=true' "$_ee_f" || _ee_t=yes
-                _EDITOR_ENTRY=$(printf '%s\t%s\t%s' "${_ee_n##*/}" "$_ee_x" "$_ee_t")
-                break
-            done
-        fi
-    fi
-    [ -n "$_EDITOR_ENTRY" ] && printf '%s\n' "$_EDITOR_ENTRY"
+notes_newest() { read_once notes.newest notes_newest_now; }   # -> files_stats' lines of the notes (.md) under the notes folder, the newest first: one walk a read
+notes_newest_now() { _nnw=$(notes_floor) && files_newest "$_nnw" -name '*.md'; }
+notes_found() {   # notes_found WORDS -> the files under the notes folder whose name or text holds every word, in any order, a path a line
+    _nfd=$(notes_floor) || return 0
+    { files_found find "$1" "$_nfd"; files_found say "$1" "$_nfd"; } | sort -u | while IFS= read -r _nff; do [ ! -f "$_nff" ] || printf '%s\n' "$_nff"; done
 }
-editor_pick() {   # -> EDITOR when its program is here, else the text/plain entry's Exec, else vi; false with none
-    if [ -n "${EDITOR:-}" ] && command -v "${EDITOR%% *}" >/dev/null 2>&1; then printf '%s\n' "$EDITOR"
-    elif _ep=$(editor_entry); then printf '%s\n' "$_ep" | cut -f2
-    elif command -v vi >/dev/null 2>&1; then echo vi
-    else return 1; fi
-}
-editor_windowed() {   # -> 0 when the editor is a windowed application: no terminal wraps it
-    [ -z "${EDITOR:-}" ] || ! command -v "${EDITOR%% *}" >/dev/null 2>&1 || return 1
-    [ "$(editor_entry | cut -f3)" = no ]
-}
-editor_exec() {   # editor_exec FILE -> the exec line sway runs to open FILE in the editor; false with no editor
-    _ex=$(editor_pick) || return 1
-    if editor_windowed; then printf "%s '%s'\n" "$_ex" "$1"; else printf '%s\n' "$(term_run "$_ex '$1'")"; fi
-}
-note_slug() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//' | cut -c1-40; }   # note_slug WORDS -> a file name
 note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the editor
     wm_up || { echo "$(tl "a note opens in the desktop's terminal: %s is the file" "${1#"$HOME"/}")"; return 1; }
     case $1 in *[,\;\'\"]*) echo "$(tl "the file's name holds a comma, a quote or a semicolon, which sway would split: %s" "${1##*/}")"; return 1 ;; esac
-    _ed=$(editor_exec "$1") || { echo "no editor here: set EDITOR in ~/.config/spark-shell/rc"; return 1; }
+    _ed=$(editor_exec "$1") || { editor_none_said; echo; return 1; }
     wm_exec "$_ed" >/dev/null 2>&1 || { echo "$(tl 'could not open %s' "$2")"; return 1; }
     : > "$TMP/opened"; echo "opened $2"
 }
-notes_act() {   # notes_act new|open|add|find [ARG]
+notes_act() {   # notes_act new|open|add|find [ARG] -- a note's step, from a row, a tool or the terminal; new makes it in NOTES_FOLDER when set
     case $1 in
-        new) _f=$(note_create '' "$(date +%Y-%m-%d-%H%M%S)") || return 1
-            note_open_file "$_f" "a new note" ;;
-        open) _f=$(note_file "$2") || { echo "$(tl 'no unique note named %s; select its file in Notes' "$2")"; return 1; }; note_open_file "$_f" "$(note_name "$_f")" ;;
+        new) wm_up && ! editor_pick >/dev/null && { editor_none_said; echo; return 1; }   # no editor: no empty file left behind
+            _f=$(notes_new_file "${NOTES_FOLDER:-}" "$(date '+%Y-%m-%d %H%M').md") || { echo "$_f"; return 1; }
+            note_open_file "$_f" "${_f##*/}" ;;
+        open) _f=$(notes_note "$2") || { echo "$(tl 'no note is called %s in ~/notes' "$2")"; return 1; }; note_open_file "$_f" "${_f##*/}" ;;
         add) [ -n "$2" ] || { echo "$(tl 'add takes the words of the note')"; return 1; }
-            mkdir_private "$NOTES_DIR"
-            case $2 in *": "*) _f=$(note_file "${2%%: *}") || {
-                    _nf=$?; [ "$_nf" -ne 2 ] || { echo "$(tl 'more than one note has that title; use its filename before the colon')"; return 1; }
-                    case ${2%%: *} in *.md) echo "$(tl 'that note file is no longer available')"; return 1 ;; esac
-                } ;; *) _f='' ;; esac
-            if [ -n "$_f" ]; then
-                printf '%s' "${2#*: }" > "$TMP/note.add" || return 1
-                note_append "${_f##*/}" "$TMP/note.add" >/dev/null || { echo "$(tl 'could not write the note')"; return 1; }
-                echo "$(tl 'added to %s: %s' "${2%%: *}" "${2#*: }")"; return 0
+            # TITLE: WORDS adds WORDS to the note TITLE names (.md optional), and makes it when there is none
+            _nt=''; _nw=$2; case $2 in *": "*) _nt=${2%%: *}; _nw=${2#*: } ;; esac
+            case $_nt in *"$NL"*) _nt=''; _nw=$2 ;; esac   # a title is on the first line
+            if [ -n "$_nt" ] && { _f=$(notes_note "$_nt") || _f=$(notes_note "$_nt.md"); }; then
+                printf '%s' "$_nw" > "$TMP/note.add" || return 1
+                note_append "${_f#"$(notes_floor)"/}" "$TMP/note.add" >/dev/null || { echo "$(tl 'could not write the note')"; return 1; }
+                echo "$(tl 'added to %s: %s' "${_f##*/}" "$_nw")"; return 0
             fi
-            _s=$(note_slug "$2"); [ -n "$_s" ] || _s=$(date +%Y-%m-%d-%H%M%S)
-            _f=$(note_create "$2" "$_s") || { echo "$(tl 'could not write the note')"; return 1; }
+            _nn=${_nt:-$(printf '%s\n' "$2" | sed -n 1p)}; case $_nn in *.md) ;; *) _nn=$_nn.md ;; esac   # its file name: the title, else the first line
+            _f=$(notes_new_file '' "$_nn" "$_nw") || { echo "$_f"; return 1; }
             note_effect "$_f" created
-            echo "$(tl 'new note: %s' "$2")" ;;
+            echo "$(tl 'new note: %s' "${_f##*/}")" ;;
         find) [ -n "$2" ] || { echo "$(tl 'find takes the words to look for')"; return 1; }
-            notes_list | while IFS="$TAB" read -r _e _n _f; do
-                _l=$({ tail -n +2 "$_f" | grep -i -m1 -F -- "$2" || head -1 "$_f" | grep -i -F -- "$2"; } 2>/dev/null | sed 's/^[#*-]*[[:space:]]*//' | scrub_text | cut_chars 120) || continue
-                [ -z "$_l" ] || printf '%s\t%s\n' "$_n" "$_l"   # not false at the end: a last note with no match is no failure
-            done > "$TMP/notes.found"
+            notes_found "$2" > "$TMP/notes.found"
             _c=$(grep -c . "$TMP/notes.found" || :)
-            if [ "${_c:-0}" -eq 0 ]; then echo "$(tl 'no note says %s' "$2")"
-            else _w='notes say'; [ "$_c" != 1 ] || _w='note says'; IFS="$TAB" read -r _n _l < "$TMP/notes.found"; echo "$_c $_w $2 $PANEL_SEP $_n: $_l"; fi ;;
+            if [ "${_c:-0}" -eq 0 ]; then echo "$(tl 'no note says %s' "$2")"; return 0; fi
+            _w='notes say'; [ "$_c" != 1 ] || _w='note says'; _f=$(sed -n 1p "$TMP/notes.found")
+            _l=$(grep -i -m1 -F -- "${2%% *}" "$_f" 2>/dev/null | sed 's/^[#*-]*[[:space:]]*//' | scrub_text | cut_chars 120) || _l=''
+            echo "$_c $_w $2 $PANEL_SEP ${_f##*/}${_l:+: $_l}" ;;
         *) echo "$(tl '%s is not something notes does' "$1")"; return 1 ;;
     esac
 }
-note_create() (   # TITLE SLUG -- publish a complete new file without replacing any existing name
-    mkdir_private "$NOTES_DIR" || exit 1
-    umask 077
-    _nct=$(mktemp "$NOTES_DIR/.new.XXXXXX") || exit 1
-    trap 'rm -f "$_nct"' EXIT
-    printf '# %s\n' "$1" > "$_nct" || exit 1
-    _ncf=$NOTES_DIR/$2.md; _ncn=2
-    while ! ln "$_nct" "$_ncf" 2>/dev/null; do
-        [ -e "$_ncf" ] || [ -L "$_ncf" ] || exit 1
-        _ncf=$NOTES_DIR/$2-$_ncn.md; _ncn=$((_ncn + 1))
-    done
-    printf '%s\n' "$_ncf"
-)
-note_says() {   # note_says FILE WORDS -> 0 when the note holds every word, in any case
-    printf '%s\n' "$2" | tr -s '[:space:]' '\n' | while IFS= read -r _nw; do
-        [ -z "$_nw" ] || grep -qiF -- "$_nw" "$1" 2>/dev/null || exit 1
-    done
-}
-note_effect() {   # note_effect FILE OPERATION -- the effect record for the provider
+note_effect() {   # note_effect FILE OPERATION -- the effect record for the provider: the note's path under the notes folder and its file name
     [ -n "${PROVIDE_EFFECT:-}" ] || return 0
-    jq -cn --arg id "${1##*/}" --arg title "$(note_name "$1")" --arg operation "$2" \
+    jq -cn --arg id "${1#"$(notes_floor)"/}" --arg title "${1##*/}" --arg operation "$2" \
         '{kind: "note", id: $id, title: $title, operation: $operation}' > "$TMP/action.effect"
 }
-note_append() {   # FILENAME PAYLOAD -- preserve the exact payload, commit it whole
-    _nap=$(note_file "$1") || { echo "$(tl 'select an existing note by its exact filename')"; return 1; }
-    [ "${_nap##*/}" = "$1" ] || return 1
+note_append() {   # NAME PAYLOAD -- preserve the exact payload, commit it whole
+    _nap=$(notes_note "$1") || { echo "$(tl 'select an existing note by its path in ~/notes')"; return 1; }
     locked "$NOTES_DIR/.edit.lock" notes 5 note_edit "$_nap" note_append_lines "$2" || return 1
     note_effect "$_nap" appended
     printf '%s\n' "$(tl 'added to %s' "$1")"
@@ -149,13 +99,3 @@ note_edit() (   # FILE WRITER ARGS -- serialize our editors, detect external edi
     file_commit "$_nef" || { echo "$(tl 'could not commit the note')"; exit 1; }
     [ "$(cksum < "$_nef")" = "$_nea" ] || { echo "$(tl 'the note changed before readback; the result is unconfirmed')"; exit 1; }
 )
-note_retitle() {   # FILE TITLE [EXPECTED-TITLE] -- rename and guarded undo share this operation
-    locked "$NOTES_DIR/.edit.lock" notes 5 note_edit "$1" note_retitle_lines "$2" "${3:-}"
-}
-note_retitle_lines() {
-    if [ -n "${3:-}" ]; then
-        _nro=$(awk 'NF {sub(/^#+[ \t]*/, ""); print; exit}' "$1")
-        [ "$_nro" = "$3" ] || { echo "$(tl 'the note title changed since this receipt')" >&2; return 1; }
-    fi
-    T=$2 awk 'BEGIN { t = ENVIRON["T"] } !done && NF { if (match($0, /^#+[ \t]*/)) print substr($0, 1, RLENGTH) t; else print t; done = 1; next } { print } END { if (!done) print "# " t }' "$1"
-}
