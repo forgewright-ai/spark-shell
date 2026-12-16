@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.221.6
+
+- Settings' accounts page lists the accounts on a system with no
+  /etc/login.defs; before, it stayed empty there.
+
 ## v0.221.5
 
 
