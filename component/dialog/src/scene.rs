@@ -4027,6 +4027,18 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     list(app, pen, &rows, whole, lit(app), list_focus(app), PLACE_SHAPE, app.scroll, key);
 }
 
+/// Where what a setting is set to stands: one column for every group, past the longest name.
+fn settings_column(m: &Metrics, rows: &[Row]) -> f64 {
+    let names = rows
+        .iter()
+        .filter_map(|r| match &r.k {
+            K::Dest(name, ..) => Some(cells(name) as f64 * m.cw + m.px(DRAWN + DRAWN_AIR)),
+            _ => None,
+        })
+        .fold(0.0, f64::max);
+    (names + m.px(48.0)).max(m.px(176.0))
+}
+
 /// Settings (v0.169, as home): its groups named small, a setting one line, its name and what it is set to now in a
 /// column. What was typed finds settings with no headings, in the same rows.
 fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
@@ -4058,6 +4070,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let key = format!("settings\u{1f}{}", app.input);
     if !wide(&m, g.w) {
         let rows = rows_of(app, pen, items, shape, whole.right - whole.left - m.px(36.0));
+        pen.column = Some(settings_column(&m, &rows));
         list(app, pen, &rows, whole, lit(app), list_focus(app), shape, app.scroll, key);
         return;
     }
@@ -4065,6 +4078,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     // it in large type, its rows as its page has them; a click on the page opens the setting
     let f = frame::Frame::new(pen, g);
     let rows = rows_of(app, pen, items, shape, f.list.right - f.list.left - m.px(36.0));
+    pen.column = Some(settings_column(&m, &rows));
     list(app, pen, &rows, f.list, lit(app), list_focus(app), shape, app.scroll, key);
     let Some(i) = lit_setting else { return };
     let page = f.page;

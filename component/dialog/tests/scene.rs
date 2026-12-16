@@ -3377,3 +3377,32 @@ fn an_option_beside_the_settings_list_is_a_click_away() {
         "elsewhere the page opens the setting"
     );
 }
+
+/// What the settings are set to stands in one column, whatever group a setting is in: "microphone" moved its group's.
+#[test]
+fn the_settings_values_stand_in_one_column() {
+    let m = common::at_points(12.0);
+    for (w, h) in [(1000.0, 1400.0), (1920.0, 1400.0)] {
+        let mut a = home();
+        a.providers = ["out", "mic", "keyboard", "touchpad"]
+            .iter()
+            .map(|label| {
+                let mut p = Provider::new(label);
+                p.ready = true;
+                p.title = format!("{label} state");
+                p
+            })
+            .collect();
+        a.pixels = true;
+        a.view = View::Dest(spark_dialog::app::SETTINGS_DEST);
+        a.came_from = vec![View::Home];
+        (a.pane_fits, a.wide, a.wide3) = (w > 1500.0, w > 1500.0, w > 1500.0);
+        a.size = size(&a, &m, w, h);
+        let s = build(&a, &nord(), &m, w, h, &[]);
+        let at: Vec<f64> = ["out state", "mic state", "keyboard state", "touchpad state"]
+            .iter()
+            .map(|said| words(&s).iter().find(|x| x.0 == *said).unwrap_or_else(|| panic!("{said} at {w}")).1)
+            .collect();
+        assert!(at.iter().all(|x| *x == at[0]), "one column at {w}: {at:?}");
+    }
+}
