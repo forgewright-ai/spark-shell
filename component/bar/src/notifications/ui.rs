@@ -276,7 +276,7 @@ impl App {
     }
 
     /// The surface as the stack needs it now: there while something shows, of the stack's size, over a
-    /// full-screen window while a critical one is in sight or the keys are the stack's (keys held by a stack
+    /// full-screen window while an S1 card is in sight or the keys are the stack's (keys held by a stack
     /// nobody sees would lock the person out), holding the keyboard while the keys are the stack's.
     fn fit(&mut self) {
         let now = self.now();
@@ -289,7 +289,7 @@ impl App {
             return;
         }
         let keyed = self.stack.wants_keys();
-        let over = keyed || self.stack.critical();
+        let over = keyed || self.stack.s1();
         if self.layer.is_none() {
             // no screen, no surface: a compositor with none closes it at once, and the next turn would make another
             if self.outputs.outputs().next().is_none() {
