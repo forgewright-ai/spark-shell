@@ -11485,7 +11485,7 @@ msgid "keyboard repeat-rate"
 msgstr "velocidad de repetición del teclado:"
 
 msgid "keyboard caps"
-msgstr "Bloq Mayús:"
+msgstr "tecla Bloq Mayús:"
 
 msgid "keyboard compose"
 msgstr "tecla de composición:"

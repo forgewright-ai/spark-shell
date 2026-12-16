@@ -11523,7 +11523,7 @@ msgid "keyboard repeat-rate"
 msgstr "velocidade de repetição do teclado:"
 
 msgid "keyboard caps"
-msgstr "Caps Lock:"
+msgstr "tecla Caps Lock:"
 
 msgid "keyboard compose"
 msgstr "tecla de composição:"

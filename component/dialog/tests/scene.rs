@@ -1093,14 +1093,14 @@ fn a_wide_window_shows_the_lit_setting_beside_the_list() {
         "the list keeps its column, a setting one line: {:?}",
         fills(&s, LIT)
     );
-    // its page: the place one row, its picks side by side, taking no click of their own here
+    // its page: the place one row, its picks side by side, each a click away
     let place = words(&s)
         .into_iter()
         .find(|w| w.0 == "place" && w.1 == 792.0)
         .expect("the place row on the page");
     assert!(words(&s).iter().any(|w| w.0 == "bottom" && w.1 > place.1 && w.2 == place.2));
     assert!(
-        !s.hits.iter().any(|h| matches!(h.target, Target::Option(..))),
+        s.hits.iter().any(|h| matches!(h.target, Target::Option(..))),
         "an option takes a click beside the list"
     );
     assert_eq!(s.hit(1200.0, 500.0), Some(&Target::Pick(0)), "a click on the page opens the setting");
