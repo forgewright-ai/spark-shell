@@ -58,7 +58,9 @@ fn name_of(call: &Call, rows: &[&Row]) -> Option<String> {
         // a layout's row says its code, and its name beside it
         Some(r) if call.name == "keyboard_remove" => Some(r.columns.first().filter(|c| !c.is_empty()).unwrap_or(&r.text).clone()),
         // a firewall's rule, whose port and interface are what tells it from the next
-        Some(r) if matches!(call.name.as_str(), "firewall_remove_rule" | "firewall_rule") => Some(std::iter::once(&r.text).chain(&r.columns).cloned().collect::<Vec<_>>().join(" ")),
+        Some(r) if matches!(call.name.as_str(), "firewall_remove_rule" | "firewall_rule") => {
+            Some(std::iter::once(&r.text).chain(&r.columns).cloned().collect::<Vec<_>>().join(" "))
+        }
         Some(r) => Some(r.text.clone()),
         None => (!opaque(value)).then(|| value.to_string()),
     }

@@ -3445,11 +3445,23 @@ fn the_key_row_says_what_enter_does_to_the_found_row() {
     let call = |name: &str, said: Option<&str>| json!({"name": name, "arguments": {}, "said": said});
     let switch = |on: bool| json!({"on": on, "turn_on": call("notifications_dnd", None), "turn_off": call("notifications_dnd", None)});
     for (row, word) in [
-        (json!({"id": "n:a", "sign": "blank", "text": "quokka", "switch": switch(false)}), Some("turn on")),
-        (json!({"id": "n:a", "sign": "blank", "text": "quokka", "switch": switch(true)}), Some("turn off")),
-        (json!({"id": "n:a", "sign": "blank", "text": "quokka", "tool": call("notifications_restore", Some("show again"))}), Some("show again")),
-        (json!({"id": "n:a", "sign": "blank", "text": "quokka", "step": {"values": [{"shown": "1", "sent": "1"}, {"shown": "2", "sent": "2"}], "at": 0,
-            "set": call("notifications_keep", None), "key": "to", "words": ["less", "more"]}}), None),
+        (
+            json!({"id": "n:a", "sign": "blank", "text": "quokka", "switch": switch(false)}),
+            Some("turn on"),
+        ),
+        (
+            json!({"id": "n:a", "sign": "blank", "text": "quokka", "switch": switch(true)}),
+            Some("turn off"),
+        ),
+        (
+            json!({"id": "n:a", "sign": "blank", "text": "quokka", "tool": call("notifications_restore", Some("show again"))}),
+            Some("show again"),
+        ),
+        (
+            json!({"id": "n:a", "sign": "blank", "text": "quokka", "step": {"values": [{"shown": "1", "sent": "1"}, {"shown": "2", "sent": "2"}], "at": 0,
+            "set": call("notifications_keep", None), "key": "to", "words": ["less", "more"]}}),
+            None,
+        ),
     ] {
         let m = common::at_points(12.0);
         let mut a = home();
