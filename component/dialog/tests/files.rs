@@ -106,11 +106,11 @@ fn file(dir: &str, name: &str, size: &str, when: &str, group: &str, folder: Opti
     let mut columns = vec![size.to_string(), when.to_string()];
     columns.extend(folder.map(str::to_string));
     let wide = vec![kind.to_string(), size.to_string(), stamp, folder.unwrap_or("").to_string()];
-    json!({"id": format!("files:file:{}:{}", group, name), "sign": "blank", "text": name, "columns": columns, "wide": wide, "group": group, "kind": "file", "args": {"path": format!("{}/{}", dir, name)}, "page": format!("spark-shell://files/preview/{}", name)})
+    json!({"id": format!("files:file:{}:{}", group, name), "sign": "blank", "text": name, "columns": columns, "wide": wide, "group": group, "kind": "file", "object": true, "args": {"path": format!("{}/{}", dir, name)}, "page": format!("spark-shell://files/preview/{}", name)})
 }
 
 fn dir(parent: &str, name: &str, items: &str, group: &str, uri: &str) -> Value {
-    json!({"id": format!("files:dir:{}", name), "sign": "opens", "text": name, "columns": [items], "wide": ["folder", items, "", ""], "children": uri, "group": group, "kind": "dir", "args": {"path": format!("{}/{}", parent, name)}})
+    json!({"id": format!("files:dir:{}", name), "sign": "opens", "text": name, "columns": [items], "wide": ["folder", items, "", ""], "children": uri, "group": group, "kind": "dir", "object": true, "args": {"path": format!("{}/{}", parent, name)}})
 }
 
 fn summary(text: &str, path: &str) -> Value {
@@ -172,7 +172,7 @@ fn pics_rows(also: &[&str]) -> Value {
 
 fn trash_rows() -> Value {
     json!({"title": "trash", "kinds": {"trashed": {"tool": {"name": "files_restore", "said": "restore"}}}, "rows": [
-        {"id": "files:trashed:old.txt", "sign": "blank", "text": "old.txt", "columns": ["3 B", "today", "docs"], "kind": "trashed", "args": {"path": "/data/me/docs/old.txt"}},
+        {"id": "files:trashed:old.txt", "sign": "blank", "text": "old.txt", "columns": ["3 B", "today", "docs"], "kind": "trashed", "object": true, "args": {"path": "/data/me/docs/old.txt"}},
         {"id": "files:here", "sign": "opens", "text": "the trash \u{b7} 1 item \u{b7} 3 B", "columns": [], "more": [{"name": "files_empty", "arguments": {}, "said": "empty the trash"}]}
     ], "short": []})
 }
@@ -683,6 +683,21 @@ fn a_folders_page_the_summary_rows_and_the_checked_sets() {
     app.wheel(1);
     assert_eq!(app.sel, 1);
     app.escape();
+}
+
+#[test]
+fn a_place_of_files_acts_on_one_click_and_a_file_lights_first() {
+    // the click rule (#a5-home-consistency): a file and a folder are objects; the trash, a drive, ".." and this folder's
+    // row are a menu's, and one click acts
+    let t0 = Instant::now();
+    let mut app = files_app();
+    let notes = row(&app, "notes.md");
+    app.clicked(notes, t0);
+    assert_eq!((app.view.clone(), app.sel), (View::Folder(0, HOME.into()), notes), "a file: lit, nothing opens");
+    app.clicked(row(&app, "documents"), t0 + Duration::from_secs(1));
+    assert_eq!(app.view, View::Folder(0, HOME.into()), "a folder: lit");
+    app.clicked(row(&app, "trash"), t0 + Duration::from_secs(2));
+    assert_eq!(app.view, View::Folder(0, TRASH.into()), "the trash: one click opens it");
 }
 
 #[test]
@@ -1839,7 +1854,7 @@ fn copy_to_a_pane_whose_rows_have_not_come_says_a_moment() {
 fn trash_of(names: &[&str]) -> Value {
     let mut rows: Vec<Value> = names
         .iter()
-        .map(|n| json!({"id": format!("files:trashed:{}", n), "sign": "blank", "text": n, "columns": ["3 B", "today", "docs"], "kind": "trashed", "args": {"path": format!("/data/me/docs/{}", n)}}))
+        .map(|n| json!({"id": format!("files:trashed:{}", n), "sign": "blank", "text": n, "columns": ["3 B", "today", "docs"], "kind": "trashed", "object": true, "args": {"path": format!("/data/me/docs/{}", n)}}))
         .collect();
     rows.push(json!({"id": "files:here", "sign": "opens", "text": format!("the trash \u{b7} {} items", names.len()), "columns": [], "more": [{"name": "files_empty", "arguments": {}, "said": "empty the trash"}]}));
     json!({"title": "trash", "kinds": {"trashed": {"tool": {"name": "files_restore", "said": "restore"}, "more": [{"name": "files_purge", "said": "delete for good"}]}}, "rows": rows, "short": []})

@@ -42,7 +42,7 @@ fn rows_of(screens: Value) -> Value {
     };
     let one = |name: &str, text: &str, words: &str| json!({"id": format!("display:screen:{name}"), "text": text, "sign": "opens", "columns": [words], "children": uri(name), "group": "screens"});
     json!({"title": "display", "state": "3 screens", "rows": [
-        {"id": "display:map", "text": "screens", "group": "screens", "screens": screens, "move": {"name": "display_position", "arguments": {}}},
+        {"id": "display:map", "text": "screens", "group": "screens", "object": true, "screens": screens, "move": {"name": "display_position", "arguments": {}}},
         one("DP-3", "MB16FC", "1920x1200 \u{b7} turned"),
         one("HDMI-A-1", "T24i-30", "1920x1080 \u{b7} main"),
         one("DP-1", "LG TV", "off"),

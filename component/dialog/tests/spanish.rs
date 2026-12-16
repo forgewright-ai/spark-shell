@@ -170,7 +170,7 @@ fn the_select_chip_speaks_spanish() {
 
 fn files_page() -> App {
     let rows = json!({"title": "~", "here": "/h", "rows": [
-        {"id": "files:file:home:notes.md", "sign": "blank", "text": "notes.md", "columns": ["2 KB"], "page": "spark-shell://files/preview/notes.md",
+        {"id": "files:file:home:notes.md", "object": true, "sign": "blank", "text": "notes.md", "columns": ["2 KB"], "page": "spark-shell://files/preview/notes.md",
          "tool": {"name": "files_open", "arguments": {"path": "/h/notes.md"}}, "more": []}]});
     let mut app = App::new(Config::default(), &[]);
     app.pixels = true;
