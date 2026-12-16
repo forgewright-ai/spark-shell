@@ -14036,7 +14036,8 @@ else
     # up; a new one that does not come up is said
     _nrd=$H/renew; rm -rf "$_nrd"; mkdir -p "$_nrd"
     nrenew() {   # nrenew CODE ANSWER STARTS [SHOWN] -> the rows, then what was asked and started
-        printf '{"pid":1,"born":"x","last":4,"shown":%s,"history":[]%s}\n' "${4:-[{\"id\":3},{\"id\":4}]}" "${1:+,\"code\":\"$1\"}" > "$_nrd/state"
+        _nrsh=${4:-}; [ -n "$_nrsh" ] || _nrsh='[{"id":3},{"id":4}]'   # never a default holding a brace: it would end the expansion
+        printf '{"pid":1,"born":"x","last":4,"shown":%s,"history":[]%s}\n' "$_nrsh" "${1:+,\"code\":\"$1\"}" > "$_nrd/state"
         printf '%s' "$2" > "$_nrd/answer"; rm -f "$_nrd/log"; [ "$3" = up ] && : > "$_nrd/up" || rm -f "$_nrd/up"
         ( REPO=$REPO; . "$REPO/src/core.sh"; . "$REPO/src/notifications.sh"
           tl() { _f=$1; shift; printf "$_f" "$@"; }; tln() { if [ "$1" = 1 ]; then printf "$2" "$1"; else printf "$3" "$1"; fi; }
