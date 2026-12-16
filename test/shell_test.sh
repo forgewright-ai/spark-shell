@@ -5886,9 +5886,10 @@ rc=0; out=$(sh "$SH" reminders delete test the garden hose 2>&1) || rc=$?; [ "$r
     && [ "$(sh "$SH" reminders delete "$u1" 2>&1)" = 'deleted: test the garden hose' ] && [ "$(grep -l 'garden hose' "$HOME"/calendar/*.ics | wc -l | tr -d ' ')" = 1 ] && ! grep -rq "$u1" "$HOME/calendar" \
     && ok "spark-shell reminders delete: a name two share is refused, the UID names one, and its file goes" || bad "reminders delete" "rc=$rc $out $(ls "$HOME/calendar")"
 # the timer and the stopwatch (#a5-timer): a length by rule; five at once and 24 hours at most; pause, more time, stop and its
-# undo; a file that does not read named and left; an end rung once, saying how late; the stopwatch's laps and a clock set back
+# undo; a file that does not read named and left; an end rung once by the bar's tick, saying how late; the stopwatch's laps, its
+# last, a clock set back and a file that does not read
 _tm=''; _tmd=$(tmpd)
-tmr() { TMR_DIR=$_tmd SPARK_SHELL_NO_CHIME=1 sh -c 'REPO=$1; shift; for m in "$REPO"/src/*.sh; do . "$m"; done; STATE_DIR=$TMR_DIR; TIMER_DIR=$STATE_DIR/timers; STOPWATCH_FILE=$STATE_DIR/stopwatch
+tmr() { TMR_DIR=$_tmd SPARK_SHELL_NO_CHIME=1 sh -c 'REPO=$1; shift; for m in "$REPO"/src/*.sh; do . "$m"; done; STATE_DIR=$TMR_DIR; TMP=$TMR_DIR/tmp; mkdir -p "$TMP"; TIMER_DIR=$STATE_DIR/timers; STOPWATCH_FILE=$STATE_DIR/stopwatch
     notify_send() { printf "%s|%s\n" "$2" "$3" >> "$STATE_DIR/rung"; }; "$@"' sh "$REPO" "$@"; }
 for _tl in 10m:600 1h30m:5400 90s:90 24h:86400 3600s:3600; do [ "$(tmr timer_length "${_tl%%:*}")" = "${_tl#*:}" ] || _tm="$_tm [length ${_tl%%:*}]"; done
 for _tl in 10 25h 1441m 10m10m 0m '' 1x 86401s; do ! tmr timer_length "$_tl" >/dev/null 2>&1 || _tm="$_tm [accepted $_tl]"; done
@@ -5898,20 +5899,26 @@ _t6=$(tmr timer_start 5m 2>&1) && _tm="$_tm [sixth: $_t6]"; [ "$_t6" = 'five tim
 case $(tmr timer_pause "$_ti") in 'paused, '*' left') ;; *) _tm="$_tm [pause]" ;; esac; grep -q '^LEFT=' "$_tmd/timers/$_ti" || _tm="$_tm [paused file]"
 case $(tmr timer_pause "$_ti") in 'going on, '*' left') ;; *) _tm="$_tm [go on]" ;; esac
 _te0=$(sed -n 's/^END=//p' "$_tmd/timers/$_ti"); tmr timer_add "$_ti" 5 >/dev/null; [ "$(sed -n 's/^END=//p' "$_tmd/timers/$_ti")" = $((_te0 + 300)) ] || _tm="$_tm [add 5]"
+[ "$(tmr panel_inverse clock timer-stop "$_ti")" = "timer-restore $_ti${TAB}the timer is back" ] || _tm="$_tm [undo: $(tmr panel_inverse clock timer-stop "$_ti")]"
 tmr timer_stop "$_ti" >/dev/null; [ ! -e "$_tmd/timers/$_ti" ] || _tm="$_tm [stop]"
-[ "$(tmr timer_back "$_ti" 2>&1)" = 'the timer is back' ] && [ -f "$_tmd/timers/$_ti" ] || _tm="$_tm [back]"
+[ "$(tmr timer_act timer-restore "$_ti" 2>&1)" = 'the timer is back' ] && [ -f "$_tmd/timers/$_ti" ] || _tm="$_tm [back]"
 rm -f "$_tmd"/timers/t-*; printf 'LENGTH=x\nEND=$(touch %s/ran)\n' "$_tmd" > "$_tmd/timers/t-1-1"
 _tb=$(tmr timer_files 2>&1); [ "$_tb" = 'a timer file does not read, and is left alone: t-1-1' ] && [ ! -e "$_tmd/ran" ] || _tm="$_tm [damaged: $_tb]"
 rm -f "$_tmd/timers/t-1-1"; _tn=$(date +%s); printf 'LENGTH=60\nEND=%s\nWORDS=eggs\n' $((_tn - 1)) > "$_tmd/timers/t-$_tn-1"; printf 'LENGTH=60\nEND=%s\nWORDS=tea\n' $((_tn - 600)) > "$_tmd/timers/t-$_tn-2"
-tmr timer_ring; tmr timer_ring
+tmr timer_tick || _tm="$_tm [tick: no line]"; ! tmr timer_tick || _tm="$_tm [tick: a line with nothing to show]"
 [ "$(sort "$_tmd/rung" | tr '\n' ' ')" = 'eggs|the time is up tea|it ended 10 min ago ' ] || _tm="$_tm [rung: $(tr '\n' ' ' < "$_tmd/rung")]"
 _ta=$(tmr timer_act timer-stop "t-$_tn-1" 2>&1); [ "$_ta" = "done" ] && [ ! -e "$_tmd/timers/t-$_tn-1" ] || _tm="$_tm [done: $_ta]"
 tmr stopwatch_toggle >/dev/null; tmr stopwatch_lap >/dev/null; tmr stopwatch_lap >/dev/null
 [ "$(grep -c '^LAP=' "$_tmd/stopwatch")" = 2 ] && grep -q '^START=' "$_tmd/stopwatch" || _tm="$_tm [laps: $(cat "$_tmd/stopwatch")]"
 case $(tmr stopwatch_toggle) in 'the stopwatch stopped at 00:0'?) ;; *) _tm="$_tm [stop sw]" ;; esac
-printf 'START=%s\n' $(( $(date +%s) + 3600 )) > "$_tmd/stopwatch"; _tz=$(tmr stopwatch_run) && _tm="$_tm [clock back: $_tz]"; [ "$_tz" = 0 ] || _tm="$_tm [below zero: $_tz]"
+printf 'START=%s\n' $(( $(date +%s) + 3600 )) > "$_tmd/stopwatch"; _tz=$(tmr stopwatch_time) && _tm="$_tm [clock back: $_tz]"; [ "$_tz" = 0 ] || _tm="$_tm [below zero: $_tz]"
+{ echo "START=$(date +%s)"; _tn=0; while [ "$_tn" -lt 98 ]; do echo LAP=1; _tn=$((_tn + 1)); done; } > "$_tmd/stopwatch"
+case $(tmr stopwatch_lap) in 'lap 99 at '*'99 laps at most') ;; *) _tm="$_tm [last lap]" ;; esac; ! tmr stopwatch_lap >/dev/null || _tm="$_tm [a 100th lap]"
+case $(tmr timer_rows) in *"lap 99 at"*) ;; *) _tm="$_tm [lap rows]" ;; esac
+printf 'START=$(touch %s/ran)\n' "$_tmd" > "$_tmd/stopwatch"; _tb=$(tmr stopwatch_toggle) && _tm="$_tm [damaged stopwatch run]"
+[ "$_tb" = 'the stopwatch file does not read, and is left alone: stopwatch' ] && [ ! -e "$_tmd/ran" ] && tmr timer_rows | grep -q "$_tb" || _tm="$_tm [damaged stopwatch: $_tb]"
 [ "$(tmr stopwatch_clear)" = 'the stopwatch is cleared' ] && [ ! -e "$_tmd/stopwatch" ] || _tm="$_tm [clear]"
-[ -z "$_tm" ] && ok "timer and stopwatch (#a5-timer): lengths by rule, 24 hours and five at most; pause, go on, five minutes more, stop and back; a file that does not read named and never run; each end rung once, a late one saying how late; done; the stopwatch's laps, a stop, a clock set back shows zero, clear" || bad "timer" "$_tm"
+[ -z "$_tm" ] && ok "timer and stopwatch (#a5-timer): lengths by rule, 24 hours and five at most; pause, go on, five minutes more, stop and its undo; a file that does not read named and never run; each end rung once by the bar's tick, a late one saying how late; done; the stopwatch's laps and its 99th, a stop, a clock set back shows zero, a file that does not read, clear" || bad "timer" "$_tm"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://reminders/rows"}}' "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_delete\",\"arguments\":{\"name\":\"$u2\"}}}" "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}}}" | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide reminders 2>/dev/null)
 printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "ring" and .tool == {name: "reminders_done", arguments: {name: $u}} and ([.more[] | .name + ":" + .said] == ["reminders_done:done", "reminders_snooze:again in 10 minutes", "reminders_delete:delete"])' >/dev/null \
     && [ "$(printf '%s\n' "$j" | jq -c --arg u "$u2" 'select(.id == 3) | .result.structuredContent | [.receipt, .undo, .effect.operation]')" = "[\"deleted: test the garden hose\",{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}},\"deleted\"]" ] \
@@ -8310,8 +8317,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 302 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 302 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 303 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 303 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"
@@ -8640,7 +8647,7 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_update system_update_system theme_install timer_again vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_update system_update_system theme_install timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
 # person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back

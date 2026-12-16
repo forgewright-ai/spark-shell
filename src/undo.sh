@@ -24,6 +24,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         clock:format) pair_row "$(printf 'format %s' "$(time_pref CLOCK_FORMAT 24)")" "$(tl 'clock format restored')" ;;
         clock:week) pair_row "$(printf 'week %s' "$(time_pref WEEK_START sunday)")" "$(tl 'first weekday restored')" ;;
         clock:zone) _z=$(time_zone); time_zone_valid "$_z" && pair_row "$(printf 'zone %s' "$_z")" "$(tl 'time zone restored')" ;;
+        clock:timer-stop) timer_file "$_arg" >/dev/null && [ -z "$(timer_value "$_tf" RUNG)" ] && pair_row "$(printf 'timer-restore %s' "$_arg")" "$(tl 'the timer is back')" ;;   # an ended one's done has none
         mouse:*|touchpad:*|keyboard:repeat-delay|keyboard:repeat-rate|keyboard:caps|keyboard:compose)
             input_spec "$_p" "$_a" || return 0
             eval "_old=\$$input_key"

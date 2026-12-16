@@ -10649,12 +10649,6 @@ msgstr "home: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
 msgid "%s is not something the calendar does"
 msgstr "%s não é algo que o calendário faz"
 
-msgid "%s lap"
-msgstr "%s volta"
-
-msgid "%s laps"
-msgstr "%s voltas"
-
 msgid "%s no bar of ours runs, so it cannot ring; the calendar shows the time left"
 msgstr "%s nenhuma barra nossa está rodando, então ele não pode tocar; o calendário mostra o tempo restante"
 
@@ -10700,8 +10694,11 @@ msgstr "nenhum timer se chama %s agora"
 msgid "paused, %s left"
 msgstr "pausado, faltam %s"
 
-msgid "stopwatch 00:00 %s the clock changed"
-msgstr "cronômetro 00:00 %s o relógio mudou"
+msgid "the clock changed"
+msgstr "o relógio mudou"
+
+msgid "the stopwatch file does not read, and is left alone: %s"
+msgstr "o arquivo do cronômetro não pode ser lido e fica como está: %s"
 
 msgid "stopwatch"
 msgstr "cronômetro"

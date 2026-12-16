@@ -1354,7 +1354,7 @@ fn view_named(providers: &[Provider], name: &str) -> Option<View> {
 
 /// The steps that make a new thing in a place (a note, a reminder): the row that offers one wears the New key, which
 /// does it there (v0.169), as F7 makes a folder among files.
-const NEW_STEPS: [&str; 3] = ["notes_new", "reminders_add", "timer_start"];
+const NEW_STEPS: [&str; 2] = ["notes_new", "reminders_add"];
 
 /// The step that opens the page of a bar module's own settings (#a5-bar-module-row): the dialog goes there itself,
 /// so Esc comes back to the module's row. Its "page" argument names the page, from the bar's table.
@@ -4917,9 +4917,27 @@ impl App {
         match key {
             HintKey::Rename => self.rename_key(),
             HintKey::Actions => self.actions_key(),
+            _ if self.lit_step_key(key) => {}
             _ if self.row_named_key(key) => {}
             _ => self.files_key(key),
         }
+    }
+
+    /// A key a step of the lit row wears (a timer's stop: F8) does that step, as the step picked from its actions would
+    /// (#a5-timer). Files keep their own keys.
+    fn lit_step_key(&mut self, key: HintKey) -> bool {
+        let label = self.cfg.keys.label(key).to_string();
+        if label.is_empty() || self.files_pane_view().is_some() {
+            return false;
+        }
+        let Some((p, row)) = self.lit_row().filter(|_| self.in_list) else {
+            return false;
+        };
+        let Some(call) = row.more.iter().find(|c| c.key.as_deref() == Some(label.as_str())).cloned() else {
+            return false;
+        };
+        self.pick_step(p, call, &row.text);
+        true
     }
 
     /// A key a row of the view wears as its own (new note: F7) does that row, as Enter on it would (v0.169). Files

@@ -1,11 +1,13 @@
 # shellcheck extended-analysis=false
 # --- timer (#a5-timer): the time domain beside reminders. Words: timer, length, time left; the stopwatch
 # sets: STOPWATCH_FILE TIMER_DIR
-# reads: PANEL_SEP STATE_DIR
+# reads: PANEL_SEP STATE_DIR TAB TMP
 TIMER_DIR=$STATE_DIR/timers
 STOPWATCH_FILE=$STATE_DIR/stopwatch
 # A timer is one small file in TIMER_DIR, never sourced: LENGTH (seconds), WORDS, and either END (the time of day it ends, so
 # a clock change or a suspend never moves it) or LEFT (the seconds left while it is paused); RUNG once its end has rung.
+# A stopped one waits in TIMER_DIR/.stopped for its undo. The bar's loop looks for an end each second (timer_tick); tmux's
+# line, every 15 seconds where no bar of ours runs (the Mac)
 
 timer_length() {   # timer_length WORD -> its seconds: 10m, 1h30m, 90s, 2h; 24 hours at most; false for anything else
     case $1 in ''|*[!0-9hms]*) return 1 ;; esac
@@ -20,17 +22,18 @@ timer_length() {   # timer_length WORD -> its seconds: 10m, 1h30m, 90s, 2h; 24 h
         if (t < 1 || t > 86400) exit 1
         print t }'
 }
-timer_value() { sed -n "s/^$2=//p" "$1" | head -1; }   # timer_value FILE KEY -> its value; a file is read, never run
+timer_value() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1; }   # timer_value FILE KEY -> its value; a file is read, never run
 timer_ok() {   # timer_ok FILE -> 0 when it reads: a length, and an end or a time left, each a number
+    [ -f "$1" ] && [ ! -L "$1" ] || return 1
     _tvl=$(timer_value "$1" LENGTH); _tve=$(timer_value "$1" END); _tvf=$(timer_value "$1" LEFT)
     case $_tvl in ''|*[!0-9]*) return 1 ;; esac
     case $_tve$_tvf in ''|*[!0-9]*) return 1 ;; esac
     [ -z "$_tve" ] || [ -z "$_tvf" ]
 }
+timer_any() { for _tay in "$TIMER_DIR"/t-*; do [ -e "$_tay" ] && return 0; done; return 1; }   # no fork: the bar asks each second
 timer_files() {   # -> each timer's file that reads, the soonest end first; one that does not read is named once on stderr, never acted on
-    [ -d "$TIMER_DIR" ] || return 0
+    timer_any || return 0
     for _tf in "$TIMER_DIR"/t-*; do
-        [ -f "$_tf" ] && [ ! -L "$_tf" ] || continue
         timer_ok "$_tf" || { echo "$(tl 'a timer file does not read, and is left alone: %s' "${_tf##*/}")" >&2; continue; }
         _tfe=$(timer_value "$_tf" END); [ -n "$_tfe" ] || _tfe=$(( $(date +%s) + $(timer_value "$_tf" LEFT) ))
         printf '%s\t%s\n' "$_tfe" "$_tf"
@@ -45,84 +48,86 @@ timer_words_left() {   # timer_words_left SECONDS -> minutes until the last minu
     if [ "$1" -gt 60 ]; then echo "$(tl '%s min' $(( ($1 + 59) / 60 )))"; else echo "$(tl '%s s' "$1")"; fi
 }
 timer_write() {   # timer_write FILE KEY=VALUE... -- the whole file in one step, private
-    mkdir_private "$TIMER_DIR" || return 1
-    _twn=$(mktemp "$TIMER_DIR/.new.XXXXXX") || return 1
+    mkdir_private "${1%/*}" || return 1
+    _twn=$(mktemp "${1%/*}/.new.XXXXXX") || return 1
     _twf=$1; shift; printf '%s\n' "$@" > "$_twn" && mv -f "$_twn" "$_twf" || { rm -f "$_twn"; return 1; }
 }
-timer_start() {   # timer_start LENGTH WORDS... -> the receipt and the new timer's id; refused: a sixth, over 24 hours, not a length
-    _tsl=$(timer_length "$1") || { echo "$(tl 'a length is like 10m, 1h30m or 90s, 24 hours at most')"; return 1; }
-    shift; _tsw=$(printf '%s' "$*" | tr -d '\000-\037\177' | cut_chars 60)
+timer_put() { timer_write "$1" "LENGTH=$2" "$3" "WORDS=$(timer_value "$1" WORDS)"; }   # timer_put FILE LENGTH END=TIME|LEFT=SECONDS -- its words kept, not rung
+timer_id_ok() { case $1 in t-[0-9]*) ;; *) return 1 ;; esac; case $1 in *[!a-z0-9-]*) return 1 ;; esac; }
+timer_file() {   # timer_file ID -- _tf its file, when it is one of ours and reads; else says so, false
+    _tf=$TIMER_DIR/$1
+    timer_id_ok "$1" && timer_ok "$_tf" || { echo "$(tl 'no timer is called %s now' "$1")"; return 1; }
+}
+timer_room() {   # false, saying so, while five timers run
     [ "$(timer_files 2>/dev/null | grep -c . || :)" -lt 5 ] || { echo "$(tl 'five timers run already, the most there can be')"; return 1; }
+}
+timer_start() {   # timer_start LENGTH WORDS... -> the new timer's id; refused with the reason: not a length, over 24 hours, a sixth
+    _tsl=$(timer_length "$1") || { echo "$(tl 'a length is like 10m, 1h30m or 90s, 24 hours at most')"; return 1; }
+    shift; _tsw=$(printf '%s' "$*" | tr -d '\000-\037\177' | sed 's/^ *//' | cut_chars 60)
+    timer_room || return 1
     _tsn=$(date +%s); _tsf=$TIMER_DIR/t-$_tsn-$$
     timer_write "$_tsf" "LENGTH=$_tsl" "END=$((_tsn + _tsl))" "WORDS=$_tsw" || { echo "$(tl 'the timer could not be kept')"; return 1; }
     printf '%s\n' "${_tsf##*/}"
 }
-timer_file() {   # timer_file ID -> its file, when it is one of ours and reads
-    case $1 in t-[0-9]*) ;; *) return 1 ;; esac
-    case $1 in *[!a-z0-9-]*) return 1 ;; esac
-    [ -f "$TIMER_DIR/$1" ] && [ ! -L "$TIMER_DIR/$1" ] && timer_ok "$TIMER_DIR/$1" || return 1
-    printf '%s' "$TIMER_DIR/$1"
-}
 timer_pause() {   # timer_pause ID -- a running timer paused, a paused one going on; an ended one stays as it is
-    _tpf=$(timer_file "$1") || { echo "$(tl 'no timer is called %s now' "$1")"; return 1; }
-    _tpe=$(timer_value "$_tpf" END); _tpl=$(timer_value "$_tpf" LENGTH); _tpw=$(timer_value "$_tpf" WORDS)
-    if [ -n "$_tpe" ]; then
-        _tpn=$((_tpe - $(date +%s))); [ "$_tpn" -gt 0 ] || { echo "$(tl 'the timer has ended')"; return 1; }
-        timer_write "$_tpf" "LENGTH=$_tpl" "LEFT=$_tpn" "WORDS=$_tpw" && echo "$(tl 'paused, %s left' "$(timer_words_left "$_tpn")")"
-    else
-        _tpn=$(timer_value "$_tpf" LEFT)
-        timer_write "$_tpf" "LENGTH=$_tpl" "END=$(( $(date +%s) + _tpn ))" "WORDS=$_tpw" && echo "$(tl 'going on, %s left' "$(timer_words_left "$_tpn")")"
+    timer_file "$1" || return 1
+    _tpl=$(timer_value "$_tf" LENGTH); _tpe=$(timer_value "$_tf" END)
+    if [ -z "$_tpe" ]; then
+        _tpn=$(timer_value "$_tf" LEFT)
+        timer_put "$_tf" "$_tpl" "END=$(( $(date +%s) + _tpn ))" && echo "$(tl 'going on, %s left' "$(timer_words_left "$_tpn")")"
+        return
     fi
+    _tpn=$((_tpe - $(date +%s))); [ "$_tpn" -gt 0 ] || { echo "$(tl 'the timer has ended')"; return 1; }
+    timer_put "$_tf" "$_tpl" "LEFT=$_tpn" && echo "$(tl 'paused, %s left' "$(timer_words_left "$_tpn")")"
 }
-timer_add() {   # timer_add ID MINUTES -- one minute or five more; a paused timer keeps them too
+timer_add() {   # timer_add ID MINUTES -- one minute or five more; a paused timer keeps them too, an ended one runs again for them
     case $2 in 1|5) ;; *) echo "$(tl 'a timer takes one minute or five more')"; return 1 ;; esac
-    _taf=$(timer_file "$1") || { echo "$(tl 'no timer is called %s now' "$1")"; return 1; }
-    _tae=$(timer_value "$_taf" END); _tal=$(timer_value "$_taf" LENGTH); _taw=$(timer_value "$_taf" WORDS)
-    if [ -n "$_tae" ]; then
-        _tan=$(date +%s); [ "$_tae" -gt "$_tan" ] || _tae=$_tan   # an ended timer starts again from now
-        timer_write "$_taf" "LENGTH=$((_tal + $2 * 60))" "END=$((_tae + $2 * 60))" "WORDS=$_taw" || return 1
-        echo "$(tl '%s left' "$(timer_words_left $((_tae + $2 * 60 - _tan)))")"
-    else
-        _tal2=$(timer_value "$_taf" LEFT)
-        timer_write "$_taf" "LENGTH=$((_tal + $2 * 60))" "LEFT=$((_tal2 + $2 * 60))" "WORDS=$_taw" && echo "$(tl 'paused, %s left' "$(timer_words_left $((_tal2 + $2 * 60)))")"
+    timer_file "$1" || return 1
+    _tal=$(( $(timer_value "$_tf" LENGTH) + $2 * 60 )); _tae=$(timer_value "$_tf" END)
+    if [ -z "$_tae" ]; then
+        _tan=$(( $(timer_value "$_tf" LEFT) + $2 * 60 ))
+        timer_put "$_tf" "$_tal" "LEFT=$_tan" && echo "$(tl 'paused, %s left' "$(timer_words_left "$_tan")")"
+        return
     fi
+    _tan=$(date +%s); [ "$_tae" -gt "$_tan" ] || _tae=$_tan
+    _tae=$((_tae + $2 * 60))
+    timer_put "$_tf" "$_tal" "END=$_tae" && echo "$(tl '%s left' "$(timer_words_left $((_tae - _tan)))")"
 }
-timer_stop() {   # timer_stop ID -- gone; its file kept aside for the undo while its end has not passed
-    _tof=$(timer_file "$1") || { echo "$(tl 'no timer is called %s now' "$1")"; return 1; }
-    mkdir_private "$TIMER_DIR/.stopped" && mv -f "$_tof" "$TIMER_DIR/.stopped/$1" || { echo "$(tl 'the timer could not be stopped')"; return 1; }
+timer_stop() {   # timer_stop ID -- an ended timer done; another stopped, kept aside a day for its undo
+    timer_file "$1" || return 1
+    if [ -n "$(timer_value "$_tf" RUNG)" ]; then rm -f "$_tf" && echo "$(tl 'done')"; return; fi
+    mkdir_private "$TIMER_DIR/.stopped" && mv -f "$_tf" "$TIMER_DIR/.stopped/$1" || { echo "$(tl 'the timer could not be stopped')"; return 1; }
+    find "$TIMER_DIR/.stopped" -type f -mmin +1440 -exec rm -f {} + 2>/dev/null || :
     echo "$(tl 'the timer is stopped')"
 }
-timer_back() {   # timer_back ID -- a stopped timer back as it was, while its end has not passed
+timer_restore() {   # timer_restore ID -- a stopped timer back as it was, while its end has not passed: the stop's undo
     _tbf=$TIMER_DIR/.stopped/$1
-    case $1 in t-[0-9]*) ;; *) return 1 ;; esac
-    case $1 in *[!a-z0-9-]*) return 1 ;; esac
-    [ -f "$_tbf" ] && timer_ok "$_tbf" || { echo "$(tl 'that timer cannot come back')"; return 1; }
+    timer_id_ok "$1" && timer_ok "$_tbf" || { echo "$(tl 'that timer cannot come back')"; return 1; }
     _tbe=$(timer_value "$_tbf" END)
     [ -z "$_tbe" ] || [ "$_tbe" -gt "$(date +%s)" ] || { echo "$(tl 'that timer has ended, so it does not come back')"; return 1; }
+    timer_room || return 1
     mv -f "$_tbf" "$TIMER_DIR/$1" && echo "$(tl 'the timer is back')"
 }
-timer_done() {   # timer_done ID -- an ended timer, rung, put away
-    _tdf=$(timer_file "$1") || { echo "$(tl 'no timer is called %s now' "$1")"; return 1; }
-    rm -f "$_tdf" && echo "$(tl 'done')"
-}
 timer_again() {   # timer_again ID -- an ended timer started again, the same length
-    _tgf=$(timer_file "$1") || { echo "$(tl 'no timer is called %s now' "$1")"; return 1; }
-    _tgl=$(timer_value "$_tgf" LENGTH); _tgw=$(timer_value "$_tgf" WORDS)
-    timer_write "$_tgf" "LENGTH=$_tgl" "END=$(( $(date +%s) + _tgl ))" "WORDS=$_tgw" && echo "$(tl 'again, %s' "$(timer_words_left "$_tgl")")"
+    timer_file "$1" || return 1
+    _tgl=$(timer_value "$_tf" LENGTH)
+    timer_put "$_tf" "$_tgl" "END=$(( $(date +%s) + _tgl ))" && echo "$(tl 'again, %s' "$(timer_words_left "$_tgl")")"
 }
-timer_ring() {   # each timer whose end has come rings once: the reminder's chime and a notification with its words, and how
-    # late when its end passed a while ago (the machine off, no bar, a suspend); RUNG kept in its own file
+timer_ring() {   # -> the id of each timer whose end has come, rung once: the reminder's chime and a notification with its words,
+    # and how late when its end passed a while ago (the machine off, no bar, a suspend). The bar and tmux's line both ask: one at a time
+    timer_any && lock_take_fresh "$TIMER_DIR/.ring" || return 0
     _trn=$(date +%s)
     timer_files 2>/dev/null | while IFS= read -r _trf; do
-        _tre=$(timer_value "$_trf" END); [ -n "$_tre" ] && [ "$_tre" -le "$_trn" ] || continue
-        [ -z "$(timer_value "$_trf" RUNG)" ] || continue
+        _tre=$(timer_value "$_trf" END); [ -n "$_tre" ] && [ "$_tre" -le "$_trn" ] && [ -z "$(timer_value "$_trf" RUNG)" ] || continue
         _trw=$(timer_value "$_trf" WORDS); [ -n "$_trw" ] || _trw=$(tl 'the timer')
         _trl=$((_trn - _tre)); _trs=$(tl 'the time is up')
         [ "$_trl" -le 2 ] || _trs=$(tl 'it ended %s ago' "$(timer_words_left "$_trl")")
         printf 'RUNG=%s\n' "$_trn" >> "$_trf"
         [ -n "${SPARK_SHELL_NO_CHIME:-}" ] || rem_chime
         notify_send x-spark-shell.timer "$_trw" "$_trs" clock 'open the calendar'
+        printf '%s\n' "${_trf##*/}"
     done
+    lock_drop "$TIMER_DIR/.ring"
 }
 timer_next() {   # -> SECONDS<tab>WORDS of the running timer to end next, for the bar; nothing while none runs
     timer_files 2>/dev/null | while IFS= read -r _tnf; do
@@ -131,31 +136,51 @@ timer_next() {   # -> SECONDS<tab>WORDS of the running timer to end next, for th
         printf '%s\t%s\n' "$_tnl" "$(timer_value "$_tnf" WORDS)"; break
     done
 }
-
-# the stopwatch: one file, its start and its laps as times of day; it runs with the dialog shut
-stopwatch_value() { [ -f "$STOPWATCH_FILE" ] && [ ! -L "$STOPWATCH_FILE" ] && timer_value "$STOPWATCH_FILE" "$1"; }
-stopwatch_ok() { _swo=$(stopwatch_value START) || return 1; case $_swo in ''|*[!0-9]*) return 1 ;; esac; }
-stopwatch_run() {   # -> the seconds it has run: since its start, plus what it ran before a stop; 0 when the clock went back past its start
-    _sws=$(stopwatch_value START); _swb=$(stopwatch_value BEFORE); _swb=${_swb:-0}
-    case $_swb in *[!0-9]*) _swb=0 ;; esac
-    if [ -n "$_sws" ]; then _swr=$(( $(date +%s) - _sws )); [ "$_swr" -ge 0 ] || { printf '0'; return 2; }; printf '%s' $((_swr + _swb))
-    else printf '%s' "$_swb"; fi
+timer_tick() {   # each second of the bar's loop: each end come rung; 0 when the line is drawn again now, an end rung or the last
+    # minute of one under way, whose seconds it shows
+    timer_any || return 1
+    [ -z "$(timer_ring)" ] || return 0
+    _ttn=$(timer_next); [ -n "$_ttn" ] && [ "${_ttn%%"$TAB"*}" -le 61 ]
 }
-stopwatch_toggle() {   # started from where it stood, or stopped where it is
-    mkdir_private "$STATE_DIR" || return 1
-    _swl=$( [ ! -f "$STOPWATCH_FILE" ] || sed -n 's/^LAP=\([0-9]*\)$/\1/p' "$STOPWATCH_FILE" | head -99)
-    if stopwatch_ok; then _swn=$(stopwatch_run) || _swn=0
-        { printf 'BEFORE=%s\n' "$_swn"; [ -z "$_swl" ] || printf 'LAP=%s\n' $_swl; } > "$STOPWATCH_FILE.new" && mv -f "$STOPWATCH_FILE.new" "$STOPWATCH_FILE" && echo "$(tl 'the stopwatch stopped at %s' "$(timer_clock "$_swn")")"
-    else _swb=$(stopwatch_value BEFORE 2>/dev/null || :)
-        { printf 'START=%s\n' "$(date +%s)"; [ -z "$_swb" ] || printf 'BEFORE=%s\n' "$_swb"; [ -z "$_swl" ] || printf 'LAP=%s\n' $_swl; } > "$STOPWATCH_FILE.new" && mv -f "$STOPWATCH_FILE.new" "$STOPWATCH_FILE" && echo "$(tl 'the stopwatch runs')"
+timer_can_ring() {   # 0 when something here looks for an end: our bar each second, or tmux's line (macOS: up to 15 seconds late)
+    sparkbar_draws 2>/dev/null || bar_loop_pid >/dev/null 2>&1 || [ -n "${TMUX:-}" ]
+}
+
+# the stopwatch: one file, its start while it runs, what it ran before, and its laps; it runs with the dialog shut
+stopwatch_value() { timer_value "$STOPWATCH_FILE" "$1"; }
+stopwatch_ok() {   # 0 when its file reads, or there is none: START, BEFORE and each LAP a number
+    [ -e "$STOPWATCH_FILE" ] || [ -L "$STOPWATCH_FILE" ] || return 0
+    [ -f "$STOPWATCH_FILE" ] && [ ! -L "$STOPWATCH_FILE" ] && ! grep -qv '^\(START\|BEFORE\|LAP\)=[0-9][0-9]*$' "$STOPWATCH_FILE"
+}
+stopwatch_bad() { echo "$(tl 'the stopwatch file does not read, and is left alone: %s' "${STOPWATCH_FILE##*/}")"; }
+stopwatch_time() {   # -> the seconds it has run: before its last stop, plus since its start while it runs. A clock set back past its
+    # start: 0, and false
+    _sws=$(stopwatch_value START); _swb=$(stopwatch_value BEFORE); _swr=0
+    [ -z "$_sws" ] || _swr=$(( $(date +%s) - _sws ))
+    [ "$_swr" -ge 0 ] || { printf 0; return 1; }
+    printf '%s' $(( ${_swb:-0} + _swr ))
+}
+stopwatch_laps() { sed -n 's/^LAP=//p' "$STOPWATCH_FILE" 2>/dev/null; }   # -> each lap's time run, the first first
+stopwatch_toggle() {   # started from where it stood, or stopped where it is; its laps kept
+    stopwatch_ok || { stopwatch_bad; return 1; }
+    _swn=$(stopwatch_time) || _swn=0
+    # shellcheck disable=SC2046   # each lap a word: LAP=SECONDS
+    if [ -n "$(stopwatch_value START)" ]; then
+        timer_write "$STOPWATCH_FILE" "BEFORE=$_swn" $(stopwatch_laps | sed 's/^/LAP=/') && echo "$(tl 'the stopwatch stopped at %s' "$(timer_clock "$_swn")")"
+    else
+        timer_write "$STOPWATCH_FILE" "START=$(date +%s)" "BEFORE=$_swn" $(stopwatch_laps | sed 's/^/LAP=/') && echo "$(tl 'the stopwatch runs')"
     fi
 }
 stopwatch_lap() {   # a lap marked at the time run; 99 at most, said at the last
-    stopwatch_ok || { echo "$(tl 'the stopwatch is not running')"; return 1; }
-    _swc=$(grep -c '^LAP=' "$STOPWATCH_FILE" || :)
+    stopwatch_ok || { stopwatch_bad; return 1; }
+    [ -n "$(stopwatch_value START)" ] || { echo "$(tl 'the stopwatch is not running')"; return 1; }
+    _swc=$(stopwatch_laps | grep -c . || :)
     [ "$_swc" -lt 99 ] || { echo "$(tl 'the stopwatch keeps 99 laps at most')"; return 1; }
-    _swn=$(stopwatch_run) || _swn=0
-    printf 'LAP=%s\n' "$_swn" >> "$STOPWATCH_FILE" && echo "$(tl 'lap %s at %s' $((_swc + 1)) "$(timer_clock "$_swn")")"
+    _swn=$(stopwatch_time) || _swn=0
+    printf 'LAP=%s\n' "$_swn" >> "$STOPWATCH_FILE" || return 1
+    _swl=$(tl 'lap %s at %s' $((_swc + 1)) "$(timer_clock "$_swn")")
+    [ "$_swc" -lt 98 ] || _swl="$_swl $PANEL_SEP $(tl 'the stopwatch keeps 99 laps at most')"
+    echo "$_swl"
 }
 stopwatch_clear() { rm -f "$STOPWATCH_FILE" && echo "$(tl 'the stopwatch is cleared')"; }
 timer_clock() {   # timer_clock SECONDS -> 1:05:09, or 05:09 under an hour
@@ -163,14 +188,11 @@ timer_clock() {   # timer_clock SECONDS -> 1:05:09, or 05:09 under an hour
 }
 timer_act() {   # timer_act ACTION ARG -> one line; 1 when refused: the calendar's timers and stopwatch, as the clock section's steps
     case $1 in
-        timer-start) case $2 in
-                back\ *) timer_back "${2#back }" ;;
-                *) _tag=$(timer_start $2) || { printf '%s\n' "$_tag"; return 1; }   # LENGTH then its words, split as typed
-                   timer_ring_said "$_tag" ;;
-            esac ;;
+        timer-start) _tas=${2%% *}; _tas=$(timer_start "$_tas" "${2#"$_tas"}") || { printf '%s\n' "$_tas"; return 1; }
+            timer_started "$_tas" ;;
         timer-pause) timer_pause "$2" ;;
-        timer-stop) _tsx=$(timer_file "$2") || { echo "$(tl 'no timer is called %s now' "$2")"; return 1; }
-            if [ -n "$(timer_value "$_tsx" RUNG)" ]; then timer_done "$2"; else timer_stop "$2"; fi ;;   # an ended one: done
+        timer-stop) timer_stop "$2" ;;
+        timer-restore) timer_restore "$2" ;;
         timer-add) timer_add "${2%% *}" "${2##*minutes=}" ;;
         timer-again) timer_again "$2" ;;
         stopwatch-run) stopwatch_toggle ;;
@@ -179,27 +201,26 @@ timer_act() {   # timer_act ACTION ARG -> one line; 1 when refused: the calendar
         *) echo "$(tl '%s is not something the calendar does' "$1")"; return 1 ;;
     esac
 }
-timer_ring_said() {   # timer_ring_said ID -> the start's receipt: its length, and a word when nothing here can ring it
-    _trf=$TIMER_DIR/$1
-    _trt=$(tl 'a timer of %s' "$(timer_words_left "$(timer_value "$_trf" LENGTH)")")
-    if bar_rings_here; then echo "$_trt"; else echo "$_trt $(tl '%s no bar of ours runs, so it cannot ring; the calendar shows the time left' "$PANEL_SEP")"; fi
+timer_started() {   # timer_started ID -> the start's receipt: its length, and a word when nothing here can ring it
+    _tdl=$(tl 'a timer of %s' "$(timer_words_left "$(timer_value "$TIMER_DIR/$1" LENGTH)")")
+    if timer_can_ring; then echo "$_tdl"; else echo "$_tdl $(tl '%s no bar of ours runs, so it cannot ring; the calendar shows the time left' "$PANEL_SEP")"; fi
 }
-bar_rings_here() {   # 0 when something here looks for an end each second or so: our bar, or tmux's line (macOS: up to 15 seconds late)
-    [ -n "${SPARK_SHELL_RINGS:-}" ] && return 0
-    sparkbar_draws 2>/dev/null || bar_loop_pid >/dev/null 2>&1 || [ -n "${TMUX:-}" ]
-}
-timer_rows() {   # the calendar's timers, under their heading: a new one, each with its time left and its words (paused, ended), the stopwatch
-    printf -- '-\t%s\ttimer-start\t%s||\n' "$(tl 'new timer')" "$(tl timers)"
-    timer_files | while IFS= read -r _trf; do
+timer_rows() {   # the calendar's timers, under their heading: a new one, each with its time left and its words (paused, ended), a
+    # file that does not read named; the stopwatch, its laps
+    _trh=$(tl timers)
+    printf -- '-\t%s\ttimer-start\t%s||\n' "$(tl 'new timer')" "$_trh"
+    timer_files 2> "$TMP/timer.bad" | while IFS= read -r _trf; do
         _tri=${_trf##*/}; _trw=$(timer_value "$_trf" WORDS); [ -n "$_trw" ] || _trw=$(tl timer)
-        if [ -n "$(timer_value "$_trf" RUNG)" ]; then printf -- '-\t%s %s %s\ttimer-again %s\t%s||\n' "$_trw" "$PANEL_SEP" "$(tl ended)" "$_tri" "$(tl timers)"
-        elif [ -n "$(timer_value "$_trf" LEFT)" ]; then printf -- '-\t%s %s %s\ttimer-pause %s\t%s||\n' "$_trw" "$PANEL_SEP" "$(tl 'paused, %s left' "$(timer_words_left "$(timer_left "$_trf")")")" "$_tri" "$(tl timers)"
-        else printf -- '-\t%s %s %s\ttimer-pause %s\t%s||\n' "$_trw" "$PANEL_SEP" "$(tl '%s left' "$(timer_words_left "$(timer_left "$_trf")")")" "$_tri" "$(tl timers)"; fi
+        if [ -n "$(timer_value "$_trf" RUNG)" ]; then _tra="timer-again $_tri"; _trs=$(tl ended)
+        else _tra="timer-pause $_tri"; _trs=$(tl '%s left' "$(timer_words_left "$(timer_left "$_trf")")")
+            [ -z "$(timer_value "$_trf" LEFT)" ] || _trs=$(tl 'paused, %s left' "$(timer_words_left "$(timer_left "$_trf")")"); fi
+        printf -- '-\t%s %s %s\t%s\t%s||\n' "$_trw" "$PANEL_SEP" "$_trs" "$_tra" "$_trh"
     done
-    _swr=$(stopwatch_run) || { printf -- '-\t%s\tstopwatch-run\t%s||\n' "$(tl 'stopwatch 00:00 %s the clock changed' "$PANEL_SEP")" "$(tl timers)"; return 0; }
-    _swc=$( [ ! -f "$STOPWATCH_FILE" ] || grep -c '^LAP=' "$STOPWATCH_FILE" || :)
-    _swt="$(tl stopwatch) $(timer_clock "$_swr")"; [ "${_swc:-0}" -eq 0 ] || _swt="$_swt $PANEL_SEP $(tln "$_swc" '%s lap' '%s laps')"
-    stopwatch_ok || [ "$_swr" -gt 0 ] || _swt=$(tl stopwatch)
-    printf -- '-\t%s\tstopwatch-run\t%s||\n' "$_swt" "$(tl timers)"
+    while IFS= read -r _trb; do printf -- '-\t%s\tshow\t%s||\n' "$_trb" "$_trh"; done < "$TMP/timer.bad"
+    stopwatch_ok || { printf -- '-\t%s\tshow\t%s||\n' "$(stopwatch_bad)" "$_trh"; return 0; }
+    if ! _swr=$(stopwatch_time); then _swt="$(tl stopwatch) 00:00 $PANEL_SEP $(tl 'the clock changed')"
+    elif [ -e "$STOPWATCH_FILE" ]; then _swt="$(tl stopwatch) $(timer_clock "$_swr")"
+    else _swt=$(tl stopwatch); fi
+    printf -- '-\t%s\tstopwatch-run\t%s||\n' "$_swt" "$_trh"
+    _swc=0; for _swl in $(stopwatch_laps); do _swc=$((_swc + 1)); printf -- '-\t%s\tshow\t%s||\n' "$(tl 'lap %s at %s' "$_swc" "$(timer_clock "$_swl")")" "$_trh"; done
 }
-

@@ -3,13 +3,15 @@
 ## vnext
 
 - A timer: type timer 10m, timer 1h30m or timer 90s tea over the
-  calendar. The bar shows the time left beside the clock, and the timer
-  rings at its end with the reminder's chime and a notification, even
-  after a restart, saying how late when it missed its end. Enter pauses
-  a timer and goes on, F8 stops it, and its actions add a minute or
-  five; up to five run at once, 24 hours at most.
+  calendar. While one runs, the bar shows its time left beside the
+  clock. At its end it rings with the reminder's chime and a
+  notification, within a second, and after a restart says how late.
+  Enter pauses a timer and goes on, F8 stops it, undo brings it back,
+  and its actions add a minute or five. Up to five run at once, 24
+  hours at most. On the Mac, tmux's line rings it, up to 15 seconds
+  late.
 - A stopwatch in the calendar: Enter starts and stops it, F6 takes a
-  lap, F8 clears it. It runs with the dialog shut.
+  lap, F8 clears it. It lists its laps and runs with the dialog shut.
 
 ## v0.222.4
 

@@ -493,9 +493,8 @@ bar_fact_due() {   # a reminder due: its sign alone, asking
     bar_sign "$BAR_DUE" due due
     bar_fact due "$_bg" '' 0 asks "$(tl 'reminder due: %s' "$(printf '%s' "${due#*"$TAB"}" | cut_chars 28)")"
 }
-bar_fact_timer() {   # the timer to end next: its time left, minutes until the last minute, then seconds; and each end rung
-    # once, as the loop passes each second (#a5-timer): there only while a timer runs, beside the clock (the founder: accept the shift)
-    timer_ring 2>/dev/null || :
+bar_fact_timer() {   # the timer to end next: its time left, minutes until the last minute, then seconds (#a5-timer); there
+    # only while a timer runs, beside the clock
     _btn=$(timer_next); [ -n "$_btn" ] || return 0
     _bts=$(timer_words_left "${_btn%%"$TAB"*}"); _btw=${_btn#*"$TAB"}
     bar_sign "$BAR_TIMER" timer stopwatch
@@ -670,8 +669,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
         bar_add "$(bar_block "$_bvm" '' "$(bar_span "$HEX_MUTED" "$_bvk") $(bar_span "$c" "$_vl$_bvu")" "$((_kw + 4 + _bvc))" "$_bvl")"   # the sign, a cell, three digits and the unit
     done
     bar_group
-    # a timer's time left, beside the time, while one runs; each end rung as the line passes (#a5-timer)
-    timer_ring 2>/dev/null || :
+    # a timer's time left, beside the time, while one runs (#a5-timer)
     _btn=$(timer_next)
     if [ -n "$_btn" ]; then _bts=$(timer_words_left "${_btn%%"$TAB"*}"); bar_kw "$BAR_TIMER"
         bar_add "$(bar_block timer '' "$(bar_span "$HEX_MUTED" "$BAR_TIMER") $_bts" "$((_kw + 9))" "$(tl 'timer: %s left' "$_bts")")"; fi
@@ -853,6 +851,7 @@ bar_status_lines() {   # the lines, one every 15 s and one when asked, in a proc
             bar_lives || bar_lines_end   # the process that takes the signals is gone, killed outright, or the bar is, without a word (it crashed): the lines and every part go within a second, read by a bar or by no one
             if [ -e "$TMP/bar.asked" ]; then rm -f "$TMP/bar.asked"; redraw=1; fi
             t=$((t + 1))
+            ! timer_tick || t=15   # a timer's end rung within the second, and its last minute drawn each second (#a5-timer)
             storage_sig; [ "$_bsg" = "$_bseen" ] || { _bseen=$_bsg; redraw=1; }   # a disk came or went
         done
     done
@@ -1071,7 +1070,7 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [aut
     esac
     case ${1:-} in
         status) shift; bar_status "$@"; return ;;
-        due) rem_due_line; return ;;   # tmux's status line
+        due) timer_ring >/dev/null 2>&1 || :; rem_due_line; return ;;   # tmux's status line: where no bar of ours runs, it rings the timers too
         volume) shift; bar_volume_key "${1:-}"; return ;;
         light) shift; case ${1:-} in up|down) light_set "$1" >/dev/null || :; return ;; *) refuse_in bar "light takes up or down" ;; esac ;;
         panel) shift; cmd_panel "$@"; return ;;
