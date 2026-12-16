@@ -670,6 +670,7 @@ impl App {
     /// The checks keep to the folder they were made in: another folder opened takes them away; a preview or the
     /// conversation and back leaves them.
     pub(crate) fn files_on_view(&mut self) {
+        self.notes_leave(&self.view.clone());
         match &self.view {
             View::Folder(_, uri) if *uri == self.files.checks_uri => {}
             View::Preview | View::Conversation => {}
@@ -896,6 +897,10 @@ impl App {
             }
             return;
         };
+        let mut rows = rows;
+        if let (Some(floor), true) = (self.notes_floor.as_deref(), self.files() == Some(idx)) {
+            crate::notes::floored(&mut rows, floor);
+        }
         let ids: Vec<&str> = rows.rows.iter().map(|r| r.id.as_str()).collect();
         if to_other {
             let keep: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
@@ -1186,6 +1191,12 @@ impl App {
             HintKey::Trash => self.files_transfer_now(Verb::Trash),
             HintKey::CopyPath => self.files_copy_path(),
             HintKey::Compress => self.files_compress_now(),
+            // on the notes page F7 is a new note, no question; a new folder is in the folder's actions (crate::notes)
+            HintKey::New if self.notes_here().is_some() && self.picking.is_none() && self.attaching.is_none() && self.mode == Mode::Normal => {
+                if let Some(here) = self.notes_here() {
+                    self.notes_new_here(here);
+                }
+            }
             HintKey::New => {
                 let rows = self.folder.as_ref().map(|(_, _, r)| folder_actions(r)).unwrap_or_default();
                 match rows.into_iter().find(|c| c.name == "files_new_folder") {

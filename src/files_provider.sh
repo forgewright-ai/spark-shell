@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the files provider: the rows, the trash, opening, the calls
-# reads: LANG_POINT NOTES_DIR FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP PICTURES_APP REPO SCRUB_AWK SCRUB_JQ STATE_DIR TAB TMP US
+# reads: LANG_POINT FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP PICTURES_APP REPO SCRUB_AWK SCRUB_JQ STATE_DIR TAB TMP US
 files_home_state() {   # -> "11 items in ~": what your home holds at its top, one read of the folder, for home's line
     _fhn=0; for _fhe in "$(files_home_root)"/*; do { [ -e "$_fhe" ] || [ -L "$_fhe" ]; } || continue; _fhn=$((_fhn + 1)); done
     case $_fhn in 0) tl 'nothing in ~ yet' ;; 1) tl '1 item in ~' ;; *) tl '%s items in ~' "$_fhn" ;; esac; echo
@@ -136,14 +136,13 @@ files_trashed() {   # files_trashed PATH [ITEM] -> the name under files/ the tra
         printf '%s\n' "${_fri%.trashinfo}"; break
     done
 }
-files_restore() {   # files_restore PATH [ITEM] [TO] -> one line: ITEM, else the newest file the trash holds from PATH, put back where it was, or at TO
+files_restore() {   # files_restore PATH [ITEM] -> one line: ITEM, else the newest file the trash holds from PATH, put back where it was
     _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash holds %s' "${1##*/}")"; return 1; }
-    _frt=${3:-$1}   # where it comes back: a note whose category went comes back in the notes folder itself (#a5-notes)
-    [ ! -e "$_frt" ] && [ ! -L "$_frt" ] || { echo "$(tl '%s already exists' "${_frt##*/}")"; return 1; }
+    [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "$(tl '%s already exists' "${1##*/}")"; return 1; }
     _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "$(tl 'the trash holds nothing from %s' "${1##*/}")"; return 2; }
-    ( files_trash_in files && mv -- "./$_frn" "$_frt" ) || { echo "$(tl 'could not bring %s back' "${1##*/}")"; return 1; }
+    ( files_trash_in files && mv -- "./$_frn" "$1" ) || { echo "$(tl 'could not bring %s back' "${1##*/}")"; return 1; }
     ( files_trash_in info && rm -f -- "./$_frn.trashinfo" ) || :
-    echo "$(tl '%s is back' "${_frt##*/}")"
+    echo "$(tl '%s is back' "${1##*/}")"
 }
 files_purge() {   # files_purge PATH [ITEM] -> one line: ITEM, else the newest file the trash holds from PATH, deleted for good, its record with it
     _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash holds %s' "${1##*/}")"; return 1; }
@@ -210,14 +209,13 @@ files_call_sort() {   # files_call_sort ID TOOL ARGUMENTS -- the folder's order 
 }
 files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=URI|lit=ROW-ID] -- a step's result: the receipt, its undo, the uri to open or the row to light
     _fr=$(jq -cn --arg r "$2" '{receipt: $r}')
-    case ${3:-} in files_restore|notes_restore)
+    case ${3:-} in files_restore)
         _fvi=$(cat "$TMP/trash.item" 2>/dev/null)
         [ -n "$_fvi" ] || { provide_refuse "$1" 'the change completed, but its trash entry could not be confirmed' unconfirmed; return; }
         set -- "$1" "$2" "$3" "$(printf '%s' "$4" | jq -c --arg item "$_fvi" '. + {item:$item}')" "${5:-}" ;;
     esac
-    case ${3:-} in files_rename|files_move|files_trash|notes_trash)
+    case ${3:-} in files_rename|files_move|files_trash)
         _fvp=$(printf '%s' "$4" | jq -r .path)
-        [ "$3" != notes_trash ] || _fvp=$NOTES_DIR/$(printf '%s' "$4" | jq -r .name)
         _fvs=$(python3 -I "$REPO/lib/file_state.py" "$_fvp") || { provide_refuse "$1" 'the change completed, but its undo target could not be confirmed' unconfirmed; return; }
         set -- "$1" "$2" "$3" "$(printf '%s' "$4" | jq -c --arg v "$_fvs" '. + {expected:$v}')" "${5:-}" ;;
     esac

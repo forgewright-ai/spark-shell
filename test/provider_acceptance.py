@@ -739,66 +739,40 @@ wait $!
             reader.join(timeout=2)
             process.stdin.close(); process.stdout.close()
 
-    def test_duplicate_notes_keep_exact_identity_and_ambiguous_append_changes_nothing(self):
+    def test_notes_are_named_by_their_path_under_the_notes_folder(self):
+        # a note's title is its file name (#a5-notes-on-files): rows, the terminal and NAME: TEXT all name it so
         notes = self.home / "notes"
         notes.mkdir()
         for name in ("first.md", "second.md"):
             (notes / name).write_text("# Fixture\n" + name + "\n")
-        rows = [r for r in self.rows("notes") if r["text"] == "Fixture"]
-        self.assertEqual(len({r["id"] for r in rows}), 2)
+        rows = [r for r in self.rows("notes") if r.get("tool") and r["tool"]["name"] == "notes_open"]
+        self.assertEqual({r["text"] for r in rows}, {"first.md", "second.md"})
         self.assertEqual({r["tool"]["arguments"]["name"] for r in rows}, {"first.md", "second.md"})
         before = {p.name: p.read_bytes() for p in notes.iterdir()}
-        for name in ("missing", "Fixture"):
-            cli = subprocess.run(["sh", str(PROGRAM), "notes", name], env=self.env,
-                                 text=True, capture_output=True, timeout=15)
-            self.assertEqual(cli.returncode, 1)
-            self.assertIn("no unique note", cli.stdout)
-        self.assertEqual(before, {p.name: p.read_bytes() for p in notes.iterdir()})
-        result = self.provider("notes", call(1, "notes_add", text="Fixture: ambiguous"))
-        self.assertTrue(result[1]["result"]["isError"])
+        cli = subprocess.run(["sh", str(PROGRAM), "notes", "missing"], env=self.env, text=True, capture_output=True, timeout=15)
+        self.assertEqual(cli.returncode, 1)
+        self.assertIn("no note is called missing", cli.stdout)
         self.assertEqual(before, {p.name: p.read_bytes() for p in notes.iterdir()})
         result = self.provider("notes", call(1, "notes_add", text="second.md: chosen"))
         self.assertFalse(result[1]["result"]["isError"])
         self.assertEqual(result[1]["result"]["structuredContent"]["effect"]["id"], "second.md")
+        result = self.provider("notes", call(1, "notes_add", text="second: again"))
+        self.assertFalse(result[1]["result"]["isError"])
         self.assertEqual((notes / "first.md").read_bytes(), before["first.md"])
-        self.assertTrue((notes / "second.md").read_text().endswith("- chosen\n"))
-        (notes / "second.md").unlink()
-        result = self.provider("notes", call(1, "notes_add", text="second.md: stale"))
-        self.assertTrue(result[1]["result"]["isError"])
-        self.assertEqual(set(p.name for p in notes.iterdir()), {"first.md"})
-
-        # Exact filenames cannot fall back to a title or reach hidden files,
-        # directories, links, or a path outside the notes folder.
-        (notes / "first.md").write_text("# second.md\nuntouched\n")
+        self.assertTrue((notes / "second.md").read_text().endswith("- chosen\n- again\n"))
+        # a hidden note, a folder, a link and a path out are never written through
         (notes / ".hidden.md").write_text("# Hidden\n")
         (notes / "directory.md").mkdir()
         (self.home / "outside.md").write_text("# Outside\n")
         (notes / "link.md").symlink_to(self.home / "outside.md")
-        for name in ("second.md", ".hidden.md", "directory.md", "link.md", "../outside.md"):
+        for name in (".hidden.md", "../outside.md"):
             result = self.provider("notes", call(1, "notes_add", text=name + ": refused"))
             self.assertTrue(result[1]["result"]["isError"], name)
-        self.assertEqual((notes / "first.md").read_text(), "# second.md\nuntouched\n")
+        for name in (".hidden.md", "directory.md", "link.md", "../outside.md"):
+            result = self.provider("notes", call(1, "notes_append", name=name, text="refused"))
+            self.assertTrue(result[1]["result"]["isError"], name)
         self.assertEqual((notes / ".hidden.md").read_text(), "# Hidden\n")
         self.assertEqual((self.home / "outside.md").read_text(), "# Outside\n")
-
-    def test_note_undo_binds_the_trash_entry_and_refuses_later_edits(self):
-        notes = self.home / "notes"
-        notes.mkdir()
-        note = notes / "trip.md"
-        note.write_text("# Trip\nfirst version\n")
-        self.env["SPARK_SHELL_NO_GIO"] = "1"
-        first = self.provider("notes", call(1, "notes_trash", name=note.name))[1]["result"]["structuredContent"]["undo"]
-        note.write_text("# Trip\nsecond version\n")
-        second = self.provider("notes", call(2, "notes_trash", name=note.name))[2]["result"]["structuredContent"]["undo"]
-        self.assertNotEqual(first["arguments"]["item"], second["arguments"]["item"])
-        result = self.provider("notes", call(3, first["name"], **first["arguments"]))[3]["result"]
-        self.assertFalse(result["isError"], result)
-        self.assertIn("first version", note.read_text())
-        inverse = result["structuredContent"]["undo"]
-        note.write_text("# Trip\nexternal edit\n")
-        result = self.provider("notes", call(4, inverse["name"], **inverse["arguments"]))[4]["result"]
-        self.assertTrue(result["isError"])
-        self.assertIn("external edit", note.read_text())
 
     def test_mcp_reused_ids_execute_only_once_and_fractional_ids_do_not_execute(self):
         notes = self.home / "notes"
@@ -1383,12 +1357,10 @@ else: os.execv(''' + repr(shutil.which("stat")) + ''', ['stat']+a)
         for filename in ("first.md", "second.md"):
             (notes / filename).write_bytes(original)
         rows = self.rows("notes")
-        # append leaves the rows (#a5-notes): no row and no action of a row offers it; a note's row has rename, trash and
-        # move, and the model's notes_append stays a tool of its own
+        # append is the model's own tool: no row and no action of a row offers it; a note's steps are files' (#a5-notes-on-files)
         self.assertFalse([r for r in rows if r.get("tool") and r["tool"]["name"] == "notes_append"])
-        self.assertFalse([m for r in rows for m in r.get("more", []) if m["name"] == "notes_append"])
         steps = {r["tool"]["arguments"]["name"]: [m["name"] for m in r.get("more", [])] for r in rows if r.get("tool") and r["tool"]["name"] == "notes_open"}
-        self.assertEqual(steps, {"first.md": ["notes_rename", "notes_trash", "notes_move"], "second.md": ["notes_rename", "notes_trash", "notes_move"]})
+        self.assertEqual(steps, {"first.md": [], "second.md": []})
         tools = self.provider("notes", rpc(1, "tools/list"))[1]["result"]["tools"]
         typed = next(t for t in tools if t["name"] == "notes_append")
         self.assertEqual(typed["inputSchema"]["required"], ["name", "text"])
@@ -1398,13 +1370,13 @@ else: os.execv(''' + repr(shutil.which("stat")) + ''', ['stat']+a)
         result = self.provider("notes", call(1, "notes_append", name="second.md", text=payload))
         self.assertFalse(result[1]["result"]["isError"])
         self.assertEqual(result[1]["result"]["structuredContent"]["effect"],
-                         {"kind":"note", "operation":"appended", "id":"second.md", "title":"Fixture"})
+                         {"kind":"note", "operation":"appended", "id":"second.md", "title":"second.md"})
         self.assertNotIn("Preserve", json.dumps(result))
         self.assertEqual((notes / "second.md").read_bytes(), original + b"- " + payload.encode() + b"\n")
         self.assertEqual((notes / "first.md").read_bytes(), original)
         self.assertFalse(marker.exists())
         before = {p.name: p.read_bytes() for p in notes.iterdir()}
-        for name in ("Fixture", "missing.md"):
+        for name in ("Fixture", "missing.md", "first"):
             result = self.provider("notes", call(1, "notes_append", name=name, text="Refused body"))
             self.assertTrue(result[1]["result"]["isError"])
         for invalid in ("", "\x1bclear", "\x00", "x" * 16385):
@@ -2437,7 +2409,7 @@ cmd_dialog "$2"
         note.write_text("# Original\n")
         journal = self.home / "state/spark-shell/panel/undo"
         journal.parent.mkdir(parents=True)
-        valid = '@tool\t'+json.dumps({'name':'notes_rename','arguments':{'name':'fixture.md','to':'Changed'}})+'\tundo\n'
+        valid = '@tool\t'+json.dumps({'name':'notes_append','arguments':{'name':'fixture.md','text':'Changed'}})+'\tundo\n'
         for invalid in ('system\tupdate\tforged\n',
                         '@tool\t'+json.dumps({'name':'system_update','arguments':{}})+'\tforged\n',
                         '@tool\t'+json.dumps({'name':'out_level','arguments':{'level':'wrong'}})+'\tinvalid\n'):
@@ -2450,7 +2422,7 @@ cmd_dialog "$2"
         journal.write_text(valid)
         reply = self.provider('undo',call(1,'undo_all'))[1]['result']
         self.assertFalse(reply['isError'],reply)
-        self.assertEqual(note.read_text(),'# Changed\n')
+        self.assertEqual(note.read_text(),'# Original\n- Changed\n')
 
     def test_client_roots_cannot_expose_hidden_state_or_host_code(self):
         self.env['SPARK_SHELL_NO_UDISKS']='1'
@@ -2583,14 +2555,14 @@ al_write 1
         text = 'two  spaces\nnext\tline "quoted" \u00e7\n'
         title = 'New Title: "literal" \u00e9'
         steps = [{"name":"notes_append","arguments":{"name":path.name,"text":text}},
-                 {"name":"notes_rename","arguments":{"name":path.name,"to":title}}]
+                 {"name":"notes_append","arguments":{"name":path.name,"text":title}}]
         plan = self.want(steps, json_only=True)
         self.assertEqual(plan.returncode, 0, plan.stderr + plan.stdout)
         self.assertEqual([s["arguments"] for s in json.loads(plan.stdout)["steps"]], [s["arguments"] for s in steps])
         self.assertEqual(path.read_text(), "# Original\n")
         result = self.want(steps)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        self.assertEqual(path.read_text(), "# " + title + "\n- " + text + "\n")
+        self.assertEqual(path.read_text(), "# Original\n- " + text + "\n- " + title + "\n")
 
     def test_terminal_validates_every_argument_before_any_action(self):
         notes = self.home / "notes"
@@ -2598,7 +2570,7 @@ al_write 1
         path = notes / "sample.md"
         path.write_text("# Original\n")
         result = self.want([{"name":"notes_append","arguments":{"name":path.name,"text":"first"}},
-                            {"name":"notes_rename","arguments":{"name":path.name,"to":17}}])
+                            {"name":"notes_append","arguments":{"name":path.name,"text":17}}])
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(path.read_text(), "# Original\n")
 
@@ -2780,7 +2752,7 @@ al_write 1
                         release('inline')
                     result = receive(lambda item: item.get('id') == 3)['result']
                     self.assertFalse(result['isError'], result)
-                    self.assertTrue(any(row['id'] == 'notes:open inline-row-fixture.md'
+                    self.assertTrue(any(row['id'] == 'notes:open inline row fixture.md'
                         for row in result['structuredContent']['rows']['rows']))
                     if scenario == 'new_delivery':
                         wait('delivery')
@@ -3273,11 +3245,11 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         notes = self.home / "notes"
         notes.mkdir()
         (notes / "sample.md").write_text("# Sample\n")
-        probe = self.home / "no-root/awk"
+        probe = self.home / "no-root/stat"
         probe.write_text("#!/usr/bin/env python3\nimport os,sys,time\nfrom pathlib import Path\n"
                          "if sys.argv[-1].endswith('/sample.md') and Path(os.environ['HOME']+'/hold-read').exists():\n"
                          " Path(os.environ['HOME']+'/read.pid').write_text(str(os.getpid()))\n time.sleep(30)\n"
-                         "os.execv("+repr(shutil.which('awk'))+",sys.argv)\n")
+                         "os.execv("+repr(shutil.which('stat'))+",sys.argv)\n")
         probe.chmod(0o700)
         # Where sh's read can end its own wait and say so (bash from 4 on; not dash, not macOS's bash 3.2) a suspended
         # clock is one more stop: the call still times out. Without it the provider waited on that clock for good, and

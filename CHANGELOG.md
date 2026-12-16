@@ -2,17 +2,20 @@
 
 ## vnext
 
-- Notes: the key row shows the page's keys, as files does; a note's
-  rename (F2), move (F6) and trash (F8) are under actions (F9), each
-  with its key.
+- Notes is files at the notes folder: the same rows, keys, actions,
+  receipts and undo as files, with folders at any depth and the full
+  file name; F7 makes a new note named by the date and time, and
+  categories, tags and colors are gone.
 - Files: after Enter on "..", Up and Down move the light at once, as
   after Esc; the folder you came from is lit.
 - Files' key row says F9 for actions, as every other page does; Tab
   still opens them.
-- Notes no longer read #words as tags: a note is plain Markdown, titled
-  by its first heading or first line, so "#word" shows once, as written.
 - An app opened with Enter from home takes the screen: home stepped
   aside only when the focus left it before the app said it was open.
+
+## v0.221.4
+
+
 
 ## v0.221.3
 
