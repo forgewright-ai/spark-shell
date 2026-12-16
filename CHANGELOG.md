@@ -1,5 +1,15 @@
 # Changelog
 
+## vnext
+
+- In home, a row that opens a page ends in the theme's arrow, so you
+  can tell it from a row that selects.
+- F9 lists a row's own action too, where it said "no actions here".
+- Every row and button in home is at least 44 pixels tall, so a finger
+  can hit it; found results and questions use the same rows as the
+  other pages.
+- A file found by a search lists "view" once in its actions.
+
 ## v0.222.3
 
 
@@ -12,13 +22,6 @@
   still opens them.
 - An app opened with Enter from home takes the screen: home stepped
   aside only when the focus left it before the app said it was open.
-- In home, a row that opens a page ends in the theme's arrow, so you
-  can tell it from a row that selects.
-- F9 lists a row's own action too, where it said "no actions here".
-- Every row and button in home is at least 44 pixels tall, so a finger
-  can hit it; found results and questions use the same rows as the
-  other pages.
-- A file found by a search lists "view" once in its actions.
 
 ## v0.222.1
 
