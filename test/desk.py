@@ -158,7 +158,7 @@ class Desktop:
 
     # --- the desk brought up, and down
     def start(self):
-        got = self.sh("sh", str(self.tree / "spark-shell"), "on", "--yes", seconds=240)
+        got = self.sh("sh", str(self.tree / "spark-shell"), "on", "desktop", "--yes", seconds=240)
         (self.out / "on.log").write_text(got.stdout + got.stderr)
         conf = self.home / ".config/sway/config"
         if not conf.exists():

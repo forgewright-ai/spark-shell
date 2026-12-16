@@ -11057,3 +11057,6 @@ msgstr "tus ajustes se quedan: %s"
 
 msgid "%s and %s (your screens as you arranged them)"
 msgstr "%s y %s (tus pantallas como las ordenaste)"
+
+msgid "spark-shell on: %s is not known here (only desktop, login and terminal are)"
+msgstr "spark-shell on: %s no se conoce aquí (solo desktop, login y terminal)"

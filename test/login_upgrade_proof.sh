@@ -52,7 +52,7 @@ case ${1:-} in
             XDG_STATE_HOME="$STATE/home/.local/state" \
             XDG_DATA_HOME="$STATE/home/.local/share" \
             SPARK_SHELL_DIALOG_URL=none SPARK_SHELL_FONT_URL=none \
-            sh "$REPO/spark-shell" on --yes > "$STATE/on.log" 2>&1
+            sh "$REPO/spark-shell" on terminal --yes > "$STATE/on.log" 2>&1
         grep -q 'normal console login is back on tty1 from the next boot' "$STATE/on.log"
         systemctl is-enabled getty@tty1 >/dev/null
         ! systemctl is-enabled greetd >/dev/null

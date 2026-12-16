@@ -1,13 +1,15 @@
 # --- plan: the screen of a plain on, its parts, their marks and the choice
 # sets: PLAN_SHOWN PLAN_STEP
-# reads: CONFIG MODE NEON_SIZE OS PM PROGRAMS_SIZE SEMANTIC_SIZE TERM_NAME TMP VOICE_SIZE
+# reads: CONFIG MODE NEON_SIZE OS PM PROGRAMS_SIZE SEMANTIC_SIZE TERM_NAME TMP VOICE_SIZE YES
 # A plain on at a terminal, with no --yes, shows the parts it can set up as
 # numbered rows, each kept or dropped. A number and Enter changes that row,
 # Enter alone goes to the question. A row's base is what the config says now;
 # only a row whose mark differs from its base writes its keys, so a machine set
 # up before keeps its own state through Enter and y. A fresh machine (no
 # config) starts with every part it can have kept. Rows 6 to 9 cannot be had
-# yet. on --yes never shows the screen.
+# yet. on --yes and on --dry-run show no screen and take its marks as they
+# start (the owner, 2026-12-15: the designed experience from the start). on
+# terminal takes none: the terminal, and the parts the config already holds.
 PLAN_SHOWN=''
 plan_base() {   # -> the four bases from the config, yes or no: desktop login quiet voice
     ( config_load >/dev/null 2>&1
@@ -28,6 +30,7 @@ plan_why() {   # plan_why N -> why row N cannot be had here, or nothing
     esac
 }
 plan_voice_na() { if [ -n "$(desktop_na)" ]; then desktop_na; elif ! wallpaper_target >/dev/null 2>&1; then echo "$(tl 'no speech build for this machine yet')"; fi; }   # -> why voice cannot be had here, whatever the desktop's mark
+plan_based() { case $1 in 2) echo "$PLAN_BD" ;; 3) echo "$PLAN_BL" ;; 4) echo "$PLAN_BQ" ;; 5) echo "$PLAN_BV" ;; esac; }   # plan_based N -> yes or no, row N's base: what the config says
 plan_get() { case $1 in 2) echo "$PLAN_D" ;; 3) echo "$PLAN_L" ;; 4) echo "$PLAN_Q" ;; 5) echo "$PLAN_V" ;; esac; }   # plan_get N -> yes or no, row N's mark
 plan_set() { case $1 in 2) PLAN_D=$2 ;; 3) PLAN_L=$2 ;; 4) PLAN_Q=$2 ;; 5) PLAN_V=$2 ;; esac; }   # plan_set N yes|no
 plan_flip() {   # plan_flip N -- row N's mark the other way; voice brings the desktop, a dropped desktop takes voice's mark off the screen
@@ -77,12 +80,24 @@ plan_rows() {   # the screen: the nine rows, then the download, the password, th
     warn_wrap "$(tl 'way back')" "$(tl 'spark-shell off puts back what this run sets up; packages stay')"
     [ "$PM" != pacman ] || warn_wrap "$(tl upgrade)" "$(tl 'missing packages require a full system upgrade; pacman asks first')"
 }
-plan_screen() {   # the rows, then a number to change one or Enter to go on; EOF stops with nothing changed
+plan_marks() {   # the rows' bases from the config, and their marks as the screen starts them
     PLAN_SHOWN=1
     set -- $(plan_base)
     PLAN_BD=$1; PLAN_BL=$2; PLAN_BQ=$3; PLAN_BV=$4
-    if [ -f "$CONFIG" ] || [ "$OS" = Darwin ]; then PLAN_D=$1; PLAN_L=$2; PLAN_Q=$3; PLAN_V=$4
+    # a machine set up before (a config, or the seat on with none: an update execs on --yes there): what it has
+    if [ -f "$CONFIG" ] || [ "$OS" = Darwin ] || seat_on; then PLAN_D=$1; PLAN_L=$2; PLAN_Q=$3; PLAN_V=$4
     else PLAN_D=yes; PLAN_L=yes; PLAN_Q=yes; PLAN_V=yes; fi   # a fresh machine: every part it can have kept
+}
+plan_unseen() {   # on --yes or --dry-run: the screen's marks, no screen; a part kept that this machine cannot have is a skip row with the screen's reason
+    plan_marks
+    for _pu in 2 3 4; do
+        [ "$(plan_get "$_pu")" = yes ] && [ "$(plan_based "$_pu")" = no ] || continue
+        _puw=$(plan_why "$_pu"); [ -n "$_puw" ] || continue
+        case $_pu in 2) skip desktop "$_puw" ;; 3) skip login "$_puw" ;; 4) skip boot "$_puw" ;; esac
+    done
+}
+plan_screen() {   # the rows, then a number to change one or Enter to go on; EOF stops with nothing changed
+    plan_marks
     plan_rows
     while :; do
         printf '\n%s' "$(tl 'A number and Enter changes its row; Enter alone goes on: ')"
@@ -102,8 +117,7 @@ plan_rows_kept() {   # -> the rows whose mark differs from their base, each "N y
     [ -n "$PLAN_SHOWN" ] || return 0
     for _pk in 2 3 4 5; do
         [ -z "$(plan_why "$_pk")" ] || continue
-        case $_pk in 2) _pkb=$PLAN_BD ;; 3) _pkb=$PLAN_BL ;; 4) _pkb=$PLAN_BQ ;; 5) _pkb=$PLAN_BV ;; esac
-        [ "$(plan_get "$_pk")" = "$_pkb" ] || printf '%s %s\n' "$_pk" "$(plan_get "$_pk")"
+        [ "$(plan_get "$_pk")" = "$(plan_based "$_pk")" ] || printf '%s %s\n' "$_pk" "$(plan_get "$_pk")"
     done
 }
 plan_take() {   # after config_load: the values the screen changed, for this run
@@ -146,7 +160,7 @@ plan_end() {   # after the screen: one line of what was set up, then the one nex
     plan_parts_said
     if login_wanted; then
         echo "$(tl 'Restart to reach the login screen.')"
-        plan_restart_can || return 0
+        [ "$YES" = 0 ] && plan_restart_can || return 0   # --yes asks nothing
         printf '%s' "$(tl 'restart now? [Y/n] ')"
         IFS= read -r _per || { echo; return 0; }
         case $_per in ''|y|Y|yes|Yes|s|S|si|sim|Sim) power_now restart ;; esac

@@ -1,5 +1,15 @@
 # Changelog
 
+## vnext
+
+- `spark-shell on --yes` sets up what the install screen starts with:
+  on a new machine the desktop, the login screen, quiet boot and voice
+  input; on a machine set up before, what its config holds. A part
+  this machine cannot have is said and skipped. `spark-shell on
+  terminal --yes` sets up the terminal and no part the config does
+  not already hold, as `on --yes` did. `spark-shell update` keeps the
+  parts you have.
+
 ## v0.220.1
 
 - spark-shell off removes the file of screen stills it wrote, and says
