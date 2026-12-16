@@ -2970,8 +2970,11 @@ fn f2_renames_a_layout_and_a_category_from_the_name_as_it_is() {
     app.in_list = true;
     app.hint_key(HintKey::Rename);
     assert_eq!(said(&app).as_deref(), Some("nothing to rename here"));
+    // a row whose one action is its own (no more steps): F9 lists it, as the full screen's column does (the home
+    // walk of 2026-12-14)
     app.hint_key(HintKey::Actions);
-    assert_eq!(said(&app).as_deref(), Some("no actions here"));
+    assert!(matches!(app.view, View::Steps(0)), "{:?} {:?}", app.view, said(&app));
+    app.escape();
     // Right opens nothing outside files
     app.sel = 0;
     app.reply = None;

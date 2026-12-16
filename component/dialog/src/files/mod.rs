@@ -158,6 +158,17 @@ pub enum Action {
     Pick,
 }
 
+impl Action {
+    /// Whether it goes to a page: the folder, the view, the folders to pick from. The rest act where they stand.
+    pub fn opens_page(&self) -> bool {
+        match self {
+            Action::Open(_) | Action::View => true,
+            Action::Step(c) => crate::app::App::step_opens(c),
+            _ => false,
+        }
+    }
+}
+
 /// The passive pane while two stand: what the active pane would be, kept aside.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Pane {

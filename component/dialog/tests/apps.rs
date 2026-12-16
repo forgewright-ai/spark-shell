@@ -50,6 +50,11 @@ fn pick(a: &mut App, action: Action) {
         .unwrap_or_else(|| panic!("no row for {:?}", action));
     a.light(n);
 }
+/// Whether the line ends in the chevron: its action goes to a page.
+fn opens(l: &Line) -> bool {
+    l.action.as_ref().is_some_and(Action::opens_page)
+}
+
 fn lines(a: &App) -> Vec<Line> {
     a.apps.lines(60, &a.input, None)
 }
@@ -108,14 +113,14 @@ fn the_list_is_the_apps_under_their_categories_then_the_managing_rows() {
         !ls.iter().any(|l| l.label.contains("hidden apps:") || l.label == "all categories"),
         "no toolbar above the list"
     );
-    let tail: Vec<(&str, &str, &str)> = ls
+    let tail: Vec<(&str, &str, bool)> = ls
         .iter()
         .skip_while(|l| l.label != "hidden apps")
-        .map(|l| (l.label.as_str(), l.value.as_str(), l.tail.as_str()))
+        .map(|l| (l.label.as_str(), l.value.as_str(), opens(l)))
         .collect();
     assert_eq!(
         tail,
-        [("hidden apps", "none", ""), ("edit categories", "", "\u{203a}"), ("refresh apps", "", "")],
+        [("hidden apps", "none", false), ("edit categories", "", true), ("refresh apps", "", false)],
         "the managing rows at the end, a menu's rows: no filter row, the headings are the filter; nothing hidden, nothing to open (v0.124.4)"
     );
     let at = ls.iter().position(|l| l.label == "hidden apps").unwrap();
@@ -302,14 +307,11 @@ fn category_and_launch_are_choice_rows_that_open_a_checked_list() {
     act(&mut a, Action::Details(ID.into()));
     let ls = lines(&a);
     let cat = line(&ls, &Action::ChooseCategory(ID.into()));
-    assert_eq!(
-        (cat.label.as_str(), cat.value.as_str(), cat.tail.as_str()),
-        ("category", "development", "\u{203a}")
-    );
+    assert_eq!((cat.label.as_str(), cat.value.as_str(), opens(cat)), ("category", "development", true));
     let launch = line(&ls, &Action::ChooseLaunch(ID.into()));
     assert_eq!(
-        (launch.label.as_str(), launch.value.as_str(), launch.tail.as_str()),
-        ("launch", "application default", "\u{203a}")
+        (launch.label.as_str(), launch.value.as_str(), opens(launch)),
+        ("launch", "application default", true)
     );
     assert!(
         !ls.iter().any(|l| l.label == "save" || l.label == "cancel" || l.label.contains("unsaved")),
@@ -459,9 +461,9 @@ fn the_details_are_the_facts_then_the_steps_then_the_preferences() {
     );
     act(&mut a, Action::Details(ID.into()));
     let ls = lines(&a);
-    let texts: Vec<String> = ls.iter().map(|l| format!("{}|{}|{}", l.label, l.value, l.tail)).collect();
+    let texts: Vec<String> = ls.iter().map(|l| format!("{}|{}", l.label, l.value)).collect();
     assert_eq!(
-        texts[0], "editor||",
+        texts[0], "editor|",
         "the name first, lowercase as a label; the entry's text is in the technical details"
     );
     assert!(ls[0].title && !ls[0].heading, "the subject of the page, in the text color");
@@ -476,8 +478,8 @@ fn the_details_are_the_facts_then_the_steps_then_the_preferences() {
     assert_eq!((open.sign, open.label.as_str()), ("", "open"), "an action row, no sign before it");
     let tech = line(&ls, &Action::Technical(ID.into()));
     assert_eq!(
-        (tech.label.as_str(), tech.tail.as_str()),
-        ("technical details", "\u{203a}"),
+        (tech.label.as_str(), opens(tech)),
+        ("technical details", true),
         "a list behind its arrow, nothing unfolds in place"
     );
     let prefs = ls.iter().position(|l| l.heading && l.label == "preferences").unwrap();
@@ -601,15 +603,13 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
     let mut a = app();
     act(&mut a, Action::Categories);
     let ls = lines(&a);
-    assert_eq!(line(&ls, &Action::Category("Development".into())).tail, "\u{203a}");
+    assert!(opens(line(&ls, &Action::Category("Development".into()))));
     assert_eq!(line(&ls, &Action::Category("Development".into())).label, "development");
     // an action row stands at the row column like every row: no sign cell before its words (v0.124.3)
     assert!(ls
         .iter()
         .any(|l| l.action == Some(Action::AddCategory) && l.label == "new category" && l.sign.is_empty()));
-    assert!(ls
-        .iter()
-        .any(|l| l.action == Some(Action::Mappings) && l.label == "mappings" && l.tail == "\u{203a}"));
+    assert!(ls.iter().any(|l| l.action == Some(Action::Mappings) && l.label == "mappings" && opens(l)));
 
     // rename: a form, typed in the prompt, Enter saves it at once
     act(&mut a, Action::Category("Development".into()));
@@ -645,8 +645,8 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
     let ls = lines(&a);
     let dev = line(&ls, &Action::Mapping("Development".into()));
     assert_eq!(
-        (dev.label.as_str(), dev.value.as_str(), dev.tail.as_str()),
-        ("Development", "work", "\u{203a}"),
+        (dev.label.as_str(), dev.value.as_str(), opens(dev)),
+        ("Development", "work", true),
         "the desktop's word, then ours"
     );
     act(&mut a, Action::Mapping("Development".into()));
