@@ -149,7 +149,9 @@ timer_tick() {   # each second of the bar's loop: each end come rung; 0 when the
     # looks would make it ring late
     timer_any || return 1
     _ttn=$(timer_next); _ttl=${_ttn%%"$TAB"*}
-    [ -z "$_ttn" ] || [ "$_ttl" -gt 2 ] || sleep "$_ttl"
+    if [ -n "$_ttn" ] && [ "$_ttl" -le 2 ]; then   # a fifth of a second at a time: the end's own second, not the next
+        _tte=$(( $(date +%s) + _ttl )); while [ "$(date +%s)" -lt "$_tte" ]; do sleep 0.2; done
+    fi
     [ -z "$(timer_ring)" ] || return 0
     [ -n "$_ttn" ] && [ "$_ttl" -le 61 ]
 }
