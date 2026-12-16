@@ -8617,7 +8617,8 @@ impl App {
     /// Whether a row ends in the chevron, in the window and in the grid: Enter goes to a page, and the row is a menu's.
     /// An object has none, whatever it opens: it is selected first.
     pub fn opens_page(&self, it: &Item) -> bool {
-        !self.object(it) && self.enter_opens(it)
+        // ".." goes back up a folder, not down to a page: no chevron
+        !self.object(it) && self.enter_opens(it) && !self.row_ref(it).is_some_and(crate::files::is_up)
     }
 
     /// Whether a step of a row goes to a page: the view, a list to choose from, the folders to pick from.

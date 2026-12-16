@@ -698,6 +698,11 @@ fn a_place_of_files_acts_on_one_click_and_a_file_lights_first() {
     assert_eq!(app.view, View::Folder(0, HOME.into()), "a folder: lit");
     app.clicked(row(&app, "trash"), t0 + Duration::from_secs(2));
     assert_eq!(app.view, View::Folder(0, TRASH.into()), "the trash: one click opens it");
+    // the trash wears the chevron; ".." goes back up, so it wears none
+    let mut app = files_app();
+    assert!(app.opens_page(&app.picks()[row(&app, "trash")]), "a place below: the chevron");
+    at(&mut app, DOCS, docs_rows());
+    assert!(!app.opens_page(&app.picks()[row(&app, "..")]), "\"..\" goes up: no chevron");
 }
 
 #[test]
