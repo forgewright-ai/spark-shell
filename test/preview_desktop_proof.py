@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""A theme's picture preview where no thumbnailer is, for real: on the desktop spark-shell on makes (test/desk.py's
+Desktop), on a headless sway, the theme is Mars Conquest, whose wallpaper is a photo (WALLPAPER=picture), and pictures
+are drawn small through rsvg-convert alone (SPARK_SHELL_NO_THUMB, as on the owner's tablet, which has no
+gdk-pixbuf-thumbnailer). A 960 square thumb, as the fallback once drew a wide photo, is planted first. Home's theme
+page is opened: no square is left, and the theme's preview is 960 wide in the photo's own shape (the owner, v0.221:
+the Cinematic Worlds previews stood small in empty bands). A picture of the page goes to EVIDENCE.
+
+    SPARK_SHELL_FENCE=ci SPARK_SHELL_DIALOG=PATH python3 -I test/preview_desktop_proof.py [EVIDENCE]"""
+
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import zlib
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "test"))
+import desk   # noqa: E402
+
+failed = 0
+
+
+def ok(cond, what, detail=""):
+    global failed
+    print("  %s %s%s" % ("ok  " if cond else "FAIL", what, "" if cond else "   " + repr(detail)), flush=True)
+    if not cond:
+        failed += 1
+
+
+def png_size(path):
+    data = Path(path).read_bytes()[:24]
+    return struct.unpack(">II", data[16:24]) if data[:8] == b"\x89PNG\r\n\x1a\n" else None
+
+
+def square_png(path, side):
+    """A plain grey PNG, SIDE square: the shape the old fallback drew a wide photo in."""
+    row = b"\x00" + b"\x40" * (side * 3)
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xffffffff)
+    Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0))
+                           + chunk(b"IDAT", zlib.compress(row * side)) + chunk(b"IEND", b""))
+
+
+def main():
+    desk.fenced()
+    dialog = os.environ.get("SPARK_SHELL_DIALOG", "")
+    if not dialog or not os.access(dialog, os.X_OK):
+        print("preview proof: SPARK_SHELL_DIALOG names no dialog build", flush=True)
+        return 2
+    if subprocess.run(["sh", "-c", "command -v rsvg-convert"], capture_output=True).returncode:
+        print("preview proof: no rsvg-convert here; skipped", flush=True)
+        return 0
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="preview-evidence."))
+    out.mkdir(parents=True, exist_ok=True)
+    d = desk.Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1280, 720, "normal"),), config=(("THEME", "mars-conquest"),))
+    d.env["SPARK_SHELL_NO_THUMB"] = "1"
+    thumbs = d.home / ".local/state/spark-shell/thumbs"
+    thumbs.mkdir(parents=True, exist_ok=True)
+    planted = thumbs / "mars-conquest-planted-960.png"
+    square_png(planted, 960)
+    run_failed = False
+    try:
+        d.start()
+        d.shell("desktop", "home", "theme")
+        d.home_seen()
+        made = lambda: [p for p in (thumbs / "themes").glob("*.png") if p.name.startswith("mars-conquest")] if (thumbs / "themes").is_dir() else []
+        d.until(made, "Mars Conquest's preview to be made", 60)
+        time.sleep(3)   # the page draws the preview once it is read
+        subprocess.run(["grim", str(out / "theme-page.png")], env=d.env, capture_output=True, timeout=30)
+        sizes = {str(p.relative_to(thumbs)): png_size(p) for p in thumbs.rglob("*.png")}
+        print("  thumbs: %s" % sizes, flush=True)
+        ok(all(s and s[0] != s[1] for s in sizes.values()), "no square thumb left where no thumbnailer is", sizes)
+        mine = [png_size(p) for p in made()]
+        ok(mine and all(s[0] == 960 and s[1] < 960 for s in mine), "Mars Conquest's preview is 960 wide, the photo's own shape", mine)
+    except desk.NotRun as e:
+        print("preview proof: not run: %s" % e, flush=True)
+        run_failed = True
+    finally:
+        d.stop()
+    print("preview proof: %s" % ("not run" if run_failed else "%d failed" % failed), flush=True)
+    return 1 if failed or run_failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
