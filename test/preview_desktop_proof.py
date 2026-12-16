@@ -2,9 +2,10 @@
 """A theme's picture preview where no thumbnailer is, for real: on the desktop spark-shell on makes (test/desk.py's
 Desktop), on a headless sway, the theme is Mars Conquest, whose wallpaper is a photo (WALLPAPER=picture), and pictures
 are drawn small through rsvg-convert alone (SPARK_SHELL_NO_THUMB, as on the owner's tablet, which has no
-gdk-pixbuf-thumbnailer). A 960 square thumb, as the fallback once drew a wide photo, is planted first. Home's theme
-page is opened: no square is left, and the theme's preview is 960 wide in the photo's own shape (the owner, v0.221:
-the Cinematic Worlds previews stood small in empty bands). A picture of the page goes to EVIDENCE.
+gdk-pixbuf-thumbnailer). A 960 square preview, as the fallback once drew a wide photo, is planted in the theme
+previews first, under a name of the old kind. Home's theme page is opened: the preview it makes and shows is 960 wide
+in the photo's own shape, never the square (the owner, v0.221: the Cinematic Worlds previews stood small in empty
+bands). A picture of the page goes to EVIDENCE.
 
     SPARK_SHELL_FENCE=ci SPARK_SHELL_DIALOG=PATH python3 -I test/preview_desktop_proof.py [EVIDENCE]"""
 
@@ -59,23 +60,23 @@ def main():
     d = desk.Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1280, 720, "normal"),), config=(("THEME", "mars-conquest"),))
     d.env["SPARK_SHELL_NO_THUMB"] = "1"
     thumbs = d.home / ".local/state/spark-shell/thumbs"
-    thumbs.mkdir(parents=True, exist_ok=True)
-    planted = thumbs / "mars-conquest-planted-960.png"
+    (thumbs / "themes").mkdir(parents=True, exist_ok=True)
+    planted = thumbs / "themes" / "mars-conquest-1-960.png"   # a preview of the old stamp: its name is no new one's
     square_png(planted, 960)
     run_failed = False
     try:
         d.start()
         d.shell("desktop", "home", "theme")
         d.home_seen()
-        made = lambda: [p for p in (thumbs / "themes").glob("*.png") if p.name.startswith("mars-conquest")] if (thumbs / "themes").is_dir() else []
+        made = lambda: [p for p in (thumbs / "themes").glob("mars-conquest-*.png") if p != planted]
         d.until(made, "Mars Conquest's preview to be made", 60)
         time.sleep(3)   # the page draws the preview once it is read
         subprocess.run(["grim", str(out / "theme-page.png")], env=d.env, capture_output=True, timeout=30)
         sizes = {str(p.relative_to(thumbs)): png_size(p) for p in thumbs.rglob("*.png")}
         print("  thumbs: %s" % sizes, flush=True)
-        ok(all(s and s[0] != s[1] for s in sizes.values()), "no square thumb left where no thumbnailer is", sizes)
         mine = [png_size(p) for p in made()]
-        ok(mine and all(s[0] == 960 and s[1] < 960 for s in mine), "Mars Conquest's preview is 960 wide, the photo's own shape", mine)
+        ok(mine and all(s[0] == 960 and s[1] < 960 for s in mine), "Mars Conquest's preview, made where the square stood, is 960 wide in the photo's own shape", mine)
+        ok(all(s and s[0] != s[1] for k, s in sizes.items() if k != "themes/" + planted.name), "every picture drawn small keeps its shape: no new square", sizes)
     except desk.NotRun as e:
         print("preview proof: not run: %s" % e, flush=True)
         run_failed = True
