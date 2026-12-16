@@ -57,7 +57,7 @@ def main():
         return 0
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="preview-evidence."))
     out.mkdir(parents=True, exist_ok=True)
-    d = desk.Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1280, 720, "normal"),), config=(("THEME", "mars-conquest"),))
+    d = desk.Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1280, 720, "normal"),), config=(("THEME", "nord"),))
     d.env["SPARK_SHELL_NO_THUMB"] = "1"
     thumbs = d.home / ".local/state/spark-shell/thumbs"
     (thumbs / "themes").mkdir(parents=True, exist_ok=True)
@@ -66,6 +66,7 @@ def main():
     run_failed = False
     try:
         d.start()
+        d.shell("theme", "mars-conquest", seconds=180)   # as a person picks it: the look and its photo as the wallpaper
         d.shell("desktop", "home", "theme")
         d.home_seen()
         made = lambda: [p for p in (thumbs / "themes").glob("mars-conquest-*.png") if p != planted]
