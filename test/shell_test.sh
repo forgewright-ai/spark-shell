@@ -14647,29 +14647,33 @@ the machine did not suspend|true' ] \
     [ "$out" = 'the desktop could not be locked, so the machine did not suspend' ] && ! grep -q zzz "$HOME/power.log" 2>/dev/null \
         && ok "desktop power suspend from outside the desktop (ssh): a desktop it cannot lock keeps the machine up" || bad "power suspend unlocked" "$out $(cat "$HOME/power.log" 2>&1)"
     if [ -n "$py3" ]; then   # the sleep hook's verb, as root's su runs it: no session of its own, the desktop found by its socket in the runtime folder
-        mkdir -p "$H/lf" "$H/lfrun"; chmod 700 "$H/lfrun"; "$py3" -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$H/lfrun/sway-ipc.$(id -u).4242.sock"
-        printf '#!/bin/sh\ncase "$*" in *"-x sway") echo 4141; echo 4242 ;; *swaylock*) echo 4444 ;; *) exit 1 ;; esac\n' > "$H/lf/pgrep"; mkdir -p "$H/lfproc/4444"; printf 'SWAYSOCK=%s\0' "$H/lfrun/sway-ipc.$(id -u).4242.sock" > "$H/lfproc/4444/environ"; printf '4444 (swaylock) S 1 4444 4444 0\n' > "$H/lfproc/4444/stat"; printf '#!/bin/sh\necho "$SWAYSOCK $*" >> "$HOME/lf.log"\n' > "$H/lf/swaymsg"; chmod +x "$H/lf/pgrep" "$H/lf/swaymsg"
-        rc=0; out=$(cd / && env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first 2>&1) || rc=$?
-        [ "$rc" = 0 ] && [ -z "$out" ] && grep -qxF "$H/lfrun/sway-ipc.$(id -u).4242.sock -- exec $REPO/spark-shell desktop lock" "$HOME/lf.log" \
+        # the runtime folder at a short path, gone at the end as tmpd's: a unix socket's path is 108 bytes at most, and
+        # under test/prove.sh's nested scratch folders $H/lfrun/sway-ipc.UID.4242.sock was longer, so its bind failed and
+        # stopped the part (the reference machine, 2026-12-16)
+        _lfr=$(mktemp -d /tmp/lf.XXXXXX); printf '%s\n' "$_lfr" >> "$TMPDIRS"
+        mkdir -p "$H/lf"; chmod 700 "$_lfr"; "$py3" -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$_lfr/sway-ipc.$(id -u).4242.sock"
+        printf '#!/bin/sh\ncase "$*" in *"-x sway") echo 4141; echo 4242 ;; *swaylock*) echo 4444 ;; *) exit 1 ;; esac\n' > "$H/lf/pgrep"; mkdir -p "$H/lfproc/4444"; printf 'SWAYSOCK=%s\0' "$_lfr/sway-ipc.$(id -u).4242.sock" > "$H/lfproc/4444/environ"; printf '4444 (swaylock) S 1 4444 4444 0\n' > "$H/lfproc/4444/stat"; printf '#!/bin/sh\necho "$SWAYSOCK $*" >> "$HOME/lf.log"\n' > "$H/lf/swaymsg"; chmod +x "$H/lf/pgrep" "$H/lf/swaymsg"
+        rc=0; out=$(cd / && env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$_lfr" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first 2>&1) || rc=$?
+        [ "$rc" = 0 ] && [ -z "$out" ] && grep -qxF "$_lfr/sway-ipc.$(id -u).4242.sock -- exec $REPO/spark-shell desktop lock" "$HOME/lf.log" \
             && ok "desktop power lock-first, the sleep hook's: the desktop of this runtime folder is locked, past a sway that has its own" || bad "power lock-first" "rc=$rc $out $(cat "$HOME/lf.log" 2>&1)"
-        rm -f "$H/lfproc/4444/environ"; printf '#!/bin/sh\nexit 0\n' > "$H/lf/sleep"; chmod +x "$H/lf/sleep"; _l1=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l1=$?
-        printf '#!/bin/sh\nexit 1\n' > "$H/lf/pgrep"; rm -f "$HOME/lf.log"; _l2=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l2=$?
+        rm -f "$H/lfproc/4444/environ"; printf '#!/bin/sh\nexit 0\n' > "$H/lf/sleep"; chmod +x "$H/lf/sleep"; _l1=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$_lfr" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l1=$?
+        printf '#!/bin/sh\nexit 1\n' > "$H/lf/pgrep"; rm -f "$HOME/lf.log"; _l2=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$_lfr" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l2=$?
         [ "$_l1" = 1 ] && [ "$_l2" = 0 ] && [ ! -e "$HOME/lf.log" ] && ok "desktop power lock-first: a desktop that does not lock is a failure, no desktop is none" || bad "power lock-first no" "$_l1 $_l2 $(cat "$HOME/lf.log" 2>&1)"
         # a sleep that comes with no lock up: the lock is owed. Recorded, said in the log, the screens off; on waking the lock
         # comes first and the screens come on only after it; a lock that fails on waking too gets its ten seconds, then
         # the screens come on and a notification that stays says the session is open
-        lfs=$H/lfrun/sway-ipc.$(id -u).4242.sock; lfo=$H/lfrun/spark-shell-lock.owed; lfl=$HOME/.local/state/spark-shell/lock.log
+        lfs=$_lfr/sway-ipc.$(id -u).4242.sock; lfo=$_lfr/spark-shell-lock.owed; lfl=$HOME/.local/state/spark-shell/lock.log
         printf '#!/bin/sh\ncase "$*" in *"-x sway") echo 4242 ;; *swaylock*) [ ! -e "%s/lfproc/4444/environ" ] || echo 4444 ;; *) exit 1 ;; esac\n' "$H" > "$H/lf/pgrep"
-        lfr() { env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" "$@"; }   # a hook's su: no session of its own
+        lfr() { env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$_lfr" PATH="$H/lf:$PATH" "$@"; }   # a hook's su: no session of its own
         rm -f "$HOME/lf.log" "$lfo" "$lfl"; _lo=0; lfr sh "$SH" desktop power lock-first >/dev/null 2>&1 || _lo=$?
         [ "$_lo" = 1 ] && [ -e "$lfo" ] && [ "$(tail -n 1 "$HOME/lf.log")" = "$lfs -- output * power off" ] && grep -q 'the desktop was not locked when the machine went to sleep: it locks first on waking$' "$lfl" \
-            && ok "desktop power lock-first with a lock that does not come up: the machine sleeps with the lock owed: recorded, said in the lock's log, the screens off" || bad "lock owed" "$_lo $(cat "$HOME/lf.log" "$lfl" 2>&1) $(ls "$H/lfrun")"
+            && ok "desktop power lock-first with a lock that does not come up: the machine sleeps with the lock owed: recorded, said in the lock's log, the screens off" || bad "lock owed" "$_lo $(cat "$HOME/lf.log" "$lfl" 2>&1) $(ls "$_lfr")"
         rm -f "$HOME/lf.log"; lfr sh "$SH" desktop power lock-wake >/dev/null 2>&1 || :
         [ "$(cat "$HOME/lf.log")" = "$lfs -- exec $REPO/spark-shell desktop power lock-wake" ] && ok "desktop power lock-wake from the resume hook: the session is told to do it itself" || bad "lock wake from a hook" "$(cat "$HOME/lf.log" 2>&1)"
         # inside the session: a lock that comes up (the stand-in lock appears as a process of this session)
         printf '#!/bin/sh\necho swaylock >> "$HOME/lf.log"\nprintf "SWAYSOCK=%%s\\0WAYLAND_DISPLAY=wayland-1\\0XDG_RUNTIME_DIR=%%s\\0" "%s" "%s/lfrun" > "%s/lfproc/4444/environ"\n' "$lfs" "$H" "$H" > "$H/lf/swaylock"
         printf '#!/bin/sh\nprintf "%%s\\n" "$(printf "%%s|" "$@")" >> "$HOME/lf.notify"\n' > "$H/lf/notify-send"; chmod +x "$H/lf/swaylock" "$H/lf/notify-send"
-        lfw() { SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" WAYLAND_DISPLAY=wayland-1 SWAYSOCK=$lfs PATH="$H/lf:$PATH" sh "$SH" desktop power lock-wake; }   # the session's own
+        lfw() { SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$_lfr" WAYLAND_DISPLAY=wayland-1 SWAYSOCK=$lfs PATH="$H/lf:$PATH" sh "$SH" desktop power lock-wake; }   # the session's own
         rm -f "$HOME/lf.log" "$HOME/lf.notify"; _lw=0; lfw >/dev/null 2>&1 || _lw=$?
         [ "$_lw" = 0 ] && [ ! -e "$lfo" ] && [ "$(sed -n 1p "$HOME/lf.log")" = "$lfs -- output * power off" ] && [ "$(tail -n 1 "$HOME/lf.log")" = "$lfs -- output * power on" ] \
             && [ "$(grep -n -x swaylock "$HOME/lf.log" | head -1 | cut -d: -f1)" -lt "$(grep -n 'power on$' "$HOME/lf.log" | cut -d: -f1)" ] && [ ! -e "$HOME/lf.notify" ] && grep -q 'locked on waking$' "$lfl" \
