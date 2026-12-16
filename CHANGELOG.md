@@ -12,6 +12,11 @@
 - A theme that comes back brings its wallpaper. A recent layout you
   forget can come back too.
 
+## v0.222.1
+
+- A theme's picture preview fills its frame on a machine without
+  gdk-pixbuf-thumbnailer; it was drawn in a square with empty bands.
+
 ## v0.222
 
 - Notes is files at the notes folder: the same rows, keys, actions,
