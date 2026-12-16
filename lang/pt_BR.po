@@ -7175,9 +7175,6 @@ msgstr "%s faz parte da área de trabalho: use encerrar sessão em energia"
 msgid "%s is part of the dialog: Esc closes it"
 msgstr "%s faz parte do diálogo: Esc o fecha"
 
-msgid "%s is still running after 5 seconds"
-msgstr "%s ainda está em execução após 5 segundos"
-
 msgid "%s private, %s resident"
 msgstr "%s privada, %s residente"
 
@@ -10816,6 +10813,54 @@ msgstr "QUIET_BOOT=yes -- sem menu nem mensagens ao iniciar (sudo)"
 msgid "spark-shell off puts both back and sets them to no."
 msgstr "spark-shell off desfaz os dois e os define como no."
 
+msgid "%s is the terminal, every window of it: close the window instead"
+msgstr "%s é o terminal, todas as suas janelas: feche a janela em vez disso"
+
+msgid "%s is still running after 5 seconds, %s of %s: force ends what is left"
+msgstr "%s ainda está em execução após 5 segundos, %s de %s: forçar encerra o que resta"
+
+msgid "%s ended"
+msgstr "%s encerrado"
+
+msgid "%s could not be forced: %s still running"
+msgstr "não foi possível forçar %s: %s ainda em execução"
+
+msgid "%s forced to end"
+msgstr "%s foi forçado a encerrar"
+
+msgid "nothing of %s is left to force: end it first"
+msgstr "não resta nada de %s para forçar: encerre-o primeiro"
+
+msgid "%s runs a process of another user (%s) and cannot be ended here"
+msgstr "%s executa um processo de outro usuário (%s) e não pode ser encerrado aqui"
+
+msgid "%s runs %s, which is part of the desktop: it cannot be ended here"
+msgstr "%s executa %s, que faz parte da área de trabalho: não pode ser encerrado aqui"
+
+msgid "force"
+msgstr "forçar"
+
+msgid "%s id was another process by then and was left alone"
+msgid_plural "%s ids were other processes by then and were left alone"
+msgstr[0] "%s id já era outro processo e não foi tocado"
+msgstr[1] "%s ids já eram outros processos e não foram tocados"
+
+msgid "%s more of it is still running, started outside what was ended"
+msgid_plural "%s more of it are still running, started outside what was ended"
+msgstr[0] "mais %s continua em execução, iniciado fora do que foi encerrado"
+msgstr[1] "mais %s continuam em execução, iniciados fora do que foi encerrado"
+
+msgid "end is for a window that did not close: close it first"
+msgstr "encerrar é para uma janela que não fechou: feche-a primeiro"
+
+msgid "which program this window is cannot be told, so it is not ended here: look in System, running"
+msgstr "não é possível saber qual programa é esta janela, então ela não é encerrada aqui: veja em Sistema, em execução"
+
+msgid "end %s"
+msgstr "encerrar %s"
+
+msgid "force %s"
+msgstr "forçar %s"
 msgid "nothing holds the screen"
 msgstr "nada segura a tela"
 
@@ -11001,6 +11046,8 @@ msgstr "cerca de %s GB de memória, %s GB reservados para a GPU"
 msgid "the login screen keeps its old look: run spark-shell on login at a terminal"
 msgstr "a tela de login mantém o visual anterior: execute spark-shell on login em um terminal"
 
+msgid "%s is the system itself and is never ended here"
+msgstr "%s é o próprio sistema e nunca é encerrado aqui"
 msgid "this clone stays as it is"
 msgstr "este clone fica como está"
 
