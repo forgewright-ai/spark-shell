@@ -3262,7 +3262,11 @@ fn the_menus_mark_ends_where_the_search_lines_text_starts() {
                     _ => None,
                 })
                 .expect("the cursor");
-            assert_eq!(s.hit(x, y + m.ch / 2.0), Some(&Target::Prompt), "{points}: the text's first pixel is the line's");
+            assert_eq!(
+                s.hit(x, y + m.ch / 2.0),
+                Some(&Target::Prompt),
+                "{points}: the text's first pixel is the line's"
+            );
             assert_eq!(s.hit(x - 1.0, y + m.ch / 2.0), Some(&Target::Mark), "{points}: the one before it is the menu's");
         }
     }
