@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- Settings' accounts page lists the accounts on a system with no
+  /etc/login.defs; before, it stayed empty there.
+
 ## v0.220.1
 
 - spark-shell off removes the file of screen stills it wrote, and says

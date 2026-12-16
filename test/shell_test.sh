@@ -8670,6 +8670,14 @@ eval "$(sed -n '/^accounts_plain()/p' "$REPO/src/accounts.sh")"
     && accounts_plain ada /srv/ada/.spark-shell /srv/ada/.local/share/spark-shell && ! accounts_plain "/srv/o'neil" && ! accounts_plain '/a|b' && ! accounts_plain '/a&b' \
     && ok "accounts helper add: the new home gets this install's clone and binaries, read as its owner and written as the account; a linked install, a linked binary or another's binary refused; seeded and its groups before the root check, its desktop after the password" \
     || bad "accounts seed" "ok=$_sdok refused=$_sdl1/$_sdc1 $_sdl2 $_sdl3 leak=$_sdleak order=$_sdo; the first seed: $_sdfirst"
+# accounts' UID range with no login.defs (a minimal system, a proof's scratch root): the defaults, and the rows still
+# read under set -e (the awk on a missing file ended the read, and home's accounts never came)
+eval "$(sed -n '/^accounts_def()/p' "$REPO/src/accounts.sh")"
+mkdir -p "$H/adefs/etc"; printf 'UID_MIN\t\t2000\n' > "$H/adefs/etc/login.defs"
+_adn=$(ROOT=$H/adefs-none; set -e; _x=$(accounts_def UID_MIN 1000); echo "got $_x") || _adn="died $?"
+_ady=$(ROOT=$H/adefs; set -e; _x=$(accounts_def UID_MIN 1000); _y=$(accounts_def UID_MAX 60000); echo "got $_x $_y") || _ady="died $?"
+[ "$_adn" = "got 1000" ] && [ "$_ady" = "got 2000 60000" ] \
+    && ok "accounts: the UID range from login.defs, the defaults without one, and no end under set -e" || bad "accounts_def" "none=$_adn defs=$_ady"
 rm -rf "$H/sd"; unset -f sd_seed
 # a person's step to the dialog alone (v0.129.2): another client that names itself (spark's MCP list, the prompt line, spark
 # do) neither sees it nor calls it; nor does a client with no name
