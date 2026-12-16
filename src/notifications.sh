@@ -120,22 +120,28 @@ notify_apply() {
     ok notify "the notifications show now"
 }
 # an update brought newer code than the server that runs: it ends for it when nothing is on the screen, in one call
-# (EndIfIdle), and the new one starts at once. With a card up it stays, and the next login restarts it; a server from
-# before it could be asked (no code in its file) is never ended by an update. Meanwhile the own steps reach it all the
-# same (notify_call). Never a session left with no server: one that does not come back says so
+# (EndIfIdle), and the new one starts at once. With a card up it stays, and ends itself once its screen empties; the
+# next notification starts the new one. A server from before it could be asked (no code in its file) is ended here
+# when nothing is on its screen, and stays with a card up. Meanwhile the own steps reach it all the same
+# (notify_call). Never a session left with no server: one that does not come back says so
+notify_end_old() {   # notify_end_old STATE -- a server from before EndIfIdle: with nothing on its screen it is ended (TERM), true; with a card up nothing is done, false
+    [ "$(jq '.shown | length' "$1" 2>/dev/null || echo 1)" = 0 ] && _neo=$(notify_pid) || return 1
+    kill "$_neo" 2>/dev/null || return 1
+    _nei=0; while [ "$_nei" -lt 20 ] && kill -0 "$_neo" 2>/dev/null; do sleep 0.1; _nei=$((_nei + 1)); done
+}
 notify_code() { sha256sum "$REPO/lib/notifications.py" 2>/dev/null | cut -d ' ' -f1; }   # -> the installed server's code, as it hashes its own file
 notify_renew() {
     _nrf=$(notify_file state); _nrc=$(jq -r '.code // ""' "$_nrf" 2>/dev/null); _nrn=$(notify_code)
     [ -n "$_nrn" ] && [ "$_nrc" != "$_nrn" ] || return 0
-    if [ -n "$_nrc" ]; then _nre=$(notify_call "$NOTIFY_OWN.EndIfIdle") || _nre=''; else _nre=''; fi
+    if [ -n "$_nrc" ]; then _nre=$(notify_call "$NOTIFY_OWN.EndIfIdle") || _nre=''; elif notify_end_old "$_nrf"; then _nre=ended; else _nre=''; fi
     case $_nre in
-        *'boolean true')
+        *'boolean true'|ended)
             wm_exec "$REPO/spark-shell desktop notifications start" >/dev/null 2>&1 || :
             if notify_wait; then row ok notify "$(tl 'notifications: the server restarted with this update')"
             else row todo notify "$(tl 'notifications: the new server did not start; the next notification or your next login starts it')"; fi ;;
         *'boolean false')
             _nrs=$(jq '.shown | length' "$_nrf" 2>/dev/null || echo 1)
-            row ok notify "$(tln "$_nrs" 'notifications restart at your next login: %s notice is showing' 'notifications restart at your next login: %s notices are showing')" ;;
+            row ok notify "$(tln "$_nrs" 'notifications restart when the screen is clear: %s notice is showing' 'notifications restart when the screen is clear: %s notices are showing')" ;;
         *) row ok notify "$(tl 'notifications: the server from before this update keeps running until your next login')" ;;
     esac
 }

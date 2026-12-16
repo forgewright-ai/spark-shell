@@ -32,14 +32,22 @@ NAME = "org.freedesktop.Notifications"
 PATH = "/org/freedesktop/Notifications"
 OWN = "ai.forgewright.SparkShell.Notifications"
 VERSION = "1"
+
+
+def code_now():
+    """-> this file's code as it is installed now, hashed; "" when it cannot be read"""
+    try:
+        with open(os.path.realpath(__file__), "rb") as f:
+            import hashlib
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return ""
+
+
 # the server's own code, as it started: spark-shell's update compares it with the file installed now, and asks an older
-# server to end when nothing is on the screen (EndIfIdle); a server from before this has none, and is left to the login
-try:
-    with open(os.path.realpath(__file__), "rb") as _f:
-        import hashlib
-        CODE = hashlib.sha256(_f.read()).hexdigest()
-except OSError:
-    CODE = ""
+# server to end when nothing is on the screen (EndIfIdle); with a card up it stays, and ends itself once the screen
+# empties (end_if_newer). A server from before this has none, and is left to the update's shell or the login
+CODE = code_now()
 KEPT = 10            # the history's length
 SHOWN_MOST = 50      # more than these on the screen at once: the oldest leaves
 TEXT_MOST = {"app": 64, "summary": 200, "body": 1000, "category": 64, "label": 40}
@@ -478,6 +486,7 @@ def serve(state_path, look_path, drawer_cmd):
             else:
                 return
             self.write()
+            self.end_if_newer()
 
         def ended(self):
             """The drawer is gone. With its compositor gone too the desktop is over, and this ends. Else it is started
@@ -635,6 +644,7 @@ def serve(state_path, look_path, drawer_cmd):
                 self.book.close(nid, looked=True)
             self.left(gone, DISMISSED)
             self.write()
+            self.end_if_newer()
 
         @dbus.service.method(OWN, in_signature="", out_signature="b", sender_keyword="sender", message_keyword="msg")
         def Restore(self, sender=None, msg=None):
@@ -664,6 +674,21 @@ def serve(state_path, look_path, drawer_cmd):
             self.ours_only(msg, sender)
             if self.book.shown:
                 return False
+            self.hand_over()
+            return True
+
+        def end_if_newer(self):
+            """A card that stood through an update has left the screen: with nothing shown now, and newer code installed
+            than this one runs, it ends for it, as EndIfIdle would have. The next notification's Notify starts the new
+            server by the bus. Never with a card on the screen: none is lost"""
+            if self.handed or self.book.shown or not CODE:
+                return
+            now = code_now()
+            if now and now != CODE:
+                self.hand_over()
+
+        def hand_over(self):
+            """Both names given up and the loop ended, for a newer server"""
             # the file as the next server goes on from it: no server, the newest id kept
             try:
                 write_state(state_path, Book(self.book.last).state(None, None, False))
@@ -676,7 +701,6 @@ def serve(state_path, look_path, drawer_cmd):
                 except dbus.exceptions.DBusException:
                     pass
             GLib.idle_add(lambda: loop.quit() or False)
-            return True
 
         @dbus.service.method(OWN, in_signature="", out_signature="", sender_keyword="sender", message_keyword="msg")
         def Open(self, sender=None, msg=None):
