@@ -10,7 +10,7 @@ notes_floor_make() {   # -> the notes folder there: made 0700 when missing, neve
     [ ! -e "$NOTES_DIR" ] && [ ! -L "$NOTES_DIR" ] || { echo "$(tl '~/notes is there and is no folder: notes keeps its notes in a folder of that name')"; return 1; }
     mkdir_private "$NOTES_DIR" 2>/dev/null && [ -d "$NOTES_DIR" ] || { echo "$(tl 'could not make ~/notes')"; return 1; }
 }
-notes_floor() { realpath "$NOTES_DIR" 2>/dev/null; }   # -> the notes folder's own path, links followed; false when it is not there
+notes_floor() { read_once notes.floor realpath "$NOTES_DIR" 2>/dev/null; }   # -> the notes folder's own path, links followed, asked once a read; false when it is not there
 notes_floor_ok() {   # notes_floor_ok PATH -> PATH's realpath, links followed, when it is the notes folder or lies in it, no part of it hidden (as files
     # shows it); false otherwise. PATH is under the notes folder, or absolute
     _nfl=$(notes_floor) || return 1

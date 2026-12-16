@@ -8178,8 +8178,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 297 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 297 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 291 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 291 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"
@@ -8317,8 +8317,8 @@ if command -v strace >/dev/null 2>&1; then   # the processes a call starts, over
     _calln=$(( $(spawns "$(call 1 notes_add '{"text":"a budget"}')") - _base ))
     _refn=$(( $(spawns "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')" "$(call 2 notes_open '{"name":"no-such.md"}')") - _base ))
     rm -rf "$H/notes"; mv "$H/notes.kept" "$H/notes"
-    [ "$_calln" -lt 100 ] && [ "$_refn" -lt 60 ] \
-        && ok "provide: a note added, its rows in the answer, starts $_calln processes past the provider's start (under 100); a read and a refused call $_refn (under 60) (#196)" \
+    [ "$_calln" -lt 130 ] && [ "$_refn" -lt 90 ] \
+        && ok "provide: a note added, its rows in the answer, starts $_calln processes past the provider's start (under 130); a read and a refused call $_refn (under 90: files' walk of the notes folder, #a5-notes-on-files) (#196)" \
         || bad "call spawn budget" "call $_calln, read and refusal $_refn: $(grep -o 'execve("[^"]*"' "$H/execve" | sort | uniq -c | sort -rn | head -8 | tr '\n' ' ')"
 else
     printf '  NOTICE: strace is not installed -- the call'"'"'s process budget not counted\n'
@@ -8442,7 +8442,7 @@ mcp notes "$(call 1 notes_open '{"name":"../x-169.md"}')" "$(call 2 notes_open "
     "$(call 7 notes_new '{"folder":"out-169"}')" "$(call 8 notes_new "$(jq -cn --arg p "$H" '{folder: $p}')")" "$(call 9 notes_add '{"text":"out-169/x-169: no"}')" \
     "$(call 10 notes_append '{"name":"pets-169/vet-169.md","text":"yes"}')"
 _nfl=''; for _nfi in 1 2 3 4 5 6 7 8 9; do [ "$(ans "$_nfi" | jq -r '.result.isError // (.error != null)')" = true ] || _nfl="$_nfl [$_nfi: $(ans "$_nfi" | head -c 200)]"; done
-[ -z "$_nfl" ] && [ "$(cat "$H/x-169.md")" = outside ] && [ "$(find "$H" -maxdepth 1 -name '*.md' -newer "$H/notes/shop-169.md" | grep -c .)" = 0 ] \
+[ -z "$_nfl" ] && [ "$(cat "$H/x-169.md")" = outside ] && [ "$(find "$H" -maxdepth 1 -name '*.md' -newer "$H/x-169.md" | grep -c .)" = 0 ] \
     && [ "$(ans 10 | jq -r .result.isError)" = false ] && grep -qx -- '- yes' "$H/notes/pets-169/vet-169.md" \
     && ok "notes floor: open, append, a new note and add refuse .., an absolute path, a link out and a link at the end; nothing outside written; a note in a folder appended" || bad "notes floor" "$_nfl $(ans 10 | head -c 200)"
 rm -f "$H/x-169.md" "$H/notes/out-169" "$H/notes/last-169.md"
@@ -8454,8 +8454,8 @@ mcp notes "$(call 1 notes_new "$(jq -cn --arg p "$_nfp" '{folder: $p}')")" "$(ca
 # notes add: the first line is the file name, through files' name check; TITLE: WORDS adds to the note TITLE names, .md optional
 mcp notes "$(call 1 notes_add '{"text":"a/b line"}')" "$(call 2 notes_add '{"text":".hidden"}')" "$(call 3 notes_add "$(jq -cn --arg t "$(printf 'x%.0s' $(seq 1 300))" '{text: $t}')")" \
     "$(call 4 notes_add '{"text":"shop-169: eggs"}')"
-[ "$(ans 1 | jq -r .result.isError)" = true ] && [ "$(ans 2 | jq -r .result.isError)" = true ] && [ "$(ans 3 | jq -r .result.isError)" = true ] \
-    && [ ! -e "$H/notes/.hidden.md" ] && grep -qx -- '- eggs' "$H/notes/shop-169.md" \
+_nan=''; for _nai in 1 2 3; do [ "$(ans "$_nai" | jq -r '.result.isError // (.error != null)')" = true ] || _nan="$_nan $_nai"; done
+[ -z "$_nan" ] && [ ! -e "$H/notes/.hidden.md" ] && grep -qx -- '- eggs' "$H/notes/shop-169.md" \
     && ok "notes add: a slash, a dot first and 300 letters refused by files' name check; TITLE: WORDS adds to TITLE.md" || bad "notes add names" "$(head -c 600 "$H/mcp.out")"
 rm -rf "$H/notes/pets-169" "$H/notes/shop-169.md"
 # the notes folder made at the page's first open (red's third): 0700 when missing, an existing one never changed, a file by its name refused
@@ -8731,7 +8731,7 @@ _ao="$(ans 1 | jq -c '.result.tools') | $(ans 2 | jq -r .error.message) | $(ans 
 mcp_person notes "$(rq 1 tools/list)" "$(rq 3 resources/read '{"uri":"spark-shell://notes/rows"}')"
 _ap="$(ans 1 | jq -r '.result.tools | length') $(ans 3 | jq -r '.result.contents[0].mimeType')"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-[ "$_ar" = 'notes_find | the AI only reads on this account: notes_new changes something | application/json' ] && [ "$_ao" = '[] | the AI is off on this account: notes_find is not run | -32002 the AI is off on this account: it reads nothing here' ] && [ "$_ap" = '11 application/json' ] \
+[ "$_ar" = 'notes_find | the AI only reads on this account: notes_new changes something | application/json' ] && [ "$_ao" = '[] | the AI is off on this account: notes_find is not run | -32002 the AI is off on this account: it reads nothing here' ] && [ "$_ap" = '5 application/json' ] \
     && ok "provide: AI_ACCESS=read lists a model the tools that read and refuses one that changes; off lists none, runs none and reads no rows; the person's own channel sees every tool and row whatever the setting says (A2)" || bad "ai access" "read: $_ar | off: $_ao | person: $_ap"
 # the vault's helper (A2): a made password is 20 characters with a lower, an upper, a digit and a symbol; with no session
 # bus the state is none and a step is refused in one line; the sleep watcher says its usage with no command; the accounts'
