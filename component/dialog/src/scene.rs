@@ -899,6 +899,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         Kind::Apps => apps(app, &mut pen, &g, &items),
         Kind::Files => files_body(app, &mut pen, &g, &items),
         Kind::Settings => settings(app, &mut pen, &g, &items),
+        Kind::Page | Kind::Place if app.steps_beside() => steps(app, &mut pen, &g, &items),
         Kind::Page => page(app, &mut pen, &g, &items),
         Kind::Place => place(app, &mut pen, &g, &items),
         Kind::Calendar => calendar(app, &mut pen, &g, &items),
@@ -1668,8 +1669,6 @@ struct Shape {
     /// A row's words start this far inside its fill, in the sheets' pixels: 24 in a list, 12 in the details
     /// beside one.
     pad: f64,
-    /// A row's key stands in the smaller text with no box around it: a page in large type.
-    bare: bool,
     /// A setting is one row, its options side by side (C3, v0.161): a page of settings.
     c3: bool,
     /// A fact (a value nothing acts on) is a line of its own, its label small and its value in the text's size, and
@@ -1951,7 +1950,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::StepOf(n) => app.steps_row.as_ref().and_then(|r| r.tool.iter().chain(r.more.iter()).nth(*n)).map(|c| {
                 let mut k = plain(&app.step_words(c), String::new());
                 if let K::One { key, .. } = &mut k {
-                    *key = c.key.clone().unwrap_or_default();
+                    // the row's own step is the one Enter takes in its list
+                    let own = *n == 0 && app.steps_row.as_ref().is_some_and(|r| r.tool.is_some());
+                    *key = if own { app.cfg.keys.label(HintKey::Enter).to_string() } else { frame::step_key(app, c) };
                 }
                 (one, k)
             }),
@@ -2657,9 +2658,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 } else if beside && !key.is_empty() {
                     e -= pen.width(app.glyphs.opens, Size::Main) + m.px(8.0);
                 }
-                if !key.is_empty() && shape.bare {
-                    e -= pen.text_end(e, base, key, Size::Small, t.muted, false) + m.px(8.0);
-                } else if !key.is_empty() {
+                if !key.is_empty() {
                     let w = pen.width(key, Size::Small) + m.px(16.0);
                     pen.chip(e - w, base - m.px(15.0), w, m.px(21.0), if on { t.ground } else { t.lit });
                     pen.text(e - w + m.px(8.0), base, key, Size::Small, t.ink, false);
@@ -2948,7 +2947,6 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: false,
         still: false,
         pad: 24.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -2993,7 +2991,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: false,
         still: false,
         pad: 24.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -3032,7 +3029,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: true,
         still: false,
         pad: 24.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -3041,7 +3037,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: true,
         still: false,
         pad: 12.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -3386,7 +3381,6 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: false,
         still: false,
         pad: 24.0,
-        bare: true,
         c3: true,
         facts: false,
     };
@@ -3782,10 +3776,81 @@ const PLACE_SHAPE: Shape = Shape {
     narrow: false,
     still: false,
     pad: 24.0,
-    bare: true,
     c3: true,
     facts: true,
 };
+
+/// A row's actions beside the list they were opened from, as a file's and an app's are: the list at the left with the
+/// row lit, its page, and the actions with the keys; the page and the actions in one panel until the window is wide.
+fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
+    let m = *pen.m;
+    let (Some(behind), Some(row), View::Steps(p)) = (app.behind.as_ref(), app.steps_row.as_ref(), &app.view) else {
+        return;
+    };
+    let key = format!("steps\u{1f}{}", row.id);
+    let actions: Vec<Item> = items.iter().filter(|i| matches!(i, Item::StepOf(_))).cloned().collect();
+    let held = Shape {
+        c3: false,
+        narrow: true,
+        pad: 12.0,
+        ..PLACE_SHAPE
+    };
+    let room = |a: Area| a.right - a.left - m.px(24.0);
+    let beside = |pen: &mut Pen, left: Area| {
+        let rows = place_rows(app, pen, &behind.items, left.right - left.left - m.px(36.0));
+        pen.column = wide_column(app, &m, &behind.items, left.right - left.left);
+        let mark = pen.hits.len();
+        let name = key.clone() + "\u{1f}list";
+        list(app, pen, &rows, left, Some(behind.lit), false, PLACE_SHAPE, behind.scroll, name);
+        retarget(pen, mark, Target::ListRow);
+    };
+    if wide(&m, g.w) {
+        let f = frame::Frame::new(pen, g);
+        beside(pen, f.list);
+        let look = frame::place_row(app, pen, *p, row, f.page.right - f.page.left);
+        frame::page(app, pen, &f, &look, &key);
+        let at = Area {
+            top: f.acts.top + m.px(4.0),
+            ..f.acts
+        };
+        let rows = rows_of(app, pen, &actions, held, room(at));
+        list(app, pen, &rows, at, lit(app), list_focus(app), held, app.scroll, key);
+        return;
+    }
+    let whole = Area {
+        left: g.inset,
+        right: g.w - g.inset,
+        top: g.top,
+        bottom: g.bottom,
+        from: 0.0,
+        to: g.w,
+    };
+    // the panel a file's details have: a third of the window
+    let pane_w = (g.w / 3.0).round().clamp(m.px(280.0), m.px(640.0));
+    let divide = whole.right - pane_w - m.px(16.0);
+    let left = Area {
+        right: divide - m.px(12.0),
+        to: divide,
+        ..whole
+    };
+    beside(pen, left);
+    pen.fill(divide, whole.top + m.px(8.0), 1.0, whole.bottom - whole.top - m.px(16.0), pen.t.lit);
+    let right = Area {
+        left: divide + m.px(16.0),
+        from: divide + 1.0,
+        ..whole
+    };
+    let look = frame::place_row(app, pen, *p, row, right.right - right.left);
+    let fixed = |h: f64, k: K| Row { h: m.px(h), pick: None, k };
+    let mut rows = vec![fixed(36.0, K::Words(look.name, Size::Main, false, true))];
+    if !look.what.is_empty() {
+        rows.push(fixed(24.0, K::Words(look.what, Size::Small, true, false)));
+    }
+    rows.extend(look.facts.into_iter().map(|(label, value)| fixed(24.0, K::Fact(label, value))));
+    rows.push(fixed(12.0, K::Gap(m.px(12.0))));
+    rows.extend(rows_of(app, pen, &actions, held, room(right)));
+    list(app, pen, &rows, right, lit(app), list_focus(app), held, app.scroll, key);
+}
 
 /// A place of home in the new type (v0.162): workspaces, notes, system, help and power.
 fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
@@ -3975,7 +4040,6 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: false,
         still: false,
         pad: 24.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -4015,7 +4079,6 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: false,
         still: true,
         pad: 12.0,
-        bare: true,
         c3: true,
         facts: false,
     };
@@ -4284,7 +4347,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
         narrow: true,
         still: !details,
         pad: 12.0,
-        bare: true,
         c3: false,
         facts: false,
     };
@@ -4498,7 +4560,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: false,
         still: false,
         pad: 24.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -4583,7 +4644,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 narrow: true,
                 still: false,
                 pad: 24.0,
-                bare: false,
                 c3: false,
                 facts: false,
             };
@@ -4670,7 +4730,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             narrow: true,
             still: !details,
             pad: 12.0,
-            bare: false,
             c3: false,
             facts: false,
         };
@@ -4696,7 +4755,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             narrow: false,
             still: false,
             pad: 24.0,
-            bare: false,
             c3: false,
             facts: false,
         };

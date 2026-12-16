@@ -1106,8 +1106,7 @@ fn a_wide_window_shows_the_lit_setting_beside_the_list() {
     assert_eq!(s.hit(1200.0, 500.0), Some(&Target::Pick(0)), "a click on the page opens the setting");
 }
 
-/// v0.162: help in the new type: its groups named large, what you do, its key in the smaller text at the row's end
-/// with no box; in a wide window a sheet of its keys in columns.
+/// v0.162: help in the new type: its groups named large, what you do, its key in a box at the row's end; in a wide window a sheet of its keys in columns.
 #[test]
 fn help_is_its_keys_by_group_and_a_sheet_in_a_wide_window() {
     let mut a = home();
@@ -1125,7 +1124,7 @@ fn help_is_its_keys_by_group_and_a_sheet_in_a_wide_window() {
     let _ = heading(&s, "general"); // the lit key's subject stands in view, the tasks above it scrolled past
     let enter = words(&s).into_iter().find(|w| w.0 == "Enter").expect("the key of the first row");
     assert_eq!(enter.3, Size::Small);
-    assert!(!fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.1 < 700.0), "no box around a key in the list");
+    assert!(fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.1 < 700.0), "a box around a key in the list");
     // full screen (v0.174): the frame; the lit key large in the page, what it does under it, its group's keys; the
     // groups beside it, a click away
     let wide = scene(&mut a, 1920.0, 1080.0);
@@ -1807,10 +1806,10 @@ fn a_wide_window_shows_the_lit_file_in_large_type_beside_the_list() {
     let p = &s.pictures[0];
     assert!(p.corner && (p.x, p.y) == (792.0, 97.0 + 295.0), "{p:?}");
     assert!(!fills(&s, LIT).iter().any(|f| f.0 >= 780.0 && f.3 > 60.0), "no box: {:?}", fills(&s, LIT));
-    // what you do with it stands beside that, in one place whatever the file; a key is small type, no box
+    // what you do with it stands beside that, in one place whatever the file; a key is small type in its box
     let open = words(&s).into_iter().find(|w| w.0 == "open" && w.3 == Size::Main).expect("open");
     assert_eq!(open.1, 780.0 + 736.0 + 12.0);
-    assert!(!fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.0 > 1500.0), "no box around a key");
+    assert!(fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.0 > 1500.0), "a box around a key");
     assert!(
         words(&s).iter().any(|w| w.0 == "F3" && w.3 == Size::Small && w.1 > 1700.0),
         "the key in small type"
@@ -3269,5 +3268,56 @@ fn the_menus_mark_ends_where_the_search_lines_text_starts() {
             );
             assert_eq!(s.hit(x - 1.0, y + m.ch / 2.0), Some(&Target::Mark), "{points}: the one before it is the menu's");
         }
+    }
+}
+
+/// A row's actions open beside their list where the window holds both, as a file's do, and over it where it does not;
+/// each key in its box, the row still lit in the list, and Tab, Esc or a click on the list going back to it.
+#[test]
+fn a_rows_actions_open_beside_their_list_with_the_keys_in_boxes() {
+    let m = common::at_points(12.0);
+    let made = |w: f64, h: f64| {
+        let mut a = home();
+        let mut layout = Provider::new("layout");
+        layout.ready = true;
+        let one = |name: &str| {
+            json!({"id": format!("layout:{name}"), "sign": "opens", "text": name, "columns": ["foot"], "tool": {"name": "layout_open", "arguments": {"name": name}, "said": "open"},
+                "more": [{"name": "layout_rename", "arguments": {"name": name}, "said": "rename"}, {"name": "layout_delete", "arguments": {"name": name}, "said": "remove", "key": "F8"}]})
+        };
+        layout.rows = spark_dialog::model::rows(&json!({"title": "layout", "rows": [one("reading"), one("writing")]}).to_string()).unwrap();
+        a.providers = vec![layout];
+        a.pixels = true;
+        a.view = View::Section(0);
+        a.came_from = vec![View::Home];
+        (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
+        a.size = size(&a, &m, w, h);
+        (a.in_list, a.sel) = (true, 1);
+        a.hint_key(HintKey::Actions);
+        assert_eq!(a.view, View::Steps(0));
+        a
+    };
+    for (w, h, beside) in [(480.0, 700.0, false), (1000.0, 700.0, true), (1920.0, 1080.0, true)] {
+        let mut a = made(w, h);
+        assert_eq!(a.steps_beside(), beside, "{w}");
+        let s = build(&a, &nord(), &m, w, h, &[]);
+        let said = words(&s);
+        assert_eq!(said.iter().any(|t| t.0 == "reading"), beside, "{w}: the other row of the list");
+        // open, rename and remove: one under the other, each key on its line in a box
+        for (step, key) in [("open", "Enter"), ("rename", "F2"), ("remove", "F8")] {
+            let at = said.iter().find(|t| t.0 == step && t.3 == Size::Main).unwrap_or_else(|| panic!("{w}: {step}"));
+            let k = said.iter().find(|t| t.0 == key && (t.2 - at.2).abs() < 8.0).unwrap_or_else(|| panic!("{w}: {key} on {step}'s line"));
+            let boxed = |f: &(f64, f64, f64, f64)| f.3 == m.px(21.0) && f.0 < k.1 && f.0 + f.2 > k.1 && f.1 < k.2 && f.1 + f.3 > k.2;
+            assert!(s.steps.iter().any(|st| matches!(st, Step::Fill { x, y, w, h, .. } if boxed(&(*x, *y, *w, *h)))), "{w}: {key} in a box");
+        }
+        if !beside {
+            continue;
+        }
+        // the list keeps its row lit, and is a click away
+        assert!(s.hits.iter().any(|t| t.target == Target::ListRow(0)), "{w}: the list takes a click");
+        a.files_list_row(0, std::time::Instant::now());
+        assert_eq!(a.view, View::Section(0), "{w}: a click on the list goes back to it");
+        let mut a = made(w, h);
+        a.tab(false);
+        assert_eq!((a.view.clone(), a.in_list, a.sel), (View::Section(0), true, 1), "{w}: Tab, its row lit");
     }
 }

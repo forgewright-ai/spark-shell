@@ -321,6 +321,9 @@ impl App {
         if matches!(self.files.page, Page::Actions(_)) {
             self.files_back();
         }
+        if self.steps_beside() {
+            self.steps_leave();
+        }
         if self.files.page == Page::List {
             self.clicked(n, now);
         }
@@ -835,6 +838,10 @@ impl App {
             let (pane, p) = (self.files.other.as_ref()?, self.files()?);
             let words = self.prompts.restore(&View::Folder(p, pane.uri.clone()));
             return self.files_bar_ids(p, pane.rows.as_ref()?, &words, true).get(n).cloned();
+        }
+        if let Some(b) = self.behind.as_ref().filter(|_| self.steps_beside()) {
+            let it = b.items.iter().filter(|it| self.pickable_item(it)).nth(n)?;
+            return self.row_ref(it).map(|r| r.id.clone());
         }
         let (nav, (p, _, rows)) = (self.files.list_nav()?, self.folder.as_ref()?);
         self.files_bar_ids(*p, rows, &nav.query, self.panes_drawn()).get(n).cloned()

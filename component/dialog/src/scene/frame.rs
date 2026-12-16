@@ -21,7 +21,6 @@ pub(super) const STILL: Shape = Shape {
     narrow: true,
     still: true,
     pad: 12.0,
-    bare: true,
     c3: false,
     facts: false,
 };
@@ -128,7 +127,6 @@ pub(super) fn head_h(m: &Metrics, look: &Look) -> f64 {
 /// The page and its actions drawn: the name and the facts over what it holds, the actions from their column's top.
 /// `key` names the lists, so each keeps its place from frame to frame.
 pub(super) fn draw(app: &App, pen: &mut Pen, f: &Frame, mut look: Look, key: &str) {
-    let m = *pen.m;
     // what the key bar names that the row's own actions do not say: change, move, month (v0.174)
     let said: Vec<(String, Option<Target>)> = look
         .acts
@@ -148,9 +146,16 @@ pub(super) fn draw(app: &App, pen: &mut Pen, f: &Frame, mut look: Look, key: &st
         }
         look.acts.extend(more);
     }
+    page(app, pen, f, &look, key);
+    acts(app, pen, f, look.acts, key);
+}
+
+/// The page alone: the name and the facts over what it holds.
+pub(super) fn page(app: &App, pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
+    let m = *pen.m;
     let fixed = |h: f64, k: K| Row { h: m.px(h), pick: None, k };
     let mut head = vec![];
-    let hh = head_h(&m, &look);
+    let hh = head_h(&m, look);
     if !look.name.is_empty() {
         head.push(fixed(
             193.0,
@@ -178,7 +183,6 @@ pub(super) fn draw(app: &App, pen: &mut Pen, f: &Frame, mut look: Look, key: &st
         };
         list(app, pen, &look.body, under, None, false, STILL, 0, format!("{key}\u{1f}body"));
     }
-    acts(app, pen, f, look.acts, key);
 }
 
 /// Whether an action goes to a page, so its row ends in the chevron as a list's does: Enter where the row's own does
@@ -494,6 +498,14 @@ pub(super) fn does(app: &App, p: usize, r: &model::Row) -> String {
 
 /// What a row's own steps are, in the actions' column: its tool on Enter, its page on F3, then its other steps, each
 /// a click away. A step that opens a list has an arrow's words.
+/// A step's key: rename's F2, else the desktop's key for the same action where the provider names one (v0.182).
+pub(super) fn step_key(app: &App, c: &model::Call) -> String {
+    if c.name.ends_with("_rename") {
+        return app.cfg.keys.label(HintKey::Rename).to_string();
+    }
+    c.key.clone().unwrap_or_default()
+}
+
 pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     let keys = &app.cfg.keys;
     let mut out = vec![];
@@ -524,15 +536,9 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
         if r.page.is_some() && c.name.ends_with("_preview") {
             continue;
         }
-        // a step's key: rename's F2, else the desktop's key for the same action where the provider names one (v0.182)
-        let key = if c.name.ends_with("_rename") {
-            keys.label(HintKey::Rename).to_string()
-        } else {
-            c.key.clone().unwrap_or_default()
-        };
         out.push(Act::Do {
             words: app.step_words(c),
-            key,
+            key: step_key(app, c),
             value: c.value.clone().unwrap_or_default(),
             on: false,
             target: Some(Target::Act(first + k)),
@@ -697,9 +703,14 @@ pub(super) fn place(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look {
     if let Item::Key(words, key, _) = &it {
         return help(app, pen, items, n, words, key);
     }
-    let (Some(p), Some(r)) = (app.prov_of(&it), app.row_ref(&it)) else {
-        return Look::default();
-    };
+    match (app.prov_of(&it), app.row_ref(&it)) {
+        (Some(p), Some(r)) => place_row(app, pen, p, r, room),
+        _ => Look::default(),
+    }
+}
+
+/// A place's row's look, by the place it is of.
+pub(super) fn place_row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look {
     match app.providers[p].label.as_str() {
         "power" => power(app, pen, p, r, room),
         "window" | "layout" => workspace(app, pen, p, r, room),

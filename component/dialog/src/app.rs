@@ -886,6 +886,13 @@ pub struct Step {
     pub typed: bool,
 }
 
+/// A list as it stood when a row's steps opened over it: its items, the row lit and where it was scrolled to.
+pub struct Behind {
+    pub items: Vec<Item>,
+    pub lit: usize,
+    pub scroll: usize,
+}
+
 /// The commands spark planned for words, in the input box where the words were typed, as spark's own
 /// prompt puts a command in the line (#53): Enter runs them as they stand, a change makes them typed
 /// words again, Esc drops them and gives back what was in the box.
@@ -1140,6 +1147,8 @@ pub struct App {
     pub folder: Option<(usize, String, Rows)>,
     /// The row whose steps are shown (View::Steps), as it was when F9 opened them.
     pub steps_row: Option<model::Row>,
+    /// The list those steps were opened from, as it stood: it stays beside them where the window holds both.
+    pub behind: Option<Behind>,
     /// The row whose names are shown as a list (v0.190), with its provider: what VALUES lists.
     pub values_row: Option<(usize, model::Row)>,
     /// The heading shown alone in the workspace place (the dialog design notes).
@@ -1512,6 +1521,7 @@ impl App {
             films_want: None,
             preview_pages: 1,
             steps_row: None,
+            behind: None,
             values_row: None,
             ws_filter: None,
             hits: vec![],
@@ -3035,6 +3045,7 @@ impl App {
                 Some(row) => self.steps_row = Some(row),
                 None if matches!(self.view, View::Steps(_)) => {
                     self.steps_row = None;
+                    self.behind = None;
                     if let Some(v) = self.came_from.pop() {
                         self.go_back(v);
                     }
@@ -5683,6 +5694,7 @@ impl App {
         self.files_on_view();
         if !matches!(self.view, View::Steps(_)) {
             self.steps_row = None;
+            self.behind = None;
         }
         if !matches!(self.view, View::Folder(..)) {
             self.folder = None;
@@ -5864,6 +5876,7 @@ impl App {
         // a picker opened from a row's steps keeps them: the pick comes back to that page
         if v != View::Conversation && !(matches!(self.view, View::Steps(_)) && matches!(v, View::Folder(..))) {
             self.steps_row = None;
+            self.behind = None;
         }
         self.came_from.push(self.view.clone());
         self.view = v;
@@ -6275,7 +6288,8 @@ impl App {
                     self.open_preview();
                     return;
                 }
-                self.steps_row = None; // a step run from the list: the light is not kept on a row it may take away
+                self.steps_row = None;
+                self.behind = None; // a step run from the list: the light is not kept on a row it may take away
                 if let Some(v) = self.came_from.pop() {
                     self.go_back(v);
                 }
@@ -6704,6 +6718,9 @@ impl App {
     pub fn tab(&mut self, back: bool) {
         if self.apps_pane_tab(back) || self.files_tab(back) {
             return;
+        }
+        if self.steps_beside() && self.mode == Mode::Normal {
+            return self.steps_leave();
         }
         let c = self.chips();
         if c.is_empty() {
@@ -9291,6 +9308,7 @@ impl App {
                     add(&mut v, "Open", "Enter");
                 }
             }
+            View::Steps(_) if self.steps_beside() => add(&mut v, "List", "Tab"),
             View::Models | View::Talk | View::Steps(_) | View::Readme | View::About | View::Preview | View::Apps | View::Home | View::Connections => {}
             // files: one bar in one pane and in two, whatever row is lit (the dialog design notes); it wraps at 60 cells
             View::Folder(..) if self.files_pane_view().is_some() => {
@@ -10133,6 +10151,11 @@ impl App {
         self.want_cancel();
         self.target = None;
         self.keep_lit = None;
+        self.behind = Some(Behind {
+            items: self.list_items(),
+            lit: self.sel,
+            scroll: self.scroll,
+        });
         self.steps_row = Some(row);
         self.prompt_depart();
         self.set_input(String::new());
@@ -10141,6 +10164,29 @@ impl App {
         self.sel = 0;
         self.in_list = true;
         self.scroll = 0;
+    }
+
+    /// Whether a row's steps stand beside their list, as a file's actions and an app's details do: the window holds
+    /// both, and every row of the list is still there.
+    pub fn steps_beside(&self) -> bool {
+        let row_stands = |it: &Item| match it {
+            Item::Row(p, i) => self.providers.get(*p).is_some_and(|x| *i < x.rows.rows.len()),
+            Item::Folder(i) => self.folder.as_ref().is_some_and(|(_, _, r)| *i < r.rows.len()),
+            Item::Hit(i) => *i < self.hits.len(),
+            _ => true,
+        };
+        self.pixels
+            && self.pane_fits
+            && matches!(self.view, View::Steps(_))
+            && !matches!(self.mode, Mode::Confirm(_))
+            && self.behind.as_ref().is_some_and(|b| b.items.iter().all(row_stands))
+    }
+
+    /// The keys back to the list beside a row's steps.
+    pub(crate) fn steps_leave(&mut self) {
+        if let Some(v) = self.came_from.pop() {
+            self.go_back(v);
+        }
     }
 
     /// The k-th step of the row whose steps are shown: its tool first, then its more.
