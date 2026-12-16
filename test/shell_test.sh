@@ -3761,8 +3761,15 @@ pk=$(printf '%s\n' "$out" | grep -E '^(would|todo) +packages ')
 printf '%s\n' "$out" | grep -q '^todo   sound        pulseaudio is installed, and pipewire-pulse takes its place -- sudo pacman -S pipewire-pulse (it asks before removing pulseaudio)$' \
     && printf '%s' "$pk" | grep -q ' pipewire-alsa' && ! printf '%s' "$pk" | grep -q 'pipewire-pulse' \
     && ok "Arch with pulseaudio: pipewire-pulse is left out of the install, one todo says how to take it" || bad "arch pulseaudio" "$out"
+# Arch with jack2 (pacman's own first choice before the list named pipewire-jack): the same, so an update never stops on the conflict
+printf '#!/bin/sh\n[ "$*" = "-Qq jack2" ]\n' > "$H/lx/pacman"
+out=$(L on --dry-run </dev/null 2>&1)
+pk=$(printf '%s\n' "$out" | grep -E '^(would|todo) +packages ')
+printf '%s\n' "$out" | grep -q '^todo   sound        jack2 is installed, and pipewire-jack takes its place -- sudo pacman -S pipewire-jack (it asks before removing jack2)$' \
+    && printf '%s' "$pk" | grep -q ' pipewire-pulse' && ! printf '%s' "$pk" | grep -q 'pipewire-jack' && ! printf '%s\n' "$out" | grep -q 'pulseaudio is installed' \
+    && ok "Arch with jack2: pipewire-jack is left out of the install, one todo says how to take it; without jack2 the list names it, so pacman asks no choice" || bad "arch jack2" "$out"
 grep -q '^PKG_SOUND=pipewire wireplumber alsa-pipewire libspa-bluetooth$' "$REPO/distro/void.env" && grep -q '^PKG_SOUND=pipewire wireplumber pipewire-pulse pipewire-alsa libspa-0.2-bluetooth$' "$REPO/distro/debian.env" \
-    && grep -q '^PKG_SOUND=pipewire wireplumber pipewire-pulse pipewire-alsa$' "$REPO/distro/arch.env" && ok "distro: the sound's packages, each family's names" || bad "PKG_SOUND" "$(grep -h PKG_SOUND "$REPO"/distro/*.env)"
+    && grep -q '^PKG_SOUND=pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack$' "$REPO/distro/arch.env" && ok "distro: the sound's packages, each family's names" || bad "PKG_SOUND" "$(grep -h PKG_SOUND "$REPO"/distro/*.env)"
 grep -q '^PKG_DESKTOP=sway swaybg foot foot-terminfo dejavu-fonts-ttf mesa-dri seatd curl openssh swaylock grim slurp wl-clipboard wl-mirror brightnessctl ddcutil i2c-tools librsvg librsvg-utils poppler libnotify udisks2 gvfs gvfs-smb dbus xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gsettings-desktop-schemas bluez python3-dbus python3-gobject mpv mpv-mpris playerctl mesa-vaapi python3-numpy xorg-server-xwayland xrandr wtype gnome-keyring nftables sane sane-airscan$' "$REPO/distro/void.env" && ok "distro/void.env: the desktop's packages, seatd, librsvg and rsvg-convert, poppler, notify-send, udisks2, gvfs for network drives, the session bus, mpv with its MPRIS plugin and playerctl, the VA-API driver, numpy, Xwayland, xrandr, wl-mirror, gnome-keyring, nftables, and sane with sane-airscan for a scan among them" || bad "void.env desktop"
 
 fi
@@ -6048,12 +6055,13 @@ spark-shell changes how this machine works:
 
   packages     sway swaybg foot foot-terminfo ttf-dejavu curl openssh swaylock
                grim slurp wl-clipboard wl-mirror brightnessctl ddcutil librsvg
-               poppler otf-monaspace libnotify udisks2 gvfs-smb gvfs-nfs
+               poppler otf-monaspace libnotify udisks2 polkit gvfs-smb gvfs-nfs
                xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk
                gsettings-desktop-schemas bluez bluez-utils python-dbus
                python-gobject xorg-xwayland xorg-xrandr mpv mpv-mpris playerctl
                mesa python-numpy wtype gnome-keyring nftables sane sane-airscan
-               pipewire wireplumber pipewire-pulse pipewire-alsa (sudo)
+               pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack
+               (sudo)
   login        logging in on tty1 starts the desktop
                Alt+F2 is a plain shell
 
@@ -14451,11 +14459,19 @@ the machine did not suspend|true' ] \
     printf '%s\n' "$out" | grep -q '^ok     storage      udisks2 mounts and ejects drives for you$' && printf '%s\n' "$out" | grep -q '^ok     power        lock, log out' && printf '%s\n' "$out" | grep -q '^ok     notify       the notifications show on the desktop$' \
         && ok "check: the notify, storage and power rows" || bad "check rows" "$out"
     sleep 300 & _nop=$!
+    # the stills' file is spark-shell's and goes with off desktop; the screens as the person arranged them are theirs and stay
+    printf 'output "A screen" position 0 0\n' > "$HOME/.config/spark-shell/screens.conf"; printf '# the stills\n' > "$HOME/.config/spark-shell/stills.conf"
     notify_state '[]' '[]' "$_nop"; _ndry=$(sh "$SH" off desktop --dry-run 2>&1 || :); _noff=$(sh "$SH" off desktop 2>&1 || :); _nok=$(pstate "$_nop"); kill "$_nop" 2>/dev/null || :; wait "$_nop" 2>/dev/null || :
     printf '%s\n' "$_noff" | grep -q "^ok *notify *the notifications' server ended" && case $_nok in ''|Z) : ;; *) false ;; esac \
         && ok "off desktop: the notifications' server ends, and the name is free for a program of yours" || bad "off notify" "$_nok | $_noff"
     _ndp=$(printf '%s\n' "$_ndry" | off_parts would); _nop2=$(printf '%s\n' "$_noff" | off_parts ok)
     [ -n "$_ndp" ] && [ "$_ndp" = "$_nop2" ] && ok "off desktop --dry-run names every part off desktop then acts on, and no other" || bad "off desktop dry-run parts" "would: $_ndp | did: $_nop2"
+    [ ! -e "$HOME/.config/spark-shell/stills.conf" ] && [ "$(cat "$HOME/.config/spark-shell/screens.conf")" = 'output "A screen" position 0 0' ] \
+        && printf '%s\n' "$_ndry" | grep -q "^would  stills       $HOME/.config/spark-shell/stills.conf removed\$" && printf '%s\n' "$_noff" | grep -q "^ok     stills       $HOME/.config/spark-shell/stills.conf removed\$" \
+        && printf '%s\n' "$_noff" | grep -qxF "your settings stay: $HOME/.config/spark-shell/config and $HOME/.config/spark-shell/screens.conf (your screens as you arranged them)" \
+        && ok "off desktop: the stills' file spark-shell wrote goes, said in the run and its dry run; the screens as you arranged them stay, and off says the settings it keeps" \
+        || bad "off stills and screens" "$(ls "$HOME/.config/spark-shell" 2>&1) | $(printf '%s\n' "$_ndry" "$_noff" | grep -i 'stills\|settings stay')"
+    rm -f "$HOME/.config/spark-shell/screens.conf"
     [ ! -L "$HOME/.config/mpv/scripts/mpris.so" ] && [ ! -e "$HOME/.local/state/spark-shell/media.mpv" ] && printf '%s\n' "$_noff" | grep -q '^ok *media .*mpris.so removed' \
         && ok "off desktop: the link to mpv's MPRIS plugin goes, by its record" || bad "off media link" "$(ls -la "$HOME/.config/mpv/scripts" 2>&1) | $_noff"
     rm -rf "$H/root/usr/lib64/mpv"

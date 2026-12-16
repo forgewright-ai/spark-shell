@@ -1,9 +1,10 @@
 # shellcheck extended-analysis=false
 # -------------------------------------------------------------- packages
-# sets: DISTRO FAMILIES FAMILIES_SAID PM
+# sets: DISTRO FAMILIES FAMILIES_SAID PKG_GUARD PM
 # reads: OS REPO ROOT TMP
 PM=
 DISTRO=
+PKG_GUARD=   # before|after when the firewall check, not the package manager, ended an install (pkg_install_on): the packages row says so
 pm_detect() {
     # SPARK_OS_RELEASE pins the family (tests), even on macOS
     if [ "$OS" = Darwin ] && [ -z "${SPARK_OS_RELEASE:-}" ]; then PM=brew; return; fi
@@ -91,13 +92,14 @@ pkg_upgrade() {   # pkg_upgrade STATUS -- the family's full upgrade, for a faile
     esac
 }
 pkg_install_on() {
+    PKG_GUARD=''
     # RPM firewall packages apply native service presets. Inspect them with
     # systemd itself in private scratch before allowing a missing backend in.
     _firewall_new=''
     case $PM in dnf|zypper)
         for _package in "$@"; do
             if [ "$_package" = nftables ] && ! pkg_installed nftables; then
-                pkg_firewall_preset_safe || return 1
+                pkg_firewall_preset_safe || { PKG_GUARD=before; return 1; }
                 _firewall_new=1
             fi
         done ;;
@@ -105,7 +107,7 @@ pkg_install_on() {
     # pacman refreshes with the full upgrade and asks before applying it
     if [ "$PM" = pacman ]; then pkg_run as_root pacman -Syu --needed "$@" || return $?
     else pkg_run pkg_install "$@" || return $?; fi
-    [ -z "$_firewall_new" ] || pkg_firewall_inactive
+    [ -z "$_firewall_new" ] || pkg_firewall_inactive || { PKG_GUARD=after; return 1; }
 }
 
 pkg_firewall_preset_safe() (

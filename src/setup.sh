@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN SEEN
-# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
+# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -240,10 +240,14 @@ on_packages() {   # on_packages [desktop|login] -- the packages row: the lists i
         pkgs="$PKG_SHELL $PKG_CLI $PKG_CONSOLE"
         if desktop_wanted || login_wanted; then pkgs="$pkgs $PKG_DESKTOP"; fi
         if desktop_wanted; then pkgs="$pkgs $PKG_SOUND"; fi
-        # pulseaudio stays until its replacement is chosen
-        if [ "$PM" = pacman ] && desktop_wanted && pkg_installed pulseaudio; then
-            pkgs=$(printf '%s\n' $pkgs | grep -vx pipewire-pulse | paste -sd ' ' -)
-            row todo sound "pulseaudio is installed, and pipewire-pulse takes its place -- sudo pacman -S pipewire-pulse (it asks before removing pulseaudio)"
+        # a sound server already here stays until the person chooses its replacement: pacman asks before it removes one
+        if [ "$PM" = pacman ] && desktop_wanted; then
+            for _pair in pulseaudio:pipewire-pulse jack2:pipewire-jack; do
+                _here=${_pair%:*}; _ours=${_pair#*:}
+                pkg_installed "$_here" || continue
+                pkgs=$(printf '%s\n' $pkgs | grep -vx "$_ours" | paste -sd ' ' -)
+                row todo sound "$_here is installed, and $_ours takes its place -- sudo pacman -S $_ours (it asks before removing $_here)"
+            done
         fi
         if login_wanted; then pkgs="$pkgs $PKG_LOGIN"; fi
         # shellcheck disable=SC2086
@@ -279,6 +283,10 @@ packages_install() {   # packages_install AGAIN PACKAGE... -- the missing packag
         _pis=0; pkg_install_on "$@" || _pis=$?
     fi
     if [ "$_pis" = 0 ]; then ok packages "installed"; return 0; fi
+    case $PKG_GUARD in   # its own line, printed above, says what it found
+        before) packages_stop "the firewall check stopped the install before $PM was asked -- once it passes, $_pia"; return 1 ;;
+        after) packages_stop "the packages are in, and the firewall check after them did not pass -- once it does, $_pia"; return 1 ;;
+    esac
     _pif=$(pkg_said)
     packages_stop "$PM could not install: $*${_pif:+ ($_pif)} -- once that is fixed, $_pia"
 }
@@ -336,7 +344,7 @@ cmd_off() {   # cmd_off [desktop|login]
         config_set LOGIN no
         LOGIN=no; export LOGIN
         login_screen_off
-        echo "packages stay installed -- the package manager removes them if you want"
+        off_keeps
         return 0
     fi
     if [ "${1:-}" = desktop ]; then
@@ -347,6 +355,7 @@ cmd_off() {   # cmd_off [desktop|login]
         hand_back $(off_renders desktop)
         user_dirs_off
         mimeapps_off
+        art_stills_off
         portal_off
         pointer_off
         old_greetd_off
@@ -372,7 +381,7 @@ cmd_off() {   # cmd_off [desktop|login]
         hold_off
         clipboard_off
         machine_off
-        echo "packages stay installed -- the package manager removes them if you want"
+        off_keeps
         return 0
     fi
     for f in $(rc_files) .local/bin/spark-shell; do   # the rc files, and spark-shell on PATH
@@ -382,7 +391,7 @@ cmd_off() {   # cmd_off [desktop|login]
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
     micro_settings_off
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
     old_greetd_off
@@ -428,10 +437,15 @@ cmd_off() {   # cmd_off [desktop|login]
     fi
     tmux_reload
     console_now
-    echo "packages stay installed -- the package manager removes them if you want"
+    off_keeps
     echo "$(tl 'open a new shell (exec $SHELL)')"
 }
 
+off_keeps() {   # an off's last words: what it leaves on purpose, the packages and the person's own settings
+    echo "packages stay installed -- the package manager removes them if you want"
+    _okk=$CONFIG; [ ! -f "$SCREENS_CONF" ] || _okk=$(tl '%s and %s (your screens as you arranged them)' "$_okk" "$SCREENS_CONF")
+    [ ! -f "$CONFIG" ] && [ ! -f "$SCREENS_CONF" ] || echo "$(tl 'your settings stay: %s' "$_okk")"
+}
 off_boot_keys() {   # off_boot_keys KEY... -- a setting that changes how the machine boots goes with what it set up: a later on, --yes among them, never brings it back unasked
     for _obk in "$@"; do
         config_is "$_obk" yes || continue
@@ -501,7 +515,7 @@ off_would() {   # off_would [desktop|login]
         if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
         else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
     done
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; pointer_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; pointer_off; }
     old_greetd_off
     login_screen_off
     seat_off

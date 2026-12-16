@@ -10649,8 +10649,6 @@ msgstr "o pad mostra %s %s %s%s"
 msgid "the theme gives %s"
 msgstr "o tema dá %s"
 
-msgid "%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] "
-msgstr "%s não conseguiu instalar: %s. %s atualiza este sistema com o repositório; executar agora? [s/N] "
 msgid "home size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
 
@@ -10675,6 +10673,8 @@ msgstr "tamanho de home %s"
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
 
+msgid "%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] "
+msgstr "%s não conseguiu instalar: %s. %s atualiza este sistema com o repositório; executar agora? [s/N] "
 msgid "dock-home takes the pixels home needs"
 msgstr "dock-home recebe os pixels de que o início precisa"
 
@@ -11089,3 +11089,9 @@ msgid "spark-shell: origin offers %s, older than %s, which this clone holds: %s"
 msgstr "spark-shell: origin oferece %s, anterior a %s, que este clone já tem: %s"
 msgid "dismiss all"
 msgstr "dispensar todas"
+
+msgid "your settings stay: %s"
+msgstr "suas configurações ficam: %s"
+
+msgid "%s and %s (your screens as you arranged them)"
+msgstr "%s e %s (suas telas como você as organizou)"
