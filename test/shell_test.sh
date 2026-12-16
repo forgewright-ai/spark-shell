@@ -4430,7 +4430,10 @@ DOCK
 cat > "$_dk/spark-bar" <<DOCKBAR
 #!/bin/sh
 [ "\$1" = keyboard ] || exit 2
-echo \$\$ > "\$2"; printf '653' > "$_dk/area_h"; trap "printf 1044 > '$_dk/area_h'; rm -f \"\$2\"; exit 0" TERM
+# the room's height is written aside and renamed into place: the stand-in sway reads it at any moment, and once read
+# the file this had emptied and not yet written (a room of 0, "-32 pixels", Debian, 2026-12-16)
+echo \$\$ > "\$2"; printf '653' > "$_dk/area_h.new"; mv "$_dk/area_h.new" "$_dk/area_h"
+trap "printf 1044 > '$_dk/area_h.new'; mv '$_dk/area_h.new' '$_dk/area_h'; rm -f \"\$2\"; exit 0" TERM
 while :; do sleep 0.2; done
 DOCKBAR
 chmod +x "$_dk/bin/swaymsg" "$_dk/spark-bar"
