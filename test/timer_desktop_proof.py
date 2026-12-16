@@ -107,12 +107,16 @@ def main():
         lit("stopwatch")
         d.key("-k", "Return")
         step(_wait(lambda: stopwatch.exists() and value(stopwatch, "START")), "Enter on the stopwatch's row starts it")
-        time.sleep(2)
-        d.key("-k", "F6")
-        time.sleep(1)
-        d.key("-k", "F6")
-        step(_wait(lambda: stopwatch.exists() and stopwatch.read_text().count("LAP=") == 2), "F6 takes a lap, twice")
+        for lap in (1, 2):   # a step done lights the section's first row again: the stopwatch's lit for each
+            time.sleep(1)
+            lit("stopwatch")
+            d.key("-k", "F6")
+            _wait(lambda: stopwatch.read_text().count("LAP=") == lap, 5)
+        step(stopwatch.read_text().count("LAP=") == 2, "F6 takes a lap, twice")
         calendar()
+        for _ in range(9):   # down to the list's end: the timers, the stopwatch and its laps in sight
+            d.key("-k", "Down")
+        time.sleep(1)
         d.sh("grim", str(out / "01-calendar-two-timers-one-paused-and-the-stopwatch.png"))
 
         ok(closed(), "home closed")
