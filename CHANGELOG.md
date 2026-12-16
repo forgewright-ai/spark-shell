@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.222
+
+- Notes is files at the notes folder: the same rows, keys, actions,
+  receipts and undo as files, with folders at any depth and the full
+  file name; F7 makes a new note named by the date and time, and
+  categories, tags and colors are gone.
+
 ## v0.221.7
 
 - After an update, the notifications switch to the new code as soon as
