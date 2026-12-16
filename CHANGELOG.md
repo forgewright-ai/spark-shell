@@ -1,5 +1,49 @@
 # Changelog
 
+## v0.221
+
+- Notes can be kept in categories: a category is a folder in the
+  notes folder, and the notes page lists each under its heading, the
+  notes in no category first. F6 moves a note to a category, a new one
+  or none; F8 puts it in the trash, and Ctrl+Z brings it back. Enter
+  edits a note, and on a category's row steps its color; F2 renames
+  either. A #word in a note's text is a tag: it shows after the title,
+  and typing #word lists the notes that have it.
+
+## v0.220.1
+
+- spark-shell off removes the file of screen stills it wrote, and says
+  which settings it keeps: your config, and your screens as you
+  arranged them.
+- When the firewall check stops a package install, the packages row
+  says so; it said the package manager could not install them.
+- On Arch, Fedora and openSUSE Tumbleweed, spark-shell on desktop
+  installs polkit: the firewall and network pages need it, and a
+  minimal install may lack it.
+- On Arch, spark-shell on desktop names pipewire-jack, so pacman no
+  longer asks which provider of jack to take. Where jack2 is already
+  installed it stays, and a row says how to replace it.
+
+## v0.220
+
+- On Void and openSUSE Tumbleweed, when the package manager says the
+  system must be upgraded before a package can go in, spark-shell on
+  asks, then runs the system's own upgrade, which asks its own
+  question. It is not offered under --yes, with no terminal, or after
+  spark-shell update: the row says how to get the offer.
+- A package install that fails names the packages and the package
+  manager's own reason, then the next step. On Fedora the row no longer
+  suggests an upgrade: dnf gives no sign that one is needed.
+
+## v0.219.28
+
+- The on-screen keyboard shows capitals under Shift or Caps, and a
+  key's shifted sign under Shift.
+- Notifications: "dismiss all" under two or more open cards clears
+  them at once, by click, tap or the keys.
+- `spark-shell desktop home PAGE` with home open waits for home to go
+  there, and says so and fails when it does not.
+
 ## v0.219.27
 
 - In home's window, Up on a question lights its verb, as the keys
