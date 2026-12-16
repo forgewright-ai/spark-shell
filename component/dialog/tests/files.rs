@@ -511,6 +511,7 @@ fn f9_opens_the_rows_actions_then_the_folders_and_every_door_goes_back_with_the_
             "copy path",
             "trash",
             "select",
+            "select all",
             "",
             "new folder",
             "new file",
@@ -538,6 +539,7 @@ fn f9_opens_the_rows_actions_then_the_folders_and_every_door_goes_back_with_the_
         ("copy path", "Ctrl+C"),
         ("trash", "F8"),
         ("select", "Space"),
+        ("select all", "Ctrl+A"),
         ("new folder", "F7"),
         ("new file", ""),
         ("open in the system file manager", ""),
@@ -649,6 +651,7 @@ fn a_folders_page_the_summary_rows_and_the_checked_sets() {
             "move",
             "copy path",
             "trash",
+            "select all",
             "deselect all",
             "",
             "new folder",
@@ -1971,6 +1974,73 @@ fn a_batch_purge_let_go_at_its_question_changes_nothing() {
 }
 
 // ---- v0.125.1: Space checks (#224); the rows' air (#223). F3 previews
+
+/// The rows of the list that take a check, by name, and whether each is checked.
+fn checks_of(app: &App) -> Vec<(String, bool)> {
+    let rows = &app.folder.as_ref().unwrap().2.rows;
+    app.picks()
+        .iter()
+        .filter_map(|it| match it {
+            Item::Folder(i) => rows.get(*i),
+            _ => None,
+        })
+        .filter(|r| spark_dialog::files::checkable(r))
+        .map(|r| (r.text.clone(), app.files.checked(&r.id)))
+        .collect()
+}
+
+#[test]
+fn select_all_checks_the_rows_the_list_shows_and_deselect_all_lets_them_go() {
+    let mut app = files_app();
+    app.hint_key(HintKey::SelectAll);
+    assert!(checks_of(&app).len() > 2 && checks_of(&app).iter().all(|(_, on)| *on), "{:?}", checks_of(&app));
+    let rows: Vec<_> = app.folder.as_ref().unwrap().2.rows.clone();
+    assert!(app.files.checks.iter().all(|id| rows.iter().any(|r| r.id == *id && spark_dialog::files::checkable(r))), "no `..`, no summary row");
+    let mut once = app.files.checks.clone();
+    once.dedup();
+    app.hint_key(HintKey::SelectAll);
+    assert_eq!(app.files.checks, once, "again changes nothing: each row once");
+    app.hint_key(HintKey::DeselectAll);
+    assert!(!app.files_checks_any() && matches!(app.view, View::Folder(..)), "the selection goes, the list stays");
+    // Esc clears a whole selection too, and stays
+    app.hint_key(HintKey::SelectAll);
+    app.escape();
+    assert!(!app.files_checks_any() && matches!(app.view, View::Folder(..)));
+    // while words are typed on the line the key is no list's; once the list has the keys, only the rows found
+    for c in "report".chars() {
+        app.typed(c);
+    }
+    app.hint_key(HintKey::SelectAll);
+    assert!(!app.files_checks_any() && app.input == "report", "the line has the keys");
+    app.down();
+    app.hint_key(HintKey::SelectAll);
+    assert_eq!(app.files.checks, ["files:file:home:report.pdf"], "the one found, not the folder");
+}
+
+#[test]
+fn select_all_and_deselect_all_stand_in_the_actions_with_their_keys() {
+    let mut app = files_app();
+    let key = |app: &App, label: &str| {
+        app.items().iter().find_map(|it| match it {
+            Item::Files(l) if l.label == label => Some(l.key.clone()),
+            _ => None,
+        })
+    };
+    light_row(&mut app, "notes.md");
+    app.hint_key(HintKey::Actions);
+    assert_eq!(key(&app, "select all").as_deref(), Some("Ctrl+A"));
+    assert_eq!(key(&app, "deselect all"), None, "nothing is selected");
+    app.hint_key(HintKey::SelectAll);
+    assert!(!app.files_page_open() && checks_of(&app).iter().all(|(_, on)| *on), "the key does what its row does");
+    app.hint_key(HintKey::Actions);
+    assert_eq!(key(&app, "deselect all").as_deref(), Some("Ctrl+Shift+A"));
+    app.hint_key(HintKey::DeselectAll);
+    assert!(!app.files_page_open() && !app.files_checks_any());
+    // elsewhere neither key selects, and a file being picked is finished first
+    app.view = View::Apps;
+    app.hint_key(HintKey::SelectAll);
+    assert!(!app.files_checks_any());
+}
 
 #[test]
 fn space_checks_the_lit_row_and_f3_previews_it_and_p_is_always_the_letter() {

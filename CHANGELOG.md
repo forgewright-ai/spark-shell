@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- Files and notes: Ctrl+A selects every file the list shows, and
+  Ctrl+Shift+A lets the selection go. Both are in F9 with their keys.
+
 ## v0.222.5
 
 - F8 and Delete remove the selected item on every page that can:
