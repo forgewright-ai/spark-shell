@@ -2041,7 +2041,14 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     );
     assert_eq!(
         keys(&s),
-        [HintKey::Escape, HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions],
+        [
+            HintKey::Escape,
+            HintKey::Escape,
+            HintKey::Enter,
+            HintKey::Select,
+            HintKey::View,
+            HintKey::Actions
+        ],
         "the way back (#a5-touch-home), close details, open, select, view, actions on F9 as on every page (v0.221)"
     );
     a.down();
