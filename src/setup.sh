@@ -1,15 +1,17 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN SEEN
-# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
+# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
 noun_ok() {   # noun_ok on|off [WORD...]
     [ $# -gt 1 ] || return 0
     [ "$*" != "$1 desktop" ] && [ "$*" != "$1 login" ] || return 0
+    [ "$*" != "on terminal" ] || return 0
     _v=$1; shift; _w=$*
     case $_w in *[!\ ]*) ;; *) _w="an empty word" ;; esac
+    [ "$_v" != on ] || { echo "$(tl 'spark-shell on: %s is not known here (only desktop, login and terminal are)' "$_w")"; exit 1; }
     echo "$(tl 'spark-shell %s: %s is not known here (only desktop and login are)' "$_v" "$_w")"; exit 1
 }
 # on, on desktop and quiet boot on say what they change and ask first;
@@ -139,12 +141,14 @@ boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes
     echo "$(tl 'spark-shell quiet boot off puts it back.')"
     ask_continue
 }
-cmd_on() {   # cmd_on [desktop|login]
+cmd_on() {   # cmd_on [desktop|login|terminal]
     on_warning "$@"
     noun_ok on "$@"
+    _ont=''; [ "${1:-}" != terminal ] || { _ont=1; shift; }   # the terminal, and only the parts the config already holds
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
+    [ $# -gt 0 ] || [ -n "$_ont" ] || [ -n "$PLAN_SHOWN" ] || plan_unseen   # a plain on with no screen: the screen's marks
     plan_take
     on_config "$@"
     sudo_upfront
@@ -169,6 +173,10 @@ cmd_on() {   # cmd_on [desktop|login]
     neon_move
     faces_install
     private_dirs
+    # notes' category colors went with the categories (#a5-notes-on-files): the file by its exact path
+    if [ -f "$CONFIG_DIR/notes-colors" ] && [ ! -L "$CONFIG_DIR/notes-colors" ]; then
+        if [ "$MODE" = dry ]; then row would notes "remove ${CONFIG_DIR#"$HOME"/}/notes-colors"; else rm -f -- "$CONFIG_DIR/notes-colors" && row ok notes "${CONFIG_DIR#"$HOME"/}/notes-colors removed"; fi
+    fi
     loud && printf '\n== prompt\n'
     on_prompt
     on_terminfo

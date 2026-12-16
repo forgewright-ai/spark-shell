@@ -953,6 +953,31 @@ fn confirmed_launch_gives_the_app_the_screen_but_never_hides_a_newly_refocused_h
     cleanup(&a);
 }
 
+/// The owner (v0.221): Enter opened an app and home stayed on screen. The helper confirms once the app's window is
+/// focused, and sway's focus loss can reach home after that answer or before it: either way home steps aside.
+#[test]
+fn a_confirmed_launch_moves_home_aside_whether_the_focus_loss_comes_before_or_after_its_answer() {
+    // the focus loss first, then the answer
+    let mut a = app();
+    a.window_focused = true;
+    a.apps.pending = Some((4, "launch".into()));
+    a.focus_lost();
+    a.window_focused = false;
+    a.helper(Helper::Apps(4), Ok(json!({"message":"Opened editor","confirmed":true}).to_string()));
+    assert!(a.stow, "focus gone before the answer: home steps aside at once");
+    cleanup(&a);
+    // the answer first, then the focus loss
+    let mut b = app();
+    b.window_focused = true;
+    b.apps.pending = Some((5, "launch".into()));
+    b.helper(Helper::Apps(5), Ok(json!({"message":"Opened editor","confirmed":true}).to_string()));
+    assert!(!b.stow, "home still has the focus when the answer comes");
+    b.window_focused = false;
+    b.focus_lost();
+    assert!(b.stow, "the app's window took the focus after the answer: home steps aside");
+    cleanup(&b);
+}
+
 #[test]
 fn a_slow_app_moves_home_aside_when_its_window_takes_the_focus() {
     let mut a = app();

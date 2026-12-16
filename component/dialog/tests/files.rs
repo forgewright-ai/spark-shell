@@ -2921,18 +2921,18 @@ fn an_unbound_action_draws_no_key_and_the_others_stand() {
 }
 
 #[test]
-fn f2_renames_a_note_a_layout_and_a_category_from_the_name_as_it_is() {
+fn f2_renames_a_layout_and_a_category_from_the_name_as_it_is() {
     let tools = model::tools(&json!({"tools": [
-        {"name": "notes_open", "title": "notes open NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}}},
-        {"name": "notes_rename", "title": "notes rename NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "to": {"type": "string"}}}}
+        {"name": "layout_open", "title": "layout open NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}}},
+        {"name": "layout_rename", "title": "layout rename NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "to": {"type": "string"}}}}
     ]}));
-    let mut notes = Provider::new("notes");
-    notes.tools = tools;
-    notes.ready = true;
-    notes.rows = model::rows(
-        &json!({"title": "notes", "rows": [
-            {"id": "notes:1", "sign": "blank", "text": "Shopping", "tool": {"name": "notes_open", "arguments": {"name": "shopping.md"}},
-             "more": [{"name": "notes_rename", "arguments": {"name": "shopping.md"}, "ask": ["to"], "said": "rename"}]},
+    let mut layouts = Provider::new("layout");
+    layouts.tools = tools;
+    layouts.ready = true;
+    layouts.rows = model::rows(
+        &json!({"title": "layout", "rows": [
+            {"id": "layout:1", "sign": "blank", "text": "Shopping", "tool": {"name": "layout_open", "arguments": {"name": "shopping"}},
+             "more": [{"name": "layout_rename", "arguments": {"name": "shopping"}, "ask": ["to"], "said": "rename"}]},
             {"id": "notes:new", "sign": "opens", "text": "new note", "tool": {"name": "notes_new", "arguments": {}}}
         ], "short": []})
         .to_string(),
@@ -2944,7 +2944,7 @@ fn f2_renames_a_note_a_layout_and_a_category_from_the_name_as_it_is() {
         ..Config::default()
     };
     let mut app = App::new(cfg, &[]);
-    app.providers = vec![notes];
+    app.providers = vec![layouts];
     app.view = View::Section(0);
     app.came_from = vec![View::Home];
     app.in_list = true;
@@ -3993,4 +3993,40 @@ fn the_dialogs_folder_read_asks_for_a_jobs_receipt_and_says_so() {
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().iter().any(|c| c["read"] == DOCS)));
     let read = calls.lock().unwrap().iter().find(|c| c["read"] == DOCS).cloned().unwrap();
     assert_eq!(read["told"], json!(true), "{read}");
+}
+
+/// The owner (v0.221): after Enter on "..", Up moved nothing, as the line held the keys. Every way back to a folder
+/// lands with the list holding the keys and the folder you came from lit, so Up and Down move the light at once.
+#[test]
+fn every_way_back_to_a_folder_hands_the_list_the_keys_on_the_folder_you_came_from() {
+    for way in ["dotdot", "escape", "left", "arrow", "crumb"] {
+        let (mut app, rx, _calls) = started(vec![], vec![]);
+        app.pixels = true;
+        light_row(&mut app, "documents");
+        app.enter();
+        assert!(
+            pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, u, _)| u == DOCS)),
+            "{way}: in documents"
+        );
+        match way {
+            "dotdot" => {
+                light_row(&mut app, "..");
+                app.enter();
+            }
+            "escape" => app.escape(),
+            "left" => app.left(),
+            "arrow" => app.back_key(),  // the back arrow by the crumbs
+            _ => app.files_go_to(HOME), // the crumb of your home
+        }
+        assert!(
+            pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, u, _)| u == HOME)),
+            "{way}: back home"
+        );
+        assert_eq!(lit(&app).as_deref(), Some("documents"), "{way}: the folder you came from is lit");
+        assert_eq!((app.in_list, app.list_keys), (true, true), "{way}: the list holds the keys");
+        app.down();
+        assert_eq!(lit(&app).as_deref(), Some("downloads"), "{way}: Down moves the light at once");
+        app.up();
+        assert_eq!(lit(&app).as_deref(), Some("documents"), "{way}: and Up");
+    }
 }

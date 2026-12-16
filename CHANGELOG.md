@@ -2,9 +2,37 @@
 
 ## vnext
 
+- Notes is files at the notes folder: the same rows, keys, actions,
+  receipts and undo as files, with folders at any depth and the full
+  file name; F7 makes a new note named by the date and time, and
+  categories, tags and colors are gone.
+- Files: after Enter on "..", Up and Down move the light at once, as
+  after Esc; the folder you came from is lit.
+- Files' key row says F9 for actions, as every other page does; Tab
+  still opens them.
+- An app opened with Enter from home takes the screen: home stepped
+  aside only when the focus left it before the app said it was open.
 - In home, a row that opens a page ends in the theme's arrow, so you
   can tell it from a row that selects.
 - F9 lists a row's own action too, where it said "no actions here".
+
+## v0.221.4
+
+
+
+## v0.221.3
+
+- `spark-shell on --yes` sets up what the install screen starts with.
+  On a new machine with a screen connected that is the desktop, voice
+  input, the login screen, which takes the console login on tty1, and
+  quiet boot, which changes the boot settings. A machine set up
+  before keeps what its config holds. With no screen connected, as on
+  a server over ssh, none of the three is set up, and each says the
+  command that does.
+- `spark-shell on terminal --yes` does what `on --yes` did: the
+  terminal, and no part the config does not already hold. Scripts
+  that want the old behavior use it. `spark-shell update` keeps the
+  parts you have.
 
 ## v0.221.2
 
