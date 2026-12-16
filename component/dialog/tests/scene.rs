@@ -3378,13 +3378,13 @@ fn an_option_beside_the_settings_list_is_a_click_away() {
     );
 }
 
-/// What the settings are set to stands in one column, whatever group a setting is in: "microphone" moved its group's.
+/// What the settings are set to stands in one column, whatever group a setting is in: a long name, as "notifications", moved its group's alone.
 #[test]
 fn the_settings_values_stand_in_one_column() {
-    let m = common::at_points(12.0);
-    for (w, h) in [(1000.0, 1400.0), (1920.0, 1400.0)] {
+    for (points, w, h) in [(12.0, 1000.0, 1400.0), (12.0, 1920.0, 1400.0), (18.0, 1000.0, 2000.0), (18.0, 1920.0, 2000.0)] {
+        let m = common::at_points(points);
         let mut a = home();
-        a.providers = ["out", "mic", "keyboard", "touchpad"]
+        a.providers = ["out", "mic", "keyboard", "notifications"]
             .iter()
             .map(|label| {
                 let mut p = Provider::new(label);
@@ -3399,10 +3399,38 @@ fn the_settings_values_stand_in_one_column() {
         (a.pane_fits, a.wide, a.wide3) = (w > 1500.0, w > 1500.0, w > 1500.0);
         a.size = size(&a, &m, w, h);
         let s = build(&a, &nord(), &m, w, h, &[]);
-        let at: Vec<f64> = ["out state", "mic state", "keyboard state", "touchpad state"]
+        let at: Vec<f64> = ["out state", "mic state", "keyboard state", "notifications state"]
             .iter()
             .map(|said| words(&s).iter().find(|x| x.0 == *said).unwrap_or_else(|| panic!("{said} at {w}")).1)
             .collect();
-        assert!(at.iter().all(|x| *x == at[0]), "one column at {w}: {at:?}");
+        assert!(at.iter().all(|x| *x == at[0]), "one column at {points} points, {w} wide: {at:?}");
+    }
+}
+
+/// On the sound page the mute switch starts its name where the outputs and the level's rows start theirs, past the room
+/// the check keeps.
+#[test]
+fn a_switch_among_checked_rows_starts_with_them() {
+    let m = common::at_points(12.0);
+    let mut a = home();
+    let mut p = Provider::new("out");
+    p.ready = true;
+    let call = |name: &str| json!({"name": name, "arguments": {}});
+    p.rows = spark_dialog::model::rows(&json!({"title": "sound", "rows": [
+        {"id": "out:use:1", "sign": "blank", "text": "speakers", "tool": call("out_use")},
+        {"id": "out:show:2", "sign": "check", "text": "screen"},
+        {"id": "out:switch:mute", "sign": "blank", "text": "mute", "switch": {"on": false, "turn_on": call("out_mute"), "turn_off": call("out_unmute")}},
+        {"id": "out:louder", "sign": "blank", "text": "louder", "tool": call("out_adjust")}]}).to_string())
+    .unwrap();
+    a.providers = vec![p];
+    a.pixels = true;
+    a.view = View::Section(0);
+    a.came_from = vec![View::Home];
+    for (w, h) in [(700.0, 900.0), (1920.0, 1080.0)] {
+        (a.pane_fits, a.wide, a.wide3) = (w > 1500.0, w > 1500.0, w > 1500.0);
+        a.size = size(&a, &m, w, h);
+        let s = build(&a, &nord(), &m, w, h, &[]);
+        let x = |name: &str| words(&s).iter().find(|x| x.0 == name).unwrap_or_else(|| panic!("{name} at {w}")).1;
+        assert_eq!([x("speakers"), x("mute"), x("louder")], [x("screen"); 3], "one edge at {w}");
     }
 }

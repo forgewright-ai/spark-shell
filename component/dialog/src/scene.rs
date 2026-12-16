@@ -2467,6 +2467,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
     let checked = rows.iter().any(|r| matches!(&r.k, K::One { sign: "check", .. }));
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
+    let mut set_in = 0.0;
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if matches!(row.k, K::Head(..)) || at == 0 {
@@ -2476,6 +2477,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     .skip(usize::from(matches!(row.k, K::Head(..))))
                     .take_while(|r| !matches!(r.k, K::Head(..)))
             };
+            // a switch among rows that keep the check's room starts its name with theirs
+            set_in = if group().any(|r| matches!(&r.k, K::One { sign: "check", .. })) { 2.0 * m.cw } else { 0.0 };
             // the names of the rows that have second words: a row with none (a note, a new reminder) moves no column
             // (v0.176.3: the Calendar's time stood past "no reminders ahead")
             let names = group()
@@ -2746,6 +2749,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 c,
                 choice::At {
                     x,
+                    set_in,
                     top,
                     area,
                     pick: row.pick,
@@ -4032,7 +4036,7 @@ fn settings_column(m: &Metrics, rows: &[Row]) -> f64 {
     let names = rows
         .iter()
         .filter_map(|r| match &r.k {
-            K::Dest(name, ..) => Some(cells(name) as f64 * m.cw + m.px(DRAWN + DRAWN_AIR)),
+            K::One { name, icon, .. } => Some(cells(name) as f64 * m.cw + icon.as_ref().map_or(0.0, |i| icon_room(m, i, 24.0, 12.0))),
             _ => None,
         })
         .fold(0.0, f64::max);

@@ -18,6 +18,7 @@
 - The choice in use has a check in every list, and a click on an option
   beside the settings list sets it.
 - A keyboard layout shows its name beside its code.
+- What each setting is set to stands in one column.
 
 ## v0.222.3
 
