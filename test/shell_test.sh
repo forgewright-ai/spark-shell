@@ -6032,14 +6032,22 @@ rm -f "$snap_a" "$snap_b"
 # on --yes and --dry-run take the screen's marks, unseen (the owner, 2026-12-15): on a new machine the designed
 # experience, the login screen among it; on terminal the terminal alone; a machine set up before keeps what it has. Dry
 # runs alone: nothing here is set up for real
-_oy=$(tmpd); _oyrows() { HOME=$_oy XDG_CONFIG_HOME=$_oy/.config XDG_STATE_HOME=$_oy/.local/state XDG_DATA_HOME=$_oy/.local/share L on "$@" --dry-run 2>&1 | grep -E '^[a-z]+ +login |/sway/config$' || :; }   # the login screen's row, and the desktop's sway config
-_oyd=$(_oyrows); _oyt=$(_oyrows terminal); _oyw=$(HOME=$_oy XDG_CONFIG_HOME=$_oy/.config XDG_STATE_HOME=$_oy/.local/state XDG_DATA_HOME=$_oy/.local/share L on --dry-run 2>&1 | grep -v "^ok  \|^$" | head -60)
+_oy=$(tmpd); mkdir -p "$_oy/sys/class/drm/card0-HDMI-A-1"; echo connected > "$_oy/sys/class/drm/card0-HDMI-A-1/status"   # a screen
+_oyrows() { SPARK_SHELL_SYS=$_oy/sys HOME=$_oy XDG_CONFIG_HOME=$_oy/.config XDG_STATE_HOME=$_oy/.local/state XDG_DATA_HOME=$_oy/.local/share L on "$@" --dry-run 2>&1 | grep -E '^[a-z]+ +login |/sway/config$' || :; }   # the login screen's row, and the desktop's sway config
+_oyd=$(_oyrows); _oyt=$(_oyrows terminal); _oyw=$(SPARK_SHELL_SYS=$_oy/sys HOME=$_oy XDG_CONFIG_HOME=$_oy/.config XDG_STATE_HOME=$_oy/.local/state XDG_DATA_HOME=$_oy/.local/share L on --dry-run 2>&1 | grep -v "^ok  \|^$" | head -60)
 mkdir -p "$_oy/.config/spark-shell"; printf 'DESKTOP=none\n' > "$_oy/.config/spark-shell/config"; _oyc=$(_oyrows)
 rm -f "$_oy/.config/spark-shell/config"; ln -s "${SH%/*}/template/linux/.bashrc" "$_oy/.bashrc"; _oys=$(_oyrows)   # the seat on, no config: an update execs on --yes there
 printf '%s\n' "$_oyd" | grep -qE '^[a-z]+ +login ' && printf '%s\n' "$_oyd" | grep -q '/sway/config$' && [ -z "$_oyt" ] && [ -z "$_oyc" ] && [ -z "$_oys" ] \
     && ok "on --yes on a new machine: the screen's marks, the desktop and the login screen among them; on terminal the terminal alone; a machine set up before, by its config or its seat, no part it did not have" \
     || bad "on --yes defaults" "new: $_oyd | terminal: $_oyt | config: $_oyc | seat: $_oys | the new machine's plain run: $_oyw"
-rm -rf "$_oy"; unset -f _oyrows
+# no screen (a server, a cloud machine over ssh): none of the three unasked, each a skip row that names its own verb
+_oyn=$(tmpd); _oyh=$(unset WAYLAND_DISPLAY DISPLAY; SPARK_SHELL_SYS=$_oyn HOME=$_oyn XDG_CONFIG_HOME=$_oyn/.config XDG_STATE_HOME=$_oyn/.local/state XDG_DATA_HOME=$_oyn/.local/share L on --dry-run 2>&1 || :)   # L is a function: unset in the subshell, never env
+printf '%s\n' "$_oyh" | grep -qx 'skip   desktop      no screen is connected here: spark-shell on desktop sets it up' \
+    && printf '%s\n' "$_oyh" | grep -qx 'skip   login        no screen is connected here: spark-shell on login sets it up' \
+    && ! printf '%s\n' "$_oyh" | grep -q '/sway/config$' && ! printf '%s\n' "$_oyh" | grep -qE '^(would|todo) +login ' \
+    && ok "on --yes with no screen connected: the desktop, the login screen and quiet boot are skip rows naming their own verbs, and none is set up" \
+    || bad "on --yes headless" "$(printf '%s\n' "$_oyh" | grep -E '^[a-z]+ +(desktop|login|boot) |/sway/config$') | the run: $(printf '%s\n' "$_oyh" | head -12)"
+rm -rf "$_oy" "$_oyn"; unset -f _oyrows
 # the desktop: the distro's PKG_DESKTOP, the login, Void's two lines
 printf 'ID=arch\n' > "$H/os-release"
 rc=0; out=$(printf 'n\n' | A on desktop 2>&1) || rc=$?

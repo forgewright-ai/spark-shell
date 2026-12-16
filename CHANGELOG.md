@@ -2,12 +2,16 @@
 
 ## vnext
 
-- `spark-shell on --yes` sets up what the install screen starts with:
-  on a new machine the desktop, the login screen, quiet boot and voice
-  input; on a machine set up before, what its config holds. A part
-  this machine cannot have is said and skipped. `spark-shell on
-  terminal --yes` sets up the terminal and no part the config does
-  not already hold, as `on --yes` did. `spark-shell update` keeps the
+- `spark-shell on --yes` sets up what the install screen starts with.
+  On a new machine with a screen connected that is the desktop, voice
+  input, the login screen, which takes the console login on tty1, and
+  quiet boot, which changes the boot settings. A machine set up
+  before keeps what its config holds. With no screen connected, as on
+  a server over ssh, none of the three is set up, and each says the
+  command that does.
+- `spark-shell on terminal --yes` does what `on --yes` did: the
+  terminal, and no part the config does not already hold. Scripts
+  that want the old behavior use it. `spark-shell update` keeps the
   parts you have.
 
 ## v0.220.1

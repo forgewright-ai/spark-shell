@@ -1,6 +1,6 @@
 # --- plan: the screen of a plain on, its parts, their marks and the choice
 # sets: PLAN_SHOWN PLAN_STEP
-# reads: CONFIG MODE NEON_SIZE OS PM PROGRAMS_SIZE SEMANTIC_SIZE TERM_NAME TMP VOICE_SIZE YES
+# reads: BAR_SYS CONFIG MODE NEON_SIZE OS PM PROGRAMS_SIZE SEMANTIC_SIZE TERM_NAME TMP VOICE_SIZE YES
 # A plain on at a terminal, with no --yes, shows the parts it can set up as
 # numbered rows, each kept or dropped. A number and Enter changes that row,
 # Enter alone goes to the question. A row's base is what the config says now;
@@ -88,11 +88,26 @@ plan_marks() {   # the rows' bases from the config, and their marks as the scree
     if [ -f "$CONFIG" ] || [ "$OS" = Darwin ] || seat_on; then PLAN_D=$1; PLAN_L=$2; PLAN_Q=$3; PLAN_V=$4
     else PLAN_D=yes; PLAN_L=yes; PLAN_Q=yes; PLAN_V=yes; fi   # a fresh machine: every part it can have kept
 }
+plan_screen_here() {   # a screen a desktop can show on: a connected display (a DRM connector), or a graphical session already
+    for _psh in "$BAR_SYS"/class/drm/card[0-9]*-*/status; do [ "$(cat "$_psh" 2>/dev/null)" != connected ] || return 0; done
+    [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]
+}
 plan_unseen() {   # on --yes or --dry-run: the screen's marks, no screen; a part kept that this machine cannot have is a skip row with the screen's reason
     plan_marks
     for _pu in 2 3 4; do
         [ "$(plan_get "$_pu")" = yes ] && [ "$(plan_based "$_pu")" = no ] || continue
-        _puw=$(plan_why "$_pu"); [ -n "$_puw" ] || continue
+        _puw=$(plan_why "$_pu")
+        # with no screen (a server or a cloud machine over ssh) none of the three is taken unasked: a login screen there
+        # would take the console login, and nobody sees a quiet boot (red on #296). Each is had by its own name
+        if [ -z "$_puw" ] && [ "$OS" != Darwin ] && ! plan_screen_here; then
+            plan_set "$_pu" no
+            case $_pu in
+                2) _puw=$(tl 'no screen is connected here: spark-shell on desktop sets it up') ;;
+                3) _puw=$(tl 'no screen is connected here: spark-shell on login sets it up') ;;
+                4) _puw=$(tl 'no screen is connected here: spark-shell quiet boot on sets it up') ;;
+            esac
+        fi
+        [ -n "$_puw" ] || continue
         case $_pu in 2) skip desktop "$_puw" ;; 3) skip login "$_puw" ;; 4) skip boot "$_puw" ;; esac
     done
 }
