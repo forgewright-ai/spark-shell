@@ -927,7 +927,12 @@ fn no_target_on_the_display_page_is_under_a_fingers_size() {
             // as narrow as they are many
             let gauge = |t: &Target| matches!(t, Target::Option(4 | 5 | 7, _));
             for row in [4, 5, 7] {
-                let wide: f64 = s.hits.iter().filter(|t| matches!(t.target, Target::Option(n, _) if n == row)).map(|t| t.w).sum();
+                let wide: f64 = s
+                    .hits
+                    .iter()
+                    .filter(|t| matches!(t.target, Target::Option(n, _) if n == row))
+                    .map(|t| t.w)
+                    .sum();
                 // (none where the row is under the list's foot)
                 assert!(wide == 0.0 || wide >= 44.0, "the gauge of row {row} is {wide} wide");
             }
