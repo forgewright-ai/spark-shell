@@ -1036,7 +1036,7 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
     let mark = Hit {
         x: mx,
         y: mark_y + s / 2.0 - mh / 2.0,
-        w: mw,
+        w: mw.min(tx - mx), // from the window's edge to the text: a click on the line is never the menu's
         h: mh,
         target: Target::Mark,
     };
