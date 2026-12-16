@@ -278,6 +278,18 @@ fn f7_makes_a_note_in_the_folder_on_screen_with_no_question() {
 }
 
 #[test]
+fn a_pick_of_a_folder_stops_at_the_floor() {
+    let (mut app, rx, _calls) = started();
+    notes_page(&mut app, &rx);
+    light(&mut app, "shop.md");
+    app.hint_key(HintKey::Move);
+    assert!(app.picking.is_some(), "F6 in one pane picks the folder to move it to");
+    assert!(!texts(&app).iter().any(|t| t == ".."), "the pick lists no folder above the notes folder");
+    app.left();
+    assert!(!landed(&app, HOME), "Left never takes the pick above the floor");
+}
+
+#[test]
 fn left_the_location_line_and_the_second_pane_stop_at_the_floor() {
     let (mut app, rx, _calls) = started();
     notes_page(&mut app, &rx);
