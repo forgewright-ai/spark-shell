@@ -2097,7 +2097,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // the row that lands a step in the folder shown
             Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.what, String::new()))),
             Item::Title(t) => Some((m.px(28.0), K::Words(t.clone(), Size::Main, false, false))),
-            Item::Text(t, muted) => Some((m.px(22.0), K::Words(t.clone(), Size::Small, *muted, false))),
+            // (a question's note is set in by two spaces in the grid: here it stands on the rows' own column)
+            Item::Text(t, muted) => {
+                let t = if matches!(app.mode, Mode::Confirm(_)) { t.trim_start() } else { t };
+                Some((m.px(22.0), K::Words(t.to_string(), Size::Small, *muted, false)))
+            }
             Item::Note(t) => Some((m.px(22.0), K::Words(t.clone(), Size::Small, true, false))),
             Item::Apps(l) => {
                 let blank = l.label.is_empty() && l.value.is_empty() && l.action.is_none();
