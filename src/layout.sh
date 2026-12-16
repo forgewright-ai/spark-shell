@@ -637,8 +637,12 @@ layout_save() {   # layout_save [NAME...] -- under its words by default
 layout_delete() {   # layout_delete NAME...
     name=$(layout_name_of "$*"); [ -n "$name" ] || refuse "delete NAME -- which layout?"
     if [ ! -f "$LAYOUTS_DIR/$name" ] && kept_names layout | grep -qxF -- "$name"; then   # a recent one forgotten
+        if [ -n "${LAYOUT_DELETED:-}" ]; then   # the dialog's undo brings it back, at its time in the history
+            mkdir -p "$LAYOUT_DELETED/recent" && kept_history layout | awk -F '\t' -v n="$name" '$2 == n { print $1 }' > "$LAYOUT_DELETED/recent/$name.at" \
+                && mv "$KEPT_LAYOUTS/$name" "$LAYOUT_DELETED/recent/$name" || refuse "$(tl 'could not forget %s' "$name")"
+        fi
         kept_drop layout "$name" && kept_gone layout "$name"
-        echo "forgot $name"; return 0
+        echo "$(tl 'forgot %s' "$name")"; return 0
     fi
     [ -f "$LAYOUTS_DIR/$name" ] || refuse "$(tl 'no saved layout named %s' "$name")"
     why=$(layout_open "$LAYOUTS_DIR/$name"); [ -z "$why" ] || refuse "$why"
@@ -646,10 +650,15 @@ layout_delete() {   # layout_delete NAME...
     if [ -n "${LAYOUT_DELETED:-}" ]; then mkdir -p "$LAYOUT_DELETED" && mv "$LAYOUTS_DIR/$name" "$LAYOUT_DELETED/$name" || refuse "$(tl 'could not delete %s' "$name")"   # the dialog's undo brings it back
     else rm -f "${LAYOUTS_DIR:?}/${name:?}"; fi
     kept_drop layout "$name" || :; kept_gone layout "$name"
-    echo "deleted $name"
+    echo "$(tl 'removed %s' "$name")"
 }
 layout_restore() {   # layout_restore NAME -- a layout deleted from the dialog, back: its undo
     _lrn=$(layout_name_of "$1")
+    if [ -n "$_lrn" ] && [ -f "${LAYOUT_DELETED:-}/recent/$_lrn" ]; then   # a recent one, among the recent again
+        mkdir_state "$KEPT_LAYOUTS"; mv "$LAYOUT_DELETED/recent/$_lrn" "$KEPT_LAYOUTS/$_lrn" && kept_put layout "$_lrn" "$(cat "$LAYOUT_DELETED/recent/$_lrn.at")" \
+            || { echo "$(tl 'could not bring %s back' "$_lrn")"; return 1; }
+        echo "$(tl '%s is back' "$_lrn")"; return 0
+    fi
     [ -n "$_lrn" ] && [ -n "${LAYOUT_DELETED:-}" ] && [ -f "$LAYOUT_DELETED/$_lrn" ] || { echo "$(tl '%s can no longer come back' "$1")"; return 1; }
     [ ! -e "$LAYOUTS_DIR/$_lrn" ] || { echo "$(tl '%s is a layout already: rename it, or delete it first' "$_lrn")"; return 1; }
     mkdir -p "$LAYOUTS_DIR" && mv "$LAYOUT_DELETED/$_lrn" "$LAYOUTS_DIR/$_lrn" || { echo "$(tl 'could not bring %s back' "$_lrn")"; return 1; }

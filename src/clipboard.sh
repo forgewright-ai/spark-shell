@@ -97,7 +97,7 @@ provide_clipboard_call() {   # provide_clipboard_call ID TOOL ARGUMENTS -- a ste
             _crc=$(( $(cat "$TMP/receipts" 2>/dev/null || echo 0) + 1 )); echo "$_crc" > "$TMP/receipts"; _crf=$TMP/receipt.$_crc
             if [ "$2" = clipboard_remove ]; then
                 clipboard_py remove "$_cf" "$_cid" "$_crf" || { rm -f "$_crf"; provide_refuse "$1" "$(tl 'that entry is gone already')"; return 0; }
-                _cr=$(tl 'removed')
+                _cr=$(tl 'entry removed')   # never its text
             else
                 clipboard_py clear "$_cf" "$_crf"; _cr=$(tl 'the history is clear')
             fi

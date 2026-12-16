@@ -2284,7 +2284,7 @@ EOF
     [ "$st" -eq 1 ] && [ "$out" = "spark-shell layout: photo-studio is its name already" ] && ok "layout rename to its own name: refused" || bad "rename same" "st=$st $out"
     sh "$SH" layout rename photo-studio studio >/dev/null
     out=$(sh "$SH" layout delete studio)
-    [ "$out" = "deleted studio" ] && [ ! -e "$desks/studio" ] && ok "layout delete NAME: gone, one line" || bad "delete" "$out"
+    [ "$out" = "removed studio" ] && [ ! -e "$desks/studio" ] && ok "layout delete NAME: gone, one line" || bad "delete" "$out"
     # a named app twice with the same args is the model's padding: once; main fullscreen fills the screen once the window is there
     mv "$H/.local/bin/spark" "$H/spark.keep"
     printf '#!/bin/sh\nprintf "{\\"why\\": \\"the browser, full\\", \\"main\\": {\\"app\\": \\"firefox\\", \\"args\\": \\"\\", \\"fullscreen\\": true}, \\"side\\": [{\\"app\\": \\"firefox\\", \\"args\\": \\"\\"}]}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
@@ -2847,7 +2847,7 @@ sh "$SH" layout "$need" >/dev/null 2>&1 || true
 out=$(sh "$SH" desktop keep oldword 2>&1)
 [ "$out" = "saved oldword -- spark-shell layout oldword opens it ($desks/oldword)" ] && [ -f "$desks/oldword" ] && ok "old spellings: desktop keep NAME saves to layouts/" || bad "alias keep" "$out"
 out=$(sh "$SH" desktop forget oldword 2>&1)
-[ "$out" = "deleted oldword" ] && [ ! -e "$desks/oldword" ] && ok "old spellings: desktop forget NAME deletes it" || bad "alias forget" "$out"
+[ "$out" = "removed oldword" ] && [ ! -e "$desks/oldword" ] && ok "old spellings: desktop forget NAME deletes it" || bad "alias forget" "$out"
 st=0; out=$(sh "$SH" desktop forget oldword 2>&1) || st=$?
 [ "$st" -eq 1 ] && [ "$out" = "spark-shell desktop: no saved layout named oldword" ] && ok "old spellings: a refusal names the verb as typed (desktop)" || bad "alias forget twice" "st=$st $out"
 st=0; out=$(sh "$SH" layout delete 2>&1) || st=$?
@@ -5883,11 +5883,11 @@ u1=$(grep -l '20990301T090000' "$HOME"/calendar/*.ics | head -1 | xargs grep '^U
 out=$(sh "$SH" reminders 2>&1); printf '%s\n' "$out" | grep -q "^  Sun 1 Mar 09:00  test the garden hose  $u1\$" && printf '%s\n' "$out" | grep -q "^  Mon 2 Mar 09:00  test the garden hose  $u2\$" && ! printf '%s\n' "$out" | grep -q "feed the cat  spark-shell" \
     && ok "spark-shell reminders: a name two reminders share carries each one's UID, a name alone does not" || bad "reminders uid column" "$out"
 rc=0; out=$(sh "$SH" reminders delete test the garden hose 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell reminders: no unique reminder named test the garden hose; select it in Calendar' ] \
-    && [ "$(sh "$SH" reminders delete "$u1" 2>&1)" = 'deleted: test the garden hose' ] && [ "$(grep -l 'garden hose' "$HOME"/calendar/*.ics | wc -l | tr -d ' ')" = 1 ] && ! grep -rq "$u1" "$HOME/calendar" \
+    && [ "$(sh "$SH" reminders delete "$u1" 2>&1)" = 'removed test the garden hose' ] && [ "$(grep -l 'garden hose' "$HOME"/calendar/*.ics | wc -l | tr -d ' ')" = 1 ] && ! grep -rq "$u1" "$HOME/calendar" \
     && ok "spark-shell reminders delete: a name two share is refused, the UID names one, and its file goes" || bad "reminders delete" "rc=$rc $out $(ls "$HOME/calendar")"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://reminders/rows"}}' "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_delete\",\"arguments\":{\"name\":\"$u2\"}}}" "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}}}" | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide reminders 2>/dev/null)
-printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "ring" and .tool == {name: "reminders_done", arguments: {name: $u}} and ([.more[] | .name + ":" + .said] == ["reminders_done:done", "reminders_snooze:again in 10 minutes", "reminders_delete:delete"])' >/dev/null \
-    && [ "$(printf '%s\n' "$j" | jq -c --arg u "$u2" 'select(.id == 3) | .result.structuredContent | [.receipt, .undo, .effect.operation]')" = "[\"deleted: test the garden hose\",{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}},\"deleted\"]" ] \
+printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "ring" and .tool == {name: "reminders_done", arguments: {name: $u}} and ([.more[] | .name + ":" + .said] == ["reminders_done:done", "reminders_snooze:again in 10 minutes", "reminders_delete:remove"])' >/dev/null \
+    && [ "$(printf '%s\n' "$j" | jq -c --arg u "$u2" 'select(.id == 3) | .result.structuredContent | [.receipt, .undo, .effect.operation]')" = "[\"removed test the garden hose\",{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}},\"deleted\"]" ] \
     && [ "$(printf '%s\n' "$j" | jq -r 'select(.id == 4) | .result.structuredContent.receipt')" = 'test the garden hose is back' ] && grep -rq "$u2" "$HOME/calendar" \
     && ok "provide reminders: one ahead is a row with done on Enter and done, again in 10 minutes and delete as its steps, each in a person's words; delete says its undo, and restore brings the deleted one back while the provider lives" || bad "provide reminders ahead" "$(printf '%s\n' "$j" | head -c 1200)"
 sh "$SH" reminders delete "$u2" >/dev/null 2>&1; rm -f "$HOME/.local/state/spark-shell/reminders.list"
@@ -8638,7 +8638,7 @@ cb mcp_person clipboard "$(pinit spark-dialog)" "$(rq 1 tools/list)" "$_cbread"
     && ok "provide clipboard: the person's dialog has its four steps, each a person's and undoable, and the entries newest first, then clear history" || bad "clipboard to the person" "$(cat "$H/mcp.out")"
 cb mcp_person clipboard "$(pinit spark-dialog)" "$(call 1 clipboard_remove "{\"id\":\"$(cbid 'git status')\"}")" "$(call 2 clipboard_restore '{"receipt":"1"}')" \
     "$(call 3 clipboard_clear)" "$(call 4 clipboard_restore '{"receipt":"2"}')" "$(call 5 clipboard_restore '{"receipt":"2"}')" "$(call 6 clipboard_remove '{"id":"0000000000000000"}')"
-ans 1 | jq -e '.result.structuredContent | .receipt == "removed" and .undo == {name: "clipboard_restore", arguments: {receipt: "1"}} and ([.rows.rows[].text] == ["ssh box.local","ls -la","clear history"])' >/dev/null \
+ans 1 | jq -e '.result.structuredContent | .receipt == "entry removed" and .undo == {name: "clipboard_restore", arguments: {receipt: "1"}} and ([.rows.rows[].text] == ["ssh box.local","ls -la","clear history"])' >/dev/null \
     && ans 2 | jq -e '[.result.structuredContent.rows.rows[].text] == ["ssh box.local","git status","ls -la","clear history"]' >/dev/null \
     && ans 3 | jq -e '.result.structuredContent | .receipt == "the history is clear" and ([.rows.rows[].text] == ["nothing copied yet"])' >/dev/null \
     && ans 4 | jq -e '[.result.structuredContent.rows.rows[].text] == ["ssh box.local","git status","ls -la","clear history"]' >/dev/null \
@@ -9264,7 +9264,7 @@ ans 9 | jq -e '.result.tools[] | select(.name == "layout_delete") | .annotations
     && [ "$(printf '%s' "$_l" | jq -c '.rows[] | select(.text == "writing") | [.group, .columns, .wide, .line, .tool.said, .tool.ask]')" = "[\"layouts\",[\"foot, firefox\"],[\"foot, firefox\",\"saved 4 Nov 2026\"],\"writing $_d foot, firefox $_d saved 4 Nov 2026\",\"open\",null]" ] \
     && [ "$(printf '%s' "$_l" | jq -c '.rows[] | select(.id == "layout:save") | [.text, .tool.ask]')" = '["save this workspace",["name"]]' ] \
     && [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'writing renamed to drafting' ] && [ "$(ans 2 | jq -c '.result.structuredContent.undo')" = '{"name":"layout_rename","arguments":{"name":"drafting","to":"writing"}}' ] \
-    && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = 'deleted drafting' ] && [ "$(ans 3 | jq -c '.result.structuredContent.undo')" = '{"name":"layout_restore","arguments":{"name":"drafting"}}' ] \
+    && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = 'removed drafting' ] && [ "$(ans 3 | jq -c '.result.structuredContent.undo')" = '{"name":"layout_restore","arguments":{"name":"drafting"}}' ] \
     && [ "$(ans 4 | jq -r '.result.structuredContent.receipt')" = 'drafting is back' ] && [ -f "$HOME/.config/spark-shell/layouts/drafting" ] \
     && [ "$(ans 5 | jq -r '.result.content[0].text')" = 'spark-shell layout: webdev is a layout already: pick another name' ] \
     && [ "$(jq -r .arrange "$HOME/.config/spark-shell/layouts/tabbed")" = tabs ] \
@@ -9275,7 +9275,7 @@ printf '{"words":"a secret","main":{"app":"secret"}}\n' > "$HOME/.config/spark-s
 _lpg=$(printf 'layout:open ../not-a-layout' | base64 | tr -d '\n=' | tr '+/' '-_')
 mcp layout "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 21 resources/read '{"uri":"spark-shell://layout/rows"}')" "$(call 2 layout_delete '{"name":"goner"}')" "$(call 3 layout_restore '{"name":"../rows.last"}')" \
     "$(call 4 layout_restore '{"name":"../../x"}')" "$(call 5 layout_save '{"name":"goner"}')" "$(call 6 layout_restore '{"name":"goner"}')" "$(rq 7 resources/read "$(jq -cn --arg p "$_lpg" '{uri: ("spark-shell://layout/page/" + $p)}')")" "$(call 8 layout_delete '{"name":"../not-a-layout"}')"
-[ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'deleted goner' ] && [ "$(ans 3 | jq -r '.result.content[0].text')" = 'rows-last can no longer come back' ] && [ ! -e "$HOME/.config/spark-shell/rows.last" ] \
+[ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'removed goner' ] && [ "$(ans 3 | jq -r '.result.content[0].text')" = 'rows-last can no longer come back' ] && [ ! -e "$HOME/.config/spark-shell/rows.last" ] \
     && [ "$(ans 4 | jq -r '.result.isError')" = true ] && [ "$(ans 6 | jq -r '.result.content[0].text')" = 'goner is a layout already: rename it, or delete it first' ] && [ "$(jq -r .words "$HOME/.config/spark-shell/layouts/goner")" = goner ] \
     && [ "$(ans 7 | jq -r '.error.code')" = -32002 ] && [ "$(ans 8 | jq -r '.result.isError')" = true ] && [ -f "$HOME/.config/spark-shell/not-a-layout" ] \
     && ok "provide layout: restore takes a layout's name, never a path, and goes over none; a path is no page and no layout to delete" || bad "layout restore path" "$(cut -c1-400 "$H/mcp.out") $(ls "$HOME/.config/spark-shell" "$HOME/.config/spark-shell/layouts")"
@@ -10520,7 +10520,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # a layout by the name it was saved under, a rename row that asks the new name, made as a save makes one (#51, #54)
     mkdir -p "$HOME/.config/spark-shell/layouts"; printf '{"words":"zen and micro","main":{"app":"zen"}}' > "$HOME/.config/spark-shell/layouts/webdev"
     mcp layout "$(rq 1 resources/read '{"uri":"spark-shell://layout/rows"}')" "$(call 2 layout_rename '{"name":"webdev","to":"Web Dev"}')" "$(call 3 layout_rename '{"name":"nowhere","to":"x"}')"
-    ans 1 | jq -r '.result.contents[0].text' | jq -e '(.rows[] | select(.text == "webdev") | .tool.name == "layout_open" and .tool.arguments == {name: "webdev"} and .more == [{name: "layout_rename", arguments: {name: "webdev"}, ask: ["to"], said: "rename"}, {name: "layout_delete", arguments: {name: "webdev"}, said: "delete"}]) and ([.rows[] | select(.text | startswith("rename "))] | length == 0)' >/dev/null \
+    ans 1 | jq -r '.result.contents[0].text' | jq -e '(.rows[] | select(.text == "webdev") | .tool.name == "layout_open" and .tool.arguments == {name: "webdev"} and .more == [{name: "layout_rename", arguments: {name: "webdev"}, ask: ["to"], said: "rename"}, {name: "layout_delete", arguments: {name: "webdev"}, said: "remove"}]) and ([.rows[] | select(.text | startswith("rename "))] | length == 0)' >/dev/null \
         && [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = "webdev renamed to web-dev" ] && [ -f "$HOME/.config/spark-shell/layouts/web-dev" ] \
         && [ "$(ans 3 | jq -r '.result.content[0].text')" = "layout: no saved or recent layout named nowhere" ] \
         && ok "provide layout: a layout by its name, rename (it asks the new name) and delete behind it, and the call renames it (#51, #54, #145)" || bad "provide layout rename" "$(cut -c1-300 "$H/mcp.out")"
@@ -10530,13 +10530,15 @@ if [ "$(uname -s)" != Darwin ]; then
     _ks=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell; mkdir -p "$_ks/layouts"; [ ! -f "$_ks/layout.history" ] || cp "$_ks/layout.history" "$H/layout.history.keep"; : > "$_ks/layout.history"
     for _kn in one two three four five six layout-delete-x webdev; do printf '{"words":"%s","main":{"app":"zen"}}' "$_kn" > "$_ks/layouts/$_kn"; printf '1700000000\t%s\n' "$_kn" >> "$_ks/layout.history"; done
     printf '{"words":"zen","main":{"app":"zen"}}' > "$HOME/.config/spark-shell/layouts/webdev"   # saved: under its name, not in recent
-    mcp layout "$(rq 1 resources/read '{"uri":"spark-shell://layout/rows"}')" "$(call 2 layout_rename '{"name":"one","to":"focus"}')" "$(call 3 layout_delete '{"name":"two"}')"
+    mcp layout "$(rq 1 resources/read '{"uri":"spark-shell://layout/rows"}')" "$(call 2 layout_rename '{"name":"one","to":"focus"}')" "$(call 3 layout_delete '{"name":"two"}')" "$(call 4 layout_restore '{"name":"two"}')" "$(call 5 layout_delete '{"name":"three"}')"
     _kr=$(ans 1 | jq -r '.result.contents[0].text')
     [ "$(printf '%s' "$_kr" | jq -c '[.rows[] | select(.group == "recent") | .text]')" = '["one","two","three","four","five"]' ] \
         && printf '%s' "$_kr" | jq -e '(.rows[] | select(.group == "recent" and .text == "one") | .more) == [{name: "layout_rename", arguments: {name: "one"}, ask: ["to"], said: "save as"}, {name: "layout_delete", arguments: {name: "one"}, said: "forget"}]' >/dev/null \
         && [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = "saved as focus" ] && [ -f "$HOME/.config/spark-shell/layouts/focus" ] \
-        && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = "forgot two" ] && ! cut -f2 "$_ks/layout.history" | grep -qx two \
-        && ok "provide layout: recent holds the five last opened and not saved, a command's words never one; save as names one, forget lets it go (#145)" || bad "layout recent" "$_kr $(cut -c1-400 "$H/mcp.out")"
+        && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = "forgot two" ] && [ "$(ans 4 | jq -r '.result.structuredContent.receipt')" = "two is back" ] \
+        && cut -f2 "$_ks/layout.history" | grep -qx two && [ -f "$_ks/layouts/two" ] && ! cut -f2 "$_ks/layout.history" | grep -qx three && [ ! -e "$_ks/layouts/three" ] \
+        && [ "$(ans 3 | jq -c '.result.structuredContent.undo')" = '{"name":"layout_restore","arguments":{"name":"two"}}' ] \
+        && ok "provide layout: recent holds the five last opened and not saved, a command's words never one; save as names one, forget lets it go and its undo brings it back (#145)" || bad "layout recent" "$_kr $(cut -c1-400 "$H/mcp.out")"
     st=0; o=$(sh "$SH" layout layout delete x 2>&1) || st=$?; st2=0; o2=$(sh "$SH" layout help 2>&1) || st2=$?
     [ "$st" = 1 ] && [ "$st2" = 1 ] && printf '%s' "$o" | grep -q 'is a command, not what a layout is for' && printf '%s' "$o2" | grep -q 'is a command' \
         && ok "layout: a command's words make no layout (layout layout delete x, layout help) (#145)" || bad "layout command words" "$st $o | $st2 $o2"
@@ -11501,7 +11503,7 @@ y3=$(ans 3 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [
 y4=$(ans 4 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
 [ "$y1" = "$_settings" ] \
     && printf '%s' "$y2" | grep -q '^new theme:from the look in use:|new theme:from a picture:|new theme:from a theme file:|new theme:a copy of [a-z-]*:|' \
-    && printf '%s' "$y2" | grep -q '|no theme:terminal default colors:|' && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,delete' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
+    && printf '%s' "$y2" | grep -q '|no theme:terminal default colors:|' && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,remove' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
     && ans 5 | jq -e '.result.isError == false and .result.structuredContent.undo.name == "theme_rename"' >/dev/null && [ -d "$th_dir/nord-two" ] \
     && ok "provide theme: Your themes in place of Manage themes: the ways to make one, the way back to no theme, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
     || bad "your themes" "$y1 | $y2 | $y3 | $y4 | $(ans 5 | head -c 300) | answers: $(for _ya in 1 2 3 4; do printf '%s: %s; ' "$_ya" "$(ans "$_ya" | head -c 200)"; done)"
@@ -11522,7 +11524,7 @@ n5=0; for _yd in "$th_dir"/*/palette.env; do [ ! -f "$_yd" ] || n5=$((n5 + 1)); 
 [ ! -f "$st_dir/theme.history" ] || cp "$st_dir/theme.history" "$H/history.yours"
 printf '1\tthe-sounding-gate\n' >> "$st_dir/theme.history"
 out=$(sh "$SH" theme delete the-sounding-gate 2>&1 </dev/null) || :
-[ "$out" = 'deleted the-sounding-gate' ] && [ ! -e "$th_dir/the-sounding-gate" ] && cut -f2 "$st_dir/theme.history" | grep -qx the-sounding-gate \
+[ "$out" = 'removed the-sounding-gate' ] && [ ! -e "$th_dir/the-sounding-gate" ] && cut -f2 "$st_dir/theme.history" | grep -qx the-sounding-gate \
     && ok "theme delete: a copy of yours under a bundled work's name goes, and the name stays among the last looks, the bundled work's now" \
     || bad "theme delete over a bundled work" "$out | $(ls "$th_dir" | paste -sd ' ' -) | $(cut -f2 "$st_dir/theme.history" | paste -sd ' ' -)"
 rm -rf "$th_dir/the-sounding-gate"
@@ -11704,7 +11706,7 @@ mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/yours"}')" "$
     "$(call 3 theme_export '{"name":"shore"}')"
 x10=$(ans 1 | jq -c '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:new:file") | [.text, .pick.tool, .pick.types]')
 x11=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
-[ "$x10" = '["from a theme file","theme_install",["spark-theme"]]' ] && [ "$x11" = 'rename duplicate delete export' ] \
+[ "$x10" = '["from a theme file","theme_install",["spark-theme"]]' ] && [ "$x11" = 'rename duplicate remove export' ] \
     && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = "saved $_xf" ] \
     && ok "provide theme: Your themes takes a theme file (picked, .spark-theme); a theme with its folder has Export, the same file again kept once" \
     || bad "theme file provide" "$x10 | $x11 | $(ans 3 | head -c 300)"
@@ -12169,7 +12171,7 @@ rc=0; out=$(sh "$SH" theme delete winter-desk 2>&1 </dev/null) || rc=$?
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: winter-desk is the theme in use -- spark-shell theme NAME another first' ] && ok "theme delete of the theme in use: refused in one line" || bad "theme delete in use" "rc=$rc $out"
 sh "$SH" theme dracula >/dev/null 2>&1
 out=$(sh "$SH" theme delete winter-desk </dev/null 2>&1)
-[ "$out" = 'deleted winter-desk' ] && [ ! -e "$th_dir/winter-desk" ] && ! grep -q 'winter-desk' "$st_dir/theme.history" && ok "theme delete NAME: the folder and its history lines gone, one line" || bad "theme delete" "$out $(ls "$th_dir"; cat "$st_dir/theme.history")"
+[ "$out" = 'removed winter-desk' ] && [ ! -e "$th_dir/winter-desk" ] && ! grep -q 'winter-desk' "$st_dir/theme.history" && ok "theme delete NAME: the folder and its history lines gone, one line" || bad "theme delete" "$out $(ls "$th_dir"; cat "$st_dir/theme.history")"
 rc=0; out=$(sh "$SH" theme delete winter-desk 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: no saved theme named winter-desk -- spark-shell theme list shows them' ] && ok "theme delete of nothing: refused in one line" || bad "theme delete none" "rc=$rc $out"
 # the text size and the transparency, one number each; the pointer follows the text
@@ -13277,7 +13279,7 @@ if [ "$(uname -s)" != Darwin ]; then
     st=0; out=$(SWAYSOCK=$H/sock sh "$SH" layout back 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = 'back to studio' ] && [ ! -e "$st_dir/spark.argv" ] && ok "layout back: the layout before, opened again, no model call" || bad "layout back" "$out $(cat "$st_dir/layout.history")"
     out=$(sh "$SH" panel layout --list); printf '%s\n' "$out" | grep -q "	layout open studio$" && [ "$(printf '%s\n' "$out" | grep -c 'layout open photo-editing-for-instagram')" -ge 1 ] && ok "panel layout: the back rows open the kept layouts by name" || bad "layout back rows" "$out"
-    out=$(sh "$SH" layout delete studio </dev/null 2>&1); [ "$out" = 'deleted studio' ] && ! grep -q studio "$st_dir/layout.history" && ok "layout delete: the file and its history lines gone" || bad "layout delete history" "$out $(cat "$st_dir/layout.history")"
+    out=$(sh "$SH" layout delete studio </dev/null 2>&1); [ "$out" = 'removed studio' ] && ! grep -q studio "$st_dir/layout.history" && ok "layout delete: the file and its history lines gone" || bad "layout delete history" "$out $(cat "$st_dir/layout.history")"
     rm -f "$H/answer.json"
 fi
 
@@ -13849,7 +13851,7 @@ _n=''; for _op in 'rename hill note' 'duplicate hill note' 'save note' 'rename h
     && ok "rename, duplicate and save onto a folder, a file or a link that is no theme, or by a word of the verb's own: refused, what is there untouched" || bad "theme names" "$_n $(ls -lA "$th")"
 reset; cp -R "$th/hill" "$th/My.Theme"; cp -R "$th/hill" "$th/my-theme"; cp -R "$th/hill" "$th/with space"
 _o=$(sh "$SH" panel theme delete My.Theme 2>&1 </dev/null); _o2=$(T delete My.Themes) || :; _l=$(T list | sed -n '/^Saved/,/^Bundled/p')
-[ "$_o" = 'deleted My.Theme' ] && [ ! -e "$th/My.Theme" ] && whole "$th/my-theme" && [ "$_o2" = 'spark-shell theme: no saved theme named My.Themes -- spark-shell theme list shows them' ] && ! printf '%s' "$_l" | grep -q 'with ' \
+[ "$_o" = 'removed My.Theme' ] && [ ! -e "$th/My.Theme" ] && whole "$th/my-theme" && [ "$_o2" = 'spark-shell theme: no saved theme named My.Themes -- spark-shell theme list shows them' ] && ! printf '%s' "$_l" | grep -q 'with ' \
     && ok "theme delete My.Theme deletes that one, never my-theme; a folder no verb can name is not listed" || bad "delete name" "$_o | $_o2 | $_l"
 for _t in My.Palette solarized_light a-very-long-palette-name-that-goes-on-past-forty; do cp "$REPO/gallery/theme/nord.env" "$th/$_t.env"; done
 _n=''; for _t in My.Palette solarized_light a-very-long-palette-name-that-goes-on-past-forty; do T "$_t" >/dev/null; _o=$(T color accent '#ff8800') && grep -qx 'THEME_ACCENT=#ff8800' "$st/looks/$(sed -n 's/^THEME=//p' "$cfg")/palette.env" || _n="$_n [$_t: $_o]"; done
@@ -13909,9 +13911,38 @@ reset; T rename day noon >/dev/null; _f1=$(jq -r '.variants.light.theme' "$th/se
 reset; T nord >/dev/null; _o=$(T rename sea coast); _c1=$(sed -n 's/^WALLPAPER=//p' "$cfg"); _o=$(T delete coast); _c2=$(sed -n 's/^WALLPAPER=//p' "$cfg")
 reset; T hill >/dev/null; _o3=$(T delete day); _f3=$(jq -c '.variants | keys' "$th/sea/family.json"); _o4=$(T sea >/dev/null; T clock off); mkdir -p "$th/.deleted"
 reset; T hill >/dev/null; mcp theme "$(call 1 theme_delete '{"name":"day"}')"; _f5=$(jq -c '.variants | keys' "$th/sea/family.json"); mcp theme "$(call 1 theme_restore '{"name":"day"}')"; _f6=$(jq -c '.variants.light' "$th/sea/family.json")
-[ "$_c1" = "$th/coast/coast-landscape-1.png" ] && [ "$_c2" != "$_c1" ] && [ "$_o" = "deleted coast; its picture was the wallpaper, $_c2 is now" ] && [ "$_o3" = 'deleted day' ] && [ "$_f3" = '["dark"]' ] && [ "$_o4" = 'the clock over the art off' ] \
+[ "$_c1" = "$th/coast/coast-landscape-1.png" ] && [ "$_c2" != "$_c1" ] && [ "$_o" = "removed coast; its picture was the wallpaper, $_c2 is now" ] && [ "$_o3" = 'removed day' ] && [ "$_f3" = '["dark"]' ] && [ "$_o4" = 'the clock over the art off' ] \
     && [ "$_f5" = '["dark"]' ] && [ "$_f6" = '{"theme":"day"}' ] && whole "$th/day" && [ ! -e "$th/day/.families" ] \
     && ok "theme delete: a wallpaper that was its picture is the theme in use's own, the families drop it and can be changed again; brought back by the dialog's undo, it is in them again" || bad "delete follows" "$_c1 | $_c2 | $_o | $_o3 $_f3 $_o4 | $_f5 $_f6"
+# its undo brings the wallpaper too, where the one put in its place still stands; one chosen since stays
+_wq() { sed -n 's/^WALLPAPER=//p' "$cfg"; }
+reset; T nord >/dev/null; T rename sea coast >/dev/null; _w0=$(_wq); mcp theme "$(call 1 theme_delete '{"name":"coast"}')"; _w1=$(_wq); mcp theme "$(call 1 theme_restore '{"name":"coast"}')"; _w2=$(_wq)
+_w4=none; [ ! -e "$th/coast/.wallpaper" ] || _w4=left
+mcp theme "$(call 1 theme_delete '{"name":"coast"}')"; sed -i.bak 's/^WALLPAPER=.*/WALLPAPER=ripples/' "$cfg"; rm -f "$cfg.bak"; _w5=$(_wq); mcp theme "$(call 1 theme_restore '{"name":"coast"}')"; _w3=$(_wq)
+[ "$_w0" = "$th/coast/coast-landscape-1.png" ] && [ "$_w1" != "$_w0" ] && [ "$_w2" = "$_w0" ] && [ "$_w5" != "$_w1" ] && [ "$_w3" = "$_w5" ] && [ "$_w4" = none ] && whole "$th/coast" \
+    && ok "theme delete's undo: the wallpaper that was its picture comes back with it; one chosen since stays" || bad "delete's wallpaper" "$_w0 | $_w1 | $_w2 | $_w5 | $_w3 | $_w4"
+# what a restore reads beside a theme is the undo's own: notes the folder held before go at the delete, one written since
+# names only the theme's own plain file and a family's file, and a theme that arrives with a dotfile is refused
+_wo=$H/outside.png; a_picture "$_wo"; _vj=$H/victim.json; printf '{"variants":{}}' > "$_vj"; _wn=''
+reset; a_picture "$th/day/day.png"; T hill >/dev/null; _w0=$(_wq); printf '%s\n%s\n' "$th/day/../../../../outside.png" "$_w0" > "$th/day/.wallpaper"; printf '%s\tx\t{}\n' "$_vj" > "$th/day/.families"
+mcp theme "$(call 1 theme_delete '{"name":"day"}')"; [ ! -e "$th/.deleted/day/.wallpaper" ] && ! grep -qF "$_vj" "$th/.deleted/day/.families" 2>/dev/null || _wn="$_wn [kept at the delete]"
+[ -f "$th/.deleted/day/day.png" ] || _wn="$_wn [day has no picture]"
+for _wp in "$th/day/../day/day.png" "$_wo" "$th/day/none.png" "$th/day/"; do
+    [ -d "$th/.deleted/day" ] || mcp theme "$(call 1 theme_delete '{"name":"day"}')"
+    printf '%s\n%s\n' "$_wp" "$(_wq)" > "$th/.deleted/day/.wallpaper"; printf '%s\tx\t{}\n' "$_vj" > "$th/.deleted/day/.families"
+    mcp theme "$(call 1 theme_restore '{"name":"day"}')"; [ "$(_wq)" = "$_w0" ] && whole "$th/day" || _wn="$_wn [$_wp: $(_wq)]"
+done
+[ "$(cat "$_vj")" = '{"variants":{}}' ] || _wn="$_wn [a file that is no family's: $(cat "$_vj")]"
+rm -f "$th/day/day.png"
+for _wd in .wallpaper .families ..x; do
+    rm -rf "$H/dot"; cp -R "$th/day" "$H/dot"; : > "$H/dot/$_wd"
+    _o=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; gallery_theme_ok "$2" day; rm -rf "$TMP"' sh "$REPO" "$H/dot" 2>/dev/null) || :
+    case $_o in *"none of its own: $_wd") ;; *) _wn="$_wn [$_wd in a theme: $_o]" ;; esac
+    rm -rf "$H/arrives"; mkdir -p "$H/arrives/dusk"; cp "$th/day/look.env" "$th/day/palette.env" "$H/arrives/dusk/"; : > "$H/arrives/dusk/$_wd"; ( cd "$H/arrives" && tar cf "$H/dusk.spark-theme" dusk )
+    _o=$(T install "$H/dusk.spark-theme") && _wn="$_wn [$_wd installed]"; [ ! -e "$th/dusk" ] || _wn="$_wn [$_wd in place]"
+done
+rm -rf "$H/dot" "$H/arrives" "$H/dusk.spark-theme" "$_wo" "$_vj"
+[ -z "$_wn" ] && ok "theme restore checks its wallpaper path and its families; themes refuse dotfiles" || bad "theme notes" "$_wn"
 reset; T sea >/dev/null; rm -rf "$th/day"; _o=$(T clock off) || :; _o2=$(T pair none) || :
 [ "$_o" = 'the clock over the art off' ] && [ "$_o2" = 'no other variant' ] && ok "a family whose other variant was removed by hand is read without it, and changed" || bad "variant gone" "$_o | $_o2"
 reset; mkdir -p "$st/looks/trip"; cp "$st/looks/wave/palette.env" "$st/looks/trip/palette.env"; a_picture "$st/looks/trip/trip.png"; printf 'FORMAT=2\nPALETTE=picture\nWALLPAPER=picture\nPICTURE=trip.png\n' > "$st/looks/trip/look.env"
@@ -13949,7 +13980,7 @@ reset; _o=$(T export ghost spark-theme) || :; printf '%s\n' "$(sed 's/^THEME=.*/
 [ "$_o" = 'spark-shell theme: no theme named ghost -- spark-shell theme list shows them' ] && [ "$_o2" = 'spark-shell theme: ghost, the theme in use, is no longer here -- spark-shell theme NAME first' ] && [ "$_o3" = "$_o2" ] \
     && ok "a theme that is not here is said to be not here, by export, variant and color" || bad "ghost words" "$_o | $_o2 | $_o3"
 reset; _o=$(sh "$SH" panel theme delete hill 2>&1 </dev/null); _o2=$(sh "$SH" panel undo all 2>&1 </dev/null); _o3=$(sh "$SH" panel theme delete hill >/dev/null 2>&1 </dev/null; touch -t 202001010000 "$th/.deleted/hill"; T sea >/dev/null; ls -A "$th/.deleted")
-[ "$_o" = 'deleted hill' ] && printf '%s' "$_o2" | grep -q 'hill is back' && [ -z "$_o3" ] && ok "panel theme delete, then panel undo: the theme is back; one deleted over a day ago is dropped" || bad "panel undo" "$_o | $_o2 | $_o3"
+[ "$_o" = 'removed hill' ] && printf '%s' "$_o2" | grep -q 'hill is back' && [ -z "$_o3" ] && ok "panel theme delete, then panel undo: the theme is back; one deleted over a day ago is dropped" || bad "panel undo" "$_o | $_o2 | $_o3"
 if [ -n "${fixture_python:-}" ] && [ "$(uname -s)" != Darwin ]; then
     reset; without_tools "$H/nojq" jq; _n=''
     for _op in 'clock off' 'pair day' 'variant light' 'rename sea new' 'duplicate sea new'; do _o=$(PATH=$H/nojq T $_op) && _n="$_n [$_op]"; case $_o in *'jq is not installed, and it reads a theme'*) [ "$(printf '%s\n' "$_o" | grep -c '')" = 1 ] || _n="$_n [$_op: $_o]" ;; *) _n="$_n [$_op: $_o]" ;; esac; done

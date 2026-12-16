@@ -1701,9 +1701,6 @@ msgstr "nada para mostrar"
 msgid "nothing to sort here"
 msgstr "aqui não há nada para ordenar"
 
-msgid "nothing to trash here"
-msgstr "aqui não há nada para mover para a lixeira"
-
 msgid "nothing to view here"
 msgstr "aqui não há nada para ver"
 
@@ -8856,7 +8853,7 @@ msgid "CUPS still lists that printer; the removal is not confirmed"
 msgstr "o CUPS ainda lista essa impressora; a remoção não foi confirmada"
 
 msgid "removed %s"
-msgstr "%s removida"
+msgstr "removido: %s"
 
 msgid "this CUPS has no test page to print"
 msgstr "este CUPS não tem página de teste para imprimir"
@@ -11189,3 +11186,21 @@ msgid "notifications restart when the screen is clear: %s notice is showing"
 msgid_plural "notifications restart when the screen is clear: %s notices are showing"
 msgstr[0] "as notificações reiniciam quando a tela ficar livre: %s aviso está na tela"
 msgstr[1] "as notificações reiniciam quando a tela ficar livre: %s avisos estão na tela"
+
+msgid "entry removed"
+msgstr "entrada removida"
+
+msgid "nothing to remove here"
+msgstr "nada para remover aqui"
+
+msgid "could not forget %s"
+msgstr "não foi possível esquecer %s"
+
+msgid "forgot %s"
+msgstr "%s esquecido"
+
+msgid "not removed: its undo could not be kept"
+msgstr "não removido: não foi possível guardar como desfazer"
+
+msgid "remove the selected row"
+msgstr "remover a linha selecionada"
