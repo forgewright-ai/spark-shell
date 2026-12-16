@@ -1337,9 +1337,16 @@ time.sleep(30)   # until the dialog ends it
                 time.sleep(0.15)
                 tap("Fixture vault")
         else:
-            os.write(fd, b"\x1b[B")   # opened from words typed, nothing is lit: an arrow lights the first row
-            time.sleep(0.3)
-            os.write(fd, b"\r")
+            # opened from words typed, nothing is lit: an arrow lights the first row. Notes may draw its page again
+            # after it opens (files under it, v0.222): twice a Down and Enter landed on that redraw and the page stood
+            # with no row (2026-12-16), so the row is waited for each time and the keys sent again while nothing answers
+            for _ in range(3):
+                wait_for(lambda: "Fixture vault" in scr.text(), 5)
+                os.write(fd, b"\x1b[B")
+                time.sleep(0.3)
+                os.write(fd, b"\r")
+                if wait_for(lambda: b"Password: " in seen or "keep working" in scr.text(), 3):
+                    break
         if wait_for(lambda: b"Password: " in seen or "keep working" in scr.text(), 5) and b"Password: " not in seen:
             if touch:
                 time.sleep(0.6)   # a tap within a double tap's time of the question is ignored (v0.129.3)
