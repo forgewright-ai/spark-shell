@@ -9,6 +9,11 @@
 - An app opened with Enter from home takes the screen: home stepped
   aside only when the focus left it before the app said it was open.
 
+## v0.222.1
+
+- A theme's picture preview fills its frame on a machine without
+  gdk-pixbuf-thumbnailer; it was drawn in a square with empty bands.
+
 ## v0.222
 
 - Notes is files at the notes folder: the same rows, keys, actions,

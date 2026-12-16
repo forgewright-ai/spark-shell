@@ -416,7 +416,8 @@ appearance_preview() (
            else return 1; fi ;;
     esac
     _cache=$THUMB_DIR/themes
-    _stamp=$({ printf '%s\n' "$_wall" "$_source"; cat "$_pal"; } | cksum | cut -d' ' -f1)
+    # "shape": a picture's preview keeps its own shape (2026-12-15); the square ones made before are made again
+    _stamp=$({ printf '%s\n' shape "$_wall" "$_source"; cat "$_pal"; } | cksum | cut -d' ' -f1)
     _out=$_cache/$_key-$_stamp-$_width.png
     if [ -s "$_out" ] && { [ -z "$_source" ] || { [ -f "$_source" ] && [ -z "$(find "$_source" -newer "$_out" 2>/dev/null)" ]; }; }; then _picture=$_out
     else
@@ -437,6 +438,11 @@ appearance_preview() (
         if [ -s "$_made" ]; then
             mkdir_state "$_cache"
             _tmp=$(mktemp "$_cache/.preview.XXXXXX") && cp "$_made" "$_tmp" && mv -f "$_tmp" "$_out" && _picture=$_out
+            # this theme's previews of older stamps go: only this key's, a stamp all digits, at this width (red on #299)
+            for _old in "$_cache/$_key"-*-"$_width.png"; do
+                _ost=${_old#"$_cache/$_key"-}; _ost=${_ost%-"$_width.png"}
+                case $_ost in ''|*[!0-9]*) ;; *) [ "$_old" = "$_out" ] || rm -f "$_old" ;; esac
+            done
             [ -z "${_tmp:-}" ] || rm -f "$_tmp"
         fi
     fi
