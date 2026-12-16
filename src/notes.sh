@@ -6,8 +6,11 @@ NOTES_DIR=$HOME/notes
 when_said() { lang_date "$2" -d "@$1" 2>/dev/null || lang_date "$2" -r "$1" 2>/dev/null; }   # when_said EPOCH FORMAT -> the date in the person's words (lang_date)
 when_of() { date -d "@$1" "+$2" 2>/dev/null || date -r "$1" "+$2" 2>/dev/null; }   # when_of EPOCH FORMAT (GNU date, else BSD's)
 mtime_of() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
-note_name() {   # note_name FILE -> its first non-empty line, the heading's hashes off; else the file's name
-    _nn=$(awk 'NF { sub(/^#+[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit }' "$1" 2>/dev/null | scrub_text | cut_chars 80)
+note_name() {   # note_name FILE -> its first line with words, a Markdown heading's mark off; else the file's name
+    # a heading is up to three spaces, hashes, then a space or the line's end (CommonMark): "# Title" is Title, "#word" is the text
+    # "#word" (notes read no tags, the owner's word of v0.221)
+    _nn=$(awk '{ l = $0; if (match(l, /^ ? ? ?#+([ \t]|$)/)) { l = substr(l, RLENGTH + 1); sub(/[ \t]+#+[ \t]*$/, "", l) }
+        sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l); if (l != "") { print l; exit } }' "$1" 2>/dev/null | scrub_text | cut_chars 80)
     [ -n "$_nn" ] || { _nn=${1##*/}; _nn=${_nn%.md}; }
     printf '%s\n' "$_nn"
 }
@@ -81,23 +84,6 @@ notes_colors_json() {   # -> {"CATEGORY": "#rrggbb"} for every category that has
         _ncc=$(notes_color_of "$_ncd"); [ -n "$_ncc" ] || continue
         _ncj=$(printf '%s' "$_ncj" | jq -c --arg k "$_ncd" --arg v "$(notes_color_hex "$_ncc")" '. + {($k): $v}')
     done; printf '%s' "$_ncj"
-}
-notes_with_tags() {   # notes_with_tags LIST [COUNTS] -> each line of LIST as EPOCH<tab>NAME<tab>FILE<tab>|TAGS<tab>CATEGORY: its tags, #words after a
-    # space or at a line's start, once each, five at most, read by one awk for the whole list (#a5-notes); |TAGS is never empty, so
-    # an empty category, last, cannot close the fields up; with COUNTS, each category's count of notes there as NAME<tab>N, in the same pass
-    awk -F '\t' -v OFS='\t' -v counts="${2:-}" '{
-        if ($4 != "") per[$4]++
-        f = $3; tags = ""; n = 0; split("", seen)
-        while ((getline l < f) > 0) {
-            s = " " l
-            while (n < 5 && match(s, /[[:space:]]#[[:alnum:]_][[:alnum:]_-]*/)) {
-                t = substr(s, RSTART + 1, RLENGTH - 1); k = tolower(t)
-                if (!(k in seen) && length(tags) + length(t) < 80) { seen[k] = 1; tags = tags (n ? " " : "") t; n++ }
-                s = substr(s, RSTART + RLENGTH)
-            }
-        }
-        close(f); print $1, $2, $3, "|" tags, $4 }
-        END { if (counts != "") { printf "" > counts; for (c in per) print c, per[c] > counts } }' "$1"
 }
 note_id_of() { printf '%s' "${1#"$NOTES_DIR"/}"; }   # note_id_of FILE -> its id: FILE.md, or CATEGORY/FILE.md
 note_category_of() { case $1 in */*) printf '%s' "${1%%/*}" ;; esac; }   # note_category_of ID -> its category, empty for none
@@ -260,8 +246,14 @@ note_retitle() {   # FILE TITLE [EXPECTED-TITLE] -- rename and guarded undo shar
 }
 note_retitle_lines() {
     if [ -n "${3:-}" ]; then
-        _nro=$(awk 'NF {sub(/^#+[ \t]*/, ""); print; exit}' "$1")
+        _nro=$(note_name "$1")
         [ "$_nro" = "$3" ] || { echo "$(tl 'the note title changed since this receipt')" >&2; return 1; }
     fi
-    T=$2 awk 'BEGIN { t = ENVIRON["T"] } !done && NF { if (match($0, /^#+[ \t]*/)) print substr($0, 1, RLENGTH) t; else print t; done = 1; next } { print } END { if (!done) print "# " t }' "$1"
+    # the line note_name reads takes the new title, a heading keeping its mark; a note with no words gets a heading on top
+    T=$2 awk 'BEGIN { t = ENVIRON["T"] }
+        { line[NR] = $0
+          if (!at) { l = $0; pre = ""; if (match(l, /^ ? ? ?#+([ \t]|$)/)) { pre = substr(l, 1, RLENGTH); l = substr(l, RLENGTH + 1); sub(/[ \t]+#+[ \t]*$/, "", l) }
+            if (l ~ /[^ \t]/) { at = NR; keep = pre; if (keep != "" && keep !~ /[ \t]$/) keep = keep " " } } }
+        END { if (!at) print "# " t
+              for (i = 1; i <= NR; i++) print (i == at ? keep t : line[i]) }' "$1"
 }

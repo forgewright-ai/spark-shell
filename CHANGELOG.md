@@ -11,6 +11,8 @@
   after Esc; the folder you came from is lit.
 - Files' key row says F9 for actions, as every other page does; Tab
   still opens them.
+- Notes no longer read #words as tags: a note is plain Markdown, titled
+  by its first heading or first line, so "#word" shows once, as written.
 
 ## v0.221
 
