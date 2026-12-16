@@ -12307,6 +12307,12 @@ if [ "$(uname -s)" != Darwin ]; then
         rc=0; out=$(SPARK_SHELL_NO_THUMB=1 SPARK_SHELL_NO_SVG=1 sh "$SH" theme picture ~/pictures/photo.jpg 2>&1) || rc=$?
         [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: a picture is read through rsvg-convert (the librsvg package), which is not installed; a PNG is read without it' ] && ok "theme picture PATH with no reader: one line names the package" || bad "no reader" "rc=$rc $out"
     fi
+    # where no thumbnailer is, a picture's small copy keeps its own shape: SIZE on its long side. A square box put a theme's wide
+    # photo in empty bands on the owner's tablet (v0.221, Cinematic Worlds)
+    if command -v rsvg-convert >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+        _pbs=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$2; for f in landscape-1 portrait; do SPARK_SHELL_NO_THUMB=1 pic_png "$1/gallery/core/atlas-awakening/atlas-awakening-$f.jpg" "$2/$f.png" 960 && png_size "$2/$f.png"; done' sh "$REPO" "$(tmpd)" 2>&1 | paste -sd '|' -)
+        [ "$_pbs" = '960 540|540 960' ] && ok "a picture drawn small without the thumbnailer: 3840x2160 gives 960x540, a tall one 540x960, no square" || bad "picture shape" "$_pbs"
+    fi
     sh "$SH" theme nord >/dev/null 2>&1; sh "$SH" theme wallpaper skyline >/dev/null 2>&1   # the look the tests below expect: nord, skyline drawn in it
     [ "$(sh "$SH" theme wallpaper | sed -n 1p | cut -d' ' -f1-2)" = 'wallpaper skyline' ] && ok "theme wallpaper (bare): the drawing's name" || bad "wallpaper bare drawing" "$(sh "$SH" theme wallpaper)"
     # the idle screen: its lines in the render, the verb's refusals away from a desktop, and its window through the stub

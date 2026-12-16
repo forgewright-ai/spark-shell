@@ -161,10 +161,15 @@ png_size() {   # png_size FILE -> "W H" from the PNG header, else nothing
     od -An -tu1 -j16 -N8 2>/dev/null < "$1" | awk 'NF == 8 { print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4, $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }'
 }
 pic_small() { pic_png "$1" "$2" 256; }   # pic_small PICTURE OUT -> a PNG 256 wide at most
-pic_png() {   # pic_png PICTURE OUT SIZE -> a PNG within SIZE square; else false (SPARK_SHELL_NO_THUMB, SPARK_SHELL_NO_SVG)
+pic_png() {   # pic_png PICTURE OUT SIZE -> a PNG SIZE on its long side, the picture's own shape; else false (SPARK_SHELL_NO_THUMB, SPARK_SHELL_NO_SVG)
     if [ -z "${SPARK_SHELL_NO_THUMB:-}" ] && command -v gdk-pixbuf-thumbnailer >/dev/null 2>&1 && files_tool gdk-pixbuf-thumbnailer -s "$3" "$1" "$2.new" 2>/dev/null; then mv "$2.new" "$2"; return 0; fi
     rm -f "$2.new"
-    pic_drawn "$1" "${3}x$3" meet "$2"
+    pic_drawn "$1" "$(pic_box "$1" "$3")" meet "$2"
+}
+pic_box() {   # pic_box PICTURE SIZE -> WxH: SIZE on the picture's long side, the other from its own pixels, as the thumbnailer's -s
+    # draws it; a SIZE square when its size cannot be read. A square box put a wide photo in empty bands (the owner's tablet, v0.221)
+    _pbz=$(python3 -I "$REPO/lib/look.py" picture "$1" 2>/dev/null) || _pbz=''
+    printf '%s\n' "$_pbz" | awk -v s="$2" '{ w = $2; h = $3 } END { if (w > 0 && h > 0) { if (w >= h) { o = int(s * h / w + 0.5); printf "%dx%d\n", s, (o < 1 ? 1 : o) } else { o = int(s * w / h + 0.5); printf "%dx%d\n", (o < 1 ? 1 : o), s } } else printf "%dx%d\n", s, s }'
 }
 pic_fill() { pic_drawn "$1" "$2" slice "$3"; }   # pic_fill PICTURE WxH OUT -> a PNG of WxH the picture fills, its middle kept, as swaybg's fill shows it; else false
 pic_drawn() {   # pic_drawn PICTURE WxH meet|slice OUT -> a PNG of WxH by rsvg-convert, the picture inside it (meet) or filling it (slice); else false (SPARK_SHELL_NO_SVG)
@@ -273,6 +278,8 @@ wall_thumbs() {   # draws the wallpaper list's pictures missing or stale, 960 wi
     mkdir_state "$THUMB_DIR" || return 0
     # the 480 ones of v0.171 and before went by another name (NAME-PALETTE.png): never shown again, and removed here; one of these 30 days old goes too, as a screen's picture does, and is drawn again when the list opens
     find "$THUMB_DIR" -maxdepth 1 -type f -name '*.png' \( ! -name '*-960.png' -o -mtime +30 \) -exec rm -f {} + 2>/dev/null || :
+    # a 960 square was a wide picture drawn in a square box where no thumbnailer was (before 2026-12-15): drawn again in its shape
+    for _tsq in "$THUMB_DIR"/*-960.png; do [ -f "$_tsq" ] && [ "$(png_size "$_tsq")" = "960 960" ] && rm -f "$_tsq"; done; :
     art_stills | while IFS= read -r _asf; do   # the theme's own pictures
         _t=$THUMB_DIR/$THEME-$(art_label "$_asf")-960.png   # the row's own words name it (provide_wall_rows)
         [ -f "$_t" ] || { pic_png "$_asf" "$_t" 960 && wall_thumb_made; } || :

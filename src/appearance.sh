@@ -416,7 +416,8 @@ appearance_preview() (
            else return 1; fi ;;
     esac
     _cache=$THUMB_DIR/themes
-    _stamp=$({ printf '%s\n' "$_wall" "$_source"; cat "$_pal"; } | cksum | cut -d' ' -f1)
+    # "shape": a picture's preview keeps its own shape (2026-12-15); the square ones made before are made again
+    _stamp=$({ printf '%s\n' shape "$_wall" "$_source"; cat "$_pal"; } | cksum | cut -d' ' -f1)
     _out=$_cache/$_key-$_stamp-$_width.png
     if [ -s "$_out" ] && { [ -z "$_source" ] || { [ -f "$_source" ] && [ -z "$(find "$_source" -newer "$_out" 2>/dev/null)" ]; }; }; then _picture=$_out
     else

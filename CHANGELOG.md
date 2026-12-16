@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- A theme's picture preview fills its frame on a machine without
+  gdk-pixbuf-thumbnailer; it was drawn in a square with empty bands.
+
 ## v0.221.1
 
 - Three warnings show over a full-screen window: the battery's
