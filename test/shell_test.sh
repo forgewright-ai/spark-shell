@@ -10290,7 +10290,7 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-# thirteen of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
+# fourteen of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
 # notify-update (an update with the session running)
 [ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 17 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"

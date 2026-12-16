@@ -1,17 +1,20 @@
 # Changelog
 
-## v0.222
+## vnext
 
-- Notes is files at the notes folder: the same rows, keys, actions,
-  receipts and undo as files, with folders at any depth and the full
-  file name; F7 makes a new note named by the date and time, and
-  categories, tags and colors are gone.
 - Files: after Enter on "..", Up and Down move the light at once, as
   after Esc; the folder you came from is lit.
 - Files' key row says F9 for actions, as every other page does; Tab
   still opens them.
 - An app opened with Enter from home takes the screen: home stepped
   aside only when the focus left it before the app said it was open.
+
+## v0.222
+
+- Notes is files at the notes folder: the same rows, keys, actions,
+  receipts and undo as files, with folders at any depth and the full
+  file name; F7 makes a new note named by the date and time, and
+  categories, tags and colors are gone.
 
 ## v0.221.7
 
