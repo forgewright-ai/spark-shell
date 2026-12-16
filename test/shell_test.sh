@@ -13909,6 +13909,27 @@ _w4=none; [ ! -e "$th/coast/.wallpaper" ] || _w4=left
 mcp theme "$(call 1 theme_delete '{"name":"coast"}')"; sed -i.bak 's/^WALLPAPER=.*/WALLPAPER=ripples/' "$cfg"; rm -f "$cfg.bak"; _w5=$(_wq); mcp theme "$(call 1 theme_restore '{"name":"coast"}')"; _w3=$(_wq)
 [ "$_w0" = "$th/coast/coast-landscape-1.png" ] && [ "$_w1" != "$_w0" ] && [ "$_w2" = "$_w0" ] && [ "$_w5" != "$_w1" ] && [ "$_w3" = "$_w5" ] && [ "$_w4" = none ] && whole "$th/coast" \
     && ok "theme delete's undo: the wallpaper that was its picture comes back with it; one chosen since stays" || bad "delete's wallpaper" "$_w0 | $_w1 | $_w2 | $_w5 | $_w3 | $_w4"
+# what a restore reads beside a theme is the undo's own: notes the folder held before go at the delete, one written since
+# names only the theme's own plain file and a family's file, and a theme that arrives with a dotfile is refused
+_wo=$H/outside.png; a_picture "$_wo"; _vj=$H/victim.json; printf '{"variants":{}}' > "$_vj"; _wn=''
+reset; T hill >/dev/null; _w0=$(_wq); printf '%s\n%s\n' "$th/day/../../../../outside.png" "$_w0" > "$th/day/.wallpaper"; printf '%s\tx\t{}\n' "$_vj" > "$th/day/.families"
+mcp theme "$(call 1 theme_delete '{"name":"day"}')"; [ ! -e "$th/.deleted/day/.wallpaper" ] && ! grep -qF "$_vj" "$th/.deleted/day/.families" 2>/dev/null || _wn="$_wn [kept at the delete]"
+_wf=''; for _wg in "$th"/.deleted/day/*.png; do _wf=${_wg##*/}; done; [ -f "$th/.deleted/day/$_wf" ] || _wn="$_wn [day has no picture]"
+for _wp in "$th/day/../day/$_wf" "$_wo" "$th/day/none.png" "$th/day/"; do
+    [ -d "$th/.deleted/day" ] || mcp theme "$(call 1 theme_delete '{"name":"day"}')"
+    printf '%s\n%s\n' "$_wp" "$(_wq)" > "$th/.deleted/day/.wallpaper"; printf '%s\tx\t{}\n' "$_vj" > "$th/.deleted/day/.families"
+    mcp theme "$(call 1 theme_restore '{"name":"day"}')"; [ "$(_wq)" = "$_w0" ] && whole "$th/day" || _wn="$_wn [$_wp: $(_wq)]"
+done
+[ "$(cat "$_vj")" = '{"variants":{}}' ] || _wn="$_wn [a file that is no family's: $(cat "$_vj")]"
+for _wd in .wallpaper .families ..x; do
+    rm -rf "$H/dot"; cp -R "$th/day" "$H/dot"; : > "$H/dot/$_wd"
+    _o=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; gallery_theme_ok "$2" day; rm -rf "$TMP"' sh "$REPO" "$H/dot" 2>/dev/null) || :
+    case $_o in *"none of its own: $_wd") ;; *) _wn="$_wn [$_wd in a theme: $_o]" ;; esac
+    rm -rf "$H/arrives"; mkdir -p "$H/arrives/dusk"; cp "$th/day/look.env" "$th/day/palette.env" "$H/arrives/dusk/"; : > "$H/arrives/dusk/$_wd"; ( cd "$H/arrives" && tar cf "$H/dusk.spark-theme" dusk )
+    _o=$(T install "$H/dusk.spark-theme") && _wn="$_wn [$_wd installed]"; [ ! -e "$th/dusk" ] || _wn="$_wn [$_wd in place]"
+done
+rm -rf "$H/dot" "$H/arrives" "$H/dusk.spark-theme" "$_wo" "$_vj"
+[ -z "$_wn" ] && ok "theme restore checks its wallpaper path and its families; themes refuse dotfiles" || bad "theme notes" "$_wn"
 reset; T sea >/dev/null; rm -rf "$th/day"; _o=$(T clock off) || :; _o2=$(T pair none) || :
 [ "$_o" = 'the clock over the art off' ] && [ "$_o2" = 'no other variant' ] && ok "a family whose other variant was removed by hand is read without it, and changed" || bad "variant gone" "$_o | $_o2"
 reset; mkdir -p "$st/looks/trip"; cp "$st/looks/wave/palette.env" "$st/looks/trip/palette.env"; a_picture "$st/looks/trip/trip.png"; printf 'FORMAT=2\nPALETTE=picture\nWALLPAPER=picture\nPICTURE=trip.png\n' > "$st/looks/trip/look.env"

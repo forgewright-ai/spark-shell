@@ -112,7 +112,8 @@ gallery_theme_ok() {   # gallery_theme_ok DIR [NAME] -> 0 when a theme from the 
         END { if (!b && n != split(keys, a, " ")) print "count" }' "$1/palette.env")
     [ -z "$_gb" ] || { echo "its palette.env is not the twenty colors, each #rrggbb once"; return 1; }
     _gp=$(look_get "$1" PICTURE); _gn=${2:-}
-    for _gf in "$1"/*; do
+    for _gf in "$1"/* "$1"/.[!.]* "$1"/..?*; do   # the names a plain * passes over too
+        [ -e "$_gf" ] || [ -L "$_gf" ] || continue
         _gb=${_gf##*/}
         case $_gb in look.env|palette.env|"$_gp") continue ;; esac
         [ -n "$_gn" ] || { echo "$(tl 'it holds a file that is none of its own: %s' "$_gb")"; return 1; }
