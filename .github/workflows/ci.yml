@@ -611,8 +611,12 @@ jobs:
       - name: the family's packages, every list but the login screen's (quiet; a refusal is shown by a second try)
         timeout-minutes: 20   # one to two minutes as a rule; a mirror slower than this fails here, by name
         run: |
+          # a stall used to end at the limit with not a line (#290): ten minutes in, every process and its command line,
+          # read from /proc as the containers have no ps, says whether apt waits on a mirror or a package's script runs
+          ( trap 'kill "$s" 2>/dev/null; exit 0' TERM; sleep 600 & s=$!; wait "$s"; echo '== the packages, ten minutes in: what runs'; for q in /proc/[0-9]*; do printf '%s ' "${q#/proc/}"; tr '\000' ' ' < "$q/cmdline" 2>/dev/null | cut -c1-200; echo; done ) & watcher=$!
           pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p' "distro/$DISTRO.env" | tr '\n' ' ')
-          sh -c "$INSTALL $pkgs >/dev/null" || sh -c "$INSTALL $pkgs"
+          rc=0; sh -c "$INSTALL $pkgs >/dev/null" || sh -c "$INSTALL $pkgs" || rc=$?
+          kill "$watcher" 2>/dev/null || :; exit "$rc"   # the watcher goes with the install: a step waits on what holds its output
       - name: the install timed, the packages alone, in this container
         run: |
           echo "install on $FAMILY: $(( $(date +%s) - $(cat /tmp/install.t0) )) s for the packages" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -930,6 +934,7 @@ jobs:
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
         with:
           manifest-path: component/dialog/Cargo.toml
+          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
   wallpaper:
     # the wallpaper loop (component/wallpaper/, #187): the format, clippy, its tests,
     # the release build twice and its sha256 against component/wallpaper/wallpaper.env, all
@@ -984,6 +989,7 @@ jobs:
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
         with:
           manifest-path: component/wallpaper/Cargo.toml
+          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
   winpad:
     # the pad (component/winpad/, v0.133): the format, clippy, its tests, the release
     # build twice and its sha256 against component/winpad/winpad.env, all in the pinned
@@ -1038,6 +1044,7 @@ jobs:
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
         with:
           manifest-path: component/winpad/Cargo.toml
+          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
   guard:
     # the memory guard (component/guard/, v0.200): the format, clippy, its tests,
     # the release build twice and its sha256 against component/guard/guard.env, all
@@ -1092,6 +1099,7 @@ jobs:
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
         with:
           manifest-path: component/guard/Cargo.toml
+          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
   ear:
     # the ear (component/ear/, v0.144): the format, clippy, its tests, the release
     # build twice and its sha256 against component/ear/ear.env, all in the pinned
@@ -1146,6 +1154,7 @@ jobs:
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
         with:
           manifest-path: component/ear/Cargo.toml
+          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
   bar:
     # the bar (component/bar/, v0.147): the format, clippy, its tests, the release
     # build twice and its sha256 against component/bar/bar.env, all in the pinned
@@ -1200,6 +1209,7 @@ jobs:
         uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
         with:
           manifest-path: component/bar/Cargo.toml
+          log-level: info   # a stall names what it fetches: the advisory database or the index (#306)
   pins:
     # the builds' word before the long jobs start. A build that failed stops
     # the run here, and no row runs for a tree that cannot be built. One that
