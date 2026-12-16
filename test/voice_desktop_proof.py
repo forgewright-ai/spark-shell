@@ -189,7 +189,7 @@ def main():
         done = subprocess.run(["sh", str(REPO / "spark-shell"), *args], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
         return (done.stdout + done.stderr).strip()
 
-    spark("on", "--yes")
+    spark("on", "terminal", "--yes")
     render = (root / ".config/sway/config").read_text()
     titles = [line for line in render.splitlines() if "title_format" in line]
     ok(len(titles) == 2 and all(0 <= line.find("&#x25A1;") < line.find("&#x25CB;") for line in titles),

@@ -249,7 +249,7 @@ fi
         return path.read_text().splitlines() if path.exists() else []
 
     def test_stale_database_is_refreshed_with_full_upgrade(self):
-        result = self.run_shell("on", "--yes")
+        result = self.run_shell("on", "terminal", "--yes")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(len(self.transactions()), 1)
         args = self.transactions()[0].split()
@@ -304,7 +304,7 @@ fi
 
     def test_installed_dependencies_do_not_trigger_upgrade(self):
         (self.root / "installed").touch()
-        result = self.run_shell("on", "--yes")
+        result = self.run_shell("on", "terminal", "--yes")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse(self.transactions())
 
@@ -334,7 +334,7 @@ fi
 
     def test_no_terminal_never_reaches_pacmans_question(self):
         for stands_in in ("", "1"):   # the variable that stands in for a terminal elsewhere never opens pacman's upgrade
-            result = self.run_shell("on", "--yes", terminal=False, SPARK_SHELL_TEST_TTY=stands_in)
+            result = self.run_shell("on", "terminal", "--yes", terminal=False, SPARK_SHELL_TEST_TTY=stands_in)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertFalse(self.transactions(), "pacman asks, and nobody is here")
         self.assertIn("pacman asks before it upgrades", result.stdout)
@@ -533,7 +533,7 @@ printf '%s\\n' "$*" >> "$HOME/services"
                 self.family(name)
                 self.stub("id", 'case "$1" in -u) echo 1000 ;; *) echo fixture ;; esac')
                 self.stub("sudo", "exit 1")   # it wants a password, and nobody is here to type one
-                result = self.run_shell("on", "--yes", terminal=False)
+                result = self.run_shell("on", "terminal", "--yes", terminal=False)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("at a terminal (sudo once); the links and renders need no root, so they go on", result.stdout)
                 self.assertFalse(self.transactions())
