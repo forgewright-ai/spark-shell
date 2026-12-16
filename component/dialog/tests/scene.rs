@@ -523,18 +523,18 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     assert_eq!((x + 7.0 * M.sw, size), (576.0, Size::Small));
     assert!(fills(&s, LIT).contains(&(24.0, 96.0, 552.0, 1.0)), "the rule under it");
     // v0.169: a category is 44 pixels, as a finger hits, its name small and bold in the accent with air over it, and no count stands
-    // beside it (the total is on the line that says where you are); an app is 52: its name over what it is
+    // beside it (the total is on the line that says where you are); an app is 56: its name over what it is
     assert_eq!(word(&s, "system"), (48.0, 97.0 + 32.0 - M.sup, Size::Small, true));
     assert!(
         !s.steps.iter().any(|st| matches!(st, Step::Text { text, .. } if text == "4")),
         "no count per group"
     );
-    assert_eq!(word(&s, "btop++"), (96.0, 97.0 + 44.0 + 21.0 - M.up, Size::Main, false));
-    assert_eq!(word(&s, "system monitor"), (96.0, 97.0 + 44.0 + 42.0 - M.sup, Size::Small, false));
-    assert_eq!(word(&s, "foot").1, 97.0 + 44.0 + 52.0 + 21.0 - M.up);
+    assert_eq!(word(&s, "btop++"), (96.0, 97.0 + 44.0 + 23.0 - M.up, Size::Main, false));
+    assert_eq!(word(&s, "system monitor"), (96.0, 97.0 + 44.0 + 44.0 - M.sup, Size::Small, false));
+    assert_eq!(word(&s, "foot").1, 97.0 + 44.0 + 56.0 + 23.0 - M.up);
     assert_eq!(
         word(&s, "web"),
-        (48.0, 97.0 + 44.0 + 4.0 * 52.0 + 12.0 + 32.0 - M.sup, Size::Small, true),
+        (48.0, 97.0 + 44.0 + 4.0 * 56.0 + 12.0 + 32.0 - M.sup, Size::Small, true),
         "air over a group's name"
     );
     // a description has the row's width: never cut by a column
@@ -651,7 +651,7 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
 fn the_app_spacing_setting_sets_an_apps_row() {
     use spark_dialog::preferences::Spacing;
     let mut a = apps();
-    for (spacing, h) in [(Spacing::None, 44.0), (Spacing::Groups, 46.0), (Spacing::Rows, 52.0)] {
+    for (spacing, h) in [(Spacing::None, 44.0), (Spacing::Groups, 50.0), (Spacing::Rows, 56.0)] {
         a.apps.spacing = spacing;
         let s = scene(&mut a, 600.0, 800.0);
         assert_eq!(word(&s, "foot").1 - word(&s, "btop++").1, h, "{spacing:?}");
@@ -1272,7 +1272,7 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
         .unwrap();
     let s = scene(&mut a, 1920.0, 1080.0);
     // the lit row's bar ends where the list's column does; no line stands between the list and the page
-    assert!(fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 52.0, 696.0, 52.0)), "{:?}", fills(&s, LIT));
+    assert!(fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 56.0, 696.0, 56.0)), "{:?}", fills(&s, LIT));
     assert!(
         !fills(&s, LIT).iter().any(|f| f.2 == 1.0 && f.3 > 100.0),
         "no line between them: {:?}",
@@ -1327,7 +1327,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     // P1: the list a column of names with foot lit, its bar from the window's edge to the line between; the details
     // at the right
     assert!(
-        fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 52.0, 280.0, 52.0)),
+        fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 56.0, 280.0, 56.0)),
         "foot lit in the list: {:?}",
         fills(&s, LIT)
     );

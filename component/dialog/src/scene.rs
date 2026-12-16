@@ -445,13 +445,15 @@ pub fn size(app: &App, m: &Metrics, w: f64, h: f64) -> (u16, u16) {
     (g.grid_cols(m), rows.max(1) + crate::ui::head(app).content + crate::ui::BOTTOM)
 }
 
-/// An app's row: its height by the app spacing setting, the sheets' with rows.
+/// An app's row: its height by the app spacing setting. The tightest is never under what a finger hits, and the other
+/// two stand 6 and 12 over it at any text size, so the setting always shows.
 fn app_row(m: &Metrics, s: Spacing) -> f64 {
-    m.tall(match s {
-        Spacing::None => 40.0,
-        Spacing::Groups => 46.0,
-        Spacing::Rows => 52.0,
-    })
+    m.tall(40.0)
+        + m.px(match s {
+            Spacing::None => 0.0,
+            Spacing::Groups => 6.0,
+            Spacing::Rows => 12.0,
+        })
 }
 
 /// Where the frame's parts stand.
@@ -4747,8 +4749,11 @@ mod tests {
         assert_eq!(Metrics::SHEET.px(44.0), 44.0);
         let big = Metrics { ch: 30.0, ..Metrics::SHEET };
         assert_eq!(big.px(44.0), 66.0);
-        assert_eq!(app_row(&Metrics::SHEET, Spacing::Rows), 52.0);
-        assert_eq!(app_row(&Metrics::SHEET, Spacing::None), ROW, "the tightest is a finger's");
+        // the app spacing's three steps stand apart at any size, the tightest a finger's at least
+        for (ch, want) in [(17.0, [44.0, 49.0, 54.0]), (20.0, [44.0, 50.0, 56.0]), (30.0, [60.0, 69.0, 78.0])] {
+            let m = Metrics { ch, ..Metrics::SHEET };
+            assert_eq!([Spacing::None, Spacing::Groups, Spacing::Rows].map(|s| app_row(&m, s)), want);
+        }
     }
 
     /// v0.176.3: a list brought to its lit row starts on a row's top, never the lower half of one under the rule.
