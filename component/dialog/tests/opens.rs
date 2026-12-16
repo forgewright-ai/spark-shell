@@ -182,6 +182,9 @@ fn the_actions_beside_a_page_name_the_view_once() {
     let mut a = at(vec![row("report", with)]);
     light(&mut a, "report");
     let s = frame(&mut a, 1920.0, 1080.0);
-    let views = common::words(&s).into_iter().filter(|w| w.1 > 1500.0 && w.0.to_lowercase().contains("view")).count();
+    let views = common::words(&s)
+        .into_iter()
+        .filter(|w| w.1 > 1500.0 && w.0.to_lowercase().contains("view"))
+        .count();
     assert_eq!(views, 1, "{:?}", common::words(&s));
 }
