@@ -1607,7 +1607,7 @@ impl App {
         }
         let name = (call.name == Verb::Purge.tool()).then(|| call.arguments.get("path").and_then(Value::as_str).map(name_of))??;
         Some((
-            spark_theme::lang::tr("delete %s for good?").replace("%s", &name),
+            spark_theme::lang::tr("Delete %s for good?").replace("%s", &name),
             spark_theme::lang::tr("this can't be undone").to_string(),
         ))
     }

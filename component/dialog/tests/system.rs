@@ -406,10 +406,11 @@ fn f9_on_a_program_is_put_in_front_and_end_and_end_asks_first() {
     app.sel = 1;
     app.enter();
     assert!(matches!(app.mode, Mode::Confirm(_)), "end asks first: {:?}", app.mode);
-    assert_eq!(app.question_verb(), "end firefox");
+    assert_eq!(app.question_verb(), "end");
+    assert!(snapshot(&app, 60, 40).contains("End firefox?"));
     golden(&mut app, "system-end", 60, 40);
     let screen = snapshot(&app, 60, 40);
-    assert!(screen.contains("(unsaved work is lost)"), "{screen}");
+    assert!(screen.contains("unsaved work is lost"), "{screen}");
     app.escape();
     assert!(matches!(app.mode, Mode::Normal), "Esc keeps working: {:?}", app.mode);
 }
@@ -518,7 +519,7 @@ fn keep_working_comes_back_to_the_program_the_words_found_and_enter_views_that_o
     app.sel = 0;
     app.enter();
     assert!(matches!(app.mode, Mode::Confirm(_)), "{:?}", app.mode);
-    assert_eq!(app.question_verb(), "end pipewire");
+    assert!(snapshot(&app, 60, 40).contains("End pipewire?"), "the question names the program");
     app.escape();
     // keep working: back on the list, the words as they were, the bar on the program it was asked for
     assert_eq!(app.view, View::Folder(0, "spark-shell://system/rows/running".into()));

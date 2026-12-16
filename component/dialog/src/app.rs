@@ -4040,55 +4040,54 @@ impl App {
         }
     }
 
-    /// Words that open nothing, wrapped to the content's width.
-    /// The question's page for a risky step: its line as the heading, what it does in parentheses under it, a row
-    /// of air, then the verb's row and keep working.
+    /// The question's page for a risky step: what will happen as the heading, what it costs under it, a row of air, then
+    /// the verb's row and keep working.
     fn question_items(&self, step: &Step) -> Vec<Item> {
-        // a batch purge's one question: the count, its names and that it cannot be undone (#a4-trash-select)
-        if let Some((heading, note)) = self.files_purge_question(&step.call) {
-            let mut list = vec![Item::Heading(heading)];
-            for l in crate::ui::wrap(&note, self.col_w().saturating_sub(8).max(10) as usize) {
-                list.push(Item::Text(format!("  {}", l), true));
-            }
-            list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
-            return list;
+        let q = self.question(step);
+        let mut list = vec![Item::Heading(q.heading)];
+        for l in q.note.iter().flat_map(|n| crate::ui::wrap(n, self.col_w().saturating_sub(8).max(10) as usize)) {
+            list.push(Item::Text(format!("  {}", l), true));
         }
-        let mut list = vec![Item::Heading(self.question_line(step))];
-        if let Some(note) = self.question_note(step) {
-            for l in crate::ui::wrap(&format!("({})", note), self.col_w().saturating_sub(8).max(10) as usize) {
-                list.push(Item::Text(format!("  {}", l), true));
-            }
-        }
-        list.push(Item::Blank);
-        list.push(Item::Question(true));
-        list.push(Item::Question(false));
+        list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
         list
     }
 
-    /// What the step does, in one line: the last sentence of its tool's description, lowercase, its period dropped.
-    fn question_note(&self, step: &Step) -> Option<String> {
-        let d = self.tool_of(step)?.description.trim().trim_end_matches('.').to_string();
-        let last = d.rsplit(". ").next().unwrap_or(&d).trim().to_lowercase();
-        (!last.is_empty()).then(|| spark_theme::lang::tr(&last))
-    }
-
-    /// The question's words: the row's own text where the step is a row's (`shutdown`), else the step's line
-    /// (`close the window firefox`, as spark planned it), lowercase.
-    fn question_line(&self, step: &Step) -> String {
-        if self.files_purge_question(&step.call).is_some() {
-            return spark_theme::lang::tr("delete for good").to_string();
+    /// The question a step asks: a purge's, by its names; a step's plain words; else its own line and the last sentence of
+    /// its tool's description, so a step with no words here still says what it is.
+    fn question(&self, step: &Step) -> crate::question::Question {
+        use crate::question::Question;
+        // a batch purge's one question: the count, its names and that it cannot be undone (#a4-trash-select)
+        if let Some((heading, note)) = self.files_purge_question(&step.call) {
+            let verb = spark_theme::lang::tr("delete for good");
+            return Question { heading, verb, note: Some(note) };
         }
-        self.providers
-            .get(step.prov)
-            .and_then(|p| p.rows.rows.iter().find(|r| r.tool.as_ref() == Some(&step.call)))
-            .map(|r| r.text.to_lowercase())
-            .unwrap_or_else(|| step.line.to_lowercase())
+        let mine = |p: usize| p == step.prov;
+        let rows: Vec<&model::Row> = self
+            .steps_row
+            .iter()
+            .filter(|_| self.view == View::Steps(step.prov))
+            .chain(self.folder.iter().filter(|(p, _, _)| mine(*p)).flat_map(|(_, _, rows)| rows.rows.iter()))
+            .chain(self.providers.get(step.prov).into_iter().flat_map(|p| p.rows.rows.iter()))
+            .collect();
+        if let Some(q) = crate::question::of(&step.call, &rows) {
+            return q;
+        }
+        let line = rows
+            .iter()
+            .find(|r| r.tool.as_ref() == Some(&step.call))
+            .map_or_else(|| step.line.to_lowercase(), |r| r.text.to_lowercase());
+        let note = self.tool_of(step).and_then(|t| {
+            let d = t.description.trim().trim_end_matches('.');
+            let last = d.rsplit(". ").next().unwrap_or(d).trim().to_lowercase();
+            (!last.is_empty()).then(|| spark_theme::lang::tr(&last))
+        });
+        Question { heading: line.clone(), verb: line, note }
     }
 
     /// The verb's row of the question.
     pub fn question_verb(&self) -> String {
         match &self.mode {
-            Mode::Confirm(s) => self.question_line(s),
+            Mode::Confirm(s) => self.question(s).verb,
             _ => String::new(),
         }
     }
@@ -8979,7 +8978,7 @@ impl App {
     pub fn subtitle(&self) -> String {
         // the question's page says its verb in the header: `power . shutdown`
         if let Mode::Confirm(s) = &self.mode {
-            return self.question_line(s);
+            return self.question(s).verb;
         }
         match &self.view {
             View::Apps => {

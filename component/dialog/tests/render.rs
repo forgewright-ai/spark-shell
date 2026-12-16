@@ -1920,7 +1920,7 @@ fn power_is_five_verbs_and_the_uptime() {
     render(&app, "power");
     app.sel = 1;
     assert_eq!(app.selected_line().as_deref(), Some("suspend \u{b7} the screen locks first"));
-    // shutdown asks: the question's page, its note the description's last sentence
+    // shutdown asks: the question's page, its note what it costs
     app.sel = 4;
     app.enter();
     assert!(matches!(app.mode, Mode::Confirm(_)), "{:?}", app.mode);
@@ -1929,7 +1929,7 @@ fn power_is_five_verbs_and_the_uptime() {
         Item::Text(t, _) => Some(t.trim().to_string()),
         _ => None,
     });
-    assert_eq!(note.as_deref(), Some("(everything open closes and the machine turns off)"));
+    assert_eq!(note.as_deref(), Some("everything open closes"));
     render(&app, "power-question");
     // keep working: the bar back on shutdown, where it was asked from, not on the question's second row (v0.129)
     app.escape();

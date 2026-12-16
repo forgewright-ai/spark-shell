@@ -1248,7 +1248,7 @@ fn in_the_window_up_on_a_question_lights_its_verb_and_enter_alone_keeps_working(
 
 #[test]
 fn a_question_is_a_page_of_choices_and_the_typed_yes_is_gone() {
-    // the dialog design notes (v0.127): a risky step opens a page in the frame, its line as the heading, two menu rows,
+    // the dialog design notes (v0.127): a risky step opens a page in the frame, what will happen as the heading, two menu rows,
     // the verb and keep working. The header says the verb, the key bar reads keep Esc, typing is refused, keep
     // working and Esc keep; only the verb's row is the yes
     let mut app = home();
@@ -1266,7 +1266,7 @@ fn a_question_is_a_page_of_choices_and_the_typed_yes_is_gone() {
     assert!(app.input.is_empty(), "the draft waits aside");
     let (buf, drawn, pal) = draw(&mut app, 60, 40);
     assert!(
-        text(&buf, 0).contains("close the window terminal"),
+        text(&buf, 0).contains("close") && !text(&buf, 0).contains("window close"),
         "the verb in the header: {:?}",
         text(&buf, 0)
     );
@@ -1276,7 +1276,7 @@ fn a_question_is_a_page_of_choices_and_the_typed_yes_is_gone() {
         .collect();
     assert_eq!(
         rows,
-        vec!["close the window terminal", "close the window terminal", "keep working"],
+        vec!["Close terminal?", "this can't be undone", "close", "keep working"],
         "{:?}",
         rows
     );

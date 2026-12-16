@@ -538,6 +538,10 @@ kb_known() {   # kb_known LAYOUT -> 0 when xkb lists it (or has no list)
     [ -r "$_lst" ] || return 0
     awk -v n="${1%%+*}" '/^! layout/ {on = 1; next} /^!/ {on = 0} on && $1 == n {f = 1} END {exit !f}' "$_lst"
 }
+kb_name() {   # kb_name LAYOUT -> its name, as xkb's own list says it (br: Portuguese (Brazil)); nothing where no list holds it
+    _lst=${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}
+    [ ! -r "$_lst" ] || awk -v n="${1%%+*}" '/^! layout/ {on = 1; next} /^!/ {on = 0} on && $1 == n {sub(/^ *[^ ]+ +/, ""); gsub(/[|\t]/, " "); print; exit}' "$_lst"
+}
 layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAYOUT...]
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own keyboard settings')"
     case ${1:-} in

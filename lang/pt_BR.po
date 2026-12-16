@@ -10446,14 +10446,14 @@ msgstr "não pode ser desfeito"
 msgid "and %d more"
 msgstr "e mais %d"
 
-msgid "delete %d for good?"
-msgstr "excluir definitivamente %d?"
+msgid "Delete %d for good?"
+msgstr "Excluir definitivamente %d?"
 
 msgid "nothing recent yet"
 msgstr "nada recente ainda"
 
-msgid "delete %s for good?"
-msgstr "excluir definitivamente %s?"
+msgid "Delete %s for good?"
+msgstr "Excluir definitivamente %s?"
 
 msgid "its settings"
 msgstr "suas configurações"
@@ -11189,3 +11189,291 @@ msgid "notifications restart when the screen is clear: %s notice is showing"
 msgid_plural "notifications restart when the screen is clear: %s notices are showing"
 msgstr[0] "as notificações reiniciam quando a tela ficar livre: %s aviso está na tela"
 msgstr[1] "as notificações reiniciam quando a tela ficar livre: %s avisos estão na tela"
+
+msgid "unsaved work is lost"
+msgstr "o que não foi salvo se perde"
+
+msgid "the connection may drop"
+msgstr "a conexão pode cair"
+
+msgid "you can add it again"
+msgstr "pode ser adicionado de novo"
+
+msgid "Shut the machine down?"
+msgstr "Desligar a máquina?"
+
+msgid "everything open closes"
+msgstr "tudo o que está aberto fecha"
+
+msgid "Restart the machine?"
+msgstr "Reiniciar a máquina?"
+
+msgid "Log out?"
+msgstr "Encerrar a sessão?"
+
+msgid "every window closes"
+msgstr "todas as janelas fecham"
+
+msgid "Empty the trash?"
+msgstr "Esvaziar a lixeira?"
+
+msgid "everything in it is deleted for good"
+msgstr "tudo o que ela contém é excluído definitivamente"
+
+msgid "Set up Wi-Fi on this machine?"
+msgstr "Configurar o Wi-Fi nesta máquina?"
+
+msgid "the network manager is installed and turned on"
+msgstr "o gerenciador de rede é instalado e ligado"
+
+msgid "Turn Bluetooth off?"
+msgstr "Desligar o Bluetooth?"
+
+msgid "Turn Bluetooth on?"
+msgstr "Ligar o Bluetooth?"
+
+msgid "Get the network address automatically?"
+msgstr "Obter o endereço de rede automaticamente?"
+
+msgid "Put the network settings back as they were?"
+msgstr "Restaurar a configuração de rede anterior?"
+
+msgid "Turn the firewall on?"
+msgstr "Ligar o firewall?"
+
+msgid "you keep it or it goes back by itself"
+msgstr "se não confirmar, volta sozinho a como estava"
+
+msgid "Turn the firewall off?"
+msgstr "Desligar o firewall?"
+
+msgid "Take the firewall as it is now?"
+msgstr "Aceitar o firewall como está agora?"
+
+msgid "take it"
+msgstr "aceitar"
+
+msgid "the change that was cut short can't be undone"
+msgstr "a mudança interrompida não pode ser desfeita"
+
+msgid "Keep the firewall as it is now?"
+msgstr "Manter o firewall como está agora?"
+
+msgid "keep it"
+msgstr "manter"
+
+msgid "Put the firewall back as it was?"
+msgstr "Restaurar o firewall anterior?"
+
+msgid "Put the VPN back as it was?"
+msgstr "Restaurar a VPN anterior?"
+
+msgid "Throw the scanned pages away?"
+msgstr "Descartar as páginas digitalizadas?"
+
+msgid "throw away"
+msgstr "descartar"
+
+msgid "Change what the firewall lets through?"
+msgstr "Mudar o que o firewall deixa passar?"
+
+msgid "inbound %s"
+msgstr "entrada: %s"
+
+msgid "outbound %s"
+msgstr "saída: %s"
+
+msgid "inbound"
+msgstr "entrada"
+
+msgid "outbound"
+msgstr "saída"
+
+msgid "all ports"
+msgstr "todas as portas"
+
+msgid "port %s"
+msgstr "porta %s"
+
+msgid "all interfaces"
+msgstr "todas as interfaces"
+
+msgid "Set the firewall rule %s?"
+msgstr "Definir a regra do firewall %s?"
+
+msgid "Use the network's own DNS servers?"
+msgstr "Usar os servidores DNS da rede?"
+
+msgid "Use the DNS servers %s?"
+msgstr "Usar os servidores DNS %s?"
+
+msgid "Set the network address to %s?"
+msgstr "Mudar o endereço de rede para %s?"
+
+msgid "Close %s?"
+msgstr "Fechar %s?"
+
+msgid "End %s?"
+msgstr "Encerrar %s?"
+
+msgid "Force %s to end?"
+msgstr "Forçar o encerramento de %s?"
+
+msgid "Remove the %s keyboard layout?"
+msgstr "Remover o layout de teclado %s?"
+
+msgid "Connect to the network %s?"
+msgstr "Conectar à rede %s?"
+
+msgid "Connect to the hidden network %s?"
+msgstr "Conectar à rede oculta %s?"
+
+msgid "Disconnect from the network %s?"
+msgstr "Desconectar da rede %s?"
+
+msgid "Forget the network %s?"
+msgstr "Esquecer a rede %s?"
+
+msgid "joining it again takes its password"
+msgstr "para conectar de novo será preciso a senha"
+
+msgid "Pair with %s?"
+msgstr "Emparelhar com %s?"
+
+msgid "pair"
+msgstr "emparelhar"
+
+msgid "Connect to %s?"
+msgstr "Conectar a %s?"
+
+msgid "Disconnect from %s?"
+msgstr "Desconectar de %s?"
+
+msgid "Remove the device %s?"
+msgstr "Remover o dispositivo %s?"
+
+msgid "pair it again to connect"
+msgstr "para conectar, emparelhe de novo"
+
+msgid "Add the printer %s?"
+msgstr "Adicionar a impressora %s?"
+
+msgid "Remove the printer %s?"
+msgstr "Remover a impressora %s?"
+
+msgid "its settings are lost"
+msgstr "as configurações dela se perdem"
+
+msgid "Print a test page on %s?"
+msgstr "Imprimir uma página de teste em %s?"
+
+msgid "print"
+msgstr "imprimir"
+
+msgid "Cancel printing %s?"
+msgstr "Cancelar a impressão de %s?"
+
+msgid "cancel printing"
+msgstr "cancelar a impressão"
+
+msgid "Scan a document with %s?"
+msgstr "Digitalizar um documento com %s?"
+
+msgid "scan"
+msgstr "digitalizar"
+
+msgid "Scan one more page with %s?"
+msgstr "Digitalizar mais uma página com %s?"
+
+msgid "Scan a photo with %s?"
+msgstr "Digitalizar uma foto com %s?"
+
+msgid "Open the drive %s?"
+msgstr "Abrir a unidade %s?"
+
+msgid "Close the drive %s?"
+msgstr "Fechar a unidade %s?"
+
+msgid "Eject %s?"
+msgstr "Ejetar %s?"
+
+msgid "Lock the drive %s?"
+msgstr "Bloquear a unidade %s?"
+
+msgid "Stop connecting %s at login?"
+msgstr "Parar de conectar %s ao entrar?"
+
+msgid "Connect %s at every login?"
+msgstr "Conectar %s sempre ao entrar?"
+
+msgid "Forget the network drive %s?"
+msgstr "Esquecer a unidade de rede %s?"
+
+msgid "its password stays in the keyring"
+msgstr "a senha dela fica no chaveiro"
+
+msgid "Put the network drive %s back as it was?"
+msgstr "Restaurar a unidade de rede %s como estava?"
+
+msgid "Set the time zone to %s?"
+msgstr "Mudar o fuso horário para %s?"
+
+msgid "Delete the theme %s?"
+msgstr "Excluir o tema %s?"
+
+msgid "Remove the password %s?"
+msgstr "Remover a senha %s?"
+
+msgid "Stop %s from signing in?"
+msgstr "Impedir que %s entre?"
+
+msgid "disable"
+msgstr "desativar"
+
+msgid "the account's files stay"
+msgstr "os arquivos da conta ficam"
+
+msgid "Remove the account %s and its home folder?"
+msgstr "Remover a conta %s e a pasta pessoal dela?"
+
+msgid "its files are deleted for good"
+msgstr "os arquivos dela são excluídos definitivamente"
+
+msgid "Remove the account %s?"
+msgstr "Remover a conta %s?"
+
+msgid "its home folder stays"
+msgstr "a pasta pessoal dela fica"
+
+msgid "Remove the group %s?"
+msgstr "Remover o grupo %s?"
+
+msgid "its members stay"
+msgstr "os membros dele ficam"
+
+msgid "Take %s out of the group %s?"
+msgstr "Tirar %s do grupo %s?"
+
+msgid "take out"
+msgstr "tirar"
+
+msgid "Remove the firewall rule %s?"
+msgstr "Remover a regra do firewall %s?"
+
+msgid "Remove the VPN %s?"
+msgstr "Remover a VPN %s?"
+
+msgid "Change the server of the VPN %s?"
+msgstr "Mudar o servidor da VPN %s?"
+
+msgid "Change the address of the VPN %s?"
+msgstr "Mudar o endereço da VPN %s?"
+
+msgid "Change the DNS servers of the VPN %s?"
+msgstr "Mudar os servidores DNS da VPN %s?"
+
+msgid "Change the routes of the VPN %s?"
+msgstr "Mudar as rotas da VPN %s?"
+
+msgid "Save the VPN %s?"
+msgstr "Salvar a VPN %s?"
