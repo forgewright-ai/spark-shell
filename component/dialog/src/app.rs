@@ -9552,9 +9552,13 @@ impl App {
             },
             View::Found(kind, _) => format!("found:{}", word(&format!("{:?}", kind).to_lowercase())),
         };
+        // the providers this page shows: a place's own sections, never every provider the dialog started (the force
+        // quit proof: one slow or broken section elsewhere held every place loading)
         let mine = match &self.view {
             View::Section(p) | View::Folder(p, _) => vec![*p],
-            _ => (0..self.providers.len()).collect(),
+            View::Dest(d) => self.dest_sections(*d),
+            View::Found(..) => (0..self.providers.len()).collect(),
+            _ => vec![],
         };
         let folder_here = match &self.view {
             View::Folder(p, uri) => self.folder.as_ref().is_some_and(|(fp, fu, _)| fp == p && fu == uri),
@@ -9565,7 +9569,8 @@ impl App {
             && mine
                 .iter()
                 .filter_map(|p| self.providers.get(*p))
-                .all(|pr| pr.dead.is_some() || (pr.ready && !pr.reading));
+                // done: lost, or no read in flight and one answered (rows, or an error that left it as it was)
+                .all(|pr| pr.dead.is_some() || (!pr.reading && (pr.ready || pr.read_id.is_some())));
         let rows = self.picks().len();
         crate::test_state::State {
             view,

@@ -140,3 +140,32 @@ fn running_typed_on_system_lights_its_row_and_enter_goes_in() {
     assert_eq!(s.depth, 2);
     assert!(!s.ready, "its rows are not read yet");
 }
+
+/// The force quit proof (#279): workspaces stood loading on four distributions while its own two sections were read,
+/// because a section of another place (accounts) never answered with rows. A place waits on its own sections alone.
+#[test]
+fn a_place_waits_on_its_own_sections_and_an_answered_error_is_not_loading() {
+    let ready = |label: &str| {
+        let mut p = Provider::new(label);
+        p.ready = true;
+        p.read_id = Some(1);
+        p
+    };
+    let mut app = App::new(Config::default(), &[]);
+    let mut broken = Provider::new("accounts");
+    broken.read_id = Some(1); // its read answered an error: not ready, not reading
+    let mut unread = Provider::new("scanners");
+    unread.reading = true; // a slow read elsewhere
+    app.providers = vec![ready("window"), ready("layout"), broken, unread];
+    let d = spark_dialog::app::DESTS.iter().position(|d| d.name == "workspaces").unwrap();
+    app.view = View::Dest(d);
+    assert_eq!(app.test_state().view, "dest:workspaces");
+    assert!(app.test_state().ready, "workspaces is ready while accounts and scanners are not");
+    app.providers[1].reading = true;
+    assert!(!app.test_state().ready, "loading while its own layout is read");
+    app.providers[1].reading = false;
+    app.view = View::Section(2);
+    assert!(app.test_state().ready, "a read that answered an error is done, not loading forever");
+    app.providers[2].read_id = None;
+    assert!(!app.test_state().ready, "a section never read yet is loading");
+}
