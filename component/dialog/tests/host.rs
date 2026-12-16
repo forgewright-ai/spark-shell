@@ -5309,7 +5309,10 @@ fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
     app.servers.push(stub(0, "clock", rows_stub("clock", tools, rows, seen.clone()), tx));
     app.start();
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
-    assert_eq!(app.providers[0].rows.rows[0].key, None, "the new timer wears no New key: F7 stays the new reminder's");
+    assert_eq!(
+        app.providers[0].rows.rows[0].key, None,
+        "the new timer wears no New key: F7 stays the new reminder's"
+    );
     app.view = View::Dest(CALENDAR_DEST);
     app.in_list = false;
     typed(&mut app, "timer 10m tea");
@@ -5318,11 +5321,7 @@ fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
     assert!(pump(&mut app, &rx, |a| a.running.is_none() && !seen.lock().unwrap().is_empty()));
     assert_eq!(seen.lock().unwrap()[0], json!({"name": "timer_start", "arguments": {"length": "10m tea"}}));
     assert!(app.input.is_empty(), "the words went with the timer");
-    let at = app
-        .picks()
-        .iter()
-        .position(|it| matches!(it, Item::Row(_, 1)))
-        .expect("the timer's row");
+    let at = app.picks().iter().position(|it| matches!(it, Item::Row(_, 1))).expect("the timer's row");
     at_row(&mut app, View::Dest(CALENDAR_DEST), at);
     app.hint_key(HintKey::Trash);
     assert!(pump(&mut app, &rx, |a| a.running.is_none() && seen.lock().unwrap().len() == 2));

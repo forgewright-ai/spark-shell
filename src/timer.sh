@@ -137,10 +137,13 @@ timer_next() {   # -> SECONDS<tab>WORDS of the running timer to end next, for th
     done
 }
 timer_tick() {   # each second of the bar's loop: each end come rung; 0 when the line is drawn again now, an end rung or the last
-    # minute of one under way, whose seconds it shows
+    # minute of one under way, whose seconds it shows. An end two seconds off is waited for here: a line drawn between two
+    # looks would make it ring late
     timer_any || return 1
+    _ttn=$(timer_next); _ttl=${_ttn%%"$TAB"*}
+    [ -z "$_ttn" ] || [ "$_ttl" -gt 2 ] || sleep "$_ttl"
     [ -z "$(timer_ring)" ] || return 0
-    _ttn=$(timer_next); [ -n "$_ttn" ] && [ "${_ttn%%"$TAB"*}" -le 61 ]
+    [ -n "$_ttn" ] && [ "$_ttl" -le 61 ]
 }
 timer_can_ring() {   # 0 when something here looks for an end: our bar each second, or tmux's line (macOS: up to 15 seconds late)
     sparkbar_draws 2>/dev/null || bar_loop_pid >/dev/null 2>&1 || [ -n "${TMUX:-}" ]
