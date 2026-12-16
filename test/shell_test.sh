@@ -8178,8 +8178,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 294 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 294 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 297 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 297 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"
@@ -8425,10 +8425,10 @@ ans 0 | jq -e '.result.contents[0].uri == "spark-shell://notes/rows" and .error 
 rm -f "$H/notes/behind-196.md"
 printf '# Shopping list\n- oat milk\n' > "$H/notes/shop-169.md"; printf 'plain first line\nthe vet on friday\n' > "$H/notes/vet-169.md"
 mcp notes "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://notes/page/$(b64u 'notes:open shop-169.md')\"}")" "$(rq 3 resources/read "{\"uri\":\"spark-shell://notes/rows/find/$(b64u 'vet friday')\"}")"
-ans 1 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.id == "notes:open shop-169.md")][0] | ([.more[].name] == ["notes_append", "notes_rename", "notes_trash"]) and (.page | startswith("spark-shell://notes/page/"))) and ([.rows[] | select(.text | startswith("append to"))] == [])' >/dev/null \
+ans 1 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.id == "notes:open shop-169.md")][0] | ([.more[].name] == ["notes_rename", "notes_trash", "notes_move"]) and (.page | startswith("spark-shell://notes/page/"))) and ([.rows[] | select(.text | startswith("append to"))] == [])' >/dev/null \
     && ans 2 | jq -r '.result.contents[0].text' | jq -e '.lines == ["Shopping list", "- oat milk"]' >/dev/null \
     && ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[].id] == ["notes:open vet-169.md"]' >/dev/null \
-    && ok "provide notes: append, rename and trash behind a note's row, no row of its own for append; Space shows the note; the notes that say every word, for a search from Home (#169)" || bad "notes steps" "$(head -c 900 "$H/mcp.out")"
+    && ok "provide notes: rename, trash and move behind a note's row, append off it (the model's own, #a5-notes); Space shows the note; the notes that say every word, for a search from Home (#169)" || bad "notes steps" "$(head -c 900 "$H/mcp.out")"
 export SPARK_SHELL_NO_GIO=1   # the trash by the spec here: a Mac's Homebrew gio would put the note in this Mac's own Trash
 mcp notes "$(call 1 notes_rename '{"name":"shop-169.md","to":"Groceries"}')" "$(call 2 notes_rename '{"name":"vet-169.md","to":"Luna at the vet"}')" "$(call 3 notes_trash '{"name":"vet-169.md"}')" "$(call 4 notes_rename '{"name":"../x.md","to":"no"}')"
 [ "$(sed -n 1p "$H/notes/shop-169.md")" = '# Groceries' ] && ans 1 | jq -e '.result.structuredContent == {receipt: "Shopping list renamed to Groceries", undo: {name: "notes_rename", arguments: {name: "shop-169.md", to: "Shopping list", expected:"Groceries"}}}' >/dev/null \
@@ -8438,6 +8438,100 @@ mcp notes "$(call 1 notes_rename '{"name":"shop-169.md","to":"Groceries"}')" "$(
 mcp notes "$(call 1 notes_restore '{"name":"vet-169.md"}')"
 [ "$(sed -n 1p "$H/notes/vet-169.md" 2>&1)" = 'Luna at the vet' ] && ans 1 | jq -e '.result.structuredContent.undo.name == "notes_trash"' >/dev/null && ok "notes restore: the note back from the trash as it was (#169)" || bad "notes restore" "$(cat "$H/mcp.out") $(ls "$H/notes")"
 rm -f "$H/notes/shop-169.md" "$H/notes/vet-169.md"; unset SPARK_SHELL_NO_GIO
+# categories (#a5-notes): a folder inside the notes folder, one level; each part a plain name; a link never followed
+_nc=''; SPARK_SHELL_NO_GIO=1; export SPARK_SHELL_NO_GIO
+for _np in 'a/../b.md' '/x.md' 'a//b.md' '.hidden/x.md' 'a/b/c.md' 'a/.x.md' "$(printf 'a%.0s' $(seq 1 61))/x.md" 'x.txt'; do
+    sh -c '. "$1/src/notes.sh"; note_id_ok "$2"' sh "$REPO" "$_np" && _nc="$_nc [allowed: $_np]"
+done
+for _np in 'x.md' 'work/x.md' "$(printf 'a%.0s' $(seq 1 60))/x.md"; do sh -c '. "$1/src/notes.sh"; note_id_ok "$2"' sh "$REPO" "$_np" || _nc="$_nc [refused: $_np]"; done
+mkdir -p "$H/notes/work" "$H/notes/.hidden" "$H/outside"; printf '# Plan\n' > "$H/notes/work/plan.md"; printf '# Hidden\n' > "$H/notes/.hidden/h.md"; printf '# Loose\n' > "$H/notes/loose.md"
+printf '# Away\n' > "$H/outside/away.md"; ln -s "$H/outside" "$H/notes/linked"
+_ncl=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; notes_list_now | cut -f2,4 | sort | tr "\t\n" ":,"; rm -rf "$TMP"' sh "$REPO" 2>&1)
+case ",$_ncl" in *,Loose:,*) ;; *) _nc="$_nc [list: $_ncl]" ;; esac; case ",$_ncl" in *,Plan:work,*) ;; *) _nc="$_nc [list: $_ncl]" ;; esac
+case "$_ncl" in *Hidden*|*Away*) _nc="$_nc [list: $_ncl]" ;; esac
+mcp notes "$(call 1 notes_trash '{"name":"work/plan.md"}')"; [ ! -e "$H/notes/work/plan.md" ] || _nc="$_nc [trash: $(head -c 300 "$H/mcp.out")]"
+_ncu=$(ans 1 | jq -c '.result.structuredContent.undo.arguments // {}'); [ "$_ncu" != '{}' ] || _nc="$_nc [undo: $(head -c 400 "$H/mcp.out")]"
+mcp notes "$(call 1 notes_restore "$_ncu")"; [ -f "$H/notes/work/plan.md" ] || _nc="$_nc [restore: $(head -c 300 "$H/mcp.out")]"
+mcp notes "$(call 1 notes_trash '{"name":"work/plan.md"}')"; _ncu=$(ans 1 | jq -c '.result.structuredContent.undo.arguments'); rmdir "$H/notes/work"
+mcp notes "$(call 1 notes_restore "$_ncu")"; _ncr=$(ans 1 | jq -r '.result.structuredContent.receipt')
+[ -f "$H/notes/plan.md" ] && [ "$_ncr" = 'Plan is back with no category: work is not here now' ] || _nc="$_nc [restore gone: $_ncr]"
+mkdir -p "$H/notes/shop"; printf '# List\n' > "$H/notes/shop/list.md"
+mcp notes "$(call 1 notes_append '{"name":"shop/list.md","text":"milk"}')" "$(call 2 notes_trash '{"name":"linked/away.md"}')"
+grep -qx -- '- milk' "$H/notes/shop/list.md" || _nc="$_nc [append: $(head -c 300 "$H/mcp.out")]"
+[ -f "$H/outside/away.md" ] && ans 2 | jq -e '.result.isError == true or .error != null' >/dev/null || _nc="$_nc [link: $(ans 2 | head -c 200)]"
+[ -z "$_nc" ] && ok "notes categories (#a5-notes): a.. path, a root, an empty part, a dot folder, two levels, a dot file and 61 letters refused; a note in a category listed with it, a dot folder and a link skipped; trash and restore inside a category; a restore after the category went comes back with no category and says so; the model's append into a category" || bad "notes categories" "$_nc"
+rm -rf "$H/notes/shop" "$H/notes/.hidden" "$H/notes/plan.md" "$H/notes/loose.md" "$H/notes/linked" "$H/outside"; unset SPARK_SHELL_NO_GIO
+# the notes page (#a5-notes): the notes in no category first, then each category under its heading, by name, the newest
+# first inside it; a note's tags after its title; Home's short form the newest five from any category
+_nr=''; _nrd=$H/notes; mkdir -p "$_nrd/zoo" "$_nrd/art"
+printf '# Feed\nthe #cats and #dogs\nsee page#anchor\n' > "$_nrd/zoo/feed.md"; printf '# Paint\n' > "$_nrd/art/paint.md"; printf '# Ink\n#cats\n' > "$_nrd/art/ink.md"; printf '# Loose one\n' > "$_nrd/one.md"
+touch -t 202601010101 "$_nrd/art/paint.md"; touch -t 202601020101 "$_nrd/art/ink.md"; touch -t 202601030101 "$_nrd/zoo/feed.md"; touch -t 202601040101 "$_nrd/one.md"
+mcp notes "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')"
+_nrj=$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | select(.tool.name? == "notes_open" or .tool.name? == "notes_category_color") | select(.tool.arguments.name | test("^(one|art|zoo)")) | [.text, (.group // ""), (.columns[0] // "")]]')
+[ "$_nrj" = '[["Loose one","","Jan 4"],["art","art","2 notes"],["Ink  #cats","art","Jan 2"],["Paint","art","Jan 1"],["zoo","zoo","1 note"],["Feed  #cats #dogs","zoo","Jan 3"]]' ] \
+    && [ "$(ans 1 | jq -r '.result.contents[0].text' | jq -r '[.rows[] | select(.tool.name? == "notes_category_color") | .sign] | unique | join(",")')" = heading ] || _nr="$_nr [page: $_nrj]"
+_nrh=$(sh "$SH" panel notes --list 2>&1 | grep -c 'Feed\|Ink\|Paint\|Loose one' || :); [ "$_nrh" = 4 ] || _nr="$_nr [home: $_nrh $(sh "$SH" panel notes --list 2>&1 | head -8 | tr '\n' '|')]"
+[ -z "$_nr" ] && ok "notes page (#a5-notes): no category first, then each category by name, its own row leading its group with its count, signed a heading (no heading words above it, the group's gap kept), the newest first inside it; tags after the title, a page#anchor no tag; Home the newest from any category" || bad "notes page" "$_nr"
+rm -rf "${_nrd:?}/zoo" "${_nrd:?}/art" "${_nrd:?}/one.md"
+# move (#a5-notes): into a new category, made; out of one, the emptied category gone; never over a note of that name; a name
+# that differs from a category only by case refused; undo moves it back
+_nm=''; SPARK_SHELL_NO_GIO=1; export SPARK_SHELL_NO_GIO
+printf '# Trip\n' > "$_nrd/trip.md"; mkdir -p "$_nrd/Travel" "$_nrd/home"; printf '# Other\n' > "$_nrd/home/trip.md"; printf '# Keep\n' > "$_nrd/Travel/keep.md"
+mcp notes "$(call 1 notes_move '{"name":"trip.md","to":"plans"}')"; _nmu=$(ans 1 | jq -c '.result.structuredContent.undo // {}')
+[ -f "$_nrd/plans/trip.md" ] && [ ! -e "$_nrd/trip.md" ] && [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'Trip moved to plans' ] \
+    && [ "$_nmu" = '{"name":"notes_move","arguments":{"name":"plans/trip.md","to":""}}' ] || _nm="$_nm [new: $(head -c 300 "$H/mcp.out")]"
+mcp notes "$(call 1 notes_move "$(printf '%s' "$_nmu" | jq -c .arguments)")"; [ -f "$_nrd/trip.md" ] && [ ! -e "$_nrd/plans" ] || _nm="$_nm [undo: $(head -c 300 "$H/mcp.out") $(ls "$_nrd")]"
+mcp notes "$(call 1 notes_move '{"name":"trip.md","to":"home"}')" "$(call 2 notes_move '{"name":"trip.md","to":"travel"}')" "$(call 3 notes_move '{"name":"trip.md","to":"../x"}')"
+ans 1 | jq -r '.result.content[0].text' | grep -q 'home holds a note of that file name already: nothing moved' && [ "$(sed -n 1p "$_nrd/home/trip.md")" = '# Other' ] || _nm="$_nm [over: $(ans 1 | head -c 200)]"
+ans 2 | jq -r '.result.content[0].text' | grep -q 'Travel is a category already: a name may not differ only by case' || _nm="$_nm [case: $(ans 2 | head -c 200)]"
+ans 3 | jq -e '.error != null or .result.isError == true' >/dev/null && [ ! -e "$H/x" ] || _nm="$_nm [path: $(ans 3 | head -c 200)]"
+[ -f "$_nrd/trip.md" ] || _nm="$_nm [trip gone]"
+[ -z "$_nm" ] && ok "notes move (#a5-notes): into a new category, made; undo back out, the emptied category gone; over a note of that name and a case-only clash refused with their lines; a path refused" || bad "notes move" "$_nm"
+rm -rf "${_nrd:?}/trip.md" "${_nrd:?}/Travel" "${_nrd:?}/home"; unset SPARK_SHELL_NO_GIO
+# a new note in a category (#a5-notes): made there, the category made when new; a category that is no plain name refused
+_na=''
+mcp notes "$(call 1 notes_add '{"text":"Packing list","category":"trips"}')" "$(call 2 notes_add '{"text":"Bad one","category":"../out"}')" "$(call 3 notes_add '{"text":"Loose one"}')"
+[ -f "$_nrd/trips/packing-list.md" ] && [ "$(sed -n 1p "$_nrd/trips/packing-list.md")" = '# Packing list' ] || _na="$_na [made: $(ans 1 | head -c 300)]"
+ans 2 | jq -e '.error != null or .result.isError == true' >/dev/null && [ ! -e "$H/out" ] && [ ! -e "$_nrd/bad-one.md" ] || _na="$_na [bad: $(ans 2 | head -c 300)]"
+[ -f "$_nrd/loose-one.md" ] || _na="$_na [loose: $(ans 3 | head -c 300)]"
+[ -z "$_na" ] && ok "notes add with a category (#a5-notes): made in it, the category made new; ../out refused, nothing made; with none, loose as before" || bad "notes add category" "$_na"
+rm -rf "${_nrd:?}/trips" "${_nrd:?}/loose-one.md"
+# a category's own row (#a5-notes): first under its heading, Enter steps its color through the palette, F2 renames it,
+# undo renames it back; its color beside its notes; a note's move opens the categories, no category, and a new one
+_ng=''; mkdir -p "$_nrd/work" "$_nrd/home"; printf '# Plan\n' > "$_nrd/work/plan.md"; printf '# Fix\n' > "$_nrd/home/fix.md"; rm -f "$HOME/.config/spark-shell/notes-colors"
+mcp notes "$(call 1 notes_category_color '{"name":"work"}')" "$(rq 2 resources/read '{"uri":"spark-shell://notes/rows"}')"
+[ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'the category work in red' ] || _ng="$_ng [color: $(ans 1 | head -c 200)]"
+_ngr=$(ans 2 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | select(.id == "notes:category-color work" or .id == "notes:open work/plan.md" or .id == "notes:open home/fix.md") | [.id, .key, (.swatch // ""), ([.more[]?.name] | join(","))]]')
+case $_ngr in *'["notes:category-color work",null,"#'??????'","notes_category_rename"]'*'["notes:open work/plan.md",null,"#'??????'","notes_rename,notes_trash,notes_move"]'*) ;; *) _ng="$_ng [rows: $_ngr]" ;; esac
+case $_ngr in *'"notes:open home/fix.md",null,""'*) ;; *) _ng="$_ng [no color: $_ngr]" ;; esac
+mcp notes "$(call 1 notes_category_rename '{"name":"work","to":"Home"}')" "$(call 2 notes_category_rename '{"name":"work","to":"jobs"}')"
+ans 1 | jq -r '.result.content[0].text' | grep -q 'home is a category already: a name may not differ only by case' || _ng="$_ng [case: $(ans 1 | head -c 200)]"
+[ -f "$_nrd/jobs/plan.md" ] && [ ! -e "$_nrd/work" ] && grep -q "$(printf '1\tjobs')" "$HOME/.config/spark-shell/notes-colors" || _ng="$_ng [rename: $(ans 2 | head -c 200)]"
+_ngu=$(ans 2 | jq -c '.result.structuredContent.undo.arguments // {}')
+mcp notes "$(call 1 notes_category_rename "$_ngu")"; [ -d "$_nrd/work" ] && [ ! -e "$_nrd/jobs" ] || _ng="$_ng [undo: $(ans 1 | head -c 200)]"
+mcp notes "$(rq 1 resources/read "{\"uri\":\"spark-shell://notes/rows/move/$(printf 'work/plan.md' | base64 | tr -d '\n=' | tr '+/' '-_')\"}")"
+_ngm=$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | [.text, .tool.arguments.to // "ask", .back]]')
+[ "$_ngm" = '[["home","home",true],["no category","",true],["a new category","ask",true]]' ] || _ng="$_ng [move page: $_ngm]"
+# a name with a backslash keeps one color line as it steps (awk -v read it as an escape, red on #225); a change of case alone renames
+mkdir -p "$_nrd/a\\b"; printf '# Bs\n' > "$_nrd/a\\b/bs.md"
+mcp notes "$(call 1 notes_category_color '{"name":"a\\b"}')" "$(call 2 notes_category_color '{"name":"a\\b"}')"
+[ "$(grep -c "$(printf '\ta\\\\b$')" "$HOME/.config/spark-shell/notes-colors")" = 1 ] && grep -q "$(printf '^2\ta\\\\b$')" "$HOME/.config/spark-shell/notes-colors" \
+    || _ng="$_ng [backslash: $(ans 2 | head -c 200) $(tr '\t\n' ' |' < "$HOME/.config/spark-shell/notes-colors")]"
+rm -rf "${_nrd:?}/a\\b"
+mcp notes "$(call 1 notes_category_rename '{"name":"work","to":"Work"}')"
+[ -f "$_nrd/Work/plan.md" ] && [ "$(find "$_nrd" -mindepth 1 -maxdepth 1 -iname work | grep -c .)" = 1 ] && grep -q "$(printf '1\tWork$')" "$HOME/.config/spark-shell/notes-colors" \
+    && ! find "$_nrd" -maxdepth 1 -name '.rename*' | grep -q . || _ng="$_ng [case rename: $(ans 1 | head -c 200) $(ls -a "$_nrd" | tr '\n' ' ')]"
+mv "$_nrd/Work" "$_nrd/work.t" && mv "$_nrd/work.t" "$_nrd/work"
+# a disk that keeps case can hold work and Work both: renaming work to Work is refused and leaves work as it was (red, #225)
+mkdir -p "$_nrd/Work"
+if [ "$(find "$_nrd" -mindepth 1 -maxdepth 1 -iname work | grep -c .)" = 2 ]; then
+    mcp notes "$(call 1 notes_category_rename '{"name":"work","to":"Work"}')"
+    ans 1 | jq -r '.result.content[0].text' | grep -q 'Work is taken: nothing renamed' && [ -f "$_nrd/work/plan.md" ] \
+        && ! find "$_nrd" -name '.rename*' | grep -q . || _ng="$_ng [both: $(ans 1 | head -c 200) $(find "$_nrd" | tr '\n' ' ')]"
+    rmdir "$_nrd/Work"
+fi
+[ -z "$_ng" ] && ok "a category's row (#a5-notes): first under its heading, Enter steps its color, beside its notes as well; F2 renames it, a case-only clash refused, a change of case alone renamed, a backslash in its name kept to one color line, the color goes with it, undo renames it back; a note's move lists the other categories, no category and a new one" || bad "notes category row" "$_ng"
+rm -rf "${_nrd:?}/work" "${_nrd:?}/home" "$HOME/.config/spark-shell/notes-colors"
 printf '#!/bin/sh\ncase "$1" in +%%s) echo 1234567890 ;; *) exec %s "$@" ;; esac\n' "$(command -v date)" > "$H/.local/bin/date"
 chmod +x "$H/.local/bin/date"
 mcp reminders "$(call 1 reminders_add '{"words":"2099-01-01 10:00 AX result fixture"}')" "$(call 2 reminders_add '{"words":"2099-01-02 10:00 AX second fixture"}')"
@@ -8704,7 +8798,7 @@ _ao="$(ans 1 | jq -c '.result.tools') | $(ans 2 | jq -r .error.message) | $(ans 
 mcp_person notes "$(rq 1 tools/list)" "$(rq 3 resources/read '{"uri":"spark-shell://notes/rows"}')"
 _ap="$(ans 1 | jq -r '.result.tools | length') $(ans 3 | jq -r '.result.contents[0].mimeType')"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-[ "$_ar" = 'notes_find | the AI only reads on this account: notes_new changes something | application/json' ] && [ "$_ao" = '[] | the AI is off on this account: notes_find is not run | -32002 the AI is off on this account: it reads nothing here' ] && [ "$_ap" = '8 application/json' ] \
+[ "$_ar" = 'notes_find | the AI only reads on this account: notes_new changes something | application/json' ] && [ "$_ao" = '[] | the AI is off on this account: notes_find is not run | -32002 the AI is off on this account: it reads nothing here' ] && [ "$_ap" = '11 application/json' ] \
     && ok "provide: AI_ACCESS=read lists a model the tools that read and refuses one that changes; off lists none, runs none and reads no rows; the person's own channel sees every tool and row whatever the setting says (A2)" || bad "ai access" "read: $_ar | off: $_ao | person: $_ap"
 # the vault's helper (A2): a made password is 20 characters with a lower, an upper, a digit and a symbol; with no session
 # bus the state is none and a step is refused in one line; the sleep watcher says its usage with no command; the accounts'
