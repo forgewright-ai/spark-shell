@@ -803,6 +803,8 @@ fn main() {
     let labels: Vec<String> = a.providers.iter().map(|(l, _)| l.clone()).collect();
     let launch = (a.cfg.plus, a.cfg.model, a.cfg.semantic.clone()); // what the launch offers; home's switches gate it (v0.193)
     let mut app = App::new(a.cfg, &labels);
+    // a test's view of where the dialog is (crate test_state: a test only), written on the tick
+    let mut test_state = spark_dialog::test_state::Hook::from_env();
     app.glyphs = spark_dialog::glyphs::Glyphs::from_env();
     unsafe {
         libc::setlocale(libc::LC_TIME, c"".as_ptr());
@@ -1659,6 +1661,9 @@ fn main() {
                     };
                 }
                 dirty |= app.view_waiting();
+                if test_state.on() {
+                    test_state.write(&app.test_state());
+                }
                 // the look changed while home stands open, wherever it was changed: its colors, its glyph family
                 // and, in a window of its own, the text's font; every place reads its rows again (v0.172)
                 if let Some(look) = look_watch.changed() {
