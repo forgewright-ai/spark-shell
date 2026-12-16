@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.221
+
+- Notes can be kept in categories: a category is a folder in the
+  notes folder, and the notes page lists each under its heading, the
+  notes in no category first. F6 moves a note to a category, a new one
+  or none; F8 puts it in the trash, and Ctrl+Z brings it back. Enter
+  edits a note, and on a category's row steps its color; F2 renames
+  either. A #word in a note's text is a tag: it shows after the title,
+  and typing #word lists the notes that have it.
+
 ## v0.220.1
 
 - spark-shell off removes the file of screen stills it wrote, and says
