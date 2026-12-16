@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.222.5
 
 - F8 and Delete remove the selected item on every page that can:
   layouts, reminders, themes, network drives, apps categories, Wi-Fi
