@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the sections: a title, the rows and the act each
-# reads: APPS BAR_SYS LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
+# reads: APPS BAR_SYS FILES_FOUND_MAX LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
 # a row is MARK<tab>TEXT<tab>ACTION [ARG]: the mark a sign or -, a
 # look-only row carries `show`
 panel_title() {   # panel_title SECTION -> the lines that say what opened the panel; glance: the date, the facts, an alarm line
@@ -31,7 +31,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         language) echo "$(panel_col language)$(lang_name "$LANG_NOW")" ;;
         theme) echo "$(panel_col theme)$(theme_words_of "${THEME:-none}")" ;;   # the palette or the theme alone
         window) echo "$(panel_col window)$(win_words "$WINDOWS")" ;;
-        notes) _n=$(notes_list | grep -c . || :); case ${_n:-0} in 0) echo "$(panel_col notes)$(tl 'no notes yet')" ;; *) echo "$(panel_col notes)$(tln "$_n" '%s note' '%s notes')" ;; esac ;;
+        notes) _n=$(notes_newest | grep -c . || :); case ${_n:-0} in 0) echo "$(panel_col notes)$(tl 'no notes yet')" ;; *) echo "$(panel_col notes)$(tln "$_n" '%s note' '%s notes')" ;; esac ;;
         reminders) _now=$(date +%Y%m%d%H%M); rem_list > "$TMP/rem.t"; _d=$(awk -F '\t' -v n="$_now" '$1 <= n {t = $3} END {print t}' "$TMP/rem.t")
             if [ -n "$_d" ]; then echo "$(panel_col reminders)$(tl 'due now: %s' "$_d")"
             else _td=$(awk -F '\t' -v n="$_now" -v d="$(date +%Y%m%d)" '$1 > n && substr($1, 1, 8) == d' "$TMP/rem.t" | grep -c . || :); _all=$(grep -c . "$TMP/rem.t" || :)
@@ -430,33 +430,16 @@ panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.18
     if [ -n "$_pt" ]; then printf -- '-\t%s\trestart\tsystem|%s\n-\t%s\tshutdown\tsystem|%s\n' "$(tl restart)" "$_pc" "$(tl 'shut down')" "$_pc"; else printf -- '-\t%s\tshow\tsystem||||none\n' "$(power_why)"; fi   # what the machine's buttons do is no step here
     panel_rows_battery
 }
-panel_rows_notes() {   # a new note, the newest five and a more row; full, all of them; a search from Home keeps the notes that say every word
+panel_rows_notes() {   # a new note, the newest five notes (.md, from any folder) and a more row; a search from Home: the notes whose name or text holds every word
     printf '%s\t%s\tnew\n' "$PANEL_GO" "$(tl 'new note')"
-    notes_list > "$TMP/notes.l"; _n=0
-    # the full page: the notes in no category first, then each category under its heading, by name, the newest first inside it
-    # (#a5-notes); Home's short form stays the newest five from any category
-    # one sort: no category (an empty fourth field) first, then the categories by name in any case, the newest first in each
-    if [ "${2:-}" = full ] && [ -s "$TMP/notes.l" ]; then sort -t "$TAB" -k4,4f -k4,4 -k1,1nr -o "$TMP/notes.l" "$TMP/notes.l"; fi
-    _npc=''; : > "$TMP/notes.lt"   # no notes, no awk: a read of an empty folder stays in its spawn budget (#196)
-    if [ -s "$TMP/notes.l" ]; then
-        _ncf=''; [ "${2:-}" != full ] || _ncf=$TMP/notes.counts   # the full page counts each category's notes in the same awk (#196's budget)
-        notes_with_tags "$TMP/notes.l" "$_ncf" > "$TMP/notes.lt"
-    fi
-    while IFS="$TAB" read -r _e _nm _f _ntg _c; do
-        [ -z "${NOTES_WORDS:-}" ] || note_says "$_f" "$NOTES_WORDS" || continue   # a search from Home: the notes that say every word
-        # a category's own row leads its notes, as their heading: its color, its name and its count; Enter steps its color, F2
-        # renames it (#a5-notes, purple's line 62: no heading above it, the name once)
-        if [ "${2:-}" = full ] && [ -z "${NOTES_WORDS:-}" ] && [ -n "$_c" ] && [ "$_c" != "$_npc" ]; then
-            _ncn=$(C=$_c awk -F '\t' '$1 == ENVIRON["C"] { print $2 }' "$TMP/notes.counts")   # the name from the environment: -v reads a backslash as an escape
-            printf -- '-\t%s\tcategory-color %s\t%s|%s|\n' "$_c" "$_c" "$_c" "$(tln "${_ncn:-0}" '%s note' '%s notes')"
-        fi
-        _npc=$_c
-        _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 5 ]; then continue; fi
-        grep -q '[^[:space:]]' "$_f" 2>/dev/null || _nm=$(tl 'empty note')   # nothing written: its file's stamp is no title
-        _ntg=${_ntg#|}; [ -z "$_ntg" ] || _nm="$_nm  $_ntg"   # its tags after its title: typing #word finds them in the row's line
-        printf -- '-\t%s\topen %s\t%s|%s|\n' "$_nm" "$(note_id_of "$_f")" "$_c" "$(read_once "when.$_e" note_when "$_e")"   # its day once a read; its group its category's, led by that category's own row (purple's line 63: the gap, no heading words)
-    done < "$TMP/notes.lt"
-    [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(tl '%s more' $((_n - 5)))"
+    _nrf=$(notes_floor) || return 0
+    if [ -n "${NOTES_WORDS:-}" ]; then notes_found "$NOTES_WORDS" | tr '\n' '\000' | files_stats; else notes_newest; fi \
+        | awk -F "$US" -v OFS="$TAB" '{ p = substr($0, length($1 $2 $3 $4 $5) + 6); if (p !~ /[\001-\037\177]/) print $3, p }' > "$TMP/notes.l"
+    _n=$(grep -c . "$TMP/notes.l" || :); _nrm=5; [ -z "${NOTES_WORDS:-}" ] || _nrm=$FILES_FOUND_MAX
+    head -n "$_nrm" "$TMP/notes.l" | while IFS="$TAB" read -r _nre _nrp; do
+        printf -- '-\t%s\topen %s\t|%s|\n' "${_nrp##*/}" "${_nrp#"$_nrf"/}" "$(files_when "$_nre")"   # its file name, its path under the notes folder, its day
+    done
+    [ -n "${NOTES_WORDS:-}" ] || [ "${_n:-0}" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(tl '%s more' $((_n - 5)))"
 }
 panel_rows_reminders() {   # the ones due (the first with done and a snooze), then the ones ahead: all when full, else the next one; a muted line when none is; then a new reminder (v0.169)
     _first=1; _next=1

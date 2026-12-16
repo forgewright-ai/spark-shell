@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the layouts
 # sets: KEPT LAYOUTS_DIR LAYOUT_LAST LAYOUT_NAMED LAYOUT_PENDING LAYOUT_SMALL_WORDS LAYOUT_VERBS LAYOUT_WAIT REFUSE_AS
-# reads: APPS CONFIG_DIR DIALOG_BIN KEPT_LAYOUTS LAYOUT_NOT_APPS LAYOUT_ON LAYOUT_SHELLS NOTES_DIR OS PANEL_APP REPO SCRUB_JQ STATE_DIR TAB TERM_NAME TERM_OWN TMP VERBOSE WM_NAME WM_OWN
+# reads: APPS CONFIG_DIR DIALOG_BIN KEPT_LAYOUTS LAYOUT_NOT_APPS LAYOUT_ON LAYOUT_SHELLS OS PANEL_APP REPO SCRUB_JQ STATE_DIR TAB TERM_NAME TERM_OWN TMP US VERBOSE WM_NAME WM_OWN
 # every rendered line passes the gate before sway sees it
 LAYOUTS_DIR=$CONFIG_DIR/layouts
 LAYOUT_LAST=$STATE_DIR/layout.last
@@ -103,19 +103,19 @@ Allowed now: ${marks:-no list, so every app with a desktop entry}") || { echo "$
 cmd_notes() {   # spark-shell notes [new | NAME | open NAME | add WORDS | find WORDS]
     config_load
     case ${1:-} in
-        '') notes_list > "$TMP/notes.l"
-            [ -s "$TMP/notes.l" ] || { echo "no notes yet in ~/notes (spark-shell notes new writes one)"; return 0; }
-            while IFS="$TAB" read -r _e _nm _f _c; do printf '  %-14s %s\n' "$(note_when "$_e")" "$_nm"; done < "$TMP/notes.l" ;;
+        '') _nlf=$(notes_floor) && notes_newest > "$TMP/notes.l" && [ -s "$TMP/notes.l" ] || { echo "no notes yet in ~/notes (spark-shell notes new writes one)"; return 0; }
+            awk -F "$US" -v OFS="$TAB" '{ print $3, substr($0, length($1 $2 $3 $4 $5) + 6) }' "$TMP/notes.l" \
+                | while IFS="$TAB" read -r _e _f; do printf '  %-14s %s\n' "$(files_when "$_e")" "${_f#"$_nlf"/}"; done ;;   # by path under the notes folder, the newest first
         new) [ $# -eq 1 ] || refuse_in notes "new takes no words (spark-shell notes add WORDS writes them)"
             if [ -t 0 ] && [ -t 1 ]; then editor_pick >/dev/null || refuse_in notes "$(editor_none_said)"; fi   # no editor: no empty file
-            mkdir_private "$NOTES_DIR"; _f=$NOTES_DIR/$(date +%Y-%m-%d-%H%M%S).md; [ -e "$_f" ] || (umask 077 && printf '# \n' > "$_f")
+            _f=$(notes_new_file '' "$(date '+%Y-%m-%d %H%M').md") || refuse_in notes "$_f"
             note_here "$_f" "a new note" ;;
         add|find) _a=$1; shift; [ $# -gt 0 ] || refuse_in notes "$_a takes the words"
             _l=$(notes_act "$_a" "$*") || refuse_in notes "$_l"; echo "$_l" ;;
         -*) refuse_in notes "$1 is not an option here: new, a note's name, add WORDS or find WORDS" ;;
         *) [ "$1" != open ] || shift; [ $# -gt 0 ] || refuse_in notes "open takes a note's name"
-            _f=$(note_file "$*") || refuse_in notes "no unique note named $*; use its filename (spark-shell notes lists them)"
-            note_here "$_f" "$*" ;;
+            _f=$(notes_note "$*") || _f=$(notes_note "$*.md") || refuse_in notes "no note is called $* in ~/notes (spark-shell notes lists them)"
+            note_here "$_f" "${_f##*/}" ;;
     esac
 }
 note_here() {   # note_here FILE NAME
@@ -123,7 +123,7 @@ note_here() {   # note_here FILE NAME
         _ed=$(editor_pick) || refuse_in notes "$(editor_none_said)"
         # shellcheck disable=SC2086   # EDITOR may carry its flags
         $_ed "$1"
-        [ "$2" != "a new note" ] || [ "$(cat "$1" 2>/dev/null)" != '# ' ] || { rm -f "$1"; echo "$(tl 'nothing written, so no new note')"; }
+        [ "$2" != "a new note" ] || [ -s "$1" ] || { rm -f "$1"; echo "$(tl 'nothing written, so no new note')"; }
     else _l=$(note_open_file "$1" "$2") || refuse_in notes "$_l"; echo "$_l"; fi
 }
 cmd_reminders() {   # spark-shell reminders [add DAY TIME WORDS | done NAME | snooze NAME | delete NAME|UID | restore NAME]

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the preview: a page for each kind of file, a sound and a video played
 # sets: FILES_FULL_PX FILES_KINDS FILES_PAGE_PX FILES_SOUND_JOB FILES_SOUND_T FILES_TEXT_MAX FILES_TOOL_T FILES_WAVE_PX MPV_SAFE
-# reads: NOTES_DIR PANEL_SEP REPO TMP US WM_NAME
+# reads: PANEL_SEP REPO TMP US WM_NAME
 FILES_TEXT_MAX=131072    # a text preview's bytes at most
 FILES_PAGE_PX=1600       # a picture's long side at most
 FILES_FULL_PX=4096       # a zoom's; the dialog decodes 4096 at most
@@ -48,11 +48,6 @@ files_say() { jq -cn --arg s "$1" '{say: $s}' > "$TMP/page.json"; }   # files_sa
 provide_page() {   # provide_page SECTION ROW-ID -> the row's page
     case $1:$2 in
         apps:'apps:open '?*) app_page "${2#apps:open }" ;;
-        notes:'notes:open '?*)
-            _ppn=${2#notes:open }; case $_ppn in */*|.*) return 1 ;; esac
-            _ppd=$(realpath "$NOTES_DIR" 2>/dev/null) || return 1
-            _ppr=${PROOTS:-}; files_home_root > "$TMP/notes.roots"; PROOTS=$TMP/notes.roots   # under your home, whatever roots the host gave
-            files_page "$_ppd/$_ppn" 1 ''; _ppc=$?; PROOTS=$_ppr; return "$_ppc" ;;
         reminders:reminders:*) rem_page "$(printf '%s' "$2" | sed -n 's/.*:[0-9]\{4\}-[0-9][0-9]-[0-9][0-9]://p')" ;;   # the uid, after the date
         window:'window:focus '?*) win_page "${2#window:focus }" ;;
         layout:'layout:open '?*) layout_page "${2#layout:open }" ;;

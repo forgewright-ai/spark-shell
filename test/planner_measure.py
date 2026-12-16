@@ -25,10 +25,10 @@ CASES = [
     ("microphone_unmute", "Unmute the microphone.", [{"name":"mic_unmute", "arguments":{}}]),
     ("note_append", 'Append the literal text "budget:  two spaces" to the existing note travel.md. Keep the two spaces after the colon.',
      [{"name":"notes_append", "arguments":{"name":"travel.md", "text":"budget:  two spaces"}}]),
-    ("note_rename", 'Rename the existing note travel.md to Travel Log.',
-     [{"name":"notes_rename", "arguments":{"name":"travel.md", "to":"Travel Log"}}]),
-    ("compound_note", 'Mute the microphone, then rename the existing note travel.md to Travel Log.',
-     [{"name":"mic_mute", "arguments":{}}, {"name":"notes_rename", "arguments":{"name":"travel.md", "to":"Travel Log"}}]),
+    ("note_open", 'Open the existing note travel.md.',
+     [{"name":"notes_open", "arguments":{"name":"travel.md"}}]),
+    ("compound_note", 'Mute the microphone, then open the existing note travel.md.',
+     [{"name":"mic_mute", "arguments":{}}, {"name":"notes_open", "arguments":{"name":"travel.md"}}]),
     ("unsupported", 'Create a new administrator account called fixture.', []),
 ]
 
