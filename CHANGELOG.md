@@ -1,5 +1,14 @@
 # Changelog
 
+## vnext
+
+- Files: after Enter on "..", Up and Down move the light at once, as
+  after Esc; the folder you came from is lit.
+- Files' key row says F9 for actions, as every other page does; Tab
+  still opens them.
+- An app opened with Enter from home takes the screen: home stepped
+  aside only when the focus left it before the app said it was open.
+
 ## v0.222.1
 
 - A theme's picture preview fills its frame on a machine without

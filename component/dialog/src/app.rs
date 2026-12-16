@@ -5864,6 +5864,9 @@ impl App {
         if let Some((_, sel, in_list, scroll, month)) = self.navigation.iter().find(|(view, ..)| *view == self.view) {
             self.sel = *sel;
             self.in_list = *in_list;
+            // a page come back to with its row lit (Enter on "..", a crumb) hands the list the keys, as Esc and Left do:
+            // Up and Down move the light at once (the owner, v0.221)
+            self.list_keys = *in_list;
             self.scroll = *scroll;
             self.month_offset = *month;
         }
@@ -8714,8 +8717,10 @@ impl App {
                     // home keeps its workflow and returns on the next Super+Space.
                     if opened && !self.window_focused {
                         self.stow = true;
-                    } else if launching && !opened {
-                        // a slow app, or one whose window has another name: its window takes the focus when it maps
+                    } else if launching {
+                        // a slow app, or one whose window has another name: its window takes the focus when it maps. A
+                        // confirmed one with home still focused too: sway's focus loss may come after the answer (the
+                        // owner, v0.221: Enter left home on screen); a person back in home sees no focus loss, so stays
                         self.launch_wait = Some(Instant::now() + LAUNCH_WAIT);
                     }
                 }

@@ -40,6 +40,14 @@ if [ "$(uname -s)" != Darwin ]; then
         echo "shell_test: the runtime folder its runs would adopt is not in a folder the suite made ($suite_runtime)" >&2; rm -f "$TMPDIRS"; exit 1
     fi
 fi
+# never the Mac's own notifications: a run there popped "notes.txt.gz is ready" on the owner's screen (2026-12-15), as
+# osascript needs no session to reach it. Stand-ins for it and notify-send come first on PATH for every test; a test that
+# reads what was said keeps its own, nearer. Linux needs none: the suite drops the session's bus below
+if [ "$(uname -s)" = Darwin ]; then
+    suite_notifier=$(tmpd)
+    for _sn in notify-send osascript; do printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/said.log"\n' "$suite_notifier" > "$suite_notifier/$_sn"; chmod +x "$suite_notifier/$_sn"; done
+    PATH=$suite_notifier:$PATH; export PATH
+fi
 # the suite's own exit status kept: under set -e a command of the trap that failed (a chmod in a tree a test left) ended
 # the suite with 1 after 0 failed
 _rc=0   # set again inside the trap; named here so shellcheck sees it
@@ -10282,9 +10290,9 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-# thirteen of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
+# sixteen of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
 # notify-update (an update with the session running)
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 17 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 18 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'

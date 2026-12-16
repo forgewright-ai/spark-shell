@@ -1054,8 +1054,8 @@ impl App {
                 // on a row no check takes (#a4-space-hint)
                 add(&mut k, "Select", crate::ui::SELECT_CHIP);
                 add(&mut k, "View", "F3");
-                // beside two panes Tab is the other pane's: the details keep their own key
-                add(&mut k, "Actions", if beside && !self.panes_drawn() { "Tab" } else { "F9" });
+                // F9, as on every other page (the owner, v0.221); Tab still opens the details beside one pane
+                add(&mut k, "Actions", "F9");
                 if self.panes_drawn() {
                     add(&mut k, "Pane", "Tab");
                 }
