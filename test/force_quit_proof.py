@@ -70,13 +70,19 @@ def main():
     def ready(s):
         return s.get("state") == "ready"
 
-    def find(words):
-        """the page ready, the search cleared, then WORDS typed: a row lit once the dialog has them"""
+    def find(words, clear=True, typed=False):
+        """the page ready, the search cleared, then WORDS typed: a row lit once the dialog has them. clear=False on a
+        page entered from another, whose line starts empty: BackSpace on an empty line goes back a page. typed: the
+        words are on the line already, and the page read again"""
         focused()
-        until(ready, "the page ready before %s is typed" % (words or "nothing"))
-        d.key(*(["-k", "BackSpace"] * 40))
-        if words:
+        t0 = time.monotonic()
+        until(ready, "the page ready before %s is typed" % (words or "nothing"), 45)
+        d.said.append("the page ready in %.1f s" % (time.monotonic() - t0))
+        if clear:
+            d.key(*(["-k", "BackSpace"] * 40))
+        if words and not typed:
             d.key(words)
+        if words:
             until(lambda s: ready(s) and s.get("lit", "none") != "none", "a row lit for " + words)
         seen("found " + (words or "nothing"))
 
@@ -216,7 +222,7 @@ def main():
         focused()
         d.key("-k", "Return")
         until(lambda s: s.get("view") == "folder:system:running" and ready(s), "System's running page, read")
-        find("spark-test-stubborn")
+        find("spark-test-stubborn", clear=False)
         shot("running-row")
         steps("the program that ignores TERM")
         ask("System's end")
@@ -226,7 +232,7 @@ def main():
         shot("still-running-after-end")
         if hard.poll() is not None:
             raise Broken("the program that ignores TERM ended at end")
-        find("spark-test-stubborn")
+        find("spark-test-stubborn", clear=False, typed=True)   # the page read again, its line as it was
         steps("the program, after the end")
         shot("force-offered")
         press("Down", "to force, after end")
