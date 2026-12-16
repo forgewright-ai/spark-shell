@@ -9342,29 +9342,15 @@ impl App {
                 if let Some(word) = self.lit_enter_word().filter(|_| theme) {
                     add(&mut v, word, "Enter");
                 }
-                // a note: Enter edits it in the person's editor; the lit row's own steps on their keys (#a5-notes)
+                // a note: Enter edits it in the person's editor (#a5-notes)
                 let notes = matches!(&self.view, View::Section(p) if self.providers[*p].label == "notes");
                 let lit = self.lit_row().filter(|_| self.in_list && notes).map(|(_, r)| r);
                 if lit.as_ref().is_some_and(|r| r.tool.as_ref().is_some_and(|t| t.name == "notes_open")) {
                     add(&mut v, "Edit", "Enter");
                 }
+                // a note's own steps (rename, move, trash) keep their keys and show under F9, as a file's do: the bar
+                // holds the page's keys alone, as on every other page (the owner, v0.221)
                 if let Some(r) = lit.as_ref() {
-                    let has = |suffix: &str| {
-                        r.tool
-                            .iter()
-                            .chain(r.more.iter())
-                            .any(|c| c.name.ends_with(suffix) && !c.name.starts_with("files_"))
-                    };
-                    for (suffix, word, key) in [
-                        ("_rename", "Rename", HintKey::Rename),
-                        ("_move", "Move", HintKey::Move),
-                        ("_trash", "Trash", HintKey::Trash),
-                    ] {
-                        let label = self.cfg.keys.label(key).to_string();
-                        if has(suffix) && !label.is_empty() && !matches!(self.view, View::Folder(..)) {
-                            add(&mut v, word, &label);
-                        }
-                    }
                     if r.tool.as_ref().is_some_and(|t| t.name.ends_with("_color")) {
                         add(&mut v, "Color", "Enter"); // a category's row: Enter steps its color through the palette
                     }

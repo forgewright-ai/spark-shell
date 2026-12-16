@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- Notes: the key row shows the page's keys, as files does; a note's
+  rename (F2), move (F6) and trash (F8) are under actions (F9), each
+  with its key.
+
 ## v0.221
 
 - Notes can be kept in categories: a category is a folder in the

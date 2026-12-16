@@ -779,11 +779,11 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"]}[.id]) as $o
                 | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows hold it as their third step
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then
-                [. + {tool: (.tool + {said: "edit"}), more:(.more + [{name:"notes_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}, {name:"notes_trash", arguments:{name:.tool.arguments.name}, said:"trash", key:"F8"},
+                [. + {tool: (.tool + {said: "edit"}), more:(.more + [{name:"notes_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename", key:"F2"}, {name:"notes_trash", arguments:{name:.tool.arguments.name}, said:"trash", key:"F8"},
                     {name:"notes_move", arguments:{name:.tool.arguments.name}, said:"move", key:"F6", children:("spark-shell://notes/rows/move/" + (.tool.arguments.name | @base64 | gsub("=";"") | gsub("[+]";"-") | gsub("/";"_")))}])}   # append leaves the row: edit, its Enter, takes its place (#a5-notes); the model still appends; move opens its list of categories
                   + ((.tool.arguments.name | if test("/") then split("/")[0] else null end) as $c | if $c != null and $notecolors[$c] != null then {swatch: $notecolors[$c]} else {} end)]
               elif $s == "notes" and (.tool.name // "") == "notes_category_color" then   # the row of a category: its color beside it, Enter steps the color, F2 renames it
-                [. + {sign: "heading", tool: (.tool + {said: "color"}), more:(.more + [{name:"notes_category_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}])}
+                [. + {sign: "heading", tool: (.tool + {said: "color"}), more:(.more + [{name:"notes_category_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename", key:"F2"}])}
                   + (if $notecolors[.tool.arguments.name] != null then {swatch: $notecolors[.tool.arguments.name]} else {} end)]
               else [.] end) | .rows |= (add // [])' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile

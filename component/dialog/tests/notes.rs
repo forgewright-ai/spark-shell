@@ -122,9 +122,13 @@ fn hint_words(app: &App) -> String {
 fn f8_trashes_the_lit_note_and_leaves_its_undo() {
     let (mut app, rx, calls) = started();
     lit_on(&mut app, "Ink");
+    // the bar holds the page's keys, as files' does; a note's own steps keep their keys and show under F9 (the owner, v0.221)
     let bar = hint_words(&app);
-    for word in ["Edit Enter", "Rename F2", "Move F6", "Trash F8"] {
+    for word in ["Esc", "Edit Enter", "Actions F9"] {
         assert!(bar.contains(word), "the key bar names {word}: {bar}");
+    }
+    for word in ["Rename", "Move", "Trash"] {
+        assert!(!bar.contains(word), "a note's step stays off the key bar: {bar}");
     }
     app.hint_key(HintKey::Trash);
     assert!(pump(&mut app, &rx, |a| a.undo.is_some()), "F8's step came back with its undo");
