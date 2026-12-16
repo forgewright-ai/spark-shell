@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Native provider contracts in isolated homes; no desktop or personal data."""
+import atexit
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
@@ -22,6 +23,17 @@ from types import SimpleNamespace
 
 
 REPO = Path(__file__).resolve().parents[1]
+
+# never the desktop's own notifications: an archive test's job once showed "notes.txt.gz is ready" on the owner's Mac
+# (2026-12-15), as osascript needs no session. Stand-ins for it and notify-send lead PATH for every test, which copy
+# os.environ; a class that reads what a job said puts its own nearer (ArchiveJobs)
+_SUITE_NOTIFIER = tempfile.mkdtemp(prefix="provider-acceptance-notifier-")
+for _name in ("notify-send", "osascript"):
+    _stand_in = Path(_SUITE_NOTIFIER) / _name
+    _stand_in.write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/said.log"\n' % _SUITE_NOTIFIER)
+    _stand_in.chmod(0o755)
+os.environ["PATH"] = _SUITE_NOTIFIER + os.pathsep + os.environ.get("PATH", "")
+atexit.register(shutil.rmtree, _SUITE_NOTIFIER, True)
 PROGRAM = REPO / "spark-shell"
 sys.path.insert(0, str(REPO / "test"))   # explicit fixture imports also work under python -I
 
@@ -841,8 +853,8 @@ wait $!
         return "spark-shell://files/rows/" + base64.urlsafe_b64encode(str(self.home.resolve()).encode()).decode().rstrip("=")
 
     def test_recent_is_one_row_on_files_home_with_its_count_and_the_trash_stays_in_view(self):
-        """#a4-recent-folder: eight recent files and none. Home holds one recent row, first, with how many it holds, and
-        the trash row with it; recent's own page lists them newest first, each with its folder, in no group."""
+        """#a4-recent-folder: eight recent files and none. Home holds one recent row, after its folders and files and just
+        before the trash (the owner, v0.221), with how many it holds; recent's own page lists them newest first, each with its folder, in no group."""
         old = time.time() - 400 * 86400
         self.shims_old()
         for n in range(8):
@@ -852,9 +864,10 @@ wait $!
             os.utime(f, (time.time() - n * 60, time.time() - n * 60))   # f0 newest
         home = self.files_rows(self.home_uri())
         ids = [r["id"] for r in home["rows"]]
-        self.assertEqual(home["rows"][0]["id"], "files:recent")
-        self.assertEqual((home["rows"][0]["text"], home["rows"][0]["columns"][0]), ("recent", "8 files"))
-        self.assertIn("files:trash", ids)
+        self.assertEqual(ids.index("files:recent") + 1, ids.index("files:trash"), "recent, then the trash")
+        self.assertTrue(all(not i.startswith(("files:dir:", "files:file:")) for i in ids[ids.index("files:recent"):]), ids)
+        recent = home["rows"][ids.index("files:recent")]
+        self.assertEqual((recent["text"], recent["columns"][0]), ("recent", "8 files"))
         self.assertFalse(any(r.get("group") == "recent" for r in home["rows"]), "the files themselves are on recent's page")
         page = self.files_rows("spark-shell://files/rows/recent")
         self.assertEqual(page["title"], "recent")
@@ -864,7 +877,8 @@ wait $!
         for f in self.home.rglob("f*.txt"):
             os.utime(f, (old, old))
         home = self.files_rows(self.home_uri())
-        self.assertEqual((home["rows"][0]["id"], home["rows"][0]["columns"][0]), ("files:recent", "0 files"), "with none the row stays")
+        recent = [r for r in home["rows"] if r["id"] == "files:recent"]
+        self.assertEqual([r["columns"][0] for r in recent], ["0 files"], "with none the row stays")
         self.assertIn("files:trash", [r["id"] for r in home["rows"]])
         page = self.files_rows("spark-shell://files/rows/recent")
         self.assertEqual([(r["id"], r["text"]) for r in page["rows"]], [("files:total", "nothing recent yet")])

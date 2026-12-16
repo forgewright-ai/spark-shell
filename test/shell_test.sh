@@ -40,6 +40,14 @@ if [ "$(uname -s)" != Darwin ]; then
         echo "shell_test: the runtime folder its runs would adopt is not in a folder the suite made ($suite_runtime)" >&2; rm -f "$TMPDIRS"; exit 1
     fi
 fi
+# never the Mac's own notifications: a run there popped "notes.txt.gz is ready" on the owner's screen (2026-12-15), as
+# osascript needs no session to reach it. Stand-ins for it and notify-send come first on PATH for every test; a test that
+# reads what was said keeps its own, nearer. Linux needs none: the suite drops the session's bus below
+if [ "$(uname -s)" = Darwin ]; then
+    suite_notifier=$(tmpd)
+    for _sn in notify-send osascript; do printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/said.log"\n' "$suite_notifier" > "$suite_notifier/$_sn"; chmod +x "$suite_notifier/$_sn"; done
+    PATH=$suite_notifier:$PATH; export PATH
+fi
 # the suite's own exit status kept: under set -e a command of the trap that failed (a chmod in a tree a test left) ended
 # the suite with 1 after 0 failed
 _rc=0   # set again inside the trap; named here so shellcheck sees it
