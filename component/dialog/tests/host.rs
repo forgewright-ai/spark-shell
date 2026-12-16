@@ -5296,15 +5296,18 @@ fn words_typed_over_the_calendar_are_the_new_reminder() {
 #[test]
 fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
     // #a5-timer: "timer 10m tea" and Enter over the calendar is the new timer's step, its length and words the words
-    // after "timer"; F8 on a timer's row is its stop, the step that wears the key
+    // after "timer"; F8 on a timer's row is its stop, its removal; F6 on the stopwatch's is the lap, the step that wears it
     let (mut app, rx, tx) = app_with(&["clock"]);
     let tools = json!([
         {"name": "timer_start", "title": "timer start LENGTH", "inputSchema": {"type": "object", "properties": {"length": {"type": "string"}}, "required": ["length"]}, "annotations": {"destructiveHint": false}},
         {"name": "timer_pause", "title": "timer pause NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}, "annotations": {"destructiveHint": false}},
-        {"name": "timer_stop", "title": "timer stop NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}, "annotations": {"destructiveHint": false}}]);
+        {"name": "timer_stop", "title": "timer stop NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}, "annotations": {"destructiveHint": false}},
+        {"name": "stopwatch_run", "title": "stopwatch run", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}},
+        {"name": "stopwatch_lap", "title": "stopwatch lap", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);
     let rows = json!({"title": "clock", "rows": [
         {"id": "clock:new", "sign": "opens", "text": "new timer", "tool": {"name": "timer_start", "arguments": {}, "ask": ["length"]}, "more": [], "columns": [], "children": null, "group": "timers"},
-        {"id": "clock:t", "sign": "blank", "text": "eggs \u{b7} 4 min left", "tool": {"name": "timer_pause", "arguments": {"name": "t-1-1"}}, "more": [{"name": "timer_stop", "arguments": {"name": "t-1-1"}, "said": "stop", "key": "F8"}], "columns": [], "children": null, "group": "timers"}], "short": []});
+        {"id": "clock:t", "sign": "blank", "text": "eggs \u{b7} 4 min left", "tool": {"name": "timer_pause", "arguments": {"name": "t-1-1"}}, "more": [{"name": "timer_stop", "arguments": {"name": "t-1-1"}, "said": "stop"}], "columns": [], "children": null, "group": "timers"},
+        {"id": "clock:sw", "sign": "blank", "text": "stopwatch 00:12", "tool": {"name": "stopwatch_run", "arguments": {}}, "more": [{"name": "stopwatch_lap", "arguments": {}, "said": "lap", "key": "F6"}], "columns": [], "children": null, "group": "timers"}], "short": []});
     let seen = Arc::new(Mutex::new(vec![]));
     app.servers.push(stub(0, "clock", rows_stub("clock", tools, rows, seen.clone()), tx));
     app.start();
@@ -5326,6 +5329,15 @@ fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
     app.hint_key(HintKey::Trash);
     assert!(pump(&mut app, &rx, |a| a.running.is_none() && seen.lock().unwrap().len() == 2));
     assert_eq!(seen.lock().unwrap()[1], json!({"name": "timer_stop", "arguments": {"name": "t-1-1"}}));
+    let at = app.picks().iter().position(|it| matches!(it, Item::Row(_, 2))).expect("the stopwatch's row");
+    at_row(&mut app, View::Dest(CALENDAR_DEST), at);
+    app.hint_key(HintKey::Move);
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && seen.lock().unwrap().len() == 3));
+    assert_eq!(
+        seen.lock().unwrap()[2],
+        json!({"name": "stopwatch_lap", "arguments": {}}),
+        "F6, the key the lap wears"
+    );
 }
 
 #[test]

@@ -455,7 +455,7 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/system.page")"
             else rpc_error "$1" -32002 "no tool page at that uri"; fi ;;
         clock:resources/read:spark-shell://clock/rows/settings)
-            rpc_result "$1" "$(provide_rows clock settings | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
+            rpc_result "$1" "$(provide_rows clock settings | jq -c --arg u "$3" '.rows |= map(select(.id | startswith("clock:row:timer-") | not)) | .short |= map(select(startswith("clock:row:timer-") | not)) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;   # the timers are the calendar's own rows
         *:resources/read:"spark-shell://$sec/page/"?*)
             if _pid=$(files_unb64 "${3#"spark-shell://$sec/page/"}") && provide_page "$sec" "$_pid" > "$TMP/rowpage.json" 2>/dev/null && [ -s "$TMP/rowpage.json" ]; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rowpage.json")"
             else rpc_error "$1" -32002 "no page at that uri"; fi ;;
@@ -549,6 +549,10 @@ provide_call_run() {   # native preflight, execution and readback share one moni
     # read before the step: undo puts back the state now
     _undo='null'; PANEL_INV=$(panel_inverse "$sec" "$_act" "$_g"); PANEL_INV_READ=1; _inv=${PANEL_INV%%"$TAB"*}
     if [ -n "$_inv" ] && action_tool "$sec" "$_inv"; then _undo=$(tool_call_json "$_tool" "$_tv") || _undo='null'; fi
+    # a removal that asks nothing is one that can be taken back: with no undo to hand over, nothing is removed
+    case $_name in theme_delete|storage_forget|layout_delete|reminders_delete)
+        [ "$_undo" != null ] || { provide_refuse "$1" "$(tl 'not removed: its undo could not be kept')"; return 0; } ;;
+    esac
     provide_call_step "$1" || return 0
     if [ "$_rc" -ne 0 ]; then provide_refuse "$1" "${_out:-$sec: $_title did not work}"; return 0; fi
     case $_name in notes_add|reminders_*|out_level|out_adjust|out_mute|out_unmute|mic_level|mic_adjust|mic_mute|mic_unmute|window_focus|window_close)

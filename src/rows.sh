@@ -324,11 +324,11 @@ tool_spec_display() {   # the display and clock tools
         display_main) _ts=display _ta=main _tp=screen _tk=string _th=if _tt='screen main' _td='Make a connected screen the main one: workspace 1, the focus at the start and the login screen go to it.' ;;
         display_on) _ts=display _ta=screen-on _tp=screen _tk=string _th=if _tt='screen on' _td='Enable a connected screen now and at the next login.' ;;
         display_off) _ts=display _ta=screen-off _tp=screen _tk=string _th=if _tt='screen off' _td='Disable a connected screen now and at the next login; the last active screen stays on.' ;;
-        timer_start)       _ts=clock _ta=timer-start _tp=length _tk=string _th='' _tt='timer start LENGTH' _td='Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar or tmux runs.' ;;
+        timer_start)       _ts=clock _ta=timer-start _tp=length _tk=string _th=f _tt='timer start LENGTH' _td='Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar or tmux runs.' ;;
         timer_pause)       _ts=clock _ta=timer-pause _tp=name _tk=string _th='' _tt='timer pause NAME' _td='Pause a running timer, or let a paused one go on. name is its id from the row.' ;;
         timer_stop)        _ts=clock _ta=timer-stop _tp=name _tk=string _th='' _tt='timer stop NAME' _td='Stop a timer; an ended one is done. Undo brings a stopped one back while its end has not passed.' ;;
         timer_add)         _ts=clock _ta=timer-add _tp=name _tk=string _te='minutes:1|5' _th='' _tt='timer add NAME' _td='One minute or five more on a timer.' ;;
-        timer_restore)     _ts=clock _ta=timer-restore _tp=name _tk=string _th=p _tt='timer restore NAME' _td='A stopped timer back, while its end has not passed.' ;;
+        timer_restore)     _ts=clock _ta=timer-restore _tp=name _tk=string _th=pf _tt='timer restore NAME' _td='A stopped timer back, while its end has not passed.' ;;
         timer_again)       _ts=clock _ta=timer-again _tp=name _tk=string _th=p _tt='timer again NAME' _td='An ended timer started again, the same length.' ;;
         stopwatch_run)     _ts=clock _ta=stopwatch-run _th=p _tt='stopwatch run' _td='Start the stopwatch from where it stands, or stop it.' ;;
         stopwatch_lap)     _ts=clock _ta=stopwatch-lap _th=p _tt='stopwatch lap' _td='Mark a lap at the time run; 99 at most.' ;;
@@ -380,7 +380,7 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
         storage_disconnect) _ts=storage _ta=disconnect _tp=address _tk=string _th=ia _tt='storage disconnect ADDRESS' _td='Disconnect a network drive by its address from the storage rows. It stays saved.' ;;
         storage_forget)    _ts=storage _ta=forget _tp=address _tk=string _th=da _tt='storage forget ADDRESS' _td='Disconnect a saved network drive and forget it. Its password stays in the keyring.' ;;
         storage_login)     _ts=storage _ta=login _tp=address _tk=string _te='state:on|off' _th=ia _tt='storage login ADDRESS' _td='Connect a saved network drive at each login, or stop.' ;;
-        storage_restore)   _ts=storage _ta=restore _tp=address _tk=string _te='saved:login|yes|no connected:yes|no' _th=fda _tt='storage restore ADDRESS' _td='Put a network drive back as it was before a step, the undo of connect, disconnect, forget and login: saved to connect at login, saved, or not saved; connected or not. The address carries the saved user.' ;;
+        storage_restore)   _ts=storage _ta=restore _tp=address _tk=string _te='saved:login|yes|no connected:yes|no record?:forget' _th=fda _tt='storage restore ADDRESS' _td='Put a network drive back as it was before a step, the undo of connect, disconnect, forget and login: saved to connect at login, saved, or not saved; connected or not. The address carries the saved user.' ;;
         power_lock)        _ts=power _ta=lock _th=o _tt='power lock' _td='Lock the screen.' ;;
         power_suspend)     _ts=power _ta=suspend _th='' _tt='power suspend' _td='Lock the screen and suspend the machine. The answer comes when it wakes.' ;;
         power_logout)      _ts=power _ta=logout _th=d _tt='power logout' _td='Log out. Every window closes and the session ends.' ;;
@@ -488,6 +488,7 @@ action_tool() {   # action_tool SECTION "ACTION [ARG]" -> _tool and _tv; false w
     _av=${2%% *}; _tv=''; [ "$_av" = "$2" ] || _tv=${2#* }
     case $1:$_av in apps:close|apps:focus) _tool=window_$_av; tool_spec "$_tool"; return ;; esac   # said of an app, done to its window
     case $1:$_av in bar:pad-place|bar:pad-view|bar:pad-band) _tool=pad_${_av#pad-}; tool_spec "$_tool"; return ;; esac   # the pad's rows are the bar's (v0.193)
+    case $1:$_av in clock:timer-*|clock:stopwatch-*) _tool=${_av%%-*}_${_av#*-}; tool_spec "$_tool"; return ;; esac   # the timers' and the stopwatch's steps are the clock's, by their own names (#a5-timer)
     _tool=${1}_$_av; while case $_tool in *-*) true ;; *) false ;; esac; do _tool=${_tool%%-*}_${_tool#*-}; done   # dashes as underscores, no process
     if tool_spec "$_tool" && [ "$_ts" = "$1" ] && [ "$_ta" = "$_av" ]; then return 0; fi
     [ "$1" = theme ] && [ -z "$_tv" ] && tool_spec theme_palette || return 1   # a palette's step is its name alone
@@ -630,7 +631,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no "))) or ($s == "wifi" and (.[0] | test(":row:(why|looking)$")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
                 + (if $s == "scanners" and .[3] == "scanners_photo" then {more: [{name: "scanners_photo", arguments: ((.[4] | fromjson) + {format: "png"}), said: "scan as PNG"}]} else {} end)   # the PNG of a photo is a step; Enter keeps the JPEG
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
-                    if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"delete"}]} else {} end
+                    if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}]} else {} end
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}' \
         | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
@@ -767,7 +768,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 elif (.tool.name // "") == "layout_save" then .tool.ask = ["name"]
                 elif (.tool.name // "") == "layout_rename" then .tool.ask = ["to"]
                 elif $s == "layout" and .group == "recent" then .more = [{name: "layout_rename", arguments: {name: .tool.arguments.name}, ask: ["to"], said: "save as"}, {name: "layout_delete", arguments: {name: .tool.arguments.name}, said: "forget"}]
-                elif $s == "layout" and (.tool.name // "") == "layout_open" then .more = [{name: "layout_rename", arguments: {name: .tool.arguments.name}, ask: ["to"], said: "rename"}, {name: "layout_delete", arguments: {name: .tool.arguments.name}, said: "delete"}]
+                elif $s == "layout" and (.tool.name // "") == "layout_open" then .more = [{name: "layout_rename", arguments: {name: .tool.arguments.name}, ask: ["to"], said: "rename"}, {name: "layout_delete", arguments: {name: .tool.arguments.name}, said: "remove"}]
                 elif (.tool.name // "") == "clock_zone" then .tool.ask = ["zone"]
                 elif (.tool.name // "") == "storage_connect" and (.tool.arguments.address // "") == "" then .tool.ask = ["address", "user", "password"] | .tool.arguments = {}   # connect to server
                 elif (.tool.name // "") == "storage_unlock" then .tool.ask = ["password"]   # the passphrase: the person types it, masked
@@ -782,9 +783,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"]}[.id]) as $o
                 | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows hold it as their third step
             | .rows |= map(if $s == "clock" and (.tool.name // "") == "timer_start" then .tool = (.tool + {arguments: {}, ask: ["length"]})   # the timers of the calendar (#a5-timer)
-              elif $s == "clock" and (.tool.name // "") == "timer_pause" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "stop", key: "F8"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "1"}), said: "one minute more"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "5"}), said: "five minutes more"}]}
-              elif $s == "clock" and (.tool.name // "") == "timer_again" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "done", key: "F8"}]}
-              elif $s == "clock" and (.tool.name // "") == "stopwatch_run" then . + {more: [{name: "stopwatch_lap", arguments: {}, said: "lap", key: "F6"}, {name: "stopwatch_clear", arguments: {}, said: "clear", key: "F8"}]}
+              elif $s == "clock" and (.tool.name // "") == "timer_pause" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "stop"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "1"}), said: "one minute more"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "5"}), said: "five minutes more"}]}
+              elif $s == "clock" and (.tool.name // "") == "timer_again" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "done"}]}
+              elif $s == "clock" and (.tool.name // "") == "stopwatch_run" then . + {more: [{name: "stopwatch_lap", arguments: {}, said: "lap", key: "F6"}, {name: "stopwatch_clear", arguments: {}, said: "clear"}]}
               else . end)
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
@@ -1016,8 +1017,10 @@ provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN
     fi
     printf '%s\n' "$_id$US$_sg$US$_tx$US$_tn$US$_ag$US${5:-}"
 }
-provide_clock_rows() {
-    jq -cn --arg state "$(time_zone), $(time_sync)" '{title: "clock", state: $state, rows: [{id: "clock:settings", sign: "opens", text: "time", tool: null, more: [], columns: [$state], children: "spark-shell://clock/rows/settings", group: null}], short: ["clock:settings"]}'
+provide_clock_rows() {   # the calendar's clock: the timers and the stopwatch (#a5-timer), then one row that opens the time's settings
+    provide_rows clock settings | jq -c --arg state "$(time_zone), $(time_sync)" '{title: "clock", state: $state,
+        rows: ([.rows[] | select(.id | startswith("clock:row:timer-"))] + [{id: "clock:settings", sign: "opens", text: "time", tool: null, more: [], columns: [$state], children: "spark-shell://clock/rows/settings", group: null}])}
+        | .short = [.rows[].id]'
 }
 provide_title() { [ "$1" != about ] || return 0; [ "$1" != system ] || return 0; [ "$1" != files ] || { files_home_state; return; }; [ "$1" != display ] || { display_state; return; }; panel_title "$1" | sed -n 1p | sed "s/^$1 *//" | scrub_text; }
 

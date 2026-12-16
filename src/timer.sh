@@ -121,6 +121,7 @@ timer_ring() {   # -> the id of each timer whose end has come, rung once: the re
         _tre=$(timer_value "$_trf" END); [ -n "$_tre" ] && [ "$_tre" -le "$_trn" ] && [ -z "$(timer_value "$_trf" RUNG)" ] || continue
         _trw=$(timer_value "$_trf" WORDS); [ -n "$_trw" ] || _trw=$(tl 'the timer')
         _trl=$((_trn - _tre)); _trs=$(tl 'the time is up')
+        [ "$_trl" -le 60 ] || _trl=$((_trl - _trl % 60))   # whole minutes ago, rounded down
         [ "$_trl" -le 2 ] || _trs=$(tl 'it ended %s ago' "$(timer_words_left "$_trl")")
         printf 'RUNG=%s\n' "$_trn" >> "$_trf"
         [ -n "${SPARK_SHELL_NO_CHIME:-}" ] || rem_chime
@@ -209,21 +210,21 @@ timer_started() {   # timer_started ID -> the start's receipt: its length, and a
     if timer_can_ring; then echo "$_tdl"; else echo "$_tdl $(tl '%s no bar of ours runs, so it cannot ring; the calendar shows the time left' "$PANEL_SEP")"; fi
 }
 timer_rows() {   # the calendar's timers, under their heading: a new one, each with its time left and its words (paused, ended), a
-    # file that does not read named; the stopwatch, its laps
+    # file that does not read named; the stopwatch, its laps. Each row's key starts timer-: the calendar takes these rows
     _trh=$(tl timers)
-    printf -- '-\t%s\ttimer-start\t%s||\n' "$(tl 'new timer')" "$_trh"
+    printf -- '-\t%s\ttimer-start\t%s||||timer-new\n' "$(tl 'new timer')" "$_trh"
     timer_files 2> "$TMP/timer.bad" | while IFS= read -r _trf; do
         _tri=${_trf##*/}; _trw=$(timer_value "$_trf" WORDS); [ -n "$_trw" ] || _trw=$(tl timer)
         if [ -n "$(timer_value "$_trf" RUNG)" ]; then _tra="timer-again $_tri"; _trs=$(tl ended)
         else _tra="timer-pause $_tri"; _trs=$(tl '%s left' "$(timer_words_left "$(timer_left "$_trf")")")
             [ -z "$(timer_value "$_trf" LEFT)" ] || _trs=$(tl 'paused, %s left' "$(timer_words_left "$(timer_left "$_trf")")"); fi
-        printf -- '-\t%s %s %s\t%s\t%s||\n' "$_trw" "$PANEL_SEP" "$_trs" "$_tra" "$_trh"
+        printf -- '-\t%s %s %s\t%s\t%s||||timer-%s\n' "$_trw" "$PANEL_SEP" "$_trs" "$_tra" "$_trh" "$_tri"
     done
-    while IFS= read -r _trb; do printf -- '-\t%s\tshow\t%s||\n' "$_trb" "$_trh"; done < "$TMP/timer.bad"
-    stopwatch_ok || { printf -- '-\t%s\tshow\t%s||\n' "$(stopwatch_bad)" "$_trh"; return 0; }
+    _trn=0; while IFS= read -r _trb; do _trn=$((_trn + 1)); printf -- '-\t%s\tshow\t%s||||timer-bad-%s\n' "$_trb" "$_trh" "$_trn"; done < "$TMP/timer.bad"
+    stopwatch_ok || { printf -- '-\t%s\tshow\t%s||||timer-stopwatch\n' "$(stopwatch_bad)" "$_trh"; return 0; }
     if ! _swr=$(stopwatch_time); then _swt="$(tl stopwatch) 00:00 $PANEL_SEP $(tl 'the clock changed')"
     elif [ -e "$STOPWATCH_FILE" ]; then _swt="$(tl stopwatch) $(timer_clock "$_swr")"
     else _swt=$(tl stopwatch); fi
-    printf -- '-\t%s\tstopwatch-run\t%s||\n' "$_swt" "$_trh"
-    _swc=0; for _swl in $(stopwatch_laps); do _swc=$((_swc + 1)); printf -- '-\t%s\tshow\t%s||\n' "$(tl 'lap %s at %s' "$_swc" "$(timer_clock "$_swl")")" "$_trh"; done
+    printf -- '-\t%s\tstopwatch-run\t%s||||timer-stopwatch\n' "$_swt" "$_trh"
+    _swc=0; for _swl in $(stopwatch_laps); do _swc=$((_swc + 1)); printf -- '-\t%s\tshow\t%s||||timer-lap-%s\n' "$(tl 'lap %s at %s' "$_swc" "$(timer_clock "$_swl")")" "$_trh" "$_swc"; done
 }
