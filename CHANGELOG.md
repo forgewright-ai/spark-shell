@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.221.7
+
+- After an update, the notifications switch to the new code as soon as
+  no notice is on the screen. A notice showing at the update kept the
+  old code until the next login.
+
 ## v0.221.6
 
 - Settings' accounts page lists the accounts on a system with no
