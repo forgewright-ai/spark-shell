@@ -2735,7 +2735,7 @@ al_write 1
                         release('inline')
                     result = receive(lambda item: item.get('id') == 3)['result']
                     self.assertFalse(result['isError'], result)
-                    self.assertTrue(any(row['id'] == 'notes:open inline-row-fixture.md'
+                    self.assertTrue(any(row['id'] == 'notes:open inline row fixture.md'
                         for row in result['structuredContent']['rows']['rows']))
                     if scenario == 'new_delivery':
                         wait('delivery')
@@ -3228,11 +3228,11 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         notes = self.home / "notes"
         notes.mkdir()
         (notes / "sample.md").write_text("# Sample\n")
-        probe = self.home / "no-root/awk"
+        probe = self.home / "no-root/stat"
         probe.write_text("#!/usr/bin/env python3\nimport os,sys,time\nfrom pathlib import Path\n"
                          "if sys.argv[-1].endswith('/sample.md') and Path(os.environ['HOME']+'/hold-read').exists():\n"
                          " Path(os.environ['HOME']+'/read.pid').write_text(str(os.getpid()))\n time.sleep(30)\n"
-                         "os.execv("+repr(shutil.which('awk'))+",sys.argv)\n")
+                         "os.execv("+repr(shutil.which('stat'))+",sys.argv)\n")
         probe.chmod(0o700)
         # Where sh's read can end its own wait and say so (bash from 4 on; not dash, not macOS's bash 3.2) a suspended
         # clock is one more stop: the call still times out. Without it the provider waited on that clock for good, and
