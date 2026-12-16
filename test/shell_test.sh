@@ -5902,6 +5902,7 @@ _te0=$(sed -n 's/^END=//p' "$_tmd/timers/$_ti"); tmr timer_add "$_ti" 5 >/dev/nu
 [ "$(tmr panel_inverse clock timer-stop "$_ti")" = "timer-restore $_ti$(printf '\t')the timer is back" ] || _tm="$_tm [undo: $(tmr panel_inverse clock timer-stop "$_ti")]"
 tmr timer_stop "$_ti" >/dev/null; [ ! -e "$_tmd/timers/$_ti" ] || _tm="$_tm [stop]"
 [ "$(tmr timer_act timer-restore "$_ti" 2>&1)" = 'the timer is back' ] && [ -f "$_tmd/timers/$_ti" ] || _tm="$_tm [back]"
+rm -f "$_tmd"/timers/t-*; tmr eval 'timer_start 1m a; timer_start 1m b' >/dev/null; _tn=0; for _tf in "$_tmd"/timers/t-*; do [ ! -e "$_tf" ] || _tn=$((_tn + 1)); done; [ "$_tn" = 2 ] || _tm="$_tm [two started in a second by one process: $_tn files]"
 rm -f "$_tmd"/timers/t-*; printf 'LENGTH=x\nEND=$(touch %s/ran)\n' "$_tmd" > "$_tmd/timers/t-1-1"
 _tb=$(tmr timer_files 2>&1); [ "$_tb" = 'a timer file does not read, and is left alone: t-1-1' ] && [ ! -e "$_tmd/ran" ] || _tm="$_tm [damaged: $_tb]"
 rm -f "$_tmd/timers/t-1-1"; _tn=$(date +%s); printf 'LENGTH=60\nEND=%s\nWORDS=eggs\n' $((_tn - 1)) > "$_tmd/timers/t-$_tn-1"; printf 'LENGTH=60\nEND=%s\nWORDS=tea\n' $((_tn - 600)) > "$_tmd/timers/t-$_tn-2"
@@ -5918,7 +5919,7 @@ case $(tmr timer_rows) in *"lap 99 at"*) ;; *) _tm="$_tm [lap rows]" ;; esac
 printf 'START=$(touch %s/ran)\n' "$_tmd" > "$_tmd/stopwatch"; _tb=$(tmr stopwatch_toggle) && _tm="$_tm [damaged stopwatch run]"
 [ "$_tb" = 'the stopwatch file does not read, and is left alone: stopwatch' ] && [ ! -e "$_tmd/ran" ] && tmr timer_rows | grep -q "$_tb" || _tm="$_tm [damaged stopwatch: $_tb]"
 [ "$(tmr stopwatch_clear)" = 'the stopwatch is cleared' ] && [ ! -e "$_tmd/stopwatch" ] || _tm="$_tm [clear]"
-[ -z "$_tm" ] && ok "timer and stopwatch (#a5-timer): lengths by rule, 24 hours and five at most; pause, go on, five minutes more, stop and its undo; a file that does not read named and never run; each end rung once by the bar's tick, a late one saying how late; done; the stopwatch's laps and its 99th, a stop, a clock set back shows zero, a file that does not read, clear" || bad "timer" "$_tm"
+[ -z "$_tm" ] && ok "timer and stopwatch (#a5-timer): lengths by rule, 24 hours and five at most, two started in one second kept apart; pause, go on, five minutes more, stop and its undo; a file that does not read named and never run; each end rung once by the bar's tick, a late one saying how late; done; the stopwatch's laps and its 99th, a stop, a clock set back shows zero, a file that does not read, clear" || bad "timer" "$_tm"
 # the calendar's timers through the clock's provider, as the dialog reads and calls them: a start from the typed words, its row
 # with its steps, a stop whose undo is its own; the timers are the calendar's rows, not the time's settings page
 rm -rf "$HOME/.local/state/spark-shell/timers"

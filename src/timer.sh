@@ -65,7 +65,9 @@ timer_start() {   # timer_start LENGTH WORDS... -> the new timer's id; refused w
     _tsl=$(timer_length "$1") || { echo "$(tl 'a length is like 10m, 1h30m or 90s, 24 hours at most')"; return 1; }
     shift; _tsw=$(printf '%s' "$*" | tr -d '\000-\037\177' | sed 's/^ *//' | cut_chars 60)
     timer_room || return 1
-    _tsn=$(date +%s); _tsf=$TIMER_DIR/t-$_tsn-$$
+    _tsn=$(date +%s); _tsi=0
+    while [ -e "$TIMER_DIR/t-$_tsn-$$-$_tsi" ]; do _tsi=$((_tsi + 1)); done   # one provider starts two in a second: each its own file
+    _tsf=$TIMER_DIR/t-$_tsn-$$-$_tsi
     timer_write "$_tsf" "LENGTH=$_tsl" "END=$((_tsn + _tsl))" "WORDS=$_tsw" || { echo "$(tl 'the timer could not be kept')"; return 1; }
     printf '%s\n' "${_tsf##*/}"
 }

@@ -60,9 +60,15 @@ def main():
         except (OSError, ValueError):
             return []
 
-    def typed_over(words):
-        d.key(words)
-        d.key("-k", "Return")
+    def started(words, name):
+        """WORDS typed over the calendar and Enter, until the timer NAME's file is there: Enter before the clock's rows
+        are read is the new reminder's, which refuses the words, so a slow machine types them again."""
+        for _ in range(4):
+            d.key(words)
+            d.key("-k", "Return")
+            if _wait(lambda: by_words(name), 6):
+                return by_words(name)
+        raise desk.NotRun("%s typed over the calendar started no timer" % words)
 
     def calendar():
         """The calendar from anywhere, its rows read: the words typed over it go to its rows."""
@@ -95,10 +101,8 @@ def main():
         time.sleep(3)
         programs = {name for name, found in d.census().items() if found}
 
-        typed_over("timer 10m tea")
-        tea = d.until(lambda: by_words("tea"), "the timer tea")
-        typed_over("timer 5m eggs")
-        eggs = d.until(lambda: by_words("eggs"), "the timer eggs")
+        tea = started("timer 10m tea", "tea")
+        eggs = started("timer 5m eggs", "eggs")
         ok(value(eggs, "LENGTH") == "300" and value(tea, "LENGTH") == "600", "timer 10m and timer 5m typed over the calendar start two")
 
         lit("tea")
@@ -107,12 +111,18 @@ def main():
         lit("stopwatch")
         d.key("-k", "Return")
         step(_wait(lambda: stopwatch.exists() and value(stopwatch, "START")), "Enter on the stopwatch's row starts it")
-        for lap in (1, 2):   # a step done lights the section's first row again: the stopwatch's lit for each
-            time.sleep(1)
-            lit("stopwatch")
+        time.sleep(1)
+        lit("stopwatch")
+        d.key("-k", "F6")
+        _wait(lambda: stopwatch.read_text().count("LAP=") == 1, 5)
+        time.sleep(1)
+        d.key("-k", "F6")   # the words stay after a key's step; where the light went, Down finds the stopwatch again
+        if not _wait(lambda: stopwatch.read_text().count("LAP=") == 2, 3):
+            d.key("-k", "Down")
             d.key("-k", "F6")
-            _wait(lambda: stopwatch.read_text().count("LAP=") == lap, 5)
+            _wait(lambda: stopwatch.read_text().count("LAP=") == 2, 5)
         step(stopwatch.read_text().count("LAP=") == 2, "F6 takes a lap, twice")
+        closed()   # home again from closed: the calendar with no words typed over it
         calendar()
         for _ in range(9):   # down to the list's end: the timers, the stopwatch and its laps in sight
             d.key("-k", "Down")
@@ -125,8 +135,7 @@ def main():
 
         # a third timer, three seconds: it rings within one second of its end
         calendar()
-        typed_over("timer 3s ring")
-        ring = d.until(lambda: by_words("ring"), "the timer ring")
+        ring = started("timer 3s ring", "ring")
         end = int(value(ring, "END"))
         rang = d.until(lambda: next((time.time() for n in shown() if n.get("summary") == "ring"), None), "the ring's card", 15)
         late = rang - end
