@@ -15,8 +15,8 @@ import subprocess
 import sys
 import time
 
-import compositor
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
+import compositor  # noqa: E402
 from spark_lang import tr  # noqa: E402
 
 
@@ -358,6 +358,27 @@ def ask_section(runtime, section):
     os.replace(temp, runtime / "spark-home.goto")
 
 
+TAKE_WAIT = 3.0   # seconds: home takes a request on its tick, every 120 ms
+
+
+def taken(runtime, section):
+    """The open home took the page asked for, or the verb says it did not and fails (A6's force quit proof: a page
+    asked of an open home was dropped, and the verb answered 0). A request left untaken is removed, so a later home
+    does not go there unasked."""
+    goto = runtime / "spark-home.goto"
+    deadline = time.monotonic() + TAKE_WAIT
+    while time.monotonic() < deadline:
+        if not goto.exists():
+            return
+        time.sleep(0.05)
+    try:
+        if goto.read_text() == section + "\n":
+            goto.unlink()
+    except OSError:
+        pass
+    raise ValueError("home is open but did not take the page asked for (%s)" % section)
+
+
 def launch(shell, section, own, quiet=False):
     """Home started: as a window of the dialog's own (spark-shell dialog asked for one), or in the terminal's."""
     if own:
@@ -389,11 +410,14 @@ def open_home(shell, section=None, file=None):
     lock = os.open(runtime / "spark-home.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(lock, "w") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
-        if section and home_id(wm("-t", "get_tree")) is not None:
+        asked = section and home_id(wm("-t", "get_tree")) is not None
+        if asked:
             ask_section(runtime, section)   # home is open: it goes there, its draft and its way back kept
         if file:
             ask_section(runtime, file)   # open or about to be: either takes it on its tick, a new one within ten seconds
         if focus_existing():
+            if asked:
+                taken(runtime, section)
             return
         # the dialog's own window first; where it cannot open one (a library it draws with is missing), the terminal's
         for own in (True, False):

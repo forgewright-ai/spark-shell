@@ -634,7 +634,7 @@ provide_about_rows() {   # -> the about section's rows resource: the facts, proj
     # the keys as sway loaded its config and the files it includes, else as the config file or the template binds them
     # voice's row carries the key that talks only where voice is set up here (help's voice part, #a4-help)
     _avo=no; ! voice_here 2>/dev/null || _avo=yes
-    help_keys | python3 "$REPO/lib/home.py" help "$(wm_config_template)" "$(wm_config_file)" 2>/dev/null \
+    help_keys | python3 -I "$REPO/lib/home.py" help "$(wm_config_template)" "$(wm_config_file)" 2>/dev/null \
         | scrub_text | jq -Rn --arg v "$_av" --arg d "$_ad" --arg p "$_ap" --arg n "$_an" --arg voice "$_avo" --slurpfile T "$(lang_json)" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);

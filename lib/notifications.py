@@ -22,6 +22,7 @@ import html
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -98,14 +99,15 @@ class Book:
         self.open = set()       # the ids whose close is still due: apart from where a record is, since a transient one is not kept
         self.dnd = False
 
-    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender="", launch=False, own=False):
+    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender="", launch=False, own=False, s1=False):
         """A notification as an app sent it -> its record, open, and its SENDER's (a unique bus name: the app's name is
         its own word). One that replaces one its sender holds here, on the screen or in the history, keeps its id; so
         does one that stands for another of its sender's on the screen (the STANDS_FOR hint). OWN: sent by spark-shell's
         own process (ours()), kept on the record: one of ours stands for one of ours by the hint across senders, since
         each of spark-shell's cards comes from a notify-send of its own. Never by an id, and never another app's. LAUNCH: the card of a
         launch from home (lib/launch_watch.py's, LAUNCH_HINT): it shows under do not disturb, is never kept, never
-        written and never counted, as the answer to the person's own action."""
+        written and never counted, as the answer to the person's own action. S1: one of the very few cards that rise over
+        a full-screen window (S1_HINT from spark-shell's own notify-send, sends_s1()), marked at its arrival for good."""
         try:
             urgency = int(hints.get("urgency", 1))   # a byte on the bus
         except (TypeError, ValueError, OverflowError):
@@ -132,7 +134,7 @@ class Book:
         self.open.add(nid)
         return {"id": nid, "sender": sender, "app": cut(app, "app"), "summary": cut(summary, "summary"), "body": cut(plain(body), "body"),
                 "urgency": urgency, "category": cut(hints.get("category", ""), "category"), "stands_for": stands_for, "own": bool(own),
-                "actions": pairs, "ms": ms,
+                "s1": bool(s1), "actions": pairs, "ms": ms,
                 "transient": launch or bool(hints.get("transient", False)), "launch": launch,
                 "time": int(now if now is not None else time.time())}
 
@@ -295,6 +297,24 @@ def parent_of(pid):
 
 WATCH = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "launch_watch.py"))
 LAUNCH_HINT = "x-spark-shell-launch"
+
+
+S1_HINT = "x-spark-shell-s1"   # one of the very few cards that would bring the system down: it rises over a full-screen window
+
+
+def sends_s1(pid, notify_send=None):
+    """-> True when PID may send an S1 card: spark-shell's own notify-send (the program itself, resolved, with a parent
+    that runs the entry) or the entry itself. Another program a step of spark-shell's started is not (red on S1)."""
+    if not pid:
+        return False
+    if runs_entry(pid):
+        return True
+    found = notify_send or shutil.which("notify-send")
+    try:
+        exe = os.path.realpath("/proc/%d/exe" % pid)
+    except OSError:
+        return False
+    return bool(found) and exe == os.path.realpath(found) and runs_entry(parent_of(pid))
 
 
 LAUNCH_MOST = 80   # a launch card's summary and its one line below, in characters: what the watcher says, no more
@@ -540,8 +560,14 @@ def serve(state_path, look_path, drawer_cmd):
                     own = ours(int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus")))
                 except dbus.exceptions.DBusException:
                     pass
+            s1 = False
+            if hints.get(S1_HINT):   # asked of the bus only for this hint; another app's is read and dropped
+                try:
+                    s1 = sends_s1(int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus")))
+                except dbus.exceptions.DBusException:
+                    pass
             note = self.book.note(app, int(replaces), summary, body, [str(a) for a in actions], dict(hints), int(timeout),
-                                  sender=str(sender or ""), launch=launch, own=own)
+                                  sender=str(sender or ""), launch=launch, own=own, s1=s1)
             pops = self.book.pops(note, self.draws())
             self.left(self.book.add(note, pops), EXPIRED)
             if pops:

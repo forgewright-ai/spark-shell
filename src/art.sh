@@ -9,9 +9,14 @@
 # file is data: jq reads it, each key is checked, and a picture it names is a
 # plain PNG or JPEG in the variant's own folder.
 # sets: ART_FORMAT ART_SCREENS ART_STILLS_CONF FAMILY_CORE FAMILY_MAX FAMILY_RULES SCENES_PIXEL
-# reads: CONFIG_DIR CORE_DIR LOOKS_DIR OS PALETTE_DIR PANEL_SEP REPO STATE_DIR TAB THEME_FILE_PICTURE_MAX TMP WALL_CACHE WALL_SCENES WALL_SHIPPED
+# reads: CONFIG_DIR CORE_DIR LOOKS_DIR MODE OS PALETTE_DIR PANEL_SEP REPO STATE_DIR TAB THEME_FILE_PICTURE_MAX TMP WALL_CACHE WALL_SCENES WALL_SHIPPED
 ART_FORMAT=1   # a newer format is refused, not half read
 ART_STILLS_CONF=$CONFIG_DIR/stills.conf   # each screen's own still, as sway reads it at its start: drawn once, in the first frame
+art_stills_off() {   # off, off desktop: the stills' file is spark-shell's own and goes; the screens as the person arranged them (screens.conf) stay
+    [ -f "$ART_STILLS_CONF" ] || return 0
+    if [ "$MODE" = dry ]; then row would stills "$ART_STILLS_CONF removed"; return 0; fi
+    rm -f "$ART_STILLS_CONF"; row ok stills "$ART_STILLS_CONF removed"
+}
 FAMILY_CORE=$REPO/gallery/family
 FAMILY_MAX=16384
 SCENES_PIXEL='garoa horizon watch problem continue crossing'

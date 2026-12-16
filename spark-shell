@@ -270,6 +270,8 @@ fi
 . "$REPO/src/quiet.sh"
 # shellcheck source=src/setup.sh
 . "$REPO/src/setup.sh"
+# shellcheck source=src/plan.sh
+. "$REPO/src/plan.sh"
 # shellcheck source=src/bar.sh
 . "$REPO/src/bar.sh"
 # shellcheck source=src/media.sh

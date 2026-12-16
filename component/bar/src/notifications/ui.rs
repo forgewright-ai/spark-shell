@@ -58,6 +58,8 @@ pub struct Look {
     pub pad_y: f64,
     pub top: bool,
     pub motion: bool,
+    /// "dismiss all" in the person's language (the look's all=).
+    pub all: String,
 }
 
 impl Default for Look {
@@ -76,6 +78,7 @@ impl Default for Look {
             pad_y: 12.0,
             top: true,
             motion: true,
+            all: super::DISMISS_ALL.into(),
         }
     }
 }
@@ -99,6 +102,7 @@ impl Look {
             pad_y: size("pad_y", self.pad_y, 200.0),
             top: word("anchor").map_or(self.top, |s| s != "bottom"),
             motion: word("motion").map_or(self.motion, |s| s != "no"),
+            all: word("all").map_or_else(|| self.all.clone(), |s| s.chars().filter(|c| !c.is_control()).take(40).collect()),
         }
     }
 
@@ -236,6 +240,7 @@ impl App {
             }
             let anchored = look.top != self.look.top;
             self.look = look;
+            self.stack.all_words = self.look.all.clone();
             self.stack
                 .look(metrics(&self.lib, &self.font, &self.ruler, &self.look), self.look.top, self.look.motion, now);
             if anchored {
@@ -271,7 +276,7 @@ impl App {
     }
 
     /// The surface as the stack needs it now: there while something shows, of the stack's size, over a
-    /// full-screen window while a critical one is in sight or the keys are the stack's (keys held by a stack
+    /// full-screen window while an S1 card is in sight or the keys are the stack's (keys held by a stack
     /// nobody sees would lock the person out), holding the keyboard while the keys are the stack's.
     fn fit(&mut self) {
         let now = self.now();
@@ -284,7 +289,7 @@ impl App {
             return;
         }
         let keyed = self.stack.wants_keys();
-        let over = keyed || self.stack.critical();
+        let over = keyed || self.stack.s1();
         if self.layer.is_none() {
             // no screen, no surface: a compositor with none closes it at once, and the next turn would make another
             if self.outputs.outputs().next().is_none() {

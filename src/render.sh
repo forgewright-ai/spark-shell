@@ -103,7 +103,7 @@ render_expr() {   # -> the sed script that renders a template, one s command a l
 render_sed() { printf '%s\n' "$1" > "$TMP/render.sed" && sed -f "$TMP/render.sed" "$2"; }   # render_sed SCRIPT SRC -> SRC through the script, from a file (never one -e line)
 render_tmp() {   # render_tmp SRC DST -- the template through EXPR, every placeholder gone; 1 when it could not be written
     render_sed "$EXPR" "$1" > "$2" 2>"$TMP/store.why" || return 1
-    case $1 in "$(wm_config_template)") python3 "$REPO/lib/home.py" render "$2" 2>"$TMP/store.why" || return 1 ;; esac
+    case $1 in "$(wm_config_template)") python3 -I "$REPO/lib/home.py" render "$2" 2>"$TMP/store.why" || return 1 ;; esac
     if grep -q '@[A-Z_0-9]*@' "$2"; then
         printf 'spark-shell: %s: unrendered placeholder: %s\n' "$1" "$(grep -o '@[A-Z_0-9]*@' "$2" | head -1)" >&2
         exit 1
@@ -209,7 +209,7 @@ pointer_apply() {   # the pointer row of `on desktop`: the two spark themes draw
     if pointer_drawn; then ok pointer "spark-white and spark-black are in $POINTER_DIR"; return 0; fi
     if ! pointer_can; then skip pointer "python3 cannot draw the spark pointer here (spark needs python3 too): sway keeps its built-in cursors"; return 0; fi
     need pointer "draw the spark pointer, spark-white and spark-black, in $POINTER_DIR" || return 0
-    if python3 "$REPO/lib/pointer.py" "$POINTER_DIR" 2>"$TMP/pointer.err" && pointer_drawn; then ok pointer "spark-white and spark-black drawn in $POINTER_DIR"
+    if python3 -I "$REPO/lib/pointer.py" "$POINTER_DIR" 2>"$TMP/pointer.err" && pointer_drawn; then ok pointer "spark-white and spark-black drawn in $POINTER_DIR"
     else row todo pointer "lib/pointer.py failed: $(head -1 "$TMP/pointer.err" 2>/dev/null)"; acting=0; fi
 }
 pointer_off() {   # the two spark themes are spark-shell's own: gone with the desktop
@@ -314,9 +314,18 @@ desktop_look_apply() {   # on and on desktop: the renders, the pointer, and a ru
     look_burst   # the open terminals take the look too: after an upgrade, the slots their new shells draw in
 }
 look_inputs() { printf '%s %s %s' "$(winpad_cmd 2>/dev/null || echo -)" "$(voice_here && echo voice || echo -)" "$(sparkbar_cmd 2>/dev/null || echo -)"; }   # what the titles and the bar's lines are rendered from, beyond the look
-desktop_apply() {
+desktop_apply() {   # on's desktop, first part: the renders and the desktop's own fetches; desktop_root_apply and desktop_models_apply follow in cmd_on
     _dai=$(look_inputs)
+    plan_step "$(tl "the desktop's programs")"
     desktop_look_apply
+    dialog_install
+    home_stale
+    wallpaper_install
+    sparkbar_install
+    winpad_install
+    memory_install
+}
+desktop_root_apply() {   # on's desktop, second part: the steps that ask root, before the login screen and quiet boot
     seat_apply
     sound_apply
     media_apply
@@ -330,20 +339,16 @@ desktop_apply() {
     power_sleep_apply
     lock_pam_apply
     accounts_apply
-    dialog_install
-    home_stale
+}
+desktop_models_apply() {   # on's desktop, last part: the big fetches after every root step, then what reads them
     semantic_install
-    wallpaper_install
-    sparkbar_install
-    winpad_install
-    memory_install
     voice_install
-    [ "$(look_inputs)" = "$_dai" ] || { EXPR=$(render_expr); desktop_look_apply; }   # a component came: the titles and the bar's lines follow
+    [ "$(look_inputs)" = "$_dai" ] || { EXPR=$(render_expr); desktop_look_apply; }   # a component came: the titles and the bar's lines follow (voice_here gives the bar its mic)
     sparkbar_session   # the bar first: the pad starts after it
     winpad_session
     memory_session
     motion_row
-    mcp_apply
+    mcp_apply   # may read the search model
     notify_apply
     hold_apply
 }
