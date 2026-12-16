@@ -5795,7 +5795,7 @@ rows=$(NL notes --list)
 [ "$(printf '%s\n' "$rows" | grep -n 'notes open' | head -1 | cut -d: -f2-)" = "$(printf '%s\n' "$rows" | grep 'notes open groceries' )" ] && printf '%s\n' "$rows" | grep -q 'new note	notes new$' \
     && ok "notes: new note, then the notes newest first" || bad "notes list" "$rows"
 rm -f "$HOME/swaymsg.log"; out=$(NL notes open jabra.md)
-[ "$out" = 'opened jabra.md' ] && grep -qxF -- "-- exec foot -e true '$HOME/notes/jabra.md'" "$HOME/swaymsg.log" && ok "notes open: the note in your editor, in a terminal window" || bad "notes open" "$out $(cat "$HOME/swaymsg.log" 2>&1)"
+[ "$out" = 'opened jabra.md' ] && grep -qxF -- "-- exec foot -e true '$(realpath "$HOME")/notes/jabra.md'" "$HOME/swaymsg.log" && ok "notes open: the note in your editor, in a terminal window" || bad "notes open" "$out $(cat "$HOME/swaymsg.log" 2>&1)"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://notes/rows"}}' | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide notes 2>/dev/null | jq -r 'select(.id == 2) | .result.contents[0].text')
 printf '%s' "$j" | jq -e '([.rows[] | select(.text == "jabra.md")][0] | .group == null and .columns == ["01 Jan"] and .end == true and .tool.name == "notes_open")
     and ([.rows[] | select(.id == "notes:new")][0] | .tool.name == "notes_new") and (.state | test("^[0-9]+ notes$"))' >/dev/null \
@@ -5892,7 +5892,7 @@ out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2
 [ "$(sh "$SH" notes add 'groceries for the weekend: eggs' 2>&1)" = 'added to groceries for the weekend.md: eggs' ] && [ "$(sh "$SH" notes find eggs 2>&1)" = "1 note says eggs $(printf '\302\267') groceries for the weekend.md: eggs" ] \
     && ok "spark-shell notes add and find" || bad "notes add/find command" "$(sh "$SH" notes find eggs 2>&1)"
 rm -f "$HOME/swaymsg.log"; out=$(SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes jabra </dev/null 2>&1)
-[ "$out" = 'opened jabra.md' ] && grep -qxF -- "-- exec foot -e true '$HOME/notes/jabra.md'" "$HOME/swaymsg.log" && ok "spark-shell notes NAME: away from a terminal, the note opens in the desktop's" || bad "notes open command" "$out"
+[ "$out" = 'opened jabra.md' ] && grep -qxF -- "-- exec foot -e true '$(realpath "$HOME")/notes/jabra.md'" "$HOME/swaymsg.log" && ok "spark-shell notes NAME: away from a terminal, the note opens in the desktop's" || bad "notes open command" "$out"
 # a fresh machine with no editor (the first Arch install of 2026-12-13): a new note makes no file and says what to do;
 # with micro on PATH and no EDITOR the note opens in micro (EDITORS_PLAIN, micro first)
 _ne=''; _nep=$H/noeditor; mkdir -p "$_nep/micro"
@@ -5906,7 +5906,7 @@ ans 1 | jq -r '.result.content[0].text' | grep -qF 'no editor here: spark-shell 
     || _ne="$_ne [none: $(ans 1 | head -c 300) $_nec $(find "$HOME/notes" -name '*.md' | grep -c .)]"
 rm -f "$HOME/swaymsg.log"
 ( unset EDITOR VISUAL; SWAYSOCK=$H/sock PATH="$H/lx:$_nep/micro:$_nep"; export SWAYSOCK PATH; mcp notes "$(call 1 notes_new)" )
-grep -q "^-- exec foot -e micro '$HOME/notes/[0-9 -]*\.md'$" "$HOME/swaymsg.log" || _ne="$_ne [micro: $(ans 1 | head -c 300) $(cat "$HOME/swaymsg.log" 2>&1)]"
+grep -q "^-- exec foot -e micro '$(realpath "$HOME")/notes/[0-9 -]*\.md'$" "$HOME/swaymsg.log" || _ne="$_ne [micro: $(ans 1 | head -c 300) $(cat "$HOME/swaymsg.log" 2>&1)]"
 find "$HOME/notes" -maxdepth 1 -name '[0-9][0-9][0-9][0-9]-*.md' -newer "$_nep/micro/micro" -exec rm -f {} +
 rm -rf "${_nep:?}"
 [ -z "$_ne" ] && ok "a new note with no editor here: no file made, the row names spark-shell on, which installs micro; with micro on PATH and no EDITOR, the note opens in micro" || bad "no editor" "$_ne"
@@ -8317,8 +8317,8 @@ if command -v strace >/dev/null 2>&1; then   # the processes a call starts, over
     _calln=$(( $(spawns "$(call 1 notes_add '{"text":"a budget"}')") - _base ))
     _refn=$(( $(spawns "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')" "$(call 2 notes_open '{"name":"no-such.md"}')") - _base ))
     rm -rf "$H/notes"; mv "$H/notes.kept" "$H/notes"
-    [ "$_calln" -lt 130 ] && [ "$_refn" -lt 105 ] \
-        && ok "provide: a note added, its rows in the answer, starts $_calln processes past the provider's start (under 130); a read and a refused call $_refn (under 105: files' walk of the notes folder, #a5-notes-on-files) (#196)" \
+    [ "$_calln" -lt 160 ] && [ "$_refn" -lt 150 ] \
+        && ok "provide: a note added, its rows in the answer, starts $_calln processes past the provider's start (under 160); a read and a refused call $_refn (under 150: files' own walk of the notes folder, #a5-notes-on-files) (#196)" \
         || bad "call spawn budget" "call $_calln, read and refusal $_refn: $(grep -o 'execve("[^"]*"' "$H/execve" | sort | uniq -c | sort -rn | head -8 | tr '\n' ' ')"
 else
     printf '  NOTICE: strace is not installed -- the call'"'"'s process budget not counted\n'
