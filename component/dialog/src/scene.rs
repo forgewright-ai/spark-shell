@@ -1952,7 +1952,11 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 if let K::One { key, .. } = &mut k {
                     // the row's own step is the one Enter takes in its list
                     let own = *n == 0 && app.steps_row.as_ref().is_some_and(|r| r.tool.is_some());
-                    *key = if own { app.cfg.keys.label(HintKey::Enter).to_string() } else { frame::step_key(app, c) };
+                    *key = if own {
+                        app.cfg.keys.label(HintKey::Enter).to_string()
+                    } else {
+                        frame::step_key(app, c)
+                    };
                 }
                 (one, k)
             }),
@@ -4093,7 +4097,12 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let mark = pen.hits.len();
     list(app, pen, &out, page, None, false, still, 0, format!("settings\u{1f}page\u{1f}{label}"));
     // an option on the page is a click away; a click anywhere else on it opens the setting
-    let options: Vec<Hit> = pen.hits.split_off(mark).into_iter().filter(|h| matches!(h.target, Target::Option(..))).collect();
+    let options: Vec<Hit> = pen
+        .hits
+        .split_off(mark)
+        .into_iter()
+        .filter(|h| matches!(h.target, Target::Option(..)))
+        .collect();
     if let Some(n) = shown {
         pen.hit(page.from, page.top, page.to - page.from, page.bottom - page.top, Target::Pick(n));
     }

@@ -3305,9 +3305,15 @@ fn a_rows_actions_open_beside_their_list_with_the_keys_in_boxes() {
         // open, rename and remove: one under the other, each key on its line in a box
         for (step, key) in [("open", "Enter"), ("rename", "F2"), ("remove", "F8")] {
             let at = said.iter().find(|t| t.0 == step && t.3 == Size::Main).unwrap_or_else(|| panic!("{w}: {step}"));
-            let k = said.iter().find(|t| t.0 == key && (t.2 - at.2).abs() < 8.0).unwrap_or_else(|| panic!("{w}: {key} on {step}'s line"));
+            let k = said
+                .iter()
+                .find(|t| t.0 == key && (t.2 - at.2).abs() < 8.0)
+                .unwrap_or_else(|| panic!("{w}: {key} on {step}'s line"));
             let boxed = |f: &(f64, f64, f64, f64)| f.3 == m.px(21.0) && f.0 < k.1 && f.0 + f.2 > k.1 && f.1 < k.2 && f.1 + f.3 > k.2;
-            assert!(s.steps.iter().any(|st| matches!(st, Step::Fill { x, y, w, h, .. } if boxed(&(*x, *y, *w, *h)))), "{w}: {key} in a box");
+            assert!(
+                s.steps.iter().any(|st| matches!(st, Step::Fill { x, y, w, h, .. } if boxed(&(*x, *y, *w, *h)))),
+                "{w}: {key} in a box"
+            );
         }
         if !beside {
             continue;
@@ -3332,10 +3338,15 @@ fn an_option_beside_the_settings_list_is_a_click_away() {
     let mut pad = Provider::new("touchpad");
     pad.ready = true;
     let set = |to: &str| json!({"name": "touchpad_tap", "arguments": {"state": to}});
-    pad.tools = spark_dialog::model::tools(&json!({"tools": [{"name": "touchpad_tap", "annotations": {"readOnlyHint": false, "destructiveHint": false},
-        "inputSchema": {"type": "object", "properties": {"state": {"type": "string", "enum": ["on", "off"]}}, "required": ["state"]}}]}));
-    pad.rows = spark_dialog::model::rows(&json!({"title": "touchpad", "rows": [{"id": "touchpad:row:tap-to-click", "sign": "blank", "text": "tap to click",
-        "switch": {"on": true, "turn_on": set("on"), "turn_off": set("off")}}]}).to_string())
+    pad.tools = spark_dialog::model::tools(
+        &json!({"tools": [{"name": "touchpad_tap", "annotations": {"readOnlyHint": false, "destructiveHint": false},
+        "inputSchema": {"type": "object", "properties": {"state": {"type": "string", "enum": ["on", "off"]}}, "required": ["state"]}}]}),
+    );
+    pad.rows = spark_dialog::model::rows(
+        &json!({"title": "touchpad", "rows": [{"id": "touchpad:row:tap-to-click", "sign": "blank", "text": "tap to click",
+        "switch": {"on": true, "turn_on": set("on"), "turn_off": set("off")}}]})
+        .to_string(),
+    )
     .unwrap();
     a.providers = vec![pad];
     a.pixels = true;
@@ -3343,13 +3354,26 @@ fn an_option_beside_the_settings_list_is_a_click_away() {
     a.came_from = vec![View::Home];
     (a.pane_fits, a.wide, a.wide3) = (true, true, true);
     a.size = size(&a, &m, w, h);
-    let at = a.picks().iter().position(|it| matches!(it, Item::Setting(i) if spark_dialog::app::SETTINGS[*i].0 == "touchpad")).expect("the setting");
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Setting(i) if spark_dialog::app::SETTINGS[*i].0 == "touchpad"))
+        .expect("the setting");
     (a.in_list, a.sel) = (true, at);
     let s = build(&a, &nord(), &m, w, h, &[]);
     let off = s.hits.iter().find(|t| matches!(t.target, Target::Option(_, 1))).expect("off, beside the list");
-    let Some(Target::Option(n, k)) = s.hit(off.x + off.w / 2.0, off.y + off.h / 2.0).cloned() else { panic!("a click on off is the option's") };
+    let Some(Target::Option(n, k)) = s.hit(off.x + off.w / 2.0, off.y + off.h / 2.0).cloned() else {
+        panic!("a click on off is the option's")
+    };
     a.option_at(n, k);
     assert!(!a.providers[0].rows.rows[0].switch.as_ref().unwrap().on, "the switch is off");
-    assert_eq!((a.view.clone(), a.sel), (View::Dest(spark_dialog::app::SETTINGS_DEST), at), "the list stays, its setting lit");
-    assert!(matches!(s.hit(1200.0, 900.0), Some(Target::Pick(i)) if *i == at), "elsewhere the page opens the setting");
+    assert_eq!(
+        (a.view.clone(), a.sel),
+        (View::Dest(spark_dialog::app::SETTINGS_DEST), at),
+        "the list stays, its setting lit"
+    );
+    assert!(
+        matches!(s.hit(1200.0, 900.0), Some(Target::Pick(i)) if *i == at),
+        "elsewhere the page opens the setting"
+    );
 }

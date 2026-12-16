@@ -16,7 +16,9 @@ pub struct Question {
 
 /// An id no person reads: a digest, or a name that ends in one.
 fn opaque(s: &str) -> bool {
-    s.rsplit([':', '/', '-']).next().is_some_and(|t| t.len() >= 16 && t.bytes().all(|b| b.is_ascii_hexdigit()))
+    s.rsplit([':', '/', '-'])
+        .next()
+        .is_some_and(|t| t.len() >= 16 && t.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// An argument's value as a person reads it.
@@ -37,7 +39,9 @@ fn values(call: &Call, but: &str) -> Option<String> {
 
 /// The argument that names what a step acts on.
 fn subject(call: &Call) -> Option<(&str, &str)> {
-    const KEYS: [&str; 12] = ["rule", "name", "layout", "address", "job", "id", "profile", "zone", "device", "target", "prepared", "scanner"];
+    const KEYS: [&str; 12] = [
+        "rule", "name", "layout", "address", "job", "id", "profile", "zone", "device", "target", "prepared", "scanner",
+    ];
     KEYS.iter().find_map(|k| call.arguments.get(*k).and_then(Value::as_str).map(|v| (*k, v)))
 }
 
@@ -46,10 +50,10 @@ fn subject(call: &Call) -> Option<(&str, &str)> {
 fn name_of(call: &Call, rows: &[&Row]) -> Option<String> {
     let (key, value) = subject(call)?;
     let holds = |c: &Call| c.arguments.get(key).and_then(Value::as_str) == Some(value);
-    let row = rows
-        .iter()
-        .find(|r| r.more.iter().chain(r.delete.iter()).any(holds))
-        .or_else(|| rows.iter().find(|r| r.tool.as_ref().is_some_and(|t| t.said.is_some() && t.name != call.name && holds(t))));
+    let row = rows.iter().find(|r| r.more.iter().chain(r.delete.iter()).any(holds)).or_else(|| {
+        rows.iter()
+            .find(|r| r.tool.as_ref().is_some_and(|t| t.said.is_some() && t.name != call.name && holds(t)))
+    });
     match row {
         // a layout's row says its code, and its name beside it
         Some(r) if call.name == "keyboard_remove" => Some(r.columns.first().filter(|c| !c.is_empty()).unwrap_or(&r.text).clone()),
@@ -74,14 +78,22 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "power_restart" => Some((tr("Restart the machine?"), tr("restart"), Some(tr("everything open closes")))),
         "power_logout" => Some((tr("Log out?"), tr("log out"), Some(tr("every window closes")))),
         "files_empty" => Some((tr("Empty the trash?"), tr("empty the trash"), Some(tr("everything in it is deleted for good")))),
-        "wifi_setup" => Some((tr("Set up Wi-Fi on this machine?"), tr("set up"), Some(tr("the network manager is installed and turned on")))),
+        "wifi_setup" => Some((
+            tr("Set up Wi-Fi on this machine?"),
+            tr("set up"),
+            Some(tr("the network manager is installed and turned on")),
+        )),
         "bt_power" if arg("state") == Some("off") => Some((tr("Turn Bluetooth off?"), tr("turn off"), None)),
         "bt_power" => Some((tr("Turn Bluetooth on?"), tr("turn on"), None)),
         "lan_auto" | "wifi_auto" => Some((tr("Get the network address automatically?"), tr("change"), drops())),
         "lan_restore" | "wifi_restore" => Some((tr("Put the network settings back as they were?"), tr("put back"), drops())),
         "firewall_enable" => Some((tr("Turn the firewall on?"), tr("turn on"), Some(tr("you keep it or it goes back by itself")))),
         "firewall_disable" => Some((tr("Turn the firewall off?"), tr("turn off"), Some(tr("you keep it or it goes back by itself")))),
-        "firewall_reconcile" | "firewall_adopt" => Some((tr("Take the firewall as it is now?"), tr("take it"), Some(tr("the change that was cut short can't be undone")))),
+        "firewall_reconcile" | "firewall_adopt" => Some((
+            tr("Take the firewall as it is now?"),
+            tr("take it"),
+            Some(tr("the change that was cut short can't be undone")),
+        )),
         "firewall_confirm" => Some((tr("Keep the firewall as it is now?"), tr("keep it"), None)),
         "firewall_cancel" | "firewall_undo" => Some((tr("Put the firewall back as it was?"), tr("put back"), None)),
         "vpn_restore" => Some((tr("Put the VPN back as it was?"), tr("put back"), drops())),
@@ -123,7 +135,11 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
             Some(g) => Some(format!("{}. {}", trf("gateway %s", g), tr("the connection may drop"))),
             None => drops(),
         };
-        return Some(Question { heading, verb: tr("change"), note });
+        return Some(Question {
+            heading,
+            verb: tr("change"),
+            note,
+        });
     }
     let name = name_of(call, rows)?;
     let n = name.as_str();
@@ -153,15 +169,21 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "storage_lock" => (trf("Lock the drive %s?", n), tr("lock"), None),
         "storage_login" if arg("state") == Some("off") => (trf("Stop connecting %s at login?", n), tr("turn off"), None),
         "storage_login" => (trf("Connect %s at every login?", n), tr("turn on"), None),
-        "storage_forget" => (trf("Forget the network drive %s?", n), tr("forget"), Some(tr("its password stays in the keyring"))),
+        "storage_forget" => (
+            trf("Forget the network drive %s?", n),
+            tr("forget"),
+            Some(tr("its password stays in the keyring")),
+        ),
         "storage_restore" => (trf("Put the network drive %s back as it was?", n), tr("put back"), None),
         "clock_zone" => (trf("Set the time zone to %s?", n), tr("change"), None),
         "theme_delete" => (trf("Delete the theme %s?", n), tr("delete"), None),
         "passwords_remove" => (trf("Remove the password %s?", n), tr("remove"), never()),
         "accounts_disable" => (trf("Stop %s from signing in?", n), tr("disable"), Some(tr("the account's files stay"))),
-        "accounts_remove" if arg("home") == Some("delete") => {
-            (trf("Remove the account %s and its home folder?", n), tr("remove"), Some(tr("its files are deleted for good")))
-        }
+        "accounts_remove" if arg("home") == Some("delete") => (
+            trf("Remove the account %s and its home folder?", n),
+            tr("remove"),
+            Some(tr("its files are deleted for good")),
+        ),
         "accounts_remove" => (trf("Remove the account %s?", n), tr("remove"), Some(tr("its home folder stays"))),
         "accounts_group_remove" => (trf("Remove the group %s?", n), tr("remove"), Some(tr("its members stay"))),
         "accounts_member_remove" => {

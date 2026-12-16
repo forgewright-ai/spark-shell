@@ -1274,12 +1274,7 @@ fn a_question_is_a_page_of_choices_and_the_typed_yes_is_gone() {
         .map(|y| text(&buf, y).trim().to_string())
         .filter(|s| !s.is_empty())
         .collect();
-    assert_eq!(
-        rows,
-        vec!["Close terminal?", "this can't be undone", "close", "keep working"],
-        "{:?}",
-        rows
-    );
+    assert_eq!(rows, vec!["Close terminal?", "this can't be undone", "close", "keep working"], "{:?}", rows);
     let keys = text(&buf, keys_y(40));
     assert!(keys.contains("keep") && keys.contains("Esc") && !keys.contains("yes"), "{:?}", keys);
     assert_eq!(drawn.picks.len(), 2, "two rows to pick");

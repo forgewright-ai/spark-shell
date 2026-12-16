@@ -4070,7 +4070,11 @@ impl App {
         // a batch purge's one question: the count, its names and that it cannot be undone (#a4-trash-select)
         if let Some((heading, note)) = self.files_purge_question(&step.call) {
             let verb = spark_theme::lang::tr("delete for good");
-            return Question { heading, verb, note: Some(note) };
+            return Question {
+                heading,
+                verb,
+                note: Some(note),
+            };
         }
         let mine = |p: usize| p == step.prov;
         let rows: Vec<&model::Row> = self
@@ -4092,7 +4096,11 @@ impl App {
             let last = d.rsplit(". ").next().unwrap_or(d).trim().to_lowercase();
             (!last.is_empty()).then(|| spark_theme::lang::tr(&last))
         });
-        Question { heading: line.clone(), verb: line, note }
+        Question {
+            heading: line.clone(),
+            verb: line,
+            note,
+        }
     }
 
     /// The verb's row of the question.
