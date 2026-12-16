@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The timer, for real (#a5-timer): on the desktop spark-shell on makes (test/desk.py's Desktop), on a headless sway,
 with spark's bar and the dialog. Typed over the calendar, "timer 10m tea" and "timer 5m eggs" start two; Enter on a
-timer's row pauses it; the stopwatch runs and takes laps by key; the bar shows the time left beside the clock; a third
+timer's row pauses it; the stopwatch runs and takes new laps by F7; the bar shows the time left beside the clock; a third
 timer rings within one second of its end, a notification with its words; no process runs that did not run before.
 
     SPARK_SHELL_FENCE=ci SPARK_SHELL_BAR=PATH SPARK_SHELL_DIALOG=PATH python3 -I test/timer_desktop_proof.py [EVIDENCE]
@@ -113,15 +113,15 @@ def main():
         step(_wait(lambda: stopwatch.exists() and value(stopwatch, "START")), "Enter on the stopwatch's row starts it")
         time.sleep(1)
         lit("stopwatch")
-        d.key("-k", "F6")
+        d.key("-k", "F7")
         _wait(lambda: stopwatch.read_text().count("LAP=") == 1, 5)
         time.sleep(1)
-        d.key("-k", "F6")   # the words stay after a key's step; where the light went, Down finds the stopwatch again
+        d.key("-k", "F7")   # the words stay after a key's step; where the light went, Down finds the stopwatch again
         if not _wait(lambda: stopwatch.read_text().count("LAP=") == 2, 3):
             d.key("-k", "Down")
-            d.key("-k", "F6")
+            d.key("-k", "F7")
             _wait(lambda: stopwatch.read_text().count("LAP=") == 2, 5)
-        step(stopwatch.read_text().count("LAP=") == 2, "F6 takes a lap, twice")
+        step(stopwatch.read_text().count("LAP=") == 2, "F7 takes a new lap, twice")
         closed()   # home again from closed: the calendar with no words typed over it
         calendar()
         for _ in range(9):   # down to the list's end: the timers, the stopwatch and its laps in sight

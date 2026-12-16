@@ -5296,7 +5296,8 @@ fn words_typed_over_the_calendar_are_the_new_reminder() {
 #[test]
 fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
     // #a5-timer: "timer 10m tea" and Enter over the calendar is the new timer's step, its length and words the words
-    // after "timer"; F8 on a timer's row is its stop, its removal; F6 on the stopwatch's is the lap, the step that wears it
+    // after "timer"; F8 on a timer's row is its stop, its removal; F7 on the stopwatch's is the new lap, the step that
+    // wears it, and the key row says so; a running timer's time left counts down to its end
     let (mut app, rx, tx) = app_with(&["clock"]);
     let tools = json!([
         {"name": "timer_start", "title": "timer start LENGTH", "inputSchema": {"type": "object", "properties": {"length": {"type": "string"}}, "required": ["length"]}, "annotations": {"destructiveHint": false}},
@@ -5304,10 +5305,11 @@ fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
         {"name": "timer_stop", "title": "timer stop NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}, "annotations": {"destructiveHint": false}},
         {"name": "stopwatch_run", "title": "stopwatch run", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}},
         {"name": "stopwatch_lap", "title": "stopwatch lap", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);
+    let end = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 90;
     let rows = json!({"title": "clock", "rows": [
         {"id": "clock:new", "sign": "opens", "text": "new timer", "tool": {"name": "timer_start", "arguments": {}, "ask": ["length"]}, "more": [], "columns": [], "children": null, "group": "timers"},
-        {"id": "clock:t", "sign": "blank", "text": "eggs \u{b7} 4 min left", "tool": {"name": "timer_pause", "arguments": {"name": "t-1-1"}}, "more": [{"name": "timer_stop", "arguments": {"name": "t-1-1"}, "said": "stop"}], "columns": [], "children": null, "group": "timers"},
-        {"id": "clock:sw", "sign": "blank", "text": "stopwatch 00:12", "tool": {"name": "stopwatch_run", "arguments": {}}, "more": [{"name": "stopwatch_lap", "arguments": {}, "said": "lap", "key": "F6"}], "columns": [], "children": null, "group": "timers"}], "short": []});
+        {"id": "clock:t", "sign": "blank", "text": "eggs", "tool": {"name": "timer_pause", "arguments": {"name": "t-1-1"}}, "more": [{"name": "timer_stop", "arguments": {"name": "t-1-1"}, "said": "stop"}], "columns": ["5 min left"], "until": end, "children": null, "group": "timers"},
+        {"id": "clock:sw", "sign": "blank", "text": "stopwatch 00:12", "tool": {"name": "stopwatch_run", "arguments": {}}, "more": [{"name": "stopwatch_lap", "arguments": {}, "said": "new lap", "key": "F7"}], "columns": [], "children": null, "group": "timers"}], "short": []});
     let seen = Arc::new(Mutex::new(vec![]));
     app.servers.push(stub(0, "clock", rows_stub("clock", tools, rows, seen.clone()), tx));
     app.start();
@@ -5316,6 +5318,9 @@ fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
         app.providers[0].rows.rows[0].key, None,
         "the new timer wears no New key: F7 stays the new reminder's"
     );
+    assert!(app.count_down(), "the time left said again: 90 s is 2 min");
+    assert_eq!(app.providers[0].rows.rows[1].columns, vec!["2 min left".to_string()]);
+    assert!(!app.count_down(), "the same second says nothing new");
     app.view = View::Dest(CALENDAR_DEST);
     app.in_list = false;
     typed(&mut app, "timer 10m tea");
@@ -5331,12 +5336,17 @@ fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
     assert_eq!(seen.lock().unwrap()[1], json!({"name": "timer_stop", "arguments": {"name": "t-1-1"}}));
     let at = app.picks().iter().position(|it| matches!(it, Item::Row(_, 2))).expect("the stopwatch's row");
     at_row(&mut app, View::Dest(CALENDAR_DEST), at);
-    app.hint_key(HintKey::Move);
+    let said = app.hint().iter().map(|(t, _)| t.clone()).collect::<String>();
+    assert!(
+        said.contains("new lap F7") || said.to_lowercase().contains("new lap f7"),
+        "the key row says the lit row's new: {said}"
+    );
+    app.hint_key(HintKey::New);
     assert!(pump(&mut app, &rx, |a| a.running.is_none() && seen.lock().unwrap().len() == 3));
     assert_eq!(
         seen.lock().unwrap()[2],
         json!({"name": "stopwatch_lap", "arguments": {}}),
-        "F6, the key the lap wears"
+        "F7, the key the new lap wears"
     );
 }
 

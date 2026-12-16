@@ -1661,6 +1661,7 @@ fn main() {
                     };
                 }
                 dirty |= app.view_waiting();
+                dirty |= app.count_down();
                 if test_state.on() {
                     test_state.write(&app.test_state());
                 }

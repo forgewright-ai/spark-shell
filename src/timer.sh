@@ -139,6 +139,11 @@ timer_next() {   # -> SECONDS<tab>WORDS of the running timer to end next, for th
         printf '%s\t%s\n' "$_tnl" "$(timer_value "$_tnf" WORDS)"; break
     done
 }
+timer_ends() {   # -> {"ID": END} of each running timer: the calendar counts its time left down to END each second
+    timer_files 2>/dev/null | while IFS= read -r _tef; do
+        _tee=$(timer_value "$_tef" END); [ -z "$_tee" ] || [ -n "$(timer_value "$_tef" RUNG)" ] || printf '%s\t%s\n' "${_tef##*/}" "$_tee"
+    done | jq -Rn '[inputs | split("\t") | {key: .[0], value: (.[1] | tonumber)}] | from_entries'
+}
 timer_tick() {   # each second of the bar's loop: each end come rung; 0 when the line is drawn again now, an end rung or the last
     # minute of one under way, whose seconds it shows. An end two seconds off is waited for here: a line drawn between two
     # looks would make it ring late
@@ -220,7 +225,7 @@ timer_rows() {   # the calendar's timers, under their heading: a new one, each w
         if [ -n "$(timer_value "$_trf" RUNG)" ]; then _tra="timer-again $_tri"; _trs=$(tl ended)
         else _tra="timer-pause $_tri"; _trs=$(tl '%s left' "$(timer_words_left "$(timer_left "$_trf")")")
             [ -z "$(timer_value "$_trf" LEFT)" ] || _trs=$(tl 'paused, %s left' "$(timer_words_left "$(timer_left "$_trf")")"); fi
-        printf -- '-\t%s %s %s\t%s\t%s||||timer-%s\n' "$_trw" "$PANEL_SEP" "$_trs" "$_tra" "$_trh" "$_tri"
+        printf -- '-\t%s\t%s\t%s|%s|||timer-%s\n' "$_trw" "$_tra" "$_trh" "$_trs" "$_tri"   # the time left a column: the calendar counts it down
     done
     _trn=0; while IFS= read -r _trb; do _trn=$((_trn + 1)); printf -- '-\t%s\tshow\t%s||||timer-bad-%s\n' "$_trb" "$_trh" "$_trn"; done < "$TMP/timer.bad"
     stopwatch_ok || { printf -- '-\t%s\tshow\t%s||||timer-stopwatch\n' "$(stopwatch_bad)" "$_trh"; return 0; }

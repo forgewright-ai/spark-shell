@@ -1434,6 +1434,17 @@ fn key_removals(rows: &mut [model::Row], key: &str) {
     }
 }
 
+/// A timer's time left in the words src/timer.sh's timer_words_left says on the bar: minutes until the last minute,
+/// then seconds.
+fn time_left(seconds: u64) -> String {
+    let words = if seconds > 60 {
+        spark_theme::lang::tr("%s min").replacen("%s", &seconds.div_ceil(60).to_string(), 1)
+    } else {
+        spark_theme::lang::tr("%s s").replacen("%s", &seconds.to_string(), 1)
+    };
+    spark_theme::lang::tr("%s left").replacen("%s", &words, 1)
+}
+
 fn key_new_rows(rows: &mut [model::Row], key: &str) {
     if key.is_empty() {
         return;
@@ -5014,8 +5025,8 @@ impl App {
         }
     }
 
-    /// A key a step of the lit row wears (the stopwatch's lap: F6) does that step, as the step picked from its actions
-    /// would (#a5-timer). Files keep their own keys.
+    /// A key a step of the lit row wears (the stopwatch's new lap: F7) does that step, as the step picked from its
+    /// actions would (#a5-timer). Files keep their own keys.
     fn lit_step_key(&mut self, key: HintKey) -> bool {
         let label = self.cfg.keys.label(key).to_string();
         if label.is_empty() || self.files_pane_view().is_some() {
@@ -9572,7 +9583,14 @@ impl App {
                     add(&mut v, if crate::appearance::gallery(&self.view) { "Wallpaper" } else { "View" }, "F3");
                 }
                 let new = self.cfg.keys.label(HintKey::New).to_string();
-                if !new.is_empty() && rows.iter().any(|r| r.key.as_deref() == Some(new.as_str())) {
+                // the lit row's own new, a step that wears the key (the stopwatch's new lap), in its words
+                let lit_new = self
+                    .lit_row()
+                    .filter(|_| self.in_list && !new.is_empty())
+                    .and_then(|(_, r)| r.more.iter().find(|c| c.key.as_deref() == Some(new.as_str())).map(|c| self.step_words(c)));
+                if let Some(words) = lit_new {
+                    add(&mut v, &words, &new);
+                } else if !new.is_empty() && rows.iter().any(|r| r.key.as_deref() == Some(new.as_str())) {
                     add(&mut v, "New", &new);
                 }
                 if rows.iter().any(|r| !r.more.is_empty()) {
@@ -10673,6 +10691,29 @@ impl App {
         if let Some(n) = self.server(p).and_then(|s| s.request("tools/call", params, Kind::Quiet, mcp::T_CALL)) {
             self.quiet.push((n, p, call));
         }
+    }
+
+    /// Each running timer's time left said again as its seconds pass (#a5-timer): the provider sends the end, and
+    /// the row's column counts down to it, as the bar does; at the end the provider's rows are read again, and say it
+    /// ended. True when a row's words changed.
+    pub fn count_down(&mut self) -> bool {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let mut changed = false;
+        for p in self.providers.iter_mut() {
+            for r in p.rows.rows.iter_mut() {
+                let Some(until) = r.until else { continue };
+                let said = time_left(until.saturating_sub(now));
+                if r.columns.first() != Some(&said) {
+                    r.columns = vec![said];
+                    changed = true;
+                }
+                if now >= until {
+                    r.until = None;
+                    p.dirty = true;
+                }
+            }
+        }
+        changed
     }
 
     /// The rows on screen that watch work going on apart (#a4-archive-jobs): about once a second the first of them

@@ -10653,6 +10653,15 @@ msgstr "ningún temporizador se llama %s ahora"
 msgid "paused, %s left"
 msgstr "en pausa, quedan %s"
 
+msgid "one minute more"
+msgstr "un minuto más"
+
+msgid "five minutes more"
+msgstr "cinco minutos más"
+
+msgid "new lap"
+msgstr "nueva vuelta"
+
 msgid "the clock changed"
 msgstr "el reloj cambió"
 

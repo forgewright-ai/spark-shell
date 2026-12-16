@@ -10691,6 +10691,15 @@ msgstr "nenhum timer se chama %s agora"
 msgid "paused, %s left"
 msgstr "pausado, faltam %s"
 
+msgid "one minute more"
+msgstr "mais um minuto"
+
+msgid "five minutes more"
+msgstr "mais cinco minutos"
+
+msgid "new lap"
+msgstr "nova volta"
+
 msgid "the clock changed"
 msgstr "o relógio mudou"
 
