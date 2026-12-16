@@ -278,8 +278,12 @@ wall_thumbs() {   # draws the wallpaper list's pictures missing or stale, 960 wi
     mkdir_state "$THUMB_DIR" || return 0
     # the 480 ones of v0.171 and before went by another name (NAME-PALETTE.png): never shown again, and removed here; one of these 30 days old goes too, as a screen's picture does, and is drawn again when the list opens
     find "$THUMB_DIR" -maxdepth 1 -type f -name '*.png' \( ! -name '*-960.png' -o -mtime +30 \) -exec rm -f {} + 2>/dev/null || :
-    # a 960 square was a wide picture drawn in a square box where no thumbnailer was (before 2026-12-15): drawn again in its shape
-    for _tsq in "$THUMB_DIR"/*-960.png; do [ -f "$_tsq" ] && [ "$(png_size "$_tsq")" = "960 960" ] && rm -f "$_tsq"; done; :
+    # a 960 square was a wide picture drawn in a square box where no thumbnailer was (before 2026-12-15): drawn again in its
+    # shape, once; a truly square picture made after is kept (red on #299)
+    if [ ! -e "$THUMB_DIR/.shape-swept" ]; then
+        for _tsq in "$THUMB_DIR"/*-960.png; do [ -f "$_tsq" ] && [ "$(png_size "$_tsq")" = "960 960" ] && rm -f "$_tsq"; done
+        : > "$THUMB_DIR/.shape-swept" || :
+    fi
     art_stills | while IFS= read -r _asf; do   # the theme's own pictures
         _t=$THUMB_DIR/$THEME-$(art_label "$_asf")-960.png   # the row's own words name it (provide_wall_rows)
         [ -f "$_t" ] || { pic_png "$_asf" "$_t" 960 && wall_thumb_made; } || :

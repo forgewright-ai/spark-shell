@@ -12426,6 +12426,11 @@ if [ "$(uname -s)" != Darwin ]; then
     if command -v rsvg-convert >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
         _pbs=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$2; for f in landscape-1 portrait; do SPARK_SHELL_NO_THUMB=1 pic_png "$1/gallery/core/atlas-awakening/atlas-awakening-$f.jpg" "$2/$f.png" 960 && png_size "$2/$f.png"; done' sh "$REPO" "$(tmpd)" 2>&1 | paste -sd '|' -)
         [ "$_pbs" = '960 540|540 960' ] && ok "a picture drawn small without the thumbnailer: 3840x2160 gives 960x540, a tall one 540x960, no square" || bad "picture shape" "$_pbs"
+        # the old squares go once, behind a marker; a truly square picture drawn after stays (red on #299)
+        _pbq=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$2; THUMB_DIR=$2/thumbs; mkdir -p "$THUMB_DIR"; p=$1/gallery/core/atlas-awakening/atlas-awakening-landscape-1.jpg
+            pic_drawn "$p" 960x960 meet "$THUMB_DIR/old-960.png"; wall_thumbs >/dev/null 2>&1 || :; [ -e "$THUMB_DIR/old-960.png" ] && printf kept || printf gone
+            pic_drawn "$p" 960x960 meet "$THUMB_DIR/square-960.png"; wall_thumbs >/dev/null 2>&1 || :; [ -e "$THUMB_DIR/square-960.png" ] && printf "|kept" || printf "|gone"' sh "$REPO" "$(tmpd)" 2>&1)
+        [ "$_pbq" = 'gone|kept' ] && ok "the 960 squares of before are drawn again once; a square picture drawn after is kept" || bad "square sweep" "$_pbq"
     fi
     sh "$SH" theme nord >/dev/null 2>&1; sh "$SH" theme wallpaper skyline >/dev/null 2>&1   # the look the tests below expect: nord, skyline drawn in it
     [ "$(sh "$SH" theme wallpaper | sed -n 1p | cut -d' ' -f1-2)" = 'wallpaper skyline' ] && ok "theme wallpaper (bare): the drawing's name" || bad "wallpaper bare drawing" "$(sh "$SH" theme wallpaper)"

@@ -438,6 +438,11 @@ appearance_preview() (
         if [ -s "$_made" ]; then
             mkdir_state "$_cache"
             _tmp=$(mktemp "$_cache/.preview.XXXXXX") && cp "$_made" "$_tmp" && mv -f "$_tmp" "$_out" && _picture=$_out
+            # this theme's previews of older stamps go: only this key, an all-digit stamp, this width (red on #299)
+            for _old in "$_cache/$_key"-*-"$_width.png"; do
+                _ost=${_old#"$_cache/$_key"-}; _ost=${_ost%-"$_width.png"}
+                case $_ost in ''|*[!0-9]*) ;; *) [ "$_old" = "$_out" ] || rm -f "$_old" ;; esac
+            done
             [ -z "${_tmp:-}" ] || rm -f "$_tmp"
         fi
     fi
