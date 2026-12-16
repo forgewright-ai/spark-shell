@@ -8798,6 +8798,14 @@ eval "$(sed -n '/^accounts_plain()/p' "$REPO/src/accounts.sh")"
     && accounts_plain ada /srv/ada/.spark-shell /srv/ada/.local/share/spark-shell && ! accounts_plain "/srv/o'neil" && ! accounts_plain '/a|b' && ! accounts_plain '/a&b' \
     && ok "accounts helper add: the new home gets this install's clone and binaries, read as its owner and written as the account; a linked install, a linked binary or another's binary refused; seeded and its groups before the root check, its desktop after the password" \
     || bad "accounts seed" "ok=$_sdok refused=$_sdl1/$_sdc1 $_sdl2 $_sdl3 leak=$_sdleak order=$_sdo; the first seed: $_sdfirst"
+# accounts' UID range with no login.defs (a minimal system, a proof's scratch root): the defaults, and the rows still
+# read under set -e (the awk on a missing file ended the read, and home's accounts never came)
+eval "$(sed -n '/^accounts_def()/p' "$REPO/src/accounts.sh")"
+mkdir -p "$H/adefs/etc"; printf 'UID_MIN\t\t2000\n' > "$H/adefs/etc/login.defs"
+_adn=$(ROOT=$H/adefs-none; set -e; _x=$(accounts_def UID_MIN 1000); echo "got $_x") || _adn="died $?"
+_ady=$(ROOT=$H/adefs; set -e; _x=$(accounts_def UID_MIN 1000); _y=$(accounts_def UID_MAX 60000); echo "got $_x $_y") || _ady="died $?"
+[ "$_adn" = "got 1000" ] && [ "$_ady" = "got 2000 60000" ] \
+    && ok "accounts: the UID range from login.defs, the defaults without one, and no end under set -e" || bad "accounts_def" "none=$_adn defs=$_ady"
 rm -rf "$H/sd"; unset -f sd_seed
 # a person's step to the dialog alone (v0.129.2): another client that names itself (spark's MCP list, the prompt line, spark
 # do) neither sees it nor calls it; nor does a client with no name
@@ -10282,9 +10290,9 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-# thirteen of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
+# sixteen of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
 # notify-update (an update with the session running)
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 17 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 18 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'
@@ -12379,8 +12387,8 @@ if [ "$(uname -s)" != Darwin ]; then
     if command -v python3 >/dev/null 2>&1; then
         mkdir -p "$HOME/pictures"; printf "\377\330$_xjpg" > "$HOME/pictures/photo.jpg"; : > "$H/rsvg.log"
         rc=0; out=$(SPARK_SHELL_NO_THUMB=1 PATH=$H/rsvg:$H/.local/bin:$sys sh "$SH" theme picture ~/pictures/photo.jpg 2>&1) || rc=$?
-        [ "$rc" = 0 ] && grep -q '^rsvg-convert -w 256 -h 256 -o .*/small.png.new .*/pic/wrap.svg$' "$H/rsvg.log" && [ -f "$st_dir/looks/photo/palette.env" ] && grep -qx 'THEME=photo' "$cfg" \
-            && ok "theme picture PATH through rsvg-convert: the picture drawn 256 wide inside an SVG, a look made from it" || bad "rsvg picture" "rc=$rc $out $(cat "$H/rsvg.log")"
+        [ "$rc" = 0 ] && grep -q '^rsvg-convert -w 256 -h 128 -o .*/small.png.new .*/pic/wrap.svg$' "$H/rsvg.log" && [ -f "$st_dir/looks/photo/palette.env" ] && grep -qx 'THEME=photo' "$cfg" \
+            && ok "theme picture PATH through rsvg-convert: the 32 by 16 picture drawn 256 by 128 inside an SVG, a look made from it" || bad "rsvg picture" "rc=$rc $out $(cat "$H/rsvg.log")"
         rc=0; out=$(SPARK_SHELL_NO_THUMB=1 SPARK_SHELL_NO_SVG=1 sh "$SH" theme picture ~/pictures/photo.jpg 2>&1) || rc=$?
         [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: a picture is read through rsvg-convert (the librsvg package), which is not installed; a PNG is read without it' ] && ok "theme picture PATH with no reader: one line names the package" || bad "no reader" "rc=$rc $out"
     fi
@@ -14108,30 +14116,36 @@ else
         && [ "$_o7" = 1 ] && [ "$_o9" = 0 ] && [ "$_o8" = 'the notifications server did not answer: nothing changed' ] \
         && ok "notifications: a server of ours older than the own steps' name gets them under the standard name until it restarts; a refusal under the own name is never sent again under the standard one, and says nothing changed; another program's name gets words, no call" || bad "notifications old server" "$_o1 | $_o2 | rc=$_o3 asked=$_o4 $_o5 $_o6 | rc=$_o7 $_o9 $_o8"
     # an update's restart (on desktop's notify row): a server older than the code installed is asked EndIfIdle; yes, and
-    # the new one starts at once; no, a card is up, and the row says how many; a server from before it could be asked
-    # (no code in its file) is never ended; a new one that does not come up is said
+    # the new one starts at once; no, a card is up, and the row says how many (it ends itself once its screen clears); a
+    # server from before it could be asked (no code in its file) is ended with nothing on its screen and left with a card
+    # up; a new one that does not come up is said
     _nrd=$H/renew; rm -rf "$_nrd"; mkdir -p "$_nrd"
-    nrenew() {   # nrenew CODE ANSWER STARTS -> the rows, then what was asked and started
-        printf '{"pid":1,"born":"x","last":4,"shown":[{"id":3},{"id":4}],"history":[]%s}\n' "${1:+,\"code\":\"$1\"}" > "$_nrd/state"
+    nrenew() {   # nrenew CODE ANSWER STARTS [SHOWN] -> the rows, then what was asked and started
+        _nrsh=${4:-}; [ -n "$_nrsh" ] || _nrsh='[{"id":3},{"id":4}]'   # never a default holding a brace: it would end the expansion
+        printf '{"pid":1,"born":"x","last":4,"shown":%s,"history":[]%s}\n' "$_nrsh" "${1:+,\"code\":\"$1\"}" > "$_nrd/state"
         printf '%s' "$2" > "$_nrd/answer"; rm -f "$_nrd/log"; [ "$3" = up ] && : > "$_nrd/up" || rm -f "$_nrd/up"
         ( REPO=$REPO; . "$REPO/src/core.sh"; . "$REPO/src/notifications.sh"
           tl() { _f=$1; shift; printf "$_f" "$@"; }; tln() { if [ "$1" = 1 ]; then printf "$2" "$1"; else printf "$3" "$1"; fi; }
           notify_file() { printf '%s' "$_nrd/$1"; }
           notify_call() { echo "asked $1" >> "$_nrd/log"; cat "$_nrd/answer"; [ -s "$_nrd/answer" ]; }
           wm_exec() { echo "started $1" >> "$_nrd/log"; }; notify_wait() { [ -e "$_nrd/up" ]; }
+          notify_pid() { cat "$_nrd/old.pid"; }   # a stand-in for the old server: a sleep of the test's own
           notify_renew ) 2>&1
         sed 's#'"$REPO"'#R#' "$_nrd/log" 2>/dev/null | paste -sd'|' -
     }
     _cur=$(sha256sum "$REPO/lib/notifications.py" | cut -d ' ' -f1)
     _r1=$(nrenew '' '' up | paste -sd'#' -); _r2=$(nrenew old 'boolean true' up | paste -sd'#' -); _r3=$(nrenew old 'boolean false' up | paste -sd'#' -)
     _r4=$(nrenew old 'boolean true' down | paste -sd'#' -); _r5=$(nrenew "$_cur" 'boolean true' up | paste -sd'#' -)
+    sleep 30 & echo $! > "$_nrd/old.pid"
+    _r6=$(nrenew '' '' up '[]' | paste -sd'#' -); _r6g=gone; ! kill -0 "$(cat "$_nrd/old.pid")" 2>/dev/null || { _r6g=running; kill "$(cat "$_nrd/old.pid")" 2>/dev/null || :; }
     [ "$_r1" = 'ok     notify       notifications: the server from before this update keeps running until your next login#' ] \
         && [ "$_r2" = 'ok     notify       notifications: the server restarted with this update#asked ai.forgewright.SparkShell.Notifications.EndIfIdle|started R/spark-shell desktop notifications start' ] \
-        && [ "$_r3" = 'ok     notify       notifications restart at your next login: 2 notices are showing#asked ai.forgewright.SparkShell.Notifications.EndIfIdle' ] \
+        && [ "$_r3" = 'ok     notify       notifications restart when the screen is clear: 2 notices are showing#asked ai.forgewright.SparkShell.Notifications.EndIfIdle' ] \
         && [ "$_r4" = 'todo   notify       notifications: the new server did not start; the next notification or your next login starts it#asked ai.forgewright.SparkShell.Notifications.EndIfIdle|started R/spark-shell desktop notifications start' ] \
         && [ "$_r5" = '' ] \
-        && ok "notifications at an update: an older server is asked EndIfIdle and the new one starts at once, or with cards up the row says how many; one from before it could be asked is left to the login, and asked nothing; a start that fails is said; the same code is left alone" \
-        || bad "notifications renew" "1[$_r1] 2[$_r2] 3[$_r3] 4[$_r4] 5[$_r5]"
+        && [ "$_r6" = 'ok     notify       notifications: the server restarted with this update#started R/spark-shell desktop notifications start' ] && [ "$_r6g" = gone ] \
+        && ok "notifications at an update: an older server is asked EndIfIdle and the new one starts at once, or with cards up the row says how many; one from before it could be asked is left to the login with a card up, and ended with none, asked nothing; a start that fails is said; the same code is left alone" \
+        || bad "notifications renew" "1[$_r1] 2[$_r2] 3[$_r3] 4[$_r4] 5[$_r5] 6[$_r6 $_r6g]"
     notify_state '[[14, "chat", "Ping"]]' '[[12, "firefox", "Saved"]]'; _n4=$(nb)
     cp "$HOME/.config/spark-shell/config" "$H/config.keep"; printf 'BAR_GLYPHS=words\n' >> "$HOME/.config/spark-shell/config"; _n5=$(nb); _nf5=$(nf); cp "$H/config.keep" "$HOME/.config/spark-shell/config"
     # the block's click on the bar looks at every one: an id of 0 says so
@@ -14601,29 +14615,33 @@ the machine did not suspend|true' ] \
     [ "$out" = 'the desktop could not be locked, so the machine did not suspend' ] && ! grep -q zzz "$HOME/power.log" 2>/dev/null \
         && ok "desktop power suspend from outside the desktop (ssh): a desktop it cannot lock keeps the machine up" || bad "power suspend unlocked" "$out $(cat "$HOME/power.log" 2>&1)"
     if [ -n "$py3" ]; then   # the sleep hook's verb, as root's su runs it: no session of its own, the desktop found by its socket in the runtime folder
-        mkdir -p "$H/lf" "$H/lfrun"; chmod 700 "$H/lfrun"; "$py3" -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$H/lfrun/sway-ipc.$(id -u).4242.sock"
-        printf '#!/bin/sh\ncase "$*" in *"-x sway") echo 4141; echo 4242 ;; *swaylock*) echo 4444 ;; *) exit 1 ;; esac\n' > "$H/lf/pgrep"; mkdir -p "$H/lfproc/4444"; printf 'SWAYSOCK=%s\0' "$H/lfrun/sway-ipc.$(id -u).4242.sock" > "$H/lfproc/4444/environ"; printf '4444 (swaylock) S 1 4444 4444 0\n' > "$H/lfproc/4444/stat"; printf '#!/bin/sh\necho "$SWAYSOCK $*" >> "$HOME/lf.log"\n' > "$H/lf/swaymsg"; chmod +x "$H/lf/pgrep" "$H/lf/swaymsg"
-        rc=0; out=$(cd / && env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first 2>&1) || rc=$?
-        [ "$rc" = 0 ] && [ -z "$out" ] && grep -qxF "$H/lfrun/sway-ipc.$(id -u).4242.sock -- exec $REPO/spark-shell desktop lock" "$HOME/lf.log" \
+        # the runtime folder at a short path, gone at the end as tmpd's: a unix socket's path is 108 bytes at most, and
+        # under test/prove.sh's nested scratch folders $H/lfrun/sway-ipc.UID.4242.sock was longer, so its bind failed and
+        # stopped the part (the reference machine, 2026-12-16)
+        _lfr=$(mktemp -d /tmp/lf.XXXXXX); printf '%s\n' "$_lfr" >> "$TMPDIRS"
+        mkdir -p "$H/lf"; chmod 700 "$_lfr"; "$py3" -I -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$_lfr/sway-ipc.$(id -u).4242.sock"
+        printf '#!/bin/sh\ncase "$*" in *"-x sway") echo 4141; echo 4242 ;; *swaylock*) echo 4444 ;; *) exit 1 ;; esac\n' > "$H/lf/pgrep"; mkdir -p "$H/lfproc/4444"; printf 'SWAYSOCK=%s\0' "$_lfr/sway-ipc.$(id -u).4242.sock" > "$H/lfproc/4444/environ"; printf '4444 (swaylock) S 1 4444 4444 0\n' > "$H/lfproc/4444/stat"; printf '#!/bin/sh\necho "$SWAYSOCK $*" >> "$HOME/lf.log"\n' > "$H/lf/swaymsg"; chmod +x "$H/lf/pgrep" "$H/lf/swaymsg"
+        rc=0; out=$(cd / && env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$_lfr" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first 2>&1) || rc=$?
+        [ "$rc" = 0 ] && [ -z "$out" ] && grep -qxF "$_lfr/sway-ipc.$(id -u).4242.sock -- exec $REPO/spark-shell desktop lock" "$HOME/lf.log" \
             && ok "desktop power lock-first, the sleep hook's: the desktop of this runtime folder is locked, past a sway that has its own" || bad "power lock-first" "rc=$rc $out $(cat "$HOME/lf.log" 2>&1)"
-        rm -f "$H/lfproc/4444/environ"; printf '#!/bin/sh\nexit 0\n' > "$H/lf/sleep"; chmod +x "$H/lf/sleep"; _l1=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l1=$?
-        printf '#!/bin/sh\nexit 1\n' > "$H/lf/pgrep"; rm -f "$HOME/lf.log"; _l2=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l2=$?
+        rm -f "$H/lfproc/4444/environ"; printf '#!/bin/sh\nexit 0\n' > "$H/lf/sleep"; chmod +x "$H/lf/sleep"; _l1=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$_lfr" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l1=$?
+        printf '#!/bin/sh\nexit 1\n' > "$H/lf/pgrep"; rm -f "$HOME/lf.log"; _l2=0; env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$_lfr" PATH="$H/lf:$PATH" sh "$SH" desktop power lock-first >/dev/null 2>&1 || _l2=$?
         [ "$_l1" = 1 ] && [ "$_l2" = 0 ] && [ ! -e "$HOME/lf.log" ] && ok "desktop power lock-first: a desktop that does not lock is a failure, no desktop is none" || bad "power lock-first no" "$_l1 $_l2 $(cat "$HOME/lf.log" 2>&1)"
         # a sleep that comes with no lock up: the lock is owed. Recorded, said in the log, the screens off; on waking the lock
         # comes first and the screens come on only after it; a lock that fails on waking too gets its ten seconds, then
         # the screens come on and a notification that stays says the session is open
-        lfs=$H/lfrun/sway-ipc.$(id -u).4242.sock; lfo=$H/lfrun/spark-shell-lock.owed; lfl=$HOME/.local/state/spark-shell/lock.log
+        lfs=$_lfr/sway-ipc.$(id -u).4242.sock; lfo=$_lfr/spark-shell-lock.owed; lfl=$HOME/.local/state/spark-shell/lock.log
         printf '#!/bin/sh\ncase "$*" in *"-x sway") echo 4242 ;; *swaylock*) [ ! -e "%s/lfproc/4444/environ" ] || echo 4444 ;; *) exit 1 ;; esac\n' "$H" > "$H/lf/pgrep"
-        lfr() { env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" PATH="$H/lf:$PATH" "$@"; }   # a hook's su: no session of its own
+        lfr() { env -u WAYLAND_DISPLAY -u SWAYSOCK SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$_lfr" PATH="$H/lf:$PATH" "$@"; }   # a hook's su: no session of its own
         rm -f "$HOME/lf.log" "$lfo" "$lfl"; _lo=0; lfr sh "$SH" desktop power lock-first >/dev/null 2>&1 || _lo=$?
         [ "$_lo" = 1 ] && [ -e "$lfo" ] && [ "$(tail -n 1 "$HOME/lf.log")" = "$lfs -- output * power off" ] && grep -q 'the desktop was not locked when the machine went to sleep: it locks first on waking$' "$lfl" \
-            && ok "desktop power lock-first with a lock that does not come up: the machine sleeps with the lock owed: recorded, said in the lock's log, the screens off" || bad "lock owed" "$_lo $(cat "$HOME/lf.log" "$lfl" 2>&1) $(ls "$H/lfrun")"
+            && ok "desktop power lock-first with a lock that does not come up: the machine sleeps with the lock owed: recorded, said in the lock's log, the screens off" || bad "lock owed" "$_lo $(cat "$HOME/lf.log" "$lfl" 2>&1) $(ls "$_lfr")"
         rm -f "$HOME/lf.log"; lfr sh "$SH" desktop power lock-wake >/dev/null 2>&1 || :
         [ "$(cat "$HOME/lf.log")" = "$lfs -- exec $REPO/spark-shell desktop power lock-wake" ] && ok "desktop power lock-wake from the resume hook: the session is told to do it itself" || bad "lock wake from a hook" "$(cat "$HOME/lf.log" 2>&1)"
         # inside the session: a lock that comes up (the stand-in lock appears as a process of this session)
-        printf '#!/bin/sh\necho swaylock >> "$HOME/lf.log"\nprintf "SWAYSOCK=%%s\\0WAYLAND_DISPLAY=wayland-1\\0XDG_RUNTIME_DIR=%%s\\0" "%s" "%s/lfrun" > "%s/lfproc/4444/environ"\n' "$lfs" "$H" "$H" > "$H/lf/swaylock"
+        printf '#!/bin/sh\necho swaylock >> "$HOME/lf.log"\nprintf "SWAYSOCK=%%s\\0WAYLAND_DISPLAY=wayland-1\\0XDG_RUNTIME_DIR=%%s\\0" "%s" "%s" > "%s/lfproc/4444/environ"\n' "$lfs" "$_lfr" "$H" > "$H/lf/swaylock"
         printf '#!/bin/sh\nprintf "%%s\\n" "$(printf "%%s|" "$@")" >> "$HOME/lf.notify"\n' > "$H/lf/notify-send"; chmod +x "$H/lf/swaylock" "$H/lf/notify-send"
-        lfw() { SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$H/lfrun" WAYLAND_DISPLAY=wayland-1 SWAYSOCK=$lfs PATH="$H/lf:$PATH" sh "$SH" desktop power lock-wake; }   # the session's own
+        lfw() { SPARK_SHELL_PROC="$H/lfproc" XDG_RUNTIME_DIR="$_lfr" WAYLAND_DISPLAY=wayland-1 SWAYSOCK=$lfs PATH="$H/lf:$PATH" sh "$SH" desktop power lock-wake; }   # the session's own
         rm -f "$HOME/lf.log" "$HOME/lf.notify"; _lw=0; lfw >/dev/null 2>&1 || _lw=$?
         [ "$_lw" = 0 ] && [ ! -e "$lfo" ] && [ "$(sed -n 1p "$HOME/lf.log")" = "$lfs -- output * power off" ] && [ "$(tail -n 1 "$HOME/lf.log")" = "$lfs -- output * power on" ] \
             && [ "$(grep -n -x swaylock "$HOME/lf.log" | head -1 | cut -d: -f1)" -lt "$(grep -n 'power on$' "$HOME/lf.log" | cut -d: -f1)" ] && [ ! -e "$HOME/lf.notify" ] && grep -q 'locked on waking$' "$lfl" \

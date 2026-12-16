@@ -692,6 +692,8 @@ jobs:
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/force_quit_proof.py' \$HOME/proof/quit"
           # an app opened with Enter from home's apps takes the screen and home steps aside, foot and a slow app (the owner, v0.221); pictures in proof/launch
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/launch_desktop_proof.py' \$HOME/proof/launch"
+          # a theme's picture preview where no thumbnailer is: Mars Conquest's page, a planted square thumb gone, the preview 960 wide in the photo's shape (the owner, v0.221); a picture in proof/preview
+          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/preview_desktop_proof.py' \$HOME/proof/preview"
       - name: the memory guard under real pressure, in a 256 MB cgroup of its own (test/memory_proof.py)
         # root makes the cgroup; the guard, spark-shell and everything in the
         # cgroup run as the plain user. Three hogs are stopped before the
