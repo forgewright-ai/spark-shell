@@ -2367,6 +2367,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
     // a list with a row checked (a pick list) keeps the check's room on every row, so its names stand in one line
     // and stay there as the check moves from group to group
     let checked = rows.iter().any(|r| matches!(&r.k, K::One { sign: "check", .. }));
+    // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
+    let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if matches!(row.k, K::Head(..)) || at == 0 {
@@ -2557,6 +2559,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 let mut e = end;
                 if *tail {
                     e -= pen.text_end(e, base, app.glyphs.opens, Size::Main, t.muted, false) + m.px(8.0);
+                } else if beside && !key.is_empty() {
+                    e -= pen.width(app.glyphs.opens, Size::Main) + m.px(8.0);
                 }
                 if !key.is_empty() && shape.bare {
                     e -= pen.text_end(e, base, key, Size::Small, t.muted, false) + m.px(8.0);

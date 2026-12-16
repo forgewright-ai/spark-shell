@@ -307,10 +307,7 @@ fn category_and_launch_are_choice_rows_that_open_a_checked_list() {
     act(&mut a, Action::Details(ID.into()));
     let ls = lines(&a);
     let cat = line(&ls, &Action::ChooseCategory(ID.into()));
-    assert_eq!(
-        (cat.label.as_str(), cat.value.as_str(), opens(cat)),
-        ("category", "development", true)
-    );
+    assert_eq!((cat.label.as_str(), cat.value.as_str(), opens(cat)), ("category", "development", true));
     let launch = line(&ls, &Action::ChooseLaunch(ID.into()));
     assert_eq!(
         (launch.label.as_str(), launch.value.as_str(), opens(launch)),
@@ -612,9 +609,7 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
     assert!(ls
         .iter()
         .any(|l| l.action == Some(Action::AddCategory) && l.label == "new category" && l.sign.is_empty()));
-    assert!(ls
-        .iter()
-        .any(|l| l.action == Some(Action::Mappings) && l.label == "mappings" && opens(l)));
+    assert!(ls.iter().any(|l| l.action == Some(Action::Mappings) && l.label == "mappings" && opens(l)));
 
     // rename: a form, typed in the prompt, Enter saves it at once
     act(&mut a, Action::Category("Development".into()));

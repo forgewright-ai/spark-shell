@@ -8604,11 +8604,21 @@ impl App {
         }
     }
 
-    /// Whether Enter on this row goes to a page: a place, a list, a page to read, the row's steps, the files to pick
-    /// from. It says what `enter_now` does, branch by branch, and every chevron asks it, in the window and in the grid.
-    /// An object has none, nor has a row that acts where it stands.
+    /// Whether a row ends in the chevron, in the window and in the grid: Enter goes to a page, and the row is a menu's.
+    /// An object has none, whatever it opens: it is selected first.
     pub fn opens_page(&self, it: &Item) -> bool {
-        if !self.pickable_item(it) || self.object(it) {
+        !self.object(it) && self.enter_opens(it)
+    }
+
+    /// Whether a step of a row goes to a page: the view, a list to choose from, the folders to pick from.
+    pub fn step_opens(call: &Call) -> bool {
+        call.children.is_some() || call.pick.is_some() || call.name.ends_with("_preview")
+    }
+
+    /// Whether Enter on this row goes to a page: a place, a list, a page to read, the row's steps, the files to pick
+    /// from. It says what `enter_now` does, branch by branch; a row that acts where it stands goes nowhere.
+    pub fn enter_opens(&self, it: &Item) -> bool {
+        if !self.pickable_item(it) {
             return false;
         }
         if let Some(row) = self.row_ref(it) {
@@ -8629,9 +8639,7 @@ impl App {
         match it {
             Item::Dest(_) | Item::Setting(_) | Item::OpenModels | Item::More(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
             Item::Key(_, _, go) => go.is_some(),
-            Item::StepOf(k) => self
-                .step_call(*k)
-                .is_some_and(|c| c.children.is_some() || c.pick.is_some() || c.name.ends_with("_preview")),
+            Item::StepOf(k) => self.step_call(*k).is_some_and(|c| Self::step_opens(&c)),
             Item::Apps(l) => l.action.as_ref().is_some_and(crate::apps::Action::opens_page),
             Item::Files(l) => l.action.as_ref().is_some_and(crate::files::Action::opens_page),
             _ => false,

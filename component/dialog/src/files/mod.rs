@@ -163,7 +163,7 @@ impl Action {
     pub fn opens_page(&self) -> bool {
         match self {
             Action::Open(_) | Action::View => true,
-            Action::Step(c) => c.name.ends_with("_preview") || c.pick.is_some(),
+            Action::Step(c) => crate::app::App::step_opens(c),
             _ => false,
         }
     }

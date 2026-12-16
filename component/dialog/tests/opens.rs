@@ -39,19 +39,30 @@ fn kinds() -> Vec<(&'static str, Value, bool)> {
         ("a list", json!({"children": "spark-shell://system/rows/updates"}), true),
         ("a page alone", json!({"page": page}), true),
         ("its steps alone", json!({"more": [call("t_one")]}), true),
-        ("a file to pick", json!({"children": "spark-shell://files/rows", "pick": {"tool": "t_pick", "types": ["png"]}}), true),
+        (
+            "a file to pick",
+            json!({"children": "spark-shell://files/rows", "pick": {"tool": "t_pick", "types": ["png"]}}),
+            true,
+        ),
         ("the about", json!({"tool": call("about_open")}), true),
         ("names to choose", json!({"step": step(9)}), true),
         ("a step in place", json!({"tool": call("t_run")}), false),
         ("a step with a page", json!({"tool": call("t_run"), "page": page}), false),
-        ("a switch", json!({"switch": {"on": true, "turn_on": call("t_on"), "turn_off": call("t_off")}}), false),
+        (
+            "a switch",
+            json!({"switch": {"on": true, "turn_on": call("t_on"), "turn_off": call("t_off")}}),
+            false,
+        ),
         ("kept in place", json!({"tool": call("t_keep"), "quiet": true}), false),
     ]
 }
 
 fn at(rows: Vec<Value>) -> App {
     let mut a = App::new(Config::default(), &[]);
-    let files = provider("files", json!([{"id": "files:root", "sign": "opens", "text": "home", "tool": null, "children": "spark-shell://files/rows/L2hvbWU"}]));
+    let files = provider(
+        "files",
+        json!([{"id": "files:root", "sign": "opens", "text": "home", "tool": null, "children": "spark-shell://files/rows/L2hvbWU"}]),
+    );
     a.providers = vec![provider("system", json!(rows)), files, provider("about", json!([row("version", json!({}))]))];
     a.about_idx = Some(2);
     a.came_from = vec![View::Home];
@@ -61,7 +72,10 @@ fn at(rows: Vec<Value>) -> App {
 }
 
 fn light(a: &mut App, text: &str) -> Item {
-    let n = a.picks().iter().position(|it| matches!(it, Item::Row(_, r) if a.providers[0].rows.rows[*r].text == text));
+    let n = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Row(_, r) if a.providers[0].rows.rows[*r].text == text));
     let n = n.unwrap_or_else(|| panic!("{text} is no pick"));
     (a.in_list, a.list_keys, a.sel) = (true, true, n);
     a.picks()[n].clone()
@@ -82,7 +96,10 @@ fn every_kind_of_row_opens_a_page_on_enter_exactly_when_its_chevron_says_so() {
 fn an_object_has_no_chevron_though_it_holds_a_list() {
     // a folder of System's disk use is an object: lit first, then opened
     let folder = json!({"id": "system:folder:/var", "children": "spark-shell://system/rows/space"});
-    let mut a = at(vec![row("var", folder), row("updates", json!({"children": "spark-shell://system/rows/updates"}))]);
+    let mut a = at(vec![
+        row("var", folder),
+        row("updates", json!({"children": "spark-shell://system/rows/updates"})),
+    ]);
     let var = light(&mut a, "var");
     assert!(a.object_pick(a.sel) && !a.opens_page(&var));
     let updates = light(&mut a, "updates");
@@ -91,7 +108,11 @@ fn an_object_has_no_chevron_though_it_holds_a_list() {
 
 #[test]
 fn the_window_and_the_grid_draw_the_themes_sign_on_the_same_rows() {
-    let rows: Vec<Value> = kinds().into_iter().filter(|(t, ..)| !matches!(*t, "names to choose" | "a switch")).map(|(t, w, _)| row(t, w)).collect();
+    let rows: Vec<Value> = kinds()
+        .into_iter()
+        .filter(|(t, ..)| !matches!(*t, "names to choose" | "a switch"))
+        .map(|(t, w, _)| row(t, w))
+        .collect();
     let mut a = at(rows);
     let opens = a.glyphs.opens;
     let says: Vec<(String, bool)> = kinds().into_iter().map(|(t, _, o)| (t.to_string(), o)).collect();
@@ -109,7 +130,10 @@ fn the_window_and_the_grid_draw_the_themes_sign_on_the_same_rows() {
         let y = drawn.iter().find(|w| w.0 == *text).unwrap_or_else(|| panic!("{text} is not drawn")).2;
         let sign = drawn.iter().any(|w| w.0 == opens && (w.2 - y).abs() < 8.0 && w.4 == MUTED);
         assert_eq!(sign, *open, "window: {text}");
-        let line = lines.iter().find(|l| l.contains(text.as_str())).unwrap_or_else(|| panic!("{text} not in the grid"));
+        let line = lines
+            .iter()
+            .find(|l| l.contains(text.as_str()))
+            .unwrap_or_else(|| panic!("{text} not in the grid"));
         assert_eq!(line.trim_end().ends_with(opens), *open, "grid: {line:?}");
         assert!(!line.contains('\u{203a}'), "no second arrow: {line:?}");
     }
@@ -128,4 +152,25 @@ fn a_row_of_steps_marks_the_list_it_opens_and_the_view_not_the_acts() {
     assert_eq!(a.view, View::Steps(0));
     let got: Vec<bool> = a.picks().iter().map(|it| a.opens_page(it)).collect();
     assert_eq!(got, [true, true, false], "view, a list, an act");
+}
+
+/// The actions beside a page (the wide window) say it as the list does: in files and in every other place alike, and
+/// their keys stand in one line with or without the chevron.
+#[test]
+fn the_actions_beside_a_page_wear_the_chevron_and_keep_their_keys_in_line() {
+    let more = json!([
+        {"name": "t_run", "arguments": {}, "said": "run it", "key": "F8"},
+        {"name": "t_list", "arguments": {}, "said": "choose one", "key": "F6", "children": "spark-shell://system/rows/updates"}
+    ]);
+    let with = json!({"children": "spark-shell://system/rows/space", "page": "spark-shell://system/page/x", "more": more});
+    let mut a = at(vec![row("updates", with)]);
+    light(&mut a, "updates");
+    let s = frame(&mut a, 1920.0, 1080.0);
+    let right: Vec<_> = common::words(&s).into_iter().filter(|w| w.1 > 1500.0).collect();
+    let line = |text: &str| right.iter().find(|w| w.0 == text).unwrap_or_else(|| panic!("no {text} in {right:?}")).2;
+    let sign = |text: &str| right.iter().any(|w| w.0 == a.glyphs.opens && (w.2 - line(text)).abs() < 8.0);
+    assert_eq!(["open", "view", "run it", "choose one"].map(sign), [true, true, false, true]);
+    // one width of letter for the two-letter keys: their left edges are one column
+    let keys: Vec<f64> = ["F3", "F8", "F6"].iter().map(|k| right.iter().find(|w| w.0 == *k).unwrap().1).collect();
+    assert!(keys.iter().all(|x| *x == keys[0]), "the keys stand in one line: {keys:?}");
 }
