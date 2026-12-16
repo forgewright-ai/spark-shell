@@ -287,7 +287,9 @@ pub fn under_a_finger(s: &Scene) -> Vec<String> {
         .iter()
         .filter(|t| {
             let cut = s.lists.iter().any(|l| (t.y - l.y).abs() < 0.5 || (t.y + t.h - l.y - l.h).abs() < 0.5);
-            t.w < 44.0 || (t.h < 44.0 && !cut)
+            // the menu's mark has all there is between the window's edge and the search line's text
+            let edge = t.target == scene::Target::Mark && t.x == 0.0;
+            (t.w < 44.0 && !edge) || (t.h < 44.0 && !cut)
         })
         .map(|t| format!("{:?} {}x{}", t.target, t.w, t.h))
         .collect()

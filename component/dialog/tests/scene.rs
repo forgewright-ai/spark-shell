@@ -3242,3 +3242,32 @@ fn no_target_is_under_a_fingers_size() {
     }
     assert!(small.is_empty(), "{small:#?}");
 }
+
+/// A click on the search line is never the menu's: the mark's target ends where the line's text starts, at every text
+/// size (at 10 points 44 px from the window's edge would reach past it).
+#[test]
+fn the_menus_mark_ends_where_the_search_lines_text_starts() {
+    for points in [8.0, 10.0, 12.0, 13.0, 18.0, 24.0] {
+        let m = common::at_points(points);
+        for (w, h) in [(700.0, 900.0), (1920.0, 1080.0)] {
+            let mut a = home();
+            a.size = size(&a, &m, w, h);
+            let s = build(&a, &nord(), &m, w, h, &[]);
+            // the cursor stands on the empty line's first cell
+            let (x, y) = s
+                .steps
+                .iter()
+                .find_map(|st| match st {
+                    Step::Fill { x, y, w, h, .. } if *w == m.cw && *h == m.ch => Some((*x, *y)),
+                    _ => None,
+                })
+                .expect("the cursor");
+            assert_eq!(
+                s.hit(x, y + m.ch / 2.0),
+                Some(&Target::Prompt),
+                "{points}: the text's first pixel is the line's"
+            );
+            assert_eq!(s.hit(x - 1.0, y + m.ch / 2.0), Some(&Target::Mark), "{points}: the one before it is the menu's");
+        }
+    }
+}
