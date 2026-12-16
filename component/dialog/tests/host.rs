@@ -5633,7 +5633,10 @@ provide_vpn_drafts | jq '. + {title:"vpn"}'
 /// does now: "turn on" finds it while it is off, and never turns it off.
 #[test]
 fn a_switch_is_found_by_its_name_and_by_the_verb_enter_does_now() {
-    for (on, finds, not) in [(false, "turn on do not disturb", "turn off do not disturb"), (true, "turn off do not disturb", "turn on do not disturb")] {
+    for (on, finds, not) in [
+        (false, "turn on do not disturb", "turn off do not disturb"),
+        (true, "turn off do not disturb", "turn on do not disturb"),
+    ] {
         let set = |to: &str| json!({"name": "notifications_do_not_disturb", "arguments": {"state": to}});
         let rows = json!({"title": "notifications", "rows": [{"id": "notifications:switch:do_not_disturb", "sign": "blank", "text": "do not disturb", "also": finds, "tool": null, "more": [], "columns": [],
             "switch": {"on": on, "turn_on": set("on"), "turn_off": set("off")}}]});

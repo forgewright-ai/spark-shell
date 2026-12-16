@@ -2494,7 +2494,15 @@ impl App {
         // a theme is shown by its title (Mars Conquest) and still found by the name a command takes (mars-conquest),
         // which its row's id ends with
         let name = row.id.strip_prefix("theme:").and_then(|id| id.rsplit(':').next()).unwrap_or("");
-        let hay = format!("{} {} {} {} {}", self.providers[prov].label, row.text, row.also, row.line.as_deref().unwrap_or(""), name).to_lowercase();
+        let hay = format!(
+            "{} {} {} {} {}",
+            self.providers[prov].label,
+            row.text,
+            row.also,
+            row.line.as_deref().unwrap_or(""),
+            name
+        )
+        .to_lowercase();
         words.to_lowercase().split_whitespace().all(|w| hay.contains(w))
     }
 
@@ -3829,7 +3837,10 @@ impl App {
                 let calls = r.calls();
                 let human_only = !calls.is_empty() && !calls.iter().any(|call| prov.tools.iter().any(|tool| tool.name == call.name && !tool.person));
                 if !human_only && self.home_finds(p, r) {
-                    let text = r.line.clone().unwrap_or_else(|| format!("{}: {}", section, if r.also.is_empty() { &r.text } else { &r.also }));
+                    let text = r
+                        .line
+                        .clone()
+                        .unwrap_or_else(|| format!("{}: {}", section, if r.also.is_empty() { &r.text } else { &r.also }));
                     out.push((Item::Row(p, i), text));
                 }
             }
