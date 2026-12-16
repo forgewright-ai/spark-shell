@@ -14,6 +14,15 @@
 - An app opened with Enter from home takes the screen: home stepped
   aside only when the focus left it before the app said it was open.
 
+## v0.221.1
+
+- Three warnings show over a full-screen window: the battery's
+  shutdown countdown, a shutdown that failed at the battery's last
+  level, and "Memory is running out". They take no keys, and a click
+  beside the card reaches the window. They never show over the lock.
+- Other apps' critical notifications no longer show over a
+  full-screen window. They wait in the notifications list.
+
 ## v0.221
 
 - Notes can be kept in categories: a category is a folder in the

@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
@@ -114,6 +115,46 @@ class Ours(unittest.TestCase):
         first = note(book, sender=":1.10", own=True)
         book.add(first, True)
         self.assertNotEqual(note(book, sender=":1.11", own=True)["id"], first["id"])
+
+
+class S1(unittest.TestCase):
+    """S1: one of the very few cards that rise over a full-screen window. The mark is the sender's, judged at arrival
+    (sends_s1, red's condition 1), and kept on the record as it came."""
+
+    def test_the_mark_is_kept_as_it_came_and_a_replacement_carries_its_own(self):
+        book = Book()
+        battery = {notifications.STANDS_FOR: "battery"}
+        first = book.note("spark-shell", 0, "shutting down at 12:00", "", [], dict(battery), -1, now=100, sender=":1.10", own=True, s1=True)
+        book.add(first, True)
+        self.assertIs(first["s1"], True)
+        stays = book.note("spark-shell", 0, "The machine stays on", "", [], dict(battery), -1, now=101, sender=":1.11", own=True)
+        self.assertEqual((stays["id"], stays["s1"]), (first["id"], False))
+        self.assertIs(note(book, "another app's", **{notifications.S1_HINT: "1"})["s1"], False, "a hint alone marks nothing")
+
+    @unittest.skipUnless(sys.platform == "linux", "a process's program and parent are read in Linux's /proc")
+    def test_the_sender_is_the_named_program_with_a_parent_that_runs_the_entry(self):
+        """notify_send's way: the program itself, resolved, started by a shell that runs spark-shell. The test stands
+        this python in for notify-send, since a machine may have none."""
+        self.assertFalse(notifications.sends_s1(0))
+        run = subprocess.Popen(["sh", "-c", '"$1" -I -c "import time; time.sleep(30)" & echo $!; wait', str(REPO / "spark-shell"), sys.executable],
+                               stdout=subprocess.PIPE, text=True)
+        child = 0
+        try:
+            child = int(run.stdout.readline())
+            for _ in range(100):   # the background job is a fork of the shell until it runs the program
+                if os.path.realpath("/proc/%d/exe" % child) == os.path.realpath(sys.executable):
+                    break
+                time.sleep(0.05)
+            self.assertTrue(notifications.sends_s1(child, notify_send=sys.executable), "the program, its parent the entry")
+            self.assertFalse(notifications.sends_s1(child, notify_send="/bin/sh"), "another program, its parent the entry")
+            self.assertFalse(notifications.sends_s1(os.getpid(), notify_send=sys.executable), "the program, its parent not the entry")
+        finally:
+            for pid in [p for p in (child, run.pid) if p > 0]:   # no pkill in CI's containers; never 0, the whole group
+                try:
+                    os.kill(pid, 9)
+                except (OSError, ValueError):
+                    pass
+            run.wait()
 
 
 class Places(unittest.TestCase):
