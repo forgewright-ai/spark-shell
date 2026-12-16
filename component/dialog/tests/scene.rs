@@ -474,14 +474,14 @@ fn what_home_finds_wears_homes_rows_an_app_with_its_picture() {
 
 #[test]
 fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
-    // (help was such a place until v0.162; how talk works still is)
+    // (help was such a place until v0.162, how talk works until the one size; the readme is prose and stays)
     let mut a = home();
-    a.view = View::Talk;
+    a.view = View::Readme;
     a.came_from.push(View::Home);
     (a.in_list, a.sel) = (false, 0);
     assert_eq!(kind(&a), Kind::Grid);
     let s = scene(&mut a, 600.0, 800.0);
-    let g = s.grid.expect("talk keeps its grid rows");
+    let g = s.grid.expect("the readme keeps its grid rows");
     // the rows' first text column stands on the frame's edge; the rows are kept inside the body's height, and
     // their lit row's bar has the window's width
     assert_eq!(g.x + 2.0 * M.cw, 24.0);
@@ -505,7 +505,7 @@ fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
     let home = word(&s, "home");
     assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Home));
     assert_eq!(
-        words(&s).iter().filter(|w| w.0 == "talk").map(|w| w.1).min_by(f64::total_cmp),
+        words(&s).iter().filter(|w| w.0 == a.title()).map(|w| w.1).min_by(f64::total_cmp),
         Some(word(&s, "home").0 + 7.0 * M.sw),
         "after home and its bar, the way back before them (#a5-touch-home)"
     );
@@ -3179,7 +3179,7 @@ fn at_points(points: f64) -> Metrics {
 #[test]
 fn no_target_is_under_a_fingers_size() {
     type Make = fn() -> App;
-    let pages: [(&str, Make); 5] = [
+    let pages: [(&str, Make); 9] = [
         ("home", home),
         ("apps", apps),
         ("app details", || {
@@ -3190,6 +3190,27 @@ fn no_target_is_under_a_fingers_size() {
         }),
         ("files", files),
         ("notes", notes),
+        ("found", || {
+            let mut a = files();
+            a.view = View::Found(spark_dialog::app::Found::Files, "read".into());
+            a
+        }),
+        ("models", || {
+            let mut a = home();
+            a.view = View::Models;
+            a.models = vec![("small".into(), "serving".into()), ("large".into(), "-".into())];
+            a
+        }),
+        ("talk", || {
+            let mut a = home();
+            a.view = View::Talk;
+            a
+        }),
+        ("connections", || {
+            let mut a = files();
+            a.view = View::Connections;
+            a
+        }),
     ];
     let mut small = std::collections::BTreeSet::new();
     for points in [10.0, 13.0, 18.0] {
@@ -3197,6 +3218,7 @@ fn no_target_is_under_a_fingers_size() {
         for (w, h) in [(700.0, 900.0), (1280.0, 800.0), (1920.0, 1080.0)] {
             for (name, make) in &pages {
                 let mut a = make();
+                assert_ne!(kind(&a), Kind::Grid, "{name} is drawn as rows");
                 a.size = size(&a, &m, w, h);
                 let s = build(&a, &nord(), &m, w, h, &[]);
                 for t in &s.hits {

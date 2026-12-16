@@ -282,7 +282,7 @@ pub fn kind(app: &App) -> Kind {
         // every folder and a row's steps: kind_of gives each its section's body (v0.182)
         View::Folder(..) | View::Steps(_) => kind_of(app, &app.list_items()),
         View::Dest(d) if d == crate::app::SETTINGS_DEST => kind_of(app, &app.list_items()),
-        View::Section(_) | View::Help => kind_of(app, &app.list_items()),
+        View::Section(_) | View::Help | View::Found(..) | View::Models | View::Talk | View::Connections => kind_of(app, &app.list_items()),
         View::Dest(d) if d == crate::app::WORKSPACE_DEST || d == crate::app::CALENDAR_DEST => kind_of(app, &app.list_items()),
         View::About => kind_of(app, &app.list_items()),
         _ => Kind::Grid,
@@ -303,8 +303,11 @@ const PLACES: [&str; 3] = ["notes", "system", "power"];
 
 /// The same, of the items already read.
 fn kind_of(app: &App, items: &[Item]) -> Kind {
-    if app.motion.is_some() || matches!(app.mode, Mode::Confirm(_)) {
+    if app.motion.is_some() {
         return Kind::Grid;
+    }
+    if matches!(app.mode, Mode::Confirm(_)) {
+        return if items.iter().all(known) { Kind::Place } else { Kind::Grid };
     }
     if app.picker.is_some() {
         return Kind::Page;
@@ -322,7 +325,7 @@ fn kind_of(app: &App, items: &[Item]) -> Kind {
         }
         View::Section(p) if items.iter().all(known) && app.providers.get(p).is_some_and(|x| PLACES.contains(&x.label.as_str())) => Kind::Place,
         View::Section(_) if items.iter().all(known) => Kind::Page,
-        View::Help if items.iter().all(known) => Kind::Place,
+        View::Help | View::Found(..) | View::Models | View::Talk | View::Connections if items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::WORKSPACE_DEST && items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::CALENDAR_DEST && items.iter().all(known) => Kind::Calendar,
         // About and the clock's settings in a place's rows (v0.176.3: the grid's 20 px lines)
@@ -332,8 +335,8 @@ fn kind_of(app: &App, items: &[Item]) -> Kind {
         // every other folder, and a row's steps, in its section's body (v0.182: system's pages drew the grid's tight
         // lines, in a column of their own when full screen). Files' finds stay the grid's: they are home's, not a view
         View::Folder(p, _) | View::Steps(p) if items.iter().all(known) => match app.providers.get(p).map(|x| x.label.as_str()) {
-            Some("files") | None => Kind::Grid,
-            Some(l) if PLACES.contains(&l) || l == "window" || l == "layout" => Kind::Place,
+            None => Kind::Grid,
+            Some(l) if PLACES.contains(&l) || l == "window" || l == "layout" || l == "files" => Kind::Place,
             Some(_) => Kind::Page,
         },
         _ => Kind::Grid,
@@ -364,6 +367,13 @@ fn known(it: &Item) -> bool {
             | Item::HelpGo(..)
             | Item::HelpAll(..)
             | Item::StepOf(_)
+            | Item::Question(_)
+            | Item::Model(_)
+            | Item::ModelOpt(_)
+            | Item::TalkOpt(_)
+            | Item::Conn(_)
+            | Item::Provider(_)
+            | Item::OpenModels
     )
 }
 
@@ -1879,6 +1889,18 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         tail: false,
         key: String::new(),
     };
+    // the same with a sign before it, muted where it is not to be had
+    let signed = |sign: &'static str, name: &str, muted: bool, words: String| K::One {
+        icon: None,
+        sign,
+        swatch: vec![],
+        name: name.to_string(),
+        muted,
+        words,
+        end: End::None,
+        tail: false,
+        key: String::new(),
+    };
     let mut k = 0;
     while k < items.len() {
         let it = &items[k];
@@ -2023,6 +2045,52 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     gap(&mut out, m.px(12.0));
                 }
                 made
+            }
+            // a question's two rows, as its verb and keep working
+            Item::Question(verb) => {
+                let words = if *verb {
+                    app.question_verb()
+                } else {
+                    spark_theme::lang::tr("keep working").to_string()
+                };
+                Some((one, plain(&words, String::new())))
+            }
+            Item::Model(i) => app.models.get(*i).map(|(name, state)| {
+                let (sign, said) = match state.as_str() {
+                    "serving" => ("dot", "in use"),
+                    "downloaded" => ("ring", "installed"),
+                    _ => ("blank", "not downloaded"),
+                };
+                (one, signed(sign, name, state == "-", spark_theme::lang::tr(said).to_string()))
+            }),
+            Item::ModelOpt(on) => {
+                let words = if *on { "a model answers what you ask" } else { "off" };
+                let sign = if app.model_on == *on { "dot" } else { "ring" };
+                Some((one, signed(sign, &spark_theme::lang::tr(words), false, String::new())))
+            }
+            Item::TalkOpt(t) => {
+                let words = if *t == crate::app::Talk::Click { "click the mic to talk" } else { "off" };
+                let sign = if app.talk == *t { "dot" } else { "ring" };
+                Some((one, signed(sign, &spark_theme::lang::tr(words), !app.voice_on, String::new())))
+            }
+            Item::Conn(0) => {
+                let at = match &app.server {
+                    Some(s) => spark_theme::lang::trf("your spark server, %s", s),
+                    None => spark_theme::lang::tr("this computer").to_string(),
+                };
+                Some((one, signed("dot", &at, false, spark_theme::lang::tr("in use").to_string())))
+            }
+            Item::Conn(_) => {
+                let words = spark_theme::lang::tr("another server, a cloud provider");
+                Some((one, signed("blank", &words, true, spark_theme::lang::tr("not yet").to_string())))
+            }
+            Item::Provider(i) => app
+                .providers
+                .get(*i)
+                .map(|p| (one, plain(&p.label, spark_theme::lang::tr("this computer, spark-shell").to_string()))),
+            Item::OpenModels => {
+                let at = app.server.clone().unwrap_or_else(|| spark_theme::lang::tr("this computer").to_string());
+                Some((one, plain(app.model_name.as_deref().unwrap_or("spark"), at)))
             }
             // the row that lands a step in the folder shown
             Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.what, String::new()))),
@@ -3726,7 +3794,8 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     let key = format!("place\u{1f}{:?}\u{1f}{}", app.view, app.input);
     // a wide window (v0.174): the frame every place has, the list at the left, the lit row's page, its actions
-    if wide(&m, g.w) {
+    // a question takes the whole window: its words are no page of a row
+    if wide(&m, g.w) && !matches!(app.mode, Mode::Confirm(_)) {
         let f = frame::Frame::new(pen, g);
         let rows = place_rows(app, pen, items, f.list.right - f.list.left - m.px(36.0));
         pen.column = wide_column(app, &m, items, f.list.right - f.list.left);
