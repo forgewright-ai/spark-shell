@@ -9,6 +9,8 @@
   your home, recent first; your folders come first.
 - Files: after Enter on "..", Up and Down move the light at once, as
   after Esc; the folder you came from is lit.
+- Files' key row says F9 for actions, as every other page does; Tab
+  still opens them.
 
 ## v0.221
 
