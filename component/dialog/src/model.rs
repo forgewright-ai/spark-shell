@@ -110,6 +110,37 @@ impl Row {
         crate::search::score(words, &self.text).or_else(|| crate::search::score(words, &self.also))
     }
 
+    /// Whether all it does is open its list and view its page (system's check): full screen's column lists the two.
+    pub fn opens_and_views(&self) -> bool {
+        let acts = self.tool.is_some() || !self.more.is_empty() || self.switch.is_some() || self.step.is_some() || self.pick.is_some();
+        !acts && self.children.is_some() && self.page.is_some()
+    }
+
+    /// The row as its actions list it: one that only opens and views has those two as its steps. `view` is the view's key.
+    pub fn with_steps(mut self, view: &str) -> Row {
+        if self.opens_and_views() {
+            let step = |name: &str, said: &str| Call {
+                name: name.into(),
+                arguments: Map::new(),
+                ask: vec![],
+                said: Some(said.into()),
+                pick: None,
+                value: None,
+                children: None,
+                key: None,
+            };
+            self.tool = Some(Call {
+                children: self.children.clone(),
+                ..step("row_open", "open")
+            });
+            self.more = vec![Call {
+                key: Some(view.to_string()).filter(|k| !k.is_empty()),
+                ..step("row_preview", "view")
+            }];
+        }
+        self
+    }
+
     /// Every call the row offers: its tool, its other steps, each value it can be set to, both ways of a switch.
     pub fn calls(&self) -> Vec<Call> {
         let mut v: Vec<Call> = self.tool.iter().chain(self.more.iter()).cloned().collect();

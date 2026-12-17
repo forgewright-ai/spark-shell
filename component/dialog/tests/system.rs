@@ -198,6 +198,39 @@ fn home_says_the_last_check_and_tools_before_its_rows_says_what_it_holds() {
 }
 
 #[test]
+fn a_row_that_opens_a_list_and_has_a_page_lists_both_in_its_actions_as_full_screen_does() {
+    let mut app = app();
+    let mut rows = menu();
+    rows["rows"][0]["page"] = json!("spark-shell://system/page/check");
+    app.providers[0].rows = model::rows(&rows.to_string()).unwrap();
+    at_system(&mut app);
+    app.in_list = true;
+    app.sel = 0;
+    app.hint_key(HintKey::Actions);
+    assert_eq!(app.view, View::Steps(0), "its actions, the window over");
+    let words = |app: &App| -> Vec<String> { (0..3).filter_map(|k| app.step_call_words(k)).collect() };
+    assert_eq!(words(&app), ["open", "view"]);
+    app.enter();
+    assert_eq!(app.view, View::Folder(0, "spark-shell://system/rows/check".into()), "open: the check's list");
+    app.escape();
+    app.escape();
+    assert_eq!(app.view, View::Section(0), "and back at the system page");
+    app.in_list = true;
+    app.sel = 0;
+    app.hint_key(HintKey::Actions);
+    app.sel = 1;
+    app.enter();
+    assert_eq!(app.view, View::Preview, "view: its page");
+    app.escape();
+    assert_eq!(app.view, View::Section(0));
+    // a row that only opens its list has nothing more to offer
+    app.in_list = true;
+    app.sel = 1;
+    app.hint_key(HintKey::Actions);
+    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("no actions here"));
+}
+
+#[test]
 fn check_is_the_problems_then_one_fix_for_both_then_what_passed() {
     let mut app = app();
     at_page(&mut app, "check", check_page());

@@ -1413,7 +1413,7 @@ fn view_named(providers: &[Provider], name: &str) -> Option<View> {
     match name {
         "apps" => Some(View::Apps),
         "about" => Some(View::About),
-        "chat" => Some(View::Conversation),
+        "chat" | "spark" => Some(View::Conversation),
         "help" => Some(View::Help),
         "clock" | "reminders" => Some(View::Dest(CALENDAR_DEST)), // the bar's clock opens the Calendar
         "window" | "layout" => Some(View::Dest(WORKSPACE_DEST)),
@@ -5861,7 +5861,8 @@ impl App {
     }
 
     /// A bar block clicked while home is open (lib/home.py's request, crate::goto): home goes to that
-    /// block's section as a click on its row would, the draft and the way back kept; true when it moved.
+    /// block's section as a click on its row would, the draft and the way back kept; true when there is
+    /// something new to draw: it moved, or it says it has no such page.
     pub fn go_to(&mut self, name: &str) -> bool {
         // a file being picked, or one to attach, is let go first, at the view it was asked from: left open, the pick
         // followed home to every place after, each list cut to the files it takes and the footer still asking for one
@@ -5873,8 +5874,22 @@ impl App {
                 self.go(v);
                 true
             }
+            None => {
+                self.say_no_page(name);
+                true
+            }
             _ => dropped,
         }
+    }
+
+    /// A place asked for by name that this home was not started with: what stands in for it, or that it is not here.
+    fn say_no_page(&mut self, name: &str) {
+        let said = match name {
+            "undo" if self.undo.is_none() => spark_theme::lang::tr("nothing to undo"),
+            "undo" => format!("{}: {}", spark_theme::lang::tr("undo the last change"), self.cfg.keys.label(HintKey::Undo)),
+            _ => spark_theme::lang::trf("this computer has no %s page", &spark_theme::lang::tr(&section_name(name))),
+        };
+        self.reply(Mark::Note, &said);
     }
 
     /// A question, a value asked for, a pick or an attachment let go, as Esc lets them go; true when one was.
@@ -9501,8 +9516,10 @@ impl App {
                 }
             }
             View::Section(p) if self.providers[*p].label == CLIPBOARD_SECTION => {
-                add(&mut v, "Copy", "Enter");
-                add(&mut v, "Remove", "Delete");
+                if self.providers[*p].rows.rows.iter().any(|r| r.delete.is_some()) {
+                    add(&mut v, "Copy", "Enter");
+                    add(&mut v, "Remove", "Delete");
+                }
             }
             View::Section(p)
                 if self.providers[*p].label == "theme"
@@ -9583,7 +9600,7 @@ impl App {
                 if !new.is_empty() && rows.iter().any(|r| r.key.as_deref() == Some(new.as_str())) {
                     add(&mut v, "New", &new);
                 }
-                if rows.iter().any(|r| !r.more.is_empty()) {
+                if rows.iter().any(|r| !r.more.is_empty() || r.opens_and_views()) {
                     add(&mut v, "Actions", "F9");
                 }
                 // among what the theme's words found, the arrows change a value only on a row that has one
@@ -10313,6 +10330,7 @@ impl App {
             return false;
         }
         let Some((prov, row)) = self.lit_row() else { return false };
+        let row = row.with_steps(self.cfg.keys.label(HintKey::View));
         // the row's own action counts, as the full screen's column lists it (the home walk of 2026-12-14: F9 said "no
         // actions here" beside a column of them, on 11 pages)
         if row.more.is_empty() && row.tool.is_none() {

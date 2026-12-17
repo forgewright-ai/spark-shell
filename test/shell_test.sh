@@ -607,7 +607,7 @@ bar_fixture() {   # a wire up, wifi up at 49/70, a bluetooth controller with a d
 #!/bin/sh
 case "$*" in
     *route*) echo 'default via 192.0.2.1 dev eth0 proto dhcp src 192.0.2.10 metric 100' ;;
-    *"dev eth0"*) echo '2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0' ;;
+    *"dev eth0"*) [ -e "$HOME/eth0.noaddress" ] || echo '2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0' ;;
     *"dev wlan0"*) echo '3: wlan0    inet 192.0.2.20/24 brd 192.0.2.255 scope global wlan0' ;;
 esac
 STUB
@@ -4334,6 +4334,8 @@ rm -rf "$H/run196"; rm -f "$sc196"; [ ! -f "$H/screens.196" ] || mv "$H/screens.
     && ok "input defaults: tap to click on touchpads, repeat at 25 per second" || bad "input defaults" "$(grep '^input' "$swc")"
 rm -f "$HOME/swaymsg.log"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop mouse speed 0.5 2>&1) || rc=$?
+[ "$(sh "$SH" panel mouse --list | sed -n 1p)" = "mouse      speed fast $(printf '\302\267') natural scroll off" ] \
+    && ok "mouse: the status says the speed's word, as its row does" || bad "mouse status" "$(sh "$SH" panel mouse --list | sed -n 1p)"
 [ "$rc" = 0 ] && [ "$out" = 'mouse speed 0.5' ] && grep -qx 'MOUSE_SPEED=0.5' "$HOME/.config/spark-shell/config" \
     && grep -qx -- '-- input type:pointer pointer_accel 0.5' "$HOME/swaymsg.log" && ! grep -q -- 'type:touchpad pointer_accel' "$HOME/swaymsg.log" \
     && grep -qx 'input type:pointer pointer_accel 0.5' "$swc" && grep -qx 'input type:touchpad pointer_accel 0' "$swc" \
@@ -7408,6 +7410,9 @@ STUB
     out=$(sh "$SH" bar panel lan --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "lan        up $SEP 192.0.2.10" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "  lan        address 192.0.2.10	lan show" ] && printf '%s\n' "$out" | grep -q "^  lan        speed 1000 Mb/s	lan show$" && printf '%s\n' "$out" | grep -q "^  lan        gateway 192.0.2.1	lan show$" \
         && ok "panel lan: the address, the speed and the gateway, a look only, first (the old bar panel spelling)" || bad "panel lan" "$out"
+    touch "$HOME/eth0.noaddress"; _ln=$(sh "$SH" panel lan --list); rm -f "$HOME/eth0.noaddress"
+    [ "$(printf '%s\n' "$_ln" | sed -n 1p)" = 'lan        up' ] && ! printf '%s\n' "$_ln" | grep -q 'address' && printf '%s\n' "$_ln" | grep -q 'speed 1000 Mb/s' \
+        && ok "panel lan with no address yet: the status says up alone, and no bare address row" || bad "panel lan no address" "$_ln"
     printf '%s\n' "$out" | awk 'NR > 1 && index($0, " lan ") == 0 { bad = 1 } END { exit bad }' \
         && ok "panel lan: the lan section alone, never every other section after it: building them asked CUPS for a theme's list (#186)" || bad "panel lan rest" "$out"
     touch "$H/nm.on"   # native profile/AP fixture; labels never stand in for identities
@@ -7471,6 +7476,7 @@ STUB
         && ok "undo: after out use hdmi the undo row says out Jabra, first in the list; the journal holds the inverse step" || bad "undo row" "$(sh "$SH" panel --list | sed -n 2,5p) | $(cat "$journal/undo" 2>&1)"
     st=0; out=$(sh "$SH" panel undo all 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = "$TICK out Jabra for programs started from now" ] && [ "$(sh "$SH" panel out --list | sed -n 1p)" = "out        Jabra $SEP 40%" ] && ! sh "$SH" panel --list | grep -q "^  undo       " \
+        && [ "$(sh "$SH" panel undo --list | sed -n 2p)" = "  undo       nothing to undo	undo show" ] \
         && ok "undo all: the inverse played (out is Jabra again), then nothing to undo" || bad "undo all" "st=$st $out $(sh "$SH" panel out --list | sed -n 1p)"
     rm -f "$journal/undo" "$journal/recent"
     mkdir -p "$HOME/.config/spark-shell/layouts"; printf '{"words": "news and music", "why": "the feeds and a player", "main": {"app": "newsboat"}}\n' > "$HOME/.config/spark-shell/layouts/news"
@@ -10810,16 +10816,20 @@ STUB
         && ok "dialog about: the about first, and no logo on it (#40)" || bad "dialog about" "$(cat "$HOME/dialog.argv")"
     sh "$C/spark-shell" dialog wifi >/dev/null 2>&1; [ "$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)" = wifi ] && [ "$(grep -x -- "--provider" "$HOME/dialog.argv" | wc -l)" -ge 3 ] && [ "$(grep -A1 -x -- --provider "$HOME/dialog.argv" | sed -n 2p)" = "$C/spark-shell provide wifi" ] \
         && ok "dialog wifi: the section that opened it first" || bad "dialog wifi" "$(cat "$HOME/dialog.argv")"
+    sh "$C/spark-shell" dialog undo >/dev/null 2>&1; u1="$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1) $(grep -cx -- "$C/spark-shell provide undo" "$HOME/dialog.argv" || :)"
+    sh "$C/spark-shell" dialog spark >/dev/null 2>&1; u2="$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1) $(grep -c 'provide spark$\|provide undo$' "$HOME/dialog.argv" || :)"
+    [ "$u1" = 'undo 1' ] && [ "$u2" = 'spark 0' ] \
+        && ok "dialog undo: its own page, its provider started once; dialog spark: the conversation, no provider" || bad "dialog undo and spark" "$u1 | $u2"
     # VPN's profiles are NetworkManager's: its section is started where NetworkManager runs the network, and nowhere else
     _nm=0; [ ! -e "$HOME/nm.on" ] || _nm=1; rm -f "$HOME/nm.on"
     sh "$C/spark-shell" dialog >/dev/null 2>&1; v0=$(grep -cx -- "$C/spark-shell provide vpn" "$HOME/dialog.argv" || :); f0=$(grep -cx -- "$C/spark-shell provide firewall" "$HOME/dialog.argv" || :)
-    : > "$HOME/dialog.argv"; st=0; out=$(sh "$C/spark-shell" dialog vpn 2>&1) || st=$?; v9=$(cat "$HOME/dialog.argv")
+    : > "$HOME/dialog.argv"; st=0; out=$(sh "$C/spark-shell" dialog vpn 2>&1) || st=$?; v9=$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)
     touch "$HOME/nm.on"
     sh "$C/spark-shell" dialog >/dev/null 2>&1; v1=$(grep -cx -- "$C/spark-shell provide vpn" "$HOME/dialog.argv" || :)
     sh "$C/spark-shell" dialog vpn >/dev/null 2>&1; v2=$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)
     [ "$_nm" = 1 ] || rm -f "$HOME/nm.on"
-    [ "$v0" = 0 ] && [ "$f0" = 1 ] && [ "$v1" = 1 ] && [ "$v2" = vpn ] && [ "$st" -eq 1 ] && [ -z "$v9" ] && [ "$out" = 'spark-shell dialog: VPN profiles are kept by NetworkManager, which does not run the network here' ] \
-        && ok "dialog: vpn is a section where NetworkManager runs the network; elsewhere it is not started (the firewall is), and dialog vpn says why in one line" || bad "dialog vpn" "v0=$v0 f0=$f0 v1=$v1 v2=$v2 st=$st $out"
+    [ "$v0" = 0 ] && [ "$f0" = 1 ] && [ "$v1" = 1 ] && [ "$v2" = vpn ] && [ "$st" -eq 0 ] && [ "$v9" = vpn ] && [ -z "$out" ] \
+        && ok "dialog: vpn is a section where NetworkManager runs the network; elsewhere it is not started (the firewall is), and dialog vpn opens its page, whose rows say why" || bad "dialog vpn" "v0=$v0 f0=$f0 v1=$v1 v2=$v2 st=$st $out"
     sh "$C/spark-shell" dialog >/dev/null 2>&1; c1=$(grep -cx -- "$C/spark-shell provide clock" "$HOME/dialog.argv"); sh "$C/spark-shell" dialog clock >/dev/null 2>&1; c2=$(grep -cx -- "$C/spark-shell provide clock" "$HOME/dialog.argv")
     [ "$c1" = 1 ] && [ "$c2" = 1 ] && [ "$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)" = clock ] \
         && ok "dialog: the clock is started once however the dialog opens, so the Calendar opens from any view" || bad "dialog clock" "$c1 $c2 $(cat "$HOME/dialog.argv")"

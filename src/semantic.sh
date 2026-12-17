@@ -130,7 +130,8 @@ mcp_off() {   # off: our lines off spark's MCP list; a server of yours stays
     row ok mcp "$(printf '%s' "$_mo" | wc -w | tr -d ' ') providers off spark's MCP list"
 }
 dialog_sections() {   # dialog_sections [FIRST] -> the providers the dialog starts, FIRST on top
-    panel_sections "${1:-glance}" | grep -vxE 'spark|undo|glance|chat' || :
+    _dsn='spark|undo|glance|chat'; [ "${1:-}" != undo ] || _dsn='spark|glance|chat'   # undo is a page only where it is asked for
+    panel_sections "${1:-glance}" | grep -vxE "$_dsn" || :
 }
 cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or a section
     if [ "${SPARK_DIALOG_WINDOW:-}" = 1 ] && [ "${1:-}" != chat ] && [ -t 0 ] && [ -t 1 ]; then
@@ -152,7 +153,6 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     pm_detect; theme_load; SND=$(snd_tool)
     _first=${1:-}
     case $_first in ''|about|help|chat|files|clipboard) ;; *) panel_section_ok "$_first" || refuse_in dialog "$_first is not a section of the dialog" ;; esac
-    [ "$_first" != vpn ] || vpn_here || refuse_in dialog 'VPN profiles are kept by NetworkManager, which does not run the network here'
     _db=${SPARK_SHELL_DIALOG:-$DIALOG_BIN}
     if [ -n "${SPARK_SHELL_DIALOG:-}" ]; then
         [ -x "$_db" ] || refuse_in dialog "SPARK_SHELL_DIALOG is not executable"
@@ -161,7 +161,7 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     fi
     case $REPO in *[[:space:]]*) refuse_in dialog "the clone's path holds a space, and a provider is argv words: move it ($REPO)" ;; esac
     set --
-    _ds=$_first; case $_ds in files|chat|help) _ds='' ;; esac   # built-in views are not provider sections
+    _ds=$_first; case $_ds in files|chat|spark|help) _ds='' ;; esac   # built-in views are not provider sections
     for s in $(dialog_sections "$_ds"); do
         [ "$s" != about ] || set -- "$@" --provider "$REPO/spark-shell provide files"   # files just before about
         set -- "$@" --provider "$REPO/spark-shell provide $s"

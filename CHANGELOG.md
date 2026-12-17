@@ -13,6 +13,17 @@
 - A keyboard layout shows its name beside its code.
 - What each setting is set to stands in one column.
 
+## v0.222.10
+
+- VPN opens its page where NetworkManager does not run the network,
+  and the page says why it is empty.
+- Network shows no empty address, mouse says its speed in a word, and
+  clipboard offers copy and remove only when it has something.
+- F9 on system's check and the pages beside it lists open and view, as
+  full screen does.
+- `spark-shell dialog undo` opens the last change to take back, and
+  `spark-shell dialog spark` the conversation.
+
 ## v0.222.9
 
 - Files and notes: click or tap left of a name to select it; the
