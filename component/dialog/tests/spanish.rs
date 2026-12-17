@@ -152,7 +152,7 @@ fn a_pointer_pages_header_is_never_cut_inside_a_word() {
     );
     let s = scene(&mut a, 540.0, 800.0);
     assert!(
-        texts(&s).iter().any(|t| t.0.starts_with("velocidad estándar") && !t.0.ends_with('\u{2026}')),
+        texts(&s).iter().any(|t| t.0.starts_with("velocidad est\u{e1}ndar") && !t.0.ends_with('\u{2026}')),
         "{:?}",
         texts(&s)
     );
