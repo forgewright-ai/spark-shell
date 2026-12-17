@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.222.10
 
 - VPN opens its page where NetworkManager does not run the network,
   and the page says why it is empty.
