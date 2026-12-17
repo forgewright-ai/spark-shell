@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- Low battery steps are kept in `~/.local/state/spark-shell/battery.log`:
+  each warning, the countdown, a cancel and the shut down, with the time
+  and the level.
+
 ## v0.224.7
 
 - Tests and CI only; nothing you see changes.
