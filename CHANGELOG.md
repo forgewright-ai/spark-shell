@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.224.3
+
+- `spark-shell theme install NAME` saves a theme or a wallpaper from the
+  Gallery and leaves your look as it was; `spark-shell theme NAME` or
+  `spark-shell theme wallpaper PATH` uses it. A newer version of the
+  theme in use is worn at once.
+- The Permanent Collection opens with a pair of sections: Chromatic
+  Nocturnes, eight dark themes, and Light & Color Studies, eight light
+  ones. Phosphor Trace hangs in Electronic Modernism and Ink Atlas in Far
+  Horizons. Earth & Pigment is no longer a section. Every theme keeps its
+  name.
+
 ## v0.224.2
 
 
