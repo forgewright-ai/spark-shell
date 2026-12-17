@@ -14,7 +14,8 @@ own "current"; a pref is written only while this process holds the profile's own
     default_apps.py off APP       the look gone; a profile the app never opened goes whole
     default_apps.py status APP
 
-Each prints one JSON line: {"did": WORD, "why": WORDS, ...}; 1 when it was refused or failed, with nothing half done.
+Each prints one JSON line: {"did": WORD, "why": CODE, ...}; 1 when it was refused or failed, with nothing half done.
+src/default_apps.sh says each code to the person.
 Paths and colors come as options: --home --config --state --data --root --bg --fg --accent --mono.
 """
 import argparse
@@ -58,7 +59,7 @@ def folder(base, parts, make=False):
     try:
         for part in parts:
             if part in ("", ".", ".."):
-                raise Refused("a path in it goes up or nowhere")
+                raise Refused("outside")
             if make:
                 try:
                     os.mkdir(part, 0o700, dir_fd=fd)
@@ -67,7 +68,7 @@ def folder(base, parts, make=False):
             try:
                 below = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=fd)
             except NotADirectoryError:
-                raise Refused(f"{part} is a link or no folder") from None
+                raise Refused("link") from None
             os.close(fd)
             fd = below
         yield fd
@@ -82,10 +83,10 @@ def read_at(fd, name):
     except FileNotFoundError:
         return None
     except OSError:
-        raise Refused(f"{name} is a link") from None
+        raise Refused("link") from None
     with os.fdopen(got, "rb") as file:
         if not stat.S_ISREG(os.fstat(got).st_mode):
-            raise Refused(f"{name} is not a file")
+            raise Refused("link")
         return file.read().decode("utf-8", "surrogateescape")
 
 
@@ -177,7 +178,7 @@ class App:
                 continue
             if text is not None:
                 return base, f"{path}/{default_profile(text, base / path)}"
-        raise Refused("no profile yet: open it once first")
+        raise Refused("no-profile")
 
 
 def default_profile(text, root):
@@ -187,21 +188,21 @@ def default_profile(text, root):
     try:
         ini.read_string(text)
     except configparser.Error:
-        raise Refused("its profiles.ini cannot be read") from None
+        raise Refused("unreadable") from None
     installs = {ini[s]["Default"] for s in ini.sections() if s.startswith("Install") and ini[s].get("Default")}
     marked = [ini[s]["Path"] for s in ini.sections()
               if s.startswith("Profile") and ini[s].get("Path") and ini[s].get("Default") == "1"]
     if len(installs) > 1:
-        raise Refused("more than one profile is in use")
+        raise Refused("several")
     path = next(iter(installs), None) or (marked[0] if marked else None)
     if not path:
-        raise Refused("its profiles.ini names no default profile")
+        raise Refused("several")
     if os.path.isabs(path):
         if os.path.commonpath([path, root]) != str(root):
-            raise Refused("its profile is outside the app's own folder")
+            raise Refused("outside")
         path = os.path.relpath(path, root)
     if any(part in ("", ".", "..") for part in path.split("/")):
-        raise Refused("its profile is outside the app's own folder")
+        raise Refused("outside")
     return path
 
 
@@ -215,9 +216,9 @@ def closed(fd):
         try:
             fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            raise Refused("it is open: close it first") from None
+            raise Refused("open") from None
         if linked_lock(fd):
-            raise Refused("it is open: close it first")
+            raise Refused("open")
         yield
     finally:
         os.close(lock)
@@ -263,7 +264,7 @@ class Dress:
         self.app, self.data, self.mono = app, Path(data), mono
         for color in colors.values():
             if not COLOR.fullmatch(color or ""):
-                raise Refused("the theme has a color that is not #rrggbb")
+                raise Refused("color")
         self.colors = colors
 
     def files(self):
@@ -290,7 +291,7 @@ def put_look(fd, texts, wrote):
         for path in texts:
             there = read_at(chrome, Path(path).name)
             if there is not None and digest(there) != wrote.get(path):
-                raise Refused(f"its {Path(path).name} is yours")
+                raise Refused("yours")
         for path, text in texts.items():
             write_at(chrome, Path(path).name, text)
     return {path: digest(text) for path, text in texts.items()}
@@ -333,7 +334,7 @@ def folder_at(fd, name, make=True):
     try:
         below = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=fd)
     except NotADirectoryError:
-        raise Refused(f"its {name} folder is a link") from None
+        raise Refused("link") from None
     try:
         yield below
     finally:
@@ -370,14 +371,14 @@ class Keeper:
             root = f"{base / path}/"
             if where.startswith(root):
                 return folder(base, (path + "/" + where[len(root):]).split("/"))
-        raise Refused("its profile is outside the app's own folder")
+        raise Refused("outside")
 
     def made(self):
         return [p for p, kept in self.record.profiles.items() if kept["made"]]
 
     def make(self):
         if not self.app.build:
-            return {"did": "none", "why": "not installed"}
+            return {"did": "none", "why": "not-installed"}
         for where in self.made():
             if os.path.isdir(where):
                 return {"did": "kept", "profile": where}
@@ -401,8 +402,7 @@ class Keeper:
         return {"did": "none", "why": why} if why else {"did": "made", "profile": str(base / path / PROFILE)}
 
     def _taken(self):
-        used = self.app.used()
-        return f"{used} is there: the app has a profile, or had one" if used else ""
+        return "taken" if self.app.used() else ""
 
     def _place(self, base, parts, whole):
         """The app's folder made whole beside its place and moved there in one step, which fails where anything is in
@@ -424,7 +424,7 @@ class Keeper:
                         os.rename(temp, parts[-1], src_dir_fd=above, dst_dir_fd=above)
                         new = []
                     except OSError:
-                        why = f"{base.joinpath(*parts)} is there: the app has a profile, or had one"
+                        why = "taken"
             finally:
                 remove_tree(above, temp)
                 for n in reversed(new):
@@ -443,7 +443,7 @@ class Keeper:
                     kept["files"] = put_look(fd, texts, kept["files"])
                 worn.append(where)
             except FileNotFoundError:
-                why = "its profile is gone"
+                why = "gone"
             except Refused as refused:
                 why = str(refused)
         self.record.keep()
@@ -533,7 +533,7 @@ class Keeper:
     def status(self):
         said = {"did": "status", "build": self.app.build, "follows": False, "why": self.record.mine["why"], "can": False}
         if not self.app.build:
-            return {**said, "why": "not installed"}
+            return {**said, "why": "not-installed"}
         try:
             base, path = self.app.profile()
             kept = self.record.profiles.get(str(base / path), {"follows": False, "made": False})
@@ -541,7 +541,7 @@ class Keeper:
                 pass
             return {**said, "can": True, "follows": kept["follows"], "made": kept["made"], "why": ""}
         except (Refused, FileNotFoundError) as refused:
-            return {**said, "why": str(refused) if isinstance(refused, Refused) else "its profile is gone"}
+            return {**said, "why": str(refused) if isinstance(refused, Refused) else "gone"}
 
 
 def remove_tree(above, name):

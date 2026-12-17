@@ -156,8 +156,9 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     loud && printf '== packages\n'
     plan_step "$(tl 'the packages')"
     on_packages "$@"
+    default_apps_install
     if [ "$MODE" != dry ]; then
-        case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway ;; esac
+        case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway; config_set DESKTOP_BROWSER "$DESKTOP_BROWSER"; config_set DESKTOP_MAIL "$DESKTOP_MAIL" ;; esac
         plan_write
     fi
     config_renames; config_show_renames
@@ -187,6 +188,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     done
     theme_files   # the palette first: every render reads theme.env
     render_all
+    if desktop_wanted; then default_apps_apply; fi
     plan_step "$(plan_system_said)"
     if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
@@ -227,7 +229,9 @@ on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for thi
         if [ "$DESKTOP" != sway ]; then
             if [ "$MODE" = dry ]; then row would config "DESKTOP=sway ($CONFIG)"; else changes=$((changes + 1)); fi
         fi
-        DESKTOP=sway; export DESKTOP
+        # asked for by name, the browser and the mail app come too, unless the config says no to one
+        for _ock in DESKTOP_BROWSER DESKTOP_MAIL; do grep -q "^$_ock=" "$CONFIG" 2>/dev/null || eval "$_ock=yes"; done
+        DESKTOP=sway; export DESKTOP DESKTOP_BROWSER DESKTOP_MAIL
     fi
 }
 on_packages() {   # on_packages [desktop|login] -- the packages row: the lists installed, or a todo; a return of 1 ends the run (set -e) before any file changes
@@ -363,6 +367,7 @@ cmd_off() {   # cmd_off [desktop|login]
         hand_back $(off_renders desktop)
         user_dirs_off
         mimeapps_off
+        default_apps_off
         art_stills_off
         portal_off
         pointer_off
@@ -399,7 +404,7 @@ cmd_off() {   # cmd_off [desktop|login]
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
     micro_settings_off
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
     old_greetd_off
@@ -523,7 +528,7 @@ off_would() {   # off_would [desktop|login]
         if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
         else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
     done
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; pointer_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; art_stills_off; pointer_off; }
     old_greetd_off
     login_screen_off
     seat_off

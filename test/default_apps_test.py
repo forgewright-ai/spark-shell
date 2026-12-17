@@ -118,7 +118,7 @@ class Made(Case):
                 self.assertEqual(self.run_verb("make", app)["profile"], str(self.home / root / apps.PROFILE))
 
     def test_not_installed_writes_nothing(self):
-        self.assertEqual(self.run_verb("make")["why"], "not installed")
+        self.assertEqual(self.run_verb("make")["why"], "not-installed")
         self.assertEqual(list(self.home.rglob("*")), [self.config])
 
 
@@ -130,7 +130,7 @@ class TheirsStays(Case):
         said = self.run_verb("make", app, **more)
         self.assertEqual(said["did"], "none", said)
         self.assertEqual(self.picture(), before)   # byte for byte, and no ~/.mozilla that would hide it
-        self.assertIn("is there", self.kept(app)["why"])
+        self.assertEqual(self.kept(app)["why"], "taken")
         self.assertEqual(self.kept(app)["profiles"], {})
 
     def test_a_profile_in_the_newer_folder(self):
@@ -184,7 +184,7 @@ class TheirsStays(Case):
                 self.theirs()
             return real()
         app.used = used
-        self.assertIn("is there", keeper.make()["why"])
+        self.assertEqual(keeper.make()["why"], "taken")
         self.assertFalse((self.home / ".mozilla").exists())
 
     def test_the_app_s_folder_filled_at_the_last_step(self):
@@ -196,7 +196,7 @@ class TheirsStays(Case):
         app.used = lambda: None   # the check passes, and the app makes its own before the move
         profile = self.theirs(".mozilla/firefox")
         before = self.picture()
-        self.assertIn("is there", keeper.make()["why"])
+        self.assertEqual(keeper.make()["why"], "taken")
         self.assertEqual(self.picture(), before)
         self.assertTrue(profile.is_dir())
 
@@ -258,7 +258,7 @@ class Links(Case):
         for path in ("../../../elsewhere", str(self.top / "elsewhere")):
             with self.subTest(path=path):
                 ini.write_text(f"[Profile0]\nName=a\nIsRelative=0\nPath={path}\nDefault=1\n")
-                self.assertIn("outside", self.run_verb("follow", "firefox", "on")["why"])
+                self.assertEqual(self.run_verb("follow", "firefox", "on")["why"], "outside")
 
 
 class Theirs(Case):
@@ -306,7 +306,7 @@ class Theirs(Case):
                 file = self.profile / "chrome" / name
                 file.write_text("/* mine */")
                 before = self.picture(".parentlock")
-                self.assertEqual(self.run_verb("follow", "firefox", "on")["why"], f"its {name} is yours")
+                self.assertEqual(self.run_verb("follow", "firefox", "on")["why"], "yours")
                 self.assertEqual(self.picture(".parentlock"), before)
                 file.unlink()
 
@@ -315,7 +315,7 @@ class Theirs(Case):
         with subprocess.Popen([sys.executable, "-Ic", HOLDER, str(self.profile / ".parentlock")],
                               stdout=subprocess.PIPE) as holder:
             holder.stdout.readline()
-            self.assertEqual(self.run_verb("follow", "firefox", "on")["why"], "it is open: close it first")
+            self.assertEqual(self.run_verb("follow", "firefox", "on")["why"], "open")
             holder.kill()
         self.assertEqual((self.profile / "prefs.js").read_bytes(), before)
         self.assertFalse((self.profile / "chrome").exists())
@@ -355,7 +355,7 @@ class Look(Case):
     def test_a_look_edited_by_hand_is_the_person_s(self):
         (self.chrome / "userChrome.css").write_text(apps.MARK + "/* and mine */")
         before = self.picture()
-        self.assertEqual(self.run_verb("wear", colors=LIGHT)["why"], "its userChrome.css is yours")
+        self.assertEqual(self.run_verb("wear", colors=LIGHT)["why"], "yours")
         self.assertEqual(self.picture(), before)
         self.run_verb("follow", "firefox", "off")
         self.assertTrue((self.chrome / "userChrome.css").exists())
