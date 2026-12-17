@@ -982,6 +982,18 @@ msgstr "aquí no hay llavero: spark-shell on desktop instala gnome-keyring"
 msgid "standard"
 msgstr "estándar"
 
+msgid "slowest"
+msgstr "mínima"
+
+msgid "slow"
+msgstr "baja"
+
+msgid "fast"
+msgstr "alta"
+
+msgid "fastest"
+msgstr "máxima"
+
 msgid "admin"
 msgstr "administrador"
 
