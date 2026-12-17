@@ -32,8 +32,8 @@ NAMED = {
     r"safebrowsing\.googleapis\.com|shavar\.services\.mozilla\.com|tracking-protection\.cdn\.mozilla\.net": "the lists that warn of harmful sites and of trackers",
     r"detectportal\.firefox\.com|firefox-portal-detection\.com|ipv4only\.arpa|example\.org|cloudflare-dns\.com":
         "is there a login page or a network at all: the captive portal check and the network check beside it (the last two names are only looked up)",
-    r"aus5\.mozilla\.org|update\.googleapis\.com|www\.google\.com|ciscobinary\.openh264\.org":
-        "the browser's video parts: Mozilla names the versions, Google gives Widevine (Netflix, Disney+ and Spotify need it) and Cisco the OpenH264 codec",
+    r"aus5\.mozilla\.org|update\.googleapis\.com|www\.google\.com|edgedl\.me\.gvt1\.com|ciscobinary\.openh264\.org":
+        "the browser's video parts: Mozilla names the versions, Google gives Widevine from either of two hosts (Netflix, Disney+ and Spotify need it) and Cisco the OpenH264 codec",
     r"push\.services\.mozilla\.com": "push, which tells Remote Settings of a change",
 }
 
