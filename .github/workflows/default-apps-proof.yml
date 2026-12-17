@@ -1,0 +1,81 @@
+# The default apps' step 2a, a proof that is never merged: test/default_apps_proof.py on the six families.
+name: default-apps-proof
+on:
+  push:
+    branches: [worktree-default-apps-proof]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - family: debian
+            image: mirror.gcr.io/library/debian:13@sha256:4c25275446ca371766b8b093c696782eabce06263fccacb8d5d813b3dc44b308
+            prep: apt-get -o Acquire::Retries=3 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
+            install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq python3 firefox-esr thunderbird
+          - family: arch
+            image: mirror.gcr.io/library/archlinux:latest
+            prep: pacman -Syu --noconfirm --needed git jq diffutils >/dev/null
+            install: pacman -S --needed --noconfirm python firefox thunderbird
+          - family: void
+            image: ghcr.io/void-linux/void-glibc-full:latest
+            prep: mkdir -p /etc/xbps.d; cp /usr/share/xbps.d/*-repository-*.conf /etc/xbps.d/ && sed -i 's|https://repo-default.voidlinux.org|https://repo-fastly.voidlinux.org|g' /etc/xbps.d/*-repository-*.conf || echo 'no repository file under /usr/share/xbps.d -- the image default stays'; for i in 1 2 3; do xbps-install -Syu xbps >/dev/null 2>&1 || true; xbps-install -Syu >/dev/null && xbps-install -Sy git bash jq gawk gzip libstdc++ shadow >/dev/null && break; [ "$i" -lt 3 ] && sleep 30 || exit 1; done
+            install: xbps-install -Sy python3 firefox thunderbird
+          - family: fedora
+            image: mirror.gcr.io/library/fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+            prep: dnf install -y -q git jq diffutils shadow-utils util-linux >/dev/null
+            install: dnf install -y -q python3 firefox thunderbird
+          - family: opensuse
+            image: mirror.gcr.io/opensuse/tumbleweed:latest
+            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
+            install: zypper --non-interactive --quiet install python3 MozillaFirefox MozillaThunderbird
+    container:
+      image: ${{ matrix.image }}
+      options: --shm-size=1g
+    env:
+      PREP: ${{ matrix.prep }}
+      INSTALL: ${{ matrix.install }}
+    steps:
+      - run: sh -c "$PREP"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh -c "$INSTALL" >/dev/null
+      - run: useradd -m proof && cp test/default_apps_proof.py /tmp/proof.py && chmod 644 /tmp/proof.py
+      - run: cd /tmp && su proof -s /bin/sh -c 'python3 -I /tmp/proof.py native firefox'
+      - if: ${{ !cancelled() }}
+        run: cd /tmp && su proof -s /bin/sh -c 'python3 -I /tmp/proof.py native thunderbird'
+  ubuntu-snap:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-26.04]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo snap install firefox && sudo snap install thunderbird && snap list
+      - run: sudo loginctl enable-linger "$(id -un)" && sleep 3
+      - run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py snap firefox
+      - if: ${{ !cancelled() }}
+        run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py snap thunderbird
+  flatpak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq flatpak >/dev/null && sudo loginctl enable-linger "$(id -un)"
+      - run: sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - run: sudo flatpak install -y --noninteractive flathub org.mozilla.firefox
+      - run: sudo flatpak install -y --noninteractive flathub net.thunderbird.Thunderbird || sudo flatpak install -y --noninteractive flathub org.mozilla.Thunderbird
+      - run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py flatpak firefox
+      - if: ${{ !cancelled() }}
+        run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py flatpak thunderbird

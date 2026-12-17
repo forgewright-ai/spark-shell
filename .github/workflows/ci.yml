@@ -19,10 +19,7 @@
 # is not the one its pin names ends the run after the builds (pins).
 name: ci
 on:
-  push:
-    branches: ['**']   # never a tag: its commit ran already
-  pull_request:
-  workflow_dispatch:
+  workflow_dispatch:   # this branch is a proof, never merged: the matrix stays off on it
     inputs:
       base:
         description: 'Take the lane of the change from this commit to the head. Empty takes every job.'
