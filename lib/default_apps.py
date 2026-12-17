@@ -12,7 +12,7 @@ own "current"; a pref is written only while this process holds the profile's own
     default_apps.py wear APP      the look again, in every profile whose row is on
     default_apps.py follow APP on|off
     default_apps.py off APP       the look gone; a profile the app never opened goes whole
-    default_apps.py status APP
+    default_apps.py status APP|all
 
 Each prints one JSON line: {"did": WORD, "why": CODE, ...}; 1 when it was refused or failed, with nothing half done.
 src/default_apps.sh says each code to the person.
@@ -20,7 +20,7 @@ Paths and colors come as options: --home --config --state --data --root --bg --f
 """
 import argparse
 import configparser
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 import fcntl
 import hashlib
 import json
@@ -353,7 +353,8 @@ class Record:
 
     def __init__(self, state, app):
         self.state, self.app = state, app
-        with folder(state, []) as fd:
+        text = None
+        with suppress(FileNotFoundError), folder(state, []) as fd:   # no state folder yet: nothing was kept, and a look makes none
             text = read_at(fd, "default-apps.json")
         self.whole = json.loads(text) if text else {}
         self.mine = self.whole.setdefault(app, {"why": "", "profiles": {}})
@@ -567,27 +568,36 @@ def remove_tree(above, name):
     os.rmdir(name, dir_fd=above)
 
 
+def act(given, name):
+    """What the verb did to the app NAME, refused and failed included."""
+    try:
+        app = App(name, given.home, given.config or Path(given.home, ".config"), given.root or "/")
+        keeper = Keeper(app, Record(given.state, name), lambda: Dress(
+            name, given.data, {"bg": given.bg, "fg": given.fg, "accent": given.accent}, given.mono))
+        if given.verb == "follow":
+            return keeper.follow(given.state_word == "on")
+        return getattr(keeper, given.verb)()
+    except Refused as refused:
+        return {"did": "refused", "why": str(refused)}
+    except (OSError, ValueError, KeyError) as error:
+        return {"did": "failed", "why": getattr(error, "strerror", None) or str(error)}
+
+
 def main(argv=None):
     take = argparse.ArgumentParser()
     take.add_argument("verb", choices=("make", "wear", "follow", "off", "status"))
-    take.add_argument("app", choices=sorted(FOLDERS))
+    take.add_argument("app", choices=[*FOLDERS, "all"])
     take.add_argument("state_word", nargs="?", choices=("on", "off"))
     for name in ("home", "config", "state", "data", "root", "bg", "fg", "accent", "mono"):
         take.add_argument("--" + name, default="")
     given = take.parse_args(argv)
+    if given.app == "all" and given.verb != "status":
+        take.error("all is for status alone")
     os.umask(0o077)
-    try:
-        app = App(given.app, given.home, given.config or Path(given.home, ".config"), given.root or "/")
-        keeper = Keeper(app, Record(given.state, given.app), lambda: Dress(
-            given.app, given.data, {"bg": given.bg, "fg": given.fg, "accent": given.accent}, given.mono))
-        if given.verb == "follow":
-            said = keeper.follow(given.state_word == "on")
-        else:
-            said = getattr(keeper, given.verb)()
-    except Refused as refused:
-        said = {"did": "refused", "why": str(refused)}
-    except (OSError, ValueError, KeyError) as error:
-        said = {"did": "failed", "why": getattr(error, "strerror", None) or str(error)}
+    if given.app == "all":
+        print(json.dumps({name: act(given, name) for name in FOLDERS}))
+        return 0
+    said = act(given, given.app)
     print(json.dumps(said))
     return 1 if said["did"] in ("refused", "failed") else 0
 

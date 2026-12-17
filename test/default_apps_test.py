@@ -113,6 +113,20 @@ class Made(Case):
                 self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o700 if path.is_dir() else 0o600, path)
         self.assertEqual(stat.S_IMODE((self.state / "default-apps.json").stat().st_mode), 0o600)
 
+    def test_status_of_all_is_each_app_by_its_name(self):
+        self.install("usr/lib/firefox/application.ini")
+        self.run_verb("make")
+        both = self.run_verb("status", "all")
+        self.assertEqual((both["firefox"]["can"], both["firefox"]["follows"]), (True, True))
+        self.assertEqual(both["thunderbird"]["why"], "not-installed")
+
+    def test_status_before_any_state_says_so_and_makes_nothing(self):
+        self.install("usr/lib/firefox/application.ini")
+        self.state.rmdir()
+        both = self.run_verb("status", "all")
+        self.assertEqual((both["firefox"]["why"], both["thunderbird"]["why"]), ("no-profile", "not-installed"))
+        self.assertFalse(self.state.exists())
+
     def test_no_temporary_is_left(self):
         self.native()
         self.run_verb("make", "thunderbird")
