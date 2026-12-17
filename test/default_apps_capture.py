@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""default_apps_capture.py -- what Firefox or Thunderbird sends on its own from the profile spark-shell makes.
+
+  sudo python3 -I test/default_apps_capture.py firefox|thunderbird [SECONDS]
+
+Rule 7 of the default apps (#a5-browser-mail): in a container that is thrown away (.github/workflows/default-apps.yml, at
+each release), as root with tshark. It makes the profile as `on` does, starts the app headless for a plain user, touches
+nothing for SECONDS (200) and reads every packet of every interface, name lookups and UDP included. Each name asked for
+must be in NAMED with its reason, and each address talked to must come from a name asked for; else it fails and says which.
+"""
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+TREE = Path(__file__).resolve().parent.parent
+NAMED = {
+    r"firefox\.settings\.services\.mozilla\.com|firefox-settings-attachments\.cdn\.mozilla\.net|thunderbird-settings\.thunderbird\.net|content-signature-2\.cdn\.mozilla\.net":
+        "Remote Settings: certificate revocation and the lists of harmful add-ons and sites, with their signatures",
+    r"safebrowsing\.googleapis\.com|shavar\.services\.mozilla\.com|tracking-protection\.cdn\.mozilla\.net": "the lists that warn of harmful sites and of trackers",
+    r"detectportal\.firefox\.com|ipv4only\.arpa|example\.org": "is there a login page or a network at all: the captive portal check",
+    r"push\.services\.mozilla\.com": "push, which tells Remote Settings of a change",
+}
+
+
+def reason(name):
+    return next((why for host, why in NAMED.items() if re.fullmatch(host, name)), None)
+
+
+def fields(capture, only, *names):
+    said = subprocess.run(["tshark", "-n", "-r", capture, "-Y", only, "-T", "fields", "-E", "separator=/t",
+                           "-E", "occurrence=a", *[w for n in names for w in ("-e", n)]], capture_output=True, text=True, check=True)
+    return [line.split("\t") for line in said.stdout.splitlines()]
+
+
+def profile(app, user):
+    state = Path(user.pw_dir, "state")
+    state.mkdir(mode=0o700)
+    os.chown(state, user.pw_uid, user.pw_gid)
+    said = subprocess.run(["python3", "-I", str(TREE / "lib/default_apps.py"), "make", app, f"--home={user.pw_dir}",
+                           f"--state={state}", f"--data={TREE / 'template/default-apps'}", "--root=/", "--bg=#282a36",
+                           "--fg=#f8f8f2", "--accent=#bd93f9"], capture_output=True, text=True, user=user.pw_uid,
+                          group=user.pw_gid, env={"PATH": os.environ["PATH"]})
+    print("the profile:", said.stdout.strip(), said.stderr.strip())
+    if json.loads(said.stdout)["did"] != "made":
+        sys.exit("capture: no profile was made")
+
+
+def run(app, user, seconds, capture):
+    program = next(p for p in map(shutil.which, (app, app + "-esr")) if p)
+    watch = subprocess.Popen(["tshark", "-n", "-q", "-i", "any", "-w", capture], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(5)
+    home = {"HOME": user.pw_dir, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+    with open(capture + ".log", "w") as log:
+        opened = subprocess.Popen([program, "--headless"], env=home, cwd=user.pw_dir, user=user.pw_uid, group=user.pw_gid,
+                                  stdout=log, stderr=log, start_new_session=True)
+    time.sleep(seconds)
+    lived = opened.poll() is None
+    if lived:
+        os.killpg(opened.pid, signal.SIGTERM)
+    time.sleep(5)
+    watch.send_signal(signal.SIGINT)
+    watch.wait(30)
+    if not lived:
+        sys.exit("capture: the app ended by itself: " + Path(capture + ".log").read_text()[-600:])
+
+
+def judge(capture):
+    asked = {n.rstrip(".") for q, in fields(capture, "dns.flags.response == 0", "dns.qry.name") for n in q.split(",") if n}
+    greeted = {n for q, in fields(capture, "tls.handshake.extensions_server_name", "tls.handshake.extensions_server_name") for n in q.split(",") if n}
+    known = {a for row in fields(capture, "dns.flags.response == 1", "dns.a", "dns.aaaa") for cell in row for a in cell.split(",") if a}
+    resolvers = {a for row in fields(capture, "dns.flags.response == 0", "ip.dst", "ipv6.dst") for a in row if a}
+    talked = {a for row in fields(capture, "(tcp.flags.syn == 1 and tcp.flags.ack == 0) or (udp and not dns)", "ip.dst", "ipv6.dst") for a in row if a}
+    bad = 0
+    for name in sorted(asked | greeted):
+        why = reason(name)
+        bad += not why
+        print(f"{'ok  ' if why else 'FAIL'} {name}  {why or 'no reason is written down for it'}")
+    for address in sorted(talked - known - resolvers):
+        if address.startswith(("127.", "224.", "239.", "255.")) or address in ("::1",) or address.startswith("ff0"):
+            continue
+        bad += 1
+        print(f"FAIL {address}  talked to, and no name asked for gave it")
+    if not asked:
+        bad += 1
+        print("FAIL nothing at all was asked for: the capture did not see the app")
+    return bad
+
+
+def main():
+    app, seconds = sys.argv[1], int((sys.argv[2:] or ["200"])[0])
+    if os.environ.get("SPARK_SHELL_FENCE") != "ci" or os.getuid():
+        sys.exit("capture: only as root in a container that is thrown away (SPARK_SHELL_FENCE=ci)")
+    user = pwd.getpwnam("ada")
+    profile(app, user)
+    with tempfile.TemporaryDirectory() as scratch:
+        capture = scratch + "/all.pcapng"
+        run(app, user, seconds, capture)
+        bad = judge(capture)
+    print(f"{app}: {seconds} s after its first start, nothing touched: {'every request named' if not bad else f'{bad} not named'}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
