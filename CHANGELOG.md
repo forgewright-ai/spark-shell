@@ -14,6 +14,10 @@
   new lap, F8 clears it. It lists its laps and runs with the dialog
   shut.
 
+## v0.222.6
+
+
+
 ## v0.222.5
 
 - F8 and Delete remove the selected item on every page that can:

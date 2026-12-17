@@ -35,6 +35,8 @@ permissions:
 concurrency:
   group: ci-${{ github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+# Docker Hub's images through mirror.gcr.io, its pull-through copy: a digest names the same bytes there, and
+# Docker Hub refused GitHub's anonymous pulls with 429 on 2026-12-16, every container job red for hours
 jobs:
   plan:
     # the lane this change takes, by what it touches (test/lane.sh, the one
@@ -329,7 +331,7 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' debian ') }}
     runs-on: ubuntu-latest
-    container: debian:13@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c   # a stable release: pinned, bump the digest with a point release
+    container: mirror.gcr.io/library/debian:13@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c   # a stable release: pinned, bump the digest with a point release
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
     steps:
       - run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 git shellcheck diffutils jq openssh-client curl >/dev/null   # jq: a desk reads the model's answer with it; ssh-keygen: a release tag's signature
@@ -352,7 +354,7 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' ubuntu ') }}
     runs-on: ubuntu-latest
-    container: ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c   # a stable release: pinned, bump the digest with a point release
+    container: mirror.gcr.io/library/ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c   # a stable release: pinned, bump the digest with a point release
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
     steps:
       - run: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq python3 git shellcheck diffutils jq openssh-client curl sudo >/dev/null   # sudo: the image has none, and 26.04's is sudo-rs
@@ -380,7 +382,7 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' arch ') }}
     runs-on: ubuntu-latest
-    container: archlinux:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Arch there is, and -Syu moves it to today anyway
+    container: mirror.gcr.io/library/archlinux:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Arch there is, and -Syu moves it to today anyway
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
     strategy:
       fail-fast: false
@@ -452,7 +454,7 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' fedora ') }}
     runs-on: ubuntu-latest
-    container: fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80   # a versioned release: pinned, bump the digest with the next Fedora
+    container: mirror.gcr.io/library/fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80   # a versioned release: pinned, bump the digest with the next Fedora
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s)
     # its parts in two runners, as Arch's are: with bash as sh and the eight side by side on one, the longest part
     # took 1219 s of the 1500 on 2026-12-13 (run 49152774179; 743 s three days before), one slow day from a cut with
@@ -492,7 +494,7 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' opensuse ') }}
     runs-on: ubuntu-latest
-    container: opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Tumbleweed there is, and zypper dup moves it to today anyway
+    container: mirror.gcr.io/opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Tumbleweed there is, and zypper dup moves it to today anyway
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
     steps:
       # the image is one snapshot and the repository another: dup puts them on one first, as the desktop job's row does.
@@ -587,7 +589,7 @@ jobs:
             install: zypper --non-interactive --quiet install
             proof: dbus-1-daemon keepassxc qt6-wayland
     container:
-      image: ${{ matrix.image }}   # zizmor: ignore[unpinned-images] the matrix above pins each versioned image by digest; the rolling ones are latest by nature
+      image: ${{ format(startsWith(matrix.image, 'ghcr.io/') && '{0}' || (contains(matrix.image, '/') && 'mirror.gcr.io/{0}' || 'mirror.gcr.io/library/{0}'), matrix.image) }}   # zizmor: ignore[unpinned-images] the matrix above pins each versioned image by digest; the rolling ones are latest by nature
       options: --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw   # the memory guard's proof makes a cgroup of its own (test/memory_proof.py); no capability is added
     env:
       FAMILY: ${{ matrix.family }}
@@ -611,8 +613,12 @@ jobs:
       - name: the family's packages, every list but the login screen's (quiet; a refusal is shown by a second try)
         timeout-minutes: 20   # one to two minutes as a rule; a mirror slower than this fails here, by name
         run: |
+          # a stall used to end at the limit with not a line (#290): ten minutes in, every process and its command line,
+          # read from /proc as the containers have no ps, says whether apt waits on a mirror or a package's script runs
+          ( trap 'kill "$s" 2>/dev/null; exit 0' TERM; sleep 600 & s=$!; wait "$s"; echo '== the packages, ten minutes in: what runs'; for q in /proc/[0-9]*; do printf '%s ' "${q#/proc/}"; tr '\000' ' ' < "$q/cmdline" 2>/dev/null | cut -c1-200; echo; done ) & watcher=$!
           pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p' "distro/$DISTRO.env" | tr '\n' ' ')
-          sh -c "$INSTALL $pkgs >/dev/null" || sh -c "$INSTALL $pkgs"
+          rc=0; sh -c "$INSTALL $pkgs >/dev/null" || sh -c "$INSTALL $pkgs" || rc=$?
+          kill "$watcher" 2>/dev/null || :; exit "$rc"   # the watcher goes with the install: a step waits on what holds its output
       - name: the install timed, the packages alone, in this container
         run: |
           echo "install on $FAMILY: $(( $(date +%s) - $(cat /tmp/install.t0) )) s for the packages" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -862,7 +868,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' dialog-build ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
@@ -929,9 +935,7 @@ jobs:
           chmod 755 dialog-build/spark-dialog
           sudo unshare -n sudo -u "$(id -un)" env PATH="$PATH" python3 test/dialog_pty.py dialog-build/spark-dialog
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/dialog/Cargo.toml
+        run: sh test/deny.sh component/dialog/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   wallpaper:
     # the wallpaper loop (component/wallpaper/, #187): the format, clippy, its tests,
     # the release build twice and its sha256 against component/wallpaper/wallpaper.env, all
@@ -942,7 +946,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' wallpaper ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
@@ -983,9 +987,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/wallpaper/Cargo.toml
+        run: sh test/deny.sh component/wallpaper/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   winpad:
     # the pad (component/winpad/, v0.133): the format, clippy, its tests, the release
     # build twice and its sha256 against component/winpad/winpad.env, all in the pinned
@@ -996,7 +998,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' winpad ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout, and python3 for the test that runs the real apps adapter (#181)
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates python3 >/dev/null
@@ -1037,9 +1039,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/winpad/Cargo.toml
+        run: sh test/deny.sh component/winpad/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   guard:
     # the memory guard (component/guard/, v0.200): the format, clippy, its tests,
     # the release build twice and its sha256 against component/guard/guard.env, all
@@ -1050,7 +1050,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' guard ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
@@ -1091,9 +1091,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/guard/Cargo.toml
+        run: sh test/deny.sh component/guard/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   ear:
     # the ear (component/ear/, v0.144): the format, clippy, its tests, the release
     # build twice and its sha256 against component/ear/ear.env, all in the pinned
@@ -1104,7 +1102,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' ear ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
@@ -1145,9 +1143,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/ear/Cargo.toml
+        run: sh test/deny.sh component/ear/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   bar:
     # the bar (component/bar/, v0.147): the format, clippy, its tests, the release
     # build twice and its sha256 against component/bar/bar.env, all in the pinned
@@ -1158,7 +1154,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' bar ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
@@ -1199,9 +1195,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/bar/Cargo.toml
+        run: sh test/deny.sh component/bar/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   pins:
     # the builds' word before the long jobs start. A build that failed stops
     # the run here, and no row runs for a tree that cannot be built. One that
