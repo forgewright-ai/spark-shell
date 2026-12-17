@@ -58,6 +58,9 @@ pub struct Row {
     pub pick: Option<Pick>,
     /// The day a row is for, "YYYY-MM-DD" (only that shape is read): the Calendar marks it.
     pub date: Option<String>,
+    /// A running timer's end, in seconds since the epoch (#a5-timer): its column says the time left, counted down to
+    /// it each second while the row is on screen, as the bar counts it.
+    pub until: Option<u64>,
     /// A palette's chip: its ground, its text, its accent and up to five hues, drawn as a small terminal.
     pub chip: Vec<[u8; 3]>,
     /// A value that left and right change: every value it takes, the one in use, the tool that sets one.
@@ -697,6 +700,7 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .and_then(Value::as_str)
                 .filter(|d| crate::calendar::ymd(d).is_some())
                 .map(str::to_string),
+            until: r.get("until").and_then(Value::as_u64),
             chip: chip(r.get("chip")),
             step: step(r.get("step")),
             switch: switch(r.get("switch")),

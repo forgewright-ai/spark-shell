@@ -153,9 +153,9 @@ def tln(n, one, many, *args):
     return said % ((str(n),) + args)
 BAR, TEXT, MARK, CELL = 36, 16, 24, 10       # the spec's sizes at 12 points: the bar, its text, the menu's width, a cell
 OVERFLOW = "kb wifi mic out bat"             # the config's order here, not the default one; lan and bt are not named
-MODULES = "pad due media lan bt wifi light mic out cpu memory temp disk kb osk bat clock notifications".split()   # the shipped order, a group's modules together (src/arrange.sh)
+MODULES = "pad due media lan bt wifi light mic out cpu memory temp disk kb osk bat timer clock notifications".split()   # the shipped order, a group's modules together (src/arrange.sh)
 GROUPS = dict(pad="now", due="now", media="now", lan="network", bt="network", wifi="network", light="screen", mic="sound", out="sound",
-              cpu="power", memory="power", temp="power", disk="power", kb="time", bat="time", clock="time", notifications="time")
+              cpu="power", memory="power", temp="power", disk="power", kb="time", bat="time", timer="time", clock="time", notifications="time")
 LOOK = ("fg", "accent", "muted", "ground", "lit", "attention", "alert", "alpha", "full", "light", "motion", "ink")   # the look's slots, as BAR_FG and the rest
 SLOTS = ("BAR_FG", "BAR_ACCENT", "BAR_MUTED", "BAR_GROUND", "BAR_LIT", "BAR_ATTENTION", "BAR_ALERT", "BAR_ALPHA", "BAR_GAUGE_FULL", "BAR_GAUGE_LIGHT", "BAR_MOTION", "BAR_INK")
 RESTS = "idle"                               # the rest name spark-shell hands the bar (BAR_REST): the idle screen's workspaces
@@ -2132,7 +2132,7 @@ def behavior(d):
     typing.wait(timeout=5)
     d.away()
     # pins and what is hidden: the config's, said by the next line to the same bar
-    shown = "workspaces, pad, due, media, lan, bt, wifi, light, mic, out, kb, osk, bat, clock, notifications"   # what the config does not hide
+    shown = "workspaces, pad, due, media, lan, bt, wifi, light, mic, out, kb, osk, bat, timer, clock, notifications"   # what the config does not hide
     left = ("lan.name", "bt.name", "wifi.name", "mic.name")
     said = d.shell("bar", "pin", "mic")
     both = d.until(lambda s: s.find("mic.gauge") and s.find("mic.pct"), "the mic's gauge and number on the bar")

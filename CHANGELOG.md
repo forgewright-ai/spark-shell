@@ -14,6 +14,26 @@
 - A link clicked in the terminal opens only a web or a mail address; a
   file, data or script address opens nothing.
 
+## v0.223.1
+
+- After you cancel the shut down at a low battery, the machine stays on.
+  Two countdowns started in the same instant could both run, and the
+  second shut it down.
+
+## v0.223
+
+- A timer: type timer 10m, timer 1h30m or timer 90s tea over the
+  calendar. While one runs, the bar and the calendar count its time
+  left down. At its end it rings with the reminder's chime and a
+  notification, within a second, and after a restart says how late.
+  Enter pauses a timer and goes on, F8 stops it, undo brings it back,
+  and its actions add a minute or five. Up to five run at once, 24
+  hours at most. On the Mac, tmux's line rings it, up to 15 seconds
+  late.
+- A stopwatch in the calendar: Enter starts and stops it, F7 takes a
+  new lap, F8 clears it. It lists its laps and runs with the dialog
+  shut.
+
 ## v0.222.12
 
 - Do not disturb, mute, Bluetooth, the on-screen keyboard, the memory

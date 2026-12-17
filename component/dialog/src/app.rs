@@ -270,7 +270,7 @@ pub const OWN_PICK: [&str; 12] = [
 
 /// The steps that remove the object a row is, by their exact names: F8 and Delete run the row's own, the first its
 /// steps name, so an account keeps its home folder and a group goes whole. Files and notes trash by files' own step.
-pub const REMOVALS: [&str; 14] = [
+pub const REMOVALS: [&str; 16] = [
     "layout_delete",
     "reminders_delete",
     "theme_delete",
@@ -285,6 +285,8 @@ pub const REMOVALS: [&str; 14] = [
     "passwords_remove",
     "accounts_remove",
     "accounts_group_remove",
+    "timer_stop",
+    "stopwatch_clear",
 ];
 
 /// The removals their provider calls destructive that a person's own key or click runs with no question: each writes
@@ -1454,6 +1456,17 @@ fn key_removals(rows: &mut [model::Row], key: &str) {
             c.key = Some(key.to_string());
         }
     }
+}
+
+/// A timer's time left in the words src/timer.sh's timer_words_left says on the bar: minutes until the last minute,
+/// then seconds.
+fn time_left(seconds: u64) -> String {
+    let words = if seconds > 60 {
+        spark_theme::lang::tr("%s min").replacen("%s", &seconds.div_ceil(60).to_string(), 1)
+    } else {
+        spark_theme::lang::tr("%s s").replacen("%s", &seconds.to_string(), 1)
+    };
+    spark_theme::lang::tr("%s left").replacen("%s", &words, 1)
 }
 
 fn key_new_rows(rows: &mut [model::Row], key: &str) {
@@ -5006,6 +5019,36 @@ impl App {
         }
     }
 
+    /// "timer LENGTH WORDS" typed over the calendar and Enter: the clock section's new timer runs with the words after
+    /// "timer" as its length and words (#a5-timer). Anything else typed there is left to the calendar as before.
+    fn calendar_timer(&mut self) -> bool {
+        if self.mode != Mode::Normal || !self.is_calendar() {
+            return false;
+        }
+        let typed = self.query().trim().to_string();
+        let Some(rest) = typed.strip_prefix("timer ").map(str::trim).filter(|r| !r.is_empty()) else {
+            return false;
+        };
+        let Some(p) = self.providers.iter().position(|q| q.label == "clock") else {
+            return false;
+        };
+        let Some(row) = self.providers[p]
+            .rows
+            .rows
+            .iter()
+            .find(|r| r.tool.as_ref().is_some_and(|t| t.name == "timer_start"))
+            .cloned()
+        else {
+            return false;
+        };
+        let Some(mut call) = row.tool.clone() else { return false };
+        call.ask.clear();
+        call.arguments.insert("length".to_string(), Value::String(rest.to_string()));
+        self.set_input(String::new());
+        self.pick_step(p, call, &row.text);
+        true
+    }
+
     /// The keys that act on the lit row, or the folder on screen: each one says why where it cannot.
     fn row_key(&mut self, key: HintKey) {
         if self.key_held() {
@@ -5023,9 +5066,27 @@ impl App {
             HintKey::Rename => self.rename_key(),
             HintKey::Actions => self.actions_key(),
             HintKey::Trash if self.files_pane_view().is_none() && self.row_remove() => {}
+            _ if self.lit_step_key(key) => {}
             _ if self.row_named_key(key) => {}
             _ => self.files_key(key),
         }
+    }
+
+    /// A key a step of the lit row wears (the stopwatch's new lap: F7) does that step, as the step picked from its
+    /// actions would (#a5-timer). Files keep their own keys.
+    fn lit_step_key(&mut self, key: HintKey) -> bool {
+        let label = self.cfg.keys.label(key).to_string();
+        if label.is_empty() || self.files_pane_view().is_some() {
+            return false;
+        }
+        let Some((p, row)) = self.lit_row().filter(|_| self.in_list) else {
+            return false;
+        };
+        let Some(call) = row.more.iter().find(|c| c.key.as_deref() == Some(label.as_str())).cloned() else {
+            return false;
+        };
+        self.pick_step(p, call, &row.text);
+        true
     }
 
     /// A key a row of the view wears as its own (new note: F7) does that row, as Enter on it would (v0.169). Files
@@ -6095,6 +6156,10 @@ impl App {
     }
 
     fn enter_now(&mut self) {
+        // "timer 10m" typed over the calendar: the new timer's step takes the length and the words after it (#a5-timer)
+        if self.calendar_timer() {
+            return;
+        }
         // the preview's Enter, nothing typed: the file opens in its app, as Files opens it
         if self.preview_key() {
             let Some(pv) = &self.preview else { return };
@@ -9597,7 +9662,14 @@ impl App {
                     add(&mut v, if crate::appearance::gallery(&self.view) { "Wallpaper" } else { "View" }, "F3");
                 }
                 let new = self.cfg.keys.label(HintKey::New).to_string();
-                if !new.is_empty() && rows.iter().any(|r| r.key.as_deref() == Some(new.as_str())) {
+                // the lit row's own new, a step that wears the key (the stopwatch's new lap), in its words
+                let lit_new = self
+                    .lit_row()
+                    .filter(|_| self.in_list && !new.is_empty())
+                    .and_then(|(_, r)| r.more.iter().find(|c| c.key.as_deref() == Some(new.as_str())).map(|c| self.step_words(c)));
+                if let Some(words) = lit_new {
+                    add(&mut v, &words, &new);
+                } else if !new.is_empty() && rows.iter().any(|r| r.key.as_deref() == Some(new.as_str())) {
                     add(&mut v, "New", &new);
                 }
                 if rows.iter().any(|r| !r.more.is_empty() || r.opens_and_views()) {
@@ -10760,6 +10832,29 @@ impl App {
         if let Some(n) = self.server(p).and_then(|s| s.request("tools/call", params, Kind::Quiet, mcp::T_CALL)) {
             self.quiet.push((n, p, call));
         }
+    }
+
+    /// Each running timer's time left said again as its seconds pass (#a5-timer): the provider sends the end, and
+    /// the row's column counts down to it, as the bar does; at the end the provider's rows are read again, and say it
+    /// ended. True when a row's words changed.
+    pub fn count_down(&mut self) -> bool {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let mut changed = false;
+        for p in self.providers.iter_mut() {
+            for r in p.rows.rows.iter_mut() {
+                let Some(until) = r.until else { continue };
+                let said = time_left(until.saturating_sub(now));
+                if r.columns.first() != Some(&said) {
+                    r.columns = vec![said];
+                    changed = true;
+                }
+                if now >= until {
+                    r.until = None;
+                    p.dirty = true;
+                }
+            }
+        }
+        changed
     }
 
     /// The rows on screen that watch work going on apart (#a4-archive-jobs): about once a second the first of them
