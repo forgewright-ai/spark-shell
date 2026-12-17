@@ -493,12 +493,20 @@ bar_fact_due() {   # a reminder due: its sign alone, asking
     bar_sign "$BAR_DUE" due due
     bar_fact due "$_bg" '' 0 asks "$(tl 'reminder due: %s' "$(printf '%s' "${due#*"$TAB"}" | cut_chars 28)")"
 }
-bar_fact_timer() {   # the timer to end next: its time left, minutes until the last minute, then seconds (#a5-timer); there
-    # only while a timer runs, beside the clock
-    _btn=$(timer_next); [ -n "$_btn" ] || return 0
-    _bts=$(timer_words_left "${_btn%%"$TAB"*}"); _btw=${_btn#*"$TAB"}
-    bar_sign "$BAR_TIMER" timer stopwatch
+bar_timer_said() {   # bar_timer_said SECONDS<tab>WORDS -- _bts the time left, minutes until the last minute, then seconds; _btl its label
+    _bts=$(timer_words_left "${1%%"$TAB"*}"); _btw=${1#*"$TAB"}
     if [ -n "$_btw" ]; then _btl=$(tl 'timer %s: %s left' "$(printf '%s' "$_btw" | cut_chars 28)" "$_bts"); else _btl=$(tl 'timer: %s left' "$_bts"); fi
+}
+bar_timer_line() {   # bar_timer_line LINE SECONDS<tab>WORDS -> the line again, the timer's time left and label said anew and no other
+    # module read: a timer's last minute, each second (#a5-timer). A whole line costs the loop about half a second
+    bar_timer_said "$2"
+    printf '%s\n' "${1%,}" | jq -c --arg t "$_bts" --arg l "$_btl" \
+        'map(if .name == "timer" then (if has("full_text") then .full_text |= sub("[^>]*$"; " " + $t) else .text = $t end) | .label = $l else . end)' | sed 's/$/,/'
+}
+bar_fact_timer() {   # the timer to end next, there only while a timer runs, beside the clock (#a5-timer)
+    _btn=$(timer_next); [ -n "$_btn" ] || return 0
+    bar_timer_said "$_btn"
+    bar_sign "$BAR_TIMER" timer stopwatch
     bar_fact timer "$_bg" "$_bts" 8 ok "$_btl"
 }
 bar_fact_light() {   # the brightness, a level the bar sets: the focused screen's, and for spark's bar each screen's own
@@ -671,8 +679,8 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     bar_group
     # a timer's time left, beside the time, while one runs (#a5-timer)
     _btn=$(timer_next)
-    if [ -n "$_btn" ]; then _bts=$(timer_words_left "${_btn%%"$TAB"*}"); bar_kw "$BAR_TIMER"
-        bar_add "$(bar_block timer '' "$(bar_span "$HEX_MUTED" "$BAR_TIMER") $_bts" "$((_kw + 9))" "$(tl 'timer: %s left' "$_bts")")"; fi
+    if [ -n "$_btn" ]; then bar_timer_said "$_btn"; bar_kw "$BAR_TIMER"
+        bar_add "$(bar_block timer '' "$(bar_span "$HEX_MUTED" "$BAR_TIMER") $_bts" "$((_kw + 9))" "$_btl")"; fi
     # the date and the time, one block
     _cd=$(lang_date '%a %d %b'); _ct=$(clock_text); bar_cells "$_cd $_ct"
     bar_add "$(bar_block clock '' "$(bar_span "$HEX_MUTED" "$_cd") $_ct" "$_bc" "$(tl 'date %s, time %s' "$_cd" "$_ct")")"
@@ -851,7 +859,14 @@ bar_status_lines() {   # the lines, one every 15 s and one when asked, in a proc
             bar_lives || bar_lines_end   # the process that takes the signals is gone, killed outright, or the bar is, without a word (it crashed): the lines and every part go within a second, read by a bar or by no one
             if [ -e "$TMP/bar.asked" ]; then rm -f "$TMP/bar.asked"; redraw=1; fi
             t=$((t + 1))
-            ! timer_tick || t=15   # a timer's end rung within the second, and its last minute drawn each second (#a5-timer)
+            _btk=0; timer_tick || _btk=$?   # a timer's end rung within the second: the whole line; its last minute: its seconds alone (#a5-timer)
+            case $_btk in
+                0) t=15 ;;
+                2) case $_line in
+                       *'"name":"timer"'*) _btl2=$(bar_timer_line "$_line" "$_ttn") && [ -n "$_btl2" ] && { _line=$_btl2; printf '%s\n' "$_line" || break 2; } ;;
+                       *) t=15 ;;   # a timer the line does not show yet: the whole line
+                   esac ;;
+            esac
             storage_sig; [ "$_bsg" = "$_bseen" ] || { _bseen=$_bsg; redraw=1; }   # a disk came or went
         done
     done

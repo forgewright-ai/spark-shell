@@ -149,14 +149,15 @@ timer_wait_end() {   # timer_wait_end END -- until END, a fifth of a second at a
     _twe0=$(date +%s); _twet=0
     while _twed=$(date +%s); [ "$_twed" -lt "$1" ] && [ "$_twed" -ge "$_twe0" ] && [ "$_twet" -lt 15 ]; do sleep 0.2; _twet=$((_twet + 1)); done
 }
-timer_tick() {   # each second of the bar's loop: each end come rung; 0 when the line is drawn again now, an end rung or the last
-    # minute of one under way, whose seconds it shows. An end two seconds off is waited for here: a line drawn between two
-    # looks would make it ring late
+timer_tick() {   # each second of the bar's loop: each end come rung. 0: an end rung, the line is drawn again; 2: the last minute
+    # of one under way, whose seconds the line shows, _ttn its SECONDS<tab>WORDS; 1: nothing to say. An end two seconds off is
+    # waited for here: a line drawn between two looks would make it ring late
     timer_any || return 1
     _ttn=$(timer_next); _ttl=${_ttn%%"$TAB"*}
     [ -z "$_ttn" ] || [ "$_ttl" -gt 2 ] || timer_wait_end $(( $(date +%s) + _ttl ))
     [ -z "$(timer_ring)" ] || return 0
-    [ -n "$_ttn" ] && [ "$_ttl" -le 61 ]
+    [ -n "$_ttn" ] && [ "$_ttl" -le 61 ] || return 1
+    return 2
 }
 timer_can_ring() {   # 0 when something here looks for an end: our bar each second, or tmux's line (macOS: up to 15 seconds late)
     sparkbar_draws 2>/dev/null || bar_loop_pid >/dev/null 2>&1 || [ -n "${TMUX:-}" ]
@@ -215,7 +216,8 @@ timer_act() {   # timer_act ACTION ARG -> one line; 1 when refused: the calendar
         stopwatch-lap) stopwatch_lap ;;
         stopwatch-clear) stopwatch_clear ;;
         *) echo "$(tl '%s is not something the calendar does' "$1")"; return 1 ;;
-    esac
+    esac || return 1
+    bar_redraw   # the bar says it now, not at its next line
 }
 timer_started() {   # timer_started ID -> the start's receipt: its length, and a word when nothing here can ring it
     _tdl=$(tl 'a timer of %s' "$(timer_words_left "$(timer_value "$TIMER_DIR/$1" LENGTH)")")
