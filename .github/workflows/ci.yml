@@ -87,7 +87,9 @@ jobs:
           case $EVENT in
               pull_request) base=$PR_BASE ;;
               workflow_dispatch) base=$BASE_ASKED ;;
-              *) [ "$REF" = refs/heads/main ] || base=$(git merge-base origin/main HEAD 2>/dev/null || :) ;;
+              # main and a release branch take every job: a release is the last check before people get the code, and
+              # its small lane once left twenty rows unrun on a shutdown fix (v0.223.1, 2026-12-17)
+              *) case $REF in refs/heads/main|refs/heads/release-v*) ;; *) base=$(git merge-base origin/main HEAD 2>/dev/null || :) ;; esac ;;
           esac
           # main's push of a commit a push run of this repository passed whole, every job run and passed: none again.
           # Anything else (no such run, a lane that skipped a job, GitHub not answering) runs every job, as before
@@ -498,6 +500,17 @@ jobs:
     runs-on: ubuntu-latest
     container: mirror.gcr.io/opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Tumbleweed there is, and zypper dup moves it to today anyway
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
+    # its parts in two runners, as Fedora's are (#259): on one, its theme+art part took 1470 s of the 1500 on 2026-12-17
+    # (run 50035927171; 647 to 961 s on the other rows) and the job's limit fell in the tests after it, with nothing
+    # wrong. The four tests after the suite go with the second half
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parts: base layout console bar
+            more: ''
+          - parts: screen providers theme art state
+            more: 'yes'
     steps:
       # the image is one snapshot and the repository another: dup puts them on one first, as the desktop job's row does.
       # The packages come from the origin, downloadcontent: the mirrors download.opensuse.org sends a runner to served
@@ -507,6 +520,9 @@ jobs:
           # the image's Open H.264 repository off: no package of ours comes from it, and codecs.opensuse.org down made
           # every refresh fail, both openSUSE rows red on every branch (2026-12-17)
           for f in /etc/zypp/repos.d/*.repo; do if grep -q 'codecs\.opensuse\.org' "$f"; then sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done
+          # and any other repository but the main one that does not answer is off for this run: the update repository
+          # failed the same way (v0.223's run 50011510318); repo-oss down still fails the install below, as it should
+          for f in /etc/zypp/repos.d/*.repo; do a=$(sed -n 's/^\[\(.*\)\]$/\1/p' "$f" | head -1); if [ "$a" != repo-oss ] && grep -q '^enabled=1' "$f" && ! zypper --non-interactive refresh "$a" >/dev/null 2>&1; then echo "prep - $a does not answer, off for this run"; sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done
           for i in 1 2 3; do
             zypper --non-interactive refresh >/dev/null && zypper --non-interactive dup >/dev/null \
               && zypper --non-interactive --quiet install python3 git ShellCheck diffutils findutils jq openssh-clients curl gawk tar gzip libstdc++6 >/dev/null && break
@@ -517,13 +533,18 @@ jobs:
           persist-credentials: false
       - name: every package name of distro/opensuse.env exists on Tumbleweed (nothing installed)
         run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
-      - name: the suite in a throwaway HOME
+      - name: the suite in a throwaway HOME, its half of the parts
+        env:
+          PARTS: ${{ matrix.parts }}
+          MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1500 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
-          python3 test/apps_test.py
-          python3 -I test/install_test.py
-          python3 test/bluetooth_test.py
-          python3 test/provider_acceptance.py
+          timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
+          if [ -n "$MORE" ]; then
+              python3 test/apps_test.py
+              python3 -I test/install_test.py
+              python3 test/bluetooth_test.py
+              python3 test/provider_acceptance.py
+          fi
   desktop:
     # the desktop for real, per family: its packages installed in the
     # family's container, spark-shell on as a plain user (the renders, the
@@ -590,7 +611,7 @@ jobs:
             image: opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro
             # a rolling distro: the image is one snapshot, the repository another, and foot's terminfo refused to meet the image's terminfo-base until zypper dup put the two on one snapshot (what spark's distro file says of Tumbleweed)
             # the packages from the origin, as the opensuse job's: the mirrors served half-synced metadata (2026-11-24)
-            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; for f in /etc/zypp/repos.d/*.repo; do if grep -q 'codecs\.opensuse\.org' "$f"; then sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
+            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; for f in /etc/zypp/repos.d/*.repo; do if grep -q 'codecs\.opensuse\.org' "$f"; then sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; for f in /etc/zypp/repos.d/*.repo; do a=$(sed -n 's/^\[\(.*\)\]$/\1/p' "$f" | head -1); if [ "$a" != repo-oss ] && grep -q '^enabled=1' "$f" && ! zypper --non-interactive refresh "$a" >/dev/null 2>&1; then echo "prep - $a does not answer, off for this run"; sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
             install: zypper --non-interactive --quiet install
             proof: dbus-1-daemon keepassxc qt6-wayland
     container:
