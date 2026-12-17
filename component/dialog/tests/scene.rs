@@ -3571,7 +3571,7 @@ fn an_empty_page_is_said_one_way() {
     };
     let one = at("no battery");
     assert_eq!(
-        at("no keyring here: spark-shell on desktop installs gnome-keyring, and a person makes one"),
+        at("a VPN needs NetworkManager, which does not run the network here"),
         one
     );
     assert_eq!(one.2, Size::Main);

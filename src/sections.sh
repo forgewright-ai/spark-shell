@@ -243,7 +243,7 @@ panel_rows_bt() {   # native adapter and device references survive every row act
     printf -- '-\t%s\tscan\n' "$(tl 'find new devices')"
 }
 panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use marked, then mute or unmute
-    [ -n "${SND:-}" ] || { printf -- '-\tno audio system found\tshow\t||||none\n'; return 0; }
+    [ -n "${SND:-}" ] || { printf -- '-\tno audio system found\tshow\t||||fault\n-\tspark-shell on desktop installs PipeWire\tshow\t||||why\n'; return 0; }
     _tf=''; [ "$SND" != alsa ] || _tf=$(al_theirs) || _tf=''
     if [ -n "$_tf" ]; then   # your own file picks the device: shown, no pick, the file named
         snd_devices "$1" | while IFS="$TAB" read -r n d; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tshow\n' "$PANEL_RING" "$n"; fi; done
@@ -374,7 +374,7 @@ panel_rows_touchpad() {
     printf -- '-\tspeed\tshow\t||||speed\n-\ttap to click\tshow\t||||tap-to-click\n-\tnatural scroll\tshow\t||||natural-scroll\n-\tscroll speed\tshow\t||||scroll-speed\n-\tright click\tshow\t||||right-click\n-\toff while typing\tshow\t||||off-while-typing\n-\toff with a mouse\tshow\t||||off-with-mouse\n'
 }
 panel_rows_notifications() {   # do not disturb, the ones on the screen, then the history, newest first: what each said, its app a column; five unless full
-    if ! notify_up || [ -n "$(notify_other)" ]; then printf -- '-\t%s\tshow\t||||none\n' "$(notify_why)"; return 0; fi
+    if ! notify_up || [ -n "$(notify_other)" ]; then if notify_here; then _nk=none; else _nk=fault; fi; printf -- '-\t%s\tshow\t||||%s\n' "$(notify_why)" "$_nk"; return 0; fi
     if notify_dnd; then printf '%s\t%s\tdo-not-disturb off\n' "$PANEL_DOT" "$(tl 'turn off do not disturb')"; else printf -- '-\t%s\tdo-not-disturb on\n' "$(tl 'turn on do not disturb')"; fi
     _nn=$(notify_list list | grep -c . || :)
     case ${_nn:-0} in 0) ;; 1) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the one on the screen')" ;; *) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the %s on the screen' "$_nn")" ;; esac

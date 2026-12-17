@@ -7957,6 +7957,18 @@ STUB
     rm -f "$H/.local/bin/amixer" "$P/asound/cards"
     out=$(PATH=$H/.local/bin:$H/no-pipewire sh "$SH" check || true); printf '%s\n' "$out" | grep -q '^warn   sound        no audio system found, so no out or mic block -- spark-shell on desktop$' \
         && ok "check: no audio system is a warn with the package to install, never a FAIL" || bad "check sound warn" "$out"
+    # a fault in full ink over its muted reason: no audio system on out and mic, no keyring on passwords (a bus that answers nobody)
+    _fk=$(for _fs in out mic passwords; do
+        ( PATH=$H/.local/bin:$H/no-pipewire DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/bus; export PATH DBUS_SESSION_BUS_ADDRESS
+          mcp "$_fs" "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"spark-shell://$_fs/rows\"}}" )
+        ans 1 | jq -r '.result.contents[0].text | fromjson | .rows[] | [(.id | sub(".*:"; "")), .text, (.muted // false)] | join("|")'; done)
+    _fr='fault|no audio system found|false
+why|spark-shell on desktop installs PipeWire|true'
+    [ "$_fk" = "$_fr
+$_fr
+fault|no keyring here|false
+why|spark-shell on desktop installs gnome-keyring|true" ] \
+        && ok "provide out, mic, passwords: what the page needs and is not there is a fault, in full ink over its muted reason" || bad "fault rows" "$_fk"
     printf 'DESKTOP_BAR=maybe\n' > "$HOME/.config/spark-shell/config"
     sh "$SH" status >/dev/null 2>&1 && bad "DESKTOP_BAR=maybe accepted" || ok "config: DESKTOP_BAR=maybe is refused"
     _br=''; for _bk in BAR_POSITION=left BAR_TEXT=5 BAR_TEXT=big BAR_TRAY=maybe BAR_WORKSPACES=0 BAR_WORKSPACES=11; do printf '%s\n' "$_bk" > "$HOME/.config/spark-shell/config"; ! sh "$SH" status >/dev/null 2>&1 || _br="$_br $_bk"; done

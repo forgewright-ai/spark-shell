@@ -953,9 +953,6 @@ msgstr "reiniciar e desligar: spark-shell on desktop, em um terminal, configura 
 msgid "no keyring"
 msgstr "sem chaveiro"
 
-msgid "no keyring here: spark-shell on desktop installs gnome-keyring"
-msgstr "sem chaveiro aqui: spark-shell on desktop instala o gnome-keyring"
-
 msgid "standard"
 msgstr "padrão"
 
@@ -11564,3 +11561,12 @@ msgstr "é somente para o root"
 
 msgid "it is for members of the group %s"
 msgstr "é para membros do grupo %s"
+
+msgid "no keyring here"
+msgstr "sem chaveiro aqui"
+
+msgid "spark-shell on desktop installs gnome-keyring"
+msgstr "spark-shell on desktop instala o gnome-keyring"
+
+msgid "spark-shell on desktop installs PipeWire"
+msgstr "spark-shell on desktop instala o PipeWire"
