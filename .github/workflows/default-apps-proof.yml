@@ -1,4 +1,4 @@
-# The default apps' step 2a, a proof that is never merged: test/default_apps_proof.py on the six families.
+# The default apps' pictures, a proof that is never merged.
 name: default-apps-proof
 on:
   push:
@@ -6,60 +6,31 @@ on:
 permissions:
   contents: read
 jobs:
-  native:
+  pictures:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - family: debian
-            image: mirror.gcr.io/library/debian:13@sha256:4c25275446ca371766b8b093c696782eabce06263fccacb8d5d813b3dc44b308
-            prep: apt-get -o Acquire::Retries=3 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
-            install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq python3 firefox-esr thunderbird
-          - family: arch
-            image: mirror.gcr.io/library/archlinux:latest
-            prep: pacman -Syu --noconfirm --needed git jq diffutils >/dev/null
-            install: pacman -S --needed --noconfirm python firefox thunderbird
-          - family: void
-            image: ghcr.io/void-linux/void-glibc-full:latest
-            prep: mkdir -p /etc/xbps.d; cp /usr/share/xbps.d/*-repository-*.conf /etc/xbps.d/ && sed -i 's|https://repo-default.voidlinux.org|https://repo-fastly.voidlinux.org|g' /etc/xbps.d/*-repository-*.conf || echo 'no repository file under /usr/share/xbps.d -- the image default stays'; for i in 1 2 3; do xbps-install -Syu xbps >/dev/null 2>&1 || true; xbps-install -Syu >/dev/null && xbps-install -Sy git bash jq gawk gzip libstdc++ shadow >/dev/null && break; [ "$i" -lt 3 ] && sleep 30 || exit 1; done
-            install: xbps-install -Sy python3 firefox thunderbird
-          - family: fedora
-            image: mirror.gcr.io/library/fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
-            prep: dnf install -y -q git jq diffutils shadow-utils util-linux >/dev/null
-            install: dnf install -y -q python3 firefox thunderbird
-          - family: opensuse
-            image: mirror.gcr.io/opensuse/tumbleweed:latest
-            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
-            install: zypper --non-interactive --quiet install python3 MozillaFirefox MozillaThunderbird || [ $? = 106 ]
     container:
-      image: ${{ matrix.image }}
+      image: mirror.gcr.io/library/archlinux:latest
       options: --shm-size=1g
-    env:
-      PREP: ${{ matrix.prep }}
-      INSTALL: ${{ matrix.install }}
     steps:
-      - run: sh -c "$PREP" || [ $? = 106 ]   # zypper: a repository (the codecs') did not answer, and the rest is in
+      - run: pacman -Syu --noconfirm --needed git jq diffutils >/dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           persist-credentials: false
-      - run: sh -c "$INSTALL" >/dev/null
-      - run: useradd -m proof && cp test/default_apps_proof.py /tmp/proof.py && chmod 644 /tmp/proof.py
-      - run: cd /tmp && su proof -s /bin/sh -c 'python3 -I /tmp/proof.py native firefox beside'
-      - if: ${{ !cancelled() }}
-        run: cd /tmp && su proof -s /bin/sh -c 'python3 -I /tmp/proof.py native thunderbird beside'
-  ubuntu-snap:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, ubuntu-26.04]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - run: pacman -S --needed --noconfirm $(sed -n 's/^PKG_[A-Z]*=//p' distro/arch.env) dbus wtype glib2 >/dev/null
+      - run: |
+          set -eu
+          . component/dialog/dialog.env
+          curl -fsSL -o /opt/spark-dialog https://github.com/forgewright-ai/spark-shell/releases/latest/download/spark-dialog-x86_64-linux-gnu
+          echo "$DIALOG_SHA256_X86_64_LINUX_GNU  /opt/spark-dialog" | sha256sum -c
+          chmod 755 /opt/spark-dialog
+          mkdir -p /opt/nocap && cp "$(command -v sway)" /opt/nocap/sway
+          useradd -m ada
+          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH python3 -I '$GITHUB_WORKSPACE/test/default_apps_pictures.py' '$GITHUB_WORKSPACE' \$HOME/pics /opt/spark-dialog"
+      - if: always()
+        run: mkdir -p pics && cp ~ada/pics/*.png ~ada/pics/*.log pics/ || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        if: always()
         with:
-          persist-credentials: false
-      - run: sudo snap install firefox && sudo snap install thunderbird && snap list
-      - run: sudo loginctl enable-linger "$(id -un)" && sleep 3
-      - run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py snap thunderbird settings; cat /snap/thunderbird/current/usr/lib/thunderbird/distribution/policies.json /etc/thunderbird/policies/policies.json
+          name: default-apps-pictures
+          path: pics
