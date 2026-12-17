@@ -185,7 +185,7 @@ class Rows(unittest.TestCase):
     def test_off_says_where_it_turns_on(self):
         rows = clipboard.rows(self.path, False)
         self.assertTrue(rows["private"])
-        self.assertEqual([r["text"] for r in rows["rows"]], ["clipboard history is off: settings > home turns it on"])
+        self.assertEqual([r["text"] for r in rows["rows"]], ["clipboard history is off: settings > home window turns it on"])
 
     def test_empty(self):
         self.assertEqual([r["text"] for r in clipboard.rows(self.path, True)["rows"]], ["nothing copied yet"])

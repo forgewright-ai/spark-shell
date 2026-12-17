@@ -1,7 +1,7 @@
 //! The question a step asks before it runs, in plain words: what will happen to what, the choice, and what it costs. A
 //! step's command is never its question; a step with no words here keeps its own line.
 use serde_json::Value;
-use spark_theme::lang::{tr, trf};
+use spark_theme::lang::{tr, trc, trf};
 
 use crate::model::{Call, Row};
 
@@ -88,7 +88,7 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "bt_power" if arg("state") == Some("off") => Some((tr("Turn Bluetooth off?"), tr("turn off"), None)),
         "bt_power" => Some((tr("Turn Bluetooth on?"), tr("turn on"), None)),
         "lan_auto" | "wifi_auto" => Some((tr("Get the network address automatically?"), tr("change"), drops())),
-        "lan_restore" | "wifi_restore" => Some((tr("Put the network settings back as they were?"), tr("put back"), drops())),
+        "lan_restore" | "wifi_restore" => Some((tr("Put the network settings back as they were?"), trc("hint", "put back"), drops())),
         "firewall_enable" => Some((tr("Turn the firewall on?"), tr("turn on"), Some(tr("you keep it or it goes back by itself")))),
         "firewall_disable" => Some((tr("Turn the firewall off?"), tr("turn off"), Some(tr("you keep it or it goes back by itself")))),
         "firewall_reconcile" | "firewall_adopt" => Some((
@@ -97,8 +97,8 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
             Some(tr("the change that was cut short can't be undone")),
         )),
         "firewall_confirm" => Some((tr("Keep the firewall as it is now?"), tr("keep it"), None)),
-        "firewall_cancel" | "firewall_undo" => Some((tr("Put the firewall back as it was?"), tr("put back"), None)),
-        "vpn_restore" => Some((tr("Put the VPN back as it was?"), tr("put back"), drops())),
+        "firewall_cancel" | "firewall_undo" => Some((tr("Put the firewall back as it was?"), trc("hint", "put back"), None)),
+        "vpn_restore" => Some((tr("Put the VPN back as it was?"), trc("hint", "put back"), drops())),
         "scanners_discard" => Some((tr("Throw the scanned pages away?"), tr("throw away"), never())),
         _ => None,
     };
@@ -185,7 +185,7 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
             tr("forget"),
             Some(tr("its password stays in the keyring")),
         ),
-        "storage_restore" => (trf("Put the network drive %s back as it was?", n), tr("put back"), None),
+        "storage_restore" => (trf("Put the network drive %s back as it was?", n), trc("hint", "put back"), None),
         "clock_zone" => (trf("Set the time zone to %s?", n), tr("change"), None),
         "theme_delete" => (trf("Delete the theme %s?", n), tr("delete"), None),
         "passwords_remove" => (trf("Remove the password %s?", n), tr("remove"), never()),

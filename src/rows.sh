@@ -632,7 +632,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 + ((.[5] // "") | split("|") | .[2] // "" | if . == "" then {} else {date: .} end)
                 + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true, object: true} else {} end)   # a note, a reminder: its time at the end of its row (v0.169); an object, lit by a click (the click rule)
                 + (if .[3] == "window_focus" or .[3] == "layout_open" then {object: true} else {} end)   # a window, a layout: objects of the workspace place
-                + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no "))) or ($s == "wifi" and (.[0] | test(":row:(why|looking)$")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
+                + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no "))) or (.[0] | endswith(":row:why")) or ($s == "wifi" and (.[0] | endswith(":row:looking")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
                 + (if $s == "scanners" and .[3] == "scanners_photo" then {more: [{name: "scanners_photo", arguments: ((.[4] | fromjson) + {format: "png"}), said: "scan as PNG"}]} else {} end)   # the PNG of a photo is a step; Enter keeps the JPEG
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
                     if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}]} else {} end
@@ -807,7 +807,11 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     | .id = ($s + ":switch:" + ($n | ltrimstr($s + "_") | ltrimstr("un")) + (if $t.arguments.adapter then ":" + $t.arguments.adapter else "" end)) end)
             | .rows |= map(if ($s == "out" or $s == "mic" or $s == "language") and .switch == null then   # one of several: the check every list of choices has; a dot says a state (connected)
                 (if .sign == "dot" then .sign = "check" elif .sign == "ring" and .tool then .sign = "blank" else . end) else . end)
-            | .rows |= map(if (.id == $s + ":row:none" and $s != "wifi") or .id == $s + ":show:" + ("no scanner found" | tr) then .muted = true else . end)   # nothing here: a fact, said muted as on every page; no Wi-Fi service is a fault, in full ink over its reason
+            # a row that only says something names its kind. A fault is something the page needs that should work here and
+            # does not (no keyring, no audio system, a read that failed): row:fault, in full ink over its reason, row:why.
+            # A state is an empty list, a choice or a limit of this machine (nothing playing, no battery, a VPN where no
+            # NetworkManager runs): row:none, muted, with its reason or the way to set it up.
+            | .rows |= map(if .id == $s + ":row:none" then .muted = true else . end)
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile

@@ -4351,7 +4351,7 @@ rc4=0; out4=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop mouse acceler
 [ "$rc$rc2$rc3$rc4" = 0000 ] && grep -qx 'input type:touchpad click_method button_areas' "$swc" && grep -qx 'input type:touchpad events disabled_on_external_mouse' "$swc" \
     && grep -qx 'input type:pointer left_handed enabled' "$swc" && grep -qx 'input type:pointer accel_profile flat' "$swc" \
     && grep -qx -- '-- input type:touchpad click_method button_areas' "$HOME/swaymsg.log" && grep -qx 'input type:touchpad dwt enabled' "$swc" \
-    && ok "touchpad and mouse: a corner's right click, off with a mouse in, the primary button on the right, flat acceleration, each in sway's own words" \
+    && ok "touchpad and mouse: a corner's right click, off with a mouse, the primary button on the right, flat acceleration, each in sway's own words" \
     || bad "touchpad and mouse words" "rc=$rc$rc2$rc3$rc4 $out | $out2 | $out3 | $out4 | $(grep '^input' "$swc")"
 rm -f "$HOME/swaymsg.log"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop touchpad click standard 2>&1) || rc=$?
@@ -8031,6 +8031,18 @@ STUB
     rm -f "$H/.local/bin/amixer" "$P/asound/cards"
     out=$(PATH=$H/.local/bin:$H/no-pipewire sh "$SH" check || true); printf '%s\n' "$out" | grep -q '^warn   sound        no audio system found, so no out or mic block -- spark-shell on desktop$' \
         && ok "check: no audio system is a warn with the package to install, never a FAIL" || bad "check sound warn" "$out"
+    # a fault in full ink over its muted reason: no audio system on out and mic, no keyring on passwords (a bus that answers nobody)
+    _fk=$(for _fs in out mic passwords; do
+        ( PATH=$H/.local/bin:$H/no-pipewire DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent/bus; export PATH DBUS_SESSION_BUS_ADDRESS
+          mcp "$_fs" "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"spark-shell://$_fs/rows\"}}" )
+        ans 1 | jq -r '.result.contents[0].text | fromjson | .rows[] | [(.id | sub(".*:"; "")), .text, (.muted // false)] | join("|")'; done)
+    _fr='fault|no audio system found|false
+why|spark-shell on desktop installs PipeWire|true'
+    [ "$_fk" = "$_fr
+$_fr
+fault|no keyring here|false
+why|spark-shell on desktop installs gnome-keyring|true" ] \
+        && ok "provide out, mic, passwords: what the page needs and is not there is a fault, in full ink over its muted reason" || bad "fault rows" "$_fk"
     printf 'DESKTOP_BAR=maybe\n' > "$HOME/.config/spark-shell/config"
     sh "$SH" status >/dev/null 2>&1 && bad "DESKTOP_BAR=maybe accepted" || ok "config: DESKTOP_BAR=maybe is refused"
     _br=''; for _bk in BAR_POSITION=left BAR_TEXT=5 BAR_TEXT=big BAR_TRAY=maybe BAR_WORKSPACES=0 BAR_WORKSPACES=11; do printf '%s\n' "$_bk" > "$HOME/.config/spark-shell/config"; ! sh "$SH" status >/dev/null 2>&1 || _br="$_br $_bk"; done
@@ -14164,10 +14176,12 @@ else
     printf 'mpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$HOME/players"; rows media > "$H/m.json"
     printf 'mpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$HOME/players"; rows media > "$H/m2.json"
     : > "$HOME/players"; rows media > "$H/m3.json"
+    ( export SPARK_SHELL_NO_PLAYERCTL=1; rows media > "$H/m4.json" )   # a fault, not an empty list: never muted
     jq -e '(.state | startswith("playing ")) and (.state | endswith(" Nina Simone - Sinnerman")) and ([.rows[] | .text] == ["Nina Simone - Sinnerman", "pause", "next", "previous", "stop"])
         and (.rows[0].tool == null) and (.rows[0].columns == ["mpv"]) and (.rows[0].sign == "dot") and ([.rows[1:][] | .tool] == [{name: "media_pause", arguments: {}}, {name: "media_next", arguments: {}}, {name: "media_previous", arguments: {}}, {name: "media_stop", arguments: {}}])' "$H/m.json" >/dev/null \
         && jq -e '(.state | startswith("paused ")) and ([.rows[] | .text] == ["Nina Simone - Sinnerman", "play", "next", "previous", "stop"]) and (.rows[0].sign != "dot") and (.rows[1].tool == {name: "media_play", arguments: {}})' "$H/m2.json" >/dev/null \
-        && jq -e '.state == "nothing is playing" and ([.rows[] | .text] == ["nothing is playing"]) and (.rows[0].tool == null)' "$H/m3.json" >/dev/null \
+        && jq -e '.state == "nothing is playing" and ([.rows[] | [.text, .muted]] == [["nothing is playing", true]]) and (.rows[0].tool == null)' "$H/m3.json" >/dev/null \
+        && jq -e '[.rows[] | [.id, (.muted // false)]] == [["media:row:fault", false]]' "$H/m4.json" >/dev/null \
         && [ "$(SPARK_SHELL_NO_PLAYERCTL=1 sh "$SH" panel media --list 2>&1 | sed -n 2p | cut -f1 | sed 's/^ *media *//')" = 'playerctl is not installed (spark-shell on desktop)' ] \
         && ok "media rows (v0.170): what plays, the dot while it does, its player a column; then pause or play, whichever changes it, next, previous and stop, each its tool; nothing playing and no playerctl are each the section's one row" || bad "media rows" "$(cat "$H/m.json" "$H/m2.json" "$H/m3.json" | head -c 900)"
     printf 'firefox.instance_1_42\tfirefox\tPaused\t\tA paused page\nmpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$HOME/players"; rm -f "$HOME/players.asked"

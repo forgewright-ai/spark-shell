@@ -68,7 +68,7 @@ provide_vpn_rows() {
     elif vpn_here; then   # NetworkManager is here and did not answer this read
         printf '%s\n' '{"title":"vpn","state":"not read","rows":[{"id":"vpn:unavailable","text":"the VPN profiles could not be read","muted":true,"tool":null,"more":[],"columns":[]}],"short":["vpn:unavailable"]}'
     else   # asked for by name where the section is not listed (spark's own list holds every provider)
-        printf '%s\n' '{"title":"vpn","state":"not available here","rows":[{"id":"vpn:unavailable","text":"VPN profiles are kept by NetworkManager","muted":true,"tool":null,"more":[],"columns":[]},{"id":"vpn:why","text":"it does not run the network on this machine","muted":true,"tool":null,"more":[],"columns":[]}],"short":["vpn:unavailable","vpn:why"]}'
+        printf '%s\n' '{"title":"vpn","state":"not available here","rows":[{"id":"vpn:unavailable","text":"a VPN needs NetworkManager, which does not run the network here","muted":true,"tool":null,"more":[],"columns":[]}],"short":["vpn:unavailable"]}'
     fi
 }
 provide_vpn_drafts() {

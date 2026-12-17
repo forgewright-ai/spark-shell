@@ -141,13 +141,13 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         layout) panel_rows_layout "$@" ;;
         apps) panel_rows_apps "$@" ;;
         spark) printf '%s\t%s\tchat\n' "$PANEL_GO" "$(tl 'chat')" ;;
-        undo) [ -s "$PANEL_CACHE/undo" ] || { printf -- '-\t%s\tshow\n' "$(tl 'nothing to undo')"; return 0; }
+        undo) [ -s "$PANEL_CACHE/undo" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'nothing to undo')"; return 0; }
             printf -- '-\t%s\tall\n' "$(cut -f3 "$PANEL_CACHE/undo" | paste -sd '|' - | sed "s/|/ $PANEL_SEP /g")" ;;
     esac
 }
 panel_rows_scanners() {   # each scanner's two scans, a document and a photo, the document being scanned under its scanner, then the row that looks for them again
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
-        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\n' "$(tl 'no scanner found')"
+        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanner found')"
         else
             IFS="$TAB" read -r _bs _bp <<EOF || :
 $(scanner_batch)
@@ -178,7 +178,7 @@ panel_rows_lan() {   # the first wired interface: its settings row, then the add
 panel_rows_wifi() {   # one row a network: the one in use, the saved ones in reach, the strongest others (three unless full), then the saved ones out of reach (a hidden one is joined from there)
     [ -n "$(wifi_tool)" ] || {
         if _package=$(wifi_offer); then printf -- '-\t%s\tsetup\n' "$(tl 'install NetworkManager')"
-        else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||none\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
+        else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||fault\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
         return 0
     }
     _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''
@@ -244,7 +244,7 @@ panel_rows_bt() {   # native adapter and device references survive every row act
     printf -- '-\t%s\tscan\n' "$(tl 'find new devices')"
 }
 panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use marked, then mute or unmute
-    [ -n "${SND:-}" ] || { printf -- '-\tno audio system found\tshow\t||||none\n'; return 0; }
+    [ -n "${SND:-}" ] || { printf -- '-\tno audio system found\tshow\t||||fault\n-\tspark-shell on desktop installs PipeWire\tshow\t||||why\n'; return 0; }
     _tf=''; [ "$SND" != alsa ] || _tf=$(al_theirs) || _tf=''
     if [ -n "$_tf" ]; then   # your own file picks the device: shown, no pick, the file named
         snd_devices "$1" | while IFS="$TAB" read -r n d; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tshow\n' "$PANEL_RING" "$n"; fi; done
@@ -373,10 +373,10 @@ panel_rows_mouse() {   # each setting a row that changes in place (v0.169); a wo
 }
 panel_rows_touchpad() {
     input_here touchpad || printf -- '-\tno touchpad here: these apply when one is\tshow\t||||none\n'
-    printf -- '-\tspeed\tshow\t||||speed\n-\ttap to click\tshow\t||||tap-to-click\n-\tnatural scroll\tshow\t||||natural-scroll\n-\tscroll speed\tshow\t||||scroll-speed\n-\tright click\tshow\t||||right-click\n-\toff while typing\tshow\t||||off-while-typing\n-\toff with a mouse in\tshow\t||||off-with-mouse\n'
+    printf -- '-\tspeed\tshow\t||||speed\n-\ttap to click\tshow\t||||tap-to-click\n-\tnatural scroll\tshow\t||||natural-scroll\n-\tscroll speed\tshow\t||||scroll-speed\n-\tright click\tshow\t||||right-click\n-\toff while typing\tshow\t||||off-while-typing\n-\toff with a mouse\tshow\t||||off-with-mouse\n'
 }
 panel_rows_notifications() {   # do not disturb, the ones on the screen, then the history, newest first: what each said, its app a column; five unless full
-    if ! notify_up || [ -n "$(notify_other)" ]; then printf -- '-\t%s\tshow\t||||none\n' "$(notify_why)"; return 0; fi
+    if ! notify_up || [ -n "$(notify_other)" ]; then if notify_here; then _nk=none; else _nk=fault; fi; printf -- '-\t%s\tshow\t||||%s\n' "$(notify_why)" "$_nk"; return 0; fi
     if notify_dnd; then printf '%s\t%s\tdo-not-disturb off\n' "$PANEL_DOT" "$(tl 'turn off do not disturb')"; else printf -- '-\t%s\tdo-not-disturb on\n' "$(tl 'turn on do not disturb')"; fi
     _nn=$(notify_list list | grep -c . || :)
     case ${_nn:-0} in 0) ;; 1) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the one on the screen')" ;; *) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the %s on the screen' "$_nn")" ;; esac

@@ -224,7 +224,7 @@ def note_row(key, text):
 def rows(path, on):
     """The page: each entry a row, Enter copies it, Delete removes it; then clear history. Private: never a model's."""
     if not on:
-        listed = [note_row("off", "clipboard history is off: settings > home turns it on")]
+        listed = [note_row("off", "clipboard history is off: settings > home window turns it on")]
     elif not (keyed := load(path))[1]:
         listed = [note_row("empty", "nothing copied yet")]
     else:

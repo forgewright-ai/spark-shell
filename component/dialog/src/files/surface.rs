@@ -1129,14 +1129,7 @@ impl App {
         match &self.files.page {
             // the layout in pixels: four keys, the rest on the details' rows and in help
             Page::List if self.pixels => {
-                let back = if beside && !self.files_pane_wide {
-                    "Close details"
-                } else if self.came_from.is_empty() {
-                    "Close"
-                } else {
-                    "Back"
-                };
-                let mut k = pair(back, "Esc");
+                let mut k = pair(self.esc_word(), "Esc");
                 if self.in_list {
                     add(&mut k, if self.files_lit_job() { "Stop" } else { "Open" }, "Enter");
                 }
@@ -1160,7 +1153,7 @@ impl App {
             }
             // the details beside the list: Enter does the row lit, which says what; Tab is the list's
             Page::Actions(_) if beside => {
-                let mut k = pair(&spark_theme::lang::tr("Back to list"), "Esc");
+                let mut k = pair(self.esc_word(), "Esc");
                 let lit = match self.picks().get(self.sel).filter(|_| self.in_list) {
                     Some(Item::Files(l)) if l.action.is_some() && crate::scrub::cells(&l.label) <= 12 => Some(l.label.clone()),
                     _ => None,
@@ -1173,7 +1166,7 @@ impl App {
                 add(&mut k, "List", "Tab");
                 Some(k)
             }
-            Page::Actions(_) => Some(pair("Back", "Esc")),
+            Page::Actions(_) => Some(pair(self.esc_word(), "Esc")),
             Page::Conflict(_) => Some(pair("Cancel", "Esc")),
         }
     }

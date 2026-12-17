@@ -533,7 +533,7 @@ provide_vpn_rows
         (self.page / "nm").unlink()
         page = self.rows()
         self.assertEqual((page["state"], [(row["text"], row["muted"]) for row in page["rows"]]), ("not available here", [
-            ("VPN profiles are kept by NetworkManager", True), ("it does not run the network on this machine", True)]))
+            ("a VPN needs NetworkManager, which does not run the network here", True)]))
 
 
 if __name__ == "__main__":
