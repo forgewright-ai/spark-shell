@@ -152,9 +152,9 @@ theme_gallery() {   # theme_gallery -- what the gallery's release offers: the th
         done
     fi
     [ -z "$GALLERY_SKIPPED" ] || echo "$(tl 'Not taken, as no key in allowed-signers signed them:%s.' "$GALLERY_SKIPPED")"
-    echo "$(tl 'spark-shell theme install NAME puts one in place and uses it.')"
+    echo "$(tl 'spark-shell theme install NAME saves one, the look as it was.')"
 }
-theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the gallery, or a theme file; checked, put in place and used
+theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the gallery, or a theme file; checked and saved, the look as it was
     [ $# -eq 1 ] || refuse_in theme "install takes one name or one theme file -- spark-shell theme gallery lists them"
     case $1 in *.spark-theme) theme_install_file "$1"; return ;; esac
     case $1 in [a-z]*) ;; *) refuse_in theme "install takes a gallery name: lowercase letters, digits and -" ;; esac
@@ -172,10 +172,7 @@ theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the
         _gf=$(ls "$_gd"); gallery_picture_ok "$_gd/$_gf" > "$TMP/gallery.why" || refuse_in theme "$1 from the gallery's $GALLERY_TAG was not installed: $(gallery_why | sed 's/^its picture/the picture/')"
         mkdir -p "$GALLERY_WALLS"; cp "$_gd/$_gf" "$GALLERY_WALLS/$_gf.new" && mv "$GALLERY_WALLS/$_gf.new" "$GALLERY_WALLS/$_gf" || refuse_in theme "could not put $1 in place"
         wall_value_ok "$GALLERY_WALLS/$_gf" || refuse_in theme "$PATH_REFUSED"
-        echo "$(tl "installed the wallpaper %s from the gallery's %s, signed and its sha256 checked (%s/%s)" "$1" "$GALLERY_TAG" "$GALLERY_WALLS" "$_gf")"
-        config_set WALLPAPER "$GALLERY_WALLS/$_gf" >/dev/null; WALLPAPER=$GALLERY_WALLS/$_gf; export WALLPAPER
-        theme_load; wall_follow; look_apply "the wallpaper is $1"; login_follow
-        echo "$(tl 'a running sway shows it now')"
+        echo "$(tl "saved the wallpaper %s from the gallery's %s, signed and its sha256 checked -- spark-shell theme wallpaper %s uses it" "$1" "$GALLERY_TAG" "$GALLERY_WALLS/$_gf")"
         return 0
     fi
     case $(theme_kind "$1") in
@@ -185,7 +182,7 @@ theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the
     gallery_theme_ok "$_gd" > "$TMP/gallery.why" || refuse_in theme "$1 from the gallery's $GALLERY_TAG was not installed: $(gallery_why)"
     _gw=$(look_get "$_gd" WORDS | tr -cd 'A-Za-z0-9 ,.-' | cut -c1-80); [ -z "$(look_get "$_gd" WORDS)" ] || look_set "$_gd" WORDS "$_gw"   # the words held to the characters a look's name takes
     look_set "$_gd" PALETTE gallery; look_set "$_gd" GALLERY "$GALLERY_TAG"
-    theme_locked theme_place "$_gd" "$1" "installed the theme $1 from the gallery's $GALLERY_TAG, signed and its sha256s checked -- spark-shell theme $1 brings it back"
+    theme_locked theme_place "$_gd" "$1" "saved the theme $1 from the gallery's $GALLERY_TAG in your themes, signed and its sha256s checked -- spark-shell theme $1 uses it"
 }
 theme_arrives_ok() {   # theme_arrives_ok DIR NAME -> 0 when a theme that arrives as a file is one this spark-shell takes, on any machine: NAME is no word of spark-shell theme, no change not saved and no theme of spark-shell's own, and DIR holds data alone, as a theme file's format says; else one line and 1. The one judge of a theme file: install and check both ask it
     case " $THEME_WORDS " in *" $2 "*) echo "$2 is a word of spark-shell theme"; return 1 ;; esac
@@ -215,5 +212,5 @@ theme_install_file() {   # theme_install_file FILE -- a theme file: judged (them
     esac
     _gw=$(look_get "$_gd/$_gn" WORDS | tr -cd 'A-Za-z0-9 ,.-' | cut -c1-80); [ -z "$(look_get "$_gd/$_gn" WORDS)" ] || look_set "$_gd/$_gn" WORDS "$_gw"
     : > "$_gd/$_gn/.guest"   # a theme someone else made: its family speaks for itself alone (family_for)
-    theme_locked theme_place "$_gd/$_gn" "$_gn" "saved the theme $_gn from $_gx in your themes, its files checked -- spark-shell theme $_gn uses it" keep
+    theme_locked theme_place "$_gd/$_gn" "$_gn" "saved the theme $_gn from $_gx in your themes, its files checked -- spark-shell theme $_gn uses it"
 }
