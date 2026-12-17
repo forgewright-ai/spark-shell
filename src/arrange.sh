@@ -37,6 +37,7 @@ disk|power|level|-|bar_here_disk|bar_fact_disk|bar_click_vital|disk|how full the
 kb|time|-|toggle|bar_here_kb|bar_fact_kb|bar_click_kb|keyboard|the keyboard layout in use|keyboard
 osk|time|-|toggle|bar_here_osk|bar_fact_osk|bar_click_osk|on-screen keyboard|the on-screen keyboard, where a touchscreen is: a tap shows or hides it|-
 bat|time|-|-|bar_here_bat|bar_fact_bat|bar_click_open|battery|the battery|bat
+timer|time|-|-|bar_here_always|bar_fact_timer|bar_click_timer|timer|the time left of the timer to end next|clock
 clock|time|-|-|bar_here_always|bar_fact_clock|bar_click_open|time|the time|clock
 notifications|time|-|-|bar_here_notifications|bar_fact_notifications|bar_click_notifications|notifications|the notifications not seen; a moon in do not disturb|notifications'
 # the modules a bar is shipped without, the vitals (v0.176): hidden until the person shows them, and where a saved
@@ -162,7 +163,7 @@ EOF
     [ "$_pinned" != none ] || _pinned=''
     arrange_new "$_aro"
     if ! words_in "$_pinned" "$BAR_LEVELS"; then
-        for _arm in ${BAR_MODULES#workspaces }; do case $_arm in media|osk) continue ;; esac; case " $_pinned " in *" $_arm "*) ;; *) _hidden="$_hidden $_arm" ;; esac; done   # a line of v0.147 says nothing of media and osk, made after it
+        for _arm in ${BAR_MODULES#workspaces }; do case $_arm in media|osk|timer) continue ;; esac; case " $_pinned " in *" $_arm "*) ;; *) _hidden="$_hidden $_arm" ;; esac; done   # a line of v0.147 says nothing of media, osk and the timer, made after it
         _pinned=out
     fi
     _argn=''

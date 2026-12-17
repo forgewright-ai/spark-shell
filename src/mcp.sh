@@ -455,7 +455,7 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/system.page")"
             else rpc_error "$1" -32002 "no tool page at that uri"; fi ;;
         clock:resources/read:spark-shell://clock/rows/settings)
-            rpc_result "$1" "$(provide_rows clock settings | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
+            rpc_result "$1" "$(provide_rows clock settings | jq -c --arg u "$3" '.rows |= map(select(.id | startswith("clock:row:timer-") | not)) | .short |= map(select(startswith("clock:row:timer-") | not)) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;   # the timers are the calendar's own rows
         *:resources/read:"spark-shell://$sec/page/"?*)
             if _pid=$(files_unb64 "${3#"spark-shell://$sec/page/"}") && provide_page "$sec" "$_pid" > "$TMP/rowpage.json" 2>/dev/null && [ -s "$TMP/rowpage.json" ]; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rowpage.json")"
             else rpc_error "$1" -32002 "no page at that uri"; fi ;;
