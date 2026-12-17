@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.224.1
+
+- The key row offers F9 only where the lit row has actions; elsewhere
+  its key is dimmed and keeps its place.
+- Esc is called back or close on every page and list. Cancel stays for
+  a step under way, and a question has its own word.
+- Home's own settings are called home window in settings.
+- Touchpad and accounts: the names fit one line, in English, Spanish
+  and Portuguese, and what the AI may do is said whole.
+- An empty page says so one way: one muted note, in the same size and
+  place. VPN and firewall say what is missing in one sentence. What
+  should work and does not stays in full ink over its reason: no audio
+  system and no keyring too.
+
 ## v0.224
 
 - A browser and a mail app with the desktop: Firefox and Thunderbird,
