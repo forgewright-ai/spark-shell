@@ -89,7 +89,7 @@ provide_accounts_rows() {   # -> the accounts section's rows resource: the AI se
         | (if $person == "" then
             [$p[] | {id: ("accounts:" + .[0]), sign: "blank", text: .[0], columns: [.[2] | tr], tool: null, more: []}]
           else
-            [{id: "accounts:ai", sign: "blank", text: ("the AI'"'"'s reach" | tr), group: "you", more: [], tool: null, columns: [],
+            [{id: "accounts:ai", sign: "blank", text: ("AI access" | tr), group: "you", more: [], tool: null, columns: [],
               step: {values: [{shown: "off", sent: "off"}, {shown: "read only", sent: "read"}, {shown: "acts with your approval", sent: "act"}],
                      at: (["off", "read", "act"] | index($ai)), set: {name: "accounts_ai", arguments: {}}, key: "level", words: ["less", "more"]}},
              {id: "accounts:password", sign: "opens", text: "change your password", group: "you", columns: [], more: [], tool: {name: "accounts_own_password", arguments: {}}}]

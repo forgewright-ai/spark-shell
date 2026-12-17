@@ -158,11 +158,11 @@ def unused(forms):
 
 
 def one_line_names():
-    """The names of the touchpad's settings, as its page writes them, and the AI's reach on accounts."""
+    """The names of the touchpad's settings, as its page writes them, and AI access on accounts."""
     rows = re.search(r"panel_rows_touchpad\(\) \{\n.*\n(.*)\n", read("src/sections.sh")).group(1)
     names = re.findall(r"-\\t([^\\|]+)\\tshow", rows)
     assert len(names) >= 7, rows
-    return names + ["the AI's reach"]
+    return names + ["AI access"]
 
 
 def main():

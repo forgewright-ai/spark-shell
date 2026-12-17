@@ -140,13 +140,13 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         layout) panel_rows_layout "$@" ;;
         apps) panel_rows_apps "$@" ;;
         spark) printf '%s\t%s\tchat\n' "$PANEL_GO" "$(tl 'chat')" ;;
-        undo) [ -s "$PANEL_CACHE/undo" ] || { printf -- '-\t%s\tshow\n' "$(tl 'nothing to undo')"; return 0; }
+        undo) [ -s "$PANEL_CACHE/undo" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'nothing to undo')"; return 0; }
             printf -- '-\t%s\tall\n' "$(cut -f3 "$PANEL_CACHE/undo" | paste -sd '|' - | sed "s/|/ $PANEL_SEP /g")" ;;
     esac
 }
 panel_rows_scanners() {   # each scanner's two scans, a document and a photo, the document being scanned under its scanner, then the row that looks for them again
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
-        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\n' "$(tl 'no scanner found')"
+        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanner found')"
         else
             IFS="$TAB" read -r _bs _bp <<EOF || :
 $(scanner_batch)
@@ -160,7 +160,7 @@ EOF
                 printf -- '-\t%s\tdiscard\n' "$(tl 'throw the pages away')"
             done
         fi
-    else printf -- '-\t%s\tshow\t||||none\n' "$(scrub_text < "$TMP/scanners.error")"; fi
+    else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
     printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"
 }
 panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
@@ -177,7 +177,7 @@ panel_rows_lan() {   # the first wired interface: its settings row, then the add
 panel_rows_wifi() {   # one row a network: the one in use, the saved ones in reach, the strongest others (three unless full), then the saved ones out of reach (a hidden one is joined from there)
     [ -n "$(wifi_tool)" ] || {
         if _package=$(wifi_offer); then printf -- '-\t%s\tsetup\n' "$(tl 'install NetworkManager')"
-        else printf -- '-\t%s\tshow\t||||none\n' "$(wifi_why)"; fi
+        else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||fault\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
         return 0
     }
     _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''

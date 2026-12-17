@@ -255,8 +255,8 @@ msgstr "senhas salvas e o chaveiro"
 msgid "accounts"
 msgstr "contas"
 
-msgid "people, their roles, the AI's reach"
-msgstr "pessoas, suas funções e o alcance da IA"
+msgid "people, their roles, AI access"
+msgstr "pessoas, suas funções e o acesso da IA"
 
 msgid "language & region"
 msgstr "idioma e região"
@@ -11527,23 +11527,14 @@ msgstr "passa a ser %s"
 msgid "off with a mouse"
 msgstr "não com mouse"
 
-msgid "the AI's reach"
-msgstr "alcance da IA"
+msgid "AI access"
+msgstr "acesso da IA"
 
 msgid "home window"
 msgstr "janela do início"
 
 msgid "a VPN needs NetworkManager, which does not run the network here"
 msgstr "uma VPN precisa do NetworkManager, que não gerencia a rede aqui"
-
-msgid "no wi-fi service is running: it needs NetworkManager, iwd or wpa_supplicant"
-msgstr "nenhum serviço de wi-fi em execução: é preciso NetworkManager, iwd ou wpa_supplicant"
-
-msgid "this account may not manage wi-fi: it is for root alone"
-msgstr "esta conta não pode administrar o wi-fi: é só para root"
-
-msgid "this account may not manage wi-fi: it is for members of the group %s"
-msgstr "esta conta não pode administrar o wi-fi: é para membros do grupo %s"
 
 msgid "%s: spark-shell on desktop sets it up"
 msgstr "%s: spark-shell on desktop configura"
@@ -11558,3 +11549,18 @@ msgstr "repor"
 msgctxt "list"
 msgid "empty"
 msgstr "vazio"
+
+msgid "wi-fi is not available: no service is running"
+msgstr "wi-fi indisponível: nenhum serviço em execução"
+
+msgid "NetworkManager, iwd or wpa_supplicant"
+msgstr "NetworkManager, iwd ou wpa_supplicant"
+
+msgid "this account may not manage wi-fi"
+msgstr "esta conta não pode gerenciar o wi-fi"
+
+msgid "it is for root alone"
+msgstr "é somente para o root"
+
+msgid "it is for members of the group %s"
+msgstr "é para membros do grupo %s"

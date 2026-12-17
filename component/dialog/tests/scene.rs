@@ -3546,13 +3546,13 @@ fn a_value_alone_on_its_row_is_whole() {
     let m = common::at_points(12.0);
     let a = section_of(
         "accounts",
-        json!([{"id": "accounts:ai", "sign": "blank", "text": "the AI's reach", "step": {"values": [{"shown": "off", "sent": "off"}, {"shown": "read only", "sent": "read"},
+        json!([{"id": "accounts:ai", "sign": "blank", "text": "AI access", "step": {"values": [{"shown": "off", "sent": "off"}, {"shown": "read only", "sent": "read"},
             {"shown": "acts with your approval", "sent": "act"}], "at": 2, "set": {"name": "accounts_ai", "arguments": {}}, "key": "level", "words": ["less", "more"]}}]),
     );
     let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
     let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
     assert!(
-        said.iter().any(|w| w == "the AI's reach") && said.iter().any(|w| w == "acts with your approval"),
+        said.iter().any(|w| w == "AI access") && said.iter().any(|w| w == "acts with your approval"),
         "{said:?}"
     );
 }

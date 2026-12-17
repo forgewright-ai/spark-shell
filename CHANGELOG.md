@@ -10,7 +10,7 @@
 - Touchpad and accounts: the names fit one line, in English, Spanish
   and Portuguese, and what the AI may do is said whole.
 - An empty page says so one way: one muted note, in the same size and
-  place. Wi-Fi, VPN and firewall say what is missing in one sentence.
+  place. VPN and firewall say what is missing in one sentence.
 
 ## v0.222.12
 

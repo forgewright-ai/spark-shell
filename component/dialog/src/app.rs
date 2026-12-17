@@ -412,7 +412,7 @@ pub const SETTINGS: [(&str, &str, &str); 25] = [
     ("power", "power", "lock, suspend, restart"),
     ("bat", "battery", "charge"),
     ("passwords", "passwords", "saved passwords and the keyring"),
-    ("accounts", "accounts", "people, their roles, the AI's reach"),
+    ("accounts", "accounts", "people, their roles, AI access"),
     ("language", "language & region", "words, dates and units"),
     ("connections", "connections", "tools and the model"),
 ];
