@@ -64,14 +64,21 @@
   "requests_off": {
     "browser.region.network.url": "",
     "browser.region.update.enabled": false,
-    "media.gmp-manager.updateEnabled": false
+    "media.gmp-manager.updateEnabled": false,
+    "extensions.systemAddon.update.enabled": false,
+    "extensions.getAddons.cache.enabled": false,
+    "browser.topsites.useRemoteSetting": false,
+    "browser.newtabpage.activity-stream.default.sites": ""
   },
   "requests_off_why": {
     "browser.region.*": "a lookup of your country by your address; nothing here needs it",
-    "media.gmp-manager.updateEnabled": "the video codec fetched from its maker; the system's own decode video"
+    "media.gmp-manager.updateEnabled": "the video codec fetched from its maker; the system's own decode video",
+    "extensions.systemAddon.update.enabled": "the app's own parts replaced from its maker; the system's packages update them",
+    "extensions.getAddons.cache.enabled": "pictures and words from the add-on store for the add-ons page; an add-on's own updates stay on",
+    "browser.topsites.useRemoteSetting, *.default.sites": "the new tab's ready-made shortcuts, which ask YouTube, Reddit and Wikipedia for their icons before you visit them; your own sites fill it"
   },
   "kept": {
-    "captive portal (captivedetect.canonicalURL)": "a hotel's or a train's Wi-Fi needs its login page found",
+    "captive portal (captivedetect.canonicalURL)": "a hotel's or a train's Wi-Fi needs its login page found; the network check beside it looks up two names",
     "safe browsing (browser.safebrowsing.*)": "the lists that warn of harmful sites and downloads",
     "certificate revocation (security.OCSP.*, security.remote_settings.*)": "a certificate taken back is refused",
     "Remote Settings (services.settings.server)": "it carries the two lists above and the blocklist of harmful add-ons",

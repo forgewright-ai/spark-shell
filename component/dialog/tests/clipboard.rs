@@ -57,6 +57,22 @@ fn on_page(app: &mut App) {
         .expect("ssh box.local is a pick");
 }
 
+#[test]
+fn with_nothing_to_copy_the_key_bar_offers_no_copy_and_no_remove() {
+    let mut app = page();
+    on_page(&mut app);
+    let bar = |app: &App| -> Vec<String> { app.hint().into_iter().map(|h| h.0.trim().to_string()).collect() };
+    assert!(
+        bar(&app).iter().any(|w| w == "Copy") && bar(&app).iter().any(|w| w == "Remove"),
+        "{:?}",
+        bar(&app)
+    );
+    let note = json!({"title": "clipboard", "state": "off", "private": true, "short": [], "rows": [
+        {"id": "clipboard:off", "sign": "blank", "text": "clipboard history is off", "columns": [], "more": [], "muted": true}]});
+    app.providers[0].rows = model::rows(&note.to_string()).unwrap();
+    assert!(!bar(&app).iter().any(|w| w == "Copy" || w == "Remove"), "{:?}", bar(&app));
+}
+
 fn ran(app: &App) -> Option<(String, Value)> {
     app.running
         .as_ref()

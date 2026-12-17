@@ -1977,3 +1977,31 @@ fn home_and_end_with_nothing_typed_take_the_list_on_a_page_just_opened() {
     app.line_start();
     assert_eq!((app.in_list, app.cursor), (false, 0), "Home with words: the line's start");
 }
+
+#[test]
+fn spark_and_undo_asked_for_by_name_open_their_own_place() {
+    let opened = |name: &str, labels: &[&str]| {
+        let cfg = Config {
+            home: Some(name.into()),
+            ..Config::default()
+        };
+        App::new(cfg, &labels.iter().map(|l| l.to_string()).collect::<Vec<_>>()).view
+    };
+    assert_eq!(opened("spark", &["theme"]), View::Conversation);
+    assert_eq!(opened("undo", &["undo", "theme"]), View::Section(0));
+    assert_eq!(opened("nowhere", &["theme"]), View::Home);
+}
+
+#[test]
+fn an_open_home_asked_for_a_page_it_has_not_says_so_and_stays() {
+    let mut app = App::new(Config::default(), &["theme".to_string()]);
+    let said = |app: &mut App, name: &str| {
+        app.go_to(name);
+        app.reply.take().map(|r| r.text).unwrap_or_default()
+    };
+    assert_eq!(said(&mut app, "undo"), "nothing to undo");
+    assert_eq!(said(&mut app, "vpn"), "this computer has no VPN page");
+    assert_eq!(app.view, View::Home);
+    app.go_to("spark");
+    assert_eq!(app.view, View::Conversation);
+}

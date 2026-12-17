@@ -4,7 +4,8 @@
   sudo python3 -I test/default_apps_capture.py firefox|thunderbird [SECONDS]
 
 Rule 7 of the default apps (#a5-browser-mail): in a container that is thrown away (.github/workflows/default-apps.yml, at
-each release), as root with tcpdump and tshark. It makes the profile as `on` does, starts the app headless for a plain user, touches
+each release), as root with tcpdump and tshark. It makes the profile as `on` does, starts the app headless for a plain user (Firefox on its own
+home page: a family may ship a start page of its own, as Fedora does, and what that page loads is the family's), touches
 nothing for SECONDS (200) and reads every packet of every interface, name lookups and UDP included. Each name asked for
 must be in NAMED with its reason, and each address talked to must come from a name asked for; else it fails and says which.
 """
@@ -25,7 +26,8 @@ NAMED = {
     r"firefox\.settings\.services\.mozilla\.com|firefox-settings-attachments\.cdn\.mozilla\.net|thunderbird-settings\.thunderbird\.net|content-signature-2\.cdn\.mozilla\.net":
         "Remote Settings: certificate revocation and the lists of harmful add-ons and sites, with their signatures",
     r"safebrowsing\.googleapis\.com|shavar\.services\.mozilla\.com|tracking-protection\.cdn\.mozilla\.net": "the lists that warn of harmful sites and of trackers",
-    r"detectportal\.firefox\.com|ipv4only\.arpa|example\.org": "is there a login page or a network at all: the captive portal check",
+    r"detectportal\.firefox\.com|firefox-portal-detection\.com|ipv4only\.arpa|example\.org|cloudflare-dns\.com":
+        "is there a login page or a network at all: the captive portal check and the network check beside it (the last two names are only looked up)",
     r"push\.services\.mozilla\.com": "push, which tells Remote Settings of a change",
 }
 
@@ -65,7 +67,7 @@ def run(app, user, seconds, capture):
         sys.exit("capture: nothing records: " + Path(capture + ".said").read_text()[-400:])
     home = {"HOME": user.pw_dir, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
     with open(capture + ".log", "w") as log:
-        opened = subprocess.Popen([program, "--headless"], env=home, cwd=user.pw_dir, user=user.pw_uid, group=user.pw_gid,
+        opened = subprocess.Popen([program, "--headless", *(["about:home"] if app == "firefox" else [])], env=home, cwd=user.pw_dir, user=user.pw_uid, group=user.pw_gid,
                                   stdout=log, stderr=log, start_new_session=True)
     time.sleep(seconds)
     lived = opened.poll() is None
@@ -82,14 +84,15 @@ def judge(capture):
     asked = {n.rstrip(".") for q, in fields(capture, "dns.flags.response == 0", "dns.qry.name") for n in q.split(",") if n}
     greeted = {n for q, in fields(capture, "tls.handshake.extensions_server_name", "tls.handshake.extensions_server_name") for n in q.split(",") if n}
     known = {a for row in fields(capture, "dns.flags.response == 1", "dns.a", "dns.aaaa") for cell in row for a in cell.split(",") if a}
-    resolvers = {a for row in fields(capture, "dns.flags.response == 0", "ip.dst", "ipv6.dst") for a in row if a}
+    asks = fields(capture, "dns.flags.response == 0", "ip.src", "ip.dst", "ipv6.src", "ipv6.dst")
+    near = {a for row in asks for a in row if a}   # this machine and its resolver
     talked = {a for row in fields(capture, "(tcp.flags.syn == 1 and tcp.flags.ack == 0) or (udp and not dns)", "ip.dst", "ipv6.dst") for a in row if a}
     bad = 0
     for name in sorted(asked | greeted):
         why = reason(name)
         bad += not why
         print(f"{'ok  ' if why else 'FAIL'} {name}  {why or 'no reason is written down for it'}")
-    for address in sorted(talked - known - resolvers):
+    for address in sorted(talked - known - near):
         if address.startswith(("127.", "224.", "239.", "255.")) or address in ("::1",) or address.startswith("ff0"):
             continue
         bad += 1
