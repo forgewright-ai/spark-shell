@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- A theme you saved under the name of one that comes with spark-shell is
+  listed in your themes, as "harbor (yours)". It was missing there.
+
 ## v0.224.5
 
 - Tests and CI only; nothing you see changes.

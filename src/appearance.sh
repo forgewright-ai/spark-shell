@@ -26,14 +26,16 @@ appearance_gallery_entries() {   # the colors and the index go by file: a thousa
         done < "$CORE_DIR/themes.tsv"
         theme_saved_names | while IFS= read -r name; do printf 'saved\t%s\t%s\t%s\n' "$(tl 'saved themes')" "$name" "$name"; done
         palette_names | while IFS= read -r name; do printf 'palette\t%s\t%s\t%s\n' "$(tl 'palettes')" "$name" "$name"; done
-    } | jq -Rn --arg tw1 "$(tl '1 theme')" --arg twn "$(tl '%s themes')" --arg current "${THEME:-none}" --slurpfile c "$TMP/theme.chips" --rawfile t "$TMP/theme.titles" '
+    } | jq -Rn --arg tw1 "$(tl '1 theme')" --arg twn "$(tl '%s themes')" --arg ofyours "$(tl '%s (yours)')" --arg current "${THEME:-none}" --slurpfile c "$TMP/theme.chips" --rawfile t "$TMP/theme.titles" '
         $c[0] as $chips | [inputs | split("\t") | select(length == 4 and $chips[.[2]] != null)] as $entries
         | ($t | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $titles
         | (any($entries[]; .[0] == "local")) as $multiple
         | reduce $entries[] as [$kind,$group,$id,$label] ({seen:{}, labels:{}, rows:[]};
-              if .seen[$id] or ($kind == "palette" and .labels[$label]) then . else
-                  .seen[$id] = true | .labels[$label] = true |
-                  .rows += [{id: ("theme:entry:" + $id), text: ($titles[$id] // $label), _label: $label, _kind: $kind, _room: $group,
+              # a theme of yours is listed whatever else has its name; under the name of a bundled work it says it is yours
+              if (.seen[$id] and $kind != "saved") or ($kind == "palette" and .labels[$label]) then . else
+                  (if .seen[$id] == "core" then ($ofyours | sub("%s"; $label)) else null end) as $mine |
+                  .seen[$id] = $kind | .labels[$label] = true |
+                  .rows += [{id: ("theme:entry:" + $id), text: ($mine // $titles[$id] // $label), _label: ($mine // $label), _kind: $kind, _room: $group, _twin: ($mine != null),
                       group: (if $kind == "core" and ($multiple | not) then null elif $kind == "local" then ($group | gsub("-";" ")) else $group end),
                       children: ("spark-shell://theme/rows/gallery/" + $id), page: ("spark-shell://theme/preview/" + $id), chip: $chips[$id],
                       sign: (if $id == $current then "check" else "opens" end)}]
@@ -57,7 +59,7 @@ def words($k): ($idx[0][$k] // null) as $a
       else ({vector: "vector", illustration: "illustrated scene", cinematic: "cinematic illustration", pixel: "pixel scene", picture: "picture", color: "background"}[$a.media] // "background")
            + " " + $sep + " " + $a.variant + ([$a.variants | keys[] | select(. != $a.variant) | " " + $sep + " has a " + . + " variant"] | join(""))
       end;
-def shown: del(._kind, ._room, ._label) | .group = null | words(.id | ltrimstr("theme:entry:")) as $w | if $w == null then del(.line) else .line = $w end;
+def shown: del(._kind, ._room, ._label, ._twin) | .group = null | words(.id | ltrimstr("theme:entry:")) as $w | if $w == null then del(.line) else .line = $w end;
 def collection($title; $state; $works):
     ([$works[] | select(onview(._label))] | length) as $nv
     | ($nv > 0 and $nv < ($works | length)) as $split
@@ -138,7 +140,7 @@ appearance_theme_of() {   # appearance_theme_of NAME -> the theme a family names
 }
 appearance_colors_from() {   # every theme, its swatch: Enter takes its colors
     appearance_gallery_entries | jq -c '{title: "another theme'"'"'s colors", state: "", short: [],
-        rows: [.rows[] | (.id | ltrimstr("theme:entry:")) as $n | {id: ("theme:colors:" + $n), text, group, chip, page, quiet: true,
+        rows: [.rows[] | select(._twin | not) | (.id | ltrimstr("theme:entry:")) as $n | {id: ("theme:colors:" + $n), text, group, chip, page, quiet: true,
                tool: {name: "theme_colors", arguments: {name: $n}}}]}'
 }
 # Wallpaper: the wallpaper and whether it moves; then each connected screen that shows something of its own (a
@@ -222,7 +224,7 @@ appearance_pairs() {   # the themes in the other light, and none: Enter pairs it
     art_index > "$TMP/theme.index"
     appearance_gallery_entries | jq -c --slurpfile idx "$TMP/theme.index" --arg v "$_apv" '{title: "other variant", state: "", short: [],
         rows: ([{id: "theme:pair:none", text: "none", tool: {name: "theme_pair", arguments: {name: "none"}}}]
-               + [.rows[] | (.id | ltrimstr("theme:entry:")) as $n | select(($idx[0][$n].variant // "") != $v and ($idx[0][$n].variant // "") != "")
+               + [.rows[] | select(._twin | not) | (.id | ltrimstr("theme:entry:")) as $n | select(($idx[0][$n].variant // "") != $v and ($idx[0][$n].variant // "") != "")
                   | {id: ("theme:pair:" + $n), text, chip, page, quiet: true, tool: {name: "theme_pair", arguments: {name: $n}}}])}'
 }
 appearance_pointers() {   # default, then each cursor theme here at the size in use
@@ -254,10 +256,10 @@ appearance_yours() {   # the look in use where it is not saved (save it, or put 
                       tool: {name: "theme_duplicate", arguments: {name: $cur}, ask: ["to"]}}] end)
                   + [{id: "theme:none", group: "no theme", text: "terminal default colors", sign: (if $cur == "none" then "check" else "blank" end),
                       tool: {name: "theme_palette", arguments: {name: "none"}}}]   # the way back to no theme (theme none), which no other page offers
-                  + [$mine[] | del(._kind, ._room, ._label) | .group = "yours"
-                     | .more = [{name: "theme_rename", arguments: {name: .text}, ask: ["to"], said: "rename"},
-                                {name: "theme_duplicate", arguments: {name: .text}, ask: ["to"], said: "duplicate"},
-                                {name: "theme_delete", arguments: {name: .text}, said: "remove"}]])}'
+                  + [$mine[] | (.id | ltrimstr("theme:entry:")) as $name | del(._kind, ._room, ._label, ._twin) | .group = "yours"
+                     | .more = [{name: "theme_rename", arguments: {name: $name}, ask: ["to"], said: "rename"},
+                                {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"], said: "duplicate"},
+                                {name: "theme_delete", arguments: {name: $name}, said: "remove"}]])}'
 }
 # A theme's page says what is shown and nothing else: the dialog draws every row it is given. Apply, its terminal
 # palette, its wallpaper per screen and its other variant; what it includes, one line each and only where the theme sets it (a
@@ -503,8 +505,7 @@ appearance_preview_art() (
 )
 
 appearance_sections() {   # stdin: the theme section's rows -> the same with the root's seven places: the gallery, the wallpaper, the screensaver, the type, the interface, the colors, your themes (v0.193)
-    # the themes its page lists, counted from the same rows: one of yours under a bundled work's name is that work
-    # in the gallery and no row of the page (a count of the folders said 3 themes over a page of two)
+    # the themes its page lists, counted from the same rows (a count of the folders said 3 themes over a page of two)
     _asn=$(appearance_gallery_entries plain < /dev/null | jq '[.rows[] | select(._kind == "saved")] | length' || :)
     _asy=$(tln "$_asn" '%s theme' '%s themes')
     # a look in use by its own colors: the chips are read for the palettes, the bundled works and the saved themes,

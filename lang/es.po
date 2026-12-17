@@ -848,6 +848,9 @@ msgstr "interfaz"
 msgid "colors"
 msgstr "colores"
 
+msgid "%s (yours)"
+msgstr "%s (tuyo)"
+
 msgid "your themes"
 msgstr "tus temas"
 
