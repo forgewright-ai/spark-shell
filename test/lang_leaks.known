@@ -93,7 +93,6 @@ src/quiet.sh	macOS has no login notice or boot menu to quiet.
 src/render.sh	back up
 src/semantic.sh	$_first is not a section of the dialog
 src/semantic.sh	$_sw, so the dialog keeps its word search
-src/semantic.sh	VPN profiles are kept by NetworkManager, which does not run the network here
 src/semantic.sh	start, stop or status: spark-shell semantic status
 src/semantic.sh	the clone's path holds a space, and a provider is argv words: move it ($REPO)
 src/semantic.sh	the dialog is the Linux desktop's; in a terminal here, spark-shell panel
