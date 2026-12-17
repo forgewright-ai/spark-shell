@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.223
 
 - A timer: type timer 10m, timer 1h30m or timer 90s tea over the
   calendar. While one runs, the bar and the calendar count its time
