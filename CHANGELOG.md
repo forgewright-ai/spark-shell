@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.224.4
+
+- A shared theme holds still pictures. `spark-shell theme export NAME
+  spark-theme` leaves your own animated wallpapers and dialog animation on
+  your machine, sends their stills, and says so. A theme file that holds a
+  moving picture is refused, unless the picture is one spark-shell ships.
+
 ## v0.224.3
 
 - `spark-shell theme install NAME` saves a theme or a wallpaper from the
@@ -14,7 +21,7 @@
 
 ## v0.224.2
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.224.1
 
@@ -79,7 +86,7 @@
 
 ## v0.222.11
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.222.10
 
@@ -116,7 +123,7 @@
 
 ## v0.222.6
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.222.5
 
@@ -138,7 +145,7 @@
 
 ## v0.222.3
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.222.2
 
@@ -174,11 +181,11 @@
 
 ## v0.221.5
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.221.4
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.221.3
 
@@ -410,7 +417,7 @@
 
 ## v0.219.15
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.219.14
 
