@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- `spark-shell theme install NAME` saves a theme or a wallpaper from the
+  Gallery and leaves your look as it was; `spark-shell theme NAME` or
+  `spark-shell theme wallpaper PATH` uses it. A newer version of the
+  theme in use is worn at once.
+
 ## v0.224
 
 - A browser and a mail app with the desktop: Firefox and Thunderbird,

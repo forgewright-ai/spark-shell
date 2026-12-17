@@ -2481,11 +2481,8 @@ msgstr "su ANIMATION es own y no tiene apertura ni cierre propios"
 msgid "it names a PICTURE its WALLPAPER does not use"
 msgstr "nombra una PICTURE que su WALLPAPER no usa"
 
-msgid "spark-shell theme install NAME puts one in place and uses it."
-msgstr "spark-shell theme install NAME instala uno y lo usa."
-
-msgid "a running sway shows it now"
-msgstr "un sway en ejecución lo muestra ahora"
+msgid "spark-shell theme install NAME saves one, the look as it was."
+msgstr "spark-shell theme install NAME guarda uno, sin cambiar el aspecto."
 
 msgid "spark is not installed, so there is no chat (github.com/forgewright-ai/spark)"
 msgstr "spark no está instalado, así que no hay chat (github.com/forgewright-ai/spark)"
@@ -7639,8 +7636,8 @@ msgstr "en el cuarto inferior derecho"
 msgid "in the top right quarter"
 msgstr "en el cuarto superior derecho"
 
-msgid "installed the wallpaper %s from the gallery's %s, signed and its sha256 checked (%s/%s)"
-msgstr "se instaló el fondo de pantalla %s de %s de la galería, firmado y con su sha256 comprobado (%s/%s)"
+msgid "saved the wallpaper %s from the gallery's %s, signed and its sha256 checked -- spark-shell theme wallpaper %s uses it"
+msgstr "se guardó el fondo de pantalla %s de %s de la galería, firmado y con su sha256 comprobado -- spark-shell theme wallpaper %s lo usa"
 
 msgid "it holds a file that is none of its own: %s"
 msgstr "contiene un archivo que no es suyo: %s"

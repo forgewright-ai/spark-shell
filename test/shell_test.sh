@@ -13738,7 +13738,7 @@ fi
 # index line's size and sha256, data alone; a newer unsigned tag, another key's and the key's for something else skipped
 # and named; a stale index, a key a shared theme never sets, a list's value of two words, a picture not as its name, its
 # header or its chunks say, more files than a theme holds, a link in the tree and another format refused; a damaged floor
-# refused, and an older release than was seen; a theme installed as a saved theme and worn, a wallpaper installed and shown
+# refused, and an older release than was seen; a theme and a wallpaper saved, the look as it was
 if command -v ssh-keygen >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
     fresh
     U=$(tmpd)
@@ -13767,26 +13767,33 @@ if command -v ssh-keygen >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; 
     GS theme nord >/dev/null 2>&1
     out=$(GS theme gallery 2>&1) || :
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "The gallery at gallery-v1 ($G), signed by a key in allowed-signers:" ] && printf '%s\n' "$out" | grep -qx '  harbor               xenon, banner, tide, fjord' \
-        && printf '%s\n' "$out" | grep -qx "  tidelines            png, $(($(wc -c < "$G/wallpapers/tidelines.png") / 1024)) KiB" && [ "$(printf '%s\n' "$out" | tail -1)" = 'spark-shell theme install NAME puts one in place and uses it.' ] \
+        && printf '%s\n' "$out" | grep -qx "  tidelines            png, $(($(wc -c < "$G/wallpapers/tidelines.png") / 1024)) KiB" && [ "$(printf '%s\n' "$out" | tail -1)" = 'spark-shell theme install NAME saves one, the look as it was.' ] \
         && [ "$(cat "$HOME/.local/state/spark-shell/gallery.floor")" = gallery-v1 ] \
         && ok "theme gallery: the release a key in allowed-signers signed, its themes with their face, family, animation and wallpaper, its wallpapers with their size; the floor at it (#247)" || bad "theme gallery" "$out"
     printf 'POINTER=spark-white 32\n' >> "$cfg"
-    out=$(GS theme install harbor 2>&1) || :
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "installed the theme harbor from the gallery's gallery-v1, signed and its sha256s checked -- spark-shell theme harbor brings it back" ] \
-        && grep -qx 'PALETTE=gallery' "$HOME/.config/spark-shell/themes/harbor/look.env" && grep -qx 'GALLERY=gallery-v1' "$HOME/.config/spark-shell/themes/harbor/look.env" \
+    cp "$cfg" "$U/cfg"; out=$(GS theme install harbor 2>&1) || :
+    [ "$out" = "saved the theme harbor from the gallery's gallery-v1 in your themes, signed and its sha256s checked -- spark-shell theme harbor uses it" ] && cmp -s "$U/cfg" "$cfg" \
+        && ok "theme install NAME: saved alone, the theme in use and every setting as they were" || bad "theme install saves" "$out $(diff "$U/cfg" "$cfg")"
+    GS theme harbor >/dev/null 2>&1 || :
+    grep -qx 'PALETTE=gallery' "$HOME/.config/spark-shell/themes/harbor/look.env" && grep -qx 'GALLERY=gallery-v1' "$HOME/.config/spark-shell/themes/harbor/look.env" \
         && cmp -s "$G/themes/harbor/palette.env" "$HOME/.config/spark-shell/themes/harbor/palette.env" && grep -qx 'THEME=harbor' "$cfg" && grep -qx 'GLYPH_FAMILY=banner' "$cfg" && grep -qx 'POINTER=spark-white 32' "$cfg" \
         && { [ "$(uname -s)" = Darwin ] || { grep -q '^FONT=Monaspace Xenon:' "$cfg" && grep -qx 'DIALOG_ANIMATION=tide' "$cfg"; }; } \
-        && ok "theme install NAME: a theme becomes a saved theme from the gallery's release, its face, family and animation worn, the pointer yours (#247)" || bad "theme install" "$out $(cat "$cfg")"
+        && ok "theme install NAME: a theme becomes a saved theme from the gallery's release; used, its face, family and animation are worn, the pointer yours (#247)" || bad "theme install" "$out $(cat "$cfg")"
     if [ "$(uname -s)" != Darwin ]; then
-        printf 'LOGIN=yes\n' >> "$cfg"; rcw=0   # with the login screen on: its step read an account no detection had set, status 2 (v0.170.2)
-        out=$(GS theme install tidelines 2>&1) || rcw=$?
-        sed -i.bak '/^LOGIN=yes$/d' "$cfg"; rm -f "$cfg.bak"
-        [ "$rcw" = 0 ] && ! printf '%s\n' "$out" | grep -q 'parameter not set' \
-            && [ "$(printf '%s\n' "$out" | sed -n 1p)" = "installed the wallpaper tidelines from the gallery's gallery-v1, signed and its sha256 checked ($HOME/.local/share/spark-shell/gallery/tidelines.png)" ] \
-            && grep -qx "WALLPAPER=$HOME/.local/share/spark-shell/gallery/tidelines.png" "$cfg" && cmp -s "$G/wallpapers/tidelines.png" "$HOME/.local/share/spark-shell/gallery/tidelines.png" \
+        cp "$cfg" "$U/cfg"; rcw=0; out=$(GS theme install tidelines 2>&1) || rcw=$?
+        [ "$rcw" = 0 ] && cmp -s "$U/cfg" "$cfg" \
+            && [ "$out" = "saved the wallpaper tidelines from the gallery's gallery-v1, signed and its sha256 checked -- spark-shell theme wallpaper $HOME/.local/share/spark-shell/gallery/tidelines.png uses it" ] \
+            && cmp -s "$G/wallpapers/tidelines.png" "$HOME/.local/share/spark-shell/gallery/tidelines.png" \
             && GS theme gallery 2>&1 | grep -qx '  harbor               xenon, banner, tide, fjord, installed' \
-            && ok "theme install NAME: a wallpaper is put in place and shown, the login screen on too; the gallery's list says what is installed (#247)" || bad "theme install wallpaper" "$rcw $out $(grep WALLPAPER "$cfg")"
+            && ok "theme install NAME: a wallpaper is saved alone, the one in use as it was; the gallery's list says what is installed (#247)" || bad "theme install wallpaper" "$rcw $out $(grep WALLPAPER "$cfg")"
     fi
+    # a newer one of the theme in use is worn again, the login screen on too: its step once read an account no detection had
+    # set, status 2 (v0.170.2)
+    sed -i.bak 's/^GLYPH_FAMILY=.*/GLYPH_FAMILY=star/' "$cfg" "$HOME/.config/spark-shell/themes/harbor/look.env"; printf 'LOGIN=yes\n' >> "$cfg"
+    rcw=0; out=$(GS theme install harbor 2>&1) || rcw=$?
+    [ "$rcw" = 0 ] && ! printf '%s\n' "$out" | grep -q 'parameter not set' && grep -qx 'THEME=harbor' "$cfg" && grep -qx 'GLYPH_FAMILY=banner' "$cfg" \
+        && ok "theme install NAME: a newer one of the theme in use is worn again" || bad "theme install newer" "$rcw $out $(cat "$cfg")"
+    sed -i.bak '/^LOGIN=yes$/d' "$cfg"; rm -f "$cfg.bak" "$HOME/.config/spark-shell/themes/harbor/look.env.bak"
     rc=0; out=$(GS theme install nothing 2>&1) || rc=$?
     [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's gallery-v1 has no theme or wallpaper named nothing -- spark-shell theme gallery lists them" ] && ok "theme install with a name the gallery has not: refused in one line" || bad "install nothing" "rc=$rc $out"
     rc=0; out=$(GS theme install ../harbor 2>&1) || rc=$?
