@@ -158,11 +158,27 @@ ok(seen["Default Window Settings"] == "Basic" and seen["Startup Window Settings"
 tp._import_prefs = lambda prefs, path: False
 saved = (tp.IS_MAC, os.environ.pop("SPARK_SHELL_NO_APPLY", None))
 tp.IS_MAC = True
+# a Mac, no SPARK_SHELL_NO_APPLY, HOME a scratch folder: Terminal.app's preferences are the account's whatever HOME says,
+# so nothing is written, and the line says why (2026-12-17: a run in a builder's scratch home wrote the owner's profile)
+real_home = tp.in_own_home
+tp.in_own_home = lambda: False
+wrote = []
+was_import = tp._import_prefs
+tp._import_prefs = lambda prefs, path: wrote.append(path) or True
+out = io.StringIO()
+sys.stdout, keep = out, sys.stdout
+rc = tp.cmd_remove()
+sys.stdout = keep
+ok(rc == 0 and not wrote and "is not this account's home, so Terminal.app was not touched" in out.getvalue(),
+   "a Mac run in another home writes nothing and says why: %r" % out.getvalue())
+tp._import_prefs = was_import
+tp.in_own_home = lambda: True   # the account's own home: the write below is tried
 sys.stderr, said = io.StringIO(), sys.stderr
 rc = tp.cmd_remove()
 sys.stderr, said = said, sys.stderr.getvalue()
 ok(rc == 1 and "could not write" in said, "remove exits 1, and says so, when the preferences could not be written")
 tp.IS_MAC = saved[0]
+tp.in_own_home = real_home
 if saved[1] is not None:
     os.environ["SPARK_SHELL_NO_APPLY"] = saved[1]
 
