@@ -11,6 +11,14 @@
 - `spark-shell dialog undo` opens the last change to take back, and
   `spark-shell dialog spark` the conversation.
 
+## v0.222.9
+
+- Files and notes: click or tap left of a name to select it; the
+  click never opens the file. A selected file has a filled square, and
+  while one is selected the others show an empty square.
+- Files and notes: Ctrl+A selects every file the list shows, and
+  Ctrl+Shift+A lets the selection go. Both are in F9 with their keys.
+
 ## v0.222.8
 
 - One click lights a file, a folder, a note, a reminder or an app
