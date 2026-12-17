@@ -11864,3 +11864,60 @@ msgstr "início da semana"
 
 msgid "when it is on, click the mic to talk."
 msgstr "quando está ligado, clique no microfone para falar."
+
+msgid "the Gallery could not be reached"
+msgstr "não foi possível acessar a Galeria"
+
+msgid "no exhibition or work named %s is on the page now"
+msgstr "nenhuma exposição ou obra chamada %s está na página agora"
+
+msgid "keeping %s, the look as it was"
+msgstr "guardando %s, o visual como estava"
+
+msgid "%s is kept, the look as it was"
+msgstr "%s está guardada, o visual como estava"
+
+msgid "Home reads the Gallery from github.com when On now opens"
+msgstr "O Início lê a Galeria no github.com ao abrir Em cartaz"
+
+msgid "Home asks before it reads the Gallery from github.com"
+msgstr "O Início pergunta antes de ler a Galeria no github.com"
+
+msgid "online takes on or off"
+msgstr "online aceita on ou off"
+
+msgid "the gallery online %s"
+msgstr "a galeria online %s"
+
+msgid "theme: online takes on or off"
+msgstr "theme: online aceita on ou off"
+
+msgid "on now"
+msgstr "em cartaz"
+
+msgid "online"
+msgstr "online"
+
+msgid "keep the exhibition"
+msgstr "guardar a exposição"
+
+msgid "let the exhibition go"
+msgstr "soltar a exposição"
+
+msgid "let go"
+msgstr "soltar"
+
+msgid "keeping"
+msgstr "guardando"
+
+msgid "the last ones seen"
+msgstr "as últimas vistas"
+
+msgid "this reads the Gallery from github.com"
+msgstr "isto lê a Galeria no github.com"
+
+msgid "read it from github.com"
+msgstr "ler no github.com"
+
+msgid "the gallery online"
+msgstr "a galeria online"

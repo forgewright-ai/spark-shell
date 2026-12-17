@@ -111,6 +111,7 @@ theme_title() {   # theme_title NAME -> the name a person reads; a look kept to 
     case $(theme_kind "$1") in ''|none|look) theme_words_of "$1"; return 0 ;; esac
     theme_title_of "$1"; printf '%s' "$_tit"
 }
+work_said_in() ( EXHIBITION_DIR=$1; printf '%s\t%s' "$(theme_title "$2")" "$(palette_chip "$2")" )   # work_said_in FOLDER NAME -> TITLE<tab>COLORS of a work that stands in FOLDER/works, as if it were kept
 theme_enum() { dirs_cached theme.enum "$(THEME_DIRS)" theme_enum_now; }   # -> the schema's enum, a|b|c
 theme_enum_now() { { theme_facts | cut -f1; echo none; } | sort -u | paste -sd'|' -; }
 look_get() {   # look_get DIR KEY -> the value, control characters dropped

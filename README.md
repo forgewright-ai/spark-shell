@@ -452,8 +452,10 @@ portrait or a second landscape screen gives it a picture of its own.
 own opening and closing. A bundled theme changes as a look of its own
 until you save it.
 
-The Gallery shows exhibitions online. `spark-shell theme exhibition` asks
-github.com for the one that is open and shows its works and their size;
+The Gallery shows exhibitions online. In Home, On now is the one that is
+open: each work's picture and size, and what keeps it. Home asks you once
+before it reads them from github.com, and `spark-shell theme online off` makes
+it ask again. In the terminal, `spark-shell theme exhibition` shows it,
 `spark-shell theme keep NAME` keeps it, or one of its works, and `spark-shell
 theme let go NAME` takes it off your computer again. Your look does not
 change, what you keep works with no network, and a work in use stays. An

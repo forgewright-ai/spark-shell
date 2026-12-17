@@ -393,7 +393,7 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
         theme:resources/read:spark-shell://theme/preview/?*)
             _ap=${3#spark-shell://theme/preview/}; _af=''
             case $_ap in *'?full=1') _ap=${_ap%'?full=1'}; _af=full ;; esac
-            if case $_ap in */*) appearance_preview_art "${_ap%%/*}" "${_ap#*/}" "$_af" ;; *) appearance_preview "$_ap" "$_af" ;; esac > "$TMP/theme.preview"; then
+            if case $_ap in exhibition/*) exhibition_poster "${_ap#*/}" "$_af" ;; */*) appearance_preview_art "${_ap%%/*}" "${_ap#*/}" "$_af" ;; *) appearance_preview "$_ap" "$_af" ;; esac > "$TMP/theme.preview"; then
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/theme.preview")"
             else rpc_error "$1" -32002 "no wallpaper at that uri"; fi ;;
         theme:resources/read:spark-shell://theme/rows/palette/?*|theme:resources/read:spark-shell://theme/rows/exports/?*)
@@ -410,6 +410,8 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
             rpc_result "$1" "$(appearance_yours | jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}')" ;;
         theme:resources/read:spark-shell://theme/rows/gallery)
             rpc_result "$1" "$(appearance_gallery | jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}')" ;;
+        theme:resources/read:spark-shell://theme/rows/gallery/collection/online)
+            rpc_result "$1" "$(exhibition_online_rows | jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}')" ;;
         theme:resources/read:spark-shell://theme/rows/gallery/collection/*)
             if appearance_gallery_collection "${3#spark-shell://theme/rows/gallery/collection/}" > "$TMP/theme.room"; then
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/theme.room")"
@@ -533,6 +535,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     [ -z "$_protected" ] || provide_authorize "$1" "$_name" "$_args" || { rpc_error "$1" -32602 "$_name requires local human authorization for this call"; return 0; }
     [ "$_name" != notes_append ] || { provide_special "$1" provide_notes_append "$1" "$_args"; return 0; }
     case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac
+    case $_name in theme_keep|theme_let_go|theme_job|theme_job_stop) provide_special "$1" provide_exhibition_call "$1" "$_name" "$_args"; return 0 ;; esac
     [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
     [ "$sec" != clipboard ] || { provide_special "$1" provide_clipboard_call "$1" "$_name" "$_args"; return 0; }   # the history: its own steps, a person's alone
     [ "$sec" != passwords ] || { provide_special "$1" provide_vault_call "$1" "$_name" "$_args"; return 0; }   # the keyring: its own steps, a person's alone
@@ -778,7 +781,7 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
         theme_spacing) case $3 in none|groups|rows) return 0 ;; *) return 1 ;; esac ;;
         theme_family) case " $GLYPH_FAMILIES " in *" ${3:-none} "*) return 0 ;; *) return 1 ;; esac ;;
         theme_face) case " $FONT_FACES " in *" ${3:-none} "*) return 0 ;; *) return 1 ;; esac ;;
-        theme_firefox|theme_thunderbird|theme_motion) case $3 in on|off) return 0 ;; *) return 1 ;; esac ;;
+        theme_firefox|theme_thunderbird|theme_motion|theme_online) case $3 in on|off) return 0 ;; *) return 1 ;; esac ;;
         *) return 1 ;;
     esac
 }
