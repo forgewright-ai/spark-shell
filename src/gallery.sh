@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the gallery
 # sets: GALLERY_FLOOR GALLERY_FORMAT GALLERY_GIT GALLERY_KEYS GALLERY_PICTURE_MAX GALLERY_PIXELS_MAX GALLERY_URL GALLERY_WALLS THEME_FILE_PICTURE_MAX
-# reads: ANIMATION_NAMES OS PALETTE_DIR PATH_REFUSED REPO STATE_DIR TAB THEME_KEYS THEME_WORDS TMP
+# reads: ANIMATION_NAMES CORE_DIR OS PALETTE_DIR PATH_REFUSED REPO STATE_DIR TAB THEME_KEYS THEME_WORDS TMP
 # a release is a tag gallery-vN signed by a key in allowed-signers, read only through its
 # tree's object id; one older than the floor is never taken. Data alone: no SVG, no GIF, no
 # font, never code, and nothing it names runs.
@@ -96,6 +96,11 @@ gallery_picture_ok() {   # gallery_picture_ok FILE [MAX] -> 0 for a PNG or a JPE
     _gq=$(python3 -I "$REPO/lib/look.py" whole "$1" 2>&1) || { echo "$(tl 'its picture is %s' "$(printf '%s' "$_gq" | tr -d '\001-\037\177' | cut -c1-80)")"; return 1; }   # within the size allowed, so its pixels are counted: a PNG holds what its header says
 }
 gallery_named() { case ${1:+$2} in "its picture "*) printf 'its %s %s\n' "$1" "${2#its picture }" ;; *) printf '%s\n' "$2" ;; esac; }   # gallery_named FILE WHY -> a picture's why with its file's name: a theme file may hold several; no FILE, WHY as it is
+gallery_ours() {   # gallery_ours FILE -> 0 when FILE is one of our own moving pictures: a plain file whose size, read first, and sha256 are in gallery/core/ours.tsv
+    [ -f "$1" ] && [ ! -L "$1" ] || return 1
+    awk -F '\t' -v bytes="$(wc -c < "$1" | tr -d ' ')" '$2 == bytes { print $1 }' "$CORE_DIR/ours.tsv" > "$TMP/gallery.ours"
+    [ -s "$TMP/gallery.ours" ] && grep -qxF "$(sha256_of "$1")" "$TMP/gallery.ours"
+}
 gallery_theme_ok() {   # gallery_theme_ok DIR [NAME] -> 0 when a theme from the gallery holds data alone, as its format says; NAME's: a theme file's, its own stills, loops, reels and family too; else one line and 1
     [ -f "$1/look.env" ] && [ -f "$1/palette.env" ] || { echo "$(tl 'it has no look.env or no palette.env')"; return 1; }
     [ "$(cat "$1/look.env" "$1/palette.env" | LC_ALL=C tr -d '\n -~' | wc -c)" -eq 0 ] || { echo "$(tl 'its look.env or palette.env is not plain ASCII')"; return 1; }   # counted: to grep a NUL ends the line
@@ -117,6 +122,7 @@ gallery_theme_ok() {   # gallery_theme_ok DIR [NAME] -> 0 when a theme from the 
         _gb=${_gf##*/}
         case $_gb in look.env|palette.env|"$_gp") continue ;; esac
         [ -n "$_gn" ] || { echo "$(tl 'it holds a file that is none of its own: %s' "$_gb")"; return 1; }
+        case $_gb in *.mp4|*.webp) gallery_ours "$_gf" || { echo "$(tl "it holds %s, a moving picture that is not spark-shell's own: a shared theme holds still ones" "$_gb")"; return 1; } ;; esac
         case $_gb in
             family.json) _gw=$(family_why "$_gf") || { echo "$(tl 'its family.json: %s' "$_gw")"; return 1; } ;;
             "$_gn"-landscape-[1-9].jpg|"$_gn"-landscape-[1-9].png|"$_gn"-portrait.jpg|"$_gn"-portrait.png) _gw=$(gallery_picture_ok "$_gf" "$THEME_FILE_PICTURE_MAX") || { gallery_named "$_gb" "$_gw"; return 1; } ;;

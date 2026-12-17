@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- A shared theme holds still pictures. `spark-shell theme export NAME
+  spark-theme` leaves your own animated wallpapers and dialog animation on
+  your machine, sends their stills, and says so. A theme file that holds a
+  moving picture is refused, unless the picture is one spark-shell ships.
+
 ## v0.224.1
 
 - The key row offers F9 only where the lit row has actions; elsewhere
