@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.224.2
+
+
+
 ## v0.224.1
 
 - The key row offers F9 only where the lit row has actions; elsewhere
