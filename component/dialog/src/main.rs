@@ -655,6 +655,8 @@ struct Press {
     target: Option<scene::Target>,
     row: Option<String>,
     moved: bool,
+    /// When it came down: a finger held on a row past LONG_PRESS lights it and opens its actions.
+    at: Instant,
 }
 
 /// When the opening began, once films are here: now; but films of another scale come while it plays, and it goes on.
@@ -693,6 +695,21 @@ fn keypad_press(app: &mut App, target: Option<&scene::Target>, laid_out: bool, f
 
 /// How far a press may move and still be a click, in pixels: a finger is never still.
 const DRAG_SLOP: f64 = 8.0;
+
+/// How long a finger rests on a row for a long press (the click rule): the row is lit and its actions open, so a row
+/// that acts on one tap can still be removed or looked at by finger.
+const LONG_PRESS: Duration = Duration::from_millis(500);
+
+/// A press on a list let go where it began: the click, or a finger's long press on a row, which never runs the row.
+fn let_go(app: &mut App, target: scene::Target, held: Duration) {
+    let row = matches!(
+        target,
+        scene::Target::Pick(_) | scene::Target::Check(_) | scene::Target::ListRow(_) | scene::Target::OtherRow(_)
+    );
+    app.long_press = app.finger && row && held >= LONG_PRESS;
+    act(app, target);
+    app.long_press = false;
+}
 
 /// What a click on a place of the layout in pixels does.
 fn act(app: &mut App, target: scene::Target) {
@@ -1976,6 +1993,7 @@ fn main() {
                                 row: target.as_ref().and_then(|t| pressed(&app, t)),
                                 target,
                                 moved: false,
+                                at: Instant::now(),
                             });
                         } else if let Some(target) = target {
                             press = None;
@@ -2114,7 +2132,7 @@ fn main() {
                             if let (true, Some(scene::Target::Head(from)), Some(scene::Target::Head(to))) = (p.moved, &p.target, &onto) {
                                 app.apps_place_category(from, to);
                             } else if let Some(target) = p.target.filter(|t| !p.moved && pressed(&app, t) == p.row) {
-                                act(&mut app, target);
+                                let_go(&mut app, target, p.at.elapsed());
                             }
                             dirty = true;
                         }
@@ -2284,6 +2302,67 @@ mod tests {
     }
 
     #[test]
+    fn a_long_press_of_a_finger_lights_the_row_and_opens_its_actions_and_its_release_never_runs_it() {
+        // the click rule (#a5-home-consistency): a row that acts on one tap can still be removed or looked at by finger
+        let row = serde_json::json!({"id": "bt:connect buds", "sign": "blank", "text": "buds", "tool": {"name": "bt_connect", "arguments": {"name": "buds"}},
+            "more": [{"name": "bt_remove", "arguments": {"name": "buds"}, "said": "remove"}]});
+        let fresh = || {
+            let mut app = App::new(Config::default(), &[]);
+            let mut p = spark_dialog::app::Provider::new("bt");
+            p.ready = true;
+            p.rows = spark_dialog::model::rows(&serde_json::json!({"title": "bt", "rows": [row.clone()]}).to_string()).unwrap();
+            app.providers = vec![p];
+            app.came_from = vec![View::Home];
+            app.view = View::Section(0);
+            app
+        };
+        let ran = |app: &App| app.running.is_some() || app.reply.is_some() || !matches!(app.mode, spark_dialog::app::Mode::Normal);
+        let n = fresh()
+            .picks()
+            .iter()
+            .position(|it| matches!(it, spark_dialog::app::Item::Row(0, 0)))
+            .expect("the device's row");
+        let mut held = fresh();
+        held.finger = true;
+        let_go(&mut held, scene::Target::Pick(n), LONG_PRESS);
+        assert!(!ran(&held), "the release runs nothing: {:?}", held.reply);
+        assert_eq!(
+            (held.sel, held.view.clone(), held.long_press),
+            (n, View::Steps(0), false),
+            "lit, its actions open"
+        );
+        // a tap, and a mouse held as long, are a click: the row acts at once
+        for (finger, for_how_long) in [(true, Duration::from_millis(120)), (false, LONG_PRESS)] {
+            let mut app = fresh();
+            app.finger = finger;
+            let_go(&mut app, scene::Target::Pick(n), for_how_long);
+            assert!(ran(&app), "a finger {finger}, {for_how_long:?}: it acts");
+        }
+    }
+
+    #[test]
+    fn a_long_press_on_a_check_area_is_the_rows_and_selects_nothing() {
+        let mut app = App::new(Config::default(), &[]);
+        let mut p = spark_dialog::app::Provider::new("files");
+        p.ready = true;
+        app.providers = vec![p];
+        let uri = "spark-shell://files/home".to_string();
+        let rows = serde_json::json!({"title": "~", "rows": [{"id": "files:file:a", "object": true, "text": "a.txt",
+            "tool": {"name": "files_open", "arguments": {"path": "/a.txt"}}}]});
+        app.folder = Some((0, uri.clone(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
+        app.view = View::Folder(0, uri);
+        app.finger = true;
+        let_go(&mut app, scene::Target::Check(0), Duration::from_millis(120));
+        assert!(app.files_checks_any(), "a tap selects");
+        app.files.clear_checks();
+        let_go(&mut app, scene::Target::Check(0), LONG_PRESS);
+        assert!(
+            !app.files_checks_any() && app.files_page_open(),
+            "held, the row's actions open and nothing is selected"
+        );
+    }
+
+    #[test]
     fn a_press_is_its_row_wherever_the_row_moves() {
         let rows = |names: &[&str]| {
             let rows: Vec<_> = names
@@ -2328,6 +2407,7 @@ mod tests {
                 target: None,
                 row: None,
                 moved: false,
+                at: Instant::now(),
             })
         };
         assert!(kept(held(), MouseEventKind::Drag(MouseButton::Left)).is_some());

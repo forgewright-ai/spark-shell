@@ -458,6 +458,7 @@ mod tests {
             end: false,
             back: false,
             choice: false,
+            object: false,
             when_model: None,
             map: None,
         };
@@ -807,6 +808,7 @@ mod path_tests {
                 end: false,
                 back: false,
                 choice: false,
+                object: false,
                 when_model: None,
                 map: None,
             }],

@@ -10,7 +10,7 @@ fn entry(id: &str, text: &str) -> Value {
     let remove = json!({"name": "clipboard_remove", "arguments": {"id": id}});
     json!({"id": format!("clipboard:entry:{id}"), "sign": "blank", "text": text, "columns": [],
         "tool": {"name": "clipboard_copy", "arguments": {"id": id}},
-        "more": [{"name": "clipboard_remove", "arguments": {"id": id}, "said": "remove"}], "delete": remove})
+        "more": [{"name": "clipboard_remove", "arguments": {"id": id}, "said": "remove"}], "delete": remove, "object": true})
 }
 
 fn page() -> App {

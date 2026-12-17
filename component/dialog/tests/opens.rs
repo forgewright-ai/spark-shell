@@ -95,7 +95,7 @@ fn every_kind_of_row_opens_a_page_on_enter_exactly_when_its_chevron_says_so() {
 #[test]
 fn an_object_has_no_chevron_though_it_holds_a_list() {
     // a folder of System's disk use is an object: lit first, then opened
-    let folder = json!({"id": "system:folder:/var", "children": "spark-shell://system/rows/space"});
+    let folder = json!({"id": "system:folder:/var", "children": "spark-shell://system/rows/space", "object": true});
     let mut a = at(vec![
         row("var", folder),
         row("updates", json!({"children": "spark-shell://system/rows/updates"})),

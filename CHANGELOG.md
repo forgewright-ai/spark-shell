@@ -2,6 +2,10 @@
 
 ## vnext
 
+- One click lights a file, a folder, a note, a reminder or an app
+  found from home, and a second acts; files' places and jobs, "new
+  note" and "N more" act on one click. A double click or tap acts
+  once, and a long press of a finger opens a row's actions.
 - Files and notes: click or tap left of a name to select it; the
   click never opens the file. A selected file has a filled square, and
   while one is selected the others show an empty square.

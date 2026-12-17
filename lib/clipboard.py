@@ -214,7 +214,7 @@ def entry_row(text, key):
     remove_call = {"name": "clipboard_remove", "arguments": {"id": entry_id(text, key)}}
     return {"id": "clipboard:entry:" + entry_id(text, key), "sign": "blank", "text": row_line(text), "columns": [],
             "tool": {"name": "clipboard_copy", "arguments": {"id": entry_id(text, key)}},
-            "more": [dict(remove_call, said="remove")], "delete": remove_call}
+            "more": [dict(remove_call, said="remove")], "delete": remove_call, "object": True}
 
 
 def note_row(key, text):

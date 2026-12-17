@@ -596,7 +596,8 @@ impl App {
     }
 
     /// A click on row `n`'s check area: the row is lit, and selected or let go; it never opens. Where no check can stand now
-    /// (a folder being picked, a question) the click is the row's.
+    /// (a folder being picked, a question) the click is the row's; so is a finger's long press, and a double click's second
+    /// on the page its first opened (the click rule).
     pub fn check_clicked(&mut self, n: usize, now: std::time::Instant) {
         let id = match self.picks().get(n) {
             Some(Item::Folder(i)) => self
@@ -607,7 +608,12 @@ impl App {
                 .map(|r| r.id.clone()),
             _ => None,
         };
-        let free = self.mode == Mode::Normal && self.files.page == Page::List && self.picking.is_none() && self.attaching.is_none();
+        let bounced = self
+            .last_click
+            .as_ref()
+            .is_some_and(|c| c.page != self.click_page() && now.saturating_duration_since(c.at) < crate::app::DOUBLE_CLICK);
+        let free =
+            !self.long_press && !bounced && self.mode == Mode::Normal && self.files.page == Page::List && self.picking.is_none() && self.attaching.is_none();
         let Some(id) = id.filter(|_| free) else { return self.clicked(n, now) };
         self.reply = None;
         self.last_click = None; // a click on the name after it is a first one

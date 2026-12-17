@@ -113,7 +113,7 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
         | ($on + ([outs[] | select(on | not)] | sort_by(.name))) as $all
         | {title: "display", state: (if ($all | length) == 0 then "" elif ($all | length) == 1 then ("1 screen" | tr) else ("%s screens" | trf($all | length | tostring)) end),
            rows: ((if ($all | length) == 0 then [] else
-              [{id: "display:map", text: "screens", group: "screens", move: {name: "display_position", arguments: {}},
+              [{id: "display:map", text: "screens", group: "screens", object: true, move: {name: "display_position", arguments: {}},
                 screens: [$all[] | {name, text: called, x: (.rect.x // 0), y: (.rect.y // 0), w: (.rect.width // 0), h: (.rect.height // 0), on: on, main: is_main}
                                    + (if $pic[.name] then {picture: $pic[.name]} else {} end) + {children: place(.name)}]} | row]
               + [$all[] | {id: ("display:screen:" + .name), text: called, sign: "opens", children: place(.name), group: "screens",

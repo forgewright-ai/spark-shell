@@ -63,7 +63,8 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
                more: (if .kind == "here" then [{name: "files_new_folder", arguments: $a, ask: ["name"], said: "new folder"}, {name: "files_new_text", arguments: $a, ask: ["name"], said: "new file"}]
                           + (if $fm != "" then [{name: "files_browse", arguments: $a, said: "open in the system file manager"}] else [] end)
                       elif .kind == "trash-here" then [{name: "files_empty", arguments: {}, said: "empty the trash"}] else null end),
-               preview: (if .preview != "" then .preview else null end)}
+               preview: (if .preview != "" then .preview else null end),
+               object: (if .kind == "file" or .kind == "archive" or .kind == "dir" or .kind == "link" or .kind == "trashed" then true else null end)}   # a file or a folder: a click lights it (the click rule); a place, a job, this folder act on one
               | with_entries(select(.value != null))] as $rows0
         | (if ($rows0[0].id // "") == "files:up" then [$rows0[0]] + $jobs[0] + $rows0[1:] else $jobs[0] + $rows0 end) as $rows
         | {title: $t, kinds: $kinds, rows: $rows, short: [$rows[] | select(.id | startswith("files:root:")) | .id]} + (if $here == "" then {} else {here: $here} end)

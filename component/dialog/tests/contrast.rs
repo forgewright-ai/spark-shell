@@ -96,7 +96,7 @@ fn chips(s: &Scene, m: &Metrics) -> Vec<Chip> {
 /// System's running page, a program lit: its key bar says back, view and actions.
 fn running() -> App {
     let program = |name: &str| {
-        json!({"id": format!("system:program:{name}"), "sign": "blank", "text": name, "children": null, "group": null,
+        json!({"id": format!("system:program:{name}"), "object": true, "sign": "blank", "text": name, "children": null, "group": null,
             "columns": ["1%", "84 MB"], "tool": null, "page": format!("spark-shell://system/page/{name}"),
             "more": [{"name": "system_end", "arguments": {"name": name}, "said": "end"}]})
     };

@@ -94,6 +94,7 @@ impl Lines {
             indent: 4,
             value_muted: true,
             icon,
+            object: true,
             ..Line::default()
         });
     }
