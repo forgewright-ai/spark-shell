@@ -5,6 +5,15 @@
 - Files and notes: Ctrl+A selects every file the list shows, and
   Ctrl+Shift+A lets the selection go. Both are in F9 with their keys.
 
+## v0.222.7
+
+- Every row and button in home is at least 44 pixels tall, so a finger
+  can hit it; found results and questions use the same rows as the
+  other pages.
+- A file found by a search lists "view" once in its actions.
+
+## v0.222.6
+
 ## v0.222.5
 
 - F8 and Delete remove the selected item on every page that can:
