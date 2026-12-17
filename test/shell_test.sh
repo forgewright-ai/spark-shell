@@ -15047,7 +15047,7 @@ PATH=$H/lx:$PATH mcp_person theme "$(pinit spark-dialog)" "$(call 1 theme_firefo
 ans 2 | jq -e '.result.contents[0].text | fromjson | .rows | (map(select(.id == "theme:row:app-firefox"))[0].switch | .on == false and .turn_on.name == "theme_firefox")
     and (map(select(.id == "theme:row:app-thunderbird"))[0].switch.on == true)' >/dev/null \
     && ok "provide theme: a switch for each of the two apps, as its profile is now" || bad "theme apps rows" "$(cut -c1-400 "$H/mcp.out" "$H/mcp.err")"
-ans 1 | jq -e '.result.structuredContent.undo | .name == "theme_firefox" and .arguments.to == "on"' >/dev/null && [ ! -e "$daf/chrome/userChrome.css" ] \
+ans 1 | jq -e '.result.structuredContent | .receipt == "Firefox has its own colors from the next time it opens" and (.undo | .name == "theme_firefox" and .arguments.to == "on")' >/dev/null && [ ! -e "$daf/chrome/userChrome.css" ] \
     && ok "provide theme_firefox: the row's step, with its undo" || bad "theme_firefox step" "$(cut -c1-400 "$H/mcp.out" "$H/mcp.err")"
 mv "$H/lx/python3.stub" "$H/lx/python3"
 printf 'mine\n' > "$daf/places.sqlite"
