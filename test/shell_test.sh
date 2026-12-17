@@ -9868,17 +9868,14 @@ _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)
 [ -z "$(ls -A "$_st")" ] && ok "provide files: a sound's picture stopped midway leaves no folder behind" || bad "sound folder" "$(ls -A "$_st") $(page 2 | head -c 200)"
 # a stop reaches the job more than once: its group is signalled and timeout, at the group's head, passes TERM on. The
-# second TERM ended the job's cleanup midway and the folder stayed (2 or 3 of 10 rounds on dash, v0.205). The job's own
-# text, started under timeout where there is one, then TERM twice back to back, thirty rounds. The stop strikes the
-# moment the folder appears, looked for with no sleep between looks: there mktemp had made the folder and not yet
-# printed its name, so the job had none to remove (1 of 10 rounds on Ubuntu 26.04), and there the tool was being
-# started with its pid not yet kept, so it ran on (10 of 150 rounds on dash), both v0.205.2
-_sj=$(sed -n "/^FILES_SOUND_JOB='/,/'\$/p" "$REPO/src/preview.sh" | sed "1s/^FILES_SOUND_JOB='//; \$s/'\$//")
+# job is started under timeout where there is one, then TERM twice back to back, thirty rounds, the moment its folder
+# appears: as a shell's job it left its folder there, or a tool running on (v0.205, v0.205.2)
+if [ -n "$fixture_python" ]; then
 _sjd=$(tmpd); printf '#!/bin/sh\nsleep 7.25\n' > "$_sjd/tool"; chmod +x "$_sjd/tool"; mkdir "$_sjd/t"
 _sjn=0; _sjr=0
-while [ "$_sjr" -lt 30 ] && [ -n "$_sj" ]; do
-    if command -v timeout >/dev/null 2>&1; then ( TMPDIR=$_sjd/t; export TMPDIR; exec timeout 300 sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 &
-    else ( TMPDIR=$_sjd/t; export TMPDIR; exec sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 & fi
+while [ "$_sjr" -lt 30 ]; do
+    if command -v timeout >/dev/null 2>&1; then ( TMPDIR=$_sjd/t; export TMPDIR; exec timeout 300 "$fixture_python" -I "$REPO/lib/sound_job.py" "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 &
+    else ( TMPDIR=$_sjd/t; export TMPDIR; exec "$fixture_python" -I "$REPO/lib/sound_job.py" "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 & fi
     _sjp=$!
     _sji=0; while [ "$_sji" -lt 5000 ] && [ -z "$(ls -A "$_sjd/t")" ]; do _sji=$((_sji + 1)); done
     kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
@@ -9890,6 +9887,51 @@ while [ "$_sjr" -lt 30 ] && [ -n "$_sj" ]; do
 done
 [ "$_sjr" = 30 ] && [ "$_sjn" = 0 ] && ! ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -qv grep \
     && ok "provide files: a sound's job stopped twice back to back as its folder appears, thirty times, leaves no folder and no tool running (under timeout where there is one, whose pass of the signal is the second stop; without it the two reach the job alone)" || bad "sound double stop" "rounds $_sjr, folders left $_sjn, $(ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -v grep | head -2)"
+# a stop in the copy that is about to become the tool ends it there: a shell's copy took it with the shell's own traps,
+# so it was lost, or on Fedora the copy ran for good (three CI rows on 2026-12-17). The stop is held from the fork on
+# and the tool must never start. And a tool deaf to TERM is killed, the picture of one that ends is moved whole
+cat > "$_sjd/stops.py" <<'PYTHON'
+import importlib.util, os, signal, sys, threading, time
+spec = importlib.util.spec_from_file_location("sound_job", sys.argv[1]); job = importlib.util.module_from_spec(spec); spec.loader.exec_module(job)
+root = sys.argv[2]; folders = os.path.join(root, "f"); os.mkdir(folders); job.tempfile.tempdir = folders
+def tool(name, text):
+    path = os.path.join(root, name)
+    with open(path, "w") as file:
+        file.write("#!/bin/sh\n" + text)
+    os.chmod(path, 0o755)
+    return path
+def run(path):
+    start = time.monotonic(); code = job.main(["job", root + "/o.png", "a file", path])
+    assert os.listdir(folders) == [], "a folder is left"
+    return code, time.monotonic() - start
+ready = job.ready
+def stopped():
+    os.kill(os.getpid(), signal.SIGTERM); ready()
+job.ready = stopped
+code, took = run(tool("early", "echo started > '%s/started'; exec sleep 7.25\n" % root))
+assert code != 0 and took < 3 and not os.path.exists(root + "/started"), ("a stop at the fork", code, took)
+job.ready = ready
+def later():
+    while not os.path.exists(root + "/deaf.on"):
+        time.sleep(0.01)
+    os.kill(os.getpid(), signal.SIGTERM)
+signal.pthread_sigmask(signal.SIG_BLOCK, job.HELD)
+threading.Thread(target=later, daemon=True).start()
+code, took = run(tool("deaf", "trap '' TERM; echo $$ > '%s/deaf.on'; i=0; while [ $i -lt 70 ]; do sleep 0.1; i=$((i + 1)); done\n" % root))
+assert code == 143 and took < 4, ("a tool deaf to TERM", code, took)
+try:
+    os.kill(int(open(root + "/deaf.on").read()), 0)
+    raise AssertionError("the deaf tool runs on")
+except ProcessLookupError:
+    pass
+code, _ = run(tool("draws", "echo picture > \"${1#*=}/00000001.png\"\n"))
+assert code == 0 and open(root + "/o.png").read() == "picture\n" and not os.path.exists(root + "/o.png.new"), ("a picture", code)
+code, _ = run(tool("fails", "exit 3\n"))
+assert code == 1 and run(root + "/none")[0] == 127, ("no picture", code)
+PYTHON
+mkdir "$_sjd/r"; _sje=$("$fixture_python" -I "$_sjd/stops.py" "$REPO/lib/sound_job.py" "$_sjd/r" 2>&1) && [ -z "$_sje" ] \
+    && ok "provide files: a stop that comes before a sound's tool has started keeps it from starting; a tool deaf to TERM is killed; a drawn picture is moved whole, and no folder is left" || bad "sound job stops" "$_sje"
+else printf '  skip sound job stops (no python3)\n'; fi
 # the job that draws it is a program of its own with a text that never changes: a stranger's file name is a word of its
 # own to it, so a name that reads as a command runs nothing and its picture is drawn
 _hn="$PVR/a'b;\$(touch \"\$HOME.hit\").flac"; cp "$PVR/song.flac" "$_hn"; rm -rf "$F2/.cache/spark-shell" "$F2.hit" "$F2/mpv.log"
@@ -10213,7 +10255,7 @@ guarded|10|src/bar.sh README.md src/login.sh spark-shell
 CASES
 [ -z "$_lb" ] && ok "test/lane.sh: a small fix in the user's side of the shell, the tests or the words is fast, to 400 lines; a component, a template, a helper, a proof, the config's module and a path it does not name are standard; the workflows, the hooks, the signers, the gate and the tagging rule, the entry, on and off, the update, the gallery, what becomes root's file, what a build is made by and a module that acts as root are guarded, and guarded wins" || bad "lanes by path" "$_lb"
 # the modules the list guards, by name: one that joins them leaves the fast lane, so it is named here
-_lm='accounts console core default_apps devices dialog font gallery login memory packages palette plan power quiet render seat semantic setup sound sparkbar storage undo voice winpad'
+_lm='accounts console core default_apps devices dialog exhibition font gallery login memory packages palette plan power quiet render seat semantic setup sound sparkbar storage undo voice winpad'
 _lb=''
 for _f in $_lm; do _lg=$(printf 'src/%s.sh\n' "$_f" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^lane=//p'); [ "$_lg" = guarded ] || _lb="$_lb [src/$_f.sh: $_lg]"; done
 _lg=$(for _f in "$REPO"/src/*.sh; do _f=${_f##*/}; case " $_lm config " in (*" ${_f%.sh} "*) ;; (*) echo "src/$_f" ;; esac; done | sh "$REPO/test/lane.sh" --paths | grep -v '^jobs=' | tr '\n' ' ')
@@ -15279,6 +15321,12 @@ L desktop time format 12 >/dev/null
 L desktop time week monday >/dev/null
 out=$(L desktop time)
 printf '%s' "$out" | grep -qx 'format 12' && printf '%s' "$out" | grep -qx 'week monday' && grep -qx 'CLOCK_FORMAT=12' "$HOME/.config/spark-shell/config"     && ok "time: clock format and first weekday are saved and read together" || bad "time preferences" "$out"
+out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' \
+    '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/settings"}}' | L provide clock 2>/dev/null \
+    | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | . as $p | .rows[] | select(.step) | [.text, (.step.values | map(.shown) | join("/")), .step.values[.step.at].sent, .step.set.name, .step.key, (.id as $i | $p.short | index($i) != null)] | map(tostring) | join("|")')
+[ "$out" = "clock|12 hour/24 hour|12|clock_format|format|true
+week starts on|sunday/monday|monday|clock_week|day|true" ] \
+    && ok "provide clock: the clock's two pairs are a row each, its two sides beside the name and the one in use marked, as every choice is" || bad "clock pairs" "$out"
 rc=0; out=$(L desktop time format 13 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -qx 'CLOCK_FORMAT=12' "$HOME/.config/spark-shell/config" && ok "time: invalid presentation values leave preferences alone" || bad "time invalid format" "$out"
 # a config whose last line has no new line: a key added after it stands on a line of its own (it was glued onto the
@@ -15504,6 +15552,15 @@ _ob=$(jq -rs 'def want: ((.id // "") | test("^files:(file|dir|link|trashed):|^sy
     "\([.[] | select(want)] | length) \([.[] | select(want != (.object == true)) | .id] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
 case $_ob in [0-9]*' ') ok "provide: a row says it is an object, and only an object does: the click rule's list of rows by provider is gone ($_ob of $(grep -c '' "$ROWS_SEEN") rows the providers gave)" ;;
     *) bad "rows that say object" "$_ob" ;; esac
+
+# one form for every on and off setting (cyan's crawl of v0.222.12): a row that turns something on or off, or says it is
+# on or off, is a switch. A row that opens a page may say the state it opens on; a muted one acts on nothing
+_sw=$(jq -rs 'def side: . == "on" or . == "off";
+    def old: .switch == null and .children == null and (.muted | not) and (((.columns // []) | any(.[]; side)) or ((.tool.said? // "") | test("^turn (on|off)$"))
+        or ((.tool != null) and ((.text // "") | test("^turn (on|off)( |$)"))) or (((.step.values? // []) | map(.shown)) as $v | ($v | length) == 2 and all($v[]; side)));
+    "\([.[] | select(.switch != null) | .id] | unique | length) \([.[] | select(old) | .id] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
+case $_sw in [0-9]*' ') ok "provide: every row that is on or off is a switch, one form on every page ($_sw switches)" ;;
+    *) bad "on and off rows" "$_sw" ;; esac
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part

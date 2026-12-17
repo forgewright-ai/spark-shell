@@ -1164,9 +1164,9 @@ pub enum Item {
     /// A line of the exchange as drawn: its sign, the words, the first of its lines.
     Said(Sign, String, bool),
     /// A way to talk.
-    TalkOpt(Talk),
+    TalkOpt,
     /// Asking: a model answers (true), or off.
-    ModelOpt(bool),
+    ModelOpt,
     /// A section's name over its rows, where a view holds more than one section.
     Title(String),
     /// A line that says something and opens nothing: (words, muted).
@@ -3323,8 +3323,7 @@ impl App {
             View::Models => {
                 // asking comes first: a model answers, or off and nothing is asked (the dialog design notes)
                 list.push(Item::Heading("asking".into()));
-                list.push(Item::ModelOpt(true));
-                list.push(Item::ModelOpt(false));
+                list.push(Item::ModelOpt);
                 list.push(Item::Blank);
                 if let Some(name) = &self.model_name {
                     if cells(name) > self.col_w().saturating_sub(12) as usize {
@@ -3350,9 +3349,9 @@ impl App {
                 self.text(&mut list, &format!("a change restarts the model for {}.", who), true);
             }
             View::Talk => {
-                list.push(Item::TalkOpt(Talk::Click));
-                list.push(Item::TalkOpt(Talk::Off));
+                list.push(Item::TalkOpt);
                 list.push(Item::Blank);
+                self.text(&mut list, &spark_theme::lang::tr("when it is on, click the mic to talk."), true);
                 self.text(&mut list, &spark_theme::lang::tr("holding a key for voice input needs a newer spark."), true);
                 if !self.voice_on {
                     self.text(&mut list, &spark_theme::lang::tr("spark's voice is off: spark voice clear turns it on."), true);
@@ -4226,8 +4225,8 @@ impl App {
                 .map(Self::pickable)
                 .unwrap_or(false),
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
-            Item::TalkOpt(_) => self.voice_on,
-            Item::ModelOpt(_) | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
+            Item::TalkOpt => self.voice_on,
+            Item::ModelOpt | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
             Item::Dest(_) | Item::Setting(_) | Item::OpenModels | Item::StepOf(_) | Item::Step(..) | Item::Here | Item::More(..) | Item::Ask => true,
             Item::Calc(crate::calc::Calc::Answer(_)) => true,
@@ -4772,7 +4771,7 @@ impl App {
                 .picks()
                 .get(self.sel)
                 .cloned()
-                .filter(|it| self.in_list && self.row_ref(it).is_some_and(|r| r.switch.is_some()))
+                .filter(|it| self.in_list && (self.own_switch(it).is_some() || self.row_ref(it).is_some_and(|r| r.switch.is_some())))
             {
                 self.flip_or_keep(&it); // a switch: Space flips it, as Enter and a click do (#183)
                 return;
@@ -6550,22 +6549,6 @@ impl App {
                 }
             }
             Item::OpenModels => self.go(View::Models),
-            Item::TalkOpt(t) => {
-                self.talk = t;
-                talk_keep(t);
-                if let Some(v) = self.came_from.pop() {
-                    self.go_back(v);
-                }
-            }
-            Item::ModelOpt(on) => {
-                // the choice applies at once and is kept; back to where the page was opened from
-                self.model_on = on;
-                model_keep(on);
-                self.reply = None;
-                if let Some(v) = self.came_from.pop() {
-                    self.go_back(v);
-                }
-            }
             Item::Model(i) => {
                 let (name, state) = self.models[i].clone();
                 if state == "serving" {
@@ -10011,16 +9994,50 @@ impl App {
         true
     }
 
+    /// A switch of the dialog's own, no provider's row: its name and whether it is on.
+    pub(crate) fn own_switch(&self, item: &Item) -> Option<(&'static str, bool)> {
+        match item {
+            Item::ModelOpt => Some(("a model answers", self.model_on)),
+            Item::TalkOpt => Some(("talk", self.talk == Talk::Click)),
+            _ => None,
+        }
+    }
+
+    /// The dialog's own switch set: it applies at once, is kept, and the page stays, as every switch's does.
+    fn own_set(&mut self, item: &Item, on: bool) {
+        match item {
+            Item::ModelOpt => {
+                self.model_on = on;
+                model_keep(on);
+                self.reply = None;
+            }
+            Item::TalkOpt if self.voice_on => {
+                self.talk = if on { Talk::Click } else { Talk::Off };
+                talk_keep(self.talk);
+            }
+            _ => {}
+        }
+    }
+
     /// A switch flips, a setting changed in place is kept (a palette): the light stays on its row, and
     /// nothing is said unless it is refused (#183). False for any other row.
     fn flip_or_keep(&mut self, item: &Item) -> bool {
+        if let Some((_, on)) = self.own_switch(item) {
+            self.own_set(item, !on);
+            return true;
+        }
         let Some(row) = self.row_ref(item).cloned() else { return false };
         let Some(p) = self.prov_of(item) else { return false };
-        // set in place only by a tool that asks nothing: one that is destructive goes the way of every step, with
-        // its question. No row of spark-shell's has such a switch; a row that came with one ran it unasked
+        // set in place only by a tool that asks nothing: one that asks (the firewall's) goes the way of every step,
+        // with its question
         let asks = |app: &Self, call: &Call| app.providers[p].tools.iter().find(|t| t.name == call.name).is_some_and(|t| app.risky(t));
-        if row.switch.as_ref().is_some_and(|sw| asks(self, &sw.flip())) || (row.quiet && row.tool.as_ref().is_some_and(|c| asks(self, c))) {
+        if row.quiet && row.tool.as_ref().is_some_and(|c| asks(self, c)) {
             return false;
+        }
+        if let Some(flip) = row.switch.as_ref().map(|sw| sw.flip()).filter(|c| asks(self, c)) {
+            self.keep_lit = Some(row.id.clone());
+            self.pick_step(p, flip, &row.text);
+            return true;
         }
         if let Some(sw) = &row.switch {
             self.keep_lit = Some(row.id.clone());
@@ -10092,8 +10109,9 @@ impl App {
                 return true;
             }
         }
-        if let Some(sw) = self.row_ref(&item).and_then(|row| row.switch.as_ref()) {
-            if sw.on == up {
+        let on = self.own_switch(&item).map(|(_, on)| on);
+        if let Some(on) = on.or_else(|| self.row_ref(&item).and_then(|row| row.switch.as_ref()).map(|sw| sw.on)) {
+            if on == up {
                 self.flip_or_keep(&item);
             }
             return true;
@@ -10143,6 +10161,9 @@ impl App {
                 }
                 return;
             }
+        }
+        if self.own_switch(&item).is_some() {
+            return self.own_set(&item, k == 0);
         }
         let Some((p, row)) = self.lit_row() else { return };
         if let Some(sw) = &row.switch {

@@ -10,6 +10,14 @@
 - `spark-shell theme gallery` takes no release of the Gallery older than
   the newest one today, on a new computer too.
 
+## v0.224.6
+
+- A sound's preview that is stopped while its picture is being drawn ends
+  at once. On Fedora its shell could stay behind and use a whole core.
+- The firewall, a model answering and talk are switches like every other
+  on and off setting. The clock's 12 or 24 hours and the week's first
+  day each show both choices on one row.
+
 ## v0.224.5
 
 - Tests and CI only; nothing you see changes.

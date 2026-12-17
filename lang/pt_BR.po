@@ -1332,9 +1332,6 @@ msgstr "uma categoria da área de trabalho, como Network"
 msgid "a minimal desktop for Linux"
 msgstr "uma área de trabalho mínima para Linux"
 
-msgid "a model answers what you ask"
-msgstr "um modelo responde ao que você pergunta"
-
 msgid "a name"
 msgstr "um nome"
 
@@ -1379,9 +1376,6 @@ msgstr "escolha uma linha, ou Esc cancela"
 
 msgid "clear"
 msgstr "limpar"
-
-msgid "click the mic to talk"
-msgstr "clique no microfone para falar"
 
 msgid "close pane"
 msgstr "fechar painel"
@@ -11856,3 +11850,17 @@ msgstr "soltas: %s"
 
 msgid "let go NAME -- which kept exhibition, or which of its works?"
 msgstr "let go NAME -- qual exposição guardada, ou qual de suas obras?"
+msgid "a model answers"
+msgstr "modelo responde"
+
+msgid "12 hour"
+msgstr "12 horas"
+
+msgid "24 hour"
+msgstr "24 horas"
+
+msgid "week starts on"
+msgstr "início da semana"
+
+msgid "when it is on, click the mic to talk."
+msgstr "quando está ligado, clique no microfone para falar."

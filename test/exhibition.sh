@@ -74,7 +74,9 @@ fi
 out=$(XS let go first-light) || :
 [ "$out" = 'let go: first-light' ] && xnone && [ -z "$(ls -A "$xd/releases")" ] && ok "theme let go: the last work leaves, and its release with it" || bad "let go" "$out $(ls -R "$xd" | head)"
 rc=0; xours || rc=$?; [ "$rc" = 1 ] && ok "let go, its moving pictures are no longer ours here" || bad "let go is not ours" "rc=$rc $out"
-before=$(find "$xd" | sort); GS theme install harbor >/dev/null 2>&1 || :; [ -d "$HOME/.config/spark-shell/themes/harbor" ] && [ "$(find "$xd" | sort)" = "$before" ] && ok "theme install writes nothing among the exhibitions" || bad "install beside exhibitions" "$(find "$xd")"
+XS duplicate nord shared >/dev/null || :; rm -f "$HOME"/Downloads/*.spark-theme; XS export shared spark-theme >/dev/null || :; XS delete shared >/dev/null || :
+before=$(find "$xd" | sort); out=$(XS install "$HOME/Downloads/shared.spark-theme") || :
+[ -d "$HOME/.config/spark-shell/themes/shared" ] && [ "$(find "$xd" | sort)" = "$before" ] && ok "theme install writes nothing among the exhibitions" || bad "install beside exhibitions" "$out $(find "$xd")"
 # what must be refused, each in a release of its own
 xtag 2 "$U/other"; xno "a release signed by another key" "exhibition-v2 is not signed by a key in allowed-signers"; git -C "$X" tag -d exhibition-v2 >/dev/null
 xtag 3 "$U/key" exhibition-v1x; xno "a signed tag under another name" "exhibition-v3 is not signed by a key in allowed-signers"; git -C "$X" tag -d exhibition-v3 >/dev/null
