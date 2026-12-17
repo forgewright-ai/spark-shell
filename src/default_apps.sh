@@ -17,7 +17,7 @@ default_app_py() {   # default_app_py VERB APP [on|off] -> _dad what it did and 
     mkdir_private "$STATE_DIR"
     _das=0
     _daj=$(python3 -I "$DEFAULT_APPS_PY" "$@" --home="$HOME" --config="${XDG_CONFIG_HOME:-$HOME/.config}" --state="$STATE_DIR" \
-        --data="$REPO/template/default-apps" --root="${ROOT:-/}" --bg="${THEME_BG:-#${HEX_BG:-}}" --fg="${THEME_FG:-#${HEX_FG:-}}" --accent="${THEME_ACCENT:-#${HEX_ACCENT:-}}" \
+        --data="$REPO/template/default-apps" --root="${ROOT:-/}" --bg="#${HEX_BG:-}" --fg="#${HEX_FG:-}" --accent="#${HEX_ACCENT:-}" \
         --mono="$(default_apps_mono)" 2>/dev/null) || _das=1
     _dad=$(printf '%s' "$_daj" | jq -r '.did // "failed"' 2>/dev/null) || _dad=''
     _daw=$(printf '%s' "$_daj" | jq -r '.why // ""' 2>/dev/null | scrub_text) || _daw=''
