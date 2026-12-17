@@ -37,6 +37,9 @@ pub enum HintKey {
     /// The lit file or folder, or the selected ones, in a zip (v0.194).
     Compress,
     Select,
+    /// Every row the list of files shows, and the selection let go.
+    SelectAll,
+    DeselectAll,
     Pane,
     /// The undo at hand, anywhere in Home (#a4-trash-undo): Ctrl+Z by default.
     Undo,
@@ -8647,7 +8650,7 @@ impl App {
     }
 
     /// The page a click falls on, as the guard tells two apart: the view, the page of apps and of files, a question.
-    fn click_page(&self) -> ClickPage {
+    pub(crate) fn click_page(&self) -> ClickPage {
         (
             self.view.clone(),
             self.apps.page.clone(),
@@ -9234,6 +9237,7 @@ impl App {
             HintKey::Down => self.down(),
             HintKey::Char(c) => self.typed(c),
             HintKey::Select => self.select_key(),
+            HintKey::SelectAll | HintKey::DeselectAll => self.files_all_key(key),
             HintKey::Undo => self.undo_key(),
             HintKey::View => self.view_key(),
             HintKey::Pane => {

@@ -675,7 +675,7 @@ fn kept(press: Option<Press>, kind: MouseEventKind) -> Option<Press> {
 /// The row a press is on, by what it is: another may stand in its place when the button is let go.
 fn pressed(app: &App, target: &scene::Target) -> Option<String> {
     match target {
-        scene::Target::Pick(n) | scene::Target::Step(n, _) | scene::Target::Option(n, _) => app.pick_key(*n),
+        scene::Target::Pick(n) | scene::Target::Check(n) | scene::Target::Step(n, _) | scene::Target::Option(n, _) => app.pick_key(*n),
         scene::Target::OtherRow(n) | scene::Target::ListRow(n) => app.files_row_key(*n, matches!(target, scene::Target::OtherRow(_))),
         scene::Target::PaneRow(n) => app.details_row_key(*n),
         _ => None,
@@ -702,7 +702,10 @@ const LONG_PRESS: Duration = Duration::from_millis(500);
 
 /// A press on a list let go where it began: the click, or a finger's long press on a row, which never runs the row.
 fn let_go(app: &mut App, target: scene::Target, held: Duration) {
-    let row = matches!(target, scene::Target::Pick(_) | scene::Target::ListRow(_) | scene::Target::OtherRow(_));
+    let row = matches!(
+        target,
+        scene::Target::Pick(_) | scene::Target::Check(_) | scene::Target::ListRow(_) | scene::Target::OtherRow(_)
+    );
     app.long_press = app.finger && row && held >= LONG_PRESS;
     act(app, target);
     app.long_press = false;
@@ -712,6 +715,7 @@ fn let_go(app: &mut App, target: scene::Target, held: Duration) {
 fn act(app: &mut App, target: scene::Target) {
     match target {
         scene::Target::Pick(n) => app.clicked(n, Instant::now()),
+        scene::Target::Check(n) => app.check_clicked(n, Instant::now()),
         scene::Target::Key(key) => app.hint_key(key),
         scene::Target::Chip(c) => app.chip(c),
         scene::Target::Prompt => app.focus_prompt(),
@@ -2033,6 +2037,8 @@ fn main() {
                             app.step_at(*n, *up); // a value's arrow steps it, as left and right do (#175)
                         } else if row >= drawn.prompt.0 && row <= drawn.prompt.1 {
                             app.focus_prompt();
+                        } else if let Some(n) = drawn.check_at(col, row, app.files_checks_any()).filter(|_| app.files_pane_view().is_some()) {
+                            app.check_clicked(n, Instant::now());
                         } else if let Some(n) = drawn.pick_at(col, row) {
                             // a menu's row acts on one click; an object's row is selected first and acts on a second
                             // click, as a file does on every desktop (the dialog design notes)
@@ -2332,6 +2338,28 @@ mod tests {
             let_go(&mut app, scene::Target::Pick(n), for_how_long);
             assert!(ran(&app), "a finger {finger}, {for_how_long:?}: it acts");
         }
+    }
+
+    #[test]
+    fn a_long_press_on_a_check_area_is_the_rows_and_selects_nothing() {
+        let mut app = App::new(Config::default(), &[]);
+        let mut p = spark_dialog::app::Provider::new("files");
+        p.ready = true;
+        app.providers = vec![p];
+        let uri = "spark-shell://files/home".to_string();
+        let rows = serde_json::json!({"title": "~", "rows": [{"id": "files:file:a", "object": true, "text": "a.txt",
+            "tool": {"name": "files_open", "arguments": {"path": "/a.txt"}}}]});
+        app.folder = Some((0, uri.clone(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
+        app.view = View::Folder(0, uri);
+        app.finger = true;
+        let_go(&mut app, scene::Target::Check(0), Duration::from_millis(120));
+        assert!(app.files_checks_any(), "a tap selects");
+        app.files.clear_checks();
+        let_go(&mut app, scene::Target::Check(0), LONG_PRESS);
+        assert!(
+            !app.files_checks_any() && app.files_page_open(),
+            "held, the row's actions open and nothing is selected"
+        );
     }
 
     #[test]

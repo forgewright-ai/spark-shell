@@ -401,8 +401,8 @@ fn insert_checks_the_lit_row_moves_the_bar_down_and_the_status_row_counts() {
     );
     let docs = rows.iter().find(|r| r.contains("documents")).unwrap();
     assert!(
-        docs.starts_with("      documents"),
-        "every row's words move to 6 while any is checked: {:?}",
+        docs.starts_with("    \u{25a1} documents"),
+        "an empty square, and every row's words at 6 while any is checked: {:?}",
         docs
     );
     // not on the trash, the summary row, a drive or ..
@@ -511,6 +511,7 @@ fn f9_opens_the_rows_actions_then_the_folders_and_every_door_goes_back_with_the_
             "copy path",
             "trash",
             "select",
+            "select all",
             "",
             "new folder",
             "new file",
@@ -538,6 +539,7 @@ fn f9_opens_the_rows_actions_then_the_folders_and_every_door_goes_back_with_the_
         ("copy path", "Ctrl+C"),
         ("trash", "F8"),
         ("select", "Space"),
+        ("select all", "Ctrl+A"),
         ("new folder", "F7"),
         ("new file", ""),
         ("open in the system file manager", ""),
@@ -649,6 +651,7 @@ fn a_folders_page_the_summary_rows_and_the_checked_sets() {
             "move",
             "copy path",
             "trash",
+            "select all",
             "deselect all",
             "",
             "new folder",
@@ -1991,6 +1994,184 @@ fn a_batch_purge_let_go_at_its_question_changes_nothing() {
 }
 
 // ---- v0.125.1: Space checks (#224); the rows' air (#223). F3 previews
+
+/// The rows of the list that take a check, by name, and whether each is checked.
+fn checks_of(app: &App) -> Vec<(String, bool)> {
+    let rows = &app.folder.as_ref().unwrap().2.rows;
+    app.picks()
+        .iter()
+        .filter_map(|it| match it {
+            Item::Folder(i) => rows.get(*i),
+            _ => None,
+        })
+        .filter(|r| spark_dialog::files::checkable(r))
+        .map(|r| (r.text.clone(), app.files.checked(&r.id)))
+        .collect()
+}
+
+#[test]
+fn select_all_checks_the_rows_the_list_shows_and_deselect_all_lets_them_go() {
+    let mut app = files_app();
+    app.hint_key(HintKey::SelectAll);
+    assert!(checks_of(&app).len() > 2 && checks_of(&app).iter().all(|(_, on)| *on), "{:?}", checks_of(&app));
+    let rows: Vec<_> = app.folder.as_ref().unwrap().2.rows.clone();
+    assert!(
+        app.files
+            .checks
+            .iter()
+            .all(|id| rows.iter().any(|r| r.id == *id && spark_dialog::files::checkable(r))),
+        "no `..`, no summary row"
+    );
+    let mut once = app.files.checks.clone();
+    once.dedup();
+    app.hint_key(HintKey::SelectAll);
+    assert_eq!(app.files.checks, once, "again changes nothing: each row once");
+    app.hint_key(HintKey::DeselectAll);
+    assert!(
+        !app.files_checks_any() && matches!(app.view, View::Folder(..)),
+        "the selection goes, the list stays"
+    );
+    // Esc clears a whole selection too, and stays
+    app.hint_key(HintKey::SelectAll);
+    app.escape();
+    assert!(!app.files_checks_any() && matches!(app.view, View::Folder(..)));
+    // while words are typed on the line the key is no list's; once the list has the keys, only the rows found
+    for c in "report".chars() {
+        app.typed(c);
+    }
+    app.hint_key(HintKey::SelectAll);
+    assert!(!app.files_checks_any() && app.input == "report", "the line has the keys");
+    app.down();
+    app.hint_key(HintKey::SelectAll);
+    assert_eq!(app.files.checks, ["files:file:home:report.pdf"], "the one found, not the folder");
+}
+
+/// A click on a file row's check area in the window's layout: the row's name, and the middle of the area.
+fn check_areas(app: &mut App) -> Vec<(usize, f64, f64, f64, f64)> {
+    let s = common::frame(app, 900.0, 900.0);
+    s.hits
+        .iter()
+        .filter_map(|h| match h.target {
+            spark_dialog::scene::Target::Check(n) => Some((n, h.x, h.y, h.w, h.h)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_click_on_a_rows_check_area_selects_it_alone_and_never_opens_it() {
+    let now = std::time::Instant::now();
+    let mut app = files_app();
+    app.pixels = true;
+    let accent = common::nord().accent;
+    let areas = check_areas(&mut app);
+    assert_eq!(areas.len(), checks_of(&app).len(), "each row that takes a check has its area, and no other row");
+    for (_, _, _, w, h) in &areas {
+        assert!(*w >= 44.0 && *h >= 44.0, "a finger hits it: {w} by {h}");
+    }
+    let squares = |app: &mut App| {
+        let s = common::frame(app, 900.0, 900.0);
+        let t = match accent {
+            spark_dialog::grid::Color::Rgb(r, g, b) => [r, g, b],
+            c => panic!("{c:?}"),
+        };
+        common::fills(&s, t).into_iter().filter(|(_, _, w, h)| w == h && *w >= 12.0).count()
+    };
+    assert_eq!(squares(&mut app), 0, "nothing is drawn before a row is checked");
+    let (n, x, y, w, h) = areas[0];
+    let s = common::frame(&mut app, 900.0, 900.0);
+    assert_eq!(
+        s.hit(x + w / 2.0, y + h / 2.0),
+        Some(&spark_dialog::scene::Target::Check(n)),
+        "the area is over the row's own"
+    );
+    assert_eq!(
+        s.hit(x + w + 40.0, y + h / 2.0),
+        Some(&spark_dialog::scene::Target::Pick(n)),
+        "its name is still the row"
+    );
+    let view = app.view.clone();
+    app.check_clicked(n, now);
+    app.check_clicked(areas[1].0, now);
+    assert_eq!(app.files.checks.len(), 2, "two rows, a click each");
+    assert_eq!((squares(&mut app), app.sel), (2, areas[1].0), "two squares; the row clicked is lit");
+    // a quick second click lets the row go: it is no double click, and opens nothing
+    app.check_clicked(areas[1].0, now);
+    assert_eq!(app.files.checks.len(), 1);
+    assert_eq!(app.view, view, "still the list");
+    // a click on the name after it is a first one: it lights
+    app.clicked(areas[1].0, now);
+    assert_eq!((app.view.clone(), app.files.checks.len()), (view, 1));
+}
+
+#[test]
+fn the_terminal_draws_a_filled_and_an_empty_square_and_takes_the_click_before_the_name() {
+    let mut app = files_app();
+    assert!(!screen(&app).join("\n").contains('\u{25a1}'), "no square before a row is checked");
+    light_row(&mut app, "report.pdf");
+    let n = app.sel;
+    let d = draw(&app);
+    let y = d.picks.iter().find(|(_, k)| *k == n).unwrap().0;
+    assert_eq!((d.check_at(3, y, false), d.check_at(4, y, false)), (Some(n), None));
+    app.check_clicked(n, std::time::Instant::now());
+    let rows = screen(&app).join("\n");
+    assert_eq!(rows.matches('\u{2713}').count(), 1, "{rows}");
+    assert_eq!(rows.matches('\u{25a1}').count(), checks_of(&app).len() - 1, "{rows}");
+    assert_eq!(draw(&app).check_at(5, y, true), Some(n), "the names stand further in while a check stands");
+}
+
+#[test]
+fn a_double_click_that_opens_a_folder_selects_nothing_in_it() {
+    let mut app = files_app();
+    let now = std::time::Instant::now();
+    light_row(&mut app, "documents");
+    let n = app.sel;
+    app.clicked(n, now);
+    app.clicked(n, now);
+    at(&mut app, DOCS, docs_rows());
+    app.check_clicked(1, now);
+    assert!(!app.files_checks_any(), "the same hand's click on the page the first opened is a light");
+    app.check_clicked(1, now + std::time::Duration::from_secs(2));
+    assert!(app.files_checks_any(), "a click of its own selects");
+}
+
+#[test]
+fn a_check_area_is_the_rows_own_click_while_a_folder_is_picked() {
+    let mut app = files_app();
+    light_row(&mut app, "notes.md");
+    app.hint_key(HintKey::Copy);
+    assert!(app.picking.is_some(), "a folder is being picked");
+    app.check_clicked(0, std::time::Instant::now());
+    assert!(!app.files_checks_any(), "no check lands while it is");
+}
+
+#[test]
+fn select_all_and_deselect_all_stand_in_the_actions_with_their_keys() {
+    let mut app = files_app();
+    let key = |app: &App, label: &str| {
+        app.items().iter().find_map(|it| match it {
+            Item::Files(l) if l.label == label => Some(l.key.clone()),
+            _ => None,
+        })
+    };
+    light_row(&mut app, "notes.md");
+    app.hint_key(HintKey::Actions);
+    assert_eq!(key(&app, "select all").as_deref(), Some("Ctrl+A"));
+    assert_eq!(key(&app, "deselect all"), None, "nothing is selected");
+    app.hint_key(HintKey::SelectAll);
+    assert!(
+        !app.files_page_open() && checks_of(&app).iter().all(|(_, on)| *on),
+        "the key does what its row does"
+    );
+    app.hint_key(HintKey::Actions);
+    assert_eq!(key(&app, "deselect all").as_deref(), Some("Ctrl+Shift+A"));
+    app.hint_key(HintKey::DeselectAll);
+    assert!(!app.files_page_open() && !app.files_checks_any());
+    // elsewhere neither key selects, and a file being picked is finished first
+    app.view = View::Apps;
+    app.hint_key(HintKey::SelectAll);
+    assert!(!app.files_checks_any());
+}
 
 #[test]
 fn space_checks_the_lit_row_and_f3_previews_it_and_p_is_always_the_letter() {

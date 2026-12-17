@@ -6,6 +6,11 @@
   found from home, and a second acts; files' places and jobs, "new
   note" and "N more" act on one click. A double click or tap acts
   once, and a long press of a finger opens a row's actions.
+- Files and notes: click or tap left of a name to select it; the
+  click never opens the file. A selected file has a filled square, and
+  while one is selected the others show an empty square.
+- Files and notes: Ctrl+A selects every file the list shows, and
+  Ctrl+Shift+A lets the selection go. Both are in F9 with their keys.
 
 ## v0.222.7
 
@@ -15,8 +20,6 @@
 - A file found by a search lists "view" once in its actions.
 
 ## v0.222.6
-
-
 
 ## v0.222.5
 

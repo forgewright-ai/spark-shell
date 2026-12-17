@@ -3126,6 +3126,7 @@ fn right_on_a_row_opens_its_steps_in_the_providers_words_and_enter_runs_one() {
             "copy path",
             "trash",
             "select",
+            "select all",
             "show the first lines",
             "new folder",
             "open in the system file manager",
