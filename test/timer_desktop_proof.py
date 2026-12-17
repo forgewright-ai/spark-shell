@@ -88,11 +88,24 @@ def main():
             d.sh("grim", str(out / ("failed-%s.png" % what.split()[0].lower())))
         ok(cond, what)
 
-    def lit(words):
-        """The light on the row that holds WORDS: typed, they leave that row and the new reminder; Down twice."""
-        d.key(words)
-        d.key("-k", "Down")
-        d.key("-k", "Down")
+    def laps():
+        return stopwatch.read_text().count("LAP=") if stopwatch.exists() else 0
+
+    def on_row(words, key, done):
+        """KEY on the row that holds WORDS, from a calendar opened anew: typed, the words leave that row and the new
+        reminder, and Down twice lights it. A slow machine that lit another row tries again; true once DONE holds."""
+        for _ in range(3):
+            closed()
+            calendar()
+            d.key(words)
+            time.sleep(1)
+            d.key("-k", "Down")
+            d.key("-k", "Down")
+            time.sleep(0.5)
+            d.key("-k", key)
+            if _wait(done, 5):
+                return True
+        return False
 
     try:
         d.start()
@@ -105,23 +118,10 @@ def main():
         eggs = started("timer 5m eggs", "eggs")
         ok(value(eggs, "LENGTH") == "300" and value(tea, "LENGTH") == "600", "timer 10m and timer 5m typed over the calendar start two")
 
-        lit("tea")
-        d.key("-k", "Return")
-        step(_wait(lambda: value(tea, "LEFT")), "Enter on a timer's row pauses it")
-        lit("stopwatch")
-        d.key("-k", "Return")
-        step(_wait(lambda: stopwatch.exists() and value(stopwatch, "START")), "Enter on the stopwatch's row starts it")
+        step(on_row("tea", "Return", lambda: value(tea, "LEFT")), "Enter on a timer's row pauses it")
+        step(on_row("stopwatch", "Return", lambda: stopwatch.exists() and value(stopwatch, "START")), "Enter on the stopwatch's row starts it")
         time.sleep(1)
-        lit("stopwatch")
-        d.key("-k", "F7")
-        _wait(lambda: stopwatch.read_text().count("LAP=") == 1, 5)
-        time.sleep(1)
-        d.key("-k", "F7")   # the words stay after a key's step; where the light went, Down finds the stopwatch again
-        if not _wait(lambda: stopwatch.read_text().count("LAP=") == 2, 3):
-            d.key("-k", "Down")
-            d.key("-k", "F7")
-            _wait(lambda: stopwatch.read_text().count("LAP=") == 2, 5)
-        step(stopwatch.read_text().count("LAP=") == 2, "F7 takes a new lap, twice")
+        step(on_row("stopwatch", "F7", lambda: laps() == 1) and on_row("stopwatch", "F7", lambda: laps() == 2), "F7 takes a new lap, twice")
         closed()   # home again from closed: the calendar with no words typed over it
         calendar()
         for _ in range(9):   # down to the list's end: the timers, the stopwatch and its laps in sight
