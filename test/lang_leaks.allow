@@ -116,9 +116,8 @@ re:\.(py|sh)$ -- a program's file name
 =harbor -- a theme's own name
 =meadowlark -- a theme's own name
 =nightswim -- a theme's own name
-=Earth & Pigment -- an exhibition's own title, from the gallery's manifest
 =Light & Color Studies -- an exhibition's own title, from the gallery's manifest
-re:^(Original illustrated|City light, circuits|Playful narrative|Water, weather, horizons|Cartography, organic|Dark color fields|Luminosity, airy) -- an exhibition's note, written in the gallery's manifest
+re:^(Original illustrated|City light, circuits|Playful narrative|Water, weather, horizons|Dark color fields|Luminosity, airy) -- an exhibition's note, written in the gallery's manifest
 re:^Void Linux, [a-z]+$ -- the distribution's own name and its package manager
 re:^Micro Computer \(HK\) -- the machine's vendor string, read from its firmware
 re:^AMD Ryzen -- the processor's own name

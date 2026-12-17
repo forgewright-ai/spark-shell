@@ -6,6 +6,33 @@
   on and off setting. The clock's 12 or 24 hours and the week's first
   day each show both choices on one row.
 
+## v0.224.5
+
+- Tests and CI only; nothing you see changes.
+
+## v0.224.4
+
+- A shared theme holds still pictures. `spark-shell theme export NAME
+  spark-theme` leaves your own animated wallpapers and dialog animation on
+  your machine, sends their stills, and says so. A theme file that holds a
+  moving picture is refused, unless the picture is one spark-shell ships.
+
+## v0.224.3
+
+- `spark-shell theme install NAME` saves a theme or a wallpaper from the
+  Gallery and leaves your look as it was; `spark-shell theme NAME` or
+  `spark-shell theme wallpaper PATH` uses it. A newer version of the
+  theme in use is worn at once.
+- The Permanent Collection opens with a pair of sections: Chromatic
+  Nocturnes, eight dark themes, and Light & Color Studies, eight light
+  ones. Phosphor Trace hangs in Electronic Modernism and Ink Atlas in Far
+  Horizons. Earth & Pigment is no longer a section. Every theme keeps its
+  name.
+
+## v0.224.2
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.224.1
 
 - The key row offers F9 only where the lit row has actions; elsewhere
@@ -69,7 +96,7 @@
 
 ## v0.222.11
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.222.10
 
@@ -106,7 +133,7 @@
 
 ## v0.222.6
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.222.5
 
@@ -128,7 +155,7 @@
 
 ## v0.222.3
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.222.2
 
@@ -164,11 +191,11 @@
 
 ## v0.221.5
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.221.4
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.221.3
 
@@ -400,7 +427,7 @@
 
 ## v0.219.15
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.219.14
 

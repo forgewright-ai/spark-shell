@@ -48,7 +48,7 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
         save) shift; theme_save "$@"; return ;;
         delete) shift; theme_delete "$@"; return ;;
         gallery) shift; theme_gallery "$@"; return ;;
-        install) shift; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; theme_install "$@"; return ;;   # a gallery's wallpaper reaches the login screen's step, which reads its account
+        install) shift; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; theme_install "$@"; return ;;   # a newer one of the theme in use is worn again, the login screen too, whose step reads its account
         screens) shift; theme_screens "$@"; return ;;
         workspaces) refuse_in theme "the glyph family names the workspaces now -- spark-shell theme family stone, star or banner" ;;   # not a theme name
         rename|duplicate|restore|color|colors|pointer|clock|pair|portrait|panel|loop|reel|back|wallpaper|text|transparency|animation|saver|glyphs|icons|spacing|family|face|motion|firefox|thunderbird|picture|variant)
@@ -435,7 +435,7 @@ families_back() {   # families_back NAME -- the families it was dropped from hav
     done < "$_fbf"
     rm -f "$_fbf"
 }
-theme_export_file() {   # theme_export_file NAME -- the theme as NAME.spark-theme in the downloads folder: its look as a shared theme sets it, its colors, its pictures, loops and reels with no metadata, its family
+theme_export_file() {   # theme_export_file NAME -- the theme as NAME.spark-theme in the downloads folder: its look as a shared theme sets it, its colors, its pictures with no metadata, its family; of what moves, spark-shell's own alone: a person's loops and reels stay, said in the receipt
     case $(theme_kind "$1") in ''|none) refuse_in theme "no theme named $1 -- spark-shell theme list shows them" ;; esac
     _txd=$(theme_dir "$1"); [ -n "$_txd" ] || refuse_in theme "$1 is a palette, with no folder -- spark-shell theme export $1 kitty gives it for a terminal"
     case $1 in [a-z]*) ;; *) refuse_in theme "a theme file takes a name of a to z, 0 to 9 and - -- spark-shell theme duplicate $1 NEW first" ;; esac
@@ -445,15 +445,21 @@ theme_export_file() {   # theme_export_file NAME -- the theme as NAME.spark-them
     _txs=$TMP/theme.export/$1; rm -rf "$TMP/theme.export"
     _txf=$(palette_file "$1") || refuse_in theme "$(tl 'no palette named %s' "$1")"
     _txw=$(look_get "$_txd" WALLPAPER); _txp=''; [ "$_txw" != picture ] || _txp=$(look_get "$_txd" PICTURE)
-    _txl="FORMAT=$LOOK_FORMAT"
+    _txr=''; for _txe in "$_txd/$1-dialog-open.webp" "$_txd/$1-dialog-close.webp"; do [ ! -e "$_txe" ] || gallery_ours "$_txe" || _txr=stays; done   # the reels go together, or neither
+    _txm=$_txr; _txl="FORMAT=$LOOK_FORMAT"
     for _txk in $GALLERY_KEYS; do
         case $_txk in FORMAT) continue ;; PICTURE) _txv=$_txp ;; *) _txv=$(look_get "$_txd" "$_txk") ;; esac
+        [ "$_txk:$_txv:$_txr" != ANIMATION:own:stays ] || continue
         [ "$_txk" != FACE ] || [ -n "$_txv" ] || _txv=$(face_word "$(look_get "$_txd" FONT | sed 's/:.*//')") || _txv=''
         _txl="$_txl${_txv:+$NL$_txk=$_txv}"
     done
     { mkdir -p "$_txs" && cp "$_txf" "$_txs/palette.env" && printf '%s\n' "$_txl" > "$_txs/look.env"; } 2>"$TMP/store.why" || refuse_in theme "$1 could not be exported$(store_said)"
     for _txf in "$_txd"/*; do
         _txb=${_txf##*/}; [ -f "$_txf" ] && [ ! -L "$_txf" ] || continue
+        case $_txb in
+            "$1"-dialog-open.webp|"$1"-dialog-close.webp) [ -z "$_txr" ] || continue ;;
+            "$1"-landscape-[1-9].mp4|"$1"-portrait.mp4) gallery_ours "$_txf" || { _txm=stays; continue; } ;;
+        esac
         case $_txb in
             look.env|palette.env) ;;
             family.json) cp "$_txf" "$_txs/$_txb" 2>"$TMP/store.why" || refuse_in theme "$1 could not be exported$(store_said)" ;;
@@ -469,7 +475,8 @@ theme_export_file() {   # theme_export_file NAME -- the theme as NAME.spark-them
     fi
     gallery_theme_ok "$_txs" "$1" > "$TMP/theme.why" || refuse_in theme "$1 cannot be shared: $(cat "$TMP/theme.why")"
     python3 -I "$REPO/lib/look.py" pack "$_txs" "$TMP/theme.export.tar" 2>"$TMP/theme.why" || refuse_in theme "$1 cannot be shared: $(head -1 "$TMP/theme.why")"
-    downloads_keep "$TMP/theme.export.tar" "$1" spark-theme || refuse_in theme "the downloads folder cannot take $1.spark-theme"
+    _txo=$(downloads_keep "$TMP/theme.export.tar" "$1" spark-theme) || { [ -z "$_txo" ] || echo "$_txo"; refuse_in theme "the downloads folder cannot take $1.spark-theme"; }
+    echo "$_txo${_txm:+ -- $(tl 'its moving pictures stay here: a shared theme holds still ones')}"
     rm -rf "$TMP/theme.export" "$TMP/theme.export.tar"
 }
 theme_new_name() {   # theme_new_name WORDS... -- _tnn the name a new theme of yours takes, or one line and exit
@@ -769,14 +776,20 @@ theme_back() {   # one look further back each call
     echo "$(tl 'back to %s' "$(theme_words_of "$_n")")"
     theme_apply "$_n" back
 }
-theme_place() {   # theme_place DIR NAME RECEIPT [keep] -- a theme from elsewhere, checked, put in place as NAME and used; keep: saved
-    # alone, the look as it was (a theme file: its apply is the person's own step); the gallery's own newer one over its older
-    { [ -n "$(look_get "$1" GALLERY)" ] && [ -n "$(look_get "$PALETTE_DIR/$2" GALLERY)" ]; } || ! dir_there "$PALETTE_DIR/$2" || refuse_in theme "$2 is taken -- another name"
+theme_place() {   # theme_place DIR NAME RECEIPT -- a theme from elsewhere, checked, saved as NAME, the look as it was: its use is the
+    # person's own step. The gallery's own newer one goes over its older, and is worn again where that is the theme in use
+    _tpw=''; [ -z "$(look_get "$1" GALLERY)" ] || [ -z "$(look_get "$PALETTE_DIR/$2" GALLERY)" ] || _tpw=newer
+    [ -n "$_tpw" ] || ! dir_there "$PALETTE_DIR/$2" || refuse_in theme "$2 is taken -- another name"
     theme_make "$2" theme_place_files "$1" || refuse_in theme "could not put $2 in place$(store_said)"
     echo "$3"
-    [ "${4:-}" = keep ] || theme_apply "$2"
+    [ "$_tpw:$2" != "newer:${THEME:-}" ] || theme_apply "$2"
 }
-theme_place_files() { for _tpf in "$1"/* "$1/.guest"; do [ ! -e "$_tpf" ] || cp "$_tpf" "$2/${_tpf##*/}" 2>"$TMP/store.why" || return 1; done; }   # theme_place_files DIR NEWDIR
+theme_place_files() {   # theme_place_files DIR NEWDIR -- DIR's files in NEWDIR, what moves judged again there: the bytes put in place are the bytes checked
+    for _tpf in "$1"/* "$1/.guest"; do
+        [ ! -e "$_tpf" ] || cp "$_tpf" "$2/${_tpf##*/}" 2>"$TMP/store.why" || return 1
+        case $_tpf in *.mp4|*.webp) gallery_ours "$2/${_tpf##*/}" || return 1 ;; esac
+    done
+}
 theme_wallpaper() {   # theme_wallpaper [PATH|DRAWING|COLOR|default]
     [ "$OS" != Darwin ] || refuse_in theme "not on macOS, which has its own desktop"
     theme_load   # for the ground's hex

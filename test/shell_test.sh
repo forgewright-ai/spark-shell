@@ -10283,7 +10283,7 @@ for _j in $_lfast; do case " $_lfull " in *" $_j "*) ;; *) _lb="$_lb [the fast l
 [ "$_lfast" = ' debian fedora ' ] || _lb="$_lb [the fast lane's jobs: $_lfast]"
 # the plan never asks the list in a push about itself, and main takes every job
 grep -qF "if grep -q '^\\.github/' \"\$RUNNER_TEMP/changed\" || grep -qxF test/lane.sh \"\$RUNNER_TEMP/changed\"; then" "$_lci" || _lb="$_lb [the plan asks a changed list about itself]"
-grep -qF '[ "$REF" = refs/heads/main ] || base=$(git merge-base origin/main HEAD' "$_lci" || _lb="$_lb [main is measured]"
+grep -qF 'case $REF in refs/heads/main|refs/heads/release-v*) ;; *) base=$(git merge-base origin/main HEAD' "$_lci" || _lb="$_lb [main or a release branch is measured]"
 [ -z "$_lb" ] && ok "ci.yml: the full lane is every job, each asked for by the plan in its own name and needed by green; the fast lane is the suite on a dash row and a bash row; main takes every job, and a push that changes the workflows or the list too" || bad "lanes and ci.yml" "$_lb"
 # a release's name is one pattern: where an install reads it, where a patch is tagged and where a release is built
 _ln='v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.[1-9][0-9]*)?'
@@ -11761,6 +11761,41 @@ if [ "$(uname -s)" != Darwin ]; then
         || bad "dialog look file" "$d1 | $d2 | $d3 | $d4 | $d5 | $d6 | $d7 | $d8 | $(head -3 "$_dl" 2>&1 | tr '\n' ' ')"
 fi
 sh "$SH" theme "$(sed -n 's/^THEME=//p' "$H/cfg.color")" >/dev/null 2>&1 || :; cp "$H/cfg.color" "$cfg"; if [ -f "$H/hist.color" ]; then cp "$H/hist.color" "$st_dir/theme.history"; else rm -f "$st_dir/theme.history"; fi
+# a shared theme holds still pictures (#a5-gallery-online): what moves is taken only when its bytes are in ours.tsv. The list is
+# made again here by our own export on each work, so none of it is entered by hand; a second clean changes nothing
+ours_made() {
+    for _ow in $(cd "$REPO/gallery/core" && ls -d */*.mp4 */*.webp 2>/dev/null | cut -d/ -f1 | sort -u); do
+        rm -rf "$H/ours"; mkdir -p "$H/ours"; _oe=$(sh "$SH" theme export "$_ow" spark-theme 2>&1 | tail -1); _oe=${_oe#saved }
+        tar -xf "$_oe" -C "$H/ours" 2>/dev/null || echo "no file of $_ow: $_oe"; rm -f "$_oe"
+        for _of in "$REPO/gallery/core/$_ow"/*.mp4 "$REPO/gallery/core/$_ow"/*.webp; do
+            [ -f "$_of" ] || continue; _on=${_of##*/}; _ox=$H/ours/$_ow/$_on
+            for _o in "$_of" "$_ox"; do printf '%s\t%s\t%s\t%s\n' "$(ours_sum "$_o")" "$(wc -c < "$_o" | tr -d ' ')" "$_ow" "$_on"; done | uniq
+            rm -f "$H/ours.again"; python3 -I "$REPO/lib/look.py" bare "$_ox" "$H/ours.again" && cmp -s "$_ox" "$H/ours.again" || echo "$_on changes when it is cleaned twice"
+        done
+    done
+}
+ours_sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+ours_made > "$H/ours.made" 2>&1 || :; grep -v '^#' "$REPO/gallery/core/ours.tsv" > "$H/ours.kept" || :
+cmp -s "$H/ours.made" "$H/ours.kept" && [ "$(cut -f3,4 "$H/ours.made" | sort -u | grep -c .)" = "$(find "$REPO/gallery/core" -name '*.mp4' -o -name '*.webp' | grep -c .)" ] \
+    && ok "ours.tsv: every moving picture we ship, as it ships and as our export cleans it; a second clean changes nothing" || bad "ours.tsv" "$(diff "$H/ours.kept" "$H/ours.made" | head -8)"
+# gallery_ours and theme_place_files alone: the size is read before any hash; a link is refused; the copy put in place is judged itself
+cat > "$H/ours.sh" <<'EOF'
+REPO=$1; for m in "$REPO"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load
+sha256_of() { echo hashed >> "$TMP/hashed"; if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+said() { : > "$TMP/hashed"; if "$@"; then printf 'yes '; else printf 'no '; fi; [ ! -s "$TMP/hashed" ] || printf 'hashed '; }
+one=$REPO/gallery/core/the-sounding-gate/the-sounding-gate-dialog-open.webp; mkdir "$TMP/from" "$TMP/to"
+cp "$one" "$TMP/from/x-dialog-open.webp"; said gallery_ours "$TMP/from/x-dialog-open.webp"
+ln -s "$one" "$TMP/link.webp"; printf '| link '; said gallery_ours "$TMP/link.webp"
+cp "$one" "$TMP/longer.webp"; printf x >> "$TMP/longer.webp"; printf '| longer '; said gallery_ours "$TMP/longer.webp"
+{ printf x; tail -c +2 "$one"; } > "$TMP/same.webp"; printf '| same size '; said gallery_ours "$TMP/same.webp"
+printf '| placed '; said theme_place_files "$TMP/from" "$TMP/to"
+cp "$TMP/same.webp" "$TMP/from/x-dialog-open.webp"; printf '| changed '; said theme_place_files "$TMP/from" "$TMP/to"
+rm -rf "$TMP"
+EOF
+_oo=$(sh "$H/ours.sh" "$REPO" 2>&1) || :
+[ "$_oo" = 'yes hashed | link no | longer no | same size no hashed | placed yes hashed | changed no hashed ' ] \
+    && ok "a moving picture is ours by its size, then its sha256: one of no listed size is refused unread, a link too, and the copy put in place is judged itself" || bad "gallery_ours" "$_oo"
+rm -rf "$H/ours" "$H/ours.sh" "$H/ours.again"
 # a theme file (v0.165): export puts NAME.spark-theme in Downloads, its look as a shared theme sets it (no pointer, no text size) and its
 # picture with no metadata; install reads one as data alone (plain files in one folder, of the kinds a theme holds), checks it as the gallery's themes are, and wears it
 _xt=$(sed -n 's/^THEME=//p' "$cfg"); cp "$cfg" "$H/cfg.file"; mkdir -p "$th_dir/shore"; cp "$REPO/gallery/core/atlas-awakening/palette.env" "$th_dir/shore/palette.env"
@@ -11798,8 +11833,8 @@ x9=''; for _xb in link script loop key; do x9="$x9|$(sh "$SH" theme install "$H/
     && [ "$x3" = 'FORMAT=2 PALETTE=picture WALLPAPER=picture PICTURE=shore.jpg FACE=argon ALPHA=0.9 ANIMATION=tide' ] && [ "$x4" = 'jpeg 32 16' ] && [ "$x5" = '# Palette reference: Nord' ] \
     && [ "$rc6" = 1 ] && [ "$x6" = 'spark-shell theme: a theme of yours is named shore -- spark-shell theme rename shore NEW first, then install it' ] \
     && [ "$x7" = 'saved the theme shore from shore.spark-theme in your themes, its files checked -- spark-shell theme shore uses it' ] && [ "$t7" = "$t6" ] && [ "$t7" != shore ] && [ "$x8" = 'jpeg 32 16' ] \
-    && [ "$x9" = '|spark-shell theme: bad-link.spark-theme was not installed: it holds a link, a device or a folder: x/x-landscape-1.jpg|spark-shell theme: bad-script.spark-theme was not installed: it holds run.sh, a kind of file a theme has not|spark-shell theme: bad-loop.spark-theme was not installed: its loop x-landscape-1.mp4: it is no MP4|spark-shell theme: bad-key.spark-theme was not installed: its look.env holds POINTER, which a shared theme never sets' ] \
-    && ok "theme export NAME spark-theme: NAME.spark-theme in Downloads, its look as shared (no pointer, no text size), its picture's metadata gone; a palette alone still printed; theme install FILE: read as data, a link, a script, a loop that is no MP4 and a pointer refused, a name of yours kept; it is saved in your themes, the look as it was (a person applies it)" \
+    && [ "$x9" = '|spark-shell theme: bad-link.spark-theme was not installed: it holds a link, a device or a folder: x/x-landscape-1.jpg|spark-shell theme: bad-script.spark-theme was not installed: it holds run.sh, a kind of file a theme has not|spark-shell theme: bad-loop.spark-theme was not installed: it holds x-landscape-1.mp4, a moving picture that is not spark-shell'"'"'s own: a shared theme holds still ones|spark-shell theme: bad-key.spark-theme was not installed: its look.env holds POINTER, which a shared theme never sets' ] \
+    && ok "theme export NAME spark-theme: NAME.spark-theme in Downloads, its look as shared (no pointer, no text size), its picture's metadata gone; a palette alone still printed; theme install FILE: read as data, a link, a script, a loop not our own and a pointer refused, a name of yours kept; it is saved in your themes, the look as it was (a person applies it)" \
     || bad "theme file" "$x1 | $x2 | $x3 | $x4 | $x5 | $rc6 $x6 | $x7 $t7 $x8 | $x9"
 mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/yours"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/gallery/shore"}')" \
     "$(call 3 theme_export '{"name":"shore"}')"
@@ -11868,7 +11903,7 @@ rc10=0; k10=$(sh "$SH" theme check "$H/stowed.spark-theme" 2>&1) || rc10=$?
     && [ "$k5" = same ] && [ "$rc6$k6" = "0$k1" ] && [ "$rc7$k7" = '1spark-shell theme: check takes one theme file -- spark-shell theme export NAME spark-theme writes one' ] \
     && [ "$k8" = '|spark-shell theme: swell.spark-theme does not pass: its swell.png is a PNG whose pixels are not the ones its header says|spark-shell theme: swell.spark-theme was not installed: its swell.png is a PNG whose pixels are not the ones its header says|spark-shell theme: clipped.spark-theme does not pass: its clipped.png is a PNG whose pixels are not the ones its header says|spark-shell theme: clipped.spark-theme was not installed: its clipped.png is a PNG whose pixels are not the ones its header says' ] \
     && [ "$rc9$k9" = '0sound.spark-theme passes: the theme sound, its files checked as an install checks them' ] \
-    && ok "theme check FILE: a theme file judged as an install judges it, a link, a script, a loop that is no MP4 and a pointer each refused with install's own reason; a name of spark-shell's own refused by both; a PNG whose header says 7000 by 4000 over a few rows, and one cut short, refused by both before anything draws them, a whole one taken; no theme saved and the config as it was; a theme of yours by its name does not fail the check" \
+    && ok "theme check FILE: a theme file judged as an install judges it, a link, a script, a loop not our own and a pointer each refused with install's own reason; a name of spark-shell's own refused by both; a PNG whose header says 7000 by 4000 over a few rows, and one cut short, refused by both before anything draws them, a whole one taken; no theme saved and the config as it was; a theme of yours by its name does not fail the check" \
     || bad "theme check" "$rc $k1 |$k2 | $rc3 $k3 | $k4 | $k5 | $rc6 $k6 | $rc7 $k7 | $k8 | $rc9 $k9"
 sh "$SH" theme "$_xt" >/dev/null 2>&1; cp "$H/cfg.file" "$cfg"; rm -rf "$th_dir/shore" "${_xf%/*}"/shore*.spark-theme
 # hostile and broken files (v0.167): a stranger's theme, a damaged picture, the wrong kind of file. Each is refused in one
@@ -12233,20 +12268,20 @@ EOF
     cp "$_hp/My Photo.jpg" "$_hd/My Photo.jpg"; sed 's/^PICTURE=.*/PICTURE=My Photo.jpg/' "$H/look.was" > "$_hd/look.env"; cp "$_hp/place.mp4" "$_hd/reef-landscape-2.mp4"; cp "$_hp/place.webp" "$_hd/reef-dialog-open.webp"; cp "$_hp/photo.JPG" "$_hd/reef-landscape-3.jpg"
     jq 'del(.variants.dark.panels)' "$H/fam.was" > "$_hd/family.json"
     heard panel 2 "$_hp/plain.jpg"; f0=$hrc$hout
-    heard export reef spark-theme; f1=$hrc$hout; _xf=${hout#saved }; f2=$(tar -tf "$_xf" 2>&1 | paste -sd ' ' -); f3=$(tar -xOf "$_xf" reef/look.env 2>&1 | grep PICTURE)
+    heard export reef spark-theme; f1=$hrc$hout; _xf=${hout#saved }; _xf=${_xf%% -- *}; f2=$(tar -tf "$_xf" 2>&1 | paste -sd ' ' -); f3=$(tar -xOf "$_xf" reef/look.env 2>&1 | grep 'PICTURE\|ANIMATION' | paste -sd ' ' -)
     f4=$(LC_ALL=C grep -ac 'GPS 51\.5\|Anna.s iPhone\|spoken words\|home sweet\|<home/>' "$_xf") || :; f5=$(LC_ALL=C grep -ac 'Anna.s iPhone' "$_hd/reef-landscape-2.mp4") || :
     sh "$SH" theme nord >/dev/null 2>&1; sh "$SH" theme delete reef >/dev/null 2>&1 </dev/null; heard install "$_xf"; f6=$(printf '%s\n' "$hout" | grep -c '^saved the theme reef from ' || :)
     [ "$f0" = "1spark-shell theme: panels lead with the theme's picture, and My Photo.jpg is no name for one -- letters, digits, - and _, then .jpg or .png" ] \
-        && case $f1 in 0saved\ *) true ;; *) false ;; esac && [ "$f2" = 'reef/family.json reef/look.env reef/palette.env reef/reef-dialog-close.webp reef/reef-dialog-open.webp reef/reef-landscape-1.jpg reef/reef-landscape-1.mp4 reef/reef-landscape-2.jpg reef/reef-landscape-2.mp4 reef/reef-landscape-3.jpg reef/reef-picture.jpg reef/reef-portrait.jpg reef/reef-portrait.mp4' ] \
+        && [ "$f1" = "0saved $_xf -- its moving pictures stay here: a shared theme holds still ones" ] && [ "$f2" = 'reef/family.json reef/look.env reef/palette.env reef/reef-landscape-1.jpg reef/reef-landscape-1.mp4 reef/reef-landscape-2.jpg reef/reef-landscape-3.jpg reef/reef-picture.jpg reef/reef-portrait.jpg' ] \
         && [ "$f3" = PICTURE=reef-picture.jpg ] && [ "$f4" = 0 ] && [ "$f5" = 1 ] && [ "$f6" = 1 ] && [ -f "$th_dir/reef/reef-picture.jpg" ] \
-        && ok "theme export and install: a picture named My Photo.jpg goes as reef-picture.jpg and comes back; no place, name, sound or comment of a picture, a loop or a reel is in the file" || bad "theme export bare" "$f0 | $f1 | $f2 | $f3 | $f4 $f5 $f6 $hout"
+        && ok "theme export and install: a picture named My Photo.jpg goes as reef-picture.jpg and comes back; no place, name, sound or comment is in the file; two loops and a reel of one's own stay, their stills go, the opening and closing go together or not at all, and the receipt says so; a loop of ours travels under another theme's name" || bad "theme export bare" "$f0 | $f1 | $f2 | $f3 | $f4 $f5 $f6 $hout"
     # install: what a stranger's theme may not be
-    g1=''; for _hf in 'nul:its look.env holds a byte that is not plain text' 'nulpal:its palette.env holds a byte that is not plain text' 'nulfam:its family.json holds a byte that is not plain text' 'twokeys:its palette.env is not the twenty colors, each #rrggbb once' 'slow:its slow-landscape-1.jpg is a JPEG of over 64 scans, which takes too long to show' 'net:its loop net-landscape-1.mp4: it is a broken MP4' 'ends:its reel ends-dialog-open.webp: it is a WebP whose frame is not the size its header says' 'over:atlas-awakening-changed is the name of a change not saved' 'keys:its family.json: it has a key format 1 has not: [2J' 'dirs:it holds over 32 files' 'chain:it is broken'; do
+    g1=''; for _hf in 'nul:its look.env holds a byte that is not plain text' 'nulpal:its palette.env holds a byte that is not plain text' 'nulfam:its family.json holds a byte that is not plain text' 'twokeys:its palette.env is not the twenty colors, each #rrggbb once' 'slow:its slow-landscape-1.jpg is a JPEG of over 64 scans, which takes too long to show' 'net:it holds net-landscape-1.mp4, a moving picture that is not spark-shell'"'"'s own: a shared theme holds still ones' 'ends:it holds ends-dialog-close.webp, a moving picture that is not spark-shell'"'"'s own: a shared theme holds still ones' 'over:atlas-awakening-changed is the name of a change not saved' 'keys:its family.json: it has a key format 1 has not: [2J' 'dirs:it holds over 32 files' 'chain:it is broken'; do
         heard install "$_hx/${_hf%%:*}.spark-theme"; [ "$hrc" = 1 ] && [ "$hout" = "spark-shell theme: ${_hf%%:*}.spark-theme was not installed: ${_hf#*:}" ] || g1="$g1 | ${_hf%%:*}: $hrc $hout"
     done
     heard install sea-changed; g2=$hrc$hout
     [ -z "$g1" ] && [ "$g2" = '1spark-shell theme: sea-changed ends in -changed, the name of a change not saved, so no theme is installed by it' ] && [ -z "$(left "$th_dir")" ] \
-        && ok "theme install: a NUL in its look, colors or family, two keys in one, a slow picture, a loop that opens the network, a reel that ends the dialog, the name of a change not saved, an escape in a key: each refused in one plain line, nothing left behind" || bad "theme install hostile" "$g1 | $g2 | $(ls -A "$th_dir")"
+        && ok "theme install: a NUL in its look, colors or family, two keys in one, a slow picture, a loop that opens the network and a reel that ends the dialog (neither our own), the name of a change not saved, an escape in a key: each refused in one plain line, nothing left behind" || bad "theme install hostile" "$g1 | $g2 | $(ls -A "$th_dir")"
     # its family speaks for itself alone: nord is nobody's variant but its own
     sh "$SH" theme nord >/dev/null 2>&1; i0=$(sh "$SH" theme variant 2>&1); heard install "$_hx/guest.spark-theme"; i1=$(printf '%s\n' "$hout" | grep -c '^saved' || :); sh "$SH" theme guest >/dev/null 2>&1; i2=$(sh "$SH" theme variant 2>&1)   # saved, then applied: two steps
     sh "$SH" theme nord >/dev/null 2>&1; i3=$(sh "$SH" theme variant 2>&1); rc=0; i4=$(sh "$SH" theme variant light 2>&1) || rc=$?
@@ -13750,7 +13785,7 @@ fi
 # index line's size and sha256, data alone; a newer unsigned tag, another key's and the key's for something else skipped
 # and named; a stale index, a key a shared theme never sets, a list's value of two words, a picture not as its name, its
 # header or its chunks say, more files than a theme holds, a link in the tree and another format refused; a damaged floor
-# refused, and an older release than was seen; a theme installed as a saved theme and worn, a wallpaper installed and shown
+# refused, and an older release than was seen; a theme and a wallpaper saved, the look as it was
 if command -v ssh-keygen >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
     fresh
     U=$(tmpd)
@@ -13779,26 +13814,33 @@ if command -v ssh-keygen >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; 
     GS theme nord >/dev/null 2>&1
     out=$(GS theme gallery 2>&1) || :
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "The gallery at gallery-v1 ($G), signed by a key in allowed-signers:" ] && printf '%s\n' "$out" | grep -qx '  harbor               xenon, banner, tide, fjord' \
-        && printf '%s\n' "$out" | grep -qx "  tidelines            png, $(($(wc -c < "$G/wallpapers/tidelines.png") / 1024)) KiB" && [ "$(printf '%s\n' "$out" | tail -1)" = 'spark-shell theme install NAME puts one in place and uses it.' ] \
+        && printf '%s\n' "$out" | grep -qx "  tidelines            png, $(($(wc -c < "$G/wallpapers/tidelines.png") / 1024)) KiB" && [ "$(printf '%s\n' "$out" | tail -1)" = 'spark-shell theme install NAME saves one, the look as it was.' ] \
         && [ "$(cat "$HOME/.local/state/spark-shell/gallery.floor")" = gallery-v1 ] \
         && ok "theme gallery: the release a key in allowed-signers signed, its themes with their face, family, animation and wallpaper, its wallpapers with their size; the floor at it (#247)" || bad "theme gallery" "$out"
     printf 'POINTER=spark-white 32\n' >> "$cfg"
-    out=$(GS theme install harbor 2>&1) || :
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "installed the theme harbor from the gallery's gallery-v1, signed and its sha256s checked -- spark-shell theme harbor brings it back" ] \
-        && grep -qx 'PALETTE=gallery' "$HOME/.config/spark-shell/themes/harbor/look.env" && grep -qx 'GALLERY=gallery-v1' "$HOME/.config/spark-shell/themes/harbor/look.env" \
+    cp "$cfg" "$U/cfg"; out=$(GS theme install harbor 2>&1) || :
+    [ "$out" = "saved the theme harbor from the gallery's gallery-v1 in your themes, signed and its sha256s checked -- spark-shell theme harbor uses it" ] && cmp -s "$U/cfg" "$cfg" \
+        && ok "theme install NAME: saved alone, the theme in use and every setting as they were" || bad "theme install saves" "$out $(diff "$U/cfg" "$cfg")"
+    GS theme harbor >/dev/null 2>&1 || :
+    grep -qx 'PALETTE=gallery' "$HOME/.config/spark-shell/themes/harbor/look.env" && grep -qx 'GALLERY=gallery-v1' "$HOME/.config/spark-shell/themes/harbor/look.env" \
         && cmp -s "$G/themes/harbor/palette.env" "$HOME/.config/spark-shell/themes/harbor/palette.env" && grep -qx 'THEME=harbor' "$cfg" && grep -qx 'GLYPH_FAMILY=banner' "$cfg" && grep -qx 'POINTER=spark-white 32' "$cfg" \
         && { [ "$(uname -s)" = Darwin ] || { grep -q '^FONT=Monaspace Xenon:' "$cfg" && grep -qx 'DIALOG_ANIMATION=tide' "$cfg"; }; } \
-        && ok "theme install NAME: a theme becomes a saved theme from the gallery's release, its face, family and animation worn, the pointer yours (#247)" || bad "theme install" "$out $(cat "$cfg")"
+        && ok "theme install NAME: a theme becomes a saved theme from the gallery's release; used, its face, family and animation are worn, the pointer yours (#247)" || bad "theme install" "$out $(cat "$cfg")"
     if [ "$(uname -s)" != Darwin ]; then
-        printf 'LOGIN=yes\n' >> "$cfg"; rcw=0   # with the login screen on: its step read an account no detection had set, status 2 (v0.170.2)
-        out=$(GS theme install tidelines 2>&1) || rcw=$?
-        sed -i.bak '/^LOGIN=yes$/d' "$cfg"; rm -f "$cfg.bak"
-        [ "$rcw" = 0 ] && ! printf '%s\n' "$out" | grep -q 'parameter not set' \
-            && [ "$(printf '%s\n' "$out" | sed -n 1p)" = "installed the wallpaper tidelines from the gallery's gallery-v1, signed and its sha256 checked ($HOME/.local/share/spark-shell/gallery/tidelines.png)" ] \
-            && grep -qx "WALLPAPER=$HOME/.local/share/spark-shell/gallery/tidelines.png" "$cfg" && cmp -s "$G/wallpapers/tidelines.png" "$HOME/.local/share/spark-shell/gallery/tidelines.png" \
+        cp "$cfg" "$U/cfg"; rcw=0; out=$(GS theme install tidelines 2>&1) || rcw=$?
+        [ "$rcw" = 0 ] && cmp -s "$U/cfg" "$cfg" \
+            && [ "$out" = "saved the wallpaper tidelines from the gallery's gallery-v1, signed and its sha256 checked -- spark-shell theme wallpaper $HOME/.local/share/spark-shell/gallery/tidelines.png uses it" ] \
+            && cmp -s "$G/wallpapers/tidelines.png" "$HOME/.local/share/spark-shell/gallery/tidelines.png" \
             && GS theme gallery 2>&1 | grep -qx '  harbor               xenon, banner, tide, fjord, installed' \
-            && ok "theme install NAME: a wallpaper is put in place and shown, the login screen on too; the gallery's list says what is installed (#247)" || bad "theme install wallpaper" "$rcw $out $(grep WALLPAPER "$cfg")"
+            && ok "theme install NAME: a wallpaper is saved alone, the one in use as it was; the gallery's list says what is installed (#247)" || bad "theme install wallpaper" "$rcw $out $(grep WALLPAPER "$cfg")"
     fi
+    # a newer one of the theme in use is worn again, the login screen on too: its step once read an account no detection had
+    # set, status 2 (v0.170.2)
+    sed -i.bak 's/^GLYPH_FAMILY=.*/GLYPH_FAMILY=star/' "$cfg" "$HOME/.config/spark-shell/themes/harbor/look.env"; printf 'LOGIN=yes\n' >> "$cfg"
+    rcw=0; out=$(GS theme install harbor 2>&1) || rcw=$?
+    [ "$rcw" = 0 ] && ! printf '%s\n' "$out" | grep -q 'parameter not set' && grep -qx 'THEME=harbor' "$cfg" && grep -qx 'GLYPH_FAMILY=banner' "$cfg" \
+        && ok "theme install NAME: a newer one of the theme in use is worn again" || bad "theme install newer" "$rcw $out $(cat "$cfg")"
+    sed -i.bak '/^LOGIN=yes$/d' "$cfg"; rm -f "$cfg.bak" "$HOME/.config/spark-shell/themes/harbor/look.env.bak"
     rc=0; out=$(GS theme install nothing 2>&1) || rc=$?
     [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's gallery-v1 has no theme or wallpaper named nothing -- spark-shell theme gallery lists them" ] && ok "theme install with a name the gallery has not: refused in one line" || bad "install nothing" "rc=$rc $out"
     rc=0; out=$(GS theme install ../harbor 2>&1) || rc=$?

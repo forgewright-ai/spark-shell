@@ -453,20 +453,21 @@ own opening and closing. A bundled theme changes as a look of its own
 until you save it.
 
 To share a theme, `spark-shell theme export NAME spark-theme` writes
-`NAME.spark-theme` to the downloads folder: its colors, look, pictures,
-animated wallpapers and dialog animation. The pointer and text size stay
-yours. Every file loses its metadata: the place, camera, date, color
-profile, comments and small preview of a picture or a dialog animation;
-the place, dates, names, sound and every other track of an animated
-wallpaper. A photo that only its metadata turns upright is refused, as is
-a file that cannot be cleaned. What the encoder wrote inside the video
-stays.
+`NAME.spark-theme` to the downloads folder: its colors, look and still
+pictures. The pointer and text size stay yours. Every picture loses its
+metadata: the place, camera, date, color profile, comments and small
+preview. A photo that only its metadata turns upright is refused, as is a
+file that cannot be cleaned.
+
+A shared theme holds still pictures. An animated wallpaper or a dialog
+animation of your own stays on your machine, its still goes, and the
+answer says so. The moving pictures spark-shell ships can travel: each is
+named with its sha256 in `gallery/core/ours.tsv`.
 
 `spark-shell theme install FILE` reads one as data, checks it as the
 gallery's themes are, and saves it in your themes; `spark-shell theme
 NAME` uses it. Only a person installs a theme file. A picture is a PNG,
-or a JPG of 64 scans at most. An animated wallpaper is an MP4 of one
-H.264 video, whole in its file. `spark-shell theme check FILE`
+or a JPG of 64 scans at most. `spark-shell theme check FILE`
 judges a theme file the same way and changes nothing.
 
 ## Contributing
