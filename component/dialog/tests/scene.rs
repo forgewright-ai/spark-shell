@@ -3551,7 +3551,10 @@ fn a_value_alone_on_its_row_is_whole() {
     );
     let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
     let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
-    assert!(said.iter().any(|w| w == "the AI's reach") && said.iter().any(|w| w == "acts with your approval"), "{said:?}");
+    assert!(
+        said.iter().any(|w| w == "the AI's reach") && said.iter().any(|w| w == "acts with your approval"),
+        "{said:?}"
+    );
 }
 
 /// An empty page says so one way: muted, in the rows' size, its first line where a row's name stands, whether the words
@@ -3567,6 +3570,9 @@ fn an_empty_page_is_said_one_way() {
         (w.1, w.2, w.3)
     };
     let one = at("no battery");
-    assert_eq!(at("no keyring here: spark-shell on desktop installs gnome-keyring, and a person makes one"), one);
+    assert_eq!(
+        at("no keyring here: spark-shell on desktop installs gnome-keyring, and a person makes one"),
+        one
+    );
     assert_eq!(one.2, Size::Main);
 }
