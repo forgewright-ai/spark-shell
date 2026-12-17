@@ -5,7 +5,7 @@
 fresh
 export SPARK_SHELL_NO_APPLY=1
 X=$U/shows; xd=$HOME/.local/share/spark-shell/exhibitions; xs=$HOME/.local/state/spark-shell; cfg=$HOME/.config/spark-shell/config
-mkdir -p "$X/works/first-light" "$X/works/low-tide" "$X/posters" "$HOME/.config/spark-shell" "$HOME/Downloads"; printf 'DESKTOP=sway\n' > "$cfg"
+mkdir -p "$X/works/first-light" "$X/works/low-tide" "$X/posters" "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$cfg"
 XS() { SPARK_SHELL_GALLERY_URL=$X sh "$U/c/spark-shell" theme "$@" </dev/null 2>&1; }
 for f in "$REPO"/gallery/core/the-late-edition/*; do n=${f##*/}; cp "$f" "$X/works/first-light/$(printf '%s' "$n" | sed 's/^the-late-edition/first-light/')"; done
 for f in look.env family.json; do sed 's/the-late-edition/first-light/g; s/The Late Edition/First Light/' "$X/works/first-light/$f" > "$U/f" && cp "$U/f" "$X/works/first-light/$f"; done
@@ -52,7 +52,7 @@ out=$(XS keep dawn) || :
 [ "$out" = 'Dawn is here already: nothing was fetched' ] && ok "theme keep: one kept already fetches nothing" || bad "keep twice" "$out"
 # a kept moving picture is ours only by the release's signature
 XS duplicate first-light mine >/dev/null || :
-xours() { rm -f "$HOME"/Downloads/*.spark-theme; out=$(XS export mine spark-theme) || :; case $out in *'its moving pictures stay here'*) return 1 ;; *'saved '*) return 0 ;; *) return 2 ;; esac; }
+xours() { out=$(XS export mine spark-theme) || :; case $out in *'its moving pictures stay here'*) return 1 ;; *'saved '*) return 0 ;; *) return 2 ;; esac; }
 rc=0; xours || rc=$?; [ "$rc" = 0 ] && ok "a kept work's moving pictures are ours, by the signed release beside it" || bad "kept is ours" "rc=$rc $out"
 cp -R "$xd/releases" "$U/releases"; printf 'dawn\tfirst-light\tworks/first-light/x.mp4\t%s\t1\n' "$(gsum "$cfg")" > "$xd/exhibitions.tsv"
 git -C "$xd/releases/exhibition-v1.git" update-ref -d refs/tags/exhibition-v1 && git -C "$xd/releases/exhibition-v1.git" -c gpg.format=ssh -c user.signingkey="$U/other" tag -s -m 'spark-shell-gallery exhibition-v1' exhibition-v1 "$(git -C "$X" rev-parse 'exhibition-v1^{commit}')"
@@ -74,8 +74,8 @@ fi
 out=$(XS let go first-light) || :
 [ "$out" = 'let go: first-light' ] && xnone && [ -z "$(ls -A "$xd/releases")" ] && ok "theme let go: the last work leaves, and its release with it" || bad "let go" "$out $(ls -R "$xd" | head)"
 rc=0; xours || rc=$?; [ "$rc" = 1 ] && ok "let go, its moving pictures are no longer ours here" || bad "let go is not ours" "rc=$rc $out"
-XS duplicate nord shared >/dev/null || :; rm -f "$HOME"/Downloads/*.spark-theme; XS export shared spark-theme >/dev/null || :; XS delete shared >/dev/null || :
-before=$(find "$xd" | sort); out=$(XS install "$HOME/Downloads/shared.spark-theme") || :
+XS duplicate nord shared >/dev/null || :; out=$(XS export shared spark-theme) || :; shared=${out#saved }; XS delete shared >/dev/null || :
+before=$(find "$xd" | sort); out=$(XS install "$shared") || :
 [ -d "$HOME/.config/spark-shell/themes/shared" ] && [ "$(find "$xd" | sort)" = "$before" ] && ok "theme install writes nothing among the exhibitions" || bad "install beside exhibitions" "$out $(find "$xd")"
 # what must be refused, each in a release of its own
 xtag 2 "$U/other"; xno "a release signed by another key" "exhibition-v2 is not signed by a key in allowed-signers"; git -C "$X" tag -d exhibition-v2 >/dev/null
