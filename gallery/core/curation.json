@@ -2,6 +2,38 @@
   "title": "The Permanent Collection",
   "sections": [
     {
+      "id": "chromatic-nocturnes",
+      "title": "Chromatic Nocturnes",
+      "description": "Dark color fields, restrained light, and expressive accent palettes.",
+      "works": [
+        "catppuccin-mocha",
+        "everforest-dark",
+        "gruvbox-dark",
+        "rose-pine",
+        "selenized-dark",
+        "tokyonight-night",
+        "dracula",
+        "nord"
+      ],
+      "lead": "gruvbox-dark"
+    },
+    {
+      "id": "light-color-studies",
+      "title": "Light & Color Studies",
+      "description": "Luminosity, airy grounds, tonal harmony, and daylight chromatics.",
+      "works": [
+        "catppuccin-latte",
+        "everforest-light",
+        "gruvbox-light",
+        "rose-pine-dawn",
+        "selenized-light",
+        "tokyonight-day",
+        "one-light",
+        "solarized-light"
+      ],
+      "lead": "everforest-light"
+    },
+    {
       "id": "electronic-modernism",
       "title": "Electronic Modernism",
       "description": "City light, circuits, signals, and the visual language of machines.",
@@ -9,7 +41,8 @@
         "amber-drizzle",
         "chalk-circuit",
         "signal-crossing",
-        "last-credit"
+        "last-credit",
+        "phosphor-trace"
       ],
       "lead": "amber-drizzle"
     },
@@ -37,51 +70,10 @@
         "lantern-watch",
         "meadowlark",
         "nightswim",
-        "ring-shadow"
+        "ring-shadow",
+        "ink-atlas"
       ],
       "lead": "ice-horizon"
-    },
-    {
-      "id": "earth-pigment",
-      "title": "Earth & Pigment",
-      "description": "Cartography, organic color, mineral tones, and the warmth of traditional materials.",
-      "works": [
-        "ink-atlas",
-        "everforest-dark",
-        "gruvbox-light",
-        "rose-pine-dawn",
-        "solarized-light"
-      ],
-      "lead": "ink-atlas"
-    },
-    {
-      "id": "chromatic-nocturnes",
-      "title": "Chromatic Nocturnes",
-      "description": "Dark color fields, restrained light, and expressive accent palettes.",
-      "works": [
-        "catppuccin-mocha",
-        "dracula",
-        "gruvbox-dark",
-        "nord",
-        "rose-pine",
-        "selenized-dark",
-        "tokyonight-night",
-        "phosphor-trace"
-      ],
-      "lead": "gruvbox-dark"
-    },
-    {
-      "id": "light-color-studies",
-      "title": "Light & Color Studies",
-      "description": "Luminosity, airy grounds, tonal harmony, and daylight chromatics.",
-      "works": [
-        "catppuccin-latte",
-        "everforest-light",
-        "one-light",
-        "selenized-light",
-        "tokyonight-day"
-      ],
-      "lead": "everforest-light"
     }
   ],
   "exhibitions": [

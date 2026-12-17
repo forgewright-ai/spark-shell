@@ -311,7 +311,7 @@ class Providers(unittest.TestCase):
         gallery = rendered[0]
         rooms = rendered[1:1+len(sections)]
         cards = rendered[1+len(sections):]
-        self.assertEqual((gallery["title"], gallery["state"]), ("the gallery", "34 works in 6 sections, 1 exhibition"))
+        self.assertEqual((gallery["title"], gallery["state"]), ("the gallery", "34 works in 5 sections, 1 exhibition"))
         kept = [r for r in gallery["rows"] if r.get("group") != "exhibitions"]
         self.assertEqual([r["text"] for r in kept], [section["title"] for section in sections])
         self.assertTrue(all(r.get("group") == "The Permanent Collection"
@@ -334,6 +334,8 @@ class Providers(unittest.TestCase):
             self.assertTrue(all(r.get("line") for r in room["rows"]), "each work says its medium and variant")
             lead = section.get("lead") or next(w for w in section["works"] if on_view(w))
             self.assertEqual(entry["page"], "spark-shell://theme/preview/" + ids[lead])
+        self.assertEqual([[r["line"].split(" \u00b7 ")[1] for r in room["rows"]] for room in rooms[:2]], [["dark"] * 8, ["light"] * 8],
+                         "the first two sections are a pair: eight dark works, eight light")
         for parts, card in zip(names, cards):
             self.assertEqual(card["title"], title(parts[0], parts[-1]))
             self.assertEqual(card["rows"][0]["tool"],
@@ -366,7 +368,7 @@ class Providers(unittest.TestCase):
         self.assertIn("your themes", groups)
         self.assertEqual(section["title"], "fonts and icons")
         self.assertEqual(next(r["step"]["set"]["name"] for r in section["rows"] if r["id"] == "theme:row:icon-set"), "theme_family")
-        self.assertEqual(len(gallery["rows"]), 7, "six sections and Cinematic Worlds")
+        self.assertEqual(len(gallery["rows"]), 6, "five sections and Cinematic Worlds")
         self.assertTrue(all(r["page"].startswith(base + "preview/") for r in gallery["rows"]))
         self.assertEqual(detail["rows"][0]["page"], base+"preview/nightswim")
         self.assertEqual(nord["facts"], ["fjord", "Nord"])
@@ -635,7 +637,7 @@ wait $!
                                 rpc(2, "resources/read", uri=base + "/collection/exhibition/study"),
                                 rpc(3, "resources/read", uri=base + "/collection/permanent/" + section["id"]), program=program)
         home, show, room = text(replies[1]), text(replies[2]), text(replies[3])
-        self.assertEqual(home["state"], "34 works in 6 sections, 1 exhibition")
+        self.assertEqual(home["state"], "34 works in 5 sections, 1 exhibition")
         entry = next(r for r in home["rows"] if r["id"] == "theme:room:exhibition:study")
         self.assertEqual((entry["group"], entry["columns"], entry["line"], entry["children"]),
                          ("exhibitions", ["2 works"], "A test exhibition.", base + "/collection/exhibition/study"))
@@ -691,7 +693,7 @@ wait $!
         replies = self.provider("theme", *reads)
         gallery, room, dracula, ring = [
             json.loads(replies[i]["result"]["contents"][0]["text"]) for i in range(1, 5)]
-        self.assertEqual(len(gallery["rows"]), 7, "six sections and Cinematic Worlds")
+        self.assertEqual(len(gallery["rows"]), 6, "five sections and Cinematic Worlds")
         self.assertEqual(room["title"], "Chromatic Nocturnes")
         selected = next(r for r in room["rows"] if r["sign"] == "check")
         self.assertEqual((selected["text"], selected["children"]), ("dracula", base + "/first-dracula"))
