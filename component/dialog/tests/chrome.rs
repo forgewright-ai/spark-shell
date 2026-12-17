@@ -897,7 +897,11 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
         *at.expect("the asking row")
     };
     let (y, n) = row(&app, &drawn);
-    assert!(text(&buf, y).contains("a model answers") && text(&buf, y).contains("off"), "{:?}", text(&buf, y));
+    assert!(
+        text(&buf, y).contains("a model answers") && text(&buf, y).contains("off"),
+        "{:?}",
+        text(&buf, y)
+    );
     app.light(n);
     app.enter();
     assert!(app.model_on, "the choice applies at once");

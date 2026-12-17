@@ -3602,7 +3602,13 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
         a.size = size(&a, &m, 600.0, 760.0);
         let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
         assert_eq!(sides(&s, name), usual, "{name}");
-        let state = |a: &App| if view == View::Models { a.model_on } else { a.talk == spark_dialog::app::Talk::Click };
+        let state = |a: &App| {
+            if view == View::Models {
+                a.model_on
+            } else {
+                a.talk == spark_dialog::app::Talk::Click
+            }
+        };
         for (side, on) in [(1, false), (0, true), (0, true), (1, false)] {
             a.option_at(0, side);
             assert_eq!((state(&a), &a.view), (on, &view), "{name}: the side clicked, and the page stays");
@@ -3623,10 +3629,8 @@ fn a_switch_that_asks_puts_its_question() {
             "firewall",
             json!([{"id": "t", "sign": "blank", "text": "firewall", "switch": {"on": true, "turn_on": call("firewall_enable"), "turn_off": call("firewall_disable")}}]),
         );
-        a.providers[0].tools = spark_dialog::model::tools(
-            &json!({"tools": [{"name": "firewall_disable", "annotations": {"destructiveHint": true},
-                "inputSchema": {"type": "object", "properties": {"target": {"type": "string"}}}}]}),
-        );
+        a.providers[0].tools = spark_dialog::model::tools(&json!({"tools": [{"name": "firewall_disable", "annotations": {"destructiveHint": true},
+                "inputSchema": {"type": "object", "properties": {"target": {"type": "string"}}}}]}));
         a
     };
     let mut a = fresh();
