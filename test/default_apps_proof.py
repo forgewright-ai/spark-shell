@@ -11,6 +11,7 @@ profiles between its cases. Each case starts the app headless from nothing and r
   A-claim  as A, without installs.ini and without the hash: the default profile, and a compatibility.ini that
            names no folder, which the app's own code then takes as its own
   A-root   as A, in the root case B saw: only where the spec's root is not that one
+  A-old    native Firefox alone: as A-claim, in ~/.mozilla/firefox whatever the version
 
 Two starts each. The first is plain; a profile that was opened holds .parentlock. The second is driven over
 Marionette, and the app itself says its profile, the seeded pref and whether userChrome.css reached its window.
@@ -362,6 +363,8 @@ def main():
     if root and root != build.spec_root():
         roots.append(("A-root", root))
     cases = [(name, where, True) for name, where in roots if kind != "snap"]   # a snap reads no install hash
+    if (kind, app) == ("native", "firefox"):
+        roots.append(("A-old", build.home / ".mozilla/firefox"))
     cases += [(name + "-claim", where, False) for name, where in roots]
     for case, where, hashed in cases:
         rows.append(way_a(build, case, where, hashed))

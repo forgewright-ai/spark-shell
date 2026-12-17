@@ -40,7 +40,7 @@ jobs:
       PREP: ${{ matrix.prep }}
       INSTALL: ${{ matrix.install }}
     steps:
-      - run: sh -c "$PREP"
+      - run: sh -c "$PREP" || [ $? = 106 ]   # zypper: a repository (the codecs') did not answer, and the rest is in
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           persist-credentials: false
