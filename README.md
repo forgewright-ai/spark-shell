@@ -266,9 +266,10 @@ desktop proof's namespace fence and does not change the running desktop.
 system's packages (on Ubuntu, its snaps). Where an app has no profile
 yet, spark-shell makes one in your theme's colors and font with
 telemetry, studies, sponsored content and the new tab's ready-made
-shortcuts off; each of these is a setting you can change in the app. The security checks stay on. No policy is
-written, so spark-shell never makes an app say it is managed; Ubuntu's
-Thunderbird snap says so by a policy of its own.
+shortcuts off; each of these is a setting you can change in the app.
+The security checks stay on. No policy is written, so spark-shell never
+makes an app say it is managed; Ubuntu's Thunderbird snap says so by a
+policy of its own.
 
 A profile you had before is never written until you turn on **Firefox
 follows the theme** or **Thunderbird follows the theme** in **settings >

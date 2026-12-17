@@ -3,7 +3,7 @@
 # where the person keeps them, in the theme's colors. This module names them and no other does; lib/default_apps.py is
 # what touches a profile, and says there which ones. Nothing is written system-wide: no policy, no autoconfig
 # sets: DEFAULT_APPS DEFAULT_APPS_PY LINK_SCHEMES
-# reads: CONFIG MIMEAPPS MODE PM REPO ROOT STATE_DIR
+# reads: CONFIG MIMEAPPS MODE PM REPO ROOT STATE_DIR TAB TMP
 DEFAULT_APPS='firefox thunderbird'
 DEFAULT_APPS_PY=$REPO/lib/default_apps.py
 LINK_SCHEMES='firefox:http firefox:https thunderbird:mailto'   # what is handed to each, and nothing else (rule 5)
@@ -17,12 +17,15 @@ default_app_py() {   # default_app_py VERB APP [on|off] -> _dad what it did and 
     mkdir_private "$STATE_DIR"
     _das=0
     _daj=$(python3 -I "$DEFAULT_APPS_PY" "$@" --home="$HOME" --config="${XDG_CONFIG_HOME:-$HOME/.config}" --state="$STATE_DIR" \
-        --data="$REPO/template/default-apps" --root="${ROOT:-/}" --bg="${THEME_BG:-#${HEX_BG:-}}" --fg="${THEME_FG:-#${HEX_FG:-}}" --accent="${THEME_ACCENT:-#${HEX_ACCENT:-}}" \
+        --data="$REPO/template/default-apps" --root="${ROOT:-/}" --bg="#${HEX_BG:-}" --fg="#${HEX_FG:-}" --accent="#${HEX_ACCENT:-}" \
         --mono="$(default_apps_mono)" 2>/dev/null) || _das=1
     _dad=$(printf '%s' "$_daj" | jq -r '.did // "failed"' 2>/dev/null) || _dad=''
     _daw=$(printf '%s' "$_daj" | jq -r '.why // ""' 2>/dev/null | scrub_text) || _daw=''
     [ -n "$_dad" ] || { _dad=failed; _das=1; }
     return "$_das"
+}
+default_apps_read() {   # -> $TMP/default-apps: APP, can, follows and why not as a code, a line for each, both read at once
+    python3 -I "$DEFAULT_APPS_PY" list --home="$HOME" --config="${XDG_CONFIG_HOME:-$HOME/.config}" --state="$STATE_DIR" --root="${ROOT:-/}" > "$TMP/default-apps" 2>/dev/null || :
 }
 default_app_why() {   # default_app_why CODE -> lib/default_apps.py's reason as a sentence; a system's own error as it is
     case $1 in
@@ -59,9 +62,13 @@ default_apps_install() {   # on, after the desktop's packages: each one kept, by
     done
 }
 default_apps_apply() {   # on's desktop: a profile for each one kept, where the app has none, then the look
+    [ "$MODE" != dry ] || default_apps_read
     for _daa in $DEFAULT_APPS; do
         default_app_wanted "$_daa" || continue
-        [ "$MODE" != dry ] || { row would look "$(tl '%s in the colors of your theme, where it has no profile yet' "$(default_app_name "$_daa")")"; continue; }
+        if [ "$MODE" = dry ]; then
+            ! grep -qx "$_daa$TAB.*${TAB}no-profile" "$TMP/default-apps" || row would look "$(tl '%s in the colors of your theme, where it has no profile yet' "$(default_app_name "$_daa")")"
+            continue
+        fi
         default_app_py make "$_daa" || :
         case $_dad in
             made) row render look "$(tl '%s opens in the colors of your theme' "$(default_app_name "$_daa")")" ;;
@@ -104,14 +111,14 @@ default_app_step() {   # default_app_step APP on|off -> the receipt; 1 when refu
 }
 default_apps_rows() {   # the theme page's rows: one for each that is installed; a row that cannot be turned on says why in place of its switch
     desktop_wanted || return 0
-    for _daa in $DEFAULT_APPS; do
-        default_app_py status "$_daa" || continue
-        [ "$_daw" != not-installed ] || continue
-        printf -- '-\t%s\tshow\tapps||||app-%s\n' "$(tl '%s follows the theme' "$(default_app_name "$_daa")")" "$_daa"
-    done
+    [ -s "$TMP/default-apps" ] || default_apps_read
+    while IFS=$TAB read -r _daa _dac _daf _daw; do
+        [ "$_daw" = not-installed ] || printf -- '-\t%s\tshow\tapps||||app-%s\n' "$(tl '%s follows the theme' "$(default_app_name "$_daa")")" "$_daa"
+    done < "$TMP/default-apps"
 }
-default_apps_json() {   # -> {firefox: {can, follows, why}, thunderbird: ...}, for those rows' steps
-    for _daa in $DEFAULT_APPS; do ! default_app_py status "$_daa" || printf '%s' "$_daj" | jq -c --arg a "$_daa" --arg w "$(default_app_why "$_daw")" '{($a): {can, follows, why: $w}}'; done | jq -sc 'add // {}'
+default_apps_now() {   # -> APP, can, follows and why not in words, a line for each with tabs between, read now: those rows' steps
+    default_apps_read
+    while IFS=$TAB read -r _daa _dac _daf _daw; do printf '%s\t%s\t%s\t%s\n' "$_daa" "$_dac" "$_daf" "$(default_app_why "$_daw")"; done < "$TMP/default-apps"
 }
 default_apps_links() {   # -> the lines of mimeapps.list that give ours the links, each only where no other app here takes that kind
     for _dls in $LINK_SCHEMES; do

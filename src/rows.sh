@@ -590,12 +590,12 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
         _pr_trn=$(transparency_of "$ALPHA"); if [ "$_pr_trn" -eq 0 ]; then _pr_tr=off; else _pr_tr="$_pr_trn%"; fi
     fi
     [ "$1" != theme ] || [ -s "$TMP/theme.type" ] || appearance_type > "$TMP/theme.type"   # what each typeface and family looks like: once for the provider's life
-    _pr_type='{}'; [ ! -s "$TMP/theme.type" ] || _pr_type=$(cat "$TMP/theme.type")
+    _pr_type='{}'; [ ! -s "$TMP/theme.type" ] || IFS= read -r _pr_type < "$TMP/theme.type"
     _pr_input='{}'; _pr_speeds='{}'; case $1 in keyboard|mouse|touchpad) _pr_input=$(input_json); _pr_speeds=$(jq -cn --arg s "$POINTER_SPEEDS" '[$s | split(" ")[] | split(":") | {key: .[0], value: .[1]}] | from_entries') ;; esac   # the input settings now, for their rows' steps
     _pr_mods='{}'; [ "$1" != bar ] || [ -n "$(sparkbar_no_pins pin)" ] || _pr_mods=$(arrange_rows | jq -Rn '[inputs | split("\t") | {key: ("bar:row:module-" + .[0]), value: {name: .[0], value: .[3], level: (.[4] == "1"), movable: (.[5] == "1"), page: (.[6] // "")}}] | from_entries') || _pr_mods='{}'   # the bar's modules, by their rows
     _pr_pad='{}'; [ "$1" != bar ] || _pr_pad=$(jq -cn --arg place "${WINPAD_PLACE:-bar}" --arg width "${WINPAD_WIDTH:-0}" --arg side "${WINPAD_SIDE_WIDTH:-36}" --arg height "${WINPAD_HEIGHT:-0}" --arg view "${PAD_SHOW:-icons}" --arg band "${WINPAD_BAND:-off}" '{place: $place, width: $width, side: $side, height: $height, view: $view, band: $band}')   # the pad's keys, for its rows' steps
     _pr_home='{}'; [ "$1" != home ] || _pr_home=$(jq -cn --arg semantic "$DIALOG_SEMANTIC" --arg attach "$DIALOG_ATTACH" --arg types "$DIALOG_ATTACH_TYPES" --arg model "$DIALOG_MODEL" --arg clipboard "$CLIPBOARD_HISTORY" --arg spark "$(spark_bin)" '{semantic: $semantic, attach: $attach, types: $types, model: $model, clipboard: $clipboard, spark: $spark}')
-    _pr_apps='{}'; [ "$1" != theme ] || [ "$OS" = Darwin ] || _pr_apps=$(default_apps_json)   # Firefox and Thunderbird: on or off, or why neither
+    _pr_apps=''; [ "$1" != theme ] || [ "$OS" = Darwin ] || _pr_apps=$(default_apps_now)   # Firefox and Thunderbird: on or off, or why neither
     _pr_clock=false; [ "$1" != theme ] || [ "$DISPLAY_SAVER" != art ] || [ "$(art_of "${THEME:-none}" | jq -r .clock 2>/dev/null)" = false ] || _pr_clock=true   # the clock over the art, as idle_clock reads it
     _pr_hsz=''; [ "$1" != home ] || _pr_hsz=$(HOME_TEXT=auto home_size_now)   # auto's own size, on home's page alone
     _pr_bar=''; [ "$1" != bar ] || { _pr_bar=$(BAR_TEXT=auto; bar_line_font "$(font_spec)"); _pr_bar=${_pr_bar##* }; _pr_bar=${_pr_bar%px}; _pr_bar=${_pr_bar%%.*}; }   # auto's own size, whatever size is in use
@@ -628,7 +628,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}]} else {} end
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}' \
-        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson clock "$_pr_clock" --argjson apps "$_pr_apps" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson clock "$_pr_clock" --arg apps "$_pr_apps" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
@@ -685,9 +685,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($face)), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"}
                    elif $s == "theme" and .id == "theme:row:font" then .columns = ["yours"]   # a face of your own: no step
                    elif $s == "theme" and (.id | startswith("theme:row:app-")) then
-                     (.id | ltrimstr("theme:row:app-")) as $k | ($apps[$k] // {}) as $a
-                     | if $a.can then .switch = {on: $a.follows, turn_on: {name: ("theme_" + $k), arguments: {to: "on"}}, turn_off: {name: ("theme_" + $k), arguments: {to: "off"}}}
-                       else .columns = [$a.why // ""] | .muted = true end
+                     (.id | ltrimstr("theme:row:app-")) as $k | (first($apps | split("\n")[] | split("\t") | select(.[0] == $k)) // []) as $a
+                     | if $a[1] == "true" then .switch = {on: ($a[2] == "true"), turn_on: {name: ("theme_" + $k), arguments: {to: "on"}}, turn_off: {name: ("theme_" + $k), arguments: {to: "off"}}}
+                       else .columns = [$a[3] // ""] | .muted = true end
                    elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}}
                    elif $s == "bar" and .id == "bar:row:size" then   # auto first, with its own size, then every size: one list whatever is in use
                      (($barsize | tonumber? // 11) | if . < 6 then 6 elif . > 40 then 40 else . end) as $a

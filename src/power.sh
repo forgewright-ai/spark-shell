@@ -390,6 +390,7 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         family) family_step "$_arg" ;;
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
+        firefox|thunderbird) default_app_step "$_a" "$_arg" ;;
         theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")"; login_kept_of "$_r" ;;   # an older spelling
         *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")"; login_kept_of "$_r" ;;   # a palette's name, said by its title
     esac
