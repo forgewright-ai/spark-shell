@@ -334,7 +334,7 @@ class Providers(unittest.TestCase):
             self.assertTrue(all(r.get("line") for r in room["rows"]), "each work says its medium and variant")
             lead = section.get("lead") or next(w for w in section["works"] if on_view(w))
             self.assertEqual(entry["page"], "spark-shell://theme/preview/" + ids[lead])
-        self.assertEqual([[r["line"].split()[-1] for r in room["rows"]] for room in rooms[:2]], [["dark"] * 8, ["light"] * 8],
+        self.assertEqual([[r["line"].split(" \u00b7 ")[1] for r in room["rows"]] for room in rooms[:2]], [["dark"] * 8, ["light"] * 8],
                          "the first two sections are a pair: eight dark works, eight light")
         for parts, card in zip(names, cards):
             self.assertEqual(card["title"], title(parts[0], parts[-1]))
