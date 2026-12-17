@@ -14,6 +14,8 @@
   size. Keep an exhibition or one work while you do something else: its row
   says how far it is and stops it. What you keep is in your collection, and
   with no network On now shows the last ones seen.
+- The line of keys names what Enter does on a row that keeps, lets go or
+  stops something. It said "use".
 - `spark-shell theme gallery` takes no release of the Gallery older than
   the newest one today, on a new computer too.
 

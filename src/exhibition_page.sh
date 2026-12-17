@@ -33,11 +33,11 @@ exhibition_online_rows() {   # -> On now: the question, or the exhibitions that 
         [inputs | split("\t")] as $in | $jobs[0] as $jobs
         | ($why == "" and ($jobs | length) == 0) as $open   # what stands here can be kept: the newest seen, and no keep under way
         | def work($show): {id: ("theme:online:" + .[2]), group: $show, text: .[3], chip: (.[4] | split(" ")), page: ("spark-shell://theme/preview/exhibition/" + .[2])}
-              + (if .[6] != "" then {columns: [.[6]], sign: "opens", children: ("spark-shell://theme/rows/gallery/" + .[2])} + (if .[7] == "kept" then {more: [goes(.[2])]} else {} end)
-                 elif $open then {columns: [.[5]], tool: keeps(.[2])}
-                 else {columns: [.[5]]} end);
+              + (if .[6] != "" then {columns: [.[6]], end: true, sign: "opens", children: ("spark-shell://theme/rows/gallery/" + .[2])} + (if .[7] == "kept" then {more: [goes(.[2])]} else {} end)
+                 elif $open then {columns: [.[5]], end: true, tool: keeps(.[2])}
+                 else {columns: [.[5]], end: true} end);
           def show: {id: ("theme:online:show:" + .[1]), group: .[2], line: .[3]}
-              + (if .[4] != "" then {text: "keep the exhibition", columns: [.[4]]} + (if $open then {tool: keeps(.[1])} else {muted: true} end)
+              + (if .[4] != "" then {text: "keep the exhibition", columns: [.[4]], end: true} + (if $open then {tool: keeps(.[1])} else {muted: true} end)
                  elif .[5] == "kept" then {text: "let the exhibition go", tool: goes(.[1])}
                  else {text: "comes with spark-shell", muted: true} end);
         {title: "on now", state: (if $why != "" and ($in | length) > 0 then "the last ones seen" else "" end), short: [],
@@ -46,9 +46,9 @@ exhibition_online_rows() {   # -> On now: the question, or the exhibitions that 
 }
 exhibition_show_lines() {   # exhibition_show_lines ID -> "show ID TITLE NOTE SIZE|'' kept|''", then "work ID NAME TITLE COLORS SIZE STATE|'' kept|''" for each of its works, a tab apart; SIZE what a keep would fetch
     _xk=$(exhibition_works "$1" | tr '\n' ' ')
+    _xm=''; _xz=''; _xa=''   # what is here is read by its name: a keep reads its files, 106 MB of them, and a page is read each second
+    for _xo in $_xk; do [ -n "$(exhibition_state "$_xo")" ] || _xm="$_xm $_xo"; done
     # shellcheck disable=SC2086   # names alone, checked
-    _xm=$(exhibition_missing $_xk | tr '\n' ' '); _xz=''; _xa=''
-    # shellcheck disable=SC2086
     [ -z "$_xm" ] || _xz=$(files_size "$(exhibition_bytes $_xm)")
     for _xo in $_xk; do ! [ -d "$EXHIBITION_DIR/works/$_xo" ] || _xa=kept; done
     printf 'show\t%s\t%s\t%s\t%s\t%s\n' "$1" "$(exhibition_title "$1")" "$(jq -r --arg n "$1" '.exhibitions[] | select(.id == $n) | .note' "$TMP/exhibition.json")" "$_xz" "$_xa"
@@ -85,7 +85,7 @@ exhibition_poster() {   # exhibition_poster WORK [full] -> the small picture of 
 exhibition_jobs() {   # -> the keeps that wait or run, as rows, a JSON array: what is kept, how far, and stop
     jobs_list || { echo '[]'; return 0; }
     jq -r '.[] | select(.kind == "keep" and (.state == "waiting" or .state == "running")) | [.id, .state, (.done | tostring), (.total | tostring), .name] | join("\t")' "$TMP/jobs.list" | while IFS="$TAB" read -r _xi _xs _xd _xz _xn; do
-        jq -cn --arg i "$_xi" --arg n "$_xn" --arg far "$(job_far "$_xs" "$_xd" "$_xz")" '{id: ("theme:job:" + $i), text: $n, kind: "job", group: "keeping", columns: [$far],
+        jq -cn --arg i "$_xi" --arg n "$_xn" --arg far "$(job_far "$_xs" "$_xd" "$_xz")" '{id: ("theme:job:" + $i), text: $n, kind: "job", group: "keeping", columns: [$far], end: true,
             tool: {name: "theme_job_stop", arguments: {id: $i}, said: "stop"}, watch: {name: "theme_job", arguments: {id: $i}}}'
     done | jq -cs .
 }
