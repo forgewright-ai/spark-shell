@@ -1,5 +1,5 @@
 /* Three colors come in: the ground, the text and the accent. Every other one is mixed from them.
-   No font, no size, no light or dark. */
+   No size, no light or dark; the font's one rule is added at the end where the system lists it. */
 
 /* the palette and the steps mixed from it: one ramp from ground to text, and the accent */
 :root {

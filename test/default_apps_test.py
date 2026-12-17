@@ -37,12 +37,12 @@ class Case(unittest.TestCase):
     def native(self):
         self.install("usr/lib/firefox/application.ini", "usr/lib/thunderbird/application.ini")
 
-    def run_verb(self, verb, app="firefox", *more, colors=DARK, config=None):
+    def run_verb(self, verb, app="firefox", *more, colors=DARK, config=None, mono="Monaspace Neon"):
         done = subprocess.run(
             [sys.executable, "-I", str(REPO / "lib/default_apps.py"), verb, app, *more, f"--home={self.home}",
              f"--config={config or self.config}", f"--state={self.state}", f"--data={REPO / 'template/default-apps'}",
              f"--root={self.root}", f"--bg={colors[0]}", f"--fg={colors[1]}", f"--accent={colors[2]}",
-             "--mono=Monaspace Neon"], capture_output=True, text=True)
+             f"--mono={mono}"], capture_output=True, text=True)
         self.assertEqual(done.stderr, "")
         return json.loads(done.stdout)
 
@@ -81,6 +81,24 @@ class Made(Case):
         self.assertTrue(look.startswith(apps.MARK))
         self.assertIn("--sp-bg: #101418; --sp-fg: #E0E4E8; --sp-acc: #88C0D0;", look)
         self.assertNotRegex(look, "@[A-Z]+@")
+
+    def test_the_font_is_in_the_apps_own_parts_alone(self):
+        self.native()
+        for app, root in (("firefox", ".mozilla/firefox"), ("thunderbird", ".thunderbird")):
+            self.run_verb("make", app)
+            chrome = self.home / root / apps.PROFILE / "chrome"
+            self.assertIn('font-family: "Monaspace Neon", system-ui', (chrome / "userChrome.css").read_text())
+            self.assertNotIn("Monaspace", (chrome / "userContent.css").read_text())
+            self.assertEqual(self.run_verb("wear", app, mono="Fira Code")["did"], "worn")
+            self.assertIn('font-family: "Fira Code", system-ui', (chrome / "userChrome.css").read_text())
+
+    def test_a_font_that_is_not_a_plain_name_or_not_there_writes_none(self):
+        self.native()
+        self.run_verb("make")
+        look = self.home / ".mozilla/firefox" / apps.PROFILE / "chrome/userChrome.css"
+        for mono in ("", 'a"; } * { color: red', "a\nb", "a\\b"):
+            self.run_verb("wear", mono=mono)
+            self.assertNotIn("font-family", look.read_text(), mono)
 
     def test_folders_0700_files_0600_whatever_the_umask(self):
         self.native()
