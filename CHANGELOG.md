@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.225.1
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.225
 
 - The Gallery's exhibitions, online, from the terminal. `spark-shell theme
