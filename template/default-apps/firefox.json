@@ -76,7 +76,7 @@
     "browser.topsites.useRemoteSetting, *.default.sites": "the new tab's ready-made shortcuts, which ask YouTube, Reddit and Wikipedia for their icons before you visit them; your own sites fill it"
   },
   "kept": {
-    "video parts (media.gmp-manager.*)": "Widevine, without which Netflix, Disney+ and Spotify do not play, and the OpenH264 codec, from their makers",
+    "video parts (media.gmp-manager.*)": "Widevine from Google, without which Netflix, Disney+ and Spotify do not play, and the OpenH264 codec from Cisco; Mozilla names the versions",
     "captive portal (captivedetect.canonicalURL)": "a hotel's or a train's Wi-Fi needs its login page found; the network check beside it looks up two names",
     "safe browsing (browser.safebrowsing.*)": "the lists that warn of harmful sites and downloads",
     "certificate revocation (security.OCSP.*, security.remote_settings.*)": "a certificate taken back is refused",
