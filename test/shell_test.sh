@@ -15000,7 +15000,7 @@ console_stubs Linux
 printf 'ID=debian\n' > "$H/os-release"
 mkdir -p "$HOME/.config/spark-shell" "$H/root/usr/lib/firefox" "$H/root/usr/lib/thunderbird" "$H/root/usr/share/applications"
 : > "$H/root/usr/lib/firefox/application.ini"; : > "$H/root/usr/lib/thunderbird/application.ini"
-printf '[Desktop Entry]\nMimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;\n' > "$H/root/usr/share/applications/firefox-esr.desktop"
+printf '[Desktop Entry]\nMimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/mailto;\n' > "$H/root/usr/share/applications/firefox-esr.desktop"
 printf '[Desktop Entry]\nMimeType=x-scheme-handler/mailto;\n' > "$H/root/usr/share/applications/net.thunderbird.Thunderbird.desktop"
 dac=$HOME/.config/spark-shell/config; dam=$HOME/.local/share/applications/mimeapps.list
 daf=$HOME/.mozilla/firefox/spark-shell.default; dat=$HOME/.thunderbird/spark-shell.default
@@ -15015,6 +15015,8 @@ printf '[Desktop Entry]\nMimeType=x-scheme-handler/mailto;x-scheme-handler/https
 L on terminal --yes >/dev/null 2>&1 || :
 grep -q '#282a36' "$dat/chrome/userChrome.css" 2>/dev/null && ! grep -q mailto "$dam" && grep -qx 'x-scheme-handler/https=firefox-esr.desktop' "$dam" \
     && ok "default apps: another app here that takes mail keeps it; the links given before stay" || bad "default apps another app" "$(cat "$dam"; ls -aR "$HOME/.thunderbird" 2>&1 | head)"
+rm -f "$H/root/usr/share/applications/other.desktop"; L on terminal --yes >/dev/null 2>&1 || :
+grep -qx 'x-scheme-handler/mailto=net.thunderbird.Thunderbird.desktop' "$dam" && ok "default apps: mail opens in Thunderbird, though Firefox says it takes mail too" || bad "default apps mail" "$(cat "$dam")"
 cp "$daf/prefs.js" "$H/prefs.before"
 L theme nord >/dev/null 2>&1 || :
 grep -qi '#2e3440' "$daf/chrome/userChrome.css" && ! grep -q '#282a36' "$daf/chrome/userChrome.css" && grep -qi '#2e3440' "$dat/chrome/userChrome.css" && cmp -s "$daf/prefs.js" "$H/prefs.before" \

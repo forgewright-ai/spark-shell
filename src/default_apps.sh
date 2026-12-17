@@ -122,7 +122,7 @@ default_apps_links() {   # -> the lines of mimeapps.list that give ours the link
             for _dlf in "$_dld"/*.desktop; do
                 grep -qs "^MimeType=.*$_dlt\(;\|$\)" "$_dlf" || continue
                 # shellcheck disable=SC2254   # a pattern, on purpose
-                case ${_dlf##*/} in $_dlg) [ -n "$_dlo" ] || _dlo=${_dlf##*/} ;; *) _dlm=1 ;; esac
+                case ${_dlf##*/} in $_dlg) [ -n "$_dlo" ] || _dlo=${_dlf##*/} ;; *[Ff]irefox*|*[Tt]hunderbird*) ;; *) _dlm=1 ;; esac   # Firefox says it takes mail too: one of ours is never another app
             done
         done
         # given once, ours stays when another app comes later: that one's own question moves it
