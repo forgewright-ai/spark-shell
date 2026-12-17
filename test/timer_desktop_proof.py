@@ -41,6 +41,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     d = desk.Desktop(REPO, {"bar": bar, "dialog": dialog}, out / "desk", screens=((W, H, "normal"),), config=(("WALLPAPER", "none"),))
     d.env["SPARK_SHELL_NO_CHIME"] = "1"   # the card is measured; no sound leaves a machine the proof runs on
+    d.env["SPARK_SHELL_TEST_STATE"] = "1"   # the dialog says its page and its lit row in the runtime folder (#287)
     state = d.home / ".local/state/spark-shell"
     timers, stopwatch = state / "timers", state / "stopwatch"
     cards = d.run / "spark-shell-notifications.state"
@@ -60,20 +61,31 @@ def main():
         except (OSError, ValueError):
             return []
 
-    def started(words, name):
-        """WORDS typed over the calendar and Enter, until the timer NAME's file is there: Enter before the clock's rows
-        are read is the new reminder's, which refuses the words, so a slow machine types them again."""
-        for _ in range(4):
-            d.key(words)
-            d.key("-k", "Return")
-            if _wait(lambda: by_words(name), 6):
-                return by_words(name)
-        raise desk.NotRun("%s typed over the calendar started no timer" % words)
+    def page():
+        """The dialog's own word on its page (#287's test state): view, rows, lit, state, mode, focus."""
+        try:
+            return dict(line.split("=", 1) for line in (d.run / "spark-dialog.test-state").read_text().splitlines() if "=" in line)
+        except OSError:
+            return {}
+
+    def missed(what):
+        d.sh("grim", str(out / ("failed-%s.png" % what)))
+        raise desk.NotRun("%s; the screen at the key: failed-%s.png, the page %s" % (what, what, page()))
 
     def calendar():
-        """The calendar from anywhere, its rows read: the words typed over it go to its rows."""
+        """The calendar from anywhere, its rows read and nothing typed or asked: the words typed next go to its rows."""
         d.shell("desktop", "home", "clock")
-        time.sleep(3)
+        if not _wait(lambda: page().get("view") == "dest:calendar" and page().get("state") == "ready" and page().get("mode") == "normal", 15):
+            missed("calendar")
+
+    def started(words, name):
+        """WORDS typed over the calendar ready, and Enter once: the timer NAME's file is there."""
+        calendar()
+        d.key(words)
+        d.key("-k", "Return")
+        if not _wait(lambda: by_words(name), 8):
+            missed("start-" + name)
+        return by_words(name)
 
     def closed():
         for _ in range(3):
@@ -92,21 +104,21 @@ def main():
         return stopwatch.read_text().count("LAP=") if stopwatch.exists() else 0
 
     def on_row(words, key, done):
-        """KEY on the row that holds WORDS: typed over the calendar, the words leave that row and the new reminder, and
-        Down twice lights it. A slow machine that lit another row tries again; true once DONE holds."""
-        for _ in range(3):
-            d.key("-k", "Escape")   # words left from a key's step, or a question, go; with none, home: the calendar again
-            time.sleep(1)
-            calendar()
-            d.key(words)
-            time.sleep(1)
+        """KEY once on the row that holds WORDS: typed over the calendar, they leave the new reminder first and that row
+        last; Down until the dialog says the last is lit. A light anywhere else is a miss, its screen kept: never a key
+        on the wrong row, never a try again. True once DONE holds."""
+        d.key("-k", "Escape")   # words a key's step left go; with none, home, and the calendar again below
+        time.sleep(0.5)
+        calendar()
+        d.key(words)
+        if not _wait(lambda: page().get("rows") == "2", 5):
+            missed("rows-" + words)
+        for _ in range(2):
             d.key("-k", "Down")
-            d.key("-k", "Down")
-            time.sleep(0.5)
-            d.key("-k", key)
-            if _wait(done, 5):
-                return True
-        return False
+        if not _wait(lambda: page().get("lit") == "1" and page().get("focus") == "list", 5):
+            missed("lit-" + words)
+        d.key("-k", key)
+        return _wait(done, 8)
 
     try:
         d.start()
