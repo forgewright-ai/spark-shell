@@ -36,6 +36,10 @@ pub struct Metrics {
     pub big: [(f64, f64); 5],
 }
 
+/// What a finger hits, and so a list's row: 44 pixels at least, as Apple asks and whatever the text's size (v0.190: 35
+/// at 10 points).
+pub const ROW: f64 = 44.0;
+
 impl Metrics {
     /// The measures the sheets were drawn with: Monaspace at 12 points.
     pub const SHEET: Metrics = Metrics {
@@ -64,6 +68,14 @@ impl Metrics {
     /// A length of the sheets, at this text's size, on a whole pixel.
     pub fn px(&self, v: f64) -> f64 {
         (v * self.ch / 20.0).round()
+    }
+    /// A list row's height, in every list: ROW at this text's size, and never under what a finger hits.
+    pub fn row(&self) -> f64 {
+        self.tall(ROW)
+    }
+    /// A row of its own height (an app's, by the spacing setting), and never under what a finger hits.
+    pub fn tall(&self, v: f64) -> f64 {
+        self.px(v).max(ROW)
     }
     fn adv(&self, size: Size) -> f64 {
         match size {
@@ -270,7 +282,7 @@ pub fn kind(app: &App) -> Kind {
         // every folder and a row's steps: kind_of gives each its section's body (v0.182)
         View::Folder(..) | View::Steps(_) => kind_of(app, &app.list_items()),
         View::Dest(d) if d == crate::app::SETTINGS_DEST => kind_of(app, &app.list_items()),
-        View::Section(_) | View::Help => kind_of(app, &app.list_items()),
+        View::Section(_) | View::Help | View::Found(..) | View::Models | View::Talk | View::Connections => kind_of(app, &app.list_items()),
         View::Dest(d) if d == crate::app::WORKSPACE_DEST || d == crate::app::CALENDAR_DEST => kind_of(app, &app.list_items()),
         View::About => kind_of(app, &app.list_items()),
         _ => Kind::Grid,
@@ -291,8 +303,11 @@ const PLACES: [&str; 3] = ["notes", "system", "power"];
 
 /// The same, of the items already read.
 fn kind_of(app: &App, items: &[Item]) -> Kind {
-    if app.motion.is_some() || matches!(app.mode, Mode::Confirm(_)) {
+    if app.motion.is_some() {
         return Kind::Grid;
+    }
+    if matches!(app.mode, Mode::Confirm(_)) {
+        return if items.iter().all(known) { Kind::Place } else { Kind::Grid };
     }
     if app.picker.is_some() {
         return Kind::Page;
@@ -310,7 +325,7 @@ fn kind_of(app: &App, items: &[Item]) -> Kind {
         }
         View::Section(p) if items.iter().all(known) && app.providers.get(p).is_some_and(|x| PLACES.contains(&x.label.as_str())) => Kind::Place,
         View::Section(_) if items.iter().all(known) => Kind::Page,
-        View::Help if items.iter().all(known) => Kind::Place,
+        View::Help | View::Found(..) | View::Models | View::Talk | View::Connections if items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::WORKSPACE_DEST && items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::CALENDAR_DEST && items.iter().all(known) => Kind::Calendar,
         // About and the clock's settings in a place's rows (v0.176.3: the grid's 20 px lines)
@@ -318,10 +333,10 @@ fn kind_of(app: &App, items: &[Item]) -> Kind {
         View::Folder(_, ref uri) if uri.as_str() == CLOCK && items.iter().all(known) => Kind::Place,
         View::Steps(_) if theme_steps(app) && items.iter().all(known) => Kind::Page,
         // every other folder, and a row's steps, in its section's body (v0.182: system's pages drew the grid's tight
-        // lines, in a column of their own when full screen). Files' finds stay the grid's: they are home's, not a view
+        // lines, in a column of their own when full screen).
         View::Folder(p, _) | View::Steps(p) if items.iter().all(known) => match app.providers.get(p).map(|x| x.label.as_str()) {
-            Some("files") | None => Kind::Grid,
-            Some(l) if PLACES.contains(&l) || l == "window" || l == "layout" => Kind::Place,
+            None => Kind::Grid,
+            Some(l) if PLACES.contains(&l) || l == "window" || l == "layout" || l == "files" => Kind::Place,
             Some(_) => Kind::Page,
         },
         _ => Kind::Grid,
@@ -352,6 +367,13 @@ fn known(it: &Item) -> bool {
             | Item::HelpGo(..)
             | Item::HelpAll(..)
             | Item::StepOf(_)
+            | Item::Question(_)
+            | Item::Model(_)
+            | Item::ModelOpt(_)
+            | Item::TalkOpt(_)
+            | Item::Conn(_)
+            | Item::Provider(_)
+            | Item::OpenModels
     )
 }
 
@@ -364,7 +386,6 @@ const HEAD: f64 = 72.0;
 const PATH_BASE: f64 = 82.0;
 const PATH_RULE: f64 = 96.0;
 const FOOT: f64 = 48.0;
-const FOOT_LINE: f64 = 26.0;
 const STATUS: f64 = 28.0;
 /// A tap target's height on the path line (#a5-touch-home): 9 mm at 96 dots an inch, on the sheets' measure.
 pub const TAP: f64 = 36.0;
@@ -414,23 +435,25 @@ pub fn size(app: &App, m: &Metrics, w: f64, h: f64) -> (u16, u16) {
     let g = Geo::new(app, m, w, h, k);
     let rows = match k {
         Kind::Grid => g.grid_rows(m),
-        Kind::Home | Kind::Files => ((g.bottom - g.top) / m.px(44.0)) as u16,
+        Kind::Home | Kind::Files => ((g.bottom - g.top) / m.row()) as u16,
         Kind::Apps => ((g.bottom - g.top) / app_row(m, app.apps.spacing)) as u16,
-        Kind::Settings => ((g.bottom - g.top) / m.px(52.0)) as u16,
-        Kind::Page | Kind::Place => ((g.bottom - g.top) / m.px(44.0)) as u16,
-        Kind::Calendar if wide(m, w) => ((g.bottom - g.top) / m.px(44.0)) as u16,
-        Kind::Calendar => ((g.bottom - calendar_top(app, m, &g)) / m.px(44.0)) as u16,
+        Kind::Settings => ((g.bottom - g.top) / m.row()) as u16,
+        Kind::Page | Kind::Place => ((g.bottom - g.top) / m.row()) as u16,
+        Kind::Calendar if wide(m, w) => ((g.bottom - g.top) / m.row()) as u16,
+        Kind::Calendar => ((g.bottom - calendar_top(app, m, &g)) / m.row()) as u16,
     };
     (g.grid_cols(m), rows.max(1) + crate::ui::head(app).content + crate::ui::BOTTOM)
 }
 
-/// An app's row: its height by the app spacing setting, the sheets' with rows.
+/// An app's row: its height by the app spacing setting. The tightest is never under what a finger hits, and the other
+/// two stand 6 and 12 over it at any text size, so the setting always shows.
 fn app_row(m: &Metrics, s: Spacing) -> f64 {
-    m.px(match s {
-        Spacing::None => 40.0,
-        Spacing::Groups => 46.0,
-        Spacing::Rows => 52.0,
-    })
+    m.tall(40.0)
+        + m.px(match s {
+            Spacing::None => 0.0,
+            Spacing::Groups => 6.0,
+            Spacing::Rows => 12.0,
+        })
 }
 
 /// Where the frame's parts stand.
@@ -449,7 +472,7 @@ impl Geo {
     fn new(app: &App, m: &Metrics, w: f64, h: f64, k: Kind) -> Geo {
         let inset = m.px(INSET);
         let keys = Keys::new(app, m, w - 2.0 * inset);
-        let foot = h - m.px(FOOT) - if keys.lines > 1 { m.px(FOOT_LINE) } else { 0.0 };
+        let foot = h - m.px(FOOT) - if keys.lines > 1 { m.row() } else { 0.0 };
         let path = app.view != View::Home;
         // the grid's rows always keep the message's line, as the grid kept its status row: a list of files says
         // the lit file there. The rows in pixels give it room only while there is something to say
@@ -634,6 +657,16 @@ impl Pen<'_> {
     }
     fn hit(&mut self, x: f64, y: f64, w: f64, h: f64, target: Target) {
         self.hits.push(Hit { x, y, w, h, target });
+    }
+    /// A control smaller than a finger takes a finger's box around its middle: what is drawn stays as it is.
+    fn touch(&mut self, x: f64, y: f64, w: f64, h: f64, target: Target) {
+        let th = h.max(ROW);
+        self.across(x, y - (th - h) / 2.0, w, th, target);
+    }
+    /// The same of a control in a list's row, a finger high already: it grows sideways alone, inside its list.
+    fn across(&mut self, x: f64, y: f64, w: f64, h: f64, target: Target) {
+        let tw = w.max(ROW);
+        self.hit(x - (tw - w) / 2.0, y, tw, h, target);
     }
     /// An app's picture in a box of `side`, or its letter on a tile.
     fn icon(&mut self, icon: &Icon, x: f64, y: f64, side: f64) {
@@ -997,13 +1030,13 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
     let s = m.px(DRAWN);
     let mark_y = (top + (m.ch - s) / 2.0).round();
     pen.drawn("menu", g.inset, mark_y, s, t.accent);
-    // a target at least 36 px each way (a fingertip, as the way back's), centered on the mark and short of the text
-    let (mw, mh) = (m.px(36.0).max(s), m.px(36.0).max(m.ch));
+    // a finger's target, as the way back's, centered on the mark and short of the text
+    let (mw, mh) = (m.px(36.0).max(ROW), m.px(36.0).max(ROW));
     let mx = (g.inset + s / 2.0 - mw / 2.0).min(m.px(TEXT) - mw).max(0.0);
     let mark = Hit {
         x: mx,
         y: mark_y + s / 2.0 - mh / 2.0,
-        w: mw.min(m.px(TEXT) - mx),
+        w: mw.min(tx - mx), // from the window's edge to the text: a click on the line is never the menu's
         h: mh,
         target: Target::Mark,
     };
@@ -1020,7 +1053,7 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
         let color = if quiet && !on { t.muted } else { t.accent };
         pen.text(x0, base, words, Size::Small, color, focus || on);
         if live {
-            pen.hit(x0 - pad, top - m.px(6.0), w + 2.0 * pad, m.ch + m.px(12.0), Target::Chip(id));
+            pen.touch(x0 - pad, top - m.px(6.0), w + 2.0 * pad, m.ch + m.px(12.0), Target::Chip(id));
         }
         *x = x0 - m.px(20.0);
     };
@@ -1117,9 +1150,9 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
         0,
         Hit {
             x: g.inset,
-            y: m.px(12.0),
+            y: m.px(12.0).min(under - ROW).max(0.0),
             w: (x - g.inset).max(0.0),
-            h: under - m.px(12.0),
+            h: (under - m.px(12.0)).max(ROW),
             target: Target::Prompt,
         },
     );
@@ -1204,7 +1237,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     let count = pen.fit_words(&count, Size::Small, ((right - g.inset) / 2.0).max(right - g.inset - names_w).floor());
     let said = pen.text_end(right, base, &count, Size::Small, t.muted, false);
     if k == Kind::Files && app.files_pane_view().is_some() && app.folder.as_ref().is_some_and(|(_, _, rows)| rows.state.is_some()) {
-        pen.hit(
+        pen.touch(
             right - said - m.px(4.0),
             base - m.sup - m.px(6.0),
             said + m.px(8.0),
@@ -1257,7 +1290,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         // at the text's own size, to read as a way back; its box a thumb's, as wide as it is high (purple's line 93)
         let w = pen.text(x, base, "\u{2190}", Size::Main, t.accent, false);
         let bw = m.px(TAP).max(w + m.px(16.0));
-        pen.hit(x + w / 2.0 - bw / 2.0, tap_top, bw, m.px(TAP), Target::Key(HintKey::Escape));
+        pen.touch(x + w / 2.0 - bw / 2.0, tap_top, bw, m.px(TAP), Target::Key(HintKey::Escape));
         x += w + m.px(12.0);
     }
     let last = names.len() - 1;
@@ -1280,7 +1313,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         };
         let w = pen.text(x, base, &name, Size::Small, color, false);
         if let Some(target) = target.filter(|_| live) {
-            pen.hit(x - m.px(4.0), tap_top, w + m.px(8.0), m.px(TAP), target);
+            pen.touch(x - m.px(4.0), tap_top, w + m.px(8.0), m.px(TAP), target);
         }
         x += w;
         if k < last {
@@ -1406,7 +1439,7 @@ fn status(app: &App, pen: &mut Pen, g: &Geo, k: Kind) {
         let at = end + m.px(16.0);
         pen.text(at, base, &said, Size::Small, t.accent, false);
         pen.text(at + undo_w + m.px(8.0), base, key, Size::Small, t.muted, false);
-        pen.hit(
+        pen.touch(
             at - m.px(6.0),
             g.foot - m.px(STATUS),
             undo_w + m.px(8.0) + key_w + m.px(12.0),
@@ -1474,7 +1507,7 @@ impl Keys {
         let t = pen.t;
         pen.fill(g.inset, g.foot, g.w - 2.0 * g.inset, 1.0, t.lit);
         let (left, right) = (g.inset, g.inset + self.room);
-        let last = g.foot + m.px(29.0) + if self.lines > 1 { m.px(FOOT_LINE) } else { 0.0 };
+        let last = g.foot + m.px(29.0) + if self.lines > 1 { m.row() } else { 0.0 };
         let (mut x, mut base) = (left, g.foot + m.px(29.0));
         for (n, (width, parts)) in self.groups.iter().enumerate() {
             if x + width > right && base < last && *width <= self.room {
@@ -1517,9 +1550,9 @@ impl Keys {
                     let (ty, th) = if self.lines <= 1 {
                         (g.foot + 1.0, m.px(FOOT) - 1.0)
                     } else {
-                        (base - m.px(21.0), m.px(33.0))
+                        (base - m.px(5.0) - ROW / 2.0, ROW)
                     };
-                    pen.hit(a, ty, b - a, th, Target::Key(*action));
+                    pen.touch(a, ty, b - a, th, Target::Key(*action));
                 }
             }
             x += m.px(20.0);
@@ -1628,8 +1661,6 @@ struct Row {
 struct Shape {
     /// An app's row in two lines, as the list of apps has it; in one, as home's finds do.
     two: bool,
-    /// A one-line row's height, in the sheets' pixels.
-    one: f64,
     /// No count beside a heading, and no target on it: the list beside the details.
     narrow: bool,
     /// The rows take no click of their own (the list beside the details): a click on an app shows its details.
@@ -1815,7 +1846,7 @@ fn files_line(m: &Metrics, l: &files::Line) -> Option<(f64, K)> {
         return Some((m.px(22.0), K::Words(l.label.clone(), Size::Small, true, false)));
     }
     Some((
-        m.px(36.0),
+        m.row(),
         K::One {
             icon: None,
             sign: "",
@@ -1835,7 +1866,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
     let m = pen.m;
     let picks: Vec<usize> = items.iter().enumerate().filter(|(_, it)| app.pickable_item(it)).map(|(i, _)| i).collect();
     let pick = |k: usize| picks.iter().position(|p| *p == k);
-    let one = m.px(shape.one);
+    let one = m.row();
     let rhythm = shape.c3.then(|| choice::rhythm(app, m, items, room));
     // the room a row's second words have past the longest name, as the list sets their column: a place's rows say
     // their wide words only where these hold them
@@ -1860,6 +1891,18 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         tail: false,
         key: String::new(),
     };
+    // the same with a sign before it, muted where it is not to be had
+    let signed = |sign: &'static str, name: &str, muted: bool, words: String| K::One {
+        icon: None,
+        sign,
+        swatch: vec![],
+        name: name.to_string(),
+        muted,
+        words,
+        end: End::None,
+        tail: false,
+        key: String::new(),
+    };
     let mut k = 0;
     while k < items.len() {
         let it = &items[k];
@@ -1873,7 +1916,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Heading(h) => Some((m.px(36.0), K::Head(spark_theme::lang::tr(h), None))),
             Item::Dest(d) => {
                 let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
-                Some((m.px(44.0), K::Dest(spark_theme::lang::tr(DESTS[*d].name), words, dest_icon(DESTS[*d].name))))
+                Some((m.row(), K::Dest(spark_theme::lang::tr(DESTS[*d].name), words, dest_icon(DESTS[*d].name))))
             }
             Item::Setting(i) => {
                 let (label, name, purpose) = SETTINGS[*i];
@@ -2005,10 +2048,60 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 }
                 made
             }
+            // a question's two rows, as its verb and keep working
+            Item::Question(verb) => {
+                let words = if *verb {
+                    app.question_verb()
+                } else {
+                    spark_theme::lang::tr("keep working").to_string()
+                };
+                Some((one, plain(&words, String::new())))
+            }
+            Item::Model(i) => app.models.get(*i).map(|(name, state)| {
+                let (sign, said) = match state.as_str() {
+                    "serving" => ("dot", "in use"),
+                    "downloaded" => ("ring", "installed"),
+                    _ => ("blank", "not downloaded"),
+                };
+                (one, signed(sign, name, state == "-", spark_theme::lang::tr(said).to_string()))
+            }),
+            Item::ModelOpt(on) => {
+                let words = if *on { "a model answers what you ask" } else { "off" };
+                let sign = if app.model_on == *on { "dot" } else { "ring" };
+                Some((one, signed(sign, &spark_theme::lang::tr(words), false, String::new())))
+            }
+            Item::TalkOpt(t) => {
+                let words = if *t == crate::app::Talk::Click { "click the mic to talk" } else { "off" };
+                let sign = if app.talk == *t { "dot" } else { "ring" };
+                Some((one, signed(sign, &spark_theme::lang::tr(words), !app.voice_on, String::new())))
+            }
+            Item::Conn(0) => {
+                let at = match &app.server {
+                    Some(s) => spark_theme::lang::trf("your spark server, %s", s),
+                    None => spark_theme::lang::tr("this computer").to_string(),
+                };
+                Some((one, signed("dot", &at, false, spark_theme::lang::tr("in use").to_string())))
+            }
+            Item::Conn(_) => {
+                let words = spark_theme::lang::tr("another server, a cloud provider");
+                Some((one, signed("blank", &words, true, spark_theme::lang::tr("not yet").to_string())))
+            }
+            Item::Provider(i) => app
+                .providers
+                .get(*i)
+                .map(|p| (one, plain(&p.label, spark_theme::lang::tr("this computer, spark-shell").to_string()))),
+            Item::OpenModels => {
+                let at = app.server.clone().unwrap_or_else(|| spark_theme::lang::tr("this computer").to_string());
+                Some((one, plain(app.model_name.as_deref().unwrap_or("spark"), at)))
+            }
             // the row that lands a step in the folder shown
             Item::Here => app.picking.as_ref().map(|pk| (one, plain(&pk.what, String::new()))),
             Item::Title(t) => Some((m.px(28.0), K::Words(t.clone(), Size::Main, false, false))),
-            Item::Text(t, muted) => Some((m.px(22.0), K::Words(t.clone(), Size::Small, *muted, false))),
+            // (a question's note is set in by two spaces in the grid: here it stands on the rows' own column)
+            Item::Text(t, muted) => {
+                let t = if matches!(app.mode, Mode::Confirm(_)) { t.trim_start() } else { t };
+                Some((m.px(22.0), K::Words(t.to_string(), Size::Small, *muted, false)))
+            }
             Item::Note(t) => Some((m.px(22.0), K::Words(t.clone(), Size::Small, true, false))),
             Item::Apps(l) => {
                 let blank = l.label.is_empty() && l.value.is_empty() && l.action.is_none();
@@ -2023,7 +2116,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     None
                 } else if l.heading {
                     let click = (!shape.narrow && app.view == View::Apps && app.apps.page == Page::List).then(|| l.label.clone());
-                    Some((m.px(36.0), K::Head(l.label.clone(), click)))
+                    Some((if click.is_some() { m.row() } else { m.px(36.0) }, K::Head(l.label.clone(), click)))
                 } else if let Some(a) = launch {
                     let name = a.name.to_lowercase();
                     if shape.two {
@@ -2072,7 +2165,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                         k += 1;
                     }
                     Some((
-                        m.px(36.0),
+                        one,
                         K::One {
                             icon: None,
                             sign,
@@ -2449,10 +2542,12 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 // a group's name, small and in the accent, as every list has it (v0.169); what follows a workspace's
                 // name (this one, its screen) stands after it, muted, both cut to the room. One the list's edge
                 // would cut is left out: its rows say where they are
-                let w = if top + m.px(8.0) >= area.top && top + m.px(30.0) <= area.bottom {
+                // one that takes a click is a finger high, its name still right over its rows
+                let foot = top + h.max(m.px(36.0));
+                let w = if foot - m.px(28.0) >= area.top && foot - m.px(6.0) <= area.bottom {
                     let words = heading_said(&heading_words(text));
                     let (name, rest) = heading_parts(&words);
-                    let base = top + m.px(24.0);
+                    let base = foot - m.px(12.0);
                     let name = pen.fit(name, Size::Small, end - x);
                     let w = pen.text(x, base, &name, Size::Small, t.accent, true);
                     let rx = x + w + m.px(12.0);
@@ -2466,8 +2561,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     0.0
                 };
                 if let Some(label) = click {
-                    let (a, b) = (inside(top + m.px(6.0)), inside(top + h - m.px(2.0)));
-                    pen.hit(x - m.px(6.0), a, w + m.px(12.0), b - a, Target::Head(label.clone()));
+                    let (a, b) = (inside(top), inside(top + h));
+                    pen.across(x - m.px(6.0), a, w + m.px(12.0), b - a, Target::Head(label.clone()));
                 }
             }
             K::Dest(name, words, icon) => {
@@ -2602,8 +2697,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                         pen.text(lx, base, crate::ui::LESS, Size::Main, if *less { live } else { dim }, false);
                         if let Some(n) = row.pick {
                             let (a, b) = (inside(top), inside(top + h));
-                            pen.hit(lx - aw, a, 3.0 * aw, b - a, Target::Step(n, false));
-                            pen.hit(mx - aw, a, 3.0 * aw, b - a, Target::Step(n, true));
+                            pen.across(lx - aw, a, 3.0 * aw, b - a, Target::Step(n, false));
+                            pen.across(mx - aw, a, 3.0 * aw, b - a, Target::Step(n, true));
                         }
                         e = lx - m.px(8.0);
                     }
@@ -2850,7 +2945,6 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     let shape = Shape {
         two: false,
-        one: 44.0,
         narrow: false,
         still: false,
         pad: 24.0,
@@ -2896,7 +2990,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let listing = matches!(app.apps.page, Page::List | Page::Hidden);
     let full = Shape {
         two: listing,
-        one: if listing { 44.0 } else { 36.0 },
         narrow: false,
         still: false,
         pad: 24.0,
@@ -2936,7 +3029,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     let narrow = Shape {
         two: true,
-        one: 44.0,
         narrow: true,
         still: false,
         pad: 24.0,
@@ -2946,7 +3038,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     let page = Shape {
         two: false,
-        one: 36.0,
         narrow: true,
         still: false,
         pad: 12.0,
@@ -3292,7 +3383,6 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     let shape = Shape {
         two: false,
-        one: 44.0,
         narrow: false,
         still: false,
         pad: 24.0,
@@ -3501,7 +3591,7 @@ fn picker(app: &App, pen: &mut Pen, whole: Area, p: &crate::picker::Picker) {
     }
     top += m.px(74.0);
     // what it was, touching what it is; its name; how it reads on the color it stands against
-    let one = m.px(44.0);
+    let one = m.row();
     let x = whole.left + m.px(8.0);
     let chip = m.px(22.0);
     let mid = (top + one / 2.0).floor();
@@ -3564,7 +3654,7 @@ fn picker(app: &App, pen: &mut Pen, whole: Area, p: &crate::picker::Picker) {
 /// Pair normal and bright terminal colors so the same ANSI hue lines up across columns.
 fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
     let m = *pen.m;
-    let shape = Shape { one: 44.0, pad: 8.0, ..shape };
+    let shape = Shape { pad: 8.0, ..shape };
     let mid = ((whole.left + whole.right) / 2.0).round();
     let head = |s: &str| Row {
         h: m.px(32.0),
@@ -3585,7 +3675,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             k
         };
         let row = Row {
-            h: m.px(shape.one),
+            h: m.row(),
             pick: Some(i),
             k: opening(r),
         };
@@ -3644,7 +3734,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
         pen.text(start, y, &value, Size::Small, pen.t.ink, true);
         controls.top += m.px(32.0);
     }
-    let top = controls.top + m.px(shape.one);
+    let top = controls.top + m.row();
     let first = if beside.is_empty() {
         Area { bottom: top, ..controls }
     } else {
@@ -3689,7 +3779,6 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
 /// setting one row, a key at the row's end in the smaller text with no box.
 const PLACE_SHAPE: Shape = Shape {
     two: false,
-    one: 44.0,
     narrow: false,
     still: false,
     pad: 24.0,
@@ -3711,7 +3800,8 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     let key = format!("place\u{1f}{:?}\u{1f}{}", app.view, app.input);
     // a wide window (v0.174): the frame every place has, the list at the left, the lit row's page, its actions
-    if wide(&m, g.w) {
+    // a question takes the whole window: its words are no page of a row
+    if wide(&m, g.w) && !matches!(app.mode, Mode::Confirm(_)) {
         let f = frame::Frame::new(pen, g);
         let rows = place_rows(app, pen, items, f.list.right - f.list.left - m.px(36.0));
         pen.column = wide_column(app, &m, items, f.list.right - f.list.left);
@@ -3882,7 +3972,6 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     let shape = Shape {
         two: false,
-        one: 44.0,
         narrow: false,
         still: false,
         pad: 24.0,
@@ -3923,7 +4012,6 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     }];
     let still = Shape {
         two: false,
-        one: 44.0,
         narrow: false,
         still: true,
         pad: 12.0,
@@ -3989,7 +4077,7 @@ fn pane_rows(app: &App, m: &Metrics, pane: &files::Pane) -> Vec<Row> {
                         n - 1
                     });
                     out.push(Row {
-                        h: m.px(44.0),
+                        h: m.row(),
                         pick,
                         k: file_row(r, pane.checks.contains(&r.id)),
                     });
@@ -4193,7 +4281,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
     let details = matches!(app.files.page, files::Page::Actions(_));
     let shape = Shape {
         two: false,
-        one: 36.0,
         narrow: true,
         still: !details,
         pad: 12.0,
@@ -4408,7 +4495,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     let rows_shape = Shape {
         two: false,
-        one: 44.0,
         narrow: false,
         still: false,
         pad: 24.0,
@@ -4494,7 +4580,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         if over {
             let shape = Shape {
                 two: false,
-                one: 36.0,
                 narrow: true,
                 still: false,
                 pad: 24.0,
@@ -4582,7 +4667,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let Some(about) = app.files_about() else { return };
         let shape = Shape {
             two: false,
-            one: 36.0,
             narrow: true,
             still: !details,
             pad: 12.0,
@@ -4609,7 +4693,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     if over {
         let shape = Shape {
             two: false,
-            one: 36.0,
             narrow: false,
             still: false,
             pad: 24.0,
@@ -4634,7 +4717,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let mut rows = rows_of(app, pen, &list_items, rows_shape, room(whole, rows_shape));
     if rows.is_empty() && app.folder.is_some() && list_words.is_empty() {
         rows.push(Row {
-            h: m.px(44.0),
+            h: m.row(),
             pick: None,
             k: K::Words("empty".to_string(), Size::Small, true, false),
         });
@@ -4670,8 +4753,11 @@ mod tests {
         assert_eq!(Metrics::SHEET.px(44.0), 44.0);
         let big = Metrics { ch: 30.0, ..Metrics::SHEET };
         assert_eq!(big.px(44.0), 66.0);
-        assert_eq!(app_row(&Metrics::SHEET, Spacing::Rows), 52.0);
-        assert_eq!(app_row(&Metrics::SHEET, Spacing::None), 40.0);
+        // the app spacing's three steps stand apart at any size, the tightest a finger's at least
+        for (ch, want) in [(17.0, [44.0, 49.0, 54.0]), (20.0, [44.0, 50.0, 56.0]), (30.0, [60.0, 69.0, 78.0])] {
+            let m = Metrics { ch, ..Metrics::SHEET };
+            assert_eq!([Spacing::None, Spacing::Groups, Spacing::Rows].map(|s| app_row(&m, s)), want);
+        }
     }
 
     /// v0.176.3: a list brought to its lit row starts on a row's top, never the lower half of one under the rule.

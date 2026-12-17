@@ -18,7 +18,6 @@ const ACTS: f64 = 440.0;
 /// The rows of a page and of its actions: no click of their own, a key in the smaller text with no box.
 pub(super) const STILL: Shape = Shape {
     two: false,
-    one: 36.0,
     narrow: true,
     still: true,
     pad: 12.0,
@@ -220,7 +219,7 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
         let (row, target) = match a {
             Act::Do { words, key, value, on, target } => (
                 Row {
-                    h: m.px(36.0),
+                    h: m.row(),
                     pick: None,
                     k: K::One {
                         icon: None,
@@ -521,6 +520,10 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     }
     let first = usize::from(r.tool.is_some());
     for (k, c) in r.more.iter().enumerate() {
+        // the view has its line and its key above: a file a search found named it twice
+        if r.page.is_some() && c.name.ends_with("_preview") {
+            continue;
+        }
         // a step's key: rename's F2, else the desktop's key for the same action where the provider names one (v0.182)
         let key = if c.name.ends_with("_rename") {
             keys.label(HintKey::Rename).to_string()
