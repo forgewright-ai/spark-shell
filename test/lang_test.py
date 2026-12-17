@@ -162,6 +162,7 @@ def one_line_names():
     rows = re.search(r"panel_rows_touchpad\(\) \{\n.*\n(.*)\n", read("src/sections.sh")).group(1)
     names = re.findall(r"-\\t([^\\|]+)\\tshow", rows)
     assert len(names) >= 7, rows
+    names += ["a model answers", "week starts on"]
     return names + ["AI access"]
 
 
