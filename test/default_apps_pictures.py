@@ -58,6 +58,14 @@ def scheme(desk, app, theme):
     end(proc)
 
 
+def seed_lives(desk, app, step):
+    """Which of our settings the app no longer has in its prefs.js after a start."""
+    seed = json.loads((Path(sys.argv[1]) / f"template/default-apps/{app}.json").read_text())
+    root = desk.home / {"firefox": ".mozilla/firefox", "thunderbird": ".thunderbird"}[app] / "spark-shell.default"
+    now = (root / "prefs.js").read_text()
+    print("SEED", app, step, "gone:", [k for g in ("look", "privacy", "requests_off") for k in seed[g] if f'"{k}"' not in now], flush=True)
+
+
 def home(desk, name):
     desk.sway("workspace 1")
     desk.shell("desktop", "home")
@@ -75,6 +83,7 @@ def main():
     del desk.env["SPARK_SHELL_FONT_URL"]
     try:
         desk.start()
+        desk.shell("theme", "dracula")   # its wallpaper over the harness's plain green
         print((desk.out / "on.log").read_text()[-1500:], flush=True)
         for step, theme in (("1-dark", "dracula"), ("2-light", "catppuccin-latte"), ("3-changed", "everforest-dark")):
             if step != "1-dark":
@@ -86,7 +95,10 @@ def main():
             home(desk, step)
             for app in APPS:
                 picture(desk, app, step)
-                scheme(desk, app, theme)
+                seed_lives(desk, app, step)
+        for app in APPS:   # last: the driver puts every setting it touched back to the app's default as it ends
+            scheme(desk, app, "everforest-dark")
+            seed_lives(desk, app, "after the driver")
         print("ROWS", desk.shell("theme", "firefox").stdout.strip(), "|", desk.shell("theme", "thunderbird").stdout.strip())
         print("LINKS", (desk.home / ".local/share/applications/mimeapps.list").read_text())
         print("POLICIES", desk.sh("sh", "-c", "find / -name policies.json -not -path '/proc/*' 2>/dev/null").stdout or "none")
