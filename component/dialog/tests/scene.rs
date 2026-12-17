@@ -3570,9 +3570,6 @@ fn an_empty_page_is_said_one_way() {
         (w.1, w.2, w.3)
     };
     let one = at("no battery");
-    assert_eq!(
-        at("a VPN needs NetworkManager, which does not run the network here"),
-        one
-    );
+    assert_eq!(at("a VPN needs NetworkManager, which does not run the network here"), one);
     assert_eq!(one.2, Size::Main);
 }
