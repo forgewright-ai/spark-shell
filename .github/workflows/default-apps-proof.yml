@@ -32,7 +32,7 @@ jobs:
           - family: opensuse
             image: mirror.gcr.io/opensuse/tumbleweed:latest
             prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
-            install: zypper --non-interactive --quiet install python3 MozillaFirefox MozillaThunderbird
+            install: zypper --non-interactive --quiet install python3 MozillaFirefox MozillaThunderbird || [ $? = 106 ]
     container:
       image: ${{ matrix.image }}
       options: --shm-size=1g
@@ -75,7 +75,8 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq flatpak >/dev/null && sudo loginctl enable-linger "$(id -un)"
       - run: sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - run: sudo flatpak install -y --noninteractive flathub org.mozilla.firefox
-      - run: sudo flatpak install -y --noninteractive flathub net.thunderbird.Thunderbird || sudo flatpak install -y --noninteractive flathub org.mozilla.Thunderbird
+      - run: sudo flatpak install -y --noninteractive flathub org.mozilla.thunderbird_esr   # org.mozilla.Thunderbird is at its end, in favor of this one
+      - run: sleep 2; XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user mask xdg-desktop-portal.service   # no session here for it to serve: it held each start for two minutes
       - run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py flatpak firefox
       - if: ${{ !cancelled() }}
         run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py flatpak thunderbird

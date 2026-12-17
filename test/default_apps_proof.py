@@ -34,7 +34,7 @@ SEED = ('user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
         f'user_pref("{SEED_PREF}", "here");\n')
 CHROME = ":root { --sparkshell-proof: seeded; }\n"
 FLATPAKS = {"firefox": ["org.mozilla.firefox"],
-            "thunderbird": ["net.thunderbird.Thunderbird", "org.mozilla.Thunderbird"]}
+            "thunderbird": ["org.mozilla.thunderbird_esr", "org.mozilla.thunderbird"]}
 M64 = (1 << 64) - 1
 K0, K1, K2, K3 = 0xc3a5c85c97cb3127, 0xb492b66fbe98f273, 0x9ae16a3b2f90404f, 0xc949d7c7509e6557
 
@@ -101,9 +101,7 @@ class Build:
     def __init__(self, kind, app):
         self.kind, self.app, self.home = kind, app, Path.home()
         getattr(self, "_" + kind)()
-        ini = configparser.ConfigParser()
-        ini.optionxform = str
-        ini.read(self.files / "application.ini")
+        ini = read_ini(self.files / "application.ini")
         self.version, self.build_id = ini["App"]["Version"], ini["App"]["BuildID"]
 
     def _native(self):
@@ -112,7 +110,7 @@ class Build:
         self.command = [next(p for p in map(shutil.which, names) if p)]
         self.files = next(p.parent for lib in ("/usr/lib64", "/usr/lib") for n in names
                           for p in [Path(lib, n, "application.ini")] if p.exists())
-        self.folder = self.files          # the folder as the app itself sees it
+        self.folder = self.files.resolve()   # as the app itself sees it: /usr/lib64 is a link on Arch and Void
         self.data = self.home
 
     def _snap(self):
@@ -126,9 +124,12 @@ class Build:
             got = subprocess.run(["flatpak", "info", "--show-location", name], capture_output=True, text=True)
             if got.returncode == 0:
                 break
-        self.command = ["flatpak", "run", name]
-        self.files = next(Path(got.stdout.strip(), "files").glob("**/application.ini")).parent
-        self.folder = Path("/app") / self.files.relative_to(Path(got.stdout.strip(), "files"))
+        self.command = ["flatpak", "run", "--env=MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1", name]
+        where = subprocess.run(["flatpak", "run", "--command=sh", name, "-c",
+                                f"find -L /app -name application.ini -path '*{self.app}*' 2>/dev/null | head -1"],
+                               capture_output=True, text=True).stdout.strip()
+        self.folder = Path(where).parent
+        self.files = Path(got.stdout.strip(), "files") / self.folder.relative_to("/app")
         self.data = self.home / ".var/app" / name
 
     def spec_root(self):
@@ -148,6 +149,7 @@ class Build:
     def start(self, *args):
         env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
         env["HOME"] = str(self.home)
+        env["MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"] = "1"   # for the asked start: read only where --marionette is given
         for name in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"):
             env.pop(name, None)
         log = open(f"/tmp/default-apps-{self.kind}-{self.app}.log", "ab")
@@ -164,7 +166,7 @@ class Build:
 # --- the files
 
 def read_ini(path):
-    ini = configparser.ConfigParser(interpolation=None)
+    ini = configparser.ConfigParser(interpolation=None, strict=False)   # Fedora's application.ini says a key twice
     ini.optionxform = str
     ini.read(path)
     return ini
@@ -253,7 +255,7 @@ class Marionette:
         self.sock = wait(self._connect, 90)
         if not self.sock:
             raise OSError("Marionette did not answer")
-        self.sock.settimeout(60)
+        self.sock.settimeout(240)   # a portal that does not answer holds a Flatpak for two minutes
         self.count = 0
         self._read()
 
@@ -326,7 +328,7 @@ def result(build, case, wanted, first, said):
     return {"kind": build.kind, "app": build.app, "version": build.version, "case": case, "ok": ok,
             "root": short(build, root), "profile": wanted.name, "first_start": first,
             "opened": [short(build, p) for p in opened], "roots": [short(build, p) for p in build.roots()],
-            "installs": installs(root), "hash_computed": install_hash(build.folder) if len(str(build.folder)) <= 32 else "",
+            "installs": installs(root), "hash_computed": install_hash(build.folder) if build.kind != "snap" else "",
             "folder": str(build.folder), "said": said}
 
 
@@ -356,14 +358,16 @@ def main():
     build = Build(kind, app)
     root, row = way_b(build)
     rows = [row]
-    cases = [("A", build.spec_root(), True), ("A-claim", build.spec_root(), False)]
+    roots = [("A", build.spec_root())]
     if root and root != build.spec_root():
-        cases += [("A-root", root, True), ("A-root-claim", root, False)]
+        roots.append(("A-root", root))
+    cases = [(name, where, True) for name, where in roots if kind != "snap"]   # a snap reads no install hash
+    cases += [(name + "-claim", where, False) for name, where in roots]
     for case, where, hashed in cases:
         rows.append(way_a(build, case, where, hashed))
     for row in rows:
         print("ROW " + json.dumps(row, sort_keys=True), flush=True)
-    if not any(r["ok"] for r in rows):
+    if not all(r["ok"] for r in rows):
         print(Path(f"/tmp/default-apps-{kind}-{app}.log").read_text(errors="replace")[-3000:])
 
 
