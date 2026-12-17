@@ -4,10 +4,12 @@
   sudo python3 -I test/default_apps_capture.py firefox|thunderbird [SECONDS]
 
 Rule 7 of the default apps (#a5-browser-mail): in a container that is thrown away (.github/workflows/default-apps.yml, at
-each release), as root with tcpdump and tshark. It makes the profile as `on` does, starts the app headless for a plain user (Firefox on its own
-home page: a family may ship a start page of its own, as Fedora does, and what that page loads is the family's), touches
+each release), as root with tcpdump and tshark. It makes the profile as `on` does, starts the app headless for a plain user, touches
 nothing for SECONDS (200) and reads every packet of every interface, name lookups and UDP included. Each name asked for
 must be in NAMED with its reason, and each address talked to must come from a name asked for; else it fails and says which.
+
+Firefox opens its own home page here. A family may ship another as its own, left as it is: Fedora's is
+start.fedoraproject.org, a web page that loads from Fedora's sites, its forum's pictures and a content network.
 """
 import json
 import os
@@ -16,6 +18,7 @@ import pwd
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -57,6 +60,26 @@ def profile(app, user):
         sys.exit("capture: no profile was made")
 
 
+def own_home_page(user):
+    """Firefox's own home page, where the family ships a web page as its own."""
+    page = next(Path(user.pw_dir).glob(".mozilla/firefox/*/prefs.js")).with_name("user.js")
+    page.write_text('user_pref("browser.startup.homepage", "about:home");\n')
+    os.chown(page, user.pw_uid, user.pw_gid)
+
+
+def own_addresses():
+    """This machine's addresses on the way out; nothing is sent."""
+    found = set()
+    for family, far in ((socket.AF_INET, "192.0.2.1"), (socket.AF_INET6, "2001:db8::1")):
+        with socket.socket(family, socket.SOCK_DGRAM) as probe:
+            try:
+                probe.connect((far, 9))
+                found.add(probe.getsockname()[0])
+            except OSError:
+                pass   # no way out over this family
+    return found
+
+
 def run(app, user, seconds, capture):
     program = next(p for p in map(shutil.which, (app, app + "-esr")) if p)
     # tcpdump, as tshark's own recorder asks for a capability no container is given
@@ -67,7 +90,7 @@ def run(app, user, seconds, capture):
         sys.exit("capture: nothing records: " + Path(capture + ".said").read_text()[-400:])
     home = {"HOME": user.pw_dir, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
     with open(capture + ".log", "w") as log:
-        opened = subprocess.Popen([program, "--headless", *(["about:home"] if app == "firefox" else [])], env=home, cwd=user.pw_dir, user=user.pw_uid, group=user.pw_gid,
+        opened = subprocess.Popen([program, "--headless"], env=home, cwd=user.pw_dir, user=user.pw_uid, group=user.pw_gid,
                                   stdout=log, stderr=log, start_new_session=True)
     time.sleep(seconds)
     lived = opened.poll() is None
@@ -85,7 +108,7 @@ def judge(capture):
     greeted = {n for q, in fields(capture, "tls.handshake.extensions_server_name", "tls.handshake.extensions_server_name") for n in q.split(",") if n}
     known = {a for row in fields(capture, "dns.flags.response == 1", "dns.a", "dns.aaaa") for cell in row for a in cell.split(",") if a}
     asks = fields(capture, "dns.flags.response == 0", "ip.src", "ip.dst", "ipv6.src", "ipv6.dst")
-    near = {a for row in asks for a in row if a}   # this machine and its resolver
+    near = {a for row in asks for a in row if a} | own_addresses()   # this machine and its resolver
     talked = {a for row in fields(capture, "(tcp.flags.syn == 1 and tcp.flags.ack == 0) or (udp and not dns)", "ip.dst", "ipv6.dst") for a in row if a}
     bad = 0
     for name in sorted(asked | greeted):
@@ -109,6 +132,8 @@ def main():
         sys.exit("capture: only as root in a container that is thrown away (SPARK_SHELL_FENCE=ci)")
     user = pwd.getpwnam("ada")
     profile(app, user)
+    if app == "firefox":
+        own_home_page(user)
     with tempfile.TemporaryDirectory() as scratch:
         capture = scratch + "/all.pcap"
         run(app, user, seconds, capture)
