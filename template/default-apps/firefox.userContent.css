@@ -1,0 +1,11 @@
+/* Firefox's own pages, the new tab and home, in the palette. Web sites keep their own colors. */
+@-moz-document url-prefix("about:home"), url-prefix("about:newtab"), url-prefix("about:privatebrowsing") {
+  :root, body {
+    --sp-bg: @BG@; --sp-fg: @FG@; --sp-acc: @ACCENT@;
+    --newtab-background-color: var(--sp-bg) !important;
+    --newtab-background-color-secondary: color-mix(in srgb, var(--sp-fg) 5%, var(--sp-bg)) !important;
+    --newtab-text-primary-color: var(--sp-fg) !important;
+    --newtab-primary-action-background: var(--sp-acc) !important;
+    background-color: var(--sp-bg) !important; color: var(--sp-fg) !important;
+  }
+}

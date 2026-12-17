@@ -1,0 +1,34 @@
+# What Firefox and Thunderbird send on their own from the profile
+# spark-shell makes (#a5-browser-mail, rule 7), read off the network at
+# each release: the seed is written once, and the apps add requests of
+# their own as they move on. It holds nothing back: a red run names a
+# request with no reason written down, to be turned off or named in
+# test/default_apps_capture.py by the next change. On Fedora, whose
+# packages follow a new version of both within days.
+name: default-apps
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: [lib/default_apps.py, 'template/default-apps/**', test/default_apps_capture.py, .github/workflows/default-apps.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [firefox, thunderbird]
+    container:
+      image: mirror.gcr.io/library/fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
+      options: --shm-size=1g
+    steps:
+      - run: dnf install -y -q git python3 shadow-utils firefox thunderbird tcpdump wireshark-cli >/dev/null && tshark --version | head -1 && firefox --version && thunderbird --version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - name: every request of its first minutes, each by name
+        run: useradd -m ada && SPARK_SHELL_FENCE=ci python3 -I test/default_apps_capture.py ${{ matrix.app }}
