@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- A timer rings at its end. It could ring a second late while the bar
+  was busy drawing its line.
+
 ## v0.224.7
 
 - Tests and CI only; nothing you see changes.

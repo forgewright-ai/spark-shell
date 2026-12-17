@@ -149,12 +149,21 @@ timer_wait_end() {   # timer_wait_end END -- until END, a fifth of a second at a
     _twe0=$(date +%s); _twet=0
     while _twed=$(date +%s); [ "$_twed" -lt "$1" ] && [ "$_twed" -ge "$_twe0" ] && [ "$_twet" -lt 15 ]; do sleep 0.2; _twet=$((_twet + 1)); done
 }
+timer_ringer() {   # timer_ringer SECONDS -- one process that sleeps to the end SECONDS away, rings it and asks the bar for its line:
+    # the loop's own turns (a line drawn, a disk looked at) can take more than a second, and an end rung at the next look was a
+    # second late (#346). One for each end; it lives SECONDS at most
+    _trr=$(( $(date +%s) + $1 )); _trp=''; _tro=''
+    read -r _trp _tro 2>/dev/null < "$TMP/timer.ringer" || :
+    [ "$_tro" != "$_trr" ] || ! kill -0 "$_trp" 2>/dev/null || return 0
+    ( [ "$1" -le 2 ] || sleep $(( $1 - 2 )); timer_wait_end "$_trr"; [ -z "$(timer_ring)" ] || bar_redraw ) </dev/null >/dev/null 2>&1 &
+    printf '%s %s\n' "$!" "$_trr" > "$TMP/timer.ringer"
+}
 timer_tick() {   # each second of the bar's loop: each end come rung. 0: an end rung, the line is drawn again; 2: the last minute
-    # of one under way, whose seconds the line shows, _ttn its SECONDS<tab>WORDS; 1: nothing to say. An end two seconds off is
-    # waited for here: a line drawn between two looks would make it ring late
+    # of one under way, whose seconds the line shows, _ttn its SECONDS<tab>WORDS; 1: nothing to say. An end five seconds off
+    # gets its ringer, which wakes at the end itself
     timer_any || return 1
     _ttn=$(timer_next); _ttl=${_ttn%%"$TAB"*}
-    [ -z "$_ttn" ] || [ "$_ttl" -gt 2 ] || timer_wait_end $(( $(date +%s) + _ttl ))
+    [ -z "$_ttn" ] || [ "$_ttl" -gt 5 ] || timer_ringer "$_ttl"
     [ -z "$(timer_ring)" ] || return 0
     [ -n "$_ttn" ] && [ "$_ttl" -le 61 ] || return 1
     return 2
