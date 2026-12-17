@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.222.8
 
 - One click lights a file, a folder, a note, a reminder or an app
   found from home, and a second acts; files' places and jobs, "new
