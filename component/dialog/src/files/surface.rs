@@ -94,6 +94,15 @@ impl App {
         self.files.form_nav()
     }
 
+    /// The checks of the folder on screen; none of another's.
+    pub fn files_checks_shown(&self) -> &[String] {
+        if self.files_checks_any() {
+            &self.files.checks
+        } else {
+            &[]
+        }
+    }
+
     /// The active pane's checks stand on rows of the folder on screen.
     pub fn files_checks_any(&self) -> bool {
         self.files_pane_view().is_some_and(|(_, uri)| uri == self.files.checks_uri) && !self.files.checks.is_empty()
@@ -586,6 +595,26 @@ impl App {
         }
     }
 
+    /// A click on row `n`'s check area: the row is lit, and selected or let go; it never opens. Where no check can stand now
+    /// (a folder being picked, a question) the click is the row's.
+    pub fn check_clicked(&mut self, n: usize, now: std::time::Instant) {
+        let id = match self.picks().get(n) {
+            Some(Item::Folder(i)) => self
+                .folder
+                .as_ref()
+                .and_then(|(_, _, r)| r.rows.get(*i))
+                .filter(|r| checkable(r))
+                .map(|r| r.id.clone()),
+            _ => None,
+        };
+        let free = self.mode == Mode::Normal && self.files.page == Page::List && self.picking.is_none() && self.attaching.is_none();
+        let Some(id) = id.filter(|_| free) else { return self.clicked(n, now) };
+        self.reply = None;
+        self.last_click = None; // a click on the name after it is a first one
+        self.light(n);
+        self.files_toggle(&id);
+    }
+
     /// The select all and deselect all keys: the list's while it holds the keys, as Space; on the actions page their
     /// own rows.
     pub(crate) fn files_all_key(&mut self, key: HintKey) {
@@ -606,7 +635,13 @@ impl App {
 
     /// Every row the list shows that takes a check is checked: the ones found, while words are typed.
     fn files_check_shown(&mut self) {
-        let shown: Vec<String> = self.picks().iter().filter_map(|it| self.row_ref(it)).filter(|r| checkable(r)).map(|r| r.id.clone()).collect();
+        let shown: Vec<String> = self
+            .picks()
+            .iter()
+            .filter_map(|it| self.row_ref(it))
+            .filter(|r| checkable(r))
+            .map(|r| r.id.clone())
+            .collect();
         if shown.is_empty() {
             return self.refuse(&Self::files_key_words(HintKey::SelectAll));
         }

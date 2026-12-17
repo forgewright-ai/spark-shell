@@ -2,6 +2,9 @@
 
 ## vnext
 
+- Files and notes: click or tap left of a name to select it; the
+  click never opens the file. A selected file has a filled square, and
+  while one is selected the others show an empty square.
 - Files and notes: Ctrl+A selects every file the list shows, and
   Ctrl+Shift+A lets the selection go. Both are in F9 with their keys.
 
