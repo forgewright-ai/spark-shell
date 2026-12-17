@@ -8,8 +8,9 @@ each release), as root with tcpdump and tshark. It makes the profile as `on` doe
 nothing for SECONDS (200) and reads every packet of every interface, name lookups and UDP included. Each name asked for
 must be in NAMED with its reason, and each address talked to must come from a name asked for; else it fails and says which.
 
-Firefox opens its own home page here. A family may ship another as its own, left as it is: Fedora's is
-start.fedoraproject.org, a web page that loads from Fedora's sites, its forum's pictures and a content network.
+A family may ship a page of its own, left as it is and set aside here: Fedora's Firefox has start.fedoraproject.org as
+its home page and as a pinned shortcut, whose picture a new tab loads. That page loads from Fedora's sites, its forum's
+pictures and a content network.
 """
 import json
 import os
@@ -60,10 +61,10 @@ def profile(app, user):
         sys.exit("capture: no profile was made")
 
 
-def own_home_page(user):
-    """Firefox's own home page, where the family ships a web page as its own."""
+def familys_page_aside(user):
+    """Firefox's own home page and no pinned shortcut, whatever the family ships."""
     page = next(Path(user.pw_dir).glob(".mozilla/firefox/*/prefs.js")).with_name("user.js")
-    page.write_text('user_pref("browser.startup.homepage", "about:home");\n')
+    page.write_text('user_pref("browser.startup.homepage", "about:home");\nuser_pref("browser.newtabpage.pinned", "[]");\n')
     os.chown(page, user.pw_uid, user.pw_gid)
 
 
@@ -133,7 +134,7 @@ def main():
     user = pwd.getpwnam("ada")
     profile(app, user)
     if app == "firefox":
-        own_home_page(user)
+        familys_page_aside(user)
     with tempfile.TemporaryDirectory() as scratch:
         capture = scratch + "/all.pcap"
         run(app, user, seconds, capture)
