@@ -174,3 +174,17 @@ fn the_actions_beside_a_page_wear_the_chevron_and_keep_their_keys_in_line() {
     let keys: Vec<f64> = ["F3", "F8", "F6"].iter().map(|k| right.iter().find(|w| w.0 == *k).unwrap().1).collect();
     assert!(keys.iter().all(|x| *x == keys[0]), "the keys stand in one line: {keys:?}");
 }
+
+/// A file found by a search has a page and a step that views it: the actions beside it name the view once.
+#[test]
+fn the_actions_beside_a_page_name_the_view_once() {
+    let with = json!({"tool": call("files_open"), "page": "spark-shell://files/page/x", "more": [call("files_preview"), call("files_trash")]});
+    let mut a = at(vec![row("report", with)]);
+    light(&mut a, "report");
+    let s = frame(&mut a, 1920.0, 1080.0);
+    let views = common::words(&s)
+        .into_iter()
+        .filter(|w| w.1 > 1500.0 && w.0.to_lowercase().contains("view"))
+        .count();
+    assert_eq!(views, 1, "{:?}", common::words(&s));
+}

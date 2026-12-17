@@ -239,7 +239,7 @@ rem_act() {   # rem_act add|done|snooze|restore ARG
                 if [ -n "${REM_DELETED:-}" ]; then mkdir -p "$REM_DELETED" && mv "$_f" "$REM_DELETED/${_f##*/}" || { echo "$(tl 'could not delete %s' "$_t")"; return 1; }
                 else rm -f "$_f" || { echo "$(tl 'could not delete %s' "$_t")"; return 1; }; fi
                 rem_effect "$(printf '%s' "$_l" | cut -f2)" deleted "${REM_DELETED:-}"
-                bar_redraw; echo "deleted: $_t"; return 0
+                bar_redraw; echo "$(tl 'removed %s' "$_t")"; return 0
             fi
             if [ "$1" = 'done' ]; then   # put aside for REM_DONE_DAYS
                 mkdir -p "$CAL_DIR/done"; _f=$(printf '%s' "$_l" | cut -f4)

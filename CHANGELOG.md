@@ -2,19 +2,52 @@
 
 ## vnext
 
+- One click lights a file, a folder, a note, a reminder or an app
+  found from home, and a second acts; files' places and jobs, "new
+  note" and "N more" act on one click. A double click or tap acts
+  once, and a long press of a finger opens a row's actions.
+
+## v0.222.7
+
+- Every row and button in home is at least 44 pixels tall, so a finger
+  can hit it; found results and questions use the same rows as the
+  other pages.
+- A file found by a search lists "view" once in its actions.
+
+## v0.222.6
+
+
+
+## v0.222.5
+
+- F8 and Delete remove the selected item on every page that can:
+  layouts, reminders, themes, network drives, apps categories, Wi-Fi
+  networks, Bluetooth devices, printers and the rest, as in files.
+  Delete still edits the words while you type.
+- What can be undone is removed at once, and Ctrl+Z brings back each
+  one in turn. What cannot be undone asks first. A saved theme and a
+  network drive no longer do both.
+- A theme that comes back brings its wallpaper. A recent layout you
+  forget can come back too.
+
+## v0.222.4
+
+- In home, a row that opens a page ends in the theme's arrow, so you
+  can tell it from a row that selects.
+- F9 lists a row's own action too, where it said "no actions here".
+
+## v0.222.3
+
+
+
+## v0.222.2
+
 - Files: after Enter on "..", Up and Down move the light at once, as
   after Esc; the folder you came from is lit.
 - Files' key row says F9 for actions, as every other page does; Tab
   still opens them.
 - An app opened with Enter from home takes the screen: home stepped
   aside only when the focus left it before the app said it was open.
-- In home, a row that opens a page ends in the theme's arrow, so you
-  can tell it from a row that selects.
-- F9 lists a row's own action too, where it said "no actions here".
-- One click lights a file, a folder, a note, a reminder or an app
-  found from home, and a second acts; files' places and jobs, "new
-  note" and "N more" act on one click. A double click or tap acts
-  once, and a long press of a finger opens a row's actions.
 
 ## v0.222.1
 

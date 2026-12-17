@@ -94,6 +94,9 @@ fn delete_after_a_filter_removes_the_lit_entry_and_a_letter_at_the_cursor_stays_
         .position(|it| matches!(it, Item::Row(0, 1)))
         .expect("the filter keeps ssh box.local");
     app.hint_key(HintKey::Delete);
+    assert!(app.running.is_none(), "the words still have the keys: nothing is removed");
+    app.list_keys = true; // Down hands the list the keys
+    app.hint_key(HintKey::Delete);
     assert_eq!(ran(&app).map(|(n, _)| n), Some("clipboard_remove".into()));
 }
 

@@ -22,6 +22,15 @@ pub struct Call {
     pub key: Option<String>,
 }
 
+/// A row's own removal: the one its provider names, else the first of its steps that is one (REMOVALS).
+fn removal(r: &Value) -> Option<Call> {
+    let named = r.get("delete").and_then(call);
+    named.or_else(|| {
+        let steps = r.get("more").and_then(Value::as_array)?;
+        steps.iter().filter_map(call).find(|c| crate::app::REMOVALS.contains(&c.name.as_str()))
+    })
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub id: String,
@@ -60,7 +69,7 @@ pub struct Row {
     pub quiet: bool,
     /// What the row looks like on the desktop while it is lit, nothing kept (a palette, #183).
     pub look: Option<Call>,
-    /// The call Delete runs on the lit row, as its own step (a clipboard entry removed, A4).
+    /// The call F8 and Delete run on the lit row, as its own step: the removal among its steps.
     pub delete: Option<Call>,
     /// A picture of what the row brings (a wallpaper), drawn beside the list while the row is lit.
     pub preview: Option<String>,
@@ -654,7 +663,7 @@ pub fn rows(text: &str) -> Option<Rows> {
             place: place(r.get("place")),
             quiet: r.get("quiet").and_then(Value::as_bool).unwrap_or(false),
             look: r.get("look").and_then(call),
-            delete: r.get("delete").and_then(call),
+            delete: removal(r),
             preview: preview(r.get("preview")),
             page: r
                 .get("page")

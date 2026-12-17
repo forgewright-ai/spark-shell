@@ -393,7 +393,7 @@ impl State {
                 l.blank();
                 if c != OTHER {
                     l.row("", &spark_theme::lang::tr("rename"), "", Some(Action::Rename(c.clone())));
-                    l.row("", &spark_theme::lang::tr("delete"), "", Some(Action::Delete(c.clone())));
+                    l.row("", &spark_theme::lang::tr("remove"), "", Some(Action::Delete(c.clone())));
                 } else {
                     l.note(&spark_theme::lang::tr("other is where an app goes when no mapping and no choice places it"));
                 }

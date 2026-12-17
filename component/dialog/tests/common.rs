@@ -264,3 +264,33 @@ pub fn html_runs(buf: &Buffer, pal: &Palette, caption: &str, picture: &str) -> S
     out.push_str("</div></div>");
     out
 }
+
+/// The text's size in the measures a face of `points` has, as Monaspace's at 12 does.
+pub fn at_points(points: f64) -> Metrics {
+    let k = points / 12.0;
+    let r = |v: f64| (v * k).round();
+    Metrics {
+        cw: r(M.cw),
+        ch: r(M.ch),
+        up: r(M.up),
+        sw: r(M.sw),
+        sh: r(M.sh),
+        sup: r(M.sup),
+        big: Metrics::big_of(r(M.cw), r(M.up)),
+    }
+}
+
+/// The targets smaller than a finger's 44 pixels, each way (#a5-home-consistency). A row its list's edge cuts is the
+/// list's scroll, not a size.
+pub fn under_a_finger(s: &Scene) -> Vec<String> {
+    s.hits
+        .iter()
+        .filter(|t| {
+            let cut = s.lists.iter().any(|l| (t.y - l.y).abs() < 0.5 || (t.y + t.h - l.y - l.h).abs() < 0.5);
+            // the menu's mark has all there is between the window's edge and the search line's text
+            let edge = t.target == scene::Target::Mark && t.x == 0.0;
+            (t.w < 44.0 && !edge) || (t.h < 44.0 && !cut)
+        })
+        .map(|t| format!("{:?} {}x{}", t.target, t.w, t.h))
+        .collect()
+}

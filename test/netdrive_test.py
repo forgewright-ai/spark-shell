@@ -354,7 +354,7 @@ class StorageProvider(unittest.TestCase):
             got = p.call("storage_forget", address="smb://nas/photos")   # saved, not connected
             self.assertEqual(got["structuredContent"]["receipt"], "forgot photos on nas")
             undo = got["structuredContent"]["undo"]
-            self.assertEqual(undo["arguments"], {"address": "smb://fixture@nas/photos", "saved": "login", "connected": "no"})
+            self.assertEqual(undo["arguments"], {"address": "smb://fixture@nas/photos", "saved": "login", "connected": "no", "record": "forget"})
             self.assertEqual((self.saved.read_text(), self.mounted()), ("", []))
             got = p.call(undo["name"], **undo["arguments"])
             self.assertEqual((got["isError"], got["structuredContent"]["receipt"]), (False, "photos on nas is as it was"))
@@ -366,6 +366,28 @@ class StorageProvider(unittest.TestCase):
             p.call(undo["name"], **undo["arguments"])
             self.assertIn("smb://nas/public\tjo smith\t-\tpublic on nas\n", self.saved.read_text())
             self.assertEqual(self.mounted(), ["smb://nas/public/"])
+
+    def test_a_forgets_undo_reads_its_record_alone(self):
+        """Red's condition (#a5-home-consistency, PR 4): the record is in the state folder, 0600, with no password; its
+        undo goes to the address and the user there, whatever the call says; with no record kept, nothing is forgotten."""
+        record = self.home / "state/spark-shell/netdrives.forgotten"
+        with Provider(self, section="storage") as p:
+            p.call("storage_connect", address="smb://nas/photos", user="fixture", password=SECRET)
+            undo = p.call("storage_forget", address="smb://nas/photos")["structuredContent"]["undo"]
+            self.assertEqual(record.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(record.read_text().rstrip("\n").split("\x1f")[1:], ["smb://nas/photos", "fixture", "-", "yes"])
+            got = p.call("storage_restore", address="smb://mallory@nas/photos", saved="login", connected="yes", record="forget")
+            self.assertFalse(got["isError"], got)
+            self.assertEqual(self.saved.read_text(), "smb://nas/photos\tfixture\t-\tphotos on nas\n", "the record's user and login, not the call's")
+            got = p.call(undo["name"], **undo["arguments"])
+            self.assertTrue(got["isError"], "a record is used once")
+            before = self.saved.read_text()
+            record.unlink(); record.mkdir()   # it cannot be written
+            got = p.call("storage_forget", address="smb://nas/photos")
+            self.assertTrue(got["isError"], got)
+            self.assertIn("its undo could not be kept", json.dumps(got))
+            self.assertEqual((self.saved.read_text(), self.mounted()), (before, ["smb://nas/photos/"]), "still saved, still connected")
+        self.secret_nowhere()
 
     def test_undo_of_a_share_another_program_mounted_leaves_it_unsaved(self):
         w = world(); w["mounts"] = [{"uri": "smb://ada@nas/public/", "name": "public on nas", "path": str(self.home)}]
