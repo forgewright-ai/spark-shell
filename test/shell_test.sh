@@ -11620,10 +11620,11 @@ n5=0; for _yd in "$th_dir"/*/palette.env; do [ ! -f "$_yd" ] || n5=$((n5 + 1)); 
 n6=$(ans 2 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.text == "the-sounding-gate (yours)") | [.more[].arguments.name] | unique | join(" ")')
 n7=$(ans 3 | jq -r '.result.contents[0].text | fromjson | [.rows[].id] | length - (unique | length)')
 n8=$(ans 4 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:room:exhibition:cinematic-worlds") | .columns[0]')
+n9=$(ans 4 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:room:saved") | .columns[0]')   # the gallery has it once, as that work
 [ -f "$th_dir/the-sounding-gate/palette.env" ] && [ "$n3" -ge 2 ] && [ "$n5" = "$n3" ] && [ "$n1" = "$n3 themes" ] && [ "$n4" = "$n1" ] \
-    && [ "$n6" = the-sounding-gate ] && [ "$n7" = 0 ] && [ "$n8" = "$(jq -r '.exhibitions[] | select(.id == "cinematic-worlds") | .works | length' "$REPO/gallery/core/curation.json") works" ] \
+    && [ "$n6" = the-sounding-gate ] && [ "$n7" = 0 ] && [ "$n9" = "$((n3 - 1)) works" ] && [ "$n8" = "$(jq -r '.exhibitions[] | select(.id == "cinematic-worlds") | .works | length' "$REPO/gallery/core/curation.json") works" ] \
     && ok "provide theme: the Your themes row counts the themes its page lists; one of yours under a bundled work's name is among them, said as yours, and its exhibition counts as before" \
-    || bad "your themes count" "$n1 | $n2 | $n3 | $n4 | $n5 | $n6 | $n7 | $n8"
+    || bad "your themes count" "$n1 | $n2 | $n3 | $n4 | $n5 | $n6 | $n7 | $n8 | $n9"
 # deleted, the copy leaves the bundled work, which still answers to the name: it stays among the last looks
 [ ! -f "$st_dir/theme.history" ] || cp "$st_dir/theme.history" "$H/history.yours"
 printf '1\tthe-sounding-gate\n' >> "$st_dir/theme.history"

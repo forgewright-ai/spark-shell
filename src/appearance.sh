@@ -76,7 +76,7 @@ appearance_gallery() {
         | [($c[0].exhibitions // [])[] | select(.status == "open") as $e | works($e.works) as $w | select(($w | length) > 0)
             | {id: ("theme:room:exhibition:" + $e.id), text: $e.title, group: "exhibitions", columns: [count($w)], line: $e.note,
                children: ("spark-shell://theme/rows/gallery/collection/exhibition/" + $e.id), page: $w[0].page, chip: $w[0].chip, choice: true, sign: "opens"}] as $shows
-        | [$all[] | select(._kind == "saved")] as $saved
+        | [$all[] | select(._kind == "saved" and (._twin | not))] as $saved
         | (if ($saved | length) > 0 then
             [{id: "theme:room:saved", text: "saved themes", group: "your collection", choice: true, columns: [count($saved)],
               children: "spark-shell://theme/rows/gallery/collection/saved", sign: "opens", page: $saved[0].page, chip: $saved[0].chip}]
@@ -92,7 +92,8 @@ appearance_gallery() {
 }
 
 # One section, exhibition or collection of yours. A work keeps its id, preview,
-# palette and apply, and a theme of yours keeps its precedence by name.
+# palette and apply, and a theme of yours keeps its precedence by name: under a bundled
+# work's name it is that work here, and a row of its own in Your themes alone.
 appearance_gallery_collection() {
     art_index > "$TMP/theme.index"
     appearance_gallery_entries | jq -ec --arg room "$1" --slurpfile c "$CORE_DIR/curation.json" --slurpfile idx "$TMP/theme.index" --arg sep "$PANEL_SEP" --slurpfile T "$(lang_json)" "$APPEARANCE_CURATION"'
@@ -103,7 +104,7 @@ appearance_gallery_collection() {
             ($c[0].exhibitions // [] | .[] | select(.status == "open" and .id == ($room | ltrimstr("exhibition/")))) as $e
             | works($e.works) as $w | if ($w | length) > 0 then collection($e.title; $e.note; $w) else empty end
           elif $room == "saved" then
-            [$all[] | select(._kind == "saved")] as $w | collection("saved themes"; count($w); $w)
+            [$all[] | select(._kind == "saved" and (._twin | not))] as $w | collection("saved themes"; count($w); $w)
           elif ($room | startswith("local/")) then
             ($room | ltrimstr("local/")) as $slug
             | [$all[] | select(._kind == "local" and ._room == $slug)] as $w
