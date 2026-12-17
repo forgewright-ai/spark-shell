@@ -74,6 +74,21 @@ def home(desk, name):
     grim(desk, f"{name}-home")
 
 
+def settings(desk):
+    """Settings > theme, its interface page and its apps page, by the keys."""
+    desk.sway("workspace 1")
+    desk.shell("desktop", "home", "theme")
+    desk.until(lambda: (desk.dialog() or {}).get("visible"), "the theme page", 40)
+    time.sleep(8)
+    grim(desk, "4-theme")
+    for step, keys in (("4-theme-interface", ["Down"] * 4 + ["Return"]), ("4-theme-apps", ["Escape", "Down", "Return"])):
+        for key in keys:
+            desk.key("-k", key)
+            time.sleep(1.5)
+        time.sleep(4)
+        grim(desk, step)
+
+
 def main():
     fenced()
     tree, out, dialog = sys.argv[1:4]
@@ -96,6 +111,7 @@ def main():
             for app in APPS:
                 picture(desk, app, step)
                 seed_lives(desk, app, step)
+        settings(desk)
         for app in APPS:   # last: the driver puts every setting it touched back to the app's default as it ends
             scheme(desk, app, "everforest-dark")
             seed_lives(desk, app, "after the driver")
