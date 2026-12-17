@@ -606,8 +606,8 @@ fn in_a_folder() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>
     ]);
     let root = json!({"title": "files", "rows": [{"id": "files:root:a", "sign": "opens", "text": "~", "tool": null, "more": [], "columns": [], "children": "spark-shell://files/rows/aG9tZQ", "group": null}], "short": ["files:root:a"]});
     let folder = json!({"title": "~", "here": "/data/me", "rows": [
-        {"id": "files:dir:d", "sign": "opens", "text": "documents", "tool": {"name": "files_browse", "arguments": {"path": "/data/me/documents"}}, "more": [{"name": "files_trash", "arguments": {"path": "/data/me/documents"}}], "columns": [], "children": "spark-shell://files/rows/ZG9jcw", "group": null},
-        {"id": "files:file:i", "sign": "blank", "text": "invoice.pdf", "tool": {"name": "files_open", "arguments": {"path": "/data/me/invoice.pdf"}}, "more": [{"name": "files_move", "arguments": {"path": "/data/me/invoice.pdf"}, "pick": "to"}, {"name": "files_trash", "arguments": {"path": "/data/me/invoice.pdf"}}], "columns": ["2 MB", "today"], "children": null, "group": null}
+        {"id": "files:dir:d", "object": true, "sign": "opens", "text": "documents", "tool": {"name": "files_browse", "arguments": {"path": "/data/me/documents"}}, "more": [{"name": "files_trash", "arguments": {"path": "/data/me/documents"}}], "columns": [], "children": "spark-shell://files/rows/ZG9jcw", "group": null},
+        {"id": "files:file:i", "object": true, "sign": "blank", "text": "invoice.pdf", "tool": {"name": "files_open", "arguments": {"path": "/data/me/invoice.pdf"}}, "more": [{"name": "files_move", "arguments": {"path": "/data/me/invoice.pdf"}, "pick": "to"}, {"name": "files_trash", "arguments": {"path": "/data/me/invoice.pdf"}}], "columns": ["2 MB", "today"], "children": null, "group": null}
     ], "short": []});
     let script: Script = Box::new(move |v, send| {
         if v.get("method").and_then(Value::as_str) == Some("resources/read") && v.pointer("/params/uri") != Some(&json!("spark-shell://files/rows")) {

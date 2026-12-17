@@ -35,6 +35,7 @@ fn open_window(name: &str, title: &str) -> serde_json::Value {
     );
     r["columns"] = json!([title]);
     r["more"] = json!([{"name": "window_close", "arguments": {"name": name}, "said": "close"}]);
+    r["object"] = json!(true);
     r
 }
 
@@ -808,11 +809,11 @@ fn back_has_more_doors_than_its_chip() {
     assert!(app.can_go_back());
     app.left();
     assert_eq!(app.view, View::Home, "Left goes back, as Right opens");
-    app.clicked(0, t0);
+    app.clicked(0, t0 + std::time::Duration::from_secs(1)); // a click of its own: one close behind is a double click's
     app.backspace();
     assert_eq!(app.view, View::Home, "Backspace on an empty prompt goes back");
     // words typed: Left moves the cursor and Backspace deletes, as before
-    app.clicked(0, t0);
+    app.clicked(0, t0 + std::time::Duration::from_secs(2));
     for c in "fire".chars() {
         app.typed(c);
     }
@@ -1089,7 +1090,7 @@ fn a_wrapped_key_bar_takes_the_air_above_it_and_leaves_the_last_row_empty() {
     // drawn on the edge; wide, the one line stays at h-2 with the last row empty
     let root = json!({"title": "files", "rows": [{"id": "files:root:a", "sign": "opens", "text": "~", "tool": null, "more": [], "columns": [], "children": "spark-shell://files/rows/aG9tZQ", "group": null}], "short": ["files:root:a"]});
     let folder = json!({"title": "~", "rows": [
-        {"id": "files:file:n", "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": "/x/notes.md"}},
+        {"id": "files:file:n", "object": true, "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": "/x/notes.md"}},
          "more": [{"name": "files_show", "arguments": {"path": "/x/notes.md"}}], "columns": ["12 B", "today"], "children": null, "group": null,
          "page": "spark-shell://files/page/bm90ZXM"}
     ], "short": []});

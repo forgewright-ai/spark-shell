@@ -26,7 +26,7 @@ fn provider(label: &str, title: &str, rows: Value, tools: Value) -> Provider {
 fn window(id: &str, app: &str, title: &str, group: &str, ws: u32, placed: &str, front: bool) -> Value {
     json!({"id": format!("window:focus {id}"), "sign": "opens", "text": app, "group": group, "columns": [title], "children": null,
     "wide": [title, placed], "line": format!("{app} \u{b7} {title} \u{b7} workspace {ws} \u{b7} {placed}"), "front": front,
-    "page": format!("spark-shell://window/page/{id}"),
+    "page": format!("spark-shell://window/page/{id}"), "object": true,
     "tool": {"name": "window_focus", "arguments": {"name": id}, "said": "put in front"},
     "more": [
         {"name": "window_move", "arguments": {"name": id}, "said": "move to workspace", "value": ws.to_string(), "children": format!("spark-shell://window/rows/move/{id}")},
@@ -49,7 +49,7 @@ fn arrange(value: &str) -> Value {
 fn layout(name: &str, apps: &str, why: &str) -> Value {
     json!({"id": format!("layout:open {name}"), "sign": "opens", "text": name, "group": "layouts", "columns": [apps], "wide": [apps, why], "children": null,
         "line": format!("{name} \u{b7} {apps} \u{b7} {why}"), "tool": {"name": "layout_open", "arguments": {"name": name}, "said": "open"},
-        "page": format!("spark-shell://layout/page/{name}"),
+        "page": format!("spark-shell://layout/page/{name}"), "object": true,
         "more": [{"name": "layout_rename", "arguments": {"name": name}, "ask": ["to"], "said": "rename"},
                  {"name": "layout_delete", "arguments": {"name": name}, "said": "delete"}]})
 }
@@ -475,7 +475,7 @@ fn a_terminal_session_has_the_layouts_alone() {
         "no desktop",
         json!([]),
         json!([{"id": "layout:open writing", "sign": "opens", "text": "writing", "group": "layouts", "columns": ["foot, firefox"], "more": [], "children": null,
-            "line": "writing \u{b7} foot, firefox \u{b7} opens in tmux", "tool": {"name": "layout_open", "arguments": {"name": "writing"}}}]),
+            "line": "writing \u{b7} foot, firefox \u{b7} opens in tmux", "object": true, "tool": {"name": "layout_open", "arguments": {"name": "writing"}}}]),
     );
     at_workspace(&mut app);
     assert_eq!(app.subtitle(), "no desktop");

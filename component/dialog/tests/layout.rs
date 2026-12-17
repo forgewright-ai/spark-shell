@@ -49,7 +49,7 @@ fn sized(group: &str, id: &str, text: &str, size: &str) -> Value {
 
 fn program(name: &str, cpu: &str, mem: &str, n: u32) -> Value {
     let procs = if n == 1 { "1 process".to_string() } else { format!("{n} processes") };
-    json!({"id": format!("system:program:{name}"), "sign": "blank", "text": name, "more": [], "children": null, "group": null,
+    json!({"id": format!("system:program:{name}"), "object": true, "sign": "blank", "text": name, "more": [], "children": null, "group": null,
         "columns": [cpu, mem], "wide": [format!("{cpu} cpu"), mem, procs], "tool": null,
         "line": format!("{name} {SEP} {cpu} cpu {SEP} {mem} {SEP} {procs}"), "page": format!("spark-shell://system/page/{name}")})
 }

@@ -21,6 +21,8 @@ pub struct Line<A> {
     pub key: String,
     /// An app's icon before its words (#230): its two cells at the indent, the words three cells further on.
     pub icon: Option<Icon>,
+    /// An object (the click rule): a click lights it, a second acts. An app in the list, or found from home.
+    pub object: bool,
 }
 
 /// An app's icon in its row (#230): the picture the apps adapter cached at the cell's size, drawn as sixel in the
@@ -53,6 +55,7 @@ impl<A> Default for Line<A> {
             disabled: false,
             key: String::new(),
             icon: None,
+            object: false,
         }
     }
 }
