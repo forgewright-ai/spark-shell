@@ -161,6 +161,7 @@ RENDERS=".tmux.conf .config/btop/btop.conf .config/starship.toml .config/spark-s
 SH=$REPO/spark-shell
 SPARK_SHELL_MOVED=1; export SPARK_SHELL_MOVED   # a plain on never moves the tree under test to a release; the update section's clones are moved
 SRC=$(mktemp); cat "$SH" "$REPO"/src/*.sh > "$SRC"   # the program's text, the entry and its modules, for the checks that read the source
+ROWS_SEEN=$(tmpd)/rows; : > "$ROWS_SEEN"   # every row a provider gave the part, for the click rule's check at its end
 sys=$(dirname "$(command -v uname)"):/usr/bin:/bin   # the system's tools alone; a uname put first on PATH (the Linux halves on a Mac) stays
 
 # --- the parts --------------------------------------------------------------
@@ -764,7 +765,7 @@ mcp_program() {
     elif [ "${MCP_NATIVE:-}" = 1 ]; then python3 "$REPO/test/mcp_client.py" sh "$SH" provide "$1"
     else sh "$SH" provide "$1"; fi
 }
-mcp() { _s=$1; shift; mcp_wire "$@" | mcp_program "$_s" > "$H/mcp.raw" 2> "$H/mcp.err" || { _ms=$?; printf '  provide %s ended %s: %s\n' "$_s" "$_ms" "$(tail -3 "$H/mcp.err" | tr '\n' ' ')"; return "$_ms"; }; jq -c 'select(.id != "fixture-initialize")' "$H/mcp.raw" > "$H/mcp.out"; }
+mcp() { _s=$1; shift; mcp_wire "$@" | mcp_program "$_s" > "$H/mcp.raw" 2> "$H/mcp.err" || { _ms=$?; printf '  provide %s ended %s: %s\n' "$_s" "$_ms" "$(tail -3 "$H/mcp.err" | tr '\n' ' ')"; return "$_ms"; }; jq -c 'select(.id != "fixture-initialize")' "$H/mcp.raw" > "$H/mcp.out"; jq -c '.result.contents[0].text? // empty | fromjson? | .rows[]?' "$H/mcp.out" >> "$ROWS_SEEN" 2>/dev/null || :; }
 mcp_person() { MCP_NATIVE=1 mcp "$@"; }   # explicit native consent; the client label alone has no authority
 
 ans() { jq -c --argjson i "$1" 'select(.id == $i)' "$H/mcp.out"; }   # ans ID -> that answer
@@ -15262,6 +15263,15 @@ if [ -r /proc/self/stat ]; then
     [ -z "$_lk" ] && ok "tests: no process outlives the suite in one of its scratch homes" || bad "a process outlives the suite in its scratch home" "$_lk"
 else noproc
 fi
+
+# the click rule (#a5-home-consistency): a row says what it is. Every object the dialog's old list of providers named,
+# and a reminder, carries object: a file, a folder, a link, a trashed file, a program, a package, a folder of System's,
+# a clipboard entry, the screens' map, a window, a layout, a note. No other row does: a place, a job, this folder, a new note
+_ob=$(jq -rs 'def want: ((.id // "") | test("^files:(file|dir|link|trashed):|^system:(program|package|folder):|^clipboard:entry:|^display:map$"))
+        or ((.tool.name? // "") | test("^(window_focus|layout_open|notes_open)$")) or (((.id // "") | startswith("reminders:")) and .date != null);
+    "\([.[] | select(want)] | length) \([.[] | select(want != (.object == true)) | .id] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
+case $_ob in [0-9]*' ') ok "provide: a row says it is an object, and only an object does: the click rule's list of rows by provider is gone ($_ob of $(grep -c '' "$ROWS_SEEN") rows the providers gave)" ;;
+    *) bad "rows that say object" "$_ob" ;; esac
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part

@@ -96,6 +96,8 @@ pub struct Row {
     pub back: bool,
     /// A row that shows what it holds before its arrow, a choice with a list behind it.
     pub choice: bool,
+    /// An object (the dialog design notes, the click rule): a click lights it, a second acts; its provider says so.
+    pub object: bool,
     /// A row that stands only while a model answers, or only while none does.
     pub when_model: Option<bool>,
     /// The screens, drawn to scale from their places (v0.167).
@@ -693,6 +695,7 @@ pub fn rows(text: &str) -> Option<Rows> {
             end: r.get("end").and_then(Value::as_bool).unwrap_or(false),
             back: r.get("back").and_then(Value::as_bool).unwrap_or(false),
             choice: r.get("choice").and_then(Value::as_bool).unwrap_or(false),
+            object: r.get("object").and_then(Value::as_bool).unwrap_or(false),
             when_model: r.get("when_model").and_then(Value::as_bool),
             map: crate::display::screens::read(r),
         })

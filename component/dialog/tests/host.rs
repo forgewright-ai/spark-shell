@@ -777,10 +777,10 @@ fn files_stub(calls: Arc<Mutex<Vec<Value>>>, home: String) -> Script {
     let root = json!({"title": "files", "rows": [{"id": "files:root:a", "sign": "opens", "text": "~", "tool": null, "more": [], "columns": [], "children": "spark-shell://files/rows/aG9tZQ", "group": null}], "short": ["files:root:a"]});
     let note = format!("{}/notes.md", home);
     let folder = json!({"title": "~", "rows": [
-        {"id": "files:dir:d", "sign": "opens", "text": "docs", "tool": null, "more": [], "columns": ["3 items"], "children": "spark-shell://files/rows/ZG9jcw", "group": null},
-        {"id": "files:file:n", "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}},
+        {"id": "files:dir:d", "object": true, "sign": "opens", "text": "docs", "tool": null, "more": [], "columns": ["3 items"], "children": "spark-shell://files/rows/ZG9jcw", "group": null},
+        {"id": "files:file:n", "object": true, "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}},
          "more": [{"name": "files_show", "arguments": {"path": note}}, {"name": "files_attach", "arguments": {"path": note}}], "columns": ["12 B", "today"], "children": null, "group": null},
-        {"id": "files:file:p", "sign": "blank", "text": "photo.png", "tool": {"name": "files_open", "arguments": {"path": "/x/photo.png"}}, "more": [], "columns": ["4.8 MB", "today"], "children": null, "group": null},
+        {"id": "files:file:p", "object": true, "sign": "blank", "text": "photo.png", "tool": {"name": "files_open", "arguments": {"path": "/x/photo.png"}}, "more": [], "columns": ["4.8 MB", "today"], "children": null, "group": null},
         {"id": "files:total", "sign": "blank", "text": "2 files", "tool": null, "more": [], "columns": [], "children": null, "group": null}
     ], "short": []});
     let tools = json!([
@@ -3002,17 +3002,17 @@ fn manager_stub(calls: Arc<Mutex<Vec<Value>>>, home: String) -> Script {
     ];
     home_more.extend(steps(&note).as_array().unwrap().iter().cloned());
     let folder = json!({"title": "~", "here": home, "rows": [
-        {"id": "files:dir:d", "sign": "opens", "text": "docs", "tool": {"name": "files_browse", "arguments": {"path": docs}, "said": "open in the system file manager"}, "more": steps(&docs), "columns": ["3 items"], "children": "spark-shell://files/rows/ZG9jcw", "group": null},
-        {"id": "files:file:n", "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}, "said": "open"}, "more": home_more, "columns": ["12 B", "today"], "children": null, "group": null},
+        {"id": "files:dir:d", "object": true, "sign": "opens", "text": "docs", "tool": {"name": "files_browse", "arguments": {"path": docs}, "said": "open in the system file manager"}, "more": steps(&docs), "columns": ["3 items"], "children": "spark-shell://files/rows/ZG9jcw", "group": null},
+        {"id": "files:file:n", "object": true, "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}, "said": "open"}, "more": home_more, "columns": ["12 B", "today"], "children": null, "group": null},
         {"id": "files:total", "sign": "blank", "text": "1 file \u{b7} 12 B", "tool": null, "more": [{"name": "files_browse", "arguments": {"path": home}, "said": "open in the system file manager"}], "columns": [], "children": null, "group": "this folder"},
         {"id": "files:new-folder", "sign": "opens", "text": "new folder", "tool": {"name": "files_new_folder", "arguments": {"path": home}, "ask": ["name"], "said": "new folder"}, "more": [], "columns": [], "children": null, "group": "this folder"}
     ], "short": []});
     let inside = json!({"title": "~/docs", "here": docs, "rows": [
         {"id": "files:up", "sign": "opens", "text": "..", "tool": null, "more": [], "columns": [], "children": "spark-shell://files/rows/aG9tZQ", "group": null},
-        {"id": "files:file:r", "sign": "blank", "text": "report.pdf", "tool": {"name": "files_open", "arguments": {"path": format!("{}/report.pdf", docs)}, "said": "open"}, "more": steps(&format!("{}/report.pdf", docs)), "columns": ["2 MB", "today"], "children": null, "group": null}
+        {"id": "files:file:r", "object": true, "sign": "blank", "text": "report.pdf", "tool": {"name": "files_open", "arguments": {"path": format!("{}/report.pdf", docs)}, "said": "open"}, "more": steps(&format!("{}/report.pdf", docs)), "columns": ["2 MB", "today"], "children": null, "group": null}
     ], "short": []});
     let found = json!({"title": "find notes", "rows": [
-        {"id": "files:file:n", "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}, "said": "open"}, "more": [], "columns": ["12 B", "today", "~"], "children": null, "group": null}
+        {"id": "files:file:n", "object": true, "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}, "said": "open"}, "more": [], "columns": ["12 B", "today", "~"], "children": null, "group": null}
     ], "short": []});
     let path_prop = json!({"type": "string", "minLength": 2, "maxLength": 4096, "format": "path"});
     let tools = json!([
@@ -3126,6 +3126,7 @@ fn right_on_a_row_opens_its_steps_in_the_providers_words_and_enter_runs_one() {
             "copy path",
             "trash",
             "select",
+            "select all",
             "show the first lines",
             "new folder",
             "open in the system file manager",

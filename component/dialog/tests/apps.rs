@@ -1215,6 +1215,29 @@ fn f9_on_an_app_found_from_home_opens_its_details_and_esc_brings_the_words_back(
 }
 
 #[test]
+fn an_app_found_from_home_lights_first_whatever_page_apps_was_left_on() {
+    // the click rule (#a5-home-consistency): left on an app's details, Apps once made a found app open on one click
+    let mut a = app();
+    a.apps.page = Page::Details(ID.into());
+    a.view = View::Home;
+    a.came_from.clear();
+    for c in "editor".chars() {
+        a.typed(c);
+    }
+    let n = a
+        .picks()
+        .iter()
+        .position(|x| matches!(x, Item::Apps(l) if l.action == Some(Action::Launch(ID.into()))))
+        .expect("the editor, found");
+    let t0 = std::time::Instant::now();
+    a.clicked(n, t0);
+    assert!(a.apps.pending.is_none() && a.sel == n, "lit, not opened");
+    a.clicked(n, t0 + std::time::Duration::from_millis(200));
+    assert!(a.apps.pending.as_ref().is_some_and(|(_, op)| op == "launch"), "the second click opens it");
+    cleanup(&a);
+}
+
+#[test]
 fn right_goes_in_to_an_apps_details_as_f9_does_and_left_goes_back() {
     // the owner, 2026-11-20: Right goes in one level, Left goes back one. An app's details are the level under it:
     // Right shows them and opens no app

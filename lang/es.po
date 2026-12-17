@@ -9037,6 +9037,9 @@ msgstr "trabajos"
 msgid "again"
 msgstr "otra vez"
 
+msgid "select all"
+msgstr "seleccionar todo"
+
 msgid "select"
 msgstr "seleccionar"
 

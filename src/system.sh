@@ -358,7 +358,7 @@ system_software_list() {   # system_software_list apps|tools|parts -> the packag
     awk -F '\t' -v k="$_tsk" '$1 == k { printf "%s\t%s\t%s\n", $2, $3, $4 }' "$TMP/sbom" | scrub_text | jq -Rn --arg k "$_tsk" --arg l "$1" --arg sep "$PANEL_SEP" '
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         [inputs | split("\t") | ("system:package:" + $k + ":" + .[0]) as $id
-            | {id: $id, sign: "blank", text: .[0], tool: null, more: [], columns: [.[1]], children: null, group: null,
+            | {id: $id, sign: "blank", text: .[0], tool: null, more: [], columns: [.[1]], children: null, group: null, object: true,
                line: ([.[0], .[1], .[2]] | map(select(. != "" and . != "?")) | join(" " + $sep + " ")), page: ("spark-shell://system/page/" + ($id | b64))}]
         | {title: $l, state: "", rows: ., short: []}'
 }
@@ -446,11 +446,11 @@ system_space_page() {   # -> the space page: the disk, cleanup, home's folders, 
            (row("system:caches"; "app caches") | .group = "cleanup" | .columns = [$cache] | .page = ("spark-shell://system/page/" + ("system:space:caches" | b64))
                | .line = (("app caches" | tr) + " " + $sep + " " + ("%s by folder" | tr | sub("%s"; $cached)))),
            ($f[:$n][] | . as $d | ("system:folder:" + $d.name) as $id
-               | row($id; $d.name) | .group = "home" | .columns = [$d.size]
+               | row($id; $d.name) | .group = "home" | .columns = [$d.size] | .object = true
                | .line = ([$d.name, $d.size, (if $d.hidden then ("hidden folder" | tr) else ("folder" | tr) end)] | join(" " + $sep + " "))
                | .page = ("spark-shell://system/page/" + ($id | b64))
                | (if $d.hidden then . else .children = $d.uri end)),
-           (if $loose == "" then empty else (row("system:folder:~"; ("files in home" | tr)) | .group = "home" | .columns = [$loose] | .children = $home
+           (if $loose == "" then empty else (row("system:folder:~"; ("files in home" | tr)) | .group = "home" | .columns = [$loose] | .children = $home | .object = true
                | .line = (("files in home" | tr) + " " + $sep + " " + $loose + " " + $sep + " " + ("files directly in ~" | tr))) end),
            (if $rest == "" then empty else ($rest | split("\t")) as $r | (row("system:space:more"; (if $r[0] == "1" then $more1 else ($moren | sub("%s"; $r[0])) end)) | .group = "home" | .columns = [$restsize]) end),
            (if $part == "part" then (row("system:space:part"; "some folders took too long to measure") | .group = "home" | .muted = true) else empty end),
@@ -491,7 +491,7 @@ system_running_page() {   # -> every program, the busiest first, with put in fro
         [inputs | split("\t") | {name: .[0], cpu: (.[1] | tonumber), private: (.[2] | tonumber), count: .[4], uids: (.[5] | split(",")), window: .[9]}
             | . as $g | ($g.uids == [$me]) as $mine | ("system:program:" + $g.name) as $id
             | ($g.uids | map($users[.] // .) | join(", ")) as $who
-            | {id: $id, sign: "blank", text: $g.name, more: [], children: null, group: null,
+            | {id: $id, sign: "blank", text: $g.name, more: [], children: null, group: null, object: true,
                columns: ["\($g.cpu)%", ($g.private | size)],
                wide: ["\($g.cpu)% cpu", ($g.private | size), procs($g.count)],
                line: ([$g.name, "\($g.cpu)% cpu", ($g.private | size), procs($g.count)]

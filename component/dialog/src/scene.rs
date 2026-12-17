@@ -98,6 +98,8 @@ impl Metrics {
 pub enum Target {
     /// A row of the list, by its place among the rows that can be lit.
     Pick(usize),
+    /// A file row's check area, from its edge through its icon: the click selects the row or lets it go.
+    Check(usize),
     /// A key of the key bar.
     Key(HintKey),
     /// A control at the line's end: attach, remove, talk.
@@ -594,6 +596,28 @@ impl Pen<'_> {
     fn width(&self, s: &str, size: Size) -> f64 {
         cells(s) as f64 * self.m.adv(size)
     }
+    /// A file row's check, left of the icon that starts at `x`: the check in the ground's color on an accent square, so it
+    /// reads apart from the bare check of a list of choices.
+    fn mark(&mut self, mark: Mark, x: f64, mid: f64) {
+        let s = self.m.px(SQUARE);
+        let (sx, sy) = (x - s - self.m.px(SQUARE_AIR), (mid - s / 2.0).round());
+        match mark {
+            Mark::None | Mark::Ready => {}
+            Mark::Empty => self.chip(sx, sy, s, s, self.t.ground),
+            Mark::Checked => {
+                self.fill(sx, sy, s, s, self.t.accent);
+                let w = self.width(crate::ui::CHECK, Size::Small);
+                self.text(
+                    (sx + (s - w) / 2.0).round(),
+                    mid + self.m.px(5.0),
+                    crate::ui::CHECK,
+                    Size::Small,
+                    self.t.ground,
+                    true,
+                );
+            }
+        }
+    }
     /// Words with their baseline at `base`; their width.
     fn text(&mut self, x: f64, base: f64, s: &str, size: Size, color: Rgb, bold: bool) -> f64 {
         if s.is_empty() {
@@ -719,6 +743,31 @@ impl Pen<'_> {
         }
     }
 }
+
+/// A file row's check (the home consistency round, PR 5): nothing on a row that takes none; on one that does, nothing
+/// until a row of the list is checked, then an empty square or the filled one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Mark {
+    None,
+    Ready,
+    Empty,
+    Checked,
+}
+
+impl Mark {
+    fn of(r: &crate::model::Row, checks: &[String]) -> Mark {
+        match (files::checkable(r), checks.is_empty(), checks.contains(&r.id)) {
+            (false, ..) => Mark::None,
+            (_, true, _) => Mark::Ready,
+            (.., true) => Mark::Checked,
+            (.., false) => Mark::Empty,
+        }
+    }
+}
+
+/// The square of a file row's check, and the air between it and the icon.
+const SQUARE: f64 = 16.0;
+const SQUARE_AIR: f64 = 6.0;
 
 /// A drawn icon's side at a row's start, and the air after it (sheet 2).
 const DRAWN: f64 = 16.0;
@@ -1633,7 +1682,7 @@ enum K {
         dir: bool,
         what: String,
         when: String,
-        check: bool,
+        mark: Mark,
         muted: bool,
         icon: &'static str,
     },
@@ -1821,7 +1870,7 @@ fn of_row(r: &crate::model::Row) -> K {
 }
 
 /// A provider's row of a list of files as the row its list draws.
-fn file_row(r: &crate::model::Row, check: bool) -> K {
+fn file_row(r: &crate::model::Row, checks: &[String]) -> K {
     // the row's own columns: its size (a folder's count), its day, its folder
     let col = |k: usize| r.columns.get(k).map(String::as_str).unwrap_or("");
     let what: Vec<&str> = [col(0), col(2)].into_iter().filter(|w| !w.is_empty()).collect();
@@ -1830,7 +1879,7 @@ fn file_row(r: &crate::model::Row, check: bool) -> K {
         dir: r.id.starts_with("files:dir:"),
         what: what.join(crate::ui::SEP),
         when: col(1).to_string(),
-        check,
+        mark: Mark::of(r, checks),
         muted: r.muted,
         icon: file_icon(r),
     }
@@ -2045,7 +2094,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::HelpGo(_, words, key) => Some((one, help_row(words, key, false))),
             Item::HelpAll(_, words) => Some((one, help_row(words, "", false))),
             Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| (one, of_row(r))),
-            Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_any() && app.files.checked(&r.id)))),
+            Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown()))),
             Item::Files(l) => {
                 let made = files_line(m, l);
                 if made.is_none() {
@@ -2834,15 +2883,17 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 dir,
                 what,
                 when,
-                check,
+                mark,
                 muted,
                 icon,
             } => {
                 let base = mid + m.px(6.0);
-                if *check {
-                    pen.text(x - 2.0 * m.cw, base, crate::ui::CHECK, Size::Main, t.accent, false);
-                }
+                pen.mark(*mark, x, mid);
                 let x = x + pen.row_icon(&Icon::Drawn(icon), x, mid, 0.0, 0.0, on);
+                if let (Some(n), true) = (row.pick, *mark != Mark::None) {
+                    let (a, b) = (inside(top), inside(top + h));
+                    pen.hit(area.from, a, (x - area.from).max(ROW), b - a, Target::Check(n));
+                }
                 // from the end backward: its day; then the name, cut in its middle so its type stays, a folder's slash
                 // after it, muted; then what it holds in the list's column
                 let e = if when.is_empty() {
@@ -4174,7 +4225,7 @@ fn pane_rows(app: &App, m: &Metrics, pane: &files::Pane) -> Vec<Row> {
                     out.push(Row {
                         h: m.row(),
                         pick,
-                        k: file_row(r, pane.checks.contains(&r.id)),
+                        k: file_row(r, &pane.checks),
                     });
                 }
             }
@@ -4356,8 +4407,10 @@ fn pane_head(pen: &mut Pen, a: Area, top: f64, title: &str, active: bool) {
 }
 
 /// The clicks of the list drawn since `mark` given another meaning: a row of the other pane, or of the list
-/// beside the details that hold the keys.
+/// beside the details that hold the keys. A row there comes to the front first, so its check area is the row's.
 fn retarget(pen: &mut Pen, mark: usize, to: fn(usize) -> Target) {
+    let checks: Vec<Hit> = pen.hits.drain(mark..).filter(|h| !matches!(h.target, Target::Check(_))).collect();
+    pen.hits.extend(checks);
     for h in pen.hits[mark..].iter_mut() {
         if let Target::Pick(n) = h.target {
             h.target = to(n);
@@ -4952,12 +5005,12 @@ mod tests {
                 {"id": "files:root:L21lZGlhL2E=", "text": "kingston", "columns": ["28 GB free"]},
                 {"id": "files:drive:L21udC9uYXM=", "text": "photos", "columns": ["network drive"]},
                 {"id": "files:up", "text": ".."},
-                {"id": "files:dir:YQ==", "text": "Letters"},
-                {"id": "files:link:Yg==", "text": "latest -> Letters"},
-                {"id": "files:file:Yw==", "text": "beach.jpg"},
-                {"id": "files:file:ZA==", "text": "song.flac"},
-                {"id": "files:file:ZQ==", "text": "data.json"},
-                {"id": "files:file:Zg==", "text": "LICENSE"},
+                {"id": "files:dir:YQ==", "object": true, "text": "Letters"},
+                {"id": "files:link:Yg==", "object": true, "text": "latest -> Letters"},
+                {"id": "files:file:Yw==", "object": true, "text": "beach.jpg"},
+                {"id": "files:file:ZA==", "object": true, "text": "song.flac"},
+                {"id": "files:file:ZQ==", "object": true, "text": "data.json"},
+                {"id": "files:file:Zg==", "object": true, "text": "LICENSE"},
                 {"id": "files:more", "text": "the next page"},
                 {"id": "files:trash", "text": "trash"},
                 {"id": "files:here", "text": "this folder"}

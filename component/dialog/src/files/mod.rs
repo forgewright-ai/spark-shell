@@ -141,6 +141,7 @@ pub enum Action {
     /// The lit row in the view.
     View,
     Check(String),
+    CheckAll,
     UncheckAll,
     /// The lit row's path, or the selected rows', one a line.
     CopyPath,

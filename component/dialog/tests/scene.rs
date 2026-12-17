@@ -107,10 +107,10 @@ fn research() -> serde_json::Value {
     ];
     more.extend(steps.as_array().unwrap().iter().cloned());
     let kinds = json!({"file": {"tool": {"name": "files_open", "said": "open"}, "more": more}, "dir": {"more": steps}});
-    let file = |name: &str, kind: &str, size: &str| json!({"id": format!("files:file:{name}"), "sign": "blank", "text": name, "columns": [size, "today"], "wide": [kind, size, "today 20:44", ""], "kind": "file", "args": {"path": format!("{HERE}/{name}")}, "page": format!("spark-shell://files/preview/{name}")});
+    let file = |name: &str, kind: &str, size: &str| json!({"id": format!("files:file:{name}"), "object": true, "sign": "blank", "text": name, "columns": [size, "today"], "wide": [kind, size, "today 20:44", ""], "kind": "file", "args": {"path": format!("{HERE}/{name}")}, "page": format!("spark-shell://files/preview/{name}")});
     json!({"title": "~/documents/research", "here": HERE, "kinds": kinds, "rows": [
         {"id": "files:up", "sign": "opens", "text": "..", "columns": [], "children": folder_uri("/data/me/documents")},
-        {"id": "files:dir:figures", "sign": "opens", "text": "figures", "columns": ["2 items"], "wide": ["folder", "2 items", "", ""], "children": folder_uri("/data/me/documents/research/figures"), "kind": "dir", "args": {"path": format!("{HERE}/figures")}},
+        {"id": "files:dir:figures", "object": true, "sign": "opens", "text": "figures", "columns": ["2 items"], "wide": ["folder", "2 items", "", ""], "children": folder_uri("/data/me/documents/research/figures"), "kind": "dir", "args": {"path": format!("{HERE}/figures")}},
         file("a-very-long-file-name-for-the-quarterly-research-summary-2026.txt", "text", "8 B"),
         file("diagram.png", "picture", "1 KB"),
         file("field-notes.pdf", "PDF", "11 KB"),
@@ -122,8 +122,8 @@ fn research() -> serde_json::Value {
 fn documents() -> serde_json::Value {
     json!({"title": "~/documents", "here": "/data/me/documents", "rows": [
         {"id": "files:up", "sign": "opens", "text": "..", "columns": [], "children": folder_uri("/data/me")},
-        {"id": "files:dir:letters", "sign": "opens", "text": "letters", "columns": ["0 items"], "children": folder_uri("/data/me/documents/letters")},
-        {"id": "files:dir:research", "sign": "opens", "text": "research", "columns": ["4 items"], "children": folder_uri(HERE)},
+        {"id": "files:dir:letters", "object": true, "sign": "opens", "text": "letters", "columns": ["0 items"], "children": folder_uri("/data/me/documents/letters")},
+        {"id": "files:dir:research", "object": true, "sign": "opens", "text": "research", "columns": ["4 items"], "children": folder_uri(HERE)},
         {"id": "files:here", "sign": "opens", "text": "this folder \u{b7} 2 folders", "columns": [], "more": []}
     ], "short": []})
 }
@@ -1531,7 +1531,7 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     assert!(lit.chip_focus.is_none() && lit.sel == 1);
     // a second click on another row that has come to the same place is the first on it
     lit.clicked(1, std::time::Instant::now());
-    lit.last_click.as_mut().unwrap().0 = lit.pick_key(0);
+    lit.last_click.as_mut().unwrap().row = lit.pick_key(0);
     lit.clicked(1, std::time::Instant::now());
     let opens = |a: &App| a.apps.pending.as_ref().is_some_and(|(_, op)| op == "launch");
     assert!(!opens(&lit), "it opens nothing");

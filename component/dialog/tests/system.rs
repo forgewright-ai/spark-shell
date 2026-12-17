@@ -321,6 +321,7 @@ fn software_counts_open_their_lists_and_a_package_is_an_object_with_its_view() {
         r["columns"] = json!([v]);
         r["line"] = json!(format!("{n} {SEP} {v} {SEP} {l}"));
         r["page"] = json!(format!("spark-shell://system/page/{n}"));
+        r["object"] = json!(true);
         r
     };
     let list = json!({"title": "apps", "state": "", "rows": [
@@ -350,7 +351,7 @@ fn program(name: &str, cpu: &str, mem: &str, n: u32, window: bool, mine: bool) -
     }
     json!({"id": format!("system:program:{name}"), "sign": "blank", "text": name, "more": more, "children": null, "group": null,
         "columns": [cpu, mem], "wide": [format!("{cpu} cpu"), mem, procs], "line": line,
-        "page": format!("spark-shell://system/page/{name}"), "tool": if window { front } else { Value::Null }})
+        "page": format!("spark-shell://system/page/{name}"), "object": true, "tool": if window { front } else { Value::Null }})
 }
 
 fn running() -> Value {
@@ -437,6 +438,7 @@ fn space() -> Value {
         r["columns"] = json!([size]);
         r["line"] = json!(format!("{name} {SEP} {size} {SEP} {}", if hidden { "hidden folder" } else { "folder" }));
         r["page"] = json!(format!("spark-shell://system/page/{name}"));
+        r["object"] = json!(true);
         if !hidden {
             r["children"] = json!(format!("spark-shell://files/rows/{name}"));
         }
@@ -537,6 +539,7 @@ fn enter_with_words_typed_views_the_package_they_found() {
     let package = |n: &str| {
         let mut r = row(&format!("system:package:app:{n}"), n);
         r["page"] = json!(format!("spark-shell://system/page/{n}"));
+        r["object"] = json!(true);
         r
     };
     let list = json!({"title": "apps", "state": "", "rows": [package("firefox"), package("foot"), package("mpv"), package("thunar")], "short": []});

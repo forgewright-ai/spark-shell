@@ -19,6 +19,8 @@ use crate::sixel::Viewport;
 pub const DOT: &str = "\u{25cf}";
 pub const RING: &str = "\u{25cb}";
 pub const CHECK: &str = "\u{2713}";
+/// A file row no check stands on, while another has one.
+const EMPTY_SQUARE: &str = "\u{25a1}";
 pub const CROSS: &str = "\u{2717}";
 pub const PROMPT: &str = "\u{276f}";
 pub const CLOSE: &str = "\u{d7}";
@@ -366,6 +368,11 @@ impl Drawn {
             .iter()
             .find(|(row, _)| *row == y && x >= self.columns.0 && x < self.columns.1)
             .map(|(_, n)| *n)
+    }
+    /// The file row whose check a click at (x, y) takes: the cells before its name. `checks`: a row is checked, so the names
+    /// stand two cells further in.
+    pub fn check_at(&self, x: u16, y: u16, checks: bool) -> Option<usize> {
+        self.pick_at(x, y).filter(|_| x < self.columns.0 + if checks { 6 } else { 4 })
     }
     /// The row of the other pane a click at (x, y) takes, while two panes stand.
     pub fn other_pick_at(&self, x: u16, y: u16) -> Option<usize> {
@@ -1178,24 +1185,22 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
                 y,
                 lit,
                 (widths, right, samples, chips, controls, base),
-                false,
                 opens,
             )
         }
         Item::Folder(i) => {
             if let Some(row) = app.folder.as_ref().and_then(|(_, _, rows)| rows.rows.get(*i)) {
-                // a selected row: its sign, as a checked list draws its picks (the dialog design notes)
-                let checked = app.files_checks_any() && app.files.checked(&row.id);
                 if pen.pane {
-                    pane_row(pen, row, y, lit, base, checked, panes_wide(app));
+                    pane_row(pen, row, y, lit, base, panes_wide(app));
                 } else {
-                    arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, controls, base), checked, opens);
+                    arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, controls, base), opens);
                 }
+                file_mark(pen, row, y, lit, base, app.files_checks_shown());
             }
         }
         Item::Hit(i) => {
             if let Some((_, row)) = app.hits.get(*i) {
-                arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, controls, base), false, opens);
+                arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, controls, base), opens);
             }
         }
         Item::More(_, n) => {
@@ -1974,7 +1979,8 @@ fn other_pane(app: &App, pen: &mut Pen, pane: &Pane, top: u16, bottom: u16) -> (
             }
             Item::Folder(i) => {
                 if let Some(row) = rows.rows.get(*i) {
-                    pane_row(pen, row, y, false, base, pane.checks.contains(&row.id), panes_wide(app));
+                    pane_row(pen, row, y, false, base, panes_wide(app));
+                    file_mark(pen, row, y, false, base, &pane.checks);
                 }
                 if let Some(n) = picks.iter().position(|x| *x == k) {
                     at.push((y, n));
@@ -2004,16 +2010,26 @@ fn ellipsis(text: &str, n: usize) -> String {
     }
 }
 
-/// A row of a pane (the dialog design notes): its sign, its name, its size or count at the pane's right edge, two cells of
+/// A file row's check, while a row of its list is checked: the check on an accent cell, or an empty square, in the column
+/// before the name; so it reads apart from the bare check of a list of choices.
+fn file_mark(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16, checks: &[String]) {
+    if base <= 4 || checks.is_empty() || !crate::files::checkable(row) {
+        return;
+    }
+    let pal = pen.pal.clone();
+    if checks.contains(&row.id) {
+        pen.buf.set_string(base - 2, y, CHECK, Style::default().fg(pal.surface).bg(pal.accent));
+    } else {
+        pen.put(base - 2, y, EMPTY_SQUARE, pal.muted, false, lit);
+    }
+}
+
+/// A row of a pane (the dialog design notes): its name, its size or count at the pane's right edge, two cells of
 /// air there; in a wide column the size stands before the date column. The name is cut in its middle where its row
 /// would overflow. The folder's summary is muted, and short in a narrower column.
-fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16, checked: bool, wide: bool) {
+fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16, wide: bool) {
     let pal = pen.pal.clone();
     let edge = pen.w.saturating_sub(2);
-    if base > 4 && checked {
-        let (g, c) = sign(&pen.g, &pal, "check");
-        pen.put(base - 2, y, g, c, false, lit);
-    }
     let room = edge.saturating_sub(base) as usize;
     if crate::files::is_summary(row) {
         let short = if wide { None } else { crate::files::short_summary(&row.text) };
@@ -2128,15 +2144,12 @@ fn row_columns(row: &crate::model::Row, wide: bool) -> &[String] {
 /// A row: its sign at 4, its text at 6, or at 9 in a list where rows carry a color's sample, the sample at 6.
 /// A value row gives back the cells of its two arrows (#175). In a list of settings a control ends where the rows'
 /// arrows stand (#183): a value between its arrows, a switch, a choice's name before its arrow.
-fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Cols, checked: bool, opens: bool) -> Option<(u16, u16)> {
+fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Cols, opens: bool) -> Option<(u16, u16)> {
     let (widths, right, samples, chips, controls, base) = cols;
     let pal = pen.pal.clone();
-    // a sign that means something keeps its column before the words; the one that said a row opens is gone; a
-    // check on a file is its sign while it stands (the dialog design notes)
-    if base > 4 && checked {
-        let (g, c) = sign(&pen.g, &pal, "check");
-        pen.put(base - 2, y, g, c, false, lit);
-    } else if base > 4 && matches!(row.sign.as_str(), "dot" | "ring" | "check" | "cross") {
+    // a sign that means something keeps its column before the words; the one that said a row opens is gone (the dialog
+    // design notes)
+    if base > 4 && matches!(row.sign.as_str(), "dot" | "ring" | "check" | "cross") {
         let (g, c) = sign(&pen.g, &pal, &row.sign);
         pen.put(base - 2, y, g, c, false, lit);
     }

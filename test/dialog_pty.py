@@ -1337,9 +1337,16 @@ time.sleep(30)   # until the dialog ends it
                 time.sleep(0.15)
                 tap("Fixture vault")
         else:
-            os.write(fd, b"\x1b[B")   # opened from words typed, nothing is lit: an arrow lights the first row
+            # opened from words typed, nothing is lit: an arrow lights the first row. Twice since notes became files
+            # (v0.222) the page stood on notes with no row after these keys, and nothing said why (#314): the screen
+            # and the status row, which reads the lit row's line, are kept right after each key, so a failure shows
+            # whether the light went with a redraw, which a person would hit too, or the keys came before the row
+            os.write(fd, b"\x1b[B")
             time.sleep(0.3)
+            after_down = (scr.text()[-500:], "".join(scr.cells[35]).strip())
             os.write(fd, b"\r")
+            time.sleep(0.3)
+            after_enter = (scr.text()[-500:], "".join(scr.cells[35]).strip())
         if wait_for(lambda: b"Password: " in seen or "keep working" in scr.text(), 5) and b"Password: " not in seen:
             if touch:
                 time.sleep(0.6)   # a tap within a double tap's time of the question is ignored (v0.129.3)
@@ -1352,7 +1359,9 @@ time.sleep(30)   # until the dialog ends it
                 os.write(fd, b"\x1b[A")   # keep working is lit first: Up to the verb, Enter is the yes
                 time.sleep(0.3)
                 os.write(fd, b"\r")
-        assert wait_for(lambda: b"Password: " in seen, 10), "the agent did not prompt"
+        assert wait_for(lambda: b"Password: " in seen, 10), "the agent did not prompt" + (
+            "" if touch else " | after Down, status row %r, screen %r | after Enter, status row %r, screen %r"
+            % (after_down[1], after_down[0], after_enter[1], after_enter[0]))
         handed = len(seen)
         os.write(fd, b"fixture-secret\r")
         assert wait_for(lambda: any("call" in r for r in records()), 15), "the step did not end"

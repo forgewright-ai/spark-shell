@@ -37,6 +37,9 @@ pub enum HintKey {
     /// The lit file or folder, or the selected ones, in a zip (v0.194).
     Compress,
     Select,
+    /// Every row the list of files shows, and the selection let go.
+    SelectAll,
+    DeselectAll,
     Pane,
     /// The undo at hand, anywhere in Home (#a4-trash-undo): Ctrl+Z by default.
     Undo,
@@ -840,6 +843,17 @@ pub struct Picking {
 /// The longest the home's first rows have the Read bar, from the dialog's start.
 const HOME_READ_MS: u128 = 10_000;
 
+/// The page a click falls on: the view, the page of apps and of files, and whether a question is asked.
+pub type ClickPage = (View, crate::apps::Page, crate::files::Page, std::mem::Discriminant<Mode>);
+
+/// A click or a tap on a row (the click rule): its row's id, the page it fell on, when, and whether it acted.
+pub struct LastClick {
+    pub row: Option<String>,
+    pub page: ClickPage,
+    pub at: Instant,
+    pub acted: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum View {
     Home,
@@ -1227,6 +1241,9 @@ pub struct App {
     keypad_for: Option<(u8, String, View)>,
     /// The press being handled is a finger's: the window says so before its button.
     pub finger: bool,
+    /// The press being let go is a finger's long press on a row (the click rule): it lights the row and opens its
+    /// actions, and never runs it.
+    pub long_press: bool,
     /// The docked keyboard home brought for a plain field, and whether one can come here (spark-shell and sway).
     pub dock: Dock,
     pub dock_able: bool,
@@ -1266,10 +1283,8 @@ pub struct App {
     pub stow: bool,
     /// A launch no window has confirmed, and until when the focus leaving home is taken for that app's window.
     pub launch_wait: Option<Instant>,
-    /// The last click on an object's row, and when: a second within DOUBLE_CLICK acts on it (the dialog design notes).
-    pub last_click: Option<(Option<String>, Instant)>,
-    /// When a click last opened a question or fell on one just opened: a click close behind it is the same hand, no answer.
-    pub question_click: Option<Instant>,
+    /// The last click or tap on a row (the click rule): a second within DOUBLE_CLICK acts only on it.
+    pub last_click: Option<LastClick>,
     pub busy_since: Option<Instant>,
     pub frame: u64,
     /// The theme's glyph family (#248): its signs, and the frames of every wait. GLYPH_FAMILY at the start, and a
@@ -1507,6 +1522,7 @@ impl App {
             keypad: crate::keypad::Keypad::default(),
             keypad_for: None,
             finger: false,
+            long_press: false,
             dock: Dock::Off,
             undock_owed: false,
             dock_able: std::env::var_os("SWAYSOCK").is_some(),
@@ -1532,7 +1548,6 @@ impl App {
             stow: false,
             launch_wait: None,
             last_click: None,
-            question_click: None,
             busy_since: None,
             frame: 0,
             glyphs: crate::glyphs::STONE,
@@ -3837,6 +3852,7 @@ impl App {
             indent: 4,
             value_muted: true,
             icon,
+            object: true, // whatever page the apps were left on
             ..crate::apps::Line::default()
         })
     }
@@ -5905,7 +5921,7 @@ impl App {
         // the row a folder of files lists for it: Enter and F4 do what they do from Files
         let list = json!({
             "kinds": {"file": {"tool": {"name": "files_open", "said": "open"}, "more": [{"name": "files_app", "said": "open in app"}]}},
-            "rows": [{"id": format!("files:file:{}", part), "text": scrub(&name), "kind": "file", "args": {"path": path},
+            "rows": [{"id": format!("files:file:{}", part), "object": true, "text": scrub(&name), "kind": "file", "args": {"path": path},
                       "page": format!("spark-shell://files/preview/{}", part)}]
         });
         let Some(rows) = model::rows(&list.to_string()) else { return false };
@@ -6675,6 +6691,7 @@ impl App {
                 map: None,
                 back: true,
                 choice: false,
+                object: false,
                 muted: false,
                 ..row.clone()
             })
@@ -8633,33 +8650,51 @@ impl App {
         self.chip_focus = None; // a control that had the keys lets them go
     }
 
-    /// A click on row `n` (the dialog design notes): a menu's row acts at once; an object's row is selected by the first
-    /// click and acts on a second within DOUBLE_CLICK, as a file does on every desktop.
+    /// A click or a tap on row `n` (the click rule, the dialog design notes): a menu's row acts at once; an object's row
+    /// is lit by the first and acts on a second within DOUBLE_CLICK, as a file does on every desktop. One guard for
+    /// both, never for keys: a click close behind another acts only on the same row of the same page, and only once,
+    /// so one that lands on a page or a question the first opened is a light (v0.129.3).
     pub fn clicked(&mut self, n: usize, now: Instant) {
         // a value being asked for: the rows behind it take no click, as behind a form of files; the prompt keeps the keys
         if self.prompt_form() {
             return;
         }
-        // the page is drawn before the next event is read: a double click's second lands on what the question put under
-        // the pointer, and the verb's row stands where the row that asked stood (v0.129.3)
-        if matches!(self.mode, Mode::Confirm(_)) && self.question_click.is_some_and(|at| now.saturating_duration_since(at) < DOUBLE_CLICK) {
-            self.question_click = Some(now);
-            return;
-        }
-        let asked = matches!(self.mode, Mode::Confirm(_));
-        let row = self.pick_key(n); // the row, not its place: a list may move between the two clicks
-        let again = self
-            .last_click
-            .as_ref()
-            .is_some_and(|(k, at)| *k == row && now.saturating_duration_since(*at) < DOUBLE_CLICK);
-        self.light(n);
-        if again || !self.object_pick(n) {
+        if self.long_press {
+            // a finger's long press: the row lit and its actions open; it never runs
+            self.light(n);
             self.last_click = None;
-            self.enter();
-        } else {
-            self.last_click = Some((row, now));
+            return self.actions_key();
         }
-        self.question_click = (!asked && matches!(self.mode, Mode::Confirm(_))).then_some(now);
+        let row = self.pick_key(n); // the row, not its place: a list may move between the two clicks
+        let page = self.click_page();
+        let (act, acted) = match self.last_click.as_ref().filter(|c| now.saturating_duration_since(c.at) < DOUBLE_CLICK) {
+            Some(c) if c.page != page => (false, true),  // on what the first opened: a light, and none acts till the burst ends
+            Some(c) if c.row == row => (!c.acted, true), // the second on one row: it acts, once
+            Some(_) => (false, false),                   // another row of the page: lit; a second on it acts
+            None => {
+                let menu = !self.object_pick(n);
+                (menu, menu)
+            }
+        };
+        // a bounce onto a question lights nothing: Enter must not find its verb lit (v0.129.3)
+        let bounce = acted && !act && matches!(self.mode, Mode::Confirm(_));
+        if !bounce {
+            self.light(n);
+        }
+        if act {
+            self.enter();
+        }
+        self.last_click = Some(LastClick { row, page, at: now, acted });
+    }
+
+    /// The page a click falls on, as the guard tells two apart: the view, the page of apps and of files, a question.
+    pub(crate) fn click_page(&self) -> ClickPage {
+        (
+            self.view.clone(),
+            self.apps.page.clone(),
+            self.files.page.clone(),
+            std::mem::discriminant(&self.mode),
+        )
     }
 
     /// A click on a category's heading in the list of apps (the dialog design notes, v0.124.4): the list narrows to that
@@ -8745,46 +8780,25 @@ impl App {
         self.apps_activate(crate::apps::Action::SetFilter(next));
     }
 
-    /// Whether pick `n` is an object, selected before it is acted on: an app in the list, a file, a folder, a
-    /// note, a window, a layout. A place, a setting, a choice, an action of a details page is a menu's row.
+    /// Whether pick `n` is an object, selected before it is acted on: the row says so (its provider's `object`; an
+    /// app's line). An app, a file, a folder, a note, a window, a layout, a program, a package, a clipboard entry, a
+    /// reminder are objects; a place, a setting, a choice, an action is a menu's row.
     pub fn object_pick(&self, n: usize) -> bool {
         self.picks().get(n).is_some_and(|it| self.object(it))
     }
 
     fn object(&self, it: &Item) -> bool {
-        if self.row_ref(it).is_some_and(|r| r.map.is_some()) {
-            return true; // the map's own ground: a click lights it, as one on a screen does
-        }
         match it {
-            // an app's own row is the object; the managing rows at the list's end are a menu's and act on one
-            // click (the dialog design notes, v0.124.4)
-            Item::Apps(line) => {
-                matches!(self.apps.page, crate::apps::Page::List | crate::apps::Page::Hidden) && matches!(line.action, Some(crate::apps::Action::Launch(_)))
-            }
-            // a window's row and a layout's are the objects of the workspace place; capture, arrange and save are a
-            // menu's and act on one click (the dialog design notes)
-            Item::Folder(_) | Item::Row(..) | Item::Hit(_) => self.prov_of(it).is_some_and(|p| match self.providers[p].label.as_str() {
-                "files" | "notes" => true,
-                // system's objects: a program, a package, a folder; its menu rows act on one click (v0.129)
-                "system" => self
-                    .row_ref(it)
-                    .is_some_and(|r| r.id.starts_with("system:program:") || r.id.starts_with("system:package:") || r.id.starts_with("system:folder:")),
-                "window" | "layout" => self
-                    .row_ref(it)
-                    .and_then(|r| r.tool.as_ref())
-                    .is_some_and(|t| matches!(t.name.as_str(), "window_focus" | "layout_open")),
-                // an entry of the clipboard's history: a click lights it for Remove, a second copies it; clear history acts on one
-                CLIPBOARD_SECTION => self.row_ref(it).is_some_and(|r| r.delete.is_some()),
-                _ => false,
-            }),
-            _ => false,
+            Item::Apps(line) => line.object,
+            _ => self.row_ref(it).is_some_and(|r| r.object),
         }
     }
 
     /// Whether a row ends in the chevron, in the window and in the grid: Enter goes to a page, and the row is a menu's.
     /// An object has none, whatever it opens: it is selected first.
     pub fn opens_page(&self, it: &Item) -> bool {
-        !self.object(it) && self.enter_opens(it)
+        // ".." goes back up a folder, not down to a page: no chevron
+        !self.object(it) && self.enter_opens(it) && !self.row_ref(it).is_some_and(crate::files::is_up)
     }
 
     /// Whether a step of a row goes to a page: the view, a list to choose from, the folders to pick from.
@@ -9261,6 +9275,7 @@ impl App {
             HintKey::Down => self.down(),
             HintKey::Char(c) => self.typed(c),
             HintKey::Select => self.select_key(),
+            HintKey::SelectAll | HintKey::DeselectAll => self.files_all_key(key),
             HintKey::Undo => self.undo_key(),
             HintKey::View => self.view_key(),
             HintKey::Pane => {
