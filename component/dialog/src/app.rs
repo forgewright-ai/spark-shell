@@ -393,7 +393,7 @@ pub const SETTINGS: [(&str, &str, &str); 25] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
-    ("home", "home", "apps, search and ask"),
+    ("home", "home window", "apps, search and ask"),
     ("out", "sound", "output and volume"),
     ("mic", "microphone", "input and level"),
     ("media", "media", "what plays, and its controls"),
@@ -5380,6 +5380,22 @@ impl App {
     pub fn list_room(&self) -> u16 {
         self.size.1.saturating_sub(crate::ui::head(self).content + crate::ui::BOTTOM)
     }
+    /// What Esc does on a page, in one of two words wherever it stands: back where it comes to the page, the list or the
+    /// whole list before, close where it closes the dialog.
+    pub(crate) fn esc_word(&self) -> &'static str {
+        let apps = self.view == View::Apps
+            && (self.apps.has_back()
+                || (self.apps.page == crate::apps::Page::List && self.apps.filter.is_some())
+                || (self.pixels && self.apps.pane && self.pane_fits && !self.wide));
+        let files = self.files_pane_view().is_some() && (self.files.has_back() || (self.files_details_beside() && !self.files_pane_wide));
+        let windows = self.view == View::Dest(WORKSPACE_DEST) && self.ws_filter.is_some();
+        if apps || files || windows || !self.came_from.is_empty() {
+            "Back"
+        } else {
+            "Close"
+        }
+    }
+
     pub fn can_go_back(&self) -> bool {
         // a question's page keeps on every back door, the header's among them (the dialog design notes, v0.127)
         self.input.is_empty()
@@ -9451,14 +9467,7 @@ impl App {
         // the key bar is the view's: what Esc does, then the keys any row of the view takes. Enter has no chip:
         // it opens what the bar is on, everywhere. The bar never changes for the row lit or the words typed, so
         // a label stands still under a moving pointer
-        let back = if self.view == View::Dest(WORKSPACE_DEST) && self.ws_filter.is_some() {
-            "All windows"
-        } else if self.came_from.is_empty() {
-            "Close"
-        } else {
-            "Back"
-        };
-        let mut v = vec![(format!("{} ", back), false), ("Esc".to_string(), true)];
+        let mut v = vec![(format!("{} ", self.esc_word()), false), ("Esc".to_string(), true)];
         let add = |v: &mut Vec<(String, bool)>, w: &str, k: &str| {
             v.push(gap());
             v.extend(key(w, k));
@@ -10326,18 +10335,34 @@ impl App {
     }
 
     fn open_steps(&mut self) -> bool {
+        let Some((prov, row)) = self.lit_steps() else { return false };
+        self.steps_of(prov, row);
+        true
+    }
+
+    /// The lit row with the steps F9 lists, and whose it is; none where it has none.
+    fn lit_steps(&self) -> Option<(usize, model::Row)> {
         if !self.in_list || self.mode != Mode::Normal || self.picking.is_some() || self.attaching.is_some() {
-            return false;
+            return None;
         }
-        let Some((prov, row)) = self.lit_row() else { return false };
+        let (prov, row) = self.lit_row()?;
         let row = row.with_steps(self.cfg.keys.label(HintKey::View));
         // the row's own action counts, as the full screen's column lists it (the home walk of 2026-12-14: F9 said "no
         // actions here" beside a column of them, on 11 pages)
-        if row.more.is_empty() && row.tool.is_none() {
-            return false;
+        (!row.more.is_empty() || row.tool.is_some()).then_some((prov, row))
+    }
+
+    /// Whether F9 does something where the light is, so the key row offers it only there. A page of files has the
+    /// folder's own actions on every row.
+    pub(crate) fn actions_here(&self) -> bool {
+        if self.files_pane_view().is_some() {
+            return true;
         }
-        self.steps_of(prov, row);
-        true
+        if self.view == View::Apps {
+            let app = |it: &Item| matches!(it, Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Launch(_))));
+            return self.in_list && self.picks().get(self.sel).is_some_and(app);
+        }
+        self.lit_steps().is_some()
     }
 
     /// One of the lit row's steps, clicked in the actions beside its page (v0.174): as F9 then the step, its tool first.

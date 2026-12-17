@@ -652,17 +652,11 @@ msgstr "ações"
 msgid "all apps"
 msgstr "todos os aplicativos"
 
-msgid "all windows"
-msgstr "todas as janelas"
-
 msgid "apply"
 msgstr "aplicar"
 
 msgid "back"
 msgstr "voltar"
-
-msgid "back to list"
-msgstr "voltar à lista"
 
 msgid "change"
 msgstr "alterar"
@@ -672,9 +666,6 @@ msgstr "escolher"
 
 msgid "close"
 msgstr "fechar"
-
-msgid "close details"
-msgstr "fechar detalhes"
 
 msgid "copy"
 msgstr "copiar"
@@ -783,20 +774,8 @@ msgid "tomorrow"
 msgstr "amanhã"
 
 # --- page details and rows (providers)
-msgid "wi-fi is not available: no service is running"
-msgstr "wi-fi indisponível: nenhum serviço em execução"
-
-msgid "NetworkManager, iwd or wpa_supplicant"
-msgstr "NetworkManager, iwd ou wpa_supplicant"
-
 msgid "not available here"
 msgstr "indisponível aqui"
-
-msgid "VPN profiles are kept by NetworkManager"
-msgstr "o NetworkManager guarda os perfis de VPN"
-
-msgid "it does not run the network on this machine"
-msgstr "ele não gerencia a rede neste computador"
 
 msgid "not set up"
 msgstr "não configurado"
@@ -806,9 +785,6 @@ msgstr "configurar o firewall"
 
 msgid "its status needs a polkit rule here"
 msgstr "o status dele precisa de uma regra do polkit aqui"
-
-msgid "spark-shell on desktop sets it up"
-msgstr "spark-shell on desktop configura isso"
 
 msgid "bluetooth is not available: no service is running"
 msgstr "bluetooth indisponível: nenhum serviço em execução"
@@ -945,22 +921,19 @@ msgid "natural scroll"
 msgstr "rolagem natural"
 
 msgid "scroll speed"
-msgstr "velocidade de rolagem"
+msgstr "vel. de rolagem"
 
 msgid "primary button"
 msgstr "botão principal"
 
 msgid "tap to click"
-msgstr "toque para clicar"
+msgstr "toque de clique"
 
 msgid "right click"
 msgstr "clique direito"
 
 msgid "off while typing"
-msgstr "ignorar ao digitar"
-
-msgid "off with a mouse in"
-msgstr "ignorar com mouse"
+msgstr "não ao digitar"
 
 msgid "no session bus yet: notifications start at your next login"
 msgstr "ainda não há barramento de sessão: as notificações começam no próximo login"
@@ -2034,9 +2007,6 @@ msgstr "suas telas"
 msgid "your spark server, %s"
 msgstr "seu servidor spark, %s"
 
-msgid "Back to list"
-msgstr "Voltar à lista"
-
 msgid "sort by name, kind, date, size"
 msgstr "ordenar por nome, tipo, data, tamanho"
 
@@ -2319,12 +2289,6 @@ msgstr "o polkit não está instalado"
 
 msgid "its helper is missing or out of date"
 msgstr "seu programa auxiliar está ausente ou desatualizado"
-
-msgid "this account may not manage wi-fi"
-msgstr "esta conta não pode gerenciar o wi-fi"
-
-msgid "it is for root alone"
-msgstr "é somente para o root"
 
 msgid "a network manager already runs this machine; another is not installed over it"
 msgstr "um gerenciador de rede já executa nesta máquina; outro não é instalado por cima"
@@ -8465,9 +8429,6 @@ msgstr "grupo"
 msgid "groups"
 msgstr "grupos"
 
-msgid "it is for members of the group %s"
-msgstr "é para membros do grupo %s"
-
 msgid "its %s cannot be read"
 msgstr "não é possível ler seu %s"
 
@@ -9991,9 +9952,6 @@ msgstr "área de transferência"
 
 msgid "clipboard history"
 msgstr "histórico da área de transferência"
-
-msgid "clipboard history is off: settings > home turns it on"
-msgstr "o histórico da área de transferência está desligado: configurações > início o liga"
 
 msgid "nothing copied yet"
 msgstr "nada copiado ainda"
@@ -11565,3 +11523,38 @@ msgstr "Mudar a regra do firewall %s?"
 
 msgid "it becomes %s"
 msgstr "passa a ser %s"
+
+msgid "off with a mouse"
+msgstr "não com mouse"
+
+msgid "the AI's reach"
+msgstr "alcance da IA"
+
+msgid "home window"
+msgstr "janela do início"
+
+msgid "a VPN needs NetworkManager, which does not run the network here"
+msgstr "uma VPN precisa do NetworkManager, que não gerencia a rede aqui"
+
+msgid "no wi-fi service is running: it needs NetworkManager, iwd or wpa_supplicant"
+msgstr "nenhum serviço de wi-fi em execução: é preciso NetworkManager, iwd ou wpa_supplicant"
+
+msgid "this account may not manage wi-fi: it is for root alone"
+msgstr "esta conta não pode administrar o wi-fi: é só para root"
+
+msgid "this account may not manage wi-fi: it is for members of the group %s"
+msgstr "esta conta não pode administrar o wi-fi: é para membros do grupo %s"
+
+msgid "%s: spark-shell on desktop sets it up"
+msgstr "%s: spark-shell on desktop configura"
+
+msgid "clipboard history is off: settings > home window turns it on"
+msgstr "o histórico da área de transferência está desligado: configurações > janela do início o liga"
+
+msgctxt "hint"
+msgid "put back"
+msgstr "repor"
+
+msgctxt "list"
+msgid "empty"
+msgstr "vazio"

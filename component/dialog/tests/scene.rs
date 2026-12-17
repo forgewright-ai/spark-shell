@@ -546,14 +546,14 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     // a click on a heading shows the category alone; on a row, the row
     assert_eq!(s.hit(60.0, 115.0), Some(&Target::Head("system".into())));
     assert_eq!(s.hit(300.0, 150.0), Some(&Target::Pick(0)));
-    // the keys of a list with nothing lit: back, actions, and the move of a category, each chip its own key (v0.169)
+    // the keys of a list with nothing lit: close and the move of a category, each chip its own key (v0.169); actions is
+    // dimmed and takes no click until an app is lit
     let keys: Vec<&Target> = s.hits.iter().map(|h| &h.target).filter(|t| matches!(t, Target::Key(_))).collect();
     assert_eq!(
         keys,
         [
             &Target::Key(HintKey::Escape),
             &Target::Key(HintKey::Escape),
-            &Target::Key(HintKey::Actions),
             &Target::Key(HintKey::Place(spark_dialog::display::screens::Side::Above)),
             &Target::Key(HintKey::Place(spark_dialog::display::screens::Side::Below))
         ]
@@ -1357,7 +1357,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
             &Target::Key(HintKey::Enter),
             &Target::Key(HintKey::Tab)
         ],
-        "the path line's way back (#a5-touch-home), back to list, open, list"
+        "the path line's way back (#a5-touch-home), back, open, list"
     );
     // a list come back to with its row lit and no key lit it rests, as a place opens (v0.190): the line holds the
     // keys, so the row wears no line; Down hands them to the list, and then it does
@@ -2004,7 +2004,7 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     assert_eq!(
         keys(&s),
         [HintKey::Escape, HintKey::Escape, HintKey::Enter, HintKey::Tab],
-        "back, back to list, open, list"
+        "back, back, open, list"
     );
     // where you are is the folder still, with what it holds
     word(&s, "4 items \u{b7} 12 KB");
@@ -2052,7 +2052,7 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
             HintKey::View,
             HintKey::Actions
         ],
-        "the way back (#a5-touch-home), close details, open, select, view, actions on F9 as on every page (v0.221)"
+        "the way back (#a5-touch-home), back, open, select, view, actions on F9 as on every page (v0.221)"
     );
     a.down();
     a.files_follow();
@@ -3484,4 +3484,89 @@ fn the_key_row_says_what_enter_does_to_the_found_row() {
         let twice = words(&s).iter().filter(|w| Some(w.0.trim()) == word).count();
         assert_eq!(twice, if word.is_some() { 2 } else { 0 }, "{word:?} in the panel and in the key row");
     }
+}
+
+/// A section opened alone, its rows given, in the window.
+fn section_of(label: &str, rows: serde_json::Value) -> App {
+    let m = common::at_points(12.0);
+    let mut a = home();
+    let mut p = Provider::new(label);
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(&json!({"title": label, "rows": rows}).to_string()).unwrap();
+    a.providers = vec![p];
+    a.pixels = true;
+    a.view = View::Section(0);
+    a.size = size(&a, &m, 600.0, 760.0);
+    a
+}
+
+/// The key row offers F9 where the lit row has actions, and nowhere else: on a row of none its chip keeps its place,
+/// dimmed, and a click on it does nothing.
+#[test]
+fn the_actions_key_is_offered_only_where_the_lit_row_has_actions() {
+    let m = common::at_points(12.0);
+    let call = |name: &str| json!({"name": name, "arguments": {}});
+    let mut a = section_of(
+        "bar",
+        json!([{"id": "bar:row:show", "sign": "blank", "text": "motion", "switch": {"on": true, "turn_on": call("bar_motion"), "turn_off": call("bar_motion")}},
+            {"id": "bar:row:module", "sign": "blank", "text": "clock", "tool": call("bar_show"), "more": [call("bar_settings")]}]),
+    );
+    for (sel, offered) in [(0, false), (1, true)] {
+        (a.in_list, a.sel) = (true, sel);
+        let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
+        assert!(words(&s).iter().any(|w| w.0 == "F9"), "the chip keeps its place");
+        assert_eq!(s.hits.iter().any(|h| h.target == Target::Key(HintKey::Actions)), offered, "row {sel}");
+        a.hint_key(HintKey::Actions);
+        assert_eq!(matches!(a.view, View::Steps(_)), offered, "F9 does what the key row says, row {sel}");
+    }
+}
+
+/// Esc has two names: back where it comes to what was there before, close where it closes the dialog; an app's page and
+/// a list by one category are back, and apps opened by name is close.
+#[test]
+fn esc_is_back_or_close_and_nothing_else() {
+    let said = |a: &App| a.hint()[0].0.trim().to_string();
+    let mut a = apps();
+    a.came_from = vec![];
+    assert_eq!(said(&a), "Close", "apps opened by name");
+    a.came_from = vec![View::Home];
+    assert_eq!(said(&a), "Back");
+    a.came_from = vec![];
+    let shown = a.apps.visible("");
+    let category = a.apps.category_of(shown[0]).to_lowercase();
+    a.apps_heading(&category);
+    assert_eq!(said(&a), "Back", "one category, all of them behind it");
+    a.escape();
+    assert_eq!(said(&a), "Close", "Esc did what it said");
+}
+
+/// Where a value has its row to itself it is said whole, with its list's arrow after it.
+#[test]
+fn a_value_alone_on_its_row_is_whole() {
+    let m = common::at_points(12.0);
+    let a = section_of(
+        "accounts",
+        json!([{"id": "accounts:ai", "sign": "blank", "text": "the AI's reach", "step": {"values": [{"shown": "off", "sent": "off"}, {"shown": "read only", "sent": "read"},
+            {"shown": "acts with your approval", "sent": "act"}], "at": 2, "set": {"name": "accounts_ai", "arguments": {}}, "key": "level", "words": ["less", "more"]}}]),
+    );
+    let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
+    let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+    assert!(said.iter().any(|w| w == "the AI's reach") && said.iter().any(|w| w == "acts with your approval"), "{said:?}");
+}
+
+/// An empty page says so one way: muted, in the rows' size, its first line where a row's name stands, whether the words
+/// take one line or two.
+#[test]
+fn an_empty_page_is_said_one_way() {
+    let m = common::at_points(12.0);
+    let at = |text: &str| {
+        let a = section_of("passwords", json!([{"id": "p:none", "sign": "blank", "text": text, "muted": true}]));
+        let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
+        let first: String = text.chars().take(10).collect();
+        let w = words(&s).into_iter().find(|w| w.0.starts_with(&first)).unwrap_or_else(|| panic!("{text}"));
+        (w.1, w.2, w.3)
+    };
+    let one = at("no battery");
+    assert_eq!(at("no keyring here: spark-shell on desktop installs gnome-keyring, and a person makes one"), one);
+    assert_eq!(one.2, Size::Main);
 }

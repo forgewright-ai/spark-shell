@@ -854,9 +854,11 @@ pub(crate) fn trials(group: &KeyGroup) -> bool {
 pub(crate) const SELECT_CHIP: &str = "select";
 
 /// Whether a group of the key bar is drawn and taken as nothing (#a4-space-hint): select while the row lit on a page of
-/// files takes no check. It keeps its place, dimmed, and a click or a tap on it does nothing.
+/// files takes no check, actions while the row lit has none. It keeps its place, dimmed, and a click or a tap on it
+/// does nothing.
 pub(crate) fn inert(app: &App, group: &KeyGroup) -> bool {
-    app.files_pane_view().is_some() && !app.files_lit_checkable() && group.iter().any(|(_, _, actions)| actions.contains(&HintKey::Select))
+    let has = |key: HintKey| group.iter().any(|(_, _, actions)| actions.contains(&key));
+    (has(HintKey::Select) && app.files_pane_view().is_some() && !app.files_lit_checkable()) || (has(HintKey::Actions) && !app.actions_here())
 }
 
 /// The undo chip's key (#a4-trash-undo): the action, never a key's name, so the chip says the key the person bound.

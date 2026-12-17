@@ -4350,7 +4350,7 @@ rc4=0; out4=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop mouse acceler
 [ "$rc$rc2$rc3$rc4" = 0000 ] && grep -qx 'input type:touchpad click_method button_areas' "$swc" && grep -qx 'input type:touchpad events disabled_on_external_mouse' "$swc" \
     && grep -qx 'input type:pointer left_handed enabled' "$swc" && grep -qx 'input type:pointer accel_profile flat' "$swc" \
     && grep -qx -- '-- input type:touchpad click_method button_areas' "$HOME/swaymsg.log" && grep -qx 'input type:touchpad dwt enabled' "$swc" \
-    && ok "touchpad and mouse: a corner's right click, off with a mouse in, the primary button on the right, flat acceleration, each in sway's own words" \
+    && ok "touchpad and mouse: a corner's right click, off with a mouse, the primary button on the right, flat acceleration, each in sway's own words" \
     || bad "touchpad and mouse words" "rc=$rc$rc2$rc3$rc4 $out | $out2 | $out3 | $out4 | $(grep '^input' "$swc")"
 rm -f "$HOME/swaymsg.log"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop touchpad click standard 2>&1) || rc=$?
@@ -10498,14 +10498,14 @@ if [ "$(uname -s)" != Darwin ]; then
     # no service answers this account: said in a person's words, never as a list of tools; a socket kept to a group names the group
     mv "$H/.local/bin/wpa_cli" "$H/wpa_cli.keep"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/wpa_cli"; chmod +x "$H/.local/bin/wpa_cli"
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, (.muted // false), .tool]] == [["wi-fi is not available: no service is running", false, null], ["NetworkManager, iwd or wpa_supplicant", true, null]]' >/dev/null \
-        && ok "provide wifi rows: with no service answering, the page says so and names the three services in a muted line, not their tools" || bad "wifi no service" "$(ans 3 | head -c 900)"
+    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, (.muted // false), .tool]] == [["no wi-fi service is running: it needs NetworkManager, iwd or wpa_supplicant", true, null]]' >/dev/null \
+        && ok "provide wifi rows: with no service answering, the page says so and names the three services, in one muted line, not their tools" || bad "wifi no service" "$(ans 3 | head -c 900)"
     if [ "$(id -u)" != 0 ]; then   # root opens every folder, so a closed one is a user's case only
         mkdir -p "$H/root/run/wpa_supplicant"; chmod 000 "$H/root/run/wpa_supplicant"
         _wg=$(ls -ld "$H/root/run/wpa_supplicant" | awk '{ print $4 }')
         mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
         chmod 700 "$H/root/run/wpa_supplicant"; rmdir "$H/root/run/wpa_supplicant"
-        ans 3 | jq -r '.result.contents[0].text' | jq -e --arg g "$_wg" '[.rows[] | [.text, (.muted // false), .tool]] == [["this account may not manage wi-fi", false, null], ["it is for " + (if $g == "root" then "root alone" else "members of the group " + $g end), true, null]]' >/dev/null \
+        ans 3 | jq -r '.result.contents[0].text' | jq -e --arg g "$_wg" '[.rows[] | [.text, (.muted // false), .tool]] == [["this account may not manage wi-fi: it is for " + (if $g == "root" then "root alone" else "members of the group " + $g end), true, null]]' >/dev/null \
             && ok "provide wifi rows: where wpa_supplicant keeps its socket to a group this account is not in, the page says so and names the group" || bad "wifi not this account" "$(ans 3 | head -c 900)"
     fi
     mv "$H/wpa_cli.keep" "$H/.local/bin/wpa_cli"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
@@ -14094,7 +14094,7 @@ else
     jq -e '(.state | startswith("playing ")) and (.state | endswith(" Nina Simone - Sinnerman")) and ([.rows[] | .text] == ["Nina Simone - Sinnerman", "pause", "next", "previous", "stop"])
         and (.rows[0].tool == null) and (.rows[0].columns == ["mpv"]) and (.rows[0].sign == "dot") and ([.rows[1:][] | .tool] == [{name: "media_pause", arguments: {}}, {name: "media_next", arguments: {}}, {name: "media_previous", arguments: {}}, {name: "media_stop", arguments: {}}])' "$H/m.json" >/dev/null \
         && jq -e '(.state | startswith("paused ")) and ([.rows[] | .text] == ["Nina Simone - Sinnerman", "play", "next", "previous", "stop"]) and (.rows[0].sign != "dot") and (.rows[1].tool == {name: "media_play", arguments: {}})' "$H/m2.json" >/dev/null \
-        && jq -e '.state == "nothing is playing" and ([.rows[] | .text] == ["nothing is playing"]) and (.rows[0].tool == null)' "$H/m3.json" >/dev/null \
+        && jq -e '.state == "nothing is playing" and ([.rows[] | [.text, .muted]] == [["nothing is playing", true]]) and (.rows[0].tool == null)' "$H/m3.json" >/dev/null \
         && [ "$(SPARK_SHELL_NO_PLAYERCTL=1 sh "$SH" panel media --list 2>&1 | sed -n 2p | cut -f1 | sed 's/^ *media *//')" = 'playerctl is not installed (spark-shell on desktop)' ] \
         && ok "media rows (v0.170): what plays, the dot while it does, its player a column; then pause or play, whichever changes it, next, previous and stop, each its tool; nothing playing and no playerctl are each the section's one row" || bad "media rows" "$(cat "$H/m.json" "$H/m2.json" "$H/m3.json" | head -c 900)"
     printf 'firefox.instance_1_42\tfirefox\tPaused\t\tA paused page\nmpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$HOME/players"; rm -f "$HOME/players.asked"

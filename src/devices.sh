@@ -280,19 +280,20 @@ wifi_tool() {   # -> nmcli | iwctl | wpa_cli | nothing; asked once a rows read
     elif command -v wpa_cli >/dev/null 2>&1 && wpa_cli -i "$_i" status >/dev/null 2>&1; then echo wpa_cli
     fi
 }
-wifi_why() {   # -> two lines: why no Wi-Fi service answers this account, and whose it is
+wifi_why() {   # -> one line: why no Wi-Fi service answers this account, and whose it is
     _wy=$(wifi_if)
     for _wyd in "$ROOT/run/wpa_supplicant" "$ROOT/var/run/wpa_supplicant"; do
         [ -d "$_wyd" ] || continue
         if [ ! -x "$_wyd" ] || { [ -S "$_wyd/$_wy" ] && [ ! -w "$_wyd/$_wy" ]; }; then   # wpa_supplicant runs it, for its group alone
             _wyg=$(ls -ld "$_wyd" 2>/dev/null | awk '{ print $4 }')
-            echo "$(tl 'this account may not manage wi-fi')"
-            case $_wyg in root|'') echo "$(tl 'it is for root alone')" ;; *) echo "$(tl 'it is for members of the group %s' "$_wyg")" ;; esac
+            case $_wyg in
+                root|'') echo "$(tl 'this account may not manage wi-fi: it is for root alone')" ;;
+                *) echo "$(tl 'this account may not manage wi-fi: it is for members of the group %s' "$_wyg")" ;;
+            esac
             return 0
         fi
     done
-    echo 'wi-fi is not available: no service is running'
-    echo 'NetworkManager, iwd or wpa_supplicant'
+    echo "$(tl 'no wi-fi service is running: it needs NetworkManager, iwd or wpa_supplicant')"
 }
 wifi_owner() {   # -> the network manager here, or nothing
     for _cmd in nmcli iwctl wpa_cli NetworkManager iwd wpa_supplicant dhcpcd connmand wicked; do
@@ -429,7 +430,7 @@ wifi_disconnect() {   # -> one line
         nmcli) nmcli dev disconnect "$_i" >/dev/null 2>&1 ;;
         iwctl) iwctl station "$_i" disconnect >/dev/null 2>&1 ;;
         wpa_cli) wpa_cli -i "$_i" disconnect >/dev/null 2>&1 ;;
-        *) wifi_why | sed -n 1p; return 1 ;;
+        *) wifi_why; return 1 ;;
     esac || { echo "$(tl 'could not disconnect')"; return 1; }
     [ -z "$(wifi_connected)" ] || { echo "$(tl 'the wifi disconnect could not be confirmed')"; return 1; }
     echo "disconnected${_c:+ from $_c}"

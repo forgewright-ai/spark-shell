@@ -300,7 +300,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         });
     }
     // names that do not fit: the one in use, and the list's arrow (v0.190: "back none next" before)
-    let short = vec![word(&st.value_fit(), st.at, true)];
+    let short = vec![word(st.value(), st.at, true)];
     // the one in use may stand past the six a list has: a page that keeps its lists side by side keeps it too
     let most = if spread(app) { 8 } else { 6 };
     if n > most || st.values.iter().any(|v| cells(&v.shown) > 14) {
@@ -512,6 +512,13 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
         if let Some(short) = p.short.take() {
             p.opts = short;
             p.tail = true;
+        }
+    }
+    // the one in use alone ends in an ellipsis where the line ends, its list's arrow after it
+    if p.tail {
+        let n = ((room - column - m.px(AIR)) / m.cw).floor().max(4.0) as usize;
+        for o in p.opts.iter_mut().filter(|o| cells(&o.word) > n) {
+            o.word = format!("{}\u{2026}", crate::scrub::cut(&o.word, n - 1));
         }
     }
     // every option stays visible in a narrow window, its target with it: under the options before it where half the

@@ -157,6 +157,14 @@ def unused(forms):
     return sorted(stale)
 
 
+def one_line_names():
+    """The names of the touchpad's settings, as its page writes them, and the AI's reach on accounts."""
+    rows = re.search(r"panel_rows_touchpad\(\) \{\n.*\n(.*)\n", read("src/sections.sh")).group(1)
+    names = re.findall(r"-\\t([^\\|]+)\\tshow", rows)
+    assert len(names) >= 7, rows
+    return names + ["the AI's reach"]
+
+
 def main():
     if "--missing" in sys.argv:   # the messages a catalog lacks, as .po entries to translate
         forms = spark_lang.parse(read("lang/es.po"))[0]
@@ -202,6 +210,11 @@ def main():
                                      capture_output=True, text=True, check=True).stdout.split()
                 if got[:2] != ["0", "1"] or got[2] != "%s|%s" % (forms[m][0], forms[m][1]) and "|".join(forms[m][:2]) not in " ".join(got[2:]):
                     fail("lang/%s.po: the shell catalog's plural of %r is %r" % (code, m, got))
+        # a name beside its value stands on one line in the window: 16 cells at the text's usual size (scene/choice.rs)
+        for m in one_line_names():
+            said = forms.get(m, [m])[0]
+            if len(m) > 16 or len(said) > 16:
+                fail("lang/%s.po: %r is %r, past the 16 letters a name has beside its value" % (code, m, said))
     if failures:
         print("lang_test: %d failed" % len(failures))
         return 1

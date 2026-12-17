@@ -326,10 +326,8 @@ impl App {
             k.push(("   ".into(), false));
             k.extend(pair("Save", "Enter"));
             k
-        } else if (self.apps.page == Page::List && self.apps.filter.is_some()) || self.apps.page == Page::Hidden {
-            pair("All apps", "Esc")
         } else {
-            pair("Back", "Esc")
+            pair(self.esc_word(), "Esc")
         };
         if matches!(self.apps.page, Page::List | Page::Hidden) {
             keys.push(("   ".into(), false));
@@ -346,15 +344,7 @@ impl App {
         let gap = || ("   ".to_string(), false);
         let listing = matches!(self.apps.page, Page::List | Page::Hidden);
         let beside = self.apps.pane && self.pane_fits;
-        let mut keys = if listing && beside && !self.wide {
-            pair("Close details", "Esc")
-        } else if (self.apps.page == Page::List && self.apps.filter.is_some()) || self.apps.page == Page::Hidden {
-            pair("All apps", "Esc")
-        } else if beside && matches!(self.apps.page, Page::Details(_)) {
-            pair(&spark_theme::lang::tr("Back to list"), "Esc")
-        } else {
-            pair("Back", "Esc")
-        };
+        let mut keys = pair(self.esc_word(), "Esc");
         let opens = self.in_list && matches!(self.picks().get(self.sel), Some(Item::Apps(l)) if matches!(l.action, Some(Action::Launch(_))));
         if opens {
             keys.push(gap());

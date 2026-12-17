@@ -229,7 +229,7 @@ fn a_heading_is_the_filter_and_esc_shows_all() {
     app.apps_heading(TWO);
     assert_eq!(app.subtitle(), "2 \u{27e8}2\u{27e9}", "the header carries the heading's words");
     let shown = screen(&mut app);
-    assert!(shown.contains("all windows") && shown.contains("Esc"), "Esc's chip says what it does: {shown}");
+    assert!(shown.contains("back  Esc"), "Esc's chip says what it does: {shown}");
     assert!(!shown.contains("firefox") && !shown.contains("capture the screen"), "that heading alone");
     golden(&mut app, "workspace-filtered", 60, 40);
     app.escape();

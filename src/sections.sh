@@ -160,7 +160,7 @@ EOF
                 printf -- '-\t%s\tdiscard\n' "$(tl 'throw the pages away')"
             done
         fi
-    else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
+    else printf -- '-\t%s\tshow\t||||none\n' "$(scrub_text < "$TMP/scanners.error")"; fi
     printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"
 }
 panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
@@ -177,7 +177,7 @@ panel_rows_lan() {   # the first wired interface: its settings row, then the add
 panel_rows_wifi() {   # one row a network: the one in use, the saved ones in reach, the strongest others (three unless full), then the saved ones out of reach (a hidden one is joined from there)
     [ -n "$(wifi_tool)" ] || {
         if _package=$(wifi_offer); then printf -- '-\t%s\tsetup\n' "$(tl 'install NetworkManager')"
-        else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||none\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
+        else printf -- '-\t%s\tshow\t||||none\n' "$(wifi_why)"; fi
         return 0
     }
     _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''
@@ -371,7 +371,7 @@ panel_rows_mouse() {   # each setting a row that changes in place (v0.169); a wo
 }
 panel_rows_touchpad() {
     input_here touchpad || printf -- '-\tno touchpad here: these apply when one is\tshow\t||||none\n'
-    printf -- '-\tspeed\tshow\t||||speed\n-\ttap to click\tshow\t||||tap-to-click\n-\tnatural scroll\tshow\t||||natural-scroll\n-\tscroll speed\tshow\t||||scroll-speed\n-\tright click\tshow\t||||right-click\n-\toff while typing\tshow\t||||off-while-typing\n-\toff with a mouse in\tshow\t||||off-with-mouse\n'
+    printf -- '-\tspeed\tshow\t||||speed\n-\ttap to click\tshow\t||||tap-to-click\n-\tnatural scroll\tshow\t||||natural-scroll\n-\tscroll speed\tshow\t||||scroll-speed\n-\tright click\tshow\t||||right-click\n-\toff while typing\tshow\t||||off-while-typing\n-\toff with a mouse\tshow\t||||off-with-mouse\n'
 }
 panel_rows_notifications() {   # do not disturb, the ones on the screen, then the history, newest first: what each said, its app a column; five unless full
     if ! notify_up || [ -n "$(notify_other)" ]; then printf -- '-\t%s\tshow\t||||none\n' "$(notify_why)"; return 0; fi

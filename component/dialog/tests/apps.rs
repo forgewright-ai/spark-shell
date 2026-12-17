@@ -438,7 +438,7 @@ fn hidden_apps_are_a_list_of_their_own_and_never_leak_into_the_homes_search() {
         .map(|l| l.label.as_str())
         .collect();
     assert_eq!(hidden, ["foot client", "foot server"], "each a row that opens, as in the list");
-    assert_eq!(words(&a), "All apps Esc   Actions F9", "the list's keys, Esc showing all apps again (v0.124.4)");
+    assert_eq!(words(&a), "Back Esc   Actions F9", "the list's keys, Esc back to all apps");
     pick(&mut a, Action::Launch("footclient.desktop".into()));
     assert!(a.apps_details(), "Right opens its details, where the switch is");
     act(&mut a, Action::Visibility("footclient.desktop".into()));
@@ -1109,7 +1109,7 @@ fn a_categorys_heading_is_the_filter_and_the_managing_rows_act_on_one_click() {
     assert_eq!(a.subtitle(), c.to_lowercase(), "the header says which");
     assert_eq!(lines(&a).iter().filter(|l| l.heading).count(), 1);
     let hint: String = a.hint().iter().map(|(t, _)| t.as_str()).collect();
-    assert!(hint.contains("All apps"), "Esc shows all, and its chip says so: {:?}", hint);
+    assert!(hint.starts_with("Back Esc"), "Esc goes back to all: {:?}", hint);
     a.apps_heading(&c.to_lowercase());
     assert!(a.apps.filter.is_none(), "the same heading again widens to all");
     a.apps_heading(&c.to_lowercase());
@@ -1156,7 +1156,7 @@ fn the_hidden_apps_are_the_lists_own_shape_under_their_categories_and_searched_b
     );
     assert!(ls.iter().any(|l| l.label == "editor"));
     let hint: String = a.hint().iter().map(|(t, _)| t.as_str()).collect();
-    assert!(hint.contains("All apps"), "{:?}", hint);
+    assert!(hint.starts_with("Back Esc"), "{:?}", hint);
     a.set_draft("zzz");
     assert!(
         lines(&a).iter().any(|l| l.label.contains("no hidden app matches")),

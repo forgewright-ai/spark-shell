@@ -648,17 +648,11 @@ msgstr "acciones"
 msgid "all apps"
 msgstr "todas las aplicaciones"
 
-msgid "all windows"
-msgstr "todas las ventanas"
-
 msgid "apply"
 msgstr "aplicar"
 
 msgid "back"
 msgstr "atrás"
-
-msgid "back to list"
-msgstr "volver a la lista"
 
 msgid "change"
 msgstr "cambiar"
@@ -668,9 +662,6 @@ msgstr "elegir"
 
 msgid "close"
 msgstr "cerrar"
-
-msgid "close details"
-msgstr "cerrar detalles"
 
 msgid "copy"
 msgstr "copiar"
@@ -779,20 +770,8 @@ msgid "tomorrow"
 msgstr "mañana"
 
 # --- page details and rows (providers)
-msgid "wi-fi is not available: no service is running"
-msgstr "el wi-fi no está disponible: ningún servicio en ejecución"
-
-msgid "NetworkManager, iwd or wpa_supplicant"
-msgstr "NetworkManager, iwd o wpa_supplicant"
-
 msgid "not available here"
 msgstr "no disponible aquí"
-
-msgid "VPN profiles are kept by NetworkManager"
-msgstr "NetworkManager guarda los perfiles de VPN"
-
-msgid "it does not run the network on this machine"
-msgstr "no gestiona la red en este equipo"
 
 msgid "not set up"
 msgstr "sin configurar"
@@ -802,9 +781,6 @@ msgstr "configurar el cortafuegos"
 
 msgid "its status needs a polkit rule here"
 msgstr "su estado necesita aquí una regla de polkit"
-
-msgid "spark-shell on desktop sets it up"
-msgstr "spark-shell on desktop lo configura"
 
 msgid "bluetooth is not available: no service is running"
 msgstr "bluetooth no está disponible: ningún servicio en ejecución"
@@ -941,7 +917,7 @@ msgid "natural scroll"
 msgstr "scroll natural"
 
 msgid "scroll speed"
-msgstr "velocidad de scroll"
+msgstr "vel. de scroll"
 
 msgid "primary button"
 msgstr "botón principal"
@@ -953,10 +929,7 @@ msgid "right click"
 msgstr "clic derecho"
 
 msgid "off while typing"
-msgstr "ignorar al escribir"
-
-msgid "off with a mouse in"
-msgstr "ignorar con ratón"
+msgstr "no al escribir"
 
 msgid "no session bus yet: notifications start at your next login"
 msgstr "aún no hay bus de sesión: las notificaciones empiezan en tu próximo inicio de sesión"
@@ -2030,9 +2003,6 @@ msgstr "tus pantallas"
 msgid "your spark server, %s"
 msgstr "tu servidor de spark, %s"
 
-msgid "Back to list"
-msgstr "volver a la lista"
-
 msgid "sort by name, kind, date, size"
 msgstr "ordenar por nombre, tipo, fecha, tamaño"
 
@@ -2315,12 +2285,6 @@ msgstr "polkit no está instalado"
 
 msgid "its helper is missing or out of date"
 msgstr "falta su programa auxiliar o está desactualizado"
-
-msgid "this account may not manage wi-fi"
-msgstr "esta cuenta no puede administrar el wi-fi"
-
-msgid "it is for root alone"
-msgstr "es solo para root"
 
 msgid "a network manager already runs this machine; another is not installed over it"
 msgstr "ya hay un administrador de red en este equipo; no se instala otro encima"
@@ -8464,9 +8428,6 @@ msgstr "grupos"
 msgid "rows"
 msgstr "filas"
 
-msgid "it is for members of the group %s"
-msgstr "es para miembros del grupo %s"
-
 msgid "its %s cannot be read"
 msgstr "no se puede leer su %s"
 
@@ -9953,9 +9914,6 @@ msgstr "portapapeles"
 
 msgid "clipboard history"
 msgstr "historial del portapapeles"
-
-msgid "clipboard history is off: settings > home turns it on"
-msgstr "el historial del portapapeles está apagado: configuración > inicio lo enciende"
 
 msgid "nothing copied yet"
 msgstr "nada copiado todavía"
@@ -11527,3 +11485,38 @@ msgstr "¿Cambiar la regla del cortafuegos %s?"
 
 msgid "it becomes %s"
 msgstr "pasa a ser %s"
+
+msgid "off with a mouse"
+msgstr "no con ratón"
+
+msgid "the AI's reach"
+msgstr "alcance de la IA"
+
+msgid "home window"
+msgstr "ventana de inicio"
+
+msgid "a VPN needs NetworkManager, which does not run the network here"
+msgstr "una VPN necesita NetworkManager, que no gestiona la red aquí"
+
+msgid "no wi-fi service is running: it needs NetworkManager, iwd or wpa_supplicant"
+msgstr "no hay ningún servicio de wi-fi en marcha: necesita NetworkManager, iwd o wpa_supplicant"
+
+msgid "this account may not manage wi-fi: it is for root alone"
+msgstr "esta cuenta no puede administrar el wi-fi: es solo para root"
+
+msgid "this account may not manage wi-fi: it is for members of the group %s"
+msgstr "esta cuenta no puede administrar el wi-fi: es para miembros del grupo %s"
+
+msgid "%s: spark-shell on desktop sets it up"
+msgstr "%s: spark-shell on desktop lo configura"
+
+msgid "clipboard history is off: settings > home window turns it on"
+msgstr "el historial del portapapeles está apagado: configuración > ventana de inicio lo enciende"
+
+msgctxt "hint"
+msgid "put back"
+msgstr "reponer"
+
+msgctxt "list"
+msgid "empty"
+msgstr "vacío"

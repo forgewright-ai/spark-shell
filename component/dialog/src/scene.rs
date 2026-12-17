@@ -2033,6 +2033,14 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                         .is_some_and(|r| note(r) && cells(&r.text) as f64 * m.cw > note_w(m, room, shape)) =>
             {
                 let text = app.row_ref(it).map(|r| r.text.clone()).unwrap_or_default();
+                // its first line stands where a note of one line does, and the air under it is the same
+                // (a line of no words: a gap would take the place of the air before the next group)
+                let air = || Row {
+                    h: (m.row() - m.px(28.0)) / 2.0,
+                    pick: None,
+                    k: K::Words(String::new(), Size::Main, true, false),
+                };
+                out.push(air());
                 for line in crate::ui::wrap(&text, (note_w(m, room, shape) / m.cw).floor().max(8.0) as usize) {
                     out.push(Row {
                         h: m.px(28.0),
@@ -2040,6 +2048,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                         k: K::Words(line, Size::Main, true, false),
                     });
                 }
+                out.push(air());
                 None
             }
             // a place's row of no words is air, as a blank is (v0.182: the providers' gap rows stood 44 pixels each)
@@ -4862,7 +4871,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         rows.push(Row {
             h: m.row(),
             pick: None,
-            k: K::Words("empty".to_string(), Size::Small, true, false),
+            k: K::Words(spark_theme::lang::trc("list", "empty"), Size::Main, true, false),
         });
     }
     list(app, pen, &rows, whole, list_lit, focus, rows_shape, list_scroll, own);
