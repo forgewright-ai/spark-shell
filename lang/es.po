@@ -2439,6 +2439,12 @@ msgstr "su ALPHA no está entre 0.5 y 1: un tema compartido mantiene las ventana
 msgid "its ANIMATION is own, and it has no opening and closing of its own"
 msgstr "su ANIMATION es own y no tiene apertura ni cierre propios"
 
+msgid "it holds %s, a moving picture that is not spark-shell's own: a shared theme holds still ones"
+msgstr "contiene %s, una imagen en movimiento que no es de spark-shell: un tema compartido solo lleva imágenes fijas"
+
+msgid "its moving pictures stay here: a shared theme holds still ones"
+msgstr "sus imágenes en movimiento se quedan aquí: un tema compartido solo lleva imágenes fijas"
+
 msgid "it names a PICTURE its WALLPAPER does not use"
 msgstr "nombra una PICTURE que su WALLPAPER no usa"
 
