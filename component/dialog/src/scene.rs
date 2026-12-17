@@ -1806,19 +1806,25 @@ fn wide_column(app: &App, m: &Metrics, items: &[Item], width: f64) -> Option<f64
     Some(column.min((width - m.px(12.0)).min(m.px(ROW_MAX)) - widest).max(m.px(176.0)))
 }
 
-/// A row of help: what you do, and its key at the row's end, or none.
-fn help_row(words: &str, key: &str, muted: bool) -> K {
-    K::One {
+/// A row of help: what you do, and its key at the row's end, or none. Words longer than the room beside the key go on
+/// a second line, as a setting's name does, never cut.
+fn help_row(m: &Metrics, room: f64, words: &str, key: &str, muted: bool) -> (f64, K) {
+    let chip = if key.is_empty() { 0.0 } else { cells(key) as f64 * m.sw + m.px(24.0) };
+    let opens = m.cw + m.px(8.0);
+    let n = ((room.min(m.px(ROW_MAX - 24.0)) - opens - chip) / m.cw).floor().max(12.0) as usize;
+    let lines = crate::ui::wrap(words, n);
+    let k = K::One {
         icon: None,
         sign: "",
         swatch: vec![],
-        name: words.to_string(),
+        name: lines.join("\n"),
         muted,
         words: String::new(),
         end: End::None,
         tail: false,
         key: key.to_string(),
-    }
+    };
+    (m.row() + lines.len().saturating_sub(1) as f64 * m.px(24.0), k)
 }
 
 fn of_row(r: &crate::model::Row) -> K {
@@ -2098,10 +2104,10 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             // a key of help (v0.162): what you do, the key at the row's end in the smaller text; muted where it opens
             // nothing (#a4-help-rework)
-            Item::Key(words, key, go) => Some((one, help_row(words, key, go.is_none()))),
+            Item::Key(words, key, go) => Some(help_row(m, room, words, key, go.is_none())),
             // a row of help that opens a page (#a4-help): its words, and its key where the task is one
-            Item::HelpGo(_, words, key) => Some((one, help_row(words, key, false))),
-            Item::HelpAll(_, words) => Some((one, help_row(words, "", false))),
+            Item::HelpGo(_, words, key) => Some(help_row(m, room, words, key, false)),
+            Item::HelpAll(_, words) => Some(help_row(m, room, words, "", false)),
             Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| (one, of_row(r))),
             Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown()))),
             Item::Files(l) => {
@@ -2211,8 +2217,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                         });
                     }
                     None
+                } else if app.own_switch(it).is_some() {
+                    choice::of(app, m, it, room, &choice::rhythm(app, m, items, room)).map(|(h, c)| (h, K::Choice(c)))
                 } else if l.action.is_some() {
-                    let switch = matches!(l.sign, "dot" | "ring") && !l.value.is_empty();
                     let sign = if matches!(l.sign, "check" | "blank") { l.sign } else { "" };
                     // a value the grid put under its words is the row's own again
                     let mut value = l.value.clone();
@@ -2229,13 +2236,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             name: l.label.clone(),
                             muted: l.disabled,
                             words: String::new(),
-                            end: if switch {
-                                End::Switch(l.sign == "dot")
-                            } else if value.is_empty() {
-                                End::None
-                            } else {
-                                End::Words(value)
-                            },
+                            end: if value.is_empty() { End::None } else { End::Words(value) },
                             tail: false,
                             key: l.key.clone(),
                         },
@@ -2766,15 +2767,22 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 }
                 let wx = (area.left + column).max(nx);
                 let room = if words.is_empty() { e - nx } else { (wx - m.px(16.0) - nx).max(6.0 * m.cw) };
-                let name = pen.fit(name, Size::Main, room);
-                let w = pen.text(nx, base, &name, Size::Main, if *muted { t.muted } else { t.ink }, on);
+                // a name of two lines (help's) stands around the row's middle, its key and chevron on it
+                let first = base - name.lines().count().saturating_sub(1) as f64 * m.px(12.0);
+                let mut w: f64 = 0.0;
+                for (i, line) in name.lines().enumerate() {
+                    let b = first + i as f64 * m.px(24.0);
+                    let line = pen.fit(line, Size::Main, room);
+                    let lw = pen.text(nx, b, &line, Size::Main, if *muted { t.muted } else { t.ink }, on);
+                    if on && focus {
+                        pen.fill(nx, b + m.px(5.0), lw, 2.0, t.accent);
+                    }
+                    w = w.max(lw);
+                }
                 if !words.is_empty() {
                     let wx = wx.max(nx + w + m.px(16.0));
                     let words = pen.fit(words, Size::Small, e - wx);
                     pen.text(wx, base, &words, Size::Small, t.muted, false);
-                }
-                if on && focus {
-                    pen.fill(nx, base + m.px(5.0), w, 2.0, t.accent);
                 }
             }
             K::Words(text, size, muted, bold) => {
@@ -4877,7 +4885,7 @@ fn pane_targets(pen: &mut Pen, rows: &[Row], area: Area, off: f64) {
     for r in rows {
         let (top, h) = (y, r.h);
         y += h;
-        if !matches!(r.k, K::One { .. }) {
+        if !matches!(r.k, K::One { .. } | K::Choice(_)) {
             continue;
         }
         let at = n;

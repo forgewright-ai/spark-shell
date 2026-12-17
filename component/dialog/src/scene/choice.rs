@@ -126,9 +126,12 @@ const UNDER: f64 = 24.0;
 /// A name's second line under its first.
 const LINE: f64 = 24.0;
 
-/// The pages whose short lists always stand side by side, on a second line where the first is too short.
+/// The pages whose short lists always stand side by side, on a second line where the first is too short. An app's details
+/// are one: its switch stays on its name's line in the pane beside the list.
 fn spread(app: &App) -> bool {
-    matches!(&app.view, View::Folder(_, uri) if uri.starts_with("spark-shell://theme/rows/settings/")) || crate::appearance::display(app)
+    matches!(&app.view, View::Folder(_, uri) if uri.starts_with("spark-shell://theme/rows/settings/"))
+        || crate::appearance::display(app)
+        || app.view == View::Apps
 }
 
 fn word(word: &str, k: usize, on: bool) -> Opt {
@@ -460,8 +463,16 @@ pub(super) fn rhythm(app: &App, m: &Metrics, items: &[Item], room: f64) -> Rhyth
         .iter()
         .filter_map(|it| app.row_ref(it))
         .filter(|r| r.step.is_some() || r.switch.is_some() || !r.columns.is_empty())
-        .map(|r| cells(&r.text) as f64 * m.cw)
-        .fold(0.0, f64::max);
+        .map(|r| cells(&r.text))
+        .chain(
+            items
+                .iter()
+                .filter_map(|it| app.own_switch(it))
+                .map(|(name, _)| cells(&spark_theme::lang::tr(name))),
+        )
+        .max()
+        .unwrap_or(0) as f64
+        * m.cw;
     let near = at((names + m.px(24.0)).clamp(m.px(NEAREST), m.px(COLUMN)));
     if fitting(&near) > fitting(&usual) {
         near

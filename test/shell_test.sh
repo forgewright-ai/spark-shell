@@ -2561,6 +2561,11 @@ _bt0=$(date +%s); _bst=0; sh -c '. "$1/src/core.sh" 2>/dev/null; in_time 1 sh -c
 printf '#!/bin/sh\ncase $1 in --prefix) echo "$HOME/bp" ;; *) printf %%s %s ;; esac\n' "'{\"formulae\":[{\"name\":\"ripgrep\",\"installed\":[{\"version\":\"14.1.1\",\"installed_on_request\":true}],\"license\":\"MIT\",\"desc\":\"Search tool\"}],\"casks\":[]}'" > "$H/brewbin/brew"
 _bw=$(swpage '[.rows[0].columns[0], .rows[2].columns[0]] | join(" ")')
 [ "$_bw" = '0 1' ] && ok "software page: Homebrew's answer in time is the list (one part)" || bad "software page brew list" "$_bw"
+# a kind with no package says so in one muted note, where its page was blank; a kind with one is its rows alone
+swlist() { sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; TMP=$(mktemp -d); system_sbom() { printf "$2" > "$TMP/sbom"; }; for k in apps tools parts; do system_software_list "$k"; done; rm -rf "$TMP"' sh "$REPO" "$1"; }
+_bw=$(swlist 'part\tlibfoo\t2.1\tMIT\n' | jq -rs 'map(.rows | map("\(.muted // false) \(.text)") | join(", ")) | join("; ")')
+[ "$_bw" = 'true no packages with a desktop entry here; true no packages with commands here; false libfoo' ] \
+    && ok "software lists: apps and tools with none say so in one muted note, parts with one is that part" || bad "software lists empty" "$_bw"
 rm -rf "$H/brewbin" "$HOME/brew.pid"
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 apps_file=$HOME/.config/spark-shell/apps; argv=$H/.local/state/spark.argv

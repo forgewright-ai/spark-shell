@@ -1140,6 +1140,44 @@ fn help_is_its_keys_by_group_and_a_sheet_in_a_wide_window() {
     assert!(matches!(wide.hit(1600.0, group.2 + 4.0), Some(Target::Pick(_))), "a group is a click away");
 }
 
+/// A topic of help longer than the room beside its key goes on a second line, the key on the row's middle: never cut.
+#[test]
+fn a_long_topic_of_help_stands_whole_beside_its_key() {
+    let topic = "place a window at a half or a quarter";
+    let drawn = |key: &str| {
+        let mut a = home();
+        let keys = json!({"title": "about", "rows": [{"id": "about:key:half", "sign": "blank", "group": "windows", "tool": null, "more": [],
+            "columns": [], "children": null, "text": "place the window at a half, a quarter, then on the pad", "key": key}]});
+        let mut about = Provider::new("about");
+        about.rows = spark_dialog::model::rows(&keys.to_string()).unwrap();
+        about.ready = true;
+        a.providers.push(about);
+        a.about_idx = Some(a.providers.len() - 1);
+        a.view = View::Help;
+        a.came_from = vec![View::Home];
+        words(&scene(&mut a, 600.0, 800.0))
+    };
+    let lines = |ws: &[(String, f64, f64, Size, bool)]| -> Vec<(String, f64)> {
+        let x = ws.iter().find(|w| w.0.starts_with("place a window")).expect("the topic").1;
+        let top = ws.iter().find(|w| w.0.starts_with("place a window")).unwrap().2;
+        ws.iter()
+            .filter(|w| w.1 == x && w.3 == Size::Main && (w.2 == top || w.2 == top + 24.0))
+            .map(|w| (w.0.clone(), w.2))
+            .collect()
+    };
+    let one = lines(&drawn("F1"));
+    assert_eq!(one.len(), 1, "one line where it fits: {one:?}");
+    assert_eq!(one[0].0, topic);
+    let ws = drawn("Super+Shift+arrow");
+    let two = lines(&ws);
+    assert_eq!(
+        two.iter().map(|l| l.0.trim()).collect::<Vec<_>>().join(" "),
+        topic,
+        "the whole topic on two lines"
+    );
+    assert!(two.len() == 2 && ws.iter().any(|w| w.0 == "Super+Shift+arrow"), "{two:?}");
+}
+
 /// v0.169: the Calendar starts with today, its weekday small in the accent over its date in large type (the bar
 /// says the time); the month named as a group is, today in the accent and underlined, as many months as the
 /// window holds.
@@ -1444,6 +1482,68 @@ fn a_click_on_a_row_of_the_details_never_acts_on_the_list_or_on_another_row() {
     assert_eq!(a.apps.page, Page::Details("foot.desktop".into()));
     assert_eq!((asked(&a).as_deref(), a.apps.pending_name.as_str()), (Some("launch"), "foot"));
     let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
+}
+
+/// "hide this app" is the one switch every on and off setting is (v0.222.12): its two words, the one in use
+/// underlined, set by a click on a word, by Left and Right, by Space; no ring and no small word at the row's end.
+#[test]
+fn hide_this_app_is_the_switch_every_setting_has() {
+    let mut a = apps();
+    a.down();
+    a.down();
+    assert!(a.in_list && a.sel == 1, "foot is lit");
+    // beside the list that holds the keys, a click on its row takes the keys there: on that row
+    a.apps.pane = true;
+    let s = scene(&mut a, 600.0, 800.0);
+    let (x, y, ..) = word(&s, "hide this app");
+    assert_eq!(
+        s.hit(x + 2.0, y + 4.0),
+        Some(&Target::PaneRow(3)),
+        "read again, open, technical details, then the switch"
+    );
+    assert!(a.apps_details(), "the details key");
+    let hide = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Apps(l) if matches!(l.action, Some(spark_dialog::apps::Action::Visibility(_)))))
+        .expect("the switch");
+    let hidden = |a: &App| a.apps.preference("foot.desktop").hidden;
+    let drawn = |a: &mut App| {
+        let s = scene(a, 600.0, 800.0);
+        let top = word(&s, "hide this app").1;
+        let side = |w: &str| {
+            words(&s)
+                .into_iter()
+                .find(|t| t.0 == w && t.2 == top)
+                .unwrap_or_else(|| panic!("{w} on its row"))
+        };
+        let (on, off) = (side("on"), side("off"));
+        assert!(on.3 == Size::Main && off.3 == Size::Main && on.1 < off.1, "{on:?} {off:?}");
+        let line = |w: &(String, f64, f64, Size, bool)| {
+            fills(&s, ACCENT)
+                .iter()
+                .any(|f| f.0 == w.1.round() && f.3 == 2.0 && f.1 > top && f.1 < top + 40.0)
+        };
+        assert!(line(&on) != line(&off), "one of the two in use");
+        let click = |w: &(String, f64, f64, Size, bool)| s.hit(w.1 + 2.0, w.2 + 4.0).cloned();
+        (line(&on), click(&on), click(&off))
+    };
+    let (on, click_on, click_off) = drawn(&mut a);
+    assert!(!on && !hidden(&a));
+    assert_eq!((click_on, click_off), (Some(Target::Option(hide, 0)), Some(Target::Option(hide, 1))));
+    a.option_at(hide, 1);
+    assert!(!hidden(&a), "off is in use: nothing to set");
+    a.option_at(hide, 0);
+    assert!(hidden(&a) && drawn(&mut a).0, "on, and drawn so");
+    a.option_at(hide, 0);
+    assert!(hidden(&a), "on already");
+    (a.in_list, a.sel) = (true, hide);
+    a.right();
+    assert!(!hidden(&a), "Right: off, the word at the right");
+    a.left();
+    assert!(hidden(&a), "Left: on");
+    a.typed(' ');
+    assert!(!hidden(&a), "Space flips it");
 }
 
 #[test]

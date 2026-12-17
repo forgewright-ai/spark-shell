@@ -355,12 +355,13 @@ system_software_page() {   # -> apps, tools and parts, each its count and its li
 system_software_list() {   # system_software_list apps|tools|parts -> the packages of that kind, a row each
     system_sbom || return 1
     _tsk=${1%s}
-    awk -F '\t' -v k="$_tsk" '$1 == k { printf "%s\t%s\t%s\n", $2, $3, $4 }' "$TMP/sbom" | scrub_text | jq -Rn --arg k "$_tsk" --arg l "$1" --arg sep "$PANEL_SEP" '
+    case $1 in apps) _tsn=$(tl 'no packages with a desktop entry here') ;; tools) _tsn=$(tl 'no packages with commands here') ;; *) _tsn=$(tl 'no libraries or data here') ;; esac
+    awk -F '\t' -v k="$_tsk" '$1 == k { printf "%s\t%s\t%s\n", $2, $3, $4 }' "$TMP/sbom" | scrub_text | jq -Rn --arg k "$_tsk" --arg l "$1" --arg none "$_tsn" --arg sep "$PANEL_SEP" '
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         [inputs | split("\t") | ("system:package:" + $k + ":" + .[0]) as $id
             | {id: $id, sign: "blank", text: .[0], tool: null, more: [], columns: [.[1]], children: null, group: null, object: true,
                line: ([.[0], .[1], .[2]] | map(select(. != "" and . != "?")) | join(" " + $sep + " ")), page: ("spark-shell://system/page/" + ($id | b64))}]
-        | {title: $l, state: "", rows: ., short: []}'
+        | {title: $l, state: "", rows: (if . == [] then [{id: "system:fact:none", sign: "blank", text: $none, tool: null, more: [], columns: [], children: null, group: null, muted: true}] else . end), short: []}'
 }
 system_package_page() {   # system_package_page KIND:NAME -> a package's page
     system_sbom || return 1

@@ -3532,6 +3532,15 @@ msgstr "componentes"
 msgid "libraries and data"
 msgstr "bibliotecas y datos"
 
+msgid "no packages with a desktop entry here"
+msgstr "no hay paquetes con una entrada de escritorio aquí"
+
+msgid "no packages with commands here"
+msgstr "no hay paquetes con comandos aquí"
+
+msgid "no libraries or data here"
+msgstr "no hay bibliotecas ni datos aquí"
+
 msgid "save the list as a CycloneDX file"
 msgstr "guardar la lista como archivo CycloneDX"
 

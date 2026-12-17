@@ -9999,6 +9999,7 @@ impl App {
         match item {
             Item::ModelOpt => Some(("a model answers", self.model_on)),
             Item::TalkOpt => Some(("talk", self.talk == Talk::Click)),
+            Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Visibility(_))) => Some(("hide this app", l.sign == "dot")),
             _ => None,
         }
     }
@@ -10014,6 +10015,11 @@ impl App {
             Item::TalkOpt if self.voice_on => {
                 self.talk = if on { Talk::Click } else { Talk::Off };
                 talk_keep(self.talk);
+            }
+            Item::Apps(l) if (l.sign == "dot") != on => {
+                if let Some(action) = l.action.clone() {
+                    self.apps_activate(action);
+                }
             }
             _ => {}
         }

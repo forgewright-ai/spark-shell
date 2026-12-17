@@ -5,6 +5,11 @@
 - The firewall, a model answering and talk are switches like every other
   on and off setting. The clock's 12 or 24 hours and the week's first
   day each show both choices on one row.
+- An app's "hide this app" is the same switch: click on or off, or use
+  Left, Right or Space.
+- Software says so when it has no apps, no tools or no parts; those
+  pages were blank.
+- Help shows a long topic whole beside its key, on two lines.
 
 ## v0.224.5
 
