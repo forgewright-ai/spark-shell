@@ -983,16 +983,16 @@ msgid "standard"
 msgstr "estándar"
 
 msgid "slowest"
-msgstr "muy lenta"
+msgstr "mínima"
 
 msgid "slow"
-msgstr "lenta"
+msgstr "baja"
 
 msgid "fast"
-msgstr "rápida"
+msgstr "alta"
 
 msgid "fastest"
-msgstr "muy rápida"
+msgstr "máxima"
 
 msgid "admin"
 msgstr "administrador"

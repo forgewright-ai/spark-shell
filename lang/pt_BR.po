@@ -987,16 +987,16 @@ msgid "standard"
 msgstr "padrão"
 
 msgid "slowest"
-msgstr "muito lenta"
+msgstr "mínima"
 
 msgid "slow"
-msgstr "lenta"
+msgstr "baixa"
 
 msgid "fast"
-msgstr "rápida"
+msgstr "alta"
 
 msgid "fastest"
-msgstr "muito rápida"
+msgstr "máxima"
 
 msgid "admin"
 msgstr "administrador"
