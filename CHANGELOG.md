@@ -7,6 +7,9 @@
 - Software says so when it has no apps, no tools or no parts; those
   pages were blank.
 - Help shows a long topic whole beside its key, on two lines.
+- A setting's long name stays on one line: "on-screen keyboard" no longer
+  wraps beside its on and off.
+- The keyboard layout in use is ticked when it is the default one.
 
 ## v0.224.6
 

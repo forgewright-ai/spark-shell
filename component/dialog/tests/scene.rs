@@ -3719,6 +3719,31 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
     }
 }
 
+/// A name longer than the page's column takes the column out to it, so it stays on one line beside its words: "on-screen
+/// keyboard" went over two lines beside its on and off, though the line had room. Every row's words stand at the one column.
+#[test]
+fn a_long_name_takes_the_column_out_and_keeps_its_line() {
+    let m = common::at_points(12.0);
+    let call = |name: &str| json!({"name": name, "arguments": {}});
+    let a = section_of(
+        "keyboard",
+        json!([
+            {"id": "keyboard:row:caps", "sign": "blank", "text": "Caps Lock", "switch": {"on": false, "turn_on": call("a"), "turn_off": call("b")}},
+            {"id": "keyboard:switch:screen", "sign": "blank", "text": "on-screen keyboard", "switch": {"on": false, "turn_on": call("c"), "turn_off": call("d")}}
+        ]),
+    );
+    let all = words(&build(&a, &nord(), &m, 600.0, 760.0, &[]));
+    let name = all
+        .iter()
+        .find(|w| w.0 == "on-screen keyboard")
+        .unwrap_or_else(|| panic!("on one line: {all:?}"));
+    let caps = all.iter().find(|w| w.0 == "Caps Lock").expect("Caps Lock");
+    let on = |y: f64| all.iter().find(|w| w.0 == "on" && w.2 == y).map(|w| w.1);
+    let (x1, x2) = (on(name.2).expect("its on beside it"), on(caps.2).expect("Caps Lock's on"));
+    assert_eq!(x1, x2, "one column for both rows");
+    assert!(x1 > name.1 + 18.0 * m.cw, "past the name");
+}
+
 /// A switch whose step asks first (the firewall's) puts its question, by Enter and by a click on its other side; the side
 /// in use asks nothing, and nothing is set before the answer.
 #[test]

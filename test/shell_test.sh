@@ -4419,6 +4419,9 @@ rc=0; out=$(osk bar panel keyboard screen off) || rc=$?; _okg=0; lives "${_okp:-
 _okr=$(osk bar panel keyboard | grep -c 'show the on-screen keyboard')
 [ "$rc" = 0 ] && [ "$out" = 'the on-screen keyboard is off' ] && [ "$_okg" = 1 ] && [ ! -e "$H/osk/run/spark-shell-bar.keyboard" ] && [ "$_okr" = 1 ] \
     && ok "keyboard screen off: the step ends the job, and the page offers to show it again" || bad "keyboard screen off" "rc=$rc $out | $_okg | $_okr"
+# the layout in use is ticked, the default one too ("us (default)" stood unticked though it types)
+_okd=$(KEYBOARD='' XKB_DEFAULT_LAYOUT=us sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=; panel_rows_keyboard' sh "$REPO" 2>/dev/null | sed -n 1p)
+[ "$_okd" = "$(printf '\342\234\223\tus (default)\tshow\tlayouts||||own-layout')" ] && ok "keyboard: the default layout, in use, is ticked" || bad "keyboard default tick" "$_okd"
 out=$(osk desktop keyboard screen toggle); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null); out2=$(osk desktop keyboard screen toggle)
 rc=0; out3=$(osk desktop keyboard screen up) || rc=$?
 [ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is off' ] && ! lives "${_okp:-0}" && [ "$rc" != 0 ] \

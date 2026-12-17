@@ -111,6 +111,8 @@ struct Parts {
 /// In the sheets' pixels: the options' column, the air beside an option's word, a specimen's
 /// row with its baseline and its caption's, the most its specimens stand apart, and the least between two.
 const COLUMN: f64 = 200.0;
+/// The farthest the column goes out for a name longer than COLUMN holds, so the name stays on one line.
+const COLUMN_MOST: f64 = 320.0;
 const NEAREST: f64 = 120.0;
 const AIR: f64 = 8.0;
 const TALL: f64 = 84.0;
@@ -454,10 +456,6 @@ pub(super) fn rhythm(app: &App, m: &Metrics, items: &[Item], room: f64) -> Rhyth
         let whole = airs.iter().filter(|air| **air >= m.px(AIR)).count();
         (specimens + whole, airs.len())
     };
-    let usual = at(m.px(COLUMN));
-    if !spread(app) || fitting(&usual).0 == rows.len() {
-        return usual;
-    }
     // every row's name that has words beside it, the rows of no options too: they stand at the column as well
     let names = items
         .iter()
@@ -473,6 +471,19 @@ pub(super) fn rhythm(app: &App, m: &Metrics, items: &[Item], room: f64) -> Rhyth
         .max()
         .unwrap_or(0) as f64
         * m.cw;
+    let mut usual = at(m.px(COLUMN));
+    // a name longer than the column holds takes the column out to it, every row's options still on their line: a
+    // name wrapped where the line had room ("on-screen keyboard" over two lines beside its on and off)
+    let wide = names + m.px(24.0);
+    if wide > m.px(COLUMN) && wide <= m.px(COLUMN_MOST) {
+        let out = at(wide);
+        if fitting(&out) >= fitting(&usual) && fitting(&out).1 == lists.len() {
+            usual = out;
+        }
+    }
+    if !spread(app) || fitting(&usual).0 == rows.len() {
+        return usual;
+    }
     let near = at((names + m.px(24.0)).clamp(m.px(NEAREST), m.px(COLUMN)));
     if fitting(&near) > fitting(&usual) {
         near
