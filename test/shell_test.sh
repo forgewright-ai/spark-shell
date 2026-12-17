@@ -13809,27 +13809,27 @@ if command -v ssh-keygen >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; 
         if [ -n "${2:-}" ]; then git -C "$G" -c gpg.format=ssh -c user.signingkey="$2" tag -s -m "${3:-spark-shell-gallery $1}" "$1"; else git -C "$G" tag -a -m "spark-shell-gallery $1" "$1"; fi
     }
     GS() { SPARK_SHELL_GALLERY_URL=$G sh "$U/c/spark-shell" "$@"; }
-    git init -q -b main "$G"; gindex; gtag gallery-v1 "$U/key"
+    git init -q -b main "$G"; gindex; gtag gallery-v3 "$U/key"
     cfg=$HOME/.config/spark-shell/config; mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$cfg"
     GS theme nord >/dev/null 2>&1
     out=$(GS theme gallery 2>&1) || :
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "The gallery at gallery-v1 ($G), signed by a key in allowed-signers:" ] && printf '%s\n' "$out" | grep -qx '  harbor               xenon, banner, tide, fjord' \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "The gallery at gallery-v3 ($G), signed by a key in allowed-signers:" ] && printf '%s\n' "$out" | grep -qx '  harbor               xenon, banner, tide, fjord' \
         && printf '%s\n' "$out" | grep -qx "  tidelines            png, $(($(wc -c < "$G/wallpapers/tidelines.png") / 1024)) KiB" && [ "$(printf '%s\n' "$out" | tail -1)" = 'spark-shell theme install NAME saves one, the look as it was.' ] \
-        && [ "$(cat "$HOME/.local/state/spark-shell/gallery.floor")" = gallery-v1 ] \
+        && [ "$(cat "$HOME/.local/state/spark-shell/gallery.floor")" = gallery-v3 ] \
         && ok "theme gallery: the release a key in allowed-signers signed, its themes with their face, family, animation and wallpaper, its wallpapers with their size; the floor at it (#247)" || bad "theme gallery" "$out"
     printf 'POINTER=spark-white 32\n' >> "$cfg"
     cp "$cfg" "$U/cfg"; out=$(GS theme install harbor 2>&1) || :
-    [ "$out" = "saved the theme harbor from the gallery's gallery-v1 in your themes, signed and its sha256s checked -- spark-shell theme harbor uses it" ] && cmp -s "$U/cfg" "$cfg" \
+    [ "$out" = "saved the theme harbor from the gallery's gallery-v3 in your themes, signed and its sha256s checked -- spark-shell theme harbor uses it" ] && cmp -s "$U/cfg" "$cfg" \
         && ok "theme install NAME: saved alone, the theme in use and every setting as they were" || bad "theme install saves" "$out $(diff "$U/cfg" "$cfg")"
     GS theme harbor >/dev/null 2>&1 || :
-    grep -qx 'PALETTE=gallery' "$HOME/.config/spark-shell/themes/harbor/look.env" && grep -qx 'GALLERY=gallery-v1' "$HOME/.config/spark-shell/themes/harbor/look.env" \
+    grep -qx 'PALETTE=gallery' "$HOME/.config/spark-shell/themes/harbor/look.env" && grep -qx 'GALLERY=gallery-v3' "$HOME/.config/spark-shell/themes/harbor/look.env" \
         && cmp -s "$G/themes/harbor/palette.env" "$HOME/.config/spark-shell/themes/harbor/palette.env" && grep -qx 'THEME=harbor' "$cfg" && grep -qx 'GLYPH_FAMILY=banner' "$cfg" && grep -qx 'POINTER=spark-white 32' "$cfg" \
         && { [ "$(uname -s)" = Darwin ] || { grep -q '^FONT=Monaspace Xenon:' "$cfg" && grep -qx 'DIALOG_ANIMATION=tide' "$cfg"; }; } \
         && ok "theme install NAME: a theme becomes a saved theme from the gallery's release; used, its face, family and animation are worn, the pointer yours (#247)" || bad "theme install" "$out $(cat "$cfg")"
     if [ "$(uname -s)" != Darwin ]; then
         cp "$cfg" "$U/cfg"; rcw=0; out=$(GS theme install tidelines 2>&1) || rcw=$?
         [ "$rcw" = 0 ] && cmp -s "$U/cfg" "$cfg" \
-            && [ "$out" = "saved the wallpaper tidelines from the gallery's gallery-v1, signed and its sha256 checked -- spark-shell theme wallpaper $HOME/.local/share/spark-shell/gallery/tidelines.png uses it" ] \
+            && [ "$out" = "saved the wallpaper tidelines from the gallery's gallery-v3, signed and its sha256 checked -- spark-shell theme wallpaper $HOME/.local/share/spark-shell/gallery/tidelines.png uses it" ] \
             && cmp -s "$G/wallpapers/tidelines.png" "$HOME/.local/share/spark-shell/gallery/tidelines.png" \
             && GS theme gallery 2>&1 | grep -qx '  harbor               xenon, banner, tide, fjord, installed' \
             && ok "theme install NAME: a wallpaper is saved alone, the one in use as it was; the gallery's list says what is installed (#247)" || bad "theme install wallpaper" "$rcw $out $(grep WALLPAPER "$cfg")"
@@ -13842,55 +13842,61 @@ if command -v ssh-keygen >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; 
         && ok "theme install NAME: a newer one of the theme in use is worn again" || bad "theme install newer" "$rcw $out $(cat "$cfg")"
     sed -i.bak '/^LOGIN=yes$/d' "$cfg"; rm -f "$cfg.bak" "$HOME/.config/spark-shell/themes/harbor/look.env.bak"
     rc=0; out=$(GS theme install nothing 2>&1) || rc=$?
-    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's gallery-v1 has no theme or wallpaper named nothing -- spark-shell theme gallery lists them" ] && ok "theme install with a name the gallery has not: refused in one line" || bad "install nothing" "rc=$rc $out"
+    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's gallery-v3 has no theme or wallpaper named nothing -- spark-shell theme gallery lists them" ] && ok "theme install with a name the gallery has not: refused in one line" || bad "install nothing" "rc=$rc $out"
     rc=0; out=$(GS theme install ../harbor 2>&1) || rc=$?
     [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: install takes a gallery name: lowercase letters, digits and -' ] && ok "theme install with a name that is not one: refused before anything is fetched" || bad "install bad name" "rc=$rc $out"
     sed -i.bak '/^GALLERY=/d' "$HOME/.config/spark-shell/themes/harbor/look.env"; rm -f "$HOME/.config/spark-shell/themes/harbor/look.env.bak"
     rc=0; out=$(GS theme install harbor 2>&1) || rc=$?
     [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: a saved theme of yours is named harbor -- spark-shell theme delete harbor first, or keep yours' ] && ok "theme install over a saved theme of yours: refused, yours kept" || bad "install over yours" "rc=$rc $out"
-    printf 'GALLERY=gallery-v1\n' >> "$HOME/.config/spark-shell/themes/harbor/look.env"
+    printf 'GALLERY=gallery-v3\n' >> "$HOME/.config/spark-shell/themes/harbor/look.env"
     # newer tags: one no key signed, one a patch key signed, one the key signed for something else (no gallery line); skipped
     # and named, the release before them taken
-    printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\nFACE=radon\n' > "$G/themes/harbor/look.env"; gindex; gtag gallery-v2
-    gtag gallery-v3 "$U/other"; gtag gallery-v4 "$U/key" 'gallery-v4'
+    printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\nFACE=radon\n' > "$G/themes/harbor/look.env"; gindex; gtag gallery-v4
+    gtag gallery-v5 "$U/other"; gtag gallery-v6 "$U/key" 'gallery-v6'
     out=$(GS theme gallery 2>&1) || :
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "The gallery at gallery-v1 ($G), signed by a key in allowed-signers:" ] && printf '%s\n' "$out" | grep -qx 'Not taken, as no key in allowed-signers signed them: gallery-v4 gallery-v3 gallery-v2.' \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "The gallery at gallery-v3 ($G), signed by a key in allowed-signers:" ] && printf '%s\n' "$out" | grep -qx 'Not taken, as no key in allowed-signers signed them: gallery-v6 gallery-v5 gallery-v4.' \
         && ok "theme gallery: a newer tag no key signed, a patch key's, or the key's for something else (no gallery line) is skipped and named; the release before them taken" || bad "gallery unsigned" "$out"
     gex() {   # gex TAG WHY WHAT -- the gallery's TAG, signed; theme install harbor refused with WHY after "was not installed: "
         gtag "$1" "$U/key"; rc=0; out=$(GS theme install harbor 2>&1) || rc=$?
         [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: harbor from the gallery's $1 was not installed: $2" ] && ok "theme install (#247): $3" || bad "install: $3" "rc=$rc $out"
     }
     printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\nFACE=krypton\n' > "$G/themes/harbor/look.env"
-    gex gallery-v5 'themes/harbor/look.env is not the file the gallery'"'"'s index names: its size or its sha256 differs' "a file not as its index line says is refused, even in a signed release"
+    gex gallery-v7 'themes/harbor/look.env is not the file the gallery'"'"'s index names: its size or its sha256 differs' "a file not as its index line says is refused, even in a signed release"
     printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\nPOINTER=Adwaita 24\n' > "$G/themes/harbor/look.env"; gindex
-    gex gallery-v6 'its look.env holds POINTER, which a shared theme never sets' "a key a shared theme never sets (the pointer, the text size, a file) is refused"
+    gex gallery-v8 'its look.env holds POINTER, which a shared theme never sets' "a key a shared theme never sets (the pointer, the text size, a file) is refused"
     printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\nFACE=neon argon\n' > "$G/themes/harbor/look.env"; gindex
-    gex gallery-v7 'its FACE is not neon, argon, xenon, radon or krypton' "a list's value of two words is refused, never matched inside the list"
+    gex gallery-v9 'its FACE is not neon, argon, xenon, radon or krypton' "a list's value of two words is refused, never matched inside the list"
     printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=picture\nPICTURE=dusk.png\n' > "$G/themes/harbor/look.env"
     printf '\377\330\377\300\000\021\010\000\020\000\040\003\001\021\000\002\021\000\003\021\000\377\331' > "$G/themes/harbor/dusk.png"; gindex
-    gex gallery-v8 'its picture is a jpeg named dusk.png' "a picture not of the kind its name says is refused"
+    gex gallery-v10 'its picture is a jpeg named dusk.png' "a picture not of the kind its name says is refused"
     printf '\211PNG\r\n\032\n\000\000\000\015IHDR\000\000\043\050\000\000\000\020\010\002\000\000\000\000\000\000\000\000\000\000\000IEND\256B`\202' > "$G/themes/harbor/dusk.png"; gindex
-    gex gallery-v9 'its picture is 9000x16, past 7680x4320' "a picture past the pixels a gallery picture may have is refused from its header, nothing decoded"
+    gex gallery-v11 'its picture is 9000x16, past 7680x4320' "a picture past the pixels a gallery picture may have is refused from its header, nothing decoded"
     printf '\211PNG\r\n\032\n\000\000\000\015IHDR\000\000\000\001\000\000\000\001\010\002\000\000\000\000\000\000\000\000\000\000\010acTL\000\000\000\001\000\000\000\000\000\000\000\000\000\000\000\000IEND\256B`\202' > "$G/themes/harbor/dusk.png"; gindex
-    gex gallery-v10 "its picture is a PNG with a 'acTL' chunk, which a still picture has not" "a picture with more than a still picture's chunks (an animation, metadata) is refused"
-    cp "$G/themes/harbor/dusk.png" "$G/themes/harbor/dawn.png"; gindex; gtag gallery-v11 "$U/key"
+    gex gallery-v12 "its picture is a PNG with a 'acTL' chunk, which a still picture has not" "a picture with more than a still picture's chunks (an animation, metadata) is refused"
+    cp "$G/themes/harbor/dusk.png" "$G/themes/harbor/dawn.png"; gindex; gtag gallery-v13 "$U/key"
     rc=0; out=$(GS theme install harbor 2>&1) || rc=$?
-    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's index is not as its format says (line 5: more files than its kind holds)" ] && [ "$(cat "$HOME/.local/state/spark-shell/gallery.floor")" = gallery-v10 ] \
+    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's index is not as its format says (line 5: more files than its kind holds)" ] && [ "$(cat "$HOME/.local/state/spark-shell/gallery.floor")" = gallery-v12 ] \
         && ok "theme install: a theme of more files than a theme holds is refused at the index, nothing taken out, the floor where it was (#247)" || bad "install four files" "rc=$rc $out"
     rm "$G/themes/harbor/dusk.png" "$G/themes/harbor/dawn.png"; printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\n' > "$G/themes/harbor/look.env"
     mv "$G/themes/harbor/palette.env" "$U/palette.env"; ln -s "$U/palette.env" "$G/themes/harbor/palette.env"; gindex
     awk -F '\t' -v OFS='\t' -v z="$(wc -c < "$U/palette.env" | tr -d ' ')" -v h="$(gsum "$U/palette.env")" '$3 == "themes/harbor/palette.env" { $4 = z; $5 = h } { print }' "$G/index.tsv" > "$U/i" && mv "$U/i" "$G/index.tsv"
-    gex gallery-v12 'themes/harbor/palette.env is not a plain file in the gallery' "a link in the gallery's tree is never followed or kept"
-    sed -i.bak '1s/1$/2/' "$G/index.tsv"; rm -f "$G/index.tsv.bak"; gtag gallery-v13 "$U/key"
+    gex gallery-v14 'themes/harbor/palette.env is not a plain file in the gallery' "a link in the gallery's tree is never followed or kept"
+    sed -i.bak '1s/1$/2/' "$G/index.tsv"; rm -f "$G/index.tsv.bak"; gtag gallery-v15 "$U/key"
     rc=0; out=$(GS theme gallery 2>&1) || rc=$?
-    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's gallery-v13 is of another format than this spark-shell reads -- spark-shell update" ] && ok "theme gallery: a release of another format is refused, never half read" || bad "gallery format" "rc=$rc $out"
+    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's gallery-v15 is of another format than this spark-shell reads -- spark-shell update" ] && ok "theme gallery: a release of another format is refused, never half read" || bad "gallery format" "rc=$rc $out"
     cp "$HOME/.local/state/spark-shell/gallery.floor" "$U/floor"; printf 'garbage\n' > "$HOME/.local/state/spark-shell/gallery.floor"
     rc=0; out=$(GS theme gallery 2>&1) || rc=$?
     [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's floor ($HOME/.local/state/spark-shell/gallery.floor) names no release: remove it to start over" ] && ok "theme gallery: a damaged floor is refused, never read as no floor" || bad "gallery floor damaged" "rc=$rc $out"
     cp "$U/floor" "$HOME/.local/state/spark-shell/gallery.floor"
-    git clone -q --bare "$G" "$U/old.git"; for t in 2 3 4 5 6 7 8 9 10 11 12 13; do git -C "$U/old.git" tag -d "gallery-v$t" >/dev/null; done
+    git clone -q --bare "$G" "$U/old.git"; for t in 4 5 6 7 8 9 10 11 12 13 14 15; do git -C "$U/old.git" tag -d "gallery-v$t" >/dev/null; done
     rc=0; out=$(SPARK_SHELL_GALLERY_URL=$U/old.git sh "$U/c/spark-shell" theme gallery 2>&1) || rc=$?
-    [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: the gallery offers gallery-v1, older than the gallery-v12 seen before: not taken' ] && ok "theme gallery: a release older than one seen before is not taken (a floor against an old release served again)" || bad "gallery floor" "rc=$rc $out"
+    [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: the gallery offers gallery-v3, older than the gallery-v14 seen before: not taken' ] && ok "theme gallery: a release older than one seen before is not taken (a floor against an old release served again)" || bad "gallery floor" "rc=$rc $out"
+    git init -q -b main "$U/low"; cp -R "$G/themes" "$G/wallpapers" "$G/index.tsv" "$U/low/"; git -C "$U/low" add -A; git -C "$U/low" commit -q -m low
+    git -C "$U/low" -c gpg.format=ssh -c user.signingkey="$U/key" tag -s -m 'spark-shell-gallery gallery-v2' gallery-v2; rm -f "$HOME/.local/state/spark-shell/gallery.floor"
+    rc=0; out=$(SPARK_SHELL_GALLERY_URL=$U/low sh "$U/c/spark-shell" theme gallery 2>&1) || rc=$?
+    [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: the gallery offers gallery-v2, older than the gallery-v3 seen before: not taken' ] && ok "theme gallery: a computer that has seen none takes no release under the one spark-shell names itself" || bad "gallery first" "rc=$rc $out"
+    cp "$U/floor" "$HOME/.local/state/spark-shell/gallery.floor"
+    . "$REPO/test/exhibition.sh"
     unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_CONFIG_NOSYSTEM
 else
     printf '  note gallery: ssh-keygen or python3 not found; the gallery'"'"'s tests are skipped\n'

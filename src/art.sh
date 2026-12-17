@@ -9,7 +9,7 @@
 # file is data: jq reads it, each key is checked, and a picture it names is a
 # plain PNG or JPEG in the variant's own folder.
 # sets: ART_FORMAT ART_SCREENS ART_STILLS_CONF FAMILY_CORE FAMILY_MAX FAMILY_RULES SCENES_PIXEL
-# reads: CONFIG_DIR CORE_DIR LOOKS_DIR MODE OS PALETTE_DIR PANEL_SEP REPO STATE_DIR TAB THEME_FILE_PICTURE_MAX TMP WALL_CACHE WALL_SCENES WALL_SHIPPED
+# reads: CONFIG_DIR CORE_DIR EXHIBITION_DIR LOOKS_DIR MODE OS PALETTE_DIR PANEL_SEP REPO STATE_DIR TAB THEME_FILE_PICTURE_MAX TMP WALL_CACHE WALL_SCENES WALL_SHIPPED
 ART_FORMAT=1   # a newer format is refused, not half read
 ART_STILLS_CONF=$CONFIG_DIR/stills.conf   # each screen's own still, as sway reads it at its start: drawn once, in the first frame
 art_stills_off() {   # off, off desktop: the stills' file is spark-shell's own and goes; the screens as the person arranged them (screens.conf) stay
@@ -59,7 +59,7 @@ def problems:
 problems | first // empty'
 jq_need() { command -v jq >/dev/null 2>&1 || refuse_in theme "jq is not installed, and it reads a theme's family"; }   # before a word that reads or writes one
 family_files() {   # -> the family files, yours first, one a line; an id once: a theme's own (family.json in its folder, its id the folder's name), then the shared
-    for _ff in "$PALETTE_DIR"/*/family.json "$LOOKS_DIR"/*/family.json "$CORE_DIR"/*/family.json "$CONFIG_DIR"/families/*.json "$FAMILY_CORE"/*.json; do [ -f "$_ff" ] && printf '%s\n' "$_ff"; done \
+    for _ff in "$PALETTE_DIR"/*/family.json "$LOOKS_DIR"/*/family.json "$CORE_DIR"/*/family.json "$EXHIBITION_DIR"/works/*/family.json "$CONFIG_DIR"/families/*.json "$FAMILY_CORE"/*.json; do [ -f "$_ff" ] && printf '%s\n' "$_ff"; done \
         | awk -F/ '{ k = ($NF == "family.json") ? $(NF - 1) ".json" : $NF } !seen[k]++'
 }
 family_why() {   # family_why FILE [AS] -> nothing and 0 for a family this spark-shell reads (one about to be AS); else why in one line and 1

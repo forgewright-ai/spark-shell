@@ -11766,3 +11766,93 @@ msgstr "spark-shell on desktop instala o gnome-keyring"
 
 msgid "spark-shell on desktop installs PipeWire"
 msgstr "spark-shell on desktop instala o PipeWire"
+
+msgid "the exhibitions' floor (%s) names no release: remove it to start over"
+msgstr "o mínimo das exposições (%s) não indica nenhuma versão: remova-o para recomeçar"
+
+msgid "the gallery has no exhibition now"
+msgstr "a galeria não tem nenhuma exposição agora"
+
+msgid "the gallery's %s could not be fetched: %s"
+msgstr "não foi possível baixar %s da galeria: %s"
+
+msgid "the gallery's %s is not signed by a key in allowed-signers: not taken"
+msgstr "%s da galeria não está assinada por uma chave de allowed-signers: não aceita"
+
+msgid "the gallery's %s is of another format than this spark-shell reads -- spark-shell update"
+msgstr "%s da galeria é de outro formato que este spark-shell não lê -- spark-shell update"
+
+msgid "the exhibitions' list is not as its format says (line %s)"
+msgstr "a lista das exposições não é como diz seu formato (linha %s)"
+
+msgid "the exhibitions' own page does not name the works its list does"
+msgstr "a página das exposições não indica as mesmas obras que sua lista"
+
+msgid "comes with spark-shell"
+msgstr "vem com o spark-shell"
+
+msgid "exhibition takes no word"
+msgstr "exhibition não leva nenhuma palavra"
+
+msgid "The exhibitions at %s (%s), signed by a key in allowed-signers:"
+msgstr "As exposições em %s (%s), assinadas por uma chave de allowed-signers:"
+
+msgid "The last exhibitions seen, %s:"
+msgstr "As últimas exposições vistas, %s:"
+
+msgid "spark-shell theme keep NAME keeps an exhibition or one of its works, the look as it was."
+msgstr "spark-shell theme keep NAME guarda uma exposição ou uma de suas obras, sem mudar o visual."
+
+msgid "%s takes one name: an exhibition's or a work's"
+msgstr "%s leva um nome: o de uma exposição ou o de uma obra"
+
+msgid "%s takes a name: lowercase letters, digits and -"
+msgstr "%s leva um nome: letras minúsculas, algarismos e -"
+
+msgid "the gallery's %s has no exhibition or work named %s -- spark-shell theme exhibition lists them"
+msgstr "%s da galeria não tem nenhuma exposição nem obra chamada %s -- spark-shell theme exhibition as mostra"
+
+msgid "%s or a folder in it is a link, and a link is never followed there"
+msgstr "%s ou uma pasta dela é um link, e ali nunca se segue um link"
+
+msgid "%s is the name of something of spark-shell's own, so no work is kept by it"
+msgstr "%s é o nome de algo do próprio spark-shell, então nenhuma obra é guardada com ele"
+
+msgid "%s is here already: nothing was fetched"
+msgstr "%s já está aqui: nada foi baixado"
+
+msgid "keeping %s: %s from %s"
+msgstr "guardando %s: %s de %s"
+
+msgid "%s was not kept: %s"
+msgstr "%s não foi guardada: %s"
+
+msgid "%s is kept, signed and its sha256s checked, the look as it was -- spark-shell theme let go %s lets it go"
+msgstr "%s está guardada, assinada e com seus sha256 conferidos, sem mudar o visual -- spark-shell theme let go %s a solta"
+
+msgid "%s could not be written"
+msgstr "não foi possível gravar %s"
+
+msgid "its files in the signed release are not the ones the list names"
+msgstr "seus arquivos na versão assinada não são os que a lista indica"
+
+msgid "its files could not be fetched: %s"
+msgstr "não foi possível baixar seus arquivos: %s"
+
+msgid "%s is not the file the list names: its size or its sha256 differs"
+msgstr "%s não é o arquivo que a lista indica: seu tamanho ou seu sha256 é outro"
+
+msgid "nothing named %s is kept here"
+msgstr "não há nada guardado aqui com o nome %s"
+
+msgid "%s could not be let go"
+msgstr "não foi possível soltar %s"
+
+msgid "%s stays: it is in use"
+msgstr "%s fica: está em uso"
+
+msgid "let go: %s"
+msgstr "soltas: %s"
+
+msgid "let go NAME -- which kept exhibition, or which of its works?"
+msgstr "let go NAME -- qual exposição guardada, ou qual de suas obras?"

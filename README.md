@@ -452,6 +452,14 @@ portrait or a second landscape screen gives it a picture of its own.
 own opening and closing. A bundled theme changes as a look of its own
 until you save it.
 
+The Gallery shows exhibitions online. `spark-shell theme exhibition` asks
+github.com for the one that is open and shows its works and their size;
+`spark-shell theme keep NAME` keeps it, or one of its works, and `spark-shell
+theme let go NAME` takes it off your computer again. Your look does not
+change, what you keep works with no network, and a work in use stays. An
+exhibition is taken only when the release key signed it, and every file is
+checked against the sha256 that release names.
+
 To share a theme, `spark-shell theme export NAME spark-theme` writes
 `NAME.spark-theme` to the downloads folder: its colors, look and still
 pictures. The pointer and text size stay yours. Every picture loses its
@@ -462,7 +470,8 @@ file that cannot be cleaned.
 A shared theme holds still pictures. An animated wallpaper or a dialog
 animation of your own stays on your machine, its still goes, and the
 answer says so. The moving pictures spark-shell ships can travel: each is
-named with its sha256 in `gallery/core/ours.tsv`.
+named with its sha256 in `gallery/core/ours.tsv`. One of an exhibition you
+kept can go to a computer that keeps it too.
 
 `spark-shell theme install FILE` reads one as data, checks it as the
 gallery's themes are, and saves it in your themes; `spark-shell theme
