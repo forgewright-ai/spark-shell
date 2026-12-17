@@ -326,6 +326,20 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         page = json.loads(self.said('firewall_unavailable', str(state)))
         self.assertEqual((page['state'], [row['text'] for row in page['rows']]), ('unavailable', [reason]))
 
+    def test_on_and_off_is_the_one_switch_every_page_has_and_a_trial_has_none(self):
+        state = self.fixture.base / 'rows.json'
+        policy = {'enabled': True, 'inbound': 'deny', 'outbound': 'accept', 'rules': []}
+        page = {'reference': 'ref', 'status': 'confirmed', 'policy': policy, 'saved_policy': None, 'undo_policy': None, 'unresolved': None,
+                'interrupted': None, 'native_owners': {}, 'other_tables': 0, 'other_filter_hooks': 0, 'trial_remaining_ms': 9000}
+        target = {'target': 'ref'}
+        for enabled in (True, False):
+            state.write_text(json.dumps(dict(page, policy=dict(policy, enabled=enabled))))
+            row = json.loads(self.said('firewall_rows', str(state)))['rows'][0]
+            self.assertEqual((row['text'], row['tool'], row['columns'], row['switch']), ('firewall', None, [], {'on': enabled,
+                'turn_on': {'name': 'firewall_enable', 'arguments': target}, 'turn_off': {'name': 'firewall_disable', 'arguments': target}}))
+        state.write_text(json.dumps(dict(page, status='trial')))
+        self.assertIsNone(json.loads(self.said('firewall_rows', str(state)))['rows'][0]['switch'], 'a trial is kept or returned, not flipped')
+
 
 if __name__ == '__main__':
     unittest.main()

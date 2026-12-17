@@ -225,9 +225,26 @@ fn specimen(app: &App, k: usize, v: &model::StepValue, on: bool) -> Opt {
     }
 }
 
+/// A switch's two sides, the one form every on and off setting has.
+fn on_off(on: bool) -> Vec<Opt> {
+    vec![word(&spark_theme::lang::tr("on"), 0, on), word(&spark_theme::lang::tr("off"), 1, !on)]
+}
+
 /// The row of one setting an item is, where it is one: a group of picks (its name, its picks side by side), a switch
 /// (on, off), a size, a value of a few short choices, else a value between its two words (less 35% more).
 fn parts(app: &App, item: &Item) -> Option<Parts> {
+    if let Some((name, on)) = app.own_switch(item) {
+        return Some(Parts {
+            name: spark_theme::lang::tr(name).to_string(),
+            slots: 2,
+            opts: on_off(on),
+            specimens: false,
+            short: None,
+            tail: false,
+            spread: spread(app),
+            gauge: None,
+        });
+    }
     let row = app.row_ref(item)?;
     // a display row keeps its lists where settings shows its page too (v0.176.3: idle was "sooner never later" there)
     let shown = spread(app) || matches!(item, Item::Row(p, _) if app.providers.get(*p).is_some_and(|x| x.label == "display"));
@@ -249,10 +266,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         }
     }
     if let Some(sw) = &row.switch {
-        return Some(words(
-            &row.text,
-            vec![word(&spark_theme::lang::tr("on"), 0, sw.on), word(&spark_theme::lang::tr("off"), 1, !sw.on)],
-        ));
+        return Some(words(&row.text, on_off(sw.on)));
     }
     // a choice with a list behind it: the one in use stands where the options do
     if row.choice && row.children.is_some() && crate::appearance::display(app) {

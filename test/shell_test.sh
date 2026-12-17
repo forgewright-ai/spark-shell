@@ -15128,6 +15128,12 @@ L desktop time format 12 >/dev/null
 L desktop time week monday >/dev/null
 out=$(L desktop time)
 printf '%s' "$out" | grep -qx 'format 12' && printf '%s' "$out" | grep -qx 'week monday' && grep -qx 'CLOCK_FORMAT=12' "$HOME/.config/spark-shell/config"     && ok "time: clock format and first weekday are saved and read together" || bad "time preferences" "$out"
+out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' \
+    '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/settings"}}' | L provide clock 2>/dev/null \
+    | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | . as $p | .rows[] | select(.step) | [.text, (.step.values | map(.shown) | join("/")), .step.values[.step.at].sent, .step.set.name, .step.key, (.id as $i | $p.short | index($i) != null)] | map(tostring) | join("|")')
+[ "$out" = "clock|12 hour/24 hour|12|clock_format|format|true
+week starts on|sunday/monday|monday|clock_week|day|true" ] \
+    && ok "provide clock: the clock's two pairs are a row each, its two sides beside the name and the one in use marked, as every choice is" || bad "clock pairs" "$out"
 rc=0; out=$(L desktop time format 13 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -qx 'CLOCK_FORMAT=12' "$HOME/.config/spark-shell/config" && ok "time: invalid presentation values leave preferences alone" || bad "time invalid format" "$out"
 # a config whose last line has no new line: a key added after it stands on a line of its own (it was glued onto the
@@ -15353,6 +15359,15 @@ _ob=$(jq -rs 'def want: ((.id // "") | test("^files:(file|dir|link|trashed):|^sy
     "\([.[] | select(want)] | length) \([.[] | select(want != (.object == true)) | .id] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
 case $_ob in [0-9]*' ') ok "provide: a row says it is an object, and only an object does: the click rule's list of rows by provider is gone ($_ob of $(grep -c '' "$ROWS_SEEN") rows the providers gave)" ;;
     *) bad "rows that say object" "$_ob" ;; esac
+
+# one form for every on and off setting (cyan's crawl of v0.222.12): a row that turns something on or off, or says it is
+# on or off, is a switch. A row that opens a page may say the state it opens on; a muted one acts on nothing
+_sw=$(jq -rs 'def side: . == "on" or . == "off";
+    def old: .switch == null and .children == null and (.muted | not) and (((.columns // []) | any(.[]; side)) or ((.tool.said? // "") | test("^turn (on|off)$"))
+        or ((.tool != null) and ((.text // "") | test("^turn (on|off)( |$)"))) or (((.step.values? // []) | map(.shown)) as $v | ($v | length) == 2 and all($v[]; side)));
+    "\([.[] | select(.switch != null) | .id] | unique | length) \([.[] | select(old) | .id] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
+case $_sw in [0-9]*' ') ok "provide: every row that is on or off is a switch, one form on every page ($_sw switches)" ;;
+    *) bad "on and off rows" "$_sw" ;; esac
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part

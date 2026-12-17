@@ -13,6 +13,9 @@
   place. VPN and firewall say what is missing in one sentence. What
   should work and does not stays in full ink over its reason: no audio
   system and no keyring too.
+- The firewall, a model answering and talk are switches like every other
+  on and off setting. The clock's 12 or 24 hours and the week's first
+  day each show both choices on one row.
 
 ## v0.223
 

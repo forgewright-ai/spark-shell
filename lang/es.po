@@ -1328,9 +1328,6 @@ msgstr "una categoría del escritorio, como Network"
 msgid "a minimal desktop for Linux"
 msgstr "un escritorio mínimo para Linux"
 
-msgid "a model answers what you ask"
-msgstr "un modelo responde lo que preguntas"
-
 msgid "a name"
 msgstr "un nombre"
 
@@ -1375,9 +1372,6 @@ msgstr "elige una fila, o Esc cancela"
 
 msgid "clear"
 msgstr "borrar"
-
-msgid "click the mic to talk"
-msgstr "haz clic en el micrófono para hablar"
 
 msgid "close pane"
 msgstr "cerrar panel"
@@ -11651,3 +11645,18 @@ msgstr "spark-shell on desktop instala gnome-keyring"
 
 msgid "spark-shell on desktop installs PipeWire"
 msgstr "spark-shell on desktop instala PipeWire"
+
+msgid "a model answers"
+msgstr "modelo responde"
+
+msgid "12 hour"
+msgstr "12 horas"
+
+msgid "24 hour"
+msgstr "24 horas"
+
+msgid "week starts on"
+msgstr "inicio de semana"
+
+msgid "when it is on, click the mic to talk."
+msgstr "cuando está activado, haz clic en el micrófono para hablar."

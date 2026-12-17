@@ -3573,3 +3573,69 @@ fn an_empty_page_is_said_one_way() {
     assert_eq!(at("a VPN needs NetworkManager, which does not run the network here"), one);
     assert_eq!(one.2, Size::Main);
 }
+
+/// Every on and off setting has one form: its name, then on and off side by side, each a click of its own. The dialog's
+/// own two (a model answers, talk) are drawn as a provider's row is, and a click on a side sets that side.
+#[test]
+fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
+    let m = common::at_points(12.0);
+    let call = |name: &str| json!({"name": name, "arguments": {}});
+    let sides = |s: &Scene, name: &str| -> Vec<(String, f64, Size)> {
+        let all = words(s);
+        let y = all.iter().find(|w| w.0 == name && w.1 == 48.0).unwrap_or_else(|| panic!("no {name}")).2;
+        let mut row: Vec<_> = all.into_iter().filter(|w| w.2 == y && w.0 != name).map(|w| (w.0, w.1, w.3)).collect();
+        row.sort_by(|a, b| a.1.total_cmp(&b.1));
+        row
+    };
+    let a = section_of(
+        "mouse",
+        json!([{"id": "mouse:row:x", "sign": "blank", "text": "natural scroll", "switch": {"on": true, "turn_on": call("a"), "turn_off": call("b")}}]),
+    );
+    let usual = sides(&build(&a, &nord(), &m, 600.0, 760.0, &[]), "natural scroll");
+    assert_eq!(usual.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(), ["on", "off"]);
+    for (view, name) in [(View::Models, "a model answers"), (View::Talk, "talk")] {
+        let mut a = home();
+        a.pixels = true;
+        a.view = view.clone();
+        a.came_from = vec![View::Home];
+        a.voice_on = true;
+        a.size = size(&a, &m, 600.0, 760.0);
+        let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
+        assert_eq!(sides(&s, name), usual, "{name}");
+        let state = |a: &App| if view == View::Models { a.model_on } else { a.talk == spark_dialog::app::Talk::Click };
+        for (side, on) in [(1, false), (0, true), (0, true), (1, false)] {
+            a.option_at(0, side);
+            assert_eq!((state(&a), &a.view), (on, &view), "{name}: the side clicked, and the page stays");
+        }
+        a.light(0);
+        a.enter();
+        assert!(state(&a), "{name}: Enter turns it over");
+    }
+}
+
+/// A switch whose step asks first (the firewall's) puts its question, by Enter and by a click on its other side; the side
+/// in use asks nothing, and nothing is set before the answer.
+#[test]
+fn a_switch_that_asks_puts_its_question() {
+    let call = |name: &str| json!({"name": name, "arguments": {"target": "t"}});
+    let fresh = || {
+        let mut a = section_of(
+            "firewall",
+            json!([{"id": "t", "sign": "blank", "text": "firewall", "switch": {"on": true, "turn_on": call("firewall_enable"), "turn_off": call("firewall_disable")}}]),
+        );
+        a.providers[0].tools = spark_dialog::model::tools(
+            &json!({"tools": [{"name": "firewall_disable", "annotations": {"destructiveHint": true},
+                "inputSchema": {"type": "object", "properties": {"target": {"type": "string"}}}}]}),
+        );
+        a
+    };
+    let mut a = fresh();
+    a.option_at(0, 0);
+    assert!(matches!(a.mode, spark_dialog::app::Mode::Normal), "on already: nothing is asked");
+    a.option_at(0, 1);
+    assert!(matches!(&a.mode, spark_dialog::app::Mode::Confirm(s) if s.call.name == "firewall_disable"));
+    let mut a = fresh();
+    a.light(0);
+    a.enter();
+    assert!(matches!(&a.mode, spark_dialog::app::Mode::Confirm(s) if s.call.name == "firewall_disable"));
+}

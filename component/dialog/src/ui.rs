@@ -1106,34 +1106,12 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             let x = pen.put(6, y, n, if st == "-" { pal.muted } else { pal.fg }, false, lit);
             pen.put(x, y, &format!("{}{}", SEP, said), pal.muted, false, lit);
         }
-        Item::TalkOpt(t) => {
-            let on = app.talk == *t;
-            let (g, c) = if on { (app.glyphs.dot, pal.accent) } else { (app.glyphs.ring, pal.fg) };
-            pen.put(4, y, g, c, false, lit);
-            let words = if *t == Talk::Click {
-                spark_theme::lang::tr("click the mic to talk")
-            } else {
-                spark_theme::lang::tr("off")
-            };
-            pen.put(6, y, &words, if app.voice_on { pal.fg } else { pal.muted }, false, lit);
-        }
-        Item::ModelOpt(on) => {
-            // asking, as the Talk page draws its ways: the chosen one's dot, the other's ring
-            let chosen = app.model_on == *on;
-            let (g, c) = if chosen { (app.glyphs.dot, pal.accent) } else { (app.glyphs.ring, pal.fg) };
-            pen.put(4, y, g, c, false, lit);
-            pen.put(
-                6,
-                y,
-                &if *on {
-                    spark_theme::lang::tr("a model answers what you ask")
-                } else {
-                    spark_theme::lang::tr("off")
-                },
-                pal.fg,
-                false,
-                lit,
-            );
+        Item::TalkOpt | Item::ModelOpt => {
+            if let Some((name, on)) = app.own_switch(it) {
+                let stands = !matches!(it, Item::TalkOpt) || app.voice_on;
+                let x = pen.put(4, y, &spark_theme::lang::tr(name), if stands { pal.fg } else { pal.muted }, false, lit);
+                switch_cells(pen, x + 2, y, on && stands, lit);
+            }
         }
         Item::Question(verb) => {
             // the question's rows (the dialog design notes, v0.127): the verb, then keep working; a menu's rows at the row
@@ -2142,6 +2120,17 @@ fn row_columns(row: &crate::model::Row, wide: bool) -> &[String] {
     }
 }
 
+/// A switch: on is the accent's dot and the word, off a ring and the word muted (#183).
+fn switch_cells(pen: &mut Pen, x: u16, y: u16, on: bool, lit: bool) {
+    let (g, gc, word, wc) = if on {
+        (pen.g.dot, pen.pal.accent, "on", pen.pal.fg)
+    } else {
+        (pen.g.ring, pen.pal.muted, "off", pen.pal.muted)
+    };
+    pen.put(x, y, g, gc, false, lit);
+    pen.put(x + 2, y, &spark_theme::lang::tr(word), wc, false, lit);
+}
+
 /// One row: its sign at 4, its text at 6, its columns lined up (the first right-aligned, a size; the rest left), its arrow when it opens more.
 /// A row: its sign at 4, its text at 6, or at 9 in a list where rows carry a color's sample, the sample at 6.
 /// A value row gives back the cells of its two arrows (#175). In a list of settings a control ends where the rows'
@@ -2194,17 +2183,10 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
         return Some((x0, mx));
     }
     if let Some(sw) = &row.switch {
-        // a switch: on is the accent's dot and the word, off a ring and the word muted (#183)
         let (on, off) = (spark_theme::lang::tr("on"), spark_theme::lang::tr("off"));
         let room = cells(&on).max(cells(&off)) as u16 + 2; // the glyph, a cell, and the longer word
         let x0 = if controls { end.saturating_sub(room) } else { name_end + 2 };
-        let (g, gc, word, wc) = if sw.on {
-            (pen.g.dot, pal.accent, on, pal.fg)
-        } else {
-            (pen.g.ring, pal.muted, off, pal.muted)
-        };
-        pen.put(x0, y, g, gc, false, lit);
-        pen.put(x0 + 2, y, &word, wc, false, lit);
+        switch_cells(pen, x0, y, sw.on, lit);
         return None;
     }
     if (controls || row.choice) && row.children.is_some() && !columns.is_empty() {
