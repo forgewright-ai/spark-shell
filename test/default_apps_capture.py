@@ -4,7 +4,7 @@
   sudo python3 -I test/default_apps_capture.py firefox|thunderbird [SECONDS]
 
 Rule 7 of the default apps (#a5-browser-mail): in a container that is thrown away (.github/workflows/default-apps.yml, at
-each release), as root with tshark. It makes the profile as `on` does, starts the app headless for a plain user, touches
+each release), as root with tcpdump and tshark. It makes the profile as `on` does, starts the app headless for a plain user, touches
 nothing for SECONDS (200) and reads every packet of every interface, name lookups and UDP included. Each name asked for
 must be in NAMED with its reason, and each address talked to must come from a name asked for; else it fails and says which.
 """
@@ -36,7 +36,9 @@ def reason(name):
 
 def fields(capture, only, *names):
     said = subprocess.run(["tshark", "-n", "-r", capture, "-Y", only, "-T", "fields", "-E", "separator=/t",
-                           "-E", "occurrence=a", *[w for n in names for w in ("-e", n)]], capture_output=True, text=True, check=True)
+                           "-E", "occurrence=a", *[w for n in names for w in ("-e", n)]], capture_output=True, text=True)
+    if said.returncode:
+        sys.exit("capture: tshark cannot read it: " + said.stderr[-400:])
     return [line.split("\t") for line in said.stdout.splitlines()]
 
 
@@ -55,8 +57,12 @@ def profile(app, user):
 
 def run(app, user, seconds, capture):
     program = next(p for p in map(shutil.which, (app, app + "-esr")) if p)
-    watch = subprocess.Popen(["tshark", "-n", "-q", "-i", "any", "-w", capture], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # tcpdump, as tshark's own recorder asks for a capability no container is given
+    with open(capture + ".said", "w") as said:
+        watch = subprocess.Popen(["tcpdump", "-n", "-p", "-U", "-Z", "root", "-i", "any", "-w", capture], stdout=said, stderr=said)
     time.sleep(5)
+    if watch.poll() is not None:
+        sys.exit("capture: nothing records: " + Path(capture + ".said").read_text()[-400:])
     home = {"HOME": user.pw_dir, "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
     with open(capture + ".log", "w") as log:
         opened = subprocess.Popen([program, "--headless"], env=home, cwd=user.pw_dir, user=user.pw_uid, group=user.pw_gid,
@@ -101,7 +107,7 @@ def main():
     user = pwd.getpwnam("ada")
     profile(app, user)
     with tempfile.TemporaryDirectory() as scratch:
-        capture = scratch + "/all.pcapng"
+        capture = scratch + "/all.pcap"
         run(app, user, seconds, capture)
         bad = judge(capture)
     print(f"{app}: {seconds} s after its first start, nothing touched: {'every request named' if not bad else f'{bad} not named'}")
