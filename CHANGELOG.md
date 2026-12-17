@@ -6,10 +6,10 @@
   from your system's packages, in your theme's colors and font with
   their telemetry off. `spark-shell on` has a row for each, kept on a new
   machine; a machine set up before gets neither until you ask.
-- Settings > theme > apps: "Firefox follows the theme" and
-  "Thunderbird follows the theme". A profile you had before is never
-  written until you turn its row on, with the app closed, and turning
-  it off puts back what was there.
+- Settings > theme > apps turns the theme on or off in Firefox and in
+  Thunderbird. A profile you had before is never written until you turn
+  its row on, with the app closed, and turning it off puts back what
+  was there.
 - Web and mail links open in them only where no other app here does.
 - A link clicked in the terminal opens only a web or a mail address; a
   file, data or script address opens nothing.

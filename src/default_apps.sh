@@ -113,7 +113,7 @@ default_apps_rows() {   # the theme page's rows: one for each that is installed;
     desktop_wanted || return 0
     [ -s "$TMP/default-apps" ] || default_apps_read
     while IFS=$TAB read -r _daa _dac _daf _daw; do
-        [ "$_daw" = not-installed ] || printf -- '-\t%s\tshow\tapps||||app-%s\n' "$(tl '%s follows the theme' "$(default_app_name "$_daa")")" "$_daa"
+        [ "$_daw" = not-installed ] || printf -- '-\t%s\tshow\tapps||||app-%s\n' "$(default_app_name "$_daa")" "$_daa"
     done < "$TMP/default-apps"
 }
 default_apps_now() {   # -> APP, can, follows and why not in words, a line for each with tabs between, read now: those rows' steps

@@ -15062,7 +15062,7 @@ L theme dracula >/dev/null 2>&1 || :
 L theme firefox on >/dev/null 2>&1 || :
 mv "$H/lx/python3" "$H/lx/python3.stub"   # the client and the provider are python's own
 PATH=$H/lx:$PATH mcp_person theme "$(pinit spark-dialog)" "$(call 1 theme_firefox '{"to":"off"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows"}')"
-ans 2 | jq -e '.result.contents[0].text | fromjson | .rows | (map(select(.id == "theme:row:app-firefox"))[0].switch | .on == false and .turn_on.name == "theme_firefox")
+ans 2 | jq -e '.result.contents[0].text | fromjson | .rows | (map(select(.id == "theme:row:app-firefox"))[0] | .text == "Firefox" and (.switch | .on == false and .turn_on.name == "theme_firefox"))
     and (map(select(.id == "theme:row:app-thunderbird"))[0].switch.on == true)' >/dev/null \
     && ok "provide theme: a switch for each of the two apps, as its profile is now" || bad "theme apps rows" "$(cut -c1-400 "$H/mcp.out" "$H/mcp.err")"
 ans 1 | jq -e '.result.structuredContent | .receipt == "Firefox has its own colors from the next time it opens" and (.undo | .name == "theme_firefox" and .arguments.to == "on")' >/dev/null && [ ! -e "$daf/chrome/userChrome.css" ] \

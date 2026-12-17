@@ -271,14 +271,13 @@ The security checks stay on. No policy is written, so spark-shell never
 makes an app say it is managed; Ubuntu's Thunderbird snap says so by a
 policy of its own.
 
-A profile you had before is never written until you turn on **Firefox
-follows the theme** or **Thunderbird follows the theme** in **settings >
-theme > apps**, with the app closed. Off puts back what was there. An
-open app takes a new theme when it opens again. Web and mail links go to
-them only where no other app here takes such links. `spark-shell off
-desktop` removes the colors and leaves the apps, the profiles and what
-is in them. `DESKTOP_BROWSER` and `DESKTOP_MAIL` in the config say
-whether each is installed.
+A profile you had before is never written until you turn on **Firefox**
+or **Thunderbird** in **settings > theme > apps**, with the app closed.
+Off puts back what was there. An open app takes a new theme when it
+opens again. Web and mail links go to them only where no other app here
+takes such links. `spark-shell off desktop` removes the colors and
+leaves the apps, the profiles and what is in them. `DESKTOP_BROWSER` and
+`DESKTOP_MAIL` in the config say whether each is installed.
 
 ## Passwords and accounts
 
