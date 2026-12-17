@@ -1327,10 +1327,12 @@ time.sleep(30)   # until the dialog ends it
         else:
             os.write(fd, b"notes")
             time.sleep(0.5)
+            at_enter = scr.text()[-500:]   # the found rows drawn yet or not: an Enter before them is the question (#314)
             os.write(fd, b"\r")
         # notes' own page, its back on the header with the fixture's row: home's search for "notes" lists that row too,
         # and once the keys below went to home before Enter had opened the page (#314, #315's record: home, with notes typed in its search)
-        assert wait_for(lambda: "Fixture vault" in scr.text() and "\u2039 back" in scr.text()), "notes did not open on the fixture's row"
+        assert wait_for(lambda: "Fixture vault" in scr.text() and "\u2039 back" in scr.text()), "notes did not open on the fixture's row" + (
+            "" if touch else " | the screen as Enter went: %r | now: %r" % (at_enter, scr.text()[-500:]))
         if touch:
             time.sleep(0.5)   # past a double tap's time: the row's tap is its own
             tap("Fixture vault")
