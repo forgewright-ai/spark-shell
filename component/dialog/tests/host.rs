@@ -5629,3 +5629,24 @@ provide_vpn_drafts | jq '. + {title:"vpn"}'
         "unknown contracts grant no model context"
     );
 }
+
+/// A switch that was a verb on the panel (do not disturb) keeps its name, and a search finds it by the verb that Enter
+/// does now: "turn on" finds it while it is off, and never turns it off.
+#[test]
+fn a_switch_is_found_by_its_name_and_by_the_verb_enter_does_now() {
+    for (on, finds, not) in [
+        (false, "turn on do not disturb", "turn off do not disturb"),
+        (true, "turn off do not disturb", "turn on do not disturb"),
+    ] {
+        let set = |to: &str| json!({"name": "notifications_do_not_disturb", "arguments": {"state": to}});
+        let rows = json!({"title": "notifications", "rows": [{"id": "notifications:switch:do_not_disturb", "sign": "blank", "text": "do not disturb", "also": finds, "tool": null, "more": [], "columns": [],
+            "switch": {"on": on, "turn_on": set("on"), "turn_off": set("off")}}]});
+        let (mut app, _rx, _tx) = app_with(&["notifications"]);
+        app.providers[0].rows = spark_dialog::model::rows(&rows.to_string()).unwrap();
+        app.view = View::Home;
+        let found = |words: &str| app.found(words).into_iter().filter(|(_, it)| matches!(it, Item::Row(0, 0))).count();
+        assert_eq!(found("do not disturb"), 1);
+        assert_eq!(found(finds), 1, "{finds}");
+        assert_eq!(found(not), 0, "{not}");
+    }
+}

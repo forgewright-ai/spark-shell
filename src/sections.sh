@@ -356,7 +356,7 @@ panel_rows_keyboard() {   # the layouts, the one in use marked, a new one; then 
     if [ -z "$KEYBOARD" ]; then printf -- '-\t%s\tshow\tlayouts||||own-layout\n' "$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"
     else
         _a=$(kb_active)
-        for _x in $KEYBOARD; do if [ "$_x" = "$_a" ] || [ -z "$_a" ]; then printf '%s\t%s\tshow\tlayouts\n' "$PANEL_TICK" "$_x"; else printf -- '-\t%s\tuse %s\tlayouts\n' "$_x" "$_x"; fi; done
+        for _x in $KEYBOARD; do if [ "$_x" = "$_a" ] || [ -z "$_a" ]; then printf '%s\t%s\tshow\tlayouts|%s\n' "$PANEL_TICK" "$_x" "$(kb_name "$_x")"; else printf -- '-\t%s\tuse %s\tlayouts|%s\n' "$_x" "$_x" "$(kb_name "$_x")"; fi; done
         [ -z "$_a" ] || printf '%s\t%s\tnext\tlayouts\n' "$PANEL_GO" "$(tl 'the next layout')"
     fi
     printf '%s\tadd a layout\tadd\tlayouts\n' "$PANEL_GO"

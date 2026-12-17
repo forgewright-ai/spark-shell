@@ -948,6 +948,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         Kind::Apps => apps(app, &mut pen, &g, &items),
         Kind::Files => files_body(app, &mut pen, &g, &items),
         Kind::Settings => settings(app, &mut pen, &g, &items),
+        Kind::Page | Kind::Place if app.steps_beside() => steps(app, &mut pen, &g, &items),
         Kind::Page => page(app, &mut pen, &g, &items),
         Kind::Place => place(app, &mut pen, &g, &items),
         Kind::Calendar => calendar(app, &mut pen, &g, &items),
@@ -1717,8 +1718,6 @@ struct Shape {
     /// A row's words start this far inside its fill, in the sheets' pixels: 24 in a list, 12 in the details
     /// beside one.
     pad: f64,
-    /// A row's key stands in the smaller text with no box around it: a page in large type.
-    bare: bool,
     /// A setting is one row, its options side by side (C3, v0.161): a page of settings.
     c3: bool,
     /// A fact (a value nothing acts on) is a line of its own, its label small and its value in the text's size, and
@@ -2000,7 +1999,13 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::StepOf(n) => app.steps_row.as_ref().and_then(|r| r.tool.iter().chain(r.more.iter()).nth(*n)).map(|c| {
                 let mut k = plain(&app.step_words(c), String::new());
                 if let K::One { key, .. } = &mut k {
-                    *key = c.key.clone().unwrap_or_default();
+                    // the row's own step is the one Enter takes in its list
+                    let own = *n == 0 && app.steps_row.as_ref().is_some_and(|r| r.tool.is_some());
+                    *key = if own {
+                        app.cfg.keys.label(HintKey::Enter).to_string()
+                    } else {
+                        frame::step_key(app, c)
+                    };
                 }
                 (one, k)
             }),
@@ -2108,20 +2113,20 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }
             Item::Model(i) => app.models.get(*i).map(|(name, state)| {
                 let (sign, said) = match state.as_str() {
-                    "serving" => ("dot", "in use"),
-                    "downloaded" => ("ring", "installed"),
+                    "serving" => ("check", "in use"),
+                    "downloaded" => ("blank", "installed"),
                     _ => ("blank", "not downloaded"),
                 };
                 (one, signed(sign, name, state == "-", spark_theme::lang::tr(said).to_string()))
             }),
             Item::ModelOpt(on) => {
                 let words = if *on { "a model answers what you ask" } else { "off" };
-                let sign = if app.model_on == *on { "dot" } else { "ring" };
+                let sign = if app.model_on == *on { "check" } else { "blank" };
                 Some((one, signed(sign, &spark_theme::lang::tr(words), false, String::new())))
             }
             Item::TalkOpt(t) => {
                 let words = if *t == crate::app::Talk::Click { "click the mic to talk" } else { "off" };
-                let sign = if app.talk == *t { "dot" } else { "ring" };
+                let sign = if app.talk == *t { "check" } else { "blank" };
                 Some((one, signed(sign, &spark_theme::lang::tr(words), !app.voice_on, String::new())))
             }
             Item::Conn(0) => {
@@ -2129,7 +2134,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     Some(s) => spark_theme::lang::trf("your spark server, %s", s),
                     None => spark_theme::lang::tr("this computer").to_string(),
                 };
-                Some((one, signed("dot", &at, false, spark_theme::lang::tr("in use").to_string())))
+                Some((one, signed("check", &at, false, spark_theme::lang::tr("in use").to_string())))
             }
             Item::Conn(_) => {
                 let words = spark_theme::lang::tr("another server, a cloud provider");
@@ -2511,6 +2516,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
     let checked = rows.iter().any(|r| matches!(&r.k, K::One { sign: "check", .. }));
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
+    let mut set_in = 0.0;
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if matches!(row.k, K::Head(..)) || at == 0 {
@@ -2519,6 +2525,12 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     .iter()
                     .skip(usize::from(matches!(row.k, K::Head(..))))
                     .take_while(|r| !matches!(r.k, K::Head(..)))
+            };
+            // a switch among rows that keep the check's room starts its name with theirs
+            set_in = if group().any(|r| matches!(&r.k, K::One { sign: "check", .. })) {
+                2.0 * m.cw
+            } else {
+                0.0
             };
             // the names of the rows that have second words: a row with none (a note, a new reminder) moves no column
             // (v0.176.3: the Calendar's time stood past "no reminders ahead")
@@ -2706,9 +2718,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 } else if beside && !key.is_empty() {
                     e -= pen.width(app.glyphs.opens, Size::Main) + m.px(8.0);
                 }
-                if !key.is_empty() && shape.bare {
-                    e -= pen.text_end(e, base, key, Size::Small, t.muted, false) + m.px(8.0);
-                } else if !key.is_empty() {
+                if !key.is_empty() {
                     let w = pen.width(key, Size::Small) + m.px(16.0);
                     pen.chip(e - w, base - m.px(15.0), w, m.px(21.0), if on { t.ground } else { t.lit });
                     pen.text(e - w + m.px(8.0), base, key, Size::Small, t.ink, false);
@@ -2792,6 +2802,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 c,
                 choice::At {
                     x,
+                    set_in,
                     top,
                     area,
                     pick: row.pick,
@@ -2999,7 +3010,6 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: false,
         still: false,
         pad: 24.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -3044,7 +3054,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: false,
         still: false,
         pad: 24.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -3083,7 +3092,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: true,
         still: false,
         pad: 24.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -3092,7 +3100,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: true,
         still: false,
         pad: 12.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -3437,7 +3444,6 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: false,
         still: false,
         pad: 24.0,
-        bare: true,
         c3: true,
         facts: false,
     };
@@ -3833,10 +3839,81 @@ const PLACE_SHAPE: Shape = Shape {
     narrow: false,
     still: false,
     pad: 24.0,
-    bare: true,
     c3: true,
     facts: true,
 };
+
+/// A row's actions beside the list they were opened from, as a file's and an app's are: the list at the left with the
+/// row lit, its page, and the actions with the keys; the page and the actions in one panel until the window is wide.
+fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
+    let m = *pen.m;
+    let (Some(behind), Some(row), View::Steps(p)) = (app.behind.as_ref(), app.steps_row.as_ref(), &app.view) else {
+        return;
+    };
+    let key = format!("steps\u{1f}{}", row.id);
+    let actions: Vec<Item> = items.iter().filter(|i| matches!(i, Item::StepOf(_))).cloned().collect();
+    let held = Shape {
+        c3: false,
+        narrow: true,
+        pad: 12.0,
+        ..PLACE_SHAPE
+    };
+    let room = |a: Area| a.right - a.left - m.px(24.0);
+    let beside = |pen: &mut Pen, left: Area| {
+        let rows = place_rows(app, pen, &behind.items, left.right - left.left - m.px(36.0));
+        pen.column = wide_column(app, &m, &behind.items, left.right - left.left);
+        let mark = pen.hits.len();
+        let name = key.clone() + "\u{1f}list";
+        list(app, pen, &rows, left, Some(behind.lit), false, PLACE_SHAPE, behind.scroll, name);
+        retarget(pen, mark, Target::ListRow);
+    };
+    if wide(&m, g.w) {
+        let f = frame::Frame::new(pen, g);
+        beside(pen, f.list);
+        let look = frame::place_row(app, pen, *p, row, f.page.right - f.page.left);
+        frame::page(app, pen, &f, &look, &key);
+        let at = Area {
+            top: f.acts.top + m.px(4.0),
+            ..f.acts
+        };
+        let rows = rows_of(app, pen, &actions, held, room(at));
+        list(app, pen, &rows, at, lit(app), list_focus(app), held, app.scroll, key);
+        return;
+    }
+    let whole = Area {
+        left: g.inset,
+        right: g.w - g.inset,
+        top: g.top,
+        bottom: g.bottom,
+        from: 0.0,
+        to: g.w,
+    };
+    // the panel a file's details have: a third of the window
+    let pane_w = (g.w / 3.0).round().clamp(m.px(280.0), m.px(640.0));
+    let divide = whole.right - pane_w - m.px(16.0);
+    let left = Area {
+        right: divide - m.px(12.0),
+        to: divide,
+        ..whole
+    };
+    beside(pen, left);
+    pen.fill(divide, whole.top + m.px(8.0), 1.0, whole.bottom - whole.top - m.px(16.0), pen.t.lit);
+    let right = Area {
+        left: divide + m.px(16.0),
+        from: divide + 1.0,
+        ..whole
+    };
+    let look = frame::place_row(app, pen, *p, row, right.right - right.left);
+    let fixed = |h: f64, k: K| Row { h: m.px(h), pick: None, k };
+    let mut rows = vec![fixed(36.0, K::Words(look.name, Size::Main, false, true))];
+    if !look.what.is_empty() {
+        rows.push(fixed(24.0, K::Words(look.what, Size::Small, true, false)));
+    }
+    rows.extend(look.facts.into_iter().map(|(label, value)| fixed(24.0, K::Fact(label, value))));
+    rows.push(fixed(12.0, K::Gap(m.px(12.0))));
+    rows.extend(rows_of(app, pen, &actions, held, room(right)));
+    list(app, pen, &rows, right, lit(app), list_focus(app), held, app.scroll, key);
+}
 
 /// A place of home in the new type (v0.162): workspaces, notes, system, help and power.
 fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
@@ -4009,6 +4086,18 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     list(app, pen, &rows, whole, lit(app), list_focus(app), PLACE_SHAPE, app.scroll, key);
 }
 
+/// Where what a setting is set to stands: one column for every group, past the longest name.
+fn settings_column(m: &Metrics, rows: &[Row]) -> f64 {
+    let names = rows
+        .iter()
+        .filter_map(|r| match &r.k {
+            K::One { name, icon, .. } => Some(cells(name) as f64 * m.cw + icon.as_ref().map_or(0.0, |i| icon_room(m, i, 24.0, 12.0))),
+            _ => None,
+        })
+        .fold(0.0, f64::max);
+    (names + m.px(48.0)).max(m.px(176.0))
+}
+
 /// Settings (v0.169, as home): its groups named small, a setting one line, its name and what it is set to now in a
 /// column. What was typed finds settings with no headings, in the same rows.
 fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
@@ -4026,7 +4115,6 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: false,
         still: false,
         pad: 24.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -4041,6 +4129,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let key = format!("settings\u{1f}{}", app.input);
     if !wide(&m, g.w) {
         let rows = rows_of(app, pen, items, shape, whole.right - whole.left - m.px(36.0));
+        pen.column = Some(settings_column(&m, &rows));
         list(app, pen, &rows, whole, lit(app), list_focus(app), shape, app.scroll, key);
         return;
     }
@@ -4048,6 +4137,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     // it in large type, its rows as its page has them; a click on the page opens the setting
     let f = frame::Frame::new(pen, g);
     let rows = rows_of(app, pen, items, shape, f.list.right - f.list.left - m.px(36.0));
+    pen.column = Some(settings_column(&m, &rows));
     list(app, pen, &rows, f.list, lit(app), list_focus(app), shape, app.scroll, key);
     let Some(i) = lit_setting else { return };
     let page = f.page;
@@ -4064,9 +4154,8 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let still = Shape {
         two: false,
         narrow: false,
-        still: true,
+        still: false,
         pad: 12.0,
-        bare: true,
         c3: true,
         facts: false,
     };
@@ -4080,11 +4169,17 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     }
     let mark = pen.hits.len();
     list(app, pen, &out, page, None, false, still, 0, format!("settings\u{1f}page\u{1f}{label}"));
-    // the page is no list of its own: its options take no click here, the whole of it opens the setting
-    pen.hits.truncate(mark);
+    // an option on the page is a click away; a click anywhere else on it opens the setting
+    let options: Vec<Hit> = pen
+        .hits
+        .split_off(mark)
+        .into_iter()
+        .filter(|h| matches!(h.target, Target::Option(..)))
+        .collect();
     if let Some(n) = shown {
         pen.hit(page.from, page.top, page.to - page.from, page.bottom - page.top, Target::Pick(n));
     }
+    pen.hits.extend(options);
     let mut acts = vec![frame::Act::key("open", app.cfg.keys.label(HintKey::Enter), Target::Key(HintKey::Enter))];
     acts.push(frame::Act::Gap);
     acts.push(frame::Act::Note(purpose.to_string()));
@@ -4337,7 +4432,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
         narrow: true,
         still: !details,
         pad: 12.0,
-        bare: true,
         c3: false,
         facts: false,
     };
@@ -4551,7 +4645,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         narrow: false,
         still: false,
         pad: 24.0,
-        bare: false,
         c3: false,
         facts: false,
     };
@@ -4636,7 +4729,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 narrow: true,
                 still: false,
                 pad: 24.0,
-                bare: false,
                 c3: false,
                 facts: false,
             };
@@ -4723,7 +4815,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             narrow: true,
             still: !details,
             pad: 12.0,
-            bare: false,
             c3: false,
             facts: false,
         };
@@ -4749,7 +4840,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             narrow: false,
             still: false,
             pad: 24.0,
-            bare: false,
             c3: false,
             facts: false,
         };

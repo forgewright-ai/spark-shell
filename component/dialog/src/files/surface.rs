@@ -186,7 +186,7 @@ impl App {
         let folder = folder_actions(rows);
         let row = row.filter(|r| !is_summary(r) && !is_up(r) && !r.job);
         let title = if !checked.is_empty() {
-            format!("{} selected", checked.len())
+            spark_theme::lang::trn(checked.len() as u64, "%s selected", "%s selected")
         } else if let Some(r) = &row {
             r.text.clone()
         } else {
@@ -329,6 +329,9 @@ impl App {
     pub fn files_list_row(&mut self, n: usize, now: std::time::Instant) {
         if matches!(self.files.page, Page::Actions(_)) {
             self.files_back();
+        }
+        if self.steps_beside() {
+            self.steps_leave();
         }
         if self.files.page == Page::List {
             self.clicked(n, now);
@@ -735,7 +738,7 @@ impl App {
             return None;
         }
         let size: u64 = checked.iter().map(row_size).sum();
-        let mut s = format!("{} selected", checked.len());
+        let mut s = spark_theme::lang::trn(checked.len() as u64, "%s selected", "%s selected");
         if size > 0 {
             s.push_str(&format!("{}{}", crate::ui::SEP, size_words(size)));
         }
@@ -918,6 +921,10 @@ impl App {
             let (pane, p) = (self.files.other.as_ref()?, self.files()?);
             let words = self.prompts.restore(&View::Folder(p, pane.uri.clone()));
             return self.files_bar_ids(p, pane.rows.as_ref()?, &words, true).get(n).cloned();
+        }
+        if let Some(b) = self.behind.as_ref().filter(|_| self.steps_beside()) {
+            let it = b.items.iter().filter(|it| self.pickable_item(it)).nth(n)?;
+            return self.row_ref(it).map(|r| r.id.clone());
         }
         let (nav, (p, _, rows)) = (self.files.list_nav()?, self.folder.as_ref()?);
         self.files_bar_ids(*p, rows, &nav.query, self.panes_drawn()).get(n).cloned()
@@ -1690,7 +1697,7 @@ impl App {
         }
         let name = (call.name == Verb::Purge.tool()).then(|| call.arguments.get("path").and_then(Value::as_str).map(name_of))??;
         Some((
-            spark_theme::lang::tr("delete %s for good?").replace("%s", &name),
+            spark_theme::lang::tr("Delete %s for good?").replace("%s", &name),
             spark_theme::lang::tr("this can't be undone").to_string(),
         ))
     }

@@ -828,7 +828,7 @@ def tools_walk(binary, env, home):
             held.kill()
         held.wait()
 
-    asked = lambda: "end spark-pty-sleeper" in scr.text() and "(unsaved work is lost)" in scr.text() and "keep working" in scr.text()
+    asked = lambda: "End spark-pty-sleeper?" in scr.text() and "unsaved work is lost" in scr.text() and "keep working" in scr.text()
     os.write(fd, b"running")
     time.sleep(0.5)
     os.write(fd, b"\r")

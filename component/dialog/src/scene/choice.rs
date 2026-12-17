@@ -547,6 +547,8 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
 /// it is lit and whether the list holds the keys.
 pub(super) struct At {
     pub x: f64,
+    /// How far its name starts past `x`, where the rows around it keep a check's room.
+    pub set_in: f64,
     pub top: f64,
     pub area: Area,
     pub pick: Option<usize>,
@@ -562,9 +564,9 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
     let accent = pen.t.accent;
     for (i, line) in c.name.lines().enumerate() {
         let b = base + i as f64 * m.px(LINE);
-        let w = pen.text(at.x, b, line, Size::Main, pen.t.ink, at.on);
+        let w = pen.text(at.x + at.set_in, b, line, Size::Main, pen.t.ink, at.on);
         if at.on && at.focus {
-            pen.fill(at.x, b + m.px(5.0), w, 2.0, accent);
+            pen.fill(at.x + at.set_in, b + m.px(5.0), w, 2.0, accent);
         }
     }
     if let Some((g, gx, gy)) = &c.gauge {

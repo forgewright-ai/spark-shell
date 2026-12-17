@@ -49,6 +49,7 @@ pub mod pieces;
 pub mod preferences;
 pub mod preview;
 pub mod progress;
+pub mod question;
 pub mod reply;
 pub mod scene;
 pub mod scrub;

@@ -394,6 +394,19 @@ class Sound(unittest.TestCase):
             self.assertFalse(undone.get("isError"), undone)
         self.assertEqual(self.default(), "alsa_output.hdmi-stereo")
 
+    def test_mute_is_a_switch_on_both_pages(self):
+        for page in ("out", "mic"):
+            with Provider(self, page) as p:
+                def row():
+                    rows = json.loads(p.ask("resources/read", {"uri": "spark-shell://%s/rows" % page})["result"]["contents"][0]["text"])["rows"]
+                    return next(r for r in rows if r.get("switch"))
+                calls = {"turn_on": {"name": page + "_mute", "arguments": {}}, "turn_off": {"name": page + "_unmute", "arguments": {}}}
+                first = row()
+                self.assertEqual((first["text"], first["also"], first["tool"], first["switch"]), ("mute", "mute", None, dict(calls, on=False)))
+                self.assertFalse(p.call(page + "_mute").get("isError"))
+                muted = row()
+                self.assertEqual((muted["id"], muted["text"], muted["also"], muted["switch"]), (first["id"], "mute", "unmute", dict(calls, on=True)))
+
     # --- levels: one another mixer set above 100, and the page's steps
     def test_a_step_up_never_lowers_a_level_set_above_100(self):
         st = self.state()
