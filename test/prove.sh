@@ -38,7 +38,7 @@ case ${1:-} in
     *) echo "usage: sh test/prove.sh [--quick | --list]" >&2; exit 2 ;;
 esac
 
-PROOFS='layout window desktop winpad voice bar clipboard lock s1 login hold quit launch preview memory journeys old-server notify-update'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
+PROOFS='layout window desktop winpad voice bar clipboard lock s1 timer login hold quit launch preview memory journeys old-server notify-update'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
 steps() {
     printf '%s\n' gate 'suite'
     [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network' 'native VPN' 'native firewall'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
@@ -126,6 +126,7 @@ proof() {   # proof NAME -- one of the desktop job's proofs, on a headless sway 
             clipboard) apart "$d" env SPARK_SHELL_DIALOG="$REPO/component/target/release/spark-dialog" timeout 300 python3 -I "$REPO/test/clipboard_desktop_proof.py" ;;
             lock) apart "$d" env SPARK_SHELL_DIALOG="$REPO/component/target/release/spark-dialog" timeout 300 python3 -I "$REPO/test/lock_desktop_proof.py" "$d/evidence" ;;
             s1) apart "$d" env SPARK_SHELL_BAR="$bar" SPARK_SHELL_DIALOG="$REPO/component/target/release/spark-dialog" timeout 300 python3 -I "$REPO/test/s1_desktop_proof.py" "$d/evidence" ;;
+            timer) apart "$d" env SPARK_SHELL_BAR="$bar" SPARK_SHELL_DIALOG="$REPO/component/target/release/spark-dialog" timeout 300 python3 -I "$REPO/test/timer_desktop_proof.py" "$d/evidence" ;;
             login) apart "$d" env -u GREETD_SOCK SPARK_SHELL_DIALOG="$REPO/component/target/release/spark-dialog" timeout 300 python3 -I "$REPO/test/login_card_proof.py" "$d/evidence" ;;
             hold) apart "$d" env SPARK_SHELL_DIALOG="$REPO/component/target/release/spark-dialog" timeout 300 python3 -I "$REPO/test/hold_desktop_proof.py" "$d/evidence" ;;
             quit) apart "$d" env SPARK_SHELL_DIALOG="$REPO/component/target/release/spark-dialog" timeout 300 python3 -I "$REPO/test/force_quit_proof.py" "$d/evidence" ;;

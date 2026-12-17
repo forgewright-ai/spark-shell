@@ -10575,6 +10575,125 @@ msgstr "tamaño de home %s"
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size admite auto, un tamaño de 6 a 40, bigger o smaller"
 
+msgid "%s is not something the calendar does"
+msgstr "%s no es algo que haga el calendario"
+
+msgid "%s no bar of ours runs, so it cannot ring; the calendar shows the time left"
+msgstr "%s no hay una barra nuestra en marcha, así que no puede sonar; el calendario muestra el tiempo que queda"
+
+msgid "%s s"
+msgstr "%s s"
+
+msgid "a length is like 10m, 1h30m or 90s, 24 hours at most"
+msgstr "una duración es como 10m, 1h30m o 90s, 24 horas como máximo"
+
+msgid "a timer file does not read, and is left alone: %s"
+msgstr "un archivo de temporizador no se puede leer y se deja como está: %s"
+
+msgid "a timer of %s"
+msgstr "un temporizador de %s"
+
+msgid "a timer takes one minute or five more"
+msgstr "un temporizador admite uno o cinco minutos más"
+
+msgid "again, %s"
+msgstr "otra vez, %s"
+
+msgid "ended"
+msgstr "terminado"
+
+msgid "five timers run already, the most there can be"
+msgstr "ya hay cinco temporizadores en marcha, el máximo"
+
+msgid "going on, %s left"
+msgstr "sigue, quedan %s"
+
+msgid "it ended %s ago"
+msgstr "terminó hace %s"
+
+msgid "lap %s at %s"
+msgstr "vuelta %s en %s"
+
+msgid "new timer"
+msgstr "temporizador nuevo"
+
+msgid "no timer is called %s now"
+msgstr "ningún temporizador se llama %s ahora"
+
+msgid "paused, %s left"
+msgstr "en pausa, quedan %s"
+
+msgid "one minute more"
+msgstr "un minuto más"
+
+msgid "five minutes more"
+msgstr "cinco minutos más"
+
+msgid "new lap"
+msgstr "nueva vuelta"
+
+msgid "the clock changed"
+msgstr "el reloj cambió"
+
+msgid "the stopwatch file does not read, and is left alone: %s"
+msgstr "el archivo del cronómetro no se puede leer y se deja como está: %s"
+
+msgid "stopwatch"
+msgstr "cronómetro"
+
+msgid "that timer cannot come back"
+msgstr "ese temporizador no puede volver"
+
+msgid "that timer has ended, so it does not come back"
+msgstr "ese temporizador ya terminó, así que no vuelve"
+
+msgid "the stopwatch is cleared"
+msgstr "el cronómetro está a cero"
+
+msgid "the stopwatch is not running"
+msgstr "el cronómetro no está en marcha"
+
+msgid "the stopwatch keeps 99 laps at most"
+msgstr "el cronómetro guarda 99 vueltas como máximo"
+
+msgid "the stopwatch runs"
+msgstr "el cronómetro está en marcha"
+
+msgid "the stopwatch stopped at %s"
+msgstr "el cronómetro se detuvo en %s"
+
+msgid "the time is up"
+msgstr "se acabó el tiempo"
+
+msgid "the timer could not be kept"
+msgstr "no se pudo guardar el temporizador"
+
+msgid "the timer could not be stopped"
+msgstr "no se pudo detener el temporizador"
+
+msgid "the timer has ended"
+msgstr "el temporizador terminó"
+
+msgid "the timer is back"
+msgstr "el temporizador volvió"
+
+msgid "the timer is stopped"
+msgstr "el temporizador está detenido"
+
+msgid "the timer"
+msgstr "el temporizador"
+
+msgid "timer %s: %s left"
+msgstr "temporizador %s: quedan %s"
+
+msgid "timer"
+msgstr "temporizador"
+
+msgid "timer: %s left"
+msgstr "temporizador: quedan %s"
+
+msgid "timers"
+msgstr "temporizadores"
 msgid "%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] "
 msgstr "%s no pudo instalar: %s. %s pone este sistema al día con su repositorio; ¿ejecutarlo ahora? [s/N] "
 msgid "edit"
