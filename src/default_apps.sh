@@ -25,8 +25,7 @@ default_app_py() {   # default_app_py VERB APP [on|off] -> _dad what it did and 
     return "$_das"
 }
 default_apps_read() {   # -> $TMP/default-apps: APP, can, follows and why not as a code, a line for each, both read at once
-    python3 -I "$DEFAULT_APPS_PY" status all --home="$HOME" --config="${XDG_CONFIG_HOME:-$HOME/.config}" --state="$STATE_DIR" --root="${ROOT:-/}" 2>/dev/null \
-        | jq -r 'to_entries[] | [.key, (.value | (.can // false), (.follows // false), .why)] | map(tostring | gsub("[[:cntrl:]]"; " ")) | join("\t")' > "$TMP/default-apps" 2>/dev/null || :
+    python3 -I "$DEFAULT_APPS_PY" list --home="$HOME" --config="${XDG_CONFIG_HOME:-$HOME/.config}" --state="$STATE_DIR" --root="${ROOT:-/}" > "$TMP/default-apps" 2>/dev/null || :
 }
 default_app_why() {   # default_app_why CODE -> lib/default_apps.py's reason as a sentence; a system's own error as it is
     case $1 in
@@ -113,15 +112,13 @@ default_app_step() {   # default_app_step APP on|off -> the receipt; 1 when refu
 default_apps_rows() {   # the theme page's rows: one for each that is installed; a row that cannot be turned on says why in place of its switch
     desktop_wanted || return 0
     [ -s "$TMP/default-apps" ] || default_apps_read
-    for _daa in $DEFAULT_APPS; do
-        grep "^$_daa$TAB" "$TMP/default-apps" | grep -qv "${TAB}not-installed\$" || continue
-        printf -- '-\t%s\tshow\tapps||||app-%s\n' "$(tl '%s follows the theme' "$(default_app_name "$_daa")")" "$_daa"
-    done
+    while IFS=$TAB read -r _daa _dac _daf _daw; do
+        [ "$_daw" = not-installed ] || printf -- '-\t%s\tshow\tapps||||app-%s\n' "$(tl '%s follows the theme' "$(default_app_name "$_daa")")" "$_daa"
+    done < "$TMP/default-apps"
 }
-default_apps_json() {   # -> {firefox: {can, follows, why}, thunderbird: ...}, for those rows' steps, read now
+default_apps_now() {   # -> APP, can, follows and why not in words, a line for each with tabs between, read now: those rows' steps
     default_apps_read
-    while IFS=$TAB read -r _daa _dac _daf _daw; do printf '%s\t%s\t%s\t%s\n' "$_daa" "$_dac" "$_daf" "$(default_app_why "$_daw")"; done < "$TMP/default-apps" \
-        | jq -Rnc '[inputs | split("\t") | {key: .[0], value: {can: (.[1] == "true"), follows: (.[2] == "true"), why: .[3]}}] | from_entries'
+    while IFS=$TAB read -r _daa _dac _daf _daw; do printf '%s\t%s\t%s\t%s\n' "$_daa" "$_dac" "$_daf" "$(default_app_why "$_daw")"; done < "$TMP/default-apps"
 }
 default_apps_links() {   # -> the lines of mimeapps.list that give ours the links, each only where no other app here takes that kind
     for _dls in $LINK_SCHEMES; do

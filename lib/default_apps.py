@@ -12,9 +12,10 @@ own "current"; a pref is written only while this process holds the profile's own
     default_apps.py wear APP      the look again, in every profile whose row is on
     default_apps.py follow APP on|off
     default_apps.py off APP       the look gone; a profile the app never opened goes whole
-    default_apps.py status APP|all
+    default_apps.py status APP
+    default_apps.py list            every app: its name, can, follows and why not, a line each with tabs between
 
-Each prints one JSON line: {"did": WORD, "why": CODE, ...}; 1 when it was refused or failed, with nothing half done.
+Each but list prints one JSON line: {"did": WORD, "why": CODE, ...}; 1 when it was refused or failed, with nothing half done.
 src/default_apps.sh says each code to the person.
 Paths and colors come as options: --home --config --state --data --root --bg --fg --accent --mono.
 """
@@ -568,15 +569,15 @@ def remove_tree(above, name):
     os.rmdir(name, dir_fd=above)
 
 
-def act(given, name):
-    """What the verb did to the app NAME, refused and failed included."""
+def act(verb, given, name):
+    """What VERB did to the app NAME, refused and failed included."""
     try:
         app = App(name, given.home, given.config or Path(given.home, ".config"), given.root or "/")
         keeper = Keeper(app, Record(given.state, name), lambda: Dress(
             name, given.data, {"bg": given.bg, "fg": given.fg, "accent": given.accent}, given.mono))
-        if given.verb == "follow":
+        if verb == "follow":
             return keeper.follow(given.state_word == "on")
-        return getattr(keeper, given.verb)()
+        return getattr(keeper, verb)()
     except Refused as refused:
         return {"did": "refused", "why": str(refused)}
     except (OSError, ValueError, KeyError) as error:
@@ -585,19 +586,21 @@ def act(given, name):
 
 def main(argv=None):
     take = argparse.ArgumentParser()
-    take.add_argument("verb", choices=("make", "wear", "follow", "off", "status"))
-    take.add_argument("app", choices=[*FOLDERS, "all"])
+    take.add_argument("verb", choices=("make", "wear", "follow", "off", "status", "list"))
+    take.add_argument("app", nargs="?", choices=sorted(FOLDERS))
     take.add_argument("state_word", nargs="?", choices=("on", "off"))
     for name in ("home", "config", "state", "data", "root", "bg", "fg", "accent", "mono"):
         take.add_argument("--" + name, default="")
     given = take.parse_args(argv)
-    if given.app == "all" and given.verb != "status":
-        take.error("all is for status alone")
+    if (given.verb == "list") == bool(given.app):
+        take.error("list takes no app, every other verb one")
     os.umask(0o077)
-    if given.app == "all":
-        print(json.dumps({name: act(given, name) for name in FOLDERS}))
+    if given.verb == "list":
+        for name in FOLDERS:
+            said = act("status", given, name)
+            print(name, *(str(bool(said.get(key))).lower() for key in ("can", "follows")), " ".join(said["why"].split()), sep="\t")
         return 0
-    said = act(given, given.app)
+    said = act(given.verb, given, given.app)
     print(json.dumps(said))
     return 1 if said["did"] in ("refused", "failed") else 0
 
