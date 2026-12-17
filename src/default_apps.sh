@@ -136,10 +136,15 @@ default_apps_links() {   # -> the lines of mimeapps.list that give ours the link
         [ -z "$_dlo" ] || { [ -n "$_dlm" ] && ! grep -qsxF "$_dlt=$_dlo" "$MIMEAPPS"; } || printf '%s=%s\n' "$_dlt" "$_dlo"
     done
 }
-link_open() {   # link_open ADDRESS -- a web or mail address from the terminal to the person's app, as one argument; a file, data or script address, or any other, opens nothing
+link_attaches() {   # link_attaches ADDRESS -> 0 for a mail address with a field that attaches a file of this machine, or one spelled in % to hide its name: xdg-email would attach it
+    printf '%s\n' "$1" | LC_ALL=C awk '{ $0 = tolower($0); if (!/^mailto:/ || !sub(/^[^?]*\?/, "")) exit 1
+        n = split($0, f, /[&?;]/); for (i = 1; i <= n; i++) { sub(/=.*/, "", f[i]); if (f[i] ~ /attach|%/) exit 0 }; exit 1 }'
+}
+link_open() {   # link_open ADDRESS -- a web or mail address from the terminal to the person's app, as one argument; a file, data or script address, a mail with a file attached, or any other, opens nothing
     case ${1:-} in
         *[[:cntrl:][:space:]]*) ;;
         [Hh][Tt][Tt][Pp]://?*|[Hh][Tt][Tt][Pp][Ss]://?*|[Mm][Aa][Ii][Ll][Tt][Oo]:?*)
+            ! link_attaches "$1" || { echo "$(tl 'a link cannot attach a file to a mail')" >&2; return 1; }
             ( apart xdg-open "$1" >/dev/null 2>&1 </dev/null & ); return 0 ;;
     esac
     echo "$(tl 'only a web or a mail address opens from here')" >&2

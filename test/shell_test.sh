@@ -15100,10 +15100,10 @@ printf '%s\n' "$out" | grep -q '^todo  *packages  *Firefox ' && [ -f "$HOME/.con
 printf '#!/bin/sh\nfor a; do printf "%%s\\n" "[$a]"; done >> "%s/opened"\n' "$H" > "$H/lx/xdg-open"; chmod +x "$H/lx/xdg-open"
 for a in 'https://example.org/a?b=c&d;e' 'HTTP://example.org' 'mailto:someone?subject=hi'; do L desktop --link "$a" || bad "link refused" "$a"; done
 i=0; while [ "$i" -lt 50 ] && [ "$(grep -c . "$H/opened" 2>/dev/null)" != 3 ]; do sleep 0.1; i=$((i + 1)); done
-for a in 'file:///etc/passwd' 'data:text/html,x' 'javascript:alert(1)' '--help' 'steam://run/1' '/etc/passwd' 'https://' "$(printf 'https://a\nfile:///b')" ''; do ! L desktop --link "$a" 2>/dev/null || bad "link opened" "$a"; done
+for a in 'file:///etc/passwd' 'data:text/html,x' 'javascript:alert(1)' '--help' 'steam://run/1' '/etc/passwd' 'https://' 'mailto:a?attach=/etc/passwd' 'MAILTO:a?subject=x&Attachment=~/.ssh/id' 'mailto:?%61ttach=/etc/passwd' 'mailto:a?b=c&amp;attach=x' "$(printf 'https://a\nfile:///b')" ''; do ! L desktop --link "$a" 2>/dev/null || bad "link opened" "$a"; done
 sleep 0.5
 [ "$(sort "$H/opened")" = "$(printf '[%s]\n' 'HTTP://example.org' 'https://example.org/a?b=c&d;e' 'mailto:someone?subject=hi' | sort)" ] && grep -q '^launch=/.*/spark-shell desktop --link ${url}$' "$HOME/.config/foot/foot.ini" \
-    && ok "the terminal's links: http, https and mailto open as one argument; a file, data or script address, another app's scheme and an option open nothing" || bad "terminal links" "$(cat "$H/opened")"
+    && ok "the terminal's links: http, https and mailto open as one argument; a file, data or script address, a mail with a file attached, another app's scheme and an option open nothing" || bad "terminal links" "$(cat "$H/opened")"
 rm -rf "$H"
 
 # Home's view is the pictures' app where you chose none: its entry beside tmux's, and the default in the data

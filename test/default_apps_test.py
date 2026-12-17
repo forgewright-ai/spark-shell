@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "lib"))
@@ -439,6 +440,22 @@ class HandedBack(Case):
         self.assertTrue((self.root_folder / "profiles.ini").exists())
 
 
+    def test_while_the_app_runs_nothing_is_removed_but_the_look(self):
+        with subprocess.Popen([sys.executable, "-c", HOLDER, str(self.profile / ".parentlock")], stdout=subprocess.PIPE, text=True) as holder:
+            holder.stdout.readline()
+            self.run_verb("off")
+            holder.kill()
+        self.assertFalse((self.profile / "chrome").exists())
+        self.assertTrue((self.profile / "prefs.js").exists())
+        self.assertTrue((self.root_folder / "profiles.ini").exists())
+
+    def test_a_file_gone_while_they_are_read(self):
+        ours = self.kept()["profiles"][str(self.profile)]
+        with mock.patch.object(apps, "read_at", return_value=None):
+            self.assertFalse(apps.Keeper._as_made(self.home, ".mozilla/firefox", ours))
+        self.assertTrue(apps.Keeper._as_made(self.home, ".mozilla/firefox", ours))
+
+
 class Data(unittest.TestCase):
     """The seed is data a person can read, and none of our files locks a setting or runs a script."""
 
@@ -451,6 +468,7 @@ class Data(unittest.TestCase):
             self.assertFalse([p for p in every if "safebrowsing" in p or "OCSP" in p or "captive" in p
                               or p.startswith(("services.settings", "ui.systemUsesDarkTheme", "browser.theme."))])
             self.assertTrue(all(seed["kept"].values()))
+            self.assertEqual(any("gmp" in p for p in every), app == "thunderbird")   # the browser's protected video plays
 
     def test_no_policy_and_no_autoconfig_among_our_files(self):
         listed = subprocess.run(["git", "-C", str(REPO), "ls-files"], capture_output=True, text=True).stdout.split("\n")

@@ -522,20 +522,33 @@ class Keeper:
         return {"did": "off", "why": ""}
 
     def _unmake(self, where, kept):
-        """The app's folder removed while it holds the files made and no other, each as it was written."""
+        """The app's folder removed while the app is closed and it holds the files made and no other, each as written."""
         root = Path(where).parent
         base, path = next((b, p) for b, p in self.app.folders if b / p == root)
+        try:
+            with self.open(where) as profile, closed(profile):
+                if not self._as_made(base, path, kept):
+                    return False
+                *above, last = path.split("/")
+                with folder(base, above) as fd:
+                    remove_tree(fd, last)
+                return True
+        except Refused:
+            return False
+
+    @staticmethod
+    def _as_made(base, path, kept):
+        """Whether the folder PATH holds the files made and no other, each as it was written; the lock just taken aside."""
+        root = base / path
         found = {str(f.relative_to(root)) for f in root.rglob("*") if f.is_symlink() or not f.is_dir()}
-        if found != set(kept["whole"]):
+        if found - {f"{PROFILE}/.parentlock"} != set(kept["whole"]):
             return False
         for file, was in kept["whole"].items():
             *folders, name = file.split("/")
             with folder(base, [*path.split("/"), *folders]) as fd:
-                if digest(read_at(fd, name)) not in (was, kept["files"].get(file.partition("/")[2])):
-                    return False
-        *above, last = path.split("/")
-        with folder(base, above) as fd:
-            remove_tree(fd, last)
+                text = read_at(fd, name)
+            if text is None or digest(text) not in (was, kept["files"].get(file.partition("/")[2])):
+                return False
         return True
 
     def status(self):
