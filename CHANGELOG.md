@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- The Permanent Collection opens with a pair of sections: Chromatic
+  Nocturnes, eight dark themes, and Light & Color Studies, eight light
+  ones. Phosphor Trace hangs in Electronic Modernism and Ink Atlas in Far
+  Horizons. Earth & Pigment is no longer a section. Every theme keeps its
+  name.
+
 ## v0.224
 
 - A browser and a mail app with the desktop: Firefox and Thunderbird,
