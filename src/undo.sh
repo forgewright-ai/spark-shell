@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- undo: the step and its journal
-# reads: ANIMATION_NAMES BAR_FULL BAR_SYS CONFIG FONT_FACES GLYPH_FAMILIES KB_RE LAYOUTS_DIR LAYOUT_LAST MODE OS ROOT STATE_DIR TAB THEME_COLOR_WORDS TMP US WALL_NAMES WORDS_TAKE YES
+# reads: ANIMATION_NAMES BAR_FULL BAR_SYS CONFIG FONT_FACES GLYPH_FAMILIES KB_RE KEPT_LAYOUTS LAYOUTS_DIR LAYOUT_LAST MODE OS ROOT STATE_DIR TAB THEME_COLOR_WORDS TMP US WALL_NAMES WORDS_TAKE YES
 pair_row() { printf '%s\t%s\n' "$1" "$2"; }   # pair_row COMMAND WORDS -> one receipt line: the command, then what the person reads
 panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORDS" that takes the step back, or nothing
     _p=$1; _a=$2; shift 2; _arg=$*
@@ -17,13 +17,14 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
             esac
             pair_row "$(printf '%s' "$_back")" "$(tl '%s restored' "$_name")" ;;
         layout:save) _n=$(layout_name_of "$_arg"); [ -z "$_n" ] || [ -e "$LAYOUTS_DIR/$_n" ] || pair_row "$(printf 'delete %s' "$_n")" "$(tl '%s deleted again' "$_n")" ;;
-        layout:delete) [ ! -f "$LAYOUTS_DIR/$_arg" ] || pair_row "$(printf 'restore %s' "$_arg")" "$(tl '%s is back' "$_arg")" ;;
+        layout:delete) [ ! -f "$LAYOUTS_DIR/$_arg" ] && [ ! -f "$KEPT_LAYOUTS/$_arg" ] || pair_row "$(printf 'restore %s' "$_arg")" "$(tl '%s is back' "$_arg")" ;;
         layout:rename) _n=$(layout_name_of "${_arg#* to=}"); [ -z "$_n" ] || pair_row "$(printf 'rename %s to=%s' "$_n" "${_arg%% *}")" "$(tl '%s has its name again' "${_arg%% *}")" ;;
         display:touch) _tcd=${_arg%% *}; [ -z "$(touch_mapped "$_tcd")" ] || return 0   # back to automatic; from a screen, the step's receipt takes it back (none for one off or unplugged)
             _tcn=$(touch_devices | awk -F '\t' -v d="$_tcd" '$1 == d { print $2; exit }'); [ -z "$_tcn" ] || pair_row "$(printf 'touch %s screen=auto' "$_tcd")" "$(tl '%s automatic' "$_tcn")" ;;
         clock:format) pair_row "$(printf 'format %s' "$(time_pref CLOCK_FORMAT 24)")" "$(tl 'clock format restored')" ;;
         clock:week) pair_row "$(printf 'week %s' "$(time_pref WEEK_START sunday)")" "$(tl 'first weekday restored')" ;;
         clock:zone) _z=$(time_zone); time_zone_valid "$_z" && pair_row "$(printf 'zone %s' "$_z")" "$(tl 'time zone restored')" ;;
+        clock:timer-stop) timer_file "$_arg" >/dev/null && [ -z "$(timer_value "$_tf" RUNG)" ] && pair_row "$(printf 'timer-restore %s' "$_arg")" "$(tl 'the timer is back')" ;;   # an ended one's done has none
         mouse:*|touchpad:*|keyboard:repeat-delay|keyboard:repeat-rate|keyboard:caps|keyboard:compose)
             input_spec "$_p" "$_a" || return 0
             eval "_old=\$$input_key"
@@ -43,6 +44,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         theme:spacing) pair_row "$(printf 'spacing %s' "$DIALOG_SPACING")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" ;;
         theme:family) pair_row "$(printf 'family %s' "$GLYPH_FAMILY")" "$(tl 'icon set %s' "$GLYPH_FAMILY")" ;;
         theme:face) _fw=$(face_word "${FONT%%:*}") && pair_row "$(printf 'face %s' "$_fw")" "$(tl 'font %s' "$_fw")" ;;   # a face of your own: no inverse
+        theme:firefox|theme:thunderbird) _daf=$(default_app_follows "$_a"); pair_row "$_a $_daf" "$(tl '%s %s' "$(tl '%s follows the theme' "$(default_app_name "$_a")")" "$(tl "$_daf")")" ;;
         theme:motion) pair_row "$(printf 'motion %s' "$WALLPAPER_MOTION")" "$(tl 'wallpaper motion %s' "$WALLPAPER_MOTION")" ;;
         window:close|window:focus|window:capture|window:restore) ;;   # no inverse
         window:move) _n=$(win_facts | jq -r --argjson i "${_arg%% *}" '.windows[] | select(.id == $i) | .ws'); [ -z "$_n" ] || [ "$_n" -lt 1 ] || pair_row "$(printf 'move %s to=%s' "${_arg%% *}" "$_n")" "$(tl 'back on workspace %s' "$_n")" ;;
@@ -105,7 +107,8 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
             else _iad=$(jq -r .address "$TMP/netdrive.inv"); _in=$(jq -r .name "$TMP/netdrive.inv"); fi
             case $_il in login) _is=login ;; -) _is=yes ;; *) _is=no ;; esac
             _ic=no; [ -z "$_ip" ] || _ic=yes
-            pair_row "$(printf 'restore %s saved=%s connected=%s' "$(netdrive_target "$_iad" "$_iu")" "$_is" "$_ic")" "$(tl '%s as it was' "$_in")" ;;
+            _if=''; [ "$_a" != forget ] || _if=' record=forget'   # a forget's undo reads the record it wrote
+            pair_row "$(printf 'restore %s saved=%s connected=%s%s' "$(netdrive_target "$_iad" "$_iu")" "$_is" "$_ic" "$_if")" "$(tl '%s as it was' "$_in")" ;;
         storage:unlock) pair_row "$(printf 'lock %s' "$_arg")" "$(tl 'the volume locked')" ;;
         storage:mount|storage:unmount) storage_list > "$TMP/storage.l"; _im=$(storage_find fs "$_arg" | cut -d "$US" -f5)
             case $_a:$_im in mount:) pair_row "$(printf 'unmount %s' "$_arg")" "$(tl '%s unmounted' "$_arg")" ;; unmount:?*) pair_row "$(printf 'mount %s' "$_arg")" "$(tl '%s mounted' "$_arg")" ;; esac ;;
@@ -347,6 +350,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         window:capture) case ${3%% *} in screen|area|window) ;; *) echo "$(tl 'capture takes screen, area or window')"; return 1 ;; esac
             case $3 in *' name='*) _n=$(win_named "${3##* name=}") || { echo "$(tl 'that window is no longer open')"; return 1; }; echo "${3%% *} name=$_n" ;; *) echo "${3%% *}" ;; esac; return 0 ;;
         layout:restore) _n=$(layout_name_of "${3:-}"); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'layout: restore takes the name')"; return 1 ;;
+        window:end|window:force) _n=$(win_named "${3:-}") || { echo "$(tl 'that window is no longer open')"; return 1; }; win_end_gate "$2" "$_n"; return ;;
         window:close|window:focus|apps:close|apps:focus) if _n=$(win_named "${3:-}"); then echo "$_n"; return 0; fi; echo "$(tl 'window: no unique window named %s is open; select it in Workspace' "${3:-?}")"; return 1 ;;
         out:level|mic:level) case $3 in [0-9]|[1-9][0-9]|100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: level takes 0 to 100' "$1")"; return 1 ;; esac ;;
         out:adjust|mic:adjust) case $3 in [0-9]|[1-9][0-9]|100|-[0-9]|-[1-9][0-9]|-100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: adjust takes a whole number of percentage points, -100 to 100' "$1")"; return 1 ;; esac ;;
@@ -366,6 +370,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         theme:spacing) case ${3:-} in none|groups|rows) echo "$3"; return 0 ;; *) echo "$(tl 'theme: spacing takes none, groups or rows')"; return 1 ;; esac ;;
         theme:family) case " $GLYPH_FAMILIES " in *" ${3:-none} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: family takes stone, star or banner')"; return 1 ;; esac ;;
         theme:face) case " $FONT_FACES " in *" ${3:-none} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: face takes neon, argon, xenon, radon or krypton')"; return 1 ;; esac ;;
+        theme:firefox|theme:thunderbird) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl '%s takes on or off' "${1#theme:}")"; return 1 ;; esac ;;
         theme:motion) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'theme: motion takes on or off')"; return 1 ;; esac ;;
         theme:animation) case " next back none theme $ANIMATION_NAMES " in *" ${3:-} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: animation takes none, %s, next or back' "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return 1 ;; esac ;;
         theme:save) [ -n "$3" ] && { echo "$3"; return 0; }; echo "$(tl 'theme: save takes a name')"; return 1 ;;
@@ -384,13 +389,11 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             _choice=$(snd_choice "$1" "${3:-}") && { printf '%s' "$_choice" | jq -r .ref; return 0; }
             echo "$(tl '%s: select one unique audio device from the list' "$1")"; return 1 ;;
         notes:new) echo ''; return 0 ;;
-        notes:open) _n=$(note_file "${3:-}") && { note_id_of "$_n"; echo; return 0; }; echo "$(tl 'notes: no unique note named %s; select its file in Notes' "${3:-?}")"; return 1 ;;
-        notes:append|notes:rename)
-            _n=$(note_file "${3:-}") && [ "$(note_id_of "$_n")" = "$3" ] && { printf '%s\n' "$3"; return 0; }
-            echo "$(tl 'select an existing note by its exact filename')"; return 1 ;;
+        notes:open|notes:append) notes_note "${3:-}" >/dev/null && { printf '%s\n' "$3"; return 0; }; echo "notes: $(tl 'no note is called %s in ~/notes' "${3:-?}")"; return 1 ;;
         reminders:done|reminders:snooze|reminders:delete) _n=$(rem_find "${3:-}" | cut -f2); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'reminders: no unique reminder named %s; select it in Calendar' "${3:-?}")"; return 1 ;;
         reminders:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl "reminders: restore takes the reminder's name")"; return 1 ;;
-        notes:add|notes:find|reminders:add) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl '%s: %s takes the words' "$1" "$2")"; return 1 ;;
+        clock:timer-start|clock:timer-restore) printf '%s\n' "${3:-}"; return 0 ;;   # a new timer and a stop's undo: timer_act says what it does not take (#a5-timer)
+        notes:add|notes:find|reminders:add)[ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl '%s: %s takes the words' "$1" "$2")"; return 1 ;;
         display:brightness) case ${3%% screen=*} in up|down|[1-9]|[1-9][0-9]|100) ;; *) echo "$(tl 'display: brightness takes 1 to 100, up or down')"; return 1 ;; esac
             case $3 in *' screen='*) screen_port_ok "${3##* screen=}" || { echo "$(tl 'display: brightness takes a screen by its port')"; return 1; } ;; esac
             echo "$3"; return 0 ;;

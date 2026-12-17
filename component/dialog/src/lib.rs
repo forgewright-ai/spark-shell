@@ -37,6 +37,7 @@ pub mod look;
 pub mod machine;
 pub mod mcp;
 pub mod model;
+pub mod notes;
 pub mod page;
 #[cfg(target_os = "linux")]
 pub mod paint;
@@ -48,6 +49,7 @@ pub mod pieces;
 pub mod preferences;
 pub mod preview;
 pub mod progress;
+pub mod question;
 pub mod reply;
 pub mod scene;
 pub mod scrub;
@@ -57,6 +59,7 @@ pub mod session;
 pub mod sha256;
 pub mod sixel;
 pub mod terminal;
+pub mod test_state;
 pub mod thumbs;
 pub mod ui;
 #[cfg(target_os = "linux")]

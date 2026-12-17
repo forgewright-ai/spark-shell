@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
-# sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_SIDE_MOST LOCK_WAIT
+# sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_SIDE_MOST LOCK_WAIT POINTER_SPEEDS
 # reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
 on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
@@ -38,6 +38,7 @@ home_view() {   # home_view FILE -- the file in home's view: the pictures' app x
     python3 -I "$REPO/lib/home.py" open "$REPO/spark-shell" --file "$_hv"
 }
 cmd_desktop() {
+    case ${1:-} in --link) shift; link_open "$@"; return ;; esac   # foot's: a link clicked in the terminal
     case ${1:-} in --trial) shift; trial_timer "$@"; return ;; esac   # before the config: a bad line in it never keeps a screen from going back
     case ${1:-}:${2:-} in pad:show|pad:view) config_mend ;; esac   # they set PAD_SHOW again: a bad value of it does not stop them
     config_load
@@ -354,6 +355,11 @@ input_valid() {
     return 1
 }
 input_caps() { case $1 in control) echo ctrl:nocaps ;; escape) echo caps:escape ;; *) echo caps:capslock ;; esac; }
+POINTER_SPEEDS='-1:slowest -0.5:slow 0:standard 0.5:fast 1:fastest'   # a speed and its word, for the rows and the status
+pointer_speed_word() {   # pointer_speed_word SPEED -> its word, or the number where it has none
+    for _psw in $POINTER_SPEEDS; do [ "${_psw%%:*}" != "$1" ] || { echo "${_psw#*:}"; return 0; }; done
+    echo "$1"
+}
 input_xkb() {   # input_xkb CAPS COMPOSE -> the keyboard's xkb options: what Caps Lock is, then the compose key's
     case $2 in ralt|menu|rwin) printf '%s,compose:%s\n' "$(input_caps "$1")" "$2" ;; *) input_caps "$1" ;; esac
 }
@@ -390,7 +396,7 @@ input_setting() {
     export "$input_key=$3"
     desktop_file_apply
     [ -n "$(input_sway "$input_key" "$3")" ] || ! wm_session || desktop_reload   # the device's own has no command: a reload resets each device, then gives it the config's lines
-    echo "$1 $2 $3"
+    echo "$(tl "$1 $2") $(tl "$3")"
 }
 
 # TOUCH: a touchscreen or a pen tablet, each on the screen screens.conf maps it to by its id (sway's map_to_output, read at
@@ -537,6 +543,10 @@ kb_known() {   # kb_known LAYOUT -> 0 when xkb lists it (or has no list)
     _lst=${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}
     [ -r "$_lst" ] || return 0
     awk -v n="${1%%+*}" '/^! layout/ {on = 1; next} /^!/ {on = 0} on && $1 == n {f = 1} END {exit !f}' "$_lst"
+}
+kb_name() {   # kb_name LAYOUT -> its name, as xkb's own list says it (br: Portuguese (Brazil)); nothing where no list holds it
+    _lst=${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}
+    [ ! -r "$_lst" ] || awk -v n="${1%%+*}" '/^! layout/ {on = 1; next} /^!/ {on = 0} on && $1 == n {sub(/^ *[^ ]+ +/, ""); gsub(/[|\t]/, " "); print; exit}' "$_lst"
 }
 layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAYOUT...]
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own keyboard settings')"

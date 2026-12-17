@@ -59,6 +59,7 @@ impl App {
         let nav = self.apps_navigation();
         // a rename starts from the name as it is, so a letter can be changed (the dialog design notes)
         let prefill = if let Action::Rename(name) = &action { Some(name.clone()) } else { None };
+        let (changed, back) = (self.apps.undo.clone(), matches!(action, Action::Undo(_)));
         match self.apps.activate(action, nav) {
             Ok(Outcome {
                 navigation,
@@ -68,6 +69,15 @@ impl App {
                 copy,
             }) => {
                 self.reply = None;
+                if undo {
+                    // this change's undo is at hand, the one before it put by
+                    let now = std::mem::replace(&mut self.apps.undo, changed);
+                    self.undo_put_by();
+                    self.apps.undo = now;
+                }
+                if back {
+                    self.undo_next();
+                }
                 if let Some(nav) = navigation {
                     self.apps_restore(nav);
                 }
@@ -115,6 +125,22 @@ impl App {
             Some(c) => self.apps_activate(Action::Rename(c)),
             None => self.refuse(&spark_theme::lang::tr("nothing to rename here")),
         }
+    }
+
+    /// F8 or Delete on a category's row among the categories: it goes, its apps back in their own. False elsewhere.
+    pub(crate) fn apps_remove(&mut self) -> bool {
+        if self.view != View::Apps || self.apps.page != Page::Categories {
+            return false;
+        }
+        let Some(Item::Apps(line)) = self.picks().get(self.sel).cloned() else {
+            return false;
+        };
+        let Some(Action::Category(c)) = line.action else { return false };
+        if c == super::preferences::OTHER {
+            return false;
+        }
+        self.apps_activate(Action::Delete(c));
+        true
     }
 
     /// F9 on an app in the list, or among the hidden: its details.
@@ -300,10 +326,8 @@ impl App {
             k.push(("   ".into(), false));
             k.extend(pair("Save", "Enter"));
             k
-        } else if (self.apps.page == Page::List && self.apps.filter.is_some()) || self.apps.page == Page::Hidden {
-            pair("All apps", "Esc")
         } else {
-            pair("Back", "Esc")
+            pair(self.esc_word(), "Esc")
         };
         if matches!(self.apps.page, Page::List | Page::Hidden) {
             keys.push(("   ".into(), false));
@@ -320,15 +344,7 @@ impl App {
         let gap = || ("   ".to_string(), false);
         let listing = matches!(self.apps.page, Page::List | Page::Hidden);
         let beside = self.apps.pane && self.pane_fits;
-        let mut keys = if listing && beside && !self.wide {
-            pair("Close details", "Esc")
-        } else if (self.apps.page == Page::List && self.apps.filter.is_some()) || self.apps.page == Page::Hidden {
-            pair("All apps", "Esc")
-        } else if beside && matches!(self.apps.page, Page::Details(_)) {
-            pair(&spark_theme::lang::tr("Back to list"), "Esc")
-        } else {
-            pair("Back", "Esc")
-        };
+        let mut keys = pair(self.esc_word(), "Esc");
         let opens = self.in_list && matches!(self.picks().get(self.sel), Some(Item::Apps(l)) if matches!(l.action, Some(Action::Launch(_))));
         if opens {
             keys.push(gap());
@@ -336,7 +352,7 @@ impl App {
         }
         if listing {
             keys.push(gap());
-            keys.extend(pair("Actions", if beside { "Tab" } else { "F9" }));
+            keys.extend(pair("Actions", "F9"));
             if self.apps.page == Page::List && self.apps.filter.is_none() {
                 keys.push(gap());
                 keys.extend(pair("Move", "Ctrl+\u{2191} Ctrl+\u{2193}"));

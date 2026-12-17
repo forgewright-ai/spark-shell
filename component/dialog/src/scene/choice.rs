@@ -108,12 +108,11 @@ struct Parts {
     gauge: Option<Gauge>,
 }
 
-/// In the sheets' pixels: the options' column, the air beside an option's word, a target a finger hits, a specimen's
+/// In the sheets' pixels: the options' column, the air beside an option's word, a specimen's
 /// row with its baseline and its caption's, the most its specimens stand apart, and the least between two.
 const COLUMN: f64 = 200.0;
 const NEAREST: f64 = 120.0;
 const AIR: f64 = 8.0;
-const TARGET: f64 = 44.0;
 const TALL: f64 = 84.0;
 const TALL_BASE: f64 = 45.0;
 const TALL_CAPTION: f64 = 69.0;
@@ -126,11 +125,6 @@ const CELLS_LEAST: usize = 8;
 const UNDER: f64 = 24.0;
 /// A name's second line under its first.
 const LINE: f64 = 24.0;
-
-/// A target a finger hits: 44 pixels at least, as Apple asks and whatever the text's size (v0.190: 35 at 10 points).
-fn finger(m: &Metrics) -> f64 {
-    m.px(TARGET).max(TARGET)
-}
 
 /// The pages whose short lists always stand side by side, on a second line where the first is too short.
 fn spread(app: &App) -> bool {
@@ -306,7 +300,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         });
     }
     // names that do not fit: the one in use, and the list's arrow (v0.190: "back none next" before)
-    let short = vec![word(&st.value_fit(), st.at, true)];
+    let short = vec![word(st.value(), st.at, true)];
     // the one in use may stand past the six a list has: a page that keeps its lists side by side keeps it too
     let most = if spread(app) { 8 } else { 6 };
     if n > most || st.values.iter().any(|v| cells(&v.shown) > 14) {
@@ -362,7 +356,7 @@ impl Opt {
     }
     /// A word's place: its own width with air at both sides, a target a finger hits at least.
     fn width(&self, m: &Metrics, air: f64) -> f64 {
-        (self.drawn(m) + self.unit_w(m) + 2.0 * air).max(finger(m))
+        (self.drawn(m) + self.unit_w(m) + 2.0 * air).max(m.row())
     }
 }
 
@@ -425,7 +419,7 @@ pub(super) fn rhythm(app: &App, m: &Metrics, items: &[Item], room: f64) -> Rhyth
     let rows: Vec<Parts> = items.iter().filter_map(|it| parts(app, it)).collect();
     let (shown, lists): (Vec<&Parts>, Vec<&Parts>) = rows.iter().partition(|p| p.specimens);
     let slots = shown.iter().map(|p| p.slots).max().unwrap_or(1).max(1) as f64;
-    let least = shown.iter().map(|p| p.widest(m) + m.px(PART)).fold(finger(m), f64::max);
+    let least = shown.iter().map(|p| p.widest(m) + m.px(PART)).fold(m.row(), f64::max);
     let at = |column: f64| {
         let from = shown.iter().map(|p| p.column(m, column)).fold(column, f64::max);
         let pitch = |room: f64| (room / slots).floor().min(m.px(PITCH));
@@ -467,7 +461,7 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
     let mut p = parts(app, item)?;
     p.wrap(m, r.column);
     let column = p.column(m, r.column);
-    let target = finger(m);
+    let target = m.row();
     if let Some(mut g) = p.gauge.take() {
         // on its name's line where its fewest cells stand there, else under the name; as many cells as the room holds
         let lines = p.more_lines() as f64 * m.px(LINE);
@@ -520,6 +514,13 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
             p.tail = true;
         }
     }
+    // the one in use alone ends in an ellipsis where the line ends, its list's arrow after it
+    if p.tail {
+        let n = ((room - column - m.px(AIR)) / m.cw).floor().max(4.0) as usize;
+        for o in p.opts.iter_mut().filter(|o| cells(&o.word) > n) {
+            o.word = format!("{}\u{2026}", crate::scrub::cut(&o.word, n - 1));
+        }
+    }
     // every option stays visible in a narrow window, its target with it: under the options before it where half the
     // room is theirs, else under the name
     let gap = m.px(AIR);
@@ -553,11 +554,15 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
 /// it is lit and whether the list holds the keys.
 pub(super) struct At {
     pub x: f64,
+    /// How far its name starts past `x`, where the rows around it keep a check's room.
+    pub set_in: f64,
     pub top: f64,
     pub area: Area,
     pub pick: Option<usize>,
     pub on: bool,
     pub focus: bool,
+    /// The theme's sign for a row that opens a page.
+    pub opens: &'static str,
 }
 
 pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
@@ -566,9 +571,9 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
     let accent = pen.t.accent;
     for (i, line) in c.name.lines().enumerate() {
         let b = base + i as f64 * m.px(LINE);
-        let w = pen.text(at.x, b, line, Size::Main, pen.t.ink, at.on);
+        let w = pen.text(at.x + at.set_in, b, line, Size::Main, pen.t.ink, at.on);
         if at.on && at.focus {
-            pen.fill(at.x, b + m.px(5.0), w, 2.0, accent);
+            pen.fill(at.x + at.set_in, b + m.px(5.0), w, 2.0, accent);
         }
     }
     if let Some((g, gx, gy)) = &c.gauge {
@@ -576,7 +581,7 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
         gauge_at(pen, g, x, y + m.px(28.0));
         // a tap anywhere on the gauge sets the stop nearest it, and a drag follows the pointer (main.rs)
         if let Some(n) = at.pick {
-            let (top, bottom) = (y.max(at.area.top), (y + finger(&m)).min(at.area.bottom));
+            let (top, bottom) = (y.max(at.area.top), (y + m.row()).min(at.area.bottom));
             for k in 0..g.stops {
                 let (a, b) = g.span(k);
                 let left = if k == 0 { x - m.px(AIR) } else { x + a * m.cw };
@@ -592,7 +597,7 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
             m.px(TALL)
         } else {
             word_at(pen, &placed.opt, x, y + m.px(28.0), !c.tail);
-            finger(&m)
+            m.row()
         };
         if let Some(n) = at.pick.filter(|_| !c.tail) {
             let (top, bottom) = (y.max(at.area.top), (y + high).min(at.area.bottom));
@@ -601,7 +606,7 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
     }
     if c.tail {
         let end = (at.area.right - m.px(12.0)).min(at.area.left + m.px(super::ROW_MAX));
-        pen.text_end(end, base, crate::ui::MORE, Size::Main, pen.t.muted, false);
+        pen.text_end(end, base, at.opens, Size::Main, pen.t.muted, false);
     }
 }
 
@@ -728,7 +733,7 @@ mod tests {
         let spans: Vec<(f64, f64)> = (0..4).map(|k| g.span(k)).collect();
         assert!(spans.windows(2).all(|w| w[0].1 == w[1].0), "no gap and no overlap between stops: {spans:?}");
         let m = Metrics { ch: 16.0, ..Metrics::SHEET };
-        assert_eq!((m.px(TARGET), finger(&m)), (35.0, 44.0), "a row a finger takes at 10 points too");
-        assert_eq!(finger(&Metrics::SHEET), 44.0);
+        assert_eq!((m.px(44.0), m.row()), (35.0, 44.0), "a row a finger takes at 10 points too");
+        assert_eq!(Metrics::SHEET.row(), 44.0);
     }
 }

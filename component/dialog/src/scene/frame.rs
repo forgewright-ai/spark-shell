@@ -18,11 +18,9 @@ const ACTS: f64 = 440.0;
 /// The rows of a page and of its actions: no click of their own, a key in the smaller text with no box.
 pub(super) const STILL: Shape = Shape {
     two: false,
-    one: 36.0,
     narrow: true,
     still: true,
     pad: 12.0,
-    bare: true,
     c3: false,
     facts: false,
 };
@@ -129,7 +127,6 @@ pub(super) fn head_h(m: &Metrics, look: &Look) -> f64 {
 /// The page and its actions drawn: the name and the facts over what it holds, the actions from their column's top.
 /// `key` names the lists, so each keeps its place from frame to frame.
 pub(super) fn draw(app: &App, pen: &mut Pen, f: &Frame, mut look: Look, key: &str) {
-    let m = *pen.m;
     // what the key bar names that the row's own actions do not say: change, move, month (v0.174)
     let said: Vec<(String, Option<Target>)> = look
         .acts
@@ -149,9 +146,16 @@ pub(super) fn draw(app: &App, pen: &mut Pen, f: &Frame, mut look: Look, key: &st
         }
         look.acts.extend(more);
     }
+    page(app, pen, f, &look, key);
+    acts(app, pen, f, look.acts, key);
+}
+
+/// The page alone: the name and the facts over what it holds.
+pub(super) fn page(app: &App, pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
+    let m = *pen.m;
     let fixed = |h: f64, k: K| Row { h: m.px(h), pick: None, k };
     let mut head = vec![];
-    let hh = head_h(&m, &look);
+    let hh = head_h(&m, look);
     if !look.name.is_empty() {
         head.push(fixed(
             193.0,
@@ -179,7 +183,20 @@ pub(super) fn draw(app: &App, pen: &mut Pen, f: &Frame, mut look: Look, key: &st
         };
         list(app, pen, &look.body, under, None, false, STILL, 0, format!("{key}\u{1f}body"));
     }
-    acts(app, pen, f, look.acts, key);
+}
+
+/// Whether an action goes to a page, so its row ends in the chevron as a list's does: Enter where the row's own does
+/// (a folder's open too, though its row in the list is an object), the view, a step with a list of its own.
+fn goes(app: &App, target: &Target) -> bool {
+    let shown = || app.shown_pick().and_then(|n| app.picks().get(n).cloned());
+    match target {
+        Target::Key(HintKey::Enter) => shown().is_some_and(|it| app.enter_opens(&it)),
+        Target::Key(HintKey::View) => true,
+        Target::Act(k) => shown()
+            .and_then(|it| app.row_ref(&it).and_then(|r| r.tool.iter().chain(r.more.iter()).nth(*k).cloned()))
+            .is_some_and(|c| App::step_opens(&c)),
+        _ => false,
+    }
 }
 
 /// The actions in their column, from its top: each one's words and key, what it is set to, the one in use checked;
@@ -206,7 +223,7 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
         let (row, target) = match a {
             Act::Do { words, key, value, on, target } => (
                 Row {
-                    h: m.px(36.0),
+                    h: m.row(),
                     pick: None,
                     k: K::One {
                         icon: None,
@@ -222,7 +239,7 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
                         muted: target.is_none(),
                         words: String::new(),
                         end: if value.is_empty() { End::None } else { End::Words(value) },
-                        tail: false,
+                        tail: target.as_ref().is_some_and(|t| goes(app, t)),
                         key,
                     },
                 },
@@ -481,41 +498,33 @@ pub(super) fn does(app: &App, p: usize, r: &model::Row) -> String {
 
 /// What a row's own steps are, in the actions' column: its tool on Enter, its page on F3, then its other steps, each
 /// a click away. A step that opens a list has an arrow's words.
+/// A step's key: rename's F2, else the desktop's key for the same action where the provider names one (v0.182).
+pub(super) fn step_key(app: &App, c: &model::Call) -> String {
+    if c.name.ends_with("_rename") {
+        return app.cfg.keys.label(HintKey::Rename).to_string();
+    }
+    c.key.clone().unwrap_or_default()
+}
+
 pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     let keys = &app.cfg.keys;
     let mut out = vec![];
     let enter = keys.label(HintKey::Enter).to_string();
-    if let Some(t) = &r.tool {
-        out.push(Act::key(&app.step_words(t), &enter, Target::Key(HintKey::Enter)));
-    } else if let Some(sw) = &r.switch {
-        out.push(Act::key(
-            &if sw.on {
-                spark_theme::lang::tr("turn off")
-            } else {
-                spark_theme::lang::tr("turn on")
-            },
-            &enter,
-            Target::Key(HintKey::Enter),
-        ));
-    } else if r.pick.is_some() {
-        out.push(Act::key("choose", &enter, Target::Key(HintKey::Enter))); // as the key bar says it
-    } else if r.children.is_some() {
-        out.push(Act::key("open", &enter, Target::Key(HintKey::Enter)));
+    if let Some(word) = app.enter_word(r) {
+        out.push(Act::key(&word, &enter, Target::Key(HintKey::Enter)));
     }
     if r.page.is_some() {
         out.push(Act::key("view", keys.label(HintKey::View), Target::Key(HintKey::View)));
     }
     let first = usize::from(r.tool.is_some());
     for (k, c) in r.more.iter().enumerate() {
-        // a step's key: rename's F2, else the desktop's key for the same action where the provider names one (v0.182)
-        let key = if c.name.ends_with("_rename") {
-            keys.label(HintKey::Rename).to_string()
-        } else {
-            c.key.clone().unwrap_or_default()
-        };
+        // the view has its line and its key above: a file a search found named it twice
+        if r.page.is_some() && c.name.ends_with("_preview") {
+            continue;
+        }
         out.push(Act::Do {
             words: app.step_words(c),
-            key,
+            key: step_key(app, c),
             value: c.value.clone().unwrap_or_default(),
             on: false,
             target: Some(Target::Act(first + k)),
@@ -680,9 +689,14 @@ pub(super) fn place(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look {
     if let Item::Key(words, key, _) = &it {
         return help(app, pen, items, n, words, key);
     }
-    let (Some(p), Some(r)) = (app.prov_of(&it), app.row_ref(&it)) else {
-        return Look::default();
-    };
+    match (app.prov_of(&it), app.row_ref(&it)) {
+        (Some(p), Some(r)) => place_row(app, pen, p, r, room),
+        _ => Look::default(),
+    }
+}
+
+/// A place's row's look, by the place it is of.
+pub(super) fn place_row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look {
     match app.providers[p].label.as_str() {
         "power" => power(app, pen, p, r, room),
         "window" | "layout" => workspace(app, pen, p, r, room),

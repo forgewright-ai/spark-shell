@@ -121,7 +121,7 @@ media_title() {   # the section's line: what plays, or why nothing shows
 # newest to start first, under their own heading: its look-only row and its own play or pause, by its name
 panel_rows_media() {
     _mra=$(media_list | media_order); _mrl=$(printf '%s\n' "$_mra" | media_pick)
-    [ -n "$_mrl" ] || { printf -- '-\t%s\tshow\n' "$(media_why)"; return 0; }
+    [ -n "$_mrl" ] || { if media_here; then _mrk=none; else _mrk=fault; fi; printf -- '-\t%s\tshow\t||||%s\n' "$(media_why)" "$_mrk"; return 0; }
     printf '%s\n' "$_mrl" | media_rows_of bar
     printf -- '-\tnext\tnext\n-\t%s\tprevious\n-\t%s\tstop\n' "$(tl 'previous')" "$(tl 'stop')"
     printf '%s\n' "$_mra" | while IFS= read -r _mro; do [ "$_mro" = "$_mrl" ] || [ -z "$_mro" ] || printf '%s\n' "$_mro" | media_rows_of player; done

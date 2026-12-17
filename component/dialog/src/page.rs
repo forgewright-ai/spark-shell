@@ -8,7 +8,6 @@ pub struct Line<A> {
     pub label: String,
     pub value: String,
     pub value_x: u16,
-    pub tail: String,
     pub action: Option<A>,
     pub indent: u16,
     pub heading: bool,
@@ -22,6 +21,8 @@ pub struct Line<A> {
     pub key: String,
     /// An app's icon before its words (#230): its two cells at the indent, the words three cells further on.
     pub icon: Option<Icon>,
+    /// An object (the click rule): a click lights it, a second acts. An app in the list, or found from home.
+    pub object: bool,
 }
 
 /// An app's icon in its row (#230): the picture the apps adapter cached at the cell's size, drawn as sixel in the
@@ -44,7 +45,6 @@ impl<A> Default for Line<A> {
             label: String::new(),
             value: String::new(),
             value_x: 0,
-            tail: String::new(),
             action: None,
             indent: 0,
             heading: false,
@@ -55,6 +55,7 @@ impl<A> Default for Line<A> {
             disabled: false,
             key: String::new(),
             icon: None,
+            object: false,
         }
     }
 }

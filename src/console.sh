@@ -18,6 +18,7 @@ mkdir_state() { mkdir_private "$STATE_DIR" && mkdir -p "$@"; }     # mkdir_state
 # a lock is a file made with O_EXCL (set -C), never mkdir's answer: uutils' mkdir before
 # 0.11 (Ubuntu 26.04) says yes to a folder that is there
 lock_take() { ( set -C; : > "$1" ) 2>/dev/null; }   # lock_take PATH -- true when this call made PATH, false when it was there
+lock_take_fresh() { [ -z "$(find "$1" -maxdepth 0 -mmin +1 2>/dev/null)" ] || lock_drop "$1"; lock_take "$1"; }   # lock_take_fresh PATH -- lock_take, a lock left over a minute by a pass that was killed dropped first
 lock_drop() { rm -f "$1" 2>/dev/null || rmdir "$1" 2>/dev/null || :; }   # lock_drop PATH -- the lock gone, file or folder
 private_dirs() {   # the state, the themes and the notes made 0700; a link is left as it is
     _pd=''

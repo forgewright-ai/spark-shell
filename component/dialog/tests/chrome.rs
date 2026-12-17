@@ -35,6 +35,7 @@ fn open_window(name: &str, title: &str) -> serde_json::Value {
     );
     r["columns"] = json!([title]);
     r["more"] = json!([{"name": "window_close", "arguments": {"name": name}, "said": "close"}]);
+    r["object"] = json!(true);
     r
 }
 
@@ -808,11 +809,11 @@ fn back_has_more_doors_than_its_chip() {
     assert!(app.can_go_back());
     app.left();
     assert_eq!(app.view, View::Home, "Left goes back, as Right opens");
-    app.clicked(0, t0);
+    app.clicked(0, t0 + std::time::Duration::from_secs(1)); // a click of its own: one close behind is a double click's
     app.backspace();
     assert_eq!(app.view, View::Home, "Backspace on an empty prompt goes back");
     // words typed: Left moves the cursor and Backspace deletes, as before
-    app.clicked(0, t0);
+    app.clicked(0, t0 + std::time::Duration::from_secs(2));
     for c in "fire".chars() {
         app.typed(c);
     }
@@ -1089,7 +1090,7 @@ fn a_wrapped_key_bar_takes_the_air_above_it_and_leaves_the_last_row_empty() {
     // drawn on the edge; wide, the one line stays at h-2 with the last row empty
     let root = json!({"title": "files", "rows": [{"id": "files:root:a", "sign": "opens", "text": "~", "tool": null, "more": [], "columns": [], "children": "spark-shell://files/rows/aG9tZQ", "group": null}], "short": ["files:root:a"]});
     let folder = json!({"title": "~", "rows": [
-        {"id": "files:file:n", "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": "/x/notes.md"}},
+        {"id": "files:file:n", "object": true, "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": "/x/notes.md"}},
          "more": [{"name": "files_show", "arguments": {"path": "/x/notes.md"}}], "columns": ["12 B", "today"], "children": null, "group": null,
          "page": "spark-shell://files/page/bm90ZXM"}
     ], "short": []});
@@ -1248,7 +1249,7 @@ fn in_the_window_up_on_a_question_lights_its_verb_and_enter_alone_keeps_working(
 
 #[test]
 fn a_question_is_a_page_of_choices_and_the_typed_yes_is_gone() {
-    // the dialog design notes (v0.127): a risky step opens a page in the frame, its line as the heading, two menu rows,
+    // the dialog design notes (v0.127): a risky step opens a page in the frame, what will happen as the heading, two menu rows,
     // the verb and keep working. The header says the verb, the key bar reads keep Esc, typing is refused, keep
     // working and Esc keep; only the verb's row is the yes
     let mut app = home();
@@ -1266,7 +1267,7 @@ fn a_question_is_a_page_of_choices_and_the_typed_yes_is_gone() {
     assert!(app.input.is_empty(), "the draft waits aside");
     let (buf, drawn, pal) = draw(&mut app, 60, 40);
     assert!(
-        text(&buf, 0).contains("close the window terminal"),
+        text(&buf, 0).contains("close") && !text(&buf, 0).contains("window close"),
         "the verb in the header: {:?}",
         text(&buf, 0)
     );
@@ -1274,12 +1275,7 @@ fn a_question_is_a_page_of_choices_and_the_typed_yes_is_gone() {
         .map(|y| text(&buf, y).trim().to_string())
         .filter(|s| !s.is_empty())
         .collect();
-    assert_eq!(
-        rows,
-        vec!["close the window terminal", "close the window terminal", "keep working"],
-        "{:?}",
-        rows
-    );
+    assert_eq!(rows, vec!["Close terminal?", "this can't be undone", "close", "keep working"], "{:?}", rows);
     let keys = text(&buf, keys_y(40));
     assert!(keys.contains("keep") && keys.contains("Esc") && !keys.contains("yes"), "{:?}", keys);
     assert_eq!(drawn.picks.len(), 2, "two rows to pick");

@@ -10,7 +10,7 @@ ACCOUNTS_HELPER=usr/local/lib/spark-shell/accounts
 ACCOUNTS_SUDOERS=etc/sudoers.d/spark-shell-accounts
 ACCOUNTS_GROUPS=var/lib/spark-shell-accounts/groups   # the groups the helper made
 accounts_admin_group() { if [ "$DISTRO" = debian ]; then echo sudo; else echo wheel; fi; }   # -> the group whose members administer: Debian's and Ubuntu's sudo, the others' wheel
-accounts_def() { _ad=$(awk -v k="$1" '$1 == k { print $2; exit }' "$ROOT/etc/login.defs" 2>/dev/null); case $_ad in ''|*[!0-9]*) printf '%s\n' "$2" ;; *) printf '%s\n' "$_ad" ;; esac; }   # accounts_def KEY DEFAULT -> login.defs' number
+accounts_def() { _ad=$(awk -v k="$1" '$1 == k { print $2; exit }' "$ROOT/etc/login.defs" 2>/dev/null) || _ad=''; case $_ad in ''|*[!0-9]*) printf '%s\n' "$2" ;; *) printf '%s\n' "$_ad" ;; esac; }   # accounts_def KEY DEFAULT -> login.defs' number
 accounts_people() {   # -> NAME<tab>FULL NAME<tab>ROLE<tab>STATE<tab>SIGNED-IN<tab>GROUPS for each person's account, by name
     _alo=$(accounts_def UID_MIN 1000); _ahi=$(accounts_def UID_MAX 60000); _aag=$(accounts_admin_group)
     # colons between, as passwd has them: an empty full name stays a field (a tab between would fold into the next)
@@ -89,7 +89,7 @@ provide_accounts_rows() {   # -> the accounts section's rows resource: the AI se
         | (if $person == "" then
             [$p[] | {id: ("accounts:" + .[0]), sign: "blank", text: .[0], columns: [.[2] | tr], tool: null, more: []}]
           else
-            [{id: "accounts:ai", sign: "blank", text: "the AI on your account", group: "you", more: [], tool: null, columns: [],
+            [{id: "accounts:ai", sign: "blank", text: ("AI access" | tr), group: "you", more: [], tool: null, columns: [],
               step: {values: [{shown: "off", sent: "off"}, {shown: "read only", sent: "read"}, {shown: "acts with your approval", sent: "act"}],
                      at: (["off", "read", "act"] | index($ai)), set: {name: "accounts_ai", arguments: {}}, key: "level", words: ["less", "more"]}},
              {id: "accounts:password", sign: "opens", text: "change your password", group: "you", columns: [], more: [], tool: {name: "accounts_own_password", arguments: {}}}]

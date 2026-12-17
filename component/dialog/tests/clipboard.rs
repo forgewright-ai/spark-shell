@@ -10,7 +10,7 @@ fn entry(id: &str, text: &str) -> Value {
     let remove = json!({"name": "clipboard_remove", "arguments": {"id": id}});
     json!({"id": format!("clipboard:entry:{id}"), "sign": "blank", "text": text, "columns": [],
         "tool": {"name": "clipboard_copy", "arguments": {"id": id}},
-        "more": [{"name": "clipboard_remove", "arguments": {"id": id}, "said": "remove"}], "delete": remove})
+        "more": [{"name": "clipboard_remove", "arguments": {"id": id}, "said": "remove"}], "delete": remove, "object": true})
 }
 
 fn page() -> App {
@@ -57,6 +57,22 @@ fn on_page(app: &mut App) {
         .expect("ssh box.local is a pick");
 }
 
+#[test]
+fn with_nothing_to_copy_the_key_bar_offers_no_copy_and_no_remove() {
+    let mut app = page();
+    on_page(&mut app);
+    let bar = |app: &App| -> Vec<String> { app.hint().into_iter().map(|h| h.0.trim().to_string()).collect() };
+    assert!(
+        bar(&app).iter().any(|w| w == "Copy") && bar(&app).iter().any(|w| w == "Remove"),
+        "{:?}",
+        bar(&app)
+    );
+    let note = json!({"title": "clipboard", "state": "off", "private": true, "short": [], "rows": [
+        {"id": "clipboard:off", "sign": "blank", "text": "clipboard history is off", "columns": [], "more": [], "muted": true}]});
+    app.providers[0].rows = model::rows(&note.to_string()).unwrap();
+    assert!(!bar(&app).iter().any(|w| w == "Copy" || w == "Remove"), "{:?}", bar(&app));
+}
+
 fn ran(app: &App) -> Option<(String, Value)> {
     app.running
         .as_ref()
@@ -93,6 +109,9 @@ fn delete_after_a_filter_removes_the_lit_entry_and_a_letter_at_the_cursor_stays_
         .iter()
         .position(|it| matches!(it, Item::Row(0, 1)))
         .expect("the filter keeps ssh box.local");
+    app.hint_key(HintKey::Delete);
+    assert!(app.running.is_none(), "the words still have the keys: nothing is removed");
+    app.list_keys = true; // Down hands the list the keys
     app.hint_key(HintKey::Delete);
     assert_eq!(ran(&app).map(|(n, _)| n), Some("clipboard_remove".into()));
 }

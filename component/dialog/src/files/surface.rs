@@ -94,6 +94,15 @@ impl App {
         self.files.form_nav()
     }
 
+    /// The checks of the folder on screen; none of another's.
+    pub fn files_checks_shown(&self) -> &[String] {
+        if self.files_checks_any() {
+            &self.files.checks
+        } else {
+            &[]
+        }
+    }
+
     /// The active pane's checks stand on rows of the folder on screen.
     pub fn files_checks_any(&self) -> bool {
         self.files_pane_view().is_some_and(|(_, uri)| uri == self.files.checks_uri) && !self.files.checks.is_empty()
@@ -177,7 +186,7 @@ impl App {
         let folder = folder_actions(rows);
         let row = row.filter(|r| !is_summary(r) && !is_up(r) && !r.job);
         let title = if !checked.is_empty() {
-            format!("{} selected", checked.len())
+            spark_theme::lang::trn(checked.len() as u64, "%s selected", "%s selected")
         } else if let Some(r) = &row {
             r.text.clone()
         } else {
@@ -321,6 +330,9 @@ impl App {
         if matches!(self.files.page, Page::Actions(_)) {
             self.files_back();
         }
+        if self.steps_beside() {
+            self.steps_leave();
+        }
         if self.files.page == Page::List {
             self.clicked(n, now);
         }
@@ -438,7 +450,7 @@ impl App {
             Action::View | Action::CopyPath | Action::Transfer(_) | Action::Compress | Action::Check(_) => true,
             Action::Open(uri) => a.row.as_ref().is_some_and(|r| r.children.as_ref() == Some(uri)),
             Action::Step(call) | Action::Ask(call, _) => on_row(call),
-            Action::UncheckAll | Action::ClosePane | Action::OpenPane | Action::Answer(..) | Action::Pick => false,
+            Action::CheckAll | Action::UncheckAll | Action::ClosePane | Action::OpenPane | Action::Answer(..) | Action::Pick => false,
         };
         if !aimed {
             return true;
@@ -512,6 +524,10 @@ impl App {
                     self.sel += 1;
                 }
             }
+            Action::CheckAll => {
+                self.files_to_list();
+                self.files_check_shown();
+            }
             Action::UncheckAll => {
                 self.files_to_list();
                 self.files.clear_checks();
@@ -582,12 +598,82 @@ impl App {
         }
     }
 
-    fn files_toggle(&mut self, id: &str) {
+    /// A click on row `n`'s check area: the row is lit, and selected or let go; it never opens. Where no check can stand now
+    /// (a folder being picked, a question) the click is the row's; so is a finger's long press, and a double click's second
+    /// on the page its first opened (the click rule).
+    pub fn check_clicked(&mut self, n: usize, now: std::time::Instant) {
+        let id = match self.picks().get(n) {
+            Some(Item::Folder(i)) => self
+                .folder
+                .as_ref()
+                .and_then(|(_, _, r)| r.rows.get(*i))
+                .filter(|r| checkable(r))
+                .map(|r| r.id.clone()),
+            _ => None,
+        };
+        let bounced = self
+            .last_click
+            .as_ref()
+            .is_some_and(|c| c.page != self.click_page() && now.saturating_duration_since(c.at) < crate::app::DOUBLE_CLICK);
+        let free =
+            !self.long_press && !bounced && self.mode == Mode::Normal && self.files.page == Page::List && self.picking.is_none() && self.attaching.is_none();
+        let Some(id) = id.filter(|_| free) else { return self.clicked(n, now) };
+        self.reply = None;
+        self.last_click = None; // a click on the name after it is a first one
+        self.light(n);
+        self.files_toggle(&id);
+    }
+
+    /// The select all and deselect all keys: the list's while it holds the keys, as Space; on the actions page their
+    /// own rows.
+    pub(crate) fn files_all_key(&mut self, key: HintKey) {
+        if self.key_held() {
+            return;
+        }
+        if self.files_pane_view().is_none() {
+            return self.refuse(&Self::files_key_words(key));
+        }
+        if self.files_page_key(key) {
+            return;
+        }
+        if !self.input.is_empty() && !self.list_keys {
+            return self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
+        }
+        self.files_activate(if key == HintKey::SelectAll { Action::CheckAll } else { Action::UncheckAll });
+    }
+
+    /// Every row the list shows that takes a check is checked: the ones found, while words are typed.
+    fn files_check_shown(&mut self) {
+        let shown: Vec<String> = self
+            .picks()
+            .iter()
+            .filter_map(|it| self.row_ref(it))
+            .filter(|r| checkable(r))
+            .map(|r| r.id.clone())
+            .collect();
+        if shown.is_empty() {
+            return self.refuse(&Self::files_key_words(HintKey::SelectAll));
+        }
+        self.reply = None;
+        self.files_checks_here();
+        for id in shown {
+            if !self.files.checked(&id) {
+                self.files.checks.push(id);
+            }
+        }
+    }
+
+    /// The checks are the folder on screen's: another folder's go.
+    fn files_checks_here(&mut self) {
         let Some((_, uri)) = self.files_pane_view() else { return };
         if self.files.checks_uri != uri {
             self.files.checks.clear();
             self.files.checks_uri = uri;
         }
+    }
+
+    fn files_toggle(&mut self, id: &str) {
+        self.files_checks_here();
         match self.files.checks.iter().position(|c| c == id) {
             Some(i) => {
                 self.files.checks.remove(i);
@@ -652,7 +738,7 @@ impl App {
             return None;
         }
         let size: u64 = checked.iter().map(row_size).sum();
-        let mut s = format!("{} selected", checked.len());
+        let mut s = spark_theme::lang::trn(checked.len() as u64, "%s selected", "%s selected");
         if size > 0 {
             s.push_str(&format!("{}{}", crate::ui::SEP, size_words(size)));
         }
@@ -670,6 +756,7 @@ impl App {
     /// The checks keep to the folder they were made in: another folder opened takes them away; a preview or the
     /// conversation and back leaves them.
     pub(crate) fn files_on_view(&mut self) {
+        self.notes_leave(&self.view.clone());
         match &self.view {
             View::Folder(_, uri) if *uri == self.files.checks_uri => {}
             View::Preview | View::Conversation => {}
@@ -835,6 +922,10 @@ impl App {
             let words = self.prompts.restore(&View::Folder(p, pane.uri.clone()));
             return self.files_bar_ids(p, pane.rows.as_ref()?, &words, true).get(n).cloned();
         }
+        if let Some(b) = self.behind.as_ref().filter(|_| self.steps_beside()) {
+            let it = b.items.iter().filter(|it| self.pickable_item(it)).nth(n)?;
+            return self.row_ref(it).map(|r| r.id.clone());
+        }
         let (nav, (p, _, rows)) = (self.files.list_nav()?, self.folder.as_ref()?);
         self.files_bar_ids(*p, rows, &nav.query, self.panes_drawn()).get(n).cloned()
     }
@@ -896,6 +987,10 @@ impl App {
             }
             return;
         };
+        let mut rows = rows;
+        if let (Some(floor), true) = (self.notes_floor.as_deref(), self.files() == Some(idx)) {
+            crate::notes::floored(&mut rows, floor);
+        }
         let ids: Vec<&str> = rows.rows.iter().map(|r| r.id.as_str()).collect();
         if to_other {
             let keep: Vec<String> = ids.iter().map(|s| s.to_string()).collect();
@@ -1034,14 +1129,7 @@ impl App {
         match &self.files.page {
             // the layout in pixels: four keys, the rest on the details' rows and in help
             Page::List if self.pixels => {
-                let back = if beside && !self.files_pane_wide {
-                    "Close details"
-                } else if self.came_from.is_empty() {
-                    "Close"
-                } else {
-                    "Back"
-                };
-                let mut k = pair(back, "Esc");
+                let mut k = pair(self.esc_word(), "Esc");
                 if self.in_list {
                     add(&mut k, if self.files_lit_job() { "Stop" } else { "Open" }, "Enter");
                 }
@@ -1049,8 +1137,8 @@ impl App {
                 // on a row no check takes (#a4-space-hint)
                 add(&mut k, "Select", crate::ui::SELECT_CHIP);
                 add(&mut k, "View", "F3");
-                // beside two panes Tab is the other pane's: the details keep their own key
-                add(&mut k, "Actions", if beside && !self.panes_drawn() { "Tab" } else { "F9" });
+                // F9, as on every other page (the owner, v0.221); Tab still opens the details beside one pane
+                add(&mut k, "Actions", "F9");
                 if self.panes_drawn() {
                     add(&mut k, "Pane", "Tab");
                 }
@@ -1065,7 +1153,7 @@ impl App {
             }
             // the details beside the list: Enter does the row lit, which says what; Tab is the list's
             Page::Actions(_) if beside => {
-                let mut k = pair(&spark_theme::lang::tr("Back to list"), "Esc");
+                let mut k = pair(self.esc_word(), "Esc");
                 let lit = match self.picks().get(self.sel).filter(|_| self.in_list) {
                     Some(Item::Files(l)) if l.action.is_some() && crate::scrub::cells(&l.label) <= 12 => Some(l.label.clone()),
                     _ => None,
@@ -1078,7 +1166,7 @@ impl App {
                 add(&mut k, "List", "Tab");
                 Some(k)
             }
-            Page::Actions(_) => Some(pair("Back", "Esc")),
+            Page::Actions(_) => Some(pair(self.esc_word(), "Esc")),
             Page::Conflict(_) => Some(pair("Cancel", "Esc")),
         }
     }
@@ -1126,8 +1214,9 @@ impl App {
             HintKey::Copy | HintKey::CopyPath => spark_theme::lang::tr("nothing to copy here"),
             HintKey::Move => spark_theme::lang::tr("nothing to move here"),
             HintKey::New => spark_theme::lang::tr("no new folder here"),
-            HintKey::Trash => spark_theme::lang::tr("nothing to trash here"),
+            HintKey::Trash => spark_theme::lang::tr("nothing to remove here"),
             HintKey::Compress => spark_theme::lang::tr("nothing to compress here"),
+            HintKey::SelectAll | HintKey::DeselectAll => spark_theme::lang::tr("nothing to select here"),
             _ => spark_theme::lang::tr("no actions here"),
         }
     }
@@ -1186,6 +1275,12 @@ impl App {
             HintKey::Trash => self.files_transfer_now(Verb::Trash),
             HintKey::CopyPath => self.files_copy_path(),
             HintKey::Compress => self.files_compress_now(),
+            // on the notes page F7 is a new note, no question; a new folder is in the folder's actions (crate::notes)
+            HintKey::New if self.notes_here().is_some() && self.picking.is_none() && self.attaching.is_none() && self.mode == Mode::Normal => {
+                if let Some(here) = self.notes_here() {
+                    self.notes_new_here(here);
+                }
+            }
             HintKey::New => {
                 let rows = self.folder.as_ref().map(|(_, _, r)| folder_actions(r)).unwrap_or_default();
                 match rows.into_iter().find(|c| c.name == "files_new_folder") {
@@ -1549,9 +1644,8 @@ impl App {
         if verb != Verb::Purge {
             self.files.clear_checks();
         }
-        // the batch's undo is its own: the undo standing before it goes, so a refused step can never take it
-        self.undo = None;
-        self.files.undo_more.clear();
+        // the batch's undo is its own: the undo standing before it is put by, so a refused step can never take it
+        self.undo_put_by();
         let calls: Vec<(Call, String)> = steps.iter().map(|(s, n)| (s.call.clone(), n.clone())).collect();
         let mut batch = Batch::new(verb, dest_title, calls, skipped);
         batch.total += seeded.len();
@@ -1596,7 +1690,7 @@ impl App {
         }
         let name = (call.name == Verb::Purge.tool()).then(|| call.arguments.get("path").and_then(Value::as_str).map(name_of))??;
         Some((
-            spark_theme::lang::tr("delete %s for good?").replace("%s", &name),
+            spark_theme::lang::tr("Delete %s for good?").replace("%s", &name),
             spark_theme::lang::tr("this can't be undone").to_string(),
         ))
     }
@@ -1662,6 +1756,7 @@ impl App {
         if let Some(r) = self.reply.as_mut() {
             r.undo = self.undo.is_some();
         }
+        self.undo_next();
         if let Some(p) = self.files() {
             self.providers[p].dirty = true;
         }

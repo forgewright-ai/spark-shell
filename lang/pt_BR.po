@@ -255,8 +255,8 @@ msgstr "senhas salvas e o chaveiro"
 msgid "accounts"
 msgstr "contas"
 
-msgid "people, their roles, the AI's reach"
-msgstr "pessoas, suas funções e o alcance da IA"
+msgid "people, their roles, AI access"
+msgstr "pessoas, suas funções e o acesso da IA"
 
 msgid "language & region"
 msgstr "idioma e região"
@@ -363,9 +363,6 @@ msgstr "ainda não há notas"
 
 msgid "new note"
 msgstr "nova nota"
-
-msgid "empty note"
-msgstr "nota vazia"
 
 msgid "%s more"
 msgstr "mais %s"
@@ -655,17 +652,11 @@ msgstr "ações"
 msgid "all apps"
 msgstr "todos os aplicativos"
 
-msgid "all windows"
-msgstr "todas as janelas"
-
 msgid "apply"
 msgstr "aplicar"
 
 msgid "back"
 msgstr "voltar"
-
-msgid "back to list"
-msgstr "voltar à lista"
 
 msgid "change"
 msgstr "alterar"
@@ -675,9 +666,6 @@ msgstr "escolher"
 
 msgid "close"
 msgstr "fechar"
-
-msgid "close details"
-msgstr "fechar detalhes"
 
 msgid "copy"
 msgstr "copiar"
@@ -786,20 +774,8 @@ msgid "tomorrow"
 msgstr "amanhã"
 
 # --- page details and rows (providers)
-msgid "wi-fi is not available: no service is running"
-msgstr "wi-fi indisponível: nenhum serviço em execução"
-
-msgid "NetworkManager, iwd or wpa_supplicant"
-msgstr "NetworkManager, iwd ou wpa_supplicant"
-
 msgid "not available here"
 msgstr "indisponível aqui"
-
-msgid "VPN profiles are kept by NetworkManager"
-msgstr "o NetworkManager guarda os perfis de VPN"
-
-msgid "it does not run the network on this machine"
-msgstr "ele não gerencia a rede neste computador"
 
 msgid "not set up"
 msgstr "não configurado"
@@ -809,9 +785,6 @@ msgstr "configurar o firewall"
 
 msgid "its status needs a polkit rule here"
 msgstr "o status dele precisa de uma regra do polkit aqui"
-
-msgid "spark-shell on desktop sets it up"
-msgstr "spark-shell on desktop configura isso"
 
 msgid "bluetooth is not available: no service is running"
 msgstr "bluetooth indisponível: nenhum serviço em execução"
@@ -948,22 +921,19 @@ msgid "natural scroll"
 msgstr "rolagem natural"
 
 msgid "scroll speed"
-msgstr "velocidade de rolagem"
+msgstr "vel. de rolagem"
 
 msgid "primary button"
 msgstr "botão principal"
 
 msgid "tap to click"
-msgstr "toque para clicar"
+msgstr "toque de clique"
 
 msgid "right click"
 msgstr "clique direito"
 
 msgid "off while typing"
-msgstr "ignorar ao digitar"
-
-msgid "off with a mouse in"
-msgstr "ignorar com mouse"
+msgstr "não ao digitar"
 
 msgid "no session bus yet: notifications start at your next login"
 msgstr "ainda não há barramento de sessão: as notificações começam no próximo login"
@@ -983,11 +953,20 @@ msgstr "reiniciar e desligar: spark-shell on desktop, em um terminal, configura 
 msgid "no keyring"
 msgstr "sem chaveiro"
 
-msgid "no keyring here: spark-shell on desktop installs gnome-keyring"
-msgstr "sem chaveiro aqui: spark-shell on desktop instala o gnome-keyring"
-
 msgid "standard"
 msgstr "padrão"
+
+msgid "slowest"
+msgstr "mínima"
+
+msgid "slow"
+msgstr "baixa"
+
+msgid "fast"
+msgstr "alta"
+
+msgid "fastest"
+msgstr "máxima"
 
 msgid "admin"
 msgstr "administrador"
@@ -1704,9 +1683,6 @@ msgstr "nada para mostrar"
 msgid "nothing to sort here"
 msgstr "aqui não há nada para ordenar"
 
-msgid "nothing to trash here"
-msgstr "aqui não há nada para mover para a lixeira"
-
 msgid "nothing to view here"
 msgstr "aqui não há nada para ver"
 
@@ -2028,9 +2004,6 @@ msgstr "suas telas"
 msgid "your spark server, %s"
 msgstr "seu servidor spark, %s"
 
-msgid "Back to list"
-msgstr "Voltar à lista"
-
 msgid "sort by name, kind, date, size"
 msgstr "ordenar por nome, tipo, data, tamanho"
 
@@ -2314,12 +2287,6 @@ msgstr "o polkit não está instalado"
 msgid "its helper is missing or out of date"
 msgstr "seu programa auxiliar está ausente ou desatualizado"
 
-msgid "this account may not manage wi-fi"
-msgstr "esta conta não pode gerenciar o wi-fi"
-
-msgid "it is for root alone"
-msgstr "é somente para o root"
-
 msgid "a network manager already runs this machine; another is not installed over it"
 msgstr "um gerenciador de rede já executa nesta máquina; outro não é instalado por cima"
 
@@ -2476,14 +2443,17 @@ msgstr "seu ALPHA não está entre 0.5 e 1: um tema compartilhado mantém as jan
 msgid "its ANIMATION is own, and it has no opening and closing of its own"
 msgstr "sua ANIMATION é own, e ele não tem abertura e fechamento próprios"
 
+msgid "it holds %s, a moving picture that is not spark-shell's own: a shared theme holds still ones"
+msgstr "contém %s, uma imagem em movimento que não é do spark-shell: um tema compartilhado só leva imagens estáticas"
+
+msgid "its moving pictures stay here: a shared theme holds still ones"
+msgstr "suas imagens em movimento ficam aqui: um tema compartilhado só leva imagens estáticas"
+
 msgid "it names a PICTURE its WALLPAPER does not use"
 msgstr "nomeia uma PICTURE que seu WALLPAPER não usa"
 
-msgid "spark-shell theme install NAME puts one in place and uses it."
-msgstr "spark-shell theme install NAME coloca um no lugar e o usa."
-
-msgid "a running sway shows it now"
-msgstr "um sway em execução o mostra agora"
+msgid "spark-shell theme install NAME saves one, the look as it was."
+msgstr "spark-shell theme install NAME guarda um, sem mudar a aparência."
 
 msgid "spark is not installed, so there is no chat (github.com/forgewright-ai/spark)"
 msgstr "o spark não está instalado, então não há chat (github.com/forgewright-ai/spark)"
@@ -2665,20 +2635,11 @@ msgstr "storage: nenhuma unidade de rede %s está salva ou conectada"
 msgid "add takes the words of the note"
 msgstr "add aceita as palavras da nota"
 
-msgid "more than one note has that title; use its filename before the colon"
-msgstr "mais de uma nota tem esse título; use o nome do arquivo dela antes dos dois-pontos"
-
-msgid "that note file is no longer available"
-msgstr "esse arquivo de nota não está mais disponível"
-
 msgid "could not write the note"
 msgstr "não foi possível escrever a nota"
 
 msgid "find takes the words to look for"
 msgstr "find aceita as palavras a procurar"
-
-msgid "select an existing note by its exact filename"
-msgstr "selecione uma nota existente pelo nome de arquivo exato"
 
 msgid "the note is no longer a regular file"
 msgstr "a nota não é mais um arquivo comum"
@@ -2694,9 +2655,6 @@ msgstr "não foi possível gravar a nota"
 
 msgid "the note changed before readback; the result is unconfirmed"
 msgstr "a nota mudou antes da releitura; o resultado não foi confirmado"
-
-msgid "the note title changed since this receipt"
-msgstr "o título da nota mudou desde este recibo"
 
 msgid "do not disturb on: notifications wait out of sight"
 msgstr "não perturbe ativado: as notificações esperam fora de vista"
@@ -2967,9 +2925,6 @@ msgstr "não no macOS, que tem sua própria tela de login"
 
 msgid "expected is a file version from an undo receipt"
 msgstr "expected é uma versão de arquivo de um recibo de desfazer"
-
-msgid "item is the trash entry from an undo receipt"
-msgstr "item é a entrada da lixeira de um recibo de desfazer"
 
 msgid "spark-shell sbom: jq is not installed (spark-shell on)"
 msgstr "spark-shell sbom: jq não está instalado (spark-shell on)"
@@ -7175,9 +7130,6 @@ msgstr "%s faz parte da área de trabalho: use encerrar sessão em energia"
 msgid "%s is part of the dialog: Esc closes it"
 msgstr "%s faz parte do diálogo: Esc o fecha"
 
-msgid "%s is still running after 5 seconds"
-msgstr "%s ainda está em execução após 5 segundos"
-
 msgid "%s private, %s resident"
 msgstr "%s privada, %s residente"
 
@@ -7655,8 +7607,8 @@ msgstr "no quarto inferior direito"
 msgid "in the top right quarter"
 msgstr "no quarto superior direito"
 
-msgid "installed the wallpaper %s from the gallery's %s, signed and its sha256 checked (%s/%s)"
-msgstr "papel de parede %s instalado de %s da galeria, assinado e com o sha256 verificado (%s/%s)"
+msgid "saved the wallpaper %s from the gallery's %s, signed and its sha256 checked -- spark-shell theme wallpaper %s uses it"
+msgstr "papel de parede %s guardado de %s da galeria, assinado e com o sha256 verificado -- spark-shell theme wallpaper %s o usa"
 
 msgid "it holds a file that is none of its own: %s"
 msgstr "contém um arquivo que não é seu: %s"
@@ -8056,9 +8008,6 @@ msgstr "layout: restore recebe o nome"
 
 msgid "layout: save takes a name"
 msgstr "layout: save recebe um nome"
-
-msgid "notes: no unique note named %s; select its file in Notes"
-msgstr "notas: nenhuma nota única chamada %s; escolha o arquivo dela em notas"
 
 msgid "notifications: do-not-disturb takes on or off"
 msgstr "notifications: do-not-disturb recebe on ou off"
@@ -8480,9 +8429,6 @@ msgstr "grupo"
 msgid "groups"
 msgstr "grupos"
 
-msgid "it is for members of the group %s"
-msgstr "é para membros do grupo %s"
-
 msgid "its %s cannot be read"
 msgstr "não é possível ler seu %s"
 
@@ -8539,9 +8485,6 @@ msgstr "nenhuma paleta chamada %s (spark-shell theme list)"
 
 msgid "no player named %s is running"
 msgstr "nenhum player chamado %s está em execução"
-
-msgid "no unique note named %s; select its file in Notes"
-msgstr "nenhuma nota única chamada %s; selecione o arquivo dela em notas"
 
 msgid "not copied: %s"
 msgstr "não copiado: %s"
@@ -8883,7 +8826,7 @@ msgid "CUPS still lists that printer; the removal is not confirmed"
 msgstr "o CUPS ainda lista essa impressora; a remoção não foi confirmada"
 
 msgid "removed %s"
-msgstr "%s removida"
+msgstr "removido: %s"
 
 msgid "this CUPS has no test page to print"
 msgstr "este CUPS não tem página de teste para imprimir"
@@ -9067,6 +9010,9 @@ msgstr "trabalhos"
 
 msgid "again"
 msgstr "de novo"
+
+msgid "select all"
+msgstr "selecionar tudo"
 
 msgid "select"
 msgstr "selecionar"
@@ -10007,9 +9953,6 @@ msgstr "área de transferência"
 msgid "clipboard history"
 msgstr "histórico da área de transferência"
 
-msgid "clipboard history is off: settings > home turns it on"
-msgstr "o histórico da área de transferência está desligado: configurações > início o liga"
-
 msgid "nothing copied yet"
 msgstr "nada copiado ainda"
 
@@ -10473,14 +10416,14 @@ msgstr "não pode ser desfeito"
 msgid "and %d more"
 msgstr "e mais %d"
 
-msgid "delete %d for good?"
-msgstr "excluir definitivamente %d?"
+msgid "Delete %d for good?"
+msgstr "Excluir definitivamente %d?"
 
 msgid "nothing recent yet"
 msgstr "nada recente ainda"
 
-msgid "delete %s for good?"
-msgstr "excluir definitivamente %s?"
+msgid "Delete %s for good?"
+msgstr "Excluir definitivamente %s?"
 
 msgid "its settings"
 msgstr "suas configurações"
@@ -10673,46 +10616,133 @@ msgstr "tamanho de home %s"
 msgid "home: size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "home: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
 
+msgid "%s is not something the calendar does"
+msgstr "%s não é algo que o calendário faz"
+
+msgid "%s no bar of ours runs, so it cannot ring; the calendar shows the time left"
+msgstr "%s nenhuma barra nossa está rodando, então ele não pode tocar; o calendário mostra o tempo restante"
+
+msgid "%s s"
+msgstr "%s s"
+
+msgid "a length is like 10m, 1h30m or 90s, 24 hours at most"
+msgstr "uma duração é como 10m, 1h30m ou 90s, 24 horas no máximo"
+
+msgid "a timer file does not read, and is left alone: %s"
+msgstr "um arquivo de timer não pode ser lido e fica como está: %s"
+
+msgid "a timer of %s"
+msgstr "um timer de %s"
+
+msgid "a timer takes one minute or five more"
+msgstr "um timer aceita um ou cinco minutos a mais"
+
+msgid "again, %s"
+msgstr "de novo, %s"
+
+msgid "ended"
+msgstr "terminado"
+
+msgid "five timers run already, the most there can be"
+msgstr "já há cinco timers rodando, o máximo"
+
+msgid "going on, %s left"
+msgstr "continua, faltam %s"
+
+msgid "it ended %s ago"
+msgstr "terminou há %s"
+
+msgid "lap %s at %s"
+msgstr "volta %s em %s"
+
+msgid "new timer"
+msgstr "timer novo"
+
+msgid "no timer is called %s now"
+msgstr "nenhum timer se chama %s agora"
+
+msgid "paused, %s left"
+msgstr "pausado, faltam %s"
+
+msgid "one minute more"
+msgstr "mais um minuto"
+
+msgid "five minutes more"
+msgstr "mais cinco minutos"
+
+msgid "new lap"
+msgstr "nova volta"
+
+msgid "the clock changed"
+msgstr "o relógio mudou"
+
+msgid "the stopwatch file does not read, and is left alone: %s"
+msgstr "o arquivo do cronômetro não pode ser lido e fica como está: %s"
+
+msgid "stopwatch"
+msgstr "cronômetro"
+
+msgid "that timer cannot come back"
+msgstr "esse timer não pode voltar"
+
+msgid "that timer has ended, so it does not come back"
+msgstr "esse timer já terminou, então não volta"
+
+msgid "the stopwatch is cleared"
+msgstr "o cronômetro foi zerado"
+
+msgid "the stopwatch is not running"
+msgstr "o cronômetro não está rodando"
+
+msgid "the stopwatch keeps 99 laps at most"
+msgstr "o cronômetro guarda no máximo 99 voltas"
+
+msgid "the stopwatch runs"
+msgstr "o cronômetro está rodando"
+
+msgid "the stopwatch stopped at %s"
+msgstr "o cronômetro parou em %s"
+
+msgid "the time is up"
+msgstr "o tempo acabou"
+
+msgid "the timer could not be kept"
+msgstr "não foi possível guardar o timer"
+
+msgid "the timer could not be stopped"
+msgstr "não foi possível parar o timer"
+
+msgid "the timer has ended"
+msgstr "o timer terminou"
+
+msgid "the timer is back"
+msgstr "o timer voltou"
+
+msgid "the timer is stopped"
+msgstr "o timer está parado"
+
+msgid "the timer"
+msgstr "o timer"
+
+msgid "timer %s: %s left"
+msgstr "timer %s: faltam %s"
+
+msgid "timer"
+msgstr "timer"
+
+msgid "timer: %s left"
+msgstr "timer: faltam %s"
+
+msgid "timers"
+msgstr "timers"
 msgid "%s could not install: %s. %s brings this system up to its repository; run it now? [y/N] "
 msgstr "%s não conseguiu instalar: %s. %s atualiza este sistema com o repositório; executar agora? [s/N] "
 msgid "edit"
 msgstr "editar"
 
 
-msgid "%s holds a note of that file name already: nothing moved"
-msgstr "%s já tem uma nota com esse nome de arquivo: nada foi movido"
-
-
-msgid "%s is a link, which notes never follow"
-msgstr "%s é um link, e as notas nunca seguem links"
-
-
-msgid "%s is taken: nothing renamed"
-msgstr "%s já existe: nada foi renomeado"
-
-
-msgid "a new category"
-msgstr "uma categoria nova"
-
-
-msgid "could not make the category %s"
-msgstr "não foi possível criar a categoria %s"
-
-
-msgid "could not move %s"
-msgstr "não foi possível mover %s"
-
-
-msgid "could not rename %s"
-msgstr "não foi possível renomear %s"
-
-
 msgid "move %s to"
 msgstr "mover %s para"
-
-
-msgid "no category is called %s now"
-msgstr "nenhuma categoria se chama %s agora"
 
 
 msgid "no category"
@@ -10721,14 +10751,6 @@ msgstr "sem categoria"
 
 msgid "no color"
 msgstr "sem cor"
-
-
-msgid "no note is called %s now"
-msgstr "nenhuma nota se chama %s agora"
-
-
-msgid "the category %s in %s"
-msgstr "a categoria %s em %s"
 
 
 msgid "red"
@@ -10816,6 +10838,54 @@ msgstr "QUIET_BOOT=yes -- sem menu nem mensagens ao iniciar (sudo)"
 msgid "spark-shell off puts both back and sets them to no."
 msgstr "spark-shell off desfaz os dois e os define como no."
 
+msgid "%s is the terminal, every window of it: close the window instead"
+msgstr "%s é o terminal, todas as suas janelas: feche a janela em vez disso"
+
+msgid "%s is still running after 5 seconds, %s of %s: force ends what is left"
+msgstr "%s ainda está em execução após 5 segundos, %s de %s: forçar encerra o que resta"
+
+msgid "%s ended"
+msgstr "%s encerrado"
+
+msgid "%s could not be forced: %s still running"
+msgstr "não foi possível forçar %s: %s ainda em execução"
+
+msgid "%s forced to end"
+msgstr "%s foi forçado a encerrar"
+
+msgid "nothing of %s is left to force: end it first"
+msgstr "não resta nada de %s para forçar: encerre-o primeiro"
+
+msgid "%s runs a process of another user (%s) and cannot be ended here"
+msgstr "%s executa um processo de outro usuário (%s) e não pode ser encerrado aqui"
+
+msgid "%s runs %s, which is part of the desktop: it cannot be ended here"
+msgstr "%s executa %s, que faz parte da área de trabalho: não pode ser encerrado aqui"
+
+msgid "force"
+msgstr "forçar"
+
+msgid "%s id was another process by then and was left alone"
+msgid_plural "%s ids were other processes by then and were left alone"
+msgstr[0] "%s id já era outro processo e não foi tocado"
+msgstr[1] "%s ids já eram outros processos e não foram tocados"
+
+msgid "%s more of it is still running, started outside what was ended"
+msgid_plural "%s more of it are still running, started outside what was ended"
+msgstr[0] "mais %s continua em execução, iniciado fora do que foi encerrado"
+msgstr[1] "mais %s continuam em execução, iniciados fora do que foi encerrado"
+
+msgid "end is for a window that did not close: close it first"
+msgstr "encerrar é para uma janela que não fechou: feche-a primeiro"
+
+msgid "which program this window is cannot be told, so it is not ended here: look in System, running"
+msgstr "não é possível saber qual programa é esta janela, então ela não é encerrada aqui: veja em Sistema, em execução"
+
+msgid "end %s"
+msgstr "encerrar %s"
+
+msgid "force %s"
+msgstr "forçar %s"
 msgid "nothing holds the screen"
 msgstr "nada segura a tela"
 
@@ -11001,6 +11071,8 @@ msgstr "cerca de %s GB de memória, %s GB reservados para a GPU"
 msgid "the login screen keeps its old look: run spark-shell on login at a terminal"
 msgstr "a tela de login mantém o visual anterior: execute spark-shell on login em um terminal"
 
+msgid "%s is the system itself and is never ended here"
+msgstr "%s é o próprio sistema e nunca é encerrado aqui"
 msgid "this clone stays as it is"
 msgstr "este clone fica como está"
 
@@ -11191,3 +11263,524 @@ msgstr "suas configurações ficam: %s"
 
 msgid "%s and %s (your screens as you arranged them)"
 msgstr "%s e %s (suas telas como você as organizou)"
+
+msgid "could not make ~/notes"
+msgstr "não foi possível criar ~/notes"
+
+msgid "that is no folder in ~/notes"
+msgstr "isso não é uma pasta de ~/notes"
+
+msgid "no note is called %s in ~/notes"
+msgstr "nenhuma nota se chama %s em ~/notes"
+
+msgid "~/notes is there and is no folder: notes keeps its notes in a folder of that name"
+msgstr "~/notes existe e não é uma pasta: notas guarda as notas numa pasta com esse nome"
+
+msgid "select an existing note by its path in ~/notes"
+msgstr "escolha uma nota existente pelo caminho em ~/notes"
+
+msgid "notes is not running"
+msgstr "notas não está rodando"
+msgid "spark-shell on: %s is not known here (only desktop, login and terminal are)"
+msgstr "spark-shell on: %s não é conhecido aqui (só desktop, login e terminal)"
+
+msgid "no screen is connected here: spark-shell on desktop sets it up"
+msgstr "não há tela conectada aqui: spark-shell on desktop o instala"
+
+msgid "no screen is connected here: spark-shell on login sets it up"
+msgstr "não há tela conectada aqui: spark-shell on login o instala"
+
+msgid "no screen is connected here: spark-shell quiet boot on sets it up"
+msgstr "não há tela conectada aqui: spark-shell quiet boot on o instala"
+msgid "notifications restart when the screen is clear: %s notice is showing"
+msgid_plural "notifications restart when the screen is clear: %s notices are showing"
+msgstr[0] "as notificações reiniciam quando a tela ficar livre: %s aviso está na tela"
+msgstr[1] "as notificações reiniciam quando a tela ficar livre: %s avisos estão na tela"
+
+msgid "unsaved work is lost"
+msgstr "o que não foi salvo se perde"
+
+msgid "the connection may drop"
+msgstr "a conexão pode cair"
+
+msgid "you can add it again"
+msgstr "pode ser adicionado de novo"
+
+msgid "Shut the machine down?"
+msgstr "Desligar a máquina?"
+
+msgid "everything open closes"
+msgstr "tudo o que está aberto fecha"
+
+msgid "Restart the machine?"
+msgstr "Reiniciar a máquina?"
+
+msgid "Log out?"
+msgstr "Encerrar a sessão?"
+
+msgid "every window closes"
+msgstr "todas as janelas fecham"
+
+msgid "Empty the trash?"
+msgstr "Esvaziar a lixeira?"
+
+msgid "everything in it is deleted for good"
+msgstr "tudo o que ela contém é excluído definitivamente"
+
+msgid "Set up Wi-Fi on this machine?"
+msgstr "Configurar o Wi-Fi nesta máquina?"
+
+msgid "the network manager is installed and turned on"
+msgstr "o gerenciador de rede é instalado e ligado"
+
+msgid "Turn Bluetooth off?"
+msgstr "Desligar o Bluetooth?"
+
+msgid "Turn Bluetooth on?"
+msgstr "Ligar o Bluetooth?"
+
+msgid "Get the network address automatically?"
+msgstr "Obter o endereço de rede automaticamente?"
+
+msgid "Put the network settings back as they were?"
+msgstr "Restaurar a configuração de rede anterior?"
+
+msgid "Turn the firewall on?"
+msgstr "Ligar o firewall?"
+
+msgid "you keep it or it goes back by itself"
+msgstr "se não confirmar, volta sozinho a como estava"
+
+msgid "Turn the firewall off?"
+msgstr "Desligar o firewall?"
+
+msgid "Take the firewall as it is now?"
+msgstr "Aceitar o firewall como está agora?"
+
+msgid "take it"
+msgstr "aceitar"
+
+msgid "the change that was cut short can't be undone"
+msgstr "a mudança interrompida não pode ser desfeita"
+
+msgid "Keep the firewall as it is now?"
+msgstr "Manter o firewall como está agora?"
+
+msgid "keep it"
+msgstr "manter"
+
+msgid "Put the firewall back as it was?"
+msgstr "Restaurar o firewall anterior?"
+
+msgid "Put the VPN back as it was?"
+msgstr "Restaurar a VPN anterior?"
+
+msgid "Throw the scanned pages away?"
+msgstr "Descartar as páginas digitalizadas?"
+
+msgid "throw away"
+msgstr "descartar"
+
+msgid "Change what the firewall lets through?"
+msgstr "Mudar o que o firewall deixa passar?"
+
+msgid "inbound %s"
+msgstr "entrada: %s"
+
+msgid "outbound %s"
+msgstr "saída: %s"
+
+msgid "inbound"
+msgstr "entrada"
+
+msgid "outbound"
+msgstr "saída"
+
+msgid "all ports"
+msgstr "todas as portas"
+
+msgid "port %s"
+msgstr "porta %s"
+
+msgid "all interfaces"
+msgstr "todas as interfaces"
+
+msgid "Use the network's own DNS servers?"
+msgstr "Usar os servidores DNS da rede?"
+
+msgid "Use the DNS servers %s?"
+msgstr "Usar os servidores DNS %s?"
+
+msgid "Set the network address to %s?"
+msgstr "Mudar o endereço de rede para %s?"
+
+msgid "Close %s?"
+msgstr "Fechar %s?"
+
+msgid "End %s?"
+msgstr "Encerrar %s?"
+
+msgid "Force %s to end?"
+msgstr "Forçar o encerramento de %s?"
+
+msgid "Remove the %s keyboard layout?"
+msgstr "Remover o layout de teclado %s?"
+
+msgid "Connect to the network %s?"
+msgstr "Conectar à rede %s?"
+
+msgid "Connect to the hidden network %s?"
+msgstr "Conectar à rede oculta %s?"
+
+msgid "Disconnect from the network %s?"
+msgstr "Desconectar da rede %s?"
+
+msgid "Forget the network %s?"
+msgstr "Esquecer a rede %s?"
+
+msgid "joining it again takes its password"
+msgstr "para conectar de novo será preciso a senha"
+
+msgid "Pair with %s?"
+msgstr "Emparelhar com %s?"
+
+msgid "pair"
+msgstr "emparelhar"
+
+msgid "Connect to %s?"
+msgstr "Conectar a %s?"
+
+msgid "Disconnect from %s?"
+msgstr "Desconectar de %s?"
+
+msgid "Remove the device %s?"
+msgstr "Remover o dispositivo %s?"
+
+msgid "pair it again to connect"
+msgstr "para conectar, emparelhe de novo"
+
+msgid "Add the printer %s?"
+msgstr "Adicionar a impressora %s?"
+
+msgid "Remove the printer %s?"
+msgstr "Remover a impressora %s?"
+
+msgid "its settings are lost"
+msgstr "as configurações dela se perdem"
+
+msgid "Print a test page on %s?"
+msgstr "Imprimir uma página de teste em %s?"
+
+msgid "print"
+msgstr "imprimir"
+
+msgid "Cancel printing %s?"
+msgstr "Cancelar a impressão de %s?"
+
+msgid "cancel printing"
+msgstr "cancelar a impressão"
+
+msgid "Scan a document with %s?"
+msgstr "Digitalizar um documento com %s?"
+
+msgid "scan"
+msgstr "digitalizar"
+
+msgid "Scan one more page with %s?"
+msgstr "Digitalizar mais uma página com %s?"
+
+msgid "Scan a photo with %s?"
+msgstr "Digitalizar uma foto com %s?"
+
+msgid "Open the drive %s?"
+msgstr "Abrir a unidade %s?"
+
+msgid "Close the drive %s?"
+msgstr "Fechar a unidade %s?"
+
+msgid "Eject %s?"
+msgstr "Ejetar %s?"
+
+msgid "Lock the drive %s?"
+msgstr "Bloquear a unidade %s?"
+
+msgid "Stop connecting %s at login?"
+msgstr "Parar de conectar %s ao entrar?"
+
+msgid "Connect %s at every login?"
+msgstr "Conectar %s sempre ao entrar?"
+
+msgid "Forget the network drive %s?"
+msgstr "Esquecer a unidade de rede %s?"
+
+msgid "its password stays in the keyring"
+msgstr "a senha dela fica no chaveiro"
+
+msgid "Put the network drive %s back as it was?"
+msgstr "Restaurar a unidade de rede %s como estava?"
+
+msgid "Set the time zone to %s?"
+msgstr "Mudar o fuso horário para %s?"
+
+msgid "Delete the theme %s?"
+msgstr "Excluir o tema %s?"
+
+msgid "Remove the password %s?"
+msgstr "Remover a senha %s?"
+
+msgid "Stop %s from signing in?"
+msgstr "Impedir que %s entre?"
+
+msgid "disable"
+msgstr "desativar"
+
+msgid "the account's files stay"
+msgstr "os arquivos da conta ficam"
+
+msgid "Remove the account %s and its home folder?"
+msgstr "Remover a conta %s e a pasta pessoal dela?"
+
+msgid "its files are deleted for good"
+msgstr "os arquivos dela são excluídos definitivamente"
+
+msgid "Remove the account %s?"
+msgstr "Remover a conta %s?"
+
+msgid "its home folder stays"
+msgstr "a pasta pessoal dela fica"
+
+msgid "Remove the group %s?"
+msgstr "Remover o grupo %s?"
+
+msgid "its members stay"
+msgstr "os membros dele ficam"
+
+msgid "Take %s out of the group %s?"
+msgstr "Tirar %s do grupo %s?"
+
+msgid "take out"
+msgstr "tirar"
+
+msgid "Remove the firewall rule %s?"
+msgstr "Remover a regra do firewall %s?"
+
+msgid "Remove the VPN %s?"
+msgstr "Remover a VPN %s?"
+
+msgid "Change the server of the VPN %s?"
+msgstr "Mudar o servidor da VPN %s?"
+
+msgid "Change the address of the VPN %s?"
+msgstr "Mudar o endereço da VPN %s?"
+
+msgid "Change the DNS servers of the VPN %s?"
+msgstr "Mudar os servidores DNS da VPN %s?"
+
+msgid "Change the routes of the VPN %s?"
+msgstr "Mudar as rotas da VPN %s?"
+
+msgid "Save the VPN %s?"
+msgstr "Salvar a VPN %s?"
+
+msgid "%s selected"
+msgid_plural "%s selected"
+msgstr[0] "%s selecionado"
+msgstr[1] "%s selecionados"
+
+msgid "mouse speed"
+msgstr "velocidade do mouse:"
+
+msgid "mouse acceleration"
+msgstr "aceleração do mouse:"
+
+msgid "mouse scroll"
+msgstr "rolagem natural do mouse:"
+
+msgid "mouse scroll-speed"
+msgstr "velocidade de rolagem do mouse:"
+
+msgid "mouse primary"
+msgstr "botão principal do mouse:"
+
+msgid "touchpad speed"
+msgstr "velocidade do touchpad:"
+
+msgid "touchpad tap"
+msgstr "tocar para clicar:"
+
+msgid "touchpad scroll"
+msgstr "rolagem natural do touchpad:"
+
+msgid "touchpad scroll-speed"
+msgstr "velocidade de rolagem do touchpad:"
+
+msgid "touchpad click"
+msgstr "clique direito do touchpad:"
+
+msgid "touchpad typing-off"
+msgstr "touchpad desligado ao digitar:"
+
+msgid "keyboard repeat-delay"
+msgstr "espera de repetição do teclado:"
+
+msgid "keyboard repeat-rate"
+msgstr "velocidade de repetição do teclado:"
+
+msgid "keyboard caps"
+msgstr "tecla Caps Lock:"
+
+msgid "keyboard compose"
+msgstr "tecla de composição:"
+msgid "entry removed"
+msgstr "entrada removida"
+
+msgid "nothing to remove here"
+msgstr "nada para remover aqui"
+
+msgid "could not forget %s"
+msgstr "não foi possível esquecer %s"
+
+msgid "forgot %s"
+msgstr "%s esquecido"
+
+msgid "not removed: its undo could not be kept"
+msgstr "não removido: não foi possível guardar como desfazer"
+
+msgid "remove the selected row"
+msgstr "remover a linha selecionada"
+
+msgid "it is not installed"
+msgstr "não está instalado"
+
+msgid "it has a profile of yours"
+msgstr "tem um perfil seu"
+
+msgid "it has no profile yet: open it once first"
+msgstr "ainda não tem perfil: abra uma vez primeiro"
+
+msgid "its profile is gone"
+msgstr "o perfil não existe mais"
+
+msgid "it is open: close it first"
+msgstr "está aberto: feche primeiro"
+
+msgid "its profile has a stylesheet of your own"
+msgstr "o perfil tem uma folha de estilo sua"
+
+msgid "it has more than one profile, or no default one"
+msgstr "tem mais de um perfil, ou nenhum padrão"
+
+msgid "its list of profiles cannot be read"
+msgstr "não é possível ler a lista de perfis"
+
+msgid "its profile is not a plain folder in its own place"
+msgstr "o perfil não é uma pasta normal no lugar próprio"
+
+msgid "the theme has a color that is not #rrggbb"
+msgstr "o tema tem uma cor que não é #rrggbb"
+
+msgid "%s: no package for it is known here"
+msgstr "%s: nenhum pacote conhecido aqui"
+
+msgid "%s is still to install: spark-shell on at a terminal"
+msgstr "falta instalar %s: spark-shell on em um terminal"
+
+msgid "%s could not be installed, the rest goes on: %s"
+msgstr "não foi possível instalar %s, o resto continua: %s"
+
+msgid "%s in the colors of your theme, where it has no profile yet"
+msgstr "%s nas cores do seu tema, se ainda não tem perfil"
+
+msgid "%s opens in the colors of your theme"
+msgstr "%s abre nas cores do seu tema"
+
+msgid "%s has a profile of yours: left as it is (spark-shell theme %s on)"
+msgstr "%s tem um perfil seu: fica como está (spark-shell theme %s on)"
+
+msgid "%s in its own colors again; your profile stays"
+msgstr "%s nas próprias cores de novo; seu perfil fica"
+
+msgid "it follows the theme on the desktop: spark-shell on desktop"
+msgstr "segue o tema na área de trabalho: spark-shell on desktop"
+
+msgid "%s follows the theme from the next time it opens"
+msgstr "%s segue o tema a partir da próxima vez que abrir"
+
+msgid "%s has its own colors from the next time it opens"
+msgstr "%s fica com as próprias cores a partir da próxima vez que abrir"
+
+msgid "only a web or a mail address opens from here"
+msgstr "daqui só abre um endereço da web ou de e-mail"
+
+msgid "a link cannot attach a file to a mail"
+msgstr "um link não pode anexar um arquivo a um e-mail"
+
+msgid "Firefox in the colors of your theme, its telemetry off"
+msgstr "Firefox nas cores do seu tema, sem telemetria"
+
+msgid "Thunderbird in the colors of your theme, its telemetry off"
+msgstr "Thunderbird nas cores do seu tema, sem telemetria"
+
+msgid "%s: the new colors from the next time it opens"
+msgstr "%s: as novas cores a partir da próxima vez que abrir"
+msgid "needs spark"
+msgstr "precisa do spark"
+
+msgid "Add the firewall rule %s?"
+msgstr "Adicionar a regra do firewall %s?"
+
+msgid "Change the firewall rule %s?"
+msgstr "Mudar a regra do firewall %s?"
+
+msgid "it becomes %s"
+msgstr "passa a ser %s"
+
+msgid "off with a mouse"
+msgstr "não com mouse"
+
+msgid "AI access"
+msgstr "acesso da IA"
+
+msgid "home window"
+msgstr "janela do início"
+
+msgid "a VPN needs NetworkManager, which does not run the network here"
+msgstr "uma VPN precisa do NetworkManager, que não gerencia a rede aqui"
+
+msgid "%s: spark-shell on desktop sets it up"
+msgstr "%s: spark-shell on desktop configura"
+
+msgid "clipboard history is off: settings > home window turns it on"
+msgstr "o histórico da área de transferência está desligado: configurações > janela do início o liga"
+
+msgctxt "hint"
+msgid "put back"
+msgstr "repor"
+
+msgctxt "list"
+msgid "empty"
+msgstr "vazio"
+
+msgid "wi-fi is not available: no service is running"
+msgstr "wi-fi indisponível: nenhum serviço em execução"
+
+msgid "NetworkManager, iwd or wpa_supplicant"
+msgstr "NetworkManager, iwd ou wpa_supplicant"
+
+msgid "this account may not manage wi-fi"
+msgstr "esta conta não pode gerenciar o wi-fi"
+
+msgid "it is for root alone"
+msgstr "é somente para o root"
+
+msgid "it is for members of the group %s"
+msgstr "é para membros do grupo %s"
+
+msgid "no keyring here"
+msgstr "sem chaveiro aqui"
+
+msgid "spark-shell on desktop installs gnome-keyring"
+msgstr "spark-shell on desktop instala o gnome-keyring"
+
+msgid "spark-shell on desktop installs PipeWire"
+msgstr "spark-shell on desktop instala o PipeWire"

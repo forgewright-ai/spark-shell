@@ -549,11 +549,11 @@ fn files_app() -> App {
         if let Some(fo) = folder {
             columns.push(fo.to_string());
         }
-        json!({"id": format!("files:file:{}:{}", group, name), "sign": "blank", "text": name, "tool": {"name": "files_open", "arguments": {"path": p}, "said": "open"}, "more": more, "columns": columns, "children": null, "group": group})
+        json!({"id": format!("files:file:{}:{}", group, name), "object": true, "sign": "blank", "text": name, "tool": {"name": "files_open", "arguments": {"path": p}, "said": "open"}, "more": more, "columns": columns, "children": null, "group": group})
     };
     let dir = |name: &str, items: &str| {
         let p = format!("/data/me/{}", name);
-        json!({"id": format!("files:dir:{}", name), "sign": "opens", "text": name, "tool": {"name": "files_browse", "arguments": {"path": p}, "said": "open in the system file manager"}, "more": steps(&p), "columns": [items], "children": format!("spark-shell://files/rows/{}", name), "group": "home"})
+        json!({"id": format!("files:dir:{}", name), "object": true, "sign": "opens", "text": name, "tool": {"name": "files_browse", "arguments": {"path": p}, "said": "open in the system file manager"}, "more": steps(&p), "columns": [items], "children": format!("spark-shell://files/rows/{}", name), "group": "home"})
     };
     let rows = model::rows(&json!({"title": "~", "here": "/data/me", "rows": [
         file("invoice-0412.pdf", "120 KB", "today", "recent", Some("downloads")),
@@ -732,7 +732,7 @@ fn data_png(path: &str) -> String {
 /// The dialog at a preview (#120): `name` lit in a folder of three files, its page as its provider answers it.
 fn preview_app(name: &str, place: &str, page: serde_json::Value) -> App {
     let mut a = files_app();
-    let file = |n: &str| json!({"id": format!("files:file:{}", n), "sign": "blank", "text": n, "tool": {"name": "files_open", "arguments": {"path": format!("/data/me/{}", n)}, "said": "open"}, "more": [], "columns": [], "children": null, "group": "home", "page": format!("spark-shell://files/preview/{}", n)});
+    let file = |n: &str| json!({"id": format!("files:file:{}", n), "object": true, "sign": "blank", "text": n, "tool": {"name": "files_open", "arguments": {"path": format!("/data/me/{}", n)}, "said": "open"}, "more": [], "columns": [], "children": null, "group": "home", "page": format!("spark-shell://files/preview/{}", n)});
     let rows = model::rows(&json!({"title": place, "rows": [file("before.txt"), file(name), file("after.txt")]}).to_string()).unwrap();
     let mut pv = spark_dialog::preview::Preview::new(0, place, &rows.rows, &format!("files:file:{}", name)).unwrap();
     pv.shown = spark_dialog::preview::page(&pv.uri(), &page.to_string());

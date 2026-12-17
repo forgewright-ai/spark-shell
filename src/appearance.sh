@@ -257,7 +257,7 @@ appearance_yours() {   # the look in use where it is not saved (save it, or put 
                   + [$mine[] | del(._kind, ._room, ._label) | .group = "yours"
                      | .more = [{name: "theme_rename", arguments: {name: .text}, ask: ["to"], said: "rename"},
                                 {name: "theme_duplicate", arguments: {name: .text}, ask: ["to"], said: "duplicate"},
-                                {name: "theme_delete", arguments: {name: .text}, said: "delete"}]])}'
+                                {name: "theme_delete", arguments: {name: .text}, said: "remove"}]])}'
 }
 # A theme's page says what is shown and nothing else: the dialog draws every row it is given. Apply, its terminal
 # palette, its wallpaper per screen and its other variant; what it includes, one line each and only where the theme sets it (a
@@ -290,7 +290,7 @@ appearance_detail() {
     jq -cn --arg name "$1" --arg title "$(theme_title "$1")" --arg ref "$(palette_reference "$1")" --arg current "${THEME:-none}" --arg chip "$_ad_chip" \
         --arg wall "$_ad_wall" --arg anim "$_ad_anim" --arg face "$_ad_face" --arg family "$_ad_family" --arg alpha "$_ad_alpha" --arg size "$_ad_size" \
         --arg sep "$PANEL_SEP" --rawfile t "$TMP/theme.titles" --argjson art "$(art_of "$1")" \
---arg source "$(theme_source "$1")" \
+        --arg source "$(theme_source "$1")" \
         --argjson mine "$([ "$_ad_kind" = saved ] && echo true || echo false)" --argjson folder "$([ -n "$_ad_dir" ] && echo true || echo false)" \
         --argjson desktop "$([ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] && echo true || echo false)" '
         ($t | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $titles
@@ -317,7 +317,7 @@ appearance_detail() {
             + (if $mine then
                  [{id: "theme:manage:rename", group: "manage", text: "rename", tool: {name: "theme_rename", arguments: {name: $name}, ask: ["to"]}},
                   {id: "theme:manage:duplicate", group: "manage", text: "duplicate", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}},
-                  {id: "theme:manage:delete", group: "manage", text: "delete", tool: {name: "theme_delete", arguments: {name: $name}}}]
+                  {id: "theme:manage:delete", group: "manage", text: "remove", tool: {name: "theme_delete", arguments: {name: $name}}}]
                else [{id: "theme:manage:duplicate", group: "manage", text: "duplicate as yours", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}}] end)
             + (if $folder then [{id: "theme:manage:export", group: "manage", text: "export", columns: ["a theme file in Downloads"], tool: {name: "theme_export", arguments: {name: $name}}}] else [] end)
             + (if $source == "yours" and $folder then [{id: "theme:manage:publish", group: "manage", text: "publish to the Gallery", sign: "opens", columns: ["public, under your GitHub name"],
@@ -427,7 +427,8 @@ appearance_preview() (
            else return 1; fi ;;
     esac
     _cache=$THUMB_DIR/themes
-    _stamp=$({ printf '%s\n' "$_wall" "$_source"; cat "$_pal"; } | cksum | cut -d' ' -f1)
+    # "shape": a picture's preview keeps its own shape (2026-12-15); the square ones made before are made again
+    _stamp=$({ printf '%s\n' shape "$_wall" "$_source"; cat "$_pal"; } | cksum | cut -d' ' -f1)
     _out=$_cache/$_key-$_stamp-$_width.png
     if [ -s "$_out" ] && { [ -z "$_source" ] || { [ -f "$_source" ] && [ -z "$(find "$_source" -newer "$_out" 2>/dev/null)" ]; }; }; then _picture=$_out
     else
@@ -448,6 +449,11 @@ appearance_preview() (
         if [ -s "$_made" ]; then
             mkdir_state "$_cache"
             _tmp=$(mktemp "$_cache/.preview.XXXXXX") && cp "$_made" "$_tmp" && mv -f "$_tmp" "$_out" && _picture=$_out
+            # this theme's previews of older stamps go: only this key's, a stamp all digits, at this width (red on #299)
+            for _old in "$_cache/$_key"-*-"$_width.png"; do
+                _ost=${_old#"$_cache/$_key"-}; _ost=${_ost%-"$_width.png"}
+                case $_ost in ''|*[!0-9]*) ;; *) [ "$_old" = "$_out" ] || rm -f "$_old" ;; esac
+            done
             [ -z "${_tmp:-}" ] || rm -f "$_tmp"
         fi
     fi
@@ -533,6 +539,7 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
                      | .columns = [$rows[] | select(.group == "screensaver" and .sign == "check") | .text][0:1]),   # the one in use
                     section("type";"fonts and icons";["theme:row:font","theme:row:text-size","theme:row:icon-set"]),
                     section("interface";"interface";["theme:row:transparency","theme:row:pointer","theme:row:dialog-motion"]),
+                    section("apps";"apps";["theme:row:app-firefox","theme:row:app-thunderbird"]),   # the two that can follow the theme
                     {id:"theme:settings:colors", text:"colors", sign:"opens", choice:true, columns:[], children:"spark-shell://theme/rows/colors"},
                     {id:"theme:settings:yours", text:"your themes", sign:"opens", choice:true, columns:[$yours],
                      children:"spark-shell://theme/rows/yours"}]'

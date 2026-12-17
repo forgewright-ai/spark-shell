@@ -298,7 +298,7 @@ fn a_printers_long_names_keep_their_row_and_open_as_a_list() {
     (a.in_list, a.sel, a.list_keys) = (true, 0, true);
     let s = frame(&mut a, 600.0, 800.0);
     let column = word(&s, "draft").0;
-    for now in ["letter", "plain", "grayscale, 16 b\u{2026}"] {
+    for now in ["letter", "plain", "grayscale, 16 bit"] {
         assert_eq!(word(&s, now).0, column, "{now}: the one in use stands where the options do");
     }
     a.sel = a

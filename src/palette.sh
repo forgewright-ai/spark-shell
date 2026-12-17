@@ -256,6 +256,10 @@ kept_gone() {   # kept_gone KIND NAME -- the unsaved one by that name removed; t
     ! dir_there "$_kgf" || dir_drop "$_kgf" || :
 }
 kept_drop() { [ ! -f "$(kept_hist "$1")" ] || write_whole "$(kept_hist "$1")" awk -F '\t' -v n="$2" '{ sub(/\r$/, "") } $2 != n' "$(kept_hist "$1")"; }   # kept_drop KIND NAME -- out of the history
+kept_put() {   # kept_put KIND NAME EPOCH -- NAME in the history again, at its time
+    mkdir_private "$STATE_DIR"
+    { kept_history "$1"; printf '%s\t%s\n' "${3:-0}" "$2"; } | sort -t "$TAB" -k1,1nr > "$TMP/kept.put" && write_whole "$(kept_hist "$1")" cat "$TMP/kept.put"
+}
 kept_rename() { [ ! -f "$(kept_hist "$1")" ] || write_whole "$(kept_hist "$1")" awk -F '\t' -v OFS='\t' -v o="$2" -v n="$3" '{ sub(/\r$/, "") } $2 == o { $2 = n } 1' "$(kept_hist "$1")"; }   # kept_rename KIND OLD NEW -- in the history
 kept_back() {   # kept_back KIND [NAME] -> the one before NAME in the history (the newest where it is not there); with no NAME, before the last one gone back to
     _kbf=$(kept_hist "$1").back; _kbn=${2-$(sed -n 1p "$_kbf" 2>/dev/null || :)}

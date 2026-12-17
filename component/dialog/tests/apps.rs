@@ -50,6 +50,11 @@ fn pick(a: &mut App, action: Action) {
         .unwrap_or_else(|| panic!("no row for {:?}", action));
     a.light(n);
 }
+/// Whether the line ends in the chevron: its action goes to a page.
+fn opens(l: &Line) -> bool {
+    l.action.as_ref().is_some_and(Action::opens_page)
+}
+
 fn lines(a: &App) -> Vec<Line> {
     a.apps.lines(60, &a.input, None)
 }
@@ -108,14 +113,14 @@ fn the_list_is_the_apps_under_their_categories_then_the_managing_rows() {
         !ls.iter().any(|l| l.label.contains("hidden apps:") || l.label == "all categories"),
         "no toolbar above the list"
     );
-    let tail: Vec<(&str, &str, &str)> = ls
+    let tail: Vec<(&str, &str, bool)> = ls
         .iter()
         .skip_while(|l| l.label != "hidden apps")
-        .map(|l| (l.label.as_str(), l.value.as_str(), l.tail.as_str()))
+        .map(|l| (l.label.as_str(), l.value.as_str(), opens(l)))
         .collect();
     assert_eq!(
         tail,
-        [("hidden apps", "none", ""), ("edit categories", "", "\u{203a}"), ("refresh apps", "", "")],
+        [("hidden apps", "none", false), ("edit categories", "", true), ("refresh apps", "", false)],
         "the managing rows at the end, a menu's rows: no filter row, the headings are the filter; nothing hidden, nothing to open (v0.124.4)"
     );
     let at = ls.iter().position(|l| l.label == "hidden apps").unwrap();
@@ -302,14 +307,11 @@ fn category_and_launch_are_choice_rows_that_open_a_checked_list() {
     act(&mut a, Action::Details(ID.into()));
     let ls = lines(&a);
     let cat = line(&ls, &Action::ChooseCategory(ID.into()));
-    assert_eq!(
-        (cat.label.as_str(), cat.value.as_str(), cat.tail.as_str()),
-        ("category", "development", "\u{203a}")
-    );
+    assert_eq!((cat.label.as_str(), cat.value.as_str(), opens(cat)), ("category", "development", true));
     let launch = line(&ls, &Action::ChooseLaunch(ID.into()));
     assert_eq!(
-        (launch.label.as_str(), launch.value.as_str(), launch.tail.as_str()),
-        ("launch", "application default", "\u{203a}")
+        (launch.label.as_str(), launch.value.as_str(), opens(launch)),
+        ("launch", "application default", true)
     );
     assert!(
         !ls.iter().any(|l| l.label == "save" || l.label == "cancel" || l.label.contains("unsaved")),
@@ -436,7 +438,7 @@ fn hidden_apps_are_a_list_of_their_own_and_never_leak_into_the_homes_search() {
         .map(|l| l.label.as_str())
         .collect();
     assert_eq!(hidden, ["foot client", "foot server"], "each a row that opens, as in the list");
-    assert_eq!(words(&a), "All apps Esc   Actions F9", "the list's keys, Esc showing all apps again (v0.124.4)");
+    assert_eq!(words(&a), "Back Esc   Actions F9", "the list's keys, Esc back to all apps");
     pick(&mut a, Action::Launch("footclient.desktop".into()));
     assert!(a.apps_details(), "Right opens its details, where the switch is");
     act(&mut a, Action::Visibility("footclient.desktop".into()));
@@ -459,9 +461,9 @@ fn the_details_are_the_facts_then_the_steps_then_the_preferences() {
     );
     act(&mut a, Action::Details(ID.into()));
     let ls = lines(&a);
-    let texts: Vec<String> = ls.iter().map(|l| format!("{}|{}|{}", l.label, l.value, l.tail)).collect();
+    let texts: Vec<String> = ls.iter().map(|l| format!("{}|{}", l.label, l.value)).collect();
     assert_eq!(
-        texts[0], "editor||",
+        texts[0], "editor|",
         "the name first, lowercase as a label; the entry's text is in the technical details"
     );
     assert!(ls[0].title && !ls[0].heading, "the subject of the page, in the text color");
@@ -476,8 +478,8 @@ fn the_details_are_the_facts_then_the_steps_then_the_preferences() {
     assert_eq!((open.sign, open.label.as_str()), ("", "open"), "an action row, no sign before it");
     let tech = line(&ls, &Action::Technical(ID.into()));
     assert_eq!(
-        (tech.label.as_str(), tech.tail.as_str()),
-        ("technical details", "\u{203a}"),
+        (tech.label.as_str(), opens(tech)),
+        ("technical details", true),
         "a list behind its arrow, nothing unfolds in place"
     );
     let prefs = ls.iter().position(|l| l.heading && l.label == "preferences").unwrap();
@@ -601,15 +603,13 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
     let mut a = app();
     act(&mut a, Action::Categories);
     let ls = lines(&a);
-    assert_eq!(line(&ls, &Action::Category("Development".into())).tail, "\u{203a}");
+    assert!(opens(line(&ls, &Action::Category("Development".into()))));
     assert_eq!(line(&ls, &Action::Category("Development".into())).label, "development");
     // an action row stands at the row column like every row: no sign cell before its words (v0.124.3)
     assert!(ls
         .iter()
         .any(|l| l.action == Some(Action::AddCategory) && l.label == "new category" && l.sign.is_empty()));
-    assert!(ls
-        .iter()
-        .any(|l| l.action == Some(Action::Mappings) && l.label == "mappings" && l.tail == "\u{203a}"));
+    assert!(ls.iter().any(|l| l.action == Some(Action::Mappings) && l.label == "mappings" && opens(l)));
 
     // rename: a form, typed in the prompt, Enter saves it at once
     act(&mut a, Action::Category("Development".into()));
@@ -626,7 +626,7 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
     act(&mut a, Action::Delete("Work".into()));
     assert!(!a.apps.prefs.categories.contains(&"Work".into()));
     assert_eq!(a.apps.page, Page::Categories);
-    assert_eq!(a.reply.as_ref().map(|r| (r.text.as_str(), r.undo)), Some(("work deleted", true)));
+    assert_eq!(a.reply.as_ref().map(|r| (r.text.as_str(), r.undo)), Some(("removed work", true)));
     let system = a.apps.entry(ID).unwrap().categories.clone();
     assert_eq!(a.apps.prefs.category(ID, &system), "Utilities");
     a.undo_now();
@@ -645,8 +645,8 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
     let ls = lines(&a);
     let dev = line(&ls, &Action::Mapping("Development".into()));
     assert_eq!(
-        (dev.label.as_str(), dev.value.as_str(), dev.tail.as_str()),
-        ("Development", "work", "\u{203a}"),
+        (dev.label.as_str(), dev.value.as_str(), opens(dev)),
+        ("Development", "work", true),
         "the desktop's word, then ours"
     );
     act(&mut a, Action::Mapping("Development".into()));
@@ -953,6 +953,31 @@ fn confirmed_launch_gives_the_app_the_screen_but_never_hides_a_newly_refocused_h
     cleanup(&a);
 }
 
+/// The owner (v0.221): Enter opened an app and home stayed on screen. The helper confirms once the app's window is
+/// focused, and sway's focus loss can reach home after that answer or before it: either way home steps aside.
+#[test]
+fn a_confirmed_launch_moves_home_aside_whether_the_focus_loss_comes_before_or_after_its_answer() {
+    // the focus loss first, then the answer
+    let mut a = app();
+    a.window_focused = true;
+    a.apps.pending = Some((4, "launch".into()));
+    a.focus_lost();
+    a.window_focused = false;
+    a.helper(Helper::Apps(4), Ok(json!({"message":"Opened editor","confirmed":true}).to_string()));
+    assert!(a.stow, "focus gone before the answer: home steps aside at once");
+    cleanup(&a);
+    // the answer first, then the focus loss
+    let mut b = app();
+    b.window_focused = true;
+    b.apps.pending = Some((5, "launch".into()));
+    b.helper(Helper::Apps(5), Ok(json!({"message":"Opened editor","confirmed":true}).to_string()));
+    assert!(!b.stow, "home still has the focus when the answer comes");
+    b.window_focused = false;
+    b.focus_lost();
+    assert!(b.stow, "the app's window took the focus after the answer: home steps aside");
+    cleanup(&b);
+}
+
 #[test]
 fn a_slow_app_moves_home_aside_when_its_window_takes_the_focus() {
     let mut a = app();
@@ -1084,7 +1109,7 @@ fn a_categorys_heading_is_the_filter_and_the_managing_rows_act_on_one_click() {
     assert_eq!(a.subtitle(), c.to_lowercase(), "the header says which");
     assert_eq!(lines(&a).iter().filter(|l| l.heading).count(), 1);
     let hint: String = a.hint().iter().map(|(t, _)| t.as_str()).collect();
-    assert!(hint.contains("All apps"), "Esc shows all, and its chip says so: {:?}", hint);
+    assert!(hint.starts_with("Back Esc"), "Esc goes back to all: {:?}", hint);
     a.apps_heading(&c.to_lowercase());
     assert!(a.apps.filter.is_none(), "the same heading again widens to all");
     a.apps_heading(&c.to_lowercase());
@@ -1131,7 +1156,7 @@ fn the_hidden_apps_are_the_lists_own_shape_under_their_categories_and_searched_b
     );
     assert!(ls.iter().any(|l| l.label == "editor"));
     let hint: String = a.hint().iter().map(|(t, _)| t.as_str()).collect();
-    assert!(hint.contains("All apps"), "{:?}", hint);
+    assert!(hint.starts_with("Back Esc"), "{:?}", hint);
     a.set_draft("zzz");
     assert!(
         lines(&a).iter().any(|l| l.label.contains("no hidden app matches")),
@@ -1186,6 +1211,29 @@ fn f9_on_an_app_found_from_home_opens_its_details_and_esc_brings_the_words_back(
     a.escape();
     a.escape();
     assert_eq!(a.view, found);
+    cleanup(&a);
+}
+
+#[test]
+fn an_app_found_from_home_lights_first_whatever_page_apps_was_left_on() {
+    // the click rule (#a5-home-consistency): left on an app's details, Apps once made a found app open on one click
+    let mut a = app();
+    a.apps.page = Page::Details(ID.into());
+    a.view = View::Home;
+    a.came_from.clear();
+    for c in "editor".chars() {
+        a.typed(c);
+    }
+    let n = a
+        .picks()
+        .iter()
+        .position(|x| matches!(x, Item::Apps(l) if l.action == Some(Action::Launch(ID.into()))))
+        .expect("the editor, found");
+    let t0 = std::time::Instant::now();
+    a.clicked(n, t0);
+    assert!(a.apps.pending.is_none() && a.sel == n, "lit, not opened");
+    a.clicked(n, t0 + std::time::Duration::from_millis(200));
+    assert!(a.apps.pending.as_ref().is_some_and(|(_, op)| op == "launch"), "the second click opens it");
     cleanup(&a);
 }
 

@@ -35,6 +35,8 @@ permissions:
 concurrency:
   group: ci-${{ github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+# Docker Hub's images through mirror.gcr.io, its pull-through copy: a digest names the same bytes there, and
+# Docker Hub refused GitHub's anonymous pulls with 429 on 2026-12-16, every container job red for hours
 jobs:
   plan:
     # the lane this change takes, by what it touches (test/lane.sh, the one
@@ -85,7 +87,9 @@ jobs:
           case $EVENT in
               pull_request) base=$PR_BASE ;;
               workflow_dispatch) base=$BASE_ASKED ;;
-              *) [ "$REF" = refs/heads/main ] || base=$(git merge-base origin/main HEAD 2>/dev/null || :) ;;
+              # main and a release branch take every job: a release is the last check before people get the code, and
+              # its small lane once left twenty rows unrun on a shutdown fix (v0.223.1, 2026-12-17)
+              *) case $REF in refs/heads/main|refs/heads/release-v*) ;; *) base=$(git merge-base origin/main HEAD 2>/dev/null || :) ;; esac ;;
           esac
           # main's push of a commit a push run of this repository passed whole, every job run and passed: none again.
           # Anything else (no such run, a lane that skipped a job, GitHub not answering) runs every job, as before
@@ -213,7 +217,7 @@ jobs:
         # older shellcheck on a contributor's machine calls that
         # directive unknown, and the gate runs this line as it is.
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/shellcheck.tar.xz" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/shellcheck.tar.xz" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
           echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  $RUNNER_TEMP/shellcheck.tar.xz" | sha256sum -c -
           tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP"
           sudo install -m 755 "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" /usr/local/bin/shellcheck
@@ -252,13 +256,14 @@ jobs:
         # from, and one 403 from it failed the touch row's update (2026-12-12, run 48944201894, green on the rerun)
         run: |
           sudo find /etc/apt/sources.list.d -type f ! -name ubuntu.sources -delete
-          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p' distro/debian.env) >/dev/null
+          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=firefox-esr/firefox/p; s/^PKG_MAIL=//p' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME
         run: |
           python3 -I test/held.py timeout --foreground 1500 sh test/shell_test.sh --parallel   # this row alone runs it beside held descriptors 8, 9 and 12 (#135, test/held.py); only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 39, so a hang says where it is (#172)
           python3 test/apps_test.py
           python3 test/bluetooth_test.py
           python3 -I test/bar_keeper_test.py
+          python3 -I test/running_end_test.py -v   # each test by name: the root case (init and the kernel's own) said on this row
           python3 -I test/guard_keeper_test.py
           python3 test/provider_acceptance.py
       - name: every glyph of every family is in the curated fonts and one cell wide (#248)
@@ -278,6 +283,7 @@ jobs:
           python3 -I test/saver_test.py
           python3 -I test/battery_test.py
           python3 -I test/cleanup_test.py
+          python3 -I test/default_apps_test.py
           python3 -I test/printers_test.py
           python3 -I test/scanners_test.py
           python3 -I test/storage_test.py
@@ -328,7 +334,7 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' debian ') }}
     runs-on: ubuntu-latest
-    container: debian:13@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c   # a stable release: pinned, bump the digest with a point release
+    container: mirror.gcr.io/library/debian:13@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c   # a stable release: pinned, bump the digest with a point release
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
     steps:
       - run: apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 git shellcheck diffutils jq openssh-client curl >/dev/null   # jq: a desk reads the model's answer with it; ssh-keygen: a release tag's signature
@@ -336,12 +342,13 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Debian (nothing installed)
-        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p' distro/debian.env) >/dev/null
+        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME
         run: |
           timeout --foreground 1500 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
           python3 test/apps_test.py
           python3 -I test/install_test.py
+          python3 -I test/default_apps_test.py   # as root too
           python3 test/bluetooth_test.py
           python3 test/provider_acceptance.py
   ubuntu:
@@ -351,7 +358,7 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' ubuntu ') }}
     runs-on: ubuntu-latest
-    container: ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c   # a stable release: pinned, bump the digest with a point release
+    container: mirror.gcr.io/library/ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c   # a stable release: pinned, bump the digest with a point release
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
     steps:
       - run: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq python3 git shellcheck diffutils jq openssh-client curl sudo >/dev/null   # sudo: the image has none, and 26.04's is sudo-rs
@@ -364,7 +371,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Ubuntu 26.04 (nothing installed)
-        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p' distro/debian.env) >/dev/null
+        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=firefox-esr/firefox/p; s/^PKG_MAIL=//p' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME
         run: |
           timeout --foreground 1500 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
@@ -379,7 +386,7 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' arch ') }}
     runs-on: ubuntu-latest
-    container: archlinux:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Arch there is, and -Syu moves it to today anyway
+    container: mirror.gcr.io/library/archlinux:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Arch there is, and -Syu moves it to today anyway
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
     strategy:
       fail-fast: false
@@ -395,7 +402,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/arch.env exists on Arch (nothing installed)
-        run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p' distro/arch.env) >/dev/null
+        run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' distro/arch.env) >/dev/null
       - name: the suite in a throwaway HOME, its half of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -437,7 +444,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/void.env exists on Void (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p' distro/void.env); do xbps-query -R "$p" >/dev/null || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' distro/void.env); do xbps-query -R "$p" >/dev/null || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME
         run: |
           timeout --foreground 1500 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
@@ -451,7 +458,7 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' fedora ') }}
     runs-on: ubuntu-latest
-    container: fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80   # a versioned release: pinned, bump the digest with the next Fedora
+    container: mirror.gcr.io/library/fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80   # a versioned release: pinned, bump the digest with the next Fedora
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s)
     # its parts in two runners, as Arch's are: with bash as sh and the eight side by side on one, the longest part
     # took 1219 s of the 1500 on 2026-12-13 (run 49152774179; 743 s three days before), one slow day from a cut with
@@ -470,7 +477,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/fedora.env exists on Fedora (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p' distro/fedora.env); do dnf -q repoquery --whatprovides "$p" 2>/dev/null | grep -q . || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' distro/fedora.env); do dnf -q repoquery --whatprovides "$p" 2>/dev/null | grep -q . || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its half of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -491,14 +498,31 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' opensuse ') }}
     runs-on: ubuntu-latest
-    container: opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Tumbleweed there is, and zypper dup moves it to today anyway
+    container: mirror.gcr.io/opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Tumbleweed there is, and zypper dup moves it to today anyway
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
+    # its parts in two runners, as Fedora's are (#259): on one, its theme+art part took 1470 s of the 1500 on 2026-12-17
+    # (run 50035927171; 647 to 961 s on the other rows) and the job's limit fell in the tests after it, with nothing
+    # wrong. The four tests after the suite go with the second half
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parts: base layout console bar
+            more: ''
+          - parts: screen providers theme art state
+            more: 'yes'
     steps:
       # the image is one snapshot and the repository another: dup puts them on one first, as the desktop job's row does.
       # The packages come from the origin, downloadcontent: the mirrors download.opensuse.org sends a runner to served
       # half-synced metadata ("Repository 'openSUSE-Tumbleweed-Oss' is invalid", 2026-11-24); three tries, as void's
       - run: |
           sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo
+          # the image's Open H.264 repository off: no package of ours comes from it, and codecs.opensuse.org down made
+          # every refresh fail, both openSUSE rows red on every branch (2026-12-17)
+          for f in /etc/zypp/repos.d/*.repo; do if grep -q 'codecs\.opensuse\.org' "$f"; then sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done
+          # and any other repository but the main one that does not answer is off for this run: the update repository
+          # failed the same way (v0.223's run 50011510318); repo-oss down still fails the install below, as it should
+          for f in /etc/zypp/repos.d/*.repo; do a=$(sed -n 's/^\[\(.*\)\]$/\1/p' "$f" | head -1); if [ "$a" != repo-oss ] && grep -q '^enabled=1' "$f" && ! zypper --non-interactive refresh "$a" >/dev/null 2>&1; then echo "prep - $a does not answer, off for this run"; sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done
           for i in 1 2 3; do
             zypper --non-interactive refresh >/dev/null && zypper --non-interactive dup >/dev/null \
               && zypper --non-interactive --quiet install python3 git ShellCheck diffutils findutils jq openssh-clients curl gawk tar gzip libstdc++6 >/dev/null && break
@@ -508,14 +532,19 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/opensuse.env exists on Tumbleweed (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
-      - name: the suite in a throwaway HOME
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
+      - name: the suite in a throwaway HOME, its half of the parts
+        env:
+          PARTS: ${{ matrix.parts }}
+          MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1500 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
-          python3 test/apps_test.py
-          python3 -I test/install_test.py
-          python3 test/bluetooth_test.py
-          python3 test/provider_acceptance.py
+          timeout --foreground 1500 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
+          if [ -n "$MORE" ]; then
+              python3 test/apps_test.py
+              python3 -I test/install_test.py
+              python3 test/bluetooth_test.py
+              python3 test/provider_acceptance.py
+          fi
   desktop:
     # the desktop for real, per family: its packages installed in the
     # family's container, spark-shell on as a plain user (the renders, the
@@ -582,11 +611,11 @@ jobs:
             image: opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro
             # a rolling distro: the image is one snapshot, the repository another, and foot's terminfo refused to meet the image's terminfo-base until zypper dup put the two on one snapshot (what spark's distro file says of Tumbleweed)
             # the packages from the origin, as the opensuse job's: the mirrors served half-synced metadata (2026-11-24)
-            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
+            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; for f in /etc/zypp/repos.d/*.repo; do if grep -q 'codecs\.opensuse\.org' "$f"; then sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; for f in /etc/zypp/repos.d/*.repo; do a=$(sed -n 's/^\[\(.*\)\]$/\1/p' "$f" | head -1); if [ "$a" != repo-oss ] && grep -q '^enabled=1' "$f" && ! zypper --non-interactive refresh "$a" >/dev/null 2>&1; then echo "prep - $a does not answer, off for this run"; sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
             install: zypper --non-interactive --quiet install
             proof: dbus-1-daemon keepassxc qt6-wayland
     container:
-      image: ${{ matrix.image }}   # zizmor: ignore[unpinned-images] the matrix above pins each versioned image by digest; the rolling ones are latest by nature
+      image: ${{ format(startsWith(matrix.image, 'ghcr.io/') && '{0}' || (contains(matrix.image, '/') && 'mirror.gcr.io/{0}' || 'mirror.gcr.io/library/{0}'), matrix.image) }}   # zizmor: ignore[unpinned-images] the matrix above pins each versioned image by digest; the rolling ones are latest by nature
       options: --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw   # the memory guard's proof makes a cgroup of its own (test/memory_proof.py); no capability is added
     env:
       FAMILY: ${{ matrix.family }}
@@ -610,11 +639,24 @@ jobs:
       - name: the family's packages, every list but the login screen's (quiet; a refusal is shown by a second try)
         timeout-minutes: 20   # one to two minutes as a rule; a mirror slower than this fails here, by name
         run: |
+          # a stall used to end at the limit with not a line (#290): ten minutes in, every process and its command line,
+          # read from /proc as the containers have no ps, says whether apt waits on a mirror or a package's script runs
+          ( trap 'kill "$s" 2>/dev/null; exit 0' TERM; sleep 600 & s=$!; wait "$s"; echo '== the packages, ten minutes in: what runs'; for q in /proc/[0-9]*; do printf '%s ' "${q#/proc/}"; tr '\000' ' ' < "$q/cmdline" 2>/dev/null | cut -c1-200; echo; done ) & watcher=$!
           pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p' "distro/$DISTRO.env" | tr '\n' ' ')
-          sh -c "$INSTALL $pkgs >/dev/null" || sh -c "$INSTALL $pkgs"
+          rc=0; sh -c "$INSTALL $pkgs >/dev/null" || sh -c "$INSTALL $pkgs" || rc=$?
+          kill "$watcher" 2>/dev/null || :; exit "$rc"   # the watcher goes with the install: a step waits on what holds its output
       - name: the install timed, the packages alone, in this container
         run: |
           echo "install on $FAMILY: $(( $(date +%s) - $(cat /tmp/install.t0) )) s for the packages" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: the browser and the mail app this family gives, timed on their own
+        # Ubuntu has both as snaps, which no container runs: its rows check the names alone
+        if: ${{ !startsWith(matrix.family, 'ubuntu') }}
+        timeout-minutes: 10
+        run: |
+          t0=$(date +%s); apps=$(sed -n 's/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' "distro/$DISTRO.env" | tr '\n' ' ')
+          sh -c "$INSTALL $apps >/dev/null" || sh -c "$INSTALL $apps"
+          echo "install on $FAMILY: $(( $(date +%s) - t0 )) s more for the browser and the mail app" | tee -a "$GITHUB_STEP_SUMMARY"
+          for s in http https mailto; do grep -l "^MimeType=.*x-scheme-handler/$s\(;\|\$\)" /usr/share/applications/*[Ff]irefox*.desktop /usr/share/applications/*[Tt]hunderbird*.desktop || { echo "nothing here takes $s"; exit 1; }; done
       - name: a document from the feeder, a JPEG and a PNG photo scanned through this family's SANE, from its test scanner
         run: python3 -I test/scanners_test.py -v RealSane
       - name: the proof's own (a session bus for the headless sway, which a machine's login makes; wtype, the pad proof's keyboard)
@@ -679,11 +721,22 @@ jobs:
           python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam > /etc/pam.d/spark-shell-lock
           python3 -I "$GITHUB_WORKSPACE/test/lock_desktop_proof.py" --pam-word > /usr/local/bin/spark-shell-lock-proof && chmod 755 /usr/local/bin/spark-shell-lock-proof
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/lock_desktop_proof.py' \$HOME/proof/lock"
+          # S1 on this family's sway: the memory guard's last word over a full-screen terminal, which keeps the keys and a click beside the card; another app's critical card under it; not over the lock
+          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/s1_desktop_proof.py' \$HOME/proof/s1"
+          # the timer on this family's sway (#a5-timer): two typed over the calendar, one paused by Enter, the stopwatch's new laps by F7, the time left on the bar, an end rung within a second; pictures in proof/timer
+          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/timer_desktop_proof.py' \$HOME/proof/timer"
           # the login screen's card on this family's sway, speaking greetd's protocol to a stand-in in the proof's own folder: it draws, a wrong password is refused and the card stays, the right one asks for the user's login shell. The card and the protocol, not PAM
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/login_card_proof.py' \$HOME/proof/login"
           # the screen's hold on this family's sway and bus. On a bus of the test's own, the service: a hold by its cookie, let go by its own caller alone, gone with a caller that leaves, sixteen a caller, the helper counted when it dies. Then for real: a caller holds through the screen saver name and the dialog's idle watcher does not fire; it fires again from zero when the caller lets go, leaves the bus, or the service is killed
           su ada -c "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/screen_hold_test.py'"
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/hold_desktop_proof.py' \$HOME/proof/hold"
+          # force quit by the keys on this family's sway: Super+q twice on a window that stays opens home at the windows; its row's close, then end;
+          # on System's running page end, then force, on a program that ignores TERM; each through the question page, a picture of each state
+          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/force_quit_proof.py' \$HOME/proof/quit"
+          # an app opened with Enter from home's apps takes the screen and home steps aside, foot and a slow app (the owner, v0.221); pictures in proof/launch
+          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/launch_desktop_proof.py' \$HOME/proof/launch"
+          # a theme's picture preview where no thumbnailer is: Mars Conquest's page, a planted square thumb gone, the preview 960 wide in the photo's shape (the owner, v0.221); a picture in proof/preview
+          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/preview_desktop_proof.py' \$HOME/proof/preview"
       - name: the memory guard under real pressure, in a 256 MB cgroup of its own (test/memory_proof.py)
         # root makes the cgroup; the guard, spark-shell and everything in the
         # cgroup run as the plain user. Three hogs are stopped before the
@@ -832,6 +885,7 @@ jobs:
           python3 test/provider_acceptance.py
           python3 -I test/netdrive_test.py
           python3 -I test/scanners_test.py
+          python3 -I test/default_apps_test.py
           EOF
       - name: the shell starts Python isolated, and each script it starts loads so under Apple's python3, no trap run
         timeout-minutes: 5
@@ -850,7 +904,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' dialog-build ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
@@ -917,9 +971,7 @@ jobs:
           chmod 755 dialog-build/spark-dialog
           sudo unshare -n sudo -u "$(id -un)" env PATH="$PATH" python3 test/dialog_pty.py dialog-build/spark-dialog
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/dialog/Cargo.toml
+        run: sh test/deny.sh component/dialog/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   wallpaper:
     # the wallpaper loop (component/wallpaper/, #187): the format, clippy, its tests,
     # the release build twice and its sha256 against component/wallpaper/wallpaper.env, all
@@ -930,7 +982,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' wallpaper ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
@@ -971,9 +1023,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/wallpaper/Cargo.toml
+        run: sh test/deny.sh component/wallpaper/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   winpad:
     # the pad (component/winpad/, v0.133): the format, clippy, its tests, the release
     # build twice and its sha256 against component/winpad/winpad.env, all in the pinned
@@ -984,7 +1034,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' winpad ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout, and python3 for the test that runs the real apps adapter (#181)
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates python3 >/dev/null
@@ -1025,9 +1075,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/winpad/Cargo.toml
+        run: sh test/deny.sh component/winpad/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   guard:
     # the memory guard (component/guard/, v0.200): the format, clippy, its tests,
     # the release build twice and its sha256 against component/guard/guard.env, all
@@ -1038,7 +1086,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' guard ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
@@ -1079,9 +1127,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/guard/Cargo.toml
+        run: sh test/deny.sh component/guard/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   ear:
     # the ear (component/ear/, v0.144): the format, clippy, its tests, the release
     # build twice and its sha256 against component/ear/ear.env, all in the pinned
@@ -1092,7 +1138,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' ear ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
@@ -1133,9 +1179,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/ear/Cargo.toml
+        run: sh test/deny.sh component/ear/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   bar:
     # the bar (component/bar/, v0.147): the format, clippy, its tests, the release
     # build twice and its sha256 against component/bar/bar.env, all in the pinned
@@ -1146,7 +1190,7 @@ jobs:
     if: contains(format(' {0} ', needs.plan.outputs.jobs), ' bar ')
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
+    container: mirror.gcr.io/library/rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
       - name: git, for the checkout
         run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
@@ -1187,9 +1231,7 @@ jobs:
         with:
           persist-credentials: false
       - name: cargo-deny (advisories, licences, no network crate)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
-        with:
-          manifest-path: component/bar/Cargo.toml
+        run: sh test/deny.sh component/bar/Cargo.toml   # the release binary by its sha256: the action's image came FROM Docker Hub
   pins:
     # the builds' word before the long jobs start. A build that failed stops
     # the run here, and no row runs for a tree that cannot be built. One that

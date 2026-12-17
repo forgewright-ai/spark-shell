@@ -239,7 +239,7 @@ rem_act() {   # rem_act add|done|snooze|restore ARG
                 if [ -n "${REM_DELETED:-}" ]; then mkdir -p "$REM_DELETED" && mv "$_f" "$REM_DELETED/${_f##*/}" || { echo "$(tl 'could not delete %s' "$_t")"; return 1; }
                 else rm -f "$_f" || { echo "$(tl 'could not delete %s' "$_t")"; return 1; }; fi
                 rem_effect "$(printf '%s' "$_l" | cut -f2)" deleted "${REM_DELETED:-}"
-                bar_redraw; echo "deleted: $_t"; return 0
+                bar_redraw; echo "$(tl 'removed %s' "$_t")"; return 0
             fi
             if [ "$1" = 'done' ]; then   # put aside for REM_DONE_DAYS
                 mkdir -p "$CAL_DIR/done"; _f=$(printf '%s' "$_l" | cut -f4)
@@ -270,9 +270,8 @@ rem_due() {   # -> UID<tab>SUMMARY of the latest reminder due, and one chime whe
     rem_list | awk -F '\t' -v n="$_now" '$1 <= n' > "$TMP/rem.due"
     mkdir_private "$STATE_DIR"; touch "$REM_FIRED"
     awk -F '\t' '{print $2 " " $1}' "$TMP/rem.due" > "$TMP/rem.keys"
-    [ -z "$(find "$REM_FIRED.lock" -maxdepth 0 -mmin +1 2>/dev/null)" ] || lock_drop "$REM_FIRED.lock"   # a lock left by a pass that was killed
     # REM_LOOK: a look (check, status) rings nothing and marks nothing
-    if [ -z "${REM_LOOK:-}" ] && lock_take "$REM_FIRED.lock"; then   # the bar and the tmux line both ask: one at a time, so the chime plays once
+    if [ -z "${REM_LOOK:-}" ] && lock_take_fresh "$REM_FIRED.lock"; then   # the bar and the tmux line both ask: one at a time, so the chime plays once
         # it rings when it is due for the first time, and either within the last day or since the late rule began here:
         # one of yours from before that comes back in the list and is silent
         [ -s "$REM_SINCE" ] || date +%Y%m%d%H%M > "$REM_SINCE"

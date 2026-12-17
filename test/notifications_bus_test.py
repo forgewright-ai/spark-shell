@@ -347,6 +347,32 @@ class Signals(unittest.TestCase):
         self.assertTrue(self.connect().name_has_owner(OWN))
         self.assertEqual([n["summary"] for n in json.loads((self.dir / "state").read_text())["shown"]], ["still here"])
 
+    def test_a_card_that_stood_through_an_update_ends_the_old_server_once_the_screen_clears(self):
+        """An update with a card up leaves the older server running (EndIfIdle says no). Once its screen clears it ends
+        itself for the newer code, never before: a card still up keeps it."""
+        self.stop()
+        lib = self.dir / "lib"
+        lib.mkdir()
+        shutil.copyfile(REPO / "lib" / "notifications.py", lib / "notifications.py")
+        self.start(lib=lib)
+        first = self.notify(self.b, "the first")
+        second = self.notify(self.b, "the second")
+        with open(lib / "notifications.py", "a") as f:
+            f.write("\n# an update's newer code\n")
+        self.did(event="dismissed", id=first)
+        self.pump(0.5)
+        self.assertIsNone(self.server.poll(), "a card is still up: it runs")
+        self.did(event="dismissed", id=second)
+        self.until(lambda: self.server.poll() is not None, "the older server to end once its screen cleared")
+        self.assertFalse(self.connect().name_has_owner(OWN), "its names given up")
+        self.assertEqual(json.loads((self.dir / "state").read_text())["shown"], [])
+
+    def test_a_cleared_screen_with_the_same_code_keeps_the_server(self):
+        nid = self.notify(self.b, "only one")
+        self.did(event="dismissed", id=nid)
+        self.pump(0.5)
+        self.assertIsNone(self.server.poll(), "no newer code: it runs")
+
     def test_the_state_names_the_code_the_server_runs(self):
         import hashlib
         code = hashlib.sha256((REPO / "lib" / "notifications.py").read_bytes()).hexdigest()
@@ -400,6 +426,39 @@ class Signals(unittest.TestCase):
         alone = self.notify(self.a, "with no drawer", hints=passing, drawn=False)
         self.until(lambda: self.closes(alone), "the close of one nothing draws")
         self.assertEqual([len(self.closes(n)) for n in (expired, held, alone)], [1, 1, 1])
+
+    def shown(self, summary):
+        """-> the last record the drawer was told of SUMMARY, once it was"""
+        self.until(lambda: any(n.get("summary") == summary for n in self.drawn()), "%s drawn" % summary)
+        return [n for n in self.drawn() if n.get("summary") == summary][-1]
+
+    def own_send(self, summary, *hints):
+        """A card as notify_send sends one: this machine's notify-send, its parent a shell that runs the entry"""
+        args = []
+        for h in hints:
+            args += ["-h", h]
+        run = subprocess.run(["sh", "-c", 'notify-send "$@"; e=$?; exit $e', str(REPO / "spark-shell"), "-a", "spark-shell", "-u", "critical"]
+                             + args + ["--", summary, "a body"],
+                             env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=self.address), capture_output=True, text=True, timeout=10)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+    @skipIf(not shutil.which("notify-send"), "no notify-send here: the families' desktop rows have it")
+    def test_an_s1_card_is_marked_from_spark_shells_own_notify_send_alone(self):
+        """S1 (red's condition 1): the mark is honored only from this machine's notify-send whose parent runs the entry,
+        and kept at arrival: a replacement carries its own sender's mark."""
+        s1, stands = "string:x-spark-shell-s1:1", "string:x-canonical-private-synchronous:x-spark-shell.test"
+        self.own_send("ours, S1", s1, stands)
+        self.assertIs(self.shown("ours, S1")["s1"], True, "spark-shell's own notify-send with the hint")
+        self.own_send("ours, plain", stands.replace("test", "other"))
+        self.assertIs(self.shown("ours, plain")["s1"], False, "ours without the hint")
+        self.notify(self.b, "another app's, S1", hints={"x-spark-shell-s1": dbus.String("1"), "urgency": dbus.Byte(2)})
+        self.assertIs(self.shown("another app's, S1")["s1"], False, "another process's hint is dropped")
+        self.own_notify("a child of ours, S1", {"x-spark-shell-s1": "1"})
+        self.assertIs(self.shown("a child of ours, S1")["s1"], False, "a program of ours that is not notify-send")
+        self.own_send("ours again, plain", stands)
+        again = self.shown("ours again, plain")
+        self.assertEqual(again["id"], self.shown("ours, S1")["id"], "it stands for the S1 card")
+        self.assertIs(again["s1"], False, "the replacement carries its own mark")
 
     def test_a_launch_card_passes_do_not_disturb_only_from_the_launch_watcher(self):
         """purple's spec of 2026-12-13: home's launch card shows under do not disturb. Only from the watcher started

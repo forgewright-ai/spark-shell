@@ -94,6 +94,7 @@ impl Lines {
             indent: 4,
             value_muted: true,
             icon,
+            object: true,
             ..Line::default()
         });
     }
@@ -114,7 +115,6 @@ impl Lines {
     /// A choice among lists: its words, its value before the arrow, the arrow where the rows' arrows stand. Narrow,
     /// the value goes under its words, one target with them.
     fn choice(&mut self, label: &str, value: &str, action: Action) {
-        let arrow = "\u{203a}".to_string();
         let end = self.width.saturating_sub(4);
         let value_x = end.saturating_sub(cells(value) as u16);
         if value.is_empty() || (!self.narrow() && value_x >= 6 + cells(label) as u16 + 2) {
@@ -122,7 +122,6 @@ impl Lines {
                 label: label.to_lowercase(),
                 value: value.into(),
                 value_x,
-                tail: arrow,
                 action: Some(action),
                 indent: 4,
                 value_muted: true,
@@ -132,7 +131,6 @@ impl Lines {
         }
         self.rows.push(Line {
             label: label.to_lowercase(),
-            tail: arrow,
             action: Some(action),
             indent: 4,
             ..Line::default()
@@ -395,7 +393,7 @@ impl State {
                 l.blank();
                 if c != OTHER {
                     l.row("", &spark_theme::lang::tr("rename"), "", Some(Action::Rename(c.clone())));
-                    l.row("", &spark_theme::lang::tr("delete"), "", Some(Action::Delete(c.clone())));
+                    l.row("", &spark_theme::lang::tr("remove"), "", Some(Action::Delete(c.clone())));
                 } else {
                     l.note(&spark_theme::lang::tr("other is where an app goes when no mapping and no choice places it"));
                 }

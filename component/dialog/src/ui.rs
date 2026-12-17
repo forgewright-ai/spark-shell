@@ -19,6 +19,8 @@ use crate::sixel::Viewport;
 pub const DOT: &str = "\u{25cf}";
 pub const RING: &str = "\u{25cb}";
 pub const CHECK: &str = "\u{2713}";
+/// A file row no check stands on, while another has one.
+const EMPTY_SQUARE: &str = "\u{25a1}";
 pub const CROSS: &str = "\u{2717}";
 pub const PROMPT: &str = "\u{276f}";
 pub const CLOSE: &str = "\u{d7}";
@@ -366,6 +368,11 @@ impl Drawn {
             .iter()
             .find(|(row, _)| *row == y && x >= self.columns.0 && x < self.columns.1)
             .map(|(_, n)| *n)
+    }
+    /// The file row whose check a click at (x, y) takes: the cells before its name. `checks`: a row is checked, so the names
+    /// stand two cells further in.
+    pub fn check_at(&self, x: u16, y: u16, checks: bool) -> Option<usize> {
+        self.pick_at(x, y).filter(|_| x < self.columns.0 + if checks { 6 } else { 4 })
     }
     /// The row of the other pane a click at (x, y) takes, while two panes stand.
     pub fn other_pick_at(&self, x: u16, y: u16) -> Option<usize> {
@@ -847,9 +854,11 @@ pub(crate) fn trials(group: &KeyGroup) -> bool {
 pub(crate) const SELECT_CHIP: &str = "select";
 
 /// Whether a group of the key bar is drawn and taken as nothing (#a4-space-hint): select while the row lit on a page of
-/// files takes no check. It keeps its place, dimmed, and a click or a tap on it does nothing.
+/// files takes no check, actions while the row lit has none. It keeps its place, dimmed, and a click or a tap on it
+/// does nothing.
 pub(crate) fn inert(app: &App, group: &KeyGroup) -> bool {
-    app.files_pane_view().is_some() && !app.files_lit_checkable() && group.iter().any(|(_, _, actions)| actions.contains(&HintKey::Select))
+    let has = |key: HintKey| group.iter().any(|(_, _, actions)| actions.contains(&key));
+    (has(HintKey::Select) && app.files_pane_view().is_some() && !app.files_lit_checkable()) || (has(HintKey::Actions) && !app.actions_here())
 }
 
 /// The undo chip's key (#a4-trash-undo): the action, never a key's name, so the chip says the key the person bound.
@@ -1032,15 +1041,17 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
     let pal = pen.pal.clone();
     let w = pen.w;
     let mut arrows = None;
+    let opens = app.opens_page(it);
+    let room = if opens { 2 } else { 0 }; // the chevron's, at the row's end, so no word runs under it
     match it {
-        Item::Apps(line) => page_line(pen, line, y, lit),
-        Item::Files(line) => page_line(pen, line, y, lit),
+        Item::Apps(line) => page_line(pen, line, y, lit, opens),
+        Item::Files(line) => page_line(pen, line, y, lit, opens),
         // help's row (the dialog design notes, v0.127): what you do at the row column, the key a chip at the right, where
         // the rows' arrows stand; the words cut before it, whole on the status row while the row is lit. A row that opens
         // a page (a task, a key whose subject has one) in the text's color; a reference row muted (#a4-help-rework)
-        Item::Key(words, key, go) => help_line(pen, y, words, key, go.is_some(), lit),
-        Item::HelpGo(_, words, key) => help_line(pen, y, words, key, true, lit),
-        Item::HelpAll(_, words) => help_line(pen, y, words, "", true, lit),
+        Item::Key(words, key, go) => help_line(pen, y, words, key, go.is_some(), opens, lit),
+        Item::HelpGo(_, words, key) => help_line(pen, y, words, key, true, opens, lit),
+        Item::HelpAll(_, words) => help_line(pen, y, words, "", true, opens, lit),
         Item::Heading(h) => {
             pen.put(2, y, &spark_theme::lang::tr(h), pal.muted, false, false);
         }
@@ -1048,8 +1059,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         Item::Said(s, text, first) => said_line(pen, s, text, *first, y, false),
         Item::Dest(d) => {
             // a place's name at the row column, 4; what it holds now, else what it is for, both muted: one color for
-            // the column, so the name leads and the words after it read as its line (the dialog design notes). No arrow at
-            // its end: every row here opens
+            // the column, so the name leads and the words after it read as its line (the dialog design notes)
             pen.put(4, y, &spark_theme::lang::tr(DESTS[*d].name), pal.fg, false, lit);
             let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
             let e = pen.end(y);
@@ -1059,7 +1069,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             } else {
                 PURPOSE_X
             };
-            pen.put(px, y, &cut_words(&words, e.saturating_sub(px + 2) as usize), pal.muted, false, lit);
+            pen.put(px, y, &cut_words(&words, e.saturating_sub(px + 2 + room) as usize), pal.muted, false, lit);
         }
         Item::Setting(i) => {
             let (label, name, purpose) = SETTINGS[*i];
@@ -1070,7 +1080,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             pen.put(
                 PURPOSE_X,
                 y,
-                &cut_words(&words, pen.end(y).saturating_sub(PURPOSE_X + 2) as usize),
+                &cut_words(&words, pen.end(y).saturating_sub(PURPOSE_X + 2 + room) as usize),
                 pal.muted,
                 false,
                 lit,
@@ -1169,7 +1179,6 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
                 None => spark_theme::lang::tr("this computer"),
             };
             pen.put(x, y, &cut(&format!("{}{}", SEP, at), (w.saturating_sub(x + 4)) as usize), pal.muted, false, lit);
-            pen.put(w - 3, y, MORE, pal.muted, false, lit);
         }
         Item::Row(p, r) => {
             arrows = row_line(
@@ -1178,30 +1187,28 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
                 y,
                 lit,
                 (widths, right, samples, chips, controls, base),
-                false,
+                opens,
             )
         }
         Item::Folder(i) => {
             if let Some(row) = app.folder.as_ref().and_then(|(_, _, rows)| rows.rows.get(*i)) {
-                // a selected row: its sign, as a checked list draws its picks (the dialog design notes)
-                let checked = app.files_checks_any() && app.files.checked(&row.id);
                 if pen.pane {
-                    pane_row(pen, row, y, lit, base, checked, panes_wide(app));
+                    pane_row(pen, row, y, lit, base, panes_wide(app));
                 } else {
-                    arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, controls, base), checked);
+                    arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, controls, base), opens);
                 }
+                file_mark(pen, row, y, lit, base, app.files_checks_shown());
             }
         }
         Item::Hit(i) => {
             if let Some((_, row)) = app.hits.get(*i) {
-                arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, controls, base), false);
+                arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, controls, base), opens);
             }
         }
         Item::More(_, n) => {
             // the rest of one kind a search found (#169): a row as a section's own "N more" is, with its arrow, for
             // a list opens there
-            let x = pen.put(4, y, &format!("{} more", n), pal.fg, false, lit);
-            pen.put(x, y, " \u{203a}", pal.muted, false, lit);
+            pen.put(4, y, &format!("{} more", n), pal.fg, false, lit);
         }
         Item::StepOf(k) => {
             // one of a row's steps, in the provider's words: a row of its own, no sign
@@ -1216,7 +1223,6 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
                     let end = pen.end(y).saturating_sub(2);
                     let v = c.value.as_deref().unwrap_or("");
                     pen.put(end.saturating_sub(cells(v) as u16 + 2), y, v, pal.muted, false, lit);
-                    pen.put(end.saturating_sub(1), y, MORE, pal.muted, false, lit);
                 }
             }
         }
@@ -1264,6 +1270,10 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             pen.put(PURPOSE_X, y, &cut(&words, e.saturating_sub(PURPOSE_X + 2) as usize), pal.muted, false, lit);
         }
     }
+    // one column for every row that opens a page, at its end, as the window's; a value between its arrows has them there
+    if opens && arrows.is_none() {
+        pen.put(pen.end(y).saturating_sub(3), y, pen.g.opens, pal.muted, false, lit);
+    }
     arrows
 }
 
@@ -1271,7 +1281,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
 /// the text color, a note muted, a fact (its label muted, its value in the text color), a row with its sign at 4
 /// and its words at 6, a switch's dot or ring and its word at the value column, a choice's value before its arrow,
 /// a key chip at the row's right where the row has a key.
-fn page_line<A>(pen: &mut Pen, line: &PageLine<A>, y: u16, lit: bool) {
+fn page_line<A>(pen: &mut Pen, line: &PageLine<A>, y: u16, lit: bool, opens: bool) {
     let pal = pen.pal.clone();
     if line.heading {
         pen.put(line.indent, y, &line.label, pal.muted, false, false);
@@ -1325,12 +1335,10 @@ fn page_line<A>(pen: &mut Pen, line: &PageLine<A>, y: u16, lit: bool) {
     } else if !line.value.is_empty() {
         pen.put(line.value_x, y, &line.value, if line.value_muted { pal.muted } else { pal.fg }, false, lit);
     }
-    if !line.tail.is_empty() {
-        pen.put(e.saturating_sub(3), y, &line.tail, pal.muted, false, lit);
-    }
     if !line.key.is_empty() {
         // the key that does what the row does, at the right, muted: as every menu draws its shortcuts (the dialog design notes)
-        pen.put(e.saturating_sub(3 + cells(&line.key) as u16), y, &line.key, pal.muted, false, lit);
+        let room = if opens { 2 } else { 0 };
+        pen.put(e.saturating_sub(3 + room + cells(&line.key) as u16), y, &line.key, pal.muted, false, lit);
     }
 }
 
@@ -1973,7 +1981,8 @@ fn other_pane(app: &App, pen: &mut Pen, pane: &Pane, top: u16, bottom: u16) -> (
             }
             Item::Folder(i) => {
                 if let Some(row) = rows.rows.get(*i) {
-                    pane_row(pen, row, y, false, base, pane.checks.contains(&row.id), panes_wide(app));
+                    pane_row(pen, row, y, false, base, panes_wide(app));
+                    file_mark(pen, row, y, false, base, &pane.checks);
                 }
                 if let Some(n) = picks.iter().position(|x| *x == k) {
                     at.push((y, n));
@@ -2003,16 +2012,26 @@ fn ellipsis(text: &str, n: usize) -> String {
     }
 }
 
-/// A row of a pane (the dialog design notes): its sign, its name, its size or count at the pane's right edge, two cells of
+/// A file row's check, while a row of its list is checked: the check on an accent cell, or an empty square, in the column
+/// before the name; so it reads apart from the bare check of a list of choices.
+fn file_mark(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16, checks: &[String]) {
+    if base <= 4 || checks.is_empty() || !crate::files::checkable(row) {
+        return;
+    }
+    let pal = pen.pal.clone();
+    if checks.contains(&row.id) {
+        pen.buf.set_string(base - 2, y, CHECK, Style::default().fg(pal.surface).bg(pal.accent));
+    } else {
+        pen.put(base - 2, y, EMPTY_SQUARE, pal.muted, false, lit);
+    }
+}
+
+/// A row of a pane (the dialog design notes): its name, its size or count at the pane's right edge, two cells of
 /// air there; in a wide column the size stands before the date column. The name is cut in its middle where its row
 /// would overflow. The folder's summary is muted, and short in a narrower column.
-fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16, checked: bool, wide: bool) {
+fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16, wide: bool) {
     let pal = pen.pal.clone();
     let edge = pen.w.saturating_sub(2);
-    if base > 4 && checked {
-        let (g, c) = sign(&pen.g, &pal, "check");
-        pen.put(base - 2, y, g, c, false, lit);
-    }
     let room = edge.saturating_sub(base) as usize;
     if crate::files::is_summary(row) {
         let short = if wide { None } else { crate::files::short_summary(&row.text) };
@@ -2127,15 +2146,12 @@ fn row_columns(row: &crate::model::Row, wide: bool) -> &[String] {
 /// A row: its sign at 4, its text at 6, or at 9 in a list where rows carry a color's sample, the sample at 6.
 /// A value row gives back the cells of its two arrows (#175). In a list of settings a control ends where the rows'
 /// arrows stand (#183): a value between its arrows, a switch, a choice's name before its arrow.
-fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Cols, checked: bool) -> Option<(u16, u16)> {
+fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Cols, opens: bool) -> Option<(u16, u16)> {
     let (widths, right, samples, chips, controls, base) = cols;
     let pal = pen.pal.clone();
-    // a sign that means something keeps its column before the words; the one that said a row opens is gone; a
-    // check on a file is its sign while it stands (the dialog design notes)
-    if base > 4 && checked {
-        let (g, c) = sign(&pen.g, &pal, "check");
-        pen.put(base - 2, y, g, c, false, lit);
-    } else if base > 4 && matches!(row.sign.as_str(), "dot" | "ring" | "check" | "cross") {
+    // a sign that means something keeps its column before the words; the one that said a row opens is gone (the dialog
+    // design notes)
+    if base > 4 && matches!(row.sign.as_str(), "dot" | "ring" | "check" | "cross") {
         let (g, c) = sign(&pen.g, &pal, &row.sign);
         pen.put(base - 2, y, g, c, false, lit);
     }
@@ -2148,7 +2164,7 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
     let cap = name_cap(pen.w);
     // a row's words end two cells before the column's edge (#223): the window's air is the dialog's own since
     // v0.124.5, so the last column is cut there, with its ellipsis, and the bar alone reaches the edge
-    let edge = pen.end(y).saturating_sub(2);
+    let edge = pen.end(y).saturating_sub(if opens { 4 } else { 2 });
     let name = if columns.is_empty() {
         // a row that is its words alone (the folder's own row): cut with an ellipsis where it would overflow
         ellipsis(&row.text, edge.saturating_sub(tx) as usize)
@@ -2195,7 +2211,6 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
         // a choice among settings: its name, then its arrow where the rows' arrows stand (#183)
         let v = cut(&columns[0], 16);
         pen.put(end.saturating_sub(cells(&v) as u16 + 2), y, &v, pal.muted, false, lit);
-        pen.put(end.saturating_sub(1), y, MORE, pal.muted, false, lit);
         return None;
     }
     if !row.chip.is_empty() {
@@ -2228,10 +2243,6 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
             pen.put(at, y, &cut_words(col, room), pal.muted, false, lit);
             x = if k == 0 { x + 2 + w } else { x + 3 + w };
         }
-    }
-    // a row that opens a list says so with its arrow; a folder is told by its count of items, and needs none
-    if row.children.is_some() && row.text != ".." && !row.id.starts_with("files:") {
-        pen.put(x, y, " \u{203a}", pal.muted, false, lit);
     }
     None
 }
@@ -2451,11 +2462,11 @@ pub fn html(buf: &Buffer, pal: &Palette, caption: &str) -> String {
 }
 
 /// A row of help in the grid: its words, and its key a chip at the right where it has one; muted where it opens nothing.
-fn help_line(pen: &mut Pen, y: u16, words: &str, key: &str, opens: bool, lit: bool) {
-    let e = pen.end(y);
+fn help_line(pen: &mut Pen, y: u16, words: &str, key: &str, live: bool, opens: bool, lit: bool) {
+    let e = pen.end(y).saturating_sub(if opens { 2 } else { 0 });
     // an action left with no key has no chip: the row says so by showing none
     let kx = if key.is_empty() { e } else { e.saturating_sub(3 + cells(key) as u16 + 2) };
-    let ink = if opens { pen.pal.fg } else { pen.pal.muted };
+    let ink = if live { pen.pal.fg } else { pen.pal.muted };
     pen.put(4, y, &cut_words(words, kx.saturating_sub(6) as usize), ink, false, lit);
     if !key.is_empty() {
         pen.chip(kx, y, key);

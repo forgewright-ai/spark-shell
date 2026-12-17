@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the notifications
-# sets: NOTIFY_NAME NOTIFY_OWN NOTIFY_STANDS_FOR
+# sets: NOTIFY_NAME NOTIFY_OWN NOTIFY_S1 NOTIFY_STANDS_FOR
 # reads: MODE OS REPO SPARKBAR_NOTIFY STATE_DIR TMP US
 # spark-shell's own server (lib/notifications.py) holds the notifications' name on the session bus. It keeps the list
 # and writes it to one state file, and spark-bar notifications draws what pops up. sway starts it at login, and the
@@ -10,6 +10,7 @@
 NOTIFY_NAME=org.freedesktop.Notifications
 NOTIFY_OWN=ai.forgewright.SparkShell.Notifications   # the server's own methods and their own bus name, beside the standard ones
 NOTIFY_STANDS_FOR=x-canonical-private-synchronous   # a notification's hint: it takes the place of the one its app sent under the same word (lib/notifications.py; mako and dunst know it too)
+NOTIFY_S1=x-spark-shell-s1   # a hint: one of the very few cards that would bring the system down, over a full-screen window (lib/notifications.py honors it from spark-shell's own notify-send alone)
 notify_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-notifications.$1"; }   # notify_file state|look|log -> the server's file of that kind, in the runtime folder
 notify_here() { [ -z "${SPARK_SHELL_NO_NOTIFY:-}" ] && command -v python3 >/dev/null 2>&1 && command -v dbus-send >/dev/null 2>&1; }   # what the server and a step take; SPARK_SHELL_NO_NOTIFY: for the tests
 notify_bus() { [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ]; }   # its own bus, or logind's
@@ -119,22 +120,28 @@ notify_apply() {
     ok notify "the notifications show now"
 }
 # an update brought newer code than the server that runs: it ends for it when nothing is on the screen, in one call
-# (EndIfIdle), and the new one starts at once. With a card up it stays, and the next login restarts it; a server from
-# before it could be asked (no code in its file) is never ended by an update. Meanwhile the own steps reach it all the
-# same (notify_call). Never a session left with no server: one that does not come back says so
+# (EndIfIdle), and the new one starts at once. With a card up it stays, and ends itself once its screen empties; the
+# next notification starts the new one. A server from before it could be asked (no code in its file) is ended here
+# when nothing is on its screen, and stays with a card up. Meanwhile the own steps reach it all the same
+# (notify_call). Never a session left with no server: one that does not come back says so
+notify_end_old() {   # notify_end_old STATE -- a server from before EndIfIdle: with nothing on its screen it is ended (TERM), true; with a card up nothing is done, false
+    [ "$(jq '.shown | length' "$1" 2>/dev/null || echo 1)" = 0 ] && _neo=$(notify_pid) || return 1
+    kill "$_neo" 2>/dev/null || return 1
+    _nei=0; while [ "$_nei" -lt 20 ] && kill -0 "$_neo" 2>/dev/null; do sleep 0.1; _nei=$((_nei + 1)); done
+}
 notify_code() { sha256sum "$REPO/lib/notifications.py" 2>/dev/null | cut -d ' ' -f1; }   # -> the installed server's code, as it hashes its own file
 notify_renew() {
     _nrf=$(notify_file state); _nrc=$(jq -r '.code // ""' "$_nrf" 2>/dev/null); _nrn=$(notify_code)
     [ -n "$_nrn" ] && [ "$_nrc" != "$_nrn" ] || return 0
-    if [ -n "$_nrc" ]; then _nre=$(notify_call "$NOTIFY_OWN.EndIfIdle") || _nre=''; else _nre=''; fi
+    if [ -n "$_nrc" ]; then _nre=$(notify_call "$NOTIFY_OWN.EndIfIdle") || _nre=''; elif notify_end_old "$_nrf"; then _nre=ended; else _nre=''; fi
     case $_nre in
-        *'boolean true')
+        *'boolean true'|ended)
             wm_exec "$REPO/spark-shell desktop notifications start" >/dev/null 2>&1 || :
             if notify_wait; then row ok notify "$(tl 'notifications: the server restarted with this update')"
             else row todo notify "$(tl 'notifications: the new server did not start; the next notification or your next login starts it')"; fi ;;
         *'boolean false')
             _nrs=$(jq '.shown | length' "$_nrf" 2>/dev/null || echo 1)
-            row ok notify "$(tln "$_nrs" 'notifications restart at your next login: %s notice is showing' 'notifications restart at your next login: %s notices are showing')" ;;
+            row ok notify "$(tln "$_nrs" 'notifications restart when the screen is clear: %s notice is showing' 'notifications restart when the screen is clear: %s notices are showing')" ;;
         *) row ok notify "$(tl 'notifications: the server from before this update keeps running until your next login')" ;;
     esac
 }
@@ -168,18 +175,19 @@ notify_seen() {   # notify_seen [ID...] -- looked at, all by default (an id of 0
     notify_call "$NOTIFY_OWN.Seen" "array:uint32:${_nsi:-0}" >/dev/null || return 0
     bar_redraw
 }
-# notify_send [--critical|--replaces] CATEGORY SUMMARY [BODY [PLACE WORDS]] -- one of spark-shell's own. With PLACE, a click on it
+# notify_send [--s1|--critical|--replaces] CATEGORY SUMMARY [BODY [PLACE WORDS]] -- one of spark-shell's own. With PLACE, a click on it
 # opens home there, and WORDS say so on the card: notify-send waits for the click or the card's end, so it runs in a
 # session of its own and who sent it goes on. One too old to offer an action sends the card alone. A critical one
 # stays until dismissed, shows through do not disturb, and takes the place of the one of its category still on the
 # screen (NOTIFY_STANDS_FOR, the hint a server knows that by). --replaces: that place taken at the usual urgency,
-# for a card with no PLACE
+# for a card with no PLACE. --s1: a critical one that also rises over a full-screen window (NOTIFY_S1): the battery's last
+# level and the memory guard's last word alone
 notify_send() {
-    _nsu=''; _nsg=''; case $1 in --critical) shift; _nsg=1; _nsu="string:$NOTIFY_STANDS_FOR:$1" ;; --replaces) shift; _nsu="string:$NOTIFY_STANDS_FOR:$1" ;; esac
+    _nsu=''; _nsg=''; _nss=''; case $1 in --s1) shift; _nsg=1; _nsu="string:$NOTIFY_STANDS_FOR:$1"; _nss="string:$NOTIFY_S1:1" ;; --critical) shift; _nsg=1; _nsu="string:$NOTIFY_STANDS_FOR:$1" ;; --replaces) shift; _nsu="string:$NOTIFY_STANDS_FOR:$1" ;; esac
     [ -n "${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1 || return 0
-    if [ -z "${4:-}" ]; then notify-send -a spark-shell ${_nsg:+-u critical} ${_nsu:+-h "$_nsu"} -c "$1" -- "$2" "${3:-}" >/dev/null 2>&1 </dev/null || :; return 0; fi
-    _nsc='k=$(notify-send -a spark-shell ${6:+-u critical -h "$6"} -c "$1" -A "default=$5" -- "$2" "$3" 2>/dev/null) || { notify-send -a spark-shell ${6:+-u critical -h "$6"} -c "$1" -- "$2" "$3"; exit 0; }; [ "$k" != default ] || exec "$0" desktop home "$4"'
-    apart sh -c "$_nsc" "$REPO/spark-shell" "$1" "$2" "${3:-}" "$4" "${5:-open it}" "${_nsg:+$_nsu}" </dev/null >/dev/null 2>&1 &
+    if [ -z "${4:-}" ]; then notify-send -a spark-shell ${_nsg:+-u critical} ${_nsu:+-h "$_nsu"} ${_nss:+-h "$_nss"} -c "$1" -- "$2" "${3:-}" >/dev/null 2>&1 </dev/null || :; return 0; fi
+    _nsc='k=$(notify-send -a spark-shell ${6:+-u critical -h "$6"} ${7:+-h "$7"} -c "$1" -A "default=$5" -- "$2" "$3" 2>/dev/null) || { notify-send -a spark-shell ${6:+-u critical -h "$6"} ${7:+-h "$7"} -c "$1" -- "$2" "$3"; exit 0; }; [ "$k" != default ] || exec "$0" desktop home "$4"'
+    apart sh -c "$_nsc" "$REPO/spark-shell" "$1" "$2" "${3:-}" "$4" "${5:-open it}" "${_nsg:+$_nsu}" "$_nss" </dev/null >/dev/null 2>&1 &
 }
 notify_other() {   # -> the program that shows the notifications when it is not spark-shell's server; nothing when ours does, or none does yet: the bus starts ours at the first one
     ! notify_pid >/dev/null || return 0

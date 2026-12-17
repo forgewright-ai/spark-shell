@@ -311,10 +311,9 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         page = json.loads(self.said('firewall_unavailable', str(state)))
         self.assertEqual(page['state'], 'not set up')
         self.assertEqual([(row['id'], row.get('children')) for row in page['rows']],
-            [('firewall:setup', 'spark-shell://system/rows/check'), ('firewall:unavailable', None), ('firewall:how', None)])
+            [('firewall:setup', 'spark-shell://system/rows/check'), ('firewall:unavailable', None)])
         self.assertEqual([row['text'] for row in page['rows']],
-            ['set up the firewall', 'its helper is missing or out of date', 'spark-shell on desktop sets it up'])
-        self.assertTrue(all(len(row['text']) <= 46 for row in page['rows']), 'a row is cut at the window\'s width')
+            ['set up the firewall', 'its helper is missing or out of date: spark-shell on desktop sets it up'])
         # a helper that answered: what it waits for is the page, never the set-up row
         for status, words in (('pending', 'waiting for your authorization'), ('unconfirmed', 'recovery unconfirmed')):
             state.write_text(json.dumps({'status': status, 'receipt': 'r' * 500}))

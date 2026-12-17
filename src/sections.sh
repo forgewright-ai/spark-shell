@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the sections: a title, the rows and the act each
-# reads: APPS BAR_SYS LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
+# reads: APPS BAR_SYS FILES_FOUND_MAX LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
 # a row is MARK<tab>TEXT<tab>ACTION [ARG]: the mark a sign or -, a
 # look-only row carries `show`
 panel_title() {   # panel_title SECTION -> the lines that say what opened the panel; glance: the date, the facts, an alarm line
@@ -12,7 +12,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
                 _n=$(printf '%s' "$_ss" | jq '.scanners | length')
                 case $_n in 0) echo "$(panel_col scanners)$(tl 'no scanner found')" ;; *) echo "$(panel_col scanners)$(tln "$_n" '%s scanner' '%s scanners')" ;; esac
             else echo "$(panel_col scanners)$(tl 'no scanner answers')"; fi ;;
-        lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)$(tl 'up') $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
+        lan) _l=$(bar_lan); case $_l in up*) _l=${_l#up }; echo "$(panel_col lan)$(tl 'up')${_l:+ $PANEL_SEP $_l}" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi)
             if [ -z "$_t" ]; then echo "$(panel_col wifi)$(tl 'not available')"
             elif [ -z "$_c" ]; then echo "$(panel_col wifi)$(tl 'not connected')"
@@ -31,13 +31,13 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         language) echo "$(panel_col language)$(lang_name "$LANG_NOW")" ;;
         theme) echo "$(panel_col theme)$(theme_words_of "${THEME:-none}")" ;;   # the palette or the theme alone
         window) echo "$(panel_col window)$(win_words "$WINDOWS")" ;;
-        notes) _n=$(notes_list | grep -c . || :); case ${_n:-0} in 0) echo "$(panel_col notes)$(tl 'no notes yet')" ;; *) echo "$(panel_col notes)$(tln "$_n" '%s note' '%s notes')" ;; esac ;;
+        notes) _n=$(notes_newest | grep -c . || :); case ${_n:-0} in 0) echo "$(panel_col notes)$(tl 'no notes yet')" ;; *) echo "$(panel_col notes)$(tln "$_n" '%s note' '%s notes')" ;; esac ;;
         reminders) _now=$(date +%Y%m%d%H%M); rem_list > "$TMP/rem.t"; _d=$(awk -F '\t' -v n="$_now" '$1 <= n {t = $3} END {print t}' "$TMP/rem.t")
             if [ -n "$_d" ]; then echo "$(panel_col reminders)$(tl 'due now: %s' "$_d")"
             else _td=$(awk -F '\t' -v n="$_now" -v d="$(date +%Y%m%d)" '$1 > n && substr($1, 1, 8) == d' "$TMP/rem.t" | grep -c . || :); _all=$(grep -c . "$TMP/rem.t" || :)
                 if [ "${_all:-0}" -eq 0 ]; then echo "$(panel_col reminders)$(tl 'none ahead')"; else echo "$(panel_col reminders)$(tl '%s today, %s after' "${_td:-0}" "$((_all - ${_td:-0}))")"; fi; fi ;;
         display) _b=$(light_get); if [ -n "$_b" ]; then echo "$(panel_col display)$(tl 'brightness %s%%' "$_b")"; else echo "$(panel_col display)$(tl 'idle %s' "$(idle_words "$DISPLAY_IDLE")")"; fi ;;   # short: the rows say the minutes
-        mouse) echo "$(panel_col mouse)$(tl 'speed %s' "$MOUSE_SPEED") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$MOUSE_SCROLL")")" ;;
+        mouse) echo "$(panel_col mouse)$(tl 'speed %s' "$(tl "$(pointer_speed_word "$MOUSE_SPEED")")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$MOUSE_SCROLL")")" ;;
         touchpad) echo "$(panel_col touchpad)$(tl 'tap to click %s' "$(tl "$TOUCHPAD_TAP")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$TOUCHPAD_SCROLL")")" ;;
         keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"; fi ;;
         bar) if [ "$DESKTOP_BAR" = yes ]; then echo "$(panel_col bar)$(tl 'shown %s' "$(bar_place_words "$BAR_POSITION")")"; else echo "$(panel_col bar)$(tl hidden) $PANEL_SEP $(tl '%s opens the dialog' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")"; fi ;;
@@ -113,7 +113,8 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         bt) panel_rows_bt "$@" ;;
         out|mic) panel_rows_sound "$@" ;;
         bat) panel_rows_bat "$@" ;;
-        clock) printf -- '-\t%s\tshow\t||||zone\n-\t%s\tshow\t||||sync\n' "$(tl 'zone %s' "$(time_zone)")" "$(time_sync)"
+        clock) timer_rows   # the timers and the stopwatch first, under their heading (#a5-timer)
+            printf -- '-\t%s\tshow\t||||zone\n-\t%s\tshow\t||||sync\n' "$(tl 'zone %s' "$(time_zone)")" "$(time_sync)"
             for _v in 12 24; do printf -- '-\t%s\tformat %s\n' "$(tl '%s hour clock' "$_v")" "$_v"; done
             for _v in sunday monday; do printf -- '-\t%s\tweek %s\n' "$(tl 'week starts on %s' "$(tl "$_v")")" "$_v"; done
             [ "$OS" = Darwin ] || printf -- '-\t%s\tzone\n' "$(tl 'change time zone')" ;;
@@ -140,13 +141,13 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         layout) panel_rows_layout "$@" ;;
         apps) panel_rows_apps "$@" ;;
         spark) printf '%s\t%s\tchat\n' "$PANEL_GO" "$(tl 'chat')" ;;
-        undo) [ -s "$PANEL_CACHE/undo" ] || return 0
+        undo) [ -s "$PANEL_CACHE/undo" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'nothing to undo')"; return 0; }
             printf -- '-\t%s\tall\n' "$(cut -f3 "$PANEL_CACHE/undo" | paste -sd '|' - | sed "s/|/ $PANEL_SEP /g")" ;;
     esac
 }
 panel_rows_scanners() {   # each scanner's two scans, a document and a photo, the document being scanned under its scanner, then the row that looks for them again
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
-        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\n' "$(tl 'no scanner found')"
+        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no scanner found')"
         else
             IFS="$TAB" read -r _bs _bp <<EOF || :
 $(scanner_batch)
@@ -167,7 +168,7 @@ panel_rows_lan() {   # the first wired interface: its settings row, then the add
     for i in $(bar_wired); do
         printf -- '-\t%s\tnetwork-settings %s\n' "$(tl 'settings for %s' "$i")" "$i"
         [ "$(cat "$BAR_SYS/class/net/$i/carrier" 2>/dev/null)" = 1 ] || { printf -- '-\t%s\tshow\t||||carrier\n' "$(tl 'wire %s: no carrier' "$i")"; continue; }
-        printf -- '-\t%s\tshow\t||||address\n' "$(tl 'address %s' "$(bar_addr "$i")")"
+        _ad=$(bar_addr "$i"); [ -z "$_ad" ] || printf -- '-\t%s\tshow\t||||address\n' "$(tl 'address %s' "$_ad")"
         _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || printf -- '-\t%s\tshow\t||||speed\n' "$(tl 'speed %s Mb/s' "$_sp")"
         _gw=$(ip -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}'); [ -z "$_gw" ] || printf -- '-\t%s\tshow\t||||gateway\n' "$(tl 'gateway %s' "$_gw")"
         _ns=$(awk '$1 == "nameserver" {print $2; exit}' /etc/resolv.conf 2>/dev/null); [ -z "$_ns" ] || printf -- '-\t%s\tshow\t||||name-server\n' "$(tl 'name server %s' "$_ns")"
@@ -177,7 +178,7 @@ panel_rows_lan() {   # the first wired interface: its settings row, then the add
 panel_rows_wifi() {   # one row a network: the one in use, the saved ones in reach, the strongest others (three unless full), then the saved ones out of reach (a hidden one is joined from there)
     [ -n "$(wifi_tool)" ] || {
         if _package=$(wifi_offer); then printf -- '-\t%s\tsetup\n' "$(tl 'install NetworkManager')"
-        else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||none\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
+        else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||fault\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
         return 0
     }
     _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''
@@ -243,7 +244,7 @@ panel_rows_bt() {   # native adapter and device references survive every row act
     printf -- '-\t%s\tscan\n' "$(tl 'find new devices')"
 }
 panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use marked, then mute or unmute
-    [ -n "${SND:-}" ] || { printf -- '-\tno audio system found\tshow\t||||none\n'; return 0; }
+    [ -n "${SND:-}" ] || { printf -- '-\tno audio system found\tshow\t||||fault\n-\tspark-shell on desktop installs PipeWire\tshow\t||||why\n'; return 0; }
     _tf=''; [ "$SND" != alsa ] || _tf=$(al_theirs) || _tf=''
     if [ -n "$_tf" ]; then   # your own file picks the device: shown, no pick, the file named
         snd_devices "$1" | while IFS="$TAB" read -r n d; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tshow\n' "$PANEL_RING" "$n"; fi; done
@@ -305,6 +306,7 @@ panel_rows_theme() {   # the look: the palettes, the saved themes, the custom ro
     printf -- '-\ticon set\tshow\ttext and bar||||icon-set\n'   # a value left and right change: the dialog's signs, and the bar's on the desktop
     [ "$OS" = Darwin ] || printf -- '-\tfont\tshow\ttext and bar||||font\n'   # a value left and right change: Monaspace's five; a Mac's text is Terminal.app's
     [ -z "$_de" ] || printf -- '-\tdialog motion\tshow\tdialog||||dialog-motion\n'   # the dialog's transitions, opening their list
+    default_apps_rows   # Firefox and Thunderbird, where they are: a switch each
     # the screensaver: the savers that run here, the one in use checked, its check moving in place; then the clock over
     # the art while the art is in use, the one saver it acts on (v0.193: on display before, the clock on wallpaper)
     [ -n "$_de" ] || return 0   # the idle screen is the desktop's
@@ -356,7 +358,7 @@ panel_rows_keyboard() {   # the layouts, the one in use marked, a new one; then 
     if [ -z "$KEYBOARD" ]; then printf -- '-\t%s\tshow\tlayouts||||own-layout\n' "$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"
     else
         _a=$(kb_active)
-        for _x in $KEYBOARD; do if [ "$_x" = "$_a" ] || [ -z "$_a" ]; then printf '%s\t%s\tshow\tlayouts\n' "$PANEL_TICK" "$_x"; else printf -- '-\t%s\tuse %s\tlayouts\n' "$_x" "$_x"; fi; done
+        for _x in $KEYBOARD; do if [ "$_x" = "$_a" ] || [ -z "$_a" ]; then printf '%s\t%s\tshow\tlayouts|%s\n' "$PANEL_TICK" "$_x" "$(kb_name "$_x")"; else printf -- '-\t%s\tuse %s\tlayouts|%s\n' "$_x" "$_x" "$(kb_name "$_x")"; fi; done
         [ -z "$_a" ] || printf '%s\t%s\tnext\tlayouts\n' "$PANEL_GO" "$(tl 'the next layout')"
     fi
     printf '%s\tadd a layout\tadd\tlayouts\n' "$PANEL_GO"
@@ -371,10 +373,10 @@ panel_rows_mouse() {   # each setting a row that changes in place (v0.169); a wo
 }
 panel_rows_touchpad() {
     input_here touchpad || printf -- '-\tno touchpad here: these apply when one is\tshow\t||||none\n'
-    printf -- '-\tspeed\tshow\t||||speed\n-\ttap to click\tshow\t||||tap-to-click\n-\tnatural scroll\tshow\t||||natural-scroll\n-\tscroll speed\tshow\t||||scroll-speed\n-\tright click\tshow\t||||right-click\n-\toff while typing\tshow\t||||off-while-typing\n-\toff with a mouse in\tshow\t||||off-with-mouse\n'
+    printf -- '-\tspeed\tshow\t||||speed\n-\ttap to click\tshow\t||||tap-to-click\n-\tnatural scroll\tshow\t||||natural-scroll\n-\tscroll speed\tshow\t||||scroll-speed\n-\tright click\tshow\t||||right-click\n-\toff while typing\tshow\t||||off-while-typing\n-\toff with a mouse\tshow\t||||off-with-mouse\n'
 }
 panel_rows_notifications() {   # do not disturb, the ones on the screen, then the history, newest first: what each said, its app a column; five unless full
-    if ! notify_up || [ -n "$(notify_other)" ]; then printf -- '-\t%s\tshow\t||||none\n' "$(notify_why)"; return 0; fi
+    if ! notify_up || [ -n "$(notify_other)" ]; then if notify_here; then _nk=none; else _nk=fault; fi; printf -- '-\t%s\tshow\t||||%s\n' "$(notify_why)" "$_nk"; return 0; fi
     if notify_dnd; then printf '%s\t%s\tdo-not-disturb off\n' "$PANEL_DOT" "$(tl 'turn off do not disturb')"; else printf -- '-\t%s\tdo-not-disturb on\n' "$(tl 'turn on do not disturb')"; fi
     _nn=$(notify_list list | grep -c . || :)
     case ${_nn:-0} in 0) ;; 1) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the one on the screen')" ;; *) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the %s on the screen' "$_nn")" ;; esac
@@ -430,33 +432,16 @@ panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.18
     if [ -n "$_pt" ]; then printf -- '-\t%s\trestart\tsystem|%s\n-\t%s\tshutdown\tsystem|%s\n' "$(tl restart)" "$_pc" "$(tl 'shut down')" "$_pc"; else printf -- '-\t%s\tshow\tsystem||||none\n' "$(power_why)"; fi   # what the machine's buttons do is no step here
     panel_rows_battery
 }
-panel_rows_notes() {   # a new note, the newest five and a more row; full, all of them; a search from Home keeps the notes that say every word
+panel_rows_notes() {   # a new note, the newest five notes (.md, from any folder) and a more row; a search from Home: the notes whose name or text holds every word
     printf '%s\t%s\tnew\n' "$PANEL_GO" "$(tl 'new note')"
-    notes_list > "$TMP/notes.l"; _n=0
-    # the full page: the notes in no category first, then each category under its heading, by name, the newest first inside it
-    # (#a5-notes); Home's short form stays the newest five from any category
-    # one sort: no category (an empty fourth field) first, then the categories by name in any case, the newest first in each
-    if [ "${2:-}" = full ] && [ -s "$TMP/notes.l" ]; then sort -t "$TAB" -k4,4f -k4,4 -k1,1nr -o "$TMP/notes.l" "$TMP/notes.l"; fi
-    _npc=''; : > "$TMP/notes.lt"   # no notes, no awk: a read of an empty folder stays in its spawn budget (#196)
-    if [ -s "$TMP/notes.l" ]; then
-        _ncf=''; [ "${2:-}" != full ] || _ncf=$TMP/notes.counts   # the full page counts each category's notes in the same awk (#196's budget)
-        notes_with_tags "$TMP/notes.l" "$_ncf" > "$TMP/notes.lt"
-    fi
-    while IFS="$TAB" read -r _e _nm _f _ntg _c; do
-        [ -z "${NOTES_WORDS:-}" ] || note_says "$_f" "$NOTES_WORDS" || continue   # a search from Home: the notes that say every word
-        # a category's own row leads its notes, as their heading: its color, its name and its count; Enter steps its color, F2
-        # renames it (#a5-notes, purple's line 62: no heading above it, the name once)
-        if [ "${2:-}" = full ] && [ -z "${NOTES_WORDS:-}" ] && [ -n "$_c" ] && [ "$_c" != "$_npc" ]; then
-            _ncn=$(C=$_c awk -F '\t' '$1 == ENVIRON["C"] { print $2 }' "$TMP/notes.counts")   # the name from the environment: -v reads a backslash as an escape
-            printf -- '-\t%s\tcategory-color %s\t%s|%s|\n' "$_c" "$_c" "$_c" "$(tln "${_ncn:-0}" '%s note' '%s notes')"
-        fi
-        _npc=$_c
-        _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 5 ]; then continue; fi
-        grep -q '[^[:space:]]' "$_f" 2>/dev/null || _nm=$(tl 'empty note')   # nothing written: its file's stamp is no title
-        _ntg=${_ntg#|}; [ -z "$_ntg" ] || _nm="$_nm  $_ntg"   # its tags after its title: typing #word finds them in the row's line
-        printf -- '-\t%s\topen %s\t%s|%s|\n' "$_nm" "$(note_id_of "$_f")" "$_c" "$(read_once "when.$_e" note_when "$_e")"   # its day once a read; its group its category's, led by that category's own row (purple's line 63: the gap, no heading words)
-    done < "$TMP/notes.lt"
-    [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(tl '%s more' $((_n - 5)))"
+    _nrf=$(notes_floor) || return 0
+    if [ -n "${NOTES_WORDS:-}" ]; then notes_found "$NOTES_WORDS" | tr '\n' '\000' | files_stats; else notes_newest; fi \
+        | awk -F "$US" -v OFS="$TAB" '{ p = substr($0, length($1 $2 $3 $4 $5) + 6); if (p !~ /[\001-\037\177]/) print $3, p }' > "$TMP/notes.l"
+    _n=$(grep -c . "$TMP/notes.l" || :); _nrm=5; [ -z "${NOTES_WORDS:-}" ] || _nrm=$FILES_FOUND_MAX
+    head -n "$_nrm" "$TMP/notes.l" | while IFS="$TAB" read -r _nre _nrp; do
+        printf -- '-\t%s\topen %s\t|%s|\n' "${_nrp##*/}" "${_nrp#"$_nrf"/}" "$(files_when "$_nre")"   # its file name, its path under the notes folder, its day
+    done
+    [ -n "${NOTES_WORDS:-}" ] || [ "${_n:-0}" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(tl '%s more' $((_n - 5)))"
 }
 panel_rows_reminders() {   # the ones due (the first with done and a snooze), then the ones ahead: all when full, else the next one; a muted line when none is; then a new reminder (v0.169)
     _first=1; _next=1

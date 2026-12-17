@@ -1,15 +1,17 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN SEEN
-# reads: APPS CONFIG DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
+# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
 noun_ok() {   # noun_ok on|off [WORD...]
     [ $# -gt 1 ] || return 0
     [ "$*" != "$1 desktop" ] && [ "$*" != "$1 login" ] || return 0
+    [ "$*" != "on terminal" ] || return 0
     _v=$1; shift; _w=$*
     case $_w in *[!\ ]*) ;; *) _w="an empty word" ;; esac
+    [ "$_v" != on ] || { echo "$(tl 'spark-shell on: %s is not known here (only desktop, login and terminal are)' "$_w")"; exit 1; }
     echo "$(tl 'spark-shell %s: %s is not known here (only desktop and login are)' "$_v" "$_w")"; exit 1
 }
 # on, on desktop and quiet boot on say what they change and ask first;
@@ -108,7 +110,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     if [ "${1:-}" = desktop ]; then
         printf '\n%s\n\n' "$(tl 'spark-shell changes how this machine works:')"
         # shellcheck disable=SC2086
-        [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND '(sudo)'
+        [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND $(default_apps_asked) '(sudo)'
         on_warning_fetches
         warn_wrap login 'logging in on tty1 starts the desktop'
         warn_wrap '' 'Alt+F2 is a plain shell'
@@ -139,12 +141,14 @@ boot_warning() {   # boot_warning SHAPE -- before quiet boot on: what it changes
     echo "$(tl 'spark-shell quiet boot off puts it back.')"
     ask_continue
 }
-cmd_on() {   # cmd_on [desktop|login]
+cmd_on() {   # cmd_on [desktop|login|terminal]
     on_warning "$@"
     noun_ok on "$@"
+    _ont=''; [ "${1:-}" != terminal ] || { _ont=1; shift; }   # the terminal, and only the parts the config already holds
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     [ "${1:-}" != login ] || [ -z "$(login_na)" ] || refuse_in login "$(login_na)"
     config_load
+    [ $# -gt 0 ] || [ -n "$_ont" ] || [ -n "$PLAN_SHOWN" ] || plan_unseen   # a plain on with no screen: the screen's marks
     plan_take
     on_config "$@"
     sudo_upfront
@@ -152,8 +156,9 @@ cmd_on() {   # cmd_on [desktop|login]
     loud && printf '== packages\n'
     plan_step "$(tl 'the packages')"
     on_packages "$@"
+    default_apps_install
     if [ "$MODE" != dry ]; then
-        case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway ;; esac
+        case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway; config_set DESKTOP_BROWSER "$DESKTOP_BROWSER"; config_set DESKTOP_MAIL "$DESKTOP_MAIL" ;; esac
         plan_write
     fi
     config_renames; config_show_renames
@@ -169,6 +174,10 @@ cmd_on() {   # cmd_on [desktop|login]
     neon_move
     faces_install
     private_dirs
+    # notes' category colors went with the categories (#a5-notes-on-files): the file by its exact path
+    if [ -f "$CONFIG_DIR/notes-colors" ] && [ ! -L "$CONFIG_DIR/notes-colors" ]; then
+        if [ "$MODE" = dry ]; then row would notes "remove ${CONFIG_DIR#"$HOME"/}/notes-colors"; else rm -f -- "$CONFIG_DIR/notes-colors" && row ok notes "${CONFIG_DIR#"$HOME"/}/notes-colors removed"; fi
+    fi
     loud && printf '\n== prompt\n'
     on_prompt
     on_terminfo
@@ -179,6 +188,7 @@ cmd_on() {   # cmd_on [desktop|login]
     done
     theme_files   # the palette first: every render reads theme.env
     render_all
+    if desktop_wanted; then default_apps_apply; fi
     plan_step "$(plan_system_said)"
     if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
@@ -219,7 +229,8 @@ on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for thi
         if [ "$DESKTOP" != sway ]; then
             if [ "$MODE" = dry ]; then row would config "DESKTOP=sway ($CONFIG)"; else changes=$((changes + 1)); fi
         fi
-        DESKTOP=sway; export DESKTOP
+        default_apps_ask
+        DESKTOP=sway; export DESKTOP DESKTOP_BROWSER DESKTOP_MAIL
     fi
 }
 on_packages() {   # on_packages [desktop|login] -- the packages row: the lists installed, or a todo; a return of 1 ends the run (set -e) before any file changes
@@ -355,6 +366,7 @@ cmd_off() {   # cmd_off [desktop|login]
         hand_back $(off_renders desktop)
         user_dirs_off
         mimeapps_off
+        default_apps_off
         art_stills_off
         portal_off
         pointer_off
@@ -391,7 +403,7 @@ cmd_off() {   # cmd_off [desktop|login]
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
     micro_settings_off
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
     old_greetd_off
@@ -515,7 +527,7 @@ off_would() {   # off_would [desktop|login]
         if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
         else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
     done
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; art_stills_off; pointer_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; art_stills_off; pointer_off; }
     old_greetd_off
     login_screen_off
     seat_off

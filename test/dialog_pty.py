@@ -828,7 +828,7 @@ def tools_walk(binary, env, home):
             held.kill()
         held.wait()
 
-    asked = lambda: "end spark-pty-sleeper" in scr.text() and "(unsaved work is lost)" in scr.text() and "keep working" in scr.text()
+    asked = lambda: "End spark-pty-sleeper?" in scr.text() and "unsaved work is lost" in scr.text() and "keep working" in scr.text()
     os.write(fd, b"running")
     time.sleep(0.5)
     os.write(fd, b"\r")
@@ -1327,8 +1327,12 @@ time.sleep(30)   # until the dialog ends it
         else:
             os.write(fd, b"notes")
             time.sleep(0.5)
+            at_enter = scr.text()[-500:]   # the found rows drawn yet or not: an Enter before them is the question (#314)
             os.write(fd, b"\r")
-        assert wait_for(lambda: "Fixture vault" in scr.text()), "notes did not open on the fixture's row"
+        # notes' own page, its back on the header with the fixture's row: home's search for "notes" lists that row too,
+        # and once the keys below went to home before Enter had opened the page (#314, #315's record: home, with notes typed in its search)
+        assert wait_for(lambda: "Fixture vault" in scr.text() and "\u2039 back" in scr.text()), "notes did not open on the fixture's row" + (
+            "" if touch else " | the screen as Enter went: %r | now: %r" % (at_enter, scr.text()[-500:]))
         if touch:
             time.sleep(0.5)   # past a double tap's time: the row's tap is its own
             tap("Fixture vault")
@@ -1337,9 +1341,16 @@ time.sleep(30)   # until the dialog ends it
                 time.sleep(0.15)
                 tap("Fixture vault")
         else:
-            os.write(fd, b"\x1b[B")   # opened from words typed, nothing is lit: an arrow lights the first row
+            # opened from words typed, nothing is lit: an arrow lights the first row. Twice since notes became files
+            # (v0.222) the page stood on notes with no row after these keys, and nothing said why (#314): the screen
+            # and the status row, which reads the lit row's line, are kept right after each key, so a failure shows
+            # whether the light went with a redraw, which a person would hit too, or the keys came before the row
+            os.write(fd, b"\x1b[B")
             time.sleep(0.3)
+            after_down = (scr.text()[-500:], "".join(scr.cells[35]).strip())
             os.write(fd, b"\r")
+            time.sleep(0.3)
+            after_enter = (scr.text()[-500:], "".join(scr.cells[35]).strip())
         if wait_for(lambda: b"Password: " in seen or "keep working" in scr.text(), 5) and b"Password: " not in seen:
             if touch:
                 time.sleep(0.6)   # a tap within a double tap's time of the question is ignored (v0.129.3)
@@ -1352,7 +1363,9 @@ time.sleep(30)   # until the dialog ends it
                 os.write(fd, b"\x1b[A")   # keep working is lit first: Up to the verb, Enter is the yes
                 time.sleep(0.3)
                 os.write(fd, b"\r")
-        assert wait_for(lambda: b"Password: " in seen, 10), "the agent did not prompt"
+        assert wait_for(lambda: b"Password: " in seen, 10), "the agent did not prompt" + (
+            "" if touch else " | after Down, status row %r, screen %r | after Enter, status row %r, screen %r"
+            % (after_down[1], after_down[0], after_enter[1], after_enter[0]))
         handed = len(seen)
         os.write(fd, b"fixture-secret\r")
         assert wait_for(lambda: any("call" in r for r in records()), 15), "the step did not end"

@@ -1,0 +1,214 @@
+//! The question a step asks before it runs, in plain words: what will happen to what, the choice, and what it costs. A
+//! step's command is never its question; a step with no words here keeps its own line.
+use serde_json::Value;
+use spark_theme::lang::{tr, trc, trf};
+
+use crate::model::{Call, Row};
+
+pub struct Question {
+    /// What will happen, a question: "Remove the printer Office?"
+    pub heading: String,
+    /// The choice that does it: "remove".
+    pub verb: String,
+    /// What it costs, or what comes after.
+    pub note: Option<String>,
+}
+
+/// An id no person reads: a digest, or a name that ends in one.
+fn opaque(s: &str) -> bool {
+    s.rsplit([':', '/', '-'])
+        .next()
+        .is_some_and(|t| t.len() >= 16 && t.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// An argument's value as a person reads it.
+fn shown(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Array(a) => a.iter().map(shown).collect::<Vec<_>>().join(" "),
+        v => v.to_string(),
+    }
+}
+
+/// Every value a step sets but the thing it sets them on, each with its name.
+fn values(call: &Call, but: &str) -> Option<String> {
+    let all = call.arguments.iter().filter(|(k, v)| k.as_str() != but && !v.is_null() && !shown(v).is_empty());
+    let said: Vec<String> = all.map(|(k, v)| format!("{} {}", tr(&k.replace('_', " ")), shown(v))).collect();
+    (!said.is_empty()).then(|| said.join(", "))
+}
+
+/// The argument that names what a step acts on.
+fn subject(call: &Call) -> Option<(&str, &str)> {
+    const KEYS: [&str; 12] = [
+        "rule", "name", "layout", "address", "job", "id", "profile", "zone", "device", "target", "prepared", "scanner",
+    ];
+    KEYS.iter().find_map(|k| call.arguments.get(*k).and_then(Value::as_str).map(|v| (*k, v)))
+}
+
+/// What the step acts on, as its row says it: a row that holds the step among its own, then the row whose step acts on
+/// the same thing; else the argument itself, where a person can read it.
+fn name_of(call: &Call, rows: &[&Row]) -> Option<String> {
+    let (key, value) = subject(call)?;
+    let holds = |c: &Call| c.arguments.get(key).and_then(Value::as_str) == Some(value);
+    let row = rows.iter().find(|r| r.more.iter().chain(r.delete.iter()).any(holds)).or_else(|| {
+        rows.iter()
+            .find(|r| r.tool.as_ref().is_some_and(|t| t.said.is_some() && t.name != call.name && holds(t)))
+    });
+    match row {
+        // a layout's row says its code, and its name beside it
+        Some(r) if call.name == "keyboard_remove" => Some(r.columns.first().filter(|c| !c.is_empty()).unwrap_or(&r.text).clone()),
+        // a firewall's rule, whose port and interface are what tells it from the next
+        Some(r) if matches!(call.name.as_str(), "firewall_remove_rule" | "firewall_rule") => {
+            Some(std::iter::once(&r.text).chain(&r.columns).cloned().collect::<Vec<_>>().join(" "))
+        }
+        Some(r) => Some(r.text.clone()),
+        None => (!opaque(value)).then(|| value.to_string()),
+    }
+}
+
+/// The question of a step on a page's rows. None where the step has no words here, or names something no row and no
+/// argument says in words: its line is shown then, so nothing runs unnamed.
+pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
+    let arg = |k: &str| call.arguments.get(k).and_then(Value::as_str).filter(|v| !v.is_empty());
+    let lost = || Some(tr("unsaved work is lost"));
+    let drops = || Some(tr("the connection may drop"));
+    let never = || Some(tr("this can't be undone"));
+    let again = || Some(tr("you can add it again"));
+    // the steps that act on one thing only
+    let alone = match call.name.as_str() {
+        "power_shutdown" => Some((tr("Shut the machine down?"), tr("shut down"), Some(tr("everything open closes")))),
+        "power_restart" => Some((tr("Restart the machine?"), tr("restart"), Some(tr("everything open closes")))),
+        "power_logout" => Some((tr("Log out?"), tr("log out"), Some(tr("every window closes")))),
+        "files_empty" => Some((tr("Empty the trash?"), tr("empty the trash"), Some(tr("everything in it is deleted for good")))),
+        "wifi_setup" => Some((
+            tr("Set up Wi-Fi on this machine?"),
+            tr("set up"),
+            Some(tr("the network manager is installed and turned on")),
+        )),
+        "bt_power" if arg("state") == Some("off") => Some((tr("Turn Bluetooth off?"), tr("turn off"), None)),
+        "bt_power" => Some((tr("Turn Bluetooth on?"), tr("turn on"), None)),
+        "lan_auto" | "wifi_auto" => Some((tr("Get the network address automatically?"), tr("change"), drops())),
+        "lan_restore" | "wifi_restore" => Some((tr("Put the network settings back as they were?"), trc("hint", "put back"), drops())),
+        "firewall_enable" => Some((tr("Turn the firewall on?"), tr("turn on"), Some(tr("you keep it or it goes back by itself")))),
+        "firewall_disable" => Some((tr("Turn the firewall off?"), tr("turn off"), Some(tr("you keep it or it goes back by itself")))),
+        "firewall_reconcile" | "firewall_adopt" => Some((
+            tr("Take the firewall as it is now?"),
+            tr("take it"),
+            Some(tr("the change that was cut short can't be undone")),
+        )),
+        "firewall_confirm" => Some((tr("Keep the firewall as it is now?"), tr("keep it"), None)),
+        "firewall_cancel" | "firewall_undo" => Some((tr("Put the firewall back as it was?"), trc("hint", "put back"), None)),
+        "vpn_restore" => Some((tr("Put the VPN back as it was?"), trc("hint", "put back"), drops())),
+        "scanners_discard" => Some((tr("Throw the scanned pages away?"), tr("throw away"), never())),
+        _ => None,
+    };
+    if let Some((heading, verb, note)) = alone {
+        return Some(Question { heading, verb, note });
+    }
+    // the firewall's policy: every value it would set is in the question
+    let verdict = |k: &str| arg(k).map(tr);
+    if let ("firewall_defaults", Some(i), Some(o)) = (call.name.as_str(), verdict("inbound"), verdict("outbound")) {
+        return Some(Question {
+            heading: tr("Change what the firewall lets through?"),
+            verb: tr("change"),
+            note: Some(format!("{}, {}", trf("inbound %s", &i), trf("outbound %s", &o))),
+        });
+    }
+    if let ("firewall_rule", Some(v), Some(d)) = (call.name.as_str(), verdict("verdict"), arg("direction")) {
+        let d = if d == "input" { tr("inbound") } else { tr("outbound") };
+        // no port and no interface named is every one of them, and the question says so
+        let port = call.arguments.get("port").map(shown).filter(|p| !p.is_empty() && p != "0" && p != "null");
+        let port = port.map_or_else(|| tr("all ports"), |p| trf("port %s", &p));
+        let through = arg("interface").map_or_else(|| tr("all interfaces"), str::to_string);
+        let rule = [v, d, arg("protocol").unwrap_or("any").to_string()].join(" ");
+        if arg("rule") == Some("new") {
+            return Some(Question {
+                heading: trf("Add the firewall rule %s?", &rule),
+                verb: tr("add"),
+                note: Some(format!("{port}, {through}")),
+            });
+        }
+        // a rule that is there already: the question names it as its row does, and the note says what it becomes
+        return Some(Question {
+            heading: trf("Change the firewall rule %s?", &name_of(call, rows)?),
+            verb: tr("change"),
+            note: Some(trf("it becomes %s", &format!("{rule}, {port}, {through}"))),
+        });
+    }
+    // the addresses: what will be set is the question
+    if let ("lan_address" | "wifi_address" | "lan_dns" | "wifi_dns", Some(to)) = (call.name.as_str(), arg("address").or_else(|| arg("servers"))) {
+        let heading = match call.name.ends_with("_dns") {
+            true if to == "auto" => tr("Use the network's own DNS servers?"),
+            true => trf("Use the DNS servers %s?", to),
+            false => trf("Set the network address to %s?", to),
+        };
+        let note = match arg("gateway") {
+            Some(g) => Some(format!("{}. {}", trf("gateway %s", g), tr("the connection may drop"))),
+            None => drops(),
+        };
+        return Some(Question {
+            heading,
+            verb: tr("change"),
+            note,
+        });
+    }
+    let name = name_of(call, rows)?;
+    let n = name.as_str();
+    let (heading, verb, note) = match call.name.as_str() {
+        "window_close" => (trf("Close %s?", n), tr("close"), never()),
+        "window_end" | "system_end" => (trf("End %s?", n), tr("end"), lost()),
+        "window_force" | "system_force" => (trf("Force %s to end?", n), tr("force"), lost()),
+        "keyboard_remove" => (trf("Remove the %s keyboard layout?", n), tr("remove"), again()),
+        "wifi_connect" => (trf("Connect to the network %s?", n), tr("connect"), None),
+        "wifi_hidden" => (trf("Connect to the hidden network %s?", n), tr("connect"), drops()),
+        "wifi_disconnect" => (trf("Disconnect from the network %s?", n), tr("disconnect"), None),
+        "wifi_forget" => (trf("Forget the network %s?", n), tr("forget"), Some(tr("joining it again takes its password"))),
+        "bt_pair" => (trf("Pair with %s?", n), tr("pair"), None),
+        "bt_connect" | "vpn_connect_saved" | "vpn_authenticate" | "vpn_connect" | "storage_connect" => (trf("Connect to %s?", n), tr("connect"), None),
+        "bt_disconnect" | "vpn_disconnect" | "storage_disconnect" => (trf("Disconnect from %s?", n), tr("disconnect"), None),
+        "bt_remove" => (trf("Remove the device %s?", n), tr("remove"), Some(tr("pair it again to connect"))),
+        "printers_add" => (trf("Add the printer %s?", n), tr("add"), None),
+        "printers_remove" => (trf("Remove the printer %s?", n), tr("remove"), Some(tr("its settings are lost"))),
+        "printers_test" => (trf("Print a test page on %s?", n), tr("print"), None),
+        "printers_cancel" => (trf("Cancel printing %s?", n), tr("cancel printing"), never()),
+        "scanners_document" => (trf("Scan a document with %s?", n), tr("scan"), None),
+        "scanners_page" => (trf("Scan one more page with %s?", n), tr("scan"), None),
+        "scanners_photo" => (trf("Scan a photo with %s?", n), tr("scan"), None),
+        "storage_mount" | "storage_open" => (trf("Open the drive %s?", n), tr("open"), None),
+        "storage_unmount" => (trf("Close the drive %s?", n), tr("close"), None),
+        "storage_eject" => (trf("Eject %s?", n), tr("eject"), None),
+        "storage_lock" => (trf("Lock the drive %s?", n), tr("lock"), None),
+        "storage_login" if arg("state") == Some("off") => (trf("Stop connecting %s at login?", n), tr("turn off"), None),
+        "storage_login" => (trf("Connect %s at every login?", n), tr("turn on"), None),
+        "storage_forget" => (
+            trf("Forget the network drive %s?", n),
+            tr("forget"),
+            Some(tr("its password stays in the keyring")),
+        ),
+        "storage_restore" => (trf("Put the network drive %s back as it was?", n), trc("hint", "put back"), None),
+        "clock_zone" => (trf("Set the time zone to %s?", n), tr("change"), None),
+        "theme_delete" => (trf("Delete the theme %s?", n), tr("delete"), None),
+        "passwords_remove" => (trf("Remove the password %s?", n), tr("remove"), never()),
+        "accounts_disable" => (trf("Stop %s from signing in?", n), tr("disable"), Some(tr("the account's files stay"))),
+        "accounts_remove" if arg("home") == Some("delete") => (
+            trf("Remove the account %s and its home folder?", n),
+            tr("remove"),
+            Some(tr("its files are deleted for good")),
+        ),
+        "accounts_remove" => (trf("Remove the account %s?", n), tr("remove"), Some(tr("its home folder stays"))),
+        "accounts_group_remove" => (trf("Remove the group %s?", n), tr("remove"), Some(tr("its members stay"))),
+        "accounts_member_remove" => {
+            let heading = tr("Take %s out of the group %s?").replacen("%s", n, 1).replacen("%s", arg("group")?, 1);
+            (heading, tr("take out"), None)
+        }
+        "firewall_remove_rule" => (trf("Remove the firewall rule %s?", n), tr("remove"), None),
+        "vpn_remove" => (trf("Remove the VPN %s?", n), tr("remove"), never()),
+        "vpn_wireguard_endpoint" | "vpn_openvpn_endpoint" => (trf("Change the server of the VPN %s?", n), tr("change"), values(call, "profile")),
+        "vpn_address" => (trf("Change the address of the VPN %s?", n), tr("change"), values(call, "profile")),
+        "vpn_dns" => (trf("Change the DNS servers of the VPN %s?", n), tr("change"), values(call, "profile")),
+        "vpn_route" | "vpn_routing" | "vpn_wireguard_routes" => (trf("Change the routes of the VPN %s?", n), tr("change"), values(call, "profile")),
+        "vpn_import_create" => (trf("Save the VPN %s?", n), tr("save"), None),
+        _ => return None,
+    };
+    Some(Question { heading, verb, note })
+}

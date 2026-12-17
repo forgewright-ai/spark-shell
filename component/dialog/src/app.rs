@@ -37,6 +37,9 @@ pub enum HintKey {
     /// The lit file or folder, or the selected ones, in a zip (v0.194).
     Compress,
     Select,
+    /// Every row the list of files shows, and the selection let go.
+    SelectAll,
+    DeselectAll,
     Pane,
     /// The undo at hand, anywhere in Home (#a4-trash-undo): Ctrl+Z by default.
     Undo,
@@ -151,7 +154,7 @@ impl App {
         let Mode::Ask { step, field, masked } = &self.mode else { return None };
         match step.call.name.as_str() {
             "layout_save" => return Some(spark_theme::lang::tr("a name for this layout")),
-            "layout_rename" | "notes_rename" | "files_rename" => return Some(spark_theme::lang::tr("new name")),
+            "layout_rename" | "files_rename" => return Some(spark_theme::lang::tr("new name")),
             _ => {}
         }
         let plain = field.replace('_', " ");
@@ -265,6 +268,49 @@ pub const OWN_PICK: [&str; 12] = [
     "storage_login",
 ];
 
+/// The steps that remove the object a row is, by their exact names: F8 and Delete run the row's own, the first its
+/// steps name, so an account keeps its home folder and a group goes whole. Files and notes trash by files' own step.
+pub const REMOVALS: [&str; 16] = [
+    "layout_delete",
+    "reminders_delete",
+    "theme_delete",
+    "storage_forget",
+    "clipboard_remove",
+    "wifi_forget",
+    "bt_remove",
+    "keyboard_remove",
+    "printers_remove",
+    "vpn_remove",
+    "firewall_remove_rule",
+    "passwords_remove",
+    "accounts_remove",
+    "accounts_group_remove",
+    "timer_stop",
+    "stopwatch_clear",
+];
+
+/// The removals their provider calls destructive that a person's own key or click runs with no question: each writes
+/// its undo before it acts and refuses where it cannot. Their words typed or said ask, and so does the model's call.
+pub const OWN_REMOVAL: [&str; 2] = ["theme_delete", "storage_forget"];
+
+/// The undos that bring a removed thing back. One of these is kept when a later step takes its place at hand, so
+/// Ctrl+Z walks back every removal; a setting's undo goes with the next step, as it always did.
+const BRINGS_BACK: [&str; 6] = [
+    "files_restore",
+    "layout_restore",
+    "reminders_restore",
+    "theme_restore",
+    "storage_restore",
+    "clipboard_restore",
+];
+
+/// An undo a later step took the place of, at hand again once the later one is used: a removal's steps (a batch of
+/// files holds several), or Apps' preferences as they were.
+pub enum Older {
+    Steps(Vec<Step>),
+    Apps(Box<crate::apps::preferences::Preferences>),
+}
+
 /// The home's destinations: a name, what it is for, the sections it holds. Home rows are places;
 /// commands are verbs; AI is what the prompt does, not a place.
 pub struct Dest {
@@ -327,16 +373,6 @@ pub const SYSTEM_DEST: usize = 6;
 pub const CALENDAR_DEST: usize = 4;
 pub const WORKSPACE_DEST: usize = 2;
 /// The steps of the workspace place whose receipt stands on the status row, as a change of Apps does (the dialog design notes).
-/// The note steps that say their receipt on the status row, with its undo (#a5-notes): F8 leaves "undo Ctrl+Z", as files do.
-const NOTES_SAYS: [&str; 6] = [
-    "notes_trash",
-    "notes_restore",
-    "notes_move",
-    "notes_rename",
-    "notes_category_rename",
-    "notes_category_color",
-];
-
 const WORKSPACE_SAYS: [&str; 13] = [
     "window_split",
     "window_tabs",
@@ -359,7 +395,7 @@ pub const SETTINGS: [(&str, &str, &str); 25] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
-    ("home", "home", "apps, search and ask"),
+    ("home", "home window", "apps, search and ask"),
     ("out", "sound", "output and volume"),
     ("mic", "microphone", "input and level"),
     ("media", "media", "what plays, and its controls"),
@@ -378,7 +414,7 @@ pub const SETTINGS: [(&str, &str, &str); 25] = [
     ("power", "power", "lock, suspend, restart"),
     ("bat", "battery", "charge"),
     ("passwords", "passwords", "saved passwords and the keyring"),
-    ("accounts", "accounts", "people, their roles, the AI's reach"),
+    ("accounts", "accounts", "people, their roles, AI access"),
     ("language", "language & region", "words, dates and units"),
     ("connections", "connections", "tools and the model"),
 ];
@@ -809,6 +845,17 @@ pub struct Picking {
 /// The longest the home's first rows have the Read bar, from the dialog's start.
 const HOME_READ_MS: u128 = 10_000;
 
+/// The page a click falls on: the view, the page of apps and of files, and whether a question is asked.
+pub type ClickPage = (View, crate::apps::Page, crate::files::Page, std::mem::Discriminant<Mode>);
+
+/// A click or a tap on a row (the click rule): its row's id, the page it fell on, when, and whether it acted.
+pub struct LastClick {
+    pub row: Option<String>,
+    pub page: ClickPage,
+    pub at: Instant,
+    pub acted: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum View {
     Home,
@@ -894,6 +941,13 @@ pub struct Step {
     pub line: String,
     /// Typed words made it, not a click: its receipt is said in the reply row (#196).
     pub typed: bool,
+}
+
+/// A list as it stood when a row's steps opened over it: its items, the row lit and where it was scrolled to.
+pub struct Behind {
+    pub items: Vec<Item>,
+    pub lit: usize,
+    pub scroll: usize,
 }
 
 /// The commands spark planned for words, in the input box where the words were typed, as spark's own
@@ -1131,6 +1185,8 @@ pub struct App {
     pub apps: crate::apps::State,
     /// Files' own state over the folder list: checks, pages, the other pane, a batch (crate::files).
     pub files: crate::files::State,
+    /// The notes folder while the notes page shows files' view of it: the floor no list, key or pick goes above (crate::notes).
+    pub notes_floor: Option<String>,
     /// The display section's: the screen chosen in its map, a drag of one, a change on trial (crate::display).
     pub display: crate::display::State,
     pub window_focused: bool,
@@ -1148,6 +1204,8 @@ pub struct App {
     pub folder: Option<(usize, String, Rows)>,
     /// The row whose steps are shown (View::Steps), as it was when F9 opened them.
     pub steps_row: Option<model::Row>,
+    /// The list those steps were opened from, as it stood: it stays beside them where the window holds both.
+    pub behind: Option<Behind>,
     /// The row whose names are shown as a list (v0.190), with its provider: what VALUES lists.
     pub values_row: Option<(usize, model::Row)>,
     /// The heading shown alone in the workspace place (the dialog design notes).
@@ -1185,6 +1243,9 @@ pub struct App {
     keypad_for: Option<(u8, String, View)>,
     /// The press being handled is a finger's: the window says so before its button.
     pub finger: bool,
+    /// The press being let go is a finger's long press on a row (the click rule): it lights the row and opens its
+    /// actions, and never runs it.
+    pub long_press: bool,
     /// The docked keyboard home brought for a plain field, and whether one can come here (spark-shell and sway).
     pub dock: Dock,
     pub dock_able: bool,
@@ -1209,6 +1270,10 @@ pub struct App {
     /// The reply as the clock last saw it, and since when: a receipt leaves after RECEIPT_STAYS.
     reply_seen: Option<(Reply, Instant)>,
     pub undo: Option<Step>,
+    /// The removals' undos behind the one at hand, the newest last. Never one here with none at hand.
+    pub older: Vec<Older>,
+    /// The undo under way is the person's own key or click, never typed, said or planned.
+    undo_own: bool,
     pub queue: VecDeque<Step>,
     /// The commands spark planned, waiting in the input box for Enter (#53).
     pub staged: Option<Staged>,
@@ -1220,10 +1285,8 @@ pub struct App {
     pub stow: bool,
     /// A launch no window has confirmed, and until when the focus leaving home is taken for that app's window.
     pub launch_wait: Option<Instant>,
-    /// The last click on an object's row, and when: a second within DOUBLE_CLICK acts on it (the dialog design notes).
-    pub last_click: Option<(Option<String>, Instant)>,
-    /// When a click last opened a question or fell on one just opened: a click close behind it is the same hand, no answer.
-    pub question_click: Option<Instant>,
+    /// The last click or tap on a row (the click rule): a second within DOUBLE_CLICK acts only on it.
+    pub last_click: Option<LastClick>,
     pub busy_since: Option<Instant>,
     pub frame: u64,
     /// The theme's glyph family (#248): its signs, and the frames of every wait. GLYPH_FAMILY at the start, and a
@@ -1352,7 +1415,7 @@ fn view_named(providers: &[Provider], name: &str) -> Option<View> {
     match name {
         "apps" => Some(View::Apps),
         "about" => Some(View::About),
-        "chat" => Some(View::Conversation),
+        "chat" | "spark" => Some(View::Conversation),
         "help" => Some(View::Help),
         "clock" | "reminders" => Some(View::Dest(CALENDAR_DEST)), // the bar's clock opens the Calendar
         "window" | "layout" => Some(View::Dest(WORKSPACE_DEST)),
@@ -1380,6 +1443,30 @@ fn key_settings_steps(rows: &mut [model::Row], key: &str) {
     {
         c.key = Some(key.to_string());
     }
+}
+
+/// The removal key worn by each row's own removal, so its actions show it.
+fn key_removals(rows: &mut [model::Row], key: &str) {
+    if key.is_empty() {
+        return;
+    }
+    for r in rows.iter_mut() {
+        let Some(own) = r.delete.clone() else { continue };
+        if let Some(c) = r.more.iter_mut().find(|c| c.name == own.name && c.arguments == own.arguments) {
+            c.key = Some(key.to_string());
+        }
+    }
+}
+
+/// A timer's time left in the words src/timer.sh's timer_words_left says on the bar: minutes until the last minute,
+/// then seconds.
+fn time_left(seconds: u64) -> String {
+    let words = if seconds > 60 {
+        spark_theme::lang::tr("%s min").replacen("%s", &seconds.div_ceil(60).to_string(), 1)
+    } else {
+        spark_theme::lang::tr("%s s").replacen("%s", &seconds.to_string(), 1)
+    };
+    spark_theme::lang::tr("%s left").replacen("%s", &words, 1)
 }
 
 fn key_new_rows(rows: &mut [model::Row], key: &str) {
@@ -1421,6 +1508,7 @@ impl App {
             prompts: Default::default(),
             apps: crate::apps::State::default(),
             files: crate::files::State::default(),
+            notes_floor: None,
             display: Default::default(),
             window_focused: true,
             want_serial: 0,
@@ -1447,6 +1535,7 @@ impl App {
             keypad: crate::keypad::Keypad::default(),
             keypad_for: None,
             finger: false,
+            long_press: false,
             dock: Dock::Off,
             undock_owed: false,
             dock_able: std::env::var_os("SWAYSOCK").is_some(),
@@ -1463,6 +1552,8 @@ impl App {
             reply: None,
             reply_seen: None,
             undo: None,
+            older: vec![],
+            undo_own: false,
             queue: VecDeque::new(),
             staged: None,
             running: None,
@@ -1470,7 +1561,6 @@ impl App {
             stow: false,
             launch_wait: None,
             last_click: None,
-            question_click: None,
             busy_since: None,
             frame: 0,
             glyphs: crate::glyphs::STONE,
@@ -1519,6 +1609,7 @@ impl App {
             films_want: None,
             preview_pages: 1,
             steps_row: None,
+            behind: None,
             values_row: None,
             ws_filter: None,
             hits: vec![],
@@ -2118,6 +2209,7 @@ impl App {
                     }
                     key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
                     key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
+                    key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
                     self.providers[idx].rows = rows;
                     self.hold_rows(idx);
                     self.providers[idx].ready = true;
@@ -2131,6 +2223,11 @@ impl App {
                                 self.keypad_for = Some(self.pad_key());
                             }
                             self.read_folder(idx, &root);
+                        } else if self.providers[idx].label == "notes" {
+                            // opened on notes (--home notes): the notes page, files' view of the notes folder (crate::notes)
+                            let page = crate::notes::FOLDER.to_string();
+                            self.view = View::Folder(idx, page.clone());
+                            self.read_folder(idx, &page);
                         }
                     }
                 }
@@ -2153,6 +2250,7 @@ impl App {
                     self.told(idx, &told);
                 }
                 self.files_land(idx, n, of, rows, error);
+                self.notes_arrive(idx);
             }
             Kind::Hits => {
                 // what a provider found for the words: kept for the words typed now, an answer for older words lands nowhere
@@ -2495,7 +2593,15 @@ impl App {
         // a theme is shown by its title (Mars Conquest) and still found by the name a command takes (mars-conquest),
         // which its row's id ends with
         let name = row.id.strip_prefix("theme:").and_then(|id| id.rsplit(':').next()).unwrap_or("");
-        let hay = format!("{} {} {} {}", self.providers[prov].label, row.text, row.line.as_deref().unwrap_or(""), name).to_lowercase();
+        let hay = format!(
+            "{} {} {} {} {}",
+            self.providers[prov].label,
+            row.text,
+            row.also,
+            row.line.as_deref().unwrap_or(""),
+            name
+        )
+        .to_lowercase();
         words.to_lowercase().split_whitespace().all(|w| hay.contains(w))
     }
 
@@ -2602,8 +2708,7 @@ impl App {
                 if !rows.is_empty() {
                     rows.push(Item::Blank);
                 }
-                // a group led by its own heading row (a category of notes, #a5-notes) keeps its gap and draws no words above it
-                if let Some(g) = r.group.as_ref().filter(|_| !choice && r.sign != "heading") {
+                if let Some(g) = r.group.as_ref().filter(|_| !choice) {
                     rows.push(Item::Heading(g.clone()));
                 }
                 group = r.group.clone();
@@ -2743,10 +2848,10 @@ impl App {
     fn help_first(&self) -> Option<&'static str> {
         let label = |p: &usize| self.providers.get(*p).map(|x| x.label.as_str()).unwrap_or("");
         match self.came_from.last()? {
+            View::Folder(..) if self.notes_floor.is_some() => Some("notes"),
             View::Folder(p, _) | View::Section(p) if label(p) == "files" => Some("files"),
             View::Folder(p, _) | View::Section(p) if label(p) == "display" => Some("display"),
             View::Folder(p, _) | View::Section(p) if label(p) == "bar" => Some("bar"),
-            View::Section(p) if label(p) == "notes" => Some("notes"),
             View::Dest(d) if *d == CALENDAR_DEST => Some("calendar"),
             View::Preview => Some("view"),
             View::Apps => Some("apps"),
@@ -3029,6 +3134,7 @@ impl App {
                 Some(row) => self.steps_row = Some(row),
                 None if matches!(self.view, View::Steps(_)) => {
                     self.steps_row = None;
+                    self.behind = None;
                     if let Some(v) = self.came_from.pop() {
                         self.go_back(v);
                     }
@@ -3718,11 +3824,11 @@ impl App {
                 if !self.home_finds(p, r) {
                     continue;
                 }
-                let sc = search::score(&words, &r.text).or_else(|| {
+                let sc = r.score(&words).or_else(|| {
                     // every word in the row's words or the section's name, and one at least in the row's
                     let own: Vec<String> = words.iter().filter(|w| !names(w)).cloned().collect();
                     (own.len() < words.len())
-                        .then(|| if own.is_empty() { Some(search::NEAR) } else { search::score(&own, &r.text) })
+                        .then(|| if own.is_empty() { Some(search::NEAR) } else { r.score(&own) })
                         .flatten()
                 });
                 if let Some(sc) = sc {
@@ -3737,7 +3843,7 @@ impl App {
                     continue;
                 }
                 // the provider found it: by its name (a file), or by what it says (a note, whose name may hold none of the words)
-                let sc = search::score(&words, &r.text).unwrap_or(search::NEAR);
+                let sc = r.score(&words).unwrap_or(search::NEAR);
                 add(Found::of(&self.providers[*p].label), sc, &r.text, Item::Hit(i), &mut all);
             }
         }
@@ -3759,6 +3865,7 @@ impl App {
             indent: 4,
             value_muted: true,
             icon,
+            object: true, // whatever page the apps were left on
             ..crate::apps::Line::default()
         })
     }
@@ -3831,7 +3938,10 @@ impl App {
                 let calls = r.calls();
                 let human_only = !calls.is_empty() && !calls.iter().any(|call| prov.tools.iter().any(|tool| tool.name == call.name && !tool.person));
                 if !human_only && self.home_finds(p, r) {
-                    let text = r.line.clone().unwrap_or_else(|| format!("{}: {}", section, r.text));
+                    let text = r
+                        .line
+                        .clone()
+                        .unwrap_or_else(|| format!("{}: {}", section, if r.also.is_empty() { &r.text } else { &r.also }));
                     out.push((Item::Row(p, i), text));
                 }
             }
@@ -4031,55 +4141,62 @@ impl App {
         }
     }
 
-    /// Words that open nothing, wrapped to the content's width.
-    /// The question's page for a risky step: its line as the heading, what it does in parentheses under it, a row
-    /// of air, then the verb's row and keep working.
+    /// The question's page for a risky step: what will happen as the heading, what it costs under it, a row of air, then
+    /// the verb's row and keep working.
     fn question_items(&self, step: &Step) -> Vec<Item> {
-        // a batch purge's one question: the count, its names and that it cannot be undone (#a4-trash-select)
-        if let Some((heading, note)) = self.files_purge_question(&step.call) {
-            let mut list = vec![Item::Heading(heading)];
-            for l in crate::ui::wrap(&note, self.col_w().saturating_sub(8).max(10) as usize) {
-                list.push(Item::Text(format!("  {}", l), true));
-            }
-            list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
-            return list;
+        let q = self.question(step);
+        let mut list = vec![Item::Heading(q.heading)];
+        for l in q.note.iter().flat_map(|n| crate::ui::wrap(n, self.col_w().saturating_sub(8).max(10) as usize)) {
+            list.push(Item::Text(format!("  {}", l), true));
         }
-        let mut list = vec![Item::Heading(self.question_line(step))];
-        if let Some(note) = self.question_note(step) {
-            for l in crate::ui::wrap(&format!("({})", note), self.col_w().saturating_sub(8).max(10) as usize) {
-                list.push(Item::Text(format!("  {}", l), true));
-            }
-        }
-        list.push(Item::Blank);
-        list.push(Item::Question(true));
-        list.push(Item::Question(false));
+        list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
         list
     }
 
-    /// What the step does, in one line: the last sentence of its tool's description, lowercase, its period dropped.
-    fn question_note(&self, step: &Step) -> Option<String> {
-        let d = self.tool_of(step)?.description.trim().trim_end_matches('.').to_string();
-        let last = d.rsplit(". ").next().unwrap_or(&d).trim().to_lowercase();
-        (!last.is_empty()).then(|| spark_theme::lang::tr(&last))
-    }
-
-    /// The question's words: the row's own text where the step is a row's (`shutdown`), else the step's line
-    /// (`close the window firefox`, as spark planned it), lowercase.
-    fn question_line(&self, step: &Step) -> String {
-        if self.files_purge_question(&step.call).is_some() {
-            return spark_theme::lang::tr("delete for good").to_string();
+    /// The question a step asks: a purge's, by its names; a step's plain words; else its own line and the last sentence of
+    /// its tool's description, so a step with no words here still says what it is.
+    fn question(&self, step: &Step) -> crate::question::Question {
+        use crate::question::Question;
+        // a batch purge's one question: the count, its names and that it cannot be undone (#a4-trash-select)
+        if let Some((heading, note)) = self.files_purge_question(&step.call) {
+            let verb = spark_theme::lang::tr("delete for good");
+            return Question {
+                heading,
+                verb,
+                note: Some(note),
+            };
         }
-        self.providers
-            .get(step.prov)
-            .and_then(|p| p.rows.rows.iter().find(|r| r.tool.as_ref() == Some(&step.call)))
-            .map(|r| r.text.to_lowercase())
-            .unwrap_or_else(|| step.line.to_lowercase())
+        let mine = |p: usize| p == step.prov;
+        let rows: Vec<&model::Row> = self
+            .steps_row
+            .iter()
+            .filter(|_| self.view == View::Steps(step.prov))
+            .chain(self.folder.iter().filter(|(p, _, _)| mine(*p)).flat_map(|(_, _, rows)| rows.rows.iter()))
+            .chain(self.providers.get(step.prov).into_iter().flat_map(|p| p.rows.rows.iter()))
+            .collect();
+        if let Some(q) = crate::question::of(&step.call, &rows) {
+            return q;
+        }
+        let line = rows
+            .iter()
+            .find(|r| r.tool.as_ref() == Some(&step.call))
+            .map_or_else(|| step.line.to_lowercase(), |r| r.text.to_lowercase());
+        let note = self.tool_of(step).and_then(|t| {
+            let d = t.description.trim().trim_end_matches('.');
+            let last = d.rsplit(". ").next().unwrap_or(d).trim().to_lowercase();
+            (!last.is_empty()).then(|| spark_theme::lang::tr(&last))
+        });
+        Question {
+            heading: line.clone(),
+            verb: line,
+            note,
+        }
     }
 
     /// The verb's row of the question.
     pub fn question_verb(&self) -> String {
         match &self.mode {
-            Mode::Confirm(s) => self.question_line(s),
+            Mode::Confirm(s) => self.question(s).verb,
             _ => String::new(),
         }
     }
@@ -4186,7 +4303,9 @@ impl App {
             .and_then(|id| id.rsplit(':').next())
             .map(str::to_lowercase)
             .unwrap_or_default();
-        score(&name).max(if other.is_empty() { 0 } else { score(&other) })
+        // a switch is named by its verb too
+        let also = self.row_ref(it).map(|r| r.also.to_lowercase()).unwrap_or_default();
+        [other, also].iter().filter(|n| !n.is_empty()).map(|n| score(n)).fold(score(&name), u8::max)
     }
 
     /// The pick lit as words are typed: the one they name best; the request when they name none (#28),
@@ -4740,17 +4859,44 @@ impl App {
             && self.pending.is_none()
     }
 
-    /// Delete on a lit row that names a delete of its own (a clipboard entry, A4) runs that step, while the prompt has no
-    /// letter at its cursor to delete.
-    fn row_delete(&mut self) -> bool {
-        let prompt_done = self.cursor >= self.input.chars().count();
-        if !(self.in_list && prompt_done && self.mode == Mode::Normal && self.pending.is_none() && self.chip_focus.is_none()) {
+    /// Whether Delete is the list's: a row lit, and the keys handed to the list or no word on the prompt to edit (a page
+    /// just opened, its first row lit).
+    fn delete_is_the_lists(&self) -> bool {
+        let free = self.mode == Mode::Normal && self.chip_focus.is_none() && self.pending.is_none();
+        self.in_list && free && (self.list_keys || self.input.is_empty())
+    }
+
+    /// Delete removes the lit object where it is the list's; on the prompt it edits the words. False there.
+    fn delete_removes(&mut self) -> bool {
+        if !self.delete_is_the_lists() {
             return false;
+        }
+        if self.files_pane_view().is_some() {
+            self.files_key(HintKey::Trash);
+            return true;
+        }
+        self.row_remove()
+    }
+
+    /// The lit object's removal, as its own step: a row's, or a category of Apps. False where the row has none.
+    fn row_remove(&mut self) -> bool {
+        if !self.in_list {
+            return false;
+        }
+        if self.apps_remove() {
+            return true;
         }
         let Some((p, row)) = self.lit_row() else { return false };
         let Some(call) = row.delete else { return false };
         self.pick_step(p, call, &row.text);
         true
+    }
+
+    /// Whether a key counts: as its binding says, and Delete held counts once where it removes, so holding it walks
+    /// down no list.
+    pub fn takes(&self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
+        let held = key.kind == ratatui::crossterm::event::KeyEventKind::Repeat && self.cfg.keys.action(*key) == Some(HintKey::Delete);
+        self.cfg.keys.takes(key) && !(held && self.delete_is_the_lists())
     }
 
     /// The prompt's own use of a key: the letter typed, Delete and Backspace at the cursor.
@@ -4873,6 +5019,36 @@ impl App {
         }
     }
 
+    /// "timer LENGTH WORDS" typed over the calendar and Enter: the clock section's new timer runs with the words after
+    /// "timer" as its length and words (#a5-timer). Anything else typed there is left to the calendar as before.
+    fn calendar_timer(&mut self) -> bool {
+        if self.mode != Mode::Normal || !self.is_calendar() {
+            return false;
+        }
+        let typed = self.query().trim().to_string();
+        let Some(rest) = typed.strip_prefix("timer ").map(str::trim).filter(|r| !r.is_empty()) else {
+            return false;
+        };
+        let Some(p) = self.providers.iter().position(|q| q.label == "clock") else {
+            return false;
+        };
+        let Some(row) = self.providers[p]
+            .rows
+            .rows
+            .iter()
+            .find(|r| r.tool.as_ref().is_some_and(|t| t.name == "timer_start"))
+            .cloned()
+        else {
+            return false;
+        };
+        let Some(mut call) = row.tool.clone() else { return false };
+        call.ask.clear();
+        call.arguments.insert("length".to_string(), Value::String(rest.to_string()));
+        self.set_input(String::new());
+        self.pick_step(p, call, &row.text);
+        true
+    }
+
     /// The keys that act on the lit row, or the folder on screen: each one says why where it cannot.
     fn row_key(&mut self, key: HintKey) {
         if self.key_held() {
@@ -4889,38 +5065,27 @@ impl App {
         match key {
             HintKey::Rename => self.rename_key(),
             HintKey::Actions => self.actions_key(),
-            _ if self.row_step_key(key) => {}
+            HintKey::Trash if self.files_pane_view().is_none() && self.row_remove() => {}
+            _ if self.lit_step_key(key) => {}
             _ if self.row_named_key(key) => {}
             _ => self.files_key(key),
         }
     }
 
-    /// F8 and F6 on a section's lit row: its trash or its move, as F2 is its rename (#a5-notes); a move with a list of
-    /// places opens it. Files keep their own keys.
-    fn row_step_key(&mut self, key: HintKey) -> bool {
-        let suffix = match key {
-            HintKey::Trash => "_trash",
-            HintKey::Move => "_move",
-            _ => return false,
-        };
-        if !matches!(self.view, View::Section(_)) || self.files_pane_view().is_some() || self.files_page_open() {
+    /// A key a step of the lit row wears (the stopwatch's new lap: F7) does that step, as the step picked from its
+    /// actions would (#a5-timer). Files keep their own keys.
+    fn lit_step_key(&mut self, key: HintKey) -> bool {
+        let label = self.cfg.keys.label(key).to_string();
+        if label.is_empty() || self.files_pane_view().is_some() {
             return false;
         }
-        let lit = self.lit_row().filter(|_| self.in_list);
-        let call = lit.as_ref().and_then(|(_, r)| {
-            r.tool
-                .iter()
-                .chain(r.more.iter())
-                .find(|c| c.name.ends_with(suffix) && !c.name.starts_with("files_"))
-                .cloned()
-        });
-        let (Some((p, row)), Some(call)) = (lit, call) else {
+        let Some((p, row)) = self.lit_row().filter(|_| self.in_list) else {
             return false;
         };
-        match call.children.clone() {
-            Some(uri) => self.open_children(p, &uri),
-            None => self.pick_step(p, call, &row.text),
-        }
+        let Some(call) = row.more.iter().find(|c| c.key.as_deref() == Some(label.as_str())).cloned() else {
+            return false;
+        };
+        self.pick_step(p, call, &row.text);
         true
     }
 
@@ -4932,10 +5097,10 @@ impl App {
             return false;
         }
         let picks = self.picks();
-        let wears = |it: &Item| self.row_ref(it).is_some_and(|r| r.key.as_deref() == Some(label.as_str()));
-        // the lit row first when it wears the key (each category's color, #a5-notes), else the one row that does (new note)
-        let lit = Some(self.sel).filter(|&k| self.in_list && picks.get(k).is_some_and(wears));
-        let Some(at) = lit.or_else(|| picks.iter().position(&wears)) else {
+        let Some(at) = picks
+            .iter()
+            .position(|it| self.row_ref(it).is_some_and(|r| r.key.as_deref() == Some(label.as_str())))
+        else {
             return false;
         };
         self.sel = at;
@@ -5276,6 +5441,22 @@ impl App {
     pub fn list_room(&self) -> u16 {
         self.size.1.saturating_sub(crate::ui::head(self).content + crate::ui::BOTTOM)
     }
+    /// What Esc does on a page, in one of two words wherever it stands: back where it comes to the page, the list or the
+    /// whole list before, close where it closes the dialog.
+    pub(crate) fn esc_word(&self) -> &'static str {
+        let apps = self.view == View::Apps
+            && (self.apps.has_back()
+                || (self.apps.page == crate::apps::Page::List && self.apps.filter.is_some())
+                || (self.pixels && self.apps.pane && self.pane_fits && !self.wide));
+        let files = self.files_pane_view().is_some() && (self.files.has_back() || (self.files_details_beside() && !self.files_pane_wide));
+        let windows = self.view == View::Dest(WORKSPACE_DEST) && self.ws_filter.is_some();
+        if apps || files || windows || !self.came_from.is_empty() {
+            "Back"
+        } else {
+            "Close"
+        }
+    }
+
     pub fn can_go_back(&self) -> bool {
         // a question's page keeps on every back door, the header's among them (the dialog design notes, v0.127)
         self.input.is_empty()
@@ -5333,7 +5514,7 @@ impl App {
                 }
                 Some(Action::Launch(_)) | None => false,
                 // a row with an arrow opens a page
-                Some(_) => !l.tail.is_empty(),
+                Some(a) => a.opens_page(),
             },
             Item::StepOf(k) => self
                 .steps_row
@@ -5564,7 +5745,13 @@ impl App {
         self.keep_lit = None;
         match std::mem::replace(&mut self.mode, Mode::Normal) {
             // a question let go is a step not run: nothing is said, Esc said it (#196)
-            Mode::Confirm(_) | Mode::Ask { .. } => {
+            let_go @ (Mode::Confirm(_) | Mode::Ask { .. }) => {
+                // an undo let go is still at hand
+                if let Mode::Confirm(step) = let_go {
+                    if step.who == Who::Undo && !self.undo_held() {
+                        self.undo = Some(step);
+                    }
+                }
                 self.hidden = false;
                 self.picker = None;
                 self.input.clear();
@@ -5703,6 +5890,7 @@ impl App {
         self.files_on_view();
         if !matches!(self.view, View::Steps(_)) {
             self.steps_row = None;
+            self.behind = None;
         }
         if !matches!(self.view, View::Folder(..)) {
             self.folder = None;
@@ -5750,7 +5938,8 @@ impl App {
     }
 
     /// A bar block clicked while home is open (lib/home.py's request, crate::goto): home goes to that
-    /// block's section as a click on its row would, the draft and the way back kept; true when it moved.
+    /// block's section as a click on its row would, the draft and the way back kept; true when there is
+    /// something new to draw: it moved, or it says it has no such page.
     pub fn go_to(&mut self, name: &str) -> bool {
         // a file being picked, or one to attach, is let go first, at the view it was asked from: left open, the pick
         // followed home to every place after, each list cut to the files it takes and the footer still asking for one
@@ -5762,8 +5951,22 @@ impl App {
                 self.go(v);
                 true
             }
+            None => {
+                self.say_no_page(name);
+                true
+            }
             _ => dropped,
         }
+    }
+
+    /// A place asked for by name that this home was not started with: what stands in for it, or that it is not here.
+    fn say_no_page(&mut self, name: &str) {
+        let said = match name {
+            "undo" if self.undo.is_none() => spark_theme::lang::tr("nothing to undo"),
+            "undo" => format!("{}: {}", spark_theme::lang::tr("undo the last change"), self.cfg.keys.label(HintKey::Undo)),
+            _ => spark_theme::lang::trf("this computer has no %s page", &spark_theme::lang::tr(&section_name(name))),
+        };
+        self.reply(Mark::Note, &said);
     }
 
     /// A question, a value asked for, a pick or an attachment let go, as Esc lets them go; true when one was.
@@ -5810,7 +6013,7 @@ impl App {
         // the row a folder of files lists for it: Enter and F4 do what they do from Files
         let list = json!({
             "kinds": {"file": {"tool": {"name": "files_open", "said": "open"}, "more": [{"name": "files_app", "said": "open in app"}]}},
-            "rows": [{"id": format!("files:file:{}", part), "text": scrub(&name), "kind": "file", "args": {"path": path},
+            "rows": [{"id": format!("files:file:{}", part), "object": true, "text": scrub(&name), "kind": "file", "args": {"path": path},
                       "page": format!("spark-shell://files/preview/{}", part)}]
         });
         let Some(rows) = model::rows(&list.to_string()) else { return false };
@@ -5865,8 +6068,11 @@ impl App {
     }
 
     pub(crate) fn go(&mut self, v: View) {
+        self.notes_leave(&v);
         let v = match v {
             View::Section(p) if matches!(self.providers[p].label.as_str(), "window" | "layout") => View::Dest(WORKSPACE_DEST),
+            // the notes page: files' view of the notes folder, once its provider has made and named it (crate::notes)
+            View::Section(p) if self.providers[p].label == "notes" => View::Folder(p, crate::notes::FOLDER.to_string()),
             View::Section(p) => self.files_root(p).map(|root| View::Folder(p, root)).unwrap_or(View::Section(p)),
             other => other,
         };
@@ -5881,6 +6087,7 @@ impl App {
         // a picker opened from a row's steps keeps them: the pick comes back to that page
         if v != View::Conversation && !(matches!(self.view, View::Steps(_)) && matches!(v, View::Folder(..))) {
             self.steps_row = None;
+            self.behind = None;
         }
         self.came_from.push(self.view.clone());
         self.view = v;
@@ -5893,6 +6100,9 @@ impl App {
         if let Some((_, sel, in_list, scroll, month)) = self.navigation.iter().find(|(view, ..)| *view == self.view) {
             self.sel = *sel;
             self.in_list = *in_list;
+            // a page come back to with its row lit (Enter on "..", a crumb) hands the list the keys, as Esc and Left do:
+            // Up and Down move the light at once (the owner, v0.221)
+            self.list_keys = *in_list;
             self.scroll = *scroll;
             self.month_offset = *month;
         }
@@ -5962,6 +6172,10 @@ impl App {
     }
 
     fn enter_now(&mut self) {
+        // "timer 10m" typed over the calendar: the new timer's step takes the length and the words after it (#a5-timer)
+        if self.calendar_timer() {
+            return;
+        }
         // the preview's Enter, nothing typed: the file opens in its app, as Files opens it
         if self.preview_key() {
             let Some(pv) = &self.preview else { return };
@@ -6289,7 +6503,8 @@ impl App {
                     self.open_preview();
                     return;
                 }
-                self.steps_row = None; // a step run from the list: the light is not kept on a row it may take away
+                self.steps_row = None;
+                self.behind = None; // a step run from the list: the light is not kept on a row it may take away
                 if let Some(v) = self.came_from.pop() {
                     self.go_back(v);
                 }
@@ -6554,8 +6769,9 @@ impl App {
             .enumerate()
             .map(|(k, v)| model::Row {
                 id: format!("{id}:value:{}", v.sent),
-                sign: if k == st.at { "dot" } else { "ring" }.to_string(), // as sound marks its outputs
+                sign: if k == st.at { "check" } else { "blank" }.to_string(), // as every list of choices marks the one in use
                 text: v.shown.clone(),
+                also: String::new(),
                 tool: if k == st.at { None } else { st.call_at(k) },
                 more: vec![],
                 columns: vec![],
@@ -6571,6 +6787,7 @@ impl App {
                 map: None,
                 back: true,
                 choice: false,
+                object: false,
                 muted: false,
                 ..row.clone()
             })
@@ -6717,6 +6934,9 @@ impl App {
     pub fn tab(&mut self, back: bool) {
         if self.apps_pane_tab(back) || self.files_tab(back) {
             return;
+        }
+        if self.steps_beside() && self.mode == Mode::Normal {
+            return self.steps_leave();
         }
         let c = self.chips();
         if c.is_empty() {
@@ -7202,7 +7422,7 @@ impl App {
         for r in &rows.rows {
             // The active sound device has no switch action. It still counts
             // when resolving a name, including a name shared by two devices.
-            if k == "name" && matches!(tool, "out_use" | "mic_use") && r.tool.is_none() && matches!(r.sign.as_str(), "dot" | "ring") {
+            if k == "name" && matches!(tool, "out_use" | "mic_use") && r.tool.is_none() && matches!(r.sign.as_str(), "check" | "dot" | "ring") {
                 let prefix = format!("{}:show:", tool.trim_end_matches("_use"));
                 if let Some(n) = r.id.strip_prefix(&prefix).filter(|n| !n.is_empty()) {
                     if !names.iter().any(|v| v == n) {
@@ -7856,9 +8076,16 @@ impl App {
     }
 
     /// Whether this step waits for its question: every risky step but a person's own pick of a tool on OWN_PICK.
-    /// A tool its provider calls destructive asks whoever picked it.
+    /// A tool its provider calls destructive asks whoever picked it, but for OWN_REMOVAL's on the person's own key, and
+    /// the person's own undo of a forgotten drive.
     pub fn asks(&self, tool: &Tool, step: &Step) -> bool {
-        let own = step.who == Who::Person && !tool.destructive && !LOCAL_RISK.contains(&tool.name.as_str()) && OWN_PICK.contains(&tool.name.as_str());
+        let name = tool.name.as_str();
+        let own = match step.who {
+            Who::Person if LOCAL_RISK.contains(&name) => false,
+            Who::Person => (OWN_PICK.contains(&name) && !tool.destructive) || (OWN_REMOVAL.contains(&name) && !step.typed),
+            Who::Undo => self.undo_own && name == "storage_restore" && step.call.arguments.get("record").and_then(Value::as_str) == Some("forget"),
+            Who::Model => false,
+        };
         self.risky(tool) && !own
     }
 
@@ -8320,6 +8547,12 @@ impl App {
                     }
                 }
                 self.trial_take(idx, &step.call.name, &sc, &privacy, Instant::now());
+                // a new note made on the notes page (F7): the folder on screen holds it now
+                if step.call.name == "notes_new" && self.notes_floor.is_some() {
+                    if let Some(f) = self.files() {
+                        self.refresh_panes(f);
+                    }
+                }
                 // a window put in front closes the dialog when the steps are done; anything else shows it again
                 if sc.get("opened").and_then(Value::as_bool) == Some(true) {
                     self.opened = true;
@@ -8333,8 +8566,8 @@ impl App {
                 // restore's is the trash again), and offering it made Ctrl+Z a toggle, a second press putting the
                 // file back in the trash under a bare "undo" with no words (#208)
                 let undone = step.who == Who::Undo;
-                let says =
-                    step.typed || WORKSPACE_SAYS.contains(&step.call.name.as_str()) || NOTES_SAYS.contains(&step.call.name.as_str()) || (undone && !batch_step);
+                let name = step.call.name.as_str();
+                let says = step.typed || WORKSPACE_SAYS.contains(&name) || REMOVALS.contains(&name) || (undone && !batch_step);
                 if says && !self.opened {
                     let receipt = sc.get("receipt").and_then(Value::as_str).unwrap_or(text).to_string();
                     if privacy.text_safe(&receipt) {
@@ -8343,10 +8576,15 @@ impl App {
                         self.reply(Mark::Done, &spark_theme::lang::tr("the action completed; private details withheld"));
                     }
                 }
-                self.undo = None;
-                self.files.undo_more.clear(); // a batch's undo past this step goes with the undo it followed
-                if !undone {
+                if undone {
+                    self.undo = None; // used: an undo is never put by
+                    self.files.undo_more.clear();
+                } else {
+                    self.undo_put_by();
                     self.offer_undo(idx, &step.line, &sc, &privacy);
+                }
+                if !batch_step {
+                    self.undo_next();
                 }
             }
         }
@@ -8385,8 +8623,38 @@ impl App {
             return self.refuse(&receipt);
         }
         self.reply(Mark::Done, &receipt);
-        self.undo = None;
+        self.undo_put_by();
         self.offer_undo(idx, &receipt, sc, &privacy);
+        self.undo_next();
+    }
+
+    /// A step takes the place of the undo at hand: a removal's is put by, a change of Apps' too (each holds the
+    /// preferences whole, so none may be left out of the walk back); any other goes.
+    pub(crate) fn undo_put_by(&mut self) {
+        let mut steps: Vec<Step> = self.undo.take().into_iter().collect();
+        steps.append(&mut self.files.undo_more);
+        if steps.first().is_some_and(|s| BRINGS_BACK.contains(&s.call.name.as_str())) {
+            self.older.push(Older::Steps(steps));
+        }
+        if let Some(prefs) = self.apps.undo.take() {
+            self.older.push(Older::Apps(Box::new(prefs)));
+        }
+    }
+
+    /// With no undo at hand, the newest one put by is at hand again.
+    pub(crate) fn undo_next(&mut self) {
+        if self.undo_held() {
+            return;
+        }
+        match self.older.pop() {
+            Some(Older::Steps(steps)) => {
+                let mut steps = steps.into_iter();
+                self.undo = steps.next();
+                self.files.undo_more = steps.collect();
+            }
+            Some(Older::Apps(prefs)) => self.apps.undo = Some(*prefs),
+            None => {}
+        }
     }
 
     /// The step that takes a step back, where its answer carries one and no credential with it: Undo at the end of the
@@ -8442,6 +8710,7 @@ impl App {
         let mut rows = rows;
         key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
         key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
+        key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
         self.providers[idx].rows = rows;
         self.providers[idx].dirty = false;
         self.providers[idx].last_read = Some(Instant::now());
@@ -8477,33 +8746,51 @@ impl App {
         self.chip_focus = None; // a control that had the keys lets them go
     }
 
-    /// A click on row `n` (the dialog design notes): a menu's row acts at once; an object's row is selected by the first
-    /// click and acts on a second within DOUBLE_CLICK, as a file does on every desktop.
+    /// A click or a tap on row `n` (the click rule, the dialog design notes): a menu's row acts at once; an object's row
+    /// is lit by the first and acts on a second within DOUBLE_CLICK, as a file does on every desktop. One guard for
+    /// both, never for keys: a click close behind another acts only on the same row of the same page, and only once,
+    /// so one that lands on a page or a question the first opened is a light (v0.129.3).
     pub fn clicked(&mut self, n: usize, now: Instant) {
         // a value being asked for: the rows behind it take no click, as behind a form of files; the prompt keeps the keys
         if self.prompt_form() {
             return;
         }
-        // the page is drawn before the next event is read: a double click's second lands on what the question put under
-        // the pointer, and the verb's row stands where the row that asked stood (v0.129.3)
-        if matches!(self.mode, Mode::Confirm(_)) && self.question_click.is_some_and(|at| now.saturating_duration_since(at) < DOUBLE_CLICK) {
-            self.question_click = Some(now);
-            return;
-        }
-        let asked = matches!(self.mode, Mode::Confirm(_));
-        let row = self.pick_key(n); // the row, not its place: a list may move between the two clicks
-        let again = self
-            .last_click
-            .as_ref()
-            .is_some_and(|(k, at)| *k == row && now.saturating_duration_since(*at) < DOUBLE_CLICK);
-        self.light(n);
-        if again || !self.object_pick(n) {
+        if self.long_press {
+            // a finger's long press: the row lit and its actions open; it never runs
+            self.light(n);
             self.last_click = None;
-            self.enter();
-        } else {
-            self.last_click = Some((row, now));
+            return self.actions_key();
         }
-        self.question_click = (!asked && matches!(self.mode, Mode::Confirm(_))).then_some(now);
+        let row = self.pick_key(n); // the row, not its place: a list may move between the two clicks
+        let page = self.click_page();
+        let (act, acted) = match self.last_click.as_ref().filter(|c| now.saturating_duration_since(c.at) < DOUBLE_CLICK) {
+            Some(c) if c.page != page => (false, true),  // on what the first opened: a light, and none acts till the burst ends
+            Some(c) if c.row == row => (!c.acted, true), // the second on one row: it acts, once
+            Some(_) => (false, false),                   // another row of the page: lit; a second on it acts
+            None => {
+                let menu = !self.object_pick(n);
+                (menu, menu)
+            }
+        };
+        // a bounce onto a question lights nothing: Enter must not find its verb lit (v0.129.3)
+        let bounce = acted && !act && matches!(self.mode, Mode::Confirm(_));
+        if !bounce {
+            self.light(n);
+        }
+        if act {
+            self.enter();
+        }
+        self.last_click = Some(LastClick { row, page, at: now, acted });
+    }
+
+    /// The page a click falls on, as the guard tells two apart: the view, the page of apps and of files, a question.
+    pub(crate) fn click_page(&self) -> ClickPage {
+        (
+            self.view.clone(),
+            self.apps.page.clone(),
+            self.files.page.clone(),
+            std::mem::discriminant(&self.mode),
+        )
     }
 
     /// A click on a category's heading in the list of apps (the dialog design notes, v0.124.4): the list narrows to that
@@ -8589,35 +8876,59 @@ impl App {
         self.apps_activate(crate::apps::Action::SetFilter(next));
     }
 
-    /// Whether pick `n` is an object, selected before it is acted on: an app in the list, a file, a folder, a
-    /// note, a window, a layout. A place, a setting, a choice, an action of a details page is a menu's row.
+    /// Whether pick `n` is an object, selected before it is acted on: the row says so (its provider's `object`; an
+    /// app's line). An app, a file, a folder, a note, a window, a layout, a program, a package, a clipboard entry, a
+    /// reminder are objects; a place, a setting, a choice, an action is a menu's row.
     pub fn object_pick(&self, n: usize) -> bool {
-        let Some(it) = self.picks().get(n).cloned() else { return false };
-        if self.row_ref(&it).is_some_and(|r| r.map.is_some()) {
-            return true; // the map's own ground: a click lights it, as one on a screen does
+        self.picks().get(n).is_some_and(|it| self.object(it))
+    }
+
+    fn object(&self, it: &Item) -> bool {
+        match it {
+            Item::Apps(line) => line.object,
+            _ => self.row_ref(it).is_some_and(|r| r.object),
         }
-        match &it {
-            // an app's own row is the object; the managing rows at the list's end are a menu's and act on one
-            // click (the dialog design notes, v0.124.4)
-            Item::Apps(line) => {
-                matches!(self.apps.page, crate::apps::Page::List | crate::apps::Page::Hidden) && matches!(line.action, Some(crate::apps::Action::Launch(_)))
+    }
+
+    /// Whether a row ends in the chevron, in the window and in the grid: Enter goes to a page, and the row is a menu's.
+    /// An object has none, whatever it opens: it is selected first.
+    pub fn opens_page(&self, it: &Item) -> bool {
+        // ".." goes back up a folder, not down to a page: no chevron
+        !self.object(it) && self.enter_opens(it) && !self.row_ref(it).is_some_and(crate::files::is_up)
+    }
+
+    /// Whether a step of a row goes to a page: the view, a list to choose from, the folders to pick from.
+    pub fn step_opens(call: &Call) -> bool {
+        call.children.is_some() || call.pick.is_some() || call.name.ends_with("_preview")
+    }
+
+    /// Whether Enter on this row goes to a page: a place, a list, a page to read, the row's steps, the files to pick
+    /// from. It says what `enter_now` does, branch by branch; a row that acts where it stands goes nowhere.
+    pub fn enter_opens(&self, it: &Item) -> bool {
+        if !self.pickable_item(it) {
+            return false;
+        }
+        if let Some(row) = self.row_ref(it) {
+            if row.switch.is_some() || row.quiet || row.back {
+                return false;
             }
-            // a window's row and a layout's are the objects of the workspace place; capture, arrange and save are a
-            // menu's and act on one click (the dialog design notes)
-            Item::Folder(_) | Item::Row(..) | Item::Hit(_) => self.prov_of(&it).is_some_and(|p| match self.providers[p].label.as_str() {
-                "files" | "notes" => true,
-                // system's objects: a program, a package, a folder; its menu rows act on one click (v0.129)
-                "system" => self
-                    .row_ref(&it)
-                    .is_some_and(|r| r.id.starts_with("system:program:") || r.id.starts_with("system:package:") || r.id.starts_with("system:folder:")),
-                "window" | "layout" => self
-                    .row_ref(&it)
-                    .and_then(|r| r.tool.as_ref())
-                    .is_some_and(|t| matches!(t.name.as_str(), "window_focus" | "layout_open")),
-                // an entry of the clipboard's history: a click lights it for Remove, a second copies it; clear history acts on one
-                CLIPBOARD_SECTION => self.row_ref(&it).is_some_and(|r| r.delete.is_some()),
-                _ => false,
-            }),
+            if row.step.as_ref().is_some_and(model::Step::names) || row.children.is_some() {
+                return true;
+            }
+            let own = matches!(it, Item::Row(..)); // a section's own list: home's talk and about are pages of the dialog's
+            let found = matches!(it, Item::Hit(_)); // a row a search found runs its step or shows its steps, no more
+            return match &row.tool {
+                _ if row.pick.is_some() && !found => true,
+                Some(c) => c.pick.is_some() || (own && (c.name == "about_open" || (c.name == "home_talk" && self.cfg.talk))),
+                None => !row.more.is_empty() || (row.page.is_some() && !found),
+            };
+        }
+        match it {
+            Item::Dest(_) | Item::Setting(_) | Item::OpenModels | Item::More(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
+            Item::Key(_, _, go) => go.is_some(),
+            Item::StepOf(k) => self.step_call(*k).is_some_and(|c| Self::step_opens(&c)),
+            Item::Apps(l) => l.action.as_ref().is_some_and(crate::apps::Action::opens_page),
+            Item::Files(l) => l.action.as_ref().is_some_and(crate::files::Action::opens_page),
             _ => false,
         }
     }
@@ -8716,7 +9027,9 @@ impl App {
             return;
         }
         if let Some(u) = self.undo.take() {
+            self.undo_own = true;
             self.run(u);
+            self.undo_own = false;
         } else if self.apps.undo.is_some() {
             self.apps_undo();
         }
@@ -8738,8 +9051,10 @@ impl App {
                     // home keeps its workflow and returns on the next Super+Space.
                     if opened && !self.window_focused {
                         self.stow = true;
-                    } else if launching && !opened {
-                        // a slow app, or one whose window has another name: its window takes the focus when it maps
+                    } else if launching {
+                        // a slow app, or one whose window has another name: its window takes the focus when it maps. A
+                        // confirmed one with home still focused too: sway's focus loss may come after the answer (the
+                        // owner, v0.221: Enter left home on screen); a person back in home sees no focus loss, so stays
                         self.launch_wait = Some(Instant::now() + LAUNCH_WAIT);
                     }
                 }
@@ -8901,6 +9216,7 @@ impl App {
             View::Readme => "README".into(),
             View::Conversation => "conversation".into(),
             View::Dest(d) => DESTS[*d].name.to_lowercase(),
+            View::Folder(..) if self.notes_here().is_some() => "notes".into(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) if matches!(self.providers[*p].label.as_str(), "window" | "layout") => "workspaces".into(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) => section_name(&self.providers[*p].label).to_lowercase(),
             View::About => "about".into(),
@@ -8938,7 +9254,7 @@ impl App {
     pub fn subtitle(&self) -> String {
         // the question's page says its verb in the header: `power . shutdown`
         if let Mode::Confirm(s) = &self.mode {
-            return self.question_line(s);
+            return self.question(s).verb;
         }
         match &self.view {
             View::Apps => {
@@ -9039,7 +9355,7 @@ impl App {
             HintKey::PageUp => self.page(-1),
             HintKey::PageDown => self.page(1),
             HintKey::Backspace => self.backspace(),
-            HintKey::Delete if self.row_delete() => {}
+            HintKey::Delete if self.delete_removes() => {}
             HintKey::Delete => self.delete(),
             // the way out, with a signal's 130 for the caller
             HintKey::Quit => self.quit = Some(130),
@@ -9055,6 +9371,7 @@ impl App {
             HintKey::Down => self.down(),
             HintKey::Char(c) => self.typed(c),
             HintKey::Select => self.select_key(),
+            HintKey::SelectAll | HintKey::DeselectAll => self.files_all_key(key),
             HintKey::Undo => self.undo_key(),
             HintKey::View => self.view_key(),
             HintKey::Pane => {
@@ -9215,14 +9532,7 @@ impl App {
         // the key bar is the view's: what Esc does, then the keys any row of the view takes. Enter has no chip:
         // it opens what the bar is on, everywhere. The bar never changes for the row lit or the words typed, so
         // a label stands still under a moving pointer
-        let back = if self.view == View::Dest(WORKSPACE_DEST) && self.ws_filter.is_some() {
-            "All windows"
-        } else if self.came_from.is_empty() {
-            "Close"
-        } else {
-            "Back"
-        };
-        let mut v = vec![(format!("{} ", back), false), ("Esc".to_string(), true)];
+        let mut v = vec![(format!("{} ", self.esc_word()), false), ("Esc".to_string(), true)];
         let add = |v: &mut Vec<(String, bool)>, w: &str, k: &str| {
             v.push(gap());
             v.extend(key(w, k));
@@ -9233,9 +9543,17 @@ impl App {
             // part that holds them
             View::Home if self.pixels => {
                 if self.in_list {
-                    // a sum's answer is copied, the rest opened (#a5-calculator): one word for Enter on one screen
-                    let answer = matches!(self.picks().get(self.sel), Some(Item::Calc(crate::calc::Calc::Answer(_))));
-                    add(&mut v, if answer { "Copy" } else { "Open" }, "Enter");
+                    // one word for Enter on one screen (#a5-calculator, #a5-home-consistency): what it does to the row
+                    // lit, as the panel beside it says; a value row takes the arrows, so it has none
+                    let lit = self.picks().get(self.sel).cloned();
+                    let word = match &lit {
+                        Some(Item::Calc(crate::calc::Calc::Answer(_))) => Some("Copy".to_string()),
+                        Some(it) => self.row_ref(it).map_or(Some("Open".to_string()), |r| self.enter_word(r)),
+                        None => Some("Open".to_string()),
+                    };
+                    if let Some(word) = word {
+                        add(&mut v, &word, "Enter");
+                    }
                 }
                 if !self.list_keys && !self.picks().is_empty() {
                     add(&mut v, "List", "\u{2193}");
@@ -9251,6 +9569,7 @@ impl App {
                     add(&mut v, "Open", "Enter");
                 }
             }
+            View::Steps(_) if self.steps_beside() => add(&mut v, "List", "Tab"),
             View::Models | View::Talk | View::Steps(_) | View::Readme | View::About | View::Preview | View::Apps | View::Home | View::Connections => {}
             // files: one bar in one pane and in two, whatever row is lit (the dialog design notes); it wraps at 60 cells
             View::Folder(..) if self.files_pane_view().is_some() => {
@@ -9271,8 +9590,10 @@ impl App {
                 }
             }
             View::Section(p) if self.providers[*p].label == CLIPBOARD_SECTION => {
-                add(&mut v, "Copy", "Enter");
-                add(&mut v, "Remove", "Delete");
+                if self.providers[*p].rows.rows.iter().any(|r| r.delete.is_some()) {
+                    add(&mut v, "Copy", "Enter");
+                    add(&mut v, "Remove", "Delete");
+                }
             }
             View::Section(p)
                 if self.providers[*p].label == "theme"
@@ -9342,48 +9663,25 @@ impl App {
                 if let Some(word) = self.lit_enter_word().filter(|_| theme) {
                     add(&mut v, word, "Enter");
                 }
-                // a note: Enter edits it in the person's editor; the lit row's own steps on their keys (#a5-notes)
-                let notes = matches!(&self.view, View::Section(p) if self.providers[*p].label == "notes");
-                let lit = self.lit_row().filter(|_| self.in_list && notes).map(|(_, r)| r);
-                if lit.as_ref().is_some_and(|r| r.tool.as_ref().is_some_and(|t| t.name == "notes_open")) {
-                    add(&mut v, "Edit", "Enter");
-                }
-                if let Some(r) = lit.as_ref() {
-                    let has = |suffix: &str| {
-                        r.tool
-                            .iter()
-                            .chain(r.more.iter())
-                            .any(|c| c.name.ends_with(suffix) && !c.name.starts_with("files_"))
-                    };
-                    for (suffix, word, key) in [
-                        ("_rename", "Rename", HintKey::Rename),
-                        ("_move", "Move", HintKey::Move),
-                        ("_trash", "Trash", HintKey::Trash),
-                    ] {
-                        let label = self.cfg.keys.label(key).to_string();
-                        if has(suffix) && !label.is_empty() && !matches!(self.view, View::Folder(..)) {
-                            add(&mut v, word, &label);
-                        }
-                    }
-                    if r.tool.as_ref().is_some_and(|t| t.name.ends_with("_color")) {
-                        add(&mut v, "Color", "Enter"); // a category's row: Enter steps its color through the palette
-                    }
-                }
                 if self.pixels && rows.iter().any(|r| r.map.is_some()) {
                     add(&mut v, "Open", "Enter");
                 }
                 // the function keys in their order, each with its one word (v0.169): view, new, actions
-                // on the notes page, F3 where the lit row has a page to show: a note, never a category (#a5-notes)
-                let notes_page = matches!(&self.view, View::Section(p) if self.providers[*p].label == "notes");
-                let lit_unseen = notes_page && self.in_list && self.lit_row().is_some_and(|(_, r)| r.page.is_none());
-                if rows.iter().any(|r| r.page.is_some()) && !lit_unseen {
+                if rows.iter().any(|r| r.page.is_some()) {
                     add(&mut v, if crate::appearance::gallery(&self.view) { "Wallpaper" } else { "View" }, "F3");
                 }
                 let new = self.cfg.keys.label(HintKey::New).to_string();
-                if !new.is_empty() && rows.iter().any(|r| r.key.as_deref() == Some(new.as_str())) {
+                // the lit row's own new, a step that wears the key (the stopwatch's new lap), in its words
+                let lit_new = self
+                    .lit_row()
+                    .filter(|_| self.in_list && !new.is_empty())
+                    .and_then(|(_, r)| r.more.iter().find(|c| c.key.as_deref() == Some(new.as_str())).map(|c| self.step_words(c)));
+                if let Some(words) = lit_new {
+                    add(&mut v, &words, &new);
+                } else if !new.is_empty() && rows.iter().any(|r| r.key.as_deref() == Some(new.as_str())) {
                     add(&mut v, "New", &new);
                 }
-                if rows.iter().any(|r| !r.more.is_empty()) {
+                if rows.iter().any(|r| !r.more.is_empty() || r.opens_and_views()) {
                     add(&mut v, "Actions", "F9");
                 }
                 // among what the theme's words found, the arrows change a value only on a row that has one
@@ -9524,6 +9822,67 @@ impl App {
         let home = std::env::var("HOME").ok().filter(|h| h.starts_with('/'))?;
         let p = self.providers.iter().position(|p| p.label == "files" && p.dead.is_none())?;
         Some((format!("spark-shell://files/preview/{}", crate::search::b64(&home)), p))
+    }
+
+    /// Where the dialog is and what is lit, for a test (crate::test_state): never a row's words, a path, the draft or
+    /// a reply.
+    pub fn test_state(&self) -> crate::test_state::State {
+        use crate::test_state::word;
+        let label = |p: usize| self.providers.get(p).map_or("other".to_string(), |pr| word(&pr.label));
+        let view = match &self.view {
+            View::Home => "home".to_string(),
+            View::Apps => "apps".to_string(),
+            View::Help => "help".to_string(),
+            View::Readme => "readme".to_string(),
+            View::Conversation => "chat".to_string(),
+            View::About => "about".to_string(),
+            View::Models => "models".to_string(),
+            View::Talk => "talk".to_string(),
+            View::Connections => "connections".to_string(),
+            View::Preview => "preview".to_string(),
+            View::Steps(_) => "steps".to_string(),
+            View::Dest(d) => format!("dest:{}", DESTS.get(*d).map_or("other".to_string(), |d| word(d.name))),
+            View::Section(p) => format!("section:{}", label(*p)),
+            // system's pages are its own fixed words; any other folder's uri may hold a person's names
+            View::Folder(p, uri) => match uri.strip_prefix("spark-shell://system/rows/") {
+                Some(page) if label(*p) == "system" => format!("folder:system:{}", word(page)),
+                _ => format!("folder:{}", label(*p)),
+            },
+            View::Found(kind, _) => format!("found:{}", word(&format!("{:?}", kind).to_lowercase())),
+        };
+        // the providers this page shows: a place's own sections, never every provider the dialog started (the force
+        // quit proof: one slow or broken section elsewhere held every place loading)
+        let mine = match &self.view {
+            View::Section(p) | View::Folder(p, _) => vec![*p],
+            View::Dest(d) => self.dest_sections(*d),
+            View::Found(..) => (0..self.providers.len()).collect(),
+            _ => vec![],
+        };
+        let folder_here = match &self.view {
+            View::Folder(p, uri) => self.folder.as_ref().is_some_and(|(fp, fu, _)| fp == p && fu == uri),
+            _ => true,
+        };
+        let ready = folder_here
+            && self.wait.is_none()
+            && mine
+                .iter()
+                .filter_map(|p| self.providers.get(*p))
+                // done: lost, or no read in flight and one answered (rows, or an error that left it as it was)
+                .all(|pr| pr.dead.is_some() || (!pr.reading && (pr.ready || pr.read_id.is_some())));
+        let rows = self.picks().len();
+        crate::test_state::State {
+            view,
+            depth: self.came_from.len(),
+            rows,
+            lit: (self.in_list && self.sel < rows).then_some(self.sel),
+            ready,
+            mode: match self.mode {
+                Mode::Normal => "normal",
+                Mode::Listening => "listening",
+                _ => "question",
+            },
+            list: self.in_list,
+        }
     }
 
     /// The lit row and its provider, where the lit pick is a row.
@@ -9757,6 +10116,24 @@ impl App {
     /// A click on an option of a row of one setting (C3, v0.161), the row `n` among the picks: a group's pick `k`
     /// (its place in the group), a switch's side (0 on, 1 off), a value's index among its values.
     pub fn option_at(&mut self, n: usize, k: usize) {
+        // the lit setting's page beside the list of settings: the option is set there, and the list stays where it is
+        if self.view == View::Dest(SETTINGS_DEST) {
+            let lit = self.shown_pick().and_then(|i| self.picks().get(i).cloned());
+            let at = match lit {
+                Some(Item::Setting(i)) => self.providers.iter().position(|p| p.label == SETTINGS[i].0 && p.dead.is_none()),
+                _ => None,
+            };
+            let Some(p) = at else { return };
+            let stood = (self.sel, self.in_list, self.scroll);
+            self.view = View::Section(p);
+            self.option_at(n, k);
+            if self.view == View::Section(p) && self.mode == Mode::Normal {
+                self.view = View::Dest(SETTINGS_DEST);
+                self.keep_lit = None;
+                (self.sel, self.in_list, self.scroll) = stood;
+            }
+            return;
+        }
         self.light(n);
         let Some(item) = self.picks().get(n).cloned() else { return };
         if let Item::Row(p, r) = item {
@@ -10030,15 +10407,34 @@ impl App {
     }
 
     fn open_steps(&mut self) -> bool {
-        if !self.in_list || self.mode != Mode::Normal || self.picking.is_some() || self.attaching.is_some() {
-            return false;
-        }
-        let Some((prov, row)) = self.lit_row() else { return false };
-        if row.more.is_empty() {
-            return false;
-        }
+        let Some((prov, row)) = self.lit_steps() else { return false };
         self.steps_of(prov, row);
         true
+    }
+
+    /// The lit row with the steps F9 lists, and whose it is; none where it has none.
+    fn lit_steps(&self) -> Option<(usize, model::Row)> {
+        if !self.in_list || self.mode != Mode::Normal || self.picking.is_some() || self.attaching.is_some() {
+            return None;
+        }
+        let (prov, row) = self.lit_row()?;
+        let row = row.with_steps(self.cfg.keys.label(HintKey::View));
+        // the row's own action counts, as the full screen's column lists it (the home walk of 2026-12-14: F9 said "no
+        // actions here" beside a column of them, on 11 pages)
+        (!row.more.is_empty() || row.tool.is_some()).then_some((prov, row))
+    }
+
+    /// Whether F9 does something where the light is, so the key row offers it only there. A page of files has the
+    /// folder's own actions on every row.
+    pub(crate) fn actions_here(&self) -> bool {
+        if self.files_pane_view().is_some() {
+            return true;
+        }
+        if self.view == View::Apps {
+            let app = |it: &Item| matches!(it, Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Launch(_))));
+            return self.in_list && self.picks().get(self.sel).is_some_and(app);
+        }
+        self.lit_steps().is_some()
     }
 
     /// One of the lit row's steps, clicked in the actions beside its page (v0.174): as F9 then the step, its tool first.
@@ -10060,6 +10456,11 @@ impl App {
         self.want_cancel();
         self.target = None;
         self.keep_lit = None;
+        self.behind = Some(Behind {
+            items: self.list_items(),
+            lit: self.sel,
+            scroll: self.scroll,
+        });
         self.steps_row = Some(row);
         self.prompt_depart();
         self.set_input(String::new());
@@ -10070,10 +10471,48 @@ impl App {
         self.scroll = 0;
     }
 
+    /// Whether a row's steps stand beside their list, as a file's actions and an app's details do: the window holds
+    /// both, and every row of the list is still there.
+    pub fn steps_beside(&self) -> bool {
+        let row_stands = |it: &Item| match it {
+            Item::Row(p, i) => self.providers.get(*p).is_some_and(|x| *i < x.rows.rows.len()),
+            Item::Folder(i) => self.folder.as_ref().is_some_and(|(_, _, r)| *i < r.rows.len()),
+            Item::Hit(i) => *i < self.hits.len(),
+            _ => true,
+        };
+        self.pixels
+            && self.pane_fits
+            && matches!(self.view, View::Steps(_))
+            && !matches!(self.mode, Mode::Confirm(_))
+            && self.behind.as_ref().is_some_and(|b| b.items.iter().all(row_stands))
+    }
+
+    /// The keys back to the list beside a row's steps.
+    pub(crate) fn steps_leave(&mut self) {
+        if let Some(v) = self.came_from.pop() {
+            self.go_back(v);
+        }
+    }
+
     /// The k-th step of the row whose steps are shown: its tool first, then its more.
     fn step_call(&self, k: usize) -> Option<Call> {
         let row = self.steps_row.as_ref()?;
         row.tool.iter().chain(row.more.iter()).nth(k).cloned()
+    }
+
+    /// What Enter does to a row, in the person's language: the panel beside it and home's key row say the same.
+    pub fn enter_word(&self, r: &model::Row) -> Option<String> {
+        if let Some(t) = &r.tool {
+            Some(self.step_words(t))
+        } else if let Some(sw) = &r.switch {
+            Some(spark_theme::lang::tr(if sw.on { "turn off" } else { "turn on" }))
+        } else if r.pick.is_some() {
+            Some(spark_theme::lang::trc("hint", "choose"))
+        } else if r.children.is_some() {
+            Some(spark_theme::lang::trc("hint", "open"))
+        } else {
+            None
+        }
     }
 
     /// A step's words in a list of steps: the provider's own ("move to a folder"), else its verb; the word for a page
@@ -10418,6 +10857,29 @@ impl App {
         if let Some(n) = self.server(p).and_then(|s| s.request("tools/call", params, Kind::Quiet, mcp::T_CALL)) {
             self.quiet.push((n, p, call));
         }
+    }
+
+    /// Each running timer's time left said again as its seconds pass (#a5-timer): the provider sends the end, and
+    /// the row's column counts down to it, as the bar does; at the end the provider's rows are read again, and say it
+    /// ended. True when a row's words changed.
+    pub fn count_down(&mut self) -> bool {
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let mut changed = false;
+        for p in self.providers.iter_mut() {
+            for r in p.rows.rows.iter_mut() {
+                let Some(until) = r.until else { continue };
+                let said = time_left(until.saturating_sub(now));
+                if r.columns.first() != Some(&said) {
+                    r.columns = vec![said];
+                    changed = true;
+                }
+                if now >= until {
+                    r.until = None;
+                    p.dirty = true;
+                }
+            }
+        }
+        changed
     }
 
     /// The rows on screen that watch work going on apart (#a4-archive-jobs): about once a second the first of them

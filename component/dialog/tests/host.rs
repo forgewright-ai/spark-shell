@@ -777,10 +777,10 @@ fn files_stub(calls: Arc<Mutex<Vec<Value>>>, home: String) -> Script {
     let root = json!({"title": "files", "rows": [{"id": "files:root:a", "sign": "opens", "text": "~", "tool": null, "more": [], "columns": [], "children": "spark-shell://files/rows/aG9tZQ", "group": null}], "short": ["files:root:a"]});
     let note = format!("{}/notes.md", home);
     let folder = json!({"title": "~", "rows": [
-        {"id": "files:dir:d", "sign": "opens", "text": "docs", "tool": null, "more": [], "columns": ["3 items"], "children": "spark-shell://files/rows/ZG9jcw", "group": null},
-        {"id": "files:file:n", "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}},
+        {"id": "files:dir:d", "object": true, "sign": "opens", "text": "docs", "tool": null, "more": [], "columns": ["3 items"], "children": "spark-shell://files/rows/ZG9jcw", "group": null},
+        {"id": "files:file:n", "object": true, "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}},
          "more": [{"name": "files_show", "arguments": {"path": note}}, {"name": "files_attach", "arguments": {"path": note}}], "columns": ["12 B", "today"], "children": null, "group": null},
-        {"id": "files:file:p", "sign": "blank", "text": "photo.png", "tool": {"name": "files_open", "arguments": {"path": "/x/photo.png"}}, "more": [], "columns": ["4.8 MB", "today"], "children": null, "group": null},
+        {"id": "files:file:p", "object": true, "sign": "blank", "text": "photo.png", "tool": {"name": "files_open", "arguments": {"path": "/x/photo.png"}}, "more": [], "columns": ["4.8 MB", "today"], "children": null, "group": null},
         {"id": "files:total", "sign": "blank", "text": "2 files", "tool": null, "more": [], "columns": [], "children": null, "group": null}
     ], "short": []});
     let tools = json!([
@@ -3002,17 +3002,17 @@ fn manager_stub(calls: Arc<Mutex<Vec<Value>>>, home: String) -> Script {
     ];
     home_more.extend(steps(&note).as_array().unwrap().iter().cloned());
     let folder = json!({"title": "~", "here": home, "rows": [
-        {"id": "files:dir:d", "sign": "opens", "text": "docs", "tool": {"name": "files_browse", "arguments": {"path": docs}, "said": "open in the system file manager"}, "more": steps(&docs), "columns": ["3 items"], "children": "spark-shell://files/rows/ZG9jcw", "group": null},
-        {"id": "files:file:n", "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}, "said": "open"}, "more": home_more, "columns": ["12 B", "today"], "children": null, "group": null},
+        {"id": "files:dir:d", "object": true, "sign": "opens", "text": "docs", "tool": {"name": "files_browse", "arguments": {"path": docs}, "said": "open in the system file manager"}, "more": steps(&docs), "columns": ["3 items"], "children": "spark-shell://files/rows/ZG9jcw", "group": null},
+        {"id": "files:file:n", "object": true, "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}, "said": "open"}, "more": home_more, "columns": ["12 B", "today"], "children": null, "group": null},
         {"id": "files:total", "sign": "blank", "text": "1 file \u{b7} 12 B", "tool": null, "more": [{"name": "files_browse", "arguments": {"path": home}, "said": "open in the system file manager"}], "columns": [], "children": null, "group": "this folder"},
         {"id": "files:new-folder", "sign": "opens", "text": "new folder", "tool": {"name": "files_new_folder", "arguments": {"path": home}, "ask": ["name"], "said": "new folder"}, "more": [], "columns": [], "children": null, "group": "this folder"}
     ], "short": []});
     let inside = json!({"title": "~/docs", "here": docs, "rows": [
         {"id": "files:up", "sign": "opens", "text": "..", "tool": null, "more": [], "columns": [], "children": "spark-shell://files/rows/aG9tZQ", "group": null},
-        {"id": "files:file:r", "sign": "blank", "text": "report.pdf", "tool": {"name": "files_open", "arguments": {"path": format!("{}/report.pdf", docs)}, "said": "open"}, "more": steps(&format!("{}/report.pdf", docs)), "columns": ["2 MB", "today"], "children": null, "group": null}
+        {"id": "files:file:r", "object": true, "sign": "blank", "text": "report.pdf", "tool": {"name": "files_open", "arguments": {"path": format!("{}/report.pdf", docs)}, "said": "open"}, "more": steps(&format!("{}/report.pdf", docs)), "columns": ["2 MB", "today"], "children": null, "group": null}
     ], "short": []});
     let found = json!({"title": "find notes", "rows": [
-        {"id": "files:file:n", "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}, "said": "open"}, "more": [], "columns": ["12 B", "today", "~"], "children": null, "group": null}
+        {"id": "files:file:n", "object": true, "sign": "blank", "text": "notes.md", "tool": {"name": "files_open", "arguments": {"path": note}, "said": "open"}, "more": [], "columns": ["12 B", "today", "~"], "children": null, "group": null}
     ], "short": []});
     let path_prop = json!({"type": "string", "minLength": 2, "maxLength": 4096, "format": "path"});
     let tools = json!([
@@ -3126,6 +3126,7 @@ fn right_on_a_row_opens_its_steps_in_the_providers_words_and_enter_runs_one() {
             "copy path",
             "trash",
             "select",
+            "select all",
             "show the first lines",
             "new folder",
             "open in the system file manager",
@@ -5294,6 +5295,63 @@ fn words_typed_over_the_calendar_are_the_new_reminder() {
 }
 
 #[test]
+fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
+    // #a5-timer: "timer 10m tea" and Enter over the calendar is the new timer's step, its length and words the words
+    // after "timer"; F8 on a timer's row is its stop, its removal; F7 on the stopwatch's is the new lap, the step that
+    // wears it, and the key row says so; a running timer's time left counts down to its end
+    let (mut app, rx, tx) = app_with(&["clock"]);
+    let tools = json!([
+        {"name": "timer_start", "title": "timer start LENGTH", "inputSchema": {"type": "object", "properties": {"length": {"type": "string"}}, "required": ["length"]}, "annotations": {"destructiveHint": false}},
+        {"name": "timer_pause", "title": "timer pause NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}, "annotations": {"destructiveHint": false}},
+        {"name": "timer_stop", "title": "timer stop NAME", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}, "annotations": {"destructiveHint": false}},
+        {"name": "stopwatch_run", "title": "stopwatch run", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}},
+        {"name": "stopwatch_lap", "title": "stopwatch lap", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);
+    let end = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 90;
+    let rows = json!({"title": "clock", "rows": [
+        {"id": "clock:new", "sign": "opens", "text": "new timer", "tool": {"name": "timer_start", "arguments": {}, "ask": ["length"]}, "more": [], "columns": [], "children": null, "group": "timers"},
+        {"id": "clock:t", "sign": "blank", "text": "eggs", "tool": {"name": "timer_pause", "arguments": {"name": "t-1-1"}}, "more": [{"name": "timer_stop", "arguments": {"name": "t-1-1"}, "said": "stop"}], "columns": ["5 min left"], "until": end, "children": null, "group": "timers"},
+        {"id": "clock:sw", "sign": "blank", "text": "stopwatch 00:12", "tool": {"name": "stopwatch_run", "arguments": {}}, "more": [{"name": "stopwatch_lap", "arguments": {}, "said": "new lap", "key": "F7"}], "columns": [], "children": null, "group": "timers"}], "short": []});
+    let seen = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(0, "clock", rows_stub("clock", tools, rows, seen.clone()), tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    assert_eq!(
+        app.providers[0].rows.rows[0].key, None,
+        "the new timer wears no New key: F7 stays the new reminder's"
+    );
+    assert!(app.count_down(), "the time left said again: 90 s is 2 min");
+    assert_eq!(app.providers[0].rows.rows[1].columns, vec!["2 min left".to_string()]);
+    assert!(!app.count_down(), "the same second says nothing new");
+    app.view = View::Dest(CALENDAR_DEST);
+    app.in_list = false;
+    typed(&mut app, "timer 10m tea");
+    app.enter();
+    assert!(!matches!(app.mode, Mode::Ask { .. }), "nothing is asked: {:?}", app.mode);
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && !seen.lock().unwrap().is_empty()));
+    assert_eq!(seen.lock().unwrap()[0], json!({"name": "timer_start", "arguments": {"length": "10m tea"}}));
+    assert!(app.input.is_empty(), "the words went with the timer");
+    let at = app.picks().iter().position(|it| matches!(it, Item::Row(_, 1))).expect("the timer's row");
+    at_row(&mut app, View::Dest(CALENDAR_DEST), at);
+    app.hint_key(HintKey::Trash);
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && seen.lock().unwrap().len() == 2));
+    assert_eq!(seen.lock().unwrap()[1], json!({"name": "timer_stop", "arguments": {"name": "t-1-1"}}));
+    let at = app.picks().iter().position(|it| matches!(it, Item::Row(_, 2))).expect("the stopwatch's row");
+    at_row(&mut app, View::Dest(CALENDAR_DEST), at);
+    let said = app.hint().iter().map(|(t, _)| t.clone()).collect::<String>();
+    assert!(
+        said.contains("new lap F7") || said.to_lowercase().contains("new lap f7"),
+        "the key row says the lit row's new: {said}"
+    );
+    app.hint_key(HintKey::New);
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && seen.lock().unwrap().len() == 3));
+    assert_eq!(
+        seen.lock().unwrap()[2],
+        json!({"name": "stopwatch_lap", "arguments": {}}),
+        "F7, the key the new lap wears"
+    );
+}
+
+#[test]
 fn the_new_key_does_the_row_that_wears_it_and_help_starts_with_the_page() {
     let (mut app, rx, tx) = app_with(&["notes"]);
     let tools =
@@ -5627,4 +5685,25 @@ provide_vpn_drafts | jq '. + {title:"vpn"}'
         !app.candidates().iter().any(|(_, text)| text.contains("PRIVATE-DRAFT-MARKER")),
         "unknown contracts grant no model context"
     );
+}
+
+/// A switch that was a verb on the panel (do not disturb) keeps its name, and a search finds it by the verb that Enter
+/// does now: "turn on" finds it while it is off, and never turns it off.
+#[test]
+fn a_switch_is_found_by_its_name_and_by_the_verb_enter_does_now() {
+    for (on, finds, not) in [
+        (false, "turn on do not disturb", "turn off do not disturb"),
+        (true, "turn off do not disturb", "turn on do not disturb"),
+    ] {
+        let set = |to: &str| json!({"name": "notifications_do_not_disturb", "arguments": {"state": to}});
+        let rows = json!({"title": "notifications", "rows": [{"id": "notifications:switch:do_not_disturb", "sign": "blank", "text": "do not disturb", "also": finds, "tool": null, "more": [], "columns": [],
+            "switch": {"on": on, "turn_on": set("on"), "turn_off": set("off")}}]});
+        let (mut app, _rx, _tx) = app_with(&["notifications"]);
+        app.providers[0].rows = spark_dialog::model::rows(&rows.to_string()).unwrap();
+        app.view = View::Home;
+        let found = |words: &str| app.found(words).into_iter().filter(|(_, it)| matches!(it, Item::Row(0, 0))).count();
+        assert_eq!(found("do not disturb"), 1);
+        assert_eq!(found(finds), 1, "{finds}");
+        assert_eq!(found(not), 0, "{not}");
+    }
 }

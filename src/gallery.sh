@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the gallery
 # sets: GALLERY_FLOOR GALLERY_FORMAT GALLERY_GIT GALLERY_KEYS GALLERY_PICTURE_MAX GALLERY_PIXELS_MAX GALLERY_PUBLISH_MEANS GALLERY_PUBLISH_URL GALLERY_URL GALLERY_WALLS THEME_FILE_PICTURE_MAX
-# reads: ANIMATION_NAMES OS PALETTE_DIR PATH_REFUSED REPO STATE_DIR TAB THEME_KEYS THEME_WORDS TMP
+# reads: ANIMATION_NAMES CORE_DIR OS PALETTE_DIR PATH_REFUSED REPO STATE_DIR TAB THEME_KEYS THEME_WORDS TMP
 # a release is a tag gallery-vN signed by a key in allowed-signers, read only through its
 # tree's object id; one older than the floor is never taken. Data alone: no SVG, no GIF, no
 # font, never code, and nothing it names runs.
@@ -102,6 +102,11 @@ gallery_picture_ok() {   # gallery_picture_ok FILE [MAX] -> 0 for a PNG or a JPE
     _gq=$(python3 -I "$REPO/lib/look.py" whole "$1" 2>&1) || { echo "$(tl 'its picture is %s' "$(printf '%s' "$_gq" | tr -d '\001-\037\177' | cut -c1-80)")"; return 1; }   # within the size allowed, so its pixels are counted: a PNG holds what its header says
 }
 gallery_named() { case ${1:+$2} in "its picture "*) printf 'its %s %s\n' "$1" "${2#its picture }" ;; *) printf '%s\n' "$2" ;; esac; }   # gallery_named FILE WHY -> a picture's why with its file's name: a theme file may hold several; no FILE, WHY as it is
+gallery_ours() {   # gallery_ours FILE -> 0 when FILE is one of our own moving pictures: a plain file whose size, read first, and sha256 are in gallery/core/ours.tsv
+    [ -f "$1" ] && [ ! -L "$1" ] || return 1
+    awk -F '\t' -v bytes="$(wc -c < "$1" | tr -d ' ')" '$2 == bytes { print $1 }' "$CORE_DIR/ours.tsv" > "$TMP/gallery.ours"
+    [ -s "$TMP/gallery.ours" ] && grep -qxF "$(sha256_of "$1")" "$TMP/gallery.ours"
+}
 gallery_theme_ok() {   # gallery_theme_ok DIR [NAME] -> 0 when a theme from the gallery holds data alone, as its format says; NAME's: a theme file's, its own stills, loops, reels and family too; else one line and 1
     [ -f "$1/look.env" ] && [ -f "$1/palette.env" ] || { echo "$(tl 'it has no look.env or no palette.env')"; return 1; }
     [ "$(cat "$1/look.env" "$1/palette.env" | LC_ALL=C tr -d '\n -~' | wc -c)" -eq 0 ] || { echo "$(tl 'its look.env or palette.env is not plain ASCII')"; return 1; }   # counted: to grep a NUL ends the line
@@ -118,10 +123,12 @@ gallery_theme_ok() {   # gallery_theme_ok DIR [NAME] -> 0 when a theme from the 
         END { if (!b && n != split(keys, a, " ")) print "count" }' "$1/palette.env")
     [ -z "$_gb" ] || { echo "its palette.env is not the twenty colors, each #rrggbb once"; return 1; }
     _gp=$(look_get "$1" PICTURE); _gn=${2:-}
-    for _gf in "$1"/*; do
+    for _gf in "$1"/* "$1"/.[!.]* "$1"/..?*; do   # the names a plain * passes over too
+        [ -e "$_gf" ] || [ -L "$_gf" ] || continue
         _gb=${_gf##*/}
         case $_gb in look.env|palette.env|"$_gp") continue ;; esac
         [ -n "$_gn" ] || { echo "$(tl 'it holds a file that is none of its own: %s' "$_gb")"; return 1; }
+        case $_gb in *.mp4|*.webp) gallery_ours "$_gf" || { echo "$(tl "it holds %s, a moving picture that is not spark-shell's own: a shared theme holds still ones" "$_gb")"; return 1; } ;; esac
         case $_gb in
             family.json) _gw=$(family_why "$_gf") || { echo "$(tl 'its family.json: %s' "$_gw")"; return 1; } ;;
             "$_gn"-landscape-[1-9].jpg|"$_gn"-landscape-[1-9].png|"$_gn"-portrait.jpg|"$_gn"-portrait.png) _gw=$(gallery_picture_ok "$_gf" "$THEME_FILE_PICTURE_MAX") || { gallery_named "$_gb" "$_gw"; return 1; } ;;
@@ -157,9 +164,9 @@ theme_gallery() {   # theme_gallery -- what the gallery's release offers: the th
         done
     fi
     [ -z "$GALLERY_SKIPPED" ] || echo "$(tl 'Not taken, as no key in allowed-signers signed them:%s.' "$GALLERY_SKIPPED")"
-    echo "$(tl 'spark-shell theme install NAME puts one in place and uses it.')"
+    echo "$(tl 'spark-shell theme install NAME saves one, the look as it was.')"
 }
-theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the gallery, or a theme file; checked, put in place and used
+theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the gallery, or a theme file; checked and saved, the look as it was
     [ $# -eq 1 ] || refuse_in theme "install takes one name or one theme file -- spark-shell theme gallery lists them"
     case $1 in *.spark-theme) theme_install_file "$1"; return ;; esac
     case $1 in [a-z]*) ;; *) refuse_in theme "install takes a gallery name: lowercase letters, digits and -" ;; esac
@@ -177,10 +184,7 @@ theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the
         _gf=$(ls "$_gd"); gallery_picture_ok "$_gd/$_gf" > "$TMP/gallery.why" || refuse_in theme "$1 from the gallery's $GALLERY_TAG was not installed: $(gallery_why | sed 's/^its picture/the picture/')"
         mkdir -p "$GALLERY_WALLS"; cp "$_gd/$_gf" "$GALLERY_WALLS/$_gf.new" && mv "$GALLERY_WALLS/$_gf.new" "$GALLERY_WALLS/$_gf" || refuse_in theme "could not put $1 in place"
         wall_value_ok "$GALLERY_WALLS/$_gf" || refuse_in theme "$PATH_REFUSED"
-        echo "$(tl "installed the wallpaper %s from the gallery's %s, signed and its sha256 checked (%s/%s)" "$1" "$GALLERY_TAG" "$GALLERY_WALLS" "$_gf")"
-        config_set WALLPAPER "$GALLERY_WALLS/$_gf" >/dev/null; WALLPAPER=$GALLERY_WALLS/$_gf; export WALLPAPER
-        theme_load; wall_follow; look_apply "the wallpaper is $1"; login_follow
-        echo "$(tl 'a running sway shows it now')"
+        echo "$(tl "saved the wallpaper %s from the gallery's %s, signed and its sha256 checked -- spark-shell theme wallpaper %s uses it" "$1" "$GALLERY_TAG" "$GALLERY_WALLS/$_gf")"
         return 0
     fi
     case $(theme_kind "$1") in
@@ -190,7 +194,7 @@ theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the
     gallery_theme_ok "$_gd" > "$TMP/gallery.why" || refuse_in theme "$1 from the gallery's $GALLERY_TAG was not installed: $(gallery_why)"
     _gw=$(look_get "$_gd" WORDS | tr -cd 'A-Za-z0-9 ,.-' | cut -c1-80); [ -z "$(look_get "$_gd" WORDS)" ] || look_set "$_gd" WORDS "$_gw"   # the words held to the characters a look's name takes
     look_set "$_gd" PALETTE gallery; look_set "$_gd" GALLERY "$GALLERY_TAG"
-    theme_locked theme_place "$_gd" "$1" "installed the theme $1 from the gallery's $GALLERY_TAG, signed and its sha256s checked -- spark-shell theme $1 brings it back"
+    theme_locked theme_place "$_gd" "$1" "saved the theme $1 from the gallery's $GALLERY_TAG in your themes, signed and its sha256s checked -- spark-shell theme $1 uses it"
 }
 theme_arrives_ok() {   # theme_arrives_ok DIR NAME -> 0 when a theme that arrives as a file is one this spark-shell takes, on any machine: NAME is no word of spark-shell theme, no change not saved and no theme of spark-shell's own, and DIR holds data alone, as a theme file's format says; else one line and 1. The one judge of a theme file: install and check both ask it
     case " $THEME_WORDS " in *" $2 "*) echo "$2 is a word of spark-shell theme"; return 1 ;; esac
@@ -231,9 +235,10 @@ theme_publish() {   # theme_publish NAME -- a theme you made (never one that cam
     fi
     _gpw=$(theme_export_file "$1") || { printf '%s\n' "$_gpw" | tail -1; exit 1; }
     _gpf=$(printf '%s\n' "$_gpw" | sed -n 's/^saved //p' | tail -1)
+    _gps=${_gpf%" -- $(theme_stays)"}; [ "$_gps" = "$_gpf" ] && _gpm='' || _gpm=yes; _gpf=$_gps   # the file's path alone, and whether something stayed
     theme_file_judged "$_gpf" "cannot be published"
     browser_open "$GALLERY_PUBLISH_URL" > "$TMP/gallery.why" || refuse_in theme "$_gpf is written, and $(gallery_why) -- $GALLERY_PUBLISH_URL takes it"
-    tl "saved %s and opened the Gallery's page in the browser: add the file there and tick the statement" "$_gpf"; echo
+    tl "saved %s and opened the Gallery's page in the browser: add the file there and tick the statement" "$_gpf"; echo "${_gpm:+ -- $(theme_stays)}"
 }
 theme_install_file() {   # theme_install_file FILE -- a theme file: judged (theme_file_judged), then saved in your themes and not used
     theme_file_judged "$1" "was not installed"
@@ -244,5 +249,5 @@ theme_install_file() {   # theme_install_file FILE -- a theme file: judged (them
     esac
     _gw=$(look_get "$_gd/$_gn" WORDS | tr -cd 'A-Za-z0-9 ,.-' | cut -c1-80); [ -z "$(look_get "$_gd/$_gn" WORDS)" ] || look_set "$_gd/$_gn" WORDS "$_gw"
     : > "$_gd/$_gn/.guest"   # a theme someone else made: its family speaks for itself alone (family_for)
-    theme_locked theme_place "$_gd/$_gn" "$_gn" "saved the theme $_gn from $_gx in your themes, its files checked -- spark-shell theme $_gn uses it" keep
+    theme_locked theme_place "$_gd/$_gn" "$_gn" "saved the theme $_gn from $_gx in your themes, its files checked -- spark-shell theme $_gn uses it"
 }

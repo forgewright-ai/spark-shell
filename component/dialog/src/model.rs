@@ -22,11 +22,23 @@ pub struct Call {
     pub key: Option<String>,
 }
 
+/// A row's own removal: the one its provider names, else the first of its steps that is one (REMOVALS).
+fn removal(r: &Value) -> Option<Call> {
+    let named = r.get("delete").and_then(call);
+    named.or_else(|| {
+        let steps = r.get("more").and_then(Value::as_array)?;
+        steps.iter().filter_map(call).find(|c| crate::app::REMOVALS.contains(&c.name.as_str()))
+    })
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub id: String,
     pub sign: String,
     pub text: String,
+    /// The words a search finds the row by beside its own: a switch's verb as the panel says it (turn on do not disturb),
+    /// which names what Enter does now and never the state it is in.
+    pub also: String,
     pub tool: Option<Call>,
     /// Work that goes on apart from the page (#a4-archive-jobs, an archive job): its state asked for about once a
     /// second while the row shows, and the page read again when it answers. A provider answers and never pushes.
@@ -46,6 +58,9 @@ pub struct Row {
     pub pick: Option<Pick>,
     /// The day a row is for, "YYYY-MM-DD" (only that shape is read): the Calendar marks it.
     pub date: Option<String>,
+    /// A running timer's end, in seconds since the epoch (#a5-timer): its column says the time left, counted down to
+    /// it each second while the row is on screen, as the bar counts it.
+    pub until: Option<u64>,
     /// A palette's chip: its ground, its text, its accent and up to five hues, drawn as a small terminal.
     pub chip: Vec<[u8; 3]>,
     /// A value that left and right change: every value it takes, the one in use, the tool that sets one.
@@ -60,7 +75,7 @@ pub struct Row {
     pub quiet: bool,
     /// What the row looks like on the desktop while it is lit, nothing kept (a palette, #183).
     pub look: Option<Call>,
-    /// The call Delete runs on the lit row, as its own step (a clipboard entry removed, A4).
+    /// The call F8 and Delete run on the lit row, as its own step: the removal among its steps.
     pub delete: Option<Call>,
     /// A picture of what the row brings (a wallpaper), drawn beside the list while the row is lit.
     pub preview: Option<String>,
@@ -84,6 +99,8 @@ pub struct Row {
     pub back: bool,
     /// A row that shows what it holds before its arrow, a choice with a list behind it.
     pub choice: bool,
+    /// An object (the dialog design notes, the click rule): a click lights it, a second acts; its provider says so.
+    pub object: bool,
     /// A row that stands only while a model answers, or only while none does.
     pub when_model: Option<bool>,
     /// The screens, drawn to scale from their places (v0.167).
@@ -91,6 +108,42 @@ pub struct Row {
 }
 
 impl Row {
+    /// How well typed words name the row: by its own words, else by its verb.
+    pub fn score(&self, words: &[String]) -> Option<u32> {
+        crate::search::score(words, &self.text).or_else(|| crate::search::score(words, &self.also))
+    }
+
+    /// Whether all it does is open its list and view its page (system's check): full screen's column lists the two.
+    pub fn opens_and_views(&self) -> bool {
+        let acts = self.tool.is_some() || !self.more.is_empty() || self.switch.is_some() || self.step.is_some() || self.pick.is_some();
+        !acts && self.children.is_some() && self.page.is_some()
+    }
+
+    /// The row as its actions list it: one that only opens and views has those two as its steps. `view` is the view's key.
+    pub fn with_steps(mut self, view: &str) -> Row {
+        if self.opens_and_views() {
+            let step = |name: &str, said: &str| Call {
+                name: name.into(),
+                arguments: Map::new(),
+                ask: vec![],
+                said: Some(said.into()),
+                pick: None,
+                value: None,
+                children: None,
+                key: None,
+            };
+            self.tool = Some(Call {
+                children: self.children.clone(),
+                ..step("row_open", "open")
+            });
+            self.more = vec![Call {
+                key: Some(view.to_string()).filter(|k| !k.is_empty()),
+                ..step("row_preview", "view")
+            }];
+        }
+        self
+    }
+
     /// Every call the row offers: its tool, its other steps, each value it can be set to, both ways of a switch.
     pub fn calls(&self) -> Vec<Call> {
         let mut v: Vec<Call> = self.tool.iter().chain(self.more.iter()).cloned().collect();
@@ -624,6 +677,7 @@ pub fn rows(text: &str) -> Option<Rows> {
             id: s(r, "id"),
             sign: s(r, "sign"),
             text: s(r, "text"),
+            also: s(r, "also"),
             tool: r
                 .get("tool")
                 .and_then(call)
@@ -646,13 +700,14 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .and_then(Value::as_str)
                 .filter(|d| crate::calendar::ymd(d).is_some())
                 .map(str::to_string),
+            until: r.get("until").and_then(Value::as_u64),
             chip: chip(r.get("chip")),
             step: step(r.get("step")),
             switch: switch(r.get("switch")),
             place: place(r.get("place")),
             quiet: r.get("quiet").and_then(Value::as_bool).unwrap_or(false),
             look: r.get("look").and_then(call),
-            delete: r.get("delete").and_then(call),
+            delete: removal(r),
             preview: preview(r.get("preview")),
             page: r
                 .get("page")
@@ -675,6 +730,7 @@ pub fn rows(text: &str) -> Option<Rows> {
             end: r.get("end").and_then(Value::as_bool).unwrap_or(false),
             back: r.get("back").and_then(Value::as_bool).unwrap_or(false),
             choice: r.get("choice").and_then(Value::as_bool).unwrap_or(false),
+            object: r.get("object").and_then(Value::as_bool).unwrap_or(false),
             when_model: r.get("when_model").and_then(Value::as_bool),
             map: crate::display::screens::read(r),
         })

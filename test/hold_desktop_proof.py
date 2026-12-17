@@ -68,16 +68,39 @@ def main():
     own.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(dialog, own)
     own.chmod(0o755)
-    fired, state = out / "fired", None
+    fired, state, seen = out / "fired", None, out / "idle-1s.log"
     running = []
 
     def watcher():
-        """the dialog's idle watcher with one short timer, as sway's config starts it with the idle screen's and the lock's"""
+        """the dialog's idle watcher with one short timer, as sway's config starts it with the idle screen's and the lock's;
+        beside it a 1 s timer whose idle and resume are kept with their times in SEEN: when the compositor counted the
+        seat idle, a hold standing or not (#289)"""
         if fired.exists():
             fired.unlink()
-        w = subprocess.Popen([dialog, "idle", "--timeout", str(TIMER), "date +%%s.%%N > '%s'" % fired], env=d.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        w = subprocess.Popen([dialog, "idle", "--timeout", str(TIMER), "date +%%s.%%N > '%s'" % fired,
+                              "--timeout", "1", "echo idled $(date +%%s.%%N) >> '%s'" % seen, "--resume", "echo resumed $(date +%%s.%%N) >> '%s'" % seen],
+                             env=d.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         running.append(w)
         return w, time.time()
+
+    def record(since, what):
+        """the 1 s timer's lines and the hold's own log from SINCE, each at its time after it: which came first (#289)"""
+        lines = []
+        try:
+            for line in seen.read_text().splitlines():
+                word, t = line.split()
+                if float(t) >= since - 1:
+                    lines.append("%s %+.2f" % (word, float(t) - since))
+        except (OSError, ValueError):
+            pass
+        log = d.run / "spark-shell-hold.log"
+        tail = []
+        for line in log.read_text().splitlines() if log.exists() else []:
+            # a Python warning and the source line it echoes under itself say nothing of the hold
+            if not ("Warning: " in line or line.startswith("  ")):
+                tail.append(line)
+        tail = tail[-6:]
+        return "%s; the 1 s timer: %s; the hold's log: %s" % (what, ", ".join(lines) or "nothing", " / ".join(tail) or "none")
 
     def fired_at():
         """-> when the timer fired, or None: its file with the time in it (the command makes the file, then writes it)"""
@@ -124,6 +147,7 @@ def main():
 
         c = caller()
         d.until(lambda: "held by" in said(), "the hold to be said", 10)
+        held_at = time.time()
         program = os.path.basename(os.path.realpath(sys.executable))
         ok(said().startswith("the screen is held by %s since " % program), "a caller's hold: spark-shell desktop hold names the caller's own program, not the name it sent", said())
         w, _ = watcher()
@@ -139,7 +163,9 @@ def main():
         except desk.NotRun:
             pass
         after = fired_at() - let_go if fired_at() is not None else None
-        ok(after is not None and after >= TIMER - 0.5, "the caller lets go: the timer starts again from zero and fires (%s s after)" % ("%.1f" % after if after is not None else "never"), after)
+        ok(after is not None and after >= TIMER - 0.5, "the caller lets go: the timer starts again from zero and fires (%s s after)" % ("%.1f" % after if after is not None else "never"),
+           record(let_go, "%s s after the let go, the hold said %.2f s before it" % (after, let_go - held_at)))
+        print("  the let go, recorded: %s" % record(let_go, "%s s after it, the hold said %.2f s before it" % (after, let_go - held_at)), flush=True)
         ok(said() == "nothing holds the screen", "and nothing holds the screen", said())
         end(w)
         end(c)

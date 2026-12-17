@@ -12,10 +12,13 @@ everything else works without one.
 
 spark-shell changes your machine. `spark-shell on` shows what it can
 set up as numbered rows, each kept or dropped: the terminal, the
-desktop, the login screen, quiet boot and voice input. A number and
-Enter changes a row. On a new machine, `spark-shell on` answered Enter
-and y sets up the desktop, the login screen and quiet boot. Before the
-rows, a clean clone moves to the newest signed release.
+desktop, the login screen, quiet boot, voice input, a browser and a
+mail app. A number and Enter changes a row. On a new machine,
+`spark-shell on` answered Enter and y sets up the desktop with its
+browser and mail app, the login screen and quiet boot, and so does
+`spark-shell on --yes`. `spark-shell on terminal` sets up the terminal
+and no part your config does not already hold. Before the rows, a
+clean clone moves to the newest signed release.
 
 `spark-shell on` replaces your shell
 files and the settings of the tools it sets up (yours are saved as
@@ -257,6 +260,25 @@ component binaries: installation with dependencies already present, sampled
 CPU, RSS, process counts and section request latency. It uses the existing
 desktop proof's namespace fence and does not change the running desktop.
 
+## The browser and the mail app
+
+`spark-shell on desktop` installs Firefox and Thunderbird from your
+system's packages (on Ubuntu, its snaps). Where an app has no profile
+yet, spark-shell makes one in your theme's colors and font with
+telemetry, studies, sponsored content and the new tab's ready-made
+shortcuts off; each of these is a setting you can change in the app.
+The security checks stay on. No policy is written, so spark-shell never
+makes an app say it is managed; Ubuntu's Thunderbird snap says so by a
+policy of its own.
+
+A profile you had before is never written until you turn on **Firefox**
+or **Thunderbird** in **settings > theme > apps**, with the app closed.
+Off puts back what was there. An open app takes a new theme when it
+opens again. Web and mail links go to them only where no other app here
+takes such links. `spark-shell off desktop` removes the colors and
+leaves the apps, the profiles and what is in them. `DESKTOP_BROWSER` and
+`DESKTOP_MAIL` in the config say whether each is installed.
+
 ## Passwords and accounts
 
 Saved passwords live in the standard keyring (gnome-keyring's Secret
@@ -267,7 +289,7 @@ a copied password leaves the clipboard after 30 seconds, and no clipboard
 history keeps it. A model learns whether the keyring is locked and
 nothing else: no entry's name reaches it.
 
-Clipboard history is off until you turn it on in **settings > home** or
+Clipboard history is off until you turn it on in **settings > home window** or
 with `spark-shell home clipboard on`. It keeps the last 50 texts you
 copied in `$XDG_STATE_HOME/spark-shell/clipboard`, mode 600, as plain
 text, until you remove them. A password manager's copy is never kept,
@@ -431,20 +453,21 @@ own opening and closing. A bundled theme changes as a look of its own
 until you save it.
 
 To share a theme, `spark-shell theme export NAME spark-theme` writes
-`NAME.spark-theme` to the downloads folder: its colors, look, pictures,
-animated wallpapers and dialog animation. The pointer and text size stay
-yours. Every file loses its metadata: the place, camera, date, color
-profile, comments and small preview of a picture or a dialog animation;
-the place, dates, names, sound and every other track of an animated
-wallpaper. A photo that only its metadata turns upright is refused, as is
-a file that cannot be cleaned. What the encoder wrote inside the video
-stays.
+`NAME.spark-theme` to the downloads folder: its colors, look and still
+pictures. The pointer and text size stay yours. Every picture loses its
+metadata: the place, camera, date, color profile, comments and small
+preview. A photo that only its metadata turns upright is refused, as is a
+file that cannot be cleaned.
+
+A shared theme holds still pictures. An animated wallpaper or a dialog
+animation of your own stays on your machine, its still goes, and the
+answer says so. The moving pictures spark-shell ships can travel: each is
+named with its sha256 in `gallery/core/ours.tsv`.
 
 `spark-shell theme install FILE` reads one as data, checks it as the
 gallery's themes are, and saves it in your themes; `spark-shell theme
 NAME` uses it. Only a person installs a theme file. A picture is a PNG,
-or a JPG of 64 scans at most. An animated wallpaper is an MP4 of one
-H.264 video, whole in its file. `spark-shell theme check FILE`
+or a JPG of 64 scans at most. `spark-shell theme check FILE`
 judges a theme file the same way and changes nothing.
 
 To offer a theme of yours to everyone, choose "publish to the Gallery" on
@@ -452,7 +475,8 @@ its page, or `spark-shell theme publish NAME`. It says first what that
 means: the theme becomes public, your GitHub name is shown as its author,
 you state it is your own work, you give it to the public domain (CC0
 1.0), and it appears in the Gallery after a check and a review. Then it
-writes the theme file to the downloads folder and opens the
+writes the theme file to the downloads folder, with moving pictures of
+your own left out, and opens the
 [Gallery's](https://github.com/forgewright-ai/spark-shell-gallery) page
 in your browser, where you add the file yourself. spark-shell sends
 nothing.

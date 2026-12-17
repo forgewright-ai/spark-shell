@@ -306,6 +306,8 @@ mod tests {
         assert_eq!(act(0x3c, Some('<'), SHIFT), Some(HintKey::Char('<')));
         assert_eq!(act(0x20, Some(' '), NONE), Some(HintKey::Select));
         assert_eq!(act(0x61, Some('a'), NONE), None, "a letter is typed, no action");
+        assert_eq!(act(0x61, Some('a'), CTRL), Some(HintKey::SelectAll));
+        assert_eq!(act(0x41, Some('A'), Mods { shift: true, ..CTRL }), Some(HintKey::DeselectAll));
     }
 
     #[test]

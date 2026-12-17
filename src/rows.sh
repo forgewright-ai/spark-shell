@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- rows: a section as an MCP server on stdio
 # sets: PROVIDE_CLIENT PROVIDE_DIALOG_SECTIONS PROVIDE_DIALOG_TOOLS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS PROVIDE_SECTIONS_OLD PROVIDE_TOOLS SCRUB_AWK SCRUB_JQ SCRUB_UNSEEN
-# reads: ANIMATION_NAMES BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_ENUM_SETTINGS KEPT_LAYOUTS LANG_POINT LAYOUTS_DIR LAYOUT_LAST PANEL_CROSS PANEL_DOT PANEL_GO PANEL_RING PANEL_SEP PANEL_TICK REPO SCREEN_CALLED_JQ TAB TERM_PALETTE_FORMATS THUMB_DIR TMP US WALL_MEDIA_TYPES WALL_TYPES
+# reads: ANIMATION_NAMES BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_ENUM_SETTINGS KEPT_LAYOUTS LANG_POINT LAYOUTS_DIR LAYOUT_LAST OS PANEL_CROSS PANEL_DOT PANEL_GO PANEL_RING PANEL_SEP PANEL_TICK POINTER_SPEEDS REPO SCREEN_CALLED_JQ TAB TERM_PALETTE_FORMATS THUMB_DIR TMP US WALL_MEDIA_TYPES WALL_TYPES
 # a section as an MCP server on stdio, JSON-RPC a line. Every JSON value
 # is built by jq with --arg, every request is parsed by jq; a method or a
 # tool name is matched by case, never run as a name
@@ -11,7 +11,7 @@ PROVIDE_DIALOG_SECTIONS=clipboard   # the dialog's pages alone: never on spark's
 PROVIDE_DIALOG_TOOLS='clipboard_copy clipboard_remove clipboard_clear clipboard_restore files_job files_job_stop'   # their steps, a person's each
 PROVIDE_SECTIONS_OLD='tools pointer'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169. A line spark's MCP list holds under one is ours to take off
 PROVIDE_LINE_MAX=65536    # a request longer than this is refused whole
-PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find clock_format clock_week clock_zone wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_capture notes_new notes_open notes_add notes_append notes_find notes_rename notes_trash notes_restore reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_screen keyboard_next keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_add keyboard_remove mouse_speed mouse_acceleration mouse_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_scroll touchpad_scroll_speed touchpad_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_size bar_labels bar_view bar_tray bar_motion pad_place pad_view pad_band home_icons home_view home_size home_spacing home_semantic home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_measure system_memory_guard system_clean_packages power_battery_warning power_battery_shutdown notes_move notes_category_rename notes_category_color"
+PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_page scanners_save scanners_discard scanners_photo scanners_find timer_start timer_pause timer_stop timer_add timer_restore timer_again stopwatch_run stopwatch_lap stopwatch_clear clock_format clock_week clock_zone wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_publish theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_saver theme_family theme_face theme_motion theme_firefox theme_thunderbird theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_end window_force window_capture notes_new notes_open notes_add notes_append notes_find reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_screen keyboard_next keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_add keyboard_remove mouse_speed mouse_acceleration mouse_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_scroll touchpad_scroll_speed touchpad_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_unlock storage_lock storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown power_battery_warning power_battery_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_size bar_labels bar_view bar_tray bar_motion pad_place pad_view pad_band home_icons home_view home_size home_spacing home_semantic home_attach home_types home_model home_clipboard home_talk calc bar_workspaces bar_module bar_move bar_settings bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_extract files_compress files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages"
 # the scrubber for every string a provider hands on: what can redraw or
 # reorder a screen goes
 #   C0 but the tab, DEL and C1            \u0000-\u0008 \u000b-\u001f \u007f-\u009f
@@ -59,7 +59,7 @@ tool_spec() {
         window) tool_spec_window "$1" ;;
         notes) tool_spec_notes "$1" ;;
         reminders) tool_spec_reminders "$1" ;;
-        display|clock) tool_spec_display "$1" ;;
+        display|clock|timer|stopwatch) tool_spec_display "$1" ;;   # the timers and the stopwatch are the calendar's clock section's (#a5-timer)
         language) case $1 in
             language_use) _ts=language _ta=use _tp=language _tk="auto|en$(lang_codes | grep -vx en | sed 's/^/|/' | tr -d '\n')" _th=if _tt='language LANGUAGE' _td='The language of the screen: auto follows the system, or a language code. Windows opened after it speak it.' ;;
             *) return 1 ;; esac ;;
@@ -231,7 +231,7 @@ tool_spec_theme() {   # the theme tools
         theme_export_palette) _ts=theme _ta=export-palette _tp=name _tk=string _te="format:$TERM_PALETTE_FORMATS" _th=f _tt='export terminal palette' _td='Save a theme'"'"'s colors for the chosen terminal in the downloads folder.' ;;
         theme_save)        _ts=theme _ta=save _tp=name _tk=string _tw='a name for this theme' _th=f _tt='theme save NAME' _td='Keep the look in use under a name: the palette, the wallpaper, the font and its size, the icon set, the animation, the transparency. After the look is made, never before it.' ;;
         theme_delete)      _ts=theme _ta=delete _tp=name _tk=string _th=dif _tt='theme delete NAME' _td='Delete a theme of yours. Undo brings it back.' ;;
-        theme_export)      _ts=theme _ta=export _tp=name _tk=string _th=f _tt='theme export NAME' _td='A theme as NAME.spark-theme in the downloads folder, to share: its look, colors, pictures (no metadata), animated wallpapers and reels.' ;;
+        theme_export)      _ts=theme _ta=export _tp=name _tk=string _th=f _tt='theme export NAME' _td='A theme as NAME.spark-theme in the downloads folder, to share: its look, colors and pictures (no metadata). Moving pictures of your own stay here.' ;;
         theme_publish)     _ts=theme _ta=publish _tp=name _tk=string _th=po _tt='theme publish NAME' _td='Offer a theme of yours to the Gallery: its theme file is written to the downloads folder and the Gallery'"'"'s upload page opens in the browser, where the person adds it. Publishing is public and a person'"'"'s act alone.' ;;
         theme_install)     _ts=theme _ta=install _tp=path _tk=path _th=p _tt='theme install FILE' _td='A theme file someone shared (NAME.spark-theme): read as data, checked and saved in your themes, the look as it was. A person'"'"'s act alone.' ;;
         theme_color)       _ts=theme _ta=color _tp=word _tk='background|text|accent|muted|black|red|green|yellow|blue|magenta|cyan|white|bright-black|bright-red|bright-green|bright-yellow|bright-blue|bright-magenta|bright-cyan|bright-white' _te='color:color' _th=f _tt='theme color WORD COLOR' _td='One of the 20 colors of the theme in use as #rrggbb: a bundled theme changes as a look of its own until it is saved.' ;;
@@ -261,6 +261,8 @@ tool_spec_theme() {   # the theme tools
         theme_spacing)     _ts=theme _ta=spacing _tp=to _tk='none|groups|rows' _th=f _tt='theme spacing SET' _td='Before v0.193: home_spacing.' ;;
         theme_face)        _ts=theme _ta=face _tp=to _tk='neon|argon|xenon|radon|krypton' _th='' _tt='theme face NAME' _td='The font, one of Monaspace'"'"'s five, at the size it has: neon (the default), argon, xenon, radon or krypton.' ;;
         theme_family)      _ts=theme _ta=family _tp=to _tk='stone|star|banner' _th='' _tt='theme family NAME' _td='The icon set: the signs of the dialog, the bar'"'"'s gauges and workspaces, and the animations while it waits. stone (the default), star or banner.' ;;
+        theme_firefox)     _ts=theme _ta=firefox _tp=to _tk='on|off' _th=p _tt='theme firefox ON' _td='Firefox in the colors of the theme (on), or its own (off), from the next time it opens. Your own profile gets two files and one setting, only while Firefox is closed; off takes them back.' ;;
+        theme_thunderbird) _ts=theme _ta=thunderbird _tp=to _tk='on|off' _th=p _tt='theme thunderbird ON' _td='Thunderbird in the colors of the theme (on), or its own (off), from the next time it opens. Your own profile gets two files and one setting, only while Thunderbird is closed; off takes them back.' ;;
         theme_motion)      _ts=theme _ta=motion _tp=to _tk='on|off' _th='' _tt='theme motion ON' _td='The wallpaper moving (on), where the illustration has a motion, or still (off, the default).' ;;
         theme_transparency) _ts=theme _ta=transparency _tp=amount _tk='more|less|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50' _th='' _tt='theme transparency AMOUNT' _td='The windows more or less transparent, or a percent from 0 (off) to 50.' ;;
         theme_preview)     _ts=theme _ta=preview _tp=name _tk="${THEME_ENUM_NOW:-$(theme_enum)}|off" _th='' _tt='theme preview NAME' _td='A palette on the screen while it is looked at, nothing kept; off puts the one in use back.' ;;
@@ -278,23 +280,19 @@ tool_spec_window() {   # the window tools
         window_place)      _ts=window _ta=place _tp=name _tk=string _te='how:text' _th=if _tt='window place NAME' _td='How one open window sits, by its native container ID from the row. The how argument is tiled, floating, full, left, right, up, down or min.' ;;
         window_focus)      _ts=window _ta=focus _tp=name _tk=string _th=io _tt='window focus NAME' _td='Put one open window in front. Use its native container ID from the row, not its display label.' ;;
         window_close)      _ts=window _ta=close _tp=name _tk=string _th=d _tt='window close NAME' _td='Close one open window by its native container ID from the row. It cannot be undone.' ;;
+        window_end)        _ts=window _ta=end _tp=name _tk=string _th=d _tt='window end NAME' _td='End the program behind a window that did not close, with everything it started. Offered only after a close that left the window. Unsaved work is lost.' ;;
+        window_force)      _ts=window _ta=force _tp=name _tk=string _th=d _tt='window force NAME' _td='Force what an end left running of the program behind a window. Offered only after an end that did not finish. Unsaved work is lost.' ;;
         window_capture)    _ts=window _ta=capture _tp=what _tk='screen|area|window' _te='name:text' _th=f _tt='window capture WHAT' _td='A picture of the screen, of an area you drag, or of a window, in ~/pictures/screenshots. The name argument is the window by its native container ID; with none, the window in front.' ;;
         *) return 1 ;;
     esac
 }
 tool_spec_notes() {   # the notes tools
     case $1 in
-        notes_new)         _ts=notes _ta=new _te='category?:name' _th='' _tt='notes new' _td='Open a blank note in the editor for the person to write. No supplied text is saved. category puts it in a category, a new one made.' ;;
-        notes_open)        _ts=notes _ta=open _tp=name _tk=string _th=o _tt='notes open NAME' _td='Only open a note in the editor; this does not append or save supplied text. To append text, use notes_append. Use the filename from the row; duplicate titles are not identities.' ;;
-        notes_add)         _ts=notes _ta=add _tp=text _tk=string _te='category?:name' _th=f _tt='notes add TEXT' _td='Create a new note: text is the literal heading, never an invented filename or filename prefix. The result gives the actual filename. To add a body or append to an existing note, use notes_append with that filename and separate text. The legacy NAME: TEXT syntax still appends when NAME already exists.' ;;
-        notes_append)      _ts=notes _ta=append _tp=name _tk=string _th=f _tt='notes append NAME' _td='Append text verbatim as a bullet, preserving spaces and line breaks. name is an exact existing filename from a row or result, never a guessed title.' ;;
-        notes_find)        _ts=notes _ta=find _tp=words _tk=string _th=rf _tt='notes find WORDS' _td='Which notes say these words, and the line that does.' ;;
-        notes_rename)      _ts=notes _ta=rename _tp=name _tk=string _th='' _tt='notes rename NAME' _td='Give a note a new title, its first line. name is its exact filename from the row; to is the new title. Undo puts the old title back.' ;;
-        notes_trash)       _ts=notes _ta=trash _tp=name _tk=string _th='' _tt='notes trash NAME' _td='Put a note in the trash. name is its exact filename from the row. Undo brings it back.' ;;
-        notes_move)        _ts=notes _ta=move _tp=name _tk=string _th='' _tt='notes move NAME' _td='Move a note into a category, a folder in the notes folder, or out of one. name is its exact filename from the row; to is the category, a new one made, or empty for none. Never overwrites. Undo moves it back.' ;;
-        notes_category_rename) _ts=notes _ta=category-rename _tp=name _tk=string _te='to:name' _th='' _tt='notes category rename NAME' _td='Rename a category of notes, its folder. A name that differs from another category only by case is refused. Undo renames it back.' ;;
-        notes_category_color) _ts=notes _ta=category-color _tp=name _tk=string _th='' _tt='notes category color NAME' _td='Step a category of notes to the next of the palette colors, then none.' ;;
-        notes_restore)     _ts=notes _ta=restore _tp=name _tk=string _th=f _tt='notes restore NAME' _td='Bring a note put in the trash back, by its filename.' ;;
+        notes_new)         _ts=notes _ta=new _te='folder?:path' _th=f _tt='notes new' _td='Open a blank note in the editor for the person to write, named by the date and time. No supplied text is saved. folder is a folder in the notes folder; with none, the notes folder itself.' ;;
+        notes_open)        _ts=notes _ta=open _tp=name _tk=string _th=fo _tt='notes open NAME' _td='Only open a note in the editor; this does not append or save supplied text. To append text, use notes_append. name is the note'"'"'s path in the notes folder, from a row or result.' ;;
+        notes_add)         _ts=notes _ta=add _tp=text _tk=string _th=f _tt='notes add TEXT' _td='Create a new note in the notes folder: the first line of text is its file name (.md added), the text its content. The result gives the file name. To append to an existing note, use notes_append with its path. NAME: TEXT appends TEXT to the note NAME when there is one, and makes it when not.' ;;
+        notes_append)      _ts=notes _ta=append _tp=name _tk=string _th=f _tt='notes append NAME' _td='Append text verbatim as a bullet, preserving spaces and line breaks. name is the note'"'"'s path in the notes folder, from a row or result, never a guessed title.' ;;
+        notes_find)        _ts=notes _ta=find _tp=words _tk=string _th=rf _tt='notes find WORDS' _td='Which notes hold these words in their name or their text, in any order, and the line that does.' ;;
         *) return 1 ;;
     esac
 }
@@ -329,6 +327,15 @@ tool_spec_display() {   # the display and clock tools
         display_main) _ts=display _ta=main _tp=screen _tk=string _th=if _tt='screen main' _td='Make a connected screen the main one: workspace 1, the focus at the start and the login screen go to it.' ;;
         display_on) _ts=display _ta=screen-on _tp=screen _tk=string _th=if _tt='screen on' _td='Enable a connected screen now and at the next login.' ;;
         display_off) _ts=display _ta=screen-off _tp=screen _tk=string _th=if _tt='screen off' _td='Disable a connected screen now and at the next login; the last active screen stays on.' ;;
+        timer_start)       _ts=clock _ta=timer-start _tp=length _tk=string _th=f _tt='timer start LENGTH' _td='Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar or tmux runs.' ;;
+        timer_pause)       _ts=clock _ta=timer-pause _tp=name _tk=string _th='' _tt='timer pause NAME' _td='Pause a running timer, or let a paused one go on. name is its id from the row.' ;;
+        timer_stop)        _ts=clock _ta=timer-stop _tp=name _tk=string _th='' _tt='timer stop NAME' _td='Stop a timer; an ended one is done. Undo brings a stopped one back while its end has not passed.' ;;
+        timer_add)         _ts=clock _ta=timer-add _tp=name _tk=string _te='minutes:1|5' _th='' _tt='timer add NAME' _td='One minute or five more on a timer.' ;;
+        timer_restore)     _ts=clock _ta=timer-restore _tp=name _tk=string _th=pf _tt='timer restore NAME' _td='A stopped timer back, while its end has not passed.' ;;
+        timer_again)       _ts=clock _ta=timer-again _tp=name _tk=string _th=p _tt='timer again NAME' _td='An ended timer started again, the same length.' ;;
+        stopwatch_run)     _ts=clock _ta=stopwatch-run _th=p _tt='stopwatch run' _td='Start the stopwatch from where it stands, or stop it.' ;;
+        stopwatch_lap)     _ts=clock _ta=stopwatch-lap _th=p _tt='stopwatch lap' _td='Mark a lap at the time run; 99 at most.' ;;
+        stopwatch_clear)   _ts=clock _ta=stopwatch-clear _th=p _tt='stopwatch clear' _td='Clear the stopwatch and its laps.' ;;
         clock_format) _ts=clock _ta=format _tp=format _tk='12|24' _th=if _tt='clock format' _td='Show a 12 or 24 hour clock on the bar, Calendar and idle screen.' ;;
         clock_week) _ts=clock _ta=week _tp=day _tk='sunday|monday' _th=if _tt='first weekday' _td='Start the Calendar week on Sunday or Monday.' ;;
         clock_zone) _ts=clock _ta=zone _tp=zone _tk=string _th=ifd _tt='time zone' _td='Change the machine time zone through its native settings; undo puts the one before back. Requires system permission.' ;;
@@ -376,7 +383,7 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
         storage_disconnect) _ts=storage _ta=disconnect _tp=address _tk=string _th=ia _tt='storage disconnect ADDRESS' _td='Disconnect a network drive by its address from the storage rows. It stays saved.' ;;
         storage_forget)    _ts=storage _ta=forget _tp=address _tk=string _th=da _tt='storage forget ADDRESS' _td='Disconnect a saved network drive and forget it. Its password stays in the keyring.' ;;
         storage_login)     _ts=storage _ta=login _tp=address _tk=string _te='state:on|off' _th=ia _tt='storage login ADDRESS' _td='Connect a saved network drive at each login, or stop.' ;;
-        storage_restore)   _ts=storage _ta=restore _tp=address _tk=string _te='saved:login|yes|no connected:yes|no' _th=fda _tt='storage restore ADDRESS' _td='Put a network drive back as it was before a step, the undo of connect, disconnect, forget and login: saved to connect at login, saved, or not saved; connected or not. The address carries the saved user.' ;;
+        storage_restore)   _ts=storage _ta=restore _tp=address _tk=string _te='saved:login|yes|no connected:yes|no record?:forget' _th=fda _tt='storage restore ADDRESS' _td='Put a network drive back as it was before a step, the undo of connect, disconnect, forget and login: saved to connect at login, saved, or not saved; connected or not. The address carries the saved user.' ;;
         power_lock)        _ts=power _ta=lock _th=o _tt='power lock' _td='Lock the screen.' ;;
         power_suspend)     _ts=power _ta=suspend _th='' _tt='power suspend' _td='Lock the screen and suspend the machine. The answer comes when it wakes.' ;;
         power_logout)      _ts=power _ta=logout _th=d _tt='power logout' _td='Log out. Every window closes and the session ends.' ;;
@@ -445,7 +452,8 @@ tool_spec_desktop() {   # the layout, apps, about, system and undo tools
         system_measure)     _ts=system _ta=measure _th=rf _tt='system measure' _td='Measure what uses the disk again: your home by folder, the trash, the package cache and the app caches.' ;;
         system_memory_guard) _ts=system _ta=memory-guard _tp=state _tk='on|off' _th='' _tt='system memory-guard STATE' _td='The memory guard: when available memory falls under its floor it stops one of your programs, never the desktop, and says which (on, the default), or it does nothing (off).' ;;
         system_clean_packages) _ts=system _ta=clean-packages _th=ofp _tt='system clean packages' _td='Run the package manager'"'"'s clean of its download cache in a terminal window.' ;;
-        system_end)         _ts=system _ta=end _tp=name _tk=string _th=df _tt='end NAME' _td='End a program and all its processes. Unsaved work is lost.' ;;
+        system_end)         _ts=system _ta=end _tp=name _tk=string _th=df _tt='end NAME' _td='End a program: its processes and everything they started. Unsaved work is lost.' ;;
+        system_force)       _ts=system _ta=force _tp=name _tk=string _th=df _tt='force NAME' _td='Force what an end left running to end at once. Offered only after an end that did not finish. Unsaved work is lost.' ;;
         undo_all)          _ts=undo _ta=all _th='' _tt='undo' _td='Take the last thing done back.' ;;
         *) return 1 ;;
     esac
@@ -483,6 +491,7 @@ action_tool() {   # action_tool SECTION "ACTION [ARG]" -> _tool and _tv; false w
     _av=${2%% *}; _tv=''; [ "$_av" = "$2" ] || _tv=${2#* }
     case $1:$_av in apps:close|apps:focus) _tool=window_$_av; tool_spec "$_tool"; return ;; esac   # said of an app, done to its window
     case $1:$_av in bar:pad-place|bar:pad-view|bar:pad-band) _tool=pad_${_av#pad-}; tool_spec "$_tool"; return ;; esac   # the pad's rows are the bar's (v0.193)
+    case $1:$_av in clock:timer-*|clock:stopwatch-*) _tool=${_av%%-*}_${_av#*-}; tool_spec "$_tool"; return ;; esac   # the timers' and the stopwatch's steps are the clock's, by their own names (#a5-timer)
     _tool=${1}_$_av; while case $_tool in *-*) true ;; *) false ;; esac; do _tool=${_tool%%-*}_${_tool#*-}; done   # dashes as underscores, no process
     if tool_spec "$_tool" && [ "$_ts" = "$1" ] && [ "$_ta" = "$_av" ]; then return 0; fi
     [ "$1" = theme ] && [ -z "$_tv" ] && tool_spec theme_palette || return 1   # a palette's step is its name alone
@@ -546,10 +555,8 @@ tool_json() {   # tool_json NAME -> the tool as tools/list says it
          | if ($n | test("^display_(mode|scale|transform|restore)$")) then .outputSchema.properties as $o
              | .outputSchema.properties.trial = {type: "object", properties: {said: {type: "string"}, seconds: {type: "integer", minimum: 1, maximum: 60}, keep: $o.undo, back: $o.undo}, required: ["said", "seconds", "keep", "back"], additionalProperties: false} else . end
          | if $n == "files_compress" then .inputSchema.properties.with = {type:"array", maxItems:1000, items:{type:"string", minLength:2, maxLength:4096, format:"path"}, description:"more files and folders of the folder path is in, each its row'"'"'s own path"} else . end
-         | if ($n | test("^(files_(rename|move|trash)|notes_trash)$")) then .inputSchema.properties.expected = {type:"string",pattern:"^[0-9a-f]{64}$",description:"File version from an undo receipt; refuse later changes"} else . end
-         | if $n == "notes_restore" then .inputSchema.properties.item = {type:"string",minLength:1,maxLength:255,description:"Exact trash entry from an undo receipt"} else . end
-         | if $n == "notes_append" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename, or CATEGORY/filename for a note in a category"}, text:{type:"string", minLength:1, maxLength:16384, contentMediaType:"text/plain", description:"Text to append; spaces and line breaks are preserved"}}, required:["name","text"], additionalProperties:false} else . end
-         | if $n == "notes_rename" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename, or CATEGORY/filename for a note in a category"}, to:{type:"string", minLength:1, maxLength:255, description:"the new title"}, expected:{type:"string", minLength:1, maxLength:255, description:"Require this current title when undoing a rename"}}, required:["name","to"], additionalProperties:false} else . end end'
+         | if ($n | test("^files_(rename|move|trash)$")) then .inputSchema.properties.expected = {type:"string",pattern:"^[0-9a-f]{64}$",description:"File version from an undo receipt; refuse later changes"} else . end
+         | if $n == "notes_append" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:4096, description:"The note'"'"'s path in the notes folder"}, text:{type:"string", minLength:1, maxLength:16384, contentMediaType:"text/plain", description:"Text to append; spaces and line breaks are preserved"}}, required:["name","text"], additionalProperties:false} else . end end'
 }
 provide_tools() {   # provide_tools SECTION -> the section's tools as one JSON array; a person's step (p) to the dialog alone
     for _n in $PROVIDE_TOOLS $PROVIDE_DIALOG_TOOLS; do tool_spec "$_n" && [ "$_ts" = "$1" ] && { provide_person_ok || case $_th in *p*) false ;; esac; } && tool_json "$_n"; done | jq -cs .
@@ -594,13 +601,13 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
         _pr_trn=$(transparency_of "$ALPHA"); if [ "$_pr_trn" -eq 0 ]; then _pr_tr=off; else _pr_tr="$_pr_trn%"; fi
     fi
     [ "$1" != theme ] || [ -s "$TMP/theme.type" ] || appearance_type > "$TMP/theme.type"   # what each typeface and family looks like: once for the provider's life
-    _pr_type='{}'; [ ! -s "$TMP/theme.type" ] || _pr_type=$(cat "$TMP/theme.type")
-    _pr_input='{}'; case $1 in keyboard|mouse|touchpad) _pr_input=$(input_json) ;; esac   # the input settings now, for their rows' steps
+    _pr_type='{}'; [ ! -s "$TMP/theme.type" ] || IFS= read -r _pr_type < "$TMP/theme.type"
+    _pr_input='{}'; _pr_speeds='{}'; case $1 in keyboard|mouse|touchpad) _pr_input=$(input_json); _pr_speeds=$(jq -cn --arg s "$POINTER_SPEEDS" '[$s | split(" ")[] | split(":") | {key: .[0], value: .[1]}] | from_entries') ;; esac   # the input settings now, for their rows' steps
     _pr_mods='{}'; [ "$1" != bar ] || [ -n "$(sparkbar_no_pins pin)" ] || _pr_mods=$(arrange_rows | jq -Rn '[inputs | split("\t") | {key: ("bar:row:module-" + .[0]), value: {name: .[0], value: .[3], level: (.[4] == "1"), movable: (.[5] == "1"), page: (.[6] // "")}}] | from_entries') || _pr_mods='{}'   # the bar's modules, by their rows
     _pr_pad='{}'; [ "$1" != bar ] || _pr_pad=$(jq -cn --arg place "${WINPAD_PLACE:-bar}" --arg width "${WINPAD_WIDTH:-0}" --arg side "${WINPAD_SIDE_WIDTH:-36}" --arg height "${WINPAD_HEIGHT:-0}" --arg view "${PAD_SHOW:-icons}" --arg band "${WINPAD_BAND:-off}" '{place: $place, width: $width, side: $side, height: $height, view: $view, band: $band}')   # the pad's keys, for its rows' steps
     _pr_home='{}'; [ "$1" != home ] || _pr_home=$(jq -cn --arg semantic "$DIALOG_SEMANTIC" --arg attach "$DIALOG_ATTACH" --arg types "$DIALOG_ATTACH_TYPES" --arg model "$DIALOG_MODEL" --arg clipboard "$CLIPBOARD_HISTORY" --arg spark "$(spark_bin)" '{semantic: $semantic, attach: $attach, types: $types, model: $model, clipboard: $clipboard, spark: $spark}')
+    _pr_apps=''; [ "$1" != theme ] || [ "$OS" = Darwin ] || _pr_apps=$(default_apps_now)   # Firefox and Thunderbird: on or off, or why neither
     _pr_clock=false; [ "$1" != theme ] || [ "$DISPLAY_SAVER" != art ] || [ "$(art_of "${THEME:-none}" | jq -r .clock 2>/dev/null)" = false ] || _pr_clock=true   # the clock over the art, as idle_clock reads it
-    _pr_ncol='{}'; [ "$1" != notes ] || _pr_ncol=$(notes_colors_json)   # the categories' colors, on notes' page alone
     _pr_hsz=''; [ "$1" != home ] || _pr_hsz=$(HOME_TEXT=auto home_size_now)   # auto's own size, on home's page alone
     _pr_bar=''; [ "$1" != bar ] || { _pr_bar=$(BAR_TEXT=auto; bar_line_font "$(font_spec)"); _pr_bar=${_pr_bar##* }; _pr_bar=${_pr_bar%px}; _pr_bar=${_pr_bar%%.*}; }   # auto's own size, whatever size is in use
     _asks='[]'
@@ -624,14 +631,15 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 columns: ((.[5] // "") | split("|") | .[1:2] | map(select(. != ""))),
                 children: (if .[0] == ($s + ":more") then $u else null end), group: ((.[5] // "") | split("|") | .[0] | if . == "" or . == null then null else . end)}
                 + ((.[5] // "") | split("|") | .[2] // "" | if . == "" then {} else {date: .} end)
-                + (if ($s == "notes" and (.[3] == "notes_open" or .[3] == "notes_category_color")) or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true} else {} end)   # a time stands at the end of its row (v0.169)
-                + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no "))) or ($s == "wifi" and (.[0] | test(":row:(why|looking)$")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
+                + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true, object: true} else {} end)   # a note, a reminder: its time at the end of its row (v0.169); an object, lit by a click (the click rule)
+                + (if .[3] == "window_focus" or .[3] == "layout_open" then {object: true} else {} end)   # a window, a layout: objects of the workspace place
+                + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no "))) or (.[0] | endswith(":row:why")) or ($s == "wifi" and (.[0] | endswith(":row:looking")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
                 + (if $s == "scanners" and .[3] == "scanners_photo" then {more: [{name: "scanners_photo", arguments: ((.[4] | fromjson) + {format: "png"}), said: "scan as PNG"}]} else {} end)   # the PNG of a photo is a step; Enter keeps the JPEG
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
-                    if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"delete"}]} else {} end
+                    if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}]} else {} end
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}' \
-        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --argjson notecolors "$_pr_ncol" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson clock "$_pr_clock" --arg apps "$_pr_apps" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
@@ -687,6 +695,10 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      (["neon", "argon", "xenon", "radon", "krypton"]) as $v
                      | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($face)), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"}
                    elif $s == "theme" and .id == "theme:row:font" then .columns = ["yours"]   # a face of your own: no step
+                   elif $s == "theme" and (.id | startswith("theme:row:app-")) then
+                     (.id | ltrimstr("theme:row:app-")) as $k | (first($apps | split("\n")[] | split("\t") | select(.[0] == $k)) // []) as $a
+                     | if $a[1] == "true" then .switch = {on: ($a[2] == "true"), turn_on: {name: ("theme_" + $k), arguments: {to: "on"}}, turn_off: {name: ("theme_" + $k), arguments: {to: "off"}}}
+                       else .columns = [$a[3] // ""] | .muted = true end
                    elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}}
                    elif $s == "bar" and .id == "bar:row:size" then   # auto first, with its own size, then every size: one list whatever is in use
                      (($barsize | tonumber? // 11) | if . < 6 then 6 elif . > 40 then 40 else . end) as $a
@@ -707,7 +719,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | (if $m.page != "" then .more = ((.more // []) + [{name: "bar_settings", arguments: {name: $m.name, page: $m.page}, said: "its settings"}]) else . end)   # its own settings, a page of home (#a5-bar-module-row)
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:speed") then   # the speed in words, a value of your own kept among them
                      ($input[($s | ascii_upcase) + "_SPEED"] | tonumber? // 0) as $cur | (([-1, -0.5, 0, 0.5, 1] + [$cur]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: ({"-1": "slowest", "-0.5": "slow", "0": "standard", "0.5": "fast", "1": "fastest"}[tostring] // tostring), sent: tostring}],
+                     | .step = {values: [$v[] | {shown: ($speeds[tostring] // tostring | tr), sent: tostring}],
                                 at: ($v | index($cur)), set: {name: ($s + "_speed"), arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:scroll-speed") then
                      (["0.5", "1", "1.5", "2", "3"]) as $v
@@ -748,7 +760,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "keyboard" and .group == "layouts" and (.sign == "check" or (.tool.name // "") == "keyboard_use") then   # a layout: removed among its steps
                      .more += [{name: "keyboard_remove", arguments: {layout: .text}, said: "remove"}]
                    else . end)
-                | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|types|model|talk)$")) then .muted = true else . end))   # what needs spark, muted where spark is not
+                | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|types|model|talk)$"))
+                       then .muted = true | (if .switch then .switch = null | .tool = null | .columns = [("needs spark" | tr)] else . end) else . end))   # what needs spark, muted where spark is not; a switch that cannot act says why in place of its two words
             | (if $s == "theme" then .look_back = {name: "theme_preview", arguments: {name: "off"}}
                  | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", choice:true, columns:[.state],
                               children:"spark-shell://theme/rows/gallery", chip:($chips[.state] // [])}]
@@ -765,7 +778,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 elif (.tool.name // "") == "layout_save" then .tool.ask = ["name"]
                 elif (.tool.name // "") == "layout_rename" then .tool.ask = ["to"]
                 elif $s == "layout" and .group == "recent" then .more = [{name: "layout_rename", arguments: {name: .tool.arguments.name}, ask: ["to"], said: "save as"}, {name: "layout_delete", arguments: {name: .tool.arguments.name}, said: "forget"}]
-                elif $s == "layout" and (.tool.name // "") == "layout_open" then .more = [{name: "layout_rename", arguments: {name: .tool.arguments.name}, ask: ["to"], said: "rename"}, {name: "layout_delete", arguments: {name: .tool.arguments.name}, said: "delete"}]
+                elif $s == "layout" and (.tool.name // "") == "layout_open" then .more = [{name: "layout_rename", arguments: {name: .tool.arguments.name}, ask: ["to"], said: "rename"}, {name: "layout_delete", arguments: {name: .tool.arguments.name}, said: "remove"}]
                 elif (.tool.name // "") == "clock_zone" then .tool.ask = ["zone"]
                 elif (.tool.name // "") == "storage_connect" and (.tool.arguments.address // "") == "" then .tool.ask = ["address", "user", "password"] | .tool.arguments = {}   # connect to server
                 elif (.tool.name // "") == "storage_unlock" then .tool.ask = ["password"]   # the passphrase: the person types it, masked
@@ -779,14 +792,28 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
               else . end)
             | .rows |= map(({"home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"]}[.id]) as $o
                 | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}]) else . end)   # a setting made yours: the way back to the theme (#a5-cascade); the show rows hold it as their third step
-            | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then
-                [. + {tool: (.tool + {said: "edit"}), more:(.more + [{name:"notes_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}, {name:"notes_trash", arguments:{name:.tool.arguments.name}, said:"trash", key:"F8"},
-                    {name:"notes_move", arguments:{name:.tool.arguments.name}, said:"move", key:"F6", children:("spark-shell://notes/rows/move/" + (.tool.arguments.name | @base64 | gsub("=";"") | gsub("[+]";"-") | gsub("/";"_")))}])}   # append leaves the row: edit, its Enter, takes its place (#a5-notes); the model still appends; move opens its list of categories
-                  + ((.tool.arguments.name | if test("/") then split("/")[0] else null end) as $c | if $c != null and $notecolors[$c] != null then {swatch: $notecolors[$c]} else {} end)]
-              elif $s == "notes" and (.tool.name // "") == "notes_category_color" then   # the row of a category: its color beside it, Enter steps the color, F2 renames it
-                [. + {sign: "heading", tool: (.tool + {said: "color"}), more:(.more + [{name:"notes_category_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}])}
-                  + (if $notecolors[.tool.arguments.name] != null then {swatch: $notecolors[.tool.arguments.name]} else {} end)]
-              else [.] end) | .rows |= (add // [])' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
+            | .rows |= map(if $s == "clock" and (.tool.name // "") == "timer_start" then .tool = (.tool + {arguments: {}, ask: ["length"]})   # the timers of the calendar (#a5-timer)
+              elif $s == "clock" and (.tool.name // "") == "timer_pause" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "stop"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "1"}), said: "one minute more"}, {name: "timer_add", arguments: (.tool.arguments + {minutes: "5"}), said: "five minutes more"}]}
+              elif $s == "clock" and (.tool.name // "") == "timer_again" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "done"}]}
+              elif $s == "clock" and (.tool.name // "") == "stopwatch_run" then . + {more: [{name: "stopwatch_lap", arguments: {}, said: "new lap", key: "F7"}, {name: "stopwatch_clear", arguments: {}, said: "clear"}]}
+              else . end)
+            | .rows |= map((.tool // {}) as $t | ($t.name // "") as $n   # a setting the panel turns over by a verb is a switch on a page: its own name, and the verb for a search (also)
+                | {notifications_do_not_disturb: "do not disturb", keyboard_screen: "on-screen keyboard", power_battery_warning: "low battery warning", power_battery_shutdown: "shut down at low battery",
+                   bt_power: "bluetooth", out_mute: "mute", out_unmute: "mute", mic_mute: "mute", mic_unmute: "mute"}[$n] as $w
+                | if $w == null then . else
+                    (if ($t.arguments | has("state"))
+                     then {on: ($t.arguments.state == "off"), turn_on: ($t | .arguments.state = "on"), turn_off: ($t | .arguments.state = "off")}
+                     else ($n | sub("_(un)?mute$"; "")) as $d | {on: ($n | endswith("_unmute")), turn_on: {name: ($d + "_mute"), arguments: {}}, turn_off: {name: ($d + "_unmute"), arguments: {}}} end) as $sw
+                    | .also = .text | .text = ($w | tr) | .switch = $sw | .tool = null | .sign = "blank" | .columns = []
+                    | .id = ($s + ":switch:" + ($n | ltrimstr($s + "_") | ltrimstr("un")) + (if $t.arguments.adapter then ":" + $t.arguments.adapter else "" end)) end)
+            | .rows |= map(if ($s == "out" or $s == "mic" or $s == "language") and .switch == null then   # one of several: the check every list of choices has; a dot says a state (connected)
+                (if .sign == "dot" then .sign = "check" elif .sign == "ring" and .tool then .sign = "blank" else . end) else . end)
+            # a row that only says something names its kind. A fault is something the page needs that should work here and
+            # does not (no keyring, no audio system, a read that failed): row:fault, in full ink over its reason, row:why.
+            # A state is an empty list, a choice or a limit of this machine (nothing playing, no battery, a VPN where no
+            # NetworkManager runs): row:none, muted, with its reason or the way to set it up.
+            | .rows |= map(if .id == $s + ":row:none" then .muted = true else . end)
+            | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile
     return "$_prs"
@@ -794,7 +821,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
 provide_rows_place() { case $1 in theme) appearance_sections ;; window) provide_rows_window ;; layout) provide_rows_layout ;; *) cat ;; esac; }   # stdin: a rows resource -> the same as the workspace place shows it
 provide_rows_window() {   # stdin: the window section's rows -> the same with the workspace facts in; no sway: no rows
     screens_json | jq -c 'if type == "array" then . else [] end' > "$TMP/win.screens" 2>/dev/null || echo '[]' > "$TMP/win.screens"   # the screens' models, for the headings
-    jq -c --slurpfile T "$(lang_json)" --slurpfile facts "$TMP/win.facts" --slurpfile screens "$TMP/win.screens" --arg sep "$PANEL_SEP" --arg w_none "$(tl 'no windows')" --arg w_one "$(tl '1 window')" --arg w_many "$(tl '%s windows')" --arg w_nodesk "$(tl 'no desktop')" '
+    jq -c --slurpfile T "$(lang_json)" --slurpfile facts "$TMP/win.facts" --slurpfile screens "$TMP/win.screens" --arg sep "$PANEL_SEP" --arg w_none "$(tl 'no windows')" --arg w_one "$(tl '1 window')" --arg w_many "$(tl '%s windows')" --arg w_nodesk "$(tl 'no desktop')" --argjson left "$(win_left_map)" --arg forced "$(cat "$(system_kept end.left.name)" 2>/dev/null)" '
         def tr: ($T[0][.] // .);
         def step($n; $a; $w): {name: $n, arguments: $a, said: $w};
         def outs: $screens[0] // [] | map(select(type == "object" and (.name | type) == "string"));
@@ -812,10 +839,12 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
                     wide: ([($r.columns[0] // ""), ($w.placed | tr)]),
                     line: (([$r.text] + $r.columns + [("workspace %s" | tr | sub("%s"; $w.place)), ($w.placed | tr)]) | map(select(. != "")) | join(" \($sep) ")),
                     tool: ($r.tool + {said: "put in front"}),
-                    more: [step("window_move"; {name: $id}; "move to workspace") + {value: $w.place, children: ("spark-shell://window/rows/move/" + $id)},
+                    more: ([step("window_move"; {name: $id}; "move to workspace") + {value: $w.place, children: ("spark-shell://window/rows/move/" + $id)},
                            step("window_place"; {name: $id}; "placement") + {value: $w.placed, children: ("spark-shell://window/rows/place/" + $id)},
                            step("window_capture"; {what: "window", name: $id}; "capture this window") + (if $capkey == null then {} else {key: $capkey} end),
-                           step("window_close"; {name: $id}; "close")]}]
+                           step("window_close"; {name: $id}; "close")]
+                          + (($left[$id] // "") as $prog | if $prog != "" then [step("window_end"; {name: $id}; ("end %s" | tr | sub("%s"; $prog)))]
+                                + (if $forced == $prog then [step("window_force"; {name: $id}; ("force %s" | tr | sub("%s"; $prog)))] else [] end) else [] end))}]
                + (if ($f.here.empty // false) then [{id: "window:none", sign: "blank", text: ("no windows here" | tr), tool: null, more: [], columns: [], children: null, group: ($f.here.group | screened), muted: true, ws: $f.here.ws}] else [] end)
                | sort_by([.ws < 0, .ws]) | map(del(.ws))) as $wins
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what != "window")]) as $caps
@@ -915,7 +944,7 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
                   .more += ((if $t == "storage_open" and ($mounted | index([$n])) then [step("storage_unmount"; {name: $n}; "unmount")] else [] end) + [step("storage_eject"; $drives[$g]; "eject")])
               else . end)
         | .rows |= map(
-            if ($s == "apps" and .tool.name == "apps_open") or ($s == "notes" and .tool.name == "notes_open") or ($s == "reminders" and .date != null)
+            if ($s == "apps" and .tool.name == "apps_open") or ($s == "reminders" and .date != null)
                or ($s == "window" and .tool.name == "window_focus") or ($s == "layout" and .tool.name == "layout_open")
                or ($s == "wifi" and (.tool.name == "wifi_connect" or .tool.name == "wifi_disconnect" or (.id | startswith("wifi:saved "))))
                or ($s == "bt" and ((.tool.name // "") | test("^bt_(connect|disconnect|pair)$"))) or ($s == "storage" and (((.tool.name // "") | test("^storage_(open|mount)$")) or (.tool.name == "storage_connect" and (.tool.arguments.address // "") != "")))
@@ -990,8 +1019,8 @@ provide_in_use() {   # provide_in_use SECTION TOOL ARG -> 0 when ARG names what 
     case $2 in theme_palette) [ "$3" = "${THEME:-}" ] ;; theme_wallpaper) [ "$3" = "$(wall_name)" ] ;; *) return 1 ;; esac
 }
 rows_plain() {   # stdin: panel_rows' lines -> the same scrubbed: all of them at once, and only where one holds more past its mark than printable ASCII
-    cat > "$TMP/rows.plain"
-    if LC_ALL=C awk '{ sub(/^[^\t]*\t/, "") } /[^ -~\t]/ { odd = 1; exit } END { exit !odd }' "$TMP/rows.plain"; then scrub_text < "$TMP/rows.plain"; else cat "$TMP/rows.plain"; fi
+    : > "$TMP/rows.plain"
+    if LC_ALL=C awk -v kept="$TMP/rows.plain" '{ print > kept; sub(/^[^\t]*\t/, "") } /[^ -~\t]/ { odd = 1 } END { close(kept); exit !odd }'; then scrub_text < "$TMP/rows.plain"; else cat "$TMP/rows.plain"; fi
 }
 provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN|DATE|SUFFIX|KEY] -> ID US SIGN US TEXT US TOOL US ARGUMENTS US EXTRAS; SUFFIX tells two rows with one step apart; KEY is a row's own id, SECTION:row:KEY, whatever its words say (v0.176). The parts are scrubbed already (rows_plain), not the line: the scrubber drops US
     case $2 in "$PANEL_DOT") _sg="dot" ;; "$PANEL_RING") _sg="ring" ;; "$PANEL_TICK") _sg="check" ;; "$PANEL_CROSS") _sg="cross" ;; "$PANEL_GO") _sg="opens" ;; *) _sg="blank" ;; esac
@@ -1014,8 +1043,12 @@ provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN
     fi
     printf '%s\n' "$_id$US$_sg$US$_tx$US$_tn$US$_ag$US${5:-}"
 }
-provide_clock_rows() {
-    jq -cn --arg state "$(time_zone), $(time_sync)" '{title: "clock", state: $state, rows: [{id: "clock:settings", sign: "opens", text: "time", tool: null, more: [], columns: [$state], children: "spark-shell://clock/rows/settings", group: null}], short: ["clock:settings"]}'
+provide_clock_rows() {   # the calendar's clock: the timers and the stopwatch (#a5-timer), then one row that opens the time's settings
+    provide_rows clock settings | jq -c --arg state "$(time_zone), $(time_sync)" --argjson ends "$(timer_ends)" '{title: "clock", state: $state,
+        rows: ([.rows[] | select(.id | startswith("clock:row:timer-"))
+                | (.tool.arguments.name // "") as $i | if (.tool.name // "") == "timer_pause" and $ends[$i] != null then .until = $ends[$i] else . end]
+            + [{id: "clock:settings", sign: "opens", text: "time", tool: null, more: [], columns: [$state], children: "spark-shell://clock/rows/settings", group: null}])}
+        | .short = [.rows[].id]'
 }
 provide_title() { [ "$1" != about ] || return 0; [ "$1" != system ] || return 0; [ "$1" != files ] || { files_home_state; return; }; [ "$1" != display ] || { display_state; return; }; panel_title "$1" | sed -n 1p | sed "s/^$1 *//" | scrub_text; }
 
@@ -1025,7 +1058,7 @@ tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (t
         printf '%s\n' "${_cb:-the arguments could not be checked}"   # a checker that ends without a reason refuses too
         return ;;
     esac
-    case $_ts:$_ta in files:rename|files:move|files:trash|notes:trash)
+    case $_ts:$_ta in files:rename|files:move|files:trash)
         printf '%s' "$1" | jq -e 'if has("expected") then (.expected | type == "string" and test("^[0-9a-f]{64}$")) else true end' >/dev/null 2>&1 \
             || { echo "$(tl 'expected is a file version from an undo receipt')"; return; }
         set -- "$(printf '%s' "$1" | jq -c 'del(.expected)')" ;;
@@ -1035,34 +1068,14 @@ tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (t
             || { echo "$(tl 'with is a list of paths, 1000 at most')"; return; }
         set -- "$(printf '%s' "$1" | jq -c 'del(.with)')"
     fi
-    if [ "$_ts:$_ta" = notes:restore ]; then
-        printf '%s' "$1" | jq -e 'if has("item") then (.item | type == "string" and length > 0 and length <= 255 and (test("[/\u0000-\u001f\u007f]") | not)) else true end' >/dev/null 2>&1 \
-            || { echo "$(tl 'item is the trash entry from an undo receipt')"; return; }
-        set -- "$(printf '%s' "$1" | jq -c 'del(.item)')"
+    if [ "$_ts:$_ta" = notes:append ]; then   # a note's path in the notes folder, any depth: notes_note holds it there
+        printf '%s' "$1" | jq -r 'if type != "object" then "arguments are an object"
+            elif keys != ["name","text"] or (.name | type) != "string" or (.text | type) != "string" then "append takes name and text"
+            elif (.name | length) < 1 or (.name | length) > 4096 or (.name | test("[\u0000-\u001f\u007f-\u009f]")) then "name is the note'"'"'s path in the notes folder"
+            elif (.text | length) < 1 or (.text | length) > 16384 or (.text | test("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]")) then "text is 1 to 16384 characters; only tabs and line breaks are allowed controls"
+            else "" end'
+        return
     fi
-    case $_ts:$_ta in
-        notes:move)
-            printf '%s' "$1" | jq -r 'if type != "object" then "arguments are an object"
-                elif keys - ["name","to"] != [] or (.name | type) != "string" or (.to | type) != "string" then "move takes name and to"
-                elif (.name | length) < 1 or (.name | length) > 255 or (.name | test("[\u0000-\u001f\u007f-\u009f]|/.*/")) then "name is an exact Markdown filename, or CATEGORY/filename"
-                elif (.to | length) > 255 or (.to | test("[\u0000-\u001f\u007f-\u009f/|]")) then "to is a category: a plain folder name, or empty for none"
-                else "" end'
-            return ;;
-        notes:append|notes:rename)
-            printf '%s' "$1" | jq -r --arg a "$_ta" '
-                if type != "object" then "arguments are an object"
-                elif (.name | type) != "string" then "name is an exact Markdown filename"
-                elif (.name | length) < 1 or (.name | length) > 255 or (.name | test("[\u0000-\u001f\u007f-\u009f]|/.*/")) then "name is an exact Markdown filename, or CATEGORY/filename"
-                elif $a == "append" then
-                    if keys != ["name","text"] or (.text | type) != "string" then "append takes name and text"
-                    elif (.text | length) < 1 or (.text | length) > 16384 or (.text | test("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]")) then "text is 1 to 16384 characters; only tabs and line breaks are allowed controls"
-                    else "" end
-                elif (keys - ["expected","name","to"]) != [] or (.to | type) != "string" then "rename takes name and to"
-                elif has("expected") and ((.expected|type) != "string" or (.expected|length) < 1 or (.expected|length) > 255 or (.expected|test("[\u0000-\u001f\u007f-\u009f]"))) then "expected is the previous title"
-                elif (.to | length) < 1 or (.to | length) > 255 or (.to | test("[\u0000-\u001f\u007f-\u009f]")) then "to is a title of 1 to 255 characters"
-                else "" end'
-            return ;;
-    esac
     printf '%s' "$1" | jq -r --arg p "$_tp" --arg k "$_tk" --arg q "$_tq" --arg x "$_te" --arg s "$_ts" '
         def plain: test("^[^\u0000-\u001f\u007f-\u009f'"$SCRUB_UNSEEN"']{1,256}$");
         ($x | split(" ") | map(select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1], (.[0] | endswith("?"))])) as $xs | ($xs | map(.[0])) as $xk | . as $a |

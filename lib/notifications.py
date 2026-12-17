@@ -22,6 +22,7 @@ import html
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -31,14 +32,22 @@ NAME = "org.freedesktop.Notifications"
 PATH = "/org/freedesktop/Notifications"
 OWN = "ai.forgewright.SparkShell.Notifications"
 VERSION = "1"
+
+
+def code_now():
+    """-> this file's code as it is installed now, hashed; "" when it cannot be read"""
+    try:
+        with open(os.path.realpath(__file__), "rb") as f:
+            import hashlib
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return ""
+
+
 # the server's own code, as it started: spark-shell's update compares it with the file installed now, and asks an older
-# server to end when nothing is on the screen (EndIfIdle); a server from before this has none, and is left to the login
-try:
-    with open(os.path.realpath(__file__), "rb") as _f:
-        import hashlib
-        CODE = hashlib.sha256(_f.read()).hexdigest()
-except OSError:
-    CODE = ""
+# server to end when nothing is on the screen (EndIfIdle); with a card up it stays, and ends itself once the screen
+# empties (end_if_newer). A server from before this has none, and is left to the update's shell or the login
+CODE = code_now()
 KEPT = 10            # the history's length
 SHOWN_MOST = 50      # more than these on the screen at once: the oldest leaves
 TEXT_MOST = {"app": 64, "summary": 200, "body": 1000, "category": 64, "label": 40}
@@ -98,14 +107,15 @@ class Book:
         self.open = set()       # the ids whose close is still due: apart from where a record is, since a transient one is not kept
         self.dnd = False
 
-    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender="", launch=False, own=False):
+    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender="", launch=False, own=False, s1=False):
         """A notification as an app sent it -> its record, open, and its SENDER's (a unique bus name: the app's name is
         its own word). One that replaces one its sender holds here, on the screen or in the history, keeps its id; so
         does one that stands for another of its sender's on the screen (the STANDS_FOR hint). OWN: sent by spark-shell's
         own process (ours()), kept on the record: one of ours stands for one of ours by the hint across senders, since
         each of spark-shell's cards comes from a notify-send of its own. Never by an id, and never another app's. LAUNCH: the card of a
         launch from home (lib/launch_watch.py's, LAUNCH_HINT): it shows under do not disturb, is never kept, never
-        written and never counted, as the answer to the person's own action."""
+        written and never counted, as the answer to the person's own action. S1: one of the very few cards that rise over
+        a full-screen window (S1_HINT from spark-shell's own notify-send, sends_s1()), marked at its arrival for good."""
         try:
             urgency = int(hints.get("urgency", 1))   # a byte on the bus
         except (TypeError, ValueError, OverflowError):
@@ -132,7 +142,7 @@ class Book:
         self.open.add(nid)
         return {"id": nid, "sender": sender, "app": cut(app, "app"), "summary": cut(summary, "summary"), "body": cut(plain(body), "body"),
                 "urgency": urgency, "category": cut(hints.get("category", ""), "category"), "stands_for": stands_for, "own": bool(own),
-                "actions": pairs, "ms": ms,
+                "s1": bool(s1), "actions": pairs, "ms": ms,
                 "transient": launch or bool(hints.get("transient", False)), "launch": launch,
                 "time": int(now if now is not None else time.time())}
 
@@ -297,6 +307,24 @@ WATCH = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__))
 LAUNCH_HINT = "x-spark-shell-launch"
 
 
+S1_HINT = "x-spark-shell-s1"   # one of the very few cards that would bring the system down: it rises over a full-screen window
+
+
+def sends_s1(pid, notify_send=None):
+    """-> True when PID may send an S1 card: spark-shell's own notify-send (the program itself, resolved, with a parent
+    that runs the entry) or the entry itself. Another program a step of spark-shell's started is not (red on S1)."""
+    if not pid:
+        return False
+    if runs_entry(pid):
+        return True
+    found = notify_send or shutil.which("notify-send")
+    try:
+        exe = os.path.realpath("/proc/%d/exe" % pid)
+    except OSError:
+        return False
+    return bool(found) and exe == os.path.realpath(found) and runs_entry(parent_of(pid))
+
+
 LAUNCH_MOST = 80   # a launch card's summary and its one line below, in characters: what the watcher says, no more
 
 
@@ -458,6 +486,7 @@ def serve(state_path, look_path, drawer_cmd):
             else:
                 return
             self.write()
+            self.end_if_newer()
 
         def ended(self):
             """The drawer is gone. With its compositor gone too the desktop is over, and this ends. Else it is started
@@ -540,8 +569,14 @@ def serve(state_path, look_path, drawer_cmd):
                     own = ours(int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus")))
                 except dbus.exceptions.DBusException:
                     pass
+            s1 = False
+            if hints.get(S1_HINT):   # asked of the bus only for this hint; another app's is read and dropped
+                try:
+                    s1 = sends_s1(int(daemon.GetConnectionUnixProcessID(sender, dbus_interface="org.freedesktop.DBus")))
+                except dbus.exceptions.DBusException:
+                    pass
             note = self.book.note(app, int(replaces), summary, body, [str(a) for a in actions], dict(hints), int(timeout),
-                                  sender=str(sender or ""), launch=launch, own=own)
+                                  sender=str(sender or ""), launch=launch, own=own, s1=s1)
             pops = self.book.pops(note, self.draws())
             self.left(self.book.add(note, pops), EXPIRED)
             if pops:
@@ -609,6 +644,7 @@ def serve(state_path, look_path, drawer_cmd):
                 self.book.close(nid, looked=True)
             self.left(gone, DISMISSED)
             self.write()
+            self.end_if_newer()
 
         @dbus.service.method(OWN, in_signature="", out_signature="b", sender_keyword="sender", message_keyword="msg")
         def Restore(self, sender=None, msg=None):
@@ -638,6 +674,21 @@ def serve(state_path, look_path, drawer_cmd):
             self.ours_only(msg, sender)
             if self.book.shown:
                 return False
+            self.hand_over()
+            return True
+
+        def end_if_newer(self):
+            """A card that stood through an update has left the screen: with nothing shown now, and newer code installed
+            than this one runs, it ends for it, as EndIfIdle would have. The next notification's Notify starts the new
+            server by the bus. Never with a card on the screen: none is lost"""
+            if self.handed or self.book.shown or not CODE:
+                return
+            now = code_now()
+            if now and now != CODE:
+                self.hand_over()
+
+        def hand_over(self):
+            """Both names given up and the loop ended, for a newer server"""
             # the file as the next server goes on from it: no server, the newest id kept
             try:
                 write_state(state_path, Book(self.book.last).state(None, None, False))
@@ -650,7 +701,6 @@ def serve(state_path, look_path, drawer_cmd):
                 except dbus.exceptions.DBusException:
                     pass
             GLib.idle_add(lambda: loop.quit() or False)
-            return True
 
         @dbus.service.method(OWN, in_signature="", out_signature="", sender_keyword="sender", message_keyword="msg")
         def Open(self, sender=None, msg=None):

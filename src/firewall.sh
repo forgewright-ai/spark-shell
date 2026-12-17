@@ -93,15 +93,14 @@ firewall_unavailable() {   # A failed call cannot trigger another native authent
     # in a terminal window. Any other reason is the row's own words, never a column cut short.
     case $(jq -r '.status // empty' "$1" 2>/dev/null) in
         pending|unconfirmed) _fun='' ;;   # its helper answered: what it waits for is the page
-        *) _fun=$(firewall_setup_need) ;;
+        *) _fun=$(firewall_setup_need); [ -z "$_fun" ] || _fun=$(tl '%s: spark-shell on desktop sets it up' "$_fun") ;;
     esac
     jq -c --arg need "$_fun" 'def clean: '"$SCRUB_JQ"';
         (if (.receipt|type)=="string" then .receipt[:400]|clean else "the firewall did not answer" end) as $why |
         {title:"firewall",state:(if $need!="" then "not set up" elif .status=="pending" then "waiting for your authorization" elif .status=="unconfirmed" then "recovery unconfirmed" else "unavailable" end),
          rows:(if $need!="" then
                 [{id:"firewall:setup",sign:"opens",text:"set up the firewall",columns:[],tool:null,more:[],children:"spark-shell://system/rows/check",group:null},
-                 {id:"firewall:unavailable",text:$need,columns:[],tool:null,more:[],muted:true},
-                 {id:"firewall:how",text:"spark-shell on desktop sets it up",columns:[],tool:null,more:[],muted:true}]
+                 {id:"firewall:unavailable",text:$need,columns:[],tool:null,more:[],muted:true}]
                else [{id:"firewall:unavailable",text:(if .status=="pending" then "waiting for your authorization" else $why end),columns:[],tool:null,more:[],muted:true}] end)} |
         .short=[.rows[].id]' "$1" 2>/dev/null ||
         printf '%s\n' '{"title":"firewall","state":"unavailable","rows":[],"short":[]}'

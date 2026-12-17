@@ -1,5 +1,247 @@
 # Changelog
 
+## vnext
+
+- A theme you made has "publish to the Gallery". Its page says what
+  publishing means: it becomes public, your GitHub name is shown as its
+  author, you state it is your own work, you give it to the public
+  domain (CC0 1.0), and it appears in the Gallery after a check and a
+  review. One step then writes the theme file to Downloads and
+  opens the Gallery's page in your browser, where you add it yourself.
+  `spark-shell theme publish NAME` does the same in a terminal, after a
+  typed yes. Moving pictures of your own stay on your machine, and the
+  receipt says so.
+- A theme's page says where it came from: yours, a theme file or the
+  Gallery.
+
+## v0.224.5
+
+- Tests and CI only; nothing you see changes.
+
+## v0.224.4
+
+- A shared theme holds still pictures. `spark-shell theme export NAME
+  spark-theme` leaves your own animated wallpapers and dialog animation on
+  your machine, sends their stills, and says so. A theme file that holds a
+  moving picture is refused, unless the picture is one spark-shell ships.
+
+## v0.224.3
+
+- `spark-shell theme install NAME` saves a theme or a wallpaper from the
+  Gallery and leaves your look as it was; `spark-shell theme NAME` or
+  `spark-shell theme wallpaper PATH` uses it. A newer version of the
+  theme in use is worn at once.
+- The Permanent Collection opens with a pair of sections: Chromatic
+  Nocturnes, eight dark themes, and Light & Color Studies, eight light
+  ones. Phosphor Trace hangs in Electronic Modernism and Ink Atlas in Far
+  Horizons. Earth & Pigment is no longer a section. Every theme keeps its
+  name.
+
+## v0.224.2
+
+- Tests and CI only; nothing you see changes.
+
+## v0.224.1
+
+- The key row offers F9 only where the lit row has actions; elsewhere
+  its key is dimmed and keeps its place.
+- Esc is called back or close on every page and list. Cancel stays for
+  a step under way, and a question has its own word.
+- Home's own settings are called home window in settings.
+- Touchpad and accounts: the names fit one line, in English, Spanish
+  and Portuguese, and what the AI may do is said whole.
+- An empty page says so one way: one muted note, in the same size and
+  place. VPN and firewall say what is missing in one sentence. What
+  should work and does not stays in full ink over its reason: no audio
+  system and no keyring too.
+
+## v0.224
+
+- A browser and a mail app with the desktop: Firefox and Thunderbird,
+  from your system's packages, in your theme's colors and font with
+  their telemetry off. `spark-shell on` has a row for each, kept on a new
+  machine; a machine set up before gets neither until you ask.
+- Settings > theme > apps turns the theme on or off in Firefox and in
+  Thunderbird. A profile you had before is never written until you turn
+  its row on, with the app closed, and turning it off puts back what
+  was there.
+- Web and mail links open in them only where no other app here does.
+- A link clicked in the terminal opens only a web or a mail address; a
+  file, data or script address opens nothing.
+
+## v0.223.1
+
+- After you cancel the shut down at a low battery, the machine stays on.
+  Two countdowns started in the same instant could both run, and the
+  second shut it down.
+
+## v0.223
+
+- A timer: type timer 10m, timer 1h30m or timer 90s tea over the
+  calendar. While one runs, the bar and the calendar count its time
+  left down. At its end it rings with the reminder's chime and a
+  notification, within a second, and after a restart says how late.
+  Enter pauses a timer and goes on, F8 stops it, undo brings it back,
+  and its actions add a minute or five. Up to five run at once, 24
+  hours at most. On the Mac, tmux's line rings it, up to 15 seconds
+  late.
+- A stopwatch in the calendar: Enter starts and stops it, F7 takes a
+  new lap, F8 clears it. It lists its laps and runs with the dialog
+  shut.
+
+## v0.222.12
+
+- Do not disturb, mute, Bluetooth, the on-screen keyboard, the memory
+  guard and the battery's warning and shut down are switches, as every
+  other on and off setting is.
+- A question says in plain words what will happen and what it costs.
+- A row's actions open beside its list on every page, with their keys in
+  boxes; the apps' list says F9 for them too.
+- The choice in use has a check in every list, and a click on an option
+  beside the settings list sets it.
+- A keyboard layout shows its name beside its code.
+- What each setting is set to stands in one column.
+
+## v0.222.11
+
+- Tests and CI only; nothing you see changes.
+
+## v0.222.10
+
+- VPN opens its page where NetworkManager does not run the network,
+  and the page says why it is empty.
+- Network shows no empty address, mouse says its speed in a word, and
+  clipboard offers copy and remove only when it has something.
+- F9 on system's check and the pages beside it lists open and view, as
+  full screen does.
+- `spark-shell dialog undo` opens the last change to take back, and
+  `spark-shell dialog spark` the conversation.
+
+## v0.222.9
+
+- Files and notes: click or tap left of a name to select it; the
+  click never opens the file. A selected file has a filled square, and
+  while one is selected the others show an empty square.
+- Files and notes: Ctrl+A selects every file the list shows, and
+  Ctrl+Shift+A lets the selection go. Both are in F9 with their keys.
+
+## v0.222.8
+
+- One click lights a file, a folder, a note, a reminder or an app
+  found from home, and a second acts; files' places and jobs, "new
+  note" and "N more" act on one click. A double click or tap acts
+  once, and a long press of a finger opens a row's actions.
+
+## v0.222.7
+
+- Every row and button in home is at least 44 pixels tall, so a finger
+  can hit it; found results and questions use the same rows as the
+  other pages.
+- A file found by a search lists "view" once in its actions.
+
+## v0.222.6
+
+- Tests and CI only; nothing you see changes.
+
+## v0.222.5
+
+- F8 and Delete remove the selected item on every page that can:
+  layouts, reminders, themes, network drives, apps categories, Wi-Fi
+  networks, Bluetooth devices, printers and the rest, as in files.
+  Delete still edits the words while you type.
+- What can be undone is removed at once, and Ctrl+Z brings back each
+  one in turn. What cannot be undone asks first. A saved theme and a
+  network drive no longer do both.
+- A theme that comes back brings its wallpaper. A recent layout you
+  forget can come back too.
+
+## v0.222.4
+
+- In home, a row that opens a page ends in the theme's arrow, so you
+  can tell it from a row that selects.
+- F9 lists a row's own action too, where it said "no actions here".
+
+## v0.222.3
+
+- Tests and CI only; nothing you see changes.
+
+## v0.222.2
+
+- Files: after Enter on "..", Up and Down move the light at once, as
+  after Esc; the folder you came from is lit.
+- Files' key row says F9 for actions, as every other page does; Tab
+  still opens them.
+- An app opened with Enter from home takes the screen: home stepped
+  aside only when the focus left it before the app said it was open.
+
+## v0.222.1
+
+- A theme's picture preview fills its frame on a machine without
+  gdk-pixbuf-thumbnailer; it was drawn in a square with empty bands.
+
+## v0.222
+
+- Notes is files at the notes folder: the same rows, keys, actions,
+  receipts and undo as files, with folders at any depth and the full
+  file name; F7 makes a new note named by the date and time, and
+  categories, tags and colors are gone.
+
+## v0.221.7
+
+- After an update, the notifications switch to the new code as soon as
+  no notice is on the screen. A notice showing at the update kept the
+  old code until the next login.
+
+## v0.221.6
+
+- Settings' accounts page lists the accounts on a system with no
+  /etc/login.defs; before, it stayed empty there.
+
+## v0.221.5
+
+- Tests and CI only; nothing you see changes.
+
+## v0.221.4
+
+- Tests and CI only; nothing you see changes.
+
+## v0.221.3
+
+- `spark-shell on --yes` sets up what the install screen starts with.
+  On a new machine with a screen connected that is the desktop, voice
+  input, the login screen, which takes the console login on tty1, and
+  quiet boot, which changes the boot settings. A machine set up
+  before keeps what its config holds. With no screen connected, as on
+  a server over ssh, none of the three is set up, and each says the
+  command that does.
+- `spark-shell on terminal --yes` does what `on --yes` did: the
+  terminal, and no part the config does not already hold. Scripts
+  that want the old behavior use it. `spark-shell update` keeps the
+  parts you have.
+
+## v0.221.2
+
+- System, running: the terminal's row no longer offers end, which
+  closed every terminal window at once; end by its name says to close
+  the window instead.
+- System's end now ends a program with everything it started. If
+  something of it still runs after five seconds, its row offers force,
+  which asks again before it ends what is left. The receipt says how
+  many processes ended.
+- A window that does not close can be ended from the window list:
+  after a close that left it, its row offers to end the program, then
+  to force it. A second Super+q on a window that did not close opens
+  home at the windows. No key ends a program by itself.
+
+## v0.221.1
+
+- Three warnings show over a full-screen window: the battery's
+  shutdown countdown, a shutdown that failed at the battery's last
+  level, and "Memory is running out". They take no keys, and a click
+  beside the card reaches the window. They never show over the lock.
+- Other apps' critical notifications no longer show over a
+  full-screen window. They wait in the notifications list.
+
 ## v0.221
 
 - Notes can be kept in categories: a category is a folder in the
@@ -193,7 +435,7 @@
 
 ## v0.219.15
 
-
+- Tests and CI only; nothing you see changes.
 
 ## v0.219.14
 
@@ -305,16 +547,6 @@
   does and changes nothing: no theme is saved and the look stays.
 - A theme file or a gallery picture is refused when its PNG does not
   hold the pixels its header says, before anything draws it.
-- A theme you made has "publish to the Gallery". Its page says what
-  publishing means: it becomes public, your GitHub name is shown as its
-  author, you state it is your own work, you give it to the public
-  domain (CC0 1.0), and it appears in the Gallery after a check and a
-  review. One step then writes the theme file to Downloads and
-  opens the Gallery's page in your browser, where you add it yourself.
-  `spark-shell theme publish NAME` does the same in a terminal, after a
-  typed yes.
-- A theme's page says where it came from: yours, a theme file or the
-  Gallery.
 
 ## v0.218.2
 

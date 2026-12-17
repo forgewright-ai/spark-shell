@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the power
 # sets: APP_GROUPS POWER_SLEEP_HOOKS POWER_SUDOERS POWER_WAKE_TRIES
-# reads: BAR_PROC BAR_SYS LAYOUTS_DIR LAYOUT_LAST LAYOUT_WAIT LOCK_PAM MODE NL OS PANEL_APP PANEL_CACHE PANEL_CROSS PANEL_SEP PANEL_TICK REPO ROOT STATE_DIR TAB TERM_CLIENT TERM_NAME THEME_KEYS TMP WALL_NAMES WM_NAME
+# reads: BAR_PROC BAR_SYS LAYOUTS_DIR LAYOUT_LAST LAYOUT_WAIT LOCK_PAM MODE NL OS PANEL_APP PANEL_CACHE PANEL_CROSS PANEL_SEP PANEL_TICK REPO ROOT STATE_DIR SYSTEM_KEEP TAB TERM_CLIENT TERM_NAME THEME_KEYS TMP WALL_NAMES WM_NAME
 POWER_SUDOERS=etc/sudoers.d/spark-shell-power
 browser_open() {   # browser_open URL -- the page in the person's browser; one line and 1 when nothing can open it
     if [ "$OS" = Darwin ]; then open "$1" >/dev/null 2>&1 || { echo "$(tl 'the browser did not open')"; return 1; }
@@ -262,7 +262,7 @@ look_apply() {   # look_apply [DONE] -- a look change, on the screen now; one li
     wall_missing >/dev/null
     wall_follow >/dev/null
     look_burst
-    ! desktop_wanted || desktop_files >/dev/null 2>&1 || :   # never a desktop's files where there is none
+    ! desktop_wanted || { desktop_files; default_apps_wear; } >/dev/null 2>&1 || :   # never a desktop's files where there is none
     [ "$failed" -eq 0 ] || { echo "$(tl '%snot all of it could be written: %s' "${1:+$1, but }" "$failed_said")"; return 1; }
 }
 panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not done. The steps read _p, _a and _arg
@@ -297,7 +297,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
         storage) storage_act "$_a" "$_arg" ;;
         power) power_act "$_a" "$_arg" ;;
         display) panel_act_display ;;
-        clock) time_setting "$_a" "$_arg" ;;
+        clock) case $_a in timer-*|stopwatch-*) timer_act "$_a" "$_arg" ;; *) time_setting "$_a" "$_arg" ;; esac ;;   # the timers and the stopwatch (#a5-timer)
         language) lang_setting "$_a" "$_arg" ;;
         mouse) input_setting mouse "$_a" "$_arg" ;;
         touchpad) input_setting touchpad "$_a" "$_arg" ;;
@@ -367,7 +367,7 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         color) _r=$(cmd_theme color "${_arg%% *}" "${_arg#* color=}" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         export) _r=$(cmd_theme export "$_arg" spark-theme 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         publish) _r=$(THEME_PUBLISH_SAID=1; cmd_theme publish "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
-        install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 -E '^(installed|saved) '; login_kept_of "$_r" ;;   # a file saves, a gallery name installs
+        install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 '^saved ' ;;
         colors|clock|pair|portrait) _r=$(cmd_theme "$_a" "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         pointer) # shellcheck disable=SC2086   # a cursor theme's name, then its size: two words
             _r=$(cmd_theme pointer $_arg 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
@@ -391,6 +391,7 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         family) family_step "$_arg" ;;
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
+        firefox|thunderbird) default_app_step "$_a" "$_arg" ;;
         theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")"; login_kept_of "$_r" ;;   # an older spelling
         *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")"; login_kept_of "$_r" ;;   # a palette's name, said by its title
     esac
@@ -437,6 +438,7 @@ panel_act_window() {   # the window steps: the arrangement and its undo, move, p
         move) win_move "${_arg%% *}" "${_arg##* to=}" ;;
         place) win_place "${_arg%% *}" "${_arg##* how=}" ;;
         close) win_change close "$_arg" ;;
+        end|force) win_end "$_a" "$_arg" ;;
         capture) _cw=${_arg%% *}; _ci=''; case $_arg in *' name='*) _ci=${_arg##* name=} ;; esac
             case $_cw in screen|area|window) ;; *) echo "$(tl 'capture takes screen, area or window')"; return 1 ;; esac
             wm_up || { echo "$(tl 'capture needs the desktop: run spark-shell on desktop')"; return 1; }
@@ -651,10 +653,47 @@ win_change() {   # win_change focus|close ID -> one line
         [ "$_wc_rc" -eq 1 ] && [ "$1" = close ] && [ "$_wc_tries" -lt 40 ] || break   # only a close reads again
         sleep 0.05; _wc_tries=$((_wc_tries + 1))
     done
+    [ "$1" != close ] || { rm -f "$(win_closed_file "$2")"; [ -n "$_wc_ok" ] || (umask 077; : > "$(win_closed_file "$2")"); }   # the window a close left: its row offers end
     [ -n "$_wc_ok" ] || { if [ "$1" = close ]; then echo "$(tl '%s did not close: it may be asking something, look at its window' "$_wc_name")"; else echo "$(tl '%s was requested, but the window state did not confirm it; check the window before trying again' "$1")"; fi; return 1; }
     if [ "$1" = close ]; then echo "$_wc_name closed"; else : > "$TMP/opened"; echo "$(tl '%s in front' "$_wc_name")"; fi
     [ -z "${PROVIDE_EFFECT:-}" ] || jq -cn --arg id "$2" --arg title "$_wc_name" --arg operation "$1" \
         '{kind:"window", id:$id, title:$title, operation:$operation}' > "$TMP/action.effect"
+}
+# a window that did not close: its row offers to end the program behind it, then to force it, System's own end and
+# force (src/system.sh) with every refusal of theirs. The program is the window's process as sway names it; a window
+# with none, or whose process is one of the desktop's own (the terminal behind every one of its windows, Xwayland for
+# an X window that names no process), is refused: nothing says which program it is
+win_closed_file() { system_kept "closed.$1"; }   # win_closed_file ID -> the record of a close that left window ID
+win_left_map() {   # -> {"ID": "PROGRAM"} of the windows a close left that are open still and whose program end may take; a
+    # record of a window that went is taken away
+    _wlm='{}'
+    for _wlf in "$(system_kept closed.)"*; do
+        [ -e "$_wlf" ] || continue
+        _wli=${_wlf##*.}
+        case $_wli in ''|*[!0-9]*) rm -f "$_wlf"; continue ;; esac
+        wm_tree | jq -e --arg id "$_wli" 'any(.. | objects; (.id? | tostring) == $id)' >/dev/null 2>&1 || { rm -f "$_wlf"; continue; }
+        win_end_gate end "$_wli" >/dev/null 2>&1 && _wlp=$(win_program "$_wli") || continue
+        _wlm=$(printf '%s' "$_wlm" | jq -c --arg i "$_wli" --arg p "$_wlp" '. + {($i): $p}')
+    done
+    printf '%s\n' "$_wlm"
+}
+win_program() {   # win_program ID -> the program behind that window; false where it cannot be told
+    _wpp=$(wm_tree | jq -r --arg id "$1" '[.. | objects | select((.id? | tostring) == $id) | .pid // 0][0] // 0' 2>/dev/null) || return 1
+    case $_wpp in ''|0|*[!0-9]*) return 1 ;; esac
+    _wpn=$(python3 -I "$REPO/lib/running.py" name "$BAR_PROC" "$_wpp" 2>/dev/null) && [ -n "$_wpn" ] || return 1
+    case " $SYSTEM_KEEP " in *" $_wpn "*) return 1 ;; esac
+    printf '%s\n' "$_wpn"
+}
+win_end_gate() {   # win_end_gate end|force ID -> ID as the step takes it, or why not and 1
+    [ -n "$2" ] && [ -e "$(win_closed_file "$2")" ] || { echo "$(tl 'end is for a window that did not close: close it first')"; return 1; }
+    _weg=$(win_program "$2") || { echo "$(tl 'which program this window is cannot be told, so it is not ended here: look in System, running')"; return 1; }
+    _wer=$(system_gate "$1" "$_weg") || { printf '%s\n' "$_wer"; return 1; }
+    printf '%s\n' "$2"
+}
+win_end() {   # win_end end|force ID -> System's line for the program behind the window
+    _wen=$(win_program "$2") || { echo "$(tl 'which program this window is cannot be told, so it is not ended here: look in System, running')"; return 1; }
+    system_act "$1" "$_wen" || return 1
+    rm -f "$(win_closed_file "$2")"
 }
 layout_windows_all() { wm_tree | jq '[.. | objects | select(.pid? != null)] | length' 2>/dev/null || echo 0; }   # -> how many windows
 panel_layout_save() {   # panel_layout_save NAME -> this workspace, as a layout

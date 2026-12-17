@@ -9,7 +9,7 @@ use spark_dialog::apps::{preferences::Preferences, Page};
 use spark_dialog::draw::{Size, Step};
 use spark_dialog::files::{Pane, Peek, Side};
 use spark_dialog::palette::Palette;
-use spark_dialog::scene::{build, kind, size, Kind, Metrics, PictureAt, Scene, Target};
+use spark_dialog::scene::{self, build, kind, size, Kind, Metrics, PictureAt, Scene, Target};
 
 static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 const M: Metrics = Metrics::SHEET;
@@ -107,10 +107,10 @@ fn research() -> serde_json::Value {
     ];
     more.extend(steps.as_array().unwrap().iter().cloned());
     let kinds = json!({"file": {"tool": {"name": "files_open", "said": "open"}, "more": more}, "dir": {"more": steps}});
-    let file = |name: &str, kind: &str, size: &str| json!({"id": format!("files:file:{name}"), "sign": "blank", "text": name, "columns": [size, "today"], "wide": [kind, size, "today 20:44", ""], "kind": "file", "args": {"path": format!("{HERE}/{name}")}, "page": format!("spark-shell://files/preview/{name}")});
+    let file = |name: &str, kind: &str, size: &str| json!({"id": format!("files:file:{name}"), "object": true, "sign": "blank", "text": name, "columns": [size, "today"], "wide": [kind, size, "today 20:44", ""], "kind": "file", "args": {"path": format!("{HERE}/{name}")}, "page": format!("spark-shell://files/preview/{name}")});
     json!({"title": "~/documents/research", "here": HERE, "kinds": kinds, "rows": [
         {"id": "files:up", "sign": "opens", "text": "..", "columns": [], "children": folder_uri("/data/me/documents")},
-        {"id": "files:dir:figures", "sign": "opens", "text": "figures", "columns": ["2 items"], "wide": ["folder", "2 items", "", ""], "children": folder_uri("/data/me/documents/research/figures"), "kind": "dir", "args": {"path": format!("{HERE}/figures")}},
+        {"id": "files:dir:figures", "object": true, "sign": "opens", "text": "figures", "columns": ["2 items"], "wide": ["folder", "2 items", "", ""], "children": folder_uri("/data/me/documents/research/figures"), "kind": "dir", "args": {"path": format!("{HERE}/figures")}},
         file("a-very-long-file-name-for-the-quarterly-research-summary-2026.txt", "text", "8 B"),
         file("diagram.png", "picture", "1 KB"),
         file("field-notes.pdf", "PDF", "11 KB"),
@@ -122,8 +122,8 @@ fn research() -> serde_json::Value {
 fn documents() -> serde_json::Value {
     json!({"title": "~/documents", "here": "/data/me/documents", "rows": [
         {"id": "files:up", "sign": "opens", "text": "..", "columns": [], "children": folder_uri("/data/me")},
-        {"id": "files:dir:letters", "sign": "opens", "text": "letters", "columns": ["0 items"], "children": folder_uri("/data/me/documents/letters")},
-        {"id": "files:dir:research", "sign": "opens", "text": "research", "columns": ["4 items"], "children": folder_uri(HERE)},
+        {"id": "files:dir:letters", "object": true, "sign": "opens", "text": "letters", "columns": ["0 items"], "children": folder_uri("/data/me/documents/letters")},
+        {"id": "files:dir:research", "object": true, "sign": "opens", "text": "research", "columns": ["4 items"], "children": folder_uri(HERE)},
         {"id": "files:here", "sign": "opens", "text": "this folder \u{b7} 2 folders", "columns": [], "more": []}
     ], "short": []})
 }
@@ -474,14 +474,14 @@ fn what_home_finds_wears_homes_rows_an_app_with_its_picture() {
 
 #[test]
 fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
-    // (help was such a place until v0.162; how talk works still is)
+    // (help was such a place until v0.162, how talk works until the one size; the readme is prose and stays)
     let mut a = home();
-    a.view = View::Talk;
+    a.view = View::Readme;
     a.came_from.push(View::Home);
     (a.in_list, a.sel) = (false, 0);
     assert_eq!(kind(&a), Kind::Grid);
     let s = scene(&mut a, 600.0, 800.0);
-    let g = s.grid.expect("talk keeps its grid rows");
+    let g = s.grid.expect("the readme keeps its grid rows");
     // the rows' first text column stands on the frame's edge; the rows are kept inside the body's height, and
     // their lit row's bar has the window's width
     assert_eq!(g.x + 2.0 * M.cw, 24.0);
@@ -505,7 +505,7 @@ fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
     let home = word(&s, "home");
     assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Home));
     assert_eq!(
-        words(&s).iter().filter(|w| w.0 == "talk").map(|w| w.1).min_by(f64::total_cmp),
+        words(&s).iter().filter(|w| w.0 == a.title()).map(|w| w.1).min_by(f64::total_cmp),
         Some(word(&s, "home").0 + 7.0 * M.sw),
         "after home and its bar, the way back before them (#a5-touch-home)"
     );
@@ -522,19 +522,19 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     let (x, _, size, _) = word(&s, "10 apps");
     assert_eq!((x + 7.0 * M.sw, size), (576.0, Size::Small));
     assert!(fills(&s, LIT).contains(&(24.0, 96.0, 552.0, 1.0)), "the rule under it");
-    // v0.169: a category is 36 pixels, its name small and bold in the accent with air over it, and no count stands
-    // beside it (the total is on the line that says where you are); an app is 52: its name over what it is
-    assert_eq!(word(&s, "system"), (48.0, 97.0 + 24.0 - M.sup, Size::Small, true));
+    // v0.169: a category is 44 pixels, as a finger hits, its name small and bold in the accent with air over it, and no count stands
+    // beside it (the total is on the line that says where you are); an app is 56: its name over what it is
+    assert_eq!(word(&s, "system"), (48.0, 97.0 + 32.0 - M.sup, Size::Small, true));
     assert!(
         !s.steps.iter().any(|st| matches!(st, Step::Text { text, .. } if text == "4")),
         "no count per group"
     );
-    assert_eq!(word(&s, "btop++"), (96.0, 97.0 + 36.0 + 21.0 - M.up, Size::Main, false));
-    assert_eq!(word(&s, "system monitor"), (96.0, 97.0 + 36.0 + 42.0 - M.sup, Size::Small, false));
-    assert_eq!(word(&s, "foot").1, 97.0 + 36.0 + 52.0 + 21.0 - M.up);
+    assert_eq!(word(&s, "btop++"), (96.0, 97.0 + 44.0 + 23.0 - M.up, Size::Main, false));
+    assert_eq!(word(&s, "system monitor"), (96.0, 97.0 + 44.0 + 44.0 - M.sup, Size::Small, false));
+    assert_eq!(word(&s, "foot").1, 97.0 + 44.0 + 56.0 + 23.0 - M.up);
     assert_eq!(
         word(&s, "web"),
-        (48.0, 97.0 + 36.0 + 4.0 * 52.0 + 12.0 + 24.0 - M.sup, Size::Small, true),
+        (48.0, 97.0 + 44.0 + 4.0 * 56.0 + 12.0 + 32.0 - M.sup, Size::Small, true),
         "air over a group's name"
     );
     // a description has the row's width: never cut by a column
@@ -546,14 +546,14 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     // a click on a heading shows the category alone; on a row, the row
     assert_eq!(s.hit(60.0, 115.0), Some(&Target::Head("system".into())));
     assert_eq!(s.hit(300.0, 150.0), Some(&Target::Pick(0)));
-    // the keys of a list with nothing lit: back, actions, and the move of a category, each chip its own key (v0.169)
+    // the keys of a list with nothing lit: close and the move of a category, each chip its own key (v0.169); actions is
+    // dimmed and takes no click until an app is lit
     let keys: Vec<&Target> = s.hits.iter().map(|h| &h.target).filter(|t| matches!(t, Target::Key(_))).collect();
     assert_eq!(
         keys,
         [
             &Target::Key(HintKey::Escape),
             &Target::Key(HintKey::Escape),
-            &Target::Key(HintKey::Actions),
             &Target::Key(HintKey::Place(spark_dialog::display::screens::Side::Above)),
             &Target::Key(HintKey::Place(spark_dialog::display::screens::Side::Below))
         ]
@@ -587,8 +587,8 @@ fn a_list_keeps_its_place_a_drag_moves_it_and_the_lit_row_comes_into_view_when_i
     let (_, y, ..) = word(&s, "micro");
     let bottom = y + M.up - 21.0 + 52.0;
     assert!(
-        bottom + 24.0 <= 97.0 + view && bottom + 52.0 >= 97.0 + view,
-        "the lit row's foot stands 24 pixels or more over the box's: {y}"
+        bottom + 24.0 <= 97.0 + view && bottom + 24.0 + 52.0 >= 97.0 + view,
+        "the lit row's foot stands 24 pixels over the box's, and at most the row its top was brought to: {y}"
     );
     assert!(s.lists[0].at.off > 0.0);
     // the row lit moves up inside what is in view: the list stands still
@@ -651,7 +651,7 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
 fn the_app_spacing_setting_sets_an_apps_row() {
     use spark_dialog::preferences::Spacing;
     let mut a = apps();
-    for (spacing, h) in [(Spacing::None, 40.0), (Spacing::Groups, 46.0), (Spacing::Rows, 52.0)] {
+    for (spacing, h) in [(Spacing::None, 44.0), (Spacing::Groups, 50.0), (Spacing::Rows, 56.0)] {
         a.apps.spacing = spacing;
         let s = scene(&mut a, 600.0, 800.0);
         assert_eq!(word(&s, "foot").1 - word(&s, "btop++").1, h, "{spacing:?}");
@@ -1093,21 +1093,20 @@ fn a_wide_window_shows_the_lit_setting_beside_the_list() {
         "the list keeps its column, a setting one line: {:?}",
         fills(&s, LIT)
     );
-    // its page: the place one row, its picks side by side, taking no click of their own here
+    // its page: the place one row, its picks side by side, each a click away
     let place = words(&s)
         .into_iter()
         .find(|w| w.0 == "place" && w.1 == 792.0)
         .expect("the place row on the page");
     assert!(words(&s).iter().any(|w| w.0 == "bottom" && w.1 > place.1 && w.2 == place.2));
     assert!(
-        !s.hits.iter().any(|h| matches!(h.target, Target::Option(..))),
-        "no option takes a click beside the list"
+        s.hits.iter().any(|h| matches!(h.target, Target::Option(..))),
+        "an option takes a click beside the list"
     );
     assert_eq!(s.hit(1200.0, 500.0), Some(&Target::Pick(0)), "a click on the page opens the setting");
 }
 
-/// v0.162: help in the new type: its groups named large, what you do, its key in the smaller text at the row's end
-/// with no box; in a wide window a sheet of its keys in columns.
+/// v0.162: help in the new type: its groups named large, what you do, its key in a box at the row's end; in a wide window a sheet of its keys in columns.
 #[test]
 fn help_is_its_keys_by_group_and_a_sheet_in_a_wide_window() {
     let mut a = home();
@@ -1125,7 +1124,7 @@ fn help_is_its_keys_by_group_and_a_sheet_in_a_wide_window() {
     let _ = heading(&s, "general"); // the lit key's subject stands in view, the tasks above it scrolled past
     let enter = words(&s).into_iter().find(|w| w.0 == "Enter").expect("the key of the first row");
     assert_eq!(enter.3, Size::Small);
-    assert!(!fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.1 < 700.0), "no box around a key in the list");
+    assert!(fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.1 < 700.0), "a box around a key in the list");
     // full screen (v0.174): the frame; the lit key large in the page, what it does under it, its group's keys; the
     // groups beside it, a click away
     let wide = scene(&mut a, 1920.0, 1080.0);
@@ -1272,7 +1271,7 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
         .unwrap();
     let s = scene(&mut a, 1920.0, 1080.0);
     // the lit row's bar ends where the list's column does; no line stands between the list and the page
-    assert!(fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 52.0, 696.0, 52.0)), "{:?}", fills(&s, LIT));
+    assert!(fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 56.0, 696.0, 56.0)), "{:?}", fills(&s, LIT));
     assert!(
         !fills(&s, LIT).iter().any(|f| f.2 == 1.0 && f.3 > 100.0),
         "no line between them: {:?}",
@@ -1288,7 +1287,7 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
     // what you do with it, then its facts side by side: the word small, its value under it
     // what you do with it in the actions' column from its top (v0.174), its facts in the page under its name
     let open = words(&s).into_iter().find(|w| w.0 == "open" && w.1 == 1528.0).expect("open, the first action");
-    assert_eq!(open.2, 97.0 + 4.0 + 24.0 - M.up);
+    assert_eq!(open.2, 97.0 + 4.0 + 28.0 - M.up, "in the middle of a row of the list's height");
     let (vx, vy, vs, _) = word(&s, "version");
     let (wx, wy, ws, _) = word(&s, "1.28.0_1");
     assert_eq!((vx, vs, wx, ws), (792.0, Size::Small, 792.0, Size::Main));
@@ -1327,7 +1326,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     // P1: the list a column of names with foot lit, its bar from the window's edge to the line between; the details
     // at the right
     assert!(
-        fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 52.0, 280.0, 52.0)),
+        fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 56.0, 280.0, 56.0)),
         "foot lit in the list: {:?}",
         fills(&s, LIT)
     );
@@ -1358,7 +1357,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
             &Target::Key(HintKey::Enter),
             &Target::Key(HintKey::Tab)
         ],
-        "the path line's way back (#a5-touch-home), back to list, open, list"
+        "the path line's way back (#a5-touch-home), back, open, list"
     );
     // a list come back to with its row lit and no key lit it rests, as a place opens (v0.190): the line holds the
     // keys, so the row wears no line; Down hands them to the list, and then it does
@@ -1532,7 +1531,7 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     assert!(lit.chip_focus.is_none() && lit.sel == 1);
     // a second click on another row that has come to the same place is the first on it
     lit.clicked(1, std::time::Instant::now());
-    lit.last_click.as_mut().unwrap().0 = lit.pick_key(0);
+    lit.last_click.as_mut().unwrap().row = lit.pick_key(0);
     lit.clicked(1, std::time::Instant::now());
     let opens = |a: &App| a.apps.pending.as_ref().is_some_and(|(_, op)| op == "launch");
     assert!(!opens(&lit), "it opens nothing");
@@ -1762,7 +1761,11 @@ fn a_wide_window_picks_with_the_file_in_the_page_and_pick_beside_it() {
     a.sel = 1; // figures
     let s = scene(&mut a, 1920.0, 1080.0);
     let acts: Vec<String> = words(&s).into_iter().filter(|w| w.1 > 1500.0 && w.3 == Size::Main).map(|w| w.0).collect();
-    assert_eq!(acts, vec!["open".to_string()], "{acts:?}");
+    assert_eq!(
+        acts,
+        vec![a.glyphs.opens.to_string(), "open".to_string()],
+        "open goes into the folder: the chevron stands at its end"
+    );
 }
 
 /// v0.160: a wide window shows the lit file beside the list at once, in large type: its name, one line of what it
@@ -1803,10 +1806,10 @@ fn a_wide_window_shows_the_lit_file_in_large_type_beside_the_list() {
     let p = &s.pictures[0];
     assert!(p.corner && (p.x, p.y) == (792.0, 97.0 + 295.0), "{p:?}");
     assert!(!fills(&s, LIT).iter().any(|f| f.0 >= 780.0 && f.3 > 60.0), "no box: {:?}", fills(&s, LIT));
-    // what you do with it stands beside that, in one place whatever the file; a key is small type, no box
+    // what you do with it stands beside that, in one place whatever the file; a key is small type in its box
     let open = words(&s).into_iter().find(|w| w.0 == "open" && w.3 == Size::Main).expect("open");
     assert_eq!(open.1, 780.0 + 736.0 + 12.0);
-    assert!(!fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.0 > 1500.0), "no box around a key");
+    assert!(fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.0 > 1500.0), "a box around a key");
     assert!(
         words(&s).iter().any(|w| w.0 == "F3" && w.3 == Size::Small && w.1 > 1700.0),
         "the key in small type"
@@ -2001,7 +2004,7 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     assert_eq!(
         keys(&s),
         [HintKey::Escape, HintKey::Escape, HintKey::Enter, HintKey::Tab],
-        "back, back to list, open, list"
+        "back, back, open, list"
     );
     // where you are is the folder still, with what it holds
     word(&s, "4 items \u{b7} 12 KB");
@@ -2041,8 +2044,15 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     );
     assert_eq!(
         keys(&s),
-        [HintKey::Escape, HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Tab],
-        "the way back (#a5-touch-home), close details, open, select, view, details"
+        [
+            HintKey::Escape,
+            HintKey::Escape,
+            HintKey::Enter,
+            HintKey::Select,
+            HintKey::View,
+            HintKey::Actions
+        ],
+        "the way back (#a5-touch-home), back, open, select, view, actions on F9 as on every page (v0.221)"
     );
     a.down();
     a.files_follow();
@@ -3146,4 +3156,420 @@ fn homes_mark_is_a_target_of_a_fingertip_that_goes_home_and_on_home_clears_the_s
         vec![(x, y)],
         "the mark in its place, unchanged"
     );
+}
+
+/// One size (#a5-home-consistency): no row and no other target is under a finger's 44 pixels, at any text size, in a
+/// narrow window, at the tablet's size and in a wide one. A row cut by the list's edge is the list's scroll, not a size.
+#[test]
+fn no_target_is_under_a_fingers_size() {
+    type Make = fn() -> App;
+    let pages: [(&str, Make); 11] = [
+        ("home", home),
+        ("apps", apps),
+        ("app details", || {
+            let mut a = apps();
+            a.down();
+            a.right();
+            a
+        }),
+        ("files", files),
+        ("a file's actions", || {
+            let mut a = files();
+            (a.in_list, a.sel) = (true, 3);
+            a.hint_key(HintKey::Actions);
+            assert!(matches!(a.files.page, spark_dialog::files::Page::Actions(_)), "its actions are open");
+            a
+        }),
+        ("notes", notes),
+        ("found", || {
+            let mut a = files();
+            a.view = View::Found(spark_dialog::app::Found::Files, "read".into());
+            a
+        }),
+        ("models", || {
+            let mut a = home();
+            a.view = View::Models;
+            a.models = vec![("small".into(), "serving".into()), ("large".into(), "-".into())];
+            a
+        }),
+        ("talk", || {
+            let mut a = home();
+            a.view = View::Talk;
+            a
+        }),
+        ("a question", || {
+            let mut a = files();
+            a.mode = spark_dialog::app::Mode::Confirm(spark_dialog::app::Step {
+                contract: None,
+                prov: 0,
+                call: spark_dialog::model::Call {
+                    name: "files_empty".into(),
+                    arguments: serde_json::Map::new(),
+                    ask: vec![],
+                    said: None,
+                    pick: None,
+                    value: None,
+                    children: None,
+                    key: None,
+                },
+                who: spark_dialog::app::Who::Person,
+                line: "empty the trash".into(),
+                typed: false,
+            });
+            a
+        }),
+        ("connections", || {
+            let mut a = files();
+            a.view = View::Connections;
+            a
+        }),
+    ];
+    let mut small = std::collections::BTreeSet::new();
+    for points in [10.0, 13.0, 18.0] {
+        let m = common::at_points(points);
+        for (w, h) in [(700.0, 900.0), (1280.0, 800.0), (1920.0, 1080.0)] {
+            for (name, make) in &pages {
+                let mut a = make();
+                assert_ne!(kind(&a), Kind::Grid, "{name} is drawn as rows");
+                // the window's own words on its width, as main.rs sets them before each frame
+                (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
+                a.size = size(&a, &m, w, h);
+                let s = build(&a, &nord(), &m, w, h, &[]);
+                small.extend(common::under_a_finger(&s).into_iter().map(|t| format!("{name} at {points}: {t}")));
+            }
+        }
+    }
+    assert!(small.is_empty(), "{small:#?}");
+}
+
+/// A click on the search line is never the menu's: the mark's target ends where the line's text starts, at every text
+/// size (at 10 points 44 px from the window's edge would reach past it).
+#[test]
+fn the_menus_mark_ends_where_the_search_lines_text_starts() {
+    for points in [8.0, 10.0, 12.0, 13.0, 18.0, 24.0] {
+        let m = common::at_points(points);
+        for (w, h) in [(700.0, 900.0), (1920.0, 1080.0)] {
+            let mut a = home();
+            a.size = size(&a, &m, w, h);
+            let s = build(&a, &nord(), &m, w, h, &[]);
+            // the cursor stands on the empty line's first cell
+            let (x, y) = s
+                .steps
+                .iter()
+                .find_map(|st| match st {
+                    Step::Fill { x, y, w, h, .. } if *w == m.cw && *h == m.ch => Some((*x, *y)),
+                    _ => None,
+                })
+                .expect("the cursor");
+            assert_eq!(
+                s.hit(x, y + m.ch / 2.0),
+                Some(&Target::Prompt),
+                "{points}: the text's first pixel is the line's"
+            );
+            assert_eq!(s.hit(x - 1.0, y + m.ch / 2.0), Some(&Target::Mark), "{points}: the one before it is the menu's");
+        }
+    }
+}
+
+/// A row's actions open beside their list where the window holds both, as a file's do, and over it where it does not;
+/// each key in its box, the row still lit in the list, and Tab, Esc or a click on the list going back to it.
+#[test]
+fn a_rows_actions_open_beside_their_list_with_the_keys_in_boxes() {
+    let m = common::at_points(12.0);
+    let made = |w: f64, h: f64| {
+        let mut a = home();
+        let mut layout = Provider::new("layout");
+        layout.ready = true;
+        let one = |name: &str| {
+            json!({"id": format!("layout:{name}"), "sign": "opens", "text": name, "columns": ["foot"], "tool": {"name": "layout_open", "arguments": {"name": name}, "said": "open"},
+                "more": [{"name": "layout_rename", "arguments": {"name": name}, "said": "rename"}, {"name": "layout_delete", "arguments": {"name": name}, "said": "remove", "key": "F8"}]})
+        };
+        layout.rows = spark_dialog::model::rows(&json!({"title": "layout", "rows": [one("reading"), one("writing")]}).to_string()).unwrap();
+        a.providers = vec![layout];
+        a.pixels = true;
+        a.view = View::Section(0);
+        a.came_from = vec![View::Home];
+        (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
+        a.size = size(&a, &m, w, h);
+        (a.in_list, a.sel) = (true, 1);
+        a.hint_key(HintKey::Actions);
+        assert_eq!(a.view, View::Steps(0));
+        a
+    };
+    for (w, h, beside) in [(480.0, 700.0, false), (1000.0, 700.0, true), (1920.0, 1080.0, true)] {
+        let mut a = made(w, h);
+        assert_eq!(a.steps_beside(), beside, "{w}");
+        let s = build(&a, &nord(), &m, w, h, &[]);
+        let said = words(&s);
+        assert_eq!(said.iter().any(|t| t.0 == "reading"), beside, "{w}: the other row of the list");
+        // open, rename and remove: one under the other, each key on its line in a box
+        for (step, key) in [("open", "Enter"), ("rename", "F2"), ("remove", "F8")] {
+            let at = said.iter().find(|t| t.0 == step && t.3 == Size::Main).unwrap_or_else(|| panic!("{w}: {step}"));
+            let k = said
+                .iter()
+                .find(|t| t.0 == key && (t.2 - at.2).abs() < 8.0)
+                .unwrap_or_else(|| panic!("{w}: {key} on {step}'s line"));
+            let boxed = |f: &(f64, f64, f64, f64)| f.3 == m.px(21.0) && f.0 < k.1 && f.0 + f.2 > k.1 && f.1 < k.2 && f.1 + f.3 > k.2;
+            assert!(
+                s.steps.iter().any(|st| matches!(st, Step::Fill { x, y, w, h, .. } if boxed(&(*x, *y, *w, *h)))),
+                "{w}: {key} in a box"
+            );
+        }
+        if !beside {
+            continue;
+        }
+        // the list keeps its row lit, and is a click away
+        assert!(s.hits.iter().any(|t| t.target == Target::ListRow(0)), "{w}: the list takes a click");
+        a.files_list_row(0, std::time::Instant::now());
+        assert_eq!(a.view, View::Section(0), "{w}: a click on the list goes back to it");
+        let mut a = made(w, h);
+        a.tab(false);
+        assert_eq!((a.view.clone(), a.in_list, a.sel), (View::Section(0), true, 1), "{w}: Tab, its row lit");
+    }
+}
+
+/// In the wide settings list, an option on the lit setting's page is chosen by a click on it, and the list stays; a
+/// click elsewhere on the page opens the setting, as it did.
+#[test]
+fn an_option_beside_the_settings_list_is_a_click_away() {
+    let m = common::at_points(12.0);
+    let (w, h) = (1920.0, 1080.0);
+    let mut a = home();
+    let mut pad = Provider::new("touchpad");
+    pad.ready = true;
+    let set = |to: &str| json!({"name": "touchpad_tap", "arguments": {"state": to}});
+    pad.tools = spark_dialog::model::tools(
+        &json!({"tools": [{"name": "touchpad_tap", "annotations": {"readOnlyHint": false, "destructiveHint": false},
+        "inputSchema": {"type": "object", "properties": {"state": {"type": "string", "enum": ["on", "off"]}}, "required": ["state"]}}]}),
+    );
+    pad.rows = spark_dialog::model::rows(
+        &json!({"title": "touchpad", "rows": [{"id": "touchpad:row:tap-to-click", "sign": "blank", "text": "tap to click",
+        "switch": {"on": true, "turn_on": set("on"), "turn_off": set("off")}}]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![pad];
+    a.pixels = true;
+    a.view = View::Dest(spark_dialog::app::SETTINGS_DEST);
+    a.came_from = vec![View::Home];
+    (a.pane_fits, a.wide, a.wide3) = (true, true, true);
+    a.size = size(&a, &m, w, h);
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Setting(i) if spark_dialog::app::SETTINGS[*i].0 == "touchpad"))
+        .expect("the setting");
+    (a.in_list, a.sel) = (true, at);
+    let s = build(&a, &nord(), &m, w, h, &[]);
+    let off = s.hits.iter().find(|t| matches!(t.target, Target::Option(_, 1))).expect("off, beside the list");
+    let Some(Target::Option(n, k)) = s.hit(off.x + off.w / 2.0, off.y + off.h / 2.0).cloned() else {
+        panic!("a click on off is the option's")
+    };
+    a.option_at(n, k);
+    assert!(!a.providers[0].rows.rows[0].switch.as_ref().unwrap().on, "the switch is off");
+    assert_eq!(
+        (a.view.clone(), a.sel),
+        (View::Dest(spark_dialog::app::SETTINGS_DEST), at),
+        "the list stays, its setting lit"
+    );
+    assert!(
+        matches!(s.hit(1200.0, 900.0), Some(Target::Pick(i)) if *i == at),
+        "elsewhere the page opens the setting"
+    );
+}
+
+/// What the settings are set to stands in one column, whatever group a setting is in: a long name, as "notifications", moved its group's alone.
+#[test]
+fn the_settings_values_stand_in_one_column() {
+    for (points, w, h) in [(12.0, 1000.0, 1400.0), (12.0, 1920.0, 1400.0), (18.0, 1000.0, 2000.0), (18.0, 1920.0, 2000.0)] {
+        let m = common::at_points(points);
+        let mut a = home();
+        a.providers = ["out", "mic", "keyboard", "notifications"]
+            .iter()
+            .map(|label| {
+                let mut p = Provider::new(label);
+                p.ready = true;
+                p.title = format!("{label} state");
+                p
+            })
+            .collect();
+        a.pixels = true;
+        a.view = View::Dest(spark_dialog::app::SETTINGS_DEST);
+        a.came_from = vec![View::Home];
+        (a.pane_fits, a.wide, a.wide3) = (w > 1500.0, w > 1500.0, w > 1500.0);
+        a.size = size(&a, &m, w, h);
+        let s = build(&a, &nord(), &m, w, h, &[]);
+        let at: Vec<f64> = ["out state", "mic state", "keyboard state", "notifications state"]
+            .iter()
+            .map(|said| words(&s).iter().find(|x| x.0 == *said).unwrap_or_else(|| panic!("{said} at {w}")).1)
+            .collect();
+        assert!(at.iter().all(|x| *x == at[0]), "one column at {points} points, {w} wide: {at:?}");
+    }
+}
+
+/// On the sound page the mute switch starts its name where the outputs and the level's rows start theirs, past the room
+/// the check keeps.
+#[test]
+fn a_switch_among_checked_rows_starts_with_them() {
+    let m = common::at_points(12.0);
+    let mut a = home();
+    let mut p = Provider::new("out");
+    p.ready = true;
+    let call = |name: &str| json!({"name": name, "arguments": {}});
+    p.rows = spark_dialog::model::rows(
+        &json!({"title": "sound", "rows": [
+        {"id": "out:use:1", "sign": "blank", "text": "speakers", "tool": call("out_use")},
+        {"id": "out:show:2", "sign": "check", "text": "screen"},
+        {"id": "out:switch:mute", "sign": "blank", "text": "mute", "switch": {"on": false, "turn_on": call("out_mute"), "turn_off": call("out_unmute")}},
+        {"id": "out:louder", "sign": "blank", "text": "louder", "tool": call("out_adjust")}]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![p];
+    a.pixels = true;
+    a.view = View::Section(0);
+    a.came_from = vec![View::Home];
+    for (w, h) in [(700.0, 900.0), (1920.0, 1080.0)] {
+        (a.pane_fits, a.wide, a.wide3) = (w > 1500.0, w > 1500.0, w > 1500.0);
+        a.size = size(&a, &m, w, h);
+        let s = build(&a, &nord(), &m, w, h, &[]);
+        let x = |name: &str| words(&s).iter().find(|x| x.0 == name).unwrap_or_else(|| panic!("{name} at {w}")).1;
+        assert_eq!([x("speakers"), x("mute"), x("louder")], [x("screen"); 3], "one edge at {w}");
+    }
+}
+
+/// On home's search the key row says for Enter what the panel beside the list says: a switch's turn on and turn off, an
+/// action's own word; a value row, which Enter does not change, has no Enter in either.
+#[test]
+fn the_key_row_says_what_enter_does_to_the_found_row() {
+    let call = |name: &str, said: Option<&str>| json!({"name": name, "arguments": {}, "said": said});
+    let switch = |on: bool| json!({"on": on, "turn_on": call("notifications_dnd", None), "turn_off": call("notifications_dnd", None)});
+    for (row, word) in [
+        (
+            json!({"id": "n:a", "sign": "blank", "text": "quokka", "switch": switch(false)}),
+            Some("turn on"),
+        ),
+        (
+            json!({"id": "n:a", "sign": "blank", "text": "quokka", "switch": switch(true)}),
+            Some("turn off"),
+        ),
+        (
+            json!({"id": "n:a", "sign": "blank", "text": "quokka", "tool": call("notifications_restore", Some("show again"))}),
+            Some("show again"),
+        ),
+        (
+            json!({"id": "n:a", "sign": "blank", "text": "quokka", "step": {"values": [{"shown": "1", "sent": "1"}, {"shown": "2", "sent": "2"}], "at": 0,
+            "set": call("notifications_keep", None), "key": "to", "words": ["less", "more"]}}),
+            None,
+        ),
+    ] {
+        let m = common::at_points(12.0);
+        let mut a = home();
+        let mut p = Provider::new("notifications");
+        p.ready = true;
+        p.rows = spark_dialog::model::rows(&json!({"title": "notifications", "rows": [row]}).to_string()).unwrap();
+        a.providers = vec![p];
+        a.pixels = true;
+        (a.pane_fits, a.wide, a.wide3) = (true, true, true);
+        a.size = size(&a, &m, 1920.0, 1080.0);
+        for c in "quokka".chars() {
+            a.typed(c);
+        }
+        a.in_list = true;
+        assert_eq!(a.picks().get(a.sel), Some(&Item::Row(0, 0)), "the row is found and lit");
+        let hint = a.hint();
+        let said = hint.iter().position(|(t, key)| *key && t == "Enter").map(|i| hint[i - 1].0.trim().to_string());
+        assert_eq!(said.as_deref(), word, "the key row");
+        let s = build(&a, &nord(), &m, 1920.0, 1080.0, &[]);
+        let twice = words(&s).iter().filter(|w| Some(w.0.trim()) == word).count();
+        assert_eq!(twice, if word.is_some() { 2 } else { 0 }, "{word:?} in the panel and in the key row");
+    }
+}
+
+/// A section opened alone, its rows given, in the window.
+fn section_of(label: &str, rows: serde_json::Value) -> App {
+    let m = common::at_points(12.0);
+    let mut a = home();
+    let mut p = Provider::new(label);
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(&json!({"title": label, "rows": rows}).to_string()).unwrap();
+    a.providers = vec![p];
+    a.pixels = true;
+    a.view = View::Section(0);
+    a.size = size(&a, &m, 600.0, 760.0);
+    a
+}
+
+/// The key row offers F9 where the lit row has actions, and nowhere else: on a row of none its chip keeps its place,
+/// dimmed, and a click on it does nothing.
+#[test]
+fn the_actions_key_is_offered_only_where_the_lit_row_has_actions() {
+    let m = common::at_points(12.0);
+    let call = |name: &str| json!({"name": name, "arguments": {}});
+    let mut a = section_of(
+        "bar",
+        json!([{"id": "bar:row:show", "sign": "blank", "text": "motion", "switch": {"on": true, "turn_on": call("bar_motion"), "turn_off": call("bar_motion")}},
+            {"id": "bar:row:module", "sign": "blank", "text": "clock", "tool": call("bar_show"), "more": [call("bar_settings")]}]),
+    );
+    for (sel, offered) in [(0, false), (1, true)] {
+        (a.in_list, a.sel) = (true, sel);
+        let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
+        assert!(words(&s).iter().any(|w| w.0 == "F9"), "the chip keeps its place");
+        assert_eq!(s.hits.iter().any(|h| h.target == Target::Key(HintKey::Actions)), offered, "row {sel}");
+        a.hint_key(HintKey::Actions);
+        assert_eq!(matches!(a.view, View::Steps(_)), offered, "F9 does what the key row says, row {sel}");
+    }
+}
+
+/// Esc has two names: back where it comes to what was there before, close where it closes the dialog; an app's page and
+/// a list by one category are back, and apps opened by name is close.
+#[test]
+fn esc_is_back_or_close_and_nothing_else() {
+    let said = |a: &App| a.hint()[0].0.trim().to_string();
+    let mut a = apps();
+    a.came_from = vec![];
+    assert_eq!(said(&a), "Close", "apps opened by name");
+    a.came_from = vec![View::Home];
+    assert_eq!(said(&a), "Back");
+    a.came_from = vec![];
+    let shown = a.apps.visible("");
+    let category = a.apps.category_of(shown[0]).to_lowercase();
+    a.apps_heading(&category);
+    assert_eq!(said(&a), "Back", "one category, all of them behind it");
+    a.escape();
+    assert_eq!(said(&a), "Close", "Esc did what it said");
+}
+
+/// Where a value has its row to itself it is said whole, with its list's arrow after it.
+#[test]
+fn a_value_alone_on_its_row_is_whole() {
+    let m = common::at_points(12.0);
+    let a = section_of(
+        "accounts",
+        json!([{"id": "accounts:ai", "sign": "blank", "text": "AI access", "step": {"values": [{"shown": "off", "sent": "off"}, {"shown": "read only", "sent": "read"},
+            {"shown": "acts with your approval", "sent": "act"}], "at": 2, "set": {"name": "accounts_ai", "arguments": {}}, "key": "level", "words": ["less", "more"]}}]),
+    );
+    let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
+    let said: Vec<String> = words(&s).into_iter().map(|w| w.0).collect();
+    assert!(
+        said.iter().any(|w| w == "AI access") && said.iter().any(|w| w == "acts with your approval"),
+        "{said:?}"
+    );
+}
+
+/// An empty page says so one way: muted, in the rows' size, its first line where a row's name stands, whether the words
+/// take one line or two.
+#[test]
+fn an_empty_page_is_said_one_way() {
+    let m = common::at_points(12.0);
+    let at = |text: &str| {
+        let a = section_of("passwords", json!([{"id": "p:none", "sign": "blank", "text": text, "muted": true}]));
+        let s = build(&a, &nord(), &m, 600.0, 760.0, &[]);
+        let first: String = text.chars().take(10).collect();
+        let w = words(&s).into_iter().find(|w| w.0.starts_with(&first)).unwrap_or_else(|| panic!("{text}"));
+        (w.1, w.2, w.3)
+    };
+    let one = at("no battery");
+    assert_eq!(at("a VPN needs NetworkManager, which does not run the network here"), one);
+    assert_eq!(one.2, Size::Main);
 }
