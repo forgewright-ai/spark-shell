@@ -15067,7 +15067,7 @@ L theme firefox on >/dev/null 2>&1 || :
 grep -qi '#2e3440' "$HOME/.mozilla/firefox/abc.default/chrome/userChrome.css" 2>/dev/null && L theme firefox off >/dev/null 2>&1 && [ "$(dasum)" = "$da1" ] \
     && ok "theme firefox on and off in a profile of yours: the theme's colors, then every byte as it was" || bad "theme firefox yours" "$(dasum)"
 # no theme chosen: the colors sway and foot have then
-rm -rf "$HOME/.mozilla" "$HOME/.local/state/spark-shell/default-apps.json" "$HOME/.config/spark-shell/theme.env"
+rm -rf "$HOME/.mozilla" "$HOME/.local/state/spark-shell/default-apps.json" "$HOME/.config/spark/theme.env"
 printf 'DESKTOP=sway\nDESKTOP_BROWSER=yes\n' > "$dac"
 out=$(L on terminal --yes 2>&1 || :)
 grep -q -- '--sp-bg: #242424;' "$daf/chrome/userChrome.css" 2>/dev/null && ok "default apps: with no theme chosen, the colors the desktop has then" || bad "default apps no theme" "$(printf '%s\n' "$out" | grep -i fox)"
