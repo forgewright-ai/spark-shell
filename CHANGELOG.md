@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- A sound's preview that is stopped while its picture is being drawn ends
+  at once. On Fedora its shell could stay behind and use a whole core.
+
 ## v0.224.1
 
 - The key row offers F9 only where the lit row has actions; elsewhere
