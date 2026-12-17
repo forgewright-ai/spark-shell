@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.224
 
 - A browser and a mail app with the desktop: Firefox and Thunderbird,
   from your system's packages, in your theme's colors and font with
