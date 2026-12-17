@@ -6352,8 +6352,9 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
         SPARK_SHELL_SYS=$_be/sys SPARK_SHELL_PROC=/proc SPARK_SHELL_ROOT=$_be/root XDG_RUNTIME_DIR=$_be/run WAYLAND_DISPLAY=wayland-9 PATH="$_be/bin:$PATH" \
             sh -c 'REPO=$1; B=$2; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; BATTERY_END_COUNT=2
                 apart() { echo started >> "$B/started"; }   # its own $2 is its own argument: the folder by a name of its own
-                eval "$3"; rm -rf "$TMP"' sh "$REPO" "$_be" "$1" 2>/dev/null </dev/null
-    }
+                eval "$3"; wait; rm -rf "$TMP"' sh "$REPO" "$_be" "$1" 2>/dev/null </dev/null
+    }   # the wait: bat_end_watch starts its countdown with `apart ... &`, here the stand-in in the background, and a count
+        # made before it wrote its line gave 0 for 1 on a slow row (Void, run 50181555163; A6 found it)
     started() { _bst=$(grep -c '' "$_be/started" 2>/dev/null) || _bst=0; echo "$_bst"; }
     # the level: 3 is due and 4 is not; upower's percentage of 5 moves it to 6; upower's time policy is due near its time
     bset 3 Discharging; _d1=$(bsh 'bat_end_due 3 && echo y || echo n; bat_end_due 4 && echo y || echo n' | paste -sd ' ' -)
