@@ -5905,7 +5905,6 @@ tmr timer_stop "$_ti" >/dev/null; [ ! -e "$_tmd/timers/$_ti" ] || _tm="$_tm [sto
 rm -f "$_tmd"/timers/t-*; tmr eval 'timer_start 1m a; timer_start 1m b' >/dev/null; _tn=0; for _tf in "$_tmd"/timers/t-*; do [ ! -e "$_tf" ] || _tn=$((_tn + 1)); done; [ "$_tn" = 2 ] || _tm="$_tm [two started in a second by one process: $_tn files]"
 rm -f "$_tmd"/timers/t-*; printf 'LENGTH=x\nEND=$(touch %s/ran)\n' "$_tmd" > "$_tmd/timers/t-1-1"
 _tb=$(tmr timer_files 2>&1); [ "$_tb" = 'a timer file does not read, and is left alone: t-1-1' ] && [ ! -e "$_tmd/ran" ] || _tm="$_tm [damaged: $_tb]"
-rm -f "$_tmd/timers/t-1-1"; _tn=$(date +%s); printf 'LENGTH=60\nEND=%s\nWORDS=eggs\n' $((_tn - 1)) > "$_tmd/timers/t-$_tn-1"; printf 'LENGTH=60\nEND=%s\nWORDS=tea\n' $((_tn - 600)) > "$_tmd/timers/t-$_tn-2"
 # the wait for an end: a clock set back stops it at once, and one that stands still lets it go after 15 turns (date and sleep stand-ins)
 _twb=$(tmr eval 'date() { _d=$(cat "$STATE_DIR/d"); echo $((_d - 10)) > "$STATE_DIR/d"; echo "$_d"; }; sleep() { echo x >> "$STATE_DIR/s"; }; echo 1000 > "$STATE_DIR/d"; : > "$STATE_DIR/s"; timer_wait_end 1002; grep -c x "$STATE_DIR/s" || :')
 _tws=$(tmr eval 'date() { echo 1000; }; sleep() { echo x >> "$STATE_DIR/s"; }; : > "$STATE_DIR/s"; timer_wait_end 1002; grep -c x "$STATE_DIR/s" || :')
@@ -5913,6 +5912,7 @@ _tws=$(tmr eval 'date() { echo 1000; }; sleep() { echo x >> "$STATE_DIR/s"; }; :
 # the last minute's second: the line drawn before, its timer's block and fact said again, nothing else read or changed
 _tbl=$(tmr bar_timer_line '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 2 min","label":"x"},{"name":"timer","text":"2 min","label":"x"}],' "45$(printf '\t')tea")
 [ "$_tbl" = '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 45 s","label":"timer tea: 45 s left"},{"name":"timer","text":"45 s","label":"timer tea: 45 s left"}],' ] || _tm="$_tm [seconds alone: $_tbl]"
+rm -f "$_tmd/timers/t-1-1"; _tn=$(date +%s); printf 'LENGTH=60\nEND=%s\nWORDS=eggs\n' $((_tn - 1)) > "$_tmd/timers/t-$_tn-1"; printf 'LENGTH=60\nEND=%s\nWORDS=tea\n' $((_tn - 600)) > "$_tmd/timers/t-$_tn-2"
 _tc=0; tmr timer_tick || _tc=$?; [ "$_tc" = 0 ] || _tm="$_tm [tick: $_tc, no line]"
 ! tmr timer_tick || _tm="$_tm [tick: a line with nothing to show]"
 [ "$(sort "$_tmd/rung" | tr '\n' ' ')" = 'eggs|the time is up tea|it ended 10 min ago ' ] || _tm="$_tm [rung: $(tr '\n' ' ' < "$_tmd/rung")]"
