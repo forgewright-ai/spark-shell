@@ -43,6 +43,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         theme:spacing) pair_row "$(printf 'spacing %s' "$DIALOG_SPACING")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" ;;
         theme:family) pair_row "$(printf 'family %s' "$GLYPH_FAMILY")" "$(tl 'icon set %s' "$GLYPH_FAMILY")" ;;
         theme:face) _fw=$(face_word "${FONT%%:*}") && pair_row "$(printf 'face %s' "$_fw")" "$(tl 'font %s' "$_fw")" ;;   # a face of your own: no inverse
+        theme:firefox|theme:thunderbird) _daf=$(default_app_follows "$_a"); pair_row "$_a $_daf" "$(tl '%s %s' "$(tl '%s follows the theme' "$(default_app_name "$_a")")" "$(tl "$_daf")")" ;;
         theme:motion) pair_row "$(printf 'motion %s' "$WALLPAPER_MOTION")" "$(tl 'wallpaper motion %s' "$WALLPAPER_MOTION")" ;;
         window:close|window:focus|window:capture|window:restore) ;;   # no inverse
         window:move) _n=$(win_facts | jq -r --argjson i "${_arg%% *}" '.windows[] | select(.id == $i) | .ws'); [ -z "$_n" ] || [ "$_n" -lt 1 ] || pair_row "$(printf 'move %s to=%s' "${_arg%% *}" "$_n")" "$(tl 'back on workspace %s' "$_n")" ;;
@@ -368,6 +369,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         theme:spacing) case ${3:-} in none|groups|rows) echo "$3"; return 0 ;; *) echo "$(tl 'theme: spacing takes none, groups or rows')"; return 1 ;; esac ;;
         theme:family) case " $GLYPH_FAMILIES " in *" ${3:-none} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: family takes stone, star or banner')"; return 1 ;; esac ;;
         theme:face) case " $FONT_FACES " in *" ${3:-none} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: face takes neon, argon, xenon, radon or krypton')"; return 1 ;; esac ;;
+        theme:firefox|theme:thunderbird) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl '%s takes on or off' "${1#theme:}")"; return 1 ;; esac ;;
         theme:motion) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'theme: motion takes on or off')"; return 1 ;; esac ;;
         theme:animation) case " next back none theme $ANIMATION_NAMES " in *" ${3:-} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: animation takes none, %s, next or back' "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return 1 ;; esac ;;
         theme:save) [ -n "$3" ] && { echo "$3"; return 0; }; echo "$(tl 'theme: save takes a name')"; return 1 ;;

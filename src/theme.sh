@@ -12,7 +12,7 @@ look_now() {   # after a palette change
     seat_on || return 0
     for rel in $RENDERED; do render_one "$REPO/template/$rel" "$HOME/$rel"; done
     prompt_render
-    ! desktop_wanted || { wall_missing; desktop_files; }
+    ! desktop_wanted || { wall_missing; desktop_files; default_apps_wear; }
     [ "$MODE" = dry ] || { tmux_reload; theme_seen; }
 }
 prompt_render() {   # starship's config and its foot twin (16, 17: accent, muted)
@@ -30,7 +30,7 @@ verb_close() {   # verb_close SENTENCE -> a verb's last line
     else echo "$1"; fi
 }
 
-THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export check'   # no theme may be named one
+THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion firefox thunderbird picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export check'   # no theme may be named one
 cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
     config_mend; [ -n "${THEME_LOCKED:-}" ] || config_load   # under the lock it is read already
     [ "$MODE" != dry ] || theme_dry_takes "$@"
@@ -51,7 +51,7 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
         install) shift; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; theme_install "$@"; return ;;   # a gallery's wallpaper reaches the login screen's step, which reads its account
         screens) shift; theme_screens "$@"; return ;;
         workspaces) refuse_in theme "the glyph family names the workspaces now -- spark-shell theme family stone, star or banner" ;;   # not a theme name
-        rename|duplicate|restore|color|colors|pointer|clock|pair|portrait|panel|loop|reel|back|wallpaper|text|transparency|animation|saver|glyphs|icons|spacing|family|face|motion|picture|variant)
+        rename|duplicate|restore|color|colors|pointer|clock|pair|portrait|panel|loop|reel|back|wallpaper|text|transparency|animation|saver|glyphs|icons|spacing|family|face|motion|firefox|thunderbird|picture|variant)
             # a theme of yours named saver (before v0.193 made it a word): the bare word applies it; with a name, the screensaver
             if [ "$1:$#" = saver:1 ] && theme_at saver && case $_tak in saved|look|yours) true ;; *) false ;; esac; then theme_locked theme_apply saver; return; fi
             if [ $# -gt 1 ] || [ "$1" = back ]; then theme_locked theme_change "$@"; else theme_change "$@"; fi   # bare, it is a question
@@ -86,6 +86,7 @@ theme_change() {   # theme_change WORD ARG... -- one of the theme's words that c
         family) shift; theme_family "$@" ;;
         face) shift; theme_face "$@" ;;
         motion) shift; theme_motion "$@" ;;
+        firefox|thunderbird) jq_need; if [ $# -gt 1 ]; then default_app_step "$1" "$2" || exit 1; else echo "$(tl '%s %s' "$(tl '%s follows the theme' "$(default_app_name "$1")")" "$(tl "$(default_app_follows "$1")")")"; fi ;;
         picture) shift; theme_picture "$@" ;;
         variant) jq_need; shift; theme_variant "$@" ;;
     esac

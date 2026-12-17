@@ -1,0 +1,432 @@
+#!/usr/bin/env python3
+"""The default apps' profiles (lib/default_apps.py, #a5-browser-mail): where one is made, what is never written, what
+is taken back. No browser runs: the folders are made as Firefox 162 and Thunderbird 162 make them."""
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "lib"))
+import default_apps as apps  # noqa: E402
+
+HOLDER = "import fcntl,sys,time; f=open(sys.argv[1],'a+b'); fcntl.lockf(f,fcntl.LOCK_EX); print('held',flush=True); time.sleep(60)"
+DARK = ("#101418", "#E0E4E8", "#88C0D0")
+LIGHT = ("#FAFAF7", "#20242A", "#1F6F8B")
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.top = Path(os.path.realpath(self.temp.name))
+        self.home, self.state, self.root = self.top / "home", self.top / "state", self.top / "root"
+        self.config = self.home / ".config"
+        for path in (self.config, self.state, self.root):
+            path.mkdir(parents=True)
+
+    def install(self, *paths):
+        for path in paths:
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).touch()
+
+    def native(self):
+        self.install("usr/lib/firefox/application.ini", "usr/lib/thunderbird/application.ini")
+
+    def run_verb(self, verb, app="firefox", *more, colors=DARK, config=None):
+        done = subprocess.run(
+            [sys.executable, "-I", str(REPO / "lib/default_apps.py"), verb, app, *more, f"--home={self.home}",
+             f"--config={config or self.config}", f"--state={self.state}", f"--data={REPO / 'template/default-apps'}",
+             f"--root={self.root}", f"--bg={colors[0]}", f"--fg={colors[1]}", f"--accent={colors[2]}",
+             "--mono=Monaspace Neon"], capture_output=True, text=True)
+        self.assertEqual(done.stderr, "")
+        return json.loads(done.stdout)
+
+    def kept(self, app="firefox"):
+        return json.loads((self.state / "default-apps.json").read_text())[app]
+
+    def theirs(self, root=".config/mozilla/firefox", name="abcd1234.default-release", prefs='user_pref("a.b", 1);\n'):
+        """A person's profile, as the app's own first start leaves it."""
+        profile = self.home / root / name
+        profile.mkdir(parents=True)
+        (profile / "prefs.js").write_text("// Mozilla User Preferences\n" + prefs)
+        (self.home / root / "profiles.ini").write_text(
+            f"[Install4F96D1932A9F858E]\nDefault={name}\nLocked=1\n\n[Profile1]\nName=default\nIsRelative=1\n"
+            f"Path=other.default\nDefault=1\n\n[Profile0]\nName=default-release\nIsRelative=1\nPath={name}\n")
+        return profile
+
+    def picture(self, *but):
+        """Every path under the home with its mode, its link and its bytes."""
+        return {str(p.relative_to(self.home)): (stat.S_IMODE(p.lstat().st_mode), os.readlink(p) if p.is_symlink() else
+                p.read_bytes() if p.is_file() else None) for p in self.home.rglob("*") if p.name not in but}
+
+
+class Made(Case):
+    def test_made_before_the_first_start_with_the_seed_and_the_look(self):
+        self.native()
+        self.assertEqual(self.run_verb("make")["did"], "made")
+        root = self.home / ".mozilla/firefox"
+        profile = root / apps.PROFILE
+        self.assertIn(f"Path={apps.PROFILE}\nDefault=1", (root / "profiles.ini").read_text())
+        self.assertEqual((profile / "compatibility.ini").read_text(), "[Compatibility]\n")
+        prefs = apps.prefs_of((profile / "prefs.js").read_text())
+        self.assertEqual(prefs[apps.STYLESHEETS], "true")
+        self.assertEqual(prefs["toolkit.telemetry.enabled"], "false")
+        self.assertEqual(prefs["font.name.monospace.x-western"], '"Monaspace Neon"')
+        look = (profile / "chrome/userChrome.css").read_text()
+        self.assertTrue(look.startswith(apps.MARK))
+        self.assertIn("--sp-bg: #101418; --sp-fg: #E0E4E8; --sp-acc: #88C0D0;", look)
+        self.assertNotRegex(look, "@[A-Z]+@")
+
+    def test_folders_0700_files_0600_whatever_the_umask(self):
+        self.native()
+        old = os.umask(0)
+        try:
+            for app in ("firefox", "thunderbird"):
+                self.run_verb("make", app)
+        finally:
+            os.umask(old)
+        for top in (".mozilla", ".thunderbird"):
+            for path in [self.home / top, *(self.home / top).rglob("*")]:
+                self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o700 if path.is_dir() else 0o600, path)
+        self.assertEqual(stat.S_IMODE((self.state / "default-apps.json").stat().st_mode), 0o600)
+
+    def test_no_temporary_is_left(self):
+        self.native()
+        self.run_verb("make", "thunderbird")
+        self.assertEqual({p.name for p in self.home.iterdir()}, {".config", ".thunderbird"})
+
+    def test_again_changes_nothing(self):
+        self.native()
+        self.run_verb("make")
+        before = self.picture()
+        self.assertEqual(self.run_verb("make")["did"], "kept")
+        self.assertEqual(self.picture(), before)
+
+    def test_each_build_gets_its_own_folder(self):
+        for app, mark, root in (
+                ("firefox", "snap/firefox/current", "snap/firefox/common/.mozilla/firefox"),
+                ("thunderbird", "var/lib/snapd/snap/thunderbird/current", "snap/thunderbird/common/.thunderbird"),
+                ("firefox", "var/lib/flatpak/app/org.mozilla.firefox/current", ".var/app/org.mozilla.firefox/.mozilla/firefox")):
+            with self.subTest(root=root):
+                self.setUp()
+                self.install(mark)
+                self.assertEqual(self.run_verb("make", app)["profile"], str(self.home / root / apps.PROFILE))
+
+    def test_not_installed_writes_nothing(self):
+        self.assertEqual(self.run_verb("make")["why"], "not-installed")
+        self.assertEqual(list(self.home.rglob("*")), [self.config])
+
+
+class TheirsStays(Case):
+    """Condition 2: made only where the app has no profile in any folder that build reads."""
+
+    def refuses(self, app="firefox", **more):
+        before = self.picture()
+        said = self.run_verb("make", app, **more)
+        self.assertEqual(said["did"], "none", said)
+        self.assertEqual(self.picture(), before)   # byte for byte, and no ~/.mozilla that would hide it
+        self.assertEqual(self.kept(app)["why"], "taken")
+        self.assertEqual(self.kept(app)["profiles"], {})
+
+    def test_a_profile_in_the_newer_folder(self):
+        self.native()
+        self.theirs()
+        self.refuses()
+
+    def test_a_profile_in_the_older_folder(self):
+        self.native()
+        self.theirs(".mozilla/firefox")
+        self.refuses()
+
+    def test_thunderbird_in_the_newer_folder(self):
+        self.native()
+        self.theirs(".config/thunderbird")
+        self.refuses("thunderbird")
+
+    def test_a_profile_folder_with_no_profiles_ini(self):
+        self.native()
+        (self.config / "mozilla/firefox/x.default").mkdir(parents=True)
+        self.refuses()
+
+    def test_where_xdg_config_home_says(self):
+        self.native()
+        other = self.home / "elsewhere"
+        self.theirs("elsewhere/mozilla/firefox")
+        self.refuses(config=other)
+
+    def test_the_snap_s_folder_for_its_revision(self):
+        self.install("snap/thunderbird/current")
+        self.theirs("snap/thunderbird/1359/.config/thunderbird")
+        (self.home / "snap/thunderbird/current").symlink_to("1359")
+        self.refuses("thunderbird")
+
+    def test_the_flatpak_s_newer_folder(self):
+        self.install("var/lib/flatpak/app/org.mozilla.firefox/current")
+        self.theirs(".var/app/org.mozilla.firefox/config/mozilla/firefox")
+        self.refuses()
+
+    def test_one_that_appears_while_ours_is_written(self):
+        self.native()
+        app = apps.App("firefox", self.home, self.config, self.root)
+        record = apps.Record(self.state, "firefox")
+        colors = dict(zip(("bg", "fg", "accent"), DARK))
+        keeper = apps.Keeper(app, record, lambda: apps.Dress("firefox", REPO / "template/default-apps", colors, ""))
+        real, calls = app.used, []
+
+        def used():
+            calls.append(1)
+            if len(calls) == 2:
+                self.theirs()
+            return real()
+        app.used = used
+        self.assertEqual(keeper.make()["why"], "taken")
+        self.assertFalse((self.home / ".mozilla").exists())
+
+    def test_the_app_s_folder_filled_at_the_last_step(self):
+        self.native()
+        app = apps.App("firefox", self.home, self.config, self.root)
+        record = apps.Record(self.state, "firefox")
+        colors = dict(zip(("bg", "fg", "accent"), DARK))
+        keeper = apps.Keeper(app, record, lambda: apps.Dress("firefox", REPO / "template/default-apps", colors, ""))
+        app.used = lambda: None   # the check passes, and the app makes its own before the move
+        profile = self.theirs(".mozilla/firefox")
+        before = self.picture()
+        self.assertEqual(keeper.make()["why"], "taken")
+        self.assertEqual(self.picture(), before)
+        self.assertTrue(profile.is_dir())
+
+
+class Links(Case):
+    """Condition 1, and no link followed anywhere else."""
+
+    def test_the_snap_s_revision_is_digits_and_a_real_folder(self):
+        self.install("snap/thunderbird/current")
+        snap = self.home / "snap/thunderbird"
+        (snap / "1359").mkdir(parents=True)
+        (snap / "x1").mkdir()
+        (snap / "77").symlink_to("1359")
+        for target, taken in (("1359", True), ("x1", False), ("77", False), ("88", False), ("../thunderbird/1359", False),
+                              (str(snap / "1359"), False)):
+            with self.subTest(target=target):
+                (snap / "current").unlink(missing_ok=True)
+                (snap / "current").symlink_to(target)
+                folders = [p for _, p in apps.App("thunderbird", self.home, self.config, self.root).folders]
+                self.assertEqual("snap/thunderbird/1359/.thunderbird" in folders, taken)
+                self.assertEqual(len(folders), 4 if taken else 2)
+
+    def test_a_link_on_the_way_is_refused(self):
+        self.native()
+        away = self.top / "away"
+        away.mkdir()
+        (self.home / ".mozilla").symlink_to(away)
+        self.assertEqual(self.run_verb("make")["did"], "none")
+        self.assertEqual(list(away.iterdir()), [])
+
+    def test_a_link_for_the_profile_chrome_or_a_file_is_refused(self):
+        self.native()
+        for which in ("profile", "chrome", "chrome/userChrome.css", "prefs.js"):
+            with self.subTest(which=which):
+                profile = self.theirs(f".config{len(which)}/mozilla/firefox")
+                config = profile.parents[2]
+                away = self.top / f"away{len(which)}"
+                away.mkdir()
+                if which == "profile":
+                    profile.rename(away / "p")
+                    profile.symlink_to(away / "p")
+                elif which == "chrome":
+                    (profile / "chrome").symlink_to(away)
+                else:
+                    (profile / which).parent.mkdir(exist_ok=True)
+                    (profile / which).unlink(missing_ok=True)
+                    (away / "f").write_text("theirs")
+                    (profile / which).symlink_to(away / "f")
+                before = self.picture(".parentlock")
+                self.assertEqual(self.run_verb("follow", "firefox", "on", config=config)["did"], "refused")
+                after = {k: v for k, v in self.picture(".parentlock").items() if k.rpartition("/")[2] != "chrome" or v[1]}
+                self.assertEqual(after, {k: v for k, v in before.items() if k in after})
+                self.assertFalse(any(p.name.startswith("user") for p in away.rglob("*")))
+
+    def test_a_profile_outside_the_app_s_folder(self):
+        self.native()
+        profile = self.theirs()
+        ini = profile.parent / "profiles.ini"
+        for path in ("../../../elsewhere", str(self.top / "elsewhere")):
+            with self.subTest(path=path):
+                ini.write_text(f"[Profile0]\nName=a\nIsRelative=0\nPath={path}\nDefault=1\n")
+                self.assertEqual(self.run_verb("follow", "firefox", "on")["why"], "outside")
+
+
+class Theirs(Case):
+    """A person's own profile: only by its row, only closed, and all of it taken back."""
+
+    def setUp(self):
+        super().setUp()
+        self.native()
+        self.profile = self.theirs()
+
+    def test_never_written_until_its_row(self):
+        before = self.picture()
+        for verb in ("make", "wear", "status", "off"):
+            self.run_verb(verb)
+        self.assertEqual(self.picture(), before)
+
+    def test_on_then_off_is_byte_for_byte_the_same(self):
+        before = self.picture(".parentlock")
+        self.assertEqual(self.run_verb("follow", "firefox", "on")["did"], "on")
+        self.assertTrue(self.run_verb("status")["follows"])
+        self.assertEqual(apps.prefs_of((self.profile / "prefs.js").read_text()), {"a.b": "1", apps.STYLESHEETS: "true"})
+        self.assertEqual(self.run_verb("follow", "firefox", "off")["did"], "off")
+        after = self.picture(".parentlock")
+        self.assertEqual({k: v[1] for k, v in after.items()}, {k: v[1] for k, v in before.items()})
+        self.assertEqual(self.kept()["profiles"], {})
+
+    def test_the_pref_s_own_value_comes_back(self):
+        prefs = self.profile / "prefs.js"
+        prefs.write_text(f'user_pref("{apps.STYLESHEETS}", false);\n')
+        self.run_verb("follow", "firefox", "on")
+        self.run_verb("follow", "firefox", "off")
+        self.assertEqual(apps.prefs_of(prefs.read_text()), {apps.STYLESHEETS: "false"})
+
+    def test_a_pref_changed_since_is_left(self):
+        self.run_verb("follow", "firefox", "on")
+        prefs = self.profile / "prefs.js"
+        prefs.write_text(prefs.read_text().replace(f'"{apps.STYLESHEETS}", true', f'"{apps.STYLESHEETS}", false'))
+        self.run_verb("follow", "firefox", "off")
+        self.assertEqual(apps.prefs_of(prefs.read_text())[apps.STYLESHEETS], "false")
+
+    def test_their_own_chrome_files_are_never_replaced(self):
+        (self.profile / "chrome").mkdir()
+        for name in ("userChrome.css", "userContent.css"):
+            with self.subTest(name=name):
+                file = self.profile / "chrome" / name
+                file.write_text("/* mine */")
+                before = self.picture(".parentlock")
+                self.assertEqual(self.run_verb("follow", "firefox", "on")["why"], "yours")
+                self.assertEqual(self.picture(".parentlock"), before)
+                file.unlink()
+
+    def test_refused_while_the_app_runs(self):
+        before = (self.profile / "prefs.js").read_bytes()
+        with subprocess.Popen([sys.executable, "-Ic", HOLDER, str(self.profile / ".parentlock")],
+                              stdout=subprocess.PIPE) as holder:
+            holder.stdout.readline()
+            self.assertEqual(self.run_verb("follow", "firefox", "on")["why"], "open")
+            holder.kill()
+        self.assertEqual((self.profile / "prefs.js").read_bytes(), before)
+        self.assertFalse((self.profile / "chrome").exists())
+        self.assertEqual(self.run_verb("follow", "firefox", "on")["did"], "on")
+
+    def test_the_lock_link(self):
+        lock = self.profile / "lock"
+        for said, did in ((f"127.0.0.1:{os.getpid()}", "refused"), ("127.0.0.1:+" + str(os.getpid()), "on")):
+            with self.subTest(said=said):
+                lock.unlink(missing_ok=True)
+                lock.symlink_to(said)
+                self.assertEqual(self.run_verb("follow", "firefox", "on")["did"], did)
+
+
+class Look(Case):
+    def setUp(self):
+        super().setUp()
+        self.native()
+        self.run_verb("make")
+        self.chrome = self.home / ".mozilla/firefox" / apps.PROFILE / "chrome"
+
+    def test_a_change_of_theme_reaches_the_files_and_no_pref(self):
+        prefs = (self.chrome.parent / "prefs.js").read_bytes()
+        self.assertEqual(self.run_verb("wear", colors=LIGHT)["did"], "worn")
+        for name in ("userChrome.css", "userContent.css"):
+            self.assertIn(LIGHT[0], (self.chrome / name).read_text())
+            self.assertNotIn(DARK[0], (self.chrome / name).read_text())
+        self.assertEqual((self.chrome.parent / "prefs.js").read_bytes(), prefs)
+
+    def test_a_color_that_is_none_changes_nothing(self):
+        before = self.picture()
+        for bad in ("", "red", "#12345", "#1234567", "#12345g", "#123456;}", "#123456\n"):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.run_verb("wear", colors=(bad, *DARK[1:]))["did"], "refused")
+                self.assertEqual(self.picture(), before)
+
+    def test_a_look_edited_by_hand_is_the_person_s(self):
+        (self.chrome / "userChrome.css").write_text(apps.MARK + "/* and mine */")
+        before = self.picture()
+        self.assertEqual(self.run_verb("wear", colors=LIGHT)["why"], "yours")
+        self.assertEqual(self.picture(), before)
+        self.run_verb("follow", "firefox", "off")
+        self.assertTrue((self.chrome / "userChrome.css").exists())
+        self.assertFalse((self.chrome / "userContent.css").exists())
+
+    def test_its_row_off_stays_off_after_a_change_of_theme(self):
+        self.run_verb("follow", "firefox", "off")
+        self.assertFalse(self.chrome.exists())
+        self.run_verb("wear", colors=LIGHT)
+        self.assertFalse(self.chrome.exists())
+        self.assertEqual(self.run_verb("follow", "firefox", "on")["did"], "on")
+        self.assertTrue((self.chrome / "userChrome.css").exists())
+
+
+class HandedBack(Case):
+    """Condition 3: the undo removes the files made, and only while they are as they were made."""
+
+    def setUp(self):
+        super().setUp()
+        self.native()
+        self.run_verb("make")
+        self.root_folder = self.home / ".mozilla/firefox"
+        self.profile = self.root_folder / apps.PROFILE
+
+    def test_one_the_app_never_opened_goes_whole(self):
+        self.run_verb("wear", colors=LIGHT)   # the look changed since: still ours
+        self.run_verb("off")
+        self.assertFalse(self.root_folder.exists())
+        self.assertEqual(self.kept()["profiles"], {})
+
+    def test_one_in_use_keeps_everything_but_the_look_and_is_ours_again(self):
+        (self.profile / ".parentlock").touch()
+        (self.profile / "places.sqlite").write_text("a bookmark")
+        prefs = (self.profile / "prefs.js").read_bytes()
+        self.run_verb("off")
+        self.assertFalse((self.profile / "chrome").exists())
+        self.assertEqual((self.profile / "places.sqlite").read_text(), "a bookmark")
+        self.assertEqual((self.profile / "prefs.js").read_bytes(), prefs)
+        self.assertEqual(self.run_verb("make")["did"], "kept")
+        self.assertEqual(self.run_verb("wear")["did"], "worn")
+        self.assertTrue((self.profile / "chrome/userChrome.css").exists())
+
+    def test_one_file_changed_and_nothing_is_removed_but_the_look(self):
+        (self.profile / "prefs.js").write_text('user_pref("mine", 1);\n')
+        self.run_verb("off")
+        self.assertEqual((self.profile / "prefs.js").read_text(), 'user_pref("mine", 1);\n')
+        self.assertTrue((self.root_folder / "profiles.ini").exists())
+
+
+class Data(unittest.TestCase):
+    """The seed is data a person can read, and none of our files locks a setting or runs a script."""
+
+    def test_the_seed(self):
+        for app in ("firefox", "thunderbird"):
+            seed = json.loads((REPO / f"template/default-apps/{app}.json").read_text())
+            every = {**seed["look"], **seed["privacy"], **seed["requests_off"]}
+            self.assertIs(every[apps.STYLESHEETS], True)
+            self.assertIs(every["datareporting.healthreport.uploadEnabled"], False)
+            self.assertFalse([p for p in every if "safebrowsing" in p or "OCSP" in p or "captive" in p
+                              or p.startswith(("services.settings", "ui.systemUsesDarkTheme", "browser.theme."))])
+            self.assertTrue(all(seed["kept"].values()))
+
+    def test_no_policy_and_no_autoconfig_among_our_files(self):
+        listed = subprocess.run(["git", "-C", str(REPO), "ls-files"], capture_output=True, text=True).stdout.split("\n")
+        self.assertFalse([f for f in listed if f.endswith(("policies.json", ".cfg", "autoconfig.js", "user.js"))])
+        text = (REPO / "lib/default_apps.py").read_text()
+        self.assertNotIn("lockPref", text)
+        for file in (REPO / "template/default-apps").glob("*.css"):
+            self.assertNotIn("about:blank", file.read_text())
+            self.assertNotRegex(file.read_text(), r"@import|url\((?!\")|https?:")
+
+
+if __name__ == "__main__":
+    unittest.main()
