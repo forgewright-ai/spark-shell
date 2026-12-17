@@ -161,6 +161,7 @@ RENDERS=".tmux.conf .config/btop/btop.conf .config/starship.toml .config/spark-s
 SH=$REPO/spark-shell
 SPARK_SHELL_MOVED=1; export SPARK_SHELL_MOVED   # a plain on never moves the tree under test to a release; the update section's clones are moved
 SRC=$(mktemp); cat "$SH" "$REPO"/src/*.sh > "$SRC"   # the program's text, the entry and its modules, for the checks that read the source
+ROWS_SEEN=$(tmpd)/rows; : > "$ROWS_SEEN"   # every row a provider gave the part, for the click rule's check at its end
 sys=$(dirname "$(command -v uname)"):/usr/bin:/bin   # the system's tools alone; a uname put first on PATH (the Linux halves on a Mac) stays
 
 # --- the parts --------------------------------------------------------------
@@ -606,7 +607,7 @@ bar_fixture() {   # a wire up, wifi up at 49/70, a bluetooth controller with a d
 #!/bin/sh
 case "$*" in
     *route*) echo 'default via 192.0.2.1 dev eth0 proto dhcp src 192.0.2.10 metric 100' ;;
-    *"dev eth0"*) echo '2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0' ;;
+    *"dev eth0"*) [ -e "$HOME/eth0.noaddress" ] || echo '2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0' ;;
     *"dev wlan0"*) echo '3: wlan0    inet 192.0.2.20/24 brd 192.0.2.255 scope global wlan0' ;;
 esac
 STUB
@@ -764,7 +765,7 @@ mcp_program() {
     elif [ "${MCP_NATIVE:-}" = 1 ]; then python3 "$REPO/test/mcp_client.py" sh "$SH" provide "$1"
     else sh "$SH" provide "$1"; fi
 }
-mcp() { _s=$1; shift; mcp_wire "$@" | mcp_program "$_s" > "$H/mcp.raw" 2> "$H/mcp.err" || { _ms=$?; printf '  provide %s ended %s: %s\n' "$_s" "$_ms" "$(tail -3 "$H/mcp.err" | tr '\n' ' ')"; return "$_ms"; }; jq -c 'select(.id != "fixture-initialize")' "$H/mcp.raw" > "$H/mcp.out"; }
+mcp() { _s=$1; shift; mcp_wire "$@" | mcp_program "$_s" > "$H/mcp.raw" 2> "$H/mcp.err" || { _ms=$?; printf '  provide %s ended %s: %s\n' "$_s" "$_ms" "$(tail -3 "$H/mcp.err" | tr '\n' ' ')"; return "$_ms"; }; jq -c 'select(.id != "fixture-initialize")' "$H/mcp.raw" > "$H/mcp.out"; jq -c '.result.contents[0].text? // empty | fromjson? | .rows[]?' "$H/mcp.out" >> "$ROWS_SEEN" 2>/dev/null || :; }
 mcp_person() { MCP_NATIVE=1 mcp "$@"; }   # explicit native consent; the client label alone has no authority
 
 ans() { jq -c --argjson i "$1" 'select(.id == $i)' "$H/mcp.out"; }   # ans ID -> that answer
@@ -4333,6 +4334,8 @@ rm -rf "$H/run196"; rm -f "$sc196"; [ ! -f "$H/screens.196" ] || mv "$H/screens.
     && ok "input defaults: tap to click on touchpads, repeat at 25 per second" || bad "input defaults" "$(grep '^input' "$swc")"
 rm -f "$HOME/swaymsg.log"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop mouse speed 0.5 2>&1) || rc=$?
+[ "$(sh "$SH" panel mouse --list | sed -n 1p)" = "mouse      speed fast $(printf '\302\267') natural scroll off" ] \
+    && ok "mouse: the status says the speed's word, as its row does" || bad "mouse status" "$(sh "$SH" panel mouse --list | sed -n 1p)"
 [ "$rc" = 0 ] && [ "$out" = 'mouse speed 0.5' ] && grep -qx 'MOUSE_SPEED=0.5' "$HOME/.config/spark-shell/config" \
     && grep -qx -- '-- input type:pointer pointer_accel 0.5' "$HOME/swaymsg.log" && ! grep -q -- 'type:touchpad pointer_accel' "$HOME/swaymsg.log" \
     && grep -qx 'input type:pointer pointer_accel 0.5' "$swc" && grep -qx 'input type:touchpad pointer_accel 0' "$swc" \
@@ -7464,6 +7467,9 @@ STUB
     out=$(sh "$SH" bar panel lan --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "lan        up $SEP 192.0.2.10" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "  lan        address 192.0.2.10	lan show" ] && printf '%s\n' "$out" | grep -q "^  lan        speed 1000 Mb/s	lan show$" && printf '%s\n' "$out" | grep -q "^  lan        gateway 192.0.2.1	lan show$" \
         && ok "panel lan: the address, the speed and the gateway, a look only, first (the old bar panel spelling)" || bad "panel lan" "$out"
+    touch "$HOME/eth0.noaddress"; _ln=$(sh "$SH" panel lan --list); rm -f "$HOME/eth0.noaddress"
+    [ "$(printf '%s\n' "$_ln" | sed -n 1p)" = 'lan        up' ] && ! printf '%s\n' "$_ln" | grep -q 'address' && printf '%s\n' "$_ln" | grep -q 'speed 1000 Mb/s' \
+        && ok "panel lan with no address yet: the status says up alone, and no bare address row" || bad "panel lan no address" "$_ln"
     printf '%s\n' "$out" | awk 'NR > 1 && index($0, " lan ") == 0 { bad = 1 } END { exit bad }' \
         && ok "panel lan: the lan section alone, never every other section after it: building them asked CUPS for a theme's list (#186)" || bad "panel lan rest" "$out"
     touch "$H/nm.on"   # native profile/AP fixture; labels never stand in for identities
@@ -7527,6 +7533,7 @@ STUB
         && ok "undo: after out use hdmi the undo row says out Jabra, first in the list; the journal holds the inverse step" || bad "undo row" "$(sh "$SH" panel --list | sed -n 2,5p) | $(cat "$journal/undo" 2>&1)"
     st=0; out=$(sh "$SH" panel undo all 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = "$TICK out Jabra for programs started from now" ] && [ "$(sh "$SH" panel out --list | sed -n 1p)" = "out        Jabra $SEP 40%" ] && ! sh "$SH" panel --list | grep -q "^  undo       " \
+        && [ "$(sh "$SH" panel undo --list | sed -n 2p)" = "  undo       nothing to undo	undo show" ] \
         && ok "undo all: the inverse played (out is Jabra again), then nothing to undo" || bad "undo all" "st=$st $out $(sh "$SH" panel out --list | sed -n 1p)"
     rm -f "$journal/undo" "$journal/recent"
     mkdir -p "$HOME/.config/spark-shell/layouts"; printf '{"words": "news and music", "why": "the feeds and a player", "main": {"app": "newsboat"}}\n' > "$HOME/.config/spark-shell/layouts/news"
@@ -10863,16 +10870,20 @@ STUB
         && ok "dialog about: the about first, and no logo on it (#40)" || bad "dialog about" "$(cat "$HOME/dialog.argv")"
     sh "$C/spark-shell" dialog wifi >/dev/null 2>&1; [ "$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)" = wifi ] && [ "$(grep -x -- "--provider" "$HOME/dialog.argv" | wc -l)" -ge 3 ] && [ "$(grep -A1 -x -- --provider "$HOME/dialog.argv" | sed -n 2p)" = "$C/spark-shell provide wifi" ] \
         && ok "dialog wifi: the section that opened it first" || bad "dialog wifi" "$(cat "$HOME/dialog.argv")"
+    sh "$C/spark-shell" dialog undo >/dev/null 2>&1; u1="$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1) $(grep -cx -- "$C/spark-shell provide undo" "$HOME/dialog.argv" || :)"
+    sh "$C/spark-shell" dialog spark >/dev/null 2>&1; u2="$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1) $(grep -c 'provide spark$\|provide undo$' "$HOME/dialog.argv" || :)"
+    [ "$u1" = 'undo 1' ] && [ "$u2" = 'spark 0' ] \
+        && ok "dialog undo: its own page, its provider started once; dialog spark: the conversation, no provider" || bad "dialog undo and spark" "$u1 | $u2"
     # VPN's profiles are NetworkManager's: its section is started where NetworkManager runs the network, and nowhere else
     _nm=0; [ ! -e "$HOME/nm.on" ] || _nm=1; rm -f "$HOME/nm.on"
     sh "$C/spark-shell" dialog >/dev/null 2>&1; v0=$(grep -cx -- "$C/spark-shell provide vpn" "$HOME/dialog.argv" || :); f0=$(grep -cx -- "$C/spark-shell provide firewall" "$HOME/dialog.argv" || :)
-    : > "$HOME/dialog.argv"; st=0; out=$(sh "$C/spark-shell" dialog vpn 2>&1) || st=$?; v9=$(cat "$HOME/dialog.argv")
+    : > "$HOME/dialog.argv"; st=0; out=$(sh "$C/spark-shell" dialog vpn 2>&1) || st=$?; v9=$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)
     touch "$HOME/nm.on"
     sh "$C/spark-shell" dialog >/dev/null 2>&1; v1=$(grep -cx -- "$C/spark-shell provide vpn" "$HOME/dialog.argv" || :)
     sh "$C/spark-shell" dialog vpn >/dev/null 2>&1; v2=$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)
     [ "$_nm" = 1 ] || rm -f "$HOME/nm.on"
-    [ "$v0" = 0 ] && [ "$f0" = 1 ] && [ "$v1" = 1 ] && [ "$v2" = vpn ] && [ "$st" -eq 1 ] && [ -z "$v9" ] && [ "$out" = 'spark-shell dialog: VPN profiles are kept by NetworkManager, which does not run the network here' ] \
-        && ok "dialog: vpn is a section where NetworkManager runs the network; elsewhere it is not started (the firewall is), and dialog vpn says why in one line" || bad "dialog vpn" "v0=$v0 f0=$f0 v1=$v1 v2=$v2 st=$st $out"
+    [ "$v0" = 0 ] && [ "$f0" = 1 ] && [ "$v1" = 1 ] && [ "$v2" = vpn ] && [ "$st" -eq 0 ] && [ "$v9" = vpn ] && [ -z "$out" ] \
+        && ok "dialog: vpn is a section where NetworkManager runs the network; elsewhere it is not started (the firewall is), and dialog vpn opens its page, whose rows say why" || bad "dialog vpn" "v0=$v0 f0=$f0 v1=$v1 v2=$v2 st=$st $out"
     sh "$C/spark-shell" dialog >/dev/null 2>&1; c1=$(grep -cx -- "$C/spark-shell provide clock" "$HOME/dialog.argv"); sh "$C/spark-shell" dialog clock >/dev/null 2>&1; c2=$(grep -cx -- "$C/spark-shell provide clock" "$HOME/dialog.argv")
     [ "$c1" = 1 ] && [ "$c2" = 1 ] && [ "$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)" = clock ] \
         && ok "dialog: the clock is started once however the dialog opens, so the Calendar opens from any view" || bad "dialog clock" "$c1 $c2 $(cat "$HOME/dialog.argv")"
@@ -15301,6 +15312,15 @@ if [ -r /proc/self/stat ]; then
     [ -z "$_lk" ] && ok "tests: no process outlives the suite in one of its scratch homes" || bad "a process outlives the suite in its scratch home" "$_lk"
 else noproc
 fi
+
+# the click rule (#a5-home-consistency): a row says what it is. Every object the dialog's old list of providers named,
+# and a reminder, carries object: a file, a folder, a link, a trashed file, a program, a package, a folder of System's,
+# a clipboard entry, the screens' map, a window, a layout, a note. No other row does: a place, a job, this folder, a new note
+_ob=$(jq -rs 'def want: ((.id // "") | test("^files:(file|dir|link|trashed):|^system:(program|package|folder):|^clipboard:entry:|^display:map$"))
+        or ((.tool.name? // "") | test("^(window_focus|layout_open|notes_open)$")) or (((.id // "") | startswith("reminders:")) and .date != null);
+    "\([.[] | select(want)] | length) \([.[] | select(want != (.object == true)) | .id] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
+case $_ob in [0-9]*' ') ok "provide: a row says it is an object, and only an object does: the click rule's list of rows by provider is gone ($_ob of $(grep -c '' "$ROWS_SEEN") rows the providers gave)" ;;
+    *) bad "rows that say object" "$_ob" ;; esac
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part

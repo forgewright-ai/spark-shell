@@ -67,12 +67,12 @@ fn folder(here: &str, up: Option<&str>, dirs: &[&str], files: &[&str]) -> Value 
     for d in dirs {
         let p = format!("{here}/{d}");
         rows.push(
-            json!({"id": format!("files:dir:{d}"), "sign": "opens", "text": d, "columns": ["1 item"], "children": uri(&p), "kind": "dir", "args": {"path": p}}),
+            json!({"id": format!("files:dir:{d}"), "object": true, "sign": "opens", "text": d, "columns": ["1 item"], "children": uri(&p), "kind": "dir", "args": {"path": p}}),
         );
     }
     for f in files {
         let p = format!("{here}/{f}");
-        rows.push(json!({"id": format!("files:file:{f}"), "sign": "blank", "text": f, "columns": ["12 B", "today"], "kind": "file", "args": {"path": p}}));
+        rows.push(json!({"id": format!("files:file:{f}"), "object": true, "sign": "blank", "text": f, "columns": ["12 B", "today"], "kind": "file", "args": {"path": p}}));
     }
     rows.push(json!({"id": "files:here", "sign": "opens", "text": "this folder", "columns": [], "more": [
         {"name": "files_new_folder", "arguments": {"path": here}, "ask": ["name"], "said": "new folder"},

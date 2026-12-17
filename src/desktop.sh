@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
-# sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_SIDE_MOST LOCK_WAIT
+# sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_SIDE_MOST LOCK_WAIT POINTER_SPEEDS
 # reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
 on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
@@ -354,6 +354,11 @@ input_valid() {
     return 1
 }
 input_caps() { case $1 in control) echo ctrl:nocaps ;; escape) echo caps:escape ;; *) echo caps:capslock ;; esac; }
+POINTER_SPEEDS='-1:slowest -0.5:slow 0:standard 0.5:fast 1:fastest'   # a speed and its word, for the rows and the status
+pointer_speed_word() {   # pointer_speed_word SPEED -> its word, or the number where it has none
+    for _psw in $POINTER_SPEEDS; do [ "${_psw%%:*}" != "$1" ] || { echo "${_psw#*:}"; return 0; }; done
+    echo "$1"
+}
 input_xkb() {   # input_xkb CAPS COMPOSE -> the keyboard's xkb options: what Caps Lock is, then the compose key's
     case $2 in ralt|menu|rwin) printf '%s,compose:%s\n' "$(input_caps "$1")" "$2" ;; *) input_caps "$1" ;; esac
 }

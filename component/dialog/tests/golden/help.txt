@@ -31,7 +31,7 @@
     open the selected row                          Enter    
     go back or close                                 Esc    
     ask spark                                 Ctrl+Enter    
-    ↓ 53 more                                               
+    ↓ 55 more                                               
                                                             
     ask spark · Ctrl+Enter                                  
   ────────────────────────────────────────────────────────  

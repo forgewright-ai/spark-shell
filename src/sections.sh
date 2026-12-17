@@ -12,7 +12,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
                 _n=$(printf '%s' "$_ss" | jq '.scanners | length')
                 case $_n in 0) echo "$(panel_col scanners)$(tl 'no scanner found')" ;; *) echo "$(panel_col scanners)$(tln "$_n" '%s scanner' '%s scanners')" ;; esac
             else echo "$(panel_col scanners)$(tl 'no scanner answers')"; fi ;;
-        lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)$(tl 'up') $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
+        lan) _l=$(bar_lan); case $_l in up*) _l=${_l#up }; echo "$(panel_col lan)$(tl 'up')${_l:+ $PANEL_SEP $_l}" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi)
             if [ -z "$_t" ]; then echo "$(panel_col wifi)$(tl 'not available')"
             elif [ -z "$_c" ]; then echo "$(panel_col wifi)$(tl 'not connected')"
@@ -37,7 +37,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             else _td=$(awk -F '\t' -v n="$_now" -v d="$(date +%Y%m%d)" '$1 > n && substr($1, 1, 8) == d' "$TMP/rem.t" | grep -c . || :); _all=$(grep -c . "$TMP/rem.t" || :)
                 if [ "${_all:-0}" -eq 0 ]; then echo "$(panel_col reminders)$(tl 'none ahead')"; else echo "$(panel_col reminders)$(tl '%s today, %s after' "${_td:-0}" "$((_all - ${_td:-0}))")"; fi; fi ;;
         display) _b=$(light_get); if [ -n "$_b" ]; then echo "$(panel_col display)$(tl 'brightness %s%%' "$_b")"; else echo "$(panel_col display)$(tl 'idle %s' "$(idle_words "$DISPLAY_IDLE")")"; fi ;;   # short: the rows say the minutes
-        mouse) echo "$(panel_col mouse)$(tl 'speed %s' "$MOUSE_SPEED") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$MOUSE_SCROLL")")" ;;
+        mouse) echo "$(panel_col mouse)$(tl 'speed %s' "$(tl "$(pointer_speed_word "$MOUSE_SPEED")")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$MOUSE_SCROLL")")" ;;
         touchpad) echo "$(panel_col touchpad)$(tl 'tap to click %s' "$(tl "$TOUCHPAD_TAP")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$TOUCHPAD_SCROLL")")" ;;
         keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"; fi ;;
         bar) if [ "$DESKTOP_BAR" = yes ]; then echo "$(panel_col bar)$(tl 'shown %s' "$(bar_place_words "$BAR_POSITION")")"; else echo "$(panel_col bar)$(tl hidden) $PANEL_SEP $(tl '%s opens the dialog' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")"; fi ;;
@@ -141,7 +141,7 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         layout) panel_rows_layout "$@" ;;
         apps) panel_rows_apps "$@" ;;
         spark) printf '%s\t%s\tchat\n' "$PANEL_GO" "$(tl 'chat')" ;;
-        undo) [ -s "$PANEL_CACHE/undo" ] || return 0
+        undo) [ -s "$PANEL_CACHE/undo" ] || { printf -- '-\t%s\tshow\n' "$(tl 'nothing to undo')"; return 0; }
             printf -- '-\t%s\tall\n' "$(cut -f3 "$PANEL_CACHE/undo" | paste -sd '|' - | sed "s/|/ $PANEL_SEP /g")" ;;
     esac
 }
@@ -168,7 +168,7 @@ panel_rows_lan() {   # the first wired interface: its settings row, then the add
     for i in $(bar_wired); do
         printf -- '-\t%s\tnetwork-settings %s\n' "$(tl 'settings for %s' "$i")" "$i"
         [ "$(cat "$BAR_SYS/class/net/$i/carrier" 2>/dev/null)" = 1 ] || { printf -- '-\t%s\tshow\t||||carrier\n' "$(tl 'wire %s: no carrier' "$i")"; continue; }
-        printf -- '-\t%s\tshow\t||||address\n' "$(tl 'address %s' "$(bar_addr "$i")")"
+        _ad=$(bar_addr "$i"); [ -z "$_ad" ] || printf -- '-\t%s\tshow\t||||address\n' "$(tl 'address %s' "$_ad")"
         _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || printf -- '-\t%s\tshow\t||||speed\n' "$(tl 'speed %s Mb/s' "$_sp")"
         _gw=$(ip -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}'); [ -z "$_gw" ] || printf -- '-\t%s\tshow\t||||gateway\n' "$(tl 'gateway %s' "$_gw")"
         _ns=$(awk '$1 == "nameserver" {print $2; exit}' /etc/resolv.conf 2>/dev/null); [ -z "$_ns" ] || printf -- '-\t%s\tshow\t||||name-server\n' "$(tl 'name server %s' "$_ns")"

@@ -42,7 +42,7 @@ fn rows_of(screens: Value) -> Value {
     };
     let one = |name: &str, text: &str, words: &str| json!({"id": format!("display:screen:{name}"), "text": text, "sign": "opens", "columns": [words], "children": uri(name), "group": "screens"});
     json!({"title": "display", "state": "3 screens", "rows": [
-        {"id": "display:map", "text": "screens", "group": "screens", "screens": screens, "move": {"name": "display_position", "arguments": {}}},
+        {"id": "display:map", "text": "screens", "group": "screens", "object": true, "screens": screens, "move": {"name": "display_position", "arguments": {}}},
         one("DP-3", "MB16FC", "1920x1200 \u{b7} turned"),
         one("HDMI-A-1", "T24i-30", "1920x1080 \u{b7} main"),
         one("DP-1", "LG TV", "off"),
@@ -913,4 +913,32 @@ fn a_setting_of_names_opens_as_a_list_and_a_pick_sets_it() {
         calls(&log)[0],
         json!({"name": "display_place", "arguments": {"screen": "HDMI-A-1", "side": "above"}})
     );
+}
+
+#[test]
+fn no_target_on_the_display_page_is_under_a_fingers_size() {
+    for points in [10.0, 13.0, 18.0] {
+        let m = at_points(points);
+        for (w, h) in [(700.0, 900.0), (1280.0, 800.0), (1920.0, 1080.0)] {
+            let mut a = display();
+            a.size = spark_dialog::scene::size(&a, &m, w, h);
+            let mut s = spark_dialog::scene::build(&a, &nord(), &m, w, h, &[]);
+            // the level, the idle screen and the lock are gauges: each is one target a finger slides along, its stops
+            // as narrow as they are many
+            let gauge = |t: &Target| matches!(t, Target::Option(4 | 5 | 7, _));
+            for row in [4, 5, 7] {
+                let wide: f64 = s
+                    .hits
+                    .iter()
+                    .filter(|t| matches!(t.target, Target::Option(n, _) if n == row))
+                    .map(|t| t.w)
+                    .sum();
+                // (none where the row is under the list's foot)
+                assert!(wide == 0.0 || wide >= 44.0, "the gauge of row {row} is {wide} wide");
+            }
+            s.hits.retain(|t| !gauge(&t.target));
+            let small = under_a_finger(&s);
+            assert!(small.is_empty(), "at {points} in {w}x{h}: {small:#?}");
+        }
+    }
 }

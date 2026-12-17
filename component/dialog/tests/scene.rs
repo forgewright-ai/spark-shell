@@ -9,7 +9,7 @@ use spark_dialog::apps::{preferences::Preferences, Page};
 use spark_dialog::draw::{Size, Step};
 use spark_dialog::files::{Pane, Peek, Side};
 use spark_dialog::palette::Palette;
-use spark_dialog::scene::{build, kind, size, Kind, Metrics, PictureAt, Scene, Target};
+use spark_dialog::scene::{self, build, kind, size, Kind, Metrics, PictureAt, Scene, Target};
 
 static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 const M: Metrics = Metrics::SHEET;
@@ -107,10 +107,10 @@ fn research() -> serde_json::Value {
     ];
     more.extend(steps.as_array().unwrap().iter().cloned());
     let kinds = json!({"file": {"tool": {"name": "files_open", "said": "open"}, "more": more}, "dir": {"more": steps}});
-    let file = |name: &str, kind: &str, size: &str| json!({"id": format!("files:file:{name}"), "sign": "blank", "text": name, "columns": [size, "today"], "wide": [kind, size, "today 20:44", ""], "kind": "file", "args": {"path": format!("{HERE}/{name}")}, "page": format!("spark-shell://files/preview/{name}")});
+    let file = |name: &str, kind: &str, size: &str| json!({"id": format!("files:file:{name}"), "object": true, "sign": "blank", "text": name, "columns": [size, "today"], "wide": [kind, size, "today 20:44", ""], "kind": "file", "args": {"path": format!("{HERE}/{name}")}, "page": format!("spark-shell://files/preview/{name}")});
     json!({"title": "~/documents/research", "here": HERE, "kinds": kinds, "rows": [
         {"id": "files:up", "sign": "opens", "text": "..", "columns": [], "children": folder_uri("/data/me/documents")},
-        {"id": "files:dir:figures", "sign": "opens", "text": "figures", "columns": ["2 items"], "wide": ["folder", "2 items", "", ""], "children": folder_uri("/data/me/documents/research/figures"), "kind": "dir", "args": {"path": format!("{HERE}/figures")}},
+        {"id": "files:dir:figures", "object": true, "sign": "opens", "text": "figures", "columns": ["2 items"], "wide": ["folder", "2 items", "", ""], "children": folder_uri("/data/me/documents/research/figures"), "kind": "dir", "args": {"path": format!("{HERE}/figures")}},
         file("a-very-long-file-name-for-the-quarterly-research-summary-2026.txt", "text", "8 B"),
         file("diagram.png", "picture", "1 KB"),
         file("field-notes.pdf", "PDF", "11 KB"),
@@ -122,8 +122,8 @@ fn research() -> serde_json::Value {
 fn documents() -> serde_json::Value {
     json!({"title": "~/documents", "here": "/data/me/documents", "rows": [
         {"id": "files:up", "sign": "opens", "text": "..", "columns": [], "children": folder_uri("/data/me")},
-        {"id": "files:dir:letters", "sign": "opens", "text": "letters", "columns": ["0 items"], "children": folder_uri("/data/me/documents/letters")},
-        {"id": "files:dir:research", "sign": "opens", "text": "research", "columns": ["4 items"], "children": folder_uri(HERE)},
+        {"id": "files:dir:letters", "object": true, "sign": "opens", "text": "letters", "columns": ["0 items"], "children": folder_uri("/data/me/documents/letters")},
+        {"id": "files:dir:research", "object": true, "sign": "opens", "text": "research", "columns": ["4 items"], "children": folder_uri(HERE)},
         {"id": "files:here", "sign": "opens", "text": "this folder \u{b7} 2 folders", "columns": [], "more": []}
     ], "short": []})
 }
@@ -474,14 +474,14 @@ fn what_home_finds_wears_homes_rows_an_app_with_its_picture() {
 
 #[test]
 fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
-    // (help was such a place until v0.162; how talk works still is)
+    // (help was such a place until v0.162, how talk works until the one size; the readme is prose and stays)
     let mut a = home();
-    a.view = View::Talk;
+    a.view = View::Readme;
     a.came_from.push(View::Home);
     (a.in_list, a.sel) = (false, 0);
     assert_eq!(kind(&a), Kind::Grid);
     let s = scene(&mut a, 600.0, 800.0);
-    let g = s.grid.expect("talk keeps its grid rows");
+    let g = s.grid.expect("the readme keeps its grid rows");
     // the rows' first text column stands on the frame's edge; the rows are kept inside the body's height, and
     // their lit row's bar has the window's width
     assert_eq!(g.x + 2.0 * M.cw, 24.0);
@@ -505,7 +505,7 @@ fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
     let home = word(&s, "home");
     assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Home));
     assert_eq!(
-        words(&s).iter().filter(|w| w.0 == "talk").map(|w| w.1).min_by(f64::total_cmp),
+        words(&s).iter().filter(|w| w.0 == a.title()).map(|w| w.1).min_by(f64::total_cmp),
         Some(word(&s, "home").0 + 7.0 * M.sw),
         "after home and its bar, the way back before them (#a5-touch-home)"
     );
@@ -522,19 +522,19 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     let (x, _, size, _) = word(&s, "10 apps");
     assert_eq!((x + 7.0 * M.sw, size), (576.0, Size::Small));
     assert!(fills(&s, LIT).contains(&(24.0, 96.0, 552.0, 1.0)), "the rule under it");
-    // v0.169: a category is 36 pixels, its name small and bold in the accent with air over it, and no count stands
-    // beside it (the total is on the line that says where you are); an app is 52: its name over what it is
-    assert_eq!(word(&s, "system"), (48.0, 97.0 + 24.0 - M.sup, Size::Small, true));
+    // v0.169: a category is 44 pixels, as a finger hits, its name small and bold in the accent with air over it, and no count stands
+    // beside it (the total is on the line that says where you are); an app is 56: its name over what it is
+    assert_eq!(word(&s, "system"), (48.0, 97.0 + 32.0 - M.sup, Size::Small, true));
     assert!(
         !s.steps.iter().any(|st| matches!(st, Step::Text { text, .. } if text == "4")),
         "no count per group"
     );
-    assert_eq!(word(&s, "btop++"), (96.0, 97.0 + 36.0 + 21.0 - M.up, Size::Main, false));
-    assert_eq!(word(&s, "system monitor"), (96.0, 97.0 + 36.0 + 42.0 - M.sup, Size::Small, false));
-    assert_eq!(word(&s, "foot").1, 97.0 + 36.0 + 52.0 + 21.0 - M.up);
+    assert_eq!(word(&s, "btop++"), (96.0, 97.0 + 44.0 + 23.0 - M.up, Size::Main, false));
+    assert_eq!(word(&s, "system monitor"), (96.0, 97.0 + 44.0 + 44.0 - M.sup, Size::Small, false));
+    assert_eq!(word(&s, "foot").1, 97.0 + 44.0 + 56.0 + 23.0 - M.up);
     assert_eq!(
         word(&s, "web"),
-        (48.0, 97.0 + 36.0 + 4.0 * 52.0 + 12.0 + 24.0 - M.sup, Size::Small, true),
+        (48.0, 97.0 + 44.0 + 4.0 * 56.0 + 12.0 + 32.0 - M.sup, Size::Small, true),
         "air over a group's name"
     );
     // a description has the row's width: never cut by a column
@@ -587,8 +587,8 @@ fn a_list_keeps_its_place_a_drag_moves_it_and_the_lit_row_comes_into_view_when_i
     let (_, y, ..) = word(&s, "micro");
     let bottom = y + M.up - 21.0 + 52.0;
     assert!(
-        bottom + 24.0 <= 97.0 + view && bottom + 52.0 >= 97.0 + view,
-        "the lit row's foot stands 24 pixels or more over the box's: {y}"
+        bottom + 24.0 <= 97.0 + view && bottom + 24.0 + 52.0 >= 97.0 + view,
+        "the lit row's foot stands 24 pixels over the box's, and at most the row its top was brought to: {y}"
     );
     assert!(s.lists[0].at.off > 0.0);
     // the row lit moves up inside what is in view: the list stands still
@@ -651,7 +651,7 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
 fn the_app_spacing_setting_sets_an_apps_row() {
     use spark_dialog::preferences::Spacing;
     let mut a = apps();
-    for (spacing, h) in [(Spacing::None, 40.0), (Spacing::Groups, 46.0), (Spacing::Rows, 52.0)] {
+    for (spacing, h) in [(Spacing::None, 44.0), (Spacing::Groups, 50.0), (Spacing::Rows, 56.0)] {
         a.apps.spacing = spacing;
         let s = scene(&mut a, 600.0, 800.0);
         assert_eq!(word(&s, "foot").1 - word(&s, "btop++").1, h, "{spacing:?}");
@@ -1272,7 +1272,7 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
         .unwrap();
     let s = scene(&mut a, 1920.0, 1080.0);
     // the lit row's bar ends where the list's column does; no line stands between the list and the page
-    assert!(fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 52.0, 696.0, 52.0)), "{:?}", fills(&s, LIT));
+    assert!(fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 56.0, 696.0, 56.0)), "{:?}", fills(&s, LIT));
     assert!(
         !fills(&s, LIT).iter().any(|f| f.2 == 1.0 && f.3 > 100.0),
         "no line between them: {:?}",
@@ -1288,7 +1288,7 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
     // what you do with it, then its facts side by side: the word small, its value under it
     // what you do with it in the actions' column from its top (v0.174), its facts in the page under its name
     let open = words(&s).into_iter().find(|w| w.0 == "open" && w.1 == 1528.0).expect("open, the first action");
-    assert_eq!(open.2, 97.0 + 4.0 + 24.0 - M.up);
+    assert_eq!(open.2, 97.0 + 4.0 + 28.0 - M.up, "in the middle of a row of the list's height");
     let (vx, vy, vs, _) = word(&s, "version");
     let (wx, wy, ws, _) = word(&s, "1.28.0_1");
     assert_eq!((vx, vs, wx, ws), (792.0, Size::Small, 792.0, Size::Main));
@@ -1327,7 +1327,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     // P1: the list a column of names with foot lit, its bar from the window's edge to the line between; the details
     // at the right
     assert!(
-        fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 52.0, 280.0, 52.0)),
+        fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 56.0, 280.0, 56.0)),
         "foot lit in the list: {:?}",
         fills(&s, LIT)
     );
@@ -1532,7 +1532,7 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     assert!(lit.chip_focus.is_none() && lit.sel == 1);
     // a second click on another row that has come to the same place is the first on it
     lit.clicked(1, std::time::Instant::now());
-    lit.last_click.as_mut().unwrap().0 = lit.pick_key(0);
+    lit.last_click.as_mut().unwrap().row = lit.pick_key(0);
     lit.clicked(1, std::time::Instant::now());
     let opens = |a: &App| a.apps.pending.as_ref().is_some_and(|(_, op)| op == "launch");
     assert!(!opens(&lit), "it opens nothing");
@@ -3157,4 +3157,117 @@ fn homes_mark_is_a_target_of_a_fingertip_that_goes_home_and_on_home_clears_the_s
         vec![(x, y)],
         "the mark in its place, unchanged"
     );
+}
+
+/// One size (#a5-home-consistency): no row and no other target is under a finger's 44 pixels, at any text size, in a
+/// narrow window, at the tablet's size and in a wide one. A row cut by the list's edge is the list's scroll, not a size.
+#[test]
+fn no_target_is_under_a_fingers_size() {
+    type Make = fn() -> App;
+    let pages: [(&str, Make); 11] = [
+        ("home", home),
+        ("apps", apps),
+        ("app details", || {
+            let mut a = apps();
+            a.down();
+            a.right();
+            a
+        }),
+        ("files", files),
+        ("a file's actions", || {
+            let mut a = files();
+            (a.in_list, a.sel) = (true, 3);
+            a.hint_key(HintKey::Actions);
+            assert!(matches!(a.files.page, spark_dialog::files::Page::Actions(_)), "its actions are open");
+            a
+        }),
+        ("notes", notes),
+        ("found", || {
+            let mut a = files();
+            a.view = View::Found(spark_dialog::app::Found::Files, "read".into());
+            a
+        }),
+        ("models", || {
+            let mut a = home();
+            a.view = View::Models;
+            a.models = vec![("small".into(), "serving".into()), ("large".into(), "-".into())];
+            a
+        }),
+        ("talk", || {
+            let mut a = home();
+            a.view = View::Talk;
+            a
+        }),
+        ("a question", || {
+            let mut a = files();
+            a.mode = spark_dialog::app::Mode::Confirm(spark_dialog::app::Step {
+                contract: None,
+                prov: 0,
+                call: spark_dialog::model::Call {
+                    name: "files_empty".into(),
+                    arguments: serde_json::Map::new(),
+                    ask: vec![],
+                    said: None,
+                    pick: None,
+                    value: None,
+                    children: None,
+                    key: None,
+                },
+                who: spark_dialog::app::Who::Person,
+                line: "empty the trash".into(),
+                typed: false,
+            });
+            a
+        }),
+        ("connections", || {
+            let mut a = files();
+            a.view = View::Connections;
+            a
+        }),
+    ];
+    let mut small = std::collections::BTreeSet::new();
+    for points in [10.0, 13.0, 18.0] {
+        let m = common::at_points(points);
+        for (w, h) in [(700.0, 900.0), (1280.0, 800.0), (1920.0, 1080.0)] {
+            for (name, make) in &pages {
+                let mut a = make();
+                assert_ne!(kind(&a), Kind::Grid, "{name} is drawn as rows");
+                // the window's own words on its width, as main.rs sets them before each frame
+                (a.pane_fits, a.wide, a.wide3) = (scene::splits(&m, w), scene::wide(&m, w), scene::wide3(&m, w));
+                a.size = size(&a, &m, w, h);
+                let s = build(&a, &nord(), &m, w, h, &[]);
+                small.extend(common::under_a_finger(&s).into_iter().map(|t| format!("{name} at {points}: {t}")));
+            }
+        }
+    }
+    assert!(small.is_empty(), "{small:#?}");
+}
+
+/// A click on the search line is never the menu's: the mark's target ends where the line's text starts, at every text
+/// size (at 10 points 44 px from the window's edge would reach past it).
+#[test]
+fn the_menus_mark_ends_where_the_search_lines_text_starts() {
+    for points in [8.0, 10.0, 12.0, 13.0, 18.0, 24.0] {
+        let m = common::at_points(points);
+        for (w, h) in [(700.0, 900.0), (1920.0, 1080.0)] {
+            let mut a = home();
+            a.size = size(&a, &m, w, h);
+            let s = build(&a, &nord(), &m, w, h, &[]);
+            // the cursor stands on the empty line's first cell
+            let (x, y) = s
+                .steps
+                .iter()
+                .find_map(|st| match st {
+                    Step::Fill { x, y, w, h, .. } if *w == m.cw && *h == m.ch => Some((*x, *y)),
+                    _ => None,
+                })
+                .expect("the cursor");
+            assert_eq!(
+                s.hit(x, y + m.ch / 2.0),
+                Some(&Target::Prompt),
+                "{points}: the text's first pixel is the line's"
+            );
+            assert_eq!(s.hit(x - 1.0, y + m.ch / 2.0), Some(&Target::Mark), "{points}: the one before it is the menu's");
+        }
+    }
 }

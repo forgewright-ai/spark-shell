@@ -105,6 +105,8 @@ pub fn keys() -> Vec<Key> {
         k("general", "quit", &[HintKey::Quit]),
         k("general", "help for the page you are on", &[HintKey::Help]),
         k("files", "select a file for copy, move or trash", &[HintKey::Select]),
+        k("files", "select all", &[HintKey::SelectAll]),
+        k("files", "deselect all", &[HintKey::DeselectAll]),
         k("files", "open in its app", &[HintKey::Open]),
         k("files", "copy", &[HintKey::Copy]),
         k("files", "move", &[HintKey::Move]),

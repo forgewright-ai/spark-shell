@@ -113,7 +113,7 @@ fn a_workspace_headings_current_says_itself_in_spanish() {
 fn a_pointer_pages_header_is_never_cut_inside_a_word() {
     spanish();
     let off = tr("off");
-    let mouse = format!("{} \u{b7} {}", trf("speed %s", "0"), trf("natural scroll %s", &off));
+    let mouse = format!("{} \u{b7} {}", trf("speed %s", &tr("standard")), trf("natural scroll %s", &off));
     let touchpad = format!("{} \u{b7} {}", trf("tap to click %s", &off), trf("natural scroll %s", &off));
     for (label, state) in [("mouse", mouse), ("touchpad", touchpad)] {
         for w in [480.0, 600.0, 1280.0] {
@@ -144,15 +144,17 @@ fn a_pointer_pages_header_is_never_cut_inside_a_word() {
             }
         }
     }
-    // the mouse's whole header fits at the window the walk uses
+    // the mouse's whole header fits at the window's own width
     let mut a = page(
         "mouse",
-        &format!("{} \u{b7} {}", trf("speed %s", "0"), trf("natural scroll %s", &off)),
+        &format!("{} \u{b7} {}", trf("speed %s", &tr("standard")), trf("natural scroll %s", &off)),
         json!([]),
     );
-    let s = scene(&mut a, 480.0, 800.0);
+    let s = scene(&mut a, 540.0, 800.0);
     assert!(
-        texts(&s).iter().any(|t| t.0.starts_with("velocidad 0") && !t.0.ends_with('\u{2026}')),
+        texts(&s)
+            .iter()
+            .any(|t| t.0.starts_with("velocidad est\u{e1}ndar") && !t.0.ends_with('\u{2026}')),
         "{:?}",
         texts(&s)
     );
@@ -170,7 +172,7 @@ fn the_select_chip_speaks_spanish() {
 
 fn files_page() -> App {
     let rows = json!({"title": "~", "here": "/h", "rows": [
-        {"id": "files:file:home:notes.md", "sign": "blank", "text": "notes.md", "columns": ["2 KB"], "page": "spark-shell://files/preview/notes.md",
+        {"id": "files:file:home:notes.md", "object": true, "sign": "blank", "text": "notes.md", "columns": ["2 KB"], "page": "spark-shell://files/preview/notes.md",
          "tool": {"name": "files_open", "arguments": {"path": "/h/notes.md"}}, "more": []}]});
     let mut app = App::new(Config::default(), &[]);
     app.pixels = true;

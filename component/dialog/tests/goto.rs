@@ -55,8 +55,9 @@ fn the_clock_goes_to_the_calendar_and_an_unknown_name_moves_nothing() {
     assert_eq!(app.view, View::Dest(CALENDAR_DEST));
     assert!(app.go_to("bt"));
     assert_eq!(app.view, View::Section(1));
-    assert!(!app.go_to("wifi"), "no wifi provider here");
-    assert_eq!(app.view, View::Section(1));
+    assert!(app.go_to("wifi"), "no wifi provider here: home is drawn again, to say so");
+    assert_eq!(app.view, View::Section(1), "and it stays where it was");
+    assert!(app.reply.is_some());
 }
 
 #[test]

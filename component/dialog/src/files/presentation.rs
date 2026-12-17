@@ -160,7 +160,8 @@ impl State {
             if holds(Verb::Trash) {
                 l.row("trash", Action::Transfer(Verb::Trash), &k(HintKey::Trash));
             }
-            l.row(&spark_theme::lang::tr("deselect all"), Action::UncheckAll, "");
+            l.row(&spark_theme::lang::tr("select all"), Action::CheckAll, &k(HintKey::SelectAll));
+            l.row(&spark_theme::lang::tr("deselect all"), Action::UncheckAll, &k(HintKey::DeselectAll));
             if a.checked.iter().any(|r| r.more.iter().any(|c| c.name == "files_compress")) {
                 l.row(&spark_theme::lang::tr("compress"), Action::Compress, &k(HintKey::Compress));
             }
@@ -233,6 +234,7 @@ impl State {
         }
         if checkable(row) {
             l.row("select", Action::Check(row.id.clone()), &k(HintKey::Select));
+            l.row(&spark_theme::lang::tr("select all"), Action::CheckAll, &k(HintKey::SelectAll));
         }
         // the last of the row's own: an archive has none (v0.194)
         if step("files_compress").is_some() {

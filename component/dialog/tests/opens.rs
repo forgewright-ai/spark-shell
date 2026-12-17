@@ -95,7 +95,7 @@ fn every_kind_of_row_opens_a_page_on_enter_exactly_when_its_chevron_says_so() {
 #[test]
 fn an_object_has_no_chevron_though_it_holds_a_list() {
     // a folder of System's disk use is an object: lit first, then opened
-    let folder = json!({"id": "system:folder:/var", "children": "spark-shell://system/rows/space"});
+    let folder = json!({"id": "system:folder:/var", "children": "spark-shell://system/rows/space", "object": true});
     let mut a = at(vec![
         row("var", folder),
         row("updates", json!({"children": "spark-shell://system/rows/updates"})),
@@ -173,4 +173,18 @@ fn the_actions_beside_a_page_wear_the_chevron_and_keep_their_keys_in_line() {
     // one width of letter for the two-letter keys: their left edges are one column
     let keys: Vec<f64> = ["F3", "F8", "F6"].iter().map(|k| right.iter().find(|w| w.0 == *k).unwrap().1).collect();
     assert!(keys.iter().all(|x| *x == keys[0]), "the keys stand in one line: {keys:?}");
+}
+
+/// A file found by a search has a page and a step that views it: the actions beside it name the view once.
+#[test]
+fn the_actions_beside_a_page_name_the_view_once() {
+    let with = json!({"tool": call("files_open"), "page": "spark-shell://files/page/x", "more": [call("files_preview"), call("files_trash")]});
+    let mut a = at(vec![row("report", with)]);
+    light(&mut a, "report");
+    let s = frame(&mut a, 1920.0, 1080.0);
+    let views = common::words(&s)
+        .into_iter()
+        .filter(|w| w.1 > 1500.0 && w.0.to_lowercase().contains("view"))
+        .count();
+    assert_eq!(views, 1, "{:?}", common::words(&s));
 }

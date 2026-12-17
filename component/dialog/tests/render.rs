@@ -588,7 +588,7 @@ fn help_is_a_list_by_subject_with_key_chips() {
     );
     app.sel = app.picks().iter().position(|it| matches!(it, Item::Key(w, ..) if w == "ask spark")).unwrap();
     assert_eq!(app.selected_line().as_deref(), Some("ask spark \u{b7} Ctrl+Enter"));
-    assert_eq!(app.shortcuts(), 50, "32 of the dialog's and 18 of the desktop's");
+    assert_eq!(app.shortcuts(), 52, "34 of the dialog's and 18 of the desktop's");
     render(&app, "help");
     // words typed keep the rows they name, under their subjects, and the note goes
     app.input = "window".into();
@@ -699,7 +699,7 @@ fn a_folder_with_its_columns_and_an_attachment() {
     let file = |id: &str, name: &str, size: &str, when: &str| json!({"id": id, "sign": "blank", "text": name, "tool": {"name": "files_open", "arguments": {"path": format!("/data/me/Downloads/{}", name)}}, "more": [], "columns": [size, when], "children": null, "group": null});
     let rows = model::rows(&json!({"title": "~/Downloads", "rows": [
         {"id": "files:up", "sign": "opens", "text": "..", "tool": null, "more": [], "columns": [], "children": "spark-shell://files/rows/aG9tZQ", "group": null},
-        {"id": "files:dir:a", "sign": "opens", "text": "archive", "tool": null, "more": [], "columns": ["12 items"], "children": "spark-shell://files/rows/YQ", "group": null},
+        {"id": "files:dir:a", "object": true, "sign": "opens", "text": "archive", "tool": null, "more": [], "columns": ["12 items"], "children": "spark-shell://files/rows/YQ", "group": null},
         file("files:file:1", "report.pdf", "2.1 MB", "yesterday"),
         file("files:file:2", "photo-0412.jpg", "4.8 MB", "today"),
         file("files:file:3", "notes.md", "2 KB", "today"),
@@ -753,11 +753,11 @@ fn manager_app() -> App {
         if let Some(fo) = folder {
             columns.push(fo.to_string());
         }
-        json!({"id": format!("files:file:{}:{}", group, name), "sign": "blank", "text": name, "tool": {"name": "files_open", "arguments": {"path": p}, "said": "open"}, "more": more, "columns": columns, "children": null, "group": group})
+        json!({"id": format!("files:file:{}:{}", group, name), "object": true, "sign": "blank", "text": name, "tool": {"name": "files_open", "arguments": {"path": p}, "said": "open"}, "more": more, "columns": columns, "children": null, "group": group})
     };
     let dir = |name: &str, items: &str| {
         let p = format!("/data/me/{}", name);
-        json!({"id": format!("files:dir:{}", name), "sign": "opens", "text": name, "tool": {"name": "files_browse", "arguments": {"path": p}, "said": "open in the system file manager"}, "more": steps(&p), "columns": [items], "children": format!("spark-shell://files/rows/{}", name), "group": "home"})
+        json!({"id": format!("files:dir:{}", name), "object": true, "sign": "opens", "text": name, "tool": {"name": "files_browse", "arguments": {"path": p}, "said": "open in the system file manager"}, "more": steps(&p), "columns": [items], "children": format!("spark-shell://files/rows/{}", name), "group": "home"})
     };
     // the picture's row carries its small picture (drawn at the top right) and keeps its size, date and folder (#112)
     let mut photo = file("photo-0412.jpg", "4.8 MB", "yesterday", "recent", Some("camera"));
@@ -804,14 +804,14 @@ fn rows_with_a_picture_keep_every_column() {
     let file = |name: &str, size: &str, when: &str, group: &str, folder: Option<&str>| {
         let mut columns = vec![size.to_string(), when.to_string()];
         columns.extend(folder.map(str::to_string));
-        json!({"id": format!("files:file:{}:{}", group, name), "sign": "blank", "text": name, "tool": {"name": "files_open", "arguments": {"path": format!("/data/me/{}", name)}, "said": "open"}, "more": [], "columns": columns, "children": null, "group": group})
+        json!({"id": format!("files:file:{}:{}", group, name), "object": true, "sign": "blank", "text": name, "tool": {"name": "files_open", "arguments": {"path": format!("/data/me/{}", name)}, "said": "open"}, "more": [], "columns": columns, "children": null, "group": group})
     };
     let mut cat = file("cat.png", "4.8 MB", "yesterday", "recent", Some("camera"));
     cat["preview"] = json!("/data/me/.cache/thumbs/cat.png");
     let rows = model::rows(&json!({"title": "~", "here": "/data/me", "rows": [
         cat,
         file("memo.txt", "2 KB", "18 Oct", "recent", Some("~")),
-        {"id": "files:dir:docs", "sign": "opens", "text": "docs", "tool": null, "more": [], "columns": ["12 items"], "children": "spark-shell://files/rows/ZG9jcw", "group": "home"},
+        {"id": "files:dir:docs", "object": true, "sign": "opens", "text": "docs", "tool": null, "more": [], "columns": ["12 items"], "children": "spark-shell://files/rows/ZG9jcw", "group": "home"},
         file("memo.txt", "2 KB", "18 Oct", "home", None),
         file("todo.txt", "1 KB", "2025", "home", None),
         {"id": "files:total", "sign": "blank", "text": "2 files \u{b7} 3 KB", "tool": null, "more": [], "columns": [], "children": null, "group": "this folder"}
@@ -856,7 +856,7 @@ fn files_home() -> App {
     ];
     more.extend(steps.as_array().unwrap().iter().cloned());
     let kinds = json!({"file": {"tool": {"name": "files_open", "said": "open"}, "more": more}, "dir": {"more": steps}});
-    let dir = |name: &str, items: &str| json!({"id": format!("files:dir:{}", name), "sign": "opens", "text": name, "columns": [items], "wide": ["folder", items, "", ""], "children": format!("spark-shell://files/rows/{}", name), "group": "home", "kind": "dir", "args": {"path": format!("/data/me/{}", name)}});
+    let dir = |name: &str, items: &str| json!({"id": format!("files:dir:{}", name), "object": true, "sign": "opens", "text": name, "columns": [items], "wide": ["folder", items, "", ""], "children": format!("spark-shell://files/rows/{}", name), "group": "home", "kind": "dir", "args": {"path": format!("/data/me/{}", name)}});
     // a wide list's columns as the provider writes them (#141): the kind, the size, the date with the time, the folder
     let file = |name: &str, cols: &[&str], group: &str| {
         let kind = match name.rsplit('.').next() {
@@ -873,7 +873,7 @@ fn files_home() -> App {
         };
         let mut wide = vec![kind.to_string(), cols[0].to_string(), stamp];
         wide.push(cols.get(2).copied().unwrap_or("").to_string());
-        json!({"id": format!("files:file:{}:{}", group, name), "sign": "blank", "text": name, "columns": cols, "wide": wide, "group": group, "kind": "file", "args": {"path": format!("/data/me/{}", name)}, "page": format!("spark-shell://files/preview/{}", name)})
+        json!({"id": format!("files:file:{}:{}", group, name), "object": true, "sign": "blank", "text": name, "columns": cols, "wide": wide, "group": group, "kind": "file", "args": {"path": format!("/data/me/{}", name)}, "page": format!("spark-shell://files/preview/{}", name)})
     };
     let rows = model::rows(
         &json!({"title": "~", "here": "/data/me", "kinds": kinds, "rows": [
@@ -923,7 +923,7 @@ fn files_a_files_actions_on_f9() {
 fn files_the_trash_is_a_place() {
     let mut app = files_home();
     let (f, _, _) = app.folder.clone().unwrap();
-    let trashed = |name: &str, cols: &[&str], from: &str| json!({"id": format!("files:trashed:{}", name), "sign": "blank", "text": name, "columns": cols, "kind": "trashed", "args": {"path": format!("/data/me/{}/{}", from, name)}});
+    let trashed = |name: &str, cols: &[&str], from: &str| json!({"id": format!("files:trashed:{}", name), "object": true, "sign": "blank", "text": name, "columns": cols, "kind": "trashed", "args": {"path": format!("/data/me/{}/{}", from, name)}});
     let rows = model::rows(
         &json!({"title": "trash", "kinds": {"trashed": {"tool": {"name": "files_restore", "said": "restore"}, "more": [{"name": "files_purge", "said": "delete for good"}]}}, "rows": [
         trashed("old notes.txt", &["3 B", "today", "docs"], "docs"),
@@ -1245,7 +1245,7 @@ fn preview_app(name: &str, place: &str, page: serde_json::Value, w: u16, h: u16)
     let mut app = manager_app();
     app.size = (w, h);
     let f = app.folder.as_ref().unwrap().0;
-    let file = |n: &str| json!({"id": format!("files:file:{}", n), "sign": "blank", "text": n, "tool": {"name": "files_open", "arguments": {"path": format!("/data/me/{}", n)}, "said": "open"}, "more": [], "columns": [], "children": null, "group": "home", "page": format!("spark-shell://files/preview/{}", n)});
+    let file = |n: &str| json!({"id": format!("files:file:{}", n), "object": true, "sign": "blank", "text": n, "tool": {"name": "files_open", "arguments": {"path": format!("/data/me/{}", n)}, "said": "open"}, "more": [], "columns": [], "children": null, "group": "home", "page": format!("spark-shell://files/preview/{}", n)});
     let rows = model::rows(&json!({"title": place, "rows": [file("before.txt"), file(name), file("after.txt")]}).to_string()).unwrap();
     let mut pv = spark_dialog::preview::Preview::new(f, place, &rows.rows, &format!("files:file:{}", name)).unwrap();
     pv.shown = spark_dialog::preview::page(&pv.uri(), &page.to_string());
@@ -1534,7 +1534,7 @@ fn full_screen_settings_write_each_state_whole() {
 #[test]
 fn full_screen_files_list_whole_names_with_the_kind_the_size_and_the_time() {
     let mut app = sized(files_home(), WIDE);
-    let long = model::rows(&json!({"title": "~", "rows": [{"id": "files:file:home:q", "sign": "blank", "text": "quarterly-report-for-the-board-final-v3.pdf", "columns": ["4.5 MB", "today"], "wide": ["PDF", "4.5 MB", "today 21:02", ""], "group": "home", "page": "spark-shell://files/preview/q"}], "short": []}).to_string()).unwrap();
+    let long = model::rows(&json!({"title": "~", "rows": [{"id": "files:file:home:q", "object": true, "sign": "blank", "text": "quarterly-report-for-the-board-final-v3.pdf", "columns": ["4.5 MB", "today"], "wide": ["PDF", "4.5 MB", "today 21:02", ""], "group": "home", "page": "spark-shell://files/preview/q"}], "short": []}).to_string()).unwrap();
     let rows = &mut app.folder.as_mut().unwrap().2.rows;
     let at = rows.iter().position(|r| r.text == "todo.txt").unwrap();
     rows.insert(at, long.rows[0].clone());
@@ -1976,4 +1976,32 @@ fn home_and_end_with_nothing_typed_take_the_list_on_a_page_just_opened() {
     assert_eq!((app.in_list, app.cursor), (false, 6), "End with words: the line's end");
     app.line_start();
     assert_eq!((app.in_list, app.cursor), (false, 0), "Home with words: the line's start");
+}
+
+#[test]
+fn spark_and_undo_asked_for_by_name_open_their_own_place() {
+    let opened = |name: &str, labels: &[&str]| {
+        let cfg = Config {
+            home: Some(name.into()),
+            ..Config::default()
+        };
+        App::new(cfg, &labels.iter().map(|l| l.to_string()).collect::<Vec<_>>()).view
+    };
+    assert_eq!(opened("spark", &["theme"]), View::Conversation);
+    assert_eq!(opened("undo", &["undo", "theme"]), View::Section(0));
+    assert_eq!(opened("nowhere", &["theme"]), View::Home);
+}
+
+#[test]
+fn an_open_home_asked_for_a_page_it_has_not_says_so_and_stays() {
+    let mut app = App::new(Config::default(), &["theme".to_string()]);
+    let said = |app: &mut App, name: &str| {
+        app.go_to(name);
+        app.reply.take().map(|r| r.text).unwrap_or_default()
+    };
+    assert_eq!(said(&mut app, "undo"), "nothing to undo");
+    assert_eq!(said(&mut app, "vpn"), "this computer has no VPN page");
+    assert_eq!(app.view, View::Home);
+    app.go_to("spark");
+    assert_eq!(app.view, View::Conversation);
 }
