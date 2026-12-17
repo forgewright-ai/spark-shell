@@ -440,8 +440,9 @@ class Keeper:
                 continue
             try:
                 with self.open(where) as fd:
-                    kept["files"] = put_look(fd, texts, kept["files"])
-                worn.append(where)
+                    before, kept["files"] = kept["files"], put_look(fd, texts, kept["files"])
+                if kept["files"] != before:
+                    worn.append(where)
             except FileNotFoundError:
                 why = "gone"
             except Refused as refused:

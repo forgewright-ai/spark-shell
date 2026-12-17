@@ -11238,3 +11238,6 @@ msgstr "Firefox con los colores de tu tema, sin telemetría"
 
 msgid "Thunderbird in the colors of your theme, its telemetry off"
 msgstr "Thunderbird con los colores de tu tema, sin telemetría"
+
+msgid "%s: the new colors from the next time it opens"
+msgstr "%s: los nuevos colores desde la próxima vez que se abra"

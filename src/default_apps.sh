@@ -3,7 +3,7 @@
 # where the person keeps them, in the theme's colors. This module names them and no other does; lib/default_apps.py is
 # what touches a profile, and says there which ones. Nothing is written system-wide: no policy, no autoconfig
 # sets: DEFAULT_APPS DEFAULT_APPS_PY LINK_SCHEMES
-# reads: MIMEAPPS MODE PM REPO ROOT STATE_DIR
+# reads: CONFIG MIMEAPPS MODE PM REPO ROOT STATE_DIR
 DEFAULT_APPS='firefox thunderbird'
 DEFAULT_APPS_PY=$REPO/lib/default_apps.py
 LINK_SCHEMES='firefox:http firefox:https thunderbird:mailto'   # what is handed to each, and nothing else (rule 5)
@@ -44,6 +44,8 @@ default_apps_mono() {   # -> the terminal's face, where the system lists it; els
     _dam=${FONT%%:*}
     ! command -v fc-list >/dev/null 2>&1 || ! fc-list : family 2>/dev/null | tr ',' '\n' | grep -qxF "$_dam" || printf '%s' "$_dam"
 }
+default_apps_ask() { for _dak in DESKTOP_BROWSER DESKTOP_MAIL; do grep -q "^$_dak=" "$CONFIG" 2>/dev/null || eval "$_dak=yes"; done; }   # on desktop asks for both, unless the config says no to one
+default_apps_asked() { ( config_load; default_apps_ask; DESKTOP=sway; for _daa in $DEFAULT_APPS; do ! default_app_wanted "$_daa" || default_app_package "$_daa"; echo; done ) 2>/dev/null | paste -sd ' ' -; }   # -> the packages on desktop names before its question
 default_apps_install() {   # on, after the desktop's packages: each one kept, by itself, so that one a family cannot give stops nothing
     for _dai_app in $DEFAULT_APPS; do
         default_app_wanted "$_dai_app" || continue
@@ -69,14 +71,15 @@ default_apps_apply() {   # on's desktop: a profile for each one kept, where the 
     done
     default_apps_wear
 }
-default_apps_wear() {   # the theme's colors again in each profile whose row is on; _daws the apps that take them when they open again
+default_apps_wear() {   # the theme's colors again in each profile whose row is on; the apps that changed are named, as an open one takes them when it opens again
     _daws=''
     [ "$MODE" != dry ] && [ -s "$STATE_DIR/default-apps.json" ] || return 0
     for _daa in $DEFAULT_APPS; do
         default_app_py wear "$_daa" || :
-        [ "$_dad" != worn ] || _daws="$_daws${_daws:+ }$(default_app_name "$_daa")"
+        [ "$_dad" != worn ] || _daws="$_daws${_daws:+, }$(default_app_name "$_daa")"
         [ -z "$_daw" ] || row ok look "$(default_app_name "$_daa"): $(default_app_why "$_daw")"
     done
+    [ -z "$_daws" ] || row ok look "$(tl '%s: the new colors from the next time it opens' "$_daws")"
 }
 default_apps_off() {   # off desktop: the look gone; the apps, their profiles and what is in them stay
     [ -s "$STATE_DIR/default-apps.json" ] || return 0
@@ -119,7 +122,7 @@ default_apps_links() {   # -> the lines of mimeapps.list that give ours the link
             for _dlf in "$_dld"/*.desktop; do
                 grep -qs "^MimeType=.*$_dlt\(;\|$\)" "$_dlf" || continue
                 # shellcheck disable=SC2254   # a pattern, on purpose
-                case ${_dlf##*/} in $_dlg) [ -n "$_dlo" ] || _dlo=${_dlf##*/} ;; *) _dlm=1 ;; esac
+                case ${_dlf##*/} in $_dlg) [ -n "$_dlo" ] || _dlo=${_dlf##*/} ;; *[Ff]irefox*|*[Tt]hunderbird*) ;; *) _dlm=1 ;; esac   # Firefox says it takes mail too: one of ours is never another app
             done
         done
         # given once, ours stays when another app comes later: that one's own question moves it

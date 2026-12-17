@@ -110,7 +110,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
     if [ "${1:-}" = desktop ]; then
         printf '\n%s\n\n' "$(tl 'spark-shell changes how this machine works:')"
         # shellcheck disable=SC2086
-        [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND '(sudo)'
+        [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND $(default_apps_asked) '(sudo)'
         on_warning_fetches
         warn_wrap login 'logging in on tty1 starts the desktop'
         warn_wrap '' 'Alt+F2 is a plain shell'
@@ -229,8 +229,7 @@ on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for thi
         if [ "$DESKTOP" != sway ]; then
             if [ "$MODE" = dry ]; then row would config "DESKTOP=sway ($CONFIG)"; else changes=$((changes + 1)); fi
         fi
-        # asked for by name, the browser and the mail app come too, unless the config says no to one
-        for _ock in DESKTOP_BROWSER DESKTOP_MAIL; do grep -q "^$_ock=" "$CONFIG" 2>/dev/null || eval "$_ock=yes"; done
+        default_apps_ask
         DESKTOP=sway; export DESKTOP DESKTOP_BROWSER DESKTOP_MAIL
     fi
 }
