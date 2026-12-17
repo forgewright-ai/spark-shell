@@ -113,7 +113,7 @@ fn a_workspace_headings_current_says_itself_in_spanish() {
 fn a_pointer_pages_header_is_never_cut_inside_a_word() {
     spanish();
     let off = tr("off");
-    let mouse = format!("{} \u{b7} {}", trf("speed %s", "0"), trf("natural scroll %s", &off));
+    let mouse = format!("{} \u{b7} {}", trf("speed %s", &tr("slowest")), trf("natural scroll %s", &off));
     let touchpad = format!("{} \u{b7} {}", trf("tap to click %s", &off), trf("natural scroll %s", &off));
     for (label, state) in [("mouse", mouse), ("touchpad", touchpad)] {
         for w in [480.0, 600.0, 1280.0] {
@@ -147,7 +147,7 @@ fn a_pointer_pages_header_is_never_cut_inside_a_word() {
     // the mouse's whole header fits at the window the walk uses
     let mut a = page(
         "mouse",
-        &format!("{} \u{b7} {}", trf("speed %s", "0"), trf("natural scroll %s", &off)),
+        &format!("{} \u{b7} {}", trf("speed %s", &tr("slowest")), trf("natural scroll %s", &off)),
         json!([]),
     );
     let s = scene(&mut a, 480.0, 800.0);

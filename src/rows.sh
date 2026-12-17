@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- rows: a section as an MCP server on stdio
 # sets: PROVIDE_CLIENT PROVIDE_DIALOG_SECTIONS PROVIDE_DIALOG_TOOLS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS PROVIDE_SECTIONS_OLD PROVIDE_TOOLS SCRUB_AWK SCRUB_JQ SCRUB_UNSEEN
-# reads: ANIMATION_NAMES BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_ENUM_SETTINGS KEPT_LAYOUTS LANG_POINT LAYOUTS_DIR LAYOUT_LAST PANEL_CROSS PANEL_DOT PANEL_GO PANEL_RING PANEL_SEP PANEL_TICK REPO SCREEN_CALLED_JQ TAB TERM_PALETTE_FORMATS THUMB_DIR TMP US WALL_MEDIA_TYPES WALL_TYPES
+# reads: ANIMATION_NAMES BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_ENUM_SETTINGS KEPT_LAYOUTS LANG_POINT LAYOUTS_DIR LAYOUT_LAST PANEL_CROSS PANEL_DOT PANEL_GO PANEL_RING PANEL_SEP PANEL_TICK POINTER_SPEEDS REPO SCREEN_CALLED_JQ TAB TERM_PALETTE_FORMATS THUMB_DIR TMP US WALL_MEDIA_TYPES WALL_TYPES
 # a section as an MCP server on stdio, JSON-RPC a line. Every JSON value
 # is built by jq with --arg, every request is parsed by jq; a method or a
 # tool name is matched by case, never run as a name
@@ -589,7 +589,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     fi
     [ "$1" != theme ] || [ -s "$TMP/theme.type" ] || appearance_type > "$TMP/theme.type"   # what each typeface and family looks like: once for the provider's life
     _pr_type='{}'; [ ! -s "$TMP/theme.type" ] || _pr_type=$(cat "$TMP/theme.type")
-    _pr_input='{}'; case $1 in keyboard|mouse|touchpad) _pr_input=$(input_json) ;; esac   # the input settings now, for their rows' steps
+    _pr_input='{}'; _pr_speeds='{}'; case $1 in keyboard|mouse|touchpad) _pr_input=$(input_json); _pr_speeds=$(jq -cn --arg s "$POINTER_SPEEDS" '[$s | split(" ")[] | split(":") | {key: .[0], value: .[1]}] | from_entries') ;; esac   # the input settings now, for their rows' steps
     _pr_mods='{}'; [ "$1" != bar ] || [ -n "$(sparkbar_no_pins pin)" ] || _pr_mods=$(arrange_rows | jq -Rn '[inputs | split("\t") | {key: ("bar:row:module-" + .[0]), value: {name: .[0], value: .[3], level: (.[4] == "1"), movable: (.[5] == "1"), page: (.[6] // "")}}] | from_entries') || _pr_mods='{}'   # the bar's modules, by their rows
     _pr_pad='{}'; [ "$1" != bar ] || _pr_pad=$(jq -cn --arg place "${WINPAD_PLACE:-bar}" --arg width "${WINPAD_WIDTH:-0}" --arg side "${WINPAD_SIDE_WIDTH:-36}" --arg height "${WINPAD_HEIGHT:-0}" --arg view "${PAD_SHOW:-icons}" --arg band "${WINPAD_BAND:-off}" '{place: $place, width: $width, side: $side, height: $height, view: $view, band: $band}')   # the pad's keys, for its rows' steps
     _pr_home='{}'; [ "$1" != home ] || _pr_home=$(jq -cn --arg semantic "$DIALOG_SEMANTIC" --arg attach "$DIALOG_ATTACH" --arg types "$DIALOG_ATTACH_TYPES" --arg model "$DIALOG_MODEL" --arg clipboard "$CLIPBOARD_HISTORY" --arg spark "$(spark_bin)" '{semantic: $semantic, attach: $attach, types: $types, model: $model, clipboard: $clipboard, spark: $spark}')
@@ -625,7 +625,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}]} else {} end
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}' \
-        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson clock "$_pr_clock" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
@@ -701,7 +701,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | (if $m.page != "" then .more = ((.more // []) + [{name: "bar_settings", arguments: {name: $m.name, page: $m.page}, said: "its settings"}]) else . end)   # its own settings, a page of home (#a5-bar-module-row)
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:speed") then   # the speed in words, a value of your own kept among them
                      ($input[($s | ascii_upcase) + "_SPEED"] | tonumber? // 0) as $cur | (([-1, -0.5, 0, 0.5, 1] + [$cur]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: ({"-1": "slowest", "-0.5": "slow", "0": "standard", "0.5": "fast", "1": "fastest"}[tostring] // tostring), sent: tostring}],
+                     | .step = {values: [$v[] | {shown: ($speeds[tostring] // tostring | tr), sent: tostring}],
                                 at: ($v | index($cur)), set: {name: ($s + "_speed"), arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:scroll-speed") then
                      (["0.5", "1", "1.5", "2", "3"]) as $v

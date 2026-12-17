@@ -1404,7 +1404,7 @@ fn view_named(providers: &[Provider], name: &str) -> Option<View> {
     match name {
         "apps" => Some(View::Apps),
         "about" => Some(View::About),
-        "chat" => Some(View::Conversation),
+        "chat" | "spark" => Some(View::Conversation),
         "help" => Some(View::Help),
         "clock" | "reminders" => Some(View::Dest(CALENDAR_DEST)), // the bar's clock opens the Calendar
         "window" | "layout" => Some(View::Dest(WORKSPACE_DEST)),
@@ -9454,8 +9454,10 @@ impl App {
                 }
             }
             View::Section(p) if self.providers[*p].label == CLIPBOARD_SECTION => {
-                add(&mut v, "Copy", "Enter");
-                add(&mut v, "Remove", "Delete");
+                if self.providers[*p].rows.rows.iter().any(|r| r.delete.is_some()) {
+                    add(&mut v, "Copy", "Enter");
+                    add(&mut v, "Remove", "Delete");
+                }
             }
             View::Section(p)
                 if self.providers[*p].label == "theme"
@@ -9536,7 +9538,7 @@ impl App {
                 if !new.is_empty() && rows.iter().any(|r| r.key.as_deref() == Some(new.as_str())) {
                     add(&mut v, "New", &new);
                 }
-                if rows.iter().any(|r| !r.more.is_empty()) {
+                if rows.iter().any(|r| !r.more.is_empty() || r.opens_and_views()) {
                     add(&mut v, "Actions", "F9");
                 }
                 // among what the theme's words found, the arrows change a value only on a row that has one
@@ -10248,6 +10250,7 @@ impl App {
             return false;
         }
         let Some((prov, row)) = self.lit_row() else { return false };
+        let row = row.with_steps(self.cfg.keys.label(HintKey::View));
         // the row's own action counts, as the full screen's column lists it (the home walk of 2026-12-14: F9 said "no
         // actions here" beside a column of them, on 11 pages)
         if row.more.is_empty() && row.tool.is_none() {
