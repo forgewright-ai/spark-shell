@@ -351,6 +351,8 @@ look_write() {   # look_write DIR -- the look in use as the theme DIR, its pictu
 }
 look_write_files() {   # look_write_files FOLDER PALETTE NAME NEWDIR -- the files of the look in use in NEWDIR: its theme's FOLDER (nothing for a palette's), its colors and its wallpaper
     { [ -z "$1" ] || theme_copy "$1" "$4" "$3"; } && cp "$2" "$4/palette.env" 2>"$TMP/store.why" || return 1
+    # a look from the Gallery's theme loses its GALLERY key, so a newer one never goes over what the person changed; the mark keeps whose it was
+    case ${1:+$(look_get "$1" GALLERY)} in ?*) write_whole "$4/.guest" echo gallery || return 1 ;; esac
     if wall_shipped "$WALLPAPER"; then
         _lwf=$(wall_path)
         for _lwe in png svg; do [ ! -f "${_lwf%.png}.$_lwe" ] || cp "${_lwf%.png}.$_lwe" "$4/wallpaper.$_lwe" 2>"$TMP/store.why" || return 1; done
@@ -493,6 +495,7 @@ theme_copy() {   # theme_copy DIR NEWDIR NEW -- a theme's plain files alone in N
         _tcb=${_tcf##*/}; case $_tcb in "$_tco"-*) _tcb=$3-${_tcb#"$_tco"-} ;; esac
         cp "$_tcf" "$2/$_tcb" 2>"$TMP/store.why" || return 1
     done
+    [ ! -f "$1/.guest" ] || cp "$1/.guest" "$2/.guest" 2>"$TMP/store.why" || return 1   # someone else's work stays theirs by any name (theme_source)
     [ ! -f "$2/look.env" ] || write_whole "$2/look.env" sed "s|^PICTURE=$_tco-|PICTURE=$3-|" "$2/look.env" || return 1
     [ -f "$2/family.json" ] || return 0
     # the family names the new theme and its files; a variant that is another theme stays. Its files' names alone: a new

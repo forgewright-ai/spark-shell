@@ -11932,6 +11932,18 @@ p6=$(ans 1 | jq -c '.result.contents[0].text | fromjson | [.rows[] | select(.too
 p8=$(ans 3 | jq -c '.result.tools[] | select(.name == "theme_publish") | [._meta["spark-shell/person"], ._meta["spark-shell/opens"]]'); p9=$(ans 4 | jq -r '.error.code')
 mcp theme "$(rq 1 tools/list)" "$(call 2 theme_publish '{"name":"pub-mine"}')"
 p10=$(ans 1 | jq -r '[.result.tools[].name] | index("theme_publish") == null'); p11=$(ans 2 | jq -c '.error.message // .result.isError')
+# someone else's work stays theirs by any name: a theme file's and a Gallery theme, duplicated, renamed, and worn and saved
+# as another, are each refused as they were, and nothing is opened
+sh "$SH" theme duplicate shore shore-two >/dev/null 2>&1; sh "$SH" theme duplicate shore shore-old >/dev/null 2>&1; sh "$SH" theme rename shore-old shore-three >/dev/null 2>&1
+sh "$SH" theme duplicate pub-kept kept-two >/dev/null 2>&1; sh "$SH" theme duplicate pub-kept kept-old >/dev/null 2>&1; sh "$SH" theme rename kept-old kept-three >/dev/null 2>&1
+sh "$SH" theme shore >/dev/null 2>&1; sh "$SH" theme save shore-four >/dev/null 2>&1; sh "$SH" theme pub-kept >/dev/null 2>&1; sh "$SH" theme save kept-four >/dev/null 2>&1
+sh "$SH" theme save kept-five >/dev/null 2>&1; sh "$SH" theme pub-mine >/dev/null 2>&1
+p15=$(for _pq in shore-two shore-three shore-four kept-two kept-three kept-four kept-five; do
+    printf 'yes\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish "$_pq" 2>&1 | tail -1 | sed -n 's/^spark-shell theme: \(.*\): only a theme you made can be published$/\1/p'; done | paste -sd '|' -)
+[ "$p15" = 'shore-two came from a theme file|shore-three came from a theme file|shore-four came from a theme file|kept-two came from the Gallery|kept-three came from the Gallery|kept-four came from the Gallery|kept-five came from the Gallery' ] \
+    && [ "$(wc -l < "$H/pub/opened" | tr -d ' ')" = 1 ] && [ -z "$(sed -n '/^GALLERY=/p' "$th_dir/kept-four/look.env")" ] \
+    && ok "theme publish: a theme that came from a file or the Gallery is refused by any name: duplicated, renamed, or worn and saved as another" || bad "theme publish origin" "$p15 | $(wc -l < "$H/pub/opened")"
+for _pq in shore-two shore-three shore-four kept-two kept-three kept-four kept-five; do sh "$SH" theme delete "$_pq" >/dev/null 2>&1 </dev/null || :; done
 # a moving wallpaper of the person's own stays: the receipt says so after the same words, and the file is still found, judged and offered
 printf 'a loop of mine' > "$th_dir/pub-mine/pub-mine-landscape-1.mp4"
 rc14=0; p14=$(printf 'yes\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish pub-mine 2>&1) || rc14=$?; p14=$(printf '%s\n' "$p14" | tail -1 | sed 's/^type yes to publish pub-mine: //')

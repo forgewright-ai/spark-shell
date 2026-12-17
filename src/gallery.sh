@@ -218,8 +218,8 @@ theme_check() {   # theme_check FILE -- a theme file judged as an install judges
 theme_source() {   # theme_source NAME -> where a saved theme came from: yours (made here), a theme file or the Gallery; nothing for a theme that is not a saved one
     [ "$(theme_kind "$1")" = saved ] || return 0
     _gsd=$(theme_dir "$1")
-    if [ -e "$_gsd/.guest" ]; then tl 'a theme file'; echo
-    elif [ -n "$(look_get "$_gsd" GALLERY)" ]; then echo "the Gallery"
+    if [ -n "$(look_get "$_gsd" GALLERY)" ] || [ -s "$_gsd/.guest" ]; then echo "the Gallery"
+    elif [ -e "$_gsd/.guest" ]; then tl 'a theme file'; echo
     else echo "yours"; fi
 }
 theme_publish() {   # theme_publish NAME -- a theme you made (never one that came from a file or the Gallery: the person states it is their own work) offered to the Gallery, once the person has read what that means and said yes: its theme file written to the downloads folder and judged as an install judges it, then the Gallery's upload page opened in the browser. spark-shell sends nothing and holds no account: the pull request is the person's own, made in their browser
