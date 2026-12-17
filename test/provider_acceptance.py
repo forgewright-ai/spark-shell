@@ -1212,7 +1212,7 @@ wait $!
         d = self.home / "downloads"
         d.mkdir()
         with gzip.open(d / "big.txt.gz", "wb", compresslevel=1) as f:
-            f.write(b"x" * (24 << 20))
+            f.write(b"x" * (64 << 20))   # 1024 slowed chunks, ten seconds at least: the job writes through three reads
         (self.home / "run").mkdir(mode=0o700)
         jobs = self.home / "run/spark-shell/jobs"
         jobs.mkdir(parents=True, mode=0o700)
@@ -1230,7 +1230,9 @@ wait $!
                                  text=True, capture_output=True, timeout=60)
             reply = next(p for p in map(json.loads, got.stdout.splitlines()) if p.get("id") == 1)
             return json.loads(reply["result"]["contents"][0]["text"])["rows"], time.monotonic() - started
-        _, alone = read()   # what a read costs here with no job
+        # each side the median of three reads, as its sibling (#297): one read beside the job took 1.37 s past one alone
+        # under another session's load on the reference machine (2026-12-17), a single read being the whole measure
+        alone = sorted(read()[1] for _ in range(3))[1]   # what a read costs here with no job
         job = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), "new", str(jobs), "extract", "big.txt.gz", str(root / "downloads")],
                              capture_output=True, text=True, check=True).stdout.strip()
         proc = subprocess.Popen([sys.executable, "-I", "-c", ArchiveJobs.SLOW, str(REPO / "lib"), "run", str(jobs), job, "extract",
@@ -1240,13 +1242,15 @@ wait $!
         end = time.monotonic() + 20
         while time.monotonic() < end and json.loads((jobs / (job + ".json")).read_text()).get("done", 0) == 0:
             time.sleep(0.05)
-        rows, took = read()
+        reads = [read() for _ in range(3)]
+        rows, took = reads[-1][0], sorted(t for _, t in reads)[1]
         row = next(r for r in rows if r["id"] == "files:job:" + job)
         after = json.loads((jobs / (job + ".json")).read_text())
         self.assertEqual(after["state"], "running", "still writing after the read")
         self.assertIn("watch", row)
         self.assertRegex(row["columns"][0], r" so far$", "bytes moving, its size known only as it writes")
-        self.assertLess(took - alone, 1.0, "a read beside a job writing costs a second at most past one alone")
+        self.assertLess(took - alone, 1.0, "a read beside a job writing costs a second at most past one alone (beside %s, alone %.2f, load %s)"
+                        % (", ".join("%.2f" % t for _, t in reads), alone, " ".join("%.1f" % x for x in os.getloadavg())))
         # stopped from a shell of another zone and language than the job's: its start reads the same (the Mac reads it with ps)
         stop_env = {**os.environ, "TZ": "Pacific/Kiritimati", "LC_ALL": "pt_BR.UTF-8"}
         said = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), "stop", str(jobs), job], capture_output=True, text=True,
