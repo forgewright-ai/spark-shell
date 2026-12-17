@@ -1991,3 +1991,17 @@ fn spark_and_undo_asked_for_by_name_open_their_own_place() {
     assert_eq!(opened("undo", &["undo", "theme"]), View::Section(0));
     assert_eq!(opened("nowhere", &["theme"]), View::Home);
 }
+
+#[test]
+fn an_open_home_asked_for_a_page_it_has_not_says_so_and_stays() {
+    let mut app = App::new(Config::default(), &["theme".to_string()]);
+    let said = |app: &mut App, name: &str| {
+        app.go_to(name);
+        app.reply.take().map(|r| r.text).unwrap_or_default()
+    };
+    assert_eq!(said(&mut app, "undo"), "nothing to undo");
+    assert_eq!(said(&mut app, "vpn"), "this computer has no VPN page");
+    assert_eq!(app.view, View::Home);
+    app.go_to("spark");
+    assert_eq!(app.view, View::Conversation);
+}

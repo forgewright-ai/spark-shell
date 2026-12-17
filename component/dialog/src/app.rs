@@ -5829,7 +5829,8 @@ impl App {
     }
 
     /// A bar block clicked while home is open (lib/home.py's request, crate::goto): home goes to that
-    /// block's section as a click on its row would, the draft and the way back kept; true when it moved.
+    /// block's section as a click on its row would, the draft and the way back kept; true when there is
+    /// something new to draw: it moved, or it says it has no such page.
     pub fn go_to(&mut self, name: &str) -> bool {
         // a file being picked, or one to attach, is let go first, at the view it was asked from: left open, the pick
         // followed home to every place after, each list cut to the files it takes and the footer still asking for one
@@ -5841,8 +5842,22 @@ impl App {
                 self.go(v);
                 true
             }
+            None => {
+                self.say_no_page(name);
+                true
+            }
             _ => dropped,
         }
+    }
+
+    /// A place asked for by name that this home was not started with: what stands in for it, or that it is not here.
+    fn say_no_page(&mut self, name: &str) {
+        let said = match name {
+            "undo" if self.undo.is_none() => spark_theme::lang::tr("nothing to undo"),
+            "undo" => format!("{}: {}", spark_theme::lang::tr("undo the last change"), self.cfg.keys.label(HintKey::Undo)),
+            _ => spark_theme::lang::trf("this computer has no %s page", &spark_theme::lang::tr(&section_name(name))),
+        };
+        self.reply(Mark::Note, &said);
     }
 
     /// A question, a value asked for, a pick or an attachment let go, as Esc lets them go; true when one was.
