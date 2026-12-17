@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.223.1
+
+- After you cancel the shut down at a low battery, the machine stays on.
+  Two countdowns started in the same instant could both run, and the
+  second shut it down.
+
 ## v0.223
 
 - A timer: type timer 10m, timer 1h30m or timer 90s tea over the
