@@ -273,9 +273,10 @@ PICTURE_TYPES='image/png image/jpeg image/gif image/webp image/bmp image/tiff'
 MIMEAPPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications/mimeapps.list
 mimeapps_apply() {   # on desktop: ours rendered where no file is; one of yours kept whole (then your defaults there decide)
     if [ -f "$MIMEAPPS" ] && ! grep -q 'rendered by spark-shell' "$MIMEAPPS"; then ok pictures "$MIMEAPPS is yours: kept as it is"; return 0; fi
-    { echo '# rendered by spark-shell: home views pictures where ~/.config/mimeapps.list names no app for them'
+    { echo '# rendered by spark-shell: home views pictures, and links open in the browser and mail app it installed, where ~/.config/mimeapps.list names no app for them'
       echo '[Default Applications]'
       for _mt in $PICTURE_TYPES; do printf '%s=%s\n' "$_mt" "$PICTURES_APP"; done
+      default_apps_links
     } > "$TMP/mimeapps"
     if [ -f "$MIMEAPPS" ] && cmp -s "$TMP/mimeapps" "$MIMEAPPS"; then ok pictures "$MIMEAPPS"; return 0; fi
     changes=$((changes + 1))

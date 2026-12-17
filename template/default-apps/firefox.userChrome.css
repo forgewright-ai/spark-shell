@@ -1,0 +1,37 @@
+/* Three colors come in: the ground, the text and the accent. Every other one is mixed from them. */
+:root {
+  --sp-bg: @BG@; --sp-fg: @FG@; --sp-acc: @ACCENT@;
+  --sp-surf: color-mix(in srgb, var(--sp-fg) 5%, var(--sp-bg));
+  --sp-hi: color-mix(in srgb, var(--sp-fg) 12%, var(--sp-bg));
+  --sp-hi2: color-mix(in srgb, var(--sp-fg) 20%, var(--sp-bg));
+  --sp-dim: color-mix(in srgb, var(--sp-fg) 45%, var(--sp-bg));
+  --sp-soft: color-mix(in srgb, var(--sp-fg) 70%, var(--sp-bg));
+  --lwt-accent-color: var(--sp-bg) !important; --lwt-text-color: var(--sp-fg) !important;
+  --toolbar-bgcolor: var(--sp-surf) !important; --toolbar-color: var(--sp-fg) !important;
+  --toolbox-bgcolor: var(--sp-bg) !important; --toolbox-textcolor: var(--sp-fg) !important;
+  --toolbox-bgcolor-inactive: var(--sp-bg) !important; --toolbox-textcolor-inactive: var(--sp-soft) !important;
+  --tab-selected-bgcolor: var(--sp-hi) !important; --tab-selected-textcolor: var(--sp-fg) !important;
+  --toolbar-field-background-color: var(--sp-bg) !important; --toolbar-field-color: var(--sp-fg) !important;
+  --toolbar-field-border-color: var(--sp-hi) !important;
+  --toolbar-field-focus-background-color: var(--sp-bg) !important; --toolbar-field-focus-color: var(--sp-fg) !important;
+  --toolbar-field-focus-border-color: var(--sp-acc) !important;
+  --focus-outline-color: var(--sp-acc) !important; --color-accent-primary: var(--sp-acc) !important;
+  --arrowpanel-background: var(--sp-surf) !important; --arrowpanel-color: var(--sp-fg) !important; --arrowpanel-border-color: var(--sp-hi) !important;
+  --sidebar-background-color: var(--sp-surf) !important; --sidebar-text-color: var(--sp-fg) !important;
+  --urlbarView-highlight-background: var(--sp-acc) !important; --urlbarView-highlight-color: var(--sp-bg) !important;
+  --chrome-content-separator-color: var(--sp-hi) !important;
+}
+#navigator-toolbox, #mail-toolbox, #unifiedToolbarContainer, #tabs-toolbar, #titlebar, menubar, #statusbar, #status-bar {
+  background-color: var(--sp-bg) !important; color: var(--sp-fg) !important; border-color: var(--sp-hi) !important;
+}
+#nav-bar, #PersonalToolbar { background-color: var(--sp-surf) !important; color: var(--sp-fg) !important; }
+menupopup, panel { --panel-background: var(--sp-surf) !important; --panel-color: var(--sp-fg) !important; --panel-border-color: var(--sp-hi) !important; }
+
+/* Firefox: the selected tab, the address field and the area behind a page, in the palette */
+.tabbrowser-tab:is([selected], [visuallyselected], [multiselected]) .tab-background {
+  background-color: var(--sp-hi) !important; background-image: none !important; box-shadow: none !important; outline: 0 !important;
+}
+.tabbrowser-tab .tab-label { color: var(--sp-fg) !important; }
+#tabbrowser-tabpanels, #tabbrowser-tabbox, #appcontent { background-color: var(--sp-bg) !important; }
+#urlbar-background, .urlbar-background, #searchbar { background-color: var(--sp-bg) !important; border-color: var(--sp-hi) !important; box-shadow: none !important; }
+#urlbar[focused] .urlbar-background, #urlbar[focused] #urlbar-background { border-color: var(--sp-acc) !important; }

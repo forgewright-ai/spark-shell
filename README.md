@@ -12,9 +12,10 @@ everything else works without one.
 
 spark-shell changes your machine. `spark-shell on` shows what it can
 set up as numbered rows, each kept or dropped: the terminal, the
-desktop, the login screen, quiet boot and voice input. A number and
-Enter changes a row. On a new machine, `spark-shell on` answered Enter
-and y sets up the desktop, the login screen and quiet boot, and so does
+desktop, the login screen, quiet boot, voice input, a browser and a
+mail app. A number and Enter changes a row. On a new machine,
+`spark-shell on` answered Enter and y sets up the desktop with its
+browser and mail app, the login screen and quiet boot, and so does
 `spark-shell on --yes`. `spark-shell on terminal` sets up the terminal
 and no part your config does not already hold. Before the rows, a
 clean clone moves to the newest signed release.
@@ -258,6 +259,25 @@ The full proof runner runs these checks when their dependencies are present.
 component binaries: installation with dependencies already present, sampled
 CPU, RSS, process counts and section request latency. It uses the existing
 desktop proof's namespace fence and does not change the running desktop.
+
+## The browser and the mail app
+
+`spark-shell on desktop` installs Firefox and Thunderbird from your
+system's packages (on Ubuntu, its snaps). Where an app has no profile
+yet, spark-shell makes one in your theme's colors and font with
+telemetry, studies, sponsored content and the new tab's ready-made
+shortcuts off; each of these is a setting you can change in the app.
+The security checks stay on. No policy is written, so spark-shell never
+makes an app say it is managed; Ubuntu's Thunderbird snap says so by a
+policy of its own.
+
+A profile you had before is never written until you turn on **Firefox**
+or **Thunderbird** in **settings > theme > apps**, with the app closed.
+Off puts back what was there. An open app takes a new theme when it
+opens again. Web and mail links go to them only where no other app here
+takes such links. `spark-shell off desktop` removes the colors and
+leaves the apps, the profiles and what is in them. `DESKTOP_BROWSER` and
+`DESKTOP_MAIL` in the config say whether each is installed.
 
 ## Passwords and accounts
 

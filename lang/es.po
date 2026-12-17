@@ -11635,6 +11635,80 @@ msgstr "no se quitó: no se pudo guardar cómo deshacerlo"
 msgid "remove the selected row"
 msgstr "quitar la fila seleccionada"
 
+msgid "it is not installed"
+msgstr "no está instalado"
+
+msgid "it has a profile of yours"
+msgstr "tiene un perfil tuyo"
+
+msgid "it has no profile yet: open it once first"
+msgstr "aún no tiene perfil: ábrelo una vez primero"
+
+msgid "its profile is gone"
+msgstr "su perfil ya no está"
+
+msgid "it is open: close it first"
+msgstr "está abierto: ciérralo primero"
+
+msgid "its profile has a stylesheet of your own"
+msgstr "su perfil tiene una hoja de estilo tuya"
+
+msgid "it has more than one profile, or no default one"
+msgstr "tiene más de un perfil, o ninguno predeterminado"
+
+msgid "its list of profiles cannot be read"
+msgstr "no se puede leer su lista de perfiles"
+
+msgid "its profile is not a plain folder in its own place"
+msgstr "su perfil no es una carpeta normal en su propio lugar"
+
+msgid "the theme has a color that is not #rrggbb"
+msgstr "el tema tiene un color que no es #rrggbb"
+
+msgid "%s: no package for it is known here"
+msgstr "%s: aquí no se conoce un paquete"
+
+msgid "%s is still to install: spark-shell on at a terminal"
+msgstr "falta instalar %s: spark-shell on en una terminal"
+
+msgid "%s could not be installed, the rest goes on: %s"
+msgstr "no se pudo instalar %s, lo demás sigue: %s"
+
+msgid "%s in the colors of your theme, where it has no profile yet"
+msgstr "%s con los colores de tu tema, si aún no tiene perfil"
+
+msgid "%s opens in the colors of your theme"
+msgstr "%s se abre con los colores de tu tema"
+
+msgid "%s has a profile of yours: left as it is (spark-shell theme %s on)"
+msgstr "%s tiene un perfil tuyo: se deja como está (spark-shell theme %s on)"
+
+msgid "%s in its own colors again; your profile stays"
+msgstr "%s con sus propios colores otra vez; tu perfil se queda"
+
+msgid "it follows the theme on the desktop: spark-shell on desktop"
+msgstr "sigue el tema en el escritorio: spark-shell on desktop"
+
+msgid "%s follows the theme from the next time it opens"
+msgstr "%s sigue el tema desde la próxima vez que se abra"
+
+msgid "%s has its own colors from the next time it opens"
+msgstr "%s tiene sus propios colores desde la próxima vez que se abra"
+
+msgid "only a web or a mail address opens from here"
+msgstr "desde aquí solo se abre una dirección web o de correo"
+
+msgid "a link cannot attach a file to a mail"
+msgstr "un enlace no puede adjuntar un archivo a un correo"
+
+msgid "Firefox in the colors of your theme, its telemetry off"
+msgstr "Firefox con los colores de tu tema, sin telemetría"
+
+msgid "Thunderbird in the colors of your theme, its telemetry off"
+msgstr "Thunderbird con los colores de tu tema, sin telemetría"
+
+msgid "%s: the new colors from the next time it opens"
+msgstr "%s: los nuevos colores desde la próxima vez que se abra"
 msgid "needs spark"
 msgstr "necesita spark"
 
