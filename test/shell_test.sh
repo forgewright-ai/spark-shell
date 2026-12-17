@@ -10255,7 +10255,7 @@ for _j in $_lfast; do case " $_lfull " in *" $_j "*) ;; *) _lb="$_lb [the fast l
 [ "$_lfast" = ' debian fedora ' ] || _lb="$_lb [the fast lane's jobs: $_lfast]"
 # the plan never asks the list in a push about itself, and main takes every job
 grep -qF "if grep -q '^\\.github/' \"\$RUNNER_TEMP/changed\" || grep -qxF test/lane.sh \"\$RUNNER_TEMP/changed\"; then" "$_lci" || _lb="$_lb [the plan asks a changed list about itself]"
-grep -qF '[ "$REF" = refs/heads/main ] || base=$(git merge-base origin/main HEAD' "$_lci" || _lb="$_lb [main is measured]"
+grep -qF 'case $REF in refs/heads/main|refs/heads/release-v*) ;; *) base=$(git merge-base origin/main HEAD' "$_lci" || _lb="$_lb [main or a release branch is measured]"
 [ -z "$_lb" ] && ok "ci.yml: the full lane is every job, each asked for by the plan in its own name and needed by green; the fast lane is the suite on a dash row and a bash row; main takes every job, and a push that changes the workflows or the list too" || bad "lanes and ci.yml" "$_lb"
 # a release's name is one pattern: where an install reads it, where a patch is tagged and where a release is built
 _ln='v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.[1-9][0-9]*)?'

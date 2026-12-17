@@ -87,7 +87,9 @@ jobs:
           case $EVENT in
               pull_request) base=$PR_BASE ;;
               workflow_dispatch) base=$BASE_ASKED ;;
-              *) [ "$REF" = refs/heads/main ] || base=$(git merge-base origin/main HEAD 2>/dev/null || :) ;;
+              # main and a release branch take every job: a release is the last check before people get the code, and
+              # its small lane once left twenty rows unrun on a shutdown fix (v0.223.1, 2026-12-17)
+              *) case $REF in refs/heads/main|refs/heads/release-v*) ;; *) base=$(git merge-base origin/main HEAD 2>/dev/null || :) ;; esac ;;
           esac
           # main's push of a commit a push run of this repository passed whole, every job run and passed: none again.
           # Anything else (no such run, a lane that skipped a job, GitHub not answering) runs every job, as before
