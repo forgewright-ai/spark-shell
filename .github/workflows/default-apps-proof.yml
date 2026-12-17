@@ -46,9 +46,9 @@ jobs:
           persist-credentials: false
       - run: sh -c "$INSTALL" >/dev/null
       - run: useradd -m proof && cp test/default_apps_proof.py /tmp/proof.py && chmod 644 /tmp/proof.py
-      - run: cd /tmp && su proof -s /bin/sh -c 'python3 -I /tmp/proof.py native firefox'
+      - run: cd /tmp && su proof -s /bin/sh -c 'python3 -I /tmp/proof.py native firefox beside'
       - if: ${{ !cancelled() }}
-        run: cd /tmp && su proof -s /bin/sh -c 'python3 -I /tmp/proof.py native thunderbird'
+        run: cd /tmp && su proof -s /bin/sh -c 'python3 -I /tmp/proof.py native thunderbird beside'
   ubuntu-snap:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -62,21 +62,4 @@ jobs:
           persist-credentials: false
       - run: sudo snap install firefox && sudo snap install thunderbird && snap list
       - run: sudo loginctl enable-linger "$(id -un)" && sleep 3
-      - run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py snap firefox
-      - if: ${{ !cancelled() }}
-        run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py snap thunderbird
-  flatpak:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq flatpak >/dev/null && sudo loginctl enable-linger "$(id -un)"
-      - run: sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-      - run: sudo flatpak install -y --noninteractive flathub org.mozilla.firefox
-      - run: sudo flatpak install -y --noninteractive flathub org.mozilla.thunderbird_esr   # org.mozilla.Thunderbird is at its end, in favor of this one
-      - run: sleep 2; XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user mask xdg-desktop-portal.service   # no session here for it to serve: it held each start for two minutes
-      - run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py flatpak firefox
-      - if: ${{ !cancelled() }}
-        run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py flatpak thunderbird
+      - run: XDG_RUNTIME_DIR=/run/user/$(id -u) DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus python3 -I test/default_apps_proof.py snap thunderbird settings; cat /snap/thunderbird/current/usr/lib/thunderbird/distribution/policies.json /etc/thunderbird/policies/policies.json

@@ -298,7 +298,25 @@ return {
 };""" % SEED_PREF
 
 
-def asked_start(build):
+SETTINGS = """
+const done = arguments[arguments.length - 1];
+(async () => {
+  window.openPreferencesTab();
+  for (let i = 0; i < 60; i++) {
+    await new Promise(r => setTimeout(r, 500));
+    const tab = [...document.querySelectorAll("browser")].find(b => b.currentURI?.spec.startsWith("about:preferences"));
+    const notice = tab?.contentDocument?.getElementById("policies-container");
+    if (notice && i > 10) {
+      done({shown: !notice.hidden && notice.getBoundingClientRect().height > 0, text: notice.textContent.trim(),
+            policies: JSON.stringify(Services.policies.getActivePolicies())});
+      return;
+    }
+  }
+  done({shown: null});
+})();"""
+
+
+def asked_start(build, settings=False):
     """A start that says for itself which profile it has, and what of the seed is live in it."""
     proc = build.start("--marionette", "--remote-allow-system-access")
     try:
@@ -306,6 +324,9 @@ def asked_start(build):
         line.ask("WebDriver:NewSession")
         line.ask("Marionette:SetContext", value="chrome")
         said = line.ask("WebDriver:ExecuteScript", script=SAYS, args=[])["value"]
+        if settings:
+            line.ask("WebDriver:SetTimeouts", script=60000)
+            said["settings"] = line.ask("WebDriver:ExecuteAsyncScript", script=SETTINGS, args=[])["value"]
         line.ask("Marionette:Quit", flags=["eAttemptQuit"])
         wait(lambda: all(map(closed, build.opened())), 30)
         return said
@@ -354,9 +375,30 @@ def way_a(build, case, root, hashed):
     return result(build, case, wanted, first, asked_start(build))
 
 
+def beside(build):
+    """A person's own profile in the app's folder, then ours in its older one: which does the app open?"""
+    old = build.home / {"firefox": ".mozilla/firefox", "thunderbird": ".thunderbird"}[build.app]
+    build.wipe()
+    plain_start(build)
+    theirs = build.opened()
+    if len(theirs) != 1 or theirs[0].parent == old:
+        return
+    make_profile(build, old, False)
+    said = asked_start(build)
+    print("BESIDE " + json.dumps({"app": build.app, "version": build.version, "theirs": short(build, theirs[0]),
+                                  "opens": short(build, said.get("profile", said))}), flush=True)
+
+
 def main():
     kind, app = sys.argv[1:3]
     build = Build(kind, app)
+    if sys.argv[3:] == ["settings"]:
+        build.wipe()
+        print("SETTINGS " + json.dumps(asked_start(build, settings=True)), flush=True)
+        return
+    if sys.argv[3:] == ["beside"]:
+        beside(build)
+        return
     root, row = way_b(build)
     rows = [row]
     roots = [("A", build.spec_root())]
