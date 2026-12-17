@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.224.7
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.224.6
 
 - A sound's preview that is stopped while its picture is being drawn ends
