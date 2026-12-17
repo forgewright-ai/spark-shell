@@ -395,7 +395,7 @@ input_setting() {
     export "$input_key=$3"
     desktop_file_apply
     [ -n "$(input_sway "$input_key" "$3")" ] || ! wm_session || desktop_reload   # the device's own has no command: a reload resets each device, then gives it the config's lines
-    echo "$1 $2 $3"
+    echo "$(tl "$1 $2") $(tl "$3")"
 }
 
 # TOUCH: a touchscreen or a pen tablet, each on the screen screens.conf maps it to by its id (sway's map_to_output, read at
@@ -542,6 +542,10 @@ kb_known() {   # kb_known LAYOUT -> 0 when xkb lists it (or has no list)
     _lst=${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}
     [ -r "$_lst" ] || return 0
     awk -v n="${1%%+*}" '/^! layout/ {on = 1; next} /^!/ {on = 0} on && $1 == n {f = 1} END {exit !f}' "$_lst"
+}
+kb_name() {   # kb_name LAYOUT -> its name, as xkb's own list says it (br: Portuguese (Brazil)); nothing where no list holds it
+    _lst=${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}
+    [ ! -r "$_lst" ] || awk -v n="${1%%+*}" '/^! layout/ {on = 1; next} /^!/ {on = 0} on && $1 == n {sub(/^ *[^ ]+ +/, ""); gsub(/[|\t]/, " "); print; exit}' "$_lst"
 }
 layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAYOUT...]
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own keyboard settings')"

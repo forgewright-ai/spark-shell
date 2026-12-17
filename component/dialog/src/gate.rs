@@ -420,6 +420,7 @@ mod tests {
             id: "wifi:connect cafe".into(),
             sign: "ring".into(),
             text: "cafe".into(),
+            also: String::new(),
             tool: Some(Call {
                 name: "wifi_connect".into(),
                 arguments: args(json!({"name": "cafe"})),
@@ -780,6 +781,7 @@ mod path_tests {
                 id: "f".into(),
                 sign: "blank".into(),
                 text: "a.txt".into(),
+                also: String::new(),
                 tool: None,
                 watch: None,
                 job: false,

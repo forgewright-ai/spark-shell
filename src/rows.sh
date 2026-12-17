@@ -752,7 +752,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "keyboard" and .group == "layouts" and (.sign == "check" or (.tool.name // "") == "keyboard_use") then   # a layout: removed among its steps
                      .more += [{name: "keyboard_remove", arguments: {layout: .text}, said: "remove"}]
                    else . end)
-                | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|types|model|talk)$")) then .muted = true else . end))   # what needs spark, muted where spark is not
+                | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|types|model|talk)$"))
+                       then .muted = true | (if .switch then .switch = null | .tool = null | .columns = [("needs spark" | tr)] else . end) else . end))   # what needs spark, muted where spark is not; a switch that cannot act says why in place of its two words
             | (if $s == "theme" then .look_back = {name: "theme_preview", arguments: {name: "off"}}
                  | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", choice:true, columns:[.state],
                               children:"spark-shell://theme/rows/gallery", chip:($chips[.state] // [])}]
@@ -788,6 +789,18 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
               elif $s == "clock" and (.tool.name // "") == "timer_again" then . + {more: [{name: "timer_stop", arguments: .tool.arguments, said: "done"}]}
               elif $s == "clock" and (.tool.name // "") == "stopwatch_run" then . + {more: [{name: "stopwatch_lap", arguments: {}, said: "new lap", key: "F7"}, {name: "stopwatch_clear", arguments: {}, said: "clear"}]}
               else . end)
+            | .rows |= map((.tool // {}) as $t | ($t.name // "") as $n   # a setting the panel turns over by a verb is a switch on a page: its own name, and the verb for a search (also)
+                | {notifications_do_not_disturb: "do not disturb", keyboard_screen: "on-screen keyboard", power_battery_warning: "low battery warning", power_battery_shutdown: "shut down at low battery",
+                   bt_power: "bluetooth", out_mute: "mute", out_unmute: "mute", mic_mute: "mute", mic_unmute: "mute"}[$n] as $w
+                | if $w == null then . else
+                    (if ($t.arguments | has("state"))
+                     then {on: ($t.arguments.state == "off"), turn_on: ($t | .arguments.state = "on"), turn_off: ($t | .arguments.state = "off")}
+                     else ($n | sub("_(un)?mute$"; "")) as $d | {on: ($n | endswith("_unmute")), turn_on: {name: ($d + "_mute"), arguments: {}}, turn_off: {name: ($d + "_unmute"), arguments: {}}} end) as $sw
+                    | .also = .text | .text = ($w | tr) | .switch = $sw | .tool = null | .sign = "blank" | .columns = []
+                    | .id = ($s + ":switch:" + ($n | ltrimstr($s + "_") | ltrimstr("un")) + (if $t.arguments.adapter then ":" + $t.arguments.adapter else "" end)) end)
+            | .rows |= map(if ($s == "out" or $s == "mic" or $s == "language") and .switch == null then   # one of several: the check every list of choices has; a dot says a state (connected)
+                (if .sign == "dot" then .sign = "check" elif .sign == "ring" and .tool then .sign = "blank" else . end) else . end)
+            | .rows |= map(if (.id == $s + ":row:none" and $s != "wifi") or .id == $s + ":show:" + ("no scanner found" | tr) then .muted = true else . end)   # nothing here: a fact, said muted as on every page; no Wi-Fi service is a fault, in full ink over its reason
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile

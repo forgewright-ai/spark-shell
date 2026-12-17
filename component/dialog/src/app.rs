@@ -943,6 +943,13 @@ pub struct Step {
     pub typed: bool,
 }
 
+/// A list as it stood when a row's steps opened over it: its items, the row lit and where it was scrolled to.
+pub struct Behind {
+    pub items: Vec<Item>,
+    pub lit: usize,
+    pub scroll: usize,
+}
+
 /// The commands spark planned for words, in the input box where the words were typed, as spark's own
 /// prompt puts a command in the line (#53): Enter runs them as they stand, a change makes them typed
 /// words again, Esc drops them and gives back what was in the box.
@@ -1197,6 +1204,8 @@ pub struct App {
     pub folder: Option<(usize, String, Rows)>,
     /// The row whose steps are shown (View::Steps), as it was when F9 opened them.
     pub steps_row: Option<model::Row>,
+    /// The list those steps were opened from, as it stood: it stays beside them where the window holds both.
+    pub behind: Option<Behind>,
     /// The row whose names are shown as a list (v0.190), with its provider: what VALUES lists.
     pub values_row: Option<(usize, model::Row)>,
     /// The heading shown alone in the workspace place (the dialog design notes).
@@ -1600,6 +1609,7 @@ impl App {
             films_want: None,
             preview_pages: 1,
             steps_row: None,
+            behind: None,
             values_row: None,
             ws_filter: None,
             hits: vec![],
@@ -2583,7 +2593,15 @@ impl App {
         // a theme is shown by its title (Mars Conquest) and still found by the name a command takes (mars-conquest),
         // which its row's id ends with
         let name = row.id.strip_prefix("theme:").and_then(|id| id.rsplit(':').next()).unwrap_or("");
-        let hay = format!("{} {} {} {}", self.providers[prov].label, row.text, row.line.as_deref().unwrap_or(""), name).to_lowercase();
+        let hay = format!(
+            "{} {} {} {} {}",
+            self.providers[prov].label,
+            row.text,
+            row.also,
+            row.line.as_deref().unwrap_or(""),
+            name
+        )
+        .to_lowercase();
         words.to_lowercase().split_whitespace().all(|w| hay.contains(w))
     }
 
@@ -3116,6 +3134,7 @@ impl App {
                 Some(row) => self.steps_row = Some(row),
                 None if matches!(self.view, View::Steps(_)) => {
                     self.steps_row = None;
+                    self.behind = None;
                     if let Some(v) = self.came_from.pop() {
                         self.go_back(v);
                     }
@@ -3805,11 +3824,11 @@ impl App {
                 if !self.home_finds(p, r) {
                     continue;
                 }
-                let sc = search::score(&words, &r.text).or_else(|| {
+                let sc = r.score(&words).or_else(|| {
                     // every word in the row's words or the section's name, and one at least in the row's
                     let own: Vec<String> = words.iter().filter(|w| !names(w)).cloned().collect();
                     (own.len() < words.len())
-                        .then(|| if own.is_empty() { Some(search::NEAR) } else { search::score(&own, &r.text) })
+                        .then(|| if own.is_empty() { Some(search::NEAR) } else { r.score(&own) })
                         .flatten()
                 });
                 if let Some(sc) = sc {
@@ -3824,7 +3843,7 @@ impl App {
                     continue;
                 }
                 // the provider found it: by its name (a file), or by what it says (a note, whose name may hold none of the words)
-                let sc = search::score(&words, &r.text).unwrap_or(search::NEAR);
+                let sc = r.score(&words).unwrap_or(search::NEAR);
                 add(Found::of(&self.providers[*p].label), sc, &r.text, Item::Hit(i), &mut all);
             }
         }
@@ -3919,7 +3938,10 @@ impl App {
                 let calls = r.calls();
                 let human_only = !calls.is_empty() && !calls.iter().any(|call| prov.tools.iter().any(|tool| tool.name == call.name && !tool.person));
                 if !human_only && self.home_finds(p, r) {
-                    let text = r.line.clone().unwrap_or_else(|| format!("{}: {}", section, r.text));
+                    let text = r
+                        .line
+                        .clone()
+                        .unwrap_or_else(|| format!("{}: {}", section, if r.also.is_empty() { &r.text } else { &r.also }));
                     out.push((Item::Row(p, i), text));
                 }
             }
@@ -4119,55 +4141,62 @@ impl App {
         }
     }
 
-    /// Words that open nothing, wrapped to the content's width.
-    /// The question's page for a risky step: its line as the heading, what it does in parentheses under it, a row
-    /// of air, then the verb's row and keep working.
+    /// The question's page for a risky step: what will happen as the heading, what it costs under it, a row of air, then
+    /// the verb's row and keep working.
     fn question_items(&self, step: &Step) -> Vec<Item> {
-        // a batch purge's one question: the count, its names and that it cannot be undone (#a4-trash-select)
-        if let Some((heading, note)) = self.files_purge_question(&step.call) {
-            let mut list = vec![Item::Heading(heading)];
-            for l in crate::ui::wrap(&note, self.col_w().saturating_sub(8).max(10) as usize) {
-                list.push(Item::Text(format!("  {}", l), true));
-            }
-            list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
-            return list;
+        let q = self.question(step);
+        let mut list = vec![Item::Heading(q.heading)];
+        for l in q.note.iter().flat_map(|n| crate::ui::wrap(n, self.col_w().saturating_sub(8).max(10) as usize)) {
+            list.push(Item::Text(format!("  {}", l), true));
         }
-        let mut list = vec![Item::Heading(self.question_line(step))];
-        if let Some(note) = self.question_note(step) {
-            for l in crate::ui::wrap(&format!("({})", note), self.col_w().saturating_sub(8).max(10) as usize) {
-                list.push(Item::Text(format!("  {}", l), true));
-            }
-        }
-        list.push(Item::Blank);
-        list.push(Item::Question(true));
-        list.push(Item::Question(false));
+        list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
         list
     }
 
-    /// What the step does, in one line: the last sentence of its tool's description, lowercase, its period dropped.
-    fn question_note(&self, step: &Step) -> Option<String> {
-        let d = self.tool_of(step)?.description.trim().trim_end_matches('.').to_string();
-        let last = d.rsplit(". ").next().unwrap_or(&d).trim().to_lowercase();
-        (!last.is_empty()).then(|| spark_theme::lang::tr(&last))
-    }
-
-    /// The question's words: the row's own text where the step is a row's (`shutdown`), else the step's line
-    /// (`close the window firefox`, as spark planned it), lowercase.
-    fn question_line(&self, step: &Step) -> String {
-        if self.files_purge_question(&step.call).is_some() {
-            return spark_theme::lang::tr("delete for good").to_string();
+    /// The question a step asks: a purge's, by its names; a step's plain words; else its own line and the last sentence of
+    /// its tool's description, so a step with no words here still says what it is.
+    fn question(&self, step: &Step) -> crate::question::Question {
+        use crate::question::Question;
+        // a batch purge's one question: the count, its names and that it cannot be undone (#a4-trash-select)
+        if let Some((heading, note)) = self.files_purge_question(&step.call) {
+            let verb = spark_theme::lang::tr("delete for good");
+            return Question {
+                heading,
+                verb,
+                note: Some(note),
+            };
         }
-        self.providers
-            .get(step.prov)
-            .and_then(|p| p.rows.rows.iter().find(|r| r.tool.as_ref() == Some(&step.call)))
-            .map(|r| r.text.to_lowercase())
-            .unwrap_or_else(|| step.line.to_lowercase())
+        let mine = |p: usize| p == step.prov;
+        let rows: Vec<&model::Row> = self
+            .steps_row
+            .iter()
+            .filter(|_| self.view == View::Steps(step.prov))
+            .chain(self.folder.iter().filter(|(p, _, _)| mine(*p)).flat_map(|(_, _, rows)| rows.rows.iter()))
+            .chain(self.providers.get(step.prov).into_iter().flat_map(|p| p.rows.rows.iter()))
+            .collect();
+        if let Some(q) = crate::question::of(&step.call, &rows) {
+            return q;
+        }
+        let line = rows
+            .iter()
+            .find(|r| r.tool.as_ref() == Some(&step.call))
+            .map_or_else(|| step.line.to_lowercase(), |r| r.text.to_lowercase());
+        let note = self.tool_of(step).and_then(|t| {
+            let d = t.description.trim().trim_end_matches('.');
+            let last = d.rsplit(". ").next().unwrap_or(d).trim().to_lowercase();
+            (!last.is_empty()).then(|| spark_theme::lang::tr(&last))
+        });
+        Question {
+            heading: line.clone(),
+            verb: line,
+            note,
+        }
     }
 
     /// The verb's row of the question.
     pub fn question_verb(&self) -> String {
         match &self.mode {
-            Mode::Confirm(s) => self.question_line(s),
+            Mode::Confirm(s) => self.question(s).verb,
             _ => String::new(),
         }
     }
@@ -4274,7 +4303,9 @@ impl App {
             .and_then(|id| id.rsplit(':').next())
             .map(str::to_lowercase)
             .unwrap_or_default();
-        score(&name).max(if other.is_empty() { 0 } else { score(&other) })
+        // a switch is named by its verb too
+        let also = self.row_ref(it).map(|r| r.also.to_lowercase()).unwrap_or_default();
+        [other, also].iter().filter(|n| !n.is_empty()).map(|n| score(n)).fold(score(&name), u8::max)
     }
 
     /// The pick lit as words are typed: the one they name best; the request when they name none (#28),
@@ -5843,6 +5874,7 @@ impl App {
         self.files_on_view();
         if !matches!(self.view, View::Steps(_)) {
             self.steps_row = None;
+            self.behind = None;
         }
         if !matches!(self.view, View::Folder(..)) {
             self.folder = None;
@@ -6039,6 +6071,7 @@ impl App {
         // a picker opened from a row's steps keeps them: the pick comes back to that page
         if v != View::Conversation && !(matches!(self.view, View::Steps(_)) && matches!(v, View::Folder(..))) {
             self.steps_row = None;
+            self.behind = None;
         }
         self.came_from.push(self.view.clone());
         self.view = v;
@@ -6454,7 +6487,8 @@ impl App {
                     self.open_preview();
                     return;
                 }
-                self.steps_row = None; // a step run from the list: the light is not kept on a row it may take away
+                self.steps_row = None;
+                self.behind = None; // a step run from the list: the light is not kept on a row it may take away
                 if let Some(v) = self.came_from.pop() {
                     self.go_back(v);
                 }
@@ -6719,8 +6753,9 @@ impl App {
             .enumerate()
             .map(|(k, v)| model::Row {
                 id: format!("{id}:value:{}", v.sent),
-                sign: if k == st.at { "dot" } else { "ring" }.to_string(), // as sound marks its outputs
+                sign: if k == st.at { "check" } else { "blank" }.to_string(), // as every list of choices marks the one in use
                 text: v.shown.clone(),
+                also: String::new(),
                 tool: if k == st.at { None } else { st.call_at(k) },
                 more: vec![],
                 columns: vec![],
@@ -6883,6 +6918,9 @@ impl App {
     pub fn tab(&mut self, back: bool) {
         if self.apps_pane_tab(back) || self.files_tab(back) {
             return;
+        }
+        if self.steps_beside() && self.mode == Mode::Normal {
+            return self.steps_leave();
         }
         let c = self.chips();
         if c.is_empty() {
@@ -7368,7 +7406,7 @@ impl App {
         for r in &rows.rows {
             // The active sound device has no switch action. It still counts
             // when resolving a name, including a name shared by two devices.
-            if k == "name" && matches!(tool, "out_use" | "mic_use") && r.tool.is_none() && matches!(r.sign.as_str(), "dot" | "ring") {
+            if k == "name" && matches!(tool, "out_use" | "mic_use") && r.tool.is_none() && matches!(r.sign.as_str(), "check" | "dot" | "ring") {
                 let prefix = format!("{}:show:", tool.trim_end_matches("_use"));
                 if let Some(n) = r.id.strip_prefix(&prefix).filter(|n| !n.is_empty()) {
                     if !names.iter().any(|v| v == n) {
@@ -9200,7 +9238,7 @@ impl App {
     pub fn subtitle(&self) -> String {
         // the question's page says its verb in the header: `power . shutdown`
         if let Mode::Confirm(s) = &self.mode {
-            return self.question_line(s);
+            return self.question(s).verb;
         }
         match &self.view {
             View::Apps => {
@@ -9496,9 +9534,17 @@ impl App {
             // part that holds them
             View::Home if self.pixels => {
                 if self.in_list {
-                    // a sum's answer is copied, the rest opened (#a5-calculator): one word for Enter on one screen
-                    let answer = matches!(self.picks().get(self.sel), Some(Item::Calc(crate::calc::Calc::Answer(_))));
-                    add(&mut v, if answer { "Copy" } else { "Open" }, "Enter");
+                    // one word for Enter on one screen (#a5-calculator, #a5-home-consistency): what it does to the row
+                    // lit, as the panel beside it says; a value row takes the arrows, so it has none
+                    let lit = self.picks().get(self.sel).cloned();
+                    let word = match &lit {
+                        Some(Item::Calc(crate::calc::Calc::Answer(_))) => Some("Copy".to_string()),
+                        Some(it) => self.row_ref(it).map_or(Some("Open".to_string()), |r| self.enter_word(r)),
+                        None => Some("Open".to_string()),
+                    };
+                    if let Some(word) = word {
+                        add(&mut v, &word, "Enter");
+                    }
                 }
                 if !self.list_keys && !self.picks().is_empty() {
                     add(&mut v, "List", "\u{2193}");
@@ -9514,6 +9560,7 @@ impl App {
                     add(&mut v, "Open", "Enter");
                 }
             }
+            View::Steps(_) if self.steps_beside() => add(&mut v, "List", "Tab"),
             View::Models | View::Talk | View::Steps(_) | View::Readme | View::About | View::Preview | View::Apps | View::Home | View::Connections => {}
             // files: one bar in one pane and in two, whatever row is lit (the dialog design notes); it wraps at 60 cells
             View::Folder(..) if self.files_pane_view().is_some() => {
@@ -10060,6 +10107,24 @@ impl App {
     /// A click on an option of a row of one setting (C3, v0.161), the row `n` among the picks: a group's pick `k`
     /// (its place in the group), a switch's side (0 on, 1 off), a value's index among its values.
     pub fn option_at(&mut self, n: usize, k: usize) {
+        // the lit setting's page beside the list of settings: the option is set there, and the list stays where it is
+        if self.view == View::Dest(SETTINGS_DEST) {
+            let lit = self.shown_pick().and_then(|i| self.picks().get(i).cloned());
+            let at = match lit {
+                Some(Item::Setting(i)) => self.providers.iter().position(|p| p.label == SETTINGS[i].0 && p.dead.is_none()),
+                _ => None,
+            };
+            let Some(p) = at else { return };
+            let stood = (self.sel, self.in_list, self.scroll);
+            self.view = View::Section(p);
+            self.option_at(n, k);
+            if self.view == View::Section(p) && self.mode == Mode::Normal {
+                self.view = View::Dest(SETTINGS_DEST);
+                self.keep_lit = None;
+                (self.sel, self.in_list, self.scroll) = stood;
+            }
+            return;
+        }
         self.light(n);
         let Some(item) = self.picks().get(n).cloned() else { return };
         if let Item::Row(p, r) = item {
@@ -10366,6 +10431,11 @@ impl App {
         self.want_cancel();
         self.target = None;
         self.keep_lit = None;
+        self.behind = Some(Behind {
+            items: self.list_items(),
+            lit: self.sel,
+            scroll: self.scroll,
+        });
         self.steps_row = Some(row);
         self.prompt_depart();
         self.set_input(String::new());
@@ -10376,10 +10446,48 @@ impl App {
         self.scroll = 0;
     }
 
+    /// Whether a row's steps stand beside their list, as a file's actions and an app's details do: the window holds
+    /// both, and every row of the list is still there.
+    pub fn steps_beside(&self) -> bool {
+        let row_stands = |it: &Item| match it {
+            Item::Row(p, i) => self.providers.get(*p).is_some_and(|x| *i < x.rows.rows.len()),
+            Item::Folder(i) => self.folder.as_ref().is_some_and(|(_, _, r)| *i < r.rows.len()),
+            Item::Hit(i) => *i < self.hits.len(),
+            _ => true,
+        };
+        self.pixels
+            && self.pane_fits
+            && matches!(self.view, View::Steps(_))
+            && !matches!(self.mode, Mode::Confirm(_))
+            && self.behind.as_ref().is_some_and(|b| b.items.iter().all(row_stands))
+    }
+
+    /// The keys back to the list beside a row's steps.
+    pub(crate) fn steps_leave(&mut self) {
+        if let Some(v) = self.came_from.pop() {
+            self.go_back(v);
+        }
+    }
+
     /// The k-th step of the row whose steps are shown: its tool first, then its more.
     fn step_call(&self, k: usize) -> Option<Call> {
         let row = self.steps_row.as_ref()?;
         row.tool.iter().chain(row.more.iter()).nth(k).cloned()
+    }
+
+    /// What Enter does to a row, in the person's language: the panel beside it and home's key row say the same.
+    pub fn enter_word(&self, r: &model::Row) -> Option<String> {
+        if let Some(t) = &r.tool {
+            Some(self.step_words(t))
+        } else if let Some(sw) = &r.switch {
+            Some(spark_theme::lang::tr(if sw.on { "turn off" } else { "turn on" }))
+        } else if r.pick.is_some() {
+            Some(spark_theme::lang::trc("hint", "choose"))
+        } else if r.children.is_some() {
+            Some(spark_theme::lang::trc("hint", "open"))
+        } else {
+            None
+        }
     }
 
     /// A step's words in a list of steps: the provider's own ("move to a folder"), else its verb; the word for a page
