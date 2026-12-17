@@ -1,0 +1,143 @@
+//! The question a step asks before it runs: plain words on every one, the thing named, never the command.
+use serde_json::json;
+use spark_dialog::model::{self, Call, Row};
+use spark_dialog::question::of;
+
+fn call(name: &str, args: serde_json::Value) -> Call {
+    model::call(&json!({"name": name, "arguments": args})).unwrap()
+}
+
+fn rows(rows: serde_json::Value) -> Vec<Row> {
+    model::rows(&json!({"title": "t", "rows": rows}).to_string()).unwrap().rows
+}
+
+/// Every tool rows.sh lets ask (destructive, or a grant) has a question here: a new one fails this until it has its words.
+#[test]
+fn every_step_that_can_ask_has_its_question_in_plain_words() {
+    let specs = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../src/rows.sh")).unwrap();
+    // asked in a form of their own, or never shown as a question: a purge names its files, a VPN's form is its review
+    let own = [
+        "files_purge",
+        "vpn_prepare_wireguard",
+        "vpn_prepare_openvpn",
+        "vpn_prepare_import",
+        "vpn_import_cancel",
+    ];
+    let mut seen = 0;
+    for line in specs.lines() {
+        let Some((names, rest)) = line.trim().split_once(") ") else { continue };
+        if !names
+            .split('|')
+            .all(|n| n.contains('_') && n.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'))
+            || !rest.contains("_td=")
+        {
+            continue;
+        }
+        let family = names.starts_with("vpn_") || names.starts_with("firewall_"); // their hints stand at the top of the family
+        let hints = rest
+            .split("_th=")
+            .nth(1)
+            .and_then(|h| h.split(' ').next())
+            .unwrap_or(if family { "fda" } else { "" });
+        if !hints.contains(['d', 'a']) {
+            continue;
+        }
+        for name in names.split('|').filter(|n| !own.contains(n)) {
+            let args = json!({"name": "x", "address": "192.0.2.2/24", "servers": "1.1.1.1", "group": "g", "state": "on", "layout": "br", "job": "x", "zone": "x", "inbound": "drop", "outbound": "accept", "verdict": "accept", "direction": "input", "protocol": "tcp", "port": "22", "rule": "x"});
+            let q = of(&call(name, args), &[]).unwrap_or_else(|| panic!("{name} asks with its command's words"));
+            assert!(q.heading.ends_with('?') && q.heading.starts_with(char::is_uppercase), "{name}: {}", q.heading);
+            assert!(
+                !q.heading.contains(['%', '_']) && !q.verb.contains(['%', '_']),
+                "{name}: {} / {}",
+                q.heading,
+                q.verb
+            );
+            assert!(!q.verb.is_empty() && q.verb.split(' ').count() <= 3, "{name}: {}", q.verb);
+            seen += 1;
+        }
+    }
+    assert!(seen >= 50, "{seen} steps read from rows.sh");
+}
+
+#[test]
+fn a_question_names_what_its_row_says() {
+    let id = format!("bt:{}", "ab".repeat(32));
+    let r = rows(json!([
+        {"id": "a", "text": "br", "columns": ["Portuguese (Brazil)"], "more": [{"name": "keyboard_remove", "arguments": {"layout": "br"}}]},
+        {"id": "b", "text": "MAJOR V", "tool": {"name": "bt_connect", "arguments": {"name": id}}, "more": [{"name": "bt_remove", "arguments": {"name": id}}]}
+    ]));
+    let r: Vec<&Row> = r.iter().collect();
+    let q = of(&call("keyboard_remove", json!({"layout": "br"})), &r).unwrap();
+    assert_eq!(
+        (q.heading.as_str(), q.verb.as_str()),
+        ("Remove the Portuguese (Brazil) keyboard layout?", "remove")
+    );
+    assert_eq!(of(&call("bt_remove", json!({"name": id})), &r).unwrap().heading, "Remove the device MAJOR V?");
+    // an id no row names is said by no plain question: the step's own line stands
+    assert!(of(&call("bt_remove", json!({"name": format!("bt:{}", "cd".repeat(32))})), &r).is_none());
+}
+
+/// What a planned step would set is in its question: a server or a gateway is never left out.
+#[test]
+fn a_question_says_the_values_it_sets() {
+    let q = of(
+        &call("lan_address", json!({"device": "x", "address": "192.0.2.9/24", "gateway": "192.0.2.1"})),
+        &[],
+    )
+    .unwrap();
+    assert!(q.heading.contains("192.0.2.9/24") && q.note.unwrap().contains("192.0.2.1"));
+    assert!(of(&call("wifi_dns", json!({"device": "x", "servers": "6.6.6.6"})), &[])
+        .unwrap()
+        .heading
+        .contains("6.6.6.6"));
+    let q = of(
+        &call(
+            "firewall_rule",
+            json!({"target": "t", "rule": "new", "direction": "input", "verdict": "accept", "protocol": "tcp", "port": "22", "interface": "eth0"}),
+        ),
+        &[],
+    )
+    .unwrap();
+    assert_eq!(
+        (q.heading.as_str(), q.note.as_deref()),
+        ("Add the firewall rule accept inbound tcp?", Some("port 22, eth0"))
+    );
+    assert_eq!(q.verb, "add");
+    // a rule that is there already is changed, and the question names it as its row does
+    let held = rows(json!([{"id": "r", "text": "input accept tcp", "columns": ["port 22", "eth0"],
+        "tool": {"name": "firewall_rule", "arguments": {"target": "t", "rule": "r1"}},
+        "more": [{"name": "firewall_remove_rule", "arguments": {"target": "t", "rule": "r1"}, "said": "remove rule"}]}]));
+    let change = json!({"target": "t", "rule": "r1", "direction": "input", "verdict": "drop", "protocol": "tcp", "port": 443, "interface": ""});
+    let q = of(&call("firewall_rule", change.clone()), &held.iter().collect::<Vec<_>>()).unwrap();
+    assert_eq!(
+        (q.heading.as_str(), q.verb.as_str(), q.note.as_deref()),
+        (
+            "Change the firewall rule input accept tcp port 22 eth0?",
+            "change",
+            Some("it becomes drop inbound tcp, port 443, all interfaces")
+        )
+    );
+    let q = of(
+        &call(
+            "firewall_rule",
+            json!({"target": "t", "rule": "new", "direction": "input", "verdict": "accept", "protocol": "tcp", "port": 0, "interface": ""}),
+        ),
+        &[],
+    )
+    .unwrap();
+    assert_eq!(q.note.as_deref(), Some("all ports, all interfaces"), "an open port is never left unsaid");
+    let q = of(&call("vpn_dns", json!({"profile": "work", "servers": ["6.6.6.6"]})), &[]).unwrap();
+    assert_eq!(
+        (q.heading.as_str(), q.note.as_deref()),
+        ("Change the DNS servers of the VPN work?", Some("servers 6.6.6.6"))
+    );
+    assert_eq!(
+        of(&call("firewall_defaults", json!({"target": "t", "inbound": "accept", "outbound": "drop"})), &[])
+            .unwrap()
+            .note
+            .unwrap(),
+        "inbound accept, outbound drop"
+    );
+    let q = of(&call("accounts_remove", json!({"name": "ada", "home": "delete"})), &[]).unwrap();
+    assert_eq!(q.heading, "Remove the account ada and its home folder?");
+}

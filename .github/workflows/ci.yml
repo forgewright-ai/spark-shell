@@ -215,7 +215,7 @@ jobs:
         # older shellcheck on a contributor's machine calls that
         # directive unknown, and the gate runs this line as it is.
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/shellcheck.tar.xz" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/shellcheck.tar.xz" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
           echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  $RUNNER_TEMP/shellcheck.tar.xz" | sha256sum -c -
           tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP"
           sudo install -m 755 "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" /usr/local/bin/shellcheck
@@ -504,6 +504,9 @@ jobs:
       # half-synced metadata ("Repository 'openSUSE-Tumbleweed-Oss' is invalid", 2026-11-24); three tries, as void's
       - run: |
           sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo
+          # the image's Open H.264 repository off: no package of ours comes from it, and codecs.opensuse.org down made
+          # every refresh fail, both openSUSE rows red on every branch (2026-12-17)
+          for f in /etc/zypp/repos.d/*.repo; do if grep -q 'codecs\.opensuse\.org' "$f"; then sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done
           for i in 1 2 3; do
             zypper --non-interactive refresh >/dev/null && zypper --non-interactive dup >/dev/null \
               && zypper --non-interactive --quiet install python3 git ShellCheck diffutils findutils jq openssh-clients curl gawk tar gzip libstdc++6 >/dev/null && break
@@ -587,7 +590,7 @@ jobs:
             image: opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro
             # a rolling distro: the image is one snapshot, the repository another, and foot's terminfo refused to meet the image's terminfo-base until zypper dup put the two on one snapshot (what spark's distro file says of Tumbleweed)
             # the packages from the origin, as the opensuse job's: the mirrors served half-synced metadata (2026-11-24)
-            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
+            prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; for f in /etc/zypp/repos.d/*.repo; do if grep -q 'codecs\.opensuse\.org' "$f"; then sed -i 's/^enabled=1/enabled=0/' "$f"; fi; done; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
             install: zypper --non-interactive --quiet install
             proof: dbus-1-daemon keepassxc qt6-wayland
     container:

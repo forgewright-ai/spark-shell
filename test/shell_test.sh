@@ -7565,6 +7565,9 @@ STUB
     ans 1 | jq -r '.result.contents[0].text' | jq -e --arg target "$_btref" '([.rows[] | select(.tool.name == "bt_remove")] == []) and ([.rows[] | select(.text == "MAJOR V")][0] | .more == [{name: "bt_remove", arguments: {name: $target}, said: "remove"}] and .page != null)' >/dev/null \
         && ans 2 | jq -r '.result.contents[0].text' | jq -e '.lines[0] == "MAJOR V" and (.lines | index("connected   yes")) and (.lines | index("address     00:25:D1:4A:C2:AA"))' >/dev/null \
         && ok "provide bt: remove is behind a paired device, no row of its own; Space shows a device, connected, paired, its address (#169)" || bad "bt remove behind" "$(head -c 1200 "$H/mcp.out")"
+    ans 1 | jq -r '.result.contents[0].text' | jq -e --arg a "$_btadapter" '[.rows[] | select(.switch)] | length == 1 and (.[0] | .text == "bluetooth" and .also == "turn off" and .tool == null
+            and .switch == {on: true, turn_on: {name: "bt_power", arguments: {state: "on", adapter: $a}}, turn_off: {name: "bt_power", arguments: {state: "off", adapter: $a}}})' >/dev/null \
+        && ok "provide bt: the adapter's power is a switch, both its calls with the adapter" || bad "bt switch" "$(head -c 1200 "$H/mcp.out")"
     rm -f "$blog"; st=0; out=$(sh "$SH" bar panel bt disconnect "$_btref" 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = 'selected Bluetooth device disconnected' ] && grep -qx 'disconnect 00:25:D1:4A:C2:AA' "$blog" && [ -e "$H/bt-none" ] \
         && ok "panel bt disconnect NAME: the device's address told to bluetoothctl, and done because the device is connected no more, whatever sentence bluetoothctl says (v0.170.1)" || bad "bt disconnect" "st=$st $out; $(cat "$blog" 2>&1)"
@@ -8981,8 +8984,8 @@ if [ "$(uname -s)" != Darwin ]; then
         && [ "$(rows 4 | jq -r .state)" = '9 processes' ] && [ "$(ans 5 | jq -r '.result.contents[0].text | fromjson | .lines[2:5] | join("|")')" = 'processes   2|ids         4194405, 4194406|user        you' ] \
         && ok "system running: a program its command's name (a script by its script), its processes one row, a kernel thread left out; end on the person's own alone, not the desktop's parts or the dialog; its view" || bad "system running" "$(rows 4) $(ans 5)"
     # the memory guard's row closes the page, after a gap: its state, and the step to the other one
-    [ "$(rows 4 | jq -c '.rows[-2:] | [.[0].id, (.[1] | .id, .text, .columns, .line, .tool)]')" = "$(jq -cn --arg s "$SEP" '["system:gap:1", "system:memory-guard", "memory guard", ["on"], "memory guard \($s) on", {name: "system_memory_guard", arguments: {state: "off"}, said: "turn off"}]')" ] \
-        && ok "system running: the memory guard's row last, after a gap, on with the step that turns it off (v0.200)" || bad "system memory guard row" "$(rows 4 | jq -c '.rows[-2:]')"
+    [ "$(rows 4 | jq -c '.rows[-2:] | [.[0].id, (.[1] | .id, .text, .columns, .line, .tool, .switch.on, .switch.turn_off)]')" = "$(jq -cn --arg s "$SEP" '["system:gap:1", "system:memory-guard", "memory guard", ["on"], "memory guard \($s) on", null, true, {name: "system_memory_guard", arguments: {state: "off"}}]')" ] \
+        && ok "system running: the memory guard's row last, after a gap, a switch that is on (v0.200)" || bad "system memory guard row" "$(rows 4 | jq -c '.rows[-2:]')"
 # the memory the system page says (purple's line 102, the owner's words): where the firmware sets a share of the machine's
 # memory aside for an integrated GPU, the machine's total (the kernel's memory blocks and the share) and the share; "about"
 # where the blocks cannot be read; a card with memory of its own, or no card, as it was
@@ -13154,6 +13157,19 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/hrows.json"
     jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 2, set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} and .columns == ["the theme gives icons"] and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
         && ok "provide home rows (#230, v0.193, #a5-cascade): show, one line, its steps icons, names and the theme's, the last lit while it follows, and the row's words say what the theme gives, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
+    # a switch that cannot act says why in place of its two words: home's that need spark, where spark is not (#a5-home-consistency)
+    _hsp='[.rows[] | select(.id == "home:row:semantic" or .id == "home:row:attach" or .id == "home:row:model") | [(.muted // false), (.switch != null), .columns]]'
+    [ ! -e "$H/.local/bin/spark" ] || mv "$H/.local/bin/spark" "$H/spark.keep"
+    if command -v spark >/dev/null 2>&1; then echo "  provide home rows without spark: not tested, spark is on this machine's PATH"
+    else
+        mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hs0=$(ans 1 | jq -r '.result.contents[0].text' | jq -c "$_hsp")
+        printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
+        mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hs1=$(ans 1 | jq -r '.result.contents[0].text' | jq -c "$_hsp | map(.[0:2])")
+        [ "$_hs0" = '[[true,false,["needs spark"]],[true,false,["needs spark"]],[true,false,["needs spark"]]]' ] && [ "$_hs1" = '[[false,true],[false,true],[false,true]]' ] \
+            && ok "provide home rows: where spark is not, search by meaning, attach and model are muted and say they need it, with no switch to flip; with spark each is a switch" || bad "home switches without spark" "$_hs0 | $_hs1"
+        rm -f "$H/.local/bin/spark"
+    fi
+    [ ! -e "$H/spark.keep" ] || mv "$H/spark.keep" "$H/.local/bin/spark"
     mcp home "$(call 1 home_view '{"to":"names"}')" "$(call 2 home_view '{"to":"names"}')" "$(call 3 home_view '{"to":"maybe"}')" "$(call 4 home_icons '{"to":"on"}')" "$(call 5 home_view '{"to":"names"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'home shows names' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "home_view" and .arguments.to == "icons"' >/dev/null \
         && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'home shows names already' ] && ans 3 | jq -e '.error.message | startswith("home_view:")' >/dev/null \
@@ -13243,9 +13259,11 @@ fi
 # and DISPLAY_ key of config.example is set by a row, BAR_OVERFLOW and DIALOG_TALK aside. It fails on v0.192's rows,
 # where text size stood on theme and bar, and the screensaver on display and theme
 cp "$cfg" "$H/cfg.guard"; printf 'DESKTOP=sway\nTHEME=nord\nDISPLAY_SAVER=art\n' > "$cfg"
+_gsp=''; [ -e "$H/.local/bin/spark" ] || { _gsp=1; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"; }   # with spark: without it home's rows that need it set nothing
 for _gp in theme display bar home; do
     mcp "$_gp" "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_gp/rows\"}")" && ans 1 | jq -c --arg p "$_gp" '.result.contents[0].text | fromjson | {page: $p, rows: .rows}'
 done > "$H/guard.json"
+[ -z "$_gsp" ] || rm -f "$H/.local/bin/spark"
 cp "$H/cfg.guard" "$cfg"
 _gd=$(jq -rs '
     def own: select(.id | test("^(display|theme):(screen|brightness|touch)[:/]|^theme:settings:|^theme:show:|^theme:more$") | not);
@@ -14126,8 +14144,8 @@ else
     export DBUS_SESSION_BUS_ADDRESS=unix:path=/nowhere   # the rest of the notifications' tests have a bus by name
     rows notifications > "$H/n.json"
     jq -e '.state == "1 on the screen"
-        and ([.rows[] | .text] == ["turn on do not disturb", "dismiss the one on the screen", "show the last one again", "Build passed", "New mail from Ada", "New mail from Ada"])
-        and (.rows[0].tool == {name: "notifications_do_not_disturb", arguments: {state: "on"}}) and (.rows[1].tool.name == "notifications_dismiss") and (.rows[2].tool.name == "notifications_restore")
+        and ([.rows[] | .text] == ["do not disturb", "dismiss the one on the screen", "show the last one again", "Build passed", "New mail from Ada", "New mail from Ada"])
+        and (.rows[0] | .tool == null and .also == "turn on do not disturb" and .switch == {on: false, turn_on: {name: "notifications_do_not_disturb", arguments: {state: "on"}}, turn_off: {name: "notifications_do_not_disturb", arguments: {state: "off"}}}) and (.rows[1].tool.name == "notifications_dismiss") and (.rows[2].tool.name == "notifications_restore")
         and ([.rows[3:][] | .group] == ["earlier", "earlier", "earlier"]) and (.rows[4].columns == ["aerc"]) and (.rows[3].columns == []) and ([.rows[] | .id] | unique | length) == 6' "$H/n.json" >/dev/null \
         && ok "notifications rows: do not disturb, dismiss what is on the screen, the last one again, then the history, newest first, each its app a column, two alike apart by their id (#71)" || bad "notifications rows" "$(cat "$H/n.json")"
     rm -f "$HOME/bus.asked"
@@ -14136,7 +14154,7 @@ else
         && [ "$(ans 2 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"do not disturb on: notifications wait out of sight"}' ] && [ "$(ans 3 | jq -r .error.message)" = 'notifications_do_not_disturb: state is one of on, off' ] \
         && grep -qx 'DO_NOT_DISTURB=yes' "$HOME/.config/spark-shell/config" && grep -qx 'dnd=yes' "$(nfile look)" && [ "$(grep -c 'SparkShell.Notifications.Reload$' "$HOME/bus.asked")" = 1 ] \
         && ok "notifications do-not-disturb on: the config's word, the server told once through its look file, undo puts it off; asked again, a receipt with nothing to undo (#71)" || bad "dnd on" "$(cat "$H/mcp.out") | $(cat "$HOME/bus.asked" 2>&1)"
-    [ "$(rows notifications | jq -r '.state + " | " + .rows[0].text + " | " + .rows[0].sign')" = 'do not disturb | turn off do not disturb | dot' ] && ok "notifications: with do not disturb on, the row in use turns it off" || bad "dnd row" "$(rows notifications | head -c 300)"
+    [ "$(rows notifications | jq -r '.state + " | " + .rows[0].text + " | " + .rows[0].also + " | " + (.rows[0].switch.on | tostring) + " | " + .rows[0].id')" = 'do not disturb | do not disturb | turn off do not disturb | true | notifications:switch:do_not_disturb' ] && ok "notifications: with do not disturb on, its switch is on, found by the words that turn it off" || bad "dnd row" "$(rows notifications | head -c 300)"
     REM_LOOK=1 sh "$SH" bar status --once 2>/dev/null | jq -e 'any(.[]; .name == "notifications" and (.full_text | test("\u263e")))' >/dev/null && ok "bar: do not disturb is said while it is on, a click opens its section" || bad "bar dnd" "$(REM_LOOK=1 sh "$SH" bar status --once 2>&1 | head -c 400)"
     # the bar's count: the notifications, on the screen (9) and gone (12), that nobody looked at, as the server counts them; a step that looks at one by its id, and at every one
     nb() { REM_LOOK=1 sh "$SH" bar status --once 2>/dev/null | jq -r '[.[] | select(.name == "notifications") | .instance + "=" + (.full_text | gsub("<[^>]*>"; ""))] | join(" ")'; }

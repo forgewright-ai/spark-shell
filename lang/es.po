@@ -10420,14 +10420,14 @@ msgstr "no se puede deshacer"
 msgid "and %d more"
 msgstr "y %d más"
 
-msgid "delete %d for good?"
-msgstr "¿eliminar definitivamente %d?"
+msgid "Delete %d for good?"
+msgstr "¿Eliminar definitivamente %d?"
 
 msgid "nothing recent yet"
 msgstr "nada reciente todavía"
 
-msgid "delete %s for good?"
-msgstr "¿eliminar definitivamente %s?"
+msgid "Delete %s for good?"
+msgstr "¿Eliminar definitivamente %s?"
 
 msgid "its settings"
 msgstr "su configuración"
@@ -11164,6 +11164,340 @@ msgid_plural "notifications restart when the screen is clear: %s notices are sho
 msgstr[0] "las notificaciones se reinician cuando la pantalla quede libre: se muestra %s aviso"
 msgstr[1] "las notificaciones se reinician cuando la pantalla quede libre: se muestran %s avisos"
 
+msgid "unsaved work is lost"
+msgstr "lo que no se guardó se pierde"
+
+msgid "the connection may drop"
+msgstr "la conexión puede cortarse"
+
+msgid "you can add it again"
+msgstr "puede volver a agregarse"
+
+msgid "Shut the machine down?"
+msgstr "¿Apagar el equipo?"
+
+msgid "everything open closes"
+msgstr "todo lo abierto se cierra"
+
+msgid "Restart the machine?"
+msgstr "¿Reiniciar el equipo?"
+
+msgid "Log out?"
+msgstr "¿Cerrar la sesión?"
+
+msgid "every window closes"
+msgstr "todas las ventanas se cierran"
+
+msgid "Empty the trash?"
+msgstr "¿Vaciar la papelera?"
+
+msgid "everything in it is deleted for good"
+msgstr "todo lo que contiene se elimina definitivamente"
+
+msgid "Set up Wi-Fi on this machine?"
+msgstr "¿Configurar el Wi-Fi en este equipo?"
+
+msgid "the network manager is installed and turned on"
+msgstr "se instala y se activa el gestor de red"
+
+msgid "Turn Bluetooth off?"
+msgstr "¿Desactivar el Bluetooth?"
+
+msgid "Turn Bluetooth on?"
+msgstr "¿Activar el Bluetooth?"
+
+msgid "Get the network address automatically?"
+msgstr "¿Obtener la dirección de red automáticamente?"
+
+msgid "Put the network settings back as they were?"
+msgstr "¿Restaurar la configuración de red anterior?"
+
+msgid "Turn the firewall on?"
+msgstr "¿Activar el cortafuegos?"
+
+msgid "you keep it or it goes back by itself"
+msgstr "si no lo confirma, vuelve solo a como estaba"
+
+msgid "Turn the firewall off?"
+msgstr "¿Desactivar el cortafuegos?"
+
+msgid "Take the firewall as it is now?"
+msgstr "¿Aceptar el cortafuegos como está ahora?"
+
+msgid "take it"
+msgstr "aceptar"
+
+msgid "the change that was cut short can't be undone"
+msgstr "el cambio interrumpido no se puede deshacer"
+
+msgid "Keep the firewall as it is now?"
+msgstr "¿Mantener el cortafuegos como está ahora?"
+
+msgid "keep it"
+msgstr "mantener"
+
+msgid "Put the firewall back as it was?"
+msgstr "¿Restaurar el cortafuegos anterior?"
+
+msgid "Put the VPN back as it was?"
+msgstr "¿Restaurar la VPN anterior?"
+
+msgid "Throw the scanned pages away?"
+msgstr "¿Descartar las páginas escaneadas?"
+
+msgid "throw away"
+msgstr "descartar"
+
+msgid "Change what the firewall lets through?"
+msgstr "¿Cambiar lo que deja pasar el cortafuegos?"
+
+msgid "inbound %s"
+msgstr "entrada: %s"
+
+msgid "outbound %s"
+msgstr "salida: %s"
+
+msgid "inbound"
+msgstr "entrada"
+
+msgid "outbound"
+msgstr "salida"
+
+msgid "all ports"
+msgstr "todos los puertos"
+
+msgid "port %s"
+msgstr "puerto %s"
+
+msgid "all interfaces"
+msgstr "todas las interfaces"
+
+msgid "Use the network's own DNS servers?"
+msgstr "¿Usar los servidores DNS de la red?"
+
+msgid "Use the DNS servers %s?"
+msgstr "¿Usar los servidores DNS %s?"
+
+msgid "Set the network address to %s?"
+msgstr "¿Cambiar la dirección de red a %s?"
+
+msgid "Close %s?"
+msgstr "¿Cerrar %s?"
+
+msgid "End %s?"
+msgstr "¿Finalizar %s?"
+
+msgid "Force %s to end?"
+msgstr "¿Forzar el cierre de %s?"
+
+msgid "Remove the %s keyboard layout?"
+msgstr "¿Quitar la distribución de teclado %s?"
+
+msgid "Connect to the network %s?"
+msgstr "¿Conectar a la red %s?"
+
+msgid "Connect to the hidden network %s?"
+msgstr "¿Conectar a la red oculta %s?"
+
+msgid "Disconnect from the network %s?"
+msgstr "¿Desconectar de la red %s?"
+
+msgid "Forget the network %s?"
+msgstr "¿Olvidar la red %s?"
+
+msgid "joining it again takes its password"
+msgstr "para volver a conectar hará falta su contraseña"
+
+msgid "Pair with %s?"
+msgstr "¿Emparejar con %s?"
+
+msgid "pair"
+msgstr "emparejar"
+
+msgid "Connect to %s?"
+msgstr "¿Conectar a %s?"
+
+msgid "Disconnect from %s?"
+msgstr "¿Desconectar de %s?"
+
+msgid "Remove the device %s?"
+msgstr "¿Quitar el dispositivo %s?"
+
+msgid "pair it again to connect"
+msgstr "para conectar hay que emparejarlo de nuevo"
+
+msgid "Add the printer %s?"
+msgstr "¿Agregar la impresora %s?"
+
+msgid "Remove the printer %s?"
+msgstr "¿Quitar la impresora %s?"
+
+msgid "its settings are lost"
+msgstr "su configuración se pierde"
+
+msgid "Print a test page on %s?"
+msgstr "¿Imprimir una página de prueba en %s?"
+
+msgid "print"
+msgstr "imprimir"
+
+msgid "Cancel printing %s?"
+msgstr "¿Cancelar la impresión de %s?"
+
+msgid "cancel printing"
+msgstr "cancelar la impresión"
+
+msgid "Scan a document with %s?"
+msgstr "¿Escanear un documento con %s?"
+
+msgid "scan"
+msgstr "escanear"
+
+msgid "Scan one more page with %s?"
+msgstr "¿Escanear otra página con %s?"
+
+msgid "Scan a photo with %s?"
+msgstr "¿Escanear una foto con %s?"
+
+msgid "Open the drive %s?"
+msgstr "¿Abrir la unidad %s?"
+
+msgid "Close the drive %s?"
+msgstr "¿Cerrar la unidad %s?"
+
+msgid "Eject %s?"
+msgstr "¿Expulsar %s?"
+
+msgid "Lock the drive %s?"
+msgstr "¿Bloquear la unidad %s?"
+
+msgid "Stop connecting %s at login?"
+msgstr "¿Dejar de conectar %s al iniciar sesión?"
+
+msgid "Connect %s at every login?"
+msgstr "¿Conectar %s en cada inicio de sesión?"
+
+msgid "Forget the network drive %s?"
+msgstr "¿Olvidar la unidad de red %s?"
+
+msgid "its password stays in the keyring"
+msgstr "su contraseña queda en el llavero"
+
+msgid "Put the network drive %s back as it was?"
+msgstr "¿Restaurar la unidad de red %s como estaba?"
+
+msgid "Set the time zone to %s?"
+msgstr "¿Cambiar la zona horaria a %s?"
+
+msgid "Delete the theme %s?"
+msgstr "¿Eliminar el tema %s?"
+
+msgid "Remove the password %s?"
+msgstr "¿Quitar la contraseña %s?"
+
+msgid "Stop %s from signing in?"
+msgstr "¿Impedir que %s inicie sesión?"
+
+msgid "disable"
+msgstr "desactivar"
+
+msgid "the account's files stay"
+msgstr "los archivos de la cuenta quedan"
+
+msgid "Remove the account %s and its home folder?"
+msgstr "¿Quitar la cuenta %s y su carpeta personal?"
+
+msgid "its files are deleted for good"
+msgstr "sus archivos se eliminan definitivamente"
+
+msgid "Remove the account %s?"
+msgstr "¿Quitar la cuenta %s?"
+
+msgid "its home folder stays"
+msgstr "su carpeta personal queda"
+
+msgid "Remove the group %s?"
+msgstr "¿Quitar el grupo %s?"
+
+msgid "its members stay"
+msgstr "sus miembros quedan"
+
+msgid "Take %s out of the group %s?"
+msgstr "¿Sacar a %s del grupo %s?"
+
+msgid "take out"
+msgstr "sacar"
+
+msgid "Remove the firewall rule %s?"
+msgstr "¿Quitar la regla del cortafuegos %s?"
+
+msgid "Remove the VPN %s?"
+msgstr "¿Quitar la VPN %s?"
+
+msgid "Change the server of the VPN %s?"
+msgstr "¿Cambiar el servidor de la VPN %s?"
+
+msgid "Change the address of the VPN %s?"
+msgstr "¿Cambiar la dirección de la VPN %s?"
+
+msgid "Change the DNS servers of the VPN %s?"
+msgstr "¿Cambiar los servidores DNS de la VPN %s?"
+
+msgid "Change the routes of the VPN %s?"
+msgstr "¿Cambiar las rutas de la VPN %s?"
+
+msgid "Save the VPN %s?"
+msgstr "¿Guardar la VPN %s?"
+
+msgid "%s selected"
+msgid_plural "%s selected"
+msgstr[0] "%s seleccionado"
+msgstr[1] "%s seleccionados"
+
+msgid "mouse speed"
+msgstr "velocidad del ratón:"
+
+msgid "mouse acceleration"
+msgstr "aceleración del ratón:"
+
+msgid "mouse scroll"
+msgstr "desplazamiento natural del ratón:"
+
+msgid "mouse scroll-speed"
+msgstr "velocidad de desplazamiento del ratón:"
+
+msgid "mouse primary"
+msgstr "botón principal del ratón:"
+
+msgid "touchpad speed"
+msgstr "velocidad del panel táctil:"
+
+msgid "touchpad tap"
+msgstr "tocar para hacer clic:"
+
+msgid "touchpad scroll"
+msgstr "desplazamiento natural del panel táctil:"
+
+msgid "touchpad scroll-speed"
+msgstr "velocidad de desplazamiento del panel táctil:"
+
+msgid "touchpad click"
+msgstr "clic derecho del panel táctil:"
+
+msgid "touchpad typing-off"
+msgstr "panel táctil apagado al escribir:"
+
+msgid "keyboard repeat-delay"
+msgstr "espera de repetición del teclado:"
+
+msgid "keyboard repeat-rate"
+msgstr "velocidad de repetición del teclado:"
+
+msgid "keyboard caps"
+msgstr "tecla Bloq Mayús:"
+
+msgid "keyboard compose"
+msgstr "tecla de composición:"
 msgid "entry removed"
 msgstr "entrada quitada"
 
@@ -11253,3 +11587,14 @@ msgstr "Thunderbird con los colores de tu tema, sin telemetría"
 
 msgid "%s: the new colors from the next time it opens"
 msgstr "%s: los nuevos colores desde la próxima vez que se abra"
+msgid "needs spark"
+msgstr "necesita spark"
+
+msgid "Add the firewall rule %s?"
+msgstr "¿Añadir la regla del cortafuegos %s?"
+
+msgid "Change the firewall rule %s?"
+msgstr "¿Cambiar la regla del cortafuegos %s?"
+
+msgid "it becomes %s"
+msgstr "pasa a ser %s"

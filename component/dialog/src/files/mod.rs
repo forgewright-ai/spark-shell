@@ -303,7 +303,7 @@ impl Batch {
     }
 
     /// A batch purge's one question (#a4-trash-select): the count, up to three names then how many more, and that it
-    /// cannot be undone: "delete 5 for good?", "a.txt, b.pdf, c.zip and 2 more. this can't be undone".
+    /// cannot be undone: "Delete 5 for good?", "a.txt, b.pdf, c.zip and 2 more. this can't be undone".
     pub fn question(&self) -> (String, String) {
         let n = self.steps.len();
         let names: Vec<&str> = self.steps.iter().take(3).map(|(_, name)| name.as_str()).collect();
@@ -314,7 +314,7 @@ impl Batch {
             names.join(", ")
         };
         (
-            spark_theme::lang::tr("delete %d for good?").replace("%d", &n.to_string()),
+            spark_theme::lang::tr("Delete %d for good?").replace("%d", &n.to_string()),
             format!("{}. {}", listed, spark_theme::lang::tr("this can't be undone")),
         )
     }

@@ -902,7 +902,7 @@ fn a_setting_of_names_opens_as_a_list_and_a_pick_sets_it() {
     let rows = &a.folder.as_ref().unwrap().2;
     assert_eq!((rows.title.as_str(), rows.state.as_deref()), ("beside MB16FC", Some("right")));
     let names: Vec<(&str, &str)> = rows.rows.iter().map(|r| (r.text.as_str(), r.sign.as_str())).collect();
-    assert_eq!(names, [("left", "ring"), ("right", "dot"), ("above", "ring"), ("below", "ring")]);
+    assert_eq!(names, [("left", "blank"), ("right", "check"), ("above", "blank"), ("below", "blank")]);
     word(&frame(&mut a, 600.0, 800.0), "above");
     (a.in_list, a.list_keys) = (true, true);
     a.sel = at(&a, "s:beside:value:above");

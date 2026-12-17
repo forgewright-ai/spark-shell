@@ -14,6 +14,23 @@
 - A link clicked in the terminal opens only a web or a mail address; a
   file, data or script address opens nothing.
 
+## v0.222.12
+
+- Do not disturb, mute, Bluetooth, the on-screen keyboard, the memory
+  guard and the battery's warning and shut down are switches, as every
+  other on and off setting is.
+- A question says in plain words what will happen and what it costs.
+- A row's actions open beside its list on every page, with their keys in
+  boxes; the apps' list says F9 for them too.
+- The choice in use has a check in every list, and a click on an option
+  beside the settings list sets it.
+- A keyboard layout shows its name beside its code.
+- What each setting is set to stands in one column.
+
+## v0.222.11
+
+
+
 ## v0.222.10
 
 - VPN opens its page where NetworkManager does not run the network,

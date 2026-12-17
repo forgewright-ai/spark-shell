@@ -1961,7 +1961,7 @@ fn delete_for_good_on_three_selected_rows_asks_once_with_their_names_and_f8_does
                 _ => None,
             })
             .collect();
-        assert_eq!(words.join(" "), "delete 5 for good? a.txt, b.pdf, c.zip and 2 more. this can't be undone");
+        assert_eq!(words.join(" "), "Delete 5 for good? a.txt, b.pdf, c.zip and 2 more. this can't be undone");
         assert!(tool_calls(&calls).is_empty(), "nothing runs before the yes");
         // the yes: the verb's row
         app.light(app.picks().iter().position(|it| matches!(it, Item::Question(true))).unwrap());
@@ -4091,7 +4091,7 @@ fn f8_on_one_trashed_file_asks_with_its_name_that_it_cannot_be_undone() {
             _ => None,
         })
         .collect();
-    assert_eq!(words.join(" "), "delete a.txt for good? this can't be undone");
+    assert_eq!(words.join(" "), "Delete a.txt for good? this can't be undone");
     assert_eq!(app.question_verb(), "delete for good");
     // the row's own actions name the key: F8, as on a selection
     app.escape();
