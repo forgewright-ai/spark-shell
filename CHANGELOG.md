@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.225
+
+- The Gallery's exhibitions, online, from the terminal. `spark-shell theme
+  exhibition` shows the one that is open, its works and their size.
+  `spark-shell theme keep NAME` keeps it, or one of its works: it then
+  works with no network, and your look does not change. `spark-shell theme
+  let go NAME` takes it off your computer; a work in use stays.
+- `spark-shell theme gallery` takes no release of the Gallery older than
+  the newest one today, on a new computer too.
+
 ## v0.224.7
 
 - Tests and CI only; nothing you see changes.
