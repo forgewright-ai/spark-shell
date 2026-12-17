@@ -9873,17 +9873,14 @@ _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)
 [ -z "$(ls -A "$_st")" ] && ok "provide files: a sound's picture stopped midway leaves no folder behind" || bad "sound folder" "$(ls -A "$_st") $(page 2 | head -c 200)"
 # a stop reaches the job more than once: its group is signalled and timeout, at the group's head, passes TERM on. The
-# second TERM ended the job's cleanup midway and the folder stayed (2 or 3 of 10 rounds on dash, v0.205). The job's own
-# text, started under timeout where there is one, then TERM twice back to back, thirty rounds. The stop strikes the
-# moment the folder appears, looked for with no sleep between looks: there mktemp had made the folder and not yet
-# printed its name, so the job had none to remove (1 of 10 rounds on Ubuntu 26.04), and there the tool was being
-# started with its pid not yet kept, so it ran on (10 of 150 rounds on dash), both v0.205.2
-_sj=$(sed -n "/^FILES_SOUND_JOB='/,/'\$/p" "$REPO/src/preview.sh" | sed "1s/^FILES_SOUND_JOB='//; \$s/'\$//")
+# job is started under timeout where there is one, then TERM twice back to back, thirty rounds, the moment its folder
+# appears: as a shell's job it left its folder there, or a tool running on (v0.205, v0.205.2)
+if [ -n "$fixture_python" ]; then
 _sjd=$(tmpd); printf '#!/bin/sh\nsleep 7.25\n' > "$_sjd/tool"; chmod +x "$_sjd/tool"; mkdir "$_sjd/t"
 _sjn=0; _sjr=0
-while [ "$_sjr" -lt 30 ] && [ -n "$_sj" ]; do
-    if command -v timeout >/dev/null 2>&1; then ( TMPDIR=$_sjd/t; export TMPDIR; exec timeout 300 sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 &
-    else ( TMPDIR=$_sjd/t; export TMPDIR; exec sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 & fi
+while [ "$_sjr" -lt 30 ]; do
+    if command -v timeout >/dev/null 2>&1; then ( TMPDIR=$_sjd/t; export TMPDIR; exec timeout 300 "$fixture_python" -I "$REPO/lib/sound_job.py" "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 &
+    else ( TMPDIR=$_sjd/t; export TMPDIR; exec "$fixture_python" -I "$REPO/lib/sound_job.py" "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 & fi
     _sjp=$!
     _sji=0; while [ "$_sji" -lt 5000 ] && [ -z "$(ls -A "$_sjd/t")" ]; do _sji=$((_sji + 1)); done
     kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
@@ -9895,6 +9892,51 @@ while [ "$_sjr" -lt 30 ] && [ -n "$_sj" ]; do
 done
 [ "$_sjr" = 30 ] && [ "$_sjn" = 0 ] && ! ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -qv grep \
     && ok "provide files: a sound's job stopped twice back to back as its folder appears, thirty times, leaves no folder and no tool running (under timeout where there is one, whose pass of the signal is the second stop; without it the two reach the job alone)" || bad "sound double stop" "rounds $_sjr, folders left $_sjn, $(ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -v grep | head -2)"
+# a stop in the copy that is about to become the tool ends it there: a shell's copy took it with the shell's own traps,
+# so it was lost, or on Fedora the copy ran for good (three CI rows on 2026-12-17). The stop is held from the fork on
+# and the tool must never start. And a tool deaf to TERM is killed, the picture of one that ends is moved whole
+cat > "$_sjd/stops.py" <<'PYTHON'
+import importlib.util, os, signal, sys, threading, time
+spec = importlib.util.spec_from_file_location("sound_job", sys.argv[1]); job = importlib.util.module_from_spec(spec); spec.loader.exec_module(job)
+root = sys.argv[2]; folders = os.path.join(root, "f"); os.mkdir(folders); job.tempfile.tempdir = folders
+def tool(name, text):
+    path = os.path.join(root, name)
+    with open(path, "w") as file:
+        file.write("#!/bin/sh\n" + text)
+    os.chmod(path, 0o755)
+    return path
+def run(path):
+    start = time.monotonic(); code = job.main(["job", root + "/o.png", "a file", path])
+    assert os.listdir(folders) == [], "a folder is left"
+    return code, time.monotonic() - start
+ready = job.ready
+def stopped():
+    os.kill(os.getpid(), signal.SIGTERM); ready()
+job.ready = stopped
+code, took = run(tool("early", "echo started > '%s/started'; exec sleep 7.25\n" % root))
+assert code != 0 and took < 3 and not os.path.exists(root + "/started"), ("a stop at the fork", code, took)
+job.ready = ready
+def later():
+    while not os.path.exists(root + "/deaf.on"):
+        time.sleep(0.01)
+    os.kill(os.getpid(), signal.SIGTERM)
+signal.pthread_sigmask(signal.SIG_BLOCK, job.HELD)
+threading.Thread(target=later, daemon=True).start()
+code, took = run(tool("deaf", "trap '' TERM; echo $$ > '%s/deaf.on'; i=0; while [ $i -lt 70 ]; do sleep 0.1; i=$((i + 1)); done\n" % root))
+assert code == 143 and took < 4, ("a tool deaf to TERM", code, took)
+try:
+    os.kill(int(open(root + "/deaf.on").read()), 0)
+    raise AssertionError("the deaf tool runs on")
+except ProcessLookupError:
+    pass
+code, _ = run(tool("draws", "echo picture > \"${1#*=}/00000001.png\"\n"))
+assert code == 0 and open(root + "/o.png").read() == "picture\n" and not os.path.exists(root + "/o.png.new"), ("a picture", code)
+code, _ = run(tool("fails", "exit 3\n"))
+assert code == 1 and run(root + "/none")[0] == 127, ("no picture", code)
+PYTHON
+mkdir "$_sjd/r"; _sje=$("$fixture_python" -I "$_sjd/stops.py" "$REPO/lib/sound_job.py" "$_sjd/r" 2>&1) && [ -z "$_sje" ] \
+    && ok "provide files: a stop that comes before a sound's tool has started keeps it from starting; a tool deaf to TERM is killed; a drawn picture is moved whole, and no folder is left" || bad "sound job stops" "$_sje"
+else printf '  skip sound job stops (no python3)\n'; fi
 # the job that draws it is a program of its own with a text that never changes: a stranger's file name is a word of its
 # own to it, so a name that reads as a command runs nothing and its picture is drawn
 _hn="$PVR/a'b;\$(touch \"\$HOME.hit\").flac"; cp "$PVR/song.flac" "$_hn"; rm -rf "$F2/.cache/spark-shell" "$F2.hit" "$F2/mpv.log"
