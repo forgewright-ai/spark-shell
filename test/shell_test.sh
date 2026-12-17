@@ -15063,7 +15063,8 @@ grep -qi '#2e3440' "$HOME/.mozilla/firefox/abc.default/chrome/userChrome.css" 2>
     && ok "theme firefox on and off in a profile of yours: the theme's colors, then every byte as it was" || bad "theme firefox yours" "$(dasum)"
 # a package the family cannot give: one row, and the rest goes on
 printf '#!/bin/sh\nfor a; do :; done\n[ "$a" != firefox-esr ] || exit 1\necho "install ok installed"\n' > "$H/lx/dpkg-query"
-printf '#!/bin/sh\ncase "$*" in *firefox-esr*) echo "E: Unable to locate package firefox-esr" >&2; exit 100 ;; esac\nexit 0\n' > "$H/lx/sudo"; chmod +x "$H/lx/dpkg-query" "$H/lx/sudo"
+printf '#!/bin/sh\ncase "$*" in *firefox-esr*) echo "E: Unable to locate package firefox-esr" >&2; exit 100 ;; esac\nexit 0\n' > "$H/lx/sudo"; cp "$H/lx/sudo" "$H/lx/apt-get"   # root asks apt-get itself, with no sudo: never the machine's own
+chmod +x "$H/lx/dpkg-query" "$H/lx/sudo" "$H/lx/apt-get"
 out=$(L on terminal --yes 2>&1 || :)
 printf '%s\n' "$out" | grep -q '^todo  *packages  *Firefox ' && [ -f "$HOME/.config/sway/config" ] \
     && ok "default apps: a package that cannot be had is one row, and the desktop is still set up" || bad "default apps no package" "$out"
