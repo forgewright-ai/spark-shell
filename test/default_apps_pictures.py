@@ -81,7 +81,8 @@ def settings(desk):
     desk.until(lambda: (desk.dialog() or {}).get("visible"), "the theme page", 40)
     time.sleep(8)
     grim(desk, "4-theme")
-    for step, keys in (("4-theme-interface", ["Down"] * 4 + ["Return"]), ("4-theme-apps", ["Escape", "Down", "Return"])):
+    for step, keys in (("4-theme-interface", ["Down"] * 5 + ["Return"]), ("4-theme-at-apps", ["Escape", "Down"]),
+                       ("4-theme-apps", ["Return"]), ("4-theme-apps-off", ["Down", "Return"])):
         for key in keys:
             desk.key("-k", key)
             time.sleep(1.5)
@@ -112,6 +113,8 @@ def main():
                 picture(desk, app, step)
                 seed_lives(desk, app, step)
         settings(desk)
+        print("AFTER THE SWITCH", desk.shell("theme", "thunderbird").stdout.strip(), flush=True)
+        desk.shell("theme", "thunderbird", "on")
         for app in APPS:   # last: the driver puts every setting it touched back to the app's default as it ends
             scheme(desk, app, "everforest-dark")
             seed_lives(desk, app, "after the driver")
