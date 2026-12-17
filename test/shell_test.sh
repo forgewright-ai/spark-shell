@@ -15031,6 +15031,11 @@ cp "$daf/prefs.js" "$H/prefs.before"
 L theme nord >/dev/null 2>&1 || :
 grep -qi '#2e3440' "$daf/chrome/userChrome.css" && ! grep -q '#282a36' "$daf/chrome/userChrome.css" && grep -qi '#2e3440' "$dat/chrome/userChrome.css" && cmp -s "$daf/prefs.js" "$H/prefs.before" \
     && ok "default apps: a change of theme is in both apps' stylesheets, their settings untouched" || bad "default apps theme" "$(head -20 "$daf/chrome/userChrome.css")"
+printf '#!/bin/sh\necho "Monaspace Argon"\n' > "$H/lx/fc-list"; chmod +x "$H/lx/fc-list"
+L theme face argon >/dev/null 2>&1 || :
+grep -q 'font-family: "Monaspace Argon"' "$daf/chrome/userChrome.css" && grep -q 'font-family: "Monaspace Argon"' "$dat/chrome/userChrome.css" && ! grep -q Monaspace "$daf/chrome/userContent.css" \
+    && ok "default apps: the desktop's font is in both apps' menus and toolbars as soon as it changes, and in no page" || bad "default apps font" "$(tail -4 "$daf/chrome/userChrome.css")"
+rm -f "$H/lx/fc-list"
 st=0; out=$(L theme firefox off 2>&1) || st=$?
 [ "$st" = 0 ] && [ "$out" = 'Firefox has its own colors from the next time it opens' ] && [ ! -e "$daf/chrome/userChrome.css" ] && [ "$(L theme firefox 2>&1)" = 'Firefox follows the theme off' ] \
     && ok "theme firefox off: the look gone, said in one line" || bad "theme firefox off" "st=$st $out"

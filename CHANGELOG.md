@@ -3,8 +3,8 @@
 ## vnext
 
 - A browser and a mail app with the desktop: Firefox and Thunderbird,
-  from your system's packages, in the colors of your theme with their
-  telemetry off. `spark-shell on` has a row for each, kept on a new
+  from your system's packages, in your theme's colors and font with
+  their telemetry off. `spark-shell on` has a row for each, kept on a new
   machine; a machine set up before gets neither until you ask.
 - Settings > theme > apps: "Firefox follows the theme" and
   "Thunderbird follows the theme". A profile you had before is never

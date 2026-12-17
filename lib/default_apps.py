@@ -37,6 +37,11 @@ PROFILES_INI = (f"[Profile0]\nName=default\nIsRelative=1\nPath={PROFILE}\nDefaul
                 "[General]\nStartWithLastProfile=1\nVersion=2\n")
 COMPATIBILITY = "[Compatibility]\n"   # it names no folder: the app's first start then takes the profile as its own
 COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
+FACE = re.compile(r"[A-Za-z0-9 .+_-]+")   # a font's name that can stand in a stylesheet as it is
+FACE_RULE = """
+/* the desktop's font in the app's own menus and toolbars; a page keeps its own */
+:root, menubar, menupopup, panel, tooltip, button, input, search-textbox { font-family: "%s", system-ui !important; }
+"""
 PREF = re.compile(r'^user_pref\("((?:[^"\\]|\\.)*)",\s*(.*)\);\s*$')
 CHROME, CONTENT = "chrome/userChrome.css", "chrome/userContent.css"
 LOOK = {"firefox": (CHROME, CONTENT), "thunderbird": (CHROME, CONTENT)}
@@ -258,10 +263,10 @@ def prefs_with(text, values):
 # --- the look and the seed
 
 class Dress:
-    """What is put on a profile: the templates with the theme's three colors, and the seed."""
+    """What is put on a profile: the templates with the theme's three colors and the desktop's font, and the seed."""
 
     def __init__(self, app, data, colors, mono):
-        self.app, self.data, self.mono = app, Path(data), mono
+        self.app, self.data, self.mono = app, Path(data), mono if FACE.fullmatch(mono or "") else ""
         for color in colors.values():
             if not COLOR.fullmatch(color or ""):
                 raise Refused("color")
@@ -273,7 +278,7 @@ class Dress:
             text = (self.data / f"{self.app}.{Path(path).name}").read_text(encoding="ascii")
             for name, color in self.colors.items():
                 text = text.replace(f"@{name.upper()}@", color)
-            texts[path] = MARK + text
+            texts[path] = MARK + text + (FACE_RULE % self.mono if path == CHROME and self.mono else "")
         return texts
 
     def seed(self):
