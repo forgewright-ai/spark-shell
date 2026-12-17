@@ -2,6 +2,12 @@
 
 ## vnext
 
+- The firewall, a model answering and talk are switches like every other
+  on and off setting. The clock's 12 or 24 hours and the week's first
+  day each show both choices on one row.
+
+## v0.224.1
+
 - The key row offers F9 only where the lit row has actions; elsewhere
   its key is dimmed and keeps its place.
 - Esc is called back or close on every page and list. Cancel stays for
@@ -13,9 +19,26 @@
   place. VPN and firewall say what is missing in one sentence. What
   should work and does not stays in full ink over its reason: no audio
   system and no keyring too.
-- The firewall, a model answering and talk are switches like every other
-  on and off setting. The clock's 12 or 24 hours and the week's first
-  day each show both choices on one row.
+
+## v0.224
+
+- A browser and a mail app with the desktop: Firefox and Thunderbird,
+  from your system's packages, in your theme's colors and font with
+  their telemetry off. `spark-shell on` has a row for each, kept on a new
+  machine; a machine set up before gets neither until you ask.
+- Settings > theme > apps turns the theme on or off in Firefox and in
+  Thunderbird. A profile you had before is never written until you turn
+  its row on, with the app closed, and turning it off puts back what
+  was there.
+- Web and mail links open in them only where no other app here does.
+- A link clicked in the terminal opens only a web or a mail address; a
+  file, data or script address opens nothing.
+
+## v0.223.1
+
+- After you cancel the shut down at a low battery, the machine stays on.
+  Two countdowns started in the same instant could both run, and the
+  second shut it down.
 
 ## v0.223
 

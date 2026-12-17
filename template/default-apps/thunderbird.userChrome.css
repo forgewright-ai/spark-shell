@@ -1,0 +1,321 @@
+/* Three colors come in: the ground, the text and the accent. Every other one is mixed from them.
+   No size, no light or dark; the font's one rule is added at the end where the system lists it. */
+
+/* the palette and the steps mixed from it: one ramp from ground to text, and the accent */
+:root {
+  --sp-bg: @BG@; --sp-fg: @FG@; --sp-acc: @ACCENT@;
+  --sp-hover: color-mix(in srgb, var(--sp-fg) 6%, var(--sp-bg));
+  --sp-surf: color-mix(in srgb, var(--sp-fg) 5%, var(--sp-bg));
+  --sp-line: color-mix(in srgb, var(--sp-fg) 11%, var(--sp-bg));
+  --sp-hi: color-mix(in srgb, var(--sp-fg) 12%, var(--sp-bg));
+  --sp-hi2: color-mix(in srgb, var(--sp-fg) 20%, var(--sp-bg));
+  --sp-faint: color-mix(in srgb, var(--sp-fg) 32%, var(--sp-bg));
+  --sp-dim: color-mix(in srgb, var(--sp-fg) 50%, var(--sp-bg));
+  --sp-soft: color-mix(in srgb, var(--sp-fg) 72%, var(--sp-bg));
+}
+
+/* the browser-wide roles both apps share: toolbars, fields, panels and the focus ring */
+:root {
+  --lwt-accent-color: var(--sp-bg) !important; --lwt-text-color: var(--sp-fg) !important;
+  --toolbar-bgcolor: var(--sp-surf) !important; --toolbar-color: var(--sp-fg) !important;
+  --toolbox-bgcolor: var(--sp-bg) !important; --toolbox-textcolor: var(--sp-fg) !important;
+  --toolbox-bgcolor-inactive: var(--sp-bg) !important; --toolbox-textcolor-inactive: var(--sp-soft) !important;
+  --tab-selected-bgcolor: var(--sp-hi) !important; --tab-selected-textcolor: var(--sp-fg) !important;
+  --toolbar-field-background-color: var(--sp-bg) !important; --toolbar-field-color: var(--sp-fg) !important;
+  --toolbar-field-border-color: var(--sp-line) !important;
+  --toolbar-field-focus-background-color: var(--sp-bg) !important; --toolbar-field-focus-color: var(--sp-fg) !important;
+  --toolbar-field-focus-border-color: var(--sp-acc) !important;
+  --focus-outline-color: var(--sp-acc) !important; --color-accent-primary: var(--sp-acc) !important;
+  --arrowpanel-background: var(--sp-surf) !important; --arrowpanel-color: var(--sp-fg) !important; --arrowpanel-border-color: var(--sp-line) !important;
+  --panel-background-color: var(--sp-surf) !important; --panel-text-color: var(--sp-fg) !important;
+  --panel-border-color: var(--sp-line) !important; --panel-separator-color: var(--sp-line) !important;
+  --sidebar-background-color: var(--sp-surf) !important; --sidebar-text-color: var(--sp-fg) !important;
+  --urlbarView-highlight-background: var(--sp-hi) !important; --urlbarView-highlight-color: var(--sp-fg) !important;
+  --chrome-content-separator-color: var(--sp-line) !important;
+  /* scrollbars: a thin thumb in the muted text color on no track */
+  scrollbar-color: var(--sp-faint) transparent;
+}
+
+/* the window frame: toolbars, menu bar and status bar sit on the ground */
+#navigator-toolbox, #mail-toolbox, #unifiedToolbarContainer, #tabs-toolbar, #titlebar, menubar, #statusbar, #status-bar {
+  background-color: var(--sp-bg) !important; color: var(--sp-fg) !important; border-color: var(--sp-line) !important;
+}
+#nav-bar, #PersonalToolbar { background-color: var(--sp-surf) !important; color: var(--sp-fg) !important; }
+
+/* menus and panels: one step off the ground, a hairline edge, no shadow halo */
+menupopup, panel {
+  --panel-background: var(--sp-surf) !important; --panel-color: var(--sp-fg) !important; --panel-border-color: var(--sp-line) !important;
+  --panel-background-color: var(--sp-surf) !important; --panel-text-color: var(--sp-fg) !important;
+  --panel-shadow: none !important; --panel-box-shadow: none !important;
+}
+/* the item under the pointer or the keys: a tint, never the system's blue */
+menupopup :is(menuitem, menu)[_moz-menuactive]:not([disabled]) {
+  background-color: var(--sp-hi) !important; color: var(--sp-fg) !important;
+}
+menupopup :is(menuitem, menu)[disabled] { color: var(--sp-dim) !important; }
+menuseparator { border-color: var(--sp-line) !important; }
+
+/* tooltips: the menu surface and the text color */
+tooltip {
+  --tooltip-background: var(--sp-surf) !important; --tooltip-foreground: var(--sp-fg) !important; --tooltip-border: var(--sp-line) !important;
+  background-color: var(--sp-surf) !important; color: var(--sp-fg) !important; border-color: var(--sp-line) !important;
+}
+/* Thunderbird: the quiet pass. Style only through Thunderbird's named roles; never its raw palette steps.
+   One accent, for focus and progress. Selection, hover, unread and flags are steps of the text color. */
+
+/* 1. Thunderbird's semantic tokens, all from the palette (the root of every window and of every component) */
+:root, :host {
+  --color-surface-base: var(--sp-bg) !important; --color-surface-raised: var(--sp-bg) !important;
+  --color-surface-lower: var(--sp-bg) !important; --color-surface-subtle: var(--sp-hover) !important;
+  --color-surface-deep: var(--sp-hi) !important;
+  --color-surface-border: var(--sp-line) !important; --color-surface-border-intense: var(--sp-hi2) !important;
+  --color-text-base: var(--sp-fg) !important; --color-text-base-inverted: var(--sp-bg) !important;
+  --color-text-secondary: var(--sp-soft) !important; --color-text-muted: var(--sp-dim) !important;
+  --color-text-disabled: var(--sp-faint) !important; --color-text-highlight: var(--sp-fg) !important; --color-text-brand: var(--sp-fg) !important;
+  --color-primary-default: var(--sp-acc) !important; --color-primary-soft: var(--sp-hover) !important;
+  --color-primary-hover: color-mix(in srgb, var(--sp-acc) 85%, var(--sp-fg)) !important;
+  --color-primary-pressed: color-mix(in srgb, var(--sp-acc) 70%, var(--sp-fg)) !important;
+  /* the decorative accents (account, folder and badge tints) fall back to the muted text */
+  --color-accent-teal: var(--sp-dim) !important; --color-accent-blue: var(--sp-dim) !important; --color-accent-purple: var(--sp-dim) !important;
+  --color-accent-orange: var(--sp-dim) !important; --color-accent-pink: var(--sp-dim) !important; --color-accent-ink: var(--sp-dim) !important;
+  /* the older layout ramp that panes, calendar and dialogs still read */
+  --layout-background-0: var(--sp-bg) !important; --layout-background-1: var(--sp-bg) !important;
+  --layout-background-2: var(--sp-hover) !important; --layout-background-3: var(--sp-hi) !important; --layout-background-4: var(--sp-hi2) !important;
+  --layout-color-0: var(--sp-fg) !important; --layout-color-1: var(--sp-fg) !important;
+  --layout-color-2: var(--sp-soft) !important; --layout-color-3: var(--sp-dim) !important;
+  --layout-border-0: var(--sp-line) !important; --layout-border-1: var(--sp-hi2) !important; --layout-border-2: var(--sp-faint) !important;
+  /* selection is a tint of the text, read in the text color; the accent is kept for focus */
+  --selected-item-color: var(--sp-hi) !important; --selected-item-text-color: var(--sp-fg) !important;
+  --sidebar-highlight-background-color: var(--sp-hi) !important; --sidebar-highlight-text-color: var(--sp-fg) !important;
+  accent-color: var(--sp-fg) !important;
+  --link-color: var(--sp-fg) !important; --link-color-hover: var(--sp-fg) !important; --link-color-active: var(--sp-soft) !important;
+  --link-color-visited: var(--sp-fg) !important;
+  --new-folder-color: var(--sp-fg) !important; --unread-color: var(--sp-fg) !important;
+  /* the toolkit's page tokens, read by settings, the address book and dialogs */
+  --background-color-canvas: var(--sp-bg) !important; --background-color-box: var(--sp-bg) !important;
+  --text-color: var(--sp-fg) !important; --text-color-deemphasized: var(--sp-soft) !important;
+  --border-color: var(--sp-line) !important; --border-color-interactive: var(--sp-hi2) !important;
+  --in-content-page-background: var(--sp-bg) !important; --in-content-box-background: var(--sp-bg) !important;
+  --in-content-page-color: var(--sp-fg) !important; --in-content-text-color: var(--sp-fg) !important;
+  --in-content-box-border-color: var(--sp-line) !important;
+  --background-color-box-info: transparent !important; --in-content-box-info-border: transparent !important;
+}
+
+/* 2. surfaces: every pane on the ground, separated by one hairline */
+:root { background-color: var(--sp-bg) !important; color: var(--sp-fg) !important; }
+:root {
+  --toolbar-background-color: var(--sp-bg) !important; --toolbar-text-color: var(--sp-fg) !important;
+  --sidebar-background: var(--sp-bg) !important; --sidebar-background-color: var(--sp-bg) !important;
+  --sidebar-color: var(--sp-fg) !important; --sidebar-text-color: var(--sp-fg) !important;
+  --sidebar-border: var(--sp-line) !important; --sidebar-border-color: var(--sp-line) !important;
+  --spaces-bg-color: var(--sp-bg) !important; --spaces-bg-image: none !important; --spaces-button-text-color: var(--sp-dim) !important;
+  --spaces-button-active-bg-color: var(--sp-hi) !important; --spaces-button-active-text-color: var(--sp-fg) !important;
+  --tree-view-bg: var(--sp-bg) !important; --tree-view-color: var(--sp-soft) !important;
+  --tree-view-header-hover-bg: var(--sp-hover) !important; --tree-view-header-hover-active-bg: var(--sp-hi) !important;
+  --toolbarseparator-color: var(--sp-line) !important; --lwt-tabs-border-color: var(--sp-line) !important;
+  --tab-selected-background: var(--sp-bg) !important; --tab-hover-background: var(--sp-hover) !important;
+  --tabs-toolbar-background-color: var(--sp-bg) !important; --tabs-toolbar-box-shadow: none !important;
+}
+/* the tab strip: on the ground with one hairline under it, no inset shade */
+#tabs-toolbar { background-image: none !important; background-color: var(--sp-bg) !important; box-shadow: none !important;
+  border-bottom: 1px solid var(--sp-line) !important; }
+/* tab labels: the open tab in the text color, the rest a step back */
+.tabmail-tab { color: var(--sp-soft) !important; }
+.tabmail-tab[selected] { color: var(--sp-fg) !important; }
+.tabmail-tab .tab-background { box-shadow: none !important; }
+
+/* 3. the search field, by Thunderbird's own names for it: ground, hairline, accent edge when focused */
+:root {
+  --search-bar-background: var(--sp-bg) !important; --search-bar-focus-background: var(--sp-bg) !important;
+  --search-bar-color: var(--sp-fg) !important; --search-bar-border-color: var(--sp-line) !important;
+  --search-field-placeholder: var(--sp-dim) !important;
+}
+
+/* 4. lists: hover, selected, selected-but-unfocused and current are steps of one tint; no card boxes */
+:root {
+  --tree-card-background: transparent !important; --tree-card-border: transparent !important;
+  --tree-card-border-hover: transparent !important; --tree-card-background-hover: var(--sp-hover) !important;
+  --tree-card-background-current: transparent !important; --tree-card-background-current-unfocused: transparent !important;
+  --tree-card-background-selected: var(--sp-hi) !important; --tree-card-background-selected-current: var(--sp-hi) !important;
+  --tree-card-background-selected-unfocused: var(--sp-hover) !important;
+  --tree-card-background-selected-current-unfocused: var(--sp-hover) !important;
+  --tree-card-background-selected-current-unfocused-hover: var(--sp-hover) !important;
+  --tree-card-border-selected: transparent !important; --tree-card-border-selected-unfocused: transparent !important;
+  --tree-card-border-focus: transparent !important;
+  --listbox-selected-bg: var(--sp-hover) !important; --listbox-focused-selected-bg: var(--sp-hi) !important;
+  --listbox-selected-color: var(--sp-fg) !important; --listbox-focused-selected-color: var(--sp-fg) !important;
+  --listbox-hover: var(--sp-hover) !important; --listbox-selected-outline: transparent !important;
+  --listbox-focused-selected-outline: transparent !important;
+  --treeitem-background-selected: var(--sp-hi) !important; --treeitem-background-active: var(--sp-hi) !important;
+  --treeitem-background-hover: var(--sp-hover) !important; --treeitem-text-active: var(--sp-fg) !important;
+  --treeitem-outline-hover: transparent !important;
+  --list-container-border: transparent !important; --list-container-border-hover: transparent !important;
+  --list-container-border-selected: transparent !important; --list-container-border-selected-current: transparent !important;
+  --list-container-border-selected-focused: transparent !important; --list-container-border-selected-current-focused: transparent !important;
+  --list-container-background-hover: var(--sp-hover) !important;
+  --list-container-background-selected: var(--sp-hover) !important; --list-container-background-selected-current: var(--sp-hover) !important;
+  --list-container-background-selected-focused: var(--sp-hi) !important; --list-container-background-selected-current-focused: var(--sp-hi) !important;
+  /* unread and flagged marks in the text color: the weight carries unread, the shape carries flagged */
+  --unread-indicator-fill: var(--sp-fg) !important; --unread-indicator-stroke: var(--sp-fg) !important;
+  --thread-pane-flag-fill: var(--sp-fg) !important; --thread-pane-flag-stroke: var(--sp-fg) !important;
+  --thread-line-color: var(--sp-line) !important;
+  --new-subject-color: var(--sp-fg) !important; --new-color: var(--sp-fg) !important;
+}
+
+/* 5. folders: one muted icon color for every folder kind; counts as plain muted numbers */
+:root {
+  --folder-color-inbox: var(--sp-dim) !important; --folder-color-draft: var(--sp-dim) !important; --folder-color-sent: var(--sp-dim) !important;
+  --folder-color-archive: var(--sp-dim) !important; --folder-color-spam: var(--sp-dim) !important; --folder-color-trash: var(--sp-dim) !important;
+  --folder-color-template: var(--sp-dim) !important; --folder-color-newsletter: var(--sp-dim) !important; --folder-color-outbox: var(--sp-dim) !important;
+  --folder-color-folder: var(--sp-dim) !important; --folder-color-folder-filter: var(--sp-dim) !important;
+  --folder-color-rss: var(--sp-dim) !important; --folder-color-unified: var(--sp-dim) !important;
+  --folderpane-unread-count-background: transparent !important; --folderpane-unread-count-text: var(--sp-soft) !important;
+  --folderpane-unread-new-count-background: transparent !important; --folderpane-unread-new-count-text: var(--sp-fg) !important;
+  --folderpane-total-count-background: transparent !important; --folderpane-total-count-text: var(--sp-dim) !important;
+}
+/* the counts themselves: no pill edge, regular weight */
+.unread-count, .total-count { border: 0 !important; font-weight: normal !important; }
+/* the account's own icon in the folder list: the same muted color as every folder, not the brand blue */
+li[data-server-type] > .container > .icon { --icon-color: var(--sp-dim) !important; }
+
+/* 6. buttons: primary actions are a tint with text, not a filled brand color; ghost buttons stay bare */
+:root {
+  --button-background-color: var(--sp-hover) !important; --button-text-color: var(--sp-fg) !important;
+  --button-border-color: var(--sp-line) !important;
+  --button-hover-background-color: var(--sp-hi) !important; --button-active-background-color: var(--sp-hi2) !important;
+  --button-primary-background-color: var(--sp-hi) !important; --button-primary-text-color: var(--sp-fg) !important;
+  --button-primary-hover-background-color: var(--sp-hi2) !important; --button-primary-active-background-color: var(--sp-hi2) !important;
+  --button-primary-border-color: transparent !important; --button-primary-shadow: none !important; --button-primary-hover-shadow: none !important;
+  --button-background-color-primary: var(--sp-hi) !important; --button-background-color-primary-hover: var(--sp-hi2) !important;
+  --button-background-color-primary-active: var(--sp-hi2) !important; --button-border-color-primary: transparent !important;
+  --button-text-color-primary: var(--sp-fg) !important;
+  --primary-button-background: var(--sp-hi) !important; --primary-button-color: var(--sp-fg) !important;
+  --primary-button-background-hover: var(--sp-hi2) !important; --primary-button-background-active: var(--sp-hi2) !important;
+  --primary-button-border: transparent !important;
+  --accent-button-background-hover: var(--sp-hi2) !important; --accent-button-background-active: var(--sp-hi2) !important;
+  --accent-button-border: transparent !important;
+  --toolbarbutton-header-bordercolor: transparent !important;
+  --toolbarbutton-hover-bordercolor: transparent !important; --toolbarbutton-active-bordercolor: transparent !important;
+  --toolbar-button-hover-border-color: transparent !important; --toolbar-button-active-border-color: transparent !important;
+  --toolbarbutton-hover-background: var(--sp-hover) !important; --toolbar-button-hover-background-color: var(--sp-hover) !important;
+  --toolbarbutton-icon-fill-attention: var(--sp-acc) !important;
+}
+
+/* 7. the three-pane header bars: on the ground, with a hairline under them and no shade */
+#folderPaneHeaderBar, #threadPaneHeaderBar, #quickFilterBarContainer, #quick-filter-bar, #messageHeader, #headingWrapper {
+  background-color: var(--sp-bg) !important; box-shadow: none !important; border-color: var(--sp-line) !important;
+}
+/* "New Message": the same quiet tint as every primary action (New Event, New Contact), no edge */
+#folderPaneWriteMessage { background-color: var(--sp-hi) !important; color: var(--sp-fg) !important; border-color: transparent !important; box-shadow: none !important; }
+#folderPaneWriteMessage:hover { background-color: var(--sp-hi2) !important; }
+/* the list header: the folder name never cut to a stub; the count gives way first */
+.list-header-title { flex-shrink: 0 !important; }
+.thread-pane-count-info { min-width: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; color: var(--sp-dim) !important; }
+/* the message header buttons: bare text and icon, a tint only under the pointer */
+.message-header-view-button { background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.message-header-view-button:not([disabled]):hover { background-color: var(--sp-hover) !important; }
+
+/* the round initial beside a sender or contact: a text tint, not gray */
+:root { --recipient-avatar-background-color: var(--sp-hi) !important; --recipient-avatar-color: var(--sp-soft) !important; }
+
+/* 8. the message list rows */
+/* unread: the text color and bold; read: the secondary text; never a colored subject */
+tr[data-properties~="unread"] :is(.card-container, .subject, .sender, .correspondent), tr[data-properties~="new"] .subject { color: var(--sp-fg) !important; }
+/* cards: no edge and no shadow, the tint alone marks a row */
+.card-container { border-color: transparent !important; box-shadow: none !important; }
+/* tags lose their color: the row keeps the text color and the tag shows as a mark in it */
+#threadTree tr, #threadTree .table-layout { --tag-color: initial !important; --tag-contrast-color: initial !important; }
+/* the five standard tags, wherever Thunderbird reads their color: the text color */
+:root {
+  --tag-\$label1-backcolor: var(--sp-fg) !important; --tag-\$label2-backcolor: var(--sp-fg) !important; --tag-\$label3-backcolor: var(--sp-fg) !important;
+  --tag-\$label4-backcolor: var(--sp-fg) !important; --tag-\$label5-backcolor: var(--sp-fg) !important;
+}
+/* a tag the user colored himself: the card's tag mark goes gray rather than carry an outside color */
+thread-card-tags { filter: grayscale(1) !important; }
+/* tags in the message header: text on a tint, not a colored label */
+#messageHeader .tag, mail-tagfield .tag { background-color: var(--sp-hi) !important; color: var(--sp-fg) !important; border-color: transparent !important; }
+/* the outlined star on every unflagged row is noise: show it only under the pointer or on the selected row */
+#threadTree tr:not([data-properties~="flagged"]):not(:hover):not(.selected) .tree-button-flag { opacity: 0 !important; }
+/* the same for the table's per-row junk flame and the read dot: shown only where they say something */
+#threadTree tr:not([data-properties~="junk"]):not(:hover):not(.selected) .tree-button-spam,
+#threadTree tr:not([data-properties~="unread"]):not(:hover):not(.selected) .tree-button-unread { opacity: 0 !important; }
+/* message state icons (replied, forwarded, redirected) in the muted text color, not purple, blue and orange */
+#threadTree tr :is(.subject-line img, .state, .replied, .forwarded, .redirected) { fill: var(--sp-dim) !important; stroke: var(--sp-dim) !important; }
+/* new mail: a small mark in the text color, not a yellow sparkle */
+#threadTree tr[data-properties~="new"] { --read-status-fill: var(--sp-fg) !important; --read-status-stroke: var(--sp-fg) !important; }
+#threadTree tr[data-properties~="new"] .subject-line img, #folderTree .new-icon { fill: var(--sp-fg) !important; stroke: var(--sp-fg) !important; }
+/* the dot on a thread with unread replies: the text color, not green */
+#threadTree tr button.twisty::before { fill: var(--sp-fg) !important; stroke: var(--sp-fg) !important; }
+/* the flag in the message header: the text color, like the flag in the list */
+button.email-action-flagged.flagged { fill: var(--sp-fg) !important; stroke: var(--sp-fg) !important; }
+/* focus in a list: no box around the whole list; a thin accent mark on the selected row of the focused list */
+tree-view:focus-visible, [is="tree-view-table-body"]:focus-visible, #folderTree:focus-visible, #cards:focus-visible, #books:focus-visible { outline: none !important; }
+#threadTree:focus-within tr.selected .card-container,
+#threadTree:focus-within tr.selected.table-layout > td:first-child,
+:is(#folderTree, #books):focus-within li.selected > .container,
+#books:focus-within li.selected { box-shadow: inset 2px 0 0 var(--sp-acc) !important; }
+
+/* 9. calendar: the views on the ground, events as text-tinted blocks, no calendar or brand colors */
+:root {
+  --viewBackground: var(--sp-bg) !important; --viewColor: var(--sp-fg) !important; --viewBorderColor: var(--sp-line) !important;
+  --viewCalendarHeaderBackground: var(--sp-bg) !important; --viewHighlightBorderColor: var(--sp-hi2) !important;
+  --viewTodayBackground: var(--sp-hover) !important; --viewTodayColor: var(--sp-fg) !important;
+  --viewTodayLabelColor: var(--sp-fg) !important; --viewTodayLabelBackground: transparent !important;
+  --viewTodayOffBackground: var(--sp-hover) !important; --viewTodayDayLabelBackground: var(--sp-hi) !important;
+  --viewTodayWeekendBackground: var(--sp-hover) !important; --viewWeekendBackground: var(--sp-bg) !important;
+  --viewHeaderSelectedBackground: var(--sp-hi) !important; --viewDayBoxSelectedBackground: transparent !important;
+  --viewDayBoxOffSelectedBackground: var(--sp-hover) !important; --viewDayBoxOtherSelectedBackground: var(--sp-hover) !important;
+  --viewMonthOtherBackground: var(--sp-bg) !important; --viewMonthDayOtherBackground: var(--sp-bg) !important;
+  --viewMonthDayBoxSelectedColor: var(--sp-fg) !important; --viewMonthDayBoxLabelColor: var(--sp-fg) !important;
+  --viewMonthWeekLabelBackground: var(--sp-hover) !important; --viewMonthDayOffLabelBackground: var(--sp-hover) !important;
+  --viewOffTimeBackground: var(--sp-bg) !important; --viewTimeBoxColor: var(--sp-dim) !important;
+  --viewDayLabelSelectedColor: var(--sp-fg) !important; --viewDayLabelSelectedBackground: var(--sp-hi) !important;
+  --viewDragboxColor: var(--sp-fg) !important; --viewDragboxBackground: var(--sp-hi2) !important; --viewDropshadowBackground: var(--sp-hi2) !important;
+  --calendar-view-toggle-background: transparent !important; --calendar-view-toggle-hover-background: var(--sp-hover) !important;
+  --calendar-view-toggle-active-background: var(--sp-hi2) !important; --calendar-view-toggle-selected-background: var(--sp-hi) !important;
+  --calendar-view-toggle-selected-hover-background: var(--sp-hi) !important; --calendar-view-toggle-shadow-color: transparent !important;
+  --calendar-view-toggle-border-color: var(--sp-line) !important;
+}
+/* events: a tint of the text with the text color, whatever color the calendar was given; the selected one is darker */
+.calendar-color-box { --item-backcolor: var(--sp-hi) !important; --item-forecolor: var(--sp-fg) !important; box-shadow: none !important; }
+.calendar-color-box[selected] { --item-backcolor: var(--sp-hi2) !important; }
+/* the chosen day's heading and today's label: bold text, since Thunderbird draws them in the selection color */
+.day-column-selected .day-column-heading, calendar-day-label[relation="today"] { color: var(--sp-fg) !important; font-weight: bold !important; }
+/* now: a hairline in the accent across today, the calendar's one moving mark */
+.timeIndicator, .timeIndicator-minimonth { border-color: var(--sp-acc) !important; }
+/* the event search list above the views: a plain list on the ground */
+tree, treecols, treecol, treecolpicker { background-color: var(--sp-bg) !important; color: var(--sp-fg) !important;
+  border-color: var(--sp-line) !important; box-shadow: none !important; background-image: none !important; }
+/* its selected row: the same tint as every other list */
+treechildren::-moz-tree-row(selected) { background-color: var(--sp-hi) !important; }
+treechildren::-moz-tree-cell-text(selected) { color: var(--sp-fg) !important; }
+/* the calendar's dot in the list: muted, like a folder icon */
+.calendar-color { background-color: var(--sp-dim) !important; }
+/* the small month: no box, muted week numbers, today in bold text, the chosen day a tint */
+calendar-minimonth {
+  --mmMainBackground: var(--sp-bg) !important; --mmMainBorderColor: transparent !important;
+  --mmBoxBackground: var(--sp-bg) !important; --mmBoxBorderColor: transparent !important; --mmBoxItemColor: var(--sp-dim) !important;
+  --mmDayColor: var(--sp-fg) !important; --mmDayOtherColor: var(--sp-faint) !important; --mmDayWeekColor: var(--sp-dim) !important;
+  --mmDayTodayColor: var(--sp-fg) !important; --mmDayTodayBackground: var(--sp-hi) !important; --mmDayTodayBorderColor: transparent !important;
+  --mmDaySelectedColor: var(--sp-fg) !important; --mmDaySelectedBackground: var(--sp-hover) !important; --mmDaySelectedBorderColor: var(--sp-hi2) !important;
+  --mmDaySelectedTodayBackground: var(--sp-hi) !important; --mmDaySelectedTodayBorderColor: var(--sp-hi2) !important;
+  --mmDayBusyColor: var(--sp-fg) !important; --mmHighlightColor: var(--sp-fg) !important;
+  --mmHighlightBackground: var(--sp-hi) !important; --mmHighlightBorderColor: var(--sp-hi2) !important;
+}
+
+/* 10. the today pane stays closed: one thing on screen at a time */
+#today-pane-panel, #today-splitter, #today-pane-splitter, #calendar-status-todaypane-button { display: none !important; }
+
+/* 11. compose: header fields and format bar on the ground, fields with a hairline, the accent only at focus */
+#MsgHeadersToolbar, #composeToolbar2, #FormatToolbar, #headers-box, #compose-toolbox, #attachmentArea {
+  background-color: var(--sp-bg) !important; color: var(--sp-fg) !important; border-color: var(--sp-line) !important; box-shadow: none !important;
+}
+#MsgHeadersToolbar :is(input, .address-container, #msgSubject) { background-color: var(--sp-bg) !important; color: var(--sp-fg) !important; border-color: var(--sp-line) !important; }
+#MsgHeadersToolbar :is(.address-container[focused], #msgSubject:focus) { border-color: var(--sp-acc) !important; outline: none !important; }
+/* recipient pills: a light tint, a step darker when selected */
+mail-address-pill { background-color: var(--sp-hover) !important; color: var(--sp-fg) !important; border-color: transparent !important; }
+mail-address-pill[selected] { background-color: var(--sp-hi) !important; }
+
+/* 12. progress and the status bar: the accent for progress, nothing else colored */
+progress, .progressmeter-statusbar { accent-color: var(--sp-acc) !important; }
+#status-bar, #statusbar { border-top: 1px solid var(--sp-line) !important; }

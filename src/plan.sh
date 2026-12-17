@@ -6,18 +6,18 @@
 # Enter alone goes to the question. A row's base is what the config says now;
 # only a row whose mark differs from its base writes its keys, so a machine set
 # up before keeps its own state through Enter and y. A fresh machine (no
-# config) starts with every part it can have kept. Rows 6 to 9 cannot be had
-# yet. on --yes and on --dry-run show no screen and take its marks as they
+# config) starts with every part it can have kept. Rows 6 and 7 cannot be
+# had yet. on --yes and on --dry-run show no screen and take its marks as they
 # start (the owner, 2026-12-15: the designed experience from the start). on
 # terminal takes none: the terminal, and the parts the config already holds.
 PLAN_SHOWN=''
-plan_base() {   # -> the four bases from the config, yes or no: desktop login quiet voice
+plan_base() {   # -> the six bases from the config, yes or no: desktop login quiet voice browser mail
     ( config_load >/dev/null 2>&1
       _pd=no; [ "$DESKTOP" != sway ] || _pd=yes
       _pl=no; [ "$LOGIN" != yes ] || _pl=yes
       _pq=no; [ "${QUIET_BOOT:-no}" != yes ] || _pq=yes
       _pv=yes; [ "${VOICE:-yes}" != no ] || _pv=no
-      printf '%s %s %s %s\n' "$_pd" "$_pl" "$_pq" "$_pv" )
+      printf '%s %s %s %s %s %s\n' "$_pd" "$_pl" "$_pq" "$_pv" "$DESKTOP_BROWSER" "$DESKTOP_MAIL" )
 }
 plan_why() {   # plan_why N -> why row N cannot be had here, or nothing
     case $1 in
@@ -26,15 +26,17 @@ plan_why() {   # plan_why N -> why row N cannot be had here, or nothing
         4) boot_refusal "$(boot_shape)" ;;
         5) _pwy=$(plan_voice_na); if [ -n "$_pwy" ]; then printf '%s\n' "$_pwy"
            elif [ "$PLAN_D" != yes ]; then echo "$(tl 'it needs the desktop (2)')"; fi ;;
-        6|7|8|9) echo "$(tl 'cannot be had yet')" ;;
+        8|9) _pwy=$(desktop_na); if [ -n "$_pwy" ]; then printf '%s\n' "$_pwy"
+           elif [ "$PLAN_D" != yes ]; then echo "$(tl 'it needs the desktop (2)')"; fi ;;
+        6|7) echo "$(tl 'cannot be had yet')" ;;
     esac
 }
 plan_voice_na() { if [ -n "$(desktop_na)" ]; then desktop_na; elif ! wallpaper_target >/dev/null 2>&1; then echo "$(tl 'no speech build for this machine yet')"; fi; }   # -> why voice cannot be had here, whatever the desktop's mark
-plan_based() { case $1 in 2) echo "$PLAN_BD" ;; 3) echo "$PLAN_BL" ;; 4) echo "$PLAN_BQ" ;; 5) echo "$PLAN_BV" ;; esac; }   # plan_based N -> yes or no, row N's base: what the config says
-plan_get() { case $1 in 2) echo "$PLAN_D" ;; 3) echo "$PLAN_L" ;; 4) echo "$PLAN_Q" ;; 5) echo "$PLAN_V" ;; esac; }   # plan_get N -> yes or no, row N's mark
-plan_set() { case $1 in 2) PLAN_D=$2 ;; 3) PLAN_L=$2 ;; 4) PLAN_Q=$2 ;; 5) PLAN_V=$2 ;; esac; }   # plan_set N yes|no
-plan_flip() {   # plan_flip N -- row N's mark the other way; voice brings the desktop, a dropped desktop takes voice's mark off the screen
-    if [ "$1" = 5 ] && [ "$PLAN_D" != yes ]; then PLAN_D=yes; PLAN_V=yes; return 0; fi
+plan_based() { case $1 in 2) echo "$PLAN_BD" ;; 3) echo "$PLAN_BL" ;; 4) echo "$PLAN_BQ" ;; 5) echo "$PLAN_BV" ;; 8) echo "$PLAN_BB" ;; 9) echo "$PLAN_BM" ;; esac; }   # plan_based N -> yes or no, row N's base: what the config says
+plan_get() { case $1 in 2) echo "$PLAN_D" ;; 3) echo "$PLAN_L" ;; 4) echo "$PLAN_Q" ;; 5) echo "$PLAN_V" ;; 8) echo "$PLAN_B" ;; 9) echo "$PLAN_M" ;; esac; }   # plan_get N -> yes or no, row N's mark
+plan_set() { case $1 in 2) PLAN_D=$2 ;; 3) PLAN_L=$2 ;; 4) PLAN_Q=$2 ;; 5) PLAN_V=$2 ;; 8) PLAN_B=$2 ;; 9) PLAN_M=$2 ;; esac; }   # plan_set N yes|no
+plan_flip() {   # plan_flip N -- row N's mark the other way; voice, the browser and mail bring the desktop, a dropped desktop takes their marks off the screen
+    case $1 in 5|8|9) [ "$PLAN_D" = yes ] || { PLAN_D=yes; plan_set "$1" yes; return 0; } ;; esac
     if [ "$(plan_get "$1")" = yes ]; then plan_set "$1" no; else plan_set "$1" yes; fi
 }
 plan_line() {   # plan_line N NAME WORDS -- one row, wrapped within 80 under its words
@@ -72,8 +74,8 @@ plan_rows() {   # the screen: the nine rows, then the download, the password, th
     plan_line 5 "$(tl 'voice input')" "$(plan_says 5 "$(tl 'dictation; the speech models, %s' "$(size_mb "$VOICE_SIZE")")")"
     plan_line 6 "$(tl 'local AI')" "$(plan_why 6)"
     plan_line 7 "$(tl "the AI's voice")" "$(plan_why 7)"
-    plan_line 8 "$(tl browser)" "$(plan_why 8)"
-    plan_line 9 "$(tl mail)" "$(plan_why 9)"
+    plan_line 8 "$(tl browser)" "$(plan_says 8 "$(tl 'Firefox in the colors of your theme, its telemetry off')")"
+    plan_line 9 "$(tl mail)" "$(plan_says 9 "$(tl 'Thunderbird in the colors of your theme, its telemetry off')")"
     printf '\n'
     warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")"
     [ "$OS" = Darwin ] || warn_wrap "$(tl password)" "$(tl 'one password (sudo)')"
@@ -83,10 +85,10 @@ plan_rows() {   # the screen: the nine rows, then the download, the password, th
 plan_marks() {   # the rows' bases from the config, and their marks as the screen starts them
     PLAN_SHOWN=1
     set -- $(plan_base)
-    PLAN_BD=$1; PLAN_BL=$2; PLAN_BQ=$3; PLAN_BV=$4
+    PLAN_BD=$1; PLAN_BL=$2; PLAN_BQ=$3; PLAN_BV=$4; PLAN_BB=$5; PLAN_BM=$6
     # a machine set up before (a config, or the seat on with none: an update execs on --yes there): what it has
-    if [ -f "$CONFIG" ] || [ "$OS" = Darwin ] || seat_on; then PLAN_D=$1; PLAN_L=$2; PLAN_Q=$3; PLAN_V=$4
-    else PLAN_D=yes; PLAN_L=yes; PLAN_Q=yes; PLAN_V=yes; fi   # a fresh machine: every part it can have kept
+    if [ -f "$CONFIG" ] || [ "$OS" = Darwin ] || seat_on; then PLAN_D=$1; PLAN_L=$2; PLAN_Q=$3; PLAN_V=$4; PLAN_B=$5; PLAN_M=$6
+    else PLAN_D=yes; PLAN_L=yes; PLAN_Q=yes; PLAN_V=yes; PLAN_B=yes; PLAN_M=yes; fi   # a fresh machine: every part it can have kept
 }
 plan_screen_here() {   # a screen a desktop can show on: a connected display (a DRM connector), or a graphical session already
     for _psh in "$BAR_SYS"/class/drm/card[0-9]*-*/status; do [ "$(cat "$_psh" 2>/dev/null)" != connected ] || return 0; done
@@ -121,7 +123,7 @@ plan_screen() {   # the rows, then a number to change one or Enter to go on; EOF
             '') return 0 ;;
             1) echo "$(tl 'the terminal is always set up')" ;;
             [2-9])
-                if [ "$_pa" = 5 ]; then _paw=$(plan_voice_na); else _paw=$(plan_why "$_pa"); fi
+                if [ "$_pa" = 5 ]; then _paw=$(plan_voice_na); elif [ "$_pa" -ge 8 ]; then _paw=$(desktop_na); else _paw=$(plan_why "$_pa"); fi
                 if [ -n "$_paw" ]; then echo "$(tl '%s cannot be changed here: %s' "$_pa" "$_paw")"
                 else plan_flip "$_pa"; printf '\n'; plan_rows; fi ;;
             *) echo "$(tl '%s is not a row: type a number from 1 to 9, or Enter alone' "$_pa")" ;;
@@ -130,7 +132,7 @@ plan_screen() {   # the rows, then a number to change one or Enter to go on; EOF
 }
 plan_rows_kept() {   # -> the rows whose mark differs from their base, each "N yes|no", one a line
     [ -n "$PLAN_SHOWN" ] || return 0
-    for _pk in 2 3 4 5; do
+    for _pk in 2 3 4 5 8 9; do
         [ -z "$(plan_why "$_pk")" ] || continue
         [ "$(plan_get "$_pk")" = "$(plan_based "$_pk")" ] || printf '%s %s\n' "$_pk" "$(plan_get "$_pk")"
     done
@@ -143,9 +145,11 @@ plan_take() {   # after config_load: the values the screen changed, for this run
             3) LOGIN=$_ptv ;;
             4) QUIET_BOOT=$_ptv; QUIET_LOGIN=$_ptv ;;
             5) VOICE=$_ptv ;;
+            8) DESKTOP_BROWSER=$_ptv ;;
+            9) DESKTOP_MAIL=$_ptv ;;
         esac
     done < "$TMP/plan.rows"
-    export DESKTOP LOGIN QUIET_BOOT QUIET_LOGIN VOICE
+    export DESKTOP LOGIN QUIET_BOOT QUIET_LOGIN VOICE DESKTOP_BROWSER DESKTOP_MAIL
 }
 PLAN_STEP=0
 plan_step() {   # plan_step WORDS -- after the screen, the line before a group: "step 2 of 5: the terminal"
@@ -161,6 +165,8 @@ plan_parts_said() {   # -> what this run set up, in one line: "Set up: the termi
     ! login_wanted || _pps="$_pps|$(tl 'the login screen')"
     [ "${QUIET_BOOT:-no}" != yes ] || [ -n "$(boot_refusal "$(boot_shape)")" ] || _pps="$_pps|$(tl 'quiet boot')"
     ! desktop_wanted || [ "$VOICE" = no ] || ! wallpaper_target >/dev/null 2>&1 || _pps="$_pps|$(tl 'voice input')"
+    ! default_app_wanted firefox || _pps="$_pps|Firefox"
+    ! default_app_wanted thunderbird || _pps="$_pps|Thunderbird"
     _ppa=$(tl and)
     echo "$(tl 'Set up: %s.' "$(printf '%s\n' "$_pps" | awk -F'|' -v a="$_ppa" '{ s = $1; for (i = 2; i <= NF; i++) s = s (i == NF ? " " a " " : ", ") $i; print s }')")"
 }
@@ -189,6 +195,8 @@ plan_write() {   # after the packages: the values the screen changed, written to
             3) config_set LOGIN "$_pwv" ;;
             4) config_set QUIET_BOOT "$_pwv"; config_set QUIET_LOGIN "$_pwv" ;;
             5) config_set VOICE "$_pwv" ;;
+            8) config_set DESKTOP_BROWSER "$_pwv" ;;
+            9) config_set DESKTOP_MAIL "$_pwv" ;;
         esac
     done < "$TMP/plan.rows"
 }

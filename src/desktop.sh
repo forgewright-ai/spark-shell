@@ -38,6 +38,7 @@ home_view() {   # home_view FILE -- the file in home's view: the pictures' app x
     python3 -I "$REPO/lib/home.py" open "$REPO/spark-shell" --file "$_hv"
 }
 cmd_desktop() {
+    case ${1:-} in --link) shift; link_open "$@"; return ;; esac   # foot's: a link clicked in the terminal
     case ${1:-} in --trial) shift; trial_timer "$@"; return ;; esac   # before the config: a bad line in it never keeps a screen from going back
     case ${1:-}:${2:-} in pad:show|pad:view) config_mend ;; esac   # they set PAD_SHOW again: a bad value of it does not stop them
     config_load

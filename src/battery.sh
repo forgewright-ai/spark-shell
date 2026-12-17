@@ -109,11 +109,11 @@ bat_look() {   # a look at the battery: the warning and the last level, from one
 # last read and the power module's own shut down. Each countdown takes its own deadline: one left by a countdown that
 # died is never taken, and a sleep inside a countdown is met by the countdown itself, its clock past its deadline at
 # the wake. Charging, a level above the last, or the cancel ends it; a cancel holds until 5 points of charge above it
-bat_end_take() {   # the countdown's pid file, taken whole or not at all: a second start at the same moment ends there
-    ( set -C; printf '%s %s\n' "$$" "$(bat_start_of "$$")" > "$(bat_end_pid_file)" ) 2>/dev/null && return 0
+bat_end_take() { locked "$(bat_end_pid_file).lock" battery 3 bat_end_claim 2>/dev/null; }   # the countdown is this one's; 1 when another runs, or one was cancelled
+bat_end_claim() {   # under the lock: two started at the same moment read the pid file one after the other, never half written
     ! bat_end_running || return 1
-    rm -f "$(bat_end_pid_file)"   # one that ended without taking its file away
-    ( set -C; printf '%s %s\n' "$$" "$(bat_start_of "$$")" > "$(bat_end_pid_file)" ) 2>/dev/null
+    ! grep -q '^cancelled ' "$(bat_end_file)" 2>/dev/null || return 1   # the cancel came after the look that started this one
+    printf '%s %s\n' "$$" "$(bat_start_of "$$")" > "$(bat_end_pid_file)"
 }
 bat_end_run() {
     bat_end_take || return 0
