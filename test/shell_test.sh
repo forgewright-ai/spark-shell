@@ -10164,6 +10164,7 @@ standard|401|src/bar.sh test/shell_test.sh CHANGELOG.md
 standard|10|src/config.sh
 guarded|10|spark-shell
 guarded|10|src/gallery.sh
+guarded|10|src/exhibition.sh
 standard|10|component/bar/src/app.rs
 standard|0|component/bar/bar.env
 standard|10|template/.config/sway/config
