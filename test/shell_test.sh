@@ -6347,6 +6347,19 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
         && [ "$_k1 $_k2 $_e4 $_k3" = '0 0  1' ] && [ "$_p5" = poweroff ] && [ "$_c5" -ge 1 ] \
         && ok "battery countdown: at its deadline the shut down once; plugging in ends it with none; a cancel ends it and holds until 5 points of charge above it; a deadline an hour old is not taken, a new one waits its own; two started at once make one shut down" \
         || bad "battery countdown" "1: $_p1 ${_c1}s | 2: [$_p2] [$_e2] | 3: [$_p3] [$_e3] | $_k1 $_k2 [$_e4] $_k3 | 5: $_p5 ${_c5}s"
+    # two started in the same instant, the pid file held empty a moment as it is written: one countdown, so a cancel leaves
+    # none to shut the machine down
+    bend() { bsh 'power_now() { echo poweroff >> "$B/systemctl.log"; }; BATTERY_END_COUNT=4
+        printf() { [ "$1" != "%s %s\n" ] || sleep 1; command printf "$@"; }; bat_end_run; echo ended   # desktop power battery-end'; }
+    rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end" "$_be/run/spark-shell-battery.end.pid"; bset 3 Discharging
+    bend > "$_be/first" & bend > "$_be/second" &
+    i=0; while [ "$i" -lt 100 ] && ! [ -s "$_be/run/spark-shell-battery.end.pid" ]; do sleep 0.1; i=$((i + 1)); done
+    sleep 1.5; : > "$_be/run/spark-shell-battery.end.cancel"; wait
+    _p6=$(cat "$_be/systemctl.log" 2>/dev/null || :); _e6=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :)
+    bend > "$_be/third"; _p7=$(cat "$_be/systemctl.log" 2>/dev/null || :)   # started by a look from before the cancel
+    [ "$(cat "$_be/first" "$_be/second" "$_be/third" | grep -c ended)" = 3 ] && [ -z "$_p6$_p7" ] && [ "$_e6" = 'cancelled 3' ] && [ ! -e "$_be/run/spark-shell-battery.end.pid" ] && [ ! -e "$_be/run/spark-shell-battery.end.pid.lock" ] \
+        && ok "battery countdown: two started in the same instant are one, and a cancel leaves none to shut the machine down, nor one started just after it" \
+        || bad "battery countdown, two at once" "[$_p6] [$_p7] [$_e6] $(ls "$_be/run" | tr '\n' ' ')"
 fi
 bar_fixture
 theme_fixture '#ff5555'

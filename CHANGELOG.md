@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- After you cancel the shut down at a low battery, the machine stays on.
+  Two countdowns started in the same instant could both run, and the
+  second shut it down.
+
 ## v0.222.12
 
 - Do not disturb, mute, Bluetooth, the on-screen keyboard, the memory
