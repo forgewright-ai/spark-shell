@@ -92,10 +92,11 @@ def main():
         return stopwatch.read_text().count("LAP=") if stopwatch.exists() else 0
 
     def on_row(words, key, done):
-        """KEY on the row that holds WORDS, from a calendar opened anew: typed, the words leave that row and the new
-        reminder, and Down twice lights it. A slow machine that lit another row tries again; true once DONE holds."""
+        """KEY on the row that holds WORDS: typed over the calendar, the words leave that row and the new reminder, and
+        Down twice lights it. A slow machine that lit another row tries again; true once DONE holds."""
         for _ in range(3):
-            closed()
+            d.key("-k", "Escape")   # words left from a key's step, or a question, go; with none, home: the calendar again
+            time.sleep(1)
             calendar()
             d.key(words)
             time.sleep(1)
