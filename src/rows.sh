@@ -986,8 +986,8 @@ provide_in_use() {   # provide_in_use SECTION TOOL ARG -> 0 when ARG names what 
     case $2 in theme_palette) [ "$3" = "${THEME:-}" ] ;; theme_wallpaper) [ "$3" = "$(wall_name)" ] ;; *) return 1 ;; esac
 }
 rows_plain() {   # stdin: panel_rows' lines -> the same scrubbed: all of them at once, and only where one holds more past its mark than printable ASCII
-    cat > "$TMP/rows.plain"
-    if LC_ALL=C awk '{ sub(/^[^\t]*\t/, "") } /[^ -~\t]/ { odd = 1; exit } END { exit !odd }' "$TMP/rows.plain"; then scrub_text < "$TMP/rows.plain"; else cat "$TMP/rows.plain"; fi
+    : > "$TMP/rows.plain"
+    if LC_ALL=C awk -v kept="$TMP/rows.plain" '{ print > kept; sub(/^[^\t]*\t/, "") } /[^ -~\t]/ { odd = 1 } END { close(kept); exit !odd }'; then scrub_text < "$TMP/rows.plain"; else cat "$TMP/rows.plain"; fi
 }
 provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN|DATE|SUFFIX|KEY] -> ID US SIGN US TEXT US TOOL US ARGUMENTS US EXTRAS; SUFFIX tells two rows with one step apart; KEY is a row's own id, SECTION:row:KEY, whatever its words say (v0.176). The parts are scrubbed already (rows_plain), not the line: the scrubber drops US
     case $2 in "$PANEL_DOT") _sg="dot" ;; "$PANEL_RING") _sg="ring" ;; "$PANEL_TICK") _sg="check" ;; "$PANEL_CROSS") _sg="cross" ;; "$PANEL_GO") _sg="opens" ;; *) _sg="blank" ;; esac
