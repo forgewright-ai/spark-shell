@@ -11611,7 +11611,7 @@ y4=$(ans 4 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [
 # takes a name has it once
 cp -R "$REPO/gallery/core/the-sounding-gate" "$th_dir/the-sounding-gate"
 mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/yours"}')" \
-    "$(rq 3 resources/read '{"uri":"spark-shell://theme/rows/pairs"}')" "$(rq 4 resources/read '{"uri":"spark-shell://theme/rows/gallery"}')"
+    "$(rq 3 resources/read '{"uri":"spark-shell://theme/rows/colors/pair"}')" "$(rq 4 resources/read '{"uri":"spark-shell://theme/rows/gallery"}')"
 n1=$(ans 1 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:settings:yours") | .columns[0]')
 n2=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "yours") | .text] | join(" ")')
 n3=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "yours")] | length')
