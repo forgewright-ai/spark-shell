@@ -365,6 +365,7 @@ fn known(it: &Item) -> bool {
             | Item::Row(..)
             | Item::Planned(_)
             | Item::PlanUndo
+            | Item::Sub(_)
             | Item::More(..)
             | Item::Ask
             | Item::Calc(_)
@@ -2118,6 +2119,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     .unwrap_or_else(|| (one, of_row(row))),
                 None => (one, plain(&app.planned_line(*n).unwrap_or_default(), String::new())),
             }),
+            Item::Sub(s) => Some((one, plain(&s.name(app), String::new()))),
             Item::PlanUndo => Some((one, plain(&spark_theme::lang::tr("undo"), app.plan_undo_words()))),
             Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| (one, of_row(r))),
             Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown()))),

@@ -11958,3 +11958,18 @@ msgstr "puedes"
 
 msgid "page"
 msgstr "página"
+
+msgid "category mappings"
+msgstr "asignaciones de categorías"
+
+msgid "export palette"
+msgstr "exportar paleta"
+
+msgid "theme parts"
+msgstr "partes del tema"
+
+msgid "clock sync"
+msgstr "sincronización del reloj"
+
+msgid "technical"
+msgstr "técnicos"

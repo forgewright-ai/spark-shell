@@ -63,6 +63,7 @@ pub mod semantic;
 pub mod session;
 pub mod sha256;
 pub mod sixel;
+pub mod subpages;
 pub mod terminal;
 pub mod test_state;
 pub mod thumbs;

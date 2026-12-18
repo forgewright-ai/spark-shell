@@ -11996,3 +11996,18 @@ msgstr "você pode"
 
 msgid "page"
 msgstr "página"
+
+msgid "category mappings"
+msgstr "mapeamentos de categorias"
+
+msgid "export palette"
+msgstr "exportar paleta"
+
+msgid "theme parts"
+msgstr "partes do tema"
+
+msgid "clock sync"
+msgstr "sincronização do relógio"
+
+msgid "technical"
+msgstr "técnicos"

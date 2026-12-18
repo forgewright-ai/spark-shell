@@ -1195,6 +1195,8 @@ pub enum Item {
     Planned(usize),
     /// The row that puts back what a plan changed (line 120).
     PlanUndo,
+    /// A page no row leads to, found by the line (#a6-home-redesign, line 125).
+    Sub(crate::subpages::Sub),
     /// Where the model runs: 0 the one in use (this computer, or the server spark is a client of);
     /// 1 the ones to come (another server, a cloud provider), shown and not offered.
     Conn(usize),
@@ -3679,7 +3681,7 @@ impl App {
     /// The kind a thing found goes under: a place, a setting, an app, a section's row or step by its section.
     fn kind_of(&self, it: &Item) -> Option<Found> {
         match it {
-            Item::Dest(_) | Item::Setting(_) => Some(Found::Pages),
+            Item::Dest(_) | Item::Setting(_) | Item::Sub(_) => Some(Found::Pages),
             Item::Apps(_) => Some(Found::Apps),
             Item::Row(p, _) => Some(Found::of(&self.providers[*p].label)),
             Item::Step(..) | Item::HelpGo(..) => Some(Found::Do),
@@ -3841,6 +3843,10 @@ impl App {
             if let Some(sc) = named(name, label, purpose) {
                 add(Found::Pages, sc, name, Item::Setting(i), &mut all);
             }
+        }
+        // the pages no row leads to, by their names (line 125)
+        for (sc, name, it) in self.subpages_found(&words) {
+            add(Found::Pages, sc, &name, it, &mut all);
         }
         // help's tasks, the things to do, by their words, each with its key (line 115)
         for (i, o) in crate::help::opens().iter().enumerate().filter(|(_, o)| o.part == crate::help::Part::Tasks) {
@@ -4274,7 +4280,7 @@ impl App {
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
             Item::TalkOpt => self.voice_on,
             Item::ModelOpt | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
-            Item::Planned(_) | Item::PlanUndo => true,
+            Item::Planned(_) | Item::PlanUndo | Item::Sub(_) => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
             Item::Dest(_) | Item::Setting(_) | Item::OpenModels | Item::StepOf(_) | Item::Step(..) | Item::Here | Item::More(..) | Item::Ask => true,
             Item::Calc(crate::calc::Calc::Answer(_)) => true,
@@ -4318,6 +4324,7 @@ impl App {
             Item::Here => self.picking.as_ref().map(|pk| pk.what.clone()),
             Item::Dest(d) => Some(spark_theme::lang::tr(DESTS[*d].name)),
             Item::Setting(i) => Some(spark_theme::lang::trc("setting", SETTINGS[*i].1)),
+            Item::Sub(s) => Some(s.name(self)),
             Item::Key(words, ..) | Item::HelpGo(_, words, _) | Item::HelpAll(_, words) => Some(words.clone()),
             _ => None,
         }
@@ -6609,6 +6616,7 @@ impl App {
                 }
             }
             Item::OpenModels => self.go(View::Models),
+            Item::Sub(s) => self.open_sub(s),
             Item::Model(i) => {
                 let (name, state) = self.models[i].clone();
                 if state == "serving" {
