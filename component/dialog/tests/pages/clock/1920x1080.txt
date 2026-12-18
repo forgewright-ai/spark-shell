@@ -46,10 +46,5 @@ fill 60 1066 37 1 aeb5c2
 fill 60 1047 1 19 aeb5c2
 fill 96 1047 1 19 aeb5c2
 text 68 1049 Small d8dee9 false "Esc"
-text 117 1049 Small d8dee9 false "actions"
-fill 174 1046 30 21 4c525e
-fill 174 1046 30 1 aeb5c2
-fill 174 1066 30 1 aeb5c2
-fill 174 1047 1 19 aeb5c2
-fill 203 1047 1 19 aeb5c2
-text 182 1049 Small d8dee9 false "F9"
+text 117 1049 Small 4c525e false "actions"
+text 182 1049 Small 4c525e false "F9"

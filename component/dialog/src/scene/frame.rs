@@ -235,56 +235,7 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
             }
             continue;
         }
-        let (row, target) = match a {
-            Act::Do { words, key, value, on, target } => (
-                Row {
-                    h: m.row(),
-                    pick: None,
-                    k: K::One {
-                        icon: None,
-                        sign: if on {
-                            "check"
-                        } else if checks {
-                            "blank"
-                        } else {
-                            ""
-                        },
-                        swatch: vec![],
-                        name: words,
-                        muted: target.is_none(),
-                        words: String::new(),
-                        end: if value.is_empty() { End::None } else { End::Words(value) },
-                        tail: target.as_ref().is_some_and(|t| goes(app, t)),
-                        key,
-                    },
-                },
-                target,
-            ),
-            Act::Head(h) => (
-                Row {
-                    h: m.px(36.0),
-                    pick: None,
-                    k: K::Head(h, None),
-                },
-                None,
-            ),
-            Act::Note(n) => (
-                Row {
-                    h: m.px(22.0),
-                    pick: None,
-                    k: K::Words(n, Size::Small, true, false),
-                },
-                None,
-            ),
-            Act::Gap => (
-                Row {
-                    h: m.px(12.0),
-                    pick: None,
-                    k: K::Gap(m.px(12.0)),
-                },
-                None,
-            ),
-        };
+        let (row, target) = act_row(app, &m, a, checks);
         rows.push(row);
         targets.push(target);
     }
@@ -315,6 +266,61 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
         if let Some(t) = t.filter(|_| b > a) {
             pen.hit(area.from, a, area.to - area.from, b - a, t);
         }
+    }
+}
+
+/// An action's row in a column of them, and what a click on it does: its words and its key, what it is set to, the one
+/// in use checked where `checks` says the column has one.
+pub(super) fn act_row(app: &App, m: &Metrics, a: Act, checks: bool) -> (Row, Option<Target>) {
+    match a {
+        Act::Do { words, key, value, on, target } => (
+            Row {
+                h: m.row(),
+                pick: None,
+                k: K::One {
+                    icon: None,
+                    sign: if on {
+                        "check"
+                    } else if checks {
+                        "blank"
+                    } else {
+                        ""
+                    },
+                    swatch: vec![],
+                    name: words,
+                    muted: target.is_none(),
+                    words: String::new(),
+                    end: if value.is_empty() { End::None } else { End::Words(value) },
+                    tail: target.as_ref().is_some_and(|t| goes(app, t)),
+                    key,
+                },
+            },
+            target,
+        ),
+        Act::Head(h) => (
+            Row {
+                h: m.px(36.0),
+                pick: None,
+                k: K::Head(h, None),
+            },
+            None,
+        ),
+        Act::Note(n) => (
+            Row {
+                h: m.px(22.0),
+                pick: None,
+                k: K::Words(n, Size::Small, true, false),
+            },
+            None,
+        ),
+        Act::Gap => (
+            Row {
+                h: m.px(12.0),
+                pick: None,
+                k: K::Gap(m.px(12.0)),
+            },
+            None,
+        ),
     }
 }
 

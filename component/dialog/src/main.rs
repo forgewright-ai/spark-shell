@@ -713,6 +713,10 @@ fn let_go(app: &mut App, target: scene::Target, held: Duration) {
 
 /// What a click on a place of the layout in pixels does.
 fn act(app: &mut App, target: scene::Target) {
+    // a press off the actions panel closes it, and does what it does on the page
+    if !matches!(target, scene::Target::Act(_) | scene::Target::PanelAir) {
+        app.panel = None;
+    }
     match target {
         scene::Target::Pick(n) => app.clicked(n, Instant::now()),
         scene::Target::Check(n) => app.check_clicked(n, Instant::now()),
@@ -720,7 +724,7 @@ fn act(app: &mut App, target: scene::Target) {
         scene::Target::Chip(c) => app.chip(c),
         scene::Target::Prompt => app.focus_prompt(),
         scene::Target::Pad(p) => app.pad_press(p),
-        scene::Target::PadAir => {}
+        scene::Target::PadAir | scene::Target::PanelAir => {}
         scene::Target::Undo => app.undo_now(),
         scene::Target::Head(label) => app.apps_heading(&label),
         scene::Target::Home => app.go_home(),
@@ -1961,6 +1965,12 @@ fn main() {
                     point(&window, &mut out, want);
                 }
                 match m.kind {
+                    // a right click on a row: its actions, as F9 and a long press (#a6-home-redesign, line 107)
+                    MouseEventKind::Down(MouseButton::Right) => {
+                        if let Some(scene::Target::Pick(n)) = shown.as_ref().and_then(|sc| sc.hit(at_px.0, at_px.1)) {
+                            app.right_clicked(*n);
+                        }
+                    }
                     MouseEventKind::Down(MouseButton::Left) => {
                         app.cut_motion();
                         // the layout's own places: the line, the keys, a row, a name on the location line

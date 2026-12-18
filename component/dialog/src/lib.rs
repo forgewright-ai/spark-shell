@@ -44,6 +44,7 @@ pub mod pages;
 #[cfg(target_os = "linux")]
 pub mod paint;
 pub mod palette;
+pub mod panel;
 #[cfg(target_os = "linux")]
 pub use spark_session::pam;
 pub mod picker;

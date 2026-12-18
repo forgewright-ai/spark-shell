@@ -1210,6 +1210,8 @@ pub struct App {
     pub steps_row: Option<model::Row>,
     /// The list those steps were opened from, as it stood: it stays beside them where the window holds both.
     pub behind: Option<Behind>,
+    /// The lit row's actions open on the right of the window (#a6-home-redesign, line 104).
+    pub panel: Option<crate::panel::Panel>,
     /// The row whose names are shown as a list (v0.190), with its provider: what VALUES lists.
     pub values_row: Option<(usize, model::Row)>,
     /// The heading shown alone in the workspace place (the dialog design notes).
@@ -1613,6 +1615,7 @@ impl App {
             films_want: None,
             preview_pages: 1,
             steps_row: None,
+            panel: None,
             behind: None,
             values_row: None,
             ws_filter: None,
@@ -5017,7 +5020,9 @@ impl App {
             self.go(View::Apps);
             return self.apps_activate(crate::apps::Action::Details(id));
         }
-        if !self.open_steps() {
+        // a window's actions are the panel over the page; full screen keeps its column
+        let opened = if self.pixels && !self.wide { self.open_panel() } else { self.open_steps() };
+        if !opened {
             self.refuse(&spark_theme::lang::tr("no actions here"));
         }
     }
@@ -9320,6 +9325,9 @@ impl App {
     /// The row under the prompt: what a key does now, a key named as a chip and nothing else as one.
     /// A visible key chip follows the same action as that key on the keyboard.
     pub fn hint_key(&mut self, key: HintKey) {
+        if self.panel.is_some() && self.panel_key(key) {
+            return;
+        }
         if self.row_key_typed(key) {
             return;
         }
@@ -10455,15 +10463,16 @@ impl App {
     }
 
     /// The lit row with the steps F9 lists, and whose it is; none where it has none.
-    fn lit_steps(&self) -> Option<(usize, model::Row)> {
+    pub(crate) fn lit_steps(&self) -> Option<(usize, model::Row)> {
         if !self.in_list || self.mode != Mode::Normal || self.picking.is_some() || self.attaching.is_some() {
             return None;
         }
         let (prov, row) = self.lit_row()?;
         let row = row.with_steps(self.cfg.keys.label(HintKey::View));
         // the row's own action counts, as the full screen's column lists it (the home walk of 2026-12-14: F9 said "no
-        // actions here" beside a column of them, on 11 pages)
-        (!row.more.is_empty() || row.tool.is_some()).then_some((prov, row))
+        // actions here" beside a column of them, on 11 pages); a row whose one action is its own has no list of them:
+        // Enter does it (#a6-home-redesign, line 109)
+        (!row.more.is_empty()).then_some((prov, row))
     }
 
     /// Whether F9 does something where the light is, so the key row offers it only there. A page of files has the
@@ -10481,6 +10490,7 @@ impl App {
 
     /// One of the lit row's steps, clicked in the actions beside its page (v0.174): as F9 then the step, its tool first.
     pub fn act_step(&mut self, k: usize) {
+        self.panel = None;
         if !self.in_list || self.mode != Mode::Normal || self.picking.is_some() || self.attaching.is_some() {
             return;
         }

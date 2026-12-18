@@ -1,0 +1,75 @@
+//! The actions panel (#a6-home-redesign, lines 104 to 109): F9, a right click, a long press or a tap on "actions"
+//! opens the lit row's actions on the right of the window, over the list's values. The page under it stays as it
+//! was; the panel holds the keys until Esc, F9, an action, another key, or the light on another row.
+use crate::app::{App, HintKey, Mode, View};
+use crate::model::{Call, Row};
+
+/// The panel over a page: the page, the row and whose it is, and the action lit.
+pub struct Panel {
+    pub view: View,
+    pub prov: usize,
+    pub row: Row,
+    pub lit: usize,
+}
+
+impl Panel {
+    /// The row's actions, as F9's list of them has always had them: its tool first, then its other steps.
+    pub fn actions(&self) -> impl Iterator<Item = &Call> {
+        self.row.tool.iter().chain(self.row.more.iter())
+    }
+}
+
+impl App {
+    /// The panel while it stands: on its page, its row still lit, nothing asked.
+    pub fn panel(&self) -> Option<&Panel> {
+        let p = self.panel.as_ref()?;
+        let (_, lit) = self.lit_row().filter(|_| self.in_list)?;
+        (self.mode == Mode::Normal && p.view == self.view && lit.id == p.row.id).then_some(p)
+    }
+
+    /// The lit row's actions in the panel; false where its one action is its own, which Enter does (line 109).
+    pub(crate) fn open_panel(&mut self) -> bool {
+        let Some((prov, row)) = self.lit_steps() else { return false };
+        self.panel = Some(Panel {
+            view: self.view.clone(),
+            prov,
+            row,
+            lit: 0,
+        });
+        true
+    }
+
+    /// A key while the panel stands -> whether the panel took it. Up and Down light an action, Enter does it, Esc and
+    /// F9 close the panel; any other key closes it and does on the page what it does there.
+    pub(crate) fn panel_key(&mut self, key: HintKey) -> bool {
+        let Some(n) = self.panel().map(|p| p.actions().count()) else {
+            self.panel = None;
+            return false;
+        };
+        let lit = self.panel.as_ref().map_or(0, |p| p.lit);
+        match key {
+            HintKey::Up => self.panel_light(lit.saturating_sub(1)),
+            HintKey::Down => self.panel_light((lit + 1).min(n - 1)),
+            HintKey::Enter => self.act_step(lit),
+            HintKey::Escape | HintKey::Actions => self.panel = None,
+            _ => {
+                self.panel = None;
+                return false;
+            }
+        }
+        true
+    }
+
+    /// A right click on row `n`: the row lit and its actions open, as F9 and a long press (line 107).
+    pub fn right_clicked(&mut self, n: usize) {
+        self.panel = None;
+        self.light(n);
+        self.hint_key(HintKey::Actions);
+    }
+
+    fn panel_light(&mut self, k: usize) {
+        if let Some(p) = self.panel.as_mut() {
+            p.lit = k;
+        }
+    }
+}

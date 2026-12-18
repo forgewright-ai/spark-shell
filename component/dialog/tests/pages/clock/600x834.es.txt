@@ -40,10 +40,5 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-text 124 803 Small d8dee9 false "acciones"
-fill 188 800 30 21 4c525e
-fill 188 800 30 1 aeb5c2
-fill 188 820 30 1 aeb5c2
-fill 188 801 1 19 aeb5c2
-fill 217 801 1 19 aeb5c2
-text 196 803 Small d8dee9 false "F9"
+text 124 803 Small 4c525e false "acciones"
+text 196 803 Small 4c525e false "F9"

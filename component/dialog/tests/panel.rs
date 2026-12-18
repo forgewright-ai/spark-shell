@@ -1,0 +1,89 @@
+// The actions panel (#a6-home-redesign, lines 104 to 109): F9 opens the lit row's actions on the right of the
+// window, over the list's values; the list keeps its words, Esc closes it, and a row of one action has none.
+mod common;
+use common::*;
+use spark_dialog::app::{App, HintKey};
+use spark_dialog::scene::{self, Scene};
+
+const W: f64 = 600.0;
+const H: f64 = 834.0;
+
+fn printers() -> App {
+    let rows = page_fixtures().into_iter().find(|(l, _)| l == "printers").unwrap().1;
+    page_app("printers", &rows, W, H)
+}
+
+fn drawn(a: &App) -> Scene {
+    scene::build(a, &nord(), &M, W, H, &[])
+}
+
+/// The words left of the panel's edge: what the list shows where the panel does not cover it.
+fn left_words(s: &Scene, edge: f64) -> Vec<(String, f64, f64)> {
+    words(s).into_iter().filter(|w| w.1 < edge).map(|w| (w.0, w.1, w.2)).collect()
+}
+
+#[test]
+fn f9_opens_the_rows_actions_on_the_right_and_the_list_keeps_its_words() {
+    let mut a = printers();
+    let before = drawn(&a);
+    picture(&a, W, H, "panel-before");
+    a.hint_key(HintKey::Actions);
+    assert!(a.panel().is_some(), "F9 opens the panel");
+    let after = drawn(&a);
+    picture(&a, W, H, "panel-open");
+    let edge = W - 320.0;
+    // the panel's name and its actions stand inside it
+    let (x, ..) = word(&after, "Office laser");
+    assert!(
+        words(&after).iter().filter(|w| w.0 == "Office laser").any(|w| w.1 >= edge),
+        "the name leads the panel"
+    );
+    assert!(x < edge, "the row stays in the list");
+    for act in ["print a test page", "pause", "remove"] {
+        assert!(word(&after, act).0 >= edge, "{act} is in the panel");
+    }
+    // no row moves, and every word left of the panel is the list's own (line 104)
+    assert_eq!(left_words(&before, edge), left_words(&after, edge));
+}
+
+#[test]
+fn esc_and_f9_close_the_panel_and_the_keys_move_its_light() {
+    let mut a = printers();
+    a.hint_key(HintKey::Actions);
+    a.hint_key(HintKey::Down);
+    assert_eq!(a.panel().map(|p| p.lit), Some(1), "Down lights the next action");
+    a.hint_key(HintKey::Down);
+    a.hint_key(HintKey::Down);
+    assert_eq!(a.panel().map(|p| p.lit), Some(2), "the last action stays lit");
+    a.hint_key(HintKey::Escape);
+    assert!(a.panel().is_none(), "Esc closes it");
+    a.hint_key(HintKey::Actions);
+    a.hint_key(HintKey::Actions);
+    assert!(a.panel().is_none(), "F9 again closes it");
+}
+
+#[test]
+fn a_right_click_on_a_row_lights_it_and_opens_its_actions() {
+    let mut a = printers();
+    a.hint_key(HintKey::Down);
+    a.right_clicked(0);
+    assert!(a.panel().is_some_and(|p| p.row.text == "Office laser"));
+}
+
+#[test]
+fn enter_does_the_lit_action_and_the_panel_goes() {
+    let mut a = printers();
+    a.hint_key(HintKey::Actions);
+    a.hint_key(HintKey::Down);
+    a.hint_key(HintKey::Enter);
+    assert!(a.panel().is_none(), "the panel goes with the action");
+    assert!(a.panel.is_none());
+}
+
+#[test]
+fn a_row_of_one_action_has_no_panel() {
+    let mut a = printers();
+    a.hint_key(HintKey::Down); // "add a printer": it opens, and nothing else
+    a.hint_key(HintKey::Actions);
+    assert!(a.panel().is_none(), "Enter does its one action (line 109)");
+}

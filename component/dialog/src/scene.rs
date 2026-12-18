@@ -21,6 +21,7 @@ pub(crate) mod card;
 mod choice;
 mod frame;
 mod layout;
+mod panel;
 mod screens;
 mod trail;
 
@@ -154,6 +155,8 @@ pub enum Target {
     Pad(crate::keypad::Press),
     /// The keypad's panel between its keys: a press there is the keypad's, never a row's hidden under it.
     PadAir,
+    /// The actions panel off its actions: a press there is the panel's, never a row's hidden under it.
+    PanelAir,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -947,6 +950,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     } else if g.status {
         status(app, &mut pen, &g, k);
     }
+    panel::draw(app, &mut pen, &g);
     g.keys.draw(&mut pen, &g);
     // the keypad stands over all the frame paints, the pictures and a place's grid rows too, its steps apart; and
     // over the key bar and the message in a short window, its keys the ones a press finds

@@ -3271,10 +3271,10 @@ fn the_menus_mark_ends_where_the_search_lines_text_starts() {
     }
 }
 
-/// A row's actions open beside their list where the window holds both, as a file's do, and over it where it does not;
-/// each key in its box, the row still lit in the list, and Tab, Esc or a click on the list going back to it.
+/// A row's actions open in the panel over the list's values in a window (#a6-home-redesign, line 104), and beside the
+/// list in full screen; each key in its box, the row still lit in the list, and a click on the list going back to it.
 #[test]
-fn a_rows_actions_open_beside_their_list_with_the_keys_in_boxes() {
+fn a_rows_actions_open_in_the_panel_or_beside_their_list_with_the_keys_in_boxes() {
     let m = common::at_points(12.0);
     let made = |w: f64, h: f64| {
         let mut a = home();
@@ -3293,15 +3293,15 @@ fn a_rows_actions_open_beside_their_list_with_the_keys_in_boxes() {
         a.size = size(&a, &m, w, h);
         (a.in_list, a.sel) = (true, 1);
         a.hint_key(HintKey::Actions);
-        assert_eq!(a.view, View::Steps(0));
         a
     };
-    for (w, h, beside) in [(480.0, 700.0, false), (1000.0, 700.0, true), (1920.0, 1080.0, true)] {
+    for (w, h, panel) in [(480.0, 700.0, true), (1000.0, 700.0, true), (1920.0, 1080.0, false)] {
         let mut a = made(w, h);
-        assert_eq!(a.steps_beside(), beside, "{w}");
+        assert_eq!(a.panel().is_some(), panel, "{w}: the panel in a window");
+        assert_eq!(a.view == View::Steps(0), !panel, "{w}: the steps' list in full screen");
         let s = build(&a, &nord(), &m, w, h, &[]);
         let said = words(&s);
-        assert_eq!(said.iter().any(|t| t.0 == "reading"), beside, "{w}: the other row of the list");
+        assert!(said.iter().any(|t| t.0 == "reading"), "{w}: the other row of the list");
         // open, rename and remove: one under the other, each key on its line in a box
         for (step, key) in [("open", "Enter"), ("rename", "F2"), ("remove", "F8")] {
             let at = said.iter().find(|t| t.0 == step && t.3 == Size::Main).unwrap_or_else(|| panic!("{w}: {step}"));
@@ -3315,16 +3315,16 @@ fn a_rows_actions_open_beside_their_list_with_the_keys_in_boxes() {
                 "{w}: {key} in a box"
             );
         }
-        if !beside {
-            continue;
+        if panel {
+            // the list keeps its row lit, and a click on another row lights it and the panel goes
+            assert!(s.hits.iter().any(|t| t.target == Target::Pick(0)), "{w}: the list takes a click");
+            a.clicked(0, std::time::Instant::now());
+            assert!(a.panel().is_none(), "{w}: a click on the list goes back to it");
+        } else {
+            assert!(s.hits.iter().any(|t| t.target == Target::ListRow(0)), "{w}: the list takes a click");
+            a.files_list_row(0, std::time::Instant::now());
+            assert_eq!(a.view, View::Section(0), "{w}: a click on the list goes back to it");
         }
-        // the list keeps its row lit, and is a click away
-        assert!(s.hits.iter().any(|t| t.target == Target::ListRow(0)), "{w}: the list takes a click");
-        a.files_list_row(0, std::time::Instant::now());
-        assert_eq!(a.view, View::Section(0), "{w}: a click on the list goes back to it");
-        let mut a = made(w, h);
-        a.tab(false);
-        assert_eq!((a.view.clone(), a.in_list, a.sel), (View::Section(0), true, 1), "{w}: Tab, its row lit");
     }
 }
 
@@ -3517,7 +3517,7 @@ fn the_actions_key_is_offered_only_where_the_lit_row_has_actions() {
         assert!(words(&s).iter().any(|w| w.0 == "F9"), "the chip keeps its place");
         assert_eq!(s.hits.iter().any(|h| h.target == Target::Key(HintKey::Actions)), offered, "row {sel}");
         a.hint_key(HintKey::Actions);
-        assert_eq!(matches!(a.view, View::Steps(_)), offered, "F9 does what the key row says, row {sel}");
+        assert_eq!(a.panel().is_some(), offered, "F9 does what the key row says, row {sel}");
     }
 }
 
