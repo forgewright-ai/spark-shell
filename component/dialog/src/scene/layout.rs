@@ -5,6 +5,20 @@ use super::{
     DRAWN_AIR, K, ROW, ROW_MAX,
 };
 
+/// The grid's lengths, in the sheets' pixels (R9): what 1b's grid makes one place of.
+/// The least a group's second words' column stands from the list's edge.
+const COLUMN_LEAST: f64 = 176.0;
+/// The air before a group's longest name and after it, to its second words' column.
+const NAME_AIR: f64 = 24.0;
+/// How far a row's end stands in from its list's right edge.
+const END_INSET: f64 = 12.0;
+/// From a row's middle down to its words' baseline.
+const BASELINE: f64 = 6.0;
+/// The air left of what stands at a row's end: the chevron, a key, a value.
+const END_AIR: f64 = 8.0;
+/// The least air between a name and its value.
+const VALUE_AIR: f64 = 16.0;
+
 /// Where a list is drawn and how: its area, the row lit, whether the list has the keys, its rows' shape, how many
 /// rows it is scrolled by, and its name among the frame's lists.
 pub(super) struct ListSpec {
@@ -86,7 +100,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     let checked = rows.iter().any(|r| matches!(&r.k, K::One { sign: "check", .. }));
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
-    let (mut column, mut set_in) = (m.px(176.0), 0.0);
+    let (mut column, mut set_in) = (m.px(COLUMN_LEAST), 0.0);
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if matches!(row.k, K::Head(..)) || at == 0 {
@@ -104,7 +118,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
             shape,
             x: area.left + m.px(shape.pad),
             // a column of names keeps its room for the names; in a wide window what ends a row stays beside its name
-            end: (area.right - m.px(if shape.two && shape.narrow { 4.0 } else { 12.0 })).min(area.left + m.px(ROW_MAX)),
+            end: (area.right - m.px(if shape.two && shape.narrow { 4.0 } else { END_INSET })).min(area.left + m.px(ROW_MAX)),
             right: area.right,
             top,
             h,
@@ -156,7 +170,9 @@ fn group_column(pen: &Pen, rows: &[Row], at: usize, area: Area, checked: bool, s
             _ => None,
         })
         .fold(0.0, f64::max);
-    let column = said.unwrap_or_else(|| (m.px(24.0) + names + m.px(24.0)).clamp(m.px(176.0), ((area.right - area.left) * 0.55).round().max(m.px(176.0))));
+    let column = said.unwrap_or_else(|| {
+        (m.px(NAME_AIR) + names + m.px(NAME_AIR)).clamp(m.px(COLUMN_LEAST), ((area.right - area.left) * 0.55).round().max(m.px(COLUMN_LEAST)))
+    });
     (column, set_in)
 }
 
@@ -294,12 +310,12 @@ fn head(pen: &mut Pen, c: &Placed, text: &str, click: Option<&str>) {
 
 fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) {
     let (m, t, on) = (*pen.m, pen.t, c.on);
-    let base = c.mid + m.px(6.0);
+    let base = c.mid + m.px(BASELINE);
     let x = c.x + pen.row_icon(&Icon::Drawn(icon), c.x, c.mid, 0.0, 0.0, on);
     let w = pen.text(x, base, name, Size::Main, t.ink, on);
     // every place opens a page: the theme's opens glyph at the row's end, the words before it
     let opens = pen.glyphs.opens;
-    let end = c.end - pen.text_end(c.end, base, opens, Size::Main, t.muted, false) - m.px(8.0);
+    let end = c.end - pen.text_end(c.end, base, opens, Size::Main, t.muted, false) - m.px(END_AIR);
     let wx = c.area.left + c.column;
     let words = pen.fit(words, Size::Small, end - wx);
     pen.text(wx, base, &words, Size::Small, t.muted, false);
@@ -366,7 +382,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         return;
     };
     let (m, t, glyphs, x, mid, on) = (*pen.m, pen.t, pen.glyphs, c.x, c.mid, c.on);
-    let base = mid + m.px(6.0);
+    let base = mid + m.px(BASELINE);
     let mut nx = x;
     if let Some(icon) = icon {
         nx += pen.row_icon(icon, x, mid, m.px(24.0), m.px(12.0), on);
@@ -393,23 +409,27 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     }
     let mut e = c.end;
     if *tail {
-        e -= pen.text_end(e, base, glyphs.opens, Size::Main, t.muted, false) + m.px(8.0);
+        e -= pen.text_end(e, base, glyphs.opens, Size::Main, t.muted, false) + m.px(END_AIR);
     } else if c.beside && !key.is_empty() {
-        e -= pen.width(glyphs.opens, Size::Main) + m.px(8.0);
+        e -= pen.width(glyphs.opens, Size::Main) + m.px(END_AIR);
     }
     if !key.is_empty() {
         let w = pen.width(key, Size::Small) + m.px(16.0);
         pen.chip(e - w, base - m.px(15.0), w, m.px(21.0), if on { t.ground } else { t.lit });
         pen.text(e - w + m.px(8.0), base, key, Size::Small, t.ink, false);
-        e -= w + m.px(8.0);
+        e -= w + m.px(END_AIR);
     }
     e = row_end(pen, c, at_end, e, nx, base, name);
     let wx = (c.area.left + c.column).max(nx);
-    let room = if words.is_empty() { e - nx } else { (wx - m.px(16.0) - nx).max(6.0 * m.cw) };
+    let room = if words.is_empty() {
+        e - nx
+    } else {
+        (wx - m.px(VALUE_AIR) - nx).max(6.0 * m.cw)
+    };
     let name = pen.fit(name, Size::Main, room);
     let w = pen.text(nx, base, &name, Size::Main, if *muted { t.muted } else { t.ink }, on);
     if !words.is_empty() {
-        let wx = wx.max(nx + w + m.px(16.0));
+        let wx = wx.max(nx + w + m.px(VALUE_AIR));
         let words = pen.fit(words, Size::Small, e - wx);
         pen.text(wx, base, &words, Size::Small, t.muted, false);
     }
@@ -430,7 +450,7 @@ fn row_end(pen: &mut Pen, c: &Placed, at_end: &End, mut e: f64, nx: f64, base: f
                 Size::Small,
                 (e - nx - pen.width(name, Size::Main).min(12.0 * m.cw) - m.px(16.0)).max(4.0 * m.sw),
             );
-            e -= pen.text_end(e, base, &v, Size::Small, t.muted, false) + m.px(8.0);
+            e -= pen.text_end(e, base, &v, Size::Small, t.muted, false) + m.px(END_AIR);
         }
         End::Switch(is_on) => {
             let (glyph, gc, word, wc) = if *is_on {
@@ -472,7 +492,7 @@ fn words(pen: &mut Pen, c: &Placed, text: &str, size: Size, muted: bool, bold: b
 
 fn pair(pen: &mut Pen, c: &Placed, label: &str, value: &str) {
     let (m, t, x) = (*pen.m, pen.t, c.x);
-    let base = c.mid + m.px(6.0);
+    let base = c.mid + m.px(BASELINE);
     let label = pen.fit(&spark_theme::lang::tr(label), Size::Small, m.px(150.0));
     pen.text(x, base, &label, Size::Small, t.muted, false);
     let vx = x + m.px(168.0);
@@ -566,7 +586,7 @@ fn file(pen: &mut Pen, c: &Placed, k: &K) {
         return;
     };
     let (m, t, mid, on, end) = (*pen.m, pen.t, c.mid, c.on, c.end);
-    let base = mid + m.px(6.0);
+    let base = mid + m.px(BASELINE);
     pen.mark(*mark, c.x, mid);
     let x = c.x + pen.row_icon(&Icon::Drawn(icon), c.x, mid, 0.0, 0.0, on);
     if let (Some(n), true) = (c.pick, *mark != Mark::None) {
