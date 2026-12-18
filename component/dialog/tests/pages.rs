@@ -75,10 +75,9 @@ fn machine_data(label: &str, rows: &str) -> Vec<String> {
             hit("this machine's host name".into());
         }
         let octets: Vec<u8> = w.split('.').filter_map(|p| p.parse().ok()).collect();
-        if w.split('.').count() == 4 && octets.len() == 4 {
-            if matches!(octets[..], [10, ..] | [192, 168, ..]) || (octets[0] == 172 && (16..32).contains(&octets[1])) {
-                hit(format!("a private address {w}"));
-            }
+        let private = matches!(octets[..], [10, _, _, _] | [192, 168, _, _]) || matches!(octets[..], [172, b, _, _] if (16..32).contains(&b));
+        if w.split('.').count() == 4 && private {
+            hit(format!("a private address {w}"));
         }
         let parts: Vec<&str> = w.split([':', '-']).collect();
         if parts.len() == 6 && parts.iter().all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_hexdigit())) {
