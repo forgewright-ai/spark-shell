@@ -170,23 +170,9 @@ fn bundled() -> Vec<(String, HashMap<String, String>)> {
     out
 }
 
-/// The pairs that fall short today, each named: cyan decides how each theme's tones are lifted (line 023). A new
-/// shortfall fails the test, and so does one fixed and left on this list.
-const SHORT_TODAY: [&str; 13] = [
-    "everforest-light: text on the lit row",
-    "everforest-light: the accent on the ground",
-    "meadowlark: the accent on the ground",
-    "nightswim: the accent on the ground",
-    "selenized-dark: text on the lit row",
-    "selenized-light: text on the lit row",
-    "solarized-light: text on the ground",
-    "solarized-light: text on the lit row",
-    "solarized-light: muted words on the ground",
-    "tokyonight-day: text on the ground",
-    "tokyonight-day: text on the lit row",
-    "tokyonight-day: muted words on the ground",
-    "tokyonight-day: the accent on the ground",
-];
+/// The pairs that fall short today, each named (line 023): none since arc 1 lifted the 13 it found, each color's
+/// lightness alone. A new shortfall fails the test, and so does one fixed and left on this list.
+const SHORT_TODAY: [&str; 0] = [];
 
 /// Text, muted words and the accent stand on the ground and on the lit row in every bundled theme (line 023): text
 /// at 4.5 to 1 on both; muted words at 4.5 on the ground, and on the lit row they turn to ink (line 150); the accent

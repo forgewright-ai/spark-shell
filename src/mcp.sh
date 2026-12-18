@@ -520,7 +520,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     unset _field1 _field2 _field3 _field4 _field5
     case $_name in *[!a-z0-9_]*|[!a-z]*|'') rpc_error "$1" -32602 "no tool by that name"; return 0 ;; esac
     WIN_LABELS_READ=''   # each call reads the windows anew
-    { tool_spec "$_name" && [ "$_ts" = "$sec" ]; } || { rpc_error "$1" -32602 "no tool $_name in $sec"; return 0; }
+    { tool_spec "$_name" && { [ "$_ts" = "$sec" ] || provide_borrowed "$_name"; }; } || { rpc_error "$1" -32602 "no tool $_name in $sec"; return 0; }
     case $(provide_ai):$_th in
         off:*) rpc_error "$1" -32602 "the AI is off on this account: $_name is not run"; return 0 ;;
         read:*r*|act:*) ;;
@@ -542,7 +542,16 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     [ "$sec" != accounts ] || { provide_special "$1" provide_accounts_call "$1" "$_name" "$_args"; return 0; }   # the accounts: the root helper's steps, a person's alone
     [ "$sec" != vpn ] || { provide_special "$1" provide_vpn_call "$1" "$_name" "$_args"; return 0; }
     [ "$sec" != firewall ] || { provide_special "$1" provide_firewall_call "$1" "$_name" "$_args"; return 0; }
+    # a tool another section owns, on this page (provide_borrowed): it runs as its own section's, and the answer is this
+    # page's rows
+    PROVIDE_PAGE=$sec; sec=$_ts
     provide_special "$1" provide_call_run "$1"
+    sec=$PROVIDE_PAGE
+}
+provide_borrowed() {   # provide_borrowed TOOL -- whether this page shows a row of another section's that runs TOOL: the low
+    # battery switches stand on the battery's page, their tools power's (line 084)
+    case $sec:$1 in bat:power_battery_warning|bat:power_battery_shutdown) return 0 ;; esac
+    return 1
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime
     provide_call_value "$1" || return 0
@@ -598,7 +607,7 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
     case $_th in *f*) return 0 ;; esac
     provide_quick "$sec" "$_name" "$_v" && _quick=1 || _quick=''
     if [ -z "$_quick" ]; then
-        [ -s "$TMP/rows.last" ] || provide_rows "$sec" > "$TMP/rows.last"
+        [ -s "$TMP/rows.last" ] || provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last"
         cat "$TMP/rows.last" > "$TMP/rows.json"
         if [ "$sec" = theme ]; then   # the wallpaper rows count too
             [ -s "$TMP/wall.last" ] || provide_wall_rows > "$TMP/wall.last"
@@ -749,12 +758,12 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     # the rows go with the answer; gate and watcher take them as seen
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
     if [ -z "$PROVIDE_INLINE_ROWS" ] || [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
-    else provide_thumb_seen; provide_rows "$sec" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
+    else provide_thumb_seen; provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
     rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
-        --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" '
+        --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" "$ROW_KINDS"'
         (if $o then {opened: true}
          else {receipt: $r} + (if $u == null then {} else {undo: $u} end) + (if $p == null then {} else {palette: $p} end)
-            + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: $rows[0]} end) end)
+            + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: ($rows[0] | kinded)} end) end)
         + (if $e[0] == null then {} else {effect: $e[0]} end)
         | . + {status:"succeeded"}
         | {content: [{type: "text", text: (del(.rows) | tojson)}], structuredContent: ., isError: false}')"
