@@ -2,7 +2,8 @@
 
 ## v0.228.5
 
-- Tests and CI only; nothing you see changes.
+- A timer rings at its end even when the bar is reading the timers at
+  that moment; it sometimes rang a second late.
 
 ## v0.228.4
 
