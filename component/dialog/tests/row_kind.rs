@@ -21,7 +21,7 @@ fn every_said_kind_is_the_kind_guessed() {
     assert!(differ.is_empty(), "{differ:#?}");
 }
 
-/// Every provider says each row's kind (rows.sh's row_kinds): the guess reads only rows the dialog makes itself.
+/// Every provider says each row's kind (rows.sh's ROW_KINDS): the guess reads only rows the dialog makes itself.
 #[test]
 fn every_recorded_row_says_its_kind() {
     let mut unsaid = vec![];

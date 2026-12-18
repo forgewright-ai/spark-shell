@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- rows: a section as an MCP server on stdio
-# sets: PROVIDE_CLIENT PROVIDE_DIALOG_SECTIONS PROVIDE_DIALOG_TOOLS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS PROVIDE_SECTIONS_OLD PROVIDE_TOOLS SCRUB_AWK SCRUB_JQ SCRUB_UNSEEN
+# sets: PROVIDE_CLIENT PROVIDE_DIALOG_SECTIONS PROVIDE_DIALOG_TOOLS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS PROVIDE_SECTIONS_OLD PROVIDE_TOOLS ROW_KINDS SCRUB_AWK SCRUB_JQ SCRUB_UNSEEN
 # reads: ANIMATION_NAMES BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_ENUM_SETTINGS KEPT_LAYOUTS LANG_POINT LAYOUTS_DIR LAYOUT_LAST OS PANEL_CROSS PANEL_DOT PANEL_GO PANEL_RING PANEL_SEP PANEL_TICK POINTER_SPEEDS REPO SCREEN_CALLED_JQ TAB TERM_PALETTE_FORMATS THUMB_DIR TMP US WALL_MEDIA_TYPES WALL_TYPES
 # a section as an MCP server on stdio, JSON-RPC a line. Every JSON value
 # is built by jq with --arg, every request is parsed by jq; a method or a
@@ -584,14 +584,10 @@ provide_authorize() {   # ID NAME ARGUMENTS -- one exact, single-use grant outsi
         | python3 -I "$REPO/lib/authorization.py") || return 1
     [ "$_authorized" = authorized ]
 }
-provide_rows() {   # provide_rows SECTION -> the rows resource, every row saying its kind (#a6-home-redesign)
-    provide_section_rows "$@" | row_kinds
-}
-# row_kinds: the rows resource on stdin, each row that says no kind given the one its fields make it, as the dialog
-# reads them: a switch, a step's choice or amount, a note, a fact, a row that goes to a page, asks for words or acts.
-# Fails on no input, so a provider that gave nothing still fails.
-row_kinds() {
-    jq -ce '(.kinds // {}) as $k
+# ROW_KINDS: a jq definition, kinded, that gives each row of a rows resource that says no kind the one its fields make
+# it, as the dialog reads them (#a6-home-redesign): a switch, a step's choice or amount, a note, a fact, a row that goes
+# to a page, asks for words or acts. A section's read runs it in the jq that writes its answer: no process more.
+ROW_KINDS='def kinded: (.kinds // {}) as $k
         | def has_words: [.columns[]? | strings | select(. != "")] | length > 0;
           def key_ok: (.key | type) == "string" and (.key | test("^[A-Za-z0-9+ .]{1,24}$"));
           def page_ok: (.page | type) == "string" and (.page | startswith("spark-shell://"));
@@ -609,9 +605,8 @@ row_kinds() {
               elif ($tool.ask // [] | length > 0) then "text"
               elif $tool != null or .back == true or .place != null then "does"
               else "fact" end;
-        if (.rows | type) == "array" then .rows |= map(if .row_kind == null then .row_kind = guess else . end) else . end'
-}
-provide_section_rows() {   # provide_section_rows SECTION -> the rows resource as its provider makes it: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
+        if (.rows | type) == "array" then .rows |= map(if .row_kind == null then .row_kind = guess else . end) else . end;'
+provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
     [ "$1" != vpn ] || { provide_vpn_rows; return; }
     [ "$1" != clipboard ] || { provide_clipboard_rows; return; }
     [ "$1" != firewall ] || { provide_firewall_rows; return; }
@@ -641,13 +636,16 @@ provide_section_rows() {   # provide_section_rows SECTION -> the rows resource a
     _pr_home='{}'; [ "$1" != home ] || _pr_home=$(jq -cn --arg semantic "$DIALOG_SEMANTIC" --arg attach "$DIALOG_ATTACH" --arg types "$DIALOG_ATTACH_TYPES" --arg model "$DIALOG_MODEL" --arg clipboard "$CLIPBOARD_HISTORY" --arg previews "$DIALOG_PREVIEWS" --arg spark "$(spark_bin)" '{semantic: $semantic, attach: $attach, types: $types, model: $model, clipboard: $clipboard, previews: $previews, spark: $spark}')
     _pr_apps=''; [ "$1" != theme ] || [ "$OS" = Darwin ] || _pr_apps=$(default_apps_now)   # Firefox and Thunderbird: on or off, or why neither
     _pr_clock=false; [ "$1" != theme ] || [ "$DISPLAY_SAVER" != art ] || [ "$(art_of "${THEME:-none}" | jq -r .clock 2>/dev/null)" = false ] || _pr_clock=true   # the clock over the art, as idle_clock reads it
-    _pr_time='{}'; [ "$1" != clock ] || _pr_time=$(jq -cn --arg format "$(time_pref CLOCK_FORMAT 24)" --arg week "$(time_pref WEEK_START sunday)" '{format: $format, week: $week}')
+    _pr_time='{}'; [ "$1" != clock ] || _pr_time=$(jq -cn --arg format "$(time_pref CLOCK_FORMAT 24)" --arg week "$(time_pref WEEK_START sunday)" --arg zone "$(time_zone)" '{format: $format, week: $week, zone: $zone}')
     _pr_hsz=''; [ "$1" != home ] || _pr_hsz=$(HOME_TEXT=auto home_size_now)   # auto's own size, on home's page alone
+    _pr_bat=''; [ "$1" != power ] || [ -z "$(bar_power)" ] || _pr_bat=$(provide_title bat)   # power's row that opens the battery (line 085)
+    _pr_level=''; case $1 in out) _pr_level=$(snd_out | sed -n 2p) ;; mic) _pr_level=$(snd_mic | sed -n 4p) ;; esac   # the volume's amount row (line 074)
     _pr_bar=''; [ "$1" != bar ] || { _pr_bar=$(BAR_TEXT=auto; bar_line_font "$(font_spec)"); _pr_bar=${_pr_bar##* }; _pr_bar=${_pr_bar%px}; _pr_bar=${_pr_bar%%.*}; }   # auto's own size, whatever size is in use
     _asks='[]'
     if [ "$1" = wifi ] && [ -n "$(wifi_tool)" ]; then   # a secured network not saved yet: its password is asked, masked
         _asks=$(wifi_access_points | jq -cs 'if length == 1 and (.[0] | type) == "array" then [.[0][] | select(.mutable and .security != "open") | .id] else [] end' 2>/dev/null) || _asks='[]'
     fi
+    PANEL_FACTS=1   # a fact is a name and its value on home's page; the panel's list and the model's brief keep their lines (line 154)
     _pr_network='{}'; _pr_full=$TMP/rows.network; rm -f "$_pr_full"
     case $1 in lan|wifi)   # the whole list read once: its settings rows' tools from it, then its rows (nmcli, ip each time)
         ( panel_rows "$1" full ) > "$_pr_full" || :   # as the pipelines it replaced: its own shell, its status not ours
@@ -658,8 +656,10 @@ provide_section_rows() {   # provide_section_rows SECTION -> the rows resource a
             fi
         done | jq -cs 'from_entries') ;;
     esac
-    panel_rows "$1" | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'layout:rename '*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done > "$TMP/rows.short"   # the short form, and a more row that opens the rest
-    { if [ -s "$_pr_full" ]; then rows_plain < "$_pr_full"; else panel_rows "$1" full | rows_plain; fi | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'window:close '*|'layout:rename '*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done; grep "^$1:more$US" "$TMP/rows.short" || :; } \
+    panel_rows "$1" | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'layout:rename '*|'power:battery-'*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done > "$TMP/rows.short"   # the short form, and a more row that opens the rest
+    { if [ -s "$_pr_full" ]; then rows_plain < "$_pr_full"; else panel_rows "$1" full | rows_plain; fi | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'window:close '*|'layout:rename '*|'power:battery-'*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done
+        [ "$1" != bat ] || panel_rows_battery | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do provide_row_line power "$_m" "$_t" "$_a" "$(tl 'low battery')|"; done   # the low battery switches are the battery's page's, their tools power's (line 084)
+        grep "^$1:more$US" "$TMP/rows.short" || :; } \
         | jq -Rn --arg s "$1" --arg u "spark-shell://$1/rows" --arg st "$(provide_title "$1")" --rawfile short "$TMP/rows.short" '
             [inputs | split("\u001f") | {id: .[0], sign: .[1], text: .[2], tool: (if .[3] == "" then null else {name: .[3], arguments: (.[4] | fromjson)} end), more: [],
                 columns: ((.[5] // "") | split("|") | .[1:2] | map(select(. != ""))),
@@ -673,7 +673,7 @@ provide_section_rows() {   # provide_section_rows SECTION -> the rows resource a
                     if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}]} else {} end
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}' \
-        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --argjson clock "$_pr_clock" --arg apps "$_pr_apps" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --arg apps "$_pr_apps" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
@@ -833,34 +833,55 @@ provide_section_rows() {   # provide_section_rows SECTION -> the rows resource a
               elif $s == "clock" and (.tool.name // "") == "stopwatch_run" then . + {more: [{name: "stopwatch_lap", arguments: {}, said: "new lap", key: "F7"}, {name: "stopwatch_clear", arguments: {}, said: "clear"}]}
               else . end)
             | .rows |= map((.tool // {}) as $t | ($t.name // "") as $n   # a setting the panel turns over by a verb is a switch on a page: its own name, and the verb for a search (also)
-                | {notifications_do_not_disturb: "do not disturb", keyboard_screen: "on-screen keyboard", power_battery_warning: "low battery warning", power_battery_shutdown: "shut down at low battery",
+                | {notifications_do_not_disturb: "do not disturb", keyboard_screen: "on-screen keyboard", power_battery_warning: "warning", power_battery_shutdown: "shut down",
                    bt_power: "bluetooth", out_mute: "mute", out_unmute: "mute", mic_mute: "mute", mic_unmute: "mute"}[$n] as $w
                 | if $w == null then . else
                     (if ($t.arguments | has("state"))
                      then {on: ($t.arguments.state == "off"), turn_on: ($t | .arguments.state = "on"), turn_off: ($t | .arguments.state = "off")}
                      else ($n | sub("_(un)?mute$"; "")) as $d | {on: ($n | endswith("_unmute")), turn_on: {name: ($d + "_mute"), arguments: {}}, turn_off: {name: ($d + "_unmute"), arguments: {}}} end) as $sw
                     | .also = .text | .text = ($w | tr) | .switch = $sw | .row_kind = "switch" | .tool = null | .sign = "blank" | .columns = []
-                    | .id = ($s + ":switch:" + ($n | ltrimstr($s + "_") | ltrimstr("un")) + (if $t.arguments.adapter then ":" + $t.arguments.adapter else "" end)) end)
+                    | ({power_battery_warning: "a notice at 15% and at 5%", power_battery_shutdown: "at 5%, a minute to cancel, then shut down"}[$n]) as $ln
+                    | (if $ln == null then . else .line = ($ln | tr) end)   # what it does, on the line above the keys (line 084)
+                    | .id = ($s + ":switch:" + ($n | sub("^[^_]+_"; "") | ltrimstr("un")) + (if $t.arguments.adapter then ":" + $t.arguments.adapter else "" end)) end)
             | .rows |= map(if ($s == "out" or $s == "mic" or $s == "language") and .switch == null then   # one of several: the check every list of choices has; a dot says a state (connected)
                 (if .sign == "dot" then .sign = "check" elif .sign == "ring" and .tool then .sign = "blank" else . end) else . end)
+            # sound: the volume as one amount, then mute, then the devices under their heading (line 074). The two steps of
+            # the volume keys stay in the panel, which the model reads (ask.sh); the page shows the amount in their place
+            | (if ($s == "out" or $s == "mic") and ($level | test("^[0-9]+$")) and any(.rows[]; (.tool.name // "") == ($s + "_adjust")) then
+                ($level | tonumber) as $lv | ([range(0; 101; 5)] + [$lv] | unique) as $v
+                | .rows |= ([{id: ($s + ":row:volume"), sign: "blank", text: ("volume" | tr), tool: null, more: [], columns: [], group: null, row_kind: "amount",
+                              step: {values: [$v[] | {shown: "\(.)%", sent: tostring}], at: ($v | index($lv)), set: {name: ($s + "_level"), arguments: {}}, key: "level", words: ["quieter", "louder"]}}]
+                    + map(select(.id == ($s + ":switch:mute")))
+                    + [.[] | select(.id != ($s + ":switch:mute") and (.tool.name // "") != ($s + "_adjust")) | .group //= ((if $s == "out" then "output" else "input" end) | tr)])
+              else . end)
             # the clock: the panel lists a line for each of its two pairs, the page one row for a pair, its two sides beside the name
-            | (if $s == "clock" then .rows |= [.[]
+            | (if $s == "clock" then any(.rows[]; (.tool.name // "") == "clock_zone") as $zc | .rows |= [.[]
                 | if (.tool.name // "") == "clock_format" then (if .tool.arguments.format == "12" then
                     {id: "clock:row:format", sign: "blank", text: ("clock" | tr), tool: null, more: [], columns: [], group: null, row_kind: "choice",
                      step: {values: [{shown: ("12 hour" | tr), sent: "12"}, {shown: ("24 hour" | tr), sent: "24"}], at: (["12", "24"] | index($time.format) // 1),
                             set: {name: "clock_format", arguments: {}}, key: "format", words: ["back", "next"], kind: "list"}} else empty end)
                   elif (.tool.name // "") == "clock_week" then (if .tool.arguments.day == "sunday" then
-                    {id: "clock:row:week", sign: "blank", text: ("week starts on" | tr), tool: null, more: [], columns: [], group: null, row_kind: "choice",
+                    {id: "clock:row:week", sign: "blank", text: ("week starts" | tr), tool: null, more: [], columns: [], group: null, row_kind: "choice",
                      step: {values: [{shown: ("sunday" | tr), sent: "sunday"}, {shown: ("monday" | tr), sent: "monday"}], at: (["sunday", "monday"] | index($time.week) // 0),
                             set: {name: "clock_week", arguments: {}}, key: "day", words: ["back", "next"], kind: "list"}} else empty end)
-                  else . end] | .short = [.rows[].id] else . end)
+                  # the zone is one row, its name and the zone in use, its change behind it (line 081)
+                  elif .id == "clock:row:zone" and $zc then empty
+                  elif (.tool.name // "") == "clock_zone" then .text = ("time zone" | tr) | .columns = [$time.zone]
+                  else . end] | .rows = ([.rows[] | select(.id != "clock:row:sync")] + [.rows[] | select(.id == "clock:row:sync")]) | .short = [.rows[].id] else . end)
             # a row that only says something names its kind. A fault is something the page needs that should work here and
             # does not (no keyring, no audio system, a read that failed): row:fault, in full ink over its reason, row:why.
             # A state is an empty list, a choice or a limit of this machine (nothing playing, no battery, a VPN where no
             # NetworkManager runs): row:none, muted, with its reason or the way to set it up.
             | .rows |= map(if .id == $s + ":row:none" then .muted = true else . end)
+            # what plays is shown whole: its player goes to the line above the keys, never a column that cuts the title (line 159)
+            | (if $s == "media" then .rows |= map(if .tool == null and (.columns | length) == 1 and .muted != true then .line = .columns[0] | .columns = [] else . end) else . end)
+            # a tick is never part of a name: a saved network says so in its summary, and where it is out of reach (line 155)
+            | (if $s == "wifi" then (" " + $tick + " saved") as $sv | .rows |= map(if (.text | contains($sv)) then
+                .text = (.text | split($sv) | join("")) | .columns = [(if (.columns | index("not in reach")) then "saved, not in reach" else "saved" end) | tr] else . end) else . end)
+            | (if $s == "power" and $bat != "" then .rows += [{id: "power:row:battery", sign: "blank", text: ("battery" | tr), tool: null, more: [], columns: [$bat],
+                children: "spark-shell://bat/rows", group: ("battery" | tr), row_kind: "goes"}] else . end)   # the battery is a page of its own, gone to from power (line 085)
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
-    THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
+    PANEL_FACTS=''; THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile
     return "$_prs"
 }

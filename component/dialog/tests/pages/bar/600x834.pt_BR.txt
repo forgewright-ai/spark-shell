@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
 symbol 48 24 aeb5c2 false "p"
 symbol 58 24 aeb5c2 false "e"
@@ -18,75 +19,65 @@ symbol 218 24 aeb5c2 false "a"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "p"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "início"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "barra"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "configurações"
+text 139 70 Small aeb5c2 false " / "
+text 160 70 Small d8dee9 false "barra"
 fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
+fill 0 97 3 44 88c0d0
 text 48 109 Main d8dee9 true "posição"
-text 248 109 Main 88c0d0 false "superior"
-fill 248 130 80 2 88c0d0
-text 352 109 Main aeb5c2 false "inferior"
-text 456 109 Main aeb5c2 false "oculta"
-text 48 186 Main d8dee9 false "tamanho"
-text 248 186 Main 88c0d0 false "auto"
-fill 248 209 40 2 88c0d0
-text 248 214 Small 88c0d0 false "12"
-text 300 190 Small d8dee9 false "A"
-text 300 214 Small aeb5c2 false "10"
-text 352 186 Main d8dee9 false "A"
-text 352 214 Small aeb5c2 false "12"
-text 404 180 Lead d8dee9 false "A"
-text 404 214 Small aeb5c2 false "14"
-text 456 174 Head d8dee9 false "A"
-text 456 214 Small aeb5c2 false "16"
-text 48 253 Main d8dee9 false "espaços de"
-text 48 277 Main d8dee9 false "trabalho"
-text 248 253 Main 88c0d0 false "▰▰▰▰▰▰▰▰"
-text 326 249 Lead 88c0d0 false "▰"
-text 338 253 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱"
-text 448 253 Main 88c0d0 false "5"
+text 288 109 Main 88c0d0 false "superior"
+fill 288 130 80 2 88c0d0
+text 392 109 Main aeb5c2 false "inferior"
+text 496 109 Main aeb5c2 false "oculta"
+text 48 169 Main d8dee9 false "tamanho"
+text 48 210 Main 88c0d0 false "auto"
+fill 48 233 40 2 88c0d0
+text 48 238 Small 88c0d0 false "12"
+text 134 214 Small d8dee9 false "A"
+text 134 238 Small aeb5c2 false "10"
+text 220 210 Main d8dee9 false "A"
+text 220 238 Small aeb5c2 false "12"
+text 306 204 Lead d8dee9 false "A"
+text 306 238 Small aeb5c2 false "14"
+text 392 198 Head d8dee9 false "A"
+text 392 238 Small aeb5c2 false "16"
+text 48 277 Main d8dee9 false "espaços de trabalho"
+text 288 277 Main 88c0d0 false "▰▰▰▰▰▰▰▰"
+text 366 273 Lead 88c0d0 false "▰"
+text 378 277 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱"
+text 488 277 Main 88c0d0 false "5"
 text 48 321 Main d8dee9 false "mostrar"
-text 248 321 Main aeb5c2 false "ícones"
-text 332 321 Main aeb5c2 false "nomes"
-text 406 321 Main 88c0d0 false "do tema"
-fill 406 342 70 2 88c0d0
-text 48 365 Main d8dee9 false "bandeja"
-text 48 389 Main d8dee9 false "do sistema"
-text 248 365 Main aeb5c2 false "ativado"
-text 342 365 Main 88c0d0 false "desativado"
-fill 342 386 100 2 88c0d0
-text 48 433 Main d8dee9 false "movimento"
-text 248 433 Main 88c0d0 false "ativado"
-fill 248 454 70 2 88c0d0
-text 342 433 Main aeb5c2 false "desativado"
-text 48 493 Small 88c0d0 true "pad"
-text 48 529 Main d8dee9 false "posição"
-text 248 529 Main 88c0d0 false "na barra"
-text 554 529 Main aeb5c2 false "▸"
-text 48 573 Main d8dee9 false "largura"
-text 246 569 Lead 88c0d0 false "▰"
-text 258 573 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
-text 448 573 Main 88c0d0 false "completo"
-text 48 617 Main d8dee9 false "largura em"
-text 48 641 Main d8dee9 false "uma lateral"
-text 246 613 Lead 88c0d0 false "▰"
-text 258 617 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
-text 448 617 Main 88c0d0 false "36 px"
-text 48 685 Main d8dee9 false "altura"
-text 246 681 Lead 88c0d0 false "▰"
-text 258 685 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱"
-text 398 685 Main 88c0d0 false "conforme necessário"
-text 48 729 Main d8dee9 false "mostrar"
-text 248 729 Main aeb5c2 false "ícones"
-text 332 729 Main aeb5c2 false "nomes"
-text 406 729 Main 88c0d0 false "do tema"
-fill 406 750 70 2 88c0d0
-text 48 773 Main d8dee9 false "faixa"
-text 248 773 Main aeb5c2 false "ativado"
-text 342 773 Main 88c0d0 false "desativado"
-fill 342 794 100 2 88c0d0
+text 288 321 Main aeb5c2 false "ícones"
+text 372 321 Main aeb5c2 false "nomes"
+text 446 321 Main 88c0d0 false "do tema"
+fill 446 342 70 2 88c0d0
+text 48 365 Main d8dee9 false "bandeja do sistema"
+text 288 365 Main 9ea5b2 false "▰"
+text 298 365 Main 9ea5b2 false "▱"
+text 318 365 Main aeb5c2 false "desativado"
+text 48 409 Main d8dee9 false "movimento"
+text 288 409 Main 88c0d0 false "▰▰"
+text 318 409 Main 88c0d0 false "ativado"
+text 48 469 Small 88c0d0 true "pad"
+text 48 505 Main d8dee9 false "posição"
+text 288 505 Main 88c0d0 false "na barra"
+sign 552 507 16 aeb5c2 opens
+text 48 549 Main d8dee9 false "largura"
+text 46 589 Lead 88c0d0 false "▰"
+text 58 593 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
+text 248 593 Main 88c0d0 false "completo"
+text 48 637 Main d8dee9 false "largura em"
+text 48 661 Main d8dee9 false "uma lateral"
+text 286 633 Lead 88c0d0 false "▰"
+text 298 637 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
+text 488 637 Main 88c0d0 false "36 px"
+text 48 705 Main d8dee9 false "altura"
+text 46 745 Lead 88c0d0 false "▰"
+text 58 749 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
+text 248 749 Main 88c0d0 false "conforme necessário"
+text 48 767 Small aeb5c2 false "mais 3"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -95,10 +86,20 @@ fill 74 820 37 1 aeb5c2
 fill 74 801 1 19 aeb5c2
 fill 110 801 1 19 aeb5c2
 text 82 803 Small d8dee9 false "Esc"
-text 131 803 Small d8dee9 false "alterar"
-fill 188 800 37 21 4c525e
-fill 188 800 37 1 aeb5c2
-fill 188 820 37 1 aeb5c2
-fill 188 801 1 19 aeb5c2
-fill 224 801 1 19 aeb5c2
-text 196 803 Small d8dee9 false "← →"
+fill 162 800 51 1 8c93a0
+fill 162 820 51 1 8c93a0
+fill 162 801 1 19 8c93a0
+fill 212 801 1 19 8c93a0
+text 170 803 Small 8c93a0 false "Enter"
+text 300 803 Small 8c93a0 false "alterar"
+fill 357 800 37 1 8c93a0
+fill 357 820 37 1 8c93a0
+fill 357 801 1 19 8c93a0
+fill 393 801 1 19 8c93a0
+text 365 803 Small 8c93a0 false "← →"
+text 438 803 Small 8c93a0 false "ações"
+fill 481 800 30 1 8c93a0
+fill 481 820 30 1 8c93a0
+fill 481 801 1 19 8c93a0
+fill 510 801 1 19 8c93a0
+text 489 803 Small 8c93a0 false "F9"

@@ -329,7 +329,7 @@ impl App {
             k.extend(pair("Save", &[HintKey::Enter]));
             k
         } else {
-            pair(self.esc_word(), &[HintKey::Escape])
+            pair(&self.esc_word(), &[HintKey::Escape])
         };
         if matches!(self.apps.page, Page::List | Page::Hidden) {
             keys.push(crate::key_row::Part::Gap);
@@ -346,7 +346,7 @@ impl App {
         let gap = || crate::key_row::Part::Gap;
         let listing = matches!(self.apps.page, Page::List | Page::Hidden);
         let beside = self.apps.pane && self.pane_fits;
-        let mut keys = pair(self.esc_word(), &[HintKey::Escape]);
+        let mut keys = pair(&self.esc_word(), &[HintKey::Escape]);
         let opens = self.in_list && matches!(self.picks().get(self.sel), Some(Item::Apps(l)) if matches!(l.action, Some(Action::Launch(_))));
         if opens {
             keys.push(gap());

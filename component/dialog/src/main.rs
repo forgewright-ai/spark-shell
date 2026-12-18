@@ -730,6 +730,7 @@ fn act(app: &mut App, target: scene::Target) {
         scene::Target::Home => app.go_home(),
         scene::Target::Mark => app.mark_home(),
         scene::Target::Back => app.back_key(),
+        scene::Target::Up => app.go_up(),
         scene::Target::BackBy(levels) => {
             for _ in 0..levels.min(8) {
                 if app.can_go_back() {

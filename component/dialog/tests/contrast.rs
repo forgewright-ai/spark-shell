@@ -147,3 +147,80 @@ fn every_key_chip_stands_at_three_to_one_in_every_theme() {
         }
     }
 }
+
+/// Every bundled theme: the gallery's palettes and the core's, 39 of them (#a6-home-redesign, line 023).
+fn bundled() -> Vec<(String, HashMap<String, String>)> {
+    let read = |path: &std::path::Path| -> HashMap<String, String> {
+        std::fs::read_to_string(path)
+            .unwrap()
+            .lines()
+            .filter_map(|l| l.split_once('='))
+            .map(|(k, v)| (k.to_string(), v.trim().to_string()))
+            .collect()
+    };
+    let core = format!("{}/../../gallery/core", env!("CARGO_MANIFEST_DIR"));
+    let mut out = themes();
+    for e in std::fs::read_dir(&core).unwrap().filter_map(|e| e.ok()) {
+        let file = e.path().join("palette.env");
+        if file.is_file() {
+            out.push((e.file_name().to_string_lossy().to_string(), read(&file)));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+/// The pairs that fall short today, each named: cyan decides how each theme's tones are lifted (line 023). A new
+/// shortfall fails the test, and so does one fixed and left on this list.
+const SHORT_TODAY: [&str; 13] = [
+    "everforest-light: text on the lit row",
+    "everforest-light: the accent on the ground",
+    "meadowlark: the accent on the ground",
+    "nightswim: the accent on the ground",
+    "selenized-dark: text on the lit row",
+    "selenized-light: text on the lit row",
+    "solarized-light: text on the ground",
+    "solarized-light: text on the lit row",
+    "solarized-light: muted words on the ground",
+    "tokyonight-day: text on the ground",
+    "tokyonight-day: text on the lit row",
+    "tokyonight-day: muted words on the ground",
+    "tokyonight-day: the accent on the ground",
+];
+
+/// Text, muted words and the accent stand on the ground and on the lit row in every bundled theme (line 023): text
+/// at 4.5 to 1 on both; muted words at 4.5 on the ground, and on the lit row they turn to ink (line 150); the accent
+/// at 3 on both, and a drawn icon on the lit row takes lit_accent's; the dim tone at 3 on the ground (lines 097, 151).
+#[test]
+fn every_tone_stands_on_the_ground_and_the_lit_row_in_every_bundled_theme() {
+    use spark_theme::contrast::{lit_accent, ratio, unlit};
+    let all = bundled();
+    assert_eq!(all.len(), 39, "the bundled themes: {:?}", all.iter().map(|t| &t.0).collect::<Vec<_>>());
+    let mut low = vec![];
+    for (name, kv) in all {
+        let pal = palette(&kv);
+        let rgb = |c| match c {
+            spark_dialog::grid::Color::Rgb(r, g, b) => [r, g, b],
+            _ => unreachable!(),
+        };
+        let (ground, lit, ink, muted, accent) = (rgb(pal.surface), rgb(pal.lit), rgb(pal.fg), rgb(pal.muted), rgb(pal.accent));
+        let dim = unlit(muted, ground, ground);
+        for (what, a, b, least) in [
+            ("text on the ground", ink, ground, 450),
+            ("text on the lit row", ink, lit, 450),
+            ("muted words on the ground", muted, ground, 450),
+            ("the accent on the ground", accent, ground, 300),
+            ("an icon on the lit row", lit_accent(accent, ink, lit), lit, 300),
+            ("the dim tone on the ground", dim, ground, 300),
+        ] {
+            let c = ratio(a, b);
+            if c < least {
+                low.push((format!("{name}: {what}"), format!("{c} of {least}")));
+            }
+        }
+    }
+    let new: Vec<_> = low.iter().filter(|(k, _)| !SHORT_TODAY.contains(&k.as_str())).collect();
+    assert!(new.is_empty(), "short of its ratio: {new:#?}");
+    let fixed: Vec<_> = SHORT_TODAY.iter().filter(|k| !low.iter().any(|(l, _)| l == *k)).collect();
+    assert!(fixed.is_empty(), "stands now, off the list: {fixed:?}");
+}

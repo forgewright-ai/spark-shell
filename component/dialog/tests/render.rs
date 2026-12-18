@@ -271,7 +271,13 @@ fn every_family_draws_the_same_page_with_its_own_signs() {
                         continue;
                     }
                     changed += 1;
-                    let pair = [(STONE.dot, g.dot), (STONE.ring, g.ring), (STONE.opens, g.opens)];
+                    let pair = [
+                        (STONE.dot, g.dot),
+                        (STONE.ring, g.ring),
+                        (STONE.opens, g.opens),
+                        (STONE.gauge_on, g.gauge_on),
+                        (STONE.gauge_off, g.gauge_off),
+                    ];
                     assert!(
                         pair.contains(&(sa.as_str(), sb.as_str())),
                         "{} in {}: ({}, {}) is {:?} for {:?}",

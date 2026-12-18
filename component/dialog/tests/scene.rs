@@ -216,13 +216,21 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
     assert!(s.grid.is_none(), "home is drawn in pixels");
     // R1: a row is 44 pixels, the name at the text's edge with its baseline 28 under the row's top, the state
     // beside it in the smaller text on the same baseline
-    assert_eq!(word(&s, "apps"), (76.0, 72.0 + 28.0 - M.up, Size::Main, true), "the lit row's name is bold");
-    assert_eq!(word(&s, "files"), (76.0, 116.0 + 28.0 - M.up, Size::Main, false));
-    assert_eq!(word(&s, "browse your home"), (200.0, 116.0 + 28.0 - M.sup, Size::Small, false));
-    // phase 3 (sheet 2): each place's drawing at the text's edge, 16 wide in the row's middle, its name 28 on;
-    // the lit row's in the accent, the rest muted
-    assert_eq!(drawn(&s, "apps"), [(48.0, 86.0, 16.0, ACCENT)]);
-    assert_eq!(drawn(&s, "folder"), [(48.0, 130.0, 16.0, [0xae, 0xb5, 0xc2])]);
+    assert_eq!(
+        word(&s, "apps"),
+        (48.0, 72.0 + 28.0 - M.up, Size::Main, true),
+        "the lit row's name is bold, at 49 (line 064)"
+    );
+    assert_eq!(word(&s, "files"), (48.0, 116.0 + 28.0 - M.up, Size::Main, false));
+    assert_eq!(
+        word(&s, "browse your home"),
+        (248.0, 116.0 + 28.0 - M.sup, Size::Small, false),
+        "the value stop at the root too (line 067)"
+    );
+    // each place's drawing in the margin under the menu sign, 16 wide in the row's middle (line 063); the lit row's
+    // in the accent, the rest muted
+    assert_eq!(drawn(&s, "apps"), [(24.0, 86.0, 16.0, ACCENT)]);
+    assert_eq!(drawn(&s, "folder"), [(24.0, 130.0, 16.0, [0xae, 0xb5, 0xc2])]);
     assert_eq!(drawn(&s, "power").len(), 1);
     // and the line's mark is home's menu, in the accent: spark's sign is gone from the screen
     assert_eq!(drawn(&s, "menu").len(), 1);
@@ -237,7 +245,9 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
     // rule is the accent's and no line stands under the row's name
     assert!(fills(&s, LIT).contains(&(0.0, 72.0, 600.0, 44.0)), "the bar: {:?}", fills(&s, LIT));
     assert!(fills(&s, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)), "the line's rule in the accent");
-    assert_eq!(fills(&s, ACCENT).len(), 1, "nothing else in the accent is a box: {:?}", fills(&s, ACCENT));
+    // and the lit row's bar in the accent at the window's edge (line 068)
+    assert!(fills(&s, ACCENT).contains(&(0.0, 72.0, 3.0, 44.0)), "{:?}", fills(&s, ACCENT));
+    assert_eq!(fills(&s, ACCENT).len(), 2, "nothing else in the accent is a box: {:?}", fills(&s, ACCENT));
     // the keys: close, open, and the list's
     let keys: Vec<&HintKey> = s
         .hits
@@ -266,13 +276,14 @@ fn down_hands_the_list_the_keys_and_up_at_the_empty_line_is_the_lines() {
     a.down();
     assert!(a.in_list && a.list_keys && a.sel == 1, "Down: the list's keys, the next row");
     let s = scene(&mut a, 600.0, 800.0);
-    // the name of the lit row wears the line, and the line's rule is quiet
+    // the lit row wears the accent's bar at the window's edge, never a line under its name (lines 061, 068)
     let (x, y, ..) = word(&s, "files");
     assert!(
-        fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 50.0, 2.0)),
-        "under the name: {:?}",
+        !fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 50.0, 2.0)),
+        "no line under the name: {:?}",
         fills(&s, ACCENT)
     );
+    assert!(fills(&s, ACCENT).iter().any(|f| f.0 == 0.0 && f.2 == 3.0), "the bar: {:?}", fills(&s, ACCENT));
     assert!(!fills(&s, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)));
     a.up();
     a.up();
@@ -384,7 +395,7 @@ fn a_place_of_the_grids_is_drawn_in_the_least_window() {
 
 #[test]
 fn no_heading_and_no_stepper_takes_a_click_outside_its_list() {
-    // the values the words find at home, each between its arrows
+    // the values the words find at home
     let mut levels = home();
     levels.providers = ["power", "theme", "out", "system"]
         .map(|label| {
@@ -402,7 +413,7 @@ fn no_heading_and_no_stepper_takes_a_click_outside_its_list() {
     levels.set_draft("level");
     for (mut a, h) in [(apps(), 800.0), (levels, 220.0)] {
         let l = scene(&mut a, 600.0, h).lists[0].clone();
-        let (mut off, mut seen) = (0.0, 0);
+        let (mut off, mut seen, mut arrows) = (0.0, 0, 0);
         while off <= l.most {
             let mut was = vec![l.at.clone()];
             was[0].off = off;
@@ -413,6 +424,7 @@ fn no_heading_and_no_stepper_takes_a_click_outside_its_list() {
                 .filter(|h| matches!(h.target, Target::Head(_) | Target::Step(..) | Target::Option(..)))
             {
                 seen += 1;
+                arrows += usize::from(matches!(h.target, Target::Step(..)));
                 assert!(
                     h.y >= l.y && h.y + h.h <= l.y + l.h,
                     "{:?} at {} to {} in a list from {} to {}, scrolled {off}",
@@ -425,7 +437,14 @@ fn no_heading_and_no_stepper_takes_a_click_outside_its_list() {
             }
             off += 7.0;
         }
-        assert!(seen > 0 && l.most > 0.0, "{:?}: {seen} seen, {} to scroll, {:?}", a.view, l.most, kind(&a));
+        // a value found by the words has no arrows to click (line 029), only its options (line 116)
+        assert!(
+            seen > 0 && (arrows == 0 || a.view == View::Apps) && l.most > 0.0,
+            "{:?}: {seen} seen, {} to scroll, {:?}",
+            a.view,
+            l.most,
+            kind(&a)
+        );
     }
 }
 
@@ -470,7 +489,11 @@ fn what_home_finds_wears_homes_rows_an_app_with_its_picture() {
     let (hx, hy, size, bold) = word(&s, "apps");
     assert_eq!((hx, hy, size, bold), (48.0, 72.0 + 24.0 - M.sup, Size::Small, true));
     let (x, y, size, _) = word(&s, "foot");
-    assert_eq!((x, y, size), (48.0 + 24.0 + 12.0, 72.0 + 36.0 + 28.0 - M.up, Size::Main));
+    assert_eq!(
+        (x, y, size),
+        (71.0, 72.0 + 36.0 + 28.0 - M.up, Size::Main),
+        "its picture from the margin, its name at 71"
+    );
     assert_eq!(word(&s, "terminal").1, 72.0 + 36.0 + 28.0 - M.sup, "on the name's baseline");
     assert_eq!(s.hit(300.0, 72.0 + 36.0 + 10.0), Some(&Target::Pick(0)));
     let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
@@ -504,10 +527,10 @@ fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
     assert_eq!(a.list_room(), g.rows);
     // where you are: home is a target, the place is where you are
     assert_eq!(word(&s, "home").2, Size::Small);
-    // the way back first (#a5-touch-home): its tap is Esc, and home after it is a target
-    assert_eq!(s.hit(30.0, 78.0), Some(&Target::Key(HintKey::Escape)));
+    // the back chevron in the margin (line 033), and the parent after it, each go up a level (line 034)
+    assert_eq!(s.hit(30.0, 78.0), Some(&Target::Up));
     let home = word(&s, "home");
-    assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Home));
+    assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Up));
     assert_eq!(
         words(&s).iter().filter(|w| w.0 == a.title()).map(|w| w.1).min_by(f64::total_cmp),
         Some(word(&s, "home").0 + 7.0 * M.sw),
@@ -521,8 +544,9 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     assert_eq!(kind(&a), Kind::Apps);
     let s = scene(&mut a, 600.0, 800.0);
     // N1: where you are heads the list, the count at its end
-    assert_eq!(word(&s, "\u{2190}").0, 24.0, "the way back first (#a5-touch-home)");
-    assert!(word(&s, "home").0 > 24.0);
+    // the back chevron in the margin, the names where every row's name starts (line 033)
+    assert_eq!(common::drawn(&s, "back").first().map(|d| d.0), Some(24.0));
+    assert_eq!(word(&s, "home").0, 48.0);
     let (x, _, size, _) = word(&s, "10 apps");
     assert_eq!((x + 7.0 * M.sw, size), (576.0, Size::Small));
     assert!(fills(&s, LIT).contains(&(24.0, 96.0, 552.0, 1.0)), "the rule under it");
@@ -533,8 +557,12 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
         !s.steps.iter().any(|st| matches!(st, Step::Text { text, .. } if text == "4")),
         "no count per group"
     );
-    assert_eq!(word(&s, "btop++"), (96.0, 97.0 + 44.0 + 23.0 - M.up, Size::Main, false));
-    assert_eq!(word(&s, "system monitor"), (96.0, 97.0 + 44.0 + 44.0 - M.sup, Size::Small, false));
+    assert_eq!(
+        word(&s, "btop++"),
+        (71.0, 97.0 + 44.0 + 23.0 - M.up, Size::Main, false),
+        "its picture from the margin, its name at 71"
+    );
+    assert_eq!(word(&s, "system monitor"), (71.0, 97.0 + 44.0 + 44.0 - M.sup, Size::Small, false));
     assert_eq!(word(&s, "foot").1, 97.0 + 44.0 + 56.0 + 23.0 - M.up);
     assert_eq!(
         word(&s, "web"),
@@ -556,7 +584,6 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     assert_eq!(
         keys,
         [
-            &Target::Key(HintKey::Escape),
             &Target::Key(HintKey::Escape),
             &Target::Key(HintKey::Place(spark_dialog::display::screens::Side::Above)),
             &Target::Key(HintKey::Place(spark_dialog::display::screens::Side::Below))
@@ -825,11 +852,11 @@ fn settings_are_rows_of_one_line_under_their_groups() {
     assert_eq!(heading(&s, "appearance"), (48.0, 97.0 + 24.0 - M.sup), "appearance first (v0.166)");
     // v0.169: the first setting under its group, one line as home's: its name, then what it is set to in a column
     let name = words(&s).into_iter().find(|w| w.0 == "theme" && w.3 == Size::Main).expect("the theme setting");
-    assert_eq!(name.1, 76.0, "after its drawing");
+    assert_eq!(name.1, 48.0, "its drawing in the margin, its name at 49 (line 063)");
     assert_eq!(
         drawn(&s, "theme"),
-        [(48.0, 97.0 + 36.0 + 14.0, 16.0, ACCENT)],
-        "the lit setting's drawing in the accent"
+        [(24.0, 97.0 + 36.0 + 14.0, 16.0, ACCENT)],
+        "the lit setting's drawing in the accent, in the margin"
     );
     assert!(name.4, "the lit setting's name is bold");
     assert!(fills(&s, LIT).contains(&(0.0, 97.0 + 36.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
@@ -897,8 +924,12 @@ fn a_setting_is_one_row_its_options_side_by_side() {
     assert_eq!(aa, [Size::Small, Size::Main, Size::Lead, Size::Head]);
     word(&s, "auto");
     word(&s, "11");
-    // the switch: on and off
-    assert!(word(&s, "on").0 < word(&s, "off").0);
+    // the switch, off: its first cell, the second empty, then its word (line 046)
+    let off = word(&s, "off");
+    assert!(
+        words(&s).iter().any(|w| w.0 == "\u{25b1}" && w.2 == off.1 && w.1 < off.0),
+        "two cells before the word"
+    );
     // Right on the place takes the pick beside the one in use; the light stays on the row
     a.right();
     assert_eq!(a.keep_lit.as_deref(), Some("bar:bottom"));
@@ -1052,7 +1083,8 @@ fn theme_subpages_show_every_short_choice_as_a_touch_target() {
     for width in [360.0, 600.0, 1060.0] {
         let s = scene(&mut a, width, 860.0);
         let hits: Vec<_> = s.hits.iter().filter(|h| matches!(h.target, Target::Option(..))).collect();
-        assert_eq!(hits.len(), 12);
+        // five typefaces are a list behind the one in use (line 047): the sizes and the families are the options
+        assert_eq!(hits.len(), 7, "{:?}", hits.iter().map(|h| &h.target).collect::<Vec<_>>());
         for h in hits {
             assert!(h.w >= 44.0 && h.h >= 44.0 && h.x >= 0.0 && h.x + h.w <= width);
             assert_eq!(s.hit(h.x + 1.0, h.y + 1.0), Some(&h.target));
@@ -1060,11 +1092,8 @@ fn theme_subpages_show_every_short_choice_as_a_touch_target() {
         }
         assert!(!s.hits.iter().any(|h| matches!(h.target, Target::Step(..))));
         assert_eq!(words(&s).into_iter().filter(|w| w.0 == "A").count(), 4);
-        for name in ["neon", "argon", "xenon", "radon", "krypton", "stone", "star", "banner"] {
+        for name in ["neon", "stone", "star", "banner"] {
             word(&s, name);
-        }
-        if width == 360.0 {
-            assert!(word(&s, "krypton").1 > word(&s, "neon").1);
         }
     }
 }
@@ -1137,10 +1166,12 @@ fn help_is_its_keys_by_group_and_a_sheet_in_a_wide_window() {
     let big: Vec<_> = words(&wide).into_iter().filter(|w| w.3 == Size::Title).collect();
     assert_eq!((big.len(), big[0].0.as_str(), big[0].1, big[0].2), (1, "Enter", 792.0, 97.0 + 115.0 - key.1));
     assert_eq!(word(&wide, "open the selected row").2, Size::Main);
-    let group = words(&wide)
-        .into_iter()
-        .find(|w| w.0 == "files" && w.1 == 1548.0)
-        .expect("files among the groups");
+    let group = words(&wide).into_iter().find(|w| w.0 == "files" && w.1 > 1500.0).unwrap_or_else(|| {
+        panic!(
+            "files among the groups: {:?}",
+            words(&wide).iter().filter(|w| w.0 == "files").collect::<Vec<_>>()
+        )
+    });
     assert!(matches!(wide.hit(1600.0, group.2 + 4.0), Some(Target::Pick(_))), "a group is a click away");
 }
 
@@ -1199,8 +1230,8 @@ fn a_places_row_is_one_line_its_words_in_a_column() {
     let s = scene(&mut a, 600.0, 800.0);
     let (nx, ny, ..) = word(&s, "check");
     let (wx, wy, ws, _) = word(&s, "not checked yet");
-    assert_eq!((nx, wx, ws), (76.0, 200.0, Size::Small), "its words in the column beside its name");
-    assert_eq!(drawn(&s, "check"), [(48.0, 97.0 + 14.0, 16.0, ACCENT)], "system's check, lit");
+    assert_eq!((nx, wx, ws), (48.0, 248.0, Size::Small), "its words at the value stop, 249 (line 066)");
+    assert_eq!(drawn(&s, "check"), [(24.0, 97.0 + 14.0, 16.0, ACCENT)], "system's check, lit, in the margin");
     assert_eq!(drawn(&s, "space").len(), 1);
     assert!((wy - ny).abs() < 8.0, "on the name's line: {ny} {wy}");
     assert!(words(&s).iter().all(|w| w.0 != "\u{203a}"), "no arrow: every row of a place opens or acts");
@@ -1345,23 +1376,15 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     );
     let (x, y, _, bold) = word(&s, "open");
     assert!(x > 696.0 && bold, "open is the lit row of the details");
-    assert!(
-        fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 40.0, 2.0)),
-        "and wears the line: the details hold the keys"
-    );
+    assert!(!fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 40.0, 2.0)), "and wears no line (line 061)");
     // a click on another app in the list shows that app's details; on a details row, the row
     assert_eq!(s.hit(100.0, 97.0 + 36.0 + 10.0), Some(&Target::ListApp("btop.desktop".into())));
     assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::Pick(0)));
     let keys: Vec<&Target> = s.hits.iter().map(|h| &h.target).filter(|t| matches!(t, Target::Key(_))).collect();
     assert_eq!(
         keys,
-        [
-            &Target::Key(HintKey::Escape),
-            &Target::Key(HintKey::Escape),
-            &Target::Key(HintKey::Enter),
-            &Target::Key(HintKey::Tab)
-        ],
-        "the path line's way back (#a5-touch-home), back, open, list"
+        [&Target::Key(HintKey::Escape), &Target::Key(HintKey::Enter), &Target::Key(HintKey::Tab)],
+        "back, open, list"
     );
     // a list come back to with its row lit and no key lit it rests, as a place opens (v0.190): the line holds the
     // keys, so the row wears no line; Down hands them to the list, and then it does
@@ -1376,12 +1399,8 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     );
     back.list_keys = true;
     let s3 = scene(&mut back, 600.0, 800.0);
-    let (fx, fy, ..) = word(&s3, "foot");
-    assert!(
-        fills(&s3, ACCENT).contains(&(fx, fy + M.up + 4.0, 40.0, 2.0)),
-        "under foot: {:?}",
-        fills(&s3, ACCENT)
-    );
+    // the lit row's bar at the window's edge, never a line under its name (lines 061, 068)
+    assert!(fills(&s3, ACCENT).iter().any(|f| f.0 == 0.0 && f.2 == 3.0), "the bar: {:?}", fills(&s3, ACCENT));
     assert!(fills(&s2, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)), "at rest the line's rule is lit");
     assert!(
         !fills(&s3, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)),
@@ -1576,23 +1595,30 @@ fn a_places_own_name_on_the_location_line_stays_in_the_place() {
         let (x, ..) = word(&s, name);
         s.hit(x + 4.0, 78.0).cloned()
     };
-    // what a section holds now stands after its name, and is no level under it
+    // the line is the parent, then the page (line 032); what a section holds now stands at its end, no level; the
+    // whole line goes up a level (lines 034, 147)
     let mut notes = place("notes", "3 notes");
     notes.view = View::Section(0);
-    assert_eq!(on(&mut notes, "notes"), None);
-    assert_eq!(on(&mut notes, "home"), Some(Target::Home));
-    // a list under it is: the name goes back to the section
+    let s = scene(&mut notes, 600.0, 800.0);
+    assert!(word(&s, "home").0 < word(&s, "notes").0 && word(&s, "notes").0 < word(&s, "3 notes").0);
+    assert_eq!(on(&mut notes, "home"), Some(Target::Up));
+    assert_eq!(on(&mut notes, "notes"), Some(Target::Up));
+    // a list under it: the section, then the list
     notes.came_from.push(View::Section(0));
     notes.view = View::Folder(0, "spark-shell://notes/rows/archive".into());
     let rows = spark_dialog::model::rows(&json!({"title": "archive", "rows": []}).to_string()).unwrap();
     notes.folder = Some((0, "spark-shell://notes/rows/archive".into(), rows));
-    assert_eq!(on(&mut notes, "notes"), Some(Target::Back));
+    let s = scene(&mut notes, 600.0, 800.0);
+    assert!(word(&s, "notes").0 < word(&s, "archive").0);
+    assert!(!words(&s).iter().any(|w| w.0 == "home"), "two names, never three");
     // the same of workspaces, where a workspace shown alone is a level
     let mut windows = place("window", "2 windows");
     assert!(windows.go_to("window"));
-    assert_eq!(on(&mut windows, "workspaces"), None);
+    let s = scene(&mut windows, 600.0, 800.0);
+    assert!(word(&s, "home").0 < word(&s, "workspaces").0);
     windows.ws_filter = Some("workspace 1".into());
-    assert_eq!(on(&mut windows, "workspaces"), Some(Target::Back));
+    let s = scene(&mut windows, 600.0, 800.0);
+    assert!(word(&s, "workspaces").0 < word(&s, "1").0, "the workspace's own words");
 }
 
 #[test]
@@ -1609,8 +1635,12 @@ fn a_larger_text_grows_every_length() {
     };
     a.size = size(&a, &big, 900.0, 1200.0);
     let s = build(&a, &nord(), &big, 900.0, 1200.0, &[]);
-    assert_eq!(word(&s, "apps"), (114.0, 108.0 + 42.0 - 24.0, Size::Main, true));
-    assert_eq!(drawn(&s, "apps"), [(72.0, 129.0, 24.0, ACCENT)], "the drawing grows with the text");
+    assert_eq!(word(&s, "apps"), (72.0, 108.0 + 42.0 - 24.0, Size::Main, true));
+    assert_eq!(
+        drawn(&s, "apps"),
+        [(36.0, 129.0, 24.0, ACCENT)],
+        "the drawing grows with the text, in the margin"
+    );
     assert!(fills(&s, LIT).contains(&(0.0, 108.0, 900.0, 66.0)));
 }
 
@@ -1658,42 +1688,31 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     // the folder's summary is no row: what it counts stands where you are, at the line's end
     assert!(!words(&s).iter().any(|w| w.0.starts_with("this folder")));
     assert_eq!(word(&s, "4 items \u{b7} 12 KB"), (576.0 - 15.0 * M.sw, 82.0 - M.sup, Size::Small, false));
-    // where you are: home, the place, each folder from your home down; all but the last go there
-    // home is a target after the way back, whose box comes first (#a5-touch-home): clicked on its own word
-    let home = word(&s, "home");
-    assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Home));
-    // each level clicked on its own word: the way back before them moves them, by the face's own widths
+    // where you are: the place, each folder from your home down, its whole path (line 041); all but the last go there,
+    // and the line around them goes up a level (line 147)
+    let place = word(&s, "files");
     let crumbs: Vec<(String, f64)> = words(&s)
         .into_iter()
-        .filter(|w| w.3 == Size::Small && w.2 == home.1 && w.0 != " / " && !w.0.contains("items"))
+        .filter(|w| w.3 == Size::Small && w.2 == place.1 && w.0 != " / " && !w.0.contains("items"))
         .map(|w| (w.0, w.1))
         .collect();
     let at = |k: usize| s.hit(crumbs[k].1 + 3.0, 78.0);
-    assert_eq!(crumbs.len(), 4, "home, your home, documents, research: {crumbs:?}");
-    assert_eq!(at(1), Some(&Target::Crumb(folder_uri("/data/me"))), "files: your home");
-    assert_eq!(at(2), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
-    assert_eq!(at(3), None, "research is where you are");
+    assert_eq!(crumbs.len(), 3, "your home, documents, research: {crumbs:?}");
+    assert_eq!(at(0), Some(&Target::Crumb(folder_uri("/data/me"))), "files: your home");
+    assert_eq!(at(1), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
+    assert_eq!(at(2), Some(&Target::Up), "research is where you are: the line's own");
     // K1: the path line's way back (#a5-touch-home), then back, view and actions; open once a row is lit
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Escape, HintKey::View, HintKey::Actions]);
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::View, HintKey::Actions]);
     assert_eq!(s.hit(300.0, 141.0 + 10.0), Some(&Target::Pick(1)));
     a.down();
     a.down();
     let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(
-        keys(&s),
-        [
-            HintKey::Escape,
-            HintKey::Escape,
-            HintKey::Enter,
-            HintKey::Select,
-            HintKey::View,
-            HintKey::Actions
-        ]
-    );
-    // the lit row's bar from the window's edge to its other edge, its name bold with the line under it
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions]);
+    // the lit row's bar from the window's edge to its other edge, the accent's at its edge, its name bold and no line
+    // under it (lines 061, 068)
     assert!(fills(&s, LIT).contains(&(0.0, 141.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
     assert!(word(&s, "figures").3, "the lit name is bold");
-    assert!(fills(&s, ACCENT).contains(&(76.0, y + M.up + 5.0, 70.0, 2.0)), "{:?}", fills(&s, ACCENT));
+    assert_eq!(fills(&s, ACCENT), [(0.0, 141.0, 3.0, 44.0)], "the lit bar alone");
     // the lit file's line is no message: its row says it
     assert!(!words(&s).iter().any(|w| w.0.starts_with("figures \u{b7}")));
     // the app counts the rows the body holds
@@ -1768,11 +1787,8 @@ fn a_wide_window_picks_with_the_file_in_the_page_and_pick_beside_it() {
     a.sel = 1; // figures
     let s = scene(&mut a, 1920.0, 1080.0);
     let acts: Vec<String> = words(&s).into_iter().filter(|w| w.1 > 1500.0 && w.3 == Size::Main).map(|w| w.0).collect();
-    assert_eq!(
-        acts,
-        vec![a.glyphs.opens.to_string(), "open".to_string()],
-        "open goes into the folder: the chevron stands at its end"
-    );
+    assert_eq!(acts, vec!["open".to_string()], "open goes into the folder");
+    assert!(common::chevron_beside(&s, word(&s, "open").1), "the chevron stands at its end");
 }
 
 /// v0.160: a wide window shows the lit file beside the list at once, in large type: its name, one line of what it
@@ -1931,15 +1947,7 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
     // the keys say Tab is the other pane
     assert_eq!(
         keys(&s),
-        [
-            HintKey::Escape,
-            HintKey::Escape,
-            HintKey::Enter,
-            HintKey::Select,
-            HintKey::View,
-            HintKey::Actions,
-            HintKey::Tab
-        ]
+        [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions, HintKey::Tab]
     );
     a.tab(false);
     assert_eq!(a.files.other_side, Side::Left, "Tab: the right pane holds the keys");
@@ -2060,8 +2068,7 @@ fn the_view_of_a_file_names_it_where_you_are() {
     assert_eq!((y, size), (82.0 - M.sup, Size::Small));
     let (fx, ..) = word(&s, "~/documents/research");
     assert!(fx < x, "the folder stands before its file");
-    assert_eq!(s.hit(fx + 4.0, 78.0), Some(&Target::Back), "the folder goes back to its list");
-    assert_eq!(s.hit(x + 4.0, 78.0), None, "the file is where you are");
+    assert_eq!(s.hit(fx + 4.0, 78.0), Some(&Target::Up), "the folder goes up to its list");
     // while its page is on its way the progress indicator says so at the top right, the name before the moving bar
     a.preview.as_mut().unwrap().asked = std::time::Instant::now() - std::time::Duration::from_secs(2);
     assert_eq!(a.view_wait().as_deref(), Some("loading diagram.png"));
@@ -2283,7 +2290,10 @@ fn a_works_compositions_are_looked_at_large_and_never_applied() {
         Some("/tmp/nord-portrait.png"),
         "the lit composition is the poster"
     );
-    assert!(words(&s).iter().any(|w| w.0.trim() == "view"), "Enter looks, it never applies");
+    assert!(
+        words(&s).iter().any(|w| w.0.trim() == "open"),
+        "Enter looks, it never applies: open, as every row that opens (line 099)"
+    );
     assert!(!words(&s).iter().any(|w| w.0.trim() == "apply"));
     a.hint_key(HintKey::Open);
     assert_eq!(
@@ -3475,8 +3485,12 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
         json!([{"id": "mouse:row:x", "sign": "blank", "text": "natural scroll", "switch": {"on": true, "turn_on": call("a"), "turn_off": call("b")}}]),
     );
     let usual = sides(&build(&a, &nord(), &m, 600.0, 760.0, &[]), "natural scroll");
-    assert_eq!(usual.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(), ["on", "off"]);
-    for (view, name) in [(View::Models, "a model answers"), (View::Talk, "talk")] {
+    assert_eq!(
+        usual.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(),
+        ["\u{25b0}\u{25b0}", "on"],
+        "two cells and a word (line 046)"
+    );
+    for (view, name) in [(View::Models, "answers"), (View::Talk, "talk")] {
         let mut a = home();
         a.pixels = true;
         a.view = view.clone();

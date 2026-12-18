@@ -194,7 +194,6 @@ pub(super) fn app(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         ListSpec {
             area: whole,
             lit,
-            focus: false,
             shape,
             scroll: 0,
             key: format!("apps\u{1f}{:?}", root),
@@ -258,7 +257,6 @@ fn sheet(pen: &mut Pen, g: &Geo, s: Sheet) -> usize {
                 ListSpec {
                     area: over,
                     lit: None,
-                    focus: false,
                     shape: Shape::DETAILS.still(),
                     scroll: 0,
                     key: format!("{}\u{1f}shown", s.key),
@@ -293,7 +291,6 @@ fn sheet(pen: &mut Pen, g: &Geo, s: Sheet) -> usize {
             area,
             lit: s.lit,
             // the lit action has the band and no underline: underline means in use (line 061)
-            focus: false,
             shape: s.shape,
             scroll: 0,
             key: s.key,

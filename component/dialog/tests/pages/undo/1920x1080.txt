@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 1868 28 Small aeb5c2 false "talk"
 symbol 48 24 aeb5c2 false "s"
 symbol 58 24 aeb5c2 false "e"
@@ -12,10 +13,10 @@ symbol 148 24 aeb5c2 false "o"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "s"
 fill 24 55 1872 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "home"
-text 74 70 Small aeb5c2 false " / "
-text 95 70 Small d8dee9 false "undo"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "home"
+text 76 70 Small aeb5c2 false " / "
+text 97 70 Small d8dee9 false "undo"
 fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
@@ -28,3 +29,20 @@ fill 60 1066 37 1 aeb5c2
 fill 60 1047 1 19 aeb5c2
 fill 96 1047 1 19 aeb5c2
 text 68 1049 Small d8dee9 false "Esc"
+fill 492 1046 51 1 8c93a0
+fill 492 1066 51 1 8c93a0
+fill 492 1047 1 19 8c93a0
+fill 542 1047 1 19 8c93a0
+text 500 1049 Small 8c93a0 false "Enter"
+text 960 1049 Small 8c93a0 false "change"
+fill 1010 1046 37 1 8c93a0
+fill 1010 1066 37 1 8c93a0
+fill 1010 1047 1 19 8c93a0
+fill 1046 1047 1 19 8c93a0
+text 1018 1049 Small 8c93a0 false "← →"
+text 1428 1049 Small 8c93a0 false "actions"
+fill 1485 1046 30 1 8c93a0
+fill 1485 1066 30 1 8c93a0
+fill 1485 1047 1 19 8c93a0
+fill 1514 1047 1 19 8c93a0
+text 1493 1049 Small 8c93a0 false "F9"

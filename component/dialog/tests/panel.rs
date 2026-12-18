@@ -20,7 +20,7 @@ fn drawn(a: &App) -> Scene {
 /// The words left of the panel's edge: what the list shows where the panel does not cover it.
 /// The list's words left of the panel's edge, the key row under them left out: it names the panel's keys.
 fn left_words(s: &Scene, edge: f64) -> Vec<(String, f64, f64)> {
-    words(s).into_iter().filter(|w| w.1 < edge && w.2 < 780.0).map(|w| (w.0, w.1, w.2)).collect()
+    words(s).into_iter().filter(|w| w.1 < edge && w.2 < 740.0).map(|w| (w.0, w.1, w.2)).collect()
 }
 
 #[test]
@@ -45,9 +45,9 @@ fn f9_opens_the_rows_actions_on_the_right_and_the_list_keeps_its_words() {
     }
     // no row moves, and every word left of the panel is the list's own (line 104)
     assert_eq!(left_words(&before, edge), left_words(&after, edge));
-    // the key row names the panel's keys: Esc closes it, Enter does the lit action
-    let keys: Vec<String> = words(&after).into_iter().filter(|w| w.2 > 780.0).map(|w| w.0).collect();
-    assert_eq!(keys, ["close", "Esc", "print", "Enter", "actions", "F9"]);
+    // the key row keeps its four places (line 106): Esc closes the panel, Enter does the lit action
+    let keys: Vec<String> = words(&after).into_iter().filter(|w| w.2 > 740.0).map(|w| w.0).collect();
+    assert_eq!(keys, ["close", "Esc", "print", "Enter", "change", "\u{2190} \u{2192}", "actions", "F9"]);
 }
 
 #[test]

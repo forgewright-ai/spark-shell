@@ -131,6 +131,23 @@ pub fn words(s: &Scene) -> Vec<(String, f64, f64, Size, [u8; 3])> {
         .collect()
 }
 
+/// The drawn icons named `name` (icons.rs): each one's left edge, its box's top and its color.
+pub fn drawn(s: &Scene, name: &str) -> Vec<(f64, f64, [u8; 3])> {
+    let shapes = spark_dialog::icons::shapes(name).unwrap_or_else(|| panic!("no icon {name}"));
+    s.steps
+        .iter()
+        .filter_map(|st| match st {
+            Step::Sign { x, y, shapes: sh, color, .. } if std::ptr::eq(*sh, shapes) => Some((*x, *y, *color)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether the "opens" chevron stands on the line of words whose top is `top`.
+pub fn chevron_beside(s: &Scene, top: f64) -> bool {
+    drawn(s, "opens").iter().any(|(_, y, _)| (y - top).abs() < 12.0)
+}
+
 pub fn word(s: &Scene, text: &str) -> (f64, f64, Size, [u8; 3]) {
     words(s)
         .into_iter()
@@ -346,6 +363,54 @@ pub fn page_app(label: &str, rows: &str, w: f64, h: f64) -> App {
     a
 }
 
+/// A section's page at the text size `m` (line 072).
+pub fn page_scene_at(label: &str, rows: &str, w: f64, h: f64, m: &Metrics) -> Scene {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let mut p = spark_dialog::app::Provider::new(label);
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(rows).unwrap_or_else(|| panic!("{label}: its rows"));
+    a.providers = vec![p];
+    a.view = spark_dialog::app::View::Section(0);
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.pixels = true;
+    a.window_focused = true;
+    a.rest_light();
+    a.framed = true;
+    a.pane_fits = scene::splits(m, w);
+    a.size = scene::size(&a, m, w, h);
+    scene::build(&a, &nord(), m, w, h, &[])
+}
+
+/// The same page with its row `n` lit by a key (the component sheet, line 022).
+pub fn page_scene_lit(label: &str, rows: &str, w: f64, h: f64, n: usize) -> Scene {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let mut p = spark_dialog::app::Provider::new(label);
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(rows).unwrap_or_else(|| panic!("{label}: its rows"));
+    a.providers = vec![p];
+    a.view = spark_dialog::app::View::Section(0);
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.pixels = true;
+    a.window_focused = true;
+    (a.in_list, a.sel, a.list_keys) = (true, n, true);
+    a.framed = true;
+    a.pane_fits = scene::splits(&M, w);
+    a.size = scene::size(&a, &M, w, h);
+    scene::build(&a, &nord(), &M, w, h, &[])
+}
+
 /// A scene's words and fills, a line each, in the order drawn.
 pub fn scene_text(s: &Scene) -> String {
     let hex = |c: &[u8; 3]| format!("{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
@@ -364,6 +429,14 @@ pub fn scene_text(s: &Scene) -> String {
                 size,
                 color,
             } => format!("specimen {x} {base} {size:?} {} {face:?} {text:?}", hex(color)),
+            // a drawn icon by its name (arc 1: the chevrons are drawn, no letters)
+            Step::Sign { x, y, side, shapes, color } => {
+                let name = spark_dialog::icons::NAMES
+                    .iter()
+                    .find(|n| spark_dialog::icons::shapes(n).is_some_and(|s| std::ptr::eq(s, *shapes)))
+                    .unwrap_or(&"?");
+                format!("sign {x} {y} {side} {} {name}", hex(color))
+            }
             _ => continue,
         };
         out.push_str(&line);
