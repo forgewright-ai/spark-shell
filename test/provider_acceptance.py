@@ -1130,8 +1130,10 @@ wait $!
         d = self.home / "downloads"
         d.mkdir()
         with gzip.open(d / "disk.img.gz", "wb", compresslevel=1) as f:
-            for _ in range(1024):
-                f.write(bytes(1 << 20))   # a gigabyte, unpacked
+            for _ in range(64):
+                f.write(bytes(1 << 20))   # 64 MB unpacked: the queue's lock, not the size, holds the job back while the page
+                # is read; a gigabyte's writes held a read of the page 60 s on the reference machine, the job in the
+                # kernel's write throttling (rq_qos_wait) beside other sessions' disk (2026-12-18)
         (self.home / "run").mkdir(mode=0o700)
         root = self.home.resolve()
         roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
@@ -1180,8 +1182,8 @@ wait $!
             return any(r["id"] == "files:job:" + job for r in json.loads(replies[n]["result"]["contents"][0]["text"])["rows"])
         while shown(session(rpc(4, "resources/read", uri=uri))[0], 4, job) and time.monotonic() < end:
             time.sleep(0.2)
-        # let go, it runs to its end: the whole gigabyte unpacked, not only a start that returned
-        self.assertEqual((d / "disk.img").stat().st_size, 1 << 30, "the job ran to its end once the queue was free")
+        # let go, it runs to its end: the whole archive unpacked, not only a start that returned
+        self.assertEqual((d / "disk.img").stat().st_size, 64 << 20, "the job ran to its end once the queue was free")
         # the plain reads above took nothing: the dialog's read shows its receipt (red, #175)
         told = json.loads(session(rpc(9, "resources/read", uri=uri, _meta={"told": True}))[0][9]["result"]["contents"][0]["text"]).get("told", {})
         self.assertEqual(told.get("receipt"), "disk.img.gz extracted to disk.img")
