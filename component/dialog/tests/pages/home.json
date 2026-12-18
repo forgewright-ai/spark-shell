@@ -1,0 +1,399 @@
+{
+  "title": "home",
+  "state": "apps, search and ask",
+  "rows": [
+    {
+      "id": "home:row:size",
+      "sign": "blank",
+      "text": "size",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "auto 12",
+            "sent": "auto"
+          },
+          {
+            "shown": "6",
+            "sent": "6"
+          },
+          {
+            "shown": "7",
+            "sent": "7"
+          },
+          {
+            "shown": "8",
+            "sent": "8"
+          },
+          {
+            "shown": "9",
+            "sent": "9"
+          },
+          {
+            "shown": "10",
+            "sent": "10"
+          },
+          {
+            "shown": "11",
+            "sent": "11"
+          },
+          {
+            "shown": "12",
+            "sent": "12"
+          },
+          {
+            "shown": "13",
+            "sent": "13"
+          },
+          {
+            "shown": "14",
+            "sent": "14"
+          },
+          {
+            "shown": "15",
+            "sent": "15"
+          },
+          {
+            "shown": "16",
+            "sent": "16"
+          },
+          {
+            "shown": "17",
+            "sent": "17"
+          },
+          {
+            "shown": "18",
+            "sent": "18"
+          },
+          {
+            "shown": "19",
+            "sent": "19"
+          },
+          {
+            "shown": "20",
+            "sent": "20"
+          },
+          {
+            "shown": "21",
+            "sent": "21"
+          },
+          {
+            "shown": "22",
+            "sent": "22"
+          },
+          {
+            "shown": "23",
+            "sent": "23"
+          },
+          {
+            "shown": "24",
+            "sent": "24"
+          },
+          {
+            "shown": "25",
+            "sent": "25"
+          },
+          {
+            "shown": "26",
+            "sent": "26"
+          },
+          {
+            "shown": "27",
+            "sent": "27"
+          },
+          {
+            "shown": "28",
+            "sent": "28"
+          },
+          {
+            "shown": "29",
+            "sent": "29"
+          },
+          {
+            "shown": "30",
+            "sent": "30"
+          },
+          {
+            "shown": "31",
+            "sent": "31"
+          },
+          {
+            "shown": "32",
+            "sent": "32"
+          },
+          {
+            "shown": "33",
+            "sent": "33"
+          },
+          {
+            "shown": "34",
+            "sent": "34"
+          },
+          {
+            "shown": "35",
+            "sent": "35"
+          },
+          {
+            "shown": "36",
+            "sent": "36"
+          },
+          {
+            "shown": "37",
+            "sent": "37"
+          },
+          {
+            "shown": "38",
+            "sent": "38"
+          },
+          {
+            "shown": "39",
+            "sent": "39"
+          },
+          {
+            "shown": "40",
+            "sent": "40"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "home_size",
+          "arguments": {}
+        },
+        "key": "size",
+        "words": [
+          "smaller",
+          "bigger"
+        ],
+        "kind": "size"
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "home:row:show",
+      "sign": "blank",
+      "text": "show",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "the theme gives icons"
+      ],
+      "children": null,
+      "group": "apps",
+      "step": {
+        "values": [
+          {
+            "shown": "icons",
+            "sent": "icons"
+          },
+          {
+            "shown": "names",
+            "sent": "names"
+          },
+          {
+            "shown": "the theme's",
+            "sent": "theme"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "home_view",
+          "arguments": {}
+        },
+        "key": "to",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "list"
+      },
+      "row_kind": "choice"
+    },
+    {
+      "id": "home:row:app-spacing",
+      "sign": "blank",
+      "text": "app spacing",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "apps",
+      "step": {
+        "values": [
+          {
+            "shown": "none",
+            "sent": "none"
+          },
+          {
+            "shown": "groups",
+            "sent": "groups"
+          },
+          {
+            "shown": "rows",
+            "sent": "rows"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "home_spacing",
+          "arguments": {}
+        },
+        "key": "to",
+        "words": [
+          "less",
+          "more"
+        ]
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "home:row:semantic",
+      "sign": "blank",
+      "text": "search by meaning",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "search",
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "home_semantic",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "home_semantic",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "home:row:clipboard",
+      "sign": "blank",
+      "text": "clipboard history",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "clipboard",
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "home_clipboard",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "home_clipboard",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "home:row:attach",
+      "sign": "blank",
+      "text": "attach",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "ask",
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "home_attach",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "home_attach",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "home:row:types",
+      "sign": "blank",
+      "text": "file types",
+      "tool": {
+        "name": "home_types",
+        "arguments": {},
+        "ask": [
+          "types"
+        ]
+      },
+      "more": [],
+      "columns": [
+        "txt md"
+      ],
+      "children": null,
+      "group": "ask"
+    },
+    {
+      "id": "home:row:model",
+      "sign": "blank",
+      "text": "model",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "ask",
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "home_model",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "home_model",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "home:row:talk",
+      "sign": "opens",
+      "text": "talk",
+      "tool": {
+        "name": "home_talk",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "ask"
+    }
+  ],
+  "short": [
+    "home:row:size",
+    "home:row:show",
+    "home:row:app-spacing",
+    "home:row:semantic",
+    "home:row:clipboard",
+    "home:row:attach",
+    "home:row:types",
+    "home:row:model",
+    "home:row:talk"
+  ]
+}

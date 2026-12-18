@@ -1,0 +1,89 @@
+{
+  "title": "out",
+  "state": "Jabra \u00b7 40%",
+  "rows": [
+    {
+      "id": "out:show:Jabra",
+      "sign": "check",
+      "text": "Jabra",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    },
+    {
+      "id": "out:use id:card:1",
+      "sign": "blank",
+      "text": "HDMI",
+      "tool": {
+        "name": "out_use",
+        "arguments": {
+          "name": "id:card:1"
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    },
+    {
+      "id": "out:switch:mute",
+      "sign": "blank",
+      "text": "mute",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "also": "mute",
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "out_mute",
+          "arguments": {}
+        },
+        "turn_off": {
+          "name": "out_unmute",
+          "arguments": {}
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "out:adjust 5",
+      "sign": "blank",
+      "text": "louder",
+      "tool": {
+        "name": "out_adjust",
+        "arguments": {
+          "delta": 5
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    },
+    {
+      "id": "out:adjust -5",
+      "sign": "blank",
+      "text": "quieter",
+      "tool": {
+        "name": "out_adjust",
+        "arguments": {
+          "delta": -5
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    }
+  ],
+  "short": [
+    "out:show:Jabra",
+    "out:use id:card:1",
+    "out:mute"
+  ]
+}

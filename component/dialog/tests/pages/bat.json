@@ -1,0 +1,63 @@
+{
+  "title": "bat",
+  "state": "80% \u00b7 discharging \u00b7 2:00 left",
+  "rows": [
+    {
+      "id": "bat:row:charge",
+      "sign": "blank",
+      "text": "charge 80% \u00b7 discharging",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    },
+    {
+      "id": "bat:row:left",
+      "sign": "blank",
+      "text": "2:00 left",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    },
+    {
+      "id": "bat:row:health",
+      "sign": "blank",
+      "text": "health 83% of new",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    },
+    {
+      "id": "bat:row:cycles",
+      "sign": "blank",
+      "text": "cycles 123",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    },
+    {
+      "id": "bat:row:power",
+      "sign": "blank",
+      "text": "power 20.0 W",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    }
+  ],
+  "short": [
+    "bat:row:charge",
+    "bat:row:left",
+    "bat:row:health",
+    "bat:row:cycles",
+    "bat:row:power"
+  ]
+}

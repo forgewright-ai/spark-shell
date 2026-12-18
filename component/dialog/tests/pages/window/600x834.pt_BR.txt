@@ -1,0 +1,66 @@
+text 541 28 Small aeb5c2 false "falar"
+symbol 48 24 aeb5c2 false "p"
+symbol 58 24 aeb5c2 false "e"
+symbol 68 24 aeb5c2 false "s"
+symbol 78 24 aeb5c2 false "q"
+symbol 88 24 aeb5c2 false "u"
+symbol 98 24 aeb5c2 false "i"
+symbol 108 24 aeb5c2 false "s"
+symbol 118 24 aeb5c2 false "a"
+symbol 128 24 aeb5c2 false "r"
+symbol 148 24 aeb5c2 false "e"
+symbol 158 24 aeb5c2 false "m"
+symbol 178 24 aeb5c2 false "e"
+symbol 188 24 aeb5c2 false "s"
+symbol 198 24 aeb5c2 false "p"
+symbol 208 24 aeb5c2 false "a"
+symbol 218 24 aeb5c2 false "ç"
+symbol 228 24 aeb5c2 false "o"
+symbol 238 24 aeb5c2 false "s"
+symbol 258 24 aeb5c2 false "d"
+symbol 268 24 aeb5c2 false "e"
+symbol 288 24 aeb5c2 false "t"
+symbol 298 24 aeb5c2 false "r"
+symbol 308 24 aeb5c2 false "a"
+symbol 318 24 aeb5c2 false "b"
+symbol 328 24 aeb5c2 false "a"
+symbol 338 24 aeb5c2 false "l"
+symbol 348 24 aeb5c2 false "h"
+symbol 358 24 aeb5c2 false "o"
+fill 48 24 10 20 aeb5c2
+symbol 48 24 3d434f false "p"
+fill 24 55 552 2 88c0d0
+text 24 66 Main 88c0d0 false "←"
+text 46 70 Small 88c0d0 false "início"
+text 88 70 Small aeb5c2 false " / "
+text 109 70 Small d8dee9 false "espaços de trabalho"
+fill 24 96 552 1 4c525e
+text 48 109 Small 88c0d0 true "espaço de trabalho 3"
+text 200 109 Small aeb5c2 false "atual"
+text 48 145 Main aeb5c2 false "no windows here"
+fill 0 193 600 44 4c525e
+fill 513 206 51 21 3d434f
+fill 513 206 51 1 aeb5c2
+fill 513 226 51 1 aeb5c2
+fill 513 207 1 19 aeb5c2
+fill 563 207 1 19 aeb5c2
+text 521 209 Small d8dee9 false "Print"
+text 48 205 Main d8dee9 true "capture the screen"
+fill 471 250 93 21 4c525e
+fill 471 250 93 1 aeb5c2
+fill 471 270 93 1 aeb5c2
+fill 471 251 1 19 aeb5c2
+fill 563 251 1 19 aeb5c2
+text 479 253 Small d8dee9 false "Shift+Print"
+text 48 249 Main d8dee9 false "capture an area"
+text 554 293 Main aeb5c2 false "▸"
+text 469 297 Small aeb5c2 false "lado a lado"
+text 48 293 Main d8dee9 false "arrange windows"
+fill 24 786 552 1 4c525e
+text 24 803 Small d8dee9 false "voltar"
+fill 74 800 37 21 4c525e
+fill 74 800 37 1 aeb5c2
+fill 74 820 37 1 aeb5c2
+fill 74 801 1 19 aeb5c2
+fill 110 801 1 19 aeb5c2
+text 82 803 Small d8dee9 false "Esc"

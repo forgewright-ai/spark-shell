@@ -1,0 +1,122 @@
+{
+  "title": "firewall",
+  "state": "off",
+  "rows": [
+    {
+      "id": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701",
+      "sign": "blank",
+      "text": "firewall",
+      "columns": [],
+      "tool": null,
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "firewall_enable",
+          "arguments": {
+            "target": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701"
+          }
+        },
+        "turn_off": {
+          "name": "firewall_disable",
+          "arguments": {
+            "target": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701"
+          }
+        }
+      },
+      "more": [
+        {
+          "name": "firewall_enable",
+          "arguments": {
+            "target": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701"
+          },
+          "said": "turn on"
+        },
+        {
+          "name": "firewall_defaults",
+          "arguments": {
+            "target": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701",
+            "inbound": "drop",
+            "outbound": "accept"
+          },
+          "ask": [
+            "inbound",
+            "outbound"
+          ],
+          "said": "inbound and outbound defaults"
+        },
+        {
+          "name": "firewall_rule",
+          "arguments": {
+            "target": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701",
+            "rule": "new",
+            "direction": "input",
+            "verdict": "accept",
+            "protocol": "tcp",
+            "port": 0,
+            "interface": ""
+          },
+          "ask": [
+            "direction",
+            "verdict",
+            "protocol",
+            "port",
+            "interface"
+          ],
+          "said": "add rule"
+        }
+      ],
+      "row_kind": "switch"
+    },
+    {
+      "id": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701:defaults",
+      "text": "default traffic",
+      "columns": [
+        "inbound drop",
+        "outbound accept"
+      ],
+      "tool": {
+        "name": "firewall_defaults",
+        "arguments": {
+          "target": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701",
+          "inbound": "drop",
+          "outbound": "accept"
+        },
+        "ask": [
+          "inbound",
+          "outbound"
+        ]
+      },
+      "more": []
+    },
+    {
+      "id": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701:add",
+      "text": "add a rule",
+      "columns": [],
+      "tool": {
+        "name": "firewall_rule",
+        "arguments": {
+          "target": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701",
+          "rule": "new",
+          "direction": "input",
+          "verdict": "accept",
+          "protocol": "tcp",
+          "port": 0,
+          "interface": ""
+        },
+        "ask": [
+          "direction",
+          "verdict",
+          "protocol",
+          "port",
+          "interface"
+        ]
+      },
+      "more": []
+    }
+  ],
+  "short": [
+    "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701",
+    "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701:defaults",
+    "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701:add"
+  ]
+}

@@ -1,0 +1,108 @@
+text 1868 28 Small aeb5c2 false "talk"
+symbol 48 24 aeb5c2 false "s"
+symbol 58 24 aeb5c2 false "e"
+symbol 68 24 aeb5c2 false "a"
+symbol 78 24 aeb5c2 false "r"
+symbol 88 24 aeb5c2 false "c"
+symbol 98 24 aeb5c2 false "h"
+symbol 118 24 aeb5c2 false "h"
+symbol 128 24 aeb5c2 false "o"
+symbol 138 24 aeb5c2 false "m"
+symbol 148 24 aeb5c2 false "e"
+symbol 168 24 aeb5c2 false "w"
+symbol 178 24 aeb5c2 false "i"
+symbol 188 24 aeb5c2 false "n"
+symbol 198 24 aeb5c2 false "d"
+symbol 208 24 aeb5c2 false "o"
+symbol 218 24 aeb5c2 false "w"
+fill 48 24 10 20 aeb5c2
+symbol 48 24 3d434f false "s"
+fill 24 55 1872 2 88c0d0
+text 24 66 Main 88c0d0 false "←"
+text 46 70 Small 88c0d0 false "home"
+text 74 70 Small aeb5c2 false " / "
+text 95 70 Small d8dee9 false "home window"
+fill 24 96 1872 1 4c525e
+fill 0 97 696 935 454b57
+fill 1480 97 440 935 454b57
+fill 0 97 696 84 4c525e
+text 48 126 Main d8dee9 true "size"
+text 248 126 Main 88c0d0 false "auto"
+fill 248 149 40 2 88c0d0
+text 248 154 Small 88c0d0 false "12"
+text 316 130 Small d8dee9 false "A"
+text 316 154 Small aeb5c2 false "10"
+text 384 126 Main d8dee9 false "A"
+text 384 154 Small aeb5c2 false "12"
+text 452 120 Lead d8dee9 false "A"
+text 452 154 Small aeb5c2 false "14"
+text 520 114 Head d8dee9 false "A"
+text 520 154 Small aeb5c2 false "16"
+text 48 209 Small 88c0d0 true "apps"
+text 48 245 Main d8dee9 false "show"
+text 248 245 Main aeb5c2 false "icons"
+text 322 245 Main aeb5c2 false "names"
+text 396 245 Main 88c0d0 false "the theme's"
+fill 396 266 110 2 88c0d0
+text 48 289 Main d8dee9 false "app spacing"
+text 248 289 Main aeb5c2 false "none"
+text 312 289 Main 88c0d0 false "groups"
+fill 312 310 60 2 88c0d0
+text 396 289 Main aeb5c2 false "rows"
+text 48 349 Small 88c0d0 true "search"
+text 48 385 Main d8dee9 false "search by meaning"
+text 248 385 Main 88c0d0 false "on"
+fill 248 406 20 2 88c0d0
+text 300 385 Main aeb5c2 false "off"
+text 48 445 Small 88c0d0 true "clipboard"
+text 48 481 Main d8dee9 false "clipboard history"
+text 248 481 Main aeb5c2 false "on"
+text 300 481 Main 88c0d0 false "off"
+fill 300 502 30 2 88c0d0
+text 48 541 Small 88c0d0 true "ask"
+text 48 577 Main d8dee9 false "attach"
+text 248 577 Main 88c0d0 false "on"
+fill 248 598 20 2 88c0d0
+text 300 577 Main aeb5c2 false "off"
+text 48 621 Main d8dee9 false "file types"
+text 200 625 Small aeb5c2 false "txt md"
+text 48 665 Main d8dee9 false "model"
+text 248 665 Main 88c0d0 false "on"
+fill 248 686 20 2 88c0d0
+text 300 665 Main aeb5c2 false "off"
+text 650 709 Main aeb5c2 false "▸"
+text 48 709 Main d8dee9 false "talk"
+text 792 140 Title d8dee9 false "size"
+text 1528 113 Main 88c0d0 false "✓"
+text 1548 113 Main d8dee9 false "auto"
+text 1528 157 Main d8dee9 false " "
+text 1548 157 Main d8dee9 false "10"
+text 1528 201 Main d8dee9 false " "
+text 1548 201 Main d8dee9 false "12"
+text 1528 245 Main d8dee9 false " "
+text 1548 245 Main d8dee9 false "14"
+text 1528 289 Main d8dee9 false " "
+text 1548 289 Main d8dee9 false "16"
+text 1528 345 Main d8dee9 false " "
+fill 1811 346 37 21 4c525e
+fill 1811 346 37 1 aeb5c2
+fill 1811 366 37 1 aeb5c2
+fill 1811 347 1 19 aeb5c2
+fill 1847 347 1 19 aeb5c2
+text 1819 349 Small d8dee9 false "← →"
+text 1548 345 Main d8dee9 false "change"
+fill 24 1032 1872 1 4c525e
+text 24 1049 Small d8dee9 false "back"
+fill 60 1046 37 21 4c525e
+fill 60 1046 37 1 aeb5c2
+fill 60 1066 37 1 aeb5c2
+fill 60 1047 1 19 aeb5c2
+fill 96 1047 1 19 aeb5c2
+text 68 1049 Small d8dee9 false "Esc"
+text 117 1049 Small d8dee9 false "change"
+fill 167 1046 37 21 4c525e
+fill 167 1046 37 1 aeb5c2
+fill 167 1066 37 1 aeb5c2
+fill 167 1047 1 19 aeb5c2
+fill 203 1047 1 19 aeb5c2
+text 175 1049 Small d8dee9 false "← →"

@@ -1,0 +1,64 @@
+{
+  "title": "clock",
+  "state": "CST, clock synced by chrony",
+  "rows": [
+    {
+      "id": "clock:row:timer-new",
+      "sign": "blank",
+      "text": "new timer",
+      "tool": {
+        "name": "timer_start",
+        "arguments": {},
+        "ask": [
+          "length"
+        ]
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "timers"
+    },
+    {
+      "id": "clock:row:timer-stopwatch",
+      "sign": "blank",
+      "text": "stopwatch",
+      "tool": {
+        "name": "stopwatch_run",
+        "arguments": {}
+      },
+      "more": [
+        {
+          "name": "stopwatch_lap",
+          "arguments": {},
+          "said": "new lap",
+          "key": "F7"
+        },
+        {
+          "name": "stopwatch_clear",
+          "arguments": {},
+          "said": "clear"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "timers"
+    },
+    {
+      "id": "clock:settings",
+      "sign": "opens",
+      "text": "time",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "CST, clock synced by chrony"
+      ],
+      "children": "spark-shell://clock/rows/settings",
+      "group": null
+    }
+  ],
+  "short": [
+    "clock:row:timer-new",
+    "clock:row:timer-stopwatch",
+    "clock:settings"
+  ]
+}

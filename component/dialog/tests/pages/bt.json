@@ -1,0 +1,95 @@
+{
+  "title": "bt",
+  "state": "\u25cf MAJOR V",
+  "rows": [
+    {
+      "id": "bt:disconnect bt:8dc279304617efc3002f7a6bbb780f47e90a5b6aecef83323f5eda54ce6b18f7",
+      "sign": "dot",
+      "text": "MAJOR V",
+      "tool": {
+        "name": "bt_disconnect",
+        "arguments": {
+          "name": "bt:8dc279304617efc3002f7a6bbb780f47e90a5b6aecef83323f5eda54ce6b18f7"
+        }
+      },
+      "more": [
+        {
+          "name": "bt_remove",
+          "arguments": {
+            "name": "bt:8dc279304617efc3002f7a6bbb780f47e90a5b6aecef83323f5eda54ce6b18f7"
+          },
+          "said": "remove"
+        }
+      ],
+      "columns": [],
+      "children": null,
+      "group": "fixture adapter (XX:XX:XX:XX:XX:XX)",
+      "page": "spark-shell://bt/page/YnQ6ZGlzY29ubmVjdCBidDo4ZGMyNzkzMDQ2MTdlZmMzMDAyZjdhNmJiYjc4MGY0N2U5MGE1YjZhZWNlZjgzMzIzZjVlZGE1NGNlNmIxOGY3"
+    },
+    {
+      "id": "bt:pair bt:09484517cdfdfb850bf0c984d3719a64c0f483d227379e0ac6c5e7e843d839ed",
+      "sign": "ring",
+      "text": "Buds",
+      "tool": {
+        "name": "bt_pair",
+        "arguments": {
+          "name": "bt:09484517cdfdfb850bf0c984d3719a64c0f483d227379e0ac6c5e7e843d839ed"
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "fixture adapter (XX:XX:XX:XX:XX:XX)",
+      "page": "spark-shell://bt/page/YnQ6cGFpciBidDowOTQ4NDUxN2NkZmRmYjg1MGJmMGM5ODRkMzcxOWE2NGMwZjQ4M2QyMjczNzllMGFjNmM1ZTdlODQzZDgzOWVk"
+    },
+    {
+      "id": "bt:switch:power:bt-adapter:ef272e84c6e14b9ac97110dff6548f335e11ff3b5f6110532d2a8729b4287dca",
+      "sign": "blank",
+      "text": "bluetooth",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "fixture adapter (XX:XX:XX:XX:XX:XX)",
+      "also": "turn off",
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "bt_power",
+          "arguments": {
+            "state": "on",
+            "adapter": "bt-adapter:ef272e84c6e14b9ac97110dff6548f335e11ff3b5f6110532d2a8729b4287dca"
+          }
+        },
+        "turn_off": {
+          "name": "bt_power",
+          "arguments": {
+            "state": "off",
+            "adapter": "bt-adapter:ef272e84c6e14b9ac97110dff6548f335e11ff3b5f6110532d2a8729b4287dca"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "bt:scan",
+      "sign": "blank",
+      "text": "find new devices",
+      "tool": {
+        "name": "bt_scan",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    }
+  ],
+  "short": [
+    "bt:disconnect bt:8dc279304617efc3002f7a6bbb780f47e90a5b6aecef83323f5eda54ce6b18f7",
+    "bt:remove bt:8dc279304617efc3002f7a6bbb780f47e90a5b6aecef83323f5eda54ce6b18f7",
+    "bt:pair bt:09484517cdfdfb850bf0c984d3719a64c0f483d227379e0ac6c5e7e843d839ed",
+    "bt:power off adapter=bt-adapter:ef272e84c6e14b9ac97110dff6548f335e11ff3b5f6110532d2a8729b4287dca",
+    "bt:scan"
+  ]
+}

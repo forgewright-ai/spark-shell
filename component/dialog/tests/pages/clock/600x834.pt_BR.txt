@@ -1,0 +1,52 @@
+text 541 28 Small aeb5c2 false "falar"
+symbol 48 24 aeb5c2 false "p"
+symbol 58 24 aeb5c2 false "e"
+symbol 68 24 aeb5c2 false "s"
+symbol 78 24 aeb5c2 false "q"
+symbol 88 24 aeb5c2 false "u"
+symbol 98 24 aeb5c2 false "i"
+symbol 108 24 aeb5c2 false "s"
+symbol 118 24 aeb5c2 false "a"
+symbol 128 24 aeb5c2 false "r"
+symbol 148 24 aeb5c2 false "e"
+symbol 158 24 aeb5c2 false "m"
+symbol 178 24 aeb5c2 false "c"
+symbol 188 24 aeb5c2 false "a"
+symbol 198 24 aeb5c2 false "l"
+symbol 208 24 aeb5c2 false "e"
+symbol 218 24 aeb5c2 false "n"
+symbol 228 24 aeb5c2 false "d"
+symbol 238 24 aeb5c2 false "á"
+symbol 248 24 aeb5c2 false "r"
+symbol 258 24 aeb5c2 false "i"
+symbol 268 24 aeb5c2 false "o"
+fill 48 24 10 20 aeb5c2
+symbol 48 24 3d434f false "p"
+fill 24 55 552 2 88c0d0
+text 24 66 Main 88c0d0 false "←"
+text 46 70 Small 88c0d0 false "início"
+text 88 70 Small aeb5c2 false " / "
+text 109 70 Small d8dee9 false "calendário"
+fill 24 96 552 1 4c525e
+text 48 109 Small 88c0d0 true "timers"
+fill 0 133 600 44 4c525e
+text 48 145 Main d8dee9 true "timer novo"
+text 48 189 Main d8dee9 false "cronômetro"
+text 554 249 Main aeb5c2 false "▸"
+text 48 249 Main d8dee9 false "hora"
+text 200 253 Small aeb5c2 false "CST, clock synced by chrony"
+fill 24 786 552 1 4c525e
+text 24 803 Small d8dee9 false "voltar"
+fill 74 800 37 21 4c525e
+fill 74 800 37 1 aeb5c2
+fill 74 820 37 1 aeb5c2
+fill 74 801 1 19 aeb5c2
+fill 110 801 1 19 aeb5c2
+text 82 803 Small d8dee9 false "Esc"
+text 131 803 Small d8dee9 false "ações"
+fill 174 800 30 21 4c525e
+fill 174 800 30 1 aeb5c2
+fill 174 820 30 1 aeb5c2
+fill 174 801 1 19 aeb5c2
+fill 203 801 1 19 aeb5c2
+text 182 803 Small d8dee9 false "F9"

@@ -1,0 +1,34 @@
+{
+  "title": "scanners",
+  "state": "no scanner found",
+  "rows": [
+    {
+      "id": "scanners:row:none",
+      "sign": "blank",
+      "text": "no scanner found",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "muted": true
+    },
+    {
+      "id": "scanners:find",
+      "sign": "blank",
+      "text": "look for scanners again",
+      "tool": {
+        "name": "scanners_find",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    }
+  ],
+  "short": [
+    "scanners:row:none",
+    "scanners:find"
+  ]
+}

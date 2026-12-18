@@ -1,0 +1,20 @@
+{
+  "title": "notifications",
+  "state": "no session bus yet: notifications start at your next login",
+  "rows": [
+    {
+      "id": "notifications:row:none",
+      "sign": "blank",
+      "text": "no session bus yet: notifications start at your next login",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "muted": true
+    }
+  ],
+  "short": [
+    "notifications:row:none"
+  ]
+}

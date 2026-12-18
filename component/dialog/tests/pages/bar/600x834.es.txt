@@ -1,0 +1,100 @@
+text 534 28 Small aeb5c2 false "hablar"
+symbol 48 24 aeb5c2 false "b"
+symbol 58 24 aeb5c2 false "u"
+symbol 68 24 aeb5c2 false "s"
+symbol 78 24 aeb5c2 false "c"
+symbol 88 24 aeb5c2 false "a"
+symbol 98 24 aeb5c2 false "r"
+symbol 118 24 aeb5c2 false "e"
+symbol 128 24 aeb5c2 false "n"
+symbol 148 24 aeb5c2 false "b"
+symbol 158 24 aeb5c2 false "a"
+symbol 168 24 aeb5c2 false "r"
+symbol 178 24 aeb5c2 false "r"
+symbol 188 24 aeb5c2 false "a"
+fill 48 24 10 20 aeb5c2
+symbol 48 24 3d434f false "b"
+fill 24 55 552 2 88c0d0
+text 24 66 Main 88c0d0 false "←"
+text 46 70 Small 88c0d0 false "inicio"
+text 88 70 Small aeb5c2 false " / "
+text 109 70 Small d8dee9 false "barra"
+fill 24 96 552 1 4c525e
+fill 0 97 600 44 4c525e
+text 48 109 Main d8dee9 true "posición"
+text 248 109 Main 88c0d0 false "arriba"
+fill 248 130 60 2 88c0d0
+text 332 109 Main aeb5c2 false "abajo"
+text 406 109 Main aeb5c2 false "oculta"
+text 48 186 Main d8dee9 false "tamaño"
+text 248 186 Main 88c0d0 false "auto"
+fill 248 209 40 2 88c0d0
+text 248 214 Small 88c0d0 false "12"
+text 300 190 Small d8dee9 false "A"
+text 300 214 Small aeb5c2 false "10"
+text 352 186 Main d8dee9 false "A"
+text 352 214 Small aeb5c2 false "12"
+text 404 180 Lead d8dee9 false "A"
+text 404 214 Small aeb5c2 false "14"
+text 456 174 Head d8dee9 false "A"
+text 456 214 Small aeb5c2 false "16"
+text 48 253 Main d8dee9 false "espacios"
+text 48 277 Main d8dee9 false "de trabajo"
+text 248 253 Main 88c0d0 false "▰▰▰▰▰▰▰▰"
+text 326 249 Lead 88c0d0 false "▰"
+text 338 253 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱"
+text 448 253 Main 88c0d0 false "5"
+text 48 321 Main d8dee9 false "mostrar"
+text 248 321 Main aeb5c2 false "iconos"
+text 332 321 Main aeb5c2 false "nombres"
+text 426 321 Main 88c0d0 false "del tema"
+fill 426 342 80 2 88c0d0
+text 48 365 Main d8dee9 false "bandeja"
+text 48 389 Main d8dee9 false "del sistema"
+text 248 365 Main aeb5c2 false "activado"
+text 352 365 Main 88c0d0 false "desactivado"
+fill 352 386 110 2 88c0d0
+text 48 433 Main d8dee9 false "movimiento"
+text 248 433 Main 88c0d0 false "activado"
+fill 248 454 80 2 88c0d0
+text 352 433 Main aeb5c2 false "desactivado"
+text 48 493 Small 88c0d0 true "pad"
+text 48 529 Main d8dee9 false "posición"
+text 248 529 Main 88c0d0 false "en la barra"
+text 554 529 Main aeb5c2 false "▸"
+text 48 573 Main d8dee9 false "ancho"
+text 246 569 Lead 88c0d0 false "▰"
+text 258 573 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
+text 448 573 Main 88c0d0 false "completo"
+text 48 617 Main d8dee9 false "ancho en un lado"
+text 246 613 Lead 88c0d0 false "▰"
+text 258 617 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
+text 448 617 Main 88c0d0 false "36 px"
+text 48 661 Main d8dee9 false "alto"
+text 246 657 Lead 88c0d0 false "▰"
+text 258 661 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱"
+text 398 661 Main 88c0d0 false "según haga falta"
+text 48 705 Main d8dee9 false "mostrar"
+text 248 705 Main aeb5c2 false "iconos"
+text 332 705 Main aeb5c2 false "nombres"
+text 426 705 Main 88c0d0 false "del tema"
+fill 426 726 80 2 88c0d0
+text 48 749 Main d8dee9 false "banda"
+text 248 749 Main aeb5c2 false "activado"
+text 352 749 Main 88c0d0 false "desactivado"
+fill 352 770 110 2 88c0d0
+fill 24 786 552 1 4c525e
+text 24 803 Small d8dee9 false "atrás"
+fill 67 800 37 21 4c525e
+fill 67 800 37 1 aeb5c2
+fill 67 820 37 1 aeb5c2
+fill 67 801 1 19 aeb5c2
+fill 103 801 1 19 aeb5c2
+text 75 803 Small d8dee9 false "Esc"
+text 124 803 Small d8dee9 false "cambiar"
+fill 181 800 37 21 4c525e
+fill 181 800 37 1 aeb5c2
+fill 181 820 37 1 aeb5c2
+fill 181 801 1 19 aeb5c2
+fill 217 801 1 19 aeb5c2
+text 189 803 Small d8dee9 false "← →"

@@ -1,0 +1,31 @@
+{
+  "title": "accounts",
+  "state": "2 accounts",
+  "rows": [
+    {
+      "id": "accounts:ada",
+      "sign": "blank",
+      "text": "ada",
+      "columns": [
+        "admin"
+      ],
+      "tool": null,
+      "more": []
+    },
+    {
+      "id": "accounts:grace",
+      "sign": "blank",
+      "text": "grace",
+      "columns": [
+        "standard"
+      ],
+      "tool": null,
+      "more": []
+    }
+  ],
+  "short": [
+    "accounts:ada",
+    "accounts:grace"
+  ],
+  "private": true
+}

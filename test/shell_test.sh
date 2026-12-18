@@ -8471,6 +8471,61 @@ for s in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$SRC"); do
           ($r.more[]? | {s: $s, id: $r.id, f: "said", t: .said}), ($r.step.values[]? | {s: $s, id: $r.id, f: "shown", t: .shown}))
         | select((.t | type) == "string" and .t != "")' "$H/words.rows" >> "$H/words.all" 2>/dev/null || :
 done
+# every page's rows as a fixture of the dialog's tests (#a6-home-redesign, prep B): SPARK_SHELL_PAGES=DIR writes each
+# section's resources/read there, read under this part's stand-ins, the scratch home written as ~. Nothing is written
+# when a read looked around or acted: the slow sections' caches are made fresh, each tool that can scan, probe or act
+# logs its call first, and one such call fails the recording
+if [ -n "${SPARK_SHELL_PAGES:-}" ]; then
+    _pg=$H/pages; mkdir -p "$_pg/bin"; : > "$_pg/calls"
+    for _pt in wpa_cli iwctl nmcli bluetoothctl scanimage lpinfo lpstat lpadmin avahi-browse python3; do
+        _pr=$(command -v "$_pt") || continue
+        printf '#!/bin/sh\nprintf "%%s %%s\\n" %s "$*" >> %s\nexec %s "$@"\n' "$_pt" "$_pg/calls" "$_pr" > "$_pg/bin/$_pt"; chmod +x "$_pg/bin/$_pt"
+    done
+    # what this part stands in for no other way, never the machine's own: the drives (a disk and a stick), the free
+    # space, the wire's address and gateway, the accounts and their groups, a printer, and a name server under ROOT.
+    # One stand-in answers for each, by the name it is called by; any other call goes to the tool past it on PATH
+    cat > "$_pg/stand" <<'STUB'
+#!/bin/sh
+case "${0##*/} $*" in
+    'lsblk '*) echo '{"blockdevices": [{"name":"/dev/sda","path":"/dev/sda","type":"disk","rm":false,"hotplug":false,"size":512110190592,"model":"Fixture Disk",
+        "children":[{"name":"/dev/sda1","path":"/dev/sda1","type":"part","rm":false,"hotplug":false,"size":512109142016,"start":2048,"fstype":"ext4","mountpoints":["/"]}]},
+        {"name":"/dev/sdb","path":"/dev/sdb","type":"disk","rm":true,"hotplug":true,"size":31004295168,"model":"Ultra","vendor":"SanDisk",
+        "children":[{"name":"/dev/sdb1","path":"/dev/sdb1","type":"part","rm":true,"hotplug":true,"size":31003246592,"start":2048,"label":"STICK","fstype":"exfat","mountpoints":["/run/media/ada/STICK"]}]}]}' ;;
+    'df '*) printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 500000000 300000000 200000000 60%% /\n' ;;
+    'ip '*route*) echo 'default via 192.0.2.1 dev eth0 proto dhcp src 192.0.2.10 metric 100' ;;
+    'ip '*'dev eth0'*) echo '2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0' ;;
+    'ip '*'dev wlan0'*) echo '3: wlan0    inet 192.0.2.20/24 brd 192.0.2.255 scope global wlan0' ;;
+    'ip '*) ;;
+    'getent passwd') printf 'ada:x:1000:1000:Ada Lovelace:/var/empty:/bin/sh\ngrace:x:1001:1001:Grace Hopper:/var/empty:/usr/sbin/nologin\n' ;;
+    'getent group') printf 'wheel:x:10:ada\nada:x:1000:\ngrace:x:1001:\nstudio:x:1002:ada,grace\n' ;;
+    'id -nG ada') echo 'ada wheel studio' ;;
+    'id -nG grace') echo 'grace studio' ;;
+    'lpstat -l -p') printf 'printer Office is idle.  enabled since Thu 17 Dec 2026\n\tDescription: Office laser\n\tLocation: hall\n\tAlerts: none\n' ;;
+    'lpstat -d') echo 'system default destination: Office' ;;
+    'lpstat -v') echo 'device for Office: ipp://printer.invalid/ipp/print' ;;
+    'lpstat '*) ;;
+    'lpoptions -p Office') echo "printer-make-and-model='Fixture Laser' marker-names=black marker-levels=80" ;;
+    *) PATH=${PATH#*:}; exec "${0##*/}" "$@" ;;
+esac
+STUB
+    chmod +x "$_pg/stand"; for _pt in lsblk df ip getent id lpstat lpoptions; do ln -sf ../stand "$_pg/bin/$_pt"; done
+    mkdir -p "$SPARK_SHELL_ROOT/etc"; printf 'nameserver 192.0.2.53\n' > "$SPARK_SHELL_ROOT/etc/resolv.conf"
+    for _pc in "$XDG_STATE_HOME"/spark-shell/panel/wifi.scan "$XDG_STATE_HOME"/spark-shell/panel/scanners.status; do
+        if [ -f "$_pc" ]; then { date +%s; sed 1d "$_pc"; } > "$_pc.new"; mv "$_pc.new" "$_pc"; fi
+    done
+    # what no stand-in covers is written as a placeholder: the clone's folder and a stand-in's hardware address
+    for s in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$SRC"); do
+        ( PATH=$_pg/bin:$PATH; mcp "$s" "$(rq 1 resources/read "$(jq -cn --arg u "spark-shell://$s/rows" '{uri: $u}')")" ) || :
+        ans 1 | jq -r '.result.contents[0].text' | jq -a . | sed -E -e "s|$H|~|g" -e "s|$REPO|~/.spark-shell|g" \
+            -e 's/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/XX:XX:XX:XX:XX:XX/g' > "$_pg/$s.json"
+    done
+    rm -f "$SPARK_SHELL_ROOT/etc/resolv.conf"
+    _pa=$(grep -E '^(scanimage|lpinfo|lpadmin|avahi-browse) |--rescan (yes|auto)|^(wpa_cli|iwctl|nmcli|bluetoothctl|python3) (.* )?(scan|rescan|find|connect|disconnect|pair|remove|forget|power|trust|up|down|delete|modify|add_network|enable_network|select_network|reassociate|reconnect|document|photo)( |$)' "$_pg/calls" | sort -u | head -8 | tr '\n' ';')
+    _pe=$(for _pf in "$_pg"/*.json; do jq -e '.rows | type == "array"' "$_pf" >/dev/null 2>&1 || printf '%s ' "${_pf##*/}"; done)
+    if [ -z "$_pa" ] && [ -z "$_pe" ]; then mkdir -p "$SPARK_SHELL_PAGES" && cp "$_pg"/*.json "$SPARK_SHELL_PAGES/"
+        ok "pages: every section's rows recorded under the stand-ins, no read looked around or acted ($(grep -c '' "$_pg/calls") calls)"
+    else bad "pages: a read looked around or acted, or gave no page; nothing recorded" "$_pa $_pe"; fi
+fi
 # the names: a row's that names what its step acts on, the gallery's works, collections, pointers and formats, a key, a
 # device of the fixture's; an acronym too (ANSI, HDMI)
 _wb=$(jq -rs --slurpfile cur "$REPO/gallery/core/curation.json" '

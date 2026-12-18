@@ -1,0 +1,63 @@
+text 541 28 Small aeb5c2 false "falar"
+symbol 48 24 aeb5c2 false "p"
+symbol 58 24 aeb5c2 false "e"
+symbol 68 24 aeb5c2 false "s"
+symbol 78 24 aeb5c2 false "q"
+symbol 88 24 aeb5c2 false "u"
+symbol 98 24 aeb5c2 false "i"
+symbol 108 24 aeb5c2 false "s"
+symbol 118 24 aeb5c2 false "a"
+symbol 128 24 aeb5c2 false "r"
+symbol 148 24 aeb5c2 false "e"
+symbol 158 24 aeb5c2 false "m"
+symbol 178 24 aeb5c2 false "m"
+symbol 188 24 aeb5c2 false "o"
+symbol 198 24 aeb5c2 false "u"
+symbol 208 24 aeb5c2 false "s"
+symbol 218 24 aeb5c2 false "e"
+fill 48 24 10 20 aeb5c2
+symbol 48 24 3d434f false "p"
+fill 24 55 552 2 88c0d0
+text 24 66 Main 88c0d0 false "←"
+text 46 70 Small 88c0d0 false "início"
+text 88 70 Small aeb5c2 false " / "
+text 109 70 Small d8dee9 false "mouse"
+fill 24 96 552 1 4c525e
+fill 0 97 600 44 4c525e
+text 48 109 Main d8dee9 true "velocidade"
+text 248 109 Main 88c0d0 false "▰▰▰▰▰▰▰▰"
+text 326 105 Lead 88c0d0 false "▰"
+text 338 109 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
+text 438 109 Main 88c0d0 false "padrão"
+text 48 153 Main d8dee9 false "aceleração"
+text 248 153 Main 88c0d0 false "adaptativa"
+fill 248 174 100 2 88c0d0
+text 372 153 Main aeb5c2 false "plana"
+text 48 197 Main d8dee9 false "rolagem natural"
+text 248 197 Main aeb5c2 false "ativado"
+text 342 197 Main 88c0d0 false "desativado"
+fill 342 218 100 2 88c0d0
+text 48 241 Main d8dee9 false "vel. de rolagem"
+text 248 241 Main 88c0d0 false "▰▰▰▰"
+text 286 237 Lead 88c0d0 false "▰"
+text 298 241 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱"
+text 448 241 Main 88c0d0 false "padrão"
+text 48 285 Main d8dee9 false "botão principal"
+text 248 285 Main 88c0d0 false "esquerdo"
+fill 248 306 80 2 88c0d0
+text 352 285 Main aeb5c2 false "direito"
+fill 24 786 552 1 4c525e
+text 24 803 Small d8dee9 false "voltar"
+fill 74 800 37 21 4c525e
+fill 74 800 37 1 aeb5c2
+fill 74 820 37 1 aeb5c2
+fill 74 801 1 19 aeb5c2
+fill 110 801 1 19 aeb5c2
+text 82 803 Small d8dee9 false "Esc"
+text 131 803 Small d8dee9 false "alterar"
+fill 188 800 37 21 4c525e
+fill 188 800 37 1 aeb5c2
+fill 188 820 37 1 aeb5c2
+fill 188 801 1 19 aeb5c2
+fill 224 801 1 19 aeb5c2
+text 196 803 Small d8dee9 false "← →"
