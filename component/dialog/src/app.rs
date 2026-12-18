@@ -9524,23 +9524,17 @@ impl App {
         v
     }
 
-    /// The key row in its four places (line 096); none on a page of files, which keeps its F keys for the release
-    /// between arcs 1 and 2 (line 102).
+    /// The key row in its four places on every page (line 096). Files and notes too, since the actions panel holds
+    /// their other keys (line 103); F2 to F8 still do what they did, unlisted.
     pub fn key_places(&self, pages: usize) -> Option<key_row::Places> {
-        if self.mode == Mode::Normal
-            && self.chip_focus.is_none()
-            && self.picking.is_none()
-            && self.attaching.is_none()
-            && (self.files_hint().is_some() || self.files_pane_view().is_some())
-        {
-            return None;
-        }
         let lit = self.in_list.then(|| self.picks().get(self.sel).cloned()).flatten();
         let row = lit.as_ref().and_then(|it| self.row_ref(it));
         let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..));
         // what the lit row takes, read from its kind; a page of other things keeps what its builders said
         let kind = row.map(crate::row_kind::of);
         let takes = |slot: key_row::Slot| match slot {
+            // files' select, dimmed on a row no check takes (#a4-space-hint)
+            key_row::Slot::Third if self.files_pane_view().is_some() => self.files_lit_checkable(),
             key_row::Slot::Third if rows_page && self.in_list && row.is_some() => row.is_some_and(|r| r.step.is_some() || r.switch.is_some()),
             key_row::Slot::Actions => self.actions_here(),
             _ => true,
@@ -10814,7 +10808,7 @@ impl App {
 /// The preview (#120): opened by F3 on a lit row, or by the preview step of its list of steps.
 impl App {
     /// A key that moves the preview: in it, nothing typed, nothing asked, no control in focus.
-    fn preview_key(&self) -> bool {
+    pub(crate) fn preview_key(&self) -> bool {
         self.view == View::Preview && self.input.is_empty() && self.mode == Mode::Normal && self.chip_focus.is_none() && self.staged.is_none()
     }
 

@@ -53,6 +53,16 @@ impl App {
         (self.mode == Mode::Normal && p.view == self.view && lit.id == p.row.id).then_some(p)
     }
 
+    /// Whether the keys no place of the key row holds are listed with F9's actions, so the key row has its four places
+    /// alone (line 103): on a page of rows, of files, of apps or home's. A preview keeps its keys on a line of their own.
+    pub(crate) fn keys_in_panel(&self) -> bool {
+        let rows = matches!(
+            self.view,
+            View::Home | View::Apps | View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..)
+        );
+        self.mode == Mode::Normal && rows && !self.preview_key()
+    }
+
     /// The page's keys no place of the key row holds (line 103), undo aside: the receipt's line names it.
     pub(crate) fn page_keys(&self) -> Vec<crate::ui::KeyGroup> {
         let label = |k: HintKey| self.cfg.keys.label(k).to_string();

@@ -792,13 +792,18 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
 
 /// The key row's four places in cells, as the window draws them (line 096): each at its quarter of the line, a key the
 /// lit row does not take dimmed in its place and taken by no click; a sentence the builders said stands in the third
-/// and fourth quarters; the keys no place holds on the line above.
+/// and fourth quarters; the keys no place holds on the line above, where no actions list holds them.
 fn key_places(app: &App, pen: &mut Pen, drawn: &mut Drawn, places: &crate::key_row::Places) {
     let right = pen.w.saturating_sub(2);
     let cell = right.saturating_sub(2) / 4;
     let last_y = keys_y(pen.h);
-    // undo alone never adds a line: the receipt's line names its key, as in the window
-    let more: Vec<&KeyGroup> = places.more.iter().filter(|g| !(places.more.len() == 1 && is_undo(g))).collect();
+    // undo alone never adds a line: the receipt's line names its key, as in the window; a page of rows lists its other
+    // keys with F9's actions, never on a line of their own (line 103)
+    let more: Vec<&KeyGroup> = places
+        .more
+        .iter()
+        .filter(|g| !app.keys_in_panel() && !(places.more.len() == 1 && is_undo(g)))
+        .collect();
     let (y, above) = if more.is_empty() { (last_y, None) } else { (last_y, Some(last_y - 1)) };
     if let Some(said) = &places.status {
         let x = 2 + 2 * cell;

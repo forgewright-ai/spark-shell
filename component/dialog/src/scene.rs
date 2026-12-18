@@ -1502,11 +1502,17 @@ struct Keys {
 impl Keys {
     fn new(app: &App, m: &Metrics, room: f64) -> Keys {
         if let Some(places) = app.key_places(app.preview_pages.max(1)) {
-            // the four places alone: every other key is a chip in the actions panel (line 103)
+            // a page of rows: the four places alone, every other key a chip in the actions panel (line 103); elsewhere (a
+            // preview) the keys no place takes on a line of their own
+            let mut groups: Vec<(f64, crate::ui::KeyGroup)> = places.more.iter().map(|g| (Keys::span(m, g), g.clone())).collect();
+            // undo never adds a line, as below: the receipt's line names its key
+            if app.keys_in_panel() || (groups.len() == 1 && crate::ui::is_undo(&groups[0].1)) {
+                groups.clear();
+            }
             return Keys {
-                inert: vec![],
-                lines: 1,
-                groups: vec![],
+                inert: vec![false; groups.len()],
+                lines: if groups.is_empty() { 1 } else { 2 },
+                groups,
                 taken: app.trial_keys(),
                 room,
                 places: Some(places),

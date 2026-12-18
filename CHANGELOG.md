@@ -20,8 +20,8 @@
   A cut list ends with how many rows follow: "16 more".
 - The key row holds four places on every page: Esc, Enter, the arrows
   and actions. A key the lit row does not take stays, dimmed. Enter says
-  what the lit row does. Files and notes keep their F keys until the
-  actions panel comes in the next release.
+  what the lit row does. Files and notes have the four places too; F2 to
+  F8 still work there, and the actions panel lists them.
 - Sound and the microphone lead with the volume and mute. The low
   battery switches are on the battery page, which power opens. The
   firewall, the clock, network and battery show their facts as a name

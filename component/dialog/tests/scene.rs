@@ -1944,11 +1944,8 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
     );
     a.prompts.save(&View::Folder(p, folder_uri("/data/me/documents")), "");
     assert_eq!(s.hit(450.0, 110.0), Some(&Target::OtherPane), "its folder's name too");
-    // the keys say Tab is the other pane
-    assert_eq!(
-        keys(&s),
-        [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions, HintKey::Tab]
-    );
+    // the four places, select the third (line 103); Tab still goes to the other pane, unlisted
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::Actions]);
     a.tab(false);
     assert_eq!(a.files.other_side, Side::Left, "Tab: the right pane holds the keys");
     let s = scene(&mut a, 600.0, 800.0);

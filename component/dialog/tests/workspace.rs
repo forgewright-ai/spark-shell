@@ -415,7 +415,8 @@ fn preview_bound_to_a_letter_stays_that_letter_in_the_words() {
     app.cfg.keys = keys;
     at_workspace(&mut app);
     let drawn = screen(&mut app);
-    assert!(drawn.contains("view  P"), "the key bar draws the person's own key: {drawn}");
+    // view is no place of the key row's (line 103): F9's actions name it
+    assert!(!drawn.contains("view  P"), "no fifth key: {drawn}");
     app.hint_key(HintKey::View);
     assert_eq!(app.view, View::Preview, "nothing typed: their key previews");
     app.escape();
