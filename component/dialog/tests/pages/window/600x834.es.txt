@@ -28,10 +28,10 @@ symbol 328 24 aeb5c2 false "o"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "b"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "inicio"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "espacios de trabajo"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "inicio"
+text 90 70 Small aeb5c2 false " / "
+text 111 70 Small d8dee9 false "espacios de trabajo"
 fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "espacio de trabajo 3"
 text 200 109 Small aeb5c2 false "actual"

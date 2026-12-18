@@ -18,10 +18,10 @@ symbol 198 24 aeb5c2 false "s"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "s"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "home"
-text 74 70 Small aeb5c2 false " / "
-text 95 70 Small d8dee9 false "passwords"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "settings"
+text 104 70 Small aeb5c2 false " / "
+text 125 70 Small d8dee9 false "passwords"
 fill 24 96 552 1 4c525e
 text 48 109 Main d8dee9 false "no keyring here"
 text 48 153 Main aeb5c2 false "spark-shell on desktop installs gnome-keyring"

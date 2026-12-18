@@ -197,8 +197,8 @@ fn the_page_starts_with_the_screens_to_scale_and_names_its_groups_small() {
     assert_eq!(kind(&a), Kind::Page);
     let s = frame(&mut a, 600.0, 800.0);
     assert!(s.grid.is_none());
-    // where you are: home, display, what it holds
-    for w in ["home", "display", "3 screens"] {
+    // where you are: settings, display, what it holds
+    for w in ["settings", "display", "3 screens"] {
         assert_eq!(word(&s, w).2, Size::Small);
     }
     // the groups, small and in the accent, in their order
@@ -606,16 +606,12 @@ fn a_screens_page_is_its_settings_on_one_column() {
     let s = frame(&mut a, 600.0, 800.0);
     let names: Vec<String> = words(&s)
         .into_iter()
-        .filter(|w| w.3 == Size::Small && w.2 == word(&s, "home").1 && w.0 != " / ")
+        .filter(|w| w.3 == Size::Small && w.2 == word(&s, "resolution").1 && w.0 != " / ")
         .map(|w| w.0)
         .collect();
-    assert_eq!(
-        names,
-        ["home", "display", "T24i-30", "resolution"],
-        "the way back stands before them at the text's size (#a5-touch-home)"
-    );
-    let at = word(&s, "display");
-    assert_eq!(s.hit(at.0 + 3.0, at.1 + 5.0), Some(&Target::BackBy(2)));
+    assert_eq!(names, ["T24i-30", "resolution"], "the parent, then the page (line 032)");
+    let at = word(&s, "T24i-30");
+    assert_eq!(s.hit(at.0 + 3.0, at.1 + 5.0), Some(&Target::Up));
 }
 
 // ---------------------------------------------------------------- the trial

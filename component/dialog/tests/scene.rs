@@ -500,10 +500,10 @@ fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
     assert_eq!(a.list_room(), g.rows);
     // where you are: home is a target, the place is where you are
     assert_eq!(word(&s, "home").2, Size::Small);
-    // the way back first (#a5-touch-home): its tap is Esc, and home after it is a target
-    assert_eq!(s.hit(30.0, 78.0), Some(&Target::Key(HintKey::Escape)));
+    // the back chevron in the margin (line 033), and the parent after it, each go up a level (line 034)
+    assert_eq!(s.hit(30.0, 78.0), Some(&Target::Up));
     let home = word(&s, "home");
-    assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Home));
+    assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Up));
     assert_eq!(
         words(&s).iter().filter(|w| w.0 == a.title()).map(|w| w.1).min_by(f64::total_cmp),
         Some(word(&s, "home").0 + 7.0 * M.sw),
@@ -517,8 +517,9 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     assert_eq!(kind(&a), Kind::Apps);
     let s = scene(&mut a, 600.0, 800.0);
     // N1: where you are heads the list, the count at its end
-    assert_eq!(word(&s, "\u{2190}").0, 24.0, "the way back first (#a5-touch-home)");
-    assert!(word(&s, "home").0 > 24.0);
+    // the back chevron in the margin, the names where every row's name starts (line 033)
+    assert_eq!(common::drawn(&s, "back").first().map(|d| d.0), Some(24.0));
+    assert_eq!(word(&s, "home").0, 48.0);
     let (x, _, size, _) = word(&s, "10 apps");
     assert_eq!((x + 7.0 * M.sw, size), (576.0, Size::Small));
     assert!(fills(&s, LIT).contains(&(24.0, 96.0, 552.0, 1.0)), "the rule under it");
@@ -552,7 +553,6 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     assert_eq!(
         keys,
         [
-            &Target::Key(HintKey::Escape),
             &Target::Key(HintKey::Escape),
             &Target::Key(HintKey::Place(spark_dialog::display::screens::Side::Above)),
             &Target::Key(HintKey::Place(spark_dialog::display::screens::Side::Below))
@@ -1351,13 +1351,8 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     let keys: Vec<&Target> = s.hits.iter().map(|h| &h.target).filter(|t| matches!(t, Target::Key(_))).collect();
     assert_eq!(
         keys,
-        [
-            &Target::Key(HintKey::Escape),
-            &Target::Key(HintKey::Escape),
-            &Target::Key(HintKey::Enter),
-            &Target::Key(HintKey::Tab)
-        ],
-        "the path line's way back (#a5-touch-home), back, open, list"
+        [&Target::Key(HintKey::Escape), &Target::Key(HintKey::Enter), &Target::Key(HintKey::Tab)],
+        "back, open, list"
     );
     // a list come back to with its row lit and no key lit it rests, as a place opens (v0.190): the line holds the
     // keys, so the row wears no line; Down hands them to the list, and then it does
@@ -1569,23 +1564,30 @@ fn a_places_own_name_on_the_location_line_stays_in_the_place() {
         let (x, ..) = word(&s, name);
         s.hit(x + 4.0, 78.0).cloned()
     };
-    // what a section holds now stands after its name, and is no level under it
+    // the line is the parent, then the page (line 032); what a section holds now stands at its end, no level; the
+    // whole line goes up a level (lines 034, 147)
     let mut notes = place("notes", "3 notes");
     notes.view = View::Section(0);
-    assert_eq!(on(&mut notes, "notes"), None);
-    assert_eq!(on(&mut notes, "home"), Some(Target::Home));
-    // a list under it is: the name goes back to the section
+    let s = scene(&mut notes, 600.0, 800.0);
+    assert!(word(&s, "home").0 < word(&s, "notes").0 && word(&s, "notes").0 < word(&s, "3 notes").0);
+    assert_eq!(on(&mut notes, "home"), Some(Target::Up));
+    assert_eq!(on(&mut notes, "notes"), Some(Target::Up));
+    // a list under it: the section, then the list
     notes.came_from.push(View::Section(0));
     notes.view = View::Folder(0, "spark-shell://notes/rows/archive".into());
     let rows = spark_dialog::model::rows(&json!({"title": "archive", "rows": []}).to_string()).unwrap();
     notes.folder = Some((0, "spark-shell://notes/rows/archive".into(), rows));
-    assert_eq!(on(&mut notes, "notes"), Some(Target::Back));
+    let s = scene(&mut notes, 600.0, 800.0);
+    assert!(word(&s, "notes").0 < word(&s, "archive").0);
+    assert!(!words(&s).iter().any(|w| w.0 == "home"), "two names, never three");
     // the same of workspaces, where a workspace shown alone is a level
     let mut windows = place("window", "2 windows");
     assert!(windows.go_to("window"));
-    assert_eq!(on(&mut windows, "workspaces"), None);
+    let s = scene(&mut windows, 600.0, 800.0);
+    assert!(word(&s, "home").0 < word(&s, "workspaces").0);
     windows.ws_filter = Some("workspace 1".into());
-    assert_eq!(on(&mut windows, "workspaces"), Some(Target::Back));
+    let s = scene(&mut windows, 600.0, 800.0);
+    assert!(word(&s, "workspaces").0 < word(&s, "1").0, "the workspace's own words");
 }
 
 #[test]
@@ -1667,22 +1669,12 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     assert_eq!(at(2), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
     assert_eq!(at(3), None, "research is where you are");
     // K1: the path line's way back (#a5-touch-home), then back, view and actions; open once a row is lit
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Escape, HintKey::View, HintKey::Actions]);
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::View, HintKey::Actions]);
     assert_eq!(s.hit(300.0, 141.0 + 10.0), Some(&Target::Pick(1)));
     a.down();
     a.down();
     let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(
-        keys(&s),
-        [
-            HintKey::Escape,
-            HintKey::Escape,
-            HintKey::Enter,
-            HintKey::Select,
-            HintKey::View,
-            HintKey::Actions
-        ]
-    );
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions]);
     // the lit row's bar from the window's edge to its other edge, its name bold with the line under it
     assert!(fills(&s, LIT).contains(&(0.0, 141.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
     assert!(word(&s, "figures").3, "the lit name is bold");
@@ -1916,15 +1908,7 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
     // the keys say Tab is the other pane
     assert_eq!(
         keys(&s),
-        [
-            HintKey::Escape,
-            HintKey::Escape,
-            HintKey::Enter,
-            HintKey::Select,
-            HintKey::View,
-            HintKey::Actions,
-            HintKey::Tab
-        ]
+        [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions, HintKey::Tab]
     );
     a.tab(false);
     assert_eq!(a.files.other_side, Side::Left, "Tab: the right pane holds the keys");
@@ -1998,11 +1982,7 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     assert_eq!(s.hit(400.0, y + 8.0), Some(&Target::Pick(0)));
     assert_eq!(s.hit(100.0, 141.0 + 10.0), Some(&Target::ListRow(1)));
     // the path line's way back, then the chips' (#a5-touch-home)
-    assert_eq!(
-        keys(&s),
-        [HintKey::Escape, HintKey::Escape, HintKey::Enter, HintKey::Tab],
-        "back, back, open, list"
-    );
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Tab], "back, back, open, list");
     // where you are is the folder still, with what it holds
     word(&s, "4 items \u{b7} 12 KB");
     assert_eq!(s.hit(150.0, 78.0), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
@@ -2041,14 +2021,7 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     );
     assert_eq!(
         keys(&s),
-        [
-            HintKey::Escape,
-            HintKey::Escape,
-            HintKey::Enter,
-            HintKey::Select,
-            HintKey::View,
-            HintKey::Actions
-        ],
+        [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions],
         "the way back (#a5-touch-home), back, open, select, view, actions on F9 as on every page (v0.221)"
     );
     a.down();
@@ -2107,7 +2080,7 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
         "the file's name over its page"
     );
     assert!(!words(&s).iter().any(|w| w.0 == "diagram.png"), "the list gave way");
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Escape], "the way back (#a5-touch-home), back");
+    assert_eq!(keys(&s), [HintKey::Escape], "back");
 }
 
 #[test]
@@ -2174,8 +2147,7 @@ fn the_view_of_a_file_names_it_where_you_are() {
     assert_eq!((y, size), (82.0 - M.sup, Size::Small));
     let (fx, ..) = word(&s, "~/documents/research");
     assert!(fx < x, "the folder stands before its file");
-    assert_eq!(s.hit(fx + 4.0, 78.0), Some(&Target::Back), "the folder goes back to its list");
-    assert_eq!(s.hit(x + 4.0, 78.0), None, "the file is where you are");
+    assert_eq!(s.hit(fx + 4.0, 78.0), Some(&Target::Up), "the folder goes up to its list");
     // while its page is on its way the progress indicator says so at the top right, the name before the moving bar
     a.preview.as_mut().unwrap().asked = std::time::Instant::now() - std::time::Duration::from_secs(2);
     assert_eq!(a.view_wait().as_deref(), Some("loading diagram.png"));

@@ -123,6 +123,8 @@ pub enum Target {
     Back,
     /// A place further up it: how many levels.
     BackBy(usize),
+    /// The page above this one in the tree (line 034): the path line's parent and its back chevron.
+    Up,
     /// An app in the list beside its details: its details come.
     ListApp(String),
     /// A row of the details shown beside the list while the list holds the keys.
@@ -1227,6 +1229,10 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     let m = *pen.m;
     let t = pen.t;
     let base = m.px(PATH_BASE);
+    // a tap's box on this line: 9 mm high, around the words, between the line above and the rule (#a5-touch-home)
+    let tap_top = (base - m.sup / 2.0 - m.px(TAP) / 2.0).round();
+    // the whole line goes up a level, for a finger (line 147): its count, its names and its chevron are targets over it
+    pen.touch(g.inset, tap_top, g.w - 2.0 * g.inset, m.px(TAP), Target::Up);
     let crumbs = if k == Kind::Files { crumbs(app) } else { None };
     let apps = |n: usize| format!("{} {}", n, if n == 1 { "app" } else { "apps" });
     let launches = |l: &crate::apps::Line| matches!(l.action, Some(Action::Launch(_)));
@@ -1285,7 +1291,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         );
     }
     let end = right - said - if count.is_empty() { 0.0 } else { m.px(16.0) };
-    let trail = trail::of_titles(app, place, sub, holds, crumbs);
+    let trail = trail::of(app, place, sub, holds, crumbs);
     let viewed = trail.viewed;
     let mut names = trail.names;
     if trail.folders {
@@ -1293,26 +1299,20 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         let width =
             |names: &[(String, Option<Target>)]| names.iter().map(|(n, _)| pen.width(n, Size::Small)).sum::<f64>() + (names.len() - 1) as f64 * 3.0 * m.sw;
         let mut cut = false;
-        while names.len() > 4 && g.inset + width(&names) > end {
+        while names.len() > 3 && m.px(TEXT) + width(&names) > end {
             if cut {
-                names.remove(3);
+                names.remove(2);
             } else {
-                names[2] = ("\u{2026}".to_string(), None);
+                names[1] = ("\u{2026}".to_string(), None);
                 cut = true;
             }
         }
     }
-    let mut x = g.inset;
-    // a tap's box on this line: 9 mm high, around the words, between the line above and the rule (#a5-touch-home)
-    let tap_top = (base - m.sup / 2.0 - m.px(TAP) / 2.0).round();
-    // the way back first, on any page below home: a tap is Esc, as a finger has no key for it
-    if app.can_go_back() && app.view != View::Home {
-        // at the text's own size, to read as a way back; its box a thumb's, as wide as it is high (purple's line 93)
-        let w = pen.text(x, base, "\u{2190}", Size::Main, t.accent, false);
-        let bw = m.px(TAP).max(w + m.px(16.0));
-        pen.touch(x + w / 2.0 - bw / 2.0, tap_top, bw, m.px(TAP), Target::Key(HintKey::Escape));
-        x += w + m.px(12.0);
-    }
+    // the names start where every row's name does, the back chevron in the margin under the menu (line 033)
+    let mut x = m.px(TEXT);
+    let side = m.px(16.0);
+    pen.drawn("back", g.inset, (base - m.sup / 2.0 - side / 2.0).round(), side, t.accent);
+    pen.touch(g.inset, tap_top, m.px(TEXT) - g.inset - m.px(4.0), m.px(TAP), Target::Up);
     let last = names.len() - 1;
     for (k, (name, target)) in names.into_iter().enumerate() {
         // the last name is cut where the count starts; an earlier one is short. A file's name is cut in its
@@ -1322,8 +1322,8 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         } else {
             pen.fit(&name, Size::Small, (end - x).max(0.0))
         };
-        // a folder's name goes to that folder whatever the way back holds
-        let live = matches!(target, Some(Target::Crumb(_))) || (target.is_some() && app.can_go_back());
+        // a folder's name goes to that folder, and the parent up a level, whatever the way back holds
+        let live = matches!(target, Some(Target::Crumb(_) | Target::Up)) || (target.is_some() && app.can_go_back());
         let color = if live {
             t.accent
         } else if k < last && name == "\u{2026}" {
