@@ -583,16 +583,10 @@ provide_authorize() {   # ID NAME ARGUMENTS -- one exact, single-use grant outsi
         | python3 -I "$REPO/lib/authorization.py") || return 1
     [ "$_authorized" = authorized ]
 }
-provide_rows() {   # provide_rows SECTION -> the rows resource, every row saying its kind (#a6-home-redesign)
-    # the provider's status stands: a page that failed after printing is no page, and the last one is kept
-    _pr_rows=$(provide_section_rows "$@") || return
-    printf '%s\n' "$_pr_rows" | row_kinds
-}
-# row_kinds: the rows resource on stdin, each row that says no kind given the one its fields make it, as the dialog
-# reads them: a switch, a step's choice or amount, a note, a fact, a row that goes to a page, asks for words or acts.
-# Fails on no input, so a provider that gave nothing still fails.
-row_kinds() {
-    jq -ce '(.kinds // {}) as $k
+# ROW_KINDS: a jq definition, kinded, that gives each row of a rows resource that says no kind the one its fields make
+# it, as the dialog reads them (#a6-home-redesign): a switch, a step's choice or amount, a note, a fact, a row that goes
+# to a page, asks for words or acts. A section's read runs it in the jq that writes its answer: no process more.
+ROW_KINDS='def kinded: (.kinds // {}) as $k
         | def has_words: [.columns[]? | strings | select(. != "")] | length > 0;
           def key_ok: (.key | type) == "string" and (.key | test("^[A-Za-z0-9+ .]{1,24}$"));
           def page_ok: (.page | type) == "string" and (.page | startswith("spark-shell://"));
@@ -610,9 +604,8 @@ row_kinds() {
               elif ($tool.ask // [] | length > 0) then "text"
               elif $tool != null or .back == true or .place != null then "does"
               else "fact" end;
-        if (.rows | type) == "array" then .rows |= map(if .row_kind == null then .row_kind = guess else . end) else . end'
-}
-provide_section_rows() {   # provide_section_rows SECTION -> the rows resource as its provider makes it: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
+        if (.rows | type) == "array" then .rows |= map(if .row_kind == null then .row_kind = guess else . end) else . end;'
+provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
     [ "$1" != vpn ] || { provide_vpn_rows; return; }
     [ "$1" != clipboard ] || { provide_clipboard_rows; return; }
     [ "$1" != firewall ] || { provide_firewall_rows; return; }
