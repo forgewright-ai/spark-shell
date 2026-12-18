@@ -5928,7 +5928,7 @@ rm -f "$_tmd/rung"; _tn=$(date +%s); printf 'LENGTH=4\nEND=%s\nWORDS=soup\n' $((
 tmr eval 'bar_redraw() { echo asked >> "$STATE_DIR/redraw"; }; timer_tick; timer_tick; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :
 # the ticks did not wait for the end: nothing rang yet when they returned. A whole-second clock around them read 2 s for
 # about 1.1 s that crossed two seconds on a loaded runner (arch, #371); the end 4 s off leaves the ticks 3 s at least
-_trt=$(cat "$_tmd/rung" 2>/dev/null)
+_trt=$(cat "$_tmd/rung" 2>/dev/null) || _trt=""   # none yet: cat fails, and the suite runs under set -e
 # the ringer gone before the next case, or it rings that case's ended timers itself (red, #348)
 _trp=$(cut -d' ' -f1 "$_tmd/ringer" 2>/dev/null); _trq=$(cut -d' ' -f2 "$_tmd/ringer" 2>/dev/null)
 _trn=0; while { [ ! -s "$_tmd/redraw" ] || { [ -n "$_trp" ] && kill -0 "$_trp" 2>/dev/null; }; } && [ "$_trn" -lt 40 ]; do sleep 0.2; _trn=$((_trn + 1)); done
