@@ -12179,3 +12179,9 @@ msgstr "tocar o som aqui."
 
 msgid "home and the desktop in this language."
 msgstr "o início e a área de trabalho neste idioma."
+
+msgid "reset the bar"
+msgstr "redefinir a barra"
+
+msgid "the bar as it came: its order, its hidden modules, its pins and its gauges."
+msgstr "a barra como veio: sua ordem, seus módulos ocultos, seus fixados e seus medidores."

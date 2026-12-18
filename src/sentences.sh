@@ -6,6 +6,7 @@
 # By the row's id. No sentence holds an apostrophe: the table is one quoted word of sh.
 ROW_SENTENCES='{
   "bar:bottom": "the bar along the bottom of the screen.",
+  "bar:move default": "the bar as it came: its order, its hidden modules, its pins and its gauges.",
   "bar:off": "no bar: the whole screen is for your windows. Super still opens home.",
   "bar:row:size": "how large the words and signs on the bar are; auto follows the text.",
   "bar:row:workspaces": "how many workspaces the bar shows a number for.",
