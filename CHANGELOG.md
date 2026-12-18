@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.227.2
+
+- Tests and CI only; nothing you see changes.
+
+## v0.227.1
+
+- Tests and CI only; nothing you see changes.
+
+## v0.227
+
+- The Gallery's exhibitions, in Home: the gallery page opens with
+  exhibitions online. The first time, Home says it reads the Gallery from
+  github.com and waits for you to open it; the theme settings turn that off
+  again. Each work shows a small picture, its colors and its size. Keep an
+  exhibition or one work while you do something else: its row says how far
+  it is and stops it. What you keep is in your collection, and with no
+  network the page shows the last ones seen.
+- The line of keys names what Enter does on a row that keeps, lets go or
+  stops something. It said "use".
+
+## v0.226.1
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.226
 
 - A theme you made has "publish to the Gallery". Its page says what
