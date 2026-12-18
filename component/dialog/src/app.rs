@@ -9489,6 +9489,10 @@ impl App {
     /// content first, so the row offers the pages of this frame, not the last one's).
     pub fn hint_with(&self, pages: usize) -> Vec<key_row::Part> {
         let mut v = self.hint_keys(pages);
+        // spark's page says its status first: a sentence among the keys is the path line's (line 101)
+        if let Some(said) = self.spark_status().filter(|_| self.mode == Mode::Normal) {
+            v.splice(0..0, [key_row::Part::Words(said), key_row::Part::Gap]);
+        }
         // the undo at hand, while one is held, anywhere in Home (#a4-trash-undo); none, no chip
         if self.undo_held() && self.undo_free() && !v.is_empty() {
             v.push(key_row::Part::Gap);
@@ -9648,6 +9652,9 @@ impl App {
         if self.staged_now() && !self.in_list {
             let mut v = key("Run", &[HintKey::Enter]);
             v.extend(esc("Discard"));
+            return v;
+        }
+        if let Some(v) = self.plan_keys() {
             return v;
         }
         if self.preview_key() {

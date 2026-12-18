@@ -1746,6 +1746,9 @@ msgstr "pular"
 msgid "skip all"
 msgstr "pular tudo"
 
+msgid "skip one"
+msgstr "pular um"
+
 msgid "smart card"
 msgstr "cartão inteligente"
 

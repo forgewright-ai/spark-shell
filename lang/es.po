@@ -1742,6 +1742,9 @@ msgstr "omitir"
 msgid "skip all"
 msgstr "omitir todo"
 
+msgid "skip one"
+msgstr "omitir uno"
+
 msgid "smart card"
 msgstr "tarjeta inteligente"
 

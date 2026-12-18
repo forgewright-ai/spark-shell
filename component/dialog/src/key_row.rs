@@ -82,8 +82,9 @@ impl Slot {
             Some(Slot::Enter)
         } else if names(HintKey::Actions) {
             Some(Slot::Actions)
-        } else if arrows.into_iter().any(names) || group.iter().any(|(_, _, a)| a.iter().any(|k| matches!(k, HintKey::Place(_)))) {
-            // a move takes Ctrl and the arrows: the third place where no change holds it (line 100)
+        } else if arrows.into_iter().any(names) || names(HintKey::Char(' ')) || group.iter().any(|(_, _, a)| a.iter().any(|k| matches!(k, HintKey::Place(_)))) {
+            // the one key of the moment (a plan's skip one, Space), or a move with Ctrl and the arrows: the third place
+            // where no change holds it (line 100)
             Some(Slot::Third)
         } else {
             None

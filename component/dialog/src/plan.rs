@@ -2,7 +2,8 @@
 //! changes, as it will be, with what it was at its end; Enter applies all, Space skips the lit step, Esc cancels.
 //! After it, the rows stay live with their page at their end, and one undo sets what was. An answer: its sentence,
 //! then what you can do. Spark never draws a layout of its own: these are the list's own rows.
-use crate::app::{App, Found, Item, Provider, Step, View, Who};
+use crate::app::{App, Found, HintKey, Item, Provider, Step, View, Who};
+use crate::key_row::{self, Part};
 use crate::model::{Call, Row};
 use crate::reply::Mark;
 use serde_json::Value;
@@ -200,7 +201,6 @@ impl App {
             return true;
         }
         self.sel = self.sel.min(st.steps.len() - 1);
-        self.plan_status();
         true
     }
 
@@ -218,20 +218,42 @@ impl App {
         });
         self.in_list = true;
         self.sel = 0;
+        // the plan's status is the path line's; a refusal of one of its steps stays said
         if self.reply.as_ref().is_none_or(|r| r.mark != Mark::Refused) {
-            self.plan_status();
+            self.reply = None;
         }
     }
 
-    /// The status of a plan waiting: how many changes, and that nothing changed yet.
-    pub(crate) fn plan_status(&mut self) {
-        let n = self.staged.as_ref().map_or(0, |s| s.steps.len());
-        let words = if n == 1 {
-            spark_theme::lang::tr("1 change · nothing done yet")
-        } else {
-            spark_theme::lang::trf("%s changes · nothing done yet", &n.to_string())
-        };
-        self.reply(Mark::Note, &words);
+    /// Whether a plan waits with one of its steps lit.
+    fn plan_lit(&self) -> bool {
+        self.staged_now() && self.in_list && matches!(self.picks().get(self.sel), Some(Item::Planned(_)))
+    }
+
+    /// The keys of a plan waiting: cancel, apply, and skip one in the third place (lines 100 and 119). None elsewhere.
+    pub(crate) fn plan_keys(&self) -> Option<Vec<Part>> {
+        if !self.plan_lit() {
+            return None;
+        }
+        let mut v = vec![];
+        for (words, key) in [("cancel", HintKey::Escape), ("apply", HintKey::Enter), ("skip one", HintKey::Char(' '))] {
+            v.push(Part::Gap);
+            v.extend(key_row::pair(words, &[key]));
+        }
+        Some(v.split_off(1))
+    }
+
+    /// The path line's status over spark's page (line 101): a plan waiting says how many changes and that nothing
+    /// changed yet (line 119); an answer, where its facts come from (line 122). None elsewhere.
+    pub(crate) fn spark_status(&self) -> Option<String> {
+        if self.plan_lit() {
+            let n = self.staged.as_ref().map_or(0, |s| s.steps.len());
+            return Some(if n == 1 {
+                spark_theme::lang::tr("1 change · nothing done yet")
+            } else {
+                spark_theme::lang::trf("%s changes · nothing done yet", &n.to_string())
+            });
+        }
+        (self.view == View::Conversation && matches!(self.spark_said, Some(Said::Answer(..)))).then(|| spark_theme::lang::tr("from what spark says"))
     }
 
     /// Enter on a plan waiting: every step runs, in order; the rows it changes stay on spark's page, live (line 120).
@@ -282,7 +304,6 @@ impl App {
             .take(3)
             .collect();
         self.spark_said = Some(Said::Answer(answer.to_string(), found));
-        self.reply(Mark::Note, &spark_theme::lang::tr("from what spark says"));
         self.in_list = true;
         self.sel = 0;
     }
