@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.226.1
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.226
 
 - A theme you made has "publish to the Gallery". Its page says what
