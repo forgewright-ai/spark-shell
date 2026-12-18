@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.228.1
+
+- Each row now names its kind, for home's coming redesign; nothing you
+  see changes.
+
 ## v0.228
 
 - A timer rings at its own moment, not up to a fifth of a second after it.
