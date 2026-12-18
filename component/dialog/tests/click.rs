@@ -140,12 +140,7 @@ fn a_rows_kind_never_changes_who_may_run_its_step() {
         // the rows the same but for the kind each now carries
         let mut rows = app.providers[0].rows.clone();
         rows.rows.iter_mut().for_each(|r| r.kind = None);
-        (
-            rows,
-            app.providers[0].tools.clone(),
-            app.staged.is_some(),
-            app.reply.map(|r| r.text),
-        )
+        (rows, app.providers[0].tools.clone(), app.staged.is_some(), app.reply.map(|r| r.text))
     };
     let (_, tools_now, staged, reply) = refused(None);
     assert!(

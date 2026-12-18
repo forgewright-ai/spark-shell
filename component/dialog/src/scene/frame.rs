@@ -3,7 +3,7 @@
 //! actions stand each on the panel's ground, a step from the window's; the page stands on the window's own, its name
 //! in large type over one line of what it is, its facts side by side, then what it holds.
 
-use super::{list, Area, End, Geo, Metrics, Pen, Row, Shape, Target, K};
+use super::{list, Area, End, Geo, ListSpec, Metrics, Pen, Row, Shape, Target, K};
 use crate::app::{App, HintKey, Item};
 use crate::draw::{Rgb, Size};
 use crate::model;
@@ -146,12 +146,12 @@ pub(super) fn draw(app: &App, pen: &mut Pen, f: &Frame, mut look: Look, key: &st
         }
         look.acts.extend(more);
     }
-    page(app, pen, f, &look, key);
+    page(pen, f, &look, key);
     acts(app, pen, f, look.acts, key);
 }
 
 /// The page alone: the name and the facts over what it holds.
-pub(super) fn page(app: &App, pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
+pub(super) fn page(pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
     let m = *pen.m;
     let fixed = |h: f64, k: K| Row { h: m.px(h), pick: None, k };
     let mut head = vec![];
@@ -174,14 +174,36 @@ pub(super) fn page(app: &App, pen: &mut Pen, f: &Frame, look: &Look, key: &str) 
             bottom: (f.page.top + hh).min(f.page.bottom),
             ..f.page
         };
-        list(app, pen, &head, over, None, false, STILL, 0, format!("{key}\u{1f}head"));
+        list(
+            pen,
+            &head,
+            ListSpec {
+                area: over,
+                lit: None,
+                focus: false,
+                shape: STILL,
+                scroll: 0,
+                key: format!("{key}\u{1f}head"),
+            },
+        );
     }
     if !look.body.is_empty() {
         let under = Area {
             top: (f.page.top + hh).min(f.page.bottom),
             ..f.page
         };
-        list(app, pen, &look.body, under, None, false, STILL, 0, format!("{key}\u{1f}body"));
+        list(
+            pen,
+            &look.body,
+            ListSpec {
+                area: under,
+                lit: None,
+                focus: false,
+                shape: STILL,
+                scroll: 0,
+                key: format!("{key}\u{1f}body"),
+            },
+        );
     }
 }
 
@@ -280,7 +302,18 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
         top: f.acts.top + m.px(4.0),
         ..f.acts
     };
-    let off = list(app, pen, &rows, area, None, false, STILL, 0, format!("{key}\u{1f}acts"));
+    let off = list(
+        pen,
+        &rows,
+        ListSpec {
+            area,
+            lit: None,
+            focus: false,
+            shape: STILL,
+            scroll: 0,
+            key: format!("{key}\u{1f}acts"),
+        },
+    );
     let mut y = area.top - off;
     for (r, t) in rows.iter().zip(targets) {
         let (top, h) = (y, r.h);

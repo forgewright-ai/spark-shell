@@ -565,6 +565,8 @@ fn rgb(c: Color, or: Rgb) -> Rgb {
 struct Pen<'a> {
     m: &'a Metrics,
     t: Tones,
+    /// The glyph family's signs.
+    glyphs: crate::glyphs::Glyphs,
     steps: Vec<Step>,
     hits: Vec<Hit>,
     icons: Vec<IconAt>,
@@ -902,6 +904,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     let ink = rgb(pal.fg, [0xaa; 3]);
     let mut pen = Pen {
         m,
+        glyphs: app.glyphs,
         t: Tones {
             ground: rgb(pal.surface, [0x1f; 3]),
             ink,
@@ -1670,7 +1673,7 @@ enum K {
     /// A setting in one row (C3, v0.161): its name, then its options side by side.
     Choice(choice::Choice),
     /// The screens to scale (v0.167).
-    Map(Box<crate::display::screens::Map>),
+    Map(Box<screens::Shown>),
     /// A month in a page (v0.174): a week a line, each day's reminders in it.
     Month(Box<frame::Month>),
     /// The screens with their workspaces and windows, in the workspaces place's page (v0.174).
@@ -2064,7 +2067,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }
             Item::Row(..) | Item::Folder(_) if shape.c3 => app.row_ref(it).map(|row| {
                 if let Some(map) = &row.map {
-                    (screens::height(m, 0.0), K::Map(Box::new(map.clone())))
+                    (screens::height(m, 0.0), K::Map(Box::new(screens::Shown::of(app, map))))
                 } else if let Some((h, c)) = rhythm.as_ref().and_then(|r| choice::of(app, m, it, room, r)) {
                     (h, K::Choice(c))
                 } else if row.id.starts_with("theme:detail:") {
@@ -2480,7 +2483,27 @@ fn whole_top(rows: &[Row], off: f64, most: f64, need: f64, view: f64) -> f64 {
 /// keys). A list longer than its box is cut at the box's edge, a part of the next row in view: no bar says it. `key`
 /// names the list, so it keeps its place from frame to frame; how far it is scrolled is given back.
 #[allow(clippy::too_many_arguments)]
-fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, focus: bool, shape: Shape, lines: usize, key: String) -> f64 {
+/// Where a list is drawn and how: its area, the row lit, whether the list has the keys, its rows' shape, how many
+/// rows it is scrolled by, and its name among the frame's lists.
+struct ListSpec {
+    area: Area,
+    lit: Option<usize>,
+    focus: bool,
+    shape: Shape,
+    scroll: usize,
+    key: String,
+}
+
+fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
+    let ListSpec {
+        area,
+        lit,
+        focus,
+        shape,
+        scroll: lines,
+        key,
+    } = spec;
+    let glyphs = pen.glyphs;
     let m = *pen.m;
     let t = pen.t;
     let view = area.bottom - area.top;
@@ -2624,7 +2647,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 let x = x + pen.row_icon(&Icon::Drawn(icon), x, mid, 0.0, 0.0, on);
                 let w = pen.text(x, base, name, Size::Main, t.ink, on);
                 // every place opens a page: the theme's opens glyph at the row's end, the words before it
-                let end = end - pen.text_end(end, base, app.glyphs.opens, Size::Main, t.muted, false) - m.px(8.0);
+                let end = end - pen.text_end(end, base, glyphs.opens, Size::Main, t.muted, false) - m.px(8.0);
                 let wx = area.left + column;
                 let words = pen.fit(words, Size::Small, end - wx);
                 pen.text(wx, base, &words, Size::Small, t.muted, false);
@@ -2637,7 +2660,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 let mut nx = x;
                 // a setting (no app id: settings' own list) opens its page: the theme's opens glyph at the row's end
                 let end = if id.is_empty() {
-                    end - pen.text_end(end, mid + m.px(6.0), app.glyphs.opens, Size::Main, t.muted, false) - m.px(8.0)
+                    end - pen.text_end(end, mid + m.px(6.0), glyphs.opens, Size::Main, t.muted, false) - m.px(8.0)
                 } else {
                     end
                 };
@@ -2686,8 +2709,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 }
                 if !sign.is_empty() {
                     let (glyph, color) = match *sign {
-                        "dot" => (app.glyphs.dot, t.accent),
-                        "ring" => (app.glyphs.ring, t.ink),
+                        "dot" => (glyphs.dot, t.accent),
+                        "ring" => (glyphs.ring, t.ink),
                         "check" => (crate::ui::CHECK, t.accent),
                         "cross" => (crate::ui::CROSS, t.alarm),
                         _ => (" ", t.ink),
@@ -2707,9 +2730,9 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 // from the row's end backward: the arrow, the key, then the value or the control
                 let mut e = end;
                 if *tail {
-                    e -= pen.text_end(e, base, app.glyphs.opens, Size::Main, t.muted, false) + m.px(8.0);
+                    e -= pen.text_end(e, base, glyphs.opens, Size::Main, t.muted, false) + m.px(8.0);
                 } else if beside && !key.is_empty() {
-                    e -= pen.width(app.glyphs.opens, Size::Main) + m.px(8.0);
+                    e -= pen.width(glyphs.opens, Size::Main) + m.px(8.0);
                 }
                 if !key.is_empty() {
                     let w = pen.width(key, Size::Small) + m.px(16.0);
@@ -2730,9 +2753,9 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     }
                     End::Switch(is_on) => {
                         let (glyph, gc, word, wc) = if *is_on {
-                            (app.glyphs.dot, t.accent, "on", t.ink)
+                            (glyphs.dot, t.accent, "on", t.ink)
                         } else {
-                            (app.glyphs.ring, t.muted, "off", t.muted)
+                            (glyphs.ring, t.muted, "off", t.muted)
                         };
                         e -= pen.text_end(e, base, &spark_theme::lang::tr(word), Size::Small, wc, false) + m.sw;
                         e -= pen.text_end(e, base, glyph, Size::Small, gc, false) + m.px(8.0);
@@ -2801,11 +2824,10 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     pick: row.pick,
                     on,
                     focus,
-                    opens: app.glyphs.opens,
+                    opens: glyphs.opens,
                 },
             ),
             K::Map(map) => screens::draw(
-                app,
                 pen,
                 map,
                 screens::At {
@@ -3012,7 +3034,18 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let m = *pen.m;
         let f = frame::Frame::new(pen, g);
         let rows = rows_of(app, pen, items, shape, f.list.right - f.list.left - m.px(48.0));
-        list(app, pen, &rows, f.list, lit(app), list_focus(app), shape, app.scroll, key.clone());
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: f.list,
+                lit: lit(app),
+                focus: list_focus(app),
+                shape,
+                scroll: app.scroll,
+                key: key.clone(),
+            },
+        );
         let room = f.page.right - f.page.left;
         let look = match frame::shown(app, items) {
             Some((_, Item::Dest(d))) => frame::dest(app, pen, d, room),
@@ -3027,7 +3060,18 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         return;
     }
     let rows = rows_of(app, pen, items, shape, area.right - area.left - pen.m.px(48.0));
-    list(app, pen, &rows, area, lit(app), list_focus(app), shape, app.scroll, key);
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area,
+            lit: lit(app),
+            focus: list_focus(app),
+            shape,
+            scroll: app.scroll,
+            key,
+        },
+    );
 }
 
 /// Apps: the list, a page of its own, or an app's details beside the list where the window holds both.
@@ -3109,7 +3153,18 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         match (listing, subject) {
             (true, _) => {
                 let rows = rows_of(app, pen, items, narrow, room(left));
-                list(app, pen, &rows, left, lit(app), list_focus(app), narrow, app.scroll, own);
+                list(
+                    pen,
+                    &rows,
+                    ListSpec {
+                        area: left,
+                        lit: lit(app),
+                        focus: list_focus(app),
+                        shape: narrow,
+                        scroll: app.scroll,
+                        key: own,
+                    },
+                );
                 // nothing lit: the first app's page, as a place shows its first row's (v0.176.3: two empty panes)
                 let first = || {
                     app.picks().iter().find_map(|it| match it {
@@ -3129,7 +3184,18 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 let still = Shape { still: true, ..page };
                 let rows = about_app(app, pen, &id, rows_of(app, pen, &lines, still, room(f.page)), room(f.page), true);
                 let (head, acts) = split_about(rows);
-                list(app, pen, &head, f.page, None, false, still, 0, named(&about, "") + "\u{1f}head");
+                list(
+                    pen,
+                    &head,
+                    ListSpec {
+                        area: f.page,
+                        lit: None,
+                        focus: false,
+                        shape: still,
+                        scroll: 0,
+                        key: named(&about, "") + "\u{1f}head",
+                    },
+                );
                 // the first app shown with none lit: who it is alone; its actions are a lit app's
                 if lit_one.is_none() {
                     return;
@@ -3138,7 +3204,18 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     top: f.acts.top + m.px(4.0),
                     ..f.acts
                 };
-                let off = list(app, pen, &acts, at, None, false, still, 0, named(&about, ""));
+                let off = list(
+                    pen,
+                    &acts,
+                    ListSpec {
+                        area: at,
+                        lit: None,
+                        focus: false,
+                        shape: still,
+                        scroll: 0,
+                        key: named(&about, ""),
+                    },
+                );
                 pane_targets(pen, &acts, at, off);
             }
             (false, Some(id)) if app.apps.root_lists() => {
@@ -3155,30 +3232,64 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                         r.pick = Some(usize::MAX);
                     }
                 }
-                list(app, pen, &rows, left, Some(usize::MAX), false, still, 0, named(&root, &query));
+                list(
+                    pen,
+                    &rows,
+                    ListSpec {
+                        area: left,
+                        lit: Some(usize::MAX),
+                        focus: false,
+                        shape: still,
+                        scroll: 0,
+                        key: named(&root, &query),
+                    },
+                );
                 pen.hits.retain(|h| h.target != Target::Pick(usize::MAX));
                 let rows = about_app(app, pen, &id, rows_of(app, pen, items, page, room(f.page)), room(f.page), true);
                 let (head, acts) = split_about(rows);
                 list(
-                    app,
                     pen,
                     &head,
-                    f.page,
-                    None,
-                    false,
-                    Shape { still: true, ..page },
-                    0,
-                    own.clone() + "\u{1f}head",
+                    ListSpec {
+                        area: f.page,
+                        lit: None,
+                        focus: false,
+                        shape: Shape { still: true, ..page },
+                        scroll: 0,
+                        key: own.clone() + "\u{1f}head",
+                    },
                 );
                 let at = Area {
                     top: f.acts.top + m.px(4.0),
                     ..f.acts
                 };
-                list(app, pen, &acts, at, lit(app), list_focus(app), page, app.scroll, own);
+                list(
+                    pen,
+                    &acts,
+                    ListSpec {
+                        area: at,
+                        lit: lit(app),
+                        focus: list_focus(app),
+                        shape: page,
+                        scroll: app.scroll,
+                        key: own,
+                    },
+                );
             }
             _ => {
                 let rows = rows_of(app, pen, items, narrow, room(left));
-                list(app, pen, &rows, left, lit(app), list_focus(app), narrow, app.scroll, own);
+                list(
+                    pen,
+                    &rows,
+                    ListSpec {
+                        area: left,
+                        lit: lit(app),
+                        focus: list_focus(app),
+                        shape: narrow,
+                        scroll: app.scroll,
+                        key: own,
+                    },
+                );
             }
         }
         return;
@@ -3188,20 +3299,53 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         (true, true, _) if lit_app().is_some() => {
             let id = lit_app().unwrap_or_default();
             let rows = rows_of(app, pen, items, narrow, room(left));
-            list(app, pen, &rows, left, lit(app), list_focus(app), narrow, app.scroll, own);
+            list(
+                pen,
+                &rows,
+                ListSpec {
+                    area: left,
+                    lit: lit(app),
+                    focus: list_focus(app),
+                    shape: narrow,
+                    scroll: app.scroll,
+                    key: own,
+                },
+            );
             between(pen);
             let about = Page::Details(id.clone());
             let lines: Vec<Item> = app.apps.lines_of(&about, 60, "", 0).into_iter().map(Item::Apps).collect();
             let still = Shape { still: true, ..page };
             let rows = about_app(app, pen, &id, rows_of(app, pen, &lines, still, room(right)), room(right), wide);
-            let off = list(app, pen, &rows, right, None, false, still, 0, named(&about, ""));
+            let off = list(
+                pen,
+                &rows,
+                ListSpec {
+                    area: right,
+                    lit: None,
+                    focus: false,
+                    shape: still,
+                    scroll: 0,
+                    key: named(&about, ""),
+                },
+            );
             pane_targets(pen, &rows, right, off);
         }
         // a wide window with no app lit (the line holds the keys, or a row that is no app): the list keeps its
         // column, so nothing moves when an app is lit
         (true, true, _) if wide => {
             let rows = rows_of(app, pen, items, narrow, room(left));
-            list(app, pen, &rows, left, lit(app), list_focus(app), narrow, app.scroll, own);
+            list(
+                pen,
+                &rows,
+                ListSpec {
+                    area: left,
+                    lit: lit(app),
+                    focus: list_focus(app),
+                    shape: narrow,
+                    scroll: app.scroll,
+                    key: own,
+                },
+            );
         }
         // the details hold the keys, the list stands beside them with their app lit
         (true, false, Some(id)) if app.apps.root_lists() => {
@@ -3219,20 +3363,64 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     r.pick = Some(usize::MAX);
                 }
             }
-            list(app, pen, &rows, left, Some(usize::MAX), false, still, 0, named(&root, &query));
+            list(
+                pen,
+                &rows,
+                ListSpec {
+                    area: left,
+                    lit: Some(usize::MAX),
+                    focus: false,
+                    shape: still,
+                    scroll: 0,
+                    key: named(&root, &query),
+                },
+            );
             pen.hits.retain(|h| h.target != Target::Pick(usize::MAX));
             between(pen);
             let rows = about_app(app, pen, &id, rows_of(app, pen, items, page, room(right)), room(right), wide);
-            list(app, pen, &rows, right, lit(app), list_focus(app), page, app.scroll, own);
+            list(
+                pen,
+                &rows,
+                ListSpec {
+                    area: right,
+                    lit: lit(app),
+                    focus: list_focus(app),
+                    shape: page,
+                    scroll: app.scroll,
+                    key: own,
+                },
+            );
         }
         // a page about an app, alone: who it is first
         (_, false, Some(id)) => {
             let rows = about_app(app, pen, &id, rows_of(app, pen, items, full, room(whole)), room(whole), false);
-            list(app, pen, &rows, whole, lit(app), list_focus(app), full, app.scroll, own);
+            list(
+                pen,
+                &rows,
+                ListSpec {
+                    area: whole,
+                    lit: lit(app),
+                    focus: list_focus(app),
+                    shape: full,
+                    scroll: app.scroll,
+                    key: own,
+                },
+            );
         }
         _ => {
             let rows = rows_of(app, pen, items, full, room(whole));
-            list(app, pen, &rows, whole, lit(app), list_focus(app), full, app.scroll, own);
+            list(
+                pen,
+                &rows,
+                ListSpec {
+                    area: whole,
+                    lit: lit(app),
+                    focus: list_focus(app),
+                    shape: full,
+                    scroll: app.scroll,
+                    key: own,
+                },
+            );
         }
     }
 }
@@ -3487,7 +3675,18 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         }
     }
     let key = format!("page\u{1f}{:?}\u{1f}{}", app.view, app.input);
-    list(app, pen, &rows, area, lit(app), list_focus(app), shape, app.scroll, key);
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area,
+            lit: lit(app),
+            focus: list_focus(app),
+            shape,
+            scroll: app.scroll,
+            key,
+        },
+    );
 }
 
 /// A section's page in a wide window (v0.174): its rows at the left; in the middle the poster of the theme or the
@@ -3521,7 +3720,18 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
     let map = map_at.map(|k| rows.remove(k));
     let key = format!("page\u{1f}{:?}\u{1f}{}", app.view, app.input);
     let column = pen.column;
-    list(app, pen, &rows, f.list, lit(app), list_focus(app), shape, app.scroll, key.clone());
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area: f.list,
+            lit: lit(app),
+            focus: list_focus(app),
+            shape,
+            scroll: app.scroll,
+            key: key.clone(),
+        },
+    );
     let page_w = f.page.right - f.page.left;
     let lit_item = frame::shown(app, items);
     let lit_row = lit_item.as_ref().and_then(|(_, it)| Some((app.prov_of(it)?, app.row_ref(it)?)));
@@ -3559,7 +3769,18 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
             ..f.page
         };
         pen.column = column;
-        list(app, pen, &[map], at, lit(app), list_focus(app), shape, 0, format!("{key}\u{1f}map"));
+        list(
+            pen,
+            &[map],
+            ListSpec {
+                area: at,
+                lit: lit(app),
+                focus: list_focus(app),
+                shape,
+                scroll: 0,
+                key: format!("{key}\u{1f}map"),
+            },
+        );
         f.page.top = at.bottom + m.px(8.0);
         // under the map its screens, each what it shows now, the one lit marked; then a row lit that is no screen says
         // itself smaller: the map leads
@@ -3795,7 +4016,18 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             ..controls
         }
     };
-    list(app, pen, &export, first, lit(app), list_focus(app), shape, 0, "palette/export".into());
+    list(
+        pen,
+        &export,
+        ListSpec {
+            area: first,
+            lit: lit(app),
+            focus: list_focus(app),
+            shape,
+            scroll: 0,
+            key: "palette/export".into(),
+        },
+    );
     if !beside.is_empty() {
         let second = Area {
             bottom: top,
@@ -3803,7 +4035,18 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             from: mid,
             ..controls
         };
-        list(app, pen, &beside, second, lit(app), list_focus(app), shape, 0, "palette/beside".into());
+        list(
+            pen,
+            &beside,
+            ListSpec {
+                area: second,
+                lit: lit(app),
+                focus: list_focus(app),
+                shape,
+                scroll: 0,
+                key: "palette/beside".into(),
+            },
+        );
     }
     for (i, rows) in columns.iter().enumerate() {
         let area = if i == 0 {
@@ -3821,7 +4064,18 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
                 ..whole
             }
         };
-        list(app, pen, rows, area, lit(app), list_focus(app), shape, 0, format!("palette/{i}"));
+        list(
+            pen,
+            rows,
+            ListSpec {
+                area,
+                lit: lit(app),
+                focus: list_focus(app),
+                shape,
+                scroll: 0,
+                key: format!("palette/{i}"),
+            },
+        );
     }
 }
 
@@ -3857,20 +4111,42 @@ fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pen.column = wide_column(app, &m, &behind.items, left.right - left.left);
         let mark = pen.hits.len();
         let name = key.clone() + "\u{1f}list";
-        list(app, pen, &rows, left, Some(behind.lit), false, PLACE_SHAPE, behind.scroll, name);
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: left,
+                lit: Some(behind.lit),
+                focus: false,
+                shape: PLACE_SHAPE,
+                scroll: behind.scroll,
+                key: name,
+            },
+        );
         retarget(pen, mark, Target::ListRow);
     };
     if wide(&m, g.w) {
         let f = frame::Frame::new(pen, g);
         beside(pen, f.list);
         let look = frame::place_row(app, pen, *p, row, f.page.right - f.page.left);
-        frame::page(app, pen, &f, &look, &key);
+        frame::page(pen, &f, &look, &key);
         let at = Area {
             top: f.acts.top + m.px(4.0),
             ..f.acts
         };
         let rows = rows_of(app, pen, &actions, held, room(at));
-        list(app, pen, &rows, at, lit(app), list_focus(app), held, app.scroll, key);
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: at,
+                lit: lit(app),
+                focus: list_focus(app),
+                shape: held,
+                scroll: app.scroll,
+                key,
+            },
+        );
         return;
     }
     let whole = Area {
@@ -3905,7 +4181,18 @@ fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     rows.extend(look.facts.into_iter().map(|(label, value)| fixed(24.0, K::Fact(label, value))));
     rows.push(fixed(12.0, K::Gap(m.px(12.0))));
     rows.extend(rows_of(app, pen, &actions, held, room(right)));
-    list(app, pen, &rows, right, lit(app), list_focus(app), held, app.scroll, key);
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area: right,
+            lit: lit(app),
+            focus: list_focus(app),
+            shape: held,
+            scroll: app.scroll,
+            key,
+        },
+    );
 }
 
 /// A place of home in the new type (v0.162): workspaces, notes, system, help and power.
@@ -3926,14 +4213,36 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let f = frame::Frame::new(pen, g);
         let rows = place_rows(app, pen, items, f.list.right - f.list.left - m.px(36.0));
         pen.column = wide_column(app, &m, items, f.list.right - f.list.left);
-        list(app, pen, &rows, f.list, lit(app), list_focus(app), PLACE_SHAPE, app.scroll, key.clone());
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: f.list,
+                lit: lit(app),
+                focus: list_focus(app),
+                shape: PLACE_SHAPE,
+                scroll: app.scroll,
+                key: key.clone(),
+            },
+        );
         let look = frame::place(app, pen, &f, items);
         frame::draw(app, pen, &f, look, &key);
         return;
     }
     let rows = place_rows(app, pen, items, whole.right - whole.left - m.px(36.0));
     pen.column = wide_column(app, &m, items, whole.right - whole.left);
-    list(app, pen, &rows, whole, lit(app), list_focus(app), PLACE_SHAPE, app.scroll, key);
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area: whole,
+            lit: lit(app),
+            focus: list_focus(app),
+            shape: PLACE_SHAPE,
+            scroll: app.scroll,
+            key,
+        },
+    );
 }
 
 /// A place's rows (v0.169), as home's places are. A row that opens a page ends in the theme's opens glyph, as every
@@ -4003,7 +4312,18 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let f = frame::Frame::new(pen, g);
         let rows = place_rows(app, pen, items, f.list.right - f.list.left - m.px(36.0));
         let key = format!("calendar\u{1f}{}", app.input);
-        list(app, pen, &rows, f.list, lit(app), list_focus(app), PLACE_SHAPE, app.scroll, key.clone());
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: f.list,
+                lit: lit(app),
+                focus: list_focus(app),
+                shape: PLACE_SHAPE,
+                scroll: app.scroll,
+                key: key.clone(),
+            },
+        );
         let look = frame::calendar(app, pen, &f, items);
         frame::draw(app, pen, &f, look, &key);
         return;
@@ -4076,7 +4396,18 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     let rows = place_rows(app, pen, items, whole.right - whole.left - m.px(36.0));
     let key = format!("calendar\u{1f}{}", app.input);
-    list(app, pen, &rows, whole, lit(app), list_focus(app), PLACE_SHAPE, app.scroll, key);
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area: whole,
+            lit: lit(app),
+            focus: list_focus(app),
+            shape: PLACE_SHAPE,
+            scroll: app.scroll,
+            key,
+        },
+    );
 }
 
 /// Where what a setting is set to stands: one column for every group, past the longest name.
@@ -4123,7 +4454,18 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     if !wide(&m, g.w) {
         let rows = rows_of(app, pen, items, shape, whole.right - whole.left - m.px(36.0));
         pen.column = Some(settings_column(&m, &rows));
-        list(app, pen, &rows, whole, lit(app), list_focus(app), shape, app.scroll, key);
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: whole,
+                lit: lit(app),
+                focus: list_focus(app),
+                shape,
+                scroll: app.scroll,
+                key,
+            },
+        );
         return;
     }
     // a wide window (v0.161, the frame since v0.174): the list keeps its column, the lit setting's page stands beside
@@ -4131,7 +4473,18 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let f = frame::Frame::new(pen, g);
     let rows = rows_of(app, pen, items, shape, f.list.right - f.list.left - m.px(36.0));
     pen.column = Some(settings_column(&m, &rows));
-    list(app, pen, &rows, f.list, lit(app), list_focus(app), shape, app.scroll, key);
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area: f.list,
+            lit: lit(app),
+            focus: list_focus(app),
+            shape,
+            scroll: app.scroll,
+            key,
+        },
+    );
     let Some(i) = lit_setting else { return };
     let page = f.page;
     let (label, name, purpose) = SETTINGS[i];
@@ -4161,7 +4514,18 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         out.extend(rows_of(app, pen, &app.section_items(p), still, page.right - page.left));
     }
     let mark = pen.hits.len();
-    list(app, pen, &out, page, None, false, still, 0, format!("settings\u{1f}page\u{1f}{label}"));
+    list(
+        pen,
+        &out,
+        ListSpec {
+            area: page,
+            lit: None,
+            focus: false,
+            shape: still,
+            scroll: 0,
+            key: format!("settings\u{1f}page\u{1f}{label}"),
+        },
+    );
     // an option on the page is a click away; a click anywhere else on it opens the setting
     let options: Vec<Hit> = pen
         .hits
@@ -4520,7 +4884,18 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             bottom: area.top + head,
             ..area
         };
-        list(app, pen, &rows, over, None, false, still, 0, format!("{key}\u{1f}head"));
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: over,
+                lit: None,
+                focus: false,
+                shape: still,
+                scroll: 0,
+                key: format!("{key}\u{1f}head"),
+            },
+        );
         let under = Area { top: area.top + head, ..area };
         // a text's lines as rows, its headings small in the accent, as a page of the frame has them
         let text = page.or(own).filter(|pg| pg.picture.is_none() && pg.sound.is_none() && !pg.lines.is_empty());
@@ -4547,16 +4922,49 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             (None, None) => vec![],
         };
         if !holds.is_empty() {
-            list(app, pen, &holds, under, None, false, still, 0, format!("{key}\u{1f}holds"));
+            list(
+                pen,
+                &holds,
+                ListSpec {
+                    area: under,
+                    lit: None,
+                    focus: false,
+                    shape: still,
+                    scroll: 0,
+                    key: format!("{key}\u{1f}holds"),
+                },
+            );
         }
         let right = Area {
             top: acts.top + m.px(4.0),
             ..acts
         };
         if details {
-            list(app, pen, &steps, right, lit(app), list_focus(app), shape, app.scroll, key);
+            list(
+                pen,
+                &steps,
+                ListSpec {
+                    area: right,
+                    lit: lit(app),
+                    focus: list_focus(app),
+                    shape,
+                    scroll: app.scroll,
+                    key,
+                },
+            );
         } else {
-            let off = list(app, pen, &steps, right, None, false, shape, 0, key);
+            let off = list(
+                pen,
+                &steps,
+                ListSpec {
+                    area: right,
+                    lit: None,
+                    focus: false,
+                    shape,
+                    scroll: 0,
+                    key,
+                },
+            );
             pane_targets(pen, &steps, right, off);
         }
         return;
@@ -4571,7 +4979,18 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             bottom: area.top + head,
             ..area
         };
-        list(app, pen, &rows, over, None, false, still, 0, format!("{key}\u{1f}head"));
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: over,
+                lit: None,
+                focus: false,
+                shape: still,
+                scroll: 0,
+                key: format!("{key}\u{1f}head"),
+            },
+        );
         if let Some(k) = content {
             let left = Area {
                 right: cut - m.px(24.0),
@@ -4584,7 +5003,18 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 pick: None,
                 k,
             }];
-            list(app, pen, &holds, left, None, false, still, 0, format!("{key}\u{1f}holds"));
+            list(
+                pen,
+                &holds,
+                ListSpec {
+                    area: left,
+                    lit: None,
+                    focus: false,
+                    shape: still,
+                    scroll: 0,
+                    key: format!("{key}\u{1f}holds"),
+                },
+            );
         }
         let right = Area {
             left: cut,
@@ -4595,9 +5025,31 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             ..area
         };
         if details {
-            list(app, pen, &steps, right, lit(app), list_focus(app), shape, app.scroll, key);
+            list(
+                pen,
+                &steps,
+                ListSpec {
+                    area: right,
+                    lit: lit(app),
+                    focus: list_focus(app),
+                    shape,
+                    scroll: app.scroll,
+                    key,
+                },
+            );
         } else {
-            let off = list(app, pen, &steps, right, None, false, shape, 0, key);
+            let off = list(
+                pen,
+                &steps,
+                ListSpec {
+                    area: right,
+                    lit: None,
+                    focus: false,
+                    shape,
+                    scroll: 0,
+                    key,
+                },
+            );
             pane_targets(pen, &steps, right, off);
         }
         return;
@@ -4613,9 +5065,31 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
         });
     }
     if details {
-        list(app, pen, &rows, area, lit(app), list_focus(app), shape, app.scroll, key);
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area,
+                lit: lit(app),
+                focus: list_focus(app),
+                shape,
+                scroll: app.scroll,
+                key,
+            },
+        );
     } else {
-        let off = list(app, pen, &rows, area, None, false, shape, 0, key);
+        let off = list(
+            pen,
+            &rows,
+            ListSpec {
+                area,
+                lit: None,
+                focus: false,
+                shape,
+                scroll: 0,
+                key,
+            },
+        );
         pane_targets(pen, &rows, area, off);
     }
 }
@@ -4727,19 +5201,31 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             };
             let rows = page_rows(pen, shape, act);
             list(
-                app,
                 pen,
                 &rows,
-                act,
-                lit(app),
-                list_focus(app),
-                shape,
-                app.scroll,
-                "files\u{1f}page".to_string(),
+                ListSpec {
+                    area: act,
+                    lit: lit(app),
+                    focus: list_focus(app),
+                    shape,
+                    scroll: app.scroll,
+                    key: "files\u{1f}page".to_string(),
+                },
             );
         } else {
             let rows = rows_of(app, pen, &list_items, rows_shape, room(act, rows_shape));
-            list(app, pen, &rows, act, list_lit, focus, rows_shape, list_scroll, own);
+            list(
+                pen,
+                &rows,
+                ListSpec {
+                    area: act,
+                    lit: list_lit,
+                    focus,
+                    shape: rows_shape,
+                    scroll: list_scroll,
+                    key: own,
+                },
+            );
         }
         let rows = pane_rows(app, &m, other);
         let words = app
@@ -4748,15 +5234,16 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             .unwrap_or_default();
         let mark = pen.hits.len();
         list(
-            app,
             pen,
             &rows,
-            oth,
-            None,
-            false,
-            rows_shape,
-            other.scroll,
-            named(!active_left, &other.uri, &words),
+            ListSpec {
+                area: oth,
+                lit: None,
+                focus: false,
+                shape: rows_shape,
+                scroll: other.scroll,
+                key: named(!active_left, &other.uri, &words),
+            },
         );
         // no line between the panes (v0.160): the lit row's bar and the space say where a pane ends
         retarget(pen, mark, Target::OtherRow);
@@ -4771,7 +5258,18 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let details = matches!(app.files.page, files::Page::Actions(_));
         let rows = rows_of(app, pen, &list_items, narrow, room(left, narrow));
         let mark = pen.hits.len();
-        list(app, pen, &rows, left, list_lit, focus, narrow, list_scroll, own);
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: left,
+                lit: list_lit,
+                focus,
+                shape: narrow,
+                scroll: list_scroll,
+                key: own,
+            },
+        );
         if details {
             retarget(pen, mark, Target::ListRow);
         }
@@ -4797,7 +5295,18 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let details = matches!(app.files.page, files::Page::Actions(_));
         let rows = rows_of(app, pen, &list_items, narrow, room(left, narrow));
         let mark = pen.hits.len();
-        list(app, pen, &rows, left, list_lit, focus, narrow, list_scroll, own);
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: left,
+                lit: list_lit,
+                focus,
+                shape: narrow,
+                scroll: list_scroll,
+                key: own,
+            },
+        );
         if details {
             retarget(pen, mark, Target::ListRow);
         }
@@ -4820,9 +5329,31 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let rows = about_file(app, pen, &about, body, right.right - right.left, right.bottom - right.top, true);
         let key = format!("files\u{1f}about\u{1f}{}", about.title);
         if details {
-            list(app, pen, &rows, right, lit(app), list_focus(app), shape, app.scroll, key);
+            list(
+                pen,
+                &rows,
+                ListSpec {
+                    area: right,
+                    lit: lit(app),
+                    focus: list_focus(app),
+                    shape,
+                    scroll: app.scroll,
+                    key,
+                },
+            );
         } else {
-            let off = list(app, pen, &rows, right, None, false, shape, 0, key);
+            let off = list(
+                pen,
+                &rows,
+                ListSpec {
+                    area: right,
+                    lit: None,
+                    focus: false,
+                    shape,
+                    scroll: 0,
+                    key,
+                },
+            );
             pane_targets(pen, &rows, right, off);
         }
         return;
@@ -4838,15 +5369,16 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         };
         let rows = page_rows(pen, shape, whole);
         list(
-            app,
             pen,
             &rows,
-            whole,
-            lit(app),
-            list_focus(app),
-            shape,
-            app.scroll,
-            "files\u{1f}page".to_string(),
+            ListSpec {
+                area: whole,
+                lit: lit(app),
+                focus: list_focus(app),
+                shape,
+                scroll: app.scroll,
+                key: "files\u{1f}page".to_string(),
+            },
         );
         return;
     }
@@ -4858,7 +5390,18 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             k: K::Words(spark_theme::lang::trc("list", "empty"), Size::Main, true, false),
         });
     }
-    list(app, pen, &rows, whole, list_lit, focus, rows_shape, list_scroll, own);
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area: whole,
+            lit: list_lit,
+            focus,
+            shape: rows_shape,
+            scroll: list_scroll,
+            key: own,
+        },
+    );
 }
 
 /// The details beside a list that holds the keys: a click on one of their rows takes the keys there, on that row.
