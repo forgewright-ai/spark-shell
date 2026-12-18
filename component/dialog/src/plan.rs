@@ -254,7 +254,7 @@ impl App {
     }
 
     /// Undo after a plan: each row it changed is set to what it was. An action has no way back and is not undone.
-    pub(crate) fn plan_undo(&mut self) {
+    pub fn plan_undo(&mut self) {
         let Some(Said::Done(cs, _)) = self.spark_said.take() else { return };
         self.queue.extend(cs.into_iter().map(|c| Step {
             contract: self.providers.get(c.prov).and_then(|p| p.tools.iter().find(|t| t.name == c.back.name).cloned()),

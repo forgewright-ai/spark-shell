@@ -115,3 +115,41 @@ fn an_answer_is_its_sentence_then_what_you_can_do() {
     assert!(a.reply.as_ref().is_some_and(|r| r.text == "from what spark says"));
     picture(&a, W, H, "122-answer");
 }
+
+/// The bar's page with its tray switch made risky, or person-only: the gate is the tool's, never the plan page's.
+fn gated(annotations: serde_json::Value, extra: serde_json::Value) -> App {
+    let mut a = asked("tray");
+    let mut tool = json!({"name": "bar_tray", "title": "bar tray", "inputSchema": {"type": "object",
+        "properties": {"state": {"type": "string", "enum": ["on", "off"]}}, "required": ["state"]},
+        "annotations": annotations});
+    tool.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+    a.providers[0].tools = spark_dialog::model::tools(&json!({ "tools": [tool] }));
+    a
+}
+
+#[test]
+fn a_person_only_step_in_a_plan_is_refused_and_nothing_waits() {
+    let mut a = gated(json!({"destructiveHint": false}), json!({"_meta": {"spark-shell/person": true}}));
+    assert!(a.providers[0].tools[0].person, "the stand-in tool is person-only");
+    a.plan(&json!({"answer": "", "steps": [{"name": "bar_tray", "arguments": {"state": "on"}, "line": "bar tray on"}]}).to_string());
+    assert!(a.staged.is_none() && a.queue.is_empty() && a.running.is_none());
+    assert!(a.reply.as_ref().is_some_and(|r| r.text.contains("runs from its row, never from a plan")));
+}
+
+#[test]
+fn applying_a_plan_and_its_undo_still_ask_where_the_tool_asks() {
+    let mut a = gated(json!({"destructiveHint": true}), json!({}));
+    a.plan(&json!({"answer": "", "steps": [{"name": "bar_tray", "arguments": {"state": "on"}, "line": "bar tray on"}]}).to_string());
+    a.hint_key(HintKey::Enter);
+    assert!(
+        matches!(a.mode, spark_dialog::app::Mode::Confirm(_)),
+        "Enter on the plan runs App::run, which asks: {:?}",
+        a.mode
+    );
+    // the undo goes the same way: each step back through App::run and its question
+    a.mode = spark_dialog::app::Mode::Normal;
+    a.running = None;
+    a.queue.clear();
+    a.plan_undo();
+    assert!(matches!(a.mode, spark_dialog::app::Mode::Confirm(_)), "the undo asks too: {:?}", a.mode);
+}
