@@ -78,8 +78,7 @@ text 248 697 Small aeb5c2 false "txt md"
 text 48 737 Main d8dee9 false "modelo"
 text 328 737 Main 88c0d0 false "▰▰"
 text 358 737 Main 88c0d0 false "ativado"
-sign 552 783 16 aeb5c2 opens
-text 48 781 Main d8dee9 false "falar"
+text 48 767 Small aeb5c2 false "mais 2"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e

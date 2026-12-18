@@ -77,11 +77,7 @@ text 48 705 Main d8dee9 false "altura"
 text 46 745 Lead 88c0d0 false "▰"
 text 58 749 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
 text 248 749 Main 88c0d0 false "conforme necessário"
-text 48 793 Main d8dee9 false "mostrar"
-text 288 793 Main aeb5c2 false "ícones"
-text 372 793 Main aeb5c2 false "nomes"
-text 446 793 Main 88c0d0 false "do tema"
-fill 446 814 70 2 88c0d0
+text 48 767 Small aeb5c2 false "mais 3"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e

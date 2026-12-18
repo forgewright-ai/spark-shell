@@ -127,13 +127,7 @@ fill 553 955 1 19 aeb5c2
 fill 659 955 1 19 aeb5c2
 text 561 957 Small d8dee9 false "Super+Shift+s"
 text 48 953 Main d8dee9 false "stacked layout"
-fill 595 998 65 21 4c525e
-fill 595 998 65 1 aeb5c2
-fill 595 1018 65 1 aeb5c2
-fill 595 999 1 19 aeb5c2
-fill 659 999 1 19 aeb5c2
-text 603 1001 Small d8dee9 false "Super+e"
-text 48 997 Main d8dee9 false "side-by-side layout"
+text 48 973 Small aeb5c2 false "13 more"
 text 792 140 Title d8dee9 false "project"
 text 792 240 Lead aeb5c2 false "opens in the browser"
 fill 1777 114 51 21 4c525e

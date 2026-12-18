@@ -95,6 +95,7 @@ fill 499 735 1 19 aeb5c2
 fill 563 735 1 19 aeb5c2
 text 507 737 Small d8dee9 false "Super+m"
 text 48 733 Main d8dee9 false "minimizar la ventana"
+text 48 727 Small aeb5c2 false "18 más"
 text 48 764 Small aeb5c2 false "proyecto · opens in the browser"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"

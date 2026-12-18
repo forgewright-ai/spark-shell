@@ -70,6 +70,9 @@ impl Pen<'_> {
     }
 }
 
+/// The "N more" line's height under a cut list, and its baseline from the list's foot (line 070).
+const MORE_FOOT: f64 = 24.0;
+const MORE_BASE: f64 = 17.0;
 /// The lit row's bar at the list's edge (line 068).
 const LIT_BAR: f64 = 3.0;
 /// The chevron's box at the desk's size: its stroke reaches 12 of its 16 (line 027).
@@ -152,8 +155,20 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         key,
     } = spec;
     let m = *pen.m;
-    let view = area.bottom - area.top;
+    let files = rows.iter().any(|r| matches!(r.k, K::File { .. }));
     let total: f64 = rows.iter().map(|r| r.h).sum();
+    // a list cut at its foot ends on one muted line that says how many rows follow (line 070); it keeps its room
+    // while the list is scrolled to its end, so nothing moves
+    let foot = if total > area.bottom - area.top && !shape.still && !files {
+        m.px(MORE_FOOT)
+    } else {
+        0.0
+    };
+    let area = Area {
+        bottom: area.bottom - foot,
+        ..area
+    };
+    let view = area.bottom - area.top;
     let off = scrolled(&m, rows, lit, view, lines, pen.was.iter().find(|w| w.key == key));
     pen.lists.push(ListBox {
         x: area.from,
@@ -173,7 +188,6 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
     let mut column = page_column(pen, rows, shape);
-    let files = rows.iter().any(|r| matches!(r.k, K::File { .. }));
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if files && (matches!(row.k, K::Head(..)) || at == 0) {
@@ -207,7 +221,28 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     let over = std::mem::take(&mut pen.over);
     pen.steps.extend(over);
     pen.steps.push(Step::Unclip);
+    if foot > 0.0 {
+        more_line(pen, rows, area, shape, off);
+    }
     off
+}
+
+/// "16 more" under a cut list: the rows whose foot is past the list's (line 070).
+fn more_line(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
+    let m = *pen.m;
+    let mut y = area.top - off;
+    let mut after = 0;
+    for r in rows {
+        y += r.h;
+        if y > area.bottom + 0.5 && !matches!(r.k, K::Gap(_) | K::Rule | K::Head(..)) {
+            after += 1;
+        }
+    }
+    if after > 0 {
+        let muted = pen.t.muted;
+        let words = spark_theme::lang::trf("%s more", &after.to_string());
+        pen.text(area.left + m.px(shape.pad), area.bottom + m.px(MORE_BASE), &words, Size::Small, muted, false);
+    }
 }
 
 /// A page's one value stop (line 066), from the list's edge, set from all of its rows, so a search or a live row never

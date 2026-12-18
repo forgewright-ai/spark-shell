@@ -78,6 +78,7 @@ text 288 769 Main aeb5c2 false "iconos"
 text 372 769 Main aeb5c2 false "nombres"
 text 466 769 Main 88c0d0 false "del tema"
 fill 466 790 80 2 88c0d0
+text 48 767 Small aeb5c2 false "2 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
