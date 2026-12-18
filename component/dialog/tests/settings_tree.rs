@@ -113,6 +113,17 @@ fn every_row_of_the_twenty_four_pages_is_on_some_page() {
     assert_eq!(page_of("mic"), "out");
 }
 
+/// Line 145: the wire contract names every moved row: each row MOVED names is one the provider gives, as recorded.
+#[test]
+fn every_moved_row_is_one_its_provider_gives() {
+    let a = tree();
+    for (id, _) in MOVED {
+        let section = id.split(':').next().unwrap();
+        let p = at(&a, section);
+        assert!(a.providers[p].rows.rows.iter().any(|r| r.id == id), "{id} is no row of {section}");
+    }
+}
+
 /// Line 142: the model's page is a level under spark; spark is named so on the list and over its page.
 #[test]
 fn spark_holds_the_connections_and_the_model() {
