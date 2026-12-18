@@ -1617,6 +1617,8 @@ enum K {
         words: String,
         end: End,
         tail: bool,
+        /// Its words are a value a person typed, in the accent (line 050).
+        accent: bool,
         key: String,
     },
     /// Words that open nothing: their size, whether they are muted, bold.
@@ -1811,6 +1813,7 @@ fn help_row(words: &str, key: &str, muted: bool) -> K {
         words: String::new(),
         end: End::None,
         tail: false,
+        accent: false,
         key: key.to_string(),
     }
 }
@@ -1859,6 +1862,7 @@ fn of_row(r: &crate::model::Row) -> K {
         words,
         end,
         tail: false,
+        accent: row_kind::of(r) == RowKind::Text,
         key: r.key.clone().unwrap_or_default(),
     }
 }
@@ -1898,6 +1902,7 @@ fn files_line(m: &Metrics, l: &files::Line) -> Option<(f64, K)> {
             words: String::new(),
             end: End::None,
             tail: false,
+            accent: false,
             key: l.key.clone(),
         },
     ))
@@ -1931,6 +1936,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         words,
         end: End::None,
         tail: false,
+        accent: false,
         key: String::new(),
     };
     // the same with a sign before it, muted where it is not to be had
@@ -1943,6 +1949,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         words,
         end: End::None,
         tail: false,
+        accent: false,
         key: String::new(),
     };
     let mut k = 0;
@@ -1979,6 +1986,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             words,
                             end: End::None,
                             tail: false,
+                            accent: false,
                             key: String::new(),
                         },
                     ))
@@ -2183,6 +2191,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                                 words: role(a),
                                 end: End::None,
                                 tail: false,
+                                accent: false,
                                 key: String::new(),
                             },
                         ))
@@ -2231,6 +2240,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                                 End::Words(value)
                             },
                             tail: false,
+                            accent: false,
                             key: l.key.clone(),
                         },
                     ))

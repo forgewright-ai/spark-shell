@@ -253,6 +253,7 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
                         words: String::new(),
                         end: if value.is_empty() { End::None } else { End::Words(value) },
                         tail: target.as_ref().is_some_and(|t| goes(app, t)),
+                        accent: false,
                         key,
                     },
                 },
@@ -371,6 +372,7 @@ pub(super) fn named(m: &Metrics, name: &str, words: &str) -> Row {
             words: words.to_string(),
             end: End::None,
             tail: false,
+            accent: false,
             key: String::new(),
         },
     }
@@ -1055,6 +1057,7 @@ fn help(app: &App, pen: &Pen, items: &[Item], n: usize, words: &str, key: &str) 
                     words: String::new(),
                     end: End::None,
                     tail: false,
+                    accent: false,
                     key: k.to_string(),
                 },
             });
@@ -1304,6 +1307,7 @@ pub(super) fn dest(app: &App, pen: &Pen, d: usize, room: f64) -> Look {
                     words: String::new(),
                     end: End::None,
                     tail: false,
+                    accent: false,
                     key: k,
                 },
             })

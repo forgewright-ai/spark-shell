@@ -484,6 +484,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         words,
         end: at_end,
         tail,
+        accent,
         key,
     } = k
     else {
@@ -527,7 +528,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     if !words.is_empty() {
         let wx = wx.max(nx + w + m.px(VALUE_AIR));
         let words = pen.fit(words, Size::Small, e - wx);
-        pen.text(wx, base, &words, Size::Small, t.muted, false);
+        pen.text(wx, base, &words, Size::Small, if *accent { t.accent } else { t.muted }, false);
     }
 }
 
