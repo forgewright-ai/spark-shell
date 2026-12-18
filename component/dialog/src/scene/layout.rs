@@ -480,22 +480,12 @@ fn row_end(pen: &mut Pen, c: &Placed, at_end: &End, mut e: f64, nx: f64, base: f
             switch_at(pen, *is_on, e - w, base);
             e -= w + m.px(END_AIR);
         }
-        End::Stepper(v, less, more, widest) => {
-            // the room of the widest value, so the arrows stand still as it changes
-            let (dim, live) = (if on { t.ground } else { t.lit }, if on { t.accent } else { t.muted });
-            let aw = m.cw;
-            let mx = e - aw;
-            pen.text(mx, base, crate::ui::MORE, Size::Main, if *more { live } else { dim }, false);
-            let vx = mx - m.sw - *widest as f64 * m.sw;
-            pen.text_end(mx - m.sw, base, v, Size::Small, t.ink, false);
-            let lx = vx - m.sw - aw;
-            pen.text(lx, base, crate::ui::LESS, Size::Main, if *less { live } else { dim }, false);
-            if let Some(n) = c.pick {
-                let (a, b) = (c.inside(c.top), c.inside(c.top + c.h));
-                pen.across(lx - aw, a, 3.0 * aw, b - a, Target::Step(n, false));
-                pen.across(mx - aw, a, 3.0 * aw, b - a, Target::Step(n, true));
-            }
-            e = lx - m.px(8.0);
+        End::Stepper(v, widest) => {
+            // a value is changed on its own control: Left and Right step it, no arrows drawn beside it (line 029). It
+            // keeps the room of its widest, so the name stands still as it changes
+            let room = *widest as f64 * m.sw;
+            pen.text_end(e, base, v, Size::Small, if on { t.accent } else { t.ink }, false);
+            e -= room + m.px(END_AIR);
         }
     }
     e

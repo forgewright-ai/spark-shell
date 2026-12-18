@@ -384,7 +384,7 @@ fn a_place_of_the_grids_is_drawn_in_the_least_window() {
 
 #[test]
 fn no_heading_and_no_stepper_takes_a_click_outside_its_list() {
-    // the values the words find at home, each between its arrows
+    // the values the words find at home
     let mut levels = home();
     levels.providers = ["power", "theme", "out", "system"]
         .map(|label| {
@@ -421,7 +421,14 @@ fn no_heading_and_no_stepper_takes_a_click_outside_its_list() {
             }
             off += 7.0;
         }
-        assert!(seen > 0 && l.most > 0.0, "{:?}: {seen} seen, {} to scroll, {:?}", a.view, l.most, kind(&a));
+        // a value found by the words has no arrows to click (line 029): only the headings take one here
+        assert!(
+            (seen > 0) == (a.view == View::Apps) && l.most > 0.0,
+            "{:?}: {seen} seen, {} to scroll, {:?}",
+            a.view,
+            l.most,
+            kind(&a)
+        );
     }
 }
 

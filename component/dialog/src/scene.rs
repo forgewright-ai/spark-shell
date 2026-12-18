@@ -1589,8 +1589,8 @@ enum End {
     Words(String),
     /// A switch: on, or off.
     Switch(bool),
-    /// A value between its arrows: the value, whether there is a lesser and a greater one, the room of its widest.
-    Stepper(String, bool, bool, usize),
+    /// A value a step changes: the value, the room of its widest.
+    Stepper(String, usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1829,7 +1829,7 @@ fn of_row(r: &crate::model::Row) -> K {
         _ => "",
     };
     let end = if let Some(st) = &r.step {
-        End::Stepper(st.value_fit(), st.at > 0, st.at + 1 < st.values.len(), st.width())
+        End::Stepper(st.value_fit(), st.width())
     } else if let Some(sw) = &r.switch {
         End::Switch(sw.on)
     } else if r.choice && r.children.is_some() && !r.columns.is_empty() {
