@@ -7,6 +7,8 @@
 - Wi-Fi shows saved as a column, not as a check inside the network's name.
 - A long name keeps its line when it and its words fit, as media's playing
   title does now.
+- The check page opens at once and says it is checking this machine; its
+  rows come when the check ends. The page stood blank about 20 seconds.
 
 ## v0.225
 

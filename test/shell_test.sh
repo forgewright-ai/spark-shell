@@ -9071,6 +9071,23 @@ if [ "$(uname -s)" != Darwin ]; then
     # the memory guard's row closes the page, after a gap: its state, and the step to the other one
     [ "$(rows 4 | jq -c '.rows[-2:] | [.[0].id, (.[1] | .id, .text, .columns, .line, .tool, .switch.on, .switch.turn_off)]')" = "$(jq -cn --arg s "$SEP" '["system:gap:1", "system:memory-guard", "memory guard", ["on"], "memory guard \($s) on", null, true, {name: "system_memory_guard", arguments: {state: "off"}}]')" ] \
         && ok "system running: the memory guard's row last, after a gap, a switch that is on (v0.200)" || bad "system memory guard row" "$(rows 4 | jq -c '.rows[-2:]')"
+# the check's page answers at once (cyan's walk of v0.224.5: blank some 20 seconds): a record older than its ten seconds
+# starts one check apart, the page says it is checking, a read while it runs starts none, and the watcher's read, which
+# starts nothing, brings the rows once it ends. A stand-in check here: two seconds, then its record
+if [ "$(uname -s)" != Darwin ]; then
+    _ck=$(tmpd); mkdir -p "$_ck/repo" "$_ck/state/spark-shell"; cp -R "$REPO/src" "$REPO/lang" "$_ck/repo/"
+    printf '#!/bin/sh\necho run >> "%s/runs"; sleep 2; { date +%%s; echo "ok     rc           sourced"; } > "%s/state/spark-shell/check.last"\n' "$_ck" "$_ck" > "$_ck/repo/spark-shell"; chmod +x "$_ck/repo/spark-shell"
+    printf '1\nok     rc           sourced\n' > "$_ck/state/spark-shell/check.last"
+    ckp() { XDG_STATE_HOME=$_ck/state sh -c 'REPO=$1; shift; for m in "$REPO"/src/*.sh; do . "$m"; done 2>/dev/null; TMP=$(mktemp -d); "$@"; rm -rf "$TMP"' sh "$_ck/repo" "$@" 2>/dev/null; }
+    _ct0=$(date +%s); _c1=$(ckp provide_system_page check | jq -c '[.state, (.rows | map([.id, .muted]))]'); _ct1=$(date +%s)
+    _c2=$(ckp provide_system_page check | jq -r '.rows[0].id'); _c3=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.rows[0].id')
+    _cn=0; while [ "$_cn" -lt 40 ] && [ "$(sed -n 1p "$_ck/state/spark-shell/check.last")" = 1 ]; do sleep 0.2; _cn=$((_cn + 1)); done; sleep 0.5
+    _c4=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.state'); _c5=$(grep -c run "$_ck/runs")
+    [ "$_c1" = '["checking",[["system:row:checking",true]]]' ] && [ $((_ct1 - _ct0)) -le 1 ] && [ "$_c2 $_c3" = 'system:row:checking system:row:checking' ] \
+        && [ "$_c4" = 'no problems' ] && [ "$_c5" = 1 ] \
+        && ok "system check: the page answers at once, checking this machine, muted; one check runs apart, a read while it runs starts none, the watcher's read brings the rows" \
+        || bad "system check at once" "$_c1 $((_ct1 - _ct0))s | $_c2 $_c3 | $_c4 | runs $_c5"
+fi
 # the memory the system page says (purple's line 102, the owner's words): where the firmware sets a share of the machine's
 # memory aside for an integrated GPU, the machine's total (the kernel's memory blocks and the share) and the share; "about"
 # where the blocks cannot be read; a card with memory of its own, or no card, as it was

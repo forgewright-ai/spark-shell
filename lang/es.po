@@ -11832,3 +11832,9 @@ msgstr "guardada, fuera de alcance"
 
 msgid "no wired network port on this machine"
 msgstr "no hay puerto de red cableada en esta máquina"
+
+msgid "checking this machine"
+msgstr "comprobando esta máquina"
+
+msgid "checking"
+msgstr "comprobando"

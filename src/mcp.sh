@@ -98,7 +98,7 @@ provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY THUMB_REVISION THUMB_DELIVE
             _thumb_now=$(provide_thumb_revision)
             [ "$_thumb_now" = "$_thumb_last" ] || { fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}" && _thumb_last=$_thumb_now; }
         fi
-        if [ -n "$_wpage" ]; then _now=$(provide_system_page "$_wpage" 2>/dev/null | cksum)
+        if [ -n "$_wpage" ]; then _now=$(SYSTEM_CHECK_WATCHING=1 provide_system_page "$_wpage" 2>/dev/null | cksum)
         else config_load; theme_load; _now=$(provide_rows "$1" 2>/dev/null | cksum); fi
         # No delivered baseline means one conservative refresh on the first
         # poll. Sampling after the acknowledgement cannot establish a baseline.

@@ -21,11 +21,23 @@ system_check_keep() {   # system_check_keep FILE -- a check's lines kept with th
     mkdir_private "$STATE_DIR"
     { date +%s; cat "$1"; } > "$SYSTEM_CHECK.$$" 2>/dev/null && mv "$SYSTEM_CHECK.$$" "$SYSTEM_CHECK" || rm -f "$SYSTEM_CHECK.$$"
 }
-system_check_run() {   # the check run now, unless the kept one is fresh
-    _tct=$(sed -n 1p "$SYSTEM_CHECK" 2>/dev/null)
-    case $_tct in ''|*[!0-9]*) _tct=0 ;; esac
-    [ $(( $(date +%s) - _tct )) -lt "$SYSTEM_CHECK_FRESH" ] && return 0
-    "$REPO/spark-shell" check > /dev/null 2>&1 || :
+# The check page answers at once (cyan's walk of v0.224.5: its body stood blank some 20 seconds): a check older than
+# SYSTEM_CHECK_FRESH is started apart, the page says it is checking, and the watcher's next read, which starts nothing,
+# brings the rows once the record is new
+system_check_running() { read -r _tcr 2>/dev/null < "$SYSTEM_CHECK.run" && [ -n "$_tcr" ] && kill -0 "$_tcr" 2>/dev/null; }
+system_check_start() {   # 0 when the kept check is fresh; 1 when one runs now, started here or before
+    _tct=$(sed -n 1p "$SYSTEM_CHECK" 2>/dev/null); case $_tct in ''|*[!0-9]*) _tct=0 ;; esac
+    [ $(( $(date +%s) - _tct )) -ge "$SYSTEM_CHECK_FRESH" ] || return 0
+    system_check_running && return 1
+    mkdir_private "$STATE_DIR"
+    apart "$REPO/spark-shell" check </dev/null >/dev/null 2>&1 &   # apart: none of the provider's pipes held open by it
+    printf '%s\n' "$!" > "$SYSTEM_CHECK.run"
+    return 1
+}
+system_check_waiting() {   # -> the check's page while it runs: one muted line, as wi-fi's looking for networks
+    jq -cn --slurpfile T "$(lang_json)" 'def tr: ($T[0][.] // .);
+        {title: "check", state: ("checking" | tr), short: [],
+         rows: [{id: "system:row:checking", sign: "blank", text: ("checking this machine" | tr), tool: null, more: [], columns: [], children: null, group: null, muted: true}]}'
 }
 system_check_rows() {   # -> STATUS<tab>NAME<tab>LABEL<tab>DETAIL<tab>FIX, a row each of the kept check
     sed 1d "$SYSTEM_CHECK" 2>/dev/null | awk '
@@ -211,7 +223,9 @@ system_glance_software() {   # -> the packages' count and manager; the apps, too
 }
 provide_system_page() {   # provide_system_page PATH -> a row's page, a rows resource: check, check/passed
     case $1 in
-        check) system_check_run; system_check_page ;;
+        check) if [ -n "${SYSTEM_CHECK_WATCHING:-}" ]; then   # the watcher reads and starts nothing
+                   if system_check_running; then system_check_waiting; else system_check_page; fi
+               elif system_check_start; then system_check_page; else system_check_waiting; fi ;;
         check/passed) system_check_passed ;;
         running) system_running_page ;;
         space) system_space_run; system_space_page ;;

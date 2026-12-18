@@ -11870,3 +11870,9 @@ msgstr "salva, fora de alcance"
 
 msgid "no wired network port on this machine"
 msgstr "não há porta de rede cabeada nesta máquina"
+
+msgid "checking this machine"
+msgstr "verificando esta máquina"
+
+msgid "checking"
+msgstr "verificando"
