@@ -1,0 +1,248 @@
+{
+  "title": "touchpad",
+  "state": "tap to click on · natural scroll off",
+  "rows": [
+    {
+      "id": "touchpad:row:speed",
+      "sign": "blank",
+      "text": "speed",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "slowest",
+            "sent": "-1"
+          },
+          {
+            "shown": "slow",
+            "sent": "-0.5"
+          },
+          {
+            "shown": "standard",
+            "sent": "0"
+          },
+          {
+            "shown": "fast",
+            "sent": "0.5"
+          },
+          {
+            "shown": "fastest",
+            "sent": "1"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "touchpad_speed",
+          "arguments": {}
+        },
+        "key": "value",
+        "words": [
+          "slower",
+          "faster"
+        ],
+        "number": true
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "touchpad:row:tap-to-click",
+      "sign": "blank",
+      "text": "tap to click",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "touchpad_tap",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "touchpad_tap",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "touchpad:row:natural-scroll",
+      "sign": "blank",
+      "text": "natural scroll",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "touchpad_scroll",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "touchpad_scroll",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "touchpad:row:scroll-speed",
+      "sign": "blank",
+      "text": "scroll speed",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "0.5x",
+            "sent": "0.5"
+          },
+          {
+            "shown": "standard",
+            "sent": "1"
+          },
+          {
+            "shown": "1.5x",
+            "sent": "1.5"
+          },
+          {
+            "shown": "2x",
+            "sent": "2"
+          },
+          {
+            "shown": "3x",
+            "sent": "3"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "touchpad_scroll_speed",
+          "arguments": {}
+        },
+        "key": "value",
+        "words": [
+          "less",
+          "more"
+        ]
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "touchpad:row:right-click",
+      "sign": "blank",
+      "text": "right click",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "standard",
+            "sent": "standard"
+          },
+          {
+            "shown": "two fingers",
+            "sent": "fingers"
+          },
+          {
+            "shown": "the corner",
+            "sent": "corners"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "touchpad_click",
+          "arguments": {}
+        },
+        "key": "method",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "list"
+      },
+      "row_kind": "choice"
+    },
+    {
+      "id": "touchpad:row:off-while-typing",
+      "sign": "blank",
+      "text": "off while typing",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "touchpad_typing_off",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "touchpad_typing_off",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "touchpad:row:off-with-mouse",
+      "sign": "blank",
+      "text": "off with a mouse",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "touchpad_mouse_off",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "touchpad_mouse_off",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    }
+  ],
+  "short": [
+    "touchpad:row:speed",
+    "touchpad:row:tap-to-click",
+    "touchpad:row:natural-scroll",
+    "touchpad:row:scroll-speed",
+    "touchpad:row:right-click",
+    "touchpad:row:off-while-typing",
+    "touchpad:row:off-with-mouse"
+  ]
+}

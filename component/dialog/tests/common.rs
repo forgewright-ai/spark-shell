@@ -350,7 +350,14 @@ pub fn scene_text(s: &Scene) -> String {
             Step::Under { x, y, w, color } => format!("under {x} {y} {w} {}", hex(color)),
             Step::Text { x, y, text, size, color, bold } => format!("text {x} {y} {size:?} {} {bold} {text:?}", hex(color)),
             Step::Symbol { x, y, text, color, bold, .. } => format!("symbol {x} {y} {} {bold} {text:?}", hex(color)),
-            Step::Specimen { x, base, text, face, size, color } => format!("specimen {x} {base} {size:?} {} {face:?} {text:?}", hex(color)),
+            Step::Specimen {
+                x,
+                base,
+                text,
+                face,
+                size,
+                color,
+            } => format!("specimen {x} {base} {size:?} {} {face:?} {text:?}", hex(color)),
             _ => continue,
         };
         out.push_str(&line);
@@ -376,5 +383,8 @@ pub fn pages_as_kept(sizes: &[(f64, f64)], lang: &str) {
             }
         }
     }
-    assert!(differ.is_empty(), "differ from their baselines (UPDATE_GOLDEN=1 after looking at them): {differ:?}");
+    assert!(
+        differ.is_empty(),
+        "differ from their baselines (UPDATE_GOLDEN=1 after looking at them): {differ:?}"
+    );
 }

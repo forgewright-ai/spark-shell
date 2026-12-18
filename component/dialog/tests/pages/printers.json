@@ -1,0 +1,17 @@
+{
+  "title": "printers",
+  "state": "",
+  "rows": [
+    {
+      "sign": "blank",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "id": "printers:why",
+      "text": "the native print service refused the request; check its service and permissions",
+      "muted": true
+    }
+  ]
+}

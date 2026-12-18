@@ -16,11 +16,19 @@ fn every_page_draws_as_its_baseline() {
 #[test]
 fn the_pages_hold_no_machine_data() {
     let here = |name: &str| std::env::var(name).ok().filter(|v| v.len() > 2);
-    let host = std::fs::read_to_string("/etc/hostname").ok().map(|h| h.trim().to_lowercase()).filter(|h| h.len() > 2);
+    let host = std::fs::read_to_string("/etc/hostname")
+        .ok()
+        .map(|h| h.trim().to_lowercase())
+        .filter(|h| h.len() > 2);
     let user = here("USER").or_else(|| here("LOGNAME"));
     let terms: Vec<String> = here("SPARK_PRIVACY_TERMS")
         .and_then(|p| std::fs::read_to_string(p).ok())
-        .map(|t| t.lines().map(|l| l.trim().to_lowercase()).filter(|l| !l.is_empty() && !l.starts_with('#')).collect())
+        .map(|t| {
+            t.lines()
+                .map(|l| l.trim().to_lowercase())
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .collect()
+        })
         .unwrap_or_default();
     let mut found = vec![];
     for (label, rows) in page_fixtures() {
@@ -34,17 +42,22 @@ fn the_pages_hold_no_machine_data() {
                 hit("this machine's user");
             }
         }
-        for word in low.split(|c: char| !(c.is_ascii_alphanumeric() || c == ':' || c == '-' || c == '_' || c == '.')) {
+        for word in rows.split(|c: char| !(c.is_ascii_alphanumeric() || c == ':' || c == '-' || c == '_' || c == '.')) {
             let w = word.trim_matches(|c: char| c == ':' || c == '.');
-            if host.as_deref().is_some_and(|h| w.split(['.', ':', '-', '_']).any(|p| p == h)) {
+            if host
+                .as_deref()
+                .is_some_and(|h| w.split(['.', ':', '-', '_']).any(|p| p.eq_ignore_ascii_case(h)))
+            {
                 hit("this machine's host name");
             }
             let parts: Vec<&str> = w.split([':', '-']).collect();
             if parts.len() == 6 && parts.iter().all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_hexdigit())) {
                 hit(&format!("a hardware address {w}"));
             }
+            // a serial number: capitals and digits, both, eight or more (a page's id is mixed case, a hash lowercase)
             let digits = w.chars().filter(char::is_ascii_digit).count();
-            if w.len() >= 10 && w.chars().all(|c| c.is_ascii_alphanumeric()) && digits >= 3 && digits < w.len() && !w.chars().all(|c| c.is_ascii_hexdigit()) {
+            let capitals = w.chars().filter(char::is_ascii_uppercase).count();
+            if w.len() >= 8 && digits >= 3 && capitals >= 2 && digits + capitals == w.len() {
                 hit(&format!("a serial's shape {w}"));
             }
         }

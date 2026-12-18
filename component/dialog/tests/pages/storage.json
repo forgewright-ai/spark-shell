@@ -1,0 +1,70 @@
+{
+  "title": "storage",
+  "state": "no drive plugged in",
+  "rows": [
+    {
+      "id": "storage:row:none",
+      "sign": "blank",
+      "text": "no drive plugged in",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "muted": true
+    },
+    {
+      "id": "storage:row:here",
+      "sign": "blank",
+      "text": "467.4 GB, 122.8 GB free",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "this computer"
+    },
+    {
+      "id": "storage:row:disk-nvme0n1",
+      "sign": "blank",
+      "text": "nvme0n1",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "KINGSTON OM8TAP4512K1-A00, 476.9 GB"
+      ],
+      "children": null,
+      "group": "disks"
+    },
+    {
+      "id": "storage:row:part-nvme0n1p1",
+      "sign": "blank",
+      "text": "nvme0n1p1",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "977.0 MB, vfat, mounted at /boot/efi, 974.9 MB free"
+      ],
+      "children": null,
+      "group": "disks"
+    },
+    {
+      "id": "storage:row:part-nvme0n1p2",
+      "sign": "blank",
+      "text": "nvme0n1p2",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "476.0 GB, ext4, mounted at /, 122.8 GB free"
+      ],
+      "children": null,
+      "group": "disks"
+    }
+  ],
+  "short": [
+    "storage:row:none",
+    "storage:row:here",
+    "storage:row:disk-nvme0n1",
+    "storage:row:part-nvme0n1p1",
+    "storage:row:part-nvme0n1p2"
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "title": "mouse",
+  "state": "speed standard · natural scroll off",
+  "rows": [
+    {
+      "id": "mouse:row:speed",
+      "sign": "blank",
+      "text": "speed",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "slowest",
+            "sent": "-1"
+          },
+          {
+            "shown": "slow",
+            "sent": "-0.5"
+          },
+          {
+            "shown": "standard",
+            "sent": "0"
+          },
+          {
+            "shown": "fast",
+            "sent": "0.5"
+          },
+          {
+            "shown": "fastest",
+            "sent": "1"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "mouse_speed",
+          "arguments": {}
+        },
+        "key": "value",
+        "words": [
+          "slower",
+          "faster"
+        ],
+        "number": true
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "mouse:row:acceleration",
+      "sign": "blank",
+      "text": "acceleration",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "adaptive",
+            "sent": "adaptive"
+          },
+          {
+            "shown": "flat",
+            "sent": "flat"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "mouse_acceleration",
+          "arguments": {}
+        },
+        "key": "profile",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "list"
+      },
+      "row_kind": "choice"
+    },
+    {
+      "id": "mouse:row:natural-scroll",
+      "sign": "blank",
+      "text": "natural scroll",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "mouse_scroll",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "mouse_scroll",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "mouse:row:scroll-speed",
+      "sign": "blank",
+      "text": "scroll speed",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "0.5x",
+            "sent": "0.5"
+          },
+          {
+            "shown": "standard",
+            "sent": "1"
+          },
+          {
+            "shown": "1.5x",
+            "sent": "1.5"
+          },
+          {
+            "shown": "2x",
+            "sent": "2"
+          },
+          {
+            "shown": "3x",
+            "sent": "3"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "mouse_scroll_speed",
+          "arguments": {}
+        },
+        "key": "value",
+        "words": [
+          "less",
+          "more"
+        ]
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "mouse:row:primary-button",
+      "sign": "blank",
+      "text": "primary button",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "left",
+            "sent": "left"
+          },
+          {
+            "shown": "right",
+            "sent": "right"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "mouse_primary",
+          "arguments": {}
+        },
+        "key": "button",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "list"
+      },
+      "row_kind": "choice"
+    }
+  ],
+  "short": [
+    "mouse:row:speed",
+    "mouse:row:acceleration",
+    "mouse:row:natural-scroll",
+    "mouse:row:scroll-speed",
+    "mouse:row:primary-button"
+  ]
+}

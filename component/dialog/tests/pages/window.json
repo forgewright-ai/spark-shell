@@ -1,0 +1,70 @@
+{
+  "title": "window",
+  "state": "no windows",
+  "rows": [
+    {
+      "id": "window:none",
+      "sign": "blank",
+      "text": "no windows here",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "workspace 3 · current",
+      "muted": true
+    },
+    {
+      "id": "window:capture screen",
+      "sign": "opens",
+      "text": "capture the screen",
+      "tool": {
+        "name": "window_capture",
+        "arguments": {
+          "what": "screen"
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "key": "Print"
+    },
+    {
+      "id": "window:capture area",
+      "sign": "opens",
+      "text": "capture an area",
+      "tool": {
+        "name": "window_capture",
+        "arguments": {
+          "what": "area"
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "key": "Shift+Print"
+    },
+    {
+      "id": "window:arrange",
+      "sign": "opens",
+      "text": "arrange windows",
+      "tool": null,
+      "more": [],
+      "choice": true,
+      "columns": [
+        "side by side"
+      ],
+      "children": "spark-shell://window/rows/arrange",
+      "group": null
+    }
+  ],
+  "short": [
+    "window:show:side by side",
+    "window:tabs",
+    "window:stacked",
+    "window:capture screen",
+    "window:capture area",
+    "window:capture window"
+  ]
+}

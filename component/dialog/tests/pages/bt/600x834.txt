@@ -1,0 +1,57 @@
+text 548 28 Small aeb5c2 false "talk"
+symbol 48 24 aeb5c2 false "s"
+symbol 58 24 aeb5c2 false "e"
+symbol 68 24 aeb5c2 false "a"
+symbol 78 24 aeb5c2 false "r"
+symbol 88 24 aeb5c2 false "c"
+symbol 98 24 aeb5c2 false "h"
+symbol 118 24 aeb5c2 false "b"
+symbol 128 24 aeb5c2 false "l"
+symbol 138 24 aeb5c2 false "u"
+symbol 148 24 aeb5c2 false "e"
+symbol 158 24 aeb5c2 false "t"
+symbol 168 24 aeb5c2 false "o"
+symbol 178 24 aeb5c2 false "o"
+symbol 188 24 aeb5c2 false "t"
+symbol 198 24 aeb5c2 false "h"
+fill 48 24 10 20 aeb5c2
+symbol 48 24 3d434f false "s"
+fill 24 55 552 2 88c0d0
+text 24 66 Main 88c0d0 false "←"
+text 46 70 Small 88c0d0 false "home"
+text 74 70 Small aeb5c2 false " / "
+text 95 70 Small d8dee9 false "bluetooth"
+fill 24 96 552 1 4c525e
+text 48 109 Small 88c0d0 true "fixture adapter (XX:XX:XX:XX:XX:XX)"
+fill 0 133 600 44 4c525e
+text 48 145 Main 88c0d0 false "●"
+text 68 145 Main d8dee9 true "MAJOR V"
+text 48 189 Main d8dee9 false "○"
+text 68 189 Main d8dee9 false "Buds"
+text 48 233 Main d8dee9 false "bluetooth"
+text 248 233 Main 88c0d0 false "on"
+fill 248 254 20 2 88c0d0
+text 300 233 Main aeb5c2 false "off"
+text 48 293 Main d8dee9 false "find new devices"
+fill 24 786 552 1 4c525e
+text 24 803 Small d8dee9 false "back"
+fill 60 800 37 21 4c525e
+fill 60 800 37 1 aeb5c2
+fill 60 820 37 1 aeb5c2
+fill 60 801 1 19 aeb5c2
+fill 96 801 1 19 aeb5c2
+text 68 803 Small d8dee9 false "Esc"
+text 117 803 Small d8dee9 false "view"
+fill 153 800 30 21 4c525e
+fill 153 800 30 1 aeb5c2
+fill 153 820 30 1 aeb5c2
+fill 153 801 1 19 aeb5c2
+fill 182 801 1 19 aeb5c2
+text 161 803 Small d8dee9 false "F3"
+text 203 803 Small d8dee9 false "actions"
+fill 260 800 30 21 4c525e
+fill 260 800 30 1 aeb5c2
+fill 260 820 30 1 aeb5c2
+fill 260 801 1 19 aeb5c2
+fill 289 801 1 19 aeb5c2
+text 268 803 Small d8dee9 false "F9"

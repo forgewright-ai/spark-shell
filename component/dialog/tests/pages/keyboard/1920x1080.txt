@@ -1,0 +1,87 @@
+text 1868 28 Small aeb5c2 false "talk"
+symbol 48 24 aeb5c2 false "s"
+symbol 58 24 aeb5c2 false "e"
+symbol 68 24 aeb5c2 false "a"
+symbol 78 24 aeb5c2 false "r"
+symbol 88 24 aeb5c2 false "c"
+symbol 98 24 aeb5c2 false "h"
+symbol 118 24 aeb5c2 false "k"
+symbol 128 24 aeb5c2 false "e"
+symbol 138 24 aeb5c2 false "y"
+symbol 148 24 aeb5c2 false "b"
+symbol 158 24 aeb5c2 false "o"
+symbol 168 24 aeb5c2 false "a"
+symbol 178 24 aeb5c2 false "r"
+symbol 188 24 aeb5c2 false "d"
+fill 48 24 10 20 aeb5c2
+symbol 48 24 3d434f false "s"
+fill 24 55 1872 2 88c0d0
+text 24 66 Main 88c0d0 false "←"
+text 46 70 Small 88c0d0 false "home"
+text 74 70 Small aeb5c2 false " / "
+text 95 70 Small d8dee9 false "keyboard"
+fill 24 96 1872 1 4c525e
+fill 0 97 696 935 454b57
+fill 1480 97 440 935 454b57
+text 48 109 Small 88c0d0 true "layouts"
+text 48 145 Main d8dee9 false "us (default)"
+fill 0 177 696 44 4c525e
+text 48 189 Main d8dee9 true "add a layout"
+text 48 249 Small 88c0d0 true "typing"
+text 48 285 Main d8dee9 false "repeat delay"
+text 248 285 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰▰▰"
+text 356 281 Lead 88c0d0 false "▰"
+text 368 285 Main 9ea5b2 false "▱▱▱▱▱▱"
+text 448 285 Main 88c0d0 false "600 ms"
+text 48 329 Main d8dee9 false "repeat rate"
+text 248 329 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
+text 336 325 Lead 88c0d0 false "▰"
+text 348 329 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
+text 448 329 Main 88c0d0 false "25 a second"
+text 48 373 Main d8dee9 false "Caps Lock"
+text 248 373 Main 88c0d0 false "Caps Lock"
+fill 248 394 90 2 88c0d0
+text 362 373 Main aeb5c2 false "Control"
+text 456 373 Main aeb5c2 false "Escape"
+text 48 417 Main d8dee9 false "compose key"
+text 248 417 Main 88c0d0 false "none"
+fill 248 438 40 2 88c0d0
+text 312 417 Main aeb5c2 false "right Alt"
+text 426 417 Main aeb5c2 false "Menu"
+text 490 417 Main aeb5c2 false "right Super"
+text 48 477 Small 88c0d0 true "on screen"
+text 48 513 Main d8dee9 false "on-screen"
+text 48 537 Main d8dee9 false "keyboard"
+text 248 513 Main aeb5c2 false "on"
+text 300 513 Main 88c0d0 false "off"
+fill 300 534 30 2 88c0d0
+text 792 140 Title d8dee9 false "add a layout"
+fill 1797 114 51 21 4c525e
+fill 1797 114 51 1 aeb5c2
+fill 1797 134 51 1 aeb5c2
+fill 1797 115 1 19 aeb5c2
+fill 1847 115 1 19 aeb5c2
+text 1805 117 Small d8dee9 false "Enter"
+text 1528 113 Main d8dee9 false "use"
+fill 1811 170 37 21 4c525e
+fill 1811 170 37 1 aeb5c2
+fill 1811 190 37 1 aeb5c2
+fill 1811 171 1 19 aeb5c2
+fill 1847 171 1 19 aeb5c2
+text 1819 173 Small d8dee9 false "← →"
+text 1528 169 Main d8dee9 false "change"
+fill 24 1032 1872 1 4c525e
+text 24 1049 Small d8dee9 false "back"
+fill 60 1046 37 21 4c525e
+fill 60 1046 37 1 aeb5c2
+fill 60 1066 37 1 aeb5c2
+fill 60 1047 1 19 aeb5c2
+fill 96 1047 1 19 aeb5c2
+text 68 1049 Small d8dee9 false "Esc"
+text 117 1049 Small d8dee9 false "change"
+fill 167 1046 37 21 4c525e
+fill 167 1046 37 1 aeb5c2
+fill 167 1066 37 1 aeb5c2
+fill 167 1047 1 19 aeb5c2
+fill 203 1047 1 19 aeb5c2
+text 175 1049 Small d8dee9 false "← →"

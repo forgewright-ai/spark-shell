@@ -1,0 +1,127 @@
+{
+  "title": "apps",
+  "state": "every app allowed · Enter opens one",
+  "rows": [
+    {
+      "id": "apps:terminal",
+      "sign": "opens",
+      "text": "terminal",
+      "tool": {
+        "name": "apps_terminal",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    },
+    {
+      "id": "apps:open firefox",
+      "sign": "opens",
+      "text": "firefox",
+      "tool": {
+        "name": "apps_open",
+        "arguments": {
+          "name": "firefox"
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "others",
+      "page": "spark-shell://apps/page/YXBwczpvcGVuIGZpcmVmb3g"
+    },
+    {
+      "id": "apps:open gimp-3.0",
+      "sign": "opens",
+      "text": "gimp-3.0",
+      "tool": {
+        "name": "apps_open",
+        "arguments": {
+          "name": "gimp-3.0"
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "others",
+      "page": "spark-shell://apps/page/YXBwczpvcGVuIGdpbXAtMy4w"
+    },
+    {
+      "id": "apps:open gone",
+      "sign": "opens",
+      "text": "gone",
+      "tool": {
+        "name": "apps_open",
+        "arguments": {
+          "name": "gone"
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "others",
+      "page": "spark-shell://apps/page/YXBwczpvcGVuIGdvbmU"
+    },
+    {
+      "id": "apps:open micro",
+      "sign": "opens",
+      "text": "micro",
+      "tool": {
+        "name": "apps_open",
+        "arguments": {
+          "name": "micro"
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "others",
+      "page": "spark-shell://apps/page/YXBwczpvcGVuIG1pY3Jv"
+    },
+    {
+      "id": "apps:open player",
+      "sign": "opens",
+      "text": "player",
+      "tool": {
+        "name": "apps_open",
+        "arguments": {
+          "name": "player"
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "others",
+      "page": "spark-shell://apps/page/YXBwczpvcGVuIHBsYXllcg"
+    },
+    {
+      "id": "apps:pick",
+      "sign": "opens",
+      "text": "choose the allowed apps",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    },
+    {
+      "id": "apps:more",
+      "sign": "blank",
+      "text": "2 more",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": "spark-shell://apps/rows",
+      "group": null
+    }
+  ],
+  "short": [
+    "apps:terminal",
+    "apps:open firefox",
+    "apps:open gimp-3.0",
+    "apps:open gone",
+    "apps:more",
+    "apps:pick"
+  ]
+}

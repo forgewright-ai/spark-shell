@@ -1,0 +1,76 @@
+{
+  "title": "power",
+  "state": "lock, suspend, restart",
+  "rows": [
+    {
+      "id": "power:row:none",
+      "sign": "blank",
+      "text": "restart and shut down: no logind or sudo rule here",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "system",
+      "muted": true
+    },
+    {
+      "id": "power:switch:battery_warning",
+      "sign": "blank",
+      "text": "low battery warning",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "battery",
+      "also": "low battery warning",
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "power_battery_warning",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "power_battery_warning",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "power:switch:battery_shutdown",
+      "sign": "blank",
+      "text": "shut down at low battery",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "battery",
+      "also": "shut down at low battery",
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "power_battery_shutdown",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "power_battery_shutdown",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    }
+  ],
+  "short": [
+    "power:row:none",
+    "power:battery-warning off",
+    "power:battery-shutdown off"
+  ]
+}

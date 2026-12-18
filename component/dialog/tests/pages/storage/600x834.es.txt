@@ -1,0 +1,49 @@
+text 534 28 Small aeb5c2 false "hablar"
+symbol 48 24 aeb5c2 false "b"
+symbol 58 24 aeb5c2 false "u"
+symbol 68 24 aeb5c2 false "s"
+symbol 78 24 aeb5c2 false "c"
+symbol 88 24 aeb5c2 false "a"
+symbol 98 24 aeb5c2 false "r"
+symbol 118 24 aeb5c2 false "e"
+symbol 128 24 aeb5c2 false "n"
+symbol 148 24 aeb5c2 false "a"
+symbol 158 24 aeb5c2 false "l"
+symbol 168 24 aeb5c2 false "m"
+symbol 178 24 aeb5c2 false "a"
+symbol 188 24 aeb5c2 false "c"
+symbol 198 24 aeb5c2 false "e"
+symbol 208 24 aeb5c2 false "n"
+symbol 218 24 aeb5c2 false "a"
+symbol 228 24 aeb5c2 false "m"
+symbol 238 24 aeb5c2 false "i"
+symbol 248 24 aeb5c2 false "e"
+symbol 258 24 aeb5c2 false "n"
+symbol 268 24 aeb5c2 false "t"
+symbol 278 24 aeb5c2 false "o"
+fill 48 24 10 20 aeb5c2
+symbol 48 24 3d434f false "b"
+fill 24 55 552 2 88c0d0
+text 24 66 Main 88c0d0 false "←"
+text 46 70 Small 88c0d0 false "inicio"
+text 88 70 Small aeb5c2 false " / "
+text 109 70 Small d8dee9 false "almacenamiento"
+fill 24 96 552 1 4c525e
+text 48 109 Main aeb5c2 false "ninguna unidad conectada"
+text 48 169 Small 88c0d0 true "este equipo"
+text 48 205 Main d8dee9 false "467.4 GB, 122.8 GB free"
+text 48 265 Small 88c0d0 true "disks"
+text 48 301 Main d8dee9 false "nvme0n1"
+text 200 305 Small aeb5c2 false "KINGSTON OM8TAP4512K1-A00, 476.9 GB"
+text 48 345 Main d8dee9 false "nvme0n1p1"
+text 200 349 Small aeb5c2 false "977.0 MB, vfat, mounted at /boot/efi, 974.9 MB free"
+text 48 389 Main d8dee9 false "nvme0n1p2"
+text 200 393 Small aeb5c2 false "476.0 GB, ext4, mounted at /, 122.8 GB free"
+fill 24 786 552 1 4c525e
+text 24 803 Small d8dee9 false "atrás"
+fill 67 800 37 21 4c525e
+fill 67 800 37 1 aeb5c2
+fill 67 820 37 1 aeb5c2
+fill 67 801 1 19 aeb5c2
+fill 103 801 1 19 aeb5c2
+text 75 803 Small d8dee9 false "Esc"

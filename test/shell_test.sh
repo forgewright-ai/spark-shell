@@ -8459,9 +8459,13 @@ if [ -n "${SPARK_SHELL_PAGES:-}" ]; then
     for _pc in "$XDG_STATE_HOME"/spark-shell/panel/wifi.scan "$XDG_STATE_HOME"/spark-shell/panel/scanners.status; do
         if [ -f "$_pc" ]; then { date +%s; sed 1d "$_pc"; } > "$_pc.new"; mv "$_pc.new" "$_pc"; fi
     done
+    # what no stand-in covers is written as a placeholder: the clone's folder, the machine's own name server (the wired
+    # page reads /etc/resolv.conf itself) and a hardware address
+    _pns=$(awk '$1 == "nameserver" { gsub(/\./, "\\."); print $2; exit }' /etc/resolv.conf 2>/dev/null) || _pns=''
     for s in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$SRC"); do
         ( PATH=$_pg/bin:$PATH; mcp "$s" "$(rq 1 resources/read "$(jq -cn --arg u "spark-shell://$s/rows" '{uri: $u}')")" ) || :
-        ans 1 | jq -r '.result.contents[0].text' | jq . | sed "s|$H|~|g" > "$_pg/$s.json"
+        ans 1 | jq -r '.result.contents[0].text' | jq . | sed -E -e "s|$H|~|g" -e "s|$REPO|~/.spark-shell|g" -e "s|name server ${_pns:-none}\"|name server 192.0.2.53\"|" \
+            -e 's/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/XX:XX:XX:XX:XX:XX/g' > "$_pg/$s.json"
     done
     _pa=$(grep -E '^(scanimage|lpinfo|lpadmin|avahi-browse) |--rescan (yes|auto)|^(wpa_cli|iwctl|nmcli|bluetoothctl|python3) (.* )?(scan|rescan|find|connect|disconnect|pair|remove|forget|power|trust|up|down|delete|modify|add_network|enable_network|select_network|reassociate|reconnect|document|photo)( |$)' "$_pg/calls" | sort -u | head -8 | tr '\n' ';')
     _pe=$(for _pf in "$_pg"/*.json; do jq -e '.rows | type == "array"' "$_pf" >/dev/null 2>&1 || printf '%s ' "${_pf##*/}"; done)

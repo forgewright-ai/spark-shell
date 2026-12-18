@@ -1,0 +1,31 @@
+{
+  "title": "accounts",
+  "state": "2 accounts",
+  "rows": [
+    {
+      "id": "accounts:demo",
+      "sign": "blank",
+      "text": "demo",
+      "columns": [
+        "standard"
+      ],
+      "tool": null,
+      "more": []
+    },
+    {
+      "id": "accounts:w",
+      "sign": "blank",
+      "text": "w",
+      "columns": [
+        "admin"
+      ],
+      "tool": null,
+      "more": []
+    }
+  ],
+  "short": [
+    "accounts:demo",
+    "accounts:w"
+  ],
+  "private": true
+}

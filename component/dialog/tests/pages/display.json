@@ -1,0 +1,108 @@
+{
+  "title": "display",
+  "state": "",
+  "rows": [
+    {
+      "sign": "blank",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "idle and lock",
+      "id": "display:idle",
+      "text": "idle screen",
+      "row_kind": "amount",
+      "step": {
+        "values": [
+          {
+            "shown": "5 min",
+            "sent": "5"
+          },
+          {
+            "shown": "10 min",
+            "sent": "10"
+          },
+          {
+            "shown": "15 min",
+            "sent": "15"
+          },
+          {
+            "shown": "30 min",
+            "sent": "30"
+          },
+          {
+            "shown": "60 min",
+            "sent": "60"
+          },
+          {
+            "shown": "never",
+            "sent": "0"
+          }
+        ],
+        "at": 1,
+        "set": {
+          "name": "display_idle",
+          "arguments": {}
+        },
+        "key": "minutes",
+        "words": [
+          "sooner",
+          "later"
+        ]
+      }
+    },
+    {
+      "sign": "blank",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "idle and lock",
+      "id": "display:lock",
+      "text": "lock",
+      "row_kind": "amount",
+      "step": {
+        "values": [
+          {
+            "shown": "5 min",
+            "sent": "5"
+          },
+          {
+            "shown": "10 min",
+            "sent": "10"
+          },
+          {
+            "shown": "15 min",
+            "sent": "15"
+          },
+          {
+            "shown": "30 min",
+            "sent": "30"
+          },
+          {
+            "shown": "60 min",
+            "sent": "60"
+          },
+          {
+            "shown": "never",
+            "sent": "0"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "display_lock",
+          "arguments": {}
+        },
+        "key": "minutes",
+        "words": [
+          "sooner",
+          "later"
+        ]
+      }
+    }
+  ],
+  "short": [
+    "display:idle",
+    "display:lock"
+  ]
+}

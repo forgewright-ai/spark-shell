@@ -1,0 +1,66 @@
+text 534 28 Small aeb5c2 false "hablar"
+symbol 48 24 aeb5c2 false "b"
+symbol 58 24 aeb5c2 false "u"
+symbol 68 24 aeb5c2 false "s"
+symbol 78 24 aeb5c2 false "c"
+symbol 88 24 aeb5c2 false "a"
+symbol 98 24 aeb5c2 false "r"
+symbol 118 24 aeb5c2 false "e"
+symbol 128 24 aeb5c2 false "n"
+symbol 148 24 aeb5c2 false "s"
+symbol 158 24 aeb5c2 false "i"
+symbol 168 24 aeb5c2 false "s"
+symbol 178 24 aeb5c2 false "t"
+symbol 188 24 aeb5c2 false "e"
+symbol 198 24 aeb5c2 false "m"
+symbol 208 24 aeb5c2 false "a"
+fill 48 24 10 20 aeb5c2
+symbol 48 24 3d434f false "b"
+fill 24 55 552 2 88c0d0
+text 24 66 Main 88c0d0 false "←"
+text 46 70 Small 88c0d0 false "inicio"
+text 88 70 Small aeb5c2 false " / "
+text 109 70 Small d8dee9 false "sistema"
+fill 24 96 552 1 4c525e
+fill 0 97 600 44 4c525e
+text 554 109 Main aeb5c2 false "▸"
+text 76 109 Main d8dee9 true "revisar"
+text 250 113 Small aeb5c2 false "10 problems"
+text 554 153 Main aeb5c2 false "▸"
+text 76 153 Main d8dee9 false "actualizaciones"
+text 250 157 Small aeb5c2 false "v0.225.2, released 17 Dec 2026"
+text 554 197 Main aeb5c2 false "▸"
+text 76 197 Main d8dee9 false "espacio"
+text 250 201 Small aeb5c2 false "122.7 GB free"
+text 554 241 Main aeb5c2 false "▸"
+text 76 241 Main d8dee9 false "en ejecución"
+text 250 245 Small aeb5c2 false "0 processes"
+text 554 285 Main aeb5c2 false "▸"
+text 76 285 Main d8dee9 false "software"
+text 250 289 Small aeb5c2 false "sin lista de paquetes"
+text 554 329 Main aeb5c2 false "▸"
+text 76 329 Main d8dee9 false "acerca de"
+text 250 333 Small aeb5c2 false "Linux"
+text 48 764 Small aeb5c2 false "check · test the setup and fix problems"
+fill 24 786 552 1 4c525e
+text 24 803 Small d8dee9 false "atrás"
+fill 67 800 37 21 4c525e
+fill 67 800 37 1 aeb5c2
+fill 67 820 37 1 aeb5c2
+fill 67 801 1 19 aeb5c2
+fill 103 801 1 19 aeb5c2
+text 75 803 Small d8dee9 false "Esc"
+text 124 803 Small d8dee9 false "ver"
+fill 153 800 30 21 4c525e
+fill 153 800 30 1 aeb5c2
+fill 153 820 30 1 aeb5c2
+fill 153 801 1 19 aeb5c2
+fill 182 801 1 19 aeb5c2
+text 161 803 Small d8dee9 false "F3"
+text 203 803 Small d8dee9 false "acciones"
+fill 267 800 30 21 4c525e
+fill 267 800 30 1 aeb5c2
+fill 267 820 30 1 aeb5c2
+fill 267 801 1 19 aeb5c2
+fill 296 801 1 19 aeb5c2
+text 275 803 Small d8dee9 false "F9"

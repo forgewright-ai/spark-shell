@@ -1,0 +1,73 @@
+{
+  "title": "mic",
+  "state": "Jabra · 50%",
+  "rows": [
+    {
+      "id": "mic:show:Jabra",
+      "sign": "check",
+      "text": "Jabra",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    },
+    {
+      "id": "mic:switch:mute",
+      "sign": "blank",
+      "text": "mute",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "also": "mute",
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "mic_mute",
+          "arguments": {}
+        },
+        "turn_off": {
+          "name": "mic_unmute",
+          "arguments": {}
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "mic:adjust 5",
+      "sign": "blank",
+      "text": "louder",
+      "tool": {
+        "name": "mic_adjust",
+        "arguments": {
+          "delta": 5
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    },
+    {
+      "id": "mic:adjust -5",
+      "sign": "blank",
+      "text": "quieter",
+      "tool": {
+        "name": "mic_adjust",
+        "arguments": {
+          "delta": -5
+        }
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null
+    }
+  ],
+  "short": [
+    "mic:show:Jabra",
+    "mic:mute"
+  ]
+}

@@ -1,0 +1,72 @@
+text 1868 28 Small aeb5c2 false "talk"
+symbol 48 24 aeb5c2 false "s"
+symbol 58 24 aeb5c2 false "e"
+symbol 68 24 aeb5c2 false "a"
+symbol 78 24 aeb5c2 false "r"
+symbol 88 24 aeb5c2 false "c"
+symbol 98 24 aeb5c2 false "h"
+symbol 118 24 aeb5c2 false "d"
+symbol 128 24 aeb5c2 false "i"
+symbol 138 24 aeb5c2 false "s"
+symbol 148 24 aeb5c2 false "p"
+symbol 158 24 aeb5c2 false "l"
+symbol 168 24 aeb5c2 false "a"
+symbol 178 24 aeb5c2 false "y"
+fill 48 24 10 20 aeb5c2
+symbol 48 24 3d434f false "s"
+fill 24 55 1872 2 88c0d0
+text 24 66 Main 88c0d0 false "←"
+text 46 70 Small 88c0d0 false "home"
+text 74 70 Small aeb5c2 false " / "
+text 95 70 Small d8dee9 false "display"
+fill 24 96 1872 1 4c525e
+fill 0 97 696 935 454b57
+fill 1480 97 440 935 454b57
+text 48 109 Small 88c0d0 true "idle and lock"
+fill 0 133 696 44 4c525e
+text 48 145 Main d8dee9 true "idle screen"
+text 248 145 Main 88c0d0 false "▰▰▰"
+text 276 141 Lead 88c0d0 false "▰"
+text 288 145 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
+text 448 145 Main 88c0d0 false "10 min"
+text 48 189 Main d8dee9 false "lock"
+text 248 189 Main 88c0d0 false "▰▰▰▰▰▰▰"
+text 316 185 Lead 88c0d0 false "▰"
+text 328 189 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱"
+text 448 189 Main 88c0d0 false "15 min"
+text 792 140 Title d8dee9 false "idle screen"
+text 1528 113 Main d8dee9 false " "
+text 1548 113 Main d8dee9 false "5 min"
+text 1528 157 Main 88c0d0 false "✓"
+text 1548 157 Main d8dee9 false "10 min"
+text 1528 201 Main d8dee9 false " "
+text 1548 201 Main d8dee9 false "15 min"
+text 1528 245 Main d8dee9 false " "
+text 1548 245 Main d8dee9 false "30 min"
+text 1528 289 Main d8dee9 false " "
+text 1548 289 Main d8dee9 false "60 min"
+text 1528 333 Main d8dee9 false " "
+text 1548 333 Main d8dee9 false "never"
+text 1528 389 Main d8dee9 false " "
+fill 1811 390 37 21 4c525e
+fill 1811 390 37 1 aeb5c2
+fill 1811 410 37 1 aeb5c2
+fill 1811 391 1 19 aeb5c2
+fill 1847 391 1 19 aeb5c2
+text 1819 393 Small d8dee9 false "← →"
+text 1548 389 Main d8dee9 false "change"
+fill 24 1032 1872 1 4c525e
+text 24 1049 Small d8dee9 false "back"
+fill 60 1046 37 21 4c525e
+fill 60 1046 37 1 aeb5c2
+fill 60 1066 37 1 aeb5c2
+fill 60 1047 1 19 aeb5c2
+fill 96 1047 1 19 aeb5c2
+text 68 1049 Small d8dee9 false "Esc"
+text 117 1049 Small d8dee9 false "change"
+fill 167 1046 37 21 4c525e
+fill 167 1046 37 1 aeb5c2
+fill 167 1066 37 1 aeb5c2
+fill 167 1047 1 19 aeb5c2
+fill 203 1047 1 19 aeb5c2
+text 175 1049 Small d8dee9 false "← →"
