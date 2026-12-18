@@ -35,6 +35,13 @@ fn machine_data_is_found_where_it_is_planted() {
         let found = machine_data("lan", &lan.replacen("gateway 192.0.2.1", &planted, 1));
         assert!(found.iter().any(|f| f.contains(what)), "{planted}: {found:?}");
     }
+    // an account named as the user running the tests, however short (none to plant where USER is not set)
+    let Some(user) = std::env::var("USER").ok().filter(|u| !u.is_empty()) else {
+        return;
+    };
+    let (_, accounts) = page_fixtures().into_iter().find(|(l, _)| l == "accounts").expect("the accounts page");
+    let planted = accounts.replacen("\"accounts:ada\"", &format!("\"accounts:{user}\""), 1);
+    assert!(planted != accounts && machine_data("accounts", &planted).iter().any(|f| f.contains("an account")));
 }
 
 /// What in a page's rows looks like a machine's own data: a private IPv4 address, a hardware address, a serial
@@ -61,6 +68,12 @@ fn machine_data(label: &str, rows: &str) -> Vec<String> {
     if let Some(u) = &user {
         if low.contains(&format!("/home/{u}")) || low.contains(&format!("{u}@")) {
             hit("this machine's user".into());
+        }
+    }
+    // an account's row by this machine's user, a name of any length
+    for u in ["USER", "LOGNAME"].iter().filter_map(|k| std::env::var(k).ok()).filter(|u| !u.is_empty()) {
+        if rows.contains(&format!("\"accounts:{u}\"")) {
+            hit("an account of this machine's".into());
         }
     }
     for term in terms.iter().filter(|t| low.contains(t.as_str())) {

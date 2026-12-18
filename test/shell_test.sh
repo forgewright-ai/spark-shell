@@ -8473,11 +8473,33 @@ if [ -n "${SPARK_SHELL_PAGES:-}" ]; then
         printf '#!/bin/sh\nprintf "%%s %%s\\n" %s "$*" >> %s\nexec %s "$@"\n' "$_pt" "$_pg/calls" "$_pr" > "$_pg/bin/$_pt"; chmod +x "$_pg/bin/$_pt"
     done
     # what this part stands in for no other way, never the machine's own: the drives (a disk and a stick), the free
-    # space, the wire's address and gateway, and a name server under ROOT
-    printf '#!/bin/sh\necho %s\n' "'{\"blockdevices\": [{\"name\":\"/dev/sda\",\"path\":\"/dev/sda\",\"type\":\"disk\",\"rm\":false,\"hotplug\":false,\"size\":512110190592,\"model\":\"Fixture Disk\",\"children\":[{\"name\":\"/dev/sda1\",\"path\":\"/dev/sda1\",\"type\":\"part\",\"rm\":false,\"hotplug\":false,\"size\":512109142016,\"start\":2048,\"fstype\":\"ext4\",\"mountpoints\":[\"/\"]}]}, {\"name\":\"/dev/sdb\",\"path\":\"/dev/sdb\",\"type\":\"disk\",\"rm\":true,\"hotplug\":true,\"size\":31004295168,\"model\":\"Ultra\",\"vendor\":\"SanDisk\",\"children\":[{\"name\":\"/dev/sdb1\",\"path\":\"/dev/sdb1\",\"type\":\"part\",\"rm\":true,\"hotplug\":true,\"size\":31003246592,\"start\":2048,\"label\":\"STICK\",\"fstype\":\"exfat\",\"mountpoints\":[\"/run/media/ada/STICK\"]}]}]}'" > "$_pg/bin/lsblk"
-    printf '#!/bin/sh\nprintf "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/x 500000000 300000000 200000000 60%%%% /\\n"\n' > "$_pg/bin/df"
-    printf '#!/bin/sh\ncase "$*" in\n    *route*) echo "default via 192.0.2.1 dev eth0 proto dhcp src 192.0.2.10 metric 100" ;;\n    *"dev eth0"*) echo "2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0" ;;\n    *"dev wlan0"*) echo "3: wlan0    inet 192.0.2.20/24 brd 192.0.2.255 scope global wlan0" ;;\nesac\n' > "$_pg/bin/ip"
-    chmod +x "$_pg/bin/lsblk" "$_pg/bin/df" "$_pg/bin/ip"
+    # space, the wire's address and gateway, the accounts and their groups, a printer, and a name server under ROOT.
+    # One stand-in answers for each, by the name it is called by; any other call goes to the tool past it on PATH
+    cat > "$_pg/stand" <<'STUB'
+#!/bin/sh
+case "${0##*/} $*" in
+    'lsblk '*) echo '{"blockdevices": [{"name":"/dev/sda","path":"/dev/sda","type":"disk","rm":false,"hotplug":false,"size":512110190592,"model":"Fixture Disk",
+        "children":[{"name":"/dev/sda1","path":"/dev/sda1","type":"part","rm":false,"hotplug":false,"size":512109142016,"start":2048,"fstype":"ext4","mountpoints":["/"]}]},
+        {"name":"/dev/sdb","path":"/dev/sdb","type":"disk","rm":true,"hotplug":true,"size":31004295168,"model":"Ultra","vendor":"SanDisk",
+        "children":[{"name":"/dev/sdb1","path":"/dev/sdb1","type":"part","rm":true,"hotplug":true,"size":31003246592,"start":2048,"label":"STICK","fstype":"exfat","mountpoints":["/run/media/ada/STICK"]}]}]}' ;;
+    'df '*) printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 500000000 300000000 200000000 60%% /\n' ;;
+    'ip '*route*) echo 'default via 192.0.2.1 dev eth0 proto dhcp src 192.0.2.10 metric 100' ;;
+    'ip '*'dev eth0'*) echo '2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0' ;;
+    'ip '*'dev wlan0'*) echo '3: wlan0    inet 192.0.2.20/24 brd 192.0.2.255 scope global wlan0' ;;
+    'ip '*) ;;
+    'getent passwd') printf 'ada:x:1000:1000:Ada Lovelace:/var/empty:/bin/sh\ngrace:x:1001:1001:Grace Hopper:/var/empty:/usr/sbin/nologin\n' ;;
+    'getent group') printf 'wheel:x:10:ada\nada:x:1000:\ngrace:x:1001:\nstudio:x:1002:ada,grace\n' ;;
+    'id -nG ada') echo 'ada wheel studio' ;;
+    'id -nG grace') echo 'grace studio' ;;
+    'lpstat -l -p') printf 'printer Office is idle.  enabled since Thu 17 Dec 2026\n\tDescription: Office laser\n\tLocation: hall\n\tAlerts: none\n' ;;
+    'lpstat -d') echo 'system default destination: Office' ;;
+    'lpstat -v') echo 'device for Office: ipp://printer.invalid/ipp/print' ;;
+    'lpstat '*) ;;
+    'lpoptions -p Office') echo "printer-make-and-model='Fixture Laser' marker-names=black marker-levels=80" ;;
+    *) PATH=${PATH#*:}; exec "${0##*/}" "$@" ;;
+esac
+STUB
+    chmod +x "$_pg/stand"; for _pt in lsblk df ip getent id lpstat lpoptions; do ln -sf ../stand "$_pg/bin/$_pt"; done
     mkdir -p "$SPARK_SHELL_ROOT/etc"; printf 'nameserver 192.0.2.53\n' > "$SPARK_SHELL_ROOT/etc/resolv.conf"
     for _pc in "$XDG_STATE_HOME"/spark-shell/panel/wifi.scan "$XDG_STATE_HOME"/spark-shell/panel/scanners.status; do
         if [ -f "$_pc" ]; then { date +%s; sed 1d "$_pc"; } > "$_pc.new"; mv "$_pc.new" "$_pc"; fi
