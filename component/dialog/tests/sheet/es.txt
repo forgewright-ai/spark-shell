@@ -48,7 +48,7 @@ text 48 433 Small 88c0d0 true "choices"
 text 48 469 Main d8dee9 false "mostrar"
 text 328 469 Main 88c0d0 false "del tema"
 sign 552 471 16 aeb5c2 opens
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoría"
 text 328 513 Main 88c0d0 false "desarrollo"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espacios de trabajo"
@@ -127,7 +127,7 @@ text 48 433 Small 88c0d0 true "choices"
 text 48 469 Main d8dee9 false "mostrar"
 text 328 469 Main 88c0d0 false "del tema"
 sign 552 471 16 aeb5c2 opens
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoría"
 text 328 513 Main 88c0d0 false "desarrollo"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espacios de trabajo"
@@ -206,7 +206,7 @@ text 48 433 Small 88c0d0 true "choices"
 text 48 469 Main d8dee9 false "mostrar"
 text 328 469 Main 88c0d0 false "del tema"
 sign 552 471 16 aeb5c2 opens
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoría"
 text 328 513 Main 88c0d0 false "desarrollo"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espacios de trabajo"
@@ -285,7 +285,7 @@ text 48 433 Small 88c0d0 true "choices"
 text 48 469 Main d8dee9 false "mostrar"
 text 328 469 Main 88c0d0 false "del tema"
 sign 552 471 16 aeb5c2 opens
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoría"
 text 328 513 Main 88c0d0 false "desarrollo"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espacios de trabajo"
@@ -364,7 +364,7 @@ text 48 433 Small 88c0d0 true "choices"
 text 48 469 Main d8dee9 false "mostrar"
 text 328 469 Main 88c0d0 false "del tema"
 sign 552 471 16 aeb5c2 opens
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoría"
 text 328 513 Main 88c0d0 false "desarrollo"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espacios de trabajo"
@@ -443,7 +443,7 @@ text 48 433 Small 88c0d0 true "choices"
 text 48 469 Main d8dee9 false "mostrar"
 text 328 469 Main 88c0d0 false "del tema"
 sign 552 471 16 aeb5c2 opens
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoría"
 text 328 513 Main 88c0d0 false "desarrollo"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espacios de trabajo"
@@ -522,7 +522,7 @@ fill 0 457 3 44 88c0d0
 text 48 469 Main d8dee9 true "mostrar"
 text 328 469 Main 88c0d0 false "del tema"
 sign 552 471 16 aeb5c2 opens
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoría"
 text 328 513 Main 88c0d0 false "desarrollo"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espacios de trabajo"
@@ -601,7 +601,7 @@ text 328 469 Main 88c0d0 false "del tema"
 sign 552 471 16 aeb5c2 opens
 fill 0 501 600 44 4c525e
 fill 0 501 3 44 88c0d0
-text 48 513 Main d8dee9 true "category"
+text 48 513 Main d8dee9 true "categoría"
 text 328 513 Main 88c0d0 false "desarrollo"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espacios de trabajo"
@@ -678,7 +678,7 @@ text 48 433 Small 88c0d0 true "choices"
 text 48 469 Main d8dee9 false "mostrar"
 text 328 469 Main 88c0d0 false "del tema"
 sign 552 471 16 aeb5c2 opens
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoría"
 text 328 513 Main 88c0d0 false "desarrollo"
 sign 552 515 16 aeb5c2 opens
 fill 0 545 600 44 4c525e
@@ -757,7 +757,7 @@ text 48 433 Small 88c0d0 true "choices"
 text 48 469 Main d8dee9 false "mostrar"
 text 328 469 Main 88c0d0 false "del tema"
 sign 552 471 16 aeb5c2 opens
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoría"
 text 328 513 Main 88c0d0 false "desarrollo"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espacios de trabajo"

@@ -53,7 +53,7 @@ text 328 469 Main aeb5c2 false "ícones"
 text 412 469 Main aeb5c2 false "nomes"
 text 486 469 Main 88c0d0 false "do tema"
 fill 486 490 70 2 88c0d0
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoria"
 text 328 513 Main 88c0d0 false "desenvolvimento"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espaços de trabalho"
@@ -137,7 +137,7 @@ text 328 469 Main aeb5c2 false "ícones"
 text 412 469 Main aeb5c2 false "nomes"
 text 486 469 Main 88c0d0 false "do tema"
 fill 486 490 70 2 88c0d0
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoria"
 text 328 513 Main 88c0d0 false "desenvolvimento"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espaços de trabalho"
@@ -221,7 +221,7 @@ text 328 469 Main aeb5c2 false "ícones"
 text 412 469 Main aeb5c2 false "nomes"
 text 486 469 Main 88c0d0 false "do tema"
 fill 486 490 70 2 88c0d0
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoria"
 text 328 513 Main 88c0d0 false "desenvolvimento"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espaços de trabalho"
@@ -305,7 +305,7 @@ text 328 469 Main aeb5c2 false "ícones"
 text 412 469 Main aeb5c2 false "nomes"
 text 486 469 Main 88c0d0 false "do tema"
 fill 486 490 70 2 88c0d0
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoria"
 text 328 513 Main 88c0d0 false "desenvolvimento"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espaços de trabalho"
@@ -389,7 +389,7 @@ text 328 469 Main aeb5c2 false "ícones"
 text 412 469 Main aeb5c2 false "nomes"
 text 486 469 Main 88c0d0 false "do tema"
 fill 486 490 70 2 88c0d0
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoria"
 text 328 513 Main 88c0d0 false "desenvolvimento"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espaços de trabalho"
@@ -473,7 +473,7 @@ text 328 469 Main aeb5c2 false "ícones"
 text 412 469 Main aeb5c2 false "nomes"
 text 486 469 Main 88c0d0 false "do tema"
 fill 486 490 70 2 88c0d0
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoria"
 text 328 513 Main 88c0d0 false "desenvolvimento"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espaços de trabalho"
@@ -557,7 +557,7 @@ text 328 469 Main aeb5c2 false "ícones"
 text 412 469 Main aeb5c2 false "nomes"
 text 486 469 Main 88c0d0 false "do tema"
 fill 486 490 70 2 88c0d0
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoria"
 text 328 513 Main 88c0d0 false "desenvolvimento"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espaços de trabalho"
@@ -641,7 +641,7 @@ text 486 469 Main 88c0d0 false "do tema"
 fill 486 490 70 2 88c0d0
 fill 0 501 600 44 4c525e
 fill 0 501 3 44 88c0d0
-text 48 513 Main d8dee9 true "category"
+text 48 513 Main d8dee9 true "categoria"
 text 328 513 Main 88c0d0 false "desenvolvimento"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espaços de trabalho"
@@ -723,7 +723,7 @@ text 328 469 Main aeb5c2 false "ícones"
 text 412 469 Main aeb5c2 false "nomes"
 text 486 469 Main 88c0d0 false "do tema"
 fill 486 490 70 2 88c0d0
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoria"
 text 328 513 Main 88c0d0 false "desenvolvimento"
 sign 552 515 16 aeb5c2 opens
 fill 0 545 600 44 4c525e
@@ -807,7 +807,7 @@ text 328 469 Main aeb5c2 false "ícones"
 text 412 469 Main aeb5c2 false "nomes"
 text 486 469 Main 88c0d0 false "do tema"
 fill 486 490 70 2 88c0d0
-text 48 513 Main d8dee9 false "category"
+text 48 513 Main d8dee9 false "categoria"
 text 328 513 Main 88c0d0 false "desenvolvimento"
 sign 552 515 16 aeb5c2 opens
 text 48 557 Main d8dee9 false "espaços de trabalho"
