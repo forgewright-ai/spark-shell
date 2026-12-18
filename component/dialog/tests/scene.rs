@@ -9,7 +9,7 @@ use spark_dialog::apps::{preferences::Preferences, Page};
 use spark_dialog::draw::{Size, Step};
 use spark_dialog::files::{Pane, Peek, Side};
 use spark_dialog::palette::Palette;
-use spark_dialog::scene::{self, build, kind, size, Kind, Metrics, PictureAt, Scene, Target};
+use spark_dialog::scene::{self, build, kind, size, Kind, Metrics, Scene, Target};
 
 static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 const M: Metrics = Metrics::SHEET;
@@ -342,7 +342,7 @@ fn a_place_of_the_grids_is_drawn_in_the_least_window() {
     let found = || {
         let mut a = home();
         a.came_from.push(View::Home);
-        a.view = View::Found(spark_dialog::app::Found::Places, "display".into());
+        a.view = View::Found(spark_dialog::app::Found::Pages, "display".into());
         a
     };
     let (help, about, models, voice, tools) = (at(View::Help), at(View::About), at(View::Models), at(View::Talk), at(View::Connections));
@@ -413,13 +413,18 @@ fn no_heading_and_no_stepper_takes_a_click_outside_its_list() {
     levels.set_draft("level");
     for (mut a, h) in [(apps(), 800.0), (levels, 220.0)] {
         let l = scene(&mut a, 600.0, h).lists[0].clone();
-        let (mut off, mut seen) = (0.0, 0);
+        let (mut off, mut seen, mut arrows) = (0.0, 0, 0);
         while off <= l.most {
             let mut was = vec![l.at.clone()];
             was[0].off = off;
             let s = build(&a, &nord(), &M, 600.0, h, &was);
-            for h in s.hits.iter().filter(|h| matches!(h.target, Target::Head(_) | Target::Step(..))) {
+            for h in s
+                .hits
+                .iter()
+                .filter(|h| matches!(h.target, Target::Head(_) | Target::Step(..) | Target::Option(..)))
+            {
                 seen += 1;
+                arrows += usize::from(matches!(h.target, Target::Step(..)));
                 assert!(
                     h.y >= l.y && h.y + h.h <= l.y + l.h,
                     "{:?} at {} to {} in a list from {} to {}, scrolled {off}",
@@ -432,9 +437,9 @@ fn no_heading_and_no_stepper_takes_a_click_outside_its_list() {
             }
             off += 7.0;
         }
-        // a value found by the words has no arrows to click (line 029): only the headings take one here
+        // a value found by the words has no arrows to click (line 029), only its options (line 116)
         assert!(
-            (seen > 0) == (a.view == View::Apps) && l.most > 0.0,
+            seen > 0 && (arrows == 0 || a.view == View::Apps) && l.most > 0.0,
             "{:?}: {seen} seen, {} to scroll, {:?}",
             a.view,
             l.most,
@@ -1335,6 +1340,7 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
 #[test]
 fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     let mut a = apps();
+    (a.wide, a.pane_fits) = (true, true); // full screen: the details beside the list (line 089)
     a.down();
     a.down();
     assert!(a.in_list && a.sel == 1, "foot is lit");
@@ -1348,29 +1354,28 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
         .unwrap();
     assert!(a.apps.pane && a.apps.page == Page::Details("foot.desktop".into()));
     assert!(a.in_list && a.list_keys && a.sel == 0, "the keys on the details' first row");
-    let s = scene(&mut a, 600.0, 800.0);
-    // P1: the list a column of names with foot lit, its bar from the window's edge to the line between; the details
-    // at the right
+    let s = scene(&mut a, 1920.0, 1080.0);
+    // full screen: the list a column of names with foot lit, its bar from the window's edge to the column's; the
+    // details at the right (a window opens the app as a page, line 089)
     assert!(
-        fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 56.0, 280.0, 56.0)),
+        fills(&s, LIT).iter().any(|f| f.0 == 0.0 && f.2 == 696.0),
         "foot lit in the list: {:?}",
         fills(&s, LIT)
     );
-    assert!(fills(&s, LIT).iter().any(|f| f.0 == 280.0 && f.2 == 1.0), "the line between them");
     // where you are is the list still, with its count
     assert_eq!(word(&s, "apps").2, Size::Small);
     word(&s, "10 apps");
     let foots: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "foot").collect();
     assert!(
-        foots.iter().any(|w| w.1 == 71.0) && foots.iter().any(|w| w.1 > 296.0 && w.4),
-        "its name in the list and, bold, over its details"
+        foots.iter().any(|w| w.1 < 696.0) && foots.iter().any(|w| w.1 > 696.0 && w.3 == Size::Title),
+        "its name in the list and, large, over its details: {foots:?}"
     );
     let (x, y, _, bold) = word(&s, "open");
-    assert!(x > 296.0 && bold, "open is the lit row of the details");
+    assert!(x > 696.0 && bold, "open is the lit row of the details");
     assert!(!fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 40.0, 2.0)), "and wears no line (line 061)");
     // a click on another app in the list shows that app's details; on a details row, the row
     assert_eq!(s.hit(100.0, 97.0 + 36.0 + 10.0), Some(&Target::ListApp("btop.desktop".into())));
-    assert_eq!(s.hit(400.0, y + 8.0), Some(&Target::Pick(0)));
+    assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::Pick(0)));
     let keys: Vec<&Target> = s.hits.iter().map(|h| &h.target).filter(|t| matches!(t, Target::Key(_))).collect();
     assert_eq!(
         keys,
@@ -1401,10 +1406,10 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     // Tab: the list holds the keys, the details stay and follow the lit app
     a.tab(false);
     assert!(a.apps.pane && a.apps.page == Page::List && a.in_list && a.sel == 1 && a.list_keys);
-    let s = scene(&mut a, 600.0, 800.0);
+    let s = scene(&mut a, 1920.0, 1080.0);
     assert_eq!(s.hit(100.0, 97.0 + 36.0 + 10.0), Some(&Target::Pick(0)), "the list's rows are picks again");
     assert!(
-        matches!(s.hit(400.0, y + 8.0), Some(Target::PaneRow(0))),
+        matches!(s.hit(x + 4.0, y + 8.0), Some(Target::PaneRow(0))),
         "a click on a details row takes the keys there"
     );
     a.up();
@@ -1429,6 +1434,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
 fn a_click_on_a_row_of_the_details_never_acts_on_the_list_or_on_another_row() {
     let now = std::time::Instant::now();
     let mut a = apps();
+    (a.wide, a.pane_fits) = (true, true); // full screen: the details beside the list (line 089)
     a.down();
     a.down();
     a.apps.pane = true;
@@ -1439,11 +1445,11 @@ fn a_click_on_a_row_of_the_details_never_acts_on_the_list_or_on_another_row() {
     // the facts could not be read: read again is the first row, and gone once the read starts
     a.apps.pending = None;
     a.apps.asked = Some("foot.desktop".into());
-    let s = scene(&mut a, 600.0, 800.0);
-    let (_, y, ..) = word(&s, "read the details\u{2026}");
-    assert_eq!(s.hit(400.0, y + 8.0), Some(&Target::PaneRow(0)));
-    let (_, y, ..) = word(&s, "open");
-    assert_eq!(s.hit(400.0, y + 8.0), Some(&Target::PaneRow(1)));
+    let s = scene(&mut a, 1920.0, 1080.0);
+    let (x, y, ..) = word(&s, "read the details\u{2026}");
+    assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::PaneRow(0)));
+    let (x, y, ..) = word(&s, "open");
+    assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::PaneRow(1)));
     let asked = |a: &App| a.apps.pending.as_ref().map(|(_, op)| op.clone());
     a.apps_pane_row(0, now);
     assert_eq!(a.apps.page, Page::Details("foot.desktop".into()));
@@ -1465,6 +1471,7 @@ fn an_apps_details_open_while_details_are_read() {
     let reading = |a: &App| a.apps.pending.clone().filter(|(_, op)| op == "details").map(|(serial, _)| serial);
     let facts = |version: &str, id: &str| json!({"id": id, "version": version, "installed": "XBPS / System", "source": "XBPS", "fields": []});
     let mut a = apps();
+    (a.wide, a.pane_fits) = (true, true); // full screen: the details beside the list (line 089)
     a.down();
     a.down();
     a.apps.pane = true;
@@ -1490,7 +1497,7 @@ fn an_apps_details_open_while_details_are_read() {
     a.apps.receive(first, facts("1.28.0_1", "foot.desktop")).unwrap();
     assert_eq!(reading(&a), Some(second), "an answer let go ends nothing");
     a.apps.receive(second, facts("2.4.12_1", "cups.desktop")).unwrap();
-    word(&scene(&mut a, 600.0, 800.0), "2.4.12_1");
+    word(&scene(&mut a, 1920.0, 1080.0), "2.4.12_1");
     // the catalog read, an app opening: the details wait for those still
     a.escape();
     a.apps.pending = Some((99, "catalog".into()));
@@ -1507,6 +1514,7 @@ fn an_apps_details_open_while_details_are_read() {
 #[test]
 fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     let mut a = apps();
+    (a.wide, a.pane_fits) = (true, true); // full screen: the details beside the list (line 089)
     a.voice_on = true;
     a.down();
     a.down();
@@ -1516,7 +1524,7 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     assert!(a.apps.pane && a.in_list && a.sel == 1 && a.apps.page == Page::List);
     a.hint_key(HintKey::PreviousControl);
     assert!(a.chip_focus.is_some(), "talk, the line's last control");
-    let s = scene(&mut a, 600.0, 800.0);
+    let s = scene(&mut a, 1920.0, 1080.0);
     let names: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "foot").map(|w| w.1).collect();
     assert!(names.iter().any(|x| *x > 296.0), "foot's details stand beside the list still: {names:?}");
     for key in [HintKey::Down, HintKey::Up, HintKey::PageDown, HintKey::End, HintKey::Start] {
@@ -1524,8 +1532,8 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
         assert!(a.sel == 1 && a.chip_focus.is_some(), "{key:?} moves no list behind a control");
     }
     // a click on a row of the details takes the keys from the control
-    let (_, y, ..) = word(&s, "open");
-    assert!(matches!(s.hit(400.0, y + 8.0), Some(Target::PaneRow(_))));
+    let (x, y, ..) = word(&s, "open");
+    assert!(matches!(s.hit(x + 4.0, y + 8.0), Some(Target::PaneRow(_))));
     let mut clicked = apps();
     clicked.voice_on = true;
     clicked.down();
@@ -1789,6 +1797,11 @@ fn a_wide_window_shows_the_lit_file_in_large_type_beside_the_list() {
     (a.in_list, a.sel, a.list_keys) = (true, 3, true); // diagram.png
     a.files_follow();
     assert!(a.files.pane && a.files_pane_wide, "the details open by themselves");
+    // what the file shows only with "show previews" on (#a6-home-redesign, line 111): off, nothing is asked for
+    assert!(a.files.peek.is_none(), "previews off: no page asked for");
+    a.cfg.previews = true;
+    a.files_follow();
+    assert!(a.files.peek.is_some(), "previews on: the page is asked for, as before");
     a.files.peek = Some(Peek {
         uri: "spark-shell://files/preview/diagram.png".into(),
         page: Some(spark_dialog::preview::Page {
@@ -1927,11 +1940,8 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
     );
     a.prompts.save(&View::Folder(p, folder_uri("/data/me/documents")), "");
     assert_eq!(s.hit(450.0, 110.0), Some(&Target::OtherPane), "its folder's name too");
-    // the keys say Tab is the other pane
-    assert_eq!(
-        keys(&s),
-        [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions, HintKey::Tab]
-    );
+    // the four places, select the third (line 103); Tab still goes to the other pane, unlisted
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::Actions]);
     a.tab(false);
     assert_eq!(a.files.other_side, Side::Left, "Tab: the right pane holds the keys");
     let s = scene(&mut a, 600.0, 800.0);
@@ -1939,170 +1949,70 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
     assert_eq!(s.hit(150.0, 137.0 + 10.0), Some(&Target::OtherRow(0)), "the left pane is the other one now");
 }
 
+/// A file's actions open in the panel over the list (#a6-home-redesign, line 113): its name, one line of facts, what
+/// you do with it, each with its key. Nothing is shown or asked for until Space, which shows what the file shows on
+/// top of the panel; Space again hides it, and Esc leaves the list alone (line 110).
 #[test]
-fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_between_them() {
+fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_space() {
     let mut a = files();
     (a.in_list, a.sel, a.list_keys) = (true, 3, true); // diagram.png
+    common::picture(&a, 600.0, 834.0, "103-files-keys"); // the four places, select the third (lines 103 and 112)
     a.hint_key(HintKey::Actions);
-    assert!(a.files.pane && a.files_page_open(), "F9: the details, beside the list, with the keys");
-    assert!(a.in_list && a.sel == 0, "on their first row");
-    // what the file shows is asked of its provider; with none to ask the details say so
+    assert!(a.files_panel() && !a.files.pane, "F9: the panel, with the keys");
+    common::picture(&a, 600.0, 834.0, "113-files-panel");
+    assert!(a.in_list && a.sel == 0, "on its first action");
     a.files_follow();
-    assert_eq!(a.files.peek.as_ref().map(|p| p.uri.as_str()), Some("spark-shell://files/preview/diagram.png"));
+    assert!(a.files.peek.is_none(), "nothing is asked for before Space");
     let s = scene(&mut a, 600.0, 800.0);
-    word(&s, "nothing to show");
     assert!(s.pictures.is_empty());
-    // its page came: a picture, and what the row does not say of it
+    let names: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "diagram.png").collect();
+    assert!(names.iter().any(|w| w.1 >= 280.0 && w.4), "the name leads the panel, bold");
+    assert!(names.iter().any(|w| w.1 < 280.0), "and stays whole in the list");
+    word(&s, "preview");
+    word(&s, "rename");
+    let (x, ..) = word(&s, "open");
+    assert!(x >= 280.0, "open is in the panel");
+    assert_eq!(s.hit(100.0, 141.0 + 10.0), Some(&Target::ListRow(1)), "a click on the list is the list's");
+    // the path line keeps the folder and what it holds, as the list alone has them (line 114)
+    word(&s, "research");
+    word(&s, "4 items \u{b7} 12 KB");
+    a.hint_key(HintKey::Select);
+    a.files_follow();
+    assert_eq!(
+        a.files.peek.as_ref().map(|p| p.uri.as_str()),
+        Some("spark-shell://files/preview/diagram.png"),
+        "Space asks for what the file shows"
+    );
     a.files.peek = Some(Peek {
         uri: "spark-shell://files/preview/diagram.png".into(),
         page: Some(spark_dialog::preview::Page {
             picture: Some("/run/pages/diagram.png".into()),
-            facts: vec!["1 KB".into(), "today".into(), "640 \u{d7} 400".into()],
             ..Default::default()
         }),
     });
     let s = scene(&mut a, 600.0, 800.0);
-    // D1: the list a column of names with the file lit, its bar to the line between; the details a third of the
-    // window, 280 pixels at least
-    assert!(fills(&s, LIT).contains(&(0.0, 97.0 + 3.0 * 44.0, 280.0, 44.0)), "{:?}", fills(&s, LIT));
-    assert!(fills(&s, LIT).iter().any(|f| f.0 == 280.0 && f.2 == 1.0), "the line between them");
-    // what it shows, in a box of one height whatever the file; then its name, its facts, what you do with it
-    let shown = PictureAt {
-        x: 296.0,
-        y: 97.0 + 16.0,
-        w: 280.0,
-        h: 175.0,
-        file: "/run/pages/diagram.png".into(),
-        wave: None,
-        corner: false,
-    };
-    assert_eq!(s.pictures, [shown]);
-    assert!(fills(&s, LIT).contains(&(296.0, 113.0, 280.0, 175.0)), "the box's ground");
-    let names: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "diagram.png").collect();
-    assert!(
-        words(&s).iter().any(|w| w.1 == 76.0 && w.0 == "d\u{2026}gram.png") && names.iter().any(|w| w.1 == 308.0 && w.4),
-        "in the list, after its drawing and cut in its middle in a list this narrow, and, bold, over its details"
-    );
-    assert_eq!(word(&s, "kind").2, Size::Small);
-    let (kx, ..) = word(&s, "picture \u{b7} 640 \u{d7} 400");
-    assert_eq!(kx, 564.0 - 19.0 * M.sw, "what the page adds to the row's kind, at the row's end");
-    word(&s, "today 20:44");
-    assert!(
-        !words(&s).iter().any(|w| w.1 >= 296.0 && w.0.contains("1 KB \u{b7}")),
-        "what the row says already is said once in the details"
-    );
-    let (x, y, _, bold) = word(&s, "open");
-    assert!(x == 308.0 && bold, "open is the lit row of the details");
-    assert!(!fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 40.0, 2.0)), "and wears no line (line 061)");
-    word(&s, "rename");
-    // the folder's own rows end the list, the second pane's with its key: a taller window shows them
-    let tall = scene(&mut a, 600.0, 1100.0);
-    word(&tall, "new folder");
-    word(&tall, "second pane");
-    word(&tall, "Ctrl+Tab");
-    // a click on a row of the details is that row; on a row of the list, the list's, which takes the keys
-    assert_eq!(s.hit(400.0, y + 8.0), Some(&Target::Pick(0)));
-    assert_eq!(s.hit(100.0, 141.0 + 10.0), Some(&Target::ListRow(1)));
-    // the path line's way back, then the chips' (#a5-touch-home)
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Tab], "back, back, open, list");
-    // where you are is the folder still, with what it holds
-    word(&s, "4 items \u{b7} 12 KB");
-    assert_eq!(s.hit(150.0, 78.0), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
-    // a folder's name there goes to that folder from the details too: they give the keys back first
-    let mut gone = files();
-    (gone.in_list, gone.sel, gone.list_keys) = (true, 3, true);
-    gone.hint_key(HintKey::Actions);
-    gone.files_go_to(&folder_uri("/data/me/documents"));
-    assert!(
-        matches!(&gone.view, View::Folder(_, u) if *u == folder_uri("/data/me/documents")),
-        "{:?}",
-        gone.view
-    );
-    assert!(!gone.files_page_open() && gone.files.pane, "the details stay open for the folder come to");
-    // and back through the folders you came by, where the folder is one of them
-    let mut back = files();
-    back.came_from = vec![View::Home, View::Folder(0, folder_uri("/data/me/documents"))];
-    (back.in_list, back.sel, back.list_keys) = (true, 3, true);
-    back.hint_key(HintKey::Actions);
-    back.files_go_to(&folder_uri("/data/me/documents"));
-    assert!(
-        matches!(&back.view, View::Folder(_, u) if *u == folder_uri("/data/me/documents")),
-        "{:?}",
-        back.view
-    );
-    assert_eq!(back.came_from, [View::Home], "back, not deeper: Esc goes home from there");
-    assert!(back.files.pane, "the details open still");
-    // Tab: the list holds the keys, the details stay and follow the lit file
-    a.tab(false);
-    assert!(a.files.pane && !a.files_page_open() && a.in_list && a.sel == 3 && a.list_keys);
-    let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(s.hit(100.0, 141.0 + 10.0), Some(&Target::Pick(1)), "the list's rows are picks again");
-    assert!(
-        matches!(s.hit(400.0, y + 8.0), Some(Target::PaneRow(0))),
-        "a click on a details row takes the keys there"
-    );
-    assert_eq!(
-        keys(&s),
-        [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions],
-        "the way back (#a5-touch-home), back, open, select, view, actions on F9 as on every page (v0.221)"
-    );
-    a.down();
-    a.files_follow();
-    assert_eq!(
-        a.files.peek.as_ref().map(|p| p.uri.as_str()),
-        Some("spark-shell://files/preview/field-notes.pdf")
-    );
-    let s = scene(&mut a, 600.0, 800.0);
-    assert!(
-        words(&s).iter().any(|w| w.0 == "field-notes.pdf" && w.1 == 308.0 && w.4),
-        "the details are the lit file's"
-    );
-    // a text shows its first lines, a sound its picture with the waveform's height in it
-    a.files.peek = Some(Peek {
-        uri: "spark-shell://files/preview/field-notes.pdf".into(),
-        page: Some(spark_dialog::preview::Page {
-            lines: vec!["FIELD NOTES".into(), "research / 01".into()],
-            ..Default::default()
-        }),
-    });
-    let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(word(&s, "FIELD NOTES"), (308.0, 113.0 + 8.0, Size::Small, false));
-    a.files.peek = Some(Peek {
-        uri: "spark-shell://files/preview/field-notes.pdf".into(),
-        page: Some(spark_dialog::preview::Page {
-            sound: Some(("/run/pages/a-sound.png".into(), 160)),
-            seconds: 63.0,
-            ..Default::default()
-        }),
-    });
-    let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(
-        s.pictures.first().map(|p| (p.file.as_str(), p.wave)),
-        Some(("/run/pages/a-sound.png", Some(160)))
-    );
-    word(&s, "PDF \u{b7} 1:03");
-    // Tab again: the details, with the keys; Esc: back to the list, the details closed
-    a.tab(false);
-    assert!(a.files_page_open() && a.subtitle() == "field-notes.pdf");
-    a.escape();
-    assert!(!a.files_page_open() && !a.files.pane && a.in_list && a.sel == 4);
-    // Right on a file is its details too, and Left goes back
-    a.right();
-    assert!(a.files_page_open() && a.files.pane);
-    a.left();
-    assert!(!a.files_page_open() && !a.files.pane);
-    // a window too narrow for both shows the details as a page of their own
-    a.pane_fits = false;
+    assert!(s.pictures.len() == 1 && s.pictures[0].x >= 280.0, "on top of the panel: {:?}", s.pictures);
+    word(&s, "hide");
+    a.hint_key(HintKey::Select);
+    assert!(scene(&mut a, 600.0, 800.0).pictures.is_empty(), "Space again hides it");
+    a.hint_key(HintKey::Escape);
+    assert!(!a.files_panel() && !a.files.pane, "Esc: the list alone");
+}
+
+/// Line 108: several files selected get the same panel, their count its title.
+#[test]
+fn several_files_selected_get_the_panel_with_their_count_as_its_title() {
+    let mut a = files();
+    (a.in_list, a.sel, a.list_keys) = (true, 2, true);
+    for _ in 0..3 {
+        a.hint_key(HintKey::Select);
+    }
     a.hint_key(HintKey::Actions);
-    assert!(a.files_page_open() && !a.files.pane);
-    let s = scene(&mut a, 480.0, 800.0);
-    assert_eq!(kind(&a), Kind::Files);
-    assert!(
-        words(&s).iter().any(|w| w.0 == "field-notes.pdf" && w.1 == 48.0 && w.4),
-        "the file's name over its page"
-    );
-    assert!(!words(&s).iter().any(|w| w.0 == "diagram.png"), "the list gave way");
-    assert_eq!(keys(&s), [HintKey::Escape], "back");
+    assert!(a.files_panel(), "F9: the panel");
+    let s = scene(&mut a, 600.0, 800.0);
+    let title = words(&s).into_iter().find(|w| w.0.ends_with("selected")).expect("the count");
+    assert!(title.0.starts_with('3') && title.1 >= 280.0 && title.4, "its count leads the panel: {title:?}");
+    common::picture(&a, 600.0, 834.0, "108-files-selected");
 }
 
 #[test]
@@ -3265,10 +3175,10 @@ fn the_menus_mark_ends_where_the_search_lines_text_starts() {
     }
 }
 
-/// A row's actions open beside their list where the window holds both, as a file's do, and over it where it does not;
-/// each key in its box, the row still lit in the list, and Tab, Esc or a click on the list going back to it.
+/// A row's actions open in the panel over the list's values in a window (#a6-home-redesign, line 104), and beside the
+/// list in full screen; each key in its box, the row still lit in the list, and a click on the list going back to it.
 #[test]
-fn a_rows_actions_open_beside_their_list_with_the_keys_in_boxes() {
+fn a_rows_actions_open_in_the_panel_or_beside_their_list_with_the_keys_in_boxes() {
     let m = common::at_points(12.0);
     let made = |w: f64, h: f64| {
         let mut a = home();
@@ -3287,15 +3197,15 @@ fn a_rows_actions_open_beside_their_list_with_the_keys_in_boxes() {
         a.size = size(&a, &m, w, h);
         (a.in_list, a.sel) = (true, 1);
         a.hint_key(HintKey::Actions);
-        assert_eq!(a.view, View::Steps(0));
         a
     };
-    for (w, h, beside) in [(480.0, 700.0, false), (1000.0, 700.0, true), (1920.0, 1080.0, true)] {
+    for (w, h, panel) in [(480.0, 700.0, true), (1000.0, 700.0, true), (1920.0, 1080.0, false)] {
         let mut a = made(w, h);
-        assert_eq!(a.steps_beside(), beside, "{w}");
+        assert_eq!(a.panel().is_some(), panel, "{w}: the panel in a window");
+        assert_eq!(a.view == View::Steps(0), !panel, "{w}: the steps' list in full screen");
         let s = build(&a, &nord(), &m, w, h, &[]);
         let said = words(&s);
-        assert_eq!(said.iter().any(|t| t.0 == "reading"), beside, "{w}: the other row of the list");
+        assert!(said.iter().any(|t| t.0 == "reading"), "{w}: the other row of the list");
         // open, rename and remove: one under the other, each key on its line in a box
         for (step, key) in [("open", "Enter"), ("rename", "F2"), ("remove", "F8")] {
             let at = said.iter().find(|t| t.0 == step && t.3 == Size::Main).unwrap_or_else(|| panic!("{w}: {step}"));
@@ -3309,16 +3219,16 @@ fn a_rows_actions_open_beside_their_list_with_the_keys_in_boxes() {
                 "{w}: {key} in a box"
             );
         }
-        if !beside {
-            continue;
+        if panel {
+            // the list keeps its row lit, and a click on another row lights it and the panel goes
+            assert!(s.hits.iter().any(|t| t.target == Target::Pick(0)), "{w}: the list takes a click");
+            a.clicked(0, std::time::Instant::now());
+            assert!(a.panel().is_none(), "{w}: a click on the list goes back to it");
+        } else {
+            assert!(s.hits.iter().any(|t| t.target == Target::ListRow(0)), "{w}: the list takes a click");
+            a.files_list_row(0, std::time::Instant::now());
+            assert_eq!(a.view, View::Section(0), "{w}: a click on the list goes back to it");
         }
-        // the list keeps its row lit, and is a click away
-        assert!(s.hits.iter().any(|t| t.target == Target::ListRow(0)), "{w}: the list takes a click");
-        a.files_list_row(0, std::time::Instant::now());
-        assert_eq!(a.view, View::Section(0), "{w}: a click on the list goes back to it");
-        let mut a = made(w, h);
-        a.tab(false);
-        assert_eq!((a.view.clone(), a.in_list, a.sel), (View::Section(0), true, 1), "{w}: Tab, its row lit");
     }
 }
 
@@ -3511,7 +3421,7 @@ fn the_actions_key_is_offered_only_where_the_lit_row_has_actions() {
         assert!(words(&s).iter().any(|w| w.0 == "F9"), "the chip keeps its place");
         assert_eq!(s.hits.iter().any(|h| h.target == Target::Key(HintKey::Actions)), offered, "row {sel}");
         a.hint_key(HintKey::Actions);
-        assert_eq!(matches!(a.view, View::Steps(_)), offered, "F9 does what the key row says, row {sel}");
+        assert_eq!(a.panel().is_some(), offered, "F9 does what the key row says, row {sel}");
     }
 }
 
@@ -3640,4 +3550,36 @@ fn a_switch_that_asks_puts_its_question() {
     a.light(0);
     a.enter();
     assert!(matches!(&a.mode, spark_dialog::app::Mode::Confirm(s) if s.call.name == "firewall_disable"));
+}
+
+/// In a window F9 on an app opens its actions panel over the list (#a6-home-redesign, line 113): the list stays, the
+/// panel holds every row of today's details that acts; its "page" row opens the app as a page of its own, "hidden"
+/// its switch (line 089).
+#[test]
+fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
+    let mut a = apps();
+    a.down();
+    a.down();
+    assert!(a.apps_details());
+    assert!(a.apps_panel() && !a.apps.pane && a.apps.page == Page::Details("foot.desktop".into()));
+    let s = scene(&mut a, 600.0, 834.0);
+    assert!(words(&s).iter().any(|w| w.0 == "btop++"), "the list stays under the panel");
+    for w in ["open", "technical details", "hidden", "category", "launch", "page"] {
+        assert!(words(&s).iter().any(|x| x.0 == w && x.1 >= 280.0 + 51.0), "{w} in the panel: {:?}", words(&s));
+    }
+    common::picture(&a, 600.0, 834.0, "113-app-panel");
+    // the panel's "page" row: the app's page whole, no list beside it
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Apps(l) if matches!(l.action, Some(spark_dialog::apps::Action::Page(_)))))
+        .unwrap();
+    a.sel = at;
+    a.enter();
+    assert!(!a.apps_panel() && a.apps.page == Page::Details("foot.desktop".into()));
+    let s = scene(&mut a, 600.0, 834.0);
+    assert!(!words(&s).iter().any(|w| w.0 == "btop++"), "no list beside it");
+    word(&s, "hidden");
+    common::picture(&a, 600.0, 834.0, "089-app-page");
+    let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
 }

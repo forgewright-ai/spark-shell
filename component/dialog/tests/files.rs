@@ -2392,32 +2392,35 @@ fn bar(app: &App) -> Vec<String> {
 }
 
 #[test]
-fn the_key_bar_is_two_lines_at_60_cells_and_one_at_120_in_one_pane_and_in_two() {
-    // every action at 60 cells: the arrows went, select came (#a4-space-hint)
-    let line1 = "back  Esc   ren  F2   view  F3   open  F4   sel  Space";
-    let line2 = "copy  F5   move  F6   new  F7   trash  F8   actions  F9";
+fn the_key_bar_is_the_four_places_in_one_pane_and_in_two() {
+    // the four places as on every page, select the third (#a6-home-redesign, lines 103 and 112); F2 to F8 still act,
+    // and F9's actions list them
+    let line = |a: &App| bar(a).iter().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>();
+    let four = "back Esc open Enter sel Space actions F9";
     let mut app = files_app();
-    assert_eq!(bar(&app), [line1, line2], "one pane, 60 cells");
+    assert_eq!(line(&app), [four], "one pane, 60 cells");
     app.size = (120, 40);
-    assert_eq!(bar(&app), [format!("{}   {}", line1, line2)], "one pane, 120 cells");
+    assert_eq!(line(&app), [four], "one pane, 120 cells");
     app.size = (WIDTH, HEIGHT);
     two_panes(&mut app);
-    assert_eq!(bar(&app), [line1, line2], "two panes, 60 cells");
-    app.size = (120, 40);
-    assert_eq!(bar(&app), [format!("{}   {}", line1, line2)], "two panes, 120 cells");
+    assert_eq!(line(&app), [four], "two panes, 60 cells");
     app.size = (WIDTH, HEIGHT);
+    app.hint_key(HintKey::Rename);
+    assert!(matches!(app.files.page, Page::Form(_)), "F2 still renames");
+    app.escape();
     // the menu, a form, a conflict
     app.hint_key(HintKey::Actions);
-    assert_eq!(bar(&app), ["back  Esc"]);
+    assert!(line(&app)[0].starts_with("back Esc"), "{:?}", line(&app));
     page_row(&mut app, "rename");
     app.enter();
-    assert_eq!(bar(&app), ["cancel  Esc   save  Enter"]);
+    let form = line(&app).join(" ");
+    assert!(form.starts_with("cancel Esc save Enter"), "{form}");
     app.escape();
     app.files.other = Some(pane(PICS, Some(pics_rows(&["notes.md"]))));
     light_row(&mut app, "notes.md");
     app.hint_key(HintKey::Copy);
     assert!(matches!(app.files.page, Page::Conflict(_)));
-    assert_eq!(bar(&app), ["cancel  Esc"]);
+    assert!(line(&app)[0].starts_with("cancel Esc"), "{:?}", line(&app));
 }
 
 #[test]
@@ -3079,7 +3082,7 @@ fn an_unbound_action_draws_no_key_and_the_others_stand() {
     let line = bar(&app).join("   ");
     assert!(!line.contains("ren"), "no key, no chip, no word: {:?}", line);
     assert!(
-        line.contains("view  F3") && line.contains("actions  F9"),
+        line.contains("back  Esc") && line.contains("actions  F9"),
         "the rest of the bar stands: {:?}",
         line
     );
@@ -3171,11 +3174,10 @@ fn f2_renames_a_layout_and_a_category_from_the_name_as_it_is() {
     app.in_list = true;
     app.hint_key(HintKey::Rename);
     assert_eq!(said(&app).as_deref(), Some("nothing to rename here"));
-    // a row whose one action is its own (no more steps): F9 lists it, as the full screen's column does (the home
-    // walk of 2026-12-14)
+    // a row whose one action is its own (no more steps) has no panel: Enter does it (#a6-home-redesign, line 109)
     app.hint_key(HintKey::Actions);
-    assert!(matches!(app.view, View::Steps(0)), "{:?} {:?}", app.view, said(&app));
-    app.escape();
+    assert!(app.panel().is_none());
+    assert_eq!(said(&app).as_deref(), Some("no actions here"));
     // Right opens nothing outside files
     app.sel = 0;
     app.reply = None;
@@ -4230,4 +4232,21 @@ fn every_way_back_to_a_folder_hands_the_list_the_keys_on_the_folder_you_came_fro
         app.up();
         assert_eq!(lit(&app).as_deref(), Some("documents"), "{way}: and Up");
     }
+}
+
+/// Pictures of a file's actions in the window, for people to read against the drawing p-sheet (#a6-home-redesign,
+/// line 113; PICTURES=DIR). Keys alone, so the same test draws a commit's before and its after.
+#[test]
+fn pictures_of_a_files_actions() {
+    let (w, h) = (600.0, 834.0);
+    let mut app = files_app();
+    (app.pixels, app.framed, app.window_focused) = (true, true, true);
+    app.pane_fits = spark_dialog::scene::splits(&common::M, w);
+    app.size = spark_dialog::scene::size(&app, &common::M, w, h);
+    common::picture(&app, w, h, "113-files-list");
+    app.hint_key(HintKey::Actions);
+    common::picture(&app, w, h, "113-files-actions");
+    app.hint_key(HintKey::Select);
+    app.files_follow();
+    common::picture(&app, w, h, "110-files-space");
 }

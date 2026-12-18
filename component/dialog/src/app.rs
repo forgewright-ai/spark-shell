@@ -427,27 +427,32 @@ pub fn setting_group(label: &str) -> &'static str {
     }
 }
 /// What a search from Home finds, in the order its groups stand (#169): a heading each, the best few
-/// of each, and a row that opens the rest of that kind.
+/// of each, and a row that opens the rest of that kind. Line first (#a6-home-redesign, line 115): the settings as
+/// their own live rows, then the pages, then today's things, then what you can do, each with its key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Found {
-    Places,
+    Settings,
+    /// Home's places and the settings pages: the tree's pages.
+    Pages,
     Apps,
     Files,
     Notes,
     Reminders,
     Windows,
     Layouts,
-    Settings,
+    /// What you can do: help's tasks, each with its key, and a provider's steps.
+    Do,
 }
-pub const FOUND: [Found; 8] = [
-    Found::Places,
+pub const FOUND: [Found; 9] = [
+    Found::Settings,
+    Found::Pages,
     Found::Apps,
     Found::Files,
     Found::Notes,
     Found::Reminders,
     Found::Windows,
     Found::Layouts,
-    Found::Settings,
+    Found::Do,
 ];
 /// The things of one kind a search from Home shows before the row that opens the rest (#169).
 pub const FOUND_SHOWN: usize = 3;
@@ -458,7 +463,7 @@ impl Found {
     /// The kind's heading, as the list writes it.
     pub fn name(self) -> &'static str {
         match self {
-            Found::Places => "places",
+            Found::Pages => "pages",
             Found::Apps => "apps",
             Found::Files => "files",
             Found::Notes => "notes",
@@ -466,6 +471,7 @@ impl Found {
             Found::Windows => "windows",
             Found::Layouts => "layouts",
             Found::Settings => "settings",
+            Found::Do => "do",
         }
     }
 
@@ -952,6 +958,8 @@ pub struct Staged {
     pub text: String,
     pub steps: Vec<Step>,
     pub draft: String,
+    /// spark's plan in the window: each step's change to its row, none for an action (#a6-home-redesign, line 119).
+    pub changes: Option<Vec<Option<crate::plan::Change>>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1088,6 +1096,9 @@ pub struct Config {
     pub transitions: Option<String>,
     /// The socket of the semantic search (v0.130), when spark-shell serves it: the rows ranked by meaning.
     pub semantic: Option<String>,
+    /// "show previews" (DIALOG_PREVIEWS=yes, #a6-home-redesign line 111): the panel and full screen show what a row
+    /// shows by themselves. Off by default: it waits for Space.
+    pub previews: bool,
 }
 
 impl Default for Config {
@@ -1107,6 +1118,7 @@ impl Default for Config {
             spark: "spark".into(),
             transitions: None,
             semantic: None,
+            previews: false,
         }
     }
 }
@@ -1171,6 +1183,12 @@ pub enum Item {
     OpenModels,
     /// A section's page a level below the page shown, as one row that opens it: the firewall on network.
     Below(usize),
+    /// A step of spark's plan, waiting: its place among the plan's steps (#a6-home-redesign, line 119).
+    Planned(usize),
+    /// The row that puts back what a plan changed (line 120).
+    PlanUndo,
+    /// A page no row leads to, found by the line (#a6-home-redesign, line 125).
+    Sub(crate::subpages::Sub),
     /// Where the model runs: 0 the one in use (this computer, or the server spark is a client of);
     /// 1 the ones to come (another server, a cloud provider), shown and not offered.
     Conn(usize),
@@ -1202,6 +1220,10 @@ pub struct App {
     pub steps_row: Option<model::Row>,
     /// The list those steps were opened from, as it stood: it stays beside them where the window holds both.
     pub behind: Option<Behind>,
+    /// The lit row's actions open on the right of the window (#a6-home-redesign, line 104).
+    pub panel: Option<crate::panel::Panel>,
+    /// The panel shows what its row shows, asked for with Space (line 110).
+    pub panel_shows: bool,
     /// The row whose names are shown as a list (v0.190), with its provider: what VALUES lists.
     pub values_row: Option<(usize, model::Row)>,
     /// The heading shown alone in the workspace place (the dialog design notes).
@@ -1273,6 +1295,8 @@ pub struct App {
     pub queue: VecDeque<Step>,
     /// The commands spark planned, waiting in the input box for Enter (#53).
     pub staged: Option<Staged>,
+    /// What spark's page shows after a plan ran or an answer came (#a6-home-redesign, lines 120 and 122).
+    pub spark_said: Option<crate::plan::Said>,
     pub running: Option<(usize, u64, Step)>,
     /// The dialog stepped aside for a step that puts a window in front: main.rs makes the window clear
     /// while this holds, and solid again when it ends (#196).
@@ -1548,6 +1572,7 @@ impl App {
             undo_own: false,
             queue: VecDeque::new(),
             staged: None,
+            spark_said: None,
             running: None,
             hidden: false,
             stow: false,
@@ -1601,6 +1626,8 @@ impl App {
             films_want: None,
             preview_pages: 1,
             steps_row: None,
+            panel: None,
+            panel_shows: false,
             behind: None,
             values_row: None,
             ws_filter: None,
@@ -3233,6 +3260,11 @@ impl App {
     /// The content area's items: conversation turns or the current native view.
     /// Whether the ask row stands in the list: words typed in a view that searches by them, a model that answers,
     /// and nothing else waiting on the prompt (the dialog design notes).
+    /// Whether spark can be asked now: a model, on, and the dialog's model control not turned off.
+    pub fn spark_ready(&self) -> bool {
+        self.cfg.model && self.model_on && self.model_name.is_some()
+    }
+
     pub fn ask_row(&self) -> bool {
         let searching_view = match &self.view {
             View::Home | View::Dest(_) | View::Section(_) | View::Found(..) | View::Help => true,
@@ -3245,11 +3277,10 @@ impl App {
         // own words (theme dracula, display brightness 30) run on Enter with no model, as they always did. A place's
         // name selects its row, and the ask row stands under it as under any match
         let runs_here = (said_undo(&words) && (self.undo.is_some() || self.apps.undo.is_some())) || self.commands(&words).is_some();
+        // spark off, the window's row stays and says so (#a6-home-redesign, line 124): results never wait for the model
         searching_view
             && self.mode == Mode::Normal
-            && self.cfg.model
-            && self.model_on
-            && self.model_name.is_some()
+            && (self.spark_ready() || (self.pixels && self.view == View::Home))
             && !words.is_empty()
             && !runs_here
             && !self.staged_now()
@@ -3263,6 +3294,9 @@ impl App {
         // the verb's row and keep working; it takes the whole list, whatever the view
         if let Mode::Confirm(step) = &self.mode {
             return self.question_items(step);
+        }
+        if let Some(list) = self.spark_items() {
+            return list;
         }
         if self.view == View::Apps {
             // the list's rows: with icons the apps breathe where the window holds it (#232); the layout in pixels
@@ -3526,6 +3560,10 @@ impl App {
                             list.push(Item::More(k, n - FOUND_SHOWN));
                         }
                     }
+                    // words no row answers: one note, then the ask; a search never ends on a blank page (line 118)
+                    if list.is_empty() && self.pixels {
+                        list.push(Item::Note(spark_theme::lang::tr("no setting, page, file or note is named that")));
+                    }
                 }
             }
         }
@@ -3642,12 +3680,24 @@ impl App {
     /// The kind a thing found goes under: a place, a setting, an app, a section's row or step by its section.
     fn kind_of(&self, it: &Item) -> Option<Found> {
         match it {
-            Item::Dest(_) => Some(Found::Places),
-            Item::Setting(_) => Some(Found::Settings),
+            Item::Dest(_) | Item::Setting(_) | Item::Sub(_) => Some(Found::Pages),
             Item::Apps(_) => Some(Found::Apps),
-            Item::Row(p, _) | Item::Step(p, _) => Some(Found::of(&self.providers[*p].label)),
+            Item::Row(p, _) => Some(Found::of(&self.providers[*p].label)),
+            Item::Step(..) | Item::HelpGo(..) => Some(Found::Do),
             _ => None,
         }
+    }
+
+    /// The small word at a row's end: what a plan's step was, or the page a row lives on, in a plan done or among the
+    /// settings a search from home found (lines 116 and 120).
+    pub fn row_end_word(&self, it: &Item) -> Option<String> {
+        if let Some(word) = self.plan_aside(it) {
+            return Some(word);
+        }
+        let Item::Row(p, _) = it else { return None };
+        let label = &self.providers.get(*p)?.label;
+        let found = self.view == View::Home && !self.input.is_empty() && !self.staged_now();
+        (found && Found::of(label) == Found::Settings).then(|| section_name(label).to_lowercase())
     }
 
     /// A view that searches its own rows by the words typed, where those words may mean something elsewhere (#250):
@@ -3796,13 +3846,24 @@ impl App {
         };
         for d in self.dests() {
             if let Some(sc) = named(DESTS[d].name, "", DESTS[d].purpose) {
-                add(Found::Places, sc, DESTS[d].name, Item::Dest(d), &mut all);
+                add(Found::Pages, sc, DESTS[d].name, Item::Dest(d), &mut all);
             }
         }
         for i in self.settings() {
             let (_, name, purpose) = SETTINGS[i];
             if let Some(sc) = named(name, &crate::settings_tree::also(i), purpose) {
-                add(Found::Settings, sc, name, Item::Setting(i), &mut all);
+                add(Found::Pages, sc, name, Item::Setting(i), &mut all);
+            }
+        }
+        // the pages no row leads to, by their names (line 125)
+        for (sc, name, it) in self.subpages_found(&words) {
+            add(Found::Pages, sc, &name, it, &mut all);
+        }
+        // help's tasks, the things to do, by their words, each with its key (line 115)
+        for (i, o) in crate::help::opens().iter().enumerate().filter(|(_, o)| o.part == crate::help::Part::Tasks) {
+            let words = spark_theme::lang::tr(o.words);
+            if let Some(sc) = named(&words, o.words, "") {
+                add(Found::Do, sc, o.words, Item::HelpGo(i, words, self.task_key(o.key)), &mut all);
             }
         }
         for a in &self.apps.entries {
@@ -4230,6 +4291,7 @@ impl App {
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
             Item::TalkOpt => self.voice_on,
             Item::ModelOpt | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
+            Item::Planned(_) | Item::PlanUndo | Item::Sub(_) => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
             Item::Dest(_)
             | Item::Setting(_)
@@ -4282,6 +4344,7 @@ impl App {
             Item::Dest(d) => Some(spark_theme::lang::tr(DESTS[*d].name)),
             Item::Setting(i) => Some(spark_theme::lang::trc("setting", SETTINGS[*i].1)),
             Item::Below(p) => Some(spark_theme::lang::trc("setting", &section_name(&self.providers[*p].label))),
+            Item::Sub(s) => Some(s.name(self)),
             Item::Key(words, ..) | Item::HelpGo(_, words, _) | Item::HelpAll(_, words) => Some(words.clone()),
             _ => None,
         }
@@ -4770,6 +4833,10 @@ impl App {
         if self.preview_picture_key(c) {
             return;
         }
+        // Space on a step of spark's plan skips it (line 119)
+        if c == ' ' && self.mode == Mode::Normal && self.plan_skip() {
+            return;
+        }
         // Space with nothing typed, or with the keys on the list: back from a preview, a switch, a check (#120, #163)
         if c == ' ' && (self.input.is_empty() || self.list_keys) && self.mode == Mode::Normal && self.chip_focus.is_none() && self.pending.is_none() {
             if self.view == View::Preview {
@@ -5023,9 +5090,12 @@ impl App {
                 return self.refuse(&spark_theme::lang::tr("the apps are busy: a moment"));
             }
             self.go(View::Apps);
+            self.apps.panel = false; // found by name, the app opens as its page (line 089)
             return self.apps_activate(crate::apps::Action::Details(id));
         }
-        if !self.open_steps() {
+        // a window's actions are the panel over the page; full screen keeps its column
+        let opened = if self.pixels && !self.wide { self.open_panel() } else { self.open_steps() };
+        if !opened {
             self.refuse(&spark_theme::lang::tr("no actions here"));
         }
     }
@@ -6088,6 +6158,7 @@ impl App {
 
     pub(crate) fn go(&mut self, v: View) {
         self.notes_leave(&v);
+        self.spark_said = None;
         let v = match v {
             View::Section(p) if matches!(self.providers[p].label.as_str(), "window" | "layout") => View::Dest(WORKSPACE_DEST),
             // the notes page: files' view of the notes folder, once its provider has made and named it (crate::notes)
@@ -6388,6 +6459,10 @@ impl App {
             self.chip(c);
             return;
         }
+        // spark's plan in the window: Enter applies all of it, wherever the light is (line 119)
+        if self.plan_apply() {
+            return;
+        }
         // the ask row, lit by the words or by the arrows: Enter asks, in any list that has it
         if self.in_list && matches!(self.picks().get(self.sel), Some(Item::Ask)) {
             return self.ask_from_row();
@@ -6569,6 +6644,7 @@ impl App {
             }
             Item::Below(p) => self.go(View::Section(p)),
             Item::OpenModels => self.go(View::Models),
+            Item::Sub(s) => self.open_sub(s),
             Item::Model(i) => {
                 let (name, state) = self.models[i].clone();
                 if state == "serving" {
@@ -6592,6 +6668,7 @@ impl App {
                 self.mode = Mode::Apply(name);
             }
             Item::More(k, _) => self.go(View::Found(k, words)),
+            Item::PlanUndo => self.plan_undo(),
             Item::Step(p, name) => self.fill(p, &name, &searched),
             Item::Hit(i) => {
                 let Some((p, row)) = self.hits.get(i).cloned() else { return };
@@ -7073,6 +7150,7 @@ impl App {
             return self.refuse(&spark_theme::lang::tr("the model is off: the model control turns it on"));
         }
         self.reply = None;
+        self.spark_said = None;
         self.remember_prompt(&words);
         self.set_input(String::new());
         self.in_list = false;
@@ -7234,6 +7312,7 @@ impl App {
         }
         self.pending = None;
         self.reply(Mark::Answer, &answer);
+        self.plan_answer(&words, &answer);
         if !words.is_empty() {
             self.say(Sign::You, &words);
         }
@@ -7976,6 +8055,7 @@ impl App {
             self.refuse(&no.join("; "));
         } else if !answer.is_empty() {
             self.reply(Mark::Answer, &answer);
+            self.plan_answer(&words, &answer);
         }
         if !words.is_empty() {
             self.say(Sign::You, &words);
@@ -8006,6 +8086,9 @@ impl App {
             return;
         }
         self.pending = None;
+        if self.pixels && !words.is_empty() && self.mode == Mode::Normal {
+            return self.stage_plan(steps, words);
+        }
         self.stage(steps);
     }
 
@@ -8017,7 +8100,12 @@ impl App {
             // the prompt is asking (a yes, a name, a code): the commands wait where the draft waits, and come
             // to the box when the question is answered or let go (#196)
             let draft = self.stash.replace(text.clone()).unwrap_or_default();
-            self.staged = Some(Staged { text, steps, draft });
+            self.staged = Some(Staged {
+                text,
+                steps,
+                draft,
+                changes: None,
+            });
             return;
         }
         let draft = std::mem::take(&mut self.input);
@@ -8028,7 +8116,12 @@ impl App {
         if self.reply.as_ref().is_none_or(|r| r.mark != Mark::Refused) {
             self.reply(Mark::Note, &format!("run: {}", lines.join("; ")));
         }
-        self.staged = Some(Staged { text, steps, draft });
+        self.staged = Some(Staged {
+            text,
+            steps,
+            draft,
+            changes: None,
+        });
     }
 
     pub(crate) fn next_step(&mut self) {
@@ -9302,7 +9395,8 @@ impl App {
             View::Folder(..) => {
                 use crate::files::Page;
                 match &self.files.page {
-                    Page::Actions(a) if self.files_page_open() => a.title.clone(),
+                    // the panel names its file itself: the path line stays the folder's (line 114)
+                    Page::Actions(a) if self.files_page_open() && !self.files_panel() => a.title.clone(),
                     Page::Conflict(c) if self.files_page_open() => {
                         format!("{} already exists", c.current().map(|t| t.name.clone()).unwrap_or_default())
                     }
@@ -9337,6 +9431,9 @@ impl App {
     /// The row under the prompt: what a key does now, a key named as a chip and nothing else as one.
     /// A visible key chip follows the same action as that key on the keyboard.
     pub fn hint_key(&mut self, key: HintKey) {
+        if (self.panel.is_some() && self.panel_key(key)) || self.files_panel_key(key) {
+            return;
+        }
         if self.row_key_typed(key) {
             return;
         }
@@ -9410,6 +9507,10 @@ impl App {
     /// content first, so the row offers the pages of this frame, not the last one's).
     pub fn hint_with(&self, pages: usize) -> Vec<key_row::Part> {
         let mut v = self.hint_keys(pages);
+        // spark's page says its status first: a sentence among the keys is the path line's (line 101)
+        if let Some(said) = self.spark_status().filter(|_| self.mode == Mode::Normal) {
+            v.splice(0..0, [key_row::Part::Words(said), key_row::Part::Gap]);
+        }
         // the undo at hand, while one is held, anywhere in Home (#a4-trash-undo); none, no chip
         if self.undo_held() && self.undo_free() && !v.is_empty() {
             v.push(key_row::Part::Gap);
@@ -9429,23 +9530,17 @@ impl App {
         v
     }
 
-    /// The key row in its four places (line 096); none on a page of files, which keeps its F keys for the release
-    /// between arcs 1 and 2 (line 102).
+    /// The key row in its four places on every page (line 096). Files and notes too, since the actions panel holds
+    /// their other keys (line 103); F2 to F8 still do what they did, unlisted.
     pub fn key_places(&self, pages: usize) -> Option<key_row::Places> {
-        if self.mode == Mode::Normal
-            && self.chip_focus.is_none()
-            && self.picking.is_none()
-            && self.attaching.is_none()
-            && (self.files_hint().is_some() || self.files_pane_view().is_some())
-        {
-            return None;
-        }
         let lit = self.in_list.then(|| self.picks().get(self.sel).cloned()).flatten();
         let row = lit.as_ref().and_then(|it| self.row_ref(it));
         let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..));
         // what the lit row takes, read from its kind; a page of other things keeps what its builders said
         let kind = row.map(crate::row_kind::of);
         let takes = |slot: key_row::Slot| match slot {
+            // files' select, dimmed on a row no check takes (#a4-space-hint)
+            key_row::Slot::Third if self.files_pane_view().is_some() => self.files_lit_checkable(),
             key_row::Slot::Third if rows_page && self.in_list && row.is_some() => row.is_some_and(|r| r.step.is_some() || r.switch.is_some()),
             key_row::Slot::Actions => self.actions_here(),
             _ => true,
@@ -9466,6 +9561,10 @@ impl App {
     }
 
     fn hint_keys(&self, pages: usize) -> Vec<key_row::Part> {
+        // a panel over the page: its own keys (crate::panel)
+        if let Some(v) = self.panel_hint() {
+            return v;
+        }
         // a step found by meaning waits in the box (#250): its keys, Run and Discard, as in every other list
         if self.view == View::Apps && self.mode == Mode::Normal && self.chip_focus.is_none() && !self.staged_now() {
             return self.apps_hint();
@@ -9565,6 +9664,9 @@ impl App {
         if self.staged_now() && !self.in_list {
             let mut v = key("Run", &[HintKey::Enter]);
             v.extend(esc("Discard"));
+            return v;
+        }
+        if let Some(v) = self.plan_keys() {
             return v;
         }
         if self.preview_key() {
@@ -10046,10 +10148,16 @@ impl App {
 
     /// Left or right on a value row: its step down or up, run as a pick is.
     fn step_value(&mut self, up: bool) -> bool {
-        if !self.in_list || !self.input.is_empty() {
+        if !self.in_list || !self.arrows_on_row() {
             return false;
         }
         self.step_lit(up)
+    }
+
+    /// Whether Left and Right act on the lit row: nothing typed, or a setting found at Home, lit, which is its own live
+    /// row (#a6-home-redesign, line 116). Else they move in the words typed.
+    fn arrows_on_row(&self) -> bool {
+        self.input.is_empty() || (self.view == View::Home && self.lit_row().is_some_and(|(_, r)| r.switch.is_some() || r.step.is_some()))
     }
 
     /// The lit value row's step down or up.
@@ -10183,7 +10291,7 @@ impl App {
     /// Left or right on a row of one setting (C3, v0.161): a group of picks takes the one beside the one in use, a
     /// switch its side (on at the left, off at the right). False for any other row: a value's step is step_value's.
     fn choose_side(&mut self, up: bool) -> bool {
-        if !self.pixels || !self.in_list || !self.input.is_empty() || self.mode != Mode::Normal {
+        if !self.pixels || !self.in_list || !self.arrows_on_row() || self.mode != Mode::Normal {
             return false;
         }
         let Some(item) = self.picks().get(self.sel).cloned() else { return false };
@@ -10525,15 +10633,16 @@ impl App {
     }
 
     /// The lit row with the steps F9 lists, and whose it is; none where it has none.
-    fn lit_steps(&self) -> Option<(usize, model::Row)> {
+    pub(crate) fn lit_steps(&self) -> Option<(usize, model::Row)> {
         if !self.in_list || self.mode != Mode::Normal || self.picking.is_some() || self.attaching.is_some() {
             return None;
         }
         let (prov, row) = self.lit_row()?;
         let row = row.with_steps(self.cfg.keys.label(HintKey::View));
         // the row's own action counts, as the full screen's column lists it (the home walk of 2026-12-14: F9 said "no
-        // actions here" beside a column of them, on 11 pages)
-        (!row.more.is_empty() || row.tool.is_some()).then_some((prov, row))
+        // actions here" beside a column of them, on 11 pages); a row whose one action is its own has no list of them:
+        // Enter does it (#a6-home-redesign, line 109)
+        (!row.more.is_empty()).then_some((prov, row))
     }
 
     /// Whether F9 does something where the light is, so the key row offers it only there. A page of files has the
@@ -10546,15 +10655,21 @@ impl App {
             let app = |it: &Item| matches!(it, Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Launch(_))));
             return self.in_list && self.picks().get(self.sel).is_some_and(app);
         }
-        self.lit_steps().is_some()
+        // a window's panel holds the page's other keys too (line 103)
+        let panel = self.pixels && !self.wide && self.in_list && self.lit_row().is_some();
+        self.lit_steps().is_some() || (panel && !self.page_keys().is_empty())
     }
 
     /// One of the lit row's steps, clicked in the actions beside its page (v0.174): as F9 then the step, its tool first.
     pub fn act_step(&mut self, k: usize) {
+        self.panel = None;
         if !self.in_list || self.mode != Mode::Normal || self.picking.is_some() || self.attaching.is_some() {
             return;
         }
-        let Some((prov, row)) = self.lit_row() else { return };
+        // the row as F9 lists its steps, so a step the panel adds (open, view) is one of them
+        let Some((prov, row)) = self.lit_steps().or_else(|| self.lit_row()) else {
+            return;
+        };
         if k >= row.tool.iter().count() + row.more.len() {
             return;
         }
@@ -10716,7 +10831,7 @@ impl App {
 /// The preview (#120): opened by F3 on a lit row, or by the preview step of its list of steps.
 impl App {
     /// A key that moves the preview: in it, nothing typed, nothing asked, no control in focus.
-    fn preview_key(&self) -> bool {
+    pub(crate) fn preview_key(&self) -> bool {
         self.view == View::Preview && self.input.is_empty() && self.mode == Mode::Normal && self.chip_focus.is_none() && self.staged.is_none()
     }
 

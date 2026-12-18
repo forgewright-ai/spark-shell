@@ -506,7 +506,7 @@ panel_act_home() {   # home's steps (v0.193): the apps' icons and spacing, searc
         view) home_show_step "$_arg" ;;   # home's show: icons, names or theme
         size) home_size_step "$_arg" ;;   # Home's own text size (#a5-cascade part b)
         spacing) home_spacing_step "$_arg" ;;
-        semantic|attach|model|clipboard) home_switch_step "$_a" "$_arg" ;;
+        semantic|attach|model|clipboard|previews) home_switch_step "$_a" "$_arg" ;;
         types) home_types_step "$_arg" ;;
         calc) home_calc_step "$_arg" ;;
         talk) echo "$(tl 'talk is a page of the dialog: spark-shell dialog talk')" ;;

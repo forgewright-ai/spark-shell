@@ -38,37 +38,30 @@ text 48 293 Main d8dee9 false "gone"
 text 48 337 Main d8dee9 false "micro"
 text 48 381 Main d8dee9 false "player"
 text 48 441 Main d8dee9 false "elegir apps permitidas"
-fill 24 742 552 1 4c525e
-text 24 759 Small d8dee9 false "atrás"
-fill 67 756 37 21 4c525e
-fill 67 756 37 1 aeb5c2
-fill 67 776 37 1 aeb5c2
-fill 67 757 1 19 aeb5c2
-fill 103 757 1 19 aeb5c2
-text 75 759 Small d8dee9 false "Esc"
-text 162 759 Small d8dee9 false "abrir"
-fill 205 756 51 21 4c525e
-fill 205 756 51 1 aeb5c2
-fill 205 776 51 1 aeb5c2
-fill 205 757 1 19 aeb5c2
-fill 255 757 1 19 aeb5c2
-text 213 759 Small d8dee9 false "Enter"
-text 300 759 Small 8c93a0 false "cambiar"
-fill 357 756 37 1 8c93a0
-fill 357 776 37 1 8c93a0
-fill 357 757 1 19 8c93a0
-fill 393 757 1 19 8c93a0
-text 365 759 Small 8c93a0 false "← →"
-text 438 759 Small 8c93a0 false "acciones"
-fill 502 756 30 1 8c93a0
-fill 502 776 30 1 8c93a0
-fill 502 757 1 19 8c93a0
-fill 531 757 1 19 8c93a0
-text 510 759 Small 8c93a0 false "F9"
-text 24 803 Small d8dee9 false "ver"
-fill 53 800 30 21 4c525e
-fill 53 800 30 1 aeb5c2
-fill 53 820 30 1 aeb5c2
-fill 53 801 1 19 aeb5c2
-fill 82 801 1 19 aeb5c2
-text 61 803 Small d8dee9 false "F3"
+fill 24 786 552 1 4c525e
+text 24 803 Small d8dee9 false "atrás"
+fill 67 800 37 21 4c525e
+fill 67 800 37 1 aeb5c2
+fill 67 820 37 1 aeb5c2
+fill 67 801 1 19 aeb5c2
+fill 103 801 1 19 aeb5c2
+text 75 803 Small d8dee9 false "Esc"
+text 162 803 Small d8dee9 false "abrir"
+fill 205 800 51 21 4c525e
+fill 205 800 51 1 aeb5c2
+fill 205 820 51 1 aeb5c2
+fill 205 801 1 19 aeb5c2
+fill 255 801 1 19 aeb5c2
+text 213 803 Small d8dee9 false "Enter"
+text 300 803 Small 8c93a0 false "cambiar"
+fill 357 800 37 1 8c93a0
+fill 357 820 37 1 8c93a0
+fill 357 801 1 19 8c93a0
+fill 393 801 1 19 8c93a0
+text 365 803 Small 8c93a0 false "← →"
+text 438 803 Small 8c93a0 false "acciones"
+fill 502 800 30 1 8c93a0
+fill 502 820 30 1 8c93a0
+fill 502 801 1 19 8c93a0
+fill 531 801 1 19 8c93a0
+text 510 803 Small 8c93a0 false "F9"

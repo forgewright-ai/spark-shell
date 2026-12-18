@@ -351,6 +351,14 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
         K::Words(text, size, muted, bold) => words(pen, c, text, *size, *muted, *bold),
         K::Pair(label, value) => pair(pen, c, label, value),
         K::Fact(label, value) => fact(pen, c, label, value),
+        K::Aside(inner, word) => {
+            let (m, t) = (*pen.m, pen.t);
+            let base = c.mid + m.px(BASELINE);
+            let w = pen.text_end(c.end, base, word, Size::Small, t.muted, false);
+            let mut c = *c;
+            c.end -= w + m.px(END_AIR);
+            draw_row(pen, inner, &c);
+        }
         K::Choice(ch) => choice::draw(
             pen,
             ch,

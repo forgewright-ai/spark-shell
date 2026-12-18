@@ -170,11 +170,12 @@ impl App {
             self.refuse(&spark_theme::lang::tr("no actions here"));
             return true;
         }
-        // the layout in pixels shows them beside the list where the window holds both, with what the file shows
-        if self.pixels && self.pane_fits && !self.two_panes() {
+        // full screen shows them beside the list, with what the file shows; a window has the panel over the list
+        if self.pixels && self.wide && !self.two_panes() {
             self.files.pane = true;
         }
         self.files_open(Page::Actions(Box::new(actions)));
+        self.panel_shows = self.cfg.previews;
         true
     }
 
@@ -268,7 +269,9 @@ impl App {
                 (self.files.pane, self.files_pane_wide) = (false, false);
             }
         }
-        let want = if self.files_details_beside() {
+        let want = if let Some(page) = self.panel_page() {
+            Some(page)
+        } else if self.files_details_beside() && self.cfg.previews {
             match self.files_about() {
                 Some(a) if a.row.is_some() => a.row.and_then(|r| r.page).zip(self.files()),
                 // the folder itself, nothing lit (v0.174): its own page, what it holds, in a wide window
@@ -283,7 +286,7 @@ impl App {
         } else if self.pixels {
             crate::appearance::candidate(self)
                 .and_then(|(p, r)| r.page.clone().map(|uri| (uri, p)))
-                .or_else(|| self.wide_page())
+                .or_else(|| self.wide_page().filter(|_| self.cfg.previews))
         } else {
             None
         };

@@ -20,8 +20,8 @@
   A cut list ends with how many rows follow: "16 more".
 - The key row holds four places on every page: Esc, Enter, the arrows
   and actions. A key the lit row does not take stays, dimmed. Enter says
-  what the lit row does. Files and notes keep their F keys until the
-  actions panel comes in the next release.
+  what the lit row does. Files and notes have the four places too; F2 to
+  F8 still work there, and the actions panel lists them.
 - Sound and the microphone lead with the volume and mute. The low
   battery switches are on the battery page, which power opens. The
   firewall, the clock, network and battery show their facts as a name
@@ -34,6 +34,27 @@
   its key takes two lines, and a playing title shows whole.
 - Some long names in Spanish and Brazilian Portuguese are shorter, so
   they fit one line.
+- F9, a right click or a long press opens a row's actions in a panel on
+  the right, over the list: its name, one line of facts, then each
+  action with its key. The list does not move. Esc closes it. A page's
+  other keys (view, wallpaper, new) are in the panel too, so the key row
+  never grows a second line.
+- A preview waits for Space in the panel and hides on Space again. "show
+  previews" on the home window page brings back previews that show by
+  themselves; it is off by default.
+- In a window an app opens as its own page, "apps / foot": hidden is a
+  switch, category and launch are lists where Enter chooses.
+- A search from home lists settings first as live rows (the arrows
+  change them there, the page they live on at the row's end), then
+  pages, then things to do with their keys, and "ask spark" last. Words
+  nothing answers give one note and the ask, lit. Category mappings, a
+  theme's parts, an app's technical details, clock sync and the
+  clipboard are found by name.
+- A plan from spark shows each step as the row it changes, with what it
+  was. Enter applies all, Space skips one, Esc cancels, and the path
+  line says nothing changed yet. After it the rows stay live and one
+  undo puts them all back. An answer is spark's sentence, then the best
+  three things you can do.
 
 ## v0.228.3
 

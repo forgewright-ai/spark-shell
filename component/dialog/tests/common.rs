@@ -333,6 +333,12 @@ pub fn page_fixtures() -> Vec<(String, String)> {
 
 /// A section's page as main.rs frames it in a window of `w` by `h` pixels.
 pub fn page_scene(label: &str, rows: &str, w: f64, h: f64) -> Scene {
+    let a = page_app(label, rows, w, h);
+    scene::build(&a, &nord(), &M, w, h, &[])
+}
+
+/// The app showing a section's page as main.rs has it in a window of `w` by `h` pixels.
+pub fn page_app(label: &str, rows: &str, w: f64, h: f64) -> App {
     let mut a = App::new(
         Config {
             band: false,
@@ -354,7 +360,7 @@ pub fn page_scene(label: &str, rows: &str, w: f64, h: f64) -> Scene {
     a.wide = scene::wide(&M, w);
     a.wide3 = scene::wide3(&M, w);
     a.size = scene::size(&a, &M, w, h);
-    scene::build(&a, &nord(), &M, w, h, &[])
+    a
 }
 
 /// A section's page at the text size `m` (line 072).
@@ -460,4 +466,45 @@ pub fn pages_as_kept(sizes: &[(f64, f64)], lang: &str) {
         differ.is_empty(),
         "differ from their baselines (UPDATE_GOLDEN=1 after looking at them): {differ:?}"
     );
+}
+
+/// The founder's desk look, Phosphor Trace, as the dialog wears it: the drawings of the home redesign are in it.
+pub fn desk() -> Palette {
+    let t = [
+        ("HEX_FG", "c4e4cb"),
+        ("HEX_ACCENT", "7beba2"),
+        ("PANEL_MUTED", "a3c0ab"),
+        ("PANEL_BG", "1c2a24"),
+        ("PANEL_HI", "2d3c34"),
+        ("PANEL_BAND", "335a43"),
+        ("HEX_ANSI_1", "ef8b7c"),
+        ("HEX_ANSI_2", "78c991"),
+    ];
+    Palette::from(|k| t.iter().find(|(a, _)| *a == k).map(|(_, v)| v.to_string()))
+}
+
+/// The app's frame as a picture in the desk look, in PICTURES=DIR, named `name`, for people to read against a
+/// drawing; nothing without it. cairo and pango, so Linux.
+#[cfg(not(target_os = "linux"))]
+pub fn picture(_: &App, _: f64, _: f64, _: &str) {}
+
+/// The app's frame as a picture in the desk look, in PICTURES=DIR, named `name`, for people to read against a
+/// drawing; nothing without it.
+#[cfg(target_os = "linux")]
+pub fn picture(a: &App, w: f64, h: f64, name: &str) {
+    use spark_dialog::draw::Step;
+    use spark_dialog::paint::{self, Font, Lib};
+    let Ok(dir) = std::env::var("PICTURES") else { return };
+    let lib = Lib::open().expect("cairo and pango");
+    let font = Font::new(&lib, "Monaspace Krypton 12", 1.0).expect("the font");
+    let mut steps = vec![Step::Fill {
+        x: 0.0,
+        y: 0.0,
+        w,
+        h,
+        color: [0x1c, 0x2a, 0x24],
+    }];
+    steps.extend(scene::build(a, &desk(), &M, w, h, &[]).steps);
+    std::fs::create_dir_all(&dir).unwrap();
+    assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &format!("{dir}/{name}.png")));
 }

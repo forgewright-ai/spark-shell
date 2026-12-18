@@ -51,10 +51,9 @@ fill 350 820 37 1 8c93a0
 fill 350 801 1 19 8c93a0
 fill 386 801 1 19 8c93a0
 text 358 803 Small 8c93a0 false "← →"
-text 438 803 Small d8dee9 false "actions"
-fill 495 800 30 21 4c525e
-fill 495 800 30 1 aeb5c2
-fill 495 820 30 1 aeb5c2
-fill 495 801 1 19 aeb5c2
-fill 524 801 1 19 aeb5c2
-text 503 803 Small d8dee9 false "F9"
+text 438 803 Small 8c93a0 false "actions"
+fill 495 800 30 1 8c93a0
+fill 495 820 30 1 8c93a0
+fill 495 801 1 19 8c93a0
+fill 524 801 1 19 8c93a0
+text 503 803 Small 8c93a0 false "F9"

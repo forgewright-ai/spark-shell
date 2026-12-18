@@ -33,7 +33,7 @@ text 566 233 Main d8dee9 false "bluetooth"
 text 766 233 Main 88c0d0 false "▰▰"
 text 796 233 Main 88c0d0 false "on"
 text 566 293 Main d8dee9 false "find new devices"
-fill 0 97 518 891 454b57
+fill 0 97 518 935 454b57
 text 48 109 Small 88c0d0 true "connect"
 fill 0 133 518 44 4c525e
 fill 0 133 3 44 88c0d0
@@ -46,7 +46,7 @@ sign 24 243 16 aeb5c2 plug
 sign 470 243 16 aeb5c2 opens
 text 48 241 Main d8dee9 false "spark"
 text 200 245 Small aeb5c2 false "tools, the model and talk"
-fill 1238 105 1 875 4c525e
+fill 1238 105 1 919 4c525e
 text 1286 109 Small 88c0d0 true "MAJOR V"
 fill 1813 174 51 21 4c525e
 fill 1813 174 51 1 aeb5c2
@@ -64,38 +64,31 @@ fill 1863 219 1 19 aeb5c2
 text 1842 221 Small d8dee9 false "F3"
 text 1274 217 Main d8dee9 false "view"
 text 1274 261 Main d8dee9 false "remove"
-fill 24 988 1872 1 4c525e
-text 24 1005 Small d8dee9 false "back"
-fill 60 1002 37 21 4c525e
-fill 60 1002 37 1 aeb5c2
-fill 60 1022 37 1 aeb5c2
-fill 60 1003 1 19 aeb5c2
-fill 96 1003 1 19 aeb5c2
-text 68 1005 Small d8dee9 false "Esc"
-text 492 1005 Small d8dee9 false "open"
-fill 528 1002 51 21 4c525e
-fill 528 1002 51 1 aeb5c2
-fill 528 1022 51 1 aeb5c2
-fill 528 1003 1 19 aeb5c2
-fill 578 1003 1 19 aeb5c2
-text 536 1005 Small d8dee9 false "Enter"
-text 960 1005 Small 8c93a0 false "change"
-fill 1010 1002 37 1 8c93a0
-fill 1010 1022 37 1 8c93a0
-fill 1010 1003 1 19 8c93a0
-fill 1046 1003 1 19 8c93a0
-text 1018 1005 Small 8c93a0 false "← →"
-text 1428 1005 Small d8dee9 false "actions"
-fill 1485 1002 30 21 4c525e
-fill 1485 1002 30 1 aeb5c2
-fill 1485 1022 30 1 aeb5c2
-fill 1485 1003 1 19 aeb5c2
-fill 1514 1003 1 19 aeb5c2
-text 1493 1005 Small d8dee9 false "F9"
-text 24 1049 Small d8dee9 false "view"
-fill 60 1046 30 21 4c525e
-fill 60 1046 30 1 aeb5c2
-fill 60 1066 30 1 aeb5c2
+fill 24 1032 1872 1 4c525e
+text 24 1049 Small d8dee9 false "back"
+fill 60 1046 37 21 4c525e
+fill 60 1046 37 1 aeb5c2
+fill 60 1066 37 1 aeb5c2
 fill 60 1047 1 19 aeb5c2
-fill 89 1047 1 19 aeb5c2
-text 68 1049 Small d8dee9 false "F3"
+fill 96 1047 1 19 aeb5c2
+text 68 1049 Small d8dee9 false "Esc"
+text 492 1049 Small d8dee9 false "open"
+fill 528 1046 51 21 4c525e
+fill 528 1046 51 1 aeb5c2
+fill 528 1066 51 1 aeb5c2
+fill 528 1047 1 19 aeb5c2
+fill 578 1047 1 19 aeb5c2
+text 536 1049 Small d8dee9 false "Enter"
+text 960 1049 Small 8c93a0 false "change"
+fill 1010 1046 37 1 8c93a0
+fill 1010 1066 37 1 8c93a0
+fill 1010 1047 1 19 8c93a0
+fill 1046 1047 1 19 8c93a0
+text 1018 1049 Small 8c93a0 false "← →"
+text 1428 1049 Small d8dee9 false "actions"
+fill 1485 1046 30 21 4c525e
+fill 1485 1046 30 1 aeb5c2
+fill 1485 1066 30 1 aeb5c2
+fill 1485 1047 1 19 aeb5c2
+fill 1514 1047 1 19 aeb5c2
+text 1493 1049 Small d8dee9 false "F9"

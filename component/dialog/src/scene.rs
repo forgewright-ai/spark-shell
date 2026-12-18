@@ -22,6 +22,7 @@ mod choice;
 mod columns;
 mod frame;
 mod layout;
+mod panel;
 mod screens;
 mod trail;
 
@@ -157,6 +158,8 @@ pub enum Target {
     Pad(crate::keypad::Press),
     /// The keypad's panel between its keys: a press there is the keypad's, never a row's hidden under it.
     PadAir,
+    /// The actions panel off its actions: a press there is the panel's, never a row's hidden under it.
+    PanelAir,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -334,6 +337,8 @@ fn kind_of(app: &App, items: &[Item]) -> Kind {
         }
         View::Section(p) if items.iter().all(known) && app.providers.get(p).is_some_and(|x| PLACES.contains(&x.label.as_str())) => Kind::Place,
         View::Section(_) if items.iter().all(known) => Kind::Page,
+        // spark's plan, what it changed, its answer: drawn with the set's rows, as a page's (crate::plan)
+        View::Conversation if app.spark_items().is_some() && items.iter().all(known) => Kind::Page,
         View::Help | View::Found(..) | View::Models | View::Talk | View::Connections if items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::WORKSPACE_DEST && items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::CALENDAR_DEST && items.iter().all(known) => Kind::Calendar,
@@ -361,6 +366,9 @@ fn known(it: &Item) -> bool {
             | Item::Apps(_)
             | Item::Hit(_)
             | Item::Row(..)
+            | Item::Planned(_)
+            | Item::PlanUndo
+            | Item::Sub(_)
             | Item::More(..)
             | Item::Ask
             | Item::Calc(_)
@@ -418,10 +426,9 @@ pub fn splits(m: &Metrics, w: f64) -> bool {
 }
 
 /// A window this wide shows the lit app or file beside the list at once, in large type (v0.160): the list keeps
-/// a column at the left, WIDE_LIST wide, and the page starts WIDE_PAGE from the window's edge.
+/// a column at the left, WIDE_LIST wide.
 const WIDE_MIN: f64 = 1280.0;
 const WIDE_LIST: f64 = 696.0;
-const WIDE_PAGE: f64 = 780.0;
 
 /// How many columns full screen gives a page in a window this wide (#a6-home-redesign, lines 126 to 129): one, two
 /// from 1200, three from scene/columns.rs's THREE_MIN.
@@ -958,6 +965,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     } else if g.status && !(in_columns && app.reply.is_none()) {
         status(app, &mut pen, &g, k);
     }
+    panel::draw(app, &mut pen, &g);
     g.keys.draw(&mut pen, &g);
     // the keypad stands over all the frame paints, the pictures and a place's grid rows too, its steps apart; and
     // over the key bar and the message in a short window, its keys the ones a press finds
@@ -1265,7 +1273,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         }
         // a folder of files: how much it holds, which its summary row said in the grid. A page alone over the
         // list says what it is of, and no count
-        _ if k == Kind::Files && !(app.files_page_open() && !app.files.form() && !app.files_details_beside()) => {
+        _ if k == Kind::Files && !(app.files_page_open() && !app.files.form() && !app.files_details_beside() && !app.files_panel()) => {
             // its count, then its order (v0.169): a click on them takes the next order
             let rows = app.folder.as_ref().map(|(_, _, rows)| rows);
             let count = rows
@@ -1360,7 +1368,8 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
 fn crumbs(app: &App) -> Option<Vec<(String, Option<Target>)>> {
     use crate::search::b64;
     app.files_pane_view()?;
-    let page = app.files_page_open() && !app.files_details_beside();
+    // the panel stands over the list, whose place the line still says
+    let page = app.files_page_open() && !app.files_details_beside() && !app.files_panel();
     let (_, _, rows) = app.folder.as_ref().filter(|_| !page)?;
     let here = rows.here.as_deref()?;
     // the notes page names the folders from the notes folder down, its floor (crate::notes)
@@ -1496,9 +1505,11 @@ struct Keys {
 impl Keys {
     fn new(app: &App, m: &Metrics, room: f64) -> Keys {
         if let Some(places) = app.key_places(app.preview_pages.max(1)) {
+            // a page of rows: the four places alone, every other key a chip in the actions panel (line 103); elsewhere (a
+            // preview) the keys no place takes on a line of their own
             let mut groups: Vec<(f64, crate::ui::KeyGroup)> = places.more.iter().map(|g| (Keys::span(m, g), g.clone())).collect();
             // undo never adds a line, as below: the receipt's line names its key
-            if groups.len() == 1 && crate::ui::is_undo(&groups[0].1) {
+            if app.keys_in_panel() || (groups.len() == 1 && crate::ui::is_undo(&groups[0].1)) {
                 groups.clear();
             }
             return Keys {
@@ -1743,6 +1754,9 @@ enum K {
     Facts(Vec<(String, String)>),
     /// A setting in one row (C3, v0.161): its name, then its options side by side.
     Choice(choice::Choice),
+    /// A row with a word at its end in the smaller text: what a step of spark's plan was, the page a row lives on
+    /// (#a6-home-redesign, lines 119 and 120).
+    Aside(Box<K>, String),
     /// The screens to scale (v0.167).
     Map(Box<screens::Shown>),
     /// A month in a page (v0.174): a week a line, each day's reminders in it.
@@ -2026,6 +2040,11 @@ fn files_line(m: &Metrics, l: &files::Line) -> Option<(f64, K)> {
 }
 
 /// The rows of a list of items: each item the row its kind has, the picks counted as the app counts them.
+/// The room the small word at a row's end takes, with its air (App::row_end_word).
+fn end_room(app: &App, m: &Metrics, it: &Item) -> f64 {
+    app.row_end_word(it).map_or(0.0, |w| (cells(&w) + 2) as f64 * m.sw)
+}
+
 fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec<Row> {
     let m = pen.m;
     let picks: Vec<usize> = items.iter().enumerate().filter(|(_, it)| app.pickable_item(it)).map(|(i, _)| i).collect();
@@ -2145,7 +2164,8 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             Item::Ask => {
                 let words: String = app.input.split_whitespace().collect::<Vec<_>>().join(" ");
-                Some((one, plain("ask spark", words)))
+                let said = if app.spark_ready() { words } else { spark_theme::lang::tr("spark is off") };
+                Some((one, plain("ask spark", said)))
             }
             Item::Calc(crate::calc::Calc::Answer(answer)) => Some((one, plain(&format!("= {answer}"), spark_theme::lang::tr("Enter copies it")))),
             Item::Calc(crate::calc::Calc::Reason(why)) => {
@@ -2208,7 +2228,8 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Row(..) | Item::Folder(_) if shape.c3 => app.row_ref(it).map(|row| {
                 if let Some(map) = &row.map {
                     (screens::height(m, 0.0), K::Map(Box::new(screens::Shown::of(app, map))))
-                } else if let Some((h, c)) = rhythm.as_ref().and_then(|r| choice::of(app, m, it, room, r)) {
+                } else if let Some((h, c)) = rhythm.as_ref().and_then(|r| choice::of(app, m, it, room - end_room(app, m, it), r)) {
+                    // its options keep clear of the page's word at its end (lines 116 and 120)
                     (h, K::Choice(c))
                 } else if row.id.starts_with("theme:detail:") {
                     (one, K::Fact(row.text.clone(), row.columns.join(crate::ui::SEP)))
@@ -2237,6 +2258,18 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // a row of help that opens a page (#a4-help): its words, and its key where the task is one
             Item::HelpGo(_, words, key) => Some((help_h(m, room, words, key), help_row(words, key, false))),
             Item::HelpAll(_, words) => Some((one, help_row(words, "", false))),
+            // a step of spark's plan: the row it changes as it will be, or an action in its words (crate::plan)
+            Item::Planned(n) => Some(match app.planned_row(it) {
+                // its options keep clear of what it was, at the row's end: a list that does not fit shows its value alone
+                Some(row) => rhythm
+                    .as_ref()
+                    .and_then(|r| choice::of(app, m, it, room - end_room(app, m, it), r))
+                    .map(|(h, c)| (h, K::Choice(c.still())))
+                    .unwrap_or_else(|| (one, of_row(row))),
+                None => (one, plain(&app.planned_line(*n).unwrap_or_default(), String::new())),
+            }),
+            Item::Sub(s) => Some((one, plain(&s.name(app), String::new()))),
+            Item::PlanUndo => Some((one, plain(&spark_theme::lang::tr("undo"), app.plan_undo_words()))),
             Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| (one, of_row(r))),
             Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown()))),
             Item::Files(l) => {
@@ -2412,6 +2445,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             if let K::One { tail, .. } = &mut kind {
                 *tail = app.opens_page(it);
             }
+            if let Some(word) = app.row_end_word(it) {
+                kind = K::Aside(Box::new(kind), word);
+            }
             out.push(Row {
                 h,
                 pick: if shape.still { None } else { pick(at) },
@@ -2586,7 +2622,8 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         from: 0.0,
         to: g.w,
     };
-    let shape = Shape::LIST;
+    // what the words found: a setting is its own live row, its options side by side, as on its page (line 116)
+    let shape = if app.input.trim().is_empty() { Shape::LIST } else { Shape::PAGE };
     let key = format!("home\u{1f}{}", app.input);
     // a wide window (v0.174): the places at the left, the lit one's page beside them, a glimpse of what it holds
     if wide(pen.m, g.w) {
@@ -2633,6 +2670,10 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 
 /// Apps: the list, a page of its own, or an app's details beside the list where the window holds both.
 fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
+    // a window: an app's details are the actions panel over the list (line 113)
+    if app.apps_panel() {
+        return panel::app(app, pen, g, items);
+    }
     let m = *pen.m;
     let whole = Area {
         left: g.inset,
@@ -2656,24 +2697,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     // a wide window: the list keeps its column, the lit app has the rest, in large type, and no line stands between
     let wide = wide(&m, g.w);
-    let pane_w = ((g.w - 2.0 * g.inset) * 0.5).round().clamp(m.px(280.0), m.px(440.0));
-    let divide = if wide { m.px(WIDE_LIST) } else { whole.right - pane_w - m.px(16.0) };
-    // beside each other, a bar ends at the line between them
-    let left = Area {
-        right: divide - m.px(if wide { 24.0 } else { 16.0 }),
-        to: divide,
-        ..whole
-    };
-    let right = Area {
-        left: if wide { m.px(WIDE_PAGE) } else { divide + m.px(16.0) },
-        from: if wide { m.px(WIDE_PAGE) - m.px(12.0) } else { divide + 1.0 },
-        ..whole
-    };
-    let between = |pen: &mut Pen| {
-        if !wide {
-            pen.fill(divide, whole.top + m.px(8.0), 1.0, whole.bottom - whole.top - m.px(16.0), pen.t.lit);
-        }
-    };
     let narrow = Shape::APPS_BESIDE;
     let page = Shape::DETAILS;
     let room = |a: Area| a.right - a.left - m.px(36.0);
@@ -2823,98 +2846,8 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         }
         return;
     }
+    // a window keeps no details beside the list: F9 opens the panel (line 104), its page the whole window (line 089)
     match (beside, listing, subject) {
-        // the list holds the keys, the lit app's details stand beside it
-        (true, true, _) if lit_app().is_some() => {
-            let id = lit_app().unwrap_or_default();
-            let rows = rows_of(app, pen, items, narrow, room(left));
-            list(
-                pen,
-                &rows,
-                ListSpec {
-                    area: left,
-                    lit: lit(app),
-                    shape: narrow,
-                    scroll: app.scroll,
-                    key: own,
-                },
-            );
-            between(pen);
-            let about = Page::Details(id.clone());
-            let lines: Vec<Item> = app.apps.lines_of(&about, 60, "", 0).into_iter().map(Item::Apps).collect();
-            let still = page.still();
-            let rows = about_app(app, pen, &id, rows_of(app, pen, &lines, still, room(right)), room(right), wide);
-            let off = list(
-                pen,
-                &rows,
-                ListSpec {
-                    area: right,
-                    lit: None,
-                    shape: still,
-                    scroll: 0,
-                    key: named(&about, ""),
-                },
-            );
-            pane_targets(pen, &rows, right, off);
-        }
-        // a wide window with no app lit (the line holds the keys, or a row that is no app): the list keeps its
-        // column, so nothing moves when an app is lit
-        (true, true, _) if wide => {
-            let rows = rows_of(app, pen, items, narrow, room(left));
-            list(
-                pen,
-                &rows,
-                ListSpec {
-                    area: left,
-                    lit: lit(app),
-                    shape: narrow,
-                    scroll: app.scroll,
-                    key: own,
-                },
-            );
-        }
-        // the details hold the keys, the list stands beside them with their app lit
-        (true, false, Some(id)) if app.apps.root_lists() => {
-            let (root, query) = app
-                .apps
-                .root()
-                .map(|(p, n)| (p.clone(), n.query.clone()))
-                .unwrap_or((Page::List, String::new()));
-            let lines: Vec<Item> = app.apps.lines_of(&root, 60, &query, 0).into_iter().map(Item::Apps).collect();
-            let still = narrow.still();
-            let mut rows = rows_of(app, pen, &lines, still, room(left));
-            // the app the details are of is the lit one, by a pick no row of the app's has
-            for r in rows.iter_mut() {
-                if matches!(&r.k, K::App(_, _, _, a) if *a == id) {
-                    r.pick = Some(usize::MAX);
-                }
-            }
-            list(
-                pen,
-                &rows,
-                ListSpec {
-                    area: left,
-                    lit: Some(usize::MAX),
-                    shape: still,
-                    scroll: 0,
-                    key: named(&root, &query),
-                },
-            );
-            pen.hits.retain(|h| h.target != Target::Pick(usize::MAX));
-            between(pen);
-            let rows = about_app(app, pen, &id, rows_of(app, pen, items, page, room(right)), room(right), wide);
-            list(
-                pen,
-                &rows,
-                ListSpec {
-                    area: right,
-                    lit: lit(app),
-                    shape: page,
-                    scroll: app.scroll,
-                    key: own,
-                },
-            );
-        }
         // a page about an app, alone: who it is first
         (_, false, Some(id)) => {
             let rows = about_app(app, pen, &id, rows_of(app, pen, items, full, room(whole)), room(whole), false);
@@ -4113,64 +4046,98 @@ fn pane_rows(app: &App, m: &Metrics, pane: &files::Pane) -> Vec<Row> {
 /// the actions' rows). The folder alone and a selected set have their name and what they hold.
 fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f64, tall: f64, shows: bool) -> Vec<Row> {
     let m = pen.m;
-    let sep = crate::ui::SEP;
     let mut out: Vec<Row> = vec![];
-    let mut facts: Vec<(&str, String)> = vec![];
+    if let Some(r) = a.row.as_ref().filter(|r| shows && a.checked.is_empty() && r.page.is_some()) {
+        out.push(file_shown(app, m, r, room, tall));
+    }
+    if out.is_empty() {
+        out.push(Row {
+            h: m.px(8.0),
+            pick: None,
+            k: K::Gap(m.px(8.0)),
+        });
+    }
+    let cells_wide = ((room - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
+    out.push(Row {
+        h: m.px(44.0),
+        pick: None,
+        k: K::Words(cut_middle(&a.title, cells_wide), Size::Main, false, true),
+    });
+    out.extend(file_facts(app, m, a, room).into_iter().map(|(label, value)| Row {
+        h: m.px(28.0),
+        pick: None,
+        k: K::Fact(label.to_string(), value),
+    }));
+    if !body.is_empty() {
+        out.push(Row {
+            h: m.px(17.0),
+            pick: None,
+            k: K::Rule,
+        });
+        out.extend(body);
+    }
+    out
+}
+
+/// What a file shows, in a box `room` wide: its picture, its sound, its first lines, or the words that say there is
+/// nothing to show; the box empty while its page is on its way.
+fn file_shown(app: &App, m: &Metrics, r: &crate::model::Row, room: f64, tall: f64) -> Row {
+    let page = frame::peeked(app, r);
+    let none = || K::Shown {
+        picture: None,
+        lines: vec![],
+        say: String::new(),
+        large: false,
+    };
+    let k = match page {
+        Some(pg) if pg.picture.is_some() => K::Shown {
+            picture: pg.picture.clone().map(|f| (f, None)),
+            lines: vec![],
+            say: String::new(),
+            large: false,
+        },
+        Some(pg) if pg.sound.is_some() => K::Shown {
+            picture: pg.sound.clone().map(|(f, wave)| (f, Some(wave))),
+            lines: vec![],
+            say: String::new(),
+            large: false,
+        },
+        Some(pg) if !pg.lines.is_empty() => K::Shown {
+            picture: None,
+            lines: pg.lines.clone(),
+            say: String::new(),
+            large: false,
+        },
+        // a page that came with nothing on it says so; one on its way leaves the box empty
+        Some(pg) => K::Shown {
+            picture: None,
+            lines: vec![],
+            say: pg.say.clone().unwrap_or_else(|| spark_theme::lang::tr("nothing to show").to_string()),
+            large: false,
+        },
+        None => none(),
+    };
+    // one height whatever the file shows, so the rows under it stand still from one file to the next
+    let h = (room * 0.625).round().min((tall * 0.4).round()).max(m.px(60.0));
+    Row {
+        h: h + m.px(16.0),
+        pick: None,
+        k,
+    }
+}
+
+/// A file's facts, a label and a value each: its kind and what its page says of it, its size, when it changed, where
+/// it is. The folder alone and a selected set: what they hold, and their size.
+fn file_facts(app: &App, m: &Metrics, a: &files::Actions, room: f64) -> Vec<(&'static str, String)> {
+    let sep = crate::ui::SEP;
+    let mut facts: Vec<(&'static str, String)> = vec![];
     if !a.checked.is_empty() {
         let size: u64 = a.checked.iter().map(files::row_size).sum();
         if size > 0 {
             facts.push(("size", files::size_words(size)));
         }
     } else if let Some(r) = &a.row {
-        let page = app
-            .files
-            .peek
-            .as_ref()
-            .filter(|pk| Some(&pk.uri) == r.page.as_ref())
-            .and_then(|pk| pk.page.as_ref());
-        if shows && r.page.is_some() {
-            let none = || K::Shown {
-                picture: None,
-                lines: vec![],
-                say: String::new(),
-                large: false,
-            };
-            let k = match page {
-                Some(pg) if pg.picture.is_some() => K::Shown {
-                    picture: pg.picture.clone().map(|f| (f, None)),
-                    lines: vec![],
-                    say: String::new(),
-                    large: false,
-                },
-                Some(pg) if pg.sound.is_some() => K::Shown {
-                    picture: pg.sound.clone().map(|(f, wave)| (f, Some(wave))),
-                    lines: vec![],
-                    say: String::new(),
-                    large: false,
-                },
-                Some(pg) if !pg.lines.is_empty() => K::Shown {
-                    picture: None,
-                    lines: pg.lines.clone(),
-                    say: String::new(),
-                    large: false,
-                },
-                // a page that came with nothing on it says so; one on its way leaves the box empty
-                Some(pg) => K::Shown {
-                    picture: None,
-                    lines: vec![],
-                    say: pg.say.clone().unwrap_or_else(|| spark_theme::lang::tr("nothing to show").to_string()),
-                    large: false,
-                },
-                None => none(),
-            };
-            // one height whatever the file shows, so the rows under it stand still from one file to the next
-            let h = (room * 0.625).round().min((tall * 0.4).round()).max(m.px(60.0));
-            out.push(Row {
-                h: h + m.px(16.0),
-                pick: None,
-                k,
-            });
-        }
+        let page = frame::peeked(app, r);
         let wide = r.wide.clone().unwrap_or_default();
         let or = |w: usize, c: usize| {
             wide.get(w)
@@ -4231,33 +4198,7 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
             facts.push(("size", size.to_string()));
         }
     }
-    if out.is_empty() {
-        out.push(Row {
-            h: m.px(8.0),
-            pick: None,
-            k: K::Gap(m.px(8.0)),
-        });
-    }
-    let cells_wide = ((room - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
-    out.push(Row {
-        h: m.px(44.0),
-        pick: None,
-        k: K::Words(cut_middle(&a.title, cells_wide), Size::Main, false, true),
-    });
-    out.extend(facts.into_iter().map(|(label, value)| Row {
-        h: m.px(28.0),
-        pick: None,
-        k: K::Fact(label.to_string(), value),
-    }));
-    if !body.is_empty() {
-        out.push(Row {
-            h: m.px(17.0),
-            pick: None,
-            k: K::Rule,
-        });
-        out.extend(body);
-    }
-    out
+    facts
 }
 
 /// A folder as a page names it: the home folder by that name, as GNOME Files and Windows name it, not "~" (v0.190).
@@ -4319,7 +4260,8 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
     // the details' own rows, told apart: what it shows, its name, the kind's line, its facts, what you do with it
     let (mut name, mut what, mut pairs, mut content, mut steps) = (about.title.clone(), vec![], vec![], None, vec![]);
     let mut acts = false;
-    for r in about_file(app, pen, &about, body, 1e6, 0.0, true) {
+    // what the file shows only where previews are on (#a6-home-redesign, line 111)
+    for r in about_file(app, pen, &about, body, 1e6, 0.0, app.cfg.previews) {
         match r.k {
             K::Rule => acts = true,
             _ if acts => steps.push(r),
@@ -4859,6 +4801,25 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             );
             pane_targets(pen, &rows, right, off);
         }
+        return;
+    }
+    if let (true, files::Page::Actions(about)) = (app.files_panel(), &app.files.page) {
+        // the actions panel over the list, which keeps its width and its words (#a6-home-redesign, line 113)
+        let rows = rows_of(app, pen, &list_items, rows_shape, room(whole, rows_shape));
+        let mark = pen.hits.len();
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: whole,
+                lit: list_lit,
+                shape: rows_shape,
+                scroll: list_scroll,
+                key: own,
+            },
+        );
+        retarget(pen, mark, Target::ListRow);
+        panel::files(app, pen, g, about, items);
         return;
     }
     if over {

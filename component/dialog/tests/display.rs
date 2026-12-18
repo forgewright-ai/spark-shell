@@ -387,9 +387,11 @@ fn left_and_right_choose_a_screen_and_enter_opens_it() {
     );
     a.sel = 5;
     assert_eq!(keys(&a), all);
-    // on the bar they are one chip, the modifier said once
+    // the move is no place of the key row's: F9's panel names it, one chip, the modifier said once (line 103)
+    a.sel = 0;
+    a.hint_key(HintKey::Actions);
     let s = frame(&mut a, 600.0, 800.0);
-    word(&s, "Ctrl+\u{2190} \u{2192} \u{2191} \u{2193}");
+    assert!(word(&s, "Ctrl+\u{2190} \u{2192} \u{2191} \u{2193}").0 >= 280.0, "in the panel");
 }
 
 #[test]

@@ -34,38 +34,31 @@ text 48 337 Main d8dee9 false "sda"
 text 248 341 Small aeb5c2 false "Fixture Disk, 476.9 GB"
 text 48 381 Main d8dee9 false "sda1"
 text 248 385 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
-fill 24 742 552 1 4c525e
-text 24 759 Small d8dee9 false "back"
-fill 60 756 37 21 4c525e
-fill 60 756 37 1 aeb5c2
-fill 60 776 37 1 aeb5c2
-fill 60 757 1 19 aeb5c2
-fill 96 757 1 19 aeb5c2
-text 68 759 Small d8dee9 false "Esc"
-text 162 759 Small d8dee9 false "open"
-fill 198 756 51 21 4c525e
-fill 198 756 51 1 aeb5c2
-fill 198 776 51 1 aeb5c2
-fill 198 757 1 19 aeb5c2
-fill 248 757 1 19 aeb5c2
-text 206 759 Small d8dee9 false "Enter"
-text 300 759 Small 8c93a0 false "change"
-fill 350 756 37 1 8c93a0
-fill 350 776 37 1 8c93a0
-fill 350 757 1 19 8c93a0
-fill 386 757 1 19 8c93a0
-text 358 759 Small 8c93a0 false "← →"
-text 438 759 Small d8dee9 false "actions"
-fill 495 756 30 21 4c525e
-fill 495 756 30 1 aeb5c2
-fill 495 776 30 1 aeb5c2
-fill 495 757 1 19 aeb5c2
-fill 524 757 1 19 aeb5c2
-text 503 759 Small d8dee9 false "F9"
-text 24 803 Small d8dee9 false "view"
-fill 60 800 30 21 4c525e
-fill 60 800 30 1 aeb5c2
-fill 60 820 30 1 aeb5c2
+fill 24 786 552 1 4c525e
+text 24 803 Small d8dee9 false "back"
+fill 60 800 37 21 4c525e
+fill 60 800 37 1 aeb5c2
+fill 60 820 37 1 aeb5c2
 fill 60 801 1 19 aeb5c2
-fill 89 801 1 19 aeb5c2
-text 68 803 Small d8dee9 false "F3"
+fill 96 801 1 19 aeb5c2
+text 68 803 Small d8dee9 false "Esc"
+text 162 803 Small d8dee9 false "open"
+fill 198 800 51 21 4c525e
+fill 198 800 51 1 aeb5c2
+fill 198 820 51 1 aeb5c2
+fill 198 801 1 19 aeb5c2
+fill 248 801 1 19 aeb5c2
+text 206 803 Small d8dee9 false "Enter"
+text 300 803 Small 8c93a0 false "change"
+fill 350 800 37 1 8c93a0
+fill 350 820 37 1 8c93a0
+fill 350 801 1 19 8c93a0
+fill 386 801 1 19 8c93a0
+text 358 803 Small 8c93a0 false "← →"
+text 438 803 Small d8dee9 false "actions"
+fill 495 800 30 21 4c525e
+fill 495 800 30 1 aeb5c2
+fill 495 820 30 1 aeb5c2
+fill 495 801 1 19 aeb5c2
+fill 524 801 1 19 aeb5c2
+text 503 803 Small d8dee9 false "F9"
