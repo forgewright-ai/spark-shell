@@ -100,7 +100,10 @@ fn outside_or_over(label: &str, texts: &[Drawn], w: f64) -> Vec<String> {
 /// Each line of the list starts with a sign in the margin, a name at one of the two edges, or a value.
 fn edges(label: &str, texts: &[Drawn], top: f64, bottom: f64, w: f64, m: &Metrics) -> Vec<String> {
     let mut lines: Vec<(f64, f64)> = vec![];
-    for (x, y, ..) in texts.iter().filter(|t| matches!(t.3, Size::Main | Size::Lead) && t.1 >= top && t.1 < bottom) {
+    // a gauge's mark is a size larger and starts its line; a size's specimen letters stand in their columns, no line's
+    // start
+    let mark = |t: &Drawn| t.3 == Size::Lead && !t.4.chars().any(char::is_alphanumeric);
+    for (x, y, ..) in texts.iter().filter(|t| (t.3 == Size::Main || mark(t)) && t.1 >= top && t.1 < bottom) {
         match lines.iter_mut().find(|l| (l.0 - y).abs() < m.px(6.0)) {
             Some(l) => l.1 = l.1.min(*x),
             None => lines.push((*y, *x)),

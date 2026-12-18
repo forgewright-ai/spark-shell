@@ -13,8 +13,7 @@ fn every_page_holds_the_grid() {
 /// The grid holds at the text sizes home takes, smaller and larger than the desk's (line 072).
 #[test]
 fn every_page_holds_the_grid_at_each_text_size() {
-    // 16 points: a size's specimens start 27 px before the stop (open, arc 1)
-    let found = grid::every_size_of_text(&[10.0, 14.0]);
+    let found = grid::every_size_of_text(&[10.0, 14.0, 16.0]);
     assert!(found.is_empty(), "{} problems: {found:#?}", found.len());
 }
 

@@ -104,8 +104,8 @@ pub(super) fn switch_at(pen: &mut Pen, on: bool, x: f64, base: f64) -> f64 {
     3.0 * m.cw + pen.text(x + 3.0 * m.cw, base, &spark_theme::lang::tr(word), Size::Main, color, false)
 }
 
-/// Where a list is drawn and how: its area, the row lit, whether the list has the keys, its rows' shape, how many
-/// rows it is scrolled by, and its name among the frame's lists.
+/// Where a list is drawn and how: its area, the row lit, its rows' shape, how many rows it is scrolled by, and its
+/// name among the frame's lists.
 pub(super) struct ListSpec {
     pub area: Area,
     pub lit: Option<usize>,
