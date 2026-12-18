@@ -8480,7 +8480,7 @@ if [ -n "${SPARK_SHELL_PAGES:-}" ]; then
     # what no stand-in covers is written as a placeholder: the clone's folder and a stand-in's hardware address
     for s in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$SRC"); do
         ( PATH=$_pg/bin:$PATH; mcp "$s" "$(rq 1 resources/read "$(jq -cn --arg u "spark-shell://$s/rows" '{uri: $u}')")" ) || :
-        ans 1 | jq -r '.result.contents[0].text' | jq . | sed -E -e "s|$H|~|g" -e "s|$REPO|~/.spark-shell|g" \
+        ans 1 | jq -r '.result.contents[0].text' | jq -a . | sed -E -e "s|$H|~|g" -e "s|$REPO|~/.spark-shell|g" \
             -e 's/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/XX:XX:XX:XX:XX:XX/g' > "$_pg/$s.json"
     done
     rm -f "$SPARK_SHELL_ROOT/etc/resolv.conf"

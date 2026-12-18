@@ -1,6 +1,6 @@
 {
   "title": "apps",
-  "state": "every app allowed · Enter opens one",
+  "state": "every app allowed \u00b7 Enter opens one",
   "rows": [
     {
       "id": "apps:terminal",

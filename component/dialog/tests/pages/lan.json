@@ -1,6 +1,6 @@
 {
   "title": "lan",
-  "state": "up · 192.0.2.10",
+  "state": "up \u00b7 192.0.2.10",
   "rows": [
     {
       "id": "lan:network-settings eth0",

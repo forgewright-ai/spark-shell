@@ -13,7 +13,7 @@
       ],
       "children": "spark-shell://system/rows/check",
       "group": null,
-      "line": "check · test the setup and fix problems",
+      "line": "check \u00b7 test the setup and fix problems",
       "page": "spark-shell://system/page/c3lzdGVtOmNoZWNr"
     },
     {
@@ -27,7 +27,7 @@
       ],
       "children": "spark-shell://system/rows/updates",
       "group": null,
-      "line": "updates · update spark-shell and the system",
+      "line": "updates \u00b7 update spark-shell and the system",
       "page": "spark-shell://system/page/c3lzdGVtOnVwZGF0ZXM"
     },
     {
@@ -41,7 +41,7 @@
       ],
       "children": "spark-shell://system/rows/space",
       "group": null,
-      "line": "space · see what uses the disk",
+      "line": "space \u00b7 see what uses the disk",
       "page": "spark-shell://system/page/c3lzdGVtOnNwYWNl"
     },
     {
@@ -55,7 +55,7 @@
       ],
       "children": "spark-shell://system/rows/running",
       "group": null,
-      "line": "running · see what uses the cpu and memory",
+      "line": "running \u00b7 see what uses the cpu and memory",
       "page": "spark-shell://system/page/c3lzdGVtOnJ1bm5pbmc"
     },
     {
@@ -69,7 +69,7 @@
       ],
       "children": "spark-shell://system/rows/software",
       "group": null,
-      "line": "software · installed packages and their licenses",
+      "line": "software \u00b7 installed packages and their licenses",
       "page": "spark-shell://system/page/c3lzdGVtOnNvZnR3YXJl"
     },
     {
@@ -83,7 +83,7 @@
       ],
       "children": "spark-shell://system/rows/details",
       "group": null,
-      "line": "about · the machine, the project, the license, the credits",
+      "line": "about \u00b7 the machine, the project, the license, the credits",
       "page": "spark-shell://system/page/c3lzdGVtOmFib3V0"
     }
   ],

@@ -1,6 +1,6 @@
 {
   "title": "touchpad",
-  "state": "tap to click on · natural scroll off",
+  "state": "tap to click on \u00b7 natural scroll off",
   "rows": [
     {
       "id": "touchpad:row:speed",

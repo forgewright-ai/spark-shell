@@ -1,11 +1,11 @@
 {
   "title": "bat",
-  "state": "80% · discharging · 2:00 left",
+  "state": "80% \u00b7 discharging \u00b7 2:00 left",
   "rows": [
     {
       "id": "bat:row:charge",
       "sign": "blank",
-      "text": "charge 80% · discharging",
+      "text": "charge 80% \u00b7 discharging",
       "tool": null,
       "more": [],
       "columns": [],

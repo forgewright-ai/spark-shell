@@ -20,7 +20,7 @@
     {
       "id": "language:use es",
       "sign": "blank",
-      "text": "español",
+      "text": "espa\u00f1ol",
       "tool": {
         "name": "language_use",
         "arguments": {
@@ -35,7 +35,7 @@
     {
       "id": "language:use pt_BR",
       "sign": "blank",
-      "text": "português (Brasil)",
+      "text": "portugu\u00eas (Brasil)",
       "tool": {
         "name": "language_use",
         "arguments": {
