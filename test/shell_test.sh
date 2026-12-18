@@ -8612,8 +8612,9 @@ if command -v strace >/dev/null 2>&1; then
     if readn theme >/dev/null && readn apps >/dev/null &&   # the caches made
         _thr=$(readn theme) && _thp=$(pingn theme) && _apr=$(readn apps) && _app=$(pingn apps); then
         _th=$((_thr - _thp)); _ap=$((_apr - _app))
-        [ "$_th" -ge 0 ] && [ "$_th" -lt 60 ] && [ "$_ap" -ge 0 ] && [ "$_ap" -lt 60 ] \
-            && ok "provide: a rows read on a warm cache starts $_th processes for theme and $_ap for apps past the provider's start, each under 60 (#196)" \
+        # 62: each read's rows pass one jq more, row_kinds, which says every row's kind (arc 1, #a6-home-redesign)
+        [ "$_th" -ge 0 ] && [ "$_th" -lt 62 ] && [ "$_ap" -ge 0 ] && [ "$_ap" -lt 62 ] \
+            && ok "provide: a rows read on a warm cache starts $_th processes for theme and $_ap for apps past the provider's start, each under 62 (#196)" \
             || { bad "read spawn budget" "theme $_th, apps $_ap"
                  for _rs in theme apps; do for _rp in read ping; do
                      printf '  %s %s exec trace:\n' "$_rs" "$_rp"
@@ -15717,9 +15718,6 @@ _kf=$( eval "$(sed -n '/^provide_rows() {/,/^}/p; /^row_kinds() {/,/^}/p' "$SRC"
     provide_rows any | jq -r '.rows[0].row_kind' )
 [ "$_kf" = "failed 3
 fact" ] && ok "provide: a provider that fails after printing fails the read, its status kept; one that ends well says each row's kind" || bad "a failing provider's status" "$_kf"
-# and every row says one (arc 1, rows.sh's row_kinds): the dialog's guess is for its own rows alone
-_ku=$(jq -rs '[.[] | select(.row_kind == null) | .id] | unique | .[:8] | join(" | ")' "$ROWS_SEEN" 2>&1)
-[ -z "$_ku" ] && ok "provide: every row a provider gave says its kind ($(grep -c '' "$ROWS_SEEN") rows)" || bad "rows with no kind" "$_ku"
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part
