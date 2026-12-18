@@ -576,7 +576,8 @@ fn a_screens_page_is_its_settings_on_one_column() {
     (a.in_list, a.sel) = (true, 0);
     assert_eq!(kind(&a), Kind::Page);
     let s = frame(&mut a, 600.0, 800.0);
-    let column = word(&s, "on").0;
+    // a switch's two cells stand at the column, its word three cells on (line 046)
+    let column = word(&s, "on").0 - 3.0 * M.cw;
     for w in ["this one", "1920x1080 60 Hz", "upright"] {
         assert_eq!(word(&s, w).0, column, "{w}");
     }

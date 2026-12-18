@@ -248,9 +248,9 @@ fn an_amount_is_a_gauge_from_the_column_and_every_stop_a_tap() {
     (a.in_list, a.sel) = (true, 0);
     let s = frame(&mut a, 600.0, 800.0);
     let column = word(&s, "clock").0;
-    assert_eq!(word(&s, "on").0, column);
+    assert_eq!(word(&s, "on").0 - 3.0 * M.cw, column, "the switch's cells at the column, its word after them");
     // idle at its second stop and lock at its fourth: Stone's full cells from the column, in the accent
-    let full: Vec<_> = words(&s).into_iter().filter(|w| w.0.starts_with('\u{25b0}') && w.1 == column).collect();
+    let full: Vec<_> = words(&s).into_iter().filter(|w| w.0.starts_with('\u{25b0}') && w.1 == column && w.0 != "\u{25b0}\u{25b0}").collect();
     assert!(full.len() == 2 && full.iter().all(|w| w.4 == ACCENT), "{full:?}");
     for value in ["10 min", "20 min"] {
         let (x, _, size, color) = word(&s, value);

@@ -32,6 +32,22 @@ impl Pen<'_> {
     }
 }
 
+/// A switch (lines 046, 060): two cells and one word, off then on. On, both cells and the word in the accent; off, the
+/// first cell in the unlit tone, the second empty, and the word muted. Its state shows three ways: the filled cell, its
+/// color and the word. Drawn from `x`, its baseline on `base`; its width.
+pub(super) fn switch_at(pen: &mut Pen, on: bool, x: f64, base: f64) -> f64 {
+    let (m, g, t) = (*pen.m, pen.glyphs, pen.t);
+    let unlit = spark_theme::contrast::unlit(t.muted, t.panel, t.lit);
+    if on {
+        pen.text(x, base, &g.gauge_on.repeat(2), Size::Main, t.accent, false);
+    } else {
+        pen.text(x, base, g.gauge_on, Size::Main, unlit, false);
+        pen.text(x + m.cw, base, g.gauge_off, Size::Main, unlit, false);
+    }
+    let (word, color) = if on { ("on", t.accent) } else { ("off", t.muted) };
+    3.0 * m.cw + pen.text(x + 3.0 * m.cw, base, &spark_theme::lang::tr(word), Size::Main, color, false)
+}
+
 /// Where a list is drawn and how: its area, the row lit, whether the list has the keys, its rows' shape, how many
 /// rows it is scrolled by, and its name among the frame's lists.
 pub(super) struct ListSpec {
@@ -447,7 +463,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
 
 /// What stands at a row's end, drawn back from `e`: a value, a switch, a stepper. Where the row's name may end.
 fn row_end(pen: &mut Pen, c: &Placed, at_end: &End, mut e: f64, nx: f64, base: f64, name: &str) -> f64 {
-    let (m, t, glyphs, on) = (*pen.m, pen.t, pen.glyphs, c.on);
+    let (m, t, on) = (*pen.m, pen.t, c.on);
     match at_end {
         End::None => {}
         End::Words(v) => {
@@ -460,13 +476,9 @@ fn row_end(pen: &mut Pen, c: &Placed, at_end: &End, mut e: f64, nx: f64, base: f
             e -= pen.text_end(e, base, &v, Size::Small, t.muted, false) + m.px(END_AIR);
         }
         End::Switch(is_on) => {
-            let (glyph, gc, word, wc) = if *is_on {
-                (glyphs.dot, t.accent, "on", t.ink)
-            } else {
-                (glyphs.ring, t.muted, "off", t.muted)
-            };
-            e -= pen.text_end(e, base, &spark_theme::lang::tr(word), Size::Small, wc, false) + m.sw;
-            e -= pen.text_end(e, base, glyph, Size::Small, gc, false) + m.px(8.0);
+            let w = 3.0 * m.cw + pen.width(&spark_theme::lang::tr(if *is_on { "on" } else { "off" }), Size::Main);
+            switch_at(pen, *is_on, e - w, base);
+            e -= w + m.px(END_AIR);
         }
         End::Stepper(v, less, more, widest) => {
             // the room of the widest value, so the arrows stand still as it changes

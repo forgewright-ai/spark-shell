@@ -27,14 +27,12 @@ text 48 205 Small 88c0d0 true "battery"
 fill 0 229 696 68 4c525e
 text 48 241 Main d8dee9 true "low battery"
 text 48 265 Main d8dee9 true "warning"
-text 248 241 Main 88c0d0 false "on"
-fill 248 262 20 2 88c0d0
-text 300 241 Main aeb5c2 false "off"
+text 248 241 Main 88c0d0 false "▰▰"
+text 278 241 Main 88c0d0 false "on"
 text 48 309 Main d8dee9 false "shut down at"
 text 48 333 Main d8dee9 false "low battery"
-text 248 309 Main 88c0d0 false "on"
-fill 248 330 20 2 88c0d0
-text 300 309 Main aeb5c2 false "off"
+text 248 309 Main 88c0d0 false "▰▰"
+text 278 309 Main 88c0d0 false "on"
 text 792 164 Title2 d8dee9 false "low battery warning"
 text 792 306 Small aeb5c2 false "windows"
 text 792 328 Main d8dee9 false "none open"

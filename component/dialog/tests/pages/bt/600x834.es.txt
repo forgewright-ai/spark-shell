@@ -32,9 +32,8 @@ text 68 145 Main d8dee9 true "MAJOR V"
 text 48 189 Main d8dee9 false "○"
 text 68 189 Main d8dee9 false "Buds"
 text 48 233 Main d8dee9 false "bluetooth"
-text 248 233 Main 88c0d0 false "activado"
-fill 248 254 80 2 88c0d0
-text 352 233 Main aeb5c2 false "desactivado"
+text 248 233 Main 88c0d0 false "▰▰"
+text 278 233 Main 88c0d0 false "activado"
 text 48 293 Main d8dee9 false "buscar dispositivos nuevos"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"

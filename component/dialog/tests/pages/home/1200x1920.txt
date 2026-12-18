@@ -50,25 +50,22 @@ fill 312 310 60 2 88c0d0
 text 396 289 Main aeb5c2 false "rows"
 text 48 349 Small 88c0d0 true "search"
 text 48 385 Main d8dee9 false "search by meaning"
-text 248 385 Main 88c0d0 false "on"
-fill 248 406 20 2 88c0d0
-text 300 385 Main aeb5c2 false "off"
+text 248 385 Main 88c0d0 false "▰▰"
+text 278 385 Main 88c0d0 false "on"
 text 48 445 Small 88c0d0 true "clipboard"
 text 48 481 Main d8dee9 false "clipboard history"
-text 248 481 Main aeb5c2 false "on"
-text 300 481 Main 88c0d0 false "off"
-fill 300 502 30 2 88c0d0
+text 248 481 Main 9ea5b2 false "▰"
+text 258 481 Main 9ea5b2 false "▱"
+text 278 481 Main aeb5c2 false "off"
 text 48 541 Small 88c0d0 true "ask"
 text 48 577 Main d8dee9 false "attach"
-text 248 577 Main 88c0d0 false "on"
-fill 248 598 20 2 88c0d0
-text 300 577 Main aeb5c2 false "off"
+text 248 577 Main 88c0d0 false "▰▰"
+text 278 577 Main 88c0d0 false "on"
 text 48 621 Main d8dee9 false "file types"
 text 200 625 Small aeb5c2 false "txt md"
 text 48 665 Main d8dee9 false "model"
-text 248 665 Main 88c0d0 false "on"
-fill 248 686 20 2 88c0d0
-text 300 665 Main aeb5c2 false "off"
+text 248 665 Main 88c0d0 false "▰▰"
+text 278 665 Main 88c0d0 false "on"
 sign 652 711 16 aeb5c2 opens
 text 48 709 Main d8dee9 false "talk"
 fill 24 1872 1152 1 4c525e

@@ -33,14 +33,12 @@ text 48 233 Small 88c0d0 true "bateria"
 fill 0 257 600 68 4c525e
 text 48 269 Main d8dee9 true "aviso de"
 text 48 293 Main d8dee9 true "bateria fraca"
-text 248 269 Main 88c0d0 false "ativado"
-fill 248 290 70 2 88c0d0
-text 342 269 Main aeb5c2 false "desativado"
+text 248 269 Main 88c0d0 false "▰▰"
+text 278 269 Main 88c0d0 false "ativado"
 text 48 337 Main d8dee9 false "desligar com"
 text 48 361 Main d8dee9 false "bateria fraca"
-text 248 337 Main 88c0d0 false "ativado"
-fill 248 358 70 2 88c0d0
-text 342 337 Main aeb5c2 false "desativado"
+text 248 337 Main 88c0d0 false "▰▰"
+text 278 337 Main 88c0d0 false "ativado"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e

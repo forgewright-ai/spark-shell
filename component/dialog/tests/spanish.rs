@@ -84,8 +84,8 @@ fn the_two_word_switch_says_its_words_in_spanish() {
     let s = scene(&mut a, 600.0, 800.0);
     let t = texts(&s);
     let (on, off) = (tr("on"), tr("off"));
-    assert_eq!(t.iter().filter(|w| w.0 == on).count(), 2, "activado on both rows: {t:?}");
-    assert_eq!(t.iter().filter(|w| w.0 == off).count(), 2, "desactivado on both rows");
+    assert_eq!(t.iter().filter(|w| w.0 == on).count(), 1, "activado on the row that is on: {t:?}");
+    assert_eq!(t.iter().filter(|w| w.0 == off).count(), 1, "desactivado on the row that is off");
     assert!(!t.iter().any(|w| w.0 == "on" || w.0 == "off"), "no English word left: {t:?}");
 }
 

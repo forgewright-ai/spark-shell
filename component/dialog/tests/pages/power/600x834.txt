@@ -26,14 +26,12 @@ text 48 233 Small 88c0d0 true "battery"
 fill 0 257 600 68 4c525e
 text 48 269 Main d8dee9 true "low battery"
 text 48 293 Main d8dee9 true "warning"
-text 248 269 Main 88c0d0 false "on"
-fill 248 290 20 2 88c0d0
-text 300 269 Main aeb5c2 false "off"
+text 248 269 Main 88c0d0 false "▰▰"
+text 278 269 Main 88c0d0 false "on"
 text 48 337 Main d8dee9 false "shut down at"
 text 48 361 Main d8dee9 false "low battery"
-text 248 337 Main 88c0d0 false "on"
-fill 248 358 20 2 88c0d0
-text 300 337 Main aeb5c2 false "off"
+text 248 337 Main 88c0d0 false "▰▰"
+text 278 337 Main 88c0d0 false "on"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e

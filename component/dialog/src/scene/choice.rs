@@ -81,6 +81,8 @@ pub(super) struct Choice {
     base: f64,
     /// An amount: its gauge, and where it stands in the row.
     gauge: Option<(Gauge, f64, f64)>,
+    /// A switch: whether it is on, and where it stands in the row.
+    switch: Option<(bool, f64, f64)>,
 }
 
 /// How a page sets its rows of options: where the options start, how far apart its specimens stand, and whether they
@@ -106,11 +108,15 @@ struct Parts {
     /// Its page keeps its lists side by side.
     spread: bool,
     gauge: Option<Gauge>,
+    /// A switch, on or off (line 046).
+    switch: Option<bool>,
 }
 
 /// In the sheets' pixels: the options' column, the air beside an option's word, a specimen's
 /// row with its baseline and its caption's, the most its specimens stand apart, and the least between two.
 const COLUMN: f64 = 200.0;
+/// The cells a switch takes with its word, to stand on its name's line.
+const SWITCH_CELLS: f64 = 6.0;
 const NEAREST: f64 = 120.0;
 const AIR: f64 = 8.0;
 const TALL: f64 = 84.0;
@@ -225,11 +231,6 @@ fn specimen(app: &App, k: usize, v: &model::StepValue, on: bool) -> Opt {
     }
 }
 
-/// A switch's two sides, the one form every on and off setting has.
-fn on_off(on: bool) -> Vec<Opt> {
-    vec![word(&spark_theme::lang::tr("on"), 0, on), word(&spark_theme::lang::tr("off"), 1, !on)]
-}
-
 /// The row of one setting an item is, where it is one: a group of picks (its name, its picks side by side), a switch
 /// (on, off), a size, a value of a few short choices, else a value between its two words (less 35% more).
 fn parts(app: &App, item: &Item) -> Option<Parts> {
@@ -237,12 +238,13 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         return Some(Parts {
             name: spark_theme::lang::tr(name).to_string(),
             slots: 2,
-            opts: on_off(on),
+            opts: vec![],
             specimens: false,
             short: None,
             tail: false,
             spread: spread(app),
             gauge: None,
+            switch: Some(on),
         });
     }
     let row = app.row_ref(item)?;
@@ -257,6 +259,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         tail: false,
         spread: shown,
         gauge: None,
+        switch: None,
     };
     if let Item::Row(p, r) = item {
         if let Some(run) = app.choice_group(*p, *r) {
@@ -266,7 +269,10 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         }
     }
     if let Some(sw) = &row.switch {
-        return Some(words(&row.text, on_off(sw.on)));
+        return Some(Parts {
+            switch: Some(sw.on),
+            ..words(&row.text, vec![])
+        });
     }
     // a choice with a list behind it: the one in use stands where the options do
     if row.choice && row.children.is_some() && crate::appearance::display(app) {
@@ -476,6 +482,25 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
     p.wrap(m, r.column);
     let column = p.column(m, r.column);
     let target = m.row();
+    if let Some(on) = p.switch {
+        // on its name's line at the column, else under the name (line 055)
+        let lines = p.more_lines() as f64 * m.px(LINE);
+        let (x, y) = if room - column >= SWITCH_CELLS * m.cw {
+            (column, 0.0)
+        } else {
+            (0.0, target + lines)
+        };
+        let choice = Choice {
+            name: p.name,
+            opts: vec![],
+            specimens: false,
+            tail: false,
+            base: m.px(28.0),
+            gauge: None,
+            switch: Some((on, x, y)),
+        };
+        return Some(((y + target).max(target + lines), choice));
+    }
     if let Some(mut g) = p.gauge.take() {
         // on its name's line where its fewest cells stand there, else under the name; as many cells as the room holds
         let lines = p.more_lines() as f64 * m.px(LINE);
@@ -493,6 +518,7 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
             tail: false,
             base: m.px(28.0),
             gauge: Some((g, x, y)),
+            switch: None,
         };
         return Some(((y + target).max(target + lines), choice));
     }
@@ -519,6 +545,7 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
             tail: false,
             base,
             gauge: None,
+            switch: None,
         };
         return Some((bottom, choice));
     }
@@ -560,6 +587,7 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
         tail: p.tail,
         base: m.px(28.0),
         gauge: None,
+        switch: None,
     };
     Some(((y + target).max(target + lines), choice))
 }
@@ -586,6 +614,16 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
         let w = pen.text(at.x + at.set_in, b, line, Size::Main, pen.t.ink, at.on);
         if at.on && at.focus {
             pen.fill(at.x + at.set_in, b + m.px(5.0), w, 2.0, accent);
+        }
+    }
+    if let Some((on, sx, sy)) = c.switch {
+        let (x, y) = (at.x + sx, at.top + sy);
+        let w = super::layout::switch_at(pen, on, x, y + m.px(28.0));
+        // a click on the switch turns it over where the row stands (the settings list's page beside it); a click
+        // elsewhere on the row is the row's, whose Enter turns it over too (line 148)
+        if let Some(n) = at.pick {
+            let (top, bottom) = (y.max(at.area.top), (y + m.row()).min(at.area.bottom));
+            pen.hit(x - m.px(AIR), top, w + 2.0 * m.px(AIR), bottom - top, Target::Option(n, usize::from(on)));
         }
     }
     if let Some((g, gx, gy)) = &c.gauge {
@@ -697,6 +735,7 @@ mod tests {
             tail: false,
             spread: false,
             gauge: None,
+            switch: None,
         }
     }
 

@@ -30,9 +30,9 @@ text 248 153 Main 88c0d0 false "adaptive"
 fill 248 174 80 2 88c0d0
 text 352 153 Main aeb5c2 false "flat"
 text 48 197 Main d8dee9 false "natural scroll"
-text 248 197 Main aeb5c2 false "on"
-text 300 197 Main 88c0d0 false "off"
-fill 300 218 30 2 88c0d0
+text 248 197 Main 9ea5b2 false "▰"
+text 258 197 Main 9ea5b2 false "▱"
+text 278 197 Main aeb5c2 false "off"
 text 48 241 Main d8dee9 false "scroll speed"
 text 248 241 Main 88c0d0 false "▰▰▰▰"
 text 286 237 Lead 88c0d0 false "▰"

@@ -55,13 +55,12 @@ text 406 321 Main 88c0d0 false "do tema"
 fill 406 342 70 2 88c0d0
 text 48 365 Main d8dee9 false "bandeja"
 text 48 389 Main d8dee9 false "do sistema"
-text 248 365 Main aeb5c2 false "ativado"
-text 342 365 Main 88c0d0 false "desativado"
-fill 342 386 100 2 88c0d0
+text 248 365 Main 9ea5b2 false "▰"
+text 258 365 Main 9ea5b2 false "▱"
+text 278 365 Main aeb5c2 false "desativado"
 text 48 433 Main d8dee9 false "movimento"
-text 248 433 Main 88c0d0 false "ativado"
-fill 248 454 70 2 88c0d0
-text 342 433 Main aeb5c2 false "desativado"
+text 248 433 Main 88c0d0 false "▰▰"
+text 278 433 Main 88c0d0 false "ativado"
 text 48 493 Small 88c0d0 true "pad"
 text 48 529 Main d8dee9 false "posição"
 text 248 529 Main 88c0d0 false "na barra"
@@ -85,9 +84,9 @@ text 332 729 Main aeb5c2 false "nomes"
 text 406 729 Main 88c0d0 false "do tema"
 fill 406 750 70 2 88c0d0
 text 48 773 Main d8dee9 false "faixa"
-text 248 773 Main aeb5c2 false "ativado"
-text 342 773 Main 88c0d0 false "desativado"
-fill 342 794 100 2 88c0d0
+text 248 773 Main 9ea5b2 false "▰"
+text 258 773 Main 9ea5b2 false "▱"
+text 278 773 Main aeb5c2 false "desativado"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e

@@ -893,8 +893,12 @@ fn a_setting_is_one_row_its_options_side_by_side() {
     assert_eq!(aa, [Size::Small, Size::Main, Size::Lead, Size::Head]);
     word(&s, "auto");
     word(&s, "11");
-    // the switch: on and off
-    assert!(word(&s, "on").0 < word(&s, "off").0);
+    // the switch, off: its first cell, the second empty, then its word (line 046)
+    let off = word(&s, "off");
+    assert!(
+        words(&s).iter().any(|w| w.0 == "\u{25b1}" && w.2 == off.1 && w.1 < off.0),
+        "two cells before the word"
+    );
     // Right on the place takes the pick beside the one in use; the light stays on the row
     a.right();
     assert_eq!(a.keep_lit.as_deref(), Some("bar:bottom"));
@@ -3561,7 +3565,11 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
         json!([{"id": "mouse:row:x", "sign": "blank", "text": "natural scroll", "switch": {"on": true, "turn_on": call("a"), "turn_off": call("b")}}]),
     );
     let usual = sides(&build(&a, &nord(), &m, 600.0, 760.0, &[]), "natural scroll");
-    assert_eq!(usual.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(), ["on", "off"]);
+    assert_eq!(
+        usual.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(),
+        ["\u{25b0}\u{25b0}", "on"],
+        "two cells and a word (line 046)"
+    );
     for (view, name) in [(View::Models, "a model answers"), (View::Talk, "talk")] {
         let mut a = home();
         a.pixels = true;

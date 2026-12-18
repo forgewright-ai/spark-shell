@@ -46,13 +46,12 @@ text 322 297 Main aeb5c2 false "names"
 text 396 297 Main 88c0d0 false "the theme's"
 fill 396 318 110 2 88c0d0
 text 48 341 Main d8dee9 false "system tray"
-text 248 341 Main aeb5c2 false "on"
-text 300 341 Main 88c0d0 false "off"
-fill 300 362 30 2 88c0d0
+text 248 341 Main 9ea5b2 false "▰"
+text 258 341 Main 9ea5b2 false "▱"
+text 278 341 Main aeb5c2 false "off"
 text 48 385 Main d8dee9 false "motion"
-text 248 385 Main 88c0d0 false "on"
-fill 248 406 20 2 88c0d0
-text 300 385 Main aeb5c2 false "off"
+text 248 385 Main 88c0d0 false "▰▰"
+text 278 385 Main 88c0d0 false "on"
 text 48 445 Small 88c0d0 true "pad"
 text 48 481 Main d8dee9 false "place"
 text 248 481 Main 88c0d0 false "on the bar"
@@ -75,9 +74,9 @@ text 322 657 Main aeb5c2 false "names"
 text 396 657 Main 88c0d0 false "the theme's"
 fill 396 678 110 2 88c0d0
 text 48 701 Main d8dee9 false "band"
-text 248 701 Main aeb5c2 false "on"
-text 300 701 Main 88c0d0 false "off"
-fill 300 722 30 2 88c0d0
+text 248 701 Main 9ea5b2 false "▰"
+text 258 701 Main 9ea5b2 false "▱"
+text 278 701 Main aeb5c2 false "off"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
