@@ -317,7 +317,7 @@ class Providers(unittest.TestCase):
         self.assertTrue(all(r.get("group") == "The Permanent Collection"
                             and not r.get("tool") and not r.get("look") for r in kept))
         self.assertEqual([(r["text"], r["columns"]) for r in gallery["rows"] if r.get("group") == "exhibitions"],
-                         [("Cinematic Worlds", ["%d works" % len(shows)])])
+                         [("online", []), ("Cinematic Worlds", ["%d works" % len(shows)])])
         for section, entry, room in zip(sections, kept, rooms):
             self.assertEqual(entry["children"], base + "/collection/permanent/" + section["id"])
             self.assertEqual(entry["columns"], [str(len(section["works"])) + " works"])
@@ -368,6 +368,8 @@ class Providers(unittest.TestCase):
         self.assertIn("your themes", groups)
         self.assertEqual(section["title"], "fonts and icons")
         self.assertEqual(next(r["step"]["set"]["name"] for r in section["rows"] if r["id"] == "theme:row:icon-set"), "theme_family")
+        self.assertEqual(gallery["rows"][0]["id"], "theme:room:online", "exhibitions online first")
+        gallery["rows"] = gallery["rows"][1:]
         self.assertEqual(len(gallery["rows"]), 6, "five sections and Cinematic Worlds")
         self.assertTrue(all(r["page"].startswith(base + "preview/") for r in gallery["rows"]))
         self.assertEqual(detail["rows"][0]["page"], base+"preview/nightswim")
@@ -599,7 +601,7 @@ wait $!
         opened = [e["title"] for e in curation.get("exhibitions", []) if e["status"] == "open"]
         replies = self.provider("theme", rpc(1, "resources/read", uri=base),
                                 *[rpc(i, "resources/read", uri=base + "/collection/exhibition/" + e) for i, e in enumerate(pending, 2)])
-        self.assertEqual([r["text"] for r in text(replies[1])["rows"] if r.get("group") == "exhibitions"], opened, "no exhibition before it opens")
+        self.assertEqual([r["text"] for r in text(replies[1])["rows"] if r.get("group") == "exhibitions"], ["online"] + opened, "no exhibition before it opens")
         self.assertTrue(all("error" in replies[i] for i in range(2, 2 + len(pending))))
         # Cinematic Worlds, open: each work's portrait drawn for a portrait screen and its panels for two; Atlas Awakening has
         # loops of its own, The Sounding Gate a still and its own opening and closing, Mars Conquest and The Pilgrim's Vow both,
@@ -693,7 +695,7 @@ wait $!
         replies = self.provider("theme", *reads)
         gallery, room, dracula, ring = [
             json.loads(replies[i]["result"]["contents"][0]["text"]) for i in range(1, 5)]
-        self.assertEqual(len(gallery["rows"]), 6, "five sections and Cinematic Worlds")
+        self.assertEqual(len(gallery["rows"]), 7, "exhibitions online, five sections and Cinematic Worlds")
         self.assertEqual(room["title"], "Chromatic Nocturnes")
         selected = next(r for r in room["rows"] if r["sign"] == "check")
         self.assertEqual((selected["text"], selected["children"]), ("dracula", base + "/first-dracula"))
@@ -3957,6 +3959,45 @@ class ArchiveJobs(unittest.TestCase):
         got = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), *map(str, args)], capture_output=True, text=True,
                              timeout=30, env=self.env)
         return got.returncode, (json.loads(got.stdout) if got.returncode == 0 and got.stdout.startswith(("{", "[")) else (got.stdout + got.stderr).strip())
+
+    def keeping(self, script):
+        """A keep whose command is SCRIPT, standing where spark-shell does: its folder, its process, its id."""
+        folder = self.root / "exhibitions"
+        (folder / "works" / "one").mkdir(parents=True)
+        command = self.root / "command"
+        command.write_text("cd '%s' || exit 1\n%s" % (folder, script))
+        job = self.cli("new", self.jobs, "keep", "Dawn", folder)[1]
+        proc = subprocess.Popen([sys.executable, "-I", str(REPO / "lib/archive_job.py"), "run", str(self.jobs), job, "keep", str(folder), "dawn",
+                                 str(command), "one:100", "two:900"], env=self.env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.procs.append(proc)
+        return folder, proc, job
+
+    def test_a_keep_says_how_far_it_is_and_a_stop_ends_its_git_and_leaves_what_was_kept(self):
+        folder, proc, job = self.keeping("mkdir -p .new/two .new/fetch.git; head -c 300 /dev/zero > .new/fetch.git/pack\n"
+                                         "sh -c 'echo $$ > ../git.pid; while :; do mkdir -p .new; echo x > .new/more; sleep 0.02; done' >/dev/null 2>&1 &\nwait\n")
+        until = time.monotonic() + 15
+        rec = {}
+        while time.monotonic() < until and rec.get("done") != 400:
+            rec = self.cli("status", self.jobs, job)[1]
+            time.sleep(0.1)
+        self.assertEqual((rec["state"], rec["done"], rec["total"]), ("running", 400, 1000), "the work in place, and what came of the next")
+        self.assertEqual(self.cli("stop", self.jobs, job)[1]["state"], "stopped")
+        proc.wait(timeout=10)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["works"], "what it was writing is gone")
+        self.assertTrue((folder / "works" / "one").is_dir())
+        git = int((self.root / "git.pid").read_text())
+        until = time.monotonic() + 5
+        while not self.gone(git) and time.monotonic() < until:
+            time.sleep(0.05)
+        self.assertTrue(self.gone(git), "its git ended")
+        print("  ok   a keep says how far it is; its stop ends its git and leaves what was kept", flush=True)
+
+    def test_a_keep_refused_says_the_commands_own_reason(self):
+        _, proc, job = self.keeping("echo 'keeping Dawn: 1 KB'; echo 'spark-shell theme: two was not kept: its sha256 differs' >&2; exit 1\n")
+        proc.wait(timeout=15)
+        rec = self.cli("status", self.jobs, job)[1]
+        self.assertEqual((rec["state"], rec["why"].split("\t")[-1]), ("failed", "two was not kept: its sha256 differs"))
+        print("  ok   a keep refused says the command's own reason", flush=True)
 
     def archive(self, size=24 << 20):
         import gzip

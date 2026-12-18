@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Archive jobs (#a4-archive-jobs): an extract or a compress that runs apart from the files page, one at a time.
+"""Jobs (#a4-archive-jobs): an extract, a compress or the keep of an exhibition, apart from its page, one at a time.
 
     archive_job.py new DIR KIND NAME WHERE      -> a job's id, its record made, waiting; WHERE the folder it writes to
     archive_job.py run DIR ID extract ARCHIVE FOLDER
     archive_job.py run DIR ID compress FOLDER NAME PATH...
+    archive_job.py run DIR ID keep FOLDER NAME COMMAND WORK:BYTES...   -> lib/exhibition_job.py, FOLDER the exhibitions' own
     archive_job.py status DIR ID                -> its record; a look by a person, so it ends with no notification
     archive_job.py stop DIR ID                  -> its record, once it ended (2 s at most)
     archive_job.py claim DIR ID                 -> an ended job's record, taken once: it is gone after
@@ -30,6 +31,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import archive  # noqa: E402
+import exhibition_job  # noqa: E402
 from spark_lang import tr  # noqa: E402
 
 ID = re.compile(r'[0-9a-f]{16}\Z')
@@ -222,6 +224,8 @@ def run(d, job, kind, args):
         write(d, job, rec)
         if kind == 'extract':
             out = archive.extract(args[0], args[1], progress)
+        elif kind == 'keep':
+            out = exhibition_job.keep(args[2], args[1], args[0], args[3:], progress)
         else:
             out = archive.compress(args[0], args[1], args[2:], progress)
         rec.update(state='done', made=out['made'], files=out['files'])

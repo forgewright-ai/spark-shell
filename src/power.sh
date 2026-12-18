@@ -368,7 +368,7 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         export) _r=$(cmd_theme export "$_arg" spark-theme 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         publish) _r=$(THEME_PUBLISH_SAID=1; cmd_theme publish "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 '^saved ' ;;
-        colors|clock|pair|portrait) _r=$(cmd_theme "$_a" "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
+        colors|clock|pair|portrait|online) _r=$(cmd_theme "$_a" "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         pointer) # shellcheck disable=SC2086   # a cursor theme's name, then its size: two words
             _r=$(cmd_theme pointer $_arg 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         panel|loop|reel) _r=$(cmd_theme "$_a" "${_arg%% *}" "${_arg#* path=}" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;

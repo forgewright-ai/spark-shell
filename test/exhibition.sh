@@ -12,7 +12,7 @@ for f in look.env family.json; do sed 's/the-late-edition/first-light/g; s/The L
 printf 'FORMAT=2\nPALETTE=picture\nWALLPAPER=picture\nPICTURE=low-tide-landscape-1.png\n' > "$X/works/low-tide/look.env"
 for f in "$X"/works/first-light/*.jpg "$X"/works/first-light/*.mp4 "$X"/works/first-light/*.webp; do python3 -I "$REPO/lib/look.py" bare "$f" "$U/${f##*/}" && mv "$U/${f##*/}" "$f"; done   # no metadata, as a release holds them
 cp "$G/themes/harbor/palette.env" "$X/works/low-tide/palette.env"; a_picture "$X/works/low-tide/low-tide-landscape-1.png"
-for n in first-light low-tide; do cp "$REPO/gallery/core/the-late-edition/the-late-edition-portrait.jpg" "$X/posters/$n.jpg"; done
+for n in first-light low-tide; do a_picture "$X/posters/$n.png" && mv "$X/posters/$n.png" "$X/posters/$n.jpg"; done
 # spark-shell in the copy ships none of the pictures of first-light, so only the signed release can make them ours
 grep -v 'the-late-edition' "$REPO/gallery/core/ours.tsv" > "$U/c/gallery/core/ours.tsv"
 xlist() {   # the list as the files are; xlist WORK SHOW -- WORK's lines under another exhibition's id
@@ -77,6 +77,7 @@ rc=0; xours || rc=$?; [ "$rc" = 1 ] && ok "let go, its moving pictures are no lo
 XS duplicate nord shared >/dev/null || :; out=$(XS export shared spark-theme) || :; shared=${out#saved }; XS delete shared >/dev/null || :
 before=$(find "$xd" | sort); out=$(XS install "$shared") || :
 [ -d "$HOME/.config/spark-shell/themes/shared" ] && [ "$(find "$xd" | sort)" = "$before" ] && ok "theme install writes nothing among the exhibitions" || bad "install beside exhibitions" "$out $(find "$xd")"
+. "$REPO/test/exhibition_page.sh"
 # what must be refused, each in a release of its own
 xtag 2 "$U/other"; xno "a release signed by another key" "exhibition-v2 is not signed by a key in allowed-signers"; git -C "$X" tag -d exhibition-v2 >/dev/null
 xtag 3 "$U/key" exhibition-v1x; xno "a signed tag under another name" "exhibition-v3 is not signed by a key in allowed-signers"; git -C "$X" tag -d exhibition-v3 >/dev/null

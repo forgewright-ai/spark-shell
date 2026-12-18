@@ -584,6 +584,9 @@ pub fn verb_of(tool: &str) -> &'static str {
         "logout" => "Log out",
         "restart" => "Restart",
         "shutdown" => "Shut down",
+        "keep" => "Keep",
+        "go" => "Let go",
+        "stop" => "Stop",
         _ => "Use",
     }
 }
@@ -9597,7 +9600,9 @@ impl App {
                     .strip_prefix(crate::appearance::GALLERY)
                     .is_some_and(|tail| tail.starts_with("/collection/"))
                 {
-                    add(&mut v, "Details", "Enter");
+                    // a work that is online has no page yet: Enter keeps it, and a word said for it is its own
+                    let acts = self.in_list && self.lit_row().is_some_and(|(_, r)| r.tool.is_some());
+                    add(&mut v, self.lit_enter_word().filter(|_| acts).unwrap_or("Details"), "Enter");
                 } else if self.in_list {
                     // a work's page: the row lit says its own word (Export, Duplicate; Apply stood there whatever was lit)
                     if let Some(word) = self.lit_enter_word() {
@@ -9710,6 +9715,7 @@ impl App {
             "theme_color" => "Change",
             "theme_export" => "Export",
             "theme_duplicate" => "Duplicate",
+            "theme_online" => "Open",
             name => verb_of(name),
         })
     }

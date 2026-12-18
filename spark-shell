@@ -48,6 +48,7 @@
 #   spark-shell theme exhibition      the exhibition online now
 #   spark-shell theme keep NAME       it, or one of its works, kept here
 #   spark-shell theme let go NAME     one you kept, off this computer
+#   spark-shell theme online on|off   Home reads the exhibition from github.com
 #   spark-shell theme install NAME    one from the gallery, checked as a release
 #   spark-shell theme install FILE    a theme file (.spark-theme), checked as data
 #   spark-shell theme check FILE      a theme file judged, nothing changed
@@ -339,6 +340,8 @@ fi
 . "$REPO/src/files.sh"
 # shellcheck source=src/preview.sh
 . "$REPO/src/preview.sh"
+# shellcheck source=src/jobs.sh
+. "$REPO/src/jobs.sh"
 # shellcheck source=src/files_provider.sh
 . "$REPO/src/files_provider.sh"
 # shellcheck source=src/dialog.sh
@@ -369,6 +372,8 @@ fi
 . "$REPO/src/gallery.sh"
 # shellcheck source=src/exhibition.sh
 . "$REPO/src/exhibition.sh"
+# shellcheck source=src/exhibition_page.sh
+. "$REPO/src/exhibition_page.sh"
 # shellcheck source=src/layout.sh
 . "$REPO/src/layout.sh"
 # shellcheck source=src/sbom.sh
