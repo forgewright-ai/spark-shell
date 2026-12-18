@@ -485,6 +485,7 @@ panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what
     printf -- '-\tsize\tshow\t||||size\n'   # Home's own text size, under no heading as the bar's (#a5-cascade part b)
     printf -- '-\tshow\tshow\tapps||||show\n-\tapp spacing\tshow\tapps||||app-spacing\n'
     printf -- '-\tsearch by meaning\tshow\tsearch||||semantic\n'
+    printf -- '-\tshow previews\tshow\tsearch||||previews\n'   # what a row shows, by itself, or on Space (#a6-home-redesign)
     printf -- '-\tclipboard history\tshow\tclipboard||||clipboard\n'
     printf -- '-\tattach\tshow\task||||attach\n-\tfile types\tshow\task||||types\n-\tmodel\tshow\task||||model\n'
     [ "$DIALOG_TALK" != yes ] || [ "$(accounts_ai)" = off ] || printf -- '-\ttalk\tshow\task||||talk\n'   # as the composer offers it: its page is the dialog's own

@@ -301,10 +301,10 @@ home_spacing_step() {   # home_spacing_step none|groups|rows -> the receipt; 1 w
     own_keep DIALOG_SPACING DIALOG_SPACING "$1" || return 1; DIALOG_SPACING=$1; export DIALOG_SPACING   # yours now: a theme leaves it (#a5-cascade)
     echo "$(tl 'app spacing %s' "$1")"
 }
-home_switch_step() {   # home_switch_step semantic|attach|model|clipboard on|off -> the receipt; 1 when refused
+home_switch_step() {   # home_switch_step semantic|attach|model|clipboard|previews on|off -> the receipt; 1 when refused
     case $2 in on|off) ;; *) echo "$(tl '%s takes on or off' "$1")"; return 1 ;; esac
     _hsv=no; [ "$2" != on ] || _hsv=yes
-    case $1 in semantic) _hsk=DIALOG_SEMANTIC _hsw='search by meaning' ;; attach) _hsk=DIALOG_ATTACH _hsw=attach ;; model) _hsk=DIALOG_MODEL _hsw=model ;; clipboard) _hsk=CLIPBOARD_HISTORY _hsw='clipboard history' ;; *) return 1 ;; esac
+    case $1 in semantic) _hsk=DIALOG_SEMANTIC _hsw='search by meaning' ;; attach) _hsk=DIALOG_ATTACH _hsw=attach ;; model) _hsk=DIALOG_MODEL _hsw=model ;; clipboard) _hsk=CLIPBOARD_HISTORY _hsw='clipboard history' ;; previews) _hsk=DIALOG_PREVIEWS _hsw='show previews' ;; *) return 1 ;; esac
     ! config_is "$_hsk" "$_hsv" || { echo "$(tl '%s is %s already' "$(tl "$_hsw")" "$(tl "$2")")"; return 1; }
     config_set "$_hsk" "$_hsv" >/dev/null; eval "$_hsk=\$_hsv"; export "${_hsk?}"
     # search by meaning turned on in a session: its server started aside, for the dialog that holds its socket
@@ -331,27 +331,28 @@ home_types_step() {   # home_types_step "TYPES" -> the receipt; 1 when refused
     echo "$(tl 'attach takes %s' "$_htt")"
 }
 home_onoff() { if [ "$1" = no ]; then echo off; else echo on; fi; }   # home_onoff yes|no -> on or off
-cmd_home() {   # cmd_home [icons [on|off] | spacing [SET] | semantic [on|off] | attach [on|off] | types [TYPES...] | model [on|off] | clipboard [on|off]] -- home's settings; none: each as it is
+cmd_home() {   # cmd_home [icons [on|off] | spacing [SET] | semantic [on|off] | attach [on|off] | types [TYPES...] | model [on|off] | clipboard [on|off] | previews [on|off]] -- home's settings; none: each as it is
     config_mend; config_load   # its verbs set the icons and spacing again, so a bad value of either does not stop them
     case ${1:-} in
         '') printf '%s\n' "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" \
                 "$(tl '%s %s' "$(tl 'search by meaning')" "$(tl "$(home_onoff "$DIALOG_SEMANTIC")")")" "$(tl '%s %s' "$(tl attach)" "$(tl "$(home_onoff "$DIALOG_ATTACH")")")" \
                 "$(tl 'attach takes %s' "$DIALOG_ATTACH_TYPES")" "$(tl '%s %s' "$(tl model)" "$(tl "$(home_onoff "$DIALOG_MODEL")")")" \
-                "$(tl '%s %s' "$(tl 'clipboard history')" "$(tl "$(home_onoff "$CLIPBOARD_HISTORY")")")"; return 0 ;;
+                "$(tl '%s %s' "$(tl 'clipboard history')" "$(tl "$(home_onoff "$CLIPBOARD_HISTORY")")")" \
+                "$(tl '%s %s' "$(tl 'show previews')" "$(tl "$(home_onoff "$DIALOG_PREVIEWS")")")"; return 0 ;;
         show) [ $# -le 2 ] || refuse_in home "show takes icons, names or theme"; [ -n "${2:-}" ] || { echo "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")"; return 0; }; home_show_step "$2" || exit 1 ;;
         icons) verb_moved 'home icons' 'home show'; [ $# -le 2 ] || refuse_in home "icons takes on or off"; [ -n "${2:-}" ] || { echo "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")"; return 0; }; home_icons_step "$2" || exit 1 ;;
         size) [ $# -le 2 ] || refuse_in home "size takes auto, a size from 6 to 40, bigger or smaller"
             [ -n "${2:-}" ] || { if [ "$HOME_TEXT" = auto ]; then echo "$(tl 'home size auto, %s now %s the text size' "$(home_size_now)" "$PANEL_SEP")"; else echo "$(tl 'home size %s %s auto follows the text size' "$HOME_TEXT" "$PANEL_SEP")"; fi; return 0; }
             home_size_step "$2" || exit 1 ;;
         spacing) [ $# -le 2 ] || refuse_in home "spacing takes none, groups or rows"; [ -n "${2:-}" ] || { echo "$(tl 'app spacing %s' "$DIALOG_SPACING")"; return 0; }; home_spacing_step "$2" || exit 1 ;;
-        semantic|attach|model|clipboard) [ $# -le 2 ] || refuse_in home "$1 takes on or off"
+        semantic|attach|model|clipboard|previews) [ $# -le 2 ] || refuse_in home "$1 takes on or off"
             if [ -z "${2:-}" ]; then
-                case $1 in semantic) _hv=$DIALOG_SEMANTIC; _hw='search by meaning' ;; attach) _hv=$DIALOG_ATTACH; _hw=attach ;; clipboard) _hv=$CLIPBOARD_HISTORY; _hw='clipboard history' ;; *) _hv=$DIALOG_MODEL; _hw=model ;; esac
+                case $1 in semantic) _hv=$DIALOG_SEMANTIC; _hw='search by meaning' ;; attach) _hv=$DIALOG_ATTACH; _hw=attach ;; clipboard) _hv=$CLIPBOARD_HISTORY; _hw='clipboard history' ;; previews) _hv=$DIALOG_PREVIEWS; _hw='show previews' ;; *) _hv=$DIALOG_MODEL; _hw=model ;; esac
                 echo "$(tl '%s %s' "$(tl "$_hw")" "$(tl "$(home_onoff "$_hv")")")"; return 0
             fi
             home_switch_step "$1" "$2" || exit 1 ;;
         types) shift; [ $# -gt 0 ] || { echo "$(tl 'attach takes %s' "$DIALOG_ATTACH_TYPES")"; return 0; }; home_types_step "$*" || exit 1 ;;
         calc) shift; [ $# -gt 0 ] || refuse_in home "calc takes a sum: spark-shell home calc '12*7'"; home_calc_step "$*" || exit 1 ;;
-        *) refuse_in home "$1 is not one of home's settings: show, spacing, semantic, attach, types, model or clipboard" ;;
+        *) refuse_in home "$1 is not one of home's settings: show, spacing, semantic, attach, types, model, clipboard or previews" ;;
     esac
 }

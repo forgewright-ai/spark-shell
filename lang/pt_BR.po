@@ -11948,3 +11948,18 @@ msgstr "prévia"
 
 msgid "hide"
 msgstr "ocultar"
+
+msgid "show previews"
+msgstr "mostrar prévias"
+
+msgid "pages"
+msgstr "páginas"
+
+msgid "do"
+msgstr "fazer"
+
+msgid "no setting, page, file or note is named that"
+msgstr "nenhum ajuste, página, arquivo ou nota tem esse nome"
+
+msgid "spark is off"
+msgstr "spark está desligado"

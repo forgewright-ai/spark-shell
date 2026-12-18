@@ -11910,3 +11910,18 @@ msgstr "vista previa"
 
 msgid "hide"
 msgstr "ocultar"
+
+msgid "show previews"
+msgstr "mostrar vistas previas"
+
+msgid "pages"
+msgstr "páginas"
+
+msgid "do"
+msgstr "hacer"
+
+msgid "no setting, page, file or note is named that"
+msgstr "ningún ajuste, página, archivo o nota se llama así"
+
+msgid "spark is off"
+msgstr "spark está apagado"

@@ -2010,7 +2010,8 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             Item::Ask => {
                 let words: String = app.input.split_whitespace().collect::<Vec<_>>().join(" ");
-                Some((one, plain("ask spark", words)))
+                let said = if app.spark_ready() { words } else { spark_theme::lang::tr("spark is off") };
+                Some((one, plain("ask spark", said)))
             }
             Item::Calc(crate::calc::Calc::Answer(answer)) => Some((one, plain(&format!("= {answer}"), spark_theme::lang::tr("Enter copies it")))),
             Item::Calc(crate::calc::Calc::Reason(why)) => {
@@ -2448,7 +2449,8 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         from: 0.0,
         to: g.w,
     };
-    let shape = Shape::LIST;
+    // what the words found: a setting is its own live row, its options side by side, as on its page (line 116)
+    let shape = if app.input.trim().is_empty() { Shape::LIST } else { Shape::PAGE };
     let key = format!("home\u{1f}{}", app.input);
     // a wide window (v0.174): the places at the left, the lit one's page beside them, a glimpse of what it holds
     if wide(pen.m, g.w) {
@@ -4191,7 +4193,8 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
     // the details' own rows, told apart: what it shows, its name, the kind's line, its facts, what you do with it
     let (mut name, mut what, mut pairs, mut content, mut steps) = (about.title.clone(), vec![], vec![], None, vec![]);
     let mut acts = false;
-    for r in about_file(app, pen, &about, body, 1e6, 0.0, true) {
+    // what the file shows only where previews are on (#a6-home-redesign, line 111)
+    for r in about_file(app, pen, &about, body, 1e6, 0.0, app.cfg.previews) {
         match r.k {
             K::Rule => acts = true,
             _ if acts => steps.push(r),

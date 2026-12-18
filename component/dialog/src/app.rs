@@ -445,27 +445,32 @@ pub fn setting_group(label: &str) -> &'static str {
     }
 }
 /// What a search from Home finds, in the order its groups stand (#169): a heading each, the best few
-/// of each, and a row that opens the rest of that kind.
+/// of each, and a row that opens the rest of that kind. Line first (#a6-home-redesign, line 115): the settings as
+/// their own live rows, then the pages, then today's things, then what you can do, each with its key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Found {
-    Places,
+    Settings,
+    /// Home's places and the settings pages: the tree's pages.
+    Pages,
     Apps,
     Files,
     Notes,
     Reminders,
     Windows,
     Layouts,
-    Settings,
+    /// What you can do: help's tasks, each with its key, and a provider's steps.
+    Do,
 }
-pub const FOUND: [Found; 8] = [
-    Found::Places,
+pub const FOUND: [Found; 9] = [
+    Found::Settings,
+    Found::Pages,
     Found::Apps,
     Found::Files,
     Found::Notes,
     Found::Reminders,
     Found::Windows,
     Found::Layouts,
-    Found::Settings,
+    Found::Do,
 ];
 /// The things of one kind a search from Home shows before the row that opens the rest (#169).
 pub const FOUND_SHOWN: usize = 3;
@@ -476,7 +481,7 @@ impl Found {
     /// The kind's heading, as the list writes it.
     pub fn name(self) -> &'static str {
         match self {
-            Found::Places => "places",
+            Found::Pages => "pages",
             Found::Apps => "apps",
             Found::Files => "files",
             Found::Notes => "notes",
@@ -484,6 +489,7 @@ impl Found {
             Found::Windows => "windows",
             Found::Layouts => "layouts",
             Found::Settings => "settings",
+            Found::Do => "do",
         }
     }
 
@@ -1098,6 +1104,9 @@ pub struct Config {
     pub transitions: Option<String>,
     /// The socket of the semantic search (v0.130), when spark-shell serves it: the rows ranked by meaning.
     pub semantic: Option<String>,
+    /// "show previews" (DIALOG_PREVIEWS=yes, #a6-home-redesign line 111): the panel and full screen show what a row
+    /// shows by themselves. Off by default: it waits for Space.
+    pub previews: bool,
 }
 
 impl Default for Config {
@@ -1117,6 +1126,7 @@ impl Default for Config {
             spark: "spark".into(),
             transitions: None,
             semantic: None,
+            previews: false,
         }
     }
 }
@@ -3251,6 +3261,11 @@ impl App {
     /// The content area's items: conversation turns or the current native view.
     /// Whether the ask row stands in the list: words typed in a view that searches by them, a model that answers,
     /// and nothing else waiting on the prompt (the dialog design notes).
+    /// Whether spark can be asked now: a model, on, and the dialog's model control not turned off.
+    pub fn spark_ready(&self) -> bool {
+        self.cfg.model && self.model_on && self.model_name.is_some()
+    }
+
     pub fn ask_row(&self) -> bool {
         let searching_view = match &self.view {
             View::Home | View::Dest(_) | View::Section(_) | View::Found(..) | View::Help => true,
@@ -3263,11 +3278,10 @@ impl App {
         // own words (theme dracula, display brightness 30) run on Enter with no model, as they always did. A place's
         // name selects its row, and the ask row stands under it as under any match
         let runs_here = (said_undo(&words) && (self.undo.is_some() || self.apps.undo.is_some())) || self.commands(&words).is_some();
+        // spark off, the window's row stays and says so (#a6-home-redesign, line 124): results never wait for the model
         searching_view
             && self.mode == Mode::Normal
-            && self.cfg.model
-            && self.model_on
-            && self.model_name.is_some()
+            && (self.spark_ready() || (self.pixels && self.view == View::Home))
             && !words.is_empty()
             && !runs_here
             && !self.staged_now()
@@ -3533,6 +3547,10 @@ impl App {
                             list.push(Item::More(k, n - FOUND_SHOWN));
                         }
                     }
+                    // words no row answers: one note, then the ask; a search never ends on a blank page (line 118)
+                    if list.is_empty() && self.pixels {
+                        list.push(Item::Note(spark_theme::lang::tr("no setting, page, file or note is named that")));
+                    }
                 }
             }
         }
@@ -3649,10 +3667,10 @@ impl App {
     /// The kind a thing found goes under: a place, a setting, an app, a section's row or step by its section.
     fn kind_of(&self, it: &Item) -> Option<Found> {
         match it {
-            Item::Dest(_) => Some(Found::Places),
-            Item::Setting(_) => Some(Found::Settings),
+            Item::Dest(_) | Item::Setting(_) => Some(Found::Pages),
             Item::Apps(_) => Some(Found::Apps),
-            Item::Row(p, _) | Item::Step(p, _) => Some(Found::of(&self.providers[*p].label)),
+            Item::Row(p, _) => Some(Found::of(&self.providers[*p].label)),
+            Item::Step(..) | Item::HelpGo(..) => Some(Found::Do),
             _ => None,
         }
     }
@@ -3803,13 +3821,20 @@ impl App {
         };
         for d in self.dests() {
             if let Some(sc) = named(DESTS[d].name, "", DESTS[d].purpose) {
-                add(Found::Places, sc, DESTS[d].name, Item::Dest(d), &mut all);
+                add(Found::Pages, sc, DESTS[d].name, Item::Dest(d), &mut all);
             }
         }
         for i in self.settings() {
             let (label, name, purpose) = SETTINGS[i];
             if let Some(sc) = named(name, label, purpose) {
-                add(Found::Settings, sc, name, Item::Setting(i), &mut all);
+                add(Found::Pages, sc, name, Item::Setting(i), &mut all);
+            }
+        }
+        // help's tasks, the things to do, by their words, each with its key (line 115)
+        for (i, o) in crate::help::opens().iter().enumerate().filter(|(_, o)| o.part == crate::help::Part::Tasks) {
+            let words = spark_theme::lang::tr(o.words);
+            if let Some(sc) = named(&words, o.words, "") {
+                add(Found::Do, sc, o.words, Item::HelpGo(i, words, self.task_key(o.key)), &mut all);
             }
         }
         for a in &self.apps.entries {
@@ -10005,10 +10030,16 @@ impl App {
 
     /// Left or right on a value row: its step down or up, run as a pick is.
     fn step_value(&mut self, up: bool) -> bool {
-        if !self.in_list || !self.input.is_empty() {
+        if !self.in_list || !self.arrows_on_row() {
             return false;
         }
         self.step_lit(up)
+    }
+
+    /// Whether Left and Right act on the lit row: nothing typed, or a setting found at Home, lit, which is its own live
+    /// row (#a6-home-redesign, line 116). Else they move in the words typed.
+    fn arrows_on_row(&self) -> bool {
+        self.input.is_empty() || (self.view == View::Home && self.lit_row().is_some_and(|(_, r)| r.switch.is_some() || r.step.is_some()))
     }
 
     /// The lit value row's step down or up.
@@ -10128,7 +10159,7 @@ impl App {
     /// Left or right on a row of one setting (C3, v0.161): a group of picks takes the one beside the one in use, a
     /// switch its side (on at the left, off at the right). False for any other row: a value's step is step_value's.
     fn choose_side(&mut self, up: bool) -> bool {
-        if !self.pixels || !self.in_list || !self.input.is_empty() || self.mode != Mode::Normal {
+        if !self.pixels || !self.in_list || !self.arrows_on_row() || self.mode != Mode::Normal {
             return false;
         }
         let Some(item) = self.picks().get(self.sel).cloned() else { return false };

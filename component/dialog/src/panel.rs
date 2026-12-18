@@ -36,7 +36,7 @@ impl App {
             row,
             lit: 0,
         });
-        self.panel_shows = false;
+        self.panel_shows = self.cfg.previews;
         true
     }
 

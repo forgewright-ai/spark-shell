@@ -25,6 +25,8 @@ pub struct Preferences {
     pub semantic_off: bool,
     /// DIALOG_ATTACH_TYPES: the file endings attach offers, as config_load holds them; None when absent or not that shape.
     pub attach_types: Option<Vec<String>>,
+    /// DIALOG_PREVIEWS=yes: what a row shows, shown by itself (#a6-home-redesign, line 111). Off when absent.
+    pub previews: bool,
 }
 
 /// File endings as spark-shell keeps them: words of 1 to 8 lower case letters and digits, a space between.
@@ -66,6 +68,8 @@ impl Preferences {
                 "DIALOG_MODEL=yes" => p.model_off = false,
                 "DIALOG_SEMANTIC=no" => p.semantic_off = true,
                 "DIALOG_SEMANTIC=yes" => p.semantic_off = false,
+                "DIALOG_PREVIEWS=yes" => p.previews = true,
+                "DIALOG_PREVIEWS=no" => p.previews = false,
                 l => {
                     if let Some(v) = l.strip_prefix("DIALOG_ATTACH_TYPES=") {
                         p.attach_types = attach_types(v);
@@ -129,6 +133,10 @@ mod tests {
         // a value in quotes, as a hand may write it and config_load reads it (v0.193; v0.192 read it so)
         let p = Preferences::parse("DIALOG_ATTACH=\"no\"\nDIALOG_MODEL='no'\nDIALOG_SEMANTIC=\"no\"\nDIALOG_ICONS=\"off\"\n");
         assert!(p.attach_off && p.model_off && p.semantic_off && p.names);
+        // show previews (#a6-home-redesign, line 111): off unless the config says yes
+        assert!(!Preferences::parse("").previews);
+        assert!(Preferences::parse("DIALOG_PREVIEWS=\"yes\"\n").previews);
+        assert!(!Preferences::parse("DIALOG_PREVIEWS=yes\nDIALOG_PREVIEWS=no\n").previews);
         assert_eq!(Preferences::parse("DIALOG_SPACING=\"rows\"\n").spacing, Spacing::Rows);
     }
 

@@ -331,7 +331,7 @@ fn a_place_of_the_grids_is_drawn_in_the_least_window() {
     let found = || {
         let mut a = home();
         a.came_from.push(View::Home);
-        a.view = View::Found(spark_dialog::app::Found::Places, "display".into());
+        a.view = View::Found(spark_dialog::app::Found::Pages, "display".into());
         a
     };
     let (help, about, models, voice, tools) = (at(View::Help), at(View::About), at(View::Models), at(View::Talk), at(View::Connections));
@@ -407,7 +407,11 @@ fn no_heading_and_no_stepper_takes_a_click_outside_its_list() {
             let mut was = vec![l.at.clone()];
             was[0].off = off;
             let s = build(&a, &nord(), &M, 600.0, h, &was);
-            for h in s.hits.iter().filter(|h| matches!(h.target, Target::Head(_) | Target::Step(..))) {
+            for h in s
+                .hits
+                .iter()
+                .filter(|h| matches!(h.target, Target::Head(_) | Target::Step(..) | Target::Option(..)))
+            {
                 seen += 1;
                 assert!(
                     h.y >= l.y && h.y + h.h <= l.y + l.h,
@@ -1778,6 +1782,11 @@ fn a_wide_window_shows_the_lit_file_in_large_type_beside_the_list() {
     (a.in_list, a.sel, a.list_keys) = (true, 3, true); // diagram.png
     a.files_follow();
     assert!(a.files.pane && a.files_pane_wide, "the details open by themselves");
+    // what the file shows only with "show previews" on (#a6-home-redesign, line 111): off, nothing is asked for
+    assert!(a.files.peek.is_none(), "previews off: no page asked for");
+    a.cfg.previews = true;
+    a.files_follow();
+    assert!(a.files.peek.is_some(), "previews on: the page is asked for, as before");
     a.files.peek = Some(Peek {
         uri: "spark-shell://files/preview/diagram.png".into(),
         page: Some(spark_dialog::preview::Page {

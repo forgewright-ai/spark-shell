@@ -1110,6 +1110,10 @@ fn main() {
                 app.cfg.attach = t.clone();
                 dirty = true;
             }
+            if app.cfg.previews != prefs.previews {
+                app.cfg.previews = prefs.previews;
+                dirty = true;
+            }
             if app.monday_first != prefs.monday {
                 app.monday_first = prefs.monday;
                 dirty = true;
