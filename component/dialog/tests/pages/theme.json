@@ -33,7 +33,8 @@
         "arguments": {
           "name": "catppuccin-mocha"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:dracula",
@@ -66,7 +67,8 @@
         "arguments": {
           "name": "dracula"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:everforest-dark",
@@ -99,7 +101,8 @@
         "arguments": {
           "name": "everforest-dark"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:gruvbox-dark",
@@ -132,7 +135,8 @@
         "arguments": {
           "name": "gruvbox-dark"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:nord",
@@ -165,7 +169,8 @@
         "arguments": {
           "name": "nord"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:rose-pine",
@@ -198,7 +203,8 @@
         "arguments": {
           "name": "rose-pine"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:selenized-dark",
@@ -231,7 +237,8 @@
         "arguments": {
           "name": "selenized-dark"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:tokyonight-night",
@@ -264,7 +271,8 @@
         "arguments": {
           "name": "tokyonight-night"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:catppuccin-latte",
@@ -297,7 +305,8 @@
         "arguments": {
           "name": "catppuccin-latte"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:everforest-light",
@@ -330,7 +339,8 @@
         "arguments": {
           "name": "everforest-light"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:gruvbox-light",
@@ -363,7 +373,8 @@
         "arguments": {
           "name": "gruvbox-light"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:one-light",
@@ -396,7 +407,8 @@
         "arguments": {
           "name": "one-light"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:rose-pine-dawn",
@@ -429,7 +441,8 @@
         "arguments": {
           "name": "rose-pine-dawn"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:selenized-light",
@@ -462,7 +475,8 @@
         "arguments": {
           "name": "selenized-light"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:solarized-light",
@@ -495,7 +509,8 @@
         "arguments": {
           "name": "solarized-light"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:tokyonight-day",
@@ -528,7 +543,8 @@
         "arguments": {
           "name": "tokyonight-day"
         }
-      }
+      },
+      "row_kind": "does"
     },
     {
       "id": "theme:amber-drizzle",
@@ -543,7 +559,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:cattle-call",
@@ -558,7 +575,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:chalk-circuit",
@@ -573,7 +591,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:coral-current",
@@ -588,7 +607,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:duckpond",
@@ -603,7 +623,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:ice-horizon",
@@ -618,7 +639,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:ink-atlas",
@@ -633,7 +655,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:lantern-watch",
@@ -648,7 +671,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:last-credit",
@@ -663,7 +687,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:last-ember",
@@ -678,7 +703,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:phosphor-trace",
@@ -693,7 +719,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:pigeon-post",
@@ -708,7 +735,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:ring-shadow",
@@ -723,7 +751,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:signal-crossing",
@@ -738,7 +767,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:yuzu-snow",
@@ -753,7 +783,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:harbor",
@@ -768,7 +799,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:meadowlark",
@@ -783,7 +815,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:nightswim",
@@ -798,7 +831,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:core-dracula",
@@ -815,7 +849,8 @@
         "moon"
       ],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:core-everforest-dark",
@@ -832,7 +867,8 @@
         "ripple"
       ],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:core-tokyonight-day",
@@ -849,7 +885,8 @@
         "sun"
       ],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:atlas-awakening",
@@ -864,7 +901,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:the-sounding-gate",
@@ -879,7 +917,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:mars-conquest",
@@ -894,7 +933,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:the-pilgrims-vow",
@@ -909,7 +949,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:the-late-edition",
@@ -924,7 +965,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "themes"
+      "group": "themes",
+      "row_kind": "does"
     },
     {
       "id": "theme:save",
@@ -942,7 +984,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "custom"
+      "group": "custom",
+      "row_kind": "text"
     },
     {
       "id": "theme:picture",
@@ -966,7 +1009,8 @@
           "png",
           "webp"
         ]
-      }
+      },
+      "row_kind": "goes"
     },
     {
       "id": "theme:show:terminal default colors",
@@ -976,7 +1020,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "custom"
+      "group": "custom",
+      "row_kind": "fact"
     },
     {
       "id": "theme:wallpaper",
@@ -988,7 +1033,8 @@
         "default"
       ],
       "children": "spark-shell://theme/rows/wallpapers",
-      "group": "screen"
+      "group": "screen",
+      "row_kind": "goes"
     },
     {
       "id": "theme:row:wallpaper-motion",
@@ -1079,7 +1125,8 @@
         "default"
       ],
       "children": "spark-shell://theme/rows/pointers",
-      "group": "screen"
+      "group": "screen",
+      "row_kind": "goes"
     },
     {
       "id": "theme:row:text-size",
@@ -1298,7 +1345,8 @@
         "yours"
       ],
       "children": null,
-      "group": "text and bar"
+      "group": "text and bar",
+      "row_kind": "fact"
     },
     {
       "id": "theme:row:dialog-motion",
@@ -1310,7 +1358,8 @@
         "none"
       ],
       "children": "spark-shell://theme/rows/animations",
-      "group": "dialog"
+      "group": "dialog",
+      "row_kind": "goes"
     },
     {
       "id": "theme:row:saver-clock",
@@ -1325,7 +1374,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "screensaver"
+      "group": "screensaver",
+      "row_kind": "does"
     },
     {
       "id": "theme:row:saver-art",
@@ -1340,7 +1390,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "screensaver"
+      "group": "screensaver",
+      "row_kind": "does"
     },
     {
       "id": "theme:row:saver-spark",
@@ -1355,7 +1406,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "screensaver"
+      "group": "screensaver",
+      "row_kind": "does"
     },
     {
       "id": "theme:row:saver-starfield",
@@ -1370,7 +1422,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "screensaver"
+      "group": "screensaver",
+      "row_kind": "does"
     },
     {
       "id": "theme:row:saver-drift",
@@ -1385,7 +1438,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "screensaver"
+      "group": "screensaver",
+      "row_kind": "does"
     },
     {
       "id": "theme:more",
@@ -1395,7 +1449,8 @@
       "more": [],
       "columns": [],
       "children": "spark-shell://theme/rows",
-      "group": null
+      "group": null,
+      "row_kind": "goes"
     },
     {
       "id": "theme:gallery:open",
@@ -1406,7 +1461,8 @@
         "none"
       ],
       "children": "spark-shell://theme/rows/gallery",
-      "chip": []
+      "chip": [],
+      "row_kind": "goes"
     },
     {
       "id": "theme:settings:wallpaper",
@@ -1418,7 +1474,8 @@
         "theme:row:wallpaper-motion"
       ],
       "columns": [],
-      "choice": true
+      "choice": true,
+      "row_kind": "goes"
     },
     {
       "id": "theme:settings:saver",
@@ -1435,7 +1492,8 @@
       "columns": [
         "clock"
       ],
-      "choice": true
+      "choice": true,
+      "row_kind": "goes"
     },
     {
       "id": "theme:settings:type",
@@ -1448,7 +1506,8 @@
         "theme:row:icon-set"
       ],
       "columns": [],
-      "choice": true
+      "choice": true,
+      "row_kind": "goes"
     },
     {
       "id": "theme:settings:interface",
@@ -1461,7 +1520,8 @@
         "theme:row:dialog-motion"
       ],
       "columns": [],
-      "choice": true
+      "choice": true,
+      "row_kind": "goes"
     },
     {
       "id": "theme:settings:colors",
@@ -1469,7 +1529,8 @@
       "sign": "opens",
       "choice": true,
       "columns": [],
-      "children": "spark-shell://theme/rows/colors"
+      "children": "spark-shell://theme/rows/colors",
+      "row_kind": "goes"
     },
     {
       "id": "theme:settings:yours",
@@ -1479,7 +1540,8 @@
       "columns": [
         "0 themes"
       ],
-      "children": "spark-shell://theme/rows/yours"
+      "children": "spark-shell://theme/rows/yours",
+      "row_kind": "goes"
     }
   ],
   "short": [

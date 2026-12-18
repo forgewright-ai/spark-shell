@@ -11,7 +11,8 @@
       "columns": [],
       "children": null,
       "group": "system",
-      "muted": true
+      "muted": true,
+      "row_kind": "note"
     },
     {
       "id": "power:switch:battery_warning",

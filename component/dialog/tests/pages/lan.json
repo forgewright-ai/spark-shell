@@ -10,7 +10,8 @@
       "more": [],
       "columns": [],
       "children": "spark-shell://lan/rows/network/eth0",
-      "group": null
+      "group": null,
+      "row_kind": "goes"
     },
     {
       "id": "lan:row:address",
@@ -20,7 +21,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     },
     {
       "id": "lan:row:speed",
@@ -30,7 +32,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     },
     {
       "id": "lan:row:gateway",
@@ -40,7 +43,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     },
     {
       "id": "lan:row:name-server",
@@ -50,7 +54,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     }
   ],
   "short": [

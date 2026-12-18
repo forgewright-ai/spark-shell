@@ -11,7 +11,8 @@
       "columns": [],
       "children": null,
       "group": null,
-      "muted": true
+      "muted": true,
+      "row_kind": "note"
     },
     {
       "id": "reminders:add",
@@ -29,7 +30,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "text"
     }
   ],
   "short": [

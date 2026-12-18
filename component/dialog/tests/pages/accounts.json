@@ -10,7 +10,8 @@
         "admin"
       ],
       "tool": null,
-      "more": []
+      "more": [],
+      "row_kind": "fact"
     },
     {
       "id": "accounts:grace",
@@ -20,7 +21,8 @@
         "standard"
       ],
       "tool": null,
-      "more": []
+      "more": [],
+      "row_kind": "fact"
     }
   ],
   "short": [

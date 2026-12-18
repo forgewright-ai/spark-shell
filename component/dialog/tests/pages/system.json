@@ -14,7 +14,8 @@
       "children": "spark-shell://system/rows/check",
       "group": null,
       "line": "check \u00b7 test the setup and fix problems",
-      "page": "spark-shell://system/page/c3lzdGVtOmNoZWNr"
+      "page": "spark-shell://system/page/c3lzdGVtOmNoZWNr",
+      "row_kind": "goes"
     },
     {
       "id": "system:updates",
@@ -28,7 +29,8 @@
       "children": "spark-shell://system/rows/updates",
       "group": null,
       "line": "updates \u00b7 update spark-shell and the system",
-      "page": "spark-shell://system/page/c3lzdGVtOnVwZGF0ZXM"
+      "page": "spark-shell://system/page/c3lzdGVtOnVwZGF0ZXM",
+      "row_kind": "goes"
     },
     {
       "id": "system:space",
@@ -42,7 +44,8 @@
       "children": "spark-shell://system/rows/space",
       "group": null,
       "line": "space \u00b7 see what uses the disk",
-      "page": "spark-shell://system/page/c3lzdGVtOnNwYWNl"
+      "page": "spark-shell://system/page/c3lzdGVtOnNwYWNl",
+      "row_kind": "goes"
     },
     {
       "id": "system:running",
@@ -56,7 +59,8 @@
       "children": "spark-shell://system/rows/running",
       "group": null,
       "line": "running \u00b7 see what uses the cpu and memory",
-      "page": "spark-shell://system/page/c3lzdGVtOnJ1bm5pbmc"
+      "page": "spark-shell://system/page/c3lzdGVtOnJ1bm5pbmc",
+      "row_kind": "goes"
     },
     {
       "id": "system:software",
@@ -70,7 +74,8 @@
       "children": "spark-shell://system/rows/software",
       "group": null,
       "line": "software \u00b7 installed packages and their licenses",
-      "page": "spark-shell://system/page/c3lzdGVtOnNvZnR3YXJl"
+      "page": "spark-shell://system/page/c3lzdGVtOnNvZnR3YXJl",
+      "row_kind": "goes"
     },
     {
       "id": "system:about",
@@ -84,7 +89,8 @@
       "children": "spark-shell://system/rows/details",
       "group": null,
       "line": "about \u00b7 the machine, the project, the license, the credits",
-      "page": "spark-shell://system/page/c3lzdGVtOmFib3V0"
+      "page": "spark-shell://system/page/c3lzdGVtOmFib3V0",
+      "row_kind": "goes"
     }
   ],
   "short": [

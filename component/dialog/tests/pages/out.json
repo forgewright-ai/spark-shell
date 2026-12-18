@@ -10,7 +10,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     },
     {
       "id": "out:use id:card:1",
@@ -25,7 +26,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     },
     {
       "id": "out:switch:mute",
@@ -63,7 +65,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     },
     {
       "id": "out:adjust -5",
@@ -78,7 +81,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     }
   ],
   "short": [

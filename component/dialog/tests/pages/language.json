@@ -15,7 +15,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     },
     {
       "id": "language:use es",
@@ -30,7 +31,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     },
     {
       "id": "language:use pt_BR",
@@ -45,7 +47,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     },
     {
       "id": "language:use auto",
@@ -60,7 +63,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     },
     {
       "id": "language:show:dates, numbers and sizes follow the language",
@@ -70,7 +74,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     }
   ],
   "short": [

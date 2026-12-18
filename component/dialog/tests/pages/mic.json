@@ -10,7 +10,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     },
     {
       "id": "mic:switch:mute",
@@ -48,7 +49,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     },
     {
       "id": "mic:adjust -5",
@@ -63,7 +65,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     }
   ],
   "short": [

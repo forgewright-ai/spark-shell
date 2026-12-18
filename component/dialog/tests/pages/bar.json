@@ -10,7 +10,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "place"
+      "group": "place",
+      "row_kind": "fact"
     },
     {
       "id": "bar:bottom",
@@ -23,7 +24,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "place"
+      "group": "place",
+      "row_kind": "does"
     },
     {
       "id": "bar:off",
@@ -36,7 +38,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "place"
+      "group": "place",
+      "row_kind": "does"
     },
     {
       "id": "bar:row:size",

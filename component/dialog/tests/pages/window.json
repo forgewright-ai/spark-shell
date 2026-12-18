@@ -11,7 +11,8 @@
       "columns": [],
       "children": null,
       "group": "workspace 3 \u00b7 current",
-      "muted": true
+      "muted": true,
+      "row_kind": "note"
     },
     {
       "id": "window:capture screen",
@@ -27,7 +28,8 @@
       "columns": [],
       "children": null,
       "group": null,
-      "key": "Print"
+      "key": "Print",
+      "row_kind": "does"
     },
     {
       "id": "window:capture area",
@@ -43,7 +45,8 @@
       "columns": [],
       "children": null,
       "group": null,
-      "key": "Shift+Print"
+      "key": "Shift+Print",
+      "row_kind": "does"
     },
     {
       "id": "window:arrange",
@@ -56,7 +59,8 @@
         "side by side"
       ],
       "children": "spark-shell://window/rows/arrange",
-      "group": null
+      "group": null,
+      "row_kind": "goes"
     }
   ],
   "short": [

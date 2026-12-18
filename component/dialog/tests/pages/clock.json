@@ -16,7 +16,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "timers"
+      "group": "timers",
+      "row_kind": "text"
     },
     {
       "id": "clock:row:timer-stopwatch",
@@ -41,7 +42,8 @@
       ],
       "columns": [],
       "children": null,
-      "group": "timers"
+      "group": "timers",
+      "row_kind": "does"
     },
     {
       "id": "clock:settings",
@@ -53,7 +55,8 @@
         "CST, clock synced by chrony"
       ],
       "children": "spark-shell://clock/rows/settings",
-      "group": null
+      "group": null,
+      "row_kind": "goes"
     }
   ],
   "short": [

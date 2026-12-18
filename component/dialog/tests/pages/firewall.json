@@ -86,7 +86,8 @@
           "outbound"
         ]
       },
-      "more": []
+      "more": [],
+      "row_kind": "text"
     },
     {
       "id": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701:add",
@@ -111,7 +112,8 @@
           "interface"
         ]
       },
-      "more": []
+      "more": [],
+      "row_kind": "text"
     }
   ],
   "short": [

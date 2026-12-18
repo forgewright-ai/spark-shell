@@ -9,7 +9,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     },
     {
       "id": "about:project",
@@ -27,7 +28,8 @@
       "group": null,
       "wide": [
         "opens in the browser"
-      ]
+      ],
+      "row_kind": "does"
     },
     {
       "id": "about:license",
@@ -44,7 +46,8 @@
         "MIT",
         "LICENSE in ~/.spark-shell"
       ],
-      "page": "spark-shell://about/page/YWJvdXQ6bGljZW5zZQ"
+      "page": "spark-shell://about/page/YWJvdXQ6bGljZW5zZQ",
+      "row_kind": "goes"
     },
     {
       "id": "about:credits",
@@ -61,7 +64,8 @@
         "54 projects and their licenses",
         "CREDITS.md in ~/.spark-shell"
       ],
-      "page": "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw"
+      "page": "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw",
+      "row_kind": "goes"
     },
     {
       "id": "about:installed",
@@ -71,7 +75,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     },
     {
       "id": "about:open",
@@ -84,7 +89,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     },
     {
       "id": "about:key:0",
@@ -95,7 +101,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+Return"
+      "key": "Super+Return",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:1",
@@ -106,7 +113,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+q"
+      "key": "Super+q",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:2",
@@ -117,7 +125,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+arrow"
+      "key": "Super+arrow",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:3",
@@ -128,7 +137,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+Ctrl+arrow"
+      "key": "Super+Ctrl+arrow",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:4",
@@ -139,7 +149,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+Ctrl+arrow twice"
+      "key": "Super+Ctrl+arrow twice",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:5",
@@ -150,7 +161,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+Shift+arrow"
+      "key": "Super+Shift+arrow",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:6",
@@ -161,7 +173,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+Shift+f"
+      "key": "Super+Shift+f",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:7",
@@ -172,7 +185,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+m"
+      "key": "Super+m",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:8",
@@ -183,7 +197,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+minus"
+      "key": "Super+minus",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:9",
@@ -194,7 +209,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+Shift+Space"
+      "key": "Super+Shift+Space",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:10",
@@ -205,7 +221,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+f"
+      "key": "Super+f",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:11",
@@ -216,7 +233,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+w"
+      "key": "Super+w",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:12",
@@ -227,7 +245,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+Shift+s"
+      "key": "Super+Shift+s",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:13",
@@ -238,7 +257,8 @@
       "columns": [],
       "children": null,
       "group": "windows",
-      "key": "Super+e"
+      "key": "Super+e",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:14",
@@ -249,7 +269,8 @@
       "columns": [],
       "children": null,
       "group": "workspaces",
-      "key": "Super+1..0"
+      "key": "Super+1..0",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:15",
@@ -260,7 +281,8 @@
       "columns": [],
       "children": null,
       "group": "workspaces",
-      "key": "Super+Shift+1..0"
+      "key": "Super+Shift+1..0",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:16",
@@ -271,7 +293,8 @@
       "columns": [],
       "children": null,
       "group": "workspaces",
-      "key": "Super+PageUp PageDown"
+      "key": "Super+PageUp PageDown",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:17",
@@ -282,7 +305,8 @@
       "columns": [],
       "children": null,
       "group": "desktop",
-      "key": "Super+Space"
+      "key": "Super+Space",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:18",
@@ -293,7 +317,8 @@
       "columns": [],
       "children": null,
       "group": "desktop",
-      "key": "Super+Escape"
+      "key": "Super+Escape",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:19",
@@ -304,7 +329,8 @@
       "columns": [],
       "children": null,
       "group": "desktop",
-      "key": "Print"
+      "key": "Print",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:20",
@@ -315,7 +341,8 @@
       "columns": [],
       "children": null,
       "group": "desktop",
-      "key": "Shift+Print"
+      "key": "Shift+Print",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:21",
@@ -326,7 +353,8 @@
       "columns": [],
       "children": null,
       "group": "desktop",
-      "key": "Super+Print"
+      "key": "Super+Print",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:22",
@@ -337,7 +365,8 @@
       "columns": [],
       "children": null,
       "group": "desktop",
-      "key": "Super+Ctrl+Space"
+      "key": "Super+Ctrl+Space",
+      "row_kind": "fact"
     },
     {
       "id": "about:key:23",
@@ -348,7 +377,8 @@
       "columns": [],
       "children": null,
       "group": "desktop",
-      "key": "Super+equal"
+      "key": "Super+equal",
+      "row_kind": "fact"
     },
     {
       "id": "about:voice",
@@ -359,7 +389,8 @@
       "columns": [],
       "children": null,
       "group": null,
-      "key": ""
+      "key": "",
+      "row_kind": "fact"
     }
   ],
   "short": [

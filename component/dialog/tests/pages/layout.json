@@ -12,7 +12,8 @@
       "children": null,
       "group": "layouts",
       "muted": true,
-      "when_model": true
+      "when_model": true,
+      "row_kind": "note"
     },
     {
       "id": "layout:row:none",
@@ -24,7 +25,8 @@
       "children": null,
       "group": "layouts",
       "muted": true,
-      "when_model": false
+      "when_model": false,
+      "row_kind": "note"
     }
   ],
   "short": [
