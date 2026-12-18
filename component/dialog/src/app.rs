@@ -6140,11 +6140,10 @@ impl App {
         if let Some(i) = SETTINGS.iter().position(|(_, n, _)| n.to_lowercase() == w) {
             return self.setting_view(i);
         }
-        if let Some(i) = SETTINGS
-            .iter()
-            .position(|(l, ..)| crate::settings_tree::held(l).is_some_and(|h| h.iter().any(|s| section_name(s).to_lowercase() == w)))
-        {
-            return self.setting_view(i);
+        // a section by its own name: a page under another its own page (battery, the firewall), one a merged page took
+        // in that page ("microphone" opens sound)
+        if let Some(view) = self.section_named(&w) {
+            return Some(view);
         }
         self.providers.iter().position(|x| x.label == w && x.ready && x.dead.is_none()).map(|q| {
             if Some(q) == self.about_idx {

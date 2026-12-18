@@ -124,6 +124,18 @@ fn every_moved_row_is_one_its_provider_gives() {
     }
 }
 
+/// A section's own name still opens where it is (line 145: every setting keeps its row): battery and the firewall their
+/// own pages, the microphone the sound page that took it in.
+#[test]
+fn a_sections_own_name_opens_where_it_is() {
+    let a = tree();
+    assert_eq!(a.section_named("battery"), Some(View::Section(at(&a, "bat"))));
+    assert_eq!(a.section_named("firewall"), Some(View::Section(at(&a, "firewall"))));
+    assert_eq!(a.section_named("microphone"), Some(View::Section(at(&a, "out"))));
+    assert_eq!(a.section_named("touchpad"), Some(View::Section(at(&a, "keyboard"))));
+    assert_eq!(a.section_named("nothing"), None);
+}
+
 /// Line 142: the model's page is a level under spark; spark is named so on the list and over its page.
 #[test]
 fn spark_holds_the_connections_and_the_model() {

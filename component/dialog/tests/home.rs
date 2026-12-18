@@ -66,11 +66,11 @@ fn network_holds_vpn_and_opens_the_firewall_a_level_down_without_a_model() {
         app.escape();
         assert_eq!(app.view, View::Dest(SETTINGS_DEST));
         app.escape();
-        for typed in ["network", "vpn", "firewall"] {
+        for (typed, page) in [("network", 0), ("vpn", 0), ("firewall", 0)] {
             app.view = View::Home;
             app.set_draft(typed);
             app.enter();
-            assert_eq!(app.view, View::Section(0), "typing {typed} opens network");
+            assert_eq!(app.view, View::Section(page), "typing {typed} opens network, whose row opens the firewall");
         }
     }
 }

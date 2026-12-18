@@ -146,6 +146,17 @@ impl App {
         }
     }
 
+    /// The page a section's own name opens: a page under another (battery, the firewall) is its own; a section a merged
+    /// page took in opens that page.
+    pub fn section_named(&self, word: &str) -> Option<View> {
+        let label = HEADINGS.iter().find(|(_, n)| n.to_lowercase() == word)?.0;
+        if UNDER.iter().any(|(l, _)| *l == label) {
+            let p = self.providers.iter().position(|x| x.label == label && x.ready && x.dead.is_none())?;
+            return Some(View::Section(p));
+        }
+        self.setting_view(App::setting_of(label)?)
+    }
+
     /// The settings page a section is shown on, its place in SETTINGS.
     pub fn setting_of(label: &str) -> Option<usize> {
         let page = page_of(label);
@@ -157,7 +168,7 @@ impl App {
 pub fn also(i: usize) -> String {
     let label = SETTINGS[i].0;
     let mut words = vec![label.to_string()];
-    words.extend(held(label).unwrap_or(&[]).iter().filter_map(|s| heading(s)).map(spark_theme::lang::tr));
+    words.extend(held(label).unwrap_or(&[]).iter().filter(|s| !below(s)).filter_map(|s| heading(s)).map(spark_theme::lang::tr));
     words.join(" ")
 }
 
