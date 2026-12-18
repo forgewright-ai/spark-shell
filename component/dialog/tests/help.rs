@@ -551,3 +551,28 @@ fn this_page_shrinks_before_the_tasks_are_pushed_down() {
         assert!(second_task < room, "{rows} rows: two tasks within the first {room} rows, at {second_task}");
     }
 }
+
+/// A topic too long for its row beside its key is drawn whole on two lines, the key still at the row's end (line 164).
+#[test]
+fn a_long_topic_is_drawn_whole_on_two_lines_beside_its_key() {
+    let mut app = help_app(None);
+    app.pixels = true;
+    in_help(&mut app, View::Home);
+    let s = spark_dialog::scene::build(&app, &common::nord(), &common::M, 600.0, 6000.0, &[]);
+    let words: Vec<String> = common::words(&s).into_iter().map(|w| w.0).collect();
+    let joined = words.join(" ");
+    // the topics past a row's room and within two rows' that stand on screen
+    let long: Vec<String> = app
+        .picks()
+        .iter()
+        .filter_map(|it| match it {
+            Item::Key(w, k, _) if (45..=80).contains(&spark_dialog::scrub::cells(w)) && !k.is_empty() => Some(w.clone()),
+            _ => None,
+        })
+        .filter(|w| words.iter().any(|d| w.starts_with(d.as_str()) && d.len() > 8))
+        .collect();
+    assert!(!long.is_empty(), "a long topic on screen: {words:?}");
+    for w in long {
+        assert!(joined.contains(&w), "{w:?} whole, on its two lines: {words:?}");
+    }
+}

@@ -1632,7 +1632,7 @@ impl Keys {
                 break;
             }
             let start = g.inset + cell * i as f64;
-            let live = place.live && !(self.taken && matches!(place.action, Some(HintKey::Enter | HintKey::Escape)));
+            let live = place.live && !(self.taken && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
             let ink = if live { t.ink } else { t.dim };
             let mut x = start;
             if !place.word.is_empty() {
@@ -1645,8 +1645,10 @@ impl Keys {
                 pen.outline(x, base - m.px(15.0), w, m.px(21.0), t.dim);
             }
             pen.text(x + m.px(8.0), base, &place.key, Size::Small, ink, false);
-            if let Some(action) = place.action.filter(|_| live) {
-                pen.touch(start, g.foot + 1.0, cell, band, Target::Key(action));
+            // the place is one target; the two arrows split it, the left half Left and the right half Right
+            let n = place.actions.len() as f64;
+            for (i, action) in place.actions.iter().enumerate().filter(|_| live) {
+                pen.touch(start + cell * i as f64 / n, g.foot + 1.0, cell / n, band, Target::Key(*action));
             }
         }
         let mut x = g.inset;
@@ -1901,6 +1903,17 @@ fn wide_column(app: &App, m: &Metrics, items: &[Item], width: f64) -> Option<f64
 }
 
 /// A row of help: what you do, and its key at the row's end, or none.
+/// A help row's height: one row, or two where its words and its key do not fit the row together (line 164).
+fn help_h(m: &Metrics, room: f64, words: &str, key: &str) -> f64 {
+    let key_w = if key.is_empty() { 0.0 } else { cells(key) as f64 * m.sw + m.px(28.0) };
+    let need = cells(words) as f64 * m.cw + key_w + m.px(48.0);
+    if need > room {
+        2.0 * m.row()
+    } else {
+        m.row()
+    }
+}
+
 fn help_row(words: &str, key: &str, muted: bool) -> K {
     K::One {
         icon: None,
@@ -2198,9 +2211,10 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }),
             // a key of help (v0.162): what you do, the key at the row's end in the smaller text; muted where it opens
             // nothing (#a4-help-rework)
-            Item::Key(words, key, go) => Some((one, help_row(words, key, go.is_none()))),
+            // a topic too long for its row beside its key takes two lines, whole (line 164)
+            Item::Key(words, key, go) => Some((help_h(m, room, words, key), help_row(words, key, go.is_none()))),
             // a row of help that opens a page (#a4-help): its words, and its key where the task is one
-            Item::HelpGo(_, words, key) => Some((one, help_row(words, key, false))),
+            Item::HelpGo(_, words, key) => Some((help_h(m, room, words, key), help_row(words, key, false))),
             Item::HelpAll(_, words) => Some((one, help_row(words, "", false))),
             Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| (one, of_row(r))),
             Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown()))),

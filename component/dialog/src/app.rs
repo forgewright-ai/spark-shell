@@ -1507,7 +1507,7 @@ impl App {
         let providers: Vec<Provider> = labels.iter().map(|l| Provider::new(l)).collect();
         let about_idx = providers.iter().position(|p| p.label == "about");
         let view = cfg.home.as_deref().and_then(|h| view_named(&providers, h)).unwrap_or(View::Home);
-        let came_from: Vec<View> = if matches!(view, View::About | View::Conversation | View::Help) {
+        let came_from: Vec<View> = if matches!(view, View::About | View::Help) {
             vec![View::Home]
         } else {
             vec![]
@@ -9430,7 +9430,12 @@ impl App {
     /// The key row in its four places (line 096); none on a page of files, which keeps its F keys for the release
     /// between arcs 1 and 2 (line 102).
     pub fn key_places(&self, pages: usize) -> Option<key_row::Places> {
-        if self.mode == Mode::Normal && self.chip_focus.is_none() && self.picking.is_none() && self.attaching.is_none() && self.files_hint().is_some() {
+        if self.mode == Mode::Normal
+            && self.chip_focus.is_none()
+            && self.picking.is_none()
+            && self.attaching.is_none()
+            && (self.files_hint().is_some() || self.files_pane_view().is_some())
+        {
             return None;
         }
         let lit = self.in_list.then(|| self.picks().get(self.sel).cloned()).flatten();

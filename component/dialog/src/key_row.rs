@@ -48,12 +48,13 @@ pub enum Slot {
     Actions,
 }
 
-/// What one place says: its word, its key's words, the action a click does, and whether the lit row takes it.
+/// What one place says: its word, its key's words, the actions a click does (the two arrows split the place between
+/// them), and whether the lit row takes it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Place {
     pub word: String,
     pub key: String,
-    pub action: Option<HintKey>,
+    pub actions: Vec<HintKey>,
     pub live: bool,
 }
 
@@ -100,7 +101,7 @@ impl Places {
         let empty = |word: &str, keys: &[HintKey]| Place {
             word: if word.is_empty() { String::new() } else { said(word) },
             key: keys.iter().map(|k| label(*k)).collect::<Vec<_>>().join(" "),
-            action: None,
+            actions: vec![],
             live: false,
         };
         let mut places = Places {
@@ -118,7 +119,7 @@ impl Places {
                 sentences.push(group.iter().map(|(t, ..)| t.trim()).collect::<Vec<_>>().join(" "));
                 continue;
             }
-            let Some(slot) = Slot::of(&group).filter(|s| places.at(*s).action.is_none()) else {
+            let Some(slot) = Slot::of(&group).filter(|s| places.at(*s).actions.is_empty()) else {
                 places.more.push(group);
                 continue;
             };
@@ -130,14 +131,19 @@ impl Places {
                 .join(" ");
             let word = if slot == Slot::Enter && opens.contains(&word) { said("open") } else { word };
             let key = group.iter().filter(|(_, key, _)| *key).map(|(t, ..)| t.as_str()).collect::<Vec<_>>().join(" ");
-            let action = group.iter().find_map(|(_, _, a)| a.first().copied());
-            *places.at_mut(slot) = Place { word, key, action, live: true };
+            let actions = group.iter().flat_map(|(_, _, a)| a.iter().copied()).collect();
+            *places.at_mut(slot) = Place {
+                word,
+                key,
+                actions,
+                live: true,
+            };
         }
-        if places.enter.action.is_none() {
+        if places.enter.actions.is_empty() {
             if let Some(word) = enter {
                 places.enter = Place {
                     word,
-                    action: Some(HintKey::Enter),
+                    actions: vec![HintKey::Enter],
                     live: true,
                     ..places.enter
                 };
