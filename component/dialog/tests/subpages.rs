@@ -41,4 +41,13 @@ fn the_clocks_sync_opens_the_clocks_settings() {
         "{:?}",
         a.view
     );
+    // its rows come, and sync is the lit one
+    let rows = serde_json::json!({"title": "time", "rows": [
+        {"id": "clock:row:zone", "text": "time zone", "children": "spark-shell://clock/rows/zones"},
+        {"id": "clock:row:sync", "text": "sync with the network", "children": "spark-shell://clock/rows/sync"}
+    ]});
+    let rows = spark_dialog::model::rows(&rows.to_string()).unwrap();
+    a.folder = Some((0, "spark-shell://clock/rows/settings".into(), rows));
+    a.incoming(spark_dialog::mcp::Incoming::Msg(0, serde_json::json!({"method": "notifications/progress"})));
+    assert!(a.in_list && a.picks().get(a.sel) == Some(&Item::Folder(1)), "sync is lit: {:?}", a.picks());
 }

@@ -65,7 +65,7 @@ fn a_plan_is_the_rows_it_changes_as_they_will_be() {
     }
     // the status is the path line's; the key row's third place holds the one key of the moment (lines 100 and 119)
     let places = a.key_places(1).expect("the four places");
-    assert_eq!(places.status.as_deref(), Some("3 changes · nothing done yet"));
+    assert_eq!(places.status.as_deref(), Some("3 changes \u{b7} nothing done yet"));
     let four: Vec<(String, String)> = places.four().iter().map(|(_, p)| (p.word.clone(), p.key.clone())).collect();
     assert_eq!(
         four[..3],
@@ -77,7 +77,7 @@ fn a_plan_is_the_rows_it_changes_as_they_will_be() {
     );
     assert!(a.reply.is_none(), "and no reply row says it again");
     let s = frame(&mut a, W, H);
-    assert!(word(&s, "3 changes · nothing done yet").1 < 100.0, "on the path line");
+    assert!(word(&s, "3 changes \u{b7} nothing done yet").1 < 100.0, "on the path line");
     picture(&a, W, H, "119-plan");
     // Space skips the lit step; nothing ran
     a.hint_key(HintKey::Char(' '));

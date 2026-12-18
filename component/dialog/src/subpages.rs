@@ -24,6 +24,9 @@ const NAMED: [(Sub, &str, &str); 5] = [
     (Sub::Clipboard, "clipboard", "copied history paste"),
 ];
 
+/// The clock's sync row among its settings (src/rows.sh).
+const SYNC_ROW: &str = "clock:row:sync";
+
 impl Sub {
     /// The page's name, as the result row says it.
     pub fn name(&self, app: &App) -> String {
@@ -81,9 +84,12 @@ impl App {
                 self.go(View::Apps);
                 self.apps_activate(crate::apps::Action::Technical(id));
             }
+            // the clock's settings with sync lit once its rows come
             Sub::Sync => {
                 if let Some(p) = section(self, "clock") {
                     self.open_children(p, "spark-shell://clock/rows/settings");
+                    self.in_list = true;
+                    self.keep_lit = Some(SYNC_ROW.to_string());
                 }
             }
             // the theme in use is not said in its section's rows: its page, where both are a row away

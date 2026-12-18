@@ -248,9 +248,9 @@ impl App {
         if self.plan_lit() {
             let n = self.staged.as_ref().map_or(0, |s| s.steps.len());
             return Some(if n == 1 {
-                spark_theme::lang::tr("1 change · nothing done yet")
+                spark_theme::lang::tr("1 change \u{b7} nothing done yet")
             } else {
-                spark_theme::lang::trf("%s changes · nothing done yet", &n.to_string())
+                spark_theme::lang::trf("%s changes \u{b7} nothing done yet", &n.to_string())
             });
         }
         (self.view == View::Conversation && matches!(self.spark_said, Some(Said::Answer(..)))).then(|| spark_theme::lang::tr("from what spark says"))
