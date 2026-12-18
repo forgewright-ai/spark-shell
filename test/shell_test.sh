@@ -10726,6 +10726,16 @@ if [ "$(uname -s)" != Darwin ]; then
     mv "$H/root/usr/sbin/wpa_cli" "$H/.local/bin/wpa_cli"; rm -rf "$H/no-wpa-cli"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
     ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "home" and .sign == "dot")' >/dev/null \
         && ok "provide wifi rows: a tool kept in the system's sbin, off a person's PATH (Debian), is found" || bad "wifi sbin" "$(ans 3 | head -c 600)"
+    # network holds VPN, and the firewall as one row that opens its page (#a6-home-redesign, line 138; red's condition):
+    # reading network's rows runs no firewall program and no authorization helper. Each stands in, logging its call
+    _fwl=$H/firewall.calls; : > "$_fwl"; mkdir -p "$H/fw-bin"
+    for _fwb in pkexec nft ufw firewall-cmd; do printf '#!/bin/sh\necho "%s $*" >> "%s"\nexit 1\n' "$_fwb" "$_fwl" > "$H/fw-bin/$_fwb"; done
+    _fwp=$(command -v python3)
+    printf '#!/bin/sh\ncase "$*" in *firewall_*) echo "python3 $*" >> "%s" ;; esac\nexec "%s" "$@"\n' "$_fwl" "$_fwp" > "$H/fw-bin/python3"
+    chmod +x "$H/fw-bin/"*
+    ( PATH=$H/fw-bin:$PATH; export PATH; mcp lan "$(rq 1 resources/read '{"uri":"spark-shell://lan/rows"}')"; mcp vpn "$(rq 1 resources/read '{"uri":"spark-shell://vpn/rows"}')" )
+    [ ! -s "$_fwl" ] && ok "provide: network's rows (wired and VPN) run no firewall program and no authorization helper" || bad "network read the firewall" "$(cat "$_fwl")"
+    rm -rf "$H/fw-bin" "$_fwl"
     # Credential prompts now use observed AP references. wifi_join_test.py
     # covers protected/open/hidden forms, identical names and exact selection.
     # a layout by the name it was saved under, a rename row that asks the new name, made as a save makes one (#51, #54)

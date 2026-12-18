@@ -193,7 +193,11 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
         k: K::Head(look.name.clone(), None),
     }];
     // the one reader of a row's line is App::selected_line (arc 2); a page lit nowhere yet says its first row's own line
-    let line = if app.in_list { app.selected_line() } else { row.and_then(|(_, r)| r.line.clone()) };
+    let line = if app.in_list {
+        app.selected_line()
+    } else {
+        row.and_then(|(_, r)| r.line.clone())
+    };
     let said = line.as_deref().map(str::trim).filter(|l| !l.is_empty());
     let cols = (room / m.cw).floor().max(10.0) as usize;
     if let Some(said) = said {

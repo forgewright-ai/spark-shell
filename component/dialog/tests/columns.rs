@@ -54,16 +54,24 @@ fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
     let wide = at(&mut a, 1920.0, 1080.0);
     let page = &wide.lists[0];
     assert_eq!((page.x, page.w), (518.0, 720.0), "the page in the middle");
-    let bar = words(&wide).into_iter().find(|w| w.0 == "bar" && w.1 < 518.0 && w.2 > page.y).expect("bar in the settings' list");
+    let bar = words(&wide)
+        .into_iter()
+        .find(|w| w.0 == "bar" && w.1 < 518.0 && w.2 > page.y)
+        .expect("bar in the settings' list");
     assert!(
-        fills(&wide, LIT).iter().any(|f| f.0 == 0.0 && f.2 == 518.0 && f.1 <= bar.2 && f.1 + f.3 > bar.2),
+        fills(&wide, LIT)
+            .iter()
+            .any(|f| f.0 == 0.0 && f.2 == 518.0 && f.1 <= bar.2 && f.1 + f.3 > bar.2),
         "bar lit there"
     );
     assert!(words(&wide).iter().any(|w| w.0 == "language & region" && w.1 < 518.0), "the settings' list");
     let tall = at(&mut a, 1200.0, 1920.0);
     let page = &tall.lists[0];
     assert_eq!((page.x, page.w), (0.0, 640.0), "the page whole, in 640");
-    assert!(!words(&tall).iter().any(|w| w.0 == "language & region"), "no parent column on the turned screen");
+    assert!(
+        !words(&tall).iter().any(|w| w.0 == "language & region"),
+        "no parent column on the turned screen"
+    );
     // every row of the bar's page shows without a scroll (line 127)
     let rows = a.items().len();
     let drawn = words(&tall).into_iter().filter(|w| w.1 < 640.0 && w.2 > page.y).count();
@@ -89,10 +97,17 @@ fn a_rows_sentence_stands_in_the_third_column_never_its_tools_description() {
     a.sel = lit;
     for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
         let s = at(&mut a, w, h);
-        let said = words(&s).into_iter().find(|t| t.0 == "Where the bar sits on the screen.").expect("the sentence");
+        let said = words(&s)
+            .into_iter()
+            .find(|t| t.0 == "Where the bar sits on the screen.")
+            .expect("the sentence");
         assert!(said.1 > 640.0 && said.3 == Size::Main, "in the next column: {said:?}");
         assert!(!words(&s).iter().any(|t| t.0.contains("Requires human authorization")), "no model text");
-        let foot = s.steps.iter().filter(|st| matches!(st, spark_dialog::draw::Step::Text { y, text, .. } if *y > h - 120.0 && text.contains("Where the bar"))).count();
+        let foot = s
+            .steps
+            .iter()
+            .filter(|st| matches!(st, spark_dialog::draw::Step::Text { y, text, .. } if *y > h - 120.0 && text.contains("Where the bar")))
+            .count();
         assert_eq!(foot, 0, "nothing at the foot at {w}");
     }
 }
