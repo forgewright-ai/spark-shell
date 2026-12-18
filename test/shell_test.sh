@@ -5923,18 +5923,18 @@ _tws=$(tmr eval 'date() { echo 1000; }; sleep() { echo x >> "$STATE_DIR/s"; }; :
 # and where date says nanoseconds, one sleep to the end's own fraction of a second, no steps after it (red, #348)
 _twx=$(tmr eval 'date() { case ${1:-} in +%s.%N) echo 1000.250000000 ;; *) echo 1002 ;; esac; }; sleep() { echo "$1" >> "$STATE_DIR/s"; }; : > "$STATE_DIR/s"; timer_wait_end 1002; paste -sd " " "$STATE_DIR/s"')
 [ "$_twb" = 0 ] && [ "$_tws" = 15 ] && [ "$_twx" = 1.750 ] || _tm="$_tm [wait: back $_twb, still $_tws, exact $_twx]"
-# an end two seconds off: one ringer, asked for twice, rings it at the end and asks the bar for its line; the tick does not wait (#346)
-rm -f "$_tmd/rung"; _tn=$(date +%s); printf 'LENGTH=2\nEND=%s\nWORDS=soup\n' $((_tn + 2)) > "$_tmd/timers/t-$_tn-9"
+# an end four seconds off (the tick starts a ringer at five or less): one ringer, asked for twice, rings it at the end and asks the bar for its line; the tick does not wait (#346)
+rm -f "$_tmd/rung"; _tn=$(date +%s); printf 'LENGTH=4\nEND=%s\nWORDS=soup\n' $((_tn + 4)) > "$_tmd/timers/t-$_tn-9"
 tmr eval 'bar_redraw() { echo asked >> "$STATE_DIR/redraw"; }; timer_tick; timer_tick; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :
 # the ticks did not wait for the end: nothing rang yet when they returned. A whole-second clock around them read 2 s for
-# about 1.1 s that crossed two seconds on a loaded runner (arch, #371)
+# about 1.1 s that crossed two seconds on a loaded runner (arch, #371); the end 4 s off leaves the ticks 3 s at least
 _trt=$(cat "$_tmd/rung" 2>/dev/null)
 # the ringer gone before the next case, or it rings that case's ended timers itself (red, #348)
 _trp=$(cut -d' ' -f1 "$_tmd/ringer" 2>/dev/null); _trq=$(cut -d' ' -f2 "$_tmd/ringer" 2>/dev/null)
 _trn=0; while { [ ! -s "$_tmd/redraw" ] || { [ -n "$_trp" ] && kill -0 "$_trp" 2>/dev/null; }; } && [ "$_trn" -lt 40 ]; do sleep 0.2; _trn=$((_trn + 1)); done
 _trg=$(sed -n 's/^RUNG=//p' "$_tmd/timers/t-$_tn-9")
-[ -z "$_trt" ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = 'soup|the time is up' ] && [ "$_trg" = $((_tn + 2)) ] && [ "$_trq" = $((_tn + 2)) ] && [ "$(cat "$_tmd/redraw")" = asked ] \
-    || _tm="$_tm [ringer: rung before the ticks returned '$_trt', $(cat "$_tmd/rung" 2>/dev/null), RUNG $_trg ringer $_trq for $((_tn + 2)), $(cat "$_tmd/redraw" 2>/dev/null)]"
+[ -z "$_trt" ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = 'soup|the time is up' ] && [ "$_trg" = $((_tn + 4)) ] && [ "$_trq" = $((_tn + 4)) ] && [ "$(cat "$_tmd/redraw")" = asked ] \
+    || _tm="$_tm [ringer: rung before the ticks returned '$_trt', $(cat "$_tmd/rung" 2>/dev/null), RUNG $_trg ringer $_trq for $((_tn + 4)), $(cat "$_tmd/redraw" 2>/dev/null)]"
 rm -f "$_tmd/timers/t-$_tn-9" "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer"
 # the last minute's second: the line drawn before, its timer's block and fact said again, nothing else read or changed
 _tbl=$(tmr bar_timer_line '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 2 min","label":"x"},{"name":"timer","text":"2 min","label":"x"}],' "45$(printf '\t')tea")
