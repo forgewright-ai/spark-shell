@@ -47,36 +47,36 @@ fill 1827 171 1 19 aeb5c2
 text 1806 173 Small d8dee9 false "F3"
 text 1528 169 Main d8dee9 false "view"
 fill 24 988 1872 1 4c525e
-text 24 1005 Small d8dee9 false "back"
-fill 60 1002 37 21 4c525e
-fill 60 1002 37 1 aeb5c2
-fill 60 1022 37 1 aeb5c2
-fill 60 1003 1 19 aeb5c2
-fill 96 1003 1 19 aeb5c2
-text 68 1005 Small d8dee9 false "Esc"
-text 492 1005 Small d8dee9 false "open"
-fill 528 1002 51 21 4c525e
-fill 528 1002 51 1 aeb5c2
-fill 528 1022 51 1 aeb5c2
-fill 528 1003 1 19 aeb5c2
-fill 578 1003 1 19 aeb5c2
-text 536 1005 Small d8dee9 false "Enter"
-text 960 1005 Small 8c93a0 false "change"
-fill 1010 1002 37 1 8c93a0
-fill 1010 1022 37 1 8c93a0
-fill 1010 1003 1 19 8c93a0
-fill 1046 1003 1 19 8c93a0
-text 1018 1005 Small 8c93a0 false "← →"
-text 1428 1005 Small 8c93a0 false "actions"
-fill 1485 1002 30 1 8c93a0
-fill 1485 1022 30 1 8c93a0
-fill 1485 1003 1 19 8c93a0
-fill 1514 1003 1 19 8c93a0
-text 1493 1005 Small 8c93a0 false "F9"
-text 24 1049 Small d8dee9 false "view"
-fill 60 1046 30 21 4c525e
-fill 60 1046 30 1 aeb5c2
-fill 60 1066 30 1 aeb5c2
+text 24 1049 Small d8dee9 false "back"
+fill 60 1046 37 21 4c525e
+fill 60 1046 37 1 aeb5c2
+fill 60 1066 37 1 aeb5c2
 fill 60 1047 1 19 aeb5c2
-fill 89 1047 1 19 aeb5c2
-text 68 1049 Small d8dee9 false "F3"
+fill 96 1047 1 19 aeb5c2
+text 68 1049 Small d8dee9 false "Esc"
+text 492 1049 Small d8dee9 false "open"
+fill 528 1046 51 21 4c525e
+fill 528 1046 51 1 aeb5c2
+fill 528 1066 51 1 aeb5c2
+fill 528 1047 1 19 aeb5c2
+fill 578 1047 1 19 aeb5c2
+text 536 1049 Small d8dee9 false "Enter"
+text 960 1049 Small 8c93a0 false "change"
+fill 1010 1046 37 1 8c93a0
+fill 1010 1066 37 1 8c93a0
+fill 1010 1047 1 19 8c93a0
+fill 1046 1047 1 19 8c93a0
+text 1018 1049 Small 8c93a0 false "← →"
+text 1428 1049 Small 8c93a0 false "actions"
+fill 1485 1046 30 1 8c93a0
+fill 1485 1066 30 1 8c93a0
+fill 1485 1047 1 19 8c93a0
+fill 1514 1047 1 19 8c93a0
+text 1493 1049 Small 8c93a0 false "F9"
+text 24 1005 Small d8dee9 false "view"
+fill 60 1002 30 21 4c525e
+fill 60 1002 30 1 aeb5c2
+fill 60 1022 30 1 aeb5c2
+fill 60 1003 1 19 aeb5c2
+fill 89 1003 1 19 aeb5c2
+text 68 1005 Small d8dee9 false "F3"
