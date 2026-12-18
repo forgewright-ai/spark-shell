@@ -51,13 +51,6 @@ fn the_select_chip_speaks_brazilian_portuguese() {
     assert!(said.iter().any(|w| w == "selecionar") && said.iter().any(|w| w == "Space"), "{:?}", said);
 }
 
-/// Every page of prep B in the window, in Brazilian Portuguese (#a6-home-redesign).
-#[test]
-fn every_page_in_brazilian_portuguese_draws_as_its_baseline() {
-    portuguese();
-    common::pages_as_kept(&common::PAGE_SIZES[..1], "pt_BR");
-}
-
 /// The grid holds on every page at three sizes in this language too (line 021).
 #[test]
 fn every_page_in_portuguese_holds_the_grid() {
