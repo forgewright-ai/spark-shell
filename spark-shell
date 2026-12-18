@@ -51,6 +51,7 @@
 #   spark-shell theme install NAME    one from the gallery, checked as a release
 #   spark-shell theme install FILE    a theme file (.spark-theme), checked as data
 #   spark-shell theme check FILE      a theme file judged, nothing changed
+#   spark-shell theme publish NAME    a theme of yours offered to the Gallery
 #   spark-shell theme variant dark|light  the theme's other variant
 #   spark-shell theme screens         what each screen shows, from the left
 #   spark-shell font FACE SIZE|none   set the console font, or use its own

@@ -8389,8 +8389,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 305 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 305 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 306 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 306 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"
@@ -8717,9 +8717,9 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove clock_zone files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close window_end window_force' ] \
     && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings home_talk calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
-[ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system window_focus' ] \
+[ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_update system_update_system theme_firefox theme_install theme_thunderbird timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_update system_update_system theme_firefox theme_install theme_publish theme_thunderbird timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
 # person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back
@@ -11652,7 +11652,7 @@ y1=$(ans 1 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [
 _settings='wallpaper|screensaver|fonts and icons|interface|colors|your themes'   # seven places with the gallery (v0.193); a Mac has no desktop: no wallpaper, no screensaver
 [ "$(uname -s)" != Darwin ] || _settings='fonts and icons|interface|colors|your themes'
 y2=$(ans 2 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | .group + ":" + .text + ":" + ((.more // []) | map(.said) | join(","))] | join("|")')
-y3=$(ans 3 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.group == "manage") | .tool.name] | join(" ")')
+y3=$(ans 3 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.group == "manage" and .tool) | .tool.name] | join(" ")')
 y4=$(ans 4 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
 [ "$y1" = "$_settings" ] \
     && printf '%s' "$y2" | grep -q '^new theme:from the look in use:|new theme:from a picture:|new theme:from a theme file:|new theme:a copy of [a-z-]*:|' \
@@ -11965,6 +11965,67 @@ rc10=0; k10=$(sh "$SH" theme check "$H/stowed.spark-theme" 2>&1) || rc10=$?
     && [ "$rc9$k9" = '0sound.spark-theme passes: the theme sound, its files checked as an install checks them' ] \
     && ok "theme check FILE: a theme file judged as an install judges it, a link, a script, a loop not our own and a pointer each refused with install's own reason; a name of spark-shell's own refused by both; a PNG whose header says 7000 by 4000 over a few rows, and one cut short, refused by both before anything draws them, a whole one taken; no theme saved and the config as it was; a theme of yours by its name does not fail the check" \
     || bad "theme check" "$rc $k1 |$k2 | $rc3 $k3 | $k4 | $k5 | $rc6 $k6 | $rc7 $k7 | $k8 | $rc9 $k9"
+# theme publish NAME: a theme of yours offered to the Gallery. Its theme file is written and judged, the Gallery's upload
+# page opens in the browser (a stand-in here) and nothing else leaves; Home says what publishing means before the one
+# step, a person's alone; a theme's page says where it came from
+mkdir -p "$H/pub"; printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/pub/opened"\n' "$H" > "$H/pub/open"; cp "$H/pub/open" "$H/pub/xdg-open"; chmod +x "$H/pub/open" "$H/pub/xdg-open"
+sh "$SH" theme install "$_xf" >/dev/null 2>&1 || :   # shore: a theme that came from a file
+sh "$SH" theme save pub-mine >/dev/null 2>&1; cp -R "$th_dir/pub-mine" "$th_dir/pub-kept"; printf 'GALLERY=gallery-v9\n' >> "$th_dir/pub-kept/look.env"   # one made here, and one as the Gallery leaves it
+_pc=$(ls "${_xf%/*}" | wc -l)
+rc0=0; p0=$(printf 'no\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish pub-mine 2>&1) || rc0=$?; p0=$(printf '%s\n' "$p0" | tail -1 | sed 's/^type yes to publish pub-mine: //')
+rcn=0; PATH="$H/pub:$PATH" sh "$SH" theme publish pub-mine >/dev/null 2>&1 </dev/null || rcn=$?
+_pb=no; [ -e "$H/pub/opened" ] || [ "$(ls "${_xf%/*}" | wc -l)" != "$_pc" ] || _pb=yes   # after a no and after no terminal: no file more, nothing opened
+rc=0; p1=$(printf 'yes\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish pub-mine 2>&1) || rc=$?
+p1s=$(printf '%s\n' "$p1" | sed -n '1,6p' | paste -sd '|' -); p1=$(printf '%s\n' "$p1" | tail -1 | sed 's/^type yes to publish pub-mine: //')   # the question and the answer's line share one: the test types no new line
+_pn=0; while [ ! -s "$H/pub/opened" ] && [ "$_pn" -lt 20 ]; do sleep 0.1; _pn=$((_pn + 1)); done; p2=$(cat "$H/pub/opened" 2>/dev/null || :)
+_pf=${p1#saved }; _pf=${_pf%% and opened*}; rc3=0; p3=$(sh "$SH" theme check "$_pf" 2>&1) || rc3=$?
+rc4=0; p4=$(PATH="$H/pub:$PATH" sh "$SH" theme publish nord 2>&1) || rc4=$?
+p4f=$(printf 'yes\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish shore 2>&1 | tail -1) || :; p4g=$(printf 'yes\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish pub-kept 2>&1 | tail -1) || :
+p4n=$(wc -l < "$H/pub/opened" | tr -d ' ')
+mcp_person theme "$(pinit spark-dialog)" "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/publish/pub-mine"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/gallery/shore"}')" \
+    "$(rq 3 tools/list)" "$(rq 4 resources/read '{"uri":"spark-shell://theme/rows/publish/nord"}')" "$(rq 5 resources/read '{"uri":"spark-shell://theme/rows/publish/shore"}')" \
+    "$(rq 6 resources/read '{"uri":"spark-shell://theme/rows/gallery/pub-mine"}')" "$(rq 7 resources/read '{"uri":"spark-shell://theme/rows/gallery/pub-kept"}')" "$(rq 8 resources/read '{"uri":"spark-shell://theme/rows/publish/pub-kept"}')"
+p12=$(for _pq in 2 6 7; do ans "$_pq" | jq -r '.result.contents[0].text | fromjson | (.rows[] | select(.id == "theme:detail:source") | .columns[0]) + "=" + ([.rows[] | select(.id == "theme:manage:publish")] | length | tostring)'; done | paste -sd '|' -)
+p13="$(ans 5 | jq -r '.error.code') $(ans 8 | jq -r '.error.code')"
+p5=$(ans 1 | jq -r '.result.contents[0].text | fromjson | [.rows[] | .text] | join("|")')
+p6=$(ans 1 | jq -c '.result.contents[0].text | fromjson | [.rows[] | select(.tool or .children) | [.id, .tool.name, .sign]]')
+p8=$(ans 3 | jq -c '.result.tools[] | select(.name == "theme_publish") | [._meta["spark-shell/person"], ._meta["spark-shell/opens"]]'); p9=$(ans 4 | jq -r '.error.code')
+mcp theme "$(rq 1 tools/list)" "$(call 2 theme_publish '{"name":"pub-mine"}')"
+p10=$(ans 1 | jq -r '[.result.tools[].name] | index("theme_publish") == null'); p11=$(ans 2 | jq -c '.error.message // .result.isError')
+# someone else's work stays theirs by any name: a theme file's and a Gallery theme, duplicated, renamed, and worn and saved
+# as another, are each refused as they were, and nothing is opened
+sh "$SH" theme duplicate shore shore-two >/dev/null 2>&1; sh "$SH" theme duplicate shore shore-old >/dev/null 2>&1; sh "$SH" theme rename shore-old shore-three >/dev/null 2>&1
+sh "$SH" theme duplicate pub-kept kept-two >/dev/null 2>&1; sh "$SH" theme duplicate pub-kept kept-old >/dev/null 2>&1; sh "$SH" theme rename kept-old kept-three >/dev/null 2>&1
+sh "$SH" theme shore >/dev/null 2>&1; sh "$SH" theme save shore-four >/dev/null 2>&1; sh "$SH" theme pub-kept >/dev/null 2>&1; sh "$SH" theme save kept-four >/dev/null 2>&1
+sh "$SH" theme save kept-five >/dev/null 2>&1; sh "$SH" theme pub-mine >/dev/null 2>&1
+p15=$(for _pq in shore-two shore-three shore-four kept-two kept-three kept-four kept-five; do
+    printf 'yes\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish "$_pq" 2>&1 | tail -1 | sed -n 's/^spark-shell theme: \(.*\): only a theme you made can be published$/\1/p'; done | paste -sd '|' -)
+[ "$p15" = 'shore-two came from a theme file|shore-three came from a theme file|shore-four came from a theme file|kept-two came from the Gallery|kept-three came from the Gallery|kept-four came from the Gallery|kept-five came from the Gallery' ] \
+    && [ "$(wc -l < "$H/pub/opened" | tr -d ' ')" = 1 ] && [ -z "$(sed -n '/^GALLERY=/p' "$th_dir/kept-four/look.env")" ] \
+    && ok "theme publish: a theme that came from a file or the Gallery is refused by any name: duplicated, renamed, or worn and saved as another" || bad "theme publish origin" "$p15 | $(wc -l < "$H/pub/opened")"
+for _pq in shore-two shore-three shore-four kept-two kept-three kept-four kept-five; do sh "$SH" theme delete "$_pq" >/dev/null 2>&1 </dev/null || :; done
+# a moving wallpaper of the person's own stays: the receipt says so after the same words, and the file is still found, judged and offered
+printf 'a loop of mine' > "$th_dir/pub-mine/pub-mine-landscape-1.mp4"
+rc14=0; p14=$(printf 'yes\n' | SPARK_SHELL_TEST_TTY=1 PATH="$H/pub:$PATH" sh "$SH" theme publish pub-mine 2>&1) || rc14=$?; p14=$(printf '%s\n' "$p14" | tail -1 | sed 's/^type yes to publish pub-mine: //')
+_pg=${p14#saved }; _pg=${_pg%% and opened*}; _pn=0; while [ "$(wc -l < "$H/pub/opened" | tr -d ' ')" != 2 ] && [ "$_pn" -lt 20 ]; do sleep 0.1; _pn=$((_pn + 1)); done
+[ "$rc14$p14" = "0saved $_pg and opened the Gallery's page in the browser: add the file there and tick the statement -- its moving pictures stay here: a shared theme holds still ones" ] \
+    && [ -f "$_pg" ] && tar -tf "$_pg" | grep -q 'look[.]env$' && ! tar -tf "$_pg" | grep -q '[.]mp4$' && [ -f "$th_dir/pub-mine/pub-mine-landscape-1.mp4" ] && [ "$(wc -l < "$H/pub/opened" | tr -d ' ')" = 2 ] \
+    && ok "theme publish NAME: a moving wallpaper of one's own is left out of the file and said in the receipt; it stays in the theme" || bad "theme publish moving" "$rc14 $p14 | $(tar -tf "$_pg" 2>&1 | paste -sd ' ' -)"
+[ "$rc0$p0" = '1spark-shell theme: nothing was written and nothing was opened' ] && [ "$_pb" = yes ] && [ "$rcn" = 1 ] \
+    && [ "$p1s" = 'Publishing pub-mine to the Gallery means:|  it becomes public|  your GitHub name is shown as its author|  you state it is your own work|  you give it to the public domain (CC0 1.0)|  it appears after a check and a review' ] \
+    && [ "$rc" = 0 ] && case $p1 in "saved $_pf and opened the Gallery's page in the browser: add the file there and tick the statement") true ;; *) false ;; esac \
+    && [ "$p2" = 'https://github.com/forgewright-ai/spark-shell-gallery/upload/main/published' ] && [ -f "$_pf" ] && [ "$rc3" = 0 ] \
+    && [ "$rc4$p4" = '1spark-shell theme: publish takes a theme of yours -- spark-shell theme save NAME keeps the look in use as one' ] \
+    && [ "$p4f" = 'spark-shell theme: shore came from a theme file: only a theme you made can be published' ] && [ "$p4g" = 'spark-shell theme: pub-kept came from the Gallery: only a theme you made can be published' ] && [ "$p4n" = 1 ] \
+    && ok "theme publish NAME: the terminal says what publishing means, five lines, and asks; a no, and no terminal, write and open nothing; a yes writes the theme file to Downloads, which passes theme check, and opens the Gallery's upload page once and nothing else; a palette, a theme that came from a file and one that came from the Gallery are each refused in one line, nothing more opened" \
+    || bad "theme publish" "$rc0 $p0 $_pb $rcn | $p1s | $rc $p1 | $p2 | $rc3 $p3 | $rc4 $p4 | $p4f | $p4g | $p4n"
+[ "$p5" = 'it becomes public|your GitHub name is shown as its author|you state it is your own work|you give it to the public domain (CC0 1.0)|it appears after a check and a review|write the theme file' ] \
+    && [ "$p6" = '[["theme:publish:go","theme_publish","opens"]]' ] && [ "$p12" = 'a theme file=0|yours=1|the Gallery=0' ] && [ "$p13" = '-32002 -32002' ] && [ "$p8" = '[true,true]' ] && [ "$p9" = -32002 ] \
+    && [ "$p10" = true ] && printf '%s' "$p11" | grep -q 'requires local human authorization' \
+    && ok "provide theme: publishing's page says its five lines before its one step, which opens; the step is a person's (a model is not offered theme_publish and its call is refused); a theme's page says where it came from, and only one made here has the publish row and its page" \
+    || bad "theme publish provide" "$p5 | $p6 | $p12 | $p13 | $p8 | $p9 | $p10 | $p11"
+rm -rf "$th_dir/pub-mine" "$th_dir/pub-kept" "${_xf%/*}"/pub-mine*.spark-theme
+sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null || :
 sh "$SH" theme "$_xt" >/dev/null 2>&1; cp "$H/cfg.file" "$cfg"; rm -rf "$th_dir/shore" "${_xf%/*}"/shore*.spark-theme
 # hostile and broken files (v0.167): a stranger's theme, a damaged picture, the wrong kind of file. Each is refused in one
 # plain line with its name and the reason, and the theme stays as it was; what comes in or goes out carries no metadata
