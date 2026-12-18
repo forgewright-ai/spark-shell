@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 1148 28 Small aeb5c2 false "talk"
 symbol 48 24 aeb5c2 false "s"
 symbol 58 24 aeb5c2 false "e"

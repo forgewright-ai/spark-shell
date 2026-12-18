@@ -358,6 +358,14 @@ pub fn scene_text(s: &Scene) -> String {
                 size,
                 color,
             } => format!("specimen {x} {base} {size:?} {} {face:?} {text:?}", hex(color)),
+            // a drawn icon by its name (arc 1: the chevrons are drawn, no letters)
+            Step::Sign { x, y, side, shapes, color } => {
+                let name = spark_dialog::icons::NAMES
+                    .iter()
+                    .find(|n| spark_dialog::icons::shapes(n).is_some_and(|s| std::ptr::eq(s, *shapes)))
+                    .unwrap_or(&"?");
+                format!("sign {x} {y} {side} {} {name}", hex(color))
+            }
             _ => continue,
         };
         out.push_str(&line);

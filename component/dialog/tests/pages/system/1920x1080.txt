@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 1868 28 Small aeb5c2 false "talk"
 symbol 48 24 aeb5c2 false "s"
 symbol 58 24 aeb5c2 false "e"
@@ -22,21 +23,27 @@ fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
 fill 0 97 696 44 4c525e
+sign 48 111 16 88c0d0 check
 text 650 109 Main aeb5c2 false "▸"
 text 76 109 Main d8dee9 true "check"
 text 200 113 Small aeb5c2 false "10 problems"
+sign 48 155 16 aeb5c2 update
 text 650 153 Main aeb5c2 false "▸"
 text 76 153 Main d8dee9 false "updates"
 text 200 157 Small aeb5c2 false "v0.227.2, released 18 Dec 2026"
+sign 48 199 16 aeb5c2 space
 text 650 197 Main aeb5c2 false "▸"
 text 76 197 Main d8dee9 false "space"
 text 200 201 Small aeb5c2 false "190.7 GB free"
+sign 48 243 16 aeb5c2 pulse
 text 650 241 Main aeb5c2 false "▸"
 text 76 241 Main d8dee9 false "running"
 text 200 245 Small aeb5c2 false "0 processes"
+sign 48 287 16 aeb5c2 bag
 text 650 285 Main aeb5c2 false "▸"
 text 76 285 Main d8dee9 false "software"
 text 200 289 Small aeb5c2 false "no package list"
+sign 48 331 16 aeb5c2 info
 text 650 329 Main aeb5c2 false "▸"
 text 76 329 Main d8dee9 false "about"
 text 200 333 Small aeb5c2 false "Linux"

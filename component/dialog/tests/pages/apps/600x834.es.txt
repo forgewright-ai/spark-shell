@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
 symbol 58 24 aeb5c2 false "u"
