@@ -3,6 +3,7 @@
 // are the catalog's own, read back through it; the English goldens are untouched.
 mod common;
 mod grid;
+mod pictures;
 mod sheet;
 use serde_json::json;
 use spark_dialog::app::{App, Config, Provider, View};
@@ -209,4 +210,11 @@ fn every_page_in_spanish_holds_the_grid() {
 fn the_sheet_in_spanish_draws_each_kind_as_kept() {
     spanish();
     sheet::as_kept("es");
+}
+
+/// Every page as a picture at the three sizes (PAGE_PICTURES=DIR, Linux; line 008).
+#[test]
+fn every_page_in_spanish_as_a_picture() {
+    spanish();
+    pictures::every_page(&common::PAGE_SIZES, "es");
 }
