@@ -4,11 +4,14 @@
 use crate::app::{App, HintKey, Mode, View};
 use crate::model::{Call, Row};
 
-/// The panel over a page: the page, the row and whose it is, and the action lit.
+/// The panel over a page: the page, the row and whose it is, the page's other keys, and the action lit.
 pub struct Panel {
     pub view: View,
     pub prov: usize,
     pub row: Row,
+    /// The page's keys no place of the key row holds, each a chip beside its words after the row's actions (line
+    /// 103): wallpaper, palette, new, move. A key one of the row's actions wears is left to that action.
+    pub keys: Vec<crate::ui::KeyGroup>,
     pub lit: usize,
 }
 
@@ -23,6 +26,23 @@ impl Panel {
             .filter(|(k, c)| *k == 0 || Some(*c) != tool)
             .collect()
     }
+
+    /// How many rows the panel lists: the row's actions, then the page's keys.
+    pub fn len(&self) -> usize {
+        self.actions().len() + self.keys.len()
+    }
+
+    /// The page's key at row `i` of the panel: its words, its chip and its first action; none on one of the row's
+    /// actions.
+    pub fn key_at(&self, i: usize) -> Option<(String, String, HintKey)> {
+        let group = self.keys.get(i.checked_sub(self.actions().len())?)?;
+        let said = |chip: bool| {
+            let parts = group.iter().filter(|(_, c, _)| *c == chip).map(|(w, ..)| w.trim());
+            parts.collect::<Vec<_>>().join(" ")
+        };
+        let key = group.iter().find_map(|(_, _, a)| a.first().copied())?;
+        Some((said(false).to_lowercase(), said(true), key))
+    }
 }
 
 impl App {
@@ -33,13 +53,30 @@ impl App {
         (self.mode == Mode::Normal && p.view == self.view && lit.id == p.row.id).then_some(p)
     }
 
-    /// The lit row's actions in the panel; false where its one action is its own, which Enter does (line 109).
+    /// The page's keys no place of the key row holds (line 103), undo aside: the receipt's line names it.
+    pub(crate) fn page_keys(&self) -> Vec<crate::ui::KeyGroup> {
+        let label = |k: HintKey| self.cfg.keys.label(k).to_string();
+        let places = crate::key_row::Places::of(crate::ui::key_groups(self, 1), label, |_| true, None);
+        // view is the lit row's page: no key of a row without one
+        let pageless = self.lit_row().is_some_and(|(_, r)| r.page.is_none());
+        let views = |g: &crate::ui::KeyGroup| g.iter().any(|(_, _, a)| a.contains(&HintKey::View));
+        places.more.into_iter().filter(|g| !crate::ui::is_undo(g) && !(pageless && views(g))).collect()
+    }
+
+    /// The lit row's actions in the panel, then the page's other keys; false where its one action is its own, which
+    /// Enter does, and the page has no other key (line 109).
     pub(crate) fn open_panel(&mut self) -> bool {
-        let Some((prov, row)) = self.lit_steps() else { return false };
+        let keys = self.page_keys();
+        let Some((prov, row)) = self.lit_steps().or_else(|| self.lit_row().filter(|_| self.in_list && !keys.is_empty())) else {
+            return false;
+        };
+        let worn: Vec<String> = row.tool.iter().chain(row.more.iter()).filter_map(|c| c.key.clone()).collect();
+        let keys = keys.into_iter().filter(|g| !g.iter().any(|(t, chip, _)| *chip && worn.contains(t))).collect();
         self.panel = Some(Panel {
             view: self.view.clone(),
             prov,
             row,
+            keys,
             lit: 0,
         });
         self.panel_shows = self.cfg.previews;
@@ -73,7 +110,7 @@ impl App {
     /// A key while the panel stands -> whether the panel took it. Up and Down light an action, Enter does it, Esc and
     /// F9 close the panel; any other key closes it and does on the page what it does there.
     pub(crate) fn panel_key(&mut self, key: HintKey) -> bool {
-        let Some(n) = self.panel().map(|p| p.actions().len()) else {
+        let Some(n) = self.panel().map(Panel::len) else {
             self.panel = None;
             return false;
         };
@@ -82,6 +119,12 @@ impl App {
             HintKey::Up => self.panel_light(lit.saturating_sub(1)),
             HintKey::Down => self.panel_light((lit + 1).min(n - 1)),
             HintKey::Enter => {
+                // a key of the page's: the panel goes and the key does what it does there
+                if let Some((_, _, key)) = self.panel().and_then(|p| p.key_at(lit)) {
+                    self.panel = None;
+                    self.hint_key(key);
+                    return true;
+                }
                 let step = self.panel().and_then(|p| p.actions().get(lit).map(|(k, _)| *k)).unwrap_or(lit);
                 self.act_step(step)
             }
@@ -102,7 +145,9 @@ impl App {
             return None;
         }
         let lit = if let Some(p) = self.panel() {
-            p.actions().get(p.lit).map(|(_, c)| self.step_words(c))
+            p.key_at(p.lit)
+                .map(|(w, ..)| w)
+                .or_else(|| p.actions().get(p.lit).map(|(_, c)| self.step_words(c)))
         } else if self.files_panel() || self.apps_panel() {
             match self.picks().get(self.sel).filter(|_| self.in_list) {
                 Some(crate::app::Item::Files(l)) => Some(l.label.clone()),

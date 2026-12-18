@@ -37,38 +37,31 @@ text 48 109 Main d8dee9 true "Office laser"
 text 248 113 Small d8dee9 false "default, ready"
 sign 552 155 16 aeb5c2 opens
 text 48 153 Main d8dee9 false "adicionar uma impressora"
-fill 24 742 552 1 4c525e
-text 24 759 Small d8dee9 false "voltar"
-fill 74 756 37 21 4c525e
-fill 74 756 37 1 aeb5c2
-fill 74 776 37 1 aeb5c2
-fill 74 757 1 19 aeb5c2
-fill 110 757 1 19 aeb5c2
-text 82 759 Small d8dee9 false "Esc"
-text 162 759 Small d8dee9 false "abrir"
-fill 205 756 51 21 4c525e
-fill 205 756 51 1 aeb5c2
-fill 205 776 51 1 aeb5c2
-fill 205 757 1 19 aeb5c2
-fill 255 757 1 19 aeb5c2
-text 213 759 Small d8dee9 false "Enter"
-text 300 759 Small 8c93a0 false "alterar"
-fill 357 756 37 1 8c93a0
-fill 357 776 37 1 8c93a0
-fill 357 757 1 19 8c93a0
-fill 393 757 1 19 8c93a0
-text 365 759 Small 8c93a0 false "← →"
-text 438 759 Small d8dee9 false "ações"
-fill 481 756 30 21 4c525e
-fill 481 756 30 1 aeb5c2
-fill 481 776 30 1 aeb5c2
-fill 481 757 1 19 aeb5c2
-fill 510 757 1 19 aeb5c2
-text 489 759 Small d8dee9 false "F9"
-text 24 803 Small d8dee9 false "ver"
-fill 53 800 30 21 4c525e
-fill 53 800 30 1 aeb5c2
-fill 53 820 30 1 aeb5c2
-fill 53 801 1 19 aeb5c2
-fill 82 801 1 19 aeb5c2
-text 61 803 Small d8dee9 false "F3"
+fill 24 786 552 1 4c525e
+text 24 803 Small d8dee9 false "voltar"
+fill 74 800 37 21 4c525e
+fill 74 800 37 1 aeb5c2
+fill 74 820 37 1 aeb5c2
+fill 74 801 1 19 aeb5c2
+fill 110 801 1 19 aeb5c2
+text 82 803 Small d8dee9 false "Esc"
+text 162 803 Small d8dee9 false "abrir"
+fill 205 800 51 21 4c525e
+fill 205 800 51 1 aeb5c2
+fill 205 820 51 1 aeb5c2
+fill 205 801 1 19 aeb5c2
+fill 255 801 1 19 aeb5c2
+text 213 803 Small d8dee9 false "Enter"
+text 300 803 Small 8c93a0 false "alterar"
+fill 357 800 37 1 8c93a0
+fill 357 820 37 1 8c93a0
+fill 357 801 1 19 8c93a0
+fill 393 801 1 19 8c93a0
+text 365 803 Small 8c93a0 false "← →"
+text 438 803 Small d8dee9 false "ações"
+fill 481 800 30 21 4c525e
+fill 481 800 30 1 aeb5c2
+fill 481 820 30 1 aeb5c2
+fill 481 801 1 19 aeb5c2
+fill 510 801 1 19 aeb5c2
+text 489 803 Small d8dee9 false "F9"

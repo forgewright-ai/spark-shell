@@ -84,7 +84,23 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo) {
     let shows = panel.row.page.is_some();
     let shown = (shows && app.panel_shows).then(|| file_shown(app, &m, &panel.row, at.right - at.x, g.foot - g.top));
     let own = panel.row.tool.is_some();
-    let actions = panel
+    // the page's other keys after the row's actions, each its words and its chip (line 103)
+    let keys = (panel.actions().len()..panel.len()).filter_map(|i| panel.key_at(i).map(|(words, chip, key)| (i, words, chip, key)));
+    let keys: Vec<Row> = keys
+        .map(|(i, words, chip, key)| {
+            let act = Act::Do {
+                words,
+                key: chip,
+                value: String::new(),
+                on: false,
+                target: Some(Target::Key(key)),
+            };
+            let (mut row, _) = frame::act_row(app, &m, act, false);
+            row.pick = Some(i);
+            row
+        })
+        .collect();
+    let actions: Vec<Row> = panel
         .actions()
         .into_iter()
         .enumerate()
@@ -114,17 +130,20 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo) {
             shown,
             name: look.name,
             facts,
-            actions,
+            actions: actions.into_iter().chain(keys).collect(),
             shape: frame::STILL,
             lit: Some(panel.lit),
             key: format!("panel\u{1f}{}", panel.row.id),
         },
     );
-    // a click on an action is its step's, by its place among the row's steps
+    // a click on an action is its step's, by its place among the row's steps; on a key of the page's, that key
     let steps: Vec<usize> = panel.actions().iter().map(|(k, _)| *k).collect();
     for h in pen.hits[mark..].iter_mut() {
         if let Target::Pick(i) = h.target {
-            h.target = Target::Act(steps.get(i).copied().unwrap_or(i));
+            h.target = match panel.key_at(i) {
+                Some((.., key)) => Target::Key(key),
+                None => Target::Act(steps.get(i).copied().unwrap_or(i)),
+            };
         }
     }
 }

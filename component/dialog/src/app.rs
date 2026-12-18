@@ -10619,7 +10619,9 @@ impl App {
             let app = |it: &Item| matches!(it, Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Launch(_))));
             return self.in_list && self.picks().get(self.sel).is_some_and(app);
         }
-        self.lit_steps().is_some()
+        // a window's panel holds the page's other keys too (line 103)
+        let panel = self.pixels && !self.wide && self.in_list && self.lit_row().is_some();
+        self.lit_steps().is_some() || (panel && !self.page_keys().is_empty())
     }
 
     /// One of the lit row's steps, clicked in the actions beside its page (v0.174): as F9 then the step, its tool first.
@@ -10628,7 +10630,10 @@ impl App {
         if !self.in_list || self.mode != Mode::Normal || self.picking.is_some() || self.attaching.is_some() {
             return;
         }
-        let Some((prov, row)) = self.lit_row() else { return };
+        // the row as F9 lists its steps, so a step the panel adds (open, view) is one of them
+        let Some((prov, row)) = self.lit_steps().or_else(|| self.lit_row()) else {
+            return;
+        };
         if k >= row.tool.iter().count() + row.more.len() {
             return;
         }

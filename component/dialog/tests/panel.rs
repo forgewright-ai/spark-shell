@@ -58,12 +58,37 @@ fn esc_and_f9_close_the_panel_and_the_keys_move_its_light() {
     assert_eq!(a.panel().map(|p| p.lit), Some(1), "Down lights the next action");
     a.hint_key(HintKey::Down);
     a.hint_key(HintKey::Down);
-    assert_eq!(a.panel().map(|p| p.lit), Some(2), "the last action stays lit");
+    a.hint_key(HintKey::Down);
+    assert_eq!(a.panel().map(|p| p.lit), Some(3), "the last, the page's view, stays lit");
     a.hint_key(HintKey::Escape);
     assert!(a.panel().is_none(), "Esc closes it");
     a.hint_key(HintKey::Actions);
     a.hint_key(HintKey::Actions);
     assert!(a.panel().is_none(), "F9 again closes it");
+}
+
+/// Line 103: the key row holds its four places and no fifth key; a page's other key is a chip beside its words in the
+/// panel, after the row's actions, and Enter there does what the key does.
+#[test]
+fn a_pages_other_key_is_a_chip_in_the_panel_and_never_a_fifth_key() {
+    let mut a = printers();
+    let before = drawn(&a);
+    assert!(!words(&before).iter().any(|w| w.0 == "F3"), "no fifth key on the key row");
+    a.hint_key(HintKey::Actions);
+    let s = drawn(&a);
+    let edge = W - 320.0;
+    let (vx, vy, ..) = word(&s, "view");
+    let (fx, fy, ..) = word(&s, "F3");
+    assert!(
+        vx >= edge && fx > vx && (fy - vy).abs() < 8.0,
+        "view and its chip in the panel: {vx} {vy} {fx} {fy}"
+    );
+    assert_eq!(s.hit(fx + 2.0, fy + 4.0), Some(&spark_dialog::scene::Target::Key(HintKey::View)));
+    for _ in 0..3 {
+        a.hint_key(HintKey::Down);
+    }
+    a.hint_key(HintKey::Enter);
+    assert!(a.panel().is_none(), "the panel goes, and F3 does what it does on the page");
 }
 
 #[test]

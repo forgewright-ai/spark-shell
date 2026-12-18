@@ -59,8 +59,8 @@ pub struct Place {
 }
 
 /// The key row in its four places. A key the lit row does not take keeps its place, dimmed (line 097). The keys no
-/// place holds wait on a line of their own until the actions panel takes them (arc 2, line 103); a sentence said
-/// among the keys is the path line's status (line 101).
+/// place holds are chips in the actions panel (line 103), on a line of their own only in a terminal, which has no
+/// panel; a sentence said among the keys is the path line's status (line 101).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Places {
     pub esc: Place,
@@ -82,7 +82,8 @@ impl Slot {
             Some(Slot::Enter)
         } else if names(HintKey::Actions) {
             Some(Slot::Actions)
-        } else if arrows.into_iter().any(names) {
+        } else if arrows.into_iter().any(names) || group.iter().any(|(_, _, a)| a.iter().any(|k| matches!(k, HintKey::Place(_)))) {
+            // a move takes Ctrl and the arrows: the third place where no change holds it (line 100)
             Some(Slot::Third)
         } else {
             None
