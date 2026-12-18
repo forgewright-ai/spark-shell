@@ -5947,11 +5947,14 @@ printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.structuredContent.receipt
     && ok "provide clock: timer_start takes the typed length and words; the timer's row, its time left a column with its end to count down to, pauses, its steps stop and add one or five minutes; a stop's undo is timer_restore; the settings page holds no timer (#a5-timer)" \
     || bad "provide clock timers" "$_tpi $_tps $(printf '%s\n' "$j" | tr '\n' ' ' | cut -c1-600)"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://reminders/rows"}}' "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_delete\",\"arguments\":{\"name\":\"$u2\"}}}" "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}}}" | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide reminders 2>/dev/null)
-printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "ring" and .tool == {name: "reminders_done", arguments: {name: $u}} and ([.more[] | .name + ":" + .said] == ["reminders_done:done", "reminders_snooze:again in 10 minutes", "reminders_delete:remove"])' >/dev/null \
+printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "ring" and .tool == {name: "reminders_done", arguments: {name: $u}} and ([.more[] | .name + ":" + .said] == ["reminders_snooze:again in 10 minutes", "reminders_delete:remove"])' >/dev/null \
     && [ "$(printf '%s\n' "$j" | jq -c --arg u "$u2" 'select(.id == 3) | .result.structuredContent | [.receipt, .undo, .effect.operation]')" = "[\"removed test the garden hose\",{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}},\"deleted\"]" ] \
     && [ "$(printf '%s\n' "$j" | jq -r 'select(.id == 4) | .result.structuredContent.receipt')" = 'test the garden hose is back' ] && grep -rq "$u2" "$HOME/calendar" \
-    && ok "provide reminders: one ahead is a row with done on Enter and done, again in 10 minutes and delete as its steps, each in a person's words; delete says its undo, and restore brings the deleted one back while the provider lives" || bad "provide reminders ahead" "$(printf '%s\n' "$j" | head -c 1200)"
+    && ok "provide reminders: one ahead is a row with done on Enter, and again in 10 minutes and delete as its steps, each in a person's words (done once, not again among them); delete says its undo, and restore brings the deleted one back while the provider lives" || bad "provide reminders ahead" "$(printf '%s\n' "$j" | head -c 1200)"
 sh "$SH" reminders delete "$u2" >/dev/null 2>&1; rm -f "$HOME/.local/state/spark-shell/reminders.list"
+# a machine with no wired port: the network page says so in one line, where it was blank
+_lnw=$(SPARK_SHELL_SYS=$(tmpd) sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; panel_rows_lan' sh "$REPO" 2>/dev/null)
+[ "$_lnw" = "$(printf -- '-\tno wired network port on this machine\tshow\t||||none')" ] && ok "network: no wired port says so in one line" || bad "network no wire" "$_lnw"
 rows=$(NL --list)
 printf '%s\n' "$rows" | grep -q 'new reminder	reminders add$' && printf '%s\n' "$rows" | grep -q 'reminders  [a-z].*	reminders more$' \
     && ok "the home list: new reminder, and the next reminder ahead, which opens the rest" || bad "home reminders" "$rows"
@@ -10603,7 +10606,7 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')" "$(call 2 wifi_forget '{"name":"nowhere"}')"
     ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "home" and .sign == "dot" and .tool == null) and all(.rows[]; .text | test("native manager") | not)' >/dev/null \
         && ok "provide wifi rows: a saved profile without reload identity is shown read only: the one in use by its name and its dot, no line that sends you to another tool" || bad "provide wifi rows" "$(ans 3 | head -c 400)"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e --arg t "$(printf '\342\234\223')" 'any(.rows[]; .text == ("old " + $t + " saved") and .tool == null) and all(.rows[]; all(.more[]; .name != "wifi_forget"))' >/dev/null \
+    ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "old" and .columns == ["saved"] and .tool == null) and all(.rows[]; all(.more[]; .name != "wifi_forget"))' >/dev/null \
         && ok "provide wifi rows: unobserved saved profiles have no deletion action" || bad "wifi forget behind" "$(ans 3 | head -c 1200)"
     ans 3 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.text | test("^(open|cafe) "))] | length == 2 and all(.[]; .tool == null and (.columns | index("unsupported security") | not)))
             and ([.rows[].text | select(test("^home"))] | length == 1)' >/dev/null \

@@ -165,6 +165,7 @@ EOF
     printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"
 }
 panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
+    [ -n "$(bar_wired)" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no wired network port on this machine')"; return 0; }   # said, as wi-fi and vpn say theirs: the page was blank
     for i in $(bar_wired); do
         printf -- '-\t%s\tnetwork-settings %s\n' "$(tl 'settings for %s' "$i")" "$i"
         [ "$(cat "$BAR_SYS/class/net/$i/carrier" 2>/dev/null)" = 1 ] || { printf -- '-\t%s\tshow\t||||carrier\n' "$(tl 'wire %s: no carrier' "$i")"; continue; }
@@ -210,11 +211,12 @@ panel_rows_wifi() {   # one row a network: the one in use, the saved ones in rea
         | [$saved[] | . as $p | (.name | clean | if . == "" then "unnamed network" else . end) as $n
             | ($around | map(select(fits($p)) | .strength) | max) as $level
             | {rank: (if $p.connected then 0 elif $level != null or $failed != "" then 1 else 3 end), level: ($level // 0), name: $n,
-               lines: (if ($p.mutable | not) then [[(if $p.connected then $dot else "-" end), $n + (if $p.connected then "" else " " + $tick + " saved" end), "show", "||||saved-" + ($p | key)]]
+               # saved is a column, as not in reach is: a tick inside the name read as part of it ("old \u2713 saved")
+               lines: (if ($p.mutable | not) then [[(if $p.connected then $dot else "-" end), $n, "show", (if $p.connected then "" else "|saved" end) + "|||saved-" + ($p | key)]]
                        elif $p.connected then [[$dot, $n, "disconnect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
-                       elif $level != null then [[$ring, $n + " " + ($level | bars) + " " + $tick + " saved", "connect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
-                       elif $failed != "" then [[$ring, $n + " " + $tick + " saved", "connect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
-                       else [["-", $n + " " + $tick + " saved", "connect " + $p.id, "|not in reach"], ["-", "forget " + $n, "forget " + $p.id]] end)}] as $known
+                       elif $level != null then [[$ring, $n + " " + ($level | bars), "connect " + $p.id, "|saved"], ["-", "forget " + $n, "forget " + $p.id]]
+                       elif $failed != "" then [[$ring, $n, "connect " + $p.id, "|saved"], ["-", "forget " + $n, "forget " + $p.id]]
+                       else [["-", $n, "connect " + $p.id, "|saved, not in reach"], ["-", "forget " + $n, "forget " + $p.id]] end)}] as $known
         | ($around | map(select((.connected | not) and (. as $a | any($saved[]; . as $p | $a | fits($p)) | not)))
             | group_by([.ssid_hex, .security]) | map(sort_by(-(.strength | step), .native) | first) | sort_by(-(.strength | step), .name, .security)) as $near
         | (if $full == "full" then $near else $near[:3] end) as $shown

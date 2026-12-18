@@ -11826,3 +11826,9 @@ msgstr "inicio de semana"
 
 msgid "when it is on, click the mic to talk."
 msgstr "cuando está activado, haz clic en el micrófono para hablar."
+
+msgid "saved, not in reach"
+msgstr "guardada, fuera de alcance"
+
+msgid "no wired network port on this machine"
+msgstr "no hay puerto de red cableada en esta máquina"

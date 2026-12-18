@@ -222,24 +222,24 @@ panel_rows_wifi wifi "${3:-}"
         # The first rows dropped every access point named as a saved profile: an open Cafe beside a saved
         # protected one was on no row, and could not be joined.
         saved = [self.profile("Cafe", ["wpa2"])]
-        open_cafe, kept = ("Cafe [3]", "connect wifi-ap:AA", "open"), "Cafe v saved"
+        open_cafe, kept = ("Cafe [3]", "connect wifi-ap:AA", "open"), "Cafe"
         self.assertEqual(self.rows(saved, [self.point("Cafe", "open", 80, "AA")]),
-                         [open_cafe, (kept, "connect wifi:Cafe", "not in reach"), ("forget Cafe", "forget wifi:Cafe", "")])
+                         [open_cafe, (kept, "connect wifi:Cafe", "saved, not in reach"), ("forget Cafe", "forget wifi:Cafe", "")])
         # Its own access point in reach too: the saved one first, by its profile, and the open one still to join.
         self.assertEqual(self.rows(saved, [self.point("Cafe", "open", 80, "AA"), self.point("Cafe", "wpa2", 40, "BB")]),
-                         [("Cafe [2] v saved", "connect wifi:Cafe", ""), ("forget Cafe", "forget wifi:Cafe", ""), open_cafe])
+                         [("Cafe [2]", "connect wifi:Cafe", "saved"), ("forget Cafe", "forget wifi:Cafe", ""), open_cafe])
         # An access point that offers both ways is the profile's, whichever of them the profile uses.
         both = self.point("Cafe", "wpa3", 60, "CC", security_modes=["wpa2", "wpa3"])
         for modes in (["wpa2"], ["wpa3"], ["wpa2", "enterprise"]):
             with self.subTest(modes=modes):
-                self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", modes)], [both])], ["Cafe [2] v saved", "forget Cafe"])
+                self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", modes)], [both])], ["Cafe [2]", "forget Cafe"])
 
     def test_where_the_kind_is_not_told_a_saved_name_stands_for_every_access_point_of_it(self):
         around = [self.point("Cafe", "open", 80, "AA"), self.point("Cafe", "wpa2", 40, "BB")]
-        self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", None)], around)], ["Cafe [3] v saved", "forget Cafe"])
+        self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", None)], around)], ["Cafe [3]", "forget Cafe"])
         # Security this code cannot name (WEP, WPA1 alone) may still be the profile's: never a second row for it.
         old = [self.point("Cafe", "unsupported", 80, "AA", mutable=False)]
-        self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", ["wpa2"])], old)], ["Cafe [3] v saved", "forget Cafe"])
+        self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", ["wpa2"])], old)], ["Cafe [3]", "forget Cafe"])
 
 
 class AccessPoints(unittest.TestCase):
