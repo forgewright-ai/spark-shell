@@ -4,7 +4,7 @@
     {
       "id": "about:released",
       "sign": "blank",
-      "text": "released 17 Dec 2026",
+      "text": "released 18 Dec 2026",
       "tool": null,
       "more": [],
       "columns": [],
@@ -76,7 +76,7 @@
     {
       "id": "about:open",
       "sign": "opens",
-      "text": "spark-shell 0.226",
+      "text": "spark-shell 0.227.2",
       "tool": {
         "name": "about_open",
         "arguments": {}

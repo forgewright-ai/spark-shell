@@ -3,29 +3,29 @@
   "state": "2 accounts",
   "rows": [
     {
-      "id": "accounts:demo",
+      "id": "accounts:ada",
       "sign": "blank",
-      "text": "demo",
+      "text": "ada",
       "columns": [
-        "standard"
+        "admin"
       ],
       "tool": null,
       "more": []
     },
     {
-      "id": "accounts:w",
+      "id": "accounts:grace",
       "sign": "blank",
-      "text": "w",
+      "text": "grace",
       "columns": [
-        "admin"
+        "standard"
       ],
       "tool": null,
       "more": []
     }
   ],
   "short": [
-    "accounts:demo",
-    "accounts:w"
+    "accounts:ada",
+    "accounts:grace"
   ],
   "private": true
 }

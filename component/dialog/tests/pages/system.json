@@ -23,7 +23,7 @@
       "tool": null,
       "more": [],
       "columns": [
-        "v0.226, released 17 Dec 2026"
+        "v0.227.2, released 18 Dec 2026"
       ],
       "children": "spark-shell://system/rows/updates",
       "group": null,

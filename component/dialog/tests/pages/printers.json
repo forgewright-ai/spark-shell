@@ -1,17 +1,51 @@
 {
   "title": "printers",
-  "state": "",
+  "state": "1 printer",
   "rows": [
     {
-      "sign": "blank",
+      "sign": "opens",
+      "tool": null,
+      "more": [
+        {
+          "name": "printers_test",
+          "arguments": {
+            "name": "Office"
+          },
+          "said": "print a test page"
+        },
+        {
+          "name": "printers_pause",
+          "arguments": {
+            "name": "Office"
+          },
+          "said": "pause"
+        },
+        {
+          "name": "printers_remove",
+          "arguments": {
+            "name": "Office"
+          },
+          "said": "remove"
+        }
+      ],
+      "columns": [
+        "default, ready"
+      ],
+      "children": "spark-shell://printers/rows/printer/Office",
+      "group": null,
+      "id": "printers:printer:Office",
+      "text": "Office laser",
+      "page": "spark-shell://printers/page/cHJpbnRlcnM6cHJpbnRlcjpPZmZpY2U"
+    },
+    {
+      "sign": "opens",
       "tool": null,
       "more": [],
       "columns": [],
-      "children": null,
+      "children": "spark-shell://printers/rows/add",
       "group": null,
-      "id": "printers:why",
-      "text": "the native print service refused the request; check its service and permissions",
-      "muted": true
+      "id": "printers:add",
+      "text": "add a printer"
     }
   ]
 }
