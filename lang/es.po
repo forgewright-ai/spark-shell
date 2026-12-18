@@ -848,6 +848,9 @@ msgstr "interfaz"
 msgid "colors"
 msgstr "colores"
 
+msgid "%s (yours)"
+msgstr "%s (tuyo)"
+
 msgid "your themes"
 msgstr "tus temas"
 
@@ -11193,6 +11196,24 @@ msgstr "Cierra la sesión e inicia sesión en la primera consola (tty1) para arr
 
 msgid "spark-shell: origin offers %s, older than %s, which this clone holds: %s"
 msgstr "spark-shell: origin ofrece %s, anterior a %s, que este clon ya tiene: %s"
+
+msgid "a theme file"
+msgstr "un archivo de tema"
+
+msgid "publish takes one theme of yours"
+msgstr "publish toma un tema tuyo"
+
+msgid "%s came from %s: only a theme you made can be published"
+msgstr "%s vino de %s: solo un tema que hiciste se puede publicar"
+
+msgid "Publishing %s to the Gallery means:"
+msgstr "Publicar %s en la Galería significa:"
+
+msgid "nothing was written and nothing was opened"
+msgstr "no se escribió nada ni se abrió nada"
+
+msgid "saved %s and opened the Gallery's page in the browser: add the file there and tick the statement"
+msgstr "guardado %s y abierta la página de la Galería en el navegador: añade allí el archivo y marca la declaración"
 msgid "dismiss all"
 msgstr "descartar todas"
 

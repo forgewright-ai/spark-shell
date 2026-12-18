@@ -481,6 +481,17 @@ NAME` uses it. Only a person installs a theme file. A picture is a PNG,
 or a JPG of 64 scans at most. `spark-shell theme check FILE`
 judges a theme file the same way and changes nothing.
 
+To offer a theme of yours to everyone, choose "publish to the Gallery" on
+its page, or `spark-shell theme publish NAME`. It says first what that
+means: the theme becomes public, your GitHub name is shown as its author,
+you state it is your own work, you give it to the public domain (CC0
+1.0), and it appears in the Gallery after a check and a review. Then it
+writes the theme file to the downloads folder, with moving pictures of
+your own left out, and opens the
+[Gallery's](https://github.com/forgewright-ai/spark-shell-gallery) page
+in your browser, where you add the file yourself. spark-shell sends
+nothing.
+
 ## Contributing
 
 The dialog, bar and winpad share the Rust library in `component/theme`.

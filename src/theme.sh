@@ -30,7 +30,7 @@ verb_close() {   # verb_close SENTENCE -> a verb's last line
     else echo "$1"; fi
 }
 
-THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion firefox thunderbird picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export check exhibition keep let online'   # no theme may be named one
+THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion firefox thunderbird picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export check exhibition keep let publish online'   # no theme may be named one
 cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
     config_mend; [ -n "${THEME_LOCKED:-}" ] || config_load   # under the lock it is read already
     [ "$MODE" != dry ] || theme_dry_takes "$@"
@@ -44,6 +44,7 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
                 palette_export "$2" "${3:-env}"; return
             fi ;;
         check) if [ $# -gt 1 ] || [ -z "$(theme_kind check)" ]; then shift; theme_check "$@"; return; fi ;;   # a theme file judged, nothing changed; a theme of yours named check (before it was a word): the bare word applies it
+        publish) if [ $# -gt 1 ] || [ -z "$(theme_kind publish)" ]; then shift; theme_publish "$@"; return; fi ;;   # a theme of yours named publish (before it was a word): the bare word applies it
         # an exhibition's words, and as above: a theme of yours by one of them, from before it was a word, is used by the bare word
         exhibition) if [ $# -gt 1 ] || [ -z "$(theme_kind exhibition)" ]; then shift; theme_exhibition "$@"; return; fi ;;
         keep) if [ $# -gt 1 ] || [ -z "$(theme_kind keep)" ]; then shift; theme_keep "$@"; return; fi ;;
@@ -358,6 +359,8 @@ look_write() {   # look_write DIR -- the look in use as the theme DIR, its pictu
 }
 look_write_files() {   # look_write_files FOLDER PALETTE NAME NEWDIR -- the files of the look in use in NEWDIR: its theme's FOLDER (nothing for a palette's), its colors and its wallpaper
     { [ -z "$1" ] || theme_copy "$1" "$4" "$3"; } && cp "$2" "$4/palette.env" 2>"$TMP/store.why" || return 1
+    # a look from the Gallery's theme loses its GALLERY key, so a newer one never goes over what the person changed; the mark keeps whose it was
+    case ${1:+$(look_get "$1" GALLERY)} in ?*) write_whole "$4/.guest" echo gallery || return 1 ;; esac
     if wall_shipped "$WALLPAPER"; then
         _lwf=$(wall_path)
         for _lwe in png svg; do [ ! -f "${_lwf%.png}.$_lwe" ] || cp "${_lwf%.png}.$_lwe" "$4/wallpaper.$_lwe" 2>"$TMP/store.why" || return 1; done
@@ -443,6 +446,7 @@ families_back() {   # families_back NAME -- the families it was dropped from hav
     done < "$_fbf"
     rm -f "$_fbf"
 }
+theme_stays() { tl 'its moving pictures stay here: a shared theme holds still ones'; }   # what an export and a publish say when a person's own loops or reels were left out
 theme_export_file() {   # theme_export_file NAME -- the theme as NAME.spark-theme in the downloads folder: its look as a shared theme sets it, its colors, its pictures with no metadata, its family; of what moves, spark-shell's own alone: a person's loops and reels stay, said in the receipt
     case $(theme_kind "$1") in ''|none) refuse_in theme "no theme named $1 -- spark-shell theme list shows them" ;; esac
     _txd=$(theme_dir "$1"); [ -n "$_txd" ] || refuse_in theme "$1 is a palette, with no folder -- spark-shell theme export $1 kitty gives it for a terminal"
@@ -484,7 +488,7 @@ theme_export_file() {   # theme_export_file NAME -- the theme as NAME.spark-them
     gallery_theme_ok "$_txs" "$1" > "$TMP/theme.why" || refuse_in theme "$1 cannot be shared: $(cat "$TMP/theme.why")"
     python3 -I "$REPO/lib/look.py" pack "$_txs" "$TMP/theme.export.tar" 2>"$TMP/theme.why" || refuse_in theme "$1 cannot be shared: $(head -1 "$TMP/theme.why")"
     _txo=$(downloads_keep "$TMP/theme.export.tar" "$1" spark-theme) || { [ -z "$_txo" ] || echo "$_txo"; refuse_in theme "the downloads folder cannot take $1.spark-theme"; }
-    echo "$_txo${_txm:+ -- $(tl 'its moving pictures stay here: a shared theme holds still ones')}"
+    echo "$_txo${_txm:+ -- $(theme_stays)}"
     rm -rf "$TMP/theme.export" "$TMP/theme.export.tar"
 }
 theme_new_name() {   # theme_new_name WORDS... -- _tnn the name a new theme of yours takes, or one line and exit
@@ -499,6 +503,7 @@ theme_copy() {   # theme_copy DIR NEWDIR NEW -- a theme's plain files alone in N
         _tcb=${_tcf##*/}; case $_tcb in "$_tco"-*) _tcb=$3-${_tcb#"$_tco"-} ;; esac
         cp "$_tcf" "$2/$_tcb" 2>"$TMP/store.why" || return 1
     done
+    [ ! -f "$1/.guest" ] || cp "$1/.guest" "$2/.guest" 2>"$TMP/store.why" || return 1   # someone else's work stays theirs by any name (theme_source)
     [ ! -f "$2/look.env" ] || write_whole "$2/look.env" sed "s|^PICTURE=$_tco-|PICTURE=$3-|" "$2/look.env" || return 1
     [ -f "$2/family.json" ] || return 0
     # the family names the new theme and its files; a variant that is another theme stays. Its files' names alone: a new

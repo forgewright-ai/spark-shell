@@ -1,6 +1,39 @@
 # Changelog
 
-## vnext
+## v0.226
+
+- A theme you made has "publish to the Gallery". Its page says what
+  publishing means: it becomes public, your GitHub name is shown as its
+  author, you state it is your own work, you give it to the public
+  domain (CC0 1.0), and it appears in the Gallery after a check and a
+  review. One step then writes the theme file to Downloads and
+  opens the Gallery's page in your browser, where you add it yourself.
+  `spark-shell theme publish NAME` does the same in a terminal, after a
+  typed yes. Moving pictures of your own stay on your machine, and the
+  receipt says so.
+- A theme's page says where it came from: yours, a theme file or the
+  Gallery.
+
+## v0.225.4
+
+- A timer rings at its end. It could ring a second late while the bar
+  was busy drawing its line.
+
+## v0.225.3
+
+- Tests and CI only; nothing you see changes.
+
+## v0.225.2
+
+- A theme you saved under the name of one that comes with spark-shell is
+  listed in your themes, as "harbor (yours)". It was missing there.
+
+## v0.225.1
+
+- On a Mac, a run whose HOME is not the account's own no longer changes
+  Terminal's profile, and says so.
+
+## v0.225
 
 - The Gallery's exhibitions, online, from the terminal. `spark-shell theme
   exhibition` shows the one that is open, its works and their size.
@@ -18,6 +51,10 @@
   stops something. It said "use".
 - `spark-shell theme gallery` takes no release of the Gallery older than
   the newest one today, on a new computer too.
+
+## v0.224.7
+
+- Tests and CI only; nothing you see changes.
 
 ## v0.224.6
 

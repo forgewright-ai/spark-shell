@@ -3,13 +3,13 @@
 # sets: APP_GROUPS POWER_SLEEP_HOOKS POWER_SUDOERS POWER_WAKE_TRIES
 # reads: BAR_PROC BAR_SYS LAYOUTS_DIR LAYOUT_LAST LAYOUT_WAIT LOCK_PAM MODE NL OS PANEL_APP PANEL_CACHE PANEL_CROSS PANEL_SEP PANEL_TICK REPO ROOT STATE_DIR SYSTEM_KEEP TAB TERM_CLIENT TERM_NAME THEME_KEYS TMP WALL_NAMES WM_NAME
 POWER_SUDOERS=etc/sudoers.d/spark-shell-power
-about_site() {
-    _as=https://github.com/forgewright-ai/spark-shell
-    if [ "$OS" = Darwin ]; then open "$_as" >/dev/null 2>&1 || { echo "$(tl 'the browser did not open')"; return 1; }
+browser_open() {   # browser_open URL -- the page in the person's browser; one line and 1 when nothing can open it
+    if [ "$OS" = Darwin ]; then open "$1" >/dev/null 2>&1 || { echo "$(tl 'the browser did not open')"; return 1; }
     else command -v xdg-open >/dev/null 2>&1 || { echo "$(tl 'xdg-open is not installed, so nothing opens the page')"; return 1; }
-        ( apart xdg-open "$_as" >/dev/null 2>&1 </dev/null & ); fi
-    : > "$TMP/opened"; echo "$(tl 'opened in the browser')"
+        ( apart xdg-open "$1" >/dev/null 2>&1 </dev/null & ); fi
+    : > "$TMP/opened"
 }
+about_site() { browser_open https://github.com/forgewright-ai/spark-shell && echo "$(tl 'opened in the browser')"; }
 power_tool() {   # -> systemd | sudo | nothing
     if [ "$(init_shape)" = systemd ] && command -v systemctl >/dev/null 2>&1; then echo systemd
     elif [ -s "$STATE_DIR/power.sudoers" ] && command -v sudo >/dev/null 2>&1; then echo sudo; fi
@@ -285,7 +285,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
             esac ;;
         out|mic) panel_act_sound ;;
         theme) [ "$MODE" != dry ] || { echo "theme: a step takes no --dry-run, so nothing was done"; return 1; }
-            case $_a in preview|export|install) panel_act_theme ;; *) theme_locked panel_act_theme ;; esac ;;   # an install fetches first, and takes the lock itself
+            case $_a in preview|export|publish|install) panel_act_theme ;; *) theme_locked panel_act_theme ;; esac ;;   # an install fetches first, and takes the lock itself
         layout) panel_act_layout ;;
         apps) panel_act_apps ;;
         spark) case $_a in chat) panel_chat ;; *) echo "$(tl '%s is not something spark does here' "$_a")"; return 1 ;; esac ;;
@@ -366,6 +366,7 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         restore) _r=$(cmd_theme restore "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         color) _r=$(cmd_theme color "${_arg%% *}" "${_arg#* color=}" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         export) _r=$(cmd_theme export "$_arg" spark-theme 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
+        publish) _r=$(THEME_PUBLISH_SAID=1; cmd_theme publish "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         install) _r=$(cmd_theme install "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | grep -m1 '^saved ' ;;
         colors|clock|pair|portrait|online) _r=$(cmd_theme "$_a" "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         pointer) # shellcheck disable=SC2086   # a cursor theme's name, then its size: two words
