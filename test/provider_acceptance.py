@@ -1314,7 +1314,9 @@ else: os.execv(''' + repr(shutil.which("stat")) + ''', ['stat']+a)
         calendar = self.home / "calendar"
         files = {uid: next(p for p in calendar.glob("*.ics") if "UID:" + uid in p.read_text()) for uid in identities}
         before = {p.name: p.read_bytes() for p in files.values()}
-        choices = [c["arguments"]["name"] for r in self.rows("reminders") for c in r["more"] if c["name"] == "reminders_done"]
+        # done is the row's Enter or one of its steps, once (the third walk: it was both)
+        choices = [c["arguments"]["name"] for r in self.rows("reminders") for c in r["more"] + [r.get("tool") or {}] if c.get("name") == "reminders_done"]
+        self.assertEqual(len(choices), len(set(choices)), "done once a reminder")
         self.assertEqual(set(choices), set(identities), "future reminders must have exact actions")
         result = self.provider("reminders", call(1, "reminders_done", name="Fixture"))
         self.assertTrue(result[1]["result"]["isError"])
