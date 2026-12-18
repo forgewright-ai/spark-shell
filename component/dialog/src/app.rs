@@ -3692,6 +3692,18 @@ impl App {
         }
     }
 
+    /// The small word at a row's end: what a plan's step was, or the page a row lives on, in a plan done or among the
+    /// settings a search from home found (lines 116 and 120).
+    pub fn row_end_word(&self, it: &Item) -> Option<String> {
+        if let Some(word) = self.plan_aside(it) {
+            return Some(word);
+        }
+        let Item::Row(p, _) = it else { return None };
+        let label = &self.providers.get(*p)?.label;
+        let found = self.view == View::Home && !self.input.is_empty() && !self.staged_now();
+        (found && Found::of(label) == Found::Settings).then(|| section_name(label).to_lowercase())
+    }
+
     /// A view that searches its own rows by the words typed, where those words may mean something elsewhere (#250):
     /// the list of apps, a place, a section, help, a folder. Home and the rest of one kind search by meaning already;
     /// a pick for a step, a file to attach, a question and the commands spark put in the box search nothing.

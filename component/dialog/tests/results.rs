@@ -83,6 +83,11 @@ fn left_and_right_flip_a_setting_found_in_the_results() {
     let (mut a, rx, calls) = home();
     typed(&mut a, "pad");
     assert!(matches!(a.picks().get(a.sel), Some(Item::Row(0, 0))), "the setting is lit: {:?}", a.picks());
+    // the page it lives on is the small word at its end
+    let page = a.row_end_word(&Item::Row(0, 0)).expect("its page's word");
+    let s = frame(&mut a, W, H);
+    let (x, _, size, _) = word(&s, &page);
+    assert!(x > W / 2.0 && size == spark_dialog::draw::Size::Small, "{page} at {x}");
     picture(&a, W, H, "116-results-lit");
     // the arrow toward "on": Left today, Right once arc 1 draws off then on (line 046); the other keeps it
     a.hint_key(HintKey::Left);

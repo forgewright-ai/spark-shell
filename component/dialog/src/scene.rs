@@ -2028,6 +2028,11 @@ fn files_line(m: &Metrics, l: &files::Line) -> Option<(f64, K)> {
 }
 
 /// The rows of a list of items: each item the row its kind has, the picks counted as the app counts them.
+/// The room the small word at a row's end takes, with its air (App::row_end_word).
+fn end_room(app: &App, m: &Metrics, it: &Item) -> f64 {
+    app.row_end_word(it).map_or(0.0, |w| (cells(&w) + 2) as f64 * m.sw)
+}
+
 fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec<Row> {
     let m = pen.m;
     let picks: Vec<usize> = items.iter().enumerate().filter(|(_, it)| app.pickable_item(it)).map(|(i, _)| i).collect();
@@ -2196,7 +2201,8 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Row(..) | Item::Folder(_) if shape.c3 => app.row_ref(it).map(|row| {
                 if let Some(map) = &row.map {
                     (screens::height(m, 0.0), K::Map(Box::new(screens::Shown::of(app, map))))
-                } else if let Some((h, c)) = rhythm.as_ref().and_then(|r| choice::of(app, m, it, room, r)) {
+                } else if let Some((h, c)) = rhythm.as_ref().and_then(|r| choice::of(app, m, it, room - end_room(app, m, it), r)) {
+                    // its options keep clear of the page's word at its end (lines 116 and 120)
                     (h, K::Choice(c))
                 } else if row.id.starts_with("theme:detail:") {
                     (one, K::Fact(row.text.clone(), row.columns.join(crate::ui::SEP)))
@@ -2230,7 +2236,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 // its options keep clear of what it was, at the row's end: a list that does not fit shows its value alone
                 Some(row) => rhythm
                     .as_ref()
-                    .and_then(|r| choice::of(app, m, it, room - app.plan_aside(it).map_or(0.0, |w| (cells(&w) + 2) as f64 * m.sw), r))
+                    .and_then(|r| choice::of(app, m, it, room - end_room(app, m, it), r))
                     .map(|(h, c)| (h, K::Choice(c.still())))
                     .unwrap_or_else(|| (one, of_row(row))),
                 None => (one, plain(&app.planned_line(*n).unwrap_or_default(), String::new())),
@@ -2412,7 +2418,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             if let K::One { tail, .. } = &mut kind {
                 *tail = app.opens_page(it);
             }
-            if let Some(word) = app.plan_aside(it) {
+            if let Some(word) = app.row_end_word(it) {
                 kind = K::Aside(Box::new(kind), word);
             }
             out.push(Row {
