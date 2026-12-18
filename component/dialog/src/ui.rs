@@ -1116,6 +1116,8 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             pen.put(4, y, &p.label, pal.fg, false, false);
             pen.put(PURPOSE_X, y, &spark_theme::lang::tr("this computer, spark-shell"), pal.muted, false, false);
         }
+        // spark's plan as rows is the window's (crate::plan): the terminal keeps the commands in the box
+        Item::Planned(_) | Item::PlanUndo => {}
         Item::OpenModels => {
             let name = app.model_name.clone().unwrap_or_else(|| "spark".into());
             let x = pen.put(4, y, &name, pal.fg, false, lit);

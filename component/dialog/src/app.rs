@@ -968,6 +968,8 @@ pub struct Staged {
     pub text: String,
     pub steps: Vec<Step>,
     pub draft: String,
+    /// spark's plan in the window: each step's change to its row, none for an action (#a6-home-redesign, line 119).
+    pub changes: Option<Vec<Option<crate::plan::Change>>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1189,6 +1191,10 @@ pub enum Item {
     Provider(usize),
     /// Connections' row that opens the models.
     OpenModels,
+    /// A step of spark's plan, waiting: its place among the plan's steps (#a6-home-redesign, line 119).
+    Planned(usize),
+    /// The row that puts back what a plan changed (line 120).
+    PlanUndo,
     /// Where the model runs: 0 the one in use (this computer, or the server spark is a client of);
     /// 1 the ones to come (another server, a cloud provider), shown and not offered.
     Conn(usize),
@@ -1295,6 +1301,8 @@ pub struct App {
     pub queue: VecDeque<Step>,
     /// The commands spark planned, waiting in the input box for Enter (#53).
     pub staged: Option<Staged>,
+    /// What spark's page shows after a plan ran or an answer came (#a6-home-redesign, lines 120 and 122).
+    pub spark_said: Option<crate::plan::Said>,
     pub running: Option<(usize, u64, Step)>,
     /// The dialog stepped aside for a step that puts a window in front: main.rs makes the window clear
     /// while this holds, and solid again when it ends (#196).
@@ -1574,6 +1582,7 @@ impl App {
             undo_own: false,
             queue: VecDeque::new(),
             staged: None,
+            spark_said: None,
             running: None,
             hidden: false,
             stow: false,
@@ -3296,6 +3305,9 @@ impl App {
         if let Mode::Confirm(step) = &self.mode {
             return self.question_items(step);
         }
+        if let Some(list) = self.spark_items() {
+            return list;
+        }
         if self.view == View::Apps {
             // the list's rows: with icons the apps breathe where the window holds it (#232); the layout in pixels
             // spaces them itself
@@ -4262,6 +4274,7 @@ impl App {
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
             Item::TalkOpt => self.voice_on,
             Item::ModelOpt | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
+            Item::Planned(_) | Item::PlanUndo => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
             Item::Dest(_) | Item::Setting(_) | Item::OpenModels | Item::StepOf(_) | Item::Step(..) | Item::Here | Item::More(..) | Item::Ask => true,
             Item::Calc(crate::calc::Calc::Answer(_)) => true,
@@ -4791,6 +4804,10 @@ impl App {
     /// A key that types: it goes to the prompt, wherever the focus was.
     pub fn typed(&mut self, c: char) {
         if self.preview_picture_key(c) {
+            return;
+        }
+        // Space on a step of spark's plan skips it (line 119)
+        if c == ' ' && self.mode == Mode::Normal && self.plan_skip() {
             return;
         }
         // Space with nothing typed, or with the keys on the list: back from a preview, a switch, a check (#120, #163)
@@ -6105,6 +6122,7 @@ impl App {
 
     pub(crate) fn go(&mut self, v: View) {
         self.notes_leave(&v);
+        self.spark_said = None;
         let v = match v {
             View::Section(p) if matches!(self.providers[p].label.as_str(), "window" | "layout") => View::Dest(WORKSPACE_DEST),
             // the notes page: files' view of the notes folder, once its provider has made and named it (crate::notes)
@@ -6402,6 +6420,10 @@ impl App {
             self.chip(c);
             return;
         }
+        // spark's plan in the window: Enter applies all of it, wherever the light is (line 119)
+        if self.plan_apply() {
+            return;
+        }
         // the ask row, lit by the words or by the arrows: Enter asks, in any list that has it
         if self.in_list && matches!(self.picks().get(self.sel), Some(Item::Ask)) {
             return self.ask_from_row();
@@ -6609,6 +6631,7 @@ impl App {
                 self.mode = Mode::Apply(name);
             }
             Item::More(k, _) => self.go(View::Found(k, words)),
+            Item::PlanUndo => self.plan_undo(),
             Item::Step(p, name) => self.fill(p, &name, &searched),
             Item::Hit(i) => {
                 let Some((p, row)) = self.hits.get(i).cloned() else { return };
@@ -7090,6 +7113,7 @@ impl App {
             return self.refuse(&spark_theme::lang::tr("the model is off: the model control turns it on"));
         }
         self.reply = None;
+        self.spark_said = None;
         self.remember_prompt(&words);
         self.set_input(String::new());
         self.in_list = false;
@@ -7251,6 +7275,7 @@ impl App {
         }
         self.pending = None;
         self.reply(Mark::Answer, &answer);
+        self.plan_answer(&words, &answer);
         if !words.is_empty() {
             self.say(Sign::You, &words);
         }
@@ -7993,6 +8018,7 @@ impl App {
             self.refuse(&no.join("; "));
         } else if !answer.is_empty() {
             self.reply(Mark::Answer, &answer);
+            self.plan_answer(&words, &answer);
         }
         if !words.is_empty() {
             self.say(Sign::You, &words);
@@ -8023,6 +8049,9 @@ impl App {
             return;
         }
         self.pending = None;
+        if self.pixels && !words.is_empty() && self.mode == Mode::Normal {
+            return self.stage_plan(steps, words);
+        }
         self.stage(steps);
     }
 
@@ -8034,7 +8063,12 @@ impl App {
             // the prompt is asking (a yes, a name, a code): the commands wait where the draft waits, and come
             // to the box when the question is answered or let go (#196)
             let draft = self.stash.replace(text.clone()).unwrap_or_default();
-            self.staged = Some(Staged { text, steps, draft });
+            self.staged = Some(Staged {
+                text,
+                steps,
+                draft,
+                changes: None,
+            });
             return;
         }
         let draft = std::mem::take(&mut self.input);
@@ -8045,7 +8079,12 @@ impl App {
         if self.reply.as_ref().is_none_or(|r| r.mark != Mark::Refused) {
             self.reply(Mark::Note, &format!("run: {}", lines.join("; ")));
         }
-        self.staged = Some(Staged { text, steps, draft });
+        self.staged = Some(Staged {
+            text,
+            steps,
+            draft,
+            changes: None,
+        });
     }
 
     pub(crate) fn next_step(&mut self) {

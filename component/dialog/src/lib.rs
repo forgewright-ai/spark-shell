@@ -49,6 +49,7 @@ pub mod panel;
 pub use spark_session::pam;
 pub mod picker;
 pub mod pieces;
+pub mod plan;
 pub mod preferences;
 pub mod preview;
 pub mod progress;

@@ -11925,3 +11925,33 @@ msgstr "ningún ajuste, página, archivo o nota se llama así"
 
 msgid "spark is off"
 msgstr "spark está apagado"
+
+msgid "spark would change"
+msgstr "spark cambiaría"
+
+msgid "nothing changes until you press Enter"
+msgstr "nada cambia hasta que pulses Enter"
+
+msgid "was %s"
+msgstr "era %s"
+
+msgid "no way back"
+msgstr "sin vuelta atrás"
+
+msgid "puts it back"
+msgstr "lo devuelve"
+
+msgid "puts all %s back"
+msgstr "devuelve los %s"
+
+msgid "1 change · nothing done yet"
+msgstr "1 cambio · nada hecho aún"
+
+msgid "%s changes · nothing done yet"
+msgstr "%s cambios · nada hecho aún"
+
+msgid "from what spark says"
+msgstr "según lo que dice spark"
+
+msgid "you can"
+msgstr "puedes"

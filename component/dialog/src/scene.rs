@@ -334,6 +334,8 @@ fn kind_of(app: &App, items: &[Item]) -> Kind {
         }
         View::Section(p) if items.iter().all(known) && app.providers.get(p).is_some_and(|x| PLACES.contains(&x.label.as_str())) => Kind::Place,
         View::Section(_) if items.iter().all(known) => Kind::Page,
+        // spark's plan, what it changed, its answer: drawn with the set's rows, as a page's (crate::plan)
+        View::Conversation if app.spark_items().is_some() && items.iter().all(known) => Kind::Page,
         View::Help | View::Found(..) | View::Models | View::Talk | View::Connections if items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::WORKSPACE_DEST && items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::CALENDAR_DEST && items.iter().all(known) => Kind::Calendar,
@@ -361,6 +363,8 @@ fn known(it: &Item) -> bool {
             | Item::Apps(_)
             | Item::Hit(_)
             | Item::Row(..)
+            | Item::Planned(_)
+            | Item::PlanUndo
             | Item::More(..)
             | Item::Ask
             | Item::Calc(_)
@@ -1643,6 +1647,9 @@ enum K {
     Facts(Vec<(String, String)>),
     /// A setting in one row (C3, v0.161): its name, then its options side by side.
     Choice(choice::Choice),
+    /// A row with a word at its end in the smaller text: what a step of spark's plan was, the page a row lives on
+    /// (#a6-home-redesign, lines 119 and 120).
+    Aside(Box<K>, String),
     /// The screens to scale (v0.167).
     Map(Box<screens::Shown>),
     /// A month in a page (v0.174): a week a line, each day's reminders in it.
@@ -2102,6 +2109,17 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // a row of help that opens a page (#a4-help): its words, and its key where the task is one
             Item::HelpGo(_, words, key) => Some((one, help_row(words, key, false))),
             Item::HelpAll(_, words) => Some((one, help_row(words, "", false))),
+            // a step of spark's plan: the row it changes as it will be, or an action in its words (crate::plan)
+            Item::Planned(n) => Some(match app.planned_row(it) {
+                // its options keep clear of what it was, at the row's end: a list that does not fit shows its value alone
+                Some(row) => rhythm
+                    .as_ref()
+                    .and_then(|r| choice::of(app, m, it, room - app.plan_aside(it).map_or(0.0, |w| (cells(&w) + 2) as f64 * m.sw), r))
+                    .map(|(h, c)| (h, K::Choice(c.still())))
+                    .unwrap_or_else(|| (one, of_row(row))),
+                None => (one, plain(&app.planned_line(*n).unwrap_or_default(), String::new())),
+            }),
+            Item::PlanUndo => Some((one, plain(&spark_theme::lang::tr("undo"), app.plan_undo_words()))),
             Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| (one, of_row(r))),
             Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown()))),
             Item::Files(l) => {
@@ -2274,6 +2292,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             // the chevron says what Enter does, never what the row is made of (App::opens_page)
             if let K::One { tail, .. } = &mut kind {
                 *tail = app.opens_page(it);
+            }
+            if let Some(word) = app.plan_aside(it) {
+                kind = K::Aside(Box::new(kind), word);
             }
             out.push(Row {
                 h,

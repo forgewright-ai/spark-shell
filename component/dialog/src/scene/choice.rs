@@ -83,6 +83,13 @@ pub(super) struct Choice {
     gauge: Option<(Gauge, f64, f64)>,
 }
 
+impl Choice {
+    /// The row as it will be, which opens nothing: no arrow to the list behind it (a step of spark's plan).
+    pub(super) fn still(self) -> Choice {
+        Choice { tail: false, ..self }
+    }
+}
+
 /// How a page sets its rows of options: where the options start, how far apart its specimens stand, and whether they
 /// stand on their name's line; under it where the room is too narrow for that.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -245,7 +252,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
             gauge: None,
         });
     }
-    let row = app.row_ref(item)?;
+    let row = app.row_ref(item).or_else(|| app.planned_row(item))?;
     // a display row keeps its lists where settings shows its page too (v0.176.3: idle was "sooner never later" there)
     let shown = spread(app) || matches!(item, Item::Row(p, _) if app.providers.get(*p).is_some_and(|x| x.label == "display"));
     let words = |name: &str, opts: Vec<Opt>| Parts {
