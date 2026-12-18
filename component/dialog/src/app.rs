@@ -5093,8 +5093,8 @@ impl App {
             self.apps.panel = false; // found by name, the app opens as its page (line 089)
             return self.apps_activate(crate::apps::Action::Details(id));
         }
-        // a window's actions are the panel over the page; full screen keeps its column
-        let opened = if self.pixels && !self.wide { self.open_panel() } else { self.open_steps() };
+        // the actions are the panel: over the page in a window, full screen's third column (line 134)
+        let opened = if self.pixels { self.open_panel() } else { self.open_steps() };
         if !opened {
             self.refuse(&spark_theme::lang::tr("no actions here"));
         }

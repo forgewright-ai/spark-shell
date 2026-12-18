@@ -1999,6 +1999,44 @@ fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_space() {
     assert!(!a.files_panel() && !a.files.pane, "Esc: the list alone");
 }
 
+/// Line 134: in full screen a file's actions are a column of their own beside the list, with "show previews" off; with
+/// it on, what the file shows is the middle column, the actions the third.
+#[test]
+fn in_full_screen_a_files_actions_are_a_column_and_a_preview_the_middle() {
+    let mut a = files();
+    (a.in_list, a.sel, a.list_keys) = (true, 3, true); // diagram.png
+    let before = scene(&mut a, 1920.0, 1080.0);
+    a.hint_key(HintKey::Actions);
+    assert!(a.files_panel() && !a.files.pane, "previews off: F9 opens the panel");
+    let s = scene(&mut a, 1920.0, 1080.0);
+    let (x, ..) = word(&s, "open");
+    assert!(x >= 640.0, "open is in the actions' column: {x}");
+    assert!(
+        fills(&s, ACCENT).iter().any(|f| f.0 == 640.0 && f.2 == 2.0),
+        "the panel's edge is the list's right"
+    );
+    let list = |s: &Scene| -> Vec<(String, f64, f64)> {
+        words(s)
+            .into_iter()
+            .filter(|w| w.1 < 640.0 && w.2 < 1000.0 && w.2 > 90.0)
+            .map(|w| (w.0, w.1, w.2))
+            .collect()
+    };
+    assert!(list(&s).iter().any(|w| w.0 == "diagram.png"), "the list stays whole beside it");
+    // a long name is cut to the narrower column; none moves
+    let names = |s: &Scene| list(s).into_iter().filter(|w| w.1 < 200.0).map(|w| (w.1, w.2)).collect::<Vec<_>>();
+    assert_eq!(names(&before), names(&s), "no name of the list moves");
+    // previews on: the list, what the lit file shows, then its actions
+    a.hint_key(HintKey::Escape);
+    a.files.pane = true;
+    a.hint_key(HintKey::Actions);
+    let s = scene(&mut a, 1920.0, 1080.0);
+    let names: Vec<f64> = words(&s).into_iter().filter(|w| w.0 == "diagram.png").map(|w| w.1).collect();
+    let (open, ..) = word(&s, "open");
+    assert!(names.iter().any(|x| *x < 600.0), "the list first: {names:?}");
+    assert!(names.iter().any(|x| *x > 600.0 && *x < open), "what it shows in the middle: {names:?} {open}");
+}
+
 /// Line 108: several files selected get the same panel, their count its title.
 #[test]
 fn several_files_selected_get_the_panel_with_their_count_as_its_title() {
@@ -3175,8 +3213,9 @@ fn the_menus_mark_ends_where_the_search_lines_text_starts() {
     }
 }
 
-/// A row's actions open in the panel over the list's values in a window (#a6-home-redesign, line 104), and beside the
-/// list in full screen; each key in its box, the row still lit in the list, and a click on the list going back to it.
+/// A row's actions open in the panel over the list's values in a window (#a6-home-redesign, line 104), and as the
+/// third column in full screen (line 134); each key in its box, the row still lit in the list, and a click on the list
+/// going back to it.
 #[test]
 fn a_rows_actions_open_in_the_panel_or_beside_their_list_with_the_keys_in_boxes() {
     let m = common::at_points(12.0);
@@ -3199,10 +3238,10 @@ fn a_rows_actions_open_in_the_panel_or_beside_their_list_with_the_keys_in_boxes(
         a.hint_key(HintKey::Actions);
         a
     };
-    for (w, h, panel) in [(480.0, 700.0, true), (1000.0, 700.0, true), (1920.0, 1080.0, false)] {
+    for (w, h, panel) in [(480.0, 700.0, true), (1000.0, 700.0, true), (1920.0, 1080.0, true)] {
         let mut a = made(w, h);
-        assert_eq!(a.panel().is_some(), panel, "{w}: the panel in a window");
-        assert_eq!(a.view == View::Steps(0), !panel, "{w}: the steps' list in full screen");
+        assert_eq!(a.panel().is_some(), panel, "{w}: the panel");
+        assert_eq!(a.view == View::Steps(0), !panel, "{w}: no list of steps");
         let s = build(&a, &nord(), &m, w, h, &[]);
         let said = words(&s);
         assert!(said.iter().any(|t| t.0 == "reading"), "{w}: the other row of the list");

@@ -965,7 +965,9 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     } else if g.status && !(in_columns && app.reply.is_none()) {
         status(app, &mut pen, &g, k);
     }
-    panel::draw(app, &mut pen, &g);
+    if !in_columns {
+        panel::draw(app, &mut pen, &g);
+    }
     g.keys.draw(&mut pen, &g);
     // the keypad stands over all the frame paints, the pictures and a place's grid rows too, its steps apart; and
     // over the key bar and the message in a short window, its keys the ones a press finds
@@ -4804,7 +4806,27 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         return;
     }
     if let (true, files::Page::Actions(about)) = (app.files_panel(), &app.files.page) {
-        // the actions panel over the list, which keeps its width and its words (#a6-home-redesign, line 113)
+        // the actions panel over the list, which keeps its width and its words (#a6-home-redesign, line 113); in
+        // full screen a column of its own beside the list (line 134)
+        let beside = (columns::count(&m, g.w) >= 2).then(|| columns::page_width(&m));
+        let at = beside.map(|w| {
+            panel::column(
+                pen,
+                Area {
+                    left: w + g.inset,
+                    from: w,
+                    ..whole
+                },
+            )
+        });
+        let whole = match beside {
+            Some(w) => Area {
+                right: w - g.inset,
+                to: w,
+                ..whole
+            },
+            None => whole,
+        };
         let rows = rows_of(app, pen, &list_items, rows_shape, room(whole, rows_shape));
         let mark = pen.hits.len();
         list(
@@ -4819,7 +4841,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             },
         );
         retarget(pen, mark, Target::ListRow);
-        panel::files(app, pen, g, about, items);
+        panel::files(app, pen, g, at, about, items);
         return;
     }
     if over {

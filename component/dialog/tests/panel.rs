@@ -50,6 +50,25 @@ fn f9_opens_the_rows_actions_on_the_right_and_the_list_keeps_its_words() {
     assert_eq!(keys, ["close", "Esc", "print", "Enter", "change", "\u{2190} \u{2192}", "actions", "F9"]);
 }
 
+/// Line 134: in full screen F9's panel is the third column: the page beside it keeps every word where it stood.
+#[test]
+fn in_full_screen_f9s_panel_is_the_third_column() {
+    let (w, h) = (1920.0, 1080.0);
+    let rows = page_fixtures().into_iter().find(|(l, _)| l == "printers").unwrap().1;
+    let mut a = page_app("printers", &rows, w, h);
+    let before = scene::build(&a, &nord(), &M, w, h, &[]);
+    a.hint_key(HintKey::Actions);
+    assert!(a.panel().is_some());
+    let s = scene::build(&a, &nord(), &M, w, h, &[]);
+    let edge = fills(&s, ACCENT).into_iter().find(|f| f.2 == 2.0 && f.3 > 500.0).expect("the panel's edge").0;
+    assert!(edge >= 1200.0, "after the parent's list and the page: {edge}");
+    let page = |s: &Scene| -> Vec<(String, f64, f64)> { words(s).into_iter().filter(|x| x.1 < edge && x.2 < 1000.0).map(|x| (x.0, x.1, x.2)).collect() };
+    assert_eq!(page(&before), page(&s), "the parent's list and the page keep their words");
+    for act in ["print a test page", "pause", "remove"] {
+        assert!(word(&s, act).0 >= edge, "{act} is in the third column");
+    }
+}
+
 #[test]
 fn esc_and_f9_close_the_panel_and_the_keys_move_its_light() {
     let mut a = printers();

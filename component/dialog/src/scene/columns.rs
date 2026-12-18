@@ -19,6 +19,11 @@ const PAGE_MAX: f64 = 720.0;
 /// The parent's column at its widest (f-wide).
 const PARENT_MAX: f64 = 520.0;
 
+/// The width of the page's column when no parent stands before it: files' list beside its panel too.
+pub(super) fn page_width(m: &Metrics) -> f64 {
+    m.px(PAGE_MIN)
+}
+
 /// How many columns a window this wide holds.
 pub(super) fn count(m: &Metrics, w: f64) -> usize {
     if w >= m.px(THREE_MIN) {
@@ -85,6 +90,12 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -
         parent_list(app, pen, column(0.0, left), &level);
     }
     let next = column(left + page_w, g.w);
+    if app.panel().is_some() {
+        // F9's panel is the third column (line 134): it covers nothing of the page
+        let at = super::panel::column(pen, next);
+        super::panel::draw_at(app, pen, g, at);
+        return true;
+    }
     pen.fill(next.from, g.top + m.px(8.0), 1.0, g.bottom - g.top - m.px(16.0), pen.t.lit);
     next_level(app, pen, next, k, items);
     true

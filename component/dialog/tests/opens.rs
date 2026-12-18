@@ -147,7 +147,7 @@ fn a_row_of_steps_marks_the_list_it_opens_and_the_view_not_the_acts() {
         {"name": "t_run", "arguments": {}, "said": "run it"}
     ]);
     let mut a = at(vec![row("steps", json!({"more": more, "page": "spark-shell://system/page/x"}))]);
-    a.wide = true; // full screen lists a row's steps as a list of their own; a window has the panel
+    a.pixels = false; // the terminal lists a row's steps as a list of their own; a window and full screen the panel
     light(&mut a, "steps");
     a.hint_key(HintKey::Actions);
     assert_eq!(a.view, View::Steps(0));
