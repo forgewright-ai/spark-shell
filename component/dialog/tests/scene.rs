@@ -1700,10 +1700,11 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     a.down();
     let s = scene(&mut a, 600.0, 800.0);
     assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions]);
-    // the lit row's bar from the window's edge to its other edge, its name bold with the line under it
+    // the lit row's bar from the window's edge to its other edge, the accent's at its edge, its name bold and no line
+    // under it (lines 061, 068)
     assert!(fills(&s, LIT).contains(&(0.0, 141.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
     assert!(word(&s, "figures").3, "the lit name is bold");
-    assert!(fills(&s, ACCENT).contains(&(76.0, y + M.up + 5.0, 70.0, 2.0)), "{:?}", fills(&s, ACCENT));
+    assert_eq!(fills(&s, ACCENT), [(0.0, 141.0, 3.0, 44.0)], "the lit bar alone");
     // the lit file's line is no message: its row says it
     assert!(!words(&s).iter().any(|w| w.0.starts_with("figures \u{b7}")));
     // the app counts the rows the body holds
