@@ -186,3 +186,10 @@ fn files_page() -> App {
     app.sel = 0;
     app
 }
+
+/// Every page of prep B in the window, in Spanish (#a6-home-redesign).
+#[test]
+fn every_page_in_spanish_draws_as_its_baseline() {
+    spanish();
+    common::pages_as_kept(&common::PAGE_SIZES[..1], "es");
+}

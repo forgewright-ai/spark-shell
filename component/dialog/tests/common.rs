@@ -294,3 +294,87 @@ pub fn under_a_finger(s: &Scene) -> Vec<String> {
         .map(|t| format!("{:?} {}x{}", t.target, t.w, t.h))
         .collect()
 }
+
+/// Prep B's pages (#a6-home-redesign): each section's rows as its provider gave them under the suite's stand-ins
+/// (SPARK_SHELL_PAGES, test/shell_test.sh), and each page's words and fills beside them. Scaffolding for the refactor:
+/// arc 1's first half leaves every baseline as it is; they go after arc 3.
+pub const PAGES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/pages");
+
+/// The window, the wide screen and the tall one.
+pub const PAGE_SIZES: [(f64, f64); 3] = [(600.0, 834.0), (1920.0, 1080.0), (1200.0, 1920.0)];
+
+/// Each fixture's section and its rows' JSON, by name.
+pub fn page_fixtures() -> Vec<(String, String)> {
+    let mut all: Vec<(String, String)> = std::fs::read_dir(PAGES)
+        .expect("the pages' fixtures")
+        .filter_map(|e| e.ok()?.path().to_str().map(String::from))
+        .filter_map(|p| Some((p.strip_suffix(".json")?.rsplit('/').next()?.to_string(), std::fs::read_to_string(&p).ok()?)))
+        .collect();
+    all.sort();
+    all
+}
+
+/// A section's page as main.rs frames it in a window of `w` by `h` pixels.
+pub fn page_scene(label: &str, rows: &str, w: f64, h: f64) -> Scene {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let mut p = spark_dialog::app::Provider::new(label);
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(rows).unwrap_or_else(|| panic!("{label}: its rows"));
+    a.providers = vec![p];
+    a.view = spark_dialog::app::View::Section(0);
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.pixels = true;
+    a.window_focused = true;
+    a.rest_light();
+    a.framed = true;
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    a.size = scene::size(&a, &M, w, h);
+    scene::build(&a, &nord(), &M, w, h, &[])
+}
+
+/// A scene's words and fills, a line each, in the order drawn.
+pub fn scene_text(s: &Scene) -> String {
+    let hex = |c: &[u8; 3]| format!("{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
+    let mut out = String::new();
+    for st in &s.steps {
+        let line = match st {
+            Step::Fill { x, y, w, h, color } => format!("fill {x} {y} {w} {h} {}", hex(color)),
+            Step::Under { x, y, w, color } => format!("under {x} {y} {w} {}", hex(color)),
+            Step::Text { x, y, text, size, color, bold } => format!("text {x} {y} {size:?} {} {bold} {text:?}", hex(color)),
+            Step::Symbol { x, y, text, color, bold, .. } => format!("symbol {x} {y} {} {bold} {text:?}", hex(color)),
+            Step::Specimen { x, base, text, face, size, color } => format!("specimen {x} {base} {size:?} {} {face:?} {text:?}", hex(color)),
+            _ => continue,
+        };
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out
+}
+
+/// Every page at each size against its baseline, `lang` its words' language ("" for English); UPDATE_GOLDEN=1 writes
+/// them after a change that was looked at. The pages that differ are named together.
+pub fn pages_as_kept(sizes: &[(f64, f64)], lang: &str) {
+    let mut differ = vec![];
+    for (label, rows) in page_fixtures() {
+        for &(w, h) in sizes {
+            let tail = if lang.is_empty() { String::new() } else { format!(".{lang}") };
+            let path = format!("{PAGES}/{label}/{w}x{h}{tail}.txt");
+            let now = scene_text(&page_scene(&label, &rows, w, h));
+            if std::env::var("UPDATE_GOLDEN").is_ok() {
+                std::fs::create_dir_all(format!("{PAGES}/{label}")).unwrap();
+                std::fs::write(&path, &now).unwrap();
+            } else if std::fs::read_to_string(&path).ok().as_deref() != Some(now.as_str()) {
+                differ.push(path);
+            }
+        }
+    }
+    assert!(differ.is_empty(), "differ from their baselines (UPDATE_GOLDEN=1 after looking at them): {differ:?}");
+}
