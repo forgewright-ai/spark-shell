@@ -97,6 +97,7 @@ impl App {
         }
         match &self.view {
             View::Apps => self.apps_path(),
+            View::Folder(p, uri) if uri.starts_with(crate::app::VALUES) => path(title, self.list_name(*p)),
             View::Folder(..) | View::Steps(_) if !sub.trim().is_empty() => path(title, sub),
             // a workspace shown alone is a level under the place
             View::Dest(_) if self.ws_filter.is_some() => path(title, sub),
@@ -118,6 +119,17 @@ impl App {
             View::Models => PageId::of_section("connections"),
             View::Talk => PageId::of_section("home"),
             _ => Some(PageId::Home),
+        }
+    }
+
+    /// A list behind a value is named by its row; where the page has two rows of that name, its heading joins it: "pad
+    /// place" (line 037).
+    fn list_name(&self, p: usize) -> String {
+        let Some((_, row)) = &self.values_row else { return self.subtitle() };
+        let twice = self.providers[p].rows.rows.iter().filter(|r| r.text == row.text).count() > 1;
+        match row.group.as_deref().filter(|_| twice) {
+            Some(group) => format!("{group} {}", row.text),
+            None => row.text.clone(),
         }
     }
 
