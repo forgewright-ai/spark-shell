@@ -125,7 +125,7 @@ provide_watch_check() {   # provide_watch_check SUM -- polls the check's record;
     while :; do
         sleep "$_every"
         ! proc_ended "$READER" || return 0
-        _now=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null)
+        _now=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null) || _now=''   # no record before the first check: under set -e this ended the watcher
         [ "$_now" = "$_last" ] || { fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}" && _last=$_now; }
     done
 }
@@ -843,7 +843,7 @@ provide_subscription() {   # one watcher per URI; duplicate subscribe is idempot
         if [ "$3" = spark-shell://system/rows/running ]; then
             provide_watch system running "$_subsum" "$_subdelivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         elif [ "$sec" = system ]; then
-            _sum=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null)
+            _sum=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null) || _sum=''
             provide_watch_check "$_sum" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         else
             case " $PROVIDE_WATCHED " in *" $sec "*) provide_watch "$sec" '' "$_subsum" "$_subdelivery" "$_subthumb" "$_subthumb_delivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$! ;; esac
