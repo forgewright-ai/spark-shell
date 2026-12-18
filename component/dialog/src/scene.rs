@@ -3632,7 +3632,6 @@ fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 
 /// A place of home in the new type (v0.162): workspaces, notes, system, help and power.
 fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
-    let m = *pen.m;
     let whole = Area {
         left: g.inset,
         right: g.w - g.inset,
@@ -3641,28 +3640,8 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         from: 0.0,
         to: g.w,
     };
+    // full screen is columns (line 126): a window this wide draws a place there, so the list alone is left here
     let key = format!("place\u{1f}{:?}\u{1f}{}", app.view, app.input);
-    // a wide window (v0.174): the frame every place has, the list at the left, the lit row's page, its actions
-    // a question takes the whole window: its words are no page of a row
-    if wide(&m, g.w) && !matches!(app.mode, Mode::Confirm(_)) {
-        let f = frame::Frame::new(pen, g);
-        let rows = place_rows(app, pen, items, f.list.right - f.list.left - m.px(36.0));
-        pen.column = wide_column(app, &m, items, f.list.right - f.list.left);
-        list(
-            pen,
-            &rows,
-            ListSpec {
-                area: f.list,
-                lit: lit(app),
-                shape: Shape::PLACE,
-                scroll: app.scroll,
-                key: key.clone(),
-            },
-        );
-        let look = frame::place(app, pen, &f, items);
-        frame::draw(app, pen, &f, look, &key);
-        return;
-    }
     place_in(app, pen, whole, items, key);
 }
 
@@ -3891,7 +3870,6 @@ const SETTINGS_SHAPE: Shape = Shape {
 /// Settings (v0.169, as home): its groups named small, a setting one line, its name and what it is set to now in a
 /// column. What was typed finds settings with no headings, in the same rows.
 fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
-    let m = *pen.m;
     let whole = Area {
         left: g.inset,
         right: g.w - g.inset,
@@ -3900,99 +3878,8 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         from: 0.0,
         to: g.w,
     };
-    let shape = Shape {
-        two: false,
-        narrow: false,
-        still: false,
-        pad: 24.0,
-        c3: false,
-        facts: false,
-        names_cut: false,
-    };
-    // a wide window (v0.161): the list keeps its column, the lit setting's page stands beside it in large type, as an
-    // app's and a file's do; a click on it opens the setting
-    // the setting lit, else (v0.174) the first: a wide window's page is never empty while the list has rows
-    let shown = app.shown_pick().filter(|_| app.input.is_empty());
-    let lit_setting = match shown.and_then(|n| app.picks().get(n).cloned()) {
-        Some(Item::Setting(i)) => Some(i),
-        _ => None,
-    };
-    let key = format!("settings\u{1f}{}", app.input);
-    if !wide(&m, g.w) {
-        return settings_in(app, pen, whole, items);
-    }
-    // a wide window (v0.161, the frame since v0.174): the list keeps its column, the lit setting's page stands beside
-    // it in large type, its rows as its page has them; a click on the page opens the setting
-    let f = frame::Frame::new(pen, g);
-    let rows = rows_of(app, pen, items, shape, f.list.right - f.list.left - m.px(36.0));
-    pen.column = Some(settings_column(&m, &rows));
-    list(
-        pen,
-        &rows,
-        ListSpec {
-            area: f.list,
-            lit: lit(app),
-            shape,
-            scroll: app.scroll,
-            key,
-        },
-    );
-    let Some(i) = lit_setting else { return };
-    let page = f.page;
-    let (label, name, purpose) = SETTINGS[i];
-    let mut out = vec![Row {
-        h: m.px(193.0),
-        pick: None,
-        k: K::Name {
-            icon: None,
-            name: spark_theme::lang::trc("setting", name),
-            what: crate::ui::setting_words(app, label, purpose),
-        },
-    }];
-    let still = Shape {
-        two: false,
-        narrow: false,
-        still: false,
-        pad: 12.0,
-        c3: true,
-        facts: false,
-        names_cut: false,
-    };
-    out.push(Row {
-        h: m.px(8.0),
-        pick: None,
-        k: K::Gap(m.px(8.0)),
-    });
-    if let Some(crate::app::View::Section(p)) = app.setting_view(i) {
-        out.extend(rows_of(app, pen, &app.section_items(p), still, page.right - page.left));
-    }
-    let mark = pen.hits.len();
-    list(
-        pen,
-        &out,
-        ListSpec {
-            area: page,
-            lit: None,
-            shape: still,
-            scroll: 0,
-            key: format!("settings\u{1f}page\u{1f}{label}"),
-        },
-    );
-    // an option on the page is a click away; a click anywhere else on it opens the setting
-    let options: Vec<Hit> = pen
-        .hits
-        .split_off(mark)
-        .into_iter()
-        .filter(|h| matches!(h.target, Target::Option(..)))
-        .collect();
-    if let Some(n) = shown {
-        pen.hit(page.from, page.top, page.to - page.from, page.bottom - page.top, Target::Pick(n));
-    }
-    pen.hits.extend(options);
-    let mut acts = vec![frame::Act::key("open", app.cfg.keys.label(HintKey::Enter), Target::Key(HintKey::Enter))];
-    acts.push(frame::Act::Gap);
-    acts.push(frame::Act::Note(purpose.to_string()));
-    frame::acts(app, pen, &f, acts, &format!("settings\u{1f}acts\u{1f}{label}"));
+    // full screen is columns (line 126): a window this wide draws settings there, so the list alone is left here
+    settings_in(app, pen, whole, items);
 }
 
 /// The other pane's rows: its own folder under its own words, the picks counted as its bar walks them.
