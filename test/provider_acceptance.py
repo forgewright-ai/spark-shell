@@ -317,7 +317,7 @@ class Providers(unittest.TestCase):
         self.assertTrue(all(r.get("group") == "The Permanent Collection"
                             and not r.get("tool") and not r.get("look") for r in kept))
         self.assertEqual([(r["text"], r["columns"]) for r in gallery["rows"] if r.get("group") == "exhibitions"],
-                         [("exhibitions", ["online"]), ("Cinematic Worlds", ["%d works" % len(shows)])])
+                         [("online", []), ("Cinematic Worlds", ["%d works" % len(shows)])])
         for section, entry, room in zip(sections, kept, rooms):
             self.assertEqual(entry["children"], base + "/collection/permanent/" + section["id"])
             self.assertEqual(entry["columns"], [str(len(section["works"])) + " works"])
@@ -601,7 +601,7 @@ wait $!
         opened = [e["title"] for e in curation.get("exhibitions", []) if e["status"] == "open"]
         replies = self.provider("theme", rpc(1, "resources/read", uri=base),
                                 *[rpc(i, "resources/read", uri=base + "/collection/exhibition/" + e) for i, e in enumerate(pending, 2)])
-        self.assertEqual([r["text"] for r in text(replies[1])["rows"] if r.get("group") == "exhibitions"], ["exhibitions"] + opened, "no exhibition before it opens")
+        self.assertEqual([r["text"] for r in text(replies[1])["rows"] if r.get("group") == "exhibitions"], ["online"] + opened, "no exhibition before it opens")
         self.assertTrue(all("error" in replies[i] for i in range(2, 2 + len(pending))))
         # Cinematic Worlds, open: each work's portrait drawn for a portrait screen and its panels for two; Atlas Awakening has
         # loops of its own, The Sounding Gate a still and its own opening and closing, Mars Conquest and The Pilgrim's Vow both,

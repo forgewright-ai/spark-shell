@@ -17,7 +17,7 @@ xjob() {   # xjob NAME -- kept by a job, followed as its row's watch does: XSAID
 }
 rm -rf "$xs/exhibition.git"; cp "$cfg" "$U/cfg"
 XM "$(XR 1 "$xg")" "$(XR 2 "$xo")" "$(XR 3 spark-shell://theme/rows)"
-[ "$(XP 1 '.rows[0] | .group + "/" + .text + ">" + .children')" = "exhibitions/exhibitions>$xo" ] && [ "$(XP 2 '[.rows[] | .text + "|" + .line + "|" + .tool.name] | join(" ")')" = 'open|this reads the Gallery from github.com|theme_online' ] && [ ! -e "$xs/exhibition.git" ] \
+[ "$(XP 1 '.rows[0] | .group + "/" + .text + ">" + .children')" = "exhibitions/online>$xo" ] && [ "$(XP 2 '[.rows[] | .text + "|" + .line + "|" + .tool.name] | join(" ")')" = 'open|this reads the Gallery from github.com|theme_online' ] && [ ! -e "$xs/exhibition.git" ] \
     && [ "$(XP 3 '[.rows[] | select(.id | test("gallery-online|settings:gallery"))] | length')" = 0 ] && ok "Home, exhibitions online: before a person says open it asks, and the Gallery is sent nothing" || bad "the question first" "$(XP 1 '.rows[0]') $(XP 2 .) $(ls "$xs")"
 ( SH=$U/c/spark-shell; export SPARK_SHELL_GALLERY_URL="$X"; mcp theme "$(call 1 theme_online '{"to":"on"}')" "$(call 2 theme_keep '{"name":"dawn"}')" "$(call 3 theme_let_go '{"name":"dawn"}')" )
 [ "$(for n in 1 2 3; do ans "$n" | jq -r '.error.code'; done | sort -u)" = -32602 ] && cmp -s "$U/cfg" "$cfg" && xnone && ok "exhibitions online, keep and let go are a person's: a model's call is refused" || bad "a model keeps" "$(cat "$H/mcp.out")"

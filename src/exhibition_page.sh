@@ -19,7 +19,7 @@ exhibition_missing() {   # exhibition_missing WORK... -> the ones a keep would f
 }
 exhibition_online_rows() {   # -> exhibitions online: the question, or the exhibitions that are open, each with its works
     if [ "$GALLERY_ONLINE" != on ]; then
-        jq -cn '{title: "exhibitions", state: "", short: [], rows: [{id: "theme:online:open", text: "open", line: "this reads the Gallery from github.com", sign: "opens",
+        jq -cn '{title: "exhibitions online", state: "", short: [], rows: [{id: "theme:online:open", text: "open", line: "this reads the Gallery from github.com", sign: "opens",
             tool: {name: "theme_online", arguments: {to: "on"}}}]}'
         return 0
     fi
@@ -44,7 +44,7 @@ exhibition_online_rows() {   # -> exhibitions online: the question, or the exhib
               + (if .[4] != "" then {text: "keep the exhibition", columns: [.[4]], end: true} + (if $open then {tool: keeps(.[1])} else {muted: true} end)
                  elif .[5] == "kept" then {text: "let the exhibition go", tool: goes(.[1])}
                  else {text: "comes with spark-shell", muted: true} end);
-        {title: "exhibitions", state: (if $why != "" and ($in | length) > 0 then "the last ones seen" else "" end), short: [],
+        {title: "exhibitions online", state: (if $why != "" and ($in | length) > 0 then "the last ones seen" else "" end), short: [],
          rows: ((if $why != "" then [$why | wrap(44) | to_entries[] | {id: ("theme:online:why:" + (.key | tostring)), text: .value, muted: true}] else [] end) + $jobs
                 + [$in[] | select(.[0] == "show") | . as $s | ($s | show), ($in[] | select(.[0] == "work" and .[1] == $s[1]) | work($s[2]))])}' "$TMP/exhibition.rows"
 }

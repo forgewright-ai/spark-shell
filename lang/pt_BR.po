@@ -11918,3 +11918,6 @@ msgstr "ler no github.com"
 
 msgid "the gallery online"
 msgstr "a galeria online"
+
+msgid "exhibitions online"
+msgstr "exposições online"
