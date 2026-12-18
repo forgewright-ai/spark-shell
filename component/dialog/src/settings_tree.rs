@@ -168,7 +168,14 @@ impl App {
 pub fn also(i: usize) -> String {
     let label = SETTINGS[i].0;
     let mut words = vec![label.to_string()];
-    words.extend(held(label).unwrap_or(&[]).iter().filter(|s| !below(s)).filter_map(|s| heading(s)).map(spark_theme::lang::tr));
+    words.extend(
+        held(label)
+            .unwrap_or(&[])
+            .iter()
+            .filter(|s| !below(s))
+            .filter_map(|s| heading(s))
+            .map(spark_theme::lang::tr),
+    );
     words.join(" ")
 }
 

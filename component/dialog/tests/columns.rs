@@ -112,6 +112,9 @@ fn a_rows_sentence_stands_in_the_third_column_never_its_tools_description() {
     }
     // line 129: the window is one column, the lit row's sentence the line above the keys
     let s = at(&mut a, 600.0, 834.0);
-    let said = words(&s).into_iter().find(|t| t.0.contains("Where the bar sits")).expect("the sentence in the window");
+    let said = words(&s)
+        .into_iter()
+        .find(|t| t.0.contains("Where the bar sits"))
+        .expect("the sentence in the window");
     assert!(said.2 > 834.0 - 120.0, "above the keys: {said:?}");
 }
