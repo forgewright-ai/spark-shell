@@ -45,7 +45,7 @@ text 372 373 Main aeb5c2 false "control"
 text 466 373 Main aeb5c2 false "esc"
 text 48 417 Main d8dee9 false "tecla compuesta"
 text 248 417 Main 88c0d0 false "ninguna"
-text 554 417 Main aeb5c2 false "▸"
+sign 552 419 16 aeb5c2 opens
 text 48 477 Small 88c0d0 true "on screen"
 text 48 513 Main d8dee9 false "teclado en"
 text 48 537 Main d8dee9 false "pantalla"

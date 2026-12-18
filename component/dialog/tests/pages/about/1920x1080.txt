@@ -25,14 +25,14 @@ text 48 109 Main d8dee9 false "released 18 Dec 2026"
 fill 0 141 696 44 4c525e
 text 48 153 Main d8dee9 true "project"
 text 200 157 Small aeb5c2 false "github.com/forgewright-ai/spark-shell"
-text 650 197 Main aeb5c2 false "▸"
+sign 648 199 16 aeb5c2 opens
 text 48 197 Main d8dee9 false "license"
 text 200 201 Small aeb5c2 false "MIT"
-text 650 241 Main aeb5c2 false "▸"
+sign 648 243 16 aeb5c2 opens
 text 48 241 Main d8dee9 false "credits"
 text 200 245 Small aeb5c2 false "54 projects and their licenses"
 text 48 285 Main d8dee9 false "installed at ~/.spark-shell"
-text 650 329 Main aeb5c2 false "▸"
+sign 648 331 16 aeb5c2 opens
 text 48 329 Main d8dee9 false "spark-shell 0.227.2"
 text 48 389 Small 88c0d0 true "windows"
 fill 560 426 100 21 4c525e
@@ -135,20 +135,20 @@ text 603 1001 Small d8dee9 false "Super+e"
 text 48 997 Main d8dee9 false "side-by-side layout"
 text 792 140 Title d8dee9 false "project"
 text 792 240 Lead aeb5c2 false "opens in the browser"
-fill 1779 114 51 21 4c525e
-fill 1779 114 51 1 aeb5c2
-fill 1779 134 51 1 aeb5c2
-fill 1779 115 1 19 aeb5c2
-fill 1829 115 1 19 aeb5c2
-text 1787 117 Small d8dee9 false "Enter"
+fill 1777 114 51 21 4c525e
+fill 1777 114 51 1 aeb5c2
+fill 1777 134 51 1 aeb5c2
+fill 1777 115 1 19 aeb5c2
+fill 1827 115 1 19 aeb5c2
+text 1785 117 Small d8dee9 false "Enter"
 text 1528 113 Main d8dee9 false "use"
-text 1838 169 Main aeb5c2 false "▸"
-fill 1800 170 30 21 4c525e
-fill 1800 170 30 1 aeb5c2
-fill 1800 190 30 1 aeb5c2
-fill 1800 171 1 19 aeb5c2
-fill 1829 171 1 19 aeb5c2
-text 1808 173 Small d8dee9 false "F3"
+sign 1836 171 16 aeb5c2 opens
+fill 1798 170 30 21 4c525e
+fill 1798 170 30 1 aeb5c2
+fill 1798 190 30 1 aeb5c2
+fill 1798 171 1 19 aeb5c2
+fill 1827 171 1 19 aeb5c2
+text 1806 173 Small d8dee9 false "F3"
 text 1528 169 Main d8dee9 false "view"
 text 48 1010 Small aeb5c2 false "project · opens in the browser"
 fill 24 1032 1872 1 4c525e

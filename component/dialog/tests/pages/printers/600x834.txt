@@ -23,10 +23,10 @@ text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "printers"
 fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
-text 554 109 Main aeb5c2 false "▸"
+sign 552 111 16 aeb5c2 opens
 text 48 109 Main d8dee9 true "Office laser"
 text 200 113 Small aeb5c2 false "default, ready"
-text 554 153 Main aeb5c2 false "▸"
+sign 552 155 16 aeb5c2 opens
 text 48 153 Main d8dee9 false "add a printer"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"

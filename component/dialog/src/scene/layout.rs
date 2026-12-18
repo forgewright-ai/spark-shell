@@ -19,6 +19,19 @@ const END_AIR: f64 = 8.0;
 /// The least air between a name and its value.
 const VALUE_AIR: f64 = 16.0;
 
+/// The chevron's box at the desk's size: its stroke reaches 12 of its 16 (line 027).
+const CHEVRON: f64 = 16.0;
+
+impl Pen<'_> {
+    /// The "opens" chevron (line 028), its stroke ending at `right` and its middle on `mid`; the room it takes.
+    pub(super) fn opens_at(&mut self, right: f64, mid: f64, color: super::Rgb) -> f64 {
+        let side = self.m.px(CHEVRON);
+        let reach = (side * 12.0 / 16.0).round();
+        self.drawn("opens", right - reach, (mid - side / 2.0).round(), side, color);
+        reach
+    }
+}
+
 /// Where a list is drawn and how: its area, the row lit, whether the list has the keys, its rows' shape, how many
 /// rows it is scrolled by, and its name among the frame's lists.
 pub(super) struct ListSpec {
@@ -210,23 +223,19 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
         K::Words(text, size, muted, bold) => words(pen, c, text, *size, *muted, *bold),
         K::Pair(label, value) => pair(pen, c, label, value),
         K::Fact(label, value) => fact(pen, c, label, value),
-        K::Choice(ch) => {
-            let opens = pen.glyphs.opens;
-            choice::draw(
-                pen,
-                ch,
-                choice::At {
-                    x: c.x,
-                    set_in: c.set_in,
-                    top: c.top,
-                    area: c.area,
-                    pick: c.pick,
-                    on: c.on,
-                    focus: c.focus,
-                    opens,
-                },
-            )
-        }
+        K::Choice(ch) => choice::draw(
+            pen,
+            ch,
+            choice::At {
+                x: c.x,
+                set_in: c.set_in,
+                top: c.top,
+                area: c.area,
+                pick: c.pick,
+                on: c.on,
+                focus: c.focus,
+            },
+        ),
         K::Map(map) => screens::draw(
             pen,
             map,
@@ -313,9 +322,8 @@ fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) 
     let base = c.mid + m.px(BASELINE);
     let x = c.x + pen.row_icon(&Icon::Drawn(icon), c.x, c.mid, 0.0, 0.0, on);
     let w = pen.text(x, base, name, Size::Main, t.ink, on);
-    // every place opens a page: the theme's opens glyph at the row's end, the words before it
-    let opens = pen.glyphs.opens;
-    let end = c.end - pen.text_end(c.end, base, opens, Size::Main, t.muted, false) - m.px(END_AIR);
+    // every place opens a page: the chevron at the row's end, the words before it
+    let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.px(END_AIR);
     let wx = c.area.left + c.column;
     let words = pen.fit(words, Size::Small, end - wx);
     pen.text(wx, base, &words, Size::Small, t.muted, false);
@@ -328,10 +336,9 @@ fn app_row(pen: &mut Pen, c: &Placed, name: &str, role: &str, icon: Option<&Icon
     let (m, t, x, mid, on) = (*pen.m, pen.t, c.x, c.mid, c.on);
     let side = m.px(32.0);
     let mut nx = x;
-    // a setting (no app id: settings' own list) opens its page: the theme's opens glyph at the row's end
+    // a setting (no app id: settings' own list) opens its page: the chevron at the row's end
     let end = if id.is_empty() {
-        let opens = pen.glyphs.opens;
-        c.end - pen.text_end(c.end, mid + m.px(6.0), opens, Size::Main, t.muted, false) - m.px(8.0)
+        c.end - pen.opens_at(c.end, mid, t.muted) - m.px(END_AIR)
     } else {
         c.end
     };
@@ -409,9 +416,9 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     }
     let mut e = c.end;
     if *tail {
-        e -= pen.text_end(e, base, glyphs.opens, Size::Main, t.muted, false) + m.px(END_AIR);
+        e -= pen.opens_at(e, mid, t.muted) + m.px(END_AIR);
     } else if c.beside && !key.is_empty() {
-        e -= pen.width(glyphs.opens, Size::Main) + m.px(END_AIR);
+        e -= (m.px(CHEVRON) * 12.0 / 16.0).round() + m.px(END_AIR);
     }
     if !key.is_empty() {
         let w = pen.width(key, Size::Small) + m.px(16.0);

@@ -21,22 +21,22 @@ text 88 70 Small aeb5c2 false " / "
 text 109 70 Small d8dee9 false "tema"
 fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
-text 554 109 Main aeb5c2 false "▸"
-text 497 113 Small aeb5c2 false "ninguno"
+sign 552 111 16 aeb5c2 opens
+text 495 113 Small aeb5c2 false "ninguno"
 text 48 109 Main d8dee9 true "la galería"
-text 554 153 Main aeb5c2 false "▸"
+sign 552 155 16 aeb5c2 opens
 text 48 153 Main d8dee9 false "fondo de pantalla"
-text 554 197 Main aeb5c2 false "▸"
-text 511 201 Small aeb5c2 false "reloj"
+sign 552 199 16 aeb5c2 opens
+text 509 201 Small aeb5c2 false "reloj"
 text 48 197 Main d8dee9 false "salvapantallas"
-text 554 241 Main aeb5c2 false "▸"
+sign 552 243 16 aeb5c2 opens
 text 48 241 Main d8dee9 false "fuentes e iconos"
-text 554 285 Main aeb5c2 false "▸"
+sign 552 287 16 aeb5c2 opens
 text 48 285 Main d8dee9 false "interfaz"
-text 554 329 Main aeb5c2 false "▸"
+sign 552 331 16 aeb5c2 opens
 text 48 329 Main d8dee9 false "colores"
-text 554 373 Main aeb5c2 false "▸"
-text 490 377 Small aeb5c2 false "0 themes"
+sign 552 375 16 aeb5c2 opens
+text 488 377 Small aeb5c2 false "0 themes"
 text 48 373 Main d8dee9 false "tus temas"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"

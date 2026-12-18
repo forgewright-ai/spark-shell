@@ -575,8 +575,6 @@ pub(super) struct At {
     pub pick: Option<usize>,
     pub on: bool,
     pub focus: bool,
-    /// The theme's sign for a row that opens a page.
-    pub opens: &'static str,
 }
 
 pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
@@ -620,7 +618,8 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
     }
     if c.tail {
         let end = (at.area.right - m.px(12.0)).min(at.area.left + m.px(super::ROW_MAX));
-        pen.text_end(end, base, at.opens, Size::Main, pen.t.muted, false);
+        let muted = pen.t.muted;
+        pen.opens_at(end, (base - m.px(6.0)).floor(), muted);
     }
 }
 

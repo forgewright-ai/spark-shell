@@ -51,8 +51,8 @@ fill 471 251 1 19 aeb5c2
 fill 563 251 1 19 aeb5c2
 text 479 253 Small d8dee9 false "Shift+Print"
 text 48 249 Main d8dee9 false "capture an area"
-text 554 293 Main aeb5c2 false "▸"
-text 469 297 Small aeb5c2 false "lado a lado"
+sign 552 295 16 aeb5c2 opens
+text 467 297 Small aeb5c2 false "lado a lado"
 text 48 293 Main d8dee9 false "arrange windows"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"

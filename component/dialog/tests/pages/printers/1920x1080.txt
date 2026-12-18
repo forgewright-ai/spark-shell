@@ -25,28 +25,28 @@ fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
 fill 0 97 696 44 4c525e
-text 650 109 Main aeb5c2 false "▸"
+sign 648 111 16 aeb5c2 opens
 text 48 109 Main d8dee9 true "Office laser"
 text 200 113 Small aeb5c2 false "default, ready"
-text 650 153 Main aeb5c2 false "▸"
+sign 648 155 16 aeb5c2 opens
 text 48 153 Main d8dee9 false "add a printer"
 text 792 140 Title d8dee9 false "Office laser"
 text 792 240 Lead aeb5c2 false "default, ready"
-text 1838 113 Main aeb5c2 false "▸"
-fill 1779 114 51 21 4c525e
-fill 1779 114 51 1 aeb5c2
-fill 1779 134 51 1 aeb5c2
-fill 1779 115 1 19 aeb5c2
-fill 1829 115 1 19 aeb5c2
-text 1787 117 Small d8dee9 false "Enter"
+sign 1836 115 16 aeb5c2 opens
+fill 1777 114 51 21 4c525e
+fill 1777 114 51 1 aeb5c2
+fill 1777 134 51 1 aeb5c2
+fill 1777 115 1 19 aeb5c2
+fill 1827 115 1 19 aeb5c2
+text 1785 117 Small d8dee9 false "Enter"
 text 1528 113 Main d8dee9 false "open"
-text 1838 157 Main aeb5c2 false "▸"
-fill 1800 158 30 21 4c525e
-fill 1800 158 30 1 aeb5c2
-fill 1800 178 30 1 aeb5c2
-fill 1800 159 1 19 aeb5c2
-fill 1829 159 1 19 aeb5c2
-text 1808 161 Small d8dee9 false "F3"
+sign 1836 159 16 aeb5c2 opens
+fill 1798 158 30 21 4c525e
+fill 1798 158 30 1 aeb5c2
+fill 1798 178 30 1 aeb5c2
+fill 1798 159 1 19 aeb5c2
+fill 1827 159 1 19 aeb5c2
+text 1806 161 Small d8dee9 false "F3"
 text 1528 157 Main d8dee9 false "view"
 text 1528 201 Main d8dee9 false "print a test page"
 text 1528 245 Main d8dee9 false "pause"

@@ -28,27 +28,27 @@ text 109 70 Small d8dee9 false "sistema"
 fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
 sign 48 111 16 88c0d0 check
-text 554 109 Main aeb5c2 false "▸"
+sign 552 111 16 aeb5c2 opens
 text 76 109 Main d8dee9 true "verificar"
 text 220 113 Small aeb5c2 false "10 problems"
 sign 48 155 16 aeb5c2 update
-text 554 153 Main aeb5c2 false "▸"
+sign 552 155 16 aeb5c2 opens
 text 76 153 Main d8dee9 false "atualizações"
 text 220 157 Small aeb5c2 false "v0.227.2, released 18 Dec 2026"
 sign 48 199 16 aeb5c2 space
-text 554 197 Main aeb5c2 false "▸"
+sign 552 199 16 aeb5c2 opens
 text 76 197 Main d8dee9 false "espaço"
 text 220 201 Small aeb5c2 false "190.7 GB free"
 sign 48 243 16 aeb5c2 pulse
-text 554 241 Main aeb5c2 false "▸"
+sign 552 243 16 aeb5c2 opens
 text 76 241 Main d8dee9 false "em execução"
 text 220 245 Small aeb5c2 false "0 processes"
 sign 48 287 16 aeb5c2 bag
-text 554 285 Main aeb5c2 false "▸"
+sign 552 287 16 aeb5c2 opens
 text 76 285 Main d8dee9 false "software"
 text 220 289 Small aeb5c2 false "sem lista de pacotes"
 sign 48 331 16 aeb5c2 info
-text 554 329 Main aeb5c2 false "▸"
+sign 552 331 16 aeb5c2 opens
 text 76 329 Main d8dee9 false "sobre"
 text 220 333 Small aeb5c2 false "Linux"
 text 48 764 Small aeb5c2 false "check · test the setup and fix problems"

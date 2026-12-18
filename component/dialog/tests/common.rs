@@ -131,6 +131,23 @@ pub fn words(s: &Scene) -> Vec<(String, f64, f64, Size, [u8; 3])> {
         .collect()
 }
 
+/// The drawn icons named `name` (icons.rs): each one's left edge, its box's top and its color.
+pub fn drawn(s: &Scene, name: &str) -> Vec<(f64, f64, [u8; 3])> {
+    let shapes = spark_dialog::icons::shapes(name).unwrap_or_else(|| panic!("no icon {name}"));
+    s.steps
+        .iter()
+        .filter_map(|st| match st {
+            Step::Sign { x, y, shapes: sh, color, .. } if std::ptr::eq(*sh, shapes) => Some((*x, *y, *color)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether the "opens" chevron stands on the line of words whose top is `top`.
+pub fn chevron_beside(s: &Scene, top: f64) -> bool {
+    drawn(s, "opens").iter().any(|(_, y, _)| (y - top).abs() < 12.0)
+}
+
 pub fn word(s: &Scene, text: &str) -> (f64, f64, Size, [u8; 3]) {
     words(s)
         .into_iter()

@@ -23,14 +23,14 @@ text 48 109 Main d8dee9 false "released 18 Dec 2026"
 fill 0 141 1200 44 4c525e
 text 48 153 Main d8dee9 true "project"
 text 200 157 Small aeb5c2 false "github.com/forgewright-ai/spark-shell"
-text 654 197 Main aeb5c2 false "▸"
+sign 652 199 16 aeb5c2 opens
 text 48 197 Main d8dee9 false "license"
 text 200 201 Small aeb5c2 false "MIT"
-text 654 241 Main aeb5c2 false "▸"
+sign 652 243 16 aeb5c2 opens
 text 48 241 Main d8dee9 false "credits"
 text 200 245 Small aeb5c2 false "54 projects and their licenses"
 text 48 285 Main d8dee9 false "installed at ~/.spark-shell"
-text 654 329 Main aeb5c2 false "▸"
+sign 652 331 16 aeb5c2 opens
 text 48 329 Main d8dee9 false "spark-shell 0.227.2"
 text 48 389 Small 88c0d0 true "windows"
 fill 564 426 100 21 4c525e

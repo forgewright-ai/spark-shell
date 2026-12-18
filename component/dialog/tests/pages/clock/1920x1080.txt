@@ -28,7 +28,7 @@ text 48 109 Small 88c0d0 true "timers"
 fill 0 133 696 44 4c525e
 text 48 145 Main d8dee9 true "new timer"
 text 48 189 Main d8dee9 false "stopwatch"
-text 650 249 Main aeb5c2 false "▸"
+sign 648 251 16 aeb5c2 opens
 text 48 249 Main d8dee9 false "time"
 text 200 253 Small aeb5c2 false "CST, clock synced by chrony"
 text 792 140 Title d8dee9 false "new timer"
