@@ -28,7 +28,7 @@ text 109 70 Small d8dee9 false "scanners"
 fill 24 96 552 1 4c525e
 text 48 109 Main aeb5c2 false "nenhum scanner encontrado"
 fill 0 141 600 44 4c525e
-text 48 153 Main d8dee9 true "procurar scanners novamente"
+text 48 153 Main d8dee9 true "procurar de novo"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e

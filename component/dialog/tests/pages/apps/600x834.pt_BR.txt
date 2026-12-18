@@ -37,7 +37,7 @@ text 48 249 Main d8dee9 false "gimp-3.0"
 text 48 293 Main d8dee9 false "gone"
 text 48 337 Main d8dee9 false "micro"
 text 48 381 Main d8dee9 false "player"
-text 48 441 Main d8dee9 false "escolher os aplicativos permitidos"
+text 48 441 Main d8dee9 false "escolher apps permitidos"
 fill 24 742 552 1 4c525e
 text 24 759 Small d8dee9 false "voltar"
 fill 74 756 37 21 4c525e

@@ -51,37 +51,36 @@ text 248 245 Main aeb5c2 false "ícones"
 text 332 245 Main aeb5c2 false "nomes"
 text 406 245 Main 88c0d0 false "do tema"
 fill 406 266 70 2 88c0d0
-text 48 289 Main d8dee9 false "espaçamento"
-text 48 313 Main d8dee9 false "dos aplicativos"
+text 48 289 Main d8dee9 false "espaço entre apps"
 text 248 289 Main aeb5c2 false "nenhum"
 text 332 289 Main 88c0d0 false "grupos"
 fill 332 310 60 2 88c0d0
 text 416 289 Main aeb5c2 false "linhas"
-text 48 373 Small 88c0d0 true "pesquisar"
-text 48 409 Main d8dee9 false "pesquisar por"
-text 48 433 Main d8dee9 false "significado"
-text 248 409 Main 88c0d0 false "ativado"
-fill 248 430 70 2 88c0d0
-text 342 409 Main aeb5c2 false "desativado"
-text 48 493 Small 88c0d0 true "área de transferência"
-text 48 529 Main d8dee9 false "histórico da área"
-text 48 553 Main d8dee9 false "de transferência"
-text 248 529 Main aeb5c2 false "ativado"
-text 342 529 Main 88c0d0 false "desativado"
-fill 342 550 100 2 88c0d0
-text 48 613 Small 88c0d0 true "perguntar"
-text 48 649 Main d8dee9 false "anexar"
-text 248 649 Main 88c0d0 false "ativado"
-fill 248 670 70 2 88c0d0
-text 342 649 Main aeb5c2 false "desativado"
-text 48 693 Main d8dee9 false "tipos de arquivo"
-text 232 697 Small aeb5c2 false "txt md"
-text 48 737 Main d8dee9 false "modelo"
-text 248 737 Main 88c0d0 false "ativado"
-fill 248 758 70 2 88c0d0
-text 342 737 Main aeb5c2 false "desativado"
-text 554 781 Main aeb5c2 false "▸"
-text 48 781 Main d8dee9 false "falar"
+text 48 349 Small 88c0d0 true "pesquisar"
+text 48 385 Main d8dee9 false "pesquisar por"
+text 48 409 Main d8dee9 false "significado"
+text 248 385 Main 88c0d0 false "ativado"
+fill 248 406 70 2 88c0d0
+text 342 385 Main aeb5c2 false "desativado"
+text 48 469 Small 88c0d0 true "área de transferência"
+text 48 505 Main d8dee9 false "histórico"
+text 48 529 Main d8dee9 false "de cópias"
+text 248 505 Main aeb5c2 false "ativado"
+text 342 505 Main 88c0d0 false "desativado"
+fill 342 526 100 2 88c0d0
+text 48 589 Small 88c0d0 true "perguntar"
+text 48 625 Main d8dee9 false "anexar"
+text 248 625 Main 88c0d0 false "ativado"
+fill 248 646 70 2 88c0d0
+text 342 625 Main aeb5c2 false "desativado"
+text 48 669 Main d8dee9 false "tipos de arquivo"
+text 232 673 Small aeb5c2 false "txt md"
+text 48 713 Main d8dee9 false "modelo"
+text 248 713 Main 88c0d0 false "ativado"
+fill 248 734 70 2 88c0d0
+text 342 713 Main aeb5c2 false "desativado"
+text 554 757 Main aeb5c2 false "▸"
+text 48 757 Main d8dee9 false "falar"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e

@@ -20,7 +20,7 @@ text 95 70 Small d8dee9 false "theme"
 fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
 text 554 109 Main aeb5c2 false "▸"
-text 518 113 Small aeb5c2 false "none"
+text 518 113 Small d8dee9 false "none"
 text 48 109 Main d8dee9 true "the gallery"
 text 554 153 Main aeb5c2 false "▸"
 text 48 153 Main d8dee9 false "wallpaper"

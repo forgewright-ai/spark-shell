@@ -193,6 +193,15 @@ fn lit_bar(pen: &mut Pen, area: Area, top: f64, h: f64, pick: Option<usize>, on:
     }
 }
 
+/// Small muted words, in ink on the lit row: muted there falls under 4.5 to 1 (line 150).
+fn small(t: super::Tones, on: bool) -> super::Rgb {
+    if on {
+        t.ink
+    } else {
+        t.muted
+    }
+}
+
 /// One row, by what it is.
 fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
     match k {
@@ -318,7 +327,7 @@ fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) 
     let end = c.end - pen.text_end(c.end, base, opens, Size::Main, t.muted, false) - m.px(END_AIR);
     let wx = c.area.left + c.column;
     let words = pen.fit(words, Size::Small, end - wx);
-    pen.text(wx, base, &words, Size::Small, t.muted, false);
+    pen.text(wx, base, &words, Size::Small, small(t, on), false);
     if on && c.focus {
         pen.fill(x, base + m.px(5.0), w, 2.0, t.accent);
     }
@@ -347,7 +356,7 @@ fn app_row(pen: &mut Pen, c: &Placed, name: &str, role: &str, icon: Option<&Icon
     let w = pen.text(nx, nb, &name, Size::Main, t.ink, on);
     if !role.is_empty() {
         let role = pen.fit(role, Size::Small, end - nx);
-        pen.text(nx, rb, &role, Size::Small, t.muted, false);
+        pen.text(nx, rb, &role, Size::Small, small(t, on), false);
     }
     if on && c.focus {
         pen.fill(nx, nb + m.px(4.0), w, 2.0, t.accent);
@@ -431,7 +440,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     if !words.is_empty() {
         let wx = wx.max(nx + w + m.px(VALUE_AIR));
         let words = pen.fit(words, Size::Small, e - wx);
-        pen.text(wx, base, &words, Size::Small, t.muted, false);
+        pen.text(wx, base, &words, Size::Small, small(t, on), false);
     }
     if on && c.focus {
         pen.fill(nx, base + m.px(5.0), w, 2.0, t.accent);
@@ -450,7 +459,7 @@ fn row_end(pen: &mut Pen, c: &Placed, at_end: &End, mut e: f64, nx: f64, base: f
                 Size::Small,
                 (e - nx - pen.width(name, Size::Main).min(12.0 * m.cw) - m.px(16.0)).max(4.0 * m.sw),
             );
-            e -= pen.text_end(e, base, &v, Size::Small, t.muted, false) + m.px(END_AIR);
+            e -= pen.text_end(e, base, &v, Size::Small, small(t, on), false) + m.px(END_AIR);
         }
         End::Switch(is_on) => {
             let (glyph, gc, word, wc) = if *is_on {

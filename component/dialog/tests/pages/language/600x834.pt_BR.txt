@@ -37,7 +37,7 @@ text 68 153 Main d8dee9 false "español"
 text 68 197 Main d8dee9 false "português (Brasil)"
 text 48 241 Main 88c0d0 false "✓"
 text 68 241 Main d8dee9 false "seguir o sistema"
-text 68 301 Main d8dee9 false "datas, números e tamanhos seguem o idioma"
+text 68 301 Main d8dee9 false "formatos do idioma"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e

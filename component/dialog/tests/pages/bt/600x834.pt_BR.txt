@@ -37,7 +37,7 @@ text 48 233 Main d8dee9 false "bluetooth"
 text 248 233 Main 88c0d0 false "ativado"
 fill 248 254 70 2 88c0d0
 text 342 233 Main aeb5c2 false "desativado"
-text 48 293 Main d8dee9 false "procurar novos dispositivos"
+text 48 293 Main d8dee9 false "buscar dispositivos"
 fill 24 742 552 1 4c525e
 text 24 759 Small d8dee9 false "voltar"
 fill 74 756 37 21 4c525e

@@ -549,6 +549,10 @@ pub fn verb_of(tool: &str) -> &'static str {
     if tool == "files_restore" {
         return "Restore";
     }
+    // the theme's other variant is chosen from a list, never connected to (line 160)
+    if tool == "theme_pair" {
+        return "Choose";
+    }
     let last = tool.rsplit('_').next().unwrap_or("");
     match last {
         "open" | "terminal" | "focus" | "new" => "Open",
@@ -3422,7 +3426,11 @@ impl App {
                 }
             }
             View::Folder(..) => {
-                let Some((p, _, rows)) = &self.folder else { return out };
+                // a page read slowly (system's check) says so, never a blank page (line 161)
+                let Some((p, _, rows)) = &self.folder else {
+                    self.text(&mut out, &spark_theme::lang::tr("loading\u{2026}"), true);
+                    return out;
+                };
                 // a folder being picked for a step: the row that lands it here first, then the folders alone
                 let folder_pick = self.picking.as_ref().is_some_and(|pk| pk.step.is_some());
                 if folder_pick && rows.here.is_some() {

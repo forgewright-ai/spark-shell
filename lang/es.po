@@ -293,7 +293,7 @@ msgid "follow the system"
 msgstr "seguir el sistema"
 
 msgid "dates, numbers and sizes follow the language"
-msgstr "fechas, números y tamaños siguen el idioma"
+msgstr "formatos del idioma"
 
 # --- the pages' titles and rows
 msgid "a conversation, in this window"
@@ -816,10 +816,10 @@ msgid "text and bar"
 msgstr "texto y barra"
 
 msgid "save this look as"
-msgstr "guardar esta apariencia como"
+msgstr "guardar apariencia como"
 
 msgid "terminal default colors"
-msgstr "colores predeterminados de la terminal"
+msgstr "colores de la terminal"
 
 msgid "transparency"
 msgstr "transparencia"
@@ -1009,7 +1009,7 @@ msgid "development"
 msgstr "desarrollo"
 
 msgid "choose the allowed apps"
-msgstr "elegir las aplicaciones permitidas"
+msgstr "elegir apps permitidas"
 
 msgid "check"
 msgstr "revisar"
@@ -7850,7 +7850,7 @@ msgid "a picture or video"
 msgstr "una imagen o un video"
 
 msgid "a theme from a picture"
-msgstr "un tema a partir de una imagen"
+msgstr "un tema desde una imagen"
 
 msgid "also open %s"
 msgstr "abrir también %s"
@@ -11943,3 +11943,27 @@ msgstr "zona horaria"
 
 msgid "answers"
 msgstr "responde"
+
+msgid "loading…"
+msgstr "cargando…"
+
+msgid "no wired network here"
+msgstr "aquí no hay red cableada"
+
+msgid "no apps here"
+msgstr "aquí no hay apps"
+
+msgid "no tools here"
+msgstr "aquí no hay herramientas"
+
+msgid "no parts here"
+msgstr "aquí no hay componentes"
+
+msgid "gateway"
+msgstr "puerta de enlace"
+
+msgid "name server"
+msgstr "servidor de nombres"
+
+msgid "saved, not in reach"
+msgstr "guardada, fuera de alcance"

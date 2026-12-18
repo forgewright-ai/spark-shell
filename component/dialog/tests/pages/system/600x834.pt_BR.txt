@@ -28,7 +28,7 @@ fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
 text 554 109 Main aeb5c2 false "▸"
 text 76 109 Main d8dee9 true "verificar"
-text 220 113 Small aeb5c2 false "10 problems"
+text 220 113 Small d8dee9 false "10 problems"
 text 554 153 Main aeb5c2 false "▸"
 text 76 153 Main d8dee9 false "atualizações"
 text 220 157 Small aeb5c2 false "v0.227.2, released 18 Dec 2026"

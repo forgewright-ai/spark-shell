@@ -26,7 +26,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Main d8dee9 false "released 18 Dec 2026"
 fill 0 141 600 44 4c525e
 text 48 153 Main d8dee9 true "proyecto"
-text 200 157 Small aeb5c2 false "github.com/forgewright-ai/spark-shell"
+text 200 157 Small d8dee9 false "github.com/forgewright-ai/spark-shell"
 text 554 197 Main aeb5c2 false "▸"
 text 48 197 Main d8dee9 false "licencia"
 text 200 201 Small aeb5c2 false "MIT"

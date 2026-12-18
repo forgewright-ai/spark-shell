@@ -165,15 +165,20 @@ EOF
     printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"
 }
 panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
+    [ -n "$(bar_wired)" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no wired network here')"; return 0; }   # why the page is empty (line 162)
     for i in $(bar_wired); do
         printf -- '-\t%s\tnetwork-settings %s\n' "$(tl 'settings for %s' "$i")" "$i"
         [ "$(cat "$BAR_SYS/class/net/$i/carrier" 2>/dev/null)" = 1 ] || { printf -- '-\t%s\tshow\t||||carrier\n' "$(tl 'wire %s: no carrier' "$i")"; continue; }
-        _ad=$(bar_addr "$i"); [ -z "$_ad" ] || printf -- '-\t%s\tshow\t||||address\n' "$(tl 'address %s' "$_ad")"
-        _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || printf -- '-\t%s\tshow\t||||speed\n' "$(tl 'speed %s Mb/s' "$_sp")"
-        _gw=$(ip -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}'); [ -z "$_gw" ] || printf -- '-\t%s\tshow\t||||gateway\n' "$(tl 'gateway %s' "$_gw")"
-        _ns=$(awk '$1 == "nameserver" {print $2; exit}' "$ROOT/etc/resolv.conf" 2>/dev/null); [ -z "$_ns" ] || printf -- '-\t%s\tshow\t||||name-server\n' "$(tl 'name server %s' "$_ns")"
+        _lf=${2:-}
+        _ad=$(bar_addr "$i"); [ -z "$_ad" ] || lan_fact address 'address' "$_ad" "$(tl 'address %s' "$_ad")"
+        _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || lan_fact speed 'speed' "$_sp Mb/s" "$(tl 'speed %s Mb/s' "$_sp")"
+        _gw=$(ip -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}'); [ -z "$_gw" ] || lan_fact gateway 'gateway' "$_gw" "$(tl 'gateway %s' "$_gw")"
+        _ns=$(awk '$1 == "nameserver" {print $2; exit}' "$ROOT/etc/resolv.conf" 2>/dev/null); [ -z "$_ns" ] || lan_fact name-server 'name server' "$_ns" "$(tl 'name server %s' "$_ns")"
         break
     done
+}
+lan_fact() {   # lan_fact KEY NAME VALUE LINE -- in full a fact, its name and its value (line 154); else the panel's LINE
+    if [ "$_lf" = full ]; then printf -- '-\t%s\tshow\t|%s|||%s\n' "$(tl "$2")" "$3" "$1"; else printf -- '-\t%s\tshow\t||||%s\n' "$4" "$1"; fi
 }
 panel_rows_wifi() {   # one row a network: the one in use, the saved ones in reach, the strongest others (three unless full), then the saved ones out of reach (a hidden one is joined from there)
     [ -n "$(wifi_tool)" ] || {
