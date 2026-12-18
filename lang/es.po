@@ -1328,9 +1328,6 @@ msgstr "una categoría del escritorio, como Network"
 msgid "a minimal desktop for Linux"
 msgstr "un escritorio mínimo para Linux"
 
-msgid "a model answers what you ask"
-msgstr "un modelo responde lo que preguntas"
-
 msgid "a name"
 msgstr "un nombre"
 
@@ -1375,9 +1372,6 @@ msgstr "elige una fila, o Esc cancela"
 
 msgid "clear"
 msgstr "borrar"
-
-msgid "click the mic to talk"
-msgstr "haz clic en el micrófono para hablar"
 
 msgid "close pane"
 msgstr "cerrar panel"
@@ -11746,3 +11740,107 @@ msgstr "spark-shell on desktop instala gnome-keyring"
 
 msgid "spark-shell on desktop installs PipeWire"
 msgstr "spark-shell on desktop instala PipeWire"
+
+msgid "the exhibitions' floor (%s) names no release: remove it to start over"
+msgstr "el mínimo de las exposiciones (%s) no nombra ninguna versión: quítalo para empezar de nuevo"
+
+msgid "the gallery has no exhibition now"
+msgstr "la galería no tiene ninguna exposición ahora"
+
+msgid "the gallery's %s could not be fetched: %s"
+msgstr "no se pudo descargar %s de la galería: %s"
+
+msgid "the gallery's %s is not signed by a key in allowed-signers: not taken"
+msgstr "%s de la galería no está firmada por una clave de allowed-signers: no se toma"
+
+msgid "the gallery's %s is of another format than this spark-shell reads -- spark-shell update"
+msgstr "%s de la galería es de otro formato que el que lee este spark-shell -- spark-shell update"
+
+msgid "the exhibitions' list is not as its format says (line %s)"
+msgstr "la lista de las exposiciones no es como dice su formato (línea %s)"
+
+msgid "the exhibitions' own page does not name the works its list does"
+msgstr "la página de las exposiciones no nombra las mismas obras que su lista"
+
+msgid "comes with spark-shell"
+msgstr "viene con spark-shell"
+
+msgid "exhibition takes no word"
+msgstr "exhibition no lleva ninguna palabra"
+
+msgid "The exhibitions at %s (%s), signed by a key in allowed-signers:"
+msgstr "Las exposiciones en %s (%s), firmadas por una clave de allowed-signers:"
+
+msgid "The last exhibitions seen, %s:"
+msgstr "Las últimas exposiciones vistas, %s:"
+
+msgid "spark-shell theme keep NAME keeps an exhibition or one of its works, the look as it was."
+msgstr "spark-shell theme keep NAME guarda una exposición o una de sus obras, sin cambiar el aspecto."
+
+msgid "%s takes one name: an exhibition's or a work's"
+msgstr "%s lleva un nombre: el de una exposición o el de una obra"
+
+msgid "%s takes a name: lowercase letters, digits and -"
+msgstr "%s lleva un nombre: letras minúsculas, cifras y -"
+
+msgid "the gallery's %s has no exhibition or work named %s -- spark-shell theme exhibition lists them"
+msgstr "%s de la galería no tiene ninguna exposición ni obra llamada %s -- spark-shell theme exhibition las muestra"
+
+msgid "%s or a folder in it is a link, and a link is never followed there"
+msgstr "%s o una carpeta suya es un enlace, y ahí nunca se sigue un enlace"
+
+msgid "%s is the name of something of spark-shell's own, so no work is kept by it"
+msgstr "%s es el nombre de algo propio de spark-shell, así que ninguna obra se guarda con él"
+
+msgid "%s is here already: nothing was fetched"
+msgstr "%s ya está aquí: no se descargó nada"
+
+msgid "keeping %s: %s from %s"
+msgstr "guardando %s: %s de %s"
+
+msgid "%s was not kept: %s"
+msgstr "%s no se guardó: %s"
+
+msgid "%s is kept, signed and its sha256s checked, the look as it was -- spark-shell theme let go %s lets it go"
+msgstr "%s queda guardada, firmada y con sus sha256 comprobados, sin cambiar el aspecto -- spark-shell theme let go %s la suelta"
+
+msgid "%s could not be written"
+msgstr "no se pudo escribir %s"
+
+msgid "its files in the signed release are not the ones the list names"
+msgstr "sus archivos en la versión firmada no son los que nombra la lista"
+
+msgid "its files could not be fetched: %s"
+msgstr "no se pudieron descargar sus archivos: %s"
+
+msgid "%s is not the file the list names: its size or its sha256 differs"
+msgstr "%s no es el archivo que nombra la lista: su tamaño o su sha256 es otro"
+
+msgid "nothing named %s is kept here"
+msgstr "aquí no hay nada guardado con el nombre %s"
+
+msgid "%s could not be let go"
+msgstr "no se pudo soltar %s"
+
+msgid "%s stays: it is in use"
+msgstr "%s se queda: está en uso"
+
+msgid "let go: %s"
+msgstr "soltadas: %s"
+
+msgid "let go NAME -- which kept exhibition, or which of its works?"
+msgstr "let go NAME -- ¿qué exposición guardada, o cuál de sus obras?"
+msgid "a model answers"
+msgstr "modelo responde"
+
+msgid "12 hour"
+msgstr "12 horas"
+
+msgid "24 hour"
+msgstr "24 horas"
+
+msgid "week starts on"
+msgstr "inicio de semana"
+
+msgid "when it is on, click the mic to talk."
+msgstr "cuando está activado, haz clic en el micrófono para hablar."

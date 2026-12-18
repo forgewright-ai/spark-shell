@@ -608,6 +608,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     _pr_home='{}'; [ "$1" != home ] || _pr_home=$(jq -cn --arg semantic "$DIALOG_SEMANTIC" --arg attach "$DIALOG_ATTACH" --arg types "$DIALOG_ATTACH_TYPES" --arg model "$DIALOG_MODEL" --arg clipboard "$CLIPBOARD_HISTORY" --arg spark "$(spark_bin)" '{semantic: $semantic, attach: $attach, types: $types, model: $model, clipboard: $clipboard, spark: $spark}')
     _pr_apps=''; [ "$1" != theme ] || [ "$OS" = Darwin ] || _pr_apps=$(default_apps_now)   # Firefox and Thunderbird: on or off, or why neither
     _pr_clock=false; [ "$1" != theme ] || [ "$DISPLAY_SAVER" != art ] || [ "$(art_of "${THEME:-none}" | jq -r .clock 2>/dev/null)" = false ] || _pr_clock=true   # the clock over the art, as idle_clock reads it
+    _pr_time='{}'; [ "$1" != clock ] || _pr_time=$(jq -cn --arg format "$(time_pref CLOCK_FORMAT 24)" --arg week "$(time_pref WEEK_START sunday)" '{format: $format, week: $week}')
     _pr_hsz=''; [ "$1" != home ] || _pr_hsz=$(HOME_TEXT=auto home_size_now)   # auto's own size, on home's page alone
     _pr_bar=''; [ "$1" != bar ] || { _pr_bar=$(BAR_TEXT=auto; bar_line_font "$(font_spec)"); _pr_bar=${_pr_bar##* }; _pr_bar=${_pr_bar%px}; _pr_bar=${_pr_bar%%.*}; }   # auto's own size, whatever size is in use
     _asks='[]'
@@ -639,7 +640,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}]} else {} end
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}' \
-        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson clock "$_pr_clock" --arg apps "$_pr_apps" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --argjson clock "$_pr_clock" --arg apps "$_pr_apps" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
@@ -808,6 +809,17 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     | .id = ($s + ":switch:" + ($n | ltrimstr($s + "_") | ltrimstr("un")) + (if $t.arguments.adapter then ":" + $t.arguments.adapter else "" end)) end)
             | .rows |= map(if ($s == "out" or $s == "mic" or $s == "language") and .switch == null then   # one of several: the check every list of choices has; a dot says a state (connected)
                 (if .sign == "dot" then .sign = "check" elif .sign == "ring" and .tool then .sign = "blank" else . end) else . end)
+            # the clock: the panel lists a line for each of its two pairs, the page one row for a pair, its two sides beside the name
+            | (if $s == "clock" then .rows |= [.[]
+                | if (.tool.name // "") == "clock_format" then (if .tool.arguments.format == "12" then
+                    {id: "clock:row:format", sign: "blank", text: ("clock" | tr), tool: null, more: [], columns: [], group: null,
+                     step: {values: [{shown: ("12 hour" | tr), sent: "12"}, {shown: ("24 hour" | tr), sent: "24"}], at: (["12", "24"] | index($time.format) // 1),
+                            set: {name: "clock_format", arguments: {}}, key: "format", words: ["back", "next"], kind: "list"}} else empty end)
+                  elif (.tool.name // "") == "clock_week" then (if .tool.arguments.day == "sunday" then
+                    {id: "clock:row:week", sign: "blank", text: ("week starts on" | tr), tool: null, more: [], columns: [], group: null,
+                     step: {values: [{shown: ("sunday" | tr), sent: "sunday"}, {shown: ("monday" | tr), sent: "monday"}], at: (["sunday", "monday"] | index($time.week) // 0),
+                            set: {name: "clock_week", arguments: {}}, key: "day", words: ["back", "next"], kind: "list"}} else empty end)
+                  else . end] | .short = [.rows[].id] else . end)
             # a row that only says something names its kind. A fault is something the page needs that should work here and
             # does not (no keyring, no audio system, a read that failed): row:fault, in full ink over its reason, row:why.
             # A state is an empty list, a choice or a limit of this machine (nothing playing, no battery, a VPN where no

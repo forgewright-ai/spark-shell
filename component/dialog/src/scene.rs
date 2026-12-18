@@ -371,8 +371,8 @@ fn known(it: &Item) -> bool {
             | Item::StepOf(_)
             | Item::Question(_)
             | Item::Model(_)
-            | Item::ModelOpt(_)
-            | Item::TalkOpt(_)
+            | Item::ModelOpt
+            | Item::TalkOpt
             | Item::Conn(_)
             | Item::Provider(_)
             | Item::OpenModels
@@ -2128,16 +2128,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 };
                 (one, signed(sign, name, state == "-", spark_theme::lang::tr(said).to_string()))
             }),
-            Item::ModelOpt(on) => {
-                let words = if *on { "a model answers what you ask" } else { "off" };
-                let sign = if app.model_on == *on { "check" } else { "blank" };
-                Some((one, signed(sign, &spark_theme::lang::tr(words), false, String::new())))
-            }
-            Item::TalkOpt(t) => {
-                let words = if *t == crate::app::Talk::Click { "click the mic to talk" } else { "off" };
-                let sign = if app.talk == *t { "check" } else { "blank" };
-                Some((one, signed(sign, &spark_theme::lang::tr(words), !app.voice_on, String::new())))
-            }
+            // a switch of the dialog's own, drawn as every switch is; talk while spark's voice is off only says so
+            Item::TalkOpt if !app.voice_on => Some((one, signed("", &spark_theme::lang::tr("talk"), true, spark_theme::lang::tr("off").to_string()))),
+            Item::ModelOpt | Item::TalkOpt => choice::of(app, m, it, room, &choice::rhythm(app, m, items, room)).map(|(h, c)| (h, K::Choice(c))),
             Item::Conn(0) => {
                 let at = match &app.server {
                     Some(s) => spark_theme::lang::trf("your spark server, %s", s),

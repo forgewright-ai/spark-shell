@@ -48,9 +48,8 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
           (.native_owners.legacy | select(type=="object" and (.ipv4_filter_table=="observed" or .ipv6_filter_table=="observed")) | "iptables")]
          | if length==0 and ($state.other_tables>0 or $state.other_filter_hooks>0) then ["other nftables rules"] else . end) as $others |
         {title:"firewall",state:(if .status=="unresolved" then "interrupted intent; native policy absent" elif .status=="adoptable" then "interrupted intent; managed policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; fresh adoption required" elif .status=="trial" then "trial; confirmation required" elif .status=="adopted" then "adopted policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; historical outcome unconfirmed" elif .policy.enabled then "on" else "off" end),
-         rows:([{id:$target,sign:(if $normal|not then "blank" elif .policy.enabled then "dot" else "ring" end),text:"firewall",
-            columns:(if $normal then [(if .policy.enabled then "on" else "off" end)] else [] end),
-            tool:(if $normal then {name:(if .policy.enabled then "firewall_disable" else "firewall_enable" end),arguments:{target:$target}} else null end),
+         rows:([{id:$target,sign:"blank",text:"firewall",columns:[],tool:null,
+            switch:(if $normal then {on:.policy.enabled,turn_on:{name:"firewall_enable",arguments:{target:$target}},turn_off:{name:"firewall_disable",arguments:{target:$target}}} else null end),
             more:(if .status=="unresolved" then
                 (if $person then [{name:"firewall_reconcile",arguments:{target:$target},said:"acknowledge native absence; retain unresolved receipt"}] else [] end)
                 elif .status=="adoptable" then

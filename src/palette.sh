@@ -1,12 +1,18 @@
 # shellcheck extended-analysis=false
 # ------------------------------------------------------------ the palette
-# sets: CONSOLE_NOW CORE_DIR KEPT_LAYOUTS KEPT_MAX LOOKS_DIR LOOK_FORMAT PALETTE_DIR PALETTE_WHY PTS_DIR THEME_TRASH VT_SYSFS WALL_CACHE WALL_COVER
+# sets: CONSOLE_NOW CORE_DIR EXHIBITION_DIR KEPT_LAYOUTS KEPT_MAX LOOKS_DIR LOOK_FORMAT PALETTE_DIR PALETTE_WHY PTS_DIR THEME_TRASH VT_SYSFS WALL_CACHE WALL_COVER
 # reads: ANIMATION_NAMES CONFIG_DIR CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GLYPH_FAMILIES MODE NL OS PALETTE_MARK PATH_SAID REPO ROOT STATE_DIR TAB TERMINAL_SEEN TERM_NAME TERM_PALETTE_FORMATS THEME_ENV THEME_KEYS THEME_WORDS TMP VGA_HEX WALL_TYPES
 PALETTE_DIR=$CONFIG_DIR/themes
 CORE_DIR=$REPO/gallery/core
+EXHIBITION_DIR=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/exhibitions   # what was kept of an exhibition: its works are bundled themes (src/exhibition.sh)
 THEME_TRASH=$PALETTE_DIR/.deleted   # a theme deleted where undo is offered, for a day
 PALETTE_WHY=''
 # theme.env, rendered from the palette, is what spark and every render read
+work_at() {   # work_at NAME -> _wad the folder of a bundled work: one spark-shell ships, else one kept from an exhibition, which never stands before a name of spark-shell's own; no process
+    if [ -f "$CORE_DIR/$1/look.env" ]; then _wad=$CORE_DIR/$1
+    elif [ ! -f "$REPO/gallery/theme/$1.env" ] && [ -f "$EXHIBITION_DIR/works/$1/look.env" ]; then _wad=$EXHIBITION_DIR/works/$1
+    else return 1; fi
+}
 theme_at() {   # theme_at NAME -> _tak its kind (saved, look, yours, shipped, bundled, none), _tad its folder, _tap its palette's file, each empty where it has none; no process, for it runs over every theme. False when NAME is none
     _tak=''; _tad=''; _tap=''
     case $1 in none) _tak=none; return 0 ;; ''|.*|*[!A-Za-z0-9._-]*) return 1 ;; esac
@@ -14,9 +20,9 @@ theme_at() {   # theme_at NAME -> _tak its kind (saved, look, yours, shipped, bu
     elif [ -f "$LOOKS_DIR/$1/palette.env" ]; then _tak=look; _tad=$LOOKS_DIR/$1; _tap=$_tad/palette.env
     elif [ -f "$PALETTE_DIR/$1.env" ]; then _tak=yours; _tap=$PALETTE_DIR/$1.env
     else
-        [ ! -f "$CORE_DIR/$1/look.env" ] || { _tak=bundled; _tad=$CORE_DIR/$1; }
+        ! work_at "$1" || { _tak=bundled; _tad=$_wad; }
         if [ -f "$REPO/gallery/theme/$1.env" ]; then _tak=shipped; _tap=$REPO/gallery/theme/$1.env
-        elif [ -f "$CORE_DIR/$1/palette.env" ]; then _tap=$CORE_DIR/$1/palette.env
+        elif [ -n "$_tad" ] && [ -f "$_tad/palette.env" ]; then _tap=$_tad/palette.env
         elif [ "$_tak" = bundled ] && [ "${1#core-}" != "$1" ] && [ -f "$REPO/gallery/theme/${1#core-}.env" ]; then _tap=$REPO/gallery/theme/${1#core-}.env; fi   # a curated variant can reuse the stock colors under its own key
     fi
     [ -n "$_tak" ]
@@ -33,7 +39,10 @@ theme_saved_names() {   # -> the themes kept as folders; one whose name no verb 
         [ ! -f "$_d/palette.env" ] || printf '%s\n' "$_n"
     done | sort
 }
-core_theme_ids() { awk -F '\t' '{print (NF == 2 ? $2 : $1)}' "$CORE_DIR/themes.tsv"; }
+core_theme_ids() {   # -> the bundled works' names: the ones spark-shell ships, then the ones kept from an exhibition
+    awk -F '\t' '{print (NF == 2 ? $2 : $1)}' "$CORE_DIR/themes.tsv"
+    for _ctk in "$EXHIBITION_DIR"/works/*/; do _ctk=${_ctk%/}; _ctk=${_ctk##*/}; ! work_at "$_ctk" || [ "$_wad" != "$EXHIBITION_DIR/works/$_ctk" ] || printf '%s\n' "$_ctk"; done
+}
 theme_names() { { palette_names; theme_saved_names; core_theme_ids; } | LC_ALL=C sort -u; }
 theme_label_of() {   # theme_label_of NAME -> _tal, the name it is shown by
     _tal=$1
@@ -58,14 +67,14 @@ theme_title_of() {   # theme_title_of NAME -> _tit: its title as the files say i
     theme_at "$1" || return 0
     theme_label_of "$1"
     case $_tak in saved|yours|look|none) _tit=$_tal; return 0 ;; esac   # as you named it (first-NAME, a variant the private preview installed, by NAME)
-    if [ "$_tak" = bundled ] && [ -f "$CORE_DIR/$1/family.json" ]; then   # its own family names it: the file in its folder, its id the folder's name
+    if [ "$_tak" = bundled ] && [ -f "$_tad/family.json" ]; then   # its own family names it: the file in its folder, its id the folder's name
         _tti=''; _ttt=''
         while IFS= read -r _ttl || [ -n "$_ttl" ]; do
             case $_ttl in
                 '  "id": "'*'",') _tti=${_ttl#'  "id": "'}; _tti=${_tti%'",'} ;;
                 '  "title": "'*'",') _ttt=${_ttl#'  "title": "'}; _ttt=${_ttt%'",'} ;;
             esac
-        done < "$CORE_DIR/$1/family.json"
+        done < "$_tad/family.json"
         title_plain "$_ttt" || _ttt=''
         if [ "$_tti" = "$1" ] && [ -n "$_ttt" ] && [ "${#_ttt}" -le 40 ]; then _tit=$_ttt; return 0; fi
     fi
@@ -124,7 +133,7 @@ look_ok() {   # look_ok DIR -> 0, or why and 1
     _lv=$(look_get "$1" FACE); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " $FONT_FACES " in *" ${_lv:-neon} "*) ;; *) echo "$(tl 'its FACE is not neon, argon, xenon, radon or krypton')"; return 1 ;; esac
     _lv=$(look_get "$1" TEXT_SIZE); case $_lv in ''|[6-9]|[1-3][0-9]|40) ;; *) echo "its TEXT_SIZE is not 6 to 40"; return 1 ;; esac
     _lv=$(look_get "$1" ANIMATION); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " none own $ANIMATION_NAMES " in *" ${_lv:-none} "*) ;; *) echo "$(tl 'its ANIMATION is not none, own or one of %s' "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return 1 ;; esac
-    _lv=$(look_get "$1" GALLERY); [ -z "$_lv" ] || gallery_num "$_lv" >/dev/null || { echo "$(tl 'its GALLERY is not a gallery release (gallery-v1, gallery-v2...)')"; return 1; }
+    _lv=$(look_get "$1" GALLERY); [ -z "$_lv" ] || release_num gallery "$_lv" >/dev/null || { echo "$(tl 'its GALLERY is not a gallery release (gallery-v1, gallery-v2...)')"; return 1; }
     _lv=$(look_get "$1" ALPHA); [ -z "$_lv" ] || alpha_ok "$_lv" || { echo "$(tl 'its ALPHA is not 0 to 1')"; return 1; }
     _lv=$(look_get "$1" POINTER); pointer_ok "$_lv" || { echo "$(tl "its POINTER is not a cursor theme's NAME and SIZE")"; return 1; }
     _lv=$(look_get "$1" DRAWING); [ -z "$_lv" ] || wall_shipped "$_lv" || { echo "$(tl 'its DRAWING is not one of the drawings')"; return 1; }

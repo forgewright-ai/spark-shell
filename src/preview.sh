@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the preview: a page for each kind of file, a sound and a video played
-# sets: FILES_FULL_PX FILES_KINDS FILES_PAGE_PX FILES_SOUND_JOB FILES_SOUND_T FILES_TEXT_MAX FILES_TOOL_T FILES_WAVE_PX MPV_SAFE
+# sets: FILES_FULL_PX FILES_KINDS FILES_PAGE_PX FILES_SOUND_T FILES_TEXT_MAX FILES_TOOL_T FILES_WAVE_PX MPV_SAFE
 # reads: PANEL_SEP REPO TMP US WM_NAME
 FILES_TEXT_MAX=131072    # a text preview's bytes at most
 FILES_PAGE_PX=1600       # a picture's long side at most
@@ -295,23 +295,8 @@ audio_bits() {   # audio_bits FILE -> the header's sample bits; mpv says 32 for 
                     if (id(o) == "COMM") { print be(o + 14, 2); exit } }
         }'
 }
-# the sound picture's job, the words of sh -c: OUT FILE TOOL... -- TOOL draws FILE into a folder of the job's own; its
-# picture is moved to OUT whole or is not there. However the job ends, its tool ends with it and the folder goes.
-# A stop reaches the job more than once: its group is signalled, and timeout at the group's head passes the signal on.
-# A second TERM in the middle of the cleanup ended it there, the folder left (16 of 40 stops on dash), so the first
-# TERM makes the job deaf to the next before it does anything. The folder is named before it is made: a stop that
-# struck mktemp after it made the folder and before it printed the name left the job with no name to remove (1 of 10
-# rounds on Ubuntu 26.04, v0.205.2). The tool is the shell's own last job, $!, never a name set a moment after it
-# started: a stop in that moment found no pid and the tool drew on with nobody to end it (10 of 150 stops struck as
-# the folder appeared). It is stopped twice, a tenth of a second apart: a stop that reaches the tool before it has
-# become the tool is lost (4 of 150). A folder of that name already there is not this job's: it draws nothing and
-# removes nothing.
-FILES_SOUND_JOB='o=$1; f=$2; shift 2; k=; d=${TMPDIR:-/tmp}/spark-sound.$$
-trap "trap \"\" TERM; [ -n \"\$k\" ] || { kill \"\$!\" && sleep 0.1 && kill \"\$!\"; } 2>/dev/null; rm -rf \"\$d\"" EXIT; trap "trap \"\" TERM; exit 143" TERM
-mkdir -m 700 "$d" 2>/dev/null || { d=$d.none; exit 0; }
-"$@" --vo-image-outdir="$d" -- "$f" </dev/null >/dev/null 2>&1 & wait "$!"; k=1
-mv "$d/00000001.png" "$o.new" 2>/dev/null && mv "$o.new" "$o"'
-files_sound_draw() {   # files_sound_draw PATH BASE -- BASE-sound.png, drawn aside
+files_sound_draw() {   # files_sound_draw PATH BASE -- BASE-sound.png, drawn aside by lib/sound_job.py; none without python3
+    command -v python3 >/dev/null 2>&1 || return 0
     if [ -f "$TMP/sound.job" ]; then
         read -r _fsj _fsb < "$TMP/sound.job"
         if [ "$_fsb" = "$2" ] && kill -0 "$_fsj" 2>/dev/null; then files_sound_wait "$2"; return 0; fi
@@ -321,7 +306,7 @@ files_sound_draw() {   # files_sound_draw PATH BASE -- BASE-sound.png, drawn asi
     # and a part of this provider left to do that held the provider's open files for as long as it drew
     ( FILES_IDLE=1; FILES_TOOL_T=$FILES_SOUND_T
       # shellcheck disable=SC2086   # MPV_SAFE is options, split on purpose
-      files_tool_be apart sh -c "$FILES_SOUND_JOB" sound-picture "$2-sound.png" "$1" mpv $MPV_SAFE --untimed --really-quiet --ao=null --vo=image --vo-image-format=png \
+      files_tool_be apart python3 -I "$REPO/lib/sound_job.py" "$2-sound.png" "$1" mpv $MPV_SAFE --untimed --really-quiet --ao=null --vo=image --vo-image-format=png \
           --lavfi-complex="[aid1]asplit[a][b];[a]showwavespic=s=1600x${FILES_WAVE_PX}:split_channels=0:colors=white:scale=sqrt[w];[b]showspectrumpic=s=1600x512:legend=0:fscale=log:scale=log[s];[w][s]vstack=inputs=2[vo]"
     ) </dev/null >/dev/null 2>&1 &
     echo "$! $2" > "$TMP/sound.job"

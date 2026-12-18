@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the gallery
-# sets: GALLERY_FLOOR GALLERY_FORMAT GALLERY_GIT GALLERY_KEYS GALLERY_PICTURE_MAX GALLERY_PIXELS_MAX GALLERY_PUBLISH_MEANS GALLERY_PUBLISH_URL GALLERY_URL GALLERY_WALLS THEME_FILE_PICTURE_MAX
+# sets: GALLERY_FIRST GALLERY_FLOOR GALLERY_FORMAT GALLERY_GIT GALLERY_GIT_RULES GALLERY_KEYS GALLERY_PICTURE_MAX GALLERY_PIXELS_MAX GALLERY_PUBLISH_MEANS GALLERY_PUBLISH_URL GALLERY_URL GALLERY_WALLS THEME_FILE_PICTURE_MAX
 # reads: ANIMATION_NAMES CORE_DIR OS PALETTE_DIR PATH_REFUSED REPO STATE_DIR TAB THEME_KEYS THEME_WORDS TMP
 # a release is a tag gallery-vN signed by a key in allowed-signers, read only through its
 # tree's object id; one older than the floor is never taken. Data alone: no SVG, no GIF, no
@@ -14,6 +14,7 @@ you give it to the public domain (CC0 1.0)
 it appears after a check and a review'   # what publishing means, a line each: said before anything is written or opened, in the terminal and on Home's page alike
 GALLERY_GIT=$STATE_DIR/gallery.git
 GALLERY_FLOOR=$STATE_DIR/gallery.floor
+GALLERY_FIRST=3   # no release under this one is taken, whatever the gallery offers
 GALLERY_FORMAT=1
 GALLERY_PICTURE_MAX=4194304   # bytes: 4 MiB a picture
 GALLERY_PIXELS_MAX=7680x4320   # either way round
@@ -21,39 +22,57 @@ THEME_FILE_PICTURE_MAX=16777216   # a theme file's still: 16 MiB, its pictures i
 GALLERY_WALLS=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/gallery   # the wallpapers installed from it
 GALLERY_KEYS='FORMAT PALETTE WORDS WALLPAPER PICTURE FACE ALPHA ANIMATION GLYPH_FAMILY BAR_GLYPHS WALLPAPER_MOTION DIALOG_ICONS DIALOG_SPACING SHOW BAR_SHOW HOME_SHOW PAD_SHOW WINPAD_VIEW'   # what a shared theme may set: never the text size, the pointer or a file of the machine
 gallery_why() { scrub_text < "$TMP/gallery.why" | sed -n 1p | cut_chars 200; }   # -> why, as one line of plain words: some are a file's own
-gallery_git() { GIT_TERMINAL_PROMPT=0 git -c protocol.allow=never -c protocol.https.allow=always -c protocol.file.allow=always -c core.hooksPath=/dev/null -c transfer.fsckObjects=true -c gc.auto=0 -c maintenance.auto=false "$@"; }   # https or a folder, no prompt, no hook, every object checked; no upkeep after a fetch (it rewrote the shallow file under the next one)
+GALLERY_GIT_RULES='-c protocol.allow=never -c protocol.https.allow=always -c protocol.file.allow=always -c core.hooksPath=/dev/null -c transfer.fsckObjects=true -c gc.auto=0 -c maintenance.auto=false -c gpg.ssh.program=ssh-keygen -c fetch.unpackLimit=1 -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30'   # https or a folder, no hook, every object checked; no upkeep after a fetch (it rewrote the shallow file under the next one); a fetch in one file, so a limit on it holds; a source gone quiet is left
+gallery_git() {   # git in an environment made from nothing: no config of the person's or the computer's and no proxy moves where it asks, no prompt, and a missing file is never asked for by itself
+    # shellcheck disable=SC2086   # the rules are words
+    env -i PATH="$PATH" HOME="$TMP" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_NO_LAZY_FETCH=1 GIT_NO_REPLACE_OBJECTS=1 ${GALLERY_SECONDS:+timeout "$GALLERY_SECONDS"} git $GALLERY_GIT_RULES "$@"
+}
+gallery_git_within() (   # gallery_git_within SECONDS|'' BLOCKS ARG... -- gallery_git, over in SECONDS where timeout is, no file it writes past BLOCKS
+    GALLERY_SECONDS=''; ! command -v timeout >/dev/null 2>&1 || GALLERY_SECONDS=$1
+    ulimit -c 0; ulimit -f "$2"; shift 2
+    gallery_git "$@"
+)
+gallery_ask() {   # git asking for the gallery's themes, through the person's own proxy where one is set
+    # shellcheck disable=SC2086   # the rules are words
+    GIT_TERMINAL_PROMPT=0 git $GALLERY_GIT_RULES "$@"
+}
 gallery_said() { case $GALLERY_URL in https://github.com/forgewright-ai/spark-shell-gallery.git) echo forgewright-ai/spark-shell-gallery ;; *) printf '%s' "$GALLERY_URL" ;; esac; }
-gallery_num() { case ${1#gallery-v} in [1-9]|[1-9][0-9]|[1-9][0-9][0-9]|[1-9][0-9][0-9][0-9]|[1-9][0-9][0-9][0-9][0-9]|[1-9][0-9][0-9][0-9][0-9][0-9]) [ "${1%%v*}" = gallery- ] && printf '%s' "${1#gallery-v}" ;; *) return 1 ;; esac; }   # gallery_num gallery-vN -> N, 1 to 999999; false for any other name
-gallery_signed() {   # gallery_signed TAG -> 0 when a key in allowed-signers signed TAG, it names itself and a commit, and its message says "spark-shell-gallery TAG"; GALLERY_TREE its tree's object id
-    _go=$(gallery_git -C "$GALLERY_GIT" rev-parse --verify -q "refs/tags/$1" 2>/dev/null) || return 1
+release_num() { case ${2#"$1-v"} in [1-9]|[1-9][0-9]|[1-9][0-9][0-9]|[1-9][0-9][0-9][0-9]|[1-9][0-9][0-9][0-9][0-9]|[1-9][0-9][0-9][0-9][0-9][0-9]) [ "${2%%v*}" = "$1-" ] && printf '%s' "${2#"$1-v"}" ;; *) return 1 ;; esac; }   # release_num gallery|exhibition TAG -> its number, 1 to 999999; false for any other name
+gallery_err() { head -1 "$TMP/gallery.err" | tr -d '\001-\037\177' | cut -c1-120; }   # -> git's first words, plain
+gallery_signed() {   # gallery_signed GIT TAG -> 0 when a key in allowed-signers signed TAG in GIT, it names itself and a commit, and its message says "spark-shell-gallery TAG"; GALLERY_TREE its tree's object id
+    _go=$(gallery_git -C "$1" rev-parse --verify -q "refs/tags/$2" 2>/dev/null) || return 1
     case $_go in *[!0-9a-f]*|'') return 1 ;; esac
-    gallery_git -C "$GALLERY_GIT" -c gpg.format=ssh -c "gpg.ssh.allowedSignersFile=$(signers_for "$1")" -c gpg.program=false -c gpg.openpgp.program=false -c gpg.x509.program=false verify-tag "$_go" >/dev/null 2>&1 || return 1
-    gallery_git -C "$GALLERY_GIT" cat-file tag "$_go" > "$TMP/gallery.tag" 2>/dev/null || return 1
-    [ "$(sed -n 's/^tag //p' "$TMP/gallery.tag" | sed -n 1p)" = "$1" ] && [ "$(sed -n 's/^type //p' "$TMP/gallery.tag" | sed -n 1p)" = commit ] || return 1
-    [ "$(sed -n '/^$/{n;p;q;}' "$TMP/gallery.tag")" = "spark-shell-gallery $1" ] || return 1
-    GALLERY_TREE=$(gallery_git -C "$GALLERY_GIT" rev-parse --verify -q "$_go^{tree}" 2>/dev/null) || return 1
+    gallery_git -C "$1" -c gpg.format=ssh -c "gpg.ssh.allowedSignersFile=$(signers_for "$2")" -c gpg.program=false -c gpg.openpgp.program=false -c gpg.x509.program=false verify-tag "$_go" >/dev/null 2>&1 || return 1
+    gallery_git -C "$1" cat-file tag "$_go" > "$TMP/gallery.tag" 2>/dev/null || return 1
+    [ "$(sed -n 's/^tag //p' "$TMP/gallery.tag" | sed -n 1p)" = "$2" ] && [ "$(sed -n 's/^type //p' "$TMP/gallery.tag" | sed -n 1p)" = commit ] || return 1
+    [ "$(sed -n '/^$/{n;p;q;}' "$TMP/gallery.tag")" = "spark-shell-gallery $2" ] || return 1
+    GALLERY_TREE=$(gallery_git -C "$1" rev-parse --verify -q "$_go^{tree}" 2>/dev/null) || return 1
     case $GALLERY_TREE in *[!0-9a-f]*|'') return 1 ;; esac
 }
-gallery_fetch() {   # -> GALLERY_TAG the newest signed release, GALLERY_TREE its tree, GALLERY_SKIPPED the newer unsigned ones; the index read and the floor raised; one line and 1 when none can be had
+gallery_tools() {   # git, ssh-keygen and the keys are here; one line and 1 when not
     command -v git >/dev/null 2>&1 || { echo "$(tl 'git is not installed, and it fetches the gallery')"; return 1; }
     command -v ssh-keygen >/dev/null 2>&1 || { echo "$(tl "ssh-keygen (openssh) is not installed, and it checks the gallery's signature")"; return 1; }
     [ -f "$REPO/allowed-signers" ] || { echo "$(tl 'no allowed-signers beside spark-shell: no key can vouch for the gallery')"; return 1; }
-    _gf=''; if [ -e "$GALLERY_FLOOR" ]; then _gf=$(sed -n 1p "$GALLERY_FLOOR" 2>/dev/null); gallery_num "$_gf" >/dev/null || { echo "$(tl "the gallery's floor (%s) names no release: remove it to start over" "$GALLERY_FLOOR")"; return 1; }; fi
+}
+gallery_fetch() {   # -> GALLERY_TAG the newest signed release, GALLERY_TREE its tree, GALLERY_SKIPPED the newer unsigned ones; the index read and the floor raised; one line and 1 when none can be had
+    gallery_tools || return 1
+    _gf=gallery-v$GALLERY_FIRST; if [ -e "$GALLERY_FLOOR" ]; then _gf=$(sed -n 1p "$GALLERY_FLOOR" 2>/dev/null); release_num gallery "$_gf" >/dev/null || { echo "$(tl "the gallery's floor (%s) names no release: remove it to start over" "$GALLERY_FLOOR")"; return 1; }; fi
+    [ "$(release_num gallery "$_gf")" -ge "$GALLERY_FIRST" ] || _gf=gallery-v$GALLERY_FIRST
     mkdir_private "$STATE_DIR"; [ -d "$GALLERY_GIT" ] || gallery_git -C "$STATE_DIR" init -q --bare "$GALLERY_GIT" >/dev/null 2>&1 || { echo "$(tl "the gallery's folder could not be made: %s" "$GALLERY_GIT")"; return 1; }
-    gallery_git -C "$GALLERY_GIT" ls-remote --tags --refs "$GALLERY_URL" 'refs/tags/gallery-v*' > "$TMP/gallery.refs" 2>"$TMP/gallery.err" || { echo "$(tl 'the gallery could not be reached (%s): %s' "$(gallery_said)" "$(head -1 "$TMP/gallery.err" | tr -d '\001-\037\177' | cut -c1-120)")"; return 1; }
+    gallery_ask -C "$GALLERY_GIT" ls-remote --tags --refs "$GALLERY_URL" 'refs/tags/gallery-v*' > "$TMP/gallery.refs" 2>"$TMP/gallery.err" || { echo "$(tl 'the gallery could not be reached (%s): %s' "$(gallery_said)" "$(gallery_err)")"; return 1; }
     GALLERY_TAG=''; GALLERY_TREE=''; GALLERY_SKIPPED=''
     for _gn in $(sed -n 's|^[0-9a-f]*[[:space:]]*refs/tags/gallery-v\([1-9][0-9]\{0,5\}\)$|\1|p' "$TMP/gallery.refs" | sort -rn | head -20); do   # newest first
-        gallery_git -C "$GALLERY_GIT" fetch -q --depth 1 --no-tags "$GALLERY_URL" "+refs/tags/gallery-v$_gn:refs/tags/gallery-v$_gn" >/dev/null 2>"$TMP/gallery.err" || { echo "$(tl "the gallery's gallery-v%s could not be fetched: %s" "$_gn" "$(head -1 "$TMP/gallery.err" | tr -d '\001-\037\177' | cut -c1-120)")"; return 1; }
-        if gallery_signed "gallery-v$_gn"; then GALLERY_TAG=gallery-v$_gn; break; fi
+        gallery_ask -C "$GALLERY_GIT" fetch -q --depth 1 --no-tags "$GALLERY_URL" "+refs/tags/gallery-v$_gn:refs/tags/gallery-v$_gn" >/dev/null 2>"$TMP/gallery.err" || { echo "$(tl "the gallery's gallery-v%s could not be fetched: %s" "$_gn" "$(gallery_err)")"; return 1; }
+        if gallery_signed "$GALLERY_GIT" "gallery-v$_gn"; then GALLERY_TAG=gallery-v$_gn; break; fi
         GALLERY_SKIPPED="$GALLERY_SKIPPED gallery-v$_gn"
     done
     [ -n "$GALLERY_TAG" ] || { echo "$(tl 'the gallery (%s) has no release a key in allowed-signers signed%s' "$(gallery_said)" "${GALLERY_SKIPPED:+:$GALLERY_SKIPPED}")"; return 1; }
-    [ -z "$_gf" ] || [ "$(gallery_num "$GALLERY_TAG")" -ge "$(gallery_num "$_gf")" ] || { echo "$(tl 'the gallery offers %s, older than the %s seen before: not taken' "$GALLERY_TAG" "$_gf")"; return 1; }
+    [ "$(release_num gallery "$GALLERY_TAG")" -ge "$(release_num gallery "$_gf")" ] || { echo "$(tl 'the gallery offers %s, older than the %s seen before: not taken' "$GALLERY_TAG" "$_gf")"; return 1; }
     gallery_index || return 1
-    [ "$GALLERY_TAG" = "$_gf" ] || { printf '%s\n' "$GALLERY_TAG" > "$GALLERY_FLOOR.new" && mv "$GALLERY_FLOOR.new" "$GALLERY_FLOOR"; }   # raised once the release holds
+    [ "$GALLERY_TAG" = "$(sed -n 1p "$GALLERY_FLOOR" 2>/dev/null)" ] || { printf '%s\n' "$GALLERY_TAG" > "$GALLERY_FLOOR.new" && mv "$GALLERY_FLOOR.new" "$GALLERY_FLOOR"; }   # raised once the release holds
 }
 gallery_index() {   # -> $TMP/gallery.index: GALLERY_TAG's index.tsv past its format line, each line KIND NAME PATH BYTES SHA256; one line and 1 when it is not
-    gallery_blob index.tsv 262144 "$TMP/gallery.index.tsv" || return 1
+    gallery_blob "$GALLERY_GIT" index.tsv 262144 "$TMP/gallery.index.tsv" || return 1
     [ "$(sed -n 1p "$TMP/gallery.index.tsv")" = "# spark-shell gallery $GALLERY_FORMAT" ] || { echo "the gallery's $GALLERY_TAG is of another format than this spark-shell reads -- spark-shell update"; return 1; }
     sed 1d "$TMP/gallery.index.tsv" > "$TMP/gallery.index"
     _gb=$(awk -F '\t' -v max="$GALLERY_PICTURE_MAX" '
@@ -71,11 +90,11 @@ gallery_index() {   # -> $TMP/gallery.index: GALLERY_TAG's index.tsv past its fo
         z[$2] > max + 16384 { bad("more bytes than its kind holds") }' "$TMP/gallery.index")
     [ -z "$_gb" ] || { echo "$(tl "the gallery's index is not as its format says (line %s)" "$_gb")"; return 1; }
 }
-gallery_blob() {   # gallery_blob PATH MAX OUT -> the plain file at PATH in GALLERY_TREE in OUT, MAX bytes at most; one line and 1 when not
-    _gl=$(gallery_git -C "$GALLERY_GIT" ls-tree "$GALLERY_TREE" -- "$1" 2>/dev/null)
-    case $_gl in "100644 blob "*) ;; '') echo "$(tl "the gallery's %s has no %s" "$GALLERY_TAG" "$1")"; return 1 ;; *) echo "$(tl '%s is not a plain file in the gallery' "$1")"; return 1 ;; esac
-    _gs=$(gallery_git -C "$GALLERY_GIT" cat-file -s "$GALLERY_TREE:$1" 2>/dev/null) && [ "$_gs" -le "$2" ] || { echo "$(tl '%s in the gallery is over %s bytes' "$1" "$2")"; return 1; }
-    gallery_git -C "$GALLERY_GIT" cat-file blob "$GALLERY_TREE:$1" > "$3" 2>/dev/null || { echo "$(tl '%s could not be read from the gallery' "$1")"; return 1; }
+gallery_blob() {   # gallery_blob GIT PATH MAX OUT -> the plain file at PATH in GALLERY_TREE of GIT in OUT, MAX bytes at most; one line and 1 when not
+    _gl=$(gallery_git -C "$1" ls-tree "$GALLERY_TREE" -- "$2" 2>/dev/null)
+    case $_gl in "100644 blob "*) ;; '') echo "$(tl "the gallery's %s has no %s" "$GALLERY_TAG" "$2")"; return 1 ;; *) echo "$(tl '%s is not a plain file in the gallery' "$2")"; return 1 ;; esac
+    _gs=$(gallery_git -C "$1" cat-file -s "$GALLERY_TREE:$2" 2>/dev/null) && [ "$_gs" -le "$3" ] || { echo "$(tl '%s in the gallery is over %s bytes' "$2" "$3")"; return 1; }
+    gallery_git -C "$1" cat-file blob "$GALLERY_TREE:$2" > "$4" 2>/dev/null || { echo "$(tl '%s could not be read from the gallery' "$2")"; return 1; }
 }
 gallery_take() {   # gallery_take NAME DIR -> the entry's files in DIR, each checked against its index line; GALLERY_KIND theme or wallpaper; one line and 1 when one is not
     awk -F '\t' -v n="$1" '$2 == n' "$TMP/gallery.index" > "$TMP/gallery.entry"
@@ -84,7 +103,7 @@ gallery_take() {   # gallery_take NAME DIR -> the entry's files in DIR, each che
     rm -rf "$2"; mkdir -p "$2"
     while IFS="$TAB" read -r _gk _gn _gp _gz _gh; do
         case ${_gp##*/} in look.env|palette.env) _gm=8192 ;; *) _gm=$GALLERY_PICTURE_MAX ;; esac
-        gallery_blob "$_gp" "$_gm" "$2/${_gp##*/}" || return 1
+        gallery_blob "$GALLERY_GIT" "$_gp" "$_gm" "$2/${_gp##*/}" || return 1
         [ "$(wc -c < "$2/${_gp##*/}" | tr -d ' ')" = "$_gz" ] && [ "$(sha256_of "$2/${_gp##*/}")" = "$_gh" ] || { echo "$(tl "%s is not the file the gallery's index names: its size or its sha256 differs" "$_gp")"; return 1; }
     done < "$TMP/gallery.entry"
 }
@@ -102,9 +121,10 @@ gallery_picture_ok() {   # gallery_picture_ok FILE [MAX] -> 0 for a PNG or a JPE
     _gq=$(python3 -I "$REPO/lib/look.py" whole "$1" 2>&1) || { echo "$(tl 'its picture is %s' "$(printf '%s' "$_gq" | tr -d '\001-\037\177' | cut -c1-80)")"; return 1; }   # within the size allowed, so its pixels are counted: a PNG holds what its header says
 }
 gallery_named() { case ${1:+$2} in "its picture "*) printf 'its %s %s\n' "$1" "${2#its picture }" ;; *) printf '%s\n' "$2" ;; esac; }   # gallery_named FILE WHY -> a picture's why with its file's name: a theme file may hold several; no FILE, WHY as it is
-gallery_ours() {   # gallery_ours FILE -> 0 when FILE is one of our own moving pictures: a plain file whose size, read first, and sha256 are in gallery/core/ours.tsv
+gallery_ours() {   # gallery_ours FILE -> 0 when FILE is one of our own moving pictures: a plain file whose size, read first, and sha256 are in gallery/core/ours.tsv or in a kept exhibition's signed release
     [ -f "$1" ] && [ ! -L "$1" ] || return 1
-    awk -F '\t' -v bytes="$(wc -c < "$1" | tr -d ' ')" '$2 == bytes { print $1 }' "$CORE_DIR/ours.tsv" > "$TMP/gallery.ours"
+    _goz=$(wc -c < "$1" | tr -d ' ')
+    { cat "$CORE_DIR/ours.tsv"; exhibition_ours; } | awk -F '\t' -v bytes="$_goz" '$2 == bytes { print $1 }' > "$TMP/gallery.ours"
     [ -s "$TMP/gallery.ours" ] && grep -qxF "$(sha256_of "$1")" "$TMP/gallery.ours"
 }
 gallery_theme_ok() {   # gallery_theme_ok DIR [NAME] -> 0 when a theme from the gallery holds data alone, as its format says; NAME's: a theme file's, its own stills, loops, reels and family too; else one line and 1
@@ -149,7 +169,7 @@ theme_gallery() {   # theme_gallery -- what the gallery's release offers: the th
     _gt=$(awk -F '\t' '$1 == "theme" && !s[$2]++ { print $2 }' "$TMP/gallery.index")
     if [ -n "$_gt" ]; then echo "Themes:"
         for _gn in $_gt; do
-            _gd=$TMP/gallery.row; rm -rf "$_gd"; mkdir -p "$_gd"; gallery_blob "themes/$_gn/look.env" 8192 "$_gd/look.env" >/dev/null || continue
+            _gd=$TMP/gallery.row; rm -rf "$_gd"; mkdir -p "$_gd"; gallery_blob "$GALLERY_GIT" "themes/$_gn/look.env" 8192 "$_gd/look.env" >/dev/null || continue
             _gl=''; for _gk in FACE GLYPH_FAMILY ANIMATION; do _gv=$(look_get "$_gd" "$_gk"); case $_gk:$_gv in FACE:*) look_pick_ok face "$_gv" || _gv='?' ;; GLYPH_FAMILY:*) look_pick_ok family "$_gv" || _gv='?' ;; ANIMATION:*) case " none $ANIMATION_NAMES " in *" $_gv "*) ;; *) _gv='?' ;; esac ;; esac; _gl="$_gl, ${_gv:-?}"; done
             _gv=$(look_get "$_gd" WALLPAPER); case $_gv in picture) _gv='a picture' ;; ''|default) _gv='the background' ;; *) hex_rgb "$_gv" >/dev/null || wall_shipped "$_gv" || _gv='?' ;; esac
             _gi=''; [ -z "$(look_get "$PALETTE_DIR/$_gn" GALLERY)" ] || _gi=", installed"

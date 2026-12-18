@@ -26,6 +26,7 @@
 
 import os
 import plistlib
+import pwd
 import subprocess
 import shutil
 import sys
@@ -60,8 +61,25 @@ MAC_SYSTEM = {"Menlo-Regular", "Menlo-Bold", "Monaco", "SFMono-Regular", "SFMono
               "Courier-Bold", "CourierNewPSMT", "AndaleMono"}
 
 
+def in_own_home():
+    """HOME is this account's own home. Terminal.app's preferences are the account's whatever HOME says (defaults writes
+    them), so a run in another home, a test's or a builder's scratch, never writes them: one did, 2026-12-17"""
+    try:
+        real = pwd.getpwuid(os.getuid()).pw_dir
+    except KeyError:
+        return False
+    return os.path.realpath(os.path.expanduser("~")) == os.path.realpath(real)
+
+
 def no_apply():
-    return bool(os.environ.get("SPARK_SHELL_NO_APPLY"))
+    return bool(os.environ.get("SPARK_SHELL_NO_APPLY")) or (IS_MAC and not in_own_home())
+
+
+def not_touched_why():
+    """-> the line a run that did not write says, when its home and not SPARK_SHELL_NO_APPLY kept it from writing"""
+    if os.environ.get("SPARK_SHELL_NO_APPLY"):
+        return ""
+    return " HOME (%s) is not this account's home, so Terminal.app was not touched." % os.path.expanduser("~")
 
 
 def config_dir():
@@ -392,8 +410,8 @@ def cmd_apply(theme_env, face, size):
         return err("the profile did not read back, so Terminal.app was not touched")
     size_word = "%g" % points
     if no_apply():
-        print("Terminal.app would take the %s profile: %s at %s points, background %s."
-              % (NAME, face, size_word, pal["THEME_BG"]))
+        print("Terminal.app would take the %s profile: %s at %s points, background %s.%s"
+              % (NAME, face, size_word, pal["THEME_BG"], not_touched_why()))
         return 0
     cdir = config_dir()
     os.makedirs(cdir, exist_ok=True)
@@ -424,8 +442,8 @@ def cmd_apply(theme_env, face, size):
 
 def cmd_remove():
     if no_apply():
-        print("Terminal.app would lose the %s profile and the ones an older spark wrote, and Basic would be the default."
-              % NAME)
+        print("Terminal.app would lose the %s profile and the ones an older spark wrote, and Basic would be the default.%s"
+              % (NAME, not_touched_why()))
         return 0
     if not IS_MAC:
         print("This machine is not a Mac, so there is no Terminal.app profile to remove.")

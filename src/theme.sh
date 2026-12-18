@@ -30,7 +30,7 @@ verb_close() {   # verb_close SENTENCE -> a verb's last line
     else echo "$1"; fi
 }
 
-THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion firefox thunderbird picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export check publish'   # no theme may be named one
+THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion firefox thunderbird picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export check exhibition keep let publish'   # no theme may be named one
 cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
     config_mend; [ -n "${THEME_LOCKED:-}" ] || config_load   # under the lock it is read already
     [ "$MODE" != dry ] || theme_dry_takes "$@"
@@ -45,6 +45,13 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
             fi ;;
         check) if [ $# -gt 1 ] || [ -z "$(theme_kind check)" ]; then shift; theme_check "$@"; return; fi ;;   # a theme file judged, nothing changed; a theme of yours named check (before it was a word): the bare word applies it
         publish) if [ $# -gt 1 ] || [ -z "$(theme_kind publish)" ]; then shift; theme_publish "$@"; return; fi ;;   # a theme of yours named publish (before it was a word): the bare word applies it
+        # an exhibition's words, and as above: a theme of yours by one of them, from before it was a word, is used by the bare word
+        exhibition) if [ $# -gt 1 ] || [ -z "$(theme_kind exhibition)" ]; then shift; theme_exhibition "$@"; return; fi ;;
+        keep) if [ $# -gt 1 ] || [ -z "$(theme_kind keep)" ]; then shift; theme_keep "$@"; return; fi ;;
+        let) if [ $# -gt 1 ] || [ -z "$(theme_kind let)" ]; then
+                [ "${2:-}" = go ] || refuse_in theme "$(tl 'let go NAME -- which kept exhibition, or which of its works?')"
+                shift 2; theme_let_go "$@"; return
+            fi ;;
         # these ask, fetch or think first, and take the themes' lock themselves once they change one
         save) shift; theme_save "$@"; return ;;
         delete) shift; theme_delete "$@"; return ;;
@@ -94,7 +101,7 @@ theme_change() {   # theme_change WORD ARG... -- one of the theme's words that c
 }
 theme_dry_takes() {   # theme_dry_takes WORD... -- --dry-run shows what a theme, another variant or the look before would change; a word that would be done under it is refused
     case ${1:-show} in
-        none|show|list|screens|gallery|variant|back|check) return 0 ;;
+        none|show|list|screens|gallery|exhibition|variant|back|check) return 0 ;;
         export) [ "${3:-}" = spark-theme ] || return 0 ;;
         *) case " $THEME_WORDS " in *" $1 "*) ;; *) case "$*" in *" "*) ;; *) return 0 ;; esac ;; esac ;;
     esac

@@ -14,6 +14,33 @@
 - A theme's page says where it came from: yours, a theme file or the
   Gallery.
 
+## v0.225.1
+
+- On a Mac, a run whose HOME is not the account's own no longer changes
+  Terminal's profile, and says so.
+
+## v0.225
+
+- The Gallery's exhibitions, online, from the terminal. `spark-shell theme
+  exhibition` shows the one that is open, its works and their size.
+  `spark-shell theme keep NAME` keeps it, or one of its works: it then
+  works with no network, and your look does not change. `spark-shell theme
+  let go NAME` takes it off your computer; a work in use stays.
+- `spark-shell theme gallery` takes no release of the Gallery older than
+  the newest one today, on a new computer too.
+
+## v0.224.7
+
+- Tests and CI only; nothing you see changes.
+
+## v0.224.6
+
+- A sound's preview that is stopped while its picture is being drawn ends
+  at once. On Fedora its shell could stay behind and use a whole core.
+- The firewall, a model answering and talk are switches like every other
+  on and off setting. The clock's 12 or 24 hours and the week's first
+  day each show both choices on one row.
+
 ## v0.224.5
 
 - Tests and CI only; nothing you see changes.

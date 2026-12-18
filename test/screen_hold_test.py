@@ -192,8 +192,7 @@ class ServiceOnABus(unittest.TestCase):
         self.until(lambda: self.said()["helper"] == "up", "the helper to be up")
         program = os.path.basename(os.path.realpath(sys.executable))
         self.assertEqual([held["program"] for held in self.said()["holds"]], [program], "who holds is the caller's own program")
-        self.until(self.helped.exists, "the helper to start")
-        self.assertEqual(self.helped.read_text(), "up\n")
+        self.until(lambda: self.helped.exists() and self.helped.read_text() == "up\n", "the helper to start, its word whole")   # the file is there a moment before its word
 
         # another connection cannot let it go
         other = self.caller("saver.UnInhibit(%d); print('asked')" % cookie)
@@ -236,7 +235,7 @@ class ServiceOnABus(unittest.TestCase):
         caller = self.caller("print(int(saver.Inhibit('a', 'b')))")
         self.addCleanup(self.end, caller)
         caller.stdout.readline()
-        self.until(self.helped.exists, "the helper to start")
+        self.until(lambda: self.helped.exists() and self.helped.read_text() == "up\n", "the helper to start, its word whole")
         self.service.terminate()
         self.service.wait(timeout=5)
         self.until(lambda: self.helped.read_text() == "up\ndown\n", "the helper to end with the service")

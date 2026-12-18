@@ -9868,17 +9868,14 @@ _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)
 [ -z "$(ls -A "$_st")" ] && ok "provide files: a sound's picture stopped midway leaves no folder behind" || bad "sound folder" "$(ls -A "$_st") $(page 2 | head -c 200)"
 # a stop reaches the job more than once: its group is signalled and timeout, at the group's head, passes TERM on. The
-# second TERM ended the job's cleanup midway and the folder stayed (2 or 3 of 10 rounds on dash, v0.205). The job's own
-# text, started under timeout where there is one, then TERM twice back to back, thirty rounds. The stop strikes the
-# moment the folder appears, looked for with no sleep between looks: there mktemp had made the folder and not yet
-# printed its name, so the job had none to remove (1 of 10 rounds on Ubuntu 26.04), and there the tool was being
-# started with its pid not yet kept, so it ran on (10 of 150 rounds on dash), both v0.205.2
-_sj=$(sed -n "/^FILES_SOUND_JOB='/,/'\$/p" "$REPO/src/preview.sh" | sed "1s/^FILES_SOUND_JOB='//; \$s/'\$//")
+# job is started under timeout where there is one, then TERM twice back to back, thirty rounds, the moment its folder
+# appears: as a shell's job it left its folder there, or a tool running on (v0.205, v0.205.2)
+if [ -n "$fixture_python" ]; then
 _sjd=$(tmpd); printf '#!/bin/sh\nsleep 7.25\n' > "$_sjd/tool"; chmod +x "$_sjd/tool"; mkdir "$_sjd/t"
 _sjn=0; _sjr=0
-while [ "$_sjr" -lt 30 ] && [ -n "$_sj" ]; do
-    if command -v timeout >/dev/null 2>&1; then ( TMPDIR=$_sjd/t; export TMPDIR; exec timeout 300 sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 &
-    else ( TMPDIR=$_sjd/t; export TMPDIR; exec sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 & fi
+while [ "$_sjr" -lt 30 ]; do
+    if command -v timeout >/dev/null 2>&1; then ( TMPDIR=$_sjd/t; export TMPDIR; exec timeout 300 "$fixture_python" -I "$REPO/lib/sound_job.py" "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 &
+    else ( TMPDIR=$_sjd/t; export TMPDIR; exec "$fixture_python" -I "$REPO/lib/sound_job.py" "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 & fi
     _sjp=$!
     _sji=0; while [ "$_sji" -lt 5000 ] && [ -z "$(ls -A "$_sjd/t")" ]; do _sji=$((_sji + 1)); done
     kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
@@ -9890,6 +9887,51 @@ while [ "$_sjr" -lt 30 ] && [ -n "$_sj" ]; do
 done
 [ "$_sjr" = 30 ] && [ "$_sjn" = 0 ] && ! ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -qv grep \
     && ok "provide files: a sound's job stopped twice back to back as its folder appears, thirty times, leaves no folder and no tool running (under timeout where there is one, whose pass of the signal is the second stop; without it the two reach the job alone)" || bad "sound double stop" "rounds $_sjr, folders left $_sjn, $(ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -v grep | head -2)"
+# a stop in the copy that is about to become the tool ends it there: a shell's copy took it with the shell's own traps,
+# so it was lost, or on Fedora the copy ran for good (three CI rows on 2026-12-17). The stop is held from the fork on
+# and the tool must never start. And a tool deaf to TERM is killed, the picture of one that ends is moved whole
+cat > "$_sjd/stops.py" <<'PYTHON'
+import importlib.util, os, signal, sys, threading, time
+spec = importlib.util.spec_from_file_location("sound_job", sys.argv[1]); job = importlib.util.module_from_spec(spec); spec.loader.exec_module(job)
+root = sys.argv[2]; folders = os.path.join(root, "f"); os.mkdir(folders); job.tempfile.tempdir = folders
+def tool(name, text):
+    path = os.path.join(root, name)
+    with open(path, "w") as file:
+        file.write("#!/bin/sh\n" + text)
+    os.chmod(path, 0o755)
+    return path
+def run(path):
+    start = time.monotonic(); code = job.main(["job", root + "/o.png", "a file", path])
+    assert os.listdir(folders) == [], "a folder is left"
+    return code, time.monotonic() - start
+ready = job.ready
+def stopped():
+    os.kill(os.getpid(), signal.SIGTERM); ready()
+job.ready = stopped
+code, took = run(tool("early", "echo started > '%s/started'; exec sleep 7.25\n" % root))
+assert code != 0 and took < 3 and not os.path.exists(root + "/started"), ("a stop at the fork", code, took)
+job.ready = ready
+def later():
+    while not os.path.exists(root + "/deaf.on"):
+        time.sleep(0.01)
+    os.kill(os.getpid(), signal.SIGTERM)
+signal.pthread_sigmask(signal.SIG_BLOCK, job.HELD)
+threading.Thread(target=later, daemon=True).start()
+code, took = run(tool("deaf", "trap '' TERM; echo $$ > '%s/deaf.on'; i=0; while [ $i -lt 70 ]; do sleep 0.1; i=$((i + 1)); done\n" % root))
+assert code == 143 and took < 4, ("a tool deaf to TERM", code, took)
+try:
+    os.kill(int(open(root + "/deaf.on").read()), 0)
+    raise AssertionError("the deaf tool runs on")
+except ProcessLookupError:
+    pass
+code, _ = run(tool("draws", "echo picture > \"${1#*=}/00000001.png\"\n"))
+assert code == 0 and open(root + "/o.png").read() == "picture\n" and not os.path.exists(root + "/o.png.new"), ("a picture", code)
+code, _ = run(tool("fails", "exit 3\n"))
+assert code == 1 and run(root + "/none")[0] == 127, ("no picture", code)
+PYTHON
+mkdir "$_sjd/r"; _sje=$("$fixture_python" -I "$_sjd/stops.py" "$REPO/lib/sound_job.py" "$_sjd/r" 2>&1) && [ -z "$_sje" ] \
+    && ok "provide files: a stop that comes before a sound's tool has started keeps it from starting; a tool deaf to TERM is killed; a drawn picture is moved whole, and no folder is left" || bad "sound job stops" "$_sje"
+else printf '  skip sound job stops (no python3)\n'; fi
 # the job that draws it is a program of its own with a text that never changes: a stranger's file name is a word of its
 # own to it, so a name that reads as a command runs nothing and its picture is drawn
 _hn="$PVR/a'b;\$(touch \"\$HOME.hit\").flac"; cp "$PVR/song.flac" "$_hn"; rm -rf "$F2/.cache/spark-shell" "$F2.hit" "$F2/mpv.log"
@@ -10164,6 +10206,7 @@ standard|401|src/bar.sh test/shell_test.sh CHANGELOG.md
 standard|10|src/config.sh
 guarded|10|spark-shell
 guarded|10|src/gallery.sh
+guarded|10|src/exhibition.sh
 standard|10|component/bar/src/app.rs
 standard|0|component/bar/bar.env
 standard|10|template/.config/sway/config
@@ -10212,7 +10255,7 @@ guarded|10|src/bar.sh README.md src/login.sh spark-shell
 CASES
 [ -z "$_lb" ] && ok "test/lane.sh: a small fix in the user's side of the shell, the tests or the words is fast, to 400 lines; a component, a template, a helper, a proof, the config's module and a path it does not name are standard; the workflows, the hooks, the signers, the gate and the tagging rule, the entry, on and off, the update, the gallery, what becomes root's file, what a build is made by and a module that acts as root are guarded, and guarded wins" || bad "lanes by path" "$_lb"
 # the modules the list guards, by name: one that joins them leaves the fast lane, so it is named here
-_lm='accounts console core default_apps devices dialog font gallery login memory packages palette plan power quiet render seat semantic setup sound sparkbar storage undo voice winpad'
+_lm='accounts console core default_apps devices dialog exhibition font gallery login memory packages palette plan power quiet render seat semantic setup sound sparkbar storage undo voice winpad'
 _lb=''
 for _f in $_lm; do _lg=$(printf 'src/%s.sh\n' "$_f" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^lane=//p'); [ "$_lg" = guarded ] || _lb="$_lb [src/$_f.sh: $_lg]"; done
 _lg=$(for _f in "$REPO"/src/*.sh; do _f=${_f##*/}; case " $_lm config " in (*" ${_f%.sh} "*) ;; (*) echo "src/$_f" ;; esac; done | sh "$REPO/test/lane.sh" --paths | grep -v '^jobs=' | tr '\n' ' ')
@@ -13870,27 +13913,27 @@ if command -v ssh-keygen >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; 
         if [ -n "${2:-}" ]; then git -C "$G" -c gpg.format=ssh -c user.signingkey="$2" tag -s -m "${3:-spark-shell-gallery $1}" "$1"; else git -C "$G" tag -a -m "spark-shell-gallery $1" "$1"; fi
     }
     GS() { SPARK_SHELL_GALLERY_URL=$G sh "$U/c/spark-shell" "$@"; }
-    git init -q -b main "$G"; gindex; gtag gallery-v1 "$U/key"
+    git init -q -b main "$G"; gindex; gtag gallery-v3 "$U/key"
     cfg=$HOME/.config/spark-shell/config; mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$cfg"
     GS theme nord >/dev/null 2>&1
     out=$(GS theme gallery 2>&1) || :
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "The gallery at gallery-v1 ($G), signed by a key in allowed-signers:" ] && printf '%s\n' "$out" | grep -qx '  harbor               xenon, banner, tide, fjord' \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "The gallery at gallery-v3 ($G), signed by a key in allowed-signers:" ] && printf '%s\n' "$out" | grep -qx '  harbor               xenon, banner, tide, fjord' \
         && printf '%s\n' "$out" | grep -qx "  tidelines            png, $(($(wc -c < "$G/wallpapers/tidelines.png") / 1024)) KiB" && [ "$(printf '%s\n' "$out" | tail -1)" = 'spark-shell theme install NAME saves one, the look as it was.' ] \
-        && [ "$(cat "$HOME/.local/state/spark-shell/gallery.floor")" = gallery-v1 ] \
+        && [ "$(cat "$HOME/.local/state/spark-shell/gallery.floor")" = gallery-v3 ] \
         && ok "theme gallery: the release a key in allowed-signers signed, its themes with their face, family, animation and wallpaper, its wallpapers with their size; the floor at it (#247)" || bad "theme gallery" "$out"
     printf 'POINTER=spark-white 32\n' >> "$cfg"
     cp "$cfg" "$U/cfg"; out=$(GS theme install harbor 2>&1) || :
-    [ "$out" = "saved the theme harbor from the gallery's gallery-v1 in your themes, signed and its sha256s checked -- spark-shell theme harbor uses it" ] && cmp -s "$U/cfg" "$cfg" \
+    [ "$out" = "saved the theme harbor from the gallery's gallery-v3 in your themes, signed and its sha256s checked -- spark-shell theme harbor uses it" ] && cmp -s "$U/cfg" "$cfg" \
         && ok "theme install NAME: saved alone, the theme in use and every setting as they were" || bad "theme install saves" "$out $(diff "$U/cfg" "$cfg")"
     GS theme harbor >/dev/null 2>&1 || :
-    grep -qx 'PALETTE=gallery' "$HOME/.config/spark-shell/themes/harbor/look.env" && grep -qx 'GALLERY=gallery-v1' "$HOME/.config/spark-shell/themes/harbor/look.env" \
+    grep -qx 'PALETTE=gallery' "$HOME/.config/spark-shell/themes/harbor/look.env" && grep -qx 'GALLERY=gallery-v3' "$HOME/.config/spark-shell/themes/harbor/look.env" \
         && cmp -s "$G/themes/harbor/palette.env" "$HOME/.config/spark-shell/themes/harbor/palette.env" && grep -qx 'THEME=harbor' "$cfg" && grep -qx 'GLYPH_FAMILY=banner' "$cfg" && grep -qx 'POINTER=spark-white 32' "$cfg" \
         && { [ "$(uname -s)" = Darwin ] || { grep -q '^FONT=Monaspace Xenon:' "$cfg" && grep -qx 'DIALOG_ANIMATION=tide' "$cfg"; }; } \
         && ok "theme install NAME: a theme becomes a saved theme from the gallery's release; used, its face, family and animation are worn, the pointer yours (#247)" || bad "theme install" "$out $(cat "$cfg")"
     if [ "$(uname -s)" != Darwin ]; then
         cp "$cfg" "$U/cfg"; rcw=0; out=$(GS theme install tidelines 2>&1) || rcw=$?
         [ "$rcw" = 0 ] && cmp -s "$U/cfg" "$cfg" \
-            && [ "$out" = "saved the wallpaper tidelines from the gallery's gallery-v1, signed and its sha256 checked -- spark-shell theme wallpaper $HOME/.local/share/spark-shell/gallery/tidelines.png uses it" ] \
+            && [ "$out" = "saved the wallpaper tidelines from the gallery's gallery-v3, signed and its sha256 checked -- spark-shell theme wallpaper $HOME/.local/share/spark-shell/gallery/tidelines.png uses it" ] \
             && cmp -s "$G/wallpapers/tidelines.png" "$HOME/.local/share/spark-shell/gallery/tidelines.png" \
             && GS theme gallery 2>&1 | grep -qx '  harbor               xenon, banner, tide, fjord, installed' \
             && ok "theme install NAME: a wallpaper is saved alone, the one in use as it was; the gallery's list says what is installed (#247)" || bad "theme install wallpaper" "$rcw $out $(grep WALLPAPER "$cfg")"
@@ -13903,55 +13946,61 @@ if command -v ssh-keygen >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; 
         && ok "theme install NAME: a newer one of the theme in use is worn again" || bad "theme install newer" "$rcw $out $(cat "$cfg")"
     sed -i.bak '/^LOGIN=yes$/d' "$cfg"; rm -f "$cfg.bak" "$HOME/.config/spark-shell/themes/harbor/look.env.bak"
     rc=0; out=$(GS theme install nothing 2>&1) || rc=$?
-    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's gallery-v1 has no theme or wallpaper named nothing -- spark-shell theme gallery lists them" ] && ok "theme install with a name the gallery has not: refused in one line" || bad "install nothing" "rc=$rc $out"
+    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's gallery-v3 has no theme or wallpaper named nothing -- spark-shell theme gallery lists them" ] && ok "theme install with a name the gallery has not: refused in one line" || bad "install nothing" "rc=$rc $out"
     rc=0; out=$(GS theme install ../harbor 2>&1) || rc=$?
     [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: install takes a gallery name: lowercase letters, digits and -' ] && ok "theme install with a name that is not one: refused before anything is fetched" || bad "install bad name" "rc=$rc $out"
     sed -i.bak '/^GALLERY=/d' "$HOME/.config/spark-shell/themes/harbor/look.env"; rm -f "$HOME/.config/spark-shell/themes/harbor/look.env.bak"
     rc=0; out=$(GS theme install harbor 2>&1) || rc=$?
     [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: a saved theme of yours is named harbor -- spark-shell theme delete harbor first, or keep yours' ] && ok "theme install over a saved theme of yours: refused, yours kept" || bad "install over yours" "rc=$rc $out"
-    printf 'GALLERY=gallery-v1\n' >> "$HOME/.config/spark-shell/themes/harbor/look.env"
+    printf 'GALLERY=gallery-v3\n' >> "$HOME/.config/spark-shell/themes/harbor/look.env"
     # newer tags: one no key signed, one a patch key signed, one the key signed for something else (no gallery line); skipped
     # and named, the release before them taken
-    printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\nFACE=radon\n' > "$G/themes/harbor/look.env"; gindex; gtag gallery-v2
-    gtag gallery-v3 "$U/other"; gtag gallery-v4 "$U/key" 'gallery-v4'
+    printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\nFACE=radon\n' > "$G/themes/harbor/look.env"; gindex; gtag gallery-v4
+    gtag gallery-v5 "$U/other"; gtag gallery-v6 "$U/key" 'gallery-v6'
     out=$(GS theme gallery 2>&1) || :
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "The gallery at gallery-v1 ($G), signed by a key in allowed-signers:" ] && printf '%s\n' "$out" | grep -qx 'Not taken, as no key in allowed-signers signed them: gallery-v4 gallery-v3 gallery-v2.' \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "The gallery at gallery-v3 ($G), signed by a key in allowed-signers:" ] && printf '%s\n' "$out" | grep -qx 'Not taken, as no key in allowed-signers signed them: gallery-v6 gallery-v5 gallery-v4.' \
         && ok "theme gallery: a newer tag no key signed, a patch key's, or the key's for something else (no gallery line) is skipped and named; the release before them taken" || bad "gallery unsigned" "$out"
     gex() {   # gex TAG WHY WHAT -- the gallery's TAG, signed; theme install harbor refused with WHY after "was not installed: "
         gtag "$1" "$U/key"; rc=0; out=$(GS theme install harbor 2>&1) || rc=$?
         [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: harbor from the gallery's $1 was not installed: $2" ] && ok "theme install (#247): $3" || bad "install: $3" "rc=$rc $out"
     }
     printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\nFACE=krypton\n' > "$G/themes/harbor/look.env"
-    gex gallery-v5 'themes/harbor/look.env is not the file the gallery'"'"'s index names: its size or its sha256 differs' "a file not as its index line says is refused, even in a signed release"
+    gex gallery-v7 'themes/harbor/look.env is not the file the gallery'"'"'s index names: its size or its sha256 differs' "a file not as its index line says is refused, even in a signed release"
     printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\nPOINTER=Adwaita 24\n' > "$G/themes/harbor/look.env"; gindex
-    gex gallery-v6 'its look.env holds POINTER, which a shared theme never sets' "a key a shared theme never sets (the pointer, the text size, a file) is refused"
+    gex gallery-v8 'its look.env holds POINTER, which a shared theme never sets' "a key a shared theme never sets (the pointer, the text size, a file) is refused"
     printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\nFACE=neon argon\n' > "$G/themes/harbor/look.env"; gindex
-    gex gallery-v7 'its FACE is not neon, argon, xenon, radon or krypton' "a list's value of two words is refused, never matched inside the list"
+    gex gallery-v9 'its FACE is not neon, argon, xenon, radon or krypton' "a list's value of two words is refused, never matched inside the list"
     printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=picture\nPICTURE=dusk.png\n' > "$G/themes/harbor/look.env"
     printf '\377\330\377\300\000\021\010\000\020\000\040\003\001\021\000\002\021\000\003\021\000\377\331' > "$G/themes/harbor/dusk.png"; gindex
-    gex gallery-v8 'its picture is a jpeg named dusk.png' "a picture not of the kind its name says is refused"
+    gex gallery-v10 'its picture is a jpeg named dusk.png' "a picture not of the kind its name says is refused"
     printf '\211PNG\r\n\032\n\000\000\000\015IHDR\000\000\043\050\000\000\000\020\010\002\000\000\000\000\000\000\000\000\000\000\000IEND\256B`\202' > "$G/themes/harbor/dusk.png"; gindex
-    gex gallery-v9 'its picture is 9000x16, past 7680x4320' "a picture past the pixels a gallery picture may have is refused from its header, nothing decoded"
+    gex gallery-v11 'its picture is 9000x16, past 7680x4320' "a picture past the pixels a gallery picture may have is refused from its header, nothing decoded"
     printf '\211PNG\r\n\032\n\000\000\000\015IHDR\000\000\000\001\000\000\000\001\010\002\000\000\000\000\000\000\000\000\000\000\010acTL\000\000\000\001\000\000\000\000\000\000\000\000\000\000\000\000IEND\256B`\202' > "$G/themes/harbor/dusk.png"; gindex
-    gex gallery-v10 "its picture is a PNG with a 'acTL' chunk, which a still picture has not" "a picture with more than a still picture's chunks (an animation, metadata) is refused"
-    cp "$G/themes/harbor/dusk.png" "$G/themes/harbor/dawn.png"; gindex; gtag gallery-v11 "$U/key"
+    gex gallery-v12 "its picture is a PNG with a 'acTL' chunk, which a still picture has not" "a picture with more than a still picture's chunks (an animation, metadata) is refused"
+    cp "$G/themes/harbor/dusk.png" "$G/themes/harbor/dawn.png"; gindex; gtag gallery-v13 "$U/key"
     rc=0; out=$(GS theme install harbor 2>&1) || rc=$?
-    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's index is not as its format says (line 5: more files than its kind holds)" ] && [ "$(cat "$HOME/.local/state/spark-shell/gallery.floor")" = gallery-v10 ] \
+    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's index is not as its format says (line 5: more files than its kind holds)" ] && [ "$(cat "$HOME/.local/state/spark-shell/gallery.floor")" = gallery-v12 ] \
         && ok "theme install: a theme of more files than a theme holds is refused at the index, nothing taken out, the floor where it was (#247)" || bad "install four files" "rc=$rc $out"
     rm "$G/themes/harbor/dusk.png" "$G/themes/harbor/dawn.png"; printf 'FORMAT=2\nPALETTE=words\nWALLPAPER=fjord\n' > "$G/themes/harbor/look.env"
     mv "$G/themes/harbor/palette.env" "$U/palette.env"; ln -s "$U/palette.env" "$G/themes/harbor/palette.env"; gindex
     awk -F '\t' -v OFS='\t' -v z="$(wc -c < "$U/palette.env" | tr -d ' ')" -v h="$(gsum "$U/palette.env")" '$3 == "themes/harbor/palette.env" { $4 = z; $5 = h } { print }' "$G/index.tsv" > "$U/i" && mv "$U/i" "$G/index.tsv"
-    gex gallery-v12 'themes/harbor/palette.env is not a plain file in the gallery' "a link in the gallery's tree is never followed or kept"
-    sed -i.bak '1s/1$/2/' "$G/index.tsv"; rm -f "$G/index.tsv.bak"; gtag gallery-v13 "$U/key"
+    gex gallery-v14 'themes/harbor/palette.env is not a plain file in the gallery' "a link in the gallery's tree is never followed or kept"
+    sed -i.bak '1s/1$/2/' "$G/index.tsv"; rm -f "$G/index.tsv.bak"; gtag gallery-v15 "$U/key"
     rc=0; out=$(GS theme gallery 2>&1) || rc=$?
-    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's gallery-v13 is of another format than this spark-shell reads -- spark-shell update" ] && ok "theme gallery: a release of another format is refused, never half read" || bad "gallery format" "rc=$rc $out"
+    [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's gallery-v15 is of another format than this spark-shell reads -- spark-shell update" ] && ok "theme gallery: a release of another format is refused, never half read" || bad "gallery format" "rc=$rc $out"
     cp "$HOME/.local/state/spark-shell/gallery.floor" "$U/floor"; printf 'garbage\n' > "$HOME/.local/state/spark-shell/gallery.floor"
     rc=0; out=$(GS theme gallery 2>&1) || rc=$?
     [ "$rc" = 1 ] && [ "$out" = "spark-shell theme: the gallery's floor ($HOME/.local/state/spark-shell/gallery.floor) names no release: remove it to start over" ] && ok "theme gallery: a damaged floor is refused, never read as no floor" || bad "gallery floor damaged" "rc=$rc $out"
     cp "$U/floor" "$HOME/.local/state/spark-shell/gallery.floor"
-    git clone -q --bare "$G" "$U/old.git"; for t in 2 3 4 5 6 7 8 9 10 11 12 13; do git -C "$U/old.git" tag -d "gallery-v$t" >/dev/null; done
+    git clone -q --bare "$G" "$U/old.git"; for t in 4 5 6 7 8 9 10 11 12 13 14 15; do git -C "$U/old.git" tag -d "gallery-v$t" >/dev/null; done
     rc=0; out=$(SPARK_SHELL_GALLERY_URL=$U/old.git sh "$U/c/spark-shell" theme gallery 2>&1) || rc=$?
-    [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: the gallery offers gallery-v1, older than the gallery-v12 seen before: not taken' ] && ok "theme gallery: a release older than one seen before is not taken (a floor against an old release served again)" || bad "gallery floor" "rc=$rc $out"
+    [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: the gallery offers gallery-v3, older than the gallery-v14 seen before: not taken' ] && ok "theme gallery: a release older than one seen before is not taken (a floor against an old release served again)" || bad "gallery floor" "rc=$rc $out"
+    git init -q -b main "$U/low"; cp -R "$G/themes" "$G/wallpapers" "$G/index.tsv" "$U/low/"; git -C "$U/low" add -A; git -C "$U/low" commit -q -m low
+    git -C "$U/low" -c gpg.format=ssh -c user.signingkey="$U/key" tag -s -m 'spark-shell-gallery gallery-v2' gallery-v2; rm -f "$HOME/.local/state/spark-shell/gallery.floor"
+    rc=0; out=$(SPARK_SHELL_GALLERY_URL=$U/low sh "$U/c/spark-shell" theme gallery 2>&1) || rc=$?
+    [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: the gallery offers gallery-v2, older than the gallery-v3 seen before: not taken' ] && ok "theme gallery: a computer that has seen none takes no release under the one spark-shell names itself" || bad "gallery first" "rc=$rc $out"
+    cp "$U/floor" "$HOME/.local/state/spark-shell/gallery.floor"
+    . "$REPO/test/exhibition.sh"
     unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_CONFIG_NOSYSTEM
 else
     printf '  note gallery: ssh-keygen or python3 not found; the gallery'"'"'s tests are skipped\n'
@@ -15333,6 +15382,12 @@ L desktop time format 12 >/dev/null
 L desktop time week monday >/dev/null
 out=$(L desktop time)
 printf '%s' "$out" | grep -qx 'format 12' && printf '%s' "$out" | grep -qx 'week monday' && grep -qx 'CLOCK_FORMAT=12' "$HOME/.config/spark-shell/config"     && ok "time: clock format and first weekday are saved and read together" || bad "time preferences" "$out"
+out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' \
+    '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/settings"}}' | L provide clock 2>/dev/null \
+    | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | . as $p | .rows[] | select(.step) | [.text, (.step.values | map(.shown) | join("/")), .step.values[.step.at].sent, .step.set.name, .step.key, (.id as $i | $p.short | index($i) != null)] | map(tostring) | join("|")')
+[ "$out" = "clock|12 hour/24 hour|12|clock_format|format|true
+week starts on|sunday/monday|monday|clock_week|day|true" ] \
+    && ok "provide clock: the clock's two pairs are a row each, its two sides beside the name and the one in use marked, as every choice is" || bad "clock pairs" "$out"
 rc=0; out=$(L desktop time format 13 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -qx 'CLOCK_FORMAT=12' "$HOME/.config/spark-shell/config" && ok "time: invalid presentation values leave preferences alone" || bad "time invalid format" "$out"
 # a config whose last line has no new line: a key added after it stands on a line of its own (it was glued onto the
@@ -15558,6 +15613,15 @@ _ob=$(jq -rs 'def want: ((.id // "") | test("^files:(file|dir|link|trashed):|^sy
     "\([.[] | select(want)] | length) \([.[] | select(want != (.object == true)) | .id] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
 case $_ob in [0-9]*' ') ok "provide: a row says it is an object, and only an object does: the click rule's list of rows by provider is gone ($_ob of $(grep -c '' "$ROWS_SEEN") rows the providers gave)" ;;
     *) bad "rows that say object" "$_ob" ;; esac
+
+# one form for every on and off setting (cyan's crawl of v0.222.12): a row that turns something on or off, or says it is
+# on or off, is a switch. A row that opens a page may say the state it opens on; a muted one acts on nothing
+_sw=$(jq -rs 'def side: . == "on" or . == "off";
+    def old: .switch == null and .children == null and (.muted | not) and (((.columns // []) | any(.[]; side)) or ((.tool.said? // "") | test("^turn (on|off)$"))
+        or ((.tool != null) and ((.text // "") | test("^turn (on|off)( |$)"))) or (((.step.values? // []) | map(.shown)) as $v | ($v | length) == 2 and all($v[]; side)));
+    "\([.[] | select(.switch != null) | .id] | unique | length) \([.[] | select(old) | .id] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
+case $_sw in [0-9]*' ') ok "provide: every row that is on or off is a switch, one form on every page ($_sw switches)" ;;
+    *) bad "on and off rows" "$_sw" ;; esac
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part
