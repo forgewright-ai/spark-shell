@@ -584,7 +584,9 @@ provide_authorize() {   # ID NAME ARGUMENTS -- one exact, single-use grant outsi
     [ "$_authorized" = authorized ]
 }
 provide_rows() {   # provide_rows SECTION -> the rows resource, every row saying its kind (#a6-home-redesign)
-    provide_section_rows "$@" | row_kinds
+    # the provider's status stands: a page that failed after printing is no page, and the last one is kept
+    _pr_rows=$(provide_section_rows "$@") || return
+    printf '%s\n' "$_pr_rows" | row_kinds
 }
 # row_kinds: the rows resource on stdin, each row that says no kind given the one its fields make it, as the dialog
 # reads them: a switch, a step's choice or amount, a note, a fact, a row that goes to a page, asks for words or acts.

@@ -15709,6 +15709,14 @@ _kd=$(jq -rs '["goes", "does", "switch", "choice", "amount", "text", "fact", "he
     "\([.[] | select(.row_kind != null) | .id] | unique | length) \([.[] | select((.row_kind != null and (.row_kind | IN($nine[]) | not)) or .row_kind != drawn) | "\(.id): \(.row_kind)"] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
 case $_kd in [0-9]*' ') ok "provide: every row_kind says one of the nine words, every switch and step the kind it is drawn as ($_kd rows)" ;;
     *) bad "row kinds" "$_kd" ;; esac
+# a provider that prints its rows and then fails fails the read: the page shown before is kept (red, arc 1)
+_kf=$( eval "$(sed -n '/^provide_rows() {/,/^}/p; /^row_kinds() {/,/^}/p' "$SRC")"
+    provide_section_rows() { printf '{"rows": [{"id": "x", "text": "x"}]}\n'; return 3; }
+    provide_rows any > /dev/null; echo "failed $?"
+    provide_section_rows() { printf '{"rows": [{"id": "x", "text": "x"}]}\n'; }
+    provide_rows any | jq -r '.rows[0].row_kind' )
+[ "$_kf" = "failed 3
+fact" ] && ok "provide: a provider that fails after printing fails the read, its status kept; one that ends well says each row's kind" || bad "a failing provider's status" "$_kf"
 # and every row says one (arc 1, rows.sh's row_kinds): the dialog's guess is for its own rows alone
 _ku=$(jq -rs '[.[] | select(.row_kind == null) | .id] | unique | .[:8] | join(" | ")' "$ROWS_SEEN" 2>&1)
 [ -z "$_ku" ] && ok "provide: every row a provider gave says its kind ($(grep -c '' "$ROWS_SEEN") rows)" || bad "rows with no kind" "$_ku"
