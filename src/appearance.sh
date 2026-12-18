@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # sets: APPEARANCE_CURATION
-# reads: CONFIG_DIR CORE_DIR FONT_FACES GLYPH_FAMILIES OS PALETTE_DIR PANEL_SEP REPO SCENE_MAKE SCREEN_CALLED_JQ TAB TERM_NAME THEME_COLOR_WORDS THEME_KEYS THUMB_DIR TMP WALL_MEDIA_TYPES WALL_TYPES
+# reads: CONFIG_DIR CORE_DIR FONT_FACES GALLERY_PUBLISH_MEANS GLYPH_FAMILIES OS PALETTE_DIR PANEL_SEP REPO SCENE_MAKE SCREEN_CALLED_JQ TAB TERM_NAME THEME_COLOR_WORDS THEME_KEYS THUMB_DIR TMP WALL_MEDIA_TYPES WALL_TYPES
 appearance_gallery_entries() {   # the colors and the index go by file: a thousand themes pass what one argument holds. A row says a theme by its title (Mars Conquest); _label keeps the name the curation lists it by
     theme_chips theme > "$TMP/theme.chips"
     if [ "${1:-}" = plain ]; then : > "$TMP/theme.titles"; else theme_titles > "$TMP/theme.titles"; fi   # plain: the rows by their names, for a count of them
@@ -293,6 +293,7 @@ appearance_detail() {
     jq -cn --arg name "$1" --arg title "$(theme_title "$1")" --arg ref "$(palette_reference "$1")" --arg current "${THEME:-none}" --arg chip "$_ad_chip" \
         --arg wall "$_ad_wall" --arg anim "$_ad_anim" --arg face "$_ad_face" --arg family "$_ad_family" --arg alpha "$_ad_alpha" --arg size "$_ad_size" \
         --arg sep "$PANEL_SEP" --rawfile t "$TMP/theme.titles" --argjson art "$(art_of "$1")" \
+        --arg source "$(theme_source "$1")" \
         --argjson mine "$([ "$_ad_kind" = saved ] && echo true || echo false)" --argjson folder "$([ -n "$_ad_dir" ] && echo true || echo false)" \
         --argjson desktop "$([ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] && echo true || echo false)" '
         ($t | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $titles
@@ -310,7 +311,8 @@ appearance_detail() {
                   children: ("spark-shell://theme/rows/gallery/" + $name + "/art")}] else [] end)
             + [$art.variants | to_entries[] | select(.key != $art.variant)
                | {id: ("theme:variant:" + .key), text: (.key + " variant"), sign: "opens", columns: [titled(.value)], children: ("spark-shell://theme/rows/gallery/" + .value)}]
-            + [(if $desktop and $wall != "" then fact("wallpaper"; "wallpaper"; $wall + (if $art.motion == "ambient" then ", moving" else "" end)) else empty end),
+            + [(if $source != "" then fact("source"; "source"; $source) else empty end),
+               (if $desktop and $wall != "" then fact("wallpaper"; "wallpaper"; $wall + (if $art.motion == "ambient" then ", moving" else "" end)) else empty end),
                (if $type != "" then fact("type"; "font"; $type) else empty end),
                (if $family != "" then fact("glyphs"; "icon set"; $family) else empty end),
                (if $anim != "" then fact("motion"; "dialog motion"; (if $anim == "own" then "its own" else $anim end)) else empty end),
@@ -320,7 +322,16 @@ appearance_detail() {
                   {id: "theme:manage:duplicate", group: "manage", text: "duplicate", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}},
                   {id: "theme:manage:delete", group: "manage", text: "remove", tool: {name: "theme_delete", arguments: {name: $name}}}]
                else [{id: "theme:manage:duplicate", group: "manage", text: "duplicate as yours", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}}] end)
-            + (if $folder then [{id: "theme:manage:export", group: "manage", text: "export", columns: ["a theme file in Downloads"], tool: {name: "theme_export", arguments: {name: $name}}}] else [] end))}'
+            + (if $folder then [{id: "theme:manage:export", group: "manage", text: "export", columns: ["a theme file in Downloads"], tool: {name: "theme_export", arguments: {name: $name}}}] else [] end)
+            + (if $source == "yours" and $folder then [{id: "theme:manage:publish", group: "manage", text: "publish to the Gallery", sign: "opens", columns: ["public, under your GitHub name"],
+                  children: ("spark-shell://theme/rows/publish/" + $name)}] else [] end))}'
+}
+appearance_publish() {   # appearance_publish THEME -> what publishing a theme of yours means, said before anything is written or opened, then the one step that does it
+    [ "$(theme_source "$1")" = yours ] && [ -n "$(theme_dir "$1")" ] || return 1
+    jq -cn --arg name "$1" --arg label "$(theme_title "$1")" --arg means "$GALLERY_PUBLISH_MEANS" '
+        {title: "publish to the Gallery", state: $label, rows: (
+            [$means | split("\n") | to_entries[] | {id: "theme:publish:means-\(.key + 1)", group: "publishing means", text: .value}]
+            + [{id: "theme:publish:go", group: "publish", text: "write the theme file", sign: "opens", columns: ["in Downloads, then your browser"], tool: {name: "theme_publish", arguments: {name: $name}}}])}'
 }
 appearance_art() {   # appearance_art THEME -> its wallpaper per screen: one screen, a portrait screen and the panels its family has; each a preview, none applied
     case $(theme_kind "$1") in shipped|bundled|yours|saved|look) ;; *) return 1 ;; esac
