@@ -73,9 +73,10 @@ ROW_SENTENCE_STARTS='[
   ["out:use ", "play the sound here."],
   ["language:use ", "home and the desktop in this language."]
 ]'
-# row_sentences: the rows resource on stdin, each row with no line of its own given its sentence, in the language in use
+# row_sentences LANG_JSON: the rows resource on stdin, each row with no line of its own given its sentence in the language whose
+# words LANG_JSON holds (lang_json's file, made before the pipe)
 row_sentences() {
-    jq -ce --slurpfile T "$(lang_json)" --argjson s "$ROW_SENTENCES" --argjson starts "$ROW_SENTENCE_STARTS" '
+    jq -ce --slurpfile T "$1" --argjson s "$ROW_SENTENCES" --argjson starts "$ROW_SENTENCE_STARTS" '
         def tr: ($T[0][.] // .);
         def said: . as $id | ($s[$id] // ([$starts[] | select(.[0] as $p | $id | startswith($p)) | .[1]] | first));
         if (.rows | type) == "array" then .rows |= map((.id // "" | said) as $w | if (.line // "") == "" and $w != null then .line = ($w | tr) else . end) else . end'

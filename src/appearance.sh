@@ -46,7 +46,7 @@ appearance_gallery_entries() {   # the colors and the index go by file: a thousa
 
 # The gallery (#a6-home-redesign, line 144: three levels, theme, the gallery, a work): one list of works under the
 # headings of their collections, the exhibitions first, the one online and those that come with spark-shell, then the
-# sections of the permanent collection, then your own: the exhibitions you kept, your themes and your lists. A work
+# sections of the permanent collection, then your own: the exhibitions you kept, your lists and your themes. A work
 # stands once, under the first collection that holds it. Looking changes nothing.
 APPEARANCE_CURATION='
 def tr: ($T[0][.] // .);
@@ -88,7 +88,7 @@ appearance_gallery() {
         | {title: "the gallery",
            state: (("%s works in %s sections" | tr | sub("%s"; ([$sections[].n] | add // 0 | tostring)) | sub("%s"; ($sections | length | tostring)))
                    + (if ($shows | length) > 0 then ", " + ((if ($shows | length) == 1 then "%s exhibition" else "%s exhibitions" end) | trf($shows | length | tostring)) else "" end)),
-           rows: ([$online] + ($shows | add // []) + ([$sections[].rows] | add // []) + ($keeps | add // []) + ($saved | under("saved themes")) + ($custom | add // [])
+           rows: ([$online] + ($shows | add // []) + ([$sections[].rows] | add // []) + ($keeps | add // []) + ($custom | add // []) + ($saved | under("saved themes"))
                   | reduce .[] as $r ({seen: {}, out: []}; if .seen[$r.id] then . else .seen[$r.id] = true | .out += [$r] end) | .out),
            short: []}'
 }
