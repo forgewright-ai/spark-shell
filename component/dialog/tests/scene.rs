@@ -3729,9 +3729,13 @@ fn a_long_name_takes_the_column_out_and_keeps_its_line() {
         "keyboard",
         json!([
             {"id": "keyboard:row:caps", "sign": "blank", "text": "Caps Lock", "switch": {"on": false, "turn_on": call("a"), "turn_off": call("b")}},
+            {"id": "keyboard:row:compose", "sign": "blank", "text": "compose key", "step": {"values": [{"shown": "none", "sent": "none"},
+                {"shown": "right Alt", "sent": "ralt"}, {"shown": "Menu", "sent": "menu"}, {"shown": "right Super", "sent": "rwin"}],
+                "at": 0, "set": call("e"), "key": "key", "words": ["back", "next"], "kind": "list"}},
             {"id": "keyboard:switch:screen", "sign": "blank", "text": "on-screen keyboard", "switch": {"on": false, "turn_on": call("c"), "turn_off": call("d")}}
         ]),
     );
+    // a 600 px window, cyan's walk: the compose key's list stands on its line at no column, and does not hold the column in
     let all = words(&build(&a, &nord(), &m, 600.0, 760.0, &[]));
     let name = all
         .iter()

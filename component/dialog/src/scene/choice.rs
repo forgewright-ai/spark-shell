@@ -477,7 +477,9 @@ pub(super) fn rhythm(app: &App, m: &Metrics, items: &[Item], room: f64) -> Rhyth
     let wide = names + m.px(24.0);
     if wide > m.px(COLUMN) && wide <= m.px(COLUMN_MOST) {
         let out = at(wide);
-        if fitting(&out) >= fitting(&usual) && fitting(&out).1 == lists.len() {
+        // no list that stood on its line leaves it, and none loses its whole air: a list too long for any column (the
+        // compose key's) does not hold the column in (a 600 px window kept "on-screen keyboard" over two lines)
+        if fitting(&out) >= fitting(&usual) && fitting(&out).1 >= fitting(&usual).1 {
             usual = out;
         }
     }
