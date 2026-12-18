@@ -25,6 +25,7 @@ text 139 70 Small aeb5c2 false " / "
 text 160 70 Small d8dee9 false "barra"
 fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
+fill 0 97 3 44 88c0d0
 text 48 109 Main d8dee9 true "posição"
 text 248 109 Main 88c0d0 false "superior"
 fill 248 130 80 2 88c0d0

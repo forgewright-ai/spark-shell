@@ -23,6 +23,7 @@ text 48 109 Small 88c0d0 true "system"
 text 48 145 Main aeb5c2 false "restart and shut down: no logind or sudo rule here"
 text 48 205 Small 88c0d0 true "battery"
 fill 0 229 1200 68 4c525e
+fill 0 229 3 68 88c0d0
 text 48 241 Main d8dee9 true "low battery"
 text 48 265 Main d8dee9 true "warning"
 text 248 241 Main 88c0d0 false "▰▰"

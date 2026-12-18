@@ -606,19 +606,14 @@ pub(super) struct At {
     pub area: Area,
     pub pick: Option<usize>,
     pub on: bool,
-    pub focus: bool,
 }
 
 pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
     let m = *pen.m;
     let base = at.top + c.base;
-    let accent = pen.t.accent;
     for (i, line) in c.name.lines().enumerate() {
         let b = base + i as f64 * m.px(LINE);
-        let w = pen.text(at.x + at.set_in, b, line, Size::Main, pen.t.ink, at.on);
-        if at.on && at.focus {
-            pen.fill(at.x + at.set_in, b + m.px(5.0), w, 2.0, accent);
-        }
+        pen.text(at.x + at.set_in, b, line, Size::Main, pen.t.ink, at.on);
     }
     if let Some((on, sx, sy)) = c.switch {
         let (x, y) = (at.x + sx, at.top + sy);

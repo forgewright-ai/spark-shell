@@ -27,6 +27,7 @@ fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
 fill 0 97 696 84 4c525e
+fill 0 97 3 84 88c0d0
 text 48 126 Main d8dee9 true "size"
 text 248 126 Main 88c0d0 false "auto"
 fill 248 149 40 2 88c0d0

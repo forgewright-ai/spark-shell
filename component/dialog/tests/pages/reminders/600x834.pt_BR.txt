@@ -30,6 +30,7 @@ text 111 70 Small d8dee9 false "lembretes"
 fill 24 96 552 1 4c525e
 text 48 109 Main aeb5c2 false "nenhum lembrete pela frente"
 fill 0 141 600 44 4c525e
+fill 0 141 3 44 88c0d0
 text 48 153 Main d8dee9 true "novo lembrete"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"

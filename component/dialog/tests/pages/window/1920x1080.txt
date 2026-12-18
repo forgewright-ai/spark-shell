@@ -30,6 +30,7 @@ text 48 109 Small 88c0d0 true "workspace 3"
 text 137 109 Small aeb5c2 false "current"
 text 48 145 Main aeb5c2 false "no windows here"
 fill 0 193 696 44 4c525e
+fill 0 193 3 44 88c0d0
 fill 609 206 51 21 3d434f
 fill 609 206 51 1 aeb5c2
 fill 609 226 51 1 aeb5c2

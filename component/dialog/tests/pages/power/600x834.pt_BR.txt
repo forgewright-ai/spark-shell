@@ -31,6 +31,7 @@ text 48 145 Main aeb5c2 false "reiniciar e desligar: sem regra de logind ou sudo
 text 48 173 Main aeb5c2 false "aqui"
 text 48 233 Small 88c0d0 true "bateria"
 fill 0 257 600 68 4c525e
+fill 0 257 3 68 88c0d0
 text 48 269 Main d8dee9 true "aviso de"
 text 48 293 Main d8dee9 true "bateria fraca"
 text 248 269 Main 88c0d0 false "▰▰"

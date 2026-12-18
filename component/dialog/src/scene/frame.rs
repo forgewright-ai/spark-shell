@@ -173,7 +173,6 @@ pub(super) fn page(pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
             ListSpec {
                 area: over,
                 lit: None,
-                focus: false,
                 shape: STILL,
                 scroll: 0,
                 key: format!("{key}\u{1f}head"),
@@ -191,7 +190,6 @@ pub(super) fn page(pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
             ListSpec {
                 area: under,
                 lit: None,
-                focus: false,
                 shape: STILL,
                 scroll: 0,
                 key: format!("{key}\u{1f}body"),
@@ -301,7 +299,6 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
         ListSpec {
             area,
             lit: None,
-            focus: false,
             shape: STILL,
             scroll: 0,
             key: format!("{key}\u{1f}acts"),

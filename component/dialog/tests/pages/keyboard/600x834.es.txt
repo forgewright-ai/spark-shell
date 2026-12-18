@@ -26,6 +26,7 @@ fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "distribuciones"
 text 48 145 Main d8dee9 false "us (default)"
 fill 0 177 600 44 4c525e
+fill 0 177 3 44 88c0d0
 text 48 189 Main d8dee9 true "añadir una distribución"
 text 48 249 Small 88c0d0 true "escritura"
 text 48 285 Main d8dee9 false "retardo"

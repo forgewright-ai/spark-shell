@@ -24,6 +24,7 @@ fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
 fill 0 97 696 44 4c525e
+fill 0 97 3 44 88c0d0
 sign 648 111 16 aeb5c2 opens
 text 48 109 Main d8dee9 true "settings for eth0"
 text 48 169 Main d8dee9 false "address 192.0.2.10"

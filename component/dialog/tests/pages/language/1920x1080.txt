@@ -32,6 +32,7 @@ fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
 fill 0 97 696 44 4c525e
+fill 0 97 3 44 88c0d0
 text 68 109 Main d8dee9 true "english"
 text 68 153 Main d8dee9 false "español"
 text 68 197 Main d8dee9 false "português (Brasil)"

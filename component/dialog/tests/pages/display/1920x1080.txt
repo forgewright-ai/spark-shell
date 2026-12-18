@@ -25,6 +25,7 @@ fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
 text 48 109 Small 88c0d0 true "idle and lock"
 fill 0 133 696 44 4c525e
+fill 0 133 3 44 88c0d0
 text 48 145 Main d8dee9 true "idle screen"
 text 248 145 Main 88c0d0 false "▰▰▰"
 text 276 141 Lead 88c0d0 false "▰"

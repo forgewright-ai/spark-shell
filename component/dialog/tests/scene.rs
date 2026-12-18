@@ -237,7 +237,9 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
     // rule is the accent's and no line stands under the row's name
     assert!(fills(&s, LIT).contains(&(0.0, 72.0, 600.0, 44.0)), "the bar: {:?}", fills(&s, LIT));
     assert!(fills(&s, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)), "the line's rule in the accent");
-    assert_eq!(fills(&s, ACCENT).len(), 1, "nothing else in the accent is a box: {:?}", fills(&s, ACCENT));
+    // and the lit row's bar in the accent at the window's edge (line 068)
+    assert!(fills(&s, ACCENT).contains(&(0.0, 72.0, 3.0, 44.0)), "{:?}", fills(&s, ACCENT));
+    assert_eq!(fills(&s, ACCENT).len(), 2, "nothing else in the accent is a box: {:?}", fills(&s, ACCENT));
     // the keys: close, open, and the list's
     let keys: Vec<&HintKey> = s
         .hits
@@ -266,13 +268,14 @@ fn down_hands_the_list_the_keys_and_up_at_the_empty_line_is_the_lines() {
     a.down();
     assert!(a.in_list && a.list_keys && a.sel == 1, "Down: the list's keys, the next row");
     let s = scene(&mut a, 600.0, 800.0);
-    // the name of the lit row wears the line, and the line's rule is quiet
+    // the lit row wears the accent's bar at the window's edge, never a line under its name (lines 061, 068)
     let (x, y, ..) = word(&s, "files");
     assert!(
-        fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 50.0, 2.0)),
-        "under the name: {:?}",
+        !fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 50.0, 2.0)),
+        "no line under the name: {:?}",
         fills(&s, ACCENT)
     );
+    assert!(fills(&s, ACCENT).iter().any(|f| f.0 == 0.0 && f.2 == 3.0), "the bar: {:?}", fills(&s, ACCENT));
     assert!(!fills(&s, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)));
     a.up();
     a.up();
@@ -1350,10 +1353,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     );
     let (x, y, _, bold) = word(&s, "open");
     assert!(x > 296.0 && bold, "open is the lit row of the details");
-    assert!(
-        fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 40.0, 2.0)),
-        "and wears the line: the details hold the keys"
-    );
+    assert!(!fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 40.0, 2.0)), "and wears no line (line 061)");
     // a click on another app in the list shows that app's details; on a details row, the row
     assert_eq!(s.hit(100.0, 97.0 + 36.0 + 10.0), Some(&Target::ListApp("btop.desktop".into())));
     assert_eq!(s.hit(400.0, y + 8.0), Some(&Target::Pick(0)));
@@ -1376,12 +1376,8 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     );
     back.list_keys = true;
     let s3 = scene(&mut back, 600.0, 800.0);
-    let (fx, fy, ..) = word(&s3, "foot");
-    assert!(
-        fills(&s3, ACCENT).contains(&(fx, fy + M.up + 4.0, 40.0, 2.0)),
-        "under foot: {:?}",
-        fills(&s3, ACCENT)
-    );
+    // the lit row's bar at the window's edge, never a line under its name (lines 061, 068)
+    assert!(fills(&s3, ACCENT).iter().any(|f| f.0 == 0.0 && f.2 == 3.0), "the bar: {:?}", fills(&s3, ACCENT));
     assert!(fills(&s2, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)), "at rest the line's rule is lit");
     assert!(
         !fills(&s3, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)),
@@ -1980,7 +1976,7 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     );
     let (x, y, _, bold) = word(&s, "open");
     assert!(x == 308.0 && bold, "open is the lit row of the details");
-    assert!(fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 40.0, 2.0)), "and wears the line");
+    assert!(!fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 40.0, 2.0)), "and wears no line (line 061)");
     word(&s, "rename");
     // the folder's own rows end the list, the second pane's with its key: a taller window shows them
     let tall = scene(&mut a, 600.0, 1100.0);

@@ -32,6 +32,7 @@ text 139 70 Small aeb5c2 false " / "
 text 160 70 Small d8dee9 false "ventana de inicio"
 fill 24 96 552 1 4c525e
 fill 0 97 600 84 4c525e
+fill 0 97 3 84 88c0d0
 text 48 126 Main d8dee9 true "tamaño"
 text 248 126 Main 88c0d0 false "auto"
 fill 248 149 40 2 88c0d0

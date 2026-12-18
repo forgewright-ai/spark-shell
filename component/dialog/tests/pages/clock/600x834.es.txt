@@ -28,6 +28,7 @@ text 111 70 Small d8dee9 false "calendario"
 fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "temporizadores"
 fill 0 133 600 44 4c525e
+fill 0 133 3 44 88c0d0
 text 48 145 Main d8dee9 true "temporizador nuevo"
 text 48 189 Main d8dee9 false "cronómetro"
 sign 552 251 16 aeb5c2 opens

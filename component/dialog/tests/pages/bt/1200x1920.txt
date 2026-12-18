@@ -25,6 +25,7 @@ text 125 70 Small d8dee9 false "bluetooth"
 fill 24 96 1152 1 4c525e
 text 48 109 Small 88c0d0 true "fixture adapter (XX:XX:XX:XX:XX:XX)"
 fill 0 133 1200 44 4c525e
+fill 0 133 3 44 88c0d0
 text 48 145 Main 88c0d0 false "●"
 text 68 145 Main d8dee9 true "MAJOR V"
 text 48 189 Main d8dee9 false "○"

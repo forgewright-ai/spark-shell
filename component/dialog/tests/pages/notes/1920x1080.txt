@@ -22,6 +22,7 @@ fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
 fill 0 97 696 44 4c525e
+fill 0 97 3 44 88c0d0
 text 48 109 Main d8dee9 true "new note"
 text 792 140 Title d8dee9 false "new note"
 text 792 240 Lead aeb5c2 false "a blank note, in the editor"

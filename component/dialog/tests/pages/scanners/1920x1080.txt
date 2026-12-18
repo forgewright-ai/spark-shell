@@ -26,6 +26,7 @@ fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
 text 48 109 Main aeb5c2 false "no scanner found"
 fill 0 141 696 44 4c525e
+fill 0 141 3 44 88c0d0
 text 48 153 Main d8dee9 true "look for scanners again"
 text 792 180 Title3 d8dee9 false "look for scanners again"
 fill 1797 114 51 21 4c525e

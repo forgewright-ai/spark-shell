@@ -22,6 +22,7 @@ fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
 fill 0 97 696 44 4c525e
+fill 0 97 3 44 88c0d0
 text 48 109 Main d8dee9 true "speed"
 text 248 109 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
 text 336 105 Lead 88c0d0 false "▰"

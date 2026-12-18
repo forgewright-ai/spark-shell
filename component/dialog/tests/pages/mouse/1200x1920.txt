@@ -20,6 +20,7 @@ text 104 70 Small aeb5c2 false " / "
 text 125 70 Small d8dee9 false "mouse"
 fill 24 96 1152 1 4c525e
 fill 0 97 1200 44 4c525e
+fill 0 97 3 44 88c0d0
 text 48 109 Main d8dee9 true "speed"
 text 248 109 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
 text 336 105 Lead 88c0d0 false "▰"

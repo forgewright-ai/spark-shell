@@ -23,6 +23,7 @@ text 125 70 Small d8dee9 false "storage"
 fill 24 96 1152 1 4c525e
 text 48 109 Small 88c0d0 true "SanDisk Ultra (sdb)"
 fill 0 133 1200 44 4c525e
+fill 0 133 3 44 88c0d0
 text 48 145 Main 88c0d0 false "●"
 text 68 145 Main d8dee9 true "STICK"
 text 200 149 Small aeb5c2 false "190.7 GB free"

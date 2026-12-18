@@ -22,6 +22,7 @@ text 90 70 Small aeb5c2 false " / "
 text 111 70 Small d8dee9 false "notas"
 fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
+fill 0 97 3 44 88c0d0
 text 48 109 Main d8dee9 true "new note"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"

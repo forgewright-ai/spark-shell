@@ -19,6 +19,8 @@ const END_AIR: f64 = 8.0;
 /// The least air between a name and its value.
 const VALUE_AIR: f64 = 16.0;
 
+/// The lit row's bar at the list's edge (line 068).
+const LIT_BAR: f64 = 3.0;
 /// The chevron's box at the desk's size: its stroke reaches 12 of its 16 (line 027).
 const CHEVRON: f64 = 16.0;
 
@@ -53,7 +55,6 @@ pub(super) fn switch_at(pen: &mut Pen, on: bool, x: f64, base: f64) -> f64 {
 pub(super) struct ListSpec {
     pub area: Area,
     pub lit: Option<usize>,
-    pub focus: bool,
     pub shape: Shape,
     pub scroll: usize,
     pub key: String,
@@ -79,7 +80,6 @@ struct Placed {
     set_in: f64,
     pick: Option<usize>,
     on: bool,
-    focus: bool,
     /// The list keeps a check's room on every row.
     checked: bool,
     /// Every key keeps the chevron's room.
@@ -100,7 +100,6 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     let ListSpec {
         area,
         lit,
-        focus,
         shape,
         scroll: lines,
         key,
@@ -157,7 +156,6 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
             set_in,
             pick: row.pick,
             on,
-            focus,
             checked,
             beside,
         };
@@ -208,8 +206,10 @@ fn group_column(pen: &Pen, rows: &[Row], at: usize, area: Area, checked: bool, s
 /// The lit row's bar fills the line end to end, and the whole of a row that can be lit takes the click.
 fn lit_bar(pen: &mut Pen, area: Area, top: f64, h: f64, pick: Option<usize>, on: bool) {
     if on {
-        let lit = pen.t.lit;
+        let (lit, accent) = (pen.t.lit, pen.t.accent);
         pen.fill(area.from, top, area.to - area.from, h, lit);
+        // the lit row's bar in the accent at the list's edge (line 068); its name wears no line (line 061)
+        pen.fill(area.from, top, pen.m.px(LIT_BAR), h, accent);
     }
     if let Some(n) = pick {
         pen.hit(
@@ -249,7 +249,6 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
                 area: c.area,
                 pick: c.pick,
                 on: c.on,
-                focus: c.focus,
             },
         ),
         K::Map(map) => screens::draw(
@@ -337,15 +336,12 @@ fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) 
     let (m, t, on) = (*pen.m, pen.t, c.on);
     let base = c.mid + m.px(BASELINE);
     let x = c.x + pen.row_icon(&Icon::Drawn(icon), c.x, c.mid, 0.0, 0.0, on);
-    let w = pen.text(x, base, name, Size::Main, t.ink, on);
+    pen.text(x, base, name, Size::Main, t.ink, on);
     // every place opens a page: the chevron at the row's end, the words before it
     let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.px(END_AIR);
     let wx = c.area.left + c.column;
     let words = pen.fit(words, Size::Small, end - wx);
     pen.text(wx, base, &words, Size::Small, t.muted, false);
-    if on && c.focus {
-        pen.fill(x, base + m.px(5.0), w, 2.0, t.accent);
-    }
 }
 
 fn app_row(pen: &mut Pen, c: &Placed, name: &str, role: &str, icon: Option<&Icon>, id: &str) {
@@ -367,13 +363,10 @@ fn app_row(pen: &mut Pen, c: &Placed, name: &str, role: &str, icon: Option<&Icon
         (mid - m.px(5.0), mid + m.px(16.0))
     };
     let name = pen.fit(name, Size::Main, end - nx);
-    let w = pen.text(nx, nb, &name, Size::Main, t.ink, on);
+    pen.text(nx, nb, &name, Size::Main, t.ink, on);
     if !role.is_empty() {
         let role = pen.fit(role, Size::Small, end - nx);
         pen.text(nx, rb, &role, Size::Small, t.muted, false);
-    }
-    if on && c.focus {
-        pen.fill(nx, nb + m.px(4.0), w, 2.0, t.accent);
     }
     if c.shape.still {
         let area = c.area;
@@ -455,9 +448,6 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         let wx = wx.max(nx + w + m.px(VALUE_AIR));
         let words = pen.fit(words, Size::Small, e - wx);
         pen.text(wx, base, &words, Size::Small, t.muted, false);
-    }
-    if on && c.focus {
-        pen.fill(nx, base + m.px(5.0), w, 2.0, t.accent);
     }
 }
 
@@ -618,9 +608,6 @@ fn file(pen: &mut Pen, c: &Placed, k: &K) {
     if !what.is_empty() {
         let what = pen.fit(what, Size::Small, e - wx);
         pen.text(wx, base, &what, Size::Small, t.muted, false);
-    }
-    if on && c.focus {
-        pen.fill(x, base + m.px(5.0), w, 2.0, t.accent);
     }
 }
 
