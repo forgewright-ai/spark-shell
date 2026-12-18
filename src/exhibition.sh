@@ -10,23 +10,24 @@ EXHIBITION_FIRST=1   # no release under this one is taken, whatever the gallery 
 EXHIBITION_FLOOR=$STATE_DIR/exhibition.floor   # the newest seen on this computer
 EXHIBITION_GIT=$STATE_DIR/exhibition.git   # the last one looked at
 EXHIBITION_LOOK_BLOCKS=2048   # what a look may write, in ulimit's blocks: 1 MiB, or 2 where the shell counts by 1 KiB
-exhibition_look() {   # -> the newest release fetched to look at, checked and read (exhibition_read); one line and 1 when none can be had
+exhibition_look() {   # exhibition_look [SECONDS] -> each of its two requests over in SECONDS, or 60; the newest release fetched to look at, checked and read (exhibition_read); one line and 1 when none can be had, 2 when the gallery could not be reached
     gallery_tools || return 1
     _xs=0; [ ! -e "$EXHIBITION_FLOOR" ] || _xs=$(release_num exhibition "$(sed -n 1p "$EXHIBITION_FLOOR" 2>/dev/null)") || { echo "$(tl "the exhibitions' floor (%s) names no release: remove it to start over" "$EXHIBITION_FLOOR")"; return 1; }
-    gallery_git_within 60 "$EXHIBITION_LOOK_BLOCKS" -C / ls-remote --tags --refs "$GALLERY_URL" 'refs/tags/exhibition-v*' > "$TMP/exhibition.refs" 2>"$TMP/gallery.err" \
-        || { echo "$(tl 'the gallery could not be reached (%s): %s' "$(gallery_said)" "$(gallery_err)")"; return 1; }
+    gallery_git_within "${1:-60}" "$EXHIBITION_LOOK_BLOCKS" -C / ls-remote --tags --refs "$GALLERY_URL" 'refs/tags/exhibition-v*' > "$TMP/exhibition.refs" 2>"$TMP/gallery.err" \
+        || { echo "$(tl 'the gallery could not be reached (%s): %s' "$(gallery_said)" "$(gallery_err)")"; return 2; }
     _xn=$(sed -n 's|^[0-9a-f]*[[:space:]]*refs/tags/exhibition-v\([1-9][0-9]\{0,5\}\)$|\1|p' "$TMP/exhibition.refs" | sort -rn | sed -n 1p)
     [ -n "$_xn" ] || { echo "$(tl 'the gallery has no exhibition now')"; return 1; }
     [ "$_xn" -ge "$EXHIBITION_FIRST" ] && [ "$_xn" -ge "$_xs" ] || { echo "$(tl 'the gallery offers %s, older than the %s seen before: not taken' "exhibition-v$_xn" "exhibition-v$([ "$_xs" -gt "$EXHIBITION_FIRST" ] && echo "$_xs" || echo "$EXHIBITION_FIRST")")"; return 1; }
-    exhibition_fetch "exhibition-v$_xn" "$TMP/exhibition.git" && exhibition_read "$TMP/exhibition.git" "exhibition-v$_xn" || { rm -rf "$TMP/exhibition.git"; return 1; }
+    _xc=0; exhibition_fetch "exhibition-v$_xn" "$TMP/exhibition.git" "${1:-60}" && exhibition_read "$TMP/exhibition.git" "exhibition-v$_xn" || _xc=$?
+    [ "$_xc" = 0 ] || { rm -rf "$TMP/exhibition.git"; return "$_xc"; }
     rm -rf "$EXHIBITION_GIT"; mv "$TMP/exhibition.git" "$EXHIBITION_GIT" || { echo "$(tl "the gallery's folder could not be made: %s" "$EXHIBITION_GIT")"; return 1; }
     [ "$_xn" = "$_xs" ] || { printf '%s\n' "exhibition-v$_xn" > "$EXHIBITION_FLOOR.new" && mv "$EXHIBITION_FLOOR.new" "$EXHIBITION_FLOOR"; }
 }
-exhibition_fetch() {   # exhibition_fetch TAG GIT -- TAG and its small files alone in GIT, a new repository, which then has no source: a file it lacks is an error, never a request
+exhibition_fetch() {   # exhibition_fetch TAG GIT SECONDS -- TAG and its small files alone in GIT, a new repository, which then has no source: a file it lacks is an error, never a request
     mkdir_private "$STATE_DIR"; rm -rf "$2"
     gallery_git -C "$STATE_DIR" init -q --bare "$2" >/dev/null 2>&1 && cp "$2/config" "$2/config.alone" || { echo "$(tl "the gallery's folder could not be made: %s" "$2")"; return 1; }
-    gallery_git_within 60 "$EXHIBITION_LOOK_BLOCKS" -C "$2" -c "remote.gallery.url=$GALLERY_URL" fetch -q --depth 1 --no-tags --filter=blob:limit=100k gallery "+refs/tags/$1:refs/tags/$1" >/dev/null 2>"$TMP/gallery.err" \
-        || { echo "$(tl "the gallery's %s could not be fetched: %s" "$1" "$(gallery_err)")"; return 1; }
+    gallery_git_within "$3" "$EXHIBITION_LOOK_BLOCKS" -C "$2" -c "remote.gallery.url=$GALLERY_URL" fetch -q --depth 1 --no-tags --filter=blob:limit=100k gallery "+refs/tags/$1:refs/tags/$1" >/dev/null 2>"$TMP/gallery.err" \
+        || { echo "$(tl "the gallery's %s could not be fetched: %s" "$1" "$(gallery_err)")"; return 2; }
     mv "$2/config.alone" "$2/config"
 }
 exhibition_read() {   # exhibition_read GIT TAG -> GALLERY_TAG and GALLERY_TREE, $TMP/exhibition.list its files (EXHIBITION WORK PATH SHA256 BYTES) and $TMP/exhibition.json its exhibitions, once its signature and both hold; one line and 1 when not
@@ -183,7 +184,8 @@ exhibition_used() {   # exhibition_used WORK -> 0 while the look, a theme of you
     for _xp in "$PALETTE_DIR"/*/look.env "$LOOKS_DIR"/*/look.env; do [ ! -f "$_xp" ] || ! grep -qF "$EXHIBITION_DIR/works/$1/" "$_xp" || return 0; done
     [ "$OS" != Darwin ] && [ -f "$CONFIG" ] && grep -qF "$EXHIBITION_DIR/works/$1/" "$CONFIG"   # a picture of it chosen for a screen; a Mac has its own desktop
 }
-exhibition_releases_tidy() {   # a release that vouches for no work kept here goes; one that cannot be read vouches for none
+exhibition_releases_tidy() {   # a release that vouches for no work kept here goes; one that cannot be read vouches for none; what a stopped keep left goes too
+    rm -rf "$EXHIBITION_DIR/.new"
     for _xr in "$EXHIBITION_DIR"/releases/*.git; do
         [ -d "$_xr" ] || continue
         _xn=''; ! exhibition_release_read "$_xr" || for _xo in $(cut -f2 "$TMP/exhibition.list" | sort -u); do [ ! -d "$EXHIBITION_DIR/works/$_xo" ] || _xn=1; done

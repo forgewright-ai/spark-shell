@@ -12,7 +12,7 @@ for f in look.env family.json; do sed 's/the-late-edition/first-light/g; s/The L
 printf 'FORMAT=2\nPALETTE=picture\nWALLPAPER=picture\nPICTURE=low-tide-landscape-1.png\n' > "$X/works/low-tide/look.env"
 for f in "$X"/works/first-light/*.jpg "$X"/works/first-light/*.mp4 "$X"/works/first-light/*.webp; do python3 -I "$REPO/lib/look.py" bare "$f" "$U/${f##*/}" && mv "$U/${f##*/}" "$f"; done   # no metadata, as a release holds them
 cp "$G/themes/harbor/palette.env" "$X/works/low-tide/palette.env"; a_picture "$X/works/low-tide/low-tide-landscape-1.png"
-for n in first-light low-tide; do cp "$REPO/gallery/core/the-late-edition/the-late-edition-portrait.jpg" "$X/posters/$n.jpg"; done
+for n in first-light low-tide; do a_picture "$X/posters/$n.png" && mv "$X/posters/$n.png" "$X/posters/$n.jpg"; done
 # spark-shell in the copy ships none of the pictures of first-light, so only the signed release can make them ours
 grep -v 'the-late-edition' "$REPO/gallery/core/ours.tsv" > "$U/c/gallery/core/ours.tsv"
 xlist() {   # the list as the files are; xlist WORK SHOW -- WORK's lines under another exhibition's id
@@ -32,6 +32,9 @@ xno() {   # xno WHAT WORDS SAID -- keeping it is refused in WORDS, and nothing i
     if [ "$rc" = 1 ] && xnone; then ok "theme keep: $1 is refused, nothing kept"; else bad "keep: $1" "rc=$rc $out"; fi
 }
 git init -q -b main "$X"; git -C "$X" config uploadpack.allowFilter true; git -C "$X" config uploadpack.allowAnySHA1InWant true
+# a name of its own, as the suite's other releases have: in a scratch HOME git guesses one from the host, and on the
+# reference machine (no domain) it refused to commit, so no release was made and every page after it failed (2026-12-18)
+git -C "$X" config user.name test; git -C "$X" config user.email you@example.com
 xlist; xpage; xtag 1
 cp "$cfg" "$U/cfg"; rc=0; out=$(XS exhibition) || rc=$?
 [ "$rc" = 0 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = "The exhibitions at exhibition-v1 ($X), signed by a key in allowed-signers:" ] && printf '%s\n' "$out" | grep -q '^Dawn (dawn), [0-9.]* MB$' && printf '%s\n' "$out" | grep -q '^  first-light  *[0-9.]* MB$' \
@@ -55,7 +58,7 @@ XS duplicate first-light mine >/dev/null || :
 xours() { out=$(XS export mine spark-theme) || :; case $out in *'its moving pictures stay here'*) return 1 ;; *'saved '*) return 0 ;; *) return 2 ;; esac; }
 rc=0; xours || rc=$?; [ "$rc" = 0 ] && ok "a kept work's moving pictures are ours, by the signed release beside it" || bad "kept is ours" "rc=$rc $out"
 cp -R "$xd/releases" "$U/releases"; printf 'dawn\tfirst-light\tworks/first-light/x.mp4\t%s\t1\n' "$(gsum "$cfg")" > "$xd/exhibitions.tsv"
-git -C "$xd/releases/exhibition-v1.git" update-ref -d refs/tags/exhibition-v1 && git -C "$xd/releases/exhibition-v1.git" -c gpg.format=ssh -c user.signingkey="$U/other" tag -s -m 'spark-shell-gallery exhibition-v1' exhibition-v1 "$(git -C "$X" rev-parse 'exhibition-v1^{commit}')"
+git -C "$xd/releases/exhibition-v1.git" update-ref -d refs/tags/exhibition-v1 && git -C "$xd/releases/exhibition-v1.git" -c user.name=test -c user.email=you@example.com -c gpg.format=ssh -c user.signingkey="$U/other" tag -s -m 'spark-shell-gallery exhibition-v1' exhibition-v1 "$(git -C "$X" rev-parse 'exhibition-v1^{commit}')"
 git -C "$xd/releases/exhibition-v1.git" config gpg.ssh.program true
 rc=0; xours || rc=$?; [ "$rc" = 1 ] && ok "a kept release signed by another key, its config saying any program may vouch, makes nothing ours" || bad "kept release forged" "rc=$rc $out"
 rm -rf "$xd/releases" "$xd/exhibitions.tsv"; mv "$U/releases" "$xd/releases"
@@ -77,6 +80,7 @@ rc=0; xours || rc=$?; [ "$rc" = 1 ] && ok "let go, its moving pictures are no lo
 XS duplicate nord shared >/dev/null || :; out=$(XS export shared spark-theme) || :; shared=${out#saved }; XS delete shared >/dev/null || :
 before=$(find "$xd" | sort); out=$(XS install "$shared") || :
 [ -d "$HOME/.config/spark-shell/themes/shared" ] && [ "$(find "$xd" | sort)" = "$before" ] && ok "theme install writes nothing among the exhibitions" || bad "install beside exhibitions" "$out $(find "$xd")"
+. "$REPO/test/exhibition_page.sh"
 # what must be refused, each in a release of its own
 xtag 2 "$U/other"; xno "a release signed by another key" "exhibition-v2 is not signed by a key in allowed-signers"; git -C "$X" tag -d exhibition-v2 >/dev/null
 xtag 3 "$U/key" exhibition-v1x; xno "a signed tag under another name" "exhibition-v3 is not signed by a key in allowed-signers"; git -C "$X" tag -d exhibition-v3 >/dev/null
