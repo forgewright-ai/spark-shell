@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.228.6
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.228.5
 
 - A timer rings at its end even when the bar is reading the timers at
