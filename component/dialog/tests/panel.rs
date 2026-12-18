@@ -154,6 +154,36 @@ fn a_step_that_is_the_rows_own_action_is_listed_once() {
     assert!(path.here != "call the bank" && path.parent != "call the bank", "{:?}", (path.parent, path.here));
 }
 
+/// Line 105: the panel leads with the name, then one line of facts, then each action with its key as a chip; the lit
+/// action has the bar and no underline.
+#[test]
+fn the_panel_leads_with_the_name_and_its_facts_then_each_action_with_its_chip() {
+    let mut a = printers();
+    a.hint_key(HintKey::Actions);
+    let s = drawn(&a);
+    let edge = W - 320.0;
+    let inside: Vec<_> = words(&s).into_iter().filter(|w| w.1 >= edge && w.2 < 740.0).collect();
+    let name = inside.iter().find(|w| w.0 == "Office laser").expect("the name");
+    let facts = inside
+        .iter()
+        .find(|w| w.2 > name.2 && w.3 == spark_dialog::draw::Size::Small)
+        .expect("a line of facts");
+    let (_, ay, ..) = word(&s, "print a test page");
+    assert!(name.2 < facts.2 && facts.2 < ay, "name, facts, then the actions: {inside:?}");
+    // an action with a key wears it as a chip on its line, at the panel's end
+    let (_, vy, ..) = word(&s, "view");
+    let chip = inside.iter().find(|w| w.0 == "F3").unwrap_or_else(|| panic!("view's chip: {inside:?}"));
+    assert!((chip.2 - vy).abs() < 8.0 && chip.1 > W - 100.0, "on its action's line: {chip:?}");
+    assert!(
+        fills(&s, LIT).iter().any(|f| f.0 >= edge - 2.0 && f.1 <= ay && f.1 + f.3 >= ay),
+        "the lit action's bar"
+    );
+    assert!(
+        !fills(&s, ACCENT).iter().any(|f| f.0 >= edge && f.3 == 2.0 && (f.1 - ay).abs() < 12.0),
+        "and no underline"
+    );
+}
+
 /// Line 107: a finger's long press on a row lights it and opens its actions, as F9 and a right click do; a tap on
 /// "actions" in the key row is F9.
 #[test]
