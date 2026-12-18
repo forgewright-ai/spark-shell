@@ -351,6 +351,10 @@ impl App {
         if opens {
             keys.push(gap());
             keys.extend(pair("Open", &[HintKey::Enter]));
+        } else if self.in_list && matches!(self.apps.page, Page::CategoryPicker(_) | Page::LaunchPicker(_)) {
+            // a list page under the app, "foot / category": Enter chooses (line 090)
+            keys.push(gap());
+            keys.extend(pair("Choose", &[HintKey::Enter]));
         }
         if listing {
             keys.push(gap());

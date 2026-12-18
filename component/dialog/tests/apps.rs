@@ -320,6 +320,12 @@ fn category_and_launch_are_choice_rows_that_open_a_checked_list() {
 
     act(&mut a, Action::ChooseCategory(ID.into()));
     assert_eq!(a.apps.page, Page::CategoryPicker(ID.into()));
+    // a list page under the app, "editor / category", and Enter chooses (line 090)
+    let path = a.path().expect("a path line");
+    assert_eq!((path.parent.as_str(), path.here.as_str()), ("editor", "category"));
+    (a.in_list, a.sel, a.pixels) = (true, 0, true);
+    assert_eq!(a.key_places(1).map(|p| p.enter.word).as_deref(), Some("choose"));
+    a.pixels = false;
     let ls = lines(&a);
     let mapped = line(&ls, &Action::SetCategory(ID.into(), None));
     assert_eq!(
