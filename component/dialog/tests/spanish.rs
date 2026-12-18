@@ -2,6 +2,7 @@
 // reads once, so these tests stand alone in their own process and set it before anything is said. Spanish words
 // are the catalog's own, read back through it; the English goldens are untouched.
 mod common;
+mod grid;
 use serde_json::json;
 use spark_dialog::app::{App, Config, Provider, View};
 use spark_dialog::draw::{Size, Step};
@@ -192,4 +193,12 @@ fn files_page() -> App {
 fn every_page_in_spanish_draws_as_its_baseline() {
     spanish();
     common::pages_as_kept(&common::PAGE_SIZES[..1], "es");
+}
+
+/// The grid holds on every page at three sizes in this language too (line 021).
+#[test]
+fn every_page_in_spanish_holds_the_grid() {
+    spanish();
+    let found = grid::every_page(&common::PAGE_SIZES);
+    assert!(found.is_empty(), "{} problems: {found:#?}", found.len());
 }

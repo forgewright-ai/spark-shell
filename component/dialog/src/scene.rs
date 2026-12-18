@@ -81,7 +81,7 @@ impl Metrics {
     pub fn tall(&self, v: f64) -> f64 {
         self.px(v).max(ROW)
     }
-    fn adv(&self, size: Size) -> f64 {
+    pub fn adv(&self, size: Size) -> f64 {
         match size {
             Size::Main => self.cw,
             Size::Small => self.sw,
