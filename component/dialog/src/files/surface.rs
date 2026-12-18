@@ -1118,42 +1118,42 @@ impl App {
     }
 
     /// The key bar of a page of files; None on the list, whose keys are the folder's.
-    pub fn files_hint(&self) -> Option<Vec<(String, bool)>> {
+    pub fn files_hint(&self) -> Option<Vec<crate::key_row::Part>> {
         self.files_pane_view()?;
-        let pair = |w: &str, k: &str| vec![(format!("{w} "), false), (k.to_string(), true)];
-        let add = |k: &mut Vec<(String, bool)>, w: &str, key: &str| {
-            k.push(("   ".into(), false));
+        let pair = crate::key_row::pair;
+        let add = |k: &mut Vec<crate::key_row::Part>, w: &str, key: &[HintKey]| {
+            k.push(crate::key_row::Part::Gap);
             k.extend(pair(w, key));
         };
         let beside = self.files_details_beside();
         match &self.files.page {
             // the layout in pixels: four keys, the rest on the details' rows and in help
             Page::List if self.pixels => {
-                let mut k = pair(self.esc_word(), "Esc");
+                let mut k = pair(self.esc_word(), &[HintKey::Escape]);
                 if self.in_list {
-                    add(&mut k, if self.files_lit_job() { "Stop" } else { "Open" }, "Enter");
+                    add(&mut k, if self.files_lit_job() { "Stop" } else { "Open" }, &[HintKey::Enter]);
                 }
                 // how to select, before anything is: the select key as bound, always in its place (nothing moves), dimmed
                 // on a row no check takes (#a4-space-hint)
-                add(&mut k, "Select", crate::ui::SELECT_CHIP);
-                add(&mut k, "View", "F3");
+                add(&mut k, "Select", &[HintKey::Select]);
+                add(&mut k, "View", &[HintKey::View]);
                 // F9, as on every other page (the owner, v0.221); Tab still opens the details beside one pane
-                add(&mut k, "Actions", "F9");
+                add(&mut k, "Actions", &[HintKey::Actions]);
                 if self.panes_drawn() {
-                    add(&mut k, "Pane", "Tab");
+                    add(&mut k, "Pane", &[HintKey::Tab]);
                 }
                 Some(k)
             }
             Page::List => None,
             Page::Form(_) => {
-                let mut k = pair("Cancel", "Esc");
-                k.push(("   ".into(), false));
-                k.extend(pair("Save", "Enter"));
+                let mut k = pair("Cancel", &[HintKey::Escape]);
+                k.push(crate::key_row::Part::Gap);
+                k.extend(pair("Save", &[HintKey::Enter]));
                 Some(k)
             }
             // the details beside the list: Enter does the row lit, which says what; Tab is the list's
             Page::Actions(_) if beside => {
-                let mut k = pair(self.esc_word(), "Esc");
+                let mut k = pair(self.esc_word(), &[HintKey::Escape]);
                 let lit = match self.picks().get(self.sel).filter(|_| self.in_list) {
                     Some(Item::Files(l)) if l.action.is_some() && crate::scrub::cells(&l.label) <= 12 => Some(l.label.clone()),
                     _ => None,
@@ -1161,13 +1161,13 @@ impl App {
                 if let Some(label) = lit {
                     let mut c = label.chars();
                     let word: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
-                    add(&mut k, &word, "Enter");
+                    add(&mut k, &word, &[HintKey::Enter]);
                 }
-                add(&mut k, "List", "Tab");
+                add(&mut k, "List", &[HintKey::Tab]);
                 Some(k)
             }
-            Page::Actions(_) => Some(pair(self.esc_word(), "Esc")),
-            Page::Conflict(_) => Some(pair("Cancel", "Esc")),
+            Page::Actions(_) => Some(pair(self.esc_word(), &[HintKey::Escape])),
+            Page::Conflict(_) => Some(pair("Cancel", &[HintKey::Escape])),
         }
     }
 

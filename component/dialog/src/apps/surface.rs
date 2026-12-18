@@ -1,6 +1,6 @@
 //! Connect the Apps workflow to home's existing prompt, selection, status row and job queue.
 use super::{Action, Navigation, Outcome, Page};
-use crate::app::{App, Helper, Item, Job, Mode, View};
+use crate::app::{App, Helper, HintKey, Item, Job, Mode, View};
 use crate::reply::Mark;
 use serde_json::{json, Value};
 
@@ -314,24 +314,24 @@ impl App {
 
     /// The key bar is the page's, whatever row is lit or typed: a label stands still under a moving pointer. Enter
     /// has no chip: it opens the app the bar is on, saves a form, as it does everywhere.
-    pub fn apps_hint(&self) -> Vec<(String, bool)> {
-        let pair = |w: &str, k: &str| vec![(format!("{w} "), false), (k.to_string(), true)];
+    pub fn apps_hint(&self) -> Vec<crate::key_row::Part> {
+        let pair = crate::key_row::pair;
         if self.pixels && !self.apps.form() {
             return self.apps_hint_pixels();
         }
         // what Esc does here: a form let go, the category filter cleared, else back
         let mut keys = if self.apps.form() {
             // a form waits on Enter for the name typed, so Enter has its chip here (the dialog design notes)
-            let mut k = pair("Cancel", "Esc");
-            k.push(("   ".into(), false));
-            k.extend(pair("Save", "Enter"));
+            let mut k = pair("Cancel", &[HintKey::Escape]);
+            k.push(crate::key_row::Part::Gap);
+            k.extend(pair("Save", &[HintKey::Enter]));
             k
         } else {
-            pair(self.esc_word(), "Esc")
+            pair(self.esc_word(), &[HintKey::Escape])
         };
         if matches!(self.apps.page, Page::List | Page::Hidden) {
-            keys.push(("   ".into(), false));
-            keys.extend(pair("Actions", "F9"));
+            keys.push(crate::key_row::Part::Gap);
+            keys.extend(pair("Actions", &[HintKey::Actions]));
         }
         keys
     }
@@ -339,27 +339,33 @@ impl App {
     /// The key bar of the layout in pixels: the keys of the part that holds them. Esc's step by its name; Enter
     /// where the lit row opens an app; the details key on a list; Tab between the details and the list while
     /// both stand.
-    fn apps_hint_pixels(&self) -> Vec<(String, bool)> {
-        let pair = |w: &str, k: &str| vec![(format!("{w} "), false), (k.to_string(), true)];
-        let gap = || ("   ".to_string(), false);
+    fn apps_hint_pixels(&self) -> Vec<crate::key_row::Part> {
+        let pair = crate::key_row::pair;
+        let gap = || crate::key_row::Part::Gap;
         let listing = matches!(self.apps.page, Page::List | Page::Hidden);
         let beside = self.apps.pane && self.pane_fits;
-        let mut keys = pair(self.esc_word(), "Esc");
+        let mut keys = pair(self.esc_word(), &[HintKey::Escape]);
         let opens = self.in_list && matches!(self.picks().get(self.sel), Some(Item::Apps(l)) if matches!(l.action, Some(Action::Launch(_))));
         if opens {
             keys.push(gap());
-            keys.extend(pair("Open", "Enter"));
+            keys.extend(pair("Open", &[HintKey::Enter]));
         }
         if listing {
             keys.push(gap());
-            keys.extend(pair("Actions", "F9"));
+            keys.extend(pair("Actions", &[HintKey::Actions]));
             if self.apps.page == Page::List && self.apps.filter.is_none() {
                 keys.push(gap());
-                keys.extend(pair("Move", "Ctrl+\u{2191} Ctrl+\u{2193}"));
+                keys.extend(pair(
+                    "Move",
+                    &[
+                        HintKey::Place(crate::display::screens::Side::Above),
+                        HintKey::Place(crate::display::screens::Side::Below),
+                    ],
+                ));
             }
         } else if beside && matches!(self.apps.page, Page::Details(_)) {
             keys.push(gap());
-            keys.extend(pair("List", "Tab"));
+            keys.extend(pair("List", &[HintKey::Tab]));
         }
         keys
     }

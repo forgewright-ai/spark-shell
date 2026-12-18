@@ -55,6 +55,7 @@ use crate::animation::Reel;
 use crate::display::screens::Side;
 use crate::gate;
 use crate::goto;
+use crate::key_row;
 use crate::mcp::{self, Incoming, Kind, Server};
 use crate::model::{self, Call, Rows, Tool};
 use crate::preview::{self, Preview};
@@ -9383,26 +9384,26 @@ impl App {
         }
     }
 
+    /// The key row as it says itself at the keys' defaults: its words, and whether they name keys.
     pub fn hint(&self) -> Vec<(String, bool)> {
-        self.hint_with(self.preview_pages)
+        self.hint_with(self.preview_pages).iter().map(key_row::Part::said).collect()
     }
 
     /// The key row, a preview's text taking `pages` at the size it is drawn now (ui.rs draws the
     /// content first, so the row offers the pages of this frame, not the last one's).
-    pub fn hint_with(&self, pages: usize) -> Vec<(String, bool)> {
+    pub fn hint_with(&self, pages: usize) -> Vec<key_row::Part> {
         let mut v = self.hint_keys(pages);
         // the undo at hand, while one is held, anywhere in Home (#a4-trash-undo); none, no chip
         if self.undo_held() && self.undo_free() && !v.is_empty() {
-            v.push(("   ".to_string(), false));
-            v.push(("Undo ".to_string(), false));
-            v.push((crate::ui::UNDO_CHIP.to_string(), true));
+            v.push(key_row::Part::Gap);
+            v.extend(key_row::pair("Undo", &[HintKey::Undo]));
         }
         // one rule for every row of keys (#166): what Esc does comes first, in the same place on every view,
         // then Enter's, then what only some rows have; a row that starts with a sentence keeps its order
-        if self.mode == Mode::Normal && !self.preview_key() && v.get(1).is_some_and(|(_, k)| *k) {
-            if let Some(i) = v.iter().position(|(t, k)| *k && t == "Esc").filter(|i| *i >= 3) {
-                let pair: Vec<(String, bool)> = v.drain(i - 2..=i).skip(1).collect();
-                v.insert(0, ("   ".to_string(), false));
+        if self.mode == Mode::Normal && !self.preview_key() && v.get(1).is_some_and(|p| matches!(p, key_row::Part::Keys(_))) {
+            if let Some(i) = v.iter().position(|p| *p == key_row::Part::Keys(vec![HintKey::Escape])).filter(|i| *i >= 3) {
+                let pair: Vec<key_row::Part> = v.drain(i - 2..=i).skip(1).collect();
+                v.insert(0, key_row::Part::Gap);
                 for (n, p) in pair.into_iter().enumerate() {
                     v.insert(n, p);
                 }
@@ -9411,7 +9412,7 @@ impl App {
         v
     }
 
-    fn hint_keys(&self, pages: usize) -> Vec<(String, bool)> {
+    fn hint_keys(&self, pages: usize) -> Vec<key_row::Part> {
         // a step found by meaning waits in the box (#250): its keys, Run and Discard, as in every other list
         if self.view == View::Apps && self.mode == Mode::Normal && self.chip_focus.is_none() && !self.staged_now() {
             return self.apps_hint();
@@ -9421,21 +9422,21 @@ impl App {
                 return h;
             }
         }
-        let key = |w: &str, k: &str| vec![(format!("{} ", w), false), (k.to_string(), true)];
-        let gap = || ("   ".to_string(), false);
-        let esc = |w: &str| vec![gap(), (format!("{} ", w), false), ("Esc".to_string(), true)];
+        let key = key_row::pair;
+        let gap = || key_row::Part::Gap;
+        let esc = |w: &str| [vec![gap()], key(w, &[HintKey::Escape])].concat();
         match &self.mode {
             // the question's page: Esc keeps; Enter has no chip, it acts on the lit row
-            Mode::Confirm(_) => return vec![("keep ".to_string(), false), ("Esc".to_string(), true)],
+            Mode::Confirm(_) => return key("keep", &[HintKey::Escape]),
             Mode::Ask { step, .. } => {
                 // a form says what to type in the prompt's placeholder, and Enter does it, by the step's own word: a
                 // name is saved, a color used, a network connected (the dialog design notes; every step that asks, v0.172)
-                let mut v = key("Cancel", "Esc");
+                let mut v = key("Cancel", &[HintKey::Escape]);
                 v.push(gap());
-                v.extend(key(ask_verb(&step.call.name), "Enter"));
+                v.extend(key(ask_verb(&step.call.name), &[HintKey::Enter]));
                 if self.picker.is_some() {
                     v.push(gap());
-                    v.extend(key("Change", &self.cfg.keys.labels(&[HintKey::Left, HintKey::Right])));
+                    v.extend(key("Change", &[HintKey::Left, HintKey::Right]));
                 }
                 return v;
             }
@@ -9447,7 +9448,7 @@ impl App {
                 } else {
                     spark_theme::lang::tr("code hidden")
                 };
-                let mut v = vec![(format!("{} ({})", message, suffix), false)];
+                let mut v = vec![key_row::Part::Words(format!("{} ({})", message, suffix))];
                 v.extend(esc("Cancel"));
                 return v;
             }
@@ -9457,29 +9458,29 @@ impl App {
                 } else {
                     format!("{}: {}", message, fields[*at].1)
                 };
-                let mut v = vec![(format!("{} asks: {}", self.providers[*prov].label, m), false)];
+                let mut v = vec![key_row::Part::Words(format!("{} asks: {}", self.providers[*prov].label, m))];
                 v.extend(esc("Decline"));
                 return v;
             }
             Mode::Listening => {
-                let mut v = vec![(spark_theme::lang::tr("Listening, a pause ends it").to_string(), false)];
+                let mut v = vec![key_row::Part::Words(spark_theme::lang::tr("Listening, a pause ends it").to_string())];
                 v.extend(esc("Cancel"));
                 return v;
             }
             Mode::Apply(_) => {
-                let mut v = key("Apply", "Enter");
+                let mut v = key("Apply", &[HintKey::Enter]);
                 v.extend(esc("Keep"));
                 return v;
             }
             Mode::Normal => {}
         }
         if self.pending.is_some() && !self.staged_now() {
-            let mut v = vec![("Thinking".to_string(), false)];
+            let mut v = vec![key_row::Part::Words("Thinking".to_string())];
             v.extend(esc("Discard"));
             return v;
         }
         if self.attaching.is_some() {
-            let mut v = vec![(format!("Pick a file to attach ({})", self.cfg.attach.join(" ")), false)];
+            let mut v = vec![key_row::Part::Words(format!("Pick a file to attach ({})", self.cfg.attach.join(" ")))];
             v.extend(esc("Cancel"));
             return v;
         }
@@ -9488,28 +9489,28 @@ impl App {
                 // a folder for a step: open folders, Enter on the first row lands it here
                 let lit = self.in_list.then(|| self.picks().get(self.sel).cloned()).flatten();
                 if lit == Some(Item::Here) {
-                    key("Here", "Enter")
+                    key("Here", &[HintKey::Enter])
                 } else {
                     // what the folder is for, from the row's words without their verb and their "here": notes.md, 2 files
                     let what = pk.what.strip_suffix(" here").unwrap_or(&pk.what);
                     let what = what.split_once(' ').map(|(_, w)| w).unwrap_or("it");
-                    vec![(format!("A folder for {}", what), false)]
+                    vec![key_row::Part::Words(format!("A folder for {}", what))]
                 }
             } else {
-                vec![(format!("Pick a file ({})", pk.types.join(" ")), false)]
+                vec![key_row::Part::Words(format!("Pick a file ({})", pk.types.join(" ")))]
             };
             v.extend(esc("Cancel"));
             return v;
         }
         if self.chip_focus.is_some() {
-            let mut v = key("Choose", "Enter");
+            let mut v = key("Choose", &[HintKey::Enter]);
             v.push(gap());
-            v.extend(key("Next", "Tab"));
+            v.extend(key("Next", &[HintKey::Tab]));
             return v;
         }
         // the commands spark planned wait in the box: Enter runs them, Esc drops them (#53)
         if self.staged_now() && !self.in_list {
-            let mut v = key("Run", "Enter");
+            let mut v = key("Run", &[HintKey::Enter]);
             v.extend(esc("Discard"));
             return v;
         }
@@ -9519,13 +9520,13 @@ impl App {
         // the key bar is the view's: what Esc does, then the keys any row of the view takes. Enter has no chip:
         // it opens what the bar is on, everywhere. The bar never changes for the row lit or the words typed, so
         // a label stands still under a moving pointer
-        let mut v = vec![(format!("{} ", self.esc_word()), false), ("Esc".to_string(), true)];
-        let add = |v: &mut Vec<(String, bool)>, w: &str, k: &str| {
+        let mut v = key(self.esc_word(), &[HintKey::Escape]);
+        let add = |v: &mut Vec<key_row::Part>, w: &str, k: &[HintKey]| {
             v.push(gap());
             v.extend(key(w, k));
         };
         match &self.view {
-            View::Conversation => add(&mut v, "History", "\u{2191}"),
+            View::Conversation => add(&mut v, "History", &[HintKey::Up]),
             // the layout in pixels says what Enter opens and that Down hands the list the keys: the keys of the
             // part that holds them
             View::Home if self.pixels => {
@@ -9539,11 +9540,11 @@ impl App {
                         None => Some("Open".to_string()),
                     };
                     if let Some(word) = word {
-                        add(&mut v, &word, "Enter");
+                        add(&mut v, &word, &[HintKey::Enter]);
                     }
                 }
                 if !self.list_keys && !self.picks().is_empty() {
-                    add(&mut v, "List", "\u{2193}");
+                    add(&mut v, "List", &[HintKey::Down]);
                 }
             }
             // help: Enter's chip on a row that opens something; a reference row has none (#a4-help-rework)
@@ -9553,33 +9554,33 @@ impl App {
                     Some(Item::HelpGo(..) | Item::HelpAll(..) | Item::Key(_, _, Some(_)))
                 );
                 if self.in_list && opens {
-                    add(&mut v, "Open", "Enter");
+                    add(&mut v, "Open", &[HintKey::Enter]);
                 }
             }
-            View::Steps(_) if self.steps_beside() => add(&mut v, "List", "Tab"),
+            View::Steps(_) if self.steps_beside() => add(&mut v, "List", &[HintKey::Tab]),
             View::Models | View::Talk | View::Steps(_) | View::Readme | View::About | View::Preview | View::Apps | View::Home | View::Connections => {}
             // files: one bar in one pane and in two, whatever row is lit (the dialog design notes); it wraps at 60 cells
             View::Folder(..) if self.files_pane_view().is_some() => {
                 // the arrows need no chip, and help keeps them: the room is select's, always in its place, dimmed on a
                 // row no check takes (#a4-space-hint)
                 for (w, k) in [
-                    ("Ren", "F2"),
-                    ("View", "F3"),
-                    ("Open", "F4"),
-                    ("Sel", crate::ui::SELECT_CHIP),
-                    ("Copy", "F5"),
-                    ("Move", "F6"),
-                    ("New", "F7"),
-                    ("Trash", "F8"),
-                    ("Actions", "F9"),
+                    ("Ren", HintKey::Rename),
+                    ("View", HintKey::View),
+                    ("Open", HintKey::Open),
+                    ("Sel", HintKey::Select),
+                    ("Copy", HintKey::Copy),
+                    ("Move", HintKey::Move),
+                    ("New", HintKey::New),
+                    ("Trash", HintKey::Trash),
+                    ("Actions", HintKey::Actions),
                 ] {
-                    add(&mut v, w, k);
+                    add(&mut v, w, &[k]);
                 }
             }
             View::Section(p) if self.providers[*p].label == CLIPBOARD_SECTION => {
                 if self.providers[*p].rows.rows.iter().any(|r| r.delete.is_some()) {
-                    add(&mut v, "Copy", "Enter");
-                    add(&mut v, "Remove", "Delete");
+                    add(&mut v, "Copy", &[HintKey::Enter]);
+                    add(&mut v, "Remove", &[HintKey::Delete]);
                 }
             }
             View::Section(p)
@@ -9587,34 +9588,34 @@ impl App {
                     && self.input.is_empty()
                     && self.providers[*p].rows.rows.iter().any(|r| r.id.starts_with("theme:settings:")) =>
             {
-                add(&mut v, "Open", "Enter");
+                add(&mut v, "Open", &[HintKey::Enter]);
                 if crate::appearance::candidate(self).is_some() {
-                    add(&mut v, "Wallpaper", "F3");
+                    add(&mut v, "Wallpaper", &[HintKey::View]);
                 }
             }
             View::Folder(_, uri) if crate::appearance::gallery(&self.view) && crate::appearance::candidate(self).is_some() => {
                 if uri == crate::appearance::GALLERY {
-                    add(&mut v, "Explore", "Enter");
+                    add(&mut v, "Explore", &[HintKey::Enter]);
                 } else if crate::appearance::compositions(uri) {
-                    add(&mut v, "View", "Enter");
+                    add(&mut v, "View", &[HintKey::Enter]);
                 } else if uri
                     .strip_prefix(crate::appearance::GALLERY)
                     .is_some_and(|tail| tail.starts_with("/collection/"))
                 {
                     // a work that is online has no page yet: Enter keeps it, and a word said for it is its own
                     let acts = self.in_list && self.lit_row().is_some_and(|(_, r)| r.tool.is_some());
-                    add(&mut v, self.lit_enter_word().filter(|_| acts).unwrap_or("Details"), "Enter");
+                    add(&mut v, self.lit_enter_word().filter(|_| acts).unwrap_or("Details"), &[HintKey::Enter]);
                 } else if self.in_list {
                     // a work's page: the row lit says its own word (Export, Duplicate; Apply stood there whatever was lit)
                     if let Some(word) = self.lit_enter_word() {
-                        add(&mut v, word, "Enter");
+                        add(&mut v, word, &[HintKey::Enter]);
                     }
                 } else if crate::appearance::candidate(self).is_some_and(|(_, r)| r.sign != "check") {
-                    add(&mut v, "Apply", "Enter");
+                    add(&mut v, "Apply", &[HintKey::Enter]);
                 }
-                add(&mut v, "Wallpaper", "F3");
+                add(&mut v, "Wallpaper", &[HintKey::View]);
                 if crate::appearance::terminal_palette(self).is_some() {
-                    add(&mut v, "Palette", "F4");
+                    add(&mut v, "Palette", &[HintKey::Open]);
                 }
             }
             // the palette, its exports and the colors: Enter's word while a row is lit, the row's own. It stood there
@@ -9628,18 +9629,18 @@ impl App {
                         } else {
                             "Copy hex"
                         },
-                        "Enter",
+                        &[HintKey::Enter],
                     );
                 }
             }
             View::Folder(_, uri) if uri.starts_with(crate::appearance::EXPORTS) => {
                 if self.in_list {
-                    add(&mut v, "Save", "Enter");
+                    add(&mut v, "Save", &[HintKey::Enter]);
                 }
             }
             View::Folder(_, uri) if uri == crate::appearance::COLORS => {
                 if let Some(word) = self.lit_enter_word() {
-                    add(&mut v, word, "Enter");
+                    add(&mut v, word, &[HintKey::Enter]);
                 }
             }
             View::Dest(_) | View::Section(_) | View::Folder(..) | View::Found(..) => {
@@ -9650,14 +9651,18 @@ impl App {
                 let theme = crate::appearance::section(&self.view) || matches!(&self.view, View::Section(p) if self.providers[*p].label == "theme");
                 let found = theme && !self.input.is_empty();
                 if let Some(word) = self.lit_enter_word().filter(|_| theme) {
-                    add(&mut v, word, "Enter");
+                    add(&mut v, word, &[HintKey::Enter]);
                 }
                 if self.pixels && rows.iter().any(|r| r.map.is_some()) {
-                    add(&mut v, "Open", "Enter");
+                    add(&mut v, "Open", &[HintKey::Enter]);
                 }
                 // the function keys in their order, each with its one word (v0.169): view, new, actions
                 if rows.iter().any(|r| r.page.is_some()) {
-                    add(&mut v, if crate::appearance::gallery(&self.view) { "Wallpaper" } else { "View" }, "F3");
+                    add(
+                        &mut v,
+                        if crate::appearance::gallery(&self.view) { "Wallpaper" } else { "View" },
+                        &[HintKey::View],
+                    );
                 }
                 let new = self.cfg.keys.label(HintKey::New).to_string();
                 // the lit row's own new, a step that wears the key (the stopwatch's new lap), in its words
@@ -9666,25 +9671,34 @@ impl App {
                     .filter(|_| self.in_list && !new.is_empty())
                     .and_then(|(_, r)| r.more.iter().find(|c| c.key.as_deref() == Some(new.as_str())).map(|c| self.step_words(c)));
                 if let Some(words) = lit_new {
-                    add(&mut v, &words, &new);
+                    add(&mut v, &words, &[HintKey::New]);
                 } else if !new.is_empty() && rows.iter().any(|r| r.key.as_deref() == Some(new.as_str())) {
-                    add(&mut v, "New", &new);
+                    add(&mut v, "New", &[HintKey::New]);
                 }
                 if rows.iter().any(|r| !r.more.is_empty() || r.opens_and_views()) {
-                    add(&mut v, "Actions", "F9");
+                    add(&mut v, "Actions", &[HintKey::Actions]);
                 }
                 // among what the theme's words found, the arrows change a value only on a row that has one
                 if rows.iter().any(|r| r.step.is_some()) && (!found || (self.in_list && self.lit_row().is_some_and(|(_, r)| r.step.is_some()))) {
-                    add(&mut v, "Change", "\u{2190} \u{2192}");
+                    add(&mut v, "Change", &[HintKey::Left, HintKey::Right]);
                 }
                 if rows.iter().any(|r| r.place.is_some()) {
-                    add(&mut v, "Move", &self.cfg.keys.labels(&[Side::Above, Side::Below].map(HintKey::Place)));
+                    add(&mut v, "Move", &[Side::Above, Side::Below].map(HintKey::Place));
                 }
                 if self.pixels && rows.iter().any(|r| r.map.as_ref().is_some_and(|m| m.screens.iter().any(|s| m.moves(&s.name)))) {
-                    add(&mut v, "Move", "Ctrl+\u{2190} Ctrl+\u{2192} Ctrl+\u{2191} Ctrl+\u{2193}");
+                    add(
+                        &mut v,
+                        "Move",
+                        &[
+                            HintKey::Place(Side::Left),
+                            HintKey::Place(Side::Right),
+                            HintKey::Place(Side::Above),
+                            HintKey::Place(Side::Below),
+                        ],
+                    );
                 }
                 if self.is_calendar() {
-                    add(&mut v, "Month", "\u{2190} \u{2192}");
+                    add(&mut v, "Month", &[HintKey::Left, HintKey::Right]);
                 }
             }
         }
@@ -10969,7 +10983,7 @@ impl App {
     /// The preview's key row, nothing typed, each key whole where the row has room, in this order:
     /// open, back (fit, zoomed), the files (move, zoomed), the pages or play, zoom, turn. The about
     /// lists them all.
-    fn preview_hint(&self, pages: usize) -> Vec<(String, bool)> {
+    fn preview_hint(&self, pages: usize) -> Vec<key_row::Part> {
         let pv = self.preview.as_ref();
         let shown = pv.and_then(|pv| pv.shown.as_ref());
         // the shared keys first, in the same places on every file and in every state (loading, zoomed); the
@@ -10979,41 +10993,48 @@ impl App {
         // the page's own keys, or the last page's while the next file's is on its way: the row never
         // blinks between files (#166)
         let own = shown.map(crate::preview::Keys::of).or_else(|| pv.and_then(|pv| pv.keys));
-        let mut keys: Vec<(&str, &str)> = vec![(if zoomed { "Fit " } else { "Back" }, "Esc")];
+        let mut keys: Vec<(&str, Vec<HintKey>)> = vec![(if zoomed { "Fit " } else { "Back" }, vec![HintKey::Escape])];
         if zoomed {
-            keys.push(("Move", "\u{2190} \u{2191} \u{2193} \u{2192}"));
+            keys.push(("Move", vec![HintKey::Left, HintKey::Up, HintKey::Down, HintKey::Right]));
         } else if pv.is_some_and(|pv| pv.files.len() > 1) {
-            keys.push((pv.map(|pv| thing_of(&self.providers[pv.prov].label)).unwrap_or("File"), "\u{2191} \u{2193}"));
+            keys.push((
+                pv.map(|pv| thing_of(&self.providers[pv.prov].label)).unwrap_or("File"),
+                vec![HintKey::Up, HintKey::Down],
+            ));
         }
         // what Enter does to the thing shown, in its tool's word (Open an app, Connect a network); nothing where it has no tool
         if let Some(t) = pv.filter(|pv| self.providers[pv.prov].label != "theme").and_then(|pv| pv.row().tool.as_ref()) {
-            keys.push((verb_of(&t.name), "Enter"));
+            keys.push((verb_of(&t.name), vec![HintKey::Enter]));
         }
         if !zoomed && own.is_some_and(|k| k.play) {
             // a player's keys: Space plays and pauses, the arrows seek (#151)
-            keys.push((if pv.is_some_and(|pv| pv.playing.is_some()) { "Pause" } else { "Play " }, "Space"));
-            keys.push(("Seek", "\u{2190} \u{2192}"));
+            keys.push((
+                if pv.is_some_and(|pv| pv.playing.is_some()) { "Pause" } else { "Play " },
+                vec![HintKey::Char(' ')],
+            ));
+            keys.push(("Seek", vec![HintKey::Left, HintKey::Right]));
         }
         if !zoomed && own.is_some_and(|k| if k.picture { k.pages > 1 } else { pages > 1 }) {
-            keys.push(("Page", "\u{2190} \u{2192}"));
+            keys.push(("Page", vec![HintKey::Left, HintKey::Right]));
         }
         if own.is_some_and(|k| k.picture) {
-            keys.push(("Zoom", "+ -"));
-            keys.push(("Turn", "< >"));
+            keys.push(("Zoom", vec![HintKey::Char('+'), HintKey::Char('-')]));
+            keys.push(("Turn", vec![HintKey::Char('<'), HintKey::Char('>')]));
         }
         let room = self.col_w().saturating_sub(4) as usize;
-        let mut v: Vec<(String, bool)> = vec![];
+        let mut v: Vec<key_row::Part> = vec![];
         let mut used = 0;
         for (w, k) in keys {
-            let need = if v.is_empty() { 0 } else { 3 } + cells(w) + 1 + cells(k) + 2;
+            let k = key_row::Part::Keys(k);
+            let need = if v.is_empty() { 0 } else { 3 } + cells(w) + 1 + cells(&k.said().0) + 2;
             if used + need > room {
                 break;
             }
             if !v.is_empty() {
-                v.push(("   ".to_string(), false));
+                v.push(key_row::Part::Gap);
             }
-            v.push((format!("{} ", w), false));
-            v.push((k.to_string(), true));
+            v.push(key_row::Part::Words(format!("{} ", w)));
+            v.push(k);
             used += need;
         }
         v

@@ -6,7 +6,6 @@
 
 use crate::animation::Reel;
 use crate::app::{App, FolderShape, HintKey, Item, Mode, Sign, Talk, View, DESTS, FRAME, MIN_HEIGHT, MIN_WIDTH, SETTINGS, WIDTH};
-use crate::display::screens::Side as Toward;
 use crate::files::{Pane, Side};
 use crate::grid::{Buffer, CellDiffOption, Color, Modifier, Rect, Style};
 use crate::page::Line as PageLine;
@@ -799,16 +798,17 @@ pub(crate) fn is_undo(group: &KeyGroup) -> bool {
 /// The key bar's groups, Esc's first, each key under the words a person's own keys give it: what the grid draws a
 /// cell a symbol and the layout in pixels (scene.rs) draws in chips.
 pub(crate) fn key_groups(app: &App, pages: usize) -> Vec<KeyGroup> {
-    let mut groups: Vec<Vec<(String, bool)>> = vec![vec![]];
-    for (text, key) in app.hint_with(pages) {
-        if !key && text.trim().is_empty() {
-            groups.push(vec![]);
-        } else {
-            groups.last_mut().unwrap().push((text, key));
+    use crate::key_row::Part;
+    let mut groups: Vec<Vec<Part>> = vec![vec![]];
+    for part in app.hint_with(pages) {
+        match part {
+            Part::Gap => groups.push(vec![]),
+            Part::Words(w) if w.trim().is_empty() => groups.push(vec![]),
+            part => groups.last_mut().unwrap().push(part),
         }
     }
     groups.retain(|g| !g.is_empty());
-    if let Some(i) = groups.iter().position(|g| g.iter().any(|(t, k)| *k && t == "Esc")) {
+    if let Some(i) = groups.iter().position(|g| g.iter().any(|p| p.names(HintKey::Escape))) {
         let back = groups.remove(i);
         groups.insert(0, back);
     }
@@ -817,13 +817,14 @@ pub(crate) fn key_groups(app: &App, pages: usize) -> Vec<KeyGroup> {
         .map(|group| {
             group
                 .into_iter()
-                .map(|(t, key)| {
-                    let t = if key { t } else { hint_words(&t) };
-                    let named: Vec<_> = if key { t.split(' ').filter_map(key_of).collect() } else { vec![] };
+                .map(|part| match part {
                     // an action a person's own keys left with no key has no chip: its label goes with it
-                    let actions: Vec<_> = named.iter().copied().filter(|a| !app.cfg.keys.label(*a).is_empty()).collect();
-                    let label = if named.is_empty() { t } else { app.cfg.keys.labels(&actions) };
-                    (label, key, actions)
+                    Part::Keys(named) => {
+                        let actions: Vec<_> = named.into_iter().filter(|a| !app.cfg.keys.label(*a).is_empty()).collect();
+                        (app.cfg.keys.labels(&actions), true, actions)
+                    }
+                    Part::Words(w) => (hint_words(&w), false, vec![]),
+                    Part::Gap => (String::new(), false, vec![]),
                 })
                 .collect()
         })
@@ -863,40 +864,6 @@ pub(crate) fn inert(app: &App, group: &KeyGroup) -> bool {
 
 /// The undo chip's key (#a4-trash-undo): the action, never a key's name, so the chip says the key the person bound.
 pub(crate) const UNDO_CHIP: &str = "undo";
-
-/// The action of a key named on a chip.
-fn key_of(k: &str) -> Option<HintKey> {
-    Some(match k {
-        SELECT_CHIP => HintKey::Select,
-        UNDO_CHIP => HintKey::Undo,
-        "Enter" => HintKey::Enter,
-        "Ctrl+Enter" => HintKey::Ask,
-        "Esc" => HintKey::Escape,
-        "Shift+Enter" => HintKey::Newline,
-        "Tab" => HintKey::Tab,
-        "\u{2190}" => HintKey::Left,
-        "\u{2192}" => HintKey::Right,
-        "\u{2191}" => HintKey::Up,
-        "\u{2193}" => HintKey::Down,
-        "+" | "-" | "0" | "<" | ">" => HintKey::Char(k.chars().next()?),
-        // Space plays and pauses, its chip as clickable as the others (#150)
-        "Space" => HintKey::Char(' '),
-        "Delete" => HintKey::Delete,
-        "F2" => HintKey::Rename,
-        "F3" => HintKey::View,
-        "F4" => HintKey::Open,
-        "F5" => HintKey::Copy,
-        "F6" => HintKey::Move,
-        "F7" => HintKey::New,
-        "F8" => HintKey::Trash,
-        "F9" => HintKey::Actions,
-        "Ctrl+\u{2190}" => HintKey::Place(Toward::Left),
-        "Ctrl+\u{2192}" => HintKey::Place(Toward::Right),
-        "Ctrl+\u{2191}" => HintKey::Place(Toward::Above),
-        "Ctrl+\u{2193}" => HintKey::Place(Toward::Below),
-        _ => return None,
-    })
-}
 
 /// The cells the draft keeps on the line whatever stands at its end.
 pub const DRAFT_MIN: u16 = 8;

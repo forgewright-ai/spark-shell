@@ -28,6 +28,7 @@ pub mod icons;
 pub mod idle;
 pub mod input;
 pub mod interaction;
+pub mod key_row;
 pub mod keypad;
 pub mod keys;
 #[cfg(target_os = "linux")]
