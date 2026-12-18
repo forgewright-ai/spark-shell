@@ -2,7 +2,7 @@
 """The timer, for real (#a5-timer): on the desktop spark-shell on makes (test/desk.py's Desktop), on a headless sway,
 with spark's bar and the dialog. Typed over the calendar, "timer 10m tea" and "timer 5m eggs" start two; Enter on a
 timer's row pauses it; the stopwatch runs and takes new laps by F7; the bar shows the time left beside the clock; a third
-timer rings within one second of its end, a notification with its words; no process runs that did not run before.
+timer rings within half a second of its end, a notification with its words; no process runs that did not run before.
 
     SPARK_SHELL_FENCE=ci SPARK_SHELL_BAR=PATH SPARK_SHELL_DIALOG=PATH python3 -I test/timer_desktop_proof.py [EVIDENCE]
 
@@ -146,13 +146,13 @@ def main():
         time.sleep(2)
         d.sh("grim", str(out / "02-bar-timer-beside-the-clock.png"))
 
-        # a third timer, three seconds: it rings within one second of its end
+        # a third timer, three seconds: it rings within half a second of its end (#346)
         calendar()
         ring = started("timer 3s ring", "ring")
         end = int(value(ring, "END"))
         rang = d.until(lambda: next((time.time() for n in shown() if n.get("summary") == "ring"), None), "the ring's card", 15)
         late = rang - end
-        ok(late <= 1.0, "the timer rings within one second of its end, with the bar running", "%.2f s late" % late)
+        ok(late <= 0.5, "the timer rings within half a second of its end, with the bar running", "%.2f s late" % late)
         print("     rang %.2f s after its end; RUNG %s for END %s" % (late, value(ring, "RUNG"), end), flush=True)
         time.sleep(1)
         d.sh("grim", str(out / "03-the-ended-notification.png"))
