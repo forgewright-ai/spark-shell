@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.225.2
+
+- A theme you saved under the name of one that comes with spark-shell is
+  listed in your themes, as "harbor (yours)". It was missing there.
+
 ## v0.225.1
 
 - On a Mac, a run whose HOME is not the account's own no longer changes
