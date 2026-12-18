@@ -216,13 +216,17 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
     assert!(s.grid.is_none(), "home is drawn in pixels");
     // R1: a row is 44 pixels, the name at the text's edge with its baseline 28 under the row's top, the state
     // beside it in the smaller text on the same baseline
-    assert_eq!(word(&s, "apps"), (76.0, 72.0 + 28.0 - M.up, Size::Main, true), "the lit row's name is bold");
-    assert_eq!(word(&s, "files"), (76.0, 116.0 + 28.0 - M.up, Size::Main, false));
+    assert_eq!(
+        word(&s, "apps"),
+        (48.0, 72.0 + 28.0 - M.up, Size::Main, true),
+        "the lit row's name is bold, at 49 (line 064)"
+    );
+    assert_eq!(word(&s, "files"), (48.0, 116.0 + 28.0 - M.up, Size::Main, false));
     assert_eq!(word(&s, "browse your home"), (200.0, 116.0 + 28.0 - M.sup, Size::Small, false));
-    // phase 3 (sheet 2): each place's drawing at the text's edge, 16 wide in the row's middle, its name 28 on;
-    // the lit row's in the accent, the rest muted
-    assert_eq!(drawn(&s, "apps"), [(48.0, 86.0, 16.0, ACCENT)]);
-    assert_eq!(drawn(&s, "folder"), [(48.0, 130.0, 16.0, [0xae, 0xb5, 0xc2])]);
+    // each place's drawing in the margin under the menu sign, 16 wide in the row's middle (line 063); the lit row's
+    // in the accent, the rest muted
+    assert_eq!(drawn(&s, "apps"), [(24.0, 86.0, 16.0, ACCENT)]);
+    assert_eq!(drawn(&s, "folder"), [(24.0, 130.0, 16.0, [0xae, 0xb5, 0xc2])]);
     assert_eq!(drawn(&s, "power").len(), 1);
     // and the line's mark is home's menu, in the accent: spark's sign is gone from the screen
     assert_eq!(drawn(&s, "menu").len(), 1);
@@ -476,7 +480,11 @@ fn what_home_finds_wears_homes_rows_an_app_with_its_picture() {
     let (hx, hy, size, bold) = word(&s, "apps");
     assert_eq!((hx, hy, size, bold), (48.0, 72.0 + 24.0 - M.sup, Size::Small, true));
     let (x, y, size, _) = word(&s, "foot");
-    assert_eq!((x, y, size), (48.0 + 24.0 + 12.0, 72.0 + 36.0 + 28.0 - M.up, Size::Main));
+    assert_eq!(
+        (x, y, size),
+        (71.0, 72.0 + 36.0 + 28.0 - M.up, Size::Main),
+        "its picture from the margin, its name at 71"
+    );
     assert_eq!(word(&s, "terminal").1, 72.0 + 36.0 + 28.0 - M.sup, "on the name's baseline");
     assert_eq!(s.hit(300.0, 72.0 + 36.0 + 10.0), Some(&Target::Pick(0)));
     let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
@@ -540,8 +548,12 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
         !s.steps.iter().any(|st| matches!(st, Step::Text { text, .. } if text == "4")),
         "no count per group"
     );
-    assert_eq!(word(&s, "btop++"), (96.0, 97.0 + 44.0 + 23.0 - M.up, Size::Main, false));
-    assert_eq!(word(&s, "system monitor"), (96.0, 97.0 + 44.0 + 44.0 - M.sup, Size::Small, false));
+    assert_eq!(
+        word(&s, "btop++"),
+        (71.0, 97.0 + 44.0 + 23.0 - M.up, Size::Main, false),
+        "its picture from the margin, its name at 71"
+    );
+    assert_eq!(word(&s, "system monitor"), (71.0, 97.0 + 44.0 + 44.0 - M.sup, Size::Small, false));
     assert_eq!(word(&s, "foot").1, 97.0 + 44.0 + 56.0 + 23.0 - M.up);
     assert_eq!(
         word(&s, "web"),
@@ -831,11 +843,11 @@ fn settings_are_rows_of_one_line_under_their_groups() {
     assert_eq!(heading(&s, "appearance"), (48.0, 97.0 + 24.0 - M.sup), "appearance first (v0.166)");
     // v0.169: the first setting under its group, one line as home's: its name, then what it is set to in a column
     let name = words(&s).into_iter().find(|w| w.0 == "theme" && w.3 == Size::Main).expect("the theme setting");
-    assert_eq!(name.1, 76.0, "after its drawing");
+    assert_eq!(name.1, 48.0, "its drawing in the margin, its name at 49 (line 063)");
     assert_eq!(
         drawn(&s, "theme"),
-        [(48.0, 97.0 + 36.0 + 14.0, 16.0, ACCENT)],
-        "the lit setting's drawing in the accent"
+        [(24.0, 97.0 + 36.0 + 14.0, 16.0, ACCENT)],
+        "the lit setting's drawing in the accent, in the margin"
     );
     assert!(name.4, "the lit setting's name is bold");
     assert!(fills(&s, LIT).contains(&(0.0, 97.0 + 36.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
@@ -1145,10 +1157,12 @@ fn help_is_its_keys_by_group_and_a_sheet_in_a_wide_window() {
     let big: Vec<_> = words(&wide).into_iter().filter(|w| w.3 == Size::Title).collect();
     assert_eq!((big.len(), big[0].0.as_str(), big[0].1, big[0].2), (1, "Enter", 792.0, 97.0 + 115.0 - key.1));
     assert_eq!(word(&wide, "open the selected row").2, Size::Main);
-    let group = words(&wide)
-        .into_iter()
-        .find(|w| w.0 == "files" && w.1 == 1548.0)
-        .expect("files among the groups");
+    let group = words(&wide).into_iter().find(|w| w.0 == "files" && w.1 > 1500.0).unwrap_or_else(|| {
+        panic!(
+            "files among the groups: {:?}",
+            words(&wide).iter().filter(|w| w.0 == "files").collect::<Vec<_>>()
+        )
+    });
     assert!(matches!(wide.hit(1600.0, group.2 + 4.0), Some(Target::Pick(_))), "a group is a click away");
 }
 
@@ -1207,8 +1221,8 @@ fn a_places_row_is_one_line_its_words_in_a_column() {
     let s = scene(&mut a, 600.0, 800.0);
     let (nx, ny, ..) = word(&s, "check");
     let (wx, wy, ws, _) = word(&s, "not checked yet");
-    assert_eq!((nx, wx, ws), (76.0, 200.0, Size::Small), "its words in the column beside its name");
-    assert_eq!(drawn(&s, "check"), [(48.0, 97.0 + 14.0, 16.0, ACCENT)], "system's check, lit");
+    assert_eq!((nx, wx, ws), (48.0, 200.0, Size::Small), "its words in the column beside its name");
+    assert_eq!(drawn(&s, "check"), [(24.0, 97.0 + 14.0, 16.0, ACCENT)], "system's check, lit, in the margin");
     assert_eq!(drawn(&s, "space").len(), 1);
     assert!((wy - ny).abs() < 8.0, "on the name's line: {ny} {wy}");
     assert!(words(&s).iter().all(|w| w.0 != "\u{203a}"), "no arrow: every row of a place opens or acts");
@@ -1348,7 +1362,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     word(&s, "10 apps");
     let foots: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "foot").collect();
     assert!(
-        foots.iter().any(|w| w.1 == 96.0) && foots.iter().any(|w| w.1 > 296.0 && w.4),
+        foots.iter().any(|w| w.1 == 71.0) && foots.iter().any(|w| w.1 > 296.0 && w.4),
         "its name in the list and, bold, over its details"
     );
     let (x, y, _, bold) = word(&s, "open");
@@ -1609,8 +1623,12 @@ fn a_larger_text_grows_every_length() {
     };
     a.size = size(&a, &big, 900.0, 1200.0);
     let s = build(&a, &nord(), &big, 900.0, 1200.0, &[]);
-    assert_eq!(word(&s, "apps"), (114.0, 108.0 + 42.0 - 24.0, Size::Main, true));
-    assert_eq!(drawn(&s, "apps"), [(72.0, 129.0, 24.0, ACCENT)], "the drawing grows with the text");
+    assert_eq!(word(&s, "apps"), (72.0, 108.0 + 42.0 - 24.0, Size::Main, true));
+    assert_eq!(
+        drawn(&s, "apps"),
+        [(36.0, 129.0, 24.0, ACCENT)],
+        "the drawing grows with the text, in the margin"
+    );
     assert!(fills(&s, LIT).contains(&(0.0, 108.0, 900.0, 66.0)));
 }
 

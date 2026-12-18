@@ -54,24 +54,19 @@ text 248 373 Main 9ea5b2 false "▰"
 text 258 373 Main 9ea5b2 false "▱"
 text 278 373 Main aeb5c2 false "off"
 text 792 140 Title d8dee9 false "speed"
-text 1528 113 Main d8dee9 false " "
-text 1548 113 Main d8dee9 false "slowest"
-text 1528 157 Main d8dee9 false " "
-text 1548 157 Main d8dee9 false "slow"
-text 1528 201 Main 88c0d0 false "✓"
-text 1548 201 Main d8dee9 false "standard"
-text 1528 245 Main d8dee9 false " "
-text 1548 245 Main d8dee9 false "fast"
-text 1528 289 Main d8dee9 false " "
-text 1548 289 Main d8dee9 false "fastest"
-text 1528 345 Main d8dee9 false " "
+text 1528 113 Main d8dee9 false "slowest"
+text 1528 157 Main d8dee9 false "slow"
+text 1519 201 Main 88c0d0 false "✓"
+text 1528 201 Main d8dee9 false "standard"
+text 1528 245 Main d8dee9 false "fast"
+text 1528 289 Main d8dee9 false "fastest"
 fill 1811 346 37 21 4c525e
 fill 1811 346 37 1 aeb5c2
 fill 1811 366 37 1 aeb5c2
 fill 1811 347 1 19 aeb5c2
 fill 1847 347 1 19 aeb5c2
 text 1819 349 Small d8dee9 false "← →"
-text 1548 345 Main d8dee9 false "change"
+text 1528 345 Main d8dee9 false "change"
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

@@ -81,20 +81,17 @@ text 248 701 Main 9ea5b2 false "▰"
 text 258 701 Main 9ea5b2 false "▱"
 text 278 701 Main aeb5c2 false "off"
 text 792 140 Title d8dee9 false "top"
-text 1528 113 Main 88c0d0 false "✓"
-text 1548 113 Main d8dee9 false "top"
-text 1528 157 Main d8dee9 false " "
-text 1548 157 Main d8dee9 false "bottom"
-text 1528 201 Main d8dee9 false " "
-text 1548 201 Main d8dee9 false "hidden"
-text 1528 257 Main d8dee9 false " "
+text 1519 113 Main 88c0d0 false "✓"
+text 1528 113 Main d8dee9 false "top"
+text 1528 157 Main d8dee9 false "bottom"
+text 1528 201 Main d8dee9 false "hidden"
 fill 1811 258 37 21 4c525e
 fill 1811 258 37 1 aeb5c2
 fill 1811 278 37 1 aeb5c2
 fill 1811 259 1 19 aeb5c2
 fill 1847 259 1 19 aeb5c2
 text 1819 261 Small d8dee9 false "← →"
-text 1548 257 Main d8dee9 false "change"
+text 1528 257 Main d8dee9 false "change"
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

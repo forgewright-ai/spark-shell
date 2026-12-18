@@ -31,12 +31,12 @@ text 160 70 Small d8dee9 false "idioma y región"
 fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
 fill 0 97 3 44 88c0d0
-text 68 109 Main d8dee9 true "english"
-text 68 153 Main d8dee9 false "español"
-text 68 197 Main d8dee9 false "português (Brasil)"
-text 48 241 Main 88c0d0 false "✓"
-text 68 241 Main d8dee9 false "seguir el sistema"
-text 68 301 Main d8dee9 false "fechas, números y tamaños siguen el idioma"
+text 48 109 Main d8dee9 true "english"
+text 48 153 Main d8dee9 false "español"
+text 48 197 Main d8dee9 false "português (Brasil)"
+text 27 241 Main 88c0d0 false "✓"
+text 48 241 Main d8dee9 false "seguir el sistema"
+text 48 301 Main d8dee9 false "fechas, números y tamaños siguen el idioma"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e

@@ -1,8 +1,8 @@
 //! Where a list's rows go (#a6-home-redesign): the rows come in made (scene::rows_of says what is on the screen),
 //! and this module places and draws them in their box. It never sees the app.
 use super::{
-    cells, choice, cut_middle, frame, icon_room, screens, Area, End, Icon, ListBox, Mark, Pen, PictureAt, Row, Scrolled, Shape, Size, Step, Target, DRAWN,
-    DRAWN_AIR, K, ROW, ROW_MAX,
+    cells, choice, cut_middle, frame, screens, Area, End, Icon, ListBox, Mark, Pen, PictureAt, Row, Scrolled, Shape, Size, Step, Target, DRAWN, DRAWN_AIR, K,
+    ROW, ROW_MAX,
 };
 
 /// The grid's lengths, in the sheets' pixels (R9): what 1b's grid makes one place of.
@@ -18,6 +18,41 @@ const BASELINE: f64 = 6.0;
 const END_AIR: f64 = 8.0;
 /// The least air between a name and its value.
 const VALUE_AIR: f64 = 16.0;
+
+/// Where a row with a picture starts its name, from the list's edge: the one other left edge (line 065).
+const PICTURE_NAME: f64 = 47.0;
+
+impl Pen<'_> {
+    /// A row's icon in the margin (lines 063, 065): a drawing under the menu sign, the name where every name starts;
+    /// a picture from the margin line, the name at the picture's edge. How far past `x` the name starts.
+    fn margin_icon(&mut self, icon: &Icon, c: &Placed, side: f64) -> f64 {
+        let m = *self.m;
+        match icon {
+            Icon::Drawn(_) => {
+                self.row_icon(icon, c.area.left, c.mid, 0.0, 0.0, c.on);
+                0.0
+            }
+            _ => {
+                self.row_icon(icon, c.area.left, c.mid, side, 0.0, c.on);
+                (c.area.left + m.px(PICTURE_NAME) - c.x).max(0.0)
+            }
+        }
+    }
+
+    /// A row's sign in the margin (lines 052, 053, 062): the tick of the one in use, a live dot, a cross.
+    fn margin_sign(&mut self, sign: &str, c: &Placed, base: f64) {
+        let (t, g) = (self.t, self.glyphs);
+        let (glyph, color) = match sign {
+            "dot" => (g.dot, t.accent),
+            "ring" => (g.ring, t.ink),
+            "check" => (crate::ui::CHECK, t.accent),
+            "cross" => (crate::ui::CROSS, t.alarm),
+            _ => return,
+        };
+        let x = c.area.left + ((self.m.px(16.0) - self.width(glyph, Size::Main)) / 2.0).round();
+        self.text(x, base, glyph, Size::Main, color, false);
+    }
+}
 
 /// The lit row's bar at the list's edge (line 068).
 const LIT_BAR: f64 = 3.0;
@@ -76,12 +111,8 @@ struct Placed {
     mid: f64,
     /// Where the group's second words stand, from the list's left edge.
     column: f64,
-    /// How far a choice's name starts past `x`, where the rows around it keep a check's room.
-    set_in: f64,
     pick: Option<usize>,
     on: bool,
-    /// The list keeps a check's room on every row.
-    checked: bool,
     /// Every key keeps the chevron's room.
     beside: bool,
 }
@@ -123,16 +154,13 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         h: view,
     });
     let said = pen.column.take();
-    // a list with a row checked (a pick list) keeps the check's room on every row, so its names stand in one line
-    // and stay there as the check moves from group to group
-    let checked = rows.iter().any(|r| matches!(&r.k, K::One { sign: "check", .. }));
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
-    let (mut column, mut set_in) = (m.px(COLUMN_LEAST), 0.0);
+    let mut column = m.px(COLUMN_LEAST);
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if matches!(row.k, K::Head(..)) || at == 0 {
-            (column, set_in) = group_column(pen, rows, at, area, checked, said);
+            column = group_column(pen, rows, at, area, said);
         }
         let (top, h) = (y, row.h);
         y += h;
@@ -153,10 +181,8 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
             // on a whole pixel: a row of an odd height would set its words half a pixel down, blurred
             mid: (top + h / 2.0).floor(),
             column,
-            set_in,
             pick: row.pick,
             on,
-            checked,
             beside,
         };
         draw_row(pen, &row.k, &c);
@@ -167,40 +193,33 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     off
 }
 
-/// A group's second words' column, past its longest name, and how far a choice's name starts in, from the group
-/// that starts at `at`. A column the page set stands for every group.
-fn group_column(pen: &Pen, rows: &[Row], at: usize, area: Area, checked: bool, said: Option<f64>) -> (f64, f64) {
+/// A group's second words' column, past its longest name, from the group that starts at `at`. A column the page set
+/// stands for every group.
+fn group_column(pen: &Pen, rows: &[Row], at: usize, area: Area, said: Option<f64>) -> f64 {
     let m = pen.m;
-    let group = || {
-        rows[at..]
-            .iter()
-            .skip(usize::from(matches!(rows[at].k, K::Head(..))))
-            .take_while(|r| !matches!(r.k, K::Head(..)))
-    };
-    // a switch among rows that keep the check's room starts its name with theirs
-    let set_in = if group().any(|r| matches!(&r.k, K::One { sign: "check", .. })) {
-        2.0 * m.cw
-    } else {
-        0.0
-    };
+    let group = rows[at..]
+        .iter()
+        .skip(usize::from(matches!(rows[at].k, K::Head(..))))
+        .take_while(|r| !matches!(r.k, K::Head(..)));
     // the names of the rows that have second words: a row with none (a note, a new reminder) moves no column
-    // (v0.176.3: the Calendar's time stood past "no reminders ahead")
-    let names = group()
+    // (v0.176.3: the Calendar's time stood past "no reminders ahead"); a sign or a drawing stands in the margin
+    let names = group
         .filter_map(|r| match &r.k {
-            K::One { name, icon, sign, words, .. } if !words.is_empty() => Some(
+            K::One { name, icon, words, .. } if !words.is_empty() => Some(
                 cells(name) as f64 * m.cw
-                    + icon.as_ref().map_or(0.0, |i| icon_room(m, i, 24.0, 12.0))
-                    + if !sign.is_empty() || checked { 2.0 * m.cw } else { 0.0 },
+                    + match icon {
+                        Some(Icon::Drawn(_)) | None => 0.0,
+                        Some(_) => m.px(PICTURE_NAME - 24.0),
+                    },
             ),
-            K::Dest(name, words, _) if !words.is_empty() => Some(cells(name) as f64 * m.cw + m.px(DRAWN + DRAWN_AIR)),
+            K::Dest(name, words, _) if !words.is_empty() => Some(cells(name) as f64 * m.cw),
             K::File { name, dir, .. } => Some((cells(name) + usize::from(*dir)).min(30) as f64 * m.cw + m.px(DRAWN + DRAWN_AIR)),
             _ => None,
         })
         .fold(0.0, f64::max);
-    let column = said.unwrap_or_else(|| {
+    said.unwrap_or_else(|| {
         (m.px(NAME_AIR) + names + m.px(NAME_AIR)).clamp(m.px(COLUMN_LEAST), ((area.right - area.left) * 0.55).round().max(m.px(COLUMN_LEAST)))
-    });
-    (column, set_in)
+    })
 }
 
 /// The lit row's bar fills the line end to end, and the whole of a row that can be lit takes the click.
@@ -244,7 +263,6 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
             ch,
             choice::At {
                 x: c.x,
-                set_in: c.set_in,
                 top: c.top,
                 area: c.area,
                 pick: c.pick,
@@ -335,7 +353,7 @@ fn head(pen: &mut Pen, c: &Placed, text: &str, click: Option<&str>) {
 fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) {
     let (m, t, on) = (*pen.m, pen.t, c.on);
     let base = c.mid + m.px(BASELINE);
-    let x = c.x + pen.row_icon(&Icon::Drawn(icon), c.x, c.mid, 0.0, 0.0, on);
+    let x = c.x + pen.margin_icon(&Icon::Drawn(icon), c, 0.0);
     pen.text(x, base, name, Size::Main, t.ink, on);
     // every place opens a page: the chevron at the row's end, the words before it
     let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.px(END_AIR);
@@ -355,7 +373,7 @@ fn app_row(pen: &mut Pen, c: &Placed, name: &str, role: &str, icon: Option<&Icon
         c.end
     };
     if let Some(icon) = icon {
-        nx += pen.row_icon(icon, x, mid, side, m.px(16.0), on);
+        nx += pen.margin_icon(icon, c, side);
     }
     let (nb, rb) = if role.is_empty() {
         (mid + m.px(6.0), 0.0)
@@ -397,25 +415,13 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     else {
         return;
     };
-    let (m, t, glyphs, x, mid, on) = (*pen.m, pen.t, pen.glyphs, c.x, c.mid, c.on);
+    let (m, t, x, mid, on) = (*pen.m, pen.t, c.x, c.mid, c.on);
     let base = mid + m.px(BASELINE);
     let mut nx = x;
     if let Some(icon) = icon {
-        nx += pen.row_icon(icon, x, mid, m.px(24.0), m.px(12.0), on);
+        nx += pen.margin_icon(icon, c, m.px(24.0));
     }
-    if !sign.is_empty() {
-        let (glyph, color) = match *sign {
-            "dot" => (glyphs.dot, t.accent),
-            "ring" => (glyphs.ring, t.ink),
-            "check" => (crate::ui::CHECK, t.accent),
-            "cross" => (crate::ui::CROSS, t.alarm),
-            _ => (" ", t.ink),
-        };
-        pen.text(nx, base, glyph, Size::Main, color, false);
-        nx += 2.0 * m.cw;
-    } else if c.checked {
-        nx += 2.0 * m.cw;
-    }
+    pen.margin_sign(sign, c, base);
     if !swatch.is_empty() {
         let s = m.px(12.0);
         for (i, col) in swatch.iter().take(6).enumerate() {
