@@ -1960,8 +1960,10 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
 fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_space() {
     let mut a = files();
     (a.in_list, a.sel, a.list_keys) = (true, 3, true); // diagram.png
+    common::picture(&a, 600.0, 834.0, "103-files-keys"); // the four places, select the third (lines 103 and 112)
     a.hint_key(HintKey::Actions);
     assert!(a.files_panel() && !a.files.pane, "F9: the panel, with the keys");
+    common::picture(&a, 600.0, 834.0, "113-files-panel");
     assert!(a.in_list && a.sel == 0, "on its first action");
     a.files_follow();
     assert!(a.files.peek.is_none(), "nothing is asked for before Space");
