@@ -8380,6 +8380,8 @@ mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
 [ "$(grep -c '' "$H/tools.all")" = 305 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
     && ok "provide: the thirty-five sections hold the 305 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+_tk=$(jq -rs '[.[] | select([.. | objects | .kind? | strings] != []) | .name] | join(" ")' "$H/tools.all" 2>&1)
+[ -z "$_tk" ] && ok "provide: no tool on tools/list says a kind: a row's kind is for drawing, never for the model (#a6-home-redesign)" || bad "a kind on tools/list" "$_tk"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"
@@ -15567,6 +15569,14 @@ _sw=$(jq -rs 'def side: . == "on" or . == "off";
     "\([.[] | select(.switch != null) | .id] | unique | length) \([.[] | select(old) | .id] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
 case $_sw in [0-9]*' ') ok "provide: every row that is on or off is a switch, one form on every page ($_sw switches)" ;;
     *) bad "on and off rows" "$_sw" ;; esac
+
+# a row says its kind (#a6-home-redesign, prep A): one of nine words, or none where its provider cannot say yet. A switch
+# says switch, a step a choice (a list) or an amount: the form the dialog draws it in today
+_kd=$(jq -rs '["goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note"] as $nine
+    | def drawn: if .switch != null then "switch" elif .step != null then (if .step.kind == "list" then "choice" else "amount" end) else .kind end;
+    "\([.[] | select(.kind != null) | .id] | unique | length) \([.[] | select((.kind != null and (.kind | IN($nine[]) | not)) or .kind != drawn) | "\(.id): \(.kind)"] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
+case $_kd in [0-9]*' ') ok "provide: every row with a kind says one of the nine words, every switch and step the kind it is drawn as ($_kd rows)" ;;
+    *) bad "row kinds" "$_kd" ;; esac
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part

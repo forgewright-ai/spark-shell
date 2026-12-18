@@ -647,7 +647,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
         def show_row($now; $key; $tool; $arg): (($own | split(" ") | index($key)) != null) as $mine
             | .step = {values: [{shown: ("icons" | tr), sent: "icons"}, {shown: ("names" | tr), sent: "names"}, {shown: ("the theme\u0027s" | tr), sent: "theme"}],
                        at: (if $mine then ((["icons", "names"] | index($now)) // 0) else 2 end),
-                       set: {name: $tool, arguments: {}}, key: $arg, words: ["back", "next"], kind: "list"}
+                       set: {name: $tool, arguments: {}}, key: $arg, words: ["back", "next"], kind: "list"} | .kind = "choice"
             | .columns = (if $mine then [] else [("the theme gives %s" | trf($now | tr))] end);
             $chipf[0] as $chips | .rows |= map(
                 (if $s == "theme" and ((.group // "") | test("^(dark|light|custom)$")) and $chips[.text] != null then .chip = $chips[.text] else . end)
@@ -655,113 +655,113 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    then .quiet = true | .look = {name: "theme_preview", arguments: {name: .tool.arguments.name}} else . end)   # kept in place, looked at while lit
                 | (if $s == "theme" and .id == "theme:row:text-size" then
                      ((($size | tonumber? // 12) | if . < 6 then 6 elif . > 40 then 40 else . end) - 6) as $at
-                     | .step = {values: [range(6; 41) | tostring | {shown: ., sent: .}], at: $at, set: {name: "theme_text", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"}
+                     | .step = {values: [range(6; 41) | tostring | {shown: ., sent: .}], at: $at, set: {name: "theme_text", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"} | .kind = "amount"
                    elif $s == "theme" and .id == "theme:row:transparency" then
                      (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"]}
-                   elif $s == "theme" and .id == "theme:row:clock" then .switch = {on: $clock, turn_on: {name: "theme_clock", arguments: {to: "on"}}, turn_off: {name: "theme_clock", arguments: {to: "off"}}}
+                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"]} | .kind = "amount"
+                   elif $s == "theme" and .id == "theme:row:clock" then .switch = {on: $clock, turn_on: {name: "theme_clock", arguments: {to: "on"}}, turn_off: {name: "theme_clock", arguments: {to: "off"}}} | .kind = "switch"
                    elif $s == "bar" and .id == "bar:row:show" then   # one choice on three pages (#a5-cascade): icons or names, the same two words
                      show_row($barshow; "BAR_SHOW"; "bar_view"; "state")
-                   elif $s == "bar" and .id == "bar:row:motion" then .switch = {on: ($barmotion != "no"), turn_on: {name: "bar_motion", arguments: {state: "on"}}, turn_off: {name: "bar_motion", arguments: {state: "off"}}}
+                   elif $s == "bar" and .id == "bar:row:motion" then .switch = {on: ($barmotion != "no"), turn_on: {name: "bar_motion", arguments: {state: "on"}}, turn_off: {name: "bar_motion", arguments: {state: "off"}}} | .kind = "switch"
                    elif $s == "bar" and .id == "bar:row:pad-place" then   # the place of the pad: on the bar, or an edge at the place along it it has, else its middle; free where it is
                      ($pad.place | split(" ")) as $w | ($pad | {width, side, height}) as $size
                      | ([{shown: "on the bar", sent: "bar"}] + (["top", "bottom", "left", "right"] | map(. as $e | {shown: ., sent: (if $w[0] == $e then $pad.place else $e + " center" end)}))
                         + (if $w[0] == "free" then [{shown: "free", sent: $pad.place}] else [] end)) as $v
-                     | .step = {values: $v, at: (($v | map(.sent) | index($pad.place)) // 0), set: {name: "pad_place", arguments: $size}, key: "place", words: ["back", "next"], kind: "list"}
+                     | .step = {values: $v, at: (($v | map(.sent) | index($pad.place)) // 0), set: {name: "pad_place", arguments: $size}, key: "place", words: ["back", "next"], kind: "list"} | .kind = "choice"
                    elif $s == "bar" and (.id == "bar:row:pad-width" or .id == "bar:row:pad-side" or .id == "bar:row:pad-height") then   # a size in pixels, the one in use kept among them
                      (.id | ltrimstr("bar:row:pad-")) as $k | ($pad[$k] | tonumber? // 0) as $cur
                      | ((if $k == "width" then [0, 240, 360, 480, 720, 960] elif $k == "side" then [36, 72, 108, 144] else [0, 72, 108, 144, 216] end) + [$cur] | unique) as $nums
                      | ($pad | {place, width, side, height} | del(.[$k])) as $rest
                      | .step = {values: [$nums[] | {shown: (if . == 0 and $k == "width" then "full" elif . == 0 then "as needed" else (tostring as $t | "%s px" | trf($t)) end), sent: tostring}],
-                                at: ($nums | index($cur)), set: {name: "pad_place", arguments: (($rest | with_entries(select(.key != "place"))) + {place: $pad.place})}, key: $k, words: ["less", "more"], number: true}
+                                at: ($nums | index($cur)), set: {name: "pad_place", arguments: (($rest | with_entries(select(.key != "place"))) + {place: $pad.place})}, key: $k, words: ["less", "more"], number: true} | .kind = "amount"
                    elif $s == "bar" and .id == "bar:row:pad-show" then
                      show_row($pad.view; "PAD_SHOW"; "pad_view"; "view")
-                   elif $s == "bar" and .id == "bar:row:pad-band" then .switch = {on: ($pad.band == "on"), turn_on: {name: "pad_band", arguments: {state: "on"}}, turn_off: {name: "pad_band", arguments: {state: "off"}}}
+                   elif $s == "bar" and .id == "bar:row:pad-band" then .switch = {on: ($pad.band == "on"), turn_on: {name: "pad_band", arguments: {state: "on"}}, turn_off: {name: "pad_band", arguments: {state: "off"}}} | .kind = "switch"
                    elif $s == "home" and .id == "home:row:show" then
                      show_row($homeshow; "HOME_SHOW"; "home_view"; "to")
                    elif $s == "home" and .id == "home:row:app-spacing" then
                      ["none", "groups", "rows"] as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($spacing)) // 1), set: {name: "home_spacing", arguments: {}}, key: "to", words: ["less", "more"]}
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($spacing)) // 1), set: {name: "home_spacing", arguments: {}}, key: "to", words: ["less", "more"]} | .kind = "amount"
                    elif $s == "home" and (.id == "home:row:semantic" or .id == "home:row:attach" or .id == "home:row:model" or .id == "home:row:clipboard") then
                      (.id | ltrimstr("home:row:")) as $k
-                     | .switch = {on: ($home[$k] != "no"), turn_on: {name: ("home_" + $k), arguments: {state: "on"}}, turn_off: {name: ("home_" + $k), arguments: {state: "off"}}}
+                     | .switch = {on: ($home[$k] != "no"), turn_on: {name: ("home_" + $k), arguments: {state: "on"}}, turn_off: {name: ("home_" + $k), arguments: {state: "off"}}} | .kind = "switch"
                    elif $s == "home" and .id == "home:row:types" then .columns = [$home.types] | .tool = {name: "home_types", arguments: {}, ask: ["types"]}
                    elif $s == "home" and .id == "home:row:talk" then .tool = {name: "home_talk", arguments: {}} | .sign = "opens"   # a page of the dialog: click to talk, or off
                    elif $s == "home" and .id == "home:row:no-spark" then .muted = true
                    elif $s == "theme" and .id == "theme:row:icon-set" then
                      (["stone", "star", "banner"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($family) // 0), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"}
+                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($family) // 0), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} | .kind = "choice"
                    elif $s == "theme" and .id == "theme:row:font" and $face != "" then
                      (["neon", "argon", "xenon", "radon", "krypton"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($face)), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"}
+                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($face)), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} | .kind = "choice"
                    elif $s == "theme" and .id == "theme:row:font" then .columns = ["yours"]   # a face of your own: no step
                    elif $s == "theme" and (.id | startswith("theme:row:app-")) then
                      (.id | ltrimstr("theme:row:app-")) as $k | (first($apps | split("\n")[] | split("\t") | select(.[0] == $k)) // []) as $a
-                     | if $a[1] == "true" then .switch = {on: ($a[2] == "true"), turn_on: {name: ("theme_" + $k), arguments: {to: "on"}}, turn_off: {name: ("theme_" + $k), arguments: {to: "off"}}}
+                     | if $a[1] == "true" then .switch = {on: ($a[2] == "true"), turn_on: {name: ("theme_" + $k), arguments: {to: "on"}}, turn_off: {name: ("theme_" + $k), arguments: {to: "off"}}} | .kind = "switch"
                        else .columns = [$a[3] // ""] | .muted = true end
-                   elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}}
+                   elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}} | .kind = "switch"
                    elif $s == "bar" and .id == "bar:row:size" then   # auto first, with its own size, then every size: one list whatever is in use
                      (($barsize | tonumber? // 11) | if . < 6 then 6 elif . > 40 then 40 else . end) as $a
                      | ([{shown: ("auto %s" | trf($a | tostring)), sent: "auto"}] + [range(6; 41) | tostring | {shown: ., sent: .}]) as $v
-                     | .step = {values: $v, at: (($v | map(.sent) | index($bartext)) // 0), set: {name: "bar_size", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"}
+                     | .step = {values: $v, at: (($v | map(.sent) | index($bartext)) // 0), set: {name: "bar_size", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"} | .kind = "amount"
                    elif $s == "home" and .id == "home:row:size" then   # auto first, with the text size, then every size, as on the bar page
                      (($homesize | tonumber? // 12) | if . < 6 then 6 elif . > 40 then 40 else . end) as $a
                      | ([{shown: ("auto %s" | trf($a | tostring)), sent: "auto"}] + [range(6; 41) | tostring | {shown: ., sent: .}]) as $v
-                     | .step = {values: $v, at: (($v | map(.sent) | index($hometext)) // 0), set: {name: "home_size", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"}
+                     | .step = {values: $v, at: (($v | map(.sent) | index($hometext)) // 0), set: {name: "home_size", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"} | .kind = "amount"
                    elif $s == "bar" and .id == "bar:row:workspaces" then
                      ([range(1; 11) | tostring]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($barws)) // 4), set: {name: "bar_workspaces", arguments: {}}, key: "count", words: ["fewer", "more"]}
-                   elif $s == "bar" and .id == "bar:row:tray" then .switch = {on: ($tray == "yes"), turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}}
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($barws)) // 4), set: {name: "bar_workspaces", arguments: {}}, key: "count", words: ["fewer", "more"]} | .kind = "amount"
+                   elif $s == "bar" and .id == "bar:row:tray" then .switch = {on: ($tray == "yes"), turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}} | .kind = "switch"
                    elif $s == "bar" and $barmods[.id] != null then   # a module: how much of it the bar shows, a value; where it stands, a move (v0.171)
                      $barmods[.id] as $m | (if $m.level then ["hidden", "shown", "pinned", "gauge"] else ["hidden", "shown"] end) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($m.value)) // 1), set: {name: "bar_module", arguments: {name: $m.name}}, key: "to", words: ["less", "more"]}
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($m.value)) // 1), set: {name: "bar_module", arguments: {name: $m.name}}, key: "to", words: ["less", "more"]} | .kind = "amount"
                      | (if $m.movable then .place = {up: {name: "bar_move", arguments: {name: $m.name, to: "left"}}, down: {name: "bar_move", arguments: {name: $m.name, to: "right"}}} else . end)
                      | (if $m.page != "" then .more = ((.more // []) + [{name: "bar_settings", arguments: {name: $m.name, page: $m.page}, said: "its settings"}]) else . end)   # its own settings, a page of home (#a5-bar-module-row)
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:speed") then   # the speed in words, a value of your own kept among them
                      ($input[($s | ascii_upcase) + "_SPEED"] | tonumber? // 0) as $cur | (([-1, -0.5, 0, 0.5, 1] + [$cur]) | unique) as $v
                      | .step = {values: [$v[] | {shown: ($speeds[tostring] // tostring | tr), sent: tostring}],
-                                at: ($v | index($cur)), set: {name: ($s + "_speed"), arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
+                                at: ($v | index($cur)), set: {name: ($s + "_speed"), arguments: {}}, key: "value", words: ["slower", "faster"], number: true} | .kind = "amount"
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:scroll-speed") then
                      (["0.5", "1", "1.5", "2", "3"]) as $v
                      | .step = {values: [$v[] | {shown: (if . == "1" then "standard" | tr else (. + "x" | sub("[.]"; $pt)) end), sent: .}], at: (($v | index($input[($s | ascii_upcase) + "_SCROLL_SPEED"])) // 1),
-                                set: {name: ($s + "_scroll_speed"), arguments: {}}, key: "value", words: ["less", "more"]}
+                                set: {name: ($s + "_scroll_speed"), arguments: {}}, key: "value", words: ["less", "more"]} | .kind = "amount"
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:natural-scroll") then
-                     .switch = {on: ($input[($s | ascii_upcase) + "_SCROLL"] == "on"), turn_on: {name: ($s + "_scroll"), arguments: {state: "on"}}, turn_off: {name: ($s + "_scroll"), arguments: {state: "off"}}}
+                     .switch = {on: ($input[($s | ascii_upcase) + "_SCROLL"] == "on"), turn_on: {name: ($s + "_scroll"), arguments: {state: "on"}}, turn_off: {name: ($s + "_scroll"), arguments: {state: "off"}}} | .kind = "switch"
                    elif $s == "mouse" and .id == "mouse:row:acceleration" then
                      (["adaptive", "flat"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_ACCEL)) // 0), set: {name: "mouse_acceleration", arguments: {}}, key: "profile", words: ["back", "next"], kind: "list"}
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_ACCEL)) // 0), set: {name: "mouse_acceleration", arguments: {}}, key: "profile", words: ["back", "next"], kind: "list"} | .kind = "choice"
                    elif $s == "mouse" and .id == "mouse:row:primary-button" then
                      (["left", "right"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_PRIMARY)) // 0), set: {name: "mouse_primary", arguments: {}}, key: "button", words: ["back", "next"], kind: "list"}
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_PRIMARY)) // 0), set: {name: "mouse_primary", arguments: {}}, key: "button", words: ["back", "next"], kind: "list"} | .kind = "choice"
                    elif $s == "touchpad" and .id == "touchpad:row:tap-to-click" then
-                     .switch = {on: ($input.TOUCHPAD_TAP == "on"), turn_on: {name: "touchpad_tap", arguments: {state: "on"}}, turn_off: {name: "touchpad_tap", arguments: {state: "off"}}}
+                     .switch = {on: ($input.TOUCHPAD_TAP == "on"), turn_on: {name: "touchpad_tap", arguments: {state: "on"}}, turn_off: {name: "touchpad_tap", arguments: {state: "off"}}} | .kind = "switch"
                    elif $s == "touchpad" and .id == "touchpad:row:right-click" then
                      (["standard", "fingers", "corners"]) as $v
                      | .step = {values: [{shown: "standard", sent: "standard"}, {shown: "two fingers", sent: "fingers"}, {shown: "the corner", sent: "corners"}], at: (($v | index($input.TOUCHPAD_CLICK)) // 0),
-                                set: {name: "touchpad_click", arguments: {}}, key: "method", words: ["back", "next"], kind: "list"}
+                                set: {name: "touchpad_click", arguments: {}}, key: "method", words: ["back", "next"], kind: "list"} | .kind = "choice"
                    elif $s == "touchpad" and .id == "touchpad:row:off-while-typing" then
-                     .switch = {on: ($input.TOUCHPAD_TYPING_OFF == "on"), turn_on: {name: "touchpad_typing_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_typing_off", arguments: {state: "off"}}}
+                     .switch = {on: ($input.TOUCHPAD_TYPING_OFF == "on"), turn_on: {name: "touchpad_typing_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_typing_off", arguments: {state: "off"}}} | .kind = "switch"
                    elif $s == "touchpad" and .id == "touchpad:row:off-with-mouse" then
-                     .switch = {on: ($input.TOUCHPAD_MOUSE_OFF == "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "off"}}}
+                     .switch = {on: ($input.TOUCHPAD_MOUSE_OFF == "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "off"}}} | .kind = "switch"
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-delay" then
                      ($input.KEY_REPEAT_DELAY | tonumber? // 600) as $cur | (([250, 400, 600, 1000] + [$cur]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: (tostring as $t | "%s ms" | trf($t)), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true}
+                     | .step = {values: [$v[] | {shown: (tostring as $t | "%s ms" | trf($t)), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true} | .kind = "amount"
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-rate" then
                      ($input.KEY_REPEAT_RATE | tonumber? // 25) as $cur | (([0, 15, 25, 40, 60] + [$cur]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else (tostring as $t | "%s a second" | trf($t)) end), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_rate", arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
+                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else (tostring as $t | "%s a second" | trf($t)) end), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_rate", arguments: {}}, key: "value", words: ["slower", "faster"], number: true} | .kind = "amount"
                    elif $s == "keyboard" and .id == "keyboard:row:caps-lock" then
                      (["caps", "control", "escape"]) as $v
                      | .step = {values: [{shown: "Caps Lock", sent: "caps"}, {shown: "Control", sent: "control"}, {shown: "Escape", sent: "escape"}], at: (($v | index($input.KEY_CAPS)) // 0),
-                                set: {name: "keyboard_caps", arguments: {}}, key: "key", words: ["back", "next"], kind: "list"}
+                                set: {name: "keyboard_caps", arguments: {}}, key: "key", words: ["back", "next"], kind: "list"} | .kind = "choice"
                    elif $s == "keyboard" and .id == "keyboard:row:compose-key" then
                      (["none", "ralt", "menu", "rwin"]) as $v
                      | .step = {values: [{shown: "none", sent: "none"}, {shown: "right Alt", sent: "ralt"}, {shown: "Menu", sent: "menu"}, {shown: "right Super", sent: "rwin"}], at: (($v | index($input.KEY_COMPOSE)) // 0),
-                                set: {name: "keyboard_compose", arguments: {}}, key: "key", words: ["back", "next"], kind: "list"}
+                                set: {name: "keyboard_compose", arguments: {}}, key: "key", words: ["back", "next"], kind: "list"} | .kind = "choice"
                    elif $s == "keyboard" and .group == "layouts" and (.sign == "check" or (.tool.name // "") == "keyboard_use") then   # a layout: removed among its steps
                      .more += [{name: "keyboard_remove", arguments: {layout: .text}, said: "remove"}]
                    else . end)
                 | (if $s == "home" and $home.spark == "" and (.id | test("^home:row:(semantic|attach|types|model|talk)$"))
-                       then .muted = true | (if .switch then .switch = null | .tool = null | .columns = [("needs spark" | tr)] else . end) else . end))   # what needs spark, muted where spark is not; a switch that cannot act says why in place of its two words
+                       then .muted = true | (if .switch then .switch = null | del(.kind) | .tool = null | .columns = [("needs spark" | tr)] else . end) else . end))   # what needs spark, muted where spark is not; a switch that cannot act says why in place of its two words
             | (if $s == "theme" then .look_back = {name: "theme_preview", arguments: {name: "off"}}
                  | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", choice:true, columns:[.state],
                               children:"spark-shell://theme/rows/gallery", chip:($chips[.state] // [])}]
@@ -804,18 +804,18 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     (if ($t.arguments | has("state"))
                      then {on: ($t.arguments.state == "off"), turn_on: ($t | .arguments.state = "on"), turn_off: ($t | .arguments.state = "off")}
                      else ($n | sub("_(un)?mute$"; "")) as $d | {on: ($n | endswith("_unmute")), turn_on: {name: ($d + "_mute"), arguments: {}}, turn_off: {name: ($d + "_unmute"), arguments: {}}} end) as $sw
-                    | .also = .text | .text = ($w | tr) | .switch = $sw | .tool = null | .sign = "blank" | .columns = []
+                    | .also = .text | .text = ($w | tr) | .switch = $sw | .kind = "switch" | .tool = null | .sign = "blank" | .columns = []
                     | .id = ($s + ":switch:" + ($n | ltrimstr($s + "_") | ltrimstr("un")) + (if $t.arguments.adapter then ":" + $t.arguments.adapter else "" end)) end)
             | .rows |= map(if ($s == "out" or $s == "mic" or $s == "language") and .switch == null then   # one of several: the check every list of choices has; a dot says a state (connected)
                 (if .sign == "dot" then .sign = "check" elif .sign == "ring" and .tool then .sign = "blank" else . end) else . end)
             # the clock: the panel lists a line for each of its two pairs, the page one row for a pair, its two sides beside the name
             | (if $s == "clock" then .rows |= [.[]
                 | if (.tool.name // "") == "clock_format" then (if .tool.arguments.format == "12" then
-                    {id: "clock:row:format", sign: "blank", text: ("clock" | tr), tool: null, more: [], columns: [], group: null,
+                    {id: "clock:row:format", sign: "blank", text: ("clock" | tr), tool: null, more: [], columns: [], group: null, kind: "choice",
                      step: {values: [{shown: ("12 hour" | tr), sent: "12"}, {shown: ("24 hour" | tr), sent: "24"}], at: (["12", "24"] | index($time.format) // 1),
                             set: {name: "clock_format", arguments: {}}, key: "format", words: ["back", "next"], kind: "list"}} else empty end)
                   elif (.tool.name // "") == "clock_week" then (if .tool.arguments.day == "sunday" then
-                    {id: "clock:row:week", sign: "blank", text: ("week starts on" | tr), tool: null, more: [], columns: [], group: null,
+                    {id: "clock:row:week", sign: "blank", text: ("week starts on" | tr), tool: null, more: [], columns: [], group: null, kind: "choice",
                      step: {values: [{shown: ("sunday" | tr), sent: "sunday"}, {shown: ("monday" | tr), sent: "monday"}], at: (["sunday", "monday"] | index($time.week) // 0),
                             set: {name: "clock_week", arguments: {}}, key: "day", words: ["back", "next"], kind: "list"}} else empty end)
                   else . end] | .short = [.rows[].id] else . end)

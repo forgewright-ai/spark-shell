@@ -107,7 +107,7 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
         def minutes($id; $text; $now; $tool): ($now | tonumber) as $n
             | (([5, 10, 15, 30, 60] + [$n | select(. > 0)] | unique) + [0]) as $v
             | {id: ("display:" + $id), text: $text, group: "idle and lock",
-               step: step([$v[] | {shown: (if . == 0 then ("never" | tr) else (tostring as $t | "%s min" | trf($t)) end), sent: tostring}]; ($n | tostring); $tool; {}; "minutes"; ["sooner", "later"])} | row;
+               kind: "amount", step: step([$v[] | {shown: (if . == 0 then ("never" | tr) else (tostring as $t | "%s min" | trf($t)) end), sent: tostring}]; ($n | tostring); $tool; {}; "minutes"; ["sooner", "later"])} | row;
         ($pictures | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $pic
         | ([outs[] | select(on)] | sort_by(.rect.x, .rect.y)) as $on
         | ($on + ([outs[] | select(on | not)] | sort_by(.name))) as $all
@@ -122,12 +122,12 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
                 tool:{name:"display_back",arguments:$trial,said:"back"},more:[{name:"display_keep",arguments:$trial,said:"keep"}]} | row] end)
             + [($on | if length > 0 then .[] | {name, text: called} else {name: "", text: "brightness"} end) | select($light[.name] != null) | $light[.name] as $n | ([range(5; 101; 5), $n] | unique) as $v
                 | {id: ("display:brightness" + (if .name == "" then "" else ":" + .name end)), text, group: "brightness",
-                   step: step([$v[] | {shown: "\(.)%", sent: tostring}]; ($n | tostring); "display_brightness"; (if .name == "" then {} else {screen: .name} end); "level"; ["dimmer", "brighter"])} | row]
+                   kind: "amount", step: step([$v[] | {shown: "\(.)%", sent: tostring}]; ($n | tostring); "display_brightness"; (if .name == "" then {} else {screen: .name} end); "level"; ["dimmer", "brighter"])} | row]
             + [$touch[] | . as $d | {id: ("display:touch:" + .id), text: .name, group: "touch"}   # a touchscreen or pen: automatic, or the screen it is on; a step label of 12 bytes, so a long name goes by its port
                 + (if (.ok | not) or .shared then {columns: [if .shared then "two share its id" else "an id sway cannot be told" end | tr], muted: true}
                    elif .screen != "auto" and ([$on[].name] | index([$d.screen])) == null then {columns: ["its screen is off or unplugged" | tr],
                      more: ([{name: "display_touch", arguments: {device: .id, screen: "auto"}, said: "automatic"}] + [$on[] | {name: "display_touch", arguments: {device: $d.id, screen: .name}, said: (called as $c | "on %s" | trf($c))}])}
-                   else {step: step([{shown: (if .auto == "*" then "all screens" else "automatic" end), sent: "auto"}] + [$on[] | .name as $p | {shown: (own as $d | called | if utf8bytelength <= 12 then . elif $d != "" and ($d | utf8bytelength) <= 12 and ([outs[] | select(own == $d)] | length) == 1 then $d else $p[0:12] end), sent: $p}];
+                   else {kind: "choice", step: step([{shown: (if .auto == "*" then "all screens" else "automatic" end), sent: "auto"}] + [$on[] | .name as $p | {shown: (own as $d | called | if utf8bytelength <= 12 then . elif $d != "" and ($d | utf8bytelength) <= 12 and ([outs[] | select(own == $d)] | length) == 1 then $d else $p[0:12] end), sent: $p}];
                                     .screen; "display_touch"; {device: .id}; "screen"; ["back", "next"])} end) | row]
             + [minutes("idle"; "idle screen"; $idle; "display_idle"),
                minutes("lock"; "lock"; $lock; "display_lock")])}
@@ -156,31 +156,31 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
                 | ([$s.modes // [] | .[] | select(.width == $cm.width and .height == $cm.height and (.refresh // 0) > 0) | {hz: (.refresh / 10 | round / 100), sent: sent}]
                    | group_by(.hz) | map((map(select(.sent == $now)) + .)[0]) | sort_by(.hz)) as $rates
                 | {id: ($id + "refresh"), text: "refresh rate"}
-                  + (if ($rates | length) > 1 and ($rates | map(.sent) | index([$now])) != null then {step: step([$rates[] | {shown: "\(.hz) Hz", sent}]; $now; "display_mode"; {screen: $n}; "mode"; ["slower", "faster"])}
+                  + (if ($rates | length) > 1 and ($rates | map(.sent) | index([$now])) != null then {kind: "amount", step: step([$rates[] | {shown: "\(.hz) Hz", sent}]; $now; "display_mode"; {screen: $n}; "mode"; ["slower", "faster"])}
                      else {columns: ["\($cm.refresh / 10 | round / 100) Hz"], muted: true} end) | row),
              ((($s.scale // 1) * 10000 | round / 10000) as $c | [0.75, 1, 1.25, 1.5, 2] as $usual
                 | ([$usual[] | select(([. - $c, $c - .] | max) < 0.005)][0] // $c) as $c   # the compositor rounds a scale to a 120th
                 | {id: ($id + "scale"), text: "scale",
-                   step: step([$usual + [$c] | unique[] | {shown: "\(. * 100 | round)%", sent: tostring}]; ($c | tostring); "display_scale"; {screen: $n}; "scale"; ["smaller", "larger"])} | row),
+                   kind: "amount", step: step([$usual + [$c] | unique[] | {shown: "\(. * 100 | round)%", sent: tostring}]; ($c | tostring); "display_scale"; {screen: $n}; "scale"; ["smaller", "larger"])} | row),
              ($s | turn as $t | [{shown: "left", sent: "270"}, {shown: "upright", sent: "normal"}, {shown: "right", sent: "90"}, {shown: "upside down", sent: "180"}] as $v   # sway turns the picture clockwise: 90 is a quarter to the right. Each turn beside the one it is reached from: a step shows the screen so, and keeps what it passes
                 | {id: ($id + "orientation"), text: "orientation"}
                   + (if ($v | map(.sent) | index([$t])) == null then {columns: ["mirrored" | tr], muted: true}   # the tool makes no mirrored one to go back to
-                     else {step: step($v; $t; "display_transform"; {screen: $n}; "transform"; ["turn left", "turn right"])} end) | row)]
-             + [if $s.features.adaptive_sync == true then {id: ($id + "vrr"), text: "variable refresh rate", switch: {on: ($s.adaptive_sync_status == "enabled"),
+                     else {kind: "amount", step: step($v; $t; "display_transform"; {screen: $n}; "transform"; ["turn left", "turn right"])} end) | row)]
+             + [if $s.features.adaptive_sync == true then {id: ($id + "vrr"), text: "variable refresh rate", kind: "switch", switch: {on: ($s.adaptive_sync_status == "enabled"),
                    turn_on: {name: "display_vrr", arguments: {screen: $n, state: "on"}}, turn_off: {name: "display_vrr", arguments: {screen: $n, state: "off"}}}} | row else empty end]
-             + [if $s.features.hdr == true then {id: ($id + "hdr"), text: "HDR", switch: {on: ($s.hdr == true),
+             + [if $s.features.hdr == true then {id: ($id + "hdr"), text: "HDR", kind: "switch", switch: {on: ($s.hdr == true),
                    turn_on: {name: "display_hdr", arguments: {screen: $n, state: "on"}}, turn_off: {name: "display_hdr", arguments: {screen: $n, state: "off"}}}} | row else empty end]
              + [$all[] | select(on and .name != $n) | .name as $o
                 | {id: ($id + "beside:" + $o), text: (called as $c | "beside %s" | trf($c)),
-                   step: step([{shown: "left", sent: "left-of"}, {shown: "right", sent: "right-of"}, {shown: "above", sent: "above"}, {shown: "below", sent: "below"}];
+                   kind: "choice", step: step([{shown: "left", sent: "left-of"}, {shown: "right", sent: "right-of"}, {shown: "above", sent: "above"}, {shown: "below", sent: "below"}];
                               side($s.rect; .rect); "display_place"; {screen: $n, other: $o}; "side"; ["back", "next"])} | row]
              + (if $canmirror == "" then [] else [$all[] | select(on and .name != $n and $mirror[.name] == null) | .name as $o   # a screen that shows another is shown by none
-                | {id: ($id + "mirror:" + $o), text: (called as $c | "mirror %s" | trf($c)), switch: {on: ($mirror[$n] == $o),
+                | {id: ($id + "mirror:" + $o), text: (called as $c | "mirror %s" | trf($c)), kind: "switch", switch: {on: ($mirror[$n] == $o),
                    turn_on: {name: "display_mirror", arguments: {screen: $n, source: $o}}, turn_off: {name: "display_mirror", arguments: {screen: $n, source: "none"}}}} | row] end)
            else [] end) as $rows
         | {title: ($s | called), state: (if $live then $res else "off" end),
            rows: ((if $live and $lit == 1 then [] else
-                    [{id: ($id + "on"), text: "in use", switch: {on: $live, turn_on: {name: "display_on", arguments: {screen: $n}}, turn_off: {name: "display_off", arguments: {screen: $n}}}} | row] end) + $rows)}
+                    [{id: ($id + "on"), text: "in use", kind: "switch", switch: {on: $live, turn_on: {name: "display_on", arguments: {screen: $n}}, turn_off: {name: "display_off", arguments: {screen: $n}}}} | row] end) + $rows)}
         | .short = [.rows[].id]'
 }
 provide_screen_modes() {   # provide_screen_modes NAME -> the resolutions it offers as rows, the largest first, the one in use checked
