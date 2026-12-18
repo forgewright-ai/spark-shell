@@ -11954,3 +11954,190 @@ msgid "%s day ago"
 msgid_plural "%s days ago"
 msgstr[0] "hace %s día"
 msgstr[1] "hace %s días"
+
+# --- a row's sentence (#a6-home-redesign, lines 131 and 157)
+msgid "the bar along the bottom of the screen."
+msgstr "la barra a lo largo del pie de la pantalla."
+
+msgid "no bar: the whole screen is for your windows. Super still opens home."
+msgstr "sin barra: toda la pantalla es para tus ventanas. Super sigue abriendo el inicio."
+
+msgid "how large the words and signs on the bar are; auto follows the text."
+msgstr "qué tan grandes son las palabras y los signos de la barra; auto sigue al texto."
+
+msgid "how many workspaces the bar shows a number for."
+msgstr "cuántos espacios de trabajo muestran un número en la barra."
+
+msgid "the places on the bar as icons, as names, or as the theme draws them."
+msgstr "los lugares de la barra como iconos, como nombres o como los dibuja el tema."
+
+msgid "the icons other apps put on the bar, such as a chat app."
+msgstr "los iconos que otras apps ponen en la barra, como una app de chat."
+
+msgid "the bar moves as things change: a gauge fills, a sign fades."
+msgstr "la barra se mueve cuando algo cambia: un indicador se llena, un signo se desvanece."
+
+msgid "where the pad of minimized windows stands."
+msgstr "dónde está el panel de ventanas minimizadas."
+
+msgid "how wide the pad is along its edge."
+msgstr "qué tan ancho es el panel a lo largo de su borde."
+
+msgid "how wide the pad is when it stands at a side."
+msgstr "qué tan ancho es el panel cuando está a un lado."
+
+msgid "how tall the pad is."
+msgstr "qué tan alto es el panel."
+
+msgid "the windows on the pad as icons, as names, or as the theme draws them."
+msgstr "las ventanas del panel como iconos, como nombres o como las dibuja el tema."
+
+msgid "a band of the theme color behind the pad."
+msgstr "una franja del color del tema detrás del panel."
+
+msgid "how long the screen stays on when nobody uses it."
+msgstr "cuánto tiempo sigue encendida la pantalla cuando nadie la usa."
+
+msgid "how long after the screen goes dark the session locks."
+msgstr "cuánto después de apagarse la pantalla se bloquea la sesión."
+
+msgid "how large the words in home are."
+msgstr "qué tan grandes son las palabras del inicio."
+
+msgid "apps as icons, as names, or both."
+msgstr "apps como iconos, como nombres o ambos."
+
+msgid "how much air stands between the apps."
+msgstr "cuánto aire hay entre las apps."
+
+msgid "search finds what words mean, not only the words."
+msgstr "la búsqueda encuentra lo que significan las palabras, no solo las palabras."
+
+msgid "home keeps what you copy, to paste it again later."
+msgstr "el inicio guarda lo que copias, para pegarlo otra vez después."
+
+msgid "a file can go with a question to spark."
+msgstr "un archivo puede ir con una pregunta a spark."
+
+msgid "the kinds of file that can go with a question."
+msgstr "los tipos de archivo que pueden ir con una pregunta."
+
+msgid "spark answers questions here; off, home only finds."
+msgstr "spark responde preguntas aquí; apagado, el inicio solo encuentra."
+
+msgid "how you talk to spark: a click on the mic, or off."
+msgstr "cómo hablas con spark: un clic en el micrófono, o apagado."
+
+msgid "no sound from this output until it is on again."
+msgstr "ningún sonido de esta salida hasta que se encienda otra vez."
+
+msgid "the sound a step louder."
+msgstr "el sonido un paso más alto."
+
+msgid "the sound a step quieter."
+msgstr "el sonido un paso más bajo."
+
+msgid "the microphone hears nothing until it is on again."
+msgstr "el micrófono no oye nada hasta que se encienda otra vez."
+
+msgid "the microphone a step more sensitive."
+msgstr "el micrófono un paso más sensible."
+
+msgid "the microphone a step less sensitive."
+msgstr "el micrófono un paso menos sensible."
+
+msgid "look for devices nearby that can be paired."
+msgstr "buscar dispositivos cercanos que se puedan emparejar."
+
+msgid "another layout, to switch to while you type."
+msgstr "otra distribución, para cambiar mientras escribes."
+
+msgid "how long a key is held before it repeats."
+msgstr "cuánto se mantiene una tecla antes de que se repita."
+
+msgid "how fast a held key repeats."
+msgstr "qué tan rápido se repite una tecla mantenida."
+
+msgid "what the Caps Lock key does."
+msgstr "qué hace la tecla Bloq Mayús."
+
+msgid "the key that starts an accent or a symbol."
+msgstr "la tecla que empieza un acento o un símbolo."
+
+msgid "a keyboard on the screen, for a touch screen."
+msgstr "un teclado en la pantalla, para una pantalla táctil."
+
+msgid "how fast the pointer moves."
+msgstr "qué tan rápido se mueve el puntero."
+
+msgid "whether a quick move takes the pointer further."
+msgstr "si un movimiento rápido lleva el puntero más lejos."
+
+msgid "the page follows your finger, as on a phone."
+msgstr "la página sigue a tu dedo, como en un teléfono."
+
+msgid "how far one turn of the wheel scrolls."
+msgstr "cuánto desplaza un giro de la rueda."
+
+msgid "the button that clicks: left, or right for the left hand."
+msgstr "el botón que hace clic: el izquierdo, o el derecho para la mano izquierda."
+
+msgid "a tap on the touchpad clicks."
+msgstr "un toque en el panel táctil hace clic."
+
+msgid "the page follows your fingers, as on a phone."
+msgstr "la página sigue a tus dedos, como en un teléfono."
+
+msgid "how far one stroke of two fingers scrolls."
+msgstr "cuánto desplaza un trazo de dos dedos."
+
+msgid "how a right click is made: two fingers, or the corner."
+msgstr "cómo se hace un clic derecho: dos dedos, o la esquina."
+
+msgid "the touchpad rests while you type."
+msgstr "el panel táctil descansa mientras escribes."
+
+msgid "the touchpad rests while a mouse is plugged in."
+msgstr "el panel táctil descansa mientras hay un ratón conectado."
+
+msgid "look again for scanners on this computer and the network."
+msgstr "buscar otra vez escáneres en este equipo y en la red."
+
+msgid "a notice at 15% and at 5%."
+msgstr "un aviso al 15 % y al 5 %."
+
+msgid "the computer shuts down at 3%, before the battery is empty."
+msgstr "el equipo se apaga al 3 %, antes de que la batería se vacíe."
+
+msgid "keep this look as a theme of yours, by a name."
+msgstr "guardar este aspecto como un tema tuyo, con un nombre."
+
+msgid "the wallpaper moves where the theme has a moving one."
+msgstr "el fondo se mueve donde el tema tiene uno en movimiento."
+
+msgid "how much of the wallpaper shows through windows."
+msgstr "cuánto del fondo se ve a través de las ventanas."
+
+msgid "how large the words are in terminals and home."
+msgstr "qué tan grandes son las palabras en las terminales y el inicio."
+
+msgid "the signs the bar and home draw: Stone, Star or Banner."
+msgstr "los signos que dibujan la barra y el inicio: Stone, Star o Banner."
+
+msgid "bluetooth on this computer; off, no device connects."
+msgstr "bluetooth en este equipo; apagado, ningún dispositivo se conecta."
+
+msgid "disconnect this device. it stays paired."
+msgstr "desconectar este dispositivo. sigue emparejado."
+
+msgid "pair this device, then it connects."
+msgstr "emparejar este dispositivo; luego se conecta."
+
+msgid "join a network that hides its name. you type the name and the password."
+msgstr "unirse a una red que oculta su nombre. escribes el nombre y la contraseña."
+
+msgid "play the sound here."
+msgstr "reproducir el sonido aquí."
+
+msgid "home and the desktop in this language."
+msgstr "el inicio y el escritorio en este idioma."

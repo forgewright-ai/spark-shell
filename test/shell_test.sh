@@ -15722,6 +15722,11 @@ case $_kd in [0-9]*' ') ok "provide: every row_kind says one of the nine words, 
 # and every row says one (arc 1, rows.sh's row_kinds): the dialog's guess is for its own rows alone
 _ku=$(jq -rs '[.[] | select(.row_kind == null) | .id] | unique | .[:8] | join(" | ")' "$ROWS_SEEN" 2>&1)
 [ -z "$_ku" ] && ok "provide: every row a provider gave says its kind ($(grep -c '' "$ROWS_SEEN") rows)" || bad "rows with no kind" "$_ku"
+# a row's sentence is written for a person, never its tool's description (#a6-home-redesign, lines 131 and 157)
+sed -n "s/.* _td='\\([^']*\\)'.*/\\1/p" "$REPO/src/rows.sh" | jq -Rs 'split("\n") | map(select(. != "") | ascii_downcase)' > "$H/tool-words.json"
+_sd=$(jq -rs --slurpfile d "$H/tool-words.json" '[.[] | select((.line // "") != "") | select((.line | ascii_downcase) as $l | ($d[0] | index($l)) != null or ($l | test("requires human authorization"))) | .id] | unique | .[:8] | join(" | ")' "$ROWS_SEEN" 2>&1)
+_sn=$(jq -rs '[.[] | select((.line // "") != "")] | length' "$ROWS_SEEN" 2>/dev/null || echo 0)
+[ -z "$_sd" ] && [ "$(jq length "$H/tool-words.json")" -gt 100 ] && ok "provide: no row's sentence is its tool's description ($_sn rows say one)" || bad "a sentence that is a tool's description" "$_sd"
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part

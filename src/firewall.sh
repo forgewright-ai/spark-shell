@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- fixed firewall domain operations and exact MCP selections
-# reads: REPO SCRUB_JQ TMP
+# reads: REPO SCRUB_JQ STATE_DIR TMP
 firewall_session_start() {   # only the first explicit subscription opens native authentication
     firewall_session_stop
     FIREWALL_SESSION_OPEN=1; export FIREWALL_SESSION_OPEN
