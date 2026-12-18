@@ -11649,19 +11649,25 @@ y4=$(ans 4 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [
     && ans 5 | jq -e '.result.isError == false and .result.structuredContent.undo.name == "theme_rename"' >/dev/null && [ -d "$th_dir/nord-two" ] \
     && ok "provide theme: Your themes in place of Manage themes: the ways to make one, the way back to no theme, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
     || bad "your themes" "$y1 | $y2 | $y3 | $y4 | $(ans 5 | head -c 300) | answers: $(for _ya in 1 2 3 4; do printf '%s: %s; ' "$_ya" "$(ans "$_ya" | head -c 200)"; done)"
-# a theme of yours under a bundled work's name (one imported before a release bundled it) is that work in the gallery and
-# no row of Your themes: the row counts what its page lists, never the folders (3 themes over a page of two, v0.169)
+# a theme of yours under a bundled work's name (one imported before a release bundled it, or saved so) is a
+# row of Your themes that says it is yours, its steps by its own name; the row counts what its page lists. A list that
+# takes a name has it once
 cp -R "$REPO/gallery/core/the-sounding-gate" "$th_dir/the-sounding-gate"
-mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/yours"}')"
+mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/yours"}')" \
+    "$(rq 3 resources/read '{"uri":"spark-shell://theme/rows/colors/pair"}')" "$(rq 4 resources/read '{"uri":"spark-shell://theme/rows/gallery"}')"
 n1=$(ans 1 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:settings:yours") | .columns[0]')
 n2=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "yours") | .text] | join(" ")')
 n3=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "yours")] | length')
 n4=$(ans 2 | jq -r '.result.contents[0].text | fromjson | .state')
-n5=0; for _yd in "$th_dir"/*/palette.env; do [ ! -f "$_yd" ] || n5=$((n5 + 1)); done   # the folders: one more than the page lists
-[ -f "$th_dir/the-sounding-gate/palette.env" ] && [ "$n3" -ge 2 ] && [ "$n5" = $((n3 + 1)) ] && [ "$n1" = "$n3 themes" ] && [ "$n4" = "$n1" ] \
-    && ! printf ' %s ' "$n2" | grep -q ' the-sounding-gate ' \
-    && ok "provide theme: the Your themes row counts the themes its page lists; one of yours under a bundled work's name is that work in the gallery, in neither" \
-    || bad "your themes count" "$n1 | $n2 | $n3 | $n4 | $n5"
+n5=0; for _yd in "$th_dir"/*/palette.env; do [ ! -f "$_yd" ] || n5=$((n5 + 1)); done   # the folders: as many as the page lists
+n6=$(ans 2 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.text == "the-sounding-gate (yours)") | [.more[].arguments.name] | unique | join(" ")')
+n7=$(ans 3 | jq -r '.result.contents[0].text | fromjson | [.rows[].id] | length - (unique | length)')
+n8=$(ans 4 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:room:exhibition:cinematic-worlds") | .columns[0]')
+n9=$(ans 4 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:room:saved") | .columns[0]')   # the gallery has it once, as that work
+[ -f "$th_dir/the-sounding-gate/palette.env" ] && [ "$n3" -ge 2 ] && [ "$n5" = "$n3" ] && [ "$n1" = "$n3 themes" ] && [ "$n4" = "$n1" ] \
+    && [ "$n6" = the-sounding-gate ] && [ "$n7" = 0 ] && [ "$n9" = "$((n3 - 1)) works" ] && [ "$n8" = "$(jq -r '.exhibitions[] | select(.id == "cinematic-worlds") | .works | length' "$REPO/gallery/core/curation.json") works" ] \
+    && ok "provide theme: the Your themes row counts the themes its page lists; one of yours under a bundled work's name is among them, said as yours, and its exhibition counts as before" \
+    || bad "your themes count" "$n1 | $n2 | $n3 | $n4 | $n5 | $n6 | $n7 | $n8 | $n9"
 # deleted, the copy leaves the bundled work, which still answers to the name: it stays among the last looks
 [ ! -f "$st_dir/theme.history" ] || cp "$st_dir/theme.history" "$H/history.yours"
 printf '1\tthe-sounding-gate\n' >> "$st_dir/theme.history"

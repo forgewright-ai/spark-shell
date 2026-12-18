@@ -852,6 +852,9 @@ msgstr "interface"
 msgid "colors"
 msgstr "cores"
 
+msgid "%s (yours)"
+msgstr "%s (seu)"
+
 msgid "your themes"
 msgstr "seus temas"
 
