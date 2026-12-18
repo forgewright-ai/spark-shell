@@ -970,9 +970,10 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "voice off: a process the pid file names that is a spark-shell but no voice session is left running" || bad "voice off stopped another" "$_vns | $_vno"
     sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' "$REPO/spark-shell" desktop voice --listen now & _vop=$!
     echo "$_vop" > "$_vor/spark-shell-voice/pid"
+    sleep 60 & _voe=$!; echo "$_voe" > "$_vor/spark-shell-voice/engine"   # the engine, which holds the microphone
 fi
 # a login screen and a quiet boot held in the config: off takes both keys out, so a later on (--yes among them) never brings them back unasked
-mkdir -p "$HOME/.config/spark-shell"; printf 'LOGIN=yes\nQUIET_LOGIN=yes\nQUIET_BOOT=yes\n' >> "$HOME/.config/spark-shell/config"
+mkdir -p "$HOME/.config/spark-shell"; printf 'LOGIN=yes\nQUIET_LOGIN=yes\nQUIET_BOOT=yes\nKEYBOARD=us br\n' >> "$HOME/.config/spark-shell/config"
 out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run); _od=$out; _offdry=$out
 printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.tmux\.conf' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
     && ok "off --dry-run: would rows for the rc link, the renders and the .bak, then the count" || bad "off dry-run rows" "$out"
@@ -1003,6 +1004,10 @@ if [ -n "$_vop" ]; then
     _vos=$(pstate "$_vop"); kill "$_vop" 2>/dev/null || :; wait "$_vop" 2>/dev/null || :
     printf '%s\n' "$_od" | grep -qx 'would  voice        dictation stopped' && printf '%s\n' "$out" | grep -qx 'ok     voice        dictation stopped' && case $_vos in ''|Z) : ;; *) false ;; esac \
         && ok "off: dictation that listens is stopped, as off desktop stops it, and off --dry-run says it would" || bad "off voice" "$_vos | $(printf '%s\n' "$_od" "$out" | grep voice)"
+    _voes=$(pstate "$_voe"); kill "$_voe" 2>/dev/null || :; wait "$_voe" 2>/dev/null || :
+    case $_voes in ''|Z) : ;; *) false ;; esac && [ ! -e "$_vor/spark-shell-voice/pid" ] && ! printf '%s\n' "$_odo" | grep -q '^[a-z]* *voice ' && grep -qx 'KEYBOARD=us br' "$_okc" \
+        && ok "off: the engine, which holds the microphone, ends with it; a second off finds nothing to stop and says nothing of it; a setting of the person's stays" \
+        || bad "off voice engine" "$_voes | $(ls "$_vor/spark-shell-voice") | $(printf '%s\n' "$_odo" | grep voice) | $(grep KEYBOARD "$_okc")"
 fi
 [ ! -e "$HOME/.config/yazi/theme.toml.bak" ] && [ "$(cat "$HOME/.config/yazi/theme.toml")" = mine ] && ok "off: a yazi theme of yours comes back from .bak (v0.35's render gone)" || bad "yazi hand-back" "$(ls -la "$HOME/.config/yazi")"
 if [ "$rc1" = .bashrc ]; then
