@@ -401,7 +401,9 @@ fn color_row(pen: &mut Pen, c: &Placed, name: &str, hex: &str, color: [u8; 3]) {
 }
 
 fn palette_row(pen: &mut Pen, c: &Placed, name: &str, colors: &[[u8; 3]]) {
-    let (m, x, top, h, mid) = (*pen.m, c.x, c.top, c.h, c.mid);
+    // on the page's value column, as a value is (line 144)
+    let x = (c.area.left + c.column).max(c.x);
+    let (m, top, h, mid) = (*pen.m, c.top, c.h, c.mid);
     let w = (c.right - x).max(0.0);
     pen.fill(x, top, w, h - m.px(12.0), colors[0]);
     let pad = m.px(12.0);

@@ -735,7 +735,10 @@ fn theme_browsing_keeps_search_and_separates_inspection_from_apply() {
         for caption in ["apply theme", "wallpaper", "fjord"] {
             assert!(words(&detail).iter().any(|w| w.0 == caption), "{width}: {caption}");
         }
-        assert!(!fills(&detail, [0x2e, 0x34, 0x40]).is_empty());
+        let strip = fills(&detail, [0x2e, 0x34, 0x40]);
+        assert!(!strip.is_empty());
+        // the palette strip sits on the value column, the page's stop at 249 (lines 066, 144)
+        assert_eq!(strip[0].0, 248.0, "{width}: the strip at the value column");
     }
 }
 
