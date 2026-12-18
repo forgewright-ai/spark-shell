@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.228
+
+- A timer rings at its own moment, not up to a fifth of a second after it.
+- Low battery steps are kept in `~/.local/state/spark-shell/battery.log`:
+  each warning, the countdown, a cancel and the shut down, with the time
+  and the level.
+
 ## v0.227.2
 
 - Tests and CI only; nothing you see changes.
