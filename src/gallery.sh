@@ -1,11 +1,17 @@
 # shellcheck extended-analysis=false
 # --- the gallery
-# sets: GALLERY_FIRST GALLERY_FLOOR GALLERY_FORMAT GALLERY_GIT GALLERY_GIT_RULES GALLERY_KEYS GALLERY_PICTURE_MAX GALLERY_PIXELS_MAX GALLERY_URL GALLERY_WALLS THEME_FILE_PICTURE_MAX
+# sets: GALLERY_FIRST GALLERY_FLOOR GALLERY_FORMAT GALLERY_GIT GALLERY_GIT_RULES GALLERY_KEYS GALLERY_PICTURE_MAX GALLERY_PIXELS_MAX GALLERY_PUBLISH_MEANS GALLERY_PUBLISH_URL GALLERY_URL GALLERY_WALLS THEME_FILE_PICTURE_MAX
 # reads: ANIMATION_NAMES CORE_DIR OS PALETTE_DIR PATH_REFUSED REPO STATE_DIR TAB THEME_KEYS THEME_WORDS TMP
 # a release is a tag gallery-vN signed by a key in allowed-signers, read only through its
 # tree's object id; one older than the floor is never taken. Data alone: no SVG, no GIF, no
 # font, never code, and nothing it names runs.
 GALLERY_URL=${SPARK_SHELL_GALLERY_URL:-https://github.com/forgewright-ai/spark-shell-gallery.git}   # the tests point it at a folder
+GALLERY_PUBLISH_URL=https://github.com/forgewright-ai/spark-shell-gallery/upload/main/published   # GitHub's own upload page: it makes the pull request in the person's browser
+GALLERY_PUBLISH_MEANS='it becomes public
+your GitHub name is shown as its author
+you state it is your own work
+you give it to the public domain (CC0 1.0)
+it appears after a check and a review'   # what publishing means, a line each: said before anything is written or opened, in the terminal and on Home's page alike
 GALLERY_GIT=$STATE_DIR/gallery.git
 GALLERY_FLOOR=$STATE_DIR/gallery.floor
 GALLERY_FIRST=3   # no release under this one is taken, whatever the gallery offers
@@ -228,6 +234,31 @@ theme_check() {   # theme_check FILE -- a theme file judged as an install judges
     [ $# -eq 1 ] || refuse_in theme "check takes one theme file -- spark-shell theme export NAME spark-theme writes one"
     theme_file_judged "$1" "does not pass"
     echo "$_gx passes: the theme $_gn, its files checked as an install checks them"
+}
+theme_source() {   # theme_source NAME -> where a saved theme came from: yours (made here), a theme file or the Gallery; nothing for a theme that is not a saved one
+    [ "$(theme_kind "$1")" = saved ] || return 0
+    _gsd=$(theme_dir "$1")
+    if [ -n "$(look_get "$_gsd" GALLERY)" ] || [ -s "$_gsd/.guest" ]; then echo "the Gallery"
+    elif [ -e "$_gsd/.guest" ]; then tl 'a theme file'; echo
+    else echo "yours"; fi
+}
+theme_publish() {   # theme_publish NAME -- a theme you made (never one that came from a file or the Gallery: the person states it is their own work) offered to the Gallery, once the person has read what that means and said yes: its theme file written to the downloads folder and judged as an install judges it, then the Gallery's upload page opened in the browser. spark-shell sends nothing and holds no account: the pull request is the person's own, made in their browser
+    [ $# -eq 1 ] || refuse_in theme "$(tl 'publish takes one theme of yours')"
+    case $(theme_source "$1") in
+        yours) ;;
+        '') refuse_in theme "publish takes a theme of yours -- spark-shell theme save NAME keeps the look in use as one" ;;
+        *) refuse_in theme "$(tl '%s came from %s: only a theme you made can be published' "$1" "$(theme_source "$1")")" ;;
+    esac
+    if [ -z "${THEME_PUBLISH_SAID:-}" ]; then   # Home's page said it and the person chose its step; a terminal says it here and asks
+        tl 'Publishing %s to the Gallery means:' "$1"; echo; printf '%s\n' "$GALLERY_PUBLISH_MEANS" | sed 's/^/  /'
+        step_yes "publish $1" || refuse_in theme "$(tl 'nothing was written and nothing was opened')"
+    fi
+    _gpw=$(theme_export_file "$1") || { printf '%s\n' "$_gpw" | tail -1; exit 1; }
+    _gpf=$(printf '%s\n' "$_gpw" | sed -n 's/^saved //p' | tail -1)
+    _gps=${_gpf%" -- $(theme_stays)"}; [ "$_gps" = "$_gpf" ] && _gpm='' || _gpm=yes; _gpf=$_gps   # the file's path alone, and whether something stayed
+    theme_file_judged "$_gpf" "cannot be published"
+    browser_open "$GALLERY_PUBLISH_URL" > "$TMP/gallery.why" || refuse_in theme "$_gpf is written, and $(gallery_why) -- $GALLERY_PUBLISH_URL takes it"
+    tl "saved %s and opened the Gallery's page in the browser: add the file there and tick the statement" "$_gpf"; echo "${_gpm:+ -- $(theme_stays)}"
 }
 theme_install_file() {   # theme_install_file FILE -- a theme file: judged (theme_file_judged), then saved in your themes and not used
     theme_file_judged "$1" "was not installed"
