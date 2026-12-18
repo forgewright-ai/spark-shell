@@ -421,10 +421,9 @@ pub fn splits(m: &Metrics, w: f64) -> bool {
 }
 
 /// A window this wide shows the lit app or file beside the list at once, in large type (v0.160): the list keeps
-/// a column at the left, WIDE_LIST wide, and the page starts WIDE_PAGE from the window's edge.
+/// a column at the left, WIDE_LIST wide.
 const WIDE_MIN: f64 = 1280.0;
 const WIDE_LIST: f64 = 696.0;
-const WIDE_PAGE: f64 = 780.0;
 
 /// Whether a window is wide: the lit thing's page stands beside the list without being asked for.
 pub fn wide(m: &Metrics, w: f64) -> bool {
@@ -2547,24 +2546,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     // a wide window: the list keeps its column, the lit app has the rest, in large type, and no line stands between
     let wide = wide(&m, g.w);
-    let pane_w = ((g.w - 2.0 * g.inset) * 0.5).round().clamp(m.px(280.0), m.px(440.0));
-    let divide = if wide { m.px(WIDE_LIST) } else { whole.right - pane_w - m.px(16.0) };
-    // beside each other, a bar ends at the line between them
-    let left = Area {
-        right: divide - m.px(if wide { 24.0 } else { 16.0 }),
-        to: divide,
-        ..whole
-    };
-    let right = Area {
-        left: if wide { m.px(WIDE_PAGE) } else { divide + m.px(16.0) },
-        from: if wide { m.px(WIDE_PAGE) - m.px(12.0) } else { divide + 1.0 },
-        ..whole
-    };
-    let between = |pen: &mut Pen| {
-        if !wide {
-            pen.fill(divide, whole.top + m.px(8.0), 1.0, whole.bottom - whole.top - m.px(16.0), pen.t.lit);
-        }
-    };
     let narrow = Shape::APPS_BESIDE;
     let page = Shape::DETAILS;
     let room = |a: Area| a.right - a.left - m.px(36.0);
@@ -2721,103 +2702,8 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         }
         return;
     }
+    // a window keeps no details beside the list: F9 opens the panel (line 104), its page the whole window (line 089)
     match (beside, listing, subject) {
-        // the list holds the keys, the lit app's details stand beside it
-        (true, true, _) if lit_app().is_some() => {
-            let id = lit_app().unwrap_or_default();
-            let rows = rows_of(app, pen, items, narrow, room(left));
-            list(
-                pen,
-                &rows,
-                ListSpec {
-                    area: left,
-                    lit: lit(app),
-                    focus: list_focus(app),
-                    shape: narrow,
-                    scroll: app.scroll,
-                    key: own,
-                },
-            );
-            between(pen);
-            let about = Page::Details(id.clone());
-            let lines: Vec<Item> = app.apps.lines_of(&about, 60, "", 0).into_iter().map(Item::Apps).collect();
-            let still = page.still();
-            let rows = about_app(app, pen, &id, rows_of(app, pen, &lines, still, room(right)), room(right), wide);
-            let off = list(
-                pen,
-                &rows,
-                ListSpec {
-                    area: right,
-                    lit: None,
-                    focus: false,
-                    shape: still,
-                    scroll: 0,
-                    key: named(&about, ""),
-                },
-            );
-            pane_targets(pen, &rows, right, off);
-        }
-        // a wide window with no app lit (the line holds the keys, or a row that is no app): the list keeps its
-        // column, so nothing moves when an app is lit
-        (true, true, _) if wide => {
-            let rows = rows_of(app, pen, items, narrow, room(left));
-            list(
-                pen,
-                &rows,
-                ListSpec {
-                    area: left,
-                    lit: lit(app),
-                    focus: list_focus(app),
-                    shape: narrow,
-                    scroll: app.scroll,
-                    key: own,
-                },
-            );
-        }
-        // the details hold the keys, the list stands beside them with their app lit
-        (true, false, Some(id)) if app.apps.root_lists() => {
-            let (root, query) = app
-                .apps
-                .root()
-                .map(|(p, n)| (p.clone(), n.query.clone()))
-                .unwrap_or((Page::List, String::new()));
-            let lines: Vec<Item> = app.apps.lines_of(&root, 60, &query, 0).into_iter().map(Item::Apps).collect();
-            let still = narrow.still();
-            let mut rows = rows_of(app, pen, &lines, still, room(left));
-            // the app the details are of is the lit one, by a pick no row of the app's has
-            for r in rows.iter_mut() {
-                if matches!(&r.k, K::App(_, _, _, a) if *a == id) {
-                    r.pick = Some(usize::MAX);
-                }
-            }
-            list(
-                pen,
-                &rows,
-                ListSpec {
-                    area: left,
-                    lit: Some(usize::MAX),
-                    focus: false,
-                    shape: still,
-                    scroll: 0,
-                    key: named(&root, &query),
-                },
-            );
-            pen.hits.retain(|h| h.target != Target::Pick(usize::MAX));
-            between(pen);
-            let rows = about_app(app, pen, &id, rows_of(app, pen, items, page, room(right)), room(right), wide);
-            list(
-                pen,
-                &rows,
-                ListSpec {
-                    area: right,
-                    lit: lit(app),
-                    focus: list_focus(app),
-                    shape: page,
-                    scroll: app.scroll,
-                    key: own,
-                },
-            );
-        }
         // a page about an app, alone: who it is first
         (_, false, Some(id)) => {
             let rows = about_app(app, pen, &id, rows_of(app, pen, items, full, room(whole)), room(whole), false);
