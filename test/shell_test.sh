@@ -14418,12 +14418,12 @@ else
     : > "$HOME/players"; rows media > "$H/m3.json"
     ( export SPARK_SHELL_NO_PLAYERCTL=1; rows media > "$H/m4.json" )   # a fault, not an empty list: never muted
     jq -e '(.state | startswith("playing ")) and (.state | endswith(" Nina Simone - Sinnerman")) and ([.rows[] | .text] == ["Nina Simone - Sinnerman", "pause", "next", "previous", "stop"])
-        and (.rows[0].tool == null) and (.rows[0].columns == ["mpv"]) and (.rows[0].sign == "dot") and ([.rows[1:][] | .tool] == [{name: "media_pause", arguments: {}}, {name: "media_next", arguments: {}}, {name: "media_previous", arguments: {}}, {name: "media_stop", arguments: {}}])' "$H/m.json" >/dev/null \
+        and (.rows[0].tool == null) and (.rows[0].line == "mpv") and (.rows[0].columns == []) and (.rows[0].sign == "dot") and ([.rows[1:][] | .tool] == [{name: "media_pause", arguments: {}}, {name: "media_next", arguments: {}}, {name: "media_previous", arguments: {}}, {name: "media_stop", arguments: {}}])' "$H/m.json" >/dev/null \
         && jq -e '(.state | startswith("paused ")) and ([.rows[] | .text] == ["Nina Simone - Sinnerman", "play", "next", "previous", "stop"]) and (.rows[0].sign != "dot") and (.rows[1].tool == {name: "media_play", arguments: {}})' "$H/m2.json" >/dev/null \
         && jq -e '.state == "nothing is playing" and ([.rows[] | [.text, .muted]] == [["nothing is playing", true]]) and (.rows[0].tool == null)' "$H/m3.json" >/dev/null \
         && jq -e '[.rows[] | [.id, (.muted // false)]] == [["media:row:fault", false]]' "$H/m4.json" >/dev/null \
         && [ "$(SPARK_SHELL_NO_PLAYERCTL=1 sh "$SH" panel media --list 2>&1 | sed -n 2p | cut -f1 | sed 's/^ *media *//')" = 'playerctl is not installed (spark-shell on desktop)' ] \
-        && ok "media rows (v0.170): what plays, the dot while it does, its player a column; then pause or play, whichever changes it, next, previous and stop, each its tool; nothing playing and no playerctl are each the section's one row" || bad "media rows" "$(cat "$H/m.json" "$H/m2.json" "$H/m3.json" | head -c 900)"
+        && ok "media rows (v0.170): what plays, the dot while it does, its player on its line, so the title stands whole (line 159); then pause or play, whichever changes it, next, previous and stop, each its tool; nothing playing and no playerctl are each the section's one row" || bad "media rows" "$(cat "$H/m.json" "$H/m2.json" "$H/m3.json" | head -c 900)"
     printf 'firefox.instance_1_42\tfirefox\tPaused\t\tA paused page\nmpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$HOME/players"; rm -f "$HOME/players.asked"
     mcp media "$(rq 1 tools/list)" "$(call 2 media_pause)" "$(call 3 media_next)" "$(call 4 media_toggle)" "$(call 5 media_rewind)"
     _mt=$(ans 1 | jq -r '[.result.tools[] | .name + ":" + (.annotations.idempotentHint | tostring)] | join(" ")'); _ma=$(grep -- '--player' "$HOME/players.asked" | paste -sd'|' -); cp "$H/mcp.out" "$H/mcp1.out"
@@ -14443,13 +14443,13 @@ else
     mcp media "$(call 1 media_player '{"player":"firefox.instance_1_42","to":"pause"}')" "$(call 2 media_player '{"player":"nosuch","to":"play"}')" "$(call 3 media_player '{"player":"mpv","to":"rewind"}')"
     _ma=$(grep -- '--player' "$HOME/players.asked" 2>/dev/null | paste -sd'|' -)
     jq -e '([.rows[] | .text] == ["Nina Simone - Sinnerman", "pause", "next", "previous", "stop", "A talk", "pause"])
-        and (.rows[0].columns == ["mpv"]) and (.rows[0].sign == "dot") and (.rows[1].tool == {name: "media_pause", arguments: {}})
-        and (.rows[5].columns == ["firefox"]) and (.rows[5].sign == "dot") and (.rows[5].tool == null) and ([.rows[] | .group] == [null, null, null, null, null, "other players", "other players"])
+        and (.rows[0].line == "mpv") and (.rows[0].sign == "dot") and (.rows[1].tool == {name: "media_pause", arguments: {}})
+        and (.rows[5].line == "firefox") and (.rows[5].sign == "dot") and (.rows[5].tool == null) and ([.rows[] | .group] == [null, null, null, null, null, "other players", "other players"])
         and (.rows[6].tool == {name: "media_player", arguments: {player: "firefox.instance_1_42", to: "pause"}}) and ([.rows[].id] | unique | length) == 7' "$H/m4.json" >/dev/null \
         && [ "$(ans 1 | jq -c '.result.structuredContent.receipt | [startswith("paused "), endswith(" firefox")]')" = '[true,true]' ] && [ "$_ma" = '--no-messages --player firefox.instance_1_42 pause' ] \
         && ans 2 | jq -e '.result.isError == true and (.result.content[0].text | startswith("no player named nosuch is running"))' >/dev/null \
         && ans 3 | jq -e '.error.message | test("to is one of play, pause")' >/dev/null \
-        && ok "media rows list every player (v0.176): the bar's first, the newest to start, with pause, next, previous and stop; then the older one under other players, its player a column and its own pause by its name; media_player asks that player alone, and a name no player has or a step that is no play or pause is refused" || bad "media every player" "$(head -c 900 "$H/m4.json") | $_ma | $(cut -c1-300 "$H/mcp.out")"
+        && ok "media rows list every player (v0.176): the bar's first, the newest to start, with pause, next, previous and stop; then the older one under other players, its player on its line and its own pause by its name; media_player asks that player alone, and a name no player has or a step that is no play or pause is refused" || bad "media every player" "$(head -c 900 "$H/m4.json") | $_ma | $(cut -c1-300 "$H/mcp.out")"
     rm -f "$H/.local/state/spark-shell/media.players" "$H/m4.json"
     rm -f "$H/.local/bin/playerctl" "$HOME/players" "$HOME/players.asked"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
     out=$(env -u DBUS_SESSION_BUS_ADDRESS SPARK_SHELL_NO_NOTIFY=1 sh "$SH" panel notifications --list 2>&1 | sed -n 2p)   # a runner has python3 and may have dbus-send: the switch, never PATH
