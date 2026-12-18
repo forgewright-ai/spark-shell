@@ -97,11 +97,11 @@ provide_printers_page() {   # provide_printers_page NAME -> one printer's page: 
            rows: ([(if $n == $d then {id: ($id + "default"), text: ("default printer" | tr), columns: ["this one" | tr], muted: true}
                     else {id: ($id + "default"), text: ("use as default" | tr), tool: tool("printers_default"; {name: $n})} end | row),
                    ({id: ($id + "test"), text: ("print a test page" | tr), tool: tool("printers_test"; {name: $n})} | row),
-                   ({id: ($id + "enabled"), text: ("enabled" | tr), kind: "switch", switch: {on: $q.enabled, turn_on: tool("printers_resume"; {name: $n}), turn_off: tool("printers_pause"; {name: $n})}} | row)]
+                   ({id: ($id + "enabled"), text: ("enabled" | tr), row_kind: "switch", switch: {on: $q.enabled, turn_on: tool("printers_resume"; {name: $n}), turn_off: tool("printers_pause"; {name: $n})}} | row)]
                   + [$options[0].settings[]? | . as $s
                      | {id: ($id + "setting:" + .setting), text: .label, group: ("preferences" | tr)}
                        + (if (.values | length) > 1 and (.values | map(.sent) | index([$s.now])) != null
-                          then {kind: "choice", step: {values: (.values | map(.shown |= scrub)), at: (.values | map(.sent) | index([$s.now])), set: tool("printers_option"; {name: $n, setting: .setting}), key: "value", words: ["back" | tr, "next" | tr], kind: "list"}}
+                          then {row_kind: "choice", step: {values: (.values | map(.shown |= scrub)), at: (.values | map(.sent) | index([$s.now])), set: tool("printers_option"; {name: $n, setting: .setting}), key: "value", words: ["back" | tr, "next" | tr], kind: "list"}}
                           else {columns: [(.values | map(select(.sent == $s.now))[0].shown // $s.now) | scrub], muted: true} end) | row]
                   + (jobrows([$q]) | map(.text |= scrub))
                   + [{id: ($id + "remove"), text: ("remove printer" | tr), tool: tool("printers_remove"; {name: $n})} | row])}' "$TMP/printers.json"

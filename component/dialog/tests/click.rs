@@ -98,12 +98,12 @@ fn whether_a_row_is_an_object_is_never_told_to_the_model() {
     assert!(about(true).contains("firefox"), "and does read the rows' names: {}", about(true));
 }
 
-/// The nine words a row's provider says its kind in (#a6-home-redesign, prep A); none is the dialog's guess, as today.
+/// The nine words a row's provider says its kind in, as row_kind (#a6-home-redesign, prep A); none is the dialog's guess.
 const KINDS: [&str; 9] = ["goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note"];
 
 fn kinded(kind: Option<&str>, mut row: Value) -> Value {
     if let Some(k) = kind {
-        row["kind"] = json!(k);
+        row["row_kind"] = json!(k);
     }
     json!([row])
 }
