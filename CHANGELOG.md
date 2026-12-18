@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.225.3
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.225.2
 
 - A theme you saved under the name of one that comes with spark-shell is
