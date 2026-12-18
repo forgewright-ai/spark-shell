@@ -42,7 +42,7 @@ WALLPAPER=default
 WALLPAPER_MOTION=off
 
 # The Gallery's exhibitions are online. on: Home reads them from
-# github.com when On now is opened; off: it asks first, the first
+# github.com when exhibitions is opened; off: it asks first, the first
 # time. Settings > theme turns it off again.
 GALLERY_ONLINE=off
 

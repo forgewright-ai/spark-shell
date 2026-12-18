@@ -11839,8 +11839,8 @@ msgstr "guardando %s, el aspecto como estaba"
 msgid "%s is kept, the look as it was"
 msgstr "%s queda guardada, el aspecto como estaba"
 
-msgid "Home reads the Gallery from github.com when On now opens"
-msgstr "Inicio lee la Galería en github.com al abrir En curso"
+msgid "Home reads the Gallery from github.com when exhibitions opens"
+msgstr "Inicio lee la Galería en github.com al abrir exposiciones"
 
 msgid "Home asks before it reads the Gallery from github.com"
 msgstr "Inicio pregunta antes de leer la Galería en github.com"
@@ -11853,9 +11853,6 @@ msgstr "la galería en línea %s"
 
 msgid "theme: online takes on or off"
 msgstr "theme: online acepta on u off"
-
-msgid "on now"
-msgstr "en curso"
 
 msgid "online"
 msgstr "en línea"

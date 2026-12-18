@@ -317,7 +317,7 @@ class Providers(unittest.TestCase):
         self.assertTrue(all(r.get("group") == "The Permanent Collection"
                             and not r.get("tool") and not r.get("look") for r in kept))
         self.assertEqual([(r["text"], r["columns"]) for r in gallery["rows"] if r.get("group") == "exhibitions"],
-                         [("on now", ["online"]), ("Cinematic Worlds", ["%d works" % len(shows)])])
+                         [("exhibitions", ["online"]), ("Cinematic Worlds", ["%d works" % len(shows)])])
         for section, entry, room in zip(sections, kept, rooms):
             self.assertEqual(entry["children"], base + "/collection/permanent/" + section["id"])
             self.assertEqual(entry["columns"], [str(len(section["works"])) + " works"])
@@ -368,7 +368,7 @@ class Providers(unittest.TestCase):
         self.assertIn("your themes", groups)
         self.assertEqual(section["title"], "fonts and icons")
         self.assertEqual(next(r["step"]["set"]["name"] for r in section["rows"] if r["id"] == "theme:row:icon-set"), "theme_family")
-        self.assertEqual(gallery["rows"][0]["id"], "theme:room:online", "On now first")
+        self.assertEqual(gallery["rows"][0]["id"], "theme:room:online", "exhibitions online first")
         gallery["rows"] = gallery["rows"][1:]
         self.assertEqual(len(gallery["rows"]), 6, "five sections and Cinematic Worlds")
         self.assertTrue(all(r["page"].startswith(base + "preview/") for r in gallery["rows"]))
@@ -601,7 +601,7 @@ wait $!
         opened = [e["title"] for e in curation.get("exhibitions", []) if e["status"] == "open"]
         replies = self.provider("theme", rpc(1, "resources/read", uri=base),
                                 *[rpc(i, "resources/read", uri=base + "/collection/exhibition/" + e) for i, e in enumerate(pending, 2)])
-        self.assertEqual([r["text"] for r in text(replies[1])["rows"] if r.get("group") == "exhibitions"], ["on now"] + opened, "no exhibition before it opens")
+        self.assertEqual([r["text"] for r in text(replies[1])["rows"] if r.get("group") == "exhibitions"], ["exhibitions"] + opened, "no exhibition before it opens")
         self.assertTrue(all("error" in replies[i] for i in range(2, 2 + len(pending))))
         # Cinematic Worlds, open: each work's portrait drawn for a portrait screen and its panels for two; Atlas Awakening has
         # loops of its own, The Sounding Gate a still and its own opening and closing, Mars Conquest and The Pilgrim's Vow both,
@@ -695,7 +695,7 @@ wait $!
         replies = self.provider("theme", *reads)
         gallery, room, dracula, ring = [
             json.loads(replies[i]["result"]["contents"][0]["text"]) for i in range(1, 5)]
-        self.assertEqual(len(gallery["rows"]), 7, "On now, five sections and Cinematic Worlds")
+        self.assertEqual(len(gallery["rows"]), 7, "exhibitions online, five sections and Cinematic Worlds")
         self.assertEqual(room["title"], "Chromatic Nocturnes")
         selected = next(r for r in room["rows"] if r["sign"] == "check")
         self.assertEqual((selected["text"], selected["children"]), ("dracula", base + "/first-dracula"))

@@ -80,7 +80,7 @@ appearance_gallery() {
         | [keptrooms[] | . as $k | works($k.works) as $w | select(($w | length) > 0)
             | {id: ("theme:room:kept:" + $k.id), text: $k.title, group: "your collection", columns: [count($w)],
                children: ("spark-shell://theme/rows/gallery/collection/kept/" + $k.id), page: $w[0].page, chip: $w[0].chip, choice: true, sign: "opens"}] as $keeps
-        | {id: "theme:room:online", text: "on now", group: "exhibitions", choice: true, columns: ["online"], sign: "opens",
+        | {id: "theme:room:online", text: "exhibitions", group: "exhibitions", choice: true, columns: ["online"], sign: "opens",
            children: "spark-shell://theme/rows/gallery/collection/online"} as $online
         | [$all[] | select(._kind == "saved")] as $saved
         | (if ($saved | length) > 0 then

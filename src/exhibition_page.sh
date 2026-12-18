@@ -1,22 +1,25 @@
 # shellcheck extended-analysis=false
-# --- the exhibitions in Home: the page On now, what is kept, and the jobs that keep
+# --- the exhibitions in Home: the page exhibitions, what is kept, and the jobs that keep
 # reads: EXHIBITION_DIR EXHIBITION_GIT REPO TAB THUMB_DIR TMP
 # a page is read again whenever something changes, and each read must not ask the gallery again: it is asked when the
 # page opens and the last answer is over ten minutes old, never while a job keeps, and never before the person said open
 exhibition_seen() {   # exhibition_seen [KEEPING] -> the exhibitions to show, read as exhibition_read leaves them; $TMP/exhibition.why why they are the last ones seen and not the newest, empty when they are; false for none
     : > "$TMP/exhibition.why"
     ! { [ -n "${1:-}" ] || [ -n "$(find "$EXHIBITION_GIT" -maxdepth 0 -mmin -10 2>/dev/null)" ]; } || ! exhibition_last || return 0
+    _xy=${EXHIBITION_GIT%.git}.tried   # a look that failed, and why: the page is read again each second, the Gallery asked once a minute
+    if [ -n "$(find "$_xy" -maxdepth 0 -mmin -1 2>/dev/null)" ]; then cat "$_xy" > "$TMP/exhibition.why"; exhibition_last; return; fi
     _xc=0; exhibition_look 4 > "$TMP/gallery.why" || _xc=$?   # a page waits ten seconds, and a look asks twice
-    case $_xc in 0) return 0 ;; 2) tl 'the Gallery could not be reached' ;; *) gallery_why ;; esac > "$TMP/exhibition.why"
+    case $_xc in 0) rm -f "$_xy"; return 0 ;; 2) tl 'the Gallery could not be reached' ;; *) gallery_why ;; esac > "$TMP/exhibition.why"
+    cp "$TMP/exhibition.why" "$_xy"
     exhibition_last
 }
 exhibition_last() { _xg=$(exhibition_tag_in "$EXHIBITION_GIT") && exhibition_read "$EXHIBITION_GIT" "$_xg" >/dev/null; }   # the last one looked at, read again; false for none
 exhibition_missing() {   # exhibition_missing WORK... -> the ones a keep would fetch
     for _xo in "$@"; do exhibition_ships "$_xo" || exhibition_whole "$_xo" || printf '%s\n' "$_xo"; done
 }
-exhibition_online_rows() {   # -> On now: the question, or the exhibitions that are open, each with its works
+exhibition_online_rows() {   # -> exhibitions online: the question, or the exhibitions that are open, each with its works
     if [ "$GALLERY_ONLINE" != on ]; then
-        jq -cn '{title: "on now", state: "", short: [], rows: [{id: "theme:online:open", text: "open", line: "this reads the Gallery from github.com", sign: "opens",
+        jq -cn '{title: "exhibitions", state: "", short: [], rows: [{id: "theme:online:open", text: "open", line: "this reads the Gallery from github.com", sign: "opens",
             tool: {name: "theme_online", arguments: {to: "on"}}}]}'
         return 0
     fi
@@ -41,7 +44,7 @@ exhibition_online_rows() {   # -> On now: the question, or the exhibitions that 
               + (if .[4] != "" then {text: "keep the exhibition", columns: [.[4]], end: true} + (if $open then {tool: keeps(.[1])} else {muted: true} end)
                  elif .[5] == "kept" then {text: "let the exhibition go", tool: goes(.[1])}
                  else {text: "comes with spark-shell", muted: true} end);
-        {title: "on now", state: (if $why != "" and ($in | length) > 0 then "the last ones seen" else "" end), short: [],
+        {title: "exhibitions", state: (if $why != "" and ($in | length) > 0 then "the last ones seen" else "" end), short: [],
          rows: ((if $why != "" then [$why | wrap(44) | to_entries[] | {id: ("theme:online:why:" + (.key | tostring)), text: .value, muted: true}] else [] end) + $jobs
                 + [$in[] | select(.[0] == "show") | . as $s | ($s | show), ($in[] | select(.[0] == "work" and .[1] == $s[1]) | work($s[2]))])}' "$TMP/exhibition.rows"
 }
@@ -126,8 +129,8 @@ exhibition_job_told() {   # exhibition_job_told ID -- a keep that ended, its rec
         *) exhibition_said "$1" "$(tl '%s did not finish' "$_xt")" '{"failed":true}' ;;
     esac
 }
-theme_online() {   # theme_online [on|off] -- whether Home reads the Gallery from github.com when On now opens; a word typed in the terminal asks for itself
-    [ -n "${1:-}" ] || { if [ "$GALLERY_ONLINE" = on ]; then echo "$(tl 'Home reads the Gallery from github.com when On now opens')"; else echo "$(tl 'Home asks before it reads the Gallery from github.com')"; fi; return 0; }
+theme_online() {   # theme_online [on|off] -- whether Home reads the Gallery from github.com when exhibitions opens; a word typed in the terminal asks for itself
+    [ -n "${1:-}" ] || { if [ "$GALLERY_ONLINE" = on ]; then echo "$(tl 'Home reads the Gallery from github.com when exhibitions opens')"; else echo "$(tl 'Home asks before it reads the Gallery from github.com')"; fi; return 0; }
     [ $# -eq 1 ] || refuse_in theme "$(tl 'online takes on or off')"
     case $1 in on|off) ;; *) refuse_in theme "$(tl 'online takes on or off')" ;; esac
     config_set GALLERY_ONLINE "$1" >/dev/null; GALLERY_ONLINE=$1; export GALLERY_ONLINE

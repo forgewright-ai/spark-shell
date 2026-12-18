@@ -7,13 +7,13 @@
   `spark-shell theme keep NAME` keeps it, or one of its works: it then
   works with no network, and your look does not change. `spark-shell theme
   let go NAME` takes it off your computer; a work in use stays.
-- The Gallery's exhibitions, in Home: the gallery page opens with On now,
-  the exhibition that is online. The first time, Home says it reads the
+- The Gallery's exhibitions, in Home: the gallery page opens with
+  exhibitions, the one that is online. The first time, Home says it reads the
   Gallery from github.com and waits for you to open it; the theme settings
   turn that off again. Each work shows a small picture, its colors and its
   size. Keep an exhibition or one work while you do something else: its row
   says how far it is and stops it. What you keep is in your collection, and
-  with no network On now shows the last ones seen.
+  with no network exhibitions shows the last ones seen.
 - The line of keys names what Enter does on a row that keeps, lets go or
   stops something. It said "use".
 - `spark-shell theme gallery` takes no release of the Gallery older than
