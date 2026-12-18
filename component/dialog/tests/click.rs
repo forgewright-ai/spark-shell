@@ -97,3 +97,60 @@ fn whether_a_row_is_an_object_is_never_told_to_the_model() {
     assert_eq!(about(true), about(false), "the model reads the same either way");
     assert!(about(true).contains("firefox"), "and does read the rows' names: {}", about(true));
 }
+
+/// The nine words a row's provider says its kind in, as row_kind (#a6-home-redesign, prep A); none is the dialog's guess.
+const KINDS: [&str; 9] = ["goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note"];
+
+fn kinded(kind: Option<&str>, mut row: Value) -> Value {
+    if let Some(k) = kind {
+        row["row_kind"] = json!(k);
+    }
+    json!([row])
+}
+
+#[test]
+fn a_rows_kind_is_never_told_to_the_model() {
+    let row = json!({"id": "window:focus 7", "sign": "blank", "text": "firefox", "tool": {"name": "window_focus", "arguments": {"name": "7"}}});
+    let tools = json!({"tools": [{"name": "window_focus", "title": "window focus NAME", "description": "Put one open window in front.",
+        "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "the window"}}, "required": ["name"]}}]});
+    let about = |kind: Option<&str>| {
+        let mut app = at("window", kinded(kind, row.clone()));
+        app.providers[0].tools = model::tools(&tools);
+        let tool = app.providers[0].tools[0].clone();
+        app.fill_about(0, &tool, "firefox")
+    };
+    for kind in KINDS.map(Some) {
+        assert_eq!(about(kind), about(None), "{kind:?}: the model reads the same with a kind or none");
+    }
+}
+
+#[test]
+fn a_rows_kind_never_changes_who_may_run_its_step() {
+    // red's condition: who may run a step (a person's alone, the dialog's alone, ask, undo) is the tool's, never the row's kind
+    let row = json!({"id": "system:update", "sign": "blank", "text": "update", "tool": {"name": "system_update", "arguments": {}, "ask": ["name"]},
+        "more": [{"name": "system_update", "arguments": {}, "said": "update"}]});
+    let tools = json!({"tools": [{"name": "system_update", "title": "system update", "description": "Run the update in a terminal window.",
+        "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": false, "destructiveHint": true},
+        "_meta": {"spark-shell/opens": true, "spark-shell/person": true, "spark-shell/approval": true}}]});
+    let refused = |kind: Option<&str>| {
+        let mut app = at("system", kinded(kind, row.clone()));
+        app.providers[0].tools = model::tools(&tools);
+        app.pending = Some(("update".into(), None));
+        app.plan(&json!({"answer": "", "steps": [{"name": "system_update", "arguments": {}}]}).to_string());
+        (
+            app.providers[0].rows.clone(),
+            app.providers[0].tools.clone(),
+            app.staged.is_some(),
+            app.reply.map(|r| r.text),
+        )
+    };
+    let (_, tools_now, staged, reply) = refused(None);
+    assert!(
+        tools_now[0].person && tools_now[0].approval && !staged,
+        "a person's step is never staged from a plan"
+    );
+    assert!(reply.as_deref().is_some_and(|r| r.contains("never from a plan")), "{reply:?}");
+    for kind in KINDS.map(Some) {
+        assert_eq!(refused(kind), refused(None), "{kind:?}: the same rows, the same tool and the same refusal");
+    }
+}

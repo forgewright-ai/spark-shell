@@ -504,7 +504,7 @@ system_running_page() {   # -> every program, the busiest first, with put in fro
            {id: "system:memory-guard", sign: "blank", text: ("memory guard" | tr), more: [], children: null, group: null,
             columns: [($guard | tr)], wide: ([($guard | tr)] + (if $guard == "on" and $floor != "" then [$floor] else [] end)),
             line: ([("memory guard" | tr), ($guard | tr)] + (if $guard == "on" and $floor != "" then [$floor] else [] end) | join(" " + $sep + " ")),
-            tool: null, switch: {on: ($guard == "on"), turn_on: {name: "system_memory_guard", arguments: {state: "on"}}, turn_off: {name: "system_memory_guard", arguments: {state: "off"}}}}]
+            tool: null, row_kind: "switch", switch: {on: ($guard == "on"), turn_on: {name: "system_memory_guard", arguments: {state: "on"}}, turn_off: {name: "system_memory_guard", arguments: {state: "off"}}}}]
         | {title: "running", state: $state, rows: ., short: []}' < "$TMP/running.tsv"
 }
 system_program() {   # system_program NAME -> its line of the last read (read now when there is none)
