@@ -151,9 +151,9 @@ impl App {
         if let Some(Item::Apps(line)) = self.picks().get(self.sel) {
             if let Some(Action::Launch(id)) = &line.action {
                 let id = id.clone();
-                // the layout in pixels shows them beside the list where the window holds both, the keys on their
-                // first row
-                self.apps.pane = self.pixels && self.pane_fits;
+                // full screen shows them beside the list, the keys on their first row; a window opens the app as a
+                // page of its own, "apps / foot" (#a6-home-redesign, line 089)
+                self.apps.pane = self.pixels && self.pane_fits && self.wide;
                 if self.apps.pane && self.apps.details.contains_key(&id) && self.apps.asked.as_deref() == Some(id.as_str()) {
                     // read a moment ago, while the list held the keys beside them
                     let nav = self.apps_navigation();

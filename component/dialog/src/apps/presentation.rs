@@ -319,7 +319,7 @@ impl State {
                 l.blank();
                 l.heading("preferences");
                 let pref = self.preference(id);
-                l.switch(&spark_theme::lang::tr("hide this app"), pref.hidden, Action::Visibility(id.clone()));
+                l.switch(&spark_theme::lang::tr("hidden"), pref.hidden, Action::Visibility(id.clone()));
                 let category = pref.category.clone().unwrap_or_else(|| self.category_of(app));
                 l.choice("category", &category.to_lowercase(), Action::ChooseCategory(id.clone()));
                 l.choice("launch", &launch_name(pref.mode()), Action::ChooseLaunch(id.clone()));

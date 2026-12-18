@@ -271,7 +271,7 @@ fn hiding_an_app_is_a_switch_applied_at_once_with_undo() {
     let sw = line(&lines(&a), &Action::Visibility(ID.into())).clone();
     assert_eq!(
         (sw.sign, sw.label.as_str(), sw.value.as_str()),
-        ("ring", "hide this app", "off"),
+        ("ring", "hidden", "off"), // line 089: "hidden" is the switch
         "a switch, as a setting's: {:?}",
         sw
     );

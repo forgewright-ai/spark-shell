@@ -1313,6 +1313,7 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
 #[test]
 fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     let mut a = apps();
+    (a.wide, a.pane_fits) = (true, true); // full screen: the details beside the list (line 089)
     a.down();
     a.down();
     assert!(a.in_list && a.sel == 1, "foot is lit");
@@ -1326,32 +1327,31 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
         .unwrap();
     assert!(a.apps.pane && a.apps.page == Page::Details("foot.desktop".into()));
     assert!(a.in_list && a.list_keys && a.sel == 0, "the keys on the details' first row");
-    let s = scene(&mut a, 600.0, 800.0);
-    // P1: the list a column of names with foot lit, its bar from the window's edge to the line between; the details
-    // at the right
+    let s = scene(&mut a, 1920.0, 1080.0);
+    // full screen: the list a column of names with foot lit, its bar from the window's edge to the column's; the
+    // details at the right (a window opens the app as a page, line 089)
     assert!(
-        fills(&s, LIT).contains(&(0.0, 97.0 + 36.0 + 56.0, 280.0, 56.0)),
+        fills(&s, LIT).iter().any(|f| f.0 == 0.0 && f.2 == 696.0),
         "foot lit in the list: {:?}",
         fills(&s, LIT)
     );
-    assert!(fills(&s, LIT).iter().any(|f| f.0 == 280.0 && f.2 == 1.0), "the line between them");
     // where you are is the list still, with its count
     assert_eq!(word(&s, "apps").2, Size::Small);
     word(&s, "10 apps");
     let foots: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "foot").collect();
     assert!(
-        foots.iter().any(|w| w.1 == 96.0) && foots.iter().any(|w| w.1 > 296.0 && w.4),
-        "its name in the list and, bold, over its details"
+        foots.iter().any(|w| w.1 < 696.0) && foots.iter().any(|w| w.1 > 696.0 && w.3 == Size::Title),
+        "its name in the list and, large, over its details: {foots:?}"
     );
     let (x, y, _, bold) = word(&s, "open");
-    assert!(x > 296.0 && bold, "open is the lit row of the details");
+    assert!(x > 696.0 && bold, "open is the lit row of the details");
     assert!(
         fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 40.0, 2.0)),
         "and wears the line: the details hold the keys"
     );
     // a click on another app in the list shows that app's details; on a details row, the row
     assert_eq!(s.hit(100.0, 97.0 + 36.0 + 10.0), Some(&Target::ListApp("btop.desktop".into())));
-    assert_eq!(s.hit(400.0, y + 8.0), Some(&Target::Pick(0)));
+    assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::Pick(0)));
     let keys: Vec<&Target> = s.hits.iter().map(|h| &h.target).filter(|t| matches!(t, Target::Key(_))).collect();
     assert_eq!(
         keys,
@@ -1391,10 +1391,10 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     // Tab: the list holds the keys, the details stay and follow the lit app
     a.tab(false);
     assert!(a.apps.pane && a.apps.page == Page::List && a.in_list && a.sel == 1 && a.list_keys);
-    let s = scene(&mut a, 600.0, 800.0);
+    let s = scene(&mut a, 1920.0, 1080.0);
     assert_eq!(s.hit(100.0, 97.0 + 36.0 + 10.0), Some(&Target::Pick(0)), "the list's rows are picks again");
     assert!(
-        matches!(s.hit(400.0, y + 8.0), Some(Target::PaneRow(0))),
+        matches!(s.hit(x + 4.0, y + 8.0), Some(Target::PaneRow(0))),
         "a click on a details row takes the keys there"
     );
     a.up();
@@ -1419,6 +1419,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
 fn a_click_on_a_row_of_the_details_never_acts_on_the_list_or_on_another_row() {
     let now = std::time::Instant::now();
     let mut a = apps();
+    (a.wide, a.pane_fits) = (true, true); // full screen: the details beside the list (line 089)
     a.down();
     a.down();
     a.apps.pane = true;
@@ -1429,11 +1430,11 @@ fn a_click_on_a_row_of_the_details_never_acts_on_the_list_or_on_another_row() {
     // the facts could not be read: read again is the first row, and gone once the read starts
     a.apps.pending = None;
     a.apps.asked = Some("foot.desktop".into());
-    let s = scene(&mut a, 600.0, 800.0);
-    let (_, y, ..) = word(&s, "read the details\u{2026}");
-    assert_eq!(s.hit(400.0, y + 8.0), Some(&Target::PaneRow(0)));
-    let (_, y, ..) = word(&s, "open");
-    assert_eq!(s.hit(400.0, y + 8.0), Some(&Target::PaneRow(1)));
+    let s = scene(&mut a, 1920.0, 1080.0);
+    let (x, y, ..) = word(&s, "read the details\u{2026}");
+    assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::PaneRow(0)));
+    let (x, y, ..) = word(&s, "open");
+    assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::PaneRow(1)));
     let asked = |a: &App| a.apps.pending.as_ref().map(|(_, op)| op.clone());
     a.apps_pane_row(0, now);
     assert_eq!(a.apps.page, Page::Details("foot.desktop".into()));
@@ -1455,6 +1456,7 @@ fn an_apps_details_open_while_details_are_read() {
     let reading = |a: &App| a.apps.pending.clone().filter(|(_, op)| op == "details").map(|(serial, _)| serial);
     let facts = |version: &str, id: &str| json!({"id": id, "version": version, "installed": "XBPS / System", "source": "XBPS", "fields": []});
     let mut a = apps();
+    (a.wide, a.pane_fits) = (true, true); // full screen: the details beside the list (line 089)
     a.down();
     a.down();
     a.apps.pane = true;
@@ -1480,7 +1482,7 @@ fn an_apps_details_open_while_details_are_read() {
     a.apps.receive(first, facts("1.28.0_1", "foot.desktop")).unwrap();
     assert_eq!(reading(&a), Some(second), "an answer let go ends nothing");
     a.apps.receive(second, facts("2.4.12_1", "cups.desktop")).unwrap();
-    word(&scene(&mut a, 600.0, 800.0), "2.4.12_1");
+    word(&scene(&mut a, 1920.0, 1080.0), "2.4.12_1");
     // the catalog read, an app opening: the details wait for those still
     a.escape();
     a.apps.pending = Some((99, "catalog".into()));
@@ -1497,6 +1499,7 @@ fn an_apps_details_open_while_details_are_read() {
 #[test]
 fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     let mut a = apps();
+    (a.wide, a.pane_fits) = (true, true); // full screen: the details beside the list (line 089)
     a.voice_on = true;
     a.down();
     a.down();
@@ -1506,7 +1509,7 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     assert!(a.apps.pane && a.in_list && a.sel == 1 && a.apps.page == Page::List);
     a.hint_key(HintKey::PreviousControl);
     assert!(a.chip_focus.is_some(), "talk, the line's last control");
-    let s = scene(&mut a, 600.0, 800.0);
+    let s = scene(&mut a, 1920.0, 1080.0);
     let names: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "foot").map(|w| w.1).collect();
     assert!(names.iter().any(|x| *x > 296.0), "foot's details stand beside the list still: {names:?}");
     for key in [HintKey::Down, HintKey::Up, HintKey::PageDown, HintKey::End, HintKey::Start] {
@@ -1514,8 +1517,8 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
         assert!(a.sel == 1 && a.chip_focus.is_some(), "{key:?} moves no list behind a control");
     }
     // a click on a row of the details takes the keys from the control
-    let (_, y, ..) = word(&s, "open");
-    assert!(matches!(s.hit(400.0, y + 8.0), Some(Target::PaneRow(_))));
+    let (x, y, ..) = word(&s, "open");
+    assert!(matches!(s.hit(x + 4.0, y + 8.0), Some(Target::PaneRow(_))));
     let mut clicked = apps();
     clicked.voice_on = true;
     clicked.down();
@@ -3522,4 +3525,23 @@ fn a_switch_that_asks_puts_its_question() {
     a.light(0);
     a.enter();
     assert!(matches!(&a.mode, spark_dialog::app::Mode::Confirm(s) if s.call.name == "firewall_disable"));
+}
+
+/// In a window an app opens as a page of its own (#a6-home-redesign, line 089): F9 on foot shows its page whole, no
+/// list beside it; "hidden" is its switch.
+#[test]
+fn in_a_window_an_app_opens_as_its_own_page() {
+    let mut a = apps();
+    a.down();
+    a.down();
+    assert!(a.apps_details());
+    assert!(
+        !a.apps.pane && a.apps.page == Page::Details("foot.desktop".into()),
+        "a page, not beside the list"
+    );
+    let s = scene(&mut a, 600.0, 834.0);
+    assert!(!words(&s).iter().any(|w| w.0 == "btop++"), "no list beside it");
+    word(&s, "hidden");
+    common::picture(&a, 600.0, 834.0, "089-app-page");
+    let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
 }
