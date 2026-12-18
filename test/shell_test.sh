@@ -15712,14 +15712,19 @@ case $_sw in [0-9]*' ') ok "provide: every row that is on or off is a switch, on
     *) bad "on and off rows" "$_sw" ;; esac
 
 # the low battery switches on the battery's page run power's tools there, the answer the battery's rows (line 084;
-# red at #368): off and on, each read back from the config; a tool of power's no row of the battery's shows is refused
+# red at #368): the warning off and on and the shut down off and on, each read back from the config; a tool of power's
+# no row of the battery's shows is refused
 _bwc=$HOME/.config/spark-shell/config; mkdir -p "${_bwc%/*}"; touch "$_bwc"
-mcp bat "$(call 1 power_battery_warning '{"state":"off"}')"; _bw1=$(sed -n 's/^BATTERY_WARNING=//p' "$_bwc"); _bwa=$(ans 1 | jq -c '[.result.isError, (.result.structuredContent.rows | type)]')
-mcp bat "$(call 2 power_battery_warning '{"state":"on"}')"; _bw2=$(sed -n 's/^BATTERY_WARNING=//p' "$_bwc")
-mcp bat "$(call 3 power_lock)"; _bw3=$(ans 3 | jq -r '.error.message // .result.content[0].text')
-[ "$_bw1 $_bw2 $_bwa" = 'no yes [false,"object"]' ] && [ "$_bw3" = 'no tool power_lock in bat' ] \
-    && ok "provide: the battery's page turns its low battery warning off and on by power's tool, read back from the config; power_lock is no tool of its" \
-    || bad "battery page's switches" "$_bw1 $_bw2 $_bwa | $_bw3"
+_bwr() { sed -n "s/^$1=//p" "$_bwc"; }
+mcp bat "$(call 1 power_battery_warning '{"state":"off"}')"; _bw1=$(_bwr BATTERY_WARNING)
+_bwa=$(ans 1 | jq -c '[.result.isError, ([.result.structuredContent.rows.rows[]?.id | select(startswith("bat:"))] | length > 0)]')
+mcp bat "$(call 2 power_battery_warning '{"state":"on"}')"; _bw2=$(_bwr BATTERY_WARNING)
+mcp bat "$(call 3 power_battery_shutdown '{"state":"off"}')"; _bs1=$(_bwr BATTERY_SHUTDOWN)
+mcp bat "$(call 4 power_battery_shutdown '{"state":"on"}')"; _bs2=$(_bwr BATTERY_SHUTDOWN)
+mcp bat "$(call 5 power_lock)"; _bw3=$(ans 5 | jq -r '.error.message // .result.content[0].text')
+[ "$_bw1 $_bw2 $_bs1 $_bs2 $_bwa" = 'no yes no yes [false,true]' ] && [ "$_bw3" = 'no tool power_lock in bat' ] \
+    && ok "provide: the battery's page turns its low battery warning and its shut down off and on by power's tools, read back from the config, the answer the battery's own rows; power_lock is no tool of its" \
+    || bad "battery page's switches" "$_bw1 $_bw2 $_bs1 $_bs2 $_bwa | $_bw3"
 # a row says its kind (#a6-home-redesign, prep A): row_kind, one of nine words, or none where its provider cannot say
 # yet. A switch says switch, a step a choice (a list) or an amount: the form the dialog draws it in today
 _kd=$(jq -rs '["goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note"] as $nine
