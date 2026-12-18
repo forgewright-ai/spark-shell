@@ -7579,7 +7579,7 @@ STUB
     _cafe=$(printf '%s' "$_ap" | jq -r '.[] | select(.name == "cafe") | .id')
     _open=$(printf '%s' "$_ap" | jq -r '.[] | select(.name == "open") | .id')
     out=$(sh "$SH" bar panel wifi --list)
-    printf '%s\n' "$out" | grep -q "^$DOT wifi       home	wifi disconnect $_home$" && printf '%s\n' "$out" | grep -q "^  wifi       old $TICK saved	wifi connect $_old$" && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect $_cafe$" \
+    printf '%s\n' "$out" | grep -q "^$DOT wifi       home	wifi disconnect $_home$" && printf '%s\n' "$out" | grep -q "^  wifi       old	wifi connect $_old$" && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect $_cafe$" \
         && [ "$(printf '%s\n' "$out" | grep -n "wifi connect $_old$" | cut -d: -f1)" -gt "$(printf '%s\n' "$out" | grep -n "wifi connect $_cafe$" | cut -d: -f1)" ] \
         && ok "panel wifi: saved profiles and nearby APs retain native identities in each action; a saved one out of reach keeps its connect (a hidden network's way back) and its forget, after the networks in reach, with no ring" || bad "panel wifi" "$out"
     rm -f "$H/wifi.mutations"
