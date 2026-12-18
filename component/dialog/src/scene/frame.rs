@@ -5,7 +5,7 @@
 
 use super::{list, Area, End, Geo, ListSpec, Metrics, Pen, Row, Shape, Target, K};
 use crate::app::{App, HintKey, Item};
-use crate::draw::{Rgb, Size};
+use crate::draw::Size;
 use crate::model;
 use crate::page::Icon;
 use crate::preview::Page;
@@ -677,11 +677,6 @@ pub(super) fn options(app: &App, item: &Item, n: usize) -> Vec<Act> {
         .collect()
 }
 
-/// A shade between two colors: `share` of the way from `a` to `b`.
-pub(super) fn blend(a: Rgb, b: Rgb, share: f64) -> Rgb {
-    std::array::from_fn(|i| (f64::from(a[i]) + (f64::from(b[i]) - f64::from(a[i])) * share).round() as u8)
-}
-
 /// The actions the key bar names for the row lit, as rows (a theme's page: details, wallpaper, palette): each group's
 /// words and its key; back, help and the arrows stay the bar's.
 pub(super) fn bar_acts(app: &App) -> Vec<Act> {
@@ -954,7 +949,7 @@ pub(super) fn draw_desk(pen: &mut Pen, d: &Desk, x: f64, top: f64, w: f64, botto
                 let edge = |k: usize| ((sw - 2.0 * pad) * k as f64 / n as f64).round();
                 let (tx, tw) = (sx + pad + edge(i), edge(i + 1) - edge(i) - if i + 1 < n { pad } else { 0.0 });
                 let (ty, th) = (y + pad, sh - 2.0 * pad);
-                pen.fill(tx, ty, tw, th, if *lit { blend(t.lit, t.accent, 0.35) } else { t.lit });
+                pen.fill(tx, ty, tw, th, if *lit { spark_theme::contrast::blend(t.lit, t.accent, 0.35) } else { t.lit });
                 if *lit {
                     for (fx, fy, fw, fh) in [(tx, ty, tw, 2.0), (tx, ty + th - 2.0, tw, 2.0), (tx, ty, 2.0, th), (tx + tw - 2.0, ty, 2.0, th)] {
                         pen.fill(fx, fy, fw, fh, t.accent);

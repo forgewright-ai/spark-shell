@@ -537,25 +537,7 @@ struct Tones {
     lit_accent: Rgb,
 }
 
-/// A drawn icon's color on the lit row (sheet 2): the accent moved toward the text by twentieths until it stands at
-/// 3 to 1 or more on the lit row's bar, as WCAG 2.1 asks of a graphic (Dawn's accent alone does not); else the text.
-pub fn lit_accent(accent: Rgb, ink: Rgb, lit: Rgb) -> Rgb {
-    (0..=20)
-        .map(|p| frame::blend(accent, ink, f64::from(p) / 20.0))
-        .find(|c| crate::picker::contrast(*c, lit) >= 300)
-        .unwrap_or(ink)
-}
-
-/// A key chip's edge (v0.182): the muted color moved toward the text by twentieths until it stands at 3 to 1 or more
-/// against every ground a chip sits on, as WCAG 2.1 asks of a control's edge; else black or white, whichever stands
-/// further from them.
-pub fn keycap(muted: Rgb, ink: Rgb, grounds: &[Rgb]) -> Rgb {
-    let least = |c: Rgb| grounds.iter().map(|g| crate::picker::contrast(c, *g)).min().unwrap_or(2100);
-    (0..=20)
-        .map(|p| frame::blend(muted, ink, f64::from(p) / 20.0))
-        .find(|c| least(*c) >= 300)
-        .unwrap_or_else(|| if least([0; 3]) >= least([0xff; 3]) { [0; 3] } else { [0xff; 3] })
-}
+pub use spark_theme::contrast::{keycap, lit_accent};
 
 fn rgb(c: Color, or: Rgb) -> Rgb {
     match c {
@@ -915,10 +897,10 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
             lit: rgb(pal.lit, [0x44; 3]),
             band: rgb(pal.band, [0x44; 3]),
             alarm: rgb(pal.alarm, ink),
-            panel: frame::blend(rgb(pal.surface, [0x1f; 3]), rgb(pal.lit, [0x44; 3]), 0.5),
+            panel: spark_theme::contrast::blend(rgb(pal.surface, [0x1f; 3]), rgb(pal.lit, [0x44; 3]), 0.5),
             key: {
                 let (ground, lit) = (rgb(pal.surface, [0x1f; 3]), rgb(pal.lit, [0x44; 3]));
-                keycap(rgb(pal.muted, ink), ink, &[ground, lit, frame::blend(ground, lit, 0.5)])
+                keycap(rgb(pal.muted, ink), ink, &[ground, lit, spark_theme::contrast::blend(ground, lit, 0.5)])
             },
             lit_accent: lit_accent(rgb(pal.accent, ink), ink, rgb(pal.lit, [0x44; 3])),
         },

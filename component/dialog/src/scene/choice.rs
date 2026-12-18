@@ -5,7 +5,7 @@
 //! glyph family's gauge with its value after it, as the bar draws a level; names that do not fit their row are the one
 //! in use and the list's arrow: Enter or a tap opens them (v0.190).
 
-use super::{frame, Area, Metrics, Pen, Target, Tones};
+use super::{Area, Metrics, Pen, Target};
 use crate::app::{App, Item, View};
 use crate::draw::{Size, Step};
 use crate::model::{self, Specimen};
@@ -624,21 +624,11 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
     }
 }
 
-/// The cells past an amount's value: the muted color toward the list's ground as far as it still stands at 3 to 1
-/// there and on the lit row, as WCAG 2.1 asks of a control's parts; the muted color where nothing dimmer does.
-fn unlit(t: &Tones) -> crate::draw::Rgb {
-    (0..=10)
-        .rev()
-        .map(|p| frame::blend(t.muted, t.panel, f64::from(p) / 20.0))
-        .find(|c| [t.panel, t.lit].iter().all(|g| crate::picker::contrast(*c, *g) >= 300))
-        .unwrap_or(t.muted)
-}
-
 /// An amount as the family's gauge, from its left edge: its full cells in the accent to the value, the mark there a
 /// size larger, light cells after, and the value two cells on (v0.190).
 fn gauge_at(pen: &mut Pen, g: &Gauge, x: f64, base: f64) {
     let m = *pen.m;
-    let (accent, light) = (pen.t.accent, unlit(&pen.t));
+    let (accent, light) = (pen.t.accent, spark_theme::contrast::unlit(pen.t.muted, pen.t.panel, pen.t.lit));
     let at = g.cell(g.at).min(g.cells.saturating_sub(1));
     pen.text(x, base, &g.on.repeat(at), Size::Main, accent, false);
     // the mark's middle on the cells' middle: its baseline as far under theirs as its larger size asks
