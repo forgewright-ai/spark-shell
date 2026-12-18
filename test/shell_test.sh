@@ -10685,7 +10685,7 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')" "$(call 2 wifi_forget '{"name":"nowhere"}')"
     ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "home" and .sign == "dot" and .tool == null) and all(.rows[]; .text | test("native manager") | not)' >/dev/null \
         && ok "provide wifi rows: a saved profile without reload identity is shown read only: the one in use by its name and its dot, no line that sends you to another tool" || bad "provide wifi rows" "$(ans 3 | head -c 400)"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e --arg t "$(printf '\342\234\223')" 'any(.rows[]; .text == ("old " + $t + " saved") and .tool == null) and all(.rows[]; all(.more[]; .name != "wifi_forget"))' >/dev/null \
+    ans 3 | jq -r '.result.contents[0].text' | jq -e --arg t "$(printf '\342\234\223')" 'any(.rows[]; .text == "old" and .columns == ["saved"] and .tool == null) and all(.rows[]; .text | contains($t) | not) and all(.rows[]; all(.more[]; .name != "wifi_forget"))' >/dev/null \
         && ok "provide wifi rows: unobserved saved profiles have no deletion action" || bad "wifi forget behind" "$(ans 3 | head -c 1200)"
     ans 3 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.text | test("^(open|cafe) "))] | length == 2 and all(.[]; .tool == null and (.columns | index("unsupported security") | not)))
             and ([.rows[].text | select(test("^home"))] | length == 1)' >/dev/null \
@@ -15474,7 +15474,7 @@ out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"pr
     '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/settings"}}' | L provide clock 2>/dev/null \
     | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | . as $p | .rows[] | select(.step) | [.text, (.step.values | map(.shown) | join("/")), .step.values[.step.at].sent, .step.set.name, .step.key, (.id as $i | $p.short | index($i) != null)] | map(tostring) | join("|")')
 [ "$out" = "clock|12 hour/24 hour|12|clock_format|format|true
-week starts on|sunday/monday|monday|clock_week|day|true" ] \
+week starts|sunday/monday|monday|clock_week|day|true" ] \
     && ok "provide clock: the clock's two pairs are a row each, its two sides beside the name and the one in use marked, as every choice is" || bad "clock pairs" "$out"
 rc=0; out=$(L desktop time format 13 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -qx 'CLOCK_FORMAT=12' "$HOME/.config/spark-shell/config" && ok "time: invalid presentation values leave preferences alone" || bad "time invalid format" "$out"

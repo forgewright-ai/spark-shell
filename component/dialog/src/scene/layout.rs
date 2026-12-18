@@ -532,8 +532,20 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     } else {
         (wx - m.px(VALUE_AIR) - nx).max(6.0 * m.cw)
     };
+    let ink = if *muted { t.muted } else { t.ink };
+    // a row two rows high holds a name too long for one: cut at a word, the rest under it (line 164)
+    if words.is_empty() && c.h >= 2.0 * m.row() && pen.width(name, Size::Main) > room {
+        let cut = pen.fit_words(name, Size::Main, room);
+        let first = cut.trim_end_matches('\u{2026}').trim_end();
+        let rest = name.strip_prefix(first).unwrap_or("").trim_start();
+        let half = m.row() / 2.0;
+        pen.text(nx, base - half, first, Size::Main, ink, on);
+        let rest = pen.fit(rest, Size::Main, room);
+        pen.text(nx, base + half, &rest, Size::Main, ink, on);
+        return;
+    }
     let name = pen.fit(name, Size::Main, room);
-    let w = pen.text(nx, base, &name, Size::Main, if *muted { t.muted } else { t.ink }, on);
+    let w = pen.text(nx, base, &name, Size::Main, ink, on);
     if !words.is_empty() {
         let wx = wx.max(nx + w + m.px(VALUE_AIR));
         let words = pen.fit(words, Size::Small, e - wx);

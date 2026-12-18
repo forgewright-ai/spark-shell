@@ -904,7 +904,9 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
     assert_eq!(app.view, View::Models, "and the page stays, as every switch's does");
     let (buf, drawn, _) = draw(&mut app, 60, 40);
     let (y, _) = row(&app, &drawn);
-    let x = (0..60).find(|x| buf[(*x, y)].symbol() == app.glyphs.dot).expect("on is a dot");
+    let x = (0..60)
+        .find(|x| buf[(*x, y)].symbol() == app.glyphs.gauge_on)
+        .expect("on is two filled cells (line 046)");
     assert_eq!(buf[(x, y)].fg, pal.accent, "in the accent");
     app.escape();
     assert_eq!(app.view, View::Connections);

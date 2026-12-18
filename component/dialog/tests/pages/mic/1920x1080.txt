@@ -26,24 +26,43 @@ text 125 70 Small d8dee9 false "microphone"
 fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
-text 27 109 Main 88c0d0 false "✓"
-text 48 109 Main d8dee9 false "Jabra"
-fill 0 141 696 44 4c525e
-fill 0 141 3 44 88c0d0
-text 48 153 Main d8dee9 true "mute"
+fill 0 97 696 44 4c525e
+fill 0 97 3 44 88c0d0
+text 48 109 Main d8dee9 true "volume"
+text 248 109 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
+text 336 105 Lead 88c0d0 false "▰"
+text 348 109 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
+text 448 109 Main 88c0d0 false "50%"
+text 48 153 Main d8dee9 false "mute"
 text 248 153 Main 9ea5b2 false "▰"
 text 258 153 Main 9ea5b2 false "▱"
 text 278 153 Main aeb5c2 false "off"
-text 48 197 Main d8dee9 false "louder"
-text 48 241 Main d8dee9 false "quieter"
-text 792 140 Title d8dee9 false "mute"
-fill 1797 114 51 21 4c525e
-fill 1797 114 51 1 aeb5c2
-fill 1797 134 51 1 aeb5c2
-fill 1797 115 1 19 aeb5c2
-fill 1847 115 1 19 aeb5c2
-text 1805 117 Small d8dee9 false "Enter"
-text 1528 113 Main d8dee9 false "turn on"
+text 48 213 Small 88c0d0 true "input"
+text 27 249 Main 88c0d0 false "✓"
+text 48 249 Main d8dee9 false "Jabra"
+text 792 140 Title d8dee9 false "volume"
+text 1528 113 Main d8dee9 false "0%"
+text 1528 157 Main d8dee9 false "5%"
+text 1528 201 Main d8dee9 false "10%"
+text 1528 245 Main d8dee9 false "15%"
+text 1528 289 Main d8dee9 false "20%"
+text 1528 333 Main d8dee9 false "25%"
+text 1528 377 Main d8dee9 false "30%"
+text 1528 421 Main d8dee9 false "35%"
+text 1528 465 Main d8dee9 false "40%"
+text 1528 509 Main d8dee9 false "45%"
+text 1519 553 Main 88c0d0 false "✓"
+text 1528 553 Main d8dee9 false "50%"
+text 1528 597 Main d8dee9 false "55%"
+text 1528 641 Main d8dee9 false "60%"
+text 1528 685 Main d8dee9 false "65%"
+text 1528 729 Main d8dee9 false "70%"
+text 1528 773 Main d8dee9 false "75%"
+text 1528 817 Main d8dee9 false "80%"
+text 1528 861 Main d8dee9 false "85%"
+text 1528 905 Main d8dee9 false "90%"
+text 1528 949 Main d8dee9 false "95%"
+text 1528 993 Main d8dee9 false "100%"
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e
@@ -57,12 +76,13 @@ fill 492 1066 51 1 8c93a0
 fill 492 1047 1 19 8c93a0
 fill 542 1047 1 19 8c93a0
 text 500 1049 Small 8c93a0 false "Enter"
-text 960 1049 Small 8c93a0 false "change"
-fill 1010 1046 37 1 8c93a0
-fill 1010 1066 37 1 8c93a0
-fill 1010 1047 1 19 8c93a0
-fill 1046 1047 1 19 8c93a0
-text 1018 1049 Small 8c93a0 false "← →"
+text 960 1049 Small d8dee9 false "change"
+fill 1010 1046 37 21 4c525e
+fill 1010 1046 37 1 aeb5c2
+fill 1010 1066 37 1 aeb5c2
+fill 1010 1047 1 19 aeb5c2
+fill 1046 1047 1 19 aeb5c2
+text 1018 1049 Small d8dee9 false "← →"
 text 1428 1049 Small 8c93a0 false "actions"
 fill 1485 1046 30 1 8c93a0
 fill 1485 1066 30 1 8c93a0

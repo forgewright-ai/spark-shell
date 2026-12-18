@@ -644,6 +644,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     if [ "$1" = wifi ] && [ -n "$(wifi_tool)" ]; then   # a secured network not saved yet: its password is asked, masked
         _asks=$(wifi_access_points | jq -cs 'if length == 1 and (.[0] | type) == "array" then [.[0][] | select(.mutable and .security != "open") | .id] else [] end' 2>/dev/null) || _asks='[]'
     fi
+    PANEL_FACTS=1   # a fact is a name and its value on home's page; the panel's list and the model's brief keep their lines (line 154)
     _pr_network='{}'; _pr_full=$TMP/rows.network; rm -f "$_pr_full"
     case $1 in lan|wifi)   # the whole list read once: its settings rows' tools from it, then its rows (nmcli, ip each time)
         ( panel_rows "$1" full ) > "$_pr_full" || :   # as the pipelines it replaced: its own shell, its status not ours
@@ -871,13 +872,15 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             # A state is an empty list, a choice or a limit of this machine (nothing playing, no battery, a VPN where no
             # NetworkManager runs): row:none, muted, with its reason or the way to set it up.
             | .rows |= map(if .id == $s + ":row:none" then .muted = true else . end)
+            # what plays is shown whole: its player goes to the line above the keys, never a column that cuts the title (line 159)
+            | (if $s == "media" then .rows |= map(if .tool == null and (.columns | length) == 1 and .muted != true then .line = .columns[0] | .columns = [] else . end) else . end)
             # a tick is never part of a name: a saved network says so in its summary, and where it is out of reach (line 155)
             | (if $s == "wifi" then (" " + $tick + " saved") as $sv | .rows |= map(if (.text | contains($sv)) then
                 .text = (.text | split($sv) | join("")) | .columns = [(if (.columns | index("not in reach")) then "saved, not in reach" else "saved" end) | tr] else . end) else . end)
             | (if $s == "power" and $bat != "" then .rows += [{id: "power:row:battery", sign: "blank", text: ("battery" | tr), tool: null, more: [], columns: [$bat],
                 children: "spark-shell://bat/rows", group: ("battery" | tr), row_kind: "goes"}] else . end)   # the battery is a page of its own, gone to from power (line 085)
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then .tool.said = "edit" else . end)' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
-    THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
+    PANEL_FACTS=''; THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile
     return "$_prs"
 }

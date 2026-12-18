@@ -3,31 +3,112 @@
   "state": "Jabra \u00b7 40%",
   "rows": [
     {
-      "id": "out:show:Jabra",
-      "sign": "check",
-      "text": "Jabra",
+      "id": "out:row:volume",
+      "sign": "blank",
+      "text": "volume",
       "tool": null,
       "more": [],
       "columns": [],
-      "children": null,
       "group": null,
-      "row_kind": "fact"
-    },
-    {
-      "id": "out:use id:card:1",
-      "sign": "blank",
-      "text": "HDMI",
-      "tool": {
-        "name": "out_use",
-        "arguments": {
-          "name": "id:card:1"
-        }
-      },
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": null,
-      "row_kind": "does"
+      "row_kind": "amount",
+      "step": {
+        "values": [
+          {
+            "shown": "0%",
+            "sent": "0"
+          },
+          {
+            "shown": "5%",
+            "sent": "5"
+          },
+          {
+            "shown": "10%",
+            "sent": "10"
+          },
+          {
+            "shown": "15%",
+            "sent": "15"
+          },
+          {
+            "shown": "20%",
+            "sent": "20"
+          },
+          {
+            "shown": "25%",
+            "sent": "25"
+          },
+          {
+            "shown": "30%",
+            "sent": "30"
+          },
+          {
+            "shown": "35%",
+            "sent": "35"
+          },
+          {
+            "shown": "40%",
+            "sent": "40"
+          },
+          {
+            "shown": "45%",
+            "sent": "45"
+          },
+          {
+            "shown": "50%",
+            "sent": "50"
+          },
+          {
+            "shown": "55%",
+            "sent": "55"
+          },
+          {
+            "shown": "60%",
+            "sent": "60"
+          },
+          {
+            "shown": "65%",
+            "sent": "65"
+          },
+          {
+            "shown": "70%",
+            "sent": "70"
+          },
+          {
+            "shown": "75%",
+            "sent": "75"
+          },
+          {
+            "shown": "80%",
+            "sent": "80"
+          },
+          {
+            "shown": "85%",
+            "sent": "85"
+          },
+          {
+            "shown": "90%",
+            "sent": "90"
+          },
+          {
+            "shown": "95%",
+            "sent": "95"
+          },
+          {
+            "shown": "100%",
+            "sent": "100"
+          }
+        ],
+        "at": 8,
+        "set": {
+          "name": "out_level",
+          "arguments": {}
+        },
+        "key": "level",
+        "words": [
+          "quieter",
+          "louder"
+        ]
+      }
     },
     {
       "id": "out:switch:mute",
@@ -53,35 +134,30 @@
       "row_kind": "switch"
     },
     {
-      "id": "out:adjust 5",
-      "sign": "blank",
-      "text": "louder",
-      "tool": {
-        "name": "out_adjust",
-        "arguments": {
-          "delta": 5
-        }
-      },
+      "id": "out:show:Jabra",
+      "sign": "check",
+      "text": "Jabra",
+      "tool": null,
       "more": [],
       "columns": [],
       "children": null,
-      "group": null,
-      "row_kind": "does"
+      "group": "output",
+      "row_kind": "fact"
     },
     {
-      "id": "out:adjust -5",
+      "id": "out:use id:card:1",
       "sign": "blank",
-      "text": "quieter",
+      "text": "HDMI",
       "tool": {
-        "name": "out_adjust",
+        "name": "out_use",
         "arguments": {
-          "delta": -5
+          "name": "id:card:1"
         }
       },
       "more": [],
       "columns": [],
       "children": null,
-      "group": null,
+      "group": "output",
       "row_kind": "does"
     }
   ],

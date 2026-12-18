@@ -53,10 +53,12 @@
     {
       "id": "wifi:row:saved-557d7b959cee",
       "sign": "blank",
-      "text": "old \u2713 saved",
+      "text": "old",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "saved"
+      ],
       "children": null,
       "group": null,
       "row_kind": "fact"
