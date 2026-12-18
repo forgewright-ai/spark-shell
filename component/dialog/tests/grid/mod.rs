@@ -1,10 +1,11 @@
+#![allow(dead_code)] // each test crate takes the rules it needs
 //! The grid's rules (#a6-home-redesign, line 021), read off a page's scene: no word outside the window, no two words
 //! over each other, every line of the list starting at one of the two left edges, the lit row's bar end to end, "N
 //! more" at a cut foot, and every target a finger's size. Each page of the page fixtures is walked at three sizes, in
 //! each language.
-use super::common::{page_fixtures, page_scene, under_a_finger, LIT, M};
+use super::common::{page_fixtures, page_scene, page_scene_at, under_a_finger, LIT, M};
 use spark_dialog::draw::{Size, Step};
-use spark_dialog::scene::{Scene, Target};
+use spark_dialog::scene::{Metrics, Scene, Target};
 
 /// Where every name starts (line 064) and where a row with a picture starts its name (line 065), in the window.
 const NAME_EDGES: [f64; 2] = [48.0, 71.0];
@@ -16,20 +17,25 @@ const STOP: f64 = 248.0;
 /// A word drawn: its left edge, its top, its width, its size, its words.
 type Drawn = (f64, f64, f64, Size, String);
 
-/// What breaks the grid on a page drawn `w` wide, each a line naming the page.
+/// What breaks the grid on a page drawn `w` wide at the desk's text size, each a line naming the page.
 pub fn problems(label: &str, s: &Scene, w: f64) -> Vec<String> {
+    problems_at(label, s, w, &M)
+}
+
+/// The same at the text size `m` (line 072): every length of the grid grows with the text.
+pub fn problems_at(label: &str, s: &Scene, w: f64, m: &Metrics) -> Vec<String> {
     let texts: Vec<Drawn> = s
         .steps
         .iter()
         .filter_map(|st| match st {
-            Step::Text { x, y, text, size, .. } => Some((*x, *y, spark_dialog::scrub::cells(text) as f64 * M.adv(*size), *size, text.clone())),
+            Step::Text { x, y, text, size, .. } => Some((*x, *y, spark_dialog::scrub::cells(text) as f64 * m.adv(*size), *size, text.clone())),
             _ => None,
         })
         .collect();
     let mut found = outside_or_over(label, &texts, w);
     if let Some(list) = s.lists.first() {
         if w <= 600.0 {
-            found.extend(edges(label, &texts, list.y, list.y + list.h, w));
+            found.extend(edges(label, &texts, list.y, list.y + list.h, w, m));
             found.extend(lit_bar(label, s, w));
         }
         let foot = list.y + list.h;
@@ -92,10 +98,10 @@ fn outside_or_over(label: &str, texts: &[Drawn], w: f64) -> Vec<String> {
 }
 
 /// Each line of the list starts with a sign in the margin, a name at one of the two edges, or a value.
-fn edges(label: &str, texts: &[Drawn], top: f64, bottom: f64, w: f64) -> Vec<String> {
+fn edges(label: &str, texts: &[Drawn], top: f64, bottom: f64, w: f64, m: &Metrics) -> Vec<String> {
     let mut lines: Vec<(f64, f64)> = vec![];
     for (x, y, ..) in texts.iter().filter(|t| matches!(t.3, Size::Main | Size::Lead) && t.1 >= top && t.1 < bottom) {
-        match lines.iter_mut().find(|l| (l.0 - y).abs() < 5.0) {
+        match lines.iter_mut().find(|l| (l.0 - y).abs() < m.px(6.0)) {
             Some(l) => l.1 = l.1.min(*x),
             None => lines.push((*y, *x)),
         }
@@ -103,7 +109,7 @@ fn edges(label: &str, texts: &[Drawn], top: f64, bottom: f64, w: f64) -> Vec<Str
     lines
         .into_iter()
         // a gauge's mark, a size larger, stands centered on its cell: a few pixels left of the edge
-        .filter(|(_, x)| !(*x < MARGIN || NAME_EDGES.iter().any(|e| (x - e).abs() <= 3.0) || *x >= STOP - 3.0))
+        .filter(|(_, x)| !(*x < m.px(MARGIN) || NAME_EDGES.iter().any(|e| (x - m.px(*e)).abs() <= 3.0) || *x >= m.px(STOP) - 3.0))
         .map(|(y, x)| format!("{label} at {w}: a line at {y} starts at {x}, at no edge"))
         .collect()
 }
@@ -129,6 +135,19 @@ pub fn every_page(sizes: &[(f64, f64)]) -> Vec<String> {
     for (label, rows) in page_fixtures() {
         for &(w, h) in sizes {
             found.extend(problems(&label, &page_scene(&label, &rows, w, h), w));
+        }
+    }
+    found
+}
+
+/// Every page in the window at each of home's text sizes (line 072).
+pub fn every_size_of_text(points: &[f64]) -> Vec<String> {
+    let mut found = vec![];
+    for (label, rows) in page_fixtures() {
+        for &p in points {
+            let m = super::common::at_points(p);
+            let s = page_scene_at(&label, &rows, 600.0, 834.0, &m);
+            found.extend(problems_at(&format!("{label} at {p} points"), &s, 600.0, &m));
         }
     }
     found

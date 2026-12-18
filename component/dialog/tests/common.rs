@@ -357,6 +357,30 @@ pub fn page_scene(label: &str, rows: &str, w: f64, h: f64) -> Scene {
     scene::build(&a, &nord(), &M, w, h, &[])
 }
 
+/// A section's page at the text size `m` (line 072).
+pub fn page_scene_at(label: &str, rows: &str, w: f64, h: f64, m: &Metrics) -> Scene {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let mut p = spark_dialog::app::Provider::new(label);
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(rows).unwrap_or_else(|| panic!("{label}: its rows"));
+    a.providers = vec![p];
+    a.view = spark_dialog::app::View::Section(0);
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.pixels = true;
+    a.window_focused = true;
+    a.rest_light();
+    a.framed = true;
+    a.pane_fits = scene::splits(m, w);
+    a.size = scene::size(&a, m, w, h);
+    scene::build(&a, &nord(), m, w, h, &[])
+}
+
 /// The same page with its row `n` lit by a key (the component sheet, line 022).
 pub fn page_scene_lit(label: &str, rows: &str, w: f64, h: f64, n: usize) -> Scene {
     let mut a = App::new(

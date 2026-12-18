@@ -49,7 +49,7 @@ pub fn of(r: &Row) -> RowKind {
 }
 
 /// The kind a row's fields make it, for a row that says none: one the dialog makes itself (a list of values) or a
-/// test writes by hand. Every provider says its rows' kinds (rows.sh's row_kinds, the same rules), so no recorded
+/// test writes by hand. Every provider says its rows' kinds (rows.sh's ROW_KINDS, the same rules), so no recorded
 /// row reaches here (tests/row_kind.rs).
 pub fn guess(r: &Row) -> RowKind {
     if r.switch.is_some() {
