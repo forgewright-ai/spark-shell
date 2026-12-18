@@ -1,5 +1,9 @@
 # Changelog
 
+## vnext
+
+- A timer rings at its own moment, not up to a fifth of a second after it.
+
 ## v0.226
 
 - A theme you made has "publish to the Gallery". Its page says what
