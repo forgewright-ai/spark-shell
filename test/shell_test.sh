@@ -4464,7 +4464,10 @@ dock desktop keyboard screen dock-home 200 >/dev/null; printf '700 300 604 500' 
 dock desktop keyboard screen undock-home >/dev/null; [ "$(cat "$_dk/home")" = '700 300 604 500' ] || _dko="$_dko [moved: $(cat "$_dk/home")]"
 printf '658 158 604 764' > "$_dk/home"
 rc=0; out=$(dock desktop keyboard screen dock-home 700) || rc=$?
-{ [ "$rc" = 3 ] && [ "$out" = 'too little room above the on-screen keyboard: 621 pixels' ] && [ ! -s "$_dk/run/spark-shell-bar.keyboard" ] && [ "$(cat "$_dk/area_h")" = 1044 ]; } || _dko="$_dko [short: rc=$rc $out]"
+# the stand-in keyboard ends in its TERM trap, run once its sleep is over: spark-shell waits two seconds for it, and on
+# a loaded machine it wrote its room and let go of its pid file after that (Fedora, the box, 2026-12-18), so wait for it
+_dki=0; while [ "$_dki" -lt 50 ] && { [ -s "$_dk/run/spark-shell-bar.keyboard" ] || [ "$(cat "$_dk/area_h")" != 1044 ]; }; do sleep 0.1; _dki=$((_dki + 1)); done
+{ [ "$rc" = 3 ] && [ "$out" = 'too little room above the on-screen keyboard: 621 pixels' ] && [ ! -s "$_dk/run/spark-shell-bar.keyboard" ] && [ "$(cat "$_dk/area_h")" = 1044 ]; } || _dko="$_dko [short: rc=$rc $out; pid file '$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null)', room $(cat "$_dk/area_h")]"
 [ -z "$_dko" ] && ok "dock-home: the keyboard on and home fitted above its strip (621 of 764 pixels, centred); undock-home: off, and home's size and place back, but where the person moved it it stays; too little room is status 3 with the keyboard off again" || bad "dock-home" "$_dko"
 if [ -r /proc/self/cmdline ]; then   # a pid file left by a job that is gone, its pid another program's now: that one is never ended
     sleep 300 & _oks=$!; echo "$_oks" > "$H/osk/run/spark-shell-bar.keyboard"
