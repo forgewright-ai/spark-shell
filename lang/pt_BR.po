@@ -12141,12 +12141,6 @@ msgstr "o touchpad descansa enquanto há um mouse conectado."
 msgid "look again for scanners on this computer and the network."
 msgstr "procurar de novo scanners neste computador e na rede."
 
-msgid "a notice at 15% and at 5%."
-msgstr "um aviso em 15% e em 5%."
-
-msgid "the computer shuts down at 3%, before the battery is empty."
-msgstr "o computador desliga em 3%, antes de a bateria acabar."
-
 msgid "keep this look as a theme of yours, by a name."
 msgstr "guardar este visual como um tema seu, com um nome."
 

@@ -229,3 +229,76 @@ fn network_starts_no_firewall_read_and_says_its_last_known_state() {
     assert_eq!(app.below_words(2), "", "anything else reads as no state");
     let _ = std::fs::remove_dir_all(&state);
 }
+
+/// Red's rule from arc 1's battery bug: on a merged page, a switch of a section the page took in turns through its own
+/// section's provider, and its answer turns it on the page. Sound with the microphone, input with the touchpad,
+/// printing with scanners, accounts with passwords, network with VPN, and spark with home's model.
+#[test]
+fn a_moved_switch_turns_through_its_own_section() {
+    for (labels, view, moved) in [
+        (&["out", "mic", "media"][..], 0, "mic"),
+        (&["keyboard", "mouse", "touchpad"][..], 0, "touchpad"),
+        (&["printers", "scanners"][..], 0, "scanners"),
+        (&["passwords", "accounts"][..], 1, "passwords"),
+        (&["lan", "vpn"][..], 0, "vpn"),
+        (&["home"][..], usize::MAX, "home"),
+    ] {
+        let (mut app, rx, tx) = app_with(labels);
+        let calls = Arc::new(Mutex::new(Vec::<(String, String)>::new()));
+        for (i, name) in labels.iter().copied().enumerate() {
+            let id = if name == "home" {
+                "home:row:model".to_string()
+            } else {
+                format!("{name}:switch:x")
+            };
+            let row = move |on: bool, text: &str| {
+                let set = |to: &str| json!({"name": format!("{name}_x"), "arguments": {"state": to}});
+                json!({"title": name, "rows": [{"id": id, "text": text, "sign": "blank", "tool": null, "more": [],
+                    "columns": [], "switch": {"on": on, "turn_on": set("on"), "turn_off": set("off")}}]})
+            };
+            let tools = json!([{"name": format!("{name}_x"), "title": "x", "annotations": {"destructiveHint": false},
+                "inputSchema": {"type": "object", "properties": {"state": {"type": "string"}}}}]);
+            let seen = calls.clone();
+            app.servers.push(stub(
+                i,
+                name,
+                Box::new(move |v, send| {
+                    if v["method"] == "tools/call" {
+                        seen.lock()
+                            .unwrap()
+                            .push((name.to_string(), v["params"]["name"].as_str().unwrap_or("").to_string()));
+                        let rows = row(v["params"]["arguments"]["state"] == "on", "answered");
+                        return send(json!({"jsonrpc": "2.0", "id": v["id"], "result": {"content": [], "isError": false,
+                            "structuredContent": {"receipt": "done", "rows": rows}}}));
+                    }
+                    if let Some(r) = ordinary(name, v, &tools, &row(false, "read")) {
+                        send(r);
+                    }
+                }),
+                tx.clone(),
+            ));
+        }
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers.iter().all(|p| p.ready && !p.tools.is_empty())), "{moved}");
+        app.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+        app.view = if view == usize::MAX { View::Connections } else { View::Section(view) };
+        let q = labels.iter().position(|l| *l == moved).unwrap();
+        let at = app
+            .picks()
+            .iter()
+            .position(|it| matches!(it, Item::Row(p, _) if *p == q))
+            .unwrap_or_else(|| panic!("{moved} on its page"));
+        (app.in_list, app.sel) = (true, at);
+        app.enter();
+        let on = |a: &App| a.providers[q].rows.rows[0].switch.as_ref().is_some_and(|s| s.on);
+        assert!(pump(&mut app, &rx, |a| !a.under_way() && !calls.lock().unwrap().is_empty()), "{moved}: called");
+        pump_for(&mut app, &rx, Duration::from_millis(300), |_| false);
+        assert!(on(&app), "{moved}: on");
+        assert_eq!(app.providers[q].rows.rows[0].text, "answered", "{moved}: its section's answer is its rows");
+        assert_eq!(
+            *calls.lock().unwrap(),
+            [(moved.to_string(), format!("{moved}_x"))],
+            "{moved}: its own section ran it"
+        );
+    }
+}

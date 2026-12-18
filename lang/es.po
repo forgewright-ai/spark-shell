@@ -12103,12 +12103,6 @@ msgstr "el panel táctil descansa mientras hay un ratón conectado."
 msgid "look again for scanners on this computer and the network."
 msgstr "buscar otra vez escáneres en este equipo y en la red."
 
-msgid "a notice at 15% and at 5%."
-msgstr "un aviso al 15 % y al 5 %."
-
-msgid "the computer shuts down at 3%, before the battery is empty."
-msgstr "el equipo se apaga al 3 %, antes de que la batería se vacíe."
-
 msgid "keep this look as a theme of yours, by a name."
 msgstr "guardar este aspecto como un tema tuyo, con un nombre."
 

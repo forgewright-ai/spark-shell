@@ -15735,6 +15735,12 @@ mcp bat "$(call 5 power_lock)"; _bw3=$(ans 5 | jq -r '.error.message // .result.
 [ "$_bw1 $_bw2 $_bs1 $_bs2 $_bwa" = 'no yes no yes [false,true]' ] && [ "$_bw3" = 'no tool power_lock in bat' ] \
     && ok "provide: the battery's page turns its low battery warning and its shut down off and on by power's tools, read back from the config, the answer the battery's own rows; power_lock is no tool of its" \
     || bad "battery page's switches" "$_bw1 $_bw2 $_bs1 $_bs2 $_bwa | $_bw3"
+# a call's answer says its rows' sentences, as a read's does (#a6-home-redesign, line 131): turned off and on again
+_hsl() { ans "$1" | jq -r '.result.structuredContent.rows.rows[]? | select(.id == "home:row:semantic") | .line'; }
+mcp home "$(call 1 home_semantic '{"state":"off"}')"; _hs1=$(_hsl 1)
+mcp home "$(call 2 home_semantic '{"state":"on"}')"; _hs2=$(_hsl 2)
+[ "$_hs1" = 'search finds what words mean, not only the words.' ] && [ "$_hs2" = "$_hs1" ] \
+    && ok "provide: a call's answer gives its rows their sentences, as a read does" || bad "a call answer's sentences" "$_hs1 | $_hs2"
 # a row says its kind (#a6-home-redesign, prep A): row_kind, one of nine words, or none where its provider cannot say
 # yet. A switch says switch, a step a choice (a list) or an amount: the form the dialog draws it in today
 _kd=$(jq -rs '["goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note"] as $nine

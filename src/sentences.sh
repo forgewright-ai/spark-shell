@@ -56,8 +56,6 @@ ROW_SENTENCES='{
   "touchpad:row:off-while-typing": "the touchpad rests while you type.",
   "touchpad:row:off-with-mouse": "the touchpad rests while a mouse is plugged in.",
   "scanners:find": "look again for scanners on this computer and the network.",
-  "power:switch:battery_warning": "a notice at 15% and at 5%.",
-  "power:switch:battery_shutdown": "the computer shuts down at 3%, before the battery is empty.",
   "theme:save": "keep this look as a theme of yours, by a name.",
   "theme:row:wallpaper-motion": "the wallpaper moves where the theme has a moving one.",
   "theme:row:transparency": "how much of the wallpaper shows through windows.",
