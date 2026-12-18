@@ -1798,6 +1798,8 @@ struct Shape {
     /// A fact (a value nothing acts on) is a line of its own, its label small and its value in the text's size, and
     /// a row says its wide words where they fit (v0.182): a place's rows, as its page has them.
     facts: bool,
+    /// The foot under a cut list names the rows it cut, when they fit on its line: settings' pages (line 136).
+    names_cut: bool,
 }
 
 /// The shapes a list takes.
@@ -1810,6 +1812,7 @@ impl Shape {
         pad: 24.0,
         c3: false,
         facts: false,
+        names_cut: false,
     };
     /// A page of settings: each setting one row, its options side by side.
     const PAGE: Shape = Shape { c3: true, ..Shape::LIST };
@@ -3947,6 +3950,7 @@ const SETTINGS_SHAPE: Shape = Shape {
     pad: 24.0,
     c3: false,
     facts: false,
+    names_cut: true,
 };
 
 /// Settings (v0.169, as home): its groups named small, a setting one line, its name and what it is set to now in a
@@ -3968,6 +3972,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pad: 24.0,
         c3: false,
         facts: false,
+        names_cut: false,
     };
     // a wide window (v0.161): the list keeps its column, the lit setting's page stands beside it in large type, as an
     // app's and a file's do; a click on it opens the setting
@@ -4016,6 +4021,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pad: 12.0,
         c3: true,
         facts: false,
+        names_cut: false,
     };
     out.push(Row {
         h: m.px(8.0),
@@ -4302,6 +4308,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
         pad: 12.0,
         c3: false,
         facts: false,
+        names_cut: false,
     };
     let lines: Vec<Item> = if details {
         items.to_vec()
@@ -4615,6 +4622,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pad: 24.0,
         c3: false,
         facts: false,
+        names_cut: false,
     };
     let room = |a: Area, s: Shape| a.right - a.left - m.px(s.pad) - m.px(12.0);
     // a page over the list (the actions, a conflict): the items are its lines, and the list stands as it stood
@@ -4698,6 +4706,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 pad: 24.0,
                 c3: false,
                 facts: false,
+                names_cut: false,
             };
             let rows = page_rows(pen, shape, act);
             list(
@@ -4814,6 +4823,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             pad: 12.0,
             c3: false,
             facts: false,
+            names_cut: false,
         };
         let lines: Vec<Item> = if details {
             items.to_vec()
@@ -4859,6 +4869,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             pad: 24.0,
             c3: false,
             facts: false,
+            names_cut: false,
         };
         let rows = page_rows(pen, shape, whole);
         list(

@@ -4,6 +4,7 @@ mod common;
 use common::*;
 use serde_json::json;
 use spark_dialog::app::{App, Config, Item, Provider, View, SETTINGS, SETTINGS_DEST};
+use spark_dialog::draw::Size;
 use spark_dialog::settings_tree::{held, page_of, MOVED};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -134,6 +135,24 @@ fn a_sections_own_name_opens_where_it_is() {
     assert_eq!(a.section_named("microphone"), Some(View::Section(at(&a, "out"))));
     assert_eq!(a.section_named("touchpad"), Some(View::Section(at(&a, "keyboard"))));
     assert_eq!(a.section_named("nothing"), None);
+}
+
+/// Line 136: in the window, settings' foot names the pages that do not fit.
+#[test]
+fn the_settings_foot_names_the_pages_cut() {
+    let mut a = tree();
+    a.view = View::Dest(SETTINGS_DEST);
+    let s = frame(&mut a, 600.0, 834.0);
+    let foot = words(&s).into_iter().find(|w| w.0.contains(" more")).expect("a foot under the cut list");
+    let (count, names) = foot.0.split_once(" more: ").unwrap_or_else(|| panic!("no names: {:?}", foot.0));
+    let names: Vec<&str> = names.split(", ").collect();
+    assert_eq!(count.parse::<usize>().unwrap(), names.len());
+    assert_eq!(names.last(), Some(&"spark"), "the last page is the last named");
+    let drawn = words(&s);
+    assert!(
+        names.iter().all(|n| !drawn.iter().any(|w| w.0 == *n && w.3 == Size::Main)),
+        "a named page is not drawn too"
+    );
 }
 
 /// Line 142: the model's page is a level under spark; spark is named so on the list and over its page.
