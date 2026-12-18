@@ -323,6 +323,10 @@ impl State {
                 let category = pref.category.clone().unwrap_or_else(|| self.category_of(app));
                 l.choice("category", &category.to_lowercase(), Action::ChooseCategory(id.clone()));
                 l.choice("launch", &launch_name(pref.mode()), Action::ChooseLaunch(id.clone()));
+                if self.panel {
+                    l.blank();
+                    l.choice(&spark_theme::lang::tr("page"), "", Action::Page(id.clone()));
+                }
             }
             Page::Technical(id) => {
                 let Some(app) = self.entry(id) else {

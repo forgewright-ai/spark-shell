@@ -11993,3 +11993,6 @@ msgstr "pelo que o spark diz"
 
 msgid "you can"
 msgstr "você pode"
+
+msgid "page"
+msgstr "página"

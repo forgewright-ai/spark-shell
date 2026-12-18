@@ -18,8 +18,9 @@ fn drawn(a: &App) -> Scene {
 }
 
 /// The words left of the panel's edge: what the list shows where the panel does not cover it.
+/// The list's words left of the panel's edge, the key row under them left out: it names the panel's keys.
 fn left_words(s: &Scene, edge: f64) -> Vec<(String, f64, f64)> {
-    words(s).into_iter().filter(|w| w.1 < edge).map(|w| (w.0, w.1, w.2)).collect()
+    words(s).into_iter().filter(|w| w.1 < edge && w.2 < 780.0).map(|w| (w.0, w.1, w.2)).collect()
 }
 
 #[test]
@@ -44,6 +45,9 @@ fn f9_opens_the_rows_actions_on_the_right_and_the_list_keeps_its_words() {
     }
     // no row moves, and every word left of the panel is the list's own (line 104)
     assert_eq!(left_words(&before, edge), left_words(&after, edge));
+    // the key row names the panel's keys: Esc closes it, Enter does the lit action
+    let keys: Vec<String> = words(&after).into_iter().filter(|w| w.2 > 780.0).map(|w| w.0).collect();
+    assert_eq!(keys, ["close", "Esc", "print", "Enter", "actions", "F9"]);
 }
 
 #[test]
@@ -118,6 +122,6 @@ fn a_step_that_is_the_rows_own_action_is_listed_once() {
     let steps: Vec<usize> = a.panel().map(|p| p.actions().iter().map(|(k, _)| *k).collect()).unwrap_or_default();
     assert_eq!(steps, [0, 2], "done once, then remove (line 114)");
     let s = drawn(&a);
-    assert_eq!(words(&s).iter().filter(|w| w.0 == "done").count(), 1);
+    assert_eq!(words(&s).iter().filter(|w| w.0 == "done" && w.2 < 780.0).count(), 1);
     assert!(s.hits.iter().any(|h| h.target == spark_dialog::scene::Target::Act(2)), "remove is its own step");
 }

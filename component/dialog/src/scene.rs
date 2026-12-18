@@ -2520,6 +2520,10 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 
 /// Apps: the list, a page of its own, or an app's details beside the list where the window holds both.
 fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
+    // a window: an app's details are the actions panel over the list (line 113)
+    if app.apps_panel() {
+        return panel::app(app, pen, g, items);
+    }
     let m = *pen.m;
     let whole = Area {
         left: g.inset,

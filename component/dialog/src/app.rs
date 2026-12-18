@@ -5063,6 +5063,7 @@ impl App {
                 return self.refuse(&spark_theme::lang::tr("the apps are busy: a moment"));
             }
             self.go(View::Apps);
+            self.apps.panel = false; // found by name, the app opens as its page (line 089)
             return self.apps_activate(crate::apps::Action::Details(id));
         }
         // a window's actions are the panel over the page; full screen keeps its column
@@ -9489,6 +9490,10 @@ impl App {
     }
 
     fn hint_keys(&self, pages: usize) -> Vec<key_row::Part> {
+        // a panel over the page: its own keys (crate::panel)
+        if let Some(v) = self.panel_hint() {
+            return v;
+        }
         // a step found by meaning waits in the box (#250): its keys, Run and Discard, as in every other list
         if self.view == View::Apps && self.mode == Mode::Normal && self.chip_focus.is_none() && !self.staged_now() {
             return self.apps_hint();

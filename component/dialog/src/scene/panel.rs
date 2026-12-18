@@ -163,6 +163,71 @@ pub(super) fn files(app: &App, pen: &mut Pen, g: &Geo, about: &files::Actions, i
     );
 }
 
+/// The panel of an app, over the list of apps it was opened from: the app's details page, its name and facts at the
+/// head, every row of it that acts an action (line 113). `items` are the details page's lines, lit as the page is.
+pub(super) fn app(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
+    use crate::apps::{Action, Page};
+    let m = *pen.m;
+    let Some(id) = app.apps.subject().map(str::to_string) else { return };
+    // the list under it, as it stood, the app's row lit and the keys not on it
+    let root = app.apps.root().map_or(Page::List, |(p, _)| p.clone());
+    let under: Vec<Item> = app.apps.lines_of(&root, app.col_w(), app.query(), 0).into_iter().map(Item::Apps).collect();
+    let shape = Shape { two: true, ..Shape::LIST };
+    let whole = Area {
+        left: g.inset,
+        right: g.w - g.inset,
+        top: g.top,
+        bottom: g.bottom,
+        from: 0.0,
+        to: g.w,
+    };
+    let rows = rows_of(app, pen, &under, shape, whole.right - whole.left - m.px(36.0));
+    let lit = under
+        .iter()
+        .filter(|it| app.pickable_item(it))
+        .position(|it| matches!(it, Item::Apps(l) if l.action == Some(Action::Launch(id.clone()))));
+    // the list under is a picture of where you were: its rows take no click, the panel's do
+    let mark = pen.hits.len();
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area: whole,
+            lit,
+            focus: false,
+            shape,
+            scroll: 0,
+            key: format!("apps\u{1f}{:?}", root),
+        },
+    );
+    pen.hits.truncate(mark);
+    let at = place(pen, g);
+    let acts: Vec<Item> = items.iter().filter(|it| app.pickable_item(it)).cloned().collect();
+    let actions = rows_of(app, pen, &acts, Shape::DETAILS, at.right - at.x);
+    let facts = app.apps.details.get(&id).map_or(String::new(), |d| {
+        ["version", "installed"]
+            .iter()
+            .filter_map(|k| d[*k].as_str().filter(|v| !v.is_empty()))
+            .collect::<Vec<_>>()
+            .join(crate::ui::SEP)
+    });
+    let name = app.apps.entry(&id).map_or(id.clone(), |e| e.name.to_lowercase());
+    sheet(
+        pen,
+        g,
+        Sheet {
+            shows: false,
+            shown: None,
+            name,
+            facts,
+            actions,
+            shape: Shape::DETAILS,
+            lit: app.in_list.then_some(app.sel),
+            key: format!("panel\u{1f}apps\u{1f}{id}"),
+        },
+    );
+}
+
 /// The panel drawn: its ground and its edge, the name and the facts, then the actions. -> where its actions' hits
 /// start, for the caller to aim them.
 fn sheet(pen: &mut Pen, g: &Geo, s: Sheet) -> usize {

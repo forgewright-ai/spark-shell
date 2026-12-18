@@ -95,6 +95,39 @@ impl App {
         true
     }
 
+    /// The key row while a panel stands: Esc closes it, Enter does the lit action by its first word, F9 closes it
+    /// again (lines 105 and 106). None without a panel.
+    pub(crate) fn panel_hint(&self) -> Option<Vec<crate::key_row::Part>> {
+        if self.mode != Mode::Normal {
+            return None;
+        }
+        let lit = if let Some(p) = self.panel() {
+            p.actions().get(p.lit).map(|(_, c)| self.step_words(c))
+        } else if self.files_panel() || self.apps_panel() {
+            match self.picks().get(self.sel).filter(|_| self.in_list) {
+                Some(crate::app::Item::Files(l)) => Some(l.label.clone()),
+                Some(crate::app::Item::Apps(l)) => Some(l.label.clone()),
+                _ => None,
+            }
+        } else {
+            return None;
+        };
+        let verb = lit.as_deref().and_then(|w| w.split_whitespace().next()).unwrap_or("").to_string();
+        let mut v = crate::key_row::pair("close", &[HintKey::Escape]);
+        if !verb.is_empty() {
+            v.push(crate::key_row::Part::Gap);
+            v.extend(crate::key_row::pair(&verb, &[HintKey::Enter]));
+        }
+        v.push(crate::key_row::Part::Gap);
+        v.extend(crate::key_row::pair("actions", &[HintKey::Actions]));
+        Some(v)
+    }
+
+    /// Whether an app's details are drawn as the panel over the list of apps: a window, opened by F9 (line 113).
+    pub fn apps_panel(&self) -> bool {
+        self.pixels && !self.wide && self.view == View::Apps && self.apps.panel && matches!(self.apps.page, crate::apps::Page::Details(_))
+    }
+
     /// Whether files' page of actions is drawn as the panel over its list: in a window, not full screen.
     pub fn files_panel(&self) -> bool {
         self.pixels && !self.wide && self.files_page_open() && matches!(self.files.page, crate::files::Page::Actions(_))
