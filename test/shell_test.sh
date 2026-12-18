@@ -8456,6 +8456,10 @@ if [ -n "${SPARK_SHELL_PAGES:-}" ]; then
         _pr=$(command -v "$_pt") || continue
         printf '#!/bin/sh\nprintf "%%s %%s\\n" %s "$*" >> %s\nexec %s "$@"\n' "$_pt" "$_pg/calls" "$_pr" > "$_pg/bin/$_pt"; chmod +x "$_pg/bin/$_pt"
     done
+    # the drives this part stands in for no other way: a disk and a stick, never the machine's own
+    printf '#!/bin/sh\necho %s\n' "'{\"blockdevices\": [{\"name\":\"/dev/sda\",\"path\":\"/dev/sda\",\"type\":\"disk\",\"rm\":false,\"hotplug\":false,\"size\":512110190592,\"model\":\"Fixture Disk\",\"children\":[{\"name\":\"/dev/sda1\",\"path\":\"/dev/sda1\",\"type\":\"part\",\"rm\":false,\"hotplug\":false,\"size\":512109142016,\"start\":2048,\"fstype\":\"ext4\",\"mountpoints\":[\"/\"]}]}, {\"name\":\"/dev/sdb\",\"path\":\"/dev/sdb\",\"type\":\"disk\",\"rm\":true,\"hotplug\":true,\"size\":31004295168,\"model\":\"Ultra\",\"vendor\":\"SanDisk\",\"children\":[{\"name\":\"/dev/sdb1\",\"path\":\"/dev/sdb1\",\"type\":\"part\",\"rm\":true,\"hotplug\":true,\"size\":31003246592,\"start\":2048,\"label\":\"STICK\",\"fstype\":\"exfat\",\"mountpoints\":[\"/run/media/ada/STICK\"]}]}]}'" > "$_pg/bin/lsblk"
+    printf '#!/bin/sh\nprintf "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/x 500000000 300000000 200000000 60%%%% /\\n"\n' > "$_pg/bin/df"
+    chmod +x "$_pg/bin/lsblk" "$_pg/bin/df"
     for _pc in "$XDG_STATE_HOME"/spark-shell/panel/wifi.scan "$XDG_STATE_HOME"/spark-shell/panel/scanners.status; do
         if [ -f "$_pc" ]; then { date +%s; sed 1d "$_pc"; } > "$_pc.new"; mv "$_pc.new" "$_pc"; fi
     done

@@ -55,10 +55,12 @@ fn the_pages_hold_no_machine_data() {
                 hit(&format!("a hardware address {w}"));
             }
             // a serial number: capitals and digits, both, eight or more (a page's id is mixed case, a hash lowercase)
-            let digits = w.chars().filter(char::is_ascii_digit).count();
-            let capitals = w.chars().filter(char::is_ascii_uppercase).count();
-            if w.len() >= 8 && digits >= 3 && capitals >= 2 && digits + capitals == w.len() {
-                hit(&format!("a serial's shape {w}"));
+            for p in w.split(['.', ':', '-', '_']) {
+                let digits = p.chars().filter(char::is_ascii_digit).count();
+                let capitals = p.chars().filter(char::is_ascii_uppercase).count();
+                if p.len() >= 8 && digits >= 3 && capitals >= 2 && digits + capitals == p.len() {
+                    hit(&format!("a serial's shape {p}"));
+                }
             }
         }
         for term in &terms {
