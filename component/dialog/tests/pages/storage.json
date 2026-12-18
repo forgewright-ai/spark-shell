@@ -1,22 +1,44 @@
 {
   "title": "storage",
-  "state": "no drive plugged in",
+  "state": "1 drive",
   "rows": [
     {
-      "id": "storage:row:none",
-      "sign": "blank",
-      "text": "no drive plugged in",
-      "tool": null,
-      "more": [],
-      "columns": [],
+      "id": "storage:open fs:b47bd78863771f5a5c707dab59bfab97857167667de3c2e060aa157c527105ab",
+      "sign": "dot",
+      "text": "STICK",
+      "tool": {
+        "name": "storage_open",
+        "arguments": {
+          "name": "fs:b47bd78863771f5a5c707dab59bfab97857167667de3c2e060aa157c527105ab"
+        }
+      },
+      "more": [
+        {
+          "name": "storage_unmount",
+          "arguments": {
+            "name": "fs:b47bd78863771f5a5c707dab59bfab97857167667de3c2e060aa157c527105ab"
+          },
+          "said": "unmount"
+        },
+        {
+          "name": "storage_eject",
+          "arguments": {
+            "name": "drive:f676427483470f4fce7379afd20672bf320dd5aff832e2579d89d0ff9e7f1fa5"
+          },
+          "said": "eject"
+        }
+      ],
+      "columns": [
+        "190.7 GB free"
+      ],
       "children": null,
-      "group": null,
-      "muted": true
+      "group": "SanDisk Ultra (sdb)",
+      "page": "spark-shell://storage/page/c3RvcmFnZTpvcGVuIGZzOmI0N2JkNzg4NjM3NzFmNWE1YzcwN2RhYjU5YmZhYjk3ODU3MTY3NjY3ZGUzYzJlMDYwYWExNTdjNTI3MTA1YWI"
     },
     {
       "id": "storage:row:here",
       "sign": "blank",
-      "text": "467.4 GB, 122.8 GB free",
+      "text": "476.8 GB, 190.7 GB free",
       "tool": null,
       "more": [],
       "columns": [],
@@ -24,47 +46,36 @@
       "group": "this computer"
     },
     {
-      "id": "storage:row:disk-nvme0n1",
+      "id": "storage:row:disk-sda",
       "sign": "blank",
-      "text": "nvme0n1",
+      "text": "sda",
       "tool": null,
       "more": [],
       "columns": [
-        "KINGSTON OM8TAP4512K1-A00, 476.9 GB"
+        "Fixture Disk, 476.9 GB"
       ],
       "children": null,
       "group": "disks"
     },
     {
-      "id": "storage:row:part-nvme0n1p1",
+      "id": "storage:row:part-sda1",
       "sign": "blank",
-      "text": "nvme0n1p1",
+      "text": "sda1",
       "tool": null,
       "more": [],
       "columns": [
-        "977.0 MB, vfat, mounted at /boot/efi, 974.9 MB free"
-      ],
-      "children": null,
-      "group": "disks"
-    },
-    {
-      "id": "storage:row:part-nvme0n1p2",
-      "sign": "blank",
-      "text": "nvme0n1p2",
-      "tool": null,
-      "more": [],
-      "columns": [
-        "476.0 GB, ext4, mounted at /, 122.8 GB free"
+        "476.9 GB, ext4, mounted at /, 190.7 GB free"
       ],
       "children": null,
       "group": "disks"
     }
   ],
   "short": [
-    "storage:row:none",
+    "storage:open fs:b47bd78863771f5a5c707dab59bfab97857167667de3c2e060aa157c527105ab",
+    "storage:unmount fs:b47bd78863771f5a5c707dab59bfab97857167667de3c2e060aa157c527105ab",
+    "storage:eject drive:f676427483470f4fce7379afd20672bf320dd5aff832e2579d89d0ff9e7f1fa5",
     "storage:row:here",
-    "storage:row:disk-nvme0n1",
-    "storage:row:part-nvme0n1p1",
-    "storage:row:part-nvme0n1p2"
+    "storage:row:disk-sda",
+    "storage:row:part-sda1"
   ]
 }

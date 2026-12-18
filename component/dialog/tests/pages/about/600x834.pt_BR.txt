@@ -35,7 +35,7 @@ text 48 241 Main d8dee9 false "créditos"
 text 200 245 Small aeb5c2 false "54 projects and their licenses"
 text 48 285 Main d8dee9 false "installed at ~/.spark-shell"
 text 554 329 Main aeb5c2 false "▸"
-text 48 329 Main d8dee9 false "spark-shell 0.225.2"
+text 48 329 Main d8dee9 false "spark-shell 0.226"
 text 48 389 Small 88c0d0 true "janelas"
 fill 464 426 100 21 4c525e
 fill 464 426 100 1 aeb5c2

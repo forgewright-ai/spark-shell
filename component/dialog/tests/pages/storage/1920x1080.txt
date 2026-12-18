@@ -22,16 +22,37 @@ text 95 70 Small d8dee9 false "storage"
 fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
-text 48 109 Main aeb5c2 false "no drive plugged in"
-text 48 169 Small 88c0d0 true "this computer"
-text 48 205 Main d8dee9 false "467.4 GB, 122.8 GB free"
-text 48 265 Small 88c0d0 true "disks"
-text 48 301 Main d8dee9 false "nvme0n1"
-text 200 305 Small aeb5c2 false "KINGSTON OM8TAP4512K1-A00, 476.9 GB"
-text 48 345 Main d8dee9 false "nvme0n1p1"
-text 200 349 Small aeb5c2 false "977.0 MB, vfat, mounted at /boot/efi, 974.9 MB free"
-text 48 389 Main d8dee9 false "nvme0n1p2"
-text 200 393 Small aeb5c2 false "476.0 GB, ext4, mounted at /, 122.8 GB free"
+text 48 109 Small 88c0d0 true "SanDisk Ultra (sdb)"
+fill 0 133 696 44 4c525e
+text 48 145 Main 88c0d0 false "●"
+text 68 145 Main d8dee9 true "STICK"
+text 200 149 Small aeb5c2 false "190.7 GB free"
+text 48 205 Small 88c0d0 true "this computer"
+text 48 241 Main d8dee9 false "476.8 GB, 190.7 GB free"
+text 48 301 Small 88c0d0 true "disks"
+text 48 337 Main d8dee9 false "sda"
+text 200 341 Small aeb5c2 false "Fixture Disk, 476.9 GB"
+text 48 381 Main d8dee9 false "sda1"
+text 200 385 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
+text 792 140 Title d8dee9 false "STICK"
+text 792 240 Lead aeb5c2 false "190.7 GB free"
+fill 1779 114 51 21 4c525e
+fill 1779 114 51 1 aeb5c2
+fill 1779 134 51 1 aeb5c2
+fill 1779 115 1 19 aeb5c2
+fill 1829 115 1 19 aeb5c2
+text 1787 117 Small d8dee9 false "Enter"
+text 1528 113 Main d8dee9 false "open"
+text 1838 157 Main aeb5c2 false "▸"
+fill 1800 158 30 21 4c525e
+fill 1800 158 30 1 aeb5c2
+fill 1800 178 30 1 aeb5c2
+fill 1800 159 1 19 aeb5c2
+fill 1829 159 1 19 aeb5c2
+text 1808 161 Small d8dee9 false "F3"
+text 1528 157 Main d8dee9 false "view"
+text 1528 201 Main d8dee9 false "unmount"
+text 1528 245 Main d8dee9 false "eject"
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e
@@ -40,3 +61,17 @@ fill 60 1066 37 1 aeb5c2
 fill 60 1047 1 19 aeb5c2
 fill 96 1047 1 19 aeb5c2
 text 68 1049 Small d8dee9 false "Esc"
+text 117 1049 Small d8dee9 false "view"
+fill 153 1046 30 21 4c525e
+fill 153 1046 30 1 aeb5c2
+fill 153 1066 30 1 aeb5c2
+fill 153 1047 1 19 aeb5c2
+fill 182 1047 1 19 aeb5c2
+text 161 1049 Small d8dee9 false "F3"
+text 203 1049 Small d8dee9 false "actions"
+fill 260 1046 30 21 4c525e
+fill 260 1046 30 1 aeb5c2
+fill 260 1066 30 1 aeb5c2
+fill 260 1047 1 19 aeb5c2
+fill 289 1047 1 19 aeb5c2
+text 268 1049 Small d8dee9 false "F9"

@@ -31,16 +31,18 @@ text 46 70 Small 88c0d0 false "início"
 text 88 70 Small aeb5c2 false " / "
 text 109 70 Small d8dee9 false "armazenamento"
 fill 24 96 552 1 4c525e
-text 48 109 Main aeb5c2 false "nenhuma unidade conectada"
-text 48 169 Small 88c0d0 true "este computador"
-text 48 205 Main d8dee9 false "467.4 GB, 122.8 GB free"
-text 48 265 Small 88c0d0 true "disks"
-text 48 301 Main d8dee9 false "nvme0n1"
-text 200 305 Small aeb5c2 false "KINGSTON OM8TAP4512K1-A00, 476.9 GB"
-text 48 345 Main d8dee9 false "nvme0n1p1"
-text 200 349 Small aeb5c2 false "977.0 MB, vfat, mounted at /boot/efi, 974.9 MB free"
-text 48 389 Main d8dee9 false "nvme0n1p2"
-text 200 393 Small aeb5c2 false "476.0 GB, ext4, mounted at /, 122.8 GB free"
+text 48 109 Small 88c0d0 true "SanDisk Ultra (sdb)"
+fill 0 133 600 44 4c525e
+text 48 145 Main 88c0d0 false "●"
+text 68 145 Main d8dee9 true "STICK"
+text 200 149 Small aeb5c2 false "190.7 GB free"
+text 48 205 Small 88c0d0 true "este computador"
+text 48 241 Main d8dee9 false "476.8 GB, 190.7 GB free"
+text 48 301 Small 88c0d0 true "disks"
+text 48 337 Main d8dee9 false "sda"
+text 200 341 Small aeb5c2 false "Fixture Disk, 476.9 GB"
+text 48 381 Main d8dee9 false "sda1"
+text 200 385 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -49,3 +51,17 @@ fill 74 820 37 1 aeb5c2
 fill 74 801 1 19 aeb5c2
 fill 110 801 1 19 aeb5c2
 text 82 803 Small d8dee9 false "Esc"
+text 131 803 Small d8dee9 false "ver"
+fill 160 800 30 21 4c525e
+fill 160 800 30 1 aeb5c2
+fill 160 820 30 1 aeb5c2
+fill 160 801 1 19 aeb5c2
+fill 189 801 1 19 aeb5c2
+text 168 803 Small d8dee9 false "F3"
+text 210 803 Small d8dee9 false "ações"
+fill 253 800 30 21 4c525e
+fill 253 800 30 1 aeb5c2
+fill 253 820 30 1 aeb5c2
+fill 253 801 1 19 aeb5c2
+fill 282 801 1 19 aeb5c2
+text 261 803 Small d8dee9 false "F9"

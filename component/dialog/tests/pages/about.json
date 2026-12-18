@@ -76,7 +76,7 @@
     {
       "id": "about:open",
       "sign": "opens",
-      "text": "spark-shell 0.225.2",
+      "text": "spark-shell 0.226",
       "tool": {
         "name": "about_open",
         "arguments": {}
