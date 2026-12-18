@@ -29,9 +29,9 @@ class Battery(unittest.TestCase):
                    "SPARK_SHELL_SYS": str(root / "sys"), "BATTERY_TEST_DATA": str(fixture)}
             request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "resources/read", "params": {"uri": "spark-shell://bat/rows"}})
             for status, expected, absent in [
-                ("76%; discharging; 4:15 remaining present: true", ["76%", "discharging", "4:15 left"], ["no battery"]),
-                ("60%; charging; 1:20 remaining present: true", ["60%", "charging", "1:20 to full"], ["no battery"]),
-                ("100%; charged; 0:00 remaining present: true", ["100%", "charged"], ["0:00 left", "0:00 to full"]),
+                ("76%; discharging; 4:15 remaining present: true", ["76%", "discharging", "time left 4:15"], ["no battery"]),
+                ("60%; charging; 1:20 remaining present: true", ["60%", "charging", "time to full 1:20"], ["no battery"]),
+                ("100%; charged; 0:00 remaining present: true", ["100%", "charged"], ["time left", "time to full"]),
                 ("40%; charging; (no estimate) present: true", ["40%", "charging"], ["no estimate", "to full"]),
                 ("", ["no battery reported by macOS"], ["charge "]),
             ]:
@@ -40,7 +40,8 @@ class Battery(unittest.TestCase):
                     out = subprocess.run([str(REPO / "spark-shell"), "provide", "bat"], input=session(request), text=True, capture_output=True, env=env, timeout=10)
                     self.assertEqual(out.returncode, 0, out.stderr)
                     rows = json.loads(next(json.loads(line)["result"] for line in out.stdout.splitlines() if json.loads(line).get("id") == 1)["contents"][0]["text"])
-                    words = " ".join(row["text"] for row in rows["rows"])
+                    # a fact is its name and its value (line 154): "time left" and "4:15"
+                    words = " ".join(" ".join([row["text"], *row.get("columns", [])]) for row in rows["rows"])
                     for phrase in expected:
                         self.assertIn(phrase, words)
                     for phrase in absent:

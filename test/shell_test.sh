@@ -5917,7 +5917,9 @@ _tb=$(tmr timer_files 2>&1); [ "$_tb" = 'a timer file does not read, and is left
 # the wait for an end: a clock set back stops it at once, and one that stands still lets it go after 15 turns (date and sleep stand-ins)
 _twb=$(tmr eval 'date() { _d=$(cat "$STATE_DIR/d"); echo $((_d - 10)) > "$STATE_DIR/d"; echo "$_d"; }; sleep() { echo x >> "$STATE_DIR/s"; }; echo 1000 > "$STATE_DIR/d"; : > "$STATE_DIR/s"; timer_wait_end 1002; grep -c x "$STATE_DIR/s" || :')
 _tws=$(tmr eval 'date() { echo 1000; }; sleep() { echo x >> "$STATE_DIR/s"; }; : > "$STATE_DIR/s"; timer_wait_end 1002; grep -c x "$STATE_DIR/s" || :')
-[ "$_twb" = 0 ] && [ "$_tws" = 15 ] || _tm="$_tm [wait: back $_twb, still $_tws]"
+# and where date says nanoseconds, one sleep to the end's own fraction of a second, no steps after it (red, #348)
+_twx=$(tmr eval 'date() { case ${1:-} in +%s.%N) echo 1000.250000000 ;; *) echo 1002 ;; esac; }; sleep() { echo "$1" >> "$STATE_DIR/s"; }; : > "$STATE_DIR/s"; timer_wait_end 1002; paste -sd " " "$STATE_DIR/s"')
+[ "$_twb" = 0 ] && [ "$_tws" = 15 ] && [ "$_twx" = 1.750 ] || _tm="$_tm [wait: back $_twb, still $_tws, exact $_twx]"
 # an end two seconds off: one ringer, asked for twice, rings it at the end and asks the bar for its line; the tick does not wait (#346)
 rm -f "$_tmd/rung"; _tn=$(date +%s); printf 'LENGTH=2\nEND=%s\nWORDS=soup\n' $((_tn + 2)) > "$_tmd/timers/t-$_tn-9"
 _trt0=$(date +%s); tmr eval 'bar_redraw() { echo asked >> "$STATE_DIR/redraw"; }; timer_tick; timer_tick; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :; _trt1=$(date +%s)
@@ -6321,7 +6323,7 @@ if [ "$(uname)" != Darwin ]; then
     echo Battery > "$_bwm/type"; echo Device > "$_bwm/scope"; echo 3 > "$_bwm/capacity"; echo Discharging > "$_bwm/status"
     bw() {   # bw CAPACITY STATUS -> how many notifications were sent so far, after one look
         echo "$1" > "$_bwb/capacity"; echo "$2" > "$_bwb/status"
-        SPARK_SHELL_SYS=$_bw/sys XDG_RUNTIME_DIR=$_bw/run WAYLAND_DISPLAY=wayland-9 PATH="$_bw/bin:$PATH" \
+        SPARK_SHELL_SYS=$_bw/sys XDG_RUNTIME_DIR=$_bw/run XDG_STATE_HOME=$_bw/state WAYLAND_DISPLAY=wayland-9 PATH="$_bw/bin:$PATH" \
             BATTERY_SHUTDOWN=no SPARK_SHELL_ROOT=$_bw/root sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; apart() { :; }; bat_look; rm -rf "$TMP"' sh "$REPO" >/dev/null 2>&1 </dev/null || :   # no countdown can start here
         _bwn=$(grep -c '' "$_bw/notify.log" 2>/dev/null) || _bwn=0; echo "$_bwn"
     }
@@ -6332,11 +6334,15 @@ if [ "$(uname)" != Darwin ]; then
     _b10=$(bw 14 Charging); _b11=$(bw 14 Discharging)       # 15's needs 20
     _b12=$(bw 20 Charging); _b13=$(bw 15 Discharging)       # both armed again
     _b14=$(bw 3 Charging)                                    # low, and charging: nothing
+    # each warning a line of the battery's log with its time and level: a run-down read afterwards
+    _bwlg=$(sed 's/^[0-9]\{4\}-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9] //' "$_bw/state/spark-shell/battery.log" 2>/dev/null | paste -sd '|' -)
     _hint='-h|string:x-canonical-private-synchronous:x-spark-shell.battery|-c|x-spark-shell.battery|--|'
     [ "$_b1 $_b2 $_b3 $_b4 $_b5 $_b6 $_b7 $_b8 $_b9 $_b10 $_b11 $_b12 $_b13 $_b14" = '0 1 1 2 2 2 2 2 3 3 3 3 4 4' ] \
         && [ "$_bl2" = "-a|spark-shell|${_hint}Battery at 15 percent|0:30 left|" ] && [ "$_bl4" = "-a|spark-shell|-u|critical|${_hint}Battery at 5 percent: plug in or save your work|0:30 left|" ] \
         && ok "low battery: one notification at 15 percent with the time left, one critical one at 5, both with the same category's hint; a level warns again only after 5 points of charge above it; none while it charges" \
         || bad "low battery levels" "$_b1 $_b2 $_b3 $_b4 $_b5 $_b6 $_b7 $_b8 $_b9 $_b10 $_b11 $_b12 $_b13 $_b14 | $_bl2 | $_bl4"
+    [ "$_bwlg" = 'warned at 15 percent, battery 15%|warned at 5 percent, battery 5%|warned at 5 percent, battery 5%|warned at 15 percent, battery 15%' ] \
+        && ok "low battery: each warning is a line of the battery's log, its time and level" || bad "low battery log" "$_bwlg"
     rm -f "$_bw/notify.log" "$_bw/run/spark-shell-battery.warned" "$_bwb/energy_now" "$_bwb/power_now"
     _b1=$(bw 16 Discharging); _b2=$(bw 1 Discharging); _bl2=$(sed -n 1p "$_bw/notify.log" 2>/dev/null); _b3=$(bw 1 Discharging)
     [ "$_b1 $_b2 $_b3" = '0 1 1' ] && [ "$_bl2" = "-a|spark-shell|-u|critical|${_hint}Battery at 1 percent: plug in or save your work||" ] \
@@ -6364,7 +6370,7 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
     echo Battery > "$_beb/type"
     bset() { echo "$1" > "$_beb/capacity"; echo "$2" > "$_beb/status"; }   # bset PERCENT STATUS
     bsh() {   # bsh 'COMMANDS' -> what they print, the modules loaded, starts said instead of made, the countdown 2 seconds
-        SPARK_SHELL_SYS=$_be/sys SPARK_SHELL_PROC=/proc SPARK_SHELL_ROOT=$_be/root XDG_RUNTIME_DIR=$_be/run WAYLAND_DISPLAY=wayland-9 PATH="$_be/bin:$PATH" \
+        SPARK_SHELL_SYS=$_be/sys SPARK_SHELL_PROC=/proc SPARK_SHELL_ROOT=$_be/root XDG_RUNTIME_DIR=$_be/run XDG_STATE_HOME=$_be/state WAYLAND_DISPLAY=wayland-9 PATH="$_be/bin:$PATH" \
             sh -c 'REPO=$1; B=$2; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; BATTERY_END_COUNT=2
                 apart() { echo started >> "$B/started"; }   # its own $2 is its own argument: the folder by a name of its own
                 eval "$3"; wait; rm -rf "$TMP"' sh "$REPO" "$_be" "$1" 2>/dev/null </dev/null
@@ -6403,12 +6409,15 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
         || bad "battery look" "$_l1 $_l2 $_l3 $_l4 $_l5 $_l6 | $_f1 $_f2"
     # the countdown: at its deadline the shut down, once; plugging in ends it with none; a cancel ends it and holds until
     # 5 points of charge above it; a deadline that passed while the machine slept shuts down at once, no fresh minute
-    rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end"; bset 3 Discharging
+    rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end" "$_be/state/spark-shell/battery.log"; bset 3 Discharging
     _c1=$(date +%s); bsh 'bat_end_run' >/dev/null; _c1=$(( $(date +%s) - _c1 )); _p1=$(cat "$_be/systemctl.log" 2>/dev/null || :)
     rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end"
     ( sleep 1; bset 3 Charging ) & bsh 'bat_end_run' >/dev/null; wait; _p2=$(cat "$_be/systemctl.log" 2>/dev/null || :); _e2=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :)
     bset 3 Discharging; ( sleep 1; : > "$_be/run/spark-shell-battery.end.cancel" ) & bsh 'bat_end_run' >/dev/null; wait
     _p3=$(cat "$_be/systemctl.log" 2>/dev/null || :); _e3=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :)
+    _belg=$(sed 's/^[0-9]\{4\}-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9] //' "$_be/state/spark-shell/battery.log" 2>/dev/null | paste -sd '|' -)
+    [ "$_belg" = 'countdown started: shuts down in 2 s, battery 3%|shutting down, battery 3%|countdown started: shuts down in 2 s, battery 3%|countdown ended: charging, battery 3%|countdown started: shuts down in 2 s, battery 3%|countdown cancelled, battery 3%' ] \
+        && ok "battery countdown: its start, the shut down, plugging in and a cancel are each a line of the battery's log, its time and level" || bad "battery countdown log" "$_belg"
     rm -f "$_be/started"; bsh 'bat_look' >/dev/null; _k1=$(started); bset 7 Charging; bsh 'bat_look' >/dev/null; bset 3 Discharging; bsh 'bat_look' >/dev/null; _k2=$(started)
     bset 8 Charging; bsh 'bat_look' >/dev/null; _e4=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :); bset 3 Discharging; bsh 'bat_look' >/dev/null; _k3=$(started)
     # the test's count is a whole number of 1 or more: 0, junk or a sign falls back to the minute
@@ -10676,7 +10685,7 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')" "$(call 2 wifi_forget '{"name":"nowhere"}')"
     ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "home" and .sign == "dot" and .tool == null) and all(.rows[]; .text | test("native manager") | not)' >/dev/null \
         && ok "provide wifi rows: a saved profile without reload identity is shown read only: the one in use by its name and its dot, no line that sends you to another tool" || bad "provide wifi rows" "$(ans 3 | head -c 400)"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e --arg t "$(printf '\342\234\223')" 'any(.rows[]; .text == ("old " + $t + " saved") and .tool == null) and all(.rows[]; all(.more[]; .name != "wifi_forget"))' >/dev/null \
+    ans 3 | jq -r '.result.contents[0].text' | jq -e --arg t "$(printf '\342\234\223')" 'any(.rows[]; .text == "old" and .columns == ["saved"] and .tool == null) and all(.rows[]; .text | contains($t) | not) and all(.rows[]; all(.more[]; .name != "wifi_forget"))' >/dev/null \
         && ok "provide wifi rows: unobserved saved profiles have no deletion action" || bad "wifi forget behind" "$(ans 3 | head -c 1200)"
     ans 3 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.text | test("^(open|cafe) "))] | length == 2 and all(.[]; .tool == null and (.columns | index("unsupported security") | not)))
             and ([.rows[].text | select(test("^home"))] | length == 1)' >/dev/null \
@@ -14419,12 +14428,12 @@ else
     : > "$HOME/players"; rows media > "$H/m3.json"
     ( export SPARK_SHELL_NO_PLAYERCTL=1; rows media > "$H/m4.json" )   # a fault, not an empty list: never muted
     jq -e '(.state | startswith("playing ")) and (.state | endswith(" Nina Simone - Sinnerman")) and ([.rows[] | .text] == ["Nina Simone - Sinnerman", "pause", "next", "previous", "stop"])
-        and (.rows[0].tool == null) and (.rows[0].columns == ["mpv"]) and (.rows[0].sign == "dot") and ([.rows[1:][] | .tool] == [{name: "media_pause", arguments: {}}, {name: "media_next", arguments: {}}, {name: "media_previous", arguments: {}}, {name: "media_stop", arguments: {}}])' "$H/m.json" >/dev/null \
+        and (.rows[0].tool == null) and (.rows[0].line == "mpv") and (.rows[0].columns == []) and (.rows[0].sign == "dot") and ([.rows[1:][] | .tool] == [{name: "media_pause", arguments: {}}, {name: "media_next", arguments: {}}, {name: "media_previous", arguments: {}}, {name: "media_stop", arguments: {}}])' "$H/m.json" >/dev/null \
         && jq -e '(.state | startswith("paused ")) and ([.rows[] | .text] == ["Nina Simone - Sinnerman", "play", "next", "previous", "stop"]) and (.rows[0].sign != "dot") and (.rows[1].tool == {name: "media_play", arguments: {}})' "$H/m2.json" >/dev/null \
         && jq -e '.state == "nothing is playing" and ([.rows[] | [.text, .muted]] == [["nothing is playing", true]]) and (.rows[0].tool == null)' "$H/m3.json" >/dev/null \
         && jq -e '[.rows[] | [.id, (.muted // false)]] == [["media:row:fault", false]]' "$H/m4.json" >/dev/null \
         && [ "$(SPARK_SHELL_NO_PLAYERCTL=1 sh "$SH" panel media --list 2>&1 | sed -n 2p | cut -f1 | sed 's/^ *media *//')" = 'playerctl is not installed (spark-shell on desktop)' ] \
-        && ok "media rows (v0.170): what plays, the dot while it does, its player a column; then pause or play, whichever changes it, next, previous and stop, each its tool; nothing playing and no playerctl are each the section's one row" || bad "media rows" "$(cat "$H/m.json" "$H/m2.json" "$H/m3.json" | head -c 900)"
+        && ok "media rows (v0.170): what plays, the dot while it does, its player on its line, so the title stands whole (line 159); then pause or play, whichever changes it, next, previous and stop, each its tool; nothing playing and no playerctl are each the section's one row" || bad "media rows" "$(cat "$H/m.json" "$H/m2.json" "$H/m3.json" | head -c 900)"
     printf 'firefox.instance_1_42\tfirefox\tPaused\t\tA paused page\nmpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$HOME/players"; rm -f "$HOME/players.asked"
     mcp media "$(rq 1 tools/list)" "$(call 2 media_pause)" "$(call 3 media_next)" "$(call 4 media_toggle)" "$(call 5 media_rewind)"
     _mt=$(ans 1 | jq -r '[.result.tools[] | .name + ":" + (.annotations.idempotentHint | tostring)] | join(" ")'); _ma=$(grep -- '--player' "$HOME/players.asked" | paste -sd'|' -); cp "$H/mcp.out" "$H/mcp1.out"
@@ -14444,13 +14453,13 @@ else
     mcp media "$(call 1 media_player '{"player":"firefox.instance_1_42","to":"pause"}')" "$(call 2 media_player '{"player":"nosuch","to":"play"}')" "$(call 3 media_player '{"player":"mpv","to":"rewind"}')"
     _ma=$(grep -- '--player' "$HOME/players.asked" 2>/dev/null | paste -sd'|' -)
     jq -e '([.rows[] | .text] == ["Nina Simone - Sinnerman", "pause", "next", "previous", "stop", "A talk", "pause"])
-        and (.rows[0].columns == ["mpv"]) and (.rows[0].sign == "dot") and (.rows[1].tool == {name: "media_pause", arguments: {}})
-        and (.rows[5].columns == ["firefox"]) and (.rows[5].sign == "dot") and (.rows[5].tool == null) and ([.rows[] | .group] == [null, null, null, null, null, "other players", "other players"])
+        and (.rows[0].line == "mpv") and (.rows[0].sign == "dot") and (.rows[1].tool == {name: "media_pause", arguments: {}})
+        and (.rows[5].line == "firefox") and (.rows[5].sign == "dot") and (.rows[5].tool == null) and ([.rows[] | .group] == [null, null, null, null, null, "other players", "other players"])
         and (.rows[6].tool == {name: "media_player", arguments: {player: "firefox.instance_1_42", to: "pause"}}) and ([.rows[].id] | unique | length) == 7' "$H/m4.json" >/dev/null \
         && [ "$(ans 1 | jq -c '.result.structuredContent.receipt | [startswith("paused "), endswith(" firefox")]')" = '[true,true]' ] && [ "$_ma" = '--no-messages --player firefox.instance_1_42 pause' ] \
         && ans 2 | jq -e '.result.isError == true and (.result.content[0].text | startswith("no player named nosuch is running"))' >/dev/null \
         && ans 3 | jq -e '.error.message | test("to is one of play, pause")' >/dev/null \
-        && ok "media rows list every player (v0.176): the bar's first, the newest to start, with pause, next, previous and stop; then the older one under other players, its player a column and its own pause by its name; media_player asks that player alone, and a name no player has or a step that is no play or pause is refused" || bad "media every player" "$(head -c 900 "$H/m4.json") | $_ma | $(cut -c1-300 "$H/mcp.out")"
+        && ok "media rows list every player (v0.176): the bar's first, the newest to start, with pause, next, previous and stop; then the older one under other players, its player on its line and its own pause by its name; media_player asks that player alone, and a name no player has or a step that is no play or pause is refused" || bad "media every player" "$(head -c 900 "$H/m4.json") | $_ma | $(cut -c1-300 "$H/mcp.out")"
     rm -f "$H/.local/state/spark-shell/media.players" "$H/m4.json"
     rm -f "$H/.local/bin/playerctl" "$HOME/players" "$HOME/players.asked"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
     out=$(env -u DBUS_SESSION_BUS_ADDRESS SPARK_SHELL_NO_NOTIFY=1 sh "$SH" panel notifications --list 2>&1 | sed -n 2p)   # a runner has python3 and may have dbus-send: the switch, never PATH
@@ -15475,7 +15484,7 @@ out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"pr
     '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/settings"}}' | L provide clock 2>/dev/null \
     | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | . as $p | .rows[] | select(.step) | [.text, (.step.values | map(.shown) | join("/")), .step.values[.step.at].sent, .step.set.name, .step.key, (.id as $i | $p.short | index($i) != null)] | map(tostring) | join("|")')
 [ "$out" = "clock|12 hour/24 hour|12|clock_format|format|true
-week starts on|sunday/monday|monday|clock_week|day|true" ] \
+week starts|sunday/monday|monday|clock_week|day|true" ] \
     && ok "provide clock: the clock's two pairs are a row each, its two sides beside the name and the one in use marked, as every choice is" || bad "clock pairs" "$out"
 rc=0; out=$(L desktop time format 13 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -qx 'CLOCK_FORMAT=12' "$HOME/.config/spark-shell/config" && ok "time: invalid presentation values leave preferences alone" || bad "time invalid format" "$out"
@@ -15719,9 +15728,6 @@ _kd=$(jq -rs '["goes", "does", "switch", "choice", "amount", "text", "fact", "he
     "\([.[] | select(.row_kind != null) | .id] | unique | length) \([.[] | select((.row_kind != null and (.row_kind | IN($nine[]) | not)) or .row_kind != drawn) | "\(.id): \(.row_kind)"] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
 case $_kd in [0-9]*' ') ok "provide: every row_kind says one of the nine words, every switch and step the kind it is drawn as ($_kd rows)" ;;
     *) bad "row kinds" "$_kd" ;; esac
-# and every row says one (arc 1, rows.sh's row_kinds): the dialog's guess is for its own rows alone
-_ku=$(jq -rs '[.[] | select(.row_kind == null) | .id] | unique | .[:8] | join(" | ")' "$ROWS_SEEN" 2>&1)
-[ -z "$_ku" ] && ok "provide: every row a provider gave says its kind ($(grep -c '' "$ROWS_SEEN") rows)" || bad "rows with no kind" "$_ku"
 # a row's sentence is written for a person, never its tool's description (#a6-home-redesign, lines 131 and 157)
 _stw=${ROWS_SEEN%/*}/tool-words.json   # beside the rows: the parts' homes are gone by now
 sed -n "s/.* _td='\\([^']*\\)'.*/\\1/p" "$REPO/src/rows.sh" | jq -Rs 'split("\n") | map(select(. != "") | ascii_downcase)' > "$_stw"

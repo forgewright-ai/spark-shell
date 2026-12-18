@@ -713,6 +713,9 @@ fn draw_column(app: &App, pal: &Palette, clock: &str, buf: &mut Buffer, chrome: 
 /// (v0.124.5: no air of foot's own), so a bar that wraps takes the row of air above it, h-3 and h-2, and the last
 /// row stays empty at every size.
 fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
+    if let Some(places) = app.key_places(drawn.pages.max(1)) {
+        return key_places(app, pen, drawn, &places);
+    }
     let right = pen.w.saturating_sub(2);
     // the cells a group's words and keys take; a chip's closing cell of air may stand on the margin
     let span = |parts: &[(String, bool, Vec<HintKey>)]| {
@@ -781,6 +784,71 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
                 let i = i as u16;
                 let a = if n == 1 { group_start } else { start + (x - start) * i / n };
                 drawn.keys.push((a, start + (x - start) * (i + 1) / n, y, action));
+            }
+        }
+        x += 2;
+    }
+}
+
+/// The key row's four places in cells, as the window draws them (line 096): each at its quarter of the line, a key the
+/// lit row does not take dimmed in its place and taken by no click; a sentence the builders said stands in the third
+/// and fourth quarters; the keys no place holds on the line above.
+fn key_places(app: &App, pen: &mut Pen, drawn: &mut Drawn, places: &crate::key_row::Places) {
+    let right = pen.w.saturating_sub(2);
+    let cell = right.saturating_sub(2) / 4;
+    let last_y = keys_y(pen.h);
+    // undo alone never adds a line: the receipt's line names its key, as in the window
+    let more: Vec<&KeyGroup> = places.more.iter().filter(|g| !(places.more.len() == 1 && is_undo(g))).collect();
+    let (y, above) = if more.is_empty() { (last_y, None) } else { (last_y, Some(last_y - 1)) };
+    if let Some(said) = &places.status {
+        let x = 2 + 2 * cell;
+        pen.put(x, y, &cut_words(said, right.saturating_sub(x) as usize), pen.pal.fg, false, false);
+    }
+    let mut end = 0;
+    for (i, (_, place)) in places.four().into_iter().enumerate() {
+        if places.status.is_some() && i >= 2 {
+            break;
+        }
+        // at its quarter, or past the place before it where the line is too short for four quarters
+        let start = (2 + cell * i as u16).max(if i == 0 { 2 } else { end + 2 });
+        let live = place.live && !(app.trial_keys() && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
+        let mut x = start;
+        if !place.word.is_empty() {
+            x = pen.put(x, y, &place.word, if live { pen.pal.fg } else { pen.pal.muted }, false, false) + 1;
+        }
+        x = if live {
+            pen.chip(x, y, &place.key)
+        } else {
+            pen.put(x, y, &format!(" {} ", place.key), pen.pal.muted, false, false)
+        };
+        // the place is one target; the two arrows split it, the left half Left and the right half Right
+        let (n, to) = (place.actions.len() as u16, x.max(start + cell.saturating_sub(1)).min(right));
+        for (i, action) in place.actions.iter().enumerate().filter(|_| live && to > start) {
+            let i = i as u16;
+            drawn.keys.push((start + (to - start) * i / n, start + (to - start) * (i + 1) / n, y, *action));
+        }
+        end = x;
+    }
+    let Some(y) = above else { return };
+    let mut x = 2;
+    for parts in more {
+        let width = parts.iter().map(|(t, k, _)| cells(t) + if *k { 2 } else { 1 }).sum::<usize>() as u16;
+        if x + width > right {
+            break;
+        }
+        let group_start = x;
+        for (text, key, actions) in parts {
+            let start = x;
+            x = if *key {
+                pen.chip(x, y, text)
+            } else {
+                pen.put(x, y, &text.trim_end().to_lowercase(), pen.pal.fg, false, false) + 1
+            };
+            let n = actions.len() as u16;
+            for (i, action) in actions.iter().enumerate() {
+                let i = i as u16;
+                let a = if n == 1 { group_start } else { start + (x - start) * i / n };
+                drawn.keys.push((a, start + (x - start) * (i + 1) / n, y, *action));
             }
         }
         x += 2;
@@ -2102,13 +2170,14 @@ fn row_columns(row: &crate::model::Row, wide: bool) -> &[String] {
 
 /// A switch: on is the accent's dot and the word, off a ring and the word muted (#183).
 fn switch_cells(pen: &mut Pen, x: u16, y: u16, on: bool, lit: bool) {
-    let (g, gc, word, wc) = if on {
-        (pen.g.dot, pen.pal.accent, "on", pen.pal.fg)
+    // two cells and a word, off then on, as the window draws a switch (line 046)
+    let (cells, cc, word, wc) = if on {
+        (pen.g.gauge_on.repeat(2), pen.pal.accent, "on", pen.pal.accent)
     } else {
-        (pen.g.ring, pen.pal.muted, "off", pen.pal.muted)
+        (format!("{}{}", pen.g.gauge_on, pen.g.gauge_off), pen.pal.muted, "off", pen.pal.muted)
     };
-    pen.put(x, y, g, gc, false, lit);
-    pen.put(x + 2, y, &spark_theme::lang::tr(word), wc, false, lit);
+    pen.put(x, y, &cells, cc, false, lit);
+    pen.put(x + 3, y, &spark_theme::lang::tr(word), wc, false, lit);
 }
 
 /// One row: its sign at 4, its text at 6, its columns lined up (the first right-aligned, a size; the rest left), its arrow when it opens more.
@@ -2148,26 +2217,33 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
     let name_end = tx + widths.first().copied().unwrap_or(0) as u16;
     // a control's last cell is where the rows' arrows stand
     let end = pen.end(y).saturating_sub(2);
-    if let Some(st) = &row.step {
-        // a value left and right change: the room of its widest value, so the arrows stand still as it
-        // changes; an end of the list dims its arrow, and a press there does nothing (#183)
-        let wv = st.width() as u16;
-        let x0 = if controls { end.saturating_sub(wv + 4) } else { name_end + 2 };
-        let on = if lit { pal.accent } else { pal.muted };
-        let dim = if lit { pal.surface } else { pal.lit };
-        pen.put(x0, y, LESS, if st.at == 0 { dim } else { on }, false, lit);
-        let v = st.value_fit();
-        pen.put(x0 + 2 + wv.saturating_sub(cells(&v) as u16), y, &v, pal.fg, false, lit);
-        let mx = x0 + 3 + wv;
-        pen.put(mx, y, MORE, if st.at + 1 >= st.values.len() { dim } else { on }, false, lit);
-        return Some((x0, mx));
-    }
-    if let Some(sw) = &row.switch {
-        let (on, off) = (spark_theme::lang::tr("on"), spark_theme::lang::tr("off"));
-        let room = cells(&on).max(cells(&off)) as u16 + 2; // the glyph, a cell, and the longer word
-        let x0 = if controls { end.saturating_sub(room) } else { name_end + 2 };
-        switch_cells(pen, x0, y, sw.on, lit);
-        return None;
+    // what stands after the name is read from the row's kind, as the window reads it (line 019)
+    use crate::row_kind::RowKind;
+    match (crate::row_kind::of(row), &row.step, &row.switch) {
+        (RowKind::Amount | RowKind::Choice, Some(st), _) => {
+            // a value is changed on its own control: Left and Right step it, no arrows drawn beside it (line 029); it
+            // keeps the room of its widest, so the name stands still as it changes
+            let wv = st.width() as u16;
+            let x0 = if controls { end.saturating_sub(wv) } else { name_end + 2 };
+            let v = st.value_fit();
+            pen.put(
+                x0 + wv.saturating_sub(cells(&v) as u16),
+                y,
+                &v,
+                if lit { pal.accent } else { pal.fg },
+                false,
+                lit,
+            );
+            return None;
+        }
+        (RowKind::Switch, _, Some(sw)) => {
+            let (on, off) = (spark_theme::lang::tr("on"), spark_theme::lang::tr("off"));
+            let room = cells(&on).max(cells(&off)) as u16 + 3; // two cells, a cell, and the longer word
+            let x0 = if controls { end.saturating_sub(room) } else { name_end + 2 };
+            switch_cells(pen, x0, y, sw.on, lit);
+            return None;
+        }
+        _ => {}
     }
     if (controls || row.choice) && row.children.is_some() && !columns.is_empty() {
         // a choice among settings: its name, then its arrow where the rows' arrows stand (#183)

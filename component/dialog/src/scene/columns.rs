@@ -106,7 +106,6 @@ fn parent_list(app: &App, pen: &mut Pen, area: Area, level: &crate::levels::Leve
         ListSpec {
             area,
             lit: level.lit,
-            focus: false,
             shape,
             scroll: 0,
             key: format!("columns\u{1f}parent\u{1f}{:?}", app.view),
@@ -137,7 +136,6 @@ fn next_level(app: &App, pen: &mut Pen, area: Area, k: Kind, items: &[Item]) {
         ListSpec {
             area,
             lit: None,
-            focus: false,
             shape: Shape::PAGE.still(),
             scroll: 0,
             key: key.clone(),

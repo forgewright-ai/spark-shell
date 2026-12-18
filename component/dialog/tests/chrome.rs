@@ -889,26 +889,24 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
     open(&mut app, "gemma4-26b-a4b");
     assert_eq!(app.view, View::Models);
     let items = app.items();
-    assert!(matches!(&items[0], Item::Heading(h) if h == "asking"), "{:?}", items.first());
-    assert!(matches!(items[1], Item::ModelOpt), "one row, a switch: {:?}", items[1]);
+    // the switch leads the page, no heading over it (line 076)
+    assert!(matches!(items[0], Item::ModelOpt), "one row, a switch: {:?}", items[0]);
     let (buf, drawn, pal) = draw(&mut app, 60, 40);
     let row = |app: &App, drawn: &Drawn| {
         let at = drawn.picks.iter().find(|(_, n)| matches!(app.picks()[*n], Item::ModelOpt));
         *at.expect("the asking row")
     };
     let (y, n) = row(&app, &drawn);
-    assert!(
-        text(&buf, y).contains("a model answers") && text(&buf, y).contains("off"),
-        "{:?}",
-        text(&buf, y)
-    );
+    assert!(text(&buf, y).contains("answers") && text(&buf, y).contains("off"), "{:?}", text(&buf, y));
     app.light(n);
     app.enter();
     assert!(app.model_on, "the choice applies at once");
     assert_eq!(app.view, View::Models, "and the page stays, as every switch's does");
     let (buf, drawn, _) = draw(&mut app, 60, 40);
     let (y, _) = row(&app, &drawn);
-    let x = (0..60).find(|x| buf[(*x, y)].symbol() == app.glyphs.dot).expect("on is a dot");
+    let x = (0..60)
+        .find(|x| buf[(*x, y)].symbol() == app.glyphs.gauge_on)
+        .expect("on is two filled cells (line 046)");
     assert_eq!(buf[(x, y)].fg, pal.accent, "in the accent");
     app.escape();
     assert_eq!(app.view, View::Connections);

@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
 symbol 48 24 aeb5c2 false "p"
 symbol 58 24 aeb5c2 false "e"
@@ -16,22 +17,27 @@ symbol 198 24 aeb5c2 false "m"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "p"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "início"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "som"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "configurações"
+text 139 70 Small aeb5c2 false " / "
+text 160 70 Small d8dee9 false "som"
 fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "som"
-text 48 145 Main 88c0d0 false "✓"
-text 68 145 Main d8dee9 false "Jabra"
-fill 0 177 600 44 4c525e
-text 68 189 Main d8dee9 true "HDMI"
-text 68 233 Main d8dee9 false "silenciar"
-text 248 233 Main aeb5c2 false "ativado"
-text 342 233 Main 88c0d0 false "desativado"
-fill 342 254 100 2 88c0d0
-text 68 277 Main d8dee9 false "mais volume"
-text 68 321 Main d8dee9 false "menos volume"
+fill 0 133 600 44 4c525e
+fill 0 133 3 44 88c0d0
+text 48 145 Main d8dee9 true "volume"
+text 248 145 Main 88c0d0 false "▰▰▰▰▰▰▰"
+text 316 141 Lead 88c0d0 false "▰"
+text 328 145 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱"
+text 448 145 Main 88c0d0 false "40%"
+text 48 189 Main d8dee9 false "silenciar"
+text 248 189 Main 9ea5b2 false "▰"
+text 258 189 Main 9ea5b2 false "▱"
+text 278 189 Main aeb5c2 false "desativado"
+text 48 249 Main d8dee9 false "saída"
+text 248 249 Main 88c0d0 false "Jabra"
+fill 248 270 50 2 88c0d0
+text 322 249 Main aeb5c2 false "HDMI"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -40,3 +46,21 @@ fill 74 820 37 1 aeb5c2
 fill 74 801 1 19 aeb5c2
 fill 110 801 1 19 aeb5c2
 text 82 803 Small d8dee9 false "Esc"
+fill 162 800 51 1 8c93a0
+fill 162 820 51 1 8c93a0
+fill 162 801 1 19 8c93a0
+fill 212 801 1 19 8c93a0
+text 170 803 Small 8c93a0 false "Enter"
+text 300 803 Small d8dee9 false "alterar"
+fill 357 800 37 21 4c525e
+fill 357 800 37 1 aeb5c2
+fill 357 820 37 1 aeb5c2
+fill 357 801 1 19 aeb5c2
+fill 393 801 1 19 aeb5c2
+text 365 803 Small d8dee9 false "← →"
+text 438 803 Small 8c93a0 false "ações"
+fill 481 800 30 1 8c93a0
+fill 481 820 30 1 8c93a0
+fill 481 801 1 19 8c93a0
+fill 510 801 1 19 8c93a0
+text 489 803 Small 8c93a0 false "F9"

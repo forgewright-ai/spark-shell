@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 1148 28 Small aeb5c2 false "talk"
 symbol 48 24 aeb5c2 false "s"
 symbol 58 24 aeb5c2 false "e"
@@ -15,62 +16,76 @@ symbol 178 24 aeb5c2 false "e"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "s"
 fill 24 55 1152 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "home"
-text 74 70 Small aeb5c2 false " / "
-text 95 70 Small d8dee9 false "storage"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "settings"
+text 104 70 Small aeb5c2 false " / "
+text 125 70 Small d8dee9 false "storage"
 fill 24 96 1152 1 4c525e
 text 48 109 Small 88c0d0 true "SanDisk Ultra (sdb)"
 fill 0 133 640 44 4c525e
-text 48 145 Main 88c0d0 false "●"
-text 68 145 Main d8dee9 true "STICK"
-text 200 149 Small aeb5c2 false "190.7 GB free"
+fill 0 133 3 44 88c0d0
+text 27 145 Main 88c0d0 false "●"
+text 48 145 Main d8dee9 true "STICK"
+text 248 149 Small d8dee9 false "190.7 GB free"
 text 48 205 Small 88c0d0 true "this computer"
 text 48 241 Main d8dee9 false "476.8 GB, 190.7 GB free"
 text 48 301 Small 88c0d0 true "disks"
 text 48 337 Main d8dee9 false "sda"
-text 200 341 Small aeb5c2 false "Fixture Disk, 476.9 GB"
+text 248 341 Small aeb5c2 false "Fixture Disk, 476.9 GB"
 text 48 381 Main d8dee9 false "sda1"
-text 200 385 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
-fill 640 105 1 1759 4c525e
+text 248 385 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
+fill 640 105 1 1715 4c525e
 text 688 109 Small 88c0d0 true "STICK"
 text 688 136 Main aeb5c2 false "190.7 GB free"
-fill 1095 200 51 21 4c525e
-fill 1095 200 51 1 aeb5c2
-fill 1095 220 51 1 aeb5c2
-fill 1095 201 1 19 aeb5c2
-fill 1145 201 1 19 aeb5c2
-text 1103 203 Small d8dee9 false "Enter"
+fill 1093 200 51 21 4c525e
+fill 1093 200 51 1 aeb5c2
+fill 1093 220 51 1 aeb5c2
+fill 1093 201 1 19 aeb5c2
+fill 1143 201 1 19 aeb5c2
+text 1101 203 Small d8dee9 false "Enter"
 text 676 199 Main d8dee9 false "open"
-text 1154 243 Main aeb5c2 false "▸"
-fill 1116 244 30 21 4c525e
-fill 1116 244 30 1 aeb5c2
-fill 1116 264 30 1 aeb5c2
-fill 1116 245 1 19 aeb5c2
-fill 1145 245 1 19 aeb5c2
-text 1124 247 Small d8dee9 false "F3"
+sign 1152 245 16 aeb5c2 opens
+fill 1114 244 30 21 4c525e
+fill 1114 244 30 1 aeb5c2
+fill 1114 264 30 1 aeb5c2
+fill 1114 245 1 19 aeb5c2
+fill 1143 245 1 19 aeb5c2
+text 1122 247 Small d8dee9 false "F3"
 text 676 243 Main d8dee9 false "view"
 text 676 287 Main d8dee9 false "unmount"
 text 676 331 Main d8dee9 false "eject"
-fill 24 1872 1152 1 4c525e
-text 24 1889 Small d8dee9 false "back"
-fill 60 1886 37 21 4c525e
-fill 60 1886 37 1 aeb5c2
-fill 60 1906 37 1 aeb5c2
+fill 24 1828 1152 1 4c525e
+text 24 1845 Small d8dee9 false "back"
+fill 60 1842 37 21 4c525e
+fill 60 1842 37 1 aeb5c2
+fill 60 1862 37 1 aeb5c2
+fill 60 1843 1 19 aeb5c2
+fill 96 1843 1 19 aeb5c2
+text 68 1845 Small d8dee9 false "Esc"
+text 312 1845 Small d8dee9 false "open"
+fill 348 1842 51 21 4c525e
+fill 348 1842 51 1 aeb5c2
+fill 348 1862 51 1 aeb5c2
+fill 348 1843 1 19 aeb5c2
+fill 398 1843 1 19 aeb5c2
+text 356 1845 Small d8dee9 false "Enter"
+text 600 1845 Small 8c93a0 false "change"
+fill 650 1842 37 1 8c93a0
+fill 650 1862 37 1 8c93a0
+fill 650 1843 1 19 8c93a0
+fill 686 1843 1 19 8c93a0
+text 658 1845 Small 8c93a0 false "← →"
+text 888 1845 Small d8dee9 false "actions"
+fill 945 1842 30 21 4c525e
+fill 945 1842 30 1 aeb5c2
+fill 945 1862 30 1 aeb5c2
+fill 945 1843 1 19 aeb5c2
+fill 974 1843 1 19 aeb5c2
+text 953 1845 Small d8dee9 false "F9"
+text 24 1889 Small d8dee9 false "view"
+fill 60 1886 30 21 4c525e
+fill 60 1886 30 1 aeb5c2
+fill 60 1906 30 1 aeb5c2
 fill 60 1887 1 19 aeb5c2
-fill 96 1887 1 19 aeb5c2
-text 68 1889 Small d8dee9 false "Esc"
-text 117 1889 Small d8dee9 false "view"
-fill 153 1886 30 21 4c525e
-fill 153 1886 30 1 aeb5c2
-fill 153 1906 30 1 aeb5c2
-fill 153 1887 1 19 aeb5c2
-fill 182 1887 1 19 aeb5c2
-text 161 1889 Small d8dee9 false "F3"
-text 203 1889 Small d8dee9 false "actions"
-fill 260 1886 30 21 4c525e
-fill 260 1886 30 1 aeb5c2
-fill 260 1906 30 1 aeb5c2
-fill 260 1887 1 19 aeb5c2
-fill 289 1887 1 19 aeb5c2
-text 268 1889 Small d8dee9 false "F9"
+fill 89 1887 1 19 aeb5c2
+text 68 1889 Small d8dee9 false "F3"

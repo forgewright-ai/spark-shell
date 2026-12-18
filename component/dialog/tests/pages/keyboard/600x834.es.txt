@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
 symbol 58 24 aeb5c2 false "u"
@@ -17,41 +18,41 @@ symbol 208 24 aeb5c2 false "a"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "b"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "inicio"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "entrada"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "configuración"
+text 139 70 Small aeb5c2 false " / "
+text 160 70 Small d8dee9 false "entrada"
 fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "teclado"
 text 48 145 Small 88c0d0 true "distribuciones"
 text 48 181 Main d8dee9 false "us (default)"
 fill 0 213 600 44 4c525e
+fill 0 213 3 44 88c0d0
 text 48 225 Main d8dee9 true "añadir una distribución"
 text 48 285 Small 88c0d0 true "escritura"
 text 48 321 Main d8dee9 false "retardo"
-text 248 321 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰▰▰"
-text 356 317 Lead 88c0d0 false "▰"
-text 368 321 Main 9ea5b2 false "▱▱▱▱▱▱"
-text 448 321 Main 88c0d0 false "600 ms"
+text 288 321 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰▰▰"
+text 396 317 Lead 88c0d0 false "▰"
+text 408 321 Main 9ea5b2 false "▱▱▱▱▱▱"
+text 488 321 Main 88c0d0 false "600 ms"
 text 48 365 Main d8dee9 false "velocidad"
-text 248 365 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
-text 336 361 Lead 88c0d0 false "▰"
-text 348 365 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
-text 448 365 Main 88c0d0 false "25 a second"
-text 48 409 Main d8dee9 false "bloq mayús"
-text 248 409 Main 88c0d0 false "bloq mayús"
-fill 248 430 100 2 88c0d0
-text 372 409 Main aeb5c2 false "control"
-text 466 409 Main aeb5c2 false "esc"
-text 48 453 Main d8dee9 false "tecla compuesta"
-text 248 453 Main 88c0d0 false "ninguna"
-text 554 453 Main aeb5c2 false "▸"
-text 48 513 Small 88c0d0 true "on screen"
-text 48 549 Main d8dee9 false "teclado en"
-text 48 573 Main d8dee9 false "pantalla"
-text 248 549 Main aeb5c2 false "activado"
-text 352 549 Main 88c0d0 false "desactivado"
-fill 352 570 110 2 88c0d0
+text 48 409 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
+text 136 405 Lead 88c0d0 false "▰"
+text 148 409 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
+text 248 409 Main 88c0d0 false "25 a second"
+text 48 453 Main d8dee9 false "bloq mayús"
+text 288 453 Main 88c0d0 false "bloq mayús"
+fill 288 474 100 2 88c0d0
+text 412 453 Main aeb5c2 false "control"
+text 506 453 Main aeb5c2 false "esc"
+text 48 497 Main d8dee9 false "tecla compuesta"
+text 288 497 Main 88c0d0 false "ninguna"
+sign 552 499 16 aeb5c2 opens
+text 48 557 Small 88c0d0 true "on screen"
+text 48 593 Main d8dee9 false "teclado en pantalla"
+text 288 593 Main 9ea5b2 false "▰"
+text 298 593 Main 9ea5b2 false "▱"
+text 318 593 Main aeb5c2 false "desactivado"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e
@@ -60,10 +61,22 @@ fill 67 820 37 1 aeb5c2
 fill 67 801 1 19 aeb5c2
 fill 103 801 1 19 aeb5c2
 text 75 803 Small d8dee9 false "Esc"
-text 124 803 Small d8dee9 false "cambiar"
-fill 181 800 37 21 4c525e
-fill 181 800 37 1 aeb5c2
-fill 181 820 37 1 aeb5c2
-fill 181 801 1 19 aeb5c2
-fill 217 801 1 19 aeb5c2
-text 189 803 Small d8dee9 false "← →"
+text 162 803 Small d8dee9 false "usar"
+fill 198 800 51 21 4c525e
+fill 198 800 51 1 aeb5c2
+fill 198 820 51 1 aeb5c2
+fill 198 801 1 19 aeb5c2
+fill 248 801 1 19 aeb5c2
+text 206 803 Small d8dee9 false "Enter"
+text 300 803 Small 8c93a0 false "cambiar"
+fill 357 800 37 1 8c93a0
+fill 357 820 37 1 8c93a0
+fill 357 801 1 19 8c93a0
+fill 393 801 1 19 8c93a0
+text 365 803 Small 8c93a0 false "← →"
+text 438 803 Small 8c93a0 false "acciones"
+fill 502 800 30 1 8c93a0
+fill 502 820 30 1 8c93a0
+fill 502 801 1 19 8c93a0
+fill 531 801 1 19 8c93a0
+text 510 803 Small 8c93a0 false "F9"

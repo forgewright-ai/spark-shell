@@ -462,6 +462,16 @@ def restart():
     return line(" ".join("%.3f,%.3f" % p for p in loop), 2) + poly("%.3f,%.3f %.3f,%.3f %.3f,%.3f" % (tip + b1 + b2))
 
 
+def back():
+    """The way up a level (#a6-home-redesign, line 027): a chevron 7 by 12, pointing left, in the icons' stroke."""
+    return line("11,2 5,8 11,14")
+
+
+def opens():
+    """A row that opens a page: the same chevron, pointing right."""
+    return line("5,2 11,8 5,14")
+
+
 def up():
     """Up a folder: an arrow from the left, turning up."""
     return line("2.4,14.2 9.6,14.2 9.6,6", 2) + poly("9.6,1 14.2,6.4 5,6.4")
@@ -575,7 +585,7 @@ DIALOG = {
     "restart": restart(), "up": up(), "trash": trash(), "link": link(), "harddisk": harddisk(), "usb": usb(),
     "sdcard": sdcard(), "share": share(), "server": server(), "page": page(), "text": text(), "document": document(),
     "pdf": pdf(), "markdown": markdown(), "code": code(), "json": braces(), "slides": slides(), "spreadsheet": spreadsheet(),
-    "picture": picture(), "scanner": scanner(), "video": video(), "music": music(),
+    "picture": picture(), "scanner": scanner(), "video": video(), "music": music(), "back": back(), "opens": opens(),
 }
 
 

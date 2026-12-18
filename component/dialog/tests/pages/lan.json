@@ -16,10 +16,12 @@
     {
       "id": "lan:row:address",
       "sign": "blank",
-      "text": "address 192.0.2.10",
+      "text": "address",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "192.0.2.10"
+      ],
       "children": null,
       "group": null,
       "row_kind": "fact"
@@ -27,10 +29,12 @@
     {
       "id": "lan:row:speed",
       "sign": "blank",
-      "text": "speed 1000 Mb/s",
+      "text": "speed",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "1000 Mb/s"
+      ],
       "children": null,
       "group": null,
       "row_kind": "fact"
@@ -38,10 +42,12 @@
     {
       "id": "lan:row:gateway",
       "sign": "blank",
-      "text": "gateway 192.0.2.1",
+      "text": "gateway",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "192.0.2.1"
+      ],
       "children": null,
       "group": null,
       "row_kind": "fact"
@@ -49,10 +55,12 @@
     {
       "id": "lan:row:name-server",
       "sign": "blank",
-      "text": "name server 192.0.2.53",
+      "text": "name server",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "192.0.2.53"
+      ],
       "children": null,
       "group": null,
       "row_kind": "fact"

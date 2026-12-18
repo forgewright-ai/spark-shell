@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 548 28 Small aeb5c2 false "talk"
 symbol 48 24 aeb5c2 false "s"
 symbol 58 24 aeb5c2 false "e"
@@ -15,16 +16,33 @@ symbol 178 24 aeb5c2 false "y"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "s"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "home"
-text 74 70 Small aeb5c2 false " / "
-text 95 70 Small d8dee9 false "battery"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "power"
+text 83 70 Small aeb5c2 false " / "
+text 104 70 Small d8dee9 false "battery"
 fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "charge 80% · discharging"
-text 48 153 Main d8dee9 false "2:00 left"
-text 48 197 Main d8dee9 false "health 83% of new"
-text 48 241 Main d8dee9 false "cycles 123"
-text 48 285 Main d8dee9 false "power 20.0 W"
+text 48 109 Main d8dee9 false "charge"
+text 248 113 Small aeb5c2 false "80%"
+text 48 153 Main d8dee9 false "state"
+text 248 157 Small aeb5c2 false "discharging"
+text 48 197 Main d8dee9 false "time left"
+text 248 201 Small aeb5c2 false "2:00"
+text 48 241 Main d8dee9 false "health"
+text 248 245 Small aeb5c2 false "83% of new"
+text 48 285 Main d8dee9 false "cycles"
+text 248 289 Small aeb5c2 false "123"
+text 48 329 Main d8dee9 false "power"
+text 248 333 Small aeb5c2 false "20.0 W"
+text 48 389 Small 88c0d0 true "low battery"
+fill 0 413 600 44 4c525e
+fill 0 413 3 44 88c0d0
+text 48 425 Main d8dee9 true "warning"
+text 248 425 Main 88c0d0 false "▰▰"
+text 278 425 Main 88c0d0 false "on"
+text 48 469 Main d8dee9 false "shut down"
+text 248 469 Main 88c0d0 false "▰▰"
+text 278 469 Main 88c0d0 false "on"
+text 48 764 Small aeb5c2 false "a notice at 15% and at 5%"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
@@ -33,3 +51,20 @@ fill 60 820 37 1 aeb5c2
 fill 60 801 1 19 aeb5c2
 fill 96 801 1 19 aeb5c2
 text 68 803 Small d8dee9 false "Esc"
+fill 162 800 51 1 8c93a0
+fill 162 820 51 1 8c93a0
+fill 162 801 1 19 8c93a0
+fill 212 801 1 19 8c93a0
+text 170 803 Small 8c93a0 false "Enter"
+text 300 803 Small 8c93a0 false "change"
+fill 350 800 37 1 8c93a0
+fill 350 820 37 1 8c93a0
+fill 350 801 1 19 8c93a0
+fill 386 801 1 19 8c93a0
+text 358 803 Small 8c93a0 false "← →"
+text 438 803 Small 8c93a0 false "actions"
+fill 495 800 30 1 8c93a0
+fill 495 820 30 1 8c93a0
+fill 495 801 1 19 8c93a0
+fill 524 801 1 19 8c93a0
+text 503 803 Small 8c93a0 false "F9"

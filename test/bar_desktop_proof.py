@@ -1086,7 +1086,10 @@ class Desk:
                 child.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 child.kill()
-        settle(lambda: self.reap() or not self.ours(), 6)
+        # 15 s, not 6: a sway that quits slowly still takes connections, so the bar's keeper reads the session as on, starts
+        # the bar once more ("no Wayland compositor here", 1), waits its second and then ends. Its two socket checks
+        # wait up to 2 s each; on a loaded openSUSE runner the keeper was caught mid-exit at 6 s, three times (#363)
+        settle(lambda: self.reap() or not self.ours(), 15)
         self.left = [(pid, " ".join(cmdline(pid))[:120]) for pid in self.ours()]   # what did not end with the sway by itself
         if self.left:
             # The lifecycle assertion runs after stop. Preserve evidence now,

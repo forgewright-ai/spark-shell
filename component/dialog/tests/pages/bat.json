@@ -5,10 +5,25 @@
     {
       "id": "bat:row:charge",
       "sign": "blank",
-      "text": "charge 80% \u00b7 discharging",
+      "text": "charge",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "80%"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    },
+    {
+      "id": "bat:row:state",
+      "sign": "blank",
+      "text": "state",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "discharging"
+      ],
       "children": null,
       "group": null,
       "row_kind": "fact"
@@ -16,10 +31,12 @@
     {
       "id": "bat:row:left",
       "sign": "blank",
-      "text": "2:00 left",
+      "text": "time left",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "2:00"
+      ],
       "children": null,
       "group": null,
       "row_kind": "fact"
@@ -27,10 +44,12 @@
     {
       "id": "bat:row:health",
       "sign": "blank",
-      "text": "health 83% of new",
+      "text": "health",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "83% of new"
+      ],
       "children": null,
       "group": null,
       "row_kind": "fact"
@@ -38,10 +57,12 @@
     {
       "id": "bat:row:cycles",
       "sign": "blank",
-      "text": "cycles 123",
+      "text": "cycles",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "123"
+      ],
       "children": null,
       "group": null,
       "row_kind": "fact"
@@ -49,17 +70,76 @@
     {
       "id": "bat:row:power",
       "sign": "blank",
-      "text": "power 20.0 W",
+      "text": "power",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "20.0 W"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    },
+    {
+      "id": "bat:switch:battery_warning",
+      "sign": "blank",
+      "text": "warning",
       "tool": null,
       "more": [],
       "columns": [],
       "children": null,
-      "group": null,
-      "row_kind": "fact"
+      "group": "low battery",
+      "also": "low battery warning",
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "power_battery_warning",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "power_battery_warning",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch",
+      "line": "a notice at 15% and at 5%"
+    },
+    {
+      "id": "bat:switch:battery_shutdown",
+      "sign": "blank",
+      "text": "shut down",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "low battery",
+      "also": "shut down at low battery",
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "power_battery_shutdown",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "power_battery_shutdown",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch",
+      "line": "at 5%, a minute to cancel, then shut down"
     }
   ],
   "short": [
     "bat:row:charge",
+    "bat:row:state",
     "bat:row:left",
     "bat:row:health",
     "bat:row:cycles",

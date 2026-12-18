@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
 symbol 58 24 aeb5c2 false "u"
@@ -22,12 +23,13 @@ symbol 258 24 aeb5c2 false "s"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "b"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "inicio"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "aplicaciones"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "inicio"
+text 90 70 Small aeb5c2 false " / "
+text 111 70 Small d8dee9 false "aplicaciones"
 fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
+fill 0 97 3 44 88c0d0
 text 48 109 Main d8dee9 true "terminal"
 text 48 169 Small 88c0d0 true "otros"
 text 48 205 Main d8dee9 false "firefox"
@@ -35,19 +37,38 @@ text 48 249 Main d8dee9 false "gimp-3.0"
 text 48 293 Main d8dee9 false "gone"
 text 48 337 Main d8dee9 false "micro"
 text 48 381 Main d8dee9 false "player"
-text 48 441 Main d8dee9 false "elegir las aplicaciones permitidas"
-fill 24 786 552 1 4c525e
-text 24 803 Small d8dee9 false "atrás"
-fill 67 800 37 21 4c525e
-fill 67 800 37 1 aeb5c2
-fill 67 820 37 1 aeb5c2
-fill 67 801 1 19 aeb5c2
-fill 103 801 1 19 aeb5c2
-text 75 803 Small d8dee9 false "Esc"
-text 124 803 Small d8dee9 false "ver"
-fill 153 800 30 21 4c525e
-fill 153 800 30 1 aeb5c2
-fill 153 820 30 1 aeb5c2
-fill 153 801 1 19 aeb5c2
-fill 182 801 1 19 aeb5c2
-text 161 803 Small d8dee9 false "F3"
+text 48 441 Main d8dee9 false "elegir apps permitidas"
+fill 24 742 552 1 4c525e
+text 24 759 Small d8dee9 false "atrás"
+fill 67 756 37 21 4c525e
+fill 67 756 37 1 aeb5c2
+fill 67 776 37 1 aeb5c2
+fill 67 757 1 19 aeb5c2
+fill 103 757 1 19 aeb5c2
+text 75 759 Small d8dee9 false "Esc"
+text 162 759 Small d8dee9 false "abrir"
+fill 205 756 51 21 4c525e
+fill 205 756 51 1 aeb5c2
+fill 205 776 51 1 aeb5c2
+fill 205 757 1 19 aeb5c2
+fill 255 757 1 19 aeb5c2
+text 213 759 Small d8dee9 false "Enter"
+text 300 759 Small 8c93a0 false "cambiar"
+fill 357 756 37 1 8c93a0
+fill 357 776 37 1 8c93a0
+fill 357 757 1 19 8c93a0
+fill 393 757 1 19 8c93a0
+text 365 759 Small 8c93a0 false "← →"
+text 438 759 Small 8c93a0 false "acciones"
+fill 502 756 30 1 8c93a0
+fill 502 776 30 1 8c93a0
+fill 502 757 1 19 8c93a0
+fill 531 757 1 19 8c93a0
+text 510 759 Small 8c93a0 false "F9"
+text 24 803 Small d8dee9 false "ver"
+fill 53 800 30 21 4c525e
+fill 53 800 30 1 aeb5c2
+fill 53 820 30 1 aeb5c2
+fill 53 801 1 19 aeb5c2
+fill 82 801 1 19 aeb5c2
+text 61 803 Small d8dee9 false "F3"

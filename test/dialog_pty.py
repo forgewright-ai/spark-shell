@@ -913,8 +913,8 @@ for line in sys.stdin:
 
 
 def clicks(binary, env, home):
-    """A click on a value row's arrows (#175): the right one steps the value up and the left one down, as the
-    arrow keys do. The clicks are the bytes a terminal sends for a mouse press and release (SGR, 1006)."""
+    """A value row in the terminal (#175, line 029): its value with no arrows beside it, stepped up and down by Right and
+    Left on the lit row, the value changing in place."""
     prov, log = os.path.join(home, "click-provider.py"), os.path.join(home, "click-calls")
     with open(prov, "w") as f:
         f.write(CLICK_PROVIDER)
@@ -943,34 +943,29 @@ def clicks(binary, env, home):
         except OSError:
             return []
 
-    def click(r, c):
-        os.write(fd, ("\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (c + 1, r + 1, c + 1, r + 1)).encode())
-
-    def arrows():
-        # the value row where it stands now, and its two arrows: the list moves down as a receipt comes in above it
+    def value_row():
+        # the value row where it stands now: the list moves down as a receipt comes in above it
         for k, l in enumerate(screen.cells):
-            if "text size" in "".join(l) and "\u2039" in l and "\u203a" in l:
-                return k, l.index("\u2039"), l.index("\u203a")
+            if "text size" in "".join(l):
+                return k
         return None
 
     try:
-        drawn = wait_for(lambda: arrows() is not None)
-        ok(drawn, "the value row draws with its arrows", screen.text()[-600:])
+        drawn = wait_for(lambda: value_row() is not None and "11" in "".join(screen.cells[value_row()]))
+        ok(drawn, "the value row draws its value", screen.text()[-600:])
         if not drawn:
             return
-        r, _, more = arrows()
-        click(r, more)
-        ok(wait_for(lambda: calls() == ["12"], 5), "a click on the right arrow sets the next value up", repr(calls()))
-        ok(wait_for(lambda: "12" in "".join(screen.cells[r]) and "text at" not in screen.text(), 2), "the value changes in place, and nothing is said", screen.text()[-400:])
+        r = value_row()
+        ok("\u2039" not in screen.cells[r] and "\u203a" not in screen.cells[r], "and no arrows beside it (line 029)", "".join(screen.cells[r]))
+        # the list takes the keys, then Right and Left step the lit value as its own control does
+        os.write(fd, b"\x1b[B")
         wait_for(lambda: False, 0.5)
-        r, less, _ = arrows()
-        click(r, less)
-        ok(wait_for(lambda: calls() == ["12", "11"], 5), "a click on the left arrow sets the next value down", repr(calls()))
+        os.write(fd, b"\x1b[C")
+        ok(wait_for(lambda: calls() == ["12"], 5), "Right on the lit value sets the next value up", repr(calls()))
+        ok(wait_for(lambda: "12" in "".join(screen.cells[value_row()]) and "text at" not in screen.text(), 2), "the value changes in place, and nothing is said", screen.text()[-400:])
         wait_for(lambda: False, 0.5)
-        r, _, _ = arrows()
-        click(r, 6)
-        time.sleep(0.5)
-        ok(calls() == ["12", "11"], "a click on the row's name lights it and runs nothing", repr(calls()))
+        os.write(fd, b"\x1b[D")
+        ok(wait_for(lambda: calls() == ["12", "11"], 5), "Left sets the next value down", repr(calls()))
     finally:
         os.write(fd, b"\x11")
         gone = []

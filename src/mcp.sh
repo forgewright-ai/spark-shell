@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the wire: the MCP server on stdio, one process on fd 3
 # sets: PROVIDE_POLL PROVIDE_WATCHED WANT_UNDO
-# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
+# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO ROW_KINDS ROW_SAID SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
 rpc_result_file() {   # ID [FILE] -- a result from a file or stdin, without copying it through a shell argument
@@ -341,7 +341,7 @@ provide_resource() {   # provide_resource ID METHOD URI -- a read, a subscriptio
     [ "$3" = "spark-shell://$sec/rows" ] || { rpc_error "$1" -32002 "no resource at that uri"; return 0; }
     case $2 in
         resources/read) provide_thumb_seen; provide_rows "$sec" > "$TMP/rows.last"; provide_seen   # the gate's and the watcher's
-            rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
+            rpc_result "$1" "$(jq -c --arg u "$3" --slurpfile T "$(lang_json)" "$ROW_KINDS$ROW_SAID"' kinded | sentenced($T[0]) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
 
     esac
 }

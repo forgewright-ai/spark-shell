@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
 symbol 48 24 aeb5c2 false "p"
 symbol 58 24 aeb5c2 false "e"
@@ -27,55 +28,51 @@ symbol 328 24 aeb5c2 false "o"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "p"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "início"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "janela do início"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "configurações"
+text 139 70 Small aeb5c2 false " / "
+text 160 70 Small d8dee9 false "janela do início"
 fill 24 96 552 1 4c525e
-fill 0 97 600 84 4c525e
-text 48 126 Main d8dee9 true "tamanho"
-text 248 126 Main 88c0d0 false "auto"
-fill 248 149 40 2 88c0d0
-text 248 154 Small 88c0d0 false "12"
-text 300 130 Small d8dee9 false "A"
-text 300 154 Small aeb5c2 false "10"
-text 352 126 Main d8dee9 false "A"
-text 352 154 Small aeb5c2 false "12"
-text 404 120 Lead d8dee9 false "A"
-text 404 154 Small aeb5c2 false "14"
-text 456 114 Head d8dee9 false "A"
-text 456 154 Small aeb5c2 false "16"
-text 48 209 Small 88c0d0 true "aplicativos"
-text 48 245 Main d8dee9 false "mostrar"
-text 248 245 Main aeb5c2 false "ícones"
-text 332 245 Main aeb5c2 false "nomes"
-text 406 245 Main 88c0d0 false "do tema"
-fill 406 266 70 2 88c0d0
-text 48 289 Main d8dee9 false "espaçamento"
-text 48 313 Main d8dee9 false "dos aplicativos"
-text 248 289 Main aeb5c2 false "nenhum"
-text 332 289 Main 88c0d0 false "grupos"
-fill 332 310 60 2 88c0d0
-text 416 289 Main aeb5c2 false "linhas"
+fill 0 97 600 108 4c525e
+fill 0 97 3 108 88c0d0
+text 48 109 Main d8dee9 true "tamanho"
+text 48 150 Main 88c0d0 false "auto"
+fill 48 173 40 2 88c0d0
+text 48 178 Small 88c0d0 false "12"
+text 134 154 Small d8dee9 false "A"
+text 134 178 Small aeb5c2 false "10"
+text 220 150 Main d8dee9 false "A"
+text 220 178 Small aeb5c2 false "12"
+text 306 144 Lead d8dee9 false "A"
+text 306 178 Small aeb5c2 false "14"
+text 392 138 Head d8dee9 false "A"
+text 392 178 Small aeb5c2 false "16"
+text 48 233 Small 88c0d0 true "aplicativos"
+text 48 269 Main d8dee9 false "mostrar"
+text 328 269 Main aeb5c2 false "ícones"
+text 412 269 Main aeb5c2 false "nomes"
+text 486 269 Main 88c0d0 false "do tema"
+fill 486 290 70 2 88c0d0
+text 48 313 Main d8dee9 false "espaço entre apps"
+text 328 313 Main aeb5c2 false "nenhum"
+text 412 313 Main 88c0d0 false "grupos"
+fill 412 334 60 2 88c0d0
+text 496 313 Main aeb5c2 false "linhas"
 text 48 373 Small 88c0d0 true "pesquisar"
-text 48 409 Main d8dee9 false "pesquisar por"
-text 48 433 Main d8dee9 false "significado"
-text 248 409 Main 88c0d0 false "ativado"
-fill 248 430 70 2 88c0d0
-text 342 409 Main aeb5c2 false "desativado"
-text 48 493 Small 88c0d0 true "área de transferência"
-text 48 529 Main d8dee9 false "histórico da área"
-text 48 553 Main d8dee9 false "de transferência"
-text 248 529 Main aeb5c2 false "ativado"
-text 342 529 Main 88c0d0 false "desativado"
-fill 342 550 100 2 88c0d0
-text 48 613 Small 88c0d0 true "perguntar"
-text 48 649 Main d8dee9 false "anexar"
-text 248 649 Main 88c0d0 false "ativado"
-fill 248 670 70 2 88c0d0
-text 342 649 Main aeb5c2 false "desativado"
-text 48 693 Main d8dee9 false "tipos de arquivo"
-text 232 697 Small aeb5c2 false "txt md"
+text 48 409 Main d8dee9 false "pesquisar por significado"
+text 328 409 Main 88c0d0 false "▰▰"
+text 358 409 Main 88c0d0 false "ativado"
+text 48 469 Small 88c0d0 true "área de transferência"
+text 48 505 Main d8dee9 false "histórico de cópias"
+text 328 505 Main 9ea5b2 false "▰"
+text 338 505 Main 9ea5b2 false "▱"
+text 358 505 Main aeb5c2 false "desativado"
+text 48 565 Small 88c0d0 true "perguntar"
+text 48 601 Main d8dee9 false "anexar"
+text 328 601 Main 88c0d0 false "▰▰"
+text 358 601 Main 88c0d0 false "ativado"
+text 48 645 Main d8dee9 false "tipos de arquivo"
+text 328 649 Small 88c0d0 false "txt md"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -84,10 +81,21 @@ fill 74 820 37 1 aeb5c2
 fill 74 801 1 19 aeb5c2
 fill 110 801 1 19 aeb5c2
 text 82 803 Small d8dee9 false "Esc"
-text 131 803 Small d8dee9 false "alterar"
-fill 188 800 37 21 4c525e
-fill 188 800 37 1 aeb5c2
-fill 188 820 37 1 aeb5c2
-fill 188 801 1 19 aeb5c2
-fill 224 801 1 19 aeb5c2
-text 196 803 Small d8dee9 false "← →"
+fill 162 800 51 1 8c93a0
+fill 162 820 51 1 8c93a0
+fill 162 801 1 19 8c93a0
+fill 212 801 1 19 8c93a0
+text 170 803 Small 8c93a0 false "Enter"
+text 300 803 Small d8dee9 false "alterar"
+fill 357 800 37 21 4c525e
+fill 357 800 37 1 aeb5c2
+fill 357 820 37 1 aeb5c2
+fill 357 801 1 19 aeb5c2
+fill 393 801 1 19 aeb5c2
+text 365 803 Small d8dee9 false "← →"
+text 438 803 Small 8c93a0 false "ações"
+fill 481 800 30 1 8c93a0
+fill 481 820 30 1 8c93a0
+fill 481 801 1 19 8c93a0
+fill 510 801 1 19 8c93a0
+text 489 803 Small 8c93a0 false "F9"

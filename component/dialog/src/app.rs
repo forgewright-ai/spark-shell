@@ -531,6 +531,10 @@ pub fn verb_of(tool: &str) -> &'static str {
     if tool == "files_restore" {
         return "Restore";
     }
+    // the theme's other variant is chosen from a list, never connected to (line 160)
+    if tool == "theme_pair" {
+        return "Choose";
+    }
     let last = tool.rsplit('_').next().unwrap_or("");
     match last {
         "open" | "terminal" | "focus" | "new" => "Open",
@@ -1491,11 +1495,7 @@ impl App {
         let providers: Vec<Provider> = labels.iter().map(|l| Provider::new(l)).collect();
         let about_idx = providers.iter().position(|p| p.label == "about");
         let view = cfg.home.as_deref().and_then(|h| view_named(&providers, h)).unwrap_or(View::Home);
-        let came_from: Vec<View> = if matches!(view, View::About | View::Conversation | View::Help) {
-            vec![View::Home]
-        } else {
-            vec![]
-        }; // opened on the about (the first desktop start): Esc gives the list back
+        let came_from: Vec<View> = if matches!(view, View::About | View::Help) { vec![View::Home] } else { vec![] }; // opened on the about (the first desktop start): Esc gives the list back
         App {
             prompts: Default::default(),
             apps: crate::apps::State::default(),
@@ -3313,8 +3313,7 @@ impl App {
         match &self.view {
             View::Apps => {}
             View::Models => {
-                // asking comes first: a model answers, or off and nothing is asked (the dialog design notes)
-                list.push(Item::Heading("asking".into()));
+                // asking comes first: a model answers, or off and nothing is asked; the switch says so alone (line 076)
                 list.push(Item::ModelOpt);
                 list.push(Item::Blank);
                 if let Some(name) = &self.model_name {
@@ -3419,7 +3418,11 @@ impl App {
                 }
             }
             View::Folder(..) => {
-                let Some((p, _, rows)) = &self.folder else { return out };
+                // a page read slowly (system's check) says so, never a blank page (line 161)
+                let Some((p, _, rows)) = &self.folder else {
+                    self.text(&mut out, &spark_theme::lang::tr("loading\u{2026}"), true);
+                    return out;
+                };
                 // a folder being picked for a step: the row that lands it here first, then the folders alone
                 let folder_pick = self.picking.as_ref().is_some_and(|pk| pk.step.is_some());
                 if folder_pick && rows.here.is_some() {
@@ -5451,7 +5454,15 @@ impl App {
     }
     /// What Esc does on a page, in one of two words wherever it stands: back where it comes to the page, the list or the
     /// whole list before, close where it closes the dialog.
-    pub(crate) fn esc_word(&self) -> &'static str {
+    pub(crate) fn esc_word(&self) -> String {
+        // a row that left its section: Esc goes back to the page it came from, which the key row names (line 036)
+        if let Some(from) = self.jumped_from() {
+            return spark_theme::lang::trf("back to %s", &from);
+        }
+        self.esc_verb().to_string()
+    }
+
+    fn esc_verb(&self) -> &'static str {
         let apps = self.view == View::Apps
             && (self.apps.has_back()
                 || (self.apps.page == crate::apps::Page::List && self.apps.filter.is_some())
@@ -9418,6 +9429,42 @@ impl App {
         v
     }
 
+    /// The key row in its four places (line 096); none on a page of files, which keeps its F keys for the release
+    /// between arcs 1 and 2 (line 102).
+    pub fn key_places(&self, pages: usize) -> Option<key_row::Places> {
+        if self.mode == Mode::Normal
+            && self.chip_focus.is_none()
+            && self.picking.is_none()
+            && self.attaching.is_none()
+            && (self.files_hint().is_some() || self.files_pane_view().is_some())
+        {
+            return None;
+        }
+        let lit = self.in_list.then(|| self.picks().get(self.sel).cloned()).flatten();
+        let row = lit.as_ref().and_then(|it| self.row_ref(it));
+        let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..));
+        // what the lit row takes, read from its kind; a page of other things keeps what its builders said
+        let kind = row.map(crate::row_kind::of);
+        let takes = |slot: key_row::Slot| match slot {
+            key_row::Slot::Third if rows_page && self.in_list && row.is_some() => row.is_some_and(|r| r.step.is_some() || r.switch.is_some()),
+            key_row::Slot::Actions => self.actions_here(),
+            _ => true,
+        };
+        // Enter's word for a row that takes it, where the page's builders named none (line 099)
+        use crate::row_kind::RowKind;
+        let enter = row.filter(|_| rows_page).and_then(|r| match kind {
+            Some(RowKind::Goes) => Some(spark_theme::lang::trc("hint", "open")),
+            Some(RowKind::Does | RowKind::Text) => self.enter_word(r),
+            _ => None,
+        });
+        Some(key_row::Places::of(
+            crate::ui::key_groups(self, pages),
+            |k| self.cfg.keys.label(k).to_string(),
+            takes,
+            enter,
+        ))
+    }
+
     fn hint_keys(&self, pages: usize) -> Vec<key_row::Part> {
         // a step found by meaning waits in the box (#250): its keys, Run and Discard, as in every other list
         if self.view == View::Apps && self.mode == Mode::Normal && self.chip_focus.is_none() && !self.staged_now() {
@@ -9526,7 +9573,7 @@ impl App {
         // the key bar is the view's: what Esc does, then the keys any row of the view takes. Enter has no chip:
         // it opens what the bar is on, everywhere. The bar never changes for the row lit or the words typed, so
         // a label stands still under a moving pointer
-        let mut v = key(self.esc_word(), &[HintKey::Escape]);
+        let mut v = key(&self.esc_word(), &[HintKey::Escape]);
         let add = |v: &mut Vec<key_row::Part>, w: &str, k: &[HintKey]| {
             v.push(gap());
             v.extend(key(w, k));
@@ -10024,7 +10071,7 @@ impl App {
     /// A switch of the dialog's own, no provider's row: its name and whether it is on.
     pub(crate) fn own_switch(&self, item: &Item) -> Option<(&'static str, bool)> {
         match item {
-            Item::ModelOpt => Some(("a model answers", self.model_on)),
+            Item::ModelOpt => Some(("answers", self.model_on)),
             Item::TalkOpt => Some(("talk", self.talk == Talk::Click)),
             _ => None,
         }

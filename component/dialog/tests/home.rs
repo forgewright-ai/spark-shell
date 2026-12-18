@@ -229,14 +229,10 @@ fn the_frame_is_one_shape_at_the_top_and_the_bottom_in_both_views() {
             let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
             let drawn = spark_dialog::ui::draw(&app, &palette, "", &mut buffer);
             let row = |y| (0..size.0).map(|x| buffer[(x, y)].symbol()).collect::<String>();
-            // the key bar at the bottom: the view's keys alone, Esc first, no Enter and no Ask among them
+            // the key bar at the bottom: its four places, Esc first, no Ask among them (line 096)
             let bar = row(keys_y(size.1));
             assert!(bar.contains("Esc"), "{:?}", bar);
-            assert!(
-                !bar.contains("ask") && !bar.contains("Enter") && !bar.contains("chat") && !bar.contains("F2"),
-                "{:?}",
-                bar
-            );
+            assert!(!bar.contains("ask") && !bar.contains("chat") && !bar.contains("F2"), "{:?}", bar);
             assert!(drawn
                 .keys
                 .iter()

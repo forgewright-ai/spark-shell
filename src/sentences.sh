@@ -2,7 +2,7 @@
 # --- a row's sentence (#a6-home-redesign, lines 131 and 157): what a setting does, written for a person in home's
 # lowercase voice, never its tool's description. The dialog says it on the line above the keys and in full screen's
 # third column. A row whose provider says a line of its own keeps it.
-# sets: ROW_SENTENCES ROW_SENTENCE_STARTS
+# sets: ROW_SAID ROW_SENTENCES ROW_SENTENCE_STARTS
 # By the row's id. No sentence holds an apostrophe: the table is one quoted word of sh.
 ROW_SENTENCES='{
   "bar:bottom": "the bar along the bottom of the screen.",
@@ -73,11 +73,9 @@ ROW_SENTENCE_STARTS='[
   ["out:use ", "play the sound here."],
   ["language:use ", "home and the desktop in this language."]
 ]'
-# row_sentences LANG_JSON: the rows resource on stdin, each row with no line of its own given its sentence in the language whose
-# words LANG_JSON holds (lang_json's file, made before the pipe)
-row_sentences() {
-    jq -ce --slurpfile T "$1" --argjson s "$ROW_SENTENCES" --argjson starts "$ROW_SENTENCE_STARTS" '
-        def tr: ($T[0][.] // .);
-        def said: . as $id | ($s[$id] // ([$starts[] | select(.[0] as $p | $id | startswith($p)) | .[1]] | first));
-        if (.rows | type) == "array" then .rows |= map((.id // "" | said) as $w | if (.line // "") == "" and $w != null then .line = ($w | tr) else . end) else . end'
-}
+# ROW_SAID: a jq definition, sentenced($t), that gives each row with no line of its own its sentence in the language
+# whose words $t holds (lang_json's catalog). A section's read runs it in the jq that writes its answer, after kinded.
+ROW_SAID="def sentenced(\$t): $ROW_SENTENCES as \$s | $ROW_SENTENCE_STARTS as \$starts
+    | def said: . as \$id | (\$s[\$id] // ([\$starts[] | select(.[0] as \$p | \$id | startswith(\$p)) | .[1]] | first));
+    if (.rows | type) == \"array\" then .rows |= map((.id // \"\" | said) as \$w
+        | if (.line // \"\") == \"\" and \$w != null then .line = (\$t[\$w] // \$w) else . end) else . end;"
