@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.228.2
+
+- Home's sections can be read from a test recording, for home's coming
+  redesign; nothing you see changes.
+
 ## v0.228.1
 
 - Each row now names its kind, for home's coming redesign; nothing you
