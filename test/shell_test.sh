@@ -5917,7 +5917,9 @@ _tb=$(tmr timer_files 2>&1); [ "$_tb" = 'a timer file does not read, and is left
 # the wait for an end: a clock set back stops it at once, and one that stands still lets it go after 15 turns (date and sleep stand-ins)
 _twb=$(tmr eval 'date() { _d=$(cat "$STATE_DIR/d"); echo $((_d - 10)) > "$STATE_DIR/d"; echo "$_d"; }; sleep() { echo x >> "$STATE_DIR/s"; }; echo 1000 > "$STATE_DIR/d"; : > "$STATE_DIR/s"; timer_wait_end 1002; grep -c x "$STATE_DIR/s" || :')
 _tws=$(tmr eval 'date() { echo 1000; }; sleep() { echo x >> "$STATE_DIR/s"; }; : > "$STATE_DIR/s"; timer_wait_end 1002; grep -c x "$STATE_DIR/s" || :')
-[ "$_twb" = 0 ] && [ "$_tws" = 15 ] || _tm="$_tm [wait: back $_twb, still $_tws]"
+# and where date says nanoseconds, one sleep to the end's own fraction of a second, no steps after it (red, #348)
+_twx=$(tmr eval 'date() { case ${1:-} in +%s.%N) echo 1000.250000000 ;; *) echo 1002 ;; esac; }; sleep() { echo "$1" >> "$STATE_DIR/s"; }; : > "$STATE_DIR/s"; timer_wait_end 1002; paste -sd " " "$STATE_DIR/s"')
+[ "$_twb" = 0 ] && [ "$_tws" = 15 ] && [ "$_twx" = 1.750 ] || _tm="$_tm [wait: back $_twb, still $_tws, exact $_twx]"
 # an end two seconds off: one ringer, asked for twice, rings it at the end and asks the bar for its line; the tick does not wait (#346)
 rm -f "$_tmd/rung"; _tn=$(date +%s); printf 'LENGTH=2\nEND=%s\nWORDS=soup\n' $((_tn + 2)) > "$_tmd/timers/t-$_tn-9"
 _trt0=$(date +%s); tmr eval 'bar_redraw() { echo asked >> "$STATE_DIR/redraw"; }; timer_tick; timer_tick; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :; _trt1=$(date +%s)
@@ -6321,7 +6323,7 @@ if [ "$(uname)" != Darwin ]; then
     echo Battery > "$_bwm/type"; echo Device > "$_bwm/scope"; echo 3 > "$_bwm/capacity"; echo Discharging > "$_bwm/status"
     bw() {   # bw CAPACITY STATUS -> how many notifications were sent so far, after one look
         echo "$1" > "$_bwb/capacity"; echo "$2" > "$_bwb/status"
-        SPARK_SHELL_SYS=$_bw/sys XDG_RUNTIME_DIR=$_bw/run WAYLAND_DISPLAY=wayland-9 PATH="$_bw/bin:$PATH" \
+        SPARK_SHELL_SYS=$_bw/sys XDG_RUNTIME_DIR=$_bw/run XDG_STATE_HOME=$_bw/state WAYLAND_DISPLAY=wayland-9 PATH="$_bw/bin:$PATH" \
             BATTERY_SHUTDOWN=no SPARK_SHELL_ROOT=$_bw/root sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; apart() { :; }; bat_look; rm -rf "$TMP"' sh "$REPO" >/dev/null 2>&1 </dev/null || :   # no countdown can start here
         _bwn=$(grep -c '' "$_bw/notify.log" 2>/dev/null) || _bwn=0; echo "$_bwn"
     }
@@ -6332,11 +6334,15 @@ if [ "$(uname)" != Darwin ]; then
     _b10=$(bw 14 Charging); _b11=$(bw 14 Discharging)       # 15's needs 20
     _b12=$(bw 20 Charging); _b13=$(bw 15 Discharging)       # both armed again
     _b14=$(bw 3 Charging)                                    # low, and charging: nothing
+    # each warning a line of the battery's log with its time and level: a run-down read afterwards
+    _bwlg=$(sed 's/^[0-9]\{4\}-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9] //' "$_bw/state/spark-shell/battery.log" 2>/dev/null | paste -sd '|' -)
     _hint='-h|string:x-canonical-private-synchronous:x-spark-shell.battery|-c|x-spark-shell.battery|--|'
     [ "$_b1 $_b2 $_b3 $_b4 $_b5 $_b6 $_b7 $_b8 $_b9 $_b10 $_b11 $_b12 $_b13 $_b14" = '0 1 1 2 2 2 2 2 3 3 3 3 4 4' ] \
         && [ "$_bl2" = "-a|spark-shell|${_hint}Battery at 15 percent|0:30 left|" ] && [ "$_bl4" = "-a|spark-shell|-u|critical|${_hint}Battery at 5 percent: plug in or save your work|0:30 left|" ] \
         && ok "low battery: one notification at 15 percent with the time left, one critical one at 5, both with the same category's hint; a level warns again only after 5 points of charge above it; none while it charges" \
         || bad "low battery levels" "$_b1 $_b2 $_b3 $_b4 $_b5 $_b6 $_b7 $_b8 $_b9 $_b10 $_b11 $_b12 $_b13 $_b14 | $_bl2 | $_bl4"
+    [ "$_bwlg" = 'warned at 15 percent, battery 15%|warned at 5 percent, battery 5%|warned at 5 percent, battery 5%|warned at 15 percent, battery 15%' ] \
+        && ok "low battery: each warning is a line of the battery's log, its time and level" || bad "low battery log" "$_bwlg"
     rm -f "$_bw/notify.log" "$_bw/run/spark-shell-battery.warned" "$_bwb/energy_now" "$_bwb/power_now"
     _b1=$(bw 16 Discharging); _b2=$(bw 1 Discharging); _bl2=$(sed -n 1p "$_bw/notify.log" 2>/dev/null); _b3=$(bw 1 Discharging)
     [ "$_b1 $_b2 $_b3" = '0 1 1' ] && [ "$_bl2" = "-a|spark-shell|-u|critical|${_hint}Battery at 1 percent: plug in or save your work||" ] \
@@ -6364,7 +6370,7 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
     echo Battery > "$_beb/type"
     bset() { echo "$1" > "$_beb/capacity"; echo "$2" > "$_beb/status"; }   # bset PERCENT STATUS
     bsh() {   # bsh 'COMMANDS' -> what they print, the modules loaded, starts said instead of made, the countdown 2 seconds
-        SPARK_SHELL_SYS=$_be/sys SPARK_SHELL_PROC=/proc SPARK_SHELL_ROOT=$_be/root XDG_RUNTIME_DIR=$_be/run WAYLAND_DISPLAY=wayland-9 PATH="$_be/bin:$PATH" \
+        SPARK_SHELL_SYS=$_be/sys SPARK_SHELL_PROC=/proc SPARK_SHELL_ROOT=$_be/root XDG_RUNTIME_DIR=$_be/run XDG_STATE_HOME=$_be/state WAYLAND_DISPLAY=wayland-9 PATH="$_be/bin:$PATH" \
             sh -c 'REPO=$1; B=$2; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; BATTERY_END_COUNT=2
                 apart() { echo started >> "$B/started"; }   # its own $2 is its own argument: the folder by a name of its own
                 eval "$3"; wait; rm -rf "$TMP"' sh "$REPO" "$_be" "$1" 2>/dev/null </dev/null
@@ -6403,12 +6409,15 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
         || bad "battery look" "$_l1 $_l2 $_l3 $_l4 $_l5 $_l6 | $_f1 $_f2"
     # the countdown: at its deadline the shut down, once; plugging in ends it with none; a cancel ends it and holds until
     # 5 points of charge above it; a deadline that passed while the machine slept shuts down at once, no fresh minute
-    rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end"; bset 3 Discharging
+    rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end" "$_be/state/spark-shell/battery.log"; bset 3 Discharging
     _c1=$(date +%s); bsh 'bat_end_run' >/dev/null; _c1=$(( $(date +%s) - _c1 )); _p1=$(cat "$_be/systemctl.log" 2>/dev/null || :)
     rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end"
     ( sleep 1; bset 3 Charging ) & bsh 'bat_end_run' >/dev/null; wait; _p2=$(cat "$_be/systemctl.log" 2>/dev/null || :); _e2=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :)
     bset 3 Discharging; ( sleep 1; : > "$_be/run/spark-shell-battery.end.cancel" ) & bsh 'bat_end_run' >/dev/null; wait
     _p3=$(cat "$_be/systemctl.log" 2>/dev/null || :); _e3=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :)
+    _belg=$(sed 's/^[0-9]\{4\}-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9] //' "$_be/state/spark-shell/battery.log" 2>/dev/null | paste -sd '|' -)
+    [ "$_belg" = 'countdown started: shuts down in 2 s, battery 3%|shutting down, battery 3%|countdown started: shuts down in 2 s, battery 3%|countdown ended: charging, battery 3%|countdown started: shuts down in 2 s, battery 3%|countdown cancelled, battery 3%' ] \
+        && ok "battery countdown: its start, the shut down, plugging in and a cancel are each a line of the battery's log, its time and level" || bad "battery countdown log" "$_belg"
     rm -f "$_be/started"; bsh 'bat_look' >/dev/null; _k1=$(started); bset 7 Charging; bsh 'bat_look' >/dev/null; bset 3 Discharging; bsh 'bat_look' >/dev/null; _k2=$(started)
     bset 8 Charging; bsh 'bat_look' >/dev/null; _e4=$(cat "$_be/run/spark-shell-battery.end" 2>/dev/null || :); bset 3 Discharging; bsh 'bat_look' >/dev/null; _k3=$(started)
     # the test's count is a whole number of 1 or more: 0, junk or a sign falls back to the minute

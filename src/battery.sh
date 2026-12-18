@@ -38,6 +38,9 @@ bat_machine() {   # -> "PERCENT STATUS SECONDS": the machine's own batteries as 
 bat_left_said() { [ -n "${1:-}" ] || return 0; tl '%d:%02d left' $(($1 / 3600)) $(($1 % 3600 / 60)); }   # bat_left_said SECONDS -> "0:30 left"
 # the warning: one notification at 15 percent with the time left, one critical one at 5 sent to take its place; a level
 # warns again only after the battery charged 5 points above it. The level last warned at is a small file
+bat_log() {   # bat_log WORDS PERCENT -- a line of the battery's own log, each step with its time and level: a run-down read afterwards
+    mkdir_private "$STATE_DIR" && printf '%s %s, battery %s%%\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "${2:-?}" >> "$STATE_DIR/battery.log" || :
+}
 bat_warn_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-battery.warned"; }
 bat_warn() {   # bat_warn "PERCENT STATUS SECONDS", the machine's level as bat_machine says it
     [ "${BATTERY_WARNING:-yes}" != no ] && [ -n "$1" ] || return 0
@@ -49,9 +52,11 @@ bat_warn() {   # bat_warn "PERCENT STATUS SECONDS", the machine's level as bat_m
     if [ "$1" -le 5 ] && [ "$_bwl" != 5 ]; then
         echo 5 > "$_bwf"
         notify_send --critical x-spark-shell.battery "$(tl 'Battery at %s percent: plug in or save your work' "$1")" "$(bat_left_said "${3:-}")"
+        bat_log "warned at 5 percent" "$1"
     elif [ "$1" -le 15 ] && [ -z "$_bwl" ]; then
         echo 15 > "$_bwf"
         notify_send --replaces x-spark-shell.battery "$(tl 'Battery at %s percent' "$1")" "$(bat_left_said "${3:-}")"
+        bat_log "warned at 15 percent" "$1"
     fi
 }
 # the last level: upower, where it runs, acts by its own config (suspend at 2 percent by default, which woke the owner's
@@ -120,6 +125,7 @@ bat_end_run() {
     _bef=$(bat_end_file); _bek=$_bef.cancel; rm -f "$_bek"
     _bed=$(( $(date +%s) + BATTERY_END_COUNT ))
     _bem=$(bat_machine)
+    bat_log "countdown started: shuts down in $BATTERY_END_COUNT s" "${_bem%% *}"
     if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1; then
         { _bea=$(notify-send -a spark-shell -u critical -h "string:$NOTIFY_STANDS_FOR:x-spark-shell.battery" -h "string:$NOTIFY_S1:1" -c x-spark-shell.battery \
               -A "cancel=$(tl 'cancel')" -- "$(tl 'Battery at %s percent: shutting down at %s' "${_bem%% *}" "$(date -d "@$_bed" +%H:%M:%S 2>/dev/null)")" \
@@ -127,11 +133,12 @@ bat_end_run() {
     fi
     while :; do
         _bem=$(bat_machine)
-        if [ -e "$_bek" ]; then echo "cancelled ${_bem%% *}" > "$_bef"; rm -f "$_bek" "$(bat_end_pid_file)"; return 0; fi
+        if [ -e "$_bek" ]; then echo "cancelled ${_bem%% *}" > "$_bef"; rm -f "$_bek" "$(bat_end_pid_file)"; bat_log "countdown cancelled" "${_bem%% *}"; return 0; fi
         # shellcheck disable=SC2086   # three words, split on purpose
         set -- $_bem
         if [ "${2:-}" != Discharging ] || ! bat_end_due "${1:-100}" "${3:-}"; then
             rm -f "$(bat_end_pid_file)"
+            if [ "${2:-}" != Discharging ]; then bat_log "countdown ended: $(printf %s "${2:-no battery}" | tr "[:upper:]" "[:lower:]")" "${1:-}"; else bat_log "countdown ended: above the last level" "${1:-}"; fi
             notify_send --replaces x-spark-shell.battery "$(tl 'The machine stays on')" "$(tl 'Battery at %s percent' "${1:-?}")"
             return 0
         fi
@@ -139,7 +146,9 @@ bat_end_run() {
         sleep 1
     done
     rm -f "$(bat_end_pid_file)"
+    bat_log "shutting down" "${1:-}"
     _beo=$(power_now shutdown 2>&1) && return 0
+    bat_log "could not shut down: $(printf '%s\n' "$_beo" | tail -1)" "${1:-}"
     echo "cancelled ${1:-0}" > "$_bef"   # it could not: no second try until it charged
     notify_send --s1 x-spark-shell.battery "$(tl 'The machine could not shut down')" "$(printf '%s\n' "$_beo" | tail -1)"
 }
