@@ -123,7 +123,8 @@ fn the_three_settings_of_type_and_glyphs_are_one_pattern() {
     for x in [x0 + 3.0 * pitch, x0 + 2.0 * pitch, x0] {
         assert!(fills(&s, ACCENT).iter().any(|f| f.0 == x && f.3 == 2.0), "a line at {x}");
     }
-    assert_eq!(word(&s, "Typeface").1 + M.up, faces[0].2);
+    // at the page's one value stop the five faces have no room beside the name: they stand under it (lines 055, 066)
+    assert!(faces[0].2 > word(&s, "Typeface").1 + M.up, "under the name");
     let top = |n: usize| places(&s).iter().find(|p| p.0 == n).unwrap().2 .1;
     assert_eq!(top(1) - top(0), top(2) - top(1), "rows as tall");
     // every option a target a finger hits, and inside the window

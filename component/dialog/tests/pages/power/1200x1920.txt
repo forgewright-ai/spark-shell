@@ -22,16 +22,14 @@ fill 24 96 1152 1 4c525e
 text 48 109 Small 88c0d0 true "system"
 text 48 145 Main aeb5c2 false "restart and shut down: no logind or sudo rule here"
 text 48 205 Small 88c0d0 true "battery"
-fill 0 229 1200 68 4c525e
-fill 0 229 3 68 88c0d0
-text 48 241 Main d8dee9 true "low battery"
-text 48 265 Main d8dee9 true "warning"
-text 248 241 Main 88c0d0 false "▰▰"
-text 278 241 Main 88c0d0 false "on"
-text 48 309 Main d8dee9 false "shut down at"
-text 48 333 Main d8dee9 false "low battery"
-text 248 309 Main 88c0d0 false "▰▰"
-text 278 309 Main 88c0d0 false "on"
+fill 0 229 1200 44 4c525e
+fill 0 229 3 44 88c0d0
+text 48 241 Main d8dee9 true "low battery warning"
+text 328 241 Main 88c0d0 false "▰▰"
+text 358 241 Main 88c0d0 false "on"
+text 48 285 Main d8dee9 false "shut down at low battery"
+text 328 285 Main 88c0d0 false "▰▰"
+text 358 285 Main 88c0d0 false "on"
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

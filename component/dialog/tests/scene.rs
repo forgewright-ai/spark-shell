@@ -222,7 +222,11 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
         "the lit row's name is bold, at 49 (line 064)"
     );
     assert_eq!(word(&s, "files"), (48.0, 116.0 + 28.0 - M.up, Size::Main, false));
-    assert_eq!(word(&s, "browse your home"), (200.0, 116.0 + 28.0 - M.sup, Size::Small, false));
+    assert_eq!(
+        word(&s, "browse your home"),
+        (248.0, 116.0 + 28.0 - M.sup, Size::Small, false),
+        "the value stop at the root too (line 067)"
+    );
     // each place's drawing in the margin under the menu sign, 16 wide in the row's middle (line 063); the lit row's
     // in the accent, the rest muted
     assert_eq!(drawn(&s, "apps"), [(24.0, 86.0, 16.0, ACCENT)]);
@@ -1221,7 +1225,7 @@ fn a_places_row_is_one_line_its_words_in_a_column() {
     let s = scene(&mut a, 600.0, 800.0);
     let (nx, ny, ..) = word(&s, "check");
     let (wx, wy, ws, _) = word(&s, "not checked yet");
-    assert_eq!((nx, wx, ws), (48.0, 200.0, Size::Small), "its words in the column beside its name");
+    assert_eq!((nx, wx, ws), (48.0, 248.0, Size::Small), "its words at the value stop, 249 (line 066)");
     assert_eq!(drawn(&s, "check"), [(24.0, 97.0 + 14.0, 16.0, ACCENT)], "system's check, lit, in the margin");
     assert_eq!(drawn(&s, "space").len(), 1);
     assert!((wy - ny).abs() < 8.0, "on the name's line: {ny} {wy}");

@@ -114,14 +114,12 @@ struct Parts {
 
 /// In the sheets' pixels: the options' column, the air beside an option's word, a specimen's
 /// row with its baseline and its caption's, the most its specimens stand apart, and the least between two.
-const COLUMN: f64 = 200.0;
 /// The most words a choice shows side by side (line 047).
 const CHOICE_MOST: usize = 4;
 /// The room a row's control has in the window, the desk's 602 pixels (line 058).
 const WINDOW_ROOM: f64 = 516.0;
 /// The cells a switch takes with its word, to stand on its name's line.
 const SWITCH_CELLS: f64 = 6.0;
-const NEAREST: f64 = 120.0;
 const AIR: f64 = 8.0;
 const TALL: f64 = 84.0;
 const TALL_BASE: f64 = 45.0;
@@ -440,7 +438,7 @@ impl Parts {
 /// page. The specimens' distance is the widest the room holds for the row with the most of them.
 pub(super) fn rhythm(app: &App, m: &Metrics, items: &[Item], room: f64) -> Rhythm {
     let rows: Vec<Parts> = items.iter().filter_map(|it| parts(app, it)).collect();
-    let (shown, lists): (Vec<&Parts>, Vec<&Parts>) = rows.iter().partition(|p| p.specimens);
+    let shown: Vec<&Parts> = rows.iter().filter(|p| p.specimens).collect();
     let slots = shown.iter().map(|p| p.slots).max().unwrap_or(1).max(1) as f64;
     let least = shown.iter().map(|p| p.widest(m) + m.px(PART)).fold(m.row(), f64::max);
     let at = |column: f64| {
@@ -453,30 +451,15 @@ pub(super) fn rhythm(app: &App, m: &Metrics, items: &[Item], room: f64) -> Rhyth
             beside,
         }
     };
-    // how many rows stand on their name's line with the options from there: with all their air, with some of it
-    let fitting = |r: &Rhythm| {
-        let specimens = if r.beside { shown.len() } else { 0 };
-        let airs: Vec<f64> = lists.iter().filter_map(|p| p.fits(m, r.column, room)).collect();
-        let whole = airs.iter().filter(|air| **air >= m.px(AIR)).count();
-        (specimens + whole, airs.len())
-    };
-    let usual = at(m.px(COLUMN));
-    if !spread(app) || fitting(&usual).0 == rows.len() {
-        return usual;
-    }
-    // every row's name that has words beside it, the rows of no options too: they stand at the column as well
+    // the page's one value stop (line 066), from every row's name that has words beside it, the rows of no options too
     let names = items
         .iter()
         .filter_map(|it| app.row_ref(it))
         .filter(|r| r.step.is_some() || r.switch.is_some() || !r.columns.is_empty())
         .map(|r| cells(&r.text) as f64 * m.cw)
+        .chain(rows.iter().map(|p| p.name_w(m)))
         .fold(0.0, f64::max);
-    let near = at((names + m.px(24.0)).clamp(m.px(NEAREST), m.px(COLUMN)));
-    if fitting(&near) > fitting(&usual) {
-        near
-    } else {
-        usual
-    }
+    at(super::layout::value_stop(m, names))
 }
 
 /// An item laid as a row of one setting, with its height; none for any other row.
@@ -505,10 +488,10 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
         return Some(((y + target).max(target + lines), choice));
     }
     if let Some(mut g) = p.gauge.take() {
-        // on its name's line where its fewest cells stand there, else under the name; as many cells as the room holds
+        // on its name's line where all its cells and its value stand there, else under the name (lines 055, 071)
         let lines = p.more_lines() as f64 * m.px(LINE);
         let room_at = |x: f64| ((room - x) / m.cw).floor() as i64 - 2 - g.widest as i64;
-        let (x, y) = if room_at(column) >= CELLS_LEAST as i64 {
+        let (x, y) = if room_at(column) >= CELLS as i64 {
             (column, 0.0)
         } else {
             (0.0, target + lines)
@@ -741,14 +724,17 @@ mod tests {
     fn a_name_longer_than_the_column_takes_a_second_line() {
         let m = Metrics::SHEET;
         let mut p = named("app icons (the tray)");
-        p.wrap(&m, m.px(COLUMN));
+        p.wrap(&m, m.px(super::super::layout::STOP_LEAST));
         assert_eq!(p.name, "app icons\n(the tray)");
-        assert_eq!((p.more_lines(), p.column(&m, m.px(COLUMN))), (1, m.px(COLUMN)));
+        assert_eq!(
+            (p.more_lines(), p.column(&m, m.px(super::super::layout::STOP_LEAST))),
+            (1, m.px(super::super::layout::STOP_LEAST))
+        );
         let mut short = named("tap to click");
-        short.wrap(&m, m.px(COLUMN));
+        short.wrap(&m, m.px(super::super::layout::STOP_LEAST));
         assert_eq!((short.name.as_str(), short.more_lines()), ("tap to click", 0));
         let mut one = named("supercalifragilisticexpialidocious");
-        one.wrap(&m, m.px(COLUMN));
+        one.wrap(&m, m.px(super::super::layout::STOP_LEAST));
         assert_eq!(one.more_lines(), 0, "one long word keeps its line");
     }
 

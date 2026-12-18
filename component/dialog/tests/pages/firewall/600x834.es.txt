@@ -34,7 +34,7 @@ text 248 109 Main 9ea5b2 false "▰"
 text 258 109 Main 9ea5b2 false "▱"
 text 278 109 Main aeb5c2 false "desactivado"
 text 48 153 Main d8dee9 false "default traffic"
-text 222 157 Small aeb5c2 false "inbound drop · outbound accept"
+text 248 157 Small aeb5c2 false "inbound drop · outbound accept"
 text 48 197 Main d8dee9 false "add a rule"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"

@@ -27,16 +27,14 @@ text 48 109 Small 88c0d0 true "sistema"
 text 48 145 Main aeb5c2 false "reiniciar y apagar: aquí no hay regla de logind"
 text 48 173 Main aeb5c2 false "ni de sudo"
 text 48 233 Small 88c0d0 true "batería"
-fill 0 257 600 68 4c525e
-fill 0 257 3 68 88c0d0
-text 48 269 Main d8dee9 true "aviso de"
-text 48 293 Main d8dee9 true "batería baja"
-text 248 269 Main 88c0d0 false "▰▰"
-text 278 269 Main 88c0d0 false "activado"
-text 48 337 Main d8dee9 false "apagar con"
-text 48 361 Main d8dee9 false "batería baja"
-text 248 337 Main 88c0d0 false "▰▰"
-text 278 337 Main 88c0d0 false "activado"
+fill 0 257 600 44 4c525e
+fill 0 257 3 44 88c0d0
+text 48 269 Main d8dee9 true "aviso de batería baja"
+text 328 269 Main 88c0d0 false "▰▰"
+text 358 269 Main 88c0d0 false "activado"
+text 48 313 Main d8dee9 false "apagar con batería baja"
+text 328 313 Main 88c0d0 false "▰▰"
+text 358 313 Main 88c0d0 false "activado"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e

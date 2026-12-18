@@ -28,14 +28,14 @@ fill 0 133 696 44 4c525e
 fill 0 133 3 44 88c0d0
 text 27 145 Main 88c0d0 false "●"
 text 48 145 Main d8dee9 true "STICK"
-text 200 149 Small aeb5c2 false "190.7 GB free"
+text 248 149 Small aeb5c2 false "190.7 GB free"
 text 48 205 Small 88c0d0 true "this computer"
 text 48 241 Main d8dee9 false "476.8 GB, 190.7 GB free"
 text 48 301 Small 88c0d0 true "disks"
 text 48 337 Main d8dee9 false "sda"
-text 200 341 Small aeb5c2 false "Fixture Disk, 476.9 GB"
+text 248 341 Small aeb5c2 false "Fixture Disk, 476.9 GB"
 text 48 381 Main d8dee9 false "sda1"
-text 200 385 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
+text 248 385 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
 text 792 140 Title d8dee9 false "STICK"
 text 792 240 Lead aeb5c2 false "190.7 GB free"
 fill 1777 114 51 21 4c525e
