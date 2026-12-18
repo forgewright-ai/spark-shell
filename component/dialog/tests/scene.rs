@@ -1680,21 +1680,19 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     // the folder's summary is no row: what it counts stands where you are, at the line's end
     assert!(!words(&s).iter().any(|w| w.0.starts_with("this folder")));
     assert_eq!(word(&s, "4 items \u{b7} 12 KB"), (576.0 - 15.0 * M.sw, 82.0 - M.sup, Size::Small, false));
-    // where you are: home, the place, each folder from your home down; all but the last go there
-    // home is a target after the way back, whose box comes first (#a5-touch-home): clicked on its own word
-    let home = word(&s, "home");
-    assert_eq!(s.hit(home.0 + 4.0, 78.0), Some(&Target::Home));
-    // each level clicked on its own word: the way back before them moves them, by the face's own widths
+    // where you are: the place, each folder from your home down, its whole path (line 041); all but the last go there,
+    // and the line around them goes up a level (line 147)
+    let place = word(&s, "files");
     let crumbs: Vec<(String, f64)> = words(&s)
         .into_iter()
-        .filter(|w| w.3 == Size::Small && w.2 == home.1 && w.0 != " / " && !w.0.contains("items"))
+        .filter(|w| w.3 == Size::Small && w.2 == place.1 && w.0 != " / " && !w.0.contains("items"))
         .map(|w| (w.0, w.1))
         .collect();
     let at = |k: usize| s.hit(crumbs[k].1 + 3.0, 78.0);
-    assert_eq!(crumbs.len(), 4, "home, your home, documents, research: {crumbs:?}");
-    assert_eq!(at(1), Some(&Target::Crumb(folder_uri("/data/me"))), "files: your home");
-    assert_eq!(at(2), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
-    assert_eq!(at(3), None, "research is where you are");
+    assert_eq!(crumbs.len(), 3, "your home, documents, research: {crumbs:?}");
+    assert_eq!(at(0), Some(&Target::Crumb(folder_uri("/data/me"))), "files: your home");
+    assert_eq!(at(1), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
+    assert_eq!(at(2), Some(&Target::Up), "research is where you are: the line's own");
     // K1: the path line's way back (#a5-touch-home), then back, view and actions; open once a row is lit
     assert_eq!(keys(&s), [HintKey::Escape, HintKey::View, HintKey::Actions]);
     assert_eq!(s.hit(300.0, 141.0 + 10.0), Some(&Target::Pick(1)));
