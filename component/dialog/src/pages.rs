@@ -158,6 +158,23 @@ impl App {
         Some(Path { parent, here })
     }
 
+    /// The page a person jumped from, by its name, where it is not this page's parent in the tree: a help row that
+    /// opened a settings page, system's trash (line 036).
+    pub(crate) fn jumped_from(&self) -> Option<String> {
+        let from = self.came_from.last()?;
+        let name = match from {
+            View::Help => tr("help"),
+            View::About => tr("about"),
+            View::Dest(d) => tr(DESTS[*d].name),
+            View::Section(p) => crate::app::section_name(&self.providers.get(*p)?.label).to_lowercase(),
+            _ => return None,
+        };
+        let parent = self.path().map(|p| p.parent);
+        let own = matches!((from, &self.view), (View::Section(a), View::Folder(b, _) | View::Steps(b)) if a == b);
+        let page = matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_));
+        (page && !own && parent.as_deref() != Some(name.as_str())).then_some(name)
+    }
+
     /// Up one level (line 034): back the way you came where that is the parent; else to the parent itself, so a page
     /// opened from the bar or by name goes to its place in the tree (line 035).
     pub fn go_up(&mut self) {

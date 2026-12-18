@@ -28,7 +28,6 @@ fill 0 133 600 44 4c525e
 fill 0 133 3 44 88c0d0
 text 27 145 Main 88c0d0 false "●"
 text 48 145 Main d8dee9 true "MAJOR V"
-text 27 189 Main d8dee9 false "○"
 text 48 189 Main d8dee9 false "Buds"
 text 48 233 Main d8dee9 false "bluetooth"
 text 248 233 Main 88c0d0 false "▰▰"

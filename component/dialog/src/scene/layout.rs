@@ -55,12 +55,12 @@ impl Pen<'_> {
         }
     }
 
-    /// A row's sign in the margin (lines 052, 053, 062): the tick of the one in use, a live dot, a cross.
+    /// A row's sign in the margin (lines 052, 053, 062): the tick of the one in use, a live dot, a cross; a ring is
+    /// never drawn.
     fn margin_sign(&mut self, sign: &str, c: &Placed, base: f64) {
         let (t, g) = (self.t, self.glyphs);
         let (glyph, color) = match sign {
             "dot" => (g.dot, t.accent),
-            "ring" => (g.ring, t.ink),
             "check" => (crate::ui::CHECK, t.accent),
             "cross" => (crate::ui::CROSS, t.alarm),
             _ => return,
