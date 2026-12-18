@@ -139,6 +139,7 @@
   ],
   "short": [
     "bat:row:charge",
+    "bat:row:state",
     "bat:row:left",
     "bat:row:health",
     "bat:row:cycles",
