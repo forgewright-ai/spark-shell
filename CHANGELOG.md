@@ -2,7 +2,8 @@
 
 ## v0.225.1
 
-- Tests and CI only; nothing you see changes.
+- On a Mac, a run whose HOME is not the account's own no longer changes
+  Terminal's profile, and says so.
 
 ## v0.225
 
