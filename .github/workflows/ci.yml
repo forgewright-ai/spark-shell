@@ -472,7 +472,9 @@ jobs:
           - parts: screen providers theme art state
             more: 'yes'
     steps:
-      - run: dnf install -y -q python3 git ShellCheck diffutils jq openssh-clients curl >/dev/null
+      # a mirror slower than 100 KB/s for 30 s is left for the next (dnf's own floor is 1000 bytes/s): Fedora's prep
+      # stalled silently to its 10-minute limit twice on 2026-12-17 and 18 (#290)
+      - run: printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf && dnf install -y -q python3 git ShellCheck diffutils jq openssh-clients curl >/dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           persist-credentials: false
@@ -603,7 +605,8 @@ jobs:
           - family: fedora
             distro: fedora
             image: fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
-            prep: dnf install -y -q git jq diffutils shadow-utils util-linux >/dev/null
+            # dnf leaves a mirror slower than 100 KB/s for 30 s for the next one (#290, two silent 10-minute stalls)
+            prep: printf 'minrate=100k\ntimeout=30\n' >> /etc/dnf/dnf.conf && dnf install -y -q git jq diffutils shadow-utils util-linux >/dev/null
             install: dnf install -y -q
             proof: dbus-daemon keepassxc qt6-qtwayland
           - family: opensuse
