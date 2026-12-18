@@ -28,6 +28,7 @@ exhibition_online_rows() {   # -> On now: the question, or the exhibitions that 
     fi
     jq -Rnc --arg why "$(cat "$TMP/exhibition.why")" --slurpfile T "$(lang_json)" --slurpfile jobs "$TMP/exhibition.jobs" '
         def tr: ($T[0][.] // .);
+        def wrap($n): split(" ") | reduce .[] as $w ([""]; if .[-1] == "" then .[-1] = $w elif (.[-1] | length) + 1 + ($w | length) > $n then . + [$w] else .[-1] += " " + $w end);   # a reason whole, in rows a list shows uncut
         def keeps($name): {name: "theme_keep", arguments: {name: $name}, said: "keep"};
         def goes($name): {name: "theme_let_go", arguments: {name: $name}, said: "let go"};
         [inputs | split("\t")] as $in | $jobs[0] as $jobs
@@ -40,9 +41,8 @@ exhibition_online_rows() {   # -> On now: the question, or the exhibitions that 
               + (if .[4] != "" then {text: "keep the exhibition", columns: [.[4]], end: true} + (if $open then {tool: keeps(.[1])} else {muted: true} end)
                  elif .[5] == "kept" then {text: "let the exhibition go", tool: goes(.[1])}
                  else {text: "comes with spark-shell", muted: true} end);
-        # the reason stands first and is lit first: a long one is said in full on its line
         {title: "on now", state: (if $why != "" and ($in | length) > 0 then "the last ones seen" else "" end), short: [],
-         rows: ((if $why != "" then [{id: "theme:online:why", text: (if ($why | length) > 40 then ("not taken" | tr) else $why end), line: $why}] else [] end) + $jobs
+         rows: ((if $why != "" then [$why | wrap(44) | to_entries[] | {id: ("theme:online:why:" + (.key | tostring)), text: .value, muted: true}] else [] end) + $jobs
                 + [$in[] | select(.[0] == "show") | . as $s | ($s | show), ($in[] | select(.[0] == "work" and .[1] == $s[1]) | work($s[2]))])}' "$TMP/exhibition.rows"
 }
 exhibition_show_lines() {   # exhibition_show_lines ID -> "show ID TITLE NOTE SIZE|'' kept|''", then "work ID NAME TITLE COLORS SIZE STATE|'' kept|''" for each of its works, a tab apart; SIZE what a keep would fetch

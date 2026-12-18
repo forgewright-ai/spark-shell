@@ -11921,6 +11921,3 @@ msgstr "ler no github.com"
 
 msgid "the gallery online"
 msgstr "a galeria online"
-
-msgid "not taken"
-msgstr "não foi aceita"

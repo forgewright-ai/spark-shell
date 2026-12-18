@@ -11883,6 +11883,3 @@ msgstr "leerla en github.com"
 
 msgid "the gallery online"
 msgstr "la galería en línea"
-
-msgid "not taken"
-msgstr "no se tomó"

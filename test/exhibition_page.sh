@@ -47,7 +47,7 @@ XM "$(call 1 theme_let_go '{"name":"dawn"}')" "$(call 2 theme_let_go '{"name":"d
     && ok "Home: let go takes it off this computer, and a name that is none is refused" || bad "let go in Home" "$(for n in 1 2 3 4; do XA "$n"; done)"
 cp -R "$X" "$U/forged"; git -C "$U/forged" tag -d exhibition-v1 >/dev/null; git -C "$U/forged" -c gpg.format=ssh -c user.signingkey="$U/other" tag -s -m 'spark-shell-gallery exhibition-v1' exhibition-v1
 XFROM=$U/forged; rm -rf "$xs/exhibition.git"; XM "$(XR 1 "$xo")"
-[ "$(XP 1 '[.rows[] | .text + ":" + (.tool.name // "-") + ":" + (.line // "")] | join("|")')" = "not taken:-:the gallery's exhibition-v1 is not signed by a key in allowed-signers: not taken" ] && ok "Home, On now: a release signed by another key shows its refusal and no work" || bad "on now forged" "$(XP 1 .)"
+[ "$(XP 1 '[.rows[] | select(.muted) | .text] | join(" ")')" = "the gallery's exhibition-v1 is not signed by a key in allowed-signers: not taken" ] && [ "$(XP 1 '[.rows[] | select(.muted | not)] | length')" = 0 ] && ok "Home, On now: a release signed by another key shows its refusal and no work" || bad "on now forged" "$(XP 1 .)"
 XFROM=$X; XM "$(call 1 theme_online '{"to":"off"}')"; XM "$(XR 1 "$xo")"
 [ "$(XP 1 '.rows[0].tool.name')" = theme_online ] && [ ! -e "$xs/exhibition.git" ] && ok "theme settings: turned off, On now asks again and the Gallery is sent nothing" || bad "online off" "$(XP 1 .)"
 cp "$U/cfg" "$cfg"; XS online off >/dev/null || :
