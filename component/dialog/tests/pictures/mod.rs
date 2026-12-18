@@ -15,7 +15,16 @@ pub fn every_page(sizes: &[(f64, f64)], tag: &str) {
         for &(w, h) in sizes {
             let file = format!("{dir}/{label}-{w}x{h}{tail}.png");
             let s = super::common::page_scene(&label, &rows, w, h);
-            assert!(paint::png(&lib, &font, w as i32, h as i32, &s.steps, &file), "{file}");
+            // the window's own ground under the page, as the compositor shows it (the palette's PANEL_BG)
+            let mut steps = vec![spark_dialog::draw::Step::Fill {
+                x: 0.0,
+                y: 0.0,
+                w,
+                h,
+                color: [0x3d, 0x43, 0x4f],
+            }];
+            steps.extend(s.steps);
+            assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &file), "{file}");
         }
     }
 }
