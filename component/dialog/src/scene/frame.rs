@@ -16,14 +16,7 @@ use crate::scrub::cells;
 const ACTS: f64 = 440.0;
 
 /// The rows of a page and of its actions: no click of their own, a key in the smaller text with no box.
-pub(super) const STILL: Shape = Shape {
-    two: false,
-    narrow: true,
-    still: true,
-    pad: 12.0,
-    c3: false,
-    facts: false,
-};
+pub(super) const STILL: Shape = Shape::DETAILS.still();
 
 /// Where the three areas stand.
 #[derive(Clone, Copy)]
@@ -1287,10 +1280,7 @@ pub(super) fn dest(app: &App, pen: &Pen, d: usize, room: f64) -> Look {
         look.body.extend(prose(&m, dest.purpose, room, true));
         look.body.push(air(&m, 12.0));
     }
-    let shape = Shape {
-        still: true,
-        ..super::PLACE_SHAPE
-    };
+    let shape = Shape::PLACE.still();
     let mut glimpse: Vec<Row> = match dest.name {
         "settings" => {
             let items: Vec<Item> = (0..SETTINGS.len()).map(Item::Setting).collect();

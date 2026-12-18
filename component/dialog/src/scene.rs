@@ -1729,6 +1729,40 @@ struct Shape {
     facts: bool,
 }
 
+/// The shapes a list takes.
+impl Shape {
+    /// A list of rows a line each: home's finds, the apps.
+    const LIST: Shape = Shape {
+        two: false,
+        narrow: false,
+        still: false,
+        pad: 24.0,
+        c3: false,
+        facts: false,
+    };
+    /// A page of settings: each setting one row, its options side by side.
+    const PAGE: Shape = Shape { c3: true, ..Shape::LIST };
+    /// A place's page (v0.169, as home's): a row one line, its name and what it holds now in a column, a setting one
+    /// row, a fact its label and its value, a key at the row's end in the smaller text with no box.
+    const PLACE: Shape = Shape { facts: true, ..Shape::PAGE };
+    /// The apps listed beside an app's details: two lines a row, no count beside a heading.
+    const APPS_BESIDE: Shape = Shape {
+        two: true,
+        narrow: true,
+        ..Shape::LIST
+    };
+    /// The details beside a list.
+    const DETAILS: Shape = Shape {
+        narrow: true,
+        pad: 12.0,
+        ..Shape::LIST
+    };
+    /// The same shape, its rows taking no click of their own.
+    const fn still(self) -> Shape {
+        Shape { still: true, ..self }
+    }
+}
+
 /// What an app is, beside or under its name: the entry's own word for its kind, else its comment.
 fn role(a: &crate::apps::Entry) -> String {
     let r = if !a.generic_name.is_empty() {
@@ -3020,14 +3054,7 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         from: 0.0,
         to: g.w,
     };
-    let shape = Shape {
-        two: false,
-        narrow: false,
-        still: false,
-        pad: 24.0,
-        c3: false,
-        facts: false,
-    };
+    let shape = Shape::LIST;
     let key = format!("home\u{1f}{}", app.input);
     // a wide window (v0.174): the places at the left, the lit one's page beside them, a glimpse of what it holds
     if wide(pen.m, g.w) {
@@ -3086,14 +3113,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         to: g.w,
     };
     let listing = matches!(app.apps.page, Page::List | Page::Hidden);
-    let full = Shape {
-        two: listing,
-        narrow: false,
-        still: false,
-        pad: 24.0,
-        c3: false,
-        facts: false,
-    };
+    let full = Shape { two: listing, ..Shape::LIST };
     // the details beside the list: the list a narrow column of names, the details the rest
     let beside = app.apps.pane && splits(&m, g.w);
     let subject = app.apps.subject().map(str::to_string);
@@ -3124,22 +3144,8 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             pen.fill(divide, whole.top + m.px(8.0), 1.0, whole.bottom - whole.top - m.px(16.0), pen.t.lit);
         }
     };
-    let narrow = Shape {
-        two: true,
-        narrow: true,
-        still: false,
-        pad: 24.0,
-        c3: false,
-        facts: false,
-    };
-    let page = Shape {
-        two: false,
-        narrow: true,
-        still: false,
-        pad: 12.0,
-        c3: false,
-        facts: false,
-    };
+    let narrow = Shape::APPS_BESIDE;
+    let page = Shape::DETAILS;
     let room = |a: Area| a.right - a.left - m.px(36.0);
     // a list by its name: the page, the words that search it, the category shown alone. The list beside the
     // details has the name it had alone, so it keeps its place when the keys go to the details and back
@@ -3181,7 +3187,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 };
                 let about = Page::Details(id.clone());
                 let lines: Vec<Item> = app.apps.lines_of(&about, 60, "", 0).into_iter().map(Item::Apps).collect();
-                let still = Shape { still: true, ..page };
+                let still = page.still();
                 let rows = about_app(app, pen, &id, rows_of(app, pen, &lines, still, room(f.page)), room(f.page), true);
                 let (head, acts) = split_about(rows);
                 list(
@@ -3225,7 +3231,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     .map(|(p, n)| (p.clone(), n.query.clone()))
                     .unwrap_or((Page::List, String::new()));
                 let lines: Vec<Item> = app.apps.lines_of(&root, 60, &query, 0).into_iter().map(Item::Apps).collect();
-                let still = Shape { still: true, ..narrow };
+                let still = narrow.still();
                 let mut rows = rows_of(app, pen, &lines, still, room(left));
                 for r in rows.iter_mut() {
                     if matches!(&r.k, K::App(_, _, _, a) if *a == id) {
@@ -3254,7 +3260,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                         area: f.page,
                         lit: None,
                         focus: false,
-                        shape: Shape { still: true, ..page },
+                        shape: page.still(),
                         scroll: 0,
                         key: own.clone() + "\u{1f}head",
                     },
@@ -3314,7 +3320,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             between(pen);
             let about = Page::Details(id.clone());
             let lines: Vec<Item> = app.apps.lines_of(&about, 60, "", 0).into_iter().map(Item::Apps).collect();
-            let still = Shape { still: true, ..page };
+            let still = page.still();
             let rows = about_app(app, pen, &id, rows_of(app, pen, &lines, still, room(right)), room(right), wide);
             let off = list(
                 pen,
@@ -3355,7 +3361,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 .map(|(p, n)| (p.clone(), n.query.clone()))
                 .unwrap_or((Page::List, String::new()));
             let lines: Vec<Item> = app.apps.lines_of(&root, 60, &query, 0).into_iter().map(Item::Apps).collect();
-            let still = Shape { still: true, ..narrow };
+            let still = narrow.still();
             let mut rows = rows_of(app, pen, &lines, still, room(left));
             // the app the details are of is the lit one, by a pick no row of the app's has
             for r in rows.iter_mut() {
@@ -3620,14 +3626,7 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         from: 0.0,
         to: g.w,
     };
-    let shape = Shape {
-        two: false,
-        narrow: false,
-        still: false,
-        pad: 24.0,
-        c3: true,
-        facts: false,
-    };
+    let shape = Shape::PAGE;
     if let Some(p) = &app.picker {
         return picker(app, pen, whole, p);
     }
@@ -4079,17 +4078,6 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
     }
 }
 
-/// The shape of a place's rows (v0.169, as home's): a row one line, its name and what it holds now in a column, a
-/// setting one row, a key at the row's end in the smaller text with no box.
-const PLACE_SHAPE: Shape = Shape {
-    two: false,
-    narrow: false,
-    still: false,
-    pad: 24.0,
-    c3: true,
-    facts: true,
-};
-
 /// A row's actions beside the list they were opened from, as a file's and an app's are: the list at the left with the
 /// row lit, its page, and the actions with the keys; the page and the actions in one panel until the window is wide.
 fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
@@ -4103,7 +4091,7 @@ fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         c3: false,
         narrow: true,
         pad: 12.0,
-        ..PLACE_SHAPE
+        ..Shape::PLACE
     };
     let room = |a: Area| a.right - a.left - m.px(24.0);
     let beside = |pen: &mut Pen, left: Area| {
@@ -4118,7 +4106,7 @@ fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 area: left,
                 lit: Some(behind.lit),
                 focus: false,
-                shape: PLACE_SHAPE,
+                shape: Shape::PLACE,
                 scroll: behind.scroll,
                 key: name,
             },
@@ -4220,7 +4208,7 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 area: f.list,
                 lit: lit(app),
                 focus: list_focus(app),
-                shape: PLACE_SHAPE,
+                shape: Shape::PLACE,
                 scroll: app.scroll,
                 key: key.clone(),
             },
@@ -4238,7 +4226,7 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             area: whole,
             lit: lit(app),
             focus: list_focus(app),
-            shape: PLACE_SHAPE,
+            shape: Shape::PLACE,
             scroll: app.scroll,
             key,
         },
@@ -4248,7 +4236,7 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 /// A place's rows (v0.169), as home's places are. A row that opens a page ends in the theme's opens glyph, as every
 /// such row does (the owner, 2026-12-14: "Yes, add the chevron"): one click opens it, and the mark says so.
 fn place_rows(app: &App, pen: &Pen, items: &[Item], room: f64) -> Vec<Row> {
-    rows_of(app, pen, items, PLACE_SHAPE, room)
+    rows_of(app, pen, items, Shape::PLACE, room)
 }
 
 /// A group's name, its number said once: a workspace's name carries its number framed as the bar draws
@@ -4319,7 +4307,7 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 area: f.list,
                 lit: lit(app),
                 focus: list_focus(app),
-                shape: PLACE_SHAPE,
+                shape: Shape::PLACE,
                 scroll: app.scroll,
                 key: key.clone(),
             },
@@ -4403,7 +4391,7 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             area: whole,
             lit: lit(app),
             focus: list_focus(app),
-            shape: PLACE_SHAPE,
+            shape: Shape::PLACE,
             scroll: app.scroll,
             key,
         },
@@ -5490,7 +5478,7 @@ mod tests {
     #[test]
     fn a_notes_lines_fit_where_the_list_draws_them() {
         let m = Metrics::SHEET;
-        let shape = PLACE_SHAPE;
+        let shape = Shape::PLACE;
         assert_eq!(note_w(&m, 300.0, shape), 276.0);
         assert!(note_w(&m, 2000.0, shape) <= ROW_MAX - shape.pad - 12.0);
     }
