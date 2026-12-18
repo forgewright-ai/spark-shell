@@ -260,20 +260,30 @@ panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use
     [ "$_lv" = - ] || [ -z "$_lv" ] || { if [ "$_m" = 1 ]; then printf -- '-\t%s\tunmute\n' "$(tl 'unmute')"; else printf -- '-\t%s\tmute\n' "$(tl 'mute')"; fi
         [ "${2:-}" != full ] || printf -- '-\t%s\tadjust 5\n-\t%s\tadjust -5\n' "$(tl 'louder')" "$(tl 'quieter')"; }   # the volume keys' steps, on the page: a keyboard with no volume keys has them too
 }
-panel_rows_bat() {   # the charge and its state, the time left, then health, cycles and power on Linux
+panel_rows_bat() {   # the charge and its state, the time left, then health, cycles and power on Linux; in full each is a fact, a name and its value (line 154)
+    _bfull=${2:-}
     if [ "$OS" = Darwin ]; then
         _b=$(bar_power); [ -n "$_b" ] || { printf -- '-\tno battery reported by macOS\tshow\t||||none\n'; return 0; }
-        printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "${_b%% *}" "$PANEL_SEP" "${_b#* }"
-        _left=$(bat_left); [ -z "$_left" ] || printf -- '-\t%s\tshow\t||||left\n' "$_left"
+        bat_charge_rows "${_b%% *}" "${_b#* }"
         return 0
     fi
     _d=$(bat_dir); [ -n "$_d" ] || { printf -- '-\tno battery\tshow\t||||none\n'; return 0; }
-    printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "$(bat_num capacity)" "$PANEL_SEP" "$(panel_lower "$(bat_num status)")"
-    _left=$(bat_left); [ -z "$_left" ] || printf -- '-\t%s\tshow\t||||left\n' "$_left"
+    bat_charge_rows "$(bat_num capacity)" "$(panel_lower "$(bat_num status)")"
     _f=$(bat_num energy_full); _fd=$(bat_num energy_full_design); [ -n "$_f" ] || { _f=$(bat_num charge_full); _fd=$(bat_num charge_full_design); }
-    [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || printf -- '-\thealth %s%% of new\tshow\t||||health\n' $(( _f * 100 / _fd ))
-    _cy=$(bat_num cycle_count); [ -z "$_cy" ] || printf -- '-\tcycles %s\tshow\t||||cycles\n' "$_cy"
-    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || printf -- '-\tpower %s W\tshow\t||||power\n' "$(lang_num "$(awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')")"
+    [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || bat_fact health "$(( _f * 100 / _fd ))% of new"
+    _cy=$(bat_num cycle_count); [ -z "$_cy" ] || bat_fact cycles "$_cy"
+    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || bat_fact power "$(lang_num "$(awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')") W"
+}
+bat_charge_rows() {   # bat_charge_rows PERCENT STATE -- the charge, its state, then the time left
+    if [ "$_bfull" = full ]; then bat_fact charge "$1%"; bat_fact state "$2"
+    else printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "$1" "$PANEL_SEP" "$2"; fi
+    _left=$(bat_left); [ -n "$_left" ] || return 0
+    _lv=${_left%% *}; _ln='time left'; [ "$_left" = "$(tl '%s left' "$_lv")" ] || _ln='time to full'
+    if [ "$_bfull" = full ]; then bat_fact left "$_lv" "$_ln"; else printf -- '-\t%s\tshow\t||||left\n' "$_left"; fi
+}
+bat_fact() {   # bat_fact KEY VALUE [NAME] -- in full a fact, its name and its value; else the panel's line, the name before the value
+    if [ "$_bfull" = full ]; then printf -- '-\t%s\tshow\t|%s|||%s\n' "$(tl "${3:-$1}")" "$2" "$1"
+    else printf -- '-\t%s %s\tshow\t||||%s\n' "$1" "$2" "$1"; fi
 }
 panel_rows_theme() {   # the look: the palettes, the saved themes, the custom rows, then the settings; one `more` row unless full
     _sz=$(look_font_size)

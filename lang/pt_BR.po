@@ -11942,3 +11942,42 @@ msgstr "a galeria online"
 
 msgid "exhibitions online"
 msgstr "exposições online"
+
+msgid "output"
+msgstr "saída"
+
+msgid "input"
+msgstr "entrada"
+
+msgid "low battery"
+msgstr "bateria fraca"
+
+msgid "warning"
+msgstr "aviso"
+
+msgid "a notice at 15% and at 5%"
+msgstr "um aviso em 15% e em 5%"
+
+msgid "at 5%, a minute to cancel, then shut down"
+msgstr "em 5%, um minuto para cancelar e então desliga"
+
+msgid "time left"
+msgstr "tempo restante"
+
+msgid "time to full"
+msgstr "tempo até carregar"
+
+msgid "health"
+msgstr "saúde"
+
+msgid "cycles"
+msgstr "ciclos"
+
+msgid "week starts"
+msgstr "a semana começa"
+
+msgid "time zone"
+msgstr "fuso horário"
+
+msgid "answers"
+msgstr "responde"
