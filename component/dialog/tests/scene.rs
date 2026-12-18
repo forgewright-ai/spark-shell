@@ -1052,7 +1052,8 @@ fn theme_subpages_show_every_short_choice_as_a_touch_target() {
     for width in [360.0, 600.0, 1060.0] {
         let s = scene(&mut a, width, 860.0);
         let hits: Vec<_> = s.hits.iter().filter(|h| matches!(h.target, Target::Option(..))).collect();
-        assert_eq!(hits.len(), 12);
+        // five typefaces are a list behind the one in use (line 047): the sizes and the families are the options
+        assert_eq!(hits.len(), 7, "{:?}", hits.iter().map(|h| &h.target).collect::<Vec<_>>());
         for h in hits {
             assert!(h.w >= 44.0 && h.h >= 44.0 && h.x >= 0.0 && h.x + h.w <= width);
             assert_eq!(s.hit(h.x + 1.0, h.y + 1.0), Some(&h.target));
@@ -1060,11 +1061,8 @@ fn theme_subpages_show_every_short_choice_as_a_touch_target() {
         }
         assert!(!s.hits.iter().any(|h| matches!(h.target, Target::Step(..))));
         assert_eq!(words(&s).into_iter().filter(|w| w.0 == "A").count(), 4);
-        for name in ["neon", "argon", "xenon", "radon", "krypton", "stone", "star", "banner"] {
+        for name in ["neon", "stone", "star", "banner"] {
             word(&s, name);
-        }
-        if width == 360.0 {
-            assert!(word(&s, "krypton").1 > word(&s, "neon").1);
         }
     }
 }

@@ -187,9 +187,9 @@ fn a_face_that_does_not_resolve_is_its_word() {
     assert_eq!(a.faces_wanted().len(), 5);
     let s = frame(&mut a, 600.0, 800.0);
     assert!(specimens(&s).is_empty());
-    for name in FACES {
-        assert_eq!(word(&s, name).2, Size::Main);
-    }
+    // five words are more than a choice shows: the one in use, a list behind it (line 047)
+    assert_eq!(word(&s, FACES[0]).2, Size::Main);
+    assert!(!words(&s).iter().any(|w| w.0 == FACES[1]));
     // a page that names a thousand families asks for 64 at most
     let values: Vec<Value> = (0..60).map(|i| json!({"shown": "f", "sent": "f", "face": format!("Face {i}")})).collect();
     let rows = json!({"title": "t", "rows": [
@@ -247,10 +247,13 @@ fn an_amount_is_a_gauge_from_the_column_and_every_stop_a_tap() {
     a.came_from = vec![View::Home];
     (a.in_list, a.sel) = (true, 0);
     let s = frame(&mut a, 600.0, 800.0);
-    let column = word(&s, "clock").0;
+    let column = word(&s, "starfield").0;
     assert_eq!(word(&s, "on").0 - 3.0 * M.cw, column, "the switch's cells at the column, its word after them");
     // idle at its second stop and lock at its fourth: Stone's full cells from the column, in the accent
-    let full: Vec<_> = words(&s).into_iter().filter(|w| w.0.starts_with('\u{25b0}') && w.1 == column && w.0 != "\u{25b0}\u{25b0}").collect();
+    let full: Vec<_> = words(&s)
+        .into_iter()
+        .filter(|w| w.0.starts_with('\u{25b0}') && w.1 == column && w.0 != "\u{25b0}\u{25b0}")
+        .collect();
     assert!(full.len() == 2 && full.iter().all(|w| w.4 == ACCENT), "{full:?}");
     for value in ["10 min", "20 min"] {
         let (x, _, size, color) = word(&s, value);

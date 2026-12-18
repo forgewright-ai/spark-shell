@@ -115,6 +115,10 @@ struct Parts {
 /// In the sheets' pixels: the options' column, the air beside an option's word, a specimen's
 /// row with its baseline and its caption's, the most its specimens stand apart, and the least between two.
 const COLUMN: f64 = 200.0;
+/// The most words a choice shows side by side (line 047).
+const CHOICE_MOST: usize = 4;
+/// The room a row's control has in the window, the desk's 602 pixels (line 058).
+const WINDOW_ROOM: f64 = 516.0;
 /// The cells a switch takes with its word, to stand on its name's line.
 const SWITCH_CELLS: f64 = 6.0;
 const NEAREST: f64 = 120.0;
@@ -321,9 +325,8 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
     }
     // names that do not fit: the one in use, and the list's arrow (v0.190: "back none next" before)
     let short = vec![word(st.value(), st.at, true)];
-    // the one in use may stand past the six a list has: a page that keeps its lists side by side keeps it too
-    let most = if spread(app) { 8 } else { 6 };
-    if n > most || st.values.iter().any(|v| cells(&v.shown) > 14) {
+    // up to four short words, less to more; more, or a long one, is a list behind the one in use (line 047)
+    if n > CHOICE_MOST || st.values.iter().any(|v| cells(&v.shown) > 14) {
         return Some(Parts {
             tail: true,
             ..words(&row.text, short)
@@ -549,7 +552,8 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
         };
         return Some((bottom, choice));
     }
-    if p.fits(m, r.column, room).is_none() && !p.spread {
+    // one control at every width: words that do not fit the window are a list in full screen too (line 058)
+    if p.fits(m, r.column, room.min(m.px(WINDOW_ROOM))).is_none() && !p.spread {
         if let Some(short) = p.short.take() {
             p.opts = short;
             p.tail = true;
