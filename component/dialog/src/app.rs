@@ -1507,11 +1507,7 @@ impl App {
         let providers: Vec<Provider> = labels.iter().map(|l| Provider::new(l)).collect();
         let about_idx = providers.iter().position(|p| p.label == "about");
         let view = cfg.home.as_deref().and_then(|h| view_named(&providers, h)).unwrap_or(View::Home);
-        let came_from: Vec<View> = if matches!(view, View::About | View::Help) {
-            vec![View::Home]
-        } else {
-            vec![]
-        }; // opened on the about (the first desktop start): Esc gives the list back
+        let came_from: Vec<View> = if matches!(view, View::About | View::Help) { vec![View::Home] } else { vec![] }; // opened on the about (the first desktop start): Esc gives the list back
         App {
             prompts: Default::default(),
             apps: crate::apps::State::default(),
