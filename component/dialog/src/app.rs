@@ -1212,6 +1212,8 @@ pub struct App {
     pub behind: Option<Behind>,
     /// The lit row's actions open on the right of the window (#a6-home-redesign, line 104).
     pub panel: Option<crate::panel::Panel>,
+    /// The panel shows what its row shows, asked for with Space (line 110).
+    pub panel_shows: bool,
     /// The row whose names are shown as a list (v0.190), with its provider: what VALUES lists.
     pub values_row: Option<(usize, model::Row)>,
     /// The heading shown alone in the workspace place (the dialog design notes).
@@ -1616,6 +1618,7 @@ impl App {
             preview_pages: 1,
             steps_row: None,
             panel: None,
+            panel_shows: false,
             behind: None,
             values_row: None,
             ws_filter: None,
@@ -9290,7 +9293,8 @@ impl App {
             View::Folder(..) => {
                 use crate::files::Page;
                 match &self.files.page {
-                    Page::Actions(a) if self.files_page_open() => a.title.clone(),
+                    // the panel names its file itself: the path line stays the folder's (line 114)
+                    Page::Actions(a) if self.files_page_open() && !self.files_panel() => a.title.clone(),
                     Page::Conflict(c) if self.files_page_open() => {
                         format!("{} already exists", c.current().map(|t| t.name.clone()).unwrap_or_default())
                     }
@@ -9325,7 +9329,7 @@ impl App {
     /// The row under the prompt: what a key does now, a key named as a chip and nothing else as one.
     /// A visible key chip follows the same action as that key on the keyboard.
     pub fn hint_key(&mut self, key: HintKey) {
-        if self.panel.is_some() && self.panel_key(key) {
+        if (self.panel.is_some() && self.panel_key(key)) || self.files_panel_key(key) {
             return;
         }
         if self.row_key_typed(key) {

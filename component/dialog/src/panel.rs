@@ -36,7 +36,32 @@ impl App {
             row,
             lit: 0,
         });
+        self.panel_shows = false;
         true
+    }
+
+    /// Space in files' panel: what the file shows, on top of the panel, or hidden again (lines 110 and 112). False
+    /// elsewhere: in the list Space selects.
+    pub(crate) fn files_panel_key(&mut self, key: HintKey) -> bool {
+        if !self.files_panel() || !matches!(key, HintKey::Char(' ') | HintKey::Select) {
+            return false;
+        }
+        self.panel_shows = !self.panel_shows;
+        true
+    }
+
+    /// The page the panel shows, while Space asked for it: the uri and whose it is.
+    pub fn panel_page(&self) -> Option<(String, usize)> {
+        if !self.panel_shows {
+            return None;
+        }
+        if let Some(p) = self.panel() {
+            return p.row.page.clone().map(|uri| (uri, p.prov));
+        }
+        match &self.files.page {
+            crate::files::Page::Actions(a) if self.files_panel() => a.row.as_ref()?.page.clone().zip(self.files()),
+            _ => None,
+        }
     }
 
     /// A key while the panel stands -> whether the panel took it. Up and Down light an action, Enter does it, Esc and
@@ -52,12 +77,18 @@ impl App {
             HintKey::Down => self.panel_light((lit + 1).min(n - 1)),
             HintKey::Enter => self.act_step(lit),
             HintKey::Escape | HintKey::Actions => self.panel = None,
+            HintKey::Char(' ') | HintKey::Select => self.panel_shows = !self.panel_shows,
             _ => {
                 self.panel = None;
                 return false;
             }
         }
         true
+    }
+
+    /// Whether files' page of actions is drawn as the panel over its list: in a window, not full screen.
+    pub fn files_panel(&self) -> bool {
+        self.pixels && !self.wide && self.files_page_open() && matches!(self.files.page, crate::files::Page::Actions(_))
     }
 
     /// A right click on row `n`: the row lit and its actions open, as F9 and a long press (line 107).

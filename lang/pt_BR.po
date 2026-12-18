@@ -11942,3 +11942,9 @@ msgstr "a galeria online"
 
 msgid "exhibitions online"
 msgstr "exposições online"
+
+msgid "preview"
+msgstr "prévia"
+
+msgid "hide"
+msgstr "ocultar"

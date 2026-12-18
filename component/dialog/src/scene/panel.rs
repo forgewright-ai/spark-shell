@@ -1,10 +1,12 @@
-//! The actions panel drawn (#a6-home-redesign, lines 104 and 105): 320 px on the right of the window, over the list's
-//! values, from the path line's rule to the keys'. The list under it keeps its width, so no name moves. It leads with
-//! the row's name and one line of facts, then each action with its key as a chip; the lit one wears the lit band.
+//! The actions panel drawn (#a6-home-redesign, lines 104, 105 and 113): 320 px on the right of the window, over the
+//! list's values, from the path line's rule to the keys'. The list under it keeps its width, so no name moves. It leads
+//! with a name and one line of facts, then each action with its key as a chip; the lit one wears the lit band. A
+//! provider's row and a file are its two kinds of thing: one model, the Sheet, and one drawing.
 use super::frame::{self, Act};
-use super::{list, retarget, Area, Geo, ListSpec, Pen, Target};
-use crate::app::{App, HintKey};
+use super::{file_facts, file_shown, list, retarget, rows_of, Area, Geo, ListSpec, Pen, Row, Shape, Target};
+use crate::app::{App, HintKey, Item};
 use crate::draw::Size;
+use crate::files;
 
 /// The panel's width, and where its words start inside it, in the sheets' pixels.
 const WIDTH: f64 = 320.0;
@@ -13,31 +15,76 @@ const IN: f64 = 51.0;
 const NAME: f64 = 26.0;
 const FACTS: f64 = 46.0;
 const ACTIONS: f64 = 60.0;
+/// What the row shows starts this far under the panel's top.
+const BOX: f64 = 0.0;
 
+/// "preview" or "hide" and Space's chip, ending at `right` on the line of `base`: Space shows what the row shows on
+/// top of the panel, and hides it again (line 110). -> its width, and a tap on it is Space.
+fn space_chip(pen: &mut Pen, right: f64, base: f64, shown: bool) -> f64 {
+    let m = *pen.m;
+    let key = crate::key_row::name(HintKey::Char(' '));
+    let words = spark_theme::lang::trc("hint", if shown { "hide" } else { "preview" });
+    let (pad, h) = (m.px(8.0), m.px(21.0));
+    let kw = pen.width(key, Size::Small) + 2.0 * pad;
+    let top = (base - m.px(15.0)).round();
+    let x = right - kw;
+    let ground = pen.t.panel;
+    pen.chip(x, top, kw, h, ground);
+    let ink = pen.t.ink;
+    pen.text(x + pad, base, key, Size::Small, ink, false);
+    let muted = pen.t.muted;
+    let ww = pen.width(&words, Size::Small);
+    pen.text(x - m.px(10.0) - ww, base, &words, Size::Small, muted, false);
+    let w = right - (x - m.px(10.0) - ww);
+    pen.touch(x - m.px(10.0) - ww, top, w, h, Target::Key(HintKey::Char(' ')));
+    w
+}
+
+/// What the panel shows: what its row shows when Space asks (`shown`; `shows` where the row has it to show), a name,
+/// one line of facts, and the actions' rows, the one lit; `key` names its list.
+struct Sheet {
+    shows: bool,
+    shown: Option<Row>,
+    name: String,
+    facts: String,
+    actions: Vec<Row>,
+    shape: Shape,
+    lit: Option<usize>,
+    key: String,
+}
+
+/// Where the panel stands in a window: its left edge, and its words' left and right.
+struct Place {
+    left: f64,
+    x: f64,
+    right: f64,
+}
+
+fn place(pen: &Pen, g: &Geo) -> Place {
+    let m = *pen.m;
+    let left = (g.w - m.px(WIDTH)).round();
+    Place {
+        left,
+        x: left + m.px(IN),
+        right: g.w - g.inset,
+    }
+}
+
+/// The panel of the lit provider's row, while it stands: its steps, a click on one doing it.
 pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo) {
     let Some(panel) = app.panel() else { return };
     let m = *pen.m;
-    let left = (g.w - m.px(WIDTH)).round();
-    let (top, bottom) = (g.top, g.foot);
-    let edge = m.px(2.0).round();
-    pen.fill(left, top, g.w - left, bottom - top, pen.t.panel);
-    pen.fill(left, top, edge, bottom - top, pen.t.accent);
-    // a press on the panel's air is the panel's, never the row hidden under it
-    pen.hit(left, top, g.w - left, bottom - top, Target::PanelAir);
-    let (x, right) = (left + m.px(IN), g.w - g.inset);
-    let look = frame::place_row(app, pen, panel.prov, &panel.row, right - x);
+    let at = place(pen, g);
+    let look = frame::place_row(app, pen, panel.prov, &panel.row, at.right - at.x);
     let facts = if look.what.is_empty() {
         look.facts.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>().join(crate::ui::SEP)
     } else {
         look.what.clone()
     };
-    let (accent, muted) = (pen.t.accent, pen.t.muted);
-    let name = pen.fit(&look.name, Size::Small, right - x);
-    pen.text(x, top + m.px(NAME), &name, Size::Small, accent, true);
-    let facts = pen.fit_words(&facts, Size::Small, right - x);
-    pen.text(x, top + m.px(FACTS), &facts, Size::Small, muted, false);
+    let shows = panel.row.page.is_some();
+    let shown = (shows && app.panel_shows).then(|| file_shown(app, &m, &panel.row, at.right - at.x, g.foot - g.top));
     let own = panel.row.tool.is_some();
-    let rows: Vec<_> = panel
+    let actions = panel
         .actions()
         .enumerate()
         .map(|(k, c)| {
@@ -58,27 +105,127 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo) {
             row
         })
         .collect();
+    let mark = sheet(
+        pen,
+        g,
+        Sheet {
+            shows,
+            shown,
+            name: look.name,
+            facts,
+            actions,
+            shape: frame::STILL,
+            lit: Some(panel.lit),
+            key: format!("panel\u{1f}{}", panel.row.id),
+        },
+    );
+    retarget(pen, mark, Target::Act);
+}
+
+/// The panel of a file, a folder or a selected set: files' own page of actions, `items` its lines, lit as the page is.
+pub(super) fn files(app: &App, pen: &mut Pen, g: &Geo, about: &files::Actions, items: &[Item]) {
+    let m = *pen.m;
+    let at = place(pen, g);
+    let shape = Shape::DETAILS;
+    let mut actions = rows_of(app, pen, items, shape, at.right - at.x);
+    // Space is the panel's own, what the file shows: select keeps its words and loses the chip (line 112)
+    let space = app.cfg.keys.label(HintKey::Select);
+    for r in actions.iter_mut() {
+        if let super::K::One { key, .. } = &mut r.k {
+            if key.as_str() == space {
+                key.clear();
+            }
+        }
+    }
+    let facts = file_facts(app, &m, about, at.right - at.x);
+    let row = about.row.as_ref().filter(|r| r.page.is_some() && about.checked.is_empty());
+    let shown = row.filter(|_| app.panel_shows).map(|r| file_shown(app, &m, r, at.right - at.x, g.foot - g.top));
+    sheet(
+        pen,
+        g,
+        Sheet {
+            shows: row.is_some(),
+            shown,
+            name: about.title.clone(),
+            facts: facts.into_iter().map(|(_, v)| v).collect::<Vec<_>>().join(crate::ui::SEP),
+            actions,
+            shape,
+            lit: app.in_list.then_some(app.sel),
+            key: format!("panel\u{1f}files\u{1f}{}", about.title),
+        },
+    );
+}
+
+/// The panel drawn: its ground and its edge, the name and the facts, then the actions. -> where its actions' hits
+/// start, for the caller to aim them.
+fn sheet(pen: &mut Pen, g: &Geo, s: Sheet) -> usize {
+    let m = *pen.m;
+    let at = place(pen, g);
+    let (top, bottom) = (g.top, g.foot);
+    let edge = m.px(2.0).round();
+    pen.fill(at.left, top, g.w - at.left, bottom - top, pen.t.panel);
+    pen.fill(at.left, top, edge, bottom - top, pen.t.accent);
+    // a press on the panel's air is the panel's, never the row hidden under it
+    pen.hit(at.left, top, g.w - at.left, bottom - top, Target::PanelAir);
+    // what the row shows stands over the name, the panel's words a box lower (p-panel-open)
+    let shown = s.shown.is_some();
+    let head = match s.shown {
+        Some(box_row) => {
+            let h = box_row.h;
+            let over = Area {
+                left: at.x - m.px(12.0),
+                right: at.right,
+                top: top + m.px(BOX),
+                bottom: top + m.px(BOX) + h,
+                from: at.left + edge,
+                to: g.w,
+            };
+            list(
+                pen,
+                &[box_row],
+                ListSpec {
+                    area: over,
+                    lit: None,
+                    focus: false,
+                    shape: Shape::DETAILS.still(),
+                    scroll: 0,
+                    key: format!("{}\u{1f}shown", s.key),
+                },
+            );
+            top + h
+        }
+        None => top,
+    };
+    let (accent, muted) = (pen.t.accent, pen.t.muted);
+    let mut room = at.right - at.x;
+    if s.shows {
+        room -= space_chip(pen, at.right, head + m.px(NAME), shown) + m.px(12.0);
+    }
+    let name = pen.fit(&s.name, Size::Small, room);
+    pen.text(at.x, head + m.px(NAME), &name, Size::Small, accent, true);
+    let facts = pen.fit_words(&s.facts, Size::Small, at.right - at.x);
+    pen.text(at.x, head + m.px(FACTS), &facts, Size::Small, muted, false);
     let area = Area {
-        left: x - m.px(frame::STILL.pad),
-        right,
-        top: top + m.px(ACTIONS),
+        left: at.x - m.px(s.shape.pad),
+        right: at.right,
+        top: head + m.px(ACTIONS),
         bottom,
-        from: left + edge,
+        from: at.left + edge,
         to: g.w,
     };
     let mark = pen.hits.len();
     list(
         pen,
-        &rows,
+        &s.actions,
         ListSpec {
             area,
-            lit: Some(panel.lit),
+            lit: s.lit,
             // the lit action has the band and no underline: underline means in use (line 061)
             focus: false,
-            shape: frame::STILL,
+            shape: s.shape,
             scroll: 0,
-            key: format!("panel\u{1f}{}", panel.row.id),
+            key: s.key,
         },
     );
-    retarget(pen, mark, Target::Act);
+    mark
 }

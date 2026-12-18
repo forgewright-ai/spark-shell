@@ -1254,7 +1254,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         }
         // a folder of files: how much it holds, which its summary row said in the grid. A page alone over the
         // list says what it is of, and no count
-        _ if k == Kind::Files && !(app.files_page_open() && !app.files.form() && !app.files_details_beside()) => {
+        _ if k == Kind::Files && !(app.files_page_open() && !app.files.form() && !app.files_details_beside() && !app.files_panel()) => {
             // its count, then its order (v0.169): a click on them takes the next order
             let rows = app.folder.as_ref().map(|(_, _, rows)| rows);
             let count = rows
@@ -1353,7 +1353,8 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
 fn crumbs(app: &App) -> Option<Vec<(String, Option<Target>)>> {
     use crate::search::b64;
     app.files_pane_view()?;
-    let page = app.files_page_open() && !app.files_details_beside();
+    // the panel stands over the list, whose place the line still says
+    let page = app.files_page_open() && !app.files_details_beside() && !app.files_panel();
     let (_, _, rows) = app.folder.as_ref().filter(|_| !page)?;
     let here = rows.here.as_deref()?;
     // the notes page names the folders from the notes folder down, its floor (crate::notes)
@@ -3977,64 +3978,98 @@ fn pane_rows(app: &App, m: &Metrics, pane: &files::Pane) -> Vec<Row> {
 /// the actions' rows). The folder alone and a selected set have their name and what they hold.
 fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f64, tall: f64, shows: bool) -> Vec<Row> {
     let m = pen.m;
-    let sep = crate::ui::SEP;
     let mut out: Vec<Row> = vec![];
-    let mut facts: Vec<(&str, String)> = vec![];
+    if let Some(r) = a.row.as_ref().filter(|r| shows && a.checked.is_empty() && r.page.is_some()) {
+        out.push(file_shown(app, m, r, room, tall));
+    }
+    if out.is_empty() {
+        out.push(Row {
+            h: m.px(8.0),
+            pick: None,
+            k: K::Gap(m.px(8.0)),
+        });
+    }
+    let cells_wide = ((room - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
+    out.push(Row {
+        h: m.px(44.0),
+        pick: None,
+        k: K::Words(cut_middle(&a.title, cells_wide), Size::Main, false, true),
+    });
+    out.extend(file_facts(app, m, a, room).into_iter().map(|(label, value)| Row {
+        h: m.px(28.0),
+        pick: None,
+        k: K::Fact(label.to_string(), value),
+    }));
+    if !body.is_empty() {
+        out.push(Row {
+            h: m.px(17.0),
+            pick: None,
+            k: K::Rule,
+        });
+        out.extend(body);
+    }
+    out
+}
+
+/// What a file shows, in a box `room` wide: its picture, its sound, its first lines, or the words that say there is
+/// nothing to show; the box empty while its page is on its way.
+fn file_shown(app: &App, m: &Metrics, r: &crate::model::Row, room: f64, tall: f64) -> Row {
+    let page = frame::peeked(app, r);
+    let none = || K::Shown {
+        picture: None,
+        lines: vec![],
+        say: String::new(),
+        large: false,
+    };
+    let k = match page {
+        Some(pg) if pg.picture.is_some() => K::Shown {
+            picture: pg.picture.clone().map(|f| (f, None)),
+            lines: vec![],
+            say: String::new(),
+            large: false,
+        },
+        Some(pg) if pg.sound.is_some() => K::Shown {
+            picture: pg.sound.clone().map(|(f, wave)| (f, Some(wave))),
+            lines: vec![],
+            say: String::new(),
+            large: false,
+        },
+        Some(pg) if !pg.lines.is_empty() => K::Shown {
+            picture: None,
+            lines: pg.lines.clone(),
+            say: String::new(),
+            large: false,
+        },
+        // a page that came with nothing on it says so; one on its way leaves the box empty
+        Some(pg) => K::Shown {
+            picture: None,
+            lines: vec![],
+            say: pg.say.clone().unwrap_or_else(|| spark_theme::lang::tr("nothing to show").to_string()),
+            large: false,
+        },
+        None => none(),
+    };
+    // one height whatever the file shows, so the rows under it stand still from one file to the next
+    let h = (room * 0.625).round().min((tall * 0.4).round()).max(m.px(60.0));
+    Row {
+        h: h + m.px(16.0),
+        pick: None,
+        k,
+    }
+}
+
+/// A file's facts, a label and a value each: its kind and what its page says of it, its size, when it changed, where
+/// it is. The folder alone and a selected set: what they hold, and their size.
+fn file_facts(app: &App, m: &Metrics, a: &files::Actions, room: f64) -> Vec<(&'static str, String)> {
+    let sep = crate::ui::SEP;
+    let mut facts: Vec<(&'static str, String)> = vec![];
     if !a.checked.is_empty() {
         let size: u64 = a.checked.iter().map(files::row_size).sum();
         if size > 0 {
             facts.push(("size", files::size_words(size)));
         }
     } else if let Some(r) = &a.row {
-        let page = app
-            .files
-            .peek
-            .as_ref()
-            .filter(|pk| Some(&pk.uri) == r.page.as_ref())
-            .and_then(|pk| pk.page.as_ref());
-        if shows && r.page.is_some() {
-            let none = || K::Shown {
-                picture: None,
-                lines: vec![],
-                say: String::new(),
-                large: false,
-            };
-            let k = match page {
-                Some(pg) if pg.picture.is_some() => K::Shown {
-                    picture: pg.picture.clone().map(|f| (f, None)),
-                    lines: vec![],
-                    say: String::new(),
-                    large: false,
-                },
-                Some(pg) if pg.sound.is_some() => K::Shown {
-                    picture: pg.sound.clone().map(|(f, wave)| (f, Some(wave))),
-                    lines: vec![],
-                    say: String::new(),
-                    large: false,
-                },
-                Some(pg) if !pg.lines.is_empty() => K::Shown {
-                    picture: None,
-                    lines: pg.lines.clone(),
-                    say: String::new(),
-                    large: false,
-                },
-                // a page that came with nothing on it says so; one on its way leaves the box empty
-                Some(pg) => K::Shown {
-                    picture: None,
-                    lines: vec![],
-                    say: pg.say.clone().unwrap_or_else(|| spark_theme::lang::tr("nothing to show").to_string()),
-                    large: false,
-                },
-                None => none(),
-            };
-            // one height whatever the file shows, so the rows under it stand still from one file to the next
-            let h = (room * 0.625).round().min((tall * 0.4).round()).max(m.px(60.0));
-            out.push(Row {
-                h: h + m.px(16.0),
-                pick: None,
-                k,
-            });
-        }
+        let page = frame::peeked(app, r);
         let wide = r.wide.clone().unwrap_or_default();
         let or = |w: usize, c: usize| {
             wide.get(w)
@@ -4095,33 +4130,7 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
             facts.push(("size", size.to_string()));
         }
     }
-    if out.is_empty() {
-        out.push(Row {
-            h: m.px(8.0),
-            pick: None,
-            k: K::Gap(m.px(8.0)),
-        });
-    }
-    let cells_wide = ((room - m.px(24.0)) / m.cw).floor().max(8.0) as usize;
-    out.push(Row {
-        h: m.px(44.0),
-        pick: None,
-        k: K::Words(cut_middle(&a.title, cells_wide), Size::Main, false, true),
-    });
-    out.extend(facts.into_iter().map(|(label, value)| Row {
-        h: m.px(28.0),
-        pick: None,
-        k: K::Fact(label.to_string(), value),
-    }));
-    if !body.is_empty() {
-        out.push(Row {
-            h: m.px(17.0),
-            pick: None,
-            k: K::Rule,
-        });
-        out.extend(body);
-    }
-    out
+    facts
 }
 
 /// A folder as a page names it: the home folder by that name, as GNOME Files and Windows name it, not "~" (v0.190).
@@ -4737,6 +4746,26 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             );
             pane_targets(pen, &rows, right, off);
         }
+        return;
+    }
+    if let (true, files::Page::Actions(about)) = (app.files_panel(), &app.files.page) {
+        // the actions panel over the list, which keeps its width and its words (#a6-home-redesign, line 113)
+        let rows = rows_of(app, pen, &list_items, rows_shape, room(whole, rows_shape));
+        let mark = pen.hits.len();
+        list(
+            pen,
+            &rows,
+            ListSpec {
+                area: whole,
+                lit: list_lit,
+                focus: false,
+                shape: rows_shape,
+                scroll: list_scroll,
+                key: own,
+            },
+        );
+        retarget(pen, mark, Target::ListRow);
+        panel::files(app, pen, g, about, items);
         return;
     }
     if over {

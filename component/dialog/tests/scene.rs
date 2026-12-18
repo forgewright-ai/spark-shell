@@ -9,7 +9,7 @@ use spark_dialog::apps::{preferences::Preferences, Page};
 use spark_dialog::draw::{Size, Step};
 use spark_dialog::files::{Pane, Peek, Side};
 use spark_dialog::palette::Palette;
-use spark_dialog::scene::{self, build, kind, size, Kind, Metrics, PictureAt, Scene, Target};
+use spark_dialog::scene::{self, build, kind, size, Kind, Metrics, Scene, Target};
 
 static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 const M: Metrics = Metrics::SHEET;
@@ -1936,181 +1936,52 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
     assert_eq!(s.hit(150.0, 137.0 + 10.0), Some(&Target::OtherRow(0)), "the left pane is the other one now");
 }
 
+/// A file's actions open in the panel over the list (#a6-home-redesign, line 113): its name, one line of facts, what
+/// you do with it, each with its key. Nothing is shown or asked for until Space, which shows what the file shows on
+/// top of the panel; Space again hides it, and Esc leaves the list alone (line 110).
 #[test]
-fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_between_them() {
+fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_space() {
     let mut a = files();
     (a.in_list, a.sel, a.list_keys) = (true, 3, true); // diagram.png
     a.hint_key(HintKey::Actions);
-    assert!(a.files.pane && a.files_page_open(), "F9: the details, beside the list, with the keys");
-    assert!(a.in_list && a.sel == 0, "on their first row");
-    // what the file shows is asked of its provider; with none to ask the details say so
+    assert!(a.files_panel() && !a.files.pane, "F9: the panel, with the keys");
+    assert!(a.in_list && a.sel == 0, "on its first action");
     a.files_follow();
-    assert_eq!(a.files.peek.as_ref().map(|p| p.uri.as_str()), Some("spark-shell://files/preview/diagram.png"));
+    assert!(a.files.peek.is_none(), "nothing is asked for before Space");
     let s = scene(&mut a, 600.0, 800.0);
-    word(&s, "nothing to show");
     assert!(s.pictures.is_empty());
-    // its page came: a picture, and what the row does not say of it
+    let names: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "diagram.png").collect();
+    assert!(names.iter().any(|w| w.1 >= 280.0 && w.4), "the name leads the panel, bold");
+    assert!(names.iter().any(|w| w.1 < 280.0), "and stays whole in the list");
+    word(&s, "preview");
+    word(&s, "rename");
+    let (x, ..) = word(&s, "open");
+    assert!(x >= 280.0, "open is in the panel");
+    assert_eq!(s.hit(100.0, 141.0 + 10.0), Some(&Target::ListRow(1)), "a click on the list is the list's");
+    // the path line keeps the folder and what it holds, as the list alone has them (line 114)
+    word(&s, "research");
+    word(&s, "4 items \u{b7} 12 KB");
+    a.hint_key(HintKey::Select);
+    a.files_follow();
+    assert_eq!(
+        a.files.peek.as_ref().map(|p| p.uri.as_str()),
+        Some("spark-shell://files/preview/diagram.png"),
+        "Space asks for what the file shows"
+    );
     a.files.peek = Some(Peek {
         uri: "spark-shell://files/preview/diagram.png".into(),
         page: Some(spark_dialog::preview::Page {
             picture: Some("/run/pages/diagram.png".into()),
-            facts: vec!["1 KB".into(), "today".into(), "640 \u{d7} 400".into()],
             ..Default::default()
         }),
     });
     let s = scene(&mut a, 600.0, 800.0);
-    // D1: the list a column of names with the file lit, its bar to the line between; the details a third of the
-    // window, 280 pixels at least
-    assert!(fills(&s, LIT).contains(&(0.0, 97.0 + 3.0 * 44.0, 280.0, 44.0)), "{:?}", fills(&s, LIT));
-    assert!(fills(&s, LIT).iter().any(|f| f.0 == 280.0 && f.2 == 1.0), "the line between them");
-    // what it shows, in a box of one height whatever the file; then its name, its facts, what you do with it
-    let shown = PictureAt {
-        x: 296.0,
-        y: 97.0 + 16.0,
-        w: 280.0,
-        h: 175.0,
-        file: "/run/pages/diagram.png".into(),
-        wave: None,
-        corner: false,
-    };
-    assert_eq!(s.pictures, [shown]);
-    assert!(fills(&s, LIT).contains(&(296.0, 113.0, 280.0, 175.0)), "the box's ground");
-    let names: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "diagram.png").collect();
-    assert!(
-        words(&s).iter().any(|w| w.1 == 76.0 && w.0 == "d\u{2026}gram.png") && names.iter().any(|w| w.1 == 308.0 && w.4),
-        "in the list, after its drawing and cut in its middle in a list this narrow, and, bold, over its details"
-    );
-    assert_eq!(word(&s, "kind").2, Size::Small);
-    let (kx, ..) = word(&s, "picture \u{b7} 640 \u{d7} 400");
-    assert_eq!(kx, 564.0 - 19.0 * M.sw, "what the page adds to the row's kind, at the row's end");
-    word(&s, "today 20:44");
-    assert!(
-        !words(&s).iter().any(|w| w.1 >= 296.0 && w.0.contains("1 KB \u{b7}")),
-        "what the row says already is said once in the details"
-    );
-    let (x, y, _, bold) = word(&s, "open");
-    assert!(x == 308.0 && bold, "open is the lit row of the details");
-    assert!(fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 40.0, 2.0)), "and wears the line");
-    word(&s, "rename");
-    // the folder's own rows end the list, the second pane's with its key: a taller window shows them
-    let tall = scene(&mut a, 600.0, 1100.0);
-    word(&tall, "new folder");
-    word(&tall, "second pane");
-    word(&tall, "Ctrl+Tab");
-    // a click on a row of the details is that row; on a row of the list, the list's, which takes the keys
-    assert_eq!(s.hit(400.0, y + 8.0), Some(&Target::Pick(0)));
-    assert_eq!(s.hit(100.0, 141.0 + 10.0), Some(&Target::ListRow(1)));
-    // the path line's way back, then the chips' (#a5-touch-home)
-    assert_eq!(
-        keys(&s),
-        [HintKey::Escape, HintKey::Escape, HintKey::Enter, HintKey::Tab],
-        "back, back, open, list"
-    );
-    // where you are is the folder still, with what it holds
-    word(&s, "4 items \u{b7} 12 KB");
-    assert_eq!(s.hit(150.0, 78.0), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
-    // a folder's name there goes to that folder from the details too: they give the keys back first
-    let mut gone = files();
-    (gone.in_list, gone.sel, gone.list_keys) = (true, 3, true);
-    gone.hint_key(HintKey::Actions);
-    gone.files_go_to(&folder_uri("/data/me/documents"));
-    assert!(
-        matches!(&gone.view, View::Folder(_, u) if *u == folder_uri("/data/me/documents")),
-        "{:?}",
-        gone.view
-    );
-    assert!(!gone.files_page_open() && gone.files.pane, "the details stay open for the folder come to");
-    // and back through the folders you came by, where the folder is one of them
-    let mut back = files();
-    back.came_from = vec![View::Home, View::Folder(0, folder_uri("/data/me/documents"))];
-    (back.in_list, back.sel, back.list_keys) = (true, 3, true);
-    back.hint_key(HintKey::Actions);
-    back.files_go_to(&folder_uri("/data/me/documents"));
-    assert!(
-        matches!(&back.view, View::Folder(_, u) if *u == folder_uri("/data/me/documents")),
-        "{:?}",
-        back.view
-    );
-    assert_eq!(back.came_from, [View::Home], "back, not deeper: Esc goes home from there");
-    assert!(back.files.pane, "the details open still");
-    // Tab: the list holds the keys, the details stay and follow the lit file
-    a.tab(false);
-    assert!(a.files.pane && !a.files_page_open() && a.in_list && a.sel == 3 && a.list_keys);
-    let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(s.hit(100.0, 141.0 + 10.0), Some(&Target::Pick(1)), "the list's rows are picks again");
-    assert!(
-        matches!(s.hit(400.0, y + 8.0), Some(Target::PaneRow(0))),
-        "a click on a details row takes the keys there"
-    );
-    assert_eq!(
-        keys(&s),
-        [
-            HintKey::Escape,
-            HintKey::Escape,
-            HintKey::Enter,
-            HintKey::Select,
-            HintKey::View,
-            HintKey::Actions
-        ],
-        "the way back (#a5-touch-home), back, open, select, view, actions on F9 as on every page (v0.221)"
-    );
-    a.down();
-    a.files_follow();
-    assert_eq!(
-        a.files.peek.as_ref().map(|p| p.uri.as_str()),
-        Some("spark-shell://files/preview/field-notes.pdf")
-    );
-    let s = scene(&mut a, 600.0, 800.0);
-    assert!(
-        words(&s).iter().any(|w| w.0 == "field-notes.pdf" && w.1 == 308.0 && w.4),
-        "the details are the lit file's"
-    );
-    // a text shows its first lines, a sound its picture with the waveform's height in it
-    a.files.peek = Some(Peek {
-        uri: "spark-shell://files/preview/field-notes.pdf".into(),
-        page: Some(spark_dialog::preview::Page {
-            lines: vec!["FIELD NOTES".into(), "research / 01".into()],
-            ..Default::default()
-        }),
-    });
-    let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(word(&s, "FIELD NOTES"), (308.0, 113.0 + 8.0, Size::Small, false));
-    a.files.peek = Some(Peek {
-        uri: "spark-shell://files/preview/field-notes.pdf".into(),
-        page: Some(spark_dialog::preview::Page {
-            sound: Some(("/run/pages/a-sound.png".into(), 160)),
-            seconds: 63.0,
-            ..Default::default()
-        }),
-    });
-    let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(
-        s.pictures.first().map(|p| (p.file.as_str(), p.wave)),
-        Some(("/run/pages/a-sound.png", Some(160)))
-    );
-    word(&s, "PDF \u{b7} 1:03");
-    // Tab again: the details, with the keys; Esc: back to the list, the details closed
-    a.tab(false);
-    assert!(a.files_page_open() && a.subtitle() == "field-notes.pdf");
-    a.escape();
-    assert!(!a.files_page_open() && !a.files.pane && a.in_list && a.sel == 4);
-    // Right on a file is its details too, and Left goes back
-    a.right();
-    assert!(a.files_page_open() && a.files.pane);
-    a.left();
-    assert!(!a.files_page_open() && !a.files.pane);
-    // a window too narrow for both shows the details as a page of their own
-    a.pane_fits = false;
-    a.hint_key(HintKey::Actions);
-    assert!(a.files_page_open() && !a.files.pane);
-    let s = scene(&mut a, 480.0, 800.0);
-    assert_eq!(kind(&a), Kind::Files);
-    assert!(
-        words(&s).iter().any(|w| w.0 == "field-notes.pdf" && w.1 == 48.0 && w.4),
-        "the file's name over its page"
-    );
-    assert!(!words(&s).iter().any(|w| w.0 == "diagram.png"), "the list gave way");
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Escape], "the way back (#a5-touch-home), back");
+    assert!(s.pictures.len() == 1 && s.pictures[0].x >= 280.0, "on top of the panel: {:?}", s.pictures);
+    word(&s, "hide");
+    a.hint_key(HintKey::Select);
+    assert!(scene(&mut a, 600.0, 800.0).pictures.is_empty(), "Space again hides it");
+    a.hint_key(HintKey::Escape);
+    assert!(!a.files_panel() && !a.files.pane, "Esc: the list alone");
 }
 
 #[test]

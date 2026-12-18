@@ -4230,3 +4230,20 @@ fn every_way_back_to_a_folder_hands_the_list_the_keys_on_the_folder_you_came_fro
         assert_eq!(lit(&app).as_deref(), Some("documents"), "{way}: and Up");
     }
 }
+
+/// Pictures of a file's actions in the window, for people to read against the drawing p-sheet (#a6-home-redesign,
+/// line 113; PICTURES=DIR). Keys alone, so the same test draws a commit's before and its after.
+#[test]
+fn pictures_of_a_files_actions() {
+    let (w, h) = (600.0, 834.0);
+    let mut app = files_app();
+    (app.pixels, app.framed, app.window_focused) = (true, true, true);
+    app.pane_fits = spark_dialog::scene::splits(&common::M, w);
+    app.size = spark_dialog::scene::size(&app, &common::M, w, h);
+    common::picture(&app, w, h, "113-files-list");
+    app.hint_key(HintKey::Actions);
+    common::picture(&app, w, h, "113-files-actions");
+    app.hint_key(HintKey::Select);
+    app.files_follow();
+    common::picture(&app, w, h, "110-files-space");
+}

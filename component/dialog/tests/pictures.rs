@@ -21,4 +21,6 @@ fn the_actions_of_a_row() {
     picture(&a, W, H, "104-actions");
     a.hint_key(HintKey::Down);
     picture(&a, W, H, "104-actions-down");
+    a.hint_key(HintKey::Char(' '));
+    picture(&a, W, H, "110-actions-space");
 }

@@ -11904,3 +11904,9 @@ msgstr "la galería en línea"
 
 msgid "exhibitions online"
 msgstr "exposiciones en línea"
+
+msgid "preview"
+msgstr "vista previa"
+
+msgid "hide"
+msgstr "ocultar"

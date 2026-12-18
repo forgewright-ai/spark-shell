@@ -87,3 +87,23 @@ fn a_row_of_one_action_has_no_panel() {
     a.hint_key(HintKey::Actions);
     assert!(a.panel().is_none(), "Enter does its one action (line 109)");
 }
+
+#[test]
+fn space_shows_what_the_row_shows_and_hides_it_again() {
+    let mut a = printers();
+    a.hint_key(HintKey::Actions);
+    assert_eq!(a.panel_page(), None, "nothing is shown or asked for before Space (line 110)");
+    assert!(words(&drawn(&a)).iter().any(|w| w.0 == "preview"), "the panel offers it");
+    a.hint_key(HintKey::Char(' '));
+    assert_eq!(
+        a.panel_page().map(|(uri, _)| uri),
+        Some("spark-shell://printers/page/cHJpbnRlcnM6cHJpbnRlcjpPZmZpY2U".to_string())
+    );
+    assert!(words(&drawn(&a)).iter().any(|w| w.0 == "hide"));
+    a.hint_key(HintKey::Char(' '));
+    assert_eq!(a.panel_page(), None, "Space again hides it");
+    a.hint_key(HintKey::Char(' '));
+    a.hint_key(HintKey::Escape);
+    a.hint_key(HintKey::Actions);
+    assert_eq!(a.panel_page(), None, "a panel opens with nothing shown");
+}
