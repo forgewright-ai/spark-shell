@@ -13,6 +13,7 @@ use crate::grid::Color;
 use crate::page::Icon;
 use crate::palette::Palette;
 use crate::preferences::Spacing;
+use crate::row_kind::{self, RowKind};
 use crate::scrub::{cells, cut, cut_middle};
 
 pub(crate) mod card;
@@ -1747,24 +1748,14 @@ fn note_w(m: &Metrics, room: f64, shape: Shape) -> f64 {
     (room - m.px(24.0)).min(m.px(ROW_MAX) - m.px(shape.pad) - m.px(12.0)).max(8.0 * m.cw)
 }
 
-/// A row that only says something: muted, with no step, value, list or key of its own.
+/// A note: one muted sentence, by its kind.
 fn note(r: &crate::model::Row) -> bool {
-    r.muted
-        && r.tool.is_none()
-        && r.more.is_empty()
-        && r.pick.is_none()
-        && r.children.is_none()
-        && r.step.is_none()
-        && r.switch.is_none()
-        && r.columns.is_empty()
-        && r.key.is_none()
-        && r.map.is_none()
+    row_kind::of(r) == RowKind::Note
 }
 
-/// A row nothing acts on that says a value: a fact, a small label beside its value as a page has it (v0.182: updates'
-/// releases, space's disk, about's machine).
+/// A fact that says its value beside its label, by its kind.
 fn fact(r: &crate::model::Row) -> bool {
-    !App::pickable(r) && !r.muted && r.key.is_none() && r.columns.iter().any(|c| !c.is_empty())
+    row_kind::of(r) == RowKind::Fact && !r.muted && r.key.is_none() && r.columns.iter().any(|c| !c.is_empty())
 }
 
 /// Whether the item at `at` stands among facts alone: nothing in its block (the rows between two breaks, a heading or

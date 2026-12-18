@@ -6771,6 +6771,7 @@ impl App {
                 delete: None,
                 preview: None,
                 map: None,
+                kind: None,
                 back: true,
                 choice: false,
                 object: false,

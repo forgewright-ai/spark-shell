@@ -463,6 +463,7 @@ mod tests {
             object: false,
             when_model: None,
             map: None,
+            kind: None,
         };
         (
             vec![tool("wifi_connect", s), tool("out_level", lv)],
@@ -815,6 +816,7 @@ mod path_tests {
                 object: false,
                 when_model: None,
                 map: None,
+                kind: None,
             }],
             short: vec![],
             look_back: None,

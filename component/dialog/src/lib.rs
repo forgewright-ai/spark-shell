@@ -51,6 +51,7 @@ pub mod preview;
 pub mod progress;
 pub mod question;
 pub mod reply;
+pub mod row_kind;
 pub mod scene;
 pub mod scrub;
 pub mod search;
