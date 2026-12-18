@@ -165,15 +165,20 @@ EOF
     printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"
 }
 panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
+    [ -n "$(bar_wired)" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no wired network here')"; return 0; }   # why the page is empty (line 162)
     for i in $(bar_wired); do
         printf -- '-\t%s\tnetwork-settings %s\n' "$(tl 'settings for %s' "$i")" "$i"
         [ "$(cat "$BAR_SYS/class/net/$i/carrier" 2>/dev/null)" = 1 ] || { printf -- '-\t%s\tshow\t||||carrier\n' "$(tl 'wire %s: no carrier' "$i")"; continue; }
-        _ad=$(bar_addr "$i"); [ -z "$_ad" ] || printf -- '-\t%s\tshow\t||||address\n' "$(tl 'address %s' "$_ad")"
-        _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || printf -- '-\t%s\tshow\t||||speed\n' "$(tl 'speed %s Mb/s' "$_sp")"
-        _gw=$(ip -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}'); [ -z "$_gw" ] || printf -- '-\t%s\tshow\t||||gateway\n' "$(tl 'gateway %s' "$_gw")"
-        _ns=$(awk '$1 == "nameserver" {print $2; exit}' "$ROOT/etc/resolv.conf" 2>/dev/null); [ -z "$_ns" ] || printf -- '-\t%s\tshow\t||||name-server\n' "$(tl 'name server %s' "$_ns")"
+        _lf=${2:-}
+        _ad=$(bar_addr "$i"); [ -z "$_ad" ] || lan_fact address 'address' "$_ad" "$(tl 'address %s' "$_ad")"
+        _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || lan_fact speed 'speed' "$_sp Mb/s" "$(tl 'speed %s Mb/s' "$_sp")"
+        _gw=$(ip -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}'); [ -z "$_gw" ] || lan_fact gateway 'gateway' "$_gw" "$(tl 'gateway %s' "$_gw")"
+        _ns=$(awk '$1 == "nameserver" {print $2; exit}' "$ROOT/etc/resolv.conf" 2>/dev/null); [ -z "$_ns" ] || lan_fact name-server 'name server' "$_ns" "$(tl 'name server %s' "$_ns")"
         break
     done
+}
+lan_fact() {   # lan_fact KEY NAME VALUE LINE -- in full a fact, its name and its value (line 154); else the panel's LINE
+    if [ "$_lf" = full ]; then printf -- '-\t%s\tshow\t|%s|||%s\n' "$(tl "$2")" "$3" "$1"; else printf -- '-\t%s\tshow\t||||%s\n' "$4" "$1"; fi
 }
 panel_rows_wifi() {   # one row a network: the one in use, the saved ones in reach, the strongest others (three unless full), then the saved ones out of reach (a hidden one is joined from there)
     [ -n "$(wifi_tool)" ] || {
@@ -260,20 +265,30 @@ panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use
     [ "$_lv" = - ] || [ -z "$_lv" ] || { if [ "$_m" = 1 ]; then printf -- '-\t%s\tunmute\n' "$(tl 'unmute')"; else printf -- '-\t%s\tmute\n' "$(tl 'mute')"; fi
         [ "${2:-}" != full ] || printf -- '-\t%s\tadjust 5\n-\t%s\tadjust -5\n' "$(tl 'louder')" "$(tl 'quieter')"; }   # the volume keys' steps, on the page: a keyboard with no volume keys has them too
 }
-panel_rows_bat() {   # the charge and its state, the time left, then health, cycles and power on Linux
+panel_rows_bat() {   # the charge and its state, the time left, then health, cycles and power on Linux; in full each is a fact, a name and its value (line 154)
+    _bfull=${2:-}
     if [ "$OS" = Darwin ]; then
         _b=$(bar_power); [ -n "$_b" ] || { printf -- '-\tno battery reported by macOS\tshow\t||||none\n'; return 0; }
-        printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "${_b%% *}" "$PANEL_SEP" "${_b#* }"
-        _left=$(bat_left); [ -z "$_left" ] || printf -- '-\t%s\tshow\t||||left\n' "$_left"
+        bat_charge_rows "${_b%% *}" "${_b#* }"
         return 0
     fi
     _d=$(bat_dir); [ -n "$_d" ] || { printf -- '-\tno battery\tshow\t||||none\n'; return 0; }
-    printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "$(bat_num capacity)" "$PANEL_SEP" "$(panel_lower "$(bat_num status)")"
-    _left=$(bat_left); [ -z "$_left" ] || printf -- '-\t%s\tshow\t||||left\n' "$_left"
+    bat_charge_rows "$(bat_num capacity)" "$(panel_lower "$(bat_num status)")"
     _f=$(bat_num energy_full); _fd=$(bat_num energy_full_design); [ -n "$_f" ] || { _f=$(bat_num charge_full); _fd=$(bat_num charge_full_design); }
-    [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || printf -- '-\thealth %s%% of new\tshow\t||||health\n' $(( _f * 100 / _fd ))
-    _cy=$(bat_num cycle_count); [ -z "$_cy" ] || printf -- '-\tcycles %s\tshow\t||||cycles\n' "$_cy"
-    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || printf -- '-\tpower %s W\tshow\t||||power\n' "$(lang_num "$(awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')")"
+    [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || bat_fact health "$(( _f * 100 / _fd ))% of new"
+    _cy=$(bat_num cycle_count); [ -z "$_cy" ] || bat_fact cycles "$_cy"
+    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || bat_fact power "$(lang_num "$(awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')") W"
+}
+bat_charge_rows() {   # bat_charge_rows PERCENT STATE -- the charge, its state, then the time left
+    if [ "$_bfull" = full ]; then bat_fact charge "$1%"; bat_fact state "$2"
+    else printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "$1" "$PANEL_SEP" "$2"; fi
+    _left=$(bat_left); [ -n "$_left" ] || return 0
+    _lv=${_left%% *}; _ln='time left'; [ "$_left" = "$(tl '%s left' "$_lv")" ] || _ln='time to full'
+    if [ "$_bfull" = full ]; then bat_fact left "$_lv" "$_ln"; else printf -- '-\t%s\tshow\t||||left\n' "$_left"; fi
+}
+bat_fact() {   # bat_fact KEY VALUE [NAME] -- in full a fact, its name and its value; else the panel's line, the name before the value
+    if [ "$_bfull" = full ]; then printf -- '-\t%s\tshow\t|%s|||%s\n' "$(tl "${3:-$1}")" "$2" "$1"
+    else printf -- '-\t%s %s\tshow\t||||%s\n' "$1" "$2" "$1"; fi
 }
 panel_rows_theme() {   # the look: the palettes, the saved themes, the custom rows, then the settings; one `more` row unless full
     _sz=$(look_font_size)

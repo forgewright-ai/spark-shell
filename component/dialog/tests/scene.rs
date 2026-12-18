@@ -2395,7 +2395,10 @@ fn a_works_compositions_are_looked_at_large_and_never_applied() {
         Some("/tmp/nord-portrait.png"),
         "the lit composition is the poster"
     );
-    assert!(words(&s).iter().any(|w| w.0.trim() == "view"), "Enter looks, it never applies");
+    assert!(
+        words(&s).iter().any(|w| w.0.trim() == "open"),
+        "Enter looks, it never applies: open, as every row that opens (line 099)"
+    );
     assert!(!words(&s).iter().any(|w| w.0.trim() == "apply"));
     a.hint_key(HintKey::Open);
     assert_eq!(
@@ -3592,7 +3595,7 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
         ["\u{25b0}\u{25b0}", "on"],
         "two cells and a word (line 046)"
     );
-    for (view, name) in [(View::Models, "a model answers"), (View::Talk, "talk")] {
+    for (view, name) in [(View::Models, "answers"), (View::Talk, "talk")] {
         let mut a = home();
         a.pixels = true;
         a.view = view.clone();

@@ -37,7 +37,7 @@ fill 0 133 600 44 4c525e
 fill 0 133 3 44 88c0d0
 text 27 145 Main 88c0d0 false "●"
 text 48 145 Main d8dee9 true "STICK"
-text 248 149 Small aeb5c2 false "190.7 GB free"
+text 248 149 Small d8dee9 false "190.7 GB free"
 text 48 205 Small 88c0d0 true "este computador"
 text 48 241 Main d8dee9 false "476.8 GB, 190.7 GB free"
 text 48 301 Small 88c0d0 true "disks"
@@ -45,25 +45,38 @@ text 48 337 Main d8dee9 false "sda"
 text 248 341 Small aeb5c2 false "Fixture Disk, 476.9 GB"
 text 48 381 Main d8dee9 false "sda1"
 text 248 385 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
-fill 24 786 552 1 4c525e
-text 24 803 Small d8dee9 false "voltar"
-fill 74 800 37 21 4c525e
-fill 74 800 37 1 aeb5c2
-fill 74 820 37 1 aeb5c2
-fill 74 801 1 19 aeb5c2
-fill 110 801 1 19 aeb5c2
-text 82 803 Small d8dee9 false "Esc"
-text 131 803 Small d8dee9 false "ver"
-fill 160 800 30 21 4c525e
-fill 160 800 30 1 aeb5c2
-fill 160 820 30 1 aeb5c2
-fill 160 801 1 19 aeb5c2
-fill 189 801 1 19 aeb5c2
-text 168 803 Small d8dee9 false "F3"
-text 210 803 Small d8dee9 false "ações"
-fill 253 800 30 21 4c525e
-fill 253 800 30 1 aeb5c2
-fill 253 820 30 1 aeb5c2
-fill 253 801 1 19 aeb5c2
-fill 282 801 1 19 aeb5c2
-text 261 803 Small d8dee9 false "F9"
+fill 24 742 552 1 4c525e
+text 24 759 Small d8dee9 false "voltar"
+fill 74 756 37 21 4c525e
+fill 74 756 37 1 aeb5c2
+fill 74 776 37 1 aeb5c2
+fill 74 757 1 19 aeb5c2
+fill 110 757 1 19 aeb5c2
+text 82 759 Small d8dee9 false "Esc"
+text 162 759 Small d8dee9 false "abrir"
+fill 205 756 51 21 4c525e
+fill 205 756 51 1 aeb5c2
+fill 205 776 51 1 aeb5c2
+fill 205 757 1 19 aeb5c2
+fill 255 757 1 19 aeb5c2
+text 213 759 Small d8dee9 false "Enter"
+text 300 759 Small 8c93a0 false "alterar"
+fill 357 756 37 1 8c93a0
+fill 357 776 37 1 8c93a0
+fill 357 757 1 19 8c93a0
+fill 393 757 1 19 8c93a0
+text 365 759 Small 8c93a0 false "← →"
+text 438 759 Small d8dee9 false "ações"
+fill 481 756 30 21 4c525e
+fill 481 756 30 1 aeb5c2
+fill 481 776 30 1 aeb5c2
+fill 481 757 1 19 aeb5c2
+fill 510 757 1 19 aeb5c2
+text 489 759 Small d8dee9 false "F9"
+text 24 803 Small d8dee9 false "ver"
+fill 53 800 30 21 4c525e
+fill 53 800 30 1 aeb5c2
+fill 53 820 30 1 aeb5c2
+fill 53 801 1 19 aeb5c2
+fill 82 801 1 19 aeb5c2
+text 61 803 Small d8dee9 false "F3"

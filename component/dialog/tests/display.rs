@@ -219,7 +219,8 @@ fn the_page_starts_with_the_screens_to_scale_and_names_its_groups_small() {
     );
     assert!((hdmi.1 - dp.1 - 420.0 * scale).abs() <= 1.0);
     assert_eq!(hdmi.0 - (dp.0 + dp.2), 2.0);
-    assert!((150.0..=220.0).contains(&dp.3), "about 200 at most in the regular window: {}", dp.3);
+    // the move keys stand on the key row's second line until the actions panel takes them (line 103)
+    assert!((140.0..=220.0).contains(&dp.3), "about 200 at most in the regular window: {}", dp.3);
     // the one that is off stands past the rest, and nothing is wider than the window
     assert!(off.0 > hdmi.0 + hdmi.2 && off.0 + off.2 <= 600.0);
     let (left, right) = (dp.0, 600.0 - (off.0 + off.2));
@@ -670,9 +671,10 @@ fn a_change_on_trial_is_a_card_that_counts_down_and_enter_keeps_it() {
     assert_eq!(target(&s, "keep"), Some(Target::Trial(true)));
     let back = words(&s).into_iter().filter(|w| w.0 == "back" && w.2 > 700.0).collect::<Vec<_>>();
     assert!(back.iter().any(|w| s.hit(w.1 + 2.0, w.2 + 5.0) == Some(&Target::Trial(false))), "{back:?}");
-    // the key bar's own Esc keeps its place and is dimmed: one key says one thing
+    // the key bar's own Esc keeps its place and is dimmed: one key says one thing (the dim tone, line 097)
+    let live = back.iter().find(|w| s.hit(w.1 + 2.0, w.2 + 5.0).is_some()).map(|w| w.4);
     assert!(
-        back.iter().any(|w| w.4 == LIT && s.hit(w.1 + 2.0, w.2 + 5.0).is_none()),
+        back.iter().any(|w| Some(w.4) != live && s.hit(w.1 + 2.0, w.2 + 5.0).is_none()),
         "its own Esc is the card's for now: {back:?}"
     );
     // a tick: the seconds run down, and nothing moves as they do
