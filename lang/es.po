@@ -11904,3 +11904,15 @@ msgstr "la galería en línea"
 
 msgid "exhibitions online"
 msgstr "exposiciones en línea"
+
+msgid "category"
+msgstr "categoría"
+
+msgid "launch"
+msgstr "inicio"
+
+msgid "categories"
+msgstr "categorías"
+
+msgid "mappings"
+msgstr "asignaciones"

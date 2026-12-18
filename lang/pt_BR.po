@@ -11942,3 +11942,15 @@ msgstr "a galeria online"
 
 msgid "exhibitions online"
 msgstr "exposições online"
+
+msgid "category"
+msgstr "categoria"
+
+msgid "launch"
+msgstr "inicialização"
+
+msgid "categories"
+msgstr "categorias"
+
+msgid "mappings"
+msgstr "mapeamentos"
