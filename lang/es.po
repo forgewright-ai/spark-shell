@@ -11967,3 +11967,14 @@ msgstr "servidor de nombres"
 
 msgid "saved, not in reach"
 msgstr "guardada, fuera de alcance"
+msgid "category"
+msgstr "categoría"
+
+msgid "launch"
+msgstr "inicio"
+
+msgid "categories"
+msgstr "categorías"
+
+msgid "mappings"
+msgstr "asignaciones"

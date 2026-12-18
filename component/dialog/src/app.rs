@@ -5453,7 +5453,15 @@ impl App {
     }
     /// What Esc does on a page, in one of two words wherever it stands: back where it comes to the page, the list or the
     /// whole list before, close where it closes the dialog.
-    pub(crate) fn esc_word(&self) -> &'static str {
+    pub(crate) fn esc_word(&self) -> String {
+        // a row that left its section: Esc goes back to the page it came from, which the key row names (line 036)
+        if let Some(from) = self.jumped_from() {
+            return spark_theme::lang::trf("back to %s", &from);
+        }
+        self.esc_verb().to_string()
+    }
+
+    fn esc_verb(&self) -> &'static str {
         let apps = self.view == View::Apps
             && (self.apps.has_back()
                 || (self.apps.page == crate::apps::Page::List && self.apps.filter.is_some())
@@ -9558,7 +9566,7 @@ impl App {
         // the key bar is the view's: what Esc does, then the keys any row of the view takes. Enter has no chip:
         // it opens what the bar is on, everywhere. The bar never changes for the row lit or the words typed, so
         // a label stands still under a moving pointer
-        let mut v = key(self.esc_word(), &[HintKey::Escape]);
+        let mut v = key(&self.esc_word(), &[HintKey::Escape]);
         let add = |v: &mut Vec<key_row::Part>, w: &str, k: &[HintKey]| {
             v.push(gap());
             v.extend(key(w, k));

@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
 symbol 48 24 aeb5c2 false "p"
 symbol 58 24 aeb5c2 false "e"
@@ -24,16 +25,17 @@ symbol 278 24 aeb5c2 false "s"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "p"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "início"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "impressoras"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "configurações"
+text 139 70 Small aeb5c2 false " / "
+text 160 70 Small d8dee9 false "impressoras"
 fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
-text 554 109 Main aeb5c2 false "▸"
+fill 0 97 3 44 88c0d0
+sign 552 111 16 aeb5c2 opens
 text 48 109 Main d8dee9 true "Office laser"
-text 200 113 Small d8dee9 false "default, ready"
-text 554 153 Main aeb5c2 false "▸"
+text 248 113 Small d8dee9 false "default, ready"
+sign 552 155 16 aeb5c2 opens
 text 48 153 Main d8dee9 false "adicionar uma impressora"
 fill 24 742 552 1 4c525e
 text 24 759 Small d8dee9 false "voltar"

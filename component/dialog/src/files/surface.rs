@@ -1129,7 +1129,7 @@ impl App {
         match &self.files.page {
             // the layout in pixels: four keys, the rest on the details' rows and in help
             Page::List if self.pixels => {
-                let mut k = pair(self.esc_word(), &[HintKey::Escape]);
+                let mut k = pair(&self.esc_word(), &[HintKey::Escape]);
                 if self.in_list {
                     add(&mut k, if self.files_lit_job() { "Stop" } else { "Open" }, &[HintKey::Enter]);
                 }
@@ -1153,7 +1153,7 @@ impl App {
             }
             // the details beside the list: Enter does the row lit, which says what; Tab is the list's
             Page::Actions(_) if beside => {
-                let mut k = pair(self.esc_word(), &[HintKey::Escape]);
+                let mut k = pair(&self.esc_word(), &[HintKey::Escape]);
                 let lit = match self.picks().get(self.sel).filter(|_| self.in_list) {
                     Some(Item::Files(l)) if l.action.is_some() && crate::scrub::cells(&l.label) <= 12 => Some(l.label.clone()),
                     _ => None,
@@ -1166,7 +1166,7 @@ impl App {
                 add(&mut k, "List", &[HintKey::Tab]);
                 Some(k)
             }
-            Page::Actions(_) => Some(pair(self.esc_word(), &[HintKey::Escape])),
+            Page::Actions(_) => Some(pair(&self.esc_word(), &[HintKey::Escape])),
             Page::Conflict(_) => Some(pair("Cancel", &[HintKey::Escape])),
         }
     }

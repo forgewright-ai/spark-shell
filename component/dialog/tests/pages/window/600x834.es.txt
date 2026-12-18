@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
 symbol 58 24 aeb5c2 false "u"
@@ -27,15 +28,16 @@ symbol 328 24 aeb5c2 false "o"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "b"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "inicio"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "espacios de trabajo"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "inicio"
+text 90 70 Small aeb5c2 false " / "
+text 111 70 Small d8dee9 false "espacios de trabajo"
 fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "espacio de trabajo 3"
 text 200 109 Small aeb5c2 false "actual"
 text 48 145 Main aeb5c2 false "no windows here"
 fill 0 193 600 44 4c525e
+fill 0 193 3 44 88c0d0
 fill 513 206 51 21 3d434f
 fill 513 206 51 1 aeb5c2
 fill 513 226 51 1 aeb5c2
@@ -50,8 +52,8 @@ fill 471 251 1 19 aeb5c2
 fill 563 251 1 19 aeb5c2
 text 479 253 Small d8dee9 false "Shift+Print"
 text 48 249 Main d8dee9 false "capture an area"
-text 554 293 Main aeb5c2 false "▸"
-text 469 297 Small aeb5c2 false "lado a lado"
+sign 552 295 16 aeb5c2 opens
+text 467 297 Small aeb5c2 false "lado a lado"
 text 48 293 Main d8dee9 false "arrange windows"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"

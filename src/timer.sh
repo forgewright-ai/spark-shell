@@ -144,8 +144,16 @@ timer_ends() {   # -> {"ID": END} of each running timer: the calendar counts its
         _tee=$(timer_value "$_tef" END); [ -z "$_tee" ] || [ -n "$(timer_value "$_tef" RUNG)" ] || printf '%s\t%s\n' "${_tef##*/}" "$_tee"
     done | jq -Rn '[inputs | split("\t") | {key: .[0], value: (.[1] | tonumber)}] | from_entries'
 }
-timer_wait_end() {   # timer_wait_end END -- until END, a fifth of a second at a time, so it rings in its own second; 15 turns
-    # at most, and a clock set back stops it: the bar's loop never waits for the size of a jump
+timer_wait_end() {   # timer_wait_end END -- until END, so it rings at its own moment; then a fifth of a second at a time, 15
+    # turns at most, and a clock set back stops it: the bar's loop never waits for the size of a jump
+    # one sleep to the end's own fraction of a second where date says nanoseconds (GNU): the steps below woke up to 0.2 s
+    # after it, and a loaded machine was 0.54 s late (red, #348). Three seconds at most, as the steps; a sleep that ends
+    # early, or a clock set back, leaves the steps to finish
+    _twn=$(date +%s.%N 2>/dev/null) || _twn=''
+    case $_twn in *[!0-9.]*|''|*.*.*) ;; *.*)
+        _tws=$(awk -v e="$1" -v n="$_twn" 'BEGIN { d = e - n; if (d > 0 && d <= 3) printf "%.3f", d }')
+        [ -z "$_tws" ] || sleep "$_tws" ;;
+    esac
     _twe0=$(date +%s); _twet=0
     while _twed=$(date +%s); [ "$_twed" -lt "$1" ] && [ "$_twed" -ge "$_twe0" ] && [ "$_twet" -lt 15 ]; do sleep 0.2; _twet=$((_twet + 1)); done
 }

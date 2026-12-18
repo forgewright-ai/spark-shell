@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 1148 28 Small aeb5c2 false "talk"
 symbol 48 24 aeb5c2 false "s"
 symbol 58 24 aeb5c2 false "e"
@@ -17,21 +18,20 @@ symbol 198 24 aeb5c2 false "h"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "s"
 fill 24 55 1152 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "home"
-text 74 70 Small aeb5c2 false " / "
-text 95 70 Small d8dee9 false "bluetooth"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "settings"
+text 104 70 Small aeb5c2 false " / "
+text 125 70 Small d8dee9 false "bluetooth"
 fill 24 96 1152 1 4c525e
 text 48 109 Small 88c0d0 true "fixture adapter (XX:XX:XX:XX:XX:XX)"
 fill 0 133 1200 44 4c525e
-text 48 145 Main 88c0d0 false "●"
-text 68 145 Main d8dee9 true "MAJOR V"
-text 48 189 Main d8dee9 false "○"
-text 68 189 Main d8dee9 false "Buds"
+fill 0 133 3 44 88c0d0
+text 27 145 Main 88c0d0 false "●"
+text 48 145 Main d8dee9 true "MAJOR V"
+text 48 189 Main d8dee9 false "Buds"
 text 48 233 Main d8dee9 false "bluetooth"
-text 248 233 Main 88c0d0 false "on"
-fill 248 254 20 2 88c0d0
-text 300 233 Main aeb5c2 false "off"
+text 248 233 Main 88c0d0 false "▰▰"
+text 278 233 Main 88c0d0 false "on"
 text 48 293 Main d8dee9 false "find new devices"
 fill 24 1828 1152 1 4c525e
 text 24 1845 Small d8dee9 false "back"

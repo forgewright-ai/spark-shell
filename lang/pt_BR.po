@@ -12005,3 +12005,14 @@ msgstr "servidor de nomes"
 
 msgid "saved, not in reach"
 msgstr "salva, fora de alcance"
+msgid "category"
+msgstr "categoria"
+
+msgid "launch"
+msgstr "inicialização"
+
+msgid "categories"
+msgstr "categorias"
+
+msgid "mappings"
+msgstr "mapeamentos"

@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
 symbol 58 24 aeb5c2 false "u"
@@ -17,26 +18,23 @@ symbol 208 24 aeb5c2 false "a"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "b"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "inicio"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "energía"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "configuración"
+text 139 70 Small aeb5c2 false " / "
+text 160 70 Small d8dee9 false "energía"
 fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "sistema"
 text 48 145 Main aeb5c2 false "reiniciar y apagar: aquí no hay regla de logind"
 text 48 173 Main aeb5c2 false "ni de sudo"
 text 48 233 Small 88c0d0 true "batería"
-fill 0 257 600 68 4c525e
-text 48 269 Main d8dee9 true "aviso de"
-text 48 293 Main d8dee9 true "batería baja"
-text 248 269 Main 88c0d0 false "activado"
-fill 248 290 80 2 88c0d0
-text 352 269 Main aeb5c2 false "desactivado"
-text 48 337 Main d8dee9 false "apagar con"
-text 48 361 Main d8dee9 false "batería baja"
-text 248 337 Main 88c0d0 false "activado"
-fill 248 358 80 2 88c0d0
-text 352 337 Main aeb5c2 false "desactivado"
+fill 0 257 600 44 4c525e
+fill 0 257 3 44 88c0d0
+text 48 269 Main d8dee9 true "aviso de batería baja"
+text 328 269 Main 88c0d0 false "▰▰"
+text 358 269 Main 88c0d0 false "activado"
+text 48 313 Main d8dee9 false "apagar con batería baja"
+text 328 313 Main 88c0d0 false "▰▰"
+text 358 313 Main 88c0d0 false "activado"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e

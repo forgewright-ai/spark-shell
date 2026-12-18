@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- rows: a section as an MCP server on stdio
-# sets: PROVIDE_CLIENT PROVIDE_DIALOG_SECTIONS PROVIDE_DIALOG_TOOLS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS PROVIDE_SECTIONS_OLD PROVIDE_TOOLS SCRUB_AWK SCRUB_JQ SCRUB_UNSEEN
+# sets: PROVIDE_CLIENT PROVIDE_DIALOG_SECTIONS PROVIDE_DIALOG_TOOLS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS PROVIDE_SECTIONS_OLD PROVIDE_TOOLS ROW_KINDS SCRUB_AWK SCRUB_JQ SCRUB_UNSEEN
 # reads: ANIMATION_NAMES BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_ENUM_SETTINGS KEPT_LAYOUTS LANG_POINT LAYOUTS_DIR LAYOUT_LAST OS PANEL_CROSS PANEL_DOT PANEL_GO PANEL_RING PANEL_SEP PANEL_TICK POINTER_SPEEDS REPO SCREEN_CALLED_JQ TAB TERM_PALETTE_FORMATS THUMB_DIR TMP US WALL_MEDIA_TYPES WALL_TYPES
 # a section as an MCP server on stdio, JSON-RPC a line. Every JSON value
 # is built by jq with --arg, every request is parsed by jq; a method or a
@@ -583,14 +583,10 @@ provide_authorize() {   # ID NAME ARGUMENTS -- one exact, single-use grant outsi
         | python3 -I "$REPO/lib/authorization.py") || return 1
     [ "$_authorized" = authorized ]
 }
-provide_rows() {   # provide_rows SECTION -> the rows resource, every row saying its kind (#a6-home-redesign)
-    provide_section_rows "$@" | row_kinds
-}
-# row_kinds: the rows resource on stdin, each row that says no kind given the one its fields make it, as the dialog
-# reads them: a switch, a step's choice or amount, a note, a fact, a row that goes to a page, asks for words or acts.
-# Fails on no input, so a provider that gave nothing still fails.
-row_kinds() {
-    jq -ce '(.kinds // {}) as $k
+# ROW_KINDS: a jq definition, kinded, that gives each row of a rows resource that says no kind the one its fields make
+# it, as the dialog reads them (#a6-home-redesign): a switch, a step's choice or amount, a note, a fact, a row that goes
+# to a page, asks for words or acts. A section's read runs it in the jq that writes its answer: no process more.
+ROW_KINDS='def kinded: (.kinds // {}) as $k
         | def has_words: [.columns[]? | strings | select(. != "")] | length > 0;
           def key_ok: (.key | type) == "string" and (.key | test("^[A-Za-z0-9+ .]{1,24}$"));
           def page_ok: (.page | type) == "string" and (.page | startswith("spark-shell://"));
@@ -608,9 +604,8 @@ row_kinds() {
               elif ($tool.ask // [] | length > 0) then "text"
               elif $tool != null or .back == true or .place != null then "does"
               else "fact" end;
-        if (.rows | type) == "array" then .rows |= map(if .row_kind == null then .row_kind = guess else . end) else . end'
-}
-provide_section_rows() {   # provide_section_rows SECTION -> the rows resource as its provider makes it: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
+        if (.rows | type) == "array" then .rows |= map(if .row_kind == null then .row_kind = guess else . end) else . end;'
+provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
     [ "$1" != vpn ] || { provide_vpn_rows; return; }
     [ "$1" != clipboard ] || { provide_clipboard_rows; return; }
     [ "$1" != firewall ] || { provide_firewall_rows; return; }

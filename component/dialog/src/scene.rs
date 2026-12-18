@@ -81,7 +81,7 @@ impl Metrics {
     pub fn tall(&self, v: f64) -> f64 {
         self.px(v).max(ROW)
     }
-    fn adv(&self, size: Size) -> f64 {
+    pub fn adv(&self, size: Size) -> f64 {
         match size {
             Size::Main => self.cw,
             Size::Small => self.sw,
@@ -123,6 +123,8 @@ pub enum Target {
     Back,
     /// A place further up it: how many levels.
     BackBy(usize),
+    /// The page above this one in the tree (line 034): the path line's parent and its back chevron.
+    Up,
     /// An app in the list beside its details: its details come.
     ListApp(String),
     /// A row of the details shown beside the list while the list holds the keys.
@@ -1233,6 +1235,10 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     let m = *pen.m;
     let t = pen.t;
     let base = m.px(PATH_BASE);
+    // a tap's box on this line: 9 mm high, around the words, between the line above and the rule (#a5-touch-home)
+    let tap_top = (base - m.sup / 2.0 - m.px(TAP) / 2.0).round();
+    // the whole line goes up a level, for a finger (line 147): its count, its names and its chevron are targets over it
+    pen.touch(g.inset, tap_top, g.w - 2.0 * g.inset, m.px(TAP), Target::Up);
     let crumbs = if k == Kind::Files { crumbs(app) } else { None };
     let apps = |n: usize| format!("{} {}", n, if n == 1 { "app" } else { "apps" });
     let launches = |l: &crate::apps::Line| matches!(l.action, Some(Action::Launch(_)));
@@ -1293,7 +1299,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         );
     }
     let end = right - said - if count.is_empty() { 0.0 } else { m.px(16.0) };
-    let trail = trail::of_titles(app, place, sub, holds, crumbs);
+    let trail = trail::of(app, place, sub, holds, crumbs);
     let viewed = trail.viewed;
     let mut names = trail.names;
     if trail.folders {
@@ -1301,26 +1307,20 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         let width =
             |names: &[(String, Option<Target>)]| names.iter().map(|(n, _)| pen.width(n, Size::Small)).sum::<f64>() + (names.len() - 1) as f64 * 3.0 * m.sw;
         let mut cut = false;
-        while names.len() > 4 && g.inset + width(&names) > end {
+        while names.len() > 3 && m.px(TEXT) + width(&names) > end {
             if cut {
-                names.remove(3);
+                names.remove(2);
             } else {
-                names[2] = ("\u{2026}".to_string(), None);
+                names[1] = ("\u{2026}".to_string(), None);
                 cut = true;
             }
         }
     }
-    let mut x = g.inset;
-    // a tap's box on this line: 9 mm high, around the words, between the line above and the rule (#a5-touch-home)
-    let tap_top = (base - m.sup / 2.0 - m.px(TAP) / 2.0).round();
-    // the way back first, on any page below home: a tap is Esc, as a finger has no key for it
-    if app.can_go_back() && app.view != View::Home {
-        // at the text's own size, to read as a way back; its box a thumb's, as wide as it is high (purple's line 93)
-        let w = pen.text(x, base, "\u{2190}", Size::Main, t.accent, false);
-        let bw = m.px(TAP).max(w + m.px(16.0));
-        pen.touch(x + w / 2.0 - bw / 2.0, tap_top, bw, m.px(TAP), Target::Key(HintKey::Escape));
-        x += w + m.px(12.0);
-    }
+    // the names start where every row's name does, the back chevron in the margin under the menu (line 033)
+    let mut x = m.px(TEXT);
+    let side = m.px(16.0);
+    pen.drawn("back", g.inset, (base - m.sup / 2.0 - side / 2.0).round(), side, t.accent);
+    pen.touch(g.inset, tap_top, m.px(TEXT) - g.inset - m.px(4.0), m.px(TAP), Target::Up);
     let last = names.len() - 1;
     for (k, (name, target)) in names.into_iter().enumerate() {
         // the last name is cut where the count starts; an earlier one is short. A file's name is cut in its
@@ -1330,8 +1330,8 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         } else {
             pen.fit(&name, Size::Small, (end - x).max(0.0))
         };
-        // a folder's name goes to that folder whatever the way back holds
-        let live = matches!(target, Some(Target::Crumb(_))) || (target.is_some() && app.can_go_back());
+        // a folder's name goes to that folder, and the parent up a level, whatever the way back holds
+        let live = matches!(target, Some(Target::Crumb(_) | Target::Up)) || (target.is_some() && app.can_go_back());
         let color = if live {
             t.accent
         } else if k < last && name == "\u{2026}" {
@@ -1687,8 +1687,8 @@ enum End {
     Words(String),
     /// A switch: on, or off.
     Switch(bool),
-    /// A value between its arrows: the value, whether there is a lesser and a greater one, the room of its widest.
-    Stepper(String, bool, bool, usize),
+    /// A value a step changes: the value, the room of its widest.
+    Stepper(String, usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1715,6 +1715,8 @@ enum K {
         words: String,
         end: End,
         tail: bool,
+        /// Its words are a value a person typed, in the accent (line 050).
+        accent: bool,
         key: String,
     },
     /// Words that open nothing: their size, whether they are muted, bold.
@@ -1909,6 +1911,7 @@ fn help_row(words: &str, key: &str, muted: bool) -> K {
         words: String::new(),
         end: End::None,
         tail: false,
+        accent: false,
         key: key.to_string(),
     }
 }
@@ -1927,7 +1930,7 @@ fn of_row(r: &crate::model::Row) -> K {
         _ => "",
     };
     let end = if let Some(st) = &r.step {
-        End::Stepper(st.value_fit(), st.at > 0, st.at + 1 < st.values.len(), st.width())
+        End::Stepper(st.value_fit(), st.width())
     } else if let Some(sw) = &r.switch {
         End::Switch(sw.on)
     } else if r.choice && r.children.is_some() && !r.columns.is_empty() {
@@ -1957,6 +1960,7 @@ fn of_row(r: &crate::model::Row) -> K {
         words,
         end,
         tail: false,
+        accent: row_kind::of(r) == RowKind::Text,
         key: r.key.clone().unwrap_or_default(),
     }
 }
@@ -1996,6 +2000,7 @@ fn files_line(m: &Metrics, l: &files::Line) -> Option<(f64, K)> {
             words: String::new(),
             end: End::None,
             tail: false,
+            accent: false,
             key: l.key.clone(),
         },
     ))
@@ -2029,6 +2034,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         words,
         end: End::None,
         tail: false,
+        accent: false,
         key: String::new(),
     };
     // the same with a sign before it, muted where it is not to be had
@@ -2041,6 +2047,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         words,
         end: End::None,
         tail: false,
+        accent: false,
         key: String::new(),
     };
     let mut k = 0;
@@ -2077,6 +2084,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             words,
                             end: End::None,
                             tail: false,
+                            accent: false,
                             key: String::new(),
                         },
                     ))
@@ -2281,6 +2289,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                                 words: role(a),
                                 end: End::None,
                                 tail: false,
+                                accent: false,
                                 key: String::new(),
                             },
                         ))
@@ -2329,6 +2338,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                                 End::Words(value)
                             },
                             tail: false,
+                            accent: false,
                             key: l.key.clone(),
                         },
                     ))
@@ -2554,7 +2564,6 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             ListSpec {
                 area: f.list,
                 lit: lit(app),
-                focus: list_focus(app),
                 shape,
                 scroll: app.scroll,
                 key: key.clone(),
@@ -2580,7 +2589,6 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         ListSpec {
             area,
             lit: lit(app),
-            focus: list_focus(app),
             shape,
             scroll: app.scroll,
             key,
@@ -2652,7 +2660,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     ListSpec {
                         area: left,
                         lit: lit(app),
-                        focus: list_focus(app),
                         shape: narrow,
                         scroll: app.scroll,
                         key: own,
@@ -2683,7 +2690,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     ListSpec {
                         area: f.page,
                         lit: None,
-                        focus: false,
                         shape: still,
                         scroll: 0,
                         key: named(&about, "") + "\u{1f}head",
@@ -2703,7 +2709,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     ListSpec {
                         area: at,
                         lit: None,
-                        focus: false,
                         shape: still,
                         scroll: 0,
                         key: named(&about, ""),
@@ -2731,7 +2736,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     ListSpec {
                         area: left,
                         lit: Some(usize::MAX),
-                        focus: false,
                         shape: still,
                         scroll: 0,
                         key: named(&root, &query),
@@ -2746,7 +2750,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     ListSpec {
                         area: f.page,
                         lit: None,
-                        focus: false,
                         shape: page.still(),
                         scroll: 0,
                         key: own.clone() + "\u{1f}head",
@@ -2762,7 +2765,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     ListSpec {
                         area: at,
                         lit: lit(app),
-                        focus: list_focus(app),
                         shape: page,
                         scroll: app.scroll,
                         key: own,
@@ -2777,7 +2779,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     ListSpec {
                         area: left,
                         lit: lit(app),
-                        focus: list_focus(app),
                         shape: narrow,
                         scroll: app.scroll,
                         key: own,
@@ -2798,7 +2799,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 ListSpec {
                     area: left,
                     lit: lit(app),
-                    focus: list_focus(app),
                     shape: narrow,
                     scroll: app.scroll,
                     key: own,
@@ -2815,7 +2815,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 ListSpec {
                     area: right,
                     lit: None,
-                    focus: false,
                     shape: still,
                     scroll: 0,
                     key: named(&about, ""),
@@ -2833,7 +2832,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 ListSpec {
                     area: left,
                     lit: lit(app),
-                    focus: list_focus(app),
                     shape: narrow,
                     scroll: app.scroll,
                     key: own,
@@ -2862,7 +2860,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 ListSpec {
                     area: left,
                     lit: Some(usize::MAX),
-                    focus: false,
                     shape: still,
                     scroll: 0,
                     key: named(&root, &query),
@@ -2877,7 +2874,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 ListSpec {
                     area: right,
                     lit: lit(app),
-                    focus: list_focus(app),
                     shape: page,
                     scroll: app.scroll,
                     key: own,
@@ -2893,7 +2889,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 ListSpec {
                     area: whole,
                     lit: lit(app),
-                    focus: list_focus(app),
                     shape: full,
                     scroll: app.scroll,
                     key: own,
@@ -2908,7 +2903,6 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 ListSpec {
                     area: whole,
                     lit: lit(app),
-                    focus: list_focus(app),
                     shape: full,
                     scroll: app.scroll,
                     key: own,
@@ -3140,11 +3134,10 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     for r in rows.iter_mut().filter(|r| matches!(r.k, K::Map(_))) {
         r.h = screens::height(&m, area.bottom - area.top);
     }
-    if crate::appearance::display(app) {
-        // the words of a row with no options stand at the options' column, where half the room is left for them
+    if shape.c3 {
+        // one value stop a page (line 066): a row with no options says its words at the options' column
         let room = area.right - area.left - m.px(36.0);
-        let column = choice::rhythm(app, &m, items, room).column;
-        pen.column = (column <= room / 2.0).then_some(m.px(24.0) + column);
+        pen.column = Some(m.px(shape.pad) + choice::rhythm(app, &m, items, room).column);
     }
     if candidate.is_none() && crate::appearance::gallery(&app.view) && app.input.is_empty() {
         if let Some((_, _, folder)) = &app.folder {
@@ -3167,7 +3160,6 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         ListSpec {
             area,
             lit: lit(app),
-            focus: list_focus(app),
             shape,
             scroll: app.scroll,
             key,
@@ -3183,9 +3175,8 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
     let f = frame::Frame::new(pen, g);
     let room = f.list.right - f.list.left - m.px(36.0);
     let mut rows = rows_of(app, pen, items, shape, room);
-    if crate::appearance::display(app) {
-        let column = choice::rhythm(app, &m, items, room).column;
-        pen.column = (column <= room / 2.0).then_some(m.px(24.0) + column);
+    if shape.c3 {
+        pen.column = Some(m.px(shape.pad) + choice::rhythm(app, &m, items, room).column);
     }
     if candidate.is_none() && crate::appearance::gallery(&app.view) && app.input.is_empty() {
         if let Some((_, _, folder)) = &app.folder {
@@ -3212,7 +3203,6 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
         ListSpec {
             area: f.list,
             lit: lit(app),
-            focus: list_focus(app),
             shape,
             scroll: app.scroll,
             key: key.clone(),
@@ -3261,7 +3251,6 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
             ListSpec {
                 area: at,
                 lit: lit(app),
-                focus: list_focus(app),
                 shape,
                 scroll: 0,
                 key: format!("{key}\u{1f}map"),
@@ -3508,7 +3497,6 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
         ListSpec {
             area: first,
             lit: lit(app),
-            focus: list_focus(app),
             shape,
             scroll: 0,
             key: "palette/export".into(),
@@ -3527,7 +3515,6 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             ListSpec {
                 area: second,
                 lit: lit(app),
-                focus: list_focus(app),
                 shape,
                 scroll: 0,
                 key: "palette/beside".into(),
@@ -3556,7 +3543,6 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
             ListSpec {
                 area,
                 lit: lit(app),
-                focus: list_focus(app),
                 shape,
                 scroll: 0,
                 key: format!("palette/{i}"),
@@ -3592,7 +3578,6 @@ fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             ListSpec {
                 area: left,
                 lit: Some(behind.lit),
-                focus: false,
                 shape: Shape::PLACE,
                 scroll: behind.scroll,
                 key: name,
@@ -3616,7 +3601,6 @@ fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             ListSpec {
                 area: at,
                 lit: lit(app),
-                focus: list_focus(app),
                 shape: held,
                 scroll: app.scroll,
                 key,
@@ -3662,7 +3646,6 @@ fn steps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         ListSpec {
             area: right,
             lit: lit(app),
-            focus: list_focus(app),
             shape: held,
             scroll: app.scroll,
             key,
@@ -3694,7 +3677,6 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             ListSpec {
                 area: f.list,
                 lit: lit(app),
-                focus: list_focus(app),
                 shape: Shape::PLACE,
                 scroll: app.scroll,
                 key: key.clone(),
@@ -3712,7 +3694,6 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         ListSpec {
             area: whole,
             lit: lit(app),
-            focus: list_focus(app),
             shape: Shape::PLACE,
             scroll: app.scroll,
             key,
@@ -3793,7 +3774,6 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             ListSpec {
                 area: f.list,
                 lit: lit(app),
-                focus: list_focus(app),
                 shape: Shape::PLACE,
                 scroll: app.scroll,
                 key: key.clone(),
@@ -3877,7 +3857,6 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         ListSpec {
             area: whole,
             lit: lit(app),
-            focus: list_focus(app),
             shape: Shape::PLACE,
             scroll: app.scroll,
             key,
@@ -3935,7 +3914,6 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             ListSpec {
                 area: whole,
                 lit: lit(app),
-                focus: list_focus(app),
                 shape,
                 scroll: app.scroll,
                 key,
@@ -3954,7 +3932,6 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         ListSpec {
             area: f.list,
             lit: lit(app),
-            focus: list_focus(app),
             shape,
             scroll: app.scroll,
             key,
@@ -3995,7 +3972,6 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         ListSpec {
             area: page,
             lit: None,
-            focus: false,
             shape: still,
             scroll: 0,
             key: format!("settings\u{1f}page\u{1f}{label}"),
@@ -4365,7 +4341,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             ListSpec {
                 area: over,
                 lit: None,
-                focus: false,
                 shape: still,
                 scroll: 0,
                 key: format!("{key}\u{1f}head"),
@@ -4403,7 +4378,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 ListSpec {
                     area: under,
                     lit: None,
-                    focus: false,
                     shape: still,
                     scroll: 0,
                     key: format!("{key}\u{1f}holds"),
@@ -4421,7 +4395,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 ListSpec {
                     area: right,
                     lit: lit(app),
-                    focus: list_focus(app),
                     shape,
                     scroll: app.scroll,
                     key,
@@ -4434,7 +4407,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 ListSpec {
                     area: right,
                     lit: None,
-                    focus: false,
                     shape,
                     scroll: 0,
                     key,
@@ -4460,7 +4432,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             ListSpec {
                 area: over,
                 lit: None,
-                focus: false,
                 shape: still,
                 scroll: 0,
                 key: format!("{key}\u{1f}head"),
@@ -4484,7 +4455,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 ListSpec {
                     area: left,
                     lit: None,
-                    focus: false,
                     shape: still,
                     scroll: 0,
                     key: format!("{key}\u{1f}holds"),
@@ -4506,7 +4476,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 ListSpec {
                     area: right,
                     lit: lit(app),
-                    focus: list_focus(app),
                     shape,
                     scroll: app.scroll,
                     key,
@@ -4519,7 +4488,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 ListSpec {
                     area: right,
                     lit: None,
-                    focus: false,
                     shape,
                     scroll: 0,
                     key,
@@ -4546,7 +4514,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             ListSpec {
                 area,
                 lit: lit(app),
-                focus: list_focus(app),
                 shape,
                 scroll: app.scroll,
                 key,
@@ -4559,7 +4526,6 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             ListSpec {
                 area,
                 lit: None,
-                focus: false,
                 shape,
                 scroll: 0,
                 key,
@@ -4613,7 +4579,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         Some(n) => (n.in_list.then_some(n.selected), n.scroll, n.query.clone()),
         None => (lit(app), app.scroll, app.input.clone()),
     };
-    let focus = nav.is_none() && list_focus(app);
     // a pane keeps its place by its side: both may show one folder
     let active_left = app.files.other.is_none() || app.files.other_side == Side::Right;
     let named = |left: bool, uri: &str, words: &str| format!("files\u{1f}{}\u{1f}{}\u{1f}{}", if left { "left" } else { "right" }, uri, words);
@@ -4681,7 +4646,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 ListSpec {
                     area: act,
                     lit: lit(app),
-                    focus: list_focus(app),
                     shape,
                     scroll: app.scroll,
                     key: "files\u{1f}page".to_string(),
@@ -4695,7 +4659,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 ListSpec {
                     area: act,
                     lit: list_lit,
-                    focus,
                     shape: rows_shape,
                     scroll: list_scroll,
                     key: own,
@@ -4714,7 +4677,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             ListSpec {
                 area: oth,
                 lit: None,
-                focus: false,
                 shape: rows_shape,
                 scroll: other.scroll,
                 key: named(!active_left, &other.uri, &words),
@@ -4739,7 +4701,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             ListSpec {
                 area: left,
                 lit: list_lit,
-                focus,
                 shape: narrow,
                 scroll: list_scroll,
                 key: own,
@@ -4776,7 +4737,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             ListSpec {
                 area: left,
                 lit: list_lit,
-                focus,
                 shape: narrow,
                 scroll: list_scroll,
                 key: own,
@@ -4810,7 +4770,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 ListSpec {
                     area: right,
                     lit: lit(app),
-                    focus: list_focus(app),
                     shape,
                     scroll: app.scroll,
                     key,
@@ -4823,7 +4782,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 ListSpec {
                     area: right,
                     lit: None,
-                    focus: false,
                     shape,
                     scroll: 0,
                     key,
@@ -4849,7 +4807,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             ListSpec {
                 area: whole,
                 lit: lit(app),
-                focus: list_focus(app),
                 shape,
                 scroll: app.scroll,
                 key: "files\u{1f}page".to_string(),
@@ -4871,7 +4828,6 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         ListSpec {
             area: whole,
             lit: list_lit,
-            focus,
             shape: rows_shape,
             scroll: list_scroll,
             key: own,

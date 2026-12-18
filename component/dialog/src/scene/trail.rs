@@ -12,9 +12,24 @@ pub(super) struct Trail {
     pub folders: bool,
 }
 
+/// The path line's names: the page's parent and itself, from the tree (line 032); a page of files its folders,
+/// from the place down (line 041).
+pub(super) fn of(app: &App, place: String, sub: String, holds: bool, crumbs: Option<Vec<(String, Option<Target>)>>) -> Trail {
+    if let Some(path) = app.path() {
+        return Trail {
+            names: vec![(path.parent, Some(Target::Up)), (path.here, None)],
+            viewed: app.view == View::Preview,
+            folders: false,
+        };
+    }
+    let mut trail = of_titles(app, place, sub, holds, crumbs);
+    trail.names.remove(0);
+    trail
+}
+
 /// The trail from home through the place's title and its subtitle; a viewed file's folder and name, a folder's
 /// folders, or a screen's modes in their place. `holds`: the subtitle is what the place holds now, no level.
-pub(super) fn of_titles(app: &App, place: String, sub: String, holds: bool, crumbs: Option<Vec<(String, Option<Target>)>>) -> Trail {
+fn of_titles(app: &App, place: String, sub: String, holds: bool, crumbs: Option<Vec<(String, Option<Target>)>>) -> Trail {
     let mut names = vec![(spark_theme::lang::tr("home"), Some(Target::Home))];
     // the view of a file: its folder, then the file's own name, which is where you are
     let viewed = (app.view == View::Preview)

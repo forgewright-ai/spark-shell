@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 1868 28 Small aeb5c2 false "talk"
 symbol 48 24 aeb5c2 false "s"
 symbol 58 24 aeb5c2 false "e"
@@ -16,15 +17,16 @@ symbol 188 24 aeb5c2 false "s"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "s"
 fill 24 55 1872 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "home"
-text 74 70 Small aeb5c2 false " / "
-text 95 70 Small d8dee9 false "scanners"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "settings"
+text 104 70 Small aeb5c2 false " / "
+text 125 70 Small d8dee9 false "scanners"
 fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
 text 48 109 Main aeb5c2 false "no scanner found"
 fill 0 141 696 44 4c525e
+fill 0 141 3 44 88c0d0
 text 48 153 Main d8dee9 true "look for scanners again"
 text 792 180 Title3 d8dee9 false "look for scanners again"
 fill 1797 114 51 21 4c525e

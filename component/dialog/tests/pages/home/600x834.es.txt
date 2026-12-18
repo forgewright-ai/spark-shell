@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
 symbol 58 24 aeb5c2 false "u"
@@ -25,60 +26,56 @@ symbol 308 24 aeb5c2 false "o"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "b"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "inicio"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "ventana de inicio"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "configuración"
+text 139 70 Small aeb5c2 false " / "
+text 160 70 Small d8dee9 false "ventana de inicio"
 fill 24 96 552 1 4c525e
-fill 0 97 600 84 4c525e
-text 48 126 Main d8dee9 true "tamaño"
-text 248 126 Main 88c0d0 false "auto"
-fill 248 149 40 2 88c0d0
-text 248 154 Small 88c0d0 false "12"
-text 300 130 Small d8dee9 false "A"
-text 300 154 Small aeb5c2 false "10"
-text 352 126 Main d8dee9 false "A"
-text 352 154 Small aeb5c2 false "12"
-text 404 120 Lead d8dee9 false "A"
-text 404 154 Small aeb5c2 false "14"
-text 456 114 Head d8dee9 false "A"
-text 456 154 Small aeb5c2 false "16"
-text 48 209 Small 88c0d0 true "aplicaciones"
-text 48 245 Main d8dee9 false "mostrar"
-text 248 245 Main aeb5c2 false "iconos"
-text 332 245 Main aeb5c2 false "nombres"
-text 426 245 Main 88c0d0 false "del tema"
-fill 426 266 80 2 88c0d0
-text 48 289 Main d8dee9 false "espaciado de apps"
-text 248 289 Main aeb5c2 false "ninguno"
-text 342 289 Main 88c0d0 false "grupos"
-fill 342 310 60 2 88c0d0
-text 426 289 Main aeb5c2 false "filas"
-text 48 349 Small 88c0d0 true "buscar"
-text 48 385 Main d8dee9 false "buscar por"
-text 48 409 Main d8dee9 false "significado"
-text 248 385 Main 88c0d0 false "activado"
-fill 248 406 80 2 88c0d0
-text 352 385 Main aeb5c2 false "desactivado"
+fill 0 97 600 108 4c525e
+fill 0 97 3 108 88c0d0
+text 48 109 Main d8dee9 true "tamaño"
+text 48 150 Main 88c0d0 false "auto"
+fill 48 173 40 2 88c0d0
+text 48 178 Small 88c0d0 false "12"
+text 134 154 Small d8dee9 false "A"
+text 134 178 Small aeb5c2 false "10"
+text 220 150 Main d8dee9 false "A"
+text 220 178 Small aeb5c2 false "12"
+text 306 144 Lead d8dee9 false "A"
+text 306 178 Small aeb5c2 false "14"
+text 392 138 Head d8dee9 false "A"
+text 392 178 Small aeb5c2 false "16"
+text 48 233 Small 88c0d0 true "aplicaciones"
+text 48 269 Main d8dee9 false "mostrar"
+text 328 269 Main 88c0d0 false "del tema"
+sign 552 271 16 aeb5c2 opens
+text 48 313 Main d8dee9 false "espaciado de apps"
+text 328 313 Main aeb5c2 false "ninguno"
+text 422 313 Main 88c0d0 false "grupos"
+fill 422 334 60 2 88c0d0
+text 506 313 Main aeb5c2 false "filas"
+text 48 373 Small 88c0d0 true "buscar"
+text 48 409 Main d8dee9 false "buscar por significado"
+text 328 409 Main 88c0d0 false "▰▰"
+text 358 409 Main 88c0d0 false "activado"
 text 48 469 Small 88c0d0 true "portapapeles"
 text 48 505 Main d8dee9 false "historial del"
 text 48 529 Main d8dee9 false "portapapeles"
-text 248 505 Main aeb5c2 false "activado"
-text 352 505 Main 88c0d0 false "desactivado"
-fill 352 526 110 2 88c0d0
+text 328 505 Main 9ea5b2 false "▰"
+text 338 505 Main 9ea5b2 false "▱"
+text 358 505 Main aeb5c2 false "desactivado"
 text 48 589 Small 88c0d0 true "preguntar"
 text 48 625 Main d8dee9 false "adjuntar"
-text 248 625 Main 88c0d0 false "activado"
-fill 248 646 80 2 88c0d0
-text 352 625 Main aeb5c2 false "desactivado"
+text 328 625 Main 88c0d0 false "▰▰"
+text 358 625 Main 88c0d0 false "activado"
 text 48 669 Main d8dee9 false "tipos de archivo"
-text 232 673 Small aeb5c2 false "txt md"
+text 328 673 Small 88c0d0 false "txt md"
 text 48 713 Main d8dee9 false "modelo"
-text 248 713 Main 88c0d0 false "activado"
-fill 248 734 80 2 88c0d0
-text 352 713 Main aeb5c2 false "desactivado"
-text 554 757 Main aeb5c2 false "▸"
+text 328 713 Main 88c0d0 false "▰▰"
+text 358 713 Main 88c0d0 false "activado"
+sign 552 759 16 aeb5c2 opens
 text 48 757 Main d8dee9 false "hablar"
+text 48 767 Small aeb5c2 false "1 más"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e

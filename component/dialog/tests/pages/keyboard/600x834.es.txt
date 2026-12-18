@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
 symbol 58 24 aeb5c2 false "u"
@@ -17,40 +18,40 @@ symbol 208 24 aeb5c2 false "o"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "b"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "inicio"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "teclado"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "configuración"
+text 139 70 Small aeb5c2 false " / "
+text 160 70 Small d8dee9 false "teclado"
 fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "distribuciones"
 text 48 145 Main d8dee9 false "us (default)"
 fill 0 177 600 44 4c525e
+fill 0 177 3 44 88c0d0
 text 48 189 Main d8dee9 true "añadir una distribución"
 text 48 249 Small 88c0d0 true "escritura"
 text 48 285 Main d8dee9 false "retardo"
-text 248 285 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰▰▰"
-text 356 281 Lead 88c0d0 false "▰"
-text 368 285 Main 9ea5b2 false "▱▱▱▱▱▱"
-text 448 285 Main 88c0d0 false "600 ms"
+text 288 285 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰▰▰"
+text 396 281 Lead 88c0d0 false "▰"
+text 408 285 Main 9ea5b2 false "▱▱▱▱▱▱"
+text 488 285 Main 88c0d0 false "600 ms"
 text 48 329 Main d8dee9 false "velocidad"
-text 248 329 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
-text 336 325 Lead 88c0d0 false "▰"
-text 348 329 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
-text 448 329 Main 88c0d0 false "25 a second"
-text 48 373 Main d8dee9 false "bloq mayús"
-text 248 373 Main 88c0d0 false "bloq mayús"
-fill 248 394 100 2 88c0d0
-text 372 373 Main aeb5c2 false "control"
-text 466 373 Main aeb5c2 false "esc"
-text 48 417 Main d8dee9 false "tecla compuesta"
-text 248 417 Main 88c0d0 false "ninguna"
-text 554 417 Main aeb5c2 false "▸"
-text 48 477 Small 88c0d0 true "on screen"
-text 48 513 Main d8dee9 false "teclado en"
-text 48 537 Main d8dee9 false "pantalla"
-text 248 513 Main aeb5c2 false "activado"
-text 352 513 Main 88c0d0 false "desactivado"
-fill 352 534 110 2 88c0d0
+text 48 373 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
+text 136 369 Lead 88c0d0 false "▰"
+text 148 373 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
+text 248 373 Main 88c0d0 false "25 a second"
+text 48 417 Main d8dee9 false "bloq mayús"
+text 288 417 Main 88c0d0 false "bloq mayús"
+fill 288 438 100 2 88c0d0
+text 412 417 Main aeb5c2 false "control"
+text 506 417 Main aeb5c2 false "esc"
+text 48 461 Main d8dee9 false "tecla compuesta"
+text 288 461 Main 88c0d0 false "ninguna"
+sign 552 463 16 aeb5c2 opens
+text 48 521 Small 88c0d0 true "on screen"
+text 48 557 Main d8dee9 false "teclado en pantalla"
+text 288 557 Main 9ea5b2 false "▰"
+text 298 557 Main 9ea5b2 false "▱"
+text 318 557 Main aeb5c2 false "desactivado"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e

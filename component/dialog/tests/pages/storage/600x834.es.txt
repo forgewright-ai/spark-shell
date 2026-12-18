@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 534 28 Small aeb5c2 false "hablar"
 symbol 48 24 aeb5c2 false "b"
 symbol 58 24 aeb5c2 false "u"
@@ -24,23 +25,24 @@ symbol 278 24 aeb5c2 false "o"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "b"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "inicio"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "almacenamiento"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "configuración"
+text 139 70 Small aeb5c2 false " / "
+text 160 70 Small d8dee9 false "almacenamiento"
 fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "SanDisk Ultra (sdb)"
 fill 0 133 600 44 4c525e
-text 48 145 Main 88c0d0 false "●"
-text 68 145 Main d8dee9 true "STICK"
-text 200 149 Small d8dee9 false "190.7 GB free"
+fill 0 133 3 44 88c0d0
+text 27 145 Main 88c0d0 false "●"
+text 48 145 Main d8dee9 true "STICK"
+text 248 149 Small d8dee9 false "190.7 GB free"
 text 48 205 Small 88c0d0 true "este equipo"
 text 48 241 Main d8dee9 false "476.8 GB, 190.7 GB free"
 text 48 301 Small 88c0d0 true "disks"
 text 48 337 Main d8dee9 false "sda"
-text 200 341 Small aeb5c2 false "Fixture Disk, 476.9 GB"
+text 248 341 Small aeb5c2 false "Fixture Disk, 476.9 GB"
 text 48 381 Main d8dee9 false "sda1"
-text 200 385 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
+text 248 385 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
 fill 24 742 552 1 4c525e
 text 24 759 Small d8dee9 false "atrás"
 fill 67 756 37 21 4c525e

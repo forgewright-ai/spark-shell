@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 548 28 Small aeb5c2 false "talk"
 symbol 48 24 aeb5c2 false "s"
 symbol 58 24 aeb5c2 false "e"
@@ -13,23 +14,24 @@ symbol 158 24 aeb5c2 false "t"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "s"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "home"
-text 74 70 Small aeb5c2 false " / "
-text 95 70 Small d8dee9 false "about"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "home"
+text 76 70 Small aeb5c2 false " / "
+text 97 70 Small d8dee9 false "about"
 fill 24 96 552 1 4c525e
 text 48 109 Main d8dee9 false "released 18 Dec 2026"
 fill 0 141 600 44 4c525e
+fill 0 141 3 44 88c0d0
 text 48 153 Main d8dee9 true "project"
-text 200 157 Small d8dee9 false "github.com/forgewright-ai/spark-shell"
-text 554 197 Main aeb5c2 false "▸"
+text 248 157 Small d8dee9 false "github.com/forgewright-ai/spark-shell"
+sign 552 199 16 aeb5c2 opens
 text 48 197 Main d8dee9 false "license"
-text 200 201 Small aeb5c2 false "MIT"
-text 554 241 Main aeb5c2 false "▸"
+text 248 201 Small aeb5c2 false "MIT"
+sign 552 243 16 aeb5c2 opens
 text 48 241 Main d8dee9 false "credits"
-text 200 245 Small aeb5c2 false "54 projects and their licenses"
+text 248 245 Small aeb5c2 false "54 projects and their licenses"
 text 48 285 Main d8dee9 false "installed at ~/.spark-shell"
-text 554 329 Main aeb5c2 false "▸"
+sign 552 331 16 aeb5c2 opens
 text 48 329 Main d8dee9 false "spark-shell 0.227.2"
 text 48 389 Small 88c0d0 true "windows"
 fill 464 426 100 21 4c525e
@@ -81,6 +83,7 @@ fill 457 691 1 19 aeb5c2
 fill 563 691 1 19 aeb5c2
 text 465 693 Small d8dee9 false "Super+Shift+f"
 text 48 689 Main d8dee9 false "maximize or restore the window"
+text 48 683 Small aeb5c2 false "19 more"
 text 48 720 Small aeb5c2 false "project · opens in the browser"
 fill 24 742 552 1 4c525e
 text 24 759 Small d8dee9 false "back"

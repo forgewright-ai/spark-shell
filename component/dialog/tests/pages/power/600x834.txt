@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 548 28 Small aeb5c2 false "talk"
 symbol 48 24 aeb5c2 false "s"
 symbol 58 24 aeb5c2 false "e"
@@ -13,26 +14,23 @@ symbol 158 24 aeb5c2 false "r"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "s"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "home"
-text 74 70 Small aeb5c2 false " / "
-text 95 70 Small d8dee9 false "power"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "settings"
+text 104 70 Small aeb5c2 false " / "
+text 125 70 Small d8dee9 false "power"
 fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "system"
 text 48 145 Main aeb5c2 false "restart and shut down: no logind or sudo rule"
 text 48 173 Main aeb5c2 false "here"
 text 48 233 Small 88c0d0 true "battery"
-fill 0 257 600 68 4c525e
-text 48 269 Main d8dee9 true "low battery"
-text 48 293 Main d8dee9 true "warning"
-text 248 269 Main 88c0d0 false "on"
-fill 248 290 20 2 88c0d0
-text 300 269 Main aeb5c2 false "off"
-text 48 337 Main d8dee9 false "shut down at"
-text 48 361 Main d8dee9 false "low battery"
-text 248 337 Main 88c0d0 false "on"
-fill 248 358 20 2 88c0d0
-text 300 337 Main aeb5c2 false "off"
+fill 0 257 600 44 4c525e
+fill 0 257 3 44 88c0d0
+text 48 269 Main d8dee9 true "low battery warning"
+text 328 269 Main 88c0d0 false "▰▰"
+text 358 269 Main 88c0d0 false "on"
+text 48 313 Main d8dee9 false "shut down at low battery"
+text 328 313 Main 88c0d0 false "▰▰"
+text 358 313 Main 88c0d0 false "on"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e

@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 1148 28 Small aeb5c2 false "talk"
 symbol 48 24 aeb5c2 false "s"
 symbol 58 24 aeb5c2 false "e"
@@ -13,12 +14,13 @@ symbol 158 24 aeb5c2 false "e"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "s"
 fill 24 55 1152 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "home"
-text 74 70 Small aeb5c2 false " / "
-text 95 70 Small d8dee9 false "mouse"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "settings"
+text 104 70 Small aeb5c2 false " / "
+text 125 70 Small d8dee9 false "mouse"
 fill 24 96 1152 1 4c525e
 fill 0 97 1200 44 4c525e
+fill 0 97 3 44 88c0d0
 text 48 109 Main d8dee9 true "speed"
 text 248 109 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
 text 336 105 Lead 88c0d0 false "▰"
@@ -29,9 +31,9 @@ text 248 153 Main 88c0d0 false "adaptive"
 fill 248 174 80 2 88c0d0
 text 352 153 Main aeb5c2 false "flat"
 text 48 197 Main d8dee9 false "natural scroll"
-text 248 197 Main aeb5c2 false "on"
-text 300 197 Main 88c0d0 false "off"
-fill 300 218 30 2 88c0d0
+text 248 197 Main 9ea5b2 false "▰"
+text 258 197 Main 9ea5b2 false "▱"
+text 278 197 Main aeb5c2 false "off"
 text 48 241 Main d8dee9 false "scroll speed"
 text 248 241 Main 88c0d0 false "▰▰▰▰"
 text 286 237 Lead 88c0d0 false "▰"
