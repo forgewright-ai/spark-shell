@@ -2765,7 +2765,14 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     }
                 }
                 let wx = (area.left + column).max(nx);
-                let room = if words.is_empty() { e - nx } else { (wx - m.px(16.0) - nx).max(6.0 * m.cw) };
+                // a name longer than the room before the words' column keeps its line where it and the words fit on it,
+                // the words after it: a title cut at 23 letters beside an empty half of the row ("Daft Punk - Around the ...")
+                let whole = pen.width(name, Size::Main) + m.px(16.0) + pen.width(words, Size::Small) <= e - nx;
+                let room = if words.is_empty() || whole {
+                    e - nx
+                } else {
+                    (wx - m.px(16.0) - nx).max(6.0 * m.cw)
+                };
                 let name = pen.fit(name, Size::Main, room);
                 let w = pen.text(nx, base, &name, Size::Main, if *muted { t.muted } else { t.ink }, on);
                 if !words.is_empty() {

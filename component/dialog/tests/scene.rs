@@ -3619,6 +3619,34 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
     }
 }
 
+/// A name longer than the room before the words' column keeps its line where it and its words fit there, the words
+/// after it: media's playing title was cut at 23 letters beside an empty half of the row (cyan's walk of v0.224.5).
+#[test]
+fn a_long_name_and_its_words_share_a_line_that_holds_them() {
+    let m = common::at_points(12.0);
+    let a = section_of(
+        "media",
+        json!([
+            {"id": "media:row:now", "sign": "dot", "text": "Daft Punk - Around the World", "columns": ["spotify"]},
+            {"id": "media:row:far", "sign": "blank", "text": "a title far too long for one line of this window, whatever its words", "columns": ["firefox"]}
+        ]),
+    );
+    let all = words(&build(&a, &nord(), &m, 600.0, 760.0, &[]));
+    let name = all
+        .iter()
+        .find(|w| w.0 == "Daft Punk - Around the World")
+        .unwrap_or_else(|| panic!("the whole title: {all:?}"));
+    let player = all.iter().find(|w| w.0 == "spotify").expect("its player");
+    assert!(
+        (player.2 - name.2).abs() < 8.0 && player.1 > name.1 + 28.0 * m.cw,
+        "on its line, after it: {player:?} {name:?}"
+    );
+    assert!(
+        all.iter().any(|w| w.0.ends_with('\u{2026}') && w.0.starts_with("a title far")),
+        "one that cannot fit is still cut: {all:?}"
+    );
+}
+
 /// A switch whose step asks first (the firewall's) puts its question, by Enter and by a click on its other side; the side
 /// in use asks nothing, and nothing is set before the answer.
 #[test]

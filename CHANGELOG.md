@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- Network says when the machine has no wired port; the page was blank.
+- A reminder lists done once among its steps.
+- Wi-Fi shows saved as a column, not as a check inside the network's name.
+- A long name keeps its line when it and its words fit, as media's playing
+  title does now.
+
 ## v0.225
 
 - The Gallery's exhibitions, online, from the terminal. `spark-shell theme
