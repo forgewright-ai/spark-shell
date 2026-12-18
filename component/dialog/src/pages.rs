@@ -127,8 +127,8 @@ impl App {
             View::Section(p) | View::Folder(p, _) | View::Steps(p) => PageId::of_section(&self.providers[*p].label).and_then(PageId::parent),
             View::About => Some(PageId::Place(SYSTEM_DEST)),
             View::Connections => Some(PageId::Place(SETTINGS_DEST)),
-            View::Models => PageId::of_section("connections"),
-            View::Talk => PageId::of_section("home"),
+            // home's model and talk rows stand on spark's page (line 142)
+            View::Models | View::Talk => PageId::of_section("connections"),
             _ => Some(PageId::Home),
         }
     }

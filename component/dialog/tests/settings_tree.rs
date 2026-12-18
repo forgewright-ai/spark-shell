@@ -168,6 +168,12 @@ fn spark_holds_the_connections_and_the_model() {
     a.view = View::Connections;
     assert_eq!(a.title(), "spark");
     assert!(a.items().iter().any(|it| matches!(it, Item::OpenModels)));
+    // the model's page and talk's read "spark / model" and "spark / talk" on the path line
+    for (view, here) in [(View::Models, "model"), (View::Talk, "talk")] {
+        a.view = view;
+        let p = a.path().expect("a path line");
+        assert_eq!((p.parent.as_str(), p.here.as_str()), ("spark", here));
+    }
 }
 
 /// Line 138 and red's conditions: opening network reads lan and VPN, never the firewall, whose read may ask for
