@@ -8456,21 +8456,23 @@ if [ -n "${SPARK_SHELL_PAGES:-}" ]; then
         _pr=$(command -v "$_pt") || continue
         printf '#!/bin/sh\nprintf "%%s %%s\\n" %s "$*" >> %s\nexec %s "$@"\n' "$_pt" "$_pg/calls" "$_pr" > "$_pg/bin/$_pt"; chmod +x "$_pg/bin/$_pt"
     done
-    # the drives this part stands in for no other way: a disk and a stick, never the machine's own
+    # what this part stands in for no other way, never the machine's own: the drives (a disk and a stick), the free
+    # space, the wire's address and gateway, and a name server under ROOT
     printf '#!/bin/sh\necho %s\n' "'{\"blockdevices\": [{\"name\":\"/dev/sda\",\"path\":\"/dev/sda\",\"type\":\"disk\",\"rm\":false,\"hotplug\":false,\"size\":512110190592,\"model\":\"Fixture Disk\",\"children\":[{\"name\":\"/dev/sda1\",\"path\":\"/dev/sda1\",\"type\":\"part\",\"rm\":false,\"hotplug\":false,\"size\":512109142016,\"start\":2048,\"fstype\":\"ext4\",\"mountpoints\":[\"/\"]}]}, {\"name\":\"/dev/sdb\",\"path\":\"/dev/sdb\",\"type\":\"disk\",\"rm\":true,\"hotplug\":true,\"size\":31004295168,\"model\":\"Ultra\",\"vendor\":\"SanDisk\",\"children\":[{\"name\":\"/dev/sdb1\",\"path\":\"/dev/sdb1\",\"type\":\"part\",\"rm\":true,\"hotplug\":true,\"size\":31003246592,\"start\":2048,\"label\":\"STICK\",\"fstype\":\"exfat\",\"mountpoints\":[\"/run/media/ada/STICK\"]}]}]}'" > "$_pg/bin/lsblk"
     printf '#!/bin/sh\nprintf "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/x 500000000 300000000 200000000 60%%%% /\\n"\n' > "$_pg/bin/df"
-    chmod +x "$_pg/bin/lsblk" "$_pg/bin/df"
+    printf '#!/bin/sh\ncase "$*" in\n    *route*) echo "default via 192.0.2.1 dev eth0 proto dhcp src 192.0.2.10 metric 100" ;;\n    *"dev eth0"*) echo "2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0" ;;\n    *"dev wlan0"*) echo "3: wlan0    inet 192.0.2.20/24 brd 192.0.2.255 scope global wlan0" ;;\nesac\n' > "$_pg/bin/ip"
+    chmod +x "$_pg/bin/lsblk" "$_pg/bin/df" "$_pg/bin/ip"
+    mkdir -p "$SPARK_SHELL_ROOT/etc"; printf 'nameserver 192.0.2.53\n' > "$SPARK_SHELL_ROOT/etc/resolv.conf"
     for _pc in "$XDG_STATE_HOME"/spark-shell/panel/wifi.scan "$XDG_STATE_HOME"/spark-shell/panel/scanners.status; do
         if [ -f "$_pc" ]; then { date +%s; sed 1d "$_pc"; } > "$_pc.new"; mv "$_pc.new" "$_pc"; fi
     done
-    # what no stand-in covers is written as a placeholder: the clone's folder, the machine's own name server (the wired
-    # page reads /etc/resolv.conf itself) and a hardware address
-    _pns=$(awk '$1 == "nameserver" { gsub(/\./, "\\."); print $2; exit }' /etc/resolv.conf 2>/dev/null) || _pns=''
+    # what no stand-in covers is written as a placeholder: the clone's folder and a stand-in's hardware address
     for s in $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$SRC"); do
         ( PATH=$_pg/bin:$PATH; mcp "$s" "$(rq 1 resources/read "$(jq -cn --arg u "spark-shell://$s/rows" '{uri: $u}')")" ) || :
-        ans 1 | jq -r '.result.contents[0].text' | jq . | sed -E -e "s|$H|~|g" -e "s|$REPO|~/.spark-shell|g" -e "s|name server ${_pns:-none}\"|name server 192.0.2.53\"|" \
+        ans 1 | jq -r '.result.contents[0].text' | jq . | sed -E -e "s|$H|~|g" -e "s|$REPO|~/.spark-shell|g" \
             -e 's/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/XX:XX:XX:XX:XX:XX/g' > "$_pg/$s.json"
     done
+    rm -f "$SPARK_SHELL_ROOT/etc/resolv.conf"
     _pa=$(grep -E '^(scanimage|lpinfo|lpadmin|avahi-browse) |--rescan (yes|auto)|^(wpa_cli|iwctl|nmcli|bluetoothctl|python3) (.* )?(scan|rescan|find|connect|disconnect|pair|remove|forget|power|trust|up|down|delete|modify|add_network|enable_network|select_network|reassociate|reconnect|document|photo)( |$)' "$_pg/calls" | sort -u | head -8 | tr '\n' ';')
     _pe=$(for _pf in "$_pg"/*.json; do jq -e '.rows | type == "array"' "$_pf" >/dev/null 2>&1 || printf '%s ' "${_pf##*/}"; done)
     if [ -z "$_pa" ] && [ -z "$_pe" ]; then mkdir -p "$SPARK_SHELL_PAGES" && cp "$_pg"/*.json "$SPARK_SHELL_PAGES/"

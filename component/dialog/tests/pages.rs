@@ -11,10 +11,35 @@ fn every_page_draws_as_its_baseline() {
     pages_as_kept(&PAGE_SIZES, "");
 }
 
-/// Red's condition: the fixtures hold no machine's data. A private address, a hardware address, this machine's host and
-/// user names, a serial number's shape, and the words of SPARK_PRIVACY_TERMS (the gate's list) each fail.
+/// Red's condition: the fixtures hold no machine's data.
 #[test]
 fn the_pages_hold_no_machine_data() {
+    let found: Vec<String> = page_fixtures().iter().flat_map(|(label, rows)| machine_data(label, rows)).collect();
+    assert!(found.is_empty(), "{found:?}");
+}
+
+/// The check finds what it is for: a private gateway, a hardware address and a serial number planted in a page.
+#[test]
+fn machine_data_is_found_where_it_is_planted() {
+    let (_, lan) = page_fixtures().into_iter().find(|(l, _)| l == "lan").expect("the wired page");
+    assert!(lan.contains("gateway 192.0.2.1") && machine_data("lan", &lan).is_empty());
+    // the private addresses put together here: the tree's own check refuses one written out
+    let private = |a: [u8; 4]| format!("gateway {}", a.map(|n| n.to_string()).join("."));
+    for (planted, what) in [
+        (private([192, 168, 1, 1]), "a private address"),
+        (private([10, 0, 0, 1]), "a private address"),
+        (private([172, 20, 1, 1]), "a private address"),
+        ("adapter 3c:22:fb:01:02:03".into(), "a hardware address"),
+        ("disk OM8TAP4512K1-A00".into(), "a serial's shape"),
+    ] {
+        let found = machine_data("lan", &lan.replacen("gateway 192.0.2.1", &planted, 1));
+        assert!(found.iter().any(|f| f.contains(what)), "{planted}: {found:?}");
+    }
+}
+
+/// What in a page's rows looks like a machine's own data: a private IPv4 address, a hardware address, a serial
+/// number's shape, this machine's host name or user, and a word of SPARK_PRIVACY_TERMS (the gate's list).
+fn machine_data(label: &str, rows: &str) -> Vec<String> {
     let here = |name: &str| std::env::var(name).ok().filter(|v| v.len() > 2);
     let host = std::fs::read_to_string("/etc/hostname")
         .ok()
@@ -30,46 +55,45 @@ fn the_pages_hold_no_machine_data() {
                 .collect()
         })
         .unwrap_or_default();
+    let low = rows.to_lowercase();
     let mut found = vec![];
-    for (label, rows) in page_fixtures() {
-        let low = rows.to_lowercase();
-        let mut hit = |what: &str| found.push(format!("{label}: {what}"));
-        if low.contains("192.168.") {
-            hit("a private address");
+    let mut hit = |what: String| found.push(format!("{label}: {what}"));
+    if let Some(u) = &user {
+        if low.contains(&format!("/home/{u}")) || low.contains(&format!("{u}@")) {
+            hit("this machine's user".into());
         }
-        if let Some(u) = &user {
-            if low.contains(&format!("/home/{u}")) || low.contains(&format!("{u}@")) {
-                hit("this machine's user");
-            }
+    }
+    for term in terms.iter().filter(|t| low.contains(t.as_str())) {
+        hit(format!("a listed word ({} letters)", term.len()));
+    }
+    for word in rows.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, ':' | '-' | '_' | '.'))) {
+        let w = word.trim_matches(|c: char| c == ':' || c == '.');
+        if host
+            .as_deref()
+            .is_some_and(|h| w.split(['.', ':', '-', '_']).any(|p| p.eq_ignore_ascii_case(h)))
+        {
+            hit("this machine's host name".into());
         }
-        for word in rows.split(|c: char| !(c.is_ascii_alphanumeric() || c == ':' || c == '-' || c == '_' || c == '.')) {
-            let w = word.trim_matches(|c: char| c == ':' || c == '.');
-            if host
-                .as_deref()
-                .is_some_and(|h| w.split(['.', ':', '-', '_']).any(|p| p.eq_ignore_ascii_case(h)))
-            {
-                hit("this machine's host name");
-            }
-            let parts: Vec<&str> = w.split([':', '-']).collect();
-            if parts.len() == 6 && parts.iter().all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_hexdigit())) {
-                hit(&format!("a hardware address {w}"));
-            }
-            // a serial number: capitals and digits, both, eight or more (a page's id is mixed case, a hash lowercase)
-            for p in w.split(['.', ':', '-', '_']) {
-                let digits = p.chars().filter(char::is_ascii_digit).count();
-                let capitals = p.chars().filter(char::is_ascii_uppercase).count();
-                if p.len() >= 8 && digits >= 3 && capitals >= 2 && digits + capitals == p.len() {
-                    hit(&format!("a serial's shape {p}"));
-                }
+        let octets: Vec<u8> = w.split('.').filter_map(|p| p.parse().ok()).collect();
+        if w.split('.').count() == 4 && octets.len() == 4 {
+            if matches!(octets[..], [10, ..] | [192, 168, ..]) || (octets[0] == 172 && (16..32).contains(&octets[1])) {
+                hit(format!("a private address {w}"));
             }
         }
-        for term in &terms {
-            if low.contains(term.as_str()) {
-                hit("a listed word");
+        let parts: Vec<&str> = w.split([':', '-']).collect();
+        if parts.len() == 6 && parts.iter().all(|p| p.len() == 2 && p.chars().all(|c| c.is_ascii_hexdigit())) {
+            hit(format!("a hardware address {w}"));
+        }
+        // a serial number: capitals and digits, both, eight or more (a page's id is mixed case, a hash lowercase)
+        for p in w.split(['.', ':', '-', '_']) {
+            let digits = p.chars().filter(char::is_ascii_digit).count();
+            let capitals = p.chars().filter(char::is_ascii_uppercase).count();
+            if p.len() >= 8 && digits >= 3 && capitals >= 2 && digits + capitals == p.len() {
+                hit(format!("a serial's shape {p}"));
             }
         }
     }
-    assert!(found.is_empty(), "{found:?}");
+    found
 }
 
 /// One picture a size of every page side by side, at half size, for people to look at (PAGES_PICTURES=DIR; cairo and
