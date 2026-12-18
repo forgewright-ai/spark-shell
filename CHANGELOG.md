@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.225.4
+
+- A timer rings at its end. It could ring a second late while the bar
+  was busy drawing its line.
+
 ## v0.225.3
 
 - Tests and CI only; nothing you see changes.
