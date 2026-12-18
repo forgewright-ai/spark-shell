@@ -187,7 +187,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     let said = pen.column.take();
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
-    let mut column = page_column(pen, rows, shape);
+    let mut column = said.unwrap_or_else(|| page_column(pen, rows, shape));
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if files && (matches!(row.k, K::Head(..)) || at == 0) {
@@ -246,12 +246,10 @@ fn more_line(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
 }
 
 /// A page's one value stop (line 066), from the list's edge, set from all of its rows, so a search or a live row never
-/// moves it. A list of files keeps a column a group, as its body does (line 026).
+/// moves it; a page of settings sets it from its options' rhythm. A list of files keeps a column a group, as its body
+/// does (line 026).
 fn page_column(pen: &Pen, rows: &[Row], shape: Shape) -> f64 {
     let m = pen.m;
-    if let Some(said) = pen.column {
-        return said;
-    }
     let longest = rows
         .iter()
         .filter_map(|r| match &r.k {

@@ -3026,11 +3026,10 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     for r in rows.iter_mut().filter(|r| matches!(r.k, K::Map(_))) {
         r.h = screens::height(&m, area.bottom - area.top);
     }
-    if crate::appearance::display(app) {
-        // the words of a row with no options stand at the options' column, where half the room is left for them
+    if shape.c3 {
+        // one value stop a page (line 066): a row with no options says its words at the options' column
         let room = area.right - area.left - m.px(36.0);
-        let column = choice::rhythm(app, &m, items, room).column;
-        pen.column = (column <= room / 2.0).then_some(m.px(24.0) + column);
+        pen.column = Some(m.px(shape.pad) + choice::rhythm(app, &m, items, room).column);
     }
     if candidate.is_none() && crate::appearance::gallery(&app.view) && app.input.is_empty() {
         if let Some((_, _, folder)) = &app.folder {
@@ -3068,9 +3067,8 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
     let f = frame::Frame::new(pen, g);
     let room = f.list.right - f.list.left - m.px(36.0);
     let mut rows = rows_of(app, pen, items, shape, room);
-    if crate::appearance::display(app) {
-        let column = choice::rhythm(app, &m, items, room).column;
-        pen.column = (column <= room / 2.0).then_some(m.px(24.0) + column);
+    if shape.c3 {
+        pen.column = Some(m.px(shape.pad) + choice::rhythm(app, &m, items, room).column);
     }
     if candidate.is_none() && crate::appearance::gallery(&app.view) && app.input.is_empty() {
         if let Some((_, _, folder)) = &app.folder {

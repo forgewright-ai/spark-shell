@@ -3,6 +3,7 @@
 // are the catalog's own, read back through it; the English goldens are untouched.
 mod common;
 mod grid;
+mod sheet;
 use serde_json::json;
 use spark_dialog::app::{App, Config, Provider, View};
 use spark_dialog::draw::{Size, Step};
@@ -201,4 +202,11 @@ fn every_page_in_spanish_holds_the_grid() {
     spanish();
     let found = grid::every_page(&common::PAGE_SIZES);
     assert!(found.is_empty(), "{} problems: {found:#?}", found.len());
+}
+
+/// The component sheet in this language (line 022).
+#[test]
+fn the_sheet_in_spanish_draws_each_kind_as_kept() {
+    spanish();
+    sheet::as_kept("es");
 }

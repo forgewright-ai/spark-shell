@@ -2,6 +2,7 @@
 // which a process reads once, so these tests stand alone in their own process and set it before anything is said.
 mod common;
 mod grid;
+mod sheet;
 use serde_json::json;
 use spark_dialog::app::{App, Config, Provider, View};
 use spark_dialog::draw::Step;
@@ -62,4 +63,11 @@ fn every_page_in_portuguese_holds_the_grid() {
     portuguese();
     let found = grid::every_page(&common::PAGE_SIZES);
     assert!(found.is_empty(), "{} problems: {found:#?}", found.len());
+}
+
+/// The component sheet in this language (line 022).
+#[test]
+fn the_sheet_in_portuguese_draws_each_kind_as_kept() {
+    portuguese();
+    sheet::as_kept("pt_BR");
 }

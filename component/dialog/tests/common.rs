@@ -357,6 +357,30 @@ pub fn page_scene(label: &str, rows: &str, w: f64, h: f64) -> Scene {
     scene::build(&a, &nord(), &M, w, h, &[])
 }
 
+/// The same page with its row `n` lit by a key (the component sheet, line 022).
+pub fn page_scene_lit(label: &str, rows: &str, w: f64, h: f64, n: usize) -> Scene {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let mut p = spark_dialog::app::Provider::new(label);
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(rows).unwrap_or_else(|| panic!("{label}: its rows"));
+    a.providers = vec![p];
+    a.view = spark_dialog::app::View::Section(0);
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.pixels = true;
+    a.window_focused = true;
+    (a.in_list, a.sel, a.list_keys) = (true, n, true);
+    a.framed = true;
+    a.pane_fits = scene::splits(&M, w);
+    a.size = scene::size(&a, &M, w, h);
+    scene::build(&a, &nord(), &M, w, h, &[])
+}
+
 /// A scene's words and fills, a line each, in the order drawn.
 pub fn scene_text(s: &Scene) -> String {
     let hex = |c: &[u8; 3]| format!("{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
