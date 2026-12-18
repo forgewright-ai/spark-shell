@@ -149,4 +149,24 @@ fn a_step_that_is_the_rows_own_action_is_listed_once() {
     let s = drawn(&a);
     assert_eq!(words(&s).iter().filter(|w| w.0 == "done" && w.2 < 780.0).count(), 1);
     assert!(s.hits.iter().any(|h| h.target == spark_dialog::scene::Target::Act(2)), "remove is its own step");
+    // the path line stays the page's: the lit row is the panel's name, never the path line's (line 114)
+    let path = a.path().expect("a path line");
+    assert!(path.here != "call the bank" && path.parent != "call the bank", "{:?}", (path.parent, path.here));
+}
+
+/// Line 107: a finger's long press on a row lights it and opens its actions, as F9 and a right click do; a tap on
+/// "actions" in the key row is F9.
+#[test]
+fn a_long_press_and_a_tap_on_actions_open_the_panel() {
+    let mut a = printers();
+    a.long_press = true;
+    a.clicked(0, std::time::Instant::now());
+    a.long_press = false;
+    assert!(a.panel().is_some_and(|p| p.row.text == "Office laser"), "a long press opens it");
+    a.hint_key(HintKey::Escape);
+    let s = drawn(&a);
+    let (x, y, ..) = word(&s, "F9");
+    assert_eq!(s.hit(x + 2.0, y + 4.0), Some(&spark_dialog::scene::Target::Key(HintKey::Actions)));
+    a.hint_key(HintKey::Actions);
+    assert!(a.panel().is_some(), "the tap is F9");
 }

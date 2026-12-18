@@ -2003,6 +2003,22 @@ fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_space() {
     assert!(!a.files_panel() && !a.files.pane, "Esc: the list alone");
 }
 
+/// Line 108: several files selected get the same panel, their count its title.
+#[test]
+fn several_files_selected_get_the_panel_with_their_count_as_its_title() {
+    let mut a = files();
+    (a.in_list, a.sel, a.list_keys) = (true, 2, true);
+    for _ in 0..3 {
+        a.hint_key(HintKey::Select);
+    }
+    a.hint_key(HintKey::Actions);
+    assert!(a.files_panel(), "F9: the panel");
+    let s = scene(&mut a, 600.0, 800.0);
+    let title = words(&s).into_iter().find(|w| w.0.ends_with("selected")).expect("the count");
+    assert!(title.0.starts_with('3') && title.1 >= 280.0 && title.4, "its count leads the panel: {title:?}");
+    common::picture(&a, 600.0, 834.0, "108-files-selected");
+}
+
 #[test]
 fn the_wheel_moves_the_lit_row_a_row_a_notch_and_the_list_follows() {
     // a list of files: a notch down lights the first row, the next ones move the bar, a notch up moves it back

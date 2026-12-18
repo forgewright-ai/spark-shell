@@ -70,7 +70,10 @@ fn of_row(r: &Row, call: &Call) -> Option<(Row, String, Call)> {
         .as_ref()
         .filter(|t| crate::row_kind::of(r) == crate::row_kind::RowKind::Text && same(t, call))?;
     let key = call.arguments.keys().find(|k| !tool.arguments.contains_key(*k))?;
-    let was = r.columns.first().cloned().unwrap_or_default();
+    // the undo sets the value the provider gave as its tool takes it; a column is words for a person, never sent back,
+    // so a row without one has no way back
+    let raw = r.value.clone()?;
+    let was = r.columns.first().cloned().unwrap_or_else(|| raw.clone());
     let mut will = r.clone();
     let new = call.arguments.get(key).map(said).unwrap_or_default();
     match will.columns.first_mut() {
@@ -78,7 +81,7 @@ fn of_row(r: &Row, call: &Call) -> Option<(Row, String, Call)> {
         None => will.columns.push(new),
     }
     let mut back = tool.clone();
-    back.arguments.insert(key.clone(), Value::String(was.clone()));
+    back.arguments.insert(key.clone(), Value::String(raw));
     Some((will, was, back))
 }
 

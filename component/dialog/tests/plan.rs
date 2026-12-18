@@ -171,3 +171,38 @@ fn applying_a_plan_and_its_undo_still_ask_where_the_tool_asks() {
     a.plan_undo();
     assert!(matches!(a.mode, spark_dialog::app::Mode::Confirm(_)), "the undo asks too: {:?}", a.mode);
 }
+
+/// A provider whose one row holds words its tool sets, `value` its raw value where the provider gives it; and a step
+/// that sets the port to 9090.
+fn port_row(value: Option<&str>) -> (Vec<spark_dialog::app::Provider>, spark_dialog::app::Step) {
+    let mut row = json!({"id": "net:port", "row_kind": "text", "text": "port", "columns": ["port 8080"],
+        "tool": {"name": "net_port", "arguments": {}}});
+    if let Some(v) = value {
+        row["value"] = json!(v);
+    }
+    let mut p = spark_dialog::app::Provider::new("net");
+    p.rows = spark_dialog::model::rows(&json!({"title": "net", "rows": [row]}).to_string()).unwrap();
+    let mut call = p.rows.rows[0].tool.clone().unwrap();
+    call.arguments.insert("port".into(), json!("9090"));
+    let step = spark_dialog::app::Step {
+        contract: None,
+        prov: 0,
+        call,
+        who: spark_dialog::app::Who::Model,
+        line: "port 9090".into(),
+        typed: true,
+    };
+    (vec![p], step)
+}
+
+/// Red's read of #369: a text row's undo sends back the raw value its provider gave, never its column, which is words
+/// for a person; a text row without one has no way back.
+#[test]
+fn a_text_change_undoes_to_the_raw_value_and_without_one_has_no_way_back() {
+    let (providers, step) = port_row(Some("8080"));
+    let c = spark_dialog::plan::change(&providers, &step).expect("a change with a way back");
+    assert_eq!(c.back.arguments["port"], json!("8080"), "the raw value, not \"port 8080\"");
+    assert_eq!(c.was, "port 8080", "what it was, as the row says it");
+    let (providers, step) = port_row(None);
+    assert!(spark_dialog::plan::change(&providers, &step).is_none(), "no raw value: no way back");
+}
