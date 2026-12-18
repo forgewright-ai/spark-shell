@@ -24,16 +24,20 @@ text 48 70 Small 88c0d0 false "settings"
 text 104 70 Small aeb5c2 false " / "
 text 125 70 Small d8dee9 false "microphone"
 fill 24 96 552 1 4c525e
-text 27 109 Main 88c0d0 false "✓"
-text 48 109 Main d8dee9 false "Jabra"
-fill 0 141 600 44 4c525e
-fill 0 141 3 44 88c0d0
-text 48 153 Main d8dee9 true "mute"
+fill 0 97 600 44 4c525e
+fill 0 97 3 44 88c0d0
+text 48 109 Main d8dee9 true "volume"
+text 248 109 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
+text 336 105 Lead 88c0d0 false "▰"
+text 348 109 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
+text 448 109 Main 88c0d0 false "50%"
+text 48 153 Main d8dee9 false "mute"
 text 248 153 Main 9ea5b2 false "▰"
 text 258 153 Main 9ea5b2 false "▱"
 text 278 153 Main aeb5c2 false "off"
-text 48 197 Main d8dee9 false "louder"
-text 48 241 Main d8dee9 false "quieter"
+text 48 213 Small 88c0d0 true "input"
+text 27 249 Main 88c0d0 false "✓"
+text 48 249 Main d8dee9 false "Jabra"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
@@ -47,12 +51,13 @@ fill 162 820 51 1 8c93a0
 fill 162 801 1 19 8c93a0
 fill 212 801 1 19 8c93a0
 text 170 803 Small 8c93a0 false "Enter"
-text 300 803 Small 8c93a0 false "change"
-fill 350 800 37 1 8c93a0
-fill 350 820 37 1 8c93a0
-fill 350 801 1 19 8c93a0
-fill 386 801 1 19 8c93a0
-text 358 803 Small 8c93a0 false "← →"
+text 300 803 Small d8dee9 false "change"
+fill 350 800 37 21 4c525e
+fill 350 800 37 1 aeb5c2
+fill 350 820 37 1 aeb5c2
+fill 350 801 1 19 aeb5c2
+fill 386 801 1 19 aeb5c2
+text 358 803 Small d8dee9 false "← →"
 text 438 803 Small 8c93a0 false "actions"
 fill 495 800 30 1 8c93a0
 fill 495 820 30 1 8c93a0
