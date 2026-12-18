@@ -3,7 +3,7 @@
 //! with a name and one line of facts, then each action with its key as a chip; the lit one wears the lit band. A
 //! provider's row and a file are its two kinds of thing: one model, the Sheet, and one drawing.
 use super::frame::{self, Act};
-use super::{file_facts, file_shown, list, retarget, rows_of, Area, Geo, ListSpec, Pen, Row, Shape, Target};
+use super::{file_facts, file_shown, list, rows_of, Area, Geo, ListSpec, Pen, Row, Shape, Target};
 use crate::app::{App, HintKey, Item};
 use crate::draw::Size;
 use crate::files;
@@ -86,8 +86,9 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo) {
     let own = panel.row.tool.is_some();
     let actions = panel
         .actions()
+        .into_iter()
         .enumerate()
-        .map(|(k, c)| {
+        .map(|(i, (k, c))| {
             let key = if k == 0 && own {
                 app.cfg.keys.label(HintKey::Enter).to_string()
             } else {
@@ -101,7 +102,7 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo) {
                 target: Some(Target::Act(k)),
             };
             let (mut row, _) = frame::act_row(app, &m, act, false);
-            row.pick = Some(k);
+            row.pick = Some(i);
             row
         })
         .collect();
@@ -119,7 +120,13 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo) {
             key: format!("panel\u{1f}{}", panel.row.id),
         },
     );
-    retarget(pen, mark, Target::Act);
+    // a click on an action is its step's, by its place among the row's steps
+    let steps: Vec<usize> = panel.actions().iter().map(|(k, _)| *k).collect();
+    for h in pen.hits[mark..].iter_mut() {
+        if let Target::Pick(i) = h.target {
+            h.target = Target::Act(steps.get(i).copied().unwrap_or(i));
+        }
+    }
 }
 
 /// The panel of a file, a folder or a selected set: files' own page of actions, `items` its lines, lit as the page is.

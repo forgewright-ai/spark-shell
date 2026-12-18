@@ -107,3 +107,17 @@ fn space_shows_what_the_row_shows_and_hides_it_again() {
     a.hint_key(HintKey::Actions);
     assert_eq!(a.panel_page(), None, "a panel opens with nothing shown");
 }
+
+#[test]
+fn a_step_that_is_the_rows_own_action_is_listed_once() {
+    let done = serde_json::json!({"name": "reminders_done", "arguments": {"name": "r1"}, "said": "done"});
+    let rows = serde_json::json!({"title": "reminders", "rows": [{"id": "reminders:r1", "sign": "blank", "text": "call the bank",
+        "columns": [], "tool": done, "more": [done, {"name": "reminders_delete", "arguments": {"name": "r1"}, "said": "remove"}]}]});
+    let mut a = page_app("reminders", &rows.to_string(), W, H);
+    a.hint_key(HintKey::Actions);
+    let steps: Vec<usize> = a.panel().map(|p| p.actions().iter().map(|(k, _)| *k).collect()).unwrap_or_default();
+    assert_eq!(steps, [0, 2], "done once, then remove (line 114)");
+    let s = drawn(&a);
+    assert_eq!(words(&s).iter().filter(|w| w.0 == "done").count(), 1);
+    assert!(s.hits.iter().any(|h| h.target == spark_dialog::scene::Target::Act(2)), "remove is its own step");
+}

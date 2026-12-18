@@ -13,9 +13,15 @@ pub struct Panel {
 }
 
 impl Panel {
-    /// The row's actions, as F9's list of them has always had them: its tool first, then its other steps.
-    pub fn actions(&self) -> impl Iterator<Item = &Call> {
-        self.row.tool.iter().chain(self.row.more.iter())
+    /// The row's actions, each with its place among its steps (its tool first, then its other steps), a step that is
+    /// its tool again left out: a reminder lists "done" once (line 114).
+    pub fn actions(&self) -> Vec<(usize, &Call)> {
+        let tool = self.row.tool.as_ref();
+        tool.into_iter()
+            .chain(self.row.more.iter())
+            .enumerate()
+            .filter(|(k, c)| *k == 0 || Some(*c) != tool)
+            .collect()
     }
 }
 
@@ -67,7 +73,7 @@ impl App {
     /// A key while the panel stands -> whether the panel took it. Up and Down light an action, Enter does it, Esc and
     /// F9 close the panel; any other key closes it and does on the page what it does there.
     pub(crate) fn panel_key(&mut self, key: HintKey) -> bool {
-        let Some(n) = self.panel().map(|p| p.actions().count()) else {
+        let Some(n) = self.panel().map(|p| p.actions().len()) else {
             self.panel = None;
             return false;
         };
@@ -75,7 +81,10 @@ impl App {
         match key {
             HintKey::Up => self.panel_light(lit.saturating_sub(1)),
             HintKey::Down => self.panel_light((lit + 1).min(n - 1)),
-            HintKey::Enter => self.act_step(lit),
+            HintKey::Enter => {
+                let step = self.panel().and_then(|p| p.actions().get(lit).map(|(k, _)| *k)).unwrap_or(lit);
+                self.act_step(step)
+            }
             HintKey::Escape | HintKey::Actions => self.panel = None,
             HintKey::Char(' ') | HintKey::Select => self.panel_shows = !self.panel_shows,
             _ => {
