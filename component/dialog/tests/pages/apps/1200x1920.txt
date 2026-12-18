@@ -17,7 +17,7 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "apps"
 fill 24 96 1152 1 4c525e
-fill 0 97 1200 44 4c525e
+fill 0 97 640 44 4c525e
 text 48 109 Main d8dee9 true "terminal"
 text 48 169 Small 88c0d0 true "others"
 text 48 205 Main d8dee9 false "firefox"
@@ -26,6 +26,15 @@ text 48 293 Main d8dee9 false "gone"
 text 48 337 Main d8dee9 false "micro"
 text 48 381 Main d8dee9 false "player"
 text 48 441 Main d8dee9 false "choose the allowed apps"
+fill 640 105 1 1759 4c525e
+text 688 109 Small 88c0d0 true "terminal"
+fill 1113 174 51 21 4c525e
+fill 1113 174 51 1 aeb5c2
+fill 1113 194 51 1 aeb5c2
+fill 1113 175 1 19 aeb5c2
+fill 1163 175 1 19 aeb5c2
+text 1121 177 Small d8dee9 false "Enter"
+text 676 173 Main d8dee9 false "open"
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

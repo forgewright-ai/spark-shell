@@ -19,6 +19,7 @@ use layout::{list, ListSpec};
 
 pub(crate) mod card;
 mod choice;
+mod columns;
 mod frame;
 mod layout;
 mod screens;
@@ -420,6 +421,12 @@ const WIDE_MIN: f64 = 1280.0;
 const WIDE_LIST: f64 = 696.0;
 const WIDE_PAGE: f64 = 780.0;
 
+/// How many columns full screen gives a page in a window this wide (#a6-home-redesign, lines 126 to 129): one, two
+/// from 1200, three from scene/columns.rs's THREE_MIN.
+pub fn columns(m: &Metrics, w: f64) -> usize {
+    columns::count(m, w)
+}
+
 /// Whether a window is wide: the lit thing's page stands beside the list without being asked for.
 pub fn wide(m: &Metrics, w: f64) -> bool {
     w >= m.px(WIDE_MIN)
@@ -484,7 +491,9 @@ impl Geo {
         // the grid's rows always keep the message's line, as the grid kept its status row: a list of files says
         // the lit file there. The rows in pixels give it room only while there is something to say
         let trial = app.trial_card().is_some();
-        let status = k == Kind::Grid || trial || message(app, k).is_some();
+        // in full screen's columns the lit row's sentence stands in its column: the foot says only a reply (line 133)
+        let beside = columns::count(m, w) > 1 && columns::takes(app, k) && app.reply.is_none();
+        let status = k == Kind::Grid || trial || (message(app, k).is_some() && !beside);
         let top = if path { m.px(PATH_RULE) + 1.0 } else { m.px(HEAD) };
         // a list cut at its bottom keeps air over the message (v0.176.3: its words stood 8 px under the cut row)
         let room = match (trial, status) {
@@ -915,7 +924,9 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         icon_clip: (g.inset, g.top, w - 2.0 * g.inset, g.bottom - g.top),
         ..Scene::default()
     };
+    let in_columns = columns::draw(app, &mut pen, &g, &items, k);
     match k {
+        _ if in_columns => {}
         Kind::Grid => {
             scene.grid = Some(GridBody {
                 x: g.grid_x(m),
@@ -936,7 +947,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     }
     if app.trial_card().is_some() {
         card::draw(app, &mut pen, &g);
-    } else if g.status {
+    } else if g.status && !(in_columns && app.reply.is_none()) {
         status(app, &mut pen, &g, k);
     }
     g.keys.draw(&mut pen, &g);
@@ -3041,6 +3052,13 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         (None, Some(r)) => wall_poster(app, pen, whole, r),
         (None, None) => whole,
     };
+    page_in(app, pen, area, items, candidate.is_some());
+}
+
+/// A section's page in an area: the window's whole body, or full screen's middle column (line 126).
+fn page_in(app: &App, pen: &mut Pen, area: Area, items: &[Item], poster: bool) {
+    let m = *pen.m;
+    let shape = Shape::PAGE;
     // a work's page shows the rows its provider gives, each one (v0.172). It once left out what a theme keeps as
     // it is, and with those every row that had no second words: Duplicate was no longer drawn and still took the
     // keys, so the row lit was not the row Enter ran, and a click on Export duplicated the theme
@@ -3054,7 +3072,7 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         let column = choice::rhythm(app, &m, items, room).column;
         pen.column = (column <= room / 2.0).then_some(m.px(24.0) + column);
     }
-    if candidate.is_none() && crate::appearance::gallery(&app.view) && app.input.is_empty() {
+    if !poster && crate::appearance::gallery(&app.view) && app.input.is_empty() {
         if let Some((_, _, folder)) = &app.folder {
             if let Some(r) = folder.rows.first().filter(|r| r.id.starts_with("theme:apply:") && r.chip.len() >= 3) {
                 rows.insert(
@@ -3612,13 +3630,19 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         frame::draw(app, pen, &f, look, &key);
         return;
     }
-    let rows = place_rows(app, pen, items, whole.right - whole.left - m.px(36.0));
-    pen.column = wide_column(app, &m, items, whole.right - whole.left);
+    place_in(app, pen, whole, items, key);
+}
+
+/// A place's rows in an area: the window's whole body, or full screen's middle column (line 126).
+fn place_in(app: &App, pen: &mut Pen, area: Area, items: &[Item], key: String) {
+    let m = *pen.m;
+    let rows = place_rows(app, pen, items, area.right - area.left - m.px(36.0));
+    pen.column = wide_column(app, &m, items, area.right - area.left);
     list(
         pen,
         &rows,
         ListSpec {
-            area: whole,
+            area,
             lit: lit(app),
             focus: list_focus(app),
             shape: Shape::PLACE,
@@ -3805,6 +3829,35 @@ fn settings_column(m: &Metrics, rows: &[Row]) -> f64 {
     (names + m.px(48.0)).max(m.px(176.0))
 }
 
+/// The settings' list in an area: the window's whole body, or a column of full screen's (line 126).
+fn settings_in(app: &App, pen: &mut Pen, area: Area, items: &[Item]) {
+    let m = *pen.m;
+    let rows = rows_of(app, pen, items, SETTINGS_SHAPE, area.right - area.left - m.px(36.0));
+    pen.column = Some(settings_column(&m, &rows));
+    list(
+        pen,
+        &rows,
+        ListSpec {
+            area,
+            lit: lit(app),
+            focus: list_focus(app),
+            shape: SETTINGS_SHAPE,
+            scroll: app.scroll,
+            key: format!("settings\u{1f}{}", app.input),
+        },
+    );
+}
+
+/// The settings' list's shape: a setting one line, its groups apart.
+const SETTINGS_SHAPE: Shape = Shape {
+    two: false,
+    narrow: false,
+    still: false,
+    pad: 24.0,
+    c3: false,
+    facts: false,
+};
+
 /// Settings (v0.169, as home): its groups named small, a setting one line, its name and what it is set to now in a
 /// column. What was typed finds settings with no headings, in the same rows.
 fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
@@ -3835,21 +3888,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     };
     let key = format!("settings\u{1f}{}", app.input);
     if !wide(&m, g.w) {
-        let rows = rows_of(app, pen, items, shape, whole.right - whole.left - m.px(36.0));
-        pen.column = Some(settings_column(&m, &rows));
-        list(
-            pen,
-            &rows,
-            ListSpec {
-                area: whole,
-                lit: lit(app),
-                focus: list_focus(app),
-                shape,
-                scroll: app.scroll,
-                key,
-            },
-        );
-        return;
+        return settings_in(app, pen, whole, items);
     }
     // a wide window (v0.161, the frame since v0.174): the list keeps its column, the lit setting's page stands beside
     // it in large type, its rows as its page has them; a click on the page opens the setting

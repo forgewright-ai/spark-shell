@@ -22,36 +22,45 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "bluetooth"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 935 454b57
-fill 1480 97 440 935 454b57
-text 48 109 Small 88c0d0 true "fixture adapter (XX:XX:XX:XX:XX:XX)"
-fill 0 133 696 44 4c525e
-text 48 145 Main 88c0d0 false "●"
-text 68 145 Main d8dee9 true "MAJOR V"
-text 48 189 Main d8dee9 false "○"
-text 68 189 Main d8dee9 false "Buds"
-text 48 233 Main d8dee9 false "bluetooth"
-text 248 233 Main 88c0d0 false "on"
-fill 248 254 20 2 88c0d0
-text 300 233 Main aeb5c2 false "off"
-text 48 293 Main d8dee9 false "find new devices"
-text 792 140 Title d8dee9 false "MAJOR V"
-fill 1779 114 51 21 4c525e
-fill 1779 114 51 1 aeb5c2
-fill 1779 134 51 1 aeb5c2
-fill 1779 115 1 19 aeb5c2
-fill 1829 115 1 19 aeb5c2
-text 1787 117 Small d8dee9 false "Enter"
-text 1528 113 Main d8dee9 false "disconnect"
-text 1838 157 Main aeb5c2 false "▸"
-fill 1800 158 30 21 4c525e
-fill 1800 158 30 1 aeb5c2
-fill 1800 178 30 1 aeb5c2
-fill 1800 159 1 19 aeb5c2
-fill 1829 159 1 19 aeb5c2
-text 1808 161 Small d8dee9 false "F3"
-text 1528 157 Main d8dee9 false "view"
-text 1528 201 Main d8dee9 false "remove"
+text 566 109 Small 88c0d0 true "fixture adapter (XX:XX:XX:XX:XX:XX)"
+fill 518 133 720 44 4c525e
+text 566 145 Main 88c0d0 false "●"
+text 586 145 Main d8dee9 true "MAJOR V"
+text 566 189 Main d8dee9 false "○"
+text 586 189 Main d8dee9 false "Buds"
+text 566 233 Main d8dee9 false "bluetooth"
+text 766 233 Main 88c0d0 false "on"
+fill 766 254 20 2 88c0d0
+text 818 233 Main aeb5c2 false "off"
+text 566 293 Main d8dee9 false "find new devices"
+fill 0 97 518 935 454b57
+text 48 109 Small 88c0d0 true "connect"
+fill 0 133 518 44 4c525e
+text 472 145 Main aeb5c2 false "▸"
+text 76 145 Main d8dee9 true "bluetooth"
+text 200 149 Small aeb5c2 false "devices nearby"
+text 48 205 Small 88c0d0 true "you"
+text 472 241 Main aeb5c2 false "▸"
+text 76 241 Main d8dee9 false "spark"
+text 200 245 Small aeb5c2 false "tools, the model and talk"
+fill 1238 105 1 919 4c525e
+text 1286 109 Small 88c0d0 true "MAJOR V"
+fill 1815 174 51 21 4c525e
+fill 1815 174 51 1 aeb5c2
+fill 1815 194 51 1 aeb5c2
+fill 1815 175 1 19 aeb5c2
+fill 1865 175 1 19 aeb5c2
+text 1823 177 Small d8dee9 false "Enter"
+text 1274 173 Main d8dee9 false "disconnect"
+text 1874 217 Main aeb5c2 false "▸"
+fill 1836 218 30 21 4c525e
+fill 1836 218 30 1 aeb5c2
+fill 1836 238 30 1 aeb5c2
+fill 1836 219 1 19 aeb5c2
+fill 1865 219 1 19 aeb5c2
+text 1844 221 Small d8dee9 false "F3"
+text 1274 217 Main d8dee9 false "view"
+text 1274 261 Main d8dee9 false "remove"
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

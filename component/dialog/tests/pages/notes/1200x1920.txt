@@ -18,8 +18,18 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "notes"
 fill 24 96 1152 1 4c525e
-fill 0 97 1200 44 4c525e
+fill 0 97 640 44 4c525e
 text 48 109 Main d8dee9 true "new note"
+fill 640 105 1 1759 4c525e
+text 688 109 Small 88c0d0 true "new note"
+text 688 136 Main aeb5c2 false "a blank note, in the editor"
+fill 1113 200 51 21 4c525e
+fill 1113 200 51 1 aeb5c2
+fill 1113 220 51 1 aeb5c2
+fill 1113 201 1 19 aeb5c2
+fill 1163 201 1 19 aeb5c2
+text 1121 203 Small d8dee9 false "Enter"
+text 676 199 Main d8dee9 false "open"
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

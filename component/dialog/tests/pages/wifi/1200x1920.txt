@@ -18,8 +18,8 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "wi-fi"
 fill 24 96 1152 1 4c525e
-fill 0 97 1200 44 4c525e
-text 654 109 Main aeb5c2 false "▸"
+fill 0 97 640 44 4c525e
+text 594 109 Main aeb5c2 false "▸"
 text 48 109 Main d8dee9 true "connection settings"
 text 48 169 Main 88c0d0 false "●"
 text 68 169 Main d8dee9 false "home"
@@ -28,6 +28,16 @@ text 200 217 Small aeb5c2 false "not ready to join"
 text 48 257 Main d8dee9 false "open ▂▄░░"
 text 200 261 Small aeb5c2 false "not ready to join"
 text 48 301 Main d8dee9 false "old ✓ saved"
+fill 640 105 1 1759 4c525e
+text 688 109 Small 88c0d0 true "connection settings"
+text 1154 173 Main aeb5c2 false "▸"
+fill 1095 174 51 21 4c525e
+fill 1095 174 51 1 aeb5c2
+fill 1095 194 51 1 aeb5c2
+fill 1095 175 1 19 aeb5c2
+fill 1145 175 1 19 aeb5c2
+text 1103 177 Small d8dee9 false "Enter"
+text 676 173 Main d8dee9 false "open"
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

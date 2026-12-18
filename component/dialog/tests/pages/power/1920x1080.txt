@@ -18,32 +18,33 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "power"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 935 454b57
-fill 1480 97 440 935 454b57
-text 48 109 Small 88c0d0 true "system"
-text 48 145 Main aeb5c2 false "restart and shut down: no logind or sudo rule here"
-text 48 205 Small 88c0d0 true "battery"
-fill 0 229 696 68 4c525e
-text 48 241 Main d8dee9 true "low battery"
-text 48 265 Main d8dee9 true "warning"
-text 248 241 Main 88c0d0 false "on"
-fill 248 262 20 2 88c0d0
-text 300 241 Main aeb5c2 false "off"
-text 48 309 Main d8dee9 false "shut down at"
-text 48 333 Main d8dee9 false "low battery"
-text 248 309 Main 88c0d0 false "on"
-fill 248 330 20 2 88c0d0
-text 300 309 Main aeb5c2 false "off"
-text 792 164 Title2 d8dee9 false "low battery warning"
-text 792 306 Small aeb5c2 false "windows"
-text 792 328 Main d8dee9 false "none open"
-fill 1797 114 51 21 4c525e
-fill 1797 114 51 1 aeb5c2
-fill 1797 134 51 1 aeb5c2
-fill 1797 115 1 19 aeb5c2
-fill 1847 115 1 19 aeb5c2
-text 1805 117 Small d8dee9 false "Enter"
-text 1528 113 Main d8dee9 false "turn off"
+text 566 109 Small 88c0d0 true "system"
+text 566 145 Main aeb5c2 false "restart and shut down: no logind or sudo rule here"
+text 566 205 Small 88c0d0 true "battery"
+fill 518 229 720 68 4c525e
+text 566 241 Main d8dee9 true "low battery"
+text 566 265 Main d8dee9 true "warning"
+text 766 241 Main 88c0d0 false "on"
+fill 766 262 20 2 88c0d0
+text 818 241 Main aeb5c2 false "off"
+text 566 309 Main d8dee9 false "shut down at"
+text 566 333 Main d8dee9 false "low battery"
+text 766 309 Main 88c0d0 false "on"
+fill 766 330 20 2 88c0d0
+text 818 309 Main aeb5c2 false "off"
+fill 0 97 518 935 454b57
+text 48 109 Small 88c0d0 true "you"
+fill 0 133 518 44 4c525e
+text 472 145 Main aeb5c2 false "▸"
+text 76 145 Main d8dee9 true "power"
+text 200 149 Small aeb5c2 false "lock, suspend, restart"
+text 472 189 Main aeb5c2 false "▸"
+text 76 189 Main d8dee9 false "spark"
+text 200 193 Small aeb5c2 false "tools, the model and talk"
+fill 1238 105 1 919 4c525e
+text 1286 109 Small 88c0d0 true "low battery warning"
+text 1286 149 Small aeb5c2 false "windows"
+text 1286 171 Main d8dee9 false "none open"
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

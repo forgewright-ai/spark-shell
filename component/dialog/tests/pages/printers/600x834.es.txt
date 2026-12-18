@@ -24,13 +24,13 @@ text 46 70 Small 88c0d0 false "inicio"
 text 88 70 Small aeb5c2 false " / "
 text 109 70 Small d8dee9 false "impresión"
 fill 24 96 552 1 4c525e
-text 48 101 Main d8dee9 false "printing"
-fill 0 125 600 44 4c525e
-text 554 137 Main aeb5c2 false "▸"
-text 48 137 Main d8dee9 true "Office laser"
-text 200 141 Small aeb5c2 false "default, ready"
-text 554 181 Main aeb5c2 false "▸"
-text 48 181 Main d8dee9 false "añadir una impresora"
+text 48 109 Small 88c0d0 true "impresoras"
+fill 0 133 600 44 4c525e
+text 554 145 Main aeb5c2 false "▸"
+text 48 145 Main d8dee9 true "Office laser"
+text 200 149 Small aeb5c2 false "default, ready"
+text 554 189 Main aeb5c2 false "▸"
+text 48 189 Main d8dee9 false "añadir una impresora"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e

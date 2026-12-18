@@ -1,0 +1,98 @@
+//! Full screen's columns (#a6-home-redesign, lines 126 to 133), drawn from every recorded section's rows.
+mod common;
+use common::*;
+use spark_dialog::app::{App, Config, Provider, View, SETTINGS_DEST};
+use spark_dialog::draw::Size;
+use spark_dialog::scene;
+
+/// Every recorded section as a running provider, the bar's page open with its first row lit.
+fn bar_page() -> App {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    for (label, rows) in page_fixtures() {
+        let mut p = Provider::new(&label);
+        p.ready = true;
+        p.rows = spark_dialog::model::rows(&rows).unwrap();
+        a.providers.push(p);
+    }
+    a.pixels = true;
+    a.window_focused = true;
+    a.rest_light();
+    a.framed = true;
+    let bar = a.providers.iter().position(|p| p.label == "bar").unwrap();
+    a.view = View::Section(bar);
+    a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+    (a.in_list, a.sel) = (true, 0);
+    a
+}
+
+fn at(a: &mut App, w: f64, h: f64) -> scene::Scene {
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    frame(a, w, h)
+}
+
+/// Line 128: one column in the window, two from 1200, three from 1600.
+#[test]
+fn the_window_is_one_column_two_from_1200_three_from_1600() {
+    for (w, n) in [(600.0, 1), (1199.0, 1), (1200.0, 2), (1599.0, 2), (1600.0, 3), (1920.0, 3)] {
+        assert_eq!(scene::columns(&M, w), n, "{w}");
+    }
+}
+
+/// Lines 126 and 127: on the wide screen the settings' list, the bar's page, then its lit row's level or sentence; on
+/// the turned screen the page whole in 640 and the rest beside it. Each page's list is the first drawn.
+#[test]
+fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
+    let mut a = bar_page();
+    let wide = at(&mut a, 1920.0, 1080.0);
+    let page = &wide.lists[0];
+    assert_eq!((page.x, page.w), (518.0, 720.0), "the page in the middle");
+    let bar = words(&wide).into_iter().find(|w| w.0 == "bar" && w.1 < 518.0 && w.2 > page.y).expect("bar in the settings' list");
+    assert!(
+        fills(&wide, LIT).iter().any(|f| f.0 == 0.0 && f.2 == 518.0 && f.1 <= bar.2 && f.1 + f.3 > bar.2),
+        "bar lit there"
+    );
+    assert!(words(&wide).iter().any(|w| w.0 == "language & region" && w.1 < 518.0), "the settings' list");
+    let tall = at(&mut a, 1200.0, 1920.0);
+    let page = &tall.lists[0];
+    assert_eq!((page.x, page.w), (0.0, 640.0), "the page whole, in 640");
+    assert!(!words(&tall).iter().any(|w| w.0 == "language & region"), "no parent column on the turned screen");
+    // every row of the bar's page shows without a scroll (line 127)
+    let rows = a.items().len();
+    let drawn = words(&tall).into_iter().filter(|w| w.1 < 640.0 && w.2 > page.y).count();
+    assert!(drawn >= rows / 2, "{drawn} words for {rows} rows");
+    assert!(!words(&tall).iter().any(|w| w.0.ends_with(" more")), "nothing cut");
+}
+
+/// Lines 126 and 131: a row with no level under it says its sentence in the third column, written for a person,
+/// never the tool's description; the window's foot says nothing of it in full screen (line 133).
+#[test]
+fn a_rows_sentence_stands_in_the_third_column_never_its_tools_description() {
+    let mut a = bar_page();
+    let bar = a.providers.iter().position(|p| p.label == "bar").unwrap();
+    a.providers[bar].tools = spark_dialog::model::tools(&serde_json::json!({"tools": [
+        {"name": "bar_top", "description": "Put the bar at the top edge. Requires human authorization."}]}));
+    let place = a.providers[bar].rows.rows.iter().position(|r| r.text == "place").expect("the place row");
+    a.providers[bar].rows.rows[place].line = Some("Where the bar sits on the screen.".into());
+    let lit = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Row(_, r) if *r == place))
+        .unwrap();
+    a.sel = lit;
+    for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
+        let s = at(&mut a, w, h);
+        let said = words(&s).into_iter().find(|t| t.0 == "Where the bar sits on the screen.").expect("the sentence");
+        assert!(said.1 > 640.0 && said.3 == Size::Main, "in the next column: {said:?}");
+        assert!(!words(&s).iter().any(|t| t.0.contains("Requires human authorization")), "no model text");
+        let foot = s.steps.iter().filter(|st| matches!(st, spark_dialog::draw::Step::Text { y, text, .. } if *y > h - 120.0 && text.contains("Where the bar"))).count();
+        assert_eq!(foot, 0, "nothing at the foot at {w}");
+    }
+}

@@ -21,9 +21,7 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "firewall"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 935 454b57
-fill 1480 97 440 935 454b57
-fill 0 97 696 44 4c525e
+fill 0 97 640 44 4c525e
 text 48 109 Main d8dee9 true "firewall"
 text 248 109 Main aeb5c2 false "on"
 text 300 109 Main 88c0d0 false "off"
@@ -31,11 +29,7 @@ fill 300 130 30 2 88c0d0
 text 48 153 Main d8dee9 false "default traffic"
 text 222 157 Small aeb5c2 false "inbound drop · outbound accept"
 text 48 197 Main d8dee9 false "add a rule"
-text 792 140 Title d8dee9 false "firewall"
-text 1528 113 Main d8dee9 false " "
-text 1548 113 Main d8dee9 false "on"
-text 1528 157 Main 88c0d0 false "✓"
-text 1548 157 Main d8dee9 false "off"
+fill 640 105 1 919 4c525e
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

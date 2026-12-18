@@ -21,17 +21,17 @@ text 46 70 Small 88c0d0 false "inicio"
 text 88 70 Small aeb5c2 false " / "
 text 109 70 Small d8dee9 false "sonido"
 fill 24 96 552 1 4c525e
-text 48 101 Main d8dee9 false "sound"
-text 48 137 Main 88c0d0 false "✓"
-text 68 137 Main d8dee9 false "Jabra"
-fill 0 169 600 44 4c525e
-text 68 181 Main d8dee9 true "HDMI"
-text 68 225 Main d8dee9 false "silenciar"
-text 248 225 Main aeb5c2 false "activado"
-text 352 225 Main 88c0d0 false "desactivado"
-fill 352 246 110 2 88c0d0
-text 68 269 Main d8dee9 false "más volumen"
-text 68 313 Main d8dee9 false "menos volumen"
+text 48 109 Small 88c0d0 true "sonido"
+text 48 145 Main 88c0d0 false "✓"
+text 68 145 Main d8dee9 false "Jabra"
+fill 0 177 600 44 4c525e
+text 68 189 Main d8dee9 true "HDMI"
+text 68 233 Main d8dee9 false "silenciar"
+text 248 233 Main aeb5c2 false "activado"
+text 352 233 Main 88c0d0 false "desactivado"
+fill 352 254 110 2 88c0d0
+text 68 277 Main d8dee9 false "más volumen"
+text 68 321 Main d8dee9 false "menos volumen"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e

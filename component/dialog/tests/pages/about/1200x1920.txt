@@ -19,191 +19,201 @@ text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "about"
 fill 24 96 1152 1 4c525e
 text 48 109 Main d8dee9 false "released 18 Dec 2026"
-fill 0 141 1200 44 4c525e
+fill 0 141 640 44 4c525e
 text 48 153 Main d8dee9 true "project"
 text 200 157 Small aeb5c2 false "github.com/forgewright-ai/spark-shell"
-text 654 197 Main aeb5c2 false "▸"
+text 594 197 Main aeb5c2 false "▸"
 text 48 197 Main d8dee9 false "license"
 text 200 201 Small aeb5c2 false "MIT"
-text 654 241 Main aeb5c2 false "▸"
+text 594 241 Main aeb5c2 false "▸"
 text 48 241 Main d8dee9 false "credits"
 text 200 245 Small aeb5c2 false "54 projects and their licenses"
 text 48 285 Main d8dee9 false "installed at ~/.spark-shell"
-text 654 329 Main aeb5c2 false "▸"
+text 594 329 Main aeb5c2 false "▸"
 text 48 329 Main d8dee9 false "spark-shell 0.227.2"
 text 48 389 Small 88c0d0 true "windows"
-fill 564 426 100 21 4c525e
-fill 564 426 100 1 aeb5c2
-fill 564 446 100 1 aeb5c2
-fill 564 427 1 19 aeb5c2
-fill 663 427 1 19 aeb5c2
-text 572 429 Small d8dee9 false "Super+Return"
+fill 504 426 100 21 4c525e
+fill 504 426 100 1 aeb5c2
+fill 504 446 100 1 aeb5c2
+fill 504 427 1 19 aeb5c2
+fill 603 427 1 19 aeb5c2
+text 512 429 Small d8dee9 false "Super+Return"
 text 48 425 Main d8dee9 false "open a terminal"
-fill 599 470 65 21 4c525e
-fill 599 470 65 1 aeb5c2
-fill 599 490 65 1 aeb5c2
-fill 599 471 1 19 aeb5c2
-fill 663 471 1 19 aeb5c2
-text 607 473 Small d8dee9 false "Super+q"
+fill 539 470 65 21 4c525e
+fill 539 470 65 1 aeb5c2
+fill 539 490 65 1 aeb5c2
+fill 539 471 1 19 aeb5c2
+fill 603 471 1 19 aeb5c2
+text 547 473 Small d8dee9 false "Super+q"
 text 48 469 Main d8dee9 false "close the window"
-fill 571 514 93 21 4c525e
-fill 571 514 93 1 aeb5c2
-fill 571 534 93 1 aeb5c2
-fill 571 515 1 19 aeb5c2
-fill 663 515 1 19 aeb5c2
-text 579 517 Small d8dee9 false "Super+arrow"
+fill 511 514 93 21 4c525e
+fill 511 514 93 1 aeb5c2
+fill 511 534 93 1 aeb5c2
+fill 511 515 1 19 aeb5c2
+fill 603 515 1 19 aeb5c2
+text 519 517 Small d8dee9 false "Super+arrow"
 text 48 513 Main d8dee9 false "focus a window"
-fill 536 558 128 21 4c525e
-fill 536 558 128 1 aeb5c2
-fill 536 578 128 1 aeb5c2
-fill 536 559 1 19 aeb5c2
-fill 663 559 1 19 aeb5c2
-text 544 561 Small d8dee9 false "Super+Ctrl+arrow"
-text 48 557 Main d8dee9 false "place the window at a half, a quarter, then on …"
-fill 494 602 170 21 4c525e
-fill 494 602 170 1 aeb5c2
-fill 494 622 170 1 aeb5c2
-fill 494 603 1 19 aeb5c2
-fill 663 603 1 19 aeb5c2
-text 502 605 Small d8dee9 false "Super+Ctrl+arrow twice"
+fill 476 558 128 21 4c525e
+fill 476 558 128 1 aeb5c2
+fill 476 578 128 1 aeb5c2
+fill 476 559 1 19 aeb5c2
+fill 603 559 1 19 aeb5c2
+text 484 561 Small d8dee9 false "Super+Ctrl+arrow"
+text 48 557 Main d8dee9 false "place the window at a half, a quarter, th…"
+fill 434 602 170 21 4c525e
+fill 434 602 170 1 aeb5c2
+fill 434 622 170 1 aeb5c2
+fill 434 603 1 19 aeb5c2
+fill 603 603 1 19 aeb5c2
+text 442 605 Small d8dee9 false "Super+Ctrl+arrow twice"
 text 48 601 Main d8dee9 false "send the window to the next screen"
-fill 529 646 135 21 4c525e
-fill 529 646 135 1 aeb5c2
-fill 529 666 135 1 aeb5c2
-fill 529 647 1 19 aeb5c2
-fill 663 647 1 19 aeb5c2
-text 537 649 Small d8dee9 false "Super+Shift+arrow"
+fill 469 646 135 21 4c525e
+fill 469 646 135 1 aeb5c2
+fill 469 666 135 1 aeb5c2
+fill 469 647 1 19 aeb5c2
+fill 603 647 1 19 aeb5c2
+text 477 649 Small d8dee9 false "Super+Shift+arrow"
 text 48 645 Main d8dee9 false "move the window"
-fill 557 690 107 21 4c525e
-fill 557 690 107 1 aeb5c2
-fill 557 710 107 1 aeb5c2
-fill 557 691 1 19 aeb5c2
-fill 663 691 1 19 aeb5c2
-text 565 693 Small d8dee9 false "Super+Shift+f"
+fill 497 690 107 21 4c525e
+fill 497 690 107 1 aeb5c2
+fill 497 710 107 1 aeb5c2
+fill 497 691 1 19 aeb5c2
+fill 603 691 1 19 aeb5c2
+text 505 693 Small d8dee9 false "Super+Shift+f"
 text 48 689 Main d8dee9 false "maximize or restore the window"
-fill 599 734 65 21 4c525e
-fill 599 734 65 1 aeb5c2
-fill 599 754 65 1 aeb5c2
-fill 599 735 1 19 aeb5c2
-fill 663 735 1 19 aeb5c2
-text 607 737 Small d8dee9 false "Super+m"
+fill 539 734 65 21 4c525e
+fill 539 734 65 1 aeb5c2
+fill 539 754 65 1 aeb5c2
+fill 539 735 1 19 aeb5c2
+fill 603 735 1 19 aeb5c2
+text 547 737 Small d8dee9 false "Super+m"
 text 48 733 Main d8dee9 false "minimize the window"
-fill 571 778 93 21 4c525e
-fill 571 778 93 1 aeb5c2
-fill 571 798 93 1 aeb5c2
-fill 571 779 1 19 aeb5c2
-fill 663 779 1 19 aeb5c2
-text 579 781 Small d8dee9 false "Super+minus"
+fill 511 778 93 21 4c525e
+fill 511 778 93 1 aeb5c2
+fill 511 798 93 1 aeb5c2
+fill 511 779 1 19 aeb5c2
+fill 603 779 1 19 aeb5c2
+text 519 781 Small d8dee9 false "Super+minus"
 text 48 777 Main d8dee9 false "bring back a window from the pad"
-fill 529 822 135 21 4c525e
-fill 529 822 135 1 aeb5c2
-fill 529 842 135 1 aeb5c2
-fill 529 823 1 19 aeb5c2
-fill 663 823 1 19 aeb5c2
-text 537 825 Small d8dee9 false "Super+Shift+Space"
+fill 469 822 135 21 4c525e
+fill 469 822 135 1 aeb5c2
+fill 469 842 135 1 aeb5c2
+fill 469 823 1 19 aeb5c2
+fill 603 823 1 19 aeb5c2
+text 477 825 Small d8dee9 false "Super+Shift+Space"
 text 48 821 Main d8dee9 false "float or tile the window"
-fill 599 866 65 21 4c525e
-fill 599 866 65 1 aeb5c2
-fill 599 886 65 1 aeb5c2
-fill 599 867 1 19 aeb5c2
-fill 663 867 1 19 aeb5c2
-text 607 869 Small d8dee9 false "Super+f"
+fill 539 866 65 21 4c525e
+fill 539 866 65 1 aeb5c2
+fill 539 886 65 1 aeb5c2
+fill 539 867 1 19 aeb5c2
+fill 603 867 1 19 aeb5c2
+text 547 869 Small d8dee9 false "Super+f"
 text 48 865 Main d8dee9 false "make the window full screen"
-fill 599 910 65 21 4c525e
-fill 599 910 65 1 aeb5c2
-fill 599 930 65 1 aeb5c2
-fill 599 911 1 19 aeb5c2
-fill 663 911 1 19 aeb5c2
-text 607 913 Small d8dee9 false "Super+w"
+fill 539 910 65 21 4c525e
+fill 539 910 65 1 aeb5c2
+fill 539 930 65 1 aeb5c2
+fill 539 911 1 19 aeb5c2
+fill 603 911 1 19 aeb5c2
+text 547 913 Small d8dee9 false "Super+w"
 text 48 909 Main d8dee9 false "tabbed layout"
-fill 557 954 107 21 4c525e
-fill 557 954 107 1 aeb5c2
-fill 557 974 107 1 aeb5c2
-fill 557 955 1 19 aeb5c2
-fill 663 955 1 19 aeb5c2
-text 565 957 Small d8dee9 false "Super+Shift+s"
+fill 497 954 107 21 4c525e
+fill 497 954 107 1 aeb5c2
+fill 497 974 107 1 aeb5c2
+fill 497 955 1 19 aeb5c2
+fill 603 955 1 19 aeb5c2
+text 505 957 Small d8dee9 false "Super+Shift+s"
 text 48 953 Main d8dee9 false "stacked layout"
-fill 599 998 65 21 4c525e
-fill 599 998 65 1 aeb5c2
-fill 599 1018 65 1 aeb5c2
-fill 599 999 1 19 aeb5c2
-fill 663 999 1 19 aeb5c2
-text 607 1001 Small d8dee9 false "Super+e"
+fill 539 998 65 21 4c525e
+fill 539 998 65 1 aeb5c2
+fill 539 1018 65 1 aeb5c2
+fill 539 999 1 19 aeb5c2
+fill 603 999 1 19 aeb5c2
+text 547 1001 Small d8dee9 false "Super+e"
 text 48 997 Main d8dee9 false "side-by-side layout"
 text 48 1057 Small 88c0d0 true "workspaces"
-fill 578 1094 86 21 4c525e
-fill 578 1094 86 1 aeb5c2
-fill 578 1114 86 1 aeb5c2
-fill 578 1095 1 19 aeb5c2
-fill 663 1095 1 19 aeb5c2
-text 586 1097 Small d8dee9 false "Super+1..0"
+fill 518 1094 86 21 4c525e
+fill 518 1094 86 1 aeb5c2
+fill 518 1114 86 1 aeb5c2
+fill 518 1095 1 19 aeb5c2
+fill 603 1095 1 19 aeb5c2
+text 526 1097 Small d8dee9 false "Super+1..0"
 text 48 1093 Main d8dee9 false "go to a workspace"
-fill 536 1138 128 21 4c525e
-fill 536 1138 128 1 aeb5c2
-fill 536 1158 128 1 aeb5c2
-fill 536 1139 1 19 aeb5c2
-fill 663 1139 1 19 aeb5c2
-text 544 1141 Small d8dee9 false "Super+Shift+1..0"
+fill 476 1138 128 21 4c525e
+fill 476 1138 128 1 aeb5c2
+fill 476 1158 128 1 aeb5c2
+fill 476 1139 1 19 aeb5c2
+fill 603 1139 1 19 aeb5c2
+text 484 1141 Small d8dee9 false "Super+Shift+1..0"
 text 48 1137 Main d8dee9 false "move the window to a workspace"
-fill 501 1182 163 21 4c525e
-fill 501 1182 163 1 aeb5c2
-fill 501 1202 163 1 aeb5c2
-fill 501 1183 1 19 aeb5c2
-fill 663 1183 1 19 aeb5c2
-text 509 1185 Small d8dee9 false "Super+PageUp PageDown"
+fill 441 1182 163 21 4c525e
+fill 441 1182 163 1 aeb5c2
+fill 441 1202 163 1 aeb5c2
+fill 441 1183 1 19 aeb5c2
+fill 603 1183 1 19 aeb5c2
+text 449 1185 Small d8dee9 false "Super+PageUp PageDown"
 text 48 1181 Main d8dee9 false "previous or next workspace"
 text 48 1241 Small 88c0d0 true "desktop"
-fill 571 1278 93 21 4c525e
-fill 571 1278 93 1 aeb5c2
-fill 571 1298 93 1 aeb5c2
-fill 571 1279 1 19 aeb5c2
-fill 663 1279 1 19 aeb5c2
-text 579 1281 Small d8dee9 false "Super+Space"
+fill 511 1278 93 21 4c525e
+fill 511 1278 93 1 aeb5c2
+fill 511 1298 93 1 aeb5c2
+fill 511 1279 1 19 aeb5c2
+fill 603 1279 1 19 aeb5c2
+text 519 1281 Small d8dee9 false "Super+Space"
 text 48 1277 Main d8dee9 false "open home"
-fill 564 1322 100 21 4c525e
-fill 564 1322 100 1 aeb5c2
-fill 564 1342 100 1 aeb5c2
-fill 564 1323 1 19 aeb5c2
-fill 663 1323 1 19 aeb5c2
-text 572 1325 Small d8dee9 false "Super+Escape"
+fill 504 1322 100 21 4c525e
+fill 504 1322 100 1 aeb5c2
+fill 504 1342 100 1 aeb5c2
+fill 504 1323 1 19 aeb5c2
+fill 603 1323 1 19 aeb5c2
+text 512 1325 Small d8dee9 false "Super+Escape"
 text 48 1321 Main d8dee9 false "lock the screen"
-fill 613 1366 51 21 4c525e
-fill 613 1366 51 1 aeb5c2
-fill 613 1386 51 1 aeb5c2
-fill 613 1367 1 19 aeb5c2
-fill 663 1367 1 19 aeb5c2
-text 621 1369 Small d8dee9 false "Print"
+fill 553 1366 51 21 4c525e
+fill 553 1366 51 1 aeb5c2
+fill 553 1386 51 1 aeb5c2
+fill 553 1367 1 19 aeb5c2
+fill 603 1367 1 19 aeb5c2
+text 561 1369 Small d8dee9 false "Print"
 text 48 1365 Main d8dee9 false "capture the screen"
-fill 571 1410 93 21 4c525e
-fill 571 1410 93 1 aeb5c2
-fill 571 1430 93 1 aeb5c2
-fill 571 1411 1 19 aeb5c2
-fill 663 1411 1 19 aeb5c2
-text 579 1413 Small d8dee9 false "Shift+Print"
+fill 511 1410 93 21 4c525e
+fill 511 1410 93 1 aeb5c2
+fill 511 1430 93 1 aeb5c2
+fill 511 1411 1 19 aeb5c2
+fill 603 1411 1 19 aeb5c2
+text 519 1413 Small d8dee9 false "Shift+Print"
 text 48 1409 Main d8dee9 false "capture an area"
-fill 571 1454 93 21 4c525e
-fill 571 1454 93 1 aeb5c2
-fill 571 1474 93 1 aeb5c2
-fill 571 1455 1 19 aeb5c2
-fill 663 1455 1 19 aeb5c2
-text 579 1457 Small d8dee9 false "Super+Print"
+fill 511 1454 93 21 4c525e
+fill 511 1454 93 1 aeb5c2
+fill 511 1474 93 1 aeb5c2
+fill 511 1455 1 19 aeb5c2
+fill 603 1455 1 19 aeb5c2
+text 519 1457 Small d8dee9 false "Super+Print"
 text 48 1453 Main d8dee9 false "capture the window"
-fill 536 1498 128 21 4c525e
-fill 536 1498 128 1 aeb5c2
-fill 536 1518 128 1 aeb5c2
-fill 536 1499 1 19 aeb5c2
-fill 663 1499 1 19 aeb5c2
-text 544 1501 Small d8dee9 false "Super+Ctrl+Space"
+fill 476 1498 128 21 4c525e
+fill 476 1498 128 1 aeb5c2
+fill 476 1518 128 1 aeb5c2
+fill 476 1499 1 19 aeb5c2
+fill 603 1499 1 19 aeb5c2
+text 484 1501 Small d8dee9 false "Super+Ctrl+Space"
 text 48 1497 Main d8dee9 false "next keyboard layout"
-fill 571 1542 93 21 4c525e
-fill 571 1542 93 1 aeb5c2
-fill 571 1562 93 1 aeb5c2
-fill 571 1543 1 19 aeb5c2
-fill 663 1543 1 19 aeb5c2
-text 579 1545 Small d8dee9 false "Super+equal"
+fill 511 1542 93 21 4c525e
+fill 511 1542 93 1 aeb5c2
+fill 511 1562 93 1 aeb5c2
+fill 511 1543 1 19 aeb5c2
+fill 603 1543 1 19 aeb5c2
+text 519 1545 Small d8dee9 false "Super+equal"
 text 48 1541 Main d8dee9 false "put the keyboard on the bar"
 text 48 1601 Main d8dee9 false "voice"
-text 48 1850 Small aeb5c2 false "project · opens in the browser"
+fill 640 105 1 1759 4c525e
+text 688 109 Small 88c0d0 true "project"
+text 688 145 Main d8dee9 false "project · opens in the browser"
+text 688 180 Main aeb5c2 false "opens in the browser"
+fill 1113 244 51 21 4c525e
+fill 1113 244 51 1 aeb5c2
+fill 1113 264 51 1 aeb5c2
+fill 1113 245 1 19 aeb5c2
+fill 1163 245 1 19 aeb5c2
+text 1121 247 Small d8dee9 false "Enter"
+text 676 243 Main d8dee9 false "use"
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

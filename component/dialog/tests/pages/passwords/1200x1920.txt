@@ -21,9 +21,10 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "accounts"
 fill 24 96 1152 1 4c525e
-text 48 101 Main d8dee9 false "passwords"
-text 48 137 Main d8dee9 false "no keyring here"
-text 48 181 Main aeb5c2 false "spark-shell on desktop installs gnome-keyring"
+text 48 109 Small 88c0d0 true "passwords"
+text 48 145 Main d8dee9 false "no keyring here"
+text 48 189 Main aeb5c2 false "spark-shell on desktop installs gnome-keyring"
+fill 640 105 1 1759 4c525e
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

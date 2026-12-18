@@ -24,11 +24,11 @@ text 46 70 Small 88c0d0 false "início"
 text 88 70 Small aeb5c2 false " / "
 text 109 70 Small d8dee9 false "contas"
 fill 24 96 552 1 4c525e
-text 48 101 Main d8dee9 false "accounts"
-text 48 137 Main d8dee9 false "ada"
-text 200 141 Small aeb5c2 false "administrador"
-text 48 181 Main d8dee9 false "grace"
-text 200 185 Small aeb5c2 false "padrão"
+text 48 109 Small 88c0d0 true "contas"
+text 48 145 Main d8dee9 false "ada"
+text 200 149 Small aeb5c2 false "administrador"
+text 48 189 Main d8dee9 false "grace"
+text 200 193 Small aeb5c2 false "padrão"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e

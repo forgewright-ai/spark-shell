@@ -20,11 +20,20 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "network"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 935 454b57
-fill 1480 97 440 935 454b57
-text 48 101 Main d8dee9 false "VPN"
-text 48 137 Main aeb5c2 false "a VPN needs NetworkManager, which does not run the network"
-text 48 165 Main aeb5c2 false "here"
+text 566 109 Small 88c0d0 true "VPN"
+text 566 145 Main aeb5c2 false "a VPN needs NetworkManager, which does not run the network"
+text 566 173 Main aeb5c2 false "here"
+fill 0 97 518 935 454b57
+text 48 109 Small 88c0d0 true "connect"
+fill 0 133 518 44 4c525e
+text 472 145 Main aeb5c2 false "▸"
+text 76 145 Main d8dee9 true "network"
+text 200 149 Small aeb5c2 false "wired, VPN and firewall"
+text 48 205 Small 88c0d0 true "you"
+text 472 241 Main aeb5c2 false "▸"
+text 76 241 Main d8dee9 false "spark"
+text 200 245 Small aeb5c2 false "tools, the model and talk"
+fill 1238 105 1 919 4c525e
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

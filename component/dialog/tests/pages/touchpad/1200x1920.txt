@@ -18,39 +18,40 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "input"
 fill 24 96 1152 1 4c525e
-text 48 101 Main d8dee9 false "touchpad"
-fill 0 125 1200 44 4c525e
-text 48 137 Main d8dee9 true "speed"
-text 248 137 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
-text 336 133 Lead 88c0d0 false "▰"
-text 348 137 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
-text 448 137 Main 88c0d0 false "standard"
-text 48 181 Main d8dee9 false "tap to click"
-text 248 181 Main 88c0d0 false "on"
-fill 248 202 20 2 88c0d0
-text 300 181 Main aeb5c2 false "off"
-text 48 225 Main d8dee9 false "natural scroll"
-text 248 225 Main aeb5c2 false "on"
-text 300 225 Main 88c0d0 false "off"
-fill 300 246 30 2 88c0d0
-text 48 269 Main d8dee9 false "scroll speed"
-text 248 269 Main 88c0d0 false "▰▰▰▰"
-text 286 265 Lead 88c0d0 false "▰"
-text 298 269 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱"
-text 448 269 Main 88c0d0 false "standard"
-text 48 313 Main d8dee9 false "right click"
-text 248 313 Main 88c0d0 false "standard"
-fill 248 334 80 2 88c0d0
-text 352 313 Main aeb5c2 false "two fingers"
-text 486 313 Main aeb5c2 false "the corner"
-text 48 357 Main d8dee9 false "off while typing"
-text 248 357 Main 88c0d0 false "on"
-fill 248 378 20 2 88c0d0
-text 300 357 Main aeb5c2 false "off"
-text 48 401 Main d8dee9 false "off with a mouse"
-text 248 401 Main aeb5c2 false "on"
-text 300 401 Main 88c0d0 false "off"
-fill 300 422 30 2 88c0d0
+text 48 109 Small 88c0d0 true "touchpad"
+fill 0 133 640 44 4c525e
+text 48 145 Main d8dee9 true "speed"
+text 248 145 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
+text 336 141 Lead 88c0d0 false "▰"
+text 348 145 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
+text 448 145 Main 88c0d0 false "standard"
+text 48 189 Main d8dee9 false "tap to click"
+text 248 189 Main 88c0d0 false "on"
+fill 248 210 20 2 88c0d0
+text 300 189 Main aeb5c2 false "off"
+text 48 233 Main d8dee9 false "natural scroll"
+text 248 233 Main aeb5c2 false "on"
+text 300 233 Main 88c0d0 false "off"
+fill 300 254 30 2 88c0d0
+text 48 277 Main d8dee9 false "scroll speed"
+text 248 277 Main 88c0d0 false "▰▰▰▰"
+text 286 273 Lead 88c0d0 false "▰"
+text 298 277 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱"
+text 448 277 Main 88c0d0 false "standard"
+text 48 321 Main d8dee9 false "right click"
+text 248 321 Main 88c0d0 false "standard"
+fill 248 342 80 2 88c0d0
+text 352 321 Main aeb5c2 false "two fingers"
+text 486 321 Main aeb5c2 false "the corner"
+text 48 365 Main d8dee9 false "off while typing"
+text 248 365 Main 88c0d0 false "on"
+fill 248 386 20 2 88c0d0
+text 300 365 Main aeb5c2 false "off"
+text 48 409 Main d8dee9 false "off with a mouse"
+text 248 409 Main aeb5c2 false "on"
+text 300 409 Main 88c0d0 false "off"
+fill 300 430 30 2 88c0d0
+fill 640 105 1 1759 4c525e
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

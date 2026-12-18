@@ -18,9 +18,9 @@ text 46 70 Small 88c0d0 false "inicio"
 text 88 70 Small aeb5c2 false " / "
 text 109 70 Small d8dee9 false "red"
 fill 24 96 552 1 4c525e
-text 48 101 Main d8dee9 false "VPN"
-text 48 137 Main aeb5c2 false "una VPN necesita NetworkManager, que no gestiona"
-text 48 165 Main aeb5c2 false "la red aquí"
+text 48 109 Small 88c0d0 true "VPN"
+text 48 145 Main aeb5c2 false "una VPN necesita NetworkManager, que no gestiona"
+text 48 173 Main aeb5c2 false "la red aquí"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e

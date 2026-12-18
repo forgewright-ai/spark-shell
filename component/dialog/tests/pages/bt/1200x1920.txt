@@ -23,7 +23,7 @@ text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "bluetooth"
 fill 24 96 1152 1 4c525e
 text 48 109 Small 88c0d0 true "fixture adapter (XX:XX:XX:XX:XX:XX)"
-fill 0 133 1200 44 4c525e
+fill 0 133 640 44 4c525e
 text 48 145 Main 88c0d0 false "●"
 text 68 145 Main d8dee9 true "MAJOR V"
 text 48 189 Main d8dee9 false "○"
@@ -33,6 +33,24 @@ text 248 233 Main 88c0d0 false "on"
 fill 248 254 20 2 88c0d0
 text 300 233 Main aeb5c2 false "off"
 text 48 293 Main d8dee9 false "find new devices"
+fill 640 105 1 1759 4c525e
+text 688 109 Small 88c0d0 true "MAJOR V"
+fill 1095 174 51 21 4c525e
+fill 1095 174 51 1 aeb5c2
+fill 1095 194 51 1 aeb5c2
+fill 1095 175 1 19 aeb5c2
+fill 1145 175 1 19 aeb5c2
+text 1103 177 Small d8dee9 false "Enter"
+text 676 173 Main d8dee9 false "disconnect"
+text 1154 217 Main aeb5c2 false "▸"
+fill 1116 218 30 21 4c525e
+fill 1116 218 30 1 aeb5c2
+fill 1116 238 30 1 aeb5c2
+fill 1116 219 1 19 aeb5c2
+fill 1145 219 1 19 aeb5c2
+text 1124 221 Small d8dee9 false "F3"
+text 676 217 Main d8dee9 false "view"
+text 676 261 Main d8dee9 false "remove"
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

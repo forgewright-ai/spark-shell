@@ -18,19 +18,47 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "notes"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 935 454b57
-fill 1480 97 440 935 454b57
-fill 0 97 696 44 4c525e
-text 48 109 Main d8dee9 true "new note"
-text 792 140 Title d8dee9 false "new note"
-text 792 240 Lead aeb5c2 false "a blank note, in the editor"
-fill 1797 114 51 21 4c525e
-fill 1797 114 51 1 aeb5c2
-fill 1797 134 51 1 aeb5c2
-fill 1797 115 1 19 aeb5c2
-fill 1847 115 1 19 aeb5c2
-text 1805 117 Small d8dee9 false "Enter"
-text 1528 113 Main d8dee9 false "open"
+fill 518 97 720 44 4c525e
+text 566 109 Main d8dee9 true "new note"
+fill 0 97 518 935 454b57
+text 76 109 Main d8dee9 false "apps"
+text 472 109 Main aeb5c2 false "▸"
+text 200 113 Small aeb5c2 false "open an application"
+text 76 153 Main d8dee9 false "files"
+text 472 153 Main aeb5c2 false "▸"
+text 200 157 Small aeb5c2 false "browse your home"
+text 76 197 Main d8dee9 false "workspaces"
+text 472 197 Main aeb5c2 false "▸"
+text 200 201 Small aeb5c2 false "windows and layouts"
+fill 0 229 518 44 4c525e
+text 76 241 Main d8dee9 true "notes"
+text 472 241 Main aeb5c2 false "▸"
+text 200 245 Small aeb5c2 false "no notes yet"
+text 76 285 Main d8dee9 false "calendar"
+text 472 285 Main aeb5c2 false "▸"
+text 200 289 Small aeb5c2 false "dates and reminders"
+text 76 329 Main d8dee9 false "settings"
+text 472 329 Main aeb5c2 false "▸"
+text 200 333 Small aeb5c2 false "devices and appearance"
+text 76 373 Main d8dee9 false "system"
+text 472 373 Main aeb5c2 false "▸"
+text 200 377 Small aeb5c2 false "health check, disk usage, processes"
+text 76 417 Main d8dee9 false "help"
+text 472 417 Main aeb5c2 false "▸"
+text 200 421 Small aeb5c2 false "34 shortcuts"
+text 76 461 Main d8dee9 false "power"
+text 472 461 Main aeb5c2 false "▸"
+text 200 465 Small aeb5c2 false "lock, log out, restart, shut down"
+fill 1238 105 1 919 4c525e
+text 1286 109 Small 88c0d0 true "new note"
+text 1286 136 Main aeb5c2 false "a blank note, in the editor"
+fill 1833 200 51 21 4c525e
+fill 1833 200 51 1 aeb5c2
+fill 1833 220 51 1 aeb5c2
+fill 1833 201 1 19 aeb5c2
+fill 1883 201 1 19 aeb5c2
+text 1841 203 Small d8dee9 false "Enter"
+text 1274 199 Main d8dee9 false "open"
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

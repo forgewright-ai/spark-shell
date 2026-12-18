@@ -166,7 +166,7 @@ fn the_actions_beside_a_page_wear_the_chevron_and_keep_their_keys_in_line() {
     let mut a = at(vec![row("updates", with)]);
     light(&mut a, "updates");
     let s = frame(&mut a, 1920.0, 1080.0);
-    let right: Vec<_> = common::words(&s).into_iter().filter(|w| w.1 > 1500.0).collect();
+    let right: Vec<_> = common::words(&s).into_iter().filter(|w| w.1 > 1240.0).collect(); // full screen's third column (line 134)
     let line = |text: &str| right.iter().find(|w| w.0 == text).unwrap_or_else(|| panic!("no {text} in {right:?}")).2;
     let sign = |text: &str| right.iter().any(|w| w.0 == a.glyphs.opens && (w.2 - line(text)).abs() < 8.0);
     assert_eq!(["open", "view", "run it", "choose one"].map(sign), [true, true, false, true]);
@@ -184,7 +184,7 @@ fn the_actions_beside_a_page_name_the_view_once() {
     let s = frame(&mut a, 1920.0, 1080.0);
     let views = common::words(&s)
         .into_iter()
-        .filter(|w| w.1 > 1500.0 && w.0.to_lowercase().contains("view"))
+        .filter(|w| w.1 > 1240.0 && w.0.to_lowercase().contains("view"))
         .count();
     assert_eq!(views, 1, "{:?}", common::words(&s));
 }

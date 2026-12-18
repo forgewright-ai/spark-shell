@@ -21,13 +21,35 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "printing"
 fill 24 96 1152 1 4c525e
-text 48 101 Main d8dee9 false "printing"
-fill 0 125 1200 44 4c525e
-text 654 137 Main aeb5c2 false "▸"
-text 48 137 Main d8dee9 true "Office laser"
-text 200 141 Small aeb5c2 false "default, ready"
-text 654 181 Main aeb5c2 false "▸"
-text 48 181 Main d8dee9 false "add a printer"
+text 48 109 Small 88c0d0 true "printers"
+fill 0 133 640 44 4c525e
+text 594 145 Main aeb5c2 false "▸"
+text 48 145 Main d8dee9 true "Office laser"
+text 200 149 Small aeb5c2 false "default, ready"
+text 594 189 Main aeb5c2 false "▸"
+text 48 189 Main d8dee9 false "add a printer"
+fill 640 105 1 1759 4c525e
+text 688 109 Small 88c0d0 true "Office laser"
+text 688 136 Main aeb5c2 false "default, ready"
+text 1154 199 Main aeb5c2 false "▸"
+fill 1095 200 51 21 4c525e
+fill 1095 200 51 1 aeb5c2
+fill 1095 220 51 1 aeb5c2
+fill 1095 201 1 19 aeb5c2
+fill 1145 201 1 19 aeb5c2
+text 1103 203 Small d8dee9 false "Enter"
+text 676 199 Main d8dee9 false "open"
+text 1154 243 Main aeb5c2 false "▸"
+fill 1116 244 30 21 4c525e
+fill 1116 244 30 1 aeb5c2
+fill 1116 264 30 1 aeb5c2
+fill 1116 245 1 19 aeb5c2
+fill 1145 245 1 19 aeb5c2
+text 1124 247 Small d8dee9 false "F3"
+text 676 243 Main d8dee9 false "view"
+text 676 287 Main d8dee9 false "print a test page"
+text 676 331 Main d8dee9 false "pause"
+text 676 375 Main d8dee9 false "remove"
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

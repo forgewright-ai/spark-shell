@@ -18,56 +18,50 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "input"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 935 454b57
-fill 1480 97 440 935 454b57
-text 48 101 Main d8dee9 false "input"
-text 48 137 Small 88c0d0 true "layouts"
-text 48 173 Main d8dee9 false "us (default)"
-fill 0 205 696 44 4c525e
-text 48 217 Main d8dee9 true "add a layout"
-text 48 277 Small 88c0d0 true "typing"
-text 48 313 Main d8dee9 false "repeat delay"
-text 248 313 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰▰▰"
-text 356 309 Lead 88c0d0 false "▰"
-text 368 313 Main 9ea5b2 false "▱▱▱▱▱▱"
-text 448 313 Main 88c0d0 false "600 ms"
-text 48 357 Main d8dee9 false "repeat rate"
-text 248 357 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
-text 336 353 Lead 88c0d0 false "▰"
-text 348 357 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
-text 448 357 Main 88c0d0 false "25 a second"
-text 48 401 Main d8dee9 false "Caps Lock"
-text 248 401 Main 88c0d0 false "Caps Lock"
-fill 248 422 90 2 88c0d0
-text 362 401 Main aeb5c2 false "Control"
-text 456 401 Main aeb5c2 false "Escape"
-text 48 445 Main d8dee9 false "compose key"
-text 248 445 Main 88c0d0 false "none"
-fill 248 466 40 2 88c0d0
-text 312 445 Main aeb5c2 false "right Alt"
-text 426 445 Main aeb5c2 false "Menu"
-text 490 445 Main aeb5c2 false "right Super"
-text 48 505 Small 88c0d0 true "on screen"
-text 48 541 Main d8dee9 false "on-screen"
-text 48 565 Main d8dee9 false "keyboard"
-text 248 541 Main aeb5c2 false "on"
-text 300 541 Main 88c0d0 false "off"
-fill 300 562 30 2 88c0d0
-text 792 140 Title d8dee9 false "add a layout"
-fill 1797 114 51 21 4c525e
-fill 1797 114 51 1 aeb5c2
-fill 1797 134 51 1 aeb5c2
-fill 1797 115 1 19 aeb5c2
-fill 1847 115 1 19 aeb5c2
-text 1805 117 Small d8dee9 false "Enter"
-text 1528 113 Main d8dee9 false "use"
-fill 1811 170 37 21 4c525e
-fill 1811 170 37 1 aeb5c2
-fill 1811 190 37 1 aeb5c2
-fill 1811 171 1 19 aeb5c2
-fill 1847 171 1 19 aeb5c2
-text 1819 173 Small d8dee9 false "← →"
-text 1528 169 Main d8dee9 false "change"
+text 566 109 Small 88c0d0 true "keyboard"
+text 566 145 Small 88c0d0 true "layouts"
+text 566 181 Main d8dee9 false "us (default)"
+fill 518 213 720 44 4c525e
+text 566 225 Main d8dee9 true "add a layout"
+text 566 285 Small 88c0d0 true "typing"
+text 566 321 Main d8dee9 false "repeat delay"
+text 766 321 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰▰▰"
+text 874 317 Lead 88c0d0 false "▰"
+text 886 321 Main 9ea5b2 false "▱▱▱▱▱▱"
+text 966 321 Main 88c0d0 false "600 ms"
+text 566 365 Main d8dee9 false "repeat rate"
+text 766 365 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
+text 854 361 Lead 88c0d0 false "▰"
+text 866 365 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
+text 966 365 Main 88c0d0 false "25 a second"
+text 566 409 Main d8dee9 false "Caps Lock"
+text 766 409 Main 88c0d0 false "Caps Lock"
+fill 766 430 90 2 88c0d0
+text 880 409 Main aeb5c2 false "Control"
+text 974 409 Main aeb5c2 false "Escape"
+text 566 453 Main d8dee9 false "compose key"
+text 766 453 Main 88c0d0 false "none"
+fill 766 474 40 2 88c0d0
+text 830 453 Main aeb5c2 false "right Alt"
+text 944 453 Main aeb5c2 false "Menu"
+text 1008 453 Main aeb5c2 false "right Super"
+text 566 513 Small 88c0d0 true "on screen"
+text 566 549 Main d8dee9 false "on-screen"
+text 566 573 Main d8dee9 false "keyboard"
+text 766 549 Main aeb5c2 false "on"
+text 818 549 Main 88c0d0 false "off"
+fill 818 570 30 2 88c0d0
+fill 0 97 518 935 454b57
+text 48 109 Small 88c0d0 true "devices"
+fill 0 133 518 44 4c525e
+text 472 145 Main aeb5c2 false "▸"
+text 76 145 Main d8dee9 true "input"
+text 200 149 Small aeb5c2 false "keyboard, mouse and touchpad"
+text 48 205 Small 88c0d0 true "you"
+text 472 241 Main aeb5c2 false "▸"
+text 76 241 Main d8dee9 false "spark"
+text 200 245 Small aeb5c2 false "tools, the model and talk"
+fill 1238 105 1 919 4c525e
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

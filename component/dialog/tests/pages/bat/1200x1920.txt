@@ -25,6 +25,7 @@ text 48 153 Main d8dee9 false "2:00 left"
 text 48 197 Main d8dee9 false "health 83% of new"
 text 48 241 Main d8dee9 false "cycles 123"
 text 48 285 Main d8dee9 false "power 20.0 W"
+fill 640 105 1 1759 4c525e
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

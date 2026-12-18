@@ -32,6 +32,7 @@ pub mod interaction;
 pub mod key_row;
 pub mod keypad;
 pub mod keys;
+pub mod levels;
 #[cfg(target_os = "linux")]
 pub mod lock;
 pub mod login;

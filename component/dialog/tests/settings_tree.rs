@@ -51,7 +51,7 @@ fn every_row_of_a_merged_section_is_on_its_page_under_its_heading() {
             .items()
             .iter()
             .filter_map(|it| match it {
-                Item::Title(t) => Some(t.clone()),
+                Item::Heading(t) => Some(t.clone()),
                 _ => None,
             })
             .collect();

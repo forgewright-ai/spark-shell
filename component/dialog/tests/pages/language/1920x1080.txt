@@ -28,23 +28,31 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "language & region"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 935 454b57
-fill 1480 97 440 935 454b57
-fill 0 97 696 44 4c525e
-text 68 109 Main d8dee9 true "english"
-text 68 153 Main d8dee9 false "español"
-text 68 197 Main d8dee9 false "português (Brasil)"
-text 48 241 Main 88c0d0 false "✓"
-text 68 241 Main d8dee9 false "follow the system"
-text 68 301 Main d8dee9 false "dates, numbers and sizes follow the language"
-text 792 140 Title d8dee9 false "english"
-fill 1797 114 51 21 4c525e
-fill 1797 114 51 1 aeb5c2
-fill 1797 134 51 1 aeb5c2
-fill 1797 115 1 19 aeb5c2
-fill 1847 115 1 19 aeb5c2
-text 1805 117 Small d8dee9 false "Enter"
-text 1528 113 Main d8dee9 false "use"
+fill 518 97 720 44 4c525e
+text 586 109 Main d8dee9 true "english"
+text 586 153 Main d8dee9 false "español"
+text 586 197 Main d8dee9 false "português (Brasil)"
+text 566 241 Main 88c0d0 false "✓"
+text 586 241 Main d8dee9 false "follow the system"
+text 586 301 Main d8dee9 false "dates, numbers and sizes follow the language"
+fill 0 97 518 935 454b57
+text 48 109 Small 88c0d0 true "you"
+fill 0 133 518 44 4c525e
+text 472 145 Main aeb5c2 false "▸"
+text 76 145 Main d8dee9 true "language & region"
+text 270 149 Small aeb5c2 false "words, dates and units"
+text 472 189 Main aeb5c2 false "▸"
+text 76 189 Main d8dee9 false "spark"
+text 270 193 Small aeb5c2 false "tools, the model and talk"
+fill 1238 105 1 919 4c525e
+text 1286 109 Small 88c0d0 true "english"
+fill 1833 174 51 21 4c525e
+fill 1833 174 51 1 aeb5c2
+fill 1833 194 51 1 aeb5c2
+fill 1833 175 1 19 aeb5c2
+fill 1883 175 1 19 aeb5c2
+text 1841 177 Small d8dee9 false "Enter"
+text 1274 173 Main d8dee9 false "use"
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

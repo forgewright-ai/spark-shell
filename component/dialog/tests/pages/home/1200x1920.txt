@@ -23,19 +23,19 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "home window"
 fill 24 96 1152 1 4c525e
-fill 0 97 1200 84 4c525e
+fill 0 97 640 84 4c525e
 text 48 126 Main d8dee9 true "size"
 text 248 126 Main 88c0d0 false "auto"
 fill 248 149 40 2 88c0d0
 text 248 154 Small 88c0d0 false "12"
-text 340 130 Small d8dee9 false "A"
-text 340 154 Small aeb5c2 false "10"
-text 432 126 Main d8dee9 false "A"
-text 432 154 Small aeb5c2 false "12"
-text 524 120 Lead d8dee9 false "A"
-text 524 154 Small aeb5c2 false "14"
-text 616 114 Head d8dee9 false "A"
-text 616 154 Small aeb5c2 false "16"
+text 307 130 Small d8dee9 false "A"
+text 307 154 Small aeb5c2 false "10"
+text 366 126 Main d8dee9 false "A"
+text 366 154 Small aeb5c2 false "12"
+text 425 120 Lead d8dee9 false "A"
+text 425 154 Small aeb5c2 false "14"
+text 484 114 Head d8dee9 false "A"
+text 484 154 Small aeb5c2 false "16"
 text 48 209 Small 88c0d0 true "apps"
 text 48 245 Main d8dee9 false "show"
 text 248 245 Main aeb5c2 false "icons"
@@ -64,6 +64,7 @@ fill 248 598 20 2 88c0d0
 text 300 577 Main aeb5c2 false "off"
 text 48 621 Main d8dee9 false "file types"
 text 200 625 Small aeb5c2 false "txt md"
+fill 640 105 1 1759 4c525e
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

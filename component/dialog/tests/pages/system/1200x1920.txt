@@ -19,26 +19,45 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "system"
 fill 24 96 1152 1 4c525e
-fill 0 97 1200 44 4c525e
-text 654 109 Main aeb5c2 false "▸"
+fill 0 97 640 44 4c525e
+text 594 109 Main aeb5c2 false "▸"
 text 76 109 Main d8dee9 true "check"
 text 200 113 Small aeb5c2 false "10 problems"
-text 654 153 Main aeb5c2 false "▸"
+text 594 153 Main aeb5c2 false "▸"
 text 76 153 Main d8dee9 false "updates"
 text 200 157 Small aeb5c2 false "v0.227.2, released 18 Dec 2026"
-text 654 197 Main aeb5c2 false "▸"
+text 594 197 Main aeb5c2 false "▸"
 text 76 197 Main d8dee9 false "space"
 text 200 201 Small aeb5c2 false "190.7 GB free"
-text 654 241 Main aeb5c2 false "▸"
+text 594 241 Main aeb5c2 false "▸"
 text 76 241 Main d8dee9 false "running"
 text 200 245 Small aeb5c2 false "0 processes"
-text 654 285 Main aeb5c2 false "▸"
+text 594 285 Main aeb5c2 false "▸"
 text 76 285 Main d8dee9 false "software"
 text 200 289 Small aeb5c2 false "no package list"
-text 654 329 Main aeb5c2 false "▸"
+text 594 329 Main aeb5c2 false "▸"
 text 76 329 Main d8dee9 false "about"
 text 200 333 Small aeb5c2 false "Linux"
-text 48 1850 Small aeb5c2 false "check · test the setup and fix problems"
+fill 640 105 1 1759 4c525e
+text 688 109 Small 88c0d0 true "check"
+text 688 145 Main d8dee9 false "check · test the setup and fix problems"
+text 688 180 Main aeb5c2 false "10 problems"
+text 1154 243 Main aeb5c2 false "▸"
+fill 1095 244 51 21 4c525e
+fill 1095 244 51 1 aeb5c2
+fill 1095 264 51 1 aeb5c2
+fill 1095 245 1 19 aeb5c2
+fill 1145 245 1 19 aeb5c2
+text 1103 247 Small d8dee9 false "Enter"
+text 676 243 Main d8dee9 false "open"
+text 1154 287 Main aeb5c2 false "▸"
+fill 1116 288 30 21 4c525e
+fill 1116 288 30 1 aeb5c2
+fill 1116 308 30 1 aeb5c2
+fill 1116 289 1 19 aeb5c2
+fill 1145 289 1 19 aeb5c2
+text 1124 291 Small d8dee9 false "F3"
+text 676 287 Main d8dee9 false "view"
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

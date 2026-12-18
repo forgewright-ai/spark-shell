@@ -18,27 +18,36 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "wi-fi"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 935 454b57
-fill 1480 97 440 935 454b57
-fill 0 97 696 44 4c525e
-text 650 109 Main aeb5c2 false "▸"
-text 48 109 Main d8dee9 true "connection settings"
-text 48 169 Main 88c0d0 false "●"
-text 68 169 Main d8dee9 false "home"
-text 48 213 Main d8dee9 false "cafe ▂▄░░"
-text 200 217 Small aeb5c2 false "not ready to join"
-text 48 257 Main d8dee9 false "open ▂▄░░"
-text 200 261 Small aeb5c2 false "not ready to join"
-text 48 301 Main d8dee9 false "old ✓ saved"
-text 792 164 Title2 d8dee9 false "connection settings"
-text 1838 113 Main aeb5c2 false "▸"
-fill 1779 114 51 21 4c525e
-fill 1779 114 51 1 aeb5c2
-fill 1779 134 51 1 aeb5c2
-fill 1779 115 1 19 aeb5c2
-fill 1829 115 1 19 aeb5c2
-text 1787 117 Small d8dee9 false "Enter"
-text 1528 113 Main d8dee9 false "open"
+fill 518 97 720 44 4c525e
+text 1172 109 Main aeb5c2 false "▸"
+text 566 109 Main d8dee9 true "connection settings"
+text 566 169 Main 88c0d0 false "●"
+text 586 169 Main d8dee9 false "home"
+text 566 213 Main d8dee9 false "cafe ▂▄░░"
+text 718 217 Small aeb5c2 false "not ready to join"
+text 566 257 Main d8dee9 false "open ▂▄░░"
+text 718 261 Small aeb5c2 false "not ready to join"
+text 566 301 Main d8dee9 false "old ✓ saved"
+fill 0 97 518 935 454b57
+text 48 109 Small 88c0d0 true "connect"
+fill 0 133 518 44 4c525e
+text 472 145 Main aeb5c2 false "▸"
+text 76 145 Main d8dee9 true "wi-fi"
+text 200 149 Small aeb5c2 false "networks"
+text 48 205 Small 88c0d0 true "you"
+text 472 241 Main aeb5c2 false "▸"
+text 76 241 Main d8dee9 false "spark"
+text 200 245 Small aeb5c2 false "tools, the model and talk"
+fill 1238 105 1 919 4c525e
+text 1286 109 Small 88c0d0 true "connection settings"
+text 1874 173 Main aeb5c2 false "▸"
+fill 1815 174 51 21 4c525e
+fill 1815 174 51 1 aeb5c2
+fill 1815 194 51 1 aeb5c2
+fill 1815 175 1 19 aeb5c2
+fill 1865 175 1 19 aeb5c2
+text 1823 177 Small d8dee9 false "Enter"
+text 1274 173 Main d8dee9 false "open"
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

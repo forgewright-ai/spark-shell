@@ -22,12 +22,13 @@ text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "calendar"
 fill 24 96 1152 1 4c525e
 text 48 109 Small 88c0d0 true "timers"
-fill 0 133 1200 44 4c525e
+fill 0 133 640 44 4c525e
 text 48 145 Main d8dee9 true "new timer"
 text 48 189 Main d8dee9 false "stopwatch"
-text 654 249 Main aeb5c2 false "▸"
+text 594 249 Main aeb5c2 false "▸"
 text 48 249 Main d8dee9 false "time"
 text 200 253 Small aeb5c2 false "CST, clock synced by chrony"
+fill 640 105 1 1759 4c525e
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

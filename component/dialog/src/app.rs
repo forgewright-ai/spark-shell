@@ -738,10 +738,11 @@ pub struct FolderShape<'a> {
 
 /// A section's name as a person reads it: Settings' names, and the places' own.
 pub fn section_name(label: &str) -> String {
-    if let Some((_, n, _)) = SETTINGS.iter().find(|(s, _, _)| *s == label) {
+    // a section a merged page took in keeps its own name ("keyboard" on input); the page's is settings_tree::page_name
+    if let Some(n) = crate::settings_tree::heading(label) {
         return n.to_string();
     }
-    if let Some(n) = crate::settings_tree::heading(label) {
+    if let Some((_, n, _)) = SETTINGS.iter().find(|(s, _, _)| *s == label) {
         return n.to_string();
     }
     // every label the dialog writes is lowercase; a section's name is its label said whole
@@ -2725,7 +2726,7 @@ impl App {
             if !out.is_empty() {
                 out.push(Item::Blank);
             }
-            out.push(Item::Title(section_name(&self.providers[p].label)));
+            out.push(Item::Heading(section_name(&self.providers[p].label)));
         }
         out.extend(rows);
     }
@@ -4124,7 +4125,7 @@ impl App {
     }
 
     /// Settings under their groups' headings, as Files parts its rows (#137).
-    fn settings_items(&self, list: &mut Vec<Item>) {
+    pub(crate) fn settings_items(&self, list: &mut Vec<Item>) {
         let mut group = "";
         for i in self.settings() {
             let g = setting_group(SETTINGS[i].0);
@@ -10090,7 +10091,7 @@ impl App {
     }
 
     /// The rows of section `p`'s page: a merged page's sections each under its name, then a row for each a level below.
-    fn page_rows(&self, p: usize, list: &mut Vec<Item>) {
+    pub(crate) fn page_rows(&self, p: usize, list: &mut Vec<Item>) {
         let merged = self.merged(p);
         for q in self.with_page(p) {
             self.section_rows(q, list, merged);

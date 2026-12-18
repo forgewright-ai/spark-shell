@@ -20,41 +20,29 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "display"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 935 454b57
-fill 1480 97 440 935 454b57
-text 48 109 Small 88c0d0 true "idle and lock"
-fill 0 133 696 44 4c525e
-text 48 145 Main d8dee9 true "idle screen"
-text 248 145 Main 88c0d0 false "▰▰▰"
-text 276 141 Lead 88c0d0 false "▰"
-text 288 145 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
-text 448 145 Main 88c0d0 false "10 min"
-text 48 189 Main d8dee9 false "lock"
-text 248 189 Main 88c0d0 false "▰▰▰▰▰▰▰"
-text 316 185 Lead 88c0d0 false "▰"
-text 328 189 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱"
-text 448 189 Main 88c0d0 false "15 min"
-text 792 140 Title d8dee9 false "idle screen"
-text 1528 113 Main d8dee9 false " "
-text 1548 113 Main d8dee9 false "5 min"
-text 1528 157 Main 88c0d0 false "✓"
-text 1548 157 Main d8dee9 false "10 min"
-text 1528 201 Main d8dee9 false " "
-text 1548 201 Main d8dee9 false "15 min"
-text 1528 245 Main d8dee9 false " "
-text 1548 245 Main d8dee9 false "30 min"
-text 1528 289 Main d8dee9 false " "
-text 1548 289 Main d8dee9 false "60 min"
-text 1528 333 Main d8dee9 false " "
-text 1548 333 Main d8dee9 false "never"
-text 1528 389 Main d8dee9 false " "
-fill 1811 390 37 21 4c525e
-fill 1811 390 37 1 aeb5c2
-fill 1811 410 37 1 aeb5c2
-fill 1811 391 1 19 aeb5c2
-fill 1847 391 1 19 aeb5c2
-text 1819 393 Small d8dee9 false "← →"
-text 1548 389 Main d8dee9 false "change"
+text 566 109 Small 88c0d0 true "idle and lock"
+fill 518 133 720 44 4c525e
+text 566 145 Main d8dee9 true "idle screen"
+text 766 145 Main 88c0d0 false "▰▰▰"
+text 794 141 Lead 88c0d0 false "▰"
+text 806 145 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱▱"
+text 966 145 Main 88c0d0 false "10 min"
+text 566 189 Main d8dee9 false "lock"
+text 766 189 Main 88c0d0 false "▰▰▰▰▰▰▰"
+text 834 185 Lead 88c0d0 false "▰"
+text 846 189 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱"
+text 966 189 Main 88c0d0 false "15 min"
+fill 0 97 518 935 454b57
+text 48 109 Small 88c0d0 true "look"
+fill 0 133 518 44 4c525e
+text 472 145 Main aeb5c2 false "▸"
+text 76 145 Main d8dee9 true "display"
+text 200 149 Small aeb5c2 false "screens, brightness, idle and lock"
+text 48 205 Small 88c0d0 true "you"
+text 472 241 Main aeb5c2 false "▸"
+text 76 241 Main d8dee9 false "spark"
+text 200 245 Small aeb5c2 false "tools, the model and talk"
+fill 1238 105 1 919 4c525e
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

@@ -26,24 +26,33 @@ fill 24 96 1152 1 4c525e
 text 48 109 Small 88c0d0 true "workspace 3"
 text 137 109 Small aeb5c2 false "current"
 text 48 145 Main aeb5c2 false "no windows here"
-fill 0 193 1200 44 4c525e
-fill 613 206 51 21 3d434f
-fill 613 206 51 1 aeb5c2
-fill 613 226 51 1 aeb5c2
-fill 613 207 1 19 aeb5c2
-fill 663 207 1 19 aeb5c2
-text 621 209 Small d8dee9 false "Print"
+fill 0 193 640 44 4c525e
+fill 553 206 51 21 3d434f
+fill 553 206 51 1 aeb5c2
+fill 553 226 51 1 aeb5c2
+fill 553 207 1 19 aeb5c2
+fill 603 207 1 19 aeb5c2
+text 561 209 Small d8dee9 false "Print"
 text 48 205 Main d8dee9 true "capture the screen"
-fill 571 250 93 21 4c525e
-fill 571 250 93 1 aeb5c2
-fill 571 270 93 1 aeb5c2
-fill 571 251 1 19 aeb5c2
-fill 663 251 1 19 aeb5c2
-text 579 253 Small d8dee9 false "Shift+Print"
+fill 511 250 93 21 4c525e
+fill 511 250 93 1 aeb5c2
+fill 511 270 93 1 aeb5c2
+fill 511 251 1 19 aeb5c2
+fill 603 251 1 19 aeb5c2
+text 519 253 Small d8dee9 false "Shift+Print"
 text 48 249 Main d8dee9 false "capture an area"
-text 654 293 Main aeb5c2 false "▸"
-text 562 297 Small aeb5c2 false "side by side"
+text 594 293 Main aeb5c2 false "▸"
+text 502 297 Small aeb5c2 false "side by side"
 text 48 293 Main d8dee9 false "arrange windows"
+fill 640 105 1 1759 4c525e
+text 688 109 Small 88c0d0 true "capture the screen"
+fill 1113 174 51 21 4c525e
+fill 1113 174 51 1 aeb5c2
+fill 1113 194 51 1 aeb5c2
+fill 1113 175 1 19 aeb5c2
+fill 1163 175 1 19 aeb5c2
+text 1121 177 Small d8dee9 false "Enter"
+text 676 173 Main d8dee9 false "capture"
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

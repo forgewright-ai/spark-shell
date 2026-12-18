@@ -24,10 +24,10 @@ text 46 70 Small 88c0d0 false "inicio"
 text 88 70 Small aeb5c2 false " / "
 text 109 70 Small d8dee9 false "impresión"
 fill 24 96 552 1 4c525e
-text 48 101 Main d8dee9 false "scanners"
-text 48 137 Main aeb5c2 false "no se encontró ningún escáner"
-fill 0 169 600 44 4c525e
-text 48 181 Main d8dee9 true "buscar escáneres de nuevo"
+text 48 109 Small 88c0d0 true "escáneres"
+text 48 145 Main aeb5c2 false "no se encontró ningún escáner"
+fill 0 177 600 44 4c525e
+text 48 189 Main d8dee9 true "buscar escáneres de nuevo"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e

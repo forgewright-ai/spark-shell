@@ -22,37 +22,37 @@ text 46 70 Small 88c0d0 false "inicio"
 text 88 70 Small aeb5c2 false " / "
 text 109 70 Small d8dee9 false "entrada"
 fill 24 96 552 1 4c525e
-text 48 101 Main d8dee9 false "touchpad"
-fill 0 125 600 44 4c525e
-text 48 137 Main d8dee9 true "velocidad"
-text 248 137 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
-text 336 133 Lead 88c0d0 false "▰"
-text 348 137 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
-text 448 137 Main 88c0d0 false "estándar"
-text 48 181 Main d8dee9 false "tocar para clic"
-text 248 181 Main 88c0d0 false "activado"
-fill 248 202 80 2 88c0d0
-text 352 181 Main aeb5c2 false "desactivado"
-text 48 225 Main d8dee9 false "scroll natural"
-text 248 225 Main aeb5c2 false "activado"
-text 352 225 Main 88c0d0 false "desactivado"
-fill 352 246 110 2 88c0d0
-text 48 269 Main d8dee9 false "vel. de scroll"
-text 248 269 Main 88c0d0 false "▰▰▰▰"
-text 286 265 Lead 88c0d0 false "▰"
-text 298 269 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱"
-text 448 269 Main 88c0d0 false "estándar"
-text 48 313 Main d8dee9 false "clic derecho"
-text 248 313 Main 88c0d0 false "estándar"
-text 554 313 Main aeb5c2 false "▸"
-text 48 357 Main d8dee9 false "no al escribir"
-text 248 357 Main 88c0d0 false "activado"
-fill 248 378 80 2 88c0d0
-text 352 357 Main aeb5c2 false "desactivado"
-text 48 401 Main d8dee9 false "no con ratón"
-text 248 401 Main aeb5c2 false "activado"
-text 352 401 Main 88c0d0 false "desactivado"
-fill 352 422 110 2 88c0d0
+text 48 109 Small 88c0d0 true "panel táctil"
+fill 0 133 600 44 4c525e
+text 48 145 Main d8dee9 true "velocidad"
+text 248 145 Main 88c0d0 false "▰▰▰▰▰▰▰▰▰"
+text 336 141 Lead 88c0d0 false "▰"
+text 348 145 Main 9ea5b2 false "▱▱▱▱▱▱▱▱"
+text 448 145 Main 88c0d0 false "estándar"
+text 48 189 Main d8dee9 false "tocar para clic"
+text 248 189 Main 88c0d0 false "activado"
+fill 248 210 80 2 88c0d0
+text 352 189 Main aeb5c2 false "desactivado"
+text 48 233 Main d8dee9 false "scroll natural"
+text 248 233 Main aeb5c2 false "activado"
+text 352 233 Main 88c0d0 false "desactivado"
+fill 352 254 110 2 88c0d0
+text 48 277 Main d8dee9 false "vel. de scroll"
+text 248 277 Main 88c0d0 false "▰▰▰▰"
+text 286 273 Lead 88c0d0 false "▰"
+text 298 277 Main 9ea5b2 false "▱▱▱▱▱▱▱▱▱▱▱▱▱"
+text 448 277 Main 88c0d0 false "estándar"
+text 48 321 Main d8dee9 false "clic derecho"
+text 248 321 Main 88c0d0 false "estándar"
+text 554 321 Main aeb5c2 false "▸"
+text 48 365 Main d8dee9 false "no al escribir"
+text 248 365 Main 88c0d0 false "activado"
+fill 248 386 80 2 88c0d0
+text 352 365 Main aeb5c2 false "desactivado"
+text 48 409 Main d8dee9 false "no con ratón"
+text 248 409 Main aeb5c2 false "activado"
+text 352 409 Main 88c0d0 false "desactivado"
+fill 352 430 110 2 88c0d0
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e

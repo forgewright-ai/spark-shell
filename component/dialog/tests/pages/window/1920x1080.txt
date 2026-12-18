@@ -23,37 +23,65 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "workspaces"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 935 454b57
-fill 1480 97 440 935 454b57
-text 48 109 Small 88c0d0 true "workspace 3"
-text 137 109 Small aeb5c2 false "current"
-text 48 145 Main aeb5c2 false "no windows here"
-fill 0 193 696 44 4c525e
-fill 609 206 51 21 3d434f
-fill 609 206 51 1 aeb5c2
-fill 609 226 51 1 aeb5c2
-fill 609 207 1 19 aeb5c2
-fill 659 207 1 19 aeb5c2
-text 617 209 Small d8dee9 false "Print"
-text 48 205 Main d8dee9 true "capture the screen"
-fill 567 250 93 21 4c525e
-fill 567 250 93 1 aeb5c2
-fill 567 270 93 1 aeb5c2
-fill 567 251 1 19 aeb5c2
-fill 659 251 1 19 aeb5c2
-text 575 253 Small d8dee9 false "Shift+Print"
-text 48 249 Main d8dee9 false "capture an area"
-text 650 293 Main aeb5c2 false "▸"
-text 558 297 Small aeb5c2 false "side by side"
-text 48 293 Main d8dee9 false "arrange windows"
-text 792 164 Title2 d8dee9 false "capture the screen"
-fill 1797 114 51 21 4c525e
-fill 1797 114 51 1 aeb5c2
-fill 1797 134 51 1 aeb5c2
-fill 1797 115 1 19 aeb5c2
-fill 1847 115 1 19 aeb5c2
-text 1805 117 Small d8dee9 false "Enter"
-text 1528 113 Main d8dee9 false "capture"
+text 566 109 Small 88c0d0 true "workspace 3"
+text 655 109 Small aeb5c2 false "current"
+text 566 145 Main aeb5c2 false "no windows here"
+fill 518 193 720 44 4c525e
+fill 1131 206 51 21 3d434f
+fill 1131 206 51 1 aeb5c2
+fill 1131 226 51 1 aeb5c2
+fill 1131 207 1 19 aeb5c2
+fill 1181 207 1 19 aeb5c2
+text 1139 209 Small d8dee9 false "Print"
+text 566 205 Main d8dee9 true "capture the screen"
+fill 1089 250 93 21 4c525e
+fill 1089 250 93 1 aeb5c2
+fill 1089 270 93 1 aeb5c2
+fill 1089 251 1 19 aeb5c2
+fill 1181 251 1 19 aeb5c2
+text 1097 253 Small d8dee9 false "Shift+Print"
+text 566 249 Main d8dee9 false "capture an area"
+text 1172 293 Main aeb5c2 false "▸"
+text 1080 297 Small aeb5c2 false "side by side"
+text 566 293 Main d8dee9 false "arrange windows"
+fill 0 97 518 935 454b57
+text 76 109 Main d8dee9 false "apps"
+text 472 109 Main aeb5c2 false "▸"
+text 200 113 Small aeb5c2 false "open an application"
+text 76 153 Main d8dee9 false "files"
+text 472 153 Main aeb5c2 false "▸"
+text 200 157 Small aeb5c2 false "browse your home"
+fill 0 185 518 44 4c525e
+text 76 197 Main d8dee9 true "workspaces"
+text 472 197 Main aeb5c2 false "▸"
+text 200 201 Small aeb5c2 false "no windows open"
+text 76 241 Main d8dee9 false "notes"
+text 472 241 Main aeb5c2 false "▸"
+text 200 245 Small aeb5c2 false "write and find"
+text 76 285 Main d8dee9 false "calendar"
+text 472 285 Main aeb5c2 false "▸"
+text 200 289 Small aeb5c2 false "dates and reminders"
+text 76 329 Main d8dee9 false "settings"
+text 472 329 Main aeb5c2 false "▸"
+text 200 333 Small aeb5c2 false "devices and appearance"
+text 76 373 Main d8dee9 false "system"
+text 472 373 Main aeb5c2 false "▸"
+text 200 377 Small aeb5c2 false "health check, disk usage, processes"
+text 76 417 Main d8dee9 false "help"
+text 472 417 Main aeb5c2 false "▸"
+text 200 421 Small aeb5c2 false "34 shortcuts"
+text 76 461 Main d8dee9 false "power"
+text 472 461 Main aeb5c2 false "▸"
+text 200 465 Small aeb5c2 false "lock, log out, restart, shut down"
+fill 1238 105 1 919 4c525e
+text 1286 109 Small 88c0d0 true "capture the screen"
+fill 1833 174 51 21 4c525e
+fill 1833 174 51 1 aeb5c2
+fill 1833 194 51 1 aeb5c2
+fill 1833 175 1 19 aeb5c2
+fill 1883 175 1 19 aeb5c2
+text 1841 177 Small d8dee9 false "Enter"
+text 1274 173 Main d8dee9 false "capture"
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

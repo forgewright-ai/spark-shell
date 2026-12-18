@@ -21,10 +21,19 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "printing"
 fill 24 96 1152 1 4c525e
-text 48 101 Main d8dee9 false "scanners"
-text 48 137 Main aeb5c2 false "no scanner found"
-fill 0 169 1200 44 4c525e
-text 48 181 Main d8dee9 true "look for scanners again"
+text 48 109 Small 88c0d0 true "scanners"
+text 48 145 Main aeb5c2 false "no scanner found"
+fill 0 177 640 44 4c525e
+text 48 189 Main d8dee9 true "look for scanners again"
+fill 640 105 1 1759 4c525e
+text 688 109 Small 88c0d0 true "look for scanners again"
+fill 1113 174 51 21 4c525e
+fill 1113 174 51 1 aeb5c2
+fill 1113 194 51 1 aeb5c2
+fill 1113 175 1 19 aeb5c2
+fill 1163 175 1 19 aeb5c2
+text 1121 177 Small d8dee9 false "Enter"
+text 676 173 Main d8dee9 false "find"
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e
