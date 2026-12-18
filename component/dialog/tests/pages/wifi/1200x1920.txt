@@ -36,3 +36,22 @@ fill 60 1906 37 1 aeb5c2
 fill 60 1887 1 19 aeb5c2
 fill 96 1887 1 19 aeb5c2
 text 68 1889 Small d8dee9 false "Esc"
+text 312 1889 Small d8dee9 false "open"
+fill 348 1886 51 21 4c525e
+fill 348 1886 51 1 aeb5c2
+fill 348 1906 51 1 aeb5c2
+fill 348 1887 1 19 aeb5c2
+fill 398 1887 1 19 aeb5c2
+text 356 1889 Small d8dee9 false "Enter"
+text 600 1889 Small 8c93a0 false "change"
+fill 650 1886 37 1 8c93a0
+fill 650 1906 37 1 8c93a0
+fill 650 1887 1 19 8c93a0
+fill 686 1887 1 19 8c93a0
+text 658 1889 Small 8c93a0 false "← →"
+text 888 1889 Small 8c93a0 false "actions"
+fill 945 1886 30 1 8c93a0
+fill 945 1906 30 1 8c93a0
+fill 945 1887 1 19 8c93a0
+fill 974 1887 1 19 8c93a0
+text 953 1889 Small 8c93a0 false "F9"

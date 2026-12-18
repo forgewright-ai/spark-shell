@@ -536,6 +536,8 @@ struct Tones {
     key: Rgb,
     /// A drawn icon on the lit row: see lit_accent.
     lit_accent: Rgb,
+    /// What is there and not live now, a key the lit row does not take (line 097): see unlit, 3 to 1 on the ground.
+    dim: Rgb,
 }
 
 pub use spark_theme::contrast::{keycap, lit_accent};
@@ -574,8 +576,11 @@ impl Pen<'_> {
     }
     /// A key's chip: its ground, and its edge in the key tone, a pixel wide, so the chip stands out wherever it sits.
     fn chip(&mut self, x: f64, y: f64, w: f64, h: f64, ground: Rgb) {
-        let edge = self.t.key;
         self.fill(x, y, w, h, ground);
+        self.outline(x, y, w, h, self.t.key);
+    }
+    /// A box's edge alone: a key chip's, or a dimmed key's in the dim tone (line 097).
+    fn outline(&mut self, x: f64, y: f64, w: f64, h: f64, edge: Rgb) {
         self.fill(x, y, w, 1.0, edge);
         self.fill(x, y + h - 1.0, w, 1.0, edge);
         self.fill(x, y + 1.0, 1.0, h - 2.0, edge);
@@ -904,6 +909,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
                 keycap(rgb(pal.muted, ink), ink, &[ground, lit, spark_theme::contrast::blend(ground, lit, 0.5)])
             },
             lit_accent: lit_accent(rgb(pal.accent, ink), ink, rgb(pal.lit, [0x44; 3])),
+            dim: spark_theme::contrast::unlit(rgb(pal.muted, ink), rgb(pal.surface, [0x1f; 3]), rgb(pal.surface, [0x1f; 3])),
         },
         steps: vec![],
         hits: vec![],
@@ -1268,6 +1274,8 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     };
     // what a place holds now is no level under it: it stands at the line's end, where a list's count does (v0.169)
     let holds = app.mode == Mode::Normal && (matches!(app.view, View::Section(_)) || matches!(app.view, View::Dest(_)) && app.ws_filter.is_none());
+    // a hint the key row once said is the line's status: the key row holds keys only (line 101)
+    let count = app.key_places(app.preview_pages.max(1)).and_then(|p| p.status).unwrap_or(count);
     let (place, mut sub) = (app.title(), if beside { String::new() } else { app.subtitle() });
     let count = if holds && count.is_empty() { std::mem::take(&mut sub) } else { count };
     let right = g.w - g.inset;
@@ -1478,10 +1486,27 @@ struct Keys {
     taken: bool,
     lines: usize,
     room: f64,
+    /// The four places (line 096), where the page has them: `groups` holds then the keys no place takes.
+    places: Option<crate::key_row::Places>,
 }
 
 impl Keys {
     fn new(app: &App, m: &Metrics, room: f64) -> Keys {
+        if let Some(places) = app.key_places(app.preview_pages.max(1)) {
+            let mut groups: Vec<(f64, crate::ui::KeyGroup)> = places.more.iter().map(|g| (Keys::span(m, g), g.clone())).collect();
+            // undo never adds a line, as below: the receipt's line names its key
+            if groups.len() == 1 && crate::ui::is_undo(&groups[0].1) {
+                groups.clear();
+            }
+            return Keys {
+                inert: vec![false; groups.len()],
+                lines: if groups.is_empty() { 1 } else { 2 },
+                groups,
+                taken: app.trial_keys(),
+                room,
+                places: Some(places),
+            };
+        }
         let mut groups: Vec<(f64, crate::ui::KeyGroup)> = crate::ui::key_groups(app, app.preview_pages.max(1))
             .into_iter()
             .map(|parts| (Keys::span(m, &parts), parts))
@@ -1507,6 +1532,7 @@ impl Keys {
             taken: app.trial_keys(),
             lines,
             room,
+            places: None,
         }
     }
     /// A group's width: words, then a chip of the key's words with its air.
@@ -1526,6 +1552,9 @@ impl Keys {
         let m = *pen.m;
         let t = pen.t;
         pen.fill(g.inset, g.foot, g.w - 2.0 * g.inset, 1.0, t.lit);
+        if let Some(places) = &self.places {
+            return self.draw_places(pen, g, places);
+        }
         let (left, right) = (g.inset, g.inset + self.room);
         let last = g.foot + m.px(29.0) + if self.lines > 1 { m.row() } else { 0.0 };
         let (mut x, mut base) = (left, g.foot + m.px(29.0));
@@ -1573,6 +1602,75 @@ impl Keys {
                         (base - m.px(5.0) - ROW / 2.0, ROW)
                     };
                     pen.touch(a, ty, b - a, th, Target::Key(*action));
+                }
+            }
+            x += m.px(20.0);
+        }
+    }
+}
+
+impl Keys {
+    /// The four places (line 096), each at its own quarter of the row, so none moves as the light moves; a key the lit
+    /// row does not take stays, dimmed, and a click on it does nothing (line 097). Each place is a target the band's
+    /// height (line 149). The keys no place holds follow on a second line.
+    fn draw_places(&self, pen: &mut Pen, g: &Geo, places: &crate::key_row::Places) {
+        let m = *pen.m;
+        let t = pen.t;
+        let base = g.foot + m.px(29.0);
+        let cell = self.room / 4.0;
+        let band = if self.lines > 1 { m.row() } else { m.px(FOOT) - 1.0 };
+        // where no path line is drawn (the root), its status stands in the second half of the row: a sentence such as
+        // "listening" is never lost
+        let said = places.status.as_deref().filter(|_| !g.path);
+        if let Some(said) = said {
+            let x = g.inset + 2.0 * cell;
+            let words = pen.fit(said, Size::Small, g.inset + self.room - x);
+            pen.text(x, base, &words, Size::Small, t.ink, false);
+        }
+        for (i, (_, place)) in places.four().into_iter().enumerate() {
+            if said.is_some() && i >= 2 {
+                break;
+            }
+            let start = g.inset + cell * i as f64;
+            let live = place.live && !(self.taken && matches!(place.action, Some(HintKey::Enter | HintKey::Escape)));
+            let ink = if live { t.ink } else { t.dim };
+            let mut x = start;
+            if !place.word.is_empty() {
+                x += pen.text(x, base, &place.word, Size::Small, ink, false) + m.px(8.0);
+            }
+            let w = pen.width(&place.key, Size::Small) + m.px(16.0);
+            if live {
+                pen.chip(x, base - m.px(15.0), w, m.px(21.0), t.lit);
+            } else {
+                pen.outline(x, base - m.px(15.0), w, m.px(21.0), t.dim);
+            }
+            pen.text(x + m.px(8.0), base, &place.key, Size::Small, ink, false);
+            if let Some(action) = place.action.filter(|_| live) {
+                pen.touch(start, g.foot + 1.0, cell, band, Target::Key(action));
+            }
+        }
+        let mut x = g.inset;
+        let base = base + m.row();
+        for (width, parts) in &self.groups {
+            if x + width > g.inset + self.room {
+                break;
+            }
+            let start = x;
+            for (text, key, actions) in parts {
+                let from = x;
+                if *key {
+                    let w = pen.width(text, Size::Small) + m.px(16.0);
+                    pen.chip(x, base - m.px(15.0), w, m.px(21.0), t.lit);
+                    pen.text(x + m.px(8.0), base, text, Size::Small, t.ink, false);
+                    x += w;
+                } else {
+                    x += pen.text(x, base, &text.trim_end().to_lowercase(), Size::Small, t.ink, false) + m.px(8.0);
+                }
+                let n = actions.len() as f64;
+                for (i, action) in actions.iter().enumerate() {
+                    let a = if actions.len() == 1 { start } else { from + (x - from) * i as f64 / n };
+                    let b = from + (x - from) * (i + 1) as f64 / n;
+                    pen.touch(a, base - m.px(5.0) - ROW / 2.0, b - a, ROW, Target::Key(*action));
                 }
             }
             x += m.px(20.0);
