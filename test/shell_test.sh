@@ -5933,6 +5933,19 @@ _trg=$(sed -n 's/^RUNG=//p' "$_tmd/timers/t-$_tn-9")
 [ $((_trt1 - _trt0)) -le 1 ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = 'soup|the time is up' ] && [ "$_trg" = $((_tn + 2)) ] && [ "$_trq" = $((_tn + 2)) ] && [ "$(cat "$_tmd/redraw")" = asked ] \
     || _tm="$_tm [ringer: $((_trt1 - _trt0)) s, $(cat "$_tmd/rung" 2>/dev/null), RUNG $_trg ringer $_trq for $((_tn + 2)), $(cat "$_tmd/redraw" 2>/dev/null)]"
 rm -f "$_tmd/timers/t-$_tn-9" "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer"
+# the ring lock held across the end, as the bar's tick holds it while it reads the timers: the ringer waits for it and
+# rings, once, within a second of the end; one that gave up left the end to the next tick, a second late (#346)
+rm -f "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer"; _tn=$(date +%s); printf 'LENGTH=2\nEND=%s\nWORDS=broth\n' $((_tn + 2)) > "$_tmd/timers/t-$_tn-8"
+: > "$_tmd/timers/.ring"; tmr eval 'bar_redraw() { :; }; timer_ringer; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :   # TMP goes with tmr
+_trp=$(cut -d' ' -f1 "$_tmd/ringer" 2>/dev/null)
+_trn=0; while [ "$(date +%s)" -lt $((_tn + 2)) ] && [ "$_trn" -lt 40 ]; do sleep 0.1; _trn=$((_trn + 1)); done
+sleep 0.3; rm -f "$_tmd/timers/.ring"
+_trn=0; while [ -n "$_trp" ] && kill -0 "$_trp" 2>/dev/null && [ "$_trn" -lt 30 ]; do sleep 0.1; _trn=$((_trn + 1)); done
+_trb=$(cat "$_tmd/rung" 2>/dev/null); _trg=$(sed -n 's/^RUNG=//p' "$_tmd/timers/t-$_tn-8")   # the ringer's, before any tick
+tmr timer_ring >/dev/null 2>&1 || :   # a tick after it: the end rung already, so nothing again
+[ "$_trb" = 'broth|the time is up' ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = "$_trb" ] && [ "$(grep -c '^RUNG=' "$_tmd/timers/t-$_tn-8")" = 1 ] && [ -n "$_trg" ] && [ $((_trg - _tn - 2)) -le 1 ] \
+    || _tm="$_tm [ringer behind the lock: $(cat "$_tmd/rung" 2>/dev/null | tr '\n' ' '), RUNG $_trg for $((_tn + 2))]"
+rm -f "$_tmd/timers/t-$_tn-8" "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer" "$_tmd/timers/.ring"
 # the last minute's second: the line drawn before, its timer's block and fact said again, nothing else read or changed
 _tbl=$(tmr bar_timer_line '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 2 min","label":"x"},{"name":"timer","text":"2 min","label":"x"}],' "45$(printf '\t')tea")
 [ "$_tbl" = '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 45 s","label":"timer tea: 45 s left"},{"name":"timer","text":"45 s","label":"timer tea: 45 s left"}],' ] || _tm="$_tm [seconds alone: $_tbl]"
