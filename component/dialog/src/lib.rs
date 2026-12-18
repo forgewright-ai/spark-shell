@@ -40,6 +40,7 @@ pub mod mcp;
 pub mod model;
 pub mod notes;
 pub mod page;
+pub mod pages;
 #[cfg(target_os = "linux")]
 pub mod paint;
 pub mod palette;

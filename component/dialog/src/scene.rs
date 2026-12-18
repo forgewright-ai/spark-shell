@@ -22,6 +22,7 @@ mod choice;
 mod frame;
 mod layout;
 mod screens;
+mod trail;
 
 /// The text's measures: the cell of the text's own face and where its baseline stands under its line's top,
 /// then the same of the smaller face. Every length of the layout is said for a line 20 pixels tall and grows
@@ -1284,20 +1285,10 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         );
     }
     let end = right - said - if count.is_empty() { 0.0 } else { m.px(16.0) };
-    let mut names = vec![(spark_theme::lang::tr("home"), Some(Target::Home))];
-    // the view of a file: its folder, then the file's own name, which is where you are
-    let viewed = (app.view == View::Preview)
-        .then(|| app.preview.as_ref().map(|pv| pv.row().text.clone()))
-        .flatten()
-        .filter(|n| !n.trim().is_empty());
-    if let Some(file) = &viewed {
-        names.push((place, Some(Target::Back)));
-        if !sub.trim().is_empty() {
-            names.push((sub, Some(Target::Back)));
-        }
-        names.push((file.clone(), None));
-    } else if let Some(folders) = crumbs {
-        names.extend(folders);
+    let trail = trail::of_titles(app, place, sub, holds, crumbs);
+    let viewed = trail.viewed;
+    let mut names = trail.names;
+    if trail.folders {
         // a path too long for the line loses its middle: the place and the folders nearest stay
         let width =
             |names: &[(String, Option<Target>)]| names.iter().map(|(n, _)| pen.width(n, Size::Small)).sum::<f64>() + (names.len() - 1) as f64 * 3.0 * m.sw;
@@ -1310,15 +1301,6 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
                 cut = true;
             }
         }
-    } else if let Some(screen) = crate::appearance::modes_of(app) {
-        names.push((place, Some(Target::BackBy(2))));
-        names.push((screen, Some(Target::Back)));
-        names.push((sub, None));
-    } else if sub.trim().is_empty() {
-        names.push((place, None));
-    } else {
-        names.push((place, (!holds).then_some(Target::Back)));
-        names.push((sub, None));
     }
     let mut x = g.inset;
     // a tap's box on this line: 9 mm high, around the words, between the line above and the rule (#a5-touch-home)
@@ -1335,7 +1317,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     for (k, (name, target)) in names.into_iter().enumerate() {
         // the last name is cut where the count starts; an earlier one is short. A file's name is cut in its
         // middle: its type stays
-        let name = if k == last && viewed.is_some() {
+        let name = if k == last && viewed {
             cut_middle(&name, (((end - x) / m.sw).floor().max(4.0)) as usize)
         } else {
             pen.fit(&name, Size::Small, (end - x).max(0.0))
