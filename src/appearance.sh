@@ -44,10 +44,10 @@ appearance_gallery_entries() {   # the colors and the index go by file: a thousa
         | {title: "theme gallery", state: ((.rows | length) as $n | if $n == 1 then $tw1 else ($twn | sub("%s"; ($n | tostring))) end), rows: .rows, short: []}'
 }
 
-# The gallery: the exhibitions first, the one online and those that come with
-# spark-shell, then the sections of the permanent collection, then your own:
-# the exhibitions you kept, your themes and your lists. Each shows a lead work's picture, a note and its count;
-# looking changes nothing.
+# The gallery (#a6-home-redesign, line 144: three levels, theme, the gallery, a work): one list of works under the
+# headings of their collections, the exhibitions first, the one online and those that come with spark-shell, then the
+# sections of the permanent collection, then your own: the exhibitions you kept, your themes and your lists. A work
+# stands once, under the first collection that holds it. Looking changes nothing.
 APPEARANCE_CURATION='
 def tr: ($T[0][.] // .);
 def trf($a): tr | sub("%s"; $a);
@@ -63,6 +63,7 @@ def words($k): ($idx[0][$k] // null) as $a
       end;
 def keptrooms: [$kept | split("\n")[] | select(. != "") | split("\t")] as $k | [$k[] | .[0]] | unique | map(. as $i | {id: $i, title: ([$k[] | select(.[0] == $i) | .[1]][0]), works: [$k[] | select(.[0] == $i) | .[2]]});
 def shown: del(._kind, ._room, ._label, ._twin) | .group = null | words(.id | ltrimstr("theme:entry:")) as $w | if $w == null then del(.line) else .line = $w end;
+def under($title): [.[] | shown | .group = $title];
 def collection($title; $state; $works):
     ([$works[] | select(onview(._label))] | length) as $nv
     | ($nv > 0 and $nv < ($works | length)) as $split
@@ -73,30 +74,23 @@ def collection($title; $state; $works):
 appearance_gallery() {
     art_index > "$TMP/theme.index"; exhibition_rooms > "$TMP/theme.rooms"
     appearance_gallery_entries | jq -c --slurpfile c "$CORE_DIR/curation.json" --slurpfile idx "$TMP/theme.index" --arg sep "$PANEL_SEP" --rawfile kept "$TMP/theme.rooms" --slurpfile T "$(lang_json)" "$APPEARANCE_CURATION"'
-        [$c[0].sections[] as $s | works($s.works) as $w | lead($s.lead; $w) as $l
-            | {id: ("theme:room:permanent:" + $s.id), text: $s.title, group: $c[0].title, columns: [count($w)], line: $s.description,
-               children: ("spark-shell://theme/rows/gallery/collection/permanent/" + $s.id), page: $l.page, chip: $l.chip, choice: true, sign: "opens", _n: ($w | length)}] as $sections
+        [$c[0].sections[] as $s | works($s.works) as $w | {n: ($w | length), rows: ($w | under($s.title))}] as $sections
         | [($c[0].exhibitions // [])[] | select(.status == "open") as $e | (works($e.works) | map(select(._kind == "core"))) as $w | select(($w | length) > 0)   # one of them you kept is in your collection
-            | {id: ("theme:room:exhibition:" + $e.id), text: $e.title, group: "exhibitions", columns: [count($w)], line: $e.note,
-               children: ("spark-shell://theme/rows/gallery/collection/exhibition/" + $e.id), page: $w[0].page, chip: $w[0].chip, choice: true, sign: "opens"}] as $shows
+            | $w | under($e.title)] as $shows
         | [keptrooms[] | . as $k | works($k.works) as $w | select(($w | length) > 0)
-            | {id: ("theme:room:kept:" + $k.id), text: $k.title, group: "your collection", columns: [count($w)],
-               children: ("spark-shell://theme/rows/gallery/collection/kept/" + $k.id), page: $w[0].page, chip: $w[0].chip, choice: true, sign: "opens"}] as $keeps
+            | ($w | under($k.title) | map((.id | ltrimstr("theme:entry:")) as $n | .more = [{name: "theme_let_go", arguments: {name: $n}, said: "let go"}]))
+              + [{id: ("theme:let-go:" + $k.id), group: $k.title, text: "let the exhibition go", tool: {name: "theme_let_go", arguments: {name: $k.id}}}]] as $keeps
         | {id: "theme:room:online", text: "online", group: "exhibitions", choice: true, columns: [], sign: "opens",
            children: "spark-shell://theme/rows/gallery/collection/online"} as $online
         | [$all[] | select(._kind == "saved" and (._twin | not))] as $saved
-        | (if ($saved | length) > 0 then
-            [{id: "theme:room:saved", text: "saved themes", group: "your collection", choice: true, columns: [count($saved)],
-              children: "spark-shell://theme/rows/gallery/collection/saved", sign: "opens", page: $saved[0].page, chip: $saved[0].chip}]
-           else [] end) as $personal
         | ([$all[] | select(._kind == "local") | ._room] | unique) as $locals
-        | [$locals[] as $slug | [$all[] | select(._kind == "local" and ._room == $slug)] as $w
-            | {id: ("theme:room:local:" + $slug), text: ($slug | gsub("-"; " ")), group: "your collection", choice: true, columns: [count($w)],
-               children: ("spark-shell://theme/rows/gallery/collection/local/" + $slug), page: $w[0].page, chip: $w[0].chip, sign: "opens"}] as $custom
+        | [$locals[] as $slug | [$all[] | select(._kind == "local" and ._room == $slug)] | under($slug | gsub("-"; " "))] as $custom
         | {title: "the gallery",
-           state: (("%s works in %s sections" | tr | sub("%s"; ([$sections[]._n] | add // 0 | tostring)) | sub("%s"; ($sections | length | tostring)))
+           state: (("%s works in %s sections" | tr | sub("%s"; ([$sections[].n] | add // 0 | tostring)) | sub("%s"; ($sections | length | tostring)))
                    + (if ($shows | length) > 0 then ", " + ((if ($shows | length) == 1 then "%s exhibition" else "%s exhibitions" end) | trf($shows | length | tostring)) else "" end)),
-           rows: ([$online] + $shows + [$sections[] | del(._n)] + $keeps + $personal + $custom), short: []}'
+           rows: ([$online] + ($shows | add // []) + ([$sections[].rows] | add // []) + ($keeps | add // []) + ($saved | under("saved themes")) + ($custom | add // [])
+                  | reduce .[] as $r ({seen: {}, out: []}; if .seen[$r.id] then . else .seen[$r.id] = true | .out += [$r] end) | .out),
+           short: []}'
 }
 
 # One section, exhibition or collection of yours. A work keeps its id, preview,

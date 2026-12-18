@@ -11942,3 +11942,53 @@ msgstr "a galeria online"
 
 msgid "exhibitions online"
 msgstr "exposições online"
+
+# --- settings in 16 pages, the firewall's last state (#a6-home-redesign, arc 3)
+msgctxt "setting"
+msgid "input"
+msgstr "entrada"
+
+msgctxt "setting"
+msgid "printing"
+msgstr "impressão"
+
+msgid "you"
+msgstr "você"
+
+msgid "wired, VPN and firewall"
+msgstr "cabo, VPN e firewall"
+
+msgid "output, microphone and media"
+msgstr "saída, microfone e mídia"
+
+msgid "keyboard, mouse and touchpad"
+msgstr "teclado, mouse e touchpad"
+
+msgid "printers and scanners"
+msgstr "impressoras e scanners"
+
+msgid "people, passwords, AI access"
+msgstr "pessoas, senhas e o acesso da IA"
+
+msgid "tools, the model and talk"
+msgstr "ferramentas, o modelo e falar"
+
+msgid "%s, %s"
+msgstr "%s, %s"
+
+msgid "interrupted"
+msgstr "interrompido"
+
+msgid "just now"
+msgstr "agora mesmo"
+
+msgid "%s min ago"
+msgstr "há %s min"
+
+msgid "%s h ago"
+msgstr "há %s h"
+
+msgid "%s day ago"
+msgid_plural "%s days ago"
+msgstr[0] "há %s dia"
+msgstr[1] "há %s dias"

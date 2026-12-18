@@ -73,12 +73,6 @@ fill 248 646 80 2 88c0d0
 text 352 625 Main aeb5c2 false "desactivado"
 text 48 669 Main d8dee9 false "tipos de archivo"
 text 232 673 Small aeb5c2 false "txt md"
-text 48 713 Main d8dee9 false "modelo"
-text 248 713 Main 88c0d0 false "activado"
-fill 248 734 80 2 88c0d0
-text 352 713 Main aeb5c2 false "desactivado"
-text 554 757 Main aeb5c2 false "▸"
-text 48 757 Main d8dee9 false "hablar"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "atrás"
 fill 67 800 37 21 4c525e

@@ -22,13 +22,14 @@ text 95 70 Small d8dee9 false "network"
 fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
-fill 0 97 696 44 4c525e
-text 650 109 Main aeb5c2 false "▸"
-text 48 109 Main d8dee9 true "settings for eth0"
-text 48 169 Main d8dee9 false "address 192.0.2.10"
-text 48 213 Main d8dee9 false "speed 1000 Mb/s"
-text 48 257 Main d8dee9 false "gateway 192.0.2.1"
-text 48 301 Main d8dee9 false "name server 192.0.2.53"
+text 48 101 Main d8dee9 false "network"
+fill 0 125 696 44 4c525e
+text 650 137 Main aeb5c2 false "▸"
+text 48 137 Main d8dee9 true "settings for eth0"
+text 48 197 Main d8dee9 false "address 192.0.2.10"
+text 48 241 Main d8dee9 false "speed 1000 Mb/s"
+text 48 285 Main d8dee9 false "gateway 192.0.2.1"
+text 48 329 Main d8dee9 false "name server 192.0.2.53"
 text 792 164 Title2 d8dee9 false "settings for eth0"
 text 1838 113 Main aeb5c2 false "▸"
 fill 1779 114 51 21 4c525e

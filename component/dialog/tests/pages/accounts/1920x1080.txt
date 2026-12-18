@@ -23,10 +23,11 @@ text 95 70 Small d8dee9 false "accounts"
 fill 24 96 1872 1 4c525e
 fill 0 97 696 935 454b57
 fill 1480 97 440 935 454b57
-text 48 109 Main d8dee9 false "ada"
-text 200 113 Small aeb5c2 false "admin"
-text 48 153 Main d8dee9 false "grace"
-text 200 157 Small aeb5c2 false "standard"
+text 48 101 Main d8dee9 false "accounts"
+text 48 137 Main d8dee9 false "ada"
+text 200 141 Small aeb5c2 false "admin"
+text 48 181 Main d8dee9 false "grace"
+text 200 185 Small aeb5c2 false "standard"
 fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e

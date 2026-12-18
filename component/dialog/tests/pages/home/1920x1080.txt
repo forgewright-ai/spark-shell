@@ -66,12 +66,6 @@ fill 248 598 20 2 88c0d0
 text 300 577 Main aeb5c2 false "off"
 text 48 621 Main d8dee9 false "file types"
 text 200 625 Small aeb5c2 false "txt md"
-text 48 665 Main d8dee9 false "model"
-text 248 665 Main 88c0d0 false "on"
-fill 248 686 20 2 88c0d0
-text 300 665 Main aeb5c2 false "off"
-text 650 709 Main aeb5c2 false "▸"
-text 48 709 Main d8dee9 false "talk"
 text 792 140 Title d8dee9 false "size"
 text 1528 113 Main 88c0d0 false "✓"
 text 1548 113 Main d8dee9 false "auto"

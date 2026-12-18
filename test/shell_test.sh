@@ -11735,10 +11735,10 @@ n4=$(ans 2 | jq -r '.result.contents[0].text | fromjson | .state')
 n5=0; for _yd in "$th_dir"/*/palette.env; do [ ! -f "$_yd" ] || n5=$((n5 + 1)); done   # the folders: as many as the page lists
 n6=$(ans 2 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.text == "the-sounding-gate (yours)") | [.more[].arguments.name] | unique | join(" ")')
 n7=$(ans 3 | jq -r '.result.contents[0].text | fromjson | [.rows[].id] | length - (unique | length)')
-n8=$(ans 4 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:room:exhibition:cinematic-worlds") | .columns[0]')
-n9=$(ans 4 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:room:saved") | .columns[0]')   # the gallery has it once, as that work
+n8=$(ans 4 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "Cinematic Worlds")] | length')   # the gallery's works under their collections (line 144)
+n9=$(ans 4 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "saved themes")] | length')   # the gallery has it once, as that work
 [ -f "$th_dir/the-sounding-gate/palette.env" ] && [ "$n3" -ge 2 ] && [ "$n5" = "$n3" ] && [ "$n1" = "$n3 themes" ] && [ "$n4" = "$n1" ] \
-    && [ "$n6" = the-sounding-gate ] && [ "$n7" = 0 ] && [ "$n9" = "$((n3 - 1)) works" ] && [ "$n8" = "$(jq -r '.exhibitions[] | select(.id == "cinematic-worlds") | .works | length' "$REPO/gallery/core/curation.json") works" ] \
+    && [ "$n6" = the-sounding-gate ] && [ "$n7" = 0 ] && [ "$n9" = "$((n3 - 1))" ] && [ "$n8" = "$(jq -r '.exhibitions[] | select(.id == "cinematic-worlds") | .works | length' "$REPO/gallery/core/curation.json")" ] \
     && ok "provide theme: the Your themes row counts the themes its page lists; one of yours under a bundled work's name is among them, said as yours, and its exhibition counts as before" \
     || bad "your themes count" "$n1 | $n2 | $n3 | $n4 | $n5 | $n6 | $n7 | $n8 | $n9"
 # deleted, the copy leaves the bundled work, which still answers to the name: it stays among the last looks
@@ -12909,11 +12909,11 @@ mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/gallery"}')" 
 ans 1 | jq -r '.result.contents[0].text' > "$H/theme-gallery.json"
 ans 2 | jq -r '.result.contents[0].text' > "$H/theme-card.json"
 ans 4 | jq -r '.result.contents[0].text' > "$H/theme-studio.json"
-jq -e '[.rows[] | select(.id == "theme:room:local:studio") | [.text, .columns[0]]] == [["studio", "2 works"]] and all(.rows[]; .tool == null and .look == null)' "$H/theme-gallery.json" >/dev/null \
+jq -e '[.rows[] | select(.group == "studio") | .text] == ["desk"] and ([.rows[].id] | length == (unique | length)) and all(.rows[]; .tool == null and .look == null)' "$H/theme-gallery.json" >/dev/null \
     && jq -e '[.rows[] | .text] == ["desk","Nord"] and all(.rows[]; .tool == null and .look == null and (.chip | length) > 0)' "$H/theme-studio.json" >/dev/null \
     && jq -e '.title == "desk" and .rows[0].tool == {name:"theme_palette",arguments:{name:"desk"}} and (.rows[0].line | type) == "string" and ([.rows[] | select(.group == "manage") | .text] | index("rename") != null) and all(.rows[]; ((.columns // []) | index("keep current")) == null)' "$H/theme-card.json" >/dev/null \
     && [ "$(ans 3 | jq -r .error.code)" = -32002 ] && [ "$(ans 5 | jq -r .error.code)" = -32002 ] && cmp -s "$cfg" "$H/before-browse" \
-    && ok "theme gallery: a local collection is one entry of its own and lists each work once, inspection keeps the current look, apply names the saved theme" || bad "theme gallery" "$(cat "$H/theme-gallery.json" "$H/theme-studio.json" "$H/theme-card.json")"
+    && ok "theme gallery: one list of works under their collections' headings, a work once, under the first that holds it (line 144); a local collection's own page lists each work once, inspection keeps the current look, apply names the saved theme" || bad "theme gallery" "$(cat "$H/theme-gallery.json" "$H/theme-studio.json" "$H/theme-card.json")"
 # art families (format 1): one concept's variants are themes of their own, each with its own drawing; a theme with no family is read from itself
 testpng() {   # testpng W H FILE -- a TEST-ONLY checkerboard PNG, never art
     python3 -I -c 'import struct, sys, zlib

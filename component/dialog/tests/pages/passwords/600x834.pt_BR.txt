@@ -10,10 +10,10 @@ symbol 118 24 aeb5c2 false "a"
 symbol 128 24 aeb5c2 false "r"
 symbol 148 24 aeb5c2 false "e"
 symbol 158 24 aeb5c2 false "m"
-symbol 178 24 aeb5c2 false "s"
-symbol 188 24 aeb5c2 false "e"
+symbol 178 24 aeb5c2 false "c"
+symbol 188 24 aeb5c2 false "o"
 symbol 198 24 aeb5c2 false "n"
-symbol 208 24 aeb5c2 false "h"
+symbol 208 24 aeb5c2 false "t"
 symbol 218 24 aeb5c2 false "a"
 symbol 228 24 aeb5c2 false "s"
 fill 48 24 10 20 aeb5c2
@@ -22,10 +22,11 @@ fill 24 55 552 2 88c0d0
 text 24 66 Main 88c0d0 false "←"
 text 46 70 Small 88c0d0 false "início"
 text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "senhas"
+text 109 70 Small d8dee9 false "contas"
 fill 24 96 552 1 4c525e
-text 48 109 Main d8dee9 false "sem chaveiro aqui"
-text 48 153 Main aeb5c2 false "spark-shell on desktop instala o gnome-keyring"
+text 48 101 Main d8dee9 false "passwords"
+text 48 137 Main d8dee9 false "sem chaveiro aqui"
+text 48 181 Main aeb5c2 false "spark-shell on desktop instala o gnome-keyring"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e

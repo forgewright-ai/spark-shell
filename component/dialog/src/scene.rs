@@ -362,6 +362,7 @@ fn known(it: &Item) -> bool {
             | Item::Ask
             | Item::Calc(_)
             | Item::Setting(_)
+            | Item::Below(_)
             | Item::Step(..)
             | Item::Title(_)
             | Item::Text(..)
@@ -793,23 +794,14 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "bar" => "statusbar",
         "home" => "apps",
         "out" => "out",
-        "mic" => "mic",
-        "media" => "media",
         "wifi" => "wifi",
         "bt" => "bt",
         "lan" => "lan",
-        "vpn" => "vpn",
-        "firewall" => "wall",
         "storage" => "harddisk",
         "keyboard" => "kb",
-        "mouse" => "mouse",
-        "touchpad" => "touchpad",
         "printers" => "printer",
-        "scanners" => "scanner",
         "notifications" => "flag",
         "power" => "power",
-        "bat" => "battery-full",
-        "passwords" => "key",
         "accounts" => "person",
         "language" => "gear",
         "connections" => "plug",
@@ -1984,6 +1976,20 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     ))
                 }
             }
+            Item::Below(p) => Some((
+                one,
+                K::One {
+                    icon: None,
+                    sign: "",
+                    swatch: vec![],
+                    name: spark_theme::lang::trc("setting", &crate::app::section_name(&app.providers[*p].label)),
+                    muted: false,
+                    words: app.below_words(*p),
+                    end: End::None,
+                    tail: true,
+                    key: String::new(),
+                },
+            )),
             Item::Step(p, name) => app
                 .providers
                 .get(*p)
@@ -3887,7 +3893,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pick: None,
         k: K::Gap(m.px(8.0)),
     });
-    if let Some(p) = app.providers.iter().position(|p| p.label == label && p.dead.is_none()) {
+    if let Some(crate::app::View::Section(p)) = app.setting_view(i) {
         out.extend(rows_of(app, pen, &app.section_items(p), still, page.right - page.left));
     }
     let mark = pen.hits.len();
@@ -4904,7 +4910,7 @@ mod tests {
         for id in ["lock", "logout", "suspend", "restart", "shutdown"] {
             names.extend(row_drawing(&format!("power:{id}")));
         }
-        assert_eq!(names.len(), 9 + 25 + 6 + 5);
+        assert_eq!(names.len(), 9 + 16 + 6 + 5);
         for n in names {
             assert!(crate::icons::shapes(n).is_some(), "{n:?} is drawn nowhere");
         }

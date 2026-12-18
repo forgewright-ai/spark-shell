@@ -5,20 +5,21 @@ symbol 68 24 aeb5c2 false "a"
 symbol 78 24 aeb5c2 false "r"
 symbol 88 24 aeb5c2 false "c"
 symbol 98 24 aeb5c2 false "h"
-symbol 118 24 aeb5c2 false "m"
-symbol 128 24 aeb5c2 false "e"
-symbol 138 24 aeb5c2 false "d"
-symbol 148 24 aeb5c2 false "i"
-symbol 158 24 aeb5c2 false "a"
+symbol 118 24 aeb5c2 false "s"
+symbol 128 24 aeb5c2 false "o"
+symbol 138 24 aeb5c2 false "u"
+symbol 148 24 aeb5c2 false "n"
+symbol 158 24 aeb5c2 false "d"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "s"
 fill 24 55 1152 2 88c0d0
 text 24 66 Main 88c0d0 false "←"
 text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
-text 95 70 Small d8dee9 false "media"
+text 95 70 Small d8dee9 false "sound"
 fill 24 96 1152 1 4c525e
-text 48 109 Main aeb5c2 false "nothing is playing"
+text 48 101 Main d8dee9 false "media"
+text 48 137 Main aeb5c2 false "nothing is playing"
 fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e

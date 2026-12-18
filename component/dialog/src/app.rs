@@ -389,35 +389,25 @@ const WORKSPACE_SAYS: [&str; 13] = [
     "layout_restore",
     "layout_add",
 ];
-/// Settings: a section each, then Connections, in this order, under their groups (#137); About is a row of the
-/// system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166; home's own page
-/// since v0.193, which holds talk, and no wallpaper entry (theme's page has it).
-pub const SETTINGS: [(&str, &str, &str); 25] = [
+/// Settings: 16 pages in four groups (#a6-home-redesign, line 136): a section each, or several on one page
+/// (settings_tree), then spark, which was connections. Each page by its first section's label.
+pub const SETTINGS: [(&str, &str, &str); 16] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
     ("home", "home window", "apps, search and ask"),
-    ("out", "sound", "output and volume"),
-    ("mic", "microphone", "input and level"),
-    ("media", "media", "what plays, and its controls"),
     ("wifi", "wi-fi", "networks"),
     ("bt", "bluetooth", "devices nearby"),
-    ("lan", "network", "the wired connection"),
-    ("vpn", "VPN", "WireGuard and OpenVPN profiles"),
-    ("firewall", "firewall", "traffic rules and guarded recovery"),
+    ("lan", "network", "wired, VPN and firewall"),
+    ("out", "sound", "output, microphone and media"),
     ("storage", "storage", "drives and free space"),
-    ("keyboard", "keyboard", "layouts, repeat and compose"),
-    ("mouse", "mouse", "speed, scroll and buttons"),
-    ("touchpad", "touchpad", "tap, scroll and clicks"),
-    ("printers", "printers", "queues, jobs and the default"),
-    ("scanners", "scanners", "scan a document or a photo"),
+    ("keyboard", "input", "keyboard, mouse and touchpad"),
+    ("printers", "printing", "printers and scanners"),
     ("notifications", "notifications", "do not disturb, the last few"),
     ("power", "power", "lock, suspend, restart"),
-    ("bat", "battery", "charge"),
-    ("passwords", "passwords", "saved passwords and the keyring"),
-    ("accounts", "accounts", "people, their roles, AI access"),
+    ("accounts", "accounts", "people, passwords, AI access"),
     ("language", "language & region", "words, dates and units"),
-    ("connections", "connections", "tools and the model"),
+    ("connections", "spark", "tools, the model and talk"),
 ];
 
 /// The sections whose rows are the person's own (A2): the keyring's entries, the accounts and the clipboard's history
@@ -430,18 +420,10 @@ pub const CLIPBOARD_SECTION: &str = "clipboard";
 /// The group a row of Settings sits under, its heading (#137).
 pub fn setting_group(label: &str) -> &'static str {
     match label {
-        "out" | "mic" | "media" => "sound",
-        "wifi" | "bt" | "lan" | "vpn" | "firewall" => "network",
-        "storage" | "keyboard" | "mouse" | "touchpad" | "printers" | "scanners" => "devices",
-        // appearance, the word people search for (v0.161: look before); notifications is no part of it. The screens
-        // are how the desktop looks, so display is there too (v0.167)
-        "theme" | "display" | "bar" | "home" => "appearance",
-        "notifications" => "notifications",
-        // power and spark since v0.153: system is a place of the home now, and no group of settings shares its name
-        "power" | "bat" => "power",
-        // the person's own: what they keep, never a model's to see
-        "passwords" | "accounts" => "security",
-        _ => "general",
+        "theme" | "display" | "bar" | "home" => "look",
+        "wifi" | "bt" | "lan" => "connect",
+        "out" | "storage" | "keyboard" | "printers" => "devices",
+        _ => "you",
     }
 }
 /// What a search from Home finds, in the order its groups stand (#169): a heading each, the best few
@@ -757,6 +739,9 @@ pub struct FolderShape<'a> {
 /// A section's name as a person reads it: Settings' names, and the places' own.
 pub fn section_name(label: &str) -> String {
     if let Some((_, n, _)) = SETTINGS.iter().find(|(s, _, _)| *s == label) {
+        return n.to_string();
+    }
+    if let Some(n) = crate::settings_tree::heading(label) {
         return n.to_string();
     }
     // every label the dialog writes is lowercase; a section's name is its label said whole
@@ -1179,6 +1164,8 @@ pub enum Item {
     Provider(usize),
     /// Connections' row that opens the models.
     OpenModels,
+    /// A section's page a level below the page shown, as one row that opens it: the firewall on network.
+    Below(usize),
     /// Where the model runs: 0 the one in use (this computer, or the server spark is a client of);
     /// 1 the ones to come (another server, a cloud provider), shown and not offered.
     Conn(usize),
@@ -1802,7 +1789,8 @@ impl App {
     /// The providers whose rows the view on screen shows: they check for changes while it does (#37).
     pub fn shown(&self) -> Vec<usize> {
         match &self.view {
-            View::Section(p) | View::Folder(p, _) | View::Steps(p) => vec![*p],
+            View::Section(p) => self.with_page(*p),
+            View::Folder(p, _) | View::Steps(p) => vec![*p],
             View::Dest(d) if *d != SETTINGS_DEST => self.dest_sections(*d),
             _ => vec![],
         }
@@ -2641,12 +2629,7 @@ impl App {
 
     /// The rows of Settings shown here: a section that runs, Connections always.
     pub fn settings(&self) -> Vec<usize> {
-        SETTINGS
-            .iter()
-            .enumerate()
-            .filter(|(_, (l, _, _))| *l == "connections" || self.providers.iter().any(|p| &p.label == l && p.dead.is_none()))
-            .map(|(i, _)| i)
-            .collect()
+        (0..SETTINGS.len()).filter(|i| self.setting_runs(*i)).collect()
     }
 
     /// Every root destination remains discoverable, including unavailable ones.
@@ -2695,6 +2678,10 @@ impl App {
         let mut group: Option<String> = None;
         for (i, r) in self.providers[p].rows.rows.iter().enumerate() {
             if r.children.as_deref() == Some(&format!("spark-shell://{}/rows", self.providers[p].label)) {
+                continue;
+            }
+            // a row another page shows (home's model and talk rows are spark's: line 142)
+            if crate::settings_tree::moved(&r.id).is_some() {
                 continue;
             }
             if !self.query().is_empty() && !self.matches(p, r) {
@@ -3394,6 +3381,14 @@ impl App {
                 list.push(Item::Blank);
                 list.push(Item::Heading("model".into()));
                 list.push(Item::OpenModels);
+                // home's model and talk rows, on spark's page since the 16 pages (line 142)
+                for (p, prov) in self.providers.iter().enumerate().filter(|(_, x)| x.dead.is_none()) {
+                    for (i, r) in prov.rows.rows.iter().enumerate() {
+                        if crate::settings_tree::moved(&r.id) == Some("connections") {
+                            list.push(Item::Row(p, i));
+                        }
+                    }
+                }
             }
             View::Conversation | View::Preview => {}
             View::About => self.about_items(&mut list),
@@ -3443,7 +3438,7 @@ impl App {
                 };
                 list.extend(self.folder_items(*p, rows, self.query(), &shape));
             }
-            View::Section(p) => self.section_rows(*p, &mut list, false),
+            View::Section(p) => self.page_rows(*p, &mut list),
             View::Dest(d) if *d == SETTINGS_DEST => {
                 if self.query().is_empty() {
                     self.settings_items(&mut list);
@@ -3801,8 +3796,8 @@ impl App {
             }
         }
         for i in self.settings() {
-            let (label, name, purpose) = SETTINGS[i];
-            if let Some(sc) = named(name, label, purpose) {
+            let (_, name, purpose) = SETTINGS[i];
+            if let Some(sc) = named(name, &crate::settings_tree::also(i), purpose) {
                 add(Found::Settings, sc, name, Item::Setting(i), &mut all);
             }
         }
@@ -3911,7 +3906,7 @@ impl App {
         }
         for i in self.settings() {
             let (_, name, purpose) = SETTINGS[i];
-            out.push((Item::Setting(i), format!("{}: {}", name, purpose)));
+            out.push((Item::Setting(i), format!("{}: {} ({})", name, purpose, crate::settings_tree::also(i))));
         }
         for a in &self.apps.entries {
             if self.apps.preference(&a.id).hidden {
@@ -4039,7 +4034,7 @@ impl App {
         let at = found
             .iter()
             .take_while(|(s, ..)| top - s <= semantic::TIE)
-            .position(|(_, x, _)| matches!(x, Item::Setting(i) if SETTINGS[*i].0 == label));
+            .position(|(_, x, _)| matches!(x, Item::Setting(i) if SETTINGS[*i].0 == crate::settings_tree::page_of(label)));
         if let Some(j) = at.filter(|j| *j > 0) {
             let setting = found.remove(j);
             found.insert(0, setting);
@@ -4232,7 +4227,15 @@ impl App {
             Item::TalkOpt => self.voice_on,
             Item::ModelOpt | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
-            Item::Dest(_) | Item::Setting(_) | Item::OpenModels | Item::StepOf(_) | Item::Step(..) | Item::Here | Item::More(..) | Item::Ask => true,
+            Item::Dest(_)
+            | Item::Setting(_)
+            | Item::Below(_)
+            | Item::OpenModels
+            | Item::StepOf(_)
+            | Item::Step(..)
+            | Item::Here
+            | Item::More(..)
+            | Item::Ask => true,
             Item::Calc(crate::calc::Calc::Answer(_)) => true,
             _ => false,
         }
@@ -4274,6 +4277,7 @@ impl App {
             Item::Here => self.picking.as_ref().map(|pk| pk.what.clone()),
             Item::Dest(d) => Some(spark_theme::lang::tr(DESTS[*d].name)),
             Item::Setting(i) => Some(spark_theme::lang::trc("setting", SETTINGS[*i].1)),
+            Item::Below(p) => Some(spark_theme::lang::trc("setting", &section_name(&self.providers[*p].label))),
             Item::Key(words, ..) | Item::HelpGo(_, words, _) | Item::HelpAll(_, words) => Some(words.clone()),
             _ => None,
         }
@@ -5509,7 +5513,7 @@ impl App {
             return false;
         };
         let opens = match &it {
-            Item::Dest(_) | Item::Setting(_) | Item::More(..) | Item::OpenModels => true,
+            Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::More(..) | Item::OpenModels => true,
             Item::Apps(l) => match &l.action {
                 // an app in a list of apps: its details are the level under it
                 Some(Action::Launch(_)) if self.view == View::Apps && matches!(self.apps.page, Page::List | Page::Hidden) => {
@@ -6133,9 +6137,13 @@ impl App {
         }
         let w = if w == "clock" { return Some(View::Dest(CALENDAR_DEST)) } else { w };
         if let Some(i) = SETTINGS.iter().position(|(_, n, _)| n.to_lowercase() == w) {
-            if let Some(q) = self.providers.iter().position(|x| x.label == SETTINGS[i].0 && x.ready && x.dead.is_none()) {
-                return Some(View::Section(q));
-            }
+            return self.setting_view(i);
+        }
+        if let Some(i) = SETTINGS
+            .iter()
+            .position(|(l, ..)| crate::settings_tree::held(l).is_some_and(|h| h.iter().any(|s| section_name(s).to_lowercase() == w)))
+        {
+            return self.setting_view(i);
         }
         self.providers.iter().position(|x| x.label == w && x.ready && x.dead.is_none()).map(|q| {
             if Some(q) == self.about_idx {
@@ -6465,7 +6473,7 @@ impl App {
             self.staged = None;
             // a row that makes a new thing from the words keeps them for its step, which takes them (v0.169)
             let takes = self.row_ref(&item).is_some_and(|r| self.takes_words(r).is_some());
-            if !words.is_empty() && !takes && !matches!(item, Item::Dest(_) | Item::Setting(_) | Item::OpenModels | Item::More(..)) {
+            if !words.is_empty() && !takes && !matches!(item, Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::OpenModels | Item::More(..)) {
                 self.set_input(String::new());
             }
         }
@@ -6544,14 +6552,11 @@ impl App {
                 self.go(v);
             }
             Item::Setting(i) => {
-                let label = SETTINGS[i].0;
-                if label == "connections" {
-                    return self.go(View::Connections);
-                }
-                if let Some(v) = self.place(label) {
+                if let Some(v) = self.setting_view(i) {
                     self.go(v);
                 }
             }
+            Item::Below(p) => self.go(View::Section(p)),
             Item::OpenModels => self.go(View::Models),
             Item::Model(i) => {
                 let (name, state) = self.models[i].clone();
@@ -8912,7 +8917,7 @@ impl App {
             };
         }
         match it {
-            Item::Dest(_) | Item::Setting(_) | Item::OpenModels | Item::More(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
+            Item::Dest(_) | Item::Setting(_) | Item::Below(_) | Item::OpenModels | Item::More(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
             Item::Key(_, _, go) => go.is_some(),
             Item::StepOf(k) => self.step_call(*k).is_some_and(|c| Self::step_opens(&c)),
             Item::Apps(l) => l.action.as_ref().is_some_and(crate::apps::Action::opens_page),
@@ -9206,11 +9211,12 @@ impl App {
             View::Dest(d) => DESTS[*d].name.to_lowercase(),
             View::Folder(..) if self.notes_here().is_some() => "notes".into(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) if matches!(self.providers[*p].label.as_str(), "window" | "layout") => "workspaces".into(),
+            View::Section(p) if self.merged(*p) => crate::settings_tree::page_name(&self.providers[*p].label).to_string(),
             View::Section(p) | View::Folder(p, _) | View::Steps(p) => section_name(&self.providers[*p].label).to_lowercase(),
             View::About => "about".into(),
             View::Models => "model".into(),
             View::Talk => "talk".into(),
-            View::Connections => "connections".into(),
+            View::Connections => "spark".into(),
             View::Preview => "view".into(),
             View::Found(k, _) => k.name().into(),
         };
@@ -9740,7 +9746,7 @@ impl App {
     fn view_rows(&self) -> Vec<&model::Row> {
         match &self.view {
             View::Folder(..) => self.folder.as_ref().map(|(_, _, rows)| rows.rows.iter().collect()).unwrap_or_default(),
-            View::Section(p) => self.providers[*p].rows.rows.iter().collect(),
+            View::Section(p) => self.with_page(*p).into_iter().flat_map(|q| self.providers[q].rows.rows.iter()).collect(),
             View::Dest(d) => self.dest_sections(*d).into_iter().flat_map(|p| self.providers[p].rows.rows.iter()).collect(),
             View::Found(k, words) => {
                 let found = self.found(words);
@@ -10079,8 +10085,22 @@ impl App {
     /// A section's rows as its page lists them, nothing typed: what a wide window shows beside settings (v0.161).
     pub fn section_items(&self, p: usize) -> Vec<Item> {
         let mut v = vec![];
-        self.section_rows(p, &mut v, false);
+        self.page_rows(p, &mut v);
         v
+    }
+
+    /// The rows of section `p`'s page: a merged page's sections each under its name, then a row for each a level below.
+    fn page_rows(&self, p: usize, list: &mut Vec<Item>) {
+        let merged = self.merged(p);
+        for q in self.with_page(p) {
+            self.section_rows(q, list, merged);
+        }
+        for q in self.below_page(p) {
+            if !list.is_empty() {
+                list.push(Item::Blank);
+            }
+            list.push(Item::Below(q));
+        }
     }
 
     /// The rows of a group of picks that a page shows as one row (C3, v0.161): two to five rows of one group, each a
@@ -10159,7 +10179,10 @@ impl App {
         if self.view == View::Dest(SETTINGS_DEST) {
             let lit = self.shown_pick().and_then(|i| self.picks().get(i).cloned());
             let at = match lit {
-                Some(Item::Setting(i)) => self.providers.iter().position(|p| p.label == SETTINGS[i].0 && p.dead.is_none()),
+                Some(Item::Setting(i)) => match self.setting_view(i) {
+                    Some(View::Section(p)) => Some(p),
+                    _ => None,
+                },
                 _ => None,
             };
             let Some(p) = at else { return };

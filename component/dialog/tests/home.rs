@@ -29,36 +29,48 @@ fn root_is_complete_quiet_and_restores_selection() {
     assert!(app.in_list && app.sel == HELP_DEST);
 }
 
+/// Network holds VPN whole and the firewall as one row that opens its page (line 138): settings opens network with
+/// keys or a pointer and no model, its name or either section's typed opens it too, and the firewall's row opens the
+/// firewall's own page.
 #[test]
-fn vpn_and_firewall_open_from_settings_with_keys_or_pointer_without_a_model() {
+fn network_holds_vpn_and_opens_the_firewall_a_level_down_without_a_model() {
     use spark_dialog::app::{SETTINGS, SETTINGS_DEST};
     for pointer in [false, true] {
-        for (section, label) in [(0, "vpn"), (1, "firewall")] {
-            let mut app = App::new(Config::default(), &["vpn".into(), "firewall".into()]);
-            for provider in &mut app.providers {
-                provider.ready = true;
-            }
-            assert!(app.model_name.is_none());
-            app.view = View::Dest(SETTINGS_DEST);
-            assert!(app.items().iter().any(|item| matches!(item, Item::Heading(name) if name == "network")));
-            let row = app
-                .picks()
-                .iter()
-                .position(|item| matches!(item, Item::Setting(index) if SETTINGS[*index].0 == label))
-                .unwrap();
-            if pointer {
-                app.clicked(row, std::time::Instant::now());
-            } else {
-                app.light(row);
-                app.enter();
-            }
-            assert_eq!(app.view, View::Section(section));
-            app.escape();
-            assert_eq!(app.view, View::Dest(SETTINGS_DEST));
-            app.escape();
-            app.set_draft(label);
+        let mut app = App::new(Config::default(), &["vpn".into(), "firewall".into()]);
+        for provider in &mut app.providers {
+            provider.ready = true;
+        }
+        assert!(app.model_name.is_none());
+        app.view = View::Dest(SETTINGS_DEST);
+        assert!(app.items().iter().any(|item| matches!(item, Item::Heading(name) if name == "connect")));
+        let row = app
+            .picks()
+            .iter()
+            .position(|item| matches!(item, Item::Setting(index) if SETTINGS[*index].1 == "network"))
+            .unwrap();
+        if pointer {
+            app.clicked(row, std::time::Instant::now());
+        } else {
+            app.light(row);
             app.enter();
-            assert_eq!(app.view, View::Section(section), "typing the setting also opens it");
+        }
+        assert_eq!(app.view, View::Section(0), "network opens on VPN's rows");
+        assert_eq!(app.title(), "network");
+        let below = app.picks().iter().position(|item| matches!(item, Item::Below(1))).expect("the firewall's row");
+        app.light(below);
+        app.enter();
+        assert_eq!(app.view, View::Section(1), "the firewall's own page");
+        assert_eq!(app.title(), "firewall");
+        app.escape();
+        assert_eq!(app.view, View::Section(0));
+        app.escape();
+        assert_eq!(app.view, View::Dest(SETTINGS_DEST));
+        app.escape();
+        for typed in ["network", "vpn", "firewall"] {
+            app.view = View::Home;
+            app.set_draft(typed);
+            app.enter();
+            assert_eq!(app.view, View::Section(0), "typing {typed} opens network");
         }
     }
 }

@@ -83,9 +83,18 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
 provide_firewall_rows() {
     if firewall_status > "$TMP/firewall.state"; then
         firewall_rows "$TMP/firewall.state"
+        firewall_last "$TMP/firewall.state"
     else
         firewall_unavailable "$TMP/firewall.state"
     fi
+}
+firewall_last() {   # STATE_FILE -- keep what the page just read as one word and the time, for network's firewall row
+    # (#a6-home-redesign, line 138): on, off or interrupted; a trial keeps the last one. Display only: nothing acts on it.
+    _flw=$(jq -r 'if .status=="unresolved" or .status=="adoptable" then "interrupted" elif .status=="trial" then empty
+        elif .policy.enabled == true then "on" elif .policy.enabled == false then "off" else empty end' "$1" 2>/dev/null) || return 0
+    [ -n "$_flw" ] || return 0
+    mkdir -p "$STATE_DIR" 2>/dev/null && printf '%s %s\n' "$_flw" "$(date +%s)" > "$STATE_DIR/firewall.last.$$" \
+        && mv -f "$STATE_DIR/firewall.last.$$" "$STATE_DIR/firewall.last" 2>/dev/null || rm -f "$STATE_DIR/firewall.last.$$"
 }
 firewall_unavailable() {   # A failed call cannot trigger another native authentication prompt.
     # What spark-shell on desktop still has to set up is said whole, with the way there: system's check runs the fix

@@ -20,13 +20,14 @@ text 46 70 Small 88c0d0 false "home"
 text 74 70 Small aeb5c2 false " / "
 text 95 70 Small d8dee9 false "network"
 fill 24 96 552 1 4c525e
-fill 0 97 600 44 4c525e
-text 554 109 Main aeb5c2 false "▸"
-text 48 109 Main d8dee9 true "settings for eth0"
-text 48 169 Main d8dee9 false "address 192.0.2.10"
-text 48 213 Main d8dee9 false "speed 1000 Mb/s"
-text 48 257 Main d8dee9 false "gateway 192.0.2.1"
-text 48 301 Main d8dee9 false "name server 192.0.2.53"
+text 48 101 Main d8dee9 false "network"
+fill 0 125 600 44 4c525e
+text 554 137 Main aeb5c2 false "▸"
+text 48 137 Main d8dee9 true "settings for eth0"
+text 48 197 Main d8dee9 false "address 192.0.2.10"
+text 48 241 Main d8dee9 false "speed 1000 Mb/s"
+text 48 285 Main d8dee9 false "gateway 192.0.2.1"
+text 48 329 Main d8dee9 false "name server 192.0.2.53"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e

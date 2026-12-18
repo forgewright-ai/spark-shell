@@ -370,7 +370,9 @@ class Providers(unittest.TestCase):
         self.assertEqual(next(r["step"]["set"]["name"] for r in section["rows"] if r["id"] == "theme:row:icon-set"), "theme_family")
         self.assertEqual(gallery["rows"][0]["id"], "theme:room:online", "exhibitions online first")
         gallery["rows"] = gallery["rows"][1:]
-        self.assertEqual(len(gallery["rows"]), 6, "five sections and Cinematic Worlds")
+        # one list of works under their collections (#a6-home-redesign, line 144): Cinematic Worlds and five sections
+        self.assertEqual(len({r["group"] for r in gallery["rows"]}), 6, "five sections and Cinematic Worlds")
+        self.assertEqual(len({r["id"] for r in gallery["rows"]}), len(gallery["rows"]), "a work once")
         self.assertTrue(all(r["page"].startswith(base + "preview/") for r in gallery["rows"]))
         self.assertEqual(detail["rows"][0]["page"], base+"preview/nightswim")
         self.assertEqual(nord["facts"], ["fjord", "Nord"])
@@ -640,13 +642,11 @@ wait $!
                                 rpc(3, "resources/read", uri=base + "/collection/permanent/" + section["id"]), program=program)
         home, show, room = text(replies[1]), text(replies[2]), text(replies[3])
         self.assertEqual(home["state"], "34 works in 5 sections, 1 exhibition")
-        entry = next(r for r in home["rows"] if r["id"] == "theme:room:exhibition:study")
-        self.assertEqual((entry["group"], entry["columns"], entry["line"], entry["children"]),
-                         ("exhibitions", ["2 works"], "A test exhibition.", base + "/collection/exhibition/study"))
-        self.assertEqual(entry["page"], "spark-shell://theme/preview/nord")
+        # the gallery lists the works under their collections' headings, the exhibition first (line 144)
+        self.assertEqual([r["text"] for r in home["rows"] if r["group"] == "Study"], ["Nord", "Dracula"])
+        self.assertEqual(next(r for r in home["rows"] if r["group"] == "Study")["page"], "spark-shell://theme/preview/nord")
+        self.assertNotIn("Nord", [r["text"] for r in home["rows"] if r["group"] == section["title"]], "a work once")
         self.assertEqual([(r["text"], r["group"]) for r in show["rows"]], [("Nord", "on view"), ("Dracula", "supporting")])
-        lead = next(r for r in home["rows"] if r["id"] == "theme:room:permanent:" + section["id"])
-        self.assertEqual(lead["page"], "spark-shell://theme/preview/nord")
         self.assertEqual(room["rows"][-1]["text"], "Dracula")
         self.assertEqual(room["rows"][-1]["group"], "supporting")
         # a work's details: its family, its other variant as a link, its wallpaper per screen; nothing applied

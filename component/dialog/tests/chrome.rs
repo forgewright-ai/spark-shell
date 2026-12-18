@@ -869,7 +869,7 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
     );
     app.set_draft("");
     app.reply = None;
-    // the way to the model's page: settings, connections, the model's row
+    // the way to the model's page: settings, spark, the model's row (connections is spark since the 16 pages)
     let open = |app: &mut App, words: &str| {
         let (buf, drawn, _) = draw(app, 60, 40);
         let rows: Vec<String> = drawn.picks.iter().map(|(y, _)| text(&buf, *y).trim().to_string()).collect();
@@ -883,7 +883,7 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
         app.enter();
     };
     app.view = View::Dest(SETTINGS_DEST);
-    open(&mut app, "connections");
+    open(&mut app, "spark");
     assert_eq!(app.view, View::Connections);
     // the row under the model heading names the model and where it runs
     open(&mut app, "gemma4-26b-a4b");

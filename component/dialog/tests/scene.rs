@@ -817,8 +817,8 @@ fn settings_are_rows_of_one_line_under_their_groups() {
     let s = scene(&mut a, 600.0, 800.0);
     assert!(s.grid.is_none(), "settings are drawn in pixels");
     let heads: Vec<_> = words(&s).into_iter().filter(|w| w.3 == Size::Small && w.4).map(|w| w.0).collect();
-    assert_eq!(heads, ["appearance", "sound", "network", "notifications", "power", "general"]);
-    assert_eq!(heading(&s, "appearance"), (48.0, 97.0 + 24.0 - M.sup), "appearance first (v0.166)");
+    assert_eq!(heads, ["look", "connect", "devices", "you"]);
+    assert_eq!(heading(&s, "look"), (48.0, 97.0 + 24.0 - M.sup), "look first (v0.166)");
     // v0.169: the first setting under its group, one line as home's: its name, then what it is set to in a column
     let name = words(&s).into_iter().find(|w| w.0 == "theme" && w.3 == Size::Main).expect("the theme setting");
     assert_eq!(name.1, 76.0, "after its drawing");
@@ -3357,7 +3357,7 @@ fn an_option_beside_the_settings_list_is_a_click_away() {
     let at = a
         .picks()
         .iter()
-        .position(|it| matches!(it, Item::Setting(i) if spark_dialog::app::SETTINGS[*i].0 == "touchpad"))
+        .position(|it| matches!(it, Item::Setting(i) if spark_dialog::app::SETTINGS[*i].0 == "keyboard"))
         .expect("the setting");
     (a.in_list, a.sel) = (true, at);
     let s = build(&a, &nord(), &m, w, h, &[]);
@@ -3384,7 +3384,7 @@ fn the_settings_values_stand_in_one_column() {
     for (points, w, h) in [(12.0, 1000.0, 1400.0), (12.0, 1920.0, 1400.0), (18.0, 1000.0, 2000.0), (18.0, 1920.0, 2000.0)] {
         let m = common::at_points(points);
         let mut a = home();
-        a.providers = ["out", "mic", "keyboard", "notifications"]
+        a.providers = ["out", "wifi", "keyboard", "notifications"]
             .iter()
             .map(|label| {
                 let mut p = Provider::new(label);
@@ -3399,7 +3399,7 @@ fn the_settings_values_stand_in_one_column() {
         (a.pane_fits, a.wide, a.wide3) = (w > 1500.0, w > 1500.0, w > 1500.0);
         a.size = size(&a, &m, w, h);
         let s = build(&a, &nord(), &m, w, h, &[]);
-        let at: Vec<f64> = ["out state", "mic state", "keyboard state", "notifications state"]
+        let at: Vec<f64> = ["out state", "wifi state", "keyboard state", "notifications state"]
             .iter()
             .map(|said| words(&s).iter().find(|x| x.0 == *said).unwrap_or_else(|| panic!("{said} at {w}")).1)
             .collect();
