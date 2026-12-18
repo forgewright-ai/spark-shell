@@ -48,7 +48,9 @@ pub fn of(r: &Row) -> RowKind {
     r.kind.unwrap_or_else(|| guess(r))
 }
 
-/// Today's guesses, in one place, for a row whose provider says no kind. A row sent with a kind never reaches here.
+/// The kind a row's fields make it, for a row that says none: one the dialog makes itself (a list of values) or a
+/// test writes by hand. Every provider says its rows' kinds (rows.sh's row_kinds, the same rules), so no recorded
+/// row reaches here (tests/row_kind.rs).
 pub fn guess(r: &Row) -> RowKind {
     if r.switch.is_some() {
         RowKind::Switch

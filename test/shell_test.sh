@@ -15709,6 +15709,9 @@ _kd=$(jq -rs '["goes", "does", "switch", "choice", "amount", "text", "fact", "he
     "\([.[] | select(.row_kind != null) | .id] | unique | length) \([.[] | select((.row_kind != null and (.row_kind | IN($nine[]) | not)) or .row_kind != drawn) | "\(.id): \(.row_kind)"] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
 case $_kd in [0-9]*' ') ok "provide: every row_kind says one of the nine words, every switch and step the kind it is drawn as ($_kd rows)" ;;
     *) bad "row kinds" "$_kd" ;; esac
+# and every row says one (arc 1, rows.sh's row_kinds): the dialog's guess is for its own rows alone
+_ku=$(jq -rs '[.[] | select(.row_kind == null) | .id] | unique | .[:8] | join(" | ")' "$ROWS_SEEN" 2>&1)
+[ -z "$_ku" ] && ok "provide: every row a provider gave says its kind ($(grep -c '' "$ROWS_SEEN") rows)" || bad "rows with no kind" "$_ku"
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part

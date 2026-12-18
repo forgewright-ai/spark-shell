@@ -21,6 +21,17 @@ fn every_said_kind_is_the_kind_guessed() {
     assert!(differ.is_empty(), "{differ:#?}");
 }
 
+/// Every provider says each row's kind (rows.sh's row_kinds): the guess reads only rows the dialog makes itself.
+#[test]
+fn every_recorded_row_says_its_kind() {
+    let mut unsaid = vec![];
+    for (label, json) in page_fixtures() {
+        let rows = spark_dialog::model::rows(&json).unwrap_or_else(|| panic!("{label}: its rows"));
+        unsaid.extend(rows.rows.iter().filter(|r| r.kind.is_none()).map(|r| format!("{label} {}", r.id)));
+    }
+    assert!(unsaid.is_empty(), "rows that reach the guess: {unsaid:#?}");
+}
+
 #[test]
 fn a_kind_is_one_of_nine_words() {
     let nine = ["goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note"];

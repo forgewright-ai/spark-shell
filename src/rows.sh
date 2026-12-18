@@ -583,7 +583,34 @@ provide_authorize() {   # ID NAME ARGUMENTS -- one exact, single-use grant outsi
         | python3 -I "$REPO/lib/authorization.py") || return 1
     [ "$_authorized" = authorized ]
 }
-provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
+provide_rows() {   # provide_rows SECTION -> the rows resource, every row saying its kind (#a6-home-redesign)
+    provide_section_rows "$@" | row_kinds
+}
+# row_kinds: the rows resource on stdin, each row that says no kind given the one its fields make it, as the dialog
+# reads them: a switch, a step's choice or amount, a note, a fact, a row that goes to a page, asks for words or acts.
+# Fails on no input, so a provider that gave nothing still fails.
+row_kinds() {
+    jq -ce '(.kinds // {}) as $k
+        | def has_words: [.columns[]? | strings | select(. != "")] | length > 0;
+          def key_ok: (.key | type) == "string" and (.key | test("^[A-Za-z0-9+ .]{1,24}$"));
+          def page_ok: (.page | type) == "string" and (.page | startswith("spark-shell://"));
+          def guess: ($k[.kind // ""] // {}) as $of
+            | (.tool // $of.tool) as $tool
+            | (if (.more | type) == "array" then .more else ($of.more // []) end) as $more
+            | (($tool != null) or .children != null or .step != null or .switch != null or .place != null or .screens != null
+               or ($more | length > 0) or .back == true or page_ok) as $acts
+            | if .switch != null then "switch"
+              elif .step != null then (if .step.kind == "list" then "choice" else "amount" end)
+              elif .muted == true and $tool == null and ($more | length == 0) and .pick == null and .children == null
+                   and ((.columns // []) | length == 0) and (key_ok | not) and .screens == null then "note"
+              elif ($acts | not) and .muted != true and (key_ok | not) and has_words then "fact"
+              elif .children != null or .pick != null or page_ok or ($tool == null and ($more | length > 0)) then "goes"
+              elif ($tool.ask // [] | length > 0) then "text"
+              elif $tool != null or .back == true or .place != null then "does"
+              else "fact" end;
+        if (.rows | type) == "array" then .rows |= map(if .row_kind == null then .row_kind = guess else . end) else . end'
+}
+provide_section_rows() {   # provide_section_rows SECTION -> the rows resource as its provider makes it: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
     [ "$1" != vpn ] || { provide_vpn_rows; return; }
     [ "$1" != clipboard ] || { provide_clipboard_rows; return; }
     [ "$1" != firewall ] || { provide_firewall_rows; return; }
