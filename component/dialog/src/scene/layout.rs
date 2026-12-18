@@ -1,0 +1,713 @@
+//! Where a list's rows go (#a6-home-redesign): the rows come in made (scene::rows_of says what is on the screen),
+//! and this module places and draws them in their box. It never sees the app.
+use super::{
+    cells, choice, cut_middle, frame, icon_room, screens, Area, End, Icon, ListBox, Mark, Pen, PictureAt, Row, Scrolled, Shape, Size, Step, Target, DRAWN,
+    DRAWN_AIR, K, ROW, ROW_MAX,
+};
+
+/// Where a list is drawn and how: its area, the row lit, whether the list has the keys, its rows' shape, how many
+/// rows it is scrolled by, and its name among the frame's lists.
+pub(super) struct ListSpec {
+    pub area: Area,
+    pub lit: Option<usize>,
+    pub focus: bool,
+    pub shape: Shape,
+    pub scroll: usize,
+    pub key: String,
+}
+
+/// What a row is drawn with once it is placed: its box, its words' start and end, the list's second words' column,
+/// and whether it is lit.
+#[derive(Clone, Copy)]
+struct Placed {
+    area: Area,
+    shape: Shape,
+    /// Where its words start and where what ends it stands.
+    x: f64,
+    end: f64,
+    right: f64,
+    top: f64,
+    h: f64,
+    /// Its middle, on a whole pixel.
+    mid: f64,
+    /// Where the group's second words stand, from the list's left edge.
+    column: f64,
+    /// How far a choice's name starts past `x`, where the rows around it keep a check's room.
+    set_in: f64,
+    pick: Option<usize>,
+    on: bool,
+    focus: bool,
+    /// The list keeps a check's room on every row.
+    checked: bool,
+    /// Every key keeps the chevron's room.
+    beside: bool,
+}
+
+impl Placed {
+    /// A click reaches no further than the list's box.
+    fn inside(&self, y: f64) -> f64 {
+        y.max(self.area.top).min(self.area.bottom)
+    }
+}
+
+/// A list drawn in its box: the rows in view, the lit one filled (its name underlined while the list holds the
+/// keys). A list longer than its box is cut at the box's edge, a part of the next row in view: no bar says it. `key`
+/// names the list, so it keeps its place from frame to frame; how far it is scrolled is given back.
+pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
+    let ListSpec {
+        area,
+        lit,
+        focus,
+        shape,
+        scroll: lines,
+        key,
+    } = spec;
+    let m = *pen.m;
+    let view = area.bottom - area.top;
+    let total: f64 = rows.iter().map(|r| r.h).sum();
+    let off = scrolled(&m, rows, lit, view, lines, pen.was.iter().find(|w| w.key == key));
+    pen.lists.push(ListBox {
+        x: area.from,
+        y: area.top,
+        w: area.to - area.from,
+        h: view,
+        most: (total - view).max(0.0),
+        at: Scrolled { key, off, lines, lit, view },
+    });
+    pen.steps.push(Step::Clip {
+        x: area.from,
+        y: area.top,
+        w: area.to - area.from,
+        h: view,
+    });
+    let said = pen.column.take();
+    // a list with a row checked (a pick list) keeps the check's room on every row, so its names stand in one line
+    // and stay there as the check moves from group to group
+    let checked = rows.iter().any(|r| matches!(&r.k, K::One { sign: "check", .. }));
+    // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
+    let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
+    let (mut column, mut set_in) = (m.px(176.0), 0.0);
+    let mut y = area.top - off;
+    for (at, row) in rows.iter().enumerate() {
+        if matches!(row.k, K::Head(..)) || at == 0 {
+            (column, set_in) = group_column(pen, rows, at, area, checked, said);
+        }
+        let (top, h) = (y, row.h);
+        y += h;
+        if top + h <= area.top || top >= area.bottom {
+            continue;
+        }
+        let on = row.pick.is_some() && row.pick == lit;
+        lit_bar(pen, area, top, h, row.pick, on);
+        let c = Placed {
+            area,
+            shape,
+            x: area.left + m.px(shape.pad),
+            // a column of names keeps its room for the names; in a wide window what ends a row stays beside its name
+            end: (area.right - m.px(if shape.two && shape.narrow { 4.0 } else { 12.0 })).min(area.left + m.px(ROW_MAX)),
+            right: area.right,
+            top,
+            h,
+            // on a whole pixel: a row of an odd height would set its words half a pixel down, blurred
+            mid: (top + h / 2.0).floor(),
+            column,
+            set_in,
+            pick: row.pick,
+            on,
+            focus,
+            checked,
+            beside,
+        };
+        draw_row(pen, &row.k, &c);
+    }
+    let over = std::mem::take(&mut pen.over);
+    pen.steps.extend(over);
+    pen.steps.push(Step::Unclip);
+    off
+}
+
+/// A group's second words' column, past its longest name, and how far a choice's name starts in, from the group
+/// that starts at `at`. A column the page set stands for every group.
+fn group_column(pen: &Pen, rows: &[Row], at: usize, area: Area, checked: bool, said: Option<f64>) -> (f64, f64) {
+    let m = pen.m;
+    let group = || {
+        rows[at..]
+            .iter()
+            .skip(usize::from(matches!(rows[at].k, K::Head(..))))
+            .take_while(|r| !matches!(r.k, K::Head(..)))
+    };
+    // a switch among rows that keep the check's room starts its name with theirs
+    let set_in = if group().any(|r| matches!(&r.k, K::One { sign: "check", .. })) {
+        2.0 * m.cw
+    } else {
+        0.0
+    };
+    // the names of the rows that have second words: a row with none (a note, a new reminder) moves no column
+    // (v0.176.3: the Calendar's time stood past "no reminders ahead")
+    let names = group()
+        .filter_map(|r| match &r.k {
+            K::One { name, icon, sign, words, .. } if !words.is_empty() => Some(
+                cells(name) as f64 * m.cw
+                    + icon.as_ref().map_or(0.0, |i| icon_room(m, i, 24.0, 12.0))
+                    + if !sign.is_empty() || checked { 2.0 * m.cw } else { 0.0 },
+            ),
+            K::Dest(name, words, _) if !words.is_empty() => Some(cells(name) as f64 * m.cw + m.px(DRAWN + DRAWN_AIR)),
+            K::File { name, dir, .. } => Some((cells(name) + usize::from(*dir)).min(30) as f64 * m.cw + m.px(DRAWN + DRAWN_AIR)),
+            _ => None,
+        })
+        .fold(0.0, f64::max);
+    let column = said.unwrap_or_else(|| (m.px(24.0) + names + m.px(24.0)).clamp(m.px(176.0), ((area.right - area.left) * 0.55).round().max(m.px(176.0))));
+    (column, set_in)
+}
+
+/// The lit row's bar fills the line end to end, and the whole of a row that can be lit takes the click.
+fn lit_bar(pen: &mut Pen, area: Area, top: f64, h: f64, pick: Option<usize>, on: bool) {
+    if on {
+        let lit = pen.t.lit;
+        pen.fill(area.from, top, area.to - area.from, h, lit);
+    }
+    if let Some(n) = pick {
+        pen.hit(
+            area.from,
+            top.max(area.top),
+            area.to - area.from,
+            (top + h).min(area.bottom) - top.max(area.top),
+            Target::Pick(n),
+        );
+    }
+}
+
+/// One row, by what it is.
+fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
+    match k {
+        K::Gap(_) => {}
+        K::Rule => {
+            let (m, lit) = (*pen.m, pen.t.lit);
+            pen.fill(c.area.left, c.top + m.px(8.0), c.right - c.area.left, 1.0, lit);
+        }
+        K::Color(name, hex, color) => color_row(pen, c, name, hex, *color),
+        K::Palette(name, colors) => palette_row(pen, c, name, colors),
+        K::Head(text, click) => head(pen, c, text, click.as_deref()),
+        K::Dest(name, words, icon) => dest(pen, c, name, words, icon),
+        K::App(name, role, icon, id) => app_row(pen, c, name, role, icon.as_ref(), id),
+        K::One { .. } => one(pen, c, k),
+        K::Words(text, size, muted, bold) => words(pen, c, text, *size, *muted, *bold),
+        K::Pair(label, value) => pair(pen, c, label, value),
+        K::Fact(label, value) => fact(pen, c, label, value),
+        K::Choice(ch) => {
+            let opens = pen.glyphs.opens;
+            choice::draw(
+                pen,
+                ch,
+                choice::At {
+                    x: c.x,
+                    set_in: c.set_in,
+                    top: c.top,
+                    area: c.area,
+                    pick: c.pick,
+                    on: c.on,
+                    focus: c.focus,
+                    opens,
+                },
+            )
+        }
+        K::Map(map) => screens::draw(
+            pen,
+            map,
+            screens::At {
+                top: c.top,
+                h: c.h,
+                area: c.area,
+                pick: c.pick,
+                on: c.on,
+            },
+        ),
+        K::Month(mo) => frame::draw_month(pen, mo, c.x, c.top, c.right - c.x, c.area.bottom),
+        K::Desk(d) => frame::draw_desk(pen, d, c.x, c.top, c.right - c.x, c.area.bottom),
+        K::Name { icon, name, what } => large_name(pen, c, icon.as_ref(), name, what),
+        K::Facts(pairs) => facts(pen, c, pairs),
+        K::Identity(icon, name, lines) => identity(pen, c, icon.as_ref(), name, lines),
+        K::File { .. } => file(pen, c, k),
+        K::Shown {
+            picture,
+            lines,
+            say,
+            large: true,
+        } => shown_large(pen, c, picture.as_ref(), lines, say),
+        K::Shown { picture, lines, say, .. } => shown_boxed(pen, c, picture.as_ref(), lines, say),
+    }
+}
+
+fn color_row(pen: &mut Pen, c: &Placed, name: &str, hex: &str, color: [u8; 3]) {
+    let (m, t, x, mid) = (*pen.m, pen.t, c.x, c.mid);
+    let chip = m.px(22.0);
+    pen.fill(x, mid - chip / 2.0, chip, chip, color);
+    let label = x + chip + m.px(10.0);
+    let bound = c.right - m.px(8.0);
+    let word = pen.fit(name, Size::Main, bound - label - m.sw * 8.0);
+    pen.text(label, mid + m.up / 2.0, &word, Size::Main, t.ink, false);
+    pen.text_end(bound, mid + m.sup / 2.0, hex, Size::Small, t.muted, false);
+}
+
+fn palette_row(pen: &mut Pen, c: &Placed, name: &str, colors: &[[u8; 3]]) {
+    let (m, x, top, h, mid) = (*pen.m, c.x, c.top, c.h, c.mid);
+    let w = (c.right - x).max(0.0);
+    pen.fill(x, top, w, h - m.px(12.0), colors[0]);
+    let pad = m.px(12.0);
+    let prompt = pen.text(x + pad, mid, ">", Size::Lead, colors[2], true);
+    let sample = pen.fit(name, Size::Lead, w - prompt - 3.0 * pad);
+    pen.text(x + prompt + 2.0 * pad, mid, &sample, Size::Lead, colors[1], false);
+    let hues = &colors[2..];
+    for (i, col) in hues.iter().enumerate() {
+        let edge = |n: usize| (w * n as f64 / hues.len() as f64).round();
+        pen.fill(x + edge(i), top + h - m.px(20.0), edge(i + 1) - edge(i), m.px(8.0), *col);
+    }
+}
+
+/// A group's name, small and in the accent, as every list has it (v0.169); what follows a workspace's name (this one,
+/// its screen) stands after it, muted, both cut to the room. One the list's edge would cut is left out: its rows say
+/// where they are. One that takes a click is a finger high, its name still right over its rows.
+fn head(pen: &mut Pen, c: &Placed, text: &str, click: Option<&str>) {
+    let (m, t, x, top, h, end) = (*pen.m, pen.t, c.x, c.top, c.h, c.end);
+    let foot = top + h.max(m.px(36.0));
+    let w = if foot - m.px(28.0) >= c.area.top && foot - m.px(6.0) <= c.area.bottom {
+        let words = super::heading_said(&super::heading_words(text));
+        let (name, rest) = super::heading_parts(&words);
+        let base = foot - m.px(12.0);
+        let name = pen.fit(name, Size::Small, end - x);
+        let w = pen.text(x, base, &name, Size::Small, t.accent, true);
+        let rx = x + w + m.px(12.0);
+        let rest = pen.fit(rest, Size::Small, end - rx);
+        if cells(&rest) > 1 {
+            w + m.px(12.0) + pen.text(rx, base, &rest, Size::Small, t.muted, false)
+        } else {
+            w
+        }
+    } else {
+        0.0
+    };
+    if let Some(label) = click {
+        let (a, b) = (c.inside(top), c.inside(top + h));
+        pen.across(x - m.px(6.0), a, w + m.px(12.0), b - a, Target::Head(label.to_string()));
+    }
+}
+
+fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) {
+    let (m, t, on) = (*pen.m, pen.t, c.on);
+    let base = c.mid + m.px(6.0);
+    let x = c.x + pen.row_icon(&Icon::Drawn(icon), c.x, c.mid, 0.0, 0.0, on);
+    let w = pen.text(x, base, name, Size::Main, t.ink, on);
+    // every place opens a page: the theme's opens glyph at the row's end, the words before it
+    let opens = pen.glyphs.opens;
+    let end = c.end - pen.text_end(c.end, base, opens, Size::Main, t.muted, false) - m.px(8.0);
+    let wx = c.area.left + c.column;
+    let words = pen.fit(words, Size::Small, end - wx);
+    pen.text(wx, base, &words, Size::Small, t.muted, false);
+    if on && c.focus {
+        pen.fill(x, base + m.px(5.0), w, 2.0, t.accent);
+    }
+}
+
+fn app_row(pen: &mut Pen, c: &Placed, name: &str, role: &str, icon: Option<&Icon>, id: &str) {
+    let (m, t, x, mid, on) = (*pen.m, pen.t, c.x, c.mid, c.on);
+    let side = m.px(32.0);
+    let mut nx = x;
+    // a setting (no app id: settings' own list) opens its page: the theme's opens glyph at the row's end
+    let end = if id.is_empty() {
+        let opens = pen.glyphs.opens;
+        c.end - pen.text_end(c.end, mid + m.px(6.0), opens, Size::Main, t.muted, false) - m.px(8.0)
+    } else {
+        c.end
+    };
+    if let Some(icon) = icon {
+        nx += pen.row_icon(icon, x, mid, side, m.px(16.0), on);
+    }
+    let (nb, rb) = if role.is_empty() {
+        (mid + m.px(6.0), 0.0)
+    } else {
+        (mid - m.px(5.0), mid + m.px(16.0))
+    };
+    let name = pen.fit(name, Size::Main, end - nx);
+    let w = pen.text(nx, nb, &name, Size::Main, t.ink, on);
+    if !role.is_empty() {
+        let role = pen.fit(role, Size::Small, end - nx);
+        pen.text(nx, rb, &role, Size::Small, t.muted, false);
+    }
+    if on && c.focus {
+        pen.fill(nx, nb + m.px(4.0), w, 2.0, t.accent);
+    }
+    if c.shape.still {
+        let area = c.area;
+        pen.hit(
+            area.from,
+            c.top.max(area.top),
+            area.to - area.from,
+            (c.top + c.h).min(area.bottom) - c.top.max(area.top),
+            Target::ListApp(id.to_string()),
+        );
+    }
+}
+
+/// A row of one line: its picture, its sign, its sample, its name, the words beside it; from its end backward the
+/// chevron, the key, then the value or the control.
+fn one(pen: &mut Pen, c: &Placed, k: &K) {
+    let K::One {
+        icon,
+        sign,
+        swatch,
+        name,
+        muted,
+        words,
+        end: at_end,
+        tail,
+        key,
+    } = k
+    else {
+        return;
+    };
+    let (m, t, glyphs, x, mid, on) = (*pen.m, pen.t, pen.glyphs, c.x, c.mid, c.on);
+    let base = mid + m.px(6.0);
+    let mut nx = x;
+    if let Some(icon) = icon {
+        nx += pen.row_icon(icon, x, mid, m.px(24.0), m.px(12.0), on);
+    }
+    if !sign.is_empty() {
+        let (glyph, color) = match *sign {
+            "dot" => (glyphs.dot, t.accent),
+            "ring" => (glyphs.ring, t.ink),
+            "check" => (crate::ui::CHECK, t.accent),
+            "cross" => (crate::ui::CROSS, t.alarm),
+            _ => (" ", t.ink),
+        };
+        pen.text(nx, base, glyph, Size::Main, color, false);
+        nx += 2.0 * m.cw;
+    } else if c.checked {
+        nx += 2.0 * m.cw;
+    }
+    if !swatch.is_empty() {
+        let s = m.px(12.0);
+        for (i, col) in swatch.iter().take(6).enumerate() {
+            pen.fill(nx + i as f64 * s, (mid - s / 2.0).round(), s, s, *col);
+        }
+        nx += swatch.len().min(6) as f64 * s + m.px(10.0);
+    }
+    let mut e = c.end;
+    if *tail {
+        e -= pen.text_end(e, base, glyphs.opens, Size::Main, t.muted, false) + m.px(8.0);
+    } else if c.beside && !key.is_empty() {
+        e -= pen.width(glyphs.opens, Size::Main) + m.px(8.0);
+    }
+    if !key.is_empty() {
+        let w = pen.width(key, Size::Small) + m.px(16.0);
+        pen.chip(e - w, base - m.px(15.0), w, m.px(21.0), if on { t.ground } else { t.lit });
+        pen.text(e - w + m.px(8.0), base, key, Size::Small, t.ink, false);
+        e -= w + m.px(8.0);
+    }
+    e = row_end(pen, c, at_end, e, nx, base, name);
+    let wx = (c.area.left + c.column).max(nx);
+    let room = if words.is_empty() { e - nx } else { (wx - m.px(16.0) - nx).max(6.0 * m.cw) };
+    let name = pen.fit(name, Size::Main, room);
+    let w = pen.text(nx, base, &name, Size::Main, if *muted { t.muted } else { t.ink }, on);
+    if !words.is_empty() {
+        let wx = wx.max(nx + w + m.px(16.0));
+        let words = pen.fit(words, Size::Small, e - wx);
+        pen.text(wx, base, &words, Size::Small, t.muted, false);
+    }
+    if on && c.focus {
+        pen.fill(nx, base + m.px(5.0), w, 2.0, t.accent);
+    }
+}
+
+/// What stands at a row's end, drawn back from `e`: a value, a switch, a stepper. Where the row's name may end.
+fn row_end(pen: &mut Pen, c: &Placed, at_end: &End, mut e: f64, nx: f64, base: f64, name: &str) -> f64 {
+    let (m, t, glyphs, on) = (*pen.m, pen.t, pen.glyphs, c.on);
+    match at_end {
+        End::None => {}
+        End::Words(v) => {
+            // the value keeps its room while the name keeps twelve letters: a day stands whole, a long title is cut
+            let v = pen.fit(
+                v,
+                Size::Small,
+                (e - nx - pen.width(name, Size::Main).min(12.0 * m.cw) - m.px(16.0)).max(4.0 * m.sw),
+            );
+            e -= pen.text_end(e, base, &v, Size::Small, t.muted, false) + m.px(8.0);
+        }
+        End::Switch(is_on) => {
+            let (glyph, gc, word, wc) = if *is_on {
+                (glyphs.dot, t.accent, "on", t.ink)
+            } else {
+                (glyphs.ring, t.muted, "off", t.muted)
+            };
+            e -= pen.text_end(e, base, &spark_theme::lang::tr(word), Size::Small, wc, false) + m.sw;
+            e -= pen.text_end(e, base, glyph, Size::Small, gc, false) + m.px(8.0);
+        }
+        End::Stepper(v, less, more, widest) => {
+            // the room of the widest value, so the arrows stand still as it changes
+            let (dim, live) = (if on { t.ground } else { t.lit }, if on { t.accent } else { t.muted });
+            let aw = m.cw;
+            let mx = e - aw;
+            pen.text(mx, base, crate::ui::MORE, Size::Main, if *more { live } else { dim }, false);
+            let vx = mx - m.sw - *widest as f64 * m.sw;
+            pen.text_end(mx - m.sw, base, v, Size::Small, t.ink, false);
+            let lx = vx - m.sw - aw;
+            pen.text(lx, base, crate::ui::LESS, Size::Main, if *less { live } else { dim }, false);
+            if let Some(n) = c.pick {
+                let (a, b) = (c.inside(c.top), c.inside(c.top + c.h));
+                pen.across(lx - aw, a, 3.0 * aw, b - a, Target::Step(n, false));
+                pen.across(mx - aw, a, 3.0 * aw, b - a, Target::Step(n, true));
+            }
+            e = lx - m.px(8.0);
+        }
+    }
+    e
+}
+
+fn words(pen: &mut Pen, c: &Placed, text: &str, size: Size, muted: bool, bold: bool) {
+    let (m, t) = (*pen.m, pen.t);
+    let base = c.mid + if size == Size::Main { m.px(6.0) } else { m.px(5.0) };
+    // words alone in a row reach the list's own edge: a page's wrapped lines are its measure, not ROW_MAX's
+    let text = pen.fit(text, size, c.end.max(c.right - m.px(12.0)) - c.x);
+    pen.text(c.x, base, &text, size, if muted { t.muted } else { t.ink }, bold);
+}
+
+fn pair(pen: &mut Pen, c: &Placed, label: &str, value: &str) {
+    let (m, t, x) = (*pen.m, pen.t, c.x);
+    let base = c.mid + m.px(6.0);
+    let label = pen.fit(&spark_theme::lang::tr(label), Size::Small, m.px(150.0));
+    pen.text(x, base, &label, Size::Small, t.muted, false);
+    let vx = x + m.px(168.0);
+    let value = pen.fit(value, Size::Main, (c.end - vx).max(4.0 * m.cw));
+    pen.text(vx, base, &value, Size::Main, t.ink, false);
+}
+
+fn fact(pen: &mut Pen, c: &Placed, label: &str, value: &str) {
+    let (m, t, x) = (*pen.m, pen.t, c.x);
+    let base = c.mid + m.px(5.0);
+    let label = &spark_theme::lang::tr(label);
+    let w = pen.text(x, base, label, Size::Small, t.muted, false);
+    // a value longer than its room is cut in its middle: both its ends are kept
+    let n = ((c.end - x - w - m.px(16.0)) / m.sw).floor().max(4.0) as usize;
+    pen.text_end(c.end, base, &cut_middle(value, n), Size::Small, t.ink, false);
+}
+
+/// What a page in a wide window is about, in large type.
+fn large_name(pen: &mut Pen, c: &Placed, icon: Option<&Icon>, name: &str, what: &str) {
+    let (m, t, top) = (*pen.m, pen.t, c.top);
+    let mut nx = c.x;
+    if let Some(icon) = icon {
+        let side = m.px(64.0);
+        pen.icon(icon, nx, top + m.px(58.0), side);
+        nx += side + m.px(20.0);
+    }
+    // 72 pixels, then 48, then 32, each on the same line; a name too long for the last is cut in its middle
+    let room = c.right - nx;
+    let size = [Size::Title, Size::Title2, Size::Title3]
+        .into_iter()
+        .find(|s| pen.width(name, *s) <= room)
+        .unwrap_or(Size::Title3);
+    let n = (room / m.adv(size)).floor().max(4.0) as usize;
+    pen.text(nx, top + m.px(115.0), &cut_middle(name, n), size, t.ink, false);
+    // what it is, on its line; longer, in the text's size on two (v0.176.3: cut mid-word)
+    if pen.width(what, Size::Lead) <= room {
+        pen.text(nx, top + m.px(165.0), what, Size::Lead, t.muted, false);
+    } else {
+        let lines = crate::ui::wrap(what, (room / m.cw).floor().max(8.0) as usize);
+        for (i, line) in lines.iter().take(2).enumerate() {
+            let line = if i == 1 && lines.len() > 2 { lines[1..].join(" ") } else { line.clone() };
+            let line = pen.fit(&line, Size::Main, room);
+            pen.text(nx, top + m.px(158.0 + 24.0 * i as f64), &line, Size::Main, t.muted, false);
+        }
+    }
+}
+
+fn facts(pen: &mut Pen, c: &Placed, pairs: &[(String, String)]) {
+    let (m, t, top, right) = (*pen.m, pen.t, c.top, c.right);
+    let mut fx = c.x;
+    for (label, value) in pairs {
+        if right - fx < 6.0 * m.cw {
+            break;
+        }
+        let label = &spark_theme::lang::tr(label);
+        pen.text(fx, top + m.px(28.0), label, Size::Small, t.muted, false);
+        let value = pen.fit(value, Size::Main, right - fx);
+        let w = pen.text(fx, top + m.px(54.0), &value, Size::Main, t.ink, false);
+        fx += w.max(pen.width(label, Size::Small)).max(m.px(96.0)) + m.px(56.0);
+    }
+}
+
+fn identity(pen: &mut Pen, c: &Placed, icon: Option<&Icon>, name: &str, lines: &[String]) {
+    let (m, t, top) = (*pen.m, pen.t, c.top);
+    let side = m.px(48.0);
+    let mut nx = c.area.left;
+    if let Some(icon) = icon {
+        pen.icon(icon, nx, top + m.px(16.0), side);
+        nx += side + m.px(12.0);
+    }
+    let name = pen.fit(name, Size::Main, c.end - nx);
+    pen.text(nx, top + m.px(36.0), &name, Size::Main, t.ink, true);
+    for (i, l) in lines.iter().enumerate() {
+        pen.text(nx, top + m.px(56.0) + i as f64 * m.px(17.0), l, Size::Small, t.muted, false);
+    }
+}
+
+/// A file or a folder: from the end backward its day; then the name, cut in its middle so its type stays, a folder's
+/// slash after it, muted; then what it holds in the list's column.
+fn file(pen: &mut Pen, c: &Placed, k: &K) {
+    let K::File {
+        name,
+        dir,
+        what,
+        when,
+        mark,
+        muted,
+        icon,
+    } = k
+    else {
+        return;
+    };
+    let (m, t, mid, on, end) = (*pen.m, pen.t, c.mid, c.on, c.end);
+    let base = mid + m.px(6.0);
+    pen.mark(*mark, c.x, mid);
+    let x = c.x + pen.row_icon(&Icon::Drawn(icon), c.x, mid, 0.0, 0.0, on);
+    if let (Some(n), true) = (c.pick, *mark != Mark::None) {
+        let (a, b) = (c.inside(c.top), c.inside(c.top + c.h));
+        pen.hit(c.area.from, a, (x - c.area.from).max(ROW), b - a, Target::Check(n));
+    }
+    let e = if when.is_empty() {
+        end
+    } else {
+        end - pen.text_end(end, base, when, Size::Small, t.muted, false) - m.px(16.0)
+    };
+    let slash = if *dir { m.cw } else { 0.0 };
+    let wx = (c.area.left + c.column).max(x + 6.0 * m.cw);
+    let room = if what.is_empty() { e - x } else { wx - m.px(16.0) - x };
+    let cells_wide = ((room - slash) / m.cw).floor().max(4.0) as usize;
+    let w = pen.text(x, base, &cut_middle(name, cells_wide), Size::Main, if *muted { t.muted } else { t.ink }, on);
+    if *dir {
+        pen.text(x + w, base, "/", Size::Main, t.muted, false);
+    }
+    if !what.is_empty() {
+        let what = pen.fit(what, Size::Small, e - wx);
+        pen.text(wx, base, &what, Size::Small, t.muted, false);
+    }
+    if on && c.focus {
+        pen.fill(x, base + m.px(5.0), w, 2.0, t.accent);
+    }
+}
+
+/// What a file shows on a page in large type: no box, the picture at the corner, the lines in the text's size.
+fn shown_large(pen: &mut Pen, c: &Placed, picture: Option<&(String, Option<u32>)>, lines: &[String], say: &str) {
+    let (m, t, x, top) = (*pen.m, pen.t, c.x, c.top);
+    let (bw, bh) = (c.right - x, (top + c.h).min(c.area.bottom) - top);
+    if let Some((file, wave)) = picture {
+        pen.pictures.push(PictureAt {
+            x,
+            y: top,
+            w: bw,
+            h: if wave.is_some() { bh.min(m.px(140.0)) } else { bh },
+            file: file.clone(),
+            wave: *wave,
+            corner: true,
+        });
+    } else if !lines.is_empty() {
+        let pitch = m.px(26.0);
+        for (i, l) in lines.iter().take((bh / pitch).floor().max(0.0) as usize).enumerate() {
+            let l = pen.fit(l, Size::Main, bw);
+            pen.text(x, top + m.up + i as f64 * pitch, &l, Size::Main, t.ink, false);
+        }
+    } else if !say.is_empty() {
+        let say = pen.fit(say, Size::Main, bw);
+        pen.text(x, top + m.up, &say, Size::Main, t.muted, false);
+    }
+}
+
+/// What a file shows, in a box over its details.
+fn shown_boxed(pen: &mut Pen, c: &Placed, picture: Option<&(String, Option<u32>)>, lines: &[String], say: &str) {
+    let (m, t) = (*pen.m, pen.t);
+    let (bx, by, bw, bh) = (c.area.left, c.top + m.px(16.0), c.right - c.area.left, c.h - m.px(16.0));
+    pen.fill(bx, by, bw, bh, t.lit);
+    if let Some((file, wave)) = picture {
+        pen.pictures.push(PictureAt {
+            x: bx,
+            y: by,
+            w: bw,
+            h: bh,
+            file: file.clone(),
+            wave: *wave,
+            corner: false,
+        });
+    } else if !lines.is_empty() {
+        let n = ((bh - m.px(16.0)) / m.sh).floor().max(0.0) as usize;
+        for (i, l) in lines.iter().take(n).enumerate() {
+            let l = pen.fit(l, Size::Small, bw - m.px(24.0));
+            pen.text(bx + m.px(12.0), by + m.px(8.0) + m.sup + i as f64 * m.sh, &l, Size::Small, t.ink, false);
+        }
+    } else if !say.is_empty() {
+        let said = crate::ui::wrap(say, ((bw - m.px(24.0)) / m.sw).floor().max(8.0) as usize);
+        let first = by + ((bh - said.len() as f64 * m.sh) / 2.0).round().max(m.px(8.0)) + m.sup;
+        for (i, l) in said.iter().enumerate() {
+            pen.text(bx + m.px(12.0), first + i as f64 * m.sh, l, Size::Small, t.muted, false);
+        }
+    }
+}
+
+/// How far a list is scrolled. It keeps the place it had in the frame before (a drag moves it there), moved by
+/// what the app's own count of lines changed. When the lit row changes, or the box's height, the lit row is brought
+/// into view: with the heading over it where both fit, and with a part of the next row under it, which says
+/// the list goes on. A list drawn for the first time starts from the app's count of lines.
+pub(super) fn scrolled(m: &super::Metrics, rows: &[Row], lit: Option<usize>, view: f64, lines: usize, was: Option<&Scrolled>) -> f64 {
+    let total: f64 = rows.iter().map(|r| r.h).sum();
+    let most = (total - view).max(0.0);
+    let (mut off, seek) = match was {
+        Some(w) => (w.off + (lines as f64 - w.lines as f64) * m.ch, w.lit != lit || w.view != view),
+        None => (lines as f64 * m.ch, true),
+    };
+    off = off.clamp(0.0, most);
+    let Some(at) = lit.and_then(|n| rows.iter().position(|r| r.pick == Some(n))).filter(|_| seek) else {
+        return off;
+    };
+    let top: f64 = rows[..at].iter().map(|r| r.h).sum();
+    let bottom = top + rows[at].h;
+    // a part of the row before and of the row after stays in view: the list is seen to go on
+    let peek = m.px(24.0);
+    // what frames the row from above comes into view with it
+    let framed = (0..at).rev().take_while(|k| matches!(rows[*k].k, K::Head(..) | K::Gap(_))).last().unwrap_or(at);
+    let head: f64 = rows[..framed].iter().map(|r| r.h).sum();
+    let above = if framed < at && bottom - head <= view { head } else { (top - peek).max(0.0) };
+    let kept = off;
+    off = off.min(above);
+    let under = if at + 1 < rows.len() { peek } else { 0.0 };
+    if bottom + under > off + view {
+        off = (bottom + under - view).min(top);
+    }
+    let off = off.clamp(0.0, most);
+    // a list that did not have to move stands still: a click's row stays under the pointer for the second click
+    if (off - kept).abs() < 0.5 && was.is_some() {
+        return off;
+    }
+    whole_top(rows, off, most, bottom + under, view)
+}
+
+/// The box's top on a row's top (v0.176.3: a row cut under the rule showed the lower half of its words): the row
+/// above in view whole where the lit row and what shows under it still fit, else not at all.
+pub(super) fn whole_top(rows: &[Row], off: f64, most: f64, need: f64, view: f64) -> f64 {
+    let (mut down, mut up, mut y) = (0.0, f64::INFINITY, 0.0);
+    for r in rows {
+        if y <= off + 0.5 {
+            down = y;
+        } else {
+            up = y;
+            break;
+        }
+        y += r.h;
+    }
+    if off - down < 0.5 {
+        off
+    } else if need <= down + view + 0.5 {
+        down
+    } else if up <= most + 0.5 {
+        up.min(most)
+    } else {
+        off
+    }
+}
