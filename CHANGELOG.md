@@ -7,6 +7,10 @@
 - The calculator answers a small product of two long decimals, such as
   two numbers with 30 places, where it said the answer had more than 30
   digits.
+- The Spanish and Portuguese catalogs hold each message once, and the
+  catalog check refuses a message written twice: before, three messages
+  had two copies each, and a later edit could change one and not the
+  other.
 
 ## v0.231
 
