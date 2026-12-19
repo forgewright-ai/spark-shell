@@ -1,11 +1,11 @@
 {
   "title": "language",
-  "state": "english",
+  "state": "English",
   "rows": [
     {
       "id": "language:use en",
       "sign": "blank",
-      "text": "english",
+      "text": "English",
       "tool": {
         "name": "language_use",
         "arguments": {

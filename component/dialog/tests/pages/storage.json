@@ -39,10 +39,12 @@
     {
       "id": "storage:row:here",
       "sign": "blank",
-      "text": "476.8 GB, 190.7 GB free",
+      "text": "space",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "190.7 GB free of 476.8 GB"
+      ],
       "children": null,
       "group": "this computer",
       "row_kind": "fact"

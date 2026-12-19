@@ -433,10 +433,8 @@ fn preview_bound_to_a_letter_stays_that_letter_in_the_words() {
 
 fn none_saved() -> Value {
     json!([
-        {"id": "layout:row:none-saved", "sign": "blank", "text": "none saved: ask at the prompt or save this workspace", "tool": null, "more": [], "columns": [],
-         "children": null, "group": "layouts", "muted": true, "when_model": true},
-        {"id": "layout:row:none", "sign": "blank", "text": "none saved: save this workspace to keep one", "tool": null, "more": [], "columns": [],
-         "children": null, "group": "layouts", "muted": true, "when_model": false},
+        {"id": "layout:row:none-saved", "sign": "blank", "text": "none saved: save this workspace to keep one", "tool": null, "more": [], "columns": [],
+         "children": null, "group": "layouts", "muted": true},
         {"id": "layout:save", "sign": "opens", "text": "save this workspace", "tool": null, "more": [], "columns": [], "children": null, "group": null, "muted": true}
     ])
 }
@@ -461,13 +459,13 @@ fn nothing_open_and_nothing_saved() {
     at_workspace(&mut app);
     assert_eq!(app.subtitle(), "no windows");
     golden(&mut app, "workspace-empty", 60, 40);
-    assert!(screen(&mut app).contains("none saved: ask at the prompt"));
-    app.model_on = false;
-    let shown = screen(&mut app);
-    assert!(
-        shown.contains("none saved: save this workspace to keep one") && !shown.contains("ask at the prompt"),
-        "no model, no asking: {shown}"
-    );
+    // one note, with a model or without
+    for on in [true, false] {
+        app.model_on = on;
+        let shown = screen(&mut app);
+        assert_eq!(shown.matches("none saved").count(), 1, "one note: {shown}");
+        assert!(shown.contains("none saved: save this workspace to keep one"), "{shown}");
+    }
 }
 
 #[test]

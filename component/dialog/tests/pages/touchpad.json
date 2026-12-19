@@ -186,33 +186,7 @@
     {
       "id": "touchpad:row:off-while-typing",
       "sign": "blank",
-      "text": "off while typing",
-      "tool": null,
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": null,
-      "switch": {
-        "on": true,
-        "turn_on": {
-          "name": "touchpad_typing_off",
-          "arguments": {
-            "state": "on"
-          }
-        },
-        "turn_off": {
-          "name": "touchpad_typing_off",
-          "arguments": {
-            "state": "off"
-          }
-        }
-      },
-      "row_kind": "switch"
-    },
-    {
-      "id": "touchpad:row:off-with-mouse",
-      "sign": "blank",
-      "text": "off with a mouse",
+      "text": "while typing",
       "tool": null,
       "more": [],
       "columns": [],
@@ -221,15 +195,41 @@
       "switch": {
         "on": false,
         "turn_on": {
-          "name": "touchpad_mouse_off",
+          "name": "touchpad_typing_off",
+          "arguments": {
+            "state": "off"
+          }
+        },
+        "turn_off": {
+          "name": "touchpad_typing_off",
           "arguments": {
             "state": "on"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "touchpad:row:off-with-mouse",
+      "sign": "blank",
+      "text": "with a mouse",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "touchpad_mouse_off",
+          "arguments": {
+            "state": "off"
           }
         },
         "turn_off": {
           "name": "touchpad_mouse_off",
           "arguments": {
-            "state": "off"
+            "state": "on"
           }
         }
       },

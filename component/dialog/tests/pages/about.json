@@ -4,10 +4,12 @@
     {
       "id": "about:released",
       "sign": "blank",
-      "text": "released 18 Dec 2026",
+      "text": "released",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "18 Dec 2026"
+      ],
       "children": null,
       "group": null,
       "row_kind": "fact"
@@ -70,10 +72,12 @@
     {
       "id": "about:installed",
       "sign": "blank",
-      "text": "installed at ~/.spark-shell",
+      "text": "installed",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "~/.spark-shell"
+      ],
       "children": null,
       "group": null,
       "row_kind": "fact"
@@ -81,13 +85,15 @@
     {
       "id": "about:open",
       "sign": "opens",
-      "text": "spark-shell 0.227.2",
+      "text": "version",
       "tool": {
         "name": "about_open",
         "arguments": {}
       },
       "more": [],
-      "columns": [],
+      "columns": [
+        "0.227.2"
+      ],
       "children": null,
       "group": null,
       "row_kind": "does"

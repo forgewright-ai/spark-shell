@@ -1,22 +1,9 @@
 {
   "title": "layout",
-  "state": "none saved yet",
+  "state": "none saved",
   "rows": [
     {
       "id": "layout:row:none-saved",
-      "sign": "blank",
-      "text": "none saved: ask at the prompt or save this workspace",
-      "tool": null,
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": "layouts",
-      "muted": true,
-      "when_model": true,
-      "row_kind": "note"
-    },
-    {
-      "id": "layout:row:none",
       "sign": "blank",
       "text": "none saved: save this workspace to keep one",
       "tool": null,
@@ -25,7 +12,6 @@
       "children": null,
       "group": "layouts",
       "muted": true,
-      "when_model": false,
       "row_kind": "note"
     }
   ],

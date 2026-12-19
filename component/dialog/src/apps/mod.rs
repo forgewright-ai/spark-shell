@@ -208,7 +208,7 @@ pub struct State {
     /// An app's details stand beside the list (the layout in pixels): opened by the details key, closed by Esc.
     pub pane: bool,
     /// An app's details are the actions panel over the list, in a window (#a6-home-redesign, line 113): F9 opens it,
-    /// its "page" row shows the app's whole page.
+    /// its "details" row shows the app's whole page.
     pub panel: bool,
     /// The app whose details were last asked for while the list holds the keys beside them: asked once.
     pub asked: Option<String>,
