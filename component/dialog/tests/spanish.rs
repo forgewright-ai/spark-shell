@@ -225,5 +225,5 @@ fn the_firewall_page_says_its_rules_and_defaults_in_spanish() {
         .iter()
         .map(|r| format!("{}|{}|{}", r.text, r.columns.join(","), r.group.as_deref().unwrap_or("")))
         .collect();
-    assert_eq!(said, ["entrada|bloqueado|", "salida|permitido|", "añadir una regla||reglas"]);
+    assert_eq!(said, ["entrada|bloqueado|", "salida|permitido|", "a\u{f1}adir una regla||reglas"]);
 }
