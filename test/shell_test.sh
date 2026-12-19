@@ -15780,16 +15780,24 @@ mcp bat "$(call 5 power_lock)"; _bw3=$(ans 5 | jq -r '.error.message // .result.
 # back from the config, off then on: spark's model row is home's, input's tap to click the touchpad's. The answer's rows
 # say their sentences, as a read's do (line 131)
 _msl() { ans "$1" | jq -r --arg i "$2" '[.result.isError, (.result.structuredContent.rows.rows[]? | select(.id == $i) | .line)] | map(tostring) | join(" ")'; }
+# the model row is a switch only where spark is (a stand-in here), and input settings need sway's desktop in the config
+# (no session: the config alone changes); a Mac has no input settings
+cp "$_bwc" "$H/cfg.moved"; mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/spark"; chmod +x "$HOME/.local/bin/spark"
 mcp home "$(call 1 home_model '{"state":"off"}')"; _mm1="$(_bwr DIALOG_MODEL) $(_msl 1 home:row:model)"
 mcp home "$(call 2 home_model '{"state":"on"}')"; _mm2=$(_bwr DIALOG_MODEL)
+rm -f "$HOME/.local/bin/spark"
 [ "$_mm1 $_mm2" = 'no false spark answers questions here; off, home only finds. yes' ] \
     && ok "provide: spark's page turns the model off and on by home's own tool, read back from the config, the answer's row saying its sentence" \
     || bad "spark page's model switch" "$_mm1 | $_mm2"
-mcp touchpad "$(call 1 touchpad_tap '{"state":"off"}')"; _mt1="$(_bwr TOUCHPAD_TAP) $(_msl 1 touchpad:row:tap-to-click)"
-mcp touchpad "$(call 2 touchpad_tap '{"state":"on"}')"; _mt2=$(_bwr TOUCHPAD_TAP)
-[ "$_mt1 $_mt2" = 'off false a tap on the touchpad clicks. on' ] \
-    && ok "provide: input's page turns the touchpad's tap to click off and on by the touchpad's own tool, read back from the config" \
-    || bad "input page's touchpad switch" "$_mt1 | $_mt2"
+if [ "$(uname -s)" != Darwin ]; then
+    echo 'DESKTOP=sway' >> "$_bwc"
+    ( unset SWAYSOCK I3SOCK WAYLAND_DISPLAY; mcp touchpad "$(call 1 touchpad_tap '{"state":"off"}')" ); _mt1="$(_bwr TOUCHPAD_TAP) $(_msl 1 touchpad:row:tap-to-click)"
+    ( unset SWAYSOCK I3SOCK WAYLAND_DISPLAY; mcp touchpad "$(call 2 touchpad_tap '{"state":"on"}')" ); _mt2=$(_bwr TOUCHPAD_TAP)
+    [ "$_mt1 $_mt2" = 'off false a tap on the touchpad clicks. on' ] \
+        && ok "provide: input's page turns the touchpad's tap to click off and on by the touchpad's own tool, read back from the config" \
+        || bad "input page's touchpad switch" "$_mt1 | $_mt2"
+fi
+cp "$H/cfg.moved" "$_bwc"
 # a row says its kind (#a6-home-redesign, prep A): row_kind, one of nine words, or none where its provider cannot say
 # yet. A switch says switch, a step a choice (a list) or an amount: the form the dialog draws it in today
 _kd=$(jq -rs '["goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note"] as $nine
