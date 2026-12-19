@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- sparkbar: spark's own bar (spark-bar), pinned like the pad; it runs `spark-shell bar status` and draws its line
 # sets: SPARKBAR_BIN SPARKBAR_KEEP SPARKBAR_NOTIFY SPARKBAR_TRAY_SLOTS
-# reads: DIALOG_URL MODE OS REPO STATE_DIR TMP WM_LINE WM_OVER WM_TRAY
+# reads: BAR_KEYS_SENT DIALOG_URL MODE OS REPO STATE_DIR TMP WM_LINE WM_OVER WM_TRAY
 SPARKBAR_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-bar
 SPARKBAR_TRAY_SLOTS=4   # the apps' icons the strip at the bar's end holds
 SPARKBAR_NOTIFY=notifications   # the program's other job, by its first word: the notifications' drawer (src/notifications.sh starts it)
@@ -145,7 +145,7 @@ sparkbar_keys() {   # Super+equal: the keyboard on the bar
     [ "$DESKTOP_BAR" = yes ] || refuse_in bar "the bar is hidden (spark-shell bar on --desktop shows it)"
     _sbp=$(sparkbar_pid) || refuse_in bar "the bar takes no keys here: spark-bar is not running (spark-shell on desktop)"
     ! wm_covered || refuse_in bar "a full-screen window covers the bar: it takes no keys there"
-    kill -USR1 "$_sbp" 2>/dev/null || :
+    [ -n "$BAR_KEYS_SENT" ] || kill -USR1 "$_sbp" 2>/dev/null || :   # spark-shell's head may have sent it (bar_keys_fast)
     echo "$(tl 'the bar has the keys: the arrows move, Enter acts, Esc leaves')"
 }
 # the tray: a bar of sway's own hosts the apps' icons alone, over the strip spark-bar leaves clear at its right end, on

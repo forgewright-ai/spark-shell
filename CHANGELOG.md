@@ -4,6 +4,8 @@
 
 - Enter on a picture that opens in home's own view shows it again;
   it said the result did not match its schema.
+- Super+equal gives the bar the keys about 60 ms sooner, so a key typed
+  right after it reaches the bar, not the window behind.
 
 ## v0.231.2
 
