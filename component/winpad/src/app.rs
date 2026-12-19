@@ -1399,7 +1399,16 @@ impl App {
             (None, Some(&w)) => ("pin", self.wins[w].app.clone()),
             (None, None) => return,
         };
-        spawn(&self.cfg.spark_shell, &["desktop", "pad", verb, &id]);
+        // a refusal says why on a card, as a launch that fails does: the pad has no line of its own (#180)
+        let title = item.wins.first().map(|&w| self.wins[w].title.clone()).unwrap_or_default();
+        let name = Some(crate::pad::app_name(&id)).filter(|n| !n.is_empty()).unwrap_or(title);
+        let mut shell = std::process::Command::new(&self.cfg.spark_shell);
+        shell.args(["desktop", "pad", verb, &id]);
+        std::thread::spawn(move || {
+            if let Some((title, why)) = crate::pad::pin_refusal(shell, verb, &name) {
+                card(&title, &why);
+            }
+        });
     }
 
     /// A group's list opened beside its icon, the newest picked. It takes the keyboard for Enter and Esc when the
@@ -2733,14 +2742,19 @@ fn start(spark_shell: &str, pin: &str) {
     let name = pin.strip_suffix(".desktop").unwrap_or(pin).to_string();
     std::thread::spawn(move || {
         if let Some(why) = launch_error(&adapter, &request) {
-            let _ = std::process::Command::new("notify-send")
-                .args(["-a", "spark-shell", "-c", "apps", "--", &format!("{name} did not start"), &why])
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status();
+            card(&format!("{name} did not start"), &why);
         }
     });
+}
+
+/// A card of the pad's, through notify-send: it has no line of its own to say a failure on.
+fn card(title: &str, why: &str) {
+    let _ = std::process::Command::new("notify-send")
+        .args(["-a", "spark-shell", "-c", "apps", "--", title, why])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
 }
 
 /// The adapter's answer to a launch: None when it started, else why not, in its own words.

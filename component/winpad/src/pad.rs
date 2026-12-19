@@ -1173,6 +1173,29 @@ pub fn adapter_command(adapter: &std::path::Path) -> std::process::Command {
     python
 }
 
+/// A pin or unpin the shell refused, as the card that says it: "NAME cannot be pinned" and the shell's own words,
+/// without its "spark-shell desktop: " (#180). None when it was done.
+pub fn pin_refusal(mut shell: std::process::Command, verb: &str, name: &str) -> Option<(String, String)> {
+    use std::process::Stdio;
+    let out = shell.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).output();
+    if out.as_ref().is_ok_and(|o| o.status.success()) {
+        return None;
+    }
+    let said = out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default();
+    let line = said.lines().map(str::trim).rfind(|l| !l.is_empty()).unwrap_or_default();
+    let why = match line.split_once(": ") {
+        Some((head, rest)) if head.starts_with("spark-shell") => rest,
+        _ => line,
+    };
+    let why = if why.is_empty() {
+        "spark-shell said no more".to_string()
+    } else {
+        why.chars().take(200).collect()
+    };
+    let done = if verb == "unpin" { "unpinned" } else { "pinned" };
+    Some((format!("{name} cannot be {done}"), why))
+}
+
 /// The apps the adapter's catalog (lib/apps.py) knows, each by its id without .desktop and by its window class, as
 /// icon_key has them: what a pin is checked against (#a4-pad-arrange).
 pub fn app_names(catalog: &Value) -> Vec<String> {
@@ -1221,6 +1244,31 @@ mod tests {
         let c = adapter_command(std::path::Path::new("/repo/lib/apps.py"));
         assert_eq!(c.get_program(), "python3");
         assert_eq!(c.get_args().collect::<Vec<_>>(), ["-I", "/repo/lib/apps.py"]);
+    }
+
+    #[test]
+    fn a_pin_the_shell_refuses_says_why_on_a_card() {
+        let shell = |said: &str| {
+            let mut c = std::process::Command::new("sh");
+            c.args(["-c", said]);
+            c
+        };
+        // the shell's refusal of an id that fails the allowlist, as winpad_pin says it (#180)
+        let refused = shell("echo 'spark-shell desktop: pad pin: an app id is letters, digits, dots, _, + and -'; exit 1");
+        assert_eq!(
+            pin_refusal(refused, "pin", "google chrome"),
+            Some((
+                "google chrome cannot be pinned".into(),
+                "pad pin: an app id is letters, digits, dots, _, + and -".into()
+            ))
+        );
+        let refused = shell("echo 'spark-shell desktop: foot is not pinned to the pad'; exit 1");
+        assert_eq!(pin_refusal(refused, "unpin", "foot").map(|c| c.0).as_deref(), Some("foot cannot be unpinned"));
+        assert_eq!(
+            pin_refusal(shell("exit 1"), "pin", "foot").map(|c| c.1).as_deref(),
+            Some("spark-shell said no more")
+        );
+        assert_eq!(pin_refusal(shell("echo 'foot pinned to the pad'"), "pin", "foot"), None);
     }
 
     /// The real adapter run as the pad runs it, python3 -I: its imports load and it answers.

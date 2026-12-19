@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- A pin or unpin from the pad that is refused now says why on a card,
+  such as an app id the pad cannot hold.
+
 ## v0.231
 
 - Settings has 16 pages in four groups: look, connect, devices and you.
