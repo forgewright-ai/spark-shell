@@ -10402,6 +10402,22 @@ printf '%s\n' "$_lg" | grep -qxF 'cargo build --release' && printf '%s\n' "$_lg"
 rm "$_ld/meminfo"; _lg=$(GATE_PROC=$_ld sh "$REPO/test/gate.sh" --list)
 printf '%s\n' "$_lg" | grep -qxF 'theme crate' && ! printf '%s\n' "$_lg" | grep -q '^skip' || _lb="$_lb [no meminfo skipped]"
 [ -z "$_lb" ] && ok "test/gate.sh: under 3 GB available the Rust steps and dialog_pty are skipped in one line; with room, or no meminfo, they run" || bad "gate memory" "$_lb"
+# gate.sh --rust (2026-12-18): another rustc than the crates pin stops it at once where rustup is, before any cargo;
+# where no rustup reads the pin (Void's own rust on the box) it is said and the checks go on. A rustc, a cargo and a
+# rustup stand in; the rest of PATH is the system's, and a real rustup there leaves the second half untested, said
+_gr=$(tmpd); mkdir -p "$_gr/up" "$_gr/no"; _grb=''
+printf '#!/bin/sh\necho "rustc 1.0.0 (stand-in)"\n' > "$_gr/no/rustc"; printf '#!/bin/sh\necho "$*" >> "%s/cargo"\n' "$_gr" > "$_gr/no/cargo"
+cp "$_gr/no/rustc" "$_gr/no/cargo" "$_gr/up/"; printf '#!/bin/sh\nexit 0\n' > "$_gr/up/rustup"; chmod 755 "$_gr/up/"* "$_gr/no/"*
+_gro=$(PATH="$_gr/up:/usr/bin:/bin" GATE_PROC=$_gr sh "$REPO/test/gate.sh" --rust 2>&1) && _grr=0 || _grr=$?
+[ "$_grr" = 1 ] && printf '%s\n' "$_gro" | grep -q '^FAIL  the toolchain: rustc 1.0.0 in component/theme, whose rust-toolchain.toml pins ' && [ ! -e "$_gr/cargo" ] \
+    || _grb="$_grb [rustup: $_grr $(printf '%s' "$_gro" | head -2 | tr '\n' ' ')]"
+if (PATH=/usr/bin:/bin; command -v rustup >/dev/null 2>&1); then _grn=' (a rustup in /usr/bin here: no-rustup half not run)'
+else
+    _grn=''; _gro=$(PATH="$_gr/no:/usr/bin:/bin" GATE_PROC=$_gr sh "$REPO/test/gate.sh" --rust 2>&1) && _grr=0 || _grr=$?
+    [ "$_grr" = 0 ] && printf '%s\n' "$_gro" | grep -q '^warn  the toolchain: rustc 1.0.0 here, the crates pin ' && grep -q '^clippy ' "$_gr/cargo" \
+        && printf '%s\n' "$_gro" | grep -q '^gate: [0-9]* Rust checks passed' || _grb="$_grb [no rustup: $_grr $(printf '%s' "$_gro" | head -2 | tr '\n' ' ')]"
+fi
+[ -z "$_grb" ] && ok "test/gate.sh --rust: another rustc than the pin stops it where rustup is, before any cargo; with no rustup it is said and the checks go on$_grn" || bad "gate rust pin" "$_grb"
 # the jobs a lane asks for are ci.yml's own: the full list is every job but the four every run has, each of them asked
 # for by the plan in its own name, and green needs them all. A job added to ci.yml and not to the list fails here. A
 # job that waits for the pins spells out lint's result and theirs: with the builds skipped (the fast lane) the default,
