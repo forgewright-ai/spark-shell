@@ -223,7 +223,7 @@ if [ "$lane" = standard ]; then
         [ "$(area "$p")" != fast ] || { fast_too=1; continue; }
         case $p in
             component/bar/*|component/dialog/*|component/ear/*|component/guard/*|component/wallpaper/*|component/winpad/*)
-                c=${p#component/}; c=${c%%/*}
+                c=$(printf '%s\n' "$p" | cut -d/ -f2)   # the component's folder, its second word
                 if [ -n "$comp" ] && [ "$comp" != "$c" ]; then whole=$p; break; fi
                 comp=$c ;;
             test/*_proof.py|test/*_proof.sh|test/journeys.py|test/dialog_pty.py)
