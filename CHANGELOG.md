@@ -2,6 +2,9 @@
 
 ## vnext
 
+- A new home's folders are named in your language: Portuguese and
+  Spanish get their own lowercase names, such as imagens and
+  descargas. Folders you already have keep their names.
 - The check page opens at once and says it is checking this machine;
   its rows come when the check ends. The page stood blank about 20
   seconds.

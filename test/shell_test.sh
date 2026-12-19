@@ -15465,6 +15465,37 @@ printf 'XDG_DOWNLOAD_DIR="$HOME/Stuff"\n' > "$u"; L on terminal --yes >/dev/null
 [ "$m1" = 'XDG_DOWNLOAD_DIR="$HOME/Stuff"' ] && [ "$m2" = "$m1" ] && [ ! -e "$u.bak" ] && ok "on and off desktop: a folders' file of yours is kept whole, never backed up (#119)" || bad "user dirs yours" "$m1 | $m2"
 rm -rf "$H"
 
+# The home's folders in the person's language: a fresh home gets them lowercase in Portuguese or Spanish, English as
+# before; a folder already there for its role keeps its name. The accented names as UTF-8 bytes: the suite stays ASCII
+ud_music=$(printf 'm\303\272sica'); ud_videos=$(printf 'v\303\255deos'); ud_imagenes=$(printf 'im\303\241genes')
+ud_check() {   # ud_check DOWNLOAD PICTURES DOCUMENTS MUSIC VIDEOS -- the file names these folders and each is there
+    _udf=$HOME/.config/user-dirs.dirs
+    head -1 "$_udf" 2>/dev/null | grep -q 'rendered by spark-shell' || return 1
+    for _udp in DOWNLOAD:$1 PICTURES:$2 DOCUMENTS:$3 MUSIC:$4 VIDEOS:$5; do
+        grep -qx "XDG_${_udp%%:*}_DIR=\"\$HOME/${_udp#*:}\"" "$_udf" && [ -d "$HOME/${_udp#*:}" ] || return 1
+    done
+}
+ud_on() {   # ud_on CODE -- a fresh home's desktop turned on in the language CODE
+    fresh; console_stubs Linux
+    mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+    (SPARK_LANG=$1; export SPARK_LANG; L on terminal --yes >/dev/null 2>&1) || :
+}
+ud_on pt_BR
+ud_check downloads imagens documentos "$ud_music" "$ud_videos" && ok "folders: a Portuguese home gets downloads, imagens, documentos, musica and videos, with their accents" || bad "user dirs pt" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
+rm -rf "$H"
+ud_on es
+ud_check descargas "$ud_imagenes" documentos "$ud_music" "$ud_videos" && ok "folders: a Spanish home gets descargas, imagenes, documentos, musica and videos, with their accents" || bad "user dirs es" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
+rm -rf "$H"
+ud_on en
+ud_check downloads pictures documents music videos && ok "folders: an English home gets downloads, pictures, documents, music and videos" || bad "user dirs en" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
+rm -rf "$H"
+fresh; console_stubs Linux
+mkdir -p "$HOME/.config/spark-shell" "$HOME/pictures"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+(SPARK_LANG=pt_BR; export SPARK_LANG; L on terminal --yes >/dev/null 2>&1) || :
+ud_check downloads pictures documentos "$ud_music" "$ud_videos" && [ ! -e "$HOME/imagens" ] \
+    && ok "folders: a Portuguese home keeps its pictures folder, no imagens beside it" || bad "user dirs pt keeps pictures" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
+rm -rf "$H"
+
 # the default apps (#a5-browser-mail): Firefox and Thunderbird in the theme's colors. On a fresh account on makes each a
 # profile and gives them the links no other app takes; a change of theme reaches it; a profile of yours is untouched
 # until its row is turned on; off takes the look and keeps the rest (the profiles' own cases: test/default_apps_test.py)
