@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- The Spanish and Portuguese catalogs hold each message once, and the
+  catalog check refuses a message written twice: before, three messages
+  had two copies each, and a later edit could change one and not the
+  other.
+
 ## v0.231
 
 - Settings has 16 pages in four groups: look, connect, devices and you.
