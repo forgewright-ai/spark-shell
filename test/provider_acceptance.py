@@ -3257,10 +3257,16 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         (notes / "sample.md").write_text("# Sample\n")
         probe = self.home / "no-root/stat"
         probe.write_text("#!/usr/bin/env python3\nimport os,sys,time\nfrom pathlib import Path\n"
+                         "with open(os.environ['HOME']+'/stat.calls','a') as f: f.write(' '.join(sys.argv[1:])+'\\n')\n"
                          "if sys.argv[-1].endswith('/sample.md') and Path(os.environ['HOME']+'/hold-read').exists():\n"
                          " Path(os.environ['HOME']+'/read.pid').write_text(str(os.getpid()))\n time.sleep(30)\n"
                          "os.execv("+repr(shutil.which('stat'))+",sys.argv)\n")
         probe.chmod(0o700)
+        slow = self.home / "no-root/find"   # DEMO #329: a loaded machine's walk, three seconds before the notes are listed
+        slow.write_text("#!/usr/bin/env python3\nimport os,sys,time\nfrom pathlib import Path\n"
+                        "if Path(os.environ['HOME']+'/slow-walk').exists(): time.sleep(3)\n"
+                        "os.execv("+repr(shutil.which('find'))+",sys.argv)\n")
+        slow.chmod(0o700)
         # Where sh's read can end its own wait and say so (bash from 4 on; not dash, not macOS's bash 3.2) a suspended
         # clock is one more stop: the call still times out. Without it the provider waited on that clock for good, and
         # a TERM that landed as the read began was run only when the read returned (the 'shutdown' case, now and then).
@@ -3270,6 +3276,13 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                 marker = self.home / "read.pid"
                 marker.unlink(missing_ok=True)
                 (self.home / "hold-read").unlink(missing_ok=True)
+                (self.home / "stat.calls").unlink(missing_ok=True)
+                (self.home / "slow-walk").unlink(missing_ok=True)
+                if stop in ('cancel', 'ticker', 'shutdown'): (self.home / "slow-walk").touch()   # DEMO #329
+                # The provider's clock counts whole seconds from the read's start, so 2 leaves the read one to two
+                # seconds to reach the held stat. Only the stops that are about that clock get it: on a loaded machine
+                # a cancel's or a killed ticker's read was timed out before it reached the hold (#329).
+                timed = stop in ('timeout', 'suspended')
                 process = subprocess.Popen([str(PROGRAM),"provide","notes"],env=dict(self.env,SPARK_SHELL_CALL_TIMEOUT="2"),
                                            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
                 try:
@@ -3283,7 +3296,14 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                     end = time.monotonic()+10
                     while not marker.exists() and time.monotonic()<end:
                         time.sleep(.02)
-                    self.assertTrue(marker.exists())
+                    if not marker.exists():
+                        # what the read did instead: its reply ("timed out" is the clock before the hold), and every stat it ran
+                        try:
+                            out, err = process.communicate("", timeout=10)
+                        except subprocess.TimeoutExpired:
+                            out, err = "", "the provider did not end at its input's end"
+                        calls = (self.home / "stat.calls").read_text() if (self.home / "stat.calls").exists() else ""
+                        self.fail("the read never reached the held stat: replies %r, stat runs %r, stderr %r" % (out[-800:], calls[-800:], err[-800:]))
                     tickers = self.children_matching(process.pid, 'lib/mcp_input.py --ticks')
                     self.assertEqual(len(tickers), 1)
                     if stop == 'ticker':
