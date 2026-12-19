@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The memory guard's switch in System is yours alone. The guard keeps
+  spark-shell's own scripts only while their own files run, not by name.
+
 ## v0.231
 
 - Settings has 16 pages in four groups: look, connect, devices and you.
