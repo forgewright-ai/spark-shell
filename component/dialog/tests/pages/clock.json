@@ -1,6 +1,6 @@
 {
   "title": "clock",
-  "state": "CST, clock synced by chrony",
+  "state": "CST, synced",
   "rows": [
     {
       "id": "clock:row:timer-new",
@@ -52,7 +52,7 @@
       "tool": null,
       "more": [],
       "columns": [
-        "CST, clock synced by chrony"
+        "CST, synced"
       ],
       "children": "spark-shell://clock/rows/settings",
       "group": null,

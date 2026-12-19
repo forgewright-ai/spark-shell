@@ -189,6 +189,14 @@ time_sync_probe() {
     fi
     echo "$(tl 'clock sync is not reported')"
 }
+time_sync_short() {   # -> "synced", "not synced", or nothing where no clock service says: the clock page's state in a word
+    _tss=$(time_sync)
+    case $_tss in
+        "$(tl 'clock sync is not reported')") ;;
+        "$(tl 'clock synced')"|"$(tl 'clock synced by chrony')"|"$(tl 'clock synced by ntpd')"|'clock synced by ntpd') tl synced; echo ;;
+        *) tl 'not synced'; echo ;;
+    esac
+}
 time_setting() {
     time_valid "$1" "$2" || { echo "$(tl 'invalid time %s: %s' "$1" "$2")"; return 1; }
     if [ "$MODE" = dry ]; then echo "$(tl 'would set time %s %s' "$1" "$2")"; return; fi

@@ -42,6 +42,11 @@ storage_here_now() {
     read -r _st _sf 2>/dev/null < "$TMP/df.here" && [ -n "${_sf:-}" ] || return 0
     printf '%s, %s\n' "$(storage_kb "$_st")" "$(tl '%s free' "$(storage_kb "$_sf")")"
 }
+storage_space() {   # -> "120.3 GB free of 476.9 GB": the system disk's free space as a fact's value (line 154)
+    df -Pk / 2>/dev/null | awk 'NR == 2 { print $2, $4 }' > "$TMP/df.space"
+    read -r _sst _ssf 2>/dev/null < "$TMP/df.space" && [ -n "${_ssf:-}" ] || return 0
+    tl '%s free of %s' "$(storage_kb "$_ssf")" "$(storage_kb "$_sst")"; echo
+}
 storage_find() { TARGET=$2 awk -F '\037' -v k="$1" '$1 == k && $8 == ENVIRON["TARGET"] { print }' "$TMP/storage.l"; }   # only an exact native selection, never a label
 storage_act() {   # storage_act mount|unmount|open|eject|unlock|lock ID -> verified native result (unlock reads PANEL_PASS); connect|disconnect|forget|login|restore ADDRESS and open ADDRESS: a network drive
     case $1:$2 in connect:*|disconnect:*|forget:*|login:*|restore:*|open:smb://*|open:nfs://*) netdrive_act "$@"; return ;; esac

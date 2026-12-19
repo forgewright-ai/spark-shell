@@ -1,5 +1,22 @@
 # Changelog
 
+## vnext
+
+- Every row's value stands in the value column, theme's and workspaces'
+  too. About and storage say a name and its value: "version",
+  "released", "installed", and "space" with "190.7 GB free of 476.8 GB".
+- Shorter states: the bar is "at the top", the wired network
+  "connected", the clock "CST, synced", and undo says "nothing to undo"
+  when nothing can be undone. Apps, notifications and layouts lose
+  their extra words.
+- Touchpad's switches are "while typing" and "with a mouse", and show
+  whether the touchpad works then. Your setting stays as it was.
+- Input lists the layouts right under "keyboard"; workspaces shows one
+  note when no layout is saved; the language list says "English".
+- The network page has one name in Spanish and Portuguese, the spark
+  and model pages name themselves in the search box, and an app's
+  panel ends on "details".
+
 ## v0.231
 
 - Settings has 16 pages in four groups: look, connect, devices and you.

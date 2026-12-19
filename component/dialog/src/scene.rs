@@ -1974,8 +1974,6 @@ fn of_row(r: &crate::model::Row) -> K {
         End::Stepper(st.value_fit(), st.width())
     } else if let Some(sw) = &r.switch {
         End::Switch(sw.on)
-    } else if r.choice && r.children.is_some() && !r.columns.is_empty() {
-        End::Words(r.columns[0].clone())
     } else if r.end && !r.columns.is_empty() {
         End::Words(r.columns.join(crate::ui::SEP))
     } else {

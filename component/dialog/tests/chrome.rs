@@ -911,7 +911,11 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
     app.escape();
     assert_eq!(app.view, View::Connections);
     let line = line_of(&mut app);
-    assert!(line.contains("search or ask"), "on again, the line takes a question: {:?}", line);
+    assert!(
+        line.contains("search spark or ask"),
+        "on again, the line takes a question and names the page: {:?}",
+        line
+    );
     assert!(!line.contains("gemma4"), "and still names no model: {:?}", line);
 }
 

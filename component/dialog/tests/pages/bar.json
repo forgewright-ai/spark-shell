@@ -1,6 +1,6 @@
 {
   "title": "bar",
-  "state": "shown at the top of the screen",
+  "state": "at the top",
   "rows": [
     {
       "id": "bar:show:top",

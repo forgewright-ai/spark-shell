@@ -123,9 +123,9 @@ lang_date() {   # lang_date FORMAT [DATE ARGS] -> date's words in the language: 
     done
     printf '%s\n' "$_lgdr"
 }
-lang_name() {   # lang_name CODE -> the language's own name, lowercase but a country's (the bytes of n with a tilde and e with a
+lang_name() {   # lang_name CODE -> the language's own name: English capitalized as English writes it, the others lowercase but a country's (the bytes of n with a tilde and e with a
     # circumflex kept out of the source); Brasil keeps its capital, the owner's word of 2026-12-06
-    case $1 in en) echo english ;; es) printf 'espa\303\261ol\n' ;; pt_BR) printf 'portugu\303\252s (Brasil)\n' ;; *) echo "$1" ;; esac
+    case $1 in en) echo English ;; es) printf 'espa\303\261ol\n' ;; pt_BR) printf 'portugu\303\252s (Brasil)\n' ;; *) echo "$1" ;; esac
 }
 lang_rows() {   # the language page: one row a language, the one in use marked, then follow the system
     for _lgc in en $(lang_codes | grep -vx en); do
