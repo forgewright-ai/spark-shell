@@ -331,18 +331,29 @@ pub fn html_runs(buf: &Buffer, pal: &Palette, caption: &str, picture: &str) -> S
     out
 }
 
-/// The text's size in the measures a face of `points` has, as Monaspace's at 12 does.
+/// A letter's width as Monaspace draws it at `points` (96 dots an inch): 0.6 of its size, the small face 0.75 of
+/// that size, on a whole pixel as hinting puts it. 16 points draws a small letter 10 wide, not 12's 7 scaled to 9.
+pub fn face_adv(points: f64, size: spark_dialog::draw::Size) -> f64 {
+    let px = points * 96.0 / 72.0;
+    let times = if size == Size::Small { 0.75 } else { 1.0 };
+    (0.6 * px * times).round()
+}
+
+/// The text's size in the measures a face of `points` has: its letters as wide as the face draws them (12's scaled
+/// down to 9 a small letter at 16 points, where the face draws 10, and a key's chip lost its right air), its lines
+/// as tall as 12's scaled.
 pub fn at_points(points: f64) -> Metrics {
     let k = points / 12.0;
     let r = |v: f64| (v * k).round();
+    let cw = face_adv(points, Size::Main);
     Metrics {
-        cw: r(M.cw),
+        cw,
         ch: r(M.ch),
         up: r(M.up),
-        sw: r(M.sw),
+        sw: face_adv(points, Size::Small),
         sh: r(M.sh),
         sup: r(M.sup),
-        big: Metrics::big_of(r(M.cw), r(M.up)),
+        big: Metrics::big_of(cw, r(M.up)),
     }
 }
 

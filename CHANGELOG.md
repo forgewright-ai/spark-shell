@@ -26,7 +26,8 @@
   details" to the app's page.
 - At larger text sizes the gaps grow with the text: the path line's
   slash, a group's note, a key's chip and a row's chevron keep their
-  air. A theme's "includes" rows put each value in the value column.
+  air, and a key row word with no room beside its key is left out. A
+  theme's "includes" rows put each value in the value column.
 
 ## v0.231.3
 

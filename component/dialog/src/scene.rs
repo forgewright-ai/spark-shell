@@ -1665,10 +1665,13 @@ impl Keys {
             let live = place.live && !(self.taken && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
             let ink = if live { t.ink } else { t.dim };
             let mut x = start;
-            if !place.word.is_empty() {
+            let w = pen.width(&place.key, Size::Small) + m.px(16.0);
+            // a word its quarter cannot hold beside its key is left out: the key stays, and the next place stands clear
+            // (16 points in the window: "capture" and Enter ran into "change")
+            let fits = pen.width(&place.word, Size::Small) + m.px(8.0) + w + m.px(8.0) <= cell;
+            if !place.word.is_empty() && fits {
                 x += pen.text(x, base, &place.word, Size::Small, ink, false) + m.px(8.0);
             }
-            let w = pen.width(&place.key, Size::Small) + m.px(16.0);
             if live {
                 pen.chip(x, base - m.px(15.0), w, m.px(21.0), t.lit);
             } else {
