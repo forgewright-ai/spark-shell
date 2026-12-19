@@ -34,6 +34,9 @@
   its key takes two lines, and a playing title shows whole.
 - Some long names in Spanish and Brazilian Portuguese are shorter, so
   they fit one line.
+- Seven themes are easier to read: everforest-light, meadowlark,
+  nightswim, selenized-dark and -light, solarized-light and tokyonight-day
+  lift a few tones so text and the accent stand out.
 
 ## v0.228.6
 
