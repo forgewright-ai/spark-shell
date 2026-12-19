@@ -74,7 +74,7 @@ fn every_page_in_portuguese_as_a_picture() {
 }
 
 /// Home's ask row speaks the language, and a refusal too long for the window is cut at a word, never inside one
-/// (a first-run walk of v0.231.2 read "ask spark" in English and "...continuam fun…").
+/// (a first-run walk of v0.231.2 read "ask spark" in English and "...continuam fun...").
 #[test]
 fn the_ask_row_and_its_refusal_speak_portuguese_and_keep_whole_words() {
     portuguese();
@@ -106,7 +106,7 @@ fn the_ask_row_and_its_refusal_speak_portuguese_and_keep_whole_words() {
     let full = tr("no model is available: the draft stays, and the rows still work");
     for w in [400.0, 440.0, 480.0, 520.0, 560.0, 600.0] {
         let said = texts(&mut app, w);
-        let line = said.iter().find(|t| t.starts_with("não há modelo")).expect("the refusal is drawn");
+        let line = said.iter().find(|t| t.starts_with("n\u{e3}o h\u{e1} modelo")).expect("the refusal is drawn");
         let kept = line.strip_suffix('\u{2026}').unwrap_or(line);
         assert!(full.starts_with(kept), "{line}");
         assert!(kept == full || full[kept.len()..].starts_with(' '), "cut inside a word at {w}: {line}");
