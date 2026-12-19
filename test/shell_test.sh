@@ -8322,6 +8322,31 @@ SBSWAY_STUB
     fi
     st=0; out=$(SPARK_SHELL_BAR=$H/barbin/spark-bar SWAYSOCK=$H/sock sh "$SH" bar keys 2>&1) || st=$?
     [ "$st" = 1 ] && [ "$out" = 'spark-shell bar: the bar takes no keys here: spark-bar is not running (spark-shell on desktop)' ] && ok "bar keys with no spark-bar running: refused in one line" || bad "bar keys none" "st=$st $out"
+    if [ -r /proc/self/exe ]; then
+        # bar keys' fast path (#188): the pid file signalled before the modules load only when it is a plain file of
+        # this user's, in the runtime folder, naming a process that runs this install's spark-bar. A full-screen window
+        # here: the path above refuses and sends nothing, so a signal a stand-in gets came from the fast path
+        full true 1 false
+        mkdir -p "$H/fastbin" "$H/other"; cp "$(readlink -f "$(command -v sh)")" "$H/fastbin/spark-bar"; cp "$H/fastbin/spark-bar" "$H/other/sleeper"; rm -f "$H/fast.sig" "$H/fast.ready"
+        printf 'trap '\''echo usr1 >> "$HOME/fast.sig"'\'' USR1\n: > "$HOME/fast.ready"\nwhile :; do sleep 0.1; done\n' > "$H/fast.standin"
+        "$H/fastbin/spark-bar" "$H/fast.standin" & _fsp=$!
+        _i=0; while [ "$_i" -lt 50 ] && [ ! -e "$H/fast.ready" ]; do sleep 0.1; _i=$((_i + 1)); done
+        sleep 30 & _fss=$!
+        "$H/other/sleeper" -c 'sleep 30; :' & _fso=$!   # another binary of this user's, which SIGUSR1 would end
+        fsk() { rm -f "$block" "$H/fast.sig"; printf '%s\n' "$1" > "$H/fast.pid"; if [ "$2" = link ]; then ln -s "$H/fast.pid" "$block"; else cp "$H/fast.pid" "$block"; fi
+            st=0; out=$(SPARK_SHELL_BAR=${3:-$H/fastbin/spark-bar} SWAYSOCK=$H/sock PATH="$H/full:$PATH" sh "$SH" bar keys 2>&1) || st=$?; sleep 0.3; _fsg=$(cat "$H/fast.sig" 2>/dev/null || :); }
+        _none='spark-shell bar: the bar takes no keys here: spark-bar is not running (spark-shell on desktop)'; _cov='spark-shell bar: a full-screen window covers the bar: it takes no keys there'
+        fsk "$_fsp" file; _f1="$_fsg|$st $out"
+        fsk "$_fsp" link; _f2="$_fsg|$st $out"
+        fsk "$_fss" file; _f3="$_fsg|$st $out|$(kill -0 "$_fss" 2>/dev/null && echo alive)"
+        fsk "$_fso" file "$H/other/sleeper"; _f5="$st $out|$(kill -0 "$_fso" 2>/dev/null && echo alive)"
+        cp "$H/fastbin/spark-bar" "$H/fast.new"; mv "$H/fast.new" "$H/fastbin/spark-bar"   # replaced, as an update does: the running one is "(deleted)"
+        fsk "$_fsp" file; _f4="$_fsg|$st $out"
+        [ "$_f1" = "usr1|1 $_cov" ] && [ "$_f2" = "|1 $_cov" ] && [ "$_f3" = "|1 $_none|alive" ] && [ "$_f4" = "|1 $_cov" ] && [ "$_f5" = "1 $_none|alive" ] \
+            && ok "bar keys' fast path: the bar's own pid file, naming this install's spark-bar, is signalled before the modules load; a link as the pid file, a pid that runs another program, SPARK_SHELL_BAR naming another program of yours, and a spark-bar replaced since get no signal from it, and the path above decides" \
+            || bad "bar keys fast" "$_f1 / $_f2 / $_f3 / $_f4 / $_f5"
+        kill "$_fsp" "$_fss" "$_fso" 2>/dev/null || :; wait "$_fsp" "$_fss" "$_fso" 2>/dev/null || :; rm -rf "$block" "$H/fast.pid" "$H/fast.sig" "$H/fast.ready" "$H/fast.standin" "$H/fastbin" "$H/other"
+    fi
     # bar start where spark-bar draws no more (its file gone, or not the pinned one) and sway's config still starts it:
     # the config is rendered again, sway reloaded, and sway's own bar draws the line; once, and only where sway answers
     sbn() { rc=0; out=$(SWAYSOCK=$H/sock SBSWAY_NEXT=$H/.local/bin/swaymsg PATH="$H/sbsway:$PATH" sh "$SH" "$@" 2>&1) || rc=$?; }   # as sbr, with no spark-bar here

@@ -982,9 +982,13 @@ class Desk:
         self.keys_key = (re.findall(r"^bindsym \$mod\+(\w+) exec ", " ".join(self.keys_line)) or [""])[0]
         at = template.index('mode "resize" {') if 'mode "resize" {' in template else None
         self.mode_lines = [] if at is None else template[at:template.index("}", at) + 1] + [line for line in template if line == 'bindsym $mod+r mode "resize"']
+        # the key's binding stamps its start in a file before the shell runs, so keys_gap can time Super and the key
+        # to the keyboard on the bar (#188); sway's exec already runs the line in sh -c
+        self.keys_stamp = self.work / "keys.stamp"
+        stamped = [line.replace(" exec ", " exec echo >%s && " % self.keys_stamp, 1) for line in self.keys_line]
         self.config = self.work / "sway.conf"
         self.config.write_text("set $mod Mod4\noutput %s mode %dx%d\nxwayland disable\ndefault_border pixel 2\nfocus_follows_mouse no\nmouse_warping none\n"
-                               "seat * xcursor_theme proof-blank 24\n%s\n" % (OUT, W, H, "\n".join(self.keys_line + self.mode_lines + self.own)))
+                               "seat * xcursor_theme proof-blank 24\n%s\n" % (OUT, W, H, "\n".join(stamped + self.mode_lines + self.own)))
 
     def put(self, path, text):
         """A file written whole beside itself and moved into place: a line of the status that reads it meanwhile
@@ -1521,22 +1525,38 @@ class Desk:
         words = (["-M", "shift"] if shift else []) + ["-k", name] + ["-s", "25", "-k", name] * (times - 1) + (["-m", "shift"] if shift else [])
         self.typed(name, ["wtype", "-s", "80", *words, "-s", "40"], 20)
 
-    def chord(self, modifier, name):
-        self.typed("%s+%s" % (modifier, name), ["wtype", "-s", "80", "-M", modifier, "-k", name, "-m", modifier, "-s", "40"], 10)
+    @staticmethod
+    def chord_argv(modifier, name):
+        return ["wtype", "-s", "80", "-M", modifier, "-k", name, "-m", modifier, "-s", "40"]
 
-    def first_mark(self, seconds):
-        """The bar's keyboard line in the first state that marks a target, the state file read again and again with
-        no wait; None when none is marked in time or the bar writes no such line."""
+    def chord(self, modifier, name):
+        self.typed("%s+%s" % (modifier, name), self.chord_argv(modifier, name), 10)
+
+    def keys_gap(self, seconds):
+        """Super and the bar's key typed while the state file is read again and again with no wait: the bar's keyboard
+        line in the first state that marks a target, and the ms from the binding's start (its stamp) to that state's
+        write (#188). Both are file times on one kernel clock, a tick apart at worst. (None, None) when nothing is
+        marked in time."""
+        typing = subprocess.Popen(self.chord_argv("logo", self.keys_key), env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        first, gap = None, None
         end = time.monotonic() + seconds
         while time.monotonic() < end:
             try:
-                text = self.state_file.read_text(encoding="utf-8", errors="replace")
+                with self.state_file.open("rb") as f:   # the bar renames each state into place: this file's time is its write
+                    written = os.fstat(f.fileno()).st_mtime_ns
+                    text = f.read().decode("utf-8", "replace")
             except OSError:
                 continue
             s = State(text) if text else None
             if s is not None and any(s.focused(o) for o in s.outputs):
-                return s.keyboard
-        return None
+                first = s.keyboard
+                try:
+                    gap = (written - self.keys_stamp.stat().st_mtime_ns) / 1e6
+                except OSError:
+                    pass
+                break
+        typing.wait(10)
+        return first, gap
 
     def kb_line(self):
         """The bar's keyboard line: held, on a bar surface, keymaps, keys; None where the bar writes none."""
@@ -2374,17 +2394,38 @@ def behavior(d):
     # surface. A new layout while sway's keyboard was still waited for marked the menu by itself (the mode's line
     # comes with every asking by the binding), a millisecond early most times and now and then far longer, and a
     # key typed then was lost: read with no wait between two reads, so that millisecond is seen
-    early = []
+    early, gaps = [], []
     for _ in range(6):
-        d.keys_on()
-        first = d.first_mark(6)
+        first, gap = d.keys_gap(6)
         if not first or not first[1]:
             early.append(first)
+        elif gap is not None:
+            gaps.append((gap, first[6]))
         d.until(lambda s: s.focused() == "menu", "Super+%s, the keyboard on the bar" % d.keys_key)
         d.key("Escape")
         d.until(lambda s: not s.focused(), "Escape to give the keyboard back")
     ok(not early, "keys: the first state that marks a target says the keyboard is on the bar, six askings by Super+%s read with no wait: nothing is marked while sway's keyboard is still waited for" % d.keys_key,
        early)
+    # the gap a key typed after Super+= can fall into (#188): the binding's start to the keyboard on the bar, and its
+    # two parts, the shell's (start to its signal) and the bar's (signal to sway's keyboard, its own count)
+    def spread(ms):
+        ms = sorted(ms)
+        return "median %d ms, worst %d ms" % (round(ms[len(ms) // 2] if len(ms) % 2 else (ms[len(ms) // 2 - 1] + ms[len(ms) // 2]) / 2), round(ms[-1])) if ms else "not measured"
+    print("keys gap: Super+%s to the keyboard on the bar, %d presses: %s; the shell, its start to the signal: %s; the bar, the signal to the keyboard: %s; each (all, bar) %s"
+          % (d.keys_key, len(gaps), spread([g for g, _ in gaps]), spread([g - b for g, b in gaps]), spread([b for _, b in gaps]),
+             [(round(g), b) for g, b in gaps]), flush=True)
+    # the shell signals the bar before its own checks (#188): over a full-screen window the bar's own check refuses
+    full = d.terminal("proof-full")
+    d.sway("[pid=%d]" % full.pid, "fullscreen", "enable")
+    wait_for(lambda: (d.node(full.pid) or {}).get("fullscreen_mode") == 1, "a full-screen window")
+    stamped = d.keys_stamp.stat().st_mtime_ns
+    d.keys_on()
+    ran = settle(lambda: d.keys_stamp.stat().st_mtime_ns != stamped, 5)
+    marked = settle(lambda: (d.state() or State("")).focused(), 1)
+    ok(ran and not marked, "keys: over a full-screen window Super+%s gives the bar no keys: the bar refuses the shell's early signal itself" % d.keys_key,
+       (ran, (d.state() or State("")).brief()))
+    full.terminate()
+    wait_for(lambda: not d.node(full.pid), "the full-screen window gone")
     d.keys_on()
     d.until(lambda s: s.focused() == "menu", "Super+%s again" % d.keys_key)
     # the bar shows the keys only once sway's keyboard has entered it (bar::KeysEntry): a key typed straight after
