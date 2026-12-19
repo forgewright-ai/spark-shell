@@ -481,7 +481,7 @@ system_running_read() {   # -> $TMP/running.tsv, the programs now, sway's window
 system_users() { awk -F: '{ printf "%s\t%s\n", $3, $1 }' /etc/passwd 2>/dev/null | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'; }   # -> {"0": "root",...}
 SYSTEM_KEEP="$WM_OWN $TERM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices spark-hold dbus-daemon dbus-run-session pipewire pipewire-pulse wireplumber Xwayland xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gnome-keyring-daemon"   # never ended from here, and never stopped by the memory guard: the desktop's own parts and the dialog
 system_running_page() {   # -> every program, the busiest first, with put in front and end; then the memory guard, on or off, with its floor
-    [ ! -s "$(system_kept end.left)" ] || ! system_end_wait "$(system_kept end.left)" 0 || rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"   # what an end left has ended since: no force to offer
+    system_end_left_mend
     system_running_read
     jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg left "$(cat "$(system_kept end.left.name)" 2>/dev/null)" --arg state "$(system_running_state)" --slurpfile T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" --arg pt "${LANG_POINT:-.}" --arg guard "$(memory_state)" --arg floor "$(memory_floor_said)" '
         def tr: ($T[0][.] // .);
@@ -553,12 +553,18 @@ system_end_plan() {   # system_end_plan NAME -> $TMP/end.plan; else why not, one
 }
 system_end_signal() { python3 -I "$REPO/lib/running.py" signal "$BAR_PROC" "$1" "$(id -u)" 2>/dev/null < "$2" || printf '0\t0\tnone\n'; }   # system_end_signal TERM|KILL PLAN -> SENT<tab>SKIPPED<tab>HOW
 system_end_wait() {   # system_end_wait PLAN TICKS -- until nothing of PLAN runs, a fifth of a second a tick; else what is left in end.left (system_kept), and 1
-    _tww=0; (umask 077; : > "$(system_kept end.left.new)")   # private: it names your processes
-    while python3 -I "$REPO/lib/running.py" left "$BAR_PROC" 2>/dev/null < "$1" > "$(system_kept end.left.new)" && [ -s "$(system_kept end.left.new)" ]; do
-        [ "$_tww" -lt "$2" ] || { mv "$(system_kept end.left.new)" "$(system_kept end.left)"; return 1; }
+    # its own file beside end.left, private as mktemp makes it (it names your processes): the rows' read and their
+    # watcher run this at once, and with one shared file one emptied the other's, which then dropped the record while
+    # the program ran, and force was refused (#369's release run)
+    _tww=0; _tel=$(mktemp "$(system_kept end.left.XXXXXX)") || _tel=$TMP/end.left.new
+    while python3 -I "$REPO/lib/running.py" left "$BAR_PROC" 2>/dev/null < "$1" > "$_tel" && [ -s "$_tel" ]; do
+        [ "$_tww" -lt "$2" ] || { mv "$_tel" "$(system_kept end.left)"; return 1; }
         sleep 0.2; _tww=$((_tww + 1))
     done
-    rm -f "$(system_kept end.left.new)"
+    rm -f "$_tel"
+}
+system_end_left_mend() {   # what an end left has ended since: the record goes, and no force is offered
+    [ ! -s "$(system_kept end.left)" ] || ! system_end_wait "$(system_kept end.left)" 0 || rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"
 }
 system_end_also() {   # system_end_also NAME SENT<tab>SKIPPED -> what more the receipt says: a pid that was another process by then, and what of the name runs outside what was ended
     _tak=$(printf '%s\n' "$2" | cut -f2); [ "${_tak:-0}" = 0 ] || printf '; %s' "$(tln "$_tak" '%s id was another process by then and was left alone' '%s ids were other processes by then and were left alone')"
