@@ -250,6 +250,7 @@ class Encrypted(unittest.TestCase):
         self.sequence.update({"/dev/sdd": "boot:3", "/dev/sde": "boot:4"})
         self.encrypted = []
         self.deny = ""
+        self.inside = "ext4"
         mock = patch.object(storage, "udisks_call", self.udisks_call)
         mock.start()
         self.addCleanup(mock.stop)
@@ -268,7 +269,7 @@ class Encrypted(unittest.TestCase):
             if args[0] != CANARY:
                 raise NativeError("org.freedesktop.UDisks2.Error.Failed", "Error unlocking %s: Failed to activate device: Operation not permitted" % path)
             volume["children"] = [{"path": "/dev/mapper/luks-" + volume["uuid"], "type": "crypt", "size": 80000,
-                "label": "Vault", "uuid": "clear-" + volume["uuid"], "fstype": "ext4", "maj:min": "254:" + volume["uuid"], "mountpoints": []}]
+                "label": "Vault", "uuid": "clear-" + volume["uuid"], "fstype": self.inside, "maj:min": "254:" + volume["uuid"], "mountpoints": []}]
             return "/org/freedesktop/UDisks2/block_devices/dm_2d" + volume["uuid"]
         self.assertEqual(method, "Lock")
         if any(c.get("mountpoints") for c in volume.get("children", [])):
@@ -371,6 +372,26 @@ class Encrypted(unittest.TestCase):
         with self.assertRaisesRegex(storage.Refused, "encrypted volume"):
             storage.act("lock", self.target("/dev/sdb1"))
         self.assertEqual(self.encrypted, [])
+
+    def test_a_volume_holding_lvm_is_unlocked_mounts_nothing_and_names_the_native_tools(self):
+        self.inside = "LVM2_member"
+        target = self.target("/dev/sdd1")
+        with self.assertRaises(storage.Refused) as error:
+            storage.unlock(target, CANARY)
+        self.assertEqual((error.exception.status, str(error.exception)),
+                         ("partial", "the volume is unlocked; it holds LVM volumes, use the native tools"))
+        self.assertEqual(self.mutations(), [])
+        self.assertEqual(storage.act("lock", target), {"status": "succeeded", "receipt": "volume locked"})
+        self.assertEqual(self.encrypted, [("/dev/sdd1", "Unlock"), ("/dev/sdd1", "Lock")])
+
+    def test_an_lvm_volume_is_not_mounted_and_names_the_native_tools(self):
+        self.inside = "LVM2_member"
+        self.udisks_call("/dev/sdd1", "Encrypted", "Unlock", CANARY, {}, uuid="3")   # unlocked outside spark-shell
+        for action in ("mount", "open"):
+            with self.subTest(action=action), self.assertRaises(storage.Refused) as error:
+                storage.act(action, self.target("/dev/mapper/luks-3"))
+            self.assertEqual(str(error.exception), "this volume holds LVM volumes; use the native tools")
+        self.assertEqual(self.mutations(), [])
 
     def test_the_passphrase_is_read_from_stdin_never_an_argument(self):
         with patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO((CANARY + "\n").encode()))):

@@ -118,13 +118,14 @@ set_password() {
     printf '%s:%s\n' "$1" "$2" | chpasswd -c SHA512 2>/dev/null || return 1
     case $(getent shadow "$1" | cut -d: -f2) in '$'*) return 0 ;; *) return 1 ;; esac
 }
-# A new account starts from the install of the administrator who set this helper up, at its release: its clone and the
-# binaries it pins, read as that administrator (named here when this file was made, never root) and written as the
-# account, so root reads and writes none of it. On Void the account joins seatd's group, as on desktop does for its
+# A new account starts from the install of the administrator who set this helper up, at its release: that release's
+# history and the binaries it pins, read as that administrator (named here when this file was made, never root) and
+# written as the account, so root reads and writes none of it. On Void the account joins seatd's group, as on desktop does for its
 # own. Its desktop is made by its own spark-shell on desktop, run as the account once its password is set
 FROM_OWNER='@SPARK_SHELL_OWNER@'
 FROM_REPO='@SPARK_SHELL_REPO@'
 FROM_DATA='@SPARK_SHELL_DATA@'
+FROM_ORIGIN=https://github.com/forgewright-ai/spark-shell   # the new clone's origin, where its updates come from
 from_own() {   # from_own PATH UID -- PATH itself, no link, is the install owner's
     [ ! -L "$1" ] && [ -e "$1" ] && [ "$(stat -c %u "$1")" = "$2" ]
 }
@@ -134,8 +135,20 @@ seed() {   # seed NAME -- spark-shell in the new home, before the account has a 
     from_own "$FROM_REPO" "$_sh_uid" && from_own "$FROM_DATA" "$_sh_uid" || return 1
     _sh_home=$(getent passwd "$1" | cut -d: -f6)
     [ -d "$_sh_home" ] || return 1
-    runuser -u "$1" -- mkdir -p "$_sh_home/.spark-shell" "$_sh_home/.local/share/spark-shell" || return 1
-    runuser -u "$FROM_OWNER" -- tar -C "$FROM_REPO" -cf - . | runuser -u "$1" -- tar -C "$_sh_home/.spark-shell" -xf - || return 1
+    _sh_from=$(getent passwd "$FROM_OWNER" | cut -d: -f6); _sh_b=$_sh_home/.spark-shell.bundle
+    [ ! -e "$_sh_home/.spark-shell" ] && [ ! -L "$_sh_home/.spark-shell" ] || return 1
+    # the release the install holds, the newest release tag in its history: never a commit past it, the working copy,
+    # the clone's config or a file git does not hold
+    _sh_t=$(runuser -u "$FROM_OWNER" -- env HOME="$_sh_from" git -C "$FROM_REPO" describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*' HEAD 2>/dev/null) || return 1
+    case $_sh_t in v[0-9]*.[0-9]*) ;; *) return 1 ;; esac; case $_sh_t in *[!A-Za-z0-9._-]*) return 1 ;; esac
+    # that tag and the release tags before it, through a pipe: git reads as the owner, the account writes the bundle in its
+    # own home under umask 077 and clones it; root opens no file of it
+    runuser -u "$FROM_OWNER" -- env HOME="$_sh_from" sh -c 'cd "$1" && git bundle create -q - $(git tag -l --merged "refs/tags/$2" "v[0-9]*.[0-9]*" | sed "s|^|refs/tags/|")' sh "$FROM_REPO" "$_sh_t" \
+        | runuser -u "$1" -- sh -c 'umask 077; cat > "$1"' sh "$_sh_b" || { runuser -u "$1" -- rm -f -- "$_sh_b"; return 1; }
+    _sh_c=0; runuser -u "$1" -- env HOME="$_sh_home" sh -c 'git -c advice.detachedHead=false clone -q --branch "$3" "$1" "$2" && git -C "$2" remote set-url origin "$4"' \
+        sh "$_sh_b" "$_sh_home/.spark-shell" "$_sh_t" "$FROM_ORIGIN" || _sh_c=1
+    runuser -u "$1" -- rm -f -- "$_sh_b"; [ "$_sh_c" = 0 ] || return 1
+    runuser -u "$1" -- mkdir -p "$_sh_home/.local/share/spark-shell" || return 1
     for _sb in spark-dialog spark-bar spark-winpad spark-wallpaper; do
         [ -e "$FROM_DATA/$_sb" ] || [ -L "$FROM_DATA/$_sb" ] || continue
         from_own "$FROM_DATA/$_sb" "$_sh_uid" || return 1
