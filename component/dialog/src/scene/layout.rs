@@ -132,6 +132,8 @@ struct Placed {
     column: f64,
     pick: Option<usize>,
     on: bool,
+    /// The lit row's name is bold, but in a quiet list.
+    bold: bool,
     /// Every key keeps the chevron's room.
     beside: bool,
 }
@@ -185,6 +187,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         h: view,
     });
     let said = pen.column.take();
+    let quiet = std::mem::take(&mut pen.quiet);
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
     let mut column = said.unwrap_or_else(|| page_column(pen, rows, shape));
@@ -199,7 +202,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
             continue;
         }
         let on = row.pick.is_some() && row.pick == lit;
-        lit_bar(pen, area, top, h, row.pick, on);
+        lit_bar(pen, area, top, h, row.pick, on, quiet);
         let c = Placed {
             area,
             shape,
@@ -214,6 +217,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
             column,
             pick: row.pick,
             on,
+            bold: on && !quiet,
             beside,
         };
         draw_row(pen, &row.k, &c);
@@ -306,13 +310,16 @@ fn group_column(pen: &Pen, rows: &[Row], at: usize, area: Area, said: Option<f64
     })
 }
 
-/// The lit row's bar fills the line end to end, and the whole of a row that can be lit takes the click.
-fn lit_bar(pen: &mut Pen, area: Area, top: f64, h: f64, pick: Option<usize>, on: bool) {
+/// The lit row's bar fills the line end to end, and the whole of a row that can be lit takes the click. A quiet list's
+/// lit row keeps the ground alone.
+fn lit_bar(pen: &mut Pen, area: Area, top: f64, h: f64, pick: Option<usize>, on: bool, quiet: bool) {
     if on {
         let (lit, accent) = (pen.t.lit, pen.t.accent);
         pen.fill(area.from, top, area.to - area.from, h, lit);
         // the lit row's bar in the accent at the list's edge (line 068); its name wears no line (line 061)
-        pen.fill(area.from, top, pen.m.px(LIT_BAR), h, accent);
+        if !quiet {
+            pen.fill(area.from, top, pen.m.px(LIT_BAR), h, accent);
+        }
     }
     if let Some(n) = pick {
         pen.hit(
@@ -457,7 +464,7 @@ fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) 
     let (m, t, on) = (*pen.m, pen.t, c.on);
     let base = c.mid + m.px(BASELINE);
     let x = c.x + pen.margin_icon(&Icon::Drawn(icon), c, 0.0);
-    pen.text(x, base, name, Size::Main, t.ink, on);
+    pen.text(x, base, name, Size::Main, t.ink, c.bold);
     // every place opens a page: the chevron at the row's end, the words before it
     let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.px(END_AIR);
     let wx = c.area.left + c.column;
@@ -484,7 +491,7 @@ fn app_row(pen: &mut Pen, c: &Placed, name: &str, role: &str, icon: Option<&Icon
         (mid - m.px(5.0), mid + m.px(16.0))
     };
     let name = pen.fit(name, Size::Main, end - nx);
-    pen.text(nx, nb, &name, Size::Main, t.ink, on);
+    pen.text(nx, nb, &name, Size::Main, t.ink, c.bold);
     if !role.is_empty() {
         let role = pen.fit(role, Size::Small, end - nx);
         pen.text(nx, rb, &role, Size::Small, small(t, on), false);
@@ -559,13 +566,13 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         let first = cut.trim_end_matches('\u{2026}').trim_end();
         let rest = name.strip_prefix(first).unwrap_or("").trim_start();
         let half = m.row() / 2.0;
-        pen.text(nx, base - half, first, Size::Main, ink, on);
+        pen.text(nx, base - half, first, Size::Main, ink, c.bold);
         let rest = pen.fit(rest, Size::Main, room);
-        pen.text(nx, base + half, &rest, Size::Main, ink, on);
+        pen.text(nx, base + half, &rest, Size::Main, ink, c.bold);
         return;
     }
     let name = pen.fit(name, Size::Main, room);
-    let w = pen.text(nx, base, &name, Size::Main, ink, on);
+    let w = pen.text(nx, base, &name, Size::Main, ink, c.bold);
     if !words.is_empty() {
         let wx = wx.max(nx + w + m.px(VALUE_AIR));
         let words = pen.fit(words, Size::Small, e - wx);
@@ -723,7 +730,7 @@ fn file(pen: &mut Pen, c: &Placed, k: &K) {
     let wx = (c.area.left + c.column).max(x + 6.0 * m.cw);
     let room = if what.is_empty() { e - x } else { wx - m.px(16.0) - x };
     let cells_wide = ((room - slash) / m.cw).floor().max(4.0) as usize;
-    let w = pen.text(x, base, &cut_middle(name, cells_wide), Size::Main, if *muted { t.muted } else { t.ink }, on);
+    let w = pen.text(x, base, &cut_middle(name, cells_wide), Size::Main, if *muted { t.muted } else { t.ink }, c.bold);
     if *dir {
         pen.text(x + w, base, "/", Size::Main, t.muted, false);
     }

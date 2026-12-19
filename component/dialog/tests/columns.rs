@@ -118,3 +118,44 @@ fn a_rows_sentence_stands_in_the_third_column_never_its_tools_description() {
         .expect("the sentence in the window");
     assert!(said.2 > 834.0 - 120.0, "above the keys: {said:?}");
 }
+
+/// One light: the row that holds the keys wears the accent edge and a bold name. The parent's row keeps a quiet
+/// ground, no edge, its name not bold.
+#[test]
+fn only_the_row_that_holds_the_keys_wears_the_light() {
+    use spark_dialog::draw::Step;
+    let mut a = bar_page();
+    let bar = a.providers.iter().position(|p| p.label == "bar").unwrap();
+    let place = a.providers[bar].rows.rows.iter().position(|r| r.text == "place").unwrap();
+    a.sel = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Row(_, r) if *r == place))
+        .unwrap();
+    a.list_keys = true;
+    for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
+        let s = at(&mut a, w, h);
+        let page = s.lists[0].x;
+        let edges: Vec<f64> = fills(&s, ACCENT).iter().filter(|f| f.2 == 3.0 && f.3 > 20.0).map(|f| f.0).collect();
+        assert_eq!(edges, [page], "{w}: one accent edge, the page's");
+        // the name on a lit ground, and whether it is bold
+        let grounds: Vec<_> = fills(&s, LIT).into_iter().filter(|f| f.3 > 20.0).collect();
+        let bold = |name: &str| {
+            s.steps
+                .iter()
+                .find_map(|st| match st {
+                    Step::Text { text, bold, x, y, .. }
+                        if text == name && grounds.iter().any(|f| f.0 <= *x && *x < f.0 + f.2 && f.1 <= *y && *y < f.1 + f.3) =>
+                    {
+                        Some(*bold)
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("{w}: {name} on a lit ground"))
+        };
+        assert!(bold("place"), "{w}: the lit row's name is bold");
+        if w == 1920.0 {
+            assert!(!bold("bar"), "{w}: the parent's row keeps a quiet ground, its name not bold");
+        }
+    }
+}
