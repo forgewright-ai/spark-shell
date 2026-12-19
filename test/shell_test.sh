@@ -10451,6 +10451,12 @@ _lg=$(printf 'test/scanners_test.py\n' | sh "$REPO/test/lane.sh" --paths | sed -
 case $_lg in ' debian fedora '*) _lb='' ;; *) _lb=no ;; esac
 for _f in linux macos desktop winpad guard ear bar dialog-build; do case $_lg in *" $_f "*) ;; *) _lb="$_lb $_f" ;; esac; done
 [ -z "$_lb" ] && [ "$_lg2" = ' debian fedora ' ] && ok "test/lane.sh: a changed test that only linux, macos and desktop run asks for them beside the fast rows, and the builds desktop needs; shell_test.sh, a fast row's, asks nothing more" || bad "lane test jobs" "$_lg | $_lg2"
+_lb=''
+for _f in src/vpn.sh lib/vpn.py test/vpn_native_proof.py test/vpn_tunnel_proof.py .github/workflows/ci.yml; do
+    _lj=$(printf '%s\n' "$_f" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
+    case $_lj in *' vpn-native '*) ;; *) _lb="$_lb $_f" ;; esac
+done
+[ -z "$_lb" ] && ok "test/lane.sh: the VPN switch, provider, proofs and workflow run the native VPN job" || bad "native VPN lane" "$_lb"
 # every test ci.yml names: each job its lane asks for has, in the same list, every job of the full list it needs (a job asked
 # without what it downloads fails at its download)
 _lfull=$(sed -n "s/^FULL_JOBS='\(.*\)'$/\1/p" "$REPO/test/lane.sh"); _lb=''

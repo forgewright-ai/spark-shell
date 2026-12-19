@@ -31,7 +31,7 @@
 set -eu
 
 FAST_JOBS=' debian fedora '
-FULL_JOBS=' linux debian ubuntu arch void fedora opensuse desktop macos dialog-build dialog wallpaper wallpaper-deny winpad winpad-deny guard guard-deny ear ear-deny bar bar-deny touch '
+FULL_JOBS=' linux debian ubuntu arch void fedora opensuse desktop macos dialog-build dialog wallpaper wallpaper-deny winpad winpad-deny guard guard-deny ear ear-deny bar bar-deny touch vpn-native '
 FAST_LINES=400   # the most a fast fix changes outside test/ and the changelog
 
 base=''; at=HEAD; here=''; full=''; paths=''; taken_names=''; lines=''
@@ -185,8 +185,11 @@ if [ "$lane" = fast ]; then
     IFS='
 '
     for p in $changed; do
-        case $p in test/*) ;; *) continue ;; esac
-        runs=$(ci_jobs_running "$p")
+        case $p in
+            src/vpn.sh) runs=vpn-native ;;
+            test/*) runs=$(ci_jobs_running "$p") ;;
+            *) continue ;;
+        esac
         [ -n "$runs" ] || continue
         fast_runs=''; for j in $runs; do case $FAST_JOBS in *" $j "*) fast_runs=1 ;; esac; done
         [ -z "$fast_runs" ] || continue
@@ -207,7 +210,7 @@ if [ "$lane" = fast ]; then
     done
 fi
 case $lane in
-    fast) [ -z "$extra" ] || say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines; and the jobs that alone run a test changed:$extra" "$FAST_JOBS${extra# } "
+    fast) [ -z "$extra" ] || say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines, with the extra jobs$extra" "$FAST_JOBS${extra# } "
         say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines" "$FAST_JOBS" ;;
     *) say "$lane" "$why" "$FULL_JOBS" ;;
 esac
