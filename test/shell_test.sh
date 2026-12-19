@@ -10899,12 +10899,12 @@ mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH
 # the facts as this clone has them: the tag's day (none in a clone without tags), the path, the count of credited projects
 _tag=$(cd "$REPO" && git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//'); _day=''
 [ -z "$_tag" ] || _day=$(cd "$REPO" && LC_ALL=C git log -1 --format=%cd --date=format:'%e %b %Y' "v$_tag" 2>/dev/null | sed 's/^ *//')
-_want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/CREDITS.md")" --arg v "$_tag" '(if $d == "" then [] else [["about:released", "released", [$d], null, null, null, "blank"]] end)
-    + [["about:project", "project", ["github.com/forgewright-ai/spark-shell"], ["opens in the browser"], null, "about_site", "opens"],
+_want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/CREDITS.md")" --arg v "$_tag" '[["about:open", "version", (if $v == "" then ["release unknown here"] else [$v] end), null, null, "about_open", "opens"]]
+    + (if $d == "" then [] else [["about:released", "released", [$d], null, null, null, "blank"]] end)
+    + [["about:installed", "installed", [$p], null, null, null, "blank"],
+       ["about:project", "project", ["github.com/forgewright-ai/spark-shell"], ["opens in the browser"], null, "about_site", "opens"],
        ["about:license", "license", ["MIT"], ["MIT", "LICENSE in " + $p], "spark-shell://about/page/YWJvdXQ6bGljZW5zZQ", null, "blank"],
        ["about:credits", "credits", [$n + " projects and their licenses"], [$n + " projects and their licenses", "CREDITS.md in " + $p], "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw", null, "blank"],
-       ["about:installed", "installed", [$p], null, null, null, "blank"],
-       ["about:open", "version", (if $v == "" then ["release unknown here"] else [$v] end), null, null, "about_open", "opens"],
        ["about:voice", "voice", [], null, null, null, "blank"]]')
 [ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 24 ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place the window at a half, a quarter, then on the pad","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
@@ -10912,7 +10912,7 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
     && [ "$(jq -r '.rows[] | select(.id == "about:voice") | .key' "$H/about.json")" = '' ] \
-    && ok "provide about: the facts by id (released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
+    && ok "provide about: the facts by id (version, released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
 # help's keys are the ones sway binds now (v0.176): your sway config and the files it includes, in sway's order. A key
 # rebound in config.d shows its new key, an action unbound stays with no key (help says not bound, #a4-help), and a
 # key another binding takes leaves its row

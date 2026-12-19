@@ -70,6 +70,19 @@ fn the_about_page_says_its_version_once_and_draws_no_icon() {
     assert!(!words(&s).iter().any(|w| w.0.starts_with("spark-dialog")), "no line of the dialog's crate");
 }
 
+/// The about page's facts come first, version, released and installed, then the rows that open: project, license,
+/// credits (#395).
+#[test]
+fn the_about_page_reads_version_released_installed_then_project_license_credits() {
+    let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == "about").expect("the about page");
+    let mut a = page_app("about", &rows, 600.0, 834.0);
+    a.view = spark_dialog::app::View::About;
+    a.about_idx = Some(0);
+    let s = spark_dialog::scene::build(&a, &nord(), &M, 600.0, 834.0, &[]);
+    let ys: Vec<f64> = ["version", "released", "installed", "project", "license", "credits"].iter().map(|w| word(&s, w).1).collect();
+    assert!(ys.windows(2).all(|p| p[0] < p[1]), "top to bottom in that order: {ys:?}");
+}
+
 /// Red's condition: the fixtures hold no machine's data.
 #[test]
 fn the_pages_hold_no_machine_data() {

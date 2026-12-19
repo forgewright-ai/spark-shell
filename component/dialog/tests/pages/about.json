@@ -2,6 +2,23 @@
   "title": "about",
   "rows": [
     {
+      "id": "about:open",
+      "sign": "opens",
+      "text": "version",
+      "tool": {
+        "name": "about_open",
+        "arguments": {},
+        "said": "open"
+      },
+      "more": [],
+      "columns": [
+        "0.231"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "does"
+    },
+    {
       "id": "about:released",
       "sign": "blank",
       "text": "released",
@@ -9,6 +26,19 @@
       "more": [],
       "columns": [
         "19 Dec 2026"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    },
+    {
+      "id": "about:installed",
+      "sign": "blank",
+      "text": "installed",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "~/.spark-shell"
       ],
       "children": null,
       "group": null,
@@ -69,36 +99,6 @@
       ],
       "page": "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw",
       "row_kind": "goes"
-    },
-    {
-      "id": "about:installed",
-      "sign": "blank",
-      "text": "installed",
-      "tool": null,
-      "more": [],
-      "columns": [
-        "~/.spark-shell"
-      ],
-      "children": null,
-      "group": null,
-      "row_kind": "fact"
-    },
-    {
-      "id": "about:open",
-      "sign": "opens",
-      "text": "version",
-      "tool": {
-        "name": "about_open",
-        "arguments": {},
-        "said": "open"
-      },
-      "more": [],
-      "columns": [
-        "0.231"
-      ],
-      "children": null,
-      "group": null,
-      "row_kind": "does"
     },
     {
       "id": "about:key:0",

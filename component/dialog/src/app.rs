@@ -3220,10 +3220,10 @@ impl App {
         Some(head.strip_prefix("workspace ").unwrap_or(head).to_string())
     }
 
-    /// The about (the dialog design notes, v0.127): the release, a name and its value as the rows under it are, and
-    /// its day; the purpose line; then the rows that open, project, license, credits and help; then where it is
-    /// installed. The provider's key rows are help's, not listed here. The dialog's crate version is no release: not
-    /// shown (#395).
+    /// The about (the dialog design notes, v0.127): the facts first, the release, its day and where it is installed,
+    /// each a name and its value as the rows under them are; the purpose line; then the rows that open, project,
+    /// license, credits and help (#395). The provider's key rows are help's, not listed here. The dialog's crate
+    /// version is no release: not shown (#395).
     fn about_items(&self, list: &mut Vec<Item>) {
         let Some(p) = self.about_idx else { return };
         let rows = &self.providers[p].rows.rows;
@@ -3232,8 +3232,10 @@ impl App {
             Some(i) => list.push(Item::Row(p, i)),
             None => list.push(Item::Text(format!("  {}", spark_theme::lang::tr("release unknown here")), true)),
         }
-        if let Some(i) = at("about:released") {
-            list.push(Item::Row(p, i));
+        for id in ["about:released", "about:installed"] {
+            if let Some(i) = at(id) {
+                list.push(Item::Row(p, i));
+            }
         }
         list.push(Item::Blank);
         list.push(Item::Text(format!("  {}", spark_theme::lang::tr("a minimal desktop for Linux")), true));
@@ -3244,10 +3246,6 @@ impl App {
             }
         }
         list.push(Item::Dest(HELP_DEST));
-        if let Some(i) = rows.iter().position(|r| r.id == "about:installed") {
-            list.push(Item::Blank);
-            list.push(Item::Row(p, i));
-        }
     }
 
     /// The content area's items: conversation turns or the current native view.
