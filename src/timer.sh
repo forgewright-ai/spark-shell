@@ -116,8 +116,14 @@ timer_again() {   # timer_again ID -- an ended timer started again, the same len
     timer_put "$_tf" "$_tgl" "END=$(( $(date +%s) + _tgl ))" && echo "$(tl 'again, %s' "$(timer_words_left "$_tgl")")"
 }
 timer_ring() {   # -> the id of each timer whose end has come, rung once: the reminder's chime and a notification with its words,
-    # and how late when its end passed a while ago (the machine off, no bar, a suspend). The bar and tmux's line both ask: one at a time
-    timer_any && lock_take_fresh "$TIMER_DIR/.ring" || return 0
+    # and how late when its end passed a while ago (the machine off, no bar, a suspend). The bar and tmux's line both ask: one at a time.
+    # timer_ring wait: the ringer's, which waits up to a second for the lock. It woke at the end itself, and the bar's tick holds the
+    # lock while it reads the timers each second: a ringer that gave up left the end to the next tick, a second late (#346)
+    timer_any || return 0
+    _trk=0; until lock_take_fresh "$TIMER_DIR/.ring"; do
+        [ "${1:-}" = wait ] && [ "$_trk" -lt 10 ] || return 0
+        sleep 0.1; _trk=$((_trk + 1))
+    done
     _trn=$(date +%s)
     timer_files 2>/dev/null | while IFS= read -r _trf; do
         _tre=$(timer_value "$_trf" END); [ -n "$_tre" ] && [ "$_tre" -le "$_trn" ] && [ -z "$(timer_value "$_trf" RUNG)" ] || continue
@@ -170,7 +176,7 @@ timer_ringer() {   # timer_ringer -- one process that sleeps to the next end, ri
     _trp=''; _tro=''; read -r _trp _tro 2>/dev/null < "$TMP/timer.ringer" || :
     [ "$_tro" != "$_trr" ] || ! kill -0 "$_trp" 2>/dev/null || return 0
     _trs=$((_trr - _trn))
-    ( [ "$_trs" -le 2 ] || sleep $((_trs - 2)); timer_wait_end "$_trr"; [ -z "$(timer_ring)" ] || bar_redraw ) </dev/null >/dev/null 2>&1 &
+    ( [ "$_trs" -le 2 ] || sleep $((_trs - 2)); timer_wait_end "$_trr"; [ -z "$(timer_ring wait)" ] || bar_redraw ) </dev/null >/dev/null 2>&1 &
     printf '%s %s\n' "$!" "$_trr" > "$TMP/timer.ringer"
 }
 timer_tick() {   # each second of the bar's loop: each end come rung. 0: an end rung, the line is drawn again; 2: the last minute

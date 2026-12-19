@@ -1628,13 +1628,19 @@ impl Keys {
 impl Keys {
     /// The four places (line 096), each at its own quarter of the row, so none moves as the light moves; a key the lit
     /// row does not take stays, dimmed, and a click on it does nothing (line 097). Each place is a target the band's
-    /// height (line 149). The keys no place holds follow on a second line.
+    /// height (line 149). The keys no place holds stand on a line over them: the places keep the window's last line on
+    /// every page, as the light and the page change.
     fn draw_places(&self, pen: &mut Pen, g: &Geo, places: &crate::key_row::Places) {
         let m = *pen.m;
         let t = pen.t;
-        let base = g.foot + m.px(29.0);
+        let two = self.lines > 1;
+        let base = g.foot + m.px(29.0) + if two { m.row() } else { 0.0 };
         let cell = self.room / 4.0;
-        let band = if self.lines > 1 { m.row() } else { m.px(FOOT) - 1.0 };
+        let (top, band) = if two {
+            (base - m.px(5.0) - ROW / 2.0, ROW)
+        } else {
+            (g.foot + 1.0, m.px(FOOT) - 1.0)
+        };
         // where no path line is drawn (the root), its status stands in the second half of the row: a sentence such as
         // "listening" is never lost
         let said = places.status.as_deref().filter(|_| !g.path);
@@ -1664,11 +1670,11 @@ impl Keys {
             // the place is one target; the two arrows split it, the left half Left and the right half Right
             let n = place.actions.len() as f64;
             for (i, action) in place.actions.iter().enumerate().filter(|_| live) {
-                pen.touch(start + cell * i as f64 / n, g.foot + 1.0, cell / n, band, Target::Key(*action));
+                pen.touch(start + cell * i as f64 / n, top, cell / n, band, Target::Key(*action));
             }
         }
         let mut x = g.inset;
-        let base = base + m.row();
+        let base = g.foot + m.px(29.0);
         for (width, parts) in &self.groups {
             if x + width > g.inset + self.room {
                 break;

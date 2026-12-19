@@ -4464,7 +4464,10 @@ dock desktop keyboard screen dock-home 200 >/dev/null; printf '700 300 604 500' 
 dock desktop keyboard screen undock-home >/dev/null; [ "$(cat "$_dk/home")" = '700 300 604 500' ] || _dko="$_dko [moved: $(cat "$_dk/home")]"
 printf '658 158 604 764' > "$_dk/home"
 rc=0; out=$(dock desktop keyboard screen dock-home 700) || rc=$?
-{ [ "$rc" = 3 ] && [ "$out" = 'too little room above the on-screen keyboard: 621 pixels' ] && [ ! -s "$_dk/run/spark-shell-bar.keyboard" ] && [ "$(cat "$_dk/area_h")" = 1044 ]; } || _dko="$_dko [short: rc=$rc $out]"
+# the stand-in keyboard ends in its TERM trap, run once its sleep is over: spark-shell waits two seconds for it, and on
+# a loaded machine it wrote its room and let go of its pid file after that (Fedora, the box, 2026-12-18), so wait for it
+_dki=0; while [ "$_dki" -lt 50 ] && { [ -s "$_dk/run/spark-shell-bar.keyboard" ] || [ "$(cat "$_dk/area_h")" != 1044 ]; }; do sleep 0.1; _dki=$((_dki + 1)); done
+{ [ "$rc" = 3 ] && [ "$out" = 'too little room above the on-screen keyboard: 621 pixels' ] && [ ! -s "$_dk/run/spark-shell-bar.keyboard" ] && [ "$(cat "$_dk/area_h")" = 1044 ]; } || _dko="$_dko [short: rc=$rc $out; pid file '$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null)', room $(cat "$_dk/area_h")]"
 [ -z "$_dko" ] && ok "dock-home: the keyboard on and home fitted above its strip (621 of 764 pixels, centred); undock-home: off, and home's size and place back, but where the person moved it it stays; too little room is status 3 with the keyboard off again" || bad "dock-home" "$_dko"
 if [ -r /proc/self/cmdline ]; then   # a pid file left by a job that is gone, its pid another program's now: that one is never ended
     sleep 300 & _oks=$!; echo "$_oks" > "$H/osk/run/spark-shell-bar.keyboard"
@@ -5920,16 +5923,32 @@ _tws=$(tmr eval 'date() { echo 1000; }; sleep() { echo x >> "$STATE_DIR/s"; }; :
 # and where date says nanoseconds, one sleep to the end's own fraction of a second, no steps after it (red, #348)
 _twx=$(tmr eval 'date() { case ${1:-} in +%s.%N) echo 1000.250000000 ;; *) echo 1002 ;; esac; }; sleep() { echo "$1" >> "$STATE_DIR/s"; }; : > "$STATE_DIR/s"; timer_wait_end 1002; paste -sd " " "$STATE_DIR/s"')
 [ "$_twb" = 0 ] && [ "$_tws" = 15 ] && [ "$_twx" = 1.750 ] || _tm="$_tm [wait: back $_twb, still $_tws, exact $_twx]"
-# an end two seconds off: one ringer, asked for twice, rings it at the end and asks the bar for its line; the tick does not wait (#346)
-rm -f "$_tmd/rung"; _tn=$(date +%s); printf 'LENGTH=2\nEND=%s\nWORDS=soup\n' $((_tn + 2)) > "$_tmd/timers/t-$_tn-9"
-_trt0=$(date +%s); tmr eval 'bar_redraw() { echo asked >> "$STATE_DIR/redraw"; }; timer_tick; timer_tick; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :; _trt1=$(date +%s)
+# an end four seconds off (the tick starts a ringer at five or less): one ringer, asked for twice, rings it at the end and asks the bar for its line; the tick does not wait (#346)
+rm -f "$_tmd/rung"; _tn=$(date +%s); printf 'LENGTH=4\nEND=%s\nWORDS=soup\n' $((_tn + 4)) > "$_tmd/timers/t-$_tn-9"
+tmr eval 'bar_redraw() { echo asked >> "$STATE_DIR/redraw"; }; timer_tick; timer_tick; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :
+# the ticks did not wait for the end: nothing rang yet when they returned. A whole-second clock around them read 2 s for
+# about 1.1 s that crossed two seconds on a loaded runner (arch, #371); the end 4 s off leaves the ticks 3 s at least
+_trt=$(cat "$_tmd/rung" 2>/dev/null) || _trt=""   # none yet: cat fails, and the suite runs under set -e
 # the ringer gone before the next case, or it rings that case's ended timers itself (red, #348)
 _trp=$(cut -d' ' -f1 "$_tmd/ringer" 2>/dev/null); _trq=$(cut -d' ' -f2 "$_tmd/ringer" 2>/dev/null)
 _trn=0; while { [ ! -s "$_tmd/redraw" ] || { [ -n "$_trp" ] && kill -0 "$_trp" 2>/dev/null; }; } && [ "$_trn" -lt 40 ]; do sleep 0.2; _trn=$((_trn + 1)); done
 _trg=$(sed -n 's/^RUNG=//p' "$_tmd/timers/t-$_tn-9")
-[ $((_trt1 - _trt0)) -le 1 ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = 'soup|the time is up' ] && [ "$_trg" = $((_tn + 2)) ] && [ "$_trq" = $((_tn + 2)) ] && [ "$(cat "$_tmd/redraw")" = asked ] \
-    || _tm="$_tm [ringer: $((_trt1 - _trt0)) s, $(cat "$_tmd/rung" 2>/dev/null), RUNG $_trg ringer $_trq for $((_tn + 2)), $(cat "$_tmd/redraw" 2>/dev/null)]"
+[ -z "$_trt" ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = 'soup|the time is up' ] && [ "$_trg" = $((_tn + 4)) ] && [ "$_trq" = $((_tn + 4)) ] && [ "$(cat "$_tmd/redraw")" = asked ] \
+    || _tm="$_tm [ringer: rung before the ticks returned '$_trt', $(cat "$_tmd/rung" 2>/dev/null), RUNG $_trg ringer $_trq for $((_tn + 4)), $(cat "$_tmd/redraw" 2>/dev/null)]"
 rm -f "$_tmd/timers/t-$_tn-9" "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer"
+# the ring lock held across the end, as the bar's tick holds it while it reads the timers: the ringer waits for it and
+# rings, once, within a second of the end; one that gave up left the end to the next tick, a second late (#346)
+rm -f "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer"; _tn=$(date +%s); printf 'LENGTH=2\nEND=%s\nWORDS=broth\n' $((_tn + 2)) > "$_tmd/timers/t-$_tn-8"
+: > "$_tmd/timers/.ring"; tmr eval 'bar_redraw() { :; }; timer_ringer; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :   # TMP goes with tmr
+_trp=$(cut -d' ' -f1 "$_tmd/ringer" 2>/dev/null)
+_trn=0; while [ "$(date +%s)" -lt $((_tn + 2)) ] && [ "$_trn" -lt 40 ]; do sleep 0.1; _trn=$((_trn + 1)); done
+sleep 0.3; rm -f "$_tmd/timers/.ring"
+_trn=0; while [ -n "$_trp" ] && kill -0 "$_trp" 2>/dev/null && [ "$_trn" -lt 30 ]; do sleep 0.1; _trn=$((_trn + 1)); done
+_trb=$(cat "$_tmd/rung" 2>/dev/null); _trg=$(sed -n 's/^RUNG=//p' "$_tmd/timers/t-$_tn-8")   # the ringer's, before any tick
+tmr timer_ring >/dev/null 2>&1 || :   # a tick after it: the end rung already, so nothing again
+[ "$_trb" = 'broth|the time is up' ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = "$_trb" ] && [ "$(grep -c '^RUNG=' "$_tmd/timers/t-$_tn-8")" = 1 ] && [ -n "$_trg" ] && [ $((_trg - _tn - 2)) -le 1 ] \
+    || _tm="$_tm [ringer behind the lock: $(cat "$_tmd/rung" 2>/dev/null | tr '\n' ' '), RUNG $_trg for $((_tn + 2))]"
+rm -f "$_tmd/timers/t-$_tn-8" "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer" "$_tmd/timers/.ring"
 # the last minute's second: the line drawn before, its timer's block and fact said again, nothing else read or changed
 _tbl=$(tmr bar_timer_line '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 2 min","label":"x"},{"name":"timer","text":"2 min","label":"x"}],' "45$(printf '\t')tea")
 [ "$_tbl" = '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 45 s","label":"timer tea: 45 s left"},{"name":"timer","text":"45 s","label":"timer tea: 45 s left"}],' ] || _tm="$_tm [seconds alone: $_tbl]"
@@ -10383,6 +10402,22 @@ printf '%s\n' "$_lg" | grep -qxF 'cargo build --release' && printf '%s\n' "$_lg"
 rm "$_ld/meminfo"; _lg=$(GATE_PROC=$_ld sh "$REPO/test/gate.sh" --list)
 printf '%s\n' "$_lg" | grep -qxF 'theme crate' && ! printf '%s\n' "$_lg" | grep -q '^skip' || _lb="$_lb [no meminfo skipped]"
 [ -z "$_lb" ] && ok "test/gate.sh: under 3 GB available the Rust steps and dialog_pty are skipped in one line; with room, or no meminfo, they run" || bad "gate memory" "$_lb"
+# gate.sh --rust (2026-12-18): another rustc than the crates pin stops it at once where rustup is, before any cargo;
+# where no rustup reads the pin (Void's own rust on the box) it is said and the checks go on. A rustc, a cargo and a
+# rustup stand in; the rest of PATH is the system's, and a real rustup there leaves the second half untested, said
+_gr=$(tmpd); mkdir -p "$_gr/up" "$_gr/no"; _grb=''
+printf '#!/bin/sh\necho "rustc 1.0.0 (stand-in)"\n' > "$_gr/no/rustc"; printf '#!/bin/sh\necho "$*" >> "%s/cargo"\n' "$_gr" > "$_gr/no/cargo"
+cp "$_gr/no/rustc" "$_gr/no/cargo" "$_gr/up/"; printf '#!/bin/sh\nexit 0\n' > "$_gr/up/rustup"; chmod 755 "$_gr/up/"* "$_gr/no/"*
+_gro=$(PATH="$_gr/up:/usr/bin:/bin" GATE_PROC=$_gr sh "$REPO/test/gate.sh" --rust 2>&1) && _grr=0 || _grr=$?
+[ "$_grr" = 1 ] && printf '%s\n' "$_gro" | grep -q '^FAIL  the toolchain: rustc 1.0.0 in component/theme, whose rust-toolchain.toml pins ' && [ ! -e "$_gr/cargo" ] \
+    || _grb="$_grb [rustup: $_grr $(printf '%s' "$_gro" | head -2 | tr '\n' ' ')]"
+if (PATH=/usr/bin:/bin; command -v rustup >/dev/null 2>&1); then _grn=' (a rustup in /usr/bin here: no-rustup half not run)'
+else
+    _grn=''; _gro=$(PATH="$_gr/no:/usr/bin:/bin" GATE_PROC=$_gr sh "$REPO/test/gate.sh" --rust 2>&1) && _grr=0 || _grr=$?
+    [ "$_grr" = 0 ] && printf '%s\n' "$_gro" | grep -q '^warn  the toolchain: rustc 1.0.0 here, the crates pin ' && grep -q '^clippy ' "$_gr/cargo" \
+        && printf '%s\n' "$_gro" | grep -q '^gate: [0-9]* Rust checks passed' || _grb="$_grb [no rustup: $_grr $(printf '%s' "$_gro" | head -2 | tr '\n' ' ')]"
+fi
+[ -z "$_grb" ] && ok "test/gate.sh --rust: another rustc than the pin stops it where rustup is, before any cargo; with no rustup it is said and the checks go on$_grn" || bad "gate rust pin" "$_grb"
 # the jobs a lane asks for are ci.yml's own: the full list is every job but the four every run has, each of them asked
 # for by the plan in its own name, and green needs them all. A job added to ci.yml and not to the list fails here. A
 # job that waits for the pins spells out lint's result and theirs: with the builds skipped (the fast lane) the default,
