@@ -66,14 +66,14 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
             + (if .saved_policy!=null then [{id:($target+":saved"),text:"native policy was removed",columns:["saved rules stay inactive until explicitly enabled"],tool:null,more:[],muted:true}] else [] end)
             + (if .unresolved!=null then [{id:($target+":unresolved"),text:"interrupted operation",columns:[.unresolved,"historical outcome unconfirmed; no policy will be replayed"],tool:null,more:[],muted:true}] else [] end)
             + (if .interrupted!=null then [{id:($target+":interrupted"),text:"interrupted change",columns:[.interrupted,"its outcome is shown; the next change records it"],tool:null,more:[],muted:true}] else [] end)
-            + [{id:($target+":defaults"),text:"default traffic",columns:["inbound " + $policy.inbound,"outbound " + $policy.outbound],
-                tool:(if $normal then {name:"firewall_defaults",arguments:{target:$target,inbound:$policy.inbound,outbound:$policy.outbound},ask:["inbound","outbound"]} else null end),more:[]}]
-            + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.direction+" "+.verdict+" "+.protocol),
+            + [{id:($target+":inbound"),text:"inbound",columns:[$policy.inbound],tool:null,more:[],row_kind:"fact"},
+               {id:($target+":outbound"),text:"outbound",columns:[$policy.outbound],tool:null,more:[],row_kind:"fact"}]   # two facts (line 075); the actions of the firewall row change them
+            + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.direction+" "+.verdict+" "+.protocol),group:"rules",
                 columns:[(if .port==null then "all ports" else "port "+(.port|tostring) end),(.interface // "all interfaces")],
                 tool:(if $normal then {name:"firewall_rule",arguments:{target:$target,rule:.id,direction:.direction,verdict:.verdict,protocol:.protocol,port:(.port // 0),interface:(.interface // "")},
                     ask:["direction","verdict","protocol","port","interface"]} else null end),
                 more:(if $normal then [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:"remove rule"}] else [] end)}]
-            + (if $normal then [{id:($target+":add"),text:"add a rule",columns:[],
+            + (if $normal then [{id:($target+":add"),text:"add a rule",columns:[],group:"rules",
                 tool:{name:"firewall_rule",arguments:{target:$target,rule:"new",direction:"input",verdict:"accept",protocol:"tcp",port:0,interface:""},
                       ask:["direction","verdict","protocol","port","interface"]},more:[]}] else [] end)
             + (if ($others|length)>0 then [{id:($target+":others"),text:("also in force here: " + ($others|join(", "))),

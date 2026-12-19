@@ -10,7 +10,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "layouts"
+      "group": "layouts",
+      "row_kind": "fact"
     },
     {
       "id": "keyboard:add",
@@ -26,7 +27,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "layouts"
+      "group": "layouts",
+      "row_kind": "text"
     },
     {
       "id": "keyboard:row:repeat-delay",

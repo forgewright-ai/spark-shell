@@ -297,7 +297,7 @@ msgid "follow the system"
 msgstr "seguir o sistema"
 
 msgid "dates, numbers and sizes follow the language"
-msgstr "datas, números e tamanhos seguem o idioma"
+msgstr "formatos do idioma"
 
 # --- the pages' titles and rows
 msgid "a conversation, in this window"
@@ -1013,7 +1013,7 @@ msgid "development"
 msgstr "desenvolvimento"
 
 msgid "choose the allowed apps"
-msgstr "escolher os aplicativos permitidos"
+msgstr "escolher apps permitidos"
 
 msgid "check"
 msgstr "verificar"
@@ -6433,7 +6433,7 @@ msgid "scan a photo with %s"
 msgstr "digitalizar uma foto com %s"
 
 msgid "look for scanners again"
-msgstr "procurar scanners novamente"
+msgstr "procurar de novo"
 
 msgid "add a page (%s so far)"
 msgstr "adicionar uma página (%s até agora)"
@@ -7854,7 +7854,7 @@ msgid "a picture or video"
 msgstr "uma imagem ou um vídeo"
 
 msgid "a theme from a picture"
-msgstr "um tema a partir de uma imagem"
+msgstr "um tema de uma imagem"
 
 msgid "also open %s"
 msgstr "abrir também %s"
@@ -7881,7 +7881,7 @@ msgid "dismiss the one on the screen"
 msgstr "dispensar o que está na tela"
 
 msgid "find new devices"
-msgstr "procurar novos dispositivos"
+msgstr "buscar dispositivos"
 
 msgid "install NetworkManager"
 msgstr "instalar NetworkManager"
@@ -9486,7 +9486,7 @@ msgid "picture or video"
 msgstr "imagem ou vídeo"
 
 msgid "wallpaper motion"
-msgstr "movimento do papel de parede"
+msgstr "movimento do fundo"
 
 msgid "clock over the art"
 msgstr "relógio sobre a arte"
@@ -9859,7 +9859,7 @@ msgid "file types"
 msgstr "tipos de arquivo"
 
 msgid "app spacing"
-msgstr "espaçamento dos aplicativos"
+msgstr "espaço entre apps"
 
 msgid "app icons"
 msgstr "ícones dos aplicativos"
@@ -9948,7 +9948,7 @@ msgid "clipboard"
 msgstr "área de transferência"
 
 msgid "clipboard history"
-msgstr "histórico da área de transferência"
+msgstr "histórico de cópias"
 
 msgid "nothing copied yet"
 msgstr "nada copiado ainda"
@@ -11942,3 +11942,77 @@ msgstr "a galeria online"
 
 msgid "exhibitions online"
 msgstr "exposições online"
+
+msgid "output"
+msgstr "saída"
+
+msgid "input"
+msgstr "entrada"
+
+msgid "low battery"
+msgstr "bateria fraca"
+
+msgid "warning"
+msgstr "aviso"
+
+msgid "a notice at 15% and at 5%"
+msgstr "um aviso em 15% e em 5%"
+
+msgid "at 5%, a minute to cancel, then shut down"
+msgstr "em 5%, um minuto para cancelar e então desliga"
+
+msgid "time left"
+msgstr "tempo restante"
+
+msgid "time to full"
+msgstr "tempo até carregar"
+
+msgid "health"
+msgstr "saúde"
+
+msgid "cycles"
+msgstr "ciclos"
+
+msgid "week starts"
+msgstr "a semana começa"
+
+msgid "time zone"
+msgstr "fuso horário"
+
+msgid "answers"
+msgstr "responde"
+
+msgid "loading…"
+msgstr "carregando…"
+
+msgid "no wired network here"
+msgstr "não há rede cabeada aqui"
+
+msgid "no apps here"
+msgstr "não há apps aqui"
+
+msgid "no tools here"
+msgstr "não há ferramentas aqui"
+
+msgid "no parts here"
+msgstr "não há componentes aqui"
+
+msgid "gateway"
+msgstr "gateway"
+
+msgid "name server"
+msgstr "servidor de nomes"
+
+msgid "saved, not in reach"
+msgstr "salva, fora de alcance"
+msgid "category"
+msgstr "categoria"
+
+msgid "launch"
+msgstr "inicialização"
+
+msgid "categories"
+msgstr "categorias"
+
+msgid "mappings"
+msgstr "mapeamentos"

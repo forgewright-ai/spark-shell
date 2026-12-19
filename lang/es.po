@@ -293,7 +293,7 @@ msgid "follow the system"
 msgstr "seguir el sistema"
 
 msgid "dates, numbers and sizes follow the language"
-msgstr "fechas, números y tamaños siguen el idioma"
+msgstr "formatos del idioma"
 
 # --- the pages' titles and rows
 msgid "a conversation, in this window"
@@ -816,10 +816,10 @@ msgid "text and bar"
 msgstr "texto y barra"
 
 msgid "save this look as"
-msgstr "guardar esta apariencia como"
+msgstr "guardar apariencia como"
 
 msgid "terminal default colors"
-msgstr "colores predeterminados de la terminal"
+msgstr "colores de la terminal"
 
 msgid "transparency"
 msgstr "transparencia"
@@ -1009,7 +1009,7 @@ msgid "development"
 msgstr "desarrollo"
 
 msgid "choose the allowed apps"
-msgstr "elegir las aplicaciones permitidas"
+msgstr "elegir apps permitidas"
 
 msgid "check"
 msgstr "revisar"
@@ -7850,7 +7850,7 @@ msgid "a picture or video"
 msgstr "una imagen o un video"
 
 msgid "a theme from a picture"
-msgstr "un tema a partir de una imagen"
+msgstr "un tema desde una imagen"
 
 msgid "also open %s"
 msgstr "abrir también %s"
@@ -11904,3 +11904,77 @@ msgstr "la galería en línea"
 
 msgid "exhibitions online"
 msgstr "exposiciones en línea"
+
+msgid "output"
+msgstr "salida"
+
+msgid "input"
+msgstr "entrada"
+
+msgid "low battery"
+msgstr "batería baja"
+
+msgid "warning"
+msgstr "aviso"
+
+msgid "a notice at 15% and at 5%"
+msgstr "un aviso al 15% y al 5%"
+
+msgid "at 5%, a minute to cancel, then shut down"
+msgstr "al 5%, un minuto para cancelar y luego se apaga"
+
+msgid "time left"
+msgstr "tiempo restante"
+
+msgid "time to full"
+msgstr "tiempo hasta la carga"
+
+msgid "health"
+msgstr "salud"
+
+msgid "cycles"
+msgstr "ciclos"
+
+msgid "week starts"
+msgstr "la semana empieza"
+
+msgid "time zone"
+msgstr "zona horaria"
+
+msgid "answers"
+msgstr "responde"
+
+msgid "loading…"
+msgstr "cargando…"
+
+msgid "no wired network here"
+msgstr "aquí no hay red cableada"
+
+msgid "no apps here"
+msgstr "aquí no hay apps"
+
+msgid "no tools here"
+msgstr "aquí no hay herramientas"
+
+msgid "no parts here"
+msgstr "aquí no hay componentes"
+
+msgid "gateway"
+msgstr "puerta de enlace"
+
+msgid "name server"
+msgstr "servidor de nombres"
+
+msgid "saved, not in reach"
+msgstr "guardada, fuera de alcance"
+msgid "category"
+msgstr "categoría"
+
+msgid "launch"
+msgstr "inicio"
+
+msgid "categories"
+msgstr "categorías"
+
+msgid "mappings"
+msgstr "asignaciones"

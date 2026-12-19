@@ -10,7 +10,8 @@
       "more": [],
       "columns": [],
       "children": "spark-shell://wifi/rows/network/wlan0",
-      "group": null
+      "group": null,
+      "row_kind": "goes"
     },
     {
       "id": "wifi:row:saved-b2b35068120a",
@@ -20,7 +21,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     },
     {
       "id": "wifi:row:near-2755b2dd8220",
@@ -32,7 +34,8 @@
         "not ready to join"
       ],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     },
     {
       "id": "wifi:row:near-dc71b9439001",
@@ -44,17 +47,21 @@
         "not ready to join"
       ],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     },
     {
       "id": "wifi:row:saved-557d7b959cee",
       "sign": "blank",
-      "text": "old \u2713 saved",
+      "text": "old",
       "tool": null,
       "more": [],
-      "columns": [],
+      "columns": [
+        "saved"
+      ],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     }
   ],
   "short": [

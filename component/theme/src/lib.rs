@@ -2,6 +2,7 @@
 //! The renderers consume these colors and glyphs in their own units.
 
 pub mod animation;
+pub mod contrast;
 pub mod glyphs;
 pub mod lang;
 pub mod palette;

@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
 symbol 48 24 aeb5c2 false "p"
 symbol 58 24 aeb5c2 false "e"
@@ -24,12 +25,13 @@ symbol 278 24 aeb5c2 false "s"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "p"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "início"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "aplicativos"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "início"
+text 90 70 Small aeb5c2 false " / "
+text 111 70 Small d8dee9 false "aplicativos"
 fill 24 96 552 1 4c525e
 fill 0 97 600 44 4c525e
+fill 0 97 3 44 88c0d0
 text 48 109 Main d8dee9 true "terminal"
 text 48 169 Small 88c0d0 true "outros"
 text 48 205 Main d8dee9 false "firefox"
@@ -37,8 +39,8 @@ text 48 249 Main d8dee9 false "gimp-3.0"
 text 48 293 Main d8dee9 false "gone"
 text 48 337 Main d8dee9 false "micro"
 text 48 381 Main d8dee9 false "player"
-text 48 441 Main d8dee9 false "escolher os aplicativos permitidos"
-fill 24 786 552 1 4c525e
+text 48 441 Main d8dee9 false "escolher apps permitidos"
+fill 24 742 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
 fill 74 800 37 1 aeb5c2
@@ -46,10 +48,29 @@ fill 74 820 37 1 aeb5c2
 fill 74 801 1 19 aeb5c2
 fill 110 801 1 19 aeb5c2
 text 82 803 Small d8dee9 false "Esc"
-text 131 803 Small d8dee9 false "ver"
-fill 160 800 30 21 4c525e
-fill 160 800 30 1 aeb5c2
-fill 160 820 30 1 aeb5c2
-fill 160 801 1 19 aeb5c2
-fill 189 801 1 19 aeb5c2
-text 168 803 Small d8dee9 false "F3"
+text 162 803 Small d8dee9 false "abrir"
+fill 205 800 51 21 4c525e
+fill 205 800 51 1 aeb5c2
+fill 205 820 51 1 aeb5c2
+fill 205 801 1 19 aeb5c2
+fill 255 801 1 19 aeb5c2
+text 213 803 Small d8dee9 false "Enter"
+text 300 803 Small 8c93a0 false "alterar"
+fill 357 800 37 1 8c93a0
+fill 357 820 37 1 8c93a0
+fill 357 801 1 19 8c93a0
+fill 393 801 1 19 8c93a0
+text 365 803 Small 8c93a0 false "← →"
+text 438 803 Small 8c93a0 false "ações"
+fill 481 800 30 1 8c93a0
+fill 481 820 30 1 8c93a0
+fill 481 801 1 19 8c93a0
+fill 510 801 1 19 8c93a0
+text 489 803 Small 8c93a0 false "F9"
+text 24 759 Small d8dee9 false "ver"
+fill 53 756 30 21 4c525e
+fill 53 756 30 1 aeb5c2
+fill 53 776 30 1 aeb5c2
+fill 53 757 1 19 aeb5c2
+fill 82 757 1 19 aeb5c2
+text 61 759 Small d8dee9 false "F3"

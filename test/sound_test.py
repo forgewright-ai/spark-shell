@@ -420,6 +420,20 @@ class Sound(unittest.TestCase):
         self.assertIn("wpctl set-volume -l 1.0 55 50%", self.calls())
         self.assertNotEqual(self.shell("panel", "out", "level", "120").returncode, 0, "a level is 0 to 100 when asked")
 
+    def test_the_volume_is_one_amount_that_leads_the_page(self):
+        # line 074 of the home redesign: the volume and mute lead the page, the devices under their heading; the volume
+        # keys' two steps stay the panel's, which the model reads
+        for page in ("out", "mic"):
+            with Provider(self, page) as p:
+                rows = json.loads(p.ask("resources/read", {"uri": "spark-shell://%s/rows" % page})["result"]["contents"][0]["text"])["rows"]
+                self.assertEqual([r["row_kind"] for r in rows[:2]], ["amount", "switch"], rows[:2])
+                step = rows[0]["step"]
+                self.assertEqual((rows[0]["text"], step["set"]["name"]), ("volume", page + "_level"))
+                self.assertEqual(step["values"][step["at"]]["shown"], {"out": "40%", "mic": "50%"}[page], "the level now, as the bar says it")
+                self.assertFalse([r for r in rows if (r.get("tool") or {}).get("name") == page + "_adjust"], "louder and quieter go")
+                self.assertTrue(all(r.get("group") for r in rows[2:]), rows[2:])
+        self.assertTrue(any(line.endswith("\tout adjust 5") for line in self.page()), self.page())
+
     def test_the_page_steps_the_level_as_the_keys_do(self):
         self.assertEqual(self.shell("panel", "out", "adjust", "5").stdout, "out at 45%\n")
         self.assertEqual(self.shell("panel", "mic", "adjust", "-5").stdout, "mic at 45%\n")

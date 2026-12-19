@@ -223,23 +223,7 @@ pub fn typed(s: &str) -> Option<Rgb> {
     spark_theme::hex_digits(t)
 }
 
-/// WCAG contrast of two colors, in hundredths, as spark-shell's hex_contrast gives it.
-pub fn contrast(a: Rgb, b: Rgb) -> u32 {
-    let lum = |c: Rgb| {
-        let f = |v: u8| {
-            let x = f64::from(v) / 255.0;
-            if x <= 0.03928 {
-                x / 12.92
-            } else {
-                ((x + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
-    };
-    let (x, y) = (lum(a), lum(b));
-    let (hi, lo) = if x > y { (x, y) } else { (y, x) };
-    ((hi + 0.05) / (lo + 0.05) * 100.0) as u32
-}
+pub use spark_theme::contrast::ratio as contrast;
 
 fn hue_of(i: usize) -> f32 {
     // the first swatch a red, as a color wheel starts

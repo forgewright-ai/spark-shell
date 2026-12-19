@@ -13,7 +13,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     },
     {
       "id": "apps:open firefox",
@@ -29,7 +30,8 @@
       "columns": [],
       "children": null,
       "group": "others",
-      "page": "spark-shell://apps/page/YXBwczpvcGVuIGZpcmVmb3g"
+      "page": "spark-shell://apps/page/YXBwczpvcGVuIGZpcmVmb3g",
+      "row_kind": "goes"
     },
     {
       "id": "apps:open gimp-3.0",
@@ -45,7 +47,8 @@
       "columns": [],
       "children": null,
       "group": "others",
-      "page": "spark-shell://apps/page/YXBwczpvcGVuIGdpbXAtMy4w"
+      "page": "spark-shell://apps/page/YXBwczpvcGVuIGdpbXAtMy4w",
+      "row_kind": "goes"
     },
     {
       "id": "apps:open gone",
@@ -61,7 +64,8 @@
       "columns": [],
       "children": null,
       "group": "others",
-      "page": "spark-shell://apps/page/YXBwczpvcGVuIGdvbmU"
+      "page": "spark-shell://apps/page/YXBwczpvcGVuIGdvbmU",
+      "row_kind": "goes"
     },
     {
       "id": "apps:open micro",
@@ -77,7 +81,8 @@
       "columns": [],
       "children": null,
       "group": "others",
-      "page": "spark-shell://apps/page/YXBwczpvcGVuIG1pY3Jv"
+      "page": "spark-shell://apps/page/YXBwczpvcGVuIG1pY3Jv",
+      "row_kind": "goes"
     },
     {
       "id": "apps:open player",
@@ -93,7 +98,8 @@
       "columns": [],
       "children": null,
       "group": "others",
-      "page": "spark-shell://apps/page/YXBwczpvcGVuIHBsYXllcg"
+      "page": "spark-shell://apps/page/YXBwczpvcGVuIHBsYXllcg",
+      "row_kind": "goes"
     },
     {
       "id": "apps:pick",
@@ -103,7 +109,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "fact"
     },
     {
       "id": "apps:more",
@@ -113,7 +120,8 @@
       "more": [],
       "columns": [],
       "children": "spark-shell://apps/rows",
-      "group": null
+      "group": null,
+      "row_kind": "goes"
     }
   ],
   "short": [

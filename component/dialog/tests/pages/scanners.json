@@ -11,7 +11,8 @@
       "columns": [],
       "children": null,
       "group": null,
-      "muted": true
+      "muted": true,
+      "row_kind": "note"
     },
     {
       "id": "scanners:find",
@@ -24,7 +25,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": null
+      "group": null,
+      "row_kind": "does"
     }
   ],
   "short": [

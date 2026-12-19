@@ -5,7 +5,7 @@
 pub use spark_session::icons::{Ink, Seg, Shape, BOX};
 
 /// Every drawing's name: an icon, or an icon and its form.
-pub const NAMES: [&str; 92] = [
+pub const NAMES: [&str; 94] = [
     "lan",
     "bt",
     "bt-idle",
@@ -98,6 +98,8 @@ pub const NAMES: [&str; 92] = [
     "scanner",
     "video",
     "music",
+    "back",
+    "opens",
 ];
 
 /// A drawing by its name; none for a name the dialog does not know.
@@ -195,6 +197,8 @@ pub fn shapes(name: &str) -> Option<&'static [Shape]> {
         "scanner" => SCANNER,
         "video" => VIDEO,
         "music" => MUSIC,
+        "back" => BACK,
+        "opens" => OPENS,
         _ => return None,
     })
 }
@@ -875,6 +879,16 @@ const MUSIC: &[Shape] = &[
     Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(5.2, 8.4), Seg::L(8.6, 11.8), Seg::L(5.2, 15.2), Seg::L(1.8, 11.8), Seg::Z] },
     Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(7.2, 1.2), Seg::L(9.0, 1.2), Seg::L(9.0, 11.8), Seg::L(7.2, 11.8), Seg::Z] },
     Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(9.0, 1.2), Seg::L(14.0, 3.6), Seg::L(14.0, 6.8), Seg::L(9.0, 4.4), Seg::Z] },
+];
+
+#[rustfmt::skip]
+const BACK: &[Shape] = &[
+    Shape { ink: Ink::On, stroke: 1.8, path: &[Seg::M(11.0, 2.0), Seg::L(5.0, 8.0), Seg::L(11.0, 14.0)] },
+];
+
+#[rustfmt::skip]
+const OPENS: &[Shape] = &[
+    Shape { ink: Ink::On, stroke: 1.8, path: &[Seg::M(5.0, 2.0), Seg::L(11.0, 8.0), Seg::L(5.0, 14.0)] },
 ];
 
 #[cfg(test)]

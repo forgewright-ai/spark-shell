@@ -343,7 +343,8 @@
         "txt md"
       ],
       "children": null,
-      "group": "ask"
+      "group": "ask",
+      "row_kind": "text"
     },
     {
       "id": "home:row:model",
@@ -382,7 +383,8 @@
       "more": [],
       "columns": [],
       "children": null,
-      "group": "ask"
+      "group": "ask",
+      "row_kind": "does"
     }
   ],
   "short": [

@@ -35,7 +35,8 @@
       "group": null,
       "id": "printers:printer:Office",
       "text": "Office laser",
-      "page": "spark-shell://printers/page/cHJpbnRlcnM6cHJpbnRlcjpPZmZpY2U"
+      "page": "spark-shell://printers/page/cHJpbnRlcnM6cHJpbnRlcjpPZmZpY2U",
+      "row_kind": "goes"
     },
     {
       "sign": "opens",
@@ -45,7 +46,8 @@
       "children": "spark-shell://printers/rows/add",
       "group": null,
       "id": "printers:add",
-      "text": "add a printer"
+      "text": "add a printer",
+      "row_kind": "goes"
     }
   ]
 }

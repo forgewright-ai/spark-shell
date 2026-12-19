@@ -1,3 +1,4 @@
+sign 24 26 16 88c0d0 menu
 text 541 28 Small aeb5c2 false "falar"
 symbol 48 24 aeb5c2 false "p"
 symbol 58 24 aeb5c2 false "e"
@@ -23,18 +24,19 @@ symbol 268 24 aeb5c2 false "o"
 fill 48 24 10 20 aeb5c2
 symbol 48 24 3d434f false "p"
 fill 24 55 552 2 88c0d0
-text 24 66 Main 88c0d0 false "←"
-text 46 70 Small 88c0d0 false "início"
-text 88 70 Small aeb5c2 false " / "
-text 109 70 Small d8dee9 false "calendário"
+sign 24 68 16 88c0d0 back
+text 48 70 Small 88c0d0 false "início"
+text 90 70 Small aeb5c2 false " / "
+text 111 70 Small d8dee9 false "calendário"
 fill 24 96 552 1 4c525e
 text 48 109 Small 88c0d0 true "timers"
 fill 0 133 600 44 4c525e
+fill 0 133 3 44 88c0d0
 text 48 145 Main d8dee9 true "timer novo"
 text 48 189 Main d8dee9 false "cronômetro"
-text 554 249 Main aeb5c2 false "▸"
+sign 552 251 16 aeb5c2 opens
 text 48 249 Main d8dee9 false "hora"
-text 200 253 Small aeb5c2 false "CST, clock synced by chrony"
+text 248 253 Small aeb5c2 false "CST, clock synced by chrony"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
@@ -43,10 +45,23 @@ fill 74 820 37 1 aeb5c2
 fill 74 801 1 19 aeb5c2
 fill 110 801 1 19 aeb5c2
 text 82 803 Small d8dee9 false "Esc"
-text 131 803 Small d8dee9 false "ações"
-fill 174 800 30 21 4c525e
-fill 174 800 30 1 aeb5c2
-fill 174 820 30 1 aeb5c2
-fill 174 801 1 19 aeb5c2
-fill 203 801 1 19 aeb5c2
-text 182 803 Small d8dee9 false "F9"
+text 162 803 Small d8dee9 false "usar"
+fill 198 800 51 21 4c525e
+fill 198 800 51 1 aeb5c2
+fill 198 820 51 1 aeb5c2
+fill 198 801 1 19 aeb5c2
+fill 248 801 1 19 aeb5c2
+text 206 803 Small d8dee9 false "Enter"
+text 300 803 Small 8c93a0 false "alterar"
+fill 357 800 37 1 8c93a0
+fill 357 820 37 1 8c93a0
+fill 357 801 1 19 8c93a0
+fill 393 801 1 19 8c93a0
+text 365 803 Small 8c93a0 false "← →"
+text 438 803 Small d8dee9 false "ações"
+fill 481 800 30 21 4c525e
+fill 481 800 30 1 aeb5c2
+fill 481 820 30 1 aeb5c2
+fill 481 801 1 19 aeb5c2
+fill 510 801 1 19 aeb5c2
+text 489 803 Small d8dee9 false "F9"

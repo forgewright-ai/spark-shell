@@ -28,6 +28,7 @@ pub mod icons;
 pub mod idle;
 pub mod input;
 pub mod interaction;
+pub mod key_row;
 pub mod keypad;
 pub mod keys;
 #[cfg(target_os = "linux")]
@@ -39,6 +40,7 @@ pub mod mcp;
 pub mod model;
 pub mod notes;
 pub mod page;
+pub mod pages;
 #[cfg(target_os = "linux")]
 pub mod paint;
 pub mod palette;
@@ -51,6 +53,7 @@ pub mod preview;
 pub mod progress;
 pub mod question;
 pub mod reply;
+pub mod row_kind;
 pub mod scene;
 pub mod scrub;
 pub mod search;

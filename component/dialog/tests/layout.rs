@@ -212,14 +212,14 @@ fn list_text(s: &Scene) -> String {
     inside.join(" ").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The path's left edge: its first word, "home", the highest of the words that say home.
+/// The path's left edge: its first name, the leftmost word on the path line.
 fn path_x(s: &Scene) -> f64 {
     words(s)
         .into_iter()
-        .filter(|w| w.0 == "home")
-        .min_by(|a, b| a.2.total_cmp(&b.2))
+        .filter(|w| w.2 > 60.0 && w.2 < 96.0)
         .map(|w| w.1)
-        .expect("the path starts at home")
+        .reduce(f64::min)
+        .expect("a path line")
 }
 
 #[test]

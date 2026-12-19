@@ -11,66 +11,24 @@
       "columns": [],
       "children": null,
       "group": "system",
-      "muted": true
+      "muted": true,
+      "row_kind": "note"
     },
     {
-      "id": "power:switch:battery_warning",
+      "id": "power:row:battery",
       "sign": "blank",
-      "text": "low battery warning",
+      "text": "battery",
       "tool": null,
       "more": [],
-      "columns": [],
-      "children": null,
+      "columns": [
+        "80% \u00b7 discharging \u00b7 2:00 left"
+      ],
+      "children": "spark-shell://bat/rows",
       "group": "battery",
-      "also": "low battery warning",
-      "switch": {
-        "on": true,
-        "turn_on": {
-          "name": "power_battery_warning",
-          "arguments": {
-            "state": "on"
-          }
-        },
-        "turn_off": {
-          "name": "power_battery_warning",
-          "arguments": {
-            "state": "off"
-          }
-        }
-      },
-      "row_kind": "switch"
-    },
-    {
-      "id": "power:switch:battery_shutdown",
-      "sign": "blank",
-      "text": "shut down at low battery",
-      "tool": null,
-      "more": [],
-      "columns": [],
-      "children": null,
-      "group": "battery",
-      "also": "shut down at low battery",
-      "switch": {
-        "on": true,
-        "turn_on": {
-          "name": "power_battery_shutdown",
-          "arguments": {
-            "state": "on"
-          }
-        },
-        "turn_off": {
-          "name": "power_battery_shutdown",
-          "arguments": {
-            "state": "off"
-          }
-        }
-      },
-      "row_kind": "switch"
+      "row_kind": "goes"
     }
   ],
   "short": [
-    "power:row:none",
-    "power:battery-warning off",
-    "power:battery-shutdown off"
+    "power:row:none"
   ]
 }
