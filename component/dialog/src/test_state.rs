@@ -24,6 +24,10 @@ use std::path::{Path, PathBuf};
 pub const VAR: &str = "SPARK_SHELL_TEST_STATE";
 /// The file's name in the runtime folder.
 pub const NAME: &str = "spark-dialog.test-state";
+/// The read record's name beside it (#378): a line a section read sent, answered or timed out, as
+/// `MS WHAT LABEL ID SINCE` (wall-clock ms, sent | answered | answered-late | timeout | timeout-old | updated, the
+/// section's label, the request's id, ms since its last read was sent).
+pub const READS: &str = "spark-dialog.test-reads";
 
 /// What a test reads: structure only.
 #[derive(Clone, Debug, PartialEq)]
@@ -94,6 +98,23 @@ impl Hook {
 
     pub fn on(&self) -> bool {
         self.file.is_some()
+    }
+
+    /// LINES added to the read record beside the state file (#378), made 0600 and never through a link.
+    pub fn append(&self, lines: &[String]) {
+        let Some(file) = &self.file else { return };
+        if lines.is_empty() {
+            return;
+        }
+        let opened = OpenOptions::new()
+            .append(true)
+            .create(true)
+            .mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(file.with_file_name(READS));
+        if let Ok(mut f) = opened {
+            let _ = f.write_all((lines.join("\n") + "\n").as_bytes());
+        }
     }
 
     /// The state written, when it changed.

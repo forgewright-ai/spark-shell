@@ -70,6 +70,10 @@ def main():
 
     def missed(what):
         d.sh("grim", str(out / ("failed-%s.png" % what)))
+        try:   # the last 40 section reads the dialog sent, answered or timed out (#378)
+            print("the dialog's last reads (ms what section id ms-since-sent):\n" + "".join((d.run / "spark-dialog.test-reads").read_text().splitlines(True)[-40:]), flush=True)
+        except OSError:
+            pass
         raise desk.NotRun("%s; the screen at the key: failed-%s.png, the page %s" % (what, what, page()))
 
     def calendar():
