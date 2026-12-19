@@ -286,7 +286,7 @@ jobs:
           python3 -I test/default_apps_test.py
           python3 -I test/printers_test.py
           python3 -I test/scanners_test.py
-          python3 -I test/storage_test.py
+          python3 -I test/storage_test.py -v   # each test by name, so a new one shows its own ok line
           python3 -I test/netdrive_test.py
           python3 -I test/launch_test.py
           python3 -I test/office_test.py
