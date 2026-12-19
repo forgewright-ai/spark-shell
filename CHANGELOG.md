@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- The bar names the key that leaves a binding mode: resize, then Esc.
+- With no sound device the bar shows no volume gauge and no dash; the
+  cells stay, so nothing moves.
+
 ## v0.231.3
 
 - Enter on a picture that opens in home's own view shows it again;

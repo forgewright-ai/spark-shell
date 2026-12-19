@@ -12332,3 +12332,7 @@ msgstr "categorias"
 
 msgid "mappings"
 msgstr "mapeamentos"
+
+# --- the bar: a binding mode, its name before the key that leaves it
+msgid "resize"
+msgstr "redimensionar"

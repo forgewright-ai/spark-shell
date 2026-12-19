@@ -46,8 +46,6 @@ pub const ICON_CELLS: i32 = 2;
 /// A number's cells before its unit: two digits. Its digits stand at the left, one cell after the icon or the gauge,
 /// and its unit follows them; 100 takes the unit's cell, and its unit gives way.
 pub const DIGIT_CELLS: i32 = 2;
-/// What a pinned level with no device shows in its number's cells: a dash, in their middle.
-pub const NO_LEVEL: &str = "\u{2013}";
 /// What follows a number where its line names no unit: the percent sign.
 pub const PERCENT: &str = "%";
 /// The most cells a unit keeps: degrees Celsius are two.
@@ -792,6 +790,54 @@ pub fn mode(v: &Value) -> Option<String> {
     v["name"].as_str().filter(|n| !n.is_empty() && *n != "default").map(String::from)
 }
 
+/// The key that leaves a binding mode, from sway's config text (get_config): a binding in the mode's block that goes
+/// back to default, Escape where there is one. Named as the keys are said elsewhere: Esc, Enter.
+pub fn mode_exit(config: &str, name: &str) -> Option<String> {
+    let words = |l: &str| l.split_whitespace().map(|w| w.trim_matches('"').to_string()).collect::<Vec<_>>();
+    let mut depth = 0usize;
+    let mut keys: Vec<String> = vec![];
+    for line in config.lines() {
+        let w = words(line);
+        let opens = line.trim_end().ends_with('{');
+        if depth == 0 {
+            // mode [--pango_markup] "NAME" {
+            let own = w.first().is_some_and(|m| m == "mode") && w.iter().skip(1).find(|x| !x.starts_with("--")) == Some(&name.to_string());
+            if own && opens {
+                depth = 1;
+            }
+            continue;
+        }
+        if opens {
+            depth += 1;
+        } else if line.trim() == "}" {
+            depth -= 1;
+            if depth == 0 {
+                break;
+            }
+        } else if depth == 1 && w.first().is_some_and(|b| b == "bindsym" || b == "bindcode") {
+            let rest: Vec<&String> = w.iter().skip(1).filter(|x| !x.starts_with("--")).collect();
+            if rest.len() == 3 && rest[1] == "mode" && rest[2] == "default" {
+                keys.push(rest[0].clone());
+            }
+        }
+    }
+    let key = keys.iter().find(|k| *k == "Escape").or(keys.first())?;
+    Some(match key.as_str() {
+        "Escape" => "Esc".into(),
+        "Return" => "Enter".into(),
+        k => k.into(),
+    })
+}
+
+/// What the bar says for a binding mode: its name and the key out of it, in the person's language.
+pub fn mode_words(name: &str, exit: Option<&str>) -> String {
+    let name = spark_theme::lang::tr(name);
+    match exit {
+        Some(key) => format!("{name} \u{b7} {}", spark_theme::lang::tr(key)),
+        None => name,
+    }
+}
+
 /// Whether a full-screen window hides an output's bar, by sway's tree: one on the workspace the output shows, or one
 /// over every output. A workspace's own mode is no window's: sway says 1 of each.
 pub fn covered(tree: &Value, output: &str) -> bool {
@@ -1342,8 +1388,7 @@ fn drop_order(pieces: &[Piece], overflow: &[String]) -> Vec<String> {
 /// A part's target reaches one cell into the room beside it. A module's parts
 /// are its sign, a cell a glyph, or its icon in two; pinned and with a level, its gauge of five cells and its number
 /// (its digits from the left, then its unit, in two cells and the unit's: 100 takes the unit's cell); then the cells
-/// kept for its text. With no device a pinned level shows its gauge empty and a dash in the middle of its number's
-/// cells. Each group's grip, the pad's line, stands in the middle of the three cells before it.
+/// kept for its text. With no device a pinned level keeps its gauge's and its number's cells empty. Each group's grip, the pad's line, stands in the middle of the three cells before it.
 ///
 /// Short of width, with three cells kept between the run and the status: every gauge goes, then every
 /// number, then whole modules in the overflow order, three dots standing for them at the status's left
@@ -1613,29 +1658,24 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
             x += w + PART_GAP * cell;
         }
         if p.gauge {
-            // with no device the gauge stands empty, and sets nothing
-            let (kind, full) = match state {
-                State::Missing => (Kind::Open, 0),
-                _ if p.m.set => (Kind::Level, full_cells(p.level)),
-                _ => (Kind::Open, full_cells(p.level)),
-            };
-            let gauge = What::Gauge { full };
-            lay.targets
-                .push(part("gauge", Rect::new(x, 0, GAUGE_CELLS * cell, h), kind, state.gauge(), gauge));
+            // with no device there is no level: the gauge's cells stay, empty, so nothing beside them moves
+            if state != State::Missing {
+                let (kind, full) = if p.m.set {
+                    (Kind::Level, full_cells(p.level))
+                } else {
+                    (Kind::Open, full_cells(p.level))
+                };
+                let gauge = What::Gauge { full };
+                lay.targets
+                    .push(part("gauge", Rect::new(x, 0, GAUGE_CELLS * cell, h), kind, state.gauge(), gauge));
+            }
             x += (GAUGE_CELLS + PART_GAP) * cell;
         }
         let unit = p.m.units();
         let room = DIGIT_CELLS + unit.len() as i32;
         if p.number {
-            if state == State::Missing {
-                // a dash in the middle of the number's cells: no device, no level
-                let dash = What::Text {
-                    glyphs: vec![NO_LEVEL.into()],
-                    bold: false,
-                };
-                let rect = Rect::new(x + (room - 1) / 2 * cell, 0, cell, h);
-                lay.targets.push(part("pct", rect, Kind::Open, Tone::Dim, dash));
-            } else if state.numbered() {
+            // with no device the number's cells stay empty too (State::numbered)
+            if state.numbered() {
                 // as wide as it is drawn: its digits and its unit, from the left
                 let shown = number(p.reading, &unit).iter().filter(|g| g.is_some()).count() as i32;
                 let number = What::Number {
@@ -3561,22 +3601,13 @@ mod tests {
                         .collect();
                     assert_eq!(said, [FULL, FULL, FULL, LIGHT, LIGHT], "{state}");
                 }
-                // with no device the gauge stands empty, its five cells light and dim, and it sets nothing
-                None => {
-                    let cells = shows(&l, "out.gauge", false, &v);
-                    assert_eq!(tones(&cells), [Dim; 5], "{state}: the gauge");
-                    assert!(cells.iter().all(|d| matches!(d, Draw::Glyph { text, .. } if text == LIGHT)), "{state}");
-                    assert_eq!(target(&l, "out.gauge").kind, Kind::Open, "{state}");
-                }
+                // with no device there is no level to show: the gauge's cells stay empty (a first-run walk read five
+                // empty cells and a dash as a broken gauge)
+                None => assert_eq!(l.find("out.gauge"), None, "{state}: no gauge"),
             }
             match number {
                 Some(tone) => assert_eq!(tones(&shows(&l, "out.pct", false, &v)), [tone, tone, tone], "{state}: the number"),
-                // with no device a dash stands in the middle of the number's three cells
-                None if state == "missing" => assert_eq!(
-                    shows(&l, "out.pct", false, &v),
-                    [glyph(Rect::new(1140, 0, 10, 36), NO_LEVEL, Dim)],
-                    "{state}: the dash"
-                ),
+                // muted or with no device, the number's cells stay empty
                 None => assert_eq!(l.find("out.pct"), None, "{state}: the number is not drawn"),
             }
             // its cells stay whatever is drawn in them: nothing moves between states
@@ -6103,6 +6134,19 @@ mod tests {
         for none in [r#"{"name":""}"#, r#"{"name":7}"#, r#"{"success":false}"#, "null", "[]"] {
             assert_eq!(of(none), None, "{none}");
         }
+    }
+
+    #[test]
+    fn a_binding_mode_names_the_key_that_leaves_it() {
+        // the shipped config's resize mode: Return and Escape both go back, Escape is said
+        let shipped = include_str!("../../../template/.config/sway/config");
+        assert_eq!(mode_exit(shipped, "resize").as_deref(), Some("Esc"));
+        assert_eq!(mode_words("resize", Some("Esc")), "resize \u{b7} Esc");
+        // a mode left by Return alone, flags before its name and its keys; a mode the config does not hold says none
+        let own = "mode --pango_markup \"move\" {\n    bindsym --to-code h move left\n    bindsym --release Return mode \"default\"\n}\nbindsym $mod+m mode \"move\"\n";
+        assert_eq!(mode_exit(own, "move").as_deref(), Some("Enter"));
+        assert_eq!(mode_exit(own, "resize"), None);
+        assert_eq!(mode_words("move", None), "move");
     }
 
     /// The sheet's bar on A in a binding mode.
