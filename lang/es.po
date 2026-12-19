@@ -293,7 +293,7 @@ msgid "follow the system"
 msgstr "seguir el sistema"
 
 msgid "dates, numbers and sizes follow the language"
-msgstr "fechas, números y tamaños siguen el idioma"
+msgstr "formatos del idioma"
 
 # --- the pages' titles and rows
 msgid "a conversation, in this window"
@@ -816,10 +816,10 @@ msgid "text and bar"
 msgstr "texto y barra"
 
 msgid "save this look as"
-msgstr "guardar esta apariencia como"
+msgstr "guardar apariencia como"
 
 msgid "terminal default colors"
-msgstr "colores predeterminados de la terminal"
+msgstr "colores de la terminal"
 
 msgid "transparency"
 msgstr "transparencia"
@@ -847,6 +847,9 @@ msgstr "interfaz"
 
 msgid "colors"
 msgstr "colores"
+
+msgid "%s (yours)"
+msgstr "%s (tuyo)"
 
 msgid "your themes"
 msgstr "tus temas"
@@ -1006,7 +1009,7 @@ msgid "development"
 msgstr "desarrollo"
 
 msgid "choose the allowed apps"
-msgstr "elegir las aplicaciones permitidas"
+msgstr "elegir apps permitidas"
 
 msgid "check"
 msgstr "revisar"
@@ -1738,6 +1741,9 @@ msgstr "omitir"
 
 msgid "skip all"
 msgstr "omitir todo"
+
+msgid "skip one"
+msgstr "omitir uno"
 
 msgid "smart card"
 msgstr "tarjeta inteligente"
@@ -7847,7 +7853,7 @@ msgid "a picture or video"
 msgstr "una imagen o un video"
 
 msgid "a theme from a picture"
-msgstr "un tema a partir de una imagen"
+msgstr "un tema desde una imagen"
 
 msgid "also open %s"
 msgstr "abrir también %s"
@@ -10806,6 +10812,9 @@ msgstr "%s terminó"
 msgid "%s could not be forced: %s still running"
 msgstr "no se pudo forzar %s: %s siguen en ejecución"
 
+msgid "what is left of %s could not be read"
+msgstr "no se pudo leer lo que queda de %s"
+
 msgid "%s forced to end"
 msgstr "%s se forzó a terminar"
 
@@ -11193,6 +11202,24 @@ msgstr "Cierra la sesión e inicia sesión en la primera consola (tty1) para arr
 
 msgid "spark-shell: origin offers %s, older than %s, which this clone holds: %s"
 msgstr "spark-shell: origin ofrece %s, anterior a %s, que este clon ya tiene: %s"
+
+msgid "a theme file"
+msgstr "un archivo de tema"
+
+msgid "publish takes one theme of yours"
+msgstr "publish toma un tema tuyo"
+
+msgid "%s came from %s: only a theme you made can be published"
+msgstr "%s vino de %s: solo un tema que hiciste se puede publicar"
+
+msgid "Publishing %s to the Gallery means:"
+msgstr "Publicar %s en la Galería significa:"
+
+msgid "nothing was written and nothing was opened"
+msgstr "no se escribió nada ni se abrió nada"
+
+msgid "saved %s and opened the Gallery's page in the browser: add the file there and tick the statement"
+msgstr "guardado %s y abierta la página de la Galería en el navegador: añade allí el archivo y marca la declaración"
 msgid "dismiss all"
 msgstr "descartar todas"
 
@@ -11827,11 +11854,440 @@ msgstr "inicio de semana"
 msgid "when it is on, click the mic to talk."
 msgstr "cuando está activado, haz clic en el micrófono para hablar."
 
+msgid "the Gallery could not be reached"
+msgstr "no se pudo acceder a la Galería"
+
+msgid "no exhibition or work named %s is on the page now"
+msgstr "ninguna exposición ni obra llamada %s está en la página ahora"
+
+msgid "keeping %s, the look as it was"
+msgstr "guardando %s, el aspecto como estaba"
+
+msgid "%s is kept, the look as it was"
+msgstr "%s queda guardada, el aspecto como estaba"
+
+msgid "Home reads the Gallery from github.com when exhibitions opens"
+msgstr "Inicio lee la Galería en github.com al abrir exposiciones"
+
+msgid "Home asks before it reads the Gallery from github.com"
+msgstr "Inicio pregunta antes de leer la Galería en github.com"
+
+msgid "online takes on or off"
+msgstr "online acepta on u off"
+
+msgid "the gallery online %s"
+msgstr "la galería en línea %s"
+
+msgid "theme: online takes on or off"
+msgstr "theme: online acepta on u off"
+
+msgid "online"
+msgstr "en línea"
+
+msgid "keep the exhibition"
+msgstr "guardar la exposición"
+
+msgid "let the exhibition go"
+msgstr "soltar la exposición"
+
+msgid "let go"
+msgstr "soltar"
+
+msgid "keeping"
+msgstr "guardando"
+
+msgid "the last ones seen"
+msgstr "las últimas vistas"
+
+msgid "this reads the Gallery from github.com"
+msgstr "esto lee la Galería en github.com"
+
+msgid "read it from github.com"
+msgstr "leerla en github.com"
+
+msgid "the gallery online"
+msgstr "la galería en línea"
+
+msgid "exhibitions online"
+msgstr "exposiciones en línea"
+
+# --- settings in 16 pages, the firewall's last state (#a6-home-redesign, arc 3)
+msgctxt "setting"
+msgid "input"
+msgstr "entrada"
+
+msgctxt "setting"
+msgid "printing"
+msgstr "impresión"
+
+msgid "you"
+msgstr "tú"
+
+msgid "wired, VPN and firewall"
+msgstr "cable, VPN y cortafuegos"
+
+msgid "output, microphone and media"
+msgstr "salida, micrófono y multimedia"
+
+msgid "keyboard, mouse and touchpad"
+msgstr "teclado, ratón y panel táctil"
+
+msgid "printers and scanners"
+msgstr "impresoras y escáneres"
+
+msgid "people, passwords, AI access"
+msgstr "personas, contraseñas y el acceso de la IA"
+
+msgid "tools, the model and talk"
+msgstr "herramientas, el modelo y hablar"
+
+msgid "%s, %s"
+msgstr "%s, %s"
+
+msgid "interrupted"
+msgstr "interrumpido"
+
+msgid "just now"
+msgstr "ahora mismo"
+
+msgid "%s min ago"
+msgstr "hace %s min"
+
+msgid "%s h ago"
+msgstr "hace %s h"
+
+msgid "%s day ago"
+msgid_plural "%s days ago"
+msgstr[0] "hace %s día"
+msgstr[1] "hace %s días"
+
+# --- a row's sentence (#a6-home-redesign, lines 131 and 157)
+msgid "the bar along the bottom of the screen."
+msgstr "la barra a lo largo del pie de la pantalla."
+
+msgid "no bar: the whole screen is for your windows. Super still opens home."
+msgstr "sin barra: toda la pantalla es para tus ventanas. Super sigue abriendo el inicio."
+
+msgid "how large the words and signs on the bar are; auto follows the text."
+msgstr "qué tan grandes son las palabras y los signos de la barra; auto sigue al texto."
+
+msgid "how many workspaces the bar shows a number for."
+msgstr "cuántos espacios de trabajo muestran un número en la barra."
+
+msgid "the places on the bar as icons, as names, or as the theme draws them."
+msgstr "los lugares de la barra como iconos, como nombres o como los dibuja el tema."
+
+msgid "the icons other apps put on the bar, such as a chat app."
+msgstr "los iconos que otras apps ponen en la barra, como una app de chat."
+
+msgid "the bar moves as things change: a gauge fills, a sign fades."
+msgstr "la barra se mueve cuando algo cambia: un indicador se llena, un signo se desvanece."
+
+msgid "where the pad of minimized windows stands."
+msgstr "dónde está el panel de ventanas minimizadas."
+
+msgid "how wide the pad is along its edge."
+msgstr "qué tan ancho es el panel a lo largo de su borde."
+
+msgid "how wide the pad is when it stands at a side."
+msgstr "qué tan ancho es el panel cuando está a un lado."
+
+msgid "how tall the pad is."
+msgstr "qué tan alto es el panel."
+
+msgid "the windows on the pad as icons, as names, or as the theme draws them."
+msgstr "las ventanas del panel como iconos, como nombres o como las dibuja el tema."
+
+msgid "a band of the theme color behind the pad."
+msgstr "una franja del color del tema detrás del panel."
+
+msgid "how long the screen stays on when nobody uses it."
+msgstr "cuánto tiempo sigue encendida la pantalla cuando nadie la usa."
+
+msgid "how long after the screen goes dark the session locks."
+msgstr "cuánto después de apagarse la pantalla se bloquea la sesión."
+
+msgid "how large the words in home are."
+msgstr "qué tan grandes son las palabras del inicio."
+
+msgid "apps as icons, as names, or both."
+msgstr "apps como iconos, como nombres o ambos."
+
+msgid "how much air stands between the apps."
+msgstr "cuánto aire hay entre las apps."
+
+msgid "search finds what words mean, not only the words."
+msgstr "la búsqueda encuentra lo que significan las palabras, no solo las palabras."
+
+msgid "home keeps what you copy, to paste it again later."
+msgstr "el inicio guarda lo que copias, para pegarlo otra vez después."
+
+msgid "a file can go with a question to spark."
+msgstr "un archivo puede ir con una pregunta a spark."
+
+msgid "the kinds of file that can go with a question."
+msgstr "los tipos de archivo que pueden ir con una pregunta."
+
+msgid "spark answers questions here; off, home only finds."
+msgstr "spark responde preguntas aquí; apagado, el inicio solo encuentra."
+
+msgid "how you talk to spark: a click on the mic, or off."
+msgstr "cómo hablas con spark: un clic en el micrófono, o apagado."
+
+msgid "no sound from this output until it is on again."
+msgstr "ningún sonido de esta salida hasta que se encienda otra vez."
+
+msgid "the sound a step louder."
+msgstr "el sonido un paso más alto."
+
+msgid "the sound a step quieter."
+msgstr "el sonido un paso más bajo."
+
+msgid "the microphone hears nothing until it is on again."
+msgstr "el micrófono no oye nada hasta que se encienda otra vez."
+
+msgid "the microphone a step more sensitive."
+msgstr "el micrófono un paso más sensible."
+
+msgid "the microphone a step less sensitive."
+msgstr "el micrófono un paso menos sensible."
+
+msgid "look for devices nearby that can be paired."
+msgstr "buscar dispositivos cercanos que se puedan emparejar."
+
+msgid "another layout, to switch to while you type."
+msgstr "otra distribución, para cambiar mientras escribes."
+
+msgid "how long a key is held before it repeats."
+msgstr "cuánto se mantiene una tecla antes de que se repita."
+
+msgid "how fast a held key repeats."
+msgstr "qué tan rápido se repite una tecla mantenida."
+
+msgid "what the Caps Lock key does."
+msgstr "qué hace la tecla Bloq Mayús."
+
+msgid "the key that starts an accent or a symbol."
+msgstr "la tecla que empieza un acento o un símbolo."
+
+msgid "a keyboard on the screen, for a touch screen."
+msgstr "un teclado en la pantalla, para una pantalla táctil."
+
+msgid "how fast the pointer moves."
+msgstr "qué tan rápido se mueve el puntero."
+
+msgid "whether a quick move takes the pointer further."
+msgstr "si un movimiento rápido lleva el puntero más lejos."
+
+msgid "the page follows your finger, as on a phone."
+msgstr "la página sigue a tu dedo, como en un teléfono."
+
+msgid "how far one turn of the wheel scrolls."
+msgstr "cuánto desplaza un giro de la rueda."
+
+msgid "the button that clicks: left, or right for the left hand."
+msgstr "el botón que hace clic: el izquierdo, o el derecho para la mano izquierda."
+
+msgid "a tap on the touchpad clicks."
+msgstr "un toque en el panel táctil hace clic."
+
+msgid "the page follows your fingers, as on a phone."
+msgstr "la página sigue a tus dedos, como en un teléfono."
+
+msgid "how far one stroke of two fingers scrolls."
+msgstr "cuánto desplaza un trazo de dos dedos."
+
+msgid "how a right click is made: two fingers, or the corner."
+msgstr "cómo se hace un clic derecho: dos dedos, o la esquina."
+
+msgid "the touchpad rests while you type."
+msgstr "el panel táctil descansa mientras escribes."
+
+msgid "the touchpad rests while a mouse is plugged in."
+msgstr "el panel táctil descansa mientras hay un ratón conectado."
+
+msgid "look again for scanners on this computer and the network."
+msgstr "buscar otra vez escáneres en este equipo y en la red."
+
+msgid "keep this look as a theme of yours, by a name."
+msgstr "guardar este aspecto como un tema tuyo, con un nombre."
+
+msgid "the wallpaper moves where the theme has a moving one."
+msgstr "el fondo se mueve donde el tema tiene uno en movimiento."
+
+msgid "how much of the wallpaper shows through windows."
+msgstr "cuánto del fondo se ve a través de las ventanas."
+
+msgid "how large the words are in terminals and home."
+msgstr "qué tan grandes son las palabras en las terminales y el inicio."
+
+msgid "the signs the bar and home draw: Stone, Star or Banner."
+msgstr "los signos que dibujan la barra y el inicio: Stone, Star o Banner."
+
+msgid "bluetooth on this computer; off, no device connects."
+msgstr "bluetooth en este equipo; apagado, ningún dispositivo se conecta."
+
+msgid "disconnect this device. it stays paired."
+msgstr "desconectar este dispositivo. sigue emparejado."
+
+msgid "pair this device, then it connects."
+msgstr "emparejar este dispositivo; luego se conecta."
+
+msgid "join a network that hides its name. you type the name and the password."
+msgstr "unirse a una red que oculta su nombre. escribes el nombre y la contraseña."
+
+msgid "play the sound here."
+msgstr "reproducir el sonido aquí."
+
+msgid "home and the desktop in this language."
+msgstr "el inicio y el escritorio en este idioma."
+
+msgid "reset the bar"
+msgstr "restablecer la barra"
+
+msgid "the bar as it came: its order, its hidden modules, its pins and its gauges."
+msgstr "la barra como venía: su orden, sus módulos ocultos, sus fijados y sus indicadores."
+msgid "preview"
+msgstr "vista previa"
+
+msgid "hide"
+msgstr "ocultar"
+
+msgid "show previews"
+msgstr "mostrar vistas previas"
+
+msgid "pages"
+msgstr "páginas"
+
+msgid "do"
+msgstr "hacer"
+
+msgid "no setting, page, file or note is named that"
+msgstr "ningún ajuste, página, archivo o nota se llama así"
+
+msgid "spark is off"
+msgstr "spark está apagado"
+
+msgid "spark would change"
+msgstr "spark cambiaría"
+
+msgid "nothing changes until you press Enter"
+msgstr "nada cambia hasta que pulses Enter"
+
+msgid "was %s"
+msgstr "era %s"
+
+msgid "no way back"
+msgstr "sin vuelta atrás"
+
+msgid "puts it back"
+msgstr "lo devuelve"
+
+msgid "puts all %s back"
+msgstr "devuelve los %s"
+
+msgid "1 change · nothing done yet"
+msgstr "1 cambio · nada hecho aún"
+
+msgid "%s changes · nothing done yet"
+msgstr "%s cambios · nada hecho aún"
+
+msgid "from what spark says"
+msgstr "según lo que dice spark"
+
+msgid "you can"
+msgstr "puedes"
+
+msgid "page"
+msgstr "página"
+
+msgid "category mappings"
+msgstr "asignaciones de categorías"
+
+msgid "export palette"
+msgstr "exportar paleta"
+
+msgid "theme parts"
+msgstr "partes del tema"
+
+msgid "clock sync"
+msgstr "sincronización del reloj"
+
+msgid "technical"
+msgstr "técnicos"
+msgid "output"
+msgstr "salida"
+
+msgid "input"
+msgstr "entrada"
+
+msgid "low battery"
+msgstr "batería baja"
+
+msgid "warning"
+msgstr "aviso"
+
+msgid "a notice at 15% and at 5%"
+msgstr "un aviso al 15% y al 5%"
+
+msgid "at 5%, a minute to cancel, then shut down"
+msgstr "al 5%, un minuto para cancelar y luego se apaga"
+
+msgid "time left"
+msgstr "tiempo restante"
+
+msgid "time to full"
+msgstr "tiempo hasta la carga"
+
+msgid "health"
+msgstr "salud"
+
+msgid "cycles"
+msgstr "ciclos"
+
+msgid "week starts"
+msgstr "la semana empieza"
+
+msgid "time zone"
+msgstr "zona horaria"
+
+msgid "answers"
+msgstr "responde"
+
+msgid "loading…"
+msgstr "cargando…"
+
+msgid "no wired network here"
+msgstr "aquí no hay red cableada"
+
+msgid "no apps here"
+msgstr "aquí no hay apps"
+
+msgid "no tools here"
+msgstr "aquí no hay herramientas"
+
+msgid "no parts here"
+msgstr "aquí no hay componentes"
+
+msgid "gateway"
+msgstr "puerta de enlace"
+
+msgid "name server"
+msgstr "servidor de nombres"
+
 msgid "saved, not in reach"
 msgstr "guardada, fuera de alcance"
+msgid "category"
+msgstr "categoría"
 
-msgid "no wired network port on this machine"
-msgstr "no hay puerto de red cableada en esta máquina"
+msgid "launch"
+msgstr "inicio"
+
+msgid "categories"
+msgstr "categorías"
+
+msgid "mappings"
+msgstr "asignaciones"
 
 msgid "checking this machine"
 msgstr "comprobando esta máquina"

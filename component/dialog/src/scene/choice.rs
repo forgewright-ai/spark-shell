@@ -5,7 +5,7 @@
 //! glyph family's gauge with its value after it, as the bar draws a level; names that do not fit their row are the one
 //! in use and the list's arrow: Enter or a tap opens them (v0.190).
 
-use super::{frame, Area, Metrics, Pen, Target, Tones};
+use super::{Area, Metrics, Pen, Target};
 use crate::app::{App, Item, View};
 use crate::draw::{Size, Step};
 use crate::model::{self, Specimen};
@@ -81,6 +81,15 @@ pub(super) struct Choice {
     base: f64,
     /// An amount: its gauge, and where it stands in the row.
     gauge: Option<(Gauge, f64, f64)>,
+    /// A switch: whether it is on, and where it stands in the row.
+    switch: Option<(bool, f64, f64)>,
+}
+
+impl Choice {
+    /// The row as it will be, which opens nothing: no arrow to the list behind it (a step of spark's plan).
+    pub(super) fn still(self) -> Choice {
+        Choice { tail: false, ..self }
+    }
 }
 
 /// How a page sets its rows of options: where the options start, how far apart its specimens stand, and whether they
@@ -106,12 +115,18 @@ struct Parts {
     /// Its page keeps its lists side by side.
     spread: bool,
     gauge: Option<Gauge>,
+    /// A switch, on or off (line 046).
+    switch: Option<bool>,
 }
 
 /// In the sheets' pixels: the options' column, the air beside an option's word, a specimen's
 /// row with its baseline and its caption's, the most its specimens stand apart, and the least between two.
-const COLUMN: f64 = 200.0;
-const NEAREST: f64 = 120.0;
+/// The most words a choice shows side by side (line 047).
+const CHOICE_MOST: usize = 4;
+/// The room a row's control has in the window, the desk's 602 pixels (line 058).
+const WINDOW_ROOM: f64 = 516.0;
+/// The cells a switch takes with its word, to stand on its name's line.
+const SWITCH_CELLS: f64 = 6.0;
 const AIR: f64 = 8.0;
 const TALL: f64 = 84.0;
 const TALL_BASE: f64 = 45.0;
@@ -225,11 +240,6 @@ fn specimen(app: &App, k: usize, v: &model::StepValue, on: bool) -> Opt {
     }
 }
 
-/// A switch's two sides, the one form every on and off setting has.
-fn on_off(on: bool) -> Vec<Opt> {
-    vec![word(&spark_theme::lang::tr("on"), 0, on), word(&spark_theme::lang::tr("off"), 1, !on)]
-}
-
 /// The row of one setting an item is, where it is one: a group of picks (its name, its picks side by side), a switch
 /// (on, off), a size, a value of a few short choices, else a value between its two words (less 35% more).
 fn parts(app: &App, item: &Item) -> Option<Parts> {
@@ -237,15 +247,16 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         return Some(Parts {
             name: spark_theme::lang::tr(name).to_string(),
             slots: 2,
-            opts: on_off(on),
+            opts: vec![],
             specimens: false,
             short: None,
             tail: false,
             spread: spread(app),
             gauge: None,
+            switch: Some(on),
         });
     }
-    let row = app.row_ref(item)?;
+    let row = app.row_ref(item).or_else(|| app.planned_row(item))?;
     // a display row keeps its lists where settings shows its page too (v0.176.3: idle was "sooner never later" there)
     let shown = spread(app) || matches!(item, Item::Row(p, _) if app.providers.get(*p).is_some_and(|x| x.label == "display"));
     let words = |name: &str, opts: Vec<Opt>| Parts {
@@ -257,6 +268,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         tail: false,
         spread: shown,
         gauge: None,
+        switch: None,
     };
     if let Item::Row(p, r) = item {
         if let Some(run) = app.choice_group(*p, *r) {
@@ -266,7 +278,10 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         }
     }
     if let Some(sw) = &row.switch {
-        return Some(words(&row.text, on_off(sw.on)));
+        return Some(Parts {
+            switch: Some(sw.on),
+            ..words(&row.text, vec![])
+        });
     }
     // a choice with a list behind it: the one in use stands where the options do
     if row.choice && row.children.is_some() && crate::appearance::display(app) {
@@ -315,9 +330,8 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
     }
     // names that do not fit: the one in use, and the list's arrow (v0.190: "back none next" before)
     let short = vec![word(st.value(), st.at, true)];
-    // the one in use may stand past the six a list has: a page that keeps its lists side by side keeps it too
-    let most = if spread(app) { 8 } else { 6 };
-    if n > most || st.values.iter().any(|v| cells(&v.shown) > 14) {
+    // up to four short words, less to more; more, or a long one, is a list behind the one in use (line 047)
+    if n > CHOICE_MOST || st.values.iter().any(|v| cells(&v.shown) > 14) {
         return Some(Parts {
             tail: true,
             ..words(&row.text, short)
@@ -431,7 +445,7 @@ impl Parts {
 /// page. The specimens' distance is the widest the room holds for the row with the most of them.
 pub(super) fn rhythm(app: &App, m: &Metrics, items: &[Item], room: f64) -> Rhythm {
     let rows: Vec<Parts> = items.iter().filter_map(|it| parts(app, it)).collect();
-    let (shown, lists): (Vec<&Parts>, Vec<&Parts>) = rows.iter().partition(|p| p.specimens);
+    let shown: Vec<&Parts> = rows.iter().filter(|p| p.specimens).collect();
     let slots = shown.iter().map(|p| p.slots).max().unwrap_or(1).max(1) as f64;
     let least = shown.iter().map(|p| p.widest(m) + m.px(PART)).fold(m.row(), f64::max);
     let at = |column: f64| {
@@ -444,30 +458,15 @@ pub(super) fn rhythm(app: &App, m: &Metrics, items: &[Item], room: f64) -> Rhyth
             beside,
         }
     };
-    // how many rows stand on their name's line with the options from there: with all their air, with some of it
-    let fitting = |r: &Rhythm| {
-        let specimens = if r.beside { shown.len() } else { 0 };
-        let airs: Vec<f64> = lists.iter().filter_map(|p| p.fits(m, r.column, room)).collect();
-        let whole = airs.iter().filter(|air| **air >= m.px(AIR)).count();
-        (specimens + whole, airs.len())
-    };
-    let usual = at(m.px(COLUMN));
-    if !spread(app) || fitting(&usual).0 == rows.len() {
-        return usual;
-    }
-    // every row's name that has words beside it, the rows of no options too: they stand at the column as well
+    // the page's one value stop (line 066), from every row's name that has words beside it, the rows of no options too
     let names = items
         .iter()
         .filter_map(|it| app.row_ref(it))
         .filter(|r| r.step.is_some() || r.switch.is_some() || !r.columns.is_empty())
         .map(|r| cells(&r.text) as f64 * m.cw)
+        .chain(rows.iter().map(|p| p.name_w(m)))
         .fold(0.0, f64::max);
-    let near = at((names + m.px(24.0)).clamp(m.px(NEAREST), m.px(COLUMN)));
-    if fitting(&near) > fitting(&usual) {
-        near
-    } else {
-        usual
-    }
+    at(super::layout::value_stop(m, names))
 }
 
 /// An item laid as a row of one setting, with its height; none for any other row.
@@ -476,11 +475,30 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
     p.wrap(m, r.column);
     let column = p.column(m, r.column);
     let target = m.row();
+    if let Some(on) = p.switch {
+        // on its name's line at the column, else under the name (line 055)
+        let lines = p.more_lines() as f64 * m.px(LINE);
+        let (x, y) = if room - column >= SWITCH_CELLS * m.cw {
+            (column, 0.0)
+        } else {
+            (0.0, target + lines)
+        };
+        let choice = Choice {
+            name: p.name,
+            opts: vec![],
+            specimens: false,
+            tail: false,
+            base: m.px(28.0),
+            gauge: None,
+            switch: Some((on, x, y)),
+        };
+        return Some(((y + target).max(target + lines), choice));
+    }
     if let Some(mut g) = p.gauge.take() {
-        // on its name's line where its fewest cells stand there, else under the name; as many cells as the room holds
+        // on its name's line where all its cells and its value stand there, else under the name (lines 055, 071)
         let lines = p.more_lines() as f64 * m.px(LINE);
         let room_at = |x: f64| ((room - x) / m.cw).floor() as i64 - 2 - g.widest as i64;
-        let (x, y) = if room_at(column) >= CELLS_LEAST as i64 {
+        let (x, y) = if room_at(column) >= CELLS as i64 {
             (column, 0.0)
         } else {
             (0.0, target + lines)
@@ -493,6 +511,7 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
             tail: false,
             base: m.px(28.0),
             gauge: Some((g, x, y)),
+            switch: None,
         };
         return Some(((y + target).max(target + lines), choice));
     }
@@ -519,10 +538,12 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
             tail: false,
             base,
             gauge: None,
+            switch: None,
         };
         return Some((bottom, choice));
     }
-    if p.fits(m, r.column, room).is_none() && !p.spread {
+    // one control at every width: words that do not fit the window are a list in full screen too (line 058)
+    if p.fits(m, r.column, room.min(m.px(WINDOW_ROOM))).is_none() && !p.spread {
         if let Some(short) = p.short.take() {
             p.opts = short;
             p.tail = true;
@@ -560,6 +581,7 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
         tail: p.tail,
         base: m.px(28.0),
         gauge: None,
+        switch: None,
     };
     Some(((y + target).max(target + lines), choice))
 }
@@ -568,26 +590,27 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
 /// it is lit and whether the list holds the keys.
 pub(super) struct At {
     pub x: f64,
-    /// How far its name starts past `x`, where the rows around it keep a check's room.
-    pub set_in: f64,
     pub top: f64,
     pub area: Area,
     pub pick: Option<usize>,
     pub on: bool,
-    pub focus: bool,
-    /// The theme's sign for a row that opens a page.
-    pub opens: &'static str,
 }
 
 pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
     let m = *pen.m;
     let base = at.top + c.base;
-    let accent = pen.t.accent;
     for (i, line) in c.name.lines().enumerate() {
         let b = base + i as f64 * m.px(LINE);
-        let w = pen.text(at.x + at.set_in, b, line, Size::Main, pen.t.ink, at.on);
-        if at.on && at.focus {
-            pen.fill(at.x + at.set_in, b + m.px(5.0), w, 2.0, accent);
+        pen.text(at.x, b, line, Size::Main, pen.t.ink, at.on);
+    }
+    if let Some((on, sx, sy)) = c.switch {
+        let (x, y) = (at.x + sx, at.top + sy);
+        let w = super::layout::switch_at(pen, on, x, y + m.px(28.0));
+        // a click on the switch turns it over where the row stands (the settings list's page beside it); a click
+        // elsewhere on the row is the row's, whose Enter turns it over too (line 148)
+        if let Some(n) = at.pick {
+            let (top, bottom) = (y.max(at.area.top), (y + m.row()).min(at.area.bottom));
+            pen.hit(x - m.px(AIR), top, w + 2.0 * m.px(AIR), bottom - top, Target::Option(n, usize::from(on)));
         }
     }
     if let Some((g, gx, gy)) = &c.gauge {
@@ -620,25 +643,16 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
     }
     if c.tail {
         let end = (at.area.right - m.px(12.0)).min(at.area.left + m.px(super::ROW_MAX));
-        pen.text_end(end, base, at.opens, Size::Main, pen.t.muted, false);
+        let muted = pen.t.muted;
+        pen.opens_at(end, (base - m.px(6.0)).floor(), muted);
     }
-}
-
-/// The cells past an amount's value: the muted color toward the list's ground as far as it still stands at 3 to 1
-/// there and on the lit row, as WCAG 2.1 asks of a control's parts; the muted color where nothing dimmer does.
-fn unlit(t: &Tones) -> crate::draw::Rgb {
-    (0..=10)
-        .rev()
-        .map(|p| frame::blend(t.muted, t.panel, f64::from(p) / 20.0))
-        .find(|c| [t.panel, t.lit].iter().all(|g| crate::picker::contrast(*c, *g) >= 300))
-        .unwrap_or(t.muted)
 }
 
 /// An amount as the family's gauge, from its left edge: its full cells in the accent to the value, the mark there a
 /// size larger, light cells after, and the value two cells on (v0.190).
 fn gauge_at(pen: &mut Pen, g: &Gauge, x: f64, base: f64) {
     let m = *pen.m;
-    let (accent, light) = (pen.t.accent, unlit(&pen.t));
+    let (accent, light) = (pen.t.accent, spark_theme::contrast::unlit(pen.t.muted, pen.t.panel, pen.t.lit));
     let at = g.cell(g.at).min(g.cells.saturating_sub(1));
     pen.text(x, base, &g.on.repeat(at), Size::Main, accent, false);
     // the mark's middle on the cells' middle: its baseline as far under theirs as its larger size asks
@@ -708,6 +722,7 @@ mod tests {
             tail: false,
             spread: false,
             gauge: None,
+            switch: None,
         }
     }
 
@@ -716,14 +731,17 @@ mod tests {
     fn a_name_longer_than_the_column_takes_a_second_line() {
         let m = Metrics::SHEET;
         let mut p = named("app icons (the tray)");
-        p.wrap(&m, m.px(COLUMN));
+        p.wrap(&m, m.px(super::super::layout::STOP_LEAST));
         assert_eq!(p.name, "app icons\n(the tray)");
-        assert_eq!((p.more_lines(), p.column(&m, m.px(COLUMN))), (1, m.px(COLUMN)));
+        assert_eq!(
+            (p.more_lines(), p.column(&m, m.px(super::super::layout::STOP_LEAST))),
+            (1, m.px(super::super::layout::STOP_LEAST))
+        );
         let mut short = named("tap to click");
-        short.wrap(&m, m.px(COLUMN));
+        short.wrap(&m, m.px(super::super::layout::STOP_LEAST));
         assert_eq!((short.name.as_str(), short.more_lines()), ("tap to click", 0));
         let mut one = named("supercalifragilisticexpialidocious");
-        one.wrap(&m, m.px(COLUMN));
+        one.wrap(&m, m.px(super::super::layout::STOP_LEAST));
         assert_eq!(one.more_lines(), 0, "one long word keeps its line");
     }
 

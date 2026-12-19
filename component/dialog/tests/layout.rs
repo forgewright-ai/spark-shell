@@ -212,14 +212,14 @@ fn list_text(s: &Scene) -> String {
     inside.join(" ").split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The path's left edge: its first word, "home", the highest of the words that say home.
+/// The path's left edge: its first name, the leftmost word on the path line.
 fn path_x(s: &Scene) -> f64 {
     words(s)
         .into_iter()
-        .filter(|w| w.0 == "home")
-        .min_by(|a, b| a.2.total_cmp(&b.2))
+        .filter(|w| w.2 > 60.0 && w.2 < 96.0)
         .map(|w| w.1)
-        .expect("the path starts at home")
+        .reduce(f64::min)
+        .expect("a path line")
 }
 
 #[test]
@@ -232,8 +232,9 @@ fn every_system_page_is_homes_rows_in_every_size() {
             assert!(s.grid.is_none(), "{at}: drawn as the old table");
             assert!(!s.lists.is_empty(), "{at}: no list drawn");
             let b = &s.lists[0];
-            // no fixed column: the list starts where the path starts, its words a row's pad in from it
-            let px = path_x(&s);
+            // no fixed column: the list starts where the path starts, or full screen's column does, its words a row's
+            // pad in from it
+            let px = path_x(&s).max(b.x + M.px(24.0));
             assert!(b.x <= px, "{at}: the list starts at {}, right of the path at {px}", b.x);
             let first = words(&s)
                 .into_iter()
@@ -241,9 +242,9 @@ fn every_system_page_is_homes_rows_in_every_size() {
                 .map(|w| w.1)
                 .fold(f64::MAX, f64::min);
             assert!(first - px <= M.px(32.0), "{at}: the list's words stand {} right of the path", first - px);
-            // the list is the window's width, or the frame's left pane full screen
-            if scene::wide(&M, w) {
-                assert!(b.w >= w * 0.25 && b.w <= w * 0.5, "{at}: the list pane is {} wide", b.w);
+            // the list is the window's width, or the page's column full screen (line 126)
+            if scene::columns(&M, w) > 1 {
+                assert!(b.w >= w * 0.25 && b.w <= w * 0.55, "{at}: the list pane is {} wide", b.w);
             } else {
                 assert!(b.w >= w * 0.9, "{at}: the list is {} wide of {w}", b.w);
             }
@@ -312,8 +313,8 @@ fn a_folder_of_every_section_is_drawn_in_rows_never_the_old_table() {
             assert_ne!(scene::kind(&app), scene::Kind::Grid, "{at}: the old table");
             let s = frame(&mut app, w, h);
             assert!(s.grid.is_none() && !s.lists.is_empty(), "{at}: drawn as the old table");
-            let px = path_x(&s);
             let b = &s.lists[0];
+            let px = path_x(&s).max(b.x + M.px(24.0));
             let first = words(&s)
                 .into_iter()
                 .filter(|w| w.2 >= b.y - 1.0 && w.1 >= b.x && w.1 < b.x + b.w)

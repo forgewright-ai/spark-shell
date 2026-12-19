@@ -1,0 +1,238 @@
+{
+  "title": "keyboard",
+  "state": "us (default)",
+  "rows": [
+    {
+      "id": "keyboard:row:own-layout",
+      "sign": "blank",
+      "text": "us (default)",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "layouts",
+      "row_kind": "fact"
+    },
+    {
+      "id": "keyboard:add",
+      "sign": "opens",
+      "text": "add a layout",
+      "tool": {
+        "name": "keyboard_add",
+        "arguments": {},
+        "ask": [
+          "layout"
+        ]
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "layouts",
+      "row_kind": "text"
+    },
+    {
+      "id": "keyboard:row:repeat-delay",
+      "sign": "blank",
+      "text": "repeat delay",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "typing",
+      "step": {
+        "values": [
+          {
+            "shown": "250 ms",
+            "sent": "250"
+          },
+          {
+            "shown": "400 ms",
+            "sent": "400"
+          },
+          {
+            "shown": "600 ms",
+            "sent": "600"
+          },
+          {
+            "shown": "1000 ms",
+            "sent": "1000"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "keyboard_repeat_delay",
+          "arguments": {}
+        },
+        "key": "value",
+        "words": [
+          "sooner",
+          "later"
+        ],
+        "number": true
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "keyboard:row:repeat-rate",
+      "sign": "blank",
+      "text": "repeat rate",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "typing",
+      "step": {
+        "values": [
+          {
+            "shown": "off",
+            "sent": "0"
+          },
+          {
+            "shown": "15 a second",
+            "sent": "15"
+          },
+          {
+            "shown": "25 a second",
+            "sent": "25"
+          },
+          {
+            "shown": "40 a second",
+            "sent": "40"
+          },
+          {
+            "shown": "60 a second",
+            "sent": "60"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "keyboard_repeat_rate",
+          "arguments": {}
+        },
+        "key": "value",
+        "words": [
+          "slower",
+          "faster"
+        ],
+        "number": true
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "keyboard:row:caps-lock",
+      "sign": "blank",
+      "text": "Caps Lock",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "typing",
+      "step": {
+        "values": [
+          {
+            "shown": "Caps Lock",
+            "sent": "caps"
+          },
+          {
+            "shown": "Control",
+            "sent": "control"
+          },
+          {
+            "shown": "Escape",
+            "sent": "escape"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "keyboard_caps",
+          "arguments": {}
+        },
+        "key": "key",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "list"
+      },
+      "row_kind": "choice"
+    },
+    {
+      "id": "keyboard:row:compose-key",
+      "sign": "blank",
+      "text": "compose key",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "typing",
+      "step": {
+        "values": [
+          {
+            "shown": "none",
+            "sent": "none"
+          },
+          {
+            "shown": "right Alt",
+            "sent": "ralt"
+          },
+          {
+            "shown": "Menu",
+            "sent": "menu"
+          },
+          {
+            "shown": "right Super",
+            "sent": "rwin"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "keyboard_compose",
+          "arguments": {}
+        },
+        "key": "key",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "list"
+      },
+      "row_kind": "choice"
+    },
+    {
+      "id": "keyboard:switch:screen",
+      "sign": "blank",
+      "text": "on-screen keyboard",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "on screen",
+      "also": "show the on-screen keyboard",
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "keyboard_screen",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "keyboard_screen",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    }
+  ],
+  "short": [
+    "keyboard:row:own-layout",
+    "keyboard:add",
+    "keyboard:row:repeat-delay",
+    "keyboard:row:repeat-rate",
+    "keyboard:row:caps-lock",
+    "keyboard:row:compose-key",
+    "keyboard:row:screen"
+  ]
+}

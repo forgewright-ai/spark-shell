@@ -116,8 +116,14 @@ timer_again() {   # timer_again ID -- an ended timer started again, the same len
     timer_put "$_tf" "$_tgl" "END=$(( $(date +%s) + _tgl ))" && echo "$(tl 'again, %s' "$(timer_words_left "$_tgl")")"
 }
 timer_ring() {   # -> the id of each timer whose end has come, rung once: the reminder's chime and a notification with its words,
-    # and how late when its end passed a while ago (the machine off, no bar, a suspend). The bar and tmux's line both ask: one at a time
-    timer_any && lock_take_fresh "$TIMER_DIR/.ring" || return 0
+    # and how late when its end passed a while ago (the machine off, no bar, a suspend). The bar and tmux's line both ask: one at a time.
+    # timer_ring wait: the ringer's, which waits up to a second for the lock. It woke at the end itself, and the bar's tick holds the
+    # lock while it reads the timers each second: a ringer that gave up left the end to the next tick, a second late (#346)
+    timer_any || return 0
+    _trk=0; until lock_take_fresh "$TIMER_DIR/.ring"; do
+        [ "${1:-}" = wait ] && [ "$_trk" -lt 10 ] || return 0
+        sleep 0.1; _trk=$((_trk + 1))
+    done
     _trn=$(date +%s)
     timer_files 2>/dev/null | while IFS= read -r _trf; do
         _tre=$(timer_value "$_trf" END); [ -n "$_tre" ] && [ "$_tre" -le "$_trn" ] && [ -z "$(timer_value "$_trf" RUNG)" ] || continue
@@ -144,17 +150,41 @@ timer_ends() {   # -> {"ID": END} of each running timer: the calendar counts its
         _tee=$(timer_value "$_tef" END); [ -z "$_tee" ] || [ -n "$(timer_value "$_tef" RUNG)" ] || printf '%s\t%s\n' "${_tef##*/}" "$_tee"
     done | jq -Rn '[inputs | split("\t") | {key: .[0], value: (.[1] | tonumber)}] | from_entries'
 }
-timer_wait_end() {   # timer_wait_end END -- until END, a fifth of a second at a time, so it rings in its own second; 15 turns
-    # at most, and a clock set back stops it: the bar's loop never waits for the size of a jump
+timer_wait_end() {   # timer_wait_end END -- until END, so it rings at its own moment; then a fifth of a second at a time, 15
+    # turns at most, and a clock set back stops it: the bar's loop never waits for the size of a jump
+    # one sleep to the end's own fraction of a second where date says nanoseconds (GNU): the steps below woke up to 0.2 s
+    # after it, and a loaded machine was 0.54 s late (red, #348). Three seconds at most, as the steps; a sleep that ends
+    # early, or a clock set back, leaves the steps to finish
+    _twn=$(date +%s.%N 2>/dev/null) || _twn=''
+    case $_twn in *[!0-9.]*|''|*.*.*) ;; *.*)
+        _tws=$(awk -v e="$1" -v n="$_twn" 'BEGIN { d = e - n; if (d > 0 && d <= 3) printf "%.3f", d }')
+        [ -z "$_tws" ] || sleep "$_tws" ;;
+    esac
     _twe0=$(date +%s); _twet=0
     while _twed=$(date +%s); [ "$_twed" -lt "$1" ] && [ "$_twed" -ge "$_twe0" ] && [ "$_twet" -lt 15 ]; do sleep 0.2; _twet=$((_twet + 1)); done
 }
+timer_ringer() {   # timer_ringer -- one process that sleeps to the next end, rings it and asks the bar for its line:
+    # the loop's own turns (a line drawn, a disk looked at) can take more than a second, and an end rung at the next look was a
+    # second late (#346). One for each end, known by the timer's own END: two ticks either side of a second once worked out two
+    # ends and started two ringers (red, #348)
+    _trn=$(date +%s)
+    _trr=$(timer_files 2>/dev/null | while IFS= read -r _trf; do
+        _tre=$(timer_value "$_trf" END); [ -n "$_tre" ] && [ "$_tre" -gt "$_trn" ] || continue
+        echo "$_tre"; break
+    done)
+    [ -n "$_trr" ] || return 0
+    _trp=''; _tro=''; read -r _trp _tro 2>/dev/null < "$TMP/timer.ringer" || :
+    [ "$_tro" != "$_trr" ] || ! kill -0 "$_trp" 2>/dev/null || return 0
+    _trs=$((_trr - _trn))
+    ( [ "$_trs" -le 2 ] || sleep $((_trs - 2)); timer_wait_end "$_trr"; [ -z "$(timer_ring wait)" ] || bar_redraw ) </dev/null >/dev/null 2>&1 &
+    printf '%s %s\n' "$!" "$_trr" > "$TMP/timer.ringer"
+}
 timer_tick() {   # each second of the bar's loop: each end come rung. 0: an end rung, the line is drawn again; 2: the last minute
-    # of one under way, whose seconds the line shows, _ttn its SECONDS<tab>WORDS; 1: nothing to say. An end two seconds off is
-    # waited for here: a line drawn between two looks would make it ring late
+    # of one under way, whose seconds the line shows, _ttn its SECONDS<tab>WORDS; 1: nothing to say. An end five seconds off
+    # gets its ringer, which wakes at the end itself
     timer_any || return 1
     _ttn=$(timer_next); _ttl=${_ttn%%"$TAB"*}
-    [ -z "$_ttn" ] || [ "$_ttl" -gt 2 ] || timer_wait_end $(( $(date +%s) + _ttl ))
+    [ -z "$_ttn" ] || [ "$_ttl" -gt 5 ] || timer_ringer
     [ -z "$(timer_ring)" ] || return 0
     [ -n "$_ttn" ] && [ "$_ttl" -le 61 ] || return 1
     return 2

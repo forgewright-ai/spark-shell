@@ -1,0 +1,21 @@
+{
+  "title": "media",
+  "state": "nothing is playing",
+  "rows": [
+    {
+      "id": "media:row:none",
+      "sign": "blank",
+      "text": "nothing is playing",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "muted": true,
+      "row_kind": "note"
+    }
+  ],
+  "short": [
+    "media:row:none"
+  ]
+}

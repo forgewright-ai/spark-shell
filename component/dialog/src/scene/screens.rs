@@ -144,7 +144,26 @@ fn screen(m: &Metrics, t: &Tones, s: &Screen, b: Boxed, lit: bool, ink: &Ink) ->
     out
 }
 
-pub(super) fn draw(app: &App, pen: &mut Pen, map: &Map, at: At) {
+/// The screens as a page shows them: the map, the screen lit, and the press on one not let go yet.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Shown {
+    pub map: Map,
+    pub lit: Option<String>,
+    pub drag: Option<crate::display::Drag>,
+}
+
+impl Shown {
+    pub(super) fn of(app: &App, map: &Map) -> Shown {
+        Shown {
+            map: map.clone(),
+            lit: app.map_lit(map),
+            drag: app.display.drag.clone(),
+        }
+    }
+}
+
+pub(super) fn draw(pen: &mut Pen, shown: &Shown, at: At) {
+    let map = &shown.map;
     let m = *pen.m;
     let t = pen.t;
     let a = at.area;
@@ -170,8 +189,8 @@ pub(super) fn draw(app: &App, pen: &mut Pen, map: &Map, at: At) {
         name: if on { t.ink } else { t.muted },
         word: t.muted,
     };
-    let lit = app.map_lit(map);
-    let drag = app.display.drag.as_ref().filter(|d| d.moved && d.landing.is_some() && at.pick == Some(d.row));
+    let lit = &shown.lit;
+    let drag = shown.drag.as_ref().filter(|d| d.moved && d.landing.is_some() && at.pick == Some(d.row));
     for (s, r) in map.screens.iter().zip(&places) {
         let b = boxed(*r);
         if let Some(n) = at.pick {

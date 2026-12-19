@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- fixed firewall domain operations and exact MCP selections
-# reads: REPO SCRUB_JQ TMP
+# reads: REPO SCRUB_JQ STATE_DIR TMP
 firewall_session_start() {   # only the first explicit subscription opens native authentication
     firewall_session_stop
     FIREWALL_SESSION_OPEN=1; export FIREWALL_SESSION_OPEN
@@ -61,19 +61,19 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
                       {name:"firewall_defaults",arguments:{target:$target,inbound:$policy.inbound,outbound:$policy.outbound},ask:["inbound","outbound"],said:"inbound and outbound defaults"},
                       {name:"firewall_rule",arguments:{target:$target,rule:"new",direction:"input",verdict:"accept",protocol:"tcp",port:0,interface:""},
                        ask:["direction","verdict","protocol","port","interface"],said:"add rule"}]
-                + (if .undo_policy!=null then [{name:"firewall_undo",arguments:{target:$target},said:"trial previous policy"}] else [] end) end)}]
+                + (if .undo_policy!=null then [{name:"firewall_undo",arguments:{target:$target},said:"trial previous policy"}] else [] end) end)} + (if $normal then {row_kind:"switch"} else {} end)]
             + (if .status=="trial" then [{id:($target+":lease"),text:"automatic recovery",columns:[((.trial_remaining_ms/1000|ceil|tostring)+" seconds remaining"),"previous policy returns unless confirmed"],tool:null,more:[],muted:true}] else [] end)
             + (if .saved_policy!=null then [{id:($target+":saved"),text:"native policy was removed",columns:["saved rules stay inactive until explicitly enabled"],tool:null,more:[],muted:true}] else [] end)
             + (if .unresolved!=null then [{id:($target+":unresolved"),text:"interrupted operation",columns:[.unresolved,"historical outcome unconfirmed; no policy will be replayed"],tool:null,more:[],muted:true}] else [] end)
             + (if .interrupted!=null then [{id:($target+":interrupted"),text:"interrupted change",columns:[.interrupted,"its outcome is shown; the next change records it"],tool:null,more:[],muted:true}] else [] end)
-            + [{id:($target+":defaults"),text:"default traffic",columns:["inbound " + $policy.inbound,"outbound " + $policy.outbound],
-                tool:(if $normal then {name:"firewall_defaults",arguments:{target:$target,inbound:$policy.inbound,outbound:$policy.outbound},ask:["inbound","outbound"]} else null end),more:[]}]
-            + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.direction+" "+.verdict+" "+.protocol),
+            + [{id:($target+":inbound"),text:"inbound",columns:[$policy.inbound],tool:null,more:[],row_kind:"fact"},
+               {id:($target+":outbound"),text:"outbound",columns:[$policy.outbound],tool:null,more:[],row_kind:"fact"}]   # two facts (line 075); the actions of the firewall row change them
+            + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.direction+" "+.verdict+" "+.protocol),group:"rules",
                 columns:[(if .port==null then "all ports" else "port "+(.port|tostring) end),(.interface // "all interfaces")],
                 tool:(if $normal then {name:"firewall_rule",arguments:{target:$target,rule:.id,direction:.direction,verdict:.verdict,protocol:.protocol,port:(.port // 0),interface:(.interface // "")},
                     ask:["direction","verdict","protocol","port","interface"]} else null end),
                 more:(if $normal then [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:"remove rule"}] else [] end)}]
-            + (if $normal then [{id:($target+":add"),text:"add a rule",columns:[],
+            + (if $normal then [{id:($target+":add"),text:"add a rule",columns:[],group:"rules",
                 tool:{name:"firewall_rule",arguments:{target:$target,rule:"new",direction:"input",verdict:"accept",protocol:"tcp",port:0,interface:""},
                       ask:["direction","verdict","protocol","port","interface"]},more:[]}] else [] end)
             + (if ($others|length)>0 then [{id:($target+":others"),text:("also in force here: " + ($others|join(", "))),
@@ -83,9 +83,18 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
 provide_firewall_rows() {
     if firewall_status > "$TMP/firewall.state"; then
         firewall_rows "$TMP/firewall.state"
+        firewall_last "$TMP/firewall.state"
     else
         firewall_unavailable "$TMP/firewall.state"
     fi
+}
+firewall_last() {   # STATE_FILE -- keep what the page just read as one word and the time, for network's firewall row
+    # (#a6-home-redesign, line 138): on, off or interrupted; a trial keeps the last one. Display only: nothing acts on it.
+    _flw=$(jq -r 'if .status=="unresolved" or .status=="adoptable" then "interrupted" elif .status=="trial" then empty
+        elif .policy.enabled == true then "on" elif .policy.enabled == false then "off" else empty end' "$1" 2>/dev/null) || return 0
+    [ -n "$_flw" ] || return 0
+    mkdir -p "$STATE_DIR" 2>/dev/null && printf '%s %s\n' "$_flw" "$(date +%s)" > "$STATE_DIR/firewall.last.$$" \
+        && mv -f "$STATE_DIR/firewall.last.$$" "$STATE_DIR/firewall.last" 2>/dev/null || rm -f "$STATE_DIR/firewall.last.$$"
 }
 firewall_unavailable() {   # A failed call cannot trigger another native authentication prompt.
     # What spark-shell on desktop still has to set up is said whole, with the way there: system's check runs the fix

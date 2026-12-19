@@ -869,7 +869,7 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
     );
     app.set_draft("");
     app.reply = None;
-    // the way to the model's page: settings, connections, the model's row
+    // the way to the model's page: settings, spark, the model's row (connections is spark since the 16 pages)
     let open = |app: &mut App, words: &str| {
         let (buf, drawn, _) = draw(app, 60, 40);
         let rows: Vec<String> = drawn.picks.iter().map(|(y, _)| text(&buf, *y).trim().to_string()).collect();
@@ -883,32 +883,30 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
         app.enter();
     };
     app.view = View::Dest(SETTINGS_DEST);
-    open(&mut app, "connections");
+    open(&mut app, "spark");
     assert_eq!(app.view, View::Connections);
     // the row under the model heading names the model and where it runs
     open(&mut app, "gemma4-26b-a4b");
     assert_eq!(app.view, View::Models);
     let items = app.items();
-    assert!(matches!(&items[0], Item::Heading(h) if h == "asking"), "{:?}", items.first());
-    assert!(matches!(items[1], Item::ModelOpt), "one row, a switch: {:?}", items[1]);
+    // the switch leads the page, no heading over it (line 076)
+    assert!(matches!(items[0], Item::ModelOpt), "one row, a switch: {:?}", items[0]);
     let (buf, drawn, pal) = draw(&mut app, 60, 40);
     let row = |app: &App, drawn: &Drawn| {
         let at = drawn.picks.iter().find(|(_, n)| matches!(app.picks()[*n], Item::ModelOpt));
         *at.expect("the asking row")
     };
     let (y, n) = row(&app, &drawn);
-    assert!(
-        text(&buf, y).contains("a model answers") && text(&buf, y).contains("off"),
-        "{:?}",
-        text(&buf, y)
-    );
+    assert!(text(&buf, y).contains("answers") && text(&buf, y).contains("off"), "{:?}", text(&buf, y));
     app.light(n);
     app.enter();
     assert!(app.model_on, "the choice applies at once");
     assert_eq!(app.view, View::Models, "and the page stays, as every switch's does");
     let (buf, drawn, _) = draw(&mut app, 60, 40);
     let (y, _) = row(&app, &drawn);
-    let x = (0..60).find(|x| buf[(*x, y)].symbol() == app.glyphs.dot).expect("on is a dot");
+    let x = (0..60)
+        .find(|x| buf[(*x, y)].symbol() == app.glyphs.gauge_on)
+        .expect("on is two filled cells (line 046)");
     assert_eq!(buf[(x, y)].fg, pal.accent, "in the accent");
     app.escape();
     assert_eq!(app.view, View::Connections);
@@ -1128,24 +1126,18 @@ fn a_wrapped_key_bar_takes_the_air_above_it_and_leaves_the_last_row_empty() {
     app.enter();
     assert!(common::pump(&mut app, &rx, |a| a.folder.is_some()), "the folder opens: {:?}", app.view);
     assert!(matches!(app.view, View::Folder(0, _)), "{:?}", app.view);
-    // the files' keys: one line at 120 cells, two at 60 and under
-    let (buf, drawn, _) = draw(&mut app, 120, 40);
-    let keys = text(&buf, keys_y(40));
-    assert!(keys.contains("Esc") && keys.contains("F9"), "wide, one line of keys: {:?}", keys);
-    assert!(text(&buf, 39).trim().is_empty(), "the last row is empty");
-    assert!(drawn.keys.iter().all(|k| k.2 == keys_y(40)));
-    let (buf, drawn, _) = draw(&mut app, 60, 40);
-    assert!(text(&buf, 39).trim().is_empty(), "the last row is still empty: {:?}", text(&buf, 39));
-    assert!(text(&buf, 37).contains("Esc"), "the first line of keys at h-3: {:?}", text(&buf, 37));
-    assert!(text(&buf, 38).contains("F9"), "the second at h-2: {:?}", text(&buf, 38));
-    assert!(text(&buf, 36).contains("\u{2500}"), "the plain rule above them where it was");
-    assert!(drawn.keys.iter().all(|k| k.2 == 37 || k.2 == 38), "{:?}", drawn.keys);
+    // the files' keys: the four places on one line, at 120 cells and at 60 (line 103)
+    for w in [120, 60] {
+        let (buf, drawn, _) = draw(&mut app, w, 40);
+        let keys = text(&buf, keys_y(40));
+        assert!(keys.contains("Esc") && keys.contains("F9"), "{w}: one line of keys: {:?}", keys);
+        assert!(text(&buf, 39).trim().is_empty(), "the last row is empty");
+        assert!(drawn.keys.iter().all(|k| k.2 == keys_y(40)));
+    }
     let (buf, drawn, _) = draw(&mut app, 36, 20);
     assert!(text(&buf, 19).trim().is_empty(), "narrow, the last row is still empty: {:?}", text(&buf, 19));
-    assert!(text(&buf, 17).contains("Esc"), "the first line of keys at h-3: {:?}", text(&buf, 17));
-    assert!(text(&buf, 18).contains("F4"), "the second at h-2, what fits: {:?}", text(&buf, 18));
-    assert!(text(&buf, 16).contains("\u{2500}"), "the plain rule above them where it was");
-    assert!(drawn.keys.iter().all(|k| k.2 == 17 || k.2 == 18), "{:?}", drawn.keys);
+    assert!(text(&buf, keys_y(20)).contains("Esc"), "the keys at h-2: {:?}", text(&buf, keys_y(20)));
+    assert!(drawn.keys.iter().all(|k| k.2 == keys_y(20)), "{:?}", drawn.keys);
 }
 
 #[test]

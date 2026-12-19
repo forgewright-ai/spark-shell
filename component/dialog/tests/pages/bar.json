@@ -1,0 +1,654 @@
+{
+  "title": "bar",
+  "state": "shown at the top of the screen",
+  "rows": [
+    {
+      "id": "bar:show:top",
+      "sign": "check",
+      "text": "top",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "place",
+      "row_kind": "fact"
+    },
+    {
+      "id": "bar:bottom",
+      "sign": "blank",
+      "text": "bottom",
+      "tool": {
+        "name": "bar_bottom",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "place",
+      "row_kind": "does"
+    },
+    {
+      "id": "bar:off",
+      "sign": "blank",
+      "text": "hidden",
+      "tool": {
+        "name": "bar_off",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "place",
+      "row_kind": "does"
+    },
+    {
+      "id": "bar:row:size",
+      "sign": "blank",
+      "text": "size",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "auto 12",
+            "sent": "auto"
+          },
+          {
+            "shown": "6",
+            "sent": "6"
+          },
+          {
+            "shown": "7",
+            "sent": "7"
+          },
+          {
+            "shown": "8",
+            "sent": "8"
+          },
+          {
+            "shown": "9",
+            "sent": "9"
+          },
+          {
+            "shown": "10",
+            "sent": "10"
+          },
+          {
+            "shown": "11",
+            "sent": "11"
+          },
+          {
+            "shown": "12",
+            "sent": "12"
+          },
+          {
+            "shown": "13",
+            "sent": "13"
+          },
+          {
+            "shown": "14",
+            "sent": "14"
+          },
+          {
+            "shown": "15",
+            "sent": "15"
+          },
+          {
+            "shown": "16",
+            "sent": "16"
+          },
+          {
+            "shown": "17",
+            "sent": "17"
+          },
+          {
+            "shown": "18",
+            "sent": "18"
+          },
+          {
+            "shown": "19",
+            "sent": "19"
+          },
+          {
+            "shown": "20",
+            "sent": "20"
+          },
+          {
+            "shown": "21",
+            "sent": "21"
+          },
+          {
+            "shown": "22",
+            "sent": "22"
+          },
+          {
+            "shown": "23",
+            "sent": "23"
+          },
+          {
+            "shown": "24",
+            "sent": "24"
+          },
+          {
+            "shown": "25",
+            "sent": "25"
+          },
+          {
+            "shown": "26",
+            "sent": "26"
+          },
+          {
+            "shown": "27",
+            "sent": "27"
+          },
+          {
+            "shown": "28",
+            "sent": "28"
+          },
+          {
+            "shown": "29",
+            "sent": "29"
+          },
+          {
+            "shown": "30",
+            "sent": "30"
+          },
+          {
+            "shown": "31",
+            "sent": "31"
+          },
+          {
+            "shown": "32",
+            "sent": "32"
+          },
+          {
+            "shown": "33",
+            "sent": "33"
+          },
+          {
+            "shown": "34",
+            "sent": "34"
+          },
+          {
+            "shown": "35",
+            "sent": "35"
+          },
+          {
+            "shown": "36",
+            "sent": "36"
+          },
+          {
+            "shown": "37",
+            "sent": "37"
+          },
+          {
+            "shown": "38",
+            "sent": "38"
+          },
+          {
+            "shown": "39",
+            "sent": "39"
+          },
+          {
+            "shown": "40",
+            "sent": "40"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "bar_size",
+          "arguments": {}
+        },
+        "key": "size",
+        "words": [
+          "smaller",
+          "bigger"
+        ],
+        "kind": "size"
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "bar:row:workspaces",
+      "sign": "blank",
+      "text": "workspaces",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "1",
+            "sent": "1"
+          },
+          {
+            "shown": "2",
+            "sent": "2"
+          },
+          {
+            "shown": "3",
+            "sent": "3"
+          },
+          {
+            "shown": "4",
+            "sent": "4"
+          },
+          {
+            "shown": "5",
+            "sent": "5"
+          },
+          {
+            "shown": "6",
+            "sent": "6"
+          },
+          {
+            "shown": "7",
+            "sent": "7"
+          },
+          {
+            "shown": "8",
+            "sent": "8"
+          },
+          {
+            "shown": "9",
+            "sent": "9"
+          },
+          {
+            "shown": "10",
+            "sent": "10"
+          }
+        ],
+        "at": 4,
+        "set": {
+          "name": "bar_workspaces",
+          "arguments": {}
+        },
+        "key": "count",
+        "words": [
+          "fewer",
+          "more"
+        ]
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "bar:row:show",
+      "sign": "blank",
+      "text": "show",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "the theme gives icons"
+      ],
+      "children": null,
+      "group": null,
+      "step": {
+        "values": [
+          {
+            "shown": "icons",
+            "sent": "icons"
+          },
+          {
+            "shown": "names",
+            "sent": "names"
+          },
+          {
+            "shown": "the theme's",
+            "sent": "theme"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "bar_view",
+          "arguments": {}
+        },
+        "key": "state",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "list"
+      },
+      "row_kind": "choice"
+    },
+    {
+      "id": "bar:row:tray",
+      "sign": "blank",
+      "text": "system tray",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "bar_tray",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "bar_tray",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "bar:row:motion",
+      "sign": "blank",
+      "text": "motion",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "switch": {
+        "on": true,
+        "turn_on": {
+          "name": "bar_motion",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "bar_motion",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    },
+    {
+      "id": "bar:row:pad-place",
+      "sign": "blank",
+      "text": "place",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "pad",
+      "step": {
+        "values": [
+          {
+            "shown": "on the bar",
+            "sent": "bar"
+          },
+          {
+            "shown": "top",
+            "sent": "top center"
+          },
+          {
+            "shown": "bottom",
+            "sent": "bottom center"
+          },
+          {
+            "shown": "left",
+            "sent": "left center"
+          },
+          {
+            "shown": "right",
+            "sent": "right center"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "pad_place",
+          "arguments": {
+            "width": "0",
+            "side": "36",
+            "height": "0"
+          }
+        },
+        "key": "place",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "list"
+      },
+      "row_kind": "choice"
+    },
+    {
+      "id": "bar:row:pad-width",
+      "sign": "blank",
+      "text": "width",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "pad",
+      "step": {
+        "values": [
+          {
+            "shown": "full",
+            "sent": "0"
+          },
+          {
+            "shown": "240 px",
+            "sent": "240"
+          },
+          {
+            "shown": "360 px",
+            "sent": "360"
+          },
+          {
+            "shown": "480 px",
+            "sent": "480"
+          },
+          {
+            "shown": "720 px",
+            "sent": "720"
+          },
+          {
+            "shown": "960 px",
+            "sent": "960"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "pad_place",
+          "arguments": {
+            "side": "36",
+            "height": "0",
+            "place": "bar"
+          }
+        },
+        "key": "width",
+        "words": [
+          "less",
+          "more"
+        ],
+        "number": true
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "bar:row:pad-side",
+      "sign": "blank",
+      "text": "width at a side",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "pad",
+      "step": {
+        "values": [
+          {
+            "shown": "36 px",
+            "sent": "36"
+          },
+          {
+            "shown": "72 px",
+            "sent": "72"
+          },
+          {
+            "shown": "108 px",
+            "sent": "108"
+          },
+          {
+            "shown": "144 px",
+            "sent": "144"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "pad_place",
+          "arguments": {
+            "width": "0",
+            "height": "0",
+            "place": "bar"
+          }
+        },
+        "key": "side",
+        "words": [
+          "less",
+          "more"
+        ],
+        "number": true
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "bar:row:pad-height",
+      "sign": "blank",
+      "text": "height",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "pad",
+      "step": {
+        "values": [
+          {
+            "shown": "as needed",
+            "sent": "0"
+          },
+          {
+            "shown": "72 px",
+            "sent": "72"
+          },
+          {
+            "shown": "108 px",
+            "sent": "108"
+          },
+          {
+            "shown": "144 px",
+            "sent": "144"
+          },
+          {
+            "shown": "216 px",
+            "sent": "216"
+          }
+        ],
+        "at": 0,
+        "set": {
+          "name": "pad_place",
+          "arguments": {
+            "width": "0",
+            "side": "36",
+            "place": "bar"
+          }
+        },
+        "key": "height",
+        "words": [
+          "less",
+          "more"
+        ],
+        "number": true
+      },
+      "row_kind": "amount"
+    },
+    {
+      "id": "bar:row:pad-show",
+      "sign": "blank",
+      "text": "show",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "the theme gives icons"
+      ],
+      "children": null,
+      "group": "pad",
+      "step": {
+        "values": [
+          {
+            "shown": "icons",
+            "sent": "icons"
+          },
+          {
+            "shown": "names",
+            "sent": "names"
+          },
+          {
+            "shown": "the theme's",
+            "sent": "theme"
+          }
+        ],
+        "at": 2,
+        "set": {
+          "name": "pad_view",
+          "arguments": {}
+        },
+        "key": "view",
+        "words": [
+          "back",
+          "next"
+        ],
+        "kind": "list"
+      },
+      "row_kind": "choice"
+    },
+    {
+      "id": "bar:row:pad-band",
+      "sign": "blank",
+      "text": "band",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "pad",
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "pad_band",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "pad_band",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch"
+    }
+  ],
+  "short": [
+    "bar:show:top",
+    "bar:bottom",
+    "bar:off",
+    "bar:row:size",
+    "bar:row:workspaces",
+    "bar:row:show",
+    "bar:row:tray",
+    "bar:row:motion",
+    "bar:row:pad-place",
+    "bar:row:pad-width",
+    "bar:row:pad-side",
+    "bar:row:pad-height",
+    "bar:row:pad-show",
+    "bar:row:pad-band"
+  ]
+}

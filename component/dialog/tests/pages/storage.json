@@ -1,0 +1,85 @@
+{
+  "title": "storage",
+  "state": "1 drive",
+  "rows": [
+    {
+      "id": "storage:open fs:b47bd78863771f5a5c707dab59bfab97857167667de3c2e060aa157c527105ab",
+      "sign": "dot",
+      "text": "STICK",
+      "tool": {
+        "name": "storage_open",
+        "arguments": {
+          "name": "fs:b47bd78863771f5a5c707dab59bfab97857167667de3c2e060aa157c527105ab"
+        }
+      },
+      "more": [
+        {
+          "name": "storage_unmount",
+          "arguments": {
+            "name": "fs:b47bd78863771f5a5c707dab59bfab97857167667de3c2e060aa157c527105ab"
+          },
+          "said": "unmount"
+        },
+        {
+          "name": "storage_eject",
+          "arguments": {
+            "name": "drive:f676427483470f4fce7379afd20672bf320dd5aff832e2579d89d0ff9e7f1fa5"
+          },
+          "said": "eject"
+        }
+      ],
+      "columns": [
+        "190.7 GB free"
+      ],
+      "children": null,
+      "group": "SanDisk Ultra (sdb)",
+      "page": "spark-shell://storage/page/c3RvcmFnZTpvcGVuIGZzOmI0N2JkNzg4NjM3NzFmNWE1YzcwN2RhYjU5YmZhYjk3ODU3MTY3NjY3ZGUzYzJlMDYwYWExNTdjNTI3MTA1YWI",
+      "row_kind": "goes"
+    },
+    {
+      "id": "storage:row:here",
+      "sign": "blank",
+      "text": "476.8 GB, 190.7 GB free",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "this computer",
+      "row_kind": "fact"
+    },
+    {
+      "id": "storage:row:disk-sda",
+      "sign": "blank",
+      "text": "sda",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "Fixture Disk, 476.9 GB"
+      ],
+      "children": null,
+      "group": "disks",
+      "row_kind": "fact"
+    },
+    {
+      "id": "storage:row:part-sda1",
+      "sign": "blank",
+      "text": "sda1",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "476.9 GB, ext4, mounted at /, 190.7 GB free"
+      ],
+      "children": null,
+      "group": "disks",
+      "row_kind": "fact"
+    }
+  ],
+  "short": [
+    "storage:open fs:b47bd78863771f5a5c707dab59bfab97857167667de3c2e060aa157c527105ab",
+    "storage:unmount fs:b47bd78863771f5a5c707dab59bfab97857167667de3c2e060aa157c527105ab",
+    "storage:eject drive:f676427483470f4fce7379afd20672bf320dd5aff832e2579d89d0ff9e7f1fa5",
+    "storage:row:here",
+    "storage:row:disk-sda",
+    "storage:row:part-sda1"
+  ]
+}

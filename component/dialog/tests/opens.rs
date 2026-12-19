@@ -2,7 +2,7 @@
 //! is lit and Enter is pressed: the row goes to a page exactly when App::opens_page said so, which is all the window and
 //! the grid ask before they draw one. An object has none, whatever Enter opens: it is selected first.
 mod common;
-use common::{frame, nord, MUTED};
+use common::{frame, nord};
 use serde_json::{json, Value};
 use spark_dialog::app::{App, Config, HintKey, Item, Provider, View};
 use spark_dialog::grid::{Buffer, Rect};
@@ -128,7 +128,7 @@ fn the_window_and_the_grid_draw_the_themes_sign_on_the_same_rows() {
     let lines: Vec<String> = (0..40).map(|y| (0..76).map(|x| buf[(x, y)].symbol().to_string()).collect()).collect();
     for (text, open) in says.iter().filter(|(t, _)| t != "names to choose" && t != "a switch") {
         let y = drawn.iter().find(|w| w.0 == *text).unwrap_or_else(|| panic!("{text} is not drawn")).2;
-        let sign = drawn.iter().any(|w| w.0 == opens && (w.2 - y).abs() < 8.0 && w.4 == MUTED);
+        let sign = common::chevron_beside(&s, y);
         assert_eq!(sign, *open, "window: {text}");
         let line = lines
             .iter()
@@ -147,6 +147,7 @@ fn a_row_of_steps_marks_the_list_it_opens_and_the_view_not_the_acts() {
         {"name": "t_run", "arguments": {}, "said": "run it"}
     ]);
     let mut a = at(vec![row("steps", json!({"more": more, "page": "spark-shell://system/page/x"}))]);
+    a.pixels = false; // the terminal lists a row's steps as a list of their own; a window and full screen the panel
     light(&mut a, "steps");
     a.hint_key(HintKey::Actions);
     assert_eq!(a.view, View::Steps(0));
@@ -166,9 +167,10 @@ fn the_actions_beside_a_page_wear_the_chevron_and_keep_their_keys_in_line() {
     let mut a = at(vec![row("updates", with)]);
     light(&mut a, "updates");
     let s = frame(&mut a, 1920.0, 1080.0);
-    let right: Vec<_> = common::words(&s).into_iter().filter(|w| w.1 > 1500.0).collect();
+    let right: Vec<_> = common::words(&s).into_iter().filter(|w| w.1 > 1240.0).collect(); // full screen's third column (line 134)
     let line = |text: &str| right.iter().find(|w| w.0 == text).unwrap_or_else(|| panic!("no {text} in {right:?}")).2;
-    let sign = |text: &str| right.iter().any(|w| w.0 == a.glyphs.opens && (w.2 - line(text)).abs() < 8.0);
+    // in the third column alone: the first column's places wear theirs on the same lines (line 028)
+    let sign = |text: &str| common::drawn(&s, "opens").iter().any(|(x, y, _)| *x > 1240.0 && (y - line(text)).abs() < 12.0);
     assert_eq!(["open", "view", "run it", "choose one"].map(sign), [true, true, false, true]);
     // one width of letter for the two-letter keys: their left edges are one column
     let keys: Vec<f64> = ["F3", "F8", "F6"].iter().map(|k| right.iter().find(|w| w.0 == *k).unwrap().1).collect();
@@ -184,7 +186,7 @@ fn the_actions_beside_a_page_name_the_view_once() {
     let s = frame(&mut a, 1920.0, 1080.0);
     let views = common::words(&s)
         .into_iter()
-        .filter(|w| w.1 > 1500.0 && w.0.to_lowercase().contains("view"))
+        .filter(|w| w.1 > 1240.0 && w.0.to_lowercase().contains("view"))
         .count();
     assert_eq!(views, 1, "{:?}", common::words(&s));
 }

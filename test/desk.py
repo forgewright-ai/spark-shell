@@ -304,6 +304,18 @@ class Desktop:
                     continue
         return found
 
+    def locks(self):
+        """This run's dialog locks: never the machine's own, which a proof on the box may see while its screen is locked"""
+        found = []
+        for pid in self.ours():
+            try:
+                words = Path("/proc/%d/cmdline" % pid).read_bytes().split(b"\0")
+            except OSError:
+                continue
+            if len(words) > 1 and words[0].endswith(b"spark-dialog") and words[1] == b"lock":
+                found.append(pid)
+        return found
+
     def census(self):
         """The desktop's own programs that run: name -> [(pid, file, whether that file is gone)]."""
         got = {name: [] for name in PARTS}

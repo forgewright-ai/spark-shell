@@ -34,18 +34,6 @@ def ok(cond, what, detail=""):
         failed += 1
 
 
-def locks():
-    found = []
-    for p in Path("/proc").glob("[0-9]*"):
-        try:
-            words = (p / "cmdline").read_bytes().split(b"\0")
-        except OSError:
-            continue
-        if len(words) > 1 and words[0].endswith(b"spark-dialog") and words[1] == b"lock":
-            found.append(int(p.name))
-    return found
-
-
 def changed(a, b, x0, y0, w):
     """-> the box (x, y, w, h) where two grabs of one area differ, in screen pixels; None when they do not"""
     xs, ys = [], []
@@ -137,7 +125,7 @@ def main():
 
         # locked: the card is not over the lock. The same corner with the card dismissed is the lock's own
         d.shell("desktop", "lock")
-        d.until(lambda: len(locks()) == 1, "the dialog's lock up")
+        d.until(lambda: len(d.locks()) == 1, "the dialog's lock up")
         time.sleep(2)
         d.sh("grim", str(out / "03-locked-s1-card-not-over-the-lock.png"))
         with_card = corner()

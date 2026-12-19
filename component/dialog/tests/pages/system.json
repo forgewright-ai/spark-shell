@@ -1,0 +1,104 @@
+{
+  "title": "system",
+  "state": "",
+  "rows": [
+    {
+      "id": "system:check",
+      "sign": "blank",
+      "text": "check",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "10 problems"
+      ],
+      "children": "spark-shell://system/rows/check",
+      "group": null,
+      "line": "check \u00b7 test the setup and fix problems",
+      "page": "spark-shell://system/page/c3lzdGVtOmNoZWNr",
+      "row_kind": "goes"
+    },
+    {
+      "id": "system:updates",
+      "sign": "blank",
+      "text": "updates",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "v0.227.2, released 18 Dec 2026"
+      ],
+      "children": "spark-shell://system/rows/updates",
+      "group": null,
+      "line": "updates \u00b7 update spark-shell and the system",
+      "page": "spark-shell://system/page/c3lzdGVtOnVwZGF0ZXM",
+      "row_kind": "goes"
+    },
+    {
+      "id": "system:space",
+      "sign": "blank",
+      "text": "space",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "190.7 GB free"
+      ],
+      "children": "spark-shell://system/rows/space",
+      "group": null,
+      "line": "space \u00b7 see what uses the disk",
+      "page": "spark-shell://system/page/c3lzdGVtOnNwYWNl",
+      "row_kind": "goes"
+    },
+    {
+      "id": "system:running",
+      "sign": "blank",
+      "text": "running",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "0 processes"
+      ],
+      "children": "spark-shell://system/rows/running",
+      "group": null,
+      "line": "running \u00b7 see what uses the cpu and memory",
+      "page": "spark-shell://system/page/c3lzdGVtOnJ1bm5pbmc",
+      "row_kind": "goes"
+    },
+    {
+      "id": "system:software",
+      "sign": "blank",
+      "text": "software",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "no package list"
+      ],
+      "children": "spark-shell://system/rows/software",
+      "group": null,
+      "line": "software \u00b7 installed packages and their licenses",
+      "page": "spark-shell://system/page/c3lzdGVtOnNvZnR3YXJl",
+      "row_kind": "goes"
+    },
+    {
+      "id": "system:about",
+      "sign": "blank",
+      "text": "about",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "Linux"
+      ],
+      "children": "spark-shell://system/rows/details",
+      "group": null,
+      "line": "about \u00b7 the machine, the project, the license, the credits",
+      "page": "spark-shell://system/page/c3lzdGVtOmFib3V0",
+      "row_kind": "goes"
+    }
+  ],
+  "short": [
+    "system:check",
+    "system:updates",
+    "system:space",
+    "system:running",
+    "system:software",
+    "system:about"
+  ]
+}

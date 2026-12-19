@@ -1,0 +1,135 @@
+{
+  "title": "files",
+  "kinds": {
+    "file": {
+      "tool": {
+        "name": "files_open",
+        "said": "open"
+      },
+      "more": [
+        {
+          "name": "files_app",
+          "said": "open in app"
+        },
+        {
+          "name": "files_preview",
+          "said": "view"
+        },
+        {
+          "name": "files_attach",
+          "said": "attach"
+        },
+        {
+          "name": "files_rename",
+          "ask": [
+            "name"
+          ],
+          "said": "rename"
+        },
+        {
+          "name": "files_move",
+          "pick": "to",
+          "said": "move to a folder"
+        },
+        {
+          "name": "files_copy",
+          "pick": "to",
+          "said": "copy to a folder"
+        },
+        {
+          "name": "files_trash",
+          "said": "trash"
+        },
+        {
+          "name": "files_compress",
+          "said": "compress"
+        }
+      ]
+    },
+    "archive": {
+      "tool": {
+        "name": "files_extract",
+        "said": "extract"
+      },
+      "more": [
+        {
+          "name": "files_app",
+          "said": "open in app"
+        },
+        {
+          "name": "files_preview",
+          "said": "view"
+        },
+        {
+          "name": "files_attach",
+          "said": "attach"
+        },
+        {
+          "name": "files_rename",
+          "ask": [
+            "name"
+          ],
+          "said": "rename"
+        },
+        {
+          "name": "files_move",
+          "pick": "to",
+          "said": "move to a folder"
+        },
+        {
+          "name": "files_copy",
+          "pick": "to",
+          "said": "copy to a folder"
+        },
+        {
+          "name": "files_trash",
+          "said": "trash"
+        }
+      ]
+    },
+    "dir": {
+      "more": [
+        {
+          "name": "files_rename",
+          "ask": [
+            "name"
+          ],
+          "said": "rename"
+        },
+        {
+          "name": "files_move",
+          "pick": "to",
+          "said": "move to a folder"
+        },
+        {
+          "name": "files_copy",
+          "pick": "to",
+          "said": "copy to a folder"
+        },
+        {
+          "name": "files_trash",
+          "said": "trash"
+        },
+        {
+          "name": "files_compress",
+          "said": "compress"
+        }
+      ]
+    },
+    "trashed": {
+      "tool": {
+        "name": "files_restore",
+        "said": "restore"
+      },
+      "more": [
+        {
+          "name": "files_purge",
+          "said": "delete for good"
+        }
+      ]
+    }
+  },
+  "rows": [],
+  "short": [],
+  "state": "15 items in ~"
+}

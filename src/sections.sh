@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the sections: a title, the rows and the act each
-# reads: APPS BAR_SYS FILES_FOUND_MAX LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
+# reads: APPS BAR_SYS FILES_FOUND_MAX LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN ROOT SCRUB_JQ TAB TMP US WALL_GROUND_SAID
 # a row is MARK<tab>TEXT<tab>ACTION [ARG]: the mark a sign or -, a
 # look-only row carries `show`
 panel_title() {   # panel_title SECTION -> the lines that say what opened the panel; glance: the date, the facts, an alarm line
@@ -165,16 +165,19 @@ EOF
     printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"
 }
 panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
-    [ -n "$(bar_wired)" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no wired network port on this machine')"; return 0; }   # said, as wi-fi and vpn say theirs: the page was blank
+    [ -n "$(bar_wired)" ] || { printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no wired network here')"; return 0; }   # why the page is empty (line 162)
     for i in $(bar_wired); do
         printf -- '-\t%s\tnetwork-settings %s\n' "$(tl 'settings for %s' "$i")" "$i"
         [ "$(cat "$BAR_SYS/class/net/$i/carrier" 2>/dev/null)" = 1 ] || { printf -- '-\t%s\tshow\t||||carrier\n' "$(tl 'wire %s: no carrier' "$i")"; continue; }
-        _ad=$(bar_addr "$i"); [ -z "$_ad" ] || printf -- '-\t%s\tshow\t||||address\n' "$(tl 'address %s' "$_ad")"
-        _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || printf -- '-\t%s\tshow\t||||speed\n' "$(tl 'speed %s Mb/s' "$_sp")"
-        _gw=$(ip -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}'); [ -z "$_gw" ] || printf -- '-\t%s\tshow\t||||gateway\n' "$(tl 'gateway %s' "$_gw")"
-        _ns=$(awk '$1 == "nameserver" {print $2; exit}' /etc/resolv.conf 2>/dev/null); [ -z "$_ns" ] || printf -- '-\t%s\tshow\t||||name-server\n' "$(tl 'name server %s' "$_ns")"
+        _ad=$(bar_addr "$i"); [ -z "$_ad" ] || lan_fact address 'address' "$_ad" "$(tl 'address %s' "$_ad")"
+        _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || lan_fact speed 'speed' "$_sp Mb/s" "$(tl 'speed %s Mb/s' "$_sp")"
+        _gw=$(ip -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}'); [ -z "$_gw" ] || lan_fact gateway 'gateway' "$_gw" "$(tl 'gateway %s' "$_gw")"
+        _ns=$(awk '$1 == "nameserver" {print $2; exit}' "$ROOT/etc/resolv.conf" 2>/dev/null); [ -z "$_ns" ] || lan_fact name-server 'name server' "$_ns" "$(tl 'name server %s' "$_ns")"
         break
     done
+}
+lan_fact() {   # lan_fact KEY NAME VALUE LINE -- on home's page (PANEL_FACTS) a fact, its name and its value (line 154); else the panel's LINE
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||%s\n' "$(tl "$2")" "$3" "$1"; else printf -- '-\t%s\tshow\t||||%s\n' "$4" "$1"; fi
 }
 panel_rows_wifi() {   # one row a network: the one in use, the saved ones in reach, the strongest others (three unless full), then the saved ones out of reach (a hidden one is joined from there)
     [ -n "$(wifi_tool)" ] || {
@@ -211,12 +214,11 @@ panel_rows_wifi() {   # one row a network: the one in use, the saved ones in rea
         | [$saved[] | . as $p | (.name | clean | if . == "" then "unnamed network" else . end) as $n
             | ($around | map(select(fits($p)) | .strength) | max) as $level
             | {rank: (if $p.connected then 0 elif $level != null or $failed != "" then 1 else 3 end), level: ($level // 0), name: $n,
-               # saved is a column, as not in reach is: a tick inside the name read as part of it ("old \u2713 saved")
-               lines: (if ($p.mutable | not) then [[(if $p.connected then $dot else "-" end), $n, "show", (if $p.connected then "" else "|saved" end) + "|||saved-" + ($p | key)]]
+               lines: (if ($p.mutable | not) then [[(if $p.connected then $dot else "-" end), $n + (if $p.connected then "" else " " + $tick + " saved" end), "show", "||||saved-" + ($p | key)]]
                        elif $p.connected then [[$dot, $n, "disconnect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
-                       elif $level != null then [[$ring, $n + " " + ($level | bars), "connect " + $p.id, "|saved"], ["-", "forget " + $n, "forget " + $p.id]]
-                       elif $failed != "" then [[$ring, $n, "connect " + $p.id, "|saved"], ["-", "forget " + $n, "forget " + $p.id]]
-                       else [["-", $n, "connect " + $p.id, "|saved, not in reach"], ["-", "forget " + $n, "forget " + $p.id]] end)}] as $known
+                       elif $level != null then [[$ring, $n + " " + ($level | bars) + " " + $tick + " saved", "connect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
+                       elif $failed != "" then [[$ring, $n + " " + $tick + " saved", "connect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
+                       else [["-", $n + " " + $tick + " saved", "connect " + $p.id, "|not in reach"], ["-", "forget " + $n, "forget " + $p.id]] end)}] as $known
         | ($around | map(select((.connected | not) and (. as $a | any($saved[]; . as $p | $a | fits($p)) | not)))
             | group_by([.ssid_hex, .security]) | map(sort_by(-(.strength | step), .native) | first) | sort_by(-(.strength | step), .name, .security)) as $near
         | (if $full == "full" then $near else $near[:3] end) as $shown
@@ -262,20 +264,29 @@ panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use
     [ "$_lv" = - ] || [ -z "$_lv" ] || { if [ "$_m" = 1 ]; then printf -- '-\t%s\tunmute\n' "$(tl 'unmute')"; else printf -- '-\t%s\tmute\n' "$(tl 'mute')"; fi
         [ "${2:-}" != full ] || printf -- '-\t%s\tadjust 5\n-\t%s\tadjust -5\n' "$(tl 'louder')" "$(tl 'quieter')"; }   # the volume keys' steps, on the page: a keyboard with no volume keys has them too
 }
-panel_rows_bat() {   # the charge and its state, the time left, then health, cycles and power on Linux
+panel_rows_bat() {   # the charge and its state, the time left, then health, cycles and power on Linux; on home's page each is a fact, a name and its value (line 154)
     if [ "$OS" = Darwin ]; then
         _b=$(bar_power); [ -n "$_b" ] || { printf -- '-\tno battery reported by macOS\tshow\t||||none\n'; return 0; }
-        printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "${_b%% *}" "$PANEL_SEP" "${_b#* }"
-        _left=$(bat_left); [ -z "$_left" ] || printf -- '-\t%s\tshow\t||||left\n' "$_left"
+        bat_charge_rows "${_b%% *}" "${_b#* }"
         return 0
     fi
     _d=$(bat_dir); [ -n "$_d" ] || { printf -- '-\tno battery\tshow\t||||none\n'; return 0; }
-    printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "$(bat_num capacity)" "$PANEL_SEP" "$(panel_lower "$(bat_num status)")"
-    _left=$(bat_left); [ -z "$_left" ] || printf -- '-\t%s\tshow\t||||left\n' "$_left"
+    bat_charge_rows "$(bat_num capacity)" "$(panel_lower "$(bat_num status)")"
     _f=$(bat_num energy_full); _fd=$(bat_num energy_full_design); [ -n "$_f" ] || { _f=$(bat_num charge_full); _fd=$(bat_num charge_full_design); }
-    [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || printf -- '-\thealth %s%% of new\tshow\t||||health\n' $(( _f * 100 / _fd ))
-    _cy=$(bat_num cycle_count); [ -z "$_cy" ] || printf -- '-\tcycles %s\tshow\t||||cycles\n' "$_cy"
-    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || printf -- '-\tpower %s W\tshow\t||||power\n' "$(lang_num "$(awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')")"
+    [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || bat_fact health "$(( _f * 100 / _fd ))% of new"
+    _cy=$(bat_num cycle_count); [ -z "$_cy" ] || bat_fact cycles "$_cy"
+    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || bat_fact power "$(lang_num "$(awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')") W"
+}
+bat_charge_rows() {   # bat_charge_rows PERCENT STATE -- the charge, its state, then the time left
+    if [ "${PANEL_FACTS:-}" = 1 ]; then bat_fact charge "$1%"; bat_fact state "$2"
+    else printf -- '-\tcharge %s%% %s %s\tshow\t||||charge\n' "$1" "$PANEL_SEP" "$2"; fi
+    _left=$(bat_left); [ -n "$_left" ] || return 0
+    _lv=${_left%% *}; _ln='time left'; [ "$_left" = "$(tl '%s left' "$_lv")" ] || _ln='time to full'
+    if [ "${PANEL_FACTS:-}" = 1 ]; then bat_fact left "$_lv" "$_ln"; else printf -- '-\t%s\tshow\t||||left\n' "$_left"; fi
+}
+bat_fact() {   # bat_fact KEY VALUE [NAME] -- on home's page (PANEL_FACTS) a fact, its name and its value; else the panel's line, the name before the value
+    if [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\t|%s|||%s\n' "$(tl "${3:-$1}")" "$2" "$1"
+    else printf -- '-\t%s %s\tshow\t||||%s\n' "$1" "$2" "$1"; fi
 }
 panel_rows_theme() {   # the look: the palettes, the saved themes, the custom rows, then the settings; one `more` row unless full
     _sz=$(look_font_size)
@@ -308,6 +319,7 @@ panel_rows_theme() {   # the look: the palettes, the saved themes, the custom ro
     printf -- '-\ticon set\tshow\ttext and bar||||icon-set\n'   # a value left and right change: the dialog's signs, and the bar's on the desktop
     [ "$OS" = Darwin ] || printf -- '-\tfont\tshow\ttext and bar||||font\n'   # a value left and right change: Monaspace's five; a Mac's text is Terminal.app's
     [ -z "$_de" ] || printf -- '-\tdialog motion\tshow\tdialog||||dialog-motion\n'   # the dialog's transitions, opening their list
+    [ "$GALLERY_ONLINE" != on ] || printf -- '-\tread it from github.com\tshow\tgallery||||gallery-online\n'   # a switch, to turn off what a person said open to
     default_apps_rows   # Firefox and Thunderbird, where they are: a switch each
     # the screensaver: the savers that run here, the one in use checked, its check moving in place; then the clock over
     # the art while the art is in use, the one saver it acts on (v0.193: on display before, the clock on wallpaper)
@@ -479,13 +491,14 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
     # change how much of one the bar shows, Ctrl+Up and Ctrl+Down move it. Where sway's bar draws, it shows every one
     if [ -z "$(sparkbar_no_pins pin)" ]; then
         arrange_rows | while IFS="$TAB" read -r _brn _brt _brg _brr; do printf -- '-\t%s\tshow\t%s||||module-%s\n' "$_brt" "$_brg" "$_brn"; done   # a module's row by its name
-        printf '%s\t%s\tmove default\torder\n' "$PANEL_GO" "$(tl 'reset to default')"
+        printf -- '-\t%s\tmove default\n' "$(tl 'reset the bar')"   # the page's own action, its last row (#a6-home-redesign, line 132)
     fi
 }
 panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog
     printf -- '-\tsize\tshow\t||||size\n'   # Home's own text size, under no heading as the bar's (#a5-cascade part b)
     printf -- '-\tshow\tshow\tapps||||show\n-\tapp spacing\tshow\tapps||||app-spacing\n'
     printf -- '-\tsearch by meaning\tshow\tsearch||||semantic\n'
+    printf -- '-\tshow previews\tshow\tsearch||||previews\n'   # what a row shows, by itself, or on Space (#a6-home-redesign)
     printf -- '-\tclipboard history\tshow\tclipboard||||clipboard\n'
     printf -- '-\tattach\tshow\task||||attach\n-\tfile types\tshow\task||||types\n-\tmodel\tshow\task||||model\n'
     [ "$DIALOG_TALK" != yes ] || [ "$(accounts_ai)" = off ] || printf -- '-\ttalk\tshow\task||||talk\n'   # as the composer offers it: its page is the dialog's own

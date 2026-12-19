@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the wire: the MCP server on stdio, one process on fd 3
 # sets: PROVIDE_POLL PROVIDE_WATCHED WANT_UNDO
-# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
+# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO ROW_KINDS ROW_SAID SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
 rpc_result_file() {   # ID [FILE] -- a result from a file or stdin, without copying it through a shell argument
@@ -341,7 +341,7 @@ provide_resource() {   # provide_resource ID METHOD URI -- a read, a subscriptio
     [ "$3" = "spark-shell://$sec/rows" ] || { rpc_error "$1" -32002 "no resource at that uri"; return 0; }
     case $2 in
         resources/read) provide_thumb_seen; provide_rows "$sec" > "$TMP/rows.last"; provide_seen   # the gate's and the watcher's
-            rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
+            rpc_result "$1" "$(jq -c --arg u "$3" --slurpfile T "$(lang_json)" "$ROW_KINDS$ROW_SAID"' kinded | sentenced($T[0]) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
 
     esac
 }
@@ -393,12 +393,12 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
         theme:resources/read:spark-shell://theme/preview/?*)
             _ap=${3#spark-shell://theme/preview/}; _af=''
             case $_ap in *'?full=1') _ap=${_ap%'?full=1'}; _af=full ;; esac
-            if case $_ap in */*) appearance_preview_art "${_ap%%/*}" "${_ap#*/}" "$_af" ;; *) appearance_preview "$_ap" "$_af" ;; esac > "$TMP/theme.preview"; then
+            if case $_ap in exhibition/*) exhibition_poster "${_ap#*/}" "$_af" ;; */*) appearance_preview_art "${_ap%%/*}" "${_ap#*/}" "$_af" ;; *) appearance_preview "$_ap" "$_af" ;; esac > "$TMP/theme.preview"; then
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/theme.preview")"
             else rpc_error "$1" -32002 "no wallpaper at that uri"; fi ;;
-        theme:resources/read:spark-shell://theme/rows/palette/?*|theme:resources/read:spark-shell://theme/rows/exports/?*)
+        theme:resources/read:spark-shell://theme/rows/palette/?*|theme:resources/read:spark-shell://theme/rows/exports/?*|theme:resources/read:spark-shell://theme/rows/publish/?*)
             _path=${3#spark-shell://theme/rows/}
-            case ${_path%%/*} in palette) _read=appearance_palette ;; exports) _read=appearance_exports ;; esac
+            case ${_path%%/*} in palette) _read=appearance_palette ;; exports) _read=appearance_exports ;; publish) _read=appearance_publish ;; esac
             if "$_read" "${_path#*/}" > "$TMP/terminal.rows"; then
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/terminal.rows")"
             else rpc_error "$1" -32002 "no palette at that uri"; fi ;;
@@ -410,6 +410,8 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
             rpc_result "$1" "$(appearance_yours | jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}')" ;;
         theme:resources/read:spark-shell://theme/rows/gallery)
             rpc_result "$1" "$(appearance_gallery | jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}')" ;;
+        theme:resources/read:spark-shell://theme/rows/gallery/collection/online)
+            rpc_result "$1" "$(exhibition_online_rows | jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}')" ;;
         theme:resources/read:spark-shell://theme/rows/gallery/collection/*)
             if appearance_gallery_collection "${3#spark-shell://theme/rows/gallery/collection/}" > "$TMP/theme.room"; then
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/theme.room")"
@@ -518,7 +520,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     unset _field1 _field2 _field3 _field4 _field5
     case $_name in *[!a-z0-9_]*|[!a-z]*|'') rpc_error "$1" -32602 "no tool by that name"; return 0 ;; esac
     WIN_LABELS_READ=''   # each call reads the windows anew
-    { tool_spec "$_name" && [ "$_ts" = "$sec" ]; } || { rpc_error "$1" -32602 "no tool $_name in $sec"; return 0; }
+    { tool_spec "$_name" && { [ "$_ts" = "$sec" ] || provide_borrowed "$_name"; }; } || { rpc_error "$1" -32602 "no tool $_name in $sec"; return 0; }
     case $(provide_ai):$_th in
         off:*) rpc_error "$1" -32602 "the AI is off on this account: $_name is not run"; return 0 ;;
         read:*r*|act:*) ;;
@@ -533,13 +535,23 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     [ -z "$_protected" ] || provide_authorize "$1" "$_name" "$_args" || { rpc_error "$1" -32602 "$_name requires local human authorization for this call"; return 0; }
     [ "$_name" != notes_append ] || { provide_special "$1" provide_notes_append "$1" "$_args"; return 0; }
     case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac
+    case $_name in theme_keep|theme_let_go|theme_job|theme_job_stop) provide_special "$1" provide_exhibition_call "$1" "$_name" "$_args"; return 0 ;; esac
     [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
     [ "$sec" != clipboard ] || { provide_special "$1" provide_clipboard_call "$1" "$_name" "$_args"; return 0; }   # the history: its own steps, a person's alone
     [ "$sec" != passwords ] || { provide_special "$1" provide_vault_call "$1" "$_name" "$_args"; return 0; }   # the keyring: its own steps, a person's alone
     [ "$sec" != accounts ] || { provide_special "$1" provide_accounts_call "$1" "$_name" "$_args"; return 0; }   # the accounts: the root helper's steps, a person's alone
     [ "$sec" != vpn ] || { provide_special "$1" provide_vpn_call "$1" "$_name" "$_args"; return 0; }
     [ "$sec" != firewall ] || { provide_special "$1" provide_firewall_call "$1" "$_name" "$_args"; return 0; }
+    # a tool another section owns, on this page (provide_borrowed): it runs as its own section's, and the answer is this
+    # page's rows
+    PROVIDE_PAGE=$sec; sec=$_ts
     provide_special "$1" provide_call_run "$1"
+    sec=$PROVIDE_PAGE
+}
+provide_borrowed() {   # provide_borrowed TOOL -- whether this page shows a row of another section's that runs TOOL: the low
+    # battery switches stand on the battery's page, their tools power's (line 084)
+    case $sec:$1 in bat:power_battery_warning|bat:power_battery_shutdown) return 0 ;; esac
+    return 1
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime
     provide_call_value "$1" || return 0
@@ -595,7 +607,7 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
     case $_th in *f*) return 0 ;; esac
     provide_quick "$sec" "$_name" "$_v" && _quick=1 || _quick=''
     if [ -z "$_quick" ]; then
-        [ -s "$TMP/rows.last" ] || provide_rows "$sec" > "$TMP/rows.last"
+        [ -s "$TMP/rows.last" ] || provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last"
         cat "$TMP/rows.last" > "$TMP/rows.json"
         if [ "$sec" = theme ]; then   # the wallpaper rows count too
             [ -s "$TMP/wall.last" ] || provide_wall_rows > "$TMP/wall.last"
@@ -746,12 +758,12 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     # the rows go with the answer; gate and watcher take them as seen
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
     if [ -z "$PROVIDE_INLINE_ROWS" ] || [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
-    else provide_thumb_seen; provide_rows "$sec" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
+    else provide_thumb_seen; provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
     rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
-        --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" '
+        --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" --slurpfile words "$(lang_json)" "$ROW_KINDS$ROW_SAID"'
         (if $o then {opened: true}
          else {receipt: $r} + (if $u == null then {} else {undo: $u} end) + (if $p == null then {} else {palette: $p} end)
-            + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: $rows[0]} end) end)
+            + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: ($rows[0] | kinded | sentenced($words[0]))} end) end)
         + (if $e[0] == null then {} else {effect: $e[0]} end)
         | . + {status:"succeeded"}
         | {content: [{type: "text", text: (del(.rows) | tojson)}], structuredContent: ., isError: false}')"
@@ -778,7 +790,7 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
         theme_spacing) case $3 in none|groups|rows) return 0 ;; *) return 1 ;; esac ;;
         theme_family) case " $GLYPH_FAMILIES " in *" ${3:-none} "*) return 0 ;; *) return 1 ;; esac ;;
         theme_face) case " $FONT_FACES " in *" ${3:-none} "*) return 0 ;; *) return 1 ;; esac ;;
-        theme_firefox|theme_thunderbird|theme_motion) case $3 in on|off) return 0 ;; *) return 1 ;; esac ;;
+        theme_firefox|theme_thunderbird|theme_motion|theme_online) case $3 in on|off) return 0 ;; *) return 1 ;; esac ;;
         *) return 1 ;;
     esac
 }

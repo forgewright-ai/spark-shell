@@ -624,6 +624,7 @@ fn design_system_preview() {
         text,
         steps: vec![],
         draft: String::new(),
+        changes: None,
     });
     frames.push(ds_frame(
         &draw(&a).0,

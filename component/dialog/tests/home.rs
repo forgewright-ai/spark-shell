@@ -29,36 +29,48 @@ fn root_is_complete_quiet_and_restores_selection() {
     assert!(app.in_list && app.sel == HELP_DEST);
 }
 
+/// Network holds VPN whole and the firewall as one row that opens its page (line 138): settings opens network with
+/// keys or a pointer and no model, its name or either section's typed opens it too, and the firewall's row opens the
+/// firewall's own page.
 #[test]
-fn vpn_and_firewall_open_from_settings_with_keys_or_pointer_without_a_model() {
+fn network_holds_vpn_and_opens_the_firewall_a_level_down_without_a_model() {
     use spark_dialog::app::{SETTINGS, SETTINGS_DEST};
     for pointer in [false, true] {
-        for (section, label) in [(0, "vpn"), (1, "firewall")] {
-            let mut app = App::new(Config::default(), &["vpn".into(), "firewall".into()]);
-            for provider in &mut app.providers {
-                provider.ready = true;
-            }
-            assert!(app.model_name.is_none());
-            app.view = View::Dest(SETTINGS_DEST);
-            assert!(app.items().iter().any(|item| matches!(item, Item::Heading(name) if name == "network")));
-            let row = app
-                .picks()
-                .iter()
-                .position(|item| matches!(item, Item::Setting(index) if SETTINGS[*index].0 == label))
-                .unwrap();
-            if pointer {
-                app.clicked(row, std::time::Instant::now());
-            } else {
-                app.light(row);
-                app.enter();
-            }
-            assert_eq!(app.view, View::Section(section));
-            app.escape();
-            assert_eq!(app.view, View::Dest(SETTINGS_DEST));
-            app.escape();
-            app.set_draft(label);
+        let mut app = App::new(Config::default(), &["vpn".into(), "firewall".into()]);
+        for provider in &mut app.providers {
+            provider.ready = true;
+        }
+        assert!(app.model_name.is_none());
+        app.view = View::Dest(SETTINGS_DEST);
+        assert!(app.items().iter().any(|item| matches!(item, Item::Heading(name) if name == "connect")));
+        let row = app
+            .picks()
+            .iter()
+            .position(|item| matches!(item, Item::Setting(index) if SETTINGS[*index].1 == "network"))
+            .unwrap();
+        if pointer {
+            app.clicked(row, std::time::Instant::now());
+        } else {
+            app.light(row);
             app.enter();
-            assert_eq!(app.view, View::Section(section), "typing the setting also opens it");
+        }
+        assert_eq!(app.view, View::Section(0), "network opens on VPN's rows");
+        assert_eq!(app.title(), "network");
+        let below = app.picks().iter().position(|item| matches!(item, Item::Below(1))).expect("the firewall's row");
+        app.light(below);
+        app.enter();
+        assert_eq!(app.view, View::Section(1), "the firewall's own page");
+        assert_eq!(app.title(), "firewall");
+        app.escape();
+        assert_eq!(app.view, View::Section(0));
+        app.escape();
+        assert_eq!(app.view, View::Dest(SETTINGS_DEST));
+        app.escape();
+        for (typed, page) in [("network", 0), ("vpn", 0), ("firewall", 0)] {
+            app.view = View::Home;
+            app.set_draft(typed);
+            app.enter();
+            assert_eq!(app.view, View::Section(page), "typing {typed} opens network, whose row opens the firewall");
         }
     }
 }
@@ -217,14 +229,10 @@ fn the_frame_is_one_shape_at_the_top_and_the_bottom_in_both_views() {
             let mut buffer = Buffer::empty(Rect::new(0, 0, size.0, size.1));
             let drawn = spark_dialog::ui::draw(&app, &palette, "", &mut buffer);
             let row = |y| (0..size.0).map(|x| buffer[(x, y)].symbol()).collect::<String>();
-            // the key bar at the bottom: the view's keys alone, Esc first, no Enter and no Ask among them
+            // the key bar at the bottom: its four places, Esc first, no Ask among them (line 096)
             let bar = row(keys_y(size.1));
             assert!(bar.contains("Esc"), "{:?}", bar);
-            assert!(
-                !bar.contains("ask") && !bar.contains("Enter") && !bar.contains("chat") && !bar.contains("F2"),
-                "{:?}",
-                bar
-            );
+            assert!(!bar.contains("ask") && !bar.contains("chat") && !bar.contains("F2"), "{:?}", bar);
             assert!(drawn
                 .keys
                 .iter()

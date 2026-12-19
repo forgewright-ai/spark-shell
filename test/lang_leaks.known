@@ -70,7 +70,7 @@ src/gallery.sh	could not put $1 in place
 src/gallery.sh	gallery takes no word
 src/gallery.sh	install takes a gallery name of 40 letters at most
 src/gallery.sh	install takes a gallery name: lowercase letters, digits and -
-src/home.sh	$1 is not one of home's settings: show, spacing, semantic, attach, types, model or clipboard
+src/home.sh	$1 is not one of home's settings: show, spacing, semantic, attach, types, model, clipboard or previews
 src/home.sh	$1 takes on or off
 src/home.sh	open $what settings with spark-shell dialog $what
 src/home.sh	size takes auto, a size from 6 to 40, bigger or smaller

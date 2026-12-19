@@ -223,7 +223,8 @@ managers also do not offer a transaction shared with every external editor;
 readback and compare-before-write detect conflicting edits but cannot
 eliminate every race with an unrelated process.
 
-On Linux, VPN and firewall are under Settings, Network. In a terminal,
+On Linux, VPN is on Settings, Network, and the firewall is a row there that
+opens its own page. In a terminal,
 `spark-shell panel vpn` and `spark-shell panel firewall` open those same
 native forms; `spark-shell dialog vpn` and `spark-shell dialog firewall`
 also open them directly. These workflows need no model. VPN profiles use
@@ -283,8 +284,8 @@ leaves the apps, the profiles and what is in them. `DESKTOP_BROWSER` and
 
 Saved passwords live in the standard keyring (gnome-keyring's Secret
 Service), opened by the login password at sign-in and closed with the
-lock, whose own PAM service opens it again. The passwords section of
-settings saves, generates, copies, renames, changes and removes entries;
+lock, whose own PAM service opens it again. Passwords, on Settings,
+Accounts, saves, generates, copies, renames, changes and removes entries;
 a copied password leaves the clipboard after 30 seconds, and no clipboard
 history keeps it. A model learns whether the keyring is locked and
 nothing else: no entry's name reaches it.
@@ -402,10 +403,10 @@ language.
 
 ## Theme settings
 
-Open **settings > theme > The Gallery**. 34 bundled themes hang in the six
-sections of **The Permanent Collection** and the others in the exhibition
-**Cinematic Worlds**. Open one to browse its works. Moving through the list
-shows each wallpaper and changes nothing. F3 opens the larger picture and
+Open **settings > theme > The Gallery**: one list of 34 bundled themes under
+the headings of the exhibition **Cinematic Worlds** and the five sections of
+**The Permanent Collection**, then your own. Moving through the list shows
+each wallpaper and changes nothing. F3 opens the larger picture and
 Esc goes back. Enter on a work opens its details; choose **apply theme**
 there to use it.
 
@@ -452,13 +453,16 @@ portrait or a second landscape screen gives it a picture of its own.
 own opening and closing. A bundled theme changes as a look of its own
 until you save it.
 
-The Gallery shows exhibitions online. `spark-shell theme exhibition` asks
-github.com for the one that is open and shows its works and their size;
-`spark-shell theme keep NAME` keeps it, or one of its works, and `spark-shell
-theme let go NAME` takes it off your computer again. Your look does not
-change, what you keep works with no network, and a work in use stays. An
-exhibition is taken only when the release key signed it, and every file is
-checked against the sha256 that release names.
+The Gallery shows exhibitions online. In Home, the gallery's exhibitions
+online shows the one that is open: each work's picture and size, and what
+keeps it. Home asks you once before it reads them from github.com, and
+`spark-shell theme online off` makes it ask again. In the terminal,
+`spark-shell theme exhibition` shows it, `spark-shell theme keep NAME` keeps
+it, or one of its works, and `spark-shell theme let go NAME` takes it off your
+computer again. Your look does not change, what you keep works with no
+network, and a work in use stays. An exhibition is taken only when the release
+key signed it, and every file is checked against the sha256 that release
+names.
 
 To share a theme, `spark-shell theme export NAME spark-theme` writes
 `NAME.spark-theme` to the downloads folder: its colors, look and still
@@ -478,6 +482,17 @@ gallery's themes are, and saves it in your themes; `spark-shell theme
 NAME` uses it. Only a person installs a theme file. A picture is a PNG,
 or a JPG of 64 scans at most. `spark-shell theme check FILE`
 judges a theme file the same way and changes nothing.
+
+To offer a theme of yours to everyone, choose "publish to the Gallery" on
+its page, or `spark-shell theme publish NAME`. It says first what that
+means: the theme becomes public, your GitHub name is shown as its author,
+you state it is your own work, you give it to the public domain (CC0
+1.0), and it appears in the Gallery after a check and a review. Then it
+writes the theme file to the downloads folder, with moving pictures of
+your own left out, and opens the
+[Gallery's](https://github.com/forgewright-ai/spark-shell-gallery) page
+in your browser, where you add the file yourself. spark-shell sends
+nothing.
 
 ## Contributing
 

@@ -41,6 +41,11 @@ WALLPAPER=default
 # changes it, and a saved theme keeps it.
 WALLPAPER_MOTION=off
 
+# The Gallery's exhibitions are online. on: Home reads them from
+# github.com when exhibitions is opened; off: it asks first, the first
+# time. Settings > theme turns it off again.
+GALLERY_ONLINE=off
+
 # The pointer: empty for the spark pointer, white on a dark palette and
 # black on a light one; or a cursor theme's name and, after a space, its
 # size in pixels (24 when left out): spark-black 32, Adwaita.

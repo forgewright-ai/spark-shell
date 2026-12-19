@@ -146,7 +146,7 @@ def main():
         time.sleep(2)
         d.sh("grim", str(out / "02-bar-timer-beside-the-clock.png"))
 
-        # a third timer, three seconds: it rings within one second of its end
+        # a third timer, three seconds: it rings within one second of its end (#346; half a second once the ringer sleeps to it)
         calendar()
         ring = started("timer 3s ring", "ring")
         end = int(value(ring, "END"))

@@ -1,0 +1,41 @@
+{
+  "title": "reminders",
+  "state": "none ahead",
+  "rows": [
+    {
+      "id": "reminders:row:none",
+      "sign": "blank",
+      "text": "no reminders ahead",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "muted": true,
+      "row_kind": "note"
+    },
+    {
+      "id": "reminders:add",
+      "sign": "opens",
+      "text": "new reminder",
+      "tool": {
+        "name": "reminders_add",
+        "arguments": {
+          "words": ""
+        },
+        "ask": [
+          "words"
+        ]
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "row_kind": "text"
+    }
+  ],
+  "short": [
+    "reminders:row:none",
+    "reminders:add"
+  ]
+}
