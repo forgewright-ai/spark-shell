@@ -558,6 +558,10 @@ def main():
         def focused():
             return next((n["id"] for n in nodes(tree()) if n.get("focused") and n.get("type") in ("con", "floating_con")), None)
 
+        def keyboard():   # a failed key's record (#358): the window with the keyboard and a tap still waiting, if any
+            tap = runtime / "spark-shell-window.tap"
+            return "focus %s, waiting tap %r" % (focused(), tap.read_text().strip() if tap.exists() else None)
+
         def parked(ident):
             return workspace_of(ident).get("name") == "__i3_scratch"
 
@@ -643,7 +647,7 @@ def main():
             press("logo", "ctrl", "Left", hold=1200)
             time.sleep(0.8)
             ok(parked(b) and parked(a) and pad_keys(ready=True) == ("HEADLESS-1", b),
-               "Super+Ctrl+Left held across the pad taking the keyboard: one step, the half to the pad, nothing brought back (v0.175)", (pad_keys(), focused()))
+               "Super+Ctrl+Left held across the pad taking the keyboard: one step, the half to the pad, nothing brought back (v0.175)", (pad_keys(), keyboard()))
             press("Return")
             settle(lambda: not parked(b))
 
@@ -682,21 +686,21 @@ def main():
 
         press("logo", "ctrl", "Right", twice=True)
         ok(settle(lambda: screen_of(d) == second and focused() == d and at(d, "left half", there())),
-           "Super+Ctrl+Right twice quickly: the left half to the screen at the right, on its left half, with the keyboard (v0.175)", (screen_of(d), focused(), rect(node(d))))
+           "Super+Ctrl+Right twice quickly: the left half to the screen at the right, on its left half, with the keyboard (v0.175)", (screen_of(d), rect(node(d)), keyboard()))
         press("logo", "ctrl", "Left", twice=True)
         ok(settle(lambda: screen_of(d) == "HEADLESS-1" and focused() == d and at(d, "right half", there())),
-           "Super+Ctrl+Left twice quickly: back, on the near side of the first screen, its right half (v0.175)", (screen_of(d), rect(node(d))))
+           "Super+Ctrl+Left twice quickly: back, on the near side of the first screen, its right half (v0.175)", (screen_of(d), rect(node(d)), keyboard()))
         press("logo", "ctrl", "Left")
         ok(settle(lambda: screen_of(d) == "HEADLESS-1" and at(d, "maximized", there())),
-           "Super+Ctrl+Left once, with no screen at the left: at once, the right half to the whole area (v0.175)", (screen_of(d), rect(node(d))))
+           "Super+Ctrl+Left once, with no screen at the left: at once, the right half to the whole area (v0.175)", (screen_of(d), rect(node(d)), keyboard()))
         press("logo", "ctrl", "Right")
         ok(settle(lambda: screen_of(d) == "HEADLESS-1" and at(d, "right half", there())),
-           "Super+Ctrl+Right once, a screen at the right: when the second tap does not come, the table's own step on this screen (v0.175)", (screen_of(d), rect(node(d))))
+           "Super+Ctrl+Right once, a screen at the right: when the second tap does not come, the table's own step on this screen (v0.175)", (screen_of(d), rect(node(d)), keyboard()))
         msg("[con_id=%d] fullscreen enable" % d)
         time.sleep(0.4)
         press("logo", "ctrl", "Right", twice=True)
         ok(settle(lambda: screen_of(d) == second and node(d).get("fullscreen_mode") == 1 and focused() == d),
-           "a window over the whole screen, twice quickly: over the whole of the screen at the right, still (v0.175)", (screen_of(d), node(d).get("fullscreen_mode")))
+           "a window over the whole screen, twice quickly: over the whole of the screen at the right, still (v0.175)", (screen_of(d), node(d).get("fullscreen_mode"), keyboard()))
         press("logo", "ctrl", "Left", twice=True)
         settle(lambda: screen_of(d) == "HEADLESS-1")
         msg("[con_id=%d] fullscreen disable" % d)
@@ -705,7 +709,7 @@ def main():
             key("float", e)   # tiled by the float key
         press("logo", "ctrl", "Right", twice=True)
         ok(settle(lambda: screen_of(e) == second and node(e)["type"] == "con" and focused() == e),
-           "a tiled window, twice quickly: tiled on the screen at the right, with the keyboard (v0.175)", (screen_of(e), node(e)["type"], focused()))
+           "a tiled window, twice quickly: tiled on the screen at the right, with the keyboard (v0.175)", (screen_of(e), node(e)["type"], keyboard()))
         msg("[con_id=%d] focus" % d)
         time.sleep(0.3)
         key("right", d)   # the right half again, for what follows
