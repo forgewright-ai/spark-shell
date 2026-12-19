@@ -79,7 +79,10 @@ fn the_about_page_reads_version_released_installed_then_project_license_credits(
     a.view = spark_dialog::app::View::About;
     a.about_idx = Some(0);
     let s = spark_dialog::scene::build(&a, &nord(), &M, 600.0, 834.0, &[]);
-    let ys: Vec<f64> = ["version", "released", "installed", "project", "license", "credits"].iter().map(|w| word(&s, w).1).collect();
+    let ys: Vec<f64> = ["version", "released", "installed", "project", "license", "credits"]
+        .iter()
+        .map(|w| word(&s, w).1)
+        .collect();
     assert!(ys.windows(2).all(|p| p[0] < p[1]), "top to bottom in that order: {ys:?}");
 }
 

@@ -667,7 +667,11 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
     assert_eq!(a.apps.page, Page::Details("foot.desktop".into()), "Right on a row that acts does nothing");
     // the panel's "details" row is the app's page, whose technical details row has an arrow: a level
     let lit = |a: &mut App, f: fn(&spark_dialog::apps::Action) -> bool| {
-        a.sel = a.picks().iter().position(|it| matches!(it, Item::Apps(l) if l.action.as_ref().is_some_and(f))).unwrap();
+        a.sel = a
+            .picks()
+            .iter()
+            .position(|it| matches!(it, Item::Apps(l) if l.action.as_ref().is_some_and(f)))
+            .unwrap();
     };
     lit(&mut a, |x| matches!(x, spark_dialog::apps::Action::Page(_)));
     a.enter();
@@ -3664,7 +3668,11 @@ fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
         assert!(words(&s).iter().any(|x| x.0 == w && x.1 >= 280.0 + 51.0), "{w} in the panel: {:?}", words(&s));
     }
     // one row named details in the panel: technical details stays on the app's page
-    assert!(!words(&s).iter().any(|x| x.0 == "technical details"), "technical details is the page's: {:?}", words(&s));
+    assert!(
+        !words(&s).iter().any(|x| x.0 == "technical details"),
+        "technical details is the page's: {:?}",
+        words(&s)
+    );
     common::picture(&a, 600.0, 834.0, "113-app-panel");
     // the panel's "details" row: the app's page whole, no list beside it
     let at = a
