@@ -1658,11 +1658,11 @@ impl Keys {
             let ink = if live { t.ink } else { t.dim };
             let mut x = start;
             let w = pen.width(&place.key, Size::Small) + m.px(16.0);
-            if !place.word.is_empty() {
-                // a word too long for its quarter (a switch's "turn off" in large type, a narrow window) is cut there:
-                // the places never move
-                let word = pen.fit(&place.word, Size::Small, cell - w - m.px(16.0));
-                x += pen.text(x, base, &word, Size::Small, ink, false) + m.px(8.0);
+            // a word too long for its quarter (a switch's "turn off" in large type, a narrow window) gives way whole and
+            // the chip stands alone, as a dim Enter's does: the places never move, and no word is cut
+            let fits = pen.width(&place.word, Size::Small) + m.px(8.0) + w <= cell;
+            if !place.word.is_empty() && fits {
+                x += pen.text(x, base, &place.word, Size::Small, ink, false) + m.px(8.0);
             }
             if live {
                 pen.chip(x, base - m.px(15.0), w, m.px(21.0), t.lit);
