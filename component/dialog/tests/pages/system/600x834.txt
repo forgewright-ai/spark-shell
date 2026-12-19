@@ -46,8 +46,8 @@ sign 24 331 16 aeb5c2 info
 sign 552 331 16 aeb5c2 opens
 text 48 329 Main d8dee9 false "about"
 text 248 333 Small aeb5c2 false "Linux"
-text 48 720 Small aeb5c2 false "check · test the setup and fix problems"
-fill 24 742 552 1 4c525e
+text 48 764 Small aeb5c2 false "check · test the setup and fix problems"
+fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
 fill 60 800 37 1 aeb5c2
@@ -75,10 +75,3 @@ fill 495 820 30 1 aeb5c2
 fill 495 801 1 19 aeb5c2
 fill 524 801 1 19 aeb5c2
 text 503 803 Small d8dee9 false "F9"
-text 24 759 Small d8dee9 false "view"
-fill 60 756 30 21 4c525e
-fill 60 756 30 1 aeb5c2
-fill 60 776 30 1 aeb5c2
-fill 60 757 1 19 aeb5c2
-fill 89 757 1 19 aeb5c2
-text 68 759 Small d8dee9 false "F3"

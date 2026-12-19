@@ -792,13 +792,18 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
 
 /// The key row's four places in cells, as the window draws them (line 096): each at its quarter of the line, a key the
 /// lit row does not take dimmed in its place and taken by no click; a sentence the builders said stands in the third
-/// and fourth quarters; the keys no place holds on the line above.
+/// and fourth quarters; the keys no place holds on the line above, where no actions list holds them.
 fn key_places(app: &App, pen: &mut Pen, drawn: &mut Drawn, places: &crate::key_row::Places) {
     let right = pen.w.saturating_sub(2);
     let cell = right.saturating_sub(2) / 4;
     let last_y = keys_y(pen.h);
-    // undo alone never adds a line: the receipt's line names its key, as in the window
-    let more: Vec<&KeyGroup> = places.more.iter().filter(|g| !(places.more.len() == 1 && is_undo(g))).collect();
+    // undo alone never adds a line: the receipt's line names its key, as in the window; a page of rows lists its other
+    // keys with F9's actions, never on a line of their own (line 103)
+    let more: Vec<&KeyGroup> = places
+        .more
+        .iter()
+        .filter(|g| !app.keys_in_panel() && !(places.more.len() == 1 && is_undo(g)))
+        .collect();
     let (y, above) = if more.is_empty() { (last_y, None) } else { (last_y, Some(last_y - 1)) };
     if let Some(said) = &places.status {
         let x = 2 + 2 * cell;
@@ -1183,6 +1188,11 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             let p = &app.providers[*i];
             pen.put(4, y, &p.label, pal.fg, false, false);
             pen.put(PURPOSE_X, y, &spark_theme::lang::tr("this computer, spark-shell"), pal.muted, false, false);
+        }
+        // spark's plan as rows is the window's (crate::plan): the terminal keeps the commands in the box
+        Item::Planned(_) | Item::PlanUndo => {}
+        Item::Sub(s) => {
+            pen.put(4, y, &s.name(app), pal.fg, false, lit);
         }
         Item::OpenModels => {
             let name = app.model_name.clone().unwrap_or_else(|| "spark".into());

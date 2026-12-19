@@ -218,20 +218,21 @@ fn a_rename_offers_the_themes_name_wherever_it_is_asked() {
     assert_eq!(app.input, "my-night");
     assert!(app.name_is_lit(), "lit whole: the first letter typed replaces it");
     app.escape();
-    // from the list, by the row's steps
+    // from the list, by the row's actions in the panel
     open(&mut app, YOURS);
     light(&mut app, "theme:entry:my-night");
     app.hint_key(HintKey::Actions);
-    assert!(matches!(app.view, View::Steps(0)), "{:?}", app.view);
-    assert_eq!(scene::kind(&app), Kind::Page, "a row's steps are a page, as the theme's lists are");
+    assert!(app.panel().is_some());
     let steps = frame(&mut app, 600.0, 800.0);
-    assert!(words(&steps).iter().any(|w| w.0 == "rename") && words(&steps).iter().any(|w| w.0 == "duplicate"));
-    assert_eq!(
-        fills(&steps, LIT).iter().filter(|f| f.3 >= 40.0).count(),
-        1,
-        "the step lit wears the bar a row wears"
+    let (rename, duplicate) = (word(&steps, "rename"), word(&steps, "duplicate"));
+    assert!(rename.0 >= 280.0 && duplicate.0 >= 280.0, "both in the panel");
+    assert!(
+        fills(&steps, LIT)
+            .iter()
+            .any(|f| f.0 >= 280.0 && f.3 >= 40.0 && f.1 < rename.1 && f.1 + f.3 > rename.1),
+        "the action lit wears the band a row wears"
     );
-    app.enter();
+    app.hint_key(HintKey::Enter);
     assert!(matches!(app.mode, Mode::Ask { .. }), "{:?}", app.mode);
     assert_eq!(app.input, "my-night");
     assert_eq!(app.placeholder(), "the new name");

@@ -8422,8 +8422,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 306 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 306 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 307 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 307 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 _tk=$(jq -rs '[.[] | select([.. | objects | select(has("row_kind"))] != []) | .name] | join(" ")' "$H/tools.all" 2>&1)
 [ -z "$_tk" ] && ok "provide: no tool on tools/list says a row_kind: a row's kind is for drawing, never for the model (#a6-home-redesign)" || bad "a row_kind on tools/list" "$_tk"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
@@ -13532,6 +13532,12 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/hrows.json"
     jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 2, set: {name: "home_view", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} and .columns == ["the theme gives icons"] and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
         && ok "provide home rows (#230, v0.193, #a5-cascade): show, one line, its steps icons, names and the theme's, the last lit while it follows, and the row's words say what the theme gives, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
+    # show previews (#a6-home-redesign, line 111): one switch on home's page, off by default; on is written and said
+    jq -e '.rows[] | select(.id == "home:row:previews") | .text == "show previews" and .row_kind == "switch" and .switch.on == false and .switch.turn_on == {name: "home_previews", arguments: {state: "on"}}' "$H/hrows.json" >/dev/null \
+        && ok "provide home rows: show previews, a switch, off by default" || bad "previews row" "$(jq -c '.rows[] | select(.id == "home:row:previews")' "$H/hrows.json")"
+    _hpv=$(sh "$SH" home previews on 2>&1); grep -q '^DIALOG_PREVIEWS=yes$' "$XDG_CONFIG_HOME/spark-shell/config" && [ "$_hpv" = 'show previews on' ] \
+        && ok "home previews on: the setting written, said so" || bad "home previews on" "$_hpv"
+    sh "$SH" home previews off >/dev/null 2>&1
     # a switch that cannot act says why in place of its two words: home's that need spark, where spark is not (#a5-home-consistency)
     _hsp='[.rows[] | select(.id == "home:row:semantic" or .id == "home:row:attach" or .id == "home:row:model") | [(.muted // false), (.switch != null), .columns]]'
     [ ! -e "$H/.local/bin/spark" ] || mv "$H/.local/bin/spark" "$H/spark.keep"

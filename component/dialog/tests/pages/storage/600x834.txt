@@ -34,7 +34,7 @@ text 48 337 Main d8dee9 false "sda"
 text 248 341 Small aeb5c2 false "Fixture Disk, 476.9 GB"
 text 48 381 Main d8dee9 false "sda1"
 text 248 385 Small aeb5c2 false "476.9 GB, ext4, mounted at /, 190.7 GB free"
-fill 24 742 552 1 4c525e
+fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
 fill 60 800 37 1 aeb5c2
@@ -62,10 +62,3 @@ fill 495 820 30 1 aeb5c2
 fill 495 801 1 19 aeb5c2
 fill 524 801 1 19 aeb5c2
 text 503 803 Small d8dee9 false "F9"
-text 24 759 Small d8dee9 false "view"
-fill 60 756 30 21 4c525e
-fill 60 756 30 1 aeb5c2
-fill 60 776 30 1 aeb5c2
-fill 60 757 1 19 aeb5c2
-fill 89 757 1 19 aeb5c2
-text 68 759 Small d8dee9 false "F3"

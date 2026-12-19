@@ -19,8 +19,8 @@ text 48 70 Small 88c0d0 false "home"
 text 76 70 Small aeb5c2 false " / "
 text 97 70 Small d8dee9 false "about"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 891 454b57
-fill 1480 97 440 891 454b57
+fill 0 97 696 935 454b57
+fill 1480 97 440 935 454b57
 text 48 109 Main d8dee9 false "released 18 Dec 2026"
 fill 0 141 696 44 4c525e
 fill 0 141 3 44 88c0d0
@@ -120,7 +120,14 @@ fill 595 911 1 19 aeb5c2
 fill 659 911 1 19 aeb5c2
 text 603 913 Small d8dee9 false "Super+w"
 text 48 909 Main d8dee9 false "tabbed layout"
-text 48 929 Small aeb5c2 false "14 more"
+fill 553 954 107 21 4c525e
+fill 553 954 107 1 aeb5c2
+fill 553 974 107 1 aeb5c2
+fill 553 955 1 19 aeb5c2
+fill 659 955 1 19 aeb5c2
+text 561 957 Small d8dee9 false "Super+Shift+s"
+text 48 953 Main d8dee9 false "stacked layout"
+text 48 973 Small aeb5c2 false "13 more"
 text 792 140 Title d8dee9 false "project"
 text 792 240 Lead aeb5c2 false "opens in the browser"
 fill 1777 114 51 21 4c525e
@@ -138,8 +145,8 @@ fill 1798 171 1 19 aeb5c2
 fill 1827 171 1 19 aeb5c2
 text 1806 173 Small d8dee9 false "F3"
 text 1528 169 Main d8dee9 false "view"
-text 48 966 Small aeb5c2 false "project · opens in the browser"
-fill 24 988 1872 1 4c525e
+text 48 1010 Small aeb5c2 false "project · opens in the browser"
+fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e
 fill 60 1046 37 1 aeb5c2
@@ -166,10 +173,3 @@ fill 1485 1066 30 1 8c93a0
 fill 1485 1047 1 19 8c93a0
 fill 1514 1047 1 19 8c93a0
 text 1493 1049 Small 8c93a0 false "F9"
-text 24 1005 Small d8dee9 false "view"
-fill 60 1002 30 21 4c525e
-fill 60 1002 30 1 aeb5c2
-fill 60 1022 30 1 aeb5c2
-fill 60 1003 1 19 aeb5c2
-fill 89 1003 1 19 aeb5c2
-text 68 1005 Small d8dee9 false "F3"

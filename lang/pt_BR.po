@@ -1746,6 +1746,9 @@ msgstr "pular"
 msgid "skip all"
 msgstr "pular tudo"
 
+msgid "skip one"
+msgstr "pular um"
+
 msgid "smart card"
 msgstr "cartão inteligente"
 
@@ -11946,6 +11949,74 @@ msgstr "a galeria online"
 msgid "exhibitions online"
 msgstr "exposições online"
 
+msgid "preview"
+msgstr "prévia"
+
+msgid "hide"
+msgstr "ocultar"
+
+msgid "show previews"
+msgstr "mostrar prévias"
+
+msgid "pages"
+msgstr "páginas"
+
+msgid "do"
+msgstr "fazer"
+
+msgid "no setting, page, file or note is named that"
+msgstr "nenhum ajuste, página, arquivo ou nota tem esse nome"
+
+msgid "spark is off"
+msgstr "spark está desligado"
+
+msgid "spark would change"
+msgstr "o spark mudaria"
+
+msgid "nothing changes until you press Enter"
+msgstr "nada muda até você apertar Enter"
+
+msgid "was %s"
+msgstr "era %s"
+
+msgid "no way back"
+msgstr "sem volta"
+
+msgid "puts it back"
+msgstr "desfaz"
+
+msgid "puts all %s back"
+msgstr "desfaz os %s"
+
+msgid "1 change · nothing done yet"
+msgstr "1 mudança · nada feito ainda"
+
+msgid "%s changes · nothing done yet"
+msgstr "%s mudanças · nada feito ainda"
+
+msgid "from what spark says"
+msgstr "pelo que o spark diz"
+
+msgid "you can"
+msgstr "você pode"
+
+msgid "page"
+msgstr "página"
+
+msgid "category mappings"
+msgstr "mapeamentos de categorias"
+
+msgid "export palette"
+msgstr "exportar paleta"
+
+msgid "theme parts"
+msgstr "partes do tema"
+
+msgid "clock sync"
+msgstr "sincronização do relógio"
+
+msgid "technical"
+msgstr "técnicos"
 msgid "output"
 msgstr "saída"
 

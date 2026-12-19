@@ -44,10 +44,12 @@ pub mod pages;
 #[cfg(target_os = "linux")]
 pub mod paint;
 pub mod palette;
+pub mod panel;
 #[cfg(target_os = "linux")]
 pub use spark_session::pam;
 pub mod picker;
 pub mod pieces;
+pub mod plan;
 pub mod preferences;
 pub mod preview;
 pub mod progress;
@@ -61,6 +63,7 @@ pub mod semantic;
 pub mod session;
 pub mod sha256;
 pub mod sixel;
+pub mod subpages;
 pub mod terminal;
 pub mod test_state;
 pub mod thumbs;

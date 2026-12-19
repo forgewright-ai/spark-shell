@@ -18,8 +18,8 @@ text 48 70 Small 88c0d0 false "home"
 text 76 70 Small aeb5c2 false " / "
 text 97 70 Small d8dee9 false "apps"
 fill 24 96 1872 1 4c525e
-fill 0 97 696 891 454b57
-fill 1480 97 440 891 454b57
+fill 0 97 696 935 454b57
+fill 1480 97 440 935 454b57
 fill 0 97 696 44 4c525e
 fill 0 97 3 44 88c0d0
 text 48 109 Main d8dee9 true "terminal"
@@ -46,7 +46,7 @@ fill 1798 171 1 19 aeb5c2
 fill 1827 171 1 19 aeb5c2
 text 1806 173 Small d8dee9 false "F3"
 text 1528 169 Main d8dee9 false "view"
-fill 24 988 1872 1 4c525e
+fill 24 1032 1872 1 4c525e
 text 24 1049 Small d8dee9 false "back"
 fill 60 1046 37 21 4c525e
 fill 60 1046 37 1 aeb5c2
@@ -73,10 +73,3 @@ fill 1485 1066 30 1 8c93a0
 fill 1485 1047 1 19 8c93a0
 fill 1514 1047 1 19 8c93a0
 text 1493 1049 Small 8c93a0 false "F9"
-text 24 1005 Small d8dee9 false "view"
-fill 60 1002 30 21 4c525e
-fill 60 1002 30 1 aeb5c2
-fill 60 1022 30 1 aeb5c2
-fill 60 1003 1 19 aeb5c2
-fill 89 1003 1 19 aeb5c2
-text 68 1005 Small d8dee9 false "F3"

@@ -83,9 +83,16 @@ fill 457 691 1 19 aeb5c2
 fill 563 691 1 19 aeb5c2
 text 465 693 Small d8dee9 false "Super+Shift+f"
 text 48 689 Main d8dee9 false "maximize or restore the window"
-text 48 683 Small aeb5c2 false "19 more"
-text 48 720 Small aeb5c2 false "project · opens in the browser"
-fill 24 742 552 1 4c525e
+fill 499 734 65 21 4c525e
+fill 499 734 65 1 aeb5c2
+fill 499 754 65 1 aeb5c2
+fill 499 735 1 19 aeb5c2
+fill 563 735 1 19 aeb5c2
+text 507 737 Small d8dee9 false "Super+m"
+text 48 733 Main d8dee9 false "minimize the window"
+text 48 727 Small aeb5c2 false "18 more"
+text 48 764 Small aeb5c2 false "project · opens in the browser"
+fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
 fill 60 800 37 1 aeb5c2
@@ -112,10 +119,3 @@ fill 495 820 30 1 8c93a0
 fill 495 801 1 19 8c93a0
 fill 524 801 1 19 8c93a0
 text 503 803 Small 8c93a0 false "F9"
-text 24 759 Small d8dee9 false "view"
-fill 60 756 30 21 4c525e
-fill 60 756 30 1 aeb5c2
-fill 60 776 30 1 aeb5c2
-fill 60 757 1 19 aeb5c2
-fill 89 757 1 19 aeb5c2
-text 68 759 Small d8dee9 false "F3"

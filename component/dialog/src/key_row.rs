@@ -59,8 +59,8 @@ pub struct Place {
 }
 
 /// The key row in its four places. A key the lit row does not take keeps its place, dimmed (line 097). The keys no
-/// place holds wait on a line of their own until the actions panel takes them (arc 2, line 103); a sentence said
-/// among the keys is the path line's status (line 101).
+/// place holds are chips in the actions panel (line 103), never a line of their own; a sentence said among the keys is
+/// the path line's status (line 101).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Places {
     pub esc: Place,
@@ -76,13 +76,16 @@ impl Slot {
     fn of(group: &Group) -> Option<Slot> {
         let names = |k: HintKey| group.iter().any(|(_, _, a)| a.contains(&k));
         let arrows = [HintKey::Left, HintKey::Right, HintKey::Up, HintKey::Down, HintKey::Tab];
+        let moves = group.iter().any(|(_, _, a)| a.iter().any(|k| matches!(k, HintKey::Place(_))));
         if names(HintKey::Escape) {
             Some(Slot::Esc)
         } else if names(HintKey::Enter) {
             Some(Slot::Enter)
         } else if names(HintKey::Actions) {
             Some(Slot::Actions)
-        } else if arrows.into_iter().any(names) {
+        } else if arrows.into_iter().any(names) || [HintKey::Char(' '), HintKey::Select].into_iter().any(names) || moves {
+            // the one key of the moment (a plan's skip one, files' select), or a move with Ctrl and the arrows: the
+            // third place where no change holds it (line 100)
             Some(Slot::Third)
         } else {
             None

@@ -154,11 +154,13 @@ fn a_search_from_home_groups_what_it_finds_by_kind_the_best_three_each() {
     typed(&mut r.app, "fi");
     let l = list(&r.app);
     let at = |s: &str| l.iter().position(|x| x == s).unwrap_or_else(|| panic!("{} not in {:?}", s, l));
-    assert!(at("# places") < at("files") && at("files") < at("# apps"), "{:?}", l);
+    // line first (#a6-home-redesign, line 115): the settings, then the pages, then today's kinds, then what to do
+    assert!(at("# settings") < at("FiberNet") && at("FiberNet") < at("# pages"), "{:?}", l);
+    assert!(at("# pages") < at("files") && at("files") < at("# apps"), "{:?}", l);
     assert!(at("# apps") < at("Firefox") && at("Firefox") < at("# notes"), "{:?}", l);
-    assert!(at("# notes") < at("# settings") && at("# settings") < at("FiberNet"), "{:?}", l);
+    assert!(at("# notes") < at("# do"), "{:?}", l);
     // four notes say fi: the best three, then the rest as one row; a name's start before a word's start
-    let notes: Vec<&String> = l[at("# notes") + 1..at("# settings")].iter().collect();
+    let notes: Vec<&String> = l[at("# notes") + 1..at("# do")].iter().collect();
     assert_eq!(
         notes,
         ["finance", "field trip", "fish recipes", "1 more"],

@@ -403,6 +403,7 @@ fn commands_from_spark_wait_in_the_box_for_enter() {
         text,
         steps: vec![],
         draft: String::new(),
+        changes: None,
     });
     // the box is two rows: the reply row names every command in it (#196)
     app.reply = Some(Reply::new(Mark::Note, "run: bt connect jabra speak 410; out level 60; display brightness 30"));
@@ -1690,9 +1691,9 @@ fn a_long_sound_says_drawing_the_waveform_at_the_top_right() {
     assert!(all.contains("Evening sketch"), "the title stays");
 }
 
-/// The preview's chip takes a click as the other chips do (#150): it sends P (v0.125.1).
+/// The view key is no place of the key row's: F9's actions list it, and F3 still views (#a6-home-redesign, line 103).
 #[test]
-fn the_space_chip_is_a_key_a_click_takes() {
+fn the_view_key_leaves_the_key_row_for_the_actions() {
     let mut app = manager_app();
     // Secondary preview hints follow navigation, Ask and the row's primary
     // action; the wider column has room for the complete group.
@@ -1702,8 +1703,8 @@ fn the_space_chip_is_a_key_a_click_takes() {
     let mut b = Buffer::empty(Rect::new(0, 0, 120, 40));
     let drawn = spark_dialog::ui::draw(&app, &p, CLOCK, &mut b);
     assert!(
-        drawn.keys.iter().any(|(_, _, _, k)| *k == spark_dialog::app::HintKey::View),
-        "the preview chip is clickable and sends F3: {:?}",
+        !drawn.keys.iter().any(|(_, _, _, k)| *k == spark_dialog::app::HintKey::View),
+        "no fifth key: {:?}",
         drawn.keys
     );
 }

@@ -38,7 +38,7 @@ text 48 233 Main d8dee9 false "bluetooth"
 text 248 233 Main 88c0d0 false "▰▰"
 text 278 233 Main 88c0d0 false "ativado"
 text 48 293 Main d8dee9 false "buscar dispositivos"
-fill 24 742 552 1 4c525e
+fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "voltar"
 fill 74 800 37 21 4c525e
 fill 74 800 37 1 aeb5c2
@@ -66,10 +66,3 @@ fill 481 820 30 1 aeb5c2
 fill 481 801 1 19 aeb5c2
 fill 510 801 1 19 aeb5c2
 text 489 803 Small d8dee9 false "F9"
-text 24 759 Small d8dee9 false "ver"
-fill 53 756 30 21 4c525e
-fill 53 756 30 1 aeb5c2
-fill 53 776 30 1 aeb5c2
-fill 53 757 1 19 aeb5c2
-fill 82 757 1 19 aeb5c2
-text 61 759 Small d8dee9 false "F3"

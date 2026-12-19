@@ -28,7 +28,7 @@ text 48 293 Main d8dee9 false "gone"
 text 48 337 Main d8dee9 false "micro"
 text 48 381 Main d8dee9 false "player"
 text 48 441 Main d8dee9 false "choose the allowed apps"
-fill 24 1828 1152 1 4c525e
+fill 24 1872 1152 1 4c525e
 text 24 1889 Small d8dee9 false "back"
 fill 60 1886 37 21 4c525e
 fill 60 1886 37 1 aeb5c2
@@ -55,10 +55,3 @@ fill 945 1906 30 1 8c93a0
 fill 945 1887 1 19 8c93a0
 fill 974 1887 1 19 8c93a0
 text 953 1889 Small 8c93a0 false "F9"
-text 24 1845 Small d8dee9 false "view"
-fill 60 1842 30 21 4c525e
-fill 60 1842 30 1 aeb5c2
-fill 60 1862 30 1 aeb5c2
-fill 60 1843 1 19 aeb5c2
-fill 89 1843 1 19 aeb5c2
-text 68 1845 Small d8dee9 false "F3"
