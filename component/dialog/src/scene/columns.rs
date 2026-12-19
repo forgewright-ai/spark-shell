@@ -130,6 +130,8 @@ fn parent_list(app: &App, pen: &mut Pen, area: Area, level: &crate::levels::Leve
     if level.settings {
         pen.column = Some(super::settings_column(&m, &rows));
     }
+    // one light: the page's row holds the keys, so this one keeps a quiet ground
+    pen.quiet = true;
     list(
         pen,
         &rows,
