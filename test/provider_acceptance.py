@@ -3262,11 +3262,6 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                          " Path(os.environ['HOME']+'/read.pid').write_text(str(os.getpid()))\n time.sleep(30)\n"
                          "os.execv("+repr(shutil.which('stat'))+",sys.argv)\n")
         probe.chmod(0o700)
-        slow = self.home / "no-root/find"   # DEMO #329: a loaded machine's walk, three seconds before the notes are listed
-        slow.write_text("#!/usr/bin/env python3\nimport os,sys,time\nfrom pathlib import Path\n"
-                        "if Path(os.environ['HOME']+'/slow-walk').exists(): time.sleep(3)\n"
-                        "os.execv("+repr(shutil.which('find'))+",sys.argv)\n")
-        slow.chmod(0o700)
         # Where sh's read can end its own wait and say so (bash from 4 on; not dash, not macOS's bash 3.2) a suspended
         # clock is one more stop: the call still times out. Without it the provider waited on that clock for good, and
         # a TERM that landed as the read began was run only when the read returned (the 'shutdown' case, now and then).
@@ -3277,8 +3272,6 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                 marker.unlink(missing_ok=True)
                 (self.home / "hold-read").unlink(missing_ok=True)
                 (self.home / "stat.calls").unlink(missing_ok=True)
-                (self.home / "slow-walk").unlink(missing_ok=True)
-                if stop in ('cancel', 'ticker', 'shutdown'): (self.home / "slow-walk").touch()   # DEMO #329
                 # The provider's clock counts whole seconds from the read's start, so 2 leaves the read one to two
                 # seconds to reach the held stat. Only the stops that are about that clock get it: on a loaded machine
                 # a cancel's or a killed ticker's read was timed out before it reached the hold (#329).
