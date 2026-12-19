@@ -1,54 +1,14 @@
 // A key's chip stands at 3 to 1 or more against what it sits on (v0.182, WCAG 2.1 non-text contrast), in every theme
 // of the gallery, dark and light: the key bar's chips on the window's ground, a row's on the list's and the lit row's.
 mod common;
-use common::M;
+use common::{theme_file, theme_palette as palette, Rgb, M};
 use serde_json::json;
 use spark_dialog::app::{App, Config, Provider, View};
 use spark_dialog::draw::Step;
 use spark_dialog::model;
-use spark_dialog::palette::Palette;
 use spark_dialog::picker::contrast;
 use spark_dialog::scene::{self, Metrics, Scene};
 use std::collections::HashMap;
-
-type Rgb = [u8; 3];
-
-fn hex(s: &str) -> Rgb {
-    let v = u32::from_str_radix(s.trim().trim_start_matches('#'), 16).unwrap();
-    [(v >> 16) as u8, (v >> 8) as u8, v as u8]
-}
-
-fn put(c: Rgb) -> String {
-    format!("{:02x}{:02x}{:02x}", c[0], c[1], c[2])
-}
-
-/// look.sh's hex_mix: `a` moved `p` percent toward `b`, each channel cut to a whole number.
-fn mix(a: Rgb, b: Rgb, p: i32) -> Rgb {
-    std::array::from_fn(|i| (i32::from(a[i]) + (i32::from(b[i]) - i32::from(a[i])) * p / 100) as u8)
-}
-
-/// The dialog's palette as look.sh's panel_load gives it from a theme's file.
-fn palette(kv: &HashMap<String, String>) -> Palette {
-    let k = |n: &str| hex(&kv[n]);
-    let (bg, fg, muted) = (k("THEME_BG"), k("THEME_FG"), k("THEME_MUTED"));
-    let panel = mix(bg, fg, 9);
-    let mut m = mix(muted, fg, 35);
-    let mut p = 40;
-    while p <= 100 && contrast(m, panel) < 450 {
-        m = mix(muted, fg, p);
-        p += 5;
-    }
-    let keys: HashMap<&str, String> = HashMap::from([
-        ("HEX_FG", put(fg)),
-        ("HEX_ACCENT", put(k("THEME_ACCENT"))),
-        ("PANEL_MUTED", put(m)),
-        ("PANEL_BG", put(panel)),
-        ("PANEL_HI", put(mix(bg, fg, 18))),
-        ("HEX_ANSI_1", put(k("THEME_ANSI_1"))),
-        ("HEX_ANSI_2", put(k("THEME_ANSI_2"))),
-    ]);
-    Palette::from(|n| keys.get(n).cloned())
-}
 
 fn themes() -> Vec<(String, HashMap<String, String>)> {
     let dir = format!("{}/../../gallery/theme", env!("CARGO_MANIFEST_DIR"));
@@ -56,19 +16,22 @@ fn themes() -> Vec<(String, HashMap<String, String>)> {
         .unwrap()
         .filter_map(|e| e.ok())
         .filter(|e| e.path().extension().is_some_and(|x| x == "env"))
-        .map(|e| {
-            let name = e.path().file_stem().unwrap().to_string_lossy().to_string();
-            let kv = std::fs::read_to_string(e.path())
-                .unwrap()
-                .lines()
-                .filter_map(|l| l.split_once('='))
-                .map(|(k, v)| (k.to_string(), v.trim().to_string()))
-                .collect();
-            (name, kv)
-        })
+        .map(|e| (e.path().file_stem().unwrap().to_string_lossy().to_string(), theme_file(&e.path())))
         .collect();
     out.sort_by(|a, b| a.0.cmp(&b.0));
     out
+}
+
+/// The light palette the goldens and pictures draw in is the gallery's solarized-light as the dialog wears it, never a
+/// copy by hand: the copy kept the tones the gallery lifted, its text at 3.7 to 1 on its ground (#395).
+#[test]
+fn the_tests_light_palette_is_the_shipped_solarized_light() {
+    let (_, kv) = themes().into_iter().find(|(n, _)| n == "solarized-light").expect("the shipped theme");
+    let (want, got) = (palette(&kv), common::palette("solarized-light"));
+    assert_eq!(
+        (got.fg, got.muted, got.surface, got.lit, got.accent),
+        (want.fg, want.muted, want.surface, want.lit, want.accent)
+    );
 }
 
 /// A chip drawn: where it starts and how wide, its ground, the color of its top edge (none where it has no edge).
@@ -150,20 +113,12 @@ fn every_key_chip_stands_at_three_to_one_in_every_theme() {
 
 /// Every bundled theme: the gallery's palettes and the core's, 39 of them (#a6-home-redesign, line 023).
 fn bundled() -> Vec<(String, HashMap<String, String>)> {
-    let read = |path: &std::path::Path| -> HashMap<String, String> {
-        std::fs::read_to_string(path)
-            .unwrap()
-            .lines()
-            .filter_map(|l| l.split_once('='))
-            .map(|(k, v)| (k.to_string(), v.trim().to_string()))
-            .collect()
-    };
     let core = format!("{}/../../gallery/core", env!("CARGO_MANIFEST_DIR"));
     let mut out = themes();
     for e in std::fs::read_dir(&core).unwrap().filter_map(|e| e.ok()) {
         let file = e.path().join("palette.env");
         if file.is_file() {
-            out.push((e.file_name().to_string_lossy().to_string(), read(&file)));
+            out.push((e.file_name().to_string_lossy().to_string(), theme_file(&file)));
         }
     }
     out.sort_by(|a, b| a.0.cmp(&b.0));
