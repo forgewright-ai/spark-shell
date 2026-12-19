@@ -1096,7 +1096,11 @@ class Desk:
             # before killing survivors and removing their sockets and logs.
             try:
                 processes = []
-                for pid, _ in self.left:
+                mark = ("XDG_RUNTIME_DIR=" + str(self.run)).encode()
+
+                def described(pid, depth):
+                    # a leftover's own files, then each child's, two levels down: a keeper found waiting on a child
+                    # the run's list did not hold said nothing of what it waited on (openSUSE, 2026-12-19, #363)
                     path = Path('/proc') / str(pid)
                     details = {'pid': pid, 'command': cmdline(pid)}
                     for name in ('stat', 'status', 'wchan', 'task/' + str(pid) + '/children'):
@@ -1104,7 +1108,16 @@ class Desk:
                             details[name] = (path / name).read_text()
                         except OSError:
                             details[name] = 'unavailable'
-                    processes.append(details)
+                    try:
+                        details['this run'] = mark in (path / 'environ').read_bytes().split(b"\0")
+                    except OSError:
+                        details['this run'] = 'unavailable'
+                    if depth < 2:
+                        kids = details['task/' + str(pid) + '/children'].split()
+                        details['children'] = [described(int(k), depth + 1) for k in kids if k.isdigit()]
+                    return details
+                for pid, _ in self.left:
+                    processes.append(described(pid, 0))
                 socket = self.run / self.env.get('WAYLAND_DISPLAY', 'unavailable')
                 try:
                     info = socket.stat()
