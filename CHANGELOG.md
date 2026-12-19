@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- A new account starts with spark-shell at the release the
+  administrator's install holds, not a copy of the administrator's
+  working folder.
+
 ## v0.231
 
 - Settings has 16 pages in four groups: look, connect, devices and you.
