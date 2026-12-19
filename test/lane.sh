@@ -31,7 +31,7 @@
 set -eu
 
 FAST_JOBS=' debian fedora '
-FULL_JOBS=' linux debian ubuntu arch void fedora opensuse desktop macos dialog-build dialog wallpaper wallpaper-deny winpad winpad-deny guard guard-deny ear ear-deny bar bar-deny touch '
+FULL_JOBS=' linux savers debian ubuntu arch void fedora opensuse desktop macos dialog-build dialog wallpaper wallpaper-deny winpad winpad-deny guard guard-deny ear ear-deny bar bar-deny touch '
 FAST_LINES=400   # the most a fast fix changes outside test/ and the changelog
 
 base=''; at=HEAD; here=''; full=''; paths=''; taken_names=''; lines=''
@@ -180,8 +180,23 @@ ci_jobs_running() {   # ci_jobs_running PATH -> ci.yml's jobs that name PATH in 
 ci_job_needs() {   # ci_job_needs JOB -> the jobs in JOB's needs: [...] in ci.yml, one a line
     awk -v j="  $1:" '$0 == j { inj = 1; next } inj && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { exit } inj && /^    needs:/ { sub(/^    needs:[[:space:]]*\[/, ""); sub(/\].*/, ""); gsub(/[[:space:]]/, ""); n = split($0, a, ","); for (i = 1; i <= n; i++) print a[i]; exit }' .github/workflows/ci.yml
 }
-extra=''
+extra=''; have=''
+# add_job JOB -- JOB asked for once, when it is on the full list (lint, plan, pins and green run in every lane)
+add_job() {
+    case "$FULL_JOBS" in *" $1 "*) ;; *) return 0 ;; esac
+    case "$have$extra " in *" $1 "*) ;; *) extra="$extra $1"; grew=1 ;; esac
+}
+# with_needs -- and what each asked job needs among the full list (desktop downloads the builds of winpad, guard, ear,
+# bar and dialog-build; a job asked without them fails at its download), until nothing new comes
+with_needs() {
+    grew=1
+    while [ -n "$grew" ]; do
+        grew=''
+        for j in $extra; do for n in $(ci_job_needs "$j"); do add_job "$n"; done; done
+    done
+}
 if [ "$lane" = fast ]; then
+    have=$FAST_JOBS
     IFS='
 '
     for p in $changed; do
@@ -190,21 +205,52 @@ if [ "$lane" = fast ]; then
         [ -n "$runs" ] || continue
         fast_runs=''; for j in $runs; do case $FAST_JOBS in *" $j "*) fast_runs=1 ;; esac; done
         [ -z "$fast_runs" ] || continue
-        for j in $runs; do case "$FULL_JOBS $extra " in *" $j "*) case $extra in *" $j "*) ;; *) extra="$extra $j" ;; esac ;; esac; done
+        for j in $runs; do add_job "$j"; done
     done
     IFS=$old_ifs
-    # and what each needs among the full list (desktop downloads the builds of winpad, guard, ear, bar and dialog-build;
-    # a job asked without them fails at its download), until nothing new comes
-    grew=1
-    while [ -n "$grew" ]; do
-        grew=''
-        for j in $extra; do
-            for n in $(ci_job_needs "$j"); do
-                case "$FULL_JOBS" in *" $n "*) ;; *) continue ;; esac
-                case "$FAST_JOBS$extra " in *" $n "*) ;; *) extra="$extra $n"; grew=1 ;; esac
-            done
-        done
+    with_needs
+fi
+# A standard change of one area asks for that area's jobs, not every job (CI's cut of 2026-12-19: a change to one
+# proof ran all 35 jobs). One area is proofs a job of ci.yml names, or the files of one leaf component, its pin line
+# among them: its own jobs, what uses its build (desktop, touch, the dialog's), and what those need. The fast paths
+# beside them add the fast jobs. Anything else, a second component, a proof no job names, or a shared crate (theme,
+# keyboard, session, which the leaves build on) asks for every job, as before; main and a release always do
+if [ "$lane" = standard ]; then
+    comp=''; proofs=''; whole=''; fast_too=''
+    IFS='
+'
+    for p in $changed; do
+        [ "$(area "$p")" != fast ] || { fast_too=1; continue; }
+        case $p in
+            component/bar/*|component/dialog/*|component/ear/*|component/guard/*|component/wallpaper/*|component/winpad/*)
+                c=$(printf '%s\n' "$p" | cut -d/ -f2)   # the component's folder, its second word
+                if [ -n "$comp" ] && [ "$comp" != "$c" ]; then whole=$p; break; fi
+                comp=$c ;;
+            test/*_proof.py|test/*_proof.sh|test/journeys.py|test/dialog_pty.py)
+                [ -n "$(ci_jobs_running "$p")" ] || { whole=$p; break; }
+                proofs="$proofs $p" ;;
+            *) whole=$p; break ;;
+        esac
     done
+    IFS=$old_ifs
+    if [ -z "$whole" ] && [ -n "$comp$proofs" ]; then
+        extra=''; have=''
+        [ -z "$fast_too" ] || have=$FAST_JOBS
+        for p in $proofs; do for j in $(ci_jobs_running "$p"); do add_job "$j"; done; done
+        if [ -n "$comp" ]; then
+            for j in $(ci_jobs_running "component/$comp/"); do add_job "$j"; done
+            grew=1   # the jobs that use the component's build: a full job that needs one asked for
+            while [ -n "$grew" ]; do
+                grew=''
+                for j in $FULL_JOBS; do
+                    for n in $(ci_job_needs "$j"); do case "$extra " in *" $n "*) add_job "$j" ;; esac; done
+                done
+            done
+        fi
+        with_needs
+        # shellcheck disable=SC2086   # the names, a word each, a space around each
+        say standard "one area: ${comp:+component/$comp}${comp:+${proofs:+ and }}${proofs# }" " $(printf '%s ' $have $extra)"
+    fi
 fi
 case $lane in
     fast) [ -z "$extra" ] || say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines; and the jobs that alone run a test changed:$extra" "$FAST_JOBS${extra# } "

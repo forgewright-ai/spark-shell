@@ -26,6 +26,9 @@ pin to write, no row ran, and the commit that wrote the pin took the whole run. 
                                 those parts exactly, when a job that was asked for did not pass or was skipped,
                                 or when anything else failed
   pin_round.py landed PART...   the pin lane run's jobs on stdin -> "ok"; exit 1 unless it passed with those builds
+  pin_round.py whole            a run's jobs on stdin -> "whole" when it ran and passed every job of the full lane
+                                (test/lane.sh's list) and lint, plan, pins and green; exit 1 otherwise. Main skips
+                                its own run only for such a run: a lane that asked for fewer jobs proved less
   pin_round.py                  its own cases
 
 A verdict is said only of what the JSON holds: a job still running, cancelled or missing is never a pass.
@@ -165,6 +168,23 @@ def landed(run, named):
     return "ok", True
 
 
+def whole(run):
+    """("whole", True) when the run ran and passed every job of the full lane, every row of each, and lint, plan, pins
+    and green. A narrowed lane's green run skips or leaves out jobs, so it never lets main skip its own (red, 2026-12-19)."""
+    jobs = by_name(run)
+    if not jobs:
+        return "the run's jobs could not be read whole", False
+    asked = full_jobs()
+    if not asked:
+        return "no full lane to hold the run to", False
+    for name in ["lint", "plan", "pins"] + asked + ["green"]:
+        if name not in jobs:
+            return "the run has no job %s" % name, False
+        if not passed(jobs[name]):
+            return "the run did not run and pass %s" % name, False
+    return "whole", True
+
+
 def real(name, **change):
     """A run GitHub answered with, kept beside this file (the name, status, conclusion and steps of each job), changed:
     JOB=conclusion sets every row of that job, JOB=(conclusion, step) fails that step of it too, ROW=n=conclusion
@@ -285,6 +305,12 @@ def self_test():
         ("real: nor with no word of what was asked", parent(real("pin_round_stopped.json"), ["bar"])[1], False),
         ("real: a full run is no pin lane's", landed(real("pin_round_full.json"), ["bar"]), ("ok", True)),
         ("real: a pin lane's run with a row of the desktop failed", landed(real("pin_round_full.json", desktop="5=failure"), ["bar"])[1], False),
+        ("whole: a full run that passed", whole(real("pin_round_full.json")), ("whole", True)),
+        ("whole: a narrowed lane's green run, the suites skipped", whole(real("pin_round_full.json", linux="skipped", debian="skipped", macos="skipped"))[1], False),
+        ("whole: one row of the desktop's seven skipped", whole(real("pin_round_full.json", desktop="2=skipped"))[1], False),
+        ("whole: green failed", whole(real("pin_round_full.json", green="failure"))[1], False),
+        ("whole: a narrowed run that lists only its own jobs", whole(run_of(lint=ok, plan=ok, pins=ok, bar=ok, desktop=ok, green=ok))[1], False),
+        ("whole: no JSON of a run", whole({})[1], False),
     ]
     bad = 0
     for name, got, want in cases:
@@ -310,14 +336,14 @@ def main(argv):
     if verb == "jobs" and rest and all(part in BUILDS for part in rest):
         print(" ".join(BUILDS[part] for part in rest))
         return 0
-    if verb in ("builds", "parent", "landed") and (verb != "builds" or not rest) and (verb != "parent" or rest):
+    if verb in ("builds", "parent", "landed", "whole") and (verb not in ("builds", "whole") or not rest) and (verb != "parent" or rest):
         try:
             run = json.load(sys.stdin)
         except ValueError:
             run = {}
         if not isinstance(run, dict):
             run = {}
-        said, good = builds(run) if verb == "builds" else parent(run, rest[0].split(), rest[1:]) if verb == "parent" else landed(run, rest)
+        said, good = builds(run) if verb == "builds" else whole(run) if verb == "whole" else parent(run, rest[0].split(), rest[1:]) if verb == "parent" else landed(run, rest)
         print(said)
         return 0 if good else 1
     print(__doc__.strip().splitlines()[0], file=sys.stderr)
