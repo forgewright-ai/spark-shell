@@ -2414,6 +2414,18 @@ def behavior(d):
     print("keys gap: Super+%s to the keyboard on the bar, %d presses: %s; the shell, its start to the signal: %s; the bar, the signal to the keyboard: %s; each (all, bar) %s"
           % (d.keys_key, len(gaps), spread([g for g, _ in gaps]), spread([g - b for g, b in gaps]), spread([b for _, b in gaps]),
              [(round(g), b) for g, b in gaps]), flush=True)
+    # the shell signals the bar before its own checks (#188): over a full-screen window the bar's own check refuses
+    full = d.terminal("proof-full")
+    d.sway("[pid=%d]" % full.pid, "fullscreen", "enable")
+    wait_for(lambda: (d.node(full.pid) or {}).get("fullscreen_mode") == 1, "a full-screen window")
+    stamped = d.keys_stamp.stat().st_mtime_ns
+    d.keys_on()
+    ran = settle(lambda: d.keys_stamp.stat().st_mtime_ns != stamped, 5)
+    marked = settle(lambda: (d.state() or State("")).focused(), 1)
+    ok(ran and not marked, "keys: over a full-screen window Super+%s gives the bar no keys: the bar refuses the shell's early signal itself" % d.keys_key,
+       (ran, (d.state() or State("")).brief()))
+    full.terminate()
+    wait_for(lambda: not d.node(full.pid), "the full-screen window gone")
     d.keys_on()
     d.until(lambda s: s.focused() == "menu", "Super+%s again" % d.keys_key)
     # the bar shows the keys only once sway's keyboard has entered it (bar::KeysEntry): a key typed straight after

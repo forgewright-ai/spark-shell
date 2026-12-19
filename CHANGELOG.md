@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- Super+equal gives the bar the keys about 60 ms sooner, so a key typed
+  right after it reaches the bar, not the window behind.
+
 ## v0.231
 
 - Settings has 16 pages in four groups: look, connect, devices and you.
