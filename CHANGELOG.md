@@ -26,6 +26,10 @@
   undo puts them all back. An answer is spark's sentence, then the best
   three things you can do.
 
+## v0.229.2
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.229.1
 
 - Tests and CI only; nothing you see changes.
