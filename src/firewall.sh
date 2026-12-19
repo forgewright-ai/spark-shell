@@ -40,6 +40,7 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
     # was interrupted keeps its own exact steps.
     _fw_person=false; provide_person_ok && _fw_person=true
     jq -c --argjson person "$_fw_person" 'def clean: '"$SCRUB_JQ"';
+        def said: if .=="drop" then "blocked" elif .=="accept" then "allowed" else . end;   # in words; the stored value stays (#395)
         . as $state | .reference as $target |
         (if (.status=="unmanaged" or .status=="unresolved") and .saved_policy!=null then .saved_policy + {enabled:false} else .policy end) as $policy |
         ((.status|IN("trial","unresolved","adoptable"))|not) as $normal |
@@ -66,8 +67,8 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
             + (if .saved_policy!=null then [{id:($target+":saved"),text:"native policy was removed",columns:["saved rules stay inactive until explicitly enabled"],tool:null,more:[],muted:true}] else [] end)
             + (if .unresolved!=null then [{id:($target+":unresolved"),text:"interrupted operation",columns:[.unresolved,"historical outcome unconfirmed; no policy will be replayed"],tool:null,more:[],muted:true}] else [] end)
             + (if .interrupted!=null then [{id:($target+":interrupted"),text:"interrupted change",columns:[.interrupted,"its outcome is shown; the next change records it"],tool:null,more:[],muted:true}] else [] end)
-            + [{id:($target+":inbound"),text:"inbound",columns:[$policy.inbound],tool:null,more:[],row_kind:"fact"},
-               {id:($target+":outbound"),text:"outbound",columns:[$policy.outbound],tool:null,more:[],row_kind:"fact"}]   # two facts (line 075); the actions of the firewall row change them
+            + [{id:($target+":inbound"),text:"inbound",columns:[$policy.inbound|said],tool:null,more:[],row_kind:"fact"},
+               {id:($target+":outbound"),text:"outbound",columns:[$policy.outbound|said],tool:null,more:[],row_kind:"fact"}]   # two facts (line 075); the actions of the firewall row change them
             + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.direction+" "+.verdict+" "+.protocol),group:"rules",
                 columns:[(if .port==null then "all ports" else "port "+(.port|tostring) end),(.interface // "all interfaces")],
                 tool:(if $normal then {name:"firewall_rule",arguments:{target:$target,rule:.id,direction:.direction,verdict:.verdict,protocol:.protocol,port:(.port // 0),interface:(.interface // "")},

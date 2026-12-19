@@ -11411,6 +11411,18 @@ msgstr "porta %s"
 msgid "all interfaces"
 msgstr "todas as interfaces"
 
+msgid "rules"
+msgstr "regras"
+
+msgid "add a rule"
+msgstr "adicionar uma regra"
+
+msgid "blocked"
+msgstr "bloqueado"
+
+msgid "allowed"
+msgstr "permitido"
+
 msgid "Use the network's own DNS servers?"
 msgstr "Usar os servidores DNS da rede?"
 

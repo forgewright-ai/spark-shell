@@ -72,3 +72,17 @@ fn every_page_in_portuguese_as_a_picture() {
     portuguese();
     pictures::every_page(&common::PAGE_SIZES, "pt_BR");
 }
+
+/// The firewall page in Brazilian Portuguese (#395): its rules and the row that adds one, and the defaults as blocked
+/// and allowed.
+#[test]
+fn the_firewall_page_says_its_rules_and_defaults_in_portuguese() {
+    portuguese();
+    let rows = json!({"title": "firewall", "rows": [
+        {"id": "firewall:r:inbound", "text": "inbound", "columns": ["blocked"]},
+        {"id": "firewall:r:outbound", "text": "outbound", "columns": ["allowed"]},
+        {"id": "firewall:r:add", "text": "add a rule", "columns": [], "group": "rules"}]});
+    let r = spark_dialog::model::rows(&rows.to_string()).unwrap().rows;
+    let said: Vec<String> = r.iter().map(|r| format!("{}|{}|{}", r.text, r.columns.join(","), r.group.as_deref().unwrap_or(""))).collect();
+    assert_eq!(said, ["entrada|bloqueado|", "saída|permitido|", "adicionar uma regra||regras"]);
+}

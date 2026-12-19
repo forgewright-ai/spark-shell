@@ -340,6 +340,18 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         state.write_text(json.dumps(dict(page, status='trial')))
         self.assertIsNone(json.loads(self.said('firewall_rows', str(state)))['rows'][0]['switch'], 'a trial is kept or returned, not flipped')
 
+    def test_the_defaults_read_blocked_and_allowed_and_their_change_keeps_the_stored_words(self):
+        # #395: the page says blocked and allowed; the defaults' change still carries drop and accept, the stored values
+        state = self.fixture.base / 'rows.json'
+        policy = {'enabled': True, 'inbound': 'drop', 'outbound': 'accept', 'rules': []}
+        state.write_text(json.dumps({'reference': 'ref', 'status': 'confirmed', 'policy': policy, 'saved_policy': None, 'undo_policy': None,
+            'unresolved': None, 'interrupted': None, 'native_owners': {}, 'other_tables': 0, 'other_filter_hooks': 0}))
+        rows = json.loads(self.said('firewall_rows', str(state)))['rows']
+        said = {row['id']: row['columns'] for row in rows if row['id'] in ('ref:inbound', 'ref:outbound')}
+        self.assertEqual(said, {'ref:inbound': ['blocked'], 'ref:outbound': ['allowed']})
+        defaults = next(step for step in rows[0]['more'] if step['name'] == 'firewall_defaults')
+        self.assertEqual((defaults['arguments']['inbound'], defaults['arguments']['outbound']), ('drop', 'accept'))
+
 
 if __name__ == '__main__':
     unittest.main()
