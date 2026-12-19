@@ -3257,6 +3257,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         (notes / "sample.md").write_text("# Sample\n")
         probe = self.home / "no-root/stat"
         probe.write_text("#!/usr/bin/env python3\nimport os,sys,time\nfrom pathlib import Path\n"
+                         "with open(os.environ['HOME']+'/stat.calls','a') as f: f.write(' '.join(sys.argv[1:])+'\\n')\n"
                          "if sys.argv[-1].endswith('/sample.md') and Path(os.environ['HOME']+'/hold-read').exists():\n"
                          " Path(os.environ['HOME']+'/read.pid').write_text(str(os.getpid()))\n time.sleep(30)\n"
                          "os.execv("+repr(shutil.which('stat'))+",sys.argv)\n")
@@ -3270,7 +3271,12 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                 marker = self.home / "read.pid"
                 marker.unlink(missing_ok=True)
                 (self.home / "hold-read").unlink(missing_ok=True)
-                process = subprocess.Popen([str(PROGRAM),"provide","notes"],env=dict(self.env,SPARK_SHELL_CALL_TIMEOUT="2"),
+                (self.home / "stat.calls").unlink(missing_ok=True)
+                # The provider's clock counts whole seconds from the read's start, so 2 leaves the read one to two
+                # seconds to reach the held stat. Only the stops that are about that clock get it: on a loaded machine
+                # a cancel's or a killed ticker's read was timed out before it reached the hold (#329).
+                timed = stop in ('timeout', 'suspended')
+                process = subprocess.Popen([str(PROGRAM),"provide","notes"],env=dict(self.env,SPARK_SHELL_CALL_TIMEOUT="2" if timed else "120"),
                                            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
                 try:
                     process.stdin.write(json.dumps(rpc(0,"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo={"name":"test","version":"0"}))+"\n")
@@ -3283,7 +3289,14 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                     end = time.monotonic()+10
                     while not marker.exists() and time.monotonic()<end:
                         time.sleep(.02)
-                    self.assertTrue(marker.exists())
+                    if not marker.exists():
+                        # what the read did instead: its reply ("timed out" is the clock before the hold), and every stat it ran
+                        try:
+                            out, err = process.communicate("", timeout=10)
+                        except subprocess.TimeoutExpired:
+                            out, err = "", "the provider did not end at its input's end"
+                        calls = (self.home / "stat.calls").read_text() if (self.home / "stat.calls").exists() else ""
+                        self.fail("the read never reached the held stat: replies %r, stat runs %r, stderr %r" % (out[-800:], calls[-800:], err[-800:]))
                     tickers = self.children_matching(process.pid, 'lib/mcp_input.py --ticks')
                     self.assertEqual(len(tickers), 1)
                     if stop == 'ticker':
