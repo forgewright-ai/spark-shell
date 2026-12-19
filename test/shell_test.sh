@@ -215,8 +215,12 @@ case ${1:-} in
         done
         # stopped before the parts end (CI's timeout): each part's last lines, so a hang says where it is
         trap 'for p in $PARTS; do printf "== %s, cut short\n" "$p"; tail -n 30 "$logs/$p.log"; done
-            if [ -d /proc/1 ]; then echo "== what runs"; for q in /proc/[0-9]*; do [ -r "$q/cmdline" ] || continue; printf "%s %s: " "${q#/proc/}" "$(awk "/^PPid/ { print \$2 }" "$q/status" 2>/dev/null)"; tr "\000" " " < "$q/cmdline" | cut -c1-160; echo; done; fi
-            kill $pids 2>/dev/null; exit 1' TERM INT HUP   # HUP too: macOS's row ended by one with not a line said (2026-12-12)
+            if [ -d /proc/1 ]; then echo "== what runs"; for q in /proc/[0-9]*; do [ -r "$q/cmdline" ] || continue; printf "%s %s: " "${q#/proc/}" "$(awk "/^PPid/ { print \$2 }" "$q/status" 2>/dev/null)"; tr "\000" " " < "$q/cmdline" | cut -c1-160; echo; done
+            elif command -v ps >/dev/null 2>&1; then echo "== what runs in this group (pid ppid pgid stat etime command)"; g=$(ps -o pgid= -p $$ | tr -d " ")
+                ps -A -o pid=,ppid=,pgid=,stat=,etime=,command= | awk -v g="$g" "\$3 == g" | cut -c1-200; fi
+            kill $pids 2>/dev/null; exit 1' TERM INT HUP   # HUP too: macOS's row ended by one with not a line said (2026-12-12, and at the
+        # same 2 min 47 s on 2026-12-19): with no /proc there, ps names the group's processes and their state, so the next one says
+        # what got it and whether a member was stopped (an orphaned group with a stopped member is sent HUP by the kernel)
         rc=0
         for pid in $pids; do wait "$pid" || rc=1; done
         for p in $PARTS; do printf '== %s\n' "$p"; cat "$logs/$p.log"; done

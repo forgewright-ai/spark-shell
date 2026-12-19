@@ -14,6 +14,13 @@
 - A new terminal's title says "terminal" once, until the prompt names
   its folder.
 
+## v0.231.6
+
+- A page typed by name right after home opens stays lit while the
+  settings rows load, so Enter opens that page, not the first setting.
+- Full screen lights one row: the row that holds the keys. The parent
+  list's row keeps a quiet ground, with no accent edge and no bold name.
+
 ## v0.231.5
 
 - Tests and CI only; nothing you see changes.
