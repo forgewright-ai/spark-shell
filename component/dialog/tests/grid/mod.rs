@@ -95,6 +95,13 @@ fn outside_or_over(label: &str, texts: &[Drawn], w: f64) -> Vec<String> {
             }
         }
     }
+    // a key place's word that does not fit its quarter gives way whole, its chip alone; never a cut word
+    let keys = texts.iter().filter(|t| t.4 == "Esc").map(|t| t.1).fold(f64::NAN, f64::max);
+    for (_, y, _, _, text) in texts.iter().filter(|t| (t.1 - keys).abs() < 2.0) {
+        if text.ends_with('\u{2026}') {
+            found.push(format!("{label} at {w}: the key row cuts {text:?} at {y}"));
+        }
+    }
     found
 }
 

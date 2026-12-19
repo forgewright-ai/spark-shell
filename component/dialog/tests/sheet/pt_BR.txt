@@ -451,11 +451,13 @@ fill 74 820 37 1 aeb5c2
 fill 74 801 1 19 aeb5c2
 fill 110 801 1 19 aeb5c2
 text 82 803 Small d8dee9 false "Esc"
-fill 162 800 51 1 8c93a0
-fill 162 820 51 1 8c93a0
-fill 162 801 1 19 8c93a0
-fill 212 801 1 19 8c93a0
-text 170 803 Small 8c93a0 false "Enter"
+text 162 803 Small d8dee9 false "desativar"
+fill 233 800 51 21 4c525e
+fill 233 800 51 1 aeb5c2
+fill 233 820 51 1 aeb5c2
+fill 233 801 1 19 aeb5c2
+fill 283 801 1 19 aeb5c2
+text 241 803 Small d8dee9 false "Enter"
 text 300 803 Small d8dee9 false "alterar"
 fill 357 800 37 21 4c525e
 fill 357 800 37 1 aeb5c2
@@ -544,11 +546,13 @@ fill 74 820 37 1 aeb5c2
 fill 74 801 1 19 aeb5c2
 fill 110 801 1 19 aeb5c2
 text 82 803 Small d8dee9 false "Esc"
-fill 162 800 51 1 8c93a0
-fill 162 820 51 1 8c93a0
-fill 162 801 1 19 8c93a0
-fill 212 801 1 19 8c93a0
-text 170 803 Small 8c93a0 false "Enter"
+text 162 803 Small d8dee9 false "ativar"
+fill 212 800 51 21 4c525e
+fill 212 800 51 1 aeb5c2
+fill 212 820 51 1 aeb5c2
+fill 212 801 1 19 aeb5c2
+fill 262 801 1 19 aeb5c2
+text 220 803 Small d8dee9 false "Enter"
 text 300 803 Small d8dee9 false "alterar"
 fill 357 800 37 21 4c525e
 fill 357 800 37 1 aeb5c2

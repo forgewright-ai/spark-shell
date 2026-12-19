@@ -780,6 +780,7 @@ def tools_walk(binary, env, home):
     os.chmod(sleeper, 0o700)
     held = subprocess.Popen([sleeper])
     argv = [binary, "--provider", SS + " provide system", "--provider", SS + " provide about", "--composer", "", "--spark-shell", SS]
+    env = dict(env, SPARK_SHELL_TEST_STATE="1")
     pid, fd = pty.fork()
     if pid == 0:
         os.execve(binary, argv, env)
@@ -830,13 +831,24 @@ def tools_walk(binary, env, home):
         held.wait()
 
     asked = lambda: "End spark-pty-sleeper?" in scr.text() and "unsaved work is lost" in scr.text() and "keep working" in scr.text()
+
+    def page():   # the dialog's own word on the page (SPARK_SHELL_TEST_STATE): loading while its rows' read is out
+        try:
+            with open(os.path.join(env["XDG_RUNTIME_DIR"], "spark-dialog.test-state")) as f:
+                return " ".join(f.read().split())
+        except OSError:
+            return "no state"
     os.write(fd, b"running")
     time.sleep(0.5)
     os.write(fd, b"\r")
     if not wait_for(lambda: "system \u00b7 running" in scr.text()):
         return stop("running opens")
+    typed_on = page()
     os.write(fd, b"spark-pty")
     if not wait_for(lambda: re.search(r"spark-pty-sleeper \u00b7 \d+% cpu", scr.text())):
+        # twice on the box under load (#339): the page as the words went and now splits rows not read yet from rows
+        # without the walk's program
+        print("  the running page as the words went: %s | now: %s | the program alive: %s" % (typed_on, page(), held.poll() is None))
         return stop("words find the walk's program, its line on the status row")
     os.write(fd, b"\x1b[20~")   # F9
     if not wait_for(lambda: "system \u00b7 spark-pty-sleeper" in scr.text() and "    end" in scr.text()):

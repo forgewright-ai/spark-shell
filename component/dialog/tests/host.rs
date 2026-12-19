@@ -2512,7 +2512,7 @@ fn theme_subpage_taps_and_keys_use_the_same_provider_values() {
     app.left();
     assert!(pump(&mut app, &rx, |a| a.glyphs == spark_dialog::glyphs::STAR));
     let toggle = pick(&app, "theme:row:text-labels");
-    app.option_at(toggle, 0);
+    app.option_at(toggle, 1);
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().len() == 3));
     assert!(
         app.folder
@@ -2528,7 +2528,8 @@ fn theme_subpage_taps_and_keys_use_the_same_provider_values() {
             .unwrap()
             .on
     );
-    app.right();
+    // Left turns it off, as its cells stand, off then on (line 046)
+    app.left();
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().len() == 4));
     let sent = calls.lock().unwrap();
     assert_eq!(
