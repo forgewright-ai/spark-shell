@@ -36,6 +36,8 @@
 - On a turned screen a settings page opens where it stood beside the
   settings list; only the light moves.
 - A list never draws half a row at its foot, in any language.
+- A list never ends on a heading with none of its rows under it, as the
+  bar's "network" did over "14 more".
 - A printer's actions no longer offer a preview with nothing in it, and
   on a turned screen a file shows its picture only with "show previews"
   on, as full screen does.

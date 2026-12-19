@@ -203,6 +203,17 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         if top + h <= area.top || top >= area.bottom || (!whole && h <= view + 0.5) {
             continue;
         }
+        // a heading is drawn only with a row of its own whole under it (cyan, v0.231: "network" alone over "14 more")
+        if matches!(row.k, K::Head(..)) {
+            let mut below = y;
+            let first = rows[at + 1..].iter().find(|r| {
+                below += r.h;
+                !matches!(r.k, K::Gap(_) | K::Rule)
+            });
+            if first.is_some_and(|r| !matches!(r.k, K::Head(..))) && below > area.bottom + 0.5 {
+                continue;
+            }
+        }
         let on = row.pick.is_some() && row.pick == lit;
         lit_bar(pen, area, top, h, row.pick, on, quiet);
         let c = Placed {
