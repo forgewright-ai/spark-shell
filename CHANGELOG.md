@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- An encrypted USB drive that holds LVM volumes unlocks and says to use
+  the native tools for them, instead of a vague error.
+
 ## v0.231
 
 - Settings has 16 pages in four groups: look, connect, devices and you.
