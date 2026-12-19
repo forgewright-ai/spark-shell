@@ -645,9 +645,12 @@ def main():
             time.sleep(0.8)
             ok(at(b, "left half", "6") and parked(a), "Super+Ctrl+Up held a second: one step, the quarter to its half, no repeat (v0.175)", rect(node(b)))
             press("logo", "ctrl", "Left", hold=1200)
-            time.sleep(0.8)
-            ok(parked(b) and parked(a) and pad_keys(ready=True) == ("HEADLESS-1", b),
-               "Super+Ctrl+Left held across the pad taking the keyboard: one step, the half to the pad, nothing brought back (v0.175)", (pad_keys(), keyboard()))
+            time.sleep(0.8)   # past a repeat's time: a second step would have come
+            # the pad's native keyboard answers on its own time, and every other check of it waits for that (#358: the
+            # one read here, at 0.8 s, failed twice while the pad's intent was already this window)
+            ok(settle(lambda: parked(b) and parked(a) and pad_keys(ready=True) == ("HEADLESS-1", b)),
+               "Super+Ctrl+Left held across the pad taking the keyboard: one step, the half to the pad, nothing brought back (v0.175)",
+               (parked(b), parked(a), pad_keys(), pad_keys(ready=True), keyboard()))
             press("Return")
             settle(lambda: not parked(b))
 
