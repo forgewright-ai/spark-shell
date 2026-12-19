@@ -75,6 +75,11 @@ impl Metrics {
     pub fn px(&self, v: f64) -> f64 {
         (v * self.ch / 20.0).round()
     }
+    /// The air between two words, or a word and its edge, at this text's size: rounded up, so it never closes as the
+    /// text grows (16 points rounded a slash's space down to 9 of 9.45).
+    pub fn air(&self, v: f64) -> f64 {
+        (v * self.ch / 20.0 - 1e-9).ceil()
+    }
     /// A list row's height, in every list: ROW at this text's size, and never under what a finger hits.
     pub fn row(&self) -> f64 {
         self.tall(ROW)
@@ -1315,10 +1320,13 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     let trail = trail::of(app, place, sub, holds, crumbs);
     let viewed = trail.viewed;
     let mut names = trail.names;
+    // the slash's spaces are a small letter each; where the air of the text's size is more, it is added each side
+    let slash_air = (m.air(7.0) - m.sw).max(0.0);
     if trail.folders {
         // a path too long for the line loses its middle: the place and the folders nearest stay
-        let width =
-            |names: &[(String, Option<Target>)]| names.iter().map(|(n, _)| pen.width(n, Size::Small)).sum::<f64>() + (names.len() - 1) as f64 * 3.0 * m.sw;
+        let width = |names: &[(String, Option<Target>)]| {
+            names.iter().map(|(n, _)| pen.width(n, Size::Small)).sum::<f64>() + (names.len() - 1) as f64 * (3.0 * m.sw + 2.0 * slash_air)
+        };
         let mut cut = false;
         while names.len() > 3 && m.px(TEXT) + width(&names) > end {
             if cut {
@@ -1358,7 +1366,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         }
         x += w;
         if k < last {
-            x += pen.text(x, base, " / ", Size::Small, t.muted, false);
+            x += slash_air + pen.text(x + slash_air, base, " / ", Size::Small, t.muted, false) + slash_air;
         }
     }
     pen.fill(g.inset, m.px(PATH_RULE), g.w - 2.0 * g.inset, 1.0, t.lit);
@@ -2239,8 +2247,6 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 } else if let Some((h, c)) = rhythm.as_ref().and_then(|r| choice::of(app, m, it, room - end_room(app, m, it), r)) {
                     // its options keep clear of the page's word at its end (lines 116 and 120)
                     (h, K::Choice(c))
-                } else if row.id.starts_with("theme:detail:") {
-                    (one, K::Fact(row.text.clone(), row.columns.join(crate::ui::SEP)))
                 } else if app.screen_off(row) {
                     (one, of_row(&crate::model::Row { muted: true, ..row.clone() }))
                 } else {

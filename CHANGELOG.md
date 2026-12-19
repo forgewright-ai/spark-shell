@@ -24,6 +24,9 @@
   About lists version, released and installed first, your themes says
   "none" before one is saved, and an app's panel leaves "technical
   details" to the app's page.
+- At larger text sizes the gaps grow with the text: the path line's
+  slash, a group's note, a key's chip and a row's chevron keep their
+  air. A theme's "includes" rows put each value in the value column.
 
 ## v0.231.3
 

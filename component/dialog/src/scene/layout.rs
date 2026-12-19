@@ -356,7 +356,7 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
             let base = c.mid + m.px(BASELINE);
             let w = pen.text_end(c.end, base, word, Size::Small, t.muted, false);
             let mut c = *c;
-            c.end -= w + m.px(END_AIR);
+            c.end -= w + m.air(END_AIR);
             draw_row(pen, inner, &c);
         }
         K::Choice(ch) => choice::draw(
@@ -437,10 +437,10 @@ fn head(pen: &mut Pen, c: &Placed, text: &str, click: Option<&str>) {
         let base = foot - m.px(12.0);
         let name = pen.fit(name, Size::Small, end - x);
         let w = pen.text(x, base, &name, Size::Small, t.accent, true);
-        let rx = x + w + m.px(12.0);
+        let rx = x + w + m.air(12.0);
         let rest = pen.fit(rest, Size::Small, end - rx);
         if cells(&rest) > 1 {
-            w + m.px(12.0) + pen.text(rx, base, &rest, Size::Small, t.muted, false)
+            w + m.air(12.0) + pen.text(rx, base, &rest, Size::Small, t.muted, false)
         } else {
             w
         }
@@ -459,7 +459,7 @@ fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) 
     let x = c.x + if icon.is_empty() { 0.0 } else { pen.margin_icon(&Icon::Drawn(icon), c, 0.0) };
     pen.text(x, base, name, Size::Main, t.ink, on);
     // every place opens a page: the chevron at the row's end, the words before it
-    let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.px(END_AIR);
+    let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.air(END_AIR);
     let wx = c.area.left + c.column;
     let words = pen.fit(words, Size::Small, end - wx);
     pen.text(wx, base, &words, Size::Small, small(t, on), false);
@@ -471,7 +471,7 @@ fn app_row(pen: &mut Pen, c: &Placed, name: &str, role: &str, icon: Option<&Icon
     let mut nx = x;
     // a setting (no app id: settings' own list) opens its page: the chevron at the row's end
     let end = if id.is_empty() {
-        c.end - pen.opens_at(c.end, mid, t.muted) - m.px(END_AIR)
+        c.end - pen.opens_at(c.end, mid, t.muted) - m.air(END_AIR)
     } else {
         c.end
     };
@@ -535,22 +535,22 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     }
     let mut e = c.end;
     if *tail {
-        e -= pen.opens_at(e, mid, t.muted) + m.px(END_AIR);
+        e -= pen.opens_at(e, mid, t.muted) + m.air(END_AIR);
     } else if c.beside && !key.is_empty() {
-        e -= (m.px(CHEVRON) * 12.0 / 16.0).round() + m.px(END_AIR);
+        e -= (m.px(CHEVRON) * 12.0 / 16.0).round() + m.air(END_AIR);
     }
     if !key.is_empty() {
-        let w = pen.width(key, Size::Small) + m.px(16.0);
+        let w = pen.width(key, Size::Small) + 2.0 * m.air(8.0);
         pen.chip(e - w, base - m.px(15.0), w, m.px(21.0), if on { t.ground } else { t.lit });
-        pen.text(e - w + m.px(8.0), base, key, Size::Small, t.ink, false);
-        e -= w + m.px(END_AIR);
+        pen.text(e - w + m.air(8.0), base, key, Size::Small, t.ink, false);
+        e -= w + m.air(END_AIR);
     }
     e = row_end(pen, c, at_end, e, nx, base, name);
     let wx = (c.area.left + c.column).max(nx);
     let room = if words.is_empty() {
         e - nx
     } else {
-        (wx - m.px(VALUE_AIR) - nx).max(6.0 * m.cw)
+        (wx - m.air(VALUE_AIR) - nx).max(6.0 * m.cw)
     };
     let ink = if *muted { t.muted } else { t.ink };
     // a row two rows high holds a name too long for one: cut at a word, the rest under it (line 164)
@@ -567,7 +567,7 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
     let name = pen.fit(name, Size::Main, room);
     let w = pen.text(nx, base, &name, Size::Main, ink, on);
     if !words.is_empty() {
-        let wx = wx.max(nx + w + m.px(VALUE_AIR));
+        let wx = wx.max(nx + w + m.air(VALUE_AIR));
         let words = pen.fit(words, Size::Small, e - wx);
         pen.text(wx, base, &words, Size::Small, if *accent { t.accent } else { small(t, on) }, false);
     }
@@ -585,19 +585,19 @@ fn row_end(pen: &mut Pen, c: &Placed, at_end: &End, mut e: f64, nx: f64, base: f
                 Size::Small,
                 (e - nx - pen.width(name, Size::Main).min(12.0 * m.cw) - m.px(16.0)).max(4.0 * m.sw),
             );
-            e -= pen.text_end(e, base, &v, Size::Small, small(t, on), false) + m.px(END_AIR);
+            e -= pen.text_end(e, base, &v, Size::Small, small(t, on), false) + m.air(END_AIR);
         }
         End::Switch(is_on) => {
             let w = 3.0 * m.cw + pen.width(&spark_theme::lang::tr(if *is_on { "on" } else { "off" }), Size::Main);
             switch_at(pen, *is_on, e - w, base);
-            e -= w + m.px(END_AIR);
+            e -= w + m.air(END_AIR);
         }
         End::Stepper(v, widest) => {
             // a value is changed on its own control: Left and Right step it, no arrows drawn beside it (line 029). It
             // keeps the room of its widest, so the name stands still as it changes
             let room = *widest as f64 * m.sw;
             pen.text_end(e, base, v, Size::Small, if on { t.accent } else { t.ink }, false);
-            e -= room + m.px(END_AIR);
+            e -= room + m.air(END_AIR);
         }
     }
     e

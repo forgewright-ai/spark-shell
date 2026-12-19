@@ -757,6 +757,40 @@ fn theme_browsing_keeps_search_and_separates_inspection_from_apply() {
     }
 }
 
+/// A theme work's "includes" rows are fact rows like every other page's: the name in the text's size, the value at
+/// the value stop, never at the row's end.
+#[test]
+fn a_works_includes_rows_put_values_at_the_value_stop() {
+    let parse = |value: serde_json::Value| spark_dialog::model::rows(&value.to_string()).unwrap();
+    let mut a = home();
+    let mut theme = Provider::new("theme");
+    theme.ready = true;
+    a.providers = vec![theme];
+    a.came_from = vec![View::Home];
+    let card = "spark-shell://theme/rows/gallery/tide";
+    a.view = View::Folder(0, card.into());
+    a.folder = Some((
+        0,
+        card.into(),
+        parse(json!({"title":"Tide","rows":[
+            {"id":"theme:apply:tide","text":"apply theme","quiet":true,"chip":["#2e3440","#d8dee9","#88c0d0"],
+             "tool":{"name":"theme_palette","arguments":{"name":"tide"}}},
+            {"id":"theme:detail:type","group":"includes","text":"font","columns":["Krypton 12"]},
+            {"id":"theme:detail:motion","group":"includes","text":"dialog motion","columns":["tide"]}
+        ]})),
+    ));
+    (a.in_list, a.sel) = (true, 0);
+    for width in [480.0, 600.0] {
+        let s = scene(&mut a, width, 800.0);
+        for (name, value) in [("font", "Krypton 12"), ("dialog motion", "tide")] {
+            let n = words(&s).into_iter().find(|w| w.0 == name).unwrap_or_else(|| panic!("{width}: {name}"));
+            let v = words(&s).into_iter().find(|w| w.0 == value).unwrap_or_else(|| panic!("{width}: {value}"));
+            assert_eq!(n.3, Size::Main, "{width}: {name} in the text's size");
+            assert_eq!(v.1, 248.0, "{width}: {value} at the value stop");
+        }
+    }
+}
+
 /// Every list of the theme's is a page in pixels (v0.165.1; v0.165's were drawn in the grid): Colors in the terminal
 /// palette's two columns, and a pick list's names in one line, the one checked as the rest.
 #[test]
