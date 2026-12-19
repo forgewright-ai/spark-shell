@@ -3283,7 +3283,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                 # seconds to reach the held stat. Only the stops that are about that clock get it: on a loaded machine
                 # a cancel's or a killed ticker's read was timed out before it reached the hold (#329).
                 timed = stop in ('timeout', 'suspended')
-                process = subprocess.Popen([str(PROGRAM),"provide","notes"],env=dict(self.env,SPARK_SHELL_CALL_TIMEOUT="2"),
+                process = subprocess.Popen([str(PROGRAM),"provide","notes"],env=dict(self.env,SPARK_SHELL_CALL_TIMEOUT="2" if timed else "120"),
                                            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
                 try:
                     process.stdin.write(json.dumps(rpc(0,"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo={"name":"test","version":"0"}))+"\n")
