@@ -10801,6 +10801,16 @@ if [ "$(uname -s)" != Darwin ]; then
     mv "$H/root/usr/sbin/wpa_cli" "$H/.local/bin/wpa_cli"; rm -rf "$H/no-wpa-cli"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
     ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "home" and .sign == "dot")' >/dev/null \
         && ok "provide wifi rows: a tool kept in the system's sbin, off a person's PATH (Debian), is found" || bad "wifi sbin" "$(ans 3 | head -c 600)"
+    # network holds VPN, and the firewall as one row that opens its page (#a6-home-redesign, line 138; red's condition):
+    # reading network's rows runs no firewall program and no authorization helper. Each stands in, logging its call
+    _fwl=$H/firewall.calls; : > "$_fwl"; mkdir -p "$H/fw-bin"
+    for _fwb in pkexec nft ufw firewall-cmd; do printf '#!/bin/sh\necho "%s $*" >> "%s"\nexit 1\n' "$_fwb" "$_fwl" > "$H/fw-bin/$_fwb"; done
+    _fwp=$(command -v python3)
+    printf '#!/bin/sh\ncase "$*" in *firewall_*) echo "python3 $*" >> "%s" ;; esac\nexec "%s" "$@"\n' "$_fwl" "$_fwp" > "$H/fw-bin/python3"
+    chmod +x "$H/fw-bin/"*
+    ( PATH=$H/fw-bin:$PATH; export PATH; mcp lan "$(rq 1 resources/read '{"uri":"spark-shell://lan/rows"}')"; mcp vpn "$(rq 1 resources/read '{"uri":"spark-shell://vpn/rows"}')" )
+    [ ! -s "$_fwl" ] && ok "provide: network's rows (wired and VPN) run no firewall program and no authorization helper" || bad "network read the firewall" "$(cat "$_fwl")"
+    rm -rf "$H/fw-bin" "$_fwl"
     # Credential prompts now use observed AP references. wifi_join_test.py
     # covers protected/open/hidden forms, identical names and exact selection.
     # a layout by the name it was saved under, a rename row that asks the new name, made as a save makes one (#51, #54)
@@ -11810,10 +11820,10 @@ n4=$(ans 2 | jq -r '.result.contents[0].text | fromjson | .state')
 n5=0; for _yd in "$th_dir"/*/palette.env; do [ ! -f "$_yd" ] || n5=$((n5 + 1)); done   # the folders: as many as the page lists
 n6=$(ans 2 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.text == "the-sounding-gate (yours)") | [.more[].arguments.name] | unique | join(" ")')
 n7=$(ans 3 | jq -r '.result.contents[0].text | fromjson | [.rows[].id] | length - (unique | length)')
-n8=$(ans 4 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:room:exhibition:cinematic-worlds") | .columns[0]')
-n9=$(ans 4 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:room:saved") | .columns[0]')   # the gallery has it once, as that work
+n8=$(ans 4 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "Cinematic Worlds")] | length')   # the gallery's works under their collections (line 144)
+n9=$(ans 4 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "saved themes")] | length')   # the gallery has it once, as that work
 [ -f "$th_dir/the-sounding-gate/palette.env" ] && [ "$n3" -ge 2 ] && [ "$n5" = "$n3" ] && [ "$n1" = "$n3 themes" ] && [ "$n4" = "$n1" ] \
-    && [ "$n6" = the-sounding-gate ] && [ "$n7" = 0 ] && [ "$n9" = "$((n3 - 1)) works" ] && [ "$n8" = "$(jq -r '.exhibitions[] | select(.id == "cinematic-worlds") | .works | length' "$REPO/gallery/core/curation.json") works" ] \
+    && [ "$n6" = the-sounding-gate ] && [ "$n7" = 0 ] && [ "$n9" = "$((n3 - 1))" ] && [ "$n8" = "$(jq -r '.exhibitions[] | select(.id == "cinematic-worlds") | .works | length' "$REPO/gallery/core/curation.json")" ] \
     && ok "provide theme: the Your themes row counts the themes its page lists; one of yours under a bundled work's name is among them, said as yours, and its exhibition counts as before" \
     || bad "your themes count" "$n1 | $n2 | $n3 | $n4 | $n5 | $n6 | $n7 | $n8 | $n9"
 # deleted, the copy leaves the bundled work, which still answers to the name: it stays among the last looks
@@ -12984,11 +12994,11 @@ mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/gallery"}')" 
 ans 1 | jq -r '.result.contents[0].text' > "$H/theme-gallery.json"
 ans 2 | jq -r '.result.contents[0].text' > "$H/theme-card.json"
 ans 4 | jq -r '.result.contents[0].text' > "$H/theme-studio.json"
-jq -e '[.rows[] | select(.id == "theme:room:local:studio") | [.text, .columns[0]]] == [["studio", "2 works"]] and all(.rows[]; .tool == null and .look == null)' "$H/theme-gallery.json" >/dev/null \
+jq -e '[.rows[] | select(.group == "studio") | .text] == ["desk"] and ([.rows[].id] | length == (unique | length)) and all(.rows[]; .tool == null and .look == null)' "$H/theme-gallery.json" >/dev/null \
     && jq -e '[.rows[] | .text] == ["desk","Nord"] and all(.rows[]; .tool == null and .look == null and (.chip | length) > 0)' "$H/theme-studio.json" >/dev/null \
     && jq -e '.title == "desk" and .rows[0].tool == {name:"theme_palette",arguments:{name:"desk"}} and (.rows[0].line | type) == "string" and ([.rows[] | select(.group == "manage") | .text] | index("rename") != null) and all(.rows[]; ((.columns // []) | index("keep current")) == null)' "$H/theme-card.json" >/dev/null \
     && [ "$(ans 3 | jq -r .error.code)" = -32002 ] && [ "$(ans 5 | jq -r .error.code)" = -32002 ] && cmp -s "$cfg" "$H/before-browse" \
-    && ok "theme gallery: a local collection is one entry of its own and lists each work once, inspection keeps the current look, apply names the saved theme" || bad "theme gallery" "$(cat "$H/theme-gallery.json" "$H/theme-studio.json" "$H/theme-card.json")"
+    && ok "theme gallery: one list of works under their collections' headings, a work once, under the first that holds it (line 144); a local collection's own page lists each work once, inspection keeps the current look, apply names the saved theme" || bad "theme gallery" "$(cat "$H/theme-gallery.json" "$H/theme-studio.json" "$H/theme-card.json")"
 # art families (format 1): one concept's variants are themes of their own, each with its own drawing; a theme with no family is read from itself
 testpng() {   # testpng W H FILE -- a TEST-ONLY checkerboard PNG, never art
     python3 -I -c 'import struct, sys, zlib
@@ -13443,7 +13453,7 @@ if [ "$(uname -s)" != Darwin ]; then
         and ($m[] | select(.step.set.arguments.name == "mic") | .step.at == 1 and (.step.values | length) == 4)
         and ($m[] | select(.step.set.arguments.name == "lan") | .group == "network" and ([.step.values[] | .sent] == ["hidden", "shown"]) and .step.at == 1 and .place != null)
         and ($m[] | select(.step.set.arguments.name == "clock") | .text == "time" and .group == "keyboard, battery, time and notifications" and (.step.values | length) == 2 and (has("place") | not))
-        and (.rows[-1] | .text == "reset to default" and .tool == {name: "bar_move", arguments: {name: "default"}})' "$H/brows.json" >/dev/null \
+        and (.rows[-1] | .text == "reset the bar" and .group == null and .tool == {name: "bar_move", arguments: {name: "default"}})' "$H/brows.json" >/dev/null \
         && ok "provide bar rows, the modules (v0.171): after the section's own rows, each module this machine has under its group, in the bar's order; its value a step left and right change, four values for a level and two for another; its two moves, and none for the time; the last row the shipped order" || bad "bar module rows" "$(jq -c '[.rows[] | select(.step.set.name == "bar_module" or .tool.name == "bar_move")]' "$H/brows.json" 2>&1 | cut -c1-900)"
     jq -e '([.rows[] | select(.step.set.name == "bar_module")]) as $m
         | ($m[] | select(.step.set.arguments.name == "out") | .more == [{name: "bar_settings", arguments: {name: "out", page: "sound"}, said: "its settings"}])
@@ -15797,6 +15807,53 @@ mcp bat "$(call 5 power_lock)"; _bw3=$(ans 5 | jq -r '.error.message // .result.
 [ "$_bw1 $_bw2 $_bs1 $_bs2 $_bwa" = 'no yes no yes [false,true]' ] && [ "$_bw3" = 'no tool power_lock in bat' ] \
     && ok "provide: the battery's page turns its low battery warning and its shut down off and on by power's tools, read back from the config, the answer the battery's own rows; power_lock is no tool of its" \
     || bad "battery page's switches" "$_bw1 $_bw2 $_bs1 $_bs2 $_bwa | $_bw3"
+# a merged page's moved switch turns through its own section's call (arc 3, red's rule from arc 1's battery bug), read
+# back from the config, off then on: spark's model row is home's, input's tap to click the touchpad's. The answer's rows
+# say their sentences, as a read's do (line 131)
+_msl() { ans "$1" | jq -r --arg i "$2" '[.result.isError, (.result.structuredContent.rows.rows[]? | select(.id == $i) | .line)] | map(tostring) | join(" ")'; }
+# the model row is a switch only where spark is (a stand-in here), and input settings need sway's desktop in the config
+# (no session: the config alone changes); a Mac has no input settings
+cp "$_bwc" "$H/cfg.moved"; mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/spark"; chmod +x "$HOME/.local/bin/spark"
+mcp home "$(call 1 home_model '{"state":"off"}')"; _mm1="$(_bwr DIALOG_MODEL) $(_msl 1 home:row:model)"
+mcp home "$(call 2 home_model '{"state":"on"}')"; _mm2=$(_bwr DIALOG_MODEL)
+rm -f "$HOME/.local/bin/spark"
+[ "$_mm1 $_mm2" = 'no false spark answers questions here; off, home only finds. yes' ] \
+    && ok "provide: spark's page turns the model off and on by home's own tool, read back from the config, the answer's row saying its sentence" \
+    || bad "spark page's model switch" "$_mm1 | $_mm2"
+if [ "$(uname -s)" != Darwin ]; then
+    echo 'DESKTOP=sway' >> "$_bwc"
+    ( unset SWAYSOCK I3SOCK WAYLAND_DISPLAY; mcp touchpad "$(call 1 touchpad_tap '{"state":"off"}')" ); _mt1="$(_bwr TOUCHPAD_TAP) $(_msl 1 touchpad:row:tap-to-click)"
+    ( unset SWAYSOCK I3SOCK WAYLAND_DISPLAY; mcp touchpad "$(call 2 touchpad_tap '{"state":"on"}')" ); _mt2=$(_bwr TOUCHPAD_TAP)
+    [ "$_mt1 $_mt2" = 'off false a tap on the touchpad clicks. on' ] \
+        && ok "provide: input's page turns the touchpad's tap to click off and on by the touchpad's own tool, read back from the config" \
+        || bad "input page's touchpad switch" "$_mt1 | $_mt2"
+    # sound's mic mute through mic's own call, read back from what a logging WirePlumber stand-in was told; every other
+    # sound tool here fails, so no machine's own mixer is reached
+    mkdir -p "$H/mic-bin"; rm -f "$HOME/wpctl-mic.log" "$HOME/wp-mic-muted"
+    cat > "$H/mic-bin/wpctl" <<'STUB'
+#!/bin/sh
+[ "$1" != set-mute ] || echo "$*" >> "$HOME/wpctl-mic.log"
+V=$(printf '\342\224\202'); T=$(printf '\342\224\234\342\224\200')   # the tree wpctl draws, built from its bytes
+case $1 in
+    status) printf '%s\n' 'Audio' " $T Sinks:" " $V  *   50. Desk Speakers                      [vol: 0.40]" " $V  " " $T Sources:" " $V  *   52. Desk Mic                            [vol: 0.50]" " $V  " ;;
+    inspect) printf ' object.serial = "%s"\n' "$2" ;;
+    get-volume) if [ -e "$HOME/wp-mic-muted" ]; then echo 'Volume: 0.50 [MUTED]'; else echo 'Volume: 0.50'; fi ;;
+    set-mute) case $3 in 1) touch "$HOME/wp-mic-muted" ;; 0) rm -f "$HOME/wp-mic-muted" ;; esac ;;
+esac
+STUB
+    printf '#!/bin/sh\necho "[]"\n' > "$H/mic-bin/pw-dump"
+    for _b in amixer pactl bluealsa-aplay; do printf '#!/bin/sh\nexit 1\n' > "$H/mic-bin/$_b"; done
+    chmod +x "$H/mic-bin/"*
+    _mcl() { ans "$1" | jq -r '[.result.isError, (.result.structuredContent.rows.rows[]? | select(.id == "mic:switch:mute") | .switch.on, .line)] | map(tostring) | join(" ")'; }
+    ( PATH=$H/mic-bin:$PATH; export PATH; mcp mic "$(call 1 mic_mute)" ); _mc1=$(_mcl 1)
+    ( PATH=$H/mic-bin:$PATH; export PATH; mcp mic "$(call 2 mic_unmute)" ); _mc2=$(_mcl 2)
+    _mcg=$(cat "$HOME/wpctl-mic.log" 2>/dev/null | paste -sd , -)
+    [ "$_mc1 / $_mc2 / $_mcg" = 'false true the microphone hears nothing until it is on again. / false false the microphone hears nothing until it is on again. / set-mute 52 1,set-mute 52 0' ] \
+        && ok "provide: sound's page turns the microphone's mute on and off by mic's own tool, read back from what WirePlumber was told" \
+        || bad "sound page's mic switch" "$_mc1 / $_mc2 / $_mcg"
+    rm -rf "$H/mic-bin" "$HOME/wpctl-mic.log" "$HOME/wp-mic-muted"
+fi
+cp "$H/cfg.moved" "$_bwc"
 # a row says its kind (#a6-home-redesign, prep A): row_kind, one of nine words, or none where its provider cannot say
 # yet. A switch says switch, a step a choice (a list) or an amount: the form the dialog draws it in today
 _kd=$(jq -rs '["goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note"] as $nine
@@ -15804,6 +15861,12 @@ _kd=$(jq -rs '["goes", "does", "switch", "choice", "amount", "text", "fact", "he
     "\([.[] | select(.row_kind != null) | .id] | unique | length) \([.[] | select((.row_kind != null and (.row_kind | IN($nine[]) | not)) or .row_kind != drawn) | "\(.id): \(.row_kind)"] | unique | .[:8] | join(" | "))"' "$ROWS_SEEN" 2>&1)
 case $_kd in [0-9]*' ') ok "provide: every row_kind says one of the nine words, every switch and step the kind it is drawn as ($_kd rows)" ;;
     *) bad "row kinds" "$_kd" ;; esac
+# a row's sentence is written for a person, never its tool's description (#a6-home-redesign, lines 131 and 157)
+_stw=${ROWS_SEEN%/*}/tool-words.json   # beside the rows: the parts' homes are gone by now
+sed -n "s/.* _td='\\([^']*\\)'.*/\\1/p" "$REPO/src/rows.sh" | jq -Rs 'split("\n") | map(select(. != "") | ascii_downcase)' > "$_stw"
+_sd=$(jq -rs --slurpfile d "$_stw" '[.[] | select((.line // "") != "") | select((.line | ascii_downcase) as $l | ($d[0] | index($l)) != null or ($l | test("requires human authorization"))) | .id] | unique | .[:8] | join(" | ")' "$ROWS_SEEN" 2>&1)
+_sn=$(jq -rs '[.[] | select((.line // "") != "")] | length' "$ROWS_SEEN" 2>/dev/null || echo 0)
+[ -z "$_sd" ] && [ "$(jq length "$_stw")" -gt 100 ] && ok "provide: no row's sentence is its tool's description ($_sn rows say one)" || bad "a sentence that is a tool's description" "$_sd"
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part

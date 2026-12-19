@@ -190,13 +190,6 @@ fn files_page() -> App {
     app
 }
 
-/// Every page of prep B in the window, in Spanish (#a6-home-redesign).
-#[test]
-fn every_page_in_spanish_draws_as_its_baseline() {
-    spanish();
-    common::pages_as_kept(&common::PAGE_SIZES[..1], "es");
-}
-
 /// The grid holds on every page at three sizes in this language too (line 021).
 #[test]
 fn every_page_in_spanish_holds_the_grid() {

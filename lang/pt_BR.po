@@ -11949,6 +11949,242 @@ msgstr "a galeria online"
 msgid "exhibitions online"
 msgstr "exposições online"
 
+# --- settings in 16 pages, the firewall's last state (#a6-home-redesign, arc 3)
+msgctxt "setting"
+msgid "input"
+msgstr "entrada"
+
+msgctxt "setting"
+msgid "printing"
+msgstr "impressão"
+
+msgid "you"
+msgstr "você"
+
+msgid "wired, VPN and firewall"
+msgstr "cabo, VPN e firewall"
+
+msgid "output, microphone and media"
+msgstr "saída, microfone e mídia"
+
+msgid "keyboard, mouse and touchpad"
+msgstr "teclado, mouse e touchpad"
+
+msgid "printers and scanners"
+msgstr "impressoras e scanners"
+
+msgid "people, passwords, AI access"
+msgstr "pessoas, senhas e o acesso da IA"
+
+msgid "tools, the model and talk"
+msgstr "ferramentas, o modelo e falar"
+
+msgid "%s, %s"
+msgstr "%s, %s"
+
+msgid "interrupted"
+msgstr "interrompido"
+
+msgid "just now"
+msgstr "agora mesmo"
+
+msgid "%s min ago"
+msgstr "há %s min"
+
+msgid "%s h ago"
+msgstr "há %s h"
+
+msgid "%s day ago"
+msgid_plural "%s days ago"
+msgstr[0] "há %s dia"
+msgstr[1] "há %s dias"
+
+# --- a row's sentence (#a6-home-redesign, lines 131 and 157)
+msgid "the bar along the bottom of the screen."
+msgstr "a barra ao longo do pé da tela."
+
+msgid "no bar: the whole screen is for your windows. Super still opens home."
+msgstr "sem barra: a tela inteira é das suas janelas. Super ainda abre o início."
+
+msgid "how large the words and signs on the bar are; auto follows the text."
+msgstr "o tamanho das palavras e dos sinais da barra; auto segue o texto."
+
+msgid "how many workspaces the bar shows a number for."
+msgstr "quantos espaços de trabalho mostram um número na barra."
+
+msgid "the places on the bar as icons, as names, or as the theme draws them."
+msgstr "os lugares da barra como ícones, como nomes ou como o tema os desenha."
+
+msgid "the icons other apps put on the bar, such as a chat app."
+msgstr "os ícones que outros apps põem na barra, como um app de chat."
+
+msgid "the bar moves as things change: a gauge fills, a sign fades."
+msgstr "a barra se move quando algo muda: um medidor enche, um sinal some."
+
+msgid "where the pad of minimized windows stands."
+msgstr "onde fica o painel de janelas minimizadas."
+
+msgid "how wide the pad is along its edge."
+msgstr "a largura do painel ao longo da borda."
+
+msgid "how wide the pad is when it stands at a side."
+msgstr "a largura do painel quando fica de lado."
+
+msgid "how tall the pad is."
+msgstr "a altura do painel."
+
+msgid "the windows on the pad as icons, as names, or as the theme draws them."
+msgstr "as janelas do painel como ícones, como nomes ou como o tema as desenha."
+
+msgid "a band of the theme color behind the pad."
+msgstr "uma faixa da cor do tema atrás do painel."
+
+msgid "how long the screen stays on when nobody uses it."
+msgstr "quanto tempo a tela fica ligada quando ninguém a usa."
+
+msgid "how long after the screen goes dark the session locks."
+msgstr "quanto tempo depois de a tela apagar a sessão é bloqueada."
+
+msgid "how large the words in home are."
+msgstr "o tamanho das palavras do início."
+
+msgid "apps as icons, as names, or both."
+msgstr "apps como ícones, como nomes ou ambos."
+
+msgid "how much air stands between the apps."
+msgstr "quanto espaço fica entre os apps."
+
+msgid "search finds what words mean, not only the words."
+msgstr "a busca encontra o que as palavras significam, não só as palavras."
+
+msgid "home keeps what you copy, to paste it again later."
+msgstr "o início guarda o que você copia, para colar de novo depois."
+
+msgid "a file can go with a question to spark."
+msgstr "um arquivo pode ir com uma pergunta para o spark."
+
+msgid "the kinds of file that can go with a question."
+msgstr "os tipos de arquivo que podem ir com uma pergunta."
+
+msgid "spark answers questions here; off, home only finds."
+msgstr "o spark responde perguntas aqui; desligado, o início só encontra."
+
+msgid "how you talk to spark: a click on the mic, or off."
+msgstr "como você fala com o spark: um clique no microfone, ou desligado."
+
+msgid "no sound from this output until it is on again."
+msgstr "nenhum som desta saída até ligar de novo."
+
+msgid "the sound a step louder."
+msgstr "o som um passo mais alto."
+
+msgid "the sound a step quieter."
+msgstr "o som um passo mais baixo."
+
+msgid "the microphone hears nothing until it is on again."
+msgstr "o microfone não ouve nada até ligar de novo."
+
+msgid "the microphone a step more sensitive."
+msgstr "o microfone um passo mais sensível."
+
+msgid "the microphone a step less sensitive."
+msgstr "o microfone um passo menos sensível."
+
+msgid "look for devices nearby that can be paired."
+msgstr "procurar dispositivos próximos que possam ser pareados."
+
+msgid "another layout, to switch to while you type."
+msgstr "outro layout, para trocar enquanto digita."
+
+msgid "how long a key is held before it repeats."
+msgstr "quanto tempo uma tecla fica pressionada antes de repetir."
+
+msgid "how fast a held key repeats."
+msgstr "a rapidez com que uma tecla pressionada se repete."
+
+msgid "what the Caps Lock key does."
+msgstr "o que a tecla Caps Lock faz."
+
+msgid "the key that starts an accent or a symbol."
+msgstr "a tecla que começa um acento ou um símbolo."
+
+msgid "a keyboard on the screen, for a touch screen."
+msgstr "um teclado na tela, para uma tela sensível ao toque."
+
+msgid "how fast the pointer moves."
+msgstr "a velocidade do ponteiro."
+
+msgid "whether a quick move takes the pointer further."
+msgstr "se um movimento rápido leva o ponteiro mais longe."
+
+msgid "the page follows your finger, as on a phone."
+msgstr "a página segue o seu dedo, como num celular."
+
+msgid "how far one turn of the wheel scrolls."
+msgstr "quanto rola um giro da roda."
+
+msgid "the button that clicks: left, or right for the left hand."
+msgstr "o botão que clica: o esquerdo, ou o direito para a mão esquerda."
+
+msgid "a tap on the touchpad clicks."
+msgstr "um toque no touchpad clica."
+
+msgid "the page follows your fingers, as on a phone."
+msgstr "a página segue os seus dedos, como num celular."
+
+msgid "how far one stroke of two fingers scrolls."
+msgstr "quanto rola um deslize de dois dedos."
+
+msgid "how a right click is made: two fingers, or the corner."
+msgstr "como se faz um clique direito: dois dedos, ou o canto."
+
+msgid "the touchpad rests while you type."
+msgstr "o touchpad descansa enquanto você digita."
+
+msgid "the touchpad rests while a mouse is plugged in."
+msgstr "o touchpad descansa enquanto há um mouse conectado."
+
+msgid "look again for scanners on this computer and the network."
+msgstr "procurar de novo scanners neste computador e na rede."
+
+msgid "keep this look as a theme of yours, by a name."
+msgstr "guardar este visual como um tema seu, com um nome."
+
+msgid "the wallpaper moves where the theme has a moving one."
+msgstr "o papel de parede se move onde o tema tem um em movimento."
+
+msgid "how much of the wallpaper shows through windows."
+msgstr "quanto do papel de parede aparece pelas janelas."
+
+msgid "how large the words are in terminals and home."
+msgstr "o tamanho das palavras nos terminais e no início."
+
+msgid "the signs the bar and home draw: Stone, Star or Banner."
+msgstr "os sinais que a barra e o início desenham: Stone, Star ou Banner."
+
+msgid "bluetooth on this computer; off, no device connects."
+msgstr "bluetooth neste computador; desligado, nenhum dispositivo conecta."
+
+msgid "disconnect this device. it stays paired."
+msgstr "desconectar este dispositivo. ele continua pareado."
+
+msgid "pair this device, then it connects."
+msgstr "parear este dispositivo; depois ele conecta."
+
+msgid "join a network that hides its name. you type the name and the password."
+msgstr "entrar numa rede que esconde o nome. você digita o nome e a senha."
+
+msgid "play the sound here."
+msgstr "tocar o som aqui."
+
+msgid "home and the desktop in this language."
+msgstr "o início e a área de trabalho neste idioma."
+
+msgid "reset the bar"
+msgstr "redefinir a barra"
+
+msgid "the bar as it came: its order, its hidden modules, its pins and its gauges."
+msgstr "a barra como veio: sua ordem, seus módulos ocultos, seus fixados e seus medidores."
 msgid "preview"
 msgstr "prévia"
 

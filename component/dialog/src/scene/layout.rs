@@ -227,22 +227,32 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     off
 }
 
-/// "16 more" under a cut list: the rows whose foot is past the list's (line 070).
+/// "16 more" under a cut list: the rows whose foot is past the list's (line 070). A list of pages names them too, when
+/// they fit on the line: "5 more: notifications, power" (line 136).
 fn more_line(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
     let m = *pen.m;
     let mut y = area.top - off;
-    let mut after = 0;
+    let mut cut = vec![];
     for r in rows {
         y += r.h;
         if y > area.bottom + 0.5 && !matches!(r.k, K::Gap(_) | K::Rule | K::Head(..)) {
-            after += 1;
+            cut.push(match &r.k {
+                K::One { name, .. } => name.as_str(),
+                _ => "",
+            });
         }
     }
-    if after > 0 {
-        let muted = pen.t.muted;
-        let words = spark_theme::lang::trf("%s more", &after.to_string());
-        pen.text(area.left + m.px(shape.pad), area.bottom + m.px(MORE_BASE), &words, Size::Small, muted, false);
+    if cut.is_empty() {
+        return;
     }
+    let left = area.left + m.px(shape.pad);
+    let mut words = spark_theme::lang::trf("%s more", &cut.len().to_string());
+    let named = format!("{words}: {}", cut.join(", "));
+    if shape.names_cut && cut.iter().all(|n| !n.is_empty()) && pen.width(&named, Size::Small) <= area.right - left - m.px(shape.pad) {
+        words = named;
+    }
+    let muted = pen.t.muted;
+    pen.text(left, area.bottom + m.px(MORE_BASE), &words, Size::Small, muted, false);
 }
 
 /// A page's one value stop (line 066), from the list's edge, set from all of its rows, so a search or a live row never
@@ -399,7 +409,9 @@ fn color_row(pen: &mut Pen, c: &Placed, name: &str, hex: &str, color: [u8; 3]) {
 }
 
 fn palette_row(pen: &mut Pen, c: &Placed, name: &str, colors: &[[u8; 3]]) {
-    let (m, x, top, h, mid) = (*pen.m, c.x, c.top, c.h, c.mid);
+    // on the page's value column, as a value is (line 144)
+    let x = (c.area.left + c.column).max(c.x);
+    let (m, top, h, mid) = (*pen.m, c.top, c.h, c.mid);
     let w = (c.right - x).max(0.0);
     pen.fill(x, top, w, h - m.px(12.0), colors[0]);
     let pad = m.px(12.0);

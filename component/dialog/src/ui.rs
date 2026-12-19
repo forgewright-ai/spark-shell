@@ -1126,6 +1126,19 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
                 lit,
             );
         }
+        Item::Below(p) => {
+            let name = spark_theme::lang::trc("setting", &crate::app::section_name(&app.providers[*p].label));
+            pen.put(4, y, &name, pal.fg, false, lit);
+            let words = app.below_words(*p);
+            pen.put(
+                PURPOSE_X,
+                y,
+                &cut_words(&words, pen.end(y).saturating_sub(PURPOSE_X + 2 + room) as usize),
+                pal.muted,
+                false,
+                lit,
+            );
+        }
         Item::Title(t) => {
             pen.put(2, y, t, pal.fg, false, false);
         }

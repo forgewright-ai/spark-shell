@@ -223,7 +223,8 @@ managers also do not offer a transaction shared with every external editor;
 readback and compare-before-write detect conflicting edits but cannot
 eliminate every race with an unrelated process.
 
-On Linux, VPN and firewall are under Settings, Network. In a terminal,
+On Linux, VPN is on Settings, Network, and the firewall is a row there that
+opens its own page. In a terminal,
 `spark-shell panel vpn` and `spark-shell panel firewall` open those same
 native forms; `spark-shell dialog vpn` and `spark-shell dialog firewall`
 also open them directly. These workflows need no model. VPN profiles use
@@ -283,8 +284,8 @@ leaves the apps, the profiles and what is in them. `DESKTOP_BROWSER` and
 
 Saved passwords live in the standard keyring (gnome-keyring's Secret
 Service), opened by the login password at sign-in and closed with the
-lock, whose own PAM service opens it again. The passwords section of
-settings saves, generates, copies, renames, changes and removes entries;
+lock, whose own PAM service opens it again. Passwords, on Settings,
+Accounts, saves, generates, copies, renames, changes and removes entries;
 a copied password leaves the clipboard after 30 seconds, and no clipboard
 history keeps it. A model learns whether the keyring is locked and
 nothing else: no entry's name reaches it.
@@ -402,10 +403,10 @@ language.
 
 ## Theme settings
 
-Open **settings > theme > The Gallery**. 34 bundled themes hang in the six
-sections of **The Permanent Collection** and the others in the exhibition
-**Cinematic Worlds**. Open one to browse its works. Moving through the list
-shows each wallpaper and changes nothing. F3 opens the larger picture and
+Open **settings > theme > The Gallery**: one list of 34 bundled themes under
+the headings of the exhibition **Cinematic Worlds** and the five sections of
+**The Permanent Collection**, then your own. Moving through the list shows
+each wallpaper and changes nothing. F3 opens the larger picture and
 Esc goes back. Enter on a work opens its details; choose **apply theme**
 there to use it.
 

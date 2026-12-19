@@ -147,7 +147,7 @@ fn a_row_of_steps_marks_the_list_it_opens_and_the_view_not_the_acts() {
         {"name": "t_run", "arguments": {}, "said": "run it"}
     ]);
     let mut a = at(vec![row("steps", json!({"more": more, "page": "spark-shell://system/page/x"}))]);
-    a.wide = true; // full screen lists a row's steps as a list of their own; a window has the panel
+    a.pixels = false; // the terminal lists a row's steps as a list of their own; a window and full screen the panel
     light(&mut a, "steps");
     a.hint_key(HintKey::Actions);
     assert_eq!(a.view, View::Steps(0));
@@ -167,9 +167,10 @@ fn the_actions_beside_a_page_wear_the_chevron_and_keep_their_keys_in_line() {
     let mut a = at(vec![row("updates", with)]);
     light(&mut a, "updates");
     let s = frame(&mut a, 1920.0, 1080.0);
-    let right: Vec<_> = common::words(&s).into_iter().filter(|w| w.1 > 1500.0).collect();
+    let right: Vec<_> = common::words(&s).into_iter().filter(|w| w.1 > 1240.0).collect(); // full screen's third column (line 134)
     let line = |text: &str| right.iter().find(|w| w.0 == text).unwrap_or_else(|| panic!("no {text} in {right:?}")).2;
-    let sign = |text: &str| common::chevron_beside(&s, line(text));
+    // in the third column alone: the first column's places wear theirs on the same lines (line 028)
+    let sign = |text: &str| common::drawn(&s, "opens").iter().any(|(x, y, _)| *x > 1240.0 && (y - line(text)).abs() < 12.0);
     assert_eq!(["open", "view", "run it", "choose one"].map(sign), [true, true, false, true]);
     // one width of letter for the two-letter keys: their left edges are one column
     let keys: Vec<f64> = ["F3", "F8", "F6"].iter().map(|k| right.iter().find(|w| w.0 == *k).unwrap().1).collect();
@@ -185,7 +186,7 @@ fn the_actions_beside_a_page_name_the_view_once() {
     let s = frame(&mut a, 1920.0, 1080.0);
     let views = common::words(&s)
         .into_iter()
-        .filter(|w| w.1 > 1500.0 && w.0.to_lowercase().contains("view"))
+        .filter(|w| w.1 > 1240.0 && w.0.to_lowercase().contains("view"))
         .count();
     assert_eq!(views, 1, "{:?}", common::words(&s));
 }

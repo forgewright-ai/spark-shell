@@ -445,29 +445,6 @@ pub fn scene_text(s: &Scene) -> String {
     out
 }
 
-/// Every page at each size against its baseline, `lang` its words' language ("" for English); UPDATE_GOLDEN=1 writes
-/// them after a change that was looked at. The pages that differ are named together.
-pub fn pages_as_kept(sizes: &[(f64, f64)], lang: &str) {
-    let mut differ = vec![];
-    for (label, rows) in page_fixtures() {
-        for &(w, h) in sizes {
-            let tail = if lang.is_empty() { String::new() } else { format!(".{lang}") };
-            let path = format!("{PAGES}/{label}/{w}x{h}{tail}.txt");
-            let now = scene_text(&page_scene(&label, &rows, w, h));
-            if std::env::var("UPDATE_GOLDEN").is_ok() {
-                std::fs::create_dir_all(format!("{PAGES}/{label}")).unwrap();
-                std::fs::write(&path, &now).unwrap();
-            } else if std::fs::read_to_string(&path).ok().as_deref() != Some(now.as_str()) {
-                differ.push(path);
-            }
-        }
-    }
-    assert!(
-        differ.is_empty(),
-        "differ from their baselines (UPDATE_GOLDEN=1 after looking at them): {differ:?}"
-    );
-}
-
 /// The founder's desk look, Phosphor Trace, as the dialog wears it: the drawings of the home redesign are in it.
 pub fn desk() -> Palette {
     let t = [

@@ -1,14 +1,13 @@
 //! Prep B of the home redesign (#a6-home-redesign): every section's page, recorded from its provider under the suite's
-//! stand-ins, drawn at the window and both full screens, its words and fills kept as text. Spanish and Brazilian
-//! Portuguese are in spanish.rs and portuguese.rs, where the catalog is read once for the process.
+//! stand-ins. Its baselines of words and fills went after arc 3 (line 025); the grid test and the component sheet read
+//! the pages now.
 mod common;
 use common::*;
 
 #[test]
-fn every_page_draws_as_its_baseline() {
+fn every_section_has_its_page() {
     let pages = page_fixtures();
     assert!(pages.len() >= 30, "every section's page: {}", pages.len());
-    pages_as_kept(&PAGE_SIZES, "");
 }
 
 /// Red's condition: the fixtures hold no machine's data.

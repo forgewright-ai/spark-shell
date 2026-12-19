@@ -491,7 +491,7 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
     # change how much of one the bar shows, Ctrl+Up and Ctrl+Down move it. Where sway's bar draws, it shows every one
     if [ -z "$(sparkbar_no_pins pin)" ]; then
         arrange_rows | while IFS="$TAB" read -r _brn _brt _brg _brr; do printf -- '-\t%s\tshow\t%s||||module-%s\n' "$_brt" "$_brg" "$_brn"; done   # a module's row by its name
-        printf '%s\t%s\tmove default\torder\n' "$PANEL_GO" "$(tl 'reset to default')"
+        printf -- '-\t%s\tmove default\n' "$(tl 'reset the bar')"   # the page's own action, its last row (#a6-home-redesign, line 132)
     fi
 }
 panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog

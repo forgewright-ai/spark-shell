@@ -53,28 +53,46 @@ struct Sheet {
     key: String,
 }
 
-/// Where the panel stands in a window: its left edge, and its words' left and right.
-struct Place {
+/// Where the panel stands: its ground's left and right edges, and its words' left and right.
+pub(super) struct Place {
     left: f64,
+    end: f64,
     x: f64,
     right: f64,
 }
 
+/// Over the window's right side, 320 wide.
 fn place(pen: &Pen, g: &Geo) -> Place {
     let m = *pen.m;
     let left = (g.w - m.px(WIDTH)).round();
     Place {
         left,
+        end: g.w,
         x: left + m.px(IN),
         right: g.w - g.inset,
     }
 }
 
+/// In full screen, a column of its own beside the list, which it covers nothing of (line 134).
+pub(super) fn column(pen: &Pen, area: Area) -> Place {
+    Place {
+        left: area.from,
+        end: area.to,
+        x: area.from + pen.m.px(IN),
+        right: area.right,
+    }
+}
+
 /// The panel of the lit provider's row, while it stands: its steps, a click on one doing it.
 pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo) {
+    let at = place(pen, g);
+    draw_at(app, pen, g, at);
+}
+
+/// The panel of the lit provider's row, at its place.
+pub(super) fn draw_at(app: &App, pen: &mut Pen, g: &Geo, at: Place) {
     let Some(panel) = app.panel() else { return };
     let m = *pen.m;
-    let at = place(pen, g);
     let look = frame::place_row(app, pen, panel.prov, &panel.row, at.right - at.x);
     let facts = if look.what.is_empty() {
         look.facts.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>().join(crate::ui::SEP)
@@ -125,6 +143,7 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo) {
     let mark = sheet(
         pen,
         g,
+        at,
         Sheet {
             shows,
             shown,
@@ -149,9 +168,9 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo) {
 }
 
 /// The panel of a file, a folder or a selected set: files' own page of actions, `items` its lines, lit as the page is.
-pub(super) fn files(app: &App, pen: &mut Pen, g: &Geo, about: &files::Actions, items: &[Item]) {
+pub(super) fn files(app: &App, pen: &mut Pen, g: &Geo, at: Option<Place>, about: &files::Actions, items: &[Item]) {
     let m = *pen.m;
-    let at = place(pen, g);
+    let at = at.unwrap_or_else(|| place(pen, g));
     let shape = Shape::DETAILS;
     let mut actions = rows_of(app, pen, items, shape, at.right - at.x);
     // Space is the panel's own, what the file shows: select keeps its words and loses the chip (line 112)
@@ -169,6 +188,7 @@ pub(super) fn files(app: &App, pen: &mut Pen, g: &Geo, about: &files::Actions, i
     sheet(
         pen,
         g,
+        at,
         Sheet {
             shows: row.is_some(),
             shown,
@@ -233,6 +253,7 @@ pub(super) fn app(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     sheet(
         pen,
         g,
+        at,
         Sheet {
             shows: false,
             shown: None,
@@ -248,15 +269,14 @@ pub(super) fn app(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 
 /// The panel drawn: its ground and its edge, the name and the facts, then the actions. -> where its actions' hits
 /// start, for the caller to aim them.
-fn sheet(pen: &mut Pen, g: &Geo, s: Sheet) -> usize {
+fn sheet(pen: &mut Pen, g: &Geo, at: Place, s: Sheet) -> usize {
     let m = *pen.m;
-    let at = place(pen, g);
     let (top, bottom) = (g.top, g.foot);
     let edge = m.px(2.0).round();
-    pen.fill(at.left, top, g.w - at.left, bottom - top, pen.t.panel);
+    pen.fill(at.left, top, at.end - at.left, bottom - top, pen.t.panel);
     pen.fill(at.left, top, edge, bottom - top, pen.t.accent);
     // a press on the panel's air is the panel's, never the row hidden under it
-    pen.hit(at.left, top, g.w - at.left, bottom - top, Target::PanelAir);
+    pen.hit(at.left, top, at.end - at.left, bottom - top, Target::PanelAir);
     // what the row shows stands over the name, the panel's words a box lower (p-panel-open)
     let shown = s.shown.is_some();
     let head = match s.shown {
@@ -268,7 +288,7 @@ fn sheet(pen: &mut Pen, g: &Geo, s: Sheet) -> usize {
                 top: top + m.px(BOX),
                 bottom: top + m.px(BOX) + h,
                 from: at.left + edge,
-                to: g.w,
+                to: at.end,
             };
             list(
                 pen,
@@ -300,7 +320,7 @@ fn sheet(pen: &mut Pen, g: &Geo, s: Sheet) -> usize {
         top: head + m.px(ACTIONS),
         bottom,
         from: at.left + edge,
-        to: g.w,
+        to: at.end,
     };
     let mark = pen.hits.len();
     list(
