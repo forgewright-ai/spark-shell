@@ -501,7 +501,8 @@ impl Geo {
         // the lit file there. The rows in pixels give it room only while there is something to say
         let trial = app.trial_card().is_some();
         // in full screen's columns the lit row's sentence stands in its column: the foot says only a reply (line 133)
-        let beside = columns::count(m, w) > 1 && columns::takes(app, k) && app.reply.is_none();
+        let n = columns::count(m, w);
+        let beside = n > 1 && columns::takes(app, k) && app.reply.is_none() && !columns::in_place(app, n, &app.list_items());
         let status = k == Kind::Grid || trial || (message(app, k).is_some() && !beside);
         let top = if path { m.px(PATH_RULE) + 1.0 } else { m.px(HEAD) };
         // a list cut at its bottom keeps air over the message (v0.176.3: its words stood 8 px under the cut row)
@@ -962,7 +963,8 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     }
     if app.trial_card().is_some() {
         card::draw(app, &mut pen, &g);
-    } else if g.status && !(in_columns && app.reply.is_none()) {
+    } else if g.status {
+        // Geo says whether the columns hold the lit row's sentence (line 133); a page in place leaves it to the foot
         status(app, &mut pen, &g, k);
     }
     if !in_columns {
@@ -1657,10 +1659,12 @@ impl Keys {
             let live = place.live && !(self.taken && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
             let ink = if live { t.ink } else { t.dim };
             let mut x = start;
-            if !place.word.is_empty() {
-                x += pen.text(x, base, &place.word, Size::Small, ink, false) + m.px(8.0);
-            }
             let w = pen.width(&place.key, Size::Small) + m.px(16.0);
+            if !place.word.is_empty() {
+                // a long word at a large text size keeps to its quarter: "disconnect" ran into "change" at 14 points
+                let word = pen.fit(&place.word, Size::Small, cell - w - m.px(16.0));
+                x += pen.text(x, base, &word, Size::Small, ink, false) + m.px(8.0);
+            }
             if live {
                 pen.chip(x, base - m.px(15.0), w, m.px(21.0), t.lit);
             } else {
@@ -4668,7 +4672,9 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             app.files_about_lines(&about).into_iter().map(Item::Files).collect()
         };
         let body = rows_of(app, pen, &lines, shape, room(right, shape));
-        let rows = about_file(app, pen, &about, body, right.right - right.left, right.bottom - right.top, true);
+        // what the file shows only where previews are on (line 111), as file_page has it (cyan, v0.231: the turned
+        // screen drew its box whatever the setting)
+        let rows = about_file(app, pen, &about, body, right.right - right.left, right.bottom - right.top, app.cfg.previews);
         let key = format!("files\u{1f}about\u{1f}{}", about.title);
         if details {
             list(

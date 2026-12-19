@@ -695,7 +695,13 @@ pub(super) fn bar_acts(app: &App) -> Vec<Act> {
         if words.is_empty() || matches!(action, HintKey::Escape | HintKey::Help | HintKey::Up | HintKey::Down | HintKey::Actions) {
             continue;
         }
-        out.push(Act::key(&words.to_lowercase(), &key.join(" "), Target::Key(action)));
+        // Enter's word as the key row says it (cyan, v0.231: "explore Enter" beside "open Enter")
+        let words = if action == HintKey::Enter {
+            crate::key_row::enter_said(&words)
+        } else {
+            words.to_lowercase()
+        };
+        out.push(Act::key(&words, &key.join(" "), Target::Key(action)));
     }
     out
 }

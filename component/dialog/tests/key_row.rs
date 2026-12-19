@@ -90,3 +90,168 @@ fn enter_says_open_where_a_row_opens_and_a_sentence_goes_to_the_path_line() {
     assert_eq!(p.status.as_deref(), Some("Pick a file (.png)"), "the key row holds keys only (line 101)");
     assert_eq!(p.more.len(), 1, "a key no place holds waits beside them: {p:?}");
 }
+
+/// Every recorded section as a running provider, sized for `w` by `h` as main.rs has it.
+fn tree(w: f64, h: f64) -> spark_dialog::app::App {
+    use spark_dialog::app::{App, Config, Provider};
+    use spark_dialog::scene;
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    for (label, rows) in page_fixtures() {
+        let mut p = Provider::new(&label);
+        p.ready = true;
+        p.rows = spark_dialog::model::rows(&rows).unwrap();
+        a.providers.push(p);
+    }
+    a.pixels = true;
+    a.window_focused = true;
+    a.rest_light();
+    a.framed = true;
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    a.size = scene::size(&a, &M, w, h);
+    a
+}
+
+/// Enter's place on each lit row, each page's own rows and the dialog's: (page, row, word, live). A row Enter opens a
+/// page from adds a line whose word starts "opens: ".
+fn enter_on_every_row() -> Vec<(String, String, String, bool)> {
+    use spark_dialog::app::{Item, View, SETTINGS_DEST};
+    let mut out = vec![];
+    let mut walk = |a: &mut spark_dialog::app::App, page: &str| {
+        for n in 0..a.picks().len() {
+            (a.in_list, a.sel, a.list_keys) = (true, n, true);
+            let it = a.picks()[n].clone();
+            if !a.pickable_item(&it) {
+                continue;
+            }
+            let name = match &it {
+                Item::Row(p, r) => a.providers[*p].rows.rows[*r].text.clone(),
+                other => format!("{other:?}"),
+            };
+            let enter = a.key_places(1).unwrap().enter;
+            if a.enter_opens(&it) {
+                out.push((page.to_string(), name.clone(), format!("opens: {}", enter.word), enter.live));
+            }
+            out.push((page.to_string(), name, enter.word, enter.live));
+        }
+    };
+    for (label, rows) in page_fixtures() {
+        walk(&mut page_app(&label, &rows, 600.0, 834.0), &label);
+    }
+    let mut a = tree(600.0, 834.0);
+    a.view = View::Dest(SETTINGS_DEST);
+    a.came_from = vec![View::Home];
+    walk(&mut a, "settings");
+    a.view = View::Connections;
+    a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+    walk(&mut a, "spark");
+    out
+}
+
+/// Line 099: Enter is named on every row that takes it, the dialog's own rows too (cyan, v0.231: the settings list
+/// with "bar" lit, spark's "spark, this computer").
+#[test]
+fn enter_is_named_on_every_row_that_opens() {
+    let dim: Vec<_> = enter_on_every_row()
+        .into_iter()
+        .filter(|(_, _, w, live)| w.starts_with("opens: ") && (!live || !["opens: open", "opens: choose"].contains(&w.as_str())))
+        .collect();
+    assert!(dim.is_empty(), "rows that open with Enter dim or not \"open\": {dim:#?}");
+}
+
+/// Line 099: "use", "explore", "details" and "view" go from Enter; an action says its own verb, a list "choose", the
+/// project's link "open" (cyan, v0.231).
+#[test]
+fn enter_says_the_rows_own_verb() {
+    let all = enter_on_every_row();
+    let gone: Vec<_> = all
+        .iter()
+        .filter(|(_, _, w, _)| ["use", "explore", "details", "view"].contains(&w.as_str()))
+        .collect();
+    assert!(gone.is_empty(), "Enter's words that go: {gone:#?}");
+    for (page, row, word) in [
+        ("keyboard", "add a layout", "add"),
+        ("clock", "new timer", "start"),
+        ("clock", "stopwatch", "start"),
+        ("language", "english", "choose"),
+        ("about", "project", "open"),
+        ("reminders", "new reminder", "add"),
+    ] {
+        let found = all
+            .iter()
+            .find(|(p, r, ..)| p == page && r == row)
+            .unwrap_or_else(|| panic!("no {page} / {row}"));
+        assert_eq!((found.2.as_str(), found.3), (word, true), "{page} / {row}");
+    }
+}
+
+/// The words drawn just left of each Enter chip: the key row's place and the actions column's line.
+fn words_before_enter(s: &spark_dialog::scene::Scene) -> Vec<String> {
+    let all = words(s);
+    all.iter()
+        .filter(|w| w.0 == "Enter")
+        .filter_map(|e| {
+            all.iter()
+                .filter(|w| (w.2 - e.2).abs() < 6.0 && w.1 < e.1 && !w.0.trim().is_empty())
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|w| w.0.clone())
+        })
+        .collect()
+}
+
+/// One key, one word on one screen (cyan, v0.231): the actions column says Enter's word as the key row does, on every
+/// page at 1920 and in the gallery ("explore" beside "open").
+#[test]
+fn the_actions_column_says_the_key_rows_word_for_enter() {
+    use spark_dialog::app::{App, Config, Provider, View};
+    use spark_dialog::scene;
+    let (w, h) = (1920.0, 1080.0);
+    let check = |a: &App, page: &str| {
+        let s = scene::build(a, &nord(), &M, w, h, &[]);
+        let said = words_before_enter(&s);
+        let first = said.first().cloned();
+        assert!(said.iter().all(|x| Some(x) == first.as_ref()), "{page}: Enter's words on one screen {said:?}");
+    };
+    for (label, rows) in page_fixtures() {
+        let mut a = page_app(&label, &rows, w, h);
+        for n in 0..a.picks().len().min(8) {
+            (a.in_list, a.sel, a.list_keys) = (true, n, true);
+            check(&a, &format!("{label} row {n}"));
+        }
+    }
+    let gallery = "spark-shell://theme/rows/gallery";
+    let work = |name: &str| {
+        serde_json::json!({"id": format!("theme:entry:{name}"), "text": name, "sign": "opens", "children": format!("{gallery}/{name}"),
+            "page": format!("spark-shell://theme/preview/{name}"), "chip": ["#2e3440", "#d8dee9", "#88c0d0"]})
+    };
+    let rows = serde_json::json!({"title": "The Gallery", "rows": [work("nord"), work("harbor")]});
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let mut p = Provider::new("theme");
+    p.ready = true;
+    a.providers = vec![p];
+    a.view = View::Folder(0, gallery.into());
+    a.came_from = vec![View::Home];
+    a.folder = Some((0, gallery.into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
+    (a.pixels, a.window_focused, a.framed) = (true, true, true);
+    (a.in_list, a.sel, a.list_keys) = (true, 0, true);
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    a.size = scene::size(&a, &M, w, h);
+    check(&a, "the gallery");
+    let s = scene::build(&a, &nord(), &M, w, h, &[]);
+    assert!(!words(&s).iter().any(|x| x.0 == "explore"), "{:?}", words_before_enter(&s));
+}
