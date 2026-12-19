@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.231
+
+- Settings has 16 pages in four groups: look, connect, devices and you.
+  Sound holds the microphone and media; input holds keyboard, mouse and
+  touchpad; printing holds scanners; accounts holds passwords; network
+  holds VPN and opens the firewall, which shows its last known state.
+  spark holds the connections and home's model and talk rows. A section's
+  own name still finds it, and the foot names the pages that do not fit.
+- Full screen shows columns: from 1200 px the page and the lit row's
+  next level, from 1600 px the page above first. A row with nothing
+  below says what it does in one sentence, and F9's actions stand in the
+  next column. The bar's page ends on "reset the bar".
+- The gallery is one list of works under their collections' headings.
+
 ## v0.230
 
 - Files and notes have the four places of keys too; F2 to F8 still
@@ -25,17 +39,6 @@
   line says nothing changed yet. After it the rows stay live and one
   undo puts them all back. An answer is spark's sentence, then the best
   three things you can do.
-- Settings has 16 pages in four groups: look, connect, devices and you.
-  Sound holds the microphone and media; input holds keyboard, mouse and
-  touchpad; printing holds scanners; accounts holds passwords; network
-  holds VPN and opens the firewall, which shows its last known state.
-  spark holds the connections and home's model and talk rows. A section's
-  own name still finds it, and the foot names the pages that do not fit.
-- Full screen shows columns: from 1200 px the page and the lit row's
-  next level, from 1600 px the page above first. A row with nothing
-  below says what it does in one sentence, and F9's actions stand in the
-  next column. The bar's page ends on "reset the bar".
-- The gallery is one list of works under their collections' headings.
 
 ## v0.229.3
 
