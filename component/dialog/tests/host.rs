@@ -4725,10 +4725,7 @@ fn firewall_adoption_displays_current_rules_and_requires_person_confirmation() {
     assert_eq!(actions.len(), 1);
     assert_eq!(actions[0]["name"], "firewall_adopt");
     assert!(rows["rows"].as_array().unwrap().iter().all(|row| row["tool"].is_null()));
-    assert_eq!(
-        rows["rows"].as_array().unwrap().iter().filter(|row| row["text"] == "tcp 22").count(),
-        2
-    );
+    assert_eq!(rows["rows"].as_array().unwrap().iter().filter(|row| row["text"] == "tcp 22").count(), 2);
     let adoption = tools.as_array().unwrap().iter().find(|tool| tool["name"] == "firewall_adopt").unwrap();
     assert_eq!(adoption["_meta"]["spark-shell/person"], true);
     assert_eq!(adoption["_meta"]["spark-shell/approval"], true);
