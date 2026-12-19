@@ -552,16 +552,26 @@ system_end_plan() {   # system_end_plan NAME -> $TMP/end.plan; else why not, one
     return 1
 }
 system_end_signal() { python3 -I "$REPO/lib/running.py" signal "$BAR_PROC" "$1" "$(id -u)" 2>/dev/null < "$2" || printf '0\t0\tnone\n'; }   # system_end_signal TERM|KILL PLAN -> SENT<tab>SKIPPED<tab>HOW
-system_end_wait() {   # system_end_wait PLAN TICKS -- until nothing of PLAN runs, a fifth of a second a tick; else what is left in end.left (system_kept), and 1
-    # its own file beside end.left, private as mktemp makes it (it names your processes): the rows' read and their
-    # watcher run this at once, and with one shared file one emptied the other's, which then dropped the record while
-    # the program ran, and force was refused (#369's release run)
-    _tww=0; _tel=$(mktemp "$(system_kept end.left.XXXXXX)") || _tel=$TMP/end.left.new
-    while python3 -I "$REPO/lib/running.py" left "$BAR_PROC" 2>/dev/null < "$1" > "$_tel" && [ -s "$_tel" ]; do
-        [ "$_tww" -lt "$2" ] || { mv "$_tel" "$(system_kept end.left)"; return 1; }
+system_end_wait() {   # system_end_wait PLAN TICKS -- until nothing of PLAN runs, a fifth of a second a tick; else what is left in end.left (system_kept), and 1;
+    # 2 when it could not be read or written, end.left as it was. Its file is its own, beside end.left so the mv is
+    # one rename, private as mktemp makes it (it names your processes): the rows' read and their watcher run this at
+    # once, and with one shared file one emptied the other's, which then dropped the record while the program ran,
+    # and force was refused (#369's release run). The file is named by the process that writes it (not $$: a
+    # subshell's is its parent's), and one whose process is gone, stopped mid-read, is removed here
+    _tewp=$(exec sh -c 'echo "$PPID"')
+    for _tewf in "$(system_kept end.left)".*.*; do
+        _tewo=${_tewf#"$(system_kept end.left)".}; _tewo=${_tewo%%.*}
+        case $_tewo in ''|*[!0-9]*) continue ;; esac
+        kill -0 "$_tewo" 2>/dev/null || rm -f "$_tewf"
+    done
+    _tww=0; _tewf=$(mktemp "$(system_kept "end.left.$_tewp.XXXXXX")") || return 2
+    while :; do
+        python3 -I "$REPO/lib/running.py" left "$BAR_PROC" 2>/dev/null < "$1" > "$_tewf" || { rm -f "$_tewf"; return 2; }
+        [ -s "$_tewf" ] || break   # running.py read every pid of the plan as ended
+        [ "$_tww" -lt "$2" ] || { mv "$_tewf" "$(system_kept end.left)" || { rm -f "$_tewf"; return 2; }; return 1; }
         sleep 0.2; _tww=$((_tww + 1))
     done
-    rm -f "$_tel"
+    rm -f "$_tewf"
 }
 system_end_left_mend() {   # what an end left has ended since: the record goes, and no force is offered
     [ ! -s "$(system_kept end.left)" ] || ! system_end_wait "$(system_kept end.left)" 0 || rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"
@@ -611,7 +621,11 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
         end) system_end_plan "$2" || return 1
             _ten=$(grep -c '' "$TMP/end.plan")
             _tes=$(system_end_signal TERM "$TMP/end.plan")
-            system_end_wait "$TMP/end.plan" 25 || {   # 5 seconds
+            _tewr=0; system_end_wait "$TMP/end.plan" 25 || _tewr=$?   # 5 seconds
+            # not read: no record at all, for end.left may still hold an earlier end's pids, and force by this name would
+            # send them KILL
+            [ "$_tewr" != 2 ] || { rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"; echo "$(tl 'what is left of %s could not be read' "$2")"; return 1; }
+            [ "$_tewr" = 0 ] || {
                 (umask 077; printf '%s\n' "$2" > "$(system_kept end.left.name)")
                 echo "$(tl '%s is still running after 5 seconds, %s of %s: force ends what is left' "$2" "$(grep -c '' "$(system_kept end.left)")" "$_ten")"; return 1; }
             rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"
@@ -619,7 +633,9 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
         force) _tfn=$(grep -c '' "$(system_kept end.left)")
             _tes=$(system_end_signal KILL "$(system_kept end.left)")
             cp "$(system_kept end.left)" "$TMP/end.forced"
-            system_end_wait "$TMP/end.forced" 10 || { echo "$(tl '%s could not be forced: %s still running' "$2" "$(grep -c '' "$(system_kept end.left)")")"; return 1; }
+            _tewr=0; system_end_wait "$TMP/end.forced" 10 || _tewr=$?
+            [ "$_tewr" != 2 ] || { rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"; echo "$(tl 'what is left of %s could not be read' "$2")"; return 1; }
+            [ "$_tewr" = 0 ] || { echo "$(tl '%s could not be forced: %s still running' "$2" "$(grep -c '' "$(system_kept end.left)")")"; return 1; }
             rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"
             echo "$(tl '%s forced to end' "$2"): $(tln "$_tfn" '%s process' '%s processes')$(system_end_also "$2" "$_tes")" ;;
         update-system) system_terminal "$(pkg_upgrade_said)" ;;

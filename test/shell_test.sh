@@ -9329,13 +9329,33 @@ EOF
     # do so): it stays while the program runs, and force is still offered. One shared scratch file let a read empty
     # another's, which then dropped the record, and force was refused (#369's release run, 1 run in 3)
     "$_fq/spark-test-stubborn" & _fq4=$!; fq_up "$_fq4" spark-test-stubborn
-    _fqm=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); XDG_RUNTIME_DIR=$2; BAR_PROC=/proc
+    # Each step after it says what force's gate says, and how many end.left files there are (the name alone: no scratch left)
+    _fqm=$(sh -c 'REPO=$1; R=$2; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); XDG_RUNTIME_DIR=$R; BAR_PROC=/proc
+        seen() { _g=$(system_gate force spark-test-stubborn); _c=$?; echo "$1: $_g rc=$_c files=$(ls "$R" | grep -c "end\.left\.")"; }
         system_end_plan spark-test-stubborn > /dev/null || echo "no plan"
         cp "$TMP/end.plan" "$(system_kept end.left)"; echo spark-test-stubborn > "$(system_kept end.left.name)"
-        for _r in 1 2 3 4 5; do for _p in 1 2 3 4 5 6 7 8; do system_end_left_mend & done; wait; done
-        system_gate force spark-test-stubborn; echo "rc=$?"; ls "$2" | grep -c "end\.left\." ; rm -rf "$TMP"' sh "$REPO" "$(mkdir -p "$_fq/run" && echo "$_fq/run")" 2>&1 </dev/null | paste -sd '|' -)
+        for _r in 1 2 3 4 5; do for _p in 1 2 3 4 5 6 7 8; do system_end_left_mend & done; wait; done; seen reads
+        : > "$(system_kept end.left).999999999.abcdef"   # a read stopped mid-way left its file: its process is gone
+        BAR_PROC=$R/none; system_end_left_mend; BAR_PROC=/proc; seen proc   # a proc folder that cannot be read ends nothing
+        mkdir -p "$R/stub/lib"; printf "import sys\nsys.exit(1)\n" > "$R/stub/lib/running.py"   # a running.py that fails
+        REPO=$R/stub; system_end_left_mend; REPO=$1; seen failed
+        # end, over an earlier end'"'"'s record, with a running.py whose read of what is left fails (3): no record is kept,
+        # for force by this name would KILL the earlier one'"'"'s pids
+        mkdir -p "$R/stub3/lib"; printf "import runpy, sys\nif sys.argv[1:2] == [%s]:\n    sys.exit(3)\nrunpy.run_path(%s, run_name=%s)\n" "\"left\"" "\"$1/lib/running.py\"" "\"__main__\"" > "$R/stub3/lib/running.py"
+        printf "1\t1\tother\n" > "$(system_kept end.left)"; echo other > "$(system_kept end.left.name)"
+        REPO=$R/stub3; _e=$(system_act end spark-test-stubborn); REPO=$1
+        _k=none; [ ! -e "$(system_kept end.left)" ] && [ ! -e "$(system_kept end.left.name)" ] || _k=kept
+        _g=$(system_gate force spark-test-stubborn); echo "unread end: $_e; record $_k; $_g rc=$?"
+        rm -rf "$TMP"' sh "$REPO" "$(mkdir -p "$_fq/run" && echo "$_fq/run")" 2>&1 </dev/null)
     kill -9 "$_fq4" 2>/dev/null || :; wait "$_fq4" 2>/dev/null || :
-    [ "$_fqm" = 'spark-test-stubborn|rc=0|1' ] && ok "system force: the record of what an end left survives eight rows' reads at once while the program runs" || bad "system force record under reads at once" "$_fqm"
+    printf '%s\n' "$_fqm" | grep -qx 'reads: spark-test-stubborn rc=0 files=1' \
+        && ok "system force: the record of what an end left survives eight rows' reads at once while the program runs" || bad "system force record under reads at once" "$(printf '%s' "$_fqm" | paste -sd '|' -)"
+    printf '%s\n' "$_fqm" | grep -qx 'proc: spark-test-stubborn rc=0 files=1' \
+        && ok "system force: a proc folder that cannot be read keeps the record, and a scratch file of a process gone is removed" || bad "system force record, proc unread" "$(printf '%s' "$_fqm" | paste -sd '|' -)"
+    printf '%s\n' "$_fqm" | grep -qx 'failed: spark-test-stubborn rc=0 files=1' \
+        && ok "system force: a running.py that exits 1 keeps the record, and force is still allowed" || bad "system force record, running.py failed" "$(printf '%s' "$_fqm" | paste -sd '|' -)"
+    printf '%s\n' "$_fqm" | grep -qx 'unread end: what is left of spark-test-stubborn could not be read; record none; nothing of spark-test-stubborn is left to force: end it first rc=1' \
+        && ok "system end: what is left not read (running.py exits 3) keeps no record, an earlier end's with it, and force is refused" || bad "system end, left unread" "$(printf '%s' "$_fqm" | paste -sd '|' -)"
     # space: home measured, the app caches left out, the trash taken out of its folder, a hidden folder viewed, not opened
     rm -rf "$H/.local/state/spark-shell/system/space"   # a measure an earlier test made (the words walk reads the space rows) is not this one's
     mkdir -p "$H/spacebig" "$H/.spacehid" "$H/.cache/mozilla" "$H/.local/share/Trash/files"
