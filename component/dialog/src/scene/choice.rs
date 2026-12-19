@@ -607,10 +607,11 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
         let (x, y) = (at.x + sx, at.top + sy);
         let w = super::layout::switch_at(pen, on, x, y + m.px(28.0));
         // a click on the switch turns it over where the row stands (the settings list's page beside it); a click
-        // elsewhere on the row is the row's, whose Enter turns it over too (line 148)
+        // elsewhere on the row is the row's, whose Enter turns it over too (line 148). The option is the side it
+        // turns to: 0 off, 1 on
         if let Some(n) = at.pick {
             let (top, bottom) = (y.max(at.area.top), (y + m.row()).min(at.area.bottom));
-            pen.hit(x - m.px(AIR), top, w + 2.0 * m.px(AIR), bottom - top, Target::Option(n, usize::from(on)));
+            pen.hit(x - m.px(AIR), top, w + 2.0 * m.px(AIR), bottom - top, Target::Option(n, usize::from(!on)));
         }
     }
     if let Some((g, gx, gy)) = &c.gauge {
