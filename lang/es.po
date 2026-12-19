@@ -9975,6 +9975,12 @@ msgstr "la frase de contraseña no desbloqueó el volumen"
 msgid "the encrypted volume holds more than one volume; use the native tools"
 msgstr "el volumen cifrado contiene más de un volumen; usa las herramientas nativas"
 
+msgid "the volume is unlocked; it holds LVM volumes, use the native tools"
+msgstr "el volumen está desbloqueado; contiene volúmenes LVM, usa las herramientas nativas"
+
+msgid "this volume holds LVM volumes; use the native tools"
+msgstr "este volumen contiene volúmenes LVM; usa las herramientas nativas"
+
 msgid "choose an encrypted volume"
 msgstr "elige un volumen cifrado"
 

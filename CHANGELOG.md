@@ -18,6 +18,14 @@
   on a turned screen a file shows its picture only with "show previews"
   on, as full screen does.
 
+## v0.231.1
+
+- An encrypted USB drive that holds LVM volumes unlocks and says to use
+  the native tools for them, instead of a vague error.
+- A new account starts with spark-shell at the release the
+  administrator's install holds, not a copy of the administrator's
+  working folder.
+
 ## v0.231
 
 - Settings has 16 pages in four groups: look, connect, devices and you.

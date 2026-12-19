@@ -309,7 +309,9 @@ one root helper with fixed operations
 (`/usr/local/lib/spark-shell/accounts`), allowed by sudo to administrators
 alone and asked the administrator's password for each change where sudo
 asks one. The last administrator, the caller, a signed-in account and the
-system's accounts and groups stay as they are. `AI_ACCESS` in the config
+system's accounts and groups stay as they are. A new account starts with
+spark-shell at the release the administrator's install holds, and its
+desktop is set up once its password is set. `AI_ACCESS` in the config
 sets how far the AI acts for an account: `off`, `read`, or `act`, where
 each step waits for the person. Passwords and accounts are never a
 model's, whatever it says.

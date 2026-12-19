@@ -8962,6 +8962,13 @@ done
 # a binary, that is a link or another's is refused; the account's own on desktop runs once its password is set
 mkdir -p "$H/sd/bin" "$H/sd/repo/sub" "$H/sd/data/models" "$H/sd/home" "$H/sd/bob"
 printf '#!/bin/sh\n' > "$H/sd/repo/spark-shell"; chmod +x "$H/sd/repo/spark-shell"; printf 'x' > "$H/sd/repo/sub/f"
+# the install as a clone: a release tag, a commit of the administrator's own past it, its own config, a file git does
+# not hold and a .bak: the new home gets the release alone (#115)
+sd_git() { git -C "$H/sd/repo" -c init.defaultBranch=main -c commit.gpgsign=false -c tag.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+sd_git init -q; sd_git add spark-shell sub/f; sd_git -c user.name=rel -c user.email=rel-mark commit -q -m release; sd_git tag v9.8
+printf 'y' > "$H/sd/repo/sub/g"; sd_git add sub/g; sd_git -c user.name=adm -c user.email=adm-mark commit -q -m mine; _sdpast=$(sd_git rev-parse HEAD)
+sd_git config user.email adm-mark; sd_git config remote.origin.url "$H/sd/elsewhere"
+printf 'u' > "$H/sd/repo/untracked"; printf 'b' > "$H/sd/repo/spark-shell.bak"
 printf 'x' > "$H/sd/data/spark-dialog"; printf 'x' > "$H/sd/data/spark-bar"; printf 'm' > "$H/sd/data/models/m.gguf"; printf 'k' > "$H/sd/bob/key"
 printf '#!/bin/sh\necho "ada:x:4194301:4194301::%s:/bin/bash"\n' "$H/sd/home" > "$H/sd/bin/getent"
 printf '#!/bin/sh\n[ "$1 $2" = "-u w" ] && echo 4194302\n' > "$H/sd/bin/id"
@@ -8970,7 +8977,7 @@ printf '#!/bin/sh\necho "runuser $2 $4" >> "%s"\nshift 3; exec "$@"\n' "$H/sd/ca
 for _sc in chown usermod setsid; do printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$_sc" "$H/sd/calls" > "$H/sd/bin/$_sc"; done
 chmod +x "$H/sd/bin/"*
 _sdh=$REPO/template/usr/local/lib/spark-shell/accounts
-_sdf=$(sed -n -e '/^from_own() {/,/^}$/p' -e '/^seed() {/,/^}$/p' -e '/^seed_desktop() {/,/^}$/p' "$_sdh")
+_sdf=$(sed -n -e '/^FROM_ORIGIN=/p' -e '/^from_own() {/,/^}$/p' -e '/^seed() {/,/^}$/p' -e '/^seed_desktop() {/,/^}$/p' "$_sdh")
 sd_seed() {   # sd_seed REPO DATA -- seed ada from them, then its desktop; the status of seed
     rm -rf "$H/sd/home"; mkdir -p "$H/sd/home"; : > "$H/sd/calls"
     (export FROM_OWNER=w FROM_REPO="$1" FROM_DATA="$2"; PATH="$H/sd/bin:$PATH"; eval "$_sdf"; seed ada && seed_desktop ada)
@@ -8979,15 +8986,19 @@ mv "$H/sd/data/spark-bar" "$H/sd/data/bar.real"   # the owner's binaries first; 
 _sdr=0; sd_seed "$H/sd/repo" "$H/sd/data" 2> "$H/sd/first.err" || _sdr=$?
 # what the first seed did, kept for the failure's line: the later seeds empty the calls and the home, and the line
 # said only "ok=no" (Arch, 2026-12-13, run 49123945842, on a branch that touches no account)
-_sdfirst="status $_sdr; calls: $(paste -sd ',' - 2>/dev/null < "$H/sd/calls" || :); files: $(cd "$H/sd/home" 2>/dev/null && find . -type f 2>/dev/null | sort | paste -sd ' ' - || :); said: $(head -c 300 "$H/sd/first.err" 2>/dev/null | tr '\n' ' ' || :)"
+_sdfirst="status $_sdr; calls: $(paste -sd ',' - 2>/dev/null < "$H/sd/calls" || :); files: $(cd "$H/sd/home" 2>/dev/null && find . -type f ! -path '*/.git/*' 2>/dev/null | sort | paste -sd ' ' - || :); said: $(head -c 300 "$H/sd/first.err" 2>/dev/null | tr '\n' ' ' || :)"
 _sdok=no
 [ "$_sdr" = 0 ] && [ -x "$H/sd/home/.spark-shell/spark-shell" ] && [ -f "$H/sd/home/.spark-shell/sub/f" ] \
     && [ -x "$H/sd/home/.local/share/spark-shell/spark-dialog" ] && [ ! -e "$H/sd/home/.local/share/spark-shell/models" ] \
-    && grep -qx 'runuser w tar' "$H/sd/calls" && grep -qx 'runuser ada tar' "$H/sd/calls" && grep -qx 'runuser w cat' "$H/sd/calls" && ! grep -q '^chown' "$H/sd/calls" \
+    && grep -qx 'runuser w env' "$H/sd/calls" && grep -qx 'runuser ada sh' "$H/sd/calls" && grep -qx 'runuser w cat' "$H/sd/calls" && ! grep -q '^chown' "$H/sd/calls" \
+    && [ ! -e "$H/sd/home/.spark-shell/sub/g" ] && [ ! -e "$H/sd/home/.spark-shell/untracked" ] && [ ! -e "$H/sd/home/.spark-shell/spark-shell.bak" ] && [ ! -e "$H/sd/home/.spark-shell.bundle" ] \
+    && [ "$(git -C "$H/sd/home/.spark-shell" rev-parse HEAD)" = "$(sd_git rev-parse 'v9.8^{commit}')" ] && ! git -C "$H/sd/home/.spark-shell" cat-file -e "$_sdpast" 2>/dev/null \
+    && ! git -C "$H/sd/home/.spark-shell" log --all --format='%ae %ce' | grep -q adm-mark && [ -z "$(git -C "$H/sd/home/.spark-shell" config --local --get user.email)" ] \
+    && [ "$(git -C "$H/sd/home/.spark-shell" config --get remote.origin.url)" = https://github.com/forgewright-ai/spark-shell ] \
     && grep -qx "setsid -f runuser -u ada -- env -i HOME=$H/sd/home USER=ada LOGNAME=ada PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 $H/sd/home/.spark-shell/spark-shell on desktop --yes" "$H/sd/calls" \
     && _sdok=yes
 # refused: the install a link (to another's folder), a binary a link, a binary of another's
-ln -s "$H/sd/repo" "$H/sd/repo-link"; _sdl1=0; sd_seed "$H/sd/repo-link" "$H/sd/data" || _sdl1=$?; _sdc1=$(grep -c 'tar' "$H/sd/calls" || :)
+ln -s "$H/sd/repo" "$H/sd/repo-link"; _sdl1=0; sd_seed "$H/sd/repo-link" "$H/sd/data" || _sdl1=$?; _sdc1=$(grep -c '^runuser' "$H/sd/calls" || :)
 ln -s "$H/sd/bob/key" "$H/sd/data/spark-winpad"; _sdl2=0; sd_seed "$H/sd/repo" "$H/sd/data" || _sdl2=$?; rm -f "$H/sd/data/spark-winpad"
 mv "$H/sd/data/bar.real" "$H/sd/data/spark-bar"; _sdl3=0; sd_seed "$H/sd/repo" "$H/sd/data" || _sdl3=$?
 _sdleak=$(find "$H/sd/home/.local/share/spark-shell" -type f -newer "$H/sd/bob/key" -exec grep -l '^k$' {} + 2>/dev/null || :)
@@ -8996,7 +9007,7 @@ eval "$(sed -n '/^accounts_plain()/p' "$REPO/src/accounts.sh")"
 [ "$_sdok" = yes ] && [ "$_sdl1" != 0 ] && [ "$_sdc1" = 0 ] && [ "$_sdl2" != 0 ] && [ "$_sdl3" != 0 ] && [ -z "$_sdleak" ] \
     && printf '%s\n' "$_sdo" | awk 'NF == 4 && $1 < $2 && $2 < $3 && $3 < $4 { f = 1 } END { exit !f }' \
     && accounts_plain ada /srv/ada/.spark-shell /srv/ada/.local/share/spark-shell && ! accounts_plain "/srv/o'neil" && ! accounts_plain '/a|b' && ! accounts_plain '/a&b' \
-    && ok "accounts helper add: the new home gets this install's clone and binaries, read as its owner and written as the account; a linked install, a linked binary or another's binary refused; seeded and its groups before the root check, its desktop after the password" \
+    && ok "accounts helper add: the new home gets this install's release (no commit past its tag, no config, no file git does not hold, no bundle left) and binaries, read as its owner and written as the account; a linked install, a linked binary or another's binary refused; seeded and its groups before the root check, its desktop after the password" \
     || bad "accounts seed" "ok=$_sdok refused=$_sdl1/$_sdc1 $_sdl2 $_sdl3 leak=$_sdleak order=$_sdo; the first seed: $_sdfirst"
 # accounts' UID range with no login.defs (a minimal system, a proof's scratch root): the defaults, and the rows still
 # read under set -e (the awk on a missing file ended the read, and home's accounts never came)
@@ -9006,7 +9017,7 @@ _adn=$(ROOT=$H/adefs-none; set -e; _x=$(accounts_def UID_MIN 1000); echo "got $_
 _ady=$(ROOT=$H/adefs; set -e; _x=$(accounts_def UID_MIN 1000); _y=$(accounts_def UID_MAX 60000); echo "got $_x $_y") || _ady="died $?"
 [ "$_adn" = "got 1000" ] && [ "$_ady" = "got 2000 60000" ] \
     && ok "accounts: the UID range from login.defs, the defaults without one, and no end under set -e" || bad "accounts_def" "none=$_adn defs=$_ady"
-rm -rf "$H/sd"; unset -f sd_seed
+rm -rf "$H/sd"; unset -f sd_seed sd_git
 # a person's step to the dialog alone (v0.129.2): another client that names itself (spark's MCP list, the prompt line, spark
 # do) neither sees it nor calls it; nor does a client with no name
 mcp_person system "$(pinit spark-dialog)" "$(rq 1 tools/list)"; _pd=$(ans 1 | jq -r '[.result.tools[].name] | join(" ")')
