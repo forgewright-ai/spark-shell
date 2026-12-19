@@ -9333,9 +9333,11 @@ EOF
         system_end_plan spark-test-stubborn > /dev/null || echo "no plan"
         cp "$TMP/end.plan" "$(system_kept end.left)"; echo spark-test-stubborn > "$(system_kept end.left.name)"
         for _r in 1 2 3 4 5; do for _p in 1 2 3 4 5 6 7 8; do system_end_left_mend & done; wait; done
+        : > "$(system_kept end.left).999999999.abcdef"   # a read stopped mid-way left its file: its process is gone
+        BAR_PROC=$2/none; system_end_left_mend; BAR_PROC=/proc   # a proc folder that cannot be read ends nothing
         system_gate force spark-test-stubborn; echo "rc=$?"; ls "$2" | grep -c "end\.left\." ; rm -rf "$TMP"' sh "$REPO" "$(mkdir -p "$_fq/run" && echo "$_fq/run")" 2>&1 </dev/null | paste -sd '|' -)
     kill -9 "$_fq4" 2>/dev/null || :; wait "$_fq4" 2>/dev/null || :
-    [ "$_fqm" = 'spark-test-stubborn|rc=0|1' ] && ok "system force: the record of what an end left survives eight rows' reads at once while the program runs" || bad "system force record under reads at once" "$_fqm"
+    [ "$_fqm" = 'spark-test-stubborn|rc=0|1' ] && ok "system force: the record of what an end left survives eight rows' reads at once and a proc folder that cannot be read, while the program runs; a scratch file of a process gone is removed" || bad "system force record under reads at once" "$_fqm"
     # space: home measured, the app caches left out, the trash taken out of its folder, a hidden folder viewed, not opened
     rm -rf "$H/.local/state/spark-shell/system/space"   # a measure an earlier test made (the words walk reads the space rows) is not this one's
     mkdir -p "$H/spacebig" "$H/.spacehid" "$H/.cache/mozilla" "$H/.local/share/Trash/files"
