@@ -5,6 +5,8 @@
 - Every row's value stands in the value column, theme's and workspaces'
   too. About and storage say a name and its value: "version",
   "released", "installed", and "space" with "190.7 GB free of 476.8 GB".
+  About says its version once, drops the dialog's own number, and
+  Enter on "project" says "open".
 - Shorter states: the bar is "at the top", the wired network
   "connected", the clock "CST, synced", and undo says "nothing to undo"
   when nothing can be undone. Apps, notifications and layouts lose

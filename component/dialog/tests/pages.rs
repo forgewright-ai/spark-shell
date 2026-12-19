@@ -55,6 +55,21 @@ fn a_merged_page_never_stands_two_headings_in_a_row() {
     }
 }
 
+/// The about page says its release once, as a version row, and its help row has no icon: no other row there has one
+/// (#395).
+#[test]
+fn the_about_page_says_its_version_once_and_draws_no_icon() {
+    let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == "about").expect("the about page");
+    let mut a = page_app("about", &rows, 600.0, 834.0);
+    a.view = spark_dialog::app::View::About;
+    a.about_idx = Some(0);
+    let s = spark_dialog::scene::build(&a, &nord(), &M, 600.0, 834.0, &[]);
+    word(&s, "version");
+    word(&s, "help");
+    assert!(drawn(&s, "question").is_empty(), "no icon in help's margin");
+    assert!(!words(&s).iter().any(|w| w.0.starts_with("spark-dialog")), "no line of the dialog's crate");
+}
+
 /// Red's condition: the fixtures hold no machine's data.
 #[test]
 fn the_pages_hold_no_machine_data() {

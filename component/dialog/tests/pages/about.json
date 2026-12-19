@@ -20,7 +20,8 @@
       "text": "project",
       "tool": {
         "name": "about_site",
-        "arguments": {}
+        "arguments": {},
+        "said": "open"
       },
       "more": [],
       "columns": [
@@ -88,7 +89,8 @@
       "text": "version",
       "tool": {
         "name": "about_open",
-        "arguments": {}
+        "arguments": {},
+        "said": "open"
       },
       "more": [],
       "columns": [

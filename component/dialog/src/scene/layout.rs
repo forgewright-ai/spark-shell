@@ -456,7 +456,7 @@ fn head(pen: &mut Pen, c: &Placed, text: &str, click: Option<&str>) {
 fn dest(pen: &mut Pen, c: &Placed, name: &str, words: &str, icon: &'static str) {
     let (m, t, on) = (*pen.m, pen.t, c.on);
     let base = c.mid + m.px(BASELINE);
-    let x = c.x + pen.margin_icon(&Icon::Drawn(icon), c, 0.0);
+    let x = c.x + if icon.is_empty() { 0.0 } else { pen.margin_icon(&Icon::Drawn(icon), c, 0.0) };
     pen.text(x, base, name, Size::Main, t.ink, on);
     // every place opens a page: the chevron at the row's end, the words before it
     let end = c.end - pen.opens_at(c.end, c.mid, t.muted) - m.px(END_AIR);

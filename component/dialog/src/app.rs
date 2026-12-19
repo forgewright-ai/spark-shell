@@ -3220,36 +3220,21 @@ impl App {
         Some(head.strip_prefix("workspace ").unwrap_or(head).to_string())
     }
 
-    /// The about (the dialog design notes, v0.127): the facts, the installed release with its date and the dialog's own
-    /// under it, the purpose line; then the rows that open, project, license, credits and help; then where it is
-    /// installed. The provider's key rows are help's, not listed here.
+    /// The about (the dialog design notes, v0.127): the release, a name and its value as the rows under it are, and
+    /// its day; the purpose line; then the rows that open, project, license, credits and help; then where it is
+    /// installed. The provider's key rows are help's, not listed here. The dialog's crate version is no release: not
+    /// shown (#395).
     fn about_items(&self, list: &mut Vec<Item>) {
         let Some(p) = self.about_idx else { return };
         let rows = &self.providers[p].rows.rows;
-        let w = self.col_w().saturating_sub(8) as usize; // the row column to two cells before the band's close
-        let version = self.providers[p].version.trim_start_matches('v').to_string();
-        let mut first = format!(
-            "{:<13}{}",
-            "spark-shell",
-            if version.is_empty() {
-                spark_theme::lang::tr("release unknown here").to_string()
-            } else {
-                format!("v{}", version)
-            }
-        );
-        // the release day is a name and its value, "released" and the day: said as one on the first line
-        if let Some(released) = rows
-            .iter()
-            .find(|r| r.id == "about:released")
-            .map(|r| [r.text.as_str(), r.columns.first().map_or("", String::as_str)].join(" ").trim().to_string())
-        {
-            let pad = w.saturating_sub(cells(&first) + cells(&released));
-            if pad >= 2 {
-                first = format!("{}{}{}", first, " ".repeat(pad), released);
-            }
+        let at = |id: &str| rows.iter().position(|r| r.id == id);
+        match at("about:open") {
+            Some(i) => list.push(Item::Row(p, i)),
+            None => list.push(Item::Text(format!("  {}", spark_theme::lang::tr("release unknown here")), true)),
         }
-        list.push(Item::Text(format!("  {}", first), false));
-        list.push(Item::Text(format!("  {:<13}v{}", "spark-dialog", env!("CARGO_PKG_VERSION")), false));
+        if let Some(i) = at("about:released") {
+            list.push(Item::Row(p, i));
+        }
         list.push(Item::Blank);
         list.push(Item::Text(format!("  {}", spark_theme::lang::tr("a minimal desktop for Linux")), true));
         list.push(Item::Blank);
@@ -9543,7 +9528,7 @@ impl App {
     pub fn key_places(&self, pages: usize) -> Option<key_row::Places> {
         let lit = self.in_list.then(|| self.picks().get(self.sel).cloned()).flatten();
         let row = lit.as_ref().and_then(|it| self.row_ref(it));
-        let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..));
+        let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..) | View::About);
         // what the lit row takes, read from its kind; a page of other things keeps what its builders said
         let kind = row.map(crate::row_kind::of);
         let takes = |slot: key_row::Slot| match slot {

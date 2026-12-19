@@ -2107,7 +2107,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Heading(h) => Some((m.px(36.0), K::Head(spark_theme::lang::tr(h), None))),
             Item::Dest(d) => {
                 let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
-                Some((m.row(), K::Dest(spark_theme::lang::tr(DESTS[*d].name), words, dest_icon(DESTS[*d].name))))
+                // the about's help row stands among rows with no icon: none in its margin either (#395)
+                let icon = if app.view == View::About { "" } else { dest_icon(DESTS[*d].name) };
+                Some((m.row(), K::Dest(spark_theme::lang::tr(DESTS[*d].name), words, icon)))
             }
             Item::Setting(i) => {
                 let (label, name, purpose) = SETTINGS[*i];
