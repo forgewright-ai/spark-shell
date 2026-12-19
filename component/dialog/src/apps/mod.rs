@@ -109,6 +109,8 @@ pub enum Page {
 pub enum Action {
     Launch(String),
     Details(String),
+    /// The app's whole page, "apps / foot", from its actions panel (#a6-home-redesign, line 089).
+    Page(String),
     Technical(String),
     SetFilter(Option<String>),
     Hidden,
@@ -144,6 +146,7 @@ impl Action {
         matches!(
             self,
             Action::Details(_)
+                | Action::Page(_)
                 | Action::Technical(_)
                 | Action::Hidden
                 | Action::Categories
@@ -204,6 +207,9 @@ pub struct State {
     pub spacing: crate::preferences::Spacing,
     /// An app's details stand beside the list (the layout in pixels): opened by the details key, closed by Esc.
     pub pane: bool,
+    /// An app's details are the actions panel over the list, in a window (#a6-home-redesign, line 113): F9 opens it,
+    /// its "page" row shows the app's whole page.
+    pub panel: bool,
     /// The app whose details were last asked for while the list holds the keys beside them: asked once.
     pub asked: Option<String>,
     stack: Vec<(Page, Navigation)>,
@@ -235,6 +241,7 @@ impl Default for State {
             icon_px: 0,
             spacing: crate::preferences::Spacing::default(),
             pane: false,
+            panel: false,
             asked: None,
             stack: vec![],
         }
@@ -426,6 +433,7 @@ impl State {
                 out.request = (!asked).then(|| json!({"op":"details","id":id}));
             }
             Action::Technical(id) => out.navigation = Some(self.navigate(Page::Technical(id), nav)),
+            Action::Page(_) => self.panel = false,
             Action::SetFilter(category) => {
                 self.filter = category;
                 out.navigation = self.back().map(|n| Navigation {

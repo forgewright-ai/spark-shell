@@ -1,0 +1,21 @@
+{
+  "title": "undo",
+  "state": "the last thing done, taken back",
+  "rows": [
+    {
+      "id": "undo:row:none",
+      "sign": "blank",
+      "text": "nothing to undo",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "muted": true,
+      "row_kind": "note"
+    }
+  ],
+  "short": [
+    "undo:row:none"
+  ]
+}

@@ -1349,8 +1349,8 @@ fn the_home_is_six_places_and_settings_holds_the_sections_that_run() {
     at_row(&mut app, View::Home, SETTINGS_DEST);
     app.enter();
     assert_eq!(app.view, View::Dest(SETTINGS_DEST));
-    assert_eq!(names(&app), vec!["sound", "wi-fi", "connections"]);
-    at_row(&mut app, View::Dest(SETTINGS_DEST), 1);
+    assert_eq!(names(&app), vec!["wi-fi", "sound", "spark"]);
+    at_row(&mut app, View::Dest(SETTINGS_DEST), 0);
     app.enter();
     assert_eq!(app.view, View::Section(2), "a setting opens its section");
     assert_eq!(app.title(), "wi-fi");
@@ -1395,8 +1395,8 @@ fn settings_holds_the_drives_the_notifications_and_the_power_and_their_keys_say_
         .collect();
     assert_eq!(
         names,
-        vec!["sound", "storage", "notifications", "power", "battery", "connections"],
-        "the drives beside the connections, the power beside the battery (#71, #72, #73)"
+        vec!["sound", "storage", "notifications", "power", "spark"],
+        "the drives with the devices, the power with you; battery is a page under power (lines 085, 136)"
     );
     let verbs: Vec<&str> = [
         "storage_mount",
@@ -2025,13 +2025,13 @@ fn talk_puts_what_was_heard_in_the_draft_and_esc_keeps_the_draft() {
     assert!(!app.chips().contains(&3));
 }
 
-/// The model's page as a person opens it: settings, then connections, then the row under the model heading. The
+/// The model's page as a person opens it: settings, then spark, then the row under the model heading. The
 /// head holds no control for the model, and home does not name it.
 fn open_models(app: &mut App) {
     app.view = View::Dest(SETTINGS_DEST);
-    typed(app, "connections");
+    typed(app, "spark");
     app.enter();
-    assert_eq!(app.view, View::Connections, "settings, then connections");
+    assert_eq!(app.view, View::Connections, "settings, then spark");
     let k = app
         .picks()
         .iter()
@@ -3320,7 +3320,7 @@ fn settings_stand_in_groups_and_the_home_ends_with_system_help_and_power() {
             _ => None,
         })
         .collect();
-    assert_eq!(heads, vec!["appearance", "sound", "network", "power", "general"], "{:?}", items);
+    assert_eq!(heads, vec!["look", "connect", "devices", "you"], "{:?}", items);
     assert!(
         !items
             .iter()

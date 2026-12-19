@@ -122,38 +122,26 @@ fn without_sway_the_keypad_comes_as_before() {
 
 #[test]
 fn below_home_the_path_line_starts_with_a_way_back_and_every_tap_there_is_9_mm() {
-    use spark_dialog::app::{HintKey, View};
+    use spark_dialog::app::View;
     let mut app = home();
     let s = frame(&mut app, 600.0, 800.0);
-    assert!(!words(&s).iter().any(|w| w.0 == "\u{2190}"), "home has no way back");
+    assert!(drawn(&s, "back").is_empty(), "home has no way back");
     app.came_from.push(View::Home);
     app.view = View::Section(0);
     let s = frame(&mut app, 600.0, 800.0);
-    let arrow = word(&s, "\u{2190}");
-    assert_eq!(
-        s.hit(arrow.0 + 2.0, arrow.1 + 4.0),
-        Some(&Target::Key(HintKey::Escape)),
-        "a tap on the arrow is Esc"
-    );
-    let tall = |t: &Target| s.hits.iter().filter(|h| &h.target == t).all(|h| h.h >= TAP);
-    // as wide as high, a thumb's (purple's line 93), and drawn at the text's own size
-    let esc = s.hits.iter().find(|h| h.target == Target::Key(HintKey::Escape) && h.y < 120.0).unwrap();
-    assert!(esc.w >= TAP, "the way back's box is {} wide", esc.w);
-    assert_eq!(arrow.2, spark_dialog::draw::Size::Main);
-    assert!(
-        tall(&Target::Key(HintKey::Escape)) && tall(&Target::Home),
-        "9 mm at least: {:?}",
-        s.hits
-            .iter()
-            .filter(|h| matches!(h.target, Target::Home | Target::Key(HintKey::Escape)))
-            .collect::<Vec<_>>()
-    );
-    let home_word = word(&s, "home");
+    // the back chevron in the margin under the menu (line 033); a tap on it, on the parent or anywhere on the line
+    // goes up a level (lines 034, 147)
+    let (bx, by, _) = drawn(&s, "back")[0];
+    assert_eq!(s.hit(bx + 8.0, by + 8.0), Some(&Target::Up), "a tap on the chevron");
+    let up: Vec<_> = s.hits.iter().filter(|h| h.target == Target::Up).collect();
+    assert!(up.iter().all(|h| h.h >= TAP && h.w >= TAP), "9 mm at least: {up:?}");
+    let home_word = word(&s, "settings");
     assert_eq!(
         s.hit(home_word.0 + 2.0, home_word.1 - 10.0),
-        Some(&Target::Home),
+        Some(&Target::Up),
         "the box reaches above the word"
     );
+    assert_eq!(s.hit(400.0, home_word.1 + 4.0), Some(&Target::Up), "the whole line");
 }
 
 #[test]

@@ -2,14 +2,205 @@
 
 ## vnext
 
-- An app's "hide this app" is the same switch: click on or off, or use
-  Left, Right or Space.
-- Software says so when it has no apps, no tools or no parts; those
-  pages were blank.
-- Help shows a long topic whole beside its key, on two lines.
-- A setting's long name stays on one line: "on-screen keyboard" no longer
-  wraps beside its on and off.
+- An app's "hidden" switch works as every setting's: click a side, or
+  use Left, Right or Space.
 - The keyboard layout in use is ticked when it is the default one.
+
+## v0.231
+
+- Settings has 16 pages in four groups: look, connect, devices and you.
+  Sound holds the microphone and media; input holds keyboard, mouse and
+  touchpad; printing holds scanners; accounts holds passwords; network
+  holds VPN and opens the firewall, which shows its last known state.
+  spark holds the connections and home's model and talk rows. A section's
+  own name still finds it, and the foot names the pages that do not fit.
+- Full screen shows columns: from 1200 px the page and the lit row's
+  next level, from 1600 px the page above first. A row with nothing
+  below says what it does in one sentence, and F9's actions stand in the
+  next column. The bar's page ends on "reset the bar".
+- The gallery is one list of works under their collections' headings.
+
+## v0.230
+
+- Files and notes have the four places of keys too; F2 to F8 still
+  work there, and the actions panel lists them.
+- F9, a right click or a long press opens a row's actions in a panel on
+  the right, over the list: its name, one line of facts, then each
+  action with its key. The list does not move. Esc closes it. A page's
+  other keys (view, wallpaper, new) are in the panel too, so the key row
+  never grows a second line.
+- A preview waits for Space in the panel and hides on Space again. "show
+  previews" on the home window page brings back previews that show by
+  themselves; it is off by default.
+- In a window an app opens as its own page, "apps / foot": hidden is a
+  switch, category and launch are lists where Enter chooses.
+- A search from home lists settings first as live rows (the arrows
+  change them there, the page they live on at the row's end), then
+  pages, then things to do with their keys, and "ask spark" last. Words
+  nothing answers give one note and the ask, lit. Category mappings, a
+  theme's parts, an app's technical details, clock sync and the
+  clipboard are found by name.
+- A plan from spark shows each step as the row it changes, with what it
+  was. Enter applies all, Space skips one, Esc cancels, and the path
+  line says nothing changed yet. After it the rows stay live and one
+  undo puts them all back. An answer is spark's sentence, then the best
+  three things you can do.
+
+## v0.229.3
+
+- Force on System's running page no longer says "end it first" about
+  a program still running after end, while home reads its rows.
+
+## v0.229.2
+
+- Tests and CI only; nothing you see changes.
+
+## v0.229.1
+
+- Tests and CI only; nothing you see changes.
+
+## v0.229
+
+- Home's pages share one form. The path line names the page above and
+  the page you are on; its back chevron, the page above and the whole
+  line go up a level. A page opened from the bar or by name goes to its
+  place in the tree, and after a jump Esc says where it goes back to.
+- Every on and off setting is a switch: two cells and a word, off then
+  on. A click anywhere on its row turns it over.
+- A choice shows up to four words side by side; more is the value in use
+  with a list behind it, the same in the window and in full screen. A
+  value changes on its own control: the stepper's arrows are gone.
+- A row that opens a page ends in a drawn chevron, the same in every
+  glyph family. The lit row has a bar in the accent at its edge, and no
+  name is underlined.
+- Ticks, live dots and a row's drawing stand in the margin; every name
+  starts at one edge, and values stand at one column a page, set by the
+  longest name in your language. What does not fit drops under its name.
+  A cut list ends with how many rows follow: "16 more".
+- The key row holds four places on every page: Esc, Enter, the arrows
+  and actions. A key the lit row does not take stays, dimmed. Enter says
+  what the lit row does. Files and notes keep their F keys until the
+  actions panel comes in the next release.
+- Sound and the microphone lead with the volume and mute. The low
+  battery switches are on the battery page, which power opens. The
+  firewall, the clock, network and battery show their facts as a name
+  and a value.
+- A page still loading, a network with no wire and an empty list say so
+  in one line, never a blank page. A saved network out of reach says so
+  in its summary.
+- The terminal draws home the same way: switches, values with no arrows
+  beside them, and the four places of keys. A help topic too long beside
+  its key takes two lines, and a playing title shows whole.
+- Some long names in Spanish and Brazilian Portuguese are shorter, so
+  they fit one line.
+- Seven themes are easier to read: everforest-light, meadowlark,
+  nightswim, selenized-dark and -light, solarized-light and tokyonight-day
+  lift a few tones so text and the accent stand out.
+
+## v0.228.6
+
+- Tests and CI only; nothing you see changes.
+
+## v0.228.5
+
+- A timer rings at its end even when the bar is reading the timers at
+  that moment; it sometimes rang a second late.
+
+## v0.228.4
+
+- Tests and CI only; nothing you see changes.
+
+## v0.228.3
+
+- Tests and CI only; nothing you see changes.
+
+## v0.228.2
+
+- Home's sections can be read from a test recording, for home's coming
+  redesign; nothing you see changes.
+
+## v0.228.1
+
+- Each row now names its kind, for home's coming redesign; nothing you
+  see changes.
+
+## v0.228
+
+- A timer rings at its own moment, not up to a fifth of a second after it.
+- Low battery steps are kept in `~/.local/state/spark-shell/battery.log`:
+  each warning, the countdown, a cancel and the shut down, with the time
+  and the level.
+
+## v0.227.2
+
+- Tests and CI only; nothing you see changes.
+
+## v0.227.1
+
+- Tests and CI only; nothing you see changes.
+
+## v0.227
+
+- The Gallery's exhibitions, in Home: the gallery page opens with
+  exhibitions online. The first time, Home says it reads the Gallery from
+  github.com and waits for you to open it; the theme settings turn that off
+  again. Each work shows a small picture, its colors and its size. Keep an
+  exhibition or one work while you do something else: its row says how far
+  it is and stops it. What you keep is in your collection, and with no
+  network the page shows the last ones seen.
+- The line of keys names what Enter does on a row that keeps, lets go or
+  stops something. It said "use".
+
+## v0.226.1
+
+- Tests and CI only; nothing you see changes.
+
+## v0.226
+
+- A theme you made has "publish to the Gallery". Its page says what
+  publishing means: it becomes public, your GitHub name is shown as its
+  author, you state it is your own work, you give it to the public
+  domain (CC0 1.0), and it appears in the Gallery after a check and a
+  review. One step then writes the theme file to Downloads and
+  opens the Gallery's page in your browser, where you add it yourself.
+  `spark-shell theme publish NAME` does the same in a terminal, after a
+  typed yes. Moving pictures of your own stay on your machine, and the
+  receipt says so.
+- A theme's page says where it came from: yours, a theme file or the
+  Gallery.
+
+## v0.225.4
+
+- A timer rings at its end. It could ring a second late while the bar
+  was busy drawing its line.
+
+## v0.225.3
+
+- Tests and CI only; nothing you see changes.
+
+## v0.225.2
+
+- A theme you saved under the name of one that comes with spark-shell is
+  listed in your themes, as "harbor (yours)". It was missing there.
+
+## v0.225.1
+
+- On a Mac, a run whose HOME is not the account's own no longer changes
+  Terminal's profile, and says so.
+
+## v0.225
+
+- The Gallery's exhibitions, online, from the terminal. `spark-shell theme
+  exhibition` shows the one that is open, its works and their size.
+  `spark-shell theme keep NAME` keeps it, or one of its works: it then
+  works with no network, and your look does not change. `spark-shell theme
+  let go NAME` takes it off your computer; a work in use stays.
+- `spark-shell theme gallery` takes no release of the Gallery older than
+  the newest one today, on a new computer too.
+
+## v0.224.7
+
+- Tests and CI only; nothing you see changes.
 
 ## v0.224.6
 

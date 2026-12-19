@@ -616,7 +616,7 @@ fn in_the_list_of_apps_words_that_name_no_app_find_by_meaning_and_enter_opens_th
     only(&mut app, serial, &items, &theme_setting(), 0.821);
     let list = app.items();
     let at = |x: &Item| list.iter().position(|it| it == x);
-    let heading = at(&Item::Heading("settings".into())).expect("what the words mean, under its kind");
+    let heading = at(&Item::Heading("pages".into())).expect("what the words mean, under its kind: a settings page");
     let theme = at(&theme_setting()).expect("the theme's setting is shown");
     let ask = at(&Item::Ask).expect("the ask row stays");
     assert!(
@@ -681,7 +681,12 @@ fn in_a_section_words_that_name_none_of_its_rows_find_by_meaning_and_a_row_named
     let (serial, items) = rest(&mut app, "make it louder");
     only(&mut app, serial, &items, &step("out_adjust"), 0.9);
     let list = app.items();
-    assert_eq!(list.first(), Some(&Item::Heading("settings".into())), "no row of air over it: {:?}", list);
+    assert_eq!(
+        list.first(),
+        Some(&Item::Heading("do".into())),
+        "a step, a thing to do; no row of air over it: {:?}",
+        list
+    );
     assert_eq!(lit(&app), Some(step("out_adjust")));
     assert_eq!(list.last(), Some(&Item::Ask), "the ask row last");
     // a row of the section named by the words: it keeps the light, and the section is searched alone

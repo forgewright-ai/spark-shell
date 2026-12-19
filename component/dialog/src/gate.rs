@@ -454,6 +454,7 @@ mod tests {
             film: None,
             key: None,
             wide: None,
+            value: None,
             line: None,
             front: false,
             muted: false,
@@ -463,6 +464,7 @@ mod tests {
             object: false,
             when_model: None,
             map: None,
+            kind: None,
         };
         (
             vec![tool("wifi_connect", s), tool("out_level", lv)],
@@ -806,6 +808,7 @@ mod path_tests {
                 film: None,
                 key: None,
                 wide: None,
+                value: None,
                 line: None,
                 front: false,
                 muted: false,
@@ -815,6 +818,7 @@ mod path_tests {
                 object: false,
                 when_model: None,
                 map: None,
+                kind: None,
             }],
             short: vec![],
             look_back: None,

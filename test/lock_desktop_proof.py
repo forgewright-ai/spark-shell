@@ -40,19 +40,6 @@ def ok(cond, what, detail=""):
         failed += 1
 
 
-def locks():
-    """The pids of the dialog in its lock mode."""
-    found = []
-    for p in Path("/proc").glob("[0-9]*"):
-        try:
-            words = (p / "cmdline").read_bytes().split(b"\0")
-        except OSError:
-            continue
-        if len(words) > 1 and words[0].endswith(b"spark-dialog") and words[1] == b"lock":
-            found.append(int(p.name))
-    return found
-
-
 def is_the_proofs(path, text):
     return path.is_file() and path.read_text() == text
 
@@ -89,7 +76,7 @@ def main():
     def stays(seconds, what):
         """Locked and silent for SECONDS: one lock up, and nothing more typed into the session."""
         time.sleep(seconds)
-        ok(len(locks()) == 1 and said() == "before\n", what, (locks(), said()))
+        ok(len(d.locks()) == 1 and said() == "before\n", what, (d.locks(), said()))
 
     try:
         d.start()
@@ -100,7 +87,7 @@ def main():
         d.until(lambda: said() == "before\n", "a line typed into the session before the lock")
 
         d.shell("desktop", "lock")
-        ok(len(locks()) == 1, "desktop lock: it answers 0 with the dialog's lock up", locks())
+        ok(len(d.locks()) == 1, "desktop lock: it answers 0 with the dialog's lock up", d.locks())
         d.sh("grim", str(out / "locked.png"))
         d.key("during")
         stays(1, "locked: a word typed reaches no window of the session, and the lock stays up")
@@ -108,21 +95,21 @@ def main():
         d.key("-k", "Return")   # the word typed so far, as the password: not the one
         stays(4, "a wrong password leaves the session locked")
 
-        for pid in locks():
+        for pid in d.locks():
             os.kill(pid, signal.SIGKILL)
-        d.until(lambda: not locks(), "the killed lock gone")
+        d.until(lambda: not d.locks(), "the killed lock gone")
         type_line("killed")
         time.sleep(1)
         ok(said() == "before\n", "a lock that is killed leaves the session locked: a line typed still reaches no window", said())
         d.shell("desktop", "lock")
-        ok(len(locks()) == 1, "desktop lock again: a new lock takes the session the killed one left locked", locks())
+        ok(len(d.locks()) == 1, "desktop lock again: a new lock takes the session the killed one left locked", d.locks())
 
         type_line(WORD)
         try:
-            d.until(lambda: not locks(), "the lock to end at its password", 20)
+            d.until(lambda: not d.locks(), "the lock to end at its password", 20)
         except desk.NotRun:
             pass
-        ok(not locks(), "the right password through PAM unlocks: the lock ends", locks())
+        ok(not d.locks(), "the right password through PAM unlocks: the lock ends", d.locks())
         time.sleep(1)
         type_line("after")
         try:

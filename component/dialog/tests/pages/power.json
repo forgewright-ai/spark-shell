@@ -1,0 +1,34 @@
+{
+  "title": "power",
+  "state": "lock, suspend, restart",
+  "rows": [
+    {
+      "id": "power:row:none",
+      "sign": "blank",
+      "text": "restart and shut down: no logind or sudo rule here",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "system",
+      "muted": true,
+      "row_kind": "note"
+    },
+    {
+      "id": "power:row:battery",
+      "sign": "blank",
+      "text": "battery",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "80% \u00b7 discharging \u00b7 2:00 left"
+      ],
+      "children": "spark-shell://bat/rows",
+      "group": "battery",
+      "row_kind": "goes"
+    }
+  ],
+  "short": [
+    "power:row:none"
+  ]
+}

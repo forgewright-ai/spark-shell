@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the files provider: the rows, the trash, opening, the calls
-# reads: LANG_POINT FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP PICTURES_APP REPO SCRUB_AWK SCRUB_JQ STATE_DIR TAB TMP US
+# reads: LANG_POINT FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP PICTURES_APP REPO SCRUB_AWK SCRUB_JQ TAB TMP US
 files_home_state() {   # -> "11 items in ~": what your home holds at its top, one read of the folder, for home's line
     _fhn=0; for _fhe in "$(files_home_root)"/*; do { [ -e "$_fhe" ] || [ -L "$_fhe" ]; } || continue; _fhn=$((_fhn + 1)); done
     case $_fhn in 0) tl 'nothing in ~ yet' ;; 1) tl '1 item in ~' ;; *) tl '%s items in ~' "$_fhn" ;; esac; echo
@@ -445,45 +445,22 @@ files_call_compress() {   # files_call_compress ID TOOL ARGUMENTS -- path and wi
     set --; while IFS= read -r _fw; do set -- "$@" "$_fw"; done < "$TMP/compress.paths"
     files_job_start "$_fid" "$(tl '%s is being compressed' "$_fzn")" compress "$_fzn" "$_fdest" "$_fdest" "$_fzn" "$@"
 }
-# Archive jobs (#a4-archive-jobs): an extract or a compress runs apart from this page (lib/archive_job.py), one at a
-# time, and the page answers at once. Its row says how far it is and stops it; finished, it carries the undo, until
-# it is sent away. The page asks for a job's state while its row shows (the row's watch): a provider never pushes
-archive_jobs_where() {   # -> the jobs' folder: the runtime folder's, or the state folder's where there is none (the Mac)
-    if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ]; then printf '%s\n' "$XDG_RUNTIME_DIR/spark-shell/jobs"; else printf '%s\n' "$STATE_DIR/jobs"; fi
-}
-archive_jobs_dir() {   # -> the jobs' folder, made mode 700
-    _ajd=$(archive_jobs_where); mkdir_private "${_ajd%/*}" && mkdir_private "$_ajd" && printf '%s\n' "$_ajd"
-}
-archive_jobs_end() {   # every live job stopped, its partial removed: the desktop's end
-    _aje=$(archive_jobs_where); [ -d "$_aje" ] || return 0
-    python3 -I "$REPO/lib/archive_job.py" end "$_aje" >/dev/null 2>&1 || :
-}
-files_job_start() {   # files_job_start ID RECEIPT KIND NAME WHERE ARGS... -- the job made and started apart: none of this page's descriptors, its own session; WHERE the folder it writes to
-    _fjs=$1; _fjr=$2; _fjk=$3; _fjn=$4; _fjw=$5; shift 5
-    _fjd=$(archive_jobs_dir) && _fj=$(python3 -I "$REPO/lib/archive_job.py" new "$_fjd" "$_fjk" "$_fjn" "$_fjw" 2>/dev/null) \
-        || { provide_refuse "$_fjs" "files: $(tl 'the job could not start')"; return 0; }
-    apart nice -n 10 python3 -I "$REPO/lib/archive_job.py" run "$_fjd" "$_fj" "$_fjk" "$@" </dev/null >/dev/null 2>&1 &
-    files_result "$_fjs" "$_fjr" '' '' "lit=files:job:$_fj"
+# An extract or a compress is a job (src/jobs.sh), and these say it as files' own; finished, its receipt carries the undo
+files_job_start() {   # files_job_start ID RECEIPT KIND NAME WHERE ARGS... -- the job started, and its row the one to light; WHERE the folder it writes to
+    _fjs=$1; _fjr=$2; shift 2
+    job_start "$@" || { provide_refuse "$_fjs" "files: $(tl 'the job could not start')"; return 0; }
+    files_result "$_fjs" "$_fjr" '' '' "lit=files:job:$JOB"
 }
 files_call_job() {   # files_call_job ID TOOL ARGUMENTS -- a job's state (a person looking: its receipt once it ended), or its stop
     _fji=$(printf '%s' "$3" | jq -r '.id // ""')
-    case $2 in files_job) _fja=status ;; *) _fja=stop ;; esac
-    if ! { _fjd=$(archive_jobs_dir) && python3 -I "$REPO/lib/archive_job.py" "$_fja" "$_fjd" "$_fji" > "$TMP/job.out" 2> "$TMP/job.err"; }; then
-        case $(head -n 1 "$TMP/job.err" 2>/dev/null) in   # the engine's own refusals, in the person's words; anything else is no such job
-            'could not stop it, try again') provide_refuse "$1" "files: $(tl 'could not stop it, try again')" ;;
-            'the job is still running') provide_refuse "$1" "files: $(tl 'the job is still running')" ;;
-            *) provide_refuse "$1" "files: $(tl 'no such job')" ;;
-        esac
-        return 0
+    if [ "$2" = files_job_stop ]; then
+        if _fjr=$(job_ask stop "$_fji"); then files_result "$1" "$(tl 'stopped')"; else provide_refuse "$1" "files: $_fjr"; fi; return 0
     fi
-    if [ "$_fja" = stop ]; then files_result "$1" "$(tl 'stopped')"; return 0; fi
-    case $(jq -r '.state // ""' "$TMP/job.out" 2>/dev/null) in
-        waiting|running) files_result "$1" "" ;;
-        *)  # it ended: claimed here, once, and said as copy and move say theirs; another that took it first leaves nothing to say
-            if python3 -I "$REPO/lib/archive_job.py" claim "$_fjd" "$_fji" > "$TMP/job.told" 2>/dev/null && files_job_told "$TMP/job.told" > "$TMP/job.said"; then
-                rpc_result "$1" "$(jq -c '{content: [{type: "text", text: tojson}], structuredContent: ., isError: false}' "$TMP/job.said")"
-            else files_result "$1" ""; fi ;;
-    esac
+    _fjr=$(job_ask status "$_fji") || { provide_refuse "$1" "files: $_fjr"; return 0; }
+    # it ended: claimed here, once, and said as copy and move say theirs; another that took it first leaves nothing to say
+    if job_claimed "$_fji" && files_job_told "$TMP/job.out" > "$TMP/job.said"; then
+        rpc_result "$1" "$(jq -c '{content: [{type: "text", text: tojson}], structuredContent: ., isError: false}' "$TMP/job.said")"
+    else files_result "$1" ""; fi
 }
 files_job_told() {   # files_job_told RECORD -> an ended job's receipt, as copy and move say theirs: the words, done's undo (what was made, to the trash), failed when it failed
     jq -r '[.state, .kind, .name, (.made // ""), (.why // "")] | map(gsub("[\u0000-\u001f]"; "\u001e")) | join("\u001f")' "$1" 2>/dev/null \
@@ -502,26 +479,18 @@ files_job_told() {   # files_job_told RECORD -> an ended job's receipt, as copy 
                 '{receipt: $r} + (if $u != null then {undo: $u} else {} end) + (if $f != "" then {failed: true} else {} end)'; }
 }
 files_job_rows() {   # files_job_rows FOLDER -> the jobs writing to FOLDER that wait or run, as its page's first rows, a JSON array: the name, how far, and stop
-    _fjd=$(archive_jobs_where); set -- "$_fjd"/*.json   # no record, no job: no program run for the page
-    [ -e "$1" ] && python3 -I "$REPO/lib/archive_job.py" list "$_fjd" > "$TMP/jobs.list" 2>/dev/null || { echo '[]'; return 0; }
+    jobs_list || { echo '[]'; return 0; }
     _fjf=$FILES_JOB_FOLDER
-    jq -r --arg f "$_fjf" '.[] | select(.where == $f and (.state == "waiting" or .state == "running")) | [.id, .state, .name, (.done | tostring), (.total | tostring), (.made // ""), (.why // "")] | map(gsub("[\u0000-\u001f]"; "\u001e")) | join("\u001f")' "$TMP/jobs.list" 2>/dev/null \
-        | while IFS="$(printf '\037')" read -r _fji _fjs _fjn _fjo _fjt _fjm _fjw; do
-            case $_fjs in
-                waiting) _fjc=$(tl 'waiting') ;;
-                running) if [ "${_fjt:-0}" -gt 0 ] 2>/dev/null; then _fjc=$(tl '%s of %s' "$(files_size "$_fjo")" "$(files_size "$_fjt")"); else _fjc=$(tl '%s so far' "$(files_size "$_fjo")"); fi ;;
-                done) _fjc=$(tl 'done, %s' "$(printf '%s' "${_fjm##*/}" | scrub_text)") ;;
-                failed) printf '%s' "$_fjw" | tr '\036' "$TAB" > "$TMP/archive.err"; _fjc=$(tl 'did not finish: %s' "$(files_archive_why)") ;;
-                stopped) _fjc=$(tl 'stopped') ;;
-                *) _fjc=$(tl 'it ended without finishing') ;;
-            esac
+    jq -r --arg f "$_fjf" '.[] | select(.where == $f and (.state == "waiting" or .state == "running")) | [.id, .state, .name, (.done | tostring), (.total | tostring)] | map(gsub("[\u0000-\u001f]"; "\u001e")) | join("\u001f")' "$TMP/jobs.list" 2>/dev/null \
+        | while IFS="$(printf '\037')" read -r _fji _fjs _fjn _fjo _fjt; do
+            _fjc=$(job_far "$_fjs" "$_fjo" "$_fjt")
             jq -cn --arg i "$_fji" --arg n "$(printf '%s' "$_fjn" | scrub_text)" --arg c "$(printf '%s' "$_fjc" | scrub_text)" --arg stop "$(tl 'stop')" '
                 {id: ("files:job:" + $i), text: $n, kind: "job", group: "jobs", columns: [$c], tool: {name: "files_job_stop", arguments: {id: $i}, said: $stop},
                  watch: {name: "files_job", arguments: {id: $i}}}'
         done | jq -cs . 2>/dev/null || echo '[]'
 }
 files_job_told_in() {   # files_job_told_in FOLDER -> the receipt of a job that ended writing to FOLDER, taken once, as a JSON array of one; [] for none
-    _fjd=$(archive_jobs_where); set -- "$_fjd"/*.json
+    _fjd=$(jobs_where); set -- "$_fjd"/*.json
     [ -e "$1" ] && python3 -I "$REPO/lib/archive_job.py" claim-in "$_fjd" "$FILES_JOB_FOLDER" > "$TMP/jobs.claimed" 2>/dev/null \
         && [ "$(jq -r '.state // ""' "$TMP/jobs.claimed" 2>/dev/null)" != "" ] && files_job_told "$TMP/jobs.claimed" | jq -cs . 2>/dev/null || echo '[]'
 }

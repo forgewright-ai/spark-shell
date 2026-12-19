@@ -312,15 +312,15 @@ class Providers(unittest.TestCase):
         rooms = rendered[1:1+len(sections)]
         cards = rendered[1+len(sections):]
         self.assertEqual((gallery["title"], gallery["state"]), ("the gallery", "34 works in 5 sections, 1 exhibition"))
-        kept = [r for r in gallery["rows"] if r.get("group") != "exhibitions"]
-        self.assertEqual([r["text"] for r in kept], [section["title"] for section in sections])
-        self.assertTrue(all(r.get("group") == "The Permanent Collection"
-                            and not r.get("tool") and not r.get("look") for r in kept))
-        self.assertEqual([(r["text"], r["columns"]) for r in gallery["rows"] if r.get("group") == "exhibitions"],
-                         [("Cinematic Worlds", ["%d works" % len(shows)])])
-        for section, entry, room in zip(sections, kept, rooms):
-            self.assertEqual(entry["children"], base + "/collection/permanent/" + section["id"])
-            self.assertEqual(entry["columns"], [str(len(section["works"])) + " works"])
+        # one list of works under their collections' headings (#a6-home-redesign, line 144): the exhibitions first, a
+        # work once, under the first that holds it; no row applies anything
+        heads = list(dict.fromkeys(r.get("group") for r in gallery["rows"]))
+        self.assertEqual(heads, ["exhibitions"] + [e["title"] for e in curation["exhibitions"] if e["status"] == "open"]
+                         + [section["title"] for section in sections])
+        self.assertEqual([r["text"] for r in gallery["rows"] if r.get("group") == "exhibitions"], ["online"])
+        self.assertEqual(len([r for r in gallery["rows"] if r["id"].startswith("theme:entry:")]), len(ids))
+        self.assertTrue(all(not r.get("tool") and not r.get("look") for r in gallery["rows"]))
+        for section, room in zip(sections, rooms):
             self.assertEqual(room["title"], section["title"])
             self.assertEqual(room["state"], section["description"])
             order = [w for w in section["works"] if on_view(w)] + [w for w in section["works"] if not on_view(w)]
@@ -332,8 +332,6 @@ class Providers(unittest.TestCase):
                                 for name, r in zip(order, room["rows"])))
             self.assertFalse([k for r in room["rows"] for k in r if k.startswith("_")], "no key of the provider's own reaches the dialog")
             self.assertTrue(all(r.get("line") for r in room["rows"]), "each work says its medium and variant")
-            lead = section.get("lead") or next(w for w in section["works"] if on_view(w))
-            self.assertEqual(entry["page"], "spark-shell://theme/preview/" + ids[lead])
         self.assertEqual([[r["line"].split(" \u00b7 ")[1] for r in room["rows"]] for room in rooms[:2]], [["dark"] * 8, ["light"] * 8],
                          "the first two sections are a pair: eight dark works, eight light")
         for parts, card in zip(names, cards):
@@ -368,7 +366,11 @@ class Providers(unittest.TestCase):
         self.assertIn("your themes", groups)
         self.assertEqual(section["title"], "fonts and icons")
         self.assertEqual(next(r["step"]["set"]["name"] for r in section["rows"] if r["id"] == "theme:row:icon-set"), "theme_family")
-        self.assertEqual(len(gallery["rows"]), 6, "five sections and Cinematic Worlds")
+        self.assertEqual(gallery["rows"][0]["id"], "theme:room:online", "exhibitions online first")
+        gallery["rows"] = gallery["rows"][1:]
+        # one list of works under their collections (#a6-home-redesign, line 144): Cinematic Worlds and five sections
+        self.assertEqual(len({r["group"] for r in gallery["rows"]}), 6, "five sections and Cinematic Worlds")
+        self.assertEqual(len({r["id"] for r in gallery["rows"]}), len(gallery["rows"]), "a work once")
         self.assertTrue(all(r["page"].startswith(base + "preview/") for r in gallery["rows"]))
         self.assertEqual(detail["rows"][0]["page"], base+"preview/nightswim")
         self.assertEqual(nord["facts"], ["fjord", "Nord"])
@@ -599,7 +601,9 @@ wait $!
         opened = [e["title"] for e in curation.get("exhibitions", []) if e["status"] == "open"]
         replies = self.provider("theme", rpc(1, "resources/read", uri=base),
                                 *[rpc(i, "resources/read", uri=base + "/collection/exhibition/" + e) for i, e in enumerate(pending, 2)])
-        self.assertEqual([r["text"] for r in text(replies[1])["rows"] if r.get("group") == "exhibitions"], opened, "no exhibition before it opens")
+        heads = list(dict.fromkeys(r.get("group") for r in text(replies[1])["rows"]))
+        self.assertEqual([h for h in heads if h == "exhibitions" or h in opened + [e["title"] for e in curation.get("exhibitions", [])]],
+                         ["exhibitions"] + opened, "no exhibition before it opens")
         self.assertTrue(all("error" in replies[i] for i in range(2, 2 + len(pending))))
         # Cinematic Worlds, open: each work's portrait drawn for a portrait screen and its panels for two; Atlas Awakening has
         # loops of its own, The Sounding Gate a still and its own opening and closing, Mars Conquest and The Pilgrim's Vow both,
@@ -638,13 +642,11 @@ wait $!
                                 rpc(3, "resources/read", uri=base + "/collection/permanent/" + section["id"]), program=program)
         home, show, room = text(replies[1]), text(replies[2]), text(replies[3])
         self.assertEqual(home["state"], "34 works in 5 sections, 1 exhibition")
-        entry = next(r for r in home["rows"] if r["id"] == "theme:room:exhibition:study")
-        self.assertEqual((entry["group"], entry["columns"], entry["line"], entry["children"]),
-                         ("exhibitions", ["2 works"], "A test exhibition.", base + "/collection/exhibition/study"))
-        self.assertEqual(entry["page"], "spark-shell://theme/preview/nord")
+        # the gallery lists the works under their collections' headings, the exhibition first (line 144)
+        self.assertEqual([r["text"] for r in home["rows"] if r["group"] == "Study"], ["Nord", "Dracula"])
+        self.assertEqual(next(r for r in home["rows"] if r["group"] == "Study")["page"], "spark-shell://theme/preview/nord")
+        self.assertNotIn("Nord", [r["text"] for r in home["rows"] if r["group"] == section["title"]], "a work once")
         self.assertEqual([(r["text"], r["group"]) for r in show["rows"]], [("Nord", "on view"), ("Dracula", "supporting")])
-        lead = next(r for r in home["rows"] if r["id"] == "theme:room:permanent:" + section["id"])
-        self.assertEqual(lead["page"], "spark-shell://theme/preview/nord")
         self.assertEqual(room["rows"][-1]["text"], "Dracula")
         self.assertEqual(room["rows"][-1]["group"], "supporting")
         # a work's details: its family, its other variant as a link, its wallpaper per screen; nothing applied
@@ -693,7 +695,7 @@ wait $!
         replies = self.provider("theme", *reads)
         gallery, room, dracula, ring = [
             json.loads(replies[i]["result"]["contents"][0]["text"]) for i in range(1, 5)]
-        self.assertEqual(len(gallery["rows"]), 6, "five sections and Cinematic Worlds")
+        self.assertEqual(len({r.get("group") for r in gallery["rows"]}), 7, "exhibitions online, Cinematic Worlds, five sections")
         self.assertEqual(room["title"], "Chromatic Nocturnes")
         selected = next(r for r in room["rows"] if r["sign"] == "check")
         self.assertEqual((selected["text"], selected["children"]), ("dracula", base + "/first-dracula"))
@@ -1128,8 +1130,10 @@ wait $!
         d = self.home / "downloads"
         d.mkdir()
         with gzip.open(d / "disk.img.gz", "wb", compresslevel=1) as f:
-            for _ in range(1024):
-                f.write(bytes(1 << 20))   # a gigabyte, unpacked
+            for _ in range(64):
+                f.write(bytes(1 << 20))   # 64 MB unpacked: the queue's lock, not the size, holds the job back while the page
+                # is read; a gigabyte's writes held a read of the page 60 s on the reference machine, the job in the
+                # kernel's write throttling (rq_qos_wait) beside other sessions' disk (2026-12-18)
         (self.home / "run").mkdir(mode=0o700)
         root = self.home.resolve()
         roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
@@ -1178,8 +1182,8 @@ wait $!
             return any(r["id"] == "files:job:" + job for r in json.loads(replies[n]["result"]["contents"][0]["text"])["rows"])
         while shown(session(rpc(4, "resources/read", uri=uri))[0], 4, job) and time.monotonic() < end:
             time.sleep(0.2)
-        # let go, it runs to its end: the whole gigabyte unpacked, not only a start that returned
-        self.assertEqual((d / "disk.img").stat().st_size, 1 << 30, "the job ran to its end once the queue was free")
+        # let go, it runs to its end: the whole archive unpacked, not only a start that returned
+        self.assertEqual((d / "disk.img").stat().st_size, 64 << 20, "the job ran to its end once the queue was free")
         # the plain reads above took nothing: the dialog's read shows its receipt (red, #175)
         told = json.loads(session(rpc(9, "resources/read", uri=uri, _meta={"told": True}))[0][9]["result"]["contents"][0]["text"]).get("told", {})
         self.assertEqual(told.get("receipt"), "disk.img.gz extracted to disk.img")
@@ -3957,6 +3961,45 @@ class ArchiveJobs(unittest.TestCase):
         got = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), *map(str, args)], capture_output=True, text=True,
                              timeout=30, env=self.env)
         return got.returncode, (json.loads(got.stdout) if got.returncode == 0 and got.stdout.startswith(("{", "[")) else (got.stdout + got.stderr).strip())
+
+    def keeping(self, script):
+        """A keep whose command is SCRIPT, standing where spark-shell does: its folder, its process, its id."""
+        folder = self.root / "exhibitions"
+        (folder / "works" / "one").mkdir(parents=True)
+        command = self.root / "command"
+        command.write_text("cd '%s' || exit 1\n%s" % (folder, script))
+        job = self.cli("new", self.jobs, "keep", "Dawn", folder)[1]
+        proc = subprocess.Popen([sys.executable, "-I", str(REPO / "lib/archive_job.py"), "run", str(self.jobs), job, "keep", str(folder), "dawn",
+                                 str(command), "one:100", "two:900"], env=self.env, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.procs.append(proc)
+        return folder, proc, job
+
+    def test_a_keep_says_how_far_it_is_and_a_stop_ends_its_git_and_leaves_what_was_kept(self):
+        folder, proc, job = self.keeping("mkdir -p .new/two .new/fetch.git; head -c 300 /dev/zero > .new/fetch.git/pack\n"
+                                         "sh -c 'echo $$ > ../git.pid; while :; do mkdir -p .new; echo x > .new/more; sleep 0.02; done' >/dev/null 2>&1 &\nwait\n")
+        until = time.monotonic() + 15
+        rec = {}
+        while time.monotonic() < until and rec.get("done") != 400:
+            rec = self.cli("status", self.jobs, job)[1]
+            time.sleep(0.1)
+        self.assertEqual((rec["state"], rec["done"], rec["total"]), ("running", 400, 1000), "the work in place, and what came of the next")
+        self.assertEqual(self.cli("stop", self.jobs, job)[1]["state"], "stopped")
+        proc.wait(timeout=10)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["works"], "what it was writing is gone")
+        self.assertTrue((folder / "works" / "one").is_dir())
+        git = int((self.root / "git.pid").read_text())
+        until = time.monotonic() + 5
+        while not self.gone(git) and time.monotonic() < until:
+            time.sleep(0.05)
+        self.assertTrue(self.gone(git), "its git ended")
+        print("  ok   a keep says how far it is; its stop ends its git and leaves what was kept", flush=True)
+
+    def test_a_keep_refused_says_the_commands_own_reason(self):
+        _, proc, job = self.keeping("echo 'keeping Dawn: 1 KB'; echo 'spark-shell theme: two was not kept: its sha256 differs' >&2; exit 1\n")
+        proc.wait(timeout=15)
+        rec = self.cli("status", self.jobs, job)[1]
+        self.assertEqual((rec["state"], rec["why"].split("\t")[-1]), ("failed", "two was not kept: its sha256 differs"))
+        print("  ok   a keep refused says the command's own reason", flush=True)
 
     def archive(self, size=24 << 20):
         import gzip

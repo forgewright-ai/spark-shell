@@ -1,0 +1,29 @@
+{
+  "title": "sheet",
+  "rows": [
+    {"id": "sheet:goes", "sign": "blank", "text": "wallpaper", "columns": ["ripples"], "children": "spark-shell://theme/rows/wallpapers", "group": "goes and does", "row_kind": "goes"},
+    {"id": "sheet:does", "sign": "blank", "text": "restart", "tool": {"name": "power_restart", "arguments": {}}, "group": "goes and does", "row_kind": "does"},
+    {"id": "sheet:key", "sign": "blank", "text": "lock", "tool": {"name": "power_lock", "arguments": {}}, "key": "Super+l", "group": "goes and does", "row_kind": "does"},
+    {"id": "sheet:on", "sign": "blank", "text": "motion", "group": "switches", "row_kind": "switch",
+     "switch": {"on": true, "turn_on": {"name": "bar_motion", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_motion", "arguments": {"state": "off"}}}},
+    {"id": "sheet:off", "sign": "blank", "text": "system tray", "group": "switches", "row_kind": "switch",
+     "switch": {"on": false, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}},
+    {"id": "sheet:choice", "sign": "blank", "text": "show", "group": "choices", "row_kind": "choice",
+     "step": {"values": [{"shown": "icons", "sent": "icons"}, {"shown": "names", "sent": "names"}, {"shown": "the theme's", "sent": "theme"}], "at": 2,
+              "set": {"name": "bar_show", "arguments": {}}, "key": "to", "words": ["back", "next"], "kind": "list"}},
+    {"id": "sheet:list", "sign": "blank", "text": "category", "group": "choices", "row_kind": "choice",
+     "step": {"values": [{"shown": "accessories", "sent": "a"}, {"shown": "development", "sent": "d"}, {"shown": "education", "sent": "e"}, {"shown": "games", "sent": "g"}, {"shown": "graphics", "sent": "r"}],
+              "at": 1, "set": {"name": "apps_category", "arguments": {}}, "key": "to", "words": ["back", "next"], "kind": "list"}},
+    {"id": "sheet:amount", "sign": "blank", "text": "workspaces", "group": "choices", "row_kind": "amount",
+     "step": {"values": [{"shown": "1", "sent": "1"}, {"shown": "2", "sent": "2"}, {"shown": "3", "sent": "3"}, {"shown": "4", "sent": "4"}, {"shown": "5", "sent": "5"}, {"shown": "6", "sent": "6"}],
+              "at": 4, "set": {"name": "bar_workspaces", "arguments": {}}, "key": "count", "words": ["fewer", "more"], "number": true}},
+    {"id": "sheet:text", "sign": "blank", "text": "computer name", "columns": ["ada-desk"], "group": "facts and lists", "row_kind": "text",
+     "tool": {"name": "system_hostname", "arguments": {}, "ask": ["name"]}},
+    {"id": "sheet:fact", "sign": "blank", "text": "speed", "columns": ["1000 Mb/s"], "group": "facts and lists", "row_kind": "fact"},
+    {"id": "sheet:use", "sign": "check", "text": "english", "tool": null, "group": "facts and lists", "row_kind": "fact"},
+    {"id": "sheet:live", "sign": "dot", "text": "home-5G", "columns": ["connected"], "tool": {"name": "wifi_connect", "arguments": {"name": "home-5G"}}, "group": "facts and lists", "row_kind": "does"},
+    {"id": "sheet:two", "sign": "blank", "text": "keep the screen on while a video plays full screen", "group": "facts and lists", "row_kind": "switch",
+     "switch": {"on": true, "turn_on": {"name": "display_inhibit", "arguments": {"state": "on"}}, "turn_off": {"name": "display_inhibit", "arguments": {"state": "off"}}}},
+    {"id": "sheet:note", "sign": "blank", "text": "no battery: this computer runs on its power supply", "muted": true, "group": "a note", "row_kind": "note"}
+  ]
+}

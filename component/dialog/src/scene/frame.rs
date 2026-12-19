@@ -3,9 +3,9 @@
 //! actions stand each on the panel's ground, a step from the window's; the page stands on the window's own, its name
 //! in large type over one line of what it is, its facts side by side, then what it holds.
 
-use super::{list, Area, End, Geo, Metrics, Pen, Row, Shape, Target, K};
+use super::{list, Area, End, Geo, ListSpec, Metrics, Pen, Row, Shape, Target, K};
 use crate::app::{App, HintKey, Item};
-use crate::draw::{Rgb, Size};
+use crate::draw::Size;
 use crate::model;
 use crate::page::Icon;
 use crate::preview::Page;
@@ -16,14 +16,7 @@ use crate::scrub::cells;
 const ACTS: f64 = 440.0;
 
 /// The rows of a page and of its actions: no click of their own, a key in the smaller text with no box.
-pub(super) const STILL: Shape = Shape {
-    two: false,
-    narrow: true,
-    still: true,
-    pad: 12.0,
-    c3: false,
-    facts: false,
-};
+pub(super) const STILL: Shape = Shape::DETAILS.still();
 
 /// Where the three areas stand.
 #[derive(Clone, Copy)]
@@ -146,12 +139,12 @@ pub(super) fn draw(app: &App, pen: &mut Pen, f: &Frame, mut look: Look, key: &st
         }
         look.acts.extend(more);
     }
-    page(app, pen, f, &look, key);
+    page(pen, f, &look, key);
     acts(app, pen, f, look.acts, key);
 }
 
 /// The page alone: the name and the facts over what it holds.
-pub(super) fn page(app: &App, pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
+pub(super) fn page(pen: &mut Pen, f: &Frame, look: &Look, key: &str) {
     let m = *pen.m;
     let fixed = |h: f64, k: K| Row { h: m.px(h), pick: None, k };
     let mut head = vec![];
@@ -174,14 +167,34 @@ pub(super) fn page(app: &App, pen: &mut Pen, f: &Frame, look: &Look, key: &str) 
             bottom: (f.page.top + hh).min(f.page.bottom),
             ..f.page
         };
-        list(app, pen, &head, over, None, false, STILL, 0, format!("{key}\u{1f}head"));
+        list(
+            pen,
+            &head,
+            ListSpec {
+                area: over,
+                lit: None,
+                shape: STILL,
+                scroll: 0,
+                key: format!("{key}\u{1f}head"),
+            },
+        );
     }
     if !look.body.is_empty() {
         let under = Area {
             top: (f.page.top + hh).min(f.page.bottom),
             ..f.page
         };
-        list(app, pen, &look.body, under, None, false, STILL, 0, format!("{key}\u{1f}body"));
+        list(
+            pen,
+            &look.body,
+            ListSpec {
+                area: under,
+                lit: None,
+                shape: STILL,
+                scroll: 0,
+                key: format!("{key}\u{1f}body"),
+            },
+        );
     }
 }
 
@@ -220,56 +233,7 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
             }
             continue;
         }
-        let (row, target) = match a {
-            Act::Do { words, key, value, on, target } => (
-                Row {
-                    h: m.row(),
-                    pick: None,
-                    k: K::One {
-                        icon: None,
-                        sign: if on {
-                            "check"
-                        } else if checks {
-                            "blank"
-                        } else {
-                            ""
-                        },
-                        swatch: vec![],
-                        name: words,
-                        muted: target.is_none(),
-                        words: String::new(),
-                        end: if value.is_empty() { End::None } else { End::Words(value) },
-                        tail: target.as_ref().is_some_and(|t| goes(app, t)),
-                        key,
-                    },
-                },
-                target,
-            ),
-            Act::Head(h) => (
-                Row {
-                    h: m.px(36.0),
-                    pick: None,
-                    k: K::Head(h, None),
-                },
-                None,
-            ),
-            Act::Note(n) => (
-                Row {
-                    h: m.px(22.0),
-                    pick: None,
-                    k: K::Words(n, Size::Small, true, false),
-                },
-                None,
-            ),
-            Act::Gap => (
-                Row {
-                    h: m.px(12.0),
-                    pick: None,
-                    k: K::Gap(m.px(12.0)),
-                },
-                None,
-            ),
-        };
+        let (row, target) = act_row(app, &m, a, checks);
         rows.push(row);
         targets.push(target);
     }
@@ -280,7 +244,17 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
         top: f.acts.top + m.px(4.0),
         ..f.acts
     };
-    let off = list(app, pen, &rows, area, None, false, STILL, 0, format!("{key}\u{1f}acts"));
+    let off = list(
+        pen,
+        &rows,
+        ListSpec {
+            area,
+            lit: None,
+            shape: STILL,
+            scroll: 0,
+            key: format!("{key}\u{1f}acts"),
+        },
+    );
     let mut y = area.top - off;
     for (r, t) in rows.iter().zip(targets) {
         let (top, h) = (y, r.h);
@@ -289,6 +263,62 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
         if let Some(t) = t.filter(|_| b > a) {
             pen.hit(area.from, a, area.to - area.from, b - a, t);
         }
+    }
+}
+
+/// An action's row in a column of them, and what a click on it does: its words and its key, what it is set to, the one
+/// in use checked where `checks` says the column has one.
+pub(super) fn act_row(app: &App, m: &Metrics, a: Act, checks: bool) -> (Row, Option<Target>) {
+    match a {
+        Act::Do { words, key, value, on, target } => (
+            Row {
+                h: m.row(),
+                pick: None,
+                k: K::One {
+                    icon: None,
+                    sign: if on {
+                        "check"
+                    } else if checks {
+                        "blank"
+                    } else {
+                        ""
+                    },
+                    swatch: vec![],
+                    name: words,
+                    muted: target.is_none(),
+                    words: String::new(),
+                    end: if value.is_empty() { End::None } else { End::Words(value) },
+                    tail: target.as_ref().is_some_and(|t| goes(app, t)),
+                    accent: false,
+                    key,
+                },
+            },
+            target,
+        ),
+        Act::Head(h) => (
+            Row {
+                h: m.px(36.0),
+                pick: None,
+                k: K::Head(h, None),
+            },
+            None,
+        ),
+        Act::Note(n) => (
+            Row {
+                h: m.px(22.0),
+                pick: None,
+                k: K::Words(n, Size::Small, true, false),
+            },
+            None,
+        ),
+        Act::Gap => (
+            Row {
+                h: m.px(12.0),
+                pick: None,
+                k: K::Gap(m.px(12.0)),
+            },
+            None,
+        ),
     }
 }
 
@@ -348,6 +378,7 @@ pub(super) fn named(m: &Metrics, name: &str, words: &str) -> Row {
             words: words.to_string(),
             end: End::None,
             tail: false,
+            accent: false,
             key: String::new(),
         },
     }
@@ -651,11 +682,6 @@ pub(super) fn options(app: &App, item: &Item, n: usize) -> Vec<Act> {
         .collect()
 }
 
-/// A shade between two colors: `share` of the way from `a` to `b`.
-pub(super) fn blend(a: Rgb, b: Rgb, share: f64) -> Rgb {
-    std::array::from_fn(|i| (f64::from(a[i]) + (f64::from(b[i]) - f64::from(a[i])) * share).round() as u8)
-}
-
 /// The actions the key bar names for the row lit, as rows (a theme's page: details, wallpaper, palette): each group's
 /// words and its key; back, help and the arrows stay the bar's.
 pub(super) fn bar_acts(app: &App) -> Vec<Act> {
@@ -928,7 +954,7 @@ pub(super) fn draw_desk(pen: &mut Pen, d: &Desk, x: f64, top: f64, w: f64, botto
                 let edge = |k: usize| ((sw - 2.0 * pad) * k as f64 / n as f64).round();
                 let (tx, tw) = (sx + pad + edge(i), edge(i + 1) - edge(i) - if i + 1 < n { pad } else { 0.0 });
                 let (ty, th) = (y + pad, sh - 2.0 * pad);
-                pen.fill(tx, ty, tw, th, if *lit { blend(t.lit, t.accent, 0.35) } else { t.lit });
+                pen.fill(tx, ty, tw, th, if *lit { spark_theme::contrast::blend(t.lit, t.accent, 0.35) } else { t.lit });
                 if *lit {
                     for (fx, fy, fw, fh) in [(tx, ty, tw, 2.0), (tx, ty + th - 2.0, tw, 2.0), (tx, ty, 2.0, th), (tx + tw - 2.0, ty, 2.0, th)] {
                         pen.fill(fx, fy, fw, fh, t.accent);
@@ -1037,6 +1063,7 @@ fn help(app: &App, pen: &Pen, items: &[Item], n: usize, words: &str, key: &str) 
                     words: String::new(),
                     end: End::None,
                     tail: false,
+                    accent: false,
                     key: k.to_string(),
                 },
             });
@@ -1254,10 +1281,7 @@ pub(super) fn dest(app: &App, pen: &Pen, d: usize, room: f64) -> Look {
         look.body.extend(prose(&m, dest.purpose, room, true));
         look.body.push(air(&m, 12.0));
     }
-    let shape = Shape {
-        still: true,
-        ..super::PLACE_SHAPE
-    };
+    let shape = Shape::PLACE.still();
     let mut glimpse: Vec<Row> = match dest.name {
         "settings" => {
             let items: Vec<Item> = (0..SETTINGS.len()).map(Item::Setting).collect();
@@ -1289,6 +1313,7 @@ pub(super) fn dest(app: &App, pen: &Pen, d: usize, room: f64) -> Look {
                     words: String::new(),
                     end: End::None,
                     tail: false,
+                    accent: false,
                     key: k,
                 },
             })

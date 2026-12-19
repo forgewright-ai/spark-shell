@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # sets: APPEARANCE_CURATION
-# reads: CONFIG_DIR CORE_DIR FONT_FACES GLYPH_FAMILIES OS PALETTE_DIR PANEL_SEP REPO SCENE_MAKE SCREEN_CALLED_JQ TAB TERM_NAME THEME_COLOR_WORDS THEME_KEYS THUMB_DIR TMP WALL_MEDIA_TYPES WALL_TYPES
+# reads: CONFIG_DIR CORE_DIR EXHIBITION_DIR FONT_FACES GALLERY_PUBLISH_MEANS GLYPH_FAMILIES OS PALETTE_DIR PANEL_SEP REPO SCENE_MAKE SCREEN_CALLED_JQ TAB TERM_NAME THEME_COLOR_WORDS THEME_KEYS THUMB_DIR TMP WALL_MEDIA_TYPES WALL_TYPES
 appearance_gallery_entries() {   # the colors and the index go by file: a thousand themes pass what one argument holds. A row says a theme by its title (Mars Conquest); _label keeps the name the curation lists it by
     theme_chips theme > "$TMP/theme.chips"
     if [ "${1:-}" = plain ]; then : > "$TMP/theme.titles"; else theme_titles > "$TMP/theme.titles"; fi   # plain: the rows by their names, for a count of them
@@ -24,16 +24,19 @@ appearance_gallery_entries() {   # the colors and the index go by file: a thousa
             fi
             printf 'core\t%s\t%s\t%s\n' "$(tl 'core')" "$id" "$label"
         done < "$CORE_DIR/themes.tsv"
+        for _agw in "$EXHIBITION_DIR"/works/*/look.env; do _agw=${_agw%/look.env}; ! work_at "${_agw##*/}" || [ "$_wad" != "$_agw" ] || printf 'kept\t%s\t%s\t%s\n' "$(tl 'kept')" "${_agw##*/}" "${_agw##*/}"; done
         theme_saved_names | while IFS= read -r name; do printf 'saved\t%s\t%s\t%s\n' "$(tl 'saved themes')" "$name" "$name"; done
         palette_names | while IFS= read -r name; do printf 'palette\t%s\t%s\t%s\n' "$(tl 'palettes')" "$name" "$name"; done
-    } | jq -Rn --arg tw1 "$(tl '1 theme')" --arg twn "$(tl '%s themes')" --arg current "${THEME:-none}" --slurpfile c "$TMP/theme.chips" --rawfile t "$TMP/theme.titles" '
+    } | jq -Rn --arg tw1 "$(tl '1 theme')" --arg twn "$(tl '%s themes')" --arg ofyours "$(tl '%s (yours)')" --arg current "${THEME:-none}" --slurpfile c "$TMP/theme.chips" --rawfile t "$TMP/theme.titles" '
         $c[0] as $chips | [inputs | split("\t") | select(length == 4 and $chips[.[2]] != null)] as $entries
         | ($t | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $titles
         | (any($entries[]; .[0] == "local")) as $multiple
         | reduce $entries[] as [$kind,$group,$id,$label] ({seen:{}, labels:{}, rows:[]};
-              if .seen[$id] or ($kind == "palette" and .labels[$label]) then . else
-                  .seen[$id] = true | .labels[$label] = true |
-                  .rows += [{id: ("theme:entry:" + $id), text: ($titles[$id] // $label), _label: $label, _kind: $kind, _room: $group,
+              # a theme of yours is listed whatever else has its name; under the name of a bundled work it says it is yours
+              if (.seen[$id] and $kind != "saved") or ($kind == "palette" and .labels[$label]) then . else
+                  (if .seen[$id] == "core" then ($ofyours | sub("%s"; $label)) else null end) as $mine |
+                  .seen[$id] = $kind | .labels[$label] = true |
+                  .rows += [{id: ("theme:entry:" + $id), text: ($mine // $titles[$id] // $label), _label: ($mine // $label), _kind: $kind, _room: $group, _twin: ($mine != null),
                       group: (if $kind == "core" and ($multiple | not) then null elif $kind == "local" then ($group | gsub("-";" ")) else $group end),
                       children: ("spark-shell://theme/rows/gallery/" + $id), page: ("spark-shell://theme/preview/" + $id), chip: $chips[$id],
                       sign: (if $id == $current then "check" else "opens" end)}]
@@ -41,9 +44,10 @@ appearance_gallery_entries() {   # the colors and the index go by file: a thousa
         | {title: "theme gallery", state: ((.rows | length) as $n | if $n == 1 then $tw1 else ($twn | sub("%s"; ($n | tostring))) end), rows: .rows, short: []}'
 }
 
-# The gallery: the exhibitions that are open first, then the sections of the
-# permanent collection, and your own. Each shows a lead work's picture, a note and its count;
-# looking changes nothing.
+# The gallery (#a6-home-redesign, line 144: three levels, theme, the gallery, a work): one list of works under the
+# headings of their collections, the exhibitions first, the one online and those that come with spark-shell, then the
+# sections of the permanent collection, then your own: the exhibitions you kept, your lists and your themes. A work
+# stands once, under the first collection that holds it. Looking changes nothing.
 APPEARANCE_CURATION='
 def tr: ($T[0][.] // .);
 def trf($a): tr | sub("%s"; $a);
@@ -57,7 +61,9 @@ def words($k): ($idx[0][$k] // null) as $a
       else ({vector: "vector", illustration: "illustrated scene", cinematic: "cinematic illustration", pixel: "pixel scene", picture: "picture", color: "background"}[$a.media] // "background")
            + " " + $sep + " " + $a.variant + ([$a.variants | keys[] | select(. != $a.variant) | " " + $sep + " has a " + . + " variant"] | join(""))
       end;
-def shown: del(._kind, ._room, ._label) | .group = null | words(.id | ltrimstr("theme:entry:")) as $w | if $w == null then del(.line) else .line = $w end;
+def keptrooms: [$kept | split("\n")[] | select(. != "") | split("\t")] as $k | [$k[] | .[0]] | unique | map(. as $i | {id: $i, title: ([$k[] | select(.[0] == $i) | .[1]][0]), works: [$k[] | select(.[0] == $i) | .[2]]});
+def shown: del(._kind, ._room, ._label, ._twin) | .group = null | words(.id | ltrimstr("theme:entry:")) as $w | if $w == null then del(.line) else .line = $w end;
+def under($title): [.[] | shown | .group = $title];
 def collection($title; $state; $works):
     ([$works[] | select(onview(._label))] | length) as $nv
     | ($nv > 0 and $nv < ($works | length)) as $split
@@ -66,42 +72,48 @@ def collection($title; $state; $works):
              | sort_by(if .group == "supporting" then 1 else 0 end)};
 '
 appearance_gallery() {
-    art_index > "$TMP/theme.index"
-    appearance_gallery_entries | jq -c --slurpfile c "$CORE_DIR/curation.json" --slurpfile idx "$TMP/theme.index" --arg sep "$PANEL_SEP" --slurpfile T "$(lang_json)" "$APPEARANCE_CURATION"'
-        [$c[0].sections[] as $s | works($s.works) as $w | lead($s.lead; $w) as $l
-            | {id: ("theme:room:permanent:" + $s.id), text: $s.title, group: $c[0].title, columns: [count($w)], line: $s.description,
-               children: ("spark-shell://theme/rows/gallery/collection/permanent/" + $s.id), page: $l.page, chip: $l.chip, choice: true, sign: "opens", _n: ($w | length)}] as $sections
-        | [($c[0].exhibitions // [])[] | select(.status == "open") as $e | works($e.works) as $w | select(($w | length) > 0)
-            | {id: ("theme:room:exhibition:" + $e.id), text: $e.title, group: "exhibitions", columns: [count($w)], line: $e.note,
-               children: ("spark-shell://theme/rows/gallery/collection/exhibition/" + $e.id), page: $w[0].page, chip: $w[0].chip, choice: true, sign: "opens"}] as $shows
-        | [$all[] | select(._kind == "saved")] as $saved
-        | (if ($saved | length) > 0 then
-            [{id: "theme:room:saved", text: "saved themes", group: "your collection", choice: true, columns: [count($saved)],
-              children: "spark-shell://theme/rows/gallery/collection/saved", sign: "opens", page: $saved[0].page, chip: $saved[0].chip}]
-           else [] end) as $personal
+    art_index > "$TMP/theme.index"; exhibition_rooms > "$TMP/theme.rooms"
+    appearance_gallery_entries | jq -c --slurpfile c "$CORE_DIR/curation.json" --slurpfile idx "$TMP/theme.index" --arg sep "$PANEL_SEP" --rawfile kept "$TMP/theme.rooms" --slurpfile T "$(lang_json)" "$APPEARANCE_CURATION"'
+        [$c[0].sections[] as $s | works($s.works) as $w | {n: ($w | length), rows: ($w | under($s.title))}] as $sections
+        | [($c[0].exhibitions // [])[] | select(.status == "open") as $e | (works($e.works) | map(select(._kind == "core"))) as $w | select(($w | length) > 0)   # one of them you kept is in your collection
+            | $w | under($e.title)] as $shows
+        | [keptrooms[] | . as $k | works($k.works) as $w | select(($w | length) > 0)
+            | ($w | under($k.title) | map((.id | ltrimstr("theme:entry:")) as $n | .more = [{name: "theme_let_go", arguments: {name: $n}, said: "let go"}]))
+              + [{id: ("theme:let-go:" + $k.id), group: $k.title, text: "let the exhibition go", tool: {name: "theme_let_go", arguments: {name: $k.id}}}]] as $keeps
+        | {id: "theme:room:online", text: "online", group: "exhibitions", choice: true, columns: [], sign: "opens",
+           children: "spark-shell://theme/rows/gallery/collection/online"} as $online
+        | [$all[] | select(._kind == "saved" and (._twin | not))] as $saved
         | ([$all[] | select(._kind == "local") | ._room] | unique) as $locals
-        | [$locals[] as $slug | [$all[] | select(._kind == "local" and ._room == $slug)] as $w
-            | {id: ("theme:room:local:" + $slug), text: ($slug | gsub("-"; " ")), group: "your collection", choice: true, columns: [count($w)],
-               children: ("spark-shell://theme/rows/gallery/collection/local/" + $slug), page: $w[0].page, chip: $w[0].chip, sign: "opens"}] as $custom
+        | [$locals[] as $slug | [$all[] | select(._kind == "local" and ._room == $slug)] | under($slug | gsub("-"; " "))] as $custom
         | {title: "the gallery",
-           state: (("%s works in %s sections" | tr | sub("%s"; ([$sections[]._n] | add // 0 | tostring)) | sub("%s"; ($sections | length | tostring)))
+           state: (("%s works in %s sections" | tr | sub("%s"; ([$sections[].n] | add // 0 | tostring)) | sub("%s"; ($sections | length | tostring)))
                    + (if ($shows | length) > 0 then ", " + ((if ($shows | length) == 1 then "%s exhibition" else "%s exhibitions" end) | trf($shows | length | tostring)) else "" end)),
-           rows: ($shows + [$sections[] | del(._n)] + $personal + $custom), short: []}'
+           rows: ([$online] + ($shows | add // []) + ([$sections[].rows] | add // []) + ($keeps | add // []) + ($custom | add // []) + ($saved | under("saved themes"))
+                  | reduce .[] as $r ({seen: {}, out: []}; if .seen[$r.id] then . else .seen[$r.id] = true | .out += [$r] end) | .out),
+           short: []}'
 }
 
 # One section, exhibition or collection of yours. A work keeps its id, preview,
-# palette and apply, and a theme of yours keeps its precedence by name.
+# palette and apply, and a theme of yours keeps its precedence by name: under a bundled
+# work's name it is that work here, and a row of its own in Your themes alone.
 appearance_gallery_collection() {
-    art_index > "$TMP/theme.index"
-    appearance_gallery_entries | jq -ec --arg room "$1" --slurpfile c "$CORE_DIR/curation.json" --slurpfile idx "$TMP/theme.index" --arg sep "$PANEL_SEP" --slurpfile T "$(lang_json)" "$APPEARANCE_CURATION"'
+    art_index > "$TMP/theme.index"; : > "$TMP/theme.rooms"; case $1 in kept/*) exhibition_rooms > "$TMP/theme.rooms" ;; esac
+    appearance_gallery_entries | jq -ec --rawfile kept "$TMP/theme.rooms" --arg room "$1" --slurpfile c "$CORE_DIR/curation.json" --slurpfile idx "$TMP/theme.index" --arg sep "$PANEL_SEP" --slurpfile T "$(lang_json)" "$APPEARANCE_CURATION"'
         if ($room | startswith("permanent/")) then
             ($c[0].sections[] | select(.id == ($room | ltrimstr("permanent/")))) as $s
             | collection($s.title; $s.description; works($s.works))
           elif ($room | startswith("exhibition/")) then
             ($c[0].exhibitions // [] | .[] | select(.status == "open" and .id == ($room | ltrimstr("exhibition/")))) as $e
             | works($e.works) as $w | if ($w | length) > 0 then collection($e.title; $e.note; $w) else empty end
+          elif ($room | startswith("kept/")) then
+            (keptrooms[] | select(.id == ($room | ltrimstr("kept/")))) as $k
+            | works($k.works) as $w | if ($w | length) > 0 then
+                collection($k.title; count($w); $w)
+                | .rows |= (map((.id | ltrimstr("theme:entry:")) as $n | .more = [{name: "theme_let_go", arguments: {name: $n}, said: "let go"}])
+                    + [{id: ("theme:let-go:" + $k.id), group: "manage", text: "let the exhibition go", tool: {name: "theme_let_go", arguments: {name: $k.id}}}])
+              else empty end
           elif $room == "saved" then
-            [$all[] | select(._kind == "saved")] as $w | collection("saved themes"; count($w); $w)
+            [$all[] | select(._kind == "saved" and (._twin | not))] as $w | collection("saved themes"; count($w); $w)
           elif ($room | startswith("local/")) then
             ($room | ltrimstr("local/")) as $slug
             | [$all[] | select(._kind == "local" and ._room == $slug)] as $w
@@ -138,7 +150,7 @@ appearance_theme_of() {   # appearance_theme_of NAME -> the theme a family names
 }
 appearance_colors_from() {   # every theme, its swatch: Enter takes its colors
     appearance_gallery_entries | jq -c '{title: "another theme'"'"'s colors", state: "", short: [],
-        rows: [.rows[] | (.id | ltrimstr("theme:entry:")) as $n | {id: ("theme:colors:" + $n), text, group, chip, page, quiet: true,
+        rows: [.rows[] | select(._twin | not) | (.id | ltrimstr("theme:entry:")) as $n | {id: ("theme:colors:" + $n), text, group, chip, page, quiet: true,
                tool: {name: "theme_colors", arguments: {name: $n}}}]}'
 }
 # Wallpaper: the wallpaper and whether it moves; then each connected screen that shows something of its own (a
@@ -222,7 +234,7 @@ appearance_pairs() {   # the themes in the other light, and none: Enter pairs it
     art_index > "$TMP/theme.index"
     appearance_gallery_entries | jq -c --slurpfile idx "$TMP/theme.index" --arg v "$_apv" '{title: "other variant", state: "", short: [],
         rows: ([{id: "theme:pair:none", text: "none", tool: {name: "theme_pair", arguments: {name: "none"}}}]
-               + [.rows[] | (.id | ltrimstr("theme:entry:")) as $n | select(($idx[0][$n].variant // "") != $v and ($idx[0][$n].variant // "") != "")
+               + [.rows[] | select(._twin | not) | (.id | ltrimstr("theme:entry:")) as $n | select(($idx[0][$n].variant // "") != $v and ($idx[0][$n].variant // "") != "")
                   | {id: ("theme:pair:" + $n), text, chip, page, quiet: true, tool: {name: "theme_pair", arguments: {name: $n}}}])}'
 }
 appearance_pointers() {   # default, then each cursor theme here at the size in use
@@ -254,10 +266,10 @@ appearance_yours() {   # the look in use where it is not saved (save it, or put 
                       tool: {name: "theme_duplicate", arguments: {name: $cur}, ask: ["to"]}}] end)
                   + [{id: "theme:none", group: "no theme", text: "terminal default colors", sign: (if $cur == "none" then "check" else "blank" end),
                       tool: {name: "theme_palette", arguments: {name: "none"}}}]   # the way back to no theme (theme none), which no other page offers
-                  + [$mine[] | del(._kind, ._room, ._label) | .group = "yours"
-                     | .more = [{name: "theme_rename", arguments: {name: .text}, ask: ["to"], said: "rename"},
-                                {name: "theme_duplicate", arguments: {name: .text}, ask: ["to"], said: "duplicate"},
-                                {name: "theme_delete", arguments: {name: .text}, said: "remove"}]])}'
+                  + [$mine[] | (.id | ltrimstr("theme:entry:")) as $name | del(._kind, ._room, ._label, ._twin) | .group = "yours"
+                     | .more = [{name: "theme_rename", arguments: {name: $name}, ask: ["to"], said: "rename"},
+                                {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"], said: "duplicate"},
+                                {name: "theme_delete", arguments: {name: $name}, said: "remove"}]])}'
 }
 # A theme's page says what is shown and nothing else: the dialog draws every row it is given. Apply, its terminal
 # palette, its wallpaper per screen and its other variant; what it includes, one line each and only where the theme sets it (a
@@ -290,6 +302,7 @@ appearance_detail() {
     jq -cn --arg name "$1" --arg title "$(theme_title "$1")" --arg ref "$(palette_reference "$1")" --arg current "${THEME:-none}" --arg chip "$_ad_chip" \
         --arg wall "$_ad_wall" --arg anim "$_ad_anim" --arg face "$_ad_face" --arg family "$_ad_family" --arg alpha "$_ad_alpha" --arg size "$_ad_size" \
         --arg sep "$PANEL_SEP" --rawfile t "$TMP/theme.titles" --argjson art "$(art_of "$1")" \
+        --arg source "$(theme_source "$1")" \
         --argjson mine "$([ "$_ad_kind" = saved ] && echo true || echo false)" --argjson folder "$([ -n "$_ad_dir" ] && echo true || echo false)" \
         --argjson desktop "$([ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] && echo true || echo false)" '
         ($t | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $titles
@@ -307,7 +320,8 @@ appearance_detail() {
                   children: ("spark-shell://theme/rows/gallery/" + $name + "/art")}] else [] end)
             + [$art.variants | to_entries[] | select(.key != $art.variant)
                | {id: ("theme:variant:" + .key), text: (.key + " variant"), sign: "opens", columns: [titled(.value)], children: ("spark-shell://theme/rows/gallery/" + .value)}]
-            + [(if $desktop and $wall != "" then fact("wallpaper"; "wallpaper"; $wall + (if $art.motion == "ambient" then ", moving" else "" end)) else empty end),
+            + [(if $source != "" then fact("source"; "source"; $source) else empty end),
+               (if $desktop and $wall != "" then fact("wallpaper"; "wallpaper"; $wall + (if $art.motion == "ambient" then ", moving" else "" end)) else empty end),
                (if $type != "" then fact("type"; "font"; $type) else empty end),
                (if $family != "" then fact("glyphs"; "icon set"; $family) else empty end),
                (if $anim != "" then fact("motion"; "dialog motion"; (if $anim == "own" then "its own" else $anim end)) else empty end),
@@ -317,7 +331,16 @@ appearance_detail() {
                   {id: "theme:manage:duplicate", group: "manage", text: "duplicate", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}},
                   {id: "theme:manage:delete", group: "manage", text: "remove", tool: {name: "theme_delete", arguments: {name: $name}}}]
                else [{id: "theme:manage:duplicate", group: "manage", text: "duplicate as yours", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}}] end)
-            + (if $folder then [{id: "theme:manage:export", group: "manage", text: "export", columns: ["a theme file in Downloads"], tool: {name: "theme_export", arguments: {name: $name}}}] else [] end))}'
+            + (if $folder then [{id: "theme:manage:export", group: "manage", text: "export", columns: ["a theme file in Downloads"], tool: {name: "theme_export", arguments: {name: $name}}}] else [] end)
+            + (if $source == "yours" and $folder then [{id: "theme:manage:publish", group: "manage", text: "publish to the Gallery", sign: "opens", columns: ["public, under your GitHub name"],
+                  children: ("spark-shell://theme/rows/publish/" + $name)}] else [] end))}'
+}
+appearance_publish() {   # appearance_publish THEME -> what publishing a theme of yours means, said before anything is written or opened, then the one step that does it
+    [ "$(theme_source "$1")" = yours ] && [ -n "$(theme_dir "$1")" ] || return 1
+    jq -cn --arg name "$1" --arg label "$(theme_title "$1")" --arg means "$GALLERY_PUBLISH_MEANS" '
+        {title: "publish to the Gallery", state: $label, rows: (
+            [$means | split("\n") | to_entries[] | {id: "theme:publish:means-\(.key + 1)", group: "publishing means", text: .value}]
+            + [{id: "theme:publish:go", group: "publish", text: "write the theme file", sign: "opens", columns: ["in Downloads, then your browser"], tool: {name: "theme_publish", arguments: {name: $name}}}])}'
 }
 appearance_art() {   # appearance_art THEME -> its wallpaper per screen: one screen, a portrait screen and the panels its family has; each a preview, none applied
     case $(theme_kind "$1") in shipped|bundled|yours|saved|look) ;; *) return 1 ;; esac
@@ -503,8 +526,7 @@ appearance_preview_art() (
 )
 
 appearance_sections() {   # stdin: the theme section's rows -> the same with the root's seven places: the gallery, the wallpaper, the screensaver, the type, the interface, the colors, your themes (v0.193)
-    # the themes its page lists, counted from the same rows: one of yours under a bundled work's name is that work
-    # in the gallery and no row of the page (a count of the folders said 3 themes over a page of two)
+    # the themes its page lists, counted from the same rows (a count of the folders said 3 themes over a page of two)
     _asn=$(appearance_gallery_entries plain < /dev/null | jq '[.rows[] | select(._kind == "saved")] | length' || :)
     _asy=$(tln "$_asn" '%s theme' '%s themes')
     # a look in use by its own colors: the chips are read for the palettes, the bundled works and the saved themes,
@@ -528,6 +550,7 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
                      | .columns = [$rows[] | select(.group == "screensaver" and .sign == "check") | .text][0:1]),   # the one in use
                     section("type";"fonts and icons";["theme:row:font","theme:row:text-size","theme:row:icon-set"]),
                     section("interface";"interface";["theme:row:transparency","theme:row:pointer","theme:row:dialog-motion"]),
+                    section("gallery";"the gallery online";["theme:row:gallery-online"]),   # once a person said open
                     section("apps";"apps";["theme:row:app-firefox","theme:row:app-thunderbird"]),   # the two that can follow the theme
                     {id:"theme:settings:colors", text:"colors", sign:"opens", choice:true, columns:[], children:"spark-shell://theme/rows/colors"},
                     {id:"theme:settings:yours", text:"your themes", sign:"opens", choice:true, columns:[$yours],

@@ -1,0 +1,76 @@
+{
+  "title": "lan",
+  "state": "up \u00b7 192.0.2.10",
+  "rows": [
+    {
+      "id": "lan:network-settings eth0",
+      "sign": "opens",
+      "text": "settings for eth0",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": "spark-shell://lan/rows/network/eth0",
+      "group": null,
+      "row_kind": "goes"
+    },
+    {
+      "id": "lan:row:address",
+      "sign": "blank",
+      "text": "address",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "192.0.2.10"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    },
+    {
+      "id": "lan:row:speed",
+      "sign": "blank",
+      "text": "speed",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "1000 Mb/s"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    },
+    {
+      "id": "lan:row:gateway",
+      "sign": "blank",
+      "text": "gateway",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "192.0.2.1"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    },
+    {
+      "id": "lan:row:name-server",
+      "sign": "blank",
+      "text": "name server",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "192.0.2.53"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    }
+  ],
+  "short": [
+    "lan:network-settings eth0",
+    "lan:row:address",
+    "lan:row:speed",
+    "lan:row:gateway",
+    "lan:row:name-server"
+  ]
+}

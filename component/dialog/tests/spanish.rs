@@ -2,6 +2,9 @@
 // reads once, so these tests stand alone in their own process and set it before anything is said. Spanish words
 // are the catalog's own, read back through it; the English goldens are untouched.
 mod common;
+mod grid;
+mod pictures;
+mod sheet;
 use serde_json::json;
 use spark_dialog::app::{App, Config, Provider, View};
 use spark_dialog::draw::{Size, Step};
@@ -84,8 +87,8 @@ fn the_two_word_switch_says_its_words_in_spanish() {
     let s = scene(&mut a, 600.0, 800.0);
     let t = texts(&s);
     let (on, off) = (tr("on"), tr("off"));
-    assert_eq!(t.iter().filter(|w| w.0 == on).count(), 2, "activado on both rows: {t:?}");
-    assert_eq!(t.iter().filter(|w| w.0 == off).count(), 2, "desactivado on both rows");
+    assert_eq!(t.iter().filter(|w| w.0 == on).count(), 1, "activado on the row that is on: {t:?}");
+    assert_eq!(t.iter().filter(|w| w.0 == off).count(), 1, "desactivado on the row that is off");
     assert!(!t.iter().any(|w| w.0 == "on" || w.0 == "off"), "no English word left: {t:?}");
 }
 
@@ -185,4 +188,26 @@ fn files_page() -> App {
     app.in_list = true;
     app.sel = 0;
     app
+}
+
+/// The grid holds on every page at three sizes in this language too (line 021).
+#[test]
+fn every_page_in_spanish_holds_the_grid() {
+    spanish();
+    let found = grid::every_page(&common::PAGE_SIZES);
+    assert!(found.is_empty(), "{} problems: {found:#?}", found.len());
+}
+
+/// The component sheet in this language (line 022).
+#[test]
+fn the_sheet_in_spanish_draws_each_kind_as_kept() {
+    spanish();
+    sheet::as_kept("es");
+}
+
+/// Every page as a picture at the three sizes (PAGE_PICTURES=DIR, Linux; line 008).
+#[test]
+fn every_page_in_spanish_as_a_picture() {
+    spanish();
+    pictures::every_page(&common::PAGE_SIZES, "es");
 }

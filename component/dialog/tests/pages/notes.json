@@ -1,0 +1,23 @@
+{
+  "title": "notes",
+  "state": "no notes yet",
+  "rows": [
+    {
+      "id": "notes:new",
+      "sign": "opens",
+      "text": "new note",
+      "tool": {
+        "name": "notes_new",
+        "arguments": {}
+      },
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "row_kind": "does"
+    }
+  ],
+  "short": [
+    "notes:new"
+  ]
+}

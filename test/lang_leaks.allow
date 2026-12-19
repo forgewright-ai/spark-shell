@@ -170,3 +170,8 @@ re:^ ?(swaylock|timeout) -- a command line for sway's idle and lock programs
 =sed -- the name of a program in the software list, a package name
 =this notifications server ended for a newer one: send it again -- a D-Bus error name's text an app gets back (lib/notifications.py, #239), never shown to a person
 =running.py signal: only on this machine's /proc -- a refusal inside lib/running.py, read by the shell's end and force, which say their own translated line
+=apps categories map -- search words for a page found by the line (subpages.rs), never drawn
+=theme colors terminal -- search words for a page found by the line (subpages.rs), never drawn
+=what the theme includes -- search words for a page found by the line (subpages.rs), never drawn
+=time network ntp -- search words for a page found by the line (subpages.rs), never drawn
+=copied history paste -- search words for a page found by the line (subpages.rs), never drawn

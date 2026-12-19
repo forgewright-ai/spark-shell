@@ -15,6 +15,7 @@ const COLORS: &str = "spark-shell://theme/rows/colors";
 const YOURS: &str = "spark-shell://theme/rows/yours";
 const WORK: &str = "spark-shell://theme/rows/gallery/mars-conquest";
 const MINE: &str = "spark-shell://theme/rows/gallery/my-night";
+const ONLINE: &str = "spark-shell://theme/rows/gallery/collection/online";
 const WALLS: &str = "spark-shell://theme/rows/wallpapers";
 
 fn tools() -> Value {
@@ -78,6 +79,12 @@ fn page(uri: &str) -> Value {
             rows.push(json!({"id": "theme:manage:export", "group": "manage", "text": "Export", "columns": ["a theme file in Downloads"], "tool": {"name": "theme_export", "arguments": {"name": name}}}));
             json!({"title": "Mars Conquest", "short": [], "rows": rows})
         }
+        ONLINE => json!({"title": "on now", "state": "", "short": [], "rows": [
+            {"id": "theme:online:show:dawn", "group": "Dawn", "text": "keep the exhibition", "columns": ["46.1 MB"], "end": true, "tool": {"name": "theme_keep", "arguments": {"name": "dawn"}}},
+            {"id": "theme:online:first-light", "group": "Dawn", "text": "First Light", "columns": ["22.3 MB"], "end": true, "chip": ["#1e1e2e", "#cdd6f4", "#cba6f7"],
+             "page": "spark-shell://theme/preview/exhibition/first-light", "tool": {"name": "theme_keep", "arguments": {"name": "first-light"}}},
+            {"id": "theme:online:low-tide", "group": "Dawn", "text": "Low Tide", "columns": ["kept"], "end": true, "chip": ["#1e1e2e", "#cdd6f4", "#cba6f7"], "sign": "opens",
+             "page": "spark-shell://theme/preview/exhibition/low-tide", "children": WORK}]}),
         WALLS => json!({"title": "Wallpaper", "state": "", "short": [], "rows": [
             {"id": "theme:wallpaper hills", "text": "hills", "sign": "check", "group": "drawings", "columns": ["for catppuccin-mocha"], "quiet": true, "tool": {"name": "theme_wallpaper", "arguments": {"name": "hills"}}},
             {"id": "theme:wallpaper fjord", "text": "fjord", "sign": "blank", "group": "drawings", "columns": ["for nord"], "quiet": true, "tool": {"name": "theme_wallpaper", "arguments": {"name": "fjord"}}}]}),
@@ -211,20 +218,21 @@ fn a_rename_offers_the_themes_name_wherever_it_is_asked() {
     assert_eq!(app.input, "my-night");
     assert!(app.name_is_lit(), "lit whole: the first letter typed replaces it");
     app.escape();
-    // from the list, by the row's steps
+    // from the list, by the row's actions in the panel
     open(&mut app, YOURS);
     light(&mut app, "theme:entry:my-night");
     app.hint_key(HintKey::Actions);
-    assert!(matches!(app.view, View::Steps(0)), "{:?}", app.view);
-    assert_eq!(scene::kind(&app), Kind::Page, "a row's steps are a page, as the theme's lists are");
+    assert!(app.panel().is_some());
     let steps = frame(&mut app, 600.0, 800.0);
-    assert!(words(&steps).iter().any(|w| w.0 == "rename") && words(&steps).iter().any(|w| w.0 == "duplicate"));
-    assert_eq!(
-        fills(&steps, LIT).iter().filter(|f| f.3 >= 40.0).count(),
-        1,
-        "the step lit wears the bar a row wears"
+    let (rename, duplicate) = (word(&steps, "rename"), word(&steps, "duplicate"));
+    assert!(rename.0 >= 280.0 && duplicate.0 >= 280.0, "both in the panel");
+    assert!(
+        fills(&steps, LIT)
+            .iter()
+            .any(|f| f.0 >= 280.0 && f.3 >= 40.0 && f.1 < rename.1 && f.1 + f.3 > rename.1),
+        "the action lit wears the band a row wears"
     );
-    app.enter();
+    app.hint_key(HintKey::Enter);
     assert!(matches!(app.mode, Mode::Ask { .. }), "{:?}", app.mode);
     assert_eq!(app.input, "my-night");
     assert_eq!(app.placeholder(), "the new name");
@@ -378,6 +386,26 @@ fn the_row_lit_on_a_works_page_is_the_row_enter_runs() {
     app.enter();
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().len() == 1));
     assert_eq!(calls.lock().unwrap()[0]["name"], "theme_export");
+}
+
+/// On now, the exhibition online: the keys' line names the step Enter runs on the row lit, for one of them fetches tens
+/// of megabytes. A work already kept opens its page, as in any collection.
+#[test]
+fn on_now_enter_is_named_by_the_row_lit() {
+    let (mut app, _rx, _calls) = theme();
+    open(&mut app, ONLINE);
+    for (id, word) in [
+        ("theme:online:show:dawn", "Keep"),
+        ("theme:online:first-light", "Keep"),
+        ("theme:online:low-tide", "Details"),
+    ] {
+        light(&mut app, id);
+        assert!(keys(&app).contains(&format!("{word} Enter")), "{id}: {}", keys(&app));
+    }
+    let page = frame(&mut app, 600.0, 1400.0);
+    for w in ["First Light", "22.3 MB", "Low Tide"] {
+        assert!(words(&page).iter().any(|x| x.0 == w), "{w} is drawn whole");
+    }
 }
 
 /// A file being picked is let go when home is sent to another place from outside (a block of the bar, a key). The

@@ -45,9 +45,14 @@
 #   spark-shell theme picture PATH    a theme from a picture of yours
 #   spark-shell theme "WORDS"         a whole theme from words, read by spark
 #   spark-shell theme gallery         the themes and wallpapers in the gallery
+#   spark-shell theme exhibition      the exhibition online now
+#   spark-shell theme keep NAME       it, or one of its works, kept here
+#   spark-shell theme let go NAME     one you kept, off this computer
+#   spark-shell theme online on|off   Home reads the exhibition from github.com
 #   spark-shell theme install NAME    one from the gallery, checked as a release
 #   spark-shell theme install FILE    a theme file (.spark-theme), checked as data
 #   spark-shell theme check FILE      a theme file judged, nothing changed
+#   spark-shell theme publish NAME    a theme of yours offered to the Gallery
 #   spark-shell theme variant dark|light  the theme's other variant
 #   spark-shell theme screens         what each screen shows, from the left
 #   spark-shell font FACE SIZE|none   set the console font, or use its own
@@ -327,6 +332,8 @@ fi
 . "$REPO/src/ask.sh"
 # shellcheck source=src/rows.sh
 . "$REPO/src/rows.sh"
+# shellcheck source=src/sentences.sh
+. "$REPO/src/sentences.sh"
 # shellcheck source=src/system.sh
 . "$REPO/src/system.sh"
 # shellcheck source=src/mcp.sh
@@ -335,6 +342,8 @@ fi
 . "$REPO/src/files.sh"
 # shellcheck source=src/preview.sh
 . "$REPO/src/preview.sh"
+# shellcheck source=src/jobs.sh
+. "$REPO/src/jobs.sh"
 # shellcheck source=src/files_provider.sh
 . "$REPO/src/files_provider.sh"
 # shellcheck source=src/dialog.sh
@@ -363,6 +372,10 @@ fi
 . "$REPO/src/art.sh"
 # shellcheck source=src/gallery.sh
 . "$REPO/src/gallery.sh"
+# shellcheck source=src/exhibition.sh
+. "$REPO/src/exhibition.sh"
+# shellcheck source=src/exhibition_page.sh
+. "$REPO/src/exhibition_page.sh"
 # shellcheck source=src/layout.sh
 . "$REPO/src/layout.sh"
 # shellcheck source=src/sbom.sh

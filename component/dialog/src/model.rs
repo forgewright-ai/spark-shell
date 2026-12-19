@@ -87,6 +87,9 @@ pub struct Row {
     pub key: Option<String>,
     /// The columns a wide list shows in place of `columns` (a file's kind, size, and date with the time: #141).
     pub wide: Option<Vec<String>>,
+    /// The value a row of words holds as its tool takes it, where the provider gives it: its columns are words for a
+    /// person (translated, formatted), so only this puts it back after a plan (crate::plan).
+    pub value: Option<String>,
     /// The status row's line for this row, where it says more than the row's columns (a window's workspace and placement).
     pub line: Option<String>,
     /// The window that was in front: the bar starts on it.
@@ -105,6 +108,8 @@ pub struct Row {
     pub when_model: Option<bool>,
     /// The screens, drawn to scale from their places (v0.167).
     pub map: Option<crate::display::screens::Map>,
+    /// What the row is, as its provider says it (#a6-home-redesign); none where it says none yet.
+    pub kind: Option<crate::row_kind::RowKind>,
 }
 
 impl Row {
@@ -724,6 +729,7 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .get("wide")
                 .and_then(Value::as_array)
                 .map(|a| a.iter().take(6).map(|c| scrub(c.as_str().unwrap_or(""))).collect()),
+            value: r.get("value").and_then(Value::as_str).map(str::to_string),
             line: r.get("line").and_then(Value::as_str).map(scrub).filter(|l| !l.is_empty()),
             front: r.get("front").and_then(Value::as_bool).unwrap_or(false),
             muted: r.get("muted").and_then(Value::as_bool).unwrap_or(false),
@@ -733,6 +739,7 @@ pub fn rows(text: &str) -> Option<Rows> {
             object: r.get("object").and_then(Value::as_bool).unwrap_or(false),
             when_model: r.get("when_model").and_then(Value::as_bool),
             map: crate::display::screens::read(r),
+            kind: r.get("row_kind").and_then(Value::as_str).and_then(crate::row_kind::RowKind::of_word),
         })
         .collect::<Vec<Row>>();
     let mut rows = rows;

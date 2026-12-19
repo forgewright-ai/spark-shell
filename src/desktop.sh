@@ -949,7 +949,7 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     memory_stop
     semantic_stop
     notify_stop   # the server is this desktop's: the next one starts its own
-    archive_jobs_end   # a job of this session stops, and what it wrote goes
+    jobs_end   # a job of this session stops, and what it wrote goes
     machine_rm now
     # a desktop that ran and then crashed ends the login as leaving it does: its screen may have been locked, and the
     # shell under it is open to whoever sits there. One that never came up keeps its shell, for the reason to be read

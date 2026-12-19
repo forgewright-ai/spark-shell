@@ -131,6 +131,23 @@ pub fn words(s: &Scene) -> Vec<(String, f64, f64, Size, [u8; 3])> {
         .collect()
 }
 
+/// The drawn icons named `name` (icons.rs): each one's left edge, its box's top and its color.
+pub fn drawn(s: &Scene, name: &str) -> Vec<(f64, f64, [u8; 3])> {
+    let shapes = spark_dialog::icons::shapes(name).unwrap_or_else(|| panic!("no icon {name}"));
+    s.steps
+        .iter()
+        .filter_map(|st| match st {
+            Step::Sign { x, y, shapes: sh, color, .. } if std::ptr::eq(*sh, shapes) => Some((*x, *y, *color)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether the "opens" chevron stands on the line of words whose top is `top`.
+pub fn chevron_beside(s: &Scene, top: f64) -> bool {
+    drawn(s, "opens").iter().any(|(_, y, _)| (y - top).abs() < 12.0)
+}
+
 pub fn word(s: &Scene, text: &str) -> (f64, f64, Size, [u8; 3]) {
     words(s)
         .into_iter()
@@ -293,4 +310,178 @@ pub fn under_a_finger(s: &Scene) -> Vec<String> {
         })
         .map(|t| format!("{:?} {}x{}", t.target, t.w, t.h))
         .collect()
+}
+
+/// Prep B's pages (#a6-home-redesign): each section's rows as its provider gave them under the suite's stand-ins
+/// (SPARK_SHELL_PAGES, test/shell_test.sh), and each page's words and fills beside them. Scaffolding for the refactor:
+/// arc 1's first half leaves every baseline as it is; they go after arc 3.
+pub const PAGES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/pages");
+
+/// The window, the wide screen and the tall one.
+pub const PAGE_SIZES: [(f64, f64); 3] = [(600.0, 834.0), (1920.0, 1080.0), (1200.0, 1920.0)];
+
+/// Each fixture's section and its rows' JSON, by name.
+pub fn page_fixtures() -> Vec<(String, String)> {
+    let mut all: Vec<(String, String)> = std::fs::read_dir(PAGES)
+        .expect("the pages' fixtures")
+        .filter_map(|e| e.ok()?.path().to_str().map(String::from))
+        .filter_map(|p| Some((p.strip_suffix(".json")?.rsplit('/').next()?.to_string(), std::fs::read_to_string(&p).ok()?)))
+        .collect();
+    all.sort();
+    all
+}
+
+/// A section's page as main.rs frames it in a window of `w` by `h` pixels.
+pub fn page_scene(label: &str, rows: &str, w: f64, h: f64) -> Scene {
+    let a = page_app(label, rows, w, h);
+    scene::build(&a, &nord(), &M, w, h, &[])
+}
+
+/// The app showing a section's page as main.rs has it in a window of `w` by `h` pixels.
+pub fn page_app(label: &str, rows: &str, w: f64, h: f64) -> App {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let mut p = spark_dialog::app::Provider::new(label);
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(rows).unwrap_or_else(|| panic!("{label}: its rows"));
+    a.providers = vec![p];
+    a.view = spark_dialog::app::View::Section(0);
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.pixels = true;
+    a.window_focused = true;
+    a.rest_light();
+    a.framed = true;
+    a.pane_fits = scene::splits(&M, w);
+    a.wide = scene::wide(&M, w);
+    a.wide3 = scene::wide3(&M, w);
+    a.size = scene::size(&a, &M, w, h);
+    a
+}
+
+/// A section's page at the text size `m` (line 072).
+pub fn page_scene_at(label: &str, rows: &str, w: f64, h: f64, m: &Metrics) -> Scene {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let mut p = spark_dialog::app::Provider::new(label);
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(rows).unwrap_or_else(|| panic!("{label}: its rows"));
+    a.providers = vec![p];
+    a.view = spark_dialog::app::View::Section(0);
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.pixels = true;
+    a.window_focused = true;
+    a.rest_light();
+    a.framed = true;
+    a.pane_fits = scene::splits(m, w);
+    a.size = scene::size(&a, m, w, h);
+    scene::build(&a, &nord(), m, w, h, &[])
+}
+
+/// The same page with its row `n` lit by a key (the component sheet, line 022).
+pub fn page_scene_lit(label: &str, rows: &str, w: f64, h: f64, n: usize) -> Scene {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    let mut p = spark_dialog::app::Provider::new(label);
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(rows).unwrap_or_else(|| panic!("{label}: its rows"));
+    a.providers = vec![p];
+    a.view = spark_dialog::app::View::Section(0);
+    a.came_from = vec![spark_dialog::app::View::Home];
+    a.pixels = true;
+    a.window_focused = true;
+    (a.in_list, a.sel, a.list_keys) = (true, n, true);
+    a.framed = true;
+    a.pane_fits = scene::splits(&M, w);
+    a.size = scene::size(&a, &M, w, h);
+    scene::build(&a, &nord(), &M, w, h, &[])
+}
+
+/// A scene's words and fills, a line each, in the order drawn.
+pub fn scene_text(s: &Scene) -> String {
+    let hex = |c: &[u8; 3]| format!("{:02x}{:02x}{:02x}", c[0], c[1], c[2]);
+    let mut out = String::new();
+    for st in &s.steps {
+        let line = match st {
+            Step::Fill { x, y, w, h, color } => format!("fill {x} {y} {w} {h} {}", hex(color)),
+            Step::Under { x, y, w, color } => format!("under {x} {y} {w} {}", hex(color)),
+            Step::Text { x, y, text, size, color, bold } => format!("text {x} {y} {size:?} {} {bold} {text:?}", hex(color)),
+            Step::Symbol { x, y, text, color, bold, .. } => format!("symbol {x} {y} {} {bold} {text:?}", hex(color)),
+            Step::Specimen {
+                x,
+                base,
+                text,
+                face,
+                size,
+                color,
+            } => format!("specimen {x} {base} {size:?} {} {face:?} {text:?}", hex(color)),
+            // a drawn icon by its name (arc 1: the chevrons are drawn, no letters)
+            Step::Sign { x, y, side, shapes, color } => {
+                let name = spark_dialog::icons::NAMES
+                    .iter()
+                    .find(|n| spark_dialog::icons::shapes(n).is_some_and(|s| std::ptr::eq(s, *shapes)))
+                    .unwrap_or(&"?");
+                format!("sign {x} {y} {side} {} {name}", hex(color))
+            }
+            _ => continue,
+        };
+        out.push_str(&line);
+        out.push('\n');
+    }
+    out
+}
+
+/// The founder's desk look, Phosphor Trace, as the dialog wears it: the drawings of the home redesign are in it.
+pub fn desk() -> Palette {
+    let t = [
+        ("HEX_FG", "c4e4cb"),
+        ("HEX_ACCENT", "7beba2"),
+        ("PANEL_MUTED", "a3c0ab"),
+        ("PANEL_BG", "1c2a24"),
+        ("PANEL_HI", "2d3c34"),
+        ("PANEL_BAND", "335a43"),
+        ("HEX_ANSI_1", "ef8b7c"),
+        ("HEX_ANSI_2", "78c991"),
+    ];
+    Palette::from(|k| t.iter().find(|(a, _)| *a == k).map(|(_, v)| v.to_string()))
+}
+
+/// The app's frame as a picture in the desk look, in PICTURES=DIR, named `name`, for people to read against a
+/// drawing; nothing without it. cairo and pango, so Linux.
+#[cfg(not(target_os = "linux"))]
+pub fn picture(_: &App, _: f64, _: f64, _: &str) {}
+
+/// The app's frame as a picture in the desk look, in PICTURES=DIR, named `name`, for people to read against a
+/// drawing; nothing without it.
+#[cfg(target_os = "linux")]
+pub fn picture(a: &App, w: f64, h: f64, name: &str) {
+    use spark_dialog::draw::Step;
+    use spark_dialog::paint::{self, Font, Lib};
+    let Ok(dir) = std::env::var("PICTURES") else { return };
+    let lib = Lib::open().expect("cairo and pango");
+    let font = Font::new(&lib, "Monaspace Krypton 12", 1.0).expect("the font");
+    let mut steps = vec![Step::Fill {
+        x: 0.0,
+        y: 0.0,
+        w,
+        h,
+        color: [0x1c, 0x2a, 0x24],
+    }];
+    steps.extend(scene::build(a, &desk(), &M, w, h, &[]).steps);
+    std::fs::create_dir_all(&dir).unwrap();
+    assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &format!("{dir}/{name}.png")));
 }

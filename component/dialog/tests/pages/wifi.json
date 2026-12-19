@@ -1,0 +1,74 @@
+{
+  "title": "wifi",
+  "state": "\u2582\u2584\u2586\u2591 home \u00b7 192.0.2.20",
+  "rows": [
+    {
+      "id": "wifi:network-settings wlan0",
+      "sign": "opens",
+      "text": "connection settings",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": "spark-shell://wifi/rows/network/wlan0",
+      "group": null,
+      "row_kind": "goes"
+    },
+    {
+      "id": "wifi:row:saved-b2b35068120a",
+      "sign": "dot",
+      "text": "home",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    },
+    {
+      "id": "wifi:row:near-2755b2dd8220",
+      "sign": "blank",
+      "text": "cafe \u2582\u2584\u2591\u2591",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "not ready to join"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    },
+    {
+      "id": "wifi:row:near-dc71b9439001",
+      "sign": "blank",
+      "text": "open \u2582\u2584\u2591\u2591",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "not ready to join"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    },
+    {
+      "id": "wifi:row:saved-557d7b959cee",
+      "sign": "blank",
+      "text": "old",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "saved"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    }
+  ],
+  "short": [
+    "wifi:network-settings wlan0",
+    "wifi:row:saved-b2b35068120a",
+    "wifi:row:near-2755b2dd8220",
+    "wifi:row:near-dc71b9439001",
+    "wifi:row:saved-557d7b959cee"
+  ]
+}

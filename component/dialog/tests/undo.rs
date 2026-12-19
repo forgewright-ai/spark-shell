@@ -114,7 +114,7 @@ fn ctrl_z_runs_the_undo_at_hand_and_the_key_bar_shows_it_only_while_one_is_held(
     let receipt = held("notes.md is in the trash");
     app.reply = receipt.reply.clone();
     app.undo = receipt.undo.clone();
-    let bar = |a: &App| a.hint_with(1).into_iter().map(|(t, _)| t).collect::<String>();
+    let bar = |a: &App| a.hint_with(1).iter().map(|p| p.said().0).collect::<String>();
     assert!(bar(&app).contains("Undo"), "held: the key bar shows it");
     assert_eq!(app.cfg.keys.label(HintKey::Undo), "Ctrl+Z");
     // a confirm open holds the key: nothing runs under the card, and the chip is not offered

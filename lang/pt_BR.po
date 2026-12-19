@@ -297,7 +297,7 @@ msgid "follow the system"
 msgstr "seguir o sistema"
 
 msgid "dates, numbers and sizes follow the language"
-msgstr "datas, números e tamanhos seguem o idioma"
+msgstr "formatos do idioma"
 
 # --- the pages' titles and rows
 msgid "a conversation, in this window"
@@ -852,6 +852,9 @@ msgstr "interface"
 msgid "colors"
 msgstr "cores"
 
+msgid "%s (yours)"
+msgstr "%s (seu)"
+
 msgid "your themes"
 msgstr "seus temas"
 
@@ -1010,7 +1013,7 @@ msgid "development"
 msgstr "desenvolvimento"
 
 msgid "choose the allowed apps"
-msgstr "escolher os aplicativos permitidos"
+msgstr "escolher apps permitidos"
 
 msgid "check"
 msgstr "verificar"
@@ -1742,6 +1745,9 @@ msgstr "pular"
 
 msgid "skip all"
 msgstr "pular tudo"
+
+msgid "skip one"
+msgstr "pular um"
 
 msgid "smart card"
 msgstr "cartão inteligente"
@@ -3535,15 +3541,6 @@ msgstr "componentes"
 
 msgid "libraries and data"
 msgstr "bibliotecas e dados"
-
-msgid "no packages with a desktop entry here"
-msgstr "nenhum pacote com uma entrada de área de trabalho aqui"
-
-msgid "no packages with commands here"
-msgstr "nenhum pacote com comandos aqui"
-
-msgid "no libraries or data here"
-msgstr "nenhuma biblioteca ou dados aqui"
 
 msgid "save the list as a CycloneDX file"
 msgstr "salvar a lista como arquivo CycloneDX"
@@ -6439,7 +6436,7 @@ msgid "scan a photo with %s"
 msgstr "digitalizar uma foto com %s"
 
 msgid "look for scanners again"
-msgstr "procurar scanners novamente"
+msgstr "procurar de novo"
 
 msgid "add a page (%s so far)"
 msgstr "adicionar uma página (%s até agora)"
@@ -7860,7 +7857,7 @@ msgid "a picture or video"
 msgstr "uma imagem ou um vídeo"
 
 msgid "a theme from a picture"
-msgstr "um tema a partir de uma imagem"
+msgstr "um tema de uma imagem"
 
 msgid "also open %s"
 msgstr "abrir também %s"
@@ -7887,7 +7884,7 @@ msgid "dismiss the one on the screen"
 msgstr "dispensar o que está na tela"
 
 msgid "find new devices"
-msgstr "procurar novos dispositivos"
+msgstr "buscar dispositivos"
 
 msgid "install NetworkManager"
 msgstr "instalar NetworkManager"
@@ -9492,7 +9489,7 @@ msgid "picture or video"
 msgstr "imagem ou vídeo"
 
 msgid "wallpaper motion"
-msgstr "movimento do papel de parede"
+msgstr "movimento do fundo"
 
 msgid "clock over the art"
 msgstr "relógio sobre a arte"
@@ -9865,7 +9862,7 @@ msgid "file types"
 msgstr "tipos de arquivo"
 
 msgid "app spacing"
-msgstr "espaçamento dos aplicativos"
+msgstr "espaço entre apps"
 
 msgid "app icons"
 msgstr "ícones dos aplicativos"
@@ -9954,7 +9951,7 @@ msgid "clipboard"
 msgstr "área de transferência"
 
 msgid "clipboard history"
-msgstr "histórico da área de transferência"
+msgstr "histórico de cópias"
 
 msgid "nothing copied yet"
 msgstr "nada copiado ainda"
@@ -10853,6 +10850,9 @@ msgstr "%s encerrado"
 msgid "%s could not be forced: %s still running"
 msgstr "não foi possível forçar %s: %s ainda em execução"
 
+msgid "what is left of %s could not be read"
+msgstr "não foi possível ler o que resta de %s"
+
 msgid "%s forced to end"
 msgstr "%s foi forçado a encerrar"
 
@@ -11240,6 +11240,24 @@ msgstr "Saia e entre no primeiro console (tty1) para iniciar a área de trabalho
 
 msgid "spark-shell: origin offers %s, older than %s, which this clone holds: %s"
 msgstr "spark-shell: origin oferece %s, anterior a %s, que este clone já tem: %s"
+
+msgid "a theme file"
+msgstr "um arquivo de tema"
+
+msgid "publish takes one theme of yours"
+msgstr "publish aceita um tema seu"
+
+msgid "%s came from %s: only a theme you made can be published"
+msgstr "%s veio de %s: só um tema que você fez pode ser publicado"
+
+msgid "Publishing %s to the Gallery means:"
+msgstr "Publicar %s na Galeria significa:"
+
+msgid "nothing was written and nothing was opened"
+msgstr "nada foi escrito e nada foi aberto"
+
+msgid "saved %s and opened the Gallery's page in the browser: add the file there and tick the statement"
+msgstr "salvo %s e aberta a página da Galeria no navegador: adicione o arquivo lá e marque a declaração"
 msgid "dismiss all"
 msgstr "dispensar todas"
 
@@ -11770,6 +11788,95 @@ msgstr "spark-shell on desktop instala o gnome-keyring"
 msgid "spark-shell on desktop installs PipeWire"
 msgstr "spark-shell on desktop instala o PipeWire"
 
+msgid "the exhibitions' floor (%s) names no release: remove it to start over"
+msgstr "o mínimo das exposições (%s) não indica nenhuma versão: remova-o para recomeçar"
+
+msgid "the gallery has no exhibition now"
+msgstr "a galeria não tem nenhuma exposição agora"
+
+msgid "the gallery's %s could not be fetched: %s"
+msgstr "não foi possível baixar %s da galeria: %s"
+
+msgid "the gallery's %s is not signed by a key in allowed-signers: not taken"
+msgstr "%s da galeria não está assinada por uma chave de allowed-signers: não aceita"
+
+msgid "the gallery's %s is of another format than this spark-shell reads -- spark-shell update"
+msgstr "%s da galeria é de outro formato que este spark-shell não lê -- spark-shell update"
+
+msgid "the exhibitions' list is not as its format says (line %s)"
+msgstr "a lista das exposições não é como diz seu formato (linha %s)"
+
+msgid "the exhibitions' own page does not name the works its list does"
+msgstr "a página das exposições não indica as mesmas obras que sua lista"
+
+msgid "comes with spark-shell"
+msgstr "vem com o spark-shell"
+
+msgid "exhibition takes no word"
+msgstr "exhibition não leva nenhuma palavra"
+
+msgid "The exhibitions at %s (%s), signed by a key in allowed-signers:"
+msgstr "As exposições em %s (%s), assinadas por uma chave de allowed-signers:"
+
+msgid "The last exhibitions seen, %s:"
+msgstr "As últimas exposições vistas, %s:"
+
+msgid "spark-shell theme keep NAME keeps an exhibition or one of its works, the look as it was."
+msgstr "spark-shell theme keep NAME guarda uma exposição ou uma de suas obras, sem mudar o visual."
+
+msgid "%s takes one name: an exhibition's or a work's"
+msgstr "%s leva um nome: o de uma exposição ou o de uma obra"
+
+msgid "%s takes a name: lowercase letters, digits and -"
+msgstr "%s leva um nome: letras minúsculas, algarismos e -"
+
+msgid "the gallery's %s has no exhibition or work named %s -- spark-shell theme exhibition lists them"
+msgstr "%s da galeria não tem nenhuma exposição nem obra chamada %s -- spark-shell theme exhibition as mostra"
+
+msgid "%s or a folder in it is a link, and a link is never followed there"
+msgstr "%s ou uma pasta dela é um link, e ali nunca se segue um link"
+
+msgid "%s is the name of something of spark-shell's own, so no work is kept by it"
+msgstr "%s é o nome de algo do próprio spark-shell, então nenhuma obra é guardada com ele"
+
+msgid "%s is here already: nothing was fetched"
+msgstr "%s já está aqui: nada foi baixado"
+
+msgid "keeping %s: %s from %s"
+msgstr "guardando %s: %s de %s"
+
+msgid "%s was not kept: %s"
+msgstr "%s não foi guardada: %s"
+
+msgid "%s is kept, signed and its sha256s checked, the look as it was -- spark-shell theme let go %s lets it go"
+msgstr "%s está guardada, assinada e com seus sha256 conferidos, sem mudar o visual -- spark-shell theme let go %s a solta"
+
+msgid "%s could not be written"
+msgstr "não foi possível gravar %s"
+
+msgid "its files in the signed release are not the ones the list names"
+msgstr "seus arquivos na versão assinada não são os que a lista indica"
+
+msgid "its files could not be fetched: %s"
+msgstr "não foi possível baixar seus arquivos: %s"
+
+msgid "%s is not the file the list names: its size or its sha256 differs"
+msgstr "%s não é o arquivo que a lista indica: seu tamanho ou seu sha256 é outro"
+
+msgid "nothing named %s is kept here"
+msgstr "não há nada guardado aqui com o nome %s"
+
+msgid "%s could not be let go"
+msgstr "não foi possível soltar %s"
+
+msgid "%s stays: it is in use"
+msgstr "%s fica: está em uso"
+
+msgid "let go: %s"
+msgstr "soltas: %s"
+
+msgid "let go NAME -- which kept exhibition, or which of its works?"
+msgstr "let go NAME -- qual exposição guardada, ou qual de suas obras?"
 msgid "a model answers"
 msgstr "modelo responde"
 
@@ -11784,3 +11891,438 @@ msgstr "início da semana"
 
 msgid "when it is on, click the mic to talk."
 msgstr "quando está ligado, clique no microfone para falar."
+
+msgid "the Gallery could not be reached"
+msgstr "não foi possível acessar a Galeria"
+
+msgid "no exhibition or work named %s is on the page now"
+msgstr "nenhuma exposição ou obra chamada %s está na página agora"
+
+msgid "keeping %s, the look as it was"
+msgstr "guardando %s, o visual como estava"
+
+msgid "%s is kept, the look as it was"
+msgstr "%s está guardada, o visual como estava"
+
+msgid "Home reads the Gallery from github.com when exhibitions opens"
+msgstr "O Início lê a Galeria no github.com ao abrir exposições"
+
+msgid "Home asks before it reads the Gallery from github.com"
+msgstr "O Início pergunta antes de ler a Galeria no github.com"
+
+msgid "online takes on or off"
+msgstr "online aceita on ou off"
+
+msgid "the gallery online %s"
+msgstr "a galeria online %s"
+
+msgid "theme: online takes on or off"
+msgstr "theme: online aceita on ou off"
+
+msgid "online"
+msgstr "online"
+
+msgid "keep the exhibition"
+msgstr "guardar a exposição"
+
+msgid "let the exhibition go"
+msgstr "soltar a exposição"
+
+msgid "let go"
+msgstr "soltar"
+
+msgid "keeping"
+msgstr "guardando"
+
+msgid "the last ones seen"
+msgstr "as últimas vistas"
+
+msgid "this reads the Gallery from github.com"
+msgstr "isto lê a Galeria no github.com"
+
+msgid "read it from github.com"
+msgstr "ler no github.com"
+
+msgid "the gallery online"
+msgstr "a galeria online"
+
+msgid "exhibitions online"
+msgstr "exposições online"
+
+# --- settings in 16 pages, the firewall's last state (#a6-home-redesign, arc 3)
+msgctxt "setting"
+msgid "input"
+msgstr "entrada"
+
+msgctxt "setting"
+msgid "printing"
+msgstr "impressão"
+
+msgid "you"
+msgstr "você"
+
+msgid "wired, VPN and firewall"
+msgstr "cabo, VPN e firewall"
+
+msgid "output, microphone and media"
+msgstr "saída, microfone e mídia"
+
+msgid "keyboard, mouse and touchpad"
+msgstr "teclado, mouse e touchpad"
+
+msgid "printers and scanners"
+msgstr "impressoras e scanners"
+
+msgid "people, passwords, AI access"
+msgstr "pessoas, senhas e o acesso da IA"
+
+msgid "tools, the model and talk"
+msgstr "ferramentas, o modelo e falar"
+
+msgid "%s, %s"
+msgstr "%s, %s"
+
+msgid "interrupted"
+msgstr "interrompido"
+
+msgid "just now"
+msgstr "agora mesmo"
+
+msgid "%s min ago"
+msgstr "há %s min"
+
+msgid "%s h ago"
+msgstr "há %s h"
+
+msgid "%s day ago"
+msgid_plural "%s days ago"
+msgstr[0] "há %s dia"
+msgstr[1] "há %s dias"
+
+# --- a row's sentence (#a6-home-redesign, lines 131 and 157)
+msgid "the bar along the bottom of the screen."
+msgstr "a barra ao longo do pé da tela."
+
+msgid "no bar: the whole screen is for your windows. Super still opens home."
+msgstr "sem barra: a tela inteira é das suas janelas. Super ainda abre o início."
+
+msgid "how large the words and signs on the bar are; auto follows the text."
+msgstr "o tamanho das palavras e dos sinais da barra; auto segue o texto."
+
+msgid "how many workspaces the bar shows a number for."
+msgstr "quantos espaços de trabalho mostram um número na barra."
+
+msgid "the places on the bar as icons, as names, or as the theme draws them."
+msgstr "os lugares da barra como ícones, como nomes ou como o tema os desenha."
+
+msgid "the icons other apps put on the bar, such as a chat app."
+msgstr "os ícones que outros apps põem na barra, como um app de chat."
+
+msgid "the bar moves as things change: a gauge fills, a sign fades."
+msgstr "a barra se move quando algo muda: um medidor enche, um sinal some."
+
+msgid "where the pad of minimized windows stands."
+msgstr "onde fica o painel de janelas minimizadas."
+
+msgid "how wide the pad is along its edge."
+msgstr "a largura do painel ao longo da borda."
+
+msgid "how wide the pad is when it stands at a side."
+msgstr "a largura do painel quando fica de lado."
+
+msgid "how tall the pad is."
+msgstr "a altura do painel."
+
+msgid "the windows on the pad as icons, as names, or as the theme draws them."
+msgstr "as janelas do painel como ícones, como nomes ou como o tema as desenha."
+
+msgid "a band of the theme color behind the pad."
+msgstr "uma faixa da cor do tema atrás do painel."
+
+msgid "how long the screen stays on when nobody uses it."
+msgstr "quanto tempo a tela fica ligada quando ninguém a usa."
+
+msgid "how long after the screen goes dark the session locks."
+msgstr "quanto tempo depois de a tela apagar a sessão é bloqueada."
+
+msgid "how large the words in home are."
+msgstr "o tamanho das palavras do início."
+
+msgid "apps as icons, as names, or both."
+msgstr "apps como ícones, como nomes ou ambos."
+
+msgid "how much air stands between the apps."
+msgstr "quanto espaço fica entre os apps."
+
+msgid "search finds what words mean, not only the words."
+msgstr "a busca encontra o que as palavras significam, não só as palavras."
+
+msgid "home keeps what you copy, to paste it again later."
+msgstr "o início guarda o que você copia, para colar de novo depois."
+
+msgid "a file can go with a question to spark."
+msgstr "um arquivo pode ir com uma pergunta para o spark."
+
+msgid "the kinds of file that can go with a question."
+msgstr "os tipos de arquivo que podem ir com uma pergunta."
+
+msgid "spark answers questions here; off, home only finds."
+msgstr "o spark responde perguntas aqui; desligado, o início só encontra."
+
+msgid "how you talk to spark: a click on the mic, or off."
+msgstr "como você fala com o spark: um clique no microfone, ou desligado."
+
+msgid "no sound from this output until it is on again."
+msgstr "nenhum som desta saída até ligar de novo."
+
+msgid "the sound a step louder."
+msgstr "o som um passo mais alto."
+
+msgid "the sound a step quieter."
+msgstr "o som um passo mais baixo."
+
+msgid "the microphone hears nothing until it is on again."
+msgstr "o microfone não ouve nada até ligar de novo."
+
+msgid "the microphone a step more sensitive."
+msgstr "o microfone um passo mais sensível."
+
+msgid "the microphone a step less sensitive."
+msgstr "o microfone um passo menos sensível."
+
+msgid "look for devices nearby that can be paired."
+msgstr "procurar dispositivos próximos que possam ser pareados."
+
+msgid "another layout, to switch to while you type."
+msgstr "outro layout, para trocar enquanto digita."
+
+msgid "how long a key is held before it repeats."
+msgstr "quanto tempo uma tecla fica pressionada antes de repetir."
+
+msgid "how fast a held key repeats."
+msgstr "a rapidez com que uma tecla pressionada se repete."
+
+msgid "what the Caps Lock key does."
+msgstr "o que a tecla Caps Lock faz."
+
+msgid "the key that starts an accent or a symbol."
+msgstr "a tecla que começa um acento ou um símbolo."
+
+msgid "a keyboard on the screen, for a touch screen."
+msgstr "um teclado na tela, para uma tela sensível ao toque."
+
+msgid "how fast the pointer moves."
+msgstr "a velocidade do ponteiro."
+
+msgid "whether a quick move takes the pointer further."
+msgstr "se um movimento rápido leva o ponteiro mais longe."
+
+msgid "the page follows your finger, as on a phone."
+msgstr "a página segue o seu dedo, como num celular."
+
+msgid "how far one turn of the wheel scrolls."
+msgstr "quanto rola um giro da roda."
+
+msgid "the button that clicks: left, or right for the left hand."
+msgstr "o botão que clica: o esquerdo, ou o direito para a mão esquerda."
+
+msgid "a tap on the touchpad clicks."
+msgstr "um toque no touchpad clica."
+
+msgid "the page follows your fingers, as on a phone."
+msgstr "a página segue os seus dedos, como num celular."
+
+msgid "how far one stroke of two fingers scrolls."
+msgstr "quanto rola um deslize de dois dedos."
+
+msgid "how a right click is made: two fingers, or the corner."
+msgstr "como se faz um clique direito: dois dedos, ou o canto."
+
+msgid "the touchpad rests while you type."
+msgstr "o touchpad descansa enquanto você digita."
+
+msgid "the touchpad rests while a mouse is plugged in."
+msgstr "o touchpad descansa enquanto há um mouse conectado."
+
+msgid "look again for scanners on this computer and the network."
+msgstr "procurar de novo scanners neste computador e na rede."
+
+msgid "keep this look as a theme of yours, by a name."
+msgstr "guardar este visual como um tema seu, com um nome."
+
+msgid "the wallpaper moves where the theme has a moving one."
+msgstr "o papel de parede se move onde o tema tem um em movimento."
+
+msgid "how much of the wallpaper shows through windows."
+msgstr "quanto do papel de parede aparece pelas janelas."
+
+msgid "how large the words are in terminals and home."
+msgstr "o tamanho das palavras nos terminais e no início."
+
+msgid "the signs the bar and home draw: Stone, Star or Banner."
+msgstr "os sinais que a barra e o início desenham: Stone, Star ou Banner."
+
+msgid "bluetooth on this computer; off, no device connects."
+msgstr "bluetooth neste computador; desligado, nenhum dispositivo conecta."
+
+msgid "disconnect this device. it stays paired."
+msgstr "desconectar este dispositivo. ele continua pareado."
+
+msgid "pair this device, then it connects."
+msgstr "parear este dispositivo; depois ele conecta."
+
+msgid "join a network that hides its name. you type the name and the password."
+msgstr "entrar numa rede que esconde o nome. você digita o nome e a senha."
+
+msgid "play the sound here."
+msgstr "tocar o som aqui."
+
+msgid "home and the desktop in this language."
+msgstr "o início e a área de trabalho neste idioma."
+
+msgid "reset the bar"
+msgstr "redefinir a barra"
+
+msgid "the bar as it came: its order, its hidden modules, its pins and its gauges."
+msgstr "a barra como veio: sua ordem, seus módulos ocultos, seus fixados e seus medidores."
+msgid "preview"
+msgstr "prévia"
+
+msgid "hide"
+msgstr "ocultar"
+
+msgid "show previews"
+msgstr "mostrar prévias"
+
+msgid "pages"
+msgstr "páginas"
+
+msgid "do"
+msgstr "fazer"
+
+msgid "no setting, page, file or note is named that"
+msgstr "nenhum ajuste, página, arquivo ou nota tem esse nome"
+
+msgid "spark is off"
+msgstr "spark está desligado"
+
+msgid "spark would change"
+msgstr "o spark mudaria"
+
+msgid "nothing changes until you press Enter"
+msgstr "nada muda até você apertar Enter"
+
+msgid "was %s"
+msgstr "era %s"
+
+msgid "no way back"
+msgstr "sem volta"
+
+msgid "puts it back"
+msgstr "desfaz"
+
+msgid "puts all %s back"
+msgstr "desfaz os %s"
+
+msgid "1 change · nothing done yet"
+msgstr "1 mudança · nada feito ainda"
+
+msgid "%s changes · nothing done yet"
+msgstr "%s mudanças · nada feito ainda"
+
+msgid "from what spark says"
+msgstr "pelo que o spark diz"
+
+msgid "you can"
+msgstr "você pode"
+
+msgid "page"
+msgstr "página"
+
+msgid "category mappings"
+msgstr "mapeamentos de categorias"
+
+msgid "export palette"
+msgstr "exportar paleta"
+
+msgid "theme parts"
+msgstr "partes do tema"
+
+msgid "clock sync"
+msgstr "sincronização do relógio"
+
+msgid "technical"
+msgstr "técnicos"
+msgid "output"
+msgstr "saída"
+
+msgid "input"
+msgstr "entrada"
+
+msgid "low battery"
+msgstr "bateria fraca"
+
+msgid "warning"
+msgstr "aviso"
+
+msgid "a notice at 15% and at 5%"
+msgstr "um aviso em 15% e em 5%"
+
+msgid "at 5%, a minute to cancel, then shut down"
+msgstr "em 5%, um minuto para cancelar e então desliga"
+
+msgid "time left"
+msgstr "tempo restante"
+
+msgid "time to full"
+msgstr "tempo até carregar"
+
+msgid "health"
+msgstr "saúde"
+
+msgid "cycles"
+msgstr "ciclos"
+
+msgid "week starts"
+msgstr "a semana começa"
+
+msgid "time zone"
+msgstr "fuso horário"
+
+msgid "answers"
+msgstr "responde"
+
+msgid "loading…"
+msgstr "carregando…"
+
+msgid "no wired network here"
+msgstr "não há rede cabeada aqui"
+
+msgid "no apps here"
+msgstr "não há apps aqui"
+
+msgid "no tools here"
+msgstr "não há ferramentas aqui"
+
+msgid "no parts here"
+msgstr "não há componentes aqui"
+
+msgid "gateway"
+msgstr "gateway"
+
+msgid "name server"
+msgstr "servidor de nomes"
+
+msgid "saved, not in reach"
+msgstr "salva, fora de alcance"
+msgid "category"
+msgstr "categoria"
+
+msgid "launch"
+msgstr "inicialização"
+
+msgid "categories"
+msgstr "categorias"
+
+msgid "mappings"
+msgstr "mapeamentos"

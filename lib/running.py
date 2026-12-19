@@ -302,6 +302,11 @@ def main(argv):
     elif argv[:1] == ["signal"] and len(argv) == 4 and argv[2] in ("TERM", "KILL"):
         print("%d\t%d\t%s" % send(argv[1], argv[2], argv[3], sys.stdin.read()))
     elif argv[:1] == ["left"] and len(argv) == 2:
+        try:   # nothing said for a proc folder that cannot be read: its silence would read as "every pid ended"
+            if not any(d.isdigit() for d in os.listdir(argv[1])):
+                return 3
+        except OSError:
+            return 3
         left = still(argv[1], sys.stdin.read())
         if left:
             print("\n".join(left))
