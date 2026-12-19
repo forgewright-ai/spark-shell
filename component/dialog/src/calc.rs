@@ -371,6 +371,10 @@ impl Dec {
     /// Rounded to PLACES places (half away from zero), and refused past MAX_DIGITS digits.
     fn kept(coef: i128, scale: u32) -> Result<Dec, String> {
         let (mut coef, mut scale) = (coef, scale);
+        if scale > PLACES + 38 {
+            // a cut past 10^38, which i128 cannot hold: the coef is under half of it, so it rounds to 0 (#200)
+            return Ok(Dec::new(0, 0));
+        }
         if scale > PLACES {
             let cut = ten(scale - PLACES)?;
             let half = cut / 2;
@@ -420,8 +424,16 @@ impl Dec {
         if scale <= PLACES {
             return Err(too_large());
         }
-        let cut = 10u128.checked_pow(scale - PLACES).ok_or_else(too_large)?;
-        let (hi, lo) = wide_mul(self.coef.unsigned_abs(), other.coef.unsigned_abs());
+        let (mut hi, mut lo) = wide_mul(self.coef.unsigned_abs(), other.coef.unsigned_abs());
+        // a cut past 10^38 is made in two: cut down first, then rounded; floor((floor(x / a) + h) / b) is the rounded
+        // x / ab when h is half of b, so nothing is rounded twice (#200)
+        let mut places = scale - PLACES;
+        if places > 38 {
+            let first = 10u128.checked_pow(places - 38).ok_or_else(too_large)?;
+            (hi, lo) = (hi / first, div_wide((hi % first, lo), first).ok_or_else(too_large)?);
+            places = 38;
+        }
+        let cut = 10u128.pow(places);
         let (lo, carry) = lo.overflowing_add(cut / 2);
         let q = div_wide((hi + carry as u128, lo), cut).ok_or_else(too_large)?;
         let q = i128::try_from(q).map_err(|_| too_large())?;
@@ -573,6 +585,19 @@ mod tests {
             Some(Calc::Reason(_)) => {}
             None => panic!("a sum"),
         }
+    }
+
+    /// A small product of two long decimals is rounded to its twelve places, never refused for digits it drops (#200).
+    #[test]
+    fn a_small_product_of_long_decimals_is_an_answer() {
+        let tiny = format!("0.{}1", "0".repeat(29));
+        assert_eq!(answer(&format!("{tiny} * {tiny}")).as_deref(), Some("0"));
+        assert_eq!(answer(&format!("-{tiny} * {tiny}")).as_deref(), Some("0"));
+        let nines = format!("0.{}", "9".repeat(30));
+        assert_eq!(answer(&format!("{nines} * {nines}")).as_deref(), Some("1"));
+        let long = "0.123456789012345678901234567891";
+        assert_eq!(answer(&format!("{long} * {long}")).as_deref(), Some("0.015241578753"));
+        assert_eq!(answer(&format!("-{long} * {long}")).as_deref(), Some("-0.015241578753"));
     }
 
     #[test]

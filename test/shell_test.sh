@@ -8814,7 +8814,7 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_update system_update_system theme_firefox theme_install theme_publish theme_thunderbird timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_firefox theme_install theme_publish theme_thunderbird timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
 # person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back
@@ -9029,10 +9029,36 @@ mcp_person system "$(pinit spark-dialog)" "$(rq 1 tools/list)"; _pd=$(ans 1 | jq
 mcp system "$(rq 1 tools/list)" "$(call 2 system_update)"; _pn="$(ans 1 | jq -r '[.result.tools[].name] | join(" ")'); $(ans 2 | jq -r .error.message)"   # a client with no name
 mcp system "$(pinit spark)" "$(rq 1 tools/list)" "$(call 2 system_update)"; _ps=$(ans 1 | jq -r '[.result.tools[].name] | join(" ")')
 [ "$_pd" = 'system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages' ] \
-    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_force system_measure system_memory_guard; system_update requires local human authorization for this call" ] \
-    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_force system_measure system_memory_guard' ] \
+    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_force system_measure; system_update requires local human authorization for this call" ] \
+    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_force system_measure' ] \
     && [ "$(ans 2 | jq -r .error.message)" = 'system_update requires local human authorization for this call' ] \
     && ok "provide system: a person's step to the dialog alone; spark, or a client with no name, sees the rest, and a call of one is refused in one line (v0.129.2)" || bad "person steps" "dialog: $_pd | no name: $_pn | spark: $_ps | $(ans 2)"
+# the memory guard's switch is the person's (#118): a model, as spark or a client with no name, cannot turn it off
+_mgcfg=$HOME/.config/spark-shell/config; _mgbefore=$(grep '^MEMORY_GUARD=' "$_mgcfg" 2>/dev/null || :)
+mcp system "$(call 1 system_memory_guard '{"state":"off"}')"; _mgr1=$(ans 1 | jq -r '.error.message // "ran"')
+mcp system "$(pinit spark)" "$(call 1 system_memory_guard '{"state":"off"}')"; _mgr2=$(ans 1 | jq -r '.error.message // "ran"')
+[ "$_mgr1" = 'system_memory_guard requires local human authorization for this call' ] && [ "$_mgr2" = "$_mgr1" ] \
+    && [ "$(grep '^MEMORY_GUARD=' "$_mgcfg" 2>/dev/null || :)" = "$_mgbefore" ] \
+    && ok "provide system: a model cannot turn the memory guard off; the call is refused and the setting stays (#118)" \
+    || bad "memory guard switch reached by a model" "no name: $_mgr1 | spark: $_mgr2 | $(grep '^MEMORY_GUARD=' "$_mgcfg" 2>/dev/null)"
+# the memory proof's cgroup goes when the proof's own setup fails after it was made (close() never runs then)
+_mpr=$(python3 -I -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import memory_proof as m
+removed = []
+class Stand:
+    def remove(self):
+        removed.append(1)
+m.Cgroup = Stand
+def full(**_):
+    raise OSError("no room")
+m.tempfile.mkdtemp = full
+try:
+    m.Proof("/bin/true", m.pwd.getpwuid(0).pw_name)
+except OSError:
+    pass
+print(len(removed))' "$REPO/test" 2>&1)
+[ "$_mpr" = 1 ] && ok "memory proof: a setup that fails after its cgroup is made removes the cgroup" || bad "memory proof cgroup left" "$_mpr"
 mcp bt "$(call 1 bt_connect '{"name":"bt:x"}')"
 [ "$(ans 1 | jq -r .error.message)" = 'bt_connect requires local human authorization for this call' ] \
     && ok "provide bt: connecting a device moves the sound and the microphone, so a call without a person's consent is refused" || bad "bt connect consent" "$(ans 1)"
@@ -9124,10 +9150,10 @@ else
     for _mgw in $(. "$REPO/src/compositor.sh"; . "$REPO/src/terminal.sh"; echo "$WM_OWN $TERM_OWN") spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices dbus-daemon pipewire wireplumber Xwayland xdg-desktop-portal gnome-keyring-daemon; do
         grep -qxF -- "$_mgw" "$MG/handed" 2>/dev/null || _mgm="$_mgm $_mgw"
     done
-    [ "$_mgo" = 0 ] && [ -z "$_mgm" ] && [ "$(grep -A1 -x -- '--script' "$MG/handed" | grep -v '^--' | paste -sd ' ' -)" = 'spark-shell spark-notices' ] \
+    [ "$_mgo" = 0 ] && [ -z "$_mgm" ] && [ "$(grep -A1 -x -- '--script' "$MG/handed" | grep -v '^--' | paste -sd ' ' -)" = "spark-shell=$REPO/spark-shell spark-notices=$REPO/lib/notifications.py" ] \
         && [ "$_mgn" = "$(printf '%s\n' "${_mgh}Memory ran out|Stopped firefox to keep the desktop running.|" "${_mgh}Memory ran out|Stopped firefox and 1 more to keep the desktop running.|" \
             "${_mgh}Memory ran out|Stopped firefox and 2 more to keep the desktop running.|" "${_mgs}Memory is running out|Nothing of yours is left to stop.|" | sort)" ] \
-        && ok "memory guard: off starts nothing; on, the guard is handed the compositor's, the terminal's and the desktop's own names, the scripts among them said, and stops close together are one notification that counts them (v0.200)" \
+        && ok "memory guard: off starts nothing; on, the guard is handed the compositor's, the terminal's and the desktop's own names, the scripts among them said with their own files, and stops close together are one notification that counts them (v0.200)" \
         || bad "memory guard start" "off: $_mgo | not handed:${_mgm:- none} | $(cat "$MG/handed" 2>&1 | paste -sd ' ' -) | $_mgn"
     cp "$MG/cfg" "$_mgcf"
 fi
@@ -10159,6 +10185,14 @@ fbk 1 '42 600 800 normal 1 28' "$_fbd/../.." || _fbs="$_fbs$?"
 fbk 1 '42 600 800 normal 1 28' /etc || _fbs="$_fbs$?"
 [ "$_fbs" = 11111111 ] && ! grep -q 'con_id\|bar-0 mode' "$F2/swaymsg.log" 2>/dev/null \
     && ok "desktop --full-back: a player that is no number, a word of the window's off its pattern, one too few, or a folder that is no provider's is refused, and nothing is said to sway" || bad "full-back words" "$_fbs $(cat "$F2/swaymsg.log" 2>&1 | head -5)"
+# #292: a provider's folder is where mktemp makes one, under any TMPDIR: macOS's mktemp makes it in the user's own temp
+# folder, not under a TMPDIR set to another, and the way back refused it there, so full screen never came back
+rm -f "$F2/swaymsg.log"; _fbo=$(tmpd); _fbp=$(TMPDIR=$_fbo mktemp -d); printf '%s\n' "$_fbp" >> "$TMPDIRS"
+sh -c 'exit 0' & _fbx=$!; wait "$_fbx" || :
+( TMPDIR=$_fbo; export TMPDIR; fbk "$_fbx" '42 600 800 normal 1 28' "$_fbp" ) || :
+grep -qF '[con_id=42] border normal 1, resize set 602 829, move position center, fullscreen enable' "$F2/swaymsg.log" 2>/dev/null \
+    && ok "desktop --full-back: a provider's folder made by mktemp under a TMPDIR of its own is taken, and full screen comes back (#292)" \
+    || bad "full-back provider folder" "$_fbp under TMPDIR $_fbo: $(cat "$F2/swaymsg.log" 2>&1 | tr '\n' '|')"
 # #172: a full screen play's way back is a job of its own: a video that plays on never holds the step's answer, bash or dash
 rm -f "$F2/swaymsg.log"; _t0=$(date +%s)
 ( FULL=1 VIDEO_PLAYS=6 mcpw "$(call 5 files_play "$(jq -cn --arg p "$PVR/clip.webm" '{path: $p, x: 20, y: 200, w: 640, h: 360}')")" ); _t1=$(date +%s); full_back

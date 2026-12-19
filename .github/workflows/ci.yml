@@ -20,7 +20,7 @@
 name: ci
 on:
   push:
-    branches: ['**']   # never a tag: its commit ran already
+    branches: ['**', '!arc/**']   # never a tag: its commit ran already
   pull_request:
   workflow_dispatch:
     inputs:
