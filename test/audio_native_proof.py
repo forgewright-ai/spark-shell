@@ -11,10 +11,43 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
+
+
+def mounts_under(root, mountinfo):
+    """(mount point, type) of each mount inside ROOT in /proc/self/mountinfo's text, deepest first."""
+    root = root.rstrip('/') + '/'
+    found = []
+    for line in mountinfo.splitlines():
+        fields = line.split(' ')
+        if '-' not in fields[6:] or len(fields) < 5:
+            continue
+        point = re.sub(r'\\([0-7]{3})', lambda m: chr(int(m.group(1), 8)), fields[4])
+        if point.startswith(root):
+            found.append((point, fields[fields.index('-', 6) + 1]))
+    return sorted(found, key=lambda m: m[0].count('/'), reverse=True)
+
+
+def unmount_own(root):
+    """Lazily unmount the FUSE mounts left inside ROOT, and only there (#377): gvfsd, started on the private bus,
+    mounts gvfs-fuse in the private runtime folder, and once the bus ends that mount is dead (Errno 107) and stops
+    the folder's removal. Each is said, so a run's log shows what was left."""
+    try:
+        with open('/proc/self/mountinfo') as f:
+            text = f.read()
+    except OSError:
+        return
+    tool = shutil.which('fusermount3') or shutil.which('fusermount')
+    for point, kind in mounts_under(root, text):
+        if tool and kind.startswith('fuse'):
+            done = subprocess.run([tool, '-uz', point], capture_output=True, text=True).returncode == 0
+            sys.stderr.write('audio proof: %s its own %s mount %s\n' % ('unmounted' if done else 'could not unmount', kind, point))
+
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("program", nargs="?", type=Path, default=Path(__file__).resolve().parents[1] / "spark-shell")
@@ -162,3 +195,4 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
                 child.kill(); child.wait()
         for log in logs:
             log.close()
+        unmount_own(os.path.realpath(temp))
