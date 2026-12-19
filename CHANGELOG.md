@@ -4,6 +4,9 @@
 
 - The memory guard's switch in System is yours alone. The guard keeps
   spark-shell's own scripts only while their own files run, not by name.
+- The calculator answers a small product of two long decimals, such as
+  two numbers with 30 places, where it said the answer had more than 30
+  digits.
 
 ## v0.231
 
