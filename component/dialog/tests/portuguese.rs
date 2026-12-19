@@ -72,3 +72,43 @@ fn every_page_in_portuguese_as_a_picture() {
     portuguese();
     pictures::every_page(&common::PAGE_SIZES, "pt_BR");
 }
+
+/// Home's ask row speaks the language, and a refusal too long for the window is cut at a word, never inside one
+/// (a first-run walk of v0.231.2 read "ask spark" in English and "...continuam fun…").
+#[test]
+fn the_ask_row_and_its_refusal_speak_portuguese_and_keep_whole_words() {
+    portuguese();
+    let mut app = App::new(Config::default(), &[]);
+    app.pixels = true;
+    app.cfg.model = true;
+    app.view = View::Home;
+    for c in "resuma isto".chars() {
+        app.typed(c);
+    }
+    assert!(app.picks().contains(&spark_dialog::app::Item::Ask), "{:?}", app.picks());
+    let h = 700.0;
+    let texts = |app: &mut App, w: f64| -> Vec<String> {
+        app.size = size(app, &Metrics::SHEET, w, h);
+        build(app, &common::nord(), &Metrics::SHEET, w, h, &[])
+            .steps
+            .iter()
+            .filter_map(|st| match st {
+                Step::Text { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let said = texts(&mut app, 600.0);
+    assert!(said.iter().any(|t| t == "perguntar ao spark"), "{said:?}");
+    assert!(!said.iter().any(|t| t == "ask spark"), "{said:?}");
+    app.model_name = None;
+    app.ask();
+    let full = tr("no model is available: the draft stays, and the rows still work");
+    for w in [400.0, 440.0, 480.0, 520.0, 560.0, 600.0] {
+        let said = texts(&mut app, w);
+        let line = said.iter().find(|t| t.starts_with("não há modelo")).expect("the refusal is drawn");
+        let kept = line.strip_suffix('\u{2026}').unwrap_or(line);
+        assert!(full.starts_with(kept), "{line}");
+        assert!(kept == full || full[kept.len()..].starts_with(' '), "cut inside a word at {w}: {line}");
+    }
+}

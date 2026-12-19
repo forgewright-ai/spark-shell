@@ -1474,7 +1474,7 @@ fn status(app: &App, pen: &mut Pen, g: &Geo, k: Kind) {
         }
         Sign::None => {}
     }
-    let words = pen.fit(&msg.text, Size::Small, right - x);
+    let words = pen.fit_words(&msg.text, Size::Small, right - x);
     let end = x + pen.text(x, base, &words, Size::Small, if msg.muted { t.muted } else { t.ink }, false);
     // undo right after the receipt's words, where the eye is (#a4-trash-undo)
     if msg.undo {
@@ -2173,7 +2173,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Ask => {
                 let words: String = app.input.split_whitespace().collect::<Vec<_>>().join(" ");
                 let said = if app.spark_ready() { words } else { spark_theme::lang::tr("spark is off") };
-                Some((one, plain("ask spark", said)))
+                Some((one, plain(&spark_theme::lang::tr("ask spark"), said)))
             }
             Item::Calc(crate::calc::Calc::Answer(answer)) => Some((one, plain(&format!("= {answer}"), spark_theme::lang::tr("Enter copies it")))),
             Item::Calc(crate::calc::Calc::Reason(why)) => {

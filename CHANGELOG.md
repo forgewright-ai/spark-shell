@@ -7,6 +7,8 @@
 - F9 offers "move" only on a row that moves, so the bar's place no
   longer opens a panel of one key, and a panel of choices is titled by
   the row's name, not the choice in use.
+- Home's "ask spark" row speaks Spanish and Portuguese, and a message
+  too long for the window ends at a whole word.
 
 ## v0.231.3
 
