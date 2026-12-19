@@ -665,7 +665,13 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
     // on the details, open acts: Right leaves it alone; a row with an arrow opens its page
     a.right();
     assert_eq!(a.apps.page, Page::Details("foot.desktop".into()), "Right on a row that acts does nothing");
-    a.down();
+    // the panel's "details" row is the app's page, whose technical details row has an arrow: a level
+    let lit = |a: &mut App, f: fn(&spark_dialog::apps::Action) -> bool| {
+        a.sel = a.picks().iter().position(|it| matches!(it, Item::Apps(l) if l.action.as_ref().is_some_and(f))).unwrap();
+    };
+    lit(&mut a, |x| matches!(x, spark_dialog::apps::Action::Page(_)));
+    a.enter();
+    lit(&mut a, |x| matches!(x, spark_dialog::apps::Action::Technical(_)));
     a.right();
     assert_eq!(a.apps.page, Page::Technical("foot.desktop".into()), "technical details has an arrow: a level");
     a.left();
@@ -3654,9 +3660,11 @@ fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
     assert!(a.apps_panel() && !a.apps.pane && a.apps.page == Page::Details("foot.desktop".into()));
     let s = scene(&mut a, 600.0, 834.0);
     assert!(words(&s).iter().any(|w| w.0 == "btop++"), "the list stays under the panel");
-    for w in ["open", "technical details", "hidden", "category", "launch", "details"] {
+    for w in ["open", "hidden", "category", "launch", "details"] {
         assert!(words(&s).iter().any(|x| x.0 == w && x.1 >= 280.0 + 51.0), "{w} in the panel: {:?}", words(&s));
     }
+    // one row named details in the panel: technical details stays on the app's page
+    assert!(!words(&s).iter().any(|x| x.0 == "technical details"), "technical details is the page's: {:?}", words(&s));
     common::picture(&a, 600.0, 834.0, "113-app-panel");
     // the panel's "details" row: the app's page whole, no list beside it
     let at = a
@@ -3670,6 +3678,7 @@ fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
     let s = scene(&mut a, 600.0, 834.0);
     assert!(!words(&s).iter().any(|w| w.0 == "btop++"), "no list beside it");
     word(&s, "hidden");
+    word(&s, "technical details");
     common::picture(&a, 600.0, 834.0, "089-app-page");
     let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
 }
