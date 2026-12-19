@@ -552,7 +552,8 @@ def files(binary, env, home):
         os.write(fd, b"\x1b[B")       # Down: the folder
         time.sleep(0.3)
         os.write(fd, b"\x1b[B")       # Down: the file, lit
-        assert wait_for(lambda: all(w in shown() for w in ("renF2", "viewF3", "openF4", "copyF5", "moveF6", "newF7", "trashF8", "actionsF9"))), "the key bar did not show the file's keys: " + screen.text()[-600:]
+        # the key row's four places (#a6-home-redesign, line 103); F2 to F8 still act, and F9's actions list them
+        assert wait_for(lambda: all(w in shown() for w in ("backEsc", "openEnter", "selSpace", "actionsF9"))), "the key bar did not show the file's keys: " + screen.text()[-600:]
         seen.clear()
         os.write(fd, b"\x1b[20~")     # F9: its actions
         # read from the screen, not the bytes: a cell the row before held too is not sent again ("rename" over "hello.txt" keeps its e)
@@ -697,7 +698,7 @@ def undo_key(binary, env, home):
         os.write(fd, b"undoable")      # the words find it, and Down lights it
         time.sleep(0.5)
         os.write(fd, b"\x1b[B")
-        assert wait_for(lambda: "trashF8" in shown()), "the file was not lit: " + screen.text()[-900:]
+        assert wait_for(lambda: "openEnter" in shown()), "the file was not lit: " + screen.text()[-900:]
         os.write(fd, b"\x1b[19~")      # F8: to the trash at once, its receipt with undo
         seen_rows = []
         def trashed():
@@ -1374,7 +1375,7 @@ time.sleep(30)   # until the dialog ends it
                tag("and takes taps again: the header goes home"), scr.text()[-600:])
         else:
             os.write(fd, b"\x1b")
-            ok(wait_for(lambda: "places" in scr.text() and "close  Esc" in scr.text()), tag("and reads keys again: Esc goes home"), scr.text()[-600:])
+            ok(wait_for(lambda: "pages" in scr.text() and "close  Esc" in scr.text()), tag("and reads keys again: Esc goes home"), scr.text()[-600:])
         said = [r for r in records() if "process" in r]
         notes = {k: r[k] for r in records() for k in ("early", "call", "pid") if k in r}
         ok(notes.get("early") == "refused", tag("a registration before any step of the person's gets no prompt"), repr(notes))
