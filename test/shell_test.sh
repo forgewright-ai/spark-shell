@@ -9325,6 +9325,17 @@ EOF
         && ok "system end: a copy the program started outside its tree as it ended is said as still running" || bad "system end stray" "$(ans 5) copy=$_fqs alive=$_fqa"
     _fqg=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); system_gate force firefox; echo "rc=$?"; rm -rf "$TMP"' sh "$REPO" 2>&1 </dev/null | paste -sd '|' -)
     [ "$_fqg" = 'nothing of firefox is left to force: end it first|rc=1' ] && ok "system force with no end before it: refused" || bad "system force gate" "$_fqg"
+    # the record of what an end left, read by eight rows' reads at once, five times (the rows' read and their watcher
+    # do so): it stays while the program runs, and force is still offered. One shared scratch file let a read empty
+    # another's, which then dropped the record, and force was refused (#369's release run, 1 run in 3)
+    "$_fq/spark-test-stubborn" & _fq4=$!; fq_up "$_fq4" spark-test-stubborn
+    _fqm=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); XDG_RUNTIME_DIR=$2; BAR_PROC=/proc
+        system_end_plan spark-test-stubborn > /dev/null || echo "no plan"
+        cp "$TMP/end.plan" "$(system_kept end.left)"; echo spark-test-stubborn > "$(system_kept end.left.name)"
+        for _r in 1 2 3 4 5; do for _p in 1 2 3 4 5 6 7 8; do system_end_left_mend & done; wait; done
+        system_gate force spark-test-stubborn; echo "rc=$?"; ls "$2" | grep -c "end\.left\." ; rm -rf "$TMP"' sh "$REPO" "$(mkdir -p "$_fq/run" && echo "$_fq/run")" 2>&1 </dev/null | paste -sd '|' -)
+    kill -9 "$_fq4" 2>/dev/null || :; wait "$_fq4" 2>/dev/null || :
+    [ "$_fqm" = 'spark-test-stubborn|rc=0|1' ] && ok "system force: the record of what an end left survives eight rows' reads at once while the program runs" || bad "system force record under reads at once" "$_fqm"
     # space: home measured, the app caches left out, the trash taken out of its folder, a hidden folder viewed, not opened
     rm -rf "$H/.local/state/spark-shell/system/space"   # a measure an earlier test made (the words walk reads the space rows) is not this one's
     mkdir -p "$H/spacebig" "$H/.spacehid" "$H/.cache/mozilla" "$H/.local/share/Trash/files"
