@@ -10415,8 +10415,8 @@ case $_lg in lane=fast\ *) ;; *) _lb="$_lb [the other modules: $_lg]" ;; esac
 # a test no fast job runs asks for the jobs that do (#82: scanners_test.py ran nowhere); one a fast job runs asks nothing more
 _lg=$(printf 'test/scanners_test.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p'); _lg2=$(printf 'test/shell_test.sh\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
 case $_lg in ' debian fedora '*) _lb='' ;; *) _lb=no ;; esac
-for _f in linux macos desktop winpad guard ear bar dialog-build; do case $_lg in *" $_f "*) ;; *) _lb="$_lb $_f" ;; esac; done
-[ -z "$_lb" ] && [ "$_lg2" = ' debian fedora ' ] && ok "test/lane.sh: a changed test that only linux, macos and desktop run asks for them beside the fast rows, and the builds desktop needs; shell_test.sh, a fast row's, asks nothing more" || bad "lane test jobs" "$_lg | $_lg2"
+for _f in savers macos desktop winpad guard ear bar dialog-build; do case $_lg in *" $_f "*) ;; *) _lb="$_lb $_f" ;; esac; done
+[ -z "$_lb" ] && [ "$_lg2" = ' debian fedora ' ] && ok "test/lane.sh: a changed test that only savers, macos and desktop run asks for them beside the fast rows, and the builds desktop needs; shell_test.sh, a fast row's, asks nothing more" || bad "lane test jobs" "$_lg | $_lg2"
 # every test ci.yml names: each job its lane asks for has, in the same list, every job of the full list it needs (a job asked
 # without what it downloads fails at its download)
 _lfull=$(sed -n "s/^FULL_JOBS='\(.*\)'$/\1/p" "$REPO/test/lane.sh"); _lb=''
@@ -10429,6 +10429,31 @@ for _lt in $(grep -oE 'test/[A-Za-z0-9_]+\.(py|sh)' "$REPO/.github/workflows/ci.
     done
 done
 [ -z "$_lb" ] && ok "test/lane.sh: for every test ci.yml names, each job asked for comes with every job of the full list it needs" || bad "lane needs" "$_lb"
+# a standard change of one area asks for that area's jobs, not all 35 (CI's cut of 2026-12-19): one proof its own rows; one
+# leaf component, its pin line alone too, its build, its deny and what uses its build. A component beside the shell's
+# catalogs, two components, a shared crate, a proof no job names or a helper every proof takes ask for every job
+_la() { printf '%s\n' "$@" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p'; }
+_lhas() { for _j in $2; do case $1 in *" $_j "*) ;; *) return 1 ;; esac; done; }
+_lnot() { for _j in $2; do case $1 in *" $_j "*) return 1 ;; esac; done; }
+_lb=''
+_lj=$(_la test/bar_desktop_proof.py); _lhas "$_lj" "desktop touch" && _lnot "$_lj" "linux macos debian dialog bar-deny" || _lb="$_lb [one proof: $_lj]"
+_lj=$(_la component/bar/src/main.rs); _lhas "$_lj" "bar bar-deny desktop touch" && _lnot "$_lj" "linux macos debian dialog ear-deny" || _lb="$_lb [bar: $_lj]"
+[ "$(_la component/bar/bar.env)" = "$_lj" ] || _lb="$_lb [bar's pin line alone: $(_la component/bar/bar.env)]"
+_lj=$(_la component/dialog/src/main.rs); _lhas "$_lj" "dialog dialog-build desktop" && _lnot "$_lj" "linux macos" || _lb="$_lb [dialog: $_lj]"
+[ -z "$_lb" ] && ok "test/lane.sh: one proof asks for its own rows; one leaf component, or its pin line alone, for its build, its deny and what uses its build; no suite row" || bad "lane by area" "$_lb"
+_lb=''
+for _lc in "component/dialog/src/main.rs lang/es.po" test/desk.py component/theme/src/lib.rs "component/bar/src/main.rs component/ear/src/main.rs" test/touchscreen.py "test/bar_desktop_proof.py lib/apps.py"; do
+    # shellcheck disable=SC2086   # the paths, a word each
+    [ "$(_la $_lc)" = "$_lfull" ] || _lb="$_lb [$_lc: $(_la $_lc)]"
+done
+[ -z "$_lb" ] && ok "test/lane.sh: the dialog beside the shell's catalogs, a helper every proof takes, a shared crate, two components and a proof no job names ask for every job" || bad "lane stays whole" "$_lb"
+# lint, plan, pins and green are never the lane's to skip: no one's if: reads the jobs the plan asks for, so a narrowed
+# lane keeps them (pins holds a moved pin line to its build)
+_lb=''
+for _j in lint plan pins green; do
+    awk -v j="  $_j:" '$0 == j { f = 1; next } f && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { exit } f && /^    if:/' "$REPO/.github/workflows/ci.yml" | grep -q 'outputs.jobs' && _lb="$_lb $_j"
+done
+[ -z "$_lb" ] && ok "ci.yml: lint, plan, pins and green run in every lane; no lane's jobs list can skip them" || bad "jobs every lane keeps" "$_lb"
 # one name, one module: a function or a global that is another module's, or a function by a command's name, is said
 _lb=''; _ld=$(tmpd); mkdir "$_ld/src" "$_ld/test"; cp "$REPO/spark-shell" "$_ld/"; cp "$REPO"/src/*.sh "$_ld/src/"; cp "$REPO/test/lane.sh" "$REPO/test/modules_check.py" "$_ld/test/"
 _lg=$(sh "$_ld/test/lane.sh" --names | paste -sd, -); [ -z "$_lg" ] || _lb="$_lb [this tree: $_lg]"
