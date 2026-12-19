@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.231.5
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.231.4
 
 - A model can no longer turn the memory guard off: its switch in System
