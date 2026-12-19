@@ -6849,7 +6849,7 @@ mod tests {
     /// A running timer stands in the bar's center: the status keeps every x it has without one (#407).
     #[test]
     fn a_running_timer_stands_in_the_center_and_moves_nothing() {
-        let timer = r#"{"name":"timer","group":"time","sign":"⏱","icon":"stopwatch","text":"","cells":0,"bold":false,"state":"ok","number":4,"unit":"m","set":false,"pinned":false,"label":"timer: 4 min left"},
+        let timer = r#"{"name":"timer","group":"time","sign":"\u23f1","icon":"stopwatch","text":"","cells":0,"bold":false,"state":"ok","number":4,"unit":"m","set":false,"pinned":false,"label":"timer: 4 min left"},
         {"name":"clock""#;
         let with = SHEET.replacen(r#"{"name":"clock""#, timer, 1);
         let at = |l: &Layout| -> Vec<(String, Rect)> {
