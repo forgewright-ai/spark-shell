@@ -621,7 +621,11 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
         end) system_end_plan "$2" || return 1
             _ten=$(grep -c '' "$TMP/end.plan")
             _tes=$(system_end_signal TERM "$TMP/end.plan")
-            system_end_wait "$TMP/end.plan" 25 || {   # 5 seconds
+            _tewr=0; system_end_wait "$TMP/end.plan" 25 || _tewr=$?   # 5 seconds
+            # not read: no record at all, for end.left may still hold an earlier end's pids, and force by this name would
+            # send them KILL
+            [ "$_tewr" != 2 ] || { rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"; echo "$(tl 'what is left of %s could not be read' "$2")"; return 1; }
+            [ "$_tewr" = 0 ] || {
                 (umask 077; printf '%s\n' "$2" > "$(system_kept end.left.name)")
                 echo "$(tl '%s is still running after 5 seconds, %s of %s: force ends what is left' "$2" "$(grep -c '' "$(system_kept end.left)")" "$_ten")"; return 1; }
             rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"
@@ -629,7 +633,9 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
         force) _tfn=$(grep -c '' "$(system_kept end.left)")
             _tes=$(system_end_signal KILL "$(system_kept end.left)")
             cp "$(system_kept end.left)" "$TMP/end.forced"
-            system_end_wait "$TMP/end.forced" 10 || { echo "$(tl '%s could not be forced: %s still running' "$2" "$(grep -c '' "$(system_kept end.left)")")"; return 1; }
+            _tewr=0; system_end_wait "$TMP/end.forced" 10 || _tewr=$?
+            [ "$_tewr" != 2 ] || { rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"; echo "$(tl 'what is left of %s could not be read' "$2")"; return 1; }
+            [ "$_tewr" = 0 ] || { echo "$(tl '%s could not be forced: %s still running' "$2" "$(grep -c '' "$(system_kept end.left)")")"; return 1; }
             rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"
             echo "$(tl '%s forced to end' "$2"): $(tln "$_tfn" '%s process' '%s processes')$(system_end_also "$2" "$_tes")" ;;
         update-system) system_terminal "$(pkg_upgrade_said)" ;;
