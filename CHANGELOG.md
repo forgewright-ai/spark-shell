@@ -18,10 +18,12 @@
 - The network page has one name in Spanish and Portuguese, the spark
   and model pages name themselves in the search box, and an app's
   panel ends on "details".
-- The firewall says its defaults as "blocked" and "allowed", and its
-  rules in Spanish and Portuguese. About lists version, released and
-  installed first, your themes says "none" before one is saved, and an
-  app's panel leaves "technical details" to the app's page.
+- The firewall says its defaults as "blocked" and "allowed", a rule as
+  its protocol and port, then "inbound" or "outbound", "allowed" or
+  "blocked" and its interface, all in Spanish and Portuguese too.
+  About lists version, released and installed first, your themes says
+  "none" before one is saved, and an app's panel leaves "technical
+  details" to the app's page.
 
 ## v0.231.3
 

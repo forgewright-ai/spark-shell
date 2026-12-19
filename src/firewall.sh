@@ -39,7 +39,8 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
     # else filters traffic here is one quiet row, said only when something is there. A change under trial or one that
     # was interrupted keeps its own exact steps.
     _fw_person=false; provide_person_ok && _fw_person=true
-    jq -c --argjson person "$_fw_person" 'def clean: '"$SCRUB_JQ"';
+    jq -c --argjson person "$_fw_person" --slurpfile T "$(lang_json)" 'def clean: '"$SCRUB_JQ"';
+        def tr: ($T[0][.] // .);
         def said: if .=="drop" then "blocked" elif .=="accept" then "allowed" else . end;   # in words; the stored value stays (#395)
         . as $state | .reference as $target |
         (if (.status=="unmanaged" or .status=="unresolved") and .saved_policy!=null then .saved_policy + {enabled:false} else .policy end) as $policy |
@@ -69,8 +70,11 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
             + (if .interrupted!=null then [{id:($target+":interrupted"),text:"interrupted change",columns:[.interrupted,"its outcome is shown; the next change records it"],tool:null,more:[],muted:true}] else [] end)
             + [{id:($target+":inbound"),text:"inbound",columns:[$policy.inbound|said],tool:null,more:[],row_kind:"fact"},
                {id:($target+":outbound"),text:"outbound",columns:[$policy.outbound|said],tool:null,more:[],row_kind:"fact"}]   # two facts (line 075); the actions of the firewall row change them
-            + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.direction+" "+.verdict+" "+.protocol),group:"rules",
-                columns:[(if .port==null then "all ports" else "port "+(.port|tostring) end),(.interface // "all interfaces")],
+            # a rule as a name and its value (#395): "tcp 22", then "inbound, allowed, eth0" joined by a middle dot, in the language in use;
+            # the stored direction and verdict go to its change as they are
+            + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.protocol+" "+(if .port==null then ("all ports"|tr) else (.port|tostring) end)),group:"rules",
+                columns:[[(if .direction=="input" then "inbound" elif .direction=="output" then "outbound" else .direction end | tr),
+                          (.verdict | said | tr)] + (if .interface==null then [] else [.interface] end) | join(" \u00b7 ")],
                 tool:(if $normal then {name:"firewall_rule",arguments:{target:$target,rule:.id,direction:.direction,verdict:.verdict,protocol:.protocol,port:(.port // 0),interface:(.interface // "")},
                     ask:["direction","verdict","protocol","port","interface"]} else null end),
                 more:(if $normal then [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:"remove rule"}] else [] end)}]
