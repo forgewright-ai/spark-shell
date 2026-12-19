@@ -10,18 +10,23 @@
 #   sh test/gate.sh           everything
 #   sh test/gate.sh --quick   all but the two suites (the pre-push hook)
 #   sh test/gate.sh --list    the checks, one a line; nothing runs
+#   sh test/gate.sh --rust    the Rust alone, in minutes: fmt and clippy of every crate CI lints, each in its own folder
+#                             so rustup takes its pinned toolchain, and the tests the gate runs; nothing that
+#                             notifies or draws, so a builder runs it on the Mac before a prove (2026-12-18: a
+#                             clippy run from the repo's root took the Mac's older rust and missed a lint for hours)
 # Rust builds two jobs at a time unless CARGO_BUILD_JOBS says otherwise, and its
 # steps are skipped under 3 GB available: a push gate's build of 16 rustc and
 # 11 ld froze the box (2026-12-06). CI runs them.
 set -eu
 cd "$(dirname "$0")/.."
 ci=.github/workflows/ci.yml
-quick=''; list=''
+quick=''; list=''; rust_only=''
 case ${1:-} in
     '') ;;
     --quick) quick=1 ;;
     --list) list=1 ;;
-    *) echo "usage: sh test/gate.sh [--quick | --list]" >&2; exit 2 ;;
+    --rust) rust_only=1 ;;
+    *) echo "usage: sh test/gate.sh [--quick | --list | --rust]" >&2; exit 2 ;;
 esac
 logs=$(mktemp -d "${TMPDIR:-/tmp}/gate.XXXXXX")
 trap 'rm -rf "$logs"' EXIT INT TERM
@@ -61,6 +66,48 @@ step() {   # step NAME COMMAND... -- one check: ok and on, or FAIL with the end 
     exit 1
 }
 
+# --- the Rust toolchain each crate pins, read where cargo runs. Where rustup is here it should have taken the pin,
+# so another rustc stops the gate; where none is (Void's own rust on the box), the pin is not read: said, and on
+rust_pin() {
+    for c in theme keyboard session dialog wallpaper winpad guard ear bar; do
+        pin=$(sed -n 's/^channel = "\(.*\)"$/\1/p' "component/$c/rust-toolchain.toml" 2>/dev/null) || pin=''   # set -e: a crate with no pin is not a stop
+        have=$(cd "component/$c" && rustc --version 2>/dev/null | awk '{print $2}') || have=''
+        [ -n "$pin" ] && [ "$have" != "$pin" ] || continue
+        if command -v rustup >/dev/null 2>&1; then
+            printf 'FAIL  the toolchain: rustc %s in component/%s, whose rust-toolchain.toml pins %s; rustup is here and did not take it\n' "${have:-none}" "$c" "$pin"
+            printf '      (rustup toolchain install %s; and a cargo ahead of rustup'"'"'s in PATH bypasses the pin)\n' "$pin"
+            exit 1
+        fi
+        printf 'warn  the toolchain: rustc %s here, the crates pin %s, and no rustup reads the pin; CI lints with %s\n' "${have:-none}" "$pin" "$pin"
+        return 0
+    done
+}
+# the dialog's tests write where XDG says (the audit, apps.json, the dialog's state, the vectors): a scratch home
+# under the gate's logs, never the person's who runs it. HOME stays, for cargo and rustup
+dialog_test() (
+    h=$logs/home
+    mkdir -p "$h/config" "$h/state" "$h/cache" "$h/data" "$h/run"
+    chmod 700 "$h/run"
+    cd component/dialog
+    XDG_CONFIG_HOME=$h/config XDG_STATE_HOME=$h/state XDG_CACHE_HOME=$h/cache XDG_DATA_HOME=$h/data \
+        XDG_RUNTIME_DIR=$h/run cargo test --locked
+)
+if [ -n "$rust_only" ]; then
+    [ -n "$rust" ] || { rust_skip; exit 1; }
+    rust_pin
+    # fmt and clippy of each crate as ci.yml runs them; the tests only of the crates the whole gate tests here: the
+    # others are the desktop's and the sound's (CI runs them). winpad is Linux's own: on macOS its Linux parts are
+    # left out and clippy calls their helpers dead, so CI alone lints it there
+    for c in theme keyboard session dialog wallpaper winpad guard ear bar; do
+        if [ "$c" = winpad ] && [ "$(uname -s)" = Darwin ]; then printf 'skip  winpad crate (Linux only; CI lints it)\n'; continue; fi
+        _name="$c crate: fmt and clippy"; step sh -c "cd component/$c && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings"
+    done
+    for c in theme keyboard session; do _name="$c crate: test"; step sh -c "cd component/$c && cargo test --locked"; done
+    _name='dialog: test'; step dialog_test
+    echo "gate: $n Rust checks passed (fmt and clippy of every crate, the tests the gate runs; the rest is gate.sh's and CI's)"
+    exit 0
+fi
+
 # --- the lint job's checks, as ci.yml writes them
 privacy() {
     terms=$(cat .privacy-terms "${SPARK_PRIVACY_TERMS:-${XDG_CONFIG_HOME:-$HOME/.config}/spark/privacy-terms}" 2>/dev/null \
@@ -98,6 +145,7 @@ if command -v shellcheck >/dev/null 2>&1; then _name=shellcheck; step shellcheck
 
 # --- the Rust steps, with room for them; dialog_pty needs their release build
 if [ -n "$rust" ]; then
+rust_pin
 # --- the shared theme
 _name='theme crate'; step sh -c 'cd component/theme && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked'
 # --- the session and its keyboard: the login screen's and the lock's one card, PAM's talk, the secure keyboard
@@ -107,16 +155,6 @@ _name='session crate'; step sh -c 'cd component/session && cargo fmt --check && 
 # --- the dialog
 _name='cargo fmt --check'; step sh -c 'cd component/dialog && cargo fmt --check'
 _name='cargo clippy'; step sh -c 'cd component/dialog && cargo clippy --locked --all-targets -- -D warnings'
-# the dialog's tests write where XDG says (the audit, apps.json, the dialog's state, the vectors): a scratch home
-# under the gate's logs, never the person's who runs it. HOME stays, for cargo and rustup
-dialog_test() (
-    h=$logs/home
-    mkdir -p "$h/config" "$h/state" "$h/cache" "$h/data" "$h/run"
-    chmod 700 "$h/run"
-    cd component/dialog
-    XDG_CONFIG_HOME=$h/config XDG_STATE_HOME=$h/state XDG_CACHE_HOME=$h/cache XDG_DATA_HOME=$h/data \
-        XDG_RUNTIME_DIR=$h/run cargo test --locked
-)
 _name='cargo test'; step dialog_test
 _name='cargo build --release'; step sh -c 'cd component/dialog && cargo build --locked --release'
 else rust_skip; fi
