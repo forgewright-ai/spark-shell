@@ -1498,18 +1498,19 @@ fn an_apps_hidden_is_set_as_every_switch_is() {
         row(&build(&a, &nord(), &m, 600.0, 760.0, &[]), "natural scroll")
     };
     assert_eq!(row(&scene(&mut a, 600.0, 800.0), "hidden"), setting(false), "drawn as a setting's switch");
-    a.option_at(hide, 0);
+    // the sides as the cells read: 0 off at the left, 1 on at the right (#393)
+    a.option_at(hide, 1);
     assert!(hidden(&a), "on");
     assert_eq!(row(&scene(&mut a, 600.0, 800.0), "hidden"), setting(true));
-    a.option_at(hide, 0);
-    assert!(hidden(&a), "on already: nothing to set");
     a.option_at(hide, 1);
+    assert!(hidden(&a), "on already: nothing to set");
+    a.option_at(hide, 0);
     assert!(!hidden(&a), "off");
     (a.in_list, a.sel) = (true, hide);
-    a.left();
-    assert!(hidden(&a), "Left: on");
     a.right();
-    assert!(!hidden(&a), "Right: off");
+    assert!(hidden(&a), "Right: on");
+    a.left();
+    assert!(!hidden(&a), "Left: off");
     a.typed(' ');
     assert!(hidden(&a), "Space flips it");
     assert!(matches!(a.apps.page, Page::Details(_)) && a.sel == hide, "the page and the light stay");
@@ -3355,7 +3356,8 @@ fn an_option_beside_the_settings_list_is_a_click_away() {
         .expect("the setting");
     (a.in_list, a.sel) = (true, at);
     let s = build(&a, &nord(), &m, w, h, &[]);
-    let off = s.hits.iter().find(|t| matches!(t.target, Target::Option(_, 1))).expect("off, beside the list");
+    // a click on an on switch is the side it turns to: 0, off (line 046: off then on)
+    let off = s.hits.iter().find(|t| matches!(t.target, Target::Option(_, 0))).expect("off, beside the list");
     let Some(Target::Option(n, k)) = s.hit(off.x + off.w / 2.0, off.y + off.h / 2.0).cloned() else {
         panic!("a click on off is the option's")
     };
@@ -3607,7 +3609,8 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
                 a.talk == spark_dialog::app::Talk::Click
             }
         };
-        for (side, on) in [(1, false), (0, true), (0, true), (1, false)] {
+        // the sides as the cells stand, off then on (line 046)
+        for (side, on) in [(0, false), (1, true), (1, true), (0, false)] {
             a.option_at(0, side);
             assert_eq!((state(&a), &a.view), (on, &view), "{name}: the side clicked, and the page stays");
         }
@@ -3615,6 +3618,38 @@ fn the_dialogs_own_switches_are_drawn_and_set_as_every_switch_is() {
         a.enter();
         assert!(state(&a), "{name}: Enter turns it over");
     }
+}
+
+/// A switch's arrows follow its cells, off then on (line 046): Right turns it on, Left turns it off, and the arrow toward
+/// the side in use does nothing. One arrow each, so the order is pinned.
+#[test]
+fn a_switchs_right_arrow_turns_it_on_and_left_turns_it_off() {
+    let set = |to: &str| json!({"name": "battery_warning", "arguments": {"state": to}});
+    let switch = |on: bool| {
+        let mut a = section_of(
+            "battery",
+            json!([{"id": "bat:row:warn", "sign": "blank", "text": "warning", "switch": {"on": on, "turn_on": set("on"), "turn_off": set("off")}}]),
+        );
+        a.providers[0].tools = spark_dialog::model::tools(
+            &json!({"tools": [{"name": "battery_warning", "annotations": {"readOnlyHint": false, "destructiveHint": false},
+            "inputSchema": {"type": "object", "properties": {"state": {"type": "string", "enum": ["on", "off"]}}, "required": ["state"]}}]}),
+        );
+        a.light(0);
+        a
+    };
+    let on = |a: &App| a.providers[0].rows.rows[0].switch.as_ref().unwrap().on;
+    let mut a = switch(false);
+    a.right();
+    assert!(on(&a), "Right on an off switch turns it on");
+    let mut a = switch(true);
+    a.left();
+    assert!(!on(&a), "Left on an on switch turns it off");
+    let mut a = switch(true);
+    a.right();
+    assert!(on(&a), "Right on an on switch keeps it on");
+    let mut a = switch(false);
+    a.left();
+    assert!(!on(&a), "Left on an off switch keeps it off");
 }
 
 /// A switch whose step asks first (the firewall's) puts its question, by Enter and by a click on its other side; the side
@@ -3632,9 +3667,9 @@ fn a_switch_that_asks_puts_its_question() {
         a
     };
     let mut a = fresh();
-    a.option_at(0, 0);
-    assert!(matches!(a.mode, spark_dialog::app::Mode::Normal), "on already: nothing is asked");
     a.option_at(0, 1);
+    assert!(matches!(a.mode, spark_dialog::app::Mode::Normal), "on already: nothing is asked");
+    a.option_at(0, 0);
     assert!(matches!(&a.mode, spark_dialog::app::Mode::Confirm(s) if s.call.name == "firewall_disable"));
     let mut a = fresh();
     a.light(0);

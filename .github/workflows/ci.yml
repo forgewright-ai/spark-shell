@@ -20,7 +20,7 @@
 name: ci
 on:
   push:
-    branches: ['**']   # never a tag: its commit ran already
+    branches: ['**', '!arc/**']   # never a tag: its commit ran already
   pull_request:
   workflow_dispatch:
     inputs:
@@ -91,14 +91,14 @@ jobs:
               # its small lane once left twenty rows unrun on a shutdown fix (v0.223.1, 2026-12-17)
               *) case $REF in refs/heads/main|refs/heads/release-v*) ;; *) base=$(git merge-base origin/main HEAD 2>/dev/null || :) ;; esac ;;
           esac
-          # main's push of a commit a push run of this repository passed whole, every job run and passed: none again.
+          # main's push of a commit a push run of this repository passed whole, every job of the full lane run and
+          # passed (test/pin_round.py whole): none again. A narrowed lane's green run proved less, and never counts.
           # Anything else (no such run, a lane that skipped a job, GitHub not answering) runs every job, as before
           full=''
           if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
               for id in $(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&status=success&per_page=20" \
                       --jq ".workflow_runs[] | select(.head_sha == \"$SHA\" and .head_repository.full_name == \"$REPO\" and .conclusion == \"success\") | .id" 2>/dev/null || :); do
-                  if gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" \
-                      --jq '(.jobs | length) > 0 and all(.jobs[]; .conclusion == "success")' 2>/dev/null | grep -qx true; then full=$id; break; fi
+                  if jobs_of "$id" | python3 -I test/pin_round.py whole >/dev/null; then full=$id; break; fi
               done
           fi
           # a push that writes pins alone: its parent's run, when it failed by those pins, all of them and no other, and
@@ -241,12 +241,12 @@ jobs:
           "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --require-hashes --only-binary :all: --no-deps -r "$RUNNER_TEMP/zizmor.txt"
           "$RUNNER_TEMP/zizmor/bin/zizmor" --min-severity medium .github/workflows
   linux:
-    needs: [lint, plan, pins]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' linux ') }}
+    needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
+    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' linux ')
     runs-on: ubuntu-latest
-    # the suite's own cut (25) plus the savers' step (10) plus setup: a slow runner on 2026-12-09 spent 17 to 18 minutes in the
-    # suite and 7 in the savers, and 25 cancelled the job twice (runs 48277802994, 48295365017); a fast one takes 16 to 21 in all
-    timeout-minutes: 39
+    # the suite's own cut (25) plus the glyph checks and setup: a slow runner on 2026-12-09 spent 17 to 18 minutes in the
+    # suite; the savers, 7 more then, are their own job since 2026-12-19
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
@@ -277,6 +277,17 @@ jobs:
           python3 -I test/paths_check.py
           python3 -I test/python_isolated_check.py
           python3 -I test/screen_hold_test.py
+  savers:
+    # the idle screen's savers and the system tests beside them, on their own runner: they were the last 5 to 7 of
+    # linux's 31 minutes, after its suite (CI's cut, 2026-12-19)
+    needs: [lint, plan]
+    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' savers ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
       - name: the idle screen's savers
         timeout-minutes: 10   # 5 to 7 minutes on 2026-12-09; a hang here is named here, not as the job's whole time
         run: |
@@ -331,8 +342,8 @@ jobs:
   debian:
     # the same suite on Debian itself, where distro/debian.env's names are
     # looked up. The privacy and ascii gates ran once, on linux.
-    needs: [lint, plan, pins]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' debian ') }}
+    needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
+    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' debian ')
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/debian:13@sha256:9cc080028c43b27d2074d63a5f9caf7166d731494965616c1a6d2827a004585c   # a stable release: pinned, bump the digest with a point release
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
@@ -355,8 +366,8 @@ jobs:
     # the same suite on Ubuntu 26.04, where sudo is sudo-rs and the
     # coreutils are uutils' (all but cp, mv and rm): the runners are 24.04,
     # so this container is the one place spark-shell meets them (#107).
-    needs: [lint, plan, pins]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' ubuntu ') }}
+    needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
+    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' ubuntu ')
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c   # a stable release: pinned, bump the digest with a point release
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
@@ -383,8 +394,8 @@ jobs:
     # the same suite where the tools come from pacman, its parts in two runners (v0.176.3): with bash as sh the whole
     # suite on one ran near its 18-minute cut, and past it in 11 of 69 runs. The four tests after the suite go with
     # the half that ends first
-    needs: [lint, plan, pins]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' arch ') }}
+    needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
+    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' arch ')
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/archlinux:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Arch there is, and -Syu moves it to today anyway
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
@@ -419,8 +430,8 @@ jobs:
     # the third family: xbps (glibc), the desktop's names too. xbps itself
     # first: a rolling distro refuses every install while xbps is behind.
     # libstdc++ is the runner's node (checkout)
-    needs: [lint, plan, pins]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' void ') }}
+    needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
+    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' void ')
     runs-on: ubuntu-latest
     container: ghcr.io/void-linux/void-glibc-full:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Void there is, and -Su moves it to today anyway
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
@@ -455,8 +466,8 @@ jobs:
   fedora:
     # the fourth family: dnf over rpm, the names of distro/fedora.env looked
     # up with repoquery (a provider counts, as rpm -q --whatprovides does)
-    needs: [lint, plan, pins]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' fedora ') }}
+    needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
+    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' fedora ')
     runs-on: ubuntu-latest
     container: mirror.gcr.io/library/fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80   # a versioned release: pinned, bump the digest with the next Fedora
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s)
@@ -497,8 +508,8 @@ jobs:
     # looked up on Tumbleweed itself. libstdc++6 is the runner's node
     # (checkout); findutils: the image has no find, and the files provider
     # and the reminders' prune are find
-    needs: [lint, plan, pins]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' opensuse ') }}
+    needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
+    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' opensuse ')
     runs-on: ubuntu-latest
     container: mirror.gcr.io/opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Tumbleweed there is, and zypper dup moves it to today anyway
     timeout-minutes: 32   # the suite cuts itself at 25 (1500 s): slow runners took it to 19 to 21 minutes on 2026-12-09
@@ -865,8 +876,8 @@ jobs:
           path: ${{ runner.temp }}/proof
           if-no-files-found: ignore
   macos:
-    needs: [lint, plan, pins]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' macos ') }}
+    needs: [lint, plan]   # no build: they start at lint's end, not every build's (CI's cut, 2026-12-19)
+    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' macos ')
     runs-on: macos-latest
     # the whole suite step is inside 40 minutes (test/deadline.py), before the job's 45, so a hang says which
     # command it is in and, for the suite, where. The suite took 22 to 24 minutes on 2026-12-09 and the job's limit
@@ -874,28 +885,39 @@ jobs:
     # first cut around the suite alone did not end v0.210's car, 55 minutes and no log (job 149060736269): the
     # tests after the suite had no bound, and the wait after the stop had none. macOS has no timeout(1)
     timeout-minutes: 45
+    # its parts in two runners, as Fedora's are: the whole suite took 28 to 29 of its minutes on one, the longest job of
+    # a run (CI's cut, 2026-12-19). The tests after the suite and the two checks go with the second half
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parts: base layout console bar
+            more: ''
+          - parts: screen providers theme art state
+            more: 'yes'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           persist-credentials: false
       - name: test/deadline.py cuts a command at its deadline and names it (its own cases)
         run: python3 -I test/deadline.py
-      - name: the suite in a throwaway HOME (Apple's sh)
+      - name: the suite in a throwaway HOME (Apple's sh), its half of the parts
+        env:
+          PARTS: ${{ matrix.parts }}
+          MORE: ${{ matrix.more }}
+        # deadline.py runs each line with no shell around it: this step's shell writes the lines, the half's parts in them
         run: |
-          python3 -I test/deadline.py 2400 <<'EOF'
-          sh test/shell_test.sh --parallel
-          python3 test/apps_test.py
-          python3 -I test/install_test.py
-          python3 test/bluetooth_test.py
-          python3 test/provider_acceptance.py
-          python3 -I test/netdrive_test.py
-          python3 -I test/scanners_test.py
-          python3 -I test/default_apps_test.py
-          EOF
+          {
+              printf 'sh test/shell_test.sh --parallel %s\n' "$PARTS"
+              [ -z "$MORE" ] || printf '%s\n' 'python3 test/apps_test.py' 'python3 -I test/install_test.py' 'python3 test/bluetooth_test.py' \
+                  'python3 test/provider_acceptance.py' 'python3 -I test/netdrive_test.py' 'python3 -I test/scanners_test.py' 'python3 -I test/default_apps_test.py'
+          } | python3 -I test/deadline.py 2400
       - name: the shell starts Python isolated, and each script it starts loads so under Apple's python3, no trap run
+        if: matrix.more == 'yes'
         timeout-minutes: 5
         run: /usr/bin/python3 -I test/python_isolated_check.py
       - name: the Terminal.app helper, built and never applied
+        if: matrix.more == 'yes'
         timeout-minutes: 5   # seconds when it works; a hang here is named here
         run: SPARK_SHELL_NO_APPLY=1 /usr/bin/python3 test/terminal_test.py
   dialog-build:
@@ -1287,7 +1309,7 @@ jobs:
     # skipped, and that is its pass. lint, plan and pins are asked of every
     # run. A pull request from this repository's own branch is the one run
     # whose jobs are all skipped on purpose, and green skips with them.
-    needs: [lint, plan, pins, linux, debian, ubuntu, arch, void, fedora, opensuse, desktop, macos, dialog-build, dialog, wallpaper, wallpaper-deny, winpad, winpad-deny, guard, guard-deny, ear, ear-deny, bar, bar-deny, touch]
+    needs: [lint, plan, pins, linux, savers, debian, ubuntu, arch, void, fedora, opensuse, desktop, macos, dialog-build, dialog, wallpaper, wallpaper-deny, winpad, winpad-deny, guard, guard-deny, ear, ear-deny, bar, bar-deny, touch]
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 2

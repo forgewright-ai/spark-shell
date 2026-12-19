@@ -9558,26 +9558,33 @@ impl App {
         let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..));
         // what the lit row takes, read from its kind; a page of other things keeps what its builders said
         let kind = row.map(crate::row_kind::of);
+        // the arrows change the lit row: a value steps, a switch or a group of picks takes a side (line 097)
+        let sides = self.sides_lit();
+        let changes = sides || row.is_some_and(|r| r.step.is_some());
         let takes = |slot: key_row::Slot| match slot {
             // files' select, dimmed on a row no check takes (#a4-space-hint)
             key_row::Slot::Third if self.files_pane_view().is_some() => self.files_lit_checkable(),
-            key_row::Slot::Third if rows_page && self.in_list && row.is_some() => row.is_some_and(|r| r.step.is_some() || r.switch.is_some()),
+            key_row::Slot::Third if rows_page && self.in_list && row.is_some() => changes,
             key_row::Slot::Actions => self.actions_here(),
             _ => true,
         };
-        // Enter's word for a row that takes it, where the page's builders named none (line 099)
+        // Enter's word for a row that takes it, where the page's builders named none (line 099); a switch's turns it
         use crate::row_kind::RowKind;
         let enter = row.filter(|_| rows_page).and_then(|r| match kind {
             Some(RowKind::Goes) => Some(spark_theme::lang::trc("hint", "open")),
-            Some(RowKind::Does | RowKind::Text) => self.enter_word(r),
+            Some(RowKind::Does | RowKind::Text | RowKind::Switch) => self.enter_word(r),
             _ => None,
         });
-        Some(key_row::Places::of(
-            crate::ui::key_groups(self, pages),
-            |k| self.cfg.keys.label(k).to_string(),
-            takes,
-            enter,
-        ))
+        let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
+        // a page with no value row names no change, but its switches and picks take the arrows all the same
+        if places.third.actions.is_empty() && sides {
+            places.third = key_row::Place {
+                actions: vec![HintKey::Left, HintKey::Right],
+                live: true,
+                ..places.third
+            };
+        }
+        Some(places)
     }
 
     fn hint_keys(&self, pages: usize) -> Vec<key_row::Part> {
@@ -10325,10 +10332,22 @@ impl App {
         (run.len() >= 2 && run.len() <= 5 && checked == 1 && chars <= 24 && run.iter().all(|i| pick(&rows[*i]))).then_some(run)
     }
 
-    /// Left or right on a row of one setting (C3, v0.161): a group of picks takes the one beside the one in use, a
-    /// switch its side (on at the left, off at the right). False for any other row: a value's step is step_value's.
-    fn choose_side(&mut self, up: bool) -> bool {
+    /// Whether Left and Right choose a side of the lit row: a group of picks shown as one row, or a switch.
+    fn sides_lit(&self) -> bool {
         if !self.pixels || !self.in_list || !self.arrows_on_row() || self.mode != Mode::Normal {
+            return false;
+        }
+        let Some(item) = self.picks().get(self.sel).cloned() else { return false };
+        matches!(item, Item::Row(p, r) if self.choice_group(p, r).is_some())
+            || self.own_switch(&item).is_some()
+            || self.row_ref(&item).is_some_and(|row| row.switch.is_some())
+    }
+
+    /// Left or right on a row of one setting (C3, v0.161): a group of picks takes the one beside the one in use, a
+    /// switch its side (off at the left, on at the right, as its cells: line 046). False for any other row: a value's
+    /// step is step_value's.
+    fn choose_side(&mut self, up: bool) -> bool {
+        if !self.sides_lit() {
             return false;
         }
         let Some(item) = self.picks().get(self.sel).cloned() else { return false };
@@ -10344,7 +10363,7 @@ impl App {
         }
         let on = self.own_switch(&item).map(|(_, on)| on);
         if let Some(on) = on.or_else(|| self.row_ref(&item).and_then(|row| row.switch.as_ref()).map(|sw| sw.on)) {
-            if on == up {
+            if on != up {
                 self.flip_or_keep(&item);
             }
             return true;
@@ -10365,7 +10384,7 @@ impl App {
     }
 
     /// A click on an option of a row of one setting (C3, v0.161), the row `n` among the picks: a group's pick `k`
-    /// (its place in the group), a switch's side (0 on, 1 off), a value's index among its values.
+    /// (its place in the group), a switch's side (0 off, 1 on, as its cells: line 046), a value's index among its values.
     pub fn option_at(&mut self, n: usize, k: usize) {
         // the lit setting's page beside the list of settings: the option is set there, and the list stays where it is
         if self.view == View::Dest(SETTINGS_DEST) {
@@ -10399,11 +10418,11 @@ impl App {
             }
         }
         if self.own_switch(&item).is_some() {
-            return self.own_set(&item, k == 0);
+            return self.own_set(&item, k == 1);
         }
         let Some((p, row)) = self.lit_row() else { return };
         if let Some(sw) = &row.switch {
-            if sw.on != (k == 0) {
+            if sw.on != (k == 1) {
                 self.flip_or_keep(&item);
             }
         } else if let Some(st) = &row.step {
