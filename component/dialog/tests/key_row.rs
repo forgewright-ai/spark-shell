@@ -72,6 +72,54 @@ fn a_key_the_row_does_not_take_keeps_its_place_dimmed() {
     assert!(!p.actions.live && p.actions.word == "actions", "{p:?}");
 }
 
+/// A page's fixture with the row `text` lit, as a key lights it.
+fn lit(label: &str, text: &str) -> spark_dialog::app::App {
+    let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == label).expect("the page");
+    let mut a = page_app(label, &rows, 600.0, 834.0);
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Row(0, r) if a.providers[0].rows.rows[*r].text == text))
+        .unwrap_or_else(|| panic!("{label}: {text} among {:?}", a.picks()));
+    (a.in_list, a.sel, a.list_keys) = (true, at, true);
+    a
+}
+
+/// "change" is live on every row the arrows change (line 097): a value, a switch and a group of picks, on a page with
+/// a value row or none (battery's and the firewall's switches, the bar's place).
+#[test]
+fn change_is_live_on_every_row_the_arrows_change() {
+    for (label, text) in [
+        ("bar", "size"),
+        ("bar", "top"),
+        ("bar", "system tray"),
+        ("bat", "warning"),
+        ("bat", "shut down"),
+        ("firewall", "firewall"),
+        ("mouse", "natural scroll"),
+        ("mouse", "acceleration"),
+    ] {
+        let a = lit(label, text);
+        let p = a.key_places(1).expect("the four places");
+        assert!(p.third.live, "{label} {text}: {:?}", p.third);
+        assert_eq!(p.third.actions, [HintKey::Left, HintKey::Right], "{label} {text}");
+    }
+    let a = lit("firewall", "add a rule");
+    assert!(!a.key_places(1).unwrap().third.live, "a row that asks for words takes no arrow");
+}
+
+/// Enter is named on a switch, which it turns over (line 099).
+#[test]
+fn enter_is_named_on_a_switch() {
+    for (label, text) in [("bat", "warning"), ("firewall", "firewall"), ("bar", "motion")] {
+        let a = lit(label, text);
+        let on = a.providers[0].rows.rows.iter().find(|r| r.text == text).unwrap().switch.as_ref().unwrap().on;
+        let want = if on { "turn off" } else { "turn on" };
+        let p = a.key_places(1).expect("the four places");
+        assert!(p.enter.live && p.enter.word == want, "{label} {text}: {:?}", p.enter);
+    }
+}
+
 #[test]
 fn enter_says_open_where_a_row_opens_and_a_sentence_goes_to_the_path_line() {
     let group = |w: &str, k: HintKey| vec![(format!("{w} "), false, vec![]), ("k".to_string(), true, vec![k])];

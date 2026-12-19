@@ -89,8 +89,7 @@ fn left_and_right_flip_a_setting_found_in_the_results() {
     let (x, _, size, _) = word(&s, &page);
     assert!(x > W / 2.0 && size == spark_dialog::draw::Size::Small, "{page} at {x}");
     picture(&a, W, H, "116-results-lit");
-    // the arrow toward "on": Left today, Right once arc 1 draws off then on (line 046); the other keeps it
-    a.hint_key(HintKey::Left);
+    // Right turns it on, as its cells stand, off then on (line 046)
     a.hint_key(HintKey::Right);
     assert!(pump(&mut a, &rx, |_| !calls.lock().unwrap().is_empty()), "an arrow turns it on");
     assert_eq!(calls.lock().unwrap()[0]["arguments"]["state"], "on");

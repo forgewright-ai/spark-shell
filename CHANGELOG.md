@@ -14,6 +14,9 @@
 - The test suite passes on macOS with a temporary folder of your own
   set: a video played over full screen never gave full screen back
   there, as the way back refused the folder macOS gave the files page.
+- The key row lights "change" on every switch and choice the arrows
+  change, and names Enter on a switch ("turn on", "turn off"). A
+  switch's arrows match its cells: Right turns it on, Left turns it off.
 
 ## v0.231
 
