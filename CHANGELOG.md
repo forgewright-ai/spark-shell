@@ -18,6 +18,8 @@
 - The key row lights "change" on every switch and choice the arrows
   change, and names Enter on a switch ("turn on", "turn off"). A
   switch's arrows match its cells: Right turns it on, Left turns it off.
+- In a narrow window Esc says "back" when "back to settings" does not
+  fit, instead of drawing it over the Enter key.
 
 ## v0.231.1
 

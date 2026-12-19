@@ -1649,7 +1649,7 @@ impl Keys {
             let words = pen.fit(said, Size::Small, g.inset + self.room - x);
             pen.text(x, base, &words, Size::Small, t.ink, false);
         }
-        for (i, (_, place)) in places.four().into_iter().enumerate() {
+        for (i, (slot, place)) in places.four().into_iter().enumerate() {
             if said.is_some() && i >= 2 {
                 break;
             }
@@ -1659,10 +1659,18 @@ impl Keys {
             let mut x = start;
             let w = pen.width(&place.key, Size::Small) + m.px(16.0);
             // a word too long for its quarter (a switch's "turn off" in large type, a narrow window) gives way whole and
-            // the chip stands alone, as a dim Enter's does: the places never move, and no word is cut
-            let fits = pen.width(&place.word, Size::Small) + m.px(8.0) + w <= cell;
-            if !place.word.is_empty() && fits {
-                x += pen.text(x, base, &place.word, Size::Small, ink, false) + m.px(8.0);
+            // the chip stands alone, as a dim Enter's does: the places never move, and no word is cut. Esc never loses
+            // its word: "back to settings" that does not fit says "back"
+            let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= cell;
+            let back;
+            let word = if fits(&place.word) || slot != crate::key_row::Slot::Esc {
+                place.word.as_str()
+            } else {
+                back = spark_theme::lang::trc("hint", "back");
+                back.as_str()
+            };
+            if !word.is_empty() && (fits(word) || slot == crate::key_row::Slot::Esc) {
+                x += pen.text(x, base, word, Size::Small, ink, false) + m.px(8.0);
             }
             if live {
                 pen.chip(x, base - m.px(15.0), w, m.px(21.0), t.lit);

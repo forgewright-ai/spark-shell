@@ -138,3 +138,25 @@ fn enter_says_open_where_a_row_opens_and_a_sentence_goes_to_the_path_line() {
     assert_eq!(p.status.as_deref(), Some("Pick a file (.png)"), "the key row holds keys only (line 101)");
     assert_eq!(p.more.len(), 1, "a key no place holds waits beside them: {p:?}");
 }
+
+/// After a jump to settings, Esc's word that does not fit its quarter is "back": never a cut word, never a bare Esc
+/// (#393, a 600 px window at 16 points).
+#[test]
+fn esc_says_back_where_back_to_a_page_does_not_fit() {
+    use spark_dialog::app::{View, SETTINGS_DEST};
+    use spark_dialog::scene;
+    let m = at_points(16.0);
+    let (w, h) = (600.0, 834.0);
+    let rows = std::fs::read_to_string(format!("{PAGES}/system.json")).unwrap();
+    let mut a = page_app("system", &rows, w, h);
+    a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+    a.pane_fits = scene::splits(&m, w);
+    a.wide = scene::wide(&m, w);
+    a.wide3 = scene::wide3(&m, w);
+    a.size = scene::size(&a, &m, w, h);
+    assert_eq!(a.hint()[0].0.trim(), "back to settings", "a jump");
+    let keys = key_words(&scene::build(&a, &nord(), &m, w, h, &[]));
+    let esc = keys.iter().find(|k| k.0 == "Esc").expect("Esc's chip").1;
+    let word: Vec<_> = keys.iter().filter(|k| k.1 < esc).map(|k| k.0.as_str()).collect();
+    assert_eq!(word, ["back"], "Esc's word: {keys:?}");
+}
