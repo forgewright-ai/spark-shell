@@ -2,6 +2,9 @@
 
 ## vnext
 
+- A running timer sits in the bar's center and its count rolls as the
+  volume's number does; the icons no longer move when it starts or ends.
+  Fixes #407.
 - A new home's folders are named in your language: Portuguese and
   Spanish get their own lowercase names, such as imagens and
   descargas. Folders you already have keep their names.

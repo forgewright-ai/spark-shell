@@ -496,18 +496,21 @@ bar_fact_due() {   # a reminder due: its sign alone, asking
 bar_timer_said() {   # bar_timer_said SECONDS<tab>WORDS -- _bts the time left, minutes until the last minute, then seconds; _btl its label
     _bts=$(timer_words_left "${1%%"$TAB"*}"); _btw=${1#*"$TAB"}
     if [ -n "$_btw" ]; then _btl=$(tl 'timer %s: %s left' "$(printf '%s' "$_btw" | cut_chars 28)" "$_bts"); else _btl=$(tl 'timer: %s left' "$_bts"); fi
+    # spark's bar: _btq the count in two digits at most and _btu its unit, hours past 99 minutes, so it rolls as a level's number (#407)
+    _btq=${1%%"$TAB"*}; _btu=s
+    if [ "$_btq" -gt 5940 ]; then _btq=$(( (_btq + 3599) / 3600 )); _btu=h; elif [ "$_btq" -gt 60 ]; then _btq=$(( (_btq + 59) / 60 )); _btu=m; fi
 }
 bar_timer_line() {   # bar_timer_line LINE SECONDS<tab>WORDS -> the line again, the timer's time left and label said anew and no other
     # module read: a timer's last minute, each second (#a5-timer). A whole line costs the loop about half a second
     bar_timer_said "$2"
-    printf '%s\n' "${1%,}" | jq -c --arg t "$_bts" --arg l "$_btl" \
-        'map(if .name == "timer" then (if has("full_text") then .full_text |= sub("[^>]*$"; " " + $t) else .text = $t end) | .label = $l else . end)' | sed 's/$/,/'
+    printf '%s\n' "${1%,}" | jq -c --arg t "$_bts" --arg l "$_btl" --argjson q "$_btq" --arg u "$_btu" \
+        'map(if .name == "timer" then (if has("full_text") then .full_text |= sub("[^>]*$"; " " + $t) else (.number = $q | .unit = $u) end) | .label = $l else . end)' | sed 's/$/,/'
 }
-bar_fact_timer() {   # the timer to end next, there only while a timer runs, beside the clock (#a5-timer)
+bar_fact_timer() {   # the timer to end next, there only while a timer runs, in the center of spark's bar (#a5-timer, #407)
     _btn=$(timer_next); [ -n "$_btn" ] || return 0
     bar_timer_said "$_btn"
     bar_sign "$BAR_TIMER" timer stopwatch
-    bar_fact timer "$_bg" "$_bts" 8 ok "$_btl"
+    _bv=$_btq; bar_fact timer "$_bg" '' 0 ok "$_btl" '' false "$_btu"
 }
 bar_fact_light() {   # the brightness, a level the bar sets: the focused screen's, and for spark's bar each screen's own
     lt=$(light_get); case $lt in ''|*[!0-9]*) return 0 ;; esac

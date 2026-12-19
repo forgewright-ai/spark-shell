@@ -57,6 +57,9 @@ const UNIT_MOST: usize = 2;
 const PART_GAP: i32 = 1;
 /// The module that gives way before the pad's room does: what plays, whose title is as long as its track's.
 pub const ELASTIC: &str = "media";
+/// The module that stands in the bar's center, never in the status: a running timer. Its start and its end move
+/// no other piece (#407).
+pub const CENTER: &str = "timer";
 /// A text cut for that room says four cells at least: with fewer it is left out, and the sign stands alone.
 const TEXT_LEAST: i32 = 4;
 /// The pad's cells that what plays leaves room for, at most: a pad with more windows folds them while a title shows.
@@ -365,10 +368,11 @@ impl Module {
             .map(|(port, level)| (format!("{}@{port}", self.name), Some(*level)))
     }
 
-    /// Every level the module has, each under its key: its own, or one for each screen.
+    /// Every level the module has, each under its key: its own, or one for each screen. A reading with no level
+    /// stands for it, so its number flows as a level's does: a running timer's count (#407).
     fn keyed(&self) -> Vec<(String, i32)> {
         if self.outputs.is_empty() {
-            return self.level.map(|l| (self.name.clone(), l)).into_iter().collect();
+            return self.level.or(self.reading).map(|l| (self.name.clone(), l)).into_iter().collect();
         }
         self.outputs.iter().map(|(port, level)| (format!("{}@{port}", self.name), *level)).collect()
     }
@@ -1425,6 +1429,8 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
             let level = scene.levels.level(&key).or(said);
             let control = module.pinned && level.is_some();
             let icon = crate::icons::shapes(&module.icon).is_some();
+            // a running timer's count is a number, drawn and rolled as a pinned level's is
+            let counts = module.name == CENTER && module.reading.is_some();
             let piece = Piece {
                 m: module,
                 key,
@@ -1433,14 +1439,16 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
                 level: level.unwrap_or(0),
                 reading: module.reading.or(level).unwrap_or(0),
                 gauge: control && module.gauge,
-                number: control,
-                text: module.cells,
+                number: control || counts,
+                text: if counts { 0 } else { module.cells },
             };
             if piece.cells() > 0 {
                 pieces.push(piece);
             }
         }
     }
+    // the timer stands in the center, out of the status: the status is fitted without it
+    let center = pieces.iter().position(|p| p.m.name == CENTER).map(|i| pieces.remove(i));
     // the pad's room, while it stands here: one cell after the run, then its grip and one cell (the pad's lengths at
     // the bar's text, 20 and 36 at 16 px, as the bar is 36 high: 14 ninths of the height, and 2 for their rounding)
     let room = scene
@@ -1527,6 +1535,18 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
     }
     // the room for the pad's windows: from one cell after the run
     lay.apps = Rect::new(run_end + cell, 0, (room_end - run_end - cell).max(0), h);
+    // the timer in the bar's center, where it clears the run, the pad's room as what plays keeps it, the mode's name
+    // and the status by a group's gap; else it is left out, and nothing moves for it
+    if let Some(p) = center {
+        let w = p.cells() * cell;
+        let at = (scene.width - w) / 2;
+        let pad = room.map_or(0, |r| least + (r.cells.clamp(1, PAD_MOST) - 1) * h);
+        if at >= run_end + GROUP_GAP * cell + pad && at + w + GROUP_GAP * cell <= room_end {
+            parts(&mut lay, scene, &p, at);
+        } else {
+            dropped.push(p.m.name.clone());
+        }
+    }
 
     let mut x = start;
     if let (Some(sign), true) = (note, cells > 0) {
@@ -1575,103 +1595,108 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
             });
         }
         before = Some(p.m);
-        let state = p.m.state;
-        let sets = (p.m.set && scene.levels.level(&p.key).is_some()).then(|| p.key.clone());
-        let part = |word: &str, rect: Rect, kind: Kind, tone: Tone, what: What| Target {
-            state,
-            sets: sets.clone(),
-            ..Target::new(
-                format!("{}.{word}", p.m.name),
-                rect,
-                kind,
-                p.m.title_on(scene.output),
-                tone,
-                what,
-                To::Shell {
-                    name: p.m.name.clone(),
-                    instance: word.into(),
-                },
-            )
-        };
-        let end = x + p.cells() * cell;
-        // the sign and the text of a module that says toggle switch something in place; any other open something
-        let switch = if p.m.toggle { Kind::Toggle } else { Kind::Open };
-        // a module with no sign says its state on its text: red for what is wrong, the attention color for what asks
-        let worded = if p.sign.is_empty() && !p.icon { state.sign() } else { state.text() };
-        if p.icon {
-            let w = ICON_CELLS * cell;
-            let icon = What::Icon(p.m.icon.clone());
-            lay.targets.push(part("name", Rect::new(x, 0, w, h), switch, state.sign(), icon));
-            x += w + PART_GAP * cell;
-        } else if !p.sign.is_empty() {
-            let w = p.sign.len() as i32 * cell;
-            let sign = What::Text {
-                glyphs: p.sign.clone(),
-                bold: false,
-            };
-            lay.targets.push(part("name", Rect::new(x, 0, w, h), switch, state.sign(), sign));
-            x += w + PART_GAP * cell;
-        }
-        if p.gauge {
-            // with no device the gauge stands empty, and sets nothing
-            let (kind, full) = match state {
-                State::Missing => (Kind::Open, 0),
-                _ if p.m.set => (Kind::Level, full_cells(p.level)),
-                _ => (Kind::Open, full_cells(p.level)),
-            };
-            let gauge = What::Gauge { full };
-            lay.targets
-                .push(part("gauge", Rect::new(x, 0, GAUGE_CELLS * cell, h), kind, state.gauge(), gauge));
-            x += (GAUGE_CELLS + PART_GAP) * cell;
-        }
-        let unit = p.m.units();
-        let room = DIGIT_CELLS + unit.len() as i32;
-        if p.number {
-            if state == State::Missing {
-                // a dash in the middle of the number's cells: no device, no level
-                let dash = What::Text {
-                    glyphs: vec![NO_LEVEL.into()],
-                    bold: false,
-                };
-                let rect = Rect::new(x + (room - 1) / 2 * cell, 0, cell, h);
-                lay.targets.push(part("pct", rect, Kind::Open, Tone::Dim, dash));
-            } else if state.numbered() {
-                // as wide as it is drawn: its digits and its unit, from the left
-                let shown = number(p.reading, &unit).iter().filter(|g| g.is_some()).count() as i32;
-                let number = What::Number {
-                    module: p.key.clone(),
-                    level: p.reading,
-                    x,
-                    unit,
-                };
-                lay.targets
-                    .push(part("pct", Rect::new(x, 0, shown * cell, h), Kind::Open, state.text(), number));
-            }
-            x += (room + PART_GAP) * cell;
-        }
-        let said = glyphs(&p.m.text);
-        let kept = p.text.max(0) as usize;
-        if kept > 0 && !p.m.text.trim().is_empty() {
-            // a text longer than the cells it has, its own or what the pad's room left it, rolls through them while
-            // its module is well (what plays, playing); in any other state it is cut, and ends in an ellipsis
-            let rect = Rect::new(x, 0, said.len().min(kept) as i32 * cell, h);
-            let text = if crate::roll::rolls(said.len(), kept) && state == State::Ok {
-                What::Roll {
-                    glyphs: said,
-                    module: p.m.name.clone(),
-                }
-            } else {
-                What::Text {
-                    glyphs: crate::roll::cut(&said, kept),
-                    bold: p.m.bold,
-                }
-            };
-            lay.targets.push(part("text", rect, switch, worded, text));
-        }
-        x = end;
+        parts(&mut lay, scene, p, x);
+        x += p.cells() * cell;
     }
     lay.dropped = dropped;
     lay
+}
+
+/// A module's parts drawn from x: its sign or icon, its gauge, its number and its text, each a target.
+fn parts(lay: &mut Layout, scene: &Scene, p: &Piece, mut x: i32) {
+    let (cell, h) = (lay.cell, lay.height);
+    let state = p.m.state;
+    let sets = (p.m.set && scene.levels.level(&p.key).is_some()).then(|| p.key.clone());
+    let part = |word: &str, rect: Rect, kind: Kind, tone: Tone, what: What| Target {
+        state,
+        sets: sets.clone(),
+        ..Target::new(
+            format!("{}.{word}", p.m.name),
+            rect,
+            kind,
+            p.m.title_on(scene.output),
+            tone,
+            what,
+            To::Shell {
+                name: p.m.name.clone(),
+                instance: word.into(),
+            },
+        )
+    };
+    // the sign and the text of a module that says toggle switch something in place; any other open something
+    let switch = if p.m.toggle { Kind::Toggle } else { Kind::Open };
+    // a module with no sign says its state on its text: red for what is wrong, the attention color for what asks
+    let worded = if p.sign.is_empty() && !p.icon { state.sign() } else { state.text() };
+    if p.icon {
+        let w = ICON_CELLS * cell;
+        let icon = What::Icon(p.m.icon.clone());
+        lay.targets.push(part("name", Rect::new(x, 0, w, h), switch, state.sign(), icon));
+        x += w + PART_GAP * cell;
+    } else if !p.sign.is_empty() {
+        let w = p.sign.len() as i32 * cell;
+        let sign = What::Text {
+            glyphs: p.sign.clone(),
+            bold: false,
+        };
+        lay.targets.push(part("name", Rect::new(x, 0, w, h), switch, state.sign(), sign));
+        x += w + PART_GAP * cell;
+    }
+    if p.gauge {
+        // with no device the gauge stands empty, and sets nothing
+        let (kind, full) = match state {
+            State::Missing => (Kind::Open, 0),
+            _ if p.m.set => (Kind::Level, full_cells(p.level)),
+            _ => (Kind::Open, full_cells(p.level)),
+        };
+        let gauge = What::Gauge { full };
+        lay.targets
+            .push(part("gauge", Rect::new(x, 0, GAUGE_CELLS * cell, h), kind, state.gauge(), gauge));
+        x += (GAUGE_CELLS + PART_GAP) * cell;
+    }
+    let unit = p.m.units();
+    let room = DIGIT_CELLS + unit.len() as i32;
+    if p.number {
+        if state == State::Missing {
+            // a dash in the middle of the number's cells: no device, no level
+            let dash = What::Text {
+                glyphs: vec![NO_LEVEL.into()],
+                bold: false,
+            };
+            let rect = Rect::new(x + (room - 1) / 2 * cell, 0, cell, h);
+            lay.targets.push(part("pct", rect, Kind::Open, Tone::Dim, dash));
+        } else if state.numbered() {
+            // as wide as it is drawn: its digits and its unit, from the left
+            let shown = number(p.reading, &unit).iter().filter(|g| g.is_some()).count() as i32;
+            let number = What::Number {
+                module: p.key.clone(),
+                level: p.reading,
+                x,
+                unit,
+            };
+            lay.targets
+                .push(part("pct", Rect::new(x, 0, shown * cell, h), Kind::Open, state.text(), number));
+        }
+        x += (room + PART_GAP) * cell;
+    }
+    let said = glyphs(&p.m.text);
+    let kept = p.text.max(0) as usize;
+    if kept > 0 && !p.m.text.trim().is_empty() {
+        // a text longer than the cells it has, its own or what the pad's room left it, rolls through them while
+        // its module is well (what plays, playing); in any other state it is cut, and ends in an ellipsis
+        let rect = Rect::new(x, 0, said.len().min(kept) as i32 * cell, h);
+        let text = if crate::roll::rolls(said.len(), kept) && state == State::Ok {
+            What::Roll {
+                glyphs: said,
+                module: p.m.name.clone(),
+            }
+        } else {
+            What::Text {
+                glyphs: crate::roll::cut(&said, kept),
+                bold: p.m.bold,
+            }
+        };
+        lay.targets.push(part("text", rect, switch, worded, text));
+    }
 }
 
 /// A click as swaybar writes it to the status program: the module and its part, the button, and where, in
@@ -6783,5 +6808,57 @@ mod tests {
         assert!(k.gone(third), "no enter on the keyer since: the keys go back");
         k.off();
         assert!(!k.gone(third), "given back already: the wait finds nothing");
+    }
+
+    /// A running timer stands in the bar's center: the status keeps every x it has without one (#407).
+    #[test]
+    fn a_running_timer_stands_in_the_center_and_moves_nothing() {
+        let timer = r#"{"name":"timer","group":"time","sign":"⏱","icon":"stopwatch","text":"","cells":0,"bold":false,"state":"ok","number":4,"unit":"m","set":false,"pinned":false,"label":"timer: 4 min left"},
+        {"name":"clock""#;
+        let with = SHEET.replacen(r#"{"name":"clock""#, timer, 1);
+        let at = |l: &Layout| -> Vec<(String, Rect)> {
+            l.targets
+                .iter()
+                .filter(|t| !t.id.starts_with("timer."))
+                .map(|t| (t.id.clone(), t.rect))
+                .collect()
+        };
+        for width in [1200, 1920] {
+            let (quiet, running) = (sheet(width), lay(width, &mods(&with), &five()));
+            assert_eq!(at(&running), at(&quiet), "{width}: no other piece moves");
+            assert_eq!((running.apps, &running.dropped), (quiet.apps, &quiet.dropped), "{width}");
+            let timer: Vec<&Target> = running.targets.iter().filter(|t| t.id.starts_with("timer.")).collect();
+            assert_eq!(timer.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["timer.name", "timer.pct"]);
+            // its icon, a cell, its number's two digits and its unit: six cells, centered on the bar
+            assert_eq!(timer[0].rect.x, (width - 6 * M.cell) / 2, "{width}: in the center");
+            let keys: Vec<i32> = running.targets.iter().map(|t| t.rect.x).collect();
+            assert!(keys.windows(2).all(|k| k[0] <= k[1]), "{width}: the keys still go left to right");
+        }
+        // no room in the center: the timer is left out, and still nothing moves
+        let narrow = lay(834, &mods(&with), &five());
+        assert_eq!(at(&narrow), at(&sheet(834)));
+        assert!(narrow.dropped.contains(&"timer".to_string()));
+        assert!(!narrow.targets.iter().any(|t| t.id.starts_with("timer.")));
+    }
+
+    /// The timer's count rolls through the bar's one number flow, as the volume's percentage does (#407).
+    #[test]
+    fn a_running_timers_count_flows_as_a_level_does() {
+        let line = |n: i32, unit: &str| {
+            mods(&format!(
+                r#"[{{"name":"timer","group":"time","icon":"stopwatch","number":{n},"unit":"{unit}","label":"timer"}},{{"name":"clock","group":"time","text":"13:29","cells":5}}]"#
+            ))
+        };
+        let mut levels = levels_of(&line(5, "m"));
+        assert_eq!(levels.flow("timer", 0), None, "the first line draws it still");
+        assert!(levels.said(&line(4, "m"), 1000));
+        assert_eq!(levels.flow("timer", 1000), Some(Flow { from: 5, to: 4, part: 0.0 }));
+        assert_eq!(levels.flow("timer", 1000 + FLOW_MS), None);
+        let l = laid(&line(4, "m"), &levels);
+        let pct = &l.targets[l.find("timer.pct").expect("its number")];
+        assert!(matches!(&pct.what, What::Number { module, level: 4, unit, .. } if module == "timer" && unit == &["m"]));
+        // the last minute: seconds, each line one less, through the same flow
+        assert!(levels.said(&line(59, "s"), 2000) && levels.said(&line(58, "s"), 3000));
+        assert_eq!(levels.flow("timer", 3000), Some(Flow { from: 59, to: 58, part: 0.0 }));
     }
 }
