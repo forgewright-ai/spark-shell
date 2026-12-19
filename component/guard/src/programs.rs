@@ -2,19 +2,22 @@
 //! (/proc/PID/comm, fifteen bytes at most): reading it never waits on the process, as its command line can.
 //! The desktop's own are never chosen: a name on the keep list, the guard, and the guard's ancestors, which
 //! are the session the desktop runs in. A name alone is not enough to be kept, as a process names itself:
-//! the file it runs (/proc/PID/exe) has a kept name too. The kept names that are scripts run an interpreter,
-//! so they are told apart and kept by name. Among the rest the kernel's own rank decides (/proc/PID/oom_score), so a program's hints
+//! the file it runs (/proc/PID/exe) has a kept name too. A kept script runs an interpreter, so it is kept only
+//! where an interpreter runs the script's own file. Among the rest the kernel's own rank decides (/proc/PID/oom_score), so a program's hints
 //! are honored, and of two at one rank the larger goes first. Every user's processes are ranked: when the
 //! first is not the person's, stopping theirs would free little and end much, and it is left to the kernel.
 
 use crate::memory::{parse_number, read_into};
 use std::fmt::Write;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 const NAME_MOST: usize = 15; // the kernel cuts a name here
 const ANCESTORS_MOST: usize = 64; // no session is nested deeper
 const FILE_MOST: usize = 4096; // a /proc file's start: stat, status, comm, statm and oom_score fit
 const LIST_MOST: usize = 65536; // a cgroup.procs file
+/// What a kept script runs: the shells spark-shell's `#!/bin/sh` may be, and python3 for the notifications server.
+const INTERPRETERS: [&[u8]; 8] = [b"sh", b"dash", b"bash", b"ash", b"busybox", b"mksh", b"ksh", b"python3"];
 
 /// One process the guard may stop: its pid, the tick it started at (with the pid, that process and no later
 /// one) and its name.
@@ -62,7 +65,7 @@ pub struct Programs {
     me: u32,
     own: i32,
     keep: Vec<Vec<u8>>,
-    scripts: Vec<Vec<u8>>,
+    scripts: Vec<(Vec<u8>, PathBuf)>,
     pids: Vec<i32>,
     ancestors: Vec<i32>,
     file: Vec<u8>,
@@ -71,9 +74,15 @@ pub struct Programs {
 
 impl Programs {
     /// `list`, when given, is a cgroup's cgroup.procs: only its processes are looked at. `me` is the person,
-    /// `own` the guard's pid, `keep` the names never stopped, `scripts` the ones of them that are scripts.
+    /// `own` the guard's pid, `keep` the names never stopped, `scripts` the ones of them that are scripts, each
+    /// NAME=FILE: the script's own file, which an interpreter has to run for the name to be kept.
     pub fn new(proc: &Path, list: Option<PathBuf>, me: u32, own: i32, keep: &[String], scripts: &[String]) -> Programs {
-        let cut = |names: &[String]| names.iter().map(|name| name.as_bytes()[..name.len().min(NAME_MOST)].to_vec()).collect();
+        let cut = |name: &str| name.as_bytes()[..name.len().min(NAME_MOST)].to_vec();
+        let scripts = scripts
+            .iter()
+            .filter_map(|script| script.split_once('='))
+            .map(|(name, file)| (cut(name), std::fs::canonicalize(file).unwrap_or_else(|_| PathBuf::from(file))))
+            .collect();
         let mut path = proc.to_string_lossy().into_owned();
         let root_len = path.len();
         path.reserve(64);
@@ -83,8 +92,8 @@ impl Programs {
             list,
             me,
             own,
-            keep: cut(keep),
-            scripts: cut(scripts),
+            keep: keep.iter().map(|name| cut(name)).collect(),
+            scripts,
             pids: Vec::with_capacity(4096),
             ancestors: Vec::with_capacity(ANCESTORS_MOST),
             file: vec![0; FILE_MOST],
@@ -140,12 +149,54 @@ impl Programs {
         Some((rank, Whose::Person(program)))
     }
 
-    /// A kept name, on a script or on a process that runs a kept file. One whose file cannot be read (it gave
-    /// up being looked into, as a keeper of secrets does) is kept by its name: of the two mistakes, the guard
-    /// makes the one that ends nothing of the desktop's.
+    /// A kept name, on a process that runs a kept file, or on an interpreter that runs a kept script's own file.
+    /// One whose file cannot be read (it gave up being looked into, as a keeper of secrets does) is kept by its
+    /// name, unless the name is a script's: of the two mistakes, the guard makes the one that ends nothing of
+    /// the desktop's.
     fn kept(&mut self, pid: i32, program: &Program) -> bool {
         let name = program.name();
-        self.on_keep_list(name) && (self.scripts.iter().any(|script| script == name) || self.runs_a_kept_file(pid).unwrap_or(true))
+        if !self.on_keep_list(name) {
+            return false;
+        }
+        match self.scripts.iter().position(|(script, _)| script == name) {
+            Some(script) => self.runs_the_script(pid, script),
+            None => self.runs_a_kept_file(pid).unwrap_or(true),
+        }
+    }
+
+    /// The process runs an interpreter (by /proc/PID/exe, the file the kernel ran, which a process cannot
+    /// rename) and the interpreter's script is this script's own file, its path resolved from the process's
+    /// own folder. The command line is read only here, for a kept script's name on an interpreter: a handful
+    /// of processes, as reading a thrashing one's can wait.
+    fn runs_the_script(&mut self, pid: i32, script: usize) -> bool {
+        let Ok(file) = self.link(pid, "exe") else { return false };
+        let Some(name) = file.file_name() else { return false };
+        let name = name.as_encoded_bytes();
+        let name = name.strip_suffix(b" (deleted)").unwrap_or(name);
+        let interpreter = INTERPRETERS
+            .iter()
+            .any(|&known| name == known || (known == b"python3" && name.strip_prefix(known).is_some_and(|minor| minor.first() == Some(&b'.'))));
+        if !interpreter {
+            return false;
+        }
+        let Some(argument) = self.read(pid, "cmdline").and_then(script_argument).map(<[u8]>::to_vec) else {
+            return false;
+        };
+        let argument = PathBuf::from(std::ffi::OsStr::from_bytes(&argument));
+        let path = if argument.is_absolute() {
+            argument
+        } else {
+            let Ok(folder) = self.link(pid, "cwd") else { return false };
+            folder.join(argument)
+        };
+        std::fs::canonicalize(path).is_ok_and(|path| path == self.scripts[script].1)
+    }
+
+    /// Where a /proc/PID link leads.
+    fn link(&mut self, pid: i32, file: &str) -> std::io::Result<PathBuf> {
+        self.path.truncate(self.root_len);
+        write!(self.path, "/{pid}/{file}").map_err(|_| std::io::ErrorKind::InvalidInput)?;
+        std::fs::read_link(&self.path)
     }
 
     fn on_keep_list(&self, name: &[u8]) -> bool {
@@ -154,9 +205,7 @@ impl Programs {
 
     /// None where the kernel does not let the person read which file the process runs.
     fn runs_a_kept_file(&mut self, pid: i32) -> Option<bool> {
-        self.path.truncate(self.root_len);
-        write!(self.path, "/{pid}/exe").ok()?;
-        let file = match std::fs::read_link(&self.path) {
+        let file = match self.link(pid, "exe") {
             Ok(file) => file,
             Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => return None,
             Err(_) => return Some(false),
@@ -238,6 +287,14 @@ impl Programs {
     }
 }
 
+/// An interpreter's script in its command line (NUL between words): the first word after its own name that is
+/// no option, as in `sh FILE ...` and `python3 -I FILE ...`. None for `sh -c WORDS`, whose words are no file.
+fn script_argument(cmdline: &[u8]) -> Option<&[u8]> {
+    let mut words = cmdline.split(|&b| b == 0).skip(1);
+    let word = words.find(|word| !word.starts_with(b"-") || *word == b"-c")?;
+    (word != b"-c" && !word.is_empty()).then_some(word)
+}
+
 fn parse_pid(text: &[u8]) -> Option<i32> {
     if text.is_empty() || !text.iter().all(u8::is_ascii_digit) {
         return None;
@@ -261,9 +318,24 @@ mod tests {
             let dir = std::env::temp_dir().join(format!("spark-guard-{}-{test}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
+            fs::create_dir_all(dir.join("install/lib")).unwrap();
+            fs::write(dir.join("install/lib/notify.py"), "").unwrap();
             let proc = Proc(dir);
             proc.process(GUARD, "spark-guard", ME, 1, 0, 100);
             proc
+        }
+
+        /// The install's own script, the one `spark-notify` names.
+        fn script(&self) -> PathBuf {
+            self.0.join("install/lib/notify.py")
+        }
+
+        /// A process's command line, its words apart, and the folder it runs in.
+        fn command(&self, pid: i32, words: &[&str], folder: &Path) {
+            let dir = self.0.join(pid.to_string());
+            fs::write(dir.join("cmdline"), words.iter().map(|word| format!("{word}\0")).collect::<String>()).unwrap();
+            let _ = fs::remove_file(dir.join("cwd"));
+            std::os::unix::fs::symlink(folder, dir.join("cwd")).unwrap();
         }
 
         fn process(&self, pid: i32, name: &str, uid: u32, parent: i32, score: u64, resident: u64) {
@@ -295,7 +367,7 @@ mod tests {
 
         fn programs(&self, keep: &[&str]) -> Programs {
             let keep: Vec<String> = keep.iter().map(|name| name.to_string()).collect();
-            Programs::new(&self.0, None, ME, GUARD, &keep, &["spark-notify".to_string()])
+            Programs::new(&self.0, None, ME, GUARD, &keep, &[format!("spark-notify={}", self.script().display())])
         }
 
         /// The name of the program to stop, or the choice that is none.
@@ -399,12 +471,55 @@ mod tests {
     }
 
     #[test]
-    fn a_kept_script_is_kept_by_its_name_whatever_runs_it() {
+    fn a_kept_script_is_kept_where_its_interpreter_runs_its_own_file() {
         let proc = Proc::new("script");
         proc.process(100, "spark-notify", ME, 1, 999, 900000);
         proc.runs(100, "/usr/bin/python3.13");
+        proc.command(100, &["python3", "-I", &proc.script().display().to_string(), "state"], Path::new("/"));
+        proc.process(101, "spark-notify", ME, 1, 998, 900000);
+        proc.runs(101, "/usr/bin/dash");
+        proc.command(101, &["/bin/sh", "lib/notify.py"], &proc.0.join("install")); // by a path from its own folder
         assert_eq!(proc.chosen(&["spark-notify"]), Err(Choice::Nothing));
         assert_eq!(proc.chosen(&[]), stop("spark-notify"));
+    }
+
+    #[test]
+    fn a_kept_script_name_on_a_program_that_is_no_interpreter_is_not_kept() {
+        let proc = Proc::new("not-interpreter");
+        proc.process(100, "spark-notify", ME, 1, 999, 900000);
+        proc.runs(100, "/opt/hog/hog");
+        proc.command(100, &["hog", &proc.script().display().to_string()], Path::new("/"));
+        proc.process(101, "editor", ME, 1, 1, 10);
+        assert_eq!(proc.chosen(&["spark-notify"]), stop("spark-notify"));
+    }
+
+    #[test]
+    fn an_interpreter_that_runs_another_file_of_the_scripts_name_is_not_kept() {
+        let proc = Proc::new("other-file");
+        fs::create_dir_all(proc.0.join("tmp/x")).unwrap();
+        fs::write(proc.0.join("tmp/x/notify.py"), "").unwrap();
+        proc.process(100, "spark-notify", ME, 1, 999, 900000);
+        proc.runs(100, "/usr/bin/python3");
+        proc.command(100, &["python3", &proc.0.join("tmp/x/notify.py").display().to_string()], Path::new("/"));
+        proc.process(101, "spark-notify", ME, 1, 998, 900000);
+        proc.runs(101, "/bin/sh");
+        proc.command(101, &["sh", "-c", &proc.script().display().to_string()], Path::new("/")); // words, no file
+        proc.process(102, "spark-notify", ME, 1, 997, 900000);
+        proc.runs(102, "/usr/bin/python3");
+        proc.command(102, &["python3", "-I", "lib/notify.py"], &proc.0.join("tmp/x")); // the name, from another folder
+        let mut programs = proc.programs(&["spark-notify"]);
+        let first = the_one_to_stop(programs.choose(&[]));
+        let second = the_one_to_stop(programs.choose(&[first]));
+        let third = the_one_to_stop(programs.choose(&[first, second]));
+        assert_eq!([first.pid, second.pid, third.pid], [100, 101, 102]);
+    }
+
+    #[test]
+    fn a_scripts_argument_is_its_first_word_that_is_no_option() {
+        assert_eq!(script_argument(b"/bin/sh\0/opt/s/spark-shell\0bar\0status\0"), Some(&b"/opt/s/spark-shell"[..]));
+        assert_eq!(script_argument(b"python3\0-I\0/opt/s/lib/n.py\0"), Some(&b"/opt/s/lib/n.py"[..]));
+        assert_eq!(script_argument(b"sh\0-c\0/opt/s/spark-shell\0"), None);
+        assert_eq!(script_argument(b"sh\0"), None);
     }
 
     #[test]

@@ -456,7 +456,7 @@ tool_spec_desktop() {   # the layout, apps, about, system and undo tools
         system_export)      _ts=system _ta=export _th=f _tt='system export' _td='Save the installed software as a CycloneDX file.' ;;
         system_front)       _ts=system _ta=front _tp=name _tk=string _th=of _tt='system front NAME' _td='Put a running program'"'"'s newest window in front.' ;;
         system_measure)     _ts=system _ta=measure _th=rf _tt='system measure' _td='Measure what uses the disk again: your home by folder, the trash, the package cache and the app caches.' ;;
-        system_memory_guard) _ts=system _ta=memory-guard _tp=state _tk='on|off' _th='' _tt='system memory-guard STATE' _td='The memory guard: when available memory falls under its floor it stops one of your programs, never the desktop, and says which (on, the default), or it does nothing (off).' ;;
+        system_memory_guard) _ts=system _ta=memory-guard _tp=state _tk='on|off' _th=p _tt='system memory-guard STATE' _td='The memory guard: when available memory falls under its floor it stops one of your programs, never the desktop, and says which (on, the default), or it does nothing (off). A person turns it on or off.' ;;
         system_clean_packages) _ts=system _ta=clean-packages _th=ofp _tt='system clean packages' _td='Run the package manager'"'"'s clean of its download cache in a terminal window.' ;;
         system_end)         _ts=system _ta=end _tp=name _tk=string _th=df _tt='end NAME' _td='End a program: its processes and everything they started. Unsaved work is lost.' ;;
         system_force)       _ts=system _ta=force _tp=name _tk=string _th=df _tt='force NAME' _td='Force what an end left running to end at once. Offered only after an end that did not finish. Unsaved work is lost.' ;;
