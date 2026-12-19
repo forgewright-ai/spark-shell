@@ -1498,18 +1498,19 @@ fn an_apps_hidden_is_set_as_every_switch_is() {
         row(&build(&a, &nord(), &m, 600.0, 760.0, &[]), "natural scroll")
     };
     assert_eq!(row(&scene(&mut a, 600.0, 800.0), "hidden"), setting(false), "drawn as a setting's switch");
-    a.option_at(hide, 0);
+    // the sides as the cells read: 0 off at the left, 1 on at the right (#393)
+    a.option_at(hide, 1);
     assert!(hidden(&a), "on");
     assert_eq!(row(&scene(&mut a, 600.0, 800.0), "hidden"), setting(true));
-    a.option_at(hide, 0);
-    assert!(hidden(&a), "on already: nothing to set");
     a.option_at(hide, 1);
+    assert!(hidden(&a), "on already: nothing to set");
+    a.option_at(hide, 0);
     assert!(!hidden(&a), "off");
     (a.in_list, a.sel) = (true, hide);
-    a.left();
-    assert!(hidden(&a), "Left: on");
     a.right();
-    assert!(!hidden(&a), "Right: off");
+    assert!(hidden(&a), "Right: on");
+    a.left();
+    assert!(!hidden(&a), "Left: off");
     a.typed(' ');
     assert!(hidden(&a), "Space flips it");
     assert!(matches!(a.apps.page, Page::Details(_)) && a.sel == hide, "the page and the light stay");
