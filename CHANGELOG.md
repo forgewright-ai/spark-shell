@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- Force on System's running page no longer says "end it first" about
+  a program still running after end, while home reads its rows.
+
 ## v0.229.2
 
 - Tests and CI only; nothing you see changes.
