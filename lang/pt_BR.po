@@ -10847,6 +10847,9 @@ msgstr "%s encerrado"
 msgid "%s could not be forced: %s still running"
 msgstr "não foi possível forçar %s: %s ainda em execução"
 
+msgid "what is left of %s could not be read"
+msgstr "não foi possível ler o que resta de %s"
+
 msgid "%s forced to end"
 msgstr "%s foi forçado a encerrar"
 
