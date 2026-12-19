@@ -49,7 +49,8 @@
           "sooner",
           "later"
         ]
-      }
+      },
+      "line": "how long the screen stays on when nobody uses it."
     },
     {
       "sign": "blank",
@@ -98,7 +99,8 @@
           "sooner",
           "later"
         ]
-      }
+      },
+      "line": "how long after the screen goes dark the session locks."
     }
   ],
   "short": [

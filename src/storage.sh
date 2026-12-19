@@ -38,12 +38,14 @@ storage_free() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 { printf "%s", $4 }'; } 
 storage_kb() { case ${1:-0} in *[!0-9]*) return 0 ;; esac; files_size $(( ${1:-0} * 1024 )); }   # storage_kb KB -> 3.1 GB; nothing for a word that is no number (df gives a column of another where a source has a space)
 storage_here() { read_once storage.here storage_here_now; }   # -> "476.9 GB, 120.3 GB free"
 storage_here_now() {
-    df -Pk / 2>/dev/null | awk 'NR == 2 { print $2, $4 }' > "$TMP/df.here"
+    storage_df > "$TMP/df.here"
     read -r _st _sf 2>/dev/null < "$TMP/df.here" && [ -n "${_sf:-}" ] || return 0
     printf '%s, %s\n' "$(storage_kb "$_st")" "$(tl '%s free' "$(storage_kb "$_sf")")"
 }
+storage_df() { read_once storage.df storage_df_now; }   # -> the system disk's KB in all and KB free, df asked once a rows read
+storage_df_now() { df -Pk / 2>/dev/null | awk 'NR == 2 { print $2, $4 }'; }
 storage_space() {   # -> "120.3 GB free of 476.9 GB": the system disk's free space as a fact's value (line 154)
-    df -Pk / 2>/dev/null | awk 'NR == 2 { print $2, $4 }' > "$TMP/df.space"
+    storage_df > "$TMP/df.space"
     read -r _sst _ssf 2>/dev/null < "$TMP/df.space" && [ -n "${_ssf:-}" ] || return 0
     tl '%s free of %s' "$(storage_kb "$_ssf")" "$(storage_kb "$_sst")"; echo
 }

@@ -25,7 +25,8 @@
       "columns": [],
       "children": null,
       "group": "place",
-      "row_kind": "does"
+      "row_kind": "does",
+      "line": "the bar along the bottom of the screen."
     },
     {
       "id": "bar:off",
@@ -39,7 +40,8 @@
       "columns": [],
       "children": null,
       "group": "place",
-      "row_kind": "does"
+      "row_kind": "does",
+      "line": "no bar: the whole screen is for your windows. Super still opens home."
     },
     {
       "id": "bar:row:size",
@@ -209,7 +211,8 @@
         ],
         "kind": "size"
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how large the words and signs on the bar are; auto follows the text."
     },
     {
       "id": "bar:row:workspaces",
@@ -274,7 +277,8 @@
           "more"
         ]
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how many workspaces the bar shows a number for."
     },
     {
       "id": "bar:row:show",
@@ -314,7 +318,8 @@
         ],
         "kind": "list"
       },
-      "row_kind": "choice"
+      "row_kind": "choice",
+      "line": "the places on the bar as icons, as names, or as the theme draws them."
     },
     {
       "id": "bar:row:tray",
@@ -340,7 +345,8 @@
           }
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "the icons other apps put on the bar, such as a chat app."
     },
     {
       "id": "bar:row:motion",
@@ -366,7 +372,8 @@
           }
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "the bar moves as things change: a gauge fills, a sign fades."
     },
     {
       "id": "bar:row:pad-place",
@@ -416,7 +423,8 @@
         ],
         "kind": "list"
       },
-      "row_kind": "choice"
+      "row_kind": "choice",
+      "line": "where the pad of minimized windows stands."
     },
     {
       "id": "bar:row:pad-width",
@@ -470,7 +478,8 @@
         ],
         "number": true
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how wide the pad is along its edge."
     },
     {
       "id": "bar:row:pad-side",
@@ -516,7 +525,8 @@
         ],
         "number": true
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how wide the pad is when it stands at a side."
     },
     {
       "id": "bar:row:pad-height",
@@ -566,7 +576,8 @@
         ],
         "number": true
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how tall the pad is."
     },
     {
       "id": "bar:row:pad-show",
@@ -606,7 +617,8 @@
         ],
         "kind": "list"
       },
-      "row_kind": "choice"
+      "row_kind": "choice",
+      "line": "the windows on the pad as icons, as names, or as the theme draws them."
     },
     {
       "id": "bar:row:pad-band",
@@ -632,7 +644,8 @@
           }
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "a band of the theme color behind the pad."
     }
   ],
   "short": [

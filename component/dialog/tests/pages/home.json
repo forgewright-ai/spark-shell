@@ -170,7 +170,8 @@
         ],
         "kind": "size"
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how large the words in home are."
     },
     {
       "id": "home:row:show",
@@ -210,7 +211,8 @@
         ],
         "kind": "list"
       },
-      "row_kind": "choice"
+      "row_kind": "choice",
+      "line": "apps as icons, as names, or both."
     },
     {
       "id": "home:row:app-spacing",
@@ -247,7 +249,8 @@
           "more"
         ]
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how much air stands between the apps."
     },
     {
       "id": "home:row:semantic",
@@ -268,6 +271,33 @@
         },
         "turn_off": {
           "name": "home_semantic",
+          "arguments": {
+            "state": "off"
+          }
+        }
+      },
+      "row_kind": "switch",
+      "line": "search finds what words mean, not only the words."
+    },
+    {
+      "id": "home:row:previews",
+      "sign": "blank",
+      "text": "show previews",
+      "tool": null,
+      "more": [],
+      "columns": [],
+      "children": null,
+      "group": "search",
+      "switch": {
+        "on": false,
+        "turn_on": {
+          "name": "home_previews",
+          "arguments": {
+            "state": "on"
+          }
+        },
+        "turn_off": {
+          "name": "home_previews",
           "arguments": {
             "state": "off"
           }
@@ -299,7 +329,8 @@
           }
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "home keeps what you copy, to paste it again later."
     },
     {
       "id": "home:row:attach",
@@ -325,7 +356,8 @@
           }
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "a file can go with a question to spark."
     },
     {
       "id": "home:row:types",
@@ -344,7 +376,8 @@
       ],
       "children": null,
       "group": "ask",
-      "row_kind": "text"
+      "row_kind": "text",
+      "line": "the kinds of file that can go with a question."
     },
     {
       "id": "home:row:model",
@@ -370,7 +403,8 @@
           }
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "spark answers questions here; off, home only finds."
     },
     {
       "id": "home:row:talk",
@@ -384,7 +418,8 @@
       "columns": [],
       "children": null,
       "group": "ask",
-      "row_kind": "does"
+      "row_kind": "does",
+      "line": "how you talk to spark: a click on the mic, or off."
     }
   ],
   "short": [
@@ -392,6 +427,7 @@
     "home:row:show",
     "home:row:app-spacing",
     "home:row:semantic",
+    "home:row:previews",
     "home:row:clipboard",
     "home:row:attach",
     "home:row:types",
