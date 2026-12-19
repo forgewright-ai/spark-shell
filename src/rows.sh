@@ -1111,9 +1111,10 @@ provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN
     printf '%s\n' "$_id$US$_sg$US$_tx$US$_tn$US$_ag$US${5:-}"
 }
 provide_clock_rows() {   # the calendar's clock: the timers and the stopwatch (#a5-timer), then one row that opens the time's settings
-    provide_rows clock settings | jq -c --arg state "$(time_zone), $(time_sync)" --argjson ends "$(timer_ends)" '{title: "clock", state: $state,
+    provide_rows clock settings | jq -c --arg state "$(time_zone), $(time_sync)" --argjson ends "$(timer_ends)" --argjson since "$(stopwatch_since)" '{title: "clock", state: $state,
         rows: ([.rows[] | select(.id | startswith("clock:row:timer-"))
-                | (.tool.arguments.name // "") as $i | if (.tool.name // "") == "timer_pause" and $ends[$i] != null then .until = $ends[$i] else . end]
+                | (.tool.arguments.name // "") as $i | if (.tool.name // "") == "timer_pause" and $ends[$i] != null then .until = $ends[$i] else . end
+                | if .id == "clock:row:timer-stopwatch" and $since != null then .since = $since else . end]
             + [{id: "clock:settings", sign: "opens", text: "time", tool: null, more: [], columns: [$state], children: "spark-shell://clock/rows/settings", group: null}])}
         | .short = [.rows[].id]'
 }

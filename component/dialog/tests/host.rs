@@ -5352,6 +5352,31 @@ fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
 }
 
 #[test]
+fn a_running_stopwatch_counts_each_second_on_screen() {
+    // #406: the stopwatch's time came only with the provider's rows, read again every 3 s or so, so its seconds
+    // jumped (5, 8, 10, 11). Its row says when it would have read zero, and the dialog counts it up each second
+    let (mut app, rx, tx) = app_with(&["clock"]);
+    let tools = json!([{"name": "stopwatch_run", "title": "stopwatch run", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);
+    let since = 1_800_000_000u64;
+    let rows = json!({"title": "clock", "rows": [
+        {"id": "clock:sw", "sign": "blank", "text": "stopwatch 00:00", "tool": {"name": "stopwatch_run", "arguments": {}}, "more": [], "columns": [], "since": since, "children": null, "group": "timers"}], "short": []});
+    let seen = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(0, "clock", rows_stub("clock", tools, rows, seen), tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].rows.rows.is_empty()));
+    for s in 1..=3700u64 {
+        assert!(app.count_down_at(since + s), "second {s} asks for a redraw");
+        let want = if s >= 3600 {
+            format!("stopwatch {}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60)
+        } else {
+            format!("stopwatch {:02}:{:02}", s / 60, s % 60)
+        };
+        assert_eq!(app.providers[0].rows.rows[0].text, want, "second {s} drawn");
+        assert!(!app.count_down_at(since + s), "the same second asks nothing");
+    }
+}
+
+#[test]
 fn the_new_key_does_the_row_that_wears_it_and_help_starts_with_the_page() {
     let (mut app, rx, tx) = app_with(&["notes"]);
     let tools =

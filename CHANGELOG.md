@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The stopwatch on the timer page counts every second instead of
+  jumping a few at a time. Fixes #406.
+
 ## v0.231.3
 
 - Enter on a picture that opens in home's own view shows it again;
