@@ -32,6 +32,11 @@ impl Panel {
         self.actions().len() + self.keys.len()
     }
 
+    /// Whether the panel lists no row at all.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     /// The page's key at row `i` of the panel: its words, its chip and its first action; none on one of the row's
     /// actions.
     pub fn key_at(&self, i: usize) -> Option<(String, String, HintKey)> {
