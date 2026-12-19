@@ -297,7 +297,7 @@ case "$*" in *--dest=ai.forgewright.SparkShell.Notifications\ *)   # bus.old: a 
     [ ! -e "$HOME/bus.old" ] || { echo "Error org.freedesktop.DBus.Error.ServiceUnknown: The name ai.forgewright.SparkShell.Notifications was not provided by any .service files" >&2; exit 1; }
     [ ! -e "$HOME/bus.refuse" ] || { echo "Error ai.forgewright.SparkShell.Notifications.Refused: spark-shell's own steps are for spark-shell alone" >&2; exit 1; } ;;
 esac
-f=$(cat "$HOME/bus.state" 2>/dev/null)
+f=$(cat "$HOME/bus.state" 2>/dev/null) || :
 for last in "$@"; do :; done; ids=${last##*uint32:}   # the ids a step names, in its last word. Never a pattern on $*: dash cuts the words joined, bash each word
 edit() { [ -s "$f" ] && jq -c "$@" "$f" > "$f.new" && mv "$f.new" "$f"; }
 count='([.shown[], .history[]] | map(.id)) as $held | .unseen = ([$held[] | select(. as $x | ($r.seen // []) | index($x) | not)] | length)'
@@ -4410,7 +4410,7 @@ printf '#!/bin/sh\n[ "$1" = keyboard ] || exit 2\necho $$ > "$2"; trap "rm -f \\
 chmod +x "$H/osk/bin/swaymsg" "$H/osk/spark-bar"
 osk() { SWAYSOCK=$H/osk/sock XDG_RUNTIME_DIR=$H/osk/run SPARK_SHELL_BAR=$H/osk/spark-bar PATH="$H/osk/bin:$H/lx:$PATH" sh "$SH" "$@" 2>&1; }
 rc=0; out=$(osk desktop keyboard screen on) || rc=$?
-out2=$(osk desktop keyboard screen on); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null)
+out2=$(osk desktop keyboard screen on); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null) || :
 _okr=$(osk bar panel keyboard | grep -c 'hide the on-screen keyboard')
 [ "$rc" = 0 ] && [ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is on' ] && kill -0 "${_okp:-0}" 2>/dev/null \
     && [ "$(grep -c . "$H/osk/exec.log")" = 1 ] && grep -q "^env BAR_FONT='.*' BAR_FG=[0-9a-f]* .* '$H/osk/spark-bar' keyboard '$H/osk/run/spark-shell-bar.keyboard'$" "$H/osk/exec.log" && [ "$_okr" = 1 ] \
@@ -4419,7 +4419,7 @@ rc=0; out=$(osk bar panel keyboard screen off) || rc=$?; _okg=0; lives "${_okp:-
 _okr=$(osk bar panel keyboard | grep -c 'show the on-screen keyboard')
 [ "$rc" = 0 ] && [ "$out" = 'the on-screen keyboard is off' ] && [ "$_okg" = 1 ] && [ ! -e "$H/osk/run/spark-shell-bar.keyboard" ] && [ "$_okr" = 1 ] \
     && ok "keyboard screen off: the step ends the job, and the page offers to show it again" || bad "keyboard screen off" "rc=$rc $out | $_okg | $_okr"
-out=$(osk desktop keyboard screen toggle); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null); out2=$(osk desktop keyboard screen toggle)
+out=$(osk desktop keyboard screen toggle); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null) || :; out2=$(osk desktop keyboard screen toggle)
 rc=0; out3=$(osk desktop keyboard screen up) || rc=$?
 [ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is off' ] && ! lives "${_okp:-0}" && [ "$rc" != 0 ] \
     && [ "$(osk desktop keyboard screen off)" = 'the on-screen keyboard is off' ] \
@@ -4456,7 +4456,7 @@ DOCKBAR
 chmod +x "$_dk/bin/swaymsg" "$_dk/spark-bar"
 dock() { SWAYSOCK=$_dk/sock XDG_RUNTIME_DIR=$_dk/run SPARK_SHELL_BAR=$_dk/spark-bar PATH="$_dk/bin:$H/lx:$PATH" sh "$SH" "$@" 2>&1; }
 _dko=''
-rc=0; out=$(dock desktop keyboard screen dock-home 200) || rc=$?; _dkp=$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null)
+rc=0; out=$(dock desktop keyboard screen dock-home 200) || rc=$?; _dkp=$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null) || :
 { [ "$rc" = 0 ] && [ "$out" = 'home is above the on-screen keyboard' ] && kill -0 "${_dkp:-0}" 2>/dev/null && [ "$(cat "$_dk/home")" = '658 52 604 621' ]; } || _dko="$_dko [dock: rc=$rc $out $(cat "$_dk/home")]"
 rc=0; out=$(dock desktop keyboard screen undock-home) || rc=$?
 { [ "$rc" = 0 ] && ! lives "${_dkp:-0}" && [ "$(cat "$_dk/home")" = '658 158 604 764' ] && [ ! -e "$_dk/run/spark-shell-bar.keyboard.home" ]; } || _dko="$_dko [undock: rc=$rc $out $(cat "$_dk/home")]"
@@ -5156,7 +5156,7 @@ nest_tree "$_ngg" true ''; padr
 [ "$rc" = 0 ] && [ "$out" = 'the pad has 2 windows: foot, zed' ] && ok "desktop pad: a group's marked windows are each on the pad, the unmarked one is not (v0.149.1)" || bad "pad list group" "rc=$rc $out"
 pad_tree
 padr keys; pad_up
-_pe=$(cat "$HOME/winpad.env" 2>/dev/null)
+_pe=$(cat "$HOME/winpad.env" 2>/dev/null) || :
 [ "$rc" = 0 ] && [ "$out" = 'the pad has the keys: Enter brings the window back, Esc leaves' ] && [ "$(cat "$HOME/pad.log" 2>/dev/null)" = '--keys' ] \
     && printf '%s\n' "$_pe" | grep -qx "SPARK_SHELL=$SH" && printf '%s\n' "$_pe" | grep -qx 'WINPAD_PLACE=bar' && printf '%s\n' "$_pe" | grep -qEx "WINPAD_BAR_STATE=($H/run/spark-shell-bar.state)?" && printf '%s\n' "$_pe" | grep -qx 'WINPAD_WIDTH=0' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_SIDE_WIDTH=36' \
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAR=top' && printf '%s\n' "$_pe" | grep -qx "WINPAD_LOCK=$H/run/spark-shell-winpad.pid" && printf '%s\n' "$_pe" | grep -qx "WINPAD_STATE=$H/run/spark-shell-winpad.state" \
@@ -5248,7 +5248,7 @@ printf 'WINPAD_PLACE=sideways\n' >> "$cfg"; padr
 cp "$H/cfg.pad" "$cfg"
 # the pad's settings as a config from v0.142 or before names them: read as they are until on writes the new names (v0.143)
 pad_down; printf 'PAD_PLACE=left center\nPAD_SIDE_WIDTH=72\nPAD_VIEW=titles\n' >> "$cfg"; pad_tree; padr keys; pad_up
-_pe=$(cat "$HOME/winpad.env" 2>/dev/null)
+_pe=$(cat "$HOME/winpad.env" 2>/dev/null) || :
 printf '%s\n' "$_pe" | grep -qx 'WINPAD_PLACE=left center' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_SIDE_WIDTH=72' && printf '%s\n' "$_pe" | grep -qx 'PAD_SHOW=names' \
     && ok "config: the pad's settings under their names through v0.142 (PAD_PLACE, PAD_SIDE_WIDTH, PAD_VIEW) are read as they are (v0.143)" || bad "pad old names" "rc=$rc $out $_pe"
 pad_down; cp "$H/cfg.pad" "$cfg"
@@ -5369,7 +5369,7 @@ _pkh=$(awk -F '\t' '$1 ~ /"windows$/ && $3 ~ /desktop-window-up/ && NF == 3 { pr
 padr place 'bottom center' 0 36 76
 pad_tree; padr keys; pad_up
 _pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'PAD_SHOW=names' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
-_pe=$(cat "$HOME/winpad.env" 2>/dev/null)
+_pe=$(cat "$HOME/winpad.env" 2>/dev/null) || :
 padr show icons
 _pi=0; while [ "$_pi" -lt 40 ] && [ "$(grep -c '' "$HOME/pad.log" 2>/dev/null)" -lt 2 ]; do sleep 0.1; _pi=$((_pi + 1)); done
 _pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'PAD_SHOW=icons' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
@@ -5380,7 +5380,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # a new look is worn by the running pad in place (v0.171): its look file written, then SIGHUP, none started again,
     # so it never blinks out. This block's config and palette are put back after
     cp "$cfg" "$H/cfg.relook"; cp "$HOME/.config/spark/theme.env" "$H/theme.relook"
-    _lp=$(cat "$H/run/spark-shell-winpad.pid" 2>/dev/null); _ll=$(grep -c '' "$HOME/pad.log")
+    _lp=$(cat "$H/run/spark-shell-winpad.pid" 2>/dev/null) || :; _ll=$(grep -c '' "$HOME/pad.log")
     XDG_RUNTIME_DIR=$H/run SPARK_SHELL_WINPAD=$H/padbin/spark-winpad SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" theme dracula >/dev/null 2>&1 || :
     pad_sig hup 1
     [ "$(grep -c '^hup$' "$HOME/pad.sig" 2>/dev/null)" = 1 ] && [ "$(cat "$H/run/spark-shell-winpad.pid" 2>/dev/null)" = "$_lp" ] && [ "$(grep -c '' "$HOME/pad.log")" = "$_ll" ] \
@@ -5393,7 +5393,7 @@ if [ "$(uname -s)" != Darwin ]; then
     pad_down; WINPAD_LOOK_FILE=$H/run/spark-shell-winpad.look WINPAD_LOCK=$H/run/spark-shell-winpad.pid WINPAD_STATE=$H/run/spark-shell-winpad.state "$H/padbin/spark-winpad-old" & _op=$!
     pad_up
     XDG_RUNTIME_DIR=$H/run SPARK_SHELL_WINPAD=$H/padbin/spark-winpad-old SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" theme nord >/dev/null 2>&1 || :
-    pad_up; _np=$(cat "$H/run/spark-shell-winpad.pid" 2>/dev/null); _os=alive
+    pad_up; _np=$(cat "$H/run/spark-shell-winpad.pid" 2>/dev/null) || :; _os=alive
     if kill -0 "$_op" 2>/dev/null; then kill "$_op" 2>/dev/null || :; wait "$_op" 2>/dev/null || :; else _os=0; wait "$_op" 2>/dev/null || _os=$?; fi
     [ "$_os" = 0 ] && [ -n "$_np" ] && [ "$_np" != "$_op" ] && kill -0 "$_np" 2>/dev/null && [ "$(grep -c '' "$HOME/pad.log")" = 2 ] \
         && ok "theme: a pad that would die of SIGHUP is not sent it: it is ended and started again, as before v0.171" \
@@ -5930,7 +5930,7 @@ tmr eval 'bar_redraw() { echo asked >> "$STATE_DIR/redraw"; }; timer_tick; timer
 # about 1.1 s that crossed two seconds on a loaded runner (arch, #371); the end 4 s off leaves the ticks 3 s at least
 _trt=$(cat "$_tmd/rung" 2>/dev/null) || _trt=""   # none yet: cat fails, and the suite runs under set -e
 # the ringer gone before the next case, or it rings that case's ended timers itself (red, #348)
-_trp=$(cut -d' ' -f1 "$_tmd/ringer" 2>/dev/null); _trq=$(cut -d' ' -f2 "$_tmd/ringer" 2>/dev/null)
+_trp=$(cut -d' ' -f1 "$_tmd/ringer" 2>/dev/null) || :; _trq=$(cut -d' ' -f2 "$_tmd/ringer" 2>/dev/null) || :
 _trn=0; while { [ ! -s "$_tmd/redraw" ] || { [ -n "$_trp" ] && kill -0 "$_trp" 2>/dev/null; }; } && [ "$_trn" -lt 40 ]; do sleep 0.2; _trn=$((_trn + 1)); done
 _trg=$(sed -n 's/^RUNG=//p' "$_tmd/timers/t-$_tn-9")
 [ -z "$_trt" ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = 'soup|the time is up' ] && [ "$_trg" = $((_tn + 4)) ] && [ "$_trq" = $((_tn + 4)) ] && [ "$(cat "$_tmd/redraw")" = asked ] \
@@ -5940,11 +5940,11 @@ rm -f "$_tmd/timers/t-$_tn-9" "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer"
 # rings, once, within a second of the end; one that gave up left the end to the next tick, a second late (#346)
 rm -f "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer"; _tn=$(date +%s); printf 'LENGTH=2\nEND=%s\nWORDS=broth\n' $((_tn + 2)) > "$_tmd/timers/t-$_tn-8"
 : > "$_tmd/timers/.ring"; tmr eval 'bar_redraw() { :; }; timer_ringer; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :   # TMP goes with tmr
-_trp=$(cut -d' ' -f1 "$_tmd/ringer" 2>/dev/null)
+_trp=$(cut -d' ' -f1 "$_tmd/ringer" 2>/dev/null) || :
 _trn=0; while [ "$(date +%s)" -lt $((_tn + 2)) ] && [ "$_trn" -lt 40 ]; do sleep 0.1; _trn=$((_trn + 1)); done
 sleep 0.3; rm -f "$_tmd/timers/.ring"
 _trn=0; while [ -n "$_trp" ] && kill -0 "$_trp" 2>/dev/null && [ "$_trn" -lt 30 ]; do sleep 0.1; _trn=$((_trn + 1)); done
-_trb=$(cat "$_tmd/rung" 2>/dev/null); _trg=$(sed -n 's/^RUNG=//p' "$_tmd/timers/t-$_tn-8")   # the ringer's, before any tick
+_trb=$(cat "$_tmd/rung" 2>/dev/null) || :; _trg=$(sed -n 's/^RUNG=//p' "$_tmd/timers/t-$_tn-8")   # the ringer's, before any tick
 tmr timer_ring >/dev/null 2>&1 || :   # a tick after it: the end rung already, so nothing again
 [ "$_trb" = 'broth|the time is up' ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = "$_trb" ] && [ "$(grep -c '^RUNG=' "$_tmd/timers/t-$_tn-8")" = 1 ] && [ -n "$_trg" ] && [ $((_trg - _tn - 2)) -le 1 ] \
     || _tm="$_tm [ringer behind the lock: $(cat "$_tmd/rung" 2>/dev/null | tr '\n' ' '), RUNG $_trg for $((_tn + 2))]"
@@ -6884,7 +6884,7 @@ KBSWAY_STUB
     printf 'mpv\tmpv\tPlaying\tNina Simone\tSinnerman\nfirefox.instance_1_42\tfirefox\tPlaying\t\tA talk\n' > "$H/players"; _w3=$(mlabel)
     printf 'firefox.instance_1_42\tfirefox\tPlaying\t\tA talk\nmpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$H/players"; _w4=$(mlabel)
     printf 'firefox.instance_1_42\tfirefox\tPaused\t\tA talk\nmpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$H/players"; _w5=$(mlabel)
-    _wk=$(cut -f1 "$H/.local/state/spark-shell/media.players" 2>/dev/null | paste -sd' ' -)
+    _wk=$(cut -f1 "$H/.local/state/spark-shell/media.players" 2>/dev/null | paste -sd' ' -) || :
     [ "$_w1" = 'playing: A talk' ] && [ "$_w2" = 'playing: Nina Simone - Sinnerman' ] && [ "$_wa" = '--no-messages --player mpv pause' ] && [ "$_w3" = "$_w2" ] \
         && [ "$_w4" = 'playing: A talk' ] && [ "$_w5" = 'paused: Nina Simone - Sinnerman' ] && [ "$_wk" = 'mpv firefox.instance_1_42' ] \
         && ok "the newest player to start playing takes the bar and the media keys, whatever playerctl's order (v0.176): the older one plays on and is asked nothing; one paused keeps its place while the other plays, and of two paused the newest shows; the state dir keeps the players' names alone" || bad "media newest" "[$_w1] [$_w2] [$_wa] [$_w3] [$_w4] [$_w5] [$_wk]"
@@ -7745,9 +7745,9 @@ STUB
     m1=$(sh "$SH" bar panel mic --list | sed -n 1p); un=$(sh "$SH" bar panel mic unmute); m2=$(sh "$SH" bar panel mic --list | sed -n 1p)
     [ "$m1" = "mic        Jabra $SEP 50% $SEP muted" ] && [ "$un" = 'mic unmuted' ] && [ "$m2" = "mic        Jabra $SEP 50%" ] \
         && ok "panel mic mute then unmute: the state read back from amixer, the title says muted in between" || bad "panel mic read back" "$m1 | $un | $m2"
-    sh "$SH" bar panel out level 35 >/dev/null; u1=$(cat "$journal/undo" 2>/dev/null)
-    touch "$H/muted"; st=0; out=$(sh "$SH" bar panel out mute 2>&1) || st=$?; u2=$(cat "$journal/undo" 2>/dev/null)
-    rm -f "$H/muted"; st3=0; out3=$(sh "$SH" bar panel out unmute 2>&1) || st3=$?; u3=$(cat "$journal/undo" 2>/dev/null); rm -f "$amlog"
+    sh "$SH" bar panel out level 35 >/dev/null; u1=$(cat "$journal/undo" 2>/dev/null) || :
+    touch "$H/muted"; st=0; out=$(sh "$SH" bar panel out mute 2>&1) || st=$?; u2=$(cat "$journal/undo" 2>/dev/null) || :
+    rm -f "$H/muted"; st3=0; out3=$(sh "$SH" bar panel out unmute 2>&1) || st3=$?; u3=$(cat "$journal/undo" 2>/dev/null) || :; rm -f "$amlog"
     [ "$st" -eq 0 ] && [ "$out" = 'out muted' ] && [ "$st3" -eq 0 ] && [ "$out3" = 'out unmuted' ] && [ -n "$u1" ] && [ "$u2" = "$u1" ] && [ "$u3" = "$u1" ] \
         && ok "panel out mute when muted already, unmute when not: a receipt, never 'not on the panel now', and the undo before it stays (#31)" || bad "mute again" "st=$st $out | st3=$st3 $out3 | $u1 | $u2 | $u3"
     sh "$SH" bar panel out use HDMI >/dev/null
@@ -9307,12 +9307,12 @@ EOF
     }
     "$_fq/spark-test-stubborn" & _fq1=$!; "$_fq/spark-test-parent" "$_fq/child" & _fq2=$!; "$_fq/spark-test-phoenix" "$_fq/copy" & _fq3=$!
     fq_up "$_fq1" spark-test-stubborn; fq_up "$_fq2" spark-test-parent; fq_up "$_fq3" spark-test-phoenix
-    _fqi=0; while [ ! -s "$_fq/child" ] && [ "$_fqi" -lt 50 ]; do sleep 0.1; _fqi=$((_fqi + 1)); done; _fqc=$(cat "$_fq/child" 2>/dev/null)
+    _fqi=0; while [ ! -s "$_fq/child" ] && [ "$_fqi" -lt 50 ]; do sleep 0.1; _fqi=$((_fqi + 1)); done; _fqc=$(cat "$_fq/child" 2>/dev/null) || :
     (SPARK_SHELL_PROC=/proc; export SPARK_SHELL_PROC
      mcp system "$(call 1 system_end '{"name":"spark-test-stubborn"}')" "$(rq 2 resources/read '{"uri":"spark-shell://system/rows/running"}')" "$(call 3 system_force '{"name":"spark-test-stubborn"}')" \
         "$(call 4 system_end '{"name":"spark-test-parent"}')" "$(call 5 system_end '{"name":"spark-test-phoenix"}')" "$(rq 6 resources/read '{"uri":"spark-shell://system/rows/running"}')")
     _fqw=0; wait "$_fq1" 2>/dev/null || _fqw=$?; wait "$_fq2" 2>/dev/null || :; wait "$_fq3" 2>/dev/null || :
-    _fqs=$(cat "$_fq/copy" 2>/dev/null); _fqa=no; [ -z "$_fqs" ] || [ ! -d "/proc/$_fqs" ] || { _fqa=yes; kill "$_fqs" 2>/dev/null || :; }
+    _fqs=$(cat "$_fq/copy" 2>/dev/null) || :; _fqa=no; [ -z "$_fqs" ] || [ ! -d "/proc/$_fqs" ] || { _fqa=yes; kill "$_fqs" 2>/dev/null || :; }
     [ "$(said 1)" = 'spark-test-stubborn is still running after 5 seconds, 1 of 1: force ends what is left' ] && ans 1 | jq -e '.result.isError' >/dev/null \
         && [ "$(rows 2 | jq -r '[.rows[] | select(.text == "spark-test-stubborn") | .more[].name] | join(" ")')" = 'system_end system_force' ] \
         && [ "$(ans 3 | jq -r .result.structuredContent.receipt)" = 'spark-test-stubborn forced to end: 1 process' ] && [ "$_fqw" = 137 ] \
@@ -15375,7 +15375,7 @@ printf '%s\n' "$out" | grep -q '^ok .*folders' && ! printf '%s\n' "$out" | grep 
 mkdir -p "$HOME/Downloads2"; L off desktop >/dev/null 2>&1 || :
 [ ! -e "$u" ] && [ -d "$HOME/downloads" ] && [ -d "$HOME/Music" ] && ok "off desktop: ours goes, the folders stay (#119)" || bad "user dirs off" "$(ls -a "$HOME/.config" "$HOME")"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-printf 'XDG_DOWNLOAD_DIR="$HOME/Stuff"\n' > "$u"; L on terminal --yes >/dev/null 2>&1 || :; m1=$(cat "$u"); L off desktop >/dev/null 2>&1 || :; m2=$(cat "$u" 2>/dev/null)
+printf 'XDG_DOWNLOAD_DIR="$HOME/Stuff"\n' > "$u"; L on terminal --yes >/dev/null 2>&1 || :; m1=$(cat "$u"); L off desktop >/dev/null 2>&1 || :; m2=$(cat "$u" 2>/dev/null) || :
 [ "$m1" = 'XDG_DOWNLOAD_DIR="$HOME/Stuff"' ] && [ "$m2" = "$m1" ] && [ ! -e "$u.bak" ] && ok "on and off desktop: a folders' file of yours is kept whole, never backed up (#119)" || bad "user dirs yours" "$m1 | $m2"
 rm -rf "$H"
 
@@ -15485,7 +15485,7 @@ L off desktop >/dev/null 2>&1 || :
 [ ! -e "$pe" ] && [ ! -e "$pm" ] && ok "off desktop: the pictures' entry and default go" || bad "pictures off" "$(ls -a "$HOME/.local/share/applications" 2>&1)"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 mkdir -p "${pm%/*}"; printf '[Default Applications]\nimage/png=gimp.desktop\n' > "$pm"
-L on terminal --yes >/dev/null 2>&1 || :; m1=$(cat "$pm"); L off desktop >/dev/null 2>&1 || :; m2=$(cat "$pm" 2>/dev/null)
+L on terminal --yes >/dev/null 2>&1 || :; m1=$(cat "$pm"); L off desktop >/dev/null 2>&1 || :; m2=$(cat "$pm" 2>/dev/null) || :
 [ "$m1" = "$(printf '[Default Applications]\nimage/png=gimp.desktop')" ] && [ "$m2" = "$m1" ] && [ ! -e "$pm.bak" ] && ok "on and off desktop: a mimeapps.list of yours in the data folder is kept whole" || bad "pictures yours" "$m1 | $m2"
 st=0; out=$(L desktop home --file "$HOME/none.png" 2>&1) || st=$?
 [ "$st" -eq 1 ] && [ "$out" = "spark-shell desktop: $HOME/none.png is not a file" ] && ok "desktop home --file: a path that is no file is refused, one line, exit 1" || bad "home --file none" "st=$st $out"
