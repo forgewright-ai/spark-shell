@@ -108,13 +108,22 @@ impl App {
         true
     }
 
+    /// Whether a row's page has something to show on top of the panel (line 110): a preview's (a file's, a theme's),
+    /// or one read that came with a picture, a sound or lines. A page of facts (a printer's) has none: the panel says
+    /// them already, and Space showed an empty box (cyan, v0.231).
+    pub(crate) fn page_shows(&self, r: &crate::model::Row) -> bool {
+        let Some(uri) = r.page.as_deref() else { return false };
+        let read = self.files.peek.as_ref().filter(|pk| pk.uri == uri).and_then(|pk| pk.page.as_ref());
+        uri.contains("/preview/") || read.is_some_and(|pg| pg.picture.is_some() || pg.sound.is_some() || !pg.lines.is_empty())
+    }
+
     /// The page the panel shows, while Space asked for it: the uri and whose it is.
     pub fn panel_page(&self) -> Option<(String, usize)> {
         if !self.panel_shows {
             return None;
         }
         if let Some(p) = self.panel() {
-            return p.row.page.clone().map(|uri| (uri, p.prov));
+            return p.row.page.clone().filter(|_| self.page_shows(&p.row)).map(|uri| (uri, p.prov));
         }
         match &self.files.page {
             crate::files::Page::Actions(a) if self.files_panel() => a.row.as_ref()?.page.clone().zip(self.files()),
