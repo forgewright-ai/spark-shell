@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- The check page opens at once and says it is checking this machine;
+  its rows come when the check ends. The page stood blank about 20
+  seconds.
+- A reminder lists done once: on Enter, not again among its actions.
+
 ## v0.231
 
 - Settings has 16 pages in four groups: look, connect, devices and you.

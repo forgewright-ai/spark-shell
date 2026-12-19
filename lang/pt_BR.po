@@ -12326,3 +12326,9 @@ msgstr "categorias"
 
 msgid "mappings"
 msgstr "mapeamentos"
+
+msgid "checking this machine"
+msgstr "verificando esta máquina"
+
+msgid "checking"
+msgstr "verificando"

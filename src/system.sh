@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the system provider: the machine as the system place shows it (named tools through v0.152)
-# sets: SYSTEM_CHECK SYSTEM_CHECK_FRESH SYSTEM_KEEP SYSTEM_SBOM SYSTEM_SPACE SYSTEM_SPACE_FRESH SYSTEM_SPACE_SHOWN SYSTEM_SPACE_WAIT
+# sets: SYSTEM_CHECK SYSTEM_CHECK_FRESH SYSTEM_CHECK_LONGEST SYSTEM_KEEP SYSTEM_SBOM SYSTEM_SPACE SYSTEM_SPACE_FRESH SYSTEM_SPACE_SHOWN SYSTEM_SPACE_WAIT
 # reads: BAR_PROC BAR_SYS LANG_POINT PANEL_SEP PM REPO SBOM_JSON SBOM_SECONDS STATE_DIR TAB TERM_OWN TMP WM_OWN
 system_state_names() {   # the section opens (provide, panel): what it kept under tools, its name through v0.152, moves to its name, once; its kept package count goes, a new one is read
     [ ! -d "$STATE_DIR/tools" ] || [ -e "$STATE_DIR/system" ] || mv "$STATE_DIR/tools" "$STATE_DIR/system" 2>/dev/null || :
@@ -21,11 +21,28 @@ system_check_keep() {   # system_check_keep FILE -- a check's lines kept with th
     mkdir_private "$STATE_DIR"
     { date +%s; cat "$1"; } > "$SYSTEM_CHECK.$$" 2>/dev/null && mv "$SYSTEM_CHECK.$$" "$SYSTEM_CHECK" || rm -f "$SYSTEM_CHECK.$$"
 }
-system_check_run() {   # the check run now, unless the kept one is fresh
-    _tct=$(sed -n 1p "$SYSTEM_CHECK" 2>/dev/null)
-    case $_tct in ''|*[!0-9]*) _tct=0 ;; esac
-    [ $(( $(date +%s) - _tct )) -lt "$SYSTEM_CHECK_FRESH" ] && return 0
-    "$REPO/spark-shell" check > /dev/null 2>&1 || :
+# The check page answers at once (cyan's walk of v0.224.5: its body stood blank some 20 seconds): a check older than
+# SYSTEM_CHECK_FRESH is started apart, the page says it is checking, and the watcher's next read, which starts nothing,
+# brings the rows once the record is new
+SYSTEM_CHECK_LONGEST=120             # a mark older than this many seconds is a check that died before it could take it away
+system_check_running() {   # true while a check started here runs: its mark, the start's epoch, which the check takes away as it ends
+    _tcr=$(sed -n 1p "$SYSTEM_CHECK.run" 2>/dev/null); case $_tcr in ''|*[!0-9]*) return 1 ;; esac
+    [ $(( $(date +%s) - _tcr )) -lt "$SYSTEM_CHECK_LONGEST" ]
+}
+system_check_start() {   # 0 when the kept check is fresh; 1 when one runs now, started here or before
+    _tct=$(sed -n 1p "$SYSTEM_CHECK" 2>/dev/null); case $_tct in ''|*[!0-9]*) _tct=0 ;; esac
+    [ $(( $(date +%s) - _tct )) -ge "$SYSTEM_CHECK_FRESH" ] || return 0
+    system_check_running && return 1
+    mkdir_private "$STATE_DIR"
+    date +%s > "$SYSTEM_CHECK.run"
+    # apart: none of the provider's pipes held open by it; the mark goes once the check ends, its record kept first
+    apart sh -c '"$1" check; rm -f "$2"' sh "$REPO/spark-shell" "$SYSTEM_CHECK.run" </dev/null >/dev/null 2>&1 &
+    return 1
+}
+system_check_waiting() {   # -> the check's page while it runs: one muted line, as wi-fi's looking for networks
+    jq -cn --slurpfile T "$(lang_json)" 'def tr: ($T[0][.] // .);
+        {title: "check", state: ("checking" | tr), short: [],
+         rows: [{id: "system:row:checking", sign: "blank", text: ("checking this machine" | tr), tool: null, more: [], columns: [], children: null, group: null, muted: true}]}'
 }
 system_check_rows() {   # -> STATUS<tab>NAME<tab>LABEL<tab>DETAIL<tab>FIX, a row each of the kept check
     sed 1d "$SYSTEM_CHECK" 2>/dev/null | awk '
@@ -211,7 +228,9 @@ system_glance_software() {   # -> the packages' count and manager; the apps, too
 }
 provide_system_page() {   # provide_system_page PATH -> a row's page, a rows resource: check, check/passed
     case $1 in
-        check) system_check_run; system_check_page ;;
+        check) if [ -n "${SYSTEM_CHECK_WATCHING:-}" ]; then   # the watcher reads and starts nothing
+                   if system_check_running; then system_check_waiting; else system_check_page; fi
+               elif system_check_start; then system_check_page; else system_check_waiting; fi ;;
         check/passed) system_check_passed ;;
         running) system_running_page ;;
         space) system_space_run; system_space_page ;;

@@ -12288,3 +12288,9 @@ msgstr "categorías"
 
 msgid "mappings"
 msgstr "asignaciones"
+
+msgid "checking this machine"
+msgstr "comprobando esta máquina"
+
+msgid "checking"
+msgstr "comprobando"
