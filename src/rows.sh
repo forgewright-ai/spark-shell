@@ -775,9 +775,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | .step = {values: [{shown: "standard", sent: "standard"}, {shown: "two fingers", sent: "fingers"}, {shown: "the corner", sent: "corners"}], at: (($v | index($input.TOUCHPAD_CLICK)) // 0),
                                 set: {name: "touchpad_click", arguments: {}}, key: "method", words: ["back", "next"], kind: "list"} | .row_kind = "choice"
                    elif $s == "touchpad" and .id == "touchpad:row:off-while-typing" then
-                     .switch = {on: ($input.TOUCHPAD_TYPING_OFF == "on"), turn_on: {name: "touchpad_typing_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_typing_off", arguments: {state: "off"}}} | .row_kind = "switch"
+                     .switch = {on: ($input.TOUCHPAD_TYPING_OFF != "on"), turn_on: {name: "touchpad_typing_off", arguments: {state: "off"}}, turn_off: {name: "touchpad_typing_off", arguments: {state: "on"}}} | .row_kind = "switch"   # the touchpad state while you type: on is the setting off
                    elif $s == "touchpad" and .id == "touchpad:row:off-with-mouse" then
-                     .switch = {on: ($input.TOUCHPAD_MOUSE_OFF == "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "off"}}} | .row_kind = "switch"
+                     .switch = {on: ($input.TOUCHPAD_MOUSE_OFF != "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "off"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "on"}}} | .row_kind = "switch"   # the same with a mouse plugged in
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-delay" then
                      ($input.KEY_REPEAT_DELAY | tonumber? // 600) as $cur | (([250, 400, 600, 1000] + [$cur]) | unique) as $v
                      | .step = {values: [$v[] | {shown: (tostring as $t | "%s ms" | trf($t)), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true} | .row_kind = "amount"
@@ -978,9 +978,8 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
                 | .tool.said = "open"
               elif $t == "layout_add" then .text = .tool.arguments.name | .group = "also open" | .columns = (if $last == "" then [] else ["suggested for " + $last] end)
               elif $t == "layout_save" and ($f.here.empty != false) then .tool = null | .muted = true
-              elif .id == "layout:row:none-saved" then
-                (.group = "layouts" | .muted = true | .when_model = true | (if $desk then . else .text = ("none saved: ask at the prompt" | tr) end)),
-                (.id = "layout:row:none" | .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end | tr) | .group = "layouts" | .muted = true | .when_model = false)
+              elif .id == "layout:row:none-saved" then   # one note, model or not: saving is the step this page has
+                .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end | tr) | .group = "layouts" | .muted = true
               else . end]
           | map(select(.group == "also open")) + map(select(.group != "also open")))'
 }
@@ -1111,7 +1110,8 @@ provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN
     printf '%s\n' "$_id$US$_sg$US$_tx$US$_tn$US$_ag$US${5:-}"
 }
 provide_clock_rows() {   # the calendar's clock: the timers and the stopwatch (#a5-timer), then one row that opens the time's settings
-    provide_rows clock settings | jq -c --arg state "$(time_zone), $(time_sync)" --argjson ends "$(timer_ends)" '{title: "clock", state: $state,
+    _pcs=$(time_sync_short)
+    provide_rows clock settings | jq -c --arg state "$(time_zone)${_pcs:+, $_pcs}" --argjson ends "$(timer_ends)" '{title: "clock", state: $state,
         rows: ([.rows[] | select(.id | startswith("clock:row:timer-"))
                 | (.tool.arguments.name // "") as $i | if (.tool.name // "") == "timer_pause" and $ends[$i] != null then .until = $ends[$i] else . end]
             + [{id: "clock:settings", sign: "opens", text: "time", tool: null, more: [], columns: [$state], children: "spark-shell://clock/rows/settings", group: null}])}

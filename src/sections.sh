@@ -12,7 +12,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
                 _n=$(printf '%s' "$_ss" | jq '.scanners | length')
                 case $_n in 0) echo "$(panel_col scanners)$(tl 'no scanner found')" ;; *) echo "$(panel_col scanners)$(tln "$_n" '%s scanner' '%s scanners')" ;; esac
             else echo "$(panel_col scanners)$(tl 'no scanner answers')"; fi ;;
-        lan) _l=$(bar_lan); case $_l in up*) _l=${_l#up }; echo "$(panel_col lan)$(tl 'up')${_l:+ $PANEL_SEP $_l}" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
+        lan) _l=$(bar_lan); case $_l in up*) _l=${_l#up }; echo "$(panel_col lan)$(tl 'connected')${_l:+ $PANEL_SEP $_l}" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi)
             if [ -z "$_t" ]; then echo "$(panel_col wifi)$(tl 'not available')"
             elif [ -z "$_c" ]; then echo "$(panel_col wifi)$(tl 'not connected')"
@@ -40,10 +40,11 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         mouse) echo "$(panel_col mouse)$(tl 'speed %s' "$(tl "$(pointer_speed_word "$MOUSE_SPEED")")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$MOUSE_SCROLL")")" ;;
         touchpad) echo "$(panel_col touchpad)$(tl 'tap to click %s' "$(tl "$TOUCHPAD_TAP")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$TOUCHPAD_SCROLL")")" ;;
         keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"; fi ;;
-        bar) if [ "$DESKTOP_BAR" = yes ]; then echo "$(panel_col bar)$(tl 'shown %s' "$(bar_place_words "$BAR_POSITION")")"; else echo "$(panel_col bar)$(tl hidden) $PANEL_SEP $(tl '%s opens the dialog' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")"; fi ;;
+        bar) if [ "$DESKTOP_BAR" != yes ]; then echo "$(panel_col bar)$(tl hidden)"
+            else case $BAR_POSITION in bottom) echo "$(panel_col bar)$(tl 'at the bottom')" ;; *) echo "$(panel_col bar)$(tl 'at the top')" ;; esac; fi ;;
         home) echo "$(panel_col home)$(tl 'apps, search and ask')" ;;
         media) media_title ;;
-        notifications) if ! notify_up || [ -n "$(notify_other)" ]; then echo "$(panel_col notifications)$(notify_why)"
+        notifications) if ! notify_up || [ -n "$(notify_other)" ]; then echo "$(panel_col notifications)$(notify_why_short)"
             elif notify_dnd; then echo "$(panel_col notifications)$(tl 'do not disturb')"
             else _nn=$(notify_list list | grep -c . || :); if [ "${_nn:-0}" -gt 0 ]; then echo "$(panel_col notifications)$(tl '%s on the screen' "$_nn")"; else echo "$(panel_col notifications)$(tl 'on')"; fi; fi ;;   # short
         storage) _sn=$(storage_drives | grep -c . || :)   # the drives alone: free space is a row
@@ -55,11 +56,11 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         about) echo "$(panel_col about)spark-shell $(panel_version) $PANEL_SEP $(tl 'the project, the license, the credits')" ;;
         system) echo "$(panel_col system)$(system_check_state)" ;;
         layout) _n=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | wc -l | tr -d ' '); _last=''; [ ! -f "$LAYOUT_LAST" ] || _last=$(layout_words "$LAYOUT_LAST")
-            if [ "$_n" -eq 0 ]; then echo "$(panel_col layout)$(tl 'none saved yet')"
+            if [ "$_n" -eq 0 ]; then echo "$(panel_col layout)$(tl 'none saved')"
             else echo "$(panel_col layout)$(tl '%s saved' "$_n")${_last:+ $PANEL_SEP $(tl 'last: %s' "$_last")}"; fi ;;
-        apps) if apps_marked; then echo "$(panel_col apps)$(tl '%s allowed' "$(grep -c '^[A-Za-z0-9]' "$APPS")") $PANEL_SEP $(tl 'Enter opens one')"; else echo "$(panel_col apps)$(tl 'every app allowed') $PANEL_SEP $(tl 'Enter opens one')"; fi ;;
+        apps) if apps_marked; then echo "$(panel_col apps)$(tl '%s allowed' "$(grep -c '^[A-Za-z0-9]' "$APPS")")"; else echo "$(panel_col apps)$(tl 'every app allowed')"; fi ;;
         spark) echo "$(panel_col spark)$(tl 'a conversation, in this window')" ;;
-        undo) echo "$(panel_col undo)$(tl 'the last thing done, taken back')" ;;
+        undo) if [ -s "$PANEL_CACHE/undo" ]; then echo "$(panel_col undo)$(tl 'the last thing done, taken back')"; else echo "$(panel_col undo)$(tl 'nothing to undo')"; fi ;;
         glance) panel_glance_line
             _f=$(panel_facts_short); [ -z "$_f" ] || echo "$_f"
             _a=$(panel_alarms); [ -z "$_a" ] || echo "$_a" ;;
@@ -387,10 +388,10 @@ panel_rows_mouse() {   # each setting a row that changes in place (v0.169); a wo
 }
 panel_rows_touchpad() {
     input_here touchpad || printf -- '-\tno touchpad here: these apply when one is\tshow\t||||none\n'
-    printf -- '-\tspeed\tshow\t||||speed\n-\ttap to click\tshow\t||||tap-to-click\n-\tnatural scroll\tshow\t||||natural-scroll\n-\tscroll speed\tshow\t||||scroll-speed\n-\tright click\tshow\t||||right-click\n-\toff while typing\tshow\t||||off-while-typing\n-\toff with a mouse\tshow\t||||off-with-mouse\n'
+    printf -- '-\tspeed\tshow\t||||speed\n-\ttap to click\tshow\t||||tap-to-click\n-\tnatural scroll\tshow\t||||natural-scroll\n-\tscroll speed\tshow\t||||scroll-speed\n-\tright click\tshow\t||||right-click\n-\twhile typing\tshow\t||||off-while-typing\n-\twith a mouse\tshow\t||||off-with-mouse\n'
 }
 panel_rows_notifications() {   # do not disturb, the ones on the screen, then the history, newest first: what each said, its app a column; five unless full
-    if ! notify_up || [ -n "$(notify_other)" ]; then if notify_here; then _nk=none; else _nk=fault; fi; printf -- '-\t%s\tshow\t||||%s\n' "$(notify_why)" "$_nk"; return 0; fi
+    if ! notify_up || [ -n "$(notify_other)" ]; then if notify_here; then _nk=none; else _nk=fault; fi; printf -- '-\t%s\tshow\t||||%s\n' "$(notify_why_short)" "$_nk"; return 0; fi
     if notify_dnd; then printf '%s\t%s\tdo-not-disturb off\n' "$PANEL_DOT" "$(tl 'turn off do not disturb')"; else printf -- '-\t%s\tdo-not-disturb on\n' "$(tl 'turn on do not disturb')"; fi
     _nn=$(notify_list list | grep -c . || :)
     case ${_nn:-0} in 0) ;; 1) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the one on the screen')" ;; *) printf -- '-\t%s\tdismiss\n' "$(tl 'dismiss the %s on the screen' "$_nn")" ;; esac
@@ -429,7 +430,9 @@ panel_rows_storage() {   # each row keeps the native volume and parent drive ide
         [ -z "$_nl" ] || printf -- '-\tforget %s\tforget %s\tnetwork drives||\n' "$_nn" "$_na"
     done < "$TMP/netdrive.r"
     ! netdrive_here || printf -- '-\tconnect to server\tconnect\tnetwork drives||\n'
-    _sh=$(storage_here); [ -z "$_sh" ] || printf -- '-\t%s\tshow\tthis computer||||here\n' "$_sh"
+    _sh=$(storage_here)   # on home's page a fact, its name and its value (line 154); else the panel's line
+    if [ -z "$_sh" ]; then :; elif [ "${PANEL_FACTS:-}" = 1 ]; then printf -- '-\t%s\tshow\tthis computer|%s|||here\n' "$(tl space)" "$(storage_space)"
+    else printf -- '-\t%s\tshow\tthis computer||||here\n' "$_sh"; fi
     storage_disks | while IFS="$US" read -r _kk _kn _kd _ks _kf _km; do   # the disks inside: to look at, no step
         _kkey=$(printf '%s' "${_kd#/dev/}" | tr -c 'A-Za-z0-9_-' '-')
         _kw=$(storage_part_words "$_ks" "$_kf" "$_km"); [ "$_kn" = "${_kd##*/}" ] || _kw="$_kn, $_kw"   # the model or label is the device's own words: a column, never the row's text
@@ -507,7 +510,7 @@ panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what
 panel_rows_layout() {   # the saved layouts with a rename each, what spark also suggested last, the recent ones not saved, then save
     if [ -d "$LAYOUTS_DIR" ] && [ -n "$(ls -A "$LAYOUTS_DIR" 2>/dev/null)" ]; then
         for f in "$LAYOUTS_DIR"/*; do _w=$(layout_label "$f"); printf '%s\t%s\topen %s\tlayouts\n-\t%s\trename %s\n' "$PANEL_GO" "$_w" "${f##*/}" "$(tl 'rename %s' "$_w")" "${f##*/}"; done   # by the name it was saved under, and a new name for it
-    else printf -- '-\tnone saved: ask at the prompt or save this workspace\tshow\t||||none-saved\n'; fi
+    else printf -- '-\tnone saved: save this workspace to keep one\tshow\t||||none-saved\n'; fi
     [ ! -f "$LAYOUT_LAST" ] || jq -r '.suggested // [] | .[]' "$LAYOUT_LAST" 2>/dev/null | while IFS= read -r a; do printf '%s\t%s\tadd %s\n' "$PANEL_GO" "$(tl 'also open %s' "$a")" "$a"; done   # what spark also suggested for the last layout, one Enter away
     # recent: the layouts opened lately and not saved, five at most
     kept_history layout | while IFS="$TAB" read -r _e _n; do

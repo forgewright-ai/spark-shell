@@ -206,7 +206,7 @@ impl App {
         let answers = self.answers();
         // a place says what its words search (v0.169): search notes or ask
         match &self.view {
-            View::Apps | View::Help | View::Dest(_) | View::Section(_) | View::Folder(..) if self.cfg.title.is_none() => {
+            View::Apps | View::Help | View::Dest(_) | View::Section(_) | View::Folder(..) | View::Connections | View::Models if self.cfg.title.is_none() => {
                 let title = self.title();
                 if answers {
                     spark_theme::lang::trf("search %s or ask", &title)
@@ -2754,6 +2754,10 @@ impl App {
                 out.push(Item::Blank);
             }
             out.push(Item::Heading(section_name(&self.providers[p].label)));
+            // its first group's rows follow its name: no second heading over them (input's keyboard, then layouts)
+            if matches!(rows.first(), Some(Item::Heading(_))) {
+                rows.remove(0);
+            }
         }
         out.extend(rows);
     }
@@ -3222,7 +3226,6 @@ impl App {
     fn about_items(&self, list: &mut Vec<Item>) {
         let Some(p) = self.about_idx else { return };
         let rows = &self.providers[p].rows.rows;
-        let fact = |id: &str| rows.iter().find(|r| r.id == id).map(|r| r.text.clone());
         let w = self.col_w().saturating_sub(8) as usize; // the row column to two cells before the band's close
         let version = self.providers[p].version.trim_start_matches('v').to_string();
         let mut first = format!(
@@ -3234,7 +3237,12 @@ impl App {
                 format!("v{}", version)
             }
         );
-        if let Some(released) = fact("about:released") {
+        // the release day is a name and its value, "released" and the day: said as one on the first line
+        if let Some(released) = rows
+            .iter()
+            .find(|r| r.id == "about:released")
+            .map(|r| [r.text.as_str(), r.columns.first().map_or("", String::as_str)].join(" ").trim().to_string())
+        {
             let pad = w.saturating_sub(cells(&first) + cells(&released));
             if pad >= 2 {
                 first = format!("{}{}{}", first, " ".repeat(pad), released);

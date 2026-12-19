@@ -3643,7 +3643,7 @@ fn a_switch_that_asks_puts_its_question() {
 }
 
 /// In a window F9 on an app opens its actions panel over the list (#a6-home-redesign, line 113): the list stays, the
-/// panel holds every row of today's details that acts; its "page" row opens the app as a page of its own, "hidden"
+/// panel holds every row of today's details that acts; its "details" row opens the app as a page of its own, "hidden"
 /// its switch (line 089).
 #[test]
 fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
@@ -3654,11 +3654,11 @@ fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
     assert!(a.apps_panel() && !a.apps.pane && a.apps.page == Page::Details("foot.desktop".into()));
     let s = scene(&mut a, 600.0, 834.0);
     assert!(words(&s).iter().any(|w| w.0 == "btop++"), "the list stays under the panel");
-    for w in ["open", "technical details", "hidden", "category", "launch", "page"] {
+    for w in ["open", "technical details", "hidden", "category", "launch", "details"] {
         assert!(words(&s).iter().any(|x| x.0 == w && x.1 >= 280.0 + 51.0), "{w} in the panel: {:?}", words(&s));
     }
     common::picture(&a, 600.0, 834.0, "113-app-panel");
-    // the panel's "page" row: the app's page whole, no list beside it
+    // the panel's "details" row: the app's page whole, no list beside it
     let at = a
         .picks()
         .iter()

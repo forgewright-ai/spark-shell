@@ -10,6 +10,51 @@ fn every_section_has_its_page() {
     assert!(pages.len() >= 30, "every section's page: {}", pages.len());
 }
 
+/// A row's value stands in its page's value column whether the row opens a list or states a fact (#395): theme's
+/// "screensaver clock" and workspaces' "arrange windows side by side" stood at the row's end before the chevron.
+#[test]
+fn a_choices_value_stands_in_the_value_column() {
+    let rows = serde_json::json!({"title": "look", "rows": [
+        {"id": "x:wallpaper", "text": "wallpaper", "columns": ["ripples"]},
+        {"id": "x:saver", "text": "screensaver", "sign": "opens", "choice": true, "columns": ["clock"], "children": "spark-shell://x/rows/saver"},
+        {"id": "x:yours", "text": "your themes", "sign": "opens", "choice": true, "columns": ["0 themes"], "children": "spark-shell://x/rows/yours"}
+    ]});
+    for (w, h) in PAGE_SIZES {
+        let s = page_scene("x", &rows.to_string(), w, h);
+        let (fact, saver, yours) = (word(&s, "ripples"), word(&s, "clock"), word(&s, "0 themes"));
+        assert_eq!((saver.0, yours.0), (fact.0, fact.0), "{w}x{h}: one value column");
+        assert!(
+            chevron_beside(&s, saver.1) && chevron_beside(&s, yours.1),
+            "{w}x{h}: a row that opens keeps its chevron"
+        );
+    }
+}
+
+/// A merged page names each section once: its first group's rows follow the section's heading, with no second
+/// heading over them (#395: input said "keyboard", then "layouts").
+#[test]
+fn a_merged_page_never_stands_two_headings_in_a_row() {
+    use spark_dialog::app::{App, Config, Item, Provider};
+    let mut a = App::new(Config::default(), &[]);
+    for (label, rows) in page_fixtures() {
+        let mut p = Provider::new(&label);
+        p.ready = true;
+        p.rows = spark_dialog::model::rows(&rows).unwrap();
+        a.providers.push(p);
+    }
+    a.pixels = true;
+    for page in ["out", "lan", "keyboard", "printers", "accounts"] {
+        let p = a.providers.iter().position(|x| x.label == page).unwrap();
+        let items = a.section_items(p);
+        let twice = items.windows(2).any(|w| matches!(w, [Item::Heading(_), Item::Heading(_)]));
+        assert!(!twice, "{page}: {items:?}");
+        if page == "keyboard" {
+            assert!(matches!(items.first(), Some(Item::Heading(h)) if h == "keyboard"), "{items:?}");
+            assert!(!items.iter().any(|it| matches!(it, Item::Heading(h) if h == "layouts")), "{items:?}");
+        }
+    }
+}
+
 /// Red's condition: the fixtures hold no machine's data.
 #[test]
 fn the_pages_hold_no_machine_data() {
