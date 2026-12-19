@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.231.2
+
+- An app's "hidden" switch works as every setting's: click a side, or
+  use Left, Right or Space.
+- The keyboard layout in use is ticked when it is the default one.
+
 ## v0.231.1
 
 - An encrypted USB drive that holds LVM volumes unlocks and says to use
