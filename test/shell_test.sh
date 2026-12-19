@@ -7540,7 +7540,7 @@ STUB
         && ok "panel lan: the lan section alone, never every other section after it: building them asked CUPS for a theme's list (#186)" || bad "panel lan rest" "$out"
     touch "$H/nm.on"   # native profile/AP fixture; labels never stand in for identities
     _d0=$(date '+%A %d %B'); out=$(sh "$SH" panel --list); _d1=$(date '+%A %d %B')   # the day before and after: a run across midnight has either
-    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bt $DOT MAJOR V $SEP out 40% $SEP mic 50% $SEP bat 80% $SEP theme none" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect wifi-ap:[a-f0-9:]*$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
+    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bt $DOT MAJOR V $SEP out 40% $SEP mic 50% $SEP bat 80% $SEP no theme" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect wifi-ap:[a-f0-9:]*$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
         && ok "panel with nothing first (Super+d): the glance (the date and time, the bar's facts; a wire that is up says nothing), the chat row first, then everything it can do" || bad "panel bar" "$out"
     out=$(sh "$SH" panel spark --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "spark      a conversation, in this window" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO spark      chat	spark chat" ] && ok "panel spark --list: the one row that opens the conversation" || bad "panel spark" "$out"
@@ -7570,7 +7570,7 @@ STUB
     [ "$st" = 1 ] && [ ! -s "$H/wifi.mutations" ] && printf '%s\n' "$_wo" | grep -q 'refresh the networks' \
         && ok "panel wifi: a removed AP selection cannot mutate the replacement at its native path" || bad "wifi stale target" "$_wo"
     rm -f "$cache/wifi.scan"
-    printf '%s\n' "$out" | grep -q "^  theme      none $SEP more	theme more$" && [ "$(printf '%s\n' "$out" | grep -c "^. theme      ")" = 1 ] && sh "$SH" panel theme --list > "$H/theme.list" && grep -q "^  theme      wallpaper	theme wallpaper$" "$H/theme.list" && grep -q "^  theme      dracula	theme dracula$" "$H/theme.list" && grep -q "^  theme      text size	theme show$" "$H/theme.list" && grep -q "^  theme      transparency	theme show$" "$H/theme.list" \
+    printf '%s\n' "$out" | grep -q "^  theme      no theme $SEP more	theme more$" && [ "$(printf '%s\n' "$out" | grep -c "^. theme      ")" = 1 ] && sh "$SH" panel theme --list > "$H/theme.list" && grep -q "^  theme      wallpaper	theme wallpaper$" "$H/theme.list" && grep -q "^  theme      dracula	theme dracula$" "$H/theme.list" && grep -q "^  theme      text size	theme show$" "$H/theme.list" && grep -q "^  theme      transparency	theme show$" "$H/theme.list" \
         && ok "panel: theme is one row in the list, the palette and a more; opened on theme, the wallpaper row, the text size and the transparency rows, the palettes" || bad "theme more" "$(printf '%s\n' "$out" | grep theme; grep theme "$H/theme.list" | head -3)"
     out=$(sh "$SH" panel apps --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "apps       every app allowed $SEP Enter opens one" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO apps       terminal	apps terminal" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO apps       tmux	apps open tmux" ] && [ "$(printf '%s\n' "$out" | sed -n 4p)" = "$GO apps       firefox	apps open firefox" ] && printf '%s\n' "$out" | grep -q "^$GO apps       gimp-3.0	apps open gimp-3.0$" && [ "$(printf '%s\n' "$out" | grep "^$GO apps       " | tail -1)" = "$GO apps       choose the allowed apps	apps pick" ] \
@@ -7776,7 +7776,7 @@ STUB
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "$(date '+%A %d %B %Y')" ] && [ -z "$(printf '%s\n' "$out" | sed -n 2p)" ] && printf '%s\n' "$out" | sed -n 3p | grep -q "^ \{40\} *$(date '+%B %Y')$" && printf '%s\n' "$out" | sed -n 4p | grep -q " Su  Mo  Tu  We  Th  Fr  Sa$" && [ "$(printf '%s\n' "$out" | sed -n '4,8p' | grep -c "^[$B ]*${B}[$B ]*      ")" = 5 ] && printf '%s\n' "$out" | sed -n '4,8p' | grep -q "$B$B  *$B" && printf '%s\n' "$out" | grep -q "	clock format 12$" && printf '%s\n' "$out" | grep -q "	clock week monday$" \
         && ok "panel clock: the date alone on top, then the time five rows tall in strokes two cells wide on the left and this month on the right, 34 cells apart; time settings follow" || bad "panel clock" "$out"
     out=$(sh "$SH" bar panel look --list)
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "theme      none" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "  theme      catppuccin-mocha	theme catppuccin-mocha" ] && printf '%s\n' "$out" | grep -q "^  theme      wallpaper	theme wallpaper$" && printf '%s\n' "$out" | grep -q "^$TICK theme      terminal default colors	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      dracula	theme dracula$" && printf '%s\n' "$out" | grep -q "^  theme      save this look as	theme save$" && printf '%s\n' "$out" | grep -q "^  theme      text size	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      transparency	theme show$" \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "theme      no theme" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "  theme      catppuccin-mocha	theme catppuccin-mocha" ] && printf '%s\n' "$out" | grep -q "^  theme      wallpaper	theme wallpaper$" && printf '%s\n' "$out" | grep -q "^$TICK theme      terminal default colors	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      dracula	theme dracula$" && printf '%s\n' "$out" | grep -q "^  theme      save this look as	theme save$" && printf '%s\n' "$out" | grep -q "^  theme      text size	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      transparency	theme show$" \
         && ok "panel theme (look, the old word, still opens it): the palettes first, each its own step (#183), then the wallpaper, the text size and the transparency, the palettes by name, none as terminal default colors, save this look as" || bad "panel look" "$out"
     st=0; out=$(sh "$SH" panel theme text bigger 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = "text at 13 $SEP new windows and the bar take it; the pointer 24 pixels" ] && grep -q '^FONT=DejaVu Sans Mono:size=13$' "$HOME/.config/spark-shell/config" && grep -q '^    font pango:DejaVu Sans Mono 13$' "$sway" && grep -q '^font pango:DejaVu Sans Mono 13$' "$sway" \
@@ -11968,6 +11968,14 @@ g7=$(page 7 | jq -r '.title + "|" + ([.rows[] | select(.group == "includes") | .
     && [ "$g2d" = "$g2w" ] && printf '%s' "$g7" | grep -q '^Nord|' && ! printf '%s' "$g7" | grep -q 'font\|icon set\|windows' \
     && ok "provide theme: a theme's page is apply (its kind and light said), its palette, its compositions, what it brings only where it sets it (a palette says nothing of the type) and what can be done with it" \
     || bad "theme page rows" "$g2 | $g2d | $g7"
+# no theme (a new install keeps none): the summary, the gallery's row and their words say no theme, never the bare none
+printf 'DESKTOP=sway\nTHEME=none\n' > "$cfg"
+mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')"
+n1=$(page 1 | jq -r '.state + "|" + ([.rows[] | select(.id == "theme:gallery:open") | .columns[0]] | first)')
+n2=$(SPARK_LANG=es sh "$SH" panel theme --list 2>&1 | sed -n 1p); n3=$(SPARK_LANG=pt_BR sh "$SH" panel theme --list 2>&1 | sed -n 1p)
+[ "$n1" = 'no theme|no theme' ] && printf '%s' "$n2" | grep -q 'sin tema$' && printf '%s' "$n3" | grep -q 'sem tema$' \
+    && ok "provide theme: with no theme the summary and the gallery's row say no theme (sin tema, sem tema), not none" \
+    || bad "no theme said none" "$n1 | $n2 | $n3"
 cp "$H/cfg.titles" "$cfg"
 # a color asked from a person (v0.172): its schema says it is a color, so the dialog opens its picker, and what to type; a name of
 # a color is taken as the verb takes it; a word that is none is refused in the verb's own sentence, never as a broken call

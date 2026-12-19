@@ -29,7 +29,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             _s="$(panel_col bat)$_w$_cap% $PANEL_SEP $_st"; _left=$(bat_left); [ -z "$_left" ] || _s="$_s $PANEL_SEP $_left"; echo "$_s" ;;
         clock) lang_date '%A %d %B %Y' ;;   # the time and the month are drawn under it (clock_view)
         language) echo "$(panel_col language)$(lang_name "$LANG_NOW")" ;;
-        theme) echo "$(panel_col theme)$(theme_words_of "${THEME:-none}")" ;;   # the palette or the theme alone
+        theme) case ${THEME:-none} in none) echo "$(panel_col theme)$(tl 'no theme')" ;; *) echo "$(panel_col theme)$(theme_words_of "$THEME")" ;; esac ;;   # the palette or the theme alone
         window) echo "$(panel_col window)$(win_words "$WINDOWS")" ;;
         notes) _n=$(notes_newest | grep -c . || :); case ${_n:-0} in 0) echo "$(panel_col notes)$(tl 'no notes yet')" ;; *) echo "$(panel_col notes)$(tln "$_n" '%s note' '%s notes')" ;; esac ;;
         reminders) _now=$(date +%Y%m%d%H%M); rem_list > "$TMP/rem.t"; _d=$(awk -F '\t' -v n="$_now" '$1 <= n {t = $3} END {print t}' "$TMP/rem.t")
@@ -83,7 +83,7 @@ panel_facts_short() {   # -> the bar's facts in a few words each, one line
                 if [ "$(printf '%s\n' "$_o" | sed -n 3p)" = 1 ]; then _w="$(tl "$p") $(tl muted)"; elif [ "$_lv" = - ] || [ -z "$_lv" ]; then _w="$(tl "$p") $(tl on)"; else _w="$(tl "$p") $_lv%"; fi ;;
             bat) _b=$(bar_power); _w="$(tl bat) ${_b%% *}%" ;;
             clock) continue ;;
-            theme) _w="$(tl theme) ${THEME:-$(tl none)}" ;;
+            theme) case ${THEME:-none} in none) _w=$(tl 'no theme') ;; *) _w="$(tl theme) $THEME" ;; esac ;;
         esac
         _s="${_s:+$_s $PANEL_SEP }$_w"
     done
