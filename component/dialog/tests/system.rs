@@ -227,7 +227,8 @@ fn a_row_that_opens_a_list_and_has_a_page_lists_both_in_its_actions_as_full_scre
     app.in_list = true;
     app.sel = 1;
     app.hint_key(HintKey::Actions);
-    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("no actions here"));
+    assert_eq!(app.reply, None, "F9 is dim there and does nothing (cyan, v0.231)");
+    assert_eq!(app.view, View::Section(0));
 }
 
 #[test]
@@ -415,8 +416,9 @@ fn running_is_every_program_its_cpu_and_its_memory_and_a_program_is_an_object() 
         Some("udevd \u{b7} 0% cpu \u{b7} 4.0 MB \u{b7} 1 process \u{b7} user root")
     );
     // and has no actions here: it is not the person's, and it has no window
+    app.reply = None;
     app.hint_key(HintKey::Actions);
-    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("no actions here"));
+    assert_eq!(app.reply, None, "F9 is dim there and does nothing (cyan, v0.231)");
     // a program with no window: Enter is its view, as F3
     app.reply = None;
     app.sel = 1;

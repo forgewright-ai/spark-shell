@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- F9 does nothing where "actions" is dim; it no longer says "no actions
+  here" at the foot and pushes the page up.
+
 ## v0.231.1
 
 - An encrypted USB drive that holds LVM volumes unlocks and says to use

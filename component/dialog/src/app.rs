@@ -5055,6 +5055,10 @@ impl App {
 
     /// F9: the row's actions, the whole dialog over; `details` in apps.
     fn actions_key(&mut self) {
+        // a dim key does nothing (cyan, v0.231: "no actions here" at the foot moved the page up)
+        if !self.actions_here() {
+            return;
+        }
         if self.files_pane_view().is_some() {
             return match self.files.page {
                 crate::files::Page::Actions(_) => {
@@ -10661,9 +10665,11 @@ impl App {
         if self.files_pane_view().is_some() {
             return true;
         }
-        if self.view == View::Apps {
-            let app = |it: &Item| matches!(it, Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Launch(_))));
-            return self.in_list && self.picks().get(self.sel).is_some_and(app);
+        // an app, in Apps or found by a search: its details
+        let app = |it: &Item| matches!(it, Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Launch(_))));
+        let on_app = self.in_list && self.picks().get(self.sel).is_some_and(app);
+        if self.view == View::Apps || on_app {
+            return on_app;
         }
         // a window's panel holds the page's other keys too (line 103)
         let panel = self.pixels && !self.wide && self.in_list && self.lit_row().is_some();
