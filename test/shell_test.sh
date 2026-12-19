@@ -11751,6 +11751,10 @@ SEP=$(printf '\302\267')
 theme_fixture '#ff5555'
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 cfg=$HOME/.config/spark-shell/config; st_dir=$HOME/.local/state/spark-shell; th_dir=$HOME/.config/spark-shell/themes
+# no theme saved yet: Your themes says none, as layouts say none saved, never 0 themes (#395)
+mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')"
+_ny=$(ans 1 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:settings:yours") | .columns[0]')
+[ "$_ny" = none ] && ok "provide theme: Your themes with no theme saved says none" || bad "your themes, none saved" "$_ny"
 # every shipped SVG names the role of every color it uses on its second line, so a drawing can be drawn again in any palette
 _rb=''
 for f in "$REPO"/gallery/wallpaper/*.svg; do

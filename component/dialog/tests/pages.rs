@@ -17,11 +17,11 @@ fn a_choices_value_stands_in_the_value_column() {
     let rows = serde_json::json!({"title": "look", "rows": [
         {"id": "x:wallpaper", "text": "wallpaper", "columns": ["ripples"]},
         {"id": "x:saver", "text": "screensaver", "sign": "opens", "choice": true, "columns": ["clock"], "children": "spark-shell://x/rows/saver"},
-        {"id": "x:yours", "text": "your themes", "sign": "opens", "choice": true, "columns": ["0 themes"], "children": "spark-shell://x/rows/yours"}
+        {"id": "x:yours", "text": "your themes", "sign": "opens", "choice": true, "columns": ["none"], "children": "spark-shell://x/rows/yours"}
     ]});
     for (w, h) in PAGE_SIZES {
         let s = page_scene("x", &rows.to_string(), w, h);
-        let (fact, saver, yours) = (word(&s, "ripples"), word(&s, "clock"), word(&s, "0 themes"));
+        let (fact, saver, yours) = (word(&s, "ripples"), word(&s, "clock"), word(&s, "none"));
         assert_eq!((saver.0, yours.0), (fact.0, fact.0), "{w}x{h}: one value column");
         assert!(
             chevron_beside(&s, saver.1) && chevron_beside(&s, yours.1),

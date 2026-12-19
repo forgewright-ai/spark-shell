@@ -1543,7 +1543,7 @@
       "sign": "opens",
       "choice": true,
       "columns": [
-        "0 themes"
+        "none"
       ],
       "children": "spark-shell://theme/rows/yours",
       "row_kind": "goes"
