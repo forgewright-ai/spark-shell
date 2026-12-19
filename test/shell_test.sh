@@ -8337,7 +8337,8 @@ SBSWAY_STUB
         "$H/fastbin/spark-bar" "$H/fast.standin" & _fsp=$!
         _i=0; while [ "$_i" -lt 50 ] && [ ! -e "$H/fast.ready" ]; do sleep 0.1; _i=$((_i + 1)); done
         sleep 30 & _fss=$!
-        "$H/other/sleeper" -c 'sleep 30; :' & _fso=$!   # another binary of this user's, which SIGUSR1 would end
+        printf 'while :; do sleep 0.1; done\n' > "$H/fast.idle"
+        "$H/other/sleeper" "$H/fast.idle" & _fso=$!   # another binary of this user's, which SIGUSR1 would end; no child of it outlives its end
         fsk() { rm -f "$block" "$H/fast.sig"; printf '%s\n' "$1" > "$H/fast.pid"; if [ "$2" = link ]; then ln -s "$H/fast.pid" "$block"; else cp "$H/fast.pid" "$block"; fi
             st=0; out=$(SPARK_SHELL_BAR=${3:-$H/fastbin/spark-bar} SWAYSOCK=$H/sock PATH="$H/full:$PATH" sh "$SH" bar keys 2>&1) || st=$?; sleep 0.3; _fsg=$(cat "$H/fast.sig" 2>/dev/null || :); }
         _none='spark-shell bar: the bar takes no keys here: spark-bar is not running (spark-shell on desktop)'; _cov='spark-shell bar: a full-screen window covers the bar: it takes no keys there'
@@ -8350,7 +8351,7 @@ SBSWAY_STUB
         [ "$_f1" = "usr1|1 $_cov" ] && [ "$_f2" = "|1 $_cov" ] && [ "$_f3" = "|1 $_none|alive" ] && [ "$_f4" = "|1 $_cov" ] && [ "$_f5" = "1 $_none|alive" ] \
             && ok "bar keys' fast path: the bar's own pid file, naming this install's spark-bar, is signalled before the modules load; a link as the pid file, a pid that runs another program, SPARK_SHELL_BAR naming another program of yours, and a spark-bar replaced since get no signal from it, and the path above decides" \
             || bad "bar keys fast" "$_f1 / $_f2 / $_f3 / $_f4 / $_f5"
-        kill "$_fsp" "$_fss" "$_fso" 2>/dev/null || :; wait "$_fsp" "$_fss" "$_fso" 2>/dev/null || :; rm -rf "$block" "$H/fast.pid" "$H/fast.sig" "$H/fast.ready" "$H/fast.standin" "$H/fastbin" "$H/other"
+        kill "$_fsp" "$_fss" "$_fso" 2>/dev/null || :; wait "$_fsp" "$_fss" "$_fso" 2>/dev/null || :; rm -rf "$block" "$H/fast.pid" "$H/fast.sig" "$H/fast.ready" "$H/fast.standin" "$H/fast.idle" "$H/fastbin" "$H/other"
     fi
     # bar start where spark-bar draws no more (its file gone, or not the pinned one) and sway's config still starts it:
     # the config is rendered again, sway reloaded, and sway's own bar draws the line; once, and only where sway answers
