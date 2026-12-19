@@ -4464,7 +4464,10 @@ dock desktop keyboard screen dock-home 200 >/dev/null; printf '700 300 604 500' 
 dock desktop keyboard screen undock-home >/dev/null; [ "$(cat "$_dk/home")" = '700 300 604 500' ] || _dko="$_dko [moved: $(cat "$_dk/home")]"
 printf '658 158 604 764' > "$_dk/home"
 rc=0; out=$(dock desktop keyboard screen dock-home 700) || rc=$?
-{ [ "$rc" = 3 ] && [ "$out" = 'too little room above the on-screen keyboard: 621 pixels' ] && [ ! -s "$_dk/run/spark-shell-bar.keyboard" ] && [ "$(cat "$_dk/area_h")" = 1044 ]; } || _dko="$_dko [short: rc=$rc $out]"
+# the stand-in keyboard ends in its TERM trap, run once its sleep is over: spark-shell waits two seconds for it, and on
+# a loaded machine it wrote its room and let go of its pid file after that (Fedora, the box, 2026-12-18), so wait for it
+_dki=0; while [ "$_dki" -lt 50 ] && { [ -s "$_dk/run/spark-shell-bar.keyboard" ] || [ "$(cat "$_dk/area_h")" != 1044 ]; }; do sleep 0.1; _dki=$((_dki + 1)); done
+{ [ "$rc" = 3 ] && [ "$out" = 'too little room above the on-screen keyboard: 621 pixels' ] && [ ! -s "$_dk/run/spark-shell-bar.keyboard" ] && [ "$(cat "$_dk/area_h")" = 1044 ]; } || _dko="$_dko [short: rc=$rc $out; pid file '$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null)', room $(cat "$_dk/area_h")]"
 [ -z "$_dko" ] && ok "dock-home: the keyboard on and home fitted above its strip (621 of 764 pixels, centred); undock-home: off, and home's size and place back, but where the person moved it it stays; too little room is status 3 with the keyboard off again" || bad "dock-home" "$_dko"
 if [ -r /proc/self/cmdline ]; then   # a pid file left by a job that is gone, its pid another program's now: that one is never ended
     sleep 300 & _oks=$!; echo "$_oks" > "$H/osk/run/spark-shell-bar.keyboard"
@@ -5920,16 +5923,32 @@ _tws=$(tmr eval 'date() { echo 1000; }; sleep() { echo x >> "$STATE_DIR/s"; }; :
 # and where date says nanoseconds, one sleep to the end's own fraction of a second, no steps after it (red, #348)
 _twx=$(tmr eval 'date() { case ${1:-} in +%s.%N) echo 1000.250000000 ;; *) echo 1002 ;; esac; }; sleep() { echo "$1" >> "$STATE_DIR/s"; }; : > "$STATE_DIR/s"; timer_wait_end 1002; paste -sd " " "$STATE_DIR/s"')
 [ "$_twb" = 0 ] && [ "$_tws" = 15 ] && [ "$_twx" = 1.750 ] || _tm="$_tm [wait: back $_twb, still $_tws, exact $_twx]"
-# an end two seconds off: one ringer, asked for twice, rings it at the end and asks the bar for its line; the tick does not wait (#346)
-rm -f "$_tmd/rung"; _tn=$(date +%s); printf 'LENGTH=2\nEND=%s\nWORDS=soup\n' $((_tn + 2)) > "$_tmd/timers/t-$_tn-9"
-_trt0=$(date +%s); tmr eval 'bar_redraw() { echo asked >> "$STATE_DIR/redraw"; }; timer_tick; timer_tick; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :; _trt1=$(date +%s)
+# an end four seconds off (the tick starts a ringer at five or less): one ringer, asked for twice, rings it at the end and asks the bar for its line; the tick does not wait (#346)
+rm -f "$_tmd/rung"; _tn=$(date +%s); printf 'LENGTH=4\nEND=%s\nWORDS=soup\n' $((_tn + 4)) > "$_tmd/timers/t-$_tn-9"
+tmr eval 'bar_redraw() { echo asked >> "$STATE_DIR/redraw"; }; timer_tick; timer_tick; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :
+# the ticks did not wait for the end: nothing rang yet when they returned. A whole-second clock around them read 2 s for
+# about 1.1 s that crossed two seconds on a loaded runner (arch, #371); the end 4 s off leaves the ticks 3 s at least
+_trt=$(cat "$_tmd/rung" 2>/dev/null) || _trt=""   # none yet: cat fails, and the suite runs under set -e
 # the ringer gone before the next case, or it rings that case's ended timers itself (red, #348)
 _trp=$(cut -d' ' -f1 "$_tmd/ringer" 2>/dev/null); _trq=$(cut -d' ' -f2 "$_tmd/ringer" 2>/dev/null)
 _trn=0; while { [ ! -s "$_tmd/redraw" ] || { [ -n "$_trp" ] && kill -0 "$_trp" 2>/dev/null; }; } && [ "$_trn" -lt 40 ]; do sleep 0.2; _trn=$((_trn + 1)); done
 _trg=$(sed -n 's/^RUNG=//p' "$_tmd/timers/t-$_tn-9")
-[ $((_trt1 - _trt0)) -le 1 ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = 'soup|the time is up' ] && [ "$_trg" = $((_tn + 2)) ] && [ "$_trq" = $((_tn + 2)) ] && [ "$(cat "$_tmd/redraw")" = asked ] \
-    || _tm="$_tm [ringer: $((_trt1 - _trt0)) s, $(cat "$_tmd/rung" 2>/dev/null), RUNG $_trg ringer $_trq for $((_tn + 2)), $(cat "$_tmd/redraw" 2>/dev/null)]"
+[ -z "$_trt" ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = 'soup|the time is up' ] && [ "$_trg" = $((_tn + 4)) ] && [ "$_trq" = $((_tn + 4)) ] && [ "$(cat "$_tmd/redraw")" = asked ] \
+    || _tm="$_tm [ringer: rung before the ticks returned '$_trt', $(cat "$_tmd/rung" 2>/dev/null), RUNG $_trg ringer $_trq for $((_tn + 4)), $(cat "$_tmd/redraw" 2>/dev/null)]"
 rm -f "$_tmd/timers/t-$_tn-9" "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer"
+# the ring lock held across the end, as the bar's tick holds it while it reads the timers: the ringer waits for it and
+# rings, once, within a second of the end; one that gave up left the end to the next tick, a second late (#346)
+rm -f "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer"; _tn=$(date +%s); printf 'LENGTH=2\nEND=%s\nWORDS=broth\n' $((_tn + 2)) > "$_tmd/timers/t-$_tn-8"
+: > "$_tmd/timers/.ring"; tmr eval 'bar_redraw() { :; }; timer_ringer; cp "$TMP/timer.ringer" "$STATE_DIR/ringer"' >/dev/null 2>&1 || :   # TMP goes with tmr
+_trp=$(cut -d' ' -f1 "$_tmd/ringer" 2>/dev/null)
+_trn=0; while [ "$(date +%s)" -lt $((_tn + 2)) ] && [ "$_trn" -lt 40 ]; do sleep 0.1; _trn=$((_trn + 1)); done
+sleep 0.3; rm -f "$_tmd/timers/.ring"
+_trn=0; while [ -n "$_trp" ] && kill -0 "$_trp" 2>/dev/null && [ "$_trn" -lt 30 ]; do sleep 0.1; _trn=$((_trn + 1)); done
+_trb=$(cat "$_tmd/rung" 2>/dev/null); _trg=$(sed -n 's/^RUNG=//p' "$_tmd/timers/t-$_tn-8")   # the ringer's, before any tick
+tmr timer_ring >/dev/null 2>&1 || :   # a tick after it: the end rung already, so nothing again
+[ "$_trb" = 'broth|the time is up' ] && [ "$(cat "$_tmd/rung" 2>/dev/null)" = "$_trb" ] && [ "$(grep -c '^RUNG=' "$_tmd/timers/t-$_tn-8")" = 1 ] && [ -n "$_trg" ] && [ $((_trg - _tn - 2)) -le 1 ] \
+    || _tm="$_tm [ringer behind the lock: $(cat "$_tmd/rung" 2>/dev/null | tr '\n' ' '), RUNG $_trg for $((_tn + 2))]"
+rm -f "$_tmd/timers/t-$_tn-8" "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer" "$_tmd/timers/.ring"
 # the last minute's second: the line drawn before, its timer's block and fact said again, nothing else read or changed
 _tbl=$(tmr bar_timer_line '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 2 min","label":"x"},{"name":"timer","text":"2 min","label":"x"}],' "45$(printf '\t')tea")
 [ "$_tbl" = '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 45 s","label":"timer tea: 45 s left"},{"name":"timer","text":"45 s","label":"timer tea: 45 s left"}],' ] || _tm="$_tm [seconds alone: $_tbl]"
@@ -15717,6 +15736,20 @@ _sw=$(jq -rs 'def side: . == "on" or . == "off";
 case $_sw in [0-9]*' ') ok "provide: every row that is on or off is a switch, one form on every page ($_sw switches)" ;;
     *) bad "on and off rows" "$_sw" ;; esac
 
+# the low battery switches on the battery's page run power's tools there, the answer the battery's rows (line 084;
+# red at #368): the warning off and on and the shut down off and on, each read back from the config; a tool of power's
+# no row of the battery's shows is refused
+_bwc=$HOME/.config/spark-shell/config; mkdir -p "${_bwc%/*}"; touch "$_bwc"
+_bwr() { sed -n "s/^$1=//p" "$_bwc"; }
+mcp bat "$(call 1 power_battery_warning '{"state":"off"}')"; _bw1=$(_bwr BATTERY_WARNING)
+_bwa=$(ans 1 | jq -c '[.result.isError, ([.result.structuredContent.rows.rows[]?.id | select(startswith("bat:"))] | length > 0)]')
+mcp bat "$(call 2 power_battery_warning '{"state":"on"}')"; _bw2=$(_bwr BATTERY_WARNING)
+mcp bat "$(call 3 power_battery_shutdown '{"state":"off"}')"; _bs1=$(_bwr BATTERY_SHUTDOWN)
+mcp bat "$(call 4 power_battery_shutdown '{"state":"on"}')"; _bs2=$(_bwr BATTERY_SHUTDOWN)
+mcp bat "$(call 5 power_lock)"; _bw3=$(ans 5 | jq -r '.error.message // .result.content[0].text')
+[ "$_bw1 $_bw2 $_bs1 $_bs2 $_bwa" = 'no yes no yes [false,true]' ] && [ "$_bw3" = 'no tool power_lock in bat' ] \
+    && ok "provide: the battery's page turns its low battery warning and its shut down off and on by power's tools, read back from the config, the answer the battery's own rows; power_lock is no tool of its" \
+    || bad "battery page's switches" "$_bw1 $_bw2 $_bs1 $_bs2 $_bwa | $_bw3"
 # a row says its kind (#a6-home-redesign, prep A): row_kind, one of nine words, or none where its provider cannot say
 # yet. A switch says switch, a step a choice (a list) or an amount: the form the dialog draws it in today
 _kd=$(jq -rs '["goes", "does", "switch", "choice", "amount", "text", "fact", "head", "note"] as $nine

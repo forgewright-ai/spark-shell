@@ -3588,3 +3588,20 @@ fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
     common::picture(&a, 600.0, 834.0, "089-app-page");
     let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
 }
+
+/// The four places keep the window's last line on every page (line 096): keys no place holds are in the actions
+/// panel, not on a line of their own (line 113), and a tap at the bottom left is Esc's (the touch proof's back chip).
+#[test]
+fn the_four_places_keep_the_last_line_and_keys_no_place_holds_go_to_the_panel() {
+    let mut a = apps();
+    a.came_from.push(View::Help);
+    let s = scene(&mut a, 600.0, 800.0);
+    assert_eq!(s.hit(50.0, 800.0 - 21.0), Some(&Target::Key(HintKey::Escape)));
+    let esc = word(&s, "Esc").1;
+    let more = word(&s, "5 more").1;
+    assert!(
+        words(&s).iter().filter(|w| w.2 > more).all(|w| w.2 == esc),
+        "one key line, no second line over the places: {:?}",
+        words(&s)
+    );
+}

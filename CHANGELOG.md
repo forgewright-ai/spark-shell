@@ -2,38 +2,8 @@
 
 ## vnext
 
-- Home's pages share one form. The path line names the page above and
-  the page you are on; its back chevron, the page above and the whole
-  line go up a level. A page opened from the bar or by name goes to its
-  place in the tree, and after a jump Esc says where it goes back to.
-- Every on and off setting is a switch: two cells and a word, off then
-  on. A click anywhere on its row turns it over.
-- A choice shows up to four words side by side; more is the value in use
-  with a list behind it, the same in the window and in full screen. A
-  value changes on its own control: the stepper's arrows are gone.
-- A row that opens a page ends in a drawn chevron, the same in every
-  glyph family. The lit row has a bar in the accent at its edge, and no
-  name is underlined.
-- Ticks, live dots and a row's drawing stand in the margin; every name
-  starts at one edge, and values stand at one column a page, set by the
-  longest name in your language. What does not fit drops under its name.
-  A cut list ends with how many rows follow: "16 more".
-- The key row holds four places on every page: Esc, Enter, the arrows
-  and actions. A key the lit row does not take stays, dimmed. Enter says
-  what the lit row does. Files and notes have the four places too; F2 to
-  F8 still work there, and the actions panel lists them.
-- Sound and the microphone lead with the volume and mute. The low
-  battery switches are on the battery page, which power opens. The
-  firewall, the clock, network and battery show their facts as a name
-  and a value.
-- A page still loading, a network with no wire and an empty list say so
-  in one line, never a blank page. A saved network out of reach says so
-  in its summary.
-- The terminal draws home the same way: switches, values with no arrows
-  beside them, and the four places of keys. A help topic too long beside
-  its key takes two lines, and a playing title shows whole.
-- Some long names in Spanish and Brazilian Portuguese are shorter, so
-  they fit one line.
+- Files and notes have the four places of keys too; F2 to F8 still
+  work there, and the actions panel lists them.
 - F9, a right click or a long press opens a row's actions in a panel on
   the right, over the list: its name, one line of facts, then each
   action with its key. The list does not move. Esc closes it. A page's
@@ -55,6 +25,57 @@
   line says nothing changed yet. After it the rows stay live and one
   undo puts them all back. An answer is spark's sentence, then the best
   three things you can do.
+
+## v0.229
+
+- Home's pages share one form. The path line names the page above and
+  the page you are on; its back chevron, the page above and the whole
+  line go up a level. A page opened from the bar or by name goes to its
+  place in the tree, and after a jump Esc says where it goes back to.
+- Every on and off setting is a switch: two cells and a word, off then
+  on. A click anywhere on its row turns it over.
+- A choice shows up to four words side by side; more is the value in use
+  with a list behind it, the same in the window and in full screen. A
+  value changes on its own control: the stepper's arrows are gone.
+- A row that opens a page ends in a drawn chevron, the same in every
+  glyph family. The lit row has a bar in the accent at its edge, and no
+  name is underlined.
+- Ticks, live dots and a row's drawing stand in the margin; every name
+  starts at one edge, and values stand at one column a page, set by the
+  longest name in your language. What does not fit drops under its name.
+  A cut list ends with how many rows follow: "16 more".
+- The key row holds four places on every page: Esc, Enter, the arrows
+  and actions. A key the lit row does not take stays, dimmed. Enter says
+  what the lit row does. Files and notes keep their F keys until the
+  actions panel comes in the next release.
+- Sound and the microphone lead with the volume and mute. The low
+  battery switches are on the battery page, which power opens. The
+  firewall, the clock, network and battery show their facts as a name
+  and a value.
+- A page still loading, a network with no wire and an empty list say so
+  in one line, never a blank page. A saved network out of reach says so
+  in its summary.
+- The terminal draws home the same way: switches, values with no arrows
+  beside them, and the four places of keys. A help topic too long beside
+  its key takes two lines, and a playing title shows whole.
+- Some long names in Spanish and Brazilian Portuguese are shorter, so
+  they fit one line.
+- Seven themes are easier to read: everforest-light, meadowlark,
+  nightswim, selenized-dark and -light, solarized-light and tokyonight-day
+  lift a few tones so text and the accent stand out.
+
+## v0.228.6
+
+- Tests and CI only; nothing you see changes.
+
+## v0.228.5
+
+- A timer rings at its end even when the bar is reading the timers at
+  that moment; it sometimes rang a second late.
+
+## v0.228.4
+
+- Tests and CI only; nothing you see changes.
 
 ## v0.228.3
 
