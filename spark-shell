@@ -216,7 +216,7 @@ bar_keys_fast() {
     case $_bkp in ''|*[!0-9]*) return 1 ;; esac
     _bkb=$(readlink -f "${SPARK_SHELL_BAR:-${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-bar}") && [ -n "$_bkb" ] || return 1
     [ "$(readlink "/proc/$_bkp/exe")" = "$_bkb" ] || return 1   # a reused pid, another program or a bar replaced since ("(deleted)")
-    case $(tr '\0' ' ' < "/proc/$_bkp/cmdline") in *' notifications'*) return 1 ;; esac   # never the notifications' drawer
+    case $(tr '\0' ' ' < "/proc/$_bkp/cmdline") in *' notifications'*|'') return 1 ;; *spark-bar*) ;; *) return 1 ;; esac   # as sparkbar_pid: a spark-bar, never the notifications' drawer
     kill -USR1 "$_bkp"
 }
 if [ $# = 2 ] && [ "$1 $2" = 'bar keys' ] &&[ -n "${XDG_RUNTIME_DIR:-}" ] && bar_keys_fast 2>/dev/null; then BAR_KEYS_SENT=1; fi
