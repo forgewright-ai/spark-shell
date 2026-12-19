@@ -4,6 +4,8 @@
 
 - A page typed by name right after home opens stays lit while the
   settings rows load, so Enter opens that page, not the first setting.
+- Full screen lights one row: the row that holds the keys. The parent
+  list's row keeps a quiet ground, with no accent edge and no bold name.
 
 ## v0.231.1
 

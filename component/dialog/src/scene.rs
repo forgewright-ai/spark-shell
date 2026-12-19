@@ -582,6 +582,9 @@ struct Pen<'a> {
     pictures: Vec<PictureAt>,
     /// Where the next list's second words stand, from its left edge, where its page says: the column its options have.
     column: Option<f64>,
+    /// The next list holds no keys (full screen's parent column): its lit row keeps the ground, no accent edge and no
+    /// bold name, so one row wears the light.
+    quiet: bool,
     /// What a list draws over all of its rows: a screen that is dragged.
     over: Vec<Step>,
     map: Option<crate::display::screens::Fit>,
@@ -928,6 +931,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         lists: vec![],
         pictures: vec![],
         column: None,
+        quiet: false,
         over: vec![],
         map: None,
     };
