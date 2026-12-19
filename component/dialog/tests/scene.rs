@@ -1466,6 +1466,56 @@ fn a_click_on_a_row_of_the_details_never_acts_on_the_list_or_on_another_row() {
     let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
 }
 
+/// An app's "hidden" is the one switch every setting is: drawn as a setting's, set by Left and Right and by Space as a
+/// setting's is, the page staying where it is. Left went back a level, and Space did nothing.
+#[test]
+fn an_apps_hidden_is_set_as_every_switch_is() {
+    let mut a = apps();
+    a.down();
+    a.down();
+    assert!(a.in_list && a.sel == 1, "foot is lit");
+    assert!(a.apps_details(), "the details key");
+    let hide = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Apps(l) if matches!(l.action, Some(spark_dialog::apps::Action::Visibility(_)))))
+        .expect("the switch");
+    let hidden = |a: &App| a.apps.preference("foot.desktop").hidden;
+    let m = common::at_points(12.0);
+    let call = |name: &str| json!({"name": name, "arguments": {}});
+    let row = |s: &Scene, name: &str| -> Vec<String> {
+        let all = words(s);
+        let (x, y) = all.iter().find(|w| w.0 == name).map(|w| (w.1, w.2)).unwrap_or_else(|| panic!("no {name}"));
+        let mut row: Vec<_> = all.into_iter().filter(|w| w.2 == y && w.1 > x).collect();
+        row.sort_by(|a, b| a.1.total_cmp(&b.1));
+        row.into_iter().map(|w| w.0).collect()
+    };
+    let setting = |on: bool| {
+        let a = section_of(
+            "mouse",
+            json!([{"id": "mouse:row:x", "sign": "blank", "text": "natural scroll", "switch": {"on": on, "turn_on": call("a"), "turn_off": call("b")}}]),
+        );
+        row(&build(&a, &nord(), &m, 600.0, 760.0, &[]), "natural scroll")
+    };
+    assert_eq!(row(&scene(&mut a, 600.0, 800.0), "hidden"), setting(false), "drawn as a setting's switch");
+    a.option_at(hide, 0);
+    assert!(hidden(&a), "on");
+    assert_eq!(row(&scene(&mut a, 600.0, 800.0), "hidden"), setting(true));
+    a.option_at(hide, 0);
+    assert!(hidden(&a), "on already: nothing to set");
+    a.option_at(hide, 1);
+    assert!(!hidden(&a), "off");
+    (a.in_list, a.sel) = (true, hide);
+    a.left();
+    assert!(hidden(&a), "Left: on");
+    a.right();
+    assert!(!hidden(&a), "Right: off");
+    a.typed(' ');
+    assert!(hidden(&a), "Space flips it");
+    assert!(matches!(a.apps.page, Page::Details(_)) && a.sel == hide, "the page and the light stay");
+    let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
+}
+
 #[test]
 fn an_apps_details_open_while_details_are_read() {
     let reading = |a: &App| a.apps.pending.clone().filter(|(_, op)| op == "details").map(|(serial, _)| serial);

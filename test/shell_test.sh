@@ -3909,12 +3909,14 @@ rm -f "$H/still-here.png" "$H/still\"q.png"
     && ok "desktop, no systemd: PipeWire, WirePlumber and pipewire-pulse run while sway does (WirePlumber once PipeWire's socket is there)" || bad "sound start" "rc=$rc $(($(date +%s) - t0))s $out $(cat "$slog" "$HOME/.local/state/spark-shell/sound.log" 2>&1)"
 alive=''; for t in pipewire wireplumber pipewire-pulse; do ! kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null || alive="$alive $t"; done
 [ -z "$alive" ] && ok "desktop: all three stop when sway ends, waited for" || bad "sound stop" "still running:$alive"
-for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid")" 2>/dev/null || :; done
+# the stand-ins are the desktop's children, not the suite's, and shown ended: their pids are no longer theirs to signal.
+# Where pids wrap within a run (pid_max 32768 on the box), a TERM there can reach another part's process (#243)
+for t in $alive; do kill "$(cat "$HOME/$t.pid")" 2>/dev/null || :; done   # a failed stop alone: what was seen running
 # a file holding only a line of another shape whose picture is there (written before the shape was held, or by hand): it goes too
 printf 'x' > "$H/still\"q.png"; { echo '# rendered by spark-shell: each screen'"'"'s own still'; echo "output \"DP-5\" bg \"$H/still\"q.png\" fill"; } > "$HOME/.config/spark-shell/stills.conf"
 rc=0; TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop >/dev/null 2>&1 || rc=$?
 [ -z "$(grep -v '^#' "$HOME/.config/spark-shell/stills.conf")" ] && ok "desktop: a stills.conf holding only a line of another shape, its picture there, keeps none of it" || bad "stills shape kept" "$(cat "$HOME/.config/spark-shell/stills.conf" 2>&1)"
-for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid" 2>/dev/null)" 2>/dev/null || :; done; rm -f "$HOME"/*.pid "$H/rt/pipewire-0"
+rm -f "$HOME"/*.pid "$H/rt/pipewire-0"   # the desktop stopped its stand-ins as sway ended, as shown above: no signal to their old pids
 rm -f "$H/still\"q.png"
 printf '#!/bin/sh\nsleep 1; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 # the Void handbook's way: pipewire.conf.d files have PipeWire start WirePlumber and its PulseAudio server itself
@@ -4419,6 +4421,9 @@ rc=0; out=$(osk bar panel keyboard screen off) || rc=$?; _okg=0; lives "${_okp:-
 _okr=$(osk bar panel keyboard | grep -c 'show the on-screen keyboard')
 [ "$rc" = 0 ] && [ "$out" = 'the on-screen keyboard is off' ] && [ "$_okg" = 1 ] && [ ! -e "$H/osk/run/spark-shell-bar.keyboard" ] && [ "$_okr" = 1 ] \
     && ok "keyboard screen off: the step ends the job, and the page offers to show it again" || bad "keyboard screen off" "rc=$rc $out | $_okg | $_okr"
+# the layout in use is ticked, the default one too ("us (default)" stood unticked though it types)
+_okd=$(KEYBOARD='' XKB_DEFAULT_LAYOUT=us sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=; panel_rows_keyboard' sh "$REPO" 2>/dev/null | sed -n 1p)
+[ "$_okd" = "$(printf '\342\234\223\tus (default)\tshow\tlayouts||||own-layout')" ] && ok "keyboard: the default layout, in use, is ticked" || bad "keyboard default tick" "$_okd"
 out=$(osk desktop keyboard screen toggle); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null) || :; out2=$(osk desktop keyboard screen toggle)
 rc=0; out3=$(osk desktop keyboard screen up) || rc=$?
 [ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is off' ] && ! lives "${_okp:-0}" && [ "$rc" != 0 ] \
