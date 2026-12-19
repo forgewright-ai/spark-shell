@@ -348,7 +348,7 @@ fn f9_opens_a_found_rows_steps_with_the_words_typed_and_esc_brings_them_back() {
 fn system() -> (Value, Value) {
     let r = |name: &str, state: &str| {
         json!({"id": format!("system:{name}"), "sign": "blank", "text": name, "tool": null, "more": [], "columns": [state],
-            "children": format!("spark-shell://system/rows/{name}"), "group": null, "line": format!("{name} · {name}"),
+            "children": format!("spark-shell://system/rows/{name}"), "group": null, "line": format!("{name} \u{b7} {name}"),
             "page": format!("spark-shell://system/page/{name}")})
     };
     let rows = json!({"title": "system", "state": "", "rows": [
