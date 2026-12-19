@@ -15796,6 +15796,31 @@ if [ "$(uname -s)" != Darwin ]; then
     [ "$_mt1 $_mt2" = 'off false a tap on the touchpad clicks. on' ] \
         && ok "provide: input's page turns the touchpad's tap to click off and on by the touchpad's own tool, read back from the config" \
         || bad "input page's touchpad switch" "$_mt1 | $_mt2"
+    # sound's mic mute through mic's own call, read back from what a logging WirePlumber stand-in was told; every other
+    # sound tool here fails, so no machine's own mixer is reached
+    mkdir -p "$H/mic-bin"; rm -f "$HOME/wpctl-mic.log" "$HOME/wp-mic-muted"
+    cat > "$H/mic-bin/wpctl" <<'STUB'
+#!/bin/sh
+[ "$1" != set-mute ] || echo "$*" >> "$HOME/wpctl-mic.log"
+V=$(printf '\342\224\202'); T=$(printf '\342\224\234\342\224\200')   # the tree wpctl draws, built from its bytes
+case $1 in
+    status) printf '%s\n' 'Audio' " $T Sinks:" " $V  *   50. Desk Speakers                      [vol: 0.40]" " $V  " " $T Sources:" " $V  *   52. Desk Mic                            [vol: 0.50]" " $V  " ;;
+    inspect) printf ' object.serial = "%s"\n' "$2" ;;
+    get-volume) if [ -e "$HOME/wp-mic-muted" ]; then echo 'Volume: 0.50 [MUTED]'; else echo 'Volume: 0.50'; fi ;;
+    set-mute) case $3 in 1) touch "$HOME/wp-mic-muted" ;; 0) rm -f "$HOME/wp-mic-muted" ;; esac ;;
+esac
+STUB
+    printf '#!/bin/sh\necho "[]"\n' > "$H/mic-bin/pw-dump"
+    for _b in amixer pactl bluealsa-aplay; do printf '#!/bin/sh\nexit 1\n' > "$H/mic-bin/$_b"; done
+    chmod +x "$H/mic-bin/"*
+    _mcl() { ans "$1" | jq -r '[.result.isError, (.result.structuredContent.rows.rows[]? | select(.id == "mic:switch:mute") | .switch.on, .line)] | map(tostring) | join(" ")'; }
+    ( PATH=$H/mic-bin:$PATH; export PATH; mcp mic "$(call 1 mic_mute)" ); _mc1=$(_mcl 1)
+    ( PATH=$H/mic-bin:$PATH; export PATH; mcp mic "$(call 2 mic_unmute)" ); _mc2=$(_mcl 2)
+    _mcg=$(cat "$HOME/wpctl-mic.log" 2>/dev/null | paste -sd , -)
+    [ "$_mc1 / $_mc2 / $_mcg" = 'false true the microphone hears nothing until it is on again. / false false the microphone hears nothing until it is on again. / set-mute 52 1,set-mute 52 0' ] \
+        && ok "provide: sound's page turns the microphone's mute on and off by mic's own tool, read back from what WirePlumber was told" \
+        || bad "sound page's mic switch" "$_mc1 / $_mc2 / $_mcg"
+    rm -rf "$H/mic-bin" "$HOME/wpctl-mic.log" "$HOME/wp-mic-muted"
 fi
 cp "$H/cfg.moved" "$_bwc"
 # a row says its kind (#a6-home-redesign, prep A): row_kind, one of nine words, or none where its provider cannot say
