@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- A pick such as the bar's place shows at the key, as a switch does:
+  its underline and the page summary move at once, and come back with
+  the reason if the change fails.
+
 ## v0.231.3
 
 - Enter on a picture that opens in home's own view shows it again;
