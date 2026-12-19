@@ -126,7 +126,8 @@ fn a_rows_actions_in_full_screen() {
         a.hint_key(HintKey::Actions);
         shot(&mut a, w, h, "134-files");
         a.hint_key(HintKey::Escape);
-        a.files.pane = true;
+        // "show previews" on: the setting itself, which files.pane is not (cyan's question, v0.231)
+        (a.files.pane, a.cfg.previews) = (true, true);
         a.hint_key(HintKey::Actions);
         shot(&mut a, w, h, "134-files-previews");
     }

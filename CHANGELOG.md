@@ -1,5 +1,19 @@
 # Changelog
 
+## vnext
+
+- Enter is named on every row it opens, settings' pages and spark's rows
+  too, and says what it does: "add" a layout or a reminder, "start" a
+  timer, "choose" a language, "open" the project's site. "use" is gone.
+- The actions column says the same word for Enter as the key row, so the
+  gallery no longer says "explore" beside "open".
+- On a turned screen a settings page opens where it stood beside the
+  settings list; only the light moves.
+- A list never draws half a row at its foot, in any language.
+- A printer's actions no longer offer a preview with nothing in it, and
+  on a turned screen a file shows its picture only with "show previews"
+  on, as full screen does.
+
 ## v0.231
 
 - Settings has 16 pages in four groups: look, connect, devices and you.

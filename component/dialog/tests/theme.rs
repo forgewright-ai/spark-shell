@@ -338,7 +338,8 @@ fn enter_does_what_the_keys_line_says_with_no_row_lit() {
         Some("nothing is lit: an arrow or a click lights a row")
     );
     light(&mut app, "theme:wallpaper fjord");
-    assert!(keys(&app).contains("Use") && keys(&app).contains("Enter"), "a wallpaper lit: {}", keys(&app));
+    // one of a list, chosen: "use" went from Enter (line 099)
+    assert!(keys(&app).contains("Choose") && keys(&app).contains("Enter"), "a wallpaper lit: {}", keys(&app));
     open(&mut app, COLORS);
     assert!(!keys(&app).contains("Enter"), "{}", keys(&app));
     light(&mut app, "theme:colors:from");

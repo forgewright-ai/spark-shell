@@ -36,7 +36,7 @@
     foot · btop · workspace 2 · floating                    
   ────────────────────────────────────────────────────────  
                                                             
-  back  Esc     open  Enter   change  ← →   actions  F9     
+  back  Esc     put…  Enter   change  ← →   actions  F9     
                                                             
 
 fbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbFbFbFbFbFbFbFbFbFbFbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfb

@@ -1731,6 +1731,32 @@ fn a_wide_window_keeps_a_files_words_beside_its_name() {
     assert!(long.1 + long.0.chars().count() as f64 * M.cw <= count.0, "{long:?}");
 }
 
+/// What a file shows only with "show previews" on (line 111), on the turned screen as on the wide one (cyan, v0.231):
+/// the details beside the list drew its box there, empty or with the picture, whatever the setting.
+#[test]
+fn the_turned_screen_shows_a_files_picture_only_with_previews_on() {
+    for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
+        for previews in [false, true] {
+            let mut a = files();
+            a.cfg.previews = previews;
+            (a.pane_fits, a.wide, a.wide3) = (scene::splits(&M, w), scene::wide(&M, w), scene::wide3(&M, w));
+            (a.in_list, a.sel, a.list_keys) = (true, 3, true); // diagram.png
+            a.files.pane = true;
+            a.hint_key(HintKey::Actions);
+            a.files.peek = Some(Peek {
+                uri: "spark-shell://files/preview/diagram.png".into(),
+                page: Some(spark_dialog::preview::Page {
+                    picture: Some("/run/pages/diagram.png".into()),
+                    facts: vec!["1 KB".into(), "today".into(), "640 \u{d7} 400".into()],
+                    ..Default::default()
+                }),
+            });
+            let s = scene(&mut a, w, h);
+            assert_eq!(s.pictures.len(), usize::from(previews), "{w}x{h}, previews {previews}: {:?}", s.pictures);
+        }
+    }
+}
+
 /// A video's length is said once in its page (v0.174.1): its facts carry it, and the seconds its page counts gave it
 /// again (video, 0:04, 1920 by 1080, 0:04).
 #[test]

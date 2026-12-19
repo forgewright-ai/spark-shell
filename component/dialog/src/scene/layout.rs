@@ -195,7 +195,9 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         }
         let (top, h) = (y, row.h);
         y += h;
-        if top + h <= area.top || top >= area.bottom {
+        // a row is drawn whole or not at all (cyan, v0.231: half a row under "mais 3"); one taller than the box is cut
+        let whole = top >= area.top - 0.5 && top + h <= area.bottom + 0.5;
+        if top + h <= area.top || top >= area.bottom || (!whole && h <= view + 0.5) {
             continue;
         }
         let on = row.pick.is_some() && row.pick == lit;
