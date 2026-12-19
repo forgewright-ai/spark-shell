@@ -318,8 +318,8 @@ mod tests {
             let dir = std::env::temp_dir().join(format!("spark-guard-{}-{test}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
-            fs::create_dir_all(dir.join("install/lib")).unwrap();
-            fs::write(dir.join("install/lib/notify.py"), "").unwrap();
+            fs::create_dir_all(dir.join("install/own")).unwrap();
+            fs::write(dir.join("install/own/notify.py"), "").unwrap();
             let proc = Proc(dir);
             proc.process(GUARD, "spark-guard", ME, 1, 0, 100);
             proc
@@ -327,7 +327,7 @@ mod tests {
 
         /// The install's own script, the one `spark-notify` names.
         fn script(&self) -> PathBuf {
-            self.0.join("install/lib/notify.py")
+            self.0.join("install/own/notify.py")
         }
 
         /// A process's command line, its words apart, and the folder it runs in.
@@ -478,7 +478,7 @@ mod tests {
         proc.command(100, &["python3", "-I", &proc.script().display().to_string(), "state"], Path::new("/"));
         proc.process(101, "spark-notify", ME, 1, 998, 900000);
         proc.runs(101, "/usr/bin/dash");
-        proc.command(101, &["/bin/sh", "lib/notify.py"], &proc.0.join("install")); // by a path from its own folder
+        proc.command(101, &["/bin/sh", "own/notify.py"], &proc.0.join("install")); // by a path from its own folder
         assert_eq!(proc.chosen(&["spark-notify"]), Err(Choice::Nothing));
         assert_eq!(proc.chosen(&[]), stop("spark-notify"));
     }
@@ -506,7 +506,7 @@ mod tests {
         proc.command(101, &["sh", "-c", &proc.script().display().to_string()], Path::new("/")); // words, no file
         proc.process(102, "spark-notify", ME, 1, 997, 900000);
         proc.runs(102, "/usr/bin/python3");
-        proc.command(102, &["python3", "-I", "lib/notify.py"], &proc.0.join("tmp/x")); // the name, from another folder
+        proc.command(102, &["python3", "-I", "own/notify.py"], &proc.0.join("tmp/x")); // the name, from another folder
         let mut programs = proc.programs(&["spark-notify"]);
         let first = the_one_to_stop(programs.choose(&[]));
         let second = the_one_to_stop(programs.choose(&[first]));
