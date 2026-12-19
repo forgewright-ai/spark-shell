@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- The test suite passes on macOS with a temporary folder of your own
+  set: a video played over full screen never gave full screen back
+  there, as the way back refused the folder macOS gave the files page.
+
 ## v0.231
 
 - Settings has 16 pages in four groups: look, connect, devices and you.

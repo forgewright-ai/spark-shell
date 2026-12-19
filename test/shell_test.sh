@@ -10140,6 +10140,14 @@ fbk 1 '42 600 800 normal 1 28' "$_fbd/../.." || _fbs="$_fbs$?"
 fbk 1 '42 600 800 normal 1 28' /etc || _fbs="$_fbs$?"
 [ "$_fbs" = 11111111 ] && ! grep -q 'con_id\|bar-0 mode' "$F2/swaymsg.log" 2>/dev/null \
     && ok "desktop --full-back: a player that is no number, a word of the window's off its pattern, one too few, or a folder that is no provider's is refused, and nothing is said to sway" || bad "full-back words" "$_fbs $(cat "$F2/swaymsg.log" 2>&1 | head -5)"
+# #292: a provider's folder is where mktemp makes one, under any TMPDIR: macOS's mktemp makes it in the user's own temp
+# folder, not under a TMPDIR set to another, and the way back refused it there, so full screen never came back
+rm -f "$F2/swaymsg.log"; _fbo=$(tmpd); _fbp=$(TMPDIR=$_fbo mktemp -d); printf '%s\n' "$_fbp" >> "$TMPDIRS"
+sh -c 'exit 0' & _fbx=$!; wait "$_fbx" || :
+( TMPDIR=$_fbo; export TMPDIR; fbk "$_fbx" '42 600 800 normal 1 28' "$_fbp" ) || :
+grep -qF '[con_id=42] border normal 1, resize set 602 829, move position center, fullscreen enable' "$F2/swaymsg.log" 2>/dev/null \
+    && ok "desktop --full-back: a provider's folder made by mktemp under a TMPDIR of its own is taken, and full screen comes back (#292)" \
+    || bad "full-back provider folder" "$_fbp under TMPDIR $_fbo: $(cat "$F2/swaymsg.log" 2>&1 | tr '\n' '|')"
 # #172: a full screen play's way back is a job of its own: a video that plays on never holds the step's answer, bash or dash
 rm -f "$F2/swaymsg.log"; _t0=$(date +%s)
 ( FULL=1 VIDEO_PLAYS=6 mcpw "$(call 5 files_play "$(jq -cn --arg p "$PVR/clip.webm" '{path: $p, x: 20, y: 200, w: 640, h: 360}')")" ); _t1=$(date +%s); full_back
