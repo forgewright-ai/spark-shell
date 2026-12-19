@@ -2230,9 +2230,17 @@ impl App {
                     key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
                     key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
                     key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
+                    // rows landing under a search move the list: the light follows the words, or the row a key lit (#339)
+                    let before = self.searching().then(|| self.picks().get(self.sel).cloned()).flatten().map(|it| {
+                        let key = self.prov_of(&it).zip(self.row_ref(&it).map(|r| r.id.clone()));
+                        (it, key)
+                    });
                     self.providers[idx].rows = rows;
                     self.hold_rows(idx);
                     self.providers[idx].ready = true;
+                    if self.searching() {
+                        self.relight(before);
+                    }
                     self.workspace_follow(idx);
                     if self.view == View::Section(idx) {
                         if let Some(root) = self.files_root(idx) {

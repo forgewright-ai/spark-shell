@@ -343,3 +343,77 @@ fn f9_opens_a_found_rows_steps_with_the_words_typed_and_esc_brings_them_back() {
     app.escape();
     assert_eq!((app.view.clone(), app.input.as_str()), (View::Home, "cafe"), "back to the words");
 }
+
+/// The system section as its provider says it (src/system.sh provide_system_rows), a kept check with problems first.
+fn system() -> (Value, Value) {
+    let r = |name: &str, state: &str| {
+        json!({"id": format!("system:{name}"), "sign": "blank", "text": name, "tool": null, "more": [], "columns": [state],
+            "children": format!("spark-shell://system/rows/{name}"), "group": null, "line": format!("{name} · {name}"),
+            "page": format!("spark-shell://system/page/{name}")})
+    };
+    let rows = json!({"title": "system", "state": "", "rows": [
+        r("check", "2 problems"), r("updates", "v0.231"), r("space", "120 GB free"),
+        r("running", "3.1 of 15 GB in use"), r("software", "812 packages"), r("about", "Void Linux")
+    ], "short": []});
+    (json!([tool("system_check", "system check")]), rows)
+}
+
+#[test]
+fn a_page_typed_by_its_whole_name_is_lit_and_enter_opens_it() {
+    // #339: "system" typed at Home, a kept check with problems among the system's rows; Enter opens the system page
+    let (mut app, rx, tx) = app_with(&["system"]);
+    let asked = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(0, "system", stub_of("system", system(), vec![], asked), tx));
+    app.start();
+    assert!(
+        pump(&mut app, &rx, |a| a.providers.iter().all(|p| p.ready && !p.rows.rows.is_empty())),
+        "the stub never got ready"
+    );
+    typed(&mut app, "system");
+    let lit = app.picks().get(app.sel).cloned();
+    let system = spark_dialog::app::DESTS.iter().position(|d| d.name == "system").unwrap();
+    assert!(
+        app.in_list && lit == Some(Item::Dest(system)),
+        "the system page is lit, not {:?}: {:?}",
+        lit,
+        list(&app)
+    );
+    // typing rests and the provider is asked what it finds: the lit row stays the page
+    pump_for(&mut app, &rx, Duration::from_millis(400), |_| false);
+    let lit = app.picks().get(app.sel).cloned();
+    assert!(
+        lit == Some(Item::Dest(system)),
+        "still the system page once typing rests, not {:?}: {:?}",
+        lit,
+        list(&app)
+    );
+    app.enter();
+    assert_eq!(app.view, View::Section(0), "Enter opens the system page");
+}
+
+#[test]
+fn a_page_typed_before_the_rows_land_stays_lit_when_they_do() {
+    // #339: the home draws its places before a provider's rows come; "system" typed then lights the page, and the
+    // system's rows landing above it (settings come first) must not move the light onto check
+    let (mut app, rx, tx) = app_with(&["system"]);
+    let asked = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(0, "system", stub_of("system", system(), vec![], asked), tx));
+    app.start();
+    typed(&mut app, "system");
+    let system = spark_dialog::app::DESTS.iter().position(|d| d.name == "system").unwrap();
+    assert!(app.providers[0].rows.rows.is_empty(), "the rows came before the words: the race is not met");
+    assert_eq!(app.picks().get(app.sel), Some(&Item::Dest(system)), "{:?}", list(&app));
+    assert!(
+        pump(&mut app, &rx, |a| a.providers.iter().all(|p| p.ready && !p.rows.rows.is_empty())),
+        "the stub never got ready"
+    );
+    let lit = app.picks().get(app.sel).cloned();
+    assert!(
+        lit == Some(Item::Dest(system)),
+        "the system page stays lit once its rows land, not {:?}: {:?}",
+        lit,
+        list(&app)
+    );
+    app.enter();
+    assert_eq!(app.view, View::Section(0), "Enter opens the system page");
+}

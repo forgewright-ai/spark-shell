@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- A page typed by name right after home opens stays lit while the
+  settings rows load, so Enter opens that page, not the first setting.
+
 ## v0.231.1
 
 - An encrypted USB drive that holds LVM volumes unlocks and says to use
