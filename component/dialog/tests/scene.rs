@@ -1701,13 +1701,14 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     assert_eq!(at(0), Some(&Target::Crumb(folder_uri("/data/me"))), "files: your home");
     assert_eq!(at(1), Some(&Target::Crumb(folder_uri("/data/me/documents"))));
     assert_eq!(at(2), Some(&Target::Up), "research is where you are: the line's own");
-    // K1: the path line's way back (#a5-touch-home), then back, view and actions; open once a row is lit
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::View, HintKey::Actions]);
+    // K1: the path line's way back (#a5-touch-home), then the key row's four places (line 103): back and actions,
+    // open and select once a row is lit
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Actions]);
     assert_eq!(s.hit(300.0, 141.0 + 10.0), Some(&Target::Pick(1)));
     a.down();
     a.down();
     let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions]);
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::Actions]);
     // the lit row's bar from the window's edge to its other edge, the accent's at its edge, its name bold and no line
     // under it (lines 061, 068)
     assert!(fills(&s, LIT).contains(&(0.0, 141.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
