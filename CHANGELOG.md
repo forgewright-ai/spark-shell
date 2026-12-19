@@ -37,6 +37,10 @@
   next column. The bar's page ends on "reset the bar".
 - The gallery is one list of works under their collections' headings.
 
+## v0.229.2
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.229.1
 
 - Tests and CI only; nothing you see changes.
