@@ -496,9 +496,10 @@ bar_fact_due() {   # a reminder due: its sign alone, asking
 bar_timer_said() {   # bar_timer_said SECONDS<tab>WORDS -- _bts the time left, minutes until the last minute, then seconds; _btl its label
     _bts=$(timer_words_left "${1%%"$TAB"*}"); _btw=${1#*"$TAB"}
     if [ -n "$_btw" ]; then _btl=$(tl 'timer %s: %s left' "$(printf '%s' "$_btw" | cut_chars 28)" "$_bts"); else _btl=$(tl 'timer: %s left' "$_bts"); fi
-    # spark's bar: _btq the count in two digits at most and _btu its unit, hours past 99 minutes, so it rolls as a level's number (#407)
+    # spark's bar: _btq the count and _btu its unit, so it rolls as a level's number (#407): seconds in the last minute,
+    # then minutes rounded up; past 99 minutes the unit h, and the bar says those minutes as 2h30m
     _btq=${1%%"$TAB"*}; _btu=s
-    if [ "$_btq" -gt 5940 ]; then _btq=$(( (_btq + 3599) / 3600 )); _btu=h; elif [ "$_btq" -gt 60 ]; then _btq=$(( (_btq + 59) / 60 )); _btu=m; fi
+    if [ "$_btq" -gt 60 ]; then _btq=$(( (_btq + 59) / 60 )); _btu=m; [ "$_btq" -le 99 ] || _btu=h; fi
 }
 bar_timer_line() {   # bar_timer_line LINE SECONDS<tab>WORDS -> the line again, the timer's time left and label said anew and no other
     # module read: a timer's last minute, each second (#a5-timer). A whole line costs the loop about half a second

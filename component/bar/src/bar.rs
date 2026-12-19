@@ -324,7 +324,8 @@ impl Module {
             bold: flag("bold"),
             state: State::of(o.get("state").and_then(Value::as_str)),
             level: o.get("level").and_then(Value::as_i64).map(|n| n.clamp(0, 100) as i32),
-            reading: o.get("number").and_then(Value::as_i64).map(|n| n.clamp(-99, 999) as i32),
+            // up to a timer's minutes in hours and minutes; a plain number is drawn within -99 to 999
+            reading: o.get("number").and_then(Value::as_i64).map(|n| n.clamp(-99, HOURS_MOST as i64) as i32),
             set: flag("set"),
             pinned: flag("pinned"),
             gauge: o.get("gauge").and_then(Value::as_bool).unwrap_or_else(|| flag("pinned")),
@@ -647,14 +648,42 @@ pub fn ease(t: f64) -> f64 {
 /// A number's cells: its digits from the left, then its unit, and the cells after them empty. Two digits and a unit
 /// fill the cells of a percentage; 100 fills them with its digits, and its unit gives way, as it does for a reading
 /// of three characters with its minus (-40).
+/// The unit h says minutes in hours and minutes, as a timer's length is typed: 150 is 2h30m, 120 is 2h (#407).
 pub fn number(level: i32, unit: &[String]) -> Vec<Option<String>> {
-    let room = DIGIT_CELLS as usize + unit.len();
-    let mut out: Vec<Option<String>> = level.clamp(-99, 999).to_string().chars().map(|c| Some(c.to_string())).collect();
-    if out.len() + unit.len() <= room {
+    let room = number_cells(unit) as usize;
+    let said = if hours(unit) {
+        let m = level.clamp(0, HOURS_MOST);
+        if m % 60 == 0 {
+            format!("{}h", m / 60)
+        } else {
+            format!("{}h{}m", m / 60, m % 60)
+        }
+    } else {
+        level.clamp(-99, 999).to_string()
+    };
+    let mut out: Vec<Option<String>> = said.chars().map(|c| Some(c.to_string())).collect();
+    if !hours(unit) && out.len() + unit.len() <= room {
         out.extend(unit.iter().cloned().map(Some));
     }
     out.resize(room, None);
     out
+}
+
+/// The most minutes the unit h says: 99h59m, in its six cells.
+const HOURS_MOST: i32 = 99 * 60 + 59;
+
+/// Whether a number says minutes in hours and minutes: its unit is h.
+fn hours(unit: &[String]) -> bool {
+    unit.len() == 1 && unit[0] == "h"
+}
+
+/// The cells a number takes: two digits and its unit, or six for hours and minutes.
+pub fn number_cells(unit: &[String]) -> i32 {
+    if hours(unit) {
+        6
+    } else {
+        DIGIT_CELLS + unit.len() as i32
+    }
 }
 
 /// The cells a gauge of five draws full for a level: level x 5 / 100, rounded, and at least one above zero.
@@ -1281,7 +1310,7 @@ impl Piece<'_> {
         let parts = [
             if self.icon { ICON_CELLS } else { self.sign.len() as i32 },
             if self.gauge { GAUGE_CELLS } else { 0 },
-            if self.number { DIGIT_CELLS + self.m.units().len() as i32 } else { 0 },
+            if self.number { number_cells(&self.m.units()) } else { 0 },
             self.text,
         ];
         let n = parts.iter().filter(|p| **p > 0).count() as i32;
@@ -1538,7 +1567,14 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
     // the timer in the bar's center, where it clears the run, the pad's room as what plays keeps it, the mode's name
     // and the status by a group's gap; else it is left out, and nothing moves for it
     if let Some(p) = center {
-        let w = p.cells() * cell;
+        // placed by its widest count, hours and minutes, so its sign stays put when the count changes its form
+        let w = (p.cells()
+            + if p.number {
+                number_cells(&[String::from("h")]) - number_cells(&p.m.units())
+            } else {
+                0
+            })
+            * cell;
         let at = (scene.width - w) / 2;
         let pad = room.map_or(0, |r| least + (r.cells.clamp(1, PAD_MOST) - 1) * h);
         if at >= run_end + GROUP_GAP * cell + pad && at + w + GROUP_GAP * cell <= room_end {
@@ -1654,7 +1690,7 @@ fn parts(lay: &mut Layout, scene: &Scene, p: &Piece, mut x: i32) {
         x += (GAUGE_CELLS + PART_GAP) * cell;
     }
     let unit = p.m.units();
-    let room = DIGIT_CELLS + unit.len() as i32;
+    let room = number_cells(&unit);
     if p.number {
         if state == State::Missing {
             // a dash in the middle of the number's cells: no device, no level
@@ -6829,8 +6865,12 @@ mod tests {
             assert_eq!((running.apps, &running.dropped), (quiet.apps, &quiet.dropped), "{width}");
             let timer: Vec<&Target> = running.targets.iter().filter(|t| t.id.starts_with("timer.")).collect();
             assert_eq!(timer.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["timer.name", "timer.pct"]);
-            // its icon, a cell, its number's two digits and its unit: six cells, centered on the bar
-            assert_eq!(timer[0].rect.x, (width - 6 * M.cell) / 2, "{width}: in the center");
+            // its icon, a cell and its widest count, hours and minutes: nine cells, centered on the bar
+            assert_eq!(timer[0].rect.x, (width - 9 * M.cell) / 2, "{width}: in the center");
+            // past 99 minutes the count says hours and minutes, and the timer stays where it stood
+            let hours = lay(width, &mods(&with.replace(r#""number":4,"unit":"m""#, r#""number":150,"unit":"h""#)), &five());
+            assert_eq!(at(&hours), at(&quiet), "{width}");
+            assert_eq!(hours.targets[hours.find("timer.name").unwrap()].rect, timer[0].rect, "{width}: its sign stays");
             let keys: Vec<i32> = running.targets.iter().map(|t| t.rect.x).collect();
             assert!(keys.windows(2).all(|k| k[0] <= k[1]), "{width}: the keys still go left to right");
         }
@@ -6860,5 +6900,14 @@ mod tests {
         // the last minute: seconds, each line one less, through the same flow
         assert!(levels.said(&line(59, "s"), 2000) && levels.said(&line(58, "s"), 3000));
         assert_eq!(levels.flow("timer", 3000), Some(Flow { from: 59, to: 58, part: 0.0 }));
+        // past 99 minutes: hours and minutes, as a length is typed, through the same flow
+        let h = [String::from("h")];
+        let said = |n: i32| number(n, &h).into_iter().flatten().collect::<String>();
+        assert_eq!([150, 120, 100, 1440].map(said), ["2h30m", "2h", "1h40m", "24h"]);
+        assert_eq!(number(150, &h).len(), 6, "six cells, its widest: 99h59m");
+        assert!(levels.said(&line(150, "h"), 4000) && levels.said(&line(149, "h"), 5000));
+        assert_eq!(levels.flow("timer", 5000), Some(Flow { from: 150, to: 149, part: 0.0 }));
+        let rolled: String = rolls(150, 149, &h, 1.0).iter().flatten().map(|r| r.glyph.as_str()).collect();
+        assert_eq!(rolled, "2h29m");
     }
 }
