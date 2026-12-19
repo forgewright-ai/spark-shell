@@ -3909,12 +3909,14 @@ rm -f "$H/still-here.png" "$H/still\"q.png"
     && ok "desktop, no systemd: PipeWire, WirePlumber and pipewire-pulse run while sway does (WirePlumber once PipeWire's socket is there)" || bad "sound start" "rc=$rc $(($(date +%s) - t0))s $out $(cat "$slog" "$HOME/.local/state/spark-shell/sound.log" 2>&1)"
 alive=''; for t in pipewire wireplumber pipewire-pulse; do ! kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null || alive="$alive $t"; done
 [ -z "$alive" ] && ok "desktop: all three stop when sway ends, waited for" || bad "sound stop" "still running:$alive"
-for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid")" 2>/dev/null || :; done
+# the stand-ins are the desktop's children, not the suite's, and shown ended: their pids are no longer theirs to signal.
+# Where pids wrap within a run (pid_max 32768 on the box), a TERM there can reach another part's process (#243)
+for t in $alive; do kill "$(cat "$HOME/$t.pid")" 2>/dev/null || :; done   # a failed stop alone: what was seen running
 # a file holding only a line of another shape whose picture is there (written before the shape was held, or by hand): it goes too
 printf 'x' > "$H/still\"q.png"; { echo '# rendered by spark-shell: each screen'"'"'s own still'; echo "output \"DP-5\" bg \"$H/still\"q.png\" fill"; } > "$HOME/.config/spark-shell/stills.conf"
 rc=0; TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop >/dev/null 2>&1 || rc=$?
 [ -z "$(grep -v '^#' "$HOME/.config/spark-shell/stills.conf")" ] && ok "desktop: a stills.conf holding only a line of another shape, its picture there, keeps none of it" || bad "stills shape kept" "$(cat "$HOME/.config/spark-shell/stills.conf" 2>&1)"
-for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid" 2>/dev/null)" 2>/dev/null || :; done; rm -f "$HOME"/*.pid "$H/rt/pipewire-0"
+rm -f "$HOME"/*.pid "$H/rt/pipewire-0"   # the desktop stopped its stand-ins as sway ended, as shown above: no signal to their old pids
 rm -f "$H/still\"q.png"
 printf '#!/bin/sh\nsleep 1; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 # the Void handbook's way: pipewire.conf.d files have PipeWire start WirePlumber and its PulseAudio server itself
@@ -4419,6 +4421,9 @@ rc=0; out=$(osk bar panel keyboard screen off) || rc=$?; _okg=0; lives "${_okp:-
 _okr=$(osk bar panel keyboard | grep -c 'show the on-screen keyboard')
 [ "$rc" = 0 ] && [ "$out" = 'the on-screen keyboard is off' ] && [ "$_okg" = 1 ] && [ ! -e "$H/osk/run/spark-shell-bar.keyboard" ] && [ "$_okr" = 1 ] \
     && ok "keyboard screen off: the step ends the job, and the page offers to show it again" || bad "keyboard screen off" "rc=$rc $out | $_okg | $_okr"
+# the layout in use is ticked, the default one too ("us (default)" stood unticked though it types)
+_okd=$(KEYBOARD='' XKB_DEFAULT_LAYOUT=us sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=; panel_rows_keyboard' sh "$REPO" 2>/dev/null | sed -n 1p)
+[ "$_okd" = "$(printf '\342\234\223\tus (default)\tshow\tlayouts||||own-layout')" ] && ok "keyboard: the default layout, in use, is ticked" || bad "keyboard default tick" "$_okd"
 out=$(osk desktop keyboard screen toggle); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null) || :; out2=$(osk desktop keyboard screen toggle)
 rc=0; out3=$(osk desktop keyboard screen up) || rc=$?
 [ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is off' ] && ! lives "${_okp:-0}" && [ "$rc" != 0 ] \
@@ -8809,7 +8814,7 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_update system_update_system theme_firefox theme_install theme_publish theme_thunderbird timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_firefox theme_install theme_publish theme_thunderbird timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
 # person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back
@@ -9024,10 +9029,36 @@ mcp_person system "$(pinit spark-dialog)" "$(rq 1 tools/list)"; _pd=$(ans 1 | jq
 mcp system "$(rq 1 tools/list)" "$(call 2 system_update)"; _pn="$(ans 1 | jq -r '[.result.tools[].name] | join(" ")'); $(ans 2 | jq -r .error.message)"   # a client with no name
 mcp system "$(pinit spark)" "$(rq 1 tools/list)" "$(call 2 system_update)"; _ps=$(ans 1 | jq -r '[.result.tools[].name] | join(" ")')
 [ "$_pd" = 'system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages' ] \
-    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_force system_measure system_memory_guard; system_update requires local human authorization for this call" ] \
-    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_force system_measure system_memory_guard' ] \
+    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_force system_measure; system_update requires local human authorization for this call" ] \
+    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_force system_measure' ] \
     && [ "$(ans 2 | jq -r .error.message)" = 'system_update requires local human authorization for this call' ] \
     && ok "provide system: a person's step to the dialog alone; spark, or a client with no name, sees the rest, and a call of one is refused in one line (v0.129.2)" || bad "person steps" "dialog: $_pd | no name: $_pn | spark: $_ps | $(ans 2)"
+# the memory guard's switch is the person's (#118): a model, as spark or a client with no name, cannot turn it off
+_mgcfg=$HOME/.config/spark-shell/config; _mgbefore=$(grep '^MEMORY_GUARD=' "$_mgcfg" 2>/dev/null || :)
+mcp system "$(call 1 system_memory_guard '{"state":"off"}')"; _mgr1=$(ans 1 | jq -r '.error.message // "ran"')
+mcp system "$(pinit spark)" "$(call 1 system_memory_guard '{"state":"off"}')"; _mgr2=$(ans 1 | jq -r '.error.message // "ran"')
+[ "$_mgr1" = 'system_memory_guard requires local human authorization for this call' ] && [ "$_mgr2" = "$_mgr1" ] \
+    && [ "$(grep '^MEMORY_GUARD=' "$_mgcfg" 2>/dev/null || :)" = "$_mgbefore" ] \
+    && ok "provide system: a model cannot turn the memory guard off; the call is refused and the setting stays (#118)" \
+    || bad "memory guard switch reached by a model" "no name: $_mgr1 | spark: $_mgr2 | $(grep '^MEMORY_GUARD=' "$_mgcfg" 2>/dev/null)"
+# the memory proof's cgroup goes when the proof's own setup fails after it was made (close() never runs then)
+_mpr=$(python3 -I -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import memory_proof as m
+removed = []
+class Stand:
+    def remove(self):
+        removed.append(1)
+m.Cgroup = Stand
+def full(**_):
+    raise OSError("no room")
+m.tempfile.mkdtemp = full
+try:
+    m.Proof("/bin/true", m.pwd.getpwuid(0).pw_name)
+except OSError:
+    pass
+print(len(removed))' "$REPO/test" 2>&1)
+[ "$_mpr" = 1 ] && ok "memory proof: a setup that fails after its cgroup is made removes the cgroup" || bad "memory proof cgroup left" "$_mpr"
 mcp bt "$(call 1 bt_connect '{"name":"bt:x"}')"
 [ "$(ans 1 | jq -r .error.message)" = 'bt_connect requires local human authorization for this call' ] \
     && ok "provide bt: connecting a device moves the sound and the microphone, so a call without a person's consent is refused" || bad "bt connect consent" "$(ans 1)"
@@ -9119,10 +9150,10 @@ else
     for _mgw in $(. "$REPO/src/compositor.sh"; . "$REPO/src/terminal.sh"; echo "$WM_OWN $TERM_OWN") spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices dbus-daemon pipewire wireplumber Xwayland xdg-desktop-portal gnome-keyring-daemon; do
         grep -qxF -- "$_mgw" "$MG/handed" 2>/dev/null || _mgm="$_mgm $_mgw"
     done
-    [ "$_mgo" = 0 ] && [ -z "$_mgm" ] && [ "$(grep -A1 -x -- '--script' "$MG/handed" | grep -v '^--' | paste -sd ' ' -)" = 'spark-shell spark-notices' ] \
+    [ "$_mgo" = 0 ] && [ -z "$_mgm" ] && [ "$(grep -A1 -x -- '--script' "$MG/handed" | grep -v '^--' | paste -sd ' ' -)" = "spark-shell=$REPO/spark-shell spark-notices=$REPO/lib/notifications.py" ] \
         && [ "$_mgn" = "$(printf '%s\n' "${_mgh}Memory ran out|Stopped firefox to keep the desktop running.|" "${_mgh}Memory ran out|Stopped firefox and 1 more to keep the desktop running.|" \
             "${_mgh}Memory ran out|Stopped firefox and 2 more to keep the desktop running.|" "${_mgs}Memory is running out|Nothing of yours is left to stop.|" | sort)" ] \
-        && ok "memory guard: off starts nothing; on, the guard is handed the compositor's, the terminal's and the desktop's own names, the scripts among them said, and stops close together are one notification that counts them (v0.200)" \
+        && ok "memory guard: off starts nothing; on, the guard is handed the compositor's, the terminal's and the desktop's own names, the scripts among them said with their own files, and stops close together are one notification that counts them (v0.200)" \
         || bad "memory guard start" "off: $_mgo | not handed:${_mgm:- none} | $(cat "$MG/handed" 2>&1 | paste -sd ' ' -) | $_mgn"
     cp "$MG/cfg" "$_mgcf"
 fi
@@ -9855,10 +9886,13 @@ EOF
         # a picture whose app is home's own view: shown in place, never through xdg-open, whose home would answer opened and close this one
         mkdir -p "$H/ours"; printf '#!/bin/sh\ncase "$2" in filetype) echo image/png ;; default) echo spark-shell-pictures.desktop ;; esac\n' > "$H/ours/xdg-mime"; chmod +x "$H/ours/xdg-mime"
         rm -f "$F2/opened" "$F2/xdg-open.log"
-        ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/ours:$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" "$(fc2 3 files_app "$F2R/photo.png")" )
+        ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/ours:$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" "$(fc2 3 files_app "$F2R/photo.png")" "$(rq 4 tools/list '{}')" )
+        # each answer's keys are its tool's declared output: the dialog refuses one that is not ("does not match its declared schema")
+        _fvx=$(for _fvi in 2:files_open 3:files_app; do ans "${_fvi%%:*}" | jq -c --argjson t "$(ans 4)" --arg n "${_fvi#*:}" \
+            '[.result.structuredContent | keys[]] - [$t.result.tools[] | select(.name == $n) | .outputSchema.properties | keys[]]'; done | paste -sd ' ' -)
         [ "$(ans 2 | jq -c '.result.structuredContent | del(.status)')" = "$(jq -cn --arg p "$F2R/photo.png" '{view: $p, receipt: "photo.png shown here"}')" ] \
-            && [ "$(ans 3 | jq -r '.result.structuredContent.view')" = "$F2R/photo.png" ] && [ ! -e "$F2/xdg-open.log" ] \
-            && ok "provide files: Enter and open in app on a picture whose app is home's view show it in place; xdg-open is not run" || bad "files open picture ours" "$(ans 2) $(ans 3) $(cat "$F2/xdg-open.log" 2>&1)"
+            && [ "$(ans 3 | jq -r '.result.structuredContent.view')" = "$F2R/photo.png" ] && [ ! -e "$F2/xdg-open.log" ] && [ "$_fvx" = '[] []' ] \
+            && ok "provide files: Enter and open in app on a picture whose app is home's view show it in place, an answer its declared output holds; xdg-open is not run" || bad "files open picture ours" "keys outside the output: $_fvx; $(ans 2) $(ans 3) $(cat "$F2/xdg-open.log" 2>&1)"
     fi
     rm -f "$F2/plain.txt" "$F2/photo.png"
 fi
@@ -10151,6 +10185,14 @@ fbk 1 '42 600 800 normal 1 28' "$_fbd/../.." || _fbs="$_fbs$?"
 fbk 1 '42 600 800 normal 1 28' /etc || _fbs="$_fbs$?"
 [ "$_fbs" = 11111111 ] && ! grep -q 'con_id\|bar-0 mode' "$F2/swaymsg.log" 2>/dev/null \
     && ok "desktop --full-back: a player that is no number, a word of the window's off its pattern, one too few, or a folder that is no provider's is refused, and nothing is said to sway" || bad "full-back words" "$_fbs $(cat "$F2/swaymsg.log" 2>&1 | head -5)"
+# #292: a provider's folder is where mktemp makes one, under any TMPDIR: macOS's mktemp makes it in the user's own temp
+# folder, not under a TMPDIR set to another, and the way back refused it there, so full screen never came back
+rm -f "$F2/swaymsg.log"; _fbo=$(tmpd); _fbp=$(TMPDIR=$_fbo mktemp -d); printf '%s\n' "$_fbp" >> "$TMPDIRS"
+sh -c 'exit 0' & _fbx=$!; wait "$_fbx" || :
+( TMPDIR=$_fbo; export TMPDIR; fbk "$_fbx" '42 600 800 normal 1 28' "$_fbp" ) || :
+grep -qF '[con_id=42] border normal 1, resize set 602 829, move position center, fullscreen enable' "$F2/swaymsg.log" 2>/dev/null \
+    && ok "desktop --full-back: a provider's folder made by mktemp under a TMPDIR of its own is taken, and full screen comes back (#292)" \
+    || bad "full-back provider folder" "$_fbp under TMPDIR $_fbo: $(cat "$F2/swaymsg.log" 2>&1 | tr '\n' '|')"
 # #172: a full screen play's way back is a job of its own: a video that plays on never holds the step's answer, bash or dash
 rm -f "$F2/swaymsg.log"; _t0=$(date +%s)
 ( FULL=1 VIDEO_PLAYS=6 mcpw "$(call 5 files_play "$(jq -cn --arg p "$PVR/clip.webm" '{path: $p, x: 20, y: 200, w: 640, h: 360}')")" ); _t1=$(date +%s); full_back

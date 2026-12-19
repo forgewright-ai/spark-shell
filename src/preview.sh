@@ -437,7 +437,8 @@ pid_running() { kill -0 "$1" 2>/dev/null && ! grep -qs '^State:[[:space:]]*Z' "/
 files_full_watch() {   # files_full_watch PID "ID W H BORDER WIDTH BAND" DIR -- desktop --full-back: when the player PID has ended and DIR holds no newer one, full screen again
     case ${1:-} in ''|*[!0-9]*) return 1 ;; esac
     _ffd=${TMPDIR:-/tmp}; _ffd=${_ffd%/}   # DIR is a provider's own folder: where mktemp makes one
-    case ${3:-} in */../*|*/..) return 1 ;; "$_ffd"/?*|/tmp/?*|"${XDG_RUNTIME_DIR:-/tmp}"/?*) ;; *) return 1 ;; esac
+    _ffm=$(mktemp -u 2>/dev/null) || _ffm=''; _ffm=${_ffm%/*}   # macOS's mktemp makes it in the user's temp folder, whatever TMPDIR says (#292)
+    case ${3:-} in */../*|*/..) return 1 ;; "$_ffd"/?*|"${_ffm:-/tmp}"/?*|/tmp/?*|"${XDG_RUNTIME_DIR:-/tmp}"/?*) ;; *) return 1 ;; esac
     case ${2:-} in ''|*[!0-9a-z\ ]*) return 1 ;; esac   # digits, a border's word and spaces: nothing the split below would read as a pattern
     # shellcheck disable=SC2086   # the six words
     set -- "$1" "$3" $2

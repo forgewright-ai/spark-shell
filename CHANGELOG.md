@@ -7,6 +7,38 @@
 - Full screen lights one row: the row that holds the keys. The parent
   list's row keeps a quiet ground, with no accent edge and no bold name.
 
+## v0.231.4
+
+- A model can no longer turn the memory guard off: its switch in System
+  is yours alone. The guard keeps spark-shell's own scripts only while
+  their own files run, not by name.
+- The calculator answers a small product of two long decimals, such as
+  two numbers with 30 places, where it said the answer had more than 30
+  digits.
+- The Spanish and Portuguese catalogs hold each message once, and the
+  catalog check refuses a message written twice: before, three messages
+  had two copies each, and a later edit could change one and not the
+  other.
+- The test suite passes on macOS with a temporary folder of your own
+  set: a video played over full screen never gave full screen back
+  there, as the way back refused the folder macOS gave the files page.
+- The key row lights "change" on every switch and choice the arrows
+  change, and names Enter on a switch ("turn on", "turn off"). A
+  switch's arrows match its cells: Right turns it on, Left turns it off.
+- In a narrow window Esc says "back" when "back to settings" does not
+  fit, instead of drawing it over the Enter key.
+
+## v0.231.3
+
+- Enter on a picture that opens in home's own view shows it again;
+  it said the result did not match its schema.
+
+## v0.231.2
+
+- An app's "hidden" switch works as every setting's: click a side, or
+  use Left, Right or Space.
+- The keyboard layout in use is ticked when it is the default one.
+
 ## v0.231.1
 
 - An encrypted USB drive that holds LVM volumes unlocks and says to use
