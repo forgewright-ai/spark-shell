@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.231.3
+
+- Enter on a picture that opens in home's own view shows it again;
+  it said the result did not match its schema.
+
 ## v0.231.2
 
 - An app's "hidden" switch works as every setting's: click a side, or
