@@ -235,3 +235,53 @@ fn a_long_press_and_a_tap_on_actions_open_the_panel() {
     a.hint_key(HintKey::Actions);
     assert!(a.panel().is_some(), "the tap is F9");
 }
+
+/// The bar's page as v0.231 has it: its place as one row of choices lit, then a module that moves; `more` adds rows.
+fn bar(more: serde_json::Value) -> App {
+    let fixture = page_fixtures().into_iter().find(|(l, _)| l == "bar").unwrap().1;
+    let mut page: serde_json::Value = serde_json::from_str(&fixture).unwrap();
+    let values: Vec<serde_json::Value> = ["hidden", "shown"].iter().map(|s| serde_json::json!({"shown": s, "sent": s})).collect();
+    let module = serde_json::json!({"id": "bar:row:module-wifi", "sign": "blank", "text": "wi-fi", "tool": null, "group": "network",
+        "step": {"values": values, "at": 1, "set": {"name": "bar_module", "arguments": {"name": "wifi"}}, "key": "to"},
+        "place": {"up": {"name": "bar_move", "arguments": {"to": "left"}}, "down": {"name": "bar_move", "arguments": {"to": "right"}}}});
+    let rows = page["rows"].as_array_mut().unwrap();
+    rows.push(module);
+    rows.extend(more.as_array().cloned().unwrap_or_default());
+    let mut a = page_app("bar", &page.to_string(), W, H);
+    a.sel = row_pick(&a, "top");
+    a
+}
+
+fn row_pick(a: &App, text: &str) -> usize {
+    a.picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Row(p, r) if a.providers[*p].rows.rows[*r].text == text))
+        .unwrap_or_else(|| panic!("no row {text}"))
+}
+
+/// Cyan, v0.231: F9 on the bar's place opened a panel of one key, move, that moves nothing there. Move is offered
+/// only on a row that moves.
+#[test]
+fn move_is_offered_only_on_a_row_that_moves() {
+    let mut a = bar(serde_json::json!([]));
+    a.hint_key(HintKey::Actions);
+    assert!(a.panel().is_none(), "no panel of move on the place row");
+    a.sel = row_pick(&a, "wi-fi");
+    a.hint_key(HintKey::Actions);
+    assert!(a.panel().is_some(), "the module's row moves: its panel offers move");
+    assert!(words(&drawn(&a)).iter().any(|w| w.0 == "move" && w.1 >= W - 320.0));
+}
+
+/// Cyan, v0.231: the panel of a row of choices was titled by the choice in use ("top"); it is the row's name.
+#[test]
+fn the_panel_of_a_row_of_choices_is_titled_by_the_rows_name() {
+    let f7 = serde_json::json!([{"id": "bar:new", "sign": "blank", "text": "new module", "key": "F7",
+        "tool": {"name": "bar_new", "arguments": {}}}]);
+    let mut a = bar(f7);
+    a.hint_key(HintKey::Actions);
+    assert!(a.panel().is_some(), "new is the page's key: the panel holds it");
+    let s = drawn(&a);
+    let edge = W - 320.0;
+    assert!(words(&s).iter().any(|w| w.0 == "place" && w.1 >= edge), "the panel's name is the row's");
+    assert!(!words(&s).iter().any(|w| w.0 == "top" && w.1 >= edge), "not the choice in use");
+}

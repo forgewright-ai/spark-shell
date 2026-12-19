@@ -6,6 +6,9 @@
   it said the result did not match its schema.
 - Super+equal gives the bar the keys about 60 ms sooner, so a key typed
   right after it reaches the bar, not the window behind.
+- F9 offers "move" only on a row that moves, so the bar's place no
+  longer opens a panel of one key, and a panel of choices is titled by
+  the row's name, not the choice in use.
 
 ## v0.231.2
 
