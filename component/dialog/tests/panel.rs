@@ -23,6 +23,22 @@ fn left_words(s: &Scene, edge: f64) -> Vec<(String, f64, f64)> {
     words(s).into_iter().filter(|w| w.1 < edge && w.2 < 740.0).map(|w| (w.0, w.1, w.2)).collect()
 }
 
+/// The force quit proof reads the panel where it read the steps' page: the test state says panel, the row's actions
+/// and the lit one, and the page again once Esc closes it.
+#[test]
+fn the_test_state_says_the_panel_its_rows_and_its_lit_action() {
+    let mut a = printers();
+    let page = a.test_state();
+    a.hint_key(HintKey::Actions);
+    let n = a.panel().expect("F9 opens the panel").actions().len();
+    let s = a.test_state();
+    assert_eq!((s.view.as_str(), s.rows, s.lit), ("panel", n, Some(0)));
+    a.hint_key(HintKey::Down);
+    assert_eq!(a.test_state().lit, Some(1), "Down lights the next action");
+    a.hint_key(HintKey::Escape);
+    assert_eq!(a.test_state(), page, "Esc: the page as it was");
+}
+
 #[test]
 fn f9_opens_the_rows_actions_on_the_right_and_the_list_keeps_its_words() {
     let mut a = printers();

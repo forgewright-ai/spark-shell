@@ -10023,11 +10023,21 @@ impl App {
                 // done: lost, or no read in flight and one answered (rows, or an error that left it as it was)
                 .all(|pr| pr.dead.is_some() || (!pr.reading && (pr.ready || pr.read_id.is_some())));
         let rows = self.picks().len();
+        let mut lit = (self.in_list && self.sel < rows).then_some(self.sel);
+        // F9's panel over the page (line 104): the row's actions and the lit one, where the steps' page had them; the
+        // page's keys listed after them are not counted
+        let (view, rows) = match self.panel() {
+            Some(p) => {
+                lit = Some(p.lit);
+                ("panel".to_string(), p.actions().len())
+            }
+            None => (view, rows),
+        };
         crate::test_state::State {
             view,
             depth: self.came_from.len(),
             rows,
-            lit: (self.in_list && self.sel < rows).then_some(self.sel),
+            lit,
             ready,
             mode: match self.mode {
                 Mode::Normal => "normal",
