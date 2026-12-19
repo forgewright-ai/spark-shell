@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.231.7
 
 - A running timer sits in the bar's center and its count rolls as the
   volume's number does; the icons no longer move when it starts or ends.
