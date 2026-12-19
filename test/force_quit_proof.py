@@ -3,7 +3,7 @@
 (handover step 13). SPARK_SHELL_DIALOG names the dialog's build; test/prove.sh and CI's desktop job run it.
 
 A window that does not close (test/window_stays.py) is pressed Super+q twice: sway asks it to close, it stays, and the
-second press opens home at the windows. Its row's steps (F9) offer close; close is asked on the question page and taken
+second press opens home at the windows. Its row's steps (F9's panel) offer close; close is asked on the question page and taken
 by Up then Enter; the window stays, and its row then offers to end its program; that ends it. On System's running page a
 program that ignores TERM is ended the same way, is still running after five seconds, and its row then offers force,
 which ends it. Each step is a picture in OUT; said.txt says what was pressed and seen. Nothing outside the desk is asked.
@@ -96,8 +96,8 @@ def main():
         seen(what)
 
     def steps(what):
-        """F9 on the lit row: its steps page, a page beneath the list. While the row's steps have not come the dialog
-        answers no actions here and stays: F9 again, for up to twenty seconds"""
+        """F9 on the lit row: its steps in the actions panel (the test state's view=panel). While the row's steps have not
+        come the dialog answers no actions here and stays: F9 again, for up to twenty seconds"""
         until(lambda s: ready(s) and s.get("lit", "none") != "none", "a lit row before F9 on " + what)
         before = state()
         end = time.monotonic() + 20
@@ -129,7 +129,7 @@ def main():
                 raise Broken("%s holds %s steps after %d s, not %d" % (what, state().get("rows"), seconds, rows))
             focused()
             d.key("-k", "Escape")   # one: the steps page back to the list
-            until(lambda s: s.get("view") != "steps" and ready(s), "back to the list from the steps of " + what)
+            until(lambda s: s.get("view") not in ("steps", "panel") and ready(s), "back to the list from the steps of " + what)
             time.sleep(1)
             if state().get("rows") != "1":   # never F9 on another program's row: the words find the one
                 d.key(words)

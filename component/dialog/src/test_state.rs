@@ -4,12 +4,12 @@
 //! folder is unset, not a real folder or not the user's own.
 //!
 //! The file, one key=value a line, in this order:
-//!   view=home | apps | help | readme | chat | about | models | talk | connections | preview | steps
+//!   view=home | apps | help | readme | chat | about | models | talk | connections | preview | steps | panel
 //!        | dest:NAME (a home place: apps, files, workspaces, notes, calendar, settings, system, help, ...)
 //!        | section:LABEL | folder:LABEL, plus :PAGE for system's own pages (running, software, ...)
 //!        | found:KIND (places, apps, files, notes, ...)
 //!   depth=N        the views behind this one (Esc goes back through them)
-//!   rows=N         the rows that can be lit
+//!   rows=N         the rows that can be lit (the row's actions while F9's panel is open)
 //!   lit=N | none   the lit row's index, as the window lights it
 //!   state=ready | loading
 //!   mode=normal | question | listening
