@@ -5959,8 +5959,11 @@ tmr timer_ring >/dev/null 2>&1 || :   # a tick after it: the end rung already, s
     || _tm="$_tm [ringer behind the lock: $(cat "$_tmd/rung" 2>/dev/null | tr '\n' ' '), RUNG $_trg for $((_tn + 2))]"
 rm -f "$_tmd/timers/t-$_tn-8" "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer" "$_tmd/timers/.ring"
 # the last minute's second: the line drawn before, its timer's block and fact said again, nothing else read or changed
-_tbl=$(tmr bar_timer_line '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 2 min","label":"x"},{"name":"timer","text":"2 min","label":"x"}],' "45$(printf '\t')tea")
-[ "$_tbl" = '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 45 s","label":"timer tea: 45 s left"},{"name":"timer","text":"45 s","label":"timer tea: 45 s left"}],' ] || _tm="$_tm [seconds alone: $_tbl]"
+_tbl=$(tmr bar_timer_line '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 2 min","label":"x"},{"name":"timer","text":"","number":2,"unit":"m","label":"x"}],' "45$(printf '\t')tea")
+[ "$_tbl" = '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 45 s","label":"timer tea: 45 s left"},{"name":"timer","text":"","number":45,"unit":"s","label":"timer tea: 45 s left"}],' ] || _tm="$_tm [seconds alone: $_tbl]"
+# spark's bar rolls the count as a level's number: minutes rounded up, past 99 of them in the unit h (2h30m) (#407)
+_tbq=$(tmr eval 'for s in 45 60 61 5940 5941 7200 9000 86400; do bar_timer_said "$s$TAB"; printf "%s%s " "$_btq" "$_btu"; done')
+[ "$_tbq" = '45s 60s 2m 99m 100h 120h 150h 1440h ' ] || _tm="$_tm [count: $_tbq]"
 rm -f "$_tmd/timers/t-1-1"; _tn=$(date +%s); printf 'LENGTH=60\nEND=%s\nWORDS=eggs\n' $((_tn - 1)) > "$_tmd/timers/t-$_tn-1"; printf 'LENGTH=60\nEND=%s\nWORDS=tea\n' $((_tn - 600)) > "$_tmd/timers/t-$_tn-2"
 _tc=0; tmr timer_tick || _tc=$?; [ "$_tc" = 0 ] || _tm="$_tm [tick: $_tc, no line]"
 ! tmr timer_tick || _tm="$_tm [tick: a line with nothing to show]"
@@ -5992,10 +5995,10 @@ printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.structuredContent.receipt
     && ok "provide clock: timer_start takes the typed length and words; the timer's row, its time left a column with its end to count down to, pauses, its steps stop and add one or five minutes; a stop's undo is timer_restore; the settings page holds no timer (#a5-timer)" \
     || bad "provide clock timers" "$_tpi $_tps $(printf '%s\n' "$j" | tr '\n' ' ' | cut -c1-600)"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://reminders/rows"}}' "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_delete\",\"arguments\":{\"name\":\"$u2\"}}}" "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}}}" | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide reminders 2>/dev/null)
-printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "ring" and .tool == {name: "reminders_done", arguments: {name: $u}} and ([.more[] | .name + ":" + .said] == ["reminders_done:done", "reminders_snooze:again in 10 minutes", "reminders_delete:remove"])' >/dev/null \
+printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "ring" and .tool == {name: "reminders_done", arguments: {name: $u}} and ([.more[] | .name + ":" + .said] == ["reminders_snooze:again in 10 minutes", "reminders_delete:remove"])' >/dev/null \
     && [ "$(printf '%s\n' "$j" | jq -c --arg u "$u2" 'select(.id == 3) | .result.structuredContent | [.receipt, .undo, .effect.operation]')" = "[\"removed test the garden hose\",{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}},\"deleted\"]" ] \
     && [ "$(printf '%s\n' "$j" | jq -r 'select(.id == 4) | .result.structuredContent.receipt')" = 'test the garden hose is back' ] && grep -rq "$u2" "$HOME/calendar" \
-    && ok "provide reminders: one ahead is a row with done on Enter and done, again in 10 minutes and delete as its steps, each in a person's words; delete says its undo, and restore brings the deleted one back while the provider lives" || bad "provide reminders ahead" "$(printf '%s\n' "$j" | head -c 1200)"
+    && ok "provide reminders: one ahead is a row with done on Enter, and again in 10 minutes and delete as its steps, each in a person's words (done once, not again among them); delete says its undo, and restore brings the deleted one back while the provider lives" || bad "provide reminders ahead" "$(printf '%s\n' "$j" | head -c 1200)"
 sh "$SH" reminders delete "$u2" >/dev/null 2>&1; rm -f "$HOME/.local/state/spark-shell/reminders.list"
 rows=$(NL --list)
 printf '%s\n' "$rows" | grep -q 'new reminder	reminders add$' && printf '%s\n' "$rows" | grep -q 'reminders  [a-z].*	reminders more$' \
@@ -9215,6 +9218,34 @@ if [ "$(uname -s)" != Darwin ]; then
     # the memory guard's row closes the page, after a gap: its state, and the step to the other one
     [ "$(rows 4 | jq -c '.rows[-2:] | [.[0].id, (.[1] | .id, .text, .columns, .line, .tool, .switch.on, .switch.turn_off)]')" = "$(jq -cn --arg s "$SEP" '["system:gap:1", "system:memory-guard", "memory guard", ["on"], "memory guard \($s) on", null, true, {name: "system_memory_guard", arguments: {state: "off"}}]')" ] \
         && ok "system running: the memory guard's row last, after a gap, a switch that is on (v0.200)" || bad "system memory guard row" "$(rows 4 | jq -c '.rows[-2:]')"
+# the check's page answers at once (cyan's walk of v0.224.5: blank some 20 seconds): a stale record starts one check
+# apart, which marks its run and takes the mark away as it ends; the page says it is checking, a read while it runs
+# starts none, the watcher's read starts nothing and brings the rows once the mark is gone. The stand-in check waits
+# for a file the test removes, so the test is of order, not speed; a mark the check left behind long ago runs nothing
+if [ "$(uname -s)" != Darwin ]; then
+    _ck=$(tmpd); mkdir -p "$_ck/repo" "$_ck/state/spark-shell"; cp -R "$REPO/src" "$REPO/lang" "$_ck/repo/"; : > "$_ck/hold"
+    printf '#!/bin/sh\necho run >> "%s/runs"\nwhile [ -e "%s/hold" ]; do sleep 0.1; done\n{ date +%%s; echo "ok     rc           sourced"; } > "%s/state/spark-shell/check.last"\n' "$_ck" "$_ck" "$_ck" > "$_ck/repo/spark-shell"; chmod +x "$_ck/repo/spark-shell"
+    printf '1\nok     rc           sourced\n' > "$_ck/state/spark-shell/check.last"
+    ckp() { XDG_STATE_HOME=$_ck/state sh -c 'REPO=$1; shift; for m in "$REPO"/src/*.sh; do . "$m"; done 2>/dev/null; TMP=$(mktemp -d); "$@"; rm -rf "$TMP"' sh "$_ck/repo" "$@" 2>/dev/null; }
+    _c1=$(ckp provide_system_page check | jq -c '[.state, (.rows | map([.id, .muted]))]')
+    _c2=$(ckp provide_system_page check | jq -r '.rows[0].id'); _c3=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.rows[0].id')
+    _cm=0; [ -e "$_ck/state/spark-shell/check.last.run" ] && _cm=1
+    rm -f "$_ck/hold"
+    _cn=0; while [ "$_cn" -lt 200 ] && [ -e "$_ck/state/spark-shell/check.last.run" ]; do sleep 0.1; _cn=$((_cn + 1)); done
+    _c4=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.state'); _c5=$(grep -c run "$_ck/runs")
+    [ "$_c1" = '["checking",[["system:row:checking",true]]]' ] && [ "$_c2 $_c3" = 'system:row:checking system:row:checking' ] \
+        && [ "$_cm" = 1 ] && [ ! -e "$_ck/state/spark-shell/check.last.run" ] && [ "$_c4" = 'no problems' ] && [ "$_c5" = 1 ] \
+        && ok "system check: the page answers at once, checking this machine, muted; one check runs apart and marks its own end; the watcher's read brings the rows" \
+        || bad "system check at once" "$_c1 | $_c2 $_c3 | mark $_cm | $_c4 | runs $_c5"
+    # a mark left by a check that died long ago: the next read starts a check, the page is not stuck on checking
+    : > "$_ck/hold"; printf '1\n' > "$_ck/state/spark-shell/check.last.run"; printf '1\nok     rc           sourced\n' > "$_ck/state/spark-shell/check.last"
+    _c6=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.state'); _c7=$(ckp provide_system_page check | jq -r '.rows[0].id')
+    rm -f "$_ck/hold"
+    _cn=0; while [ "$_cn" -lt 200 ] && [ -e "$_ck/state/spark-shell/check.last.run" ]; do sleep 0.1; _cn=$((_cn + 1)); done
+    [ "$_c6" != checking ] && [ "$_c7" = system:row:checking ] && [ "$(grep -c run "$_ck/runs")" = 2 ] \
+        && ok "system check: a mark older than the longest check is a check that died; the next read starts one" \
+        || bad "system check lost mark" "$_c6 | $_c7 | runs $(grep -c run "$_ck/runs")"
+fi
 # the memory the system page says (purple's line 102, the owner's words): where the firmware sets a share of the machine's
 # memory aside for an integrated GPU, the machine's total (the kernel's memory blocks and the share) and the share; "about"
 # where the blocks cannot be read; a card with memory of its own, or no card, as it was
@@ -15506,6 +15537,37 @@ mkdir -p "$HOME/Downloads2"; L off desktop >/dev/null 2>&1 || :
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 printf 'XDG_DOWNLOAD_DIR="$HOME/Stuff"\n' > "$u"; L on terminal --yes >/dev/null 2>&1 || :; m1=$(cat "$u"); L off desktop >/dev/null 2>&1 || :; m2=$(cat "$u" 2>/dev/null) || :
 [ "$m1" = 'XDG_DOWNLOAD_DIR="$HOME/Stuff"' ] && [ "$m2" = "$m1" ] && [ ! -e "$u.bak" ] && ok "on and off desktop: a folders' file of yours is kept whole, never backed up (#119)" || bad "user dirs yours" "$m1 | $m2"
+rm -rf "$H"
+
+# The home's folders in the person's language: a fresh home gets them lowercase in Portuguese or Spanish, English as
+# before; a folder already there for its role keeps its name. The accented names as UTF-8 bytes: the suite stays ASCII
+ud_music=$(printf 'm\303\272sica'); ud_videos=$(printf 'v\303\255deos'); ud_imagenes=$(printf 'im\303\241genes')
+ud_check() {   # ud_check DOWNLOAD PICTURES DOCUMENTS MUSIC VIDEOS -- the file names these folders and each is there
+    _udf=$HOME/.config/user-dirs.dirs
+    head -1 "$_udf" 2>/dev/null | grep -q 'rendered by spark-shell' || return 1
+    for _udp in DOWNLOAD:$1 PICTURES:$2 DOCUMENTS:$3 MUSIC:$4 VIDEOS:$5; do
+        grep -qx "XDG_${_udp%%:*}_DIR=\"\$HOME/${_udp#*:}\"" "$_udf" && [ -d "$HOME/${_udp#*:}" ] || return 1
+    done
+}
+ud_on() {   # ud_on CODE -- a fresh home's desktop turned on in the language CODE
+    fresh; console_stubs Linux
+    mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+    (SPARK_LANG=$1; export SPARK_LANG; L on terminal --yes >/dev/null 2>&1) || :
+}
+ud_on pt_BR
+ud_check downloads imagens documentos "$ud_music" "$ud_videos" && ok "folders: a Portuguese home gets downloads, imagens, documentos, musica and videos, with their accents" || bad "user dirs pt" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
+rm -rf "$H"
+ud_on es
+ud_check descargas "$ud_imagenes" documentos "$ud_music" "$ud_videos" && ok "folders: a Spanish home gets descargas, imagenes, documentos, musica and videos, with their accents" || bad "user dirs es" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
+rm -rf "$H"
+ud_on en
+ud_check downloads pictures documents music videos && ok "folders: an English home gets downloads, pictures, documents, music and videos" || bad "user dirs en" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
+rm -rf "$H"
+fresh; console_stubs Linux
+mkdir -p "$HOME/.config/spark-shell" "$HOME/pictures"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+(SPARK_LANG=pt_BR; export SPARK_LANG; L on terminal --yes >/dev/null 2>&1) || :
+ud_check downloads pictures documentos "$ud_music" "$ud_videos" && [ ! -e "$HOME/imagens" ] \
+    && ok "folders: a Portuguese home keeps its pictures folder, no imagens beside it" || bad "user dirs pt keeps pictures" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
 rm -rf "$H"
 
 # the default apps (#a5-browser-mail): Firefox and Thunderbird in the theme's colors. On a fresh account on makes each a

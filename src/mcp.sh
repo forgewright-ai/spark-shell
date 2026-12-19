@@ -98,7 +98,7 @@ provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY THUMB_REVISION THUMB_DELIVE
             _thumb_now=$(provide_thumb_revision)
             [ "$_thumb_now" = "$_thumb_last" ] || { fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}" && _thumb_last=$_thumb_now; }
         fi
-        if [ -n "$_wpage" ]; then _now=$(provide_system_page "$_wpage" 2>/dev/null | cksum)
+        if [ -n "$_wpage" ]; then _now=$(SYSTEM_CHECK_WATCHING=1 provide_system_page "$_wpage" 2>/dev/null | cksum)
         else config_load; theme_load; _now=$(provide_rows "$1" 2>/dev/null | cksum); fi
         # No delivered baseline means one conservative refresh on the first
         # poll. Sampling after the acknowledgement cannot establish a baseline.
@@ -125,7 +125,7 @@ provide_watch_check() {   # provide_watch_check SUM -- polls the check's record;
     while :; do
         sleep "$_every"
         ! proc_ended "$READER" || return 0
-        _now=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null)
+        _now=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null) || _now=''   # no record before the first check: under set -e this ended the watcher
         [ "$_now" = "$_last" ] || { fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}" && _last=$_now; }
     done
 }
@@ -855,7 +855,7 @@ provide_subscription() {   # one watcher per URI; duplicate subscribe is idempot
         if [ "$3" = spark-shell://system/rows/running ]; then
             provide_watch system running "$_subsum" "$_subdelivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         elif [ "$sec" = system ]; then
-            _sum=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null)
+            _sum=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null) || _sum=''
             provide_watch_check "$_sum" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         else
             case " $PROVIDE_WATCHED " in *" $sec "*) provide_watch "$sec" '' "$_subsum" "$_subdelivery" "$_subthumb" "$_subthumb_delivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$! ;; esac

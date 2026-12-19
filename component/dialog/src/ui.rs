@@ -793,6 +793,29 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
 /// The key row's four places in cells, as the window draws them (line 096): each at its quarter of the line, a key the
 /// lit row does not take dimmed in its place and taken by no click; a sentence the builders said stands in the third
 /// and fourth quarters; the keys no place holds on the line above, where no actions list holds them.
+/// The places' words as the line has room for them: each whole while the places end by `right`, else the longest cut
+/// until they do, so a long word ("put in front") never pushes a key off the line.
+fn fitted_words(places: &crate::key_row::Places, shown: usize, cell: u16, right: u16) -> Vec<String> {
+    let four = places.four();
+    let mut words: Vec<String> = four.iter().map(|(_, p)| p.word.clone()).collect();
+    loop {
+        let mut end = 0;
+        for (i, (_, p)) in four.iter().enumerate().take(shown) {
+            let start = (2 + cell * i as u16).max(if i == 0 { 2 } else { end + 2 });
+            let word = cells(&words[i]) as u16;
+            end = start + if word > 0 { word + 1 } else { 0 } + cells(&p.key) as u16 + 2;
+        }
+        let Some(long) = (0..shown).max_by_key(|i| cells(&words[*i])) else {
+            return words;
+        };
+        let len = cells(&words[long]);
+        if end <= right || len <= 2 {
+            return words;
+        }
+        words[long] = cut_words(&words[long], len.saturating_sub((end - right) as usize).max(2));
+    }
+}
+
 fn key_places(app: &App, pen: &mut Pen, drawn: &mut Drawn, places: &crate::key_row::Places) {
     let right = pen.w.saturating_sub(2);
     let cell = right.saturating_sub(2) / 4;
@@ -809,17 +832,19 @@ fn key_places(app: &App, pen: &mut Pen, drawn: &mut Drawn, places: &crate::key_r
         let x = 2 + 2 * cell;
         pen.put(x, y, &cut_words(said, right.saturating_sub(x) as usize), pen.pal.fg, false, false);
     }
+    let shown = if places.status.is_some() { 2 } else { 4 };
+    let words = fitted_words(places, shown, cell, right);
     let mut end = 0;
     for (i, (_, place)) in places.four().into_iter().enumerate() {
-        if places.status.is_some() && i >= 2 {
+        if i >= shown {
             break;
         }
         // at its quarter, or past the place before it where the line is too short for four quarters
         let start = (2 + cell * i as u16).max(if i == 0 { 2 } else { end + 2 });
         let live = place.live && !(app.trial_keys() && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
         let mut x = start;
-        if !place.word.is_empty() {
-            x = pen.put(x, y, &place.word, if live { pen.pal.fg } else { pen.pal.muted }, false, false) + 1;
+        if !words[i].is_empty() {
+            x = pen.put(x, y, &words[i], if live { pen.pal.fg } else { pen.pal.muted }, false, false) + 1;
         }
         x = if live {
             pen.chip(x, y, &place.key)

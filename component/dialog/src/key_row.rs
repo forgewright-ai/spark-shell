@@ -93,8 +93,20 @@ impl Slot {
     }
 }
 
-/// Enter's words that go (line 099): a row that opens says "open".
-const OPENS: [&str; 4] = ["use", "explore", "details", "view"];
+/// Enter's word as every place says it (line 099), the key row and the actions column alike: "explore", "details" and
+/// "view" go for "open" (F3's viewer keeps "view"), and "use" for "choose", one of a list.
+pub fn enter_said(word: &str) -> String {
+    let said = |w: &str| spark_theme::lang::trc("hint", w);
+    let lower = word.trim().to_lowercase();
+    let is = |w: &str| lower == w || lower == said(w);
+    if is("explore") || is("details") || is("view") {
+        said("open")
+    } else if is("use") {
+        said("choose")
+    } else {
+        lower
+    }
+}
 
 impl Places {
     /// The places from the row's groups. `label` names a key as a person's keys give it; `takes` says whether the lit
@@ -115,7 +127,6 @@ impl Places {
             more: vec![],
             status: None,
         };
-        let opens: Vec<String> = OPENS.iter().map(|w| said(w)).collect();
         let mut sentences = vec![];
         for group in groups {
             if group.iter().all(|(_, key, _)| !key) {
@@ -132,7 +143,7 @@ impl Places {
                 .map(|(t, ..)| t.trim().to_lowercase())
                 .collect::<Vec<_>>()
                 .join(" ");
-            let word = if slot == Slot::Enter && opens.contains(&word) { said("open") } else { word };
+            let word = if slot == Slot::Enter { enter_said(&word) } else { word };
             let key = group.iter().filter(|(_, key, _)| *key).map(|(t, ..)| t.as_str()).collect::<Vec<_>>().join(" ");
             let actions = group.iter().flat_map(|(_, _, a)| a.iter().copied()).collect();
             *places.at_mut(slot) = Place {

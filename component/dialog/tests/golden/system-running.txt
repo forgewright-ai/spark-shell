@@ -36,7 +36,7 @@
     firefox · 9% cpu · 1.6 GB · 14 processes                
   ────────────────────────────────────────────────────────  
                                                             
-  back  Esc     open  Enter   change  ← →   actions  F9     
+  back  Esc     put…  Enter   change  ← →   actions  F9     
                                                             
 
 fbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbFbFbFbFbFbFbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfb

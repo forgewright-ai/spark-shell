@@ -1086,10 +1086,12 @@ class Desk:
                 child.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 child.kill()
-        # 15 s, not 6: a sway that quits slowly still takes connections, so the bar's keeper reads the session as on, starts
-        # the bar once more ("no Wayland compositor here", 1), waits its second and then ends. Its two socket checks
-        # wait up to 2 s each; on a loaded openSUSE runner the keeper was caught mid-exit at 6 s, three times (#363)
-        settle(lambda: self.reap() or not self.ours(), 15)
+        # None left takes two scans in a row: one scan of /proc is not atomic. On openSUSE, with no swaybar, the live
+        # session ends 0.3 s after its start, while sway's exec still hands the bar's keeper on (apart); a scan missed
+        # it, the wait ended at once, and the next scan caught the keeper as it ended by itself, three times (#363, #365)
+        at = time.time()
+        settle(lambda: self.reap() or not (self.ours() or self.ours()), 15)
+        self.waited = round(time.time() - at, 2)
         self.left = [(pid, " ".join(cmdline(pid))[:120]) for pid in self.ours()]   # what did not end with the sway by itself
         if self.left:
             # The lifecycle assertion runs after stop. Preserve evidence now,
@@ -1124,7 +1126,8 @@ class Desk:
                     socket_state = {'path': str(socket), 'device': info.st_dev, 'inode': info.st_ino, 'mode': info.st_mode}
                 except OSError:
                     socket_state = {'path': str(socket), 'unavailable': True}
-                (self.evidence / 'failure-lifecycle.json').write_text(json.dumps({'processes': processes, 'socket': socket_state}, indent=2))
+                # waited: 15 is a process that outlived the wait; less is a scan that found none, then one (#365)
+                (self.evidence / 'failure-lifecycle.json').write_text(json.dumps({'waited': self.waited, 'processes': processes, 'socket': socket_state}, indent=2))
                 self.keep_log()
                 try:
                     shutil.copyfile(str(self.work / 'sway.log'), str(self.evidence / 'failure-sway.log'))
@@ -4115,7 +4118,7 @@ def session(d, parts):
     finally:
         d.stop()
     gate = "lifecycle"
-    ok(d.left == [], "the session over: the bar, its keeper and its status%s ended with their sway, by themselves" % (", the pad and its keeper" if d.padded else ""), d.left)
+    ok(d.left == [], "the session over: the bar, its keeper and its status%s ended with their sway, by themselves" % (", the pad and its keeper" if d.padded else ""), (d.left, "waited %s s" % getattr(d, "waited", None)))
 
 
 def main():

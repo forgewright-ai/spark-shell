@@ -580,7 +580,22 @@ pub fn verb_of(tool: &str) -> &'static str {
         "keep" => "Keep",
         "go" => "Let go",
         "stop" => "Stop",
+        // the row's own verb on an action (line 099): a layout or a reminder added, a timer started, the project's
+        // site opened, devices found
+        "add" => "Add",
+        "start" | "run" => "Start",
+        "site" => "Open",
+        "scan" => "Find",
         _ => "Use",
+    }
+}
+
+/// A step's words before the person's language: the provider's own, else its verb; a page shown is "view".
+fn step_verb(call: &Call) -> String {
+    if call.name.ends_with("_preview") {
+        "view".to_string()
+    } else {
+        call.said.clone().unwrap_or_else(|| verb_of(&call.name).to_lowercase())
     }
 }
 
@@ -9017,7 +9032,9 @@ impl App {
             if row.switch.is_some() || row.quiet || row.back {
                 return false;
             }
-            if row.step.as_ref().is_some_and(model::Step::names) || row.children.is_some() {
+            // a value row found by words stays lit (enter_now), its names opened only from the list
+            let names = row.step.as_ref().is_some_and(model::Step::names) && self.input.trim().is_empty();
+            if names || row.children.is_some() {
                 return true;
             }
             let own = matches!(it, Item::Row(..)); // a section's own list: home's talk and about are pages of the dialog's
@@ -9556,13 +9573,20 @@ impl App {
             key_row::Slot::Actions => self.actions_here(),
             _ => true,
         };
-        // Enter's word for a row that takes it, where the page's builders named none (line 099); a switch's turns it
+        // Enter's word for a row that takes it, where the page's builders named none (line 099): a row that opens says
+        // "open", the dialog's own (a page of settings, spark's model) too; a switch's turns it
         use crate::row_kind::RowKind;
-        let enter = row.filter(|_| rows_page).and_then(|r| match kind {
-            Some(RowKind::Goes) => Some(spark_theme::lang::trc("hint", "open")),
-            Some(RowKind::Does | RowKind::Text | RowKind::Switch) => self.enter_word(r),
+        let opens = lit.as_ref().is_some_and(|it| self.enter_opens(it));
+        let enter = match row {
+            _ if self.mode != Mode::Normal => None,
+            Some(r) if rows_page || opens => match kind {
+                Some(RowKind::Goes | RowKind::Does | RowKind::Text | RowKind::Switch) => self.enter_word(r),
+                _ if opens => Some(spark_theme::lang::trc("hint", "open")),
+                _ => None,
+            },
+            None if opens => Some(spark_theme::lang::trc("hint", "open")),
             _ => None,
-        });
+        };
         let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
         // a page with no value row names no change, but its switches and picks take the arrows all the same
         if places.third.actions.is_empty() && sides {
@@ -9901,7 +9925,11 @@ impl App {
             "theme_export" => "Export",
             "theme_duplicate" => "Duplicate",
             "theme_online" => "Open",
-            name => verb_of(name),
+            // a wallpaper, a pointer, a motion: one of a list, chosen (line 099)
+            name => match verb_of(name) {
+                "Use" => "Choose",
+                verb => verb,
+            },
         })
     }
 
@@ -10771,30 +10799,46 @@ impl App {
         row.tool.iter().chain(row.more.iter()).nth(k).cloned()
     }
 
-    /// What Enter does to a row, in the person's language: the panel beside it and home's key row say the same.
+    /// What Enter does to a row, in the person's language: the key row, the panel beside it and the actions column say
+    /// the same (line 099). A row that opens a page says "open"; an action its own verb, which a list's choice and a
+    /// value typed have none of: "choose" and "change".
     pub fn enter_word(&self, r: &model::Row) -> Option<String> {
-        if let Some(t) = &r.tool {
-            Some(self.step_words(t))
+        let word = if r.pick.is_some() && r.switch.is_none() {
+            // a file to choose from the files' page (v0.174.1)
+            "choose".to_string()
+        } else if self.row_opens(r) {
+            "open".to_string()
+        } else if let Some(t) = &r.tool {
+            match step_verb(t).as_str() {
+                "use" if crate::row_kind::of(r) == crate::row_kind::RowKind::Text => "change".to_string(),
+                w => w.to_string(),
+            }
         } else if let Some(sw) = &r.switch {
-            Some(spark_theme::lang::tr(if sw.on { "turn off" } else { "turn on" }))
-        } else if r.pick.is_some() {
-            Some(spark_theme::lang::trc("hint", "choose"))
-        } else if r.children.is_some() {
-            Some(spark_theme::lang::trc("hint", "open"))
+            return Some(spark_theme::lang::tr(if sw.on { "turn off" } else { "turn on" }));
         } else {
-            None
+            return None;
+        };
+        Some(key_row::enter_said(&spark_theme::lang::trc("hint", &word)))
+    }
+
+    /// Whether Enter on a row goes to a page, as Enter on its pick does (a setting of names, a page to read); a row
+    /// among no picks (found by its id) by its kind. A device's row that disconnects is drawn as one that goes, and
+    /// Enter disconnects it.
+    fn row_opens(&self, r: &model::Row) -> bool {
+        if r.switch.is_some() {
+            return false;
+        }
+        let picks = self.picks();
+        match picks.iter().find(|it| !r.id.is_empty() && self.row_ref(it).is_some_and(|x| x.id == r.id)) {
+            Some(it) => self.enter_opens(it),
+            None => crate::row_kind::of(r) == crate::row_kind::RowKind::Goes || r.children.is_some(),
         }
     }
 
     /// A step's words in a list of steps: the provider's own ("move to a folder"), else its verb; the word for a page
     /// shown is view, everywhere.
     pub fn step_words(&self, call: &Call) -> String {
-        let words = if call.name.ends_with("_preview") {
-            "view".to_string()
-        } else {
-            call.said.clone().unwrap_or_else(|| verb_of(&call.name).to_lowercase())
-        };
-        spark_theme::lang::trc("hint", &words)
+        spark_theme::lang::trc("hint", &step_verb(call))
     }
 
     /// The words of the k-th step shown (the tests read them).
