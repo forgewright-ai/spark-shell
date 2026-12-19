@@ -1298,7 +1298,7 @@ jobs:
           docker build --build-arg BASE="$image" -t vpn-proof - <<'EOF'
           ARG BASE
           FROM ${BASE}
-          RUN apt-get -o Acquire::Retries=3 update -qq && \
+          RUN apt-get update -qq && \
               DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
                 bubblewrap dbus-daemon network-manager network-manager-openvpn \
                 python3 python3-dbus python3-gi gir1.2-nm-1.0 jq procps \
@@ -1326,20 +1326,29 @@ jobs:
                  --security-opt systempaths=unconfined -v "$GITHUB_WORKSPACE:/repo:ro")
           # Each proof reports JSON alongside progress lines. Require the
           # final result and, for imports, evidence that both parsers ran.
+          result() {
+            jq -nRer --arg mode "$1" '
+              [inputs | fromjson? | objects]
+              | select($mode != "imports" or any(.[]; .native_imports == ["wireguard", "openvpn"]))
+              | select(any(.[]; .result == "passed" and
+                  (if $mode == "traffic" then .separate_peer_namespace else .private_network end) == true))
+              | "ok    native VPN" + ({native:"", imports:" and imports", traffic:" traffic"}[$mode])'
+          }
+          for mode in native imports traffic; do
+            if result "$mode" >/dev/null <<'EOF'
+          {"native_imports":["wireguard","openvpn"]}
+          {"result":"passed","private_network":"false","separate_peer_namespace":"false"}
+          EOF
+            then exit 1; fi
+            echo "ok    $mode rejects a string in place of a boolean"
+          done
           log=$RUNNER_TEMP/vpn.log
           "${proof[@]}" vpn-proof python3 -I /repo/test/vpn_native_proof.py | tee "$log"
-          jq -nRer 'inputs | fromjson? | select(.result == "passed" and .private_network)
-            | "ok    native VPN"' "$log"
-
+          result native < "$log"
           "${proof[@]}" vpn-proof python3 -I /repo/test/vpn_native_proof.py --imports | tee "$log"
-          jq -nRer '[inputs | fromjson?]
-            | select(any(.[]; .native_imports == ["wireguard", "openvpn"]) and
-                     any(.[]; .result == "passed" and .private_network))
-            | "ok    native VPN and imports"' "$log"
-
+          result imports < "$log"
           "${proof[@]}" --device /dev/net/tun:/dev/net/tun:rw vpn-proof python3 -I /repo/test/vpn_tunnel_proof.py | tee "$log"
-          jq -nRer 'inputs | fromjson? | select(.result == "passed" and .separate_peer_namespace)
-            | "ok    native VPN traffic"' "$log"
+          result traffic < "$log"
   green:
     # the one name a ruleset on main can require: it needs every job above.
     # A job the plan asked for must have passed; one it did not ask for is
