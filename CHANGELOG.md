@@ -9,6 +9,8 @@
   the row's name, not the choice in use.
 - Home's "ask spark" row speaks Spanish and Portuguese, and a message
   too long for the window ends at a whole word.
+- A new terminal's title says "terminal" once, until the prompt names
+  its folder.
 
 ## v0.231.3
 
