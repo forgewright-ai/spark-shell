@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- Enter on a picture that opens in home's own view shows it again;
+  it said the result did not match its schema.
+
 ## v0.231.1
 
 - An encrypted USB drive that holds LVM volumes unlocks and says to use

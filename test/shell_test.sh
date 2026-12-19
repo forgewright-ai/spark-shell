@@ -9855,10 +9855,13 @@ EOF
         # a picture whose app is home's own view: shown in place, never through xdg-open, whose home would answer opened and close this one
         mkdir -p "$H/ours"; printf '#!/bin/sh\ncase "$2" in filetype) echo image/png ;; default) echo spark-shell-pictures.desktop ;; esac\n' > "$H/ours/xdg-mime"; chmod +x "$H/ours/xdg-mime"
         rm -f "$F2/opened" "$F2/xdg-open.log"
-        ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/ours:$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" "$(fc2 3 files_app "$F2R/photo.png")" )
+        ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/ours:$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" "$(fc2 3 files_app "$F2R/photo.png")" "$(rq 4 tools/list '{}')" )
+        # each answer's keys are its tool's declared output: the dialog refuses one that is not ("does not match its declared schema")
+        _fvx=$(for _fvi in 2:files_open 3:files_app; do ans "${_fvi%%:*}" | jq -c --argjson t "$(ans 4)" --arg n "${_fvi#*:}" \
+            '[.result.structuredContent | keys[]] - [$t.result.tools[] | select(.name == $n) | .outputSchema.properties | keys[]]'; done | paste -sd ' ' -)
         [ "$(ans 2 | jq -c '.result.structuredContent | del(.status)')" = "$(jq -cn --arg p "$F2R/photo.png" '{view: $p, receipt: "photo.png shown here"}')" ] \
-            && [ "$(ans 3 | jq -r '.result.structuredContent.view')" = "$F2R/photo.png" ] && [ ! -e "$F2/xdg-open.log" ] \
-            && ok "provide files: Enter and open in app on a picture whose app is home's view show it in place; xdg-open is not run" || bad "files open picture ours" "$(ans 2) $(ans 3) $(cat "$F2/xdg-open.log" 2>&1)"
+            && [ "$(ans 3 | jq -r '.result.structuredContent.view')" = "$F2R/photo.png" ] && [ ! -e "$F2/xdg-open.log" ] && [ "$_fvx" = '[] []' ] \
+            && ok "provide files: Enter and open in app on a picture whose app is home's view show it in place, an answer its declared output holds; xdg-open is not run" || bad "files open picture ours" "keys outside the output: $_fvx; $(ans 2) $(ans 3) $(cat "$F2/xdg-open.log" 2>&1)"
     fi
     rm -f "$F2/plain.txt" "$F2/photo.png"
 fi
