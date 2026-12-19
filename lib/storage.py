@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that
 from spark_lang import tr  # noqa: E402
 
 ENCRYPTED = "crypto_LUKS"
+LVM = "LVM2_member"   # a volume group's member: its volumes are mounted, never the member itself
 WRONG_KEY = re.compile(r"operation not permitted|passphrase|no key available", re.I)   # cryptsetup's words for a key that opens no slot
 
 
@@ -282,6 +283,8 @@ def unlock(target, secret):
         encrypted(item, "Unlock", secret)
         secret = None   # held no longer than the one call; Python cannot zero a string, so this is all it can do
         clear = settled(item["id"], True)
+    if clear["filesystem"] == LVM:
+        raise Refused("the volume is unlocked; it holds LVM volumes, use the native tools", "partial")
     if not clear["mounts"]:
         mount_transition(clear, True)
     current = verify(clear["id"], True)
@@ -370,8 +373,10 @@ def act(action, target):
         if any(r["id"] == target or r["path"] == item["path"] for r in after):
             raise Refused("power-off was requested, but the device is still present; refresh the devices", "unconfirmed")
         return {"status": "succeeded", "receipt": "drive ejection confirmed"}
-    if not item["filesystem"] or item["filesystem"] == "crypto_LUKS":
+    if not item["filesystem"] or item["filesystem"] == ENCRYPTED:
         raise Refused("choose an unlocked native filesystem")
+    if item["filesystem"] == LVM:
+        raise Refused("this volume holds LVM volumes; use the native tools")
     mounted = action != "unmount"
     if bool(item["mounts"]) != mounted:
         _, item = revalidate(item)
