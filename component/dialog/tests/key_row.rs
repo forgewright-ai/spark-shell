@@ -158,7 +158,33 @@ fn esc_says_back_where_back_to_a_page_does_not_fit() {
     let keys = key_words(&scene::build(&a, &nord(), &m, w, h, &[]));
     let esc = keys.iter().find(|k| k.0 == "Esc").expect("Esc's chip").1;
     let word: Vec<_> = keys.iter().filter(|k| k.1 < esc).map(|k| k.0.as_str()).collect();
-    assert_eq!(word, ["back"], "Esc's word: {keys:?}");
+    assert!(word.is_empty() || word == ["back"], "Esc's word: {keys:?}");
+}
+
+/// In the narrowest window at 16 points, MIN_WIDTH cells, Esc says "back" or, where even that does not fit its
+/// quarter, nothing; no key row word runs into the next (yellow, #393).
+#[test]
+fn at_the_narrowest_width_esc_keeps_back_only_where_it_fits() {
+    use spark_dialog::app::{View, MIN_WIDTH, SETTINGS_DEST};
+    use spark_dialog::scene;
+    let m = at_points(16.0);
+    let (w, h) = (MIN_WIDTH as f64 * m.cw, 834.0);
+    let rows = std::fs::read_to_string(format!("{PAGES}/system.json")).unwrap();
+    let mut a = page_app("system", &rows, w, h);
+    a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+    a.pane_fits = scene::splits(&m, w);
+    a.wide = scene::wide(&m, w);
+    a.wide3 = scene::wide3(&m, w);
+    a.size = scene::size(&a, &m, w, h);
+    let mut keys = key_words(&scene::build(&a, &nord(), &m, w, h, &[]));
+    keys.sort_by(|x, y| x.1.total_cmp(&y.1));
+    let esc = keys.iter().find(|k| k.0 == "Esc").expect("Esc's chip").1;
+    let word: Vec<_> = keys.iter().filter(|k| k.1 < esc).map(|k| k.0.as_str()).collect();
+    assert!(word.is_empty() || word == ["back"], "Esc's word: {keys:?}");
+    for pair in keys.windows(2) {
+        let end = pair[0].1 + pair[0].0.chars().count() as f64 * m.sw;
+        assert!(end <= pair[1].1, "{w}: {:?} runs into {:?}", pair[0].0, pair[1].0);
+    }
 }
 
 /// Every recorded section as a running provider, sized for `w` by `h` as main.rs has it.
@@ -250,7 +276,7 @@ fn enter_says_the_rows_own_verb() {
         ("keyboard", "add a layout", "add"),
         ("clock", "new timer", "start"),
         ("clock", "stopwatch", "start"),
-        ("language", "english", "choose"),
+        ("language", "English", "choose"),
         ("about", "project", "open"),
         ("reminders", "new reminder", "add"),
     ] {

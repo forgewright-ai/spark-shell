@@ -1673,8 +1673,8 @@ impl Keys {
             let mut x = start;
             let w = pen.width(&place.key, Size::Small) + m.px(16.0);
             // a word too long for its quarter (a switch's "turn off" in large type, a narrow window) gives way whole and
-            // the chip stands alone, as a dim Enter's does: the places never move, and no word is cut. Esc never loses
-            // its word: "back to settings" that does not fit says "back"
+            // the chip stands alone, as a dim Enter's does: the places never move, and no word is cut. Esc's
+            // "back to settings" that does not fit says "back", and "back" gives way only where even it does not fit
             let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= cell;
             let back;
             let word = if fits(&place.word) || slot != crate::key_row::Slot::Esc {
@@ -1683,7 +1683,7 @@ impl Keys {
                 back = spark_theme::lang::trc("hint", "back");
                 back.as_str()
             };
-            if !word.is_empty() && (fits(word) || slot == crate::key_row::Slot::Esc) {
+            if !word.is_empty() && fits(word) {
                 x += pen.text(x, base, word, Size::Small, ink, false) + m.px(8.0);
             }
             if live {
