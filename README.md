@@ -387,7 +387,11 @@ lists every key with its default, and the commands write them.
 
 ## Language
 
-Micro checks notes and text with the local aspell dictionary. Choose a language in settings, run `spark-shell on terminal` and reopen micro. For one buffer use Ctrl+e then `setlocal aspell.lang es` (or `en` or `pt_BR`) with an installed dictionary. `togglecheck` switches checking on or off.
+For notes and text files, micro checks spelling with the local aspell
+dictionary. Choose a language in settings, run `spark-shell on terminal`
+and reopen micro. To use another installed dictionary for one file, press
+Ctrl+e and enter `setlocal aspell.lang es` (or use `en` or `pt_BR`).
+Use `togglecheck` to turn checking on or off.
 
 Open **settings > language & region** to choose English, Spanish, Brazilian
 Portuguese or the system's language. Spark-shell reads `SPARK_LANG`, then
