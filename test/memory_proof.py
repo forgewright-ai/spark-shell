@@ -103,9 +103,13 @@ class Cgroup:
         if not os.path.exists(self.file("memory.max")):
             os.rmdir(self.path)
             raise Skipped("the cgroup has no memory controller (%s/cgroup.subtree_control: %s)" % (CGROUPS, read(CGROUPS + "/cgroup.subtree_control").strip()))
-        self.write("memory.max", LIMIT)
-        if os.path.exists(self.file("memory.swap.max")):
-            self.write("memory.swap.max", 0)
+        try:
+            self.write("memory.max", LIMIT)
+            if os.path.exists(self.file("memory.swap.max")):
+                self.write("memory.swap.max", 0)
+        except BaseException:
+            os.rmdir(self.path)   # nothing is in it yet
+            raise
 
     def file(self, name):
         return os.path.join(self.path, name)
@@ -172,8 +176,12 @@ class Proof:
     def __init__(self, guard, user):
         self.guard, self.user = os.path.abspath(guard), pwd.getpwnam(user)
         self.cgroup = Cgroup()
-        self.home = tempfile.mkdtemp(prefix="spark-guard-proof-")
-        os.chown(self.home, self.user.pw_uid, self.user.pw_gid)
+        try:
+            self.home = tempfile.mkdtemp(prefix="spark-guard-proof-")
+            os.chown(self.home, self.user.pw_uid, self.user.pw_gid)
+        except BaseException:
+            self.cgroup.remove()   # close() never runs for a proof that was not made: its cgroup goes here
+            raise
         self.failures, self.lines, self.children, self.guard_pid = [], [], [], None
 
     def hog(self, manner):

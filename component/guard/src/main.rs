@@ -1,18 +1,17 @@
-//! spark-guard [--proc DIR] [--cgroup DIR] [--script NAME]... NAME...
+//! spark-guard [--proc DIR] [--cgroup DIR] [--script NAME=FILE]... NAME...
 //!
 //! Watches memory and, under the floor, stops one of the person's programs at a time until memory is back
 //! above it: SIGTERM, then SIGKILL when memory is still under the floor two seconds later or falls under
-//! half of it. NAME... is the keep list, never stopped; --script NAME says a kept name is a script, which
-//! runs its interpreter and is known by its name alone. A line on stdout says each stop, `stopped NAME`, once
+//! half of it. NAME... is the keep list, never stopped; --script NAME=FILE says a kept name is a script, kept
+//! only where an interpreter runs FILE itself. A line on stdout says each stop, `stopped NAME`, once
 //! the program is gone: one that lives on, memory having come back by itself, is not said. `nothing` says
 //! memory is under the floor with nothing of the person's left to stop. When the process that
 //! holds the most is another user's, the person's are left alone and nothing is said: that one is the
 //! kernel's to end. --cgroup watches a cgroup's own limit and processes in place of the machine's; --proc
 //! reads another /proc.
 //!
-//! The watch allocates nothing and starts no process. A look for a program asks the allocator only for what
-//! reading a folder and a link take, and one look runs at the start, so nothing has to grow when memory is
-//! short.
+//! The watch starts no process. A look for a program asks the allocator only for what reading a folder and
+//! links take, and one look runs at the start, so little has to grow when memory is short.
 
 use spark_guard::memory::{Reading, Source};
 use spark_guard::programs::{Choice, Program, Programs};
@@ -73,7 +72,7 @@ fn parse_args(mut words: impl Iterator<Item = String>) -> Option<Args> {
             }
             "--proc" => args.proc = PathBuf::from(words.next()?),
             "--cgroup" => args.cgroup = Some(PathBuf::from(words.next()?)),
-            "--script" => args.scripts.push(words.next()?),
+            "--script" => args.scripts.push(words.next().filter(|script| script.contains('='))?),
             flag if flag.starts_with('-') => return None,
             _ => args.keep.push(word),
         }
@@ -82,7 +81,7 @@ fn parse_args(mut words: impl Iterator<Item = String>) -> Option<Args> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: spark-guard [--proc DIR] [--cgroup DIR] [--script NAME]... NAME...");
+    eprintln!("usage: spark-guard [--proc DIR] [--cgroup DIR] [--script NAME=FILE]... NAME...");
     exit(2);
 }
 

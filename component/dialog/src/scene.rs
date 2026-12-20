@@ -582,6 +582,9 @@ struct Pen<'a> {
     pictures: Vec<PictureAt>,
     /// Where the next list's second words stand, from its left edge, where its page says: the column its options have.
     column: Option<f64>,
+    /// The next list holds no keys (full screen's parent column): its lit row keeps the ground, no accent edge and no
+    /// bold name, so one row wears the light.
+    quiet: bool,
     /// What a list draws over all of its rows: a screen that is dragged.
     over: Vec<Step>,
     map: Option<crate::display::screens::Fit>,
@@ -928,6 +931,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         lists: vec![],
         pictures: vec![],
         column: None,
+        quiet: false,
         over: vec![],
         map: None,
     };
@@ -1649,7 +1653,7 @@ impl Keys {
             let words = pen.fit(said, Size::Small, g.inset + self.room - x);
             pen.text(x, base, &words, Size::Small, t.ink, false);
         }
-        for (i, (_, place)) in places.four().into_iter().enumerate() {
+        for (i, (slot, place)) in places.four().into_iter().enumerate() {
             if said.is_some() && i >= 2 {
                 break;
             }
@@ -1657,10 +1661,21 @@ impl Keys {
             let live = place.live && !(self.taken && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
             let ink = if live { t.ink } else { t.dim };
             let mut x = start;
-            if !place.word.is_empty() {
-                x += pen.text(x, base, &place.word, Size::Small, ink, false) + m.px(8.0);
-            }
             let w = pen.width(&place.key, Size::Small) + m.px(16.0);
+            // a word too long for its quarter (a switch's "turn off" in large type, a narrow window) gives way whole and
+            // the chip stands alone, as a dim Enter's does: the places never move, and no word is cut. Esc never loses
+            // its word: "back to settings" that does not fit says "back"
+            let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= cell;
+            let back;
+            let word = if fits(&place.word) || slot != crate::key_row::Slot::Esc {
+                place.word.as_str()
+            } else {
+                back = spark_theme::lang::trc("hint", "back");
+                back.as_str()
+            };
+            if !word.is_empty() && (fits(word) || slot == crate::key_row::Slot::Esc) {
+                x += pen.text(x, base, word, Size::Small, ink, false) + m.px(8.0);
+            }
             if live {
                 pen.chip(x, base - m.px(15.0), w, m.px(21.0), t.lit);
             } else {
