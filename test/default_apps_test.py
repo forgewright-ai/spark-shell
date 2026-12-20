@@ -449,6 +449,18 @@ class HandedBack(Case):
         self.assertTrue((self.profile / "prefs.js").exists())
         self.assertTrue((self.root_folder / "profiles.ini").exists())
 
+    def test_off_after_the_app_is_removed_keeps_the_record_and_says_off(self):
+        (self.root / "usr/lib/firefox/application.ini").unlink()
+        self.assertEqual(self.run_verb("off"), {"did": "off", "why": ""})
+        self.assertTrue((self.profile / "prefs.js").exists(), "nothing removed where the app's folders are not known")
+        self.assertEqual(self.kept()["profiles"][str(self.profile)]["files"], {})
+
+    def test_off_after_another_build_replaced_it_keeps_the_record_and_says_off(self):
+        (self.root / "usr/lib/firefox/application.ini").unlink()
+        self.install("snap/firefox/current")
+        self.assertEqual(self.run_verb("off")["did"], "off")
+        self.assertTrue((self.profile / "prefs.js").exists())
+
     def test_a_file_gone_while_they_are_read(self):
         ours = self.kept()["profiles"][str(self.profile)]
         with mock.patch.object(apps, "read_at", return_value=None):

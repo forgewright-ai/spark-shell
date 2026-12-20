@@ -16,6 +16,7 @@
 - VPN and network: a list of addresses or DNS servers may have a space
 - An encrypted drive with no partitions unlocks, mounts and locks like
 - The "starting NAME" card leaves when the program ends without a
+- Turning the desktop off works after Firefox or Thunderbird was
 
 ## v0.234
 

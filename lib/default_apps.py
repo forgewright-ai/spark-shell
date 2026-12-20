@@ -524,7 +524,9 @@ class Keeper:
     def _unmake(self, where, kept):
         """The app's folder removed while the app is closed and it holds the files made and no other, each as written."""
         root = Path(where).parent
-        base, path = next((b, p) for b, p in self.app.folders if b / p == root)
+        base, path = next(((b, p) for b, p in self.app.folders if b / p == root), (None, None))
+        if base is None:
+            return False   # the app is gone, or another build now: its folders are not this one
         try:
             with self.open(where) as profile, closed(profile):
                 if not self._as_made(base, path, kept):
