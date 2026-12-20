@@ -1,20 +1,9 @@
 # Changelog
 
-## v0.231.8
+## vnext
 
 - F9 does nothing where "actions" is dim; it no longer says "no actions
   here" at the foot and pushes the page up.
-- With no theme, settings, the theme page and the gallery's row say
-  "no theme" instead of "none".
-- Super+equal gives the bar the keys about 60 ms sooner, so a key typed
-  right after it reaches the bar, not the window behind.
-- F9 offers "move" only on a row that moves, so the bar's place no
-  longer opens a panel of one key, and a panel of choices is titled by
-  the row's name, not the choice in use.
-- Home's "ask spark" row speaks Spanish and Portuguese, and a message
-  too long for the window ends at a whole word.
-- A new terminal's title says "terminal" once, until the prompt names
-  its folder.
 - The bar names the key that leaves a binding mode: resize, then Esc.
 - With no sound device the bar shows no volume gauge and no dash; the
   cells stay, so nothing moves.
@@ -51,6 +40,20 @@
 - A pick such as the bar's place shows at the key, as a switch does:
   its underline and the page summary move at once, and come back with
   the reason if the change fails.
+
+## v0.231.8
+
+- With no theme, settings, the theme page and the gallery's row say
+  "no theme" instead of "none".
+- Super+equal gives the bar the keys about 60 ms sooner, so a key typed
+  right after it reaches the bar, not the window behind.
+- F9 offers "move" only on a row that moves, so the bar's place no
+  longer opens a panel of one key, and a panel of choices is titled by
+  the row's name, not the choice in use.
+- Home's "ask spark" row speaks Spanish and Portuguese, and a message
+  too long for the window ends at a whole word.
+- A new terminal's title says "terminal" once, until the prompt names
+  its folder.
 
 ## v0.231.7
 
