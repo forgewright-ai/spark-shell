@@ -10,6 +10,7 @@
 - theme keep takes a whole exhibition while a work from an older release
 - Network: going back to automatic addresses works when the router
 - Network with dhcpcd: undo no longer says the interface changed after
+- Wi-Fi on wpa_supplicant with a config folder only root enters: a join
 
 ## v0.234
 

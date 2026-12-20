@@ -310,6 +310,25 @@ class Joins(Live):
         self.assertEqual(fresh(), ["REMOVE_NETWORK 2", "SELECT_NETWORK 0", "ENABLE_NETWORK 1"])
         self.assertEqual(self.station(), (0, self.points["Home"], [True, True]))
 
+    def test_a_file_that_cannot_be_looked_at_is_not_read_again_and_says_so(self):
+        # its folder lets in no account but its owner: the service is reached by its socket, its file is not seen
+        self.open()
+        stat_of = os.stat
+        def hidden(path, *args, **kwargs):
+            if str(path) == str(self.service.config):
+                raise PermissionError(13, "Permission denied")
+            return stat_of(path, *args, **kwargs)
+        with patch.object(os, "stat", hidden):
+            result = self.join()
+            self.assertEqual(result["receipt"], "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, "
+                                                "as its file cannot be looked at")
+            self.assertEqual(self.ask("forget", self.saved("Work")),
+                             {"status": "succeeded", "receipt": "selected Wi-Fi profile removed until wpa_supplicant restarts, "
+                                                                "as its file cannot be looked at"})
+        changes = self.service.changes()
+        self.assertFalse([c for c in changes if c in ("SAVE_CONFIG", "RECONFIGURE")])
+        self.assertEqual((self.service.saves, self.service.names(self.service.file)), (0, ["Home", "Work"]))
+
     def test_a_file_changed_outside_is_read_again_before_the_join_is_saved(self):
         self.open()
         self.service.edit(lambda: self.service.known(b"Guest", GUEST))

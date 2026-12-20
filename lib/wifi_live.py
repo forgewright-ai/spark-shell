@@ -43,6 +43,7 @@ OWNER_ONLY = bytes.fromhex("02000000" "01000700ffffffff" "04000000ffffffff" "200
 KEPT = "selected Wi-Fi network connected and saved"
 FIXED = "as its file takes no changes"
 CHANGED = "as its file was changed outside"
+HIDDEN = "as its file cannot be looked at"
 OPENS = "as saving could open its file of keys to other accounts"
 UNKEPT = "; wpa_supplicant keeps it until it restarts, "
 
@@ -516,6 +517,8 @@ def saving(native):
         return False, False
     if loaded(native):
         return True, False
+    if written(native) is None:
+        return False, False   # reading it again proves nothing about a file that cannot be looked at
     try:
         request(native, "Reconfigure")
     except Refused:
@@ -538,6 +541,8 @@ def why(native):
         return FIXED
     if opens(native):
         return OPENS
+    if written(native) is None:
+        return HIDDEN
     return FIXED if loaded(native) else CHANGED
 
 
