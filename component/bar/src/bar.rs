@@ -3069,26 +3069,32 @@ mod tests {
     fn a_minimized_home_puts_the_pads_count_on_the_menu() {
         let mut l = sheet(1200);
         let levels = levels_of(&mods(SHEET));
-        let bars = |l: &Layout, hover: Option<usize>| {
+        let marks = |l: &Layout, hover: Option<usize>| {
             let f = l.frame(&View { hover, ..view(&levels) });
             f.into_iter()
-                .filter(|d| matches!(d, Draw::Badge { .. }) || matches!(d, Draw::Fill { rect, .. } if rect.x == 13))
+                .filter(|d| matches!(d, Draw::Badge { .. }) || matches!(d, Draw::Icon { name, .. } if name == "menu"))
                 .collect::<Vec<_>>()
         };
-        let three = [8, 16, 25].map(|y| fill(Rect::new(13, y, 18, 3), Tone::Text));
-        assert_eq!(bars(&l, None), three.to_vec(), "open: three bars, no count");
+        // the menu's drawing is the icon set's three bars, in the icon's square and the text's tone
+        assert_eq!(crate::icons::shapes("menu").map(<[_]>::len), Some(3));
+        let mark = vec![Draw::Icon {
+            rect: Rect::new(10, 6, 24, 24),
+            name: "menu".into(),
+            tone: Tone::Text,
+        }];
+        assert_eq!(marks(&l, None), mark, "open: the mark, no count");
         l.targets[0].what = What::Menu {
             rect: Rect::new(10, 6, 24, 24),
             minimized: true,
         };
-        let mut minimized = three.to_vec();
+        let mut minimized = mark.clone();
         minimized.push(Draw::Badge {
             rect: Rect::new(10, 6, 24, 24),
             chip: false,
         });
-        assert_eq!(bars(&l, None), minimized, "the count after the bars, over them");
+        assert_eq!(marks(&l, None), minimized, "the count after the mark, over it");
         // under the pointer the disc under the digit is the chip's color
-        let on_chip = bars(&l, Some(0));
+        let on_chip = marks(&l, Some(0));
         assert_eq!(
             on_chip.last(),
             Some(&Draw::Badge {
@@ -4169,15 +4175,17 @@ mod tests {
         assert_eq!((l.chip(target(&l, "workspace:1")).right(), l.chip(target(&l, "workspace:3")).x), (74, 104));
         // the plate does not change
         assert_eq!(over("workspace:2"), rest);
-        // the menu: a chip in the lit tone behind its three bars, in the text's tone
+        // the menu: a chip in the lit tone behind its mark, in the text's tone
         let f = over("menu");
         assert_eq!(
-            f[f.len() - 4..],
+            f[f.len() - 2..],
             [
                 fill(Rect::new(0, 4, 44, 28), Lit),
-                fill(Rect::new(13, 8, 18, 3), Text),
-                fill(Rect::new(13, 16, 18, 3), Text),
-                fill(Rect::new(13, 25, 18, 3), Text),
+                Draw::Icon {
+                    rect: Rect::new(10, 6, 24, 24),
+                    name: "menu".into(),
+                    tone: Text,
+                },
             ]
         );
         // a sign keeps its tone on its chip whatever it is: red for what is wrong, the attention color for what asks;

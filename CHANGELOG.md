@@ -21,6 +21,7 @@
 - The card for an extract that did not finish says why in full, as "it
 - Folders an archive holds files in but does not list are made like
 - An archive with a long name in Chinese, Japanese or another script
+- The bar's menu mark keeps even gaps between its three bars at every
 
 ## v0.234
 
