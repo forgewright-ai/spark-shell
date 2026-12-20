@@ -151,6 +151,18 @@ RENDERED=".config/spark-shell/sgr.sh .config/micro/colorschemes/spark-shell.micr
 MICRO_SETTINGS=.config/micro/settings.json
 MICRO_SCHEME=spark-shell
 micro_record() { printf '%s/micro.settings' "$STATE_DIR"; }
+micro_notes() {
+    python3 -I "$REPO/lib/micro_notes.py" "$1" "$HOME/$MICRO_SETTINGS" "$STATE_DIR/micro.notes"
+}
+micro_notes_on() {
+    [ ! -e "$STATE_DIR/micro.notes" ] && [ ! -L "$HOME/$MICRO_SETTINGS" ] || return 0
+    command -v python3 >/dev/null 2>&1 || return 0
+    if [ "$MODE" = dry ]; then
+        [ ! -e "$HOME/.config/micro/plug/sparknotes" ] || return 0
+        [ ! -f "$HOME/$MICRO_SETTINGS" ] || jq -e 'type == "object" and .sparknotes != false' "$HOME/$MICRO_SETTINGS" >/dev/null 2>&1 || return 0
+        row would look "$HOME/.config/micro/plug/sparknotes"
+    else micro_notes on || write_failed look "$(tl 'could not set up micro for notes')"; fi
+}
 micro_settings_on() {   # the row of on: micro's settings.json names our scheme, where the person names none
     _mss=$HOME/$MICRO_SETTINGS
     if [ -L "$_mss" ]; then   # a link (into your dotfiles, or to nothing): yours, never written through (red on #258)
@@ -175,10 +187,19 @@ micro_settings_on() {   # the row of on: micro's settings.json names our scheme,
 }
 micro_settings_off() {   # what on wrote in micro's settings.json taken back: the file it made, or the key it added, while they say ours
     _mss=$HOME/$MICRO_SETTINGS; _msr=$(micro_record)
+    _mss_check=$_mss
+    if [ ! -f "$STATE_DIR/micro.notes" ]; then :
+    elif [ "$MODE" = dry ]; then
+        [ "$(micro_notes owns)" != yes ] || row would restore "$HOME/.config/micro/plug/sparknotes"
+        micro_notes preview > "$TMP/micro.preview" || return 0
+        [ ! -s "$TMP/micro.preview" ] || _mss_check=$TMP/micro.preview
+    else
+        micro_notes off || { write_failed look "$_mss could not be written"; return 0; }
+    fi
     [ -f "$_msr" ] || return 0
     _msk=$(cat "$_msr")
     if [ -f "$_mss" ] && [ ! -L "$_mss" ] && [ "$(jq -r '.colorscheme // ""' "$_mss" 2>/dev/null)" = "$MICRO_SCHEME" ]; then
-        if [ "$_msk" = file ] && jq -e --arg s "$MICRO_SCHEME" '. == {colorscheme: $s}' "$_mss" >/dev/null 2>&1; then
+        if [ "$_msk" = file ] && jq -e --arg s "$MICRO_SCHEME" '. == {colorscheme: $s}' "$_mss_check" >/dev/null 2>&1; then
             if [ "$MODE" = dry ]; then row would restore "$_mss -- removed (spark-shell made it)"; return 0; fi
             rm -f "$_mss"; row ok restore "$_mss -- removed (spark-shell made it)"
         else

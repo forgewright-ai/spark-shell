@@ -10784,6 +10784,9 @@ msgstr "A tela não foi bloqueada"
 
 msgid "The machine woke with the session open. Super+Escape locks it."
 msgstr "A máquina acordou com a sessão aberta. Super+Escape bloqueia."
+msgid "could not set up micro for notes"
+msgstr "não foi possível configurar micro para notas"
+
 msgid "no editor here: spark-shell on installs micro, or set EDITOR in ~/.config/spark-shell/rc"
 msgstr "não há editor: spark-shell on instala o micro, ou defina EDITOR em ~/.config/spark-shell/rc"
 msgid "the notifications server did not answer: nothing changed"

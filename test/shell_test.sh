@@ -453,7 +453,7 @@ else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
-    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
+    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py|-I*/lib/micro_notes.py|-I*/lib/micro_spell.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
     cat > "$H/lx/systemctl" <<'EOF'
 #!/bin/sh
 st=${SPARK_SHELL_ROOT:-$HOME/root}/units
@@ -821,7 +821,7 @@ done
 # a color by value, named in a settings.json on made where there was none
 _mcs=$HOME/.config/micro/colorschemes/spark-shell.micro
 _mcbad=$(awk -F'"' '/^color-link / { n = split($2, w, /[ ,]+/); for (i = 1; i <= n; i++) if (w[i] !~ /^(default|bold|underline|italic|reverse|(bright)?(black|red|green|yellow|blue|magenta|cyan|white))$/) print NR ": " w[i] }' "$_mcs" 2>&1)
-[ -s "$_mcs" ] && [ -z "$_mcbad" ] && [ "$(grep -c '^color-link ' "$_mcs")" -ge 30 ] && [ "$(jq -c . "$HOME/.config/micro/settings.json")" = '{"colorscheme":"spark-shell"}' ] \
+[ -s "$_mcs" ] && [ -z "$_mcbad" ] && [ "$(grep -c '^color-link ' "$_mcs")" -ge 30 ] && [ "$(jq -r .colorscheme "$HOME/.config/micro/settings.json")" = spark-shell ] \
     && ok "on: micro wears the terminal's sixteen colors: a scheme with no color by value, named in the settings.json on made" || bad "micro scheme" "$_mcbad | $(cat "$HOME/.config/micro/settings.json" 2>&1)"
 grep -q "EDITOR\|editor = " "$REPO/template/linux/.bashrc" "$REPO/template/macos/.zshrc" && bad "an editor is still configured" || ok "templates: no EDITOR, no git editor"
 # the window's title hook joins the hooks before it with one ';': zoxide 0.9 (Debian 13) ends its own with one, and
@@ -1026,17 +1026,33 @@ fresh
 theme_fixture '#ff5555'
 mkdir -p "$HOME/.config/micro"; printf '{\n    "tabsize": 4\n}\n' > "$HOME/.config/micro/settings.json"
 sh "$SH" on terminal --yes >/dev/null
-_mc1=$(jq -c -S . "$HOME/.config/micro/settings.json")
+_mc1=$(jq -c -S 'del(.["ft:markdown"], .["ft:text"], .["ft:txt"])' "$HOME/.config/micro/settings.json")
 sh "$SH" off >/dev/null
 _mc2=$(jq -c -S . "$HOME/.config/micro/settings.json")
 printf '{"colorscheme": "monokai", "tabsize": 2}\n' > "$HOME/.config/micro/settings.json"
 _mco=$(sh "$SH" on terminal --yes)
-_mc3=$(jq -c -S . "$HOME/.config/micro/settings.json")
+_mc3=$(jq -c -S 'del(.["ft:markdown"], .["ft:text"], .["ft:txt"])' "$HOME/.config/micro/settings.json")
 sh "$SH" off >/dev/null
 _mc4=$(jq -c -S . "$HOME/.config/micro/settings.json")
 [ "$_mc1" = '{"colorscheme":"spark-shell","tabsize":4}' ] && [ "$_mc2" = '{"tabsize":4}' ] && [ "$_mc3" = '{"colorscheme":"monokai","tabsize":2}' ] && [ "$_mc4" = "$_mc3" ] \
     && printf '%s\n' "$_mco" | grep -q 'micro keeps your colorscheme, monokai' \
     && ok "on and off: micro's settings.json of yours gets the colorscheme line and loses that alone; a colorscheme of yours is left, by both" || bad "micro settings of yours" "$_mc1 | $_mc2 | $_mc3 | $_mc4"
+_settings=$HOME/.config/micro/settings.json
+_plugin=$HOME/.config/micro/plug/sparknotes/sparknotes.lua
+printf '%s\n' '{"ft:go":{"ruler":true}}' > "$_settings"
+sh "$SH" on terminal --yes >/dev/null
+jq -e '."ft:markdown" == {softwrap:true,wordwrap:true,ruler:false,savecursor:true,saveundo:true,diffgutter:false,colorcolumn:0}
+    and ."ft:text" == ."ft:markdown" and ."ft:txt" == ."ft:text" and ."ft:go" == {ruler:true}
+    and (has("autosave") or has("ruler") | not)' "$_settings" >/dev/null &&
+    grep -qx 'local seconds = 4' "$_plugin" && grep -q 'b:SetOption("softwrap", "true")' "$_plugin" &&
+    ok "micro: prose options and timer, code unchanged" || bad "micro prose" "$(cat "$_settings")"
+sh "$SH" off >/dev/null
+[ "$(jq -c . "$_settings")" = '{"ft:go":{"ruler":true}}' ] && [ ! -f "$_plugin" ] && ok "micro: undo prose defaults" || bad "micro off"
+printf '%s\n' '{"autosave":0,"softwrap":false,"ft:markdown":{"ruler":true}}' > "$_settings"
+sh "$SH" on terminal --yes >/dev/null
+jq -e '."ft:markdown".ruler and (."ft:text" | has("softwrap") | not)' "$_settings" >/dev/null &&
+    grep -qx 'local seconds = 0' "$_plugin" && ok "micro: personal choices win" || bad "micro overrides"
+sh "$SH" off >/dev/null
 # a settings.json that is a link, into dotfiles or to nothing, is never written through (red on #258)
 printf '{"tabsize": 8}\n' > "$HOME/dotfiles-micro.json"
 ln -sf "$HOME/dotfiles-micro.json" "$HOME/.config/micro/settings.json"

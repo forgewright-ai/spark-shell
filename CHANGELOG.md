@@ -4,6 +4,7 @@
 
 - on a first desktop, web (firefox, thunderbird) and utilities (foot, micro, mpv) lead setup, apps and the pad.
 - the bundle leaves btop and tmux to you. terminal layouts use foot windows or run one app at a time.
+- micro wraps notes and text, hides the ruler and gutters, saves every four seconds and remembers the cursor and undo history.
 
 ## v0.231.9
 
