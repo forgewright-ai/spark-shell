@@ -31,7 +31,7 @@
 set -eu
 
 FAST_JOBS=' debian fedora '
-FULL_JOBS=' linux savers debian ubuntu arch void fedora opensuse desktop macos dialog-build dialog wallpaper wallpaper-deny winpad winpad-deny guard guard-deny ear ear-deny bar bar-deny touch '
+FULL_JOBS=' linux savers debian ubuntu arch void fedora opensuse desktop macos dialog-build dialog wallpaper wallpaper-deny winpad winpad-deny guard guard-deny ear ear-deny bar bar-deny touch vpn-native '
 FAST_LINES=400   # the most a fast fix changes outside test/ and the changelog
 
 base=''; at=HEAD; here=''; full=''; paths=''; taken_names=''; lines=''
@@ -189,6 +189,8 @@ add_job() {
 # with_needs -- and what each asked job needs among the full list (desktop downloads the builds of winpad, guard, ear,
 # bar and dialog-build; a job asked without them fails at its download), until nothing new comes
 with_needs() {
+    # The switch can change alone on the fast lane or beside a proof or component.
+    if printf '%s\n' "$changed" | grep -qxF src/vpn.sh; then add_job vpn-native; fi
     grew=1
     while [ -n "$grew" ]; do
         grew=''
@@ -253,7 +255,8 @@ if [ "$lane" = standard ]; then
     fi
 fi
 case $lane in
-    fast) [ -z "$extra" ] || say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines; and the jobs that alone run a test changed:$extra" "$FAST_JOBS${extra# } "
+    fast) case "$extra " in *" vpn-native "*) say fast "the VPN switch changed" "$FAST_JOBS${extra# } " ;; esac
+        [ -z "$extra" ] || say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines; and the jobs that alone run a test changed:$extra" "$FAST_JOBS${extra# } "
         say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines" "$FAST_JOBS" ;;
     *) say "$lane" "$why" "$FULL_JOBS" ;;
 esac

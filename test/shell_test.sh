@@ -10537,6 +10537,17 @@ _la() { printf '%s\n' "$@" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=/
 _lhas() { for _j in $2; do case $1 in *" $_j "*) ;; *) return 1 ;; esac; done; }
 _lnot() { for _j in $2; do case $1 in *" $_j "*) return 1 ;; esac; done; }
 _lb=''
+[ "$(_la src/vpn.sh)" = ' debian fedora vpn-native ' ] || _lb="$_lb [VPN switch]"
+for _f in test/vpn_native_proof.py test/vpn_tunnel_proof.py; do
+    [ "$(_la "$_f")" = ' vpn-native ' ] || _lb="$_lb [$_f]"
+done
+_lj=$(_la src/vpn.sh test/bar_desktop_proof.py)
+_lhas "$_lj" 'debian fedora vpn-native desktop touch' || _lb="$_lb [VPN switch and another proof]"
+for _f in lib/vpn.py .github/workflows/ci.yml; do
+    _lhas "$(_la "$_f")" 'vpn-native' || _lb="$_lb [$_f]"
+done
+[ -z "$_lb" ] && ok "test/lane.sh: the VPN switch, provider, proofs and workflow run the native VPN job" || bad "native VPN lane" "$_lb"
+_lb=''
 _lj=$(_la test/bar_desktop_proof.py); _lhas "$_lj" "desktop touch" && _lnot "$_lj" "linux macos debian dialog bar-deny" || _lb="$_lb [one proof: $_lj]"
 _lj=$(_la component/bar/src/main.rs); _lhas "$_lj" "bar bar-deny desktop touch" && _lnot "$_lj" "linux macos debian dialog ear-deny" || _lb="$_lb [bar: $_lj]"
 [ "$(_la component/bar/bar.env)" = "$_lj" ] || _lb="$_lb [bar's pin line alone: $(_la component/bar/bar.env)]"

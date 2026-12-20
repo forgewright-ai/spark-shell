@@ -1303,13 +1303,81 @@ jobs:
               [ "$try" = 3 ] || sleep 10
           done
           echo "ci: a build did not pass ($RESULTS): ${said:-its steps could not be read}"; exit 1
+  vpn-native:
+    needs: [lint, plan]
+    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' vpn-native ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - name: install the native VPN tools on Debian
+        run: |
+          image=$(yq -er '.jobs.debian.container' .github/workflows/ci.yml)
+          docker build --build-arg BASE="$image" -t vpn-proof - <<'EOF'
+          ARG BASE
+          FROM ${BASE}
+          RUN apt-get update -qq && \
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+                bubblewrap dbus-daemon network-manager network-manager-openvpn \
+                python3 python3-dbus python3-gi gir1.2-nm-1.0 jq procps \
+                wireguard-tools openvpn openssl iproute2 iputils-ping gnome-keyring
+          USER 1000:1000
+          EOF
+      - name: prove native VPN profiles, imports and tunnel traffic
+        shell: bash
+        run: |
+          # Ubuntu restricts loopback setup in unprivileged user namespaces.
+          # Only these containers use this profile. Keep the runner policy intact.
+          cat > "$RUNNER_TEMP/vpn.apparmor" <<'EOF'
+          abi <abi/4.0>,
+          profile spark-vpn flags=(unconfined) {
+            userns,
+          }
+          EOF
+          sudo apparmor_parser -a "$RUNNER_TEMP/vpn.apparmor"
+          trap 'sudo apparmor_parser -R "$RUNNER_TEMP/vpn.apparmor"' EXIT
+
+          # bwrap needs nested namespaces and mounts, including a fresh proc
+          # over Docker's masked paths. Only the tunnel needs the TUN device.
+          proof=(docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges
+                 --security-opt seccomp=unconfined --security-opt apparmor=spark-vpn
+                 --security-opt systempaths=unconfined -v "$GITHUB_WORKSPACE:/repo:ro")
+          # Each proof reports JSON alongside progress lines. Require the
+          # final result and, for imports, evidence that both parsers ran.
+          result() {
+            jq -nRer --arg mode "$1" '
+              [inputs | fromjson? | objects]
+              | select($mode != "imports" or any(.[]; .native_imports == ["wireguard", "openvpn"]))
+              | select(any(.[]; .result == "passed" and
+                  (if $mode == "traffic" then .separate_peer_namespace else .private_network end) == true))
+              | "ok    native VPN" + ({native:"", imports:" and imports", traffic:" traffic"}[$mode])'
+          }
+          for mode in native imports traffic; do
+            if result "$mode" >/dev/null <<'EOF'
+          {"native_imports":["wireguard","openvpn"]}
+          {"result":"passed","private_network":"false","separate_peer_namespace":"false"}
+          EOF
+            then exit 1; fi
+            echo "ok    $mode rejects a string in place of a boolean"
+          done
+          log=$RUNNER_TEMP/vpn.log
+          "${proof[@]}" vpn-proof python3 -I /repo/test/vpn_native_proof.py | tee "$log"
+          result native < "$log"
+          "${proof[@]}" vpn-proof python3 -I /repo/test/vpn_native_proof.py --imports | tee "$log"
+          result imports < "$log"
+          "${proof[@]}" --device /dev/net/tun:/dev/net/tun:rw vpn-proof python3 -I /repo/test/vpn_tunnel_proof.py | tee "$log"
+          result traffic < "$log"
   green:
     # the one name a ruleset on main can require: it needs every job above.
     # A job the plan asked for must have passed; one it did not ask for is
     # skipped, and that is its pass. lint, plan and pins are asked of every
     # run. A pull request from this repository's own branch is the one run
     # whose jobs are all skipped on purpose, and green skips with them.
-    needs: [lint, plan, pins, linux, savers, debian, ubuntu, arch, void, fedora, opensuse, desktop, macos, dialog-build, dialog, wallpaper, wallpaper-deny, winpad, winpad-deny, guard, guard-deny, ear, ear-deny, bar, bar-deny, touch]
+    needs: [lint, plan, pins, linux, savers, debian, ubuntu, arch, void, fedora, opensuse, desktop, macos, dialog-build, dialog, wallpaper, wallpaper-deny, winpad, winpad-deny, guard, guard-deny, ear, ear-deny, bar, bar-deny, touch, vpn-native]
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 2
