@@ -76,7 +76,7 @@ pub struct Look {
 pub struct Titles {
     pub style: crate::buttons::Style,
     pub term: String,
-    /// What an app of the menu opens its window under, as a start: spark-shell-tmux is a terminal too.
+    /// What an app of the menu opens its window under, as a start: terminal entries may use another id.
     pub term_also: String,
     pub title: String,
     pub term_title: String,

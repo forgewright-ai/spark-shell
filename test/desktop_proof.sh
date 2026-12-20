@@ -48,7 +48,7 @@ echo "== spark-shell on --yes -v ($distro, as $me)"
 sh "$REPO/spark-shell" on terminal --yes -v 2>&1 | tee "$HOME/on.out"
 grep -q '^ok     packages     installed$' "$HOME/on.out" || { echo "FAIL: the packages row is not ok"; exit 1; }
 grep -q '^render wallpaper    skyline drawn in nord ' "$HOME/on.out" || { echo "FAIL: skyline was not drawn in nord (rsvg-convert)"; exit 1; }
-for f in .config/sway/config .config/foot/foot.ini .config/foot/dialog.ini .local/share/dbus-1/services/org.freedesktop.Notifications.service .tmux.conf .config/spark-shell/sgr.sh; do
+for f in .config/sway/config .config/foot/foot.ini .config/foot/dialog.ini .local/share/dbus-1/services/org.freedesktop.Notifications.service .config/spark-shell/sgr.sh; do
     [ -f "$HOME/$f" ] || { echo "FAIL: $f was not rendered"; exit 1; }
 done
 png=$HOME/.local/state/spark-shell/wallpapers/skyline-nord.png

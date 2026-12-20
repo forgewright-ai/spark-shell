@@ -13,7 +13,7 @@ look_now() {   # after a palette change
     for rel in $RENDERED; do render_one "$REPO/template/$rel" "$HOME/$rel"; done
     prompt_render
     ! desktop_wanted || { wall_missing; desktop_files; default_apps_wear; }
-    [ "$MODE" = dry ] || { tmux_reload; theme_seen; }
+    [ "$MODE" = dry ] || theme_seen
 }
 prompt_render() {   # starship's config and its foot twin (16, 17: accent, muted)
     [ "$PROMPT" = starship ] || return 0
@@ -251,8 +251,8 @@ theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
     elif [ "$_painted" -gt 1 ]; then echo "$(tl 'Repainted %s open terminals.' "$_painted")"; fi
     [ "${2:-}" = back ] || [ "$MODE" = dry ] || [ "$name" = none ] || kept_note theme "$name" || :   # none: nothing to come back to
     if [ "$name" = none ]; then verb_close "No palette: the console and the terminal use their default colors."
-    elif [ -n "$_td" ]; then verb_close "The theme is $(theme_words_of "$name"): $(theme_look_words). A program that is already running, such as btop, takes it when it starts again."
-    else verb_close "The palette is $name${_w:+, with $_w}. A program that is already running, such as btop, takes it when it starts again."; fi
+    elif [ -n "$_td" ]; then verb_close "The theme is $(theme_words_of "$name"): $(theme_look_words). A program that is already running takes it when it starts again."
+    else verb_close "The palette is $name${_w:+, with $_w}. A program that is already running takes it when it starts again."; fi
     [ "$failed" -eq 0 ]
 }
 theme_wear() { _twl=$(theme_apply "$THEME" 2>&1) || refuse_in theme "$1, but $(printf '%s\n' "$_twl" | tail -n 1 | sed 's/^spark-shell[a-z ]*: //; s/^Not all/not all/')"; }   # theme_wear DONE -- the theme in use put on again after a change of it, DONE what is done already

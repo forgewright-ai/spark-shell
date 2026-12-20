@@ -928,18 +928,6 @@ bar_names() {   # -> the block names present, without the ones hidden on spark's
     _hidden=''; ! sparkbar_draws || arrange_read
     REM_LOOK=1 bar_status --once 2>/dev/null | jq -r --arg h " div menu $_hidden " '[.[].name | select(. as $n | $h | contains(" \($n) ") | not)] | unique | join(", ")' 2>/dev/null || :
 }
-bar_tmux() {   # bar_tmux [on|off] WHICH
-    if ! command -v tmux >/dev/null 2>&1; then [ "$2" = both ] || refuse_in bar "no tmux here (spark-shell on installs it)"; return 0; fi
-    if ! tmux list-sessions >/dev/null 2>&1; then
-        if [ "$2" = both ]; then echo "$(tl 'status line: tmux is not running (it shows inside tmux)')"; else refuse_in bar "tmux is not running -- start tmux first"; fi; return 0
-    fi
-    case $1 in
-        on) tmux set -g status on; echo "status line: shown in tmux (spark-shell bar off --terminal hides it)" ;;
-        off) tmux set -g status off; echo "status line: hidden in tmux (spark-shell bar on --terminal brings it back)" ;;
-        *) s=$(tmux show -gv status 2>/dev/null || echo on)
-           if [ "$s" != off ]; then echo "status line: shown in tmux (spark-shell bar off --terminal hides it)"; else echo "status line: hidden in tmux (spark-shell bar on --terminal brings it back)"; fi ;;
-    esac
-}
 bar_desktop() {   # bar_desktop [on|off] WHICH
     if [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ]; then [ "$2" = both ] || refuse_in bar "no desktop here (spark-shell on desktop)"; return 0; fi
     case $1 in
@@ -1089,7 +1077,7 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [aut
     esac
     case ${1:-} in
         status) shift; bar_status "$@"; return ;;
-        due) timer_ring >/dev/null 2>&1 || :; rem_due_line; return ;;   # tmux's status line: where no bar of ours runs, it rings the timers too
+        due) timer_ring >/dev/null 2>&1 || :; rem_due_line; return ;;
         volume) shift; bar_volume_key "${1:-}"; return ;;
         light) shift; case ${1:-} in up|down) light_set "$1" >/dev/null || :; return ;; *) refuse_in bar "light takes up or down" ;; esac ;;
         panel) shift; cmd_panel "$@"; return ;;
@@ -1109,8 +1097,14 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [aut
         -*) refuse_in bar "$1 is not a bar command: on, off, top, bottom, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want" ;;
         *) [ "$OS" != Darwin ] || refuse_in bar "not on macOS, which has its own desktop"; bar_want "$*"; return ;;
     esac
-    which=both; case ${LAYOUT_ON:-} in terminal) which=rooms ;; desktop) which=windows ;; esac
-    [ "$which" = windows ] || bar_tmux "${1:-}" "$which"
-    [ "$which" = rooms ] || bar_desktop "${1:-}" "$which"
+    case ${LAYOUT_ON:-} in
+        terminal)
+            [ -z "${1:-}" ] || refuse_in bar "$(tl 'the bar runs on the desktop')"
+            cmd_bar due
+            _spark=$(spark_bin)
+            [ -z "$_spark" ] || "$_spark" bar line ;;
+        desktop) bar_desktop "${1:-}" windows ;;
+        *) bar_desktop "${1:-}" both ;;
+    esac
 }
 

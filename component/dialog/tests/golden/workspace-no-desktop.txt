@@ -33,7 +33,7 @@
                                                             
                                                             
                                                             
-    writing · foot, firefox · opens in tmux                 
+    writing · foot, firefox · in a terminal                 
   ────────────────────────────────────────────────────────  
                                                             
   back  Esc     open  Enter   change  ← →   actions  F9     
