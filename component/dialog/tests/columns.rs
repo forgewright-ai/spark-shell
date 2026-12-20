@@ -210,3 +210,33 @@ fn only_the_row_that_holds_the_keys_wears_the_light() {
         }
     }
 }
+
+/// Cyan, v0.231: the bar at 1920 ended its list on the heading "network", then "14 more". A heading is drawn only with
+/// at least one of its rows under it, at every height.
+#[test]
+fn a_heading_is_drawn_only_with_a_row_under_it() {
+    let groups = ["alpha", "network", "power"];
+    let rows: Vec<serde_json::Value> = groups
+        .iter()
+        .flat_map(|g| {
+            (0..6).map(move |k| {
+                serde_json::json!({"id": format!("t:{g}{k}"), "sign": "blank", "text": format!("{g} row {k}"),
+                "tool": null, "more": [], "columns": [], "children": null, "group": g})
+            })
+        })
+        .collect();
+    let page = serde_json::json!({"title": "t", "rows": rows}).to_string();
+    for h in (400..900).step_by(3) {
+        let s = page_scene("t", &page, 600.0, h as f64);
+        let ws = words(&s);
+        for g in &groups[1..] {
+            let Some(head) = ws.iter().find(|w| w.0 == *g) else { continue };
+            let under = ws.iter().any(|w| w.0.starts_with(&format!("{g} row")) && w.2 > head.2);
+            assert!(
+                under,
+                "{h}: the heading {g} alone at the list's foot: {:?}",
+                ws.iter().map(|w| &w.0).collect::<Vec<_>>()
+            );
+        }
+    }
+}

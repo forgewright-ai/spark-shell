@@ -641,6 +641,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     _pr_bat=''; [ "$1" != power ] || [ -z "$(bar_power)" ] || _pr_bat=$(provide_title bat)   # power's row that opens the battery (line 085)
     _pr_level=''; case $1 in out) _pr_level=$(snd_out | sed -n 2p) ;; mic) _pr_level=$(snd_mic | sed -n 4p) ;; esac   # the volume's amount row (line 074)
     _pr_bar=''; [ "$1" != bar ] || { _pr_bar=$(BAR_TEXT=auto; bar_line_font "$(font_spec)"); _pr_bar=${_pr_bar##* }; _pr_bar=${_pr_bar%px}; _pr_bar=${_pr_bar%%.*}; }   # auto's own size, whatever size is in use
+    _pr_barst='{}'; [ "$1" != bar ] || _pr_barst=$(jq -cn --arg t "$(DESKTOP_BAR=yes; BAR_POSITION=top; provide_title bar)" --arg b "$(DESKTOP_BAR=yes; BAR_POSITION=bottom; provide_title bar)" \
+        --arg o "$(DESKTOP_BAR=no; provide_title bar)" '{bar_top: $t, bar_bottom: $b, bar_off: $o}')   # what the page says after each place: the dialog says it at the key
     _asks='[]'
     if [ "$1" = wifi ] && [ -n "$(wifi_tool)" ]; then   # a secured network not saved yet: its password is asked, masked
         _asks=$(wifi_access_points | jq -cs 'if length == 1 and (.[0] | type) == "array" then [.[0][] | select(.mutable and .security != "open") | .id] else [] end' 2>/dev/null) || _asks='[]'
@@ -673,7 +675,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     if ($id | startswith("spark-shell-")) then {more: ((if .[3] == "reminders_done" then [] else [{name:"reminders_done", arguments:{name:$id}, said:"done"}] end) + [{name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}])} else {} end   # done once: a row whose Enter is done lists it there
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}' \
-        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --arg apps "$_pr_apps" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson barst "$_pr_barst" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --arg apps "$_pr_apps" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         # one choice on three pages (#a5-cascade, line 25 of the corrections): the name "show", one line, and three steps, icons, names and
@@ -687,6 +689,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 (if $s == "theme" and ((.group // "") | test("^(dark|light|custom)$")) and $chips[.text] != null then .chip = $chips[.text] else . end)
                 | (if $s == "theme" and ((.group // "") | test("^(dark|light)$")) and (.tool.name // "") == "theme_palette"
                    then .quiet = true | .look = {name: "theme_preview", arguments: {name: .tool.arguments.name}} else . end)   # kept in place, looked at while lit
+                | (if $s == "bar" and $barst[.tool.name // ""] != null then .state = $barst[.tool.name] else . end)   # the page summary after a place, said at the key
                 | (if $s == "theme" and .id == "theme:row:text-size" then
                      ((($size | tonumber? // 12) | if . < 6 then 6 elif . > 40 then 40 else . end) - 6) as $at
                      | .step = {values: [range(6; 41) | tostring | {shown: ., sent: .}], at: $at, set: {name: "theme_text", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"} | .row_kind = "amount"
@@ -775,9 +778,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | .step = {values: [{shown: "standard", sent: "standard"}, {shown: "two fingers", sent: "fingers"}, {shown: "the corner", sent: "corners"}], at: (($v | index($input.TOUCHPAD_CLICK)) // 0),
                                 set: {name: "touchpad_click", arguments: {}}, key: "method", words: ["back", "next"], kind: "list"} | .row_kind = "choice"
                    elif $s == "touchpad" and .id == "touchpad:row:off-while-typing" then
-                     .switch = {on: ($input.TOUCHPAD_TYPING_OFF == "on"), turn_on: {name: "touchpad_typing_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_typing_off", arguments: {state: "off"}}} | .row_kind = "switch"
+                     .switch = {on: ($input.TOUCHPAD_TYPING_OFF != "on"), turn_on: {name: "touchpad_typing_off", arguments: {state: "off"}}, turn_off: {name: "touchpad_typing_off", arguments: {state: "on"}}} | .row_kind = "switch"   # the touchpad state while you type: on is the setting off
                    elif $s == "touchpad" and .id == "touchpad:row:off-with-mouse" then
-                     .switch = {on: ($input.TOUCHPAD_MOUSE_OFF == "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "off"}}} | .row_kind = "switch"
+                     .switch = {on: ($input.TOUCHPAD_MOUSE_OFF != "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "off"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "on"}}} | .row_kind = "switch"   # the same with a mouse plugged in
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-delay" then
                      ($input.KEY_REPEAT_DELAY | tonumber? // 600) as $cur | (([250, 400, 600, 1000] + [$cur]) | unique) as $v
                      | .step = {values: [$v[] | {shown: (tostring as $t | "%s ms" | trf($t)), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true} | .row_kind = "amount"
@@ -978,9 +981,8 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
                 | .tool.said = "open"
               elif $t == "layout_add" then .text = .tool.arguments.name | .group = "also open" | .columns = (if $last == "" then [] else ["suggested for " + $last] end)
               elif $t == "layout_save" and ($f.here.empty != false) then .tool = null | .muted = true
-              elif .id == "layout:row:none-saved" then
-                (.group = "layouts" | .muted = true | .when_model = true | (if $desk then . else .text = ("none saved: ask at the prompt" | tr) end)),
-                (.id = "layout:row:none" | .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end | tr) | .group = "layouts" | .muted = true | .when_model = false)
+              elif .id == "layout:row:none-saved" then   # one note, model or not: saving is the step this page has
+                .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end | tr) | .group = "layouts" | .muted = true
               else . end]
           | map(select(.group == "also open")) + map(select(.group != "also open")))'
 }
@@ -1111,9 +1113,11 @@ provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN
     printf '%s\n' "$_id$US$_sg$US$_tx$US$_tn$US$_ag$US${5:-}"
 }
 provide_clock_rows() {   # the calendar's clock: the timers and the stopwatch (#a5-timer), then one row that opens the time's settings
-    provide_rows clock settings | jq -c --arg state "$(time_zone), $(time_sync)" --argjson ends "$(timer_ends)" '{title: "clock", state: $state,
+    _pcs=$(time_sync_short)
+    provide_rows clock settings | jq -c --arg state "$(time_zone)${_pcs:+, $_pcs}" --argjson ends "$(timer_ends)" --argjson since "$(stopwatch_since)" '{title: "clock", state: $state,
         rows: ([.rows[] | select(.id | startswith("clock:row:timer-"))
-                | (.tool.arguments.name // "") as $i | if (.tool.name // "") == "timer_pause" and $ends[$i] != null then .until = $ends[$i] else . end]
+                | (.tool.arguments.name // "") as $i | if (.tool.name // "") == "timer_pause" and $ends[$i] != null then .until = $ends[$i] else . end
+                | if .id == "clock:row:timer-stopwatch" and $since != null then .since = $since else . end]
             + [{id: "clock:settings", sign: "opens", text: "time", tool: null, more: [], columns: [$state], children: "spark-shell://clock/rows/settings", group: null}])}
         | .short = [.rows[].id]'
 }

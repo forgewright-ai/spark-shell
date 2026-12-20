@@ -728,12 +728,12 @@ provide_about_rows() {   # -> the about section's rows resource: the facts, proj
         | ([$all[] | select(.[0] != "voice")] | to_entries | map(.key as $i | .value as $r
             | row("about:key:" + ($i | tostring); $r[1]; null; []) | .group = $r[0] | .key = $r[2])) as $keys
         | ([$all[] | select(.[0] == "voice")][0] as $t | [row("about:voice"; "voice"; null; []) | .key = (if $voice == "yes" and $t != null then $t[2] else "" end)]) as $voice_row
-        | (if $d == "" then [] else [row("about:released"; ("released %s" | trf($d)); null; [])] end)
-          + [(row("about:project"; "project"; {name: "about_site", arguments: {}}; ["github.com/forgewright-ai/spark-shell"]) | .sign = "opens" | .wide = [("opens in the browser" | tr)]),
+        | [(row("about:open"; ("version" | tr); {name: "about_open", arguments: {}, said: "open"}; [if $v == "" then ("release unknown here" | tr) else $v end]) | .sign = "opens")]
+          + (if $d == "" then [] else [row("about:released"; ("released" | tr); null; [$d])] end)
+          + [row("about:installed"; ("installed" | tr); null; [$p]),
+             (row("about:project"; "project"; {name: "about_site", arguments: {}, said: "open"}; ["github.com/forgewright-ai/spark-shell"]) | .sign = "opens" | .wide = [("opens in the browser" | tr)]),
              (row("about:license"; "license"; null; ["MIT"]) | .wide = ["MIT", ("LICENSE in %s" | trf($p))] | .page = ("spark-shell://about/page/" + ("about:license" | b64))),
-             (row("about:credits"; "credits"; null; [("%s projects and their licenses" | trf($n))]) | .wide = [("%s projects and their licenses" | trf($n)), ("CREDITS.md in %s" | trf($p))] | .page = ("spark-shell://about/page/" + ("about:credits" | b64))),
-             row("about:installed"; ("installed at %s" | trf($p)); null; []),
-             (row("about:open"; "spark-shell " + $v; {name: "about_open", arguments: {}}; []) | .sign = "opens")]
+             (row("about:credits"; "credits"; null; [("%s projects and their licenses" | trf($n))]) | .wide = [("%s projects and their licenses" | trf($n)), ("CREDITS.md in %s" | trf($p))] | .page = ("spark-shell://about/page/" + ("about:credits" | b64)))]
           + $keys + $voice_row
         | {title: "about", rows: ., short: ["about:open"]}'
 }

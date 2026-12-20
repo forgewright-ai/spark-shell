@@ -2756,7 +2756,6 @@ fn the_keys_with_words_typed_in_a_form_on_a_page_and_in_the_view() {
         (HintKey::Move, "nothing to move here"),
         (HintKey::New, "no new folder here"),
         (HintKey::Trash, "nothing to remove here"),
-        (HintKey::Actions, "no actions here"),
         (HintKey::CopyPath, "nothing to copy here"),
         (HintKey::Pane, "no other pane here"),
     ] {
@@ -2764,6 +2763,10 @@ fn the_keys_with_words_typed_in_a_form_on_a_page_and_in_the_view() {
         app.hint_key(key);
         assert_eq!(said(&app).as_deref(), Some(words), "{:?}", key);
     }
+    // a dim F9 does nothing (cyan, v0.231)
+    app.reply = None;
+    app.hint_key(HintKey::Actions);
+    assert_eq!(said(&app), None);
     app.hint_key(HintKey::View);
     assert!(matches!(app.view, View::Folder(..)), "F3 again goes back, as in every viewer");
 }
@@ -3039,7 +3042,6 @@ fn keys_outside_files_say_there_is_nothing_for_them() {
             (HintKey::Move, "nothing to move here"),
             (HintKey::New, "no new folder here"),
             (HintKey::Trash, "nothing to remove here"),
-            (HintKey::Actions, "no actions here"),
             (HintKey::CopyPath, "nothing to copy here"),
             (HintKey::Pane, "no other pane here"),
         ] {
@@ -3047,6 +3049,10 @@ fn keys_outside_files_say_there_is_nothing_for_them() {
             app.hint_key(key);
             assert_eq!(said(&app).as_deref(), Some(words), "{:?} in {:?}", key, view);
         }
+        // a dim F9 does nothing (cyan, v0.231)
+        app.reply = None;
+        app.hint_key(HintKey::Actions);
+        assert_eq!(said(&app), None, "F9 in {view:?}");
     }
     // a question takes its rows, an answer being typed its prompt
     let step = Step {
@@ -3175,9 +3181,10 @@ fn f2_renames_a_layout_and_a_category_from_the_name_as_it_is() {
     app.hint_key(HintKey::Rename);
     assert_eq!(said(&app).as_deref(), Some("nothing to rename here"));
     // a row whose one action is its own (no more steps) has no panel: Enter does it (#a6-home-redesign, line 109)
+    app.reply = None;
     app.hint_key(HintKey::Actions);
     assert!(app.panel().is_none());
-    assert_eq!(said(&app).as_deref(), Some("no actions here"));
+    assert_eq!(said(&app), None, "F9 is dim there and does nothing (cyan, v0.231)");
     // Right opens nothing outside files
     app.sel = 0;
     app.reply = None;
@@ -3191,8 +3198,9 @@ fn f2_renames_a_layout_and_a_category_from_the_name_as_it_is() {
     app.apps.preference_error = None;
     app.hint_key(HintKey::Rename);
     assert_eq!(said(&app).as_deref(), Some("nothing to rename here"), "an app has no rename");
+    app.reply = None;
     app.hint_key(HintKey::Actions);
-    assert_eq!(said(&app).as_deref(), Some("no details here"));
+    assert_eq!(said(&app), None, "F9 is dim there and does nothing (cyan, v0.231)");
     app.apps_activate(spark_dialog::apps::Action::Categories);
     let n = app
         .picks()

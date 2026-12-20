@@ -1,11 +1,11 @@
 {
   "title": "language",
-  "state": "english",
+  "state": "English",
   "rows": [
     {
       "id": "language:use en",
       "sign": "blank",
-      "text": "english",
+      "text": "English",
       "tool": {
         "name": "language_use",
         "arguments": {
@@ -16,7 +16,8 @@
       "columns": [],
       "children": null,
       "group": null,
-      "row_kind": "does"
+      "row_kind": "does",
+      "line": "home and the desktop in this language."
     },
     {
       "id": "language:use es",
@@ -32,7 +33,8 @@
       "columns": [],
       "children": null,
       "group": null,
-      "row_kind": "does"
+      "row_kind": "does",
+      "line": "home and the desktop in this language."
     },
     {
       "id": "language:use pt_BR",
@@ -48,7 +50,8 @@
       "columns": [],
       "children": null,
       "group": null,
-      "row_kind": "does"
+      "row_kind": "does",
+      "line": "home and the desktop in this language."
     },
     {
       "id": "language:use auto",
@@ -64,7 +67,8 @@
       "columns": [],
       "children": null,
       "group": null,
-      "row_kind": "does"
+      "row_kind": "does",
+      "line": "home and the desktop in this language."
     },
     {
       "id": "language:show:dates, numbers and sizes follow the language",

@@ -22,7 +22,7 @@ const PLACES: [(&str, &str); 8] = [
 const CAP: usize = 26;
 
 /// The names longer than the cap in a language, each taking two lines by the layout's own rule (line 055).
-const TWO_LINES: [&str; 1] = ["installed at ~/.spark-shell"];
+const TWO_LINES: [&str; 0] = [];
 
 fn catalog(lang: &str) -> Catalog {
     let path = format!("{}/../../lang/{lang}.po", env!("CARGO_MANIFEST_DIR"));

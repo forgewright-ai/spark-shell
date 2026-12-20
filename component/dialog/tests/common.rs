@@ -15,6 +15,8 @@ use std::io::{BufRead, BufReader, Write};
 use std::sync::mpsc::{sync_channel, Receiver};
 use std::time::{Duration, Instant};
 
+/// The palettes the records name: tokyonight-night as kept here, anything else the gallery's solarized-light as the
+/// dialog wears it (a copy by hand kept the tones the gallery lifted, #395).
 pub fn palette(name: &str) -> Palette {
     let t: &[(&str, &str)] = match name {
         "tokyonight-night" => &[
@@ -26,17 +28,64 @@ pub fn palette(name: &str) -> Palette {
             ("HEX_ANSI_1", "f7768e"),
             ("HEX_ANSI_2", "9ece6a"),
         ],
-        _ => &[
-            ("HEX_FG", "657b83"),
-            ("HEX_ACCENT", "268bd2"),
-            ("PANEL_MUTED", "839497"),
-            ("PANEL_BG", "f0ebdb"),
-            ("PANEL_HI", "e2e0d2"),
-            ("HEX_ANSI_1", "dc322f"),
-            ("HEX_ANSI_2", "859900"),
-        ],
+        _ => return theme_palette(&gallery_theme("solarized-light")),
     };
     Palette::from(|k| t.iter().find(|(a, _)| *a == k).map(|(_, v)| v.to_string()))
+}
+
+pub type Rgb = [u8; 3];
+
+pub fn hex(s: &str) -> Rgb {
+    let v = u32::from_str_radix(s.trim().trim_start_matches('#'), 16).unwrap();
+    [(v >> 16) as u8, (v >> 8) as u8, v as u8]
+}
+
+fn put(c: Rgb) -> String {
+    format!("{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+}
+
+/// look.sh's hex_mix: `a` moved `p` percent toward `b`, each channel cut to a whole number.
+pub fn mix(a: Rgb, b: Rgb, p: i32) -> Rgb {
+    std::array::from_fn(|i| (i32::from(a[i]) + (i32::from(b[i]) - i32::from(a[i])) * p / 100) as u8)
+}
+
+/// A theme file's names and values.
+pub fn theme_file(path: &std::path::Path) -> std::collections::HashMap<String, String> {
+    std::fs::read_to_string(path)
+        .unwrap()
+        .lines()
+        .filter_map(|l| l.split_once('='))
+        .map(|(k, v)| (k.to_string(), v.trim().to_string()))
+        .collect()
+}
+
+/// A theme of the gallery by its name.
+pub fn gallery_theme(name: &str) -> std::collections::HashMap<String, String> {
+    theme_file(std::path::Path::new(&format!("{}/../../gallery/theme/{name}.env", env!("CARGO_MANIFEST_DIR"))))
+}
+
+/// The dialog's palette as look.sh's panel_load gives it from a theme's file.
+pub fn theme_palette(kv: &std::collections::HashMap<String, String>) -> Palette {
+    use spark_dialog::picker::contrast;
+    let k = |n: &str| hex(&kv[n]);
+    let (bg, fg, muted) = (k("THEME_BG"), k("THEME_FG"), k("THEME_MUTED"));
+    let panel = mix(bg, fg, 9);
+    let mut m = mix(muted, fg, 35);
+    let mut p = 40;
+    while p <= 100 && contrast(m, panel) < 450 {
+        m = mix(muted, fg, p);
+        p += 5;
+    }
+    let keys: std::collections::HashMap<&str, String> = std::collections::HashMap::from([
+        ("HEX_FG", put(fg)),
+        ("HEX_ACCENT", put(k("THEME_ACCENT"))),
+        ("PANEL_MUTED", put(m)),
+        ("PANEL_BG", put(panel)),
+        ("PANEL_HI", put(mix(bg, fg, 18))),
+        ("HEX_ANSI_1", put(k("THEME_ANSI_1"))),
+        ("HEX_ANSI_2", put(k("THEME_ANSI_2"))),
+    ]);
+    Palette::from(|n| keys.get(n).cloned())
 }
 
 pub type Script = Box<dyn FnMut(&Value, &mut dyn FnMut(Value)) + Send>;
@@ -282,18 +331,29 @@ pub fn html_runs(buf: &Buffer, pal: &Palette, caption: &str, picture: &str) -> S
     out
 }
 
-/// The text's size in the measures a face of `points` has, as Monaspace's at 12 does.
+/// A letter's width as Monaspace draws it at `points` (96 dots an inch): 0.6 of its size, the small face 0.75 of
+/// that size, on a whole pixel as hinting puts it. 16 points draws a small letter 10 wide, not 12's 7 scaled to 9.
+pub fn face_adv(points: f64, size: spark_dialog::draw::Size) -> f64 {
+    let px = points * 96.0 / 72.0;
+    let times = if size == Size::Small { 0.75 } else { 1.0 };
+    (0.6 * px * times).round()
+}
+
+/// The text's size in the measures a face of `points` has: its letters as wide as the face draws them (12's scaled
+/// down to 9 a small letter at 16 points, where the face draws 10, and a key's chip lost its right air), its lines
+/// as tall as 12's scaled.
 pub fn at_points(points: f64) -> Metrics {
     let k = points / 12.0;
     let r = |v: f64| (v * k).round();
+    let cw = face_adv(points, Size::Main);
     Metrics {
-        cw: r(M.cw),
+        cw,
         ch: r(M.ch),
         up: r(M.up),
-        sw: r(M.sw),
+        sw: face_adv(points, Size::Small),
         sh: r(M.sh),
         sup: r(M.sup),
-        big: Metrics::big_of(r(M.cw), r(M.up)),
+        big: Metrics::big_of(cw, r(M.up)),
     }
 }
 

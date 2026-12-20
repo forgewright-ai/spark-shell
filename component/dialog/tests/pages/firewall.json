@@ -71,7 +71,7 @@
       "id": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701:inbound",
       "text": "inbound",
       "columns": [
-        "drop"
+        "blocked"
       ],
       "tool": null,
       "more": [],
@@ -81,7 +81,7 @@
       "id": "firewall:25b65d7a300d4b8e7eaca145c324a469d3edf2598431f51aed39f77c58f02701:outbound",
       "text": "outbound",
       "columns": [
-        "accept"
+        "allowed"
       ],
       "tool": null,
       "more": [],

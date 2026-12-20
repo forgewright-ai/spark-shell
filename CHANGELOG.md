@@ -1,5 +1,46 @@
 # Changelog
 
+## vnext
+
+- F9 does nothing where "actions" is dim; it no longer says "no actions
+  here" at the foot and pushes the page up.
+- The bar names the key that leaves a binding mode: resize, then Esc.
+- With no sound device the bar shows no volume gauge and no dash; the
+  cells stay, so nothing moves.
+- A list never ends on a heading with none of its rows under it, as the
+  bar's "network" did over "14 more".
+- Every row's value stands in the value column, theme's and workspaces'
+  too. About and storage say a name and its value: "version",
+  "released", "installed", and "space" with "190.7 GB free of 476.8 GB".
+  About says its version once, drops the dialog's own number, and
+  Enter on "project" says "open".
+- Shorter states: the bar is "at the top", the wired network
+  "connected", the clock "CST, synced", and undo says "nothing to undo"
+  when nothing can be undone. Apps, notifications and layouts lose
+  their extra words.
+- Touchpad's switches are "while typing" and "with a mouse", and show
+  whether the touchpad works then. Your setting stays as it was.
+- Input lists the layouts right under "keyboard"; workspaces shows one
+  note when no layout is saved; the language list says "English".
+- The network page has one name in Spanish and Portuguese, the spark
+  and model pages name themselves in the search box, and an app's
+  panel ends on "details".
+- The firewall says its defaults as "blocked" and "allowed", a rule as
+  its protocol and port, then "inbound" or "outbound", "allowed" or
+  "blocked" and its interface, all in Spanish and Portuguese too.
+  About lists version, released and installed first, your themes says
+  "none" before one is saved, and an app's panel leaves "technical
+  details" to the app's page.
+- At larger text sizes the gaps grow with the text: the path line's
+  slash, a group's note, a key's chip and a row's chevron keep their
+  air, and a key row word that does not fit beside its key is left out. A
+  theme's "includes" rows put each value in the value column.
+- The stopwatch on the timer page counts every second instead of
+  jumping a few at a time. Fixes #406.
+- A pick such as the bar's place shows at the key, as a switch does:
+  its underline and the page summary move at once, and come back with
+  the reason if the change fails.
+
 ## v0.231.8
 
 - With no theme, settings, the theme page and the gallery's row say

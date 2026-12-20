@@ -51,9 +51,10 @@ _spark-shell.min.*) it wears the pad's count of one at its top right.
 The bar reads sway's tree for it at the start and after each window event
 of home's.
 
-While sway is in a binding mode other than default, the mode's name stands
-three cells before the status, in the attention color, as plain text. It
-takes the room the status leaves and no click.
+While sway is in a binding mode other than default, the mode's name and the
+key that leaves it (from sway's config: resize, then Esc) stand three cells
+before the status, in the attention color, as plain text. They take the room
+the status leaves and no click.
 
 The room after the workspaces is the pad's: spark-winpad stands there, on
 a surface of its own, when its place is the bar (Apps). The bar draws

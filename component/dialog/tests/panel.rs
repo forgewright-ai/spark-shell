@@ -152,6 +152,18 @@ fn a_row_of_one_action_has_no_panel() {
     assert!(a.panel().is_none(), "Enter does its one action (line 109)");
 }
 
+/// Cyan, v0.231: F9 where "actions" is dim drew "no actions here" at the foot and the page moved up. A dim key does
+/// nothing, and nothing moves.
+#[test]
+fn a_dim_f9_does_nothing_and_nothing_moves() {
+    let mut a = printers();
+    a.hint_key(HintKey::Down); // "add a printer": no actions
+    let before = words(&drawn(&a));
+    a.hint_key(HintKey::Actions);
+    assert!(a.panel().is_none());
+    assert_eq!(words(&drawn(&a)), before, "no word moves and none is added");
+}
+
 /// cyan, v0.231: a printer's page is facts the panel already says, nothing to show: no "preview Space" and no empty
 /// box.
 #[test]

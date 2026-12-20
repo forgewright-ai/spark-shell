@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import py_compile
+import shlex
 import stat
 import subprocess
 import sys
@@ -339,6 +340,33 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
                 'turn_on': {'name': 'firewall_enable', 'arguments': target}, 'turn_off': {'name': 'firewall_disable', 'arguments': target}}))
         state.write_text(json.dumps(dict(page, status='trial')))
         self.assertIsNone(json.loads(self.said('firewall_rows', str(state)))['rows'][0]['switch'], 'a trial is kept or returned, not flipped')
+
+    def test_the_defaults_read_blocked_and_allowed_and_their_change_keeps_the_stored_words(self):
+        # #395: the page says blocked and allowed; the defaults' change still carries drop and accept, the stored values
+        state = self.fixture.base / 'rows.json'
+        policy = {'enabled': True, 'inbound': 'drop', 'outbound': 'accept', 'rules': []}
+        state.write_text(json.dumps({'reference': 'ref', 'status': 'confirmed', 'policy': policy, 'saved_policy': None, 'undo_policy': None,
+            'unresolved': None, 'interrupted': None, 'native_owners': {}, 'other_tables': 0, 'other_filter_hooks': 0}))
+        rows = json.loads(self.said('firewall_rows', str(state)))['rows']
+        said = {row['id']: row['columns'] for row in rows if row['id'] in ('ref:inbound', 'ref:outbound')}
+        self.assertEqual(said, {'ref:inbound': ['blocked'], 'ref:outbound': ['allowed']})
+        defaults = next(step for step in rows[0]['more'] if step['name'] == 'firewall_defaults')
+        self.assertEqual((defaults['arguments']['inbound'], defaults['arguments']['outbound']), ('drop', 'accept'))
+
+    def test_a_rule_reads_its_protocol_and_port_then_its_way_and_verdict_in_the_persons_words(self):
+        # #395: "tcp 22" and "inbound · allowed · eth0", never "input accept tcp"; the rule's change keeps the stored words
+        state = self.fixture.base / 'rows.json'
+        rules = [{'id': 'a' * 32, 'direction': 'input', 'verdict': 'accept', 'protocol': 'tcp', 'port': 22, 'interface': 'eth0'},
+                 {'id': 'b' * 32, 'direction': 'output', 'verdict': 'drop', 'protocol': 'udp', 'port': None, 'interface': None}]
+        state.write_text(json.dumps({'reference': 'ref', 'status': 'confirmed', 'policy': {'enabled': True, 'inbound': 'drop', 'outbound': 'accept', 'rules': rules},
+            'saved_policy': None, 'undo_policy': None, 'unresolved': None, 'interrupted': None, 'native_owners': {}, 'other_tables': 0, 'other_filter_hooks': 0}))
+        for lang, want in (('en', [('tcp 22', ['inbound · allowed · eth0']), ('udp all ports', ['outbound · blocked'])]),
+                           ('pt_BR', [('tcp 22', ['entrada · permitido · eth0']), ('udp todas as portas', ['saída · bloqueado'])]),
+                           ('es', [('tcp 22', ['entrada · permitido · eth0']), ('udp todos los puertos', ['salida · bloqueado'])])):
+            rows = json.loads(self.said('eval', 'lang_init; firewall_rows ' + shlex.quote(str(state)), SPARK_LANG=lang))['rows']
+            ruled = [row for row in rows if row['id'].startswith('ref:') and len(row['id']) == 36]
+            self.assertEqual([(row['text'], row['columns']) for row in ruled], want, lang)
+            self.assertEqual([row['tool']['arguments']['verdict'] for row in ruled], ['accept', 'drop'], 'the stored verdict goes to the change')
 
 
 if __name__ == '__main__':

@@ -735,9 +735,6 @@ msgstr "papelera"
 msgid "remove"
 msgstr "quitar"
 
-msgid "setting|network"
-msgstr "ethernet"
-
 msgid "%s window"
 msgid_plural "%s windows"
 msgstr[0] "%s ventana"
@@ -931,8 +928,8 @@ msgstr "tocar para clic"
 msgid "right click"
 msgstr "clic derecho"
 
-msgid "off while typing"
-msgstr "no al escribir"
+msgid "while typing"
+msgstr "al escribir"
 
 msgid "no session bus yet: notifications start at your next login"
 msgstr "aún no hay bus de sesión: las notificaciones empiezan en tu próximo inicio de sesión"
@@ -11365,6 +11362,18 @@ msgstr "puerto %s"
 msgid "all interfaces"
 msgstr "todas las interfaces"
 
+msgid "rules"
+msgstr "reglas"
+
+msgid "add a rule"
+msgstr "añadir una regla"
+
+msgid "blocked"
+msgstr "bloqueado"
+
+msgid "allowed"
+msgstr "permitido"
+
 msgid "Use the network's own DNS servers?"
 msgstr "¿Usar los servidores DNS de la red?"
 
@@ -11695,8 +11704,8 @@ msgstr "¿Cambiar la regla del cortafuegos %s?"
 msgid "it becomes %s"
 msgstr "pasa a ser %s"
 
-msgid "off with a mouse"
-msgstr "no con ratón"
+msgid "with a mouse"
+msgstr "con ratón"
 
 msgid "AI access"
 msgstr "acceso de la IA"
@@ -12095,11 +12104,11 @@ msgstr "cuánto desplaza un trazo de dos dedos."
 msgid "how a right click is made: two fingers, or the corner."
 msgstr "cómo se hace un clic derecho: dos dedos, o la esquina."
 
-msgid "the touchpad rests while you type."
-msgstr "el panel táctil descansa mientras escribes."
+msgid "the touchpad works while you type."
+msgstr "el panel táctil funciona mientras escribes."
 
-msgid "the touchpad rests while a mouse is plugged in."
-msgstr "el panel táctil descansa mientras hay un ratón conectado."
+msgid "the touchpad works while a mouse is plugged in."
+msgstr "el panel táctil funciona mientras hay un ratón conectado."
 
 msgid "look again for scanners on this computer and the network."
 msgstr "buscar otra vez escáneres en este equipo y en la red."
@@ -12289,3 +12298,26 @@ msgstr "comprobando esta máquina"
 
 msgid "checking"
 msgstr "comprobando"
+# --- the bar: a binding mode, its name before the key that leaves it
+msgid "resize"
+msgstr "redimensionar"
+msgid "released"
+msgstr "publicada"
+
+msgid "%s free of %s"
+msgstr "%s libres de %s"
+
+msgid "at the top"
+msgstr "arriba"
+
+msgid "at the bottom"
+msgstr "abajo"
+
+msgid "start at your next login"
+msgstr "empiezan en tu próximo inicio de sesión"
+
+msgid "synced"
+msgstr "sincronizado"
+
+msgid "not synced"
+msgstr "sin sincronizar"

@@ -12,6 +12,7 @@ pub const GET_WORKSPACES: u32 = 1;
 pub const SUBSCRIBE: u32 = 2;
 pub const GET_OUTPUTS: u32 = 3;
 pub const GET_TREE: u32 = 4;
+pub const GET_CONFIG: u32 = 9;
 pub const GET_BINDING_STATE: u32 = 12;
 /// An event's type: the high bit and the event's number.
 pub const EVENT_WORKSPACE: u32 = 0x8000_0000;
@@ -90,6 +91,12 @@ impl Ipc {
     /// The binding mode sway is in, by its name.
     pub fn binding_state(&mut self) -> io::Result<Value> {
         self.request(GET_BINDING_STATE, "")
+    }
+
+    /// sway's config as it was read: the text a binding mode's keys are found in.
+    pub fn config(&mut self) -> io::Result<String> {
+        let v = self.request(GET_CONFIG, "")?;
+        Ok(v["config"].as_str().unwrap_or_default().to_string())
     }
 
     pub fn tree(&mut self) -> io::Result<Value> {

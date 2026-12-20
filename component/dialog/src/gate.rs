@@ -442,6 +442,7 @@ mod tests {
             pick: None,
             date: None,
             until: None,
+            since: None,
             chip: vec![],
             step: None,
             switch: None,
@@ -465,6 +466,7 @@ mod tests {
             when_model: None,
             map: None,
             kind: None,
+            state: None,
         };
         (
             vec![tool("wifi_connect", s), tool("out_level", lv)],
@@ -796,6 +798,7 @@ mod path_tests {
                 pick: None,
                 date: None,
                 until: None,
+                since: None,
                 chip: vec![],
                 step: None,
                 switch: None,
@@ -819,6 +822,7 @@ mod path_tests {
                 when_model: None,
                 map: None,
                 kind: None,
+                state: None,
             }],
             short: vec![],
             look_back: None,

@@ -700,12 +700,11 @@ fn a_places_second_column_is_its_state_from_what_the_dialog_already_holds() {
     app.providers
         .push(provider("power", "up 3 days", json!({"title": "power", "rows": [], "short": []}), json!([])));
     assert_eq!(state(&app, "power").as_deref(), Some("up 3 days"), "then the time since the machine started");
-    // the about page opens on the versions, the dialog's own aligned under the installed release (the dialog design notes, v0.127)
+    // the about page opens on the release, once: its version row, and no line of the dialog's crate (#395)
     app.view = View::About;
     let (buf, _, _) = draw(&mut app, 60, 40);
-    let top = ui::head(&app).content;
-    assert!(text(&buf, top).contains("spark-shell  v0.124"), "{:?}", text(&buf, top));
-    assert!(text(&buf, top + 1).contains("spark-dialog v"), "{:?}", text(&buf, top + 1));
+    let all: String = (0..40).map(|y| text(&buf, y)).collect::<Vec<_>>().join("\n");
+    assert!(!all.contains("spark-dialog v"), "{all}");
 }
 
 #[test]
@@ -911,7 +910,11 @@ fn asking_off_turns_the_model_off_everywhere_and_is_the_model_pages_first_choice
     app.escape();
     assert_eq!(app.view, View::Connections);
     let line = line_of(&mut app);
-    assert!(line.contains("search or ask"), "on again, the line takes a question: {:?}", line);
+    assert!(
+        line.contains("search spark or ask"),
+        "on again, the line takes a question and names the page: {:?}",
+        line
+    );
     assert!(!line.contains("gemma4"), "and still names no model: {:?}", line);
 }
 

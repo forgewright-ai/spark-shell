@@ -1200,11 +1200,12 @@ fn f9_on_an_app_found_from_home_opens_its_details_and_esc_brings_the_words_back(
     assert_eq!(a.input, "editor");
     assert_eq!(a.reply.as_ref().map(|r| r.text.as_str()), Some("the apps are busy: a moment"));
     a.apps.pending = None;
-    // nothing lit: F9 has nothing to open
+    // nothing lit: F9 is dim and does nothing (cyan, v0.231)
     a.in_list = false;
+    a.reply = None;
     a.hint_key(HintKey::Actions);
     assert_eq!(a.view, View::Home);
-    assert_eq!(a.reply.as_ref().map(|r| r.text.as_str()), Some("no actions here"));
+    assert_eq!(a.reply, None);
     // the rest of a kind, a list of its own: the same door, and back to it
     let found = View::Found(Found::Apps, "editor".into());
     a.set_draft("");
@@ -1263,7 +1264,7 @@ fn right_goes_in_to_an_apps_details_as_f9_does_and_left_goes_back() {
     assert_eq!(a.apps.page, Page::List, "Left stays back outside files");
     pick(&mut a, Action::Categories);
     a.hint_key(HintKey::Actions);
-    assert_eq!(a.reply.as_ref().map(|r| r.text.as_str()), Some("no details here"));
+    assert_eq!(a.reply, None, "a dim F9 does nothing (cyan, v0.231)");
     cleanup(&a);
 }
 

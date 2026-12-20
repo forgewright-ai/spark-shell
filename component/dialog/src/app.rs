@@ -206,7 +206,7 @@ impl App {
         let answers = self.answers();
         // a place says what its words search (v0.169): search notes or ask
         match &self.view {
-            View::Apps | View::Help | View::Dest(_) | View::Section(_) | View::Folder(..) if self.cfg.title.is_none() => {
+            View::Apps | View::Help | View::Dest(_) | View::Section(_) | View::Folder(..) | View::Connections | View::Models if self.cfg.title.is_none() => {
                 let title = self.title();
                 if answers {
                     spark_theme::lang::trf("search %s or ask", &title)
@@ -924,6 +924,13 @@ pub enum Held {
     Placed(String, (i32, i32)),
     /// A row on its way to another place in its list (v0.171): nothing of it is shown before the rows come back.
     Moved,
+    /// A pick of a group taken in place: it is the one in use, and the page says its summary. What was in use and
+    /// the summary before are kept, so a refusal puts them back; `line` is the step's words for its undo.
+    Picked {
+        was: String,
+        summary: String,
+        line: String,
+    },
 }
 
 /// How long a value set in place is held over the rows read after its call came back.
@@ -1504,6 +1511,15 @@ fn time_left(seconds: u64) -> String {
         spark_theme::lang::tr("%s s").replacen("%s", &seconds.to_string(), 1)
     };
     spark_theme::lang::tr("%s left").replacen("%s", &words, 1)
+}
+
+/// A stopwatch's time run, as src/timer.sh's timer_clock says it: 05:09, or 1:05:09 from an hour.
+fn stopwatch_clock(s: u64) -> String {
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60)
+    } else {
+        format!("{:02}:{:02}", s / 60, s % 60)
+    }
 }
 
 fn key_new_rows(rows: &mut [model::Row], key: &str) {
@@ -2474,6 +2490,7 @@ impl App {
                                 .and_then(|(_, _, held, _)| match held {
                                     Held::Placed(..) => Some(spark_theme::lang::tr("screen position")),
                                     Held::Moved => Some(spark_theme::lang::tr("the move")),
+                                    Held::Picked { line, .. } => Some(line.clone()),
                                     _ => None,
                                 });
                             if let Some(line) = moved {
@@ -2797,6 +2814,10 @@ impl App {
                 out.push(Item::Blank);
             }
             out.push(Item::Heading(section_name(&self.providers[p].label)));
+            // its first group's rows follow its name: no second heading over them (input's keyboard, then layouts)
+            if matches!(rows.first(), Some(Item::Heading(_))) {
+                rows.remove(0);
+            }
         }
         out.extend(rows);
     }
@@ -3259,32 +3280,23 @@ impl App {
         Some(head.strip_prefix("workspace ").unwrap_or(head).to_string())
     }
 
-    /// The about (the dialog design notes, v0.127): the facts, the installed release with its date and the dialog's own
-    /// under it, the purpose line; then the rows that open, project, license, credits and help; then where it is
-    /// installed. The provider's key rows are help's, not listed here.
+    /// The about (the dialog design notes, v0.127): the facts first, the release, its day and where it is installed,
+    /// each a name and its value as the rows under them are; the purpose line; then the rows that open, project,
+    /// license, credits and help (#395). The provider's key rows are help's, not listed here. The dialog's crate
+    /// version is no release: not shown (#395).
     fn about_items(&self, list: &mut Vec<Item>) {
         let Some(p) = self.about_idx else { return };
         let rows = &self.providers[p].rows.rows;
-        let fact = |id: &str| rows.iter().find(|r| r.id == id).map(|r| r.text.clone());
-        let w = self.col_w().saturating_sub(8) as usize; // the row column to two cells before the band's close
-        let version = self.providers[p].version.trim_start_matches('v').to_string();
-        let mut first = format!(
-            "{:<13}{}",
-            "spark-shell",
-            if version.is_empty() {
-                spark_theme::lang::tr("release unknown here").to_string()
-            } else {
-                format!("v{}", version)
-            }
-        );
-        if let Some(released) = fact("about:released") {
-            let pad = w.saturating_sub(cells(&first) + cells(&released));
-            if pad >= 2 {
-                first = format!("{}{}{}", first, " ".repeat(pad), released);
+        let at = |id: &str| rows.iter().position(|r| r.id == id);
+        match at("about:open") {
+            Some(i) => list.push(Item::Row(p, i)),
+            None => list.push(Item::Text(format!("  {}", spark_theme::lang::tr("release unknown here")), true)),
+        }
+        for id in ["about:released", "about:installed"] {
+            if let Some(i) = at(id) {
+                list.push(Item::Row(p, i));
             }
         }
-        list.push(Item::Text(format!("  {}", first), false));
-        list.push(Item::Text(format!("  {:<13}v{}", "spark-dialog", env!("CARGO_PKG_VERSION")), false));
         list.push(Item::Blank);
         list.push(Item::Text(format!("  {}", spark_theme::lang::tr("a minimal desktop for Linux")), true));
         list.push(Item::Blank);
@@ -3294,10 +3306,6 @@ impl App {
             }
         }
         list.push(Item::Dest(HELP_DEST));
-        if let Some(i) = rows.iter().position(|r| r.id == "about:installed") {
-            list.push(Item::Blank);
-            list.push(Item::Row(p, i));
-        }
     }
 
     /// The content area's items: conversation turns or the current native view.
@@ -5098,6 +5106,10 @@ impl App {
 
     /// F9: the row's actions, the whole dialog over; `details` in apps.
     fn actions_key(&mut self) {
+        // a dim key does nothing (cyan, v0.231: "no actions here" at the foot moved the page up)
+        if !self.actions_here() {
+            return;
+        }
         if self.files_pane_view().is_some() {
             return match self.files.page {
                 crate::files::Page::Actions(_) => {
@@ -6909,6 +6921,7 @@ impl App {
                 preview: None,
                 map: None,
                 kind: None,
+                state: None,
                 back: true,
                 choice: false,
                 object: false,
@@ -9580,7 +9593,7 @@ impl App {
     pub fn key_places(&self, pages: usize) -> Option<key_row::Places> {
         let lit = self.in_list.then(|| self.picks().get(self.sel).cloned()).flatten();
         let row = lit.as_ref().and_then(|it| self.row_ref(it));
-        let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..));
+        let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..) | View::About);
         // what the lit row takes, read from its kind; a page of other things keeps what its builders said
         let kind = row.map(crate::row_kind::of);
         // the arrows change the lit row: a value steps, a switch or a group of picks takes a side (line 097)
@@ -10355,13 +10368,15 @@ impl App {
             end += 1;
         }
         let run: Vec<usize> = (start..=end).collect();
+        // the pick in use before one held in its place has no tool of its own until the rows are read again
+        let was = |x: &model::Row| self.held.iter().any(|h| h.0 == p && matches!(&h.2, Held::Picked { was, .. } if *was == x.id));
         let pick = |x: &model::Row| {
             x.children.is_none()
                 && x.step.is_none()
                 && x.switch.is_none()
                 && !x.muted
                 && crate::scrub::cells(&x.text) <= 14
-                && (x.sign == "check" || (matches!(x.sign.as_str(), "" | "blank" | "-") && x.tool.is_some()))
+                && (x.sign == "check" || (matches!(x.sign.as_str(), "" | "blank" | "-") && (x.tool.is_some() || was(x))))
         };
         let checked = run.iter().filter(|i| rows[**i].sign == "check").count();
         let chars: usize = run.iter().map(|i| crate::scrub::cells(&rows[*i].text)).sum();
@@ -10414,8 +10429,39 @@ impl App {
             return;
         }
         self.keep_lit = Some(row.id.clone());
-        if let Some(call) = row.tool {
-            self.pick_step(p, call, &row.text);
+        let Some(call) = row.tool else { return };
+        // a pick that asks (a risky tool) goes the way of every step, with its question
+        if self.providers[p].tools.iter().find(|t| t.name == call.name).is_some_and(|t| self.risky(t)) {
+            return self.pick_step(p, call, &row.text);
+        }
+        // shown at once and held to its tool, as a switch's side is
+        let rows = &self.providers[p].rows.rows;
+        let was = rows
+            .iter()
+            .find(|r| r.group == row.group && r.sign == "check")
+            .map(|r| r.id.clone())
+            .unwrap_or_default();
+        let held = Held::Picked {
+            was,
+            summary: self.providers[p].title.clone(),
+            line: self.step_line(p, &call, &row.text),
+        };
+        self.set_value(p, &row.id, held, call);
+    }
+
+    /// A value let go of before it was set (refused, or its provider gone): a pick's old pick and summary come back
+    /// at once; any other value waits for the rows read again.
+    fn let_go(&mut self, p: usize, id: &str) {
+        let held = self.held.iter().position(|(hp, hid, _, _)| *hp == p && hid == id).map(|i| self.held.remove(i));
+        self.held.retain(|(hp, hid, _, _)| !(*hp == p && hid == id));
+        if let Some((_, _, Held::Picked { was, summary, .. }, _)) = held {
+            let rows = &mut self.providers[p].rows.rows;
+            if let Some(g) = rows.iter().find(|r| r.id == id).and_then(|r| r.group.clone()) {
+                for r in rows.iter_mut().filter(|r| r.group.as_ref() == Some(&g)) {
+                    r.sign = if r.id == was { "check" } else { "blank" }.to_string();
+                }
+            }
+            self.providers[p].title = summary;
         }
     }
 
@@ -10519,7 +10565,7 @@ impl App {
         }) {
             Some(n) => self.setting = Some((n, p, id.to_string(), call)),
             None => {
-                self.held.retain(|(hp, hid, _, _)| !(*hp == p && hid == id));
+                self.let_go(p, id);
                 self.refuse(&spark_theme::lang::tr("not changed: the part of the desktop that does it stopped"));
             }
         }
@@ -10620,7 +10666,7 @@ impl App {
         crate::audit::record(Who::Person.word(), &self.providers[p].label, &call.name, &schema, &call.arguments, refused);
         let waiting = self.set_next.iter().any(|(np, nid, _)| *np == p && *nid == id);
         if refused && !waiting {
-            self.held.retain(|(hp, hid, _, _)| !(*hp == p && *hid == id));
+            self.let_go(p, &id);
             self.refuse(said);
         } else if !waiting {
             let until = Instant::now() + HOLD;
@@ -10644,6 +10690,7 @@ impl App {
         let now = Instant::now();
         self.held.retain(|(_, _, _, until)| until.is_none_or(|u| u > now));
         let held: Vec<(String, Held)> = self.held.iter().filter(|h| h.0 == p).map(|h| (h.1.clone(), h.2.clone())).collect();
+        let mut summary = None;
         for (id, h) in held {
             let rows = &mut self.providers[p].rows.rows;
             let folder = self.folder.as_mut().filter(|(fp, _, _)| *fp == p).map(|(_, _, f)| &mut f.rows);
@@ -10667,6 +10714,17 @@ impl App {
                     }
                 }
                 Held::Moved => {}
+                // a pick in its group: underlined, the others not, and its summary said. Rows read after the
+                // change came back have it under another id, and the hold finds none
+                Held::Picked { .. } => {
+                    if let Some(r) = rows.iter().find(|r| r.id == id).filter(|r| r.group.is_some()) {
+                        let g = r.group.clone();
+                        summary = r.state.clone().or(summary);
+                        for r in rows.iter_mut().filter(|r| r.group == g) {
+                            r.sign = if r.id == id { "check" } else { "blank" }.to_string();
+                        }
+                    }
+                }
                 Held::Checked => {
                     if rows.iter().any(|r| r.id == id) {
                         for r in rows.iter_mut().filter(|r| r.quiet) {
@@ -10681,6 +10739,9 @@ impl App {
                     }
                 }
             }
+        }
+        if let Some(st) = summary {
+            self.providers[p].title = st;
         }
     }
 
@@ -10743,9 +10804,11 @@ impl App {
         if self.files_pane_view().is_some() {
             return true;
         }
-        if self.view == View::Apps {
-            let app = |it: &Item| matches!(it, Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Launch(_))));
-            return self.in_list && self.picks().get(self.sel).is_some_and(app);
+        // an app, in Apps or found by a search: its details
+        let app = |it: &Item| matches!(it, Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Launch(_))));
+        let on_app = self.in_list && self.picks().get(self.sel).is_some_and(app);
+        if self.view == View::Apps || on_app {
+            return on_app;
         }
         // a window's panel holds the page's other keys too (line 103)
         let panel = self.pixels && !self.wide && self.in_list && self.lit_row().is_some();
@@ -11198,10 +11261,26 @@ impl App {
     /// the row's column counts down to it, as the bar does; at the end the provider's rows are read again, and say it
     /// ended. True when a row's words changed.
     pub fn count_down(&mut self) -> bool {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        self.count_down_at(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()))
+    }
+
+    /// count_down at `now`, in seconds since the epoch.
+    pub fn count_down_at(&mut self, now: u64) -> bool {
         let mut changed = false;
         for p in self.providers.iter_mut() {
             for r in p.rows.rows.iter_mut() {
+                if let Some(since) = r.since {
+                    // the provider's words end with the time run, "stopwatch 05:09": that time said again
+                    let clock = stopwatch_clock(now.saturating_sub(since));
+                    let said = match r.text.rsplit_once(' ') {
+                        Some((words, _)) => format!("{words} {clock}"),
+                        None => clock,
+                    };
+                    if r.text != said {
+                        r.text = said;
+                        changed = true;
+                    }
+                }
                 let Some(until) = r.until else { continue };
                 let said = time_left(until.saturating_sub(now));
                 if r.columns.first() != Some(&said) {

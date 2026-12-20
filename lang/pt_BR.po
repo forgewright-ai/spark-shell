@@ -739,9 +739,6 @@ msgstr "lixeira"
 msgid "remove"
 msgstr "remover"
 
-msgid "setting|network"
-msgstr "ethernet"
-
 msgid "%s window"
 msgid_plural "%s windows"
 msgstr[0] "%s janela"
@@ -935,8 +932,8 @@ msgstr "toque de clique"
 msgid "right click"
 msgstr "clique direito"
 
-msgid "off while typing"
-msgstr "não ao digitar"
+msgid "while typing"
+msgstr "ao digitar"
 
 msgid "no session bus yet: notifications start at your next login"
 msgstr "ainda não há barramento de sessão: as notificações começam no próximo login"
@@ -11403,6 +11400,18 @@ msgstr "porta %s"
 msgid "all interfaces"
 msgstr "todas as interfaces"
 
+msgid "rules"
+msgstr "regras"
+
+msgid "add a rule"
+msgstr "adicionar uma regra"
+
+msgid "blocked"
+msgstr "bloqueado"
+
+msgid "allowed"
+msgstr "permitido"
+
 msgid "Use the network's own DNS servers?"
 msgstr "Usar os servidores DNS da rede?"
 
@@ -11733,8 +11742,8 @@ msgstr "Mudar a regra do firewall %s?"
 msgid "it becomes %s"
 msgstr "passa a ser %s"
 
-msgid "off with a mouse"
-msgstr "não com mouse"
+msgid "with a mouse"
+msgstr "com mouse"
 
 msgid "AI access"
 msgstr "acesso da IA"
@@ -12133,11 +12142,11 @@ msgstr "quanto rola um deslize de dois dedos."
 msgid "how a right click is made: two fingers, or the corner."
 msgstr "como se faz um clique direito: dois dedos, ou o canto."
 
-msgid "the touchpad rests while you type."
-msgstr "o touchpad descansa enquanto você digita."
+msgid "the touchpad works while you type."
+msgstr "o touchpad funciona enquanto você digita."
 
-msgid "the touchpad rests while a mouse is plugged in."
-msgstr "o touchpad descansa enquanto há um mouse conectado."
+msgid "the touchpad works while a mouse is plugged in."
+msgstr "o touchpad funciona enquanto há um mouse conectado."
 
 msgid "look again for scanners on this computer and the network."
 msgstr "procurar de novo scanners neste computador e na rede."
@@ -12327,3 +12336,26 @@ msgstr "verificando esta máquina"
 
 msgid "checking"
 msgstr "verificando"
+# --- the bar: a binding mode, its name before the key that leaves it
+msgid "resize"
+msgstr "redimensionar"
+msgid "released"
+msgstr "lançada"
+
+msgid "%s free of %s"
+msgstr "%s livres de %s"
+
+msgid "at the top"
+msgstr "no alto"
+
+msgid "at the bottom"
+msgstr "embaixo"
+
+msgid "start at your next login"
+msgstr "começam no próximo login"
+
+msgid "synced"
+msgstr "sincronizado"
+
+msgid "not synced"
+msgstr "não sincronizado"

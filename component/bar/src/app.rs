@@ -277,6 +277,8 @@ pub struct App {
     workspaces: Vec<Workspace>,
     /// sway's binding mode; none in the default one.
     mode: Option<String>,
+    /// The key that leaves that mode, from sway's config; none where the config names none.
+    mode_exit: Option<String>,
     /// The status child, the count of children started, and how many ended in a row.
     feed: Option<Feed>,
     tx: Sender<Said>,
@@ -365,6 +367,7 @@ impl App {
             started: Instant::now(),
             workspaces: vec![],
             mode: None,
+            mode_exit: None,
             feed: None,
             tx,
             gen: 0,
@@ -586,6 +589,7 @@ impl App {
         self.misses = 0;
         let mode = bar::mode(&v);
         if mode != self.mode {
+            self.mode_exit = mode.as_deref().and_then(|name| bar::mode_exit(&self.ipc.config().ok()?, name));
             self.mode = mode;
             self.relayout();
         }
@@ -593,6 +597,7 @@ impl App {
 
     /// Every bar laid out again by the pure half, and the state file with them.
     fn relayout(&mut self) {
+        let mode = self.mode.as_deref().map(|name| bar::mode_words(name, self.mode_exit.as_deref()));
         for (oi, o) in self.outs.iter_mut().enumerate() {
             if o.width <= 0 {
                 continue;
@@ -605,7 +610,7 @@ impl App {
                 modules: &self.modules,
                 levels: &self.levels,
                 workspaces: &self.workspaces,
-                mode: self.mode.as_deref(),
+                mode: mode.as_deref(),
                 rest: &self.cfg.rest,
                 home_minimized: self.home_minimized,
             };

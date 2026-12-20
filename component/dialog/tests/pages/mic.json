@@ -131,7 +131,8 @@
           "arguments": {}
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "the microphone hears nothing until it is on again."
     },
     {
       "id": "mic:show:Jabra",

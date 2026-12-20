@@ -529,6 +529,7 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
     # the themes its page lists, counted from the same rows (a count of the folders said 3 themes over a page of two)
     _asn=$(appearance_gallery_entries plain < /dev/null | jq '[.rows[] | select(._kind == "saved")] | length' || :)
     _asy=$(tln "$_asn" '%s theme' '%s themes')
+    [ "$_asn" != 0 ] || _asy=$(tl none)   # none, as layouts say none saved (#395)
     # a look in use by its own colors: the chips are read for the palettes, the bundled works and the saved themes,
     # so a look kept to change stood with no poster and under the name of its folder
     _asc=''; _ask=$(theme_kind "${THEME:-none}")

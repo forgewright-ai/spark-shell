@@ -665,7 +665,17 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
     // on the details, open acts: Right leaves it alone; a row with an arrow opens its page
     a.right();
     assert_eq!(a.apps.page, Page::Details("foot.desktop".into()), "Right on a row that acts does nothing");
-    a.down();
+    // the panel's "details" row is the app's page, whose technical details row has an arrow: a level
+    let lit = |a: &mut App, f: fn(&spark_dialog::apps::Action) -> bool| {
+        a.sel = a
+            .picks()
+            .iter()
+            .position(|it| matches!(it, Item::Apps(l) if l.action.as_ref().is_some_and(f)))
+            .unwrap();
+    };
+    lit(&mut a, |x| matches!(x, spark_dialog::apps::Action::Page(_)));
+    a.enter();
+    lit(&mut a, |x| matches!(x, spark_dialog::apps::Action::Technical(_)));
     a.right();
     assert_eq!(a.apps.page, Page::Technical("foot.desktop".into()), "technical details has an arrow: a level");
     a.left();
@@ -744,6 +754,40 @@ fn theme_browsing_keeps_search_and_separates_inspection_from_apply() {
         assert!(!strip.is_empty());
         // the palette strip sits on the value column, the page's stop at 249 (lines 066, 144)
         assert_eq!(strip[0].0, 248.0, "{width}: the strip at the value column");
+    }
+}
+
+/// A theme work's "includes" rows are fact rows like every other page's: the name in the text's size, the value at
+/// the value stop, never at the row's end.
+#[test]
+fn a_works_includes_rows_put_values_at_the_value_stop() {
+    let parse = |value: serde_json::Value| spark_dialog::model::rows(&value.to_string()).unwrap();
+    let mut a = home();
+    let mut theme = Provider::new("theme");
+    theme.ready = true;
+    a.providers = vec![theme];
+    a.came_from = vec![View::Home];
+    let card = "spark-shell://theme/rows/gallery/tide";
+    a.view = View::Folder(0, card.into());
+    a.folder = Some((
+        0,
+        card.into(),
+        parse(json!({"title":"Tide","rows":[
+            {"id":"theme:apply:tide","text":"apply theme","quiet":true,"chip":["#2e3440","#d8dee9","#88c0d0"],
+             "tool":{"name":"theme_palette","arguments":{"name":"tide"}}},
+            {"id":"theme:detail:type","group":"includes","text":"font","columns":["Krypton 12"]},
+            {"id":"theme:detail:motion","group":"includes","text":"dialog motion","columns":["tide"]}
+        ]})),
+    ));
+    (a.in_list, a.sel) = (true, 0);
+    for width in [480.0, 600.0] {
+        let s = scene(&mut a, width, 800.0);
+        for (name, value) in [("font", "Krypton 12"), ("dialog motion", "tide")] {
+            let n = words(&s).into_iter().find(|w| w.0 == name).unwrap_or_else(|| panic!("{width}: {name}"));
+            let v = words(&s).into_iter().find(|w| w.0 == value).unwrap_or_else(|| panic!("{width}: {value}"));
+            assert_eq!(n.3, Size::Main, "{width}: {name} in the text's size");
+            assert_eq!(v.1, 248.0, "{width}: {value} at the value stop");
+        }
     }
 }
 
@@ -939,6 +983,63 @@ fn a_setting_is_one_row_its_options_side_by_side() {
     // its step goes to the provider (none runs here, so the dialog says the part that does it stopped)
     assert_eq!(a.mode, spark_dialog::app::Mode::Normal, "no question for a setting");
     assert!(a.reply.as_ref().is_some_and(|r| r.text.contains("stopped")), "{:?}", a.reply);
+}
+
+/// A pick of a group moves with the key, as a switch's side does: Right on the place underlines bottom and the
+/// page's summary says it before the provider answers. Cyan's live run saw the old pick for more than 1.5 seconds
+/// while the bar had already moved. A refusal puts the old pick and summary back and says why.
+#[test]
+fn a_pick_shows_at_once_and_a_refusal_puts_it_back() {
+    let mut a = home();
+    let mut p = Provider::new("bar");
+    p.ready = true;
+    p.title = "shown at the top of the screen".into();
+    p.rows = spark_dialog::model::rows(
+        &json!({"title": "bar", "state": "shown at the top of the screen", "rows": [
+            {"id": "bar:show:top", "sign": "check", "text": "top", "tool": null, "group": "place"},
+            {"id": "bar:bottom", "sign": "blank", "text": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}, "group": "place",
+             "state": "shown at the bottom of the screen"},
+            {"id": "bar:off", "sign": "blank", "text": "hidden", "tool": {"name": "bar_off", "arguments": {}}, "group": "place", "state": "hidden"}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    let tool = |n: &str| json!({"name": n, "title": n, "description": n, "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}});
+    p.tools = spark_dialog::model::tools(&json!({"tools": [tool("bar_bottom"), tool("bar_off")]}));
+    a.providers = vec![p];
+    let (tx, rx) = std::sync::mpsc::sync_channel(256);
+    a.servers.push(common::stub(
+        0,
+        "bar",
+        Box::new(|v, send| {
+            if v.get("method").and_then(serde_json::Value::as_str) == Some("tools/call") {
+                send(common::result(
+                    &v["id"],
+                    json!({"content": [{"type": "text", "text": "bar: sway did not take the move"}], "isError": true}),
+                ));
+            }
+        }),
+        tx,
+    ));
+    a.view = View::Section(0);
+    a.came_from = vec![View::Home];
+    (a.in_list, a.sel) = (true, 0);
+    let underlined = |s: &Scene, w: &str| {
+        let at = word(s, w);
+        fills(s, ACCENT).iter().any(|f| f.0 == at.0 && f.3 == 2.0)
+    };
+    a.right();
+    // the next frame, before any answer: the new pick underlined, the summary its own
+    let s = scene(&mut a, 600.0, 800.0);
+    assert!(underlined(&s, "bottom") && !underlined(&s, "top"), "bottom underlined at the key");
+    assert_eq!(a.subtitle(), "shown at the bottom of the screen");
+    assert!(a.reply.is_none(), "nothing said yet: {:?}", a.reply);
+    // the provider refuses: the old pick and its summary come back, and the page says why
+    assert!(common::pump(&mut a, &rx, |a| a.reply.is_some()), "the refusal comes");
+    let s = scene(&mut a, 600.0, 800.0);
+    assert!(underlined(&s, "top") && !underlined(&s, "bottom"), "top underlined again");
+    assert_eq!(a.subtitle(), "shown at the top of the screen");
+    assert!(a.reply.as_ref().is_some_and(|r| r.text.contains("sway did not take the move")), "{:?}", a.reply);
 }
 
 /// A module of the bar's page (v0.176.1): one with a level (hidden, shown, pinned, gauge) draws its options as one
@@ -3704,7 +3805,7 @@ fn a_switch_that_asks_puts_its_question() {
 }
 
 /// In a window F9 on an app opens its actions panel over the list (#a6-home-redesign, line 113): the list stays, the
-/// panel holds every row of today's details that acts; its "page" row opens the app as a page of its own, "hidden"
+/// panel holds every row of today's details that acts; its "details" row opens the app as a page of its own, "hidden"
 /// its switch (line 089).
 #[test]
 fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
@@ -3715,11 +3816,17 @@ fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
     assert!(a.apps_panel() && !a.apps.pane && a.apps.page == Page::Details("foot.desktop".into()));
     let s = scene(&mut a, 600.0, 834.0);
     assert!(words(&s).iter().any(|w| w.0 == "btop++"), "the list stays under the panel");
-    for w in ["open", "technical details", "hidden", "category", "launch", "page"] {
+    for w in ["open", "hidden", "category", "launch", "details"] {
         assert!(words(&s).iter().any(|x| x.0 == w && x.1 >= 280.0 + 51.0), "{w} in the panel: {:?}", words(&s));
     }
+    // one row named details in the panel: technical details stays on the app's page
+    assert!(
+        !words(&s).iter().any(|x| x.0 == "technical details"),
+        "technical details is the page's: {:?}",
+        words(&s)
+    );
     common::picture(&a, 600.0, 834.0, "113-app-panel");
-    // the panel's "page" row: the app's page whole, no list beside it
+    // the panel's "details" row: the app's page whole, no list beside it
     let at = a
         .picks()
         .iter()
@@ -3731,6 +3838,7 @@ fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
     let s = scene(&mut a, 600.0, 834.0);
     assert!(!words(&s).iter().any(|w| w.0 == "btop++"), "no list beside it");
     word(&s, "hidden");
+    word(&s, "technical details");
     common::picture(&a, 600.0, 834.0, "089-app-page");
     let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
 }

@@ -61,6 +61,9 @@ pub struct Row {
     /// A running timer's end, in seconds since the epoch (#a5-timer): its column says the time left, counted down to
     /// it each second while the row is on screen, as the bar counts it.
     pub until: Option<u64>,
+    /// A running stopwatch's zero, in seconds since the epoch (#406): the time at the end of its words counts up from
+    /// it each second while the row is on screen, as a timer's time left counts down.
+    pub since: Option<u64>,
     /// A palette's chip: its ground, its text, its accent and up to five hues, drawn as a small terminal.
     pub chip: Vec<[u8; 3]>,
     /// A value that left and right change: every value it takes, the one in use, the tool that sets one.
@@ -110,6 +113,8 @@ pub struct Row {
     pub map: Option<crate::display::screens::Map>,
     /// What the row is, as its provider says it (#a6-home-redesign); none where it says none yet.
     pub kind: Option<crate::row_kind::RowKind>,
+    /// A pick's page summary once it is the one in use: said at the key, before its provider reads the page again.
+    pub state: Option<String>,
 }
 
 impl Row {
@@ -706,6 +711,7 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .filter(|d| crate::calendar::ymd(d).is_some())
                 .map(str::to_string),
             until: r.get("until").and_then(Value::as_u64),
+            since: r.get("since").and_then(Value::as_u64),
             chip: chip(r.get("chip")),
             step: step(r.get("step")),
             switch: switch(r.get("switch")),
@@ -740,6 +746,12 @@ pub fn rows(text: &str) -> Option<Rows> {
             when_model: r.get("when_model").and_then(Value::as_bool),
             map: crate::display::screens::read(r),
             kind: r.get("row_kind").and_then(Value::as_str).and_then(crate::row_kind::RowKind::of_word),
+            state: r
+                .get("state")
+                .and_then(Value::as_str)
+                .map(scrub)
+                .filter(|t| !t.is_empty())
+                .map(|t| spark_theme::lang::tr(&t)),
         })
         .collect::<Vec<Row>>();
     let mut rows = rows;

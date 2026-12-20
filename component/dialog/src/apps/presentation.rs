@@ -315,7 +315,10 @@ impl State {
                     l.blank();
                 }
                 l.row("", "open", "", Some(Action::Launch(id.clone())));
-                l.choice(&spark_theme::lang::tr("technical details"), "", Action::Technical(id.clone()));
+                // the panel's last row is "details", the page: technical details is a row of that page alone
+                if !self.panel {
+                    l.choice(&spark_theme::lang::tr("technical details"), "", Action::Technical(id.clone()));
+                }
                 l.blank();
                 l.heading("preferences");
                 let pref = self.preference(id);
@@ -325,7 +328,7 @@ impl State {
                 l.choice("launch", &launch_name(pref.mode()), Action::ChooseLaunch(id.clone()));
                 if self.panel {
                     l.blank();
-                    l.choice(&spark_theme::lang::tr("page"), "", Action::Page(id.clone()));
+                    l.choice(&spark_theme::lang::tr("details"), "", Action::Page(id.clone()));
                 }
             }
             Page::Technical(id) => {

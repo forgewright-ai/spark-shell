@@ -1,6 +1,6 @@
 {
   "title": "undo",
-  "state": "the last thing done, taken back",
+  "state": "nothing to undo",
   "rows": [
     {
       "id": "undo:row:none",
