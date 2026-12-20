@@ -10659,6 +10659,16 @@ for _j in lint plan pins green; do
     awk -v j="  $_j:" '$0 == j { f = 1; next } f && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { exit } f && /^    if:/' "$REPO/.github/workflows/ci.yml" | grep -q 'outputs.jobs' && _lb="$_lb $_j"
 done
 [ -z "$_lb" ] && ok "ci.yml: lint, plan, pins and green run in every lane; no lane's jobs list can skip them" || bad "jobs every lane keeps" "$_lb"
+# a pull request from a branch of this repository is skipped, since its push ran. A push to arc/** starts no run, so
+# each job that carries the skip runs for a pull request from arc/**: without it nothing ran and green was skipped
+_lb=''; _lskip='github.event.pull_request.head.repo.full_name != github.repository'; _larc="$_lskip || startsWith(github.head_ref, 'arc/')"
+grep -q "^    branches: \['\*\*', '!arc/\*\*'\]" "$REPO/.github/workflows/ci.yml" || _lb="$_lb [the push filter]"
+for _j in lint plan pins green; do
+    _lg=$(awk -v j="  $_j:" '$0 == j { f = 1; next } f && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { exit } f && /^    if:/' "$REPO/.github/workflows/ci.yml")
+    case $_lg in *"$_larc"*) ;; *) _lb="$_lb [$_j]" ;; esac
+done
+[ "$(grep -cF "$_lskip" "$REPO/.github/workflows/ci.yml")" = "$(grep -cF "$_larc" "$REPO/.github/workflows/ci.yml")" ] || _lb="$_lb [a skip without arc/]"
+[ -z "$_lb" ] && ok "ci.yml: a pull request from an arc/** branch runs CI, as its push starts no run; lint, plan, pins and green run for it" || bad "arc pull request" "$_lb"
 # one name, one module: a function or a global that is another module's, or a function by a command's name, is said
 _lb=''; _ld=$(tmpd); mkdir "$_ld/src" "$_ld/test"; cp "$REPO/spark-shell" "$_ld/"; cp "$REPO"/src/*.sh "$_ld/src/"; cp "$REPO/test/lane.sh" "$REPO/test/modules_check.py" "$_ld/test/"
 _lg=$(sh "$_ld/test/lane.sh" --names | paste -sd, -); [ -z "$_lg" ] || _lb="$_lb [this tree: $_lg]"
