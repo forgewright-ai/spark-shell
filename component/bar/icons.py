@@ -295,8 +295,13 @@ def card():
     return rect(0.8, 2.8, 14.4, 10.4, 1.6) + rect(2.8, 5.2, 5, 4.4, 0.6, ink=OFF) + rect(2.8, 7, 5, 0.9) + rect(4.9, 5.2, 0.9, 4.4)
 
 
+def menu():
+    """Home's mark: three bars, as the bar draws them in its 16 px square beside the workspaces."""
+    return rect(2, 1, 12, 2) + rect(2, 7, 12, 2) + rect(2, 13, 12, 2)
+
+
 ICONS = {
-    "lan": lan(), "bt": bt("linked"), "bt-idle": bt("idle"), "bt-off": bt("off"),
+    "menu": menu(), "lan": lan(), "bt": bt("linked"), "bt-idle": bt("idle"), "bt-off": bt("off"),
     "wifi": wifi("on"), "wifi-fair": wifi("fair"), "wifi-weak": wifi("weak"), "wifi-off": wifi("off"),
     "out": out(False), "out-muted": out(True), "mic": mic(False), "mic-muted": mic(True),
     "media": media(False), "media-paused": media(True),
@@ -320,11 +325,6 @@ def cut(x, y, w, h, c, ink=ON, sw=0.0):
     """A rect with its four corners cut at 45 degrees, c deep."""
     return poly("%g,%g %g,%g %g,%g %g,%g %g,%g %g,%g %g,%g %g,%g" % (x + c, y, x + w - c, y, x + w, y + c, x + w, y + h - c,
                                                                   x + w - c, y + h, x + c, y + h, x, y + h - c, x, y + c), ink, sw)
-
-
-def menu():
-    """Home's mark: three bars, as the bar draws them in its 16 px square beside the workspaces."""
-    return rect(2, 1, 12, 2) + rect(2, 7, 12, 2) + rect(2, 13, 12, 2)
 
 
 def apps():

@@ -32,7 +32,8 @@ pub struct Shape {
 }
 
 /// Every drawing's name: an icon, or an icon and its form.
-pub const NAMES: [&str; 47] = [
+pub const NAMES: [&str; 48] = [
+    "menu",
     "lan",
     "bt",
     "bt-idle",
@@ -85,6 +86,7 @@ pub const NAMES: [&str; 47] = [
 /// A drawing by its name; none for a name the bar does not know.
 pub fn shapes(name: &str) -> Option<&'static [Shape]> {
     Some(match name {
+        "menu" => MENU,
         "lan" => LAN,
         "bt" => BT,
         "bt-idle" => BT_IDLE,
@@ -135,6 +137,13 @@ pub fn shapes(name: &str) -> Option<&'static [Shape]> {
         _ => return None,
     })
 }
+
+#[rustfmt::skip]
+const MENU: &[Shape] = &[
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.0, 1.0), Seg::L(14.0, 1.0), Seg::L(14.0, 3.0), Seg::L(2.0, 3.0), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.0, 7.0), Seg::L(14.0, 7.0), Seg::L(14.0, 9.0), Seg::L(2.0, 9.0), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.0, 13.0), Seg::L(14.0, 13.0), Seg::L(14.0, 15.0), Seg::L(2.0, 15.0), Seg::Z] },
+];
 
 #[rustfmt::skip]
 const LAN: &[Shape] = &[

@@ -6,6 +6,7 @@ pub use spark_session::icons::{Ink, Seg, Shape, BOX};
 
 /// Every drawing's name: an icon, or an icon and its form.
 pub const NAMES: [&str; 94] = [
+    "menu",
     "lan",
     "bt",
     "bt-idle",
@@ -53,7 +54,6 @@ pub const NAMES: [&str; 94] = [
     "memory",
     "temp",
     "disk",
-    "menu",
     "apps",
     "folder",
     "folder-open",
@@ -105,6 +105,7 @@ pub const NAMES: [&str; 94] = [
 /// A drawing by its name; none for a name the dialog does not know.
 pub fn shapes(name: &str) -> Option<&'static [Shape]> {
     Some(match name {
+        "menu" => MENU,
         "lan" => LAN,
         "bt" => BT,
         "bt-idle" => BT_IDLE,
@@ -152,7 +153,6 @@ pub fn shapes(name: &str) -> Option<&'static [Shape]> {
         "memory" => MEMORY,
         "temp" => TEMP,
         "disk" => DISK,
-        "menu" => MENU,
         "apps" => APPS,
         "folder" => FOLDER,
         "folder-open" => FOLDER_OPEN,
@@ -202,6 +202,13 @@ pub fn shapes(name: &str) -> Option<&'static [Shape]> {
         _ => return None,
     })
 }
+
+#[rustfmt::skip]
+const MENU: &[Shape] = &[
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.0, 1.0), Seg::L(14.0, 1.0), Seg::L(14.0, 3.0), Seg::L(2.0, 3.0), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.0, 7.0), Seg::L(14.0, 7.0), Seg::L(14.0, 9.0), Seg::L(2.0, 9.0), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.0, 13.0), Seg::L(14.0, 13.0), Seg::L(14.0, 15.0), Seg::L(2.0, 15.0), Seg::Z] },
+];
 
 #[rustfmt::skip]
 const LAN: &[Shape] = &[
@@ -541,13 +548,6 @@ const DISK: &[Shape] = &[
     Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(8.0, 5.6), Seg::L(9.4, 7.0), Seg::L(8.0, 8.4), Seg::L(6.6, 7.0), Seg::Z] },
     Shape { ink: Ink::Off, stroke: 1.6, path: &[Seg::M(12.6, 13.0), Seg::L(9.2, 8.6)] },
     Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(3.4, 12.2), Seg::L(5.8, 12.2), Seg::L(5.8, 13.6), Seg::L(3.4, 13.6), Seg::Z] },
-];
-
-#[rustfmt::skip]
-const MENU: &[Shape] = &[
-    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.0, 1.0), Seg::L(14.0, 1.0), Seg::L(14.0, 3.0), Seg::L(2.0, 3.0), Seg::Z] },
-    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.0, 7.0), Seg::L(14.0, 7.0), Seg::L(14.0, 9.0), Seg::L(2.0, 9.0), Seg::Z] },
-    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.0, 13.0), Seg::L(14.0, 13.0), Seg::L(14.0, 15.0), Seg::L(2.0, 15.0), Seg::Z] },
 ];
 
 #[rustfmt::skip]

@@ -2275,16 +2275,14 @@ impl Layout {
         let slot = |i: i32| Rect::new(t.rect.x + start + i * cell, t.rect.y, cell, h);
         match &t.what {
             What::Menu { rect, minimized } => {
-                // three bars as the dialog's menu drawing: an eighth of the square thick and in from its sides, a
-                // sixteenth in from its top and bottom, 12 by 2 at y 1, 7 and 13 of 16
+                // the menu is the icon set's drawing, as the dialog draws it: three bars in its 16 box, scaled whole
+                // to the square, so every size keeps the same gaps (no rounding of the bars by hand)
                 let r = *rect;
-                let (bar, edge) = (((r.w as f64 / 8.0).round() as i32).max(1), (r.h as f64 / 16.0).round() as i32);
-                for y in [r.y + edge, r.y + (r.h - bar) / 2, r.y + r.h - edge - bar] {
-                    out.push(Draw::Fill {
-                        rect: Rect::new(r.x + bar, y, r.w - 2 * bar, bar),
-                        tone,
-                    });
-                }
+                out.push(Draw::Icon {
+                    rect: r,
+                    name: "menu".into(),
+                    tone,
+                });
                 if *minimized {
                     out.push(Draw::Badge { rect: r, chip });
                 }
