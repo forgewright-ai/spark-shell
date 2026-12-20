@@ -479,7 +479,14 @@ impl<'a> Canvas<'a> {
         };
         for top in tops {
             let at = |v: i32| v as f64 / self.scale;
-            self.fill((x0 + inset as f64) / self.scale, (y0 + top as f64) / self.scale, at(whole - 2 * inset), at(thick), c, 1.0);
+            self.fill(
+                (x0 + inset as f64) / self.scale,
+                (y0 + top as f64) / self.scale,
+                at(whole - 2 * inset),
+                at(thick),
+                c,
+                1.0,
+            );
         }
     }
 
