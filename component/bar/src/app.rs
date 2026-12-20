@@ -662,7 +662,9 @@ impl App {
             };
             o.layout = self.tray.arrange(&scene, &self.cfg.prefs, &self.m, primary == Some(oi));
             // the pointer stays where it is: what is under it now
-            o.hover = self.pointer.as_ref().filter(|p| p.out == Some(oi)).and_then(|p| o.layout.hit(p.pos.0, p.pos.1));
+            o.hover = pressing(&self.pointer, &self.finger_ptr)
+                .filter(|p| p.out == Some(oi))
+                .and_then(|p| o.layout.hit(p.pos.0, p.pos.1));
             // the keys stay on their target; once the keyboard has come, on the first when it is gone: while
             // sway's keyboard is still waited for no target is picked, and a new layout in that wait (the mode's
             // line, a tick of the status) marked the first one here, so the bar said the keys were on with no
@@ -1258,9 +1260,7 @@ impl App {
     fn draw_copy(&mut self) {
         // not before its first configure: a line of the status, or the pointer's own move, can ask for a frame in
         // the moment between the copy's making and the compositor's answer
-        let Some(oi) = self
-            .pointer
-            .as_ref()
+        let Some(oi) = pressing(&self.pointer, &self.finger_ptr)
             .and_then(|p| p.held.as_ref())
             .filter(|h| h.copy.is_some() && h.copy_ready)
             .map(|h| h.out)
@@ -1269,7 +1269,10 @@ impl App {
         };
         let scale = self.outs.get(oi).map_or(1, |o| o.scale.max(1));
         let Some((buffer, bw, bh, ..)) = self.paint(oi, true) else { return };
-        let Some((layer, _)) = self.pointer.as_ref().and_then(|p| p.held.as_ref()).and_then(|h| h.copy.as_ref()) else {
+        let Some((layer, _)) = pressing(&self.pointer, &self.finger_ptr)
+            .and_then(|p| p.held.as_ref())
+            .and_then(|h| h.copy.as_ref())
+        else {
             return;
         };
         let surface = layer.wl_surface();
@@ -1282,7 +1285,7 @@ impl App {
 
     /// The guide handed its width, the screen's: the accent, whole, at its output's scale.
     fn draw_guide(&mut self, w: i32, h: i32) {
-        let Some(held) = self.pointer.as_ref().and_then(|p| p.held.as_ref()) else {
+        let Some(held) = pressing(&self.pointer, &self.finger_ptr).and_then(|p| p.held.as_ref()) else {
             return;
         };
         let Some(layer) = held.guide.as_ref() else { return };
@@ -1419,9 +1422,7 @@ impl App {
             eprintln!("spark-bar: no shared memory for a frame");
             return None;
         };
-        let drag = self
-            .pointer
-            .as_ref()
+        let drag = pressing(&self.pointer, &self.finger_ptr)
             .and_then(|p| p.part.as_ref())
             .filter(|h| h.drag && h.out == oi)
             .map(|h| &h.drawn);
@@ -1542,18 +1543,21 @@ impl LayerShellHandler for App {
     }
 
     fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface, configure: LayerSurfaceConfigure, _: u32) {
-        if self.pointer.as_ref().and_then(|p| p.held.as_ref()).and_then(|h| h.guide.as_ref()) == Some(layer) {
+        // a finger's drag is in its own state, off the pointer's once its events are run: both are looked at
+        if held(&self.pointer, &self.finger_ptr).and_then(|h| h.guide.as_ref()) == Some(layer) {
             self.draw_guide(configure.new_size.0 as i32, configure.new_size.1 as i32);
             return;
         }
-        if self
-            .pointer
-            .as_ref()
-            .and_then(|p| p.held.as_ref())
+        if held(&self.pointer, &self.finger_ptr)
             .and_then(|h| h.copy.as_ref())
             .is_some_and(|(l, _)| l == layer)
         {
-            if let Some(held) = self.pointer.as_mut().and_then(|p| p.held.as_mut()) {
+            let ptr = if has_press(&self.finger_ptr) {
+                &mut self.finger_ptr
+            } else {
+                &mut self.pointer
+            };
+            if let Some(held) = ptr.as_mut().and_then(|p| p.held.as_mut()) {
                 held.copy_ready = true;
             }
             self.draw_copy();
@@ -2197,9 +2201,65 @@ fn mouse_travel(kind: &PointerEventKind) -> bool {
     )
 }
 
+/// A pointer state with a button, or a finger, down on the bar's ground or on a module's part.
+fn has_press(p: &Option<Ptr>) -> bool {
+    p.as_ref().is_some_and(|p| p.held.is_some() || p.part.is_some())
+}
+
+/// The state a frame is drawn from: the finger's while it holds a press, else the pointer's. A finger's state is
+/// the pointer's only while its events are run, and a frame is drawn after them; a mouse's buttons wait while a
+/// finger holds, so one of the two holds a press at most.
+fn pressing<'a>(pointer: &'a Option<Ptr>, finger: &'a Option<Ptr>) -> Option<&'a Ptr> {
+    if has_press(finger) {
+        finger.as_ref()
+    } else {
+        pointer.as_ref()
+    }
+}
+
+/// The press on the bar's ground a frame is drawn from, if one is held.
+fn held<'a>(pointer: &'a Option<Ptr>, finger: &'a Option<Ptr>) -> Option<&'a Held> {
+    pressing(pointer, finger).and_then(|p| p.held.as_ref())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_frame_is_drawn_from_the_finger_while_it_holds_a_press() {
+        let ptr = |x: f64, held: bool| {
+            Some(Ptr {
+                _wl: None,
+                device: None,
+                serial: 0,
+                cursor: None,
+                out: Some(0),
+                pos: (x, 0.0),
+                wheel: 0.0,
+                held: held.then(|| Held {
+                    out: 0,
+                    at: (x, 0.0),
+                    drag: true,
+                    guide: None,
+                    guide_edge: None,
+                    copy: None,
+                    copy_ready: false,
+                }),
+                part: None,
+            })
+        };
+        let at = |pointer: &Option<Ptr>, finger: &Option<Ptr>| pressing(pointer, finger).map(|p| (p.pos.0, p.held.is_some()));
+        // a finger drags the bar, the mouse rests elsewhere or there is none: the drag is the finger's
+        assert_eq!(at(&ptr(1.0, false), &ptr(2.0, true)), Some((2.0, true)));
+        assert_eq!(at(&None, &ptr(2.0, true)), Some((2.0, true)));
+        // while the finger's events run the two are swapped: the drag is still the finger's
+        assert_eq!(at(&ptr(2.0, true), &ptr(1.0, false)), Some((2.0, true)));
+        // a finger down with no press, or none: the mouse's, hover and all
+        assert_eq!(at(&ptr(1.0, false), &ptr(2.0, false)), Some((1.0, false)));
+        assert_eq!(at(&ptr(1.0, true), &None), Some((1.0, true)));
+        assert_eq!(at(&None, &None), None);
+    }
 
     #[test]
     fn the_mouse_travels_while_a_finger_holds_and_its_buttons_wait() {
