@@ -1,7 +1,6 @@
 # rendered by spark-shell from templates/.config/sway/config -- your own lines go in ~/.config/sway/config.d
 # sway, kept simple: it tiles windows. The bar at the top shows the
-# workspaces and the hardware you sit at; tmux draws the machine and
-# the AI on its status line inside each window. A title band names each window. An X11
+# workspaces and hardware. A title band names each window. An X11
 # app (Steam, a game) runs through Xwayland, which sway starts only when
 # one opens (#170). A new window is foot running your login shell. The borders,
 # the bar and the background use the palette, or the wallpaper (then

@@ -4,7 +4,6 @@
 # under another name. test/shell_test.sh holds CREDITS.md to this table,
 # and refuses a package in those lists that has no line here.
 bash GPL-3.0-or-later
-tmux ISC
 ncurses-bin MIT-style
 ncurses MIT-style
 ncurses-utils MIT-style ncurses
@@ -22,5 +21,4 @@ aspell LGPL-2.1-only
 aspell-en custom
 micro MIT
 micro-editor MIT micro
-btop Apache-2.0
 kbd GPL-2.0-or-later

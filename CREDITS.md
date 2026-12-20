@@ -16,7 +16,6 @@ repositories; the fonts and the model are pinned to one release.
 ## The tools
 
 - bash -- https://www.gnu.org/software/bash/ -- GPL-3.0-or-later.
-- tmux -- https://github.com/tmux/tmux -- ISC.
 - ncurses-bin -- https://invisible-island.net/ncurses/ -- MIT-style.
 - ncurses -- https://invisible-island.net/ncurses/ -- MIT-style.
 - diffutils -- https://www.gnu.org/software/diffutils/ -- GPL-3.0-or-later.
@@ -27,7 +26,6 @@ repositories; the fonts and the model are pinned to one release.
 - fd-find -- https://github.com/sharkdp/fd -- MIT/Apache-2.0.
 - fd -- https://github.com/sharkdp/fd -- MIT/Apache-2.0.
 - jq -- https://github.com/jqlang/jq -- MIT.
-- btop -- https://github.com/aristocratos/btop -- Apache-2.0.
 - aspell -- https://aspell.net/ -- LGPL-2.1-only.
 - aspell-en -- https://wordlist.aspell.net/ -- custom (see dictionary notices).
 - micro-aspell-plugin -- https://github.com/micro-editor/plugin-channel -- MIT.

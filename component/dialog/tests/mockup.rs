@@ -174,12 +174,12 @@ fn app(cur: &str, drawing: &str, thumbs: &str) -> App {
         json!({"title": "apps", "rows": [
             row("apps:terminal", "opens", "terminal", Some(("apps_terminal", json!({}))), None),
             row("apps:firefox", "opens", "firefox", Some(("apps_open", json!({"name": "firefox"}))), None),
-            row("apps:btop", "opens", "btop", Some(("apps_open", json!({"name": "btop"}))), None),
+            row("apps:stat", "opens", "stat", Some(("apps_open", json!({"name": "stat"}))), None),
             row("apps:aerc", "opens", "aerc", Some(("apps_open", json!({"name": "aerc"}))), None),
             row("apps:micro", "opens", "micro", Some(("apps_open", json!({"name": "micro"}))), None),
             row("apps:mpv", "opens", "mpv", Some(("apps_open", json!({"name": "mpv"}))), None),
             row("apps:pyradio", "opens", "pyradio", Some(("apps_open", json!({"name": "pyradio"}))), None),
-            row("apps:tmux", "opens", "tmux", Some(("apps_open", json!({"name": "tmux"}))), None)
+            row("apps:less", "opens", "less", Some(("apps_open", json!({"name": "less"}))), None)
         ], "short": []}),
     );
     let window = provider(

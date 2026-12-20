@@ -97,15 +97,15 @@ fn busy() -> App {
         json!([
             window("11", "firefox", "claude code", ONE, 1, "tiled", false),
             window("12", "foot", "~/projects", ONE, 1, "tiled", false),
-            window("21", "foot", "btop", TWO, 2, "floating", true),
+            window("21", "foot", "stat", TWO, 2, "floating", true),
             window("22", "chromium", "invoice-0412.pdf", TWO, 2, "tiled", false),
             capture("screen", "capture the screen", "Print"),
             capture("area", "capture an area", "Shift+Print"),
             arrange("side by side")
         ]),
         json!([
-            {"id": "layout:add btop", "sign": "opens", "text": "btop", "group": "also open", "columns": ["suggested for writing"], "more": [], "children": null,
-             "tool": {"name": "layout_add", "arguments": {"name": "btop"}}},
+            {"id": "layout:add stat", "sign": "opens", "text": "stat", "group": "also open", "columns": ["suggested for writing"], "more": [], "children": null,
+             "tool": {"name": "layout_add", "arguments": {"name": "stat"}}},
             layout("writing", "foot, firefox", "saved 4 Nov 2026"),
             layout("news", "newsboat, firefox, mpv", "saved 2 Nov 2026"),
             save_row()
@@ -167,7 +167,7 @@ fn the_list_stands_in_order_with_the_bar_on_the_window_in_front() {
     assert_eq!(app.title(), "workspaces");
     assert_eq!(app.subtitle(), "4 windows");
     assert_eq!(lit_text(&app), "foot", "the bar is on the window that was in front");
-    assert_eq!(app.selected_line().unwrap(), "foot \u{b7} btop \u{b7} workspace 2 \u{b7} floating");
+    assert_eq!(app.selected_line().unwrap(), "foot \u{b7} stat \u{b7} workspace 2 \u{b7} floating");
     golden(&mut app, "workspace-list", 60, 40);
     golden(&mut app, "workspace-wide", 130, 40);
     let order: Vec<String> = app
@@ -202,7 +202,7 @@ fn a_window_and_a_layout_are_objects_and_the_rest_a_menus_rows() {
     for name in ["firefox", "writing"] {
         assert!(app.object_pick(pick_of(&app, name)), "{name}");
     }
-    for name in ["capture the screen", "arrange windows", "save this workspace", "btop"] {
+    for name in ["capture the screen", "arrange windows", "save this workspace", "stat"] {
         assert!(!app.object_pick(pick_of(&app, name)), "{name}");
     }
     let t0 = Instant::now();
@@ -474,12 +474,12 @@ fn a_terminal_session_has_the_layouts_alone() {
         "no desktop",
         json!([]),
         json!([{"id": "layout:open writing", "sign": "opens", "text": "writing", "group": "layouts", "columns": ["foot, firefox"], "more": [], "children": null,
-            "line": "writing \u{b7} foot, firefox \u{b7} opens in tmux", "object": true, "tool": {"name": "layout_open", "arguments": {"name": "writing"}}}]),
+            "line": "writing \u{b7} foot, firefox \u{b7} in a terminal", "object": true, "tool": {"name": "layout_open", "arguments": {"name": "writing"}}}]),
     );
     at_workspace(&mut app);
     assert_eq!(app.subtitle(), "no desktop");
     app.in_list = true;
-    assert_eq!(app.selected_line().unwrap(), "writing \u{b7} foot, firefox \u{b7} opens in tmux");
+    assert_eq!(app.selected_line().unwrap(), "writing \u{b7} foot, firefox \u{b7} in a terminal");
     golden(&mut app, "workspace-no-desktop", 60, 40);
 }
 

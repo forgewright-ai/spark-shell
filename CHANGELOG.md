@@ -2,6 +2,8 @@
 
 ## vnext
 
+- the bundle leaves btop and tmux to you. terminal layouts use foot windows or run one app at a time.
+
 - micro checks spelling in notes and text with the desktop's english, brazilian portuguese or spanish dictionary.
 
 ## v0.231.9

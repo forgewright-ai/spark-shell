@@ -3,7 +3,7 @@
   ❯ search or ask                                     talk  
                                                             
   foot                                                      
-    btop                                                    
+    stat                                                    
                                                             
     put in front                                            
     move to workspace                                  2 ▸  

@@ -4,7 +4,7 @@
 DIRECTORY takes the screens, and while the proof runs a folder of its work: a throwaway HOME, a runtime folder, a
 temporary one, the stand-ins. Nothing of the machine is touched: the sway is a headless one the proof starts and
 ends by its pid, the sound tool is a stand-in that keeps its state in files (wpctl's answers; pactl, amixer and
-pw-dump are stand-ins too, and so are the tools of the notifications and of bluetooth, the players, tmux and spark,
+pw-dump are stand-ins too, and so are the tools of the notifications and of bluetooth, the players and spark,
 which a verb could reach), the dialog's terminal is recorded and never opened, the machine's wire, wifi, bluetooth
 and battery are a fixture, and the palettes are the proof's own, never a theme of the machine's: their tones are
 of hues apart, so a pixel read off the screen says which tone drew it.
@@ -916,8 +916,8 @@ class Desk:
         tools = {"wpctl": WPCTL, "foot": FOOT % self.real_foot, "swaymsg": SWAYMSG % shutil.which("swaymsg"), "pw-dump": PWDUMP,
                  "bluetoothctl": BLUETOOTHCTL, "ip": "#!/bin/sh\nexit 0\n"}
         # no other sound system, the kernel's own link quality, no light to set, and nothing of the machine's that a verb
-        # could reach: its tmux, its spark, its players; and no sound and no notification of the proof's reach the machine's
-        tools.update((name, "#!/bin/sh\nexit 1\n") for name in ("pactl", "amixer", "iw", "tmux", "spark", "brightnessctl", "ddcutil", "playerctl"))
+        # could reach: its spark, its players; and no sound and no notification of the proof's reach the machine's
+        tools.update((name, "#!/bin/sh\nexit 1\n") for name in ("pactl", "amixer", "iw", "spark", "brightnessctl", "ddcutil", "playerctl"))
         # the bus's word that bluetoothd runs, which spark-shell asks before it asks bluetoothctl; nothing else is answered
         tools["dbus-send"] = '#!/bin/sh\ncase "$*" in *NameHasOwner*org.bluez*) echo "   boolean true" ;; *) exit 1 ;; esac\n'
         tools.update((name, "#!/bin/sh\nexit 0\n") for name in ("notify-send", "pw-play", "aplay"))
@@ -962,7 +962,7 @@ class Desk:
         env.update({"PATH": str(fake) + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.home),
                     "XDG_CONFIG_HOME": str(self.home / ".config"), "XDG_STATE_HOME": str(self.home / ".local/state"),
                     "XDG_DATA_HOME": str(self.home / ".local/share"), "XDG_CACHE_HOME": str(self.home / ".cache"),
-                    "XDG_RUNTIME_DIR": str(self.run), "TMPDIR": str(self.work / "tmp"), "TMUX_TMPDIR": str(self.work / "tmp"),
+                    "XDG_RUNTIME_DIR": str(self.run), "TMPDIR": str(self.work / "tmp"),
                     "WLR_BACKENDS": "headless", "WLR_RENDERER": "pixman", "WLR_LIBINPUT_NO_DEVICES": "1",
                     "XCURSOR_PATH": str(self.home / ".local/share/icons"), "XCURSOR_THEME": "proof-blank", "XCURSOR_SIZE": "24",
                     "SPARK_SHELL_BAR": str(self.binary), "SPARK_SHELL_PTS_DIR": str(self.work / "pts"), "SPARK_SHELL_ROOT": str(self.work / "root"),

@@ -56,11 +56,11 @@ _ended=1   # empty while a run holds sections: one that stops before its last li
 trap '_rc=$?; [ -z "${NSTAND:-}" ] || kill "$NSTAND" 2>/dev/null || :; [ ! -s "${H:-/nonexistent}/osk/run/spark-shell-bar.keyboard" ] || kill -9 "$(cat "$H/osk/run/spark-shell-bar.keyboard")" 2>/dev/null || :; [ -n "$_ended" ] || printf "  FAIL the suite stopped before its end   status %s, at the command after the last line above\n" "$_rc"; while IFS= read -r _td; do [ -z "$_td" ] || { chmod -R u+rwX "$_td" 2>/dev/null || :; rm -rf "$_td" 2>/dev/null || :; }; done < "$TMPDIRS" || :; rm -f "$TMPDIRS" || :; exit "$_rc"' EXIT
 # never the person's own session: a test that notifies, locks or asks a compositor must reach none of it,
 # whatever the shell that started the suite carries
-unset WAYLAND_DISPLAY SWAYSOCK I3SOCK DISPLAY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR TMUX TMUX_PANE
+unset WAYLAND_DISPLAY SWAYSOCK I3SOCK DISPLAY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR
 # the words in English whatever the machine speaks: the asserts below read English; the Spanish ones set SPARK_LANG=es themselves
 SPARK_LANG=en; export SPARK_LANG
-# tmux looks for its server in a folder of the suite's: with TMUX unset it would find the person's own
-TMUX_TMPDIR=$(tmpd); export TMUX_TMPDIR
+
+
 exec </dev/null   # no terminal on stdin: a verb that asks for a password asks nobody here
 # nor the machine's root: a sudo and a doas that refuse, first on PATH for the tests that keep it, so one that names
 # none of its own never acts as root here (a test once wrote /etc/rc.local); test/prove.sh has its own, which count
@@ -147,16 +147,16 @@ for folder in os.environ["PATH"].split(os.pathsep):
 PYTHON
 }
 
-theme_fixture() {   # theme_fixture ACCENT [MUTED] -- a theme.env as today's spark writes it (THEME_BTOP too) over the VGA sixteen
+theme_fixture() {   # theme_fixture ACCENT [MUTED] -- a theme.env as today's spark writes it over the VGA sixteen
     {
-        printf 'THEME_BG=#000000\nTHEME_FG=#aaaaaa\nTHEME_ACCENT=%s\nTHEME_MUTED=%s\nTHEME_BTOP=TTY\n' "$1" "${2:-#555555}"
+        printf 'THEME_BG=#000000\nTHEME_FG=#aaaaaa\nTHEME_ACCENT=%s\nTHEME_MUTED=%s\n' "$1" "${2:-#555555}"
         i=0
         for c in 000000 aa0000 00aa00 aa5500 0000aa aa00aa 00aaaa aaaaaa 555555 ff5555 55ff55 ffff55 5555ff ff55ff 55ffff ffffff; do
             printf 'THEME_ANSI_%d=#%s\n' "$i" "$c"; i=$((i + 1))
         done
     } > "$HOME/.config/spark/theme.env"
 }
-RENDERS=".tmux.conf .config/btop/btop.conf .config/starship.toml .config/spark-shell/sgr.sh .config/micro/colorschemes/spark-shell.micro"
+RENDERS=".config/starship.toml .config/spark-shell/sgr.sh .config/micro/colorschemes/spark-shell.micro"
 
 SH=$REPO/spark-shell
 SPARK_SHELL_MOVED=1; export SPARK_SHELL_MOVED   # a plain on never moves the tree under test to a release; the update section's clones are moved
@@ -424,14 +424,9 @@ EOF
 }
 
 rooms_stubs() {
-    cat > "$H/.local/bin/tmux" <<'EOF'
-#!/bin/sh
-log=${XDG_STATE_HOME:-$HOME/.local/state}/tmux.log; mkdir -p "$(dirname "$log")"
-printf '%s\n' "$*" >> "$log"
-case ${1:-} in has-session) [ -e "$HOME/tmux.has" ] ;; esac
-EOF
+
     for t in newsboat w3m aerc; do printf '#!/bin/sh\n:\n' > "$H/.local/bin/$t"; done
-    chmod +x "$H/.local/bin/tmux" "$H/.local/bin/newsboat" "$H/.local/bin/w3m" "$H/.local/bin/aerc"
+    chmod +x "$H/.local/bin/newsboat" "$H/.local/bin/w3m" "$H/.local/bin/aerc"
 }
 
 console_stubs() {   # console_stubs Linux|Darwin
@@ -458,7 +453,7 @@ else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
-    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py|-I*/lib/micro_spell.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
+    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py|-I*/lib/micro_notes.py|-I*/lib/micro_spell.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
     cat > "$H/lx/systemctl" <<'EOF'
 #!/bin/sh
 st=${SPARK_SHELL_ROOT:-$HOME/root}/units
@@ -743,8 +738,8 @@ printf 'bluealsa:SRV=org.bluealsa,DEV=bad;dev,PROFILE=a2dp\n    Crafted, trusted
 STUB
     chmod +x "$H/.local/bin/bluealsa-aplay"
     printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/wpctl"; cp "$H/.local/bin/wpctl" "$H/.local/bin/pactl"
-    cp "$H/.local/bin/wpctl" "$H/.local/bin/tmux"   # a tmux that is not running (this machine may run one)
-    chmod +x "$H/.local/bin/ip" "$H/.local/bin/bluetoothctl" "$H/.local/bin/amixer" "$H/.local/bin/wpctl" "$H/.local/bin/pactl" "$H/.local/bin/tmux" "$H/.local/bin/wpa_cli" "$H/.local/bin/foot" "$H/.local/bin/nmcli" "$H/.local/bin/iwctl"
+
+    chmod +x "$H/.local/bin/ip" "$H/.local/bin/bluetoothctl" "$H/.local/bin/amixer" "$H/.local/bin/wpctl" "$H/.local/bin/pactl" "$H/.local/bin/wpa_cli" "$H/.local/bin/foot" "$H/.local/bin/nmcli" "$H/.local/bin/iwctl"
 }
 
 count() { printf '%s' "$1" | LC_ALL=C grep -o "$2" | wc -l | tr -d ' '; }   # count TEXT GLYPH -> how many
@@ -789,19 +784,19 @@ printf '%s\n' "$out" | grep -q '^todo   packages' && ok "dry-run: an unknown fam
 printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' && ok "dry-run ends with the count of its would rows" || bad "dry-run count" "$out"
 [ "$(printf '%s\n' "$out" | grep -c '^would ')" = "$(printf '%s\n' "$out" | sed -n 's/^\([0-9]*\) to do$/\1/p')" ] && ok "dry-run: the count is the number of would rows" || bad "dry-run count exact" "$out"
 printf '%s\n' "$out" | grep -Eq '^(would|todo|FAIL|warn) +font' && bad "a font row acts with CONSOLE_FONT unset" "$out" || ok "dry-run: no font row acts (CONSOLE_FONT unset)"
-[ ! -e "$HOME/.tmux.conf" ] && ok "dry-run touched nothing" || bad "dry-run wrote files"
+[ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && ok "dry-run touched nothing" || bad "dry-run wrote files"
 rc=0; out=$(sh "$SH" on nonsense 2>&1) || rc=$?
-[ "$rc" -eq 1 ] && [ "$out" = "spark-shell on: nonsense is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.tmux.conf" ] && [ ! -e "$HOME/.config/spark-shell/config" ] \
+[ "$rc" -eq 1 ] && [ "$out" = "spark-shell on: nonsense is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && [ ! -e "$HOME/.config/spark-shell/config" ] \
     && ok "on NOUN: an unknown noun is refused in one sentence before anything runs (exit 1)" || bad "on nonsense" "rc=$rc $out"
 rc=0; out=$(sh "$SH" off nonsense 2>&1) || rc=$?
 [ "$rc" -eq 1 ] && [ "$out" = "spark-shell off: nonsense is not known here (only desktop and login are)" ] && ok "off NOUN: the same refusal" || bad "off nonsense" "rc=$rc $out"
 rc=0; out=$(sh "$SH" apply nonsense 2>&1) || rc=$?
 [ "$rc" -eq 1 ] && [ "$out" = "spark-shell on: nonsense is not known here (only desktop, login and terminal are)" ] && ok "apply NOUN: the spelling refuses like on" || bad "apply nonsense" "rc=$rc $out"
 rc=0; out=$(sh "$SH" desktop on extra 2>&1) || rc=$?
-[ "$rc" -eq 1 ] && [ "$out" = "spark-shell on: desktop extra is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.tmux.conf" ] && [ ! -e "$HOME/.config/spark-shell/config" ] \
+[ "$rc" -eq 1 ] && [ "$out" = "spark-shell on: desktop extra is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && [ ! -e "$HOME/.config/spark-shell/config" ] \
     && ok "desktop on EXTRA: the spelling refuses an extra word, nothing written" || bad "desktop on extra" "rc=$rc $out"
 rc=0; out=$(sh "$SH" on "" 2>&1) || rc=$?
-[ "$rc" -eq 1 ] && [ "$out" = "spark-shell on: an empty word is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.tmux.conf" ] && ok "on '': an empty word is refused (every word byte-exact)" || bad "on empty" "rc=$rc $out"
+[ "$rc" -eq 1 ] && [ "$out" = "spark-shell on: an empty word is not known here (only desktop, login and terminal are)" ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && ok "on '': an empty word is refused (every word byte-exact)" || bad "on empty" "rc=$rc $out"
 
 fi
 
@@ -815,20 +810,13 @@ case $(uname -s) in Darwin) rc1=.zshrc ;; *) rc1=.bashrc ;; esac
 if [ "$rc1" = .bashrc ]; then
     [ -f "$HOME/.bashrc.bak" ] && grep -q yours "$HOME/.bashrc.bak" && ok "on: yours went to .bak" || bad "rc backup"
 fi
-[ -f "$HOME/.tmux.conf" ] && grep -q 'fg=colour9,bold' "$HOME/.tmux.conf" && ok "on: the accent is its palette slot (colour9)" || bad "tmux render" "$(grep -n color "$HOME/.tmux.conf" 2>&1 | head -3)"
-grep -q '@[A-Z_0-9]*@' "$HOME/.tmux.conf" && bad "unrendered placeholder left" || ok "on: no placeholder left"
+
+grep -q '@[A-Z_0-9]*@' "$HOME/.config/spark-shell/sgr.sh" && bad "unrendered placeholder left" || ok "on: no placeholder left"
 for rel in $RENDERS; do
     [ -f "$HOME/$rel" ] || { bad "on: $rel not rendered"; continue; }
     plain "$HOME/$rel" && ok "on: $rel is plain (no hex, ASCII)" || bad "on: $rel not plain" "$(grep -nE '#[0-9a-fA-F]{6}' "$HOME/$rel" | head -2)"
 done
-grep -q 'SPARK_ASCII=1 spark bar line' "$HOME/.tmux.conf" && ok "on: the bar is asked in ASCII" || bad "bar ascii"
-grep -qF "status-right \"#[fg=colour9]#($REPO/spark-shell bar due)#[default]#(SPARK_ASCII=1 spark bar line)\"" "$HOME/.tmux.conf" && ok "on: tmux's line asks for a reminder due, in the accent, before spark's line" || bad "tmux due" "$(grep -n status-right "$HOME/.tmux.conf")"
-[ ! -e "$HOME/.gitconfig" ] && ok "on: no .gitconfig written (git's identity is git's)" || bad "gitconfig written" "$(cat "$HOME/.gitconfig")"
-grep -q ':Tc' "$HOME/.tmux.conf" && bad "tmux advertises truecolor for the look" || ok "on: no Tc override (the look is slots)"
-grep -q 'terminal-features ",foot\*:RGB"' "$HOME/.tmux.conf" && ok "on: content passes through in RGB under foot" || bad "foot RGB passthrough" "$(grep -n terminal- "$HOME/.tmux.conf")"
-grep -q 'client-attached' "$HOME/.tmux.conf" && bad "the console hook survives" || ok "on: no console hook (the slots need none)"
-grep -q '^force_tty = True' "$HOME/.config/btop/btop.conf" && grep -q '^graph_symbol = "tty"' "$HOME/.config/btop/btop.conf" \
-    && ok "on: btop in tty mode, tty graphs" || bad "btop tty mode"
+
 # micro wears the terminal's colors (the owner, 2026-12-13): a scheme of the sixteen names and the default ground, never
 # a color by value, named in a settings.json on made where there was none
 _mcs=$HOME/.config/micro/colorschemes/spark-shell.micro
@@ -873,10 +861,10 @@ out=$(sh "$SH" on terminal --dry-run)
 printf '%s\n' "$out" | grep -q '^Nothing to do$' && ok "second run: Nothing to do" || bad "idempotence" "$out"
 # Debian's names: apt ships fd as fdfind and bat as batcat; check and status find them so
 mkdir -p "$H/apt-bin"
-for t in tmux fzf zoxide eza btop fdfind batcat; do printf '#!/bin/sh\n:\n' > "$H/apt-bin/$t"; chmod +x "$H/apt-bin/$t"; done
+for t in fzf zoxide eza fdfind batcat; do printf '#!/bin/sh\n:\n' > "$H/apt-bin/$t"; chmod +x "$H/apt-bin/$t"; done
 printf 'ID=debian\n' > "$H/os-debian"
 ck=$(SPARK_OS_RELEASE=$H/os-debian PATH=$H/apt-bin:$sys sh "$SH" check || true)
-printf '%s\n' "$ck" | grep -q '^ok     tools        tmux, fzf, zoxide, eza, bat, btop, fd$' && ok "check under apt: fdfind and batcat count as fd and bat" || bad "check apt tools" "$(printf '%s\n' "$ck" | grep tools)"
+printf '%s\n' "$ck" | grep -q '^ok     tools        fzf, zoxide, eza, bat, fd$' && ok "check under apt: fdfind and batcat count as fd and bat" || bad "check apt tools" "$(printf '%s\n' "$ck" | grep tools)"
 st=$(SPARK_OS_RELEASE=$H/os-debian PATH=$H/apt-bin:$sys sh "$SH" status)
 printf '%s\n' "$st" | grep -q '^  tool  fd  *yes$' && printf '%s\n' "$st" | grep -q '^  tool  bat  *yes$' && ok "status under apt: the fd and bat rows say yes" || bad "status apt tools" "$(printf '%s\n' "$st" | grep tool)"
 
@@ -886,7 +874,7 @@ fi
 if want 3; then
 theme_fixture '#ee8800'
 sh "$SH" on terminal --yes >/dev/null
-grep -q 'fg=colour3,bold' "$HOME/.tmux.conf" && ok "on again: a new accent lands as its nearest slot (colour3)" || bad "on rerender" "$(grep -n color "$HOME/.tmux.conf" | head -2)"
+
 out=$(sh "$SH" check || true)
 printf '%s\n' "$out" | grep -q '^ok     look' && ok "check: the look matches the palette" || bad "check look row" "$out"
 printf '%s\n' "$out" | grep -q '^ok     font         na (CONSOLE_FONT unset: the console keeps its font)$' && ok "check: the font row is na with CONSOLE_FONT unset" || bad "check: font row" "$out"
@@ -921,17 +909,7 @@ out=$(PATH=$H/no-starship sh "$SH" on terminal --dry-run)
 printf '%s\n' "$out" | grep -q 'would  starship' && bad "a starship download survives" "$out" || ok "on: no starship row would fetch anything"
 printf '%s\n' "$out" | grep -q '^skip   prompt       no starship package here' && ok "on: no starship package here is a skip (the shell's own prompt)" || bad "prompt skip" "$out"
 printf '%s\n' "$out" | grep -q '^Nothing to do$' && ok "on: a prompt skip still ends in Nothing to do" || bad "prompt skip count" "$out"
-# the machine's name on the tmux line: on a Mac LocalHostName, read by scutil's full path whatever the PATH,
-# never hostname -s, the network's name (#58); here hostname says another name, and /usr/sbin is off the PATH
-if [ "$(uname -s)" = Darwin ]; then
-    lhn=$(/usr/sbin/scutil --get LocalHostName 2>/dev/null || :)
-    if [ -n "$lhn" ]; then
-        printf '#!/bin/sh\necho elsewhere\n' > "$H/.local/bin/hostname"; chmod +x "$H/.local/bin/hostname"
-        PATH=$H/.local/bin:/usr/bin:/bin sh "$SH" on terminal --yes >/dev/null 2>&1 || :
-        grep -qF "]$lhn#[default]" "$HOME/.tmux.conf" && ok "on (macOS) with no /usr/sbin on the PATH: the tmux line names the machine by LocalHostName, never the network's name (#58)" || bad "mac host name" "$(grep status-left "$HOME/.tmux.conf")"
-        rm -f "$H/.local/bin/hostname"
-    fi
-fi
+
 mv "$H/starship.aside" "$H/.local/bin/starship"
 out=$(sh "$SH" on terminal --dry-run)
 printf '%s\n' "$out" | grep -q '^ok     prompt       starship 0.0-stub draws the prompt$' && ok "on: the prompt row names the starship it found" || bad "prompt ok" "$out"
@@ -979,10 +957,10 @@ fi
 # a login screen and a quiet boot held in the config: off takes both keys out, so a later on (--yes among them) never brings them back unasked
 mkdir -p "$HOME/.config/spark-shell"; printf 'LOGIN=yes\nQUIET_LOGIN=yes\nQUIET_BOOT=yes\nKEYBOARD=us br\n' >> "$HOME/.config/spark-shell/config"
 out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run); _od=$out; _offdry=$out
-printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.tmux\.conf' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
+printf '%s\n' "$out" | grep -q '^would  rc ' && printf '%s\n' "$out" | grep -q '^would  restore .*\.config/spark-shell/sgr\.sh' && printf '%s\n' "$out" | grep -q '^would  restore .*yazi/theme\.toml -- back from theme\.toml\.bak' && printf '%s\n' "$out" | grep -Eq '^[0-9]+ to do$' \
     && ok "off --dry-run: would rows for the rc link, the renders and the .bak, then the count" || bad "off dry-run rows" "$out"
 printf '%s\n' "$out" | grep -q "^would  rc .*/$rc1 -- spark's hook line kept\$" && ok "off --dry-run: the hook line off would append is a would row" || bad "off dry-run hook row" "$out"
-[ -L "$HOME/$rc1" ] && [ -f "$HOME/.tmux.conf" ] && [ -f "$HOME/.config/yazi/theme.toml.bak" ] && [ -f "$HOME/.config/spark-shell/sgr.sh" ] \
+[ -L "$HOME/$rc1" ] && [ -f "$HOME/.config/spark-shell/sgr.sh" ] && [ -f "$HOME/.config/yazi/theme.toml.bak" ] \
     && ok "off --dry-run: touched nothing (the rc link, the renders and the .bak still there)" || bad "off dry-run wrote" "$(ls -la "$HOME" "$HOME/.config/yazi")"
 out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off)
 _odp=$(printf '%s\n' "$_od" | off_parts would); _oop=$(printf '%s\n' "$out" | off_parts ok)
@@ -1017,7 +995,7 @@ fi
 if [ "$rc1" = .bashrc ]; then
     [ ! -L "$HOME/.bashrc" ] && grep -q yours "$HOME/.bashrc" && ok "off: the rc file came back from .bak" || bad "rc restore" "$(ls -la "$HOME")"
 fi
-[ ! -e "$HOME/.tmux.conf" ] && ok "off: a render with no .bak is removed, never a husk" || bad "render removal"
+[ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && ok "off: a render with no .bak is removed, never a husk" || bad "render removal"
 printf '%s\n' "$_offdry" | grep -qxF "would  rc           $HOME/.local/bin/spark-shell" && [ ! -e "$HOME/.local/bin/spark-shell" ] && [ ! -L "$HOME/.local/bin/spark-shell" ] \
     && ok "off: spark-shell's link on PATH is handed back, and off --dry-run says it would be" || bad "off PATH link" "$(ls -la "$HOME/.local/bin/spark-shell" 2>&1) | $(printf '%s\n' "$_offdry" | grep 'local/bin')"
 [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && ok "off: sgr.sh is gone (the prompt goes plain)" || bad "sgr removal"
@@ -1029,35 +1007,20 @@ printf '%s\n' "$out" | grep -q 'packages stay installed' && ok "off: packages st
 # a second backup never takes the first's place: .bak stays the file off hands back, a later one sits beside it by its time
 fresh
 theme_fixture '#ff5555'
-printf 'first of mine\n' > "$HOME/.tmux.conf"
+mkdir -p "$HOME/.config/spark-shell"
+printf 'first of mine\n' > "$HOME/.config/spark-shell/sgr.sh"
 sh "$SH" on terminal --yes >/dev/null
-printf 'second of mine\n' > "$HOME/.tmux.conf"
+printf 'second of mine\n' > "$HOME/.config/spark-shell/sgr.sh"
 out=$(sh "$SH" on terminal --yes)
-[ "$(cat "$HOME/.tmux.conf.bak")" = 'first of mine' ] && [ "$(cat "$HOME"/.tmux.conf.bak.* 2>/dev/null)" = 'second of mine' ] && printf '%s\n' "$out" | grep -q 'tmux\.conf\.bak\.[0-9]' \
-    && ok "on: a second backup never takes the first's place: .bak stays, the later one beside it by its time, the row says where" || bad "second backup" "$(ls -la "$HOME"/.tmux.conf* 2>&1) $out"
-printf 'second of mine\n' > "$HOME/.tmux.conf"
+[ "$(cat "$HOME/.config/spark-shell/sgr.sh.bak")" = 'first of mine' ] && [ "$(cat "$HOME"/.config/spark-shell/sgr.sh.bak.* 2>/dev/null)" = 'second of mine' ] && printf '%s\n' "$out" | grep -q 'sgr\.sh\.bak\.[0-9]' \
+    && ok "on: a second backup never takes the first's place: .bak stays, the later one beside it by its time, the row says where" || bad "second backup" "$(ls -la "$HOME"/.config/spark-shell/sgr.sh* 2>&1) $out"
+printf 'second of mine\n' > "$HOME/.config/spark-shell/sgr.sh"
 sh "$SH" on terminal --yes >/dev/null
-[ "$(ls "$HOME"/.tmux.conf.bak.* 2>/dev/null | wc -l | tr -d ' ')" = 1 ] && ok "on: a file the same as one kept already is not kept twice (btop writes its conf back on every exit)" || bad "backup twice" "$(ls -la "$HOME"/.tmux.conf* 2>&1)"
+[ "$(ls "$HOME"/.config/spark-shell/sgr.sh.bak.* 2>/dev/null | wc -l | tr -d ' ')" = 1 ] && ok "on: a file the same as one kept already is not kept twice" || bad "backup twice" "$(ls -la "$HOME"/.config/spark-shell/sgr.sh* 2>&1)"
 sh "$SH" off >/dev/null
-[ "$(cat "$HOME/.tmux.conf")" = 'first of mine' ] && ok "off: the first .bak comes back, the file you had before spark-shell" || bad "off first backup" "$(ls -la "$HOME"/.tmux.conf* 2>&1)"
+[ "$(cat "$HOME/.config/spark-shell/sgr.sh")" = 'first of mine' ] && ok "off: the first .bak comes back, the file you had before spark-shell" || bad "off first backup" "$(ls -la "$HOME"/.config/spark-shell/sgr.sh* 2>&1)"
 
-# micro's settings of your own: on adds its colorscheme to a file that names none, and off takes back that line alone; a
-# colorscheme of yours is never touched, by on or by off
 fresh
-theme_fixture '#ff5555'
-mkdir -p "$HOME/.config/micro"; printf '{\n    "tabsize": 4\n}\n' > "$HOME/.config/micro/settings.json"
-sh "$SH" on terminal --yes >/dev/null
-_mc1=$(jq -c -S . "$HOME/.config/micro/settings.json")
-sh "$SH" off >/dev/null
-_mc2=$(jq -c -S . "$HOME/.config/micro/settings.json")
-printf '{"colorscheme": "monokai", "tabsize": 2}\n' > "$HOME/.config/micro/settings.json"
-_mco=$(sh "$SH" on terminal --yes)
-_mc3=$(jq -c -S . "$HOME/.config/micro/settings.json")
-sh "$SH" off >/dev/null
-_mc4=$(jq -c -S . "$HOME/.config/micro/settings.json")
-[ "$_mc1" = '{"colorscheme":"spark-shell","tabsize":4}' ] && [ "$_mc2" = '{"tabsize":4}' ] && [ "$_mc3" = '{"colorscheme":"monokai","tabsize":2}' ] && [ "$_mc4" = "$_mc3" ] \
-    && printf '%s\n' "$_mco" | grep -q 'micro keeps your colorscheme, monokai' \
-    && ok "on and off: micro's settings.json of yours gets the colorscheme line and loses that alone; a colorscheme of yours is left, by both" || bad "micro settings of yours" "$_mc1 | $_mc2 | $_mc3 | $_mc4"
 # No editor or network. Read the installed copy, then check a language change and an edit.
 _spell=$HOME/.config/micro/plug/aspell
 _receipt=$H/spell-state
@@ -1087,6 +1050,24 @@ _dicts=$(. "$REPO/src/packages.sh"; for _fam in debian arch void fedora opensuse
 done)
 [ "$_dicts" = 'aspell-en/aspell-pt-br/aspell-es/aspell-en/aspell-pt/aspell-es/aspell-en/aspell-pt_BR//aspell-en/aspell-pt_BR/aspell-es/aspell-en/aspell-pt_BR/aspell-es/' ] &&
     ok "spell dictionaries: five families, three languages, local Spanish on Void" || bad "spell dictionaries" "$_dicts"
+
+# micro's settings of your own: on adds its colorscheme to a file that names none, and off takes back that line alone; a
+# colorscheme of yours is never touched, by on or by off
+fresh
+theme_fixture '#ff5555'
+mkdir -p "$HOME/.config/micro"; printf '{\n    "tabsize": 4\n}\n' > "$HOME/.config/micro/settings.json"
+sh "$SH" on terminal --yes >/dev/null
+_mc1=$(jq -c -S . "$HOME/.config/micro/settings.json")
+sh "$SH" off >/dev/null
+_mc2=$(jq -c -S . "$HOME/.config/micro/settings.json")
+printf '{"colorscheme": "monokai", "tabsize": 2}\n' > "$HOME/.config/micro/settings.json"
+_mco=$(sh "$SH" on terminal --yes)
+_mc3=$(jq -c -S . "$HOME/.config/micro/settings.json")
+sh "$SH" off >/dev/null
+_mc4=$(jq -c -S . "$HOME/.config/micro/settings.json")
+[ "$_mc1" = '{"colorscheme":"spark-shell","tabsize":4}' ] && [ "$_mc2" = '{"tabsize":4}' ] && [ "$_mc3" = '{"colorscheme":"monokai","tabsize":2}' ] && [ "$_mc4" = "$_mc3" ] \
+    && printf '%s\n' "$_mco" | grep -q 'micro keeps your colorscheme, monokai' \
+    && ok "on and off: micro's settings.json of yours gets the colorscheme line and loses that alone; a colorscheme of yours is left, by both" || bad "micro settings of yours" "$_mc1 | $_mc2 | $_mc3 | $_mc4"
 # a settings.json that is a link, into dotfiles or to nothing, is never written through (red on #258)
 printf '{"tabsize": 8}\n' > "$HOME/dotfiles-micro.json"
 ln -sf "$HOME/dotfiles-micro.json" "$HOME/.config/micro/settings.json"
@@ -1101,27 +1082,28 @@ sh "$SH" on terminal --yes >/dev/null
 # the file from before comes back; so is a file of your own that stands where a render was
 fresh
 theme_fixture '#ff5555'
-printf 'mine before\n' > "$HOME/.tmux.conf"
+mkdir -p "$HOME/.config/spark-shell"
+printf 'mine before\n' > "$HOME/.config/spark-shell/sgr.sh"
 sh "$SH" on terminal --yes >/dev/null
-printf '# a line of mine\n' >> "$HOME/.tmux.conf"; "$(command -v cp)" "$HOME/.tmux.conf" "$H/changed"
+printf '# a line of mine\n' >> "$HOME/.config/spark-shell/sgr.sh"; "$(command -v cp)" "$HOME/.config/spark-shell/sgr.sh" "$H/changed"
 out=$(sh "$SH" off --dry-run)
-printf '%s\n' "$out" | grep -q '^would  keep         .*/\.tmux\.conf -- yours since' && printf '%s\n' "$out" | grep -q '^would  restore .*/\.tmux\.conf -- back from \.tmux\.conf\.bak$' && [ -f "$HOME/.tmux.conf.bak" ] && cmp -s "$HOME/.tmux.conf" "$H/changed" \
+printf '%s\n' "$out" | grep -q '^would  keep         .*/\.config/spark-shell/sgr\.sh -- yours since' && printf '%s\n' "$out" | grep -q '^would  restore .*/\.config/spark-shell/sgr\.sh -- back from sgr\.sh\.bak$' && [ -f "$HOME/.config/spark-shell/sgr.sh.bak" ] && cmp -s "$HOME/.config/spark-shell/sgr.sh" "$H/changed" \
     && ok "off --dry-run: a render changed since has a keep row before its restore row, and nothing is touched" || bad "off dry-run keep" "$out"
 out=$(sh "$SH" off)
-[ "$(cat "$HOME/.tmux.conf")" = 'mine before' ] && [ ! -e "$HOME/.tmux.conf.bak" ] && [ "$(ls "$HOME"/.tmux.conf.bak.* 2>/dev/null | wc -l | tr -d ' ')" = 1 ] && cmp -s "$(ls "$HOME"/.tmux.conf.bak.*)" "$H/changed" \
-    && printf '%s\n' "$out" | grep -q '\.tmux\.conf -- yours since: kept as \.tmux\.conf\.bak\.[0-9]' \
-    && ok "off: a render you changed since is kept beside it by its time, said in a row, and the file from before comes back" || bad "off keeps a changed render" "$(ls -la "$HOME"/.tmux.conf* 2>&1) $out"
-rm -f "$HOME"/.tmux.conf.bak.*
+[ "$(cat "$HOME/.config/spark-shell/sgr.sh")" = 'mine before' ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh.bak" ] && [ "$(ls "$HOME"/.config/spark-shell/sgr.sh.bak.* 2>/dev/null | wc -l | tr -d ' ')" = 1 ] && cmp -s "$(ls "$HOME"/.config/spark-shell/sgr.sh.bak.*)" "$H/changed" \
+    && printf '%s\n' "$out" | grep -q '\.config/spark-shell/sgr\.sh -- yours since: kept as sgr\.sh\.bak\.[0-9]' \
+    && ok "off: a render you changed since is kept beside it by its time, said in a row, and the file from before comes back" || bad "off keeps a changed render" "$(ls -la "$HOME"/.config/spark-shell/sgr.sh* 2>&1) $out"
+rm -f "$HOME"/.config/spark-shell/sgr.sh.bak.*
 sh "$SH" on terminal --yes >/dev/null
-printf 'all mine now\n' > "$HOME/.tmux.conf"
+printf 'all mine now\n' > "$HOME/.config/spark-shell/sgr.sh"
 sh "$SH" off >/dev/null
-[ "$(cat "$HOME/.tmux.conf")" = 'mine before' ] && [ "$(cat "$HOME"/.tmux.conf.bak.* 2>/dev/null)" = 'all mine now' ] \
-    && ok "off: a file of your own where a render stood is kept the same way, never removed" || bad "off keeps your own file" "$(ls -la "$HOME"/.tmux.conf* 2>&1)"
+[ "$(cat "$HOME/.config/spark-shell/sgr.sh")" = 'mine before' ] && [ "$(cat "$HOME"/.config/spark-shell/sgr.sh.bak.* 2>/dev/null)" = 'all mine now' ] \
+    && ok "off: a file of your own where a render stood is kept the same way, never removed" || bad "off keeps your own file" "$(ls -la "$HOME"/.config/spark-shell/sgr.sh* 2>&1)"
 # a render as spark-shell wrote it, with nothing from before: removed, and nothing kept of it
 fresh
 theme_fixture '#ff5555'
 sh "$SH" on terminal --yes >/dev/null; sh "$SH" off >/dev/null
-[ ! -e "$HOME/.tmux.conf" ] && [ "$(ls "$HOME"/.tmux.conf* 2>/dev/null | wc -l | tr -d ' ')" = 0 ] && ok "off: a render as spark-shell wrote it leaves nothing behind" || bad "off clean render" "$(ls -la "$HOME"/.tmux.conf* 2>&1)"
+[ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && [ "$(ls "$HOME"/.config/spark-shell/sgr.sh* 2>/dev/null | wc -l | tr -d ' ')" = 0 ] && ok "off: a render as spark-shell wrote it leaves nothing behind" || bad "off clean render" "$(ls -la "$HOME"/.config/spark-shell/sgr.sh* 2>&1)"
 
 fi
 
@@ -1131,7 +1113,7 @@ fresh
 theme_fixture '#ff55ff'
 ln -s "$SH" "$H/.local/bin/spark-shell"
 sh -c '"$0" on terminal --yes' "$H/.local/bin/spark-shell" >/dev/null 2>&1 || true
-[ -f "$HOME/.tmux.conf" ] && grep -q 'fg=colour13,bold' "$HOME/.tmux.conf" \
+[ -f "$HOME/.config/spark-shell/sgr.sh" ] && grep -q "SPARK_ACCENT_SGR='1;95'" "$HOME/.config/spark-shell/sgr.sh" \
     && ok "a symlinked spark-shell still finds its templates" || bad "symlink invocation" "$(ls -la "$HOME" | head -4)"
 case $(uname -s) in Darwin) r8=.zshrc ;; *) r8=.bashrc ;; esac
 [ -L "$HOME/$r8" ] && [ -e "$HOME/$r8" ] && ok "the rc link resolves (no dangling target)" || bad "rc link dangles" "$(readlink "$HOME/$r8" 2>&1)"
@@ -1142,8 +1124,8 @@ fi
 if want 9; then
 fresh
 sh "$SH" on terminal --yes >/dev/null
-grep -q 'fg=colour4,bold' "$HOME/.tmux.conf" && grep -q 'pane-border-style "fg=colour7"' "$HOME/.tmux.conf" \
-    && ok "no theme.env: accent blue (colour4), muted white (colour7)" || bad "name defaults" "$(grep -n color "$HOME/.tmux.conf" | head -3)"
+
+
 grep -q "SPARK_ACCENT_SGR='1;34'" "$HOME/.config/spark-shell/sgr.sh" && grep -q "SPARK_MUTED_SGR='37'" "$HOME/.config/spark-shell/sgr.sh" \
     && ok "no theme.env: sgr.sh says blue (1;34) and white (37)" || bad "sgr defaults" "$(cat "$HOME/.config/spark-shell/sgr.sh")"
 st=$(sh "$SH" status); printf '%s\n' "$st" | grep -q "none: the terminal's own 16 colors -- accent slot 4, muted slot 7 (SGR 1;34 / 37)" && ok "status: no theme.env, the slots still named" || bad "status none" "$(printf '%s\n' "$st" | grep theme)"
@@ -1341,27 +1323,13 @@ if [ -n "${SPARK:-}" ] && ls "$SPARK"/themes/*.env >/dev/null 2>&1; then
         st=$(sh "$SH" status)
         allplain=1
         for rel in $RENDERS; do plain "$HOME/$rel" || allplain=0; done
-        [ "$allplain" = 1 ] && grep -Eq 'fg=color(1[0-5]|[0-9]),bold' "$HOME/.tmux.conf" \
+        [ "$allplain" = 1 ] && grep -Eq "SPARK_ACCENT_SGR='1;[39][0-7]'" "$HOME/.config/spark-shell/sgr.sh" \
             && ok "$name: renders plain, $(printf '%s\n' "$st" | sed -n 's/.*read: \(accent color[0-9]*, muted color[0-9]*\).*/\1/p')" \
-            || bad "$name: not plain or no accent slot" "$(grep -rnE '#[0-9a-fA-F]{6}' "$HOME/.tmux.conf" "$HOME/.config" | head -2)"
+            || bad "$name: not plain or no accent slot" "$(grep -rnE '#[0-9a-fA-F]{6}' "$HOME/.config/spark-shell/sgr.sh" "$HOME/.config" | head -2)"
     done
 else
     printf '  NOTICE: SPARK unset -- spark'"'"'s palettes not exercised (SPARK=/path/to/spark sh test/shell_test.sh)\n'
 fi
-# the key spark's next release stops writing: a theme.env without
-# THEME_BTOP renders the same look, so both orders work meanwhile
-fresh
-theme_fixture '#aa0000'
-sh "$SH" on terminal --yes >/dev/null
-with=$(sed "s|$H|HOME|g" "$HOME/.tmux.conf")
-fresh
-theme_fixture '#aa0000'
-grep -v '^THEME_BTOP=' "$HOME/.config/spark/theme.env" > "$H/theme.env" && mv "$H/theme.env" "$HOME/.config/spark/theme.env"
-st=0; out=$(sh "$SH" on terminal --yes 2>&1) || st=$?
-[ "$st" -eq 0 ] && [ "$(sed "s|$H|HOME|g" "$HOME/.tmux.conf")" = "$with" ] \
-    && ! grep -q 'color_theme\|THEME_BTOP' "$HOME/.config/btop/btop.conf" \
-    && sh "$SH" status | grep 'in use: accent slot 1, muted slot 8' >/dev/null \
-    && ok "theme.env without THEME_BTOP: the same render, no color_theme line in btop.conf" || bad "theme.env without THEME_BTOP" "st=$st $out"
 
 fi
 
@@ -1854,13 +1822,13 @@ out=$(sh "$SH" follow)
 [ -z "$out" ] && ok "follow: nothing to say right after on (the palette was seen)" || bad "follow after on" "$out"
 theme_fixture '#ee8800'
 out=$(sh "$SH" follow)
-printf '%s\n' "$out" | grep -q '^spark-shell: [0-9]* files updated for the new palette\.$' && grep -q 'fg=colour3,bold' "$HOME/.tmux.conf" && grep -q "SPARK_ACCENT_SGR='1;33'" "$HOME/.config/spark-shell/sgr.sh" \
+printf '%s\n' "$out" | grep -q '^spark-shell: [0-9]* files updated for the new palette\.$' && grep -q "SPARK_ACCENT_SGR='1;33'" "$HOME/.config/spark-shell/sgr.sh" \
     && ok "follow: a changed palette re-renders the look, one line says so" || bad "follow changed" "$out"
 out=$(sh "$SH" follow)
 [ -z "$out" ] && ok "follow: quiet when the palette did not change since" || bad "follow quiet" "$out"
 rm -f "$HOME/.config/spark/theme.env"
 out=$(sh "$SH" follow)
-printf '%s\n' "$out" | grep -q 'updated for the new palette' && grep -q 'fg=colour4,bold' "$HOME/.tmux.conf" && ok "follow: theme none (no theme.env) is a change too" || bad "follow none" "$out"
+printf '%s\n' "$out" | grep -q 'updated for the new palette' && grep -q "SPARK_ACCENT_SGR='1;34'" "$HOME/.config/spark-shell/sgr.sh" && ok "follow: theme none (no theme.env) is a change too" || bad "follow none" "$out"
 grep -q 'spark-shell follow' "$REPO/template/linux/.bash_profile" && grep -q 'spark-shell follow' "$REPO/template/macos/.zprofile" && ok "the login profiles run spark-shell follow" || bad "profiles follow"
 
 # --- the wallpaper: a verb that sets and applies; gaps and a translucent foot
@@ -2001,7 +1969,7 @@ grep -qxF 'bindsym $mod+Prior workspace prev' "$swt" && grep -qxF 'bindsym $mod+
     && grep -qxF 'bindsym $mod+Shift+Next move container to workspace next, workspace next' "$swt" && grep -qxF 'bindsym $mod+Shift+Prior move container to workspace prev, workspace prev' "$swt" \
     && [ -z "$(awk '$1 == "bindsym" { print ($2 ~ /^--/) ? $2 " " $3 : $2 }' "$swt" | sort | uniq -d)" ] \
     && ok "sway template: Super+PageUp/PageDown the workspace before or after, with Shift the window along; no key bound twice (#185)" || bad "sway workspace keys" "$(awk '$1 == "bindsym" { print ($2 ~ /^--/) ? $2 " " $3 : $2 }' "$swt" | sort | uniq -d)"
-grep -v '^#' "$REPO/template/.config/sway/config" | grep -q 'tmux' && bad "sway: a window starts tmux (it runs the login shell)" || ok "sway template: a new foot runs the login shell, never tmux"
+
 # the first terminal is a terminal like any other: its line runs nothing after it, so closing it or typing exit there
 # ends no session (it did before, with no question); swaymsg exit stands on the log out key's line alone
 grep -q '^exec \$term -e @REPO@/spark-shell desktop --first$' "$REPO/template/.config/sway/config" \
@@ -2337,10 +2305,10 @@ EOF
     [ "$st" -eq 0 ] && head -1 "$swlog" | grep -q '^workspace number 7$' && grep -q '^fullscreen enable$' "$swlog" && [ "$(jq -r .main.fullscreen "$layout_last")" = true ] \
         && ok "layout WORDS with workspace 7 and fullscreen: that workspace, and fullscreen, by the words themselves (the model had said false)" || bad "words decide" "st=$st $out $(cat "$swlog")"
     # every window tied to words of the need (its quote): notes -> micro stays, firefox stays, a shell for "fullscreen" or for nothing is padding and only suggested
-    printf '#!/bin/sh\nprintf "{\\"why\\": \\"notes beside the browser\\", \\"main\\": {\\"app\\": \\"firefox\\", \\"quote\\": \\"Firefox\\", \\"args\\": \\"\\"}, \\"side\\": [{\\"app\\": \\"micro\\", \\"quote\\": \\"notes\\", \\"args\\": \\"\\"}, {\\"app\\": \\"shell\\", \\"quote\\": \\"fullscreen\\", \\"args\\": \\"\\"}, {\\"app\\": \\"btop\\", \\"quote\\": \\"\\", \\"args\\": \\"\\"}, {\\"app\\": \\"player\\", \\"quote\\": \\"some music\\", \\"args\\": \\"\\"}]}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
+    printf '#!/bin/sh\nprintf "{\\"why\\": \\"notes beside the browser\\", \\"main\\": {\\"app\\": \\"firefox\\", \\"quote\\": \\"Firefox\\", \\"args\\": \\"\\"}, \\"side\\": [{\\"app\\": \\"micro\\", \\"quote\\": \\"notes\\", \\"args\\": \\"\\"}, {\\"app\\": \\"shell\\", \\"quote\\": \\"fullscreen\\", \\"args\\": \\"\\"}, {\\"app\\": \\"stat\\", \\"quote\\": \\"\\", \\"args\\": \\"\\"}, {\\"app\\": \\"player\\", \\"quote\\": \\"some music\\", \\"args\\": \\"\\"}]}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
     : > "$swlog"; st=0; out=$(sh "$SH" layout "notes and Firefox fullscreen" 2>&1) || st=$?
-    [ "$st" -eq 0 ] && grep -q '^exec firefox' "$swlog" && grep -q '^exec foot -e micro' "$swlog" && ! grep -q 'btop\|player\|exec foot$' "$swlog" && printf '%s\n' "$out" | grep -q 'also suggested: shell and player' \
-        && ok "layout: a window tied to words of the need opens (micro for notes); one tied to the layout's own word, to nothing, or to words the need lacks is padding, only suggested (btop is not even on this list)" || bad "grounded" "st=$st $out $(cat "$swlog")"
+    [ "$st" -eq 0 ] && grep -q '^exec firefox' "$swlog" && grep -q '^exec foot -e micro' "$swlog" && ! grep -q 'stat\|player\|exec foot$' "$swlog" && printf '%s\n' "$out" | grep -q 'also suggested: shell and player' \
+        && ok "layout: a window tied to words of the need opens (micro for notes); one tied to the layout's own word, to nothing, or to words the need lacks is padding, only suggested (stat is not even on this list)" || bad "grounded" "st=$st $out $(cat "$swlog")"
     # his layout (#45): "a terminal window" asks for a terminal, so the shell the model ties to those words opens; terminal grounds a shell and no other window
     printf '#!/bin/sh\nprintf "{\\"why\\": \\"three side by side\\", \\"main\\": {\\"app\\": \\"firefox\\", \\"quote\\": \\"firefox\\", \\"args\\": \\"\\"}, \\"side\\": [{\\"app\\": \\"micro\\", \\"quote\\": \\"micro\\", \\"args\\": \\"\\"}, {\\"app\\": \\"shell\\", \\"quote\\": \\"a terminal window\\", \\"args\\": \\"\\"}]}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
     : > "$swlog"; st=0; out=$(sh "$SH" layout "firefox, micro, a terminal window" 2>&1) || st=$?
@@ -2575,8 +2543,8 @@ fi
 # --- 17. sbom and the apps a desk may open --------------------------------
 if want 17; then
 # a fake pacman answers -Qi (three packages) and -Ql (their files); the
-# entries are the fixture's (layout_stubs) plus the tmux entry that `on`
-# renders with DESKTOP=sway; fzf is a stub (the picker is asked with no
+# entries are the fixture's (layout_stubs);
+# fzf is a stub (the picker is asked with no
 # terminal, so it never runs); jq is the real one. ID=arch is pinned per
 # call, so `on` keeps the fixture's todo packages row. Linux-guarded like
 # 14-16. The fake -Ql maps gimp's entry to the fixture's applications dir,
@@ -2613,10 +2581,7 @@ if [ "$(uname -s)" = Darwin ]; then
     printf '%s\n' "$ck" | grep -q '^ok     apps         na (' && ok "macOS: the check apps row says na" || bad "macOS check apps" "$(printf '%s\n' "$ck" | grep apps)"
 else
     sh "$SH" on terminal --yes >/dev/null
-    tmuxd=$HOME/.local/share/applications/spark-shell-tmux.desktop
-    [ -f "$tmuxd" ] && head -1 "$tmuxd" | grep -q '^# rendered by spark-shell' && grep -q '^Exec=tmux$' "$tmuxd" && grep -q '^Terminal=true$' "$tmuxd" \
-        && ok "on with DESKTOP=sway: tmux declares itself (spark-shell-tmux.desktop, marked, Exec=tmux, Terminal=true)" || bad "tmux entry" "$(cat "$tmuxd" 2>&1)"
-    plain "$tmuxd" && ok "tmux entry: plain (no hex, ASCII)" || bad "tmux entry not plain"
+
     # the table and the kinds: the counts line, exit 0, one row per package
     st=0; out=$(SPARK_OS_RELEASE=$H/os-arch sh "$SH" sbom 2>&1) || st=$?
     [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^1 apps, 1 tools, 1 parts -- an app is a package with a desktop entry (spark-shell apps chooses the allowed apps)$' \
@@ -2691,34 +2656,32 @@ else
         [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q 'nothing changed' && cmp -s "$apps_file" "$H/apps.before" && ok "apps: Esc leaves the file as it was" || bad "apps esc" "st=$st $out"
         rm -f "$apps_file" "$HOME/fzf.rows" "$HOME/fzf.args"
     fi
-    # status and check, unmarked: every entry (the five fixtures and tmux)
+    # status and check, unmarked: every entry (the five fixtures)
     st=$(sh "$SH" status); printf '%s\n' "$st" | grep -q '^  apps  all  *every app with a desktop entry (spark-shell apps picks the allowed apps)$' && ok "status: the apps row says all, every app with a desktop entry" || bad "status apps unmarked" "$(printf '%s\n' "$st" | grep apps)"
-    ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^ok     apps         6 apps installed, all allowed (spark-shell apps chooses)$' \
-        && ok "check: the apps row counts the entries (five fixtures and tmux), all allowed" || bad "check apps unmarked" "$(printf '%s\n' "$ck" | grep apps)"
-    # the unmarked inventory: tmux in its entry's words, a terminal app
+    ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^ok     apps         5 apps installed, all allowed (spark-shell apps chooses)$' \
+        && ok "check: the apps row counts the entries (five fixtures), all allowed" || bad "check apps unmarked" "$(printf '%s\n' "$ck" | grep apps)"
+
     rm -f "$argv"
     SWAYSOCK=/tmp/x WAYLAND_DISPLAY=wayland-1 sh "$SH" layout "$need" >/dev/null 2>&1 || true
-    if command -v tmux >/dev/null 2>&1; then
-        grep -q 'tmux: A shell with panes, sessions and the status line' "$argv" && ok "inventory unmarked: tmux in its entry's words" || bad "inventory tmux" "$(grep -o 'tmux[^;]*' "$argv" 2>&1)"
-    fi
+
     grep -q 'gimp-3.0: Create images and edit photographs' "$argv" && ! grep -q 'gimp:' "$argv" && ok "inventory unmarked: an entry's Exec name, never the package name (gimp-3.0, not gimp)" || bad "inventory gimp" "$(grep -o 'gimp[^;]*' "$argv" 2>&1)"
     # marked: the names, the rows; a name that is gone is a FAIL with the remedy
     printf '# mine\nreader: my browser\nmicro\n' > "$apps_file"
     st=$(sh "$SH" status); printf '%s\n' "$st" | grep -q '^  apps  2 allowed  *reader, micro (spark-shell apps)$' && ok "status: the apps row counts and names the allowed apps" || bad "status apps marked" "$(printf '%s\n' "$st" | grep apps)"
-    ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^ok     apps         2 allowed apps, 6 apps installed$' && ok "check: ok apps when every allowed name is here" || bad "check apps marked" "$(printf '%s\n' "$ck" | grep apps)"
+    ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^ok     apps         2 allowed apps, 5 apps installed$' && ok "check: ok apps when every allowed name is here" || bad "check apps marked" "$(printf '%s\n' "$ck" | grep apps)"
     printf 'reader: my browser\nmicro\nghost\n' > "$apps_file"
     ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^FAIL   apps         allowed but not here: ghost -- spark-shell apps$' && ok "check: FAIL apps naming the allowed name that is gone, the remedy is spark-shell apps" || bad "check apps gone" "$(printf '%s\n' "$ck" | grep apps)"
     rm -f "$apps_file"
-    # off hands the tmux entry back
+
     sh "$SH" off >/dev/null
-    [ ! -e "$tmuxd" ] && ok "off: the tmux entry is gone (no .bak: there was none before)" || bad "tmux entry off" "$(ls "$HOME/.local/share/applications")"
+
     printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"   # off set DESKTOP=none, and check counts apps on a desktop alone
-    ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^ok     apps         5 apps installed, all allowed' && ok "check after off: tmux is out of the count (five entries)" || bad "check apps after off" "$(printf '%s\n' "$ck" | grep apps)"
+    ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^ok     apps         5 apps installed, all allowed' && ok "check after off: the count is unchanged (five entries)" || bad "check apps after off" "$(printf '%s\n' "$ck" | grep apps)"
     printf 'DESKTOP=none\n' > "$HOME/.config/spark-shell/config"
     ck=$(sh "$SH" check || true); printf '%s\n' "$ck" | grep -q '^ok     apps         na (no desktop)$' && ok "check: apps na with DESKTOP=none" || bad "check apps none" "$(printf '%s\n' "$ck" | grep apps)"
 fi
-grep -q '^Exec=tmux$' "$REPO/template/.local/share/applications/spark-shell-tmux.desktop" && grep -q '^Terminal=true$' "$REPO/template/.local/share/applications/spark-shell-tmux.desktop" \
-    && ok "template: spark-shell-tmux.desktop runs tmux in a terminal" || bad "tmux template"
+
+
 # the same table through rpm, the one database under Fedora's dnf and openSUSE's zypper: rpm -qa the rows, rpm -ql the files, dnf alone remembers who asked for a package
 if [ "$(uname -s)" != Darwin ]; then
     fresh; desktop_stubs
@@ -2757,35 +2720,35 @@ fi
 
 fi
 
-# --- 18. rooms: the same desk as a tmux session --------------------------
+# --- 18. terminal layouts: preview the allowed commands on a pipe --------
 if want 18; then
-# No sway here (SWAYSOCK unset): a desk plays as rooms through a fake
-# tmux that logs each call as one line; has-session finds a session
-# only while $H/tmux.has exists. newsboat, w3m and aerc are stubs, mpv
-# is absent on purpose, the spark and swaymsg stubs are 16's. Not
-# uname-guarded: rooms run on macOS too; only the two forms that start
-# or address sway are Linux's.
+
 fresh
 desktop_stubs
 layout_stubs
 rooms_stubs
-unset SWAYSOCK WAYLAND_DISPLAY TMUX EDITOR
+unset SWAYSOCK WAYLAND_DISPLAY EDITOR
 need='photo editing for instagram and x'; sname=photo-editing-for-instagram-and-x
-argv=$H/.local/state/spark.argv; swlog=$H/.local/state/swaymsg.log; tlog=$H/.local/state/tmux.log
+argv=$H/.local/state/spark.argv; swlog=$H/.local/state/swaymsg.log; tlog=$H/.local/state/rooms.log
 layout_last=$H/.local/state/spark-shell/layout.last; desks=$H/.config/spark-shell/layouts
+room_lines() {
+    printf '%s\n' "$out" | sed -n 's/^  window /window /p' > "$tlog"
+    out=$(printf '%s\n' "$out" | sed '/^  window /d; /^  session /d')
+}
 # a need with no sway: the rooms player, the terminal apps offered, one room per app that is one
-st=0; out=$(sh "$SH" layout "$need" 2>&1) || st=$?
+st=0; out=$(sh "$SH" layout -v "$need" 2>&1) || st=$?
+room_lines
 [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q "^layout> $need\$" && printf '%s\n' "$out" | grep -q '^  photo work in gimp with the two feeds' \
-    && ok "tmux windows: words with no sway open as tmux windows: exit 0, the layout> line, the why" || bad "rooms need" "st=$st $out"
-printf '%s\n' "has-session -t =$sname" "new-session -d -s $sname -n micro micro" > "$H/expected.rooms"
-cmp -s "$tlog" "$H/expected.rooms" && ok "rooms: tmux got has-session, then one new-session with micro as its first window, nothing else" || bad "rooms tmux log" "$(cat "$tlog" 2>&1)"
+    && ok "rooms: the layout line and the why" || bad "rooms need" "st=$st $out"
+[ "$(cat "$tlog")" = "window micro micro" ] && ok "rooms: just one allowed window" || bad "rooms preview" "$out"
+
 printf '%s\n' "$out" | grep -q '^  gimp-3.0 -- needs the desktop$' && printf '%s\n' "$out" | grep -q '^  firefox https://instagram.com -- needs the desktop$' && printf '%s\n' "$out" | grep -q '^  micro$' \
     && ok "rooms: a graphical app is one line (needs the desktop), a terminal app runs" || bad "rooms outcome lines" "$out"
-printf '%s\n' "$out" | grep -q '^  refused  window ghostapp ghostapp  (ghostapp is not on this machine)$' && ok "rooms: the gate reads a tmux window line like an exec" || bad "rooms gate" "$out"
-printf '%s\n' "$out" | grep -q "^tmux session $sname -- spark-shell layout save NAME saves it\$" && printf '%s\n' "$out" | grep -q "^tmux session $sname -- tmux attach-session -t $sname joins it\$" \
-    && ok "rooms: the closing line names the session and keep; on a pipe, the line that joins them" || bad "rooms closing" "$out"
-grep -q 'attach-session\|switch-client' "$tlog" && bad "rooms: attached on a pipe" "$(cat "$tlog")" || ok "rooms: no attach on a pipe"
-grep -q '^A layout of tmux windows: the apps for one need, each in a terminal window, on a [0-9]*x[0-9]* terminal\. ' "$argv" && ok "rooms brief: tmux windows, a terminal, its columns and lines" || bad "rooms brief" "$(grep -o 'A layout[^.]*' "$argv")"
+printf '%s\n' "$out" | grep -q '^  refused  window ghostapp ghostapp  (ghostapp is not on this machine)$' && ok "rooms: the gate reads a terminal window line like an exec" || bad "rooms gate" "$out"
+printf '%s\n' "$out" | grep -q "^terminal layout $sname -- spark-shell layout save NAME saves it\$" && ok "rooms: the closing line names the layout" || bad "rooms line" "$out"
+
+
+grep -q '^A layout of terminal windows: the apps for one need, each in a terminal window, on a [0-9]*x[0-9]* terminal\. ' "$argv" && ok "rooms brief: terminal windows, a terminal, its columns and lines" || bad "rooms brief" "$(grep -o 'A layout[^.]*' "$argv")"
 grep -q 'micro: Micro' "$argv" && grep -q 'shell: a terminal with a prompt' "$argv" && ! grep -q 'gimp-3.0\|firefox\|"screen"\|on one screen\|on screens' "$argv" \
     && ok "rooms brief: the terminal apps and shell only; no graphical app, no screen field, no screens" || bad "rooms brief apps" "$(grep -o 'Apps on this machine[^.]*' "$argv")"
 jq -e --arg w "$need" '.words == $w and .main.app == "gimp-3.0"' "$layout_last" >/dev/null 2>&1 && ok "rooms: layout.last is the same JSON shape (keep works the same)" || bad "rooms layout.last" "$(cat "$layout_last" 2>&1)"
@@ -2797,18 +2760,7 @@ rm -f "$argv"
 rm -f "$argv"
 sh "$SH" layout 'notes\nand a backslash' >/dev/null 2>&1 || true
 [ "$(tail -1 "$argv")" = 'write the layout for this need: notes\nand a backslash' ] && ok "a need with a literal backslash reaches the model byte-exact" || bad "backslash need" "$(tail -1 "$argv" 2>&1)"
-# inside tmux: switch-client; a session already open is joined, not built again
-: > "$tlog"
-st=0; out=$(TMUX=/x sh "$SH" layout "$need" --terminal 2>&1) || st=$?
-[ "$st" -eq 0 ] && [ "$(tail -1 "$tlog")" = "switch-client -t =$sname" ] && ok "inside tmux (TMUX set, --terminal): switch-client to the session" || bad "rooms switch" "st=$st $(cat "$tlog")"
-: > "$tlog"
-st=0; out=$(TMUX=/x sh "$SH" desktop "$need" --rooms 2>&1) || st=$?
-[ "$st" -eq 0 ] && [ "$(tail -1 "$tlog")" = "switch-client -t =$sname" ] && printf '%s\n' "$out" | grep -q "^layout> $need\$" && ok "old spellings: desktop WORDS --rooms still opens the tmux windows" || bad "alias rooms" "st=$st $out $(cat "$tlog")"
-touch "$H/tmux.has"; : > "$tlog"
-st=0; out=$(sh "$SH" layout "$need" 2>&1) || st=$?
-[ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q "^  the tmux session $sname is open already\$" && ! grep -q 'new-session' "$tlog" \
-    && ok "rooms open already: said in one line, no session built, joined" || bad "rooms has-session" "st=$st $out $(cat "$tlog")"
-rm -f "$H/tmux.has"
+
 # a kept desk named studio; shell and editor are desk words
 mkdir -p "$desks"
 cat > "$desks/studio" <<'EOF2'
@@ -2821,19 +2773,22 @@ cat > "$desks/studio" <<'EOF2'
           {"app": "aerc", "args": ""}]}
 EOF2
 : > "$tlog"; rm -f "$argv"
-st=0; out=$(sh "$SH" layout studio 2>&1) || st=$?
-printf '%s\n' 'has-session -t =studio' 'new-session -d -s studio -n shell' 'new-window -t =studio -n editor micro' 'new-window -t =studio -n newsboat newsboat' 'new-window -t =studio -n w3m w3m duckduckgo.com' 'new-window -t =studio -n aerc aerc' > "$H/expected.studio"
+st=0; out=$(sh "$SH" layout -v studio 2>&1) || st=$?
+room_lines
+printf '%s\n' 'window shell' 'window editor micro' 'window newsboat newsboat' 'window w3m w3m duckduckgo.com' 'window aerc aerc' > "$H/expected.studio"
 [ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.studio" && [ ! -e "$argv" ] \
     && ok "desktop studio: the session with a bare shell window, then one window per room, the editor micro with EDITOR unset; no model call" || bad "studio play" "st=$st $out $(cat "$tlog")"
 printf '%s\n' "$out" | grep -q '^layout> studio$' && printf '%s\n' "$out" | grep -q '^  a shell, the editor, the feeds' && printf '%s\n' "$out" | grep -q '^  editor micro$' && printf '%s\n' "$out" | grep -q '^  w3m duckduckgo.com$' \
-    && printf '%s\n' "$out" | grep -q '^tmux session studio -- the saved layout studio$' && ok "layout studio: the layout> line, the why, one line per window, the closing line" || bad "studio lines" "$out"
+    && printf '%s\n' "$out" | grep -q '^terminal layout studio -- the saved layout studio$' && ok "layout studio: the layout> line, the why, one line per window, the closing line" || bad "studio lines" "$out"
 printf '#!/bin/sh\n:\n' > "$H/.local/bin/nano"; chmod +x "$H/.local/bin/nano"   # the containers have no nano; a kept desk runs what is on PATH
 : > "$tlog"
-st=0; out=$(EDITOR=/usr/bin/nano sh "$SH" layout studio 2>&1) || st=$?
-grep -q '^new-window -t =studio -n editor nano$' "$tlog" && ok "editor is EDITOR's basename (nano)" || bad "editor nano" "$(cat "$tlog")"
+st=0; out=$(EDITOR=/usr/bin/nano sh "$SH" layout -v studio 2>&1) || st=$?
+room_lines
+grep -q '^window editor nano$' "$tlog" && ok "editor is EDITOR's basename (nano)" || bad "editor nano" "$(cat "$tlog")"
 rm -f "$H/.local/bin/nano"; : > "$tlog"
-st=0; out=$(EDITOR=/usr/bin/nosucheditor sh "$SH" layout studio 2>&1) || st=$?
-[ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^  refused  window editor nosucheditor  (nosucheditor is not on this machine)$' && grep -q '^new-window -t =studio -n newsboat newsboat$' "$tlog" \
+st=0; out=$(EDITOR=/usr/bin/nosucheditor sh "$SH" layout -v studio 2>&1) || st=$?
+room_lines
+[ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^  refused  window editor nosucheditor  (nosucheditor is not on this machine)$' && grep -q '^window newsboat newsboat$' "$tlog" \
     && ok "EDITOR naming a program that is not here: its room is refused, the rest opens" || bad "editor absent" "st=$st $out"
 mkdir -p "$H/noed"; : > "$HOME/no-text-app"   # a PATH with everything but micro and vi (this machine may have the real ones), and no text application named by the system
 for d in $(printf '%s' "$PATH" | tr ':' ' '); do
@@ -2841,35 +2796,39 @@ for d in $(printf '%s' "$PATH" | tr ':' ' '); do
     for f in "$d"/*; do n=${f##*/}; if [ "$n" != micro ] && [ "$n" != vi ] && [ -x "$f" ] && [ ! -e "$H/noed/$n" ]; then ln -s "$f" "$H/noed/$n"; fi; done
 done
 : > "$tlog"
-st=0; out=$(PATH=$H/noed sh "$SH" layout studio 2>&1) || st=$?
-[ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -qx '  editor -- no editor on this machine: set EDITOR in ~/.config/spark-shell/rc' && ! grep -q ' -n editor' "$tlog" \
-    && grep -q '^new-session -d -s studio -n shell$' "$tlog" && grep -q '^new-window -t =studio -n newsboat newsboat$' "$tlog" \
+st=0; out=$(PATH=$H/noed sh "$SH" layout -v studio 2>&1) || st=$?
+room_lines
+[ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -qx '  editor -- no editor on this machine: set EDITOR in ~/.config/spark-shell/rc' && ! grep -q '^window editor ' "$tlog" \
+    && grep -q '^window shell$' "$tlog" && grep -q '^window newsboat newsboat$' "$tlog" \
     && ok "no EDITOR, no text application, no vi: that one window is skipped in one line, the rest opens" || bad "no editor" "st=$st $out $(cat "$tlog")"
 printf '#!/bin/sh\n:\n' > "$H/noed/vi"; chmod +x "$H/noed/vi"   # a vi of our own: the containers may lack one
 : > "$tlog"
-st=0; out=$(PATH=$H/noed sh "$SH" layout studio 2>&1) || st=$?
-[ "$st" -eq 0 ] && grep -q '^new-window -t =studio -n editor vi$' "$tlog" && ! printf '%s\n' "$out" | grep -q 'no editor' \
+st=0; out=$(PATH=$H/noed sh "$SH" layout -v studio 2>&1) || st=$?
+room_lines
+[ "$st" -eq 0 ] && grep -q '^window editor vi$' "$tlog" && ! printf '%s\n' "$out" | grep -q 'no editor' \
     && ok "no EDITOR and no text application: the editor is vi when vi is here" || bad "editor vi" "st=$st $out $(cat "$tlog")"
 rm -f "$HOME/no-text-app"; : > "$tlog"
-st=0; out=$(PATH=$H/noed sh "$SH" layout studio 2>&1) || st=$?
-[ "$st" -eq 0 ] && grep -q '^new-window -t =studio -n editor micro$' "$tlog" && ! printf '%s\n' "$out" | grep -q 'no editor' \
+st=0; out=$(PATH=$H/noed sh "$SH" layout -v studio 2>&1) || st=$?
+room_lines
+[ "$st" -eq 0 ] && grep -q '^window editor micro$' "$tlog" && ! printf '%s\n' "$out" | grep -q 'no editor' \
     && ok "no EDITOR: the editor is the program your system opens text with (xdg-mime names micro's entry), never a guess (#115)" || bad "editor system" "st=$st $out $(cat "$tlog")"
 st=0; out=$(sh "$SH" layout studio -v 2>&1) || st=$?
 printf '%s\n' "$out" | grep -q '^  window shell$' && printf '%s\n' "$out" | grep -q '^  window editor micro$' && printf '%s\n' "$out" | grep -q '^  window w3m w3m duckduckgo.com$' \
-    && ok "-v shows the tmux lines (window NAME [CMD ARGS])" || bad "rooms verbose" "$out"
+    && ok "-v shows the terminal lines (window NAME [CMD ARGS])" || bad "rooms verbose" "$out"
 printf '%s\n' "$out" | grep -q '^  session studio$' && ok "-v: the session line" || bad "rooms verbose session" "$out"
 printf '{"words": "pipe", "main": {"app": "w3m", "args": "a|b"}}\n' > "$desks/pipe"; : > "$tlog"
-st=0; out=$(sh "$SH" layout pipe 2>&1) || st=$?
-[ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -qF '  refused  window w3m w3m a|b  (shell syntax' && ! grep -q 'new-session' "$tlog" && printf '%s\n' "$out" | grep -q 'nothing ran$' \
+st=0; out=$(sh "$SH" layout -v pipe 2>&1) || st=$?
+room_lines
+[ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -qF '  refused  window w3m w3m a|b  (shell syntax' && ! grep -q 'window' "$tlog" && printf '%s\n' "$out" | grep -q 'nothing ran$' \
     && ok "a kept desk edited by hand: shell syntax in a room is refused; with no room left, nothing ran" || bad "rooms pipe" "st=$st $out"
-# --terminal inside sway: the session is built, then a foot window of its own on a fresh workspace
+# --terminal inside sway: a foot window per room on a fresh workspace
 export SWAYSOCK=$H/sway.sock; : > "$tlog"; rm -f "$swlog"
 st=0; out=$(sh "$SH" layout studio --terminal 2>&1) || st=$?
-[ "$st" -eq 0 ] && grep -q '^new-session -d -s studio -n shell$' "$tlog" && [ "$(head -1 "$swlog")" = 'workspace number 3' ] && [ "$(tail -1 "$swlog")" = 'exec foot -e tmux attach-session -t =studio' ] \
-    && ! grep -q 'attach-session\|switch-client' "$tlog" && ok "--terminal inside sway: the tmux windows built, then workspace 3 and one foot that attaches to them" || bad "rooms in sway" "st=$st $out $(cat "$swlog" "$tlog" 2>&1)"
+[ "$st" -eq 0 ] && [ "$(head -1 "$swlog")" = 'workspace number 3' ] && grep -qx 'exec foot' "$swlog" && grep -qx 'exec foot -e newsboat' "$swlog" && grep -qx 'exec foot -e aerc' "$swlog" \
+    && ok "rooms inside sway: one foot per room" || bad "rooms on sway" "$out $(cat "$swlog")"
 : > "$tlog"; rm -f "$swlog"
 st=0; out=$(sh "$SH" desktop studio --rooms 2>&1) || st=$?
-[ "$st" -eq 0 ] && grep -q '^new-session -d -s studio -n shell$' "$tlog" && [ "$(tail -1 "$swlog")" = 'exec foot -e tmux attach-session -t =studio' ] \
+[ "$st" -eq 0 ] && [ "$(head -1 "$swlog")" = 'workspace number 3' ] && grep -qx 'exec foot' "$swlog" && grep -qx 'exec foot -e newsboat' "$swlog" && grep -qx 'exec foot -e aerc' "$swlog" \
     && ok "old spellings: desktop NAME --rooms inside sway, the same as layout NAME --terminal" || bad "alias rooms in sway" "st=$st $out $(cat "$swlog" "$tlog" 2>&1)"
 unset SWAYSOCK
 # the saved layouts live in layouts/; the old desks/ folder is not read, not moved, not deleted
@@ -2897,90 +2856,102 @@ st=0; out=$(sh "$SH" desktop --ask </dev/null 2>&1) || st=$?
 [ "$st" -eq 0 ] && printf '%s\n' "$out" | sed -n 1p | grep -q '^layout     ' && [ ! -e "$argv" ] \
     && ok "old spellings: desktop --ask is the panel with the layouts first" || bad "alias ask" "st=$st $out"
 # named apps open, the others are suggestions: the model answers $HOME/answer.json
-printf '[Desktop Entry]\nName=btop\nComment=Resource monitor\nExec=btop\nTerminal=true\nType=Application\n' > "$XDG_DATA_HOME/applications/btop.desktop"
-for t in btop vi; do printf '#!/bin/sh\n:\n' > "$H/.local/bin/$t"; chmod +x "$H/.local/bin/$t"; done
-printf '{"why": "vi to write, btop to watch, a shell", "main": {"app": "vi", "args": "", "width": 70}, "side": [{"app": "btop", "args": ""}, {"app": "shell", "args": ""}]}\n' > "$H/answer.json"
-wname=writing-with-vi-and-the-prompt-shell; : > "$tlog"
-st=0; out=$(sh "$SH" layout "writing with vi and the prompt shell" 2>&1) || st=$?
-printf '%s\n' "has-session -t =$wname" "new-session -d -s $wname -n vi vi" "new-window -t =$wname -n shell" > "$H/expected.named"
+printf '[Desktop Entry]\nName=meter\nComment=Resource monitor\nExec=meter\nTerminal=true\nType=Application\n' > "$XDG_DATA_HOME/applications/meter.desktop"
+for t in meter vi; do printf '#!/bin/sh\n:\n' > "$H/.local/bin/$t"; chmod +x "$H/.local/bin/$t"; done
+printf '{"why": "vi to write, meter to watch, a shell", "main": {"app": "vi", "args": "", "width": 70}, "side": [{"app": "meter", "args": ""}, {"app": "shell", "args": ""}]}\n' > "$H/answer.json"
+: > "$tlog"
+st=0; out=$(sh "$SH" layout -v "writing with vi and the prompt shell" 2>&1) || st=$?
+room_lines
+printf '%s\n' "window vi vi" "window shell" > "$H/expected.named"
 [ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.named" && ok "named: the words name vi and shell, only those two open" || bad "named open" "st=$st $out $(cat "$tlog")"
-printf '%s\n' "$out" | grep -qx '  also suggested: btop -- add it to your words to open it' && ok "named: the one app not named is said in one line, a suggestion" || bad "named suggestion" "$out"
-jq -e '.main.app == "vi" and (.side | map(.app)) == ["shell"] and .suggested == ["btop"] and (has("why") | not)' "$layout_last" >/dev/null 2>&1 \
-    && ok "named: layout.last holds what opened (vi and shell), btop as suggested for the panel's row, and no why" || bad "named layout.last" "$(cat "$layout_last")"
-printf '%s\n' "$out" | grep -q 'vi to write, btop to watch' && bad "named: the model's why said though btop was dropped" "$out" || ok "named: btop dropped, so the model's why is not said"
+printf '%s\n' "$out" | grep -qx '  also suggested: meter -- add it to your words to open it' && ok "named: the one app not named is said in one line, a suggestion" || bad "named suggestion" "$out"
+jq -e '.main.app == "vi" and (.side | map(.app)) == ["shell"] and .suggested == ["meter"] and (has("why") | not)' "$layout_last" >/dev/null 2>&1 \
+    && ok "named: layout.last holds what opened (vi and shell), meter as suggested for the panel's row, and no why" || bad "named layout.last" "$(cat "$layout_last")"
+printf '%s\n' "$out" | grep -q 'vi to write, meter to watch' && bad "named: the model's why said though meter was dropped" "$out" || ok "named: meter dropped, so the model's why is not said"
 # the same gate on a room: a first word with a = is a variable, and sh runs the word after it
 printf '{"main": {"app": "vi", "args": ""}, "side": [{"app": "X=/vi", "args": "sh -c id", "quote": "the prompt shell"}]}\n' > "$H/answer.json"
-: > "$tlog"; st=0; out=$(sh "$SH" layout "writing with vi and the prompt shell" 2>&1) || st=$?
+: > "$tlog"; st=0; out=$(sh "$SH" layout -v "writing with vi and the prompt shell" 2>&1) || st=$?
+room_lines
 ! grep -q 'X=/vi' "$tlog" && printf '%s\n' "$out" | grep -qF '(a variable before a program is shell syntax)' && ok "gate: a room's first word with a = is refused too" || bad "gate room" "st=$st $out $(cat "$tlog")"
 # a word of the answer is never a pattern over the folder the command was typed in: a file's name there is no shell code
 mkdir -p "$H/globs"; : > "$H/globs/a;touch pwned;b"
 printf '{"main": {"app": "micro", "args": "a?touch?pwned?b", "quote": "notes"}}\n' > "$H/answer.json"
-: > "$tlog"; st=0; out=$(cd "$H/globs" && sh "$SH" layout "notes in micro" 2>&1) || st=$?
-[ "$st" -eq 0 ] && grep -qx 'new-session -d -s notes-in-micro -n micro micro a?touch?pwned?b' "$tlog" && ! grep -qF ';' "$tlog" \
-    && ok "rooms: a ? in the answer reaches tmux as it is, never as a file name of the folder" || bad "rooms glob" "st=$st $out $(cat "$tlog")"
-printf '{"main": {"app": "btop", "args": "", "width": 60}, "side": [{"app": "newsboat", "args": ""}, {"app": "shell", "args": ""}, {"app": "micro", "args": ""}]}\n' > "$H/answer.json"
-dname=the-feeds-in-newsboat-and-a-shell; : > "$tlog"
-st=0; out=$(sh "$SH" layout "the feeds in Newsboat and a shell" 2>&1) || st=$?
-printf '%s\n' "has-session -t =$dname" "new-session -d -s $dname -n newsboat newsboat" "new-window -t =$dname -n shell" > "$H/expected.dropped"
-[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.dropped" && printf '%s\n' "$out" | grep -qx '  also suggested: btop and micro -- add them to your words to open them' \
+: > "$tlog"; st=0; out=$(cd "$H/globs" && sh "$SH" layout -v "notes in micro" 2>&1) || st=$?
+room_lines
+[ "$st" -eq 0 ] && grep -qx 'window micro micro a?touch?pwned?b' "$tlog" && ! grep -qF ';' "$tlog" \
+    && ok "rooms: a ? in the answer reaches the window as it is, never as a file name of the folder" || bad "rooms glob" "st=$st $out $(cat "$tlog")"
+printf '{"main": {"app": "meter", "args": "", "width": 60}, "side": [{"app": "newsboat", "args": ""}, {"app": "shell", "args": ""}, {"app": "micro", "args": ""}]}\n' > "$H/answer.json"
+: > "$tlog"
+st=0; out=$(sh "$SH" layout -v "the feeds in Newsboat and a shell" 2>&1) || st=$?
+room_lines
+printf '%s\n' "window newsboat newsboat" "window shell" > "$H/expected.dropped"
+[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.dropped" && printf '%s\n' "$out" | grep -qx '  also suggested: meter and micro -- add them to your words to open them' \
     && jq -e '.main.app == "newsboat" and .main.width == 60 and (.side | map(.app)) == ["shell"]' "$layout_last" >/dev/null 2>&1 \
     && ok "named: the main window not named, the first named takes its place (its width kept); two suggestions in one line" || bad "named main dropped" "st=$st $out $(cat "$tlog" "$layout_last")"
-printf '{"why": "micro for notes, btop to watch", "main": {"app": "micro", "args": ""}, "side": [{"app": "btop", "args": ""}]}\n' > "$H/answer.json"
-nname=news-reading-and-music; : > "$tlog"
-st=0; out=$(sh "$SH" layout "news reading and music" 2>&1) || st=$?
-printf '%s\n' "has-session -t =$nname" "new-session -d -s $nname -n micro micro" "new-window -t =$nname -n btop btop" > "$H/expected.none"
-[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.none" && ! printf '%s\n' "$out" | grep -q 'also suggested' && printf '%s\n' "$out" | grep -qx '  micro for notes, btop to watch' \
-    && jq -e '.why == "micro for notes, btop to watch"' "$layout_last" >/dev/null 2>&1 \
+printf '{"why": "micro for notes, meter to watch", "main": {"app": "micro", "args": ""}, "side": [{"app": "meter", "args": ""}]}\n' > "$H/answer.json"
+: > "$tlog"
+st=0; out=$(sh "$SH" layout -v "news reading and music" 2>&1) || st=$?
+room_lines
+printf '%s\n' "window micro micro" "window meter meter" > "$H/expected.none"
+[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.none" && ! printf '%s\n' "$out" | grep -q 'also suggested' && printf '%s\n' "$out" | grep -qx '  micro for notes, meter to watch' \
+    && jq -e '.why == "micro for notes, meter to watch"' "$layout_last" >/dev/null 2>&1 \
     && ok "named: words that name no app open the model's picks as they are, with its why (said and kept)" || bad "named none" "st=$st $out $(cat "$tlog" "$layout_last")"
-printf '{"main": {"app": "editor", "args": "notes.txt"}, "side": [{"app": "btop", "args": ""}]}\n' > "$H/answer.json"
-ename=notes-in-micro; : > "$tlog"
-st=0; out=$(sh "$SH" layout "notes in micro" 2>&1) || st=$?
-printf '%s\n' "has-session -t =$ename" "new-session -d -s $ename -n editor micro notes.txt" > "$H/expected.editor"
-[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.editor" && printf '%s\n' "$out" | grep -qx '  also suggested: btop -- add it to your words to open it' \
+printf '{"main": {"app": "editor", "args": "notes.txt"}, "side": [{"app": "meter", "args": ""}]}\n' > "$H/answer.json"
+: > "$tlog"
+st=0; out=$(sh "$SH" layout -v "notes in micro" 2>&1) || st=$?
+room_lines
+printf '%s\n' "window editor micro notes.txt" > "$H/expected.editor"
+[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.editor" && printf '%s\n' "$out" | grep -qx '  also suggested: meter -- add it to your words to open it' \
     && ok "named: the editor's own program (micro) names the editor window" || bad "named editor" "st=$st $out $(cat "$tlog")"
-# the box's case: the words name vi and shell, the answer has shell, tmux and btop; vi is added
-printf '[Desktop Entry]\nName=tmux\nComment=Terminal multiplexer\nExec=tmux\nTerminal=true\nType=Application\n' > "$XDG_DATA_HOME/applications/tmux.desktop"
-printf '{"why": "a shell to write in, tmux to split it, btop to watch", "main": {"app": "shell", "args": "", "width": 60}, "side": [{"app": "tmux", "args": ""}, {"app": "btop", "args": ""}]}\n' > "$H/answer.json"
-bname=writing-with-vi-and-shell-window; : > "$tlog"
-st=0; out=$(sh "$SH" layout "writing with vi and shell window" 2>&1) || st=$?
-printf '%s\n' "has-session -t =$bname" "new-session -d -s $bname -n shell" "new-window -t =$bname -n vi vi" > "$H/expected.box"
+# the box's case: the words name vi and shell, the answer has shell, less and meter; vi is added
+printf '[Desktop Entry]\nName=less\nComment=Text pager\nExec=less\nTerminal=true\nType=Application\n' > "$XDG_DATA_HOME/applications/less.desktop"
+printf '{"why": "a shell to write in, less to read, meter to watch", "main": {"app": "shell", "args": "", "width": 60}, "side": [{"app": "less", "args": ""}, {"app": "meter", "args": ""}]}\n' > "$H/answer.json"
+: > "$tlog"
+st=0; out=$(sh "$SH" layout -v "writing with vi and shell window" 2>&1) || st=$?
+room_lines
+printf '%s\n' "window shell" "window vi vi" > "$H/expected.box"
 [ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.box" && ok "named: the box's words (vi and shell) open shell and vi, vi added though the answer lacks it" || bad "named box" "st=$st $out $(cat "$tlog")"
-printf '%s\n' "$out" | grep -qx '  also suggested: tmux and btop -- add them to your words to open them' && ok "named: the box's case suggests tmux and btop" || bad "named box suggested" "$out"
-printf '%s\n' "$out" | grep -q 'tmux to split it' && bad "named: the box's case said the model's why" "$out" || ok "named: the box's case says no why (the set changed)"
+printf '%s\n' "$out" | grep -qx '  also suggested: less and meter -- add them to your words to open them' && ok "named: the box's case suggests less and meter" || bad "named box suggested" "$out"
+printf '%s\n' "$out" | grep -q 'less to read' && bad "named: the box's case said the model's why" "$out" || ok "named: the box's case says no why (the set changed)"
 jq -e '.main.app == "shell" and .main.width == 60 and .side == [{"app": "vi", "args": ""}] and (has("why") | not)' "$layout_last" >/dev/null 2>&1 \
     && ok "named: layout.last holds shell and vi, no why" || bad "named box layout.last" "$(cat "$layout_last")"
 sh "$SH" layout save box-case >/dev/null; : > "$tlog"
-st=0; out=$(sh "$SH" layout box-case 2>&1) || st=$?
-[ "$st" -eq 0 ] && grep -q "^new-window -t =$bname -n vi vi\$" "$tlog" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = '  shell' ] \
+st=0; out=$(sh "$SH" layout -v box-case 2>&1) || st=$?
+room_lines
+[ "$st" -eq 0 ] && grep -q "^window vi vi\$" "$tlog" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = '  shell' ] \
     && ok "named: the saved layout replays shell and vi with no stale why" || bad "named box replay" "st=$st $out $(cat "$tlog")"
 # no named app in the answer: the named ones are the layout (the first the main), the model's picks suggested
-printf '{"why": "btop to watch, micro for notes", "main": {"app": "btop", "args": "", "width": 50}, "side": [{"app": "micro", "args": ""}]}\n' > "$H/answer.json"
-fname=feeds-in-newsboat-beside-vi; : > "$tlog"
-st=0; out=$(sh "$SH" layout "feeds in newsboat beside vi" 2>&1) || st=$?
-printf '%s\n' "has-session -t =$fname" "new-session -d -s $fname -n newsboat newsboat" "new-window -t =$fname -n vi vi" > "$H/expected.added"
-[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.added" && printf '%s\n' "$out" | grep -qx '  also suggested: btop and micro -- add them to your words to open them' \
-    && ! printf '%s\n' "$out" | grep -q 'btop to watch' && jq -e '.main.app == "newsboat" and .main.width == 50 and (.side | map(.app)) == ["vi"] and (has("why") | not)' "$layout_last" >/dev/null 2>&1 \
+printf '{"why": "meter to watch, micro for notes", "main": {"app": "meter", "args": "", "width": 50}, "side": [{"app": "micro", "args": ""}]}\n' > "$H/answer.json"
+: > "$tlog"
+st=0; out=$(sh "$SH" layout -v "feeds in newsboat beside vi" 2>&1) || st=$?
+room_lines
+printf '%s\n' "window newsboat newsboat" "window vi vi" > "$H/expected.added"
+[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.added" && printf '%s\n' "$out" | grep -qx '  also suggested: meter and micro -- add them to your words to open them' \
+    && ! printf '%s\n' "$out" | grep -q 'meter to watch' && jq -e '.main.app == "newsboat" and .main.width == 50 and (.side | map(.app)) == ["vi"] and (has("why") | not)' "$layout_last" >/dev/null 2>&1 \
     && ok "named: none of the answer named, the words name newsboat and vi: those two open, the answer suggested, no why" || bad "named added" "st=$st $out $(cat "$tlog" "$layout_last")"
 # editor and its own program are one app: added once
-printf '{"why": "btop to watch", "main": {"app": "btop", "args": ""}}\n' > "$H/answer.json"
-oname=notes-in-the-editor-with-vi; : > "$tlog"
-st=0; out=$(EDITOR="vi" sh "$SH" layout "notes in the editor with vi" 2>&1) || st=$?
-printf '%s\n' "has-session -t =$oname" "new-session -d -s $oname -n editor vi" > "$H/expected.once"
-[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.once" && printf '%s\n' "$out" | grep -qx '  also suggested: btop -- add it to your words to open it' \
+printf '{"why": "meter to watch", "main": {"app": "meter", "args": ""}}\n' > "$H/answer.json"
+: > "$tlog"
+st=0; out=$(EDITOR="vi" sh "$SH" layout -v "notes in the editor with vi" 2>&1) || st=$?
+room_lines
+printf '%s\n' "window editor vi" > "$H/expected.once"
+[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.once" && printf '%s\n' "$out" | grep -qx '  also suggested: meter -- add it to your words to open it' \
     && ok "named: the words say editor and vi (EDITOR=vi), one editor window opens" || bad "named once" "st=$st $out $(cat "$tlog")"
 # the answer is what the words name: unchanged, so its why is said and kept
-printf '{"why": "vi to write and btop to watch", "main": {"app": "editor", "args": ""}, "side": [{"app": "btop", "args": ""}]}\n' > "$H/answer.json"
-sname_=notes-in-vi-and-btop; : > "$tlog"
-st=0; out=$(EDITOR="vi" sh "$SH" layout "notes in vi and btop" 2>&1) || st=$?
-printf '%s\n' "has-session -t =$sname_" "new-session -d -s $sname_ -n editor vi" "new-window -t =$sname_ -n btop btop" > "$H/expected.same"
-[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.same" && printf '%s\n' "$out" | grep -qx '  vi to write and btop to watch' && ! printf '%s\n' "$out" | grep -q 'also suggested' \
-    && jq -e '.why == "vi to write and btop to watch"' "$layout_last" >/dev/null 2>&1 \
+printf '{"why": "vi to write and meter to watch", "main": {"app": "editor", "args": ""}, "side": [{"app": "meter", "args": ""}]}\n' > "$H/answer.json"
+: > "$tlog"
+st=0; out=$(EDITOR="vi" sh "$SH" layout -v "notes in vi and meter" 2>&1) || st=$?
+room_lines
+printf '%s\n' "window editor vi" "window meter meter" > "$H/expected.same"
+[ "$st" -eq 0 ] && cmp -s "$tlog" "$H/expected.same" && printf '%s\n' "$out" | grep -qx '  vi to write and meter to watch' && ! printf '%s\n' "$out" | grep -q 'also suggested' \
+    && jq -e '.why == "vi to write and meter to watch"' "$layout_last" >/dev/null 2>&1 \
     && ok "named: the answer opens unchanged (vi names the editor), so its why is said and kept" || bad "named same" "st=$st $out $(cat "$tlog" "$layout_last")"
-rm -f "$XDG_DATA_HOME/applications/tmux.desktop" "$desks/box-case"
+rm -f "$XDG_DATA_HOME/applications/less.desktop" "$desks/box-case"
 sh "$SH" layout save named-one >/dev/null
-printf '{"words": "saved as is", "main": {"app": "micro", "args": ""}, "side": [{"app": "btop", "args": ""}]}\n' > "$desks/as-is"; : > "$tlog"
-st=0; out=$(sh "$SH" layout as-is 2>&1) || st=$?
-[ "$st" -eq 0 ] && grep -q '^new-window -t =saved-as-is -n btop btop$' "$tlog" && ! printf '%s\n' "$out" | grep -q 'also suggested' \
+printf '{"words": "saved as is", "main": {"app": "micro", "args": ""}, "side": [{"app": "meter", "args": ""}]}\n' > "$desks/as-is"; : > "$tlog"
+st=0; out=$(sh "$SH" layout -v as-is 2>&1) || st=$?
+room_lines
+[ "$st" -eq 0 ] && grep -q '^window meter meter$' "$tlog" && ! printf '%s\n' "$out" | grep -q 'also suggested' \
     && ok "named: a saved layout opens as saved, nothing narrowed" || bad "named saved" "st=$st $out $(cat "$tlog")"
 rm -f "$H/answer.json" "$desks/as-is" "$desks/named-one"
 if [ "$(uname -s)" != Darwin ]; then
@@ -3078,25 +3049,16 @@ else
 fi
 
 # theme repaints the open terminals: plain files stand in for /dev/pts/N
-# (SPARK_SHELL_PTS_DIR). 0 is yours and a tmux client's, 1 is not
-# writable, 2 is a tmux pane, 3 is not yours, ptmx is never a terminal.
+# (SPARK_SHELL_PTS_DIR). 0 is yours, 1 is not writable,
+# 3 is not yours, ptmx is never a terminal.
 fresh
 console_stubs Linux
 palette_fixture test '#fe8019'
 mkdir -p "$H/pts"
-: > "$H/pts/0"; : > "$H/pts/1"; : > "$H/pts/2"; : > "$H/pts/ptmx"; chmod 0444 "$H/pts/1"
+: > "$H/pts/0"; : > "$H/pts/1"; : > "$H/pts/ptmx"; chmod 0444 "$H/pts/1"
 if [ "$(id -u)" = 0 ]; then : > "$H/pts/3"; chown 65534 "$H/pts/3"   # root: a file of nobody's
 else ln -s /dev/null "$H/pts/3"; fi                                 # a user: root's /dev/null, writable by all
-cat > "$H/lx/tmux" <<EOF
-#!/bin/sh
-echo "tmux \$*" >> "$H/tmux.log"
-case \$1 in
-    list-panes) echo "$H/pts/2" ;;
-    list-clients) echo "$H/pts/0" ;;
-    *) exit 1 ;;
-esac
-EOF
-chmod +x "$H/lx/tmux"
+
 printf '#!/bin/sh\n' > "$H/lx/ps"; chmod +x "$H/lx/ps"   # no process table: this machine's own pts/0 must not name the kind of these files
 want=$H/osc.want; : > "$want"
 i=0
@@ -3107,7 +3069,7 @@ printf '\033]10;#ebdbb2\033\\\033]11;#282828\033\\' >> "$want"
 cp "$want" "$H/osc.base"; printf '\033]112\033\\' >> "$want"
 out=$(L theme test)
 cmp -s "$want" "$H/pts/0" && ok "theme test: an open terminal of yours gets OSC 4 for the 16 slots, then OSC 10 and 11, and 112 (no cursor color of its own), byte for byte" || bad "repaint bytes" "$(od -c "$H/pts/0" | head -4)"
-[ ! -s "$H/pts/2" ] && grep -q '^tmux list-panes -a -F #{pane_tty}$' "$H/tmux.log" && ok "theme test: a tmux pane gets nothing (tmux would keep the codes), its client's terminal gets them" || bad "repaint tmux pane" "$(od -c "$H/pts/2" | head -2; cat "$H/tmux.log")"
+
 [ ! -s "$H/pts/ptmx" ] && ok "theme test: ptmx is never painted" || bad "repaint ptmx"
 if [ "$(id -u)" = 0 ]; then
     [ ! -s "$H/pts/3" ] && ok "theme test: a terminal that is not yours gets nothing" || bad "repaint not yours"
@@ -3118,7 +3080,7 @@ else
     n=1
 fi
 if [ "$n" = 1 ]; then said="Repainted 1 open terminal."; else said="Repainted $n open terminals."; fi
-[ "$(printf '%s\n' "$out" | tail -2 | head -1)" = "$said" ] && [ "$(printf '%s\n' "$out" | tail -1)" = "The palette is test. A program that is already running, such as btop, takes it when it starts again." ] \
+[ "$(printf '%s\n' "$out" | tail -2 | head -1)" = "$said" ] && [ "$(printf '%s\n' "$out" | tail -1)" = "The palette is test. A program that is already running takes it when it starts again." ] \
     && ok "theme test: one line counts the terminals, then the closing line" || bad "repaint line" "$out"
 printf 'THEME_CURSOR=#FE8019\n' >> "$HOME/.config/spark-shell/themes/test.env"
 cp "$H/osc.base" "$want"; printf '\033]12;#fe8019\033\\' >> "$want"
@@ -3129,7 +3091,7 @@ out=$(L theme test --dry-run)
 [ ! -s "$H/pts/0" ] && ! printf '%s\n' "$out" | grep -q '^Repainted' && ok "theme test --dry-run: no terminal is painted" || bad "repaint dry" "$out"
 out=$(L theme none)
 want_none=''; i=0; for h in 242424 f62b5a 47b413 e3c401 24acd4 f2affd 13c299 e6e6e6 616161 ff4d51 35d450 e9e836 5dc5f8 feabf2 24dfc4 ffffff; do want_none="$want_none${esc}]4;$i;#$h${esc}\\"; i=$((i + 1)); done
-[ "$(cat "$H/pts/0")" = "$want_none${esc}]10;#ffffff${esc}\\${esc}]11;#242424${esc}\\${esc}]112${esc}\\" ] && [ ! -s "$H/pts/2" ] \
+[ "$(cat "$H/pts/0")" = "$want_none${esc}]10;#ffffff${esc}\\${esc}]11;#242424${esc}\\${esc}]112${esc}\\" ] \
     && ok "theme none on Linux: foot's sixteen said outright with OSC 4, 10 and 11, the cursor reset; a reset alone takes a running foot back to the colors it started with (#29)" || bad "repaint none" "$(od -c "$H/pts/0" | head -3)"
 [ "$(printf '%s\n' "$out" | tail -2 | head -1)" = "$said" ] && ok "theme none: the same line counts them" || bad "repaint none line" "$out"
 rm -f "$H/pts/0" "$H/pts/1" "$H/pts/3"
@@ -3198,13 +3160,13 @@ mkdir -p "$H/root/run/systemd/system" "$HOME/.config/spark-shell"
 palette_fixture test '#fb4934'
 printf 'THEME=test\n' > "$HOME/.config/spark-shell/config"
 out=$(L on terminal --yes)
-grep -q 'fg=colour9,bold' "$HOME/.tmux.conf" && [ -f "$H/root/etc/systemd/system/spark-shell-console.service" ] && ok "on: THEME=test is the palette the renders read (colour9), the unit written" || bad "on theme" "$out"
+grep -q "SPARK_ACCENT_SGR='1;91'" "$HOME/.config/spark-shell/sgr.sh" && [ -f "$H/root/etc/systemd/system/spark-shell-console.service" ] && ok "on: THEME=test is the palette the renders read (colour9), the unit written" || bad "on theme" "$out"
 out=$(L on terminal --dry-run)
 printf '%s\n' "$out" | grep -q '^Nothing to do$' && ok "on again: Nothing to do with THEME set" || bad "on theme idempotent" "$out"
 L theme test >/dev/null
 palette_fixture test '#b8bb26'
 out=$(L theme test)
-grep -q 'fg=colour10,bold' "$HOME/.tmux.conf" && ok "theme NAME with the seat on: the renders follow (colour10)" || bad "theme follows" "$out $(grep color "$HOME/.tmux.conf" | head -2)"
+grep -q "SPARK_ACCENT_SGR='1;92'" "$HOME/.config/spark-shell/sgr.sh" && ok "theme NAME with the seat on: the renders follow (colour10)" || bad "theme follows" "$out $(grep color "$HOME/.config/spark-shell/sgr.sh" | head -2)"
 out=$(L off --dry-run)
 printf '%s\n' "$out" | grep -q '^would  palette ' && printf '%s\n' "$out" | grep -q '^would  theme ' && [ -f "$HOME/.config/spark/theme.env" ] \
     && ok "off --dry-run: would rows for the palette, nothing touched" || bad "off dry palette" "$out"
@@ -3496,18 +3458,18 @@ printf '%s\n' "$ck" | grep -q '^ok     desktop      na (DESKTOP=none)$' && ok "V
 grep -q '^PKG_CONSOLE=kbd$' "$REPO/distro/void.env" && ok "distro/void.env: kbd for the console" || bad "void.env"
 if command -v jq >/dev/null 2>&1; then
     mkdir -p "$H/root/var/db/xbps"
-    printf '<key>files</key><string>/usr/bin/tmux</string>\n' > "$H/root/var/db/xbps/.tmux-files.plist"
+    printf '<key>files</key><string>/usr/bin/fzf</string>\n' > "$H/root/var/db/xbps/.fzf-files.plist"
     cat > "$H/lx/xbps-query" <<'EOF'
 #!/bin/sh
 case "$1" in
-    -m) echo tmux-3.7c_1 ;;
-    -l) echo 'ii tmux-3.7c_1                        Terminal Multiplexer'; echo 'ii ncurses-libs-6.6_1                Libraries' ;;
-    -p) [ "$3" = -s ] && echo 'tmux-3.7c_1: ISC' ;;
+    -m) echo fzf-0.60_1 ;;
+    -l) echo 'ii fzf-0.60_1                        Fuzzy finder'; echo 'ii ncurses-libs-6.6_1                Libraries' ;;
+    -p) [ "$3" = -s ] && echo 'fzf-0.60_1: MIT' ;;
 esac
 exit 0
 EOF
-    out=$(L sbom tmux)
-    printf '%s\n' "$out" | grep -q '^tool  tmux 3.7c_1$' && printf '%s\n' "$out" | grep -q '^  licence   ISC$' && printf '%s\n' "$out" | grep -q '^  reason    chosen$' && printf '%s\n' "$out" | grep -q '^  commands  tmux$' \
+    out=$(L sbom fzf)
+    printf '%s\n' "$out" | grep -q '^tool  fzf 0.60_1$' && printf '%s\n' "$out" | grep -q '^  licence   MIT$' && printf '%s\n' "$out" | grep -q '^  reason    chosen$' && printf '%s\n' "$out" | grep -q '^  commands  fzf$' \
         && ok "Void: sbom reads xbps (version, licence, chosen, commands)" || bad "void sbom" "$out"
 fi
 
@@ -6069,11 +6031,11 @@ out=$(sh "$SH" reminders 2>&1); printf '%s\n' "$out" | grep -q '^tomorrow$' && p
 [ "$(sh "$SH" reminders 'done' feed the cat 2>&1)" = 'done: feed the cat' ] && ok "spark-shell reminders done NAME" || bad "reminders done command" "$(sh "$SH" reminders 2>&1)"
 [ "$(sh "$SH" reminders restore feed the cat 2>&1)" = 'feed the cat is back' ] && sh "$SH" reminders 2>&1 | grep -q 'feed the cat$' && sh "$SH" reminders 'done' feed the cat >/dev/null 2>&1 && ok "spark-shell reminders restore NAME" || bad "reminders restore command" "$(sh "$SH" reminders 2>&1)"
 rc=0; out=$(sh "$SH" reminders snooze 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = "spark-shell reminders: snooze takes the reminder's name (spark-shell reminders lists them)" ] && ok "spark-shell reminders snooze with no name: refused" || bad "snooze refuse" "rc=$rc $out"
-# a reminder due on tmux's status line: the words, and the chime once though the bar asks too
+# a reminder due on bar due: the words, and the chime once though the bar asks too
 printf 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:spark-shell-test-2@box\r\nDTSTART:%s\r\nSUMMARY:#take the bread out of the oven now\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n' "$(ago 1)" > "$HOME/calendar/bread.ics"
 rm -f "$HOME/chime.log"; out=$(PATH="$H/lx:$PATH" sh "$SH" bar due 2>&1); PATH="$H/lx:$PATH" sh "$SH" bar due >/dev/null 2>&1; SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar status --once >/dev/null 2>&1; sleep 1
 [ "$out" = 'due: take the bread out of the ov  ' ] && [ "$(grep -c . "$HOME/chime.log" 2>/dev/null)" = 1 ] \
-    && ok "bar due: tmux's line says the reminder due (no #, cut at 28), and the chime plays once across the line and the bar" || bad "bar due" "[$out] chimes=$(cat "$HOME/chime.log" 2>&1)"
+    && ok "bar due: the line says the reminder due (no #, cut at 28), and the chime plays once across the line and the bar" || bad "bar due" "[$out] chimes=$(cat "$HOME/chime.log" 2>&1)"
 rm -f "$HOME/calendar/bread.ics"; [ -z "$(PATH="$H/lx:$PATH" sh "$SH" bar due 2>&1)" ] && ok "bar due: nothing due, nothing on the line" || bad "bar due empty"
 rm -rf "$HOME/notes" "$HOME/calendar" "$H/lx/pw-play"
 rm -rf "$H/lx/swaymsg" "$H/lx/pkill" "$H/lx/brightnessctl" "$H/lx/ddcutil" "$H/sysb" "$H/xkb"
@@ -6354,7 +6316,7 @@ rc=0; out=$(L quiet boot off </dev/null 2>&1) || rc=$?
 fresh
 console_stubs Darwin
 rc=0; out=$(printf '\nn\n' | A on 2>&1) || rc=$?
-[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q "Terminal.app's colors and font" && printf '%s\n' "$out" | grep -qx '  2     desktop         not on macOS, which has its own desktop' \
+[ "$rc" = 1 ] && printf '%s\n' "$out" | tr '\n' ' ' | tr -s ' ' | grep -qF "Terminal.app's colors and font" && printf '%s\n' "$out" | grep -qx '  2     desktop         not on macOS, which has its own desktop' \
     && ! printf '%s\n' "$out" | grep -q '^  password ' && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] \
     && ok "screen (macOS): the terminal with Terminal.app's colors and font; the desktop's rows say why they cannot be had; no sudo" || bad "warning mac" "rc=$rc $out"
 
@@ -6518,7 +6480,7 @@ if [ "$(uname -s)" = Darwin ]; then
     st=0; out=$(sh "$SH" bar --desktop 2>&1) || st=$?
     [ "$st" -eq 1 ] && [ "$out" = 'spark-shell bar: no desktop here (spark-shell on desktop)' ] && ok "macOS: bar --desktop refuses, one line" || bad "macOS bar --desktop" "st=$st $out"
     st=0; out=$(sh "$SH" bar 2>&1) || st=$?
-    [ "$st" -eq 0 ] && ok "macOS: bare bar exits 0 (the status line's state, or that tmux is not running)" || bad "macOS bar" "st=$st $out"
+    [ "$st" -eq 0 ] && ok "macOS: bare bar exits 0 (no desktop)" || bad "macOS bar" "st=$st $out"
 else
     # the render: the bar block from the config, the palette's hex, the font in pango's words
     grep -q '^bar {$' "$sway" && grep -q '^    position top$' "$sway" && grep -q "^    status_command $REPO/spark-shell bar status\$" "$sway" && grep -q '^    mode dock$' "$sway" \
@@ -7540,10 +7502,10 @@ STUB
     # the verb: both halves, one of them, the config key, the render, a running sway
     export SWAYSOCK=$H/sway.sock
     st=0; out=$(sh "$SH" bar 2>&1) || st=$?
-    [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^status line: tmux is not running (it shows inside tmux)$' && printf '%s\n' "$out" | grep -q '^bar: shown at the top of the screen -- bat, bt, clock, lan, mic, out, wifi (spark-shell bar off --desktop hides it)$' \
-        && ok "bar: both halves said -- tmux not running, the bar shown with its blocks" || bad "bar bare" "st=$st $out"
-    st=0; out=$(sh "$SH" bar --terminal 2>&1) || st=$?
-    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell bar: tmux is not running -- start tmux first' ] && ok "bar --terminal with no tmux: refused in one line" || bad "bar --terminal" "st=$st $out"
+    [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q '^bar: shown at the top of the screen -- bat, bt, clock, lan, mic, out, wifi (spark-shell bar off --desktop hides it)$' \
+        && ok "bar: shown with its blocks" || bad "bar bare" "st=$st $out"
+    st=0; out=$(sh "$SH" bar off --terminal 2>&1) || st=$?
+    [ "$st" -eq 1 ] && [ "$out" = "spark-shell bar: the bar runs on the desktop" ] && ok "bar: terminal cannot hide the bar" || bad "bar terminal" "$out"
     : > "$H/.local/state/swaymsg.log"; st=0; out=$(sh "$SH" bar off --desktop 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^DESKTOP_BAR=no$' "$HOME/.config/spark-shell/config" && grep -q '^    mode invisible$' "$sway" && ! printf '%s\n' "$out" | grep -q reloaded && [ "$(printf '%s\n' "$out" | tail -1)" = 'bar: hidden (spark-shell bar on --desktop shows it)' ] \
         && grep -qF "bar spark-line mode invisible; bar spark-line position top; bar spark-line font pango:DejaVu Sans Mono 12; bar spark-line tray_output none; bar spark-line status_command $REPO/spark-shell bar status; bar spark-line workspace_buttons yes; bar spark-line strip_workspace_numbers yes; " "$H/.local/state/swaymsg.log" \
@@ -7608,13 +7570,16 @@ STUB
     rm -f "$cache/wifi.scan"
     printf '%s\n' "$out" | grep -q "^  theme      no theme $SEP more	theme more$" && [ "$(printf '%s\n' "$out" | grep -c "^. theme      ")" = 1 ] && sh "$SH" panel theme --list > "$H/theme.list" && grep -q "^  theme      wallpaper	theme wallpaper$" "$H/theme.list" && grep -q "^  theme      dracula	theme dracula$" "$H/theme.list" && grep -q "^  theme      text size	theme show$" "$H/theme.list" && grep -q "^  theme      transparency	theme show$" "$H/theme.list" \
         && ok "panel: theme is one row in the list, the palette and a more; opened on theme, the wallpaper row, the text size and the transparency rows, the palettes" || bad "theme more" "$(printf '%s\n' "$out" | grep theme; grep theme "$H/theme.list" | head -3)"
+    printf '[Desktop Entry]\nName=pager\nComment=A text pager\nExec=pager\nTerminal=true\nType=Application\nCategories=System;\n' > "$XDG_DATA_HOME/applications/pager.desktop"
+    printf '#!/bin/sh\n:\n' > "$H/.local/bin/pager"; chmod +x "$H/.local/bin/pager"
     out=$(sh "$SH" panel apps --list)
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "apps       every app allowed" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO apps       terminal	apps terminal" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO apps       tmux	apps open tmux" ] && [ "$(printf '%s\n' "$out" | sed -n 4p)" = "$GO apps       firefox	apps open firefox" ] && printf '%s\n' "$out" | grep -q "^$GO apps       gimp-3.0	apps open gimp-3.0$" && [ "$(printf '%s\n' "$out" | grep "^$GO apps       " | tail -1)" = "$GO apps       choose the allowed apps	apps pick" ] \
-        && ok "panel apps --list: the title says what is allowed, a terminal first, a row per app that opens it in the order of its group (tmux is system, before the others, #169), the picker last" || bad "panel apps" "$out"
-    mcp apps "$(rq 1 resources/read '{"uri":"spark-shell://apps/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://apps/page/$(b64u 'apps:open tmux')\"}")"
-    ans 1 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.text == "tmux")][0] | .group == "system" and (.page | startswith("spark-shell://apps/page/"))) and ([.rows[] | select(.text == "firefox")][0].group == "others") and (.rows[0].text == "terminal" and .rows[0].group == null)' >/dev/null \
-        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.lines[0:2] == ["tmux", "A shell with panes, sessions and the status line"] and (.lines | index("group       system")) and (.lines | index("runs in     a terminal")) and (.lines | index("command     tmux"))' >/dev/null \
-        && ok "provide apps: each app under the group its desktop entry names (tmux system, one with none others), the terminal first; Space shows an app: its group, where it runs, its command, how it came (#169)" || bad "apps groups" "$(head -c 900 "$H/mcp.out")"
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "apps       every app allowed" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO apps       terminal	apps terminal" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO apps       pager	apps open pager" ] && [ "$(printf '%s\n' "$out" | sed -n 4p)" = "$GO apps       firefox	apps open firefox" ] && printf '%s\n' "$out" | grep -q "^$GO apps       gimp-3.0	apps open gimp-3.0$" && [ "$(printf '%s\n' "$out" | grep "^$GO apps       " | tail -1)" = "$GO apps       choose the allowed apps	apps pick" ] \
+        && ok "panel apps --list: the title says what is allowed, a terminal first, a row per app that opens it in the order of its group (pager is system, before the others, #169), the picker last" || bad "panel apps" "$out"
+    mcp apps "$(rq 1 resources/read '{"uri":"spark-shell://apps/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://apps/page/$(b64u 'apps:open pager')\"}")"
+    ans 1 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.text == "pager")][0] | .group == "system" and (.page | startswith("spark-shell://apps/page/"))) and ([.rows[] | select(.text == "firefox")][0].group == "others") and (.rows[0].text == "terminal" and .rows[0].group == null)' >/dev/null \
+        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.lines[0:2] == ["pager", "A text pager"] and (.lines | index("group       system")) and (.lines | index("runs in     a terminal")) and (.lines | index("command     pager"))' >/dev/null \
+        && ok "provide apps: each app under the group its desktop entry names (pager system, one with none others), the terminal first; Space shows an app: its group, where it runs, its command, how it came (#169)" || bad "apps groups" "$(head -c 900 "$H/mcp.out")"
+    rm -f "$XDG_DATA_HOME/applications/pager.desktop" "$H/.local/bin/pager"
     rm -f "$H/.local/state/swaymsg.log" "$H/.local/state/swaymsg.trees"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel apps terminal 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = 'opened a terminal' ] && grep -qx 'exec foot' "$H/.local/state/swaymsg.log" && ok "panel apps terminal: a terminal window, as Super+Return" || bad "apps terminal" "st=$st $out $(cat "$H/.local/state/swaymsg.log" 2>&1)"
     st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel apps open GIMP-3.0 2>&1) || st=$?
@@ -9226,7 +9191,7 @@ fi
 # measured home; every step that ends or runs something held to its gate. Linux alone: macOS has no /proc and no system place
 if [ "$(uname -s)" != Darwin ]; then
     SEP=$(printf '\302\267'); _ts=$H/.local/state/spark-shell; mkdir -p "$_ts"
-    { date +%s; printf '%s\n' 'ok     rc           sourced from .zshrc' 'warn   tools        missing: fzf zoxide -- spark-shell on' 'FAIL   look         out of date: .tmux.conf -- spark-shell on' \
+    { date +%s; printf '%s\n' 'ok     rc           sourced from .zshrc' 'warn   tools        missing: fzf zoxide -- spark-shell on' 'FAIL   look         out of date: .config/spark-shell/sgr.sh -- spark-shell on' \
         'ok     font         na (CONSOLE_FONT unset: the console keeps its font)' 'warn   saver        no screen saver -- spark-shell desktop'; } > "$_ts/check.last"
     # a fake /proc: the desktop, the dialog, another user's program, a kernel thread, a browser of two processes, a script; pids past
     # any pid_max, so nothing here is ever a real process
@@ -9263,7 +9228,7 @@ if [ "$(uname -s)" != Darwin ]; then
             and (.lines[4] | test("^problems +3$")) and (.lines[5] | test("^passed +1$")) and (. as $p | $p.bold | index($p.lines | index("problems"))) != null
             and any(.lines[]; test("^programs +missing: fzf zoxide$")) and any(.lines[]; . == "the fix: spark-shell desktop, spark-shell on")' >/dev/null \
         && ok "provide system: each row a glance of what it holds, the check's from the last one kept: its time, its problems each with what it says, the fix (v0.174)" || bad "system glance" "$(ans 20)"
-    [ "$(rows 2 | jq -c '[.rows[] | select(.text != "") | [.text, .group, (.columns[0] // ""), (.tool.arguments.command // "")]]')" = '[["programs","problems","missing: fzf zoxide",""],["config files","problems","out of date: .tmux.conf",""],["screensaver","problems","no screen saver",""],["fix",null,"spark-shell on","spark-shell on"],["fix",null,"spark-shell desktop","spark-shell desktop"],["1 passed",null,"",""],["1 not applicable",null,"",""],["check again",null,"checked at '"$(date -d "@$(sed -n 1p "$_ts/check.last")" +%H:%M)"'",""]]' ] \
+    [ "$(rows 2 | jq -c '[.rows[] | select(.text != "") | [.text, .group, (.columns[0] // ""), (.tool.arguments.command // "")]]')" = '[["programs","problems","missing: fzf zoxide",""],["config files","problems","out of date: .config/spark-shell/sgr.sh",""],["screensaver","problems","no screen saver",""],["fix",null,"spark-shell on","spark-shell on"],["fix",null,"spark-shell desktop","spark-shell desktop"],["1 passed",null,"",""],["1 not applicable",null,"",""],["check again",null,"checked at '"$(date -d "@$(sed -n 1p "$_ts/check.last")" +%H:%M)"'",""]]' ] \
         && [ "$(rows 2 | jq -r .state)" = '3 problems' ] && [ "$(rows 3 | jq -c '[.rows[] | [.text, .columns[0]]]')" = '[["shell startup","sourced from .zshrc"]]' ] \
         && ok "system check: the problems by plain name, one fix for the two that share it, the passed and the not applicable counted apart, check again with its time" || bad "system check" "$(rows 2)"
     [ "$(rows 4 | jq -c '[.rows[] | select(.id | startswith("system:program:")) | [.text, .columns, ([.more[].name] | join(" ")), .line]]')" = "$(jq -cn --arg s "$SEP" --arg o "$_onl" '[["firefox", ["0%", "3.1 MB"], "system_end", "firefox \($s) 0% cpu \($s) 3.1 MB \($s) 2 processes"],
@@ -9584,7 +9549,7 @@ rm -f "$HOME/.config/spark-shell/layouts/three"
 cat > "$HOME/ls.tree" <<'EOF'
 {"type":"root","nodes":[{"type":"output","name":"__i3","nodes":[{"type":"workspace","name":"__i3_scratch","num":-1,"nodes":[],"floating_nodes":[{"id":99,"type":"floating_con","pid":9,"app_id":"xterm","name":"hidden"}]}]},
 {"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":10,"name":"1:s","num":1,"layout":"splith","focus":[11,12],"nodes":[{"id":11,"type":"con","pid":1,"app_id":"org.mozilla.firefox","name":"Claude Code \u2014 Mozilla Firefox","nodes":[],"floating_nodes":[]},{"id":12,"type":"con","pid":2,"app_id":"foot","name":"~/projects","nodes":[],"floating_nodes":[]}],"floating_nodes":[]}]},
-{"type":"output","name":"eDP-1","nodes":[{"type":"workspace","id":20,"name":"2:t writing","num":2,"layout":"tabbed","rect":{"x":0,"y":0,"width":1920,"height":1080},"focus":[30,21,22],"nodes":[{"id":21,"type":"con","pid":3,"app_id":"foot","name":"btop","nodes":[],"floating_nodes":[]}],"floating_nodes":[{"id":22,"type":"floating_con","pid":4,"app_id":"chromium","name":"invoice.pdf","nodes":[],"floating_nodes":[]},{"id":30,"type":"floating_con","pid":5,"app_id":"spark-dialog","focused":true,"name":"dialog","nodes":[],"floating_nodes":[]}]}]}]}
+{"type":"output","name":"eDP-1","nodes":[{"type":"workspace","id":20,"name":"2:t writing","num":2,"layout":"tabbed","rect":{"x":0,"y":0,"width":1920,"height":1080},"focus":[30,21,22],"nodes":[{"id":21,"type":"con","pid":3,"app_id":"foot","name":"stat","nodes":[],"floating_nodes":[]}],"floating_nodes":[{"id":22,"type":"floating_con","pid":4,"app_id":"chromium","name":"invoice.pdf","nodes":[],"floating_nodes":[]},{"id":30,"type":"floating_con","pid":5,"app_id":"spark-dialog","focused":true,"name":"dialog","nodes":[],"floating_nodes":[]}]}]}]}
 EOF
 cat > "$H/ls/swaymsg" <<'EOF'
 #!/bin/sh
@@ -9597,7 +9562,7 @@ mcp window "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(r
     "$(call 5 window_move '{"name":"21","to":"3"}')" "$(call 6 window_place '{"name":"21","how":"floating"}')" "$(call 7 window_stacked)" "$(call 8 window_restore '{"to":"split","now":"tabs"}')" "$(call 9 window_move '{"name":"77","to":"3"}')" "$(call 10 window_place '{"name":"21","how":"left"}')"
 _w=$(ans 21 | jq -r '.result.contents[0].text')
 [ "$(printf '%s' "$_w" | jq -r .state)" = '4 windows' ] \
-    && [ "$(printf '%s' "$_w" | jq -c '[.rows[] | select(.tool.name == "window_focus") | [.text, .columns[0]]]')" = '[["firefox","Claude Code"],["foot","~/projects"],["foot","btop"],["chromium","invoice.pdf"]]' ] \
+    && [ "$(printf '%s' "$_w" | jq -c '[.rows[] | select(.tool.name == "window_focus") | [.text, .columns[0]]]')" = '[["firefox","Claude Code"],["foot","~/projects"],["foot","stat"],["chromium","invoice.pdf"]]' ] \
     && [ "$(printf '%s' "$_w" | jq -r '[.rows[] | select(.group != null) | .group] | unique | join("/")')" = "workspace 1 s $_d U2723QE/workspace 2 t $_d writing $_d current $_d built-in screen" ] \
     && [ "$(printf '%s' "$_w" | jq -r '.rows[] | select(.front == true) | .id')" = 'window:focus 21' ] \
     && [ "$(printf '%s' "$_w" | jq -r '.rows[] | select(.id == "window:focus 22") | .line')" = "chromium $_d invoice.pdf $_d workspace 2 $_d floating" ] \
@@ -9675,15 +9640,15 @@ mcp window "$(rq 51 resources/read '{"uri":"spark-shell://window/rows"}')"
 _g=$(ans 51 | jq -r '.result.contents[0].text' | jq -r '[.rows[] | select(.tool.name == "window_focus") | .group] | join("/")')
 mv "$HOME/ls.tree.keep" "$HOME/ls.tree"
 [ "$_g" = "workspace 1 $_d U2723QE (1)/workspace 2 $_d current $_d U2723QE (2)" ] && ok "provide window: two screens of one model are numbered (v0.162.1, v0.190)" || bad "workspace same model" "$_g"
-# no sway: the window section says so, and a layout says tmux
+# no sway: the window section says so, and a layout names the terminal
 unset SWAYSOCK; mkdir -p "$H/nosway"; printf '#!/bin/sh\nexit 1\n' > "$H/nosway/swaymsg"; chmod +x "$H/nosway/swaymsg"; PATH=$H/nosway:$_lp   # as swaymsg does with no socket
 mcp window "$(rq 1 resources/read '{"uri":"spark-shell://window/rows"}')"
 _w=$(ans 1 | jq -r '.result.contents[0].text')
 mcp layout "$(rq 1 resources/read '{"uri":"spark-shell://layout/rows"}')"
 _l=$(ans 1 | jq -r '.result.contents[0].text')
 PATH=$_lp
-[ "$(printf '%s' "$_w" | jq -c '[.state, (.rows | length)]')" = '["no desktop",0]' ] && printf '%s' "$_l" | jq -e '.rows[] | select(.text == "webdev") | .line | endswith("opens in tmux")' >/dev/null \
-    && ok "provide with no sway: no desktop, no rows of windows, and a layout says it opens in tmux" || bad "workspace no desktop" "$_w $_l"
+[ "$(printf '%s' "$_w" | jq -c '[.state, (.rows | length)]')" = '["no desktop",0]' ] && printf '%s' "$_l" | jq -e '.rows[] | select(.text == "webdev") | .line | endswith("in a terminal")' >/dev/null \
+    && ok "provide with no sway: no desktop, no rows of windows, and a layout says it in a terminal" || bad "workspace no desktop" "$_w $_l"
 rm -f "$HOME/ls.tree" "$HOME/ls.log" "$HOME/ls.outputs" "$H/ls/ps" "$H/ls/uname"   # the layouts after it are webdev alone
 # every palette: the dialog's quiet words read at 4.5 to 1 on its surface, or as its author's own text where that reads lower (#18)
 _cw=''
@@ -12472,9 +12437,6 @@ def mp4(dref=dref, stsd=at(b"stsd"), extra=b"", more=b"", top=b"", frames=frame,
     start = len(build(0)) + 8
     return build(start) + box(b"mdat", frames, b"spoken words")
 
-
-
-
 def coded(w, h):   # an H.264 header of frames W by H, in blocks of 16
     ue = lambda n: "0" * (len(bin(n + 1)) - 3) + bin(n + 1)[2:]
     bits = ue(0) + ue(0) + ue(2) + ue(1) + "0" + ue(w - 1) + ue(h - 1) + "1" + "1001"
@@ -13959,7 +13921,7 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     git -C "$U/c" checkout -q -- spark-shell
     out=$(sh "$C" update 2>&1) && rc=0 || rc=$?
     [ "$rc" -eq 0 ] && [ "$out" = "spark-shell update: v9.1, signed by spark-shell-release (was v9.0) (skipped, not a signed release: v9.5 v9.3 v9.2)" ] \
-        && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.1^{commit}')" ] && [ ! -e "$HOME/.tmux.conf" ] \
+        && [ "$(git -C "$U/c" rev-parse HEAD)" = "$(git -C "$U/c" rev-parse 'v9.1^{commit}')" ] && [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] \
         && ok "update: moves to the newest signed tag, says who signed it, runs no on while the seat is off" || bad "update: the move" "$rc $out"
     out=$(sh "$C" update 2>&1) && rc=0 || rc=$?
     [ "$rc" -eq 1 ] && [ "$out" = "spark-shell update: the releases past v9.1 are not signed by a key in allowed-signers: v9.5 v9.3 v9.2 -- nothing moved" ] \
@@ -15741,7 +15703,7 @@ sleep 0.5
     && ok "the terminal's links: http, https and mailto open as one argument; a file, data or script address, a mail with a file attached, another app's scheme and an option open nothing" || bad "terminal links" "$(cat "$H/opened")"
 rm -rf "$H"
 
-# Home's view is the pictures' app where you chose none: its entry beside tmux's, and the default in the data
+# Home's view is the pictures' app where you chose none: its entry in the menu, and the default in the data
 # folder's mimeapps.list, which every mimeapps.list in ~/.config comes before; on again is quiet; off takes both
 # back; a mimeapps.list of yours there is kept whole. The verb refuses what is not a file, in one line
 fresh
