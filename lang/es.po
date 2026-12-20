@@ -2094,9 +2094,6 @@ msgstr "la acción pudo haberse hecho, pero no se devolvió ningún resultado"
 msgid "spark-shell bar status: jq is not installed, so the bar takes no clicks (spark-shell on)"
 msgstr "barra de estado de spark-shell: jq no está instalado, así que la barra no recibe clics (spark-shell on)"
 
-msgid "status line: tmux is not running (it shows inside tmux)"
-msgstr "línea de estado: tmux no se está ejecutando (se muestra dentro de tmux)"
-
 msgid "bar size takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "el tamaño de la barra admite auto, un tamaño de 6 a 40, mayor o menor"
 
@@ -2546,9 +2543,6 @@ msgstr "  regla de ventana omitida: no hay una única ventana nueva"
 
 msgid "jq is not installed (spark-shell on)"
 msgstr "jq no está instalado (spark-shell on)"
-
-msgid "tmux is not installed (spark-shell on)"
-msgstr "tmux no está instalado (spark-shell on)"
 
 msgid "no apps found on this machine (no desktop entries, no chosen packages)"
 msgstr "no se encontraron aplicaciones en este equipo (sin entradas de escritorio ni paquetes elegidos)"
@@ -7484,12 +7478,6 @@ msgstr "el fondo de pantalla es %s"
 msgid "  skipped  %s  (no window to split)"
 msgstr "omitido  %s  (no hay ventana que dividir)"
 
-msgid "  the tmux session %s is open already"
-msgstr "la sesión de tmux %s ya está abierta"
-
-msgid "  tmux refused: %s"
-msgstr "tmux rechazó: %s"
-
 msgid "%s can no longer come back"
 msgstr "%s ya no puede volver"
 
@@ -11075,11 +11063,11 @@ msgstr "aún no hay una compilación de voz para esta máquina"
 msgid "spark-shell on sets up these parts of this machine:"
 msgstr "spark-shell on configura estas partes de esta máquina:"
 
-msgid "your shell files, the prompt, tmux and micro; Terminal.app's colors and font; Monaspace, %s"
-msgstr "tus archivos del shell, el prompt, tmux y micro; los colores y la fuente de Terminal.app; Monaspace, %s"
+msgid "your shell files, the prompt and micro; Terminal.app's colors and font; Monaspace, %s"
+msgstr "tus archivos del shell, el prompt y micro; los colores y la fuente de Terminal.app; Monaspace, %s"
 
-msgid "your shell files, the prompt, tmux and micro in your colors; the console colors; Monaspace, %s"
-msgstr "tus archivos del shell, el prompt, tmux y micro en tus colores; los colores de la consola; Monaspace, %s"
+msgid "your shell files, the prompt and micro in your colors; the console colors; Monaspace, %s"
+msgstr "tus archivos del shell, el prompt y micro en tus colores; los colores de la consola; Monaspace, %s"
 
 msgid "spark-shell's own programs, about %s"
 msgstr "los programas propios de spark-shell, unos %s"
@@ -12321,3 +12309,15 @@ msgstr "sincronizado"
 
 msgid "not synced"
 msgstr "sin sincronizar"
+
+msgid "in a terminal"
+msgstr "en una terminal"
+
+msgid "the bar runs on the desktop"
+msgstr "la barra se muestra en el escritorio"
+
+msgid "terminal layout %s -- %s"
+msgstr "disposición de terminal %s -- %s"
+
+msgid "Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar runs."
+msgstr "Inicia un temporizador de hasta 24 horas (10m, 1h30m o 90s) con un texto. Se admiten hasta cinco a la vez. Suena donde funciona la barra."

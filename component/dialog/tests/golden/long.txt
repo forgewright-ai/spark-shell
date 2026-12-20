@@ -4,7 +4,7 @@
                                                             
     terminal                                                
     aerc                                                    
-    btop                                                    
+    stat                                                    
     micro                                                   
     mpv                                                     
     pyradio                                                 

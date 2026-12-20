@@ -3,7 +3,7 @@
   ❯ search apps or ask                                talk  
                                                             
   system                                                    
-    btop++                system monitor                    
+    bwatch                system monitor                    
     foot                  terminal                          
                                                             
   web                                                       

@@ -69,10 +69,10 @@ fn apps() -> App {
         .receive(
             1,
             json!({"apps": [
-                app("btop", "btop++", "System Monitor", "System"),
+                app("stat", "bwatch", "System Monitor", "System"),
                 app("foot", "Foot", "Terminal", "System"),
                 app("cups", "Manage Printing", "CUPS Web Interface", "System"),
-                app("tmux", "tmux", "A shell with panes, sessions and windows", "System"),
+                app("more", "more", "A pager for reading text files and logs", "System"),
                 app("chromium", "Chromium", "Web Browser", "Network"),
                 app("pyradio", "PyRadio", "Terminal Radio Player", "Network"),
                 app("steam", "Steam", "Application for managing and playing games on Steam", "Network"),
@@ -558,7 +558,7 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
         "no count per group"
     );
     assert_eq!(
-        word(&s, "btop++"),
+        word(&s, "bwatch"),
         (71.0, 97.0 + 44.0 + 23.0 - M.up, Size::Main, false),
         "its picture from the margin, its name at 71"
     );
@@ -695,7 +695,7 @@ fn the_app_spacing_setting_sets_an_apps_row() {
     for (spacing, h) in [(Spacing::None, 44.0), (Spacing::Groups, 50.0), (Spacing::Rows, 56.0)] {
         a.apps.spacing = spacing;
         let s = scene(&mut a, 600.0, 800.0);
-        assert_eq!(word(&s, "foot").1 - word(&s, "btop++").1, h, "{spacing:?}");
+        assert_eq!(word(&s, "foot").1 - word(&s, "bwatch").1, h, "{spacing:?}");
     }
 }
 
@@ -1420,7 +1420,7 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
     let s = scene(&mut a, 1920.0, 1080.0);
     assert_eq!(word(&s, "system"), (48.0, 97.0 + 24.0 - M.sup, Size::Small, true));
     assert_eq!(
-        words(&s).iter().filter(|w| w.0 == "btop++").count(),
+        words(&s).iter().filter(|w| w.0 == "bwatch").count(),
         2,
         "the first app in the list and on the page"
     );
@@ -1512,7 +1512,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     assert!(x > 696.0 && bold, "open is the lit row of the details");
     assert!(!fills(&s, ACCENT).contains(&(x, y + M.up + 5.0, 40.0, 2.0)), "and wears no line (line 061)");
     // a click on another app in the list shows that app's details; on a details row, the row
-    assert_eq!(s.hit(100.0, 97.0 + 36.0 + 10.0), Some(&Target::ListApp("btop.desktop".into())));
+    assert_eq!(s.hit(100.0, 97.0 + 36.0 + 10.0), Some(&Target::ListApp("stat.desktop".into())));
     assert_eq!(s.hit(x + 4.0, y + 8.0), Some(&Target::Pick(0)));
     let keys: Vec<&Target> = s.hits.iter().map(|h| &h.target).filter(|t| matches!(t, Target::Key(_))).collect();
     assert_eq!(
@@ -1552,11 +1552,11 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     );
     a.up();
     a.apps_follow();
-    assert_eq!(a.apps.asked.as_deref(), Some("btop.desktop"), "the lit app's details are asked for, once");
+    assert_eq!(a.apps.asked.as_deref(), Some("stat.desktop"), "the lit app's details are asked for, once");
     a.apps.pending = None;
     // Tab again: the details, with the keys
     a.tab(false);
-    assert_eq!(a.apps.page, Page::Details("btop.desktop".into()));
+    assert_eq!(a.apps.page, Page::Details("stat.desktop".into()));
     a.apps.pending = None;
     // Esc: back to the list, the details closed
     a.escape();
@@ -1755,7 +1755,7 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     line.hint_key(HintKey::PreviousControl);
     assert!(line.chip_focus.is_some());
     let s = scene(&mut line, 1400.0, 800.0);
-    assert_eq!(words(&s).iter().filter(|w| w.0 == "btop++").count(), 2);
+    assert_eq!(words(&s).iter().filter(|w| w.0 == "bwatch").count(), 2);
     // Tab past the last control: the list again, on its app
     a.hint_key(HintKey::Tab);
     assert!(a.chip_focus.is_none() && a.in_list && a.list_keys && a.sel == 1);
@@ -3852,7 +3852,7 @@ fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
     assert!(a.apps_details());
     assert!(a.apps_panel() && !a.apps.pane && a.apps.page == Page::Details("foot.desktop".into()));
     let s = scene(&mut a, 600.0, 834.0);
-    assert!(words(&s).iter().any(|w| w.0 == "btop++"), "the list stays under the panel");
+    assert!(words(&s).iter().any(|w| w.0 == "bwatch"), "the list stays under the panel");
     for w in ["open", "hidden", "category", "launch", "details"] {
         assert!(words(&s).iter().any(|x| x.0 == w && x.1 >= 280.0 + 51.0), "{w} in the panel: {:?}", words(&s));
     }
@@ -3873,7 +3873,7 @@ fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
     a.enter();
     assert!(!a.apps_panel() && a.apps.page == Page::Details("foot.desktop".into()));
     let s = scene(&mut a, 600.0, 834.0);
-    assert!(!words(&s).iter().any(|w| w.0 == "btop++"), "no list beside it");
+    assert!(!words(&s).iter().any(|w| w.0 == "bwatch"), "no list beside it");
     word(&s, "hidden");
     word(&s, "technical details");
     common::picture(&a, 600.0, 834.0, "089-app-page");

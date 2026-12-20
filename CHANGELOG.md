@@ -3,6 +3,7 @@
 ## vnext
 
 - if a pick is refused, the old choice keeps its check sign even with a new id.
+- the bundle leaves btop and tmux to you. terminal layouts use foot windows or run one app at a time.
 
 ## v0.231.9
 

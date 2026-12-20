@@ -71,7 +71,7 @@ fn check_page() -> Value {
     again["line"] = json!(format!("check again {SEP} runs every test again"));
     json!({"title": "check", "state": "2 problems", "rows": [
         problem("tools", "programs", "missing: fzf zoxide"),
-        problem("look", "config files", "out of date: .tmux.conf"),
+        problem("look", "config files", "out of date: config.ini"),
         gap("1"), fix, gap("2"), passed, na, gap("3"), again
     ], "short": []})
 }
