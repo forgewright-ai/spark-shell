@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.231.9
 
 - F9 does nothing where "actions" is dim; it no longer says "no actions
   here" at the foot and pushes the page up.
