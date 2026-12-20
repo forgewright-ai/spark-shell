@@ -18,6 +18,34 @@
 - The bar names the key that leaves a binding mode: resize, then Esc.
 - With no sound device the bar shows no volume gauge and no dash; the
   cells stay, so nothing moves.
+- A list never ends on a heading with none of its rows under it, as the
+  bar's "network" did over "14 more".
+- Every row's value stands in the value column, theme's and workspaces'
+  too. About and storage say a name and its value: "version",
+  "released", "installed", and "space" with "190.7 GB free of 476.8 GB".
+  About says its version once, drops the dialog's own number, and
+  Enter on "project" says "open".
+- Shorter states: the bar is "at the top", the wired network
+  "connected", the clock "CST, synced", and undo says "nothing to undo"
+  when nothing can be undone. Apps, notifications and layouts lose
+  their extra words.
+- Touchpad's switches are "while typing" and "with a mouse", and show
+  whether the touchpad works then. Your setting stays as it was.
+- Input lists the layouts right under "keyboard"; workspaces shows one
+  note when no layout is saved; the language list says "English".
+- The network page has one name in Spanish and Portuguese, the spark
+  and model pages name themselves in the search box, and an app's
+  panel ends on "details".
+- The firewall says its defaults as "blocked" and "allowed", a rule as
+  its protocol and port, then "inbound" or "outbound", "allowed" or
+  "blocked" and its interface, all in Spanish and Portuguese too.
+  About lists version, released and installed first, your themes says
+  "none" before one is saved, and an app's panel leaves "technical
+  details" to the app's page.
+- At larger text sizes the gaps grow with the text: the path line's
+  slash, a group's note, a key's chip and a row's chevron keep their
+  air, and a key row word with no room beside its key is left out. A
+  theme's "includes" rows put each value in the value column.
 
 ## v0.231.7
 
@@ -39,8 +67,6 @@
 - On a turned screen a settings page opens where it stood beside the
   settings list; only the light moves.
 - A list never draws half a row at its foot, in any language.
-- A list never ends on a heading with none of its rows under it, as the
-  bar's "network" did over "14 more".
 - A printer's actions no longer offer a preview with nothing in it, and
   on a turned screen a file shows its picture only with "show previews"
   on, as full screen does.

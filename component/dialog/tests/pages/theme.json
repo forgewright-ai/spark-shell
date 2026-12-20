@@ -985,7 +985,8 @@
       "columns": [],
       "children": null,
       "group": "custom",
-      "row_kind": "text"
+      "row_kind": "text",
+      "line": "keep this look as a theme of yours, by a name."
     },
     {
       "id": "theme:picture",
@@ -1060,7 +1061,8 @@
           }
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "the wallpaper moves where the theme has a moving one."
     },
     {
       "id": "theme:row:transparency",
@@ -1113,7 +1115,8 @@
           "more"
         ]
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how much of the wallpaper shows through windows."
     },
     {
       "id": "theme:row:pointer",
@@ -1292,7 +1295,8 @@
         ],
         "kind": "size"
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how large the words are in terminals and home."
     },
     {
       "id": "theme:row:icon-set",
@@ -1333,7 +1337,8 @@
         ],
         "kind": "list"
       },
-      "row_kind": "choice"
+      "row_kind": "choice",
+      "line": "the signs the bar and home draw: Stone, Star or Banner."
     },
     {
       "id": "theme:row:font",
@@ -1538,7 +1543,7 @@
       "sign": "opens",
       "choice": true,
       "columns": [
-        "0 themes"
+        "none"
       ],
       "children": "spark-shell://theme/rows/yours",
       "row_kind": "goes"

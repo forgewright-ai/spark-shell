@@ -1,11 +1,11 @@
 {
   "title": "notifications",
-  "state": "no session bus yet: notifications start at your next login",
+  "state": "start at your next login",
   "rows": [
     {
       "id": "notifications:row:none",
       "sign": "blank",
-      "text": "no session bus yet: notifications start at your next login",
+      "text": "start at your next login",
       "tool": null,
       "more": [],
       "columns": [],

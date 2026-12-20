@@ -46,7 +46,8 @@
         ],
         "number": true
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how fast the pointer moves."
     },
     {
       "id": "mouse:row:acceleration",
@@ -80,7 +81,8 @@
         ],
         "kind": "list"
       },
-      "row_kind": "choice"
+      "row_kind": "choice",
+      "line": "whether a quick move takes the pointer further."
     },
     {
       "id": "mouse:row:natural-scroll",
@@ -106,7 +108,8 @@
           }
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "the page follows your finger, as on a phone."
     },
     {
       "id": "mouse:row:scroll-speed",
@@ -151,7 +154,8 @@
           "more"
         ]
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how far one turn of the wheel scrolls."
     },
     {
       "id": "mouse:row:primary-button",
@@ -185,7 +189,8 @@
         ],
         "kind": "list"
       },
-      "row_kind": "choice"
+      "row_kind": "choice",
+      "line": "the button that clicks: left, or right for the left hand."
     }
   ],
   "short": [

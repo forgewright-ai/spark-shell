@@ -198,6 +198,9 @@ notify_why() {   # -> why none shows, or who shows them when it is not spark-she
     elif ! notify_bus; then echo "no session bus yet: notifications start at your next login"
     else echo "$(tl '%s shows the notifications here, not spark-shell' "$(notify_other)")"; fi
 }
+notify_why_short() {   # -> notify_why as a page's state and its row say it: the bus's wait in its few words
+    if notify_here && ! notify_bus; then tl 'start at your next login'; echo; else notify_why; fi
+}
 notify_act() {   # notify_act do-not-disturb on|off | dismiss | restore | open -> one line
     notify_up && [ -z "$(notify_other)" ] || { notify_why; return 1; }
     case $1 in

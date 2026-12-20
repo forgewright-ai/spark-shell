@@ -206,7 +206,7 @@ impl App {
         let answers = self.answers();
         // a place says what its words search (v0.169): search notes or ask
         match &self.view {
-            View::Apps | View::Help | View::Dest(_) | View::Section(_) | View::Folder(..) if self.cfg.title.is_none() => {
+            View::Apps | View::Help | View::Dest(_) | View::Section(_) | View::Folder(..) | View::Connections | View::Models if self.cfg.title.is_none() => {
                 let title = self.title();
                 if answers {
                     spark_theme::lang::trf("search %s or ask", &title)
@@ -2797,6 +2797,10 @@ impl App {
                 out.push(Item::Blank);
             }
             out.push(Item::Heading(section_name(&self.providers[p].label)));
+            // its first group's rows follow its name: no second heading over them (input's keyboard, then layouts)
+            if matches!(rows.first(), Some(Item::Heading(_))) {
+                rows.remove(0);
+            }
         }
         out.extend(rows);
     }
@@ -3259,32 +3263,23 @@ impl App {
         Some(head.strip_prefix("workspace ").unwrap_or(head).to_string())
     }
 
-    /// The about (the dialog design notes, v0.127): the facts, the installed release with its date and the dialog's own
-    /// under it, the purpose line; then the rows that open, project, license, credits and help; then where it is
-    /// installed. The provider's key rows are help's, not listed here.
+    /// The about (the dialog design notes, v0.127): the facts first, the release, its day and where it is installed,
+    /// each a name and its value as the rows under them are; the purpose line; then the rows that open, project,
+    /// license, credits and help (#395). The provider's key rows are help's, not listed here. The dialog's crate
+    /// version is no release: not shown (#395).
     fn about_items(&self, list: &mut Vec<Item>) {
         let Some(p) = self.about_idx else { return };
         let rows = &self.providers[p].rows.rows;
-        let fact = |id: &str| rows.iter().find(|r| r.id == id).map(|r| r.text.clone());
-        let w = self.col_w().saturating_sub(8) as usize; // the row column to two cells before the band's close
-        let version = self.providers[p].version.trim_start_matches('v').to_string();
-        let mut first = format!(
-            "{:<13}{}",
-            "spark-shell",
-            if version.is_empty() {
-                spark_theme::lang::tr("release unknown here").to_string()
-            } else {
-                format!("v{}", version)
-            }
-        );
-        if let Some(released) = fact("about:released") {
-            let pad = w.saturating_sub(cells(&first) + cells(&released));
-            if pad >= 2 {
-                first = format!("{}{}{}", first, " ".repeat(pad), released);
+        let at = |id: &str| rows.iter().position(|r| r.id == id);
+        match at("about:open") {
+            Some(i) => list.push(Item::Row(p, i)),
+            None => list.push(Item::Text(format!("  {}", spark_theme::lang::tr("release unknown here")), true)),
+        }
+        for id in ["about:released", "about:installed"] {
+            if let Some(i) = at(id) {
+                list.push(Item::Row(p, i));
             }
         }
-        list.push(Item::Text(format!("  {}", first), false));
-        list.push(Item::Text(format!("  {:<13}v{}", "spark-dialog", env!("CARGO_PKG_VERSION")), false));
         list.push(Item::Blank);
         list.push(Item::Text(format!("  {}", spark_theme::lang::tr("a minimal desktop for Linux")), true));
         list.push(Item::Blank);
@@ -3294,10 +3289,6 @@ impl App {
             }
         }
         list.push(Item::Dest(HELP_DEST));
-        if let Some(i) = rows.iter().position(|r| r.id == "about:installed") {
-            list.push(Item::Blank);
-            list.push(Item::Row(p, i));
-        }
     }
 
     /// The content area's items: conversation turns or the current native view.
@@ -9584,7 +9575,7 @@ impl App {
     pub fn key_places(&self, pages: usize) -> Option<key_row::Places> {
         let lit = self.in_list.then(|| self.picks().get(self.sel).cloned()).flatten();
         let row = lit.as_ref().and_then(|it| self.row_ref(it));
-        let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..));
+        let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..) | View::About);
         // what the lit row takes, read from its kind; a page of other things keeps what its builders said
         let kind = row.map(crate::row_kind::of);
         // the arrows change the lit row: a value steps, a switch or a group of picks takes a side (line 097)

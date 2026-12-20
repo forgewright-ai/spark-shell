@@ -2230,7 +2230,7 @@ EOF
     # the old Super+d spelling: the panel with the layouts first; no terminal, so the list as text
     : > "$swlog"; SEP=$(printf '\302\267'); GO=$(printf '\342\226\270')
     st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" layout --ask </dev/null 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = "layout     none saved yet" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "  layout     none saved: ask at the prompt or save this workspace	layout show" ] && [ ! -s "$swlog" ] \
+    [ "$st" -eq 0 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = "layout     none saved" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "  layout     none saved: save this workspace to keep one	layout show" ] && [ ! -s "$swlog" ] \
         && ok "layout --ask: the panel with the layouts first, as text without a terminal; nothing played" || bad "ask form" "st=$st $out $(head -2 "$swlog")"
     printf '%s' "$out" | grep -q "$(printf '\033')" && bad "the pulse reached a pipe" "unexpected escape byte" || ok "no pulse on a pipe (a tty only, like spark's)"
     # keep, list, replay, status, forget
@@ -7538,10 +7538,10 @@ STUB
     DOT=$(printf '\342\227\217'); RING=$(printf '\342\227\213'); TICK=$(printf '\342\234\223'); CROSS=$(printf '\342\234\227'); GO=$(printf '\342\226\270'); SEP=$(printf '\302\267')
     journal=$H/.local/state/spark-shell/panel; rm -f "$journal/undo" "$journal/recent"   # the lists below in their plain order: nothing picked yet
     out=$(sh "$SH" bar panel lan --list)
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "lan        up $SEP 192.0.2.10" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "  lan        address 192.0.2.10	lan show" ] && printf '%s\n' "$out" | grep -q "^  lan        speed 1000 Mb/s	lan show$" && printf '%s\n' "$out" | grep -q "^  lan        gateway 192.0.2.1	lan show$" \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "lan        connected $SEP 192.0.2.10" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "  lan        address 192.0.2.10	lan show" ] && printf '%s\n' "$out" | grep -q "^  lan        speed 1000 Mb/s	lan show$" && printf '%s\n' "$out" | grep -q "^  lan        gateway 192.0.2.1	lan show$" \
         && ok "panel lan: the address, the speed and the gateway, a look only, first (the old bar panel spelling)" || bad "panel lan" "$out"
     touch "$HOME/eth0.noaddress"; _ln=$(sh "$SH" panel lan --list); rm -f "$HOME/eth0.noaddress"
-    [ "$(printf '%s\n' "$_ln" | sed -n 1p)" = 'lan        up' ] && ! printf '%s\n' "$_ln" | grep -q 'address' && printf '%s\n' "$_ln" | grep -q 'speed 1000 Mb/s' \
+    [ "$(printf '%s\n' "$_ln" | sed -n 1p)" = 'lan        connected' ] && ! printf '%s\n' "$_ln" | grep -q 'address' && printf '%s\n' "$_ln" | grep -q 'speed 1000 Mb/s' \
         && ok "panel lan with no address yet: the status says up alone, and no bare address row" || bad "panel lan no address" "$_ln"
     printf '%s\n' "$out" | awk 'NR > 1 && index($0, " lan ") == 0 { bad = 1 } END { exit bad }' \
         && ok "panel lan: the lan section alone, never every other section after it: building them asked CUPS for a theme's list (#186)" || bad "panel lan rest" "$out"
@@ -7580,7 +7580,7 @@ STUB
     printf '%s\n' "$out" | grep -q "^  theme      no theme $SEP more	theme more$" && [ "$(printf '%s\n' "$out" | grep -c "^. theme      ")" = 1 ] && sh "$SH" panel theme --list > "$H/theme.list" && grep -q "^  theme      wallpaper	theme wallpaper$" "$H/theme.list" && grep -q "^  theme      dracula	theme dracula$" "$H/theme.list" && grep -q "^  theme      text size	theme show$" "$H/theme.list" && grep -q "^  theme      transparency	theme show$" "$H/theme.list" \
         && ok "panel: theme is one row in the list, the palette and a more; opened on theme, the wallpaper row, the text size and the transparency rows, the palettes" || bad "theme more" "$(printf '%s\n' "$out" | grep theme; grep theme "$H/theme.list" | head -3)"
     out=$(sh "$SH" panel apps --list)
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "apps       every app allowed $SEP Enter opens one" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO apps       terminal	apps terminal" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO apps       tmux	apps open tmux" ] && [ "$(printf '%s\n' "$out" | sed -n 4p)" = "$GO apps       firefox	apps open firefox" ] && printf '%s\n' "$out" | grep -q "^$GO apps       gimp-3.0	apps open gimp-3.0$" && [ "$(printf '%s\n' "$out" | grep "^$GO apps       " | tail -1)" = "$GO apps       choose the allowed apps	apps pick" ] \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "apps       every app allowed" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO apps       terminal	apps terminal" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO apps       tmux	apps open tmux" ] && [ "$(printf '%s\n' "$out" | sed -n 4p)" = "$GO apps       firefox	apps open firefox" ] && printf '%s\n' "$out" | grep -q "^$GO apps       gimp-3.0	apps open gimp-3.0$" && [ "$(printf '%s\n' "$out" | grep "^$GO apps       " | tail -1)" = "$GO apps       choose the allowed apps	apps pick" ] \
         && ok "panel apps --list: the title says what is allowed, a terminal first, a row per app that opens it in the order of its group (tmux is system, before the others, #169), the picker last" || bad "panel apps" "$out"
     mcp apps "$(rq 1 resources/read '{"uri":"spark-shell://apps/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://apps/page/$(b64u 'apps:open tmux')\"}")"
     ans 1 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.text == "tmux")][0] | .group == "system" and (.page | startswith("spark-shell://apps/page/"))) and ([.rows[] | select(.text == "firefox")][0].group == "others") and (.rows[0].text == "terminal" and .rows[0].group == null)' >/dev/null \
@@ -7806,7 +7806,7 @@ STUB
     # the bar's place (top or bottom), its text size and the tray, from the panel
     rm -f "$journal/undo"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel bar bottom 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = 'bar at the bottom of the screen' ] && grep -q '^BAR_POSITION=bottom$' "$HOME/.config/spark-shell/config" && grep -q '^    position bottom$' "$sway" \
-        && [ "$(sh "$SH" panel bar --list | sed -n 3p)" = "$TICK bar        bottom	bar show" ] && [ "$(sh "$SH" panel bar --list | sed -n 1p)" = "bar        shown at the bottom of the screen" ] && sh "$SH" panel --list | grep -q "^  undo       bar at the top of the screen	undo all$" \
+        && [ "$(sh "$SH" panel bar --list | sed -n 3p)" = "$TICK bar        bottom	bar show" ] && [ "$(sh "$SH" panel bar --list | sed -n 1p)" = "bar        at the bottom" ] && sh "$SH" panel --list | grep -q "^  undo       bar at the top of the screen	undo all$" \
         && ok "panel bar bottom: BAR_POSITION=bottom, the bar at the bottom in the render, the row checked, the undo names the top" || bad "bar bottom" "st=$st $out $(grep -n 'position' "$sway"; sh "$SH" panel bar --list)"
     st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel bar off 2>&1 && SWAYSOCK=/tmp/x sh "$SH" panel bar on 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^    position bottom$' "$sway" && grep -q '^    mode dock$' "$sway" && ok "panel bar off, then on: back at the bottom, where it was" || bad "bar on bottom" "st=$st $out $(grep -n 'position\|mode' "$sway")"
@@ -7964,7 +7964,7 @@ EOF
         && ok "bar WORDS with an older spark: a protected step without local consent fails, with no Bluetooth mutation" || bad "bar valid want" "st=$st $out"
     rm -f "$H/bt-poff"   # the adapter on again, for what follows
     [ "$(cat "$amlog")" = "$(printf '%s\n' '-c 0 sset Master mute' '-c 0 sset Capture nocap')" ] && ! grep -qx 'power off' "$blog" && ok "bar WORDS: completed audio steps remain visible; denied Bluetooth is never applied" || bad "want steps" "$(cat "$amlog" "$blog" 2>&1)"
-    grep -q '^do this on the desktop: quiet please$' "$H/spark.argv" && grep -q "bt: disconnect $_btref, remove $_btref, pair $_btbud, power off adapter=$_btadapter, scan" "$H/spark.argv" && grep -q 'out: use id:card:1, mute, adjust 5, adjust -5, level N' "$H/spark.argv" && grep -q 'layout: new TASK' "$H/spark.argv" && grep -q 'theme: .*dracula, .*text bigger' "$H/spark.argv" && grep -q "What the bar shows now: lan up $SEP 192.0.2.10; wifi .* home $SEP 192.0.2.20; bt $DOT MAJOR V; out Jabra $SEP 40%" "$H/spark.argv" \
+    grep -q '^do this on the desktop: quiet please$' "$H/spark.argv" && grep -q "bt: disconnect $_btref, remove $_btref, pair $_btbud, power off adapter=$_btadapter, scan" "$H/spark.argv" && grep -q 'out: use id:card:1, mute, adjust 5, adjust -5, level N' "$H/spark.argv" && grep -q 'layout: new TASK' "$H/spark.argv" && grep -q 'theme: .*dracula, .*text bigger' "$H/spark.argv" && grep -q "What the bar shows now: lan connected $SEP 192.0.2.10; wifi .* home $SEP 192.0.2.20; bt $DOT MAJOR V; out Jabra $SEP 40%" "$H/spark.argv" \
         && ok "bar WORDS: spark gets the words, what the bar shows now (a question has its facts) and what each section offers, a new layout among them" || bad "want brief" "$(cat "$H/spark.argv")"
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/spark.argv"; printf "{\\"why\\": \\"a question\\", \\"answer\\": \\"192.0.2.10 on the wire, 192.0.2.20 on wifi.\\", \\"steps\\": []}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
     rm -f "$H/spark.argv"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel Firefox please 2>&1) || st=$?
@@ -8591,7 +8591,7 @@ fi
 _wb=$(jq -rs --slurpfile cur "$REPO/gallery/core/curation.json" '
     ([.[] | select(.f == "name" or (.f == "text" and (.id | test("^theme:(entry|room|pointer|export|pair|colors):")))) | .t]
      + [$cur[0] | .title, .sections[].title, (.exhibitions // [])[].title]) as $names
-    | ["Caps Lock", "Control", "Escape", "Menu", "Jabra", "Buds"] as $kept
+    | ["Caps Lock", "Control", "Escape", "Menu", "Jabra", "Buds", "English"] as $kept
     | [.[] | select(.t | test("^[A-Z]")) | select(.t | test("^[A-Z][A-Z0-9-]+( |$)") | not) | .t as $t
         | select(any($names[]; . == $t) | not) | select([$kept[] | . as $k | $t == $k or ($t | startswith($k + " "))] | any | not) | "\(.s): \(.t)"]
     | unique | join(" | ")' "$H/words.all")
@@ -11025,12 +11025,12 @@ mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH
 # the facts as this clone has them: the tag's day (none in a clone without tags), the path, the count of credited projects
 _tag=$(cd "$REPO" && git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//'); _day=''
 [ -z "$_tag" ] || _day=$(cd "$REPO" && LC_ALL=C git log -1 --format=%cd --date=format:'%e %b %Y' "v$_tag" 2>/dev/null | sed 's/^ *//')
-_want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/CREDITS.md")" --arg v "$_tag" '(if $d == "" then [] else [["about:released", "released " + $d, [], null, null, null, "blank"]] end)
-    + [["about:project", "project", ["github.com/forgewright-ai/spark-shell"], ["opens in the browser"], null, "about_site", "opens"],
+_want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/CREDITS.md")" --arg v "$_tag" '[["about:open", "version", (if $v == "" then ["release unknown here"] else [$v] end), null, null, "about_open", "opens"]]
+    + (if $d == "" then [] else [["about:released", "released", [$d], null, null, null, "blank"]] end)
+    + [["about:installed", "installed", [$p], null, null, null, "blank"],
+       ["about:project", "project", ["github.com/forgewright-ai/spark-shell"], ["opens in the browser"], null, "about_site", "opens"],
        ["about:license", "license", ["MIT"], ["MIT", "LICENSE in " + $p], "spark-shell://about/page/YWJvdXQ6bGljZW5zZQ", null, "blank"],
        ["about:credits", "credits", [$n + " projects and their licenses"], [$n + " projects and their licenses", "CREDITS.md in " + $p], "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw", null, "blank"],
-       ["about:installed", "installed at " + $p, [], null, null, null, "blank"],
-       ["about:open", "spark-shell " + $v, [], null, null, "about_open", "opens"],
        ["about:voice", "voice", [], null, null, null, "blank"]]')
 [ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 24 ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place the window at a half, a quarter, then on the pad","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
@@ -11038,7 +11038,7 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
     && [ "$(jq -r '.rows[] | select(.id == "about:voice") | .key' "$H/about.json")" = '' ] \
-    && ok "provide about: the facts by id (released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
+    && ok "provide about: the facts by id (version, released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
 # help's keys are the ones sway binds now (v0.176): your sway config and the files it includes, in sway's order. A key
 # rebound in config.d shows its new key, an action unbound stays with no key (help says not bound, #a4-help), and a
 # key another binding takes leaves its row
@@ -11877,6 +11877,10 @@ SEP=$(printf '\302\267')
 theme_fixture '#ff5555'
 mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 cfg=$HOME/.config/spark-shell/config; st_dir=$HOME/.local/state/spark-shell; th_dir=$HOME/.config/spark-shell/themes
+# no theme saved yet: Your themes says none, as layouts say none saved, never 0 themes (#395)
+mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')"
+_ny=$(ans 1 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:settings:yours") | .columns[0]')
+[ "$_ny" = none ] && ok "provide theme: Your themes with no theme saved says none" || bad "your themes, none saved" "$_ny"
 # every shipped SVG names the role of every color it uses on its second line, so a drawing can be drawn again in any palette
 _rb=''
 for f in "$REPO"/gallery/wallpaper/*.svg; do
@@ -14690,7 +14694,7 @@ else
     out=$(env -u DBUS_SESSION_BUS_ADDRESS SPARK_SHELL_NO_NOTIFY=1 sh "$SH" panel notifications --list 2>&1 | sed -n 2p)   # a runner has python3 and may have dbus-send: the switch, never PATH
     [ "$out" = "  notifications  python3 or dbus-send is not installed (spark-shell on desktop)	notifications show" ] && ok "notifications: what the server takes is not installed, said as the section's one row" || bad "notifications not installed" "$out"
     out=$(env -u DBUS_SESSION_BUS_ADDRESS sh "$SH" panel notifications --list 2>&1 | sed -n 2p)
-    [ "$out" = "  notifications  no session bus yet: notifications start at your next login	notifications show" ] && ok "notifications: no session bus, the next login says when" || bad "notifications no bus" "$out"
+    [ "$out" = "  notifications  start at your next login	notifications show" ] && ok "notifications: no session bus, the next login says when" || bad "notifications no bus" "$out"
     sleep 300 & _op=$!; printf '%s\n' "$_op" > "$HOME/bus.owner"
     out=$(nb_bus sh "$SH" panel notifications --list 2>&1 | sed -n 2p); st=0; out2=$(nb_bus sh "$SH" desktop notifications dismiss 2>&1) || st=$?
     kill "$_op" 2>/dev/null || :; rm -f "$HOME/bus.owner"
@@ -14976,12 +14980,12 @@ JSON
     _stfs=$(jq -r '.rows[] | select(.text == "BACKUP") | .tool.arguments.name' "$H/s.json")
     _stdrive=$(jq -r '.rows[] | select(.text == "BACKUP") | .more[] | select(.name == "storage_eject") | .arguments.name' "$H/s.json")
     jq -e --arg fs "$_stfs" --arg drive "$_stdrive" '.state == "3 drives"
-        and ([.rows[] | .text] == ["BACKUP", "sdb2", "data", "unlock cam era", "465.7 GB, 190.7 GB free", "nvme0n1", "nvme0n1p2"])
+        and ([.rows[] | .text] == ["BACKUP", "sdb2", "data", "unlock cam era", "space", "nvme0n1", "nvme0n1p2"])
         and ($fs | test("^fs:[a-f0-9]{64}$")) and ($drive | test("^drive:[a-f0-9]{64}$"))
         and (.rows[0] | .sign == "ring" and .tool == {name: "storage_mount", arguments: {name: $fs}} and .group == "SanDisk Ultra (sdb)" and .columns == ["28.9 GB"])
         and (.rows[0].more == [{name: "storage_eject", arguments: {name: $drive}, said: "eject"}])
         and (.rows[1].more == .rows[0].more) and .rows[3].tool.name == "storage_unlock" and .rows[3].tool.ask == ["password"]
-        and (.rows[4].group == "this computer" and .rows[4].more == [])
+        and (.rows[4].group == "this computer" and .rows[4].more == [] and .rows[4].columns == ["190.7 GB free of 465.7 GB"])
         and ([.rows[5,6] | .group, .tool, (.more // [] | length)] == ["disks", null, 0, "disks", null, 0])
         and (.rows[5].columns == ["WD SN770, 476.9 GB"]) and (.rows[6].columns[0] | startswith("475.9 GB, ext4, mounted at /"))
         and (.rows[0].page | startswith("spark-shell://storage/page/"))' "$H/s.json" >/dev/null \

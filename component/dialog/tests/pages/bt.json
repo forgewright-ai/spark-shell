@@ -25,7 +25,8 @@
       "children": null,
       "group": "fixture adapter (XX:XX:XX:XX:XX:XX)",
       "page": "spark-shell://bt/page/YnQ6ZGlzY29ubmVjdCBidDo4ZGMyNzkzMDQ2MTdlZmMzMDAyZjdhNmJiYjc4MGY0N2U5MGE1YjZhZWNlZjgzMzIzZjVlZGE1NGNlNmIxOGY3",
-      "row_kind": "goes"
+      "row_kind": "goes",
+      "line": "disconnect this device. it stays paired."
     },
     {
       "id": "bt:pair bt:09484517cdfdfb850bf0c984d3719a64c0f483d227379e0ac6c5e7e843d839ed",
@@ -42,7 +43,8 @@
       "children": null,
       "group": "fixture adapter (XX:XX:XX:XX:XX:XX)",
       "page": "spark-shell://bt/page/YnQ6cGFpciBidDowOTQ4NDUxN2NkZmRmYjg1MGJmMGM5ODRkMzcxOWE2NGMwZjQ4M2QyMjczNzllMGFjNmM1ZTdlODQzZDgzOWVk",
-      "row_kind": "goes"
+      "row_kind": "goes",
+      "line": "pair this device, then it connects."
     },
     {
       "id": "bt:switch:power:bt-adapter:ef272e84c6e14b9ac97110dff6548f335e11ff3b5f6110532d2a8729b4287dca",
@@ -71,7 +73,8 @@
           }
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "bluetooth on this computer; off, no device connects."
     },
     {
       "id": "bt:scan",
@@ -85,7 +88,8 @@
       "columns": [],
       "children": null,
       "group": null,
-      "row_kind": "does"
+      "row_kind": "does",
+      "line": "look for devices nearby that can be paired."
     }
   ],
   "short": [

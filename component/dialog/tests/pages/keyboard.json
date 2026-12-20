@@ -28,7 +28,8 @@
       "columns": [],
       "children": null,
       "group": "layouts",
-      "row_kind": "text"
+      "row_kind": "text",
+      "line": "another layout, to switch to while you type."
     },
     {
       "id": "keyboard:row:repeat-delay",
@@ -70,7 +71,8 @@
         ],
         "number": true
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how long a key is held before it repeats."
     },
     {
       "id": "keyboard:row:repeat-rate",
@@ -116,7 +118,8 @@
         ],
         "number": true
       },
-      "row_kind": "amount"
+      "row_kind": "amount",
+      "line": "how fast a held key repeats."
     },
     {
       "id": "keyboard:row:caps-lock",
@@ -154,7 +157,8 @@
         ],
         "kind": "list"
       },
-      "row_kind": "choice"
+      "row_kind": "choice",
+      "line": "what the Caps Lock key does."
     },
     {
       "id": "keyboard:row:compose-key",
@@ -196,7 +200,8 @@
         ],
         "kind": "list"
       },
-      "row_kind": "choice"
+      "row_kind": "choice",
+      "line": "the key that starts an accent or a symbol."
     },
     {
       "id": "keyboard:switch:screen",
@@ -223,7 +228,8 @@
           }
         }
       },
-      "row_kind": "switch"
+      "row_kind": "switch",
+      "line": "a keyboard on the screen, for a touch screen."
     }
   ],
   "short": [
