@@ -181,7 +181,6 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     fi
     loud && printf '\n== prompt\n'
     on_prompt
-    on_terminfo
     loud && printf '\n== files\n'
     tree=$(rc_tree)
     for f in $(rc_files); do
@@ -194,9 +193,8 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     if desktop_wanted; then desktop_root_apply; fi
     old_greetd_off   # the login screen, handed back to getty
     if login_wanted; then login_screen_apply; else login_screen_off; fi
-    # spark-shell on PATH, so the prompt and tmux can call it
+    # spark-shell on PATH, so the prompt can call it
     link_one "$REPO/spark-shell" "$HOME/.local/bin/spark-shell"
-    tmux_reload
     loud && printf '\n== console\n'
     if [ "$THEME" = none ]; then palette_off all; fi
     console_apply
@@ -328,22 +326,6 @@ on_prompt() {   # the prompt row: starship from the package manager alone, nothi
     else skip prompt "no starship package here: the shell's own prompt (the rc files draw it)"
     fi
 }
-on_terminfo() {   # the terminfo row: tmux-256color must know modified arrow keys
-    if infocmp -1x tmux-256color 2>/dev/null | grep -q 'kUP='; then
-        ok terminfo "tmux-256color knows modified arrow keys"
-    elif [ "$OS" = Darwin ]; then
-        nc=$(brew --prefix ncurses 2>/dev/null || true)
-        if [ ! -x "$nc/bin/infocmp" ]; then skip terminfo "Homebrew ncurses not installed yet"
-        elif need terminfo "compile tmux-256color from Homebrew ncurses into ~/.terminfo"; then
-            "$nc/bin/infocmp" -x tmux-256color > "$TMP/tmux.ti"
-            tic -x -o "$HOME/.terminfo" "$TMP/tmux.ti"
-            ok terminfo "compiled into ~/.terminfo"
-        fi
-    else
-        skip terminfo "tmux-256color lacks kUP here -- a newer ncurses-term has it"
-    fi
-}
-
 cmd_off() {   # cmd_off [desktop|login]
     noun_ok off "$@"
     [ "${1:-}" != desktop ] || [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
@@ -448,7 +430,6 @@ cmd_off() {   # cmd_off [desktop|login]
             row ok rc "$rcf -- spark's hook line kept"
         fi
     fi
-    tmux_reload
     console_now
     off_keeps
     echo "$(tl 'open a new shell (exec $SHELL)')"
@@ -563,7 +544,6 @@ cmd_follow() {
         desktop_reload >/dev/null
     fi
     n=$changes
-    tmux_reload >/dev/null 2>&1 || true
     theme_seen
     [ "$n" -eq 0 ] || echo "$(tl 'spark-shell: %s files updated for the new palette.' "$n")"
 }
@@ -598,7 +578,7 @@ cmd_status() {
         printf '  rc    %-16s %s\n' "~/$f" "$s"
     done
     pm_detect
-    for t in tmux starship fzf zoxide eza bat btop fd; do
+    for t in starship fzf zoxide eza bat fd; do
         tool_here "$t" && s=yes || s=no
         printf '  tool  %-16s %s\n' "$t" "$s"
     done
@@ -610,7 +590,7 @@ cmd_status() {
     else _fs=$(font_spec); s="$WM_NAME: ready, $TERM_NAME uses $(fc-match -f '%{family}' "$_fs" 2>/dev/null || printf '%s' "${_fs%%:*}") (log in on tty1 to start it)"; fi
     printf '  desktop %-14s %s\n' "$DESKTOP" "$s"
     status_login
-    n=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | wc -l | tr -d ' ')   # a saved layout opens as tmux windows anywhere
+    n=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | wc -l | tr -d ' ')   # a saved layout opens in a terminal
     if [ "$n" -gt 0 ]; then printf '  layouts %-14s %s\n' "$n saved" "$(ls -A "$LAYOUTS_DIR" | paste -sd ',' - | sed 's/,/, /g') (spark-shell layout NAME)"
     else printf '  layouts %-14s %s\n' none 'spark-shell layout "WORDS" makes one'; fi
     if [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ]; then
@@ -649,7 +629,6 @@ cmd_check_lines() {   # the checks, a row each; false when one fails
     fails=0
     check_rc
     check_tools
-    check_terminfo
     check_look
     check_theme
     check_art
@@ -684,16 +663,12 @@ check_rc() {   # the rc files are spark-shell's links
 check_tools() {   # the tools are on PATH; starship only where a package manager has it and the config asks; ~/.local/bin too: a non-login ssh shell has no such PATH
     miss=''
     pm_detect
-    tools="tmux fzf zoxide eza bat btop fd"
+    tools="fzf zoxide eza bat fd"
     if [ "$PROMPT" = starship ] && starship_listed; then tools="$tools starship"; fi
     for t in $tools; do
         tool_here "$t" || miss="$miss $t"
     done
     [ -z "$miss" ] && chk tools ok "$(printf '%s' "$tools" | sed 's/ /, /g')" || chk tools fail "missing:$miss" "spark-shell on"
-}
-check_terminfo() {   # tmux-256color knows modified arrow keys
-    infocmp -1x tmux-256color 2>/dev/null | grep -q 'kUP=' && chk terminfo ok "tmux-256color knows modified arrows" \
-        || chk terminfo fail "tmux-256color lacks kUP" "spark-shell on"
 }
 check_look() {   # render freshness: what on would write vs what is on disk
     theme_load

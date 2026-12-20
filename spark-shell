@@ -146,8 +146,7 @@
 #                                     connect a saved one at each login
 #   spark-shell desktop power [lock|suspend|logout|restart|shutdown]
 #                                     lock, log out, suspend, restart, shut down
-#   spark-shell bar on|off            show or hide the status line and the bar
-#   spark-shell bar on|off --desktop  the bar alone (--terminal: the line alone)
+#   spark-shell bar on|off            show or hide the desktop bar
 #   spark-shell bar top|bottom        the bar at the top or the bottom
 #   spark-shell bar size [auto|N]     the bar's text size, auto: by the screen
 #   spark-shell bar labels on|off     the bar in words, or in its icons

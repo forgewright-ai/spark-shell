@@ -144,7 +144,7 @@ render_put() {   # render_put DST -- $TMP/render in its place, in one step; a li
 }
 
 # what on renders and off hands back; sgr.sh is the prompt's color, sourced by the rc files
-RENDERED=".tmux.conf .config/btop/btop.conf .config/spark-shell/sgr.sh .config/micro/colorschemes/spark-shell.micro"
+RENDERED=".config/spark-shell/sgr.sh .config/micro/colorschemes/spark-shell.micro"
 # micro, the editor the families install (#231), wears that scheme: its settings.json names it where the person has no
 # colorscheme of their own. A JSON file takes no marker, so what on did is kept beside it: "file" (it wrote the file)
 # or "key" (it added the key to the person's own); off takes back that and nothing else
@@ -192,7 +192,7 @@ rc_files() { if [ "$OS" = Darwin ]; then echo ".zshrc .zprofile"; else echo ".ba
 rc_tree() { if [ "$OS" = Darwin ]; then echo "$REPO/template/macos"; else echo "$REPO/template/linux"; fi; }
 # the desktop's renders, only with DESKTOP=sway on Linux; off hands them
 # back whatever the config says
-DESKTOP_RENDERED="$TERM_CONFIG_REL $TERM_DIALOG_REL $WM_CONFIG_REL .local/share/applications/spark-shell-tmux.desktop .local/share/applications/spark-shell-pictures.desktop .config/fontconfig/conf.d/50-spark-shell.conf .local/share/dbus-1/services/org.freedesktop.Notifications.service .local/share/dbus-1/services/org.freedesktop.ScreenSaver.service .config/xdg-desktop-portal/sway-portals.conf"   # fontconfig: the wifi bars' family, unhinted; the service file: the bus starts the notifications' server
+DESKTOP_RENDERED="$TERM_CONFIG_REL $TERM_DIALOG_REL $WM_CONFIG_REL .local/share/applications/spark-shell-pictures.desktop .config/fontconfig/conf.d/50-spark-shell.conf .local/share/dbus-1/services/org.freedesktop.Notifications.service .local/share/dbus-1/services/org.freedesktop.ScreenSaver.service .config/xdg-desktop-portal/sway-portals.conf"   # fontconfig: the wifi bars' family, unhinted; the service file: the bus starts the notifications' server
 desktop_na() {   # -> why this machine has no desktop of spark-shell's, or nothing: macOS draws its own, WSL has no seat and Windows draws it
     if [ "$OS" = Darwin ]; then echo "$(tl 'not on macOS, which has its own desktop')"; elif is_wsl; then echo "$(tl 'not on WSL, where Windows draws the desktop')"; fi
 }
@@ -307,7 +307,18 @@ user_pictures() {   # -> the pictures folder the file names under your home (~/p
     _up=$(sed -n 's|^XDG_PICTURES_DIR="\$HOME/\([A-Za-z0-9._ -]*\)"$|\1|p' "$USER_DIRS" 2>/dev/null | head -1)
     case $_up in ''|.*|*/*) echo "$HOME/pictures" ;; *) echo "$HOME/$_up" ;; esac
 }
-desktop_files() {   # the desktop's renders: foot's, the dialog's, sway's, the tmux entry, the notifications' service file, the screens' file, the home's folders; a server that runs is told of a new look
+desktop_files() {   # the desktop's renders: foot's, the dialog's, sway's, the notifications' service file, the screens' file, the home's folders; a server that runs is told of a new look
+    # Retire the old launcher only if our record and the shipped bytes agree.
+    # Leave independently installed programs, dotfiles and edited entries alone.
+    _old_entry=$HOME/.local/share/applications/spark-shell-tmux.desktop
+    if [ -f "$_old_entry" ] && [ ! -L "$_old_entry" ]; then
+        render_kept "$_old_entry"
+        if [ -n "$_rkd" ] && [ "$_rkd" = "$(render_sum "$_old_entry")" ] &&
+            [ "$(sha256_of "$_old_entry")" = 60bcb741ff02a9736dbfc3d4d807545016208a2a1ad7dcb025d941352d7ca7db ]; then
+            if [ "$MODE" = dry ]; then row would restore "$_old_entry"
+            else restore_one "$_old_entry"; fi
+        fi
+    fi
     for rel in $DESKTOP_RENDERED; do
         render_one "$REPO/template/$rel" "$HOME/$rel"
     done

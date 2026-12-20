@@ -64,8 +64,8 @@ plan_bytes() {   # -> what the marks fetch, the packages aside
 }
 plan_rows() {   # the screen: the nine rows, then the download, the password, the way back
     printf '%s\n\n' "$(tl 'spark-shell on sets up these parts of this machine:')"
-    if [ "$OS" = Darwin ]; then plan_line 1 "$(tl terminal)" "$(tl "your shell files, the prompt, tmux and micro; Terminal.app's colors and font; Monaspace, %s" "$(size_mb "$NEON_SIZE")")"
-    else plan_line 1 "$(tl terminal)" "$(tl 'your shell files, the prompt, tmux and micro in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"; fi
+    if [ "$OS" = Darwin ]; then plan_line 1 "$(tl terminal)" "$(tl "your shell files, the prompt and micro; Terminal.app's colors and font; Monaspace, %s" "$(size_mb "$NEON_SIZE")")"
+    else plan_line 1 "$(tl terminal)" "$(tl 'your shell files, the prompt and micro in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"; fi
     _plp=''; ! wallpaper_target >/dev/null 2>&1 || _plp="; $(tl "spark-shell's own programs, about %s" "$(size_mb "$PROGRAMS_SIZE")")"
     ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _plp="$_plp; $(tl 'the search model, %s' "$(size_mb "$SEMANTIC_SIZE")")"
     plan_line 2 "$(tl desktop)" "$(plan_says 2 "$(tl 'sway and %s; logging in on tty1 starts it' "$TERM_NAME")$_plp")"

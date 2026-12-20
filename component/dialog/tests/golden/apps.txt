@@ -11,7 +11,7 @@
                                                             
   system                                                    
     foot                  terminal                          
-    btop++                system monitor                    
+    bwatch                system monitor                    
                                                             
   office                                                    
     aerc                  mail client                       

@@ -521,7 +521,6 @@ terminal_off() {
     fi
 }
 
-# a tmux pane is left out: tmux would keep the codes to that pane;
 # tests set SPARK_SHELL_PTS_DIR
 PTS_DIR=${SPARK_SHELL_PTS_DIR:-/dev/pts}
 osc_render() {   # osc_render plain|foot|dialog -> $TMP/osc.KIND: OSC 4, 10, 11 and 12; 1 when it could not be written: half an escape would hold a terminal
@@ -543,15 +542,12 @@ osc_render() {   # osc_render plain|foot|dialog -> $TMP/osc.KIND: OSC 4, 10, 11 
     if hex_rgb "$_c" >/dev/null; then printf '\033]12;%s\033\\' "$(printf '%s' "$_c" | tr 'A-F' 'a-f')" >> "$_o"
     else printf '\033]112\033\\' >> "$_o"; fi   # 112: the terminal's own cursor color
 }
-pts_mine() {   # -> yours, writable, not a tmux pane
+pts_mine() {   # -> yours, writable
     _me=$(id -u)
-    _panes=''
-    if command -v tmux >/dev/null 2>&1; then _panes=$(tmux list-panes -a -F '#{pane_tty}' 2>/dev/null || true); fi
     for _p in "$PTS_DIR"/*; do
         case ${_p##*/} in ''|*[!0-9]*) continue ;; esac   # N only: never ptmx
         [ -w "$_p" ] || continue
         [ "$(ls -lLdn "$_p" 2>/dev/null | awk '{print $3}')" = "$_me" ] || continue
-        if printf '%s\n' "$_panes" | grep -qxF -- "$_p"; then continue; fi
         printf '%s\n' "$_p"
     done
 }
@@ -569,8 +565,8 @@ pts_kinds() {   # -> "PTY<tab>KIND" lines; KIND dialog, foot or plain
             if ($4 == "spark-dialog") { k[t] = "dialog"; next }
             if (t in k) next
             p = $2; n = 0   # up the parents: a process under foot is in a window of the desktop, however deep (a shell in a shell, sudo)
-            while (p != "" && p > 1 && n < 16) { if (cm[p] == tn) { k[t] = fk; break }; p = pp[p]; n++ } }
-        END { while ((getline l < pts) > 0) printf "%s\t%s\n", l, (l in k) ? k[l] : "plain" }' pts="$TMP/pts" "$TMP/ps" "$TMP/ps"
+            while (p != "" && p > 1 && n < 16) { if (cm[p] ~ /^tmux(:|$)/) { pane[t] = 1; break }; if (cm[p] == tn) { k[t] = fk; break }; p = pp[p]; n++ } }
+        END { while ((getline l < pts) > 0) if (!(l in pane)) printf "%s\t%s\n", l, (l in k) ? k[l] : "plain" }' pts="$TMP/pts" "$TMP/ps" "$TMP/ps"
 }
 look_terms() {   # look_terms prepare|send -- send writes all at once; _painted counts the takers
     case $1 in
