@@ -193,8 +193,10 @@ class Proof:
 
     def stand_in(self, name):
         """A part of the desktop: a copy of python3 by that name, so the file it runs has the name too, USER's, in
-        the cgroup, the first the kernel would end. It starts no process of its own."""
-        copy = os.path.join(self.home, name)
+        the cgroup, the first the kernel would end. It starts no process of its own. The copy is in the folder on
+        the guard's PATH: a file of a kept name is kept only in a place of USER's programs or the system's."""
+        os.makedirs(os.path.join(self.home, "bin"), exist_ok=True)
+        copy = os.path.join(self.home, "bin", name)
         shutil.copy(os.path.realpath(sys.executable), copy)
         os.chmod(copy, 0o755)
         beat = "import time\nwhile True:\n    print(time.time(), flush=True)\n    time.sleep(%s)\n" % BEAT
@@ -209,7 +211,7 @@ class Proof:
     def start_guard(self):
         """spark-shell's own start, in a scratch home, with a wrapper that points GUARD at the cgroup."""
         bin_dir, run_dir = os.path.join(self.home, "bin"), os.path.join(self.home, "run")
-        os.makedirs(bin_dir)
+        os.makedirs(bin_dir, exist_ok=True)
         os.makedirs(run_dir, mode=0o700)
         self.notices = os.path.join(self.home, "notices")
         script(os.path.join(bin_dir, "spark-guard"), 'exec "%s" --cgroup "%s" "$@"' % (self.guard, self.cgroup.path))

@@ -1,5 +1,9 @@
 # Changelog
 
+## vnext
+
+- The memory guard keeps a program only when the file it runs is the
+
 ## v0.234
 
 - put the bar on the left or right. winpad and the floating keyboard snap beside it.
