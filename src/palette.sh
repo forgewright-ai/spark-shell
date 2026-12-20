@@ -107,6 +107,7 @@ theme_origin() {   # theme_origin NAME -> the theme a look kept to change came f
     return 1
 }
 theme_title() {   # theme_title NAME -> the name a person reads; a look kept to change is its theme, changed; a look from words is its words
+    [ "$1" != none ] || { tl 'no theme'; return 0; }
     if _tio=$(theme_origin "$1"); then theme_title_of "$_tio"; printf '%s, changed' "$_tit"; return 0; fi
     case $(theme_kind "$1") in ''|none|look) theme_words_of "$1"; return 0 ;; esac
     theme_title_of "$1"; printf '%s' "$_tit"

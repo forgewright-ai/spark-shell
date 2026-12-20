@@ -828,6 +828,9 @@ fn main() {
     let mut app = App::new(a.cfg, &labels);
     // a test's view of where the dialog is (crate test_state: a test only), written on the tick
     let mut test_state = spark_dialog::test_state::Hook::from_env();
+    if test_state.on() {
+        app.read_log = Some(vec![]);
+    }
     app.glyphs = spark_dialog::glyphs::Glyphs::from_env();
     unsafe {
         libc::setlocale(libc::LC_TIME, c"".as_ptr());
@@ -1690,6 +1693,7 @@ fn main() {
                 dirty |= app.view_waiting();
                 dirty |= app.count_down();
                 if test_state.on() {
+                    test_state.append(&app.read_log.as_mut().map(std::mem::take).unwrap_or_default());
                     test_state.write(&app.test_state());
                 }
                 // the look changed while home stands open, wherever it was changed: its colors, its glyph family

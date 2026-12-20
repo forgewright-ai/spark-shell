@@ -533,8 +533,8 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
     # so a look kept to change stood with no poster and under the name of its folder
     _asc=''; _ask=$(theme_kind "${THEME:-none}")
     if [ "$_ask" = look ]; then _asc=$(palette_chip "$THEME" 2>/dev/null) || _asc=''; _asy='not saved'; fi
-    jq -c --arg label "$(theme_title "${THEME:-none}")" --arg yours "$_asy" --arg chip "$_asc" '
-        .rows as $rows | (.state // "none") as $active
+    jq -c --arg label "$(theme_title "${THEME:-none}")" --arg yours "$_asy" --arg chip "$_asc" --arg active "${THEME:-none}" '
+        .rows as $rows
         | ($chip | split(" ") | map(select(test("^#[0-9A-Fa-f]{6}$")))) as $own
         | def section($id;$text;$ids):
             [$ids[] as $id | $rows[] | select(.id==$id)] as $items

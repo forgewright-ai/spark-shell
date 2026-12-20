@@ -288,6 +288,8 @@ pub fn room(band: Rect, cell: f64) -> usize {
 /// is padded out to its own room, so the meter and the button keep their cells and nothing on the band moves.
 pub fn title(width: i32, cell: f64, buttons: &str, around: &str, name: &str, meter: &str, corner: &str) -> String {
     let (head, tail) = around.split_once("%title").unwrap_or((around, ""));
+    // a name that only repeats the words before it (foot's "terminal" before the prompt names a folder) is said once
+    let name = if !name.trim().is_empty() && head.trim() == name.trim() { "" } else { name };
     // sway gives a title whole pixels: rounding cuts at most a part of the space after the button, never the button
     let before = (f64::from(width - 2 * TITLE_PAD) - 3.0 * cell).max(0.0);
     let room = if cell > 0.0 { (before / cell).floor() as usize } else { 0 };
@@ -897,6 +899,16 @@ mod tests {
         let b = mic_state("listening 1\nlevel 9\n", &a);
         assert_eq!(b.bars, [0, 0, 0, 0, 0, 0, 4, 7]);
         assert_eq!(mic_state("listening 0\nlevel 3\n", &b), rest);
+    }
+
+    #[test]
+    fn a_name_that_repeats_the_word_before_it_is_said_once() {
+        // foot's own title is "terminal" until the prompt names the folder: the band read "terminal terminal"
+        let btn = " &#x2715;  &#x25B3;  &#x25A1; ";
+        let line = title(40, btn, "  terminal   %title", "terminal", "");
+        assert_eq!(cells(&line), 40);
+        assert_eq!(line.matches("terminal").count(), 1, "{line}");
+        assert!(title(40, btn, "  terminal   %title", "~/notes", "").contains("terminal   ~/notes"));
     }
 
     #[test]
