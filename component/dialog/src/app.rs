@@ -928,9 +928,35 @@ pub enum Held {
     /// the summary before are kept, so a refusal puts them back; `line` is the step's words for its undo.
     Picked {
         was: String,
+        group: Option<String>,
+        label: Option<String>,
         summary: String,
         line: String,
     },
+}
+
+impl Held {
+    // A provider may replace ids during a pick. Prefer the original id, then a label unique in
+    // both versions of the same group. Never guess by position or change another group.
+    fn previous_pick(&self, rows: &[model::Row]) -> Option<usize> {
+        let Self::Picked {
+            was,
+            group: Some(group),
+            label,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        let options = rows.iter().enumerate().filter(|(_, r)| r.group.as_ref() == Some(group));
+        if let Some((index, _)) = options.clone().find(|(_, r)| r.id == *was) {
+            return Some(index);
+        }
+        let label = label.as_ref()?;
+        let mut named = options.filter(|(_, r)| r.text == *label);
+        let (index, _) = named.next()?;
+        named.next().is_none().then_some(index)
+    }
 }
 
 /// How long a value set in place is held over the rows read after its call came back.
@@ -10369,18 +10395,19 @@ impl App {
         }
         let run: Vec<usize> = (start..=end).collect();
         // the pick in use before one held in its place has no tool of its own until the rows are read again
-        let was = |x: &model::Row| self.held.iter().any(|h| h.0 == p && matches!(&h.2, Held::Picked { was, .. } if *was == x.id));
-        let pick = |x: &model::Row| {
+        let was = |i| self.held.iter().any(|h| h.0 == p && h.2.previous_pick(rows) == Some(i));
+        let pick = |i: usize| {
+            let x = &rows[i];
             x.children.is_none()
                 && x.step.is_none()
                 && x.switch.is_none()
                 && !x.muted
                 && crate::scrub::cells(&x.text) <= 14
-                && (x.sign == "check" || (matches!(x.sign.as_str(), "" | "blank" | "-") && (x.tool.is_some() || was(x))))
+                && (x.sign == "check" || (matches!(x.sign.as_str(), "" | "blank" | "-") && (x.tool.is_some() || was(i))))
         };
         let checked = run.iter().filter(|i| rows[**i].sign == "check").count();
         let chars: usize = run.iter().map(|i| crate::scrub::cells(&rows[*i].text)).sum();
-        (run.len() >= 2 && run.len() <= 5 && checked == 1 && chars <= 24 && run.iter().all(|i| pick(&rows[*i]))).then_some(run)
+        (run.len() >= 2 && run.len() <= 5 && checked == 1 && chars <= 24 && run.iter().copied().all(pick)).then_some(run)
     }
 
     /// Whether Left and Right choose a side of the lit row: a group of picks shown as one row, or a switch.
@@ -10436,13 +10463,12 @@ impl App {
         }
         // shown at once and held to its tool, as a switch's side is
         let rows = &self.providers[p].rows.rows;
-        let was = rows
-            .iter()
-            .find(|r| r.group == row.group && r.sign == "check")
-            .map(|r| r.id.clone())
-            .unwrap_or_default();
+        let previous = rows.iter().find(|r| r.group == row.group && r.sign == "check");
+        let label = previous.filter(|old| !old.text.is_empty() && rows.iter().filter(|r| r.group == row.group && r.text == old.text).count() == 1);
         let held = Held::Picked {
-            was,
+            was: previous.map(|r| r.id.clone()).unwrap_or_default(),
+            group: row.group,
+            label: label.map(|r| r.text.clone()),
             summary: self.providers[p].title.clone(),
             line: self.step_line(p, &call, &row.text),
         };
@@ -10454,14 +10480,14 @@ impl App {
     fn let_go(&mut self, p: usize, id: &str) {
         let held = self.held.iter().position(|(hp, hid, _, _)| *hp == p && hid == id).map(|i| self.held.remove(i));
         self.held.retain(|(hp, hid, _, _)| !(*hp == p && hid == id));
-        if let Some((_, _, Held::Picked { was, summary, .. }, _)) = held {
+        if let Some((_, _, ref pick @ Held::Picked { ref group, ref summary, .. }, _)) = held {
             let rows = &mut self.providers[p].rows.rows;
-            if let Some(g) = rows.iter().find(|r| r.id == id).and_then(|r| r.group.clone()) {
-                for r in rows.iter_mut().filter(|r| r.group.as_ref() == Some(&g)) {
-                    r.sign = if r.id == was { "check" } else { "blank" }.to_string();
+            if let Some(index) = pick.previous_pick(rows) {
+                for (i, r) in rows.iter_mut().enumerate().filter(|(_, r)| r.group == *group) {
+                    r.sign = if i == index { "check" } else { "blank" }.to_string();
                 }
             }
-            self.providers[p].title = summary;
+            self.providers[p].title.clone_from(summary);
         }
     }
 
@@ -10714,13 +10740,14 @@ impl App {
                     }
                 }
                 Held::Moved => {}
-                // a pick in its group: underlined, the others not, and its summary said. Rows read after the
-                // change came back have it under another id, and the hold finds none
-                Held::Picked { .. } => {
-                    if let Some(r) = rows.iter().find(|r| r.id == id).filter(|r| r.group.is_some()) {
-                        let g = r.group.clone();
+                // Apply a pending pick only while we can still put the old sign back.
+                Held::Picked { ref group, .. } => {
+                    if h.previous_pick(rows).is_none() {
+                        continue;
+                    }
+                    if let Some(r) = rows.iter().find(|r| r.id == id && r.group == *group) {
                         summary = r.state.clone().or(summary);
-                        for r in rows.iter_mut().filter(|r| r.group == g) {
+                        for r in rows.iter_mut().filter(|r| r.group == *group) {
                             r.sign = if r.id == id { "check" } else { "blank" }.to_string();
                         }
                     }
