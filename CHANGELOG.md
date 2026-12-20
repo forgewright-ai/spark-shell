@@ -4,6 +4,7 @@
 
 - The memory guard keeps a program only when the file it runs is the
 - The memory guard never stops the screen hold, so the screen no
+- off no longer asks for sudo once the network and firewall helpers are
 
 ## v0.234
 

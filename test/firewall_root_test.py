@@ -293,6 +293,19 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
         self.assertFalse(self.rule.exists())
         self.assertFalse(self.record.exists())
 
+    def test_off_takes_the_record_folder_and_a_later_off_asks_for_no_root(self):
+        asked = 'need() { echo asked; }; seat_root() { echo root; }; '
+        for domain in ('network', 'firewall'):
+            with self.subTest(domain=domain):
+                folder = self.fixture.base / 'state' / (domain + '.helper')
+                self.call(domain + '_permissions_apply')
+                self.assertTrue(any(folder.iterdir()))
+                self.assertEqual(self.said('eval', asked + 'native_permissions_off ' + domain), 'asked\nroot')
+                self.assertFalse(folder.exists(), 'the record folder goes with its last record')
+                self.assertEqual(self.said('eval', asked + 'native_permissions_off ' + domain), '')
+                folder.mkdir()   # the empty folder an off before this fix left
+                self.assertEqual(self.said('eval', asked + 'native_permissions_off ' + domain), '')
+
     def test_logind_needs_no_rule_and_one_written_before_goes_when_logind_comes(self):
         self.call()
         self.assertTrue(self.rule.is_file())
