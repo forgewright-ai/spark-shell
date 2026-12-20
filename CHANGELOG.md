@@ -2,7 +2,7 @@
 
 ## vnext
 
-- a refused choice restores the check mark even when the provider gives the old option a new id.
+- if a pick is refused, the old choice keeps its check sign even with a new id.
 
 ## v0.231.9
 
