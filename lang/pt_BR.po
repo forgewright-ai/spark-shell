@@ -12359,3 +12359,6 @@ msgstr "sincronizado"
 
 msgid "not synced"
 msgstr "não sincronizado"
+
+msgid "could not set up micro for notes"
+msgstr "não foi possível configurar micro para notas"

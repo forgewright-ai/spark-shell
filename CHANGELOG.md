@@ -1,5 +1,9 @@
 # Changelog
 
+## vnext
+
+- micro wraps notes and text, hides the ruler and gutters, saves every four seconds and remembers the cursor and undo history.
+
 ## v0.231.9
 
 - F9 does nothing where "actions" is dim; it no longer says "no actions
