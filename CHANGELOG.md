@@ -8,6 +8,7 @@
 - Turning "shut down at low battery" or "low battery warning" off on the
 - In Brazilian Portuguese the day's name in home's and the clock's date
 - theme keep takes a whole exhibition while a work from an older release
+- Network: going back to automatic addresses works when the router
 
 ## v0.234
 

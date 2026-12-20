@@ -505,6 +505,15 @@ class Network(unittest.TestCase):
         network.run(self.folder, "auto", self.selection, [])
         self.assertEqual(self.settings, self.original)
 
+    def test_a_lease_of_the_address_just_given_up_is_accepted(self):
+        # The fake leases 192.0.2.10/24, as a router with a reservation does.
+        fixed = network.run(self.folder, "address", self.selection, ["192.0.2.10/24", "192.0.2.1"])
+        network.run(self.folder, "restore", fixed["undo"], [])
+        self.assertEqual(self.settings, self.original)
+        network.run(self.folder, "address", self.selection, ["192.0.2.10/24", "192.0.2.1"])
+        self.assertIn("undo", network.run(self.folder, "auto", self.selection, []))
+        self.assertEqual(self.settings, self.original)
+
     def test_live_readback_waits_for_native_reapply(self):
         real = self.native
         reads = 0
