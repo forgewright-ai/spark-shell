@@ -990,6 +990,15 @@ fn a_setting_is_one_row_its_options_side_by_side() {
 /// while the bar had already moved. A refusal puts the old pick and summary back and says why.
 #[test]
 fn a_pick_shows_at_once_and_a_refusal_puts_it_back() {
+    refused_pick(false);
+}
+
+#[test]
+fn a_refusal_restores_the_check_when_the_provider_replaces_the_old_id() {
+    refused_pick(true);
+}
+
+fn refused_pick(replace_id: bool) {
     let mut a = home();
     let mut p = Provider::new("bar");
     p.ready = true;
@@ -1011,7 +1020,17 @@ fn a_pick_shows_at_once_and_a_refusal_puts_it_back() {
     a.servers.push(common::stub(
         0,
         "bar",
-        Box::new(|v, send| {
+        Box::new(move |v, send| {
+            if replace_id && v["method"] == "resources/read" {
+                let page = json!({"title":"bar", "rows":[
+                    {"id":"bar:bottom","sign":"blank","text":"bottom","group":"place",
+                     "tool":{"name":"bar_bottom","arguments":{}}},
+                    {"id":"bar:new:top","sign":"check","text":"top","group":"place"},
+                    {"id":"bar:off","sign":"blank","text":"hidden","group":"place",
+                     "tool":{"name":"bar_off","arguments":{}}}
+                ]});
+                send(common::result(&v["id"], json!({"contents":[{"text":page.to_string()}]})));
+            }
             if v.get("method").and_then(serde_json::Value::as_str) == Some("tools/call") {
                 send(common::result(
                     &v["id"],
@@ -1028,14 +1047,32 @@ fn a_pick_shows_at_once_and_a_refusal_puts_it_back() {
         let at = word(s, w);
         fills(s, ACCENT).iter().any(|f| f.0 == at.0 && f.3 == 2.0)
     };
+    if replace_id {
+        // A read already in flight lands after the optimistic choice, before the refusal.
+        use spark_dialog::mcp::{Kind, T_READ};
+        a.providers[0].read_id = a.servers[0].request("resources/read", json!({"uri":"spark-shell://bar/rows"}), Kind::Read, T_READ);
+        a.providers[0].reading = true;
+    }
     a.right();
     // the next frame, before any answer: the new pick underlined, the summary its own
     let s = scene(&mut a, 600.0, 800.0);
     assert!(underlined(&s, "bottom") && !underlined(&s, "top"), "bottom underlined at the key");
     assert_eq!(a.subtitle(), "shown at the bottom of the screen");
     assert!(a.reply.is_none(), "nothing said yet: {:?}", a.reply);
+    if replace_id {
+        assert!(common::pump(&mut a, &rx, |a| a.providers[0].rows.rows[1].id == "bar:new:top"));
+        assert!(a.reply.is_none());
+        assert_eq!(a.providers[0].rows.rows[0].sign, "check");
+        assert!(a.choice_group(0, 1).is_some(), "still one control after the refreshed rows");
+    }
     // the provider refuses: the old pick and its summary come back, and the page says why
     assert!(common::pump(&mut a, &rx, |a| a.reply.is_some()), "the refusal comes");
+    if replace_id {
+        let rows = &a.providers[0].rows.rows;
+        assert_eq!(rows[1].id, "bar:new:top");
+        assert_eq!(rows[1].sign, "check");
+        assert_eq!(rows.iter().filter(|r| r.sign == "check").count(), 1);
+    }
     let s = scene(&mut a, 600.0, 800.0);
     assert!(underlined(&s, "top") && !underlined(&s, "bottom"), "top underlined again");
     assert_eq!(a.subtitle(), "shown at the top of the screen");
