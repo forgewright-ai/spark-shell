@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.231.8
 
 - With no theme, settings, the theme page and the gallery's row say
   "no theme" instead of "none".
