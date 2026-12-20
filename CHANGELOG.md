@@ -15,6 +15,7 @@
 - VPN: a WireGuard peer's allowed networks can be changed when the
 - VPN and network: a list of addresses or DNS servers may have a space
 - An encrypted drive with no partitions unlocks, mounts and locks like
+- The "starting NAME" card leaves when the program ends without a
 
 ## v0.234
 
