@@ -332,7 +332,7 @@ tool_spec_display() {   # the display and clock tools
         display_main) _ts=display _ta=main _tp=screen _tk=string _th=if _tt='screen main' _td='Make a connected screen the main one: workspace 1, the focus at the start and the login screen go to it.' ;;
         display_on) _ts=display _ta=screen-on _tp=screen _tk=string _th=if _tt='screen on' _td='Enable a connected screen now and at the next login.' ;;
         display_off) _ts=display _ta=screen-off _tp=screen _tk=string _th=if _tt='screen off' _td='Disable a connected screen now and at the next login; the last active screen stays on.' ;;
-        timer_start)       _ts=clock _ta=timer-start _tp=length _tk=string _th=f _tt='timer start LENGTH' _td='Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar or tmux runs.' ;;
+        timer_start)       _ts=clock _ta=timer-start _tp=length _tk=string _th=f _tt='timer start LENGTH' _td='Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar runs.' ;;
         timer_pause)       _ts=clock _ta=timer-pause _tp=name _tk=string _th='' _tt='timer pause NAME' _td='Pause a running timer, or let a paused one go on. name is its id from the row.' ;;
         timer_stop)        _ts=clock _ta=timer-stop _tp=name _tk=string _th='' _tt='timer stop NAME' _td='Stop a timer; an ended one is done. Undo brings a stopped one back while its end has not passed.' ;;
         timer_add)         _ts=clock _ta=timer-add _tp=name _tk=string _te='minutes:1|5' _th='' _tt='timer add NAME' _td='One minute or five more on a timer.' ;;
@@ -977,7 +977,7 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
                 | (if .group == "recent" then ([$m.apps, (.columns[0] // "")] | map(select(. != "")) | join(", ")) else $m.apps end) as $c
                 | .columns = (if $c == "" then [] else [$c] end)
                 | .wide = ([$c, $m.why] | map(select(. != "")))
-                | .line = (([.text, $m.apps, $m.why] + (if $desk then [] else ["opens in tmux"] end)) | map(select(. != "")) | join(" \($sep) "))
+                | .line = (([.text, $m.apps, $m.why] + (if $desk then [] else ["in a terminal" | tr] end)) | map(select(. != "")) | join(" \($sep) "))
                 | .tool.said = "open"
               elif $t == "layout_add" then .text = .tool.arguments.name | .group = "also open" | .columns = (if $last == "" then [] else ["suggested for " + $last] end)
               elif $t == "layout_save" and ($f.here.empty != false) then .tool = null | .muted = true

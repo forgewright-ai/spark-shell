@@ -2098,9 +2098,6 @@ msgstr "a ação pode ter ocorrido, mas nenhum resultado foi retornado"
 msgid "spark-shell bar status: jq is not installed, so the bar takes no clicks (spark-shell on)"
 msgstr "status da barra do spark-shell: o jq não está instalado, então a barra não recebe cliques (spark-shell on)"
 
-msgid "status line: tmux is not running (it shows inside tmux)"
-msgstr "linha de status: o tmux não está em execução (ela aparece dentro do tmux)"
-
 msgid "bar text takes auto, a size from 6 to 40, bigger or smaller"
 msgstr "o texto da barra aceita auto, um tamanho de 6 a 40, maior ou menor"
 
@@ -2550,9 +2547,6 @@ msgstr "  regra de janela ignorada: não há uma única janela nova"
 
 msgid "jq is not installed (spark-shell on)"
 msgstr "o jq não está instalado (spark-shell on)"
-
-msgid "tmux is not installed (spark-shell on)"
-msgstr "o tmux não está instalado (spark-shell on)"
 
 msgid "no apps found on this machine (no desktop entries, no chosen packages)"
 msgstr "nenhum aplicativo encontrado nesta máquina (sem entradas de área de trabalho, sem pacotes escolhidos)"
@@ -7488,12 +7482,6 @@ msgstr "o papel de parede é %s"
 msgid "  skipped  %s  (no window to split)"
 msgstr "  ignorado  %s  (nenhuma janela para dividir)"
 
-msgid "  the tmux session %s is open already"
-msgstr "  a sessão do tmux %s já está aberta"
-
-msgid "  tmux refused: %s"
-msgstr "  tmux recusou: %s"
-
 msgid "%s can no longer come back"
 msgstr "%s não pode mais voltar"
 
@@ -10796,6 +10784,9 @@ msgstr "A tela não foi bloqueada"
 
 msgid "The machine woke with the session open. Super+Escape locks it."
 msgstr "A máquina acordou com a sessão aberta. Super+Escape bloqueia."
+msgid "could not set up micro for notes"
+msgstr "não foi possível configurar micro para notas"
+
 msgid "no editor here: spark-shell on installs micro, or set EDITOR in ~/.config/spark-shell/rc"
 msgstr "não há editor: spark-shell on instala o micro, ou defina EDITOR em ~/.config/spark-shell/rc"
 msgid "the notifications server did not answer: nothing changed"
@@ -11113,11 +11104,11 @@ msgstr "ainda não há uma compilação de voz para esta máquina"
 msgid "spark-shell on sets up these parts of this machine:"
 msgstr "spark-shell on configura estas partes desta máquina:"
 
-msgid "your shell files, the prompt, tmux and micro; Terminal.app's colors and font; Monaspace, %s"
-msgstr "seus arquivos do shell, o prompt, tmux e micro; as cores e a fonte do Terminal.app; Monaspace, %s"
+msgid "your shell files, the prompt and micro; Terminal.app's colors and font; Monaspace, %s"
+msgstr "seus arquivos do shell, o prompt e micro; as cores e a fonte do Terminal.app; Monaspace, %s"
 
-msgid "your shell files, the prompt, tmux and micro in your colors; the console colors; Monaspace, %s"
-msgstr "seus arquivos do shell, o prompt, tmux e micro nas suas cores; as cores do console; Monaspace, %s"
+msgid "your shell files, the prompt and micro in your colors; the console colors; Monaspace, %s"
+msgstr "seus arquivos do shell, o prompt e micro nas suas cores; as cores do console; Monaspace, %s"
 
 msgid "spark-shell's own programs, about %s"
 msgstr "os programas próprios do spark-shell, cerca de %s"
@@ -12360,5 +12351,14 @@ msgstr "sincronizado"
 msgid "not synced"
 msgstr "não sincronizado"
 
-msgid "could not set up micro for notes"
-msgstr "não foi possível configurar micro para notas"
+msgid "in a terminal"
+msgstr "em um terminal"
+
+msgid "the bar runs on the desktop"
+msgstr "a barra aparece na área de trabalho"
+
+msgid "terminal layout %s -- %s"
+msgstr "layout de terminal %s -- %s"
+
+msgid "Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar runs."
+msgstr "Inicia um temporizador de até 24 horas (10m, 1h30m ou 90s) com um texto. São permitidos até cinco de cada vez. Toca onde a barra está ativa."

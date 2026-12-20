@@ -7,11 +7,11 @@
          foot                ~/projects               tiled                                                                       
                                                                                                                                   
        workspace 2 ⟨2⟩ · this one · eDP-1                                                                                         
-         foot                btop                     floating                                                                    
+         foot                stat                     floating                                                                    
          chromium            invoice-0412.pdf         tiled                                                                       
                                                                                                                                   
        also open                                                                                                                  
-         btop                suggested for writing                                                                                
+         stat                suggested for writing                                                                                
                                                                                                                                   
        layouts                                                                                                                    
          writing             foot, firefox            saved 4 Nov 2026                                                            
@@ -33,7 +33,7 @@
                                                                                                                                   
                                                                                                                                   
                                                                                                                                   
-         foot · btop · workspace 2 · floating                                                                                     
+         foot · stat · workspace 2 · floating                                                                                     
   ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────  
                                                                                                                                   
   back  Esc                      put in front  Enter            change  ← →                    actions  F9                        

@@ -4,7 +4,7 @@
                                                             
   problems                                                  
     programs      missing: fzf zoxide                       
-    config files  out of date: .tmux.conf                   
+    config files  out of date: config.ini                   
                                                             
     fix           spark-shell on                            
                                                             

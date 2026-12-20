@@ -125,7 +125,7 @@ re:^AMD Ryzen -- the processor's own name
 =runit -- an init system's own name
 =xbps -- a package manager's own name
 =english -- a language's own name, in its own words
-re:^(terminal|aerc|chromium|pyradio|steam|mpv|micro|btop|demo)$ -- an app's or an account's own name
+re:^(terminal|aerc|chromium|pyradio|steam|mpv|micro|stat|demo)$ -- an app's or an account's own name
 =lan -- a section's id, shown as its title when the page is empty
 =bat -- a section's id, shown as its title when the page is empty
 =bt -- a section's id, shown as its title when the page is empty
