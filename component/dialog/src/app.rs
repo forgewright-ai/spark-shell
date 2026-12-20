@@ -1210,6 +1210,8 @@ pub enum Item {
 }
 
 pub struct App {
+    /// A test's record of each section read (#378): sent, answered, timed out. None unless the test hook is on.
+    pub read_log: Option<Vec<String>>,
     pub prompts: crate::interaction::Prompts,
     pub apps: crate::apps::State,
     /// Files' own state over the folder list: checks, pages, the other pane, a batch (crate::files).
@@ -1536,6 +1538,7 @@ impl App {
         let view = cfg.home.as_deref().and_then(|h| view_named(&providers, h)).unwrap_or(View::Home);
         let came_from: Vec<View> = if matches!(view, View::About | View::Help) { vec![View::Home] } else { vec![] }; // opened on the about (the first desktop start): Esc gives the list back
         App {
+            read_log: None,
             prompts: Default::default(),
             apps: crate::apps::State::default(),
             files: crate::files::State::default(),
@@ -1942,9 +1945,20 @@ impl App {
             self.providers[idx].read_id = Some(id);
             self.providers[idx].dirty = false;
             self.providers[idx].last_read = Some(Instant::now());
+            self.note_read("sent", idx, id);
         } else {
             self.providers[idx].reading = false;
         }
+    }
+
+    /// One line of the test's read record: wall-clock ms, what happened, the section's label, the request's id, and
+    /// the ms since it was sent. Structure only, as the test state.
+    pub(crate) fn note_read(&mut self, what: &str, idx: usize, id: u64) {
+        let Some(log) = self.read_log.as_mut() else { return };
+        let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+        let p = &self.providers[idx];
+        let since = p.last_read.map_or(0, |t| t.elapsed().as_millis());
+        log.push(format!("{} {} {} {} {}", ms, what, crate::test_state::word(&p.label), id, since));
     }
 
     fn clear_pair(&mut self, idx: usize) {
@@ -2057,7 +2071,10 @@ impl App {
 
     fn notification(&mut self, idx: usize, m: &str, p: Value) {
         match m {
-            "notifications/resources/updated" => self.providers[idx].dirty = true,
+            "notifications/resources/updated" => {
+                self.providers[idx].dirty = true;
+                self.note_read("updated", idx, 0);
+            }
             "notifications/tools/list_changed" => {
                 if let Some(s) = self.server(idx) {
                     s.request("tools/list", json!({}), Kind::Tools, mcp::T_LIST);
@@ -2224,8 +2241,10 @@ impl App {
             Kind::Subscribe => {}
             Kind::Read => {
                 if self.providers[idx].read_id != Some(n) {
+                    self.note_read("answered-late", idx, n);
                     return;
                 }
+                self.note_read("answered", idx, n);
                 self.providers[idx].reading = false;
                 let text = result
                     .as_ref()
@@ -2532,6 +2551,7 @@ impl App {
                     }
                 }
                 Kind::Read => {
+                    self.note_read(if self.providers[idx].read_id == Some(id) { "timeout" } else { "timeout-old" }, idx, id);
                     if self.providers[idx].read_id == Some(id) {
                         self.providers[idx].reading = false;
                         // asked again in its turn: a provider slow at its start left its section empty for good,

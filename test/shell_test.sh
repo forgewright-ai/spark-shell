@@ -7547,7 +7547,7 @@ STUB
         && ok "panel lan: the lan section alone, never every other section after it: building them asked CUPS for a theme's list (#186)" || bad "panel lan rest" "$out"
     touch "$H/nm.on"   # native profile/AP fixture; labels never stand in for identities
     _d0=$(date '+%A %d %B'); out=$(sh "$SH" panel --list); _d1=$(date '+%A %d %B')   # the day before and after: a run across midnight has either
-    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bt $DOT MAJOR V $SEP out 40% $SEP mic 50% $SEP bat 80% $SEP theme none" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect wifi-ap:[a-f0-9:]*$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
+    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bt $DOT MAJOR V $SEP out 40% $SEP mic 50% $SEP bat 80% $SEP no theme" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect wifi-ap:[a-f0-9:]*$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
         && ok "panel with nothing first (Super+d): the glance (the date and time, the bar's facts; a wire that is up says nothing), the chat row first, then everything it can do" || bad "panel bar" "$out"
     out=$(sh "$SH" panel spark --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "spark      a conversation, in this window" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO spark      chat	spark chat" ] && ok "panel spark --list: the one row that opens the conversation" || bad "panel spark" "$out"
@@ -7577,7 +7577,7 @@ STUB
     [ "$st" = 1 ] && [ ! -s "$H/wifi.mutations" ] && printf '%s\n' "$_wo" | grep -q 'refresh the networks' \
         && ok "panel wifi: a removed AP selection cannot mutate the replacement at its native path" || bad "wifi stale target" "$_wo"
     rm -f "$cache/wifi.scan"
-    printf '%s\n' "$out" | grep -q "^  theme      none $SEP more	theme more$" && [ "$(printf '%s\n' "$out" | grep -c "^. theme      ")" = 1 ] && sh "$SH" panel theme --list > "$H/theme.list" && grep -q "^  theme      wallpaper	theme wallpaper$" "$H/theme.list" && grep -q "^  theme      dracula	theme dracula$" "$H/theme.list" && grep -q "^  theme      text size	theme show$" "$H/theme.list" && grep -q "^  theme      transparency	theme show$" "$H/theme.list" \
+    printf '%s\n' "$out" | grep -q "^  theme      no theme $SEP more	theme more$" && [ "$(printf '%s\n' "$out" | grep -c "^. theme      ")" = 1 ] && sh "$SH" panel theme --list > "$H/theme.list" && grep -q "^  theme      wallpaper	theme wallpaper$" "$H/theme.list" && grep -q "^  theme      dracula	theme dracula$" "$H/theme.list" && grep -q "^  theme      text size	theme show$" "$H/theme.list" && grep -q "^  theme      transparency	theme show$" "$H/theme.list" \
         && ok "panel: theme is one row in the list, the palette and a more; opened on theme, the wallpaper row, the text size and the transparency rows, the palettes" || bad "theme more" "$(printf '%s\n' "$out" | grep theme; grep theme "$H/theme.list" | head -3)"
     out=$(sh "$SH" panel apps --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "apps       every app allowed $SEP Enter opens one" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO apps       terminal	apps terminal" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO apps       tmux	apps open tmux" ] && [ "$(printf '%s\n' "$out" | sed -n 4p)" = "$GO apps       firefox	apps open firefox" ] && printf '%s\n' "$out" | grep -q "^$GO apps       gimp-3.0	apps open gimp-3.0$" && [ "$(printf '%s\n' "$out" | grep "^$GO apps       " | tail -1)" = "$GO apps       choose the allowed apps	apps pick" ] \
@@ -7783,7 +7783,7 @@ STUB
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "$(date '+%A %d %B %Y')" ] && [ -z "$(printf '%s\n' "$out" | sed -n 2p)" ] && printf '%s\n' "$out" | sed -n 3p | grep -q "^ \{40\} *$(date '+%B %Y')$" && printf '%s\n' "$out" | sed -n 4p | grep -q " Su  Mo  Tu  We  Th  Fr  Sa$" && [ "$(printf '%s\n' "$out" | sed -n '4,8p' | grep -c "^[$B ]*${B}[$B ]*      ")" = 5 ] && printf '%s\n' "$out" | sed -n '4,8p' | grep -q "$B$B  *$B" && printf '%s\n' "$out" | grep -q "	clock format 12$" && printf '%s\n' "$out" | grep -q "	clock week monday$" \
         && ok "panel clock: the date alone on top, then the time five rows tall in strokes two cells wide on the left and this month on the right, 34 cells apart; time settings follow" || bad "panel clock" "$out"
     out=$(sh "$SH" bar panel look --list)
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "theme      none" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "  theme      catppuccin-mocha	theme catppuccin-mocha" ] && printf '%s\n' "$out" | grep -q "^  theme      wallpaper	theme wallpaper$" && printf '%s\n' "$out" | grep -q "^$TICK theme      terminal default colors	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      dracula	theme dracula$" && printf '%s\n' "$out" | grep -q "^  theme      save this look as	theme save$" && printf '%s\n' "$out" | grep -q "^  theme      text size	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      transparency	theme show$" \
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "theme      no theme" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "  theme      catppuccin-mocha	theme catppuccin-mocha" ] && printf '%s\n' "$out" | grep -q "^  theme      wallpaper	theme wallpaper$" && printf '%s\n' "$out" | grep -q "^$TICK theme      terminal default colors	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      dracula	theme dracula$" && printf '%s\n' "$out" | grep -q "^  theme      save this look as	theme save$" && printf '%s\n' "$out" | grep -q "^  theme      text size	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      transparency	theme show$" \
         && ok "panel theme (look, the old word, still opens it): the palettes first, each its own step (#183), then the wallpaper, the text size and the transparency, the palettes by name, none as terminal default colors, save this look as" || bad "panel look" "$out"
     st=0; out=$(sh "$SH" panel theme text bigger 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = "text at 13 $SEP new windows and the bar take it; the pointer 24 pixels" ] && grep -q '^FONT=DejaVu Sans Mono:size=13$' "$HOME/.config/spark-shell/config" && grep -q '^    font pango:DejaVu Sans Mono 13$' "$sway" && grep -q '^font pango:DejaVu Sans Mono 13$' "$sway" \
@@ -8334,6 +8334,35 @@ SBSWAY_STUB
     fi
     st=0; out=$(SPARK_SHELL_BAR=$H/barbin/spark-bar SWAYSOCK=$H/sock sh "$SH" bar keys 2>&1) || st=$?
     [ "$st" = 1 ] && [ "$out" = 'spark-shell bar: the bar takes no keys here: spark-bar is not running (spark-shell on desktop)' ] && ok "bar keys with no spark-bar running: refused in one line" || bad "bar keys none" "st=$st $out"
+    if [ -r /proc/self/exe ]; then
+        # bar keys' fast path (#188): the pid file signalled before the modules load only when it is a plain file of
+        # this user's, in the runtime folder, naming a process that runs this install's spark-bar. A full-screen window
+        # here: the path above refuses and sends nothing, so a signal a stand-in gets came from the fast path
+        full true 1 false
+        mkdir -p "$H/fastbin" "$H/other"; cp "$(readlink -f "$(command -v sh)")" "$H/fastbin/spark-bar"; cp "$H/fastbin/spark-bar" "$H/other/sleeper"; rm -f "$H/fast.sig" "$H/fast.ready"
+        printf 'trap '\''echo usr1 >> "$HOME/fast.sig"'\'' USR1\n: > "$HOME/fast.ready"\nwhile :; do sleep 0.1; done\n' > "$H/fast.standin"
+        "$H/fastbin/spark-bar" "$H/fast.standin" & _fsp=$!
+        _i=0; while [ "$_i" -lt 50 ] && [ ! -e "$H/fast.ready" ]; do sleep 0.1; _i=$((_i + 1)); done
+        rm -f "$H/fast.ready"; "$H/fastbin/spark-bar" -c '. "$HOME/fast.standin"' spark-bar notifications & _fsn=$!   # the notifications' drawer
+        _i=0; while [ "$_i" -lt 50 ] && [ ! -e "$H/fast.ready" ]; do sleep 0.1; _i=$((_i + 1)); done
+        sleep 30 & _fss=$!
+        printf 'while :; do sleep 0.1; done\n' > "$H/fast.idle"
+        "$H/other/sleeper" "$H/fast.idle" & _fso=$!   # another binary of this user's, which SIGUSR1 would end; no child of it outlives its end
+        fsk() { rm -f "$block" "$H/fast.sig"; printf '%s\n' "$1" > "$H/fast.pid"; if [ "$2" = link ]; then ln -s "$H/fast.pid" "$block"; else cp "$H/fast.pid" "$block"; fi
+            st=0; out=$(SPARK_SHELL_BAR=${3:-$H/fastbin/spark-bar} SWAYSOCK=$H/sock PATH="$H/full:$PATH" sh "$SH" bar keys 2>&1) || st=$?; sleep 0.3; _fsg=$(cat "$H/fast.sig" 2>/dev/null || :); }
+        _none='spark-shell bar: the bar takes no keys here: spark-bar is not running (spark-shell on desktop)'; _cov='spark-shell bar: a full-screen window covers the bar: it takes no keys there'
+        fsk "$_fsp" file; _f1="$_fsg|$st $out"
+        fsk "$_fsp" link; _f2="$_fsg|$st $out"
+        fsk "$_fss" file; _f3="$_fsg|$st $out|$(kill -0 "$_fss" 2>/dev/null && echo alive)"
+        fsk "$_fso" file "$H/other/sleeper"; _f5="$st $out|$(kill -0 "$_fso" 2>/dev/null && echo alive)"
+        fsk "$_fsn" file; _f6="$_fsg|$st $out"
+        cp "$H/fastbin/spark-bar" "$H/fast.new"; mv "$H/fast.new" "$H/fastbin/spark-bar"   # replaced, as an update does: the running one is "(deleted)"
+        fsk "$_fsp" file; _f4="$_fsg|$st $out"
+        [ "$_f1" = "usr1|1 $_cov" ] && [ "$_f2" = "|1 $_cov" ] && [ "$_f3" = "|1 $_none|alive" ] && [ "$_f4" = "|1 $_cov" ] && [ "$_f5" = "1 $_none|alive" ] && [ "$_f6" = "|1 $_none" ] \
+            && ok "bar keys' fast path: the bar's own pid file, naming this install's spark-bar, is signalled before the modules load; a link as the pid file, a pid that runs another program, SPARK_SHELL_BAR naming another program of yours, the notifications' drawer and a spark-bar replaced since get no signal from it, and the path above decides" \
+            || bad "bar keys fast" "$_f1 / $_f2 / $_f3 / $_f4 / $_f5 / $_f6"
+        kill "$_fsp" "$_fsn" "$_fss" "$_fso" 2>/dev/null || :; wait "$_fsp" "$_fsn" "$_fss" "$_fso" 2>/dev/null || :; rm -rf "$block" "$H/fast.pid" "$H/fast.sig" "$H/fast.ready" "$H/fast.standin" "$H/fast.idle" "$H/fastbin" "$H/other"
+    fi
     # bar start where spark-bar draws no more (its file gone, or not the pinned one) and sway's config still starts it:
     # the config is rendered again, sway reloaded, and sway's own bar draws the line; once, and only where sway answers
     sbn() { rc=0; out=$(SWAYSOCK=$H/sock SBSWAY_NEXT=$H/.local/bin/swaymsg PATH="$H/sbsway:$PATH" sh "$SH" "$@" 2>&1) || rc=$?; }   # as sbr, with no spark-bar here
@@ -8409,7 +8438,7 @@ mcp theme "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq
 st=$?; [ "$st" -eq 0 ] && [ "$(ans 1 | jq -r '.result.protocolVersion + " " + .result.serverInfo.name')" = '2025-06-18 theme' ] && ans 1 | jq -e '.result.capabilities == {tools: {}, resources: {subscribe: true}}' >/dev/null \
     && [ "$(grep -c '' "$H/mcp.out")" = 3 ] && [ "$(ans 3 | jq -c .result)" = '{}' ] \
     && ok "provide: initialize answers 2025-06-18, the section as the server's name, tools, resources with subscribe, logging; a notification gets no answer; ping is {}" || bad "provide initialize" "st=$st $(cat "$H/mcp.out" "$H/mcp.err")"
-ans 1 | jq -e '.result.serverInfo.title | test("^none")' >/dev/null && ok "provide: the server's title is the context title, the panel's title line (the palette in use)" || bad "provide title" "$(ans 1)"
+ans 1 | jq -e '.result.serverInfo.title | test("^no theme")' >/dev/null && ok "provide: the server's title is the context title, the panel's title line (the palette in use)" || bad "provide title" "$(ans 1)"
 jq -e -s 'all(.[]; .jsonrpc == "2.0")' "$H/mcp.out" >/dev/null && ok "provide: every line on stdout is a JSON-RPC 2.0 message, nothing else" || bad "provide stdout" "$(cat "$H/mcp.out")"
 long=$(awk 'BEGIN { s = "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"ping\",\"params\":{\"x\":\""; while (length(s) < 70000) s = s "aaaaaaaaaa"; print s "\"}}" }')
 mcp theme 'not json' '[1,2]' '{"jsonrpc":"2.0","id":null,"method":"ping"}' '{"jsonrpc":"1.0","id":4,"method":"ping"}' "$(rq 5 prompts/list)" "$long" "$(rq 6 ping)"
@@ -9481,13 +9510,16 @@ cmp -s "$HOME/.config/spark-shell/config" "$H/cfg.none" && [ "$(ans 1 | jq -r '.
 mcp theme "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 2 tools/list)"
 ans 2 | jq -e '.result.tools[] | select(.name == "theme_palette") | .inputSchema.properties.name.enum | index("nord") != null and index("none") != null and length > 10 and (map(select(test("^[A-Za-z0-9._-]+$"))) | length) == length' >/dev/null \
     && ok "provide theme: theme NAME takes an enum of every palette, every saved theme and none, so a model under the grammar writes a real name only (#95)" || bad "theme enum" "$(ans 2 | jq -c '.result.tools[] | select(.name == "theme_palette") | .inputSchema')"
-# a reminder with no day and time: one question over the wire (elicitation), the answer in front of the words; cancelled, not done
+# a reminder with no day and time: one question over the wire (elicitation), the answer in front of the words; cancelled, not done.
+# At about noon, as the reminders above: a session across midnight read a tomorrow 09:00 back as today 09:00 (run 50556163686)
+_ntz=$(noon_tz); [ -z "$_ntz" ] || { TZ=$_ntz; export TZ; }
 MCP_QUESTIONS=1 mcp reminders "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(call 2 reminders_add '{"words":"test the network later today"}')" '{"jsonrpc":"2.0","id":"ask-2","result":{"action":"accept","content":{"when":"tomorrow 9:00"}}}' "$(call 3 reminders_add '{"words":"water the plants"}')" '{"jsonrpc":"2.0","id":"ask-3","result":{"action":"cancel"}}' "$(call 4 reminders_add '{"words":"tomorrow 10:00 no question here"}')"
 q=$(jq -c 'select(.method == "elicitation/create")' "$H/mcp.out" | head -1)
 [ "$(printf '%s' "$q" | jq -r '.id')" = ask-2 ] && [ "$(printf '%s' "$q" | jq -r '.params.message')" = When ] && [ "$(printf '%s' "$q" | jq -c '.params.requestedSchema.required')" = '["when"]' ] \
     && [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'reminder tomorrow 09:00 test the network later today' ] && [ "$(ans 3 | jq -c '.result | del(.structuredContent)')" = '{"content":[{"type":"text","text":"not done: no time given"}],"isError":true}' ] \
     && [ "$(ans 4 | jq -r '.result.structuredContent.receipt')" = 'reminder tomorrow 10:00 no question here' ] && [ "$(jq -c 'select(.method == "elicitation/create")' "$H/mcp.out" | wc -l | tr -d ' ')" = 2 ] \
     && ok "provide reminders_add: words with no day and time get one question over the wire (elicitation, the field when); the answer goes in front of the words and the reminder is saved; cancelled is not done, no time given; words with a time ask nothing (#95)" || bad "reminders ask" "$(cat "$H/mcp.out" "$H/mcp.err")"
+unset TZ
 # a layout save: no yes, a new name saved with its undo, a name in use refused
 mkdir -p "$H/ls"; cat > "$H/ls/swaymsg" <<'EOF'
 #!/bin/sh
@@ -12036,6 +12068,14 @@ g7=$(page 7 | jq -r '.title + "|" + ([.rows[] | select(.group == "includes") | .
     && [ "$g2d" = "$g2w" ] && printf '%s' "$g7" | grep -q '^Nord|' && ! printf '%s' "$g7" | grep -q 'font\|icon set\|windows' \
     && ok "provide theme: a theme's page is apply (its kind and light said), its palette, its compositions, what it brings only where it sets it (a palette says nothing of the type) and what can be done with it" \
     || bad "theme page rows" "$g2 | $g2d | $g7"
+# no theme (a new install keeps none): the summary, the gallery's row and their words say no theme, never the bare none
+printf 'DESKTOP=sway\nTHEME=none\n' > "$cfg"
+mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')"
+n1=$(page 1 | jq -r '.state + "|" + ([.rows[] | select(.id == "theme:gallery:open") | .columns[0]] | first)')
+n2=$(SPARK_LANG=es sh "$SH" panel theme --list 2>&1 | sed -n 1p); n3=$(SPARK_LANG=pt_BR sh "$SH" panel theme --list 2>&1 | sed -n 1p)
+[ "$n1" = 'no theme|no theme' ] && printf '%s' "$n2" | grep -q 'sin tema$' && printf '%s' "$n3" | grep -q 'sem tema$' \
+    && ok "provide theme: with no theme the summary and the gallery's row say no theme (sin tema, sem tema), not none" \
+    || bad "no theme said none" "$n1 | $n2 | $n3"
 cp "$H/cfg.titles" "$cfg"
 # a color asked from a person (v0.172): its schema says it is a color, so the dialog opens its picker, and what to type; a name of
 # a color is taken as the verb takes it; a word that is none is refused in the verb's own sentence, never as a broken call

@@ -205,6 +205,22 @@ set -eu
 # echo as printf: dash's echo reads a backslash as an escape (\033, \c)
 echo() { printf '%s\n' "$*"; }
 
+# Super+equal (bar keys): a key typed right after it reached the window behind while the modules loaded, about 60 ms
+# (#188). The bar is signalled first, only when its own pid file names this install's spark-bar; then the rest runs
+# and says what happened. Any doubt leaves the signal to sparkbar_keys, as before
+BAR_KEYS_SENT=''
+bar_keys_fast() {
+    _bkf=$XDG_RUNTIME_DIR/spark-shell-bar.pid
+    [ -f "$_bkf" ] && [ ! -L "$_bkf" ] && [ "$(stat -c %u "$_bkf")" = "$(id -u)" ] || return 1
+    _bkp=''; read -r _bkp < "$_bkf" || [ -n "$_bkp" ] || return 1
+    case $_bkp in ''|*[!0-9]*) return 1 ;; esac
+    _bkb=$(readlink -f "${SPARK_SHELL_BAR:-${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-bar}") && [ -n "$_bkb" ] || return 1
+    [ "$(readlink "/proc/$_bkp/exe")" = "$_bkb" ] || return 1   # a reused pid, another program or a bar replaced since ("(deleted)")
+    case $(tr '\0' ' ' < "/proc/$_bkp/cmdline") in *' notifications'*|'') return 1 ;; *spark-bar*) ;; *) return 1 ;; esac   # as sparkbar_pid: a spark-bar, never the notifications' drawer
+    kill -USR1 "$_bkp"
+}
+if [ $# = 2 ] && [ "$1 $2" = 'bar keys' ] &&[ -n "${XDG_RUNTIME_DIR:-}" ] && bar_keys_fast 2>/dev/null; then BAR_KEYS_SENT=1; fi
+
 # ~/.local/bin/spark-shell is a symlink into the clone: resolve it
 SELF=$0
 while [ -L "$SELF" ]; do

@@ -3,7 +3,7 @@
 use serde_json::{json, Value};
 use spark_dialog::app::{App, Config, Provider, View};
 use spark_dialog::model;
-use spark_dialog::test_state::{path_for, word, Hook, NAME};
+use spark_dialog::test_state::{path_for, word, Hook, NAME, READS};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
 fn scratch(tag: &str) -> std::path::PathBuf {
@@ -85,6 +85,30 @@ fn the_file_is_the_users_alone_written_whole_and_a_link_at_its_name_is_replaced_
     assert!(std::fs::read_to_string(&file).unwrap().contains("lit=0\n"));
     let left: Vec<_> = std::fs::read_dir(&d).unwrap().filter_map(|e| e.ok()).map(|e| e.file_name()).collect();
     assert_eq!(left.len(), 2, "no temporary file left: {left:?}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn the_read_record_is_added_to_beside_the_state_the_users_alone_and_never_through_a_link() {
+    let d = scratch("reads");
+    let reads = d.join(READS);
+    Hook::at(None).append(&["1 sent calendar 3 0".into()]);
+    assert!(!reads.exists(), "off: nothing written");
+    let hook = Hook::at(Some(d.join(NAME)));
+    hook.append(&["1 sent calendar 3 0".into()]);
+    hook.append(&[]);
+    hook.append(&["2 timeout calendar 3 10001".into(), "3 sent calendar 4 0".into()]);
+    assert_eq!(
+        std::fs::read_to_string(&reads).unwrap(),
+        "1 sent calendar 3 0\n2 timeout calendar 3 10001\n3 sent calendar 4 0\n"
+    );
+    assert_eq!(std::fs::metadata(&reads).unwrap().permissions().mode() & 0o777, 0o600);
+    std::fs::remove_file(&reads).unwrap();
+    let victim = d.join("victim");
+    std::fs::write(&victim, "kept\n").unwrap();
+    std::os::unix::fs::symlink(&victim, &reads).unwrap();
+    hook.append(&["4 sent calendar 5 0".into()]);
+    assert_eq!(std::fs::read_to_string(&victim).unwrap(), "kept\n", "the link's target is untouched");
     let _ = std::fs::remove_dir_all(&d);
 }
 

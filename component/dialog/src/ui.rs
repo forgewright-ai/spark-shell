@@ -1325,7 +1325,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         }
         Item::Ask => {
             // asking is a row (the dialog design notes): the words echoed muted beside it, so you see what will be sent
-            pen.put(4, y, "ask spark", pal.fg, false, lit);
+            pen.put(4, y, &spark_theme::lang::tr("ask spark"), pal.fg, false, lit);
             let words: String = app.input.split_whitespace().collect::<Vec<_>>().join(" ");
             let e = pen.end(y);
             pen.put(PURPOSE_X, y, &cut(&words, e.saturating_sub(PURPOSE_X + 2) as usize), pal.muted, false, lit);

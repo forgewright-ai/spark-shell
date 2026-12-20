@@ -1,5 +1,19 @@
 # Changelog
 
+## vnext
+
+- With no theme, settings, the theme page and the gallery's row say
+  "no theme" instead of "none".
+- Super+equal gives the bar the keys about 60 ms sooner, so a key typed
+  right after it reaches the bar, not the window behind.
+- F9 offers "move" only on a row that moves, so the bar's place no
+  longer opens a panel of one key, and a panel of choices is titled by
+  the row's name, not the choice in use.
+- Home's "ask spark" row speaks Spanish and Portuguese, and a message
+  too long for the window ends at a whole word.
+- A new terminal's title says "terminal" once, until the prompt names
+  its folder.
+
 ## v0.231.7
 
 - A running timer sits in the bar's center and its count rolls as the
