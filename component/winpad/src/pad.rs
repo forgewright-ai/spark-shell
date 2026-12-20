@@ -730,6 +730,9 @@ pub fn app_name(app: &str) -> String {
     let name = app.trim().rsplit('.').next().unwrap_or_default().to_lowercase();
     match name.as_str() {
         "footclient" => "foot".into(),
+        "firefox-esr" | "firefox_firefox" | "mozillafirefox" => "firefox".into(),
+        "thunderbird_esr" | "thunderbird_thunderbird" | "mozillathunderbird" => "thunderbird".into(),
+        "micro-editor" => "micro".into(),
         DIALOG => words().home.clone(),
         _ => name,
     }
@@ -1814,6 +1817,8 @@ mod tests {
             ("firefox".into(), Some("mozilla firefox".into()))
         );
         assert_eq!(item_line("org.mozilla.firefox", "Mozilla Firefox"), "firefox  mozilla firefox");
+        assert_eq!(item_line("firefox-esr", ""), "firefox");
+        assert_eq!(item_line("net.thunderbird.Thunderbird", ""), "thunderbird");
         // footclient is foot, and foot's title says what foot does not
         assert_eq!(item_words("footclient", "terminal"), ("foot".into(), Some("terminal".into())));
         assert_eq!(item_line("foot", "~/projects/spark"), "foot  ~/projects/spark");

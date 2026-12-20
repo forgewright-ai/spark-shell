@@ -273,6 +273,12 @@ impl State {
         apps.sort_by_key(|a| {
             (
                 self.prefs.categories.iter().position(|c| *c == self.category_of(a)).unwrap_or(usize::MAX),
+                match a.name.as_str() {
+                    "firefox" | "foot" => 0,
+                    "thunderbird" | "micro" => 1,
+                    "mpv" => 2,
+                    _ => 3,
+                },
                 a.name.to_lowercase(),
                 a.id.clone(),
             )

@@ -74,8 +74,9 @@ plan_rows() {   # the screen: the nine rows, then the download, the password, th
     plan_line 5 "$(tl 'voice input')" "$(plan_says 5 "$(tl 'dictation; the speech models, %s' "$(size_mb "$VOICE_SIZE")")")"
     plan_line 6 "$(tl 'local AI')" "$(plan_why 6)"
     plan_line 7 "$(tl "the AI's voice")" "$(plan_why 7)"
-    plan_line 8 "$(tl browser)" "$(plan_says 8 "$(tl 'Firefox in the colors of your theme, its telemetry off')")"
-    plan_line 9 "$(tl mail)" "$(plan_says 9 "$(tl 'Thunderbird in the colors of your theme, its telemetry off')")"
+    plan_line 8 "$(tl web)" "$(plan_says 8 "$(tl 'firefox in the colors of your theme, its telemetry off')")"
+    plan_line 9 "$(tl web)" "$(plan_says 9 "$(tl 'thunderbird in the colors of your theme, its telemetry off')")"
+    [ "$PLAN_D" != yes ] || [ -n "$(plan_why 2)" ] || warn_wrap "$(tl utilities)" "$(tl '%s, micro, mpv' "$TERM_NAME")"
     printf '\n'
     warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")"
     [ "$OS" = Darwin ] || warn_wrap "$(tl password)" "$(tl 'one password (sudo)')"
@@ -165,8 +166,8 @@ plan_parts_said() {   # -> what this run set up, in one line: "Set up: the termi
     ! login_wanted || _pps="$_pps|$(tl 'the login screen')"
     [ "${QUIET_BOOT:-no}" != yes ] || [ -n "$(boot_refusal "$(boot_shape)")" ] || _pps="$_pps|$(tl 'quiet boot')"
     ! desktop_wanted || [ "$VOICE" = no ] || ! wallpaper_target >/dev/null 2>&1 || _pps="$_pps|$(tl 'voice input')"
-    ! default_app_wanted firefox || _pps="$_pps|Firefox"
-    ! default_app_wanted thunderbird || _pps="$_pps|Thunderbird"
+    ! default_app_wanted firefox || _pps="$_pps|firefox"
+    ! default_app_wanted thunderbird || _pps="$_pps|thunderbird"
     _ppa=$(tl and)
     echo "$(tl 'Set up: %s.' "$(printf '%s\n' "$_pps" | awk -F'|' -v a="$_ppa" '{ s = $1; for (i = 2; i <= NF; i++) s = s (i == NF ? " " a " " : ", ") $i; print s }')")"
 }

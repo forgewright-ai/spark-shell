@@ -83,7 +83,7 @@ fn the_list_is_the_apps_under_their_categories_then_the_managing_rows() {
     let ls = lines(&a);
     let first = ls.iter().find(|l| !l.label.is_empty()).unwrap();
     assert!(
-        first.heading && first.label == "development" && first.indent == 2,
+        first.heading && first.label == "web" && first.indent == 2,
         "a category is a heading, muted, lowercase: {:?}",
         first
     );
@@ -138,7 +138,7 @@ fn supplied_names_keep_their_spelling_and_search_reads_roles_and_comments() {
     let names: Vec<&str> = a.apps.visible("").iter().map(|e| e.name.as_str()).collect();
     assert_eq!(
         names,
-        ["Editor", "browser", "Firefox", "Mystery"],
+        ["browser", "Firefox", "Editor", "Mystery"],
         "its category first, then the name whatever its case"
     );
     cleanup(&a);
@@ -694,6 +694,9 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
 fn ctrl_and_an_arrow_move_the_lit_apps_category_and_a_dragged_name_takes_its_place() {
     // v0.169: in the list itself, the app lit stays lit where its group went; each move said with its undo
     let mut a = app();
+    // Start with room to move Web both up and down.
+    a.apps.prefs.place("Utilities", "Games").unwrap();
+    a.apps.prefs.place("Web", "System").unwrap();
     let groups = |a: &App| -> Vec<String> { lines(a).iter().filter(|l| l.heading).map(|l| l.label.clone()).collect() };
     assert_eq!(groups(&a), ["development", "web", "other"]);
     pick(&mut a, Action::Launch("firefox.desktop".into()));
@@ -732,6 +735,9 @@ fn ctrl_and_an_arrow_move_the_lit_apps_category_and_a_dragged_name_takes_its_pla
 fn a_category_moves_up_and_down_at_once_with_undo_and_the_list_follows_its_order() {
     // #233: a category's page has move up and move down; the list of apps shows its groups in that order
     let mut a = app();
+    // Start with room to move Web both up and down.
+    a.apps.prefs.place("Utilities", "Games").unwrap();
+    a.apps.prefs.place("Web", "System").unwrap();
     let groups = |a: &App| -> Vec<String> { lines(a).iter().filter(|l| l.heading).map(|l| l.label.clone()).collect() };
     assert_eq!(groups(&a), ["development", "web", "other"]);
     act(&mut a, Action::Categories);
@@ -787,7 +793,7 @@ fn a_renamed_category_keeps_its_filter() {
     let mut a = app();
     let name = a.apps.prefs.categories[0].clone();
     act(&mut a, Action::SetFilter(Some(name.clone())));
-    assert_eq!(a.subtitle(), "development", "the header says which category is shown");
+    assert_eq!(a.subtitle(), "web", "the header says which category is shown");
     act(&mut a, Action::Categories);
     act(&mut a, Action::Category(name.clone()));
     act(&mut a, Action::Rename(name));
@@ -1296,7 +1302,7 @@ fn up_comes_back_to_the_top_of_the_list_its_first_heading_in_view() {
     a.apps.receive(2, json!({ "apps": apps })).unwrap();
     let (b, _, _) = draw(&mut a, 60, 24);
     let top = screen_text(&b);
-    assert!(top.iter().any(|l| l.trim() == "development"), "the first heading at the start: {top:?}");
+    assert!(top.iter().any(|l| l.trim() == "web"), "the first heading at the start: {top:?}");
     // down from the prompt to the last row, and past it
     a.in_list = false;
     for _ in 0..(a.picks().len() + 3) {
@@ -1311,7 +1317,7 @@ fn up_comes_back_to_the_top_of_the_list_its_first_heading_in_view() {
     let (b, _, _) = draw(&mut a, 60, 24);
     let at_first = screen_text(&b);
     assert!(
-        at_first.iter().any(|l| l.trim() == "development"),
+        at_first.iter().any(|l| l.trim() == "web"),
         "on the first row, its heading above it: {at_first:?}"
     );
     // and up once more: the prompt, the list from its top
@@ -1320,13 +1326,13 @@ fn up_comes_back_to_the_top_of_the_list_its_first_heading_in_view() {
     let (b, _, _) = draw(&mut a, 60, 24);
     let at_prompt = screen_text(&b);
     assert!(
-        at_prompt.iter().any(|l| l.trim() == "development"),
+        at_prompt.iter().any(|l| l.trim() == "web"),
         "at the prompt, the list from its top: {at_prompt:?}"
     );
     // PageDown at the prompt scrolls the list and lights nothing: the wheel up scrolls it back to its top
     a.page(1);
     let (b, _, _) = draw(&mut a, 60, 24);
-    assert!(!screen_text(&b).iter().any(|l| l.trim() == "development"), "PageDown scrolled the heading away");
+    assert!(!screen_text(&b).iter().any(|l| l.trim() == "web"), "PageDown scrolled the heading away");
     for _ in 0..10 {
         a.wheel(-1);
         draw(&mut a, 60, 24);
@@ -1334,10 +1340,7 @@ fn up_comes_back_to_the_top_of_the_list_its_first_heading_in_view() {
     assert!(!a.in_list, "the wheel scrolls; it lights nothing at the prompt");
     let (b, _, _) = draw(&mut a, 60, 24);
     let wheeled = screen_text(&b);
-    assert!(
-        wheeled.iter().any(|l| l.trim() == "development"),
-        "the wheel up brings the top back: {wheeled:?}"
-    );
+    assert!(wheeled.iter().any(|l| l.trim() == "web"), "the wheel up brings the top back: {wheeled:?}");
     cleanup(&a);
 }
 
@@ -1403,16 +1406,16 @@ fn with_icons_the_apps_breathe_as_dialog_spacing_says_and_single_space_where_the
             .join(" ")
     }
     assert_eq!(a.apps.spacing, Spacing::Groups, "groups when the config says nothing");
-    assert_eq!(shape(&a, 26), "#development - editor - - #web - browser firefox - - #other - 9 mystery -");
+    assert_eq!(shape(&a, 26), "#web - browser firefox - - #development - editor - - #other - 9 mystery -");
     a.apps.spacing = Spacing::Rows;
-    assert_eq!(shape(&a, 26), "#development - editor - - #web - browser - firefox - - #other - 9 mystery -");
+    assert_eq!(shape(&a, 26), "#web - browser - firefox - - #development - editor - - #other - 9 mystery -");
     a.apps.spacing = Spacing::None;
-    assert_eq!(shape(&a, 26), "#development editor - #web browser firefox - #other 9 mystery -");
+    assert_eq!(shape(&a, 26), "#web browser firefox - #development editor - #other 9 mystery -");
     for spacing in [Spacing::Groups, Spacing::Rows] {
         a.apps.spacing = spacing;
         assert_eq!(
             shape(&a, spark_dialog::apps::AIRY_ROOM - 1),
-            "#development editor - #web browser firefox - #other 9 mystery -",
+            "#web browser firefox - #development editor - #other 9 mystery -",
             "{spacing:?} in a short window"
         );
     }
@@ -1540,5 +1543,29 @@ fn an_app_found_from_home_wears_its_icon_and_the_apps_found_breathe() {
     let first = items.iter().position(|it| matches!(it, Item::Apps(_))).unwrap();
     assert!(matches!(&items[first], Item::Apps(l) if l.icon.is_none() && l.value_x == 26));
     assert!(matches!(items[first + 1], Item::Apps(_)));
+    cleanup(&a);
+}
+
+#[test]
+fn first_groups_and_apps_precede_alphabetic_neighbors() {
+    let mut a = app();
+    a.apps.pending = Some((2, "catalog".into()));
+    a.apps
+        .receive(
+            2,
+            json!({"apps":[
+                {"id":"mpv.desktop","name":"mpv","categories":["Utility"]},
+                {"id":"foot.desktop","name":"foot","categories":["Utility"]},
+                {"id":"browser.desktop","name":"abrowser","categories":["Network"]},
+                {"id":"micro.desktop","name":"micro","categories":["Utility"]},
+                {"id":"thunderbird.desktop","name":"thunderbird","categories":["Network"]},
+                {"id":"firefox-esr.desktop","name":"firefox","categories":["Network"]},
+                {"id":"a.desktop","name":"aaa","categories":["Utility"]}
+            ]}),
+        )
+        .unwrap();
+    assert_eq!(&a.apps.prefs.categories[..2], ["Web", "Utilities"]);
+    let names: Vec<_> = a.apps.visible("").iter().map(|e| e.name.as_str()).collect();
+    assert_eq!(names, ["firefox", "thunderbird", "abrowser", "foot", "micro", "mpv", "aaa"]);
     cleanup(&a);
 }

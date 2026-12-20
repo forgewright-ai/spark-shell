@@ -50,15 +50,15 @@ impl Default for Preferences {
         ];
         Self {
             categories: [
+                "Web",
+                "Utilities",
                 "Development",
                 "System",
-                "Web",
                 "Office",
                 "Graphics",
                 "Media",
                 "Education",
                 "Games",
-                "Utilities",
                 OTHER,
             ]
             .into_iter()
