@@ -171,7 +171,12 @@ power_sleep_apply() {   # on desktop's lock row: with no logind a lid or a sleep
     if root_try "$TMP/power.sleep.suspend" "$ROOT/$(power_sleep_file suspend)" 0755 && root_try "$TMP/power.sleep.resume" "$ROOT/$(power_sleep_file resume)" 0755; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_pq" > "$STATE_DIR/power.sleep"
         ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file suspend))"
-    else row todo lock "the sleep hook could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
+    else
+        row todo lock "the sleep hook could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0
+        # one hook may be in with no record for off to go by: it is taken back, or recorded where it cannot be
+        [ -e "$STATE_DIR/power.sleep" ] || root_do rm -f "$ROOT/$(power_sleep_file suspend)" "$ROOT/$(power_sleep_file resume)" 2>/dev/null \
+            || { mkdir_private "$STATE_DIR"; printf '%s\n' "$_pq" > "$STATE_DIR/power.sleep"; }
+    fi
 }
 power_sleep_off() {   # by the record only
     [ -e "$STATE_DIR/power.sleep" ] || return 0

@@ -15373,6 +15373,16 @@ the machine did not suspend|true' ] \
     nowrite "$H/.local/bin" "$hook"; out0=$(sh "$SH" on desktop --yes 2>&1 || :); nowrite "$H/.local/bin"
     printf '%s\n' "$out0" | grep -qx 'todo   lock         the sleep hook could not be written: Read-only file system -- spark-shell on desktop again' && [ ! -e "$hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] \
         && ok "runit: a sleep hook that cannot be written is a todo row with the reason, nothing recorded" || bad "sleep hook unwritable" "$(printf '%s' "$out0" | grep -i lock)"
+    # the second hook takes no write: the first, written a moment before, is taken back, since off goes by the record alone
+    nowrite "$H/.local/bin" "$wake_hook"; out0=$(sh "$SH" on desktop --yes 2>&1 || :)
+    printf '%s\n' "$out0" | grep -qx 'todo   lock         the sleep hook could not be written: Read-only file system -- spark-shell on desktop again' && [ ! -e "$hook" ] && [ ! -e "$wake_hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] \
+        && ok "runit: a wake hook that cannot be written takes the sleep hook back, nothing recorded" || bad "wake hook unwritable" "$(printf '%s' "$out0" | grep -i lock) $(ls -R "$H/root/etc/zzz.d" 2>&1)"
+    # and where it cannot be taken back it is recorded, so off desktop removes it
+    printf '#!/bin/sh\ncase " $* " in *" %s "*) [ ! -e "%s/norm" ] || exit 1 ;; esac\nexec %s "$@"\n' "$hook" "$H" "$(command -v rm)" > "$H/.local/bin/rm"; chmod +x "$H/.local/bin/rm"
+    : > "$H/norm"; out0=$(sh "$SH" on desktop --yes 2>&1 || :); "$(command -v rm)" -f "$H/norm" "$H/.local/bin/rm"; nowrite "$H/.local/bin"
+    [ -e "$hook" ] && [ ! -e "$wake_hook" ] && [ -s "$HOME/.local/state/spark-shell/power.sleep" ] \
+        && ok "runit: a sleep hook that stays after a failed write is recorded for off" || bad "sleep hook left unrecorded" "$(printf '%s' "$out0" | grep -i lock) $(ls -R "$H/root/etc/zzz.d" 2>&1)"
+    rm -f "$hook" "$HOME/.local/state/spark-shell/power.sleep"
     rm -f "$sud" "$HOME/.local/state/spark-shell/power.sudoers"
     out=$(sh "$SH" on desktop --yes 2>&1 || :)
     printf '%s\n' "$out" | grep -q '^ok     lock         the desktop locks before a lid or a sleep key suspends (/etc/zzz.d/suspend/spark-shell-lock-'"$(id -un)"')$' && [ -x "$hook" ] && sh -n "$hook" && ! grep -q '@[A-Z]*@' "$hook" \
