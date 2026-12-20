@@ -12,7 +12,7 @@ layout_state_names() {   # the state files were desk.last and desk.pending throu
     done
 }
 layout_state_names
-LAYOUT_VERBS="workspace rename splith splitv layout resize focus move floating fullscreen exec session window window-rule"   # session and window: the tmux lines
+LAYOUT_VERBS="workspace rename splith splitv layout resize focus move floating fullscreen exec session window window-rule"   # session and window: the terminal lines
 LAYOUT_NAMED='named in the need, terminal'                        # the words of a program the list lacks and the need names
 KEPT=''                                                           # 1 while a layout of yours opens, never from the environment
 LAYOUT_WAIT=30                                                    # seconds for a window to map
@@ -265,7 +265,7 @@ layout_words_full() { case " $(panel_lower "$1") " in *' fullscreen '*|*' full s
 layout_words_ws() { printf '%s' "$1" | tr 'A-Z' 'a-z' | sed -n 's/.*workspace \([1-9][0-9]*\).*/\1/p' | sed -n 1p; }   # layout_words_ws WORDS -> the workspace named
 layout_term_line() {   # layout_term_line JSON INDEX APP ARGS -> the exec foot line; its minimum size from JSON, none without it
     _min=''; [ -z "$1" ] || _min=$(jq -r --argjson n "$2" --arg app "$3" '[.main] + (.side // []) | .[$n] |
-        [(.min_columns // (if $app == "btop" then 80 else 0 end)), (.min_rows // 24)] |
+        [(.min_columns // 0), (.min_rows // 24)] |
         if all(.[]; type == "number" and . == floor) and .[0] >= 20 and .[0] <= 240 and .[1] >= 5 and .[1] <= 100 then "\(.[0]) \(.[1])" else empty end' "$1")
     if [ -n "$_min" ]; then
         _lease=$(mktemp "$TMP/term.XXXXXX"); echo wait > "$_lease"
@@ -326,7 +326,7 @@ layout_lines() {   # layout_lines WS JSONFILE -> the sway lines
         main=''
     done
 }
-layout_room_line() {   # layout_room_line "APP ARGS" -> the tmux window's line; nothing for an editor this machine lacks
+layout_room_line() {   # layout_room_line "APP ARGS" -> the terminal window's line; nothing for an editor this machine lacks
     _rla=${1%% *}; _rlw=''; case $1 in *' '*) _rlw=${1#* } ;; esac
     case $_rla in
         shell) echo 'window shell' ;;
@@ -354,31 +354,36 @@ layout_refuse_windows() {   # layout_refuse_windows JSONFILE -> JSONFILE without
     jq -e .main "$1" >/dev/null
 }
 layout_play_rooms() {   # layout_play_rooms FILE -> true when a room ran
-    name=$(sed -n 's/^session //p' "$1" | head -1)
-    if tmux has-session -t "=$name" 2>/dev/null; then echo "$(tl '  the tmux session %s is open already' "$name")"; return 0; fi
+    _rooms_here=preview
+    if wm_up; then
+        _rooms_here=desktop
+        _w=$(layout_next_ws)
+        printf 'workspace number %s\nrename workspace to "%s %s"\n' "$_w" "$_w" "$(layout_ws_label "$name")" > "$TMP/layout.win"
+    elif [ -t 0 ] && [ -t 1 ]; then _rooms_here=tty; fi
     ran=0
-    while IFS= read -r line || [ -n "$line" ]; do
+    while IFS= read -r line <&3 || [ -n "$line" ]; do
         case $line in ''|'#'*) continue ;; esac
         why=$(layout_gate "$line")
         if [ -n "$why" ]; then printf '  refused  %s  (%s)\n' "$line" "$why"; continue; fi
-        [ "$VERBOSE" != 1 ] || echo "  $line"
-        case $line in 'session '*) continue ;; esac
-        set -f; set -- $line; set +f   # its words, never the files of the folder: tmux hands them to sh -c
+        case $line in 'window '*) ;; *) [ "$VERBOSE" != 1 ] || echo "  $line"; continue ;; esac
+        set -f; set -- $line; set +f   # its words, never the files of the folder
         shift; room=$1; shift; cmd=$*; prog=${1:-}; prog=${prog##*/}
         if [ "$prog" = "$room" ]; then shown=$cmd; else shown="$room $cmd"; fi; shown=${shown% }
         # the model's answer keeps to the terminal apps offered
         if [ -z "${KEPT:-}" ] && [ -n "$prog" ] && layout_app_known "$prog" && ! layout_app_term "$prog"; then echo "  $shown -- needs the desktop"; continue; fi
-        if [ "$ran" -eq 0 ]; then set -- new-session -d -s "$name" -n "$room"; else set -- new-window -t "=$name" -n "$room"; fi
-        [ -z "$cmd" ] || set -- "$@" "$cmd"   # one argument: tmux hands it to sh -c
-        tmux "$@" || { echo "$(tl '  tmux refused: %s' "$line")"; continue; }
+        [ "$VERBOSE" != 1 ] || echo "  $line"
+        case $_rooms_here in
+            desktop)
+                if [ -n "$cmd" ]; then printf 'exec %s\n' "$(term_run "$cmd")"
+                else printf 'exec %s\n' "$TERM_NAME"; fi >> "$TMP/layout.win" ;;
+            tty)
+                # Preserve stdin for each foreground app. No shell evaluation or builtins.
+                [ "$#" -gt 0 ] || set -- bash -i
+                env -- "$@" 3<&- || continue ;;
+        esac
         ran=$((ran + 1)); echo "  $shown"
-    done < "$1"
+    done 3< "$1"
     [ "$ran" -gt 0 ]
-}
-layout_join() {   # layout_join NAME
-    if [ -n "${TMUX:-}" ]; then tmux switch-client -t "=$1"
-    elif [ -t 0 ] && [ -t 1 ]; then tmux attach-session -t "=$1"
-    else echo "tmux session $1 -- tmux attach-session -t $1 joins it"; fi
 }
 layout_editor() {   # -> what the `editor` word opens
     if [ -n "${EDITOR:-}" ]; then printf '%s\n' "${EDITOR##*/}"
@@ -451,11 +456,11 @@ layout_show() {   # layout_show WHOSE -- KEPT=1 for a kept one
     if [ "$LAYOUT_ON" = terminal ]; then
         name=$(sed -n 's/^session //p' "$TMP/layout.lines" | head -1)
         layout_play_rooms "$TMP/layout.lines" || refuse "$(tl 'nothing ran')"
-        echo "tmux session $name -- $1"
-        if wm_up; then   # a foot window of its own
-            _w=$(layout_next_ws); printf 'workspace number %s\nrename workspace to "%s %s"\nexec %s\n' "$_w" "$_w" "$(layout_ws_label "$name")" "$(term_run "tmux attach-session -t =$name")" > "$TMP/layout.win"
-            KEPT=1 LAYOUT_REFUSED=0 layout_play "$TMP/layout.win" >/dev/null || refuse "$(tl 'the layout workspace could not be opened')"; : > "$TMP/opened"
-        else layout_join "$name"; fi
+        if [ "$_rooms_here" = desktop ]; then
+            KEPT=1 LAYOUT_REFUSED=0 layout_play "$TMP/layout.win" >/dev/null || refuse "$(tl 'the layout workspace could not be opened')"
+            : > "$TMP/opened"
+        fi
+        echo "$(tl 'terminal layout %s -- %s' "$name" "$1")"
         return
     fi
     # the panel's window goes with the layout
@@ -510,7 +515,6 @@ layout_make() {   # layout_make NEED -> the layout laid out
     command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (spark-shell on)')"
     spark=$(spark_bin)
     [ -n "$spark" ] || refuse "spark is not installed -- spark picks the apps for a layout (github.com/forgewright-ai/spark)"
-    [ "$LAYOUT_ON" != terminal ] || command -v tmux >/dev/null 2>&1 || refuse "$(tl 'tmux is not installed (spark-shell on)')"
     layout_apps "$1" > "$TMP/apps"
     [ -s "$TMP/apps" ] || refuse "$(tl 'no apps found on this machine (no desktop entries, no chosen packages)')"
     [ "$LAYOUT_ON" = terminal ] || layout_screens
@@ -585,7 +589,7 @@ layout_brief() {
     ex='{"why": "one sentence, from the need to the apps chosen", "main": {"app": "NAME", "quote": "the words of the need this window is for", "args": "", "width": 70, "fullscreen": false}, "side": [{"app": "NAME", "quote": "the words of the need this window is for", "args": ""}]}'
     rule=' The need is read part by part: each thing it names, split at and or a comma, is one window of its own, with quote: the words of that part as they are in the need (two things named, two windows, each with the words of its own part). A window the need has no words for is not in the layout, and one window never answers two parts. main fullscreen is true only when the need says fullscreen or full screen: that window alone fills the screen, and side is then empty.'
     if [ "$LAYOUT_ON" = terminal ]; then
-        opening="A layout of tmux windows: the apps for one need, each in a terminal window, on a $(tput cols 2>/dev/null || echo 80)x$(tput lines 2>/dev/null || echo 24) terminal."
+        opening="A layout of terminal windows: the apps for one need, each in a terminal window, on a $(tput cols 2>/dev/null || echo 80)x$(tput lines 2>/dev/null || echo 24) terminal."
         apps=$(grep ', terminal$' "$TMP/apps")
     else
         opening="A layout: the windows for one need, on $(layout_screens_say)."

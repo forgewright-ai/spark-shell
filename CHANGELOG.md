@@ -1,5 +1,9 @@
 # Changelog
 
+## vnext
+
+- the bundle leaves btop and tmux to you. terminal layouts use foot windows or run one app at a time.
+
 ## v0.231.9
 
 - F9 does nothing where "actions" is dim; it no longer says "no actions

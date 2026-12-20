@@ -416,7 +416,7 @@ fn a_long_list_says_how_many_rows_sit_below() {
     let names = [
         "terminal",
         "aerc",
-        "btop",
+        "stat",
         "micro",
         "mpv",
         "pyradio",
@@ -1852,7 +1852,7 @@ fn apps_app() -> App {
         .receive(
             1,
             json!({"apps": [
-                {"id": "btop.desktop", "name": "btop++", "generic_name": "System Monitor", "categories": ["System"]},
+                {"id": "stat.desktop", "name": "bwatch", "generic_name": "System Monitor", "categories": ["System"]},
                 {"id": "foot.desktop", "name": "foot", "generic_name": "Terminal", "categories": ["System"]},
                 {"id": "footclient.desktop", "name": "foot client", "generic_name": "Terminal", "categories": ["System"]},
                 {"id": "foot-server.desktop", "name": "foot server", "generic_name": "Terminal", "categories": ["System"]},

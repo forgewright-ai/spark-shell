@@ -515,17 +515,3 @@ restore_one() {   # restore_one PATH --.bak back, or gone; never a husk. The.bak
         row ok restore "$1 -- removed (no ${1##*/}.bak: there was no file before)"
     fi
 }
-
-tmux_reload() {
-    command -v tmux >/dev/null 2>&1 || return 0
-    tmux list-sessions >/dev/null 2>&1 || return 0
-    if [ -f "$HOME/.tmux.conf" ]; then
-        # what a source-file cannot unset: an older render's console
-        # hook and its appended truecolor override
-        tmux set-hook -gu client-attached >/dev/null 2>&1 || true
-        tmux set -gu terminal-overrides >/dev/null 2>&1 || true
-        tmux source-file "$HOME/.tmux.conf" >/dev/null 2>&1 || true
-        row ok tmux "reloaded (~/.tmux.conf)"
-    fi
-}
-

@@ -7,11 +7,11 @@
     foot                ~/projects                          
                                                             
   workspace 2 ⟨2⟩ · this one · eDP-1                        
-    foot                btop                                
+    foot                stat                                
     chromium            invoice-0412.pdf                    
                                                             
   also open                                                 
-    btop                suggested for writing               
+    stat                suggested for writing               
                                                             
   layouts                                                   
     writing             foot, firefox                       

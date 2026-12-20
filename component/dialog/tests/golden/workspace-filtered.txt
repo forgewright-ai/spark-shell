@@ -3,7 +3,7 @@
   ❯ search workspaces or ask                          talk  
                                                             
   workspace 2 ⟨2⟩ · this one · eDP-1                        
-    foot      btop                                          
+    foot      stat                                          
     chromium  invoice-0412.pdf                              
                                                             
                                                             
@@ -33,7 +33,7 @@
                                                             
                                                             
                                                             
-    foot · btop · workspace 2 · floating                    
+    foot · stat · workspace 2 · floating                    
   ────────────────────────────────────────────────────────  
                                                             
   back  Esc     put…  Enter   change  ← →   actions  F9     

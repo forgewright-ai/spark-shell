@@ -6,8 +6,7 @@ TIMER_DIR=$STATE_DIR/timers
 STOPWATCH_FILE=$STATE_DIR/stopwatch
 # A timer is one small file in TIMER_DIR, never sourced: LENGTH (seconds), WORDS, and either END (the time of day it ends, so
 # a clock change or a suspend never moves it) or LEFT (the seconds left while it is paused); RUNG once its end has rung.
-# A stopped one waits in TIMER_DIR/.stopped for its undo. The bar's loop looks for an end each second (timer_tick); tmux's
-# line, every 15 seconds where no bar of ours runs (the Mac)
+# A stopped one waits in TIMER_DIR/.stopped for its undo. The bar's loop looks for an end each second (timer_tick).
 
 timer_length() {   # timer_length WORD -> its seconds: 10m, 1h30m, 90s, 2h; 24 hours at most; false for anything else
     case $1 in ''|*[!0-9hms]*) return 1 ;; esac
@@ -116,7 +115,7 @@ timer_again() {   # timer_again ID -- an ended timer started again, the same len
     timer_put "$_tf" "$_tgl" "END=$(( $(date +%s) + _tgl ))" && echo "$(tl 'again, %s' "$(timer_words_left "$_tgl")")"
 }
 timer_ring() {   # -> the id of each timer whose end has come, rung once: the reminder's chime and a notification with its words,
-    # and how late when its end passed a while ago (the machine off, no bar, a suspend). The bar and tmux's line both ask: one at a time.
+    # and how late when its end passed a while ago (the machine off, no bar, a suspend). The bar and bar due both ask: one at a time.
     # timer_ring wait: the ringer's, which waits up to a second for the lock. It woke at the end itself, and the bar's tick holds the
     # lock while it reads the timers each second: a ringer that gave up left the end to the next tick, a second late (#346)
     timer_any || return 0
@@ -189,8 +188,8 @@ timer_tick() {   # each second of the bar's loop: each end come rung. 0: an end 
     [ -n "$_ttn" ] && [ "$_ttl" -le 61 ] || return 1
     return 2
 }
-timer_can_ring() {   # 0 when something here looks for an end: our bar each second, or tmux's line (macOS: up to 15 seconds late)
-    sparkbar_draws 2>/dev/null || bar_loop_pid >/dev/null 2>&1 || [ -n "${TMUX:-}" ]
+timer_can_ring() {   # 0 when something here looks for an end: our bar each second
+    sparkbar_draws 2>/dev/null || bar_loop_pid >/dev/null 2>&1
 }
 
 # the stopwatch: one file, its start while it runs, what it ran before, and its laps; it runs with the dialog shut

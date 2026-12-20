@@ -127,9 +127,9 @@ class Desktop:
         self.run.chmod(0o700)
         for f in ("/etc/os-release", "/etc/group", "/etc/passwd"):
             shutil.copy(f, self.home / "root" / f.lstrip("/"))
-        for tool in ("sudo", "doas", "tmux", "usermod", "gpasswd"):
+        for tool in ("sudo", "doas", "usermod", "gpasswd"):
             stub = self.home / "bin" / tool
-            stub.write_text("#!/bin/sh\nexit %d\n" % (tool in ("sudo", "doas", "tmux")))
+            stub.write_text("#!/bin/sh\nexit %d\n" % (tool in ("sudo", "doas")))
             stub.chmod(0o755)
         keys = {"DESKTOP": "sway", "THEME": "nord", "WALLPAPER": "skyline", "DISPLAY_IDLE": "0", "DISPLAY_LOCK": "0",
                 "DIALOG_ANIMATION": "none", "BAR_TEXT": "12"}
@@ -146,7 +146,7 @@ class Desktop:
         (self.home / ".config/sway/config.d/desk.conf").write_text("\n".join(lines) + "\n")
         self.env = {"HOME": str(self.home), "PATH": "%s:%s/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" % (self.home / "bin", "/opt/nocap:" if os.path.exists("/opt/nocap/sway") else ""),
                     "LANG": "C.UTF-8", "TERM": "xterm-256color", "USER": "ada", "SPARK_SHELL_FENCE": "desk",
-                    "XDG_RUNTIME_DIR": str(self.run), "TMUX_TMPDIR": str(self.out), "SPARK_SHELL_ROOT": str(self.home / "root"),
+                    "XDG_RUNTIME_DIR": str(self.run), "SPARK_SHELL_ROOT": str(self.home / "root"),
                     # the session bus finds a home's service files by the password database, never by HOME: named, it reads this home's
                     "XDG_DATA_HOME": str(self.home / ".local/share"),
                     "SPARK_SHELL_PTS_DIR": str(self.out / "pts"), "SPARK_SHELL_DIALOG_URL": "none", "SPARK_SHELL_FONT_URL": "none",

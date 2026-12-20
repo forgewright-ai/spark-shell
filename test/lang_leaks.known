@@ -37,7 +37,6 @@ src/bar.sh	$1 is not a bar command: on, off, top, bottom, size, labels, motion, 
 src/bar.sh	$1 takes on or off
 src/bar.sh	light takes up or down
 src/bar.sh	no desktop here (spark-shell on desktop)
-src/bar.sh	no tmux here (spark-shell on installs it)
 src/bar.sh	settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')
 src/bar.sh	volume takes up, down, mute or mic
 src/clipboard.sh	no folder for the clipboard's page in $XDG_RUNTIME_DIR
