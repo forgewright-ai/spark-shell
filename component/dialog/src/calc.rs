@@ -349,6 +349,77 @@ fn div_wide((hi, lo): (u128, u128), d: u128) -> Option<u128> {
     Some(q)
 }
 
+/// A whole number of any size, its low 64 bits first and no zero on top: a power is worked in full, rounded once.
+type Big = Vec<u64>;
+
+fn big(n: u128) -> Big {
+    let mut out = vec![n as u64, (n >> 64) as u64];
+    while out.last() == Some(&0) {
+        out.pop();
+    }
+    out
+}
+
+/// The number where it fits 128 bits.
+fn small(n: &[u64]) -> Option<u128> {
+    match *n {
+        [] => Some(0),
+        [a] => Some(a as u128),
+        [a, b] => Some(a as u128 | (b as u128) << 64),
+        _ => None,
+    }
+}
+
+fn times(a: &[u64], b: &[u64]) -> Big {
+    let mut out = vec![0u64; a.len() + b.len()];
+    for (i, &x) in a.iter().enumerate() {
+        let mut carry = 0u128;
+        for (j, &y) in b.iter().enumerate() {
+            let t = x as u128 * y as u128 + out[i + j] as u128 + carry;
+            out[i + j] = t as u64;
+            carry = t >> 64;
+        }
+        out[i + b.len()] = carry as u64;
+    }
+    while out.last() == Some(&0) {
+        out.pop();
+    }
+    out
+}
+
+/// Whether a is more than b.
+fn more(a: &[u64], b: &[u64]) -> bool {
+    if a.len() != b.len() {
+        return a.len() > b.len();
+    }
+    a.iter().rev().cmp(b.iter().rev()) == std::cmp::Ordering::Greater
+}
+
+/// 10^n.
+fn tens(n: u32) -> Big {
+    let mut out: Big = vec![1];
+    for _ in 0..n / 19 {
+        out = times(&out, &[10u64.pow(19)]);
+    }
+    times(&out, &[10u64.pow(n % 19)])
+}
+
+/// n / 10^places, its whole part.
+fn cut(n: &mut Big, places: u32) {
+    let steps = (0..places / 19).map(|_| 10u64.pow(19)).chain([10u64.pow(places % 19)]);
+    for d in steps {
+        let mut rem = 0u128;
+        for limb in n.iter_mut().rev() {
+            let t = rem << 64 | *limb as u128;
+            *limb = (t / d as u128) as u64;
+            rem = t % d as u128;
+        }
+        while n.last() == Some(&0) {
+            n.pop();
+        }
+    }
+}
+
 /// The digits of a whole number (0 has one).
 fn digits(n: i128) -> u32 {
     if n == 0 {
@@ -467,15 +538,39 @@ impl Dec {
         if n > 128 || (whole > 1 && (whole.ilog10() as u128 + 1) * n > MAX_DIGITS as u128 + 1) {
             return Err(tr("the power is too large"));
         }
-        let mut out = Dec::new(1, 0);
+        // worked in full and rounded once: a product rounded at every step loses a small base (0.5^-50)
+        let base = big(self.coef.unsigned_abs());
+        let mut full: Big = vec![1];
         for _ in 0..n {
-            out = out.mul(self)?;
+            full = times(&full, &base);
         }
-        if exponent.coef < 0 {
-            Dec::new(1, 0).div(&out)
-        } else {
-            Ok(out)
+        let minus = self.coef < 0 && n % 2 == 1;
+        let signed = |q: u128| i128::try_from(q).map(|q| if minus { -q } else { q }).map_err(|_| too_large());
+        let scale = self.scale * n as u32;
+        if exponent.coef >= 0 {
+            if scale <= PLACES {
+                return Dec::kept(signed(small(&full).ok_or_else(too_large)?)?, scale);
+            }
+            // cut to PLACES + 1 places, then rounded as a division is
+            cut(&mut full, scale - PLACES - 1);
+            return Dec::kept(signed(small(&full).ok_or_else(too_large)?)?, PLACES + 1);
         }
+        if full.is_empty() {
+            return Err(tr("a number cannot be divided by zero"));
+        }
+        // 1 / (full / 10^scale) at PLACES + 1 places: the largest q with q * full no more than 10^(scale + PLACES + 1)
+        let top = tens(scale + PLACES + 1);
+        let fits = |q: u128| !more(&times(&big(q), &full), &top);
+        if fits(1 << 127) {
+            return Err(too_large());
+        }
+        let mut q = 0u128;
+        for bit in (0..127).rev() {
+            if fits(q | 1 << bit) {
+                q |= 1 << bit;
+            }
+        }
+        Dec::kept(signed(q)?, PLACES + 1)
     }
 
     /// The square root to PLACES places (rounded down).
@@ -646,6 +741,47 @@ mod tests {
         assert_eq!(calc("1,5 * 2", ','), Some(Calc::Answer("3".into())));
         assert_eq!(calc("1/4", ','), Some(Calc::Answer("0,25".into())));
         assert_eq!(calc("1.000 + 1", ','), Some(Calc::Reason("leave the thousands mark out".into())));
+    }
+
+    /// A power is worked in full and rounded once (December review, dialog-rest-1): a small base no longer sticks at
+    /// the twelfth place.
+    #[test]
+    fn a_power_is_rounded_once() {
+        for (sum, want) in [
+            ("0.5^-50", "1125899906842624"),
+            ("0.5^50", "0"),
+            ("0.5^40", "0.000000000001"),
+            ("0.5^39", "0.000000000002"),
+            ("0.1^-13", "10000000000000"),
+            ("0.1^12", "0.000000000001"),
+            ("0.1^13", "0"),
+            ("1.1^100", "13780.61233982227"),
+            ("1.5^64", "186140372879.473421546741"),
+            ("1.01^-128", "0.27981059554"),
+            ("0.9^-128", "719380.715991926535"),
+            ("0.999^128", "0.879797032764"),
+            ("1.000000000001^128", "1.000000000128"),
+            ("(-0.5)^3", "-0.125"),
+            ("(-0.5)^-3", "-8"),
+            ("(-2)^-2", "0.25"),
+            ("3^-3", "0.037037037037"),
+            ("7^-1", "0.142857142857"),
+            ("2^-2", "0.25"),
+            ("2^31", "2147483648"),
+            ("0^0", "1"),
+            ("0^5", "0"),
+            ("5^0", "1"),
+            ("1^128", "1"),
+            ("12.5^2", "156.25"),
+        ] {
+            assert_eq!(answer(sum).as_deref(), Some(want), "{sum}");
+        }
+        assert_eq!(reason("0^-1").as_deref(), Some("a number cannot be divided by zero"));
+        assert_eq!(reason("0.1^-31").as_deref(), Some("the answer has more than 30 digits"));
+        assert_eq!(reason("0.5^-128").as_deref(), Some("the answer has more than 30 digits"));
+        assert_eq!(reason("1.5^128").as_deref(), Some("the answer has more than 30 digits"));
+        assert_eq!(reason("2^32").as_deref(), Some("the power is too large"));
+        assert_eq!(reason("2^129").as_deref(), Some("the power is too large"));
     }
 
     /// A thousand hostile lines: none runs anything (nothing here can), none shows an answer, each is done in a tenth

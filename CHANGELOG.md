@@ -38,6 +38,7 @@
 - An undo that gets no answer leaves the undo before it at hand.
 - "Delete for good" let go at its question keeps the undo that stood.
 - Home's 24-hour clock keeps its leading zero, "09:05", as the lock's does.
+- The calculator works a power in full and rounds once: 0.5^-50 is
 
 ## v0.234
 
