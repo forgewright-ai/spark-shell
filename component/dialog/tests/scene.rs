@@ -53,6 +53,9 @@ fn apps() -> App {
     a.came_from.push(View::Home);
     (a.in_list, a.sel) = (false, 0);
     a.apps.prefs = Preferences::default();
+    // This sheet tests hit targets with the user's System group above Web.
+    a.apps.prefs.place("System", "Web").unwrap();
+    a.apps.prefs.place("Utilities", "Games").unwrap();
     a.apps.preference_error = None;
     a.apps.icons = true;
     a.apps.spacing = spark_dialog::preferences::Spacing::Rows;

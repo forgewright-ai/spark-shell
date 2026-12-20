@@ -1875,7 +1875,7 @@ fn apps_app() -> App {
 #[test]
 fn apps_is_the_list_under_its_categories_then_the_managing_rows() {
     let mut app = apps_app();
-    app.light(3); // Firefox
+    app.light(3); // foot
     render(&app, "apps");
 }
 

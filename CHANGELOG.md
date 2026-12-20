@@ -1,5 +1,9 @@
 # Changelog
 
+## vnext
+
+- on a first desktop, web (firefox, thunderbird) and utilities (foot, micro, mpv) lead setup, apps and the pad.
+
 ## v0.231.9
 
 - F9 does nothing where "actions" is dim; it no longer says "no actions

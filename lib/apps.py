@@ -47,6 +47,53 @@ def run(argv, timeout=4, limit=131072):
 HIDDEN_LIST = Path(__file__).resolve().parent.parent / "distro" / "apps-hidden"
 
 
+# Match whole launcher IDs, never a translated name, an Exec line or a window title.
+# GIO still supplies the full name for search and the original ID for launch and preferences.
+WEB_APPS = {
+    "firefox.desktop": "firefox",
+    "firefox-esr.desktop": "firefox",
+    "mozillafirefox.desktop": "firefox",
+    "org.mozilla.firefox.desktop": "firefox",
+    "firefox_firefox.desktop": "firefox",
+    "thunderbird.desktop": "thunderbird",
+    "mozillathunderbird.desktop": "thunderbird",
+    "org.mozilla.thunderbird.desktop": "thunderbird",
+    "org.mozilla.thunderbird_esr.desktop": "thunderbird",
+    "net.thunderbird.thunderbird.desktop": "thunderbird",
+    "thunderbird_thunderbird.desktop": "thunderbird",
+}
+
+
+UTILITIES = {"foot.desktop": "foot", "micro.desktop": "micro", "mpv.desktop": "mpv",
+             "io.mpv.mpv.desktop": "mpv", "micro-editor.desktop": "micro"}
+FIRST_APPS = ("firefox", "thunderbird", "foot", "micro", "mpv")
+
+
+def first_pins(entries, browser, mail):
+    """One available launcher per app, preserving the exact ID for launch."""
+    found = {}
+    for app in entries:
+        ident = app["id"]
+        product = WEB_APPS.get(ident.lower()) or UTILITIES.get(ident.lower())
+        if not product or app.get("hidden_default"):
+            continue
+        if (product == "firefox" and not browser) or (product == "thunderbird" and not mail):
+            continue
+        if product not in found or ident == product + ".desktop":
+            found[product] = ident.removesuffix(".desktop")
+    return [found[key] for key in FIRST_APPS if key in found]
+
+
+def menu_entry(ident, name, categories):
+    product = WEB_APPS.get(ident.lower())
+    group = "Network" if product else "Utility"
+    product = product or UTILITIES.get(ident.lower())
+    if not product:
+        return name, categories
+    # The first mapped category wins. A saved per-app choice still takes precedence.
+    return product, [group, *(c for c in categories if c and c != group)]
+
+
 def hidden_by_default(path=HIDDEN_LIST):
     """-> the desktop ids home hides until the person shows them: distro/apps-hidden's first column, # lines aside."""
     try:
@@ -179,11 +226,13 @@ class Desktop:
         ident = self.text(g.g_app_info_get_id(info))
         wm_class = self.text(g.g_desktop_app_info_get_startup_wm_class(info))
         terminal = bool(g.g_desktop_app_info_get_boolean(info, b"Terminal"))
-        return {"id": ident, "name": self.text(g.g_app_info_get_name(info)),
+        categories = self.text(g.g_desktop_app_info_get_categories(info)).strip(";").split(";")
+        name, categories = menu_entry(ident, self.text(g.g_app_info_get_name(info)), categories)
+        return {"id": ident, "name": name,
                 "display_name": self.text(g.g_app_info_get_display_name(info)),
                 "description": self.text(g.g_app_info_get_description(info)),
                 "generic_name": self.text(g.g_desktop_app_info_get_generic_name(info)),
-                "categories": self.text(g.g_desktop_app_info_get_categories(info)).strip(";").split(";"),
+                "categories": categories,
                 "launcher": self.text(g.g_desktop_app_info_get_filename(info)),
                 "wm_class": wm_class,
                 "focus": bool(compositor.session() and (wm_class or ident.count(".") >= 3 or terminal and terminal_fallback())),
@@ -518,6 +567,8 @@ def request(data):
         return {"copied": True}
     desktop = Desktop()
     op = data.get("op")
+    if op == "first_pins":
+        return first_pins(desktop.catalog()["apps"], data.get("browser") == "yes", data.get("mail") == "yes")
     if op == "catalog":
         px = data.get("icon_px")
         if px is not None and (not isinstance(px, int) or isinstance(px, bool) or not 8 <= px <= 256):

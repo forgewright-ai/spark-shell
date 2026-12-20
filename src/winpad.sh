@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- winpad
 # sets: WINPAD_BIN WINPAD_KEEP WINPAD_LOOK_KEYS WINPAD_PINS_MOST
-# reads: BAR_PID DIALOG_URL LANG_FN OS PANEL_SEP REPO STATE_DIR TERM_APP_PREFIX TERM_NAME TMP WM_NAME WM_OVER
+# reads: BAR_PID CONFIG DIALOG_URL LANG_FN OS PANEL_SEP REPO STATE_DIR TERM_APP_PREFIX TERM_NAME TMP WM_CONFIG_REL WM_NAME WM_OVER
 WINPAD_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-winpad
 winpad_lock() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-winpad.pid"; }   # the pad's lock, its pid inside
 winpad_state() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-winpad.state"; }   # what the pad says of itself: hidden 0|1, count N
@@ -235,6 +235,19 @@ WINPAD_PINS_MOST=20
 winpad_id_ok() {   # winpad_id_ok ID -- an app id the pad may pin
     case $1 in ''|-*|.*|*[!A-Za-z0-9._+-]*) return 1 ;; esac
     [ "${#1}" -le 255 ]
+}
+first_desktop_pins() {
+    # Only before the first desktop render. Even an empty saved list is a choice.
+    desktop_wanted && [ ! -e "$HOME/$WM_CONFIG_REL" ] && [ ! -L "$HOME/$WM_CONFIG_REL" ] || return 0
+    [ -z "$WINPAD_PINS" ] && ! grep -q '^WINPAD_PINS=' "$CONFIG" 2>/dev/null || return 0
+    _first=$(jq -cn --arg browser "$DESKTOP_BROWSER" --arg mail "$DESKTOP_MAIL" \
+        '{op:"first_pins",browser:$browser,mail:$mail}' | python3 -I "$REPO/lib/apps.py" 2>/dev/null |
+        jq -er 'select(type == "array") | join(" ")' 2>/dev/null) || return 0
+    [ -n "$_first" ] || return 0
+    _pins=$(WINPAD_PINS=$_first winpad_pins)
+    [ "$_pins" = "$_first" ] || return 0
+    config_set WINPAD_PINS "$_pins"
+    WINPAD_PINS=$_pins; export WINPAD_PINS
 }
 winpad_pins_said() {   # -> the ids WINPAD_PINS holds that may be ids, one a line, in order, each once: what the setting says
     printf '%s\n' "${WINPAD_PINS:-}" | tr -s ' \t' '\n\n' | while IFS= read -r _wpi; do winpad_id_ok "$_wpi" && printf '%s\n' "$_wpi"; done | awk '!seen[$0]++'

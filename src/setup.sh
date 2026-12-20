@@ -160,6 +160,7 @@ cmd_on() {   # cmd_on [desktop|login|terminal]
     if [ "$MODE" != dry ]; then
         case ${1:-} in login) config_set LOGIN yes ;; desktop) config_set DESKTOP sway; config_set DESKTOP_BROWSER "$DESKTOP_BROWSER"; config_set DESKTOP_MAIL "$DESKTOP_MAIL" ;; esac
         plan_write
+        first_desktop_pins
     fi
     config_renames; config_show_renames
     # why the desktop's packages are not in the row above

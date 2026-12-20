@@ -7,7 +7,7 @@
 DEFAULT_APPS='firefox thunderbird'
 DEFAULT_APPS_PY=$REPO/lib/default_apps.py
 LINK_SCHEMES='firefox:http firefox:https thunderbird:mailto'   # what is handed to each, and nothing else (rule 5)
-default_app_name() { case $1 in firefox) echo Firefox ;; thunderbird) echo Thunderbird ;; esac; }   # default_app_name APP -> its name as a person reads it
+default_app_name() { case $1 in firefox) echo firefox ;; thunderbird) echo thunderbird ;; esac; }   # default_app_name APP -> its name as a person reads it
 default_app_wanted() {   # default_app_wanted APP -> 0 when the person keeps it: the browser's or the mail's row of on
     desktop_wanted || return 1
     case $1 in firefox) [ "$DESKTOP_BROWSER" = yes ] ;; thunderbird) [ "$DESKTOP_MAIL" = yes ] ;; esac

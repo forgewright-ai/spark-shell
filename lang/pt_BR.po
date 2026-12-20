@@ -11722,11 +11722,11 @@ msgstr "daqui só abre um endereço da web ou de e-mail"
 msgid "a link cannot attach a file to a mail"
 msgstr "um link não pode anexar um arquivo a um e-mail"
 
-msgid "Firefox in the colors of your theme, its telemetry off"
-msgstr "Firefox nas cores do seu tema, sem telemetria"
+msgid "firefox in the colors of your theme, its telemetry off"
+msgstr "firefox nas cores do seu tema, sem telemetria"
 
-msgid "Thunderbird in the colors of your theme, its telemetry off"
-msgstr "Thunderbird nas cores do seu tema, sem telemetria"
+msgid "thunderbird in the colors of your theme, its telemetry off"
+msgstr "thunderbird nas cores do seu tema, sem telemetria"
 
 msgid "%s: the new colors from the next time it opens"
 msgstr "%s: as novas cores a partir da próxima vez que abrir"
@@ -12359,3 +12359,6 @@ msgstr "sincronizado"
 
 msgid "not synced"
 msgstr "não sincronizado"
+
+msgid "%s, micro, mpv"
+msgstr "%s, micro, mpv"
