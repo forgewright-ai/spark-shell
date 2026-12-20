@@ -14,6 +14,30 @@
 - A new terminal's title says "terminal" once, until the prompt names
   its folder.
 
+## v0.231.7
+
+- A running timer sits in the bar's center and its count rolls as the
+  volume's number does; the icons no longer move when it starts or ends.
+  Fixes #407.
+- A new home's folders are named in your language: Portuguese and
+  Spanish get their own lowercase names, such as imagens and
+  descargas. Folders you already have keep their names.
+- The check page opens at once and says it is checking this machine;
+  its rows come when the check ends. The page stood blank about 20
+  seconds.
+- A reminder lists done once: on Enter, not again among its actions.
+- Enter is named on every row it opens, settings' pages and spark's rows
+  too, and says what it does: "add" a layout or a reminder, "start" a
+  timer, "choose" a language, "open" the project's site. "use" is gone.
+- The actions column says the same word for Enter as the key row, so the
+  gallery no longer says "explore" beside "open".
+- On a turned screen a settings page opens where it stood beside the
+  settings list; only the light moves.
+- A list never draws half a row at its foot, in any language.
+- A printer's actions no longer offer a preview with nothing in it, and
+  on a turned screen a file shows its picture only with "show previews"
+  on, as full screen does.
+
 ## v0.231.6
 
 - A page typed by name right after home opens stays lit while the

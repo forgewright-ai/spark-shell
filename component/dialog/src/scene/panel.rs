@@ -99,7 +99,7 @@ pub(super) fn draw_at(app: &App, pen: &mut Pen, g: &Geo, at: Place) {
     } else {
         look.what.clone()
     };
-    let shows = panel.row.page.is_some();
+    let shows = app.page_shows(&panel.row);
     let shown = (shows && app.panel_shows).then(|| file_shown(app, &m, &panel.row, at.right - at.x, g.foot - g.top));
     let own = panel.row.tool.is_some();
     // the page's other keys after the row's actions, each its words and its chip (line 103)

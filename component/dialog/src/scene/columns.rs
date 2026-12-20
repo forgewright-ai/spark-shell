@@ -53,6 +53,17 @@ pub(super) fn takes(app: &App, k: Kind) -> bool {
     }
 }
 
+/// Whether a page at `n` columns stands where it stood beside its parent's list: at two, a page with no level under any
+/// row, opened from a page of columns, keeps that list first and only the light moves (cyan, v0.231: the page jumped
+/// left and the right half stood empty). Its lit row's sentence is then the foot's, as in the window.
+pub(super) fn in_place(app: &App, n: usize, items: &[Item]) -> bool {
+    n == 2
+        && app.panel().is_none()
+        && app.came_from.last().is_some_and(|v| *v != View::Home)
+        && app.parent_level().is_some()
+        && !items.iter().any(|it| app.next_level(it).is_some())
+}
+
 /// The columns drawn, when the window is wide enough and the page takes them; false leaves the page to its body.
 pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -> bool {
     let m = *pen.m;
@@ -60,15 +71,15 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -
     if n < 2 || !takes(app, k) {
         return false;
     }
-    let parent = if n == 3 { app.parent_level() } else { None };
-    let page_w = if parent.is_some() {
-        (g.w * 0.375).clamp(m.px(PAGE_MIN), m.px(PAGE_MAX)).round()
-    } else {
-        m.px(PAGE_MIN)
-    };
-    let left = match parent {
-        Some(_) => (g.w * 0.27).min(m.px(PARENT_MAX)).round(),
-        None => 0.0,
+    let in_place = in_place(app, n, items);
+    let parent = if n == 3 || in_place { app.parent_level() } else { None };
+    let (left, page_w) = match &parent {
+        Some(_) if in_place => (m.px(PAGE_MIN), g.w - m.px(PAGE_MIN)),
+        Some(_) => (
+            (g.w * 0.27).min(m.px(PARENT_MAX)).round(),
+            (g.w * 0.375).clamp(m.px(PAGE_MIN), m.px(PAGE_MAX)).round(),
+        ),
+        None => (0.0, m.px(PAGE_MIN)),
     };
     let column = |from: f64, to: f64| Area {
         left: from + g.inset,
@@ -86,8 +97,16 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -
         _ => page_in(app, pen, page, items, false),
     }
     if let Some(level) = parent {
-        pen.fill(0.0, g.top, left, g.foot - g.top, pen.t.panel);
+        if in_place {
+            // the list as it stood, its rule beside it
+            pen.fill(left, g.top + m.px(8.0), 1.0, g.bottom - g.top - m.px(16.0), pen.t.lit);
+        } else {
+            pen.fill(0.0, g.top, left, g.foot - g.top, pen.t.panel);
+        }
         parent_list(app, pen, column(0.0, left), &level);
+        if in_place {
+            return true;
+        }
     }
     let next = column(left + page_w, g.w);
     if app.panel().is_some() {

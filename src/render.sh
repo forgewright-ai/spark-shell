@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------------- renders
 # sets: DESKTOP_RENDERED MICRO_SCHEME MICRO_SETTINGS MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
-# reads: CONFIG_DIR HEX_KEYS INPUT_KEYS MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ART_STILLS_CONF SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
+# reads: CONFIG_DIR HEX_KEYS INPUT_KEYS LANG_NOW MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ART_STILLS_CONF SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
 # a symlink for a file used as-is, a rendered file where a value is baked
 # in. A file marked `rendered by spark-shell` is ours to render again; any
 # other is yours and moves to <path>.bak. The first .bak stays for off; a
@@ -240,13 +240,27 @@ wall_missing() {   # a todo row when the picture the config names is not there: 
     fi
 }
 # the home's folders: ~/.config/user-dirs.dirs written where there is none, so a program asked for
-# the downloads folder makes no ~/Downloads of its own. A missing folder is made lowercase; a
-# capitalized one alone is named as it is. The desktop folder is the home
+# the downloads folder makes no ~/Downloads of its own. A missing folder is made lowercase, in the
+# person's language; a folder already there for its role (English, capitalized or another language's) is
+# named as it is, so a language change later moves nothing. The desktop folder is the home
 USER_DIRS=$HOME/.config/user-dirs.dirs
 USER_DIRS_ROLES='DOWNLOAD:downloads PICTURES:pictures DOCUMENTS:documents MUSIC:music VIDEOS:videos'
-user_dir_of() {   # user_dir_of NAME -> the folder for its role: ~/NAME, or ~/Name where that one alone is there
+user_dir_word() {   # user_dir_word CODE NAME -> the lowercase name of the folder NAME in language CODE (UTF-8; the source stays ASCII)
+    case $1:$2 in
+        pt*:downloads) printf 'downloads' ;; pt*:pictures) printf 'imagens' ;; pt*:documents) printf 'documentos' ;;
+        pt*:music) printf 'm\303\272sica' ;; pt*:videos) printf 'v\303\255deos' ;;
+        es*:downloads) printf 'descargas' ;; es*:pictures) printf 'im\303\241genes' ;; es*:documents) printf 'documentos' ;;
+        es*:music) printf 'm\303\272sica' ;; es*:videos) printf 'v\303\255deos' ;;
+        *) printf '%s' "$2" ;;
+    esac
+}
+user_dir_of() {   # user_dir_of NAME -> the folder for its role: the first there of ~/NAME, ~/Name and its names in the languages, else the language's name
     _uc=$(printf '%s' "$1" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) }')
-    if [ -d "$HOME/$1" ] || [ ! -d "$HOME/$_uc" ]; then echo "$1"; else echo "$_uc"; fi
+    _un=$(user_dir_word "${LANG_NOW:-en}" "$1")
+    for _uw in "$1" "$_uc" "$_un" "$(user_dir_word pt "$1")" "$(user_dir_word es "$1")"; do
+        if [ -d "$HOME/$_uw" ]; then printf '%s\n' "$_uw"; return 0; fi
+    done
+    printf '%s\n' "$_un"
 }
 user_dirs_apply() {   # on desktop: ours rendered where no file is, its folders made where missing; one of yours kept whole
     if [ -f "$USER_DIRS" ] && ! grep -q 'rendered by spark-shell' "$USER_DIRS"; then ok folders "$USER_DIRS is yours: kept as it is"; return 0; fi
