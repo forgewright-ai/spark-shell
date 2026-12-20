@@ -61,6 +61,9 @@ pub struct Row {
     /// A running timer's end, in seconds since the epoch (#a5-timer): its column says the time left, counted down to
     /// it each second while the row is on screen, as the bar counts it.
     pub until: Option<u64>,
+    /// A running stopwatch's zero, in seconds since the epoch (#406): the time at the end of its words counts up from
+    /// it each second while the row is on screen, as a timer's time left counts down.
+    pub since: Option<u64>,
     /// A palette's chip: its ground, its text, its accent and up to five hues, drawn as a small terminal.
     pub chip: Vec<[u8; 3]>,
     /// A value that left and right change: every value it takes, the one in use, the tool that sets one.
@@ -706,6 +709,7 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .filter(|d| crate::calendar::ymd(d).is_some())
                 .map(str::to_string),
             until: r.get("until").and_then(Value::as_u64),
+            since: r.get("since").and_then(Value::as_u64),
             chip: chip(r.get("chip")),
             step: step(r.get("step")),
             switch: switch(r.get("switch")),

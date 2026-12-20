@@ -46,6 +46,8 @@
   slash, a group's note, a key's chip and a row's chevron keep their
   air, and a key row word with no room beside its key is left out. A
   theme's "includes" rows put each value in the value column.
+- The stopwatch on the timer page counts every second instead of
+  jumping a few at a time. Fixes #406.
 
 ## v0.231.7
 

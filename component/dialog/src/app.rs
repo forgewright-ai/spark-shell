@@ -1506,6 +1506,15 @@ fn time_left(seconds: u64) -> String {
     spark_theme::lang::tr("%s left").replacen("%s", &words, 1)
 }
 
+/// A stopwatch's time run, as src/timer.sh's timer_clock says it: 05:09, or 1:05:09 from an hour.
+fn stopwatch_clock(s: u64) -> String {
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s % 3600 / 60, s % 60)
+    } else {
+        format!("{:02}:{:02}", s / 60, s % 60)
+    }
+}
+
 fn key_new_rows(rows: &mut [model::Row], key: &str) {
     if key.is_empty() {
         return;
@@ -11195,10 +11204,26 @@ impl App {
     /// the row's column counts down to it, as the bar does; at the end the provider's rows are read again, and say it
     /// ended. True when a row's words changed.
     pub fn count_down(&mut self) -> bool {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        self.count_down_at(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()))
+    }
+
+    /// count_down at `now`, in seconds since the epoch.
+    pub fn count_down_at(&mut self, now: u64) -> bool {
         let mut changed = false;
         for p in self.providers.iter_mut() {
             for r in p.rows.rows.iter_mut() {
+                if let Some(since) = r.since {
+                    // the provider's words end with the time run, "stopwatch 05:09": that time said again
+                    let clock = stopwatch_clock(now.saturating_sub(since));
+                    let said = match r.text.rsplit_once(' ') {
+                        Some((words, _)) => format!("{words} {clock}"),
+                        None => clock,
+                    };
+                    if r.text != said {
+                        r.text = said;
+                        changed = true;
+                    }
+                }
                 let Some(until) = r.until else { continue };
                 let said = time_left(until.saturating_sub(now));
                 if r.columns.first() != Some(&said) {

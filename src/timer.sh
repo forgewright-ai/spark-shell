@@ -207,6 +207,10 @@ stopwatch_time() {   # -> the seconds it has run: before its last stop, plus sin
     [ "$_swr" -ge 0 ] || { printf 0; return 1; }
     printf '%s' $(( ${_swb:-0} + _swr ))
 }
+stopwatch_since() {   # -> the second it would have read zero while it runs, else null: the calendar counts it up each second (#406)
+    _swz=$(stopwatch_value START)
+    if [ -n "$_swz" ] && stopwatch_ok && _swr=$(stopwatch_time); then printf '%s' $(( $(date +%s) - _swr )); else printf null; fi
+}
 stopwatch_laps() { sed -n 's/^LAP=//p' "$STOPWATCH_FILE" 2>/dev/null; }   # -> each lap's time run, the first first
 stopwatch_toggle() {   # started from where it stood, or stopped where it is; its laps kept
     stopwatch_ok || { stopwatch_bad; return 1; }
