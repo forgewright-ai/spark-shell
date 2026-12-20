@@ -10652,6 +10652,19 @@ for _lc in "component/dialog/src/main.rs lang/es.po" test/desk.py component/them
     [ "$(_la $_lc)" = "$_lfull" ] || _lb="$_lb [$_lc: $(_la $_lc)]"
 done
 [ -z "$_lb" ] && ok "test/lane.sh: the dialog beside the shell's catalogs, a helper every proof takes, a shared crate, two components and a proof no job names ask for every job" || bad "lane stays whole" "$_lb"
+# a fast path beside one area keeps the fast lane's rules: over its size every job, and a changed test no fast row runs
+# asks for the job that does. A proof lint alone reads is no area: no job runs it, so every job
+_ln() { _ll=$1; shift; printf '%s\n' "$@" | sh "$REPO/test/lane.sh" --paths --lines "$_ll" | sed -n 's/^jobs=//p'; }
+_lb=''
+[ "$(_ln 401 src/bar.sh test/bar_desktop_proof.py)" = "$_lfull" ] || _lb="$_lb [401 lines beside a proof: $(_ln 401 src/bar.sh test/bar_desktop_proof.py)]"
+_lj=$(_ln 400 src/bar.sh test/bar_desktop_proof.py); _lhas "$_lj" 'debian fedora desktop touch' && _lnot "$_lj" 'linux macos' || _lb="$_lb [400 lines beside a proof: $_lj]"
+_lj=$(_ln 401 test/bar_desktop_proof.py); _lhas "$_lj" 'desktop touch' && _lnot "$_lj" 'linux macos' || _lb="$_lb [a proof alone, 401 lines: $_lj]"
+_lj=$(_la test/saver_test.py test/journeys.py); _lhas "$_lj" 'debian fedora savers desktop' && _lnot "$_lj" 'linux macos' || _lb="$_lb [a test beside a proof: $_lj]"
+for _lc in test/wifi_proof.sh "src/bar.sh test/wifi_proof.sh" test/dhcp_proof.sh test/login_upgrade_proof.sh; do
+    # shellcheck disable=SC2086   # the paths, a word each
+    [ "$(_la $_lc)" = "$_lfull" ] || _lb="$_lb [$_lc: $(_la $_lc)]"
+done
+[ -z "$_lb" ] && ok "test/lane.sh: a fast path beside one area keeps the fast lane's size and runs a changed test's own job; a proof lint alone reads asks for every job" || bad "lane beside an area" "$_lb"
 # lint, plan, pins and green are never the lane's to skip: no one's if: reads the jobs the plan asks for, so a narrowed
 # lane keeps them (pins holds a moved pin line to its build)
 _lb=''
