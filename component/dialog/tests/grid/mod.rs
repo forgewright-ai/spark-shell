@@ -33,6 +33,7 @@ pub fn problems_at(label: &str, s: &Scene, w: f64, m: &Metrics) -> Vec<String> {
         })
         .collect();
     let mut found = outside_or_over(label, &texts, w);
+    found.extend(cut_rows(label, &texts, s, w, m));
     if let Some(list) = s.lists.first() {
         if w <= 600.0 {
             found.extend(edges(label, &texts, list.y, list.y + list.h, w, m));
@@ -91,6 +92,34 @@ fn outside_or_over(label: &str, texts: &[Drawn], w: f64) -> Vec<String> {
             let over = a.0 < b.0 + b.2 - 1.0 && b.0 < a.0 + a.2 - 1.0;
             if same_line && over && !a.4.trim().is_empty() && !b.4.trim().is_empty() {
                 found.push(format!("{label} at {w}: {:?} and {:?} overlap at {}", a.4, b.4, a.1));
+            }
+        }
+    }
+    // a key place's word that does not fit its quarter gives way whole, its chip alone; never a cut word
+    let keys = texts.iter().filter(|t| t.4 == "Esc").map(|t| t.1).fold(f64::NAN, f64::max);
+    for (_, y, _, _, text) in texts.iter().filter(|t| (t.1 - keys).abs() < 2.0) {
+        if text.ends_with('\u{2026}') {
+            found.push(format!("{label} at {w}: the key row cuts {text:?} at {y}"));
+        }
+    }
+    found
+}
+
+/// Words a list's edge cuts: a row is drawn whole or not at all (cyan, v0.231: half of a row under "mais 3").
+fn cut_rows(label: &str, texts: &[Drawn], s: &Scene, w: f64, m: &Metrics) -> Vec<String> {
+    let base = |size: Size| match size {
+        Size::Main => m.up,
+        Size::Small => m.sup,
+        big => m.big[big.big().unwrap_or(0)].1,
+    };
+    let mut found = vec![];
+    for l in &s.lists {
+        let (top, foot) = (l.y, l.y + l.h);
+        for (x, y, _, size, text) in texts {
+            let inside = *x >= l.x - 0.5 && *x < l.x + l.w;
+            let across = (*y < foot - 0.5 && y + base(*size) > foot + 0.5) || (*y < top - 0.5 && y + base(*size) > top + 0.5);
+            if inside && across && !text.trim().is_empty() {
+                found.push(format!("{label} at {w}: {text:?} at {x},{y} is cut by its list's edge"));
             }
         }
     }

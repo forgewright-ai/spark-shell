@@ -215,8 +215,12 @@ case ${1:-} in
         done
         # stopped before the parts end (CI's timeout): each part's last lines, so a hang says where it is
         trap 'for p in $PARTS; do printf "== %s, cut short\n" "$p"; tail -n 30 "$logs/$p.log"; done
-            if [ -d /proc/1 ]; then echo "== what runs"; for q in /proc/[0-9]*; do [ -r "$q/cmdline" ] || continue; printf "%s %s: " "${q#/proc/}" "$(awk "/^PPid/ { print \$2 }" "$q/status" 2>/dev/null)"; tr "\000" " " < "$q/cmdline" | cut -c1-160; echo; done; fi
-            kill $pids 2>/dev/null; exit 1' TERM INT HUP   # HUP too: macOS's row ended by one with not a line said (2026-12-12)
+            if [ -d /proc/1 ]; then echo "== what runs"; for q in /proc/[0-9]*; do [ -r "$q/cmdline" ] || continue; printf "%s %s: " "${q#/proc/}" "$(awk "/^PPid/ { print \$2 }" "$q/status" 2>/dev/null)"; tr "\000" " " < "$q/cmdline" | cut -c1-160; echo; done
+            elif command -v ps >/dev/null 2>&1; then echo "== what runs in this group (pid ppid pgid stat etime command)"; g=$(ps -o pgid= -p $$ | tr -d " ")
+                ps -A -o pid=,ppid=,pgid=,stat=,etime=,command= | awk -v g="$g" "\$3 == g" | cut -c1-200; fi
+            kill $pids 2>/dev/null; exit 1' TERM INT HUP   # HUP too: macOS's row ended by one with not a line said (2026-12-12, and at the
+        # same 2 min 47 s on 2026-12-19): with no /proc there, ps names the group's processes and their state, so the next one says
+        # what got it and whether a member was stopped (an orphaned group with a stopped member is sent HUP by the kernel)
         rc=0
         for pid in $pids; do wait "$pid" || rc=1; done
         for p in $PARTS; do printf '== %s\n' "$p"; cat "$logs/$p.log"; done
@@ -3909,12 +3913,14 @@ rm -f "$H/still-here.png" "$H/still\"q.png"
     && ok "desktop, no systemd: PipeWire, WirePlumber and pipewire-pulse run while sway does (WirePlumber once PipeWire's socket is there)" || bad "sound start" "rc=$rc $(($(date +%s) - t0))s $out $(cat "$slog" "$HOME/.local/state/spark-shell/sound.log" 2>&1)"
 alive=''; for t in pipewire wireplumber pipewire-pulse; do ! kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null || alive="$alive $t"; done
 [ -z "$alive" ] && ok "desktop: all three stop when sway ends, waited for" || bad "sound stop" "still running:$alive"
-for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid")" 2>/dev/null || :; done
+# the stand-ins are the desktop's children, not the suite's, and shown ended: their pids are no longer theirs to signal.
+# Where pids wrap within a run (pid_max 32768 on the box), a TERM there can reach another part's process (#243)
+for t in $alive; do kill "$(cat "$HOME/$t.pid")" 2>/dev/null || :; done   # a failed stop alone: what was seen running
 # a file holding only a line of another shape whose picture is there (written before the shape was held, or by hand): it goes too
 printf 'x' > "$H/still\"q.png"; { echo '# rendered by spark-shell: each screen'"'"'s own still'; echo "output \"DP-5\" bg \"$H/still\"q.png\" fill"; } > "$HOME/.config/spark-shell/stills.conf"
 rc=0; TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop >/dev/null 2>&1 || rc=$?
 [ -z "$(grep -v '^#' "$HOME/.config/spark-shell/stills.conf")" ] && ok "desktop: a stills.conf holding only a line of another shape, its picture there, keeps none of it" || bad "stills shape kept" "$(cat "$HOME/.config/spark-shell/stills.conf" 2>&1)"
-for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid" 2>/dev/null)" 2>/dev/null || :; done; rm -f "$HOME"/*.pid "$H/rt/pipewire-0"
+rm -f "$HOME"/*.pid "$H/rt/pipewire-0"   # the desktop stopped its stand-ins as sway ended, as shown above: no signal to their old pids
 rm -f "$H/still\"q.png"
 printf '#!/bin/sh\nsleep 1; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 # the Void handbook's way: pipewire.conf.d files have PipeWire start WirePlumber and its PulseAudio server itself
@@ -4419,6 +4425,9 @@ rc=0; out=$(osk bar panel keyboard screen off) || rc=$?; _okg=0; lives "${_okp:-
 _okr=$(osk bar panel keyboard | grep -c 'show the on-screen keyboard')
 [ "$rc" = 0 ] && [ "$out" = 'the on-screen keyboard is off' ] && [ "$_okg" = 1 ] && [ ! -e "$H/osk/run/spark-shell-bar.keyboard" ] && [ "$_okr" = 1 ] \
     && ok "keyboard screen off: the step ends the job, and the page offers to show it again" || bad "keyboard screen off" "rc=$rc $out | $_okg | $_okr"
+# the layout in use is ticked, the default one too ("us (default)" stood unticked though it types)
+_okd=$(KEYBOARD='' XKB_DEFAULT_LAYOUT=us sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; KEYBOARD=; panel_rows_keyboard' sh "$REPO" 2>/dev/null | sed -n 1p)
+[ "$_okd" = "$(printf '\342\234\223\tus (default)\tshow\tlayouts||||own-layout')" ] && ok "keyboard: the default layout, in use, is ticked" || bad "keyboard default tick" "$_okd"
 out=$(osk desktop keyboard screen toggle); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null) || :; out2=$(osk desktop keyboard screen toggle)
 rc=0; out3=$(osk desktop keyboard screen up) || rc=$?
 [ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is off' ] && ! lives "${_okp:-0}" && [ "$rc" != 0 ] \
@@ -5950,8 +5959,11 @@ tmr timer_ring >/dev/null 2>&1 || :   # a tick after it: the end rung already, s
     || _tm="$_tm [ringer behind the lock: $(cat "$_tmd/rung" 2>/dev/null | tr '\n' ' '), RUNG $_trg for $((_tn + 2))]"
 rm -f "$_tmd/timers/t-$_tn-8" "$_tmd/rung" "$_tmd/redraw" "$_tmd/ringer" "$_tmd/timers/.ring"
 # the last minute's second: the line drawn before, its timer's block and fact said again, nothing else read or changed
-_tbl=$(tmr bar_timer_line '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 2 min","label":"x"},{"name":"timer","text":"2 min","label":"x"}],' "45$(printf '\t')tea")
-[ "$_tbl" = '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 45 s","label":"timer tea: 45 s left"},{"name":"timer","text":"45 s","label":"timer tea: 45 s left"}],' ] || _tm="$_tm [seconds alone: $_tbl]"
+_tbl=$(tmr bar_timer_line '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 2 min","label":"x"},{"name":"timer","text":"","number":2,"unit":"m","label":"x"}],' "45$(printf '\t')tea")
+[ "$_tbl" = '[{"name":"clock","full_text":"12:00"},{"name":"timer","full_text":"<span foreground=\"#888888\">S</span> 45 s","label":"timer tea: 45 s left"},{"name":"timer","text":"","number":45,"unit":"s","label":"timer tea: 45 s left"}],' ] || _tm="$_tm [seconds alone: $_tbl]"
+# spark's bar rolls the count as a level's number: minutes rounded up, past 99 of them in the unit h (2h30m) (#407)
+_tbq=$(tmr eval 'for s in 45 60 61 5940 5941 7200 9000 86400; do bar_timer_said "$s$TAB"; printf "%s%s " "$_btq" "$_btu"; done')
+[ "$_tbq" = '45s 60s 2m 99m 100h 120h 150h 1440h ' ] || _tm="$_tm [count: $_tbq]"
 rm -f "$_tmd/timers/t-1-1"; _tn=$(date +%s); printf 'LENGTH=60\nEND=%s\nWORDS=eggs\n' $((_tn - 1)) > "$_tmd/timers/t-$_tn-1"; printf 'LENGTH=60\nEND=%s\nWORDS=tea\n' $((_tn - 600)) > "$_tmd/timers/t-$_tn-2"
 _tc=0; tmr timer_tick || _tc=$?; [ "$_tc" = 0 ] || _tm="$_tm [tick: $_tc, no line]"
 ! tmr timer_tick || _tm="$_tm [tick: a line with nothing to show]"
@@ -5983,10 +5995,10 @@ printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.structuredContent.receipt
     && ok "provide clock: timer_start takes the typed length and words; the timer's row, its time left a column with its end to count down to, pauses, its steps stop and add one or five minutes; a stop's undo is timer_restore; the settings page holds no timer (#a5-timer)" \
     || bad "provide clock timers" "$_tpi $_tps $(printf '%s\n' "$j" | tr '\n' ' ' | cut -c1-600)"
 j=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://reminders/rows"}}' "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_delete\",\"arguments\":{\"name\":\"$u2\"}}}" "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}}}" | SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" provide reminders 2>/dev/null)
-printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "ring" and .tool == {name: "reminders_done", arguments: {name: $u}} and ([.more[] | .name + ":" + .said] == ["reminders_done:done", "reminders_snooze:again in 10 minutes", "reminders_delete:remove"])' >/dev/null \
+printf '%s\n' "$j" | jq -r 'select(.id == 2) | .result.contents[0].text' | jq -e --arg u "$u2" '.rows[] | select(.text == "test the garden hose") | .sign == "ring" and .tool == {name: "reminders_done", arguments: {name: $u}} and ([.more[] | .name + ":" + .said] == ["reminders_snooze:again in 10 minutes", "reminders_delete:remove"])' >/dev/null \
     && [ "$(printf '%s\n' "$j" | jq -c --arg u "$u2" 'select(.id == 3) | .result.structuredContent | [.receipt, .undo, .effect.operation]')" = "[\"removed test the garden hose\",{\"name\":\"reminders_restore\",\"arguments\":{\"name\":\"$u2\"}},\"deleted\"]" ] \
     && [ "$(printf '%s\n' "$j" | jq -r 'select(.id == 4) | .result.structuredContent.receipt')" = 'test the garden hose is back' ] && grep -rq "$u2" "$HOME/calendar" \
-    && ok "provide reminders: one ahead is a row with done on Enter and done, again in 10 minutes and delete as its steps, each in a person's words; delete says its undo, and restore brings the deleted one back while the provider lives" || bad "provide reminders ahead" "$(printf '%s\n' "$j" | head -c 1200)"
+    && ok "provide reminders: one ahead is a row with done on Enter, and again in 10 minutes and delete as its steps, each in a person's words (done once, not again among them); delete says its undo, and restore brings the deleted one back while the provider lives" || bad "provide reminders ahead" "$(printf '%s\n' "$j" | head -c 1200)"
 sh "$SH" reminders delete "$u2" >/dev/null 2>&1; rm -f "$HOME/.local/state/spark-shell/reminders.list"
 rows=$(NL --list)
 printf '%s\n' "$rows" | grep -q 'new reminder	reminders add$' && printf '%s\n' "$rows" | grep -q 'reminders  [a-z].*	reminders more$' \
@@ -8809,7 +8821,7 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_update system_update_system theme_firefox theme_install theme_publish theme_thunderbird timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_firefox theme_install theme_publish theme_thunderbird timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
 # person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back
@@ -9024,10 +9036,36 @@ mcp_person system "$(pinit spark-dialog)" "$(rq 1 tools/list)"; _pd=$(ans 1 | jq
 mcp system "$(rq 1 tools/list)" "$(call 2 system_update)"; _pn="$(ans 1 | jq -r '[.result.tools[].name] | join(" ")'); $(ans 2 | jq -r .error.message)"   # a client with no name
 mcp system "$(pinit spark)" "$(rq 1 tools/list)" "$(call 2 system_update)"; _ps=$(ans 1 | jq -r '[.result.tools[].name] | join(" ")')
 [ "$_pd" = 'system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_force system_measure system_memory_guard system_clean_packages' ] \
-    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_force system_measure system_memory_guard; system_update requires local human authorization for this call" ] \
-    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_force system_measure system_memory_guard' ] \
+    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_force system_measure; system_update requires local human authorization for this call" ] \
+    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_force system_measure' ] \
     && [ "$(ans 2 | jq -r .error.message)" = 'system_update requires local human authorization for this call' ] \
     && ok "provide system: a person's step to the dialog alone; spark, or a client with no name, sees the rest, and a call of one is refused in one line (v0.129.2)" || bad "person steps" "dialog: $_pd | no name: $_pn | spark: $_ps | $(ans 2)"
+# the memory guard's switch is the person's (#118): a model, as spark or a client with no name, cannot turn it off
+_mgcfg=$HOME/.config/spark-shell/config; _mgbefore=$(grep '^MEMORY_GUARD=' "$_mgcfg" 2>/dev/null || :)
+mcp system "$(call 1 system_memory_guard '{"state":"off"}')"; _mgr1=$(ans 1 | jq -r '.error.message // "ran"')
+mcp system "$(pinit spark)" "$(call 1 system_memory_guard '{"state":"off"}')"; _mgr2=$(ans 1 | jq -r '.error.message // "ran"')
+[ "$_mgr1" = 'system_memory_guard requires local human authorization for this call' ] && [ "$_mgr2" = "$_mgr1" ] \
+    && [ "$(grep '^MEMORY_GUARD=' "$_mgcfg" 2>/dev/null || :)" = "$_mgbefore" ] \
+    && ok "provide system: a model cannot turn the memory guard off; the call is refused and the setting stays (#118)" \
+    || bad "memory guard switch reached by a model" "no name: $_mgr1 | spark: $_mgr2 | $(grep '^MEMORY_GUARD=' "$_mgcfg" 2>/dev/null)"
+# the memory proof's cgroup goes when the proof's own setup fails after it was made (close() never runs then)
+_mpr=$(python3 -I -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import memory_proof as m
+removed = []
+class Stand:
+    def remove(self):
+        removed.append(1)
+m.Cgroup = Stand
+def full(**_):
+    raise OSError("no room")
+m.tempfile.mkdtemp = full
+try:
+    m.Proof("/bin/true", m.pwd.getpwuid(0).pw_name)
+except OSError:
+    pass
+print(len(removed))' "$REPO/test" 2>&1)
+[ "$_mpr" = 1 ] && ok "memory proof: a setup that fails after its cgroup is made removes the cgroup" || bad "memory proof cgroup left" "$_mpr"
 mcp bt "$(call 1 bt_connect '{"name":"bt:x"}')"
 [ "$(ans 1 | jq -r .error.message)" = 'bt_connect requires local human authorization for this call' ] \
     && ok "provide bt: connecting a device moves the sound and the microphone, so a call without a person's consent is refused" || bad "bt connect consent" "$(ans 1)"
@@ -9119,10 +9157,10 @@ else
     for _mgw in $(. "$REPO/src/compositor.sh"; . "$REPO/src/terminal.sh"; echo "$WM_OWN $TERM_OWN") spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices dbus-daemon pipewire wireplumber Xwayland xdg-desktop-portal gnome-keyring-daemon; do
         grep -qxF -- "$_mgw" "$MG/handed" 2>/dev/null || _mgm="$_mgm $_mgw"
     done
-    [ "$_mgo" = 0 ] && [ -z "$_mgm" ] && [ "$(grep -A1 -x -- '--script' "$MG/handed" | grep -v '^--' | paste -sd ' ' -)" = 'spark-shell spark-notices' ] \
+    [ "$_mgo" = 0 ] && [ -z "$_mgm" ] && [ "$(grep -A1 -x -- '--script' "$MG/handed" | grep -v '^--' | paste -sd ' ' -)" = "spark-shell=$REPO/spark-shell spark-notices=$REPO/lib/notifications.py" ] \
         && [ "$_mgn" = "$(printf '%s\n' "${_mgh}Memory ran out|Stopped firefox to keep the desktop running.|" "${_mgh}Memory ran out|Stopped firefox and 1 more to keep the desktop running.|" \
             "${_mgh}Memory ran out|Stopped firefox and 2 more to keep the desktop running.|" "${_mgs}Memory is running out|Nothing of yours is left to stop.|" | sort)" ] \
-        && ok "memory guard: off starts nothing; on, the guard is handed the compositor's, the terminal's and the desktop's own names, the scripts among them said, and stops close together are one notification that counts them (v0.200)" \
+        && ok "memory guard: off starts nothing; on, the guard is handed the compositor's, the terminal's and the desktop's own names, the scripts among them said with their own files, and stops close together are one notification that counts them (v0.200)" \
         || bad "memory guard start" "off: $_mgo | not handed:${_mgm:- none} | $(cat "$MG/handed" 2>&1 | paste -sd ' ' -) | $_mgn"
     cp "$MG/cfg" "$_mgcf"
 fi
@@ -9180,6 +9218,34 @@ if [ "$(uname -s)" != Darwin ]; then
     # the memory guard's row closes the page, after a gap: its state, and the step to the other one
     [ "$(rows 4 | jq -c '.rows[-2:] | [.[0].id, (.[1] | .id, .text, .columns, .line, .tool, .switch.on, .switch.turn_off)]')" = "$(jq -cn --arg s "$SEP" '["system:gap:1", "system:memory-guard", "memory guard", ["on"], "memory guard \($s) on", null, true, {name: "system_memory_guard", arguments: {state: "off"}}]')" ] \
         && ok "system running: the memory guard's row last, after a gap, a switch that is on (v0.200)" || bad "system memory guard row" "$(rows 4 | jq -c '.rows[-2:]')"
+# the check's page answers at once (cyan's walk of v0.224.5: blank some 20 seconds): a stale record starts one check
+# apart, which marks its run and takes the mark away as it ends; the page says it is checking, a read while it runs
+# starts none, the watcher's read starts nothing and brings the rows once the mark is gone. The stand-in check waits
+# for a file the test removes, so the test is of order, not speed; a mark the check left behind long ago runs nothing
+if [ "$(uname -s)" != Darwin ]; then
+    _ck=$(tmpd); mkdir -p "$_ck/repo" "$_ck/state/spark-shell"; cp -R "$REPO/src" "$REPO/lang" "$_ck/repo/"; : > "$_ck/hold"
+    printf '#!/bin/sh\necho run >> "%s/runs"\nwhile [ -e "%s/hold" ]; do sleep 0.1; done\n{ date +%%s; echo "ok     rc           sourced"; } > "%s/state/spark-shell/check.last"\n' "$_ck" "$_ck" "$_ck" > "$_ck/repo/spark-shell"; chmod +x "$_ck/repo/spark-shell"
+    printf '1\nok     rc           sourced\n' > "$_ck/state/spark-shell/check.last"
+    ckp() { XDG_STATE_HOME=$_ck/state sh -c 'REPO=$1; shift; for m in "$REPO"/src/*.sh; do . "$m"; done 2>/dev/null; TMP=$(mktemp -d); "$@"; rm -rf "$TMP"' sh "$_ck/repo" "$@" 2>/dev/null; }
+    _c1=$(ckp provide_system_page check | jq -c '[.state, (.rows | map([.id, .muted]))]')
+    _c2=$(ckp provide_system_page check | jq -r '.rows[0].id'); _c3=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.rows[0].id')
+    _cm=0; [ -e "$_ck/state/spark-shell/check.last.run" ] && _cm=1
+    rm -f "$_ck/hold"
+    _cn=0; while [ "$_cn" -lt 200 ] && [ -e "$_ck/state/spark-shell/check.last.run" ]; do sleep 0.1; _cn=$((_cn + 1)); done
+    _c4=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.state'); _c5=$(grep -c run "$_ck/runs")
+    [ "$_c1" = '["checking",[["system:row:checking",true]]]' ] && [ "$_c2 $_c3" = 'system:row:checking system:row:checking' ] \
+        && [ "$_cm" = 1 ] && [ ! -e "$_ck/state/spark-shell/check.last.run" ] && [ "$_c4" = 'no problems' ] && [ "$_c5" = 1 ] \
+        && ok "system check: the page answers at once, checking this machine, muted; one check runs apart and marks its own end; the watcher's read brings the rows" \
+        || bad "system check at once" "$_c1 | $_c2 $_c3 | mark $_cm | $_c4 | runs $_c5"
+    # a mark left by a check that died long ago: the next read starts a check, the page is not stuck on checking
+    : > "$_ck/hold"; printf '1\n' > "$_ck/state/spark-shell/check.last.run"; printf '1\nok     rc           sourced\n' > "$_ck/state/spark-shell/check.last"
+    _c6=$(SYSTEM_CHECK_WATCHING=1 ckp provide_system_page check | jq -r '.state'); _c7=$(ckp provide_system_page check | jq -r '.rows[0].id')
+    rm -f "$_ck/hold"
+    _cn=0; while [ "$_cn" -lt 200 ] && [ -e "$_ck/state/spark-shell/check.last.run" ]; do sleep 0.1; _cn=$((_cn + 1)); done
+    [ "$_c6" != checking ] && [ "$_c7" = system:row:checking ] && [ "$(grep -c run "$_ck/runs")" = 2 ] \
+        && ok "system check: a mark older than the longest check is a check that died; the next read starts one" \
+        || bad "system check lost mark" "$_c6 | $_c7 | runs $(grep -c run "$_ck/runs")"
+fi
 # the memory the system page says (purple's line 102, the owner's words): where the firmware sets a share of the machine's
 # memory aside for an integrated GPU, the machine's total (the kernel's memory blocks and the share) and the share; "about"
 # where the blocks cannot be read; a card with memory of its own, or no card, as it was
@@ -9855,10 +9921,13 @@ EOF
         # a picture whose app is home's own view: shown in place, never through xdg-open, whose home would answer opened and close this one
         mkdir -p "$H/ours"; printf '#!/bin/sh\ncase "$2" in filetype) echo image/png ;; default) echo spark-shell-pictures.desktop ;; esac\n' > "$H/ours/xdg-mime"; chmod +x "$H/ours/xdg-mime"
         rm -f "$F2/opened" "$F2/xdg-open.log"
-        ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/ours:$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" "$(fc2 3 files_app "$F2R/photo.png")" )
+        ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/ours:$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" "$(fc2 3 files_app "$F2R/photo.png")" "$(rq 4 tools/list '{}')" )
+        # each answer's keys are its tool's declared output: the dialog refuses one that is not ("does not match its declared schema")
+        _fvx=$(for _fvi in 2:files_open 3:files_app; do ans "${_fvi%%:*}" | jq -c --argjson t "$(ans 4)" --arg n "${_fvi#*:}" \
+            '[.result.structuredContent | keys[]] - [$t.result.tools[] | select(.name == $n) | .outputSchema.properties | keys[]]'; done | paste -sd ' ' -)
         [ "$(ans 2 | jq -c '.result.structuredContent | del(.status)')" = "$(jq -cn --arg p "$F2R/photo.png" '{view: $p, receipt: "photo.png shown here"}')" ] \
-            && [ "$(ans 3 | jq -r '.result.structuredContent.view')" = "$F2R/photo.png" ] && [ ! -e "$F2/xdg-open.log" ] \
-            && ok "provide files: Enter and open in app on a picture whose app is home's view show it in place; xdg-open is not run" || bad "files open picture ours" "$(ans 2) $(ans 3) $(cat "$F2/xdg-open.log" 2>&1)"
+            && [ "$(ans 3 | jq -r '.result.structuredContent.view')" = "$F2R/photo.png" ] && [ ! -e "$F2/xdg-open.log" ] && [ "$_fvx" = '[] []' ] \
+            && ok "provide files: Enter and open in app on a picture whose app is home's view show it in place, an answer its declared output holds; xdg-open is not run" || bad "files open picture ours" "keys outside the output: $_fvx; $(ans 2) $(ans 3) $(cat "$F2/xdg-open.log" 2>&1)"
     fi
     rm -f "$F2/plain.txt" "$F2/photo.png"
 fi
@@ -10151,6 +10220,14 @@ fbk 1 '42 600 800 normal 1 28' "$_fbd/../.." || _fbs="$_fbs$?"
 fbk 1 '42 600 800 normal 1 28' /etc || _fbs="$_fbs$?"
 [ "$_fbs" = 11111111 ] && ! grep -q 'con_id\|bar-0 mode' "$F2/swaymsg.log" 2>/dev/null \
     && ok "desktop --full-back: a player that is no number, a word of the window's off its pattern, one too few, or a folder that is no provider's is refused, and nothing is said to sway" || bad "full-back words" "$_fbs $(cat "$F2/swaymsg.log" 2>&1 | head -5)"
+# #292: a provider's folder is where mktemp makes one, under any TMPDIR: macOS's mktemp makes it in the user's own temp
+# folder, not under a TMPDIR set to another, and the way back refused it there, so full screen never came back
+rm -f "$F2/swaymsg.log"; _fbo=$(tmpd); _fbp=$(TMPDIR=$_fbo mktemp -d); printf '%s\n' "$_fbp" >> "$TMPDIRS"
+sh -c 'exit 0' & _fbx=$!; wait "$_fbx" || :
+( TMPDIR=$_fbo; export TMPDIR; fbk "$_fbx" '42 600 800 normal 1 28' "$_fbp" ) || :
+grep -qF '[con_id=42] border normal 1, resize set 602 829, move position center, fullscreen enable' "$F2/swaymsg.log" 2>/dev/null \
+    && ok "desktop --full-back: a provider's folder made by mktemp under a TMPDIR of its own is taken, and full screen comes back (#292)" \
+    || bad "full-back provider folder" "$_fbp under TMPDIR $_fbo: $(cat "$F2/swaymsg.log" 2>&1 | tr '\n' '|')"
 # #172: a full screen play's way back is a job of its own: a video that plays on never holds the step's answer, bash or dash
 rm -f "$F2/swaymsg.log"; _t0=$(date +%s)
 ( FULL=1 VIDEO_PLAYS=6 mcpw "$(call 5 files_play "$(jq -cn --arg p "$PVR/clip.webm" '{path: $p, x: 20, y: 200, w: 640, h: 360}')")" ); _t1=$(date +%s); full_back
@@ -10407,8 +10484,8 @@ case $_lg in lane=fast\ *) ;; *) _lb="$_lb [the other modules: $_lg]" ;; esac
 # a test no fast job runs asks for the jobs that do (#82: scanners_test.py ran nowhere); one a fast job runs asks nothing more
 _lg=$(printf 'test/scanners_test.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p'); _lg2=$(printf 'test/shell_test.sh\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
 case $_lg in ' debian fedora '*) _lb='' ;; *) _lb=no ;; esac
-for _f in linux macos desktop winpad guard ear bar dialog-build; do case $_lg in *" $_f "*) ;; *) _lb="$_lb $_f" ;; esac; done
-[ -z "$_lb" ] && [ "$_lg2" = ' debian fedora ' ] && ok "test/lane.sh: a changed test that only linux, macos and desktop run asks for them beside the fast rows, and the builds desktop needs; shell_test.sh, a fast row's, asks nothing more" || bad "lane test jobs" "$_lg | $_lg2"
+for _f in savers macos desktop winpad guard ear bar dialog-build; do case $_lg in *" $_f "*) ;; *) _lb="$_lb $_f" ;; esac; done
+[ -z "$_lb" ] && [ "$_lg2" = ' debian fedora ' ] && ok "test/lane.sh: a changed test that only savers, macos and desktop run asks for them beside the fast rows, and the builds desktop needs; shell_test.sh, a fast row's, asks nothing more" || bad "lane test jobs" "$_lg | $_lg2"
 # every test ci.yml names: each job its lane asks for has, in the same list, every job of the full list it needs (a job asked
 # without what it downloads fails at its download)
 _lfull=$(sed -n "s/^FULL_JOBS='\(.*\)'$/\1/p" "$REPO/test/lane.sh"); _lb=''
@@ -10421,6 +10498,31 @@ for _lt in $(grep -oE 'test/[A-Za-z0-9_]+\.(py|sh)' "$REPO/.github/workflows/ci.
     done
 done
 [ -z "$_lb" ] && ok "test/lane.sh: for every test ci.yml names, each job asked for comes with every job of the full list it needs" || bad "lane needs" "$_lb"
+# a standard change of one area asks for that area's jobs, not all 35 (CI's cut of 2026-12-19): one proof its own rows; one
+# leaf component, its pin line alone too, its build, its deny and what uses its build. A component beside the shell's
+# catalogs, two components, a shared crate, a proof no job names or a helper every proof takes ask for every job
+_la() { printf '%s\n' "$@" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p'; }
+_lhas() { for _j in $2; do case $1 in *" $_j "*) ;; *) return 1 ;; esac; done; }
+_lnot() { for _j in $2; do case $1 in *" $_j "*) return 1 ;; esac; done; }
+_lb=''
+_lj=$(_la test/bar_desktop_proof.py); _lhas "$_lj" "desktop touch" && _lnot "$_lj" "linux macos debian dialog bar-deny" || _lb="$_lb [one proof: $_lj]"
+_lj=$(_la component/bar/src/main.rs); _lhas "$_lj" "bar bar-deny desktop touch" && _lnot "$_lj" "linux macos debian dialog ear-deny" || _lb="$_lb [bar: $_lj]"
+[ "$(_la component/bar/bar.env)" = "$_lj" ] || _lb="$_lb [bar's pin line alone: $(_la component/bar/bar.env)]"
+_lj=$(_la component/dialog/src/main.rs); _lhas "$_lj" "dialog dialog-build desktop" && _lnot "$_lj" "linux macos" || _lb="$_lb [dialog: $_lj]"
+[ -z "$_lb" ] && ok "test/lane.sh: one proof asks for its own rows; one leaf component, or its pin line alone, for its build, its deny and what uses its build; no suite row" || bad "lane by area" "$_lb"
+_lb=''
+for _lc in "component/dialog/src/main.rs lang/es.po" test/desk.py component/theme/src/lib.rs "component/bar/src/main.rs component/ear/src/main.rs" test/touchscreen.py "test/bar_desktop_proof.py lib/apps.py"; do
+    # shellcheck disable=SC2086   # the paths, a word each
+    [ "$(_la $_lc)" = "$_lfull" ] || _lb="$_lb [$_lc: $(_la $_lc)]"
+done
+[ -z "$_lb" ] && ok "test/lane.sh: the dialog beside the shell's catalogs, a helper every proof takes, a shared crate, two components and a proof no job names ask for every job" || bad "lane stays whole" "$_lb"
+# lint, plan, pins and green are never the lane's to skip: no one's if: reads the jobs the plan asks for, so a narrowed
+# lane keeps them (pins holds a moved pin line to its build)
+_lb=''
+for _j in lint plan pins green; do
+    awk -v j="  $_j:" '$0 == j { f = 1; next } f && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { exit } f && /^    if:/' "$REPO/.github/workflows/ci.yml" | grep -q 'outputs.jobs' && _lb="$_lb $_j"
+done
+[ -z "$_lb" ] && ok "ci.yml: lint, plan, pins and green run in every lane; no lane's jobs list can skip them" || bad "jobs every lane keeps" "$_lb"
 # one name, one module: a function or a global that is another module's, or a function by a command's name, is said
 _lb=''; _ld=$(tmpd); mkdir "$_ld/src" "$_ld/test"; cp "$REPO/spark-shell" "$_ld/"; cp "$REPO"/src/*.sh "$_ld/src/"; cp "$REPO/test/lane.sh" "$REPO/test/modules_check.py" "$_ld/test/"
 _lg=$(sh "$_ld/test/lane.sh" --names | paste -sd, -); [ -z "$_lg" ] || _lb="$_lb [this tree: $_lg]"
@@ -15435,6 +15537,37 @@ mkdir -p "$HOME/Downloads2"; L off desktop >/dev/null 2>&1 || :
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 printf 'XDG_DOWNLOAD_DIR="$HOME/Stuff"\n' > "$u"; L on terminal --yes >/dev/null 2>&1 || :; m1=$(cat "$u"); L off desktop >/dev/null 2>&1 || :; m2=$(cat "$u" 2>/dev/null) || :
 [ "$m1" = 'XDG_DOWNLOAD_DIR="$HOME/Stuff"' ] && [ "$m2" = "$m1" ] && [ ! -e "$u.bak" ] && ok "on and off desktop: a folders' file of yours is kept whole, never backed up (#119)" || bad "user dirs yours" "$m1 | $m2"
+rm -rf "$H"
+
+# The home's folders in the person's language: a fresh home gets them lowercase in Portuguese or Spanish, English as
+# before; a folder already there for its role keeps its name. The accented names as UTF-8 bytes: the suite stays ASCII
+ud_music=$(printf 'm\303\272sica'); ud_videos=$(printf 'v\303\255deos'); ud_imagenes=$(printf 'im\303\241genes')
+ud_check() {   # ud_check DOWNLOAD PICTURES DOCUMENTS MUSIC VIDEOS -- the file names these folders and each is there
+    _udf=$HOME/.config/user-dirs.dirs
+    head -1 "$_udf" 2>/dev/null | grep -q 'rendered by spark-shell' || return 1
+    for _udp in DOWNLOAD:$1 PICTURES:$2 DOCUMENTS:$3 MUSIC:$4 VIDEOS:$5; do
+        grep -qx "XDG_${_udp%%:*}_DIR=\"\$HOME/${_udp#*:}\"" "$_udf" && [ -d "$HOME/${_udp#*:}" ] || return 1
+    done
+}
+ud_on() {   # ud_on CODE -- a fresh home's desktop turned on in the language CODE
+    fresh; console_stubs Linux
+    mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+    (SPARK_LANG=$1; export SPARK_LANG; L on terminal --yes >/dev/null 2>&1) || :
+}
+ud_on pt_BR
+ud_check downloads imagens documentos "$ud_music" "$ud_videos" && ok "folders: a Portuguese home gets downloads, imagens, documentos, musica and videos, with their accents" || bad "user dirs pt" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
+rm -rf "$H"
+ud_on es
+ud_check descargas "$ud_imagenes" documentos "$ud_music" "$ud_videos" && ok "folders: a Spanish home gets descargas, imagenes, documentos, musica and videos, with their accents" || bad "user dirs es" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
+rm -rf "$H"
+ud_on en
+ud_check downloads pictures documents music videos && ok "folders: an English home gets downloads, pictures, documents, music and videos" || bad "user dirs en" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
+rm -rf "$H"
+fresh; console_stubs Linux
+mkdir -p "$HOME/.config/spark-shell" "$HOME/pictures"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+(SPARK_LANG=pt_BR; export SPARK_LANG; L on terminal --yes >/dev/null 2>&1) || :
+ud_check downloads pictures documentos "$ud_music" "$ud_videos" && [ ! -e "$HOME/imagens" ] \
+    && ok "folders: a Portuguese home keeps its pictures folder, no imagens beside it" || bad "user dirs pt keeps pictures" "$(cat "$HOME/.config/user-dirs.dirs" 2>&1)"
 rm -rf "$H"
 
 # the default apps (#a5-browser-mail): Firefox and Thunderbird in the theme's colors. On a fresh account on makes each a

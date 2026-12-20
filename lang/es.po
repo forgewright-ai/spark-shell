@@ -3691,11 +3691,6 @@ msgstr "paquetes"
 msgid "uptime"
 msgstr "tiempo encendido"
 
-msgid "%s theme"
-msgid_plural "%s themes"
-msgstr[0] "%s tema"
-msgstr[1] "%s temas"
-
 msgid "exhibitions"
 msgstr "exposiciones"
 
@@ -6729,12 +6724,6 @@ msgstr "se abrió %s"
 
 msgid "shown %s"
 msgstr "visible %s"
-
-msgid "sway's own layout"
-msgstr "la distribución propia de sway"
-
-msgid "lock, suspend, restart"
-msgstr "bloquear, suspender, reiniciar"
 
 msgid "%d:%02d left"
 msgstr "quedan %d:%02d"
@@ -12294,3 +12283,9 @@ msgstr "categorías"
 
 msgid "mappings"
 msgstr "asignaciones"
+
+msgid "checking this machine"
+msgstr "comprobando esta máquina"
+
+msgid "checking"
+msgstr "comprobando"

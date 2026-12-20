@@ -38,6 +38,48 @@ fn at(a: &mut App, w: f64, h: f64) -> scene::Scene {
     frame(a, w, h)
 }
 
+/// The words drawn in the frame's body, between the path line and the keys: each with its left edge and its top.
+fn body(s: &scene::Scene, h: f64) -> Vec<(String, f64, f64)> {
+    words(s)
+        .into_iter()
+        .filter(|w| w.2 > 90.0 && w.2 < h - 120.0 && !w.0.trim().is_empty())
+        .map(|w| (w.0, w.1, w.2))
+        .collect()
+}
+
+/// cyan, v0.231: on the turned screen, Enter on a setting whose page has no level under it leaves the two columns
+/// where they stood, the settings' list and the page; only the light moves into the page. The page jumped left and
+/// the right half stood empty.
+#[test]
+fn on_the_turned_screen_a_page_with_no_third_column_opens_in_place() {
+    use spark_dialog::app::Item;
+    let (w, h) = (1200.0, 1920.0);
+    let mut a = bar_page();
+    let bar = a.view.clone();
+    a.view = View::Dest(SETTINGS_DEST);
+    a.came_from = vec![View::Home];
+    a.sel = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Setting(i) if a.setting_view(*i) == Some(bar.clone())))
+        .expect("bar among the settings");
+    let before = body(&at(&mut a, w, h), h);
+    a.enter();
+    assert_eq!(a.view, bar, "the bar's page is open");
+    let after = body(&at(&mut a, w, h), h);
+    let list: Vec<_> = before.iter().filter(|t| t.1 < 640.0).collect();
+    let moved: Vec<_> = list.iter().filter(|t| !after.contains(t)).collect();
+    assert!(moved.is_empty(), "the settings' list stays where it stood: {moved:?}");
+    for name in ["place", "size", "workspaces"] {
+        let was = before.iter().find(|t| t.0 == name && t.1 >= 640.0);
+        let is = after.iter().find(|t| t.0 == name && t.1 >= 640.0);
+        assert!(
+            is.is_some() && was.map(|t| t.1) == is.map(|t| t.1),
+            "the bar's {name} in the right column: {was:?} then {is:?}"
+        );
+    }
+}
+
 /// Line 128: one column in the window, two from 1200, three from 1600.
 #[test]
 fn the_window_is_one_column_two_from_1200_three_from_1600() {
@@ -47,7 +89,8 @@ fn the_window_is_one_column_two_from_1200_three_from_1600() {
 }
 
 /// Lines 126 and 127: on the wide screen the settings' list, the bar's page, then its lit row's level or sentence; on
-/// the turned screen the page whole in 640 and the rest beside it. Each page's list is the first drawn.
+/// the turned screen the settings' list and the page beside it, as they stood before Enter (cyan, v0.231), since no
+/// row of the bar's page has a level under it. Each page's list is the first drawn.
 #[test]
 fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
     let mut a = bar_page();
@@ -67,14 +110,14 @@ fn full_screen_is_the_parents_list_the_page_and_the_next_level() {
     assert!(words(&wide).iter().any(|w| w.0 == "language & region" && w.1 < 518.0), "the settings' list");
     let tall = at(&mut a, 1200.0, 1920.0);
     let page = &tall.lists[0];
-    assert_eq!((page.x, page.w), (0.0, 640.0), "the page whole, in 640");
+    assert_eq!((page.x, page.w), (640.0, 560.0), "the page beside the settings' list");
     assert!(
-        !words(&tall).iter().any(|w| w.0 == "language & region"),
-        "no parent column on the turned screen"
+        words(&tall).iter().any(|w| w.0 == "language & region" && w.1 < 640.0),
+        "the settings' list first on the turned screen"
     );
     // every row of the bar's page shows without a scroll (line 127)
     let rows = a.items().len();
-    let drawn = words(&tall).into_iter().filter(|w| w.1 < 640.0 && w.2 > page.y).count();
+    let drawn = words(&tall).into_iter().filter(|w| w.1 >= 640.0 && w.2 > page.y).count();
     assert!(drawn >= rows / 2, "{drawn} words for {rows} rows");
     assert!(!words(&tall).iter().any(|w| w.0.ends_with(" more")), "nothing cut");
 }
@@ -95,7 +138,8 @@ fn a_rows_sentence_stands_in_the_third_column_never_its_tools_description() {
         .position(|it| matches!(it, spark_dialog::app::Item::Row(_, r) if *r == place))
         .unwrap();
     a.sel = lit;
-    for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
+    {
+        let (w, h) = (1920.0, 1080.0);
         let s = at(&mut a, w, h);
         let said = words(&s)
             .into_iter()
@@ -110,6 +154,13 @@ fn a_rows_sentence_stands_in_the_third_column_never_its_tools_description() {
             .count();
         assert_eq!(foot, 0, "nothing at the foot at {w}");
     }
+    // the turned screen keeps the settings' list and the page (cyan, v0.231): the sentence is the foot's, as in the window
+    let s = at(&mut a, 1200.0, 1920.0);
+    let said = words(&s)
+        .into_iter()
+        .find(|t| t.0.contains("Where the bar sits"))
+        .expect("the sentence at the foot");
+    assert!(said.2 > 1920.0 - 120.0, "above the keys: {said:?}");
     // line 129: the window is one column, the lit row's sentence the line above the keys
     let s = at(&mut a, 600.0, 834.0);
     let said = words(&s)
@@ -117,4 +168,45 @@ fn a_rows_sentence_stands_in_the_third_column_never_its_tools_description() {
         .find(|t| t.0.contains("Where the bar sits"))
         .expect("the sentence in the window");
     assert!(said.2 > 834.0 - 120.0, "above the keys: {said:?}");
+}
+
+/// One light: the row that holds the keys wears the accent edge and a bold name. The parent's row keeps a quiet
+/// ground, no edge, its name not bold.
+#[test]
+fn only_the_row_that_holds_the_keys_wears_the_light() {
+    use spark_dialog::draw::Step;
+    let mut a = bar_page();
+    let bar = a.providers.iter().position(|p| p.label == "bar").unwrap();
+    let place = a.providers[bar].rows.rows.iter().position(|r| r.text == "place").unwrap();
+    a.sel = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Row(_, r) if *r == place))
+        .unwrap();
+    a.list_keys = true;
+    for (w, h) in [(1920.0, 1080.0), (1200.0, 1920.0)] {
+        let s = at(&mut a, w, h);
+        let page = s.lists[0].x;
+        let edges: Vec<f64> = fills(&s, ACCENT).iter().filter(|f| f.2 == 3.0 && f.3 > 20.0).map(|f| f.0).collect();
+        assert_eq!(edges, [page], "{w}: one accent edge, the page's");
+        // the name on a lit ground, and whether it is bold
+        let grounds: Vec<_> = fills(&s, LIT).into_iter().filter(|f| f.3 > 20.0).collect();
+        let bold = |name: &str| {
+            s.steps
+                .iter()
+                .find_map(|st| match st {
+                    Step::Text { text, bold, x, y, .. }
+                        if text == name && grounds.iter().any(|f| f.0 <= *x && *x < f.0 + f.2 && f.1 <= *y && *y < f.1 + f.3) =>
+                    {
+                        Some(*bold)
+                    }
+                    _ => None,
+                })
+                .unwrap_or_else(|| panic!("{w}: {name} on a lit ground"))
+        };
+        assert!(bold("place"), "{w}: the lit row's name is bold");
+        if w == 1920.0 {
+            assert!(!bold("bar"), "{w}: the parent's row keeps a quiet ground, its name not bold");
+        }
+    }
 }

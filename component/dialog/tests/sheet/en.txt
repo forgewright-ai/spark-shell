@@ -59,8 +59,6 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 27 741 Main 88c0d0 false "✓"
-text 48 741 Main d8dee9 false "english"
 text 48 767 Small aeb5c2 false "7 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
@@ -148,8 +146,6 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 27 741 Main 88c0d0 false "✓"
-text 48 741 Main d8dee9 false "english"
 text 48 767 Small aeb5c2 false "7 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
@@ -237,8 +233,6 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 27 741 Main 88c0d0 false "✓"
-text 48 741 Main d8dee9 false "english"
 text 48 767 Small aeb5c2 false "7 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
@@ -326,8 +320,6 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 27 741 Main 88c0d0 false "✓"
-text 48 741 Main d8dee9 false "english"
 text 48 767 Small aeb5c2 false "7 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
@@ -415,8 +407,6 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 27 741 Main 88c0d0 false "✓"
-text 48 741 Main d8dee9 false "english"
 text 48 767 Small aeb5c2 false "7 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
@@ -426,11 +416,13 @@ fill 60 820 37 1 aeb5c2
 fill 60 801 1 19 aeb5c2
 fill 96 801 1 19 aeb5c2
 text 68 803 Small d8dee9 false "Esc"
-fill 162 800 51 1 8c93a0
-fill 162 820 51 1 8c93a0
-fill 162 801 1 19 8c93a0
-fill 212 801 1 19 8c93a0
-text 170 803 Small 8c93a0 false "Enter"
+text 162 803 Small d8dee9 false "turn off"
+fill 226 800 51 21 4c525e
+fill 226 800 51 1 aeb5c2
+fill 226 820 51 1 aeb5c2
+fill 226 801 1 19 aeb5c2
+fill 276 801 1 19 aeb5c2
+text 234 803 Small d8dee9 false "Enter"
 text 300 803 Small d8dee9 false "change"
 fill 350 800 37 21 4c525e
 fill 350 800 37 1 aeb5c2
@@ -503,8 +495,6 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 27 741 Main 88c0d0 false "✓"
-text 48 741 Main d8dee9 false "english"
 text 48 767 Small aeb5c2 false "7 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
@@ -514,11 +504,13 @@ fill 60 820 37 1 aeb5c2
 fill 60 801 1 19 aeb5c2
 fill 96 801 1 19 aeb5c2
 text 68 803 Small d8dee9 false "Esc"
-fill 162 800 51 1 8c93a0
-fill 162 820 51 1 8c93a0
-fill 162 801 1 19 8c93a0
-fill 212 801 1 19 8c93a0
-text 170 803 Small 8c93a0 false "Enter"
+text 162 803 Small d8dee9 false "turn on"
+fill 219 800 51 21 4c525e
+fill 219 800 51 1 aeb5c2
+fill 219 820 51 1 aeb5c2
+fill 219 801 1 19 aeb5c2
+fill 269 801 1 19 aeb5c2
+text 227 803 Small d8dee9 false "Enter"
 text 300 803 Small d8dee9 false "change"
 fill 350 800 37 21 4c525e
 fill 350 800 37 1 aeb5c2
@@ -591,8 +583,6 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 27 741 Main 88c0d0 false "✓"
-text 48 741 Main d8dee9 false "english"
 text 48 767 Small aeb5c2 false "7 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
@@ -602,11 +592,13 @@ fill 60 820 37 1 aeb5c2
 fill 60 801 1 19 aeb5c2
 fill 96 801 1 19 aeb5c2
 text 68 803 Small d8dee9 false "Esc"
-fill 162 800 51 1 8c93a0
-fill 162 820 51 1 8c93a0
-fill 162 801 1 19 8c93a0
-fill 212 801 1 19 8c93a0
-text 170 803 Small 8c93a0 false "Enter"
+text 162 803 Small d8dee9 false "open"
+fill 198 800 51 21 4c525e
+fill 198 800 51 1 aeb5c2
+fill 198 820 51 1 aeb5c2
+fill 198 801 1 19 aeb5c2
+fill 248 801 1 19 aeb5c2
+text 206 803 Small d8dee9 false "Enter"
 text 300 803 Small d8dee9 false "change"
 fill 350 800 37 21 4c525e
 fill 350 800 37 1 aeb5c2
@@ -679,8 +671,6 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 27 741 Main 88c0d0 false "✓"
-text 48 741 Main d8dee9 false "english"
 text 48 767 Small aeb5c2 false "7 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
@@ -690,11 +680,13 @@ fill 60 820 37 1 aeb5c2
 fill 60 801 1 19 aeb5c2
 fill 96 801 1 19 aeb5c2
 text 68 803 Small d8dee9 false "Esc"
-fill 162 800 51 1 8c93a0
-fill 162 820 51 1 8c93a0
-fill 162 801 1 19 8c93a0
-fill 212 801 1 19 8c93a0
-text 170 803 Small 8c93a0 false "Enter"
+text 162 803 Small d8dee9 false "open"
+fill 198 800 51 21 4c525e
+fill 198 800 51 1 aeb5c2
+fill 198 820 51 1 aeb5c2
+fill 198 801 1 19 aeb5c2
+fill 248 801 1 19 aeb5c2
+text 206 803 Small d8dee9 false "Enter"
 text 300 803 Small d8dee9 false "change"
 fill 350 800 37 21 4c525e
 fill 350 800 37 1 aeb5c2
@@ -767,8 +759,6 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 27 741 Main 88c0d0 false "✓"
-text 48 741 Main d8dee9 false "english"
 text 48 767 Small aeb5c2 false "7 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
@@ -855,8 +845,6 @@ text 48 653 Main d8dee9 true "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 27 741 Main 88c0d0 false "✓"
-text 48 741 Main d8dee9 false "english"
 text 48 767 Small aeb5c2 false "7 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
@@ -866,13 +854,13 @@ fill 60 820 37 1 aeb5c2
 fill 60 801 1 19 aeb5c2
 fill 96 801 1 19 aeb5c2
 text 68 803 Small d8dee9 false "Esc"
-text 162 803 Small d8dee9 false "use"
-fill 191 800 51 21 4c525e
-fill 191 800 51 1 aeb5c2
-fill 191 820 51 1 aeb5c2
-fill 191 801 1 19 aeb5c2
-fill 241 801 1 19 aeb5c2
-text 199 803 Small d8dee9 false "Enter"
+text 162 803 Small d8dee9 false "change"
+fill 212 800 51 21 4c525e
+fill 212 800 51 1 aeb5c2
+fill 212 820 51 1 aeb5c2
+fill 212 801 1 19 aeb5c2
+fill 262 801 1 19 aeb5c2
+text 220 803 Small d8dee9 false "Enter"
 text 300 803 Small 8c93a0 false "change"
 fill 350 800 37 1 8c93a0
 fill 350 820 37 1 8c93a0

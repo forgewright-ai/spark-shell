@@ -580,7 +580,22 @@ pub fn verb_of(tool: &str) -> &'static str {
         "keep" => "Keep",
         "go" => "Let go",
         "stop" => "Stop",
+        // the row's own verb on an action (line 099): a layout or a reminder added, a timer started, the project's
+        // site opened, devices found
+        "add" => "Add",
+        "start" | "run" => "Start",
+        "site" => "Open",
+        "scan" => "Find",
         _ => "Use",
+    }
+}
+
+/// A step's words before the person's language: the provider's own, else its verb; a page shown is "view".
+fn step_verb(call: &Call) -> String {
+    if call.name.ends_with("_preview") {
+        "view".to_string()
+    } else {
+        call.said.clone().unwrap_or_else(|| verb_of(&call.name).to_lowercase())
     }
 }
 
@@ -2230,9 +2245,17 @@ impl App {
                     key_new_rows(&mut rows.rows, self.cfg.keys.label(HintKey::New));
                     key_settings_steps(&mut rows.rows, self.cfg.keys.label(HintKey::Open));
                     key_removals(&mut rows.rows, self.cfg.keys.label(HintKey::Trash));
+                    // rows landing under a search move the list: the light follows the words, or the row a key lit (#339)
+                    let before = self.searching().then(|| self.picks().get(self.sel).cloned()).flatten().map(|it| {
+                        let key = self.prov_of(&it).zip(self.row_ref(&it).map(|r| r.id.clone()));
+                        (it, key)
+                    });
                     self.providers[idx].rows = rows;
                     self.hold_rows(idx);
                     self.providers[idx].ready = true;
+                    if self.searching() {
+                        self.relight(before);
+                    }
                     self.workspace_follow(idx);
                     if self.view == View::Section(idx) {
                         if let Some(root) = self.files_root(idx) {
@@ -9013,7 +9036,9 @@ impl App {
             if row.switch.is_some() || row.quiet || row.back {
                 return false;
             }
-            if row.step.as_ref().is_some_and(model::Step::names) || row.children.is_some() {
+            // a value row found by words stays lit (enter_now), its names opened only from the list
+            let names = row.step.as_ref().is_some_and(model::Step::names) && self.input.trim().is_empty();
+            if names || row.children.is_some() {
                 return true;
             }
             let own = matches!(it, Item::Row(..)); // a section's own list: home's talk and about are pages of the dialog's
@@ -9542,26 +9567,40 @@ impl App {
         let rows_page = self.mode == Mode::Normal && matches!(self.view, View::Section(_) | View::Folder(..) | View::Dest(_) | View::Found(..));
         // what the lit row takes, read from its kind; a page of other things keeps what its builders said
         let kind = row.map(crate::row_kind::of);
+        // the arrows change the lit row: a value steps, a switch or a group of picks takes a side (line 097)
+        let sides = self.sides_lit();
+        let changes = sides || row.is_some_and(|r| r.step.is_some());
         let takes = |slot: key_row::Slot| match slot {
             // files' select, dimmed on a row no check takes (#a4-space-hint)
             key_row::Slot::Third if self.files_pane_view().is_some() => self.files_lit_checkable(),
-            key_row::Slot::Third if rows_page && self.in_list && row.is_some() => row.is_some_and(|r| r.step.is_some() || r.switch.is_some()),
+            key_row::Slot::Third if rows_page && self.in_list && row.is_some() => changes,
             key_row::Slot::Actions => self.actions_here(),
             _ => true,
         };
-        // Enter's word for a row that takes it, where the page's builders named none (line 099)
+        // Enter's word for a row that takes it, where the page's builders named none (line 099): a row that opens says
+        // "open", the dialog's own (a page of settings, spark's model) too; a switch's turns it
         use crate::row_kind::RowKind;
-        let enter = row.filter(|_| rows_page).and_then(|r| match kind {
-            Some(RowKind::Goes) => Some(spark_theme::lang::trc("hint", "open")),
-            Some(RowKind::Does | RowKind::Text) => self.enter_word(r),
+        let opens = lit.as_ref().is_some_and(|it| self.enter_opens(it));
+        let enter = match row {
+            _ if self.mode != Mode::Normal => None,
+            Some(r) if rows_page || opens => match kind {
+                Some(RowKind::Goes | RowKind::Does | RowKind::Text | RowKind::Switch) => self.enter_word(r),
+                _ if opens => Some(spark_theme::lang::trc("hint", "open")),
+                _ => None,
+            },
+            None if opens => Some(spark_theme::lang::trc("hint", "open")),
             _ => None,
-        });
-        Some(key_row::Places::of(
-            crate::ui::key_groups(self, pages),
-            |k| self.cfg.keys.label(k).to_string(),
-            takes,
-            enter,
-        ))
+        };
+        let mut places = key_row::Places::of(crate::ui::key_groups(self, pages), |k| self.cfg.keys.label(k).to_string(), takes, enter);
+        // a page with no value row names no change, but its switches and picks take the arrows all the same
+        if places.third.actions.is_empty() && sides {
+            places.third = key_row::Place {
+                actions: vec![HintKey::Left, HintKey::Right],
+                live: true,
+                ..places.third
+            };
+        }
+        Some(places)
     }
 
     fn hint_keys(&self, pages: usize) -> Vec<key_row::Part> {
@@ -9890,7 +9929,11 @@ impl App {
             "theme_export" => "Export",
             "theme_duplicate" => "Duplicate",
             "theme_online" => "Open",
-            name => verb_of(name),
+            // a wallpaper, a pointer, a motion: one of a list, chosen (line 099)
+            name => match verb_of(name) {
+                "Use" => "Choose",
+                verb => verb,
+            },
         })
     }
 
@@ -10195,6 +10238,8 @@ impl App {
         match item {
             Item::ModelOpt => Some(("answers", self.model_on)),
             Item::TalkOpt => Some(("talk", self.talk == Talk::Click)),
+            // an app's "hidden": set as every setting's switch is, by a side, Left, Right and Space
+            Item::Apps(l) if matches!(l.action, Some(crate::apps::Action::Visibility(_))) => Some(("hidden", l.sign == "dot")),
             _ => None,
         }
     }
@@ -10210,6 +10255,11 @@ impl App {
             Item::TalkOpt if self.voice_on => {
                 self.talk = if on { Talk::Click } else { Talk::Off };
                 talk_keep(self.talk);
+            }
+            Item::Apps(l) if (l.sign == "dot") != on => {
+                if let Some(action) = l.action.clone() {
+                    self.apps_activate(action);
+                }
             }
             _ => {}
         }
@@ -10302,10 +10352,22 @@ impl App {
         (run.len() >= 2 && run.len() <= 5 && checked == 1 && chars <= 24 && run.iter().all(|i| pick(&rows[*i]))).then_some(run)
     }
 
-    /// Left or right on a row of one setting (C3, v0.161): a group of picks takes the one beside the one in use, a
-    /// switch its side (on at the left, off at the right). False for any other row: a value's step is step_value's.
-    fn choose_side(&mut self, up: bool) -> bool {
+    /// Whether Left and Right choose a side of the lit row: a group of picks shown as one row, or a switch.
+    fn sides_lit(&self) -> bool {
         if !self.pixels || !self.in_list || !self.arrows_on_row() || self.mode != Mode::Normal {
+            return false;
+        }
+        let Some(item) = self.picks().get(self.sel).cloned() else { return false };
+        matches!(item, Item::Row(p, r) if self.choice_group(p, r).is_some())
+            || self.own_switch(&item).is_some()
+            || self.row_ref(&item).is_some_and(|row| row.switch.is_some())
+    }
+
+    /// Left or right on a row of one setting (C3, v0.161): a group of picks takes the one beside the one in use, a
+    /// switch its side (off at the left, on at the right, as its cells: line 046). False for any other row: a value's
+    /// step is step_value's.
+    fn choose_side(&mut self, up: bool) -> bool {
+        if !self.sides_lit() {
             return false;
         }
         let Some(item) = self.picks().get(self.sel).cloned() else { return false };
@@ -10321,7 +10383,7 @@ impl App {
         }
         let on = self.own_switch(&item).map(|(_, on)| on);
         if let Some(on) = on.or_else(|| self.row_ref(&item).and_then(|row| row.switch.as_ref()).map(|sw| sw.on)) {
-            if on == up {
+            if on != up {
                 self.flip_or_keep(&item);
             }
             return true;
@@ -10342,7 +10404,7 @@ impl App {
     }
 
     /// A click on an option of a row of one setting (C3, v0.161), the row `n` among the picks: a group's pick `k`
-    /// (its place in the group), a switch's side (0 on, 1 off), a value's index among its values.
+    /// (its place in the group), a switch's side (0 off, 1 on, as its cells: line 046), a value's index among its values.
     pub fn option_at(&mut self, n: usize, k: usize) {
         // the lit setting's page beside the list of settings: the option is set there, and the list stays where it is
         if self.view == View::Dest(SETTINGS_DEST) {
@@ -10376,11 +10438,11 @@ impl App {
             }
         }
         if self.own_switch(&item).is_some() {
-            return self.own_set(&item, k == 0);
+            return self.own_set(&item, k == 1);
         }
         let Some((p, row)) = self.lit_row() else { return };
         if let Some(sw) = &row.switch {
-            if sw.on != (k == 0) {
+            if sw.on != (k == 1) {
                 self.flip_or_keep(&item);
             }
         } else if let Some(st) = &row.step {
@@ -10743,30 +10805,46 @@ impl App {
         row.tool.iter().chain(row.more.iter()).nth(k).cloned()
     }
 
-    /// What Enter does to a row, in the person's language: the panel beside it and home's key row say the same.
+    /// What Enter does to a row, in the person's language: the key row, the panel beside it and the actions column say
+    /// the same (line 099). A row that opens a page says "open"; an action its own verb, which a list's choice and a
+    /// value typed have none of: "choose" and "change".
     pub fn enter_word(&self, r: &model::Row) -> Option<String> {
-        if let Some(t) = &r.tool {
-            Some(self.step_words(t))
+        let word = if r.pick.is_some() && r.switch.is_none() {
+            // a file to choose from the files' page (v0.174.1)
+            "choose".to_string()
+        } else if self.row_opens(r) {
+            "open".to_string()
+        } else if let Some(t) = &r.tool {
+            match step_verb(t).as_str() {
+                "use" if crate::row_kind::of(r) == crate::row_kind::RowKind::Text => "change".to_string(),
+                w => w.to_string(),
+            }
         } else if let Some(sw) = &r.switch {
-            Some(spark_theme::lang::tr(if sw.on { "turn off" } else { "turn on" }))
-        } else if r.pick.is_some() {
-            Some(spark_theme::lang::trc("hint", "choose"))
-        } else if r.children.is_some() {
-            Some(spark_theme::lang::trc("hint", "open"))
+            return Some(spark_theme::lang::tr(if sw.on { "turn off" } else { "turn on" }));
         } else {
-            None
+            return None;
+        };
+        Some(key_row::enter_said(&spark_theme::lang::trc("hint", &word)))
+    }
+
+    /// Whether Enter on a row goes to a page, as Enter on its pick does (a setting of names, a page to read); a row
+    /// among no picks (found by its id) by its kind. A device's row that disconnects is drawn as one that goes, and
+    /// Enter disconnects it.
+    fn row_opens(&self, r: &model::Row) -> bool {
+        if r.switch.is_some() {
+            return false;
+        }
+        let picks = self.picks();
+        match picks.iter().find(|it| !r.id.is_empty() && self.row_ref(it).is_some_and(|x| x.id == r.id)) {
+            Some(it) => self.enter_opens(it),
+            None => crate::row_kind::of(r) == crate::row_kind::RowKind::Goes || r.children.is_some(),
         }
     }
 
     /// A step's words in a list of steps: the provider's own ("move to a folder"), else its verb; the word for a page
     /// shown is view, everywhere.
     pub fn step_words(&self, call: &Call) -> String {
-        let words = if call.name.ends_with("_preview") {
-            "view".to_string()
-        } else {
-            call.said.clone().unwrap_or_else(|| verb_of(&call.name).to_lowercase())
-        };
-        spark_theme::lang::trc("hint", &words)
+        spark_theme::lang::trc("hint", &step_verb(call))
     }
 
     /// The words of the k-th step shown (the tests read them).

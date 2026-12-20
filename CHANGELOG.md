@@ -5,6 +5,73 @@
 - F9 does nothing where "actions" is dim; it no longer says "no actions
   here" at the foot and pushes the page up.
 
+## v0.231.7
+
+- A running timer sits in the bar's center and its count rolls as the
+  volume's number does; the icons no longer move when it starts or ends.
+  Fixes #407.
+- A new home's folders are named in your language: Portuguese and
+  Spanish get their own lowercase names, such as imagens and
+  descargas. Folders you already have keep their names.
+- The check page opens at once and says it is checking this machine;
+  its rows come when the check ends. The page stood blank about 20
+  seconds.
+- A reminder lists done once: on Enter, not again among its actions.
+- Enter is named on every row it opens, settings' pages and spark's rows
+  too, and says what it does: "add" a layout or a reminder, "start" a
+  timer, "choose" a language, "open" the project's site. "use" is gone.
+- The actions column says the same word for Enter as the key row, so the
+  gallery no longer says "explore" beside "open".
+- On a turned screen a settings page opens where it stood beside the
+  settings list; only the light moves.
+- A list never draws half a row at its foot, in any language.
+- A printer's actions no longer offer a preview with nothing in it, and
+  on a turned screen a file shows its picture only with "show previews"
+  on, as full screen does.
+
+## v0.231.6
+
+- A page typed by name right after home opens stays lit while the
+  settings rows load, so Enter opens that page, not the first setting.
+- Full screen lights one row: the row that holds the keys. The parent
+  list's row keeps a quiet ground, with no accent edge and no bold name.
+
+## v0.231.5
+
+- Tests and CI only; nothing you see changes.
+
+## v0.231.4
+
+- A model can no longer turn the memory guard off: its switch in System
+  is yours alone. The guard keeps spark-shell's own scripts only while
+  their own files run, not by name.
+- The calculator answers a small product of two long decimals, such as
+  two numbers with 30 places, where it said the answer had more than 30
+  digits.
+- The Spanish and Portuguese catalogs hold each message once, and the
+  catalog check refuses a message written twice: before, three messages
+  had two copies each, and a later edit could change one and not the
+  other.
+- The test suite passes on macOS with a temporary folder of your own
+  set: a video played over full screen never gave full screen back
+  there, as the way back refused the folder macOS gave the files page.
+- The key row lights "change" on every switch and choice the arrows
+  change, and names Enter on a switch ("turn on", "turn off"). A
+  switch's arrows match its cells: Right turns it on, Left turns it off.
+- In a narrow window Esc says "back" when "back to settings" does not
+  fit, instead of drawing it over the Enter key.
+
+## v0.231.3
+
+- Enter on a picture that opens in home's own view shows it again;
+  it said the result did not match its schema.
+
+## v0.231.2
+
+- An app's "hidden" switch works as every setting's: click a side, or
+  use Left, Right or Space.
+- The keyboard layout in use is ticked when it is the default one.
+
 ## v0.231.1
 
 - An encrypted USB drive that holds LVM volumes unlocks and says to use

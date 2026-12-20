@@ -119,8 +119,34 @@ def check_po(code):
     # the row elsewhere
     if "README.md" in text:
         fail("%s names README.md: help's README path is the code's, never a catalog's" % path)
-    # an empty msgstr: `msgstr ""` with no quoted line after it, under a message that is not the header
     lines = text.splitlines()
+    # a msgid twice under one msgctxt (#169): a later change could edit one copy and leave the other. Read from the
+    # lines, as parse() drops msgctxt: continued lines joined, a plural keyed on its msgid, obsolete "#~" entries skipped
+    seen, twice, ctxt, msgid, part, start = {}, 0, "", None, None, 0
+    for i, line in enumerate(lines + [""], 1):
+        if line.startswith("#"):
+            continue
+        if line.startswith('"') and part is not None:
+            if part == "c":
+                ctxt += spark_lang._unquote(line)
+            else:
+                msgid += spark_lang._unquote(line)
+            continue
+        if msgid is not None:   # the msgid ends here: key it once
+            if (ctxt, msgid) in seen and msgid != "":
+                twice += 1
+                fail("%s: msgid %r appears twice%s (lines %d and %d)"
+                     % (path, msgid, " under msgctxt %r" % ctxt if ctxt else "", seen[(ctxt, msgid)], start))
+            seen.setdefault((ctxt, msgid), start)
+            ctxt, msgid = "", None
+        part = None
+        if line.startswith("msgctxt "):
+            ctxt, part = spark_lang._unquote(line[8:]), "c"
+        elif line.startswith("msgid "):
+            msgid, part, start = spark_lang._unquote(line[6:]), "i", i
+    if not twice:
+        print("ok    %s: no msgid twice under one msgctxt (%d entries)" % (path, len(seen)))
+    # an empty msgstr: `msgstr ""` with no quoted line after it, under a message that is not the header
     current = ""
     for i, line in enumerate(lines):
         if line.startswith("msgid "):

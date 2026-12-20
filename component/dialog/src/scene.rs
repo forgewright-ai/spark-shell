@@ -501,7 +501,8 @@ impl Geo {
         // the lit file there. The rows in pixels give it room only while there is something to say
         let trial = app.trial_card().is_some();
         // in full screen's columns the lit row's sentence stands in its column: the foot says only a reply (line 133)
-        let beside = columns::count(m, w) > 1 && columns::takes(app, k) && app.reply.is_none();
+        let n = columns::count(m, w);
+        let beside = n > 1 && columns::takes(app, k) && app.reply.is_none() && !columns::in_place(app, n, &app.list_items());
         let status = k == Kind::Grid || trial || (message(app, k).is_some() && !beside);
         let top = if path { m.px(PATH_RULE) + 1.0 } else { m.px(HEAD) };
         // a list cut at its bottom keeps air over the message (v0.176.3: its words stood 8 px under the cut row)
@@ -582,6 +583,9 @@ struct Pen<'a> {
     pictures: Vec<PictureAt>,
     /// Where the next list's second words stand, from its left edge, where its page says: the column its options have.
     column: Option<f64>,
+    /// The next list holds no keys (full screen's parent column): its lit row keeps the ground, no accent edge and no
+    /// bold name, so one row wears the light.
+    quiet: bool,
     /// What a list draws over all of its rows: a screen that is dragged.
     over: Vec<Step>,
     map: Option<crate::display::screens::Fit>,
@@ -928,6 +932,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         lists: vec![],
         pictures: vec![],
         column: None,
+        quiet: false,
         over: vec![],
         map: None,
     };
@@ -962,7 +967,8 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     }
     if app.trial_card().is_some() {
         card::draw(app, &mut pen, &g);
-    } else if g.status && !(in_columns && app.reply.is_none()) {
+    } else if g.status {
+        // Geo says whether the columns hold the lit row's sentence (line 133); a page in place leaves it to the foot
         status(app, &mut pen, &g, k);
     }
     if !in_columns {
@@ -1649,7 +1655,7 @@ impl Keys {
             let words = pen.fit(said, Size::Small, g.inset + self.room - x);
             pen.text(x, base, &words, Size::Small, t.ink, false);
         }
-        for (i, (_, place)) in places.four().into_iter().enumerate() {
+        for (i, (slot, place)) in places.four().into_iter().enumerate() {
             if said.is_some() && i >= 2 {
                 break;
             }
@@ -1657,10 +1663,21 @@ impl Keys {
             let live = place.live && !(self.taken && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
             let ink = if live { t.ink } else { t.dim };
             let mut x = start;
-            if !place.word.is_empty() {
-                x += pen.text(x, base, &place.word, Size::Small, ink, false) + m.px(8.0);
-            }
             let w = pen.width(&place.key, Size::Small) + m.px(16.0);
+            // a word too long for its quarter (a switch's "turn off" in large type, a narrow window) gives way whole and
+            // the chip stands alone, as a dim Enter's does: the places never move, and no word is cut. Esc never loses
+            // its word: "back to settings" that does not fit says "back"
+            let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= cell;
+            let back;
+            let word = if fits(&place.word) || slot != crate::key_row::Slot::Esc {
+                place.word.as_str()
+            } else {
+                back = spark_theme::lang::trc("hint", "back");
+                back.as_str()
+            };
+            if !word.is_empty() && (fits(word) || slot == crate::key_row::Slot::Esc) {
+                x += pen.text(x, base, word, Size::Small, ink, false) + m.px(8.0);
+            }
             if live {
                 pen.chip(x, base - m.px(15.0), w, m.px(21.0), t.lit);
             } else {
@@ -4668,7 +4685,9 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             app.files_about_lines(&about).into_iter().map(Item::Files).collect()
         };
         let body = rows_of(app, pen, &lines, shape, room(right, shape));
-        let rows = about_file(app, pen, &about, body, right.right - right.left, right.bottom - right.top, true);
+        // what the file shows only where previews are on (line 111), as file_page has it (cyan, v0.231: the turned
+        // screen drew its box whatever the setting)
+        let rows = about_file(app, pen, &about, body, right.right - right.left, right.bottom - right.top, app.cfg.previews);
         let key = format!("files\u{1f}about\u{1f}{}", about.title);
         if details {
             list(
