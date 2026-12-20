@@ -1020,6 +1020,37 @@ sh "$SH" on terminal --yes >/dev/null
 sh "$SH" off >/dev/null
 [ "$(cat "$HOME/.config/spark-shell/sgr.sh")" = 'first of mine' ] && ok "off: the first .bak comes back, the file you had before spark-shell" || bad "off first backup" "$(ls -la "$HOME"/.config/spark-shell/sgr.sh* 2>&1)"
 
+fresh
+# No editor or network. Read the installed copy, then check a language change and an edit.
+_spell=$HOME/.config/micro/plug/aspell
+_receipt=$H/spell-state
+_spell_run() { python3 -I "$REPO/lib/micro_spell.py" "$1" "$_spell" "$_receipt" "$2" debian; }
+if [ ! -e "$_spell" ]; then
+    mkdir -p "$H/tamper/lib" "$H/tamper/vendor/micro"
+    cp "$REPO/lib/micro_spell.py" "$H/tamper/lib/"
+    printf 'bad' > "$H/tamper/vendor/micro/micro-aspell-plugin-1.3.0.zip"
+    if python3 -I "$H/tamper/lib/micro_spell.py" on "$_spell" "$_receipt" en debian || [ -e "$_spell" ]; then
+        bad "micro: modified archive accepted"
+    else ok "micro: damaged archive refused before install"; fi
+    _spell_run on pt_BR >/dev/null
+    grep -qF '"lang", "pt_BR"' "$_spell/aspell.lua" && grep -qF 'check == "auto" and prose(buf)' "$_spell/aspell.lua" &&
+        grep -qF 'ft == "markdown"' "$_spell/aspell.lua" && grep -qF 'match("%.txt$")' "$_spell/aspell.lua" &&
+        [ -s "$_spell/LICENSE" ] && ok "micro: the verified plugin checks prose" || bad "micro spelling"
+    _spell_run on es >/dev/null
+    grep -qF '"lang", "es"' "$_spell/aspell.lua" && ok "micro: a new language reaches spelling" || bad "micro spelling switch"
+    _spell_run off es >/dev/null
+    [ ! -e "$_spell" ] && ok "micro: unmodified plugin removed" || bad "micro spelling off"
+    _spell_run on en >/dev/null
+    echo '-- mine' >> "$_spell/aspell.lua"
+    _spell_run off en >/dev/null
+    grep -qx -- '-- mine' "$_spell/aspell.lua" && ok "micro: edited plugin preserved" || bad "micro spelling edited"
+fi
+_dicts=$(. "$REPO/src/packages.sh"; for _fam in debian arch void fedora opensuse; do
+    for _lang in en pt_BR es; do printf '%s/' "$(spell_dictionary "$_fam" "$_lang")"; done
+done)
+[ "$_dicts" = 'aspell-en/aspell-pt-br/aspell-es/aspell-en/aspell-pt/aspell-es/aspell-en/aspell-pt_BR//aspell-en/aspell-pt_BR/aspell-es/aspell-en/aspell-pt_BR/aspell-es/' ] &&
+    ok "spell dictionaries: five families, three languages, local Spanish on Void" || bad "spell dictionaries" "$_dicts"
+
 # micro's settings of your own: on adds its colorscheme to a file that names none, and off takes back that line alone; a
 # colorscheme of yours is never touched, by on or by off
 fresh

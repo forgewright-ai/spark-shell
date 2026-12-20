@@ -481,6 +481,7 @@ render_all() {
     for rel in $RENDERED; do
         render_one "$REPO/template/$rel" "$HOME/$rel"
     done
+    micro_spell on
     micro_settings_on
     micro_notes_on
     prompt_render

@@ -11104,6 +11104,9 @@ msgstr "ainda não há uma compilação de voz para esta máquina"
 msgid "spark-shell on sets up these parts of this machine:"
 msgstr "spark-shell on configura estas partes desta máquina:"
 
+msgid "could not set up spell checking in micro"
+msgstr "não foi possível configurar a verificação ortográfica no micro"
+
 msgid "your shell files, the prompt and micro; Terminal.app's colors and font; Monaspace, %s"
 msgstr "seus arquivos do shell, o prompt e micro; as cores e a fonte do Terminal.app; Monaspace, %s"
 

@@ -386,6 +386,7 @@ cmd_off() {   # cmd_off [desktop|login]
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
     micro_settings_off
+    micro_spell off
     [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
@@ -500,6 +501,7 @@ off_would() {   # off_would [desktop|login]
         fi
         list=$(off_renders)
         micro_settings_off
+        micro_spell off
     fi
     for rel in $list; do
         p=$HOME/$rel
