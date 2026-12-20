@@ -14,5 +14,6 @@ brew "zoxide"
 brew "fd"
 brew "jq"
 brew "btop"
+brew "aspell"            # includes all three dictionaries
 brew "micro"             # the editor a note opens in when EDITOR names none (micro-editor on openSUSE)
 brew "ncurses"           # a tmux-256color terminfo with modified arrow keys

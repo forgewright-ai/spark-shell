@@ -482,6 +482,7 @@ render_all() {
         render_one "$REPO/template/$rel" "$HOME/$rel"
     done
     micro_settings_on
+    micro_spell on
     prompt_render
     if desktop_wanted; then desktop_apply; fi
 }

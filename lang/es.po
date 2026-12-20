@@ -12321,3 +12321,6 @@ msgstr "sincronizado"
 
 msgid "not synced"
 msgstr "sin sincronizar"
+
+msgid "could not set up spell checking in micro"
+msgstr "no se pudo configurar la revisión ortográfica de micro"

@@ -1,10 +1,20 @@
 # shellcheck extended-analysis=false
 # -------------------------------------------------------------- packages
 # sets: DISTRO FAMILIES FAMILIES_SAID PKG_GUARD PM
-# reads: OS REPO ROOT TMP
+# reads: LANG_NOW OS REPO ROOT TMP
 PM=
 DISTRO=
 PKG_GUARD=   # before|after when the firewall check, not the package manager, ended an install (pkg_install_on): the packages row says so
+spell_dictionary() {   # family, desktop language -> the native dictionary, where separately packaged
+    case $1:$2 in
+        debian:pt_BR) echo aspell-pt-br ;;
+        arch:pt_BR) echo aspell-pt ;;
+        void:pt_BR|fedora:pt_BR|opensuse:pt_BR) echo aspell-pt_BR ;;
+        void:es) : ;;   # no Spanish package: build the pinned GNU word list in the user's plugin directory
+        debian:es|arch:es|fedora:es|opensuse:es) echo aspell-es ;;
+        debian:*|arch:*|void:*|fedora:*|opensuse:*) echo aspell-en ;;
+    esac
+}
 pm_detect() {
     # SPARK_OS_RELEASE pins the family (tests), even on macOS
     if [ "$OS" = Darwin ] && [ -z "${SPARK_OS_RELEASE:-}" ]; then PM=brew; return; fi
@@ -18,6 +28,9 @@ pm_detect() {
     unset PM PKG_SHELL PKG_CLI PKG_CONSOLE PKG_DESKTOP PKG_SOUND PKG_LOGIN LOGIN_ACCOUNT PKG_BROWSER PKG_MAIL
     [ -z "$DISTRO" ] || load_env "$REPO/distro/$DISTRO.env" || exit 1
     : "${PM:=}" "${PKG_SHELL:=}" "${PKG_CLI:=}" "${PKG_CONSOLE:=}" "${PKG_DESKTOP:=}" "${PKG_SOUND:=}" "${PKG_LOGIN:=}" "${LOGIN_ACCOUNT:=}" "${PKG_BROWSER:=}" "${PKG_MAIL:=}"
+    _dictionary=$(spell_dictionary "$DISTRO" "${LANG_NOW:-en}")
+    # The static lists install English on a fresh default desktop.
+    if [ -n "$DISTRO" ]; then PKG_CLI="${PKG_CLI% aspell-en}${_dictionary:+ $_dictionary}"; fi
     # Ubuntu takes the Debian file, and has no firefox-esr: its own package brings the snap
     case " $(sed -n 's/^ID=//p; s/^ID_LIKE=//p' "$_f" 2>/dev/null | tr -d '"' | tr '\n' ' ')" in *" ubuntu "*) [ "$PKG_BROWSER" != firefox-esr ] || PKG_BROWSER=firefox ;; esac
 }

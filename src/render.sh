@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------------- renders
 # sets: DESKTOP_RENDERED MICRO_SCHEME MICRO_SETTINGS MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
-# reads: CONFIG_DIR HEX_KEYS INPUT_KEYS LANG_NOW MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ART_STILLS_CONF SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
+# reads: CONFIG_DIR DISTRO HEX_KEYS INPUT_KEYS LANG_NOW MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ART_STILLS_CONF SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
 # a symlink for a file used as-is, a rendered file where a value is baked
 # in. A file marked `rendered by spark-shell` is ours to render again; any
 # other is yours and moves to <path>.bak. The first .bak stays for off; a
@@ -150,6 +150,22 @@ RENDERED=".tmux.conf .config/btop/btop.conf .config/spark-shell/sgr.sh .config/m
 # or "key" (it added the key to the person's own); off takes back that and nothing else
 MICRO_SETTINGS=.config/micro/settings.json
 MICRO_SCHEME=spark-shell
+micro_spell() {
+    command -v python3 >/dev/null 2>&1 || return 0
+    _spell_dir=$HOME/.config/micro/plug/aspell
+    case ${LANG_NOW:-en} in es|pt_BR) _spell_lang=$LANG_NOW ;; *) _spell_lang=en ;; esac
+    if [ "$1" = off ]; then [ -f "$STATE_DIR/micro.aspell" ] || return 0
+    elif [ "$MODE" != dry ] || [ -e "$HOME/$MICRO_SETTINGS" ]; then command -v aspell >/dev/null 2>&1 || return 0; fi
+    if [ "$MODE" = dry ]; then
+        if [ "$1" = off ]; then row would restore "$_spell_dir"
+        elif [ ! -e "$_spell_dir" ]; then row would look "$_spell_dir"
+        elif [ -f "$STATE_DIR/micro.aspell" ] && ! grep -qF "\"lang\", \"$_spell_lang\"" "$_spell_dir/aspell.lua" 2>/dev/null; then row would look "$_spell_dir"; fi
+        return 0
+    fi
+    if _spell_change=$(python3 -I "$REPO/lib/micro_spell.py" "$1" "$_spell_dir" "$STATE_DIR/micro.aspell" "$_spell_lang" "${DISTRO:-}"); then
+        [ "$_spell_change" != changed ] || row ok look "$_spell_dir"
+    else write_failed look "$(tl 'could not set up spell checking in micro')"; fi
+}
 micro_record() { printf '%s/micro.settings' "$STATE_DIR"; }
 micro_settings_on() {   # the row of on: micro's settings.json names our scheme, where the person names none
     _mss=$HOME/$MICRO_SETTINGS

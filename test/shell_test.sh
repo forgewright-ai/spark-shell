@@ -458,7 +458,7 @@ else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
-    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
+    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py|-I*/lib/micro_spell.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
     cat > "$H/lx/systemctl" <<'EOF'
 #!/bin/sh
 st=${SPARK_SHELL_ROOT:-$HOME/root}/units
@@ -1058,6 +1058,35 @@ _mc4=$(jq -c -S . "$HOME/.config/micro/settings.json")
 [ "$_mc1" = '{"colorscheme":"spark-shell","tabsize":4}' ] && [ "$_mc2" = '{"tabsize":4}' ] && [ "$_mc3" = '{"colorscheme":"monokai","tabsize":2}' ] && [ "$_mc4" = "$_mc3" ] \
     && printf '%s\n' "$_mco" | grep -q 'micro keeps your colorscheme, monokai' \
     && ok "on and off: micro's settings.json of yours gets the colorscheme line and loses that alone; a colorscheme of yours is left, by both" || bad "micro settings of yours" "$_mc1 | $_mc2 | $_mc3 | $_mc4"
+# No editor or network. Read the installed copy, then check a language change and an edit.
+_spell=$HOME/.config/micro/plug/aspell
+_receipt=$H/spell-state
+_spell_run() { python3 -I "$REPO/lib/micro_spell.py" "$1" "$_spell" "$_receipt" "$2" debian; }
+if [ ! -e "$_spell" ]; then
+    mkdir -p "$H/tamper/lib" "$H/tamper/vendor/micro"
+    cp "$REPO/lib/micro_spell.py" "$H/tamper/lib/"
+    printf 'bad' > "$H/tamper/vendor/micro/micro-aspell-plugin-1.3.0.zip"
+    if python3 -I "$H/tamper/lib/micro_spell.py" on "$_spell" "$_receipt" en debian || [ -e "$_spell" ]; then
+        bad "micro: modified archive accepted"
+    else ok "micro: damaged archive refused before install"; fi
+    _spell_run on pt_BR >/dev/null
+    grep -qF '"lang", "pt_BR"' "$_spell/aspell.lua" && grep -qF 'check == "auto" and prose(buf)' "$_spell/aspell.lua" &&
+        grep -qF 'ft == "markdown"' "$_spell/aspell.lua" && grep -qF 'match("%.txt$")' "$_spell/aspell.lua" &&
+        [ -s "$_spell/LICENSE" ] && ok "micro: the verified plugin checks prose" || bad "micro spelling"
+    _spell_run on es >/dev/null
+    grep -qF '"lang", "es"' "$_spell/aspell.lua" && ok "micro: a new language reaches spelling" || bad "micro spelling switch"
+    _spell_run off es >/dev/null
+    [ ! -e "$_spell" ] && ok "micro: unmodified plugin removed" || bad "micro spelling off"
+    _spell_run on en >/dev/null
+    echo '-- mine' >> "$_spell/aspell.lua"
+    _spell_run off en >/dev/null
+    grep -qx -- '-- mine' "$_spell/aspell.lua" && ok "micro: edited plugin preserved" || bad "micro spelling edited"
+fi
+_dicts=$(. "$REPO/src/packages.sh"; for _fam in debian arch void fedora opensuse; do
+    for _lang in en pt_BR es; do printf '%s/' "$(spell_dictionary "$_fam" "$_lang")"; done
+done)
+[ "$_dicts" = 'aspell-en/aspell-pt-br/aspell-es/aspell-en/aspell-pt/aspell-es/aspell-en/aspell-pt_BR//aspell-en/aspell-pt_BR/aspell-es/aspell-en/aspell-pt_BR/aspell-es/' ] &&
+    ok "spell dictionaries: five families, three languages, local Spanish on Void" || bad "spell dictionaries" "$_dicts"
 # a settings.json that is a link, into dotfiles or to nothing, is never written through (red on #258)
 printf '{"tabsize": 8}\n' > "$HOME/dotfiles-micro.json"
 ln -sf "$HOME/dotfiles-micro.json" "$HOME/.config/micro/settings.json"
