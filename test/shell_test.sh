@@ -6285,7 +6285,7 @@ rc=0; out=$(L quiet boot off </dev/null 2>&1) || rc=$?
 fresh
 console_stubs Darwin
 rc=0; out=$(printf '\nn\n' | A on 2>&1) || rc=$?
-[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q "Terminal.app's colors and font" && printf '%s\n' "$out" | grep -qx '  2     desktop         not on macOS, which has its own desktop' \
+[ "$rc" = 1 ] && printf '%s\n' "$out" | tr '\n' ' ' | tr -s ' ' | grep -qF "Terminal.app's colors and font" && printf '%s\n' "$out" | grep -qx '  2     desktop         not on macOS, which has its own desktop' \
     && ! printf '%s\n' "$out" | grep -q '^  password ' && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] \
     && ok "screen (macOS): the terminal with Terminal.app's colors and font; the desktop's rows say why they cannot be had; no sudo" || bad "warning mac" "rc=$rc $out"
 
