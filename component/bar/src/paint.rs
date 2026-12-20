@@ -466,6 +466,23 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// Home's menu in a square of `side` at x, y: the icon set's three bars with every edge on a whole device
+    /// pixel, so no bar is blurred at a size or a scale where the set's own 16 box does not land on one.
+    pub fn menu(&self, x: f64, y: f64, side: f64, c: Rgb) {
+        let px = |v: f64| (v * self.scale).round();
+        let (x0, y0, whole) = (px(x), px(y), px(side) as i32);
+        let Some((inset, thick, tops)) = crate::bar::menu_bars(whole) else {
+            if let Some(shapes) = icons::shapes("menu") {
+                self.icon(shapes, x, y, side, c);
+            }
+            return;
+        };
+        for top in tops {
+            let at = |v: i32| v as f64 / self.scale;
+            self.fill((x0 + inset as f64) / self.scale, (y0 + top as f64) / self.scale, at(whole - 2 * inset), at(thick), c, 1.0);
+        }
+    }
+
     /// The pad's count of one over the top right of a box `w` wide at x, y, as winpad marks a group: a filled
     /// circled 1 in `c` at the badge's size, centered 2 px in from the box's right and 2 px below its top, and
     /// kept a pixel inside the bar. The digit is cut out of its disc, so a disc of the ground lies under it and

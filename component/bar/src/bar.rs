@@ -1092,6 +1092,23 @@ impl Metrics {
     }
 }
 
+/// The menu's three bars in a square of `side` device pixels: how far they stand in from its left and right,
+/// how thick each is, and where each one's top is. They follow the icon set's drawing (12 by 2 at 1, 7 and 13
+/// of 16) on whole pixels, the two gaps equal: a bar's thickness takes the side's parity, so the middle bar
+/// is in the middle. None for a square too small for three bars and two gaps.
+pub fn menu_bars(side: i32) -> Option<(i32, i32, [i32; 3])> {
+    let unit = side as f64 / crate::icons::BOX;
+    let (inset, edge) = ((2.0 * unit).round() as i32, unit.round() as i32);
+    let mut thick = ((2.0 * unit).round() as i32).max(1);
+    if (side - thick) % 2 != 0 {
+        thick += if 2.0 * unit < thick as f64 && thick > 1 { -1 } else { 1 };
+    }
+    let middle = (side - thick) / 2;
+    // a small square has no room for the set's margin above and below
+    let edge = if middle - edge - thick >= 1 { edge } else { 0 };
+    (middle - edge - thick >= 1 && side - 2 * inset >= 1).then_some((inset, thick, [edge, middle, side - edge - thick]))
+}
+
 /// Where a bar dragged by its ground is let go: the bottom with the pointer in the screen's lower half, else
 /// the top. `y` is the pointer in the bar's own frame, which a held button keeps past the bar: under 0 above
 /// it. `height` is the bar's and `screen` the screen's.
@@ -3063,6 +3080,24 @@ mod tests {
         for width in [0, 1, 30, 60, 200, 513, 4000] {
             assert_eq!(sheet(width).targets[0], *menu, "at {width}");
         }
+    }
+
+    #[test]
+    fn the_menus_bars_stand_on_whole_pixels_with_even_gaps() {
+        // three bar heights: the 16 px text's, a smaller and a larger one; the set's own box is 16
+        let side = |height| Metrics { cell: 8, height, mark: 18 }.icon();
+        assert_eq!((side(27), side(36), side(45)), (12, 16, 20));
+        assert_eq!(menu_bars(16), Some((2, 2, [1, 7, 13])), "the icon set's drawing as it is");
+        assert_eq!(menu_bars(12), Some((2, 2, [1, 5, 9])));
+        assert_eq!(menu_bars(20), Some((3, 2, [1, 9, 17])));
+        // every size, a fractional scale's too (16 at 1.5 is 24): equal gaps, the same room above and below
+        for s in 7..=64 {
+            let (inset, thick, [a, b, c]) = menu_bars(s).unwrap_or_else(|| panic!("no bars at {s}"));
+            assert_eq!(b - (a + thick), c - (b + thick), "gaps at {s}");
+            assert_eq!(a, s - (c + thick), "room above and below at {s}");
+            assert!(thick >= 1 && b - (a + thick) >= 1 && inset >= 0 && s - 2 * inset >= thick, "bars at {s}");
+        }
+        assert_eq!(menu_bars(3), None);
     }
 
     #[test]
