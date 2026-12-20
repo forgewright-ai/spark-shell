@@ -6235,6 +6235,10 @@ rc=0; out=$(printf '\nn\n' | A on 2>&1) || rc=$?
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q '^  2 \[ \] desktop  ' && printf '%s\n' "$out" | grep -q '^  3 \[x\] login screen  ' && printf '%s\n' "$out" | grep -q '^  4 \[x\] quiet boot  ' \
     && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] \
     && ok "screen: a later run's marks are the config's: the login screen and the quiet boot it holds kept, the desktop it does not dropped" || bad "screen config marks" "rc=$rc $out"
+printf 'DESKTOP=gnome\n' > "$HOME/.config/spark-shell/config"
+rc=0; out=$(printf '\nn\n' | A on 2>&1) || rc=$?
+[ "$rc" = 1 ] && [ "$out" = "spark-shell: DESKTOP=gnome in $HOME/.config/spark-shell/config: none or sway" ] \
+    && ok "screen: a config the run refuses says its own line before the screen, and nothing else" || bad "screen refused config" "rc=$rc $out"
 printf 'QUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
 out=$(printf '\nn\n' | A on 2>&1) || :
 printf '%s\n' "$out" | grep -q '^  4 \[x\] quiet boot  ' && printf '%s\n' "$out" | grep -q '^  3 \[ \] login screen  ' \
