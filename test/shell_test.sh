@@ -13553,6 +13553,7 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/brows.json"
     jq -e '(.rows[0] | .id == "bar:show:top" and .text == "top" and .sign == "check" and .group == "place")
         and (.rows[1] | .tool == {name: "bar_bottom", arguments: {}} and .group == "place") and (.rows[2] | .text == "hidden" and .tool == {name: "bar_off", arguments: {}})
+        and .rows[0].state == null and .rows[1].state == "shown at the bottom of the screen" and (.rows[2].state | startswith("hidden"))
         and (.rows[] | select(.id == "bar:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.at == 0 and .step.values[0].sent == "auto" and (.step.values[0].shown | test("^auto [0-9]+$"))
             and .step.values[1].sent == "6" and .step.values[35].sent == "40" and .step.set == {name: "bar_size", arguments: {}} and .step.key == "size")
         and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 1, set: {name: "bar_view", arguments: {}}, key: "state", words: ["back", "next"], kind: "list"} and .more == [] and .columns == [])

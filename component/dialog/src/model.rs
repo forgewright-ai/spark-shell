@@ -113,6 +113,8 @@ pub struct Row {
     pub map: Option<crate::display::screens::Map>,
     /// What the row is, as its provider says it (#a6-home-redesign); none where it says none yet.
     pub kind: Option<crate::row_kind::RowKind>,
+    /// A pick's page summary once it is the one in use: said at the key, before its provider reads the page again.
+    pub state: Option<String>,
 }
 
 impl Row {
@@ -744,6 +746,12 @@ pub fn rows(text: &str) -> Option<Rows> {
             when_model: r.get("when_model").and_then(Value::as_bool),
             map: crate::display::screens::read(r),
             kind: r.get("row_kind").and_then(Value::as_str).and_then(crate::row_kind::RowKind::of_word),
+            state: r
+                .get("state")
+                .and_then(Value::as_str)
+                .map(scrub)
+                .filter(|t| !t.is_empty())
+                .map(|t| spark_theme::lang::tr(&t)),
         })
         .collect::<Vec<Row>>();
     let mut rows = rows;

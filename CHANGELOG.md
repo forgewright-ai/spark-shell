@@ -48,6 +48,9 @@
   theme's "includes" rows put each value in the value column.
 - The stopwatch on the timer page counts every second instead of
   jumping a few at a time. Fixes #406.
+- A pick such as the bar's place shows at the key, as a switch does:
+  its underline and the page summary move at once, and come back with
+  the reason if the change fails.
 
 ## v0.231.7
 
