@@ -47,8 +47,9 @@ def interface_identity(device):
         boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
         namespace = Path('/proc/self/ns/net').stat().st_ino
         after = folder.stat()
-        incarnation = (before.st_dev, before.st_ino, before.st_ctime_ns)
-        if (incarnation != (after.st_dev, after.st_ino, after.st_ctime_ns)
+        # No ctime: a kernfs inode evicted under memory pressure comes back with a new one.
+        incarnation = (before.st_dev, before.st_ino)
+        if (incarnation != (after.st_dev, after.st_ino)
                 or not index.isdecimal() or not re.fullmatch(r'[0-9a-f-]{36}', boot)):
             raise ValueError()
         return dict(boot=boot, namespace=namespace, index=index, incarnation=list(incarnation))
@@ -69,6 +70,8 @@ def selection_identity(device, pid):
 
 
 def revalidate_interface(device, expected):
+    if isinstance(expected.get('incarnation'), list):  # a receipt from before v0.232 also holds the ctime
+        expected = dict(expected, incarnation=expected['incarnation'][:2])
     if interface_identity(device) != expected:
         raise Refused('the selected native interface changed; refresh its settings')
 

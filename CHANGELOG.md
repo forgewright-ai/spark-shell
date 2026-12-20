@@ -9,6 +9,7 @@
 - In Brazilian Portuguese the day's name in home's and the clock's date
 - theme keep takes a whole exhibition while a work from an older release
 - Network: going back to automatic addresses works when the router
+- Network with dhcpcd: undo no longer says the interface changed after
 
 ## v0.234
 

@@ -124,6 +124,26 @@ class Wire(unittest.TestCase):
                     self.assertEqual(native.owner('eth0', 123, mutation=True)[0], 123)
 
 
+class Identity(unittest.TestCase):
+    def test_an_interface_keeps_its_identity_when_sysfs_gives_its_inode_a_new_ctime(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for path, text in (('sys/class/net/eth0/ifindex', '2\n'), ('proc/self/ns/net', ''),
+                               ('proc/sys/kernel/random/boot_id', '01234567-89ab-cdef-0123-456789abcdef\n')):
+                Path(temp, path).parent.mkdir(parents=True, exist_ok=True)
+                Path(temp, path).write_text(text)
+            folder = Path(temp, 'sys/class/net/eth0')
+            with patch.object(native, 'Path', lambda *parts: Path(temp + os.path.join(*map(str, parts)))):
+                first = native.interface_identity('eth0')
+                older = dict(first, incarnation=first['incarnation'] + [folder.stat().st_ctime_ns])
+                os.utime(folder, ns=(1, 1))  # the same inode, a new ctime
+                self.assertNotEqual(folder.stat().st_ctime_ns, older['incarnation'][2])
+                native.revalidate_interface('eth0', first)
+                native.revalidate_interface('eth0', older)  # a receipt written with the ctime
+                Path(temp, 'sys/class/net/eth0/ifindex').write_text('3\n')
+                with self.assertRaisesRegex(native.Refused, 'interface changed'):
+                    native.revalidate_interface('eth0', first)
+
+
 class Config(unittest.TestCase):
     def test_native_edits_and_permission_changes_during_final_guard_are_preserved(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -224,7 +244,7 @@ class Authority(unittest.TestCase):
             def lstat(self):
                 return SimpleNamespace(st_uid=owner['uid'], st_mode=owner['mode'])
         self.state = State(temp.name)
-        self.target = dict(boot='a', namespace=1, index='2', incarnation=[1, 2, 3])
+        self.target = dict(boot='a', namespace=1, index='2', incarnation=[1, 2])
         self.writes = []
         selection = lambda device, pid: dict(backend='dhcpcd', pid=pid, started='1', device=self.target.copy())
         for name, value in {'STATE': self.state, 'require_mutation': lambda *_: None,
@@ -310,7 +330,7 @@ class Recovery(unittest.TestCase):
         self.current = self.before
         self.records = []
         self.rebinds = []
-        self.target = dict(boot='a', namespace=1, index='2', incarnation=[1, 2, 3])
+        self.target = dict(boot='a', namespace=1, index='2', incarnation=[1, 2])
         def write(before, after, info, guard=lambda: None):
             guard()
             self.assertEqual(self.current, before)
@@ -373,7 +393,7 @@ class Recovery(unittest.TestCase):
         def replaced(before, after, info, guard=lambda: None):
             guard()
             self.current = after
-            self.target['incarnation'] = [1, 2, 4]
+            self.target['incarnation'] = [1, 3]
         with patch.object(native, 'replace_config', replaced), self.assertRaisesRegex(native.Refused, 'interface changed'):
             self.apply()
         self.assertEqual(self.current, self.after)
