@@ -15,6 +15,9 @@
   too long for the window ends at a whole word.
 - A new terminal's title says "terminal" once, until the prompt names
   its folder.
+- The bar names the key that leaves a binding mode: resize, then Esc.
+- With no sound device the bar shows no volume gauge and no dash; the
+  cells stay, so nothing moves.
 
 ## v0.231.7
 

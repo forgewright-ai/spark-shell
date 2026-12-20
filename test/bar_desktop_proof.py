@@ -536,7 +536,7 @@ def plan(line, levels, width, run_end, overflow, cell):
     a group, three between groups, each group's grip in the middle of the three cells before it; a sign a cell a
     glyph, or two where it is an icon the bar draws; a pinned level's number in two cells and its unit's, the digits
     from the left (100 takes the unit's cell), and before it a gauge of five where the fact says gauge; with no device
-    the gauge empty and a dash in the middle of the number's cells; a text as wide as it is drawn in the cells kept
+    the gauge's and the number's cells kept empty; a text as wide as it is drawn in the cells kept
     for it. Short of width, with three cells kept after the workspaces: every gauge goes, then every number, then
     whole modules, the ones the overflow order does not name first, from the left, then in its order; of the time's
     group only the ones it names, and never the clock or the notifications; three dots stand for them at the left
@@ -598,13 +598,12 @@ def plan(line, levels, width, run_end, overflow, cell):
             out.append((m["name"] + ".name", x, p["sign"] * cell))
             x += (p["sign"] + 1) * cell
         if p["gauge"]:
-            out.append((m["name"] + ".gauge", x, 5 * cell))
+            if state != "missing":
+                out.append((m["name"] + ".gauge", x, 5 * cell))
             x += 6 * cell
         if p["number"]:
             room = 2 + p["unit"]
-            if state == "missing":
-                out.append((m["name"] + ".pct", x + (room - 1) // 2 * cell, cell))
-            elif state != "muted":
+            if state not in ("muted", "missing"):
                 digits = len(str(max(0, min(p["level"], 999))))
                 out.append((m["name"] + ".pct", x, (digits + (p["unit"] if digits + p["unit"] <= room else 0)) * cell))
             x += (room + 1) * cell
@@ -2526,7 +2525,9 @@ def states(d):
     strip = d.strip()
     full, light = pair_of(d, strip, s)
     calm = {i: place(strip, s.find(i)) for i in ("out.name", "bt.name", "mic.name", "notifications.name")}
-    status, letters = min(t.x for t in s.parts()), len(glyphs("resize"))   # where the status begins at rest; the cells of the mode's name
+    said = glyphs(tl("resize") + " \u00b7 Esc")   # the mode's name and the key that leaves it, from sway's config
+    status, letters = min(t.x for t in s.parts()), len(said)   # where the status begins at rest; the cells of the mode's words
+    inked = [i for i, g in enumerate(said) if g.strip()]   # the cells that draw: not the two blanks
 
     def mode(there, before):
         """The binding mode's name on the screen: its cells end three cells before `before`, where the status or its
@@ -2539,7 +2540,7 @@ def states(d):
             name = strip.part(end - letters * cell, 0, letters * cell, high)
             cols = sorted({x // cell for x, _ in name.ink(ground, 40)})
             room = strip.part(run_end, 0, end - letters * cell - run_end, high).colors() == {ground} and all(strip.part(end + dx, 0, cell, high).colors() == {ground} for dx in (0, 2 * cell))
-            return (name.tone(ground, tones) == ["attention"] and cols == list(range(letters)) and room) if there else (name.colors() == {ground} and room), (name.tone(ground, tones), cols, room)
+            return (name.tone(ground, tones) == ["attention"] and cols == inked and room) if there else (name.colors() == {ground} and room), (name.tone(ground, tones), cols, room)
         return seen(read)
     # what is not well, all at once: out muted, the wire down, bluetooth and wifi off, the battery low, the mic
     # recording, two notifications nobody looked at, and a window waiting on a pad that is hidden
@@ -2630,22 +2631,22 @@ def states(d):
     d.flag("down", True)
     lost = d.told(lambda s: s.find("out.name").state == "missing" and s.find("mic.name").state == "missing", "out and the mic to say missing")
     d.line()
-    ok(lost.status == "ok" and lost.find("out.gauge").rect == gauge.rect and lost.find("out.gauge").kind == "open" and lost.find("out.pct").rect == (gauge.x + 7 * cell, 0, cell, high)
-       and lost.find("out.pct").kind == "open" and not stays(base, lost.rects(), ("out.pct",))
+    ok(lost.status == "ok" and lost.find("out.gauge") is None and lost.find("out.pct") is None
+       and not stays(base, lost.rects())
        and lost.named("out.name") == tl("output not available: %s", tl("no audio system found")) and lost.named("mic.name") == tl("microphone not available: %s", tl("no audio system found"))
        and lost.find("out.name").kind == "toggle" and all(t.state == "ok" for t in lost.targets() if t.module not in ("out", "mic")),
-       "no sound device: out and the mic say missing and why; out's gauge stands empty and its number is a dash in the middle of its three cells, neither sets anything, and every other target is where it was and as it was",
-       (stays(base, lost.rects(), ("out.pct",)), lost.brief()))
+       "no sound device: out and the mic say missing and why; out's gauge and number are gone and their cells stay empty, and every other target is where it was and as it was",
+       (stays(base, lost.rects()), lost.brief()))
 
     def hollow():
         strip = d.strip()
         got = [place(strip, lost.find(i)).tone(ground, tones) for i in ("out.name", "mic.name")]
-        empty = [strip.part(gauge.x + i * cell, 0, cell, high).data == light.data for i in range(5)]
+        empty = [strip.part(gauge.x + i * cell, 0, cell, high).tone(ground, tones) for i in range(5)]
         number = [strip.part(gauge.x + (6 + i) * cell, 0, cell, high).tone(ground, tones) for i in range(3)]
         same = [i for i in ("out.name", "mic.name") if place(strip, lost.find(i)).data == calm[i].data]
-        return got == [["dim"], ["dim"]] and all(empty) and number == [[], ["dim"], []] and not same, (got, empty, number, same)
+        return got == [["dim"], ["dim"]] and empty == [[]] * 5 and number == [[]] * 3 and not same, (got, empty, number, same)
     good, saw = seen(hollow)
-    ok(good, "on the screen the two icons are the hollow ones, dim; out's gauge is its five light cells, and its number's three cells hold a dim dash in the middle", saw)
+    ok(good, "on the screen the two icons are the hollow ones, dim; out's gauge and number cells are empty", saw)
     d.shot("states-missing")
     d.flag("down", False)
     d.told(lambda s: s.rects() == base and all(t.state == "ok" for t in s.targets()), "out and the mic back")
@@ -2734,7 +2735,7 @@ def states(d):
     s = d.until(lambda s: s.mode == "resize", "the binding mode in the state file")
     good, saw = mode(True, status)
     ok(good and s.rects() == base and not any(t.module == "mode" for t in s.targets()) and s.apps() == (run_end + cell, status - (3 + letters + 1) * cell - run_end - cell),
-       "a binding mode (Super+r, the template's resize): the state file says mode resize and its name stands in the room the status leaves, its end three cells before the status, a glyph a cell, in the attention color, as plain text; it is no target, every target is where it was, and the room kept for the pad's windows ends one cell before the name",
+       "a binding mode (Super+r, the template's resize): the state file says mode resize and its name and Esc, the key that leaves it, stand in the room the status leaves, its end three cells before the status, a glyph a cell, in the attention color, as plain text; it is no target, every target is where it was, and the room kept for the pad's windows ends one cell before the name",
        (s.brief(), s.apps(), saw))
     d.shot("states-mode")
     d.key("Escape")
@@ -3034,9 +3035,9 @@ def geometry(d):
     d.machine("class/net/eth0/carrier", "0\n")
     kept["the wire down"] = d.told(lambda s: s.find("lan.name").state == "wrong" and s.find("out.name").state == "muted", "the wire to say wrong").rects()
     s = d.rest()
-    moves = {k: stays(base, r, ("out.pct",) if k == "no device" else ()) for k, r in kept.items()}
+    moves = {k: stays(base, r) for k, r in kept.items()}
     ok(not any(moves.values()) and len(kept) == 6,
-       "no shift: every target that stays is in the same rectangle at 40%, 5%, 100%, muted, with no sound device and with the wire down; a number's left edge stays, and with no device its dash stands in the middle cell",
+       "no shift: every target that stays is in the same rectangle at 40%, 5%, 100%, muted, with no sound device and with the wire down; a number's left edge stays",
        {k: v for k, v in moves.items() if v})
     same = all(shots.values()) and {"the sign after one digit and after two": shots["5%"].part(cell, 0, cell, high).data == shots["40%"].part(2 * cell, 0, cell, high).data,
                                     "100's last two digits": shots["100%"].part(2 * cell, 0, cell, high).data == shots["100%"].part(cell, 0, cell, high).data,
@@ -3259,7 +3260,7 @@ def geometry(d):
     ok(good and logo, "on the second screen the menu is drawn too, the same pixels, its plate stands on its own workspace, %d, and the run around it is the pair; the first screen's plate is where it was" % theirs, (saw, r))
     d.sway("mode", "resize")
     s = d.until(lambda s: s.mode == "resize", "the binding mode in the state file")
-    letters = len(glyphs(s.mode))
+    letters = len(glyphs(tl(s.mode) + " \u00b7 Esc"))
     good, saw = seen(lambda: (lambda found: (found == [["attention"]] * 2, found))(
         [d.grab(outs[n]["rect"]["x"] + min(t.x for t in s.parts(n)) - (4 + letters) * cell, outs[n]["rect"]["y"], letters * cell, high).tone(ground, tones) for n in (OUT, other)]))
     ok(good, "a binding mode stands on both screens' bars, its name's end three cells before the status", saw)
