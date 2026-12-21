@@ -1056,9 +1056,11 @@ struct KeyData;
 impl Dispatch2<WlKeyboard, State> for KeyData {
     fn event(&self, s: &mut State, _: &WlKeyboard, event: wl_keyboard::Event, _: &Connection, _: &QueueHandle<State>) {
         match event {
-            wl_keyboard::Event::Leave { .. } => s.cancel_keys(),
             wl_keyboard::Event::Keymap { fd, size, .. } => s.kb.keymap(fd, size),
-            wl_keyboard::Event::Leave { .. } => s.kb.compose_reset(),
+            wl_keyboard::Event::Leave { .. } => {
+                s.kb.compose_reset();
+                s.cancel_keys();
+            }
             wl_keyboard::Event::Modifiers {
                 mods_depressed,
                 mods_latched,
