@@ -25,66 +25,75 @@ impl App {
         }
         let (tx, rx) = calloop::channel::channel();
         self.tray.link = notifier::connect(tx);
-        let _ = self.handle.insert_source(rx, |ev, _, app: &mut App| match ev {
-            calloop::channel::Event::Msg(Update::Items(items)) => {
-                let start = app.tray.pending.replace(items).is_none();
-                if start {
-                    let _ = app.handle.insert_source(Timer::from_duration(Duration::from_millis(75)), |_, _, app| {
-                        app.tray.settled = true;
-                        TimeoutAction::Drop
-                    });
-                }
-            }
-            calloop::channel::Event::Msg(Update::Revised(key)) => {
-                let reload = app.outs.iter_mut().filter_map(|o| o.menu.as_mut()).find_map(|menu| {
-                    let (id, node) = menu.exported.as_ref()?;
-                    if *id != key || menu.waiting.is_some() {
-                        return None;
+        if self
+            .handle
+            .insert_source(rx, |ev, _, app: &mut App| match ev {
+                calloop::channel::Event::Msg(Update::Items(items)) => {
+                    let start = app.tray.pending.replace(items).is_none();
+                    if start {
+                        let _ = app.handle.insert_source(Timer::from_duration(Duration::from_millis(75)), |_, _, app| {
+                            app.tray.settled = true;
+                            TimeoutAction::Drop
+                        });
                     }
-                    menu.press = None;
-                    menu.waiting = Some(key.clone());
-                    Some(Action::Reload(key.clone(), *node))
-                });
-                if let Some(action) = reload {
-                    app.send_tray(action);
                 }
-            }
-            calloop::channel::Event::Msg(Update::Choices(key, node, choices)) => {
-                let rows = choices
-                    .into_iter()
-                    .map(|m| Row {
-                        id: m.id.to_string(),
-                        label: m.label,
-                        branch: m.branch,
-                        action: if m.branch {
-                            Action::Menu(key.clone(), m.id)
-                        } else {
-                            Action::Event(key.clone(), m.id)
-                        },
-                    })
-                    .collect::<Vec<_>>();
-                if let Some(oi) = app.outs.iter().position(|o| o.menu.as_ref().is_some_and(|m| m.waiting.as_ref() == Some(&key))) {
-                    if rows.is_empty() {
-                        app.keys_off();
-                        app.send_tray(Action::Click(key, 3, 0, 0));
-                    } else if let Some(m) = app.outs[oi].menu.as_mut() {
-                        let retain = m.exported.as_ref().is_some_and(|(id, n)| *id == key && *n == node);
-                        m.exported = Some((key, node));
-                        m.extra = rows;
-                        m.waiting = None;
-                        if !retain {
-                            m.first = 0;
-                            m.selected.clear();
+                calloop::channel::Event::Msg(Update::Revised(key)) => {
+                    let reload = app.outs.iter_mut().filter_map(|o| o.menu.as_mut()).find_map(|menu| {
+                        let (id, node) = menu.exported.as_ref()?;
+                        if *id != key || menu.waiting.is_some() {
+                            return None;
                         }
-                        app.dirty = true;
+                        menu.press = None;
+                        menu.waiting = Some((key.clone(), *node));
+                        Some(Action::Reload(key.clone(), *node))
+                    });
+                    if let Some(action) = reload {
+                        app.send_tray(action);
                     }
                 }
-            }
-            calloop::channel::Event::Closed => {
-                app.tray = Tray::default();
-                app.relayout();
-            }
-        });
+                calloop::channel::Event::Msg(Update::Choices(key, node, choices)) => {
+                    let rows = choices
+                        .into_iter()
+                        .map(|m| Row {
+                            id: m.id.to_string(),
+                            label: m.label,
+                            branch: m.branch,
+                            action: if m.branch {
+                                Action::Menu(key.clone(), m.id)
+                            } else {
+                                Action::Event(key.clone(), m.id)
+                            },
+                        })
+                        .collect::<Vec<_>>();
+                    if let Some(oi) = app.outs.iter().position(|o| {
+                        o.menu
+                            .as_ref()
+                            .is_some_and(|m| m.waiting.as_ref().is_some_and(|(id, n)| id == &key && *n == node))
+                    }) {
+                        if rows.is_empty() {
+                            app.keys_off();
+                            app.send_tray(Action::Click(key, 3, 0, 0));
+                        } else if let Some(m) = app.outs[oi].menu.as_mut() {
+                            let retain = m.exported.as_ref().is_some_and(|(id, n)| *id == key && *n == node);
+                            m.exported = Some((key, node));
+                            m.extra = rows;
+                            m.waiting = None;
+                            if !retain {
+                                m.first = 0;
+                                m.selected.clear();
+                            }
+                            app.dirty = true;
+                        }
+                    }
+                }
+                calloop::channel::Event::Closed => {
+                    std::process::exit(75);
+                }
+            })
+            .is_err()
+        {
+            std::process::exit(75);
+        }
     }
     // Apply one coalesced snapshot on the next input or bus dispatch after
     // release. An open menu freezes layout unless its source has gone away.
@@ -94,7 +103,7 @@ impl App {
         }
         let Some(items) = &self.tray.pending else { return };
         if let Some(menu) = self.outs.iter().find_map(|o| o.menu.as_ref()) {
-            let source = menu.waiting.as_ref().or_else(|| menu.exported.as_ref().map(|(id, _)| id));
+            let source = menu.waiting.as_ref().map(|(id, _)| id).or_else(|| menu.exported.as_ref().map(|(id, _)| id));
             if source.map_or(!items.is_empty() || menu.anchor.is_empty(), |id| items.iter().any(|item| &item.id == id)) {
                 return;
             }
@@ -107,8 +116,8 @@ impl App {
         }
     }
     pub(super) fn send_tray(&mut self, action: Action) {
-        if let Some(link) = self.tray.link.as_mut() {
-            link.send(action);
+        if !self.tray.link.as_mut().is_some_and(|link| link.send(action)) {
+            self.keys_off();
         }
     }
     pub(super) fn tray_click(&mut self, click: bar::Click) {
@@ -144,7 +153,7 @@ impl App {
         } else if let Some(it) = self.tray.items.iter().find(|i| i.id == id) {
             if it.menu.is_some() && (click.button == 3 || click.button == 1 && it.only) {
                 popup(self);
-                self.outs[oi].menu.as_mut().unwrap().waiting = Some(id.clone());
+                self.outs[oi].menu.as_mut().unwrap().waiting = Some((id.clone(), 0));
                 self.send_tray(Action::Menu(id, 0));
             } else {
                 self.keys_off();

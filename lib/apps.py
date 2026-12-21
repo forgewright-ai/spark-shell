@@ -581,6 +581,57 @@ def request(data):
     raise ValueError("Unknown application operation")
 
 
+def tray_pixels(png):
+    """Decode a bounded PNG in the helper. Send dimensions and straight ARGB like IconPixmap."""
+    if not (24 <= len(png) <= 262144 and png[:16] == b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"):
+        return
+    w, h = (int.from_bytes(png[i:i+4], "big") for i in (16, 20))
+    if not (1 <= w <= 128 and 1 <= h <= 128):
+        return
+    cairo = C.CDLL("libcairo.so.2")
+    reader = C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_void_p, C.c_uint)
+    offset = 0
+
+    @reader
+    def read(_, dest, size):
+        nonlocal offset
+        if size > len(png) - offset:
+            return 10  # CAIRO_STATUS_READ_ERROR
+        C.memmove(dest, png[offset:offset+size], size)
+        offset += size
+        return 0
+
+    create = cairo.cairo_image_surface_create_from_png_stream
+    create.argtypes, create.restype = [reader, C.c_void_p], C.c_void_p
+    surface = create(read, None)
+    if not surface:
+        return
+
+    def call(name, result=C.c_int):
+        fn = getattr(cairo, "cairo_" + name)
+        fn.argtypes, fn.restype = [C.c_void_p], result
+        return fn(surface)
+
+    try:
+        if call("surface_status") or call("image_surface_get_width") != w or call("image_surface_get_height") != h:
+            return
+        fmt = call("image_surface_get_format")
+        if fmt not in (0, 1) or call("image_surface_get_stride") != 4*w:
+            return
+        call("surface_flush", None)
+        data = call("image_surface_get_data", C.c_void_p)
+        if not data:
+            return
+        pixels = bytearray((w, h))
+        for color in (C.c_uint32 * (w*h)).from_address(data):
+            alpha = color >> 24 if fmt == 0 else 255
+            pixels.append(alpha)
+            pixels.extend(min(255, ((color >> shift) & 255)*255 // max(alpha, 1)) for shift in (16, 8, 0))
+        sys.stdout.buffer.write(pixels)
+    finally:
+        call("surface_destroy", None)
+
+
 if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "--tray-icon":
     # Prefer Home's icon index. For an application-private PNG, restrict
     # fallback to home or the session runtime directory, no links, regular files only.
@@ -598,12 +649,13 @@ if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "--tray-icon
             with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as f:
                 info = os.fstat(f.fileno())
                 if stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_size <= 262144:
-                    sys.stdout.buffer.write(f.read(262144))
+                    tray_pixels(f.read(262145))
         sys.exit(0)
     if source:
         icon = source if source.suffix == ".png" and source.stat().st_size <= 262144 else draw_icon(source, 32, icon_cache(), time.monotonic() + 1)
         if icon and icon.stat().st_size <= 262144:
-            sys.stdout.buffer.write(icon.read_bytes())
+            with icon.open("rb") as stream:
+                tray_pixels(stream.read(262145))
     sys.exit(0)
 
 

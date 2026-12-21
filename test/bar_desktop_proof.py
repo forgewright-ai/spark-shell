@@ -79,6 +79,7 @@ import collections
 import ctypes
 import json
 import os
+import select
 from pathlib import Path
 import re
 import resource
@@ -974,6 +975,8 @@ class Desk:
                     "DBUS_SESSION_BUS_ADDRESS": "unix:path=" + str(self.work / "no-bus")})
         if self.pad:
             env["SPARK_SHELL_WINPAD"] = str(self.pad)
+        if TOUCH:
+            env["SPARK_SHELL_FENCE"] = "prove"
         self.env = env
         # sway's lines for the bar, as the template has them: its start, its key, and the resize mode
         template = (REPO / "template/.config/sway/config").read_text().splitlines()
@@ -4119,6 +4122,45 @@ def heat(d):
     d.shell("bar", "hide", "temp")
 
 
+def touch_tray(d):
+    """Wait for the application's callback on each path, including the compact list."""
+    marker = d.run / "spark-shell-bar.probe"
+    receipt = d.run / "tray-actions"
+    receipt.write_text("")
+    marker.touch()
+    clients = []
+    try:
+        d.shell("bar", "right")
+        d.shell("bar", "tray", "on")
+        d.until(lambda s: s.status == "ok" and s.bar().edge == "right" and s.bar().height == H, "integrated rail")
+        for count, target, callback in ((1, "tray-1", "/StatusNotifierItem"), (25, "tray", "/Proof/0")):
+            client = subprocess.Popen([sys.executable, "-I", str(REPO / "test" / "tray_standin.py"), "32", str(receipt), str(count)],
+                                      env=d.env, stdout=subprocess.PIPE)
+            d.children.append(client)
+            clients.append(client)
+            wait_for(lambda: select.select([client.stdout], [], [], 0)[0], "tray registration")
+            assert client.stdout.readline().strip() == b"registered"
+            s = d.until(lambda st: st.find(target), "integrated " + target)
+            x = W - s.bar().width
+            t = s.find(target)
+            d.finger.tap(x + t.mid, t.y + t.h // 2)
+            if count > 1:
+                # Tap the second app. The last row is a hint, the list fills all whole rows.
+                top = min(max(0, t.y - (H // 44 * 44) // 2), H % 44)
+                wait_for(lambda: (224, 64, 32) in d.grab(x - 360, top + 44, 44, 44).colors(), "compact icons")
+                d.finger.tap(x - 100, top + 66)
+            ok(settle(lambda: receipt.read_text().splitlines() == [callback]),
+               "touch: integrated %s activation reaches the intended app" % ("inline" if count == 1 else "compact"), receipt.read_text())
+            receipt.write_text("")
+    finally:
+        marker.unlink(missing_ok=True)
+        for client in clients:
+            client.terminate()
+            client.wait(10)
+        d.shell("bar", "tray", "off")
+        d.shell("bar", "top")
+
+
 def rails(d):
     enter("rails", "four edges through spark-shell, one reservation, no rotation writes")
     d.until(lambda s: s.status == "ok", "the initial bar")
@@ -4149,6 +4191,7 @@ def rails(d):
                "touch: Home opens at the %s corner beside the tray" % edge, d.opened()[before:])
         d.shell("bar", "top")
         d.shell("bar", "tray", "off")
+        touch_tray(d)
         d.touch_off()
         bus.terminate()
         bus.wait(10)

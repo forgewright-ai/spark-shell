@@ -6,7 +6,7 @@ use bar::{Click, Key, MORE};
 pub(super) struct Menu {
     pub(super) press: Option<(f64, f64)>,
     pub(super) extra: Vec<tray::Row>,
-    pub(super) waiting: Option<String>,
+    pub(super) waiting: Option<(String, i32)>,
     pub(super) exported: Option<(String, i32)>,
     pub(super) anchor: String,
     pub(super) selected: String,
@@ -241,8 +241,8 @@ impl App {
                     self.send_tray(notifier::Action::Click(r.id, 1, px as i32, py as i32));
                     return;
                 }
-                if let notifier::Action::Menu(id, _) = &r.action {
-                    m.waiting = Some(id.clone());
+                if let notifier::Action::Menu(id, node) = &r.action {
+                    m.waiting = Some((id.clone(), *node));
                 } else {
                     self.keys_off();
                 }

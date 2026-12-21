@@ -860,6 +860,7 @@ jobs:
             [ "$(grep -cF "ok   $line" "$RUNNER_TEMP/touch.log")" = 2 ] || { echo "touch: the touch steps did not run: $line"; exit 1; }
           done
           for line in "touch: a tap on out's sign mutes" "touch: a second tap unmutes" "touch: a finger arranges a bar module as the mouse does" \
+              "touch: integrated inline activation reaches the intended app" "touch: integrated compact activation reaches the intended app" \
               "touch: Home opens at the right corner beside the tray" "touch: Home opens at the left corner beside the tray" \
               "touch: the on-screen keyboard's sign with a touchscreen plugged in" "touch: the on-screen keyboard's sign gone with the touchscreen"; do
             grep -F "$line" "$RUNNER_TEMP/touch-bar.log" | grep -q "^  ok " || { echo "touch: the bar's touch steps did not run: $line"; exit 1; }

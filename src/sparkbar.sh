@@ -61,10 +61,16 @@ sparkbar_height() {   # -> the bar's height in pixels: 2.25 times its text's, 36
 # the keeper: the bar again when it ends by itself, a crash; a stop on purpose (0) stays a stop, and so do wrong
 # arguments (2), a session that is gone and a bar that ends five times within a minute of its start, where sway's own
 # bar takes the line (sparkbar_fallback)
-SPARKBAR_KEEP='n=0; while :; do t=$(date +%s); "$0" "$@"; rc=$?; case $rc in 0|2) break ;; esac; if { '"$WM_OVER"'; }; then break; fi; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -le 5 ] || { "$SPARK_SHELL" bar fallback; break; }; echo "spark-bar ended ($rc): started again" >&2; sleep 1; if { '"$WM_OVER"'; }; then break; fi; done'
+SPARKBAR_KEEP='n=0; while :; do t=$(date +%s); "$0" "$@"; rc=$?; case $rc in 0|2) break ;; esac; if { '"$WM_OVER"'; }; then break; fi; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1))
+    if [ "$BAR_SNI" = 1 ] && { [ "$rc" = 75 ] || [ "$n" -ge 2 ]; }; then
+        mkdir -p "$BAR_NATIVE" || break
+        BAR_SNI=0 BAR_TRAY_WIDTH=$BAR_NATIVE_WIDTH
+        "$SPARK_SHELL" bar tray --place
+    fi
+    [ "$n" -le 5 ] || { "$SPARK_SHELL" bar fallback; break; }; echo "spark-bar ended ($rc): started again" >&2; sleep 1; if { '"$WM_OVER"'; }; then break; fi; done'
 # Test the integrated host only inside a disposable desktop. Starting
 # the native companion needs no marker or optional library.
-sparkbar_integrated() { [ "${SPARK_SHELL_FENCE:-}" = prove ] && [ -f "$(sparkbar_file probe)" ]; }
+sparkbar_integrated() { [ "${SPARK_SHELL_FENCE:-}" = prove ] && [ -f "$(sparkbar_file probe)" ] && [ ! -d "$(sparkbar_file native)" ]; }
 sparkbar_integrated_ready() {
     sparkbar_integrated && [ "${BAR_TRAY:-no}" = yes ] || return 1
     _sbr_bin=$(sparkbar_cmd) && "$_sbr_bin" --tray-ready && return 0
@@ -80,6 +86,7 @@ sparkbar_run() {   # spark-bar started in its own session, under its keeper; fal
         # BAR_TRAY_WIDTH pixels stay clear at the right end of BAR_TRAY_OUTPUT, for the tray's host
         _sbs=''; [ "$BAR_TRAY" != yes ] || _sbs=$(sparkbar_tray_screen) || _sbs=''
         BAR_TRAY_OUTPUT=${_sbs% *}; BAR_TRAY_WIDTH=0; [ -z "$_sbs" ] || BAR_TRAY_WIDTH=$(( $(sparkbar_height) * SPARKBAR_TRAY_SLOTS ))
+        BAR_NATIVE=$(sparkbar_file native) BAR_NATIVE_WIDTH=$BAR_TRAY_WIDTH; export BAR_NATIVE BAR_NATIVE_WIDTH
         BAR_SNI=0; if [ -n "$_sbs" ] && sparkbar_integrated_ready; then BAR_TRAY_WIDTH=0; BAR_SNI=1; fi; export BAR_SNI
         SPARK_SHELL=$REPO/spark-shell BAR_FONT=$(bar_line_font) BAR_FG=$HEX_FG BAR_ACCENT=$HEX_ACCENT BAR_MUTED=$HEX_MUTED BAR_GROUND=$HEX_BG BAR_LIT=$PANEL_HI BAR_ATTENTION=$PANEL_ATTENTION BAR_INK=$PANEL_INK BAR_ALERT=$HEX_ANSI_1 BAR_ALPHA=$ALPHA
         BAR_REST=idle   # the idle screen's workspaces (layout_idle): the bar is off a screen that shows one

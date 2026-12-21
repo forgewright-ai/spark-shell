@@ -48,10 +48,8 @@ pub(super) struct Link {
     wake: UnixStream,
 }
 impl Link {
-    pub fn send(&mut self, action: Action) {
-        if self.send.try_send(action).is_ok() {
-            let _ = self.wake.write(&[1]);
-        }
+    pub fn send(&mut self, action: Action) -> bool {
+        self.send.try_send(action).is_ok() && self.wake.write(&[1]).is_ok()
     }
 }
 pub(super) fn connect(out: Out) -> Option<Link> {
@@ -68,7 +66,7 @@ pub(super) fn connect(out: Out) -> Option<Link> {
         .ok()?;
     Some(Link { send, wake })
 }
-// Isolated feasibility test using Home icon lookup.
+
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::ptr::{null, null_mut};
 type P = *mut c_void;
@@ -78,73 +76,57 @@ macro_rules! load {
         let $name = *$lib.get::<$ty>(stringify!($name).as_bytes())?;
     )+}
 }
-unsafe extern "C" fn read_png(p: P, dest: *mut u8, len: u32) -> i32 {
-    let data = unsafe { &mut *p.cast::<&[u8]>() };
-    let Some((part, tail)) = data.split_at_checked(len as usize) else { return 10 };
-    unsafe { std::ptr::copy_nonoverlapping(part.as_ptr(), dest, len as usize) };
-    *data = tail;
-    0
+// Serialize Home lookups. A slow theme scan or decoder must never hold
+// the bus dispatch thread. A disappearing owner cancels its own child.
+struct Artwork {
+    child: std::process::Child,
+    socket: UnixStream,
+    bytes: Vec<u8>,
 }
-fn named(name: &str, theme_dir: &str) -> Option<Arc<Image>> {
-    if name.is_empty() || name.len() > 128 || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)) {
-        return None;
+impl Drop for Artwork {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
-    let shell = std::path::PathBuf::from(std::env::var_os("SPARK_SHELL")?);
-    let result = std::process::Command::new("python3")
-        .arg("-I")
-        .arg(shell.parent()?.join("lib/apps.py"))
-        .arg("--tray-icon")
-        .arg(name)
-        .arg(theme_dir)
-        .stdin(std::process::Stdio::null())
-        .output()
-        .ok()?;
-    let bytes = result.stdout;
-    if bytes.len() > 262144 || bytes.get(..8)? != b"\x89PNG\r\n\x1a\n" || bytes.get(12..16)? != b"IHDR" {
-        return None;
-    }
-    let dim = |at| Some(u32::from_be_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize);
-    let (w, h) = (dim(16)?, dim(20)?);
-    if !(1..=128).contains(&w) || !(1..=128).contains(&h) {
-        return None;
-    }
-    decode(&bytes, w, h).ok().flatten()
 }
-fn decode(mut bytes: &[u8], w: usize, h: usize) -> Result<Option<Arc<Image>>, libloading::Error> {
-    // SAFETY: the synchronous callback borrows this bounded buffer until create returns.
-    unsafe {
-        let lib = libloading::Library::new("libcairo.so.2")?;
-        load!(lib,
-            cairo_image_surface_create_from_png_stream:unsafe extern "C" fn(unsafe extern "C" fn(P,*mut u8,u32)->i32,P)->P,
-            cairo_image_surface_get_data:unsafe extern "C" fn(P)->*const u8,
-            cairo_image_surface_get_stride:unsafe extern "C" fn(P)->i32,
-            cairo_image_surface_get_height:unsafe extern "C" fn(P)->i32,
-            cairo_image_surface_get_width:unsafe extern "C" fn(P)->i32,
-            cairo_image_surface_get_format:unsafe extern "C" fn(P)->i32,
-            cairo_surface_destroy:unsafe extern "C" fn(P));
-        let img = cairo_image_surface_create_from_png_stream(read_png, (&raw mut bytes).cast());
-        let p = cairo_image_surface_get_data(img);
-        let format = cairo_image_surface_get_format(img);
-        let mut result = None;
-        if !p.is_null()
-            && matches!(format, 0 | 1)
-            && cairo_image_surface_get_width(img) == w as i32
-            && cairo_image_surface_get_height(img) == h as i32
-            && cairo_image_surface_get_stride(img) == 4 * w as i32
-        {
-            let mut data = Vec::new();
-            for b in std::slice::from_raw_parts(p, w * h * 4).as_chunks::<4>().0 {
-                let [a, r, g, b] = u32::from_ne_bytes(*b).to_be_bytes();
-                let a = if format == 1 { 255 } else { a };
-                data.push(a);
-                for c in [r, g, b] {
-                    data.push((c as u16 * 255 / a.max(1) as u16).min(255) as u8);
-                }
-            }
-            result = Some(Arc::new(Image { w, h, data }));
+impl Artwork {
+    fn start(name: &str, theme_dir: &str) -> Option<Self> {
+        if name.is_empty() || name.len() > 128 || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b)) {
+            return None;
         }
-        cairo_surface_destroy(img);
-        Ok(result)
+        let shell = std::path::PathBuf::from(std::env::var_os("SPARK_SHELL")?);
+        let (socket, output) = UnixStream::pair().ok()?;
+        socket.set_nonblocking(true).ok()?;
+        let child = std::process::Command::new("python3")
+            .arg("-I")
+            .arg(shell.parent()?.join("lib/apps.py"))
+            .arg("--tray-icon")
+            .arg(name)
+            .arg(theme_dir)
+            .stdout(std::os::fd::OwnedFd::from(output))
+            .spawn()
+            .ok()?;
+        Some(Self {
+            child,
+            socket,
+            bytes: Vec::new(),
+        })
+    }
+    fn pending(&mut self) -> bool {
+        const LIMIT: usize = 3 + 128 * 128 * 4;
+        let room = LIMIT - self.bytes.len();
+        (&self.socket)
+            .take(room as u64)
+            .read_to_end(&mut self.bytes)
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::WouldBlock)
+    }
+    fn image(&self) -> Option<Arc<Image>> {
+        let ([w, h], pixels) = self.bytes.split_first_chunk::<2>()?;
+        let (w, h) = (*w as usize, *h as usize);
+        if !(1..=128).contains(&w) || !(1..=128).contains(&h) || pixels.len() != w * h * 4 {
+            return None;
+        }
+        Some(Arc::new(Image { w, h, data: pixels.to_vec() }))
     }
 }
 use std::{
@@ -219,6 +201,7 @@ struct ReadItem {
     attempts: usize,
     due: Instant,
     call: Option<Call>,
+    art: Option<Artwork>,
     again: bool,
 }
 impl ReadItem {
@@ -231,6 +214,7 @@ impl ReadItem {
             attempts: 0,
             due: Instant::now(),
             call: None,
+            art: None,
             again: false,
         }
     }
@@ -264,10 +248,21 @@ pub fn available() -> bool {
 }
 
 fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) -> Result<(), Box<dyn std::error::Error>> {
-    // Experimental transport for the disposable Sway proof only.
+    // SAFETY: all objects stay on this thread. Library outlives the
+    // connection, which outlives every slot. Variadic types follow each
+    // wire signature (including promoted bool and the array count).
+    struct Bus(P, RefMessage);
+    impl Drop for Bus {
+        fn drop(&mut self) {
+            unsafe {
+                (self.1)(self.0);
+            }
+        }
+    }
     unsafe {
         let lib = libloading::Library::new("libsystemd.so.0")?;
         load!(lib,
+            sd_bus_object_path_is_valid:unsafe extern "C" fn(S)->i32,
             sd_bus_open_user:unsafe extern "C" fn(*mut P)->i32,
             sd_bus_request_name:unsafe extern "C" fn(P,S,u64)->i32,
             sd_bus_get_fd:unsafe extern "C" fn(P)->i32,
@@ -304,11 +299,19 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
         if opened < 0 {
             return Err(std::io::Error::from_raw_os_error(-opened).into());
         }
+        let _connection = Bus(bus, sd_bus_flush_close_unref);
         if check {
-            sd_bus_flush_close_unref(bus);
             return Ok(());
         }
-        sd_bus_set_method_call_timeout(bus, 500000);
+        let require = |result: i32| {
+            if result < 0 {
+                Err(std::io::Error::from_raw_os_error(-result))
+            } else {
+                Ok(())
+            }
+        };
+        require(sd_bus_set_method_call_timeout(bus, 500000))?;
+
         let watchers = [c"org.kde.StatusNotifierWatcher", c"org.freedesktop.StatusNotifierWatcher"];
         let interfaces = [c"org.kde.StatusNotifierItem", c"org.freedesktop.StatusNotifierItem"];
         let menu_iface = c"com.canonical.dbusmenu".as_ptr();
@@ -378,21 +381,15 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
         };
         let dbus = c"org.freedesktop.DBus".as_ptr();
         let changed = c"NameOwnerChanged".as_ptr();
-        sd_bus_add_match(
-            bus,
-            null_mut(),
-            c"type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged'".as_ptr(),
-            null_mut(),
-            null_mut(),
-        );
         for signal in [
+            c"type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged'",
             c"type='signal',interface='com.canonical.dbusmenu'",
             c"type='signal',interface='org.kde.StatusNotifierItem'",
             c"type='signal',interface='org.freedesktop.StatusNotifierItem'",
             c"type='signal',sender='org.kde.StatusNotifierWatcher',interface='org.kde.StatusNotifierWatcher'",
             c"type='signal',sender='org.freedesktop.StatusNotifierWatcher',interface='org.freedesktop.StatusNotifierWatcher'",
         ] {
-            sd_bus_add_match(bus, null_mut(), signal.as_ptr(), null_mut(), null_mut());
+            require(sd_bus_add_match(bus, null_mut(), signal.as_ptr(), null_mut(), null_mut()))?;
         }
 
         let mut owned = watchers.map(|w| sd_bus_request_name(bus, w.as_ptr(), 0) > 0);
@@ -547,10 +544,7 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                     }
                 }
                 Attention | Name => {
-                    it.icon = named(&string(c"s"), &read.theme);
-                    if it.icon.is_some() {
-                        return None;
-                    }
+                    read.art = Artwork::start(&string(c"s"), &read.theme);
                     if read.key == Attention {
                         AttentionPixmap
                     } else {
@@ -592,7 +586,7 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
             let _ = out.send(Update::Items(items.iter().filter(|i| !i.passive).cloned().collect()));
         };
         let host = CString::new(format!("org.kde.StatusNotifierHost-{}-1", std::process::id()))?;
-        sd_bus_request_name(bus, host.as_ptr(), 0);
+        require(sd_bus_request_name(bus, host.as_ptr(), 0))?;
         let root = c"/StatusNotifierWatcher".as_ptr();
         // A joining host must see the same identifiers in the snapshot
         // and both membership signals. Unique names cannot be reassigned.
@@ -629,17 +623,7 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
         let mut xml = String::from("<node>");
         for w in watchers {
             xml.push_str(&format!(
-                r#"<interface name="{}">
-                <method name="RegisterStatusNotifierItem"><arg direction="in" type="s"/></method>
-                <method name="RegisterStatusNotifierHost"><arg direction="in" type="s"/></method>
-                <property name="RegisteredStatusNotifierItems" type="as" access="read"/>
-                <property name="IsStatusNotifierHostRegistered" type="b" access="read"/>
-                <property name="ProtocolVersion" type="i" access="read"/>
-                <signal name="StatusNotifierItemRegistered"><arg type="s"/></signal>
-                <signal name="StatusNotifierItemUnregistered"><arg type="s"/></signal>
-                <signal name="StatusNotifierHostRegistered"/>
-                <signal name="StatusNotifierHostUnregistered"/>
-                </interface>"#,
+                r#"<interface name="{}"><method name="RegisterStatusNotifierItem"><arg direction="in" type="s"/></method><method name="RegisterStatusNotifierHost"><arg direction="in" type="s"/></method><property name="RegisteredStatusNotifierItems" type="as" access="read"/><property name="IsStatusNotifierHostRegistered" type="b" access="read"/><property name="ProtocolVersion" type="i" access="read"/><signal name="StatusNotifierItemRegistered"><arg type="s"/></signal><signal name="StatusNotifierItemUnregistered"><arg type="s"/></signal><signal name="StatusNotifierHostRegistered"/><signal name="StatusNotifierHostUnregistered"/></interface>"#,
                 w.to_str()?
             ));
         }
@@ -667,7 +651,6 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                         c"s".as_ptr(),
                         host.as_ptr(),
                     ) >= 0;
-                    eprintln!("host joined {i} {}", joined[i]);
                 }
                 let mut msg = null_mut();
                 if sd_bus_get_property(bus, w, root, w, c"RegisteredStatusNotifierItems".as_ptr(), null_mut(), &mut msg, c"as".as_ptr()) >= 0 {
@@ -676,16 +659,25 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                             it.sources &= !(1 << i);
                         }
                         let mut service: S = null();
-                        while sd_bus_message_read(msg, c"s".as_ptr(), &mut service) > 0 {
+                        for _ in 0..256 {
+                            if sd_bus_message_read(msg, c"s".as_ptr(), &mut service) <= 0 {
+                                break;
+                            }
                             let Ok(text) = CStr::from_ptr(service).to_str() else {
                                 continue;
                             };
                             let (name, path) = text.split_once('/').unwrap_or((text, "StatusNotifierItem"));
+                            if text.len() > 1024 {
+                                continue;
+                            }
                             if let Some(addr) = resolve(name) {
                                 let object = CString::new(format!("/{path}"))?;
+                                if sd_bus_object_path_is_valid(object.as_ptr()) <= 0 {
+                                    continue;
+                                }
                                 if let Some(it) = items.iter_mut().find(|it| it.address == addr && it.path == object) {
                                     it.sources |= 1 << i;
-                                } else {
+                                } else if items.len() < 256 {
                                     register(addr, object, i, &mut items, &mut reads);
                                 }
                             }
@@ -702,6 +694,10 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                 break;
             }
             if !m.is_null() {
+                if sd_bus_message_get_sender(m).is_null() || sd_bus_message_get_path(m).is_null() {
+                    sd_bus_message_unref(m);
+                    continue;
+                }
                 let call = |iface: &CStr, method: &CStr| sd_bus_message_is_method_call(m, iface.as_ptr(), method.as_ptr()) > 0;
                 let signal = |iface: &CStr, method: &CStr| sd_bus_message_is_signal(m, iface.as_ptr(), method.as_ptr()) > 0;
                 if call(c"org.freedesktop.DBus.Introspectable", c"Introspect") {
@@ -739,7 +735,7 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                     .position(|(i, w)| owned[i] && call(w, c"RegisterStatusNotifierItem"))
                 {
                     let mut reg: S = null();
-                    if sd_bus_message_read(m, c"s".as_ptr(), &mut reg) > 0 {
+                    if sd_bus_message_read(m, c"s".as_ptr(), &mut reg) > 0 && items.len() < 256 && CStr::from_ptr(reg).to_bytes().len() <= 1024 {
                         let sender = CStr::from_ptr(sd_bus_message_get_sender(m)).to_str()?.to_owned();
                         let req = CStr::from_ptr(reg);
                         let path = if req.to_bytes().starts_with(b"/") {
@@ -748,6 +744,10 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                             c"/StatusNotifierItem".to_owned()
                         };
                         sd_bus_reply_method_return(m, c"".as_ptr());
+                        if sd_bus_object_path_is_valid(path.as_ptr()) <= 0 {
+                            sd_bus_message_unref(m);
+                            continue;
+                        }
                         let previous = items.iter().position(|it| it.address == sender && it.path == path);
                         let fresh = previous.is_none_or(|at| items[at].sources & (1 << i) == 0);
                         register(sender, path, i, &mut items, &mut reads);
@@ -775,7 +775,7 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                     if let Some(it) = items.iter().find(|it| it.address == sender && it.path == path && it.sources & (1 << i) != 0) {
                         request(&mut reads, it);
                     }
-                } else if sd_bus_message_is_signal(m, dbus, changed) > 0 {
+                } else if sd_bus_message_is_signal(m, dbus, changed) > 0 && CStr::from_ptr(sd_bus_message_get_sender(m)).to_bytes() == b"org.freedesktop.DBus" {
                     let (mut name, mut old, mut new): (S, S, S) = (null(), null(), null());
                     if sd_bus_message_read(m, c"sss".as_ptr(), &mut name, &mut old, &mut new) > 0 {
                         let name = CStr::from_ptr(name);
@@ -784,7 +784,6 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                                 owned[i] = *new == 0 && sd_bus_request_name(bus, name.as_ptr(), 0) > 0;
                                 joined[i] = false;
                                 sync[i] = !owned[i];
-                                eprintln!("watcher {i} recovered {}", owned[i]);
                             }
                         }
                         if *new == 0 {
@@ -822,23 +821,47 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
             let mut changed = false;
             reads.retain(|read| items.iter().any(|item| item.id == read.next.id));
             let mut queued = false;
+            let mut busy = reads.iter().any(|r| r.art.is_some());
+            let mut deferred = false;
             let mut in_flight = reads.iter().filter(|r| r.call.is_some()).count();
             let mut deadline = None::<Instant>;
             reads.retain_mut(|read| {
                 let Some(item) = items.iter_mut().find(|it| it.id == read.next.id) else {
                     return false;
                 };
-                if let Some(call) = read.call.as_ref() {
-                    let m = call.reply.message.get();
-                    if m.is_null() && Instant::now() < read.due {
-                        deadline = Some(deadline.map_or(read.due, |d| d.min(read.due)));
-                        return true;
-                    }
-                    let transient = m.is_null() || matches!(sd_bus_message_get_errno(m), libc::ETIMEDOUT | libc::EHOSTUNREACH | libc::EAGAIN);
-                    let next = if transient { Some(read.key) } else { advance(read, m) };
-                    read.call = None;
-                    in_flight -= 1;
-                    if next == Some(read.key) {
+                if read.art.is_some() || read.call.is_some() {
+                    let artwork = read.art.is_some();
+                    let next = if let Some(art) = read.art.as_mut() {
+                        if art.pending() && Instant::now() < read.due {
+                            deadline = Some(deadline.map_or(read.due, |d| d.min(read.due)));
+                            return true;
+                        }
+                        read.next.icon = art.image();
+                        read.art = None;
+                        busy = false;
+                        read.next.icon.is_none().then_some(read.key)
+                    } else {
+                        let call = read.call.as_ref().unwrap();
+                        let m = call.reply.message.get();
+                        if m.is_null() && Instant::now() < read.due {
+                            deadline = Some(deadline.map_or(read.due, |d| d.min(read.due)));
+                            return true;
+                        }
+                        if busy && matches!(read.key, Property::Name | Property::Attention) {
+                            deferred = true;
+                            return true;
+                        }
+                        let transient = m.is_null() || matches!(sd_bus_message_get_errno(m), libc::ETIMEDOUT | libc::EHOSTUNREACH | libc::EAGAIN);
+                        let next = if transient { Some(read.key) } else { advance(read, m) };
+                        read.call = None;
+                        in_flight -= 1;
+                        next
+                    };
+                    if read.art.is_some() {
+                        busy = true;
+                        read.key = next.unwrap();
+                        read.due = Instant::now() + Duration::from_secs(2);
+                    } else if !artwork && next == Some(read.key) {
                         if !read.retry(Instant::now()) {
                             return false;
                         }
@@ -849,13 +872,6 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                         read.next.sources = item.sources;
                         *item = read.next.clone();
                         changed = true;
-                        eprintln!(
-                            "registration {} menu {:?} icon {} retries {}",
-                            item.id,
-                            item.menu,
-                            item.icon.is_some(),
-                            read.attempts
-                        );
                         if !read.again {
                             return false;
                         }
@@ -892,13 +908,18 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                     events: libc::POLLIN,
                     revents: 0,
                 },
+                libc::pollfd {
+                    fd: reads.iter().find_map(|r| r.art.as_ref()).map_or(-1, |a| a.socket.as_raw_fd()),
+                    events: libc::POLLIN,
+                    revents: 0,
+                },
             ];
-            let timeout = if r > 0 || (queued && in_flight < 16) {
+            let timeout = if (deferred && !busy) || r > 0 || (queued && in_flight < 16) {
                 0
             } else {
                 deadline.map_or(-1, |d| d.saturating_duration_since(Instant::now()).as_millis() as i32 + 1)
             };
-            if libc::poll(fds.as_mut_ptr(), 2, timeout) < 0 || fds[1].revents == 0 {
+            if libc::poll(fds.as_mut_ptr(), 3, timeout) < 0 || fds[1].revents == 0 {
                 continue;
             }
             {
@@ -985,13 +1006,12 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                                     rows = parse_menu(msg).unwrap_or_default();
                                     sd_bus_message_unref(msg);
                                 }
-                                eprintln!("layout {r} choices {}", rows.len());
                             }
                             let _ = out.send(Update::Choices(id, node, rows));
                         }
                         Action::Event(_, id) => {
                             if let Some(p) = menu {
-                                let r = sd_bus_call_method(
+                                sd_bus_call_method(
                                     bus,
                                     dest,
                                     p.as_ptr(),
@@ -1006,7 +1026,6 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                                     0i32,
                                     0u32,
                                 );
-                                eprintln!("event {id} reply {r}");
                             }
                         }
                     }
@@ -1014,7 +1033,6 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
             }
         }
         drop(reads);
-        sd_bus_flush_close_unref(bus);
     }
     Ok(())
 }
