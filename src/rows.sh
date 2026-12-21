@@ -755,6 +755,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($m.value)) // 1), set: {name: "bar_module", arguments: {name: $m.name}}, key: "to", words: ["less", "more"]} | .row_kind = "amount"
                      | (if $m.movable then .place = {up: {name: "bar_move", arguments: {name: $m.name, to: "left"}}, down: {name: "bar_move", arguments: {name: $m.name, to: "right"}}} else . end)
                      | (if $m.page != "" then .more = ((.more // []) + [{name: "bar_settings", arguments: {name: $m.name, page: $m.page}, said: "its settings"}]) else . end)   # its own settings, a page of home (#a5-bar-module-row)
+                     | (if $m.movable then .more = ((.more // []) + [(.place.up + {said: "move earlier"}), (.place.down + {said: "move later"})]) else . end)
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:speed") then   # the speed in words, a value of your own kept among them
                      ($input[($s | ascii_upcase) + "_SPEED"] | tonumber? // 0) as $cur | (([-1, -0.5, 0, 0.5, 1] + [$cur]) | unique) as $v
                      | .step = {values: [$v[] | {shown: ($speeds[tostring] // tostring | tr), sent: tostring}],

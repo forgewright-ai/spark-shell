@@ -13653,10 +13653,10 @@ if [ "$(uname -s)" != Darwin ]; then
         and (.rows[-1] | .text == "reset the bar" and .group == null and .tool == {name: "bar_move", arguments: {name: "default"}})' "$H/brows.json" >/dev/null \
         && ok "provide bar rows, the modules (v0.171): after the section's own rows, each module this machine has under its group, in the bar's order; its value a step left and right change, four values for a level and two for another; its two moves, and none for the time; the last row the shipped order" || bad "bar module rows" "$(jq -c '[.rows[] | select(.step.set.name == "bar_module" or .tool.name == "bar_move")]' "$H/brows.json" 2>&1 | cut -c1-900)"
     jq -e '([.rows[] | select(.step.set.name == "bar_module")]) as $m
-        | ($m[] | select(.step.set.arguments.name == "out") | .more == [{name: "bar_settings", arguments: {name: "out", page: "sound"}, said: "its settings"}])
+        | ($m[] | select(.step.set.arguments.name == "out") | .more[1:] == [(.place.up + {said: "move earlier"}), (.place.down + {said: "move later"})] and .more[0:1] == [{name: "bar_settings", arguments: {name: "out", page: "sound"}, said: "its settings"}])
         and ($m[] | select(.step.set.arguments.name == "clock") | .more == [{name: "bar_settings", arguments: {name: "clock", page: "clock"}, said: "its settings"}])
-        and ($m[] | select(.step.set.arguments.name == "lan") | (.more | map(.arguments.page)) == ["lan"])
-        and ([$m[] | select(.step.set.arguments.name | IN("pad", "cpu", "memory", "temp", "disk", "osk")) | ((.more // []) | length)] | all(. == 0))' "$H/brows.json" >/dev/null \
+        and ($m[] | select(.step.set.arguments.name == "lan") | (.more | map(.arguments.page // empty)) == ["lan"])
+        and ([$m[] | select(.step.set.arguments.name | IN("pad", "cpu", "memory", "temp", "disk", "osk")) | ((.more // []) | map(select(.name=="bar_settings")) | length)] | all(. == 0))' "$H/brows.json" >/dev/null \
         && ok "provide bar rows, a module's own settings (#a5-bar-module-row): out's row has the step that opens the sound page, the time's the clock, the wire's its page; the pad, the vitals and the on-screen keyboard have none" || bad "bar module rows: the settings step"
     a8() { jq -c --argjson i "$1" 'select(.id == $i)' "$H/mcp.arr"; }
     a9() { jq -c --argjson i "$1" 'select(.id == $i)' "$H/mcp.arr2"; }
