@@ -1260,6 +1260,24 @@ pub struct Target {
 }
 
 impl Target {
+    #[cfg(target_os = "linux")]
+    pub(crate) fn tray(id: &str, name: &str, mark: &str, rect: Rect) -> Self {
+        Self::new(
+            id.into(),
+            rect,
+            Kind::Menu,
+            name.into(),
+            Tone::Text,
+            What::Text {
+                glyphs: vec![mark.into()],
+                bold: false,
+            },
+            To::Shell {
+                name: id.into(),
+                instance: String::new(),
+            },
+        )
+    }
     fn new(id: String, rect: Rect, kind: Kind, name: String, tone: Tone, what: What, to: To) -> Target {
         Target {
             id,
@@ -1468,6 +1486,25 @@ fn drop_order(pieces: &[Piece], overflow: &[String]) -> Vec<String> {
 /// What plays (ELASTIC) gives way before any of them, and on every bar: its title takes only the room the pad does
 /// not need, and its sign stays.
 pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
+    layout_run(scene, prefs, m, false)
+}
+
+// Only when even More would disappear beside the compact tray. Home
+// still opens the complete list and no saved workspace count changes.
+#[cfg(target_os = "linux")]
+pub(crate) fn beside_tray(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
+    let full = layout(scene, prefs, m);
+    if !scene.edge.side()
+        && !full.dropped.is_empty()
+        && full.find(MORE).is_none()
+        && full.dropped.iter().any(|id| scene.modules.iter().any(|module| module.name == *id))
+    {
+        return layout_run(scene, prefs, m, true);
+    }
+    full
+}
+
+fn layout_run(scene: &Scene, prefs: &Prefs, m: &Metrics, active_only: bool) -> Layout {
     let (cell, h) = (m.cell.max(1), m.height);
     let mut lay = Layout {
         output: scene.output.to_string(),
@@ -1502,6 +1539,9 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
     // the workspaces' run
     let mut x = cell + m.mark + cell;
     for p in places(scene.workspaces, scene.output, scene.rest, prefs.places()) {
+        if active_only && !p.plate {
+            continue;
+        }
         let rect = Rect::new(x, 0, PLACE_CELLS * cell, h);
         x += PLACE_CELLS * cell;
         if rect.right() > scene.width {
@@ -2142,9 +2182,9 @@ impl Layout {
     }
 
     /// Whether the left button on a target waits for its release: a module's sign, number or text, which a press
-    /// held and moved drags. A gauge that sets a level acts at the press, and so do the bar's own parts.
+    /// held and moved drags. A gauge that sets a level acts at the press, as do shell controls. Tray clicks wait so churn cannot move a held item.
     pub fn waits(&self, target: usize) -> bool {
-        self.part(target).is_some() && self.targets[target].kind != Kind::Level
+        self.targets[target].id.starts_with("tray") || (self.part(target).is_some() && self.targets[target].kind != Kind::Level)
     }
 
     /// The left button let go on the part it was pressed on, `rx`, `ry` inside it: the part by its id, since a
@@ -2193,7 +2233,7 @@ impl Layout {
             Key::Activate if level => KeyAct::Nothing,
             Key::Activate => KeyAct::Do {
                 press: self.act(focus, 1, cx, cy, levels),
-                leave: t.kind != Kind::Toggle && t.id != MORE,
+                leave: t.kind != Kind::Toggle && t.id != MORE && !t.id.starts_with("tray"),
             },
             Key::MoveLeft | Key::MoveRight => match self.part(focus) {
                 Some((module, _)) => KeyAct::Step {
@@ -2203,6 +2243,7 @@ impl Layout {
                 None => KeyAct::Nothing,
             },
             // the right button's click, which opens the module's row in home: home takes the keys itself
+            Key::Actions if t.id.starts_with("tray-") => stay(self.act(focus, 3, cx, cy, levels)),
             Key::Actions if self.part(focus).is_some() => KeyAct::Do {
                 press: self.act(focus, 3, cx, cy, levels),
                 leave: true,
@@ -4461,6 +4502,47 @@ mod tests {
         assert!(named("kb", 563).contains(&"kb".to_string()));
         assert!(!named("", 564).contains(&"kb".to_string()));
         assert_eq!(Prefs::new("", 0, "").with_workspaces("10").overflow, Vec::<String>::new());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn compact_tray_keeps_both_warnings_and_more_in_minimum_space() {
+        let modules = mods(
+            r#"[{"name":"out","group":"sound","sign":"o"},{"name":"mic","group":"sound","sign":"*","state":"records"},{"name":"bat","group":"time","sign":"!","state":"wrong"},{"name":"clock","group":"time","text":"13:29","cells":20}]"#,
+        );
+        for (edge, width) in [(Edge::Top, 296), (Edge::Bottom, 336), (Edge::Left, 220), (Edge::Right, 220)] {
+            let scene = Scene {
+                output: "A",
+                width,
+                edge,
+                status: Status::Ok,
+                modules: &modules,
+                levels: &levels_of(&modules),
+                workspaces: &five(),
+                mode: None,
+                rest: "",
+                home_minimized: false,
+            };
+            let l = beside_tray(&scene, &ten(), &M);
+            assert!(l.targets.iter().any(|t| t.visible));
+            assert_eq!(status_ids(&l), ["mic.name", "more", "bat.name"]);
+            for t in &l.targets {
+                assert!(!l
+                    .targets
+                    .iter()
+                    .any(|other| t.id != other.id && t.rect.contains(other.rect.x as f64, other.rect.y as f64)));
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn both_tray_buttons_hold_their_place_until_release() {
+        let mut layout = lay_with(1200, Status::Ok, &mods(SHEET), &five(), &Prefs::new("", 96, "A"));
+        for id in ["tray-1", "tray"] {
+            layout.targets.push(Target::tray(id, "App", "", Rect::new(1104, 0, 44, 36)));
+            assert!(layout.waits(layout.find(id).unwrap()));
+        }
     }
 
     #[test]

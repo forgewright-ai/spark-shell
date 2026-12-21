@@ -14,7 +14,8 @@ impl Metrics {
 pub(super) fn arrange(mut l: Layout, scene: &Scene, prefs: &Prefs, m: &Metrics, mut pieces: Vec<Piece>) -> Layout {
     let (w, h) = (m.thickness(scene.edge), scene.width);
     let row = m.height.max(44);
-    let gap = m.cell;
+    // Leave the five essential rows intact on a minimum-height rail.
+    let gap = m.cell.min((h - 5 * row).max(0) / 3);
     l.width = w;
     l.height = h;
     let want_pad = scene.modules.iter().any(|p| p.name == PAD_ROOM);

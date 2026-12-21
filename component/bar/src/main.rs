@@ -243,6 +243,14 @@ fn main() -> ExitCode {
         eprintln!("spark-bar: an argument is not UTF-8");
         return ExitCode::from(2);
     };
+    #[cfg(target_os = "linux")]
+    if args == ["--tray-ready"] && std::env::var("SPARK_SHELL_FENCE").as_deref() == Ok("prove") {
+        return if spark_bar::app::tray_available() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
     match parse(&args) {
         Ok(Ask::RailFits(height)) => {
             // Internal check for spark-shell bar left/right. Read fresh Sway output
@@ -495,8 +503,10 @@ fn run() -> Result<(), String> {
         })
         .map_err(|e| format!("event loop: {}", e.error))?;
     app.read_mode();
+    app.start_tray();
     app.start_status();
     let ran = event_loop.run(None, &mut app, |app| {
+        app.finish_tray_update();
         if app.dirty {
             app.draw_all();
         }

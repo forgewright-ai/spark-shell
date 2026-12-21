@@ -62,6 +62,14 @@ sparkbar_height() {   # -> the bar's height in pixels: 2.25 times its text's, 36
 # arguments (2), a session that is gone and a bar that ends five times within a minute of its start, where sway's own
 # bar takes the line (sparkbar_fallback)
 SPARKBAR_KEEP='n=0; while :; do t=$(date +%s); "$0" "$@"; rc=$?; case $rc in 0|2) break ;; esac; if { '"$WM_OVER"'; }; then break; fi; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -le 5 ] || { "$SPARK_SHELL" bar fallback; break; }; echo "spark-bar ended ($rc): started again" >&2; sleep 1; if { '"$WM_OVER"'; }; then break; fi; done'
+# Test the integrated host only inside a disposable desktop. Starting
+# the native companion needs no marker or optional library.
+sparkbar_integrated() { [ "${SPARK_SHELL_FENCE:-}" = prove ] && [ -f "$(sparkbar_file probe)" ]; }
+sparkbar_integrated_ready() {
+    sparkbar_integrated && [ "${BAR_TRAY:-no}" = yes ] || return 1
+    _sbr_bin=$(sparkbar_cmd) && "$_sbr_bin" --tray-ready && return 0
+    return 1
+}
 sparkbar_run() {   # spark-bar started in its own session, under its keeper; false when none can run here
     _sbc=$(sparkbar_cmd) || return 1
     theme_load 2>/dev/null || :
@@ -72,6 +80,7 @@ sparkbar_run() {   # spark-bar started in its own session, under its keeper; fal
         # BAR_TRAY_WIDTH pixels stay clear at the right end of BAR_TRAY_OUTPUT, for the tray's host
         _sbs=''; [ "$BAR_TRAY" != yes ] || _sbs=$(sparkbar_tray_screen) || _sbs=''
         BAR_TRAY_OUTPUT=${_sbs% *}; BAR_TRAY_WIDTH=0; [ -z "$_sbs" ] || BAR_TRAY_WIDTH=$(( $(sparkbar_height) * SPARKBAR_TRAY_SLOTS ))
+        BAR_SNI=0; if [ -n "$_sbs" ] && sparkbar_integrated_ready; then BAR_TRAY_WIDTH=0; BAR_SNI=1; fi; export BAR_SNI
         SPARK_SHELL=$REPO/spark-shell BAR_FONT=$(bar_line_font) BAR_FG=$HEX_FG BAR_ACCENT=$HEX_ACCENT BAR_MUTED=$HEX_MUTED BAR_GROUND=$HEX_BG BAR_LIT=$PANEL_HI BAR_ATTENTION=$PANEL_ATTENTION BAR_INK=$PANEL_INK BAR_ALERT=$HEX_ANSI_1 BAR_ALPHA=$ALPHA
         BAR_REST=idle   # the idle screen's workspaces (layout_idle): the bar is off a screen that shows one
         BAR_WORKSPACE_WORD=$(tl workspace)   # a workspace's name as a control, in the person's language: the bar has no catalog
@@ -154,6 +163,7 @@ sparkbar_keys() {   # Super+equal: the keyboard on the bar
 sparkbar_tray_screen() { wm_live && wm_here || return 1; wm_outputs | jq -r '[.[] | select(.active)][0] | "\(.name) \(.rect.width)"' 2>/dev/null | grep -x '[^ ]* [0-9][0-9]*'; }   # -> the first screen on: NAME WIDTH
 sparkbar_tray_place() { locked "$(sparkbar_file tray.lock)" "tray" 10 sparkbar_tray_one "${1:-}" || :; }   # one maker at a time: two close together left two hosts
 sparkbar_tray_one() {   # sparkbar_tray_one [PLACE] -- the host at its place, made anew; none where the tray is off, or the bar hidden. With PLACE, the loop's, nothing where another made it meanwhile
+    if sparkbar_integrated_ready; then wm_bar_end "$WM_TRAY"; return 0; fi
     [ -z "$1" ] || [ "$1" != "$(cat "$(sparkbar_file tray)" 2>/dev/null)" ] || return 0
     [ "$BAR_TRAY" = yes ] && sparkbar_draws || { wm_bar_end "$WM_TRAY"; return 0; }
     _sts=$(sparkbar_tray_screen) || return 0
@@ -166,6 +176,7 @@ sparkbar_tray_one() {   # sparkbar_tray_one [PLACE] -- the host at its place, ma
     printf '%s %s\n' "$_sts" "$_sth" > "$(sparkbar_file tray)"   # last: a maker that was ended before here leaves it to the next loop, which ends the hosts it left
 }
 sparkbar_tray_follow() {   # the status loop's: the host follows its screen's width and the bar's height; kept once for each, so nothing repeats
+    [ "${BAR_SNI:-0}" != 1 ] || return 0
     [ "$(bar_style BAR_TRAY no)" = yes ] || return 0
     _stn=$(sparkbar_tray_screen) || return 0
     _stn="$_stn $(sparkbar_height)"; _sto=$(cat "$(sparkbar_file tray)" 2>/dev/null) || _sto=''

@@ -581,6 +581,32 @@ def request(data):
     raise ValueError("Unknown application operation")
 
 
+if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "--tray-icon":
+    # Prefer Home's icon index. For an application-private PNG, restrict
+    # fallback to home or the session runtime directory, no links, regular files only.
+    name, folder = sys.argv[2:]
+    if not ICON_NAME.fullmatch(name) or "/" in name:
+        sys.exit(1)
+    source = icon_source(name, 32, icon_index())
+    if not source and folder.startswith("/"):
+        path = Path(folder) / (name + ".png")
+        roots = [Path.home()]
+        runtime = os.environ.get("XDG_RUNTIME_DIR")
+        if runtime and os.path.isabs(runtime) and runtime != "/":
+            roots.append(Path(runtime))
+        if path.resolve() == path and any(path.is_relative_to(root) for root in roots) and path.is_file():
+            with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as f:
+                info = os.fstat(f.fileno())
+                if stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_size <= 262144:
+                    sys.stdout.buffer.write(f.read(262144))
+        sys.exit(0)
+    if source:
+        icon = source if source.suffix == ".png" and source.stat().st_size <= 262144 else draw_icon(source, 32, icon_cache(), time.monotonic() + 1)
+        if icon and icon.stat().st_size <= 262144:
+            sys.stdout.buffer.write(icon.read_bytes())
+    sys.exit(0)
+
+
 if __name__ == "__main__":
     try:
         raw = sys.stdin.read(65537)

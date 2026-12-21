@@ -958,6 +958,7 @@ bar_follow() {   # bar_follow BEFORE -- the files, and the running session, as t
     layout_refit_soon   # the windows the keys placed take their places on the area the bar leaves them, once it stands
 }
 bar_side_ready() {
+    ! sparkbar_integrated_ready || return 0
     case $(bar_place) in left|right) ;; *) return 0 ;; esac
     wm_up || return 0
     sparkbar_wait
