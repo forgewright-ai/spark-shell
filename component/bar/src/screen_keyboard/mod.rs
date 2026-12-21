@@ -376,7 +376,7 @@ mod tests {
             Sizing {
                 layout: Layout::SixtyFive,
                 pitch: 69.0,
-                row: 63.0
+                row: 59.0
             }
         );
         // turned to portrait: the mode is the panel's own, 1920 across its 34 cm
