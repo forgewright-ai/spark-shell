@@ -3786,6 +3786,20 @@ class Live(Desk):
         return wait_for(lambda: self.node(self.ruled.pid)["name"] == "RULED %d" % n, "the ruled window's title %d" % n)
 
 
+def tray_bus(d):
+    """A session bus at the address this sway was started with, so the tray's host reaches it. Its data folders are
+    empty: it finds no service file, so nothing on it is started by a name, and no notifications server comes up
+    while the tray's items run."""
+    none = d.work / "no-services"
+    none.mkdir(exist_ok=True)
+    bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--address=" + d.env["DBUS_SESSION_BUS_ADDRESS"]],
+                           env=dict(d.env, XDG_DATA_HOME=str(none), XDG_DATA_DIRS=str(none)),
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    d.children.append(bus)
+    wait_for(lambda: (d.work / "no-bus").exists(), "the tray's session bus")
+    return bus
+
+
 def live(d):
     """The bar hidden, shown, moved, and the tray switched, with no reload."""
     enter("live", "two screens, each with its own picture: the bar hidden, shown, moved and the tray switched reload nothing")
@@ -3861,19 +3875,6 @@ def live(d):
         settle(lambda: len(d.programs("swaybg")) == 1 and d.programs("swaybg") != was["drawer"] and d.pictures() == was["pictures"] and seen_there(), 15)
         settled()
 
-
-    def tray_bus():
-        """A session bus at the address this sway was started with, so the tray's host reaches it. Its data folders are
-        empty: it finds no service file, so nothing on it is started by a name, and no notifications server comes up
-        while the tray's items run."""
-        none = d.work / "no-services"
-        none.mkdir(exist_ok=True)
-        bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--address=" + d.env["DBUS_SESSION_BUS_ADDRESS"]],
-                               env=dict(d.env, XDG_DATA_HOME=str(none), XDG_DATA_DIRS=str(none)),
-                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        d.children.append(bus)
-        wait_for(lambda: (d.work / "no-bus").exists(), "the tray's session bus")
-        return bus
 
     def tray_items():
         """The tray with what an app puts in it (#a4-tray): a stand-in item, a hostile one, then a real app's icon across a
@@ -4048,7 +4049,7 @@ def live(d):
     reread()
     good, saw = hidden()
     ok(good and d.bars(False) == ["spark-line"], "a real reload with the bar hidden: the config's own bar runs the line, alone", (saw, d.lines.read_text()))
-    bus = tray_bus()   # before the host starts: it reaches the bus sway was started with
+    bus = tray_bus(d)   # before the host starts: it reaches the bus sway was started with
     said = verb("on", "--desktop")
     good, saw = stands("top", 1)
     ok(said.returncode == 0 and good, "spark-shell bar on --desktop after it: the bar and one host, and the config's bar that ran the line has ended", (said.said[-200:], saw))
@@ -4122,6 +4123,27 @@ def rails(d):
     enter("rails", "four edges through spark-shell, one reservation, no rotation writes")
     d.until(lambda s: s.status == "ok", "the initial bar")
     terminal = d.terminal("rail-proof")
+    if TOUCH:
+        # The native companion and Home meet at the top corners. Keep the touchscreen's original
+        # mapped size for these taps, before the orientation checks change it.
+        bus = tray_bus(d)
+        d.touch_on()
+        d.shell("bar", "tray", "on")
+        for edge in ("right", "left"):
+            d.shell("bar", edge)
+            s = d.until(lambda st: st.status == "ok" and st.bar().edge == edge, "the rail beside the native tray")
+            width = s.bar().width
+            area = (width if edge == "left" else 0, BAR, W - width, H - BAR)
+            ok(settle(lambda: d.area() == area), "touch: the companion leaves the %s rail clear" % edge, (d.area(), area))
+            before = len(d.opened())
+            d.finger.tap(width // 2 if edge == "left" else W - width // 2, BAR // 2)
+            ok(settle(lambda: any(line.endswith("spark-shell dialog") for line in d.opened()[before:]), 10),
+               "touch: Home opens at the %s corner beside the tray" % edge, d.opened()[before:])
+        d.shell("bar", "top")
+        d.shell("bar", "tray", "off")
+        d.touch_off()
+        bus.terminate()
+        bus.wait(10)
     for edge in ("right", "left"):
         result = d.shell("bar", edge)
         ok(result.returncode == 0, "spark-shell bar " + edge, result.said)
