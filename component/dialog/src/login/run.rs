@@ -353,7 +353,7 @@ impl Face {
 #[cfg(target_os = "linux")]
 mod own {
     use super::{Ev, Login, Palette};
-    use spark_dialog::card::Card;
+    use spark_dialog::card::{self, Card};
     use spark_dialog::keypad;
     use spark_dialog::session::Layout;
     use spark_dialog::window::{self, Handle, Out, Setup};
