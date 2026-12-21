@@ -2,7 +2,7 @@
 
 ## vnext
 
-- the built-in screen comes back at login and on the desktop when unplugging the last monitor leaves every screen off.
+- the built-in screen comes back at login and on the desktop if you unplug the last external screen and none are on.
 
 ## v0.233
 
