@@ -4055,6 +4055,13 @@ def live(d):
     ok(said.returncode == 0 and good, "spark-shell bar on --desktop after it: the bar and one host, and the config's bar that ran the line has ended", (said.said[-200:], saw))
     untouched("the bar shown after a reload, the tray on")
     tray_items()
+    said = verb("right")
+    host = settle(lambda: d.bars(True), 5) or []
+    conf = json.loads(d.sway("-r", "-t", "get_bar_config", host[0])) if host else {}
+    ok(said.returncode == 0 and len(host) == 1 and conf.get("mode") == "dock" and conf.get("position") == "top"
+       and conf.get("outputs") == [first["name"]] and not conf.get("gaps", {}).get("left"),
+       "the native companion uses the row Sway leaves beside the rail, with no inline gap to clip the app icons", (said.said[-200:], conf))
+    verb("top")
     said = verb("tray", "off")
     good, saw = stands("top", 0)
     ok(said.returncode == 0 and good and d.bar_env().get("BAR_TRAY_WIDTH") == "0", "spark-shell bar tray off: no host, and no strip of the bar's kept clear", (said.said[-200:], saw))
