@@ -4276,12 +4276,14 @@ def docks(d):
         d.layout()
         time.sleep(0.3)
         d.shot("keyboard-ready")
-        d.click(1320, top + 16)
+        strip = 54
+        d.click(1320, top + strip // 2)
         floated = settle(lambda: d.area(space) == before)
         ok(floated and d.sway_focus() == target, "float leaves the terminal focused and restores the workspace", d.sway_focus())
         if floated:
             time.sleep(0.3)
-            d.move(432, mid + 16)
+            # Hold the title well beyond the grip. Only its band moves the keyboard here.
+            d.move(820, mid + strip // 2)
             d.button(True)
             d.move(12, mid + height // 2)
             time.sleep(0.3)
@@ -4289,24 +4291,24 @@ def docks(d):
             d.button(False)
             place = d.run / "spark-shell-bar.keyboard.place"
             snapped = settle(lambda: place.exists() and place.read_text().startswith("left "))
-            ok(snapped and d.sway_focus() == target, "dragging the grip snaps left without taking focus", d.sway_focus())
+            ok(snapped and d.sway_focus() == target, "dragging the band snaps left without taking focus", d.sway_focus())
             if snapped:
                 time.sleep(0.3)
                 d.shot("keyboard-snapped")
                 # The grab is at the top. Releasing it at the middle puts the snapped top near that point.
                 bounds = d.run / "spark-shell-bar.keyboard.bounds"
                 y = before[1] + int(bounds.read_text().split()[1])
-                d.click(981, y + 16)
+                d.click(981, y + strip // 2)
                 ok(settle(lambda: d.area(space) == after) and d.sway_focus() == target, "one tap redocks with focus intact", d.sway_focus())
         if d.area(space) == after:
             time.sleep(0.3)
-            row = (height - 34 - 5) // 5
-            d.click(1143, top + 34 + 4 * row + row // 2)
+            row = (height - strip - 5) // 5
+            d.click(1143, top + strip + 4 * row + row // 2)
             d.shot("keyboard-fn")
             for _ in range(2):
-                d.click(1286, top + 34 + row // 2)
+                d.click(1286, top + strip + row // 2)
             ok(settle(lambda: heard.read_bytes() == b"\x1b[24~="), "fn then = sends f12 once, then = to the same terminal", heard.stat().st_size)
-            d.move(546, top + 34 + 2 * row + row // 2)
+            d.move(546, top + strip + 2 * row + row // 2)
             d.button(True)
             repeated = settle(lambda: heard.read_bytes().endswith(b"aaa"), 4)
             d.button(False)
@@ -4314,6 +4316,8 @@ def docks(d):
             size = heard.stat().st_size
             time.sleep(0.3)
             ok(repeated and heard.stat().st_size == size, "a held letter repeats and stops on release", size)
+            d.click(1460, top + strip // 2)
+            ok(settle(lambda: d.area(space) == before) and d.sway_focus() == target, "hide restores the workspace without taking focus", d.sway_focus())
     said = d.shell("desktop", "keyboard", "screen", "off")
     at = time.time()
     while time.time() - at < 10 and d.area(space) != before:

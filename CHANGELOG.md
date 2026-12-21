@@ -1,5 +1,24 @@
 # Changelog
 
+## vnext
+
+- put the bar on the left or right. winpad and the floating keyboard snap beside it.
+- home has a larger touch target on the bar. open more to reach controls that no longer fit.
+- drag a dotted grip or use the bar settings to move a control earlier or later.
+
+## v0.233.2
+
+- unlock uses the same touch keyboard as login, including the number pad for a pin.
+- drag the floating keyboard by its band, or turn the band off in settings and use the grip.
+- float, redock and hide are larger touch keys with their own signs.
+- the login keyboard has the desktop keyboard's solid background, including the space between keys.
+- the console keeps the login screen's background color while the desktop starts.
+- when a new desktop theme needs approval to reach the login screen, settings offers to update it or leave it as it is.
+
+## v0.233.1
+
+- the built-in screen comes back at login and on the desktop if you unplug the last external screen and none are on.
+
 ## v0.233
 
 - drag the keyboard by its grip to float or snap it. tap the square to put it back at the foot.
