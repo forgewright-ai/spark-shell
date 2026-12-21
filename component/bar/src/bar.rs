@@ -57,7 +57,7 @@ const PART_GAP: i32 = 1;
 pub const ELASTIC: &str = "media";
 /// The module that stands in the bar's center, never in the status: a running timer. Its start and its end move
 /// no other piece (#407).
-pub const CENTER: &str = "timer";
+pub const TIMER: &str = "timer";
 /// A text cut for that room says four cells at least: with fewer it is left out, and the sign stands alone.
 const TEXT_LEAST: i32 = 4;
 /// The pad's cells that what plays leaves room for, at most: a pad with more windows folds them while a title shows.
@@ -1328,6 +1328,7 @@ pub struct Layout {
     pub apps: Rect,
     pub targets: Vec<Target>,
     pub grips: Vec<Grip>,
+    pub module_grips: Vec<Grip>,
     pub fixed: Vec<Draw>,
     pub dropped: Vec<String>,
 }
@@ -1400,7 +1401,11 @@ fn drop_order(pieces: &[Piece], overflow: &[String]) -> Vec<String> {
     let named = |p: &&Piece| overflow.iter().position(|o| *o == p.m.name);
     let may: Vec<&Piece> = pieces
         .iter()
-        .filter(|p| !STAYS.contains(&p.m.name.as_str()) && (p.m.group != TIME || named(p).is_some()))
+        .filter(|p| {
+            !matches!((p.m.name.as_str(), p.m.state), ("mic", State::Records) | ("bat", State::Wrong))
+                && !STAYS.contains(&p.m.name.as_str())
+                && (p.m.group != TIME || named(p).is_some())
+        })
         .collect();
     let mut order: Vec<&Piece> = may.iter().copied().filter(|p| named(p).is_none()).collect();
     let mut rest: Vec<&Piece> = may.iter().copied().filter(|p| named(p).is_some()).collect();
@@ -1454,14 +1459,14 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
         name: MENU.into(),
         instance: String::new(),
     };
-    // home's menu: an icon's square, the size of the status's icons, in the middle of the mark's room
-    let side = m.icon();
+    // Home owns the padding at both sides of its mark.
+    let side = m.mark.min(h - 2 * m.inset());
     let menu = Rect::new(cell + (m.mark - side) / 2, (h - side) / 2, side, side);
     lay.targets.push(Target::new(
         "menu".into(),
-        Rect::new(cell, 0, m.mark, h),
+        Rect::new(0, 0, 2 * cell + m.mark, h),
         Kind::Menu,
-        "home".into(),
+        "Home".into(),
         Tone::Text,
         What::Menu {
             rect: menu,
@@ -1504,7 +1509,7 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
             let control = module.pinned && level.is_some();
             let icon = crate::icons::shapes(&module.icon).is_some();
             // a running timer's count is a number, drawn and rolled as a pinned level's is
-            let counts = module.name == CENTER && module.reading.is_some();
+            let counts = module.name == TIMER && module.reading.is_some();
             let piece = Piece {
                 m: module,
                 key,
@@ -1521,8 +1526,6 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
             }
         }
     }
-    // the timer stands in the center, out of the status: the status is fitted without it
-    let center = pieces.iter().position(|p| p.m.name == CENTER).map(|i| pieces.remove(i));
     // the pad's room, while it stands here: one cell after the run, then its grip and one cell (the pad's lengths at
     // the bar's text, 20 and 36 at 16 px, as the bar is 36 high: 14 ninths of the height, and 2 for their rounding)
     let room = scene
@@ -1573,6 +1576,21 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
         dropped.push(name);
         more = true;
     }
+    // If even Time cannot fit, keep access to the displaced controls and any live warnings.
+    if !fits(status_cells(&pieces, more)) {
+        pieces.retain_mut(|p| {
+            if matches!((p.m.name.as_str(), p.m.state), ("mic", State::Records) | ("bat", State::Wrong)) {
+                if p.icon || !p.sign.is_empty() {
+                    p.text = 0;
+                }
+                true
+            } else {
+                dropped.push(p.m.name.clone());
+                more = true;
+                false
+            }
+        });
+    }
     let note = match scene.status {
         Status::Loading => Some(ELLIPSIS),
         Status::Error => Some(WARNING),
@@ -1609,26 +1627,6 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
     }
     // the room for the pad's windows: from one cell after the run
     lay.apps = Rect::new(run_end + cell, 0, (room_end - run_end - cell).max(0), h);
-    // the timer in the bar's center, where it clears the run, the pad's room as what plays keeps it, the mode's name
-    // and the status by a group's gap; else it is left out, and nothing moves for it
-    if let Some(p) = center {
-        // placed by its widest count, hours and minutes, so its sign stays put when the count changes its form
-        let w = (p.cells()
-            + if p.number {
-                number_cells(&[String::from("h")]) - number_cells(&p.m.units())
-            } else {
-                0
-            })
-            * cell;
-        let at = (scene.width - w) / 2;
-        let pad = room.map_or(0, |r| least + (r.cells.clamp(1, PAD_MOST) - 1) * h);
-        if at >= run_end + GROUP_GAP * cell + pad && at + w + GROUP_GAP * cell <= room_end {
-            parts(&mut lay, scene, &p, at);
-        } else {
-            dropped.push(p.m.name.clone());
-        }
-    }
-
     let mut x = start;
     if let (Some(sign), true) = (note, cells > 0) {
         lay.fixed.push(Draw::Glyph {
@@ -1640,24 +1638,33 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
             shift: 0.0,
         });
     }
-    if more {
-        let dots = What::Text {
-            glyphs: vec![ELLIPSIS.into()],
-            bold: false,
-        };
-        lay.targets.push(Target::new(
-            MORE.into(),
-            Rect::new(x, 0, cell, h),
-            Kind::Open,
-            MORE.into(),
-            Tone::Dim,
-            dots,
-            home(),
-        ));
-        x += (1 + GROUP_GAP) * cell;
-    }
     let mut before: Option<&Module> = None;
-    for p in &pieces {
+    // Insert the overflow control at the boundary of the fixed group, even if Time is empty.
+    let split = pieces.iter().position(|p| p.m.group == TIME).unwrap_or(pieces.len());
+    for i in 0..=pieces.len() {
+        if more && i == split {
+            if before.is_some() {
+                x += GROUP_GAP * cell;
+            }
+            lay.targets.push(Target::new(
+                MORE.into(),
+                Rect::new(x, 0, cell, h),
+                Kind::Open,
+                "More".into(),
+                Tone::Text,
+                What::Text {
+                    glyphs: vec![ELLIPSIS.into()],
+                    bold: false,
+                },
+                To::Shell {
+                    name: MORE.into(),
+                    instance: String::new(),
+                },
+            ));
+            x += (1 + GROUP_GAP) * cell;
+            before = None;
+        }
+        let Some(p) = pieces.get(i) else { break };
         if let Some(b) = before {
             x += gap(b, p.m) * cell;
         }
@@ -1673,6 +1680,15 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
                 line: Rect::new(x - room + (room - wide + 1) / 2, top, wide, h - 2 * top),
                 rect: Rect::new(x - room + reach, 0, (room - 2 * reach).max(0), h),
                 movable: p.m.group != TIME,
+            });
+        }
+        if before.is_some_and(|b| b.group == p.m.group && b.group != TIME) {
+            lay.module_grips.push(Grip {
+                group: p.m.group.clone(),
+                modules: vec![p.m.name.clone()],
+                movable: true,
+                line: Rect::new(x - cell, 0, 1, h),
+                rect: Rect::new(x - cell - cell / 2, 0, cell, h),
             });
         }
         before = Some(p.m);
@@ -2011,7 +2027,11 @@ impl Layout {
     /// The chip under a part the pointer is on, the plate's height: a place's own three cells, and no wider;
     /// any other part's width and half a cell at each side.
     pub fn chip(&self, t: &Target) -> Rect {
-        let half = if matches!(t.what, What::Place { .. }) { 0 } else { self.cell / 2 };
+        let half = if matches!(t.what, What::Place { .. } | What::Menu { .. }) {
+            0
+        } else {
+            self.cell / 2
+        };
         self.boxed(Rect::new(t.rect.x - half, 0, t.rect.w + 2 * half, self.height))
     }
 
@@ -2125,7 +2145,7 @@ impl Layout {
             Key::Activate if level => KeyAct::Nothing,
             Key::Activate => KeyAct::Do {
                 press: self.act(focus, 1, cx, cy, levels),
-                leave: t.kind != Kind::Toggle,
+                leave: t.kind != Kind::Toggle && t.id != MORE,
             },
             Key::MoveLeft | Key::MoveRight => match self.part(focus) {
                 Some((module, _)) => KeyAct::Step {
@@ -2261,14 +2281,21 @@ impl Layout {
     /// in the plate's digits' tone and its own thickness higher.
     pub fn frame(&self, v: &View) -> Vec<Draw> {
         let mut out = self.fixed.clone();
-        // the groups' grips: dim, and the accent on the group the keys are on, as the pad's grip is while it has them
-        let keys_on = v.focus.and_then(|i| self.part(i)).map(|(m, _)| m);
-        for g in &self.grips {
-            let on = keys_on.is_some_and(|m| g.modules.iter().any(|n| n == m));
-            out.push(Draw::Fill {
-                rect: g.line,
-                tone: if on { Tone::Accent } else { Tone::Dim },
-            });
+        for g in self.grips.iter().chain(&self.module_grips).filter(|g| g.movable) {
+            let on = |i| self.part(i).is_some_and(|(name, _)| g.modules.iter().any(|m| m == name));
+            let focused = v.focus.is_some_and(on);
+            if g.modules.len() > 1 && v.focus.or(v.hover).and_then(|i| self.part(i)).is_some_and(|(m, _)| m != g.modules[0]) {
+                continue;
+            }
+            if focused || v.hover.is_some_and(on) {
+                let dot = self.stroke();
+                for i in -1..=1 {
+                    out.push(Draw::Fill {
+                        rect: Rect::new(g.line.x - dot / 2, (self.height - dot) / 2 + i * dot * 3, dot, dot),
+                        tone: if focused { Tone::Accent } else { Tone::Dim },
+                    });
+                }
+            }
         }
         let hover = v.hover.filter(|i| self.targets.get(*i).is_some_and(|t| !matches!(t.what, What::Plate(_))));
         let dragged = |t: &Target| {
@@ -2277,6 +2304,9 @@ impl Layout {
         };
         for (i, t) in self.targets.iter().enumerate() {
             if dragged(t) {
+                if t.state == State::Records {
+                    continue;
+                }
                 // what is dragged keeps its place, dim: nothing moves until it is let go
                 self.show(&Target { tone: Tone::Dim, ..t.clone() }, false, v, &mut out);
             } else if hover != Some(i) {
@@ -2894,13 +2924,13 @@ mod tests {
         let menu = &l.targets[0];
         assert_eq!(
             (menu.id.as_str(), menu.rect, menu.kind, menu.name.as_str()),
-            ("menu", Rect::new(10, 0, 24, 36), Kind::Menu, "home")
+            ("menu", Rect::new(0, 0, 44, 36), Kind::Menu, "Home")
         );
         // an icon's square, 16 px, in the middle of the mark's room: 14 to 30 across, 10 to 26 down
         assert_eq!(
             menu.what,
             What::Menu {
-                rect: Rect::new(14, 10, 16, 16),
+                rect: Rect::new(10, 6, 24, 24),
                 minimized: false
             }
         );
@@ -2918,18 +2948,18 @@ mod tests {
         let bars = |l: &Layout, hover: Option<usize>| {
             let f = l.frame(&View { hover, ..view(&levels) });
             f.into_iter()
-                .filter(|d| matches!(d, Draw::Badge { .. }) || matches!(d, Draw::Fill { rect, .. } if rect.x == 16))
+                .filter(|d| matches!(d, Draw::Badge { .. }) || matches!(d, Draw::Fill { rect, .. } if rect.x == 13))
                 .collect::<Vec<_>>()
         };
-        let three = [11, 17, 23].map(|y| fill(Rect::new(16, y, 12, 2), Tone::Text));
+        let three = [8, 16, 25].map(|y| fill(Rect::new(13, y, 18, 3), Tone::Text));
         assert_eq!(bars(&l, None), three.to_vec(), "open: three bars, no count");
         l.targets[0].what = What::Menu {
-            rect: Rect::new(14, 10, 16, 16),
+            rect: Rect::new(10, 6, 24, 24),
             minimized: true,
         };
         let mut minimized = three.to_vec();
         minimized.push(Draw::Badge {
-            rect: Rect::new(14, 10, 16, 16),
+            rect: Rect::new(10, 6, 24, 24),
             chip: false,
         });
         assert_eq!(bars(&l, None), minimized, "the count after the bars, over them");
@@ -2938,7 +2968,7 @@ mod tests {
         assert_eq!(
             on_chip.last(),
             Some(&Draw::Badge {
-                rect: Rect::new(14, 10, 16, 16),
+                rect: Rect::new(10, 6, 24, 24),
                 chip: true
             })
         );
@@ -3570,33 +3600,32 @@ mod tests {
         assert_eq!((M.icon(), Metrics { cell: 8, height: 27, mark: 18 }.icon()), (16, 12));
     }
     #[test]
-    fn each_groups_grip_is_a_dim_line_and_the_accent_on_the_group_the_keys_are_on() {
-        // the sheet: the keyboard's text ends at 1080, the time starts at 1110, its grip's line at 1095 from 9 to 27;
-        // the grips are drawn first, under everything else, and nothing else stands fixed
+    fn movable_grips_only_show_on_hover_or_focus() {
         let l = sheet(1200);
         let levels = levels_of(&mods(SHEET));
-        let lines = |l: &Layout, v: &View| l.frame(v).into_iter().take(l.grips.len()).collect::<Vec<_>>();
-        let line = |x: i32, tone: Tone| fill(Rect::new(x, 9, 1, 18), tone);
-        assert_eq!(l.fixed, []);
-        assert_eq!(
-            lines(&l, &view(&levels)),
-            [line(725, Tone::Dim), line(825, Tone::Dim), line(995, Tone::Dim), line(1095, Tone::Dim)]
-        );
-        // the keys on the microphone: the sound's grip is the accent, as the pad's is while it has the keys
-        let keys = View {
-            focus: l.find("mic.name"),
-            ..view(&levels)
+        let dots = |v: &View| {
+            l.frame(v)
+                .into_iter()
+                .filter(|d| matches!(d, Draw::Fill{rect,..} if rect.w==2 && rect.h==2))
+                .count()
         };
-        assert_eq!(
-            lines(&l, &keys),
-            [line(725, Tone::Dim), line(825, Tone::Accent), line(995, Tone::Dim), line(1095, Tone::Dim)]
-        );
-        // on a workspace no grip is lit
-        let run = View {
-            focus: l.find("workspace:1"),
-            ..view(&levels)
-        };
-        assert!(lines(&l, &run).iter().all(|d| matches!(d, Draw::Fill { tone: Tone::Dim, .. })));
+        assert_eq!(dots(&view(&levels)), 0);
+        for (id, n) in [("mic.name", 3), ("clock.text", 0), ("workspace:1", 0)] {
+            assert_eq!(
+                dots(&View {
+                    focus: l.find(id),
+                    ..view(&levels)
+                }),
+                n
+            );
+            assert_eq!(
+                dots(&View {
+                    hover: l.find(id),
+                    ..view(&levels)
+                }),
+                n
+            );
+        }
         // the time's grip follows the time, not the width
         assert_eq!(sheet(1920).grips.last().map(|g| g.line.x), Some(1815));
         // the time alone has its grip too; with the three dots, it stands between them and the time
@@ -3775,9 +3804,9 @@ mod tests {
         assert_eq!(
             (l.targets[0].rect, l.targets[0].what.clone()),
             (
-                Rect::new(8, 0, 18, 27),
+                Rect::new(0, 0, 34, 27),
                 What::Menu {
-                    rect: Rect::new(11, 7, 12, 12),
+                    rect: Rect::new(8, 4, 18, 18),
                     minimized: false
                 }
             )
@@ -3815,7 +3844,7 @@ mod tests {
         assert_eq!((l.chip(bt), l.line(bt)), (Rect::new(652, 3, 16, 21), Rect::new(652, 22, 16, 2)));
         assert_eq!(
             (l.chip(target(&l, "out.gauge")), l.chip(target(&l, "menu"))),
-            (Rect::new(724, 3, 48, 21), Rect::new(4, 3, 26, 21))
+            (Rect::new(724, 3, 48, 21), Rect::new(0, 3, 34, 21))
         );
         // a place's chip is its own three cells, and its line as wide
         let three = target(&l, "workspace:3");
@@ -3989,7 +4018,7 @@ mod tests {
             f[f.len() - 2..],
             [fill(Rect::new(765, 4, 20, 28), Lit), glyph(Rect::new(770, 0, 10, 36), "\u{2726}", Text)]
         );
-        assert_eq!(f.len(), rest.len() + 1, "one chip, and each part lights alone");
+        assert_eq!(f.len(), rest.len() + 4, "three dots, one chip, and each part lights alone");
         // a gauge: its cells keep their tones, the full ones the text's and the light ones dim
         let f = over("out.gauge");
         assert_eq!(f[f.len() - 6], fill(Rect::new(855, 4, 60, 28), Lit));
@@ -4021,10 +4050,10 @@ mod tests {
         assert_eq!(
             f[f.len() - 4..],
             [
-                fill(Rect::new(5, 4, 34, 28), Lit),
-                fill(Rect::new(16, 11, 12, 2), Text),
-                fill(Rect::new(16, 17, 12, 2), Text),
-                fill(Rect::new(16, 23, 12, 2), Text),
+                fill(Rect::new(0, 4, 44, 28), Lit),
+                fill(Rect::new(13, 8, 18, 3), Text),
+                fill(Rect::new(13, 16, 18, 3), Text),
+                fill(Rect::new(13, 25, 18, 3), Text),
             ]
         );
         // a sign keeps its tone on its chip whatever it is: red for what is wrong, the attention color for what asks;
@@ -4080,7 +4109,7 @@ mod tests {
         let f = l.frame(&v);
         assert_eq!(
             f[f.len() - 2..],
-            [fill(Rect::new(435, 4, 20, 28), Lit), glyph(Rect::new(440, 0, 10, 36), ELLIPSIS, Raised)]
+            [fill(Rect::new(435, 4, 20, 28), Lit), glyph(Rect::new(440, 0, 10, 36), ELLIPSIS, Text)]
         );
         // nothing is drawn in the ground's color on a chip, and the lit and the raised tones are a chip's alone
         let l = sheet(1200);
@@ -4119,7 +4148,7 @@ mod tests {
             ("clock.text", Rect::new(1105, 30, 60, 2)),
             ("workspace:7", Rect::new(224, 30, 30, 2)),
             ("workspace:5", Rect::new(164, 30, 30, 2)),
-            ("menu", Rect::new(5, 30, 34, 2)),
+            ("menu", Rect::new(0, 30, 44, 2)),
         ] {
             let v = View {
                 focus: l.find(id),
@@ -4127,13 +4156,8 @@ mod tests {
             };
             let f = l.frame(&v);
             // over everything, and nothing else changes but the grip of the part's group, the accent
-            let mut want = rest.clone();
-            for (i, g) in l.grips.iter().enumerate() {
-                if g.modules.iter().any(|m| id.split('.').next() == Some(m.as_str())) {
-                    want[i] = fill(g.line, Tone::Accent);
-                }
-            }
-            assert_eq!((f.last(), &f[..f.len() - 1]), (Some(&fill(line, Tone::Accent)), &want[..]), "{id}");
+            assert_eq!(f.last(), Some(&fill(line, Tone::Accent)), "{id}");
+            assert!(f[..f.len() - 1].ends_with(&rest));
         }
         // the keys on the gauge, the pointer on its number: the chip, then the line
         let v = View {
@@ -4149,7 +4173,9 @@ mod tests {
         assert_eq!(
             accents,
             [
-                &fill(Rect::new(825, 9, 1, 18), Tone::Accent),
+                &fill(Rect::new(824, 11, 2, 2), Tone::Accent),
+                &fill(Rect::new(824, 17, 2, 2), Tone::Accent),
+                &fill(Rect::new(824, 23, 2, 2), Tone::Accent),
                 &fill(Rect::new(74, 4, 30, 28), Tone::Accent),
                 &fill(Rect::new(855, 30, 60, 2), Tone::Accent)
             ]
@@ -4273,7 +4299,7 @@ mod tests {
         // then modules, from the left: the dots' cell and its gap take the room of the first, so the second goes with it
         let l = sheet(733);
         assert_eq!(l.dropped, ["out.gauge", "out.pct", "lan", "bt"]);
-        assert_eq!(status_ids(&l)[..2], ["more", "wifi.name"]);
+        assert_eq!(status_ids(&l)[0], "wifi.name");
         assert_eq!(sheet(714).dropped.len(), 4);
         assert_eq!(sheet(713).dropped[4..], ["wifi"]);
         assert_eq!(sheet(673).dropped[4..], ["wifi", "out"]);
@@ -4293,9 +4319,9 @@ mod tests {
         // a bar with no room even for the time shows the mark and the run alone, and its state says the time's
         // group is off it too: left out, a reader of the state took the clock as on the bar
         let l = sheet(503);
-        assert_eq!(status_ids(&l), Vec::<&str>::new());
+        assert_eq!(status_ids(&l), [MORE]);
         assert_eq!(l.dropped[9..], ["clock", "notifications"]);
-        assert_eq!(l.targets.len(), 11);
+        assert_eq!(l.targets.len(), 12);
         assert!(l.fixed.is_empty());
         // every pinned control gives up its gauge at once, in the line's order, and then every number
         let two = mods(&SHEET.replace(r#""level":40,"set":true,"pinned":false"#, r#""level":40,"set":true,"pinned":true"#));
@@ -4307,22 +4333,23 @@ mod tests {
     }
 
     #[test]
-    fn three_dots_stand_for_the_modules_left_out_and_open_home() {
-        let l = sheet(733);
-        // the status is 33 cells from 393: the dots' cell, three cells, then wifi
-        let more = target(&l, MORE);
-        assert_eq!(
-            (more.rect, more.kind, more.name.as_str(), more.tone),
-            (Rect::new(393, 0, 10, 36), Kind::Open, "more", Tone::Dim)
+    fn active_warnings_survive_displacement() {
+        let modules = mods(
+            r#"[{"name":"mic","group":"sound","sign":"●","state":"records"},{"name":"bat","group":"time","sign":"!","state":"wrong","text":"10%","cells":4},{"name":"clock","group":"time","text":"13:29","cells":5}]"#,
         );
-        assert_eq!(rect_of(&l, "wifi.name").x, 433);
-        let levels = Levels::default();
-        assert_eq!(shows(&l, MORE, false, &view(&levels)), [glyph(Rect::new(393, 0, 10, 36), ELLIPSIS, Tone::Dim)]);
-        // a click on them is a click on logo, as one on the mark is
-        let c = send(l.press(395.0, 5.0, 1, &levels).act);
-        assert_eq!((c.name.as_str(), c.instance.as_str(), c.relative_x, c.width), ("menu", "", 2, 10));
-        let c = send(l.press(20.0, 10.0, 1, &levels).act);
-        assert_eq!((c.name.as_str(), c.instance.as_str(), c.button, c.relative_x, c.width), ("menu", "", 1, 10, 24));
+        let l = lay(480, &modules, &five());
+        assert_eq!(status_ids(&l), ["mic.name", "more", "bat.name"]);
+        assert_eq!(l.dropped, ["clock"]);
+    }
+
+    #[test]
+    fn more_ends_the_movable_groups_and_has_its_own_action() {
+        let l = sheet(733);
+        let i = l.find(MORE).unwrap();
+        assert_eq!(l.targets[i + 1].id, "clock.text");
+        let r = l.targets[i].rect;
+        let c = send(l.press(r.x as f64, 5., 1, &Levels::default()).act);
+        assert_eq!(c.name, MORE);
         // a number or a gauge given up is no module left out: no dots
         assert_eq!(sheet(773).find(MORE), None);
     }
@@ -4356,7 +4383,7 @@ mod tests {
         let prefs = Prefs::new("", 96, "").with_workspaces("10");
         let l = lay_with(1200, Status::Ok, &mods(SHEET), &five(), &prefs);
         assert_eq!(rect_of(&l, "notifications.name").right(), 1094);
-        assert_eq!(rect_of(&l, "menu").x, 10);
+        assert_eq!(rect_of(&l, "menu").x, 0);
         // on the named output alone
         assert_eq!(
             (
@@ -4406,10 +4433,10 @@ mod tests {
     fn the_pointer_hits_parts_and_the_cell_beside_a_modules_part_and_misses_the_rest() {
         let l = sheet(1200);
         let id = |x: f64, y: f64| l.hit(x, y).map(|i| l.targets[i].id.as_str());
-        assert_eq!(id(9.9, 10.0), None, "the left edge");
+        assert_eq!(id(9.9, 10.0), Some("menu"), "the left edge");
         assert_eq!(id(10.0, 0.0), Some("menu"));
         assert_eq!(id(33.9, 35.9), Some("menu"));
-        assert_eq!(id(34.0, 10.0), None, "the cell after the mark");
+        assert_eq!(id(34.0, 10.0), Some("menu"), "the cell after the mark");
         assert_eq!(id(44.0, 10.0), Some("workspace:1"));
         assert_eq!(id(104.0, 0.0), Some("workspace:3"), "the bar's first row of pixels");
         assert_eq!((id(133.9, 10.0), id(134.0, 10.0)), (Some("workspace:3"), Some("workspace:4")), "places touch");
@@ -4495,7 +4522,10 @@ mod tests {
         // along the bar alone: over it and under it nothing is hit
         assert_eq!((id(825, -1.0), id(825, 36.0), id(935, 36.0)), (None, None, None));
         // the mark and a place reach no farther than they stand
-        assert_eq!((id(9, 10.0), id(34, 10.0), id(43, 10.0), id(344, 10.0)), (None, None, None, None));
+        assert_eq!(
+            (id(9, 10.0), id(34, 10.0), id(43, 10.0), id(344, 10.0)),
+            (Some("menu"), Some("menu"), Some("menu"), None)
+        );
         // what is hit there is the part: the wheel beside the speaker's sign is its step, and a click beside its
         // number goes out under the number's word
         assert_eq!(l.press(852.0, 20.0, 4, &levels).set, Some(("out".into(), 60)));
@@ -5070,7 +5100,7 @@ mod tests {
         assert_eq!((send(press.act).relative_x, leave), (25, true));
         let (press, leave) = does("menu");
         let c = send(press.act);
-        assert_eq!((c.name.as_str(), c.instance.as_str(), c.button, c.relative_x, leave), ("menu", "", 1, 12, true));
+        assert_eq!((c.name.as_str(), c.instance.as_str(), c.button, c.relative_x, leave), ("menu", "", 1, 22, true));
         assert_eq!(
             does("workspace:2"),
             (
@@ -5698,7 +5728,7 @@ mod tests {
             level\tout\t55\n\
             output\tA\t770\t36\ttop\t2\n\
             apps\tA\t354\t156\n\
-            target\tA\tmenu\t10\t0\t24\t36\tmenu\tok\t-\thome\n\
+            target\tA\tmenu\t0\t0\t44\t36\tmenu\tok\t-\tHome\n\
             target\tA\tworkspace:1\t44\t0\t30\t36\tworkspace\tok\t-\tworkspace 1\n\
             target\tA\tworkspace:2\t74\t0\t30\t36\tworkspace\tok\tfocused,selected,visible\tworkspace 2\n\
             target\tA\tworkspace:3\t104\t0\t30\t36\tworkspace\tok\t-\tworkspace 3\n\
@@ -5739,7 +5769,7 @@ mod tests {
             hover: None,
         }];
         let text = state_text(Status::Ok, None, &levels_of(&mods(SHEET)), &[], &bars);
-        assert!(text.contains("target\tA\tmore\t443\t0\t10\t36\topen\tok\t-\tmore\n"), "{text}");
+        assert!(text.contains("target\tA\tmore\t443\t0\t10\t36\topen\tok\t-\tMore\n"), "{text}");
         assert!(text.ends_with("dropped\tA\tout.gauge\ndropped\tA\tout.pct\ndropped\tA\tlan\ndropped\tA\tbt\ndropped\tA\twifi\ndropped\tA\tout\ndropped\tA\tmic\ndropped\tA\tlight\ndropped\tA\tkb\n"));
         // every level drawn, pinned or not, in the line's order; the hand's change at once
         let mut levels = levels_of(&mods(SHEET));
@@ -6890,39 +6920,22 @@ mod tests {
         assert!(!k.gone(third), "given back already: the wait finds nothing");
     }
 
-    /// A running timer stands in the bar's center: the status keeps every x it has without one (#407).
+    /// A running timer stays with Time, even as its number gives way.
     #[test]
-    fn a_running_timer_stands_in_the_center_and_moves_nothing() {
+    fn a_running_timer_precedes_the_clock() {
         let timer = r#"{"name":"timer","group":"time","sign":"\u23f1","icon":"stopwatch","text":"","cells":0,"bold":false,"state":"ok","number":4,"unit":"m","set":false,"pinned":false,"label":"timer: 4 min left"},
         {"name":"clock""#;
         let with = SHEET.replacen(r#"{"name":"clock""#, timer, 1);
-        let at = |l: &Layout| -> Vec<(String, Rect)> {
-            l.targets
-                .iter()
-                .filter(|t| !t.id.starts_with("timer."))
-                .map(|t| (t.id.clone(), t.rect))
-                .collect()
-        };
-        for width in [1200, 1920] {
-            let (quiet, running) = (sheet(width), lay(width, &mods(&with), &five()));
-            assert_eq!(at(&running), at(&quiet), "{width}: no other piece moves");
-            assert_eq!((running.apps, &running.dropped), (quiet.apps, &quiet.dropped), "{width}");
-            let timer: Vec<&Target> = running.targets.iter().filter(|t| t.id.starts_with("timer.")).collect();
-            assert_eq!(timer.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["timer.name", "timer.pct"]);
-            // its icon, a cell and its widest count, hours and minutes: nine cells, centered on the bar
-            assert_eq!(timer[0].rect.x, (width - 9 * M.cell) / 2, "{width}: in the center");
-            // past 99 minutes the count says hours and minutes, and the timer stays where it stood
-            let hours = lay(width, &mods(&with.replace(r#""number":4,"unit":"m""#, r#""number":150,"unit":"h""#)), &five());
-            assert_eq!(at(&hours), at(&quiet), "{width}");
-            assert_eq!(hours.targets[hours.find("timer.name").unwrap()].rect, timer[0].rect, "{width}: its sign stays");
-            let keys: Vec<i32> = running.targets.iter().map(|t| t.rect.x).collect();
-            assert!(keys.windows(2).all(|k| k[0] <= k[1]), "{width}: the keys still go left to right");
+        for width in [834, 1200, 1920] {
+            let l = lay(width, &mods(&with), &five());
+            let i = l.find("timer.name").unwrap();
+            let clock = l.find("clock.text").unwrap();
+            assert!(i < clock);
+            if width > 834 {
+                assert_eq!(l.find("timer.pct"), Some(i + 1));
+            }
+            assert!(l.targets.windows(2).all(|p| p[0].rect.right() <= p[1].rect.x));
         }
-        // no room in the center: the timer is left out, and still nothing moves
-        let narrow = lay(834, &mods(&with), &five());
-        assert_eq!(at(&narrow), at(&sheet(834)));
-        assert!(narrow.dropped.contains(&"timer".to_string()));
-        assert!(!narrow.targets.iter().any(|t| t.id.starts_with("timer.")));
     }
 
     /// The timer's count rolls through the bar's one number flow, as the volume's percentage does (#407).
