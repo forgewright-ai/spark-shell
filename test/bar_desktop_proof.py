@@ -1835,7 +1835,7 @@ def line_reads(d, strip, t, plate):
         above = all(near(strip.px(x, foot - 2 * thick - 1), accent) for x in (t.x, t.x + 1, t.x + t.w - 2, t.x + t.w - 1))
         beside = all(near(strip.px(x, y), ground) for x in (t.x - 1, t.x + t.w) for y in range(foot - 2 * thick, foot + 1))
         return line and strip_ and above and beside, ("on the plate", line, strip_, above, beside)
-    pad = 0 if t.kind == "workspace" else half
+    pad = 0 if t.kind in ("workspace","menu") else half
     x0, x1 = t.x - pad, t.x + t.w + pad
     on_plate = lambda x: plate is not None and plate.x <= x < plate.x + plate.w   # noqa: E731
     filled = all(near(strip.px(x, y), accent) for x in range(x0, x1) for y in range(foot - thick, foot))
@@ -2849,7 +2849,7 @@ def accessibility(d):
     sizes, off = {}, []
     for t in signs + others:
         own = raised(d) if "empty" in t.flags else tones["text"]   # at rest every part is well; a place with no workspace is dim
-        pad = 0 if t.kind == "workspace" else half
+        pad = 0 if t.kind in ("workspace","menu") else half
         d.over(t)
 
         def chip(t=t, own=own, pad=pad):
