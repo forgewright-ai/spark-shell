@@ -4221,7 +4221,12 @@ def more_docked(d):
         area = wait_for(lambda: d.area() if d.area() and d.area()[3] < height - 100 else None, "docked keyboard")
         x, y, w, h = area
         dock = height - h - BAR
-        t = d.state().find("more")
+        # The keyboard reserves space before the next status line can add
+        # its control. That control may move More and resize the open list.
+        d.ask_touch_line()
+        ready = d.until(lambda s: s.status == "ok" and s.find("more") and (s.find("osk.name") or "osk" in s.bar().dropped),
+                        "the keyboard control in the strip or in More")
+        t = ready.find("more")
         d.move(t.mid, BAR // 2 if edge == "top" else h + BAR // 2)
         time.sleep(0.3)
         keys = d.grab(0, height - dock, width, dock).data
@@ -4256,8 +4261,9 @@ def more_docked(d):
         ok(d.grab(0, height - dock, width, dock).data == keys, edge + " More leaves the keyboard clear")
         d.key("Escape")
         d.until(lambda s: s.focused() == "more", "focus back on More")
+        wait_for(lambda: not stripe(), "the menu closed")
         d.key("Return")
-        wait_for(lambda: stripe() == first, "reopened More")
+        first = wait_for(stripe, "reopened More")
         d.key("Up")
         last = wait_for(lambda: (at := stripe()) and at != first and at, "Bar settings in view")
         before = len(d.opened())
