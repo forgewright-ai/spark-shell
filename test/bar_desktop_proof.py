@@ -4256,7 +4256,17 @@ def more_docked(d):
         ok(d.grab(0, height - dock, width, dock).data == keys, edge + " More leaves the keyboard clear")
         d.key("Escape")
         d.until(lambda s: s.focused() == "more", "focus back on More")
-        d.key("Escape")
+        d.key("Return")
+        wait_for(lambda: stripe() == first, "reopened More")
+        d.key("Up")
+        last = wait_for(lambda: (at := stripe()) and at != first and at, "Bar settings in view")
+        before = len(d.opened())
+        if edge in ("top", "left"):
+            d.click(*last)
+        else:
+            d.key("Return")
+        ok(settle(lambda: any(cmd.endswith("spark-shell dialog bar") for cmd in d.opened()[before:])),
+           edge + " More opens Home's Bar settings", d.opened()[before:])
         d.shell("desktop", "keyboard", "screen", "off")
         d.sway("output", OUT, "mode", "%dx%d" % (W, H))
         d.space = W, H
