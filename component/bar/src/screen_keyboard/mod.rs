@@ -357,8 +357,8 @@ mod tests {
 
     #[test]
     fn the_height_counts_the_control_strip_and_every_row() {
-        assert_eq!(sized(Layout::SixtyFive, 69.0).sizing.height(), 384.0);
-        assert_eq!(sized(Layout::Sixty, 79.0).sizing.height(), 434.0);
+        assert_eq!(sized(Layout::SixtyFive, 69.0).sizing.height(), 404.0);
+        assert_eq!(sized(Layout::Sixty, 79.0).sizing.height(), 454.0);
     }
 
     fn edid(width_cm: u8) -> Vec<u8> {

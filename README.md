@@ -327,9 +327,11 @@ account's PAM stack has after the password. A touchscreen types a
 password on a keypad drawn by the login screen, the lock and the dialog;
 in the dialog, a tap on any line brings it, for a request or an answer.
 Super+k, the bar's keyboard button and the keyboard page show or hide the
-on-screen keyboard. It starts at the foot of the screen. Drag the grip on
-the left to move it. Hold near an edge to see where it will snap. Tap the
-square to float it or put it back at the foot. The down sign hides it.
+on-screen keyboard. It starts at the foot of the screen. Tap **float**
+to lift it, **redock** to return it to the foot or **hide** to put it
+away. Drag the grip or the floating keyboard's band to move it. Hold
+near an edge to see where it will snap. Turn **floating keyboard band**
+off in **settings > keyboard** to use the grip alone.
 It remembers the last place that fits until you sign out.
 
 The keyboard takes up to 33% of the screen's height. It has a 65% layout
@@ -425,6 +427,12 @@ the headings of the exhibition **Cinematic Worlds** and the five sections of
 each wallpaper and changes nothing. F3 opens the larger picture and
 Esc goes back. Enter on a work opens its details; choose **apply theme**
 there to use it.
+
+If the login screen needs administrator approval to use the new theme,
+settings offers **update login theme**. Approve in the terminal to use
+the theme for everyone at the next sign-in. Press Esc to leave the login
+screen as it is. Either way, the desktop keeps the new theme. To update
+the login screen later, run `spark-shell theme --login` in a terminal.
 
 Each work identifies its source palette. Press F4 on a work to inspect the
 **Terminal palette**; select a color to copy its hex value, or choose

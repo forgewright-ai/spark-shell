@@ -2501,10 +2501,12 @@ impl App {
                     .or(error)
                     .unwrap_or_else(|| spark_theme::lang::tr("not changed"));
                 let mut fresh = false;
+                let mut login = false;
                 if !refused {
                     if let Some(sc) = result.as_ref().and_then(|r| r.get("structuredContent")) {
                         let set = self.setting.as_ref().filter(|(q, p, ..)| *q == n && *p == idx);
                         if let Some((id, tool)) = set.map(|(_, _, id, call)| (id.clone(), call.name.clone())) {
+                            login = tool == "theme_palette" && sc["loginUpdate"] == true;
                             let privacy = result.as_ref().map(|r| gate::result_privacy(None, r)).unwrap_or_default();
                             self.trial_take(idx, &tool, sc, &privacy, Instant::now());
                             // a screen put at a place and a row moved in its list are moves, and a move is taken back
@@ -2528,6 +2530,9 @@ impl App {
                     }
                 }
                 self.set_done(idx, n, refused, &said, fresh);
+                if login {
+                    self.offer_login_theme(idx);
+                }
             }
         }
     }
@@ -8642,6 +8647,7 @@ impl App {
         let cancelled = refused && result.as_ref().and_then(|r| r.pointer("/structuredContent/status")).and_then(Value::as_str) == Some("cancelled");
         let mut outcome: Result<(), String> = Ok(());
         let mut fresh = false;
+        let mut login = false;
         if let Some(e) = output_error {
             self.opened = false;
             self.hidden = false;
@@ -8714,6 +8720,7 @@ impl App {
                 }
                 // the theme section's own palette, never another provider's
                 if self.providers[idx].label == "theme" {
+                    login = step.who == Who::Person && step.call.name == "theme_palette" && sc["loginUpdate"] == true;
                     if let Some(p) = sc.get("palette").and_then(Value::as_object) {
                         if p.values().all(|v| v.as_str().is_some_and(|s| privacy.text_safe(s))) {
                             self.wear_family(p);
@@ -8783,6 +8790,9 @@ impl App {
             self.files_step_skipped(&step);
         } else if batch_step {
             self.files_step_done(&step, outcome);
+        }
+        if login {
+            self.offer_login_theme(idx);
         }
         self.next_step();
     }
@@ -10601,6 +10611,24 @@ impl App {
     fn wear_family(&mut self, p: &Map<String, Value>) {
         if let Some(g) = p.get("GLYPH_FAMILY").and_then(Value::as_str).and_then(crate::glyphs::Glyphs::named) {
             self.glyphs = g;
+        }
+    }
+
+    /// A successful desktop change can leave the system login theme behind.
+    /// Only offer the fixed, separately approved action for the last pick.
+    fn offer_login_theme(&mut self, idx: usize) {
+        let provider = &self.providers[idx];
+        if provider.label != "theme"
+            || self.mode != Mode::Normal
+            || self.running.is_some()
+            || self.setting.is_some()
+            || !self.queue.is_empty()
+            || !provider.tools.iter().any(|t| t.name == "theme_login" && t.person && t.approval && t.opens)
+        {
+            return;
+        }
+        if let Some(call) = model::call(&json!({"name":"theme_login","arguments":{}})) {
+            self.pick_step(idx, call, &spark_theme::lang::tr("update login theme"));
         }
     }
 

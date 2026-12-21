@@ -19,6 +19,7 @@ use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::shm::slot::SlotPool;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{delegate_dispatch2, delegate_registry, registry_handlers};
+use spark_keyboard::standard::{Control, GAP};
 use spark_theme::lang::tr;
 use spark_theme::placement::{Place, Rect};
 use std::io::Write;
@@ -49,6 +50,7 @@ struct Colors {
     muted: Rgb,
     ground: Rgb,
     lit: Rgb,
+    band: Option<Rgb>,
 }
 
 impl Colors {
@@ -66,6 +68,7 @@ impl Colors {
             muted: color("BAR_MUTED", "7f7f7f"),
             ground: color("BAR_GROUND", "1f1f1f"),
             lit: color("BAR_LIT", "333333"),
+            band: std::env::var("BAR_KEYBOARD_BAND").ok().and_then(|value| Rgb::hex(&value)),
         }
     }
 }
@@ -207,13 +210,15 @@ impl App {
         if self.stop || self.contact.is_some() || self.caps.is_empty() {
             return;
         }
-        if let Some(drag) = Drag::start(self.screen, self.place, &self.caps, at) {
+        let controls = Controls::new(&self.caps);
+        let handle = controls.handle(self.place, self.colors.band.is_some());
+        if let Some(drag) = Drag::start(self.screen, self.place, handle, at) {
             self.cancel();
             self.contact = Some(contact);
             self.drag = Some(drag);
             return;
         }
-        if Controls::new(&self.caps).toggle.has(at.0, at.1) {
+        if controls.toggle.has(at.0, at.1) {
             self.move_to(self.screen.toggle(self.place));
             return;
         }
@@ -454,26 +459,35 @@ impl App {
             c.fill(0.0, 0.0, w as f64, h as f64, k.ground, 1.0);
             let controls = Controls::new(&self.caps);
             let title = controls.title;
-            c.text(title.x as f64, 0.0, title.w as f64, STRIP, &into_words(&self.board.target), k.muted, false, 1.0);
-            let grip = controls.grip;
-            for y in [13.0, 19.0] {
-                c.fill((grip.x + grip.w / 5) as f64, y, (grip.w * 3 / 5) as f64, 3.0, k.muted, 1.0);
+            let band = k.band.filter(|_| self.place != Place::default());
+            if let Some(color) = band {
+                let r = controls.handle(self.place, true);
+                c.fill(r.x as f64, GAP, r.w as f64, STRIP - 2.0 * GAP, color, 1.0);
             }
+            let ink = if band.is_some() { k.fg } else { k.muted };
+            c.text(title.x as f64, 0.0, title.w as f64, STRIP, &into_words(&self.board.target), ink, false, 1.0);
+            let grip = controls.grip;
+            for y in [STRIP / 2.0 - 5.0, STRIP / 2.0 + 2.0] {
+                c.fill((grip.x + grip.w / 5) as f64, y, (grip.w * 3 / 5) as f64, 3.0, ink, 1.0);
+            }
+            let control = |x: f64, w: f64, icon: Control, name: &str| {
+                c.fill(x, GAP, w, STRIP - 2.0 * GAP, k.lit, 1.0);
+                let caption = (name.chars().count() as f64 * self.font.px * 0.64).ceil();
+                let left = icon.icon(w, caption, |dx, dy, width, height| c.fill(x + dx, dy, width, height, k.accent, 1.0));
+                if let Some(dx) = left {
+                    c.glyph(x + dx, 0.0, caption, STRIP, name, k.fg, true, false, 0.0);
+                }
+            };
             let t = controls.toggle;
             let (icon, action) = if self.place == Place::default() {
-                ("\u{25eb}", tr("float"))
+                (Control::Float, tr("float"))
             } else {
-                ("\u{25f0}", tr("redock"))
-            };
-            let control = |x: f64, w: f64, sign: &str, name: &str| {
-                let label = format!("{sign} {name}");
-                let fits = label.chars().count() as f64 * self.font.px * 0.64 <= w;
-                c.glyph(x, 0.0, w, STRIP, if fits { &label } else { sign }, k.accent, true, false, 0.0);
+                (Control::Redock, tr("redock"))
             };
             control(t.x as f64, t.w as f64, icon, &action);
             for (i, cap) in self.caps.iter().enumerate() {
                 if cap.y < STRIP {
-                    control(cap.x, cap.w, cap.label, &tr("hide"));
+                    control(cap.x, cap.w, Control::Hide, &tr("hide"));
                     continue;
                 }
                 c.fill(cap.x, cap.y, cap.w, cap.h, k.lit, 1.0);

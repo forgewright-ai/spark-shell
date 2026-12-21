@@ -138,7 +138,7 @@ enum Ev {
     #[cfg(target_os = "linux")]
     Px(u32, u32),
     #[cfg(target_os = "linux")]
-    Font(spark_dialog::draw::Cell),
+    Font(spark_dialog::draw::Cell, spark_dialog::draw::Cell),
     /// The window is gone: the compositor ended, or closed it.
     #[cfg(target_os = "linux")]
     Gone,
@@ -320,9 +320,9 @@ impl Face {
             Face::Own(w) => {
                 let (x, y) = px?;
                 if l.keypad.shown && !w.numbers(l) {
-                    let (caps, top) = w.caps(l);
-                    if y >= top {
-                        return spark_keyboard::standard::hit(&caps, x, y - top).map(|i| Target::Standard(caps[i].act));
+                    let p = w.standard(l);
+                    if y >= p.top {
+                        return spark_keyboard::standard::hit(&p.caps, x, y - p.top).map(|i| Target::Standard(p.caps[i].act));
                     }
                 }
                 if let Some(p) = w.panel(l, c) {
@@ -391,6 +391,7 @@ mod own {
     pub struct Window {
         pub(super) handle: Handle,
         pub(super) px: (u32, u32),
+        keyboard: Palette,
         settled: bool,
     }
 
@@ -407,7 +408,7 @@ mod own {
                 let _ = tx.send(match o {
                     Out::Event(e) => Ev::Term(e),
                     Out::Pixels(w, h) => Ev::Px(w, h),
-                    Out::Font(cell, ..) => Ev::Font(cell),
+                    Out::Font(cell, small, ..) => Ev::Font(cell, small),
                     Out::Gone => Ev::Gone,
                     Out::At(x, y) => Ev::At(x, y),
                     Out::Touch => Ev::Touch,
@@ -415,9 +416,15 @@ mod own {
                     Out::Drawn => return,
                 });
             })?;
-            handle.frame_clear(vec![]);
+            handle.frame_clear(vec![], handle.px);
             let px = handle.px;
-            Ok(Window { handle, px, settled: false })
+            let keyboard = keypad::keyboard_palette(|k| std::env::var(k).ok());
+            Ok(Window {
+                handle,
+                px,
+                keyboard,
+                settled: false,
+            })
         }
 
         pub fn sized(&mut self, w: u32, h: u32) {
@@ -441,10 +448,8 @@ mod own {
             l.keypad.layer == keypad::Layer::Numbers
         }
 
-        pub fn caps(&self, l: &Login) -> (Vec<keypad::standard::Cap>, f64) {
-            let (w, h) = (self.px.0 as f64, self.px.1 as f64);
-            let sizing = keypad::standard::Sizing::new(w, h, keypad::standard::MM_PER_PX_AT_96_DPI);
-            (l.keys.caps(sizing, w), h - sizing.height())
+        pub fn standard(&self, l: &Login) -> keypad::StandardPanel {
+            keypad::standard_panel(&l.keys, self.px.0 as f64, self.px.1 as f64)
         }
 
         /// The keyboard's panel, while it shows.
@@ -472,12 +477,11 @@ mod own {
             let (x, y) = self.corner(c);
             let mut steps = spark_dialog::session::steps(c, pal, self.handle.cell, x, y);
             if let Some(p) = self.panel(l, c) {
-                steps.extend(keypad::panel_steps(l.keypad, ENTER, pal, self.handle.cell, &p));
+                steps.extend(keypad::panel_steps(l.keypad, ENTER, &self.keyboard, self.handle.cell, &p));
             } else if l.keypad.shown {
-                let (caps, top) = self.caps(l);
-                steps.extend(keypad::standard_steps(&caps, top, pal, self.handle.cell, self.handle.small));
+                steps.extend(keypad::standard_steps(&self.standard(l), &self.keyboard, self.handle.cell, self.handle.small));
             }
-            self.handle.frame_clear(steps);
+            self.handle.frame_clear(steps, self.px);
         }
     }
 }
@@ -734,7 +738,7 @@ pub fn main() {
         );
         #[cfg(target_os = "linux")]
         {
-            reset |= matches!(ev, Ev::Px(..) | Ev::Font(_) | Ev::Gone);
+            reset |= matches!(ev, Ev::Px(..) | Ev::Font(..) | Ev::Gone);
         }
         if let Ev::Term(Event::Mouse(m)) = &ev {
             if matches!(m.kind, MouseEventKind::Up(_) | MouseEventKind::Down(_)) {
@@ -765,9 +769,10 @@ pub fn main() {
                 dirty = true;
             }
             #[cfg(target_os = "linux")]
-            Ev::Font(cell) => {
+            Ev::Font(cell, small) => {
                 if let Face::Own(w) = &mut face {
                     w.handle.cell = cell;
+                    w.handle.small = small;
                 }
             }
             #[cfg(target_os = "linux")]

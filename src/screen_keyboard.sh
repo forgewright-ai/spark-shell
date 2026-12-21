@@ -20,9 +20,10 @@ screen_keyboard_on() {
     ! screen_keyboard_pid >/dev/null || { echo "$(tl 'the on-screen keyboard is on')"; return 0; }
     [ "$OS" != Darwin ] && wm_up || { echo "$(tl 'the on-screen keyboard needs the desktop')"; return 1; }
     _skb=$(sparkbar_cmd) || { echo "$(tl 'the on-screen keyboard needs spark-bar (spark-shell on desktop)')"; return 1; }
-    _skf=$(screen_keyboard_file); rm -f "$_skf" "$_skf.bounds" "$_skf.moved"
+    _skf=$(screen_keyboard_file); rm -f "$_skf" "$_skf.bounds"; [ "${1:-}" = refresh ] || rm -f "$_skf.moved"
     theme_load 2>/dev/null || :
-    _skl="BAR_FONT='$(bar_line_font | tr -d "'")' BAR_FG=$HEX_FG BAR_ACCENT=$HEX_ACCENT BAR_MUTED=$HEX_MUTED BAR_GROUND=$HEX_BG BAR_LIT=$PANEL_HI"   # the bar's look (sparkbar_run)
+    _skband=off; [ "$KEYBOARD_BAND" != on ] || _skband=$PANEL_BAND
+    _skl="BAR_FONT='$(bar_line_font | tr -d "'")' BAR_FG=$HEX_FG BAR_ACCENT=$HEX_ACCENT BAR_MUTED=$HEX_MUTED BAR_GROUND=$HEX_BG BAR_LIT=$PANEL_HI BAR_KEYBOARD_BAND=$_skband"   # the bar's look (sparkbar_run)
     wm_exec "env $_skl '$_skb' $SCREEN_KEYBOARD '$_skf'" >/dev/null 2>&1 || { echo "$(tl 'the on-screen keyboard did not start')"; return 1; }   # sway's child, in the session's environment, as the bar
     _ski=0; while [ "$_ski" -lt 20 ] && ! screen_keyboard_pid >/dev/null; do sleep 0.1; _ski=$((_ski + 1)); done
     screen_keyboard_pid >/dev/null || { echo "$(tl 'the on-screen keyboard did not start')"; return 1; }
@@ -95,6 +96,17 @@ screen_keyboard_undock_home() {   # the keyboard home opened goes; home's size a
         wm_cmd "[app_id=\"spark-dialog\"] resize set height $_sh px, move absolute position $_sx $_sy" >/dev/null 2>&1 || :
         echo "$(tl 'home is back as it was')"
     else echo "$(tl 'home stays where it was put')"; fi
+}
+screen_keyboard_band() {
+    case $1 in on|off) ;; *) echo "$(tl '%s: %s takes on or off' keyboard band)"; return 1 ;; esac
+    if [ "$KEYBOARD_BAND" != "$1" ]; then
+        config_set KEYBOARD_BAND "$1" >/dev/null || return 1
+        KEYBOARD_BAND=$1
+        if screen_keyboard_pid >/dev/null; then
+            screen_keyboard_off >/dev/null && screen_keyboard_on refresh >/dev/null || return 1
+        fi
+    fi
+    echo "$(tl 'keyboard band %s' "$1")"
 }
 screen_keyboard_set() {   # screen_keyboard_set on|off|toggle -> what it did
     case ${1:-} in

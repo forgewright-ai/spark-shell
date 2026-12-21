@@ -941,6 +941,7 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     # logoff, and no cursor blinks between the two screens. Only here, past every refusal: a desktop that never starts keeps
     # its shell readable, the cursor back on every way out
     if [ "${TERM:-}" = linux ]; then
+        login_console_ground || :
         printf '\033[2J\033[H\033[?25l'; CURSOR_AWAY=1   # core's EXIT trap shows it again, a signal too
     fi
     # shellcheck disable=SC2086   # the -u words and the bus, split on purpose: sway and all it starts read the file, never a key from this login
@@ -955,7 +956,9 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     # shell under it is open to whoever sits there. One that never came up keeps its shell, for the reason to be read
     [ "$st" = 0 ] || [ $(( $(date +%s) - _started )) -lt 10 ] || st=0
     if [ "${TERM:-}" = linux ]; then   # a desktop that ran: the console blank as the login screen comes back; one that never came up: the cursor back alone
-        if [ "$st" = 0 ]; then printf '\033[2J\033[H\033[?25h'; else printf '\033[?25h'; fi
+        if [ "$st" != 0 ]; then printf '\033[?25h'
+        elif login_console_ground; then printf '\033[2J\033[H\033[?25l'
+        else printf '\033[2J\033[H\033[?25h'; fi
         CURSOR_AWAY=''
     fi
     exit "$st"

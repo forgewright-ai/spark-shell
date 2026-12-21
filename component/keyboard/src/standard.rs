@@ -310,7 +310,46 @@ impl Cap {
 }
 
 /// Controls and all five rows share one budget. Short screens keep their horizontal key widths.
-pub const STRIP: f64 = 34.0;
+pub const STRIP: f64 = 54.0;
+
+/// Controls have a key face with the usual gap above and below. The whole
+/// strip height takes a tap. Icons stay legible even without a symbol font.
+#[derive(Clone, Copy)]
+pub enum Control {
+    Float,
+    Redock,
+    Hide,
+}
+
+impl Control {
+    /// Draw a 20-pixel sign and return the left edge of the centered caption
+    /// when it fits. Both login and the desktop use these same shapes.
+    pub fn icon(self, width: f64, caption: f64, mut fill: impl FnMut(f64, f64, f64, f64)) -> Option<f64> {
+        let fits = caption + 44.0 <= width;
+        let x = ((width - if fits { caption + 28.0 } else { 20.0 }) / 2.0).round();
+        let y = STRIP / 2.0 - 9.0;
+        match self {
+            Self::Float | Self::Redock => {
+                fill(x, y, 20.0, 2.0);
+                fill(x, y + 16.0, 20.0, 2.0);
+                fill(x, y + 2.0, 2.0, 14.0);
+                fill(x + 18.0, y + 2.0, 2.0, 14.0);
+                match self {
+                    Self::Float => fill(x + 6.0, y + 5.0, 8.0, 8.0),
+                    _ => fill(x + 4.0, y + 10.0, 12.0, 4.0),
+                }
+            }
+            Self::Hide => {
+                for i in 0..9 {
+                    let d = f64::from(i);
+                    fill(x + d, y + 3.0 + d, 3.0, 3.0);
+                    fill(x + 17.0 - d, y + 3.0 + d, 3.0, 3.0);
+                }
+            }
+        }
+        fits.then_some(x + 28.0)
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sizing {
@@ -400,10 +439,11 @@ impl Keys {
         let p = sizing.pitch;
         let kw = sizing.layout.units() * p - GAP;
         let x0 = ((width - kw) / 2.0).round();
+        let hide = ((kw - 2.0 * GAP) / 3.0).floor().clamp(1.0, 152.0);
         let mut out = vec![Cap {
-            x: (x0 + kw - 2.0 * p + GAP).round(),
+            x: (x0 + kw - hide).round(),
             y: 0.0,
-            w: (2.0 * p - GAP).round(),
+            w: hide,
             h: STRIP,
             label: "\u{2304}",
             corner: "",
