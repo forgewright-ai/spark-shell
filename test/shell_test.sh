@@ -4426,7 +4426,7 @@ kb2=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
 # through sway with the bar's look, once, and ended by TERM. A stand-in job writes its pid as the real one does
 mkdir -p "$H/osk/bin" "$H/osk/run"
 printf '#!/bin/sh\ncase $1 in -t) echo "{\\"human_readable\\":\\"1.10\\"}" ;; --) [ "$2" != exec ] || { printf "%%s\\n" "$3" >> "%s/osk/exec.log"; sh -c "$3" </dev/null >/dev/null 2>&1 & } ;; esac\n' "$H" > "$H/osk/bin/swaymsg"
-printf '#!/bin/sh\n[ "$1" = keyboard ] || exit 2\necho $$ > "$2"; trap "rm -f \\"$2\\"; exit 0" TERM\nwhile :; do sleep 0.2; done\n' > "$H/osk/spark-bar"
+printf '#!/bin/sh\n[ "$1" = keyboard ] || exit 2\ntrap "touch \\"$2.off\\"" USR2\ntrap "rm -f \\"$2\\"; exit 0" TERM\necho $$ > "$2"\nwhile :; do sleep 0.2; done\n' > "$H/osk/spark-bar"
 chmod +x "$H/osk/bin/swaymsg" "$H/osk/spark-bar"
 osk() { SWAYSOCK=$H/osk/sock XDG_RUNTIME_DIR=$H/osk/run SPARK_SHELL_BAR=$H/osk/spark-bar PATH="$H/osk/bin:$H/lx:$PATH" sh "$SH" "$@" 2>&1; }
 rc=0; out=$(osk desktop keyboard screen on) || rc=$?
@@ -4436,8 +4436,9 @@ _okr=$(osk bar panel keyboard | grep -c 'hide the on-screen keyboard')
     && [ "$(grep -c . "$H/osk/exec.log")" = 1 ] && grep -q "^env BAR_FONT='.*' BAR_FG=[0-9a-f]* .* '$H/osk/spark-bar' keyboard '$H/osk/run/spark-shell-bar.keyboard'$" "$H/osk/exec.log" && [ "$_okr" = 1 ] \
     && ok "keyboard screen on: spark-bar's keyboard job started once through sway, with the bar's look; the page offers to hide it" || bad "keyboard screen on" "rc=$rc $out | $out2 | $_okr | $(cat "$H/osk/exec.log")"
 _ob=$(osk bar panel keyboard band off) || :
-_okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null) || :
-[ "$_ob" = 'keyboard band off' ] && grep -q 'BAR_KEYBOARD_BAND=[a-f0-9]\{6\} ' "$H/osk/exec.log" && tail -1 "$H/osk/exec.log" | grep -q 'BAR_KEYBOARD_BAND=off ' \
+_ow=0; while [ ! -e "$H/osk/run/spark-shell-bar.keyboard.off" ] && [ "$_ow" -lt 30 ]; do sleep 0.1; _ow=$((_ow+1)); done
+[ "$_ob" = 'keyboard band off' ] && grep -q 'BAR_KEYBOARD_BAND=[a-f0-9]\{6\} KEYBOARD_BAND=on ' "$H/osk/exec.log" \
+    && [ -e "$H/osk/run/spark-shell-bar.keyboard.off" ] && [ "$_okp" = "$(cat "$H/osk/run/spark-shell-bar.keyboard")" ] \
     && grep -qx 'KEYBOARD_BAND=off' "$HOME/.config/spark-shell/config" && ! osk bar panel keyboard band invalid >/dev/null \
     && ok "the floating keyboard band starts on and can be turned off while open" || bad "keyboard band" "$_ob"
 rc=0; out=$(osk bar panel keyboard screen off) || rc=$?; _okg=0; lives "${_okp:-0}" || _okg=1

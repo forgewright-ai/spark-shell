@@ -50,7 +50,7 @@ struct Colors {
     muted: Rgb,
     ground: Rgb,
     lit: Rgb,
-    band: Option<Rgb>,
+    band: Rgb,
 }
 
 impl Colors {
@@ -68,7 +68,7 @@ impl Colors {
             muted: color("BAR_MUTED", "7f7f7f"),
             ground: color("BAR_GROUND", "1f1f1f"),
             lit: color("BAR_LIT", "333333"),
-            band: std::env::var("BAR_KEYBOARD_BAND").ok().and_then(|value| Rgb::hex(&value)),
+            band: color("BAR_KEYBOARD_BAND", "333333"),
         }
     }
 }
@@ -99,6 +99,7 @@ pub struct App {
     lib: Lib,
     font: Font,
     colors: Colors,
+    band: bool,
     board: Board,
     output: Option<WlOutput>,
     screen: Screen,
@@ -147,6 +148,7 @@ impl App {
             lib,
             font,
             colors: Colors::from_env(),
+            band: std::env::var("KEYBOARD_BAND").as_deref() != Ok("off"),
             board: Board::default(),
             output: None,
             screen: Screen::default(),
@@ -211,7 +213,7 @@ impl App {
             return;
         }
         let controls = Controls::new(&self.caps);
-        let handle = controls.handle(self.place, self.colors.band.is_some());
+        let handle = controls.handle(self.place, self.band);
         if let Some(drag) = Drag::start(self.screen, self.place, handle, at) {
             self.cancel();
             self.contact = Some(contact);
@@ -459,12 +461,12 @@ impl App {
             c.fill(0.0, 0.0, w as f64, h as f64, k.ground, 1.0);
             let controls = Controls::new(&self.caps);
             let title = controls.title;
-            let band = k.band.filter(|_| self.place != Place::default());
-            if let Some(color) = band {
+            let band = self.band && self.place != Place::default();
+            if band {
                 let r = controls.handle(self.place, true);
-                c.fill(r.x as f64, GAP, r.w as f64, STRIP - 2.0 * GAP, color, 1.0);
+                c.fill(r.x as f64, GAP, r.w as f64, STRIP - 2.0 * GAP, k.band, 1.0);
             }
-            let ink = if band.is_some() { k.fg } else { k.muted };
+            let ink = if band { k.fg } else { k.muted };
             c.text(title.x as f64, 0.0, title.w as f64, STRIP, &into_words(&self.board.target), ink, false, 1.0);
             let grip = controls.grip;
             for y in [STRIP / 2.0 - 5.0, STRIP / 2.0 + 2.0] {
@@ -867,7 +869,7 @@ pub fn run(pidfile: &str) -> Result<(), String> {
 
     // its own name in the process list: a second spark-bar there reads as two bars
     unsafe { libc::prctl(libc::PR_SET_NAME, c"spark-keyboard".as_ptr()) };
-    let signals = Signals::new(&[Signal::SIGTERM, Signal::SIGINT]).map_err(|e| format!("signals: {e}"))?;
+    let signals = Signals::new(&[Signal::SIGTERM, Signal::SIGINT, Signal::SIGUSR1, Signal::SIGUSR2]).map_err(|e| format!("signals: {e}"))?;
     if !wayland_sys::client::is_lib_available() {
         return Err("libwayland-client.so.0 is missing (Wayland's client library)".into());
     }
@@ -904,7 +906,16 @@ pub fn run(pidfile: &str) -> Result<(), String> {
         .insert(handle.clone())
         .map_err(|e| format!("event loop: {}", e.error))?;
     handle
-        .insert_source(signals, |_, &mut (), app: &mut App| app.stop = true)
+        .insert_source(signals, |ev, &mut (), app: &mut App| match ev.signal() {
+            Signal::SIGUSR1 | Signal::SIGUSR2 => {
+                // Repaint in place. Replacing the layer would resize the focused window twice.
+                app.band = ev.signal() == Signal::SIGUSR1;
+                if app.place != Place::default() {
+                    app.draw();
+                }
+            }
+            _ => app.stop = true,
+        })
         .map_err(|e| format!("event loop: {}", e.error))?;
     // the app it types into, as sway says the focus moves; none where no sway answers
     follow(&handle, &mut app.board, FOLLOW_AGAIN);
