@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.233.1
 
 - the built-in screen comes back at login and on the desktop if you unplug the last external screen and none are on.
 
