@@ -74,10 +74,10 @@ impl App {
             let set = module.is_some_and(|m| m.set);
             let toggle = module.is_some_and(|m| m.toggle && !set);
             let level = module.and_then(|m| m.on(&o.name)).and_then(|(k, v)| self.levels.level(&k).or(v));
-            let end = if toggle { "" } else { "›" };
+            let end = if toggle { "" } else { "\u{203a}" };
             if focus {
                 hint = if set {
-                    "← → adjust    open Enter"
+                    "\u{2190} \u{2192} adjust    open Enter"
                 } else if toggle {
                     "toggle Enter"
                 } else {

@@ -55,8 +55,7 @@ const UNIT_MOST: usize = 2;
 const PART_GAP: i32 = 1;
 /// The module that gives way before the pad's room does: what plays, whose title is as long as its track's.
 pub const ELASTIC: &str = "media";
-/// The module that stands in the bar's center, never in the status: a running timer. Its start and its end move
-/// no other piece (#407).
+/// The running timer in Time has its own count (#407).
 pub const TIMER: &str = "timer";
 /// A text cut for that room says four cells at least: with fewer it is left out, and the sign stands alone.
 const TEXT_LEAST: i32 = 4;
@@ -4335,7 +4334,7 @@ mod tests {
     #[test]
     fn active_warnings_survive_displacement() {
         let modules = mods(
-            r#"[{"name":"mic","group":"sound","sign":"●","state":"records"},{"name":"bat","group":"time","sign":"!","state":"wrong","text":"10%","cells":4},{"name":"clock","group":"time","text":"13:29","cells":5}]"#,
+            r#"[{"name":"mic","group":"sound","sign":"\u25cf","state":"records"},{"name":"bat","group":"time","sign":"!","state":"wrong","text":"10%","cells":4},{"name":"clock","group":"time","text":"13:29","cells":5}]"#,
         );
         let l = lay(480, &modules, &five());
         assert_eq!(status_ids(&l), ["mic.name", "more", "bat.name"]);
