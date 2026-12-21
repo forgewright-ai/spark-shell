@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # Screens: each by its make, model and serial (its place on any port), in screens.conf
 # sets: SCREENS_CONF SCREEN_CALLED_JQ SCREEN_ARRANGE_JQ SCREEN_ID_CHARS SCREEN_MAIN_MARK SCREEN_PAGE_JQ
-# reads: BAR_DEV BAR_SYS STATE_DIR CONFIG_DIR OS PANEL_SEP TAB THUMB_DIR TMP US
+# reads: BAR_DEV BAR_SYS STATE_DIR CONFIG_DIR OS PANEL_SEP REPO TAB THUMB_DIR TMP US
 SCREENS_CONF=$CONFIG_DIR/screens.conf
 # a monitor says its own make, model and serial: a quote, a $( ) or a ; in one would be read by the compositor's config and
 # by the sh it starts. An id with any other character is never written and never sent: the screen goes by its port
