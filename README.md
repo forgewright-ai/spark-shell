@@ -383,7 +383,11 @@ unbound. The defaults:
     The media keys play, pause, skip and stop what plays.
     The brightness keys set the brightness of the screen in focus.
     Super+equal puts the keyboard on the bar: arrows move and set, Enter acts.
-    Drag a module of the bar to move it, or use Ctrl+Left and Ctrl+Right there.
+    Drag a dotted grip to move a group or module. Escape cancels the move.
+    Ctrl+Left moves earlier and Ctrl+Right later, including on a side bar.
+    On a side bar Up and Down navigate. Left and Right adjust a level.
+    Choose the edge in Settings > Bar or with spark-shell bar top, bottom,
+    left or right. On a side the system tray stays at the last horizontal edge.
 
 ## Config
 

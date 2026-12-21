@@ -1092,7 +1092,11 @@ impl App {
         let group = spans.iter().find(|s| s.name == module).map(|s| s.group.clone()).unwrap_or_default();
         // a group's reach is half the room between two groups; the line stands in the middle of the room it lands in,
         // where a grip stands between two groups. A group held by its grip goes among the groups wherever it is let go
-        let (between, inside) = (bar::GROUP_GAP * cell / 2, bar::MODULE_GAP * cell / 2);
+        let (between, inside) = if out.layout.edge.side() {
+            (cell / 2, cell / 2)
+        } else {
+            (bar::GROUP_GAP * cell / 2, bar::MODULE_GAP * cell / 2)
+        };
         let to = if by_grip {
             arrange::landing_group(&spans, &group, x.round() as i32)
         } else {

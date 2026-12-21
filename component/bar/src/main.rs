@@ -33,16 +33,15 @@ cells rolls through them while its module is well, a cell each quarter of a
 second, after two seconds at rest at its start each round; one a cell or
 two too long, a module in another state, and every text with motion no,
 is cut and ends in an ellipsis. One cell stands between a module's parts, two
-between the modules of a group and three between groups. In the middle of
-those three stands the group's grip, the pad's: a dim line half the bar's
-height, the accent while the keys are on the group. Under the pointer a part stands on a chip of the lit tone
+between the modules of a group and three between groups. A movable group's dotted grip appears
+on hover or keyboard focus. Under the pointer a part stands on a chip of the lit tone
 and keeps its own color, a dim part's raised halfway to the text's; a
 place's chip is its three cells; the plate does not change.
 
 When the width is short every pinned control gives up its gauge, then its
 number; then whole modules go (BAR_OVERFLOW names the order; the modules it
 does not name go before, from the left) and three dots stand for them: a
-click on the dots opens home. Of the group time only the modules
+click on the dots opens More and its link to bar settings. Of the group time only the modules
 BAR_OVERFLOW names go. The menu, the workspaces, the clock and the
 notifications stay. What plays gives up its title first, for the pad's
 room; its sign, play and pause, goes only in the overflow order. Home's menu is three bars in an icon's square; while home is
@@ -90,18 +89,16 @@ Clicks go to its stdin as sway's bar writes them (name, instance, button,
 x, y, relative_x, relative_y, width, height; buttons 1 left, 2 middle, 3
 right, 4 wheel up, 5 wheel down), then output, the port of the screen whose
 bar it is: name is the module and instance its part,
-name (the sign), gauge, pct (the number) or text; the menu and the three
-dots open More. A bar dragged by its own ground, where no target is, and
+name (the sign), gauge, pct (the number) or text; the menu opens Home and the
+three dots open More. A bar dragged by its own ground, where no target is, and
 let go in its screen's other half sends bar with the edge, top, bottom, left or right,
 as its instance: spark-shell stands the bar there. Through the drag an
 accent line across the screen's other edge says the bar will land there,
 once the pointer is in that half. The pointer is a hand on a target, the
 open hand on a grip, the arrow on the ground, and the holding hand through a
 drag. The left button on a module's sign, number or text waits for its
-release: let go where it went down it is the click, and moved six pixels
-first it drags the module, unless the module is of the group time. Moved
-from a group's grip it drags the whole group among the groups; the group
-time's grip drags nothing. What is dragged stays in its place,
+release. Drag from a dotted grip to move the module or its group. Escape
+cancels the move. The time group stays in place. What is dragged stays in its place,
 dim, a copy of it follows the pointer along the bar, and an accent line
 stands where it would land: inside its group the module takes a place among
 the group's modules, and past the group's reach the whole group takes one
@@ -170,7 +167,7 @@ tabs:
   mode    NAME
   level   MODULE LEVEL
   rest    OUTPUT
-  output  NAME WIDTH HEIGHT top|bottom SCALE
+  output  NAME WIDTH HEIGHT top|bottom|left|right SCALE
   apps    OUTPUT X W
   target  OUTPUT ID X Y W H KIND STATE FLAGS NAME
   dropped OUTPUT ID

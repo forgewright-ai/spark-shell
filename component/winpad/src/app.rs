@@ -563,6 +563,18 @@ impl App {
     fn place_on(&self, oi: usize) -> Place {
         match self.cfg.place {
             Place::Bar if self.bar_on(oi).is_none() => Place::default(),
+            Place::Dock(edge, _) if self.shared_edge(oi, edge) => {
+                // A dock with no room even for one window floats for this output only.
+                let (aw, ah) = self.outs[oi].area;
+                let m = &self.m;
+                let length = if edge.side() { ah } else { aw };
+                let minimum = m.lead + m.tool + 1 + m.ctl + 2 * m.gap;
+                if length > 0 && length < minimum {
+                    Place::Free(m.gap, m.gap)
+                } else {
+                    self.cfg.place
+                }
+            }
             place => place,
         }
     }

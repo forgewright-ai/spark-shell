@@ -17,9 +17,11 @@ pub(super) fn arrange(mut l: Layout, scene: &Scene, prefs: &Prefs, m: &Metrics, 
     let gap = m.cell;
     l.width = w;
     l.height = h;
-    let pad = if scene.modules.iter().any(|p| p.name == PAD_ROOM) { 2 * row } else { 0 };
+    let want_pad = scene.modules.iter().any(|p| p.name == PAD_ROOM);
     let warnings = |p: &Piece| matches!((p.m.name.as_str(), p.m.state), ("mic", State::Records) | ("bat", State::Wrong));
-    let reserve = pad + (2 + pieces.iter().filter(|p| warnings(p)).count() as i32) * (row + gap);
+    let essential = (2 + pieces.iter().filter(|p| warnings(p)).count() as i32) * (row + gap);
+    let pad = if want_pad && h >= essential + 4 * row { 2 * row } else { 0 };
+    let reserve = pad + essential;
     if l.targets.len() as i32 * row + reserve > h {
         l.targets.retain(|t| t.kind == Kind::Menu || t.visible);
     }
@@ -36,7 +38,7 @@ pub(super) fn arrange(mut l: Layout, scene: &Scene, prefs: &Prefs, m: &Metrics, 
         let mut last = None;
         let mut length = if more { row + gap } else { 0 };
         for p in ps {
-            if last != Some(&p.m.group) {
+            if last != Some(&p.m.group) || p.m.group != TIME {
                 length += gap;
             }
             last = Some(&p.m.group);
@@ -120,6 +122,15 @@ pub(super) fn arrange(mut l: Layout, scene: &Scene, prefs: &Prefs, m: &Metrics, 
                 rect: Rect::new(0, y, w, gap),
                 line: Rect::new(0, y + gap / 2, w, 1),
                 movable: p.m.group != TIME,
+            });
+            y += gap;
+        } else if p.m.group != TIME {
+            l.module_grips.push(Grip {
+                group: p.m.group.clone(),
+                modules: vec![p.m.name.clone()],
+                rect: Rect::new(0, y, w, gap),
+                line: Rect::new(0, y + gap / 2, w, 1),
+                movable: true,
             });
             y += gap;
         }

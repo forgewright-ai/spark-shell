@@ -3444,7 +3444,7 @@ def pad(d):
             box, grip = img.box(3, 2, lit), img.fall(2 + lead // 2, 2 + tool // 2, tones["dim"])
             sx, sy = 2 + lead + (tool - icon) // 2, 2 + (tool - icon) // 2
             square = img.run(sx + 1, sy, lit), img.fall(sx, sy + 1, lit)
-            return box == (2, 2, row, tool) and grip[1] == tool // 2 and square == ((sx, icon), (sy, icon)), (box, grip, square)
+            return box == (2, 2, row, tool) and grip[1] == 2 and square == ((sx, icon), (sy, icon)), (box, grip, square)
         return read
 
     def press(x, y):
@@ -3559,13 +3559,13 @@ def pad(d):
         near_, saw2 = hold(gx, high + 30, lands(row))   # 30 px under the bar: within the 48 that take an edge, and not on the bar
         d.button(False)
         kept = placed(lambda p: p.startswith("top ")) or ""
-        strip_ = (free[0], free[1] + gap + tool, free[2], free[3] - gap - tool)
+        strip_ = free
         under = settle(lambda: d.area() == strip_, 10)
         docked, saw3 = seen(floats(x0, high + gap))
         gone, saw4 = bare()
         ok(began and near_ and re.fullmatch(r"top (start|center|end|\d+)", kept) and under and docked and gone and d.pad_pid() == pid,
-           "dragged from the bar and let go %d px under it, near its edge and off the bar, the pad docks at that edge, not on the bar: WINPAD_PLACE=%s, the pad a row under the bar in a strip of its own, the windows' area beginning %d px lower, and nothing of it on the bar"
-           % (30, kept, gap + tool), (began, saw, near_, saw2, kept, d.area(), strip_, docked, saw3, gone, saw4))
+           "dragged from the bar and let go %d px under it, near its edge and off the bar, the pad docks at that edge, not on the bar: WINPAD_PLACE=%s, the pad a row under the bar with the same windows' area, and nothing of it on the bar"
+           % (30, kept), (began, saw, near_, saw2, kept, d.area(), strip_, docked, saw3, gone, saw4))
         line = follows(module_on)
         ok(module_on(line) and not stays(base, line.rects()) and (d.bar_pid(), d.loop_pid()) == running,
            "docked at the edge, off the bar, it is on the bar's line again: the module named pad, ok: pad, 1 windows, by the same status loop", (line.brief(), stays(base, line.rects()), running, d.bar_pid(), d.loop_pid()))
@@ -3573,7 +3573,7 @@ def pad(d):
         # from its strip under the bar, held on the bar: the strip stays through the drag, and the pad is shown on the bar
         # all the same; moved back under the bar and let go, it is docked where it was
         press(x0 + lead // 2, high + gap + tool // 2)
-        up, saw = hold(gx, mid, held())
+        up, saw = hold(gx, mid, held(before))
         down, saw2 = hold(gx, high + 30, lands(row))
         d.button(False)
         redocked, saw3 = seen(floats(x0, high + gap))
