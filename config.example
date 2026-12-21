@@ -97,6 +97,8 @@ KEY_REPEAT_RATE=25
 KEY_CAPS=caps
 # The compose key, for accents on any layout: none, ralt, menu or rwin.
 KEY_COMPOSE=none
+# The floating keyboard has a band you can drag. With it off, use the grip.
+KEYBOARD_BAND=on
 
 # The mouse: its speed from -1 to 1 (0 keeps the default), acceleration
 # adaptive or flat, natural scrolling, a scroll speed of 0.5, 1, 1.5, 2 or 3,

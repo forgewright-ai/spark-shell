@@ -87,7 +87,7 @@ pub enum Out {
 }
 
 enum Cmd {
-    Frame(Vec<Step>, Option<Rgb>),
+    Frame(Vec<Step>, Option<Rgb>, Option<(u32, u32)>),
     Title(String),
     Pointer(&'static str),
     Paste(bool),
@@ -143,11 +143,11 @@ impl Handle {
     }
     /// A frame to show: the grid's steps, and the ground for the pixels past the last whole cell.
     pub fn frame(&self, steps: Vec<Step>, ground: Rgb) {
-        let _ = self.tx.send(Cmd::Frame(steps, Some(ground)));
+        let _ = self.tx.send(Cmd::Frame(steps, Some(ground), None));
     }
     /// A frame with no ground under its steps: what they leave is clear, and what is behind the window shows there.
-    pub fn frame_clear(&self, steps: Vec<Step>) {
-        let _ = self.tx.send(Cmd::Frame(steps, None));
+    pub fn frame_clear(&self, steps: Vec<Step>, size: (u32, u32)) {
+        let _ = self.tx.send(Cmd::Frame(steps, None, Some(size)));
     }
     /// The words on the window's band.
     pub fn title(&self, title: &str) {
@@ -352,7 +352,14 @@ impl State {
         window.set_title(setup.title);
         handle
             .insert_source(cmds, |msg, &mut (), s: &mut State| match msg {
-                Msg::Msg(Cmd::Frame(steps, ground)) => {
+                Msg::Msg(Cmd::Frame(steps, ground, size)) => {
+                    // The first clear buffer maps the login window. After that,
+                    // never submit a stale layout or repaint an identical card.
+                    if let Some(px) = size {
+                        if (!steps.is_empty() && px != s.px) || (s.committed && s.frame.as_ref().is_some_and(|(old, _)| old == &steps)) {
+                            return;
+                        }
+                    }
                     s.frame = Some((steps, ground));
                     s.stale = true;
                 }
@@ -515,6 +522,17 @@ impl State {
 
     fn say(&self, e: Event) {
         (self.send)(Out::Event(e));
+    }
+
+    /// Keep the last login buffer visible until the card and keys have been
+    /// laid out together for the new size. The initial clear buffer still maps it.
+    fn reconfigure(&mut self) {
+        if matches!(&self.frame, Some((steps, None)) if !steps.is_empty()) {
+            self.frame = None;
+            self.stale = false;
+        } else {
+            self.draw();
+        }
     }
 
     /// The frame painted and shown, at the surface's size and the output's scale. Nothing before the compositor
@@ -704,7 +722,7 @@ impl WindowHandler for State {
             self.grid = grid;
             self.say(Event::Resize(grid.0, grid.1));
         }
-        self.draw();
+        self.reconfigure();
     }
 }
 
@@ -716,7 +734,7 @@ impl CompositorHandler for State {
             self.fit(self.px);
             let cell = self.font.cell;
             self.grid = (((self.px.0 as f64 / cell.w) as u16).max(1), ((self.px.1 as f64 / cell.h) as u16).max(1));
-            self.draw();
+            self.reconfigure();
             (self.send)(Out::Font(self.font.cell, self.font.small_cell, self.font.ascent, self.font.big_cells));
             // the dialog's loop draws again: its pictures are for the screen's pixels
             self.say(Event::Resize(self.grid.0, self.grid.1));

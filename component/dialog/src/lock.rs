@@ -17,11 +17,15 @@
 
 use crate::draw::{Pic, Rgb, Step};
 use crate::input;
-use crate::keypad::{self, Panel};
-use crate::login::{key_of, Key};
+use crate::keypad::{
+    self,
+    standard::{Act, Repeat},
+};
+use crate::login::{key_of, local_key, Key};
 use crate::paint::{self, Font, Lib, Pixels};
 use crate::palette::Palette;
 use crate::secret::Secret;
+use crate::session::{Layout, Target};
 use crate::sixel::{decode, Image};
 use crate::xkb::{Composed, Keyboard};
 use calloop::channel::{channel, Event as Msg, Sender};
@@ -77,8 +81,6 @@ HEX_* and PANEL_* colors.
 const BTN_LEFT: u32 = 0x110;
 /// The PAM service spark-shell writes for the lock.
 pub const SERVICE: &str = "spark-shell-lock";
-/// The keyboard's action key.
-const ENTER: &str = "unlock";
 /// A card nobody uses goes back to rest after this, its talk and what was typed with it.
 const CARD_IDLE: Duration = Duration::from_secs(60);
 /// The most a picture file may be: a wallpaper is a few MB; a larger file is no picture the lock reads.
@@ -215,13 +217,6 @@ struct Worker {
     reply: mpsc::Sender<Reply>,
 }
 
-/// What a screen shows now, for a tap on it: the card's corner and the card, the keyboard's panel.
-#[derive(Default)]
-struct Layout {
-    card: Option<(f64, f64, Card)>,
-    panel: Option<Panel>,
-}
-
 /// One screen's surface.
 struct Screen {
     output: WlOutput,
@@ -229,7 +224,7 @@ struct Screen {
     surface: SessionLockSurface,
     size: (u32, u32),
     scale: i32,
-    layout: Layout,
+    layout: Option<(Layout, Card)>,
     /// The picture fitted to this screen, and the size it was fitted to.
     fitted: Option<((u32, u32), Arc<Pic>)>,
 }
@@ -250,13 +245,15 @@ struct State {
     font: Option<Font>,
     a: Args,
     pal: Palette,
+    key_pal: Palette,
     ground: Rgb,
     kb: Keyboard,
     keyboard: Option<WlKeyboard>,
     pointer: Option<WlPointer>,
     touch: Option<WlTouch>,
-    /// A finger down: its id, surface and pixel. It acts when it lifts.
+    /// A finger down: its id, surface and pixel. Only erase acts before lift.
     finger: Option<(i32, WlSurface, f64, f64)>,
+    erase: Option<Repeat<()>>,
     model: Lock,
     clock: String,
     /// Every screen's picture, and the screens' own.
@@ -333,24 +330,44 @@ fn helper(argv: &[&str], input: Option<Secret>, wait: Duration) -> Option<(Strin
 
 /// What a screen `w` by `h` pixels shows over its picture now, and where its parts stand: at rest the lock's sign,
 /// else the card, and the keyboard's panel while it shows.
-fn face(model: &Lock, pal: &Palette, clock: &str, w: f64, h: f64, cell: crate::draw::Cell) -> (Vec<Step>, Layout) {
-    let mut out = vec![];
-    let mut layout = Layout::default();
+fn face(
+    model: &Lock,
+    pal: &Palette,
+    keyboard: &Palette,
+    clock: &str,
+    size: (f64, f64),
+    cell: crate::draw::Cell,
+    small: crate::draw::Cell,
+) -> (Vec<Step>, Option<(Layout, Card)>) {
+    let (w, h) = size;
     if model.stage == Stage::Rest {
         let (x, y, side) = card::rest_sign(w, h, cell.h);
-        out.push(crate::session::sign(Sign::Lock, x, y, side, rgb(pal.fg, [0xee; 3])));
-        return (out, layout);
+        return (vec![crate::session::sign(Sign::Lock, x, y, side, rgb(pal.fg, [0xee; 3]))], None);
     }
     let c = card::lock(model, clock, card::width(w / cell.w));
-    let (x, y) = crate::session::corner(w, h, cell, &c);
-    out.extend(crate::session::steps(&c, pal, cell, x, y));
-    if model.keypad.shown {
-        let p = crate::session::panel(w, h, cell, x, c.cols);
-        out.extend(keypad::panel_steps(model.keypad, ENTER, pal, cell, &p));
-        layout.panel = Some(p);
+    let layout = Layout::new(w, h, cell, &c, model.keypad, &model.keys);
+    let out = layout.draw(&c, pal, keyboard, small);
+    (out, Some((layout, c)))
+}
+
+/// The lock consumes its own key events. Only the existing PAM and vault
+/// state machine can unlock the session.
+fn activate(model: &mut Lock, target: Target, finger: bool) -> Option<Action> {
+    match target {
+        Target::Standard(Act::Hide) => model.typed(),
+        Target::Standard(Act::Press(d)) if model.busy.is_none() => return local_key(&mut model.keys, d).and_then(|k| model.key(k)),
+        Target::Pad(k) => return model.press(k),
+        Target::Card(hit) => {
+            model.keys = Default::default();
+            match hit {
+                Hit::Key(k) => return model.key(k),
+                Hit::Field if finger => return model.touched(),
+                _ => {}
+            }
+        }
+        _ => {}
     }
-    layout.card = Some((x, y, c));
-    (out, layout)
+    None
 }
 
 impl State {
@@ -373,27 +390,36 @@ impl State {
             surface,
             size: (0, 0),
             scale,
-            layout: Layout::default(),
+            layout: None,
             fitted: None,
         });
     }
 
     fn draw_all(&mut self) {
+        if self.done.is_some() {
+            return;
+        }
         for i in 0..self.screens.len() {
             self.draw(i);
         }
     }
 
     fn draw(&mut self, i: usize) {
-        let Some(cell) = self.font.as_ref().map(|f| f.cell) else { return };
+        let (Some(lib), Some(font)) = (&self.lib, &self.font) else { return };
         let (w, h) = self.screens[i].size;
         if w == 0 || h == 0 {
             return;
         }
-        let (face, layout) = face(&self.model, &self.pal, &self.clock, w as f64, h as f64, cell);
-        let (Some(lib), Some(font)) = (&self.lib, &self.font) else { return };
+        let (face, layout) = face(
+            &self.model,
+            &self.pal,
+            &self.key_pal,
+            &self.clock,
+            (w as f64, h as f64),
+            font.cell,
+            font.small_cell,
+        );
         let s = &mut self.screens[i];
-        s.layout = layout;
         let scale = s.scale.max(1);
         let (bw, bh) = (w as i32 * scale, h as i32 * scale);
         let own = s.name.as_ref().and_then(|n| self.own.iter().find(|(m, _)| m == n)).map(|(_, p)| p.clone());
@@ -444,6 +470,7 @@ impl State {
         if buffer.attach_to(surface).is_ok() {
             surface.damage_buffer(0, 0, bw, bh);
             surface.commit();
+            s.layout = layout;
         }
     }
 
@@ -547,7 +574,7 @@ impl State {
         });
     }
 
-    /// What the model asks for, run.
+    /// The caller draws once after all actions for this event, including nested replies.
     fn act(&mut self, a: Option<Action>) {
         match a {
             None => {}
@@ -573,42 +600,46 @@ impl State {
                 }
                 let _ = self.conn.roundtrip();
                 self.done = Some(0);
-                return;
             }
         }
-        self.draw_all();
+    }
+
+    fn target(&self, s: &WlSurface, x: f64, y: f64) -> Option<Target> {
+        let (layout, card) = self.screens[self.screen_of(s)?].layout.as_ref()?;
+        layout.hit(card, x, y)
+    }
+
+    fn cancel_press(&mut self) {
+        self.finger = None;
+        self.erase = None;
+    }
+
+    fn cancel_keys(&mut self) {
+        self.cancel_press();
+        if self.model.keys != Default::default() {
+            self.model.keys = Default::default();
+            self.draw_all();
+        }
     }
 
     /// A click (`finger` false) or a tap at (x, y) of a screen's surface.
     fn tap(&mut self, s: &WlSurface, x: f64, y: f64, finger: bool) {
         self.used = Instant::now();
-        let Some(i) = self.screen_of(s) else { return };
+        if self.screen_of(s).is_none() {
+            return;
+        }
         if self.model.stage == Stage::Rest {
             // a click wakes the card and types nothing; a finger brings the keyboard too
             let a = if finger { self.model.touched() } else { self.model.key(Key::Esc) };
             self.act(a);
-            return;
-        }
-        let Some(cell) = self.font.as_ref().map(|f| f.cell) else { return };
-        let lay = &self.screens[i].layout;
-        if let Some(p) = lay.panel {
-            if let Some(k) = keypad::hit_at(self.model.keypad.layer, ENTER, p.keys.0, p.keys.1, p.scale, x, y) {
-                let a = self.model.press(k);
-                self.act(a);
-                self.draw_all();
-                return;
+        } else {
+            let Some(t) = self.target(s, x, y) else { return };
+            if t.erases() && self.model.busy.is_none() {
+                self.erase = Some(Repeat::new((), Instant::now()));
             }
-            if x >= p.x && x < p.x + p.w && y >= p.y {
-                return;
-            }
+            let a = activate(&mut self.model, t, finger);
+            self.act(a);
         }
-        let hit = lay.card.as_ref().and_then(|(cx, cy, c)| c.hit((x - cx) / cell.w, (y - cy) / cell.h));
-        let a = match hit {
-            Some(Hit::Key(k)) => self.model.key(k),
-            Some(Hit::Field) if finger => self.model.touched(),
-            _ => None,
-        };
-        self.act(a);
         self.draw_all();
     }
 
@@ -617,6 +648,7 @@ impl State {
         let Some(sym) = self.kb.sym(evdev) else { return };
         // a key of the keyboard: the panel of the on-screen one goes
         let had = self.model.keypad.shown;
+        self.cancel_press();
         self.model.typed();
         let mut acts = vec![];
         match self.kb.compose(sym) {
@@ -649,10 +681,11 @@ impl State {
         let now = crate::machine::clock();
         if now != self.clock {
             self.clock = now;
-            news = true;
+            news = self.model.stage != Stage::Rest;
         }
         // the card left alone, the vault's too, and a check that never answers: back to rest, never to the session
         if self.model.stage != Stage::Rest && self.used.elapsed() >= CARD_IDLE {
+            self.cancel_press();
             let a = self.model.rest();
             news |= a.is_some();
             self.act(a);
@@ -768,12 +801,14 @@ pub fn main() -> ! {
         font: None,
         a,
         pal,
+        key_pal: keypad::keyboard_palette(|k| std::env::var(k).ok()),
         ground,
         kb,
         keyboard: None,
         pointer: None,
         touch: None,
         finger: None,
+        erase: None,
         model: Lock::new(&user, &crate::machine::host(), &crate::machine::distro()),
         clock: crate::machine::clock(),
         picture: None,
@@ -803,16 +838,19 @@ pub fn main() -> ! {
                         // the worker said its last: it ends
                         s.end_talk();
                     }
+                    s.cancel_press();
                     let a = s.model.turn(t);
                     s.act(a);
                     s.draw_all();
                 }
                 Ev::Vault(closed) => {
+                    s.cancel_press();
                     let a = s.model.vault(closed);
                     s.act(a);
                     s.draw_all();
                 }
                 Ev::Opened(ok) => {
+                    s.cancel_press();
                     let a = s.model.vault_opened(ok);
                     s.act(a);
                     s.draw_all();
@@ -842,7 +880,7 @@ pub fn main() -> ! {
         fail("the event loop");
     }
     loop {
-        if event_loop.dispatch(None, &mut state).is_err() {
+        if event_loop.dispatch(state.erase.as_ref().map(Repeat::wait), &mut state).is_err() {
             state.end_talk();
             // the compositor is gone: a session it ended is no session to keep locked
             std::process::exit(if state.forked { 0 } else { 1 });
@@ -850,6 +888,15 @@ pub fn main() -> ! {
         if let Some(code) = state.done {
             state.end_talk();
             std::process::exit(code);
+        }
+        if state.erase.as_mut().is_some_and(|r| r.due(Instant::now()).is_some()) {
+            if state.model.answer.is_empty() || state.model.busy.is_some() {
+                state.cancel_press();
+            } else {
+                let a = state.model.key(Key::Backspace);
+                state.act(a);
+                state.draw_all();
+            }
         }
     }
 }
@@ -866,6 +913,10 @@ impl SessionLockHandler for State {
 
     fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, surface: SessionLockSurface, c: SessionLockSurfaceConfigure, _: u32) {
         let Some(i) = self.screen_of(surface.wl_surface()) else { return };
+        if self.screens[i].size != c.new_size {
+            self.cancel_press();
+            self.model.keys = Default::default();
+        }
         self.screens[i].size = c.new_size;
         self.draw(i);
     }
@@ -874,6 +925,7 @@ impl SessionLockHandler for State {
 impl CompositorHandler for State {
     fn scale_factor_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, s: &WlSurface, factor: i32) {
         if let Some(i) = self.screen_of(s) {
+            self.cancel_press();
             self.screens[i].scale = factor.max(1);
             self.draw(i);
         }
@@ -899,6 +951,7 @@ impl OutputHandler for State {
     }
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, o: WlOutput) {
         self.screens.retain(|s| s.output != o);
+        self.cancel_keys();
     }
 }
 
@@ -919,6 +972,7 @@ impl SeatHandler for State {
         }
     }
     fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlSeat, cap: Capability) {
+        self.cancel_keys();
         match cap {
             Capability::Keyboard => {
                 if let Some(k) = self.keyboard.take() {
@@ -937,8 +991,14 @@ impl PointerHandler for State {
     fn pointer_frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlPointer, events: &[PointerEvent]) {
         for e in events {
             let (x, y) = e.position;
-            if let PointerEventKind::Press { button: BTN_LEFT, .. } = e.kind {
-                self.tap(&e.surface.clone(), x, y, false);
+            match e.kind {
+                PointerEventKind::Press { button: BTN_LEFT, .. } => {
+                    self.cancel_press();
+                    self.tap(&e.surface, x, y, false);
+                }
+                PointerEventKind::Release { button: BTN_LEFT, .. } | PointerEventKind::Leave { .. } => self.erase = None,
+                PointerEventKind::Motion { .. } if self.erase.is_some() && !self.target(&e.surface, x, y).is_some_and(|t| t.erases()) => self.erase = None,
+                _ => {}
             }
         }
     }
@@ -947,19 +1007,24 @@ impl PointerHandler for State {
 impl TouchHandler for State {
     fn down(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, surface: WlSurface, id: i32, p: (f64, f64)) {
         self.used = Instant::now();
+        self.cancel_press();
         if self.model.stage == Stage::Rest || !self.model.keypad.shown {
             // a finger asks for the card and the keyboard: they come, and this touch types nothing
             let a = self.model.touched();
-            self.finger = None;
             self.act(a);
             self.draw_all();
             return;
         }
+        // Only erase acts on contact. Letters and submit wait for lift.
+        if self.target(&surface, p.0, p.1).is_some_and(|t| t.erases()) {
+            self.tap(&surface, p.0, p.1, true);
+        }
         self.finger = Some((id, surface, p.0, p.1));
     }
     fn up(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, id: i32) {
+        let erased = self.erase.take().is_some();
         if let Some((fid, surface, x, y)) = self.finger.take() {
-            if fid == id {
+            if fid == id && !erased {
                 self.tap(&surface, x, y, true);
             }
         }
@@ -968,14 +1033,14 @@ impl TouchHandler for State {
         // a finger that slides off its key presses nothing
         if let Some((fid, _, x, y)) = &self.finger {
             if *fid == id && ((p.0 - x).abs() > 12.0 || (p.1 - y).abs() > 12.0) {
-                self.finger = None;
+                self.cancel_press();
             }
         }
     }
     fn shape(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: i32, _: f64, _: f64) {}
     fn orientation(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: i32, _: f64) {}
     fn cancel(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch) {
-        self.finger = None;
+        self.cancel_keys();
     }
 }
 
@@ -992,7 +1057,10 @@ impl Dispatch2<WlKeyboard, State> for KeyData {
     fn event(&self, s: &mut State, _: &WlKeyboard, event: wl_keyboard::Event, _: &Connection, _: &QueueHandle<State>) {
         match event {
             wl_keyboard::Event::Keymap { fd, size, .. } => s.kb.keymap(fd, size),
-            wl_keyboard::Event::Leave { .. } => s.kb.compose_reset(),
+            wl_keyboard::Event::Leave { .. } => {
+                s.kb.compose_reset();
+                s.cancel_keys();
+            }
             wl_keyboard::Event::Modifiers {
                 mods_depressed,
                 mods_latched,
@@ -1058,6 +1126,47 @@ mod tests {
     }
 
     #[test]
+    fn unlock_uses_the_login_keys_without_sending_credentials_to_the_desktop() {
+        use crate::draw::Cell;
+        use spark_keyboard::standard::{Does, Named};
+        let cell = Cell { w: 9.0, h: 18.0 };
+        let pal = Palette::from(|_| None);
+        let keyboard = keypad::keyboard_palette(|k| (k == "HEX_BG").then(|| "fdf6e3".into()));
+        for (w, h) in [(1600.0, 1000.0), (1000.0, 1600.0)] {
+            let mut l = Lock::new("test", "", "");
+            assert_eq!(l.touched(), Some(Action::Begin));
+            l.turn(Turn::Ask {
+                prompt: "password".into(),
+                shown: false,
+            });
+            let (steps, layout) = face(&l, &pal, &keyboard, "", (w, h), cell, cell);
+            let (layout, card) = layout.unwrap();
+            let panel = keypad::standard_panel(&l.keys, w, h);
+            assert!(steps.ends_with(&keypad::standard_steps(&panel, &keyboard, cell, cell)));
+            let hit = |act| {
+                let cap = panel.caps.iter().find(|c| c.act == act).unwrap();
+                layout.hit(&card, cap.x + cap.w / 2.0, panel.top + cap.y + cap.h / 2.0).unwrap()
+            };
+            let key = |d| hit(Act::Press(d));
+            let letter = Does::Char { plain: 'a', shifted: 'A' };
+            activate(&mut l, key(Does::Shift), true);
+            activate(&mut l, key(letter), true);
+            assert_eq!(l.answer.expose(), b"A");
+            activate(&mut l, key(Does::Named(Named::BackSpace)), true);
+            assert!(l.answer.is_empty());
+            activate(&mut l, key(Does::Shift), true);
+            activate(&mut l, hit(Act::Hide), true);
+            assert!(!l.keypad.shown && !l.keys.shift);
+            assert_eq!(l.touched(), None);
+            activate(&mut l, key(letter), true);
+            assert_eq!(activate(&mut l, key(Does::Named(Named::Return)), true), Some(Action::Answer));
+            assert_eq!(l.take_answer().expose(), b"a");
+            assert_eq!(activate(&mut l, key(letter), true), None);
+            assert!(l.answer.is_empty());
+        }
+    }
+
+    #[test]
     fn a_picture_covers_its_box_with_its_middle() {
         // 4 by 2: two red columns, two blue; over a 2 by 2 box the middle two columns stay, one red, one blue
         let mut rgba = vec![];
@@ -1091,6 +1200,7 @@ mod tests {
             ("HEX_ANSI_2", "78c991"),
         ];
         let pal = Palette::from(|k| t.iter().find(|(a, _)| *a == k).map(|(_, v)| v.to_string()));
+        let keyboard = keypad::keyboard_palette(|k| t.iter().find(|(a, _)| *a == k).map(|(_, v)| v.to_string()));
         let wall = decode(&std::fs::read("/etc/spark-shell/login/wallpaper").expect("the login wallpaper")).expect("a png");
         let pic = Arc::new(Pic::of(&cover(&wall, 1920, 1080)));
         let (w, h) = (1920.0, 1080.0);
@@ -1110,43 +1220,38 @@ mod tests {
             shown: false,
         };
         let new = || Lock::new("ada", "void", "Void Linux \u{b7} kernel 6.18.64");
+        let face = |l: &Lock| face(l, &pal, &keyboard, clock, (w, h), cell, font.small_cell).0;
         let mut l = new();
-        shot("lock-1-rest", face(&l, &pal, clock, w, h, cell).0);
+        shot("lock-1-rest", face(&l));
         for c in "secret-pw".chars() {
             l.key(Key::Char(c));
         }
         l.turn(ask("password"));
-        shot("lock-2-card", face(&l, &pal, clock, w, h, cell).0);
+        shot("lock-2-card", face(&l));
         l.touched();
-        shot("lock-3-touch", face(&l, &pal, clock, w, h, cell).0);
+        shot("lock-3-touch", face(&l));
         let mut p = new();
         p.touched();
         p.turn(ask("smart card PIN"));
         p.press(keypad::Press::Char('4'));
-        shot("lock-4-pin", face(&p, &pal, clock, w, h, cell).0);
+        shot("lock-4-pin", face(&p));
         let mut f = new();
         f.key(Key::Esc);
         f.turn(Turn::Told("Place your finger on the fingerprint reader".into()));
-        shot("lock-5-finger", face(&f, &pal, clock, w, h, cell).0);
+        shot("lock-5-finger", face(&f));
         f.turn(Turn::Through);
         f.vault(true);
-        shot("lock-6-vault", face(&f, &pal, clock, w, h, cell).0);
+        shot("lock-6-vault", face(&f));
         let mut wr = new();
         wr.key(Key::Char('x'));
         wr.turn(ask("password"));
         wr.key(Key::Enter);
         wr.turn(Turn::Wrong);
         wr.turn(ask("password"));
-        shot("lock-7-wrong", face(&wr, &pal, clock, w, h, cell).0);
+        shot("lock-7-wrong", face(&wr));
         let login = |l: &Login| {
             let c = card::login(l, clock, card::width(w / cell.w));
-            let (x, y) = crate::session::corner(w, h, cell, &c);
-            let mut s = crate::session::steps(&c, &pal, cell, x, y);
-            if l.keypad.shown {
-                let p = crate::session::panel(w, h, cell, x, c.cols);
-                s.extend(keypad::panel_steps(l.keypad, "enter", &pal, cell, &p));
-            }
-            s
+            Layout::new(w, h, cell, &c, l.keypad, &l.keys).draw(&c, &pal, &keyboard, font.small_cell)
         };
         let mut g = Login::new("void", "Void Linux \u{b7} kernel 6.18.64", Some("ada"));
         g.spark = Some(true);

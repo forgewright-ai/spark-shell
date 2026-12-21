@@ -534,6 +534,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     if [ -n "$_tq" ] && printf '%s' "$_args" | jq -e --arg k "$_tq" 'type == "object" and has($k)' >/dev/null; then _protected=1; fi
     [ -z "$_protected" ] || provide_authorize "$1" "$_name" "$_args" || { rpc_error "$1" -32602 "$_name requires local human authorization for this call"; return 0; }
     [ "$_name" != notes_append ] || { provide_special "$1" provide_notes_append "$1" "$_args"; return 0; }
+    if [ "$_name" = theme_login ]; then provide_special "$1" provide_login_update "$1"; return 0; fi
     case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac
     case $_name in theme_keep|theme_let_go|theme_job|theme_job_stop) provide_special "$1" provide_exhibition_call "$1" "$_name" "$_args"; return 0 ;; esac
     [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
@@ -618,6 +619,15 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
     fi
     [ -n "$_quick$PANEL_ROW_MATCHED" ] || provide_in_use "$sec" "$_name" "${_arg:-$_act}" \
         || { provide_refuse "$1" "${_arg:-$_act} is not in the list now"; return 1; }
+}
+provide_login_update() {   # a person approved this step. Only the new terminal may ask for sudo.
+    if [ ! -f "$TMP/login.pending" ] || ! login_look_ready; then
+        provide_refuse "$1" "$(tl 'the login screen is not waiting for a theme update')"; return
+    fi
+    rm -f "$TMP/login.pending"
+    if _answer=$(system_terminal 'spark-shell theme --login'); then
+        rpc_result "$1" "$(jq -cn '{status:"succeeded",opened:true} | {content:[{type:"text",text:tojson}],structuredContent:.,isError:false}')"
+    else provide_refuse "$1" "$_answer"; fi
 }
 provide_palette_call() {
     _theme=$(printf '%s' "$3" | jq -r .name)
@@ -730,6 +740,7 @@ provide_call_step() {   # provide_call_step ID -- the step in a child, progress 
     fi
     export BT_BRIDGE
     rm -f "$TMP/opened" "$TMP/action.effect" "$TMP/call.rc"   # a step that ends early leaves no status: never the last call's
+    [ "$sec" != theme ] || rm -f "$TMP/login.pending"
     : > "$TMP/step.mark"   # reread settings only when the step wrote them
     PROVIDE_EFFECT=1; PANEL_JOURNAL=off   # the panel's recent picks and undo journal are its own
     if panel_step "$sec" "$_act" "$_g" > "$TMP/call.out" 2>&1; then _rc=0; else _rc=$?; fi
@@ -759,11 +770,14 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
     if [ -z "$PROVIDE_INLINE_ROWS" ] || [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
     else provide_thumb_seen; provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
-    rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
+    _login_update=false
+    if [ "$_name" = theme_palette ] && provide_person_ok && [ -f "$TMP/login.pending" ]; then _login_update=true; fi
+    rpc_result "$1" "$(jq -cn --argjson login "$_login_update" --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
         --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" --slurpfile words "$(lang_json)" "$ROW_KINDS$ROW_SAID"'
         (if $o then {opened: true}
          else {receipt: $r} + (if $u == null then {} else {undo: $u} end) + (if $p == null then {} else {palette: $p} end)
             + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: ($rows[0] | kinded | sentenced($words[0]))} end) end)
+        + (if $login then {loginUpdate:true} else {} end)
         + (if $e[0] == null then {} else {effect: $e[0]} end)
         | . + {status:"succeeded"}
         | {content: [{type: "text", text: (del(.rows) | tojson)}], structuredContent: ., isError: false}')"

@@ -10405,6 +10405,12 @@ msgstr "nada recente ainda"
 msgid "Delete %s for good?"
 msgstr "Excluir definitivamente %s?"
 
+msgid "move earlier"
+msgstr "mover para o início"
+
+msgid "move later"
+msgstr "mover para o fim"
+
 msgid "its settings"
 msgstr "suas configurações"
 
@@ -12401,3 +12407,39 @@ msgstr "bandeja do sistema %s"
 
 msgid "%s is not a bar command: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want"
 msgstr "%s não é um comando da barra: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, ou descreva o que deseja"
+
+msgid "Use this theme on the login screen too?"
+msgstr "Usar este tema também na tela de login?"
+
+msgid "update login theme"
+msgstr "atualizar o tema de login"
+
+msgid "the desktop already has the new theme. a terminal will ask for administrator approval to change the login screen for everyone."
+msgstr "a área de trabalho já está com o novo tema. um terminal vai pedir autorização de administrador para mudar a tela de login de todos."
+
+msgid "the login screen is not set up"
+msgstr "a tela de login não está configurada"
+
+msgid "update the login screen theme"
+msgstr "atualizar o tema da tela de login"
+
+msgid "the login screen has the current theme"
+msgstr "a tela de login está com o tema atual"
+
+msgid "the login screen is not waiting for a theme update"
+msgstr "não há atualização de tema pendente para a tela de login"
+
+msgid "Use the desktop theme on the login screen. A terminal asks for administrator approval."
+msgstr "Use o tema da área de trabalho na tela de login. Um terminal pede autorização de administrador."
+
+msgid "floating keyboard band"
+msgstr "barra do teclado flutuante"
+
+msgid "keyboard band %s"
+msgstr "barra do teclado %s"
+
+msgid "keyboard band STATE"
+msgstr "barra do teclado ESTADO"
+
+msgid "Show or hide the band for dragging the floating keyboard."
+msgstr "Mostre ou oculte a barra para arrastar o teclado flutuante."

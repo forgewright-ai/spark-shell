@@ -3,6 +3,7 @@
 
 use crate::draw::{Cell, Rgb, Size, Step};
 use crate::grid::{Buffer, Color, Modifier, Style};
+use crate::keypad::{self, standard, Keypad};
 use crate::palette::Palette;
 use spark_session::card::{Card, Mark, Sign, Tone};
 
@@ -42,23 +43,81 @@ pub fn sign(s: Sign, x: f64, y: f64, side: f64, color: Rgb) -> Step {
     }
 }
 
-/// The room around the keyboard's keys in its panel: a row and a half of the text.
-pub fn air(cell: Cell) -> f64 {
-    (1.5 * cell.h).round()
+/// Both credential screens paint and hit-test the same card and keyboard.
+/// A PIN starts with the number pad. Its letters key opens the full layout.
+pub enum Target {
+    Pad(keypad::Press),
+    Standard(standard::Act),
+    Card(spark_session::card::Hit),
 }
 
-/// The card's corner in pixels on a screen `w` by `h`: in the middle across, and in the middle of what is left
-/// above the keyboard's panel, whether the panel shows or not, so the card never moves for it.
-pub fn corner(w: f64, h: f64, cell: Cell, card: &spark_session::card::Card) -> (f64, f64) {
-    let keep = crate::keypad::panel_height(air(cell)) / cell.h;
-    let (col, row) = spark_session::card::place(w / cell.w, h / cell.h, card.cols, card.rows, keep);
-    ((col * cell.w).round(), (row * cell.h).round())
+impl Target {
+    pub fn erases(&self) -> bool {
+        matches!(
+            self,
+            Self::Standard(standard::Act::Press(standard::Does::Named(standard::Named::BackSpace))) | Self::Pad(keypad::Press::Delete)
+        )
+    }
 }
 
-/// The keyboard's panel under a card whose corner is at `x`: the card's width, flush with the screen's foot.
-pub fn panel(w: f64, h: f64, cell: Cell, x: f64, card_cols: f64) -> crate::keypad::Panel {
-    let width = (card_cols * cell.w).round();
-    crate::keypad::panel(w, h, x + width / 2.0, width, air(cell))
+enum Board {
+    Pin(Keypad, keypad::Panel),
+    Text(keypad::StandardPanel),
+}
+
+pub struct Layout {
+    x: f64,
+    y: f64,
+    cell: Cell,
+    board: Option<Board>,
+}
+
+const ENTER: &str = "enter";
+
+impl Layout {
+    pub fn new(w: f64, h: f64, cell: Cell, card: &Card, pad: Keypad, keys: &standard::Keys) -> Self {
+        // Reserve the same room even when hidden. Opening the keyboard never moves the field.
+        let max = (h * 0.33).floor();
+        let (col, row) = spark_session::card::place(w / cell.w, h / cell.h, card.cols, card.rows, max / cell.h);
+        let (x, y) = ((col * cell.w).round(), (row * cell.h).round());
+        let board = if !pad.shown {
+            None
+        } else if pad.layer == keypad::Layer::Numbers {
+            let width = (card.cols * cell.w).round();
+            let mut p = keypad::panel(w, h, x + width / 2.0, width, (1.5 * cell.h).round());
+            if p.h > max {
+                p.scale *= max / p.h;
+                p.h = max;
+                p.y = h - max;
+                let (kw, kh) = keypad::size();
+                p.keys = ((w - kw * p.scale) / 2.0, p.y + (max - kh * p.scale) / 2.0);
+            }
+            Some(Board::Pin(pad, p))
+        } else {
+            Some(Board::Text(keypad::standard_panel(keys, w, h)))
+        };
+        Self { x, y, cell, board }
+    }
+
+    pub fn hit(&self, card: &Card, x: f64, y: f64) -> Option<Target> {
+        match &self.board {
+            Some(Board::Text(p)) if y >= p.top => standard::hit(&p.caps, x, y - p.top).map(|i| Target::Standard(p.caps[i].act)),
+            Some(Board::Pin(pad, p)) if y >= p.y && x >= p.x && x < p.x + p.w => {
+                keypad::hit_at(pad.layer, ENTER, p.keys.0, p.keys.1, p.scale, x, y).map(Target::Pad)
+            }
+            _ => card.hit((x - self.x) / self.cell.w, (y - self.y) / self.cell.h).map(Target::Card),
+        }
+    }
+
+    pub fn draw(&self, card: &Card, pal: &Palette, keyboard: &Palette, small: Cell) -> Vec<Step> {
+        let mut out = steps(card, pal, self.cell, self.x, self.y);
+        match &self.board {
+            Some(Board::Text(p)) => out.extend(keypad::standard_steps(p, keyboard, self.cell, small)),
+            Some(Board::Pin(pad, p)) => out.extend(keypad::panel_steps(*pad, ENTER, keyboard, self.cell, p)),
+            None => {}
+        }
+        out
+    }
 }
 
 /// The card's steps, its corner at the pixel (x, y).
@@ -152,6 +211,34 @@ pub fn cells(card: &Card, pal: &Palette, buf: &mut Buffer, col: u16, row: u16) {
 mod tests {
     use super::*;
     use spark_session::lock::Lock;
+
+    #[test]
+    fn a_pin_and_its_letters_key_use_the_same_space_on_both_screens() {
+        let cell = Cell { w: 10.0, h: 20.0 };
+        let mut l = Lock::new("test", "", "");
+        l.touched();
+        l.turn(spark_session::auth::Turn::Ask {
+            prompt: "PIN".into(),
+            shown: false,
+        });
+        let c = spark_session::card::lock(&l, "", spark_session::card::WIDTH);
+        let (w, h) = (1280.0, 720.0);
+        let pin = Layout::new(w, h, cell, &c, l.keypad, &l.keys);
+        let Some(Board::Pin(_, p)) = &pin.board else { panic!("expected digits") };
+        assert!(p.h <= h * 0.33);
+        let mut found = false;
+        for (x, y, width, height, _) in keypad::boxes_at(l.keypad.layer, ENTER, p.keys.0, p.keys.1, p.scale) {
+            if let Some(Target::Pad(keypad::Press::Letters)) = pin.hit(&c, x + width / 2.0, y + height / 2.0) {
+                found = true;
+                l.press(keypad::Press::Letters);
+                break;
+            }
+        }
+        assert!(found);
+        let text = Layout::new(w, h, cell, &c, l.keypad, &l.keys);
+        assert!(matches!(text.board, Some(Board::Text(_))));
+        assert_eq!((pin.x, pin.y), (text.x, text.y));
+    }
 
     #[test]
     fn the_card_draws_in_pixels_and_in_cells_alike() {

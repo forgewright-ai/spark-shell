@@ -24,6 +24,8 @@ from pathlib import Path
 p = Path(os.environ["DISPLAY_TEST_ROOT"]); a = sys.argv[1:]
 if a == ["-t", "get_outputs"]: print((p / "outputs").read_text())
 elif a == ["-t", "get_version"]: print("{}")
+elif a == ["-r", "-t", "subscribe", "-m", '["output"]']: print('{"change":"unspecified"}')
+elif "subscribe" in a: sys.exit(2)
 elif a == ["-t", "get_inputs"]: print((p / "inputs").read_text() if (p / "inputs").exists() else "[]")
 elif a and a[0] == "--":
     with (p / "calls").open("a") as f: f.write(json.dumps(a) + "\\n")
@@ -471,6 +473,46 @@ class Display(unittest.TestCase):
         (self.root / "outputs").write_text(json.dumps(json.loads((self.root / "outputs").read_text()) + [middle]))
         self.shell("desktop", "screen", "--ensure-visible")
         self.assertEqual(self.xs(), {"DP-3": 0, "HDMI-A-1": 1200, "DP-1": 3120}, "a change made while one was gone keeps its place for it")
+
+    def test_desktop_recovers_the_panel_first_without_saving_an_enable(self):
+        self.screens.write_text(HEAD + 'output "Example Panel 1" disable\n')
+        self.put(screen("DP-3", "Example", "Monitor", "2", on=False), screen("eDP-1", "Example", "Panel", "1", on=False))
+        result = self.shell("desktop", "screen", "--ensure-visible")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(self.out("eDP-1")["active"])
+        self.assertFalse(self.out("DP-3")["active"])
+        self.assertIn('output "Example Panel 1" disable', self.conf())
+
+    def test_login_recovers_before_the_form_and_when_the_last_monitor_goes(self):
+        login = self.root / "login"
+        login.mkdir()
+        template = REPO / "template/login"
+        shutil.copy(template / "recover.jq", login)
+        (login / "window").write_text((template / "window").read_text().replace("/@LOGIN_ETC@", str(login)))
+        (login / "run").write_text('#!/bin/sh\ncp "$DISPLAY_TEST_ROOT/outputs" "$DISPLAY_TEST_ROOT/at-open"\n')
+        (login / "run").chmod(0o755)
+        saved = 'output "Example Panel 1" disable\n'
+        (login / "screens.conf").write_text(saved)
+
+        def window(*args):
+            subprocess.run(["sh", str(login / "window"), *args], env=self.env, check=True, timeout=10)
+
+        panel = screen("eDP-1", "Example", "Panel", "1", on=False)
+        self.put(panel)
+        window()
+        self.assertTrue(json.loads((self.root / "at-open").read_text())[0]["active"])
+        self.assertIn("exec /@LOGIN_ETC@/window --watch\n", (template / "sway.conf").read_text())
+        self.put(panel, dict(screen("DP-2", "Example", "Monitor", "2"), power=False))
+        window("--watch")
+        self.assertFalse(self.out("eDP-1")["active"], "an active monitor asleep on idle still counts")
+        self.put(panel)
+        window("--watch")
+        self.assertTrue(self.out("eDP-1")["active"])
+        self.assertEqual((login / "screens.conf").read_text(), saved)
+        for outputs in ([], [{"name": "DP-1"}], [{"name": "eDP-1; exec false", "active": False}]):
+            self.put(*outputs)
+            window("--watch")
+        self.assertEqual(self.calls(), ["output eDP-1 enable"] * 2)
 
     def test_a_screen_alone_in_its_rows_keeps_its_place_along_them(self):
         self.put(screen("DP-3", "Example", "MB16FC", "1", size=(3840, 2160, 60000)), screen("eDP-1", "Example", "Panel", "2", x=960, y=2160))

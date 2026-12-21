@@ -149,7 +149,7 @@ LOGIN_FONTS=usr/share/fonts/spark-shell   # Monaspace Neon for the login screen'
 GREETD_CONF=etc/greetd/config.toml
 LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
-LOGIN_FILES="session window run $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf"
+LOGIN_FILES="session window run $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq"
 LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
 login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec NAME -- a record of a change spark-shell made
@@ -267,10 +267,15 @@ login_fonts_put() {   # the copy under /usr/share/fonts, where the login screen'
     for _fo in $FACES_OTHER; do face_ours "$_fo" || continue; for _s in $NEON_STYLES; do _ff=$(face_file "$_fo" "$_s"); root_put "$(face_dir "$_fo")/$_ff" "$ROOT/$LOGIN_FONTS/$_ff"; done; done
     ! command -v fc-cache >/dev/null 2>&1 || root_do fc-cache -f "$ROOT/$LOGIN_FONTS" >/dev/null 2>&1 || :
 }
-login_files_differ() {   # -> the screen's files that differ from what spark-shell would write, by name
-    for f in $LOGIN_FILES; do cmp -s "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" || printf ' %s' "$f"; done
-    cmp -s "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" || printf ' spark-dialog'
-    cmp -s "$TMP/login/config.toml" "$ROOT/$GREETD_CONF" || printf ' config.toml'
+login_files_differ() {   # [look] -> the screen's files that differ from what spark-shell would write, by name
+    for f in $LOGIN_FILES; do
+        if [ "${1:-}" = look ]; then login_look_file "$f" || continue; fi
+        cmp -s "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" || printf ' %s' "$f"
+    done
+    if [ "${1:-}" != look ]; then
+        cmp -s "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" || printf ' spark-dialog'
+        cmp -s "$TMP/login/config.toml" "$ROOT/$GREETD_CONF" || printf ' config.toml'
+    fi
     if wall_there; then cmp -s "$(wall_path)" "$ROOT/$LOGIN_ETC/wallpaper" || printf ' wallpaper'
     elif [ -e "$ROOT/$LOGIN_ETC/wallpaper" ]; then printf ' wallpaper'; fi
     [ -z "$(login_stills_want)" ] || printf ' pictures'
@@ -278,10 +283,47 @@ login_files_differ() {   # -> the screen's files that differ from what spark-she
         [ ! -d "$POINTER_DIR/$_t" ] || [ "$(cat "$ROOT/$LOGIN_ICONS/$_t/version" 2>/dev/null)" = "$(cat "$POINTER_DIR/$_t/version")" ] || printf ' %s' "$_t"
     done
     ! login_fonts_differ || printf ' fonts'   # Monaspace Neon's copy, when spark-shell installed it in your fonts
-    if [ "$DISTRO" = void ]; then
+    if [ "${1:-}" != look ] && [ "$DISTRO" = void ]; then
         sudoers_same || printf ' sudoers'
         cmp -s "$TMP/login/login-boot" "$ROOT/$LOGIN_LIB/login-boot" || printf ' login-boot'
     fi
+}
+login_look_file() { case $1 in run|"$WM_LOGIN_CONF"|"$TERM_LOGIN_CONF"|screens.conf) return 0 ;; *) return 1 ;; esac; }
+login_files_put() {   # [look] -- a theme change needs no new program, service, account or PAM setup
+    for f in $LOGIN_FILES; do
+        if [ "${1:-}" = look ]; then
+            login_look_file "$f" || continue
+            cmp -s "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" && continue
+        fi
+        _m=$(login_mode "$f")
+        if [ "$_m" = 0755 ]; then root_swap "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m"; else root_put "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m"; fi
+    done
+    [ "${1:-}" = look ] || root_swap "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" 0755 "$(dialog_want_sha)"
+    if wall_there; then root_put "$(wall_path)" "$ROOT/$LOGIN_ETC/wallpaper"
+    else root_do rm -f "$ROOT/$LOGIN_ETC/wallpaper"; fi
+    login_stills_put
+    login_pointer_put
+    login_fonts_put
+}
+login_look_ready() { login_wanted && greetd_ours && [ -f "$ROOT/$LOGIN_ETC/run" ] && greetd_here && login_account_here; }
+login_console_ground() {   # the tty behind sway, only on a managed graphical login
+    [ "$LOGIN" = yes ] && [ "$(tty 2>/dev/null)" = /dev/tty1 ] && greetd_ours || return 1
+    _ground=$(sed -n 's/^background=\([0-9A-Fa-f]\{6\}\)$/\1/p' "$ROOT/$LOGIN_ETC/foot.ini" 2>/dev/null) || return 1
+    [ "${#_ground}" = 6 ] || return 1
+    printf '\033]P0%s' "$_ground"
+}
+login_refresh() {   # theme --login: read the current look under the theme lock. Only the terminal talks to sudo.
+    pm_detect
+    login_look_ready || { echo "$(tl 'the login screen is not set up')"; return 1; }
+    theme_load; EXPR=$(render_expr)
+    login_render
+    if [ -n "$(login_files_differ look)" ]; then
+        [ "$MODE" = apply ] || return 0
+        root_can && root_sudo_once "$(tl 'update the login screen theme')" && login_look_ready || { echo "$(login_kept)"; return 1; }
+        login_files_put look
+        [ -z "$(login_files_differ look)" ] || { echo "$(login_kept)"; return 1; }
+    fi
+    echo "$(tl 'the login screen has the current theme')"
 }
 # /etc/sudoers.d is root's alone (0750): read as root, never asking (a
 # password asked for is the write's, after the would row)
@@ -322,16 +364,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
             row todo login "visudo refused the sudoers file -- nothing written, spark-shell on login again"; acting=0; return 0
         fi
         root_do mkdir -p "$ROOT/$LOGIN_ETC" "$ROOT/$LOGIN_LIB"
-        for f in $LOGIN_FILES; do
-            _m=$(login_mode "$f")
-            if [ "$_m" = 0755 ]; then root_swap "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m"; else root_put "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m"; fi
-        done
-        root_swap "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" 0755 "$(dialog_want_sha)"
-        if wall_there; then root_put "$(wall_path)" "$ROOT/$LOGIN_ETC/wallpaper"
-        else root_do rm -f "$ROOT/$LOGIN_ETC/wallpaper"; fi
-        login_stills_put
-        login_pointer_put
-        login_fonts_put
+        login_files_put
         if [ -e "$ROOT/$GREETD_CONF" ] && ! greetd_ours && [ ! -e "$ROOT/$GREETD_CONF.spark-shell-orig" ]; then
             root_do cp "$ROOT/$GREETD_CONF" "$ROOT/$GREETD_CONF.spark-shell-orig"
         fi
@@ -431,6 +464,7 @@ login_follow() {   # a change of look: the login screen takes it too, when it is
     theme_load; EXPR=$(render_expr)
     login_screen_apply
     [ "$MODE" = apply ] && dialog_ok && [ -n "$(login_files_differ)" ] || return 0
+    if login_look_ready && [ -f "$TMP/login/run" ] && [ -n "$(login_files_differ look)" ]; then : > "$TMP/login.pending"; fi
     echo "$(login_kept)"
 }
 login_follow_said() { login_kept_of "$(login_follow 2>/dev/null)"; }   # the follow for a step with one receipt of its own: quiet but for that line
