@@ -1,0 +1,53 @@
+binary 4447cf439ea64d51ac8ab72c865c72d68d6af26a1cefc2e3ae3fea8a233b0bda
+received 3661949 registered
+native-private (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10580 kB', 'Pss:                4294 kB']
+native private colors 208
+received 3661949 registered
+probe-private (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11224 kB', 'Pss:                5189 kB']
+probe private colors 107
+received 3669308 registered
+dual (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-2', (0, 1156, 60, 44))]
+mem ['Rss:               11224 kB', 'Pss:                5076 kB']
+received 3669308 Passive
+Passive (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 []
+mem ['Rss:               11224 kB', 'Pss:                5018 kB']
+received 3669308 NeedsAttention
+NeedsAttention (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-2', (0, 1156, 60, 44))]
+mem ['Rss:               11236 kB', 'Pss:                5033 kB']
+received 3669308 Active
+Active (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-2', (0, 1156, 60, 44))]
+mem ['Rss:               11236 kB', 'Pss:                5007 kB']
+received 3670218 registered
+large (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-3', (0, 1156, 60, 44))]
+mem ['Rss:               11716 kB', 'Pss:                5483 kB']
+large icon pixels True
+high water VmHWM:	   27164 kB
+received 3670226 registered
+received 3670228 registered
+received 3670231 registered
+received 3670233 registered
+received 3670240 registered
+received 3670246 registered
+received 3670255 registered
+received 3670262 registered
+eight (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-4', (0, 848, 60, 44)), ('tray-5', (0, 892, 60, 44)), ('tray-6', (0, 936, 60, 44)), ('tray-7', (0, 980, 60, 44)), ('tray-8', (0, 1024, 60, 44)), ('tray-9', (0, 1068, 60, 44)), ('tray-10', (0, 1112, 60, 44)), ('tray-11', (0, 1156, 60, 44))]
+mem ['Rss:               11724 kB', 'Pss:                5682 kB']
+top (0, 36, 760, 1164) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (716, 0, 44, 36))]
+mem ['Rss:               10980 kB', 'Pss:                4778 kB']
+bottom (0, 0, 760, 1164) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (716, 0, 44, 36))]
+mem ['Rss:               10916 kB', 'Pss:                5054 kB']
+left (60, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 848, 60, 44)), ('tray-2', (0, 892, 60, 44)), ('tray-3', (0, 936, 60, 44)), ('tray-4', (0, 980, 60, 44)), ('tray-5', (0, 1024, 60, 44)), ('tray-6', (0, 1068, 60, 44)), ('tray-7', (0, 1112, 60, 44)), ('tray-8', (0, 1156, 60, 44))]
+mem ['Rss:               11264 kB', 'Pss:                5062 kB']
+right (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 848, 60, 44)), ('tray-2', (0, 892, 60, 44)), ('tray-3', (0, 936, 60, 44)), ('tray-4', (0, 980, 60, 44)), ('tray-5', (0, 1024, 60, 44)), ('tray-6', (0, 1068, 60, 44)), ('tray-7', (0, 1112, 60, 44)), ('tray-8', (0, 1156, 60, 44))]
+mem ['Rss:               11268 kB', 'Pss:                4978 kB']
+after manual movement {'BAR_HORIZONTAL=bottom', 'BAR_HORIZONTAL=top'}
+docked (0, 0, 700, 911) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (0, 867, 60, 44))]
+mem ['Rss:               11564 kB', 'Pss:                4714 kB']
+fullscreen (0, 0, 700, 911) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (0, 867, 60, 44))]
+mem ['Rss:               11564 kB', 'Pss:                4746 kB']
+outputs [('HEADLESS-1', 1, [('tray', (0, 1156, 60, 44))]), ('HEADLESS-2', 2, [])]
+outputs [('HEADLESS-2', 2, [('tray-1', (0, 848, 60, 44)), ('tray-2', (0, 892, 60, 44)), ('tray-3', (0, 936, 60, 44)), ('tray-4', (0, 980, 60, 44)), ('tray-5', (0, 1024, 60, 44)), ('tray-6', (0, 1068, 60, 44)), ('tray-7', (0, 1112, 60, 44)), ('tray-8', (0, 1156, 60, 44))])]
+outputs [('HEADLESS-2', 2, [])]
+hotplug profile True

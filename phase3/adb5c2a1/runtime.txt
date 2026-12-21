@@ -1,0 +1,9 @@
+binary 4447cf439ea64d51ac8ab72c865c72d68d6af26a1cefc2e3ae3fea8a233b0bda
+received 3744547 registered
+native-private (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10580 kB', 'Pss:                5644 kB']
+native private colors 208
+received 3744547 registered
+probe-private (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11228 kB', 'Pss:                6766 kB']
+probe private colors 107

@@ -1,0 +1,77 @@
+binary 4447cf439ea64d51ac8ab72c865c72d68d6af26a1cefc2e3ae3fea8a233b0bda
+native (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10576 kB', 'Pss:                5152 kB']
+inline (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11272 kB', 'Pss:                4772 kB']
+exported (0, 0, 700, 1200) None 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11840 kB', 'Pss:                5061 kB']
+return (0, 0, 700, 1200) (6, 'con', 'org.keepassxc.KeePassXC', 'KeePassXC') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               12020 kB', 'Pss:                5173 kB']
+rollback (0, 36, 700, 1164) (6, 'con', 'org.keepassxc.KeePassXC', 'KeePassXC') 1 []
+mem ['Rss:               10864 kB', 'Pss:                4606 kB']
+native-click (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10864 kB', 'Pss:                5587 kB']
+handoff (0, 0, 700, 1200) (7, 'con', 'org.keepassxc.KeePassXC', 'KeePassXC') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11716 kB', 'Pss:                5281 kB']
+disabled (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 []
+mem ['Rss:               10872 kB', 'Pss:                4995 kB']
+baseline [('menu', (0, 0, 60, 44)), ('workspace:1', (0, 44, 60, 44)), ('workspace:2', (0, 88, 60, 44)), ('workspace:3', (0, 132, 60, 44)), ('workspace:4', (0, 176, 60, 44)), ('workspace:5', (0, 220, 60, 44)), ('lan.name', (0, 534, 60, 44)), ('bt.name', (0, 588, 60, 44)), ('wifi.name', (0, 642, 60, 44)), ('mic.name', (0, 696, 60, 44)), ('out.name', (0, 750, 60, 44)), ('out.gauge', (0, 794, 60, 44)), ('out.pct', (0, 838, 60, 44)), ('kb.name', (0, 892, 60, 44)), ('kb.text', (0, 936, 60, 44)), ('bat.name', (0, 980, 60, 44)), ('bat.text', (0, 1024, 60, 44)), ('clock.text', (0, 1068, 60, 44)), ('notifications.name', (0, 1112, 60, 44))]
+received 3649112 ready
+received 3649297 registered
+received 3649112 item joins
+received 3649112 host joins
+external (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11528 kB', 'Pss:                6644 kB']
+received 3649297 activated
+received 3649297 registered
+recovered (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11680 kB', 'Pss:                5655 kB']
+received 3649297 activated
+received 3649297 scroll -120 vertical
+received 3652640 registered
+named-and-pixmap (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1112, 60, 44)), ('tray-2', (0, 1156, 60, 44))]
+mem ['Rss:               11680 kB', 'Pss:                5495 kB']
+received 3652640 context
+app-menu (0, 0, 700, 1200) (8, 'con', 'cmb-player.py', 'Tray item actions') 0 [('tray-1', (0, 1112, 60, 44)), ('tray-2', (0, 1156, 60, 44))]
+mem ['Rss:               11680 kB', 'Pss:                5224 kB']
+received 3652640 paused
+app-action (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1112, 60, 44)), ('tray-2', (0, 1156, 60, 44))]
+mem ['Rss:               11680 kB', 'Pss:                5217 kB']
+received 3652990 registered
+received 3652991 registered
+count-3 (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1068, 60, 44)), ('tray-3', (0, 1112, 60, 44)), ('tray-4', (0, 1156, 60, 44))]
+mem ['Rss:               11692 kB', 'Pss:                5534 kB']
+received 3653000 registered
+count-4 (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1024, 60, 44)), ('tray-3', (0, 1068, 60, 44)), ('tray-4', (0, 1112, 60, 44)), ('tray-5', (0, 1156, 60, 44))]
+mem ['Rss:               11696 kB', 'Pss:                5532 kB']
+received 3653013 registered
+received 3653015 registered
+received 3653017 registered
+received 3653020 registered
+count-8 (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 848, 60, 44)), ('tray-3', (0, 892, 60, 44)), ('tray-4', (0, 936, 60, 44)), ('tray-5', (0, 980, 60, 44)), ('tray-6', (0, 1024, 60, 44)), ('tray-7', (0, 1068, 60, 44)), ('tray-8', (0, 1112, 60, 44)), ('tray-9', (0, 1156, 60, 44))]
+mem ['Rss:               11720 kB', 'Pss:                5542 kB']
+compact (0, 0, 700, 740) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               11728 kB', 'Pss:                5550 kB']
+activation-only (0, 0, 700, 740) None 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               12460 kB', 'Pss:                5916 kB']
+received 3649297 activated
+list-secondary (0, 0, 700, 740) None 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               14432 kB', 'Pss:                7421 kB']
+received 3649297 secondary
+list-context (0, 0, 700, 740) None 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               14432 kB', 'Pss:                7101 kB']
+received 3649297 context
+stable (0, 0, 700, 740) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               14432 kB', 'Pss:                7132 kB']
+single-list (0, 0, 700, 740) None 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               14432 kB', 'Pss:                8315 kB']
+received 3649297 scroll -120 vertical
+received 3649297 scroll 120 vertical
+received 3649297 activated
+gone (0, 0, 700, 740) (5, 'con', 'foot', 'rail-proof') 0 []
+mem ['Rss:               14432 kB', 'Pss:                7349 kB']
+restored (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 []
+mem ['Rss:               14280 kB', 'Pss:                7142 kB']
+final [('menu', (0, 0, 60, 44)), ('workspace:1', (0, 44, 60, 44)), ('workspace:2', (0, 88, 60, 44)), ('workspace:3', (0, 132, 60, 44)), ('workspace:4', (0, 176, 60, 44)), ('workspace:5', (0, 220, 60, 44)), ('lan.name', (0, 534, 60, 44)), ('bt.name', (0, 588, 60, 44)), ('wifi.name', (0, 642, 60, 44)), ('mic.name', (0, 696, 60, 44)), ('out.name', (0, 750, 60, 44)), ('out.gauge', (0, 794, 60, 44)), ('out.pct', (0, 838, 60, 44)), ('kb.name', (0, 892, 60, 44)), ('kb.text', (0, 936, 60, 44)), ('bat.name', (0, 980, 60, 44)), ('bat.text', (0, 1024, 60, 44)), ('clock.text', (0, 1068, 60, 44)), ('notifications.name', (0, 1112, 60, 44))]
+same empty geometry True settings True
+COMBINED PASS

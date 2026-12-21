@@ -1,0 +1,29 @@
+binary 4447cf439ea64d51ac8ab72c865c72d68d6af26a1cefc2e3ae3fea8a233b0bda
+native (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10580 kB', 'Pss:                4268 kB']
+inline (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11280 kB', 'Pss:                6507 kB']
+received 3697990 registered
+received 3697997 registered
+received 3697999 registered
+received 3698001 registered
+received 3698003 registered
+received 3698059 registered
+received 3698138 registered
+list (0, 0, 700, 740) None 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               12440 kB', 'Pss:                7014 kB']
+primary (0, 0, 700, 740) (6, 'con', 'org.keepassxc.KeePassXC', 'KeePassXC') 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               13168 kB', 'Pss:                6129 kB']
+hidden (0, 0, 700, 740) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               14068 kB', 'Pss:                6599 kB']
+keyboard (0, 0, 700, 496) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (0, 452, 60, 44))]
+mem ['Rss:               14068 kB', 'Pss:                6231 kB']
+menu-list (0, 0, 700, 496) None 0 [('tray', (0, 452, 60, 44))]
+mem ['Rss:               14068 kB', 'Pss:                6788 kB']
+submenu (0, 0, 700, 496) None 0 [('tray', (0, 452, 60, 44))]
+mem ['Rss:               14068 kB', 'Pss:                6367 kB']
+opened (0, 0, 700, 496) (7, 'con', 'org.keepassxc.KeePassXC', 'KeePassXC') 0 [('tray', (0, 452, 60, 44))]
+mem ['Rss:               14068 kB', 'Pss:                6369 kB']
+unchanged True
+KEYS PASS
+The Wayland connection broke. Did the Wayland compositor die?

@@ -1,0 +1,13 @@
+PR #425 on c6ffe527a987ce9c7cbcec98599da1a6e30a1c1d
+Source adb5c2a1ce0468be3c67e36dc063f5ff872ffd41
+Pinned Debian 12 release, x86_64, 1555024 bytes
+SHA256 4447cf439ea64d51ac8ab72c865c72d68d6af26a1cefc2e3ae3fea8a233b0bda
+Code scanning https://github.com/forgewright-ai/spark-shell/runs/156808654629
+Push https://github.com/forgewright-ai/spark-shell/actions/runs/50810840532
+CodeQL workflow https://github.com/forgewright-ai/spark-shell/actions/runs/50810850494
+Synthetic touch https://github.com/forgewright-ai/spark-shell/actions/runs/50810840532/job/156810891404
+
+14 isolated Sway runs with the shell entry point and this binary. Reuse the fixtures and measurement procedure in ../review425 and ../async. Two benchmark passes, including both native and proof-only integrated hosts, with 30 trials per host and load after warmups. The three summary arrays give median, p95 and maximum milliseconds for motion to callback, release to callback and observed overlapping helper duration. The loaded release-to-callback medians and p95s were 4.85 / 40.63 and 3.37 / 8.94 ms integrated, 0.52 / 19.37 and 0.34 / 4.44 ms native. Shared CPU scheduling and transient helper cost remain variable. These are software observations only. No physical Arch tablet test or cutover.
+test result: ok. 194 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.31s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

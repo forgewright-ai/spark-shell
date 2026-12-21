@@ -1,0 +1,25 @@
+binary 4447cf439ea64d51ac8ab72c865c72d68d6af26a1cefc2e3ae3fea8a233b0bda
+received 3730263 registered
+native (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10584 kB', 'Pss:                4427 kB']
+received 3731442 peer snapshot 1 Active
+received 3731532 registered
+received 3731442 peer add 2
+received 3731442 peer remove 1
+received 3730263 activated
+received 3730263 registered
+combined (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11228 kB', 'Pss:                5176 kB']
+received 3737193 peer snapshot 1 Active
+received 3737262 registered
+received 3737193 peer add 2
+received 3737193 peer remove 1
+received 3730263 activated
+received 3730263 registered
+rollback (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10852 kB', 'Pss:                4433 kB']
+received 3743155 peer snapshot 1 Active
+received 3743239 registered
+received 3743155 peer add 2
+received 3743155 peer remove 1
+received 3730263 activated

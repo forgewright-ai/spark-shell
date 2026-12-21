@@ -1,0 +1,11 @@
+binary 4447cf439ea64d51ac8ab72c865c72d68d6af26a1cefc2e3ae3fea8a233b0bda
+received 3636339 registered
+active (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11220 kB', 'Pss:                5018 kB']
+received 3637879 registered
+automatic (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10564 kB', 'Pss:                4336 kB']
+native center 742
+received 3637879 activated
+OUTAGE PASS
+spark-bar ended (75): started again
