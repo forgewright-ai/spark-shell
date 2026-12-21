@@ -336,20 +336,13 @@ def edge_off(img, box, tone):
 
 
 def grip_line(img, room, tone, column=False):
-    """The grip's line in its room (x, y, w, h), as the screen shows it: whether it is the line the pad draws, and
-    the runs of its tone through the room's middle, down a row's room and along a column's. The line is one, 1 px
-    wide, in the middle of the room and half as long as the room is across: its height in a row, its width in a
-    column. A line that begins on half a pixel shows a pixel short."""
+    """Three 2 px dots, 6 px apart, across a column or down a row."""
     x, y, w, h = room
     if column:
-        got, lo, across = runs(img, y + h // 2, (tone,), 6, x, x + w), x, w
-        beside = [pixel(img, x + w // 2, y + h // 2 + d) for d in (-1, 1)]
+        got, middle = runs(img, y + h // 2, (tone,), 6, x, x + w), x + w // 2
     else:
-        got, lo, across = runs_column(img, x + w // 2, (tone,), 6, y, y + h), y, h
-        beside = [pixel(img, x + w // 2 + d, y + h // 2) for d in (-1, 1)]
-    long = across // 2
-    held = (len(got) == 1 and long - 1 <= got[0][1] <= long and abs(2 * got[0][0] + got[0][1] - 2 * lo - across) <= 1
-            and not any(near(p, tone, 6) for p in beside))
+        got, middle = runs_column(img, x + w // 2, (tone,), 6, y, y + h), y + h // 2
+    held = [(a, length) for a, length, *_ in got] == [(middle + d - 1, 2) for d in (-6, 0, 6)]
     return held, got
 
 
@@ -655,7 +648,7 @@ def round_in(palette, binary, evidence):
            "the pad's edge, 1 px in the lit tone, runs inside it all around, on the bar's ground",
            (off[:4], [pixel(img, *p) for p in ((left, top), (left + 1, top + 1), (left + 4, top - 1), (left - 1, top + 4))]))
         held, line = grip_line(img, (left, top, LEAD, ROW), dim)
-        ok(held, "the grip, a line of %d px in the dim tone, stands in the middle of its room at the row's left" % (ROW // 2),
+        ok(held, "the grip has three dim dots at the row's left",
            (line, pixel(img, left + LEAD // 2, top + ROW // 2)))
         past = left + LEAD + 2 * TOOL   # the pixel between the cells and hide: the pad's body, no hairline
         ok(all(near(pixel(img, past, y), ground, 6) for y in range(top + 1, top + ROW - 1)),
@@ -827,7 +820,7 @@ def round_in(palette, binary, evidence):
            runs_column(img, gap + 3, body, 6)[:6])
         col_top = column[0][0] if column else 0
         held, line = grip_line(img, (gap, col_top, TOOL, LEAD), dim, column=True)
-        ok(held, "the grip's line lies across the column's top, %d px in the dim tone in the middle of its room" % (TOOL // 2), line)
+        ok(held, "three dim dots lie across the column's top", line)
         wait_for(lambda: refits() > during, "spark-shell asked after the drop", seconds=5)
         time.sleep(0.6)
         ok(during == before and refits() == before + 1, "spark-shell asked once, after the drop and not during the drag", (before, during, refits()))
