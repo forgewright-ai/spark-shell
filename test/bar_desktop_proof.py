@@ -4235,7 +4235,7 @@ def more_docked(d):
             for col in range(w):
                 rows = [j for j in range(h) if near(img.px(col, j), d.tones["accent"])]
                 if len(rows) == 44 and rows[-1] - rows[0] == 43:
-                    return rows
+                    return x + col + 20, y + rows[0] + 22
             return []
 
         first = wait_for(stripe, "a complete first focused row on " + edge)
@@ -4243,6 +4243,16 @@ def more_docked(d):
         d.key("Up")
         ok(settle(lambda: stripe() not in ([], first)), edge + " More scrolls to a complete last row")
         d.shot("more-last-" + edge)
+        if edge in ("top", "bottom"):
+            # A finger and the left button take this same path. Drag down from
+            # the first visible row to reveal earlier rows without opening one.
+            before = len(d.opened())
+            d.move(*first)
+            d.button(True)
+            d.move(first[0], first[1] + 88)
+            d.button(False)
+            ok(settle(lambda: stripe() == first) and not d.opened()[before:], edge + " More scrolls without activating the pressed row")
+            d.shot("more-swipe-" + edge)
         ok(d.grab(0, height - dock, width, dock).data == keys, edge + " More leaves the keyboard clear")
         d.key("Escape")
         d.until(lambda s: s.focused() == "more", "focus back on More")

@@ -1790,7 +1790,9 @@ impl App {
                 .position(|o| o.menu.is_some() && o.keyer.as_ref().is_some_and(|k| k.wl_surface() == &ev.surface))
             {
                 match ev.kind {
-                    PointerEventKind::Press { button: BTN_LEFT, .. } => self.menu_input(oi, bar::Key::Activate, Some(ev.position)),
+                    PointerEventKind::Press { button: BTN_LEFT, .. } => self.outs[oi].menu.as_mut().unwrap().press = Some(ev.position),
+                    PointerEventKind::Release { button: BTN_LEFT, .. } => self.menu_release(oi, ev.position),
+                    PointerEventKind::Leave { .. } => self.outs[oi].menu.as_mut().unwrap().press = None,
                     PointerEventKind::Axis { vertical, .. } => self.menu_input(oi, if vertical.absolute > 0. { bar::Key::Down } else { bar::Key::Up }, None),
                     _ => {}
                 }

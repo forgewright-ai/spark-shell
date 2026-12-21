@@ -4,6 +4,7 @@ use bar::{Click, Key, MORE};
 
 #[derive(Default)]
 pub(super) struct Menu {
+    pub(super) press: Option<(f64, f64)>,
     selected: String,
     first: usize,
     width: i32,
@@ -111,6 +112,30 @@ impl App {
             l.commit();
         }
         self.outs[oi].menu = Some(menu);
+    }
+
+    // A touch arrives as the left button. Wait for release so dragging a row
+    // scrolls the list without opening a device or setting a level.
+    pub(super) fn menu_release(&mut self, oi: usize, (x, y): (f64, f64)) {
+        let o = &mut self.outs[oi];
+        let Some(menu) = o.menu.as_mut() else { return };
+        let Some((px, py)) = menu.press.take() else { return };
+        let row = self.m.height.max(44) as f64;
+        let delta = ((py - y) / row).round() as isize;
+        if delta == 0 {
+            if (x - px).abs() < row / 2. && x >= 0. && x < menu.width as f64 && y >= 0. && (py / row).floor() == (y / row).floor() {
+                self.menu_input(oi, Key::Activate, Some((x, y)));
+            }
+            return;
+        }
+        let rows = Self::rows(&self.modules, &o.layout);
+        let first = menu.first.saturating_add_signed(delta).min((rows.len() + 1).saturating_sub(menu.visible));
+        if first != menu.first {
+            menu.first = first;
+            let at = if delta > 0 { first + menu.visible.saturating_sub(1) } else { first };
+            menu.selected = rows.get(at).map_or("bar", |m| &m.name).into();
+            self.dirty = true;
+        }
     }
 
     pub(super) fn menu_input(&mut self, oi: usize, key: Key, point: Option<(f64, f64)>) {
