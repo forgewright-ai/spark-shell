@@ -780,16 +780,18 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                     }
                 } else if sd_bus_message_is_signal(m, dbus, changed) > 0 && CStr::from_ptr(sd_bus_message_get_sender(m)).to_bytes() == b"org.freedesktop.DBus" {
                     let (mut name, mut old, mut new): (S, S, S) = (null(), null(), null());
-                    if sd_bus_message_read(m, c"sss".as_ptr(), &mut name, &mut old, &mut new) > 0 {
+                    if sd_bus_message_read(m, c"sss".as_ptr(), &mut name, &mut old, &mut new) > 0 && !name.is_null() && !new.is_null() {
+                        // Both strings borrow the live message. An empty new owner means the name was released.
                         let name = CStr::from_ptr(name);
+                        let released = CStr::from_ptr(new).is_empty();
                         if let Some(i) = watchers.iter().position(|w| *w == name) {
                             if !owned[i] {
-                                owned[i] = *new == 0 && sd_bus_request_name(bus, name.as_ptr(), 0) > 0;
+                                owned[i] = released && sd_bus_request_name(bus, name.as_ptr(), 0) > 0;
                                 joined[i] = false;
                                 sync[i] = !owned[i];
                             }
                         }
-                        if *new == 0 {
+                        if released {
                             peer_hosts.retain(|(i, sender)| {
                                 if sender.as_bytes() != name.to_bytes() {
                                     return true;
