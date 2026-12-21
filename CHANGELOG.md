@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.233
 
 - drag the keyboard by its grip to float or snap it. tap the square to put it back at the foot.
 - home fits its search above or below the keyboard and leaves your choice of place alone.
