@@ -3560,8 +3560,7 @@ def pad(d):
         line = follows(lambda s: not s.find("pad.name") and s.rects() == base)
         ok(not line.find("pad.name") and line.rects() == base and (d.bar_pid(), d.loop_pid()) == running,
            "on the bar again the pad says itself there: its module is gone from the bar's line, by the same status loop, and every target is where it was", (line.brief(), running, d.bar_pid(), d.loop_pid()))
-        # let go near the bar's edge and not on the bar: it docks at that edge, in a strip of its own
-        gap = int(env.get("WINPAD_GAP") or 8)   # the pad's margin off an edge: the desktop's outer gap, 8 px when none is set
+        # let go near the bar edge but off the bar: it overlays the inside of that edge
         before = below()
         press(gx, mid)
         began, saw = hold(gx, mid + 8, held(before))
@@ -3570,7 +3569,7 @@ def pad(d):
         kept = placed(lambda p: p.startswith("top ")) or ""
         strip_ = free
         under = settle(lambda: d.area() == strip_, 10)
-        docked, saw3 = seen(floats(x0, high + gap))
+        docked, saw3 = seen(floats(x0, high))
         gone, saw4 = bare()
         ok(began and near_ and re.fullmatch(r"top (start|center|end|\d+)", kept) and under and docked and gone and d.pad_pid() == pid,
            "dragged from the bar and let go %d px under it, near its edge and off the bar, the pad docks at that edge, not on the bar: WINPAD_PLACE=%s, the pad a row under the bar with the same windows' area, and nothing of it on the bar"
@@ -3581,14 +3580,14 @@ def pad(d):
         d.shot("pad-docked")
         # from its strip under the bar, held on the bar: the strip stays through the drag, and the pad is shown on the bar
         # all the same; moved back under the bar and let go, it is docked where it was
-        press(x0 + lead // 2, high + gap + tool // 2)
+        press(x0 + lead // 2, high + tool // 2)
         up, saw = hold(gx, mid, held(before))
         down, saw2 = hold(gx, high + 30, lands(row))
         d.button(False)
-        redocked, saw3 = seen(floats(x0, high + gap))
+        redocked, saw3 = seen(floats(x0, high))
         done = saved()   # the pad's save of the same place: over before the verb below writes another
         ok(up and down and redocked and done and d.conf("WINPAD_PLACE") == kept and d.area() == strip_ and d.pad_pid() == pid,
-           "pressed on the docked pad's grip and moved up until the pointer is on the bar, the pad is shown on the bar, where it would land, the line of the accent at the screen's edge over it, and the strip it keeps under the bar is empty; moved back %d px under the bar and let go, it is docked where it was: WINPAD_PLACE=%s, the same strip"
+           "pressed on the docked pad's grip and moved up until the pointer is on the bar, the pad is shown on the bar, where it would land, the line of the accent at the screen's edge over it, and the workspace remains the same size; moved back %d px under the bar and let go, it is docked where it was: WINPAD_PLACE=%s, without another reservation"
            % (30, kept), (up, saw, down, saw2, redocked, saw3, done, d.conf("WINPAD_PLACE"), d.area(), strip_))
         # back on the bar by the verb, which starts the pad again there; its widths and its height as the config has them by default
         said = d.shell("desktop", "pad", "place", "bar", "0", "36", "0")
