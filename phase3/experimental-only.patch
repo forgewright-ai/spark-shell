@@ -1,0 +1,989 @@
+diff --git a/component/Cargo.lock b/component/Cargo.lock
+index 9bb7b318..31b21daa 100644
+--- a/component/Cargo.lock
++++ b/component/Cargo.lock
+@@ -217,6 +217,26 @@ dependencies = [
+  "syn 3.0.9",
+ ]
+ 
++[[package]]
++name = "dbus"
++version = "0.9.12"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "3ab69f03cc8c4340c9c8e315114e1658e6775a9b16a04357973aa21cec22b32e"
++dependencies = [
++ "libc",
++ "libdbus-sys",
++ "windows-sys",
++]
++
++[[package]]
++name = "dbus-crossroads"
++version = "0.5.3"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "64bff0bd181fba667660276c6b7ebdc50cff37ce593e7adf9e734f89c8f444e8"
++dependencies = [
++ "dbus",
++]
++
+ [[package]]
+ name = "deranged"
+ version = "0.5.9"
+@@ -425,6 +445,15 @@ version = "0.2.191"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+ 
++[[package]]
++name = "libdbus-sys"
++version = "0.2.7"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "328c4789d42200f1eeec05bd86c9c13c7f091d2ba9a6ea35acdf51f31bc0f043"
++dependencies = [
++ "pkg-config",
++]
++
+ [[package]]
+ name = "libloading"
+ version = "0.8.9"
+@@ -974,6 +1003,8 @@ name = "spark-bar"
+ version = "0.176.0"
+ dependencies = [
+  "calloop",
++ "dbus",
++ "dbus-crossroads",
+  "libc",
+  "libloading 0.9.1",
+  "serde_json",
+diff --git a/component/bar/Cargo.toml b/component/bar/Cargo.toml
+index 74906913..c7cd34e4 100644
+--- a/component/bar/Cargo.toml
++++ b/component/bar/Cargo.toml
+@@ -27,6 +27,8 @@ wayland-client = { version = "0.31", features = ["dlopen"] }
+ wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }
+ wayland-sys = { version = "0.31", features = ["client", "dlopen"] }
+ libloading = "0.9"
++dbus = "0.9.12"
++dbus-crossroads = "0.5.3"
+ calloop = { version = "0.14", features = ["signals"] }
+ libc = "0.2"
+ wayland-protocols-misc = { version = "0.3", features = ["client"] }
+diff --git a/component/bar/src/app.rs b/component/bar/src/app.rs
+index a18b96db..95bf7a11 100644
+--- a/component/bar/src/app.rs
++++ b/component/bar/src/app.rs
+@@ -275,7 +275,10 @@ fn size_bar(layer: &LayerSurface, edge: Edge, m: &Metrics) {
+     layer.set_exclusive_zone(thick);
+ }
+ mod more;
++mod notifier;
++mod tray;
+ pub struct App {
++    tray: tray::Tray,
+     registry: RegistryState,
+     outputs: OutputState,
+     compositor: CompositorState,
+@@ -375,6 +378,7 @@ impl App {
+         // one cell: the width of "0" in the bar's font
+         let m = Metrics::for_text(font.px, ruler.width(&lib, &font, "0"));
+         Ok(App {
++            tray: tray::Tray::default(),
+             registry: RegistryState::new(globals),
+             outputs: OutputState::new(globals, qh),
+             seats: SeatState::new(globals, qh),
+@@ -634,6 +638,11 @@ impl App {
+     /// Every bar laid out again by the pure half, and the state file with them.
+     fn relayout(&mut self) {
+         let mode = self.mode.as_deref().map(|name| bar::mode_words(name, self.mode_exit.as_deref()));
++        let primary = self
++            .outs
++            .iter()
++            .position(|o| o.name == self.cfg.prefs.tray_output && o.width > 0)
++            .or_else(|| self.outs.iter().position(|o| o.width > 0));
+         for (oi, o) in self.outs.iter_mut().enumerate() {
+             if o.width <= 0 {
+                 continue;
+@@ -650,7 +659,7 @@ impl App {
+                 rest: &self.cfg.rest,
+                 home_minimized: self.home_minimized,
+             };
+-            o.layout = bar::layout(&scene, &self.cfg.prefs, &self.m);
++            o.layout = self.tray.arrange(&scene, &self.cfg.prefs, &self.m, primary == Some(oi));
+             // the pointer stays where it is: what is under it now
+             o.hover = self.pointer.as_ref().filter(|p| p.out == Some(oi)).and_then(|p| o.layout.hit(p.pos.0, p.pos.1));
+             // the keys stay on their target; once the keyboard has come, on the first when it is gone: while
+@@ -969,6 +978,7 @@ impl App {
+     /// changes, drawn at once.
+     fn act(&mut self, press: Press) {
+         match press.act {
++            Act::Send(click) if click.name.starts_with("tray") => self.tray_click(click),
+             Act::Send(click) if click.name == bar::MORE => {
+                 if let Some(oi) = self.outs.iter().position(|o| o.name == click.output && click.button == 1) {
+                     self.open_more(oi);
+@@ -1459,6 +1469,7 @@ impl App {
+                 }
+             }
+         }
++        self.tray.paint(lay, data, bw, scale);
+         Some((buffer, bw, bh, lay.moving(&view), lay.next_roll(&view)))
+     }
+ 
+diff --git a/component/bar/src/app/more.rs b/component/bar/src/app/more.rs
+index bea3c8a6..9c4eee37 100644
+--- a/component/bar/src/app/more.rs
++++ b/component/bar/src/app/more.rs
+@@ -4,12 +4,20 @@ use bar::{Click, Key, MORE};
+ 
+ #[derive(Default)]
+ pub(super) struct Menu {
+-    selected: String,
+-    first: usize,
++    pub(super) extra: Vec<tray::Row>,
++    pub(super) waiting: Option<String>,
++    anchor: String,
++    pub(super) selected: String,
++    pub(super) first: usize,
+     width: i32,
+     visible: usize,
+ }
+ 
++impl Menu {
++    pub(super) fn tray(anchor: String) -> Self {
++        Self { anchor, ..Self::default() }
++    }
++}
+ impl App {
+     fn rows<'a>(modules: &'a [Module], layout: &Layout) -> Vec<&'a Module> {
+         modules.iter().filter(|m| layout.dropped.contains(&m.name)).collect()
+@@ -32,7 +40,8 @@ impl App {
+             self.outs[oi].menu = Some(menu);
+             return;
+         };
+-        let Some(index) = o.layout.find(MORE) else {
++        let apps = !menu.anchor.is_empty();
++        let Some(index) = o.layout.find(if apps { &menu.anchor } else { MORE }) else {
+             self.draw_keyer(oi);
+             return;
+         };
+@@ -42,12 +51,19 @@ impl App {
+         let cell = self.m.cell;
+         let side = self.cfg.edge.side();
+         let w = (cell * 36).min(if side { sw - o.layout.width } else { sw }).max(1);
+-        let n = rows.len() + 1;
+-        let at = rows
+-            .iter()
+-            .position(|m| m.name == menu.selected)
+-            .unwrap_or(if menu.selected == "bar" { n - 1 } else { 0 });
+-        menu.selected = rows.get(at).map_or("bar", |m| &m.name).into();
++        let n = if apps { menu.extra.len().max(1) } else { rows.len() + 1 };
++        let at = if apps {
++            menu.extra.iter().position(|r| r.id == menu.selected).unwrap_or_default()
++        } else {
++            rows.iter()
++                .position(|m| m.name == menu.selected)
++                .unwrap_or(if menu.selected == "bar" { n - 1 } else { 0 })
++        };
++        menu.selected = if apps {
++            menu.extra.get(at).map(|r| r.id.clone()).unwrap_or_default()
++        } else {
++            rows.get(at).map_or("bar", |m| &m.name).into()
++        };
+         menu.width = w;
+         menu.visible = n.min(((sh - self.m.height) / row - 1).max(1) as usize);
+         menu.first = menu.first.min(n - menu.visible).clamp((at + 1).saturating_sub(menu.visible), at);
+@@ -66,12 +82,24 @@ impl App {
+         for i in menu.first..menu.first + menu.visible {
+             let y = ((i - menu.first) as i32 * row) as f64;
+             let focus = i == at;
+-            let module = rows.get(i);
++            let module = rows.get(i).filter(|_| !apps);
+             let label = module.map_or_else(|| "Bar settings".into(), |m| m.title_on(&o.name));
+             if focus {
+                 c.fill(0., y, w as f64, row as f64, look.lit, 1.);
+                 c.fill(0., y, 2., row as f64, look.accent, 1.);
+             }
++            if apps {
++                if let Some(r) = menu.extra.get(i) {
++                    if focus {
++                        hint = if r.branch { "menu Enter" } else { "open Enter" };
++                    }
++                    c.text(cell as f64, y, (w - 4 * cell).max(0) as f64, row as f64, &r.label, look.fg, focus, 1.);
++                    if r.branch {
++                        c.text((w - 3 * cell) as f64, y, (2 * cell) as f64, row as f64, "›", look.fg, false, 1.);
++                    }
++                }
++                continue;
++            }
+             let set = module.is_some_and(|m| m.set);
+             let toggle = module.is_some_and(|m| m.toggle && !set);
+             let level = module.and_then(|m| m.on(&o.name)).and_then(|(k, v)| self.levels.level(&k).or(v));
+@@ -118,8 +146,13 @@ impl App {
+     pub(super) fn menu_input(&mut self, oi: usize, key: Key, point: Option<(f64, f64)>) {
+         let Some(menu) = &self.outs[oi].menu else { return };
+         let rows = Self::rows(&self.modules, &self.outs[oi].layout);
+-        let n = rows.len() + 1;
+-        let mut i = rows.iter().position(|m| m.name == menu.selected).unwrap_or(n - 1);
++        let apps = !menu.anchor.is_empty();
++        let n = if apps { menu.extra.len().max(1) } else { rows.len() + 1 };
++        let mut i = if apps {
++            menu.extra.iter().position(|r| r.id == menu.selected).unwrap_or(0)
++        } else {
++            rows.iter().position(|m| m.name == menu.selected).unwrap_or(n - 1)
++        };
+         let mut button = 1;
+         let mut x = 0;
+         let width = self.m.cell * 5;
+@@ -145,6 +178,21 @@ impl App {
+             Key::Activate => {}
+             _ => return,
+         }
++        if apps {
++            let Some(r) = menu.extra.get(i).cloned() else { return };
++            let m = self.outs[oi].menu.as_mut().unwrap();
++            m.selected = r.id;
++            self.dirty = true;
++            if key == Key::Activate {
++                if let notifier::Action::Menu(id, _) = &r.action {
++                    m.waiting = Some(id.clone());
++                } else {
++                    self.keys_off();
++                }
++                self.send_tray(r.action);
++            }
++            return;
++        }
+         let m = rows.get(i);
+         let name = m.map_or("bar", |m| &m.name).to_owned();
+         let set = m.is_some_and(|m| m.set);
+diff --git a/component/bar/src/app/notifier.rs b/component/bar/src/app/notifier.rs
+new file mode 100644
+index 00000000..0f01b868
+--- /dev/null
++++ b/component/bar/src/app/notifier.rs
+@@ -0,0 +1,404 @@
++//! Optional SNI transport for the bar. Only the worker talks to apps. Every action
++//! addresses a unique bus owner and object path, never a row index.
++use dbus::{
++    arg::{ArgType, Variant},
++    blocking::{stdintf::org_freedesktop_dbus::RequestNameReply, BlockingSender, Connection},
++    channel::{BusType, Channel, Sender},
++    Message, MessageType, Path,
++};
++use dbus_crossroads::Crossroads;
++use std::{
++    collections::BTreeSet,
++    io::{Read, Write},
++    os::{fd::AsRawFd, unix::net::UnixStream},
++    sync::{mpsc, Arc},
++    time::Duration,
++};
++
++const ROOT: &str = "/StatusNotifierWatcher";
++const WATCH: [&str; 2] = ["org.kde.StatusNotifierWatcher", "org.freedesktop.StatusNotifierWatcher"];
++const ITEM: [&str; 2] = ["org.kde.StatusNotifierItem", "org.freedesktop.StatusNotifierItem"];
++const MENU: &str = "com.canonical.dbusmenu";
++const WAIT: Duration = Duration::from_millis(800);
++
++#[derive(Clone, Debug)]
++pub(super) struct Image {
++    pub w: usize,
++    pub h: usize,
++    pub data: Vec<u8>,
++}
++#[derive(Clone, Debug)]
++pub(super) struct Item {
++    pub id: String,
++    pub title: String,
++    pub icon: Option<Arc<Image>>,
++    pub menu: Option<String>,
++    pub only: bool,
++    address: String,
++    iface: usize,
++    passive: bool,
++}
++#[derive(Clone, Debug)]
++pub(super) enum Action {
++    Click(String, u32, i32, i32),
++    Menu(String, i32),
++    Event(String, i32),
++}
++#[derive(Clone, Debug)]
++pub(super) struct Choice {
++    pub label: String,
++    pub id: i32,
++    pub branch: bool,
++}
++pub(super) enum Update {
++    Items(Vec<Item>),
++    Choices(String, Vec<Choice>),
++}
++type Out = calloop::channel::Sender<Update>;
++
++pub(super) struct Link {
++    send: mpsc::SyncSender<Action>,
++    wake: UnixStream,
++}
++impl Link {
++    pub fn send(&mut self, action: Action) {
++        if self.send.try_send(action).is_ok() {
++            let _ = self.wake.write(&[1]);
++        }
++    }
++}
++pub(super) fn connect(out: Out) -> Option<Link> {
++    let (wake, worker) = UnixStream::pair().ok()?;
++    wake.set_nonblocking(true).ok()?;
++    let (send, rx) = mpsc::sync_channel(32);
++    std::thread::Builder::new()
++        .name("notifier".into())
++        .spawn(move || {
++            if let Err(e) = run(worker, rx, out) {
++                eprintln!("tray: {e}");
++            }
++        })
++        .ok()?;
++    Some(Link { send, wake })
++}
++fn call(c: &Connection, m: Message) -> Option<Message> {
++    c.send_with_reply_and_block(m, WAIT).ok()
++}
++fn owner(c: &Connection, name: &str) -> Option<String> {
++    let m = Message::new_method_call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner").ok()?;
++    call(c, m.append1(name))?.get1()
++}
++fn prop(c: &Connection, bus: &str, path: &str, iface: &str, name: &str) -> Option<Message> {
++    let m = Message::new_method_call(bus, path, "org.freedesktop.DBus.Properties", "Get").ok()?;
++    call(c, m.append2(iface, name))
++}
++fn text(m: Option<Message>) -> Option<String> {
++    let m = m?;
++    let mut v = m.iter_init().recurse(ArgType::Variant)?;
++    Some(v.get::<&str>()?.chars().filter(|c| !c.is_control()).take(96).collect())
++}
++fn pixmap(m: &Message) -> Option<Arc<Image>> {
++    let mut a = m.iter_init().recurse(ArgType::Variant)?.recurse(ArgType::Array)?;
++    let mut best = None;
++    let mut distance = usize::MAX;
++    for _ in 0..32 {
++        let Some(mut rec) = a.recurse(ArgType::Struct) else { break };
++        let w = rec.read::<i32>().ok()? as usize;
++        let h = rec.read::<i32>().ok()? as usize;
++        let data = rec.get::<&[u8]>()?;
++        if (1..=2048).contains(&w) && (1..=2048).contains(&h) && data.len() == w * h * 4 && w.abs_diff(48) < distance {
++            distance = w.abs_diff(48);
++            let (dw, dh) = (w.min(96), h.min(96));
++            let mut pixels = Vec::with_capacity(dw * dh * 4);
++            for y in 0..dh {
++                for x in 0..dw {
++                    let p = ((y * h / dh) * w + x * w / dw) * 4;
++                    pixels.extend_from_slice(&data[p..p + 4]);
++                }
++            }
++            best = Some(Arc::new(Image { w: dw, h: dh, data: pixels }));
++        }
++        if !a.next() {
++            break;
++        }
++    }
++    best
++}
++fn read_item(c: &Connection, address: &str, id: String) -> Option<Item> {
++    let (bus, p) = address.split_once('/')?;
++    let path = format!("/{p}");
++    for (iface, name) in ITEM.iter().enumerate() {
++        let get = |k| prop(c, bus, &path, name, k);
++        let Some(status) = text(get("Status")) else { continue };
++        let title = text(get("Title"))
++            .filter(|t| !t.is_empty())
++            .or_else(|| text(get("Id")))
++            .unwrap_or_else(|| "Application".into());
++        let menu = get("Menu")
++            .and_then(|m| m.get1::<Variant<Path<'_>>>().map(|v| v.0.to_string()))
++            .filter(|p| p != "/NO_DBUSMENU" && p != "/" && p.len() < 512);
++        let only = get("ItemIsMenu").and_then(|m| m.get1::<Variant<bool>>()).is_some_and(|v| v.0);
++        let icon = (status == "NeedsAttention")
++            .then(|| get("AttentionIconPixmap"))
++            .flatten()
++            .as_ref()
++            .and_then(pixmap)
++            .or_else(|| get("IconPixmap").as_ref().and_then(pixmap));
++        return Some(Item {
++            id,
++            title,
++            menu,
++            only,
++            icon,
++            address: address.into(),
++            iface,
++            passive: status == "Passive",
++        });
++    }
++    None
++}
++fn choices(m: Message) -> Option<Vec<Choice>> {
++    let mut root = m.iter_init();
++    root.next();
++    let mut layout = root.recurse(ArgType::Struct)?;
++    layout.next();
++    layout.next();
++    let mut list = layout.recurse(ArgType::Array)?;
++    let mut rows = vec![];
++    for _ in 0..256 {
++        let Some(mut child) = list.recurse(ArgType::Variant).and_then(|mut v| v.recurse(ArgType::Struct)) else {
++            break;
++        };
++        let id = child.read::<i32>().ok()?;
++        let mut props = child.recurse(ArgType::Array)?;
++        let (mut label, mut enabled, mut branch) = (String::new(), true, false);
++        for _ in 0..16 {
++            let Some(mut entry) = props.recurse(ArgType::DictEntry) else { break };
++            let k = entry.read::<&str>().ok()?;
++            let mut val = entry.recurse(ArgType::Variant)?;
++            match k {
++                "label" => label = val.get::<&str>()?.chars().filter(|c| !c.is_control() && *c != '_').take(96).collect(),
++                "enabled" | "visible" => enabled &= val.get::<bool>()?,
++                "children-display" => branch = val.get::<&str>()? == "submenu",
++                _ => {}
++            }
++            if !props.next() {
++                break;
++            }
++        }
++        if enabled && !label.is_empty() {
++            rows.push(Choice { label, id, branch })
++        }
++        if !list.next() {
++            break;
++        }
++    }
++    Some(rows)
++}
++fn perform(c: &Connection, items: &[Item], cmd: Action, out: &Out) {
++    let key = match &cmd {
++        Action::Click(k, ..) | Action::Menu(k, _) | Action::Event(k, _) => k,
++    };
++    let Some(it) = items.iter().find(|i| i.id == *key && !i.passive) else {
++        return;
++    };
++    let Some((bus, path)) = it.address.split_once('/') else { return };
++    let path = format!("/{path}");
++    let menu = |method: &str| Message::new_method_call(bus, it.menu.as_deref()?, MENU, method).ok();
++    match cmd {
++        Action::Click(_, btn, x, y) => {
++            let method = match btn {
++                1 => "Activate",
++                2 => "SecondaryActivate",
++                3 => "ContextMenu",
++                4 | 5 => "Scroll",
++                _ => return,
++            };
++            if let Ok(m) = Message::new_method_call(bus, &*path, ITEM[it.iface], method) {
++                let _ = call(
++                    c,
++                    if btn >= 4 {
++                        m.append2(if btn == 4 { 120i32 } else { -120 }, "vertical")
++                    } else {
++                        m.append2(x, y)
++                    },
++                );
++            }
++        }
++        Action::Menu(_, node) => {
++            if let Some(m) = menu("AboutToShow") {
++                call(c, m.append1(node));
++            }
++            let req = menu("GetLayout").map(|m| m.append3(node, 1i32, vec!["label", "visible", "enabled", "children-display"]));
++            let rows = req.and_then(|m| call(c, m)).and_then(choices).unwrap_or_default();
++            let _ = out.send(Update::Choices(it.id.clone(), rows));
++        }
++        Action::Event(_, id) => {
++            if let Some(m) = menu("Event") {
++                call(c, m.append3(id, "clicked", Variant(0i32)).append1(0u32));
++            }
++        }
++    }
++}
++#[derive(Default)]
++struct Registry {
++    names: BTreeSet<String>,
++}
++fn watcher(c: &Connection) -> Result<Crossroads, dbus::Error> {
++    let mut cr = Crossroads::new();
++    let mut ifaces = vec![];
++    for name in WATCH.iter() {
++        if c.request_name(*name, false, false, true)? != RequestNameReply::PrimaryOwner {
++            continue;
++        }
++        let token = cr.register(*name, move |b| {
++            b.property("ProtocolVersion").get(move |_, _: &mut Registry| Ok(0i32));
++            b.property("IsStatusNotifierHostRegistered").get(|_, _: &mut Registry| Ok(true));
++            b.property("RegisteredStatusNotifierItems")
++                .get(|_, r: &mut Registry| Ok(r.names.iter().cloned().collect::<Vec<_>>()));
++            let signal = b.signal::<(String,), _>("StatusNotifierItemRegistered", ("service",)).msg_fn();
++            b.signal::<(String,), _>("StatusNotifierItemUnregistered", ("service",));
++            b.method("RegisterStatusNotifierHost", ("service",), (), |_, _: &mut Registry, (_,): (String,)| Ok(()));
++            b.method(
++                "RegisterStatusNotifierItem",
++                ("service",),
++                (),
++                move |ctx, r: &mut Registry, (service,): (String,)| {
++                    let sender = ctx.message().sender().ok_or_else(|| dbus::MethodErr::failed("missing sender"))?;
++                    let path = if service.starts_with('/') { service.as_str() } else { "/StatusNotifierItem" };
++                    if path.len() > 512 || Path::new(path).is_err() {
++                        return Err(dbus::MethodErr::failed("bad path"));
++                    }
++                    let address = format!("{sender}{path}");
++                    if r.names.insert(address.clone()) {
++                        ctx.push_msg(signal(ctx.path(), &(address,)));
++                    }
++                    Ok(())
++                },
++            );
++        });
++        ifaces.push(token);
++    }
++    cr.insert(ROOT, &ifaces, Registry::default());
++    Ok(cr)
++}
++fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out) -> Result<(), Box<dyn std::error::Error>> {
++    let mut channel = Channel::get_private(BusType::Session)?;
++    channel.set_watch_enabled(true);
++    let c = Connection::from(channel);
++    let mut cr = watcher(&c)?;
++    let root = Path::new(ROOT)?;
++    let mut peers = vec![];
++    let mut active = Vec::<Item>::new();
++    let mut serial = 0;
++    let mut dirty = BTreeSet::new();
++    c.add_match_no_cb("type='signal',interface='org.freedesktop.DBus',member='NameOwnerChanged',sender='org.freedesktop.DBus'")?;
++    for name in ITEM {
++        c.add_match_no_cb(&format!("type='signal',interface='{name}'"))?;
++    }
++    for (i, name) in WATCH.iter().enumerate() {
++        let Some(who) = owner(&c, name) else { continue };
++        if who == c.unique_name().to_string() {
++            continue;
++        }
++        let host = format!("org.{}.StatusNotifierHost-{}-1", if i == 0 { "kde" } else { "freedesktop" }, std::process::id());
++        c.request_name(host.as_str(), false, false, true)?;
++        c.add_match_no_cb(&format!("type='signal',interface='{name}',sender='{who}'"))?;
++        let m = Message::new_method_call(who.as_str(), ROOT, *name, "RegisterStatusNotifierHost")?;
++        call(&c, m.append1(host));
++        peers.push((who, *name));
++    }
++    let mut changed = true;
++    loop {
++        while let Some(m) = c.channel().pop_message() {
++            if m.msg_type() == MessageType::MethodCall {
++                let _ = cr.handle_message(m, &c);
++                changed = true;
++            } else if m.msg_type() == MessageType::Signal {
++                let sender = m.sender().map(|s| s.to_string()).unwrap_or_default();
++                if sender == "org.freedesktop.DBus" && m.member().is_some_and(|s| &*s == "NameOwnerChanged") {
++                    if let (Some(name), _, Some("")) = m.get3::<&str, &str, &str>() {
++                        if name.starts_with(':') {
++                            let registry = cr.data_mut::<Registry>(&root).unwrap();
++                            registry.names.retain(|a| {
++                                if a.split_once('/').is_some_and(|(bus, _)| bus == name) {
++                                    for w in WATCH {
++                                        if let Ok(msg) = Message::new_signal(ROOT, w, "StatusNotifierItemUnregistered") {
++                                            let _ = c.send(msg.append1(a));
++                                        }
++                                    }
++                                    changed = true;
++                                    false
++                                } else {
++                                    true
++                                }
++                            });
++                        }
++                    }
++                } else if peers.iter().any(|(p, _)| *p == sender) {
++                    changed = true;
++                } else if let Some(path) = m.path() {
++                    let key = format!("{sender}{path}");
++                    if active.iter().any(|i| i.address == key) {
++                        dirty.insert(key);
++                    }
++                }
++            }
++        }
++        if changed || !dirty.is_empty() {
++            let mut names = cr.data_mut::<Registry>(&root).unwrap().names.clone();
++            for (who, iface) in &peers {
++                if let Some(Variant(values)) = prop(&c, who, ROOT, iface, "RegisteredStatusNotifierItems").and_then(|m| m.get1::<Variant<Vec<String>>>()) {
++                    for v in values {
++                        let (bus, path) = v.split_once('/').unwrap_or((&v, "StatusNotifierItem"));
++                        if let Some(name) = owner(&c, bus) {
++                            names.insert(format!("{name}/{path}"));
++                        }
++                    }
++                }
++            }
++            active.retain(|i| names.contains(&i.address));
++            for addr in names {
++                if let Some(idx) = active.iter().position(|i| i.address == addr) {
++                    if dirty.contains(&addr) {
++                        if let Some(new) = read_item(&c, &addr, active[idx].id.clone()) {
++                            active[idx] = new;
++                        }
++                    }
++                } else {
++                    serial += 1;
++                    if let Some(new) = read_item(&c, &addr, format!("tray-{serial}")) {
++                        active.push(new);
++                    }
++                }
++            }
++            out.send(Update::Items(active.iter().filter(|i| !i.passive).cloned().collect())).ok();
++            changed = false;
++            dirty.clear();
++            continue;
++        }
++        c.channel().flush();
++        let mut fds = [c.channel().watch().fd, wake.as_raw_fd()].map(|fd| libc::pollfd {
++            fd,
++            events: libc::POLLIN,
++            revents: 0,
++        });
++        // SAFETY: both descriptors stay open here and the slice holds two initialized entries.
++        if unsafe { libc::poll(fds.as_mut_ptr(), 2, -1) } < 0 {
++            continue;
++        }
++        if fds[1].revents != 0 {
++            let mut bytes = [0; 32];
++            let n = wake.read(&mut bytes)?;
++            if n == 0 {
++                return Ok(());
++            }
++            for _ in 0..n {
++                if let Ok(cmd) = rx.try_recv() {
++                    perform(&c, &active, cmd, &out);
++                }
++            }
++        }
++        c.channel().read_write(Some(Duration::ZERO)).map_err(|_| "bus closed")?;
++    }
++}
+diff --git a/component/bar/src/app/tray.rs b/component/bar/src/app/tray.rs
+new file mode 100644
+index 00000000..e3807e7b
+--- /dev/null
++++ b/component/bar/src/app/tray.rs
+@@ -0,0 +1,211 @@
++//! The bar owns allocation, focus, drawing and input. No extra layer for app icons.
++use super::*;
++use bar::{Rect, Target};
++use notifier::{Action, Item, Update};
++
++#[derive(Default)]
++pub(super) struct Tray {
++    link: Option<notifier::Link>,
++    items: Vec<Item>,
++    pending: Option<Vec<Item>>,
++    compact: Option<(String, i32, i32, i32)>,
++}
++#[derive(Clone)]
++pub(super) struct Row {
++    pub id: String,
++    pub label: String,
++    pub branch: bool,
++    pub action: Action,
++}
++impl App {
++    pub fn start_tray(&mut self) {
++        if std::env::var("BAR_SNI").as_deref() != Ok("yes") {
++            return;
++        }
++        let (tx, rx) = calloop::channel::channel();
++        self.tray.link = notifier::connect(tx);
++        let _ = self.handle.insert_source(rx, |ev, _, app: &mut App| match ev {
++            calloop::channel::Event::Msg(Update::Items(items)) => {
++                let start = app.tray.pending.replace(items).is_none();
++                if start {
++                    let _ = app.handle.insert_source(Timer::from_duration(Duration::from_millis(75)), |_, _, app| {
++                        if app.outs.iter().any(|o| o.menu.is_some())
++                            || app.finger.held()
++                            || app.pointer.as_ref().is_some_and(|p| p.held.is_some() || p.part.is_some())
++                        {
++                            return TimeoutAction::ToDuration(Duration::from_millis(100));
++                        }
++                        if let Some(items) = app.tray.pending.take() {
++                            app.tray.items = items;
++                            app.relayout();
++                        }
++                        TimeoutAction::Drop
++                    });
++                }
++            }
++            calloop::channel::Event::Msg(Update::Choices(key, choices)) => {
++                let rows = choices
++                    .into_iter()
++                    .map(|m| Row {
++                        id: m.id.to_string(),
++                        label: m.label,
++                        branch: m.branch,
++                        action: if m.branch {
++                            Action::Menu(key.clone(), m.id)
++                        } else {
++                            Action::Event(key.clone(), m.id)
++                        },
++                    })
++                    .collect::<Vec<_>>();
++                if let Some(oi) = app.outs.iter().position(|o| o.menu.as_ref().is_some_and(|m| m.waiting.as_ref() == Some(&key))) {
++                    if rows.is_empty() {
++                        app.keys_off();
++                        app.send_tray(Action::Click(key, 3, 0, 0));
++                    } else if let Some(m) = app.outs[oi].menu.as_mut() {
++                        m.extra = rows;
++                        m.waiting = None;
++                        m.first = 0;
++                        m.selected.clear();
++                        app.dirty = true;
++                    }
++                }
++            }
++            calloop::channel::Event::Closed => {
++                app.tray = Tray::default();
++                app.relayout();
++            }
++        });
++    }
++    pub(super) fn send_tray(&mut self, action: Action) {
++        if let Some(link) = self.tray.link.as_mut() {
++            link.send(action);
++        }
++    }
++    pub(super) fn tray_click(&mut self, click: bar::Click) {
++        let Some(oi) = self.outs.iter().position(|o| o.name == click.output) else {
++            return;
++        };
++        let id = click.name;
++        let popup = |app: &mut Self| {
++            if app.keys.as_ref() != Some(&click.output) {
++                app.keys_off();
++                app.take_keys(click.output.clone(), Some(id.clone()));
++            }
++            app.outs[oi].menu = Some(more::Menu::tray(id.clone()));
++            app.dirty = true;
++        };
++        if id == "tray" {
++            popup(self);
++            self.outs[oi].menu.as_mut().unwrap().extra = self
++                .tray
++                .items
++                .iter()
++                .map(|it| Row {
++                    id: it.id.clone(),
++                    label: it.title.clone(),
++                    branch: it.menu.is_some(),
++                    action: if it.menu.is_some() {
++                        Action::Menu(it.id.clone(), 0)
++                    } else {
++                        Action::Click(it.id.clone(), 1, click.x, click.y)
++                    },
++                })
++                .collect();
++        } else if let Some(it) = self.tray.items.iter().find(|i| i.id == id) {
++            if it.menu.is_some() && (click.button == 3 || click.button == 1 && it.only) {
++                popup(self);
++                self.outs[oi].menu.as_mut().unwrap().waiting = Some(id.clone());
++                self.send_tray(Action::Menu(id, 0));
++            } else {
++                self.keys_off();
++                self.send_tray(Action::Click(id, click.button, click.x, click.y));
++            }
++        }
++    }
++}
++impl Tray {
++    pub fn arrange(&mut self, scene: &Scene, prefs: &Prefs, m: &Metrics, eligible: bool) -> Layout {
++        let base = bar::layout(scene, prefs, m);
++        if !eligible || self.items.is_empty() || scene.status != Status::Ok {
++            return base;
++        }
++        let axis = scene.width;
++        let slot = m.height.max(44);
++        let key = (scene.output.to_owned(), axis, m.height, m.cell);
++        let mut compact = self.compact.as_ref() == Some(&key);
++        let trial = |count: usize| {
++            let left = axis.saturating_sub((count as i32).saturating_mul(slot)).saturating_sub(m.cell);
++            if left < slot * 3 {
++                return None;
++            }
++            let reduced = Scene { width: left, ..*scene };
++            let mut l = bar::layout(&reduced, prefs, m);
++            if scene.edge.side() {
++                l.height = axis
++            } else {
++                l.width = axis
++            }
++            Some(l)
++        };
++        let fits = |l: &Layout| {
++            base.targets.iter().all(|t| {
++                matches!(t.what, bar::What::Gauge { .. } | bar::What::Number { .. })
++                    || t.id.ends_with(".text") && base.find(&t.id.replace(".text", ".name")).is_some()
++                    || l.find(&t.id).is_some()
++            })
++        };
++        if !compact && self.compact.is_some() && !trial(self.items.len() + 2).as_ref().is_some_and(fits) {
++            compact = true
++        }
++        let inline = if compact { None } else { trial(self.items.len()).filter(fits) };
++        let mut l = if let Some(l) = inline {
++            self.compact = None;
++            l
++        } else {
++            self.compact = Some(key);
++            compact = true;
++            let Some(l) = trial(1) else { return base };
++            l
++        };
++        let count = if compact { 1 } else { self.items.len() };
++        for (idx, it) in self.items.iter().take(count).enumerate() {
++            let start = axis - (count - idx) as i32 * slot;
++            let rect = if scene.edge.side() {
++                Rect::new(0, start, l.width, slot)
++            } else {
++                Rect::new(start, 0, slot, l.height)
++            };
++            let (id, label, mark) = if compact {
++                ("tray", "Tray", "▦")
++            } else {
++                (it.id.as_str(), it.title.as_str(), if it.icon.is_some() { "" } else { "◇" })
++            };
++            l.targets.push(Target::tray(id, label, mark, rect));
++        }
++        l
++    }
++    pub fn paint(&self, l: &Layout, data: &mut [u8], stride: i32, scale: i32) {
++        for it in &self.items {
++            let Some(t) = l.find(&it.id).map(|i| &l.targets[i]) else { continue };
++            let Some(im) = &it.icon else { continue };
++            let r = t.rect;
++            let side = r.w.min(r.h) * 2 * scale / 3;
++            let x0 = (r.x * scale + (r.w * scale - side) / 2) as usize;
++            let y0 = (r.y * scale + (r.h * scale - side) / 2) as usize;
++            let side = side as usize;
++            for y in 0..side {
++                for x in 0..side {
++                    let j = ((y0 + y) * stride as usize + x0 + x) * 4;
++                    let p = (y * im.h / side * im.w + x * im.w / side) * 4;
++                    let alpha = im.data[p] as u32;
++                    if let Some(dst) = data.get_mut(j..j + 4) {
++                        for (i, channel) in dst.iter_mut().take(3).enumerate() {
++                            *channel = ((im.data[p + 3 - i] as u32 * alpha + *channel as u32 * (255 - alpha)) / 255) as u8;
++                        }
++                        dst[3] = (alpha + dst[3] as u32 * (255 - alpha) / 255) as u8;
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/component/bar/src/bar.rs b/component/bar/src/bar.rs
+index 32ffb8b6..8351266b 100644
+--- a/component/bar/src/bar.rs
++++ b/component/bar/src/bar.rs
+@@ -1245,6 +1245,24 @@ pub struct Target {
+ }
+ 
+ impl Target {
++    #[cfg(target_os = "linux")]
++    pub(crate) fn tray(id: &str, name: &str, mark: &str, rect: Rect) -> Self {
++        Self::new(
++            id.into(),
++            rect,
++            Kind::Menu,
++            name.into(),
++            Tone::Text,
++            What::Text {
++                glyphs: vec![mark.into()],
++                bold: false,
++            },
++            To::Shell {
++                name: id.into(),
++                instance: String::new(),
++            },
++        )
++    }
+     fn new(id: String, rect: Rect, kind: Kind, name: String, tone: Tone, what: What, to: To) -> Target {
+         Target {
+             id,
+@@ -2178,7 +2196,7 @@ impl Layout {
+             Key::Activate if level => KeyAct::Nothing,
+             Key::Activate => KeyAct::Do {
+                 press: self.act(focus, 1, cx, cy, levels),
+-                leave: t.kind != Kind::Toggle && t.id != MORE,
++                leave: t.kind != Kind::Toggle && t.id != MORE && !t.id.starts_with("tray"),
+             },
+             Key::MoveLeft | Key::MoveRight => match self.part(focus) {
+                 Some((module, _)) => KeyAct::Step {
+@@ -2188,6 +2206,7 @@ impl Layout {
+                 None => KeyAct::Nothing,
+             },
+             // the right button's click, which opens the module's row in home: home takes the keys itself
++            Key::Actions if t.id.starts_with("tray-") => stay(self.act(focus, 3, cx, cy, levels)),
+             Key::Actions if self.part(focus).is_some() => KeyAct::Do {
+                 press: self.act(focus, 3, cx, cy, levels),
+                 leave: true,
+diff --git a/component/bar/src/main.rs b/component/bar/src/main.rs
+index 081613ca..6ddd7b87 100644
+--- a/component/bar/src/main.rs
++++ b/component/bar/src/main.rs
+@@ -475,6 +475,7 @@ fn run() -> Result<(), String> {
+         })
+         .map_err(|e| format!("event loop: {}", e.error))?;
+     app.read_mode();
++    app.start_tray();
+     app.start_status();
+     let ran = event_loop.run(None, &mut app, |app| {
+         if app.dirty {
+diff --git a/src/bar.sh b/src/bar.sh
+index 234786f4..28659168 100644
+--- a/src/bar.sh
++++ b/src/bar.sh
+@@ -957,6 +957,7 @@ bar_follow() {   # bar_follow BEFORE -- the files, and the running session, as t
+     layout_refit_soon   # the windows the keys placed take their places on the area the bar leaves them, once it stands
+ }
+ bar_side_ready() {
++    ! sparkbar_probe || return 0
+     case $(bar_place) in left|right) ;; *) return 0 ;; esac
+     wm_up || return 0
+     sparkbar_wait
+diff --git a/src/sparkbar.sh b/src/sparkbar.sh
+index e98ed014..23c5288d 100644
+--- a/src/sparkbar.sh
++++ b/src/sparkbar.sh
+@@ -62,6 +62,7 @@ sparkbar_height() {   # -> the bar's height in pixels: 2.25 times its text's, 36
+ # arguments (2), a session that is gone and a bar that ends five times within a minute of its start, where sway's own
+ # bar takes the line (sparkbar_fallback)
+ SPARKBAR_KEEP='n=0; while :; do t=$(date +%s); "$0" "$@"; rc=$?; case $rc in 0|2) break ;; esac; if { '"$WM_OVER"'; }; then break; fi; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -le 5 ] || { "$SPARK_SHELL" bar fallback; break; }; echo "spark-bar ended ($rc): started again" >&2; sleep 1; if { '"$WM_OVER"'; }; then break; fi; done'
++sparkbar_probe() { [ "${SPARK_SHELL_FENCE:-}" = prove ] && [ -f "$(sparkbar_file probe)" ]; }
+ sparkbar_run() {   # spark-bar started in its own session, under its keeper; false when none can run here
+     _sbc=$(sparkbar_cmd) || return 1
+     theme_load 2>/dev/null || :
+@@ -72,6 +73,7 @@ sparkbar_run() {   # spark-bar started in its own session, under its keeper; fal
+         # BAR_TRAY_WIDTH pixels stay clear at the right end of BAR_TRAY_OUTPUT, for the tray's host
+         _sbs=''; [ "$BAR_TRAY" != yes ] || _sbs=$(sparkbar_tray_screen) || _sbs=''
+         BAR_TRAY_OUTPUT=${_sbs% *}; BAR_TRAY_WIDTH=0; [ -z "$_sbs" ] || BAR_TRAY_WIDTH=$(( $(sparkbar_height) * SPARKBAR_TRAY_SLOTS ))
++        BAR_SNI=no; if sparkbar_probe && [ -n "$_sbs" ]; then BAR_TRAY_WIDTH=0; BAR_SNI=yes; fi; export BAR_SNI
+         SPARK_SHELL=$REPO/spark-shell BAR_FONT=$(bar_line_font) BAR_FG=$HEX_FG BAR_ACCENT=$HEX_ACCENT BAR_MUTED=$HEX_MUTED BAR_GROUND=$HEX_BG BAR_LIT=$PANEL_HI BAR_ATTENTION=$PANEL_ATTENTION BAR_INK=$PANEL_INK BAR_ALERT=$HEX_ANSI_1 BAR_ALPHA=$ALPHA
+         BAR_REST=idle   # the idle screen's workspaces (layout_idle): the bar is off a screen that shows one
+         BAR_WORKSPACE_WORD=$(tl workspace)   # a workspace's name as a control, in the person's language: the bar has no catalog
+@@ -154,6 +156,7 @@ sparkbar_keys() {   # Super+equal: the keyboard on the bar
+ sparkbar_tray_screen() { wm_live && wm_here || return 1; wm_outputs | jq -r '[.[] | select(.active)][0] | "\(.name) \(.rect.width)"' 2>/dev/null | grep -x '[^ ]* [0-9][0-9]*'; }   # -> the first screen on: NAME WIDTH
+ sparkbar_tray_place() { locked "$(sparkbar_file tray.lock)" "tray" 10 sparkbar_tray_one "${1:-}" || :; }   # one maker at a time: two close together left two hosts
+ sparkbar_tray_one() {   # sparkbar_tray_one [PLACE] -- the host at its place, made anew; none where the tray is off, or the bar hidden. With PLACE, the loop's, nothing where another made it meanwhile
++    if sparkbar_probe; then wm_bar_end "$WM_TRAY"; return 0; fi
+     [ -z "$1" ] || [ "$1" != "$(cat "$(sparkbar_file tray)" 2>/dev/null)" ] || return 0
+     [ "$BAR_TRAY" = yes ] && sparkbar_draws || { wm_bar_end "$WM_TRAY"; return 0; }
+     _sts=$(sparkbar_tray_screen) || return 0
+@@ -166,6 +169,7 @@ sparkbar_tray_one() {   # sparkbar_tray_one [PLACE] -- the host at its place, ma
+     printf '%s %s\n' "$_sts" "$_sth" > "$(sparkbar_file tray)"   # last: a maker that was ended before here leaves it to the next loop, which ends the hosts it left
+ }
+ sparkbar_tray_follow() {   # the status loop's: the host follows its screen's width and the bar's height; kept once for each, so nothing repeats
++    ! sparkbar_probe || return 0
+     [ "$(bar_style BAR_TRAY no)" = yes ] || return 0
+     _stn=$(sparkbar_tray_screen) || return 0
+     _stn="$_stn $(sparkbar_height)"; _sto=$(cat "$(sparkbar_file tray)" 2>/dev/null) || _sto=''
