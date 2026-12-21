@@ -1,5 +1,14 @@
 # Changelog
 
+## vnext
+
+- unlock uses the same touch keyboard as login, including the number pad for a pin.
+- drag the floating keyboard by its band, or turn the band off in settings and use the grip.
+- float, redock and hide are larger touch keys with their own signs.
+- the login keyboard has the desktop keyboard's solid background, including the space between keys.
+- the console keeps the login screen's background color while the desktop starts.
+- when a new desktop theme needs approval to reach the login screen, settings offers to update it or leave it as it is.
+
 ## v0.233.1
 
 - the built-in screen comes back at login and on the desktop if you unplug the last external screen and none are on.

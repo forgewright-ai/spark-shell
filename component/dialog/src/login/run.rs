@@ -17,6 +17,7 @@ use spark_dialog::login::{self, key_of, Action, Key, Login, Power, Session};
 use spark_dialog::machine::{clock, distro, host};
 use spark_dialog::palette::Palette;
 use spark_dialog::secret::Secret;
+use spark_dialog::session::Target;
 use spark_keyboard::standard::Repeat;
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::sync::mpsc;
@@ -41,10 +42,6 @@ happened even when the program dies on its way out.
 const NO_WINDOW: i32 = 3;
 #[cfg(target_os = "linux")]
 const WINDOW_GONE: i32 = 4;
-/// The keyboard's action key.
-#[cfg(target_os = "linux")]
-const ENTER: &str = "enter";
-
 struct Args {
     window: bool,
     font: String,
@@ -138,7 +135,7 @@ enum Ev {
     #[cfg(target_os = "linux")]
     Px(u32, u32),
     #[cfg(target_os = "linux")]
-    Font(spark_dialog::draw::Cell),
+    Font(spark_dialog::draw::Cell, spark_dialog::draw::Cell),
     /// The window is gone: the compositor ended, or closed it.
     #[cfg(target_os = "linux")]
     Gone,
@@ -319,23 +316,7 @@ impl Face {
             #[cfg(target_os = "linux")]
             Face::Own(w) => {
                 let (x, y) = px?;
-                if l.keypad.shown && !w.numbers(l) {
-                    let (caps, top) = w.caps(l);
-                    if y >= top {
-                        return spark_keyboard::standard::hit(&caps, x, y - top).map(|i| Target::Standard(caps[i].act));
-                    }
-                }
-                if let Some(p) = w.panel(l, c) {
-                    if let Some(k) = spark_dialog::keypad::hit_at(l.keypad.layer, ENTER, p.keys.0, p.keys.1, p.scale, x, y) {
-                        return Some(Target::Pad(k));
-                    }
-                    if x >= p.x && x < p.x + p.w && y >= p.y {
-                        return None;
-                    }
-                }
-                let (cx, cy) = w.corner(c);
-                let cell = w.handle.cell;
-                c.hit((x - cx) / cell.w, (y - cy) / cell.h).map(Target::Card)
+                w.layout(l, c).hit(c, x, y)
             }
             Face::Term(t) => {
                 let _ = (l, px);
@@ -369,20 +350,12 @@ impl Face {
     }
 }
 
-/// A click's place: a key of the keyboard, or the card's.
-enum Target {
-    #[cfg(target_os = "linux")]
-    Pad(spark_dialog::keypad::Press),
-    #[cfg(target_os = "linux")]
-    Standard(spark_keyboard::standard::Act),
-    Card(Hit),
-}
-
 #[cfg(target_os = "linux")]
 mod own {
-    use super::{Ev, Login, Palette, ENTER};
+    use super::{Ev, Login, Palette};
     use spark_dialog::card::{self, Card};
-    use spark_dialog::keypad::{self, Panel};
+    use spark_dialog::keypad;
+    use spark_dialog::session::Layout;
     use spark_dialog::window::{self, Handle, Out, Setup};
     use std::sync::mpsc;
 
@@ -391,6 +364,7 @@ mod own {
     pub struct Window {
         pub(super) handle: Handle,
         pub(super) px: (u32, u32),
+        keyboard: Palette,
         settled: bool,
     }
 
@@ -407,7 +381,7 @@ mod own {
                 let _ = tx.send(match o {
                     Out::Event(e) => Ev::Term(e),
                     Out::Pixels(w, h) => Ev::Px(w, h),
-                    Out::Font(cell, ..) => Ev::Font(cell),
+                    Out::Font(cell, small, ..) => Ev::Font(cell, small),
                     Out::Gone => Ev::Gone,
                     Out::At(x, y) => Ev::At(x, y),
                     Out::Touch => Ev::Touch,
@@ -415,9 +389,15 @@ mod own {
                     Out::Drawn => return,
                 });
             })?;
-            handle.frame_clear(vec![]);
+            handle.frame_clear(vec![], handle.px);
             let px = handle.px;
-            Ok(Window { handle, px, settled: false })
+            let keyboard = keypad::keyboard_palette(|k| std::env::var(k).ok());
+            Ok(Window {
+                handle,
+                px,
+                keyboard,
+                settled: false,
+            })
         }
 
         pub fn sized(&mut self, w: u32, h: u32) {
@@ -429,55 +409,16 @@ mod own {
             !std::mem::replace(&mut self.settled, true)
         }
 
-        /// The card's corner in pixels: where it stands with the keyboard's room kept under it.
-        pub fn corner(&self, c: &Card) -> (f64, f64) {
-            let cell = self.handle.cell;
-            let (w, h) = self.px;
-            let (x, y) = card::place(w as f64 / cell.w, h as f64 / cell.h, c.cols, c.rows, (h as f64 * 0.33).floor() / cell.h);
-            ((x * cell.w).round(), (y * cell.h).round())
-        }
-
-        pub fn numbers(&self, l: &Login) -> bool {
-            l.keypad.layer == keypad::Layer::Numbers
-        }
-
-        pub fn caps(&self, l: &Login) -> (Vec<keypad::standard::Cap>, f64) {
-            let (w, h) = (self.px.0 as f64, self.px.1 as f64);
-            let sizing = keypad::standard::Sizing::new(w, h, keypad::standard::MM_PER_PX_AT_96_DPI);
-            (l.keys.caps(sizing, w), h - sizing.height())
-        }
-
-        /// The keyboard's panel, while it shows.
-        pub fn panel(&self, l: &Login, c: &Card) -> Option<Panel> {
-            if !l.keypad.shown || !self.numbers(l) {
-                return None;
-            }
-            let (w, h) = (self.px.0 as f64, self.px.1 as f64);
-            let mut p = spark_dialog::session::panel(w, h, self.handle.cell, self.corner(c).0, c.cols);
-            let max = (h * 0.33).floor();
-            if p.h > max {
-                p.scale *= max / p.h;
-                p.h = max;
-                p.y = h - max;
-                let (kw, kh) = keypad::size();
-                p.keys = ((w - kw * p.scale) / 2.0, p.y + (max - kh * p.scale) / 2.0);
-            }
-            Some(p)
+        pub fn layout(&self, l: &Login, c: &Card) -> Layout {
+            Layout::new(self.px.0 as f64, self.px.1 as f64, self.handle.cell, c, l.keypad, &l.keys)
         }
 
         pub fn draw(&self, l: &Login, pal: &Palette, c: &Card) {
             if !self.settled {
                 return;
             }
-            let (x, y) = self.corner(c);
-            let mut steps = spark_dialog::session::steps(c, pal, self.handle.cell, x, y);
-            if let Some(p) = self.panel(l, c) {
-                steps.extend(keypad::panel_steps(l.keypad, ENTER, pal, self.handle.cell, &p));
-            } else if l.keypad.shown {
-                let (caps, top) = self.caps(l);
-                steps.extend(keypad::standard_steps(&caps, top, pal, self.handle.cell, self.handle.small));
-            }
-            self.handle.frame_clear(steps);
+            let steps = self.layout(l, c).draw(c, pal, &self.keyboard, self.handle.small);
+            self.handle.frame_clear(steps, self.px);
         }
     }
 }
@@ -734,7 +675,7 @@ pub fn main() {
         );
         #[cfg(target_os = "linux")]
         {
-            reset |= matches!(ev, Ev::Px(..) | Ev::Font(_) | Ev::Gone);
+            reset |= matches!(ev, Ev::Px(..) | Ev::Font(..) | Ev::Gone);
         }
         if let Ev::Term(Event::Mouse(m)) = &ev {
             if matches!(m.kind, MouseEventKind::Up(_) | MouseEventKind::Down(_)) {
@@ -742,14 +683,7 @@ pub fn main() {
             }
             #[cfg(target_os = "linux")]
             {
-                reset |= matches!(m.kind, MouseEventKind::Drag(_))
-                    && erase.is_some()
-                    && !matches!(
-                        face.hit(&l, &c, m.column, m.row, at_px),
-                        Some(Target::Standard(spark_keyboard::standard::Act::Press(spark_keyboard::standard::Does::Named(
-                            spark_keyboard::standard::Named::BackSpace
-                        )))) | Some(Target::Pad(spark_keyboard::Press::Delete))
-                    );
+                reset |= matches!(m.kind, MouseEventKind::Drag(_)) && erase.is_some() && !face.hit(&l, &c, m.column, m.row, at_px).is_some_and(|t| t.erases());
             }
         }
         if reset {
@@ -765,9 +699,10 @@ pub fn main() {
                 dirty = true;
             }
             #[cfg(target_os = "linux")]
-            Ev::Font(cell) => {
+            Ev::Font(cell, small) => {
                 if let Face::Own(w) = &mut face {
                     w.handle.cell = cell;
+                    w.handle.small = small;
                 }
             }
             #[cfg(target_os = "linux")]

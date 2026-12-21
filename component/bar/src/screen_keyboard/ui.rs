@@ -19,6 +19,7 @@ use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::shm::slot::SlotPool;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{delegate_dispatch2, delegate_registry, registry_handlers};
+use spark_keyboard::standard::{Control, GAP};
 use spark_theme::lang::tr;
 use spark_theme::placement::{Place, Rect};
 use std::io::Write;
@@ -49,6 +50,7 @@ struct Colors {
     muted: Rgb,
     ground: Rgb,
     lit: Rgb,
+    band: Rgb,
 }
 
 impl Colors {
@@ -66,6 +68,7 @@ impl Colors {
             muted: color("BAR_MUTED", "7f7f7f"),
             ground: color("BAR_GROUND", "1f1f1f"),
             lit: color("BAR_LIT", "333333"),
+            band: color("BAR_KEYBOARD_BAND", "333333"),
         }
     }
 }
@@ -96,6 +99,7 @@ pub struct App {
     lib: Lib,
     font: Font,
     colors: Colors,
+    band: bool,
     board: Board,
     output: Option<WlOutput>,
     screen: Screen,
@@ -144,6 +148,7 @@ impl App {
             lib,
             font,
             colors: Colors::from_env(),
+            band: std::env::var("KEYBOARD_BAND").as_deref() != Ok("off"),
             board: Board::default(),
             output: None,
             screen: Screen::default(),
@@ -207,13 +212,15 @@ impl App {
         if self.stop || self.contact.is_some() || self.caps.is_empty() {
             return;
         }
-        if let Some(drag) = Drag::start(self.screen, self.place, &self.caps, at) {
+        let controls = Controls::new(&self.caps);
+        let handle = controls.handle(self.place, self.band);
+        if let Some(drag) = Drag::start(self.screen, self.place, handle, at) {
             self.cancel();
             self.contact = Some(contact);
             self.drag = Some(drag);
             return;
         }
-        if Controls::new(&self.caps).toggle.has(at.0, at.1) {
+        if controls.toggle.has(at.0, at.1) {
             self.move_to(self.screen.toggle(self.place));
             return;
         }
@@ -454,26 +461,35 @@ impl App {
             c.fill(0.0, 0.0, w as f64, h as f64, k.ground, 1.0);
             let controls = Controls::new(&self.caps);
             let title = controls.title;
-            c.text(title.x as f64, 0.0, title.w as f64, STRIP, &into_words(&self.board.target), k.muted, false, 1.0);
-            let grip = controls.grip;
-            for y in [13.0, 19.0] {
-                c.fill((grip.x + grip.w / 5) as f64, y, (grip.w * 3 / 5) as f64, 3.0, k.muted, 1.0);
+            let band = self.band && self.place != Place::default();
+            if band {
+                let r = controls.handle(self.place, true);
+                c.fill(r.x as f64, GAP, r.w as f64, STRIP - 2.0 * GAP, k.band, 1.0);
             }
+            let ink = if band { k.fg } else { k.muted };
+            c.text(title.x as f64, 0.0, title.w as f64, STRIP, &into_words(&self.board.target), ink, false, 1.0);
+            let grip = controls.grip;
+            for y in [STRIP / 2.0 - 5.0, STRIP / 2.0 + 2.0] {
+                c.fill((grip.x + grip.w / 5) as f64, y, (grip.w * 3 / 5) as f64, 3.0, ink, 1.0);
+            }
+            let control = |x: f64, w: f64, icon: Control, name: &str| {
+                c.fill(x, GAP, w, STRIP - 2.0 * GAP, k.lit, 1.0);
+                let caption = (name.chars().count() as f64 * self.font.px * 0.64).ceil();
+                let left = icon.icon(w, caption, |dx, dy, width, height| c.fill(x + dx, dy, width, height, k.accent, 1.0));
+                if let Some(dx) = left {
+                    c.glyph(x + dx, 0.0, caption, STRIP, name, k.fg, true, false, 0.0);
+                }
+            };
             let t = controls.toggle;
             let (icon, action) = if self.place == Place::default() {
-                ("\u{25eb}", tr("float"))
+                (Control::Float, tr("float"))
             } else {
-                ("\u{25f0}", tr("redock"))
-            };
-            let control = |x: f64, w: f64, sign: &str, name: &str| {
-                let label = format!("{sign} {name}");
-                let fits = label.chars().count() as f64 * self.font.px * 0.64 <= w;
-                c.glyph(x, 0.0, w, STRIP, if fits { &label } else { sign }, k.accent, true, false, 0.0);
+                (Control::Redock, tr("redock"))
             };
             control(t.x as f64, t.w as f64, icon, &action);
             for (i, cap) in self.caps.iter().enumerate() {
                 if cap.y < STRIP {
-                    control(cap.x, cap.w, cap.label, &tr("hide"));
+                    control(cap.x, cap.w, Control::Hide, &tr("hide"));
                     continue;
                 }
                 c.fill(cap.x, cap.y, cap.w, cap.h, k.lit, 1.0);
@@ -853,7 +869,7 @@ pub fn run(pidfile: &str) -> Result<(), String> {
 
     // its own name in the process list: a second spark-bar there reads as two bars
     unsafe { libc::prctl(libc::PR_SET_NAME, c"spark-keyboard".as_ptr()) };
-    let signals = Signals::new(&[Signal::SIGTERM, Signal::SIGINT]).map_err(|e| format!("signals: {e}"))?;
+    let signals = Signals::new(&[Signal::SIGTERM, Signal::SIGINT, Signal::SIGUSR1, Signal::SIGUSR2]).map_err(|e| format!("signals: {e}"))?;
     if !wayland_sys::client::is_lib_available() {
         return Err("libwayland-client.so.0 is missing (Wayland's client library)".into());
     }
@@ -890,7 +906,16 @@ pub fn run(pidfile: &str) -> Result<(), String> {
         .insert(handle.clone())
         .map_err(|e| format!("event loop: {}", e.error))?;
     handle
-        .insert_source(signals, |_, &mut (), app: &mut App| app.stop = true)
+        .insert_source(signals, |ev, &mut (), app: &mut App| match ev.signal() {
+            Signal::SIGUSR1 | Signal::SIGUSR2 => {
+                // Repaint in place. Replacing the layer would resize the focused window twice.
+                app.band = ev.signal() == Signal::SIGUSR1;
+                if app.place != Place::default() {
+                    app.draw();
+                }
+            }
+            _ => app.stop = true,
+        })
         .map_err(|e| format!("event loop: {}", e.error))?;
     // the app it types into, as sway says the focus moves; none where no sway answers
     follow(&handle, &mut app.board, FOLLOW_AGAIN);

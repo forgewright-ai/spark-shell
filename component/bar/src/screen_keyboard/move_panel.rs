@@ -58,11 +58,19 @@ impl Controls {
     pub fn new(caps: &[Cap]) -> Self {
         let (x, width) = line_box(caps);
         let (x, w, h) = (x as i32, width as i32, STRIP as i32);
-        let grip = Rect::new(x, 0, (w / 3).min(142), h);
-        let action = (w / 3).min(142);
+        let action = caps[0].w as i32;
+        let grip = Rect::new(x, 0, (w - action - GAP as i32).clamp(0, 88), h);
         let toggle = Rect::new(x + w - action, 0, action, h);
         let title = Rect::new(x + grip.w + 6, 0, (w - grip.w - toggle.w - 12).max(0), h);
         Self { grip, toggle, title }
+    }
+
+    pub fn handle(&self, place: Place, band: bool) -> Rect {
+        if band && place != Place::default() {
+            Rect::new(self.grip.x, 0, self.toggle.x - self.grip.x - GAP as i32, self.grip.h)
+        } else {
+            self.grip
+        }
     }
 }
 
@@ -75,15 +83,15 @@ pub struct Drag {
 }
 
 impl Drag {
-    pub fn start(screen: Screen, place: Place, caps: &[Cap], at: (f64, f64)) -> Option<Self> {
-        if !Controls::new(caps).grip.has(at.0, at.1) {
+    pub fn start(screen: Screen, place: Place, handle: Rect, at: (f64, f64)) -> Option<Self> {
+        if !handle.has(at.0, at.1) {
             return None;
         }
         let (r, _) = screen.layout(place);
         Some(Self {
             origin: ((r.x - screen.area.x) as f64, (r.y - screen.area.y) as f64),
             from: at,
-            offset: at.0 - Controls::new(caps).grip.x as f64 + GAP,
+            offset: if place == Place::default() { at.0 - handle.x as f64 + GAP } else { at.0 },
             held: None,
             preview: None,
         })
@@ -121,20 +129,21 @@ mod tests {
     }
 
     #[test]
-    fn only_the_grip_starts_a_drag_and_the_preview_holds_the_edge_until_unsnap() {
+    fn the_docked_grip_starts_a_drag_and_the_preview_holds_the_edge_until_unsnap() {
         let s = screen(1920, 1080);
         let dock = Place::default();
         let (rect, sizing) = s.layout(dock);
         let caps = Keys::default().caps(sizing, rect.w as f64);
         let controls = Controls::new(&caps);
+        let handle = controls.handle(dock, true);
         for cap in &caps {
-            assert!(Drag::start(s, dock, &caps, (cap.x + 1.0, cap.y + 1.0)).is_none());
+            assert!(Drag::start(s, dock, handle, (cap.x + 1.0, cap.y + 1.0)).is_none());
         }
         for r in [controls.title, controls.toggle] {
-            assert!(Drag::start(s, dock, &caps, (r.x as f64 + 2.0, 2.0)).is_none());
+            assert!(Drag::start(s, dock, handle, (r.x as f64 + 2.0, 2.0)).is_none());
         }
         let x = controls.grip.x as f64 + 10.0;
-        let mut drag = Drag::start(s, dock, &caps, (x, 12.0)).unwrap();
+        let mut drag = Drag::start(s, dock, handle, (x, 12.0)).unwrap();
         drag.motion(s, (x + 3.0, 12.0));
         assert_eq!(drag.preview, None);
         drag.motion(s, (x, -150.0));
@@ -145,6 +154,27 @@ mod tests {
         }
         drag.motion(s, (120.0, -150.0));
         assert_eq!(drag.preview.unwrap().edge(), None);
+    }
+
+    #[test]
+    fn the_floating_band_holds_the_grab_point_and_never_takes_a_button_or_key() {
+        for (w, h) in [(480, 800), (1280, 720), (1920, 1080)] {
+            let s = screen(w, h);
+            let place = s.toggle(Place::default());
+            let (r, size) = s.layout(place);
+            let caps = Keys::default().caps(size, r.w as f64);
+            let controls = Controls::new(&caps);
+            let band = controls.handle(place, true);
+            let at = ((band.x + band.w - 2) as f64, 26.0);
+            assert!(!controls.handle(place, false).has(at.0, at.1));
+            assert!(controls.handle(place, false).has(controls.grip.x as f64 + 1.0, at.1));
+            let mut drag = Drag::start(s, place, band, at).unwrap();
+            drag.motion(s, (at.0, at.1 + 20.0));
+            assert_eq!(drag.preview, Some(Place::Free(r.x - s.area.x, r.y - s.area.y + 20)));
+            assert!(controls.toggle.w >= 48 && controls.toggle.h >= 48 && caps[0].w >= 48.0 && caps[0].h >= 48.0);
+            assert!(!band.has(controls.toggle.x as f64, at.1));
+            assert!(caps.iter().all(|c| !band.has(c.x, c.y)));
+        }
     }
 
     #[test]

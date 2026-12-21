@@ -12342,3 +12342,39 @@ msgstr "escribe en %s"
 
 msgid "home fits around the floating keyboard"
 msgstr "inicio se ajusta al teclado flotante"
+
+msgid "Use this theme on the login screen too?"
+msgstr "¿Usar este tema también en la pantalla de inicio de sesión?"
+
+msgid "update login theme"
+msgstr "actualizar el tema de inicio de sesión"
+
+msgid "the desktop already has the new theme. a terminal will ask for administrator approval to change the login screen for everyone."
+msgstr "el escritorio ya tiene el tema nuevo. una terminal pedirá autorización de administrador para cambiar la pantalla de inicio de sesión para todos."
+
+msgid "the login screen is not set up"
+msgstr "la pantalla de inicio de sesión no está configurada"
+
+msgid "update the login screen theme"
+msgstr "actualizar el tema de la pantalla de inicio de sesión"
+
+msgid "the login screen has the current theme"
+msgstr "la pantalla de inicio de sesión tiene el tema actual"
+
+msgid "the login screen is not waiting for a theme update"
+msgstr "no hay cambios de tema pendientes para la pantalla de inicio de sesión"
+
+msgid "Use the desktop theme on the login screen. A terminal asks for administrator approval."
+msgstr "Usa el tema del escritorio en la pantalla de inicio de sesión. Una terminal pide autorización de administrador."
+
+msgid "floating keyboard band"
+msgstr "barra del teclado flotante"
+
+msgid "keyboard band %s"
+msgstr "barra del teclado %s"
+
+msgid "keyboard band STATE"
+msgstr "barra del teclado ESTADO"
+
+msgid "Show or hide the band for dragging the floating keyboard."
+msgstr "Muestra u oculta la barra para arrastrar el teclado flotante."

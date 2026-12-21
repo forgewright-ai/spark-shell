@@ -61,6 +61,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         bar:motion) _bmo=on; [ "$BAR_MOTION" != no ] || _bmo=off; pair_row "$(printf 'motion %s' "$_bmo")" "$(tl 'bar motion %s' "$(tl "$_bmo")")" ;;
         bar:pad-place) pair_row "$(printf 'pad-place %s width=%s side=%s height=%s' "${WINPAD_PLACE:-bar}" "${WINPAD_WIDTH:-0}" "${WINPAD_SIDE_WIDTH:-36}" "${WINPAD_HEIGHT:-0}")" "$(tl 'the pad as it was')" ;;
         bar:pad-view) pair_row "$(printf 'pad-view %s' "${PAD_SHOW:-icons}")" "$(tl 'the pad shows %s' "$(tl "${PAD_SHOW:-icons}")")" ;;
+        keyboard:band) pair_row "band $KEYBOARD_BAND" "$(tl 'keyboard band %s' "$KEYBOARD_BAND")" ;;
         bar:pad-band) pair_row "$(printf 'pad-band %s' "${WINPAD_BAND:-off}")" "$(tl 'pad band %s' "${WINPAD_BAND:-off}")" ;;
         home:icons|home:view) pair_row "$(printf 'view %s' "$HOME_SHOW")" "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")" ;;
         home:spacing) pair_row "$(printf 'spacing %s' "$DIALOG_SPACING")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" ;;
@@ -412,7 +413,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         home:size) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'home: size takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;; esac ;;
         bar:text|bar:size) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'bar: size takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;; esac ;;
         bar:labels) case ${3:-} in on|off|theme) echo "$3"; return 0 ;; *) echo "$(tl '%s: %s takes on, off or theme' "$1" "$2")"; return 1 ;; esac ;;   # theme: the way back (#a5-cascade)
-        bar:motion|bar:pad-band|home:semantic|home:attach|home:model) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl '%s: %s takes on or off' "$1" "$2")"; return 1 ;; esac ;;
+        keyboard:band|bar:motion|bar:pad-band|home:semantic|home:attach|home:model) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl '%s: %s takes on or off' "$1" "$2")"; return 1 ;; esac ;;
         bar:pad-view) case ${3:-} in icons|names|titles|theme) echo "$3"; return 0 ;; *) echo "$(tl 'bar: pad show takes icons, names or theme')"; return 1 ;; esac ;;
         bar:view|home:view) case ${3:-} in icons|names|theme) echo "$3"; return 0 ;; *) echo "$(tl '%s: show takes icons, names or theme' "$1")"; return 1 ;; esac ;;
         bar:pad-place) winpad_place_ok "${3%% width=*}" && { echo "$3"; return 0; }; echo "$(tl 'pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y')"; return 1 ;;
