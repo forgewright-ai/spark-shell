@@ -1,0 +1,18 @@
+Base c6ffe527a987ce9c7cbcec98599da1a6e30a1c1d
+Source da908ac1b2553bd7a2136e1e07e51836b711ad31
+Tree af0711f3ac6e60c66b58310a71a03c382f4e58f2
+x86_64 Debian 12 pinned release via test/bar_build.sh
+SHA256 e04c2b1f26bb1d7d44580fb6ad5d5f652662a4266585f3454b160d7fd175c40a
+gate-bin/spark-bar 1556632
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+final-bin/spark-bar 1555024
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+test result: ok. 194 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 50.14s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+lang_leaks: no new leak (166 known, 2 gone from the list)
+ok shell_lint: 113 sh files, no redirection after its file's open, no descriptor of 10 or more

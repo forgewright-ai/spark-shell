@@ -1,0 +1,18 @@
+--- a/src/sparkbar.sh
++++ b/src/sparkbar.sh
+@@ -68,9 +68,12 @@
+         "$SPARK_SHELL" bar tray --place
+     fi
+     [ "$n" -le 5 ] || { "$SPARK_SHELL" bar fallback; break; }; echo "spark-bar ended ($rc): started again" >&2; sleep 1; if { '"$WM_OVER"'; }; then break; fi; done'
+-# Test the integrated host only inside a disposable desktop. Starting
+-# the native companion needs no marker or optional library.
+-sparkbar_integrated() { [ "${SPARK_SHELL_FENCE:-}" = prove ] && [ -f "$(sparkbar_file probe)" ] && [ ! -d "$(sparkbar_file native)" ]; }
++# The bar starts through Sway. The caller and compositor need the same
++# per-session choice even when their environments otherwise differ.
++sparkbar_integrated() {
++    [ -n "${XDG_RUNTIME_DIR:-}" ] && [ ! -d "$(sparkbar_file native)" ] || return 1
++    [ -f "$(sparkbar_file integrated)" ] || { [ "${SPARK_SHELL_FENCE:-}" = prove ] && [ -f "$(sparkbar_file probe)" ]; }
++}
+ sparkbar_integrated_ready() {
+     sparkbar_integrated && [ "${BAR_TRAY:-no}" = yes ] || return 1
+     _sbr_bin=$(sparkbar_cmd) && "$_sbr_bin" --tray-ready && return 0

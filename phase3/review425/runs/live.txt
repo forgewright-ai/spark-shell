@@ -1,0 +1,14 @@
+binary e04c2b1f26bb1d7d44580fb6ad5d5f652662a4266585f3454b160d7fd175c40a
+received 3492453 registered
+received 3492453 layout 1
+before (0, 0, 700, 1200) None 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11076 kB', 'Pss:                4630 kB']
+received 3492453 changed
+received 3492453 layout 2
+after (0, 0, 700, 1200) None 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11484 kB', 'Pss:                4715 kB']
+received 3492453 valid 2 clicked
+reopen (0, 0, 700, 1200) None 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               12220 kB', 'Pss:                5157 kB']
+disconnected (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 []
+mem ['Rss:               12220 kB', 'Pss:                5159 kB']

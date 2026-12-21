@@ -1,0 +1,14 @@
+binary e04c2b1f26bb1d7d44580fb6ad5d5f652662a4266585f3454b160d7fd175c40a
+received 3409885 registered
+received 3410496 registered
+received 3409885 activated
+cancel input during lookup seconds 0.149
+cancel helper gone seconds 0.336
+received 3410784 registered
+received 3409885 activated
+timeout input during lookup seconds 0.156
+timeout helper gone seconds 2.002
+fallback-pixmap (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1112, 60, 44)), ('tray-3', (0, 1156, 60, 44))]
+mem ['Rss:               11236 kB', 'Pss:                5030 kB']
+received 3410784 activated
+STALL PASS

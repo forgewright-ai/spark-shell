@@ -1,0 +1,12 @@
+Started da908ac1b2553bd7a2136e1e07e51836b711ad31 integrated F12 exits. F1-F4 edges. F5/F6 sizes. F7/F8 tray. F9 keyboard. F10 terminal. F11 close focused window.
+Winpad ready
+Home (7, 'con', 'spark-dialog', 'home')
+bottom (0, 0, 760, 1164)
+left (60, 0, 700, 1200)
+right (0, 0, 700, 1200)
+top (0, 36, 760, 1164)
+warn: wayland.c:1734: compositor does not implement the XDG toplevel icon protocol
+Tray icon activated
+Crowd ready
+Keyboard docked
+Session ended

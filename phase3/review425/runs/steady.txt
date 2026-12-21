@@ -1,0 +1,11 @@
+binary e04c2b1f26bb1d7d44580fb6ad5d5f652662a4266585f3454b160d7fd175c40a
+received 3449154 registered
+received 3449169 registered
+received 3449169 reading image
+received 3449154 activated
+other app callback seconds 0.129
+both (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1112, 60, 44)), ('tray-2', (0, 1156, 60, 44))]
+mem ['Rss:               11248 kB', 'Pss:                4957 kB']
+reading image
+activated
+STEADY PASS
