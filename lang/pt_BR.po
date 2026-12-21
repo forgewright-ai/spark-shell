@@ -12380,3 +12380,24 @@ msgstr "digita em %s"
 
 msgid "home fits around the floating keyboard"
 msgstr "a tela inicial se ajusta ao teclado flutuante"
+
+msgid "a side needs spark-bar; the bar stays where it is"
+msgstr "a barra lateral requer spark-bar. A barra continua no mesmo lugar"
+
+msgid "all(.[] | select(.active); .rect.height >= ([44,$h]|max)*6 and .rect.width >= $h*3)"
+msgstr "não há espaço para uma barra lateral. A barra continua no mesmo lugar"
+
+msgid "the tray needs swaybar; the bar stays where it is"
+msgstr "a bandeja requer swaybar. A barra continua no mesmo lugar"
+
+msgid "the side bar or its tray could not start; the previous placement was restored"
+msgstr "não foi possível iniciar a barra lateral ou a bandeja. A posição anterior foi restaurada"
+
+msgid "the tray could not start; the previous setting was restored"
+msgstr "não foi possível iniciar a bandeja. A configuração anterior foi restaurada"
+
+msgid "system tray %s"
+msgstr "bandeja do sistema %s"
+
+msgid "%s is not a bar command: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want"
+msgstr "%s não é um comando da barra: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, ou descreva o que deseja"
