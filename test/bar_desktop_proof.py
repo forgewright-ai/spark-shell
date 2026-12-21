@@ -4139,10 +4139,17 @@ def docks(d):
     if after and before:
         # A headless 1920 x 1080 output has no EDID. The 65% layout has 16 units of 72 px.
         height = before[3] - after[3]
-        top = after[1] + after[3]
+        # The layer is anchored to the output. The workspace rect can have outer gaps.
+        top = H - height
         ok(0 < height * 100 <= H * 33, "the entire keyboard including the controls fits within 33 percent", height)
-        mid = before[1] + (before[3] - height) // 2
-        d.click(1360, top + 16)
+        mid = before[1] + (top - before[1]) // 2
+        # Start the pointer part only once the keyboard has docked without any input.
+        d.pointer.close()
+        d.pointer = Pointer(d.env)
+        d.layout()
+        time.sleep(0.3)
+        d.shot("keyboard-ready")
+        d.click(1320, top + 16)
         floated = settle(lambda: d.area(space) == before)
         ok(floated and d.sway_focus() == target, "float leaves the terminal focused and restores the workspace", d.sway_focus())
         if floated:
@@ -4227,7 +4234,10 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, lambda number, _: sys.exit(128 + number))
     only = os.environ.get("BAR_PROOF_PARTS", "").split()   # the parts by name, for a run of some of them
-    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat, docks)), (Live, (live,))):
+    # Give keyboard input its own seat and output. The other checks change the devices,
+    # reload sway and add and remove outputs in their session.
+    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat)),
+                        (Desk, (docks,)), (Live, (live,))):
         parts = [part for part in parts if not only or part.__name__ in only]
         if parts:
             session(desk(evidence.resolve(), binary), parts)
