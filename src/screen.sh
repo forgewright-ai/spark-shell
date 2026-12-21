@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # Screens: each by its make, model and serial (its place on any port), in screens.conf
 # sets: SCREENS_CONF SCREEN_CALLED_JQ SCREEN_ARRANGE_JQ SCREEN_ID_CHARS SCREEN_MAIN_MARK SCREEN_PAGE_JQ
-# reads: BAR_DEV BAR_SYS STATE_DIR CONFIG_DIR OS PANEL_SEP TAB THUMB_DIR TMP US
+# reads: BAR_DEV BAR_SYS STATE_DIR CONFIG_DIR OS PANEL_SEP REPO TAB THUMB_DIR TMP US
 SCREENS_CONF=$CONFIG_DIR/screens.conf
 # a monitor says its own make, model and serial: a quote, a $( ) or a ; in one would be read by the compositor's config and
 # by the sh it starts. An id with any other character is never written and never sent: the screen goes by its port
@@ -386,9 +386,9 @@ screen_set_key() { cut -f2 | sort | cksum | cut -d' ' -f1; }   # < screen_on_ref
 screen_settle() { display_locked screen_settle_now; }   # the screens as their settings want them, at the start and at each change of theirs: sent, never written
 screen_settle_now() {
     read_once_end
-    if ! screen_rows | awk -F '\t' '$3 == "on" { on = 1 } END { exit !on }'; then   # a screen unplugged left none on: the first one comes on
-        _ssf=$(screen_rows | awk -F '\t' 'NR == 1 { print $1 }')
-        [ -z "$_ssf" ] || wm_output "$_ssf" enable >/dev/null 2>&1 || :
+    _ssf=$(screens_json | jq -r -f "$REPO/template/login/recover.jq" 2>/dev/null) || _ssf=''
+    if [ -n "$_ssf" ]; then
+        wm_output "$_ssf" enable >/dev/null 2>&1 || :
         read_once_end
     fi
     ! screen_conf_adopt || login_screens_follow || :

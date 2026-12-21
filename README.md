@@ -126,8 +126,11 @@ An interrupted or timed-out operation may have changed state: inspect it
 before retrying. A failed undo remains available in the CLI journal.
 
 Screens sit edge to edge: one turned off, unplugged or resized leaves no
-gap, and one that comes back takes its place again. Each screen has its
-own brightness, through its backlight or DDC/CI (ddcutil). A screen can
+gap, and one that comes back takes its place again. If every screen
+is off at startup or after you unplug one, login and the desktop turn
+one back on. They try the built-in screen first and leave your saved
+choices alone. Each screen has its own brightness, through its
+backlight or DDC/CI (ddcutil). A screen can
 show another's picture through wl-mirror. Resolution, refresh rate,
 variable refresh rate and HDR are set apart, the last two only where the
 screen has them. `spark-shell desktop screen` lists them. A touchscreen

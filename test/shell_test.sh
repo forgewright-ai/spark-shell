@@ -4643,7 +4643,7 @@ chmod +x "$H/screens-one/swaymsg"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/screens-one:$H/lx:$PATH" sh "$SH" desktop screen HDMI-A-1 off 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ ! -e "$H/one-screen.log" ] && ok "display: the last active screen cannot be disabled" || bad "display last screen" "$out"
 SCREEN_ACTIVE=false SWAYSOCK=$H/sock PATH="$H/screens-one:$H/lx:$PATH" sh "$SH" desktop screen --ensure-visible >/dev/null
-grep -q 'enable' "$H/one-screen.log" && ok "display: login recovers an all-off set of connected screens" || bad "display recovery"
+grep -q 'enable' "$H/one-screen.log" && ok "display: the desktop recovers an all-off set of connected screens" || bad "display recovery"
 # the layout's left and top edges at 0 (#171): at the start a screen left of 0 moves with every other, live; a change writes the places
 mkdir -p "$H/screens-left"
 cat > "$H/screens-left/swaymsg" <<'LEFT_STUB'
@@ -11671,11 +11671,11 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run sway.conf foot.ini screens.conf spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run sway.conf foot.ini screens.conf recover.jq spark-dialog config.toml sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run sway.conf foot.ini screens.conf; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run sway.conf foot.ini screens.conf recover.jq; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -11872,6 +11872,7 @@ EOF
 chmod +x "$lw_d/bin/foot" "$lw_d/bin/swaymsg"
 sed "s|@LOGIN_ETC@|$lw_etc|g" "$REPO/template/login/window" > "$lw_d/window"
 mkdir -p "/$lw_etc"
+cp "$REPO/template/login/recover.jq" "/$lw_etc/"
 cat > "/$lw_etc/run" <<EOF
 #!/bin/sh
 echo "run \$1" >> "$lw_d/log"
