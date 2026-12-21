@@ -5,14 +5,16 @@
 //! The surface is `ui`.
 
 use serde_json::Value;
-use spark_keyboard::standard::{fn_label, mm_per_px, pitch, rows, with_fn, Does, Layout, Named, GAP, MM_PER_PX_AT_96_DPI};
+#[cfg(test)]
+use spark_keyboard::standard::Layout;
+pub use spark_keyboard::standard::{hit, Act, Cap, Look, Sizing, STRIP};
+use spark_keyboard::standard::{mm_per_px, Does, Keys, Named, Repeat, Stroke, GAP};
 
+#[cfg(any(target_os = "linux", test))]
+mod move_panel;
 #[cfg(target_os = "linux")]
 pub mod ui;
 
-/// The strip's own line above the keys: the app it types into, and hide.
-pub const STRIP: f64 = 26.0;
-const HIDE: &str = "hide";
 /// The real modifiers' bits in an xkb keymap: Shift, Control, then Mod1 (Alt).
 pub const SHIFT_MASK: u32 = 1;
 pub const CTRL_MASK: u32 = 1 << 2;
@@ -22,6 +24,7 @@ pub const ALT_MASK: u32 = 1 << 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sym {
     Char(char),
+    Function(u8),
     BackSpace,
     Delete,
     Return,
@@ -61,7 +64,7 @@ const NAMED: [Sym; 16] = [
 
 /// Every key of the keymap, in order: the printable ASCII characters, then the named keys.
 fn syms() -> impl Iterator<Item = Sym> {
-    (0x20u8..=0x7e).map(|b| Sym::Char(b as char)).chain(NAMED)
+    (0x20u8..=0x7e).map(|b| Sym::Char(b as char)).chain(NAMED).chain((1..=12).map(Sym::Function))
 }
 
 impl Sym {
@@ -69,6 +72,7 @@ impl Sym {
     fn name(self) -> String {
         match self {
             Sym::Char(c) => format!("U{:04X}", c as u32),
+            Sym::Function(n) => format!("F{n}"),
             Sym::BackSpace => "BackSpace".into(),
             Sym::Delete => "Delete".into(),
             Sym::Return => "Return".into(),
@@ -97,6 +101,7 @@ impl Sym {
 impl From<Named> for Sym {
     fn from(n: Named) -> Sym {
         match n {
+            Named::Function(n) => Sym::Function(n),
             Named::Escape => Sym::Escape,
             Named::BackSpace => Sym::BackSpace,
             Named::Delete => Sym::Delete,
@@ -135,41 +140,6 @@ pub fn keymap() -> String {
     )
 }
 
-/// What a key on the strip does: a key of the layout, or hide.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Act {
-    Press(Does),
-    Hide,
-}
-
-/// How a key is drawn: a character in the text's color, a word muted, enter in the accent, a held modifier lit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Look {
-    Char,
-    Word,
-    Action,
-    On,
-}
-
-/// The letters in the upper case, as a key's legend under Shift or Caps.
-const UPPER: [&str; 26] = [
-    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
-];
-
-/// One key where it stands on the strip: its words, the shifted symbol in its corner and its fn job's words.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Cap {
-    pub x: f64,
-    pub y: f64,
-    pub w: f64,
-    pub h: f64,
-    pub label: &'static str,
-    pub corner: &'static str,
-    pub second: Option<&'static str>,
-    pub act: Act,
-    pub look: Look,
-}
-
 /// What a press asks of the surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Out {
@@ -179,30 +149,6 @@ pub enum Out {
         mods: u32,
     },
     Hide,
-}
-
-/// How the keyboard is laid out on its screen: the 65% or the 60%, and the key pitch in pixels.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sizing {
-    pub layout: Layout,
-    pub pitch: f64,
-}
-
-impl Default for Sizing {
-    /// A landscape screen of no known size, at 96 dots an inch.
-    fn default() -> Self {
-        Sizing {
-            layout: Layout::SixtyFive,
-            pitch: pitch(MM_PER_PX_AT_96_DPI, 1920.0, Layout::SixtyFive),
-        }
-    }
-}
-
-impl Sizing {
-    /// The strip's height: its line, the layout's five rows, the air under them.
-    pub fn height(self) -> f64 {
-        STRIP + 5.0 * self.pitch + GAP
-    }
 }
 
 /// A screen's width in centimetres from its EDID (byte 21); 0 for an EDID that is none or says none.
@@ -222,11 +168,7 @@ pub fn sizing_of(output: &Value, edid: &[u8]) -> Sizing {
     let scale = output["scale"].as_f64().filter(|s| *s > 0.0).unwrap_or(1.0);
     // the EDID's width is the panel's own, across its mode's pixels before any turn
     let mm = mm_per_px(edid_width_cm(edid), num(&output["current_mode"]["width"])) * scale;
-    let layout = Layout::for_screen(width, height);
-    Sizing {
-        layout,
-        pitch: pitch(mm, width, layout),
-    }
+    Sizing::new(width, height, mm)
 }
 
 /// The keyboard's state: its sizing, Shift, Caps, Fn, Ctrl and Alt, the app it types into, and whether sway can
@@ -234,11 +176,8 @@ pub fn sizing_of(output: &Value, edid: &[u8]) -> Sizing {
 #[derive(Debug, Default)]
 pub struct Board {
     pub sizing: Sizing,
-    pub shift: bool,
-    pub caps: bool,
-    pub fn_: bool,
-    pub ctrl: bool,
-    pub alt: bool,
+    pub keys: Keys,
+    pub repeat: Option<Repeat<Sym>>,
     pub target: Target,
     pub focus_unseen: bool,
 }
@@ -251,84 +190,23 @@ pub struct Target {
 }
 
 impl Board {
-    /// Every key on a strip `width` wide: hide in its line, then the layout's rows, each key its units of the
-    /// pitch, the keys in the middle of the strip.
+    pub fn release(&mut self) {
+        self.repeat = None;
+    }
+
+    pub fn cancel(&mut self) {
+        self.keys = Keys::default();
+        self.repeat = None;
+    }
+
     pub fn caps(&self, width: f64) -> Vec<Cap> {
-        let p = self.sizing.pitch;
-        let kw = self.sizing.layout.units() * p - GAP;
-        let x0 = ((width - kw) / 2.0).round();
-        let mut out = vec![Cap {
-            x: (x0 + kw - 2.0 * p + GAP).round(),
-            y: 0.0,
-            w: (2.0 * p - GAP).round(),
-            h: STRIP,
-            label: HIDE,
-            corner: "",
-            second: None,
-            act: Act::Hide,
-            look: Look::Word,
-        }];
-        for (r, row) in rows(self.sizing.layout).iter().enumerate() {
-            let y = STRIP + r as f64 * p;
-            let mut x = x0;
-            for k in row {
-                let end = x + k.units * p - GAP;
-                let (label, corner) = self.legends(k.label, k.corner, k.does);
-                out.push(Cap {
-                    x: x.round(),
-                    y,
-                    w: end.round() - x.round(),
-                    h: p - GAP,
-                    label,
-                    corner,
-                    second: fn_label(k.does),
-                    act: Act::Press(k.does),
-                    look: self.look(k.label, k.does),
-                });
-                x += k.units * p;
-            }
-        }
-        out
-    }
-
-    /// A key's legends as it types now (the owner's tablet, 2026-12-15: Shift and Caps showed no capitals): a letter
-    /// in the upper case under Shift or Caps, not both; a symbol key's shifted sign under Shift, its plain one in the
-    /// corner then.
-    fn legends(&self, label: &'static str, corner: &'static str, does: Does) -> (&'static str, &'static str) {
-        match does {
-            Does::Char { plain, .. } if plain.is_ascii_lowercase() && corner.is_empty() => {
-                if self.shift != self.caps {
-                    (UPPER[(plain as u8 - b'a') as usize], "")
-                } else {
-                    (label, "")
-                }
-            }
-            Does::Char { .. } if self.shift && !corner.is_empty() => (corner, label),
-            _ => (label, corner),
-        }
-    }
-
-    fn look(&self, label: &str, does: Does) -> Look {
-        let held = match does {
-            Does::Shift => self.shift,
-            Does::Caps => self.caps,
-            Does::Fn => self.fn_,
-            Does::Ctrl => self.ctrl,
-            Does::Alt => self.alt,
-            _ => false,
-        };
-        match does {
-            _ if held => Look::On,
-            Does::Named(Named::Return) => Look::Action,
-            _ if label.chars().count() > 1 => Look::Word,
-            _ => Look::Char,
-        }
+        self.keys.caps(self.sizing, width)
     }
 
     /// The focus moved to another window: Ctrl and Alt held for one are let go, never sent to the next.
     pub fn focus(&mut self, target: Target) {
         if target.id != self.target.id {
-            (self.ctrl, self.alt) = (false, false);
+            self.cancel();
         }
         self.target = target;
     }
@@ -336,55 +214,35 @@ impl Board {
     /// Sway's events ended: the focus can move unseen now, so Ctrl and Alt are let go and the window
     /// forgotten, never carried into one the person did not pick.
     pub fn unfollowed(&mut self) {
-        (self.ctrl, self.alt) = (false, false);
+        self.cancel();
         self.target = Target::default();
     }
 
     /// A key pressed: shift, caps, fn, Ctrl and Alt change the board; any other is sent as fn, shift and caps
     /// make it, with the held Ctrl and Alt, and shift, fn, Ctrl and Alt are let go. Shift and fn are for one key.
     pub fn press(&mut self, act: Act) -> Option<Out> {
-        let does = match act {
-            Act::Hide => return Some(Out::Hide),
-            Act::Press(does) => does,
+        self.repeat = None;
+        let Act::Press(does) = act else {
+            self.cancel();
+            return Some(Out::Hide);
         };
-        match does {
-            Does::Shift => self.shift = !self.shift,
-            Does::Caps => self.caps = !self.caps,
-            Does::Fn => self.fn_ = !self.fn_,
-            // a focus that moves unseen could carry them into another window: they are not held then
-            Does::Ctrl => self.ctrl = !self.ctrl && !self.focus_unseen,
-            Does::Alt => self.alt = !self.alt && !self.focus_unseen,
-            Does::Char { .. } | Does::Named(_) => return Some(self.send(does)),
+        if self.focus_unseen && matches!(does, Does::Ctrl | Does::Alt) {
+            return None;
         }
-        None
-    }
-
-    fn send(&mut self, does: Does) -> Out {
-        let does = if self.fn_ { with_fn(does).unwrap_or(does) } else { does };
-        let mut mods = if self.ctrl { CTRL_MASK } else { 0 } | if self.alt { ALT_MASK } else { 0 };
-        let sym = match does {
-            // with Ctrl or Alt held it is a shortcut: the plain character, and shift the real Shift (Ctrl+Shift+c)
-            Does::Char { plain, .. } if mods != 0 => {
-                if self.shift {
-                    mods |= SHIFT_MASK;
-                }
-                Sym::Char(plain)
-            }
-            Does::Char { plain, shifted } => {
-                let upper = if plain.is_ascii_alphabetic() { self.shift != self.caps } else { self.shift };
-                Sym::Char(if upper { shifted } else { plain })
-            }
-            Does::Named(n) => {
-                // shift on a key with no character is the real Shift: tab back, select with the arrows
-                if self.shift {
-                    mods |= SHIFT_MASK;
-                }
-                n.into()
-            }
-            _ => unreachable!("press sends only a character or a named key"),
+        let held = self.keys;
+        let stroke = self.keys.press(does)?;
+        let mut mods = if held.ctrl { CTRL_MASK } else { 0 } | if held.alt { ALT_MASK } else { 0 };
+        if held.shift && (mods != 0 || matches!(stroke, Stroke::Named(_))) {
+            mods |= SHIFT_MASK;
+        }
+        let sym = match stroke {
+            Stroke::Char(c) => Sym::Char(c),
+            Stroke::Named(n) => n.into(),
         };
-        (self.shift, self.fn_, self.ctrl, self.alt) = (false, false, false, false);
-        Out::Send { sym, mods }
+        if mods == 0 && stroke.repeats() && self.target.id != 0 && !self.focus_unseen {
+            self.repeat = Some(Repeat::new(sym, std::time::Instant::now()));
+        }
+        Some(Out::Send { sym, mods })
     }
 }
 
@@ -393,11 +251,6 @@ pub fn line_box(caps: &[Cap]) -> (f64, f64) {
     let left = caps.iter().filter(|c| c.y >= STRIP).map(|c| c.x).fold(f64::MAX, f64::min);
     let hide = caps.iter().find(|c| c.act == Act::Hide).map_or(left, |c| c.x);
     (left, (hide - GAP - left).max(0.0))
-}
-
-/// The key under (x, y), by its place in `caps`: the air between keys is none.
-pub fn hit(caps: &[Cap], x: f64, y: f64) -> Option<usize> {
-    caps.iter().position(|c| x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h)
 }
 
 /// A window as a target: its container id, and the app it names by its Wayland app id, an X11
@@ -441,7 +294,7 @@ pub fn into_words(target: &Target) -> String {
     if target.app.is_empty() {
         String::new()
     } else {
-        format!("types into {}", target.app)
+        spark_theme::lang::trf("types into %s", &target.app.to_lowercase())
     }
 }
 
@@ -453,7 +306,7 @@ mod tests {
     #[test]
     fn every_printable_character_and_named_key_has_its_own_keycode() {
         let all: Vec<Sym> = syms().collect();
-        assert_eq!(all.len(), 95 + NAMED.len());
+        assert_eq!(all.len(), 95 + NAMED.len() + 12);
         for (i, s) in all.iter().enumerate() {
             assert_eq!(s.code(), Some(i as u32 + 1), "{s:?}");
         }
@@ -471,12 +324,12 @@ mod tests {
         assert!(k.contains(&format!("modifier_map Shift {{ <K{}> }};", Sym::Shift.code().unwrap())));
         assert!(k.contains(&format!("modifier_map Control {{ <K{}> }};", Sym::Ctrl.code().unwrap())));
         assert!(k.contains(&format!("modifier_map Mod1 {{ <K{}> }};", Sym::Alt.code().unwrap())));
-        assert_eq!(k.matches("key <K").count(), 111);
+        assert_eq!(k.matches("key <K").count(), 123);
     }
 
     fn sized(layout: Layout, pitch: f64) -> Board {
         Board {
-            sizing: Sizing { layout, pitch },
+            sizing: Sizing { layout, pitch, row: pitch },
             ..Board::default()
         }
     }
@@ -503,9 +356,9 @@ mod tests {
     }
 
     #[test]
-    fn the_strip_is_35_percent_of_a_t24i_and_22_percent_of_a_portrait_mb16fc() {
-        assert_eq!(sized(Layout::SixtyFive, 69.0).sizing.height(), 376.0);
-        assert_eq!(sized(Layout::Sixty, 79.0).sizing.height(), 426.0);
+    fn the_height_counts_the_control_strip_and_every_row() {
+        assert_eq!(sized(Layout::SixtyFive, 69.0).sizing.height(), 384.0);
+        assert_eq!(sized(Layout::Sixty, 79.0).sizing.height(), 434.0);
     }
 
     fn edid(width_cm: u8) -> Vec<u8> {
@@ -522,7 +375,8 @@ mod tests {
             sizing_of(&t24i, &edid(53)),
             Sizing {
                 layout: Layout::SixtyFive,
-                pitch: 69.0
+                pitch: 69.0,
+                row: 63.0
             }
         );
         // turned to portrait: the mode is the panel's own, 1920 across its 34 cm
@@ -531,7 +385,8 @@ mod tests {
             sizing_of(&mb16fc, &edid(34)),
             Sizing {
                 layout: Layout::Sixty,
-                pitch: 79.0
+                pitch: 79.0,
+                row: 79.0
             }
         );
         // no EDID, or one that says no size: 96 dpi
@@ -645,7 +500,7 @@ mod tests {
                 let Act::Press(does) = c.act else { continue };
                 for (shift, fn_) in [(false, false), (true, false), (false, true), (true, true)] {
                     let mut b = sized(layout, p);
-                    (b.shift, b.fn_) = (shift, fn_);
+                    (b.keys.shift, b.keys.fn_) = (shift, fn_);
                     if let Some(Out::Send { sym: Sym::Char(ch), .. }) = b.press(Act::Press(does)) {
                         typed.insert(ch);
                     }
@@ -673,20 +528,20 @@ mod tests {
             (("q", ""), ("1", "!")),
             "at rest: lower case, the shifted sign in the corner"
         );
-        b.shift = true;
+        b.keys.shift = true;
         assert_eq!(
             (legend(&b, 'q'), legend(&b, '1')),
             (("Q", ""), ("!", "1")),
             "under Shift: capitals, the shifted sign large"
         );
-        b.shift = false;
-        b.caps = true;
+        b.keys.shift = false;
+        b.keys.caps = true;
         assert_eq!(
             (legend(&b, 'q'), legend(&b, '1')),
             (("Q", ""), ("1", "!")),
             "under Caps: capitals, digits as they are"
         );
-        b.shift = true;
+        b.keys.shift = true;
         assert_eq!(legend(&b, 'q'), ("q", ""), "Shift and Caps together: lower case, as they type");
     }
 
@@ -703,7 +558,7 @@ mod tests {
                 mods: CTRL_MASK | ALT_MASK
             })
         );
-        assert!(!b.ctrl && !b.alt);
+        assert!(!b.keys.ctrl && !b.keys.alt);
         assert_eq!(press(&mut b, Does::Named(Named::Tab)), sent(Sym::Tab));
         assert_eq!(b.press(Act::Hide), Some(Out::Hide));
     }
@@ -743,7 +598,7 @@ mod tests {
         let nameless = focus_of(&json!({"change": "focus", "container": {"id": 8, "app_id": null, "name": null}}));
         assert_eq!(nameless, Some(window(8, "")));
         b.focus(nameless.unwrap());
-        assert!(!b.ctrl, "the nameless window gets no Ctrl it did not ask for");
+        assert!(!b.keys.ctrl, "the nameless window gets no Ctrl it did not ask for");
         assert_eq!(into_words(&b.target), "");
     }
 
@@ -754,7 +609,7 @@ mod tests {
         press(&mut b, Does::Ctrl);
         press(&mut b, Does::Alt);
         b.unfollowed();
-        assert!(!b.ctrl && !b.alt);
+        assert!(!b.keys.ctrl && !b.keys.alt);
         assert_eq!(b.target, Target::default());
     }
 
@@ -766,7 +621,7 @@ mod tests {
         b.focus_unseen = true;
         press(&mut b, Does::Ctrl);
         press(&mut b, Does::Alt);
-        assert!(!b.ctrl && !b.alt);
+        assert!(!b.keys.ctrl && !b.keys.alt);
         assert_eq!(b.caps(1920.0).iter().find(|c| c.act == Act::Press(Does::Ctrl)).unwrap().look, Look::Word);
         // the focus moves elsewhere, unseen: the next key goes out plain
         assert_eq!(press(&mut b, ch('w', 'W')), sent(Sym::Char('w')));
@@ -779,12 +634,12 @@ mod tests {
         press(&mut b, Does::Ctrl);
         press(&mut b, Does::Alt);
         b.focus(window(4, "foot"));
-        assert!(b.ctrl && b.alt, "the same window keeps them");
+        assert!(b.keys.ctrl && b.keys.alt, "the same window keeps them");
         b.focus(window(7, "foot"));
-        assert!(!b.ctrl && !b.alt, "a second window of the same app lets go");
+        assert!(!b.keys.ctrl && !b.keys.alt, "a second window of the same app lets go");
         press(&mut b, Does::Ctrl);
         b.focus(window(9, "a dialog"));
-        assert!(!b.ctrl);
+        assert!(!b.keys.ctrl);
         assert_eq!(press(&mut b, ch('w', 'W')), sent(Sym::Char('w')));
     }
 
@@ -806,6 +661,64 @@ mod tests {
         let c = caps[q];
         assert_eq!(hit(&caps, c.x + 1.0, c.y + 1.0), Some(q));
         assert_eq!(hit(&caps, c.x + c.w + GAP / 2.0, c.y + 1.0), None);
+    }
+
+    #[test]
+    fn every_fn_legend_sends_its_own_code_once_in_both_layouts() {
+        for layout in [Layout::Sixty, Layout::SixtyFive] {
+            let mut b = sized(layout, 48.0);
+            for (n, plain) in (1..=12).zip("1234567890-=".chars()) {
+                let label = format!("f{n}");
+                let cap = b.caps(1200.0).into_iter().find(|c| c.second == Some(&label)).unwrap();
+                press(&mut b, Does::Fn);
+                assert!(b.caps(1200.0).iter().any(|c| c.act == cap.act && c.label == label));
+                assert_eq!(b.press(cap.act), sent(Sym::Function(n)));
+                assert!(keymap().contains(&format!("[ F{n} ]")));
+                assert_eq!(b.press(cap.act), sent(Sym::Char(plain)));
+            }
+        }
+    }
+
+    #[test]
+    fn repeats_wait_for_a_hold_and_never_outlive_the_contact_or_focus() {
+        use std::time::{Duration, Instant};
+        let mut b = Board::default();
+        b.focus(window(1, "foot"));
+        for n in [Named::BackSpace, Named::Right, Named::Left] {
+            let now = Instant::now();
+            assert_eq!(press(&mut b, Does::Named(n)), sent(n.into()));
+            let timer = b.repeat.as_mut().unwrap();
+            assert_eq!(timer.due(now), None);
+            let late = Instant::now() + Duration::from_secs(1);
+            assert_eq!(timer.due(late), Some(n.into()));
+            assert_eq!(timer.due(late), None);
+            assert_eq!(timer.due(late + Duration::from_millis(50)), Some(n.into()));
+            b.release();
+            assert!(b.repeat.is_none());
+        }
+        for d in [Does::Named(Named::Return), Does::Named(Named::Function(1)), Does::Shift] {
+            press(&mut b, d);
+            assert!(b.repeat.is_none());
+        }
+        b.cancel();
+        press(&mut b, Does::Fn);
+        press(&mut b, ch('j', 'J'));
+        assert!(b.repeat.is_some());
+        b.focus(window(2, "foot"));
+        assert!(b.repeat.is_none());
+        for d in [Does::Shift, Does::Caps, Does::Fn, Does::Alt, Does::Ctrl] {
+            press(&mut b, d);
+        }
+        b.focus(window(3, "foot"));
+        assert_eq!(b.keys, Keys::default());
+        press(&mut b, Does::Caps);
+        press(&mut b, Does::Named(Named::BackSpace));
+        b.cancel();
+        assert!(b.repeat.is_none());
+        assert_eq!(b.keys, Keys::default());
+        press(&mut b, Does::Fn);
+        b.press(Act::Hide);
+        assert_eq!(b.keys, Keys::default());
     }
 
     #[test]

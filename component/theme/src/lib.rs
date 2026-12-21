@@ -6,6 +6,7 @@ pub mod contrast;
 pub mod glyphs;
 pub mod lang;
 pub mod palette;
+pub mod placement;
 pub mod scrub;
 
 /// A red, green and blue channel in display order.

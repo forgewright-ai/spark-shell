@@ -78,6 +78,8 @@ pub enum Out {
     /// A finger came down on the window, said before its button: a screen that asks for a password brings its
     /// keyboard for a finger, not for a mouse.
     Touch,
+    /// A contact ended without a release.
+    Cancel,
     /// The frames handed over before `when_drawn` are with the compositor: the window is mapped with them on it.
     Drawn,
     /// The window is gone: closed, or the compositor left.
@@ -777,6 +779,7 @@ impl SeatHandler for State {
     }
 
     fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlSeat, capability: Capability) {
+        (self.send)(Out::Cancel);
         match capability {
             Capability::Pointer => self.pointer = None,
             Capability::Touch => {
@@ -828,6 +831,7 @@ impl PointerHandler for State {
                     }
                     self.at = None;
                     self.held.leave();
+                    (self.send)(Out::Cancel);
                 }
                 // a motion is said when it reaches another pixel: the layout in pixels has places smaller than a cell
                 PointerEventKind::Motion { .. } if moved || self.at != Some(at) => {
@@ -926,6 +930,7 @@ impl TouchHandler for State {
         // the compositor took the touch (a gesture): no click comes of it
         if self.finger.take().is_some() {
             self.held.leave();
+            (self.send)(Out::Cancel);
         }
     }
 }

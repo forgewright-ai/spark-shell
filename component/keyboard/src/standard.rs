@@ -53,6 +53,7 @@ pub enum Named {
     End,
     PageUp,
     PageDown,
+    Function(u8),
 }
 
 /// What a key does.
@@ -207,6 +208,10 @@ pub fn with_fn(does: Does) -> Option<Does> {
         Does::Named(Named::Escape) => Does::Char { plain: '`', shifted: '~' },
         Does::Named(Named::BackSpace) => Does::Named(Named::Delete),
         Does::Char { plain, .. } => Does::Named(match plain {
+            '1'..='9' => Named::Function(plain as u8 - b'0'),
+            '0' => Named::Function(10),
+            '-' => Named::Function(11),
+            '=' => Named::Function(12),
             'i' => Named::Up,
             'j' => Named::Left,
             'k' => Named::Down,
@@ -226,6 +231,7 @@ pub fn with_fn(does: Does) -> Option<Does> {
 pub fn fn_label(does: Does) -> Option<&'static str> {
     Some(match with_fn(does)? {
         Does::Char { .. } => "`",
+        Does::Named(Named::Function(n @ 1..=12)) => ["f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12"][usize::from(n - 1)],
         Does::Named(Named::Delete) => "del",
         Does::Named(Named::Up) => "\u{2191}",
         Does::Named(Named::Left) => "\u{2190}",
@@ -254,6 +260,250 @@ pub fn mm_per_px(width_cm: u8, width_px: f64) -> f64 {
         MM_PER_PX_AT_96_DPI
     } else {
         f64::from(width_cm) * 10.0 / width_px
+    }
+}
+
+/// What a key on the strip does: a key of the layout, or hide.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Act {
+    Press(Does),
+    Hide,
+}
+
+/// How a key is drawn: a character in the text's color, a word muted, enter in the accent, a held modifier lit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    Char,
+    Word,
+    Action,
+    On,
+}
+
+/// The letters in the upper case, as a key's legend under Shift or Caps.
+const UPPER: [&str; 26] = [
+    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
+];
+
+/// One key where it stands on the strip: its words, the shifted symbol in its corner and its fn job's words.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cap {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub label: &'static str,
+    pub corner: &'static str,
+    pub second: Option<&'static str>,
+    pub act: Act,
+    pub look: Look,
+}
+
+impl Cap {
+    /// Shift at top left and fn at bottom right. On short rows show the active layer alone.
+    pub fn legends(&self, high: f64) -> impl Iterator<Item = (&'static str, bool)> {
+        let room = self.h >= high * 2.0 && self.w >= 32.0;
+        [(!self.corner.is_empty()).then_some((self.corner, false)), self.second.map(|s| (s, true))]
+            .into_iter()
+            .flatten()
+            .filter(move |_| room)
+    }
+}
+
+/// Controls and all five rows share one budget. Short screens keep their horizontal key widths.
+pub const STRIP: f64 = 34.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sizing {
+    pub layout: Layout,
+    pub pitch: f64,
+    pub row: f64,
+}
+
+impl Default for Sizing {
+    fn default() -> Self {
+        Self::new(1920.0, 1080.0, MM_PER_PX_AT_96_DPI)
+    }
+}
+
+impl Sizing {
+    pub fn new(w: f64, h: f64, mm: f64) -> Self {
+        let layout = Layout::for_screen(w, h);
+        let pitch = pitch(mm, w, layout);
+        let row = ((h * 0.33 - STRIP - GAP) / 5.0).floor().clamp(0.0, pitch);
+        Self { layout, pitch, row }
+    }
+
+    pub fn height(self) -> f64 {
+        STRIP + 5.0 * self.row + GAP
+    }
+}
+
+/// A local stroke. The greeter interprets it in its own field, only the desktop encodes it for Wayland.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stroke {
+    Char(char),
+    Named(Named),
+}
+
+impl Stroke {
+    pub fn repeats(self) -> bool {
+        matches!(
+            self,
+            Self::Char(_) | Self::Named(Named::BackSpace | Named::Delete | Named::Left | Named::Right | Named::Up | Named::Down)
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Keys {
+    pub shift: bool,
+    pub caps: bool,
+    pub fn_: bool,
+    pub ctrl: bool,
+    pub alt: bool,
+}
+
+impl Keys {
+    /// A layer is latched by a tap. Only caps survives the next stroke.
+    pub fn press(&mut self, does: Does) -> Option<Stroke> {
+        let does = if self.fn_ { with_fn(does).unwrap_or(does) } else { does };
+        match does {
+            Does::Shift => self.shift = !self.shift,
+            Does::Caps => self.caps = !self.caps,
+            Does::Fn => self.fn_ = !self.fn_,
+            Does::Ctrl => self.ctrl = !self.ctrl,
+            Does::Alt => self.alt = !self.alt,
+            Does::Char { plain, shifted } => {
+                let upper = self.shift ^ (plain.is_ascii_alphabetic() && self.caps);
+                let ch = if upper && !self.ctrl && !self.alt { shifted } else { plain };
+                self.consume();
+                return Some(Stroke::Char(ch));
+            }
+            Does::Named(n) => {
+                self.consume();
+                return Some(Stroke::Named(n));
+            }
+        }
+        None
+    }
+
+    fn consume(&mut self) {
+        *self = Self {
+            caps: self.caps,
+            ..Self::default()
+        };
+    }
+
+    /// Every key on a strip `width` wide: hide in its line, then the layout's rows, each key its units of the
+    /// pitch, the keys in the middle of the strip.
+    pub fn caps(&self, sizing: Sizing, width: f64) -> Vec<Cap> {
+        let p = sizing.pitch;
+        let kw = sizing.layout.units() * p - GAP;
+        let x0 = ((width - kw) / 2.0).round();
+        let mut out = vec![Cap {
+            x: (x0 + kw - 2.0 * p + GAP).round(),
+            y: 0.0,
+            w: (2.0 * p - GAP).round(),
+            h: STRIP,
+            label: "\u{2304}",
+            corner: "",
+            second: None,
+            act: Act::Hide,
+            look: Look::Word,
+        }];
+        for (r, row) in rows(sizing.layout).iter().enumerate() {
+            let y = STRIP + r as f64 * sizing.row;
+            let mut x = x0;
+            for k in row {
+                let end = x + k.units * p - GAP;
+                let (label, corner) = self.legends(k.label, k.corner, k.does);
+                out.push(Cap {
+                    x: x.round(),
+                    y,
+                    w: end.round() - x.round(),
+                    h: sizing.row - GAP,
+                    label,
+                    corner,
+                    second: if self.fn_ { None } else { fn_label(k.does) },
+                    act: Act::Press(k.does),
+                    look: self.look(k.label, k.does),
+                });
+                x += k.units * p;
+            }
+        }
+        out
+    }
+
+    /// A key's legends as it types now (the owner's tablet, 2026-12-15: Shift and Caps showed no capitals): a letter
+    /// in the upper case under Shift or Caps, not both; a symbol key's shifted sign under Shift, its plain one in the
+    /// corner then.
+    fn legends(&self, label: &'static str, corner: &'static str, does: Does) -> (&'static str, &'static str) {
+        if self.fn_ {
+            if let Some(second) = fn_label(does) {
+                return (if self.shift && second == "`" { "~" } else { second }, "");
+            }
+        }
+        match does {
+            Does::Char { plain, .. } if plain.is_ascii_lowercase() && corner.is_empty() => {
+                if self.shift != self.caps {
+                    (UPPER[(plain as u8 - b'a') as usize], "")
+                } else {
+                    (label, "")
+                }
+            }
+            Does::Char { .. } if self.shift && !corner.is_empty() => (corner, label),
+            _ => (label, corner),
+        }
+    }
+
+    fn look(&self, label: &str, does: Does) -> Look {
+        let held = match does {
+            Does::Shift => self.shift,
+            Does::Caps => self.caps,
+            Does::Fn => self.fn_,
+            Does::Ctrl => self.ctrl,
+            Does::Alt => self.alt,
+            _ => false,
+        };
+        match does {
+            _ if held => Look::On,
+            Does::Named(Named::Return) => Look::Action,
+            _ if label.chars().count() > 1 => Look::Word,
+            _ => Look::Char,
+        }
+    }
+}
+
+/// The key under (x, y), by its place in `caps`: the air between keys is none.
+pub fn hit(caps: &[Cap], x: f64, y: f64) -> Option<usize> {
+    caps.iter().position(|c| x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h)
+}
+
+/// One active contact. A late timer gives one pulse, never a burst of missed input.
+#[derive(Debug)]
+pub struct Repeat<T> {
+    value: T,
+    next: std::time::Instant,
+}
+
+impl<T: Copy> Repeat<T> {
+    pub fn new(value: T, now: std::time::Instant) -> Self {
+        Self {
+            value,
+            next: now + std::time::Duration::from_millis(420),
+        }
+    }
+
+    pub fn wait(&self) -> std::time::Duration {
+        self.next.saturating_duration_since(std::time::Instant::now())
+    }
+
+    pub fn due(&mut self, now: std::time::Instant) -> Option<T> {
+        if now < self.next {
+            return None;
+        }
+        self.next = now + std::time::Duration::from_millis(50);
+        Some(self.value)
     }
 }
 

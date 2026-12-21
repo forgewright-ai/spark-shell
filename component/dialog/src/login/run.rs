@@ -17,9 +17,10 @@ use spark_dialog::login::{self, key_of, Action, Key, Login, Power, Session};
 use spark_dialog::machine::{clock, distro, host};
 use spark_dialog::palette::Palette;
 use spark_dialog::secret::Secret;
+use spark_keyboard::standard::Repeat;
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const USAGE: &str = "spark-dialog login -- the login screen greetd shows on tty1 (set up by spark-shell on login)
 
@@ -318,6 +319,12 @@ impl Face {
             #[cfg(target_os = "linux")]
             Face::Own(w) => {
                 let (x, y) = px?;
+                if l.keypad.shown && !w.numbers(l) {
+                    let (caps, top) = w.caps(l);
+                    if y >= top {
+                        return spark_keyboard::standard::hit(&caps, x, y - top).map(|i| Target::Standard(caps[i].act));
+                    }
+                }
                 if let Some(p) = w.panel(l, c) {
                     if let Some(k) = spark_dialog::keypad::hit_at(l.keypad.layer, ENTER, p.keys.0, p.keys.1, p.scale, x, y) {
                         return Some(Target::Pad(k));
@@ -366,6 +373,8 @@ impl Face {
 enum Target {
     #[cfg(target_os = "linux")]
     Pad(spark_dialog::keypad::Press),
+    #[cfg(target_os = "linux")]
+    Standard(spark_keyboard::standard::Act),
     Card(Hit),
 }
 
@@ -402,6 +411,7 @@ mod own {
                     Out::Gone => Ev::Gone,
                     Out::At(x, y) => Ev::At(x, y),
                     Out::Touch => Ev::Touch,
+                    Out::Cancel => Ev::Term(ratatui::crossterm::event::Event::FocusLost),
                     Out::Drawn => return,
                 });
             })?;
@@ -421,14 +431,38 @@ mod own {
 
         /// The card's corner in pixels: where it stands with the keyboard's room kept under it.
         pub fn corner(&self, c: &Card) -> (f64, f64) {
-            spark_dialog::session::corner(self.px.0 as f64, self.px.1 as f64, self.handle.cell, c)
+            let cell = self.handle.cell;
+            let (w, h) = self.px;
+            let (x, y) = card::place(w as f64 / cell.w, h as f64 / cell.h, c.cols, c.rows, (h as f64 * 0.33).floor() / cell.h);
+            ((x * cell.w).round(), (y * cell.h).round())
+        }
+
+        pub fn numbers(&self, l: &Login) -> bool {
+            l.keypad.layer == keypad::Layer::Numbers
+        }
+
+        pub fn caps(&self, l: &Login) -> (Vec<keypad::standard::Cap>, f64) {
+            let (w, h) = (self.px.0 as f64, self.px.1 as f64);
+            let sizing = keypad::standard::Sizing::new(w, h, keypad::standard::MM_PER_PX_AT_96_DPI);
+            (l.keys.caps(sizing, w), h - sizing.height())
         }
 
         /// The keyboard's panel, while it shows.
         pub fn panel(&self, l: &Login, c: &Card) -> Option<Panel> {
-            l.keypad
-                .shown
-                .then(|| spark_dialog::session::panel(self.px.0 as f64, self.px.1 as f64, self.handle.cell, self.corner(c).0, c.cols))
+            if !l.keypad.shown || !self.numbers(l) {
+                return None;
+            }
+            let (w, h) = (self.px.0 as f64, self.px.1 as f64);
+            let mut p = spark_dialog::session::panel(w, h, self.handle.cell, self.corner(c).0, c.cols);
+            let max = (h * 0.33).floor();
+            if p.h > max {
+                p.scale *= max / p.h;
+                p.h = max;
+                p.y = h - max;
+                let (kw, kh) = keypad::size();
+                p.keys = ((w - kw * p.scale) / 2.0, p.y + (max - kh * p.scale) / 2.0);
+            }
+            Some(p)
         }
 
         pub fn draw(&self, l: &Login, pal: &Palette, c: &Card) {
@@ -439,6 +473,9 @@ mod own {
             let mut steps = spark_dialog::session::steps(c, pal, self.handle.cell, x, y);
             if let Some(p) = self.panel(l, c) {
                 steps.extend(keypad::panel_steps(l.keypad, ENTER, pal, self.handle.cell, &p));
+            } else if l.keypad.shown {
+                let (caps, top) = self.caps(l);
+                steps.extend(keypad::standard_steps(&caps, top, pal, self.handle.cell, self.handle.small));
             }
             self.handle.frame_clear(steps);
         }
@@ -589,6 +626,8 @@ pub fn main() {
     // a finger that brought the keyboard: the click it makes is that touch, and types nothing
     #[allow(unused_mut)]
     let mut swallow = false;
+    // Only deletion repeats in a credential field. Never retain any of the answer for a timer.
+    let mut erase: Option<Repeat<()>> = None;
     let mut pending = l.open();
     while code.is_none() {
         // what the card asked for, run
@@ -672,7 +711,52 @@ pub fn main() {
             face.draw(&l, &pal, &c);
             dirty = false;
         }
-        let Ok(ev) = rx.recv() else { break };
+        let ev = if let Some(timer) = &mut erase {
+            match rx.recv_timeout(timer.wait()) {
+                Ok(ev) => ev,
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if timer.due(Instant::now()).is_some() {
+                        pending = l.key(Key::Backspace);
+                        dirty = true;
+                    }
+                    continue;
+                }
+            }
+        } else {
+            let Ok(ev) = rx.recv() else { break };
+            ev
+        };
+        #[allow(unused_mut)]
+        let mut reset = matches!(
+            ev,
+            Ev::Term(Event::FocusLost | Event::Resize(..) | Event::Key(_) | Event::Paste(_)) | Ev::Turn(..)
+        );
+        #[cfg(target_os = "linux")]
+        {
+            reset |= matches!(ev, Ev::Px(..) | Ev::Font(_) | Ev::Gone);
+        }
+        if let Ev::Term(Event::Mouse(m)) = &ev {
+            if matches!(m.kind, MouseEventKind::Up(_) | MouseEventKind::Down(_)) {
+                erase = None;
+            }
+            #[cfg(target_os = "linux")]
+            {
+                reset |= matches!(m.kind, MouseEventKind::Drag(_))
+                    && erase.is_some()
+                    && !matches!(
+                        face.hit(&l, &c, m.column, m.row, at_px),
+                        Some(Target::Standard(spark_keyboard::standard::Act::Press(spark_keyboard::standard::Does::Named(
+                            spark_keyboard::standard::Named::BackSpace
+                        )))) | Some(Target::Pad(spark_keyboard::Press::Delete))
+                    );
+            }
+        }
+        if reset {
+            erase = None;
+            l.keys = Default::default();
+            dirty = true;
+        }
         match ev {
             Ev::Tick => dirty |= face.settle(),
             #[cfg(target_os = "linux")]
@@ -733,9 +817,30 @@ pub fn main() {
                 if std::mem::take(&mut swallow) {
                     continue;
                 }
-                pending = match face.hit(&l, &c, m.column, m.row, at_px) {
+                let target = face.hit(&l, &c, m.column, m.row, at_px);
+                if matches!(target, Some(Target::Card(_))) {
+                    l.keys = Default::default();
+                }
+                pending = match target {
                     #[cfg(target_os = "linux")]
-                    Some(Target::Pad(p)) => l.press(p),
+                    Some(Target::Pad(p)) => {
+                        if p == spark_keyboard::Press::Delete && l.busy.is_none() {
+                            erase = Some(Repeat::new((), Instant::now()));
+                        }
+                        l.press(p)
+                    }
+                    #[cfg(target_os = "linux")]
+                    Some(Target::Standard(spark_keyboard::standard::Act::Hide)) => {
+                        l.typed();
+                        None
+                    }
+                    #[cfg(target_os = "linux")]
+                    Some(Target::Standard(spark_keyboard::standard::Act::Press(d))) if l.busy.is_none() => login::local_key(&mut l.keys, d).and_then(|key| {
+                        if key == Key::Backspace {
+                            erase = Some(Repeat::new((), Instant::now()));
+                        }
+                        l.key(key)
+                    }),
                     Some(Target::Card(Hit::Key(k))) => l.key(k),
                     Some(Target::Card(Hit::Name)) if l.view == login::View::Talk => l.another(),
                     Some(Target::Card(Hit::Session(s))) => {

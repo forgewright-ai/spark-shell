@@ -63,6 +63,58 @@ pub fn panel_steps(pad: Keypad, enter: &'static str, pal: &Palette, cell: Cell, 
     out
 }
 
+/// Login shares the desktop's key faces and accent roles. Only the PIN pad has a different layout.
+pub fn standard_steps(caps: &[standard::Cap], top: f64, pal: &Palette, cell: Cell, small: Cell) -> Vec<Step> {
+    let lit = rgb(pal.lit, [0x33; 3]);
+    let fg = rgb(pal.fg, [0xaa; 3]);
+    let muted = rgb(pal.muted, [0x7f; 3]);
+    let accent = rgb(pal.accent, [0x55, 0x55, 0xff]);
+    let mut steps = Vec::new();
+    for cap in caps {
+        let y = top + cap.y;
+        if cap.y >= standard::STRIP {
+            steps.push(Step::Fill {
+                x: cap.x,
+                y,
+                w: cap.w,
+                h: cap.h,
+                color: lit,
+            });
+        }
+        let bold = matches!(cap.look, standard::Look::Action | standard::Look::On);
+        let count = cap.label.chars().count() as f64;
+        let (size, font) = if count * cell.w > cap.w || cell.h > cap.h {
+            (Size::Small, small)
+        } else {
+            (Size::Main, cell)
+        };
+        steps.push(Step::Text {
+            x: (cap.x + (cap.w - count * font.w) / 2.0).round(),
+            y: (y + (cap.h - font.h) / 2.0).round(),
+            text: cap.label.into(),
+            size,
+            color: if bold { accent } else { fg },
+            bold,
+        });
+        for (text, right) in cap.legends(small.h) {
+            let x = if right {
+                cap.x + cap.w - 4.0 - small.w * text.chars().count() as f64
+            } else {
+                cap.x + 4.0
+            };
+            steps.push(Step::Text {
+                x,
+                y: if right { y + cap.h - small.h } else { y },
+                text: text.into(),
+                size: Size::Small,
+                color: if right { accent } else { muted },
+                bold: false,
+            });
+        }
+    }
+    steps
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

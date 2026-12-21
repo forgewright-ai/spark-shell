@@ -121,6 +121,7 @@ pub struct Login {
     pub confirm: String,
     /// The secure keyboard: it comes on a touch, in its own panel at the screen's foot.
     pub keypad: Keypad,
+    pub keys: spark_keyboard::standard::Keys,
 }
 
 impl Login {
@@ -147,6 +148,7 @@ impl Login {
             spark: None,
             confirm: String::new(),
             keypad: Keypad::default(),
+            keys: Default::default(),
         }
     }
 
@@ -352,6 +354,7 @@ impl Login {
 
     /// A key of the keyboard (the real one): the panel goes, nothing else moves.
     pub fn typed(&mut self) {
+        self.keys = Default::default();
         self.keypad.shown = false;
     }
 

@@ -31,9 +31,50 @@ pub fn key_of(code: KeyCode, m: KeyModifiers) -> Option<Key> {
     })
 }
 
+/// Only the local greeter understands these keys. No credentials enter a virtual keyboard.
+pub fn local_key(keys: &mut spark_keyboard::standard::Keys, does: spark_keyboard::standard::Does) -> Option<Key> {
+    use spark_keyboard::standard::{Named, Stroke};
+    let held = *keys;
+    let key = match keys.press(does)? {
+        Stroke::Char(c) => KeyCode::Char(c),
+        Stroke::Named(n) => match n {
+            Named::Escape => KeyCode::Esc,
+            Named::Tab if held.shift => KeyCode::BackTab,
+            Named::Tab => KeyCode::Tab,
+            Named::Return => KeyCode::Enter,
+            Named::BackSpace | Named::Delete => KeyCode::Backspace,
+            Named::Up => KeyCode::Up,
+            Named::Down => KeyCode::Down,
+            Named::Left => KeyCode::Left,
+            Named::Right => KeyCode::Right,
+            Named::Function(n) => KeyCode::F(n),
+            Named::PageUp | Named::PageDown | Named::Home | Named::End => return None,
+        },
+    };
+    let mut mods = KeyModifiers::NONE;
+    mods.set(KeyModifiers::CONTROL, held.ctrl);
+    mods.set(KeyModifiers::ALT, held.alt);
+    key_of(key, mods)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn login_uses_its_own_layers_and_field_commands() {
+        use spark_keyboard::standard::{Does, Keys, Named};
+        let mut keys = Keys::default();
+        let eq = Does::Char { plain: '=', shifted: '+' };
+        assert_eq!(local_key(&mut keys, Does::Fn), None);
+        assert_eq!(local_key(&mut keys, eq), Some(Key::F(12)));
+        assert_eq!(local_key(&mut keys, eq), Some(Key::Char('=')));
+        assert_eq!(local_key(&mut keys, Does::Shift), None);
+        assert_eq!(local_key(&mut keys, eq), Some(Key::Char('+')));
+        assert_eq!(local_key(&mut keys, Does::Named(Named::BackSpace)), Some(Key::Backspace));
+        assert_eq!(local_key(&mut keys, Does::Ctrl), None);
+        assert_eq!(local_key(&mut keys, eq), None);
+    }
 
     #[test]
     fn ctrl_u_empties_and_no_other_ctrl_key_acts() {
