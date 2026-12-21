@@ -222,11 +222,13 @@ enum Ask {
     Run,
     Notifications,
     Keyboard(String),
+    RailFits(i32),
 }
 
 fn parse(args: &[String]) -> Result<Ask, String> {
     match args.first().map(String::as_str) {
         None => Ok(Ask::Run),
+        Some("rail-fits") if args.len() == 2 => args[1].parse().map(Ask::RailFits).map_err(|_| "invalid bar height".into()),
         Some("notifications") if args.len() == 1 => Ok(Ask::Notifications),
         Some("keyboard") if args.len() == 2 && !args[1].is_empty() => Ok(Ask::Keyboard(args[1].clone())),
         Some("-h" | "--help") => Ok(Ask::Help),
@@ -242,6 +244,24 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     match parse(&args) {
+        Ok(Ask::RailFits(height)) => {
+            // Internal check for spark-shell bar left/right. Read fresh Sway output
+            // rectangles at commit time, including changes since a drag began.
+            let Ok(outputs) = serde_json::from_reader::<_, Vec<serde_json::Value>>(std::io::stdin().lock()) else {
+                return ExitCode::FAILURE;
+            };
+            let mut active = outputs.iter().filter(|o| o["active"] == true).peekable();
+            let fits = active.peek().is_some()
+                && active.all(|o| {
+                    let dim = |k: &str| o["rect"][k].as_i64().and_then(|n| i32::try_from(n).ok()).unwrap_or(0);
+                    spark_bar::bar::rail_fits(height, (dim("width"), dim("height")))
+                });
+            if fits {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
         Ok(Ask::Help) => {
             print!("{USAGE}");
             ExitCode::SUCCESS

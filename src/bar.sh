@@ -967,9 +967,9 @@ bar_where() {   # bar_where top|bottom|left|right
     bar_desktop_here; _bwo=$(bar_shape); _bwp=$BAR_POSITION; _bwd=$DESKTOP_BAR
     case $1 in
         left|right)
-            sparkbar_here || refuse_in bar "$(tl 'a side needs spark-bar; the bar stays where it is')"
+            _bwc=$(sparkbar_cmd) || refuse_in bar "$(tl 'a side needs spark-bar; the bar stays where it is')"
             if wm_live && wm_here; then
-                wm_outputs | jq -e --argjson h "$(sparkbar_height)" 'all(.[] | select(.active); .rect.height >= ([44,$h]|max)*6 and .rect.width >= $h*3)' >/dev/null || refuse_in bar "$(tl 'too little room for a side bar; the bar stays where it is')"
+                wm_outputs | "$_bwc" rail-fits "$(sparkbar_height)" || refuse_in bar "$(tl 'too little room for a side bar; the bar stays where it is')"
             fi
             if [ "$BAR_TRAY" = yes ]; then
                 command -v swaybar >/dev/null 2>&1 || refuse_in bar "$(tl 'the tray needs swaybar; the bar stays where it is')"

@@ -4170,6 +4170,32 @@ def rails(d):
                "upright targets fit in one column", s.rects())
             ok(saved == d.settings.read_bytes(), "orientation changes leave the profile intact")
         d.shot("rail-" + edge)
+    # Try the very same side drag below and above the minimum. A rejected
+    # side must not fall through to Bottom, even below the horizontal midpoint.
+    d.shell("bar", "top")
+    for height, valid in ((234, False), (600, True)):
+        d.sway("output", OUT, "mode", "1100x%d" % height)
+        d.space = 1100, height
+        s = d.until(lambda st: st.status == "ok" and st.bar().edge == "top" and st.bar().width == 1100 and st.parts(), "Top for drag")
+        wait_for(lambda: d.area() == (0, BAR, 1100, height - BAR), "the resized workspace")
+        saved = d.settings.read_bytes()
+        end = s.spaces()[-1]
+        d.move((end.x + end.w + s.parts()[0].x) // 2, BAR // 2)
+        d.button(True)
+        try:
+            d.move(1098, height * 2 // 3)
+            def guide():
+                return all(near(c, d.tones["accent"]) for c in d.grab(1097, 0, 3, height).colors())
+            ok(settle(guide, 1) == valid, "right guide matches available height %d" % height)
+            d.shot("right-preview-%d" % height)
+        finally:
+            d.button(False)
+        if valid:
+            d.until(lambda st: st.bar() and st.bar().edge == "right", "the previewed rail commits")
+        else:
+            time.sleep(1)
+            ok(d.state().bar().edge == "top" and saved == d.settings.read_bytes(), "invalid side drag stays on Top")
+        d.shot("right-drop-%d" % height)
     d.shell("bar", "bottom")
     d.sway("output", OUT, "mode", "760x234")
     d.space = 760, 234
@@ -4278,8 +4304,9 @@ def more_docked(d):
     enter("more-docked", "More stays between the bar and the docked keyboard")
     d.until(lambda s: s.status == "ok", "the initial bar")
     d.terminal("more-proof")
-    for edge in ("top", "bottom"):
-        width, height = 496, 460
+    for edge in ("top", "bottom", "left", "right"):
+        side = edge in ("left", "right")
+        width, height = (850, 520) if side else (496, 460)
         d.shell("bar", edge)
         d.sway("output", OUT, "mode", "%dx%d" % (width, height))
         d.space = width, height
@@ -4287,11 +4314,14 @@ def more_docked(d):
         d.shell("desktop", "keyboard", "screen", "on")
         area = wait_for(lambda: d.area() if d.area() and d.area()[3] < height - 100 else None, "docked keyboard")
         x, y, w, h = area
-        dock = height - h - BAR
+        dock = height - h - (0 if side else BAR)
         t = d.state().find("more")
-        d.move(t.mid, BAR // 2 if edge == "top" else h + BAR // 2)
+        if side:
+            d.move(t.mid if edge == "left" else w + t.mid, t.y + t.h // 2)
+        else:
+            d.move(t.mid, BAR // 2 if edge == "top" else h + BAR // 2)
         time.sleep(0.3)
-        keys = d.grab(0, height - dock, width, dock).data
+        keys = d.grab(x, height - dock, w, dock).data
         d.button(True)
         d.button(False)
         d.until(lambda s: s.focused() == "more", "More takes focus")
@@ -4310,14 +4340,14 @@ def more_docked(d):
         d.key("Up")
         ok(settle(lambda: stripe() not in ([], first)), edge + " More scrolls to a complete last row")
         d.shot("more-last-" + edge)
-        ok(d.grab(0, height - dock, width, dock).data == keys, edge + " More leaves the keyboard clear")
+        ok(d.grab(x, height - dock, w, dock).data == keys, edge + " More leaves the keyboard clear")
         d.key("Escape")
         d.until(lambda s: s.focused() == "more", "focus back on More")
         d.key("Escape")
         d.shell("desktop", "keyboard", "screen", "off")
         d.sway("output", OUT, "mode", "%dx%d" % (W, H))
         d.space = W, H
-        wait_for(lambda: d.area() and d.area()[3] == H - BAR, "keyboard gone")
+        wait_for(lambda: d.area() and d.area()[3] == (H if side else H - BAR), "keyboard gone")
 
 
 def session(d, parts):

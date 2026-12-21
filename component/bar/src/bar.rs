@@ -1054,6 +1054,21 @@ pub struct Metrics {
     pub mark: i32,
 }
 
+/// One bar placement covers every output. The preview and the shell's final check
+/// both need six touch rows and space for the rail and its inward controls.
+pub fn rail_fits(height: i32, (w, h): (i32, i32)) -> bool {
+    height > 0 && w >= height.saturating_mul(3) && h >= height.max(44).saturating_mul(6)
+}
+
+#[test]
+fn rail_minimum_tracks_text_and_touch_size() {
+    assert!(!rail_fits(36, (1100, 234)));
+    assert!(rail_fits(36, (108, 264)));
+    assert!(!rail_fits(36, (107, 264)));
+    assert!(!rail_fits(54, (162, 323)));
+    assert!(rail_fits(54, (162, 324)));
+}
+
 impl Metrics {
     /// From the text's size in pixels and the width of "0" in the font: at 16 px, 36 high with a mark of 24.
     pub fn for_text(px: f64, zero: f64) -> Metrics {

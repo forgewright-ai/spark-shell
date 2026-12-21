@@ -247,7 +247,7 @@ fn landing(edge: Edge, pos: (f64, f64), screen: (i32, i32), m: &Metrics) -> Edge
     let (w, h) = screen;
     let x = pos.0 as i32 + if edge == Edge::Right { w - m.thickness(edge) } else { 0 };
     let y = pos.1 as i32 + if edge == Edge::Bottom { h - m.height } else { 0 };
-    if h >= 4 * 44 && w >= m.thickness(Edge::Left) + 44 && x.min(w - x) < y.min(h - y).min(w / 5) {
+    if x.min(w - x) < y.min(h - y).min(w / 5) {
         if x < w / 2 {
             Edge::Left
         } else {
@@ -1142,14 +1142,18 @@ impl App {
         self.shape(shape);
     }
 
-    /// A bar dragged by its ground and let go with the pointer at `y` in its own frame: at the other edge of its
-    /// screen, spark-shell is asked to stand the bar there, on every screen, and keeps the place.
+    // A rejected side stays invalid, even in the lower half of the output.
+    fn destination(&self, oi: usize, pos: (f64, f64)) -> Option<Edge> {
+        let size = |o: &Out| self.outputs.info(&o.output)?.logical_size;
+        let to = landing(self.cfg.edge, pos, size(self.outs.get(oi)?)?, &self.m);
+        if to == self.cfg.edge || (to.side() && !self.outs.iter().all(|o| size(o).is_some_and(|r| bar::rail_fits(self.m.height, r)))) {
+            return None;
+        }
+        Some(to)
+    }
+
     fn drop_bar(&mut self, oi: usize, pos: (f64, f64)) {
-        let Some(screen) = self.outs.get(oi).and_then(|o| self.outputs.info(&o.output)).and_then(|i| i.logical_size) else {
-            return;
-        };
-        let to = landing(self.cfg.edge, pos, screen, &self.m);
-        if to != self.cfg.edge {
+        if let Some(to) = self.destination(oi, pos) {
             if let Some(feed) = self.feed.as_mut() {
                 feed.click(&bar::stand_at(to));
             }
@@ -1165,8 +1169,7 @@ impl App {
             return;
         };
         let (oi, shown) = (held.out, held.guide_edge);
-        let screen = self.outs.get(oi).and_then(|o| self.outputs.info(&o.output)).and_then(|i| i.logical_size);
-        let to = screen.map(|s| landing(self.cfg.edge, pos, s, &self.m)).filter(|e| *e != self.cfg.edge);
+        let to = self.destination(oi, pos);
         if to == shown {
             return;
         }
