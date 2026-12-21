@@ -228,7 +228,7 @@ enum Ask {
 fn parse(args: &[String]) -> Result<Ask, String> {
     match args.first().map(String::as_str) {
         None => Ok(Ask::Run),
-        Some("rail-fits") if args.len() == 2 => args[1].parse().map(Ask::RailFits).map_err(|_| "invalid bar height".into()),
+        Some("rail-fits") if args.len() == 2 => Ok(Ask::RailFits(args[1].parse().unwrap_or_default())),
         Some("notifications") if args.len() == 1 => Ok(Ask::Notifications),
         Some("keyboard") if args.len() == 2 && !args[1].is_empty() => Ok(Ask::Keyboard(args[1].clone())),
         Some("-h" | "--help") => Ok(Ask::Help),
