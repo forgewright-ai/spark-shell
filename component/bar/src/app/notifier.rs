@@ -120,8 +120,8 @@ impl Artwork {
             .read_to_end(&mut self.bytes)
             .is_err_and(|e| e.kind() == std::io::ErrorKind::WouldBlock)
     }
-    fn image(&self) -> Option<Arc<Image>> {
-        let ([w, h], pixels) = self.bytes.split_first_chunk::<2>()?;
+    fn image(bytes: &[u8]) -> Option<Arc<Image>> {
+        let ([w, h], pixels) = bytes.split_first_chunk::<2>()?;
         let (w, h) = (*w as usize, *h as usize);
         if !(1..=128).contains(&w) || !(1..=128).contains(&h) || pixels.len() != w * h * 4 {
             return None;
@@ -143,6 +143,11 @@ type Handler = unsafe extern "C" fn(P, P, P) -> i32;
 struct Reply {
     message: Cell<P>,
     retain: RefMessage,
+}
+// Floating action slots expire with the method timeout or connection.
+// A client can run a nested event loop in ContextMenu until it closes.
+unsafe extern "C" fn delivered(_: P, _: P, _: P) -> i32 {
+    1
 }
 unsafe extern "C" fn arrived(m: P, data: P, _: P) -> i32 {
     let reply = unsafe { &*data.cast::<Reply>() };
@@ -659,10 +664,8 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                             it.sources &= !(1 << i);
                         }
                         let mut service: S = null();
-                        for _ in 0..256 {
-                            if sd_bus_message_read(msg, c"s".as_ptr(), &mut service) <= 0 {
-                                break;
-                            }
+                        // Bound individual paths and concurrent calls, never the number of apps.
+                        while sd_bus_message_read(msg, c"s".as_ptr(), &mut service) > 0 {
                             let Ok(text) = CStr::from_ptr(service).to_str() else {
                                 continue;
                             };
@@ -677,7 +680,7 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                                 }
                                 if let Some(it) = items.iter_mut().find(|it| it.address == addr && it.path == object) {
                                     it.sources |= 1 << i;
-                                } else if items.len() < 256 {
+                                } else {
                                     register(addr, object, i, &mut items, &mut reads);
                                 }
                             }
@@ -735,7 +738,7 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                     .position(|(i, w)| owned[i] && call(w, c"RegisterStatusNotifierItem"))
                 {
                     let mut reg: S = null();
-                    if sd_bus_message_read(m, c"s".as_ptr(), &mut reg) > 0 && items.len() < 256 && CStr::from_ptr(reg).to_bytes().len() <= 1024 {
+                    if sd_bus_message_read(m, c"s".as_ptr(), &mut reg) > 0 && CStr::from_ptr(reg).to_bytes().len() <= 1024 {
                         let sender = CStr::from_ptr(sd_bus_message_get_sender(m)).to_str()?.to_owned();
                         let req = CStr::from_ptr(reg);
                         let path = if req.to_bytes().starts_with(b"/") {
@@ -836,7 +839,7 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                             deadline = Some(deadline.map_or(read.due, |d| d.min(read.due)));
                             return true;
                         }
-                        read.next.icon = art.image();
+                        read.next.icon = Artwork::image(&art.bytes);
                         read.art = None;
                         busy = false;
                         read.next.icon.is_none().then_some(read.key)
@@ -952,20 +955,21 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                                 _ => continue,
                             };
                             if btn >= 4 {
-                                sd_bus_call_method(
+                                sd_bus_call_method_async(
                                     bus,
+                                    null_mut(),
                                     dest,
                                     path,
                                     iface,
                                     method.as_ptr(),
-                                    null_mut(),
+                                    delivered,
                                     null_mut(),
                                     c"is".as_ptr(),
                                     if btn == 4 { 120i32 } else { -120i32 },
                                     c"vertical".as_ptr(),
                                 );
                             } else {
-                                sd_bus_call_method(bus, dest, path, iface, method.as_ptr(), null_mut(), null_mut(), c"ii".as_ptr(), x, y);
+                                sd_bus_call_method_async(bus, null_mut(), dest, path, iface, method.as_ptr(), delivered, null_mut(), c"ii".as_ptr(), x, y);
                             }
                         }
                         Action::Menu(id, node) | Action::Reload(id, node) => {
@@ -1011,13 +1015,14 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
                         }
                         Action::Event(_, id) => {
                             if let Some(p) = menu {
-                                sd_bus_call_method(
+                                sd_bus_call_method_async(
                                     bus,
+                                    null_mut(),
                                     dest,
                                     p.as_ptr(),
                                     menu_iface,
                                     c"Event".as_ptr(),
-                                    null_mut(),
+                                    delivered,
                                     null_mut(),
                                     c"isvu".as_ptr(),
                                     id,
@@ -1040,6 +1045,15 @@ fn run(mut wake: UnixStream, rx: mpsc::Receiver<Action>, out: Out, check: bool) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn artwork_requires_one_complete_bounded_frame() {
+        let frame = [1, 1, 255, 10, 20, 30];
+        assert_eq!(Artwork::image(&frame).unwrap().data, frame[2..]);
+        for broken in [&frame[..5], &[0, 1], &[1, 0], &[1, 1, 0, 0, 0, 0, 1], &[129, 1, 0, 0]] {
+            assert!(Artwork::image(broken).is_none());
+        }
+    }
+
     fn sample(owner: &str) -> Item {
         Item {
             id: format!("{owner}/StatusNotifierItem"),

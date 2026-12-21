@@ -244,7 +244,8 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     #[cfg(target_os = "linux")]
-    if args == ["--tray-ready"] && std::env::var("SPARK_SHELL_FENCE").as_deref() == Ok("prove") {
+    // Preflight opens and closes the bus without claiming a name or starting a host.
+    if args == ["--tray-ready"] {
         return if spark_bar::app::tray_available() {
             ExitCode::SUCCESS
         } else {

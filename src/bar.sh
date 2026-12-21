@@ -1076,7 +1076,7 @@ bar_tray_step() {   # bar_tray_step on|off -> the receipt
         bar_follow "$_btfailed" >/dev/null
         refuse_in bar "$(tl 'the tray could not start; the previous setting was restored')"
     fi
-    case $BAR_POSITION:$_btw in left:yes|right:yes) tl 'system tray %s' "$(bar_horizontal)"; return ;; esac
+    case $BAR_POSITION:$_btw in left:yes|right:yes) if ! sparkbar_integrated_ready; then tl 'system tray %s' "$(bar_horizontal)"; return; fi ;; esac
     if [ "$_btw" = yes ]; then echo "$(tl "tray on %s the apps' icons show at the bar's end" "$PANEL_SEP")"; else echo "$(tl 'tray off %s the apps keep running; their icons stay off the bar' "$PANEL_SEP")"; fi
 }
 bar_gauge_verb() {   # bar_gauge_verb WORD... -> _bgv gauge or ungauge and _bgn the modules, where the words are levels' names and at most a last on or off; 1 for a sentence
