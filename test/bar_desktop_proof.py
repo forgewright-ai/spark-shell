@@ -4206,6 +4206,53 @@ def docks(d):
     ok(said.returncode == 0 and d.area(space) == before, "spark-shell desktop keyboard screen off: the windows' area whole again", (said.said[-200:], d.area(space)))
 
 
+def more_docked(d):
+    """The compositor's workspace excludes the dock. Check actual pixels, including the focus stripe."""
+    enter("more-docked", "More stays between the bar and the docked keyboard")
+    d.until(lambda s: s.status == "ok", "the initial bar")
+    d.terminal("more-proof")
+    for edge in ("top", "bottom"):
+        width, height = 496, 460
+        d.shell("bar", edge)
+        d.sway("output", OUT, "mode", "%dx%d" % (width, height))
+        d.space = width, height
+        d.until(lambda s: s.status == "ok" and s.bar().edge == edge and s.find("more"), "More on " + edge)
+        d.shell("desktop", "keyboard", "screen", "on")
+        area = wait_for(lambda: d.area() if d.area() and d.area()[3] < height - 100 else None, "docked keyboard")
+        x, y, w, h = area
+        dock = height - h - BAR
+        t = d.state().find("more")
+        d.move(t.mid, BAR // 2 if edge == "top" else h + BAR // 2)
+        time.sleep(0.3)
+        keys = d.grab(0, height - dock, width, dock).data
+        d.button(True)
+        d.button(False)
+        d.until(lambda s: s.focused() == "more", "More takes focus")
+
+        def stripe():
+            img = d.grab(x, y, w, h)
+            # Find a complete vertical focus stripe in the work area, even on font variants.
+            for col in range(w):
+                rows = [j for j in range(h) if near(img.px(col, j), d.tones["accent"])]
+                if len(rows) == 44 and rows[-1] - rows[0] == 43:
+                    return rows
+            return []
+
+        first = wait_for(stripe, "a complete first focused row on " + edge)
+        d.shot("more-" + edge)
+        d.key("Up")
+        ok(settle(lambda: stripe() not in ([], first)), edge + " More scrolls to a complete last row")
+        d.shot("more-last-" + edge)
+        ok(d.grab(0, height - dock, width, dock).data == keys, edge + " More leaves the keyboard clear")
+        d.key("Escape")
+        d.until(lambda s: s.focused() == "more", "focus back on More")
+        d.key("Escape")
+        d.shell("desktop", "keyboard", "screen", "off")
+        d.sway("output", OUT, "mode", "%dx%d" % (W, H))
+        d.space = W, H
+        wait_for(lambda: d.area() and d.area()[3] == H - BAR, "keyboard gone")
+
+
 def session(d, parts):
     """One desktop of the proof's: started, its parts run, ended."""
     global gate
@@ -4249,7 +4296,7 @@ def main():
     # Give keyboard input its own seat and output. The other checks change the devices,
     # reload sway and add and remove outputs in their session.
     for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat)),
-                        (Desk, (docks,)), (Live, (live,))):
+                        (Desk, (docks,)), (Desk, (more_docked,)), (Live, (live,))):
         parts = [part for part in parts if not only or part.__name__ in only]
         if parts:
             session(desk(evidence.resolve(), binary), parts)

@@ -135,7 +135,7 @@ struct Catcher {
     layer: LayerSurface,
     viewport: WpViewport,
     /// It was handed its size and is on the screen.
-    shown: bool,
+    usable: Option<(i32, i32)>,
 }
 
 impl Drop for Catcher {
@@ -687,7 +687,7 @@ impl App {
     /// sway hands the pointer to a surface that just came only when the pointer next moves, or when
     /// another layer comes after it, and so a button with no move before it reaches the catcher too.
     fn apply_keyers(&mut self) {
-        if self.keys.is_some() && self.outs.iter().any(|o| o.catcher.as_ref().is_some_and(|c| !c.shown)) {
+        if self.keys.is_some() && self.outs.iter().any(|o| o.catcher.as_ref().is_some_and(|c| c.usable.is_none())) {
             return;
         }
         for oi in 0..self.outs.len() {
@@ -753,23 +753,27 @@ impl App {
                 .create_layer_surface(&self.qh, surface, Layer::Top, Some(NAMESPACE), Some(&self.outs[oi].output));
             layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
             layer.set_size(0, 0);
-            layer.set_exclusive_zone(-1);
+            // Follow the compositor's usable rectangle, excluding both bar and docked keyboard.
+            layer.set_exclusive_zone(0);
             layer.set_keyboard_interactivity(KeyboardInteractivity::None);
             if let Ok(region) = Region::new(&self.compositor) {
                 layer.wl_surface().set_input_region(Some(region.wl_region()));
             }
             layer.commit();
-            self.outs[oi].catcher = Some(Catcher { layer, viewport, shown: false });
+            self.outs[oi].catcher = Some(Catcher { layer, viewport, usable: None });
         }
     }
 
-    /// A catcher handed its size, the output's: shown, and the keyboard taken once every one is. One that
+    /// A catcher handed its usable size: shown, and the keyboard taken once every one is. One that
     /// cannot be shown is none, and the keys do not wait for it.
     fn draw_catcher(&mut self, oi: usize, (w, h): (u32, u32)) {
         if !self.show_catcher(oi, w as i32, h as i32) {
             self.outs[oi].catcher = None;
         }
         self.apply_keyers();
+        if self.outs[oi].menu.is_some() {
+            self.dirty = true;
+        }
     }
 
     /// A catcher on the screen at a size: it takes the pointer everywhere but on the bar, so a click on the
@@ -785,21 +789,13 @@ impl App {
         data[..4].fill(0);
         let surface = c.layer.wl_surface();
         c.viewport.set_destination(w, h);
-        if let Ok(region) = Region::new(&self.compositor) {
-            let bar = match self.cfg.edge {
-                Edge::Top => 0,
-                Edge::Bottom => h - self.m.height,
-            };
-            region.add(0, 0, w, h);
-            region.subtract(0, bar, w, self.m.height);
-            surface.set_input_region(Some(region.wl_region()));
-        }
+        surface.set_input_region(None);
         if buffer.attach_to(surface).is_err() {
             return false;
         }
         surface.damage_buffer(0, 0, 1, 1);
         c.layer.commit();
-        c.shown = true;
+        c.usable = Some((w, h));
         true
     }
 
