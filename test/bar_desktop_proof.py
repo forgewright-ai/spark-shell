@@ -4179,10 +4179,20 @@ def rails(d):
         s = d.until(lambda st: st.status == "ok" and st.bar().edge == "top" and st.bar().width == 1100 and st.parts(), "Top for drag")
         wait_for(lambda: d.area() == (0, BAR, 1100, height - BAR), "the resized workspace")
         saved = d.settings.read_bytes()
+        # Sway can commit the workspace size before the pointer has entered
+        # the resized surface. Prove the grab in both cases: no guide alone
+        # could also mean that the press missed the bar.
+        s = d.over(s.find("menu"))
         end = s.spaces()[-1]
-        d.move((end.x + end.w + s.parts()[0].x) // 2, BAR // 2)
+        bare = (end.x + end.w + s.parts()[0].x) // 2
+        d.move(bare, BAR // 2)
+        d.until(lambda st: not st.hovered(), "pointer over the bar's ground")
         d.button(True)
         try:
+            d.move(bare, BAR // 2 + 8)
+            d.move(bare, 90)
+            copied, detail = menu_seen(d, s.find("menu").x, 90 - BAR // 2)
+            ok(copied, "the bar follows the pointer before the %d px drop" % height, detail)
             d.move(1098, height * 2 // 3)
             def guide():
                 return all(near(c, d.tones["accent"]) for c in d.grab(1097, 0, 3, height).colors())
