@@ -1,12 +1,13 @@
-//! The on-screen keyboard on the screen: one layer surface docked at the foot of the screen with the focus, its
+//! A non-interactive keyboard layer on the focused output. In the default bottom dock, its
 //! exclusive zone shrinking the windows above it, never taking the keyboard's focus from them. A press goes to
 //! the compositor as a key of the virtual keyboard, whose keymap (`super::keymap`) is handed over before the
 //! first key. Nothing typed is kept. It ends on hide, on TERM, or when the compositor goes; its pid file goes too.
 
-use super::{focus_of, focused_in, hit, into_words, keymap, line_box, sizing_of, Board, Cap, Look, Out, Sizing, Sym, STRIP};
+use super::move_panel::{Controls, Drag, Screen};
+use super::{focus_of, focused_in, hit, into_words, keymap, sizing_of, Board, Cap, Look, Out, Sym, STRIP};
 use crate::paint::{Canvas, Font, Lib, Rgb, LEGEND};
 use crate::sway;
-use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState, FrameCallbackData};
+use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState, FrameCallbackData, Region};
 use smithay_client_toolkit::dispatch2::Dispatch2;
 use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
@@ -18,6 +19,8 @@ use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::shm::slot::SlotPool;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{delegate_dispatch2, delegate_registry, registry_handlers};
+use spark_theme::lang::tr;
+use spark_theme::placement::{Place, Rect};
 use std::io::Write;
 use std::os::fd::{AsFd, AsRawFd, FromRawFd};
 use std::time::Instant;
@@ -75,6 +78,12 @@ fn face() -> String {
         .unwrap_or_else(|| "Monaspace Neon 12".into())
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Contact {
+    Mouse,
+    Touch(i32),
+}
+
 pub struct App {
     registry: RegistryState,
     outputs: OutputState,
@@ -88,6 +97,13 @@ pub struct App {
     font: Font,
     colors: Colors,
     board: Board,
+    output: Option<WlOutput>,
+    screen: Screen,
+    place: Place,
+    path: String,
+    contact: Option<Contact>,
+    drag: Option<Drag>,
+    preview: Option<(LayerSurface, bool)>,
     /// The keys as the last frame drew them: a press is read against what the person sees.
     caps: Vec<Cap>,
     layer: Option<LayerSurface>,
@@ -129,6 +145,13 @@ impl App {
             font,
             colors: Colors::from_env(),
             board: Board::default(),
+            output: None,
+            screen: Screen::default(),
+            place: Place::default(),
+            path: String::new(),
+            contact: None,
+            drag: None,
+            preview: None,
             caps: vec![],
             layer: None,
             size: None,
@@ -180,67 +203,220 @@ impl App {
         }
     }
 
-    /// A finger or the button down at (x, y): the key there pressed, and lit until it lifts.
-    fn down(&mut self, x: f64, y: f64) {
-        let Some(i) = hit(&self.caps, x, y) else { return };
+    fn down(&mut self, contact: Contact, at: (f64, f64)) {
+        if self.stop || self.contact.is_some() || self.caps.is_empty() {
+            return;
+        }
+        if let Some(drag) = Drag::start(self.screen, self.place, &self.caps, at) {
+            self.cancel();
+            self.contact = Some(contact);
+            self.drag = Some(drag);
+            return;
+        }
+        if Controls::new(&self.caps).toggle.has(at.0, at.1) {
+            self.move_to(self.screen.toggle(self.place));
+            return;
+        }
+        let Some(i) = hit(&self.caps, at.0, at.1) else { return };
+        if self.board.keys != Default::default() && !self.same_target() {
+            self.cancel();
+            return;
+        }
+        self.contact = Some(contact);
         self.held = Some(i);
         match self.board.press(self.caps[i].act) {
             Some(Out::Send { sym, mods }) => self.send(sym, mods),
-            Some(Out::Hide) => self.stop = true,
+            Some(Out::Hide) => {
+                self.cancel();
+                self.stop = true;
+            }
             None => {}
         }
         self.dirty = true;
     }
 
-    fn up(&mut self) {
-        if self.held.take().is_some() {
-            self.dirty = true;
+    fn motion(&mut self, contact: Contact, at: (f64, f64)) {
+        if self.contact != Some(contact) {
+            return;
+        }
+        if let Some(drag) = &mut self.drag {
+            drag.motion(self.screen, at);
+            if drag.preview.is_some() {
+                self.show_preview();
+            }
+        } else if hit(&self.caps, at.0, at.1) != self.held {
+            self.cancel();
+        }
+    }
+
+    fn up(&mut self, contact: Contact) {
+        if self.contact != Some(contact) {
+            return;
+        }
+        self.contact = None;
+        self.held = None;
+        self.board.release();
+        self.preview = None;
+        if let Some(place) = self.drag.take().and_then(|d| d.preview) {
+            self.move_to(place);
+        }
+        self.dirty = true;
+    }
+
+    fn cancel(&mut self) {
+        self.board.cancel();
+        self.contact = None;
+        self.held = None;
+        self.drag = None;
+        self.preview = None;
+        self.dirty = true;
+    }
+
+    // The focus stream and Wayland have separate queues. Check before reusing any held input.
+    fn same_target(&self) -> bool {
+        !self.board.focus_unseen
+            && sway::Ipc::connect()
+                .ok()
+                .and_then(|mut i| i.tree().ok())
+                .and_then(|tree| focused_in(&tree))
+                .is_some_and(|t| t.id == self.board.target.id)
+    }
+
+    fn pulse(&mut self) {
+        if let Some(sym) = self.board.repeat.as_mut().and_then(|r| r.due(Instant::now())) {
+            if self.same_target() {
+                self.send(sym, 0);
+            } else {
+                self.cancel();
+            }
         }
     }
 
     fn drop_layer(&mut self) {
-        (self.layer, self.size, self.waiting, self.due, self.held) = (None, None, false, false, None);
+        self.cancel();
+        self.caps.clear();
+        (self.layer, self.size, self.waiting, self.due) = (None, None, false, false);
     }
 
-    /// The surface, made once a screen is there: docked at the foot of the screen with the focus, as wide as it and
-    /// laid out for it, the windows shrunk above it, the keyboard's focus left with them. A screen that goes takes
-    /// the surface with it, and the next is laid out for the screen with the focus then.
+    fn move_to(&mut self, place: Place) {
+        self.drop_layer();
+        self.place = self.screen.restore(place);
+        let _ = store(&format!("{}.moved", self.path), "1");
+        self.remember();
+    }
+
+    fn remember(&self) {
+        let _ = store(&format!("{}.place", self.path), &self.place.words());
+    }
+
+    fn reflow(&mut self) {
+        self.drop_layer();
+        self.output = None;
+        self.screen = Screen::default();
+    }
+
     fn fit(&mut self) {
         if self.layer.is_some() || self.outputs.outputs().next().is_none() {
             return;
         }
-        let (output, sizing) = self.screen();
+        if self.screen.area.w == 0 {
+            let Some((output, screen)) = self.screen() else { return };
+            self.output = output;
+            self.screen = screen;
+            let valid = screen.restore(self.place);
+            if self.place != valid {
+                self.place = valid;
+                self.remember();
+            }
+        }
+        let (r, sizing) = self.screen.layout(self.place);
         self.board.sizing = sizing;
-        let height = sizing.height().round() as u32;
         let surface = self.compositor.create_surface(&self.qh);
         let layer = self
             .layer_shell
-            .create_layer_surface(&self.qh, surface, Layer::Top, Some(NAMESPACE), output.as_ref());
-        layer.set_anchor(Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
-        layer.set_size(0, height);
-        layer.set_exclusive_zone(height as i32);
+            .create_layer_surface(&self.qh, surface, Layer::Top, Some(NAMESPACE), self.output.as_ref());
+        if self.place == Place::default() {
+            layer.set_anchor(Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+            layer.set_size(0, r.h as u32);
+            layer.set_exclusive_zone(r.h);
+        } else {
+            place_layer(&layer, r);
+        }
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
         layer.commit();
         self.layer = Some(layer);
     }
 
-    /// The screen with the focus, as Wayland has it, and the keyboard's sizing there from sway's word on it and its
-    /// EDID. No screen and the default sizing where sway does not answer.
-    fn screen(&self) -> (Option<WlOutput>, Sizing) {
-        let outputs = sway::Ipc::connect().ok().and_then(|mut i| i.request(sway::GET_OUTPUTS, "").ok());
-        let focused = outputs
-            .as_ref()
-            .and_then(|o| o.as_array())
-            .and_then(|all| all.iter().find(|o| o["focused"] == true));
-        let Some(out) = focused else {
-            return (None, Sizing::default());
-        };
-        let name = out["name"].as_str().unwrap_or_default();
+    /// Sway's rect is logical, after scale and transform. Account for the bar before snapping.
+    fn screen(&self) -> Option<(Option<WlOutput>, Screen)> {
+        let mut ipc = sway::Ipc::connect().ok()?;
+        let outputs = ipc.request(sway::GET_OUTPUTS, "").ok()?;
+        let out = outputs.as_array()?.iter().find(|o| o["focused"] == true)?;
+        let name = out["name"].as_str()?;
         let output = self
             .outputs
             .outputs()
             .find(|o| self.outputs.info(o).and_then(|i| i.name).as_deref() == Some(name));
-        (output, sizing_of(out, &edid(name)))
+        let rect = &out["rect"];
+        let w = rect["width"].as_i64()? as i32;
+        let h = rect["height"].as_i64()? as i32;
+        let top = ipc
+            .workspaces()
+            .ok()
+            .and_then(|all| {
+                let ws = all.as_array()?.iter().find(|ws| ws["focused"] == true)?;
+                Some((ws["rect"]["y"].as_i64()? - rect["y"].as_i64()?) as i32)
+            })
+            .unwrap_or(0)
+            .clamp(0, h / 2);
+        let area = Rect::new(0, top, w, h - top);
+        Some((
+            output,
+            Screen {
+                area,
+                sizing: sizing_of(out, &edid(name)),
+            },
+        ))
+    }
+
+    /// A separate, input-transparent outline. The real surface keeps the implicit grab until release.
+    fn show_preview(&mut self) {
+        let Some(place) = self.drag.as_ref().and_then(|d| d.preview) else { return };
+        let (r, _) = self.screen.layout(place);
+        if self.preview.is_none() {
+            let Ok(region) = Region::new(&self.compositor) else { return };
+            let surface = self.compositor.create_surface(&self.qh);
+            surface.set_input_region(Some(region.wl_region()));
+            let layer = self
+                .layer_shell
+                .create_layer_surface(&self.qh, surface, Layer::Overlay, Some("spark-keyboard-preview"), self.output.as_ref());
+            layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+            self.preview = Some((layer, false));
+        }
+        let Some((layer, ready)) = &self.preview else { return };
+        place_layer(layer, r);
+        if *ready {
+            let (w, h) = (r.w, r.h);
+            let Ok((buf, data)) = self.pool.create_buffer(w, h, w * 4, wl_shm::Format::Argb8888) else {
+                return;
+            };
+            data.fill(0);
+            {
+                let Some(c) = Canvas::new(&self.lib, &self.font, data, w, h, w * 4, 1.0) else {
+                    return;
+                };
+                let ink = if place.edge().is_some() { self.colors.accent } else { self.colors.muted };
+                let (w, h) = (w as f64, h as f64);
+                c.fill(0.0, 0.0, w, h, ink, 0.18);
+                for (x, y, a, b) in [(0.0, 0.0, w, 4.0), (0.0, h - 4.0, w, 4.0), (0.0, 0.0, 4.0, h), (w - 4.0, 0.0, 4.0, h)] {
+                    c.fill(x, y, a, b, ink, 1.0);
+                }
+            }
+            if buf.attach_to(layer.wl_surface()).is_ok() {
+                layer.wl_surface().damage_buffer(0, 0, w, h);
+            }
+        }
+        layer.commit();
     }
 
     fn turn(&mut self) {
@@ -276,13 +452,31 @@ impl App {
             };
             let k = &self.colors;
             c.fill(0.0, 0.0, w as f64, h as f64, k.ground, 1.0);
-            let (lx, lw) = line_box(&self.caps);
-            c.text(lx, 0.0, lw, STRIP, &into_words(&self.board.target), k.muted, false, 1.0);
+            let controls = Controls::new(&self.caps);
+            let title = controls.title;
+            c.text(title.x as f64, 0.0, title.w as f64, STRIP, &into_words(&self.board.target), k.muted, false, 1.0);
+            let grip = controls.grip;
+            for y in [13.0, 19.0] {
+                c.fill((grip.x + grip.w / 5) as f64, y, (grip.w * 3 / 5) as f64, 3.0, k.muted, 1.0);
+            }
+            let t = controls.toggle;
+            let (icon, action) = if self.place == Place::default() {
+                ("\u{25eb}", tr("float"))
+            } else {
+                ("\u{25f0}", tr("redock"))
+            };
+            let control = |x: f64, w: f64, sign: &str, name: &str| {
+                let label = format!("{sign} {name}");
+                let fits = label.chars().count() as f64 * self.font.px * 0.64 <= w;
+                c.glyph(x, 0.0, w, STRIP, if fits { &label } else { sign }, k.accent, true, false, 0.0);
+            };
+            control(t.x as f64, t.w as f64, icon, &action);
             for (i, cap) in self.caps.iter().enumerate() {
-                let in_line = cap.y < STRIP;
-                if !in_line {
-                    c.fill(cap.x, cap.y, cap.w, cap.h, k.lit, 1.0);
+                if cap.y < STRIP {
+                    control(cap.x, cap.w, cap.label, &tr("hide"));
+                    continue;
                 }
+                c.fill(cap.x, cap.y, cap.w, cap.h, k.lit, 1.0);
                 if self.held == Some(i) {
                     c.fill(cap.x, cap.y, cap.w, cap.h, k.accent, 0.35);
                 }
@@ -294,9 +488,7 @@ impl App {
                     Look::Action | Look::On => (k.accent, true),
                 };
                 c.glyph(cap.x, cap.y, cap.w, cap.h, cap.label, ink, bold, false, 0.0);
-                if !in_line {
-                    legends(&c, cap, (self.font.px * LEGEND).ceil() + 2.0, k);
-                }
+                legends(&c, cap, (self.font.px * LEGEND).ceil() + 2.0, k);
             }
         }
         let surface = layer.wl_surface();
@@ -321,14 +513,28 @@ impl App {
 /// A key's small legends, `high` tall: its shifted symbol at its top left, muted, and its fn job at its bottom
 /// right, in the accent.
 fn legends(c: &Canvas, cap: &Cap, high: f64, k: &Colors) {
-    const INSET: f64 = 6.0;
-    let w = cap.w - 2.0 * INSET;
-    if !cap.corner.is_empty() {
-        c.legend(cap.x + INSET, cap.y + 3.0, w, high, cap.corner, k.muted, false);
+    for (text, right) in cap.legends(high) {
+        let y = if right { cap.y + cap.h - high } else { cap.y };
+        c.legend(cap.x + 4.0, y, cap.w - 8.0, high, text, if right { k.accent } else { k.muted }, right);
     }
-    if let Some(second) = cap.second {
-        c.legend(cap.x + INSET, cap.y + cap.h - high - 3.0, w, high, second, k.accent, true);
+}
+
+fn place_layer(layer: &LayerSurface, r: Rect) {
+    layer.set_anchor(Anchor::TOP | Anchor::LEFT);
+    layer.set_size(r.w as u32, r.h as u32);
+    layer.set_margin(r.y, 0, 0, r.x);
+    layer.set_exclusive_zone(-1);
+}
+
+fn store(path: &str, value: &str) -> std::io::Result<()> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let temp = format!("{path}.{}", std::process::id());
+    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temp)?;
+    let result = writeln!(file, "{value}").and_then(|_| std::fs::rename(&temp, path));
+    if result.is_err() {
+        let _ = std::fs::remove_file(temp);
     }
+    result
 }
 
 /// A screen's EDID, as the kernel has it for the connector sway names (card0-DP-3 for DP-3); none where it has none.
@@ -369,17 +575,30 @@ impl LayerShellHandler for App {
     fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
         // its screen went: the next turn docks it on the screen with the focus now
         if self.layer.as_ref() == Some(layer) {
-            self.drop_layer();
-            self.dirty = true;
+            self.reflow();
         }
     }
 
     fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface, configure: LayerSurfaceConfigure, _: u32) {
+        if let Some((ghost, ready)) = &mut self.preview {
+            if ghost == layer {
+                *ready = true;
+                self.show_preview();
+                return;
+            }
+        }
         if self.layer.as_ref() != Some(layer) {
             return;
         }
         let (w, h) = (configure.new_size.0 as i32, configure.new_size.1 as i32);
-        self.size = Some((w, if h > 0 { h } else { self.board.sizing.height().round() as i32 }));
+        let (r, _) = self.screen.layout(self.place);
+        self.size = Some((if w > 0 { w } else { r.w }, if h > 0 { h.min(r.h) } else { r.h }));
+        let bounds = if self.place == Place::default() {
+            (0, 0)
+        } else {
+            (r.y - self.screen.area.y, r.h)
+        };
+        let _ = store(&format!("{}.bounds", self.path), &format!("{} {} {}", std::process::id(), bounds.0, bounds.1));
         self.dirty = true;
     }
 }
@@ -417,9 +636,17 @@ impl OutputHandler for App {
         self.dirty = true;
     }
 
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {}
+    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
+        if self.output.as_ref().is_none_or(|o| o == &output) {
+            self.reflow();
+        }
+    }
 
-    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {}
+    fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, output: WlOutput) {
+        if self.output.as_ref().is_none_or(|o| o == &output) {
+            self.reflow();
+        }
+    }
 }
 
 impl SeatHandler for App {
@@ -447,10 +674,12 @@ impl SeatHandler for App {
             Capability::Touch => self.touch = None,
             _ => {}
         }
-        self.up();
+        self.cancel();
     }
 
-    fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlSeat) {}
+    fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlSeat) {
+        self.cancel();
+    }
 }
 
 impl PointerHandler for App {
@@ -460,8 +689,10 @@ impl PointerHandler for App {
                 continue;
             }
             match ev.kind {
-                PointerEventKind::Press { button: BTN_LEFT, .. } => self.down(ev.position.0, ev.position.1),
-                PointerEventKind::Release { button: BTN_LEFT, .. } | PointerEventKind::Leave { .. } => self.up(),
+                PointerEventKind::Press { button: BTN_LEFT, .. } => self.down(Contact::Mouse, ev.position),
+                PointerEventKind::Release { button: BTN_LEFT, .. } => self.up(Contact::Mouse),
+                PointerEventKind::Motion { .. } => self.motion(Contact::Mouse, ev.position),
+                PointerEventKind::Leave { .. } if self.contact == Some(Contact::Mouse) => self.cancel(),
                 _ => {}
             }
         }
@@ -469,24 +700,26 @@ impl PointerHandler for App {
 }
 
 impl TouchHandler for App {
-    fn down(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, surface: WlSurface, _: i32, position: (f64, f64)) {
+    fn down(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, surface: WlSurface, id: i32, position: (f64, f64)) {
         if self.layer.as_ref().is_some_and(|l| *l.wl_surface() == surface) {
-            App::down(self, position.0, position.1);
+            App::down(self, Contact::Touch(id), position);
         }
     }
 
-    fn up(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, _: i32) {
-        App::up(self);
+    fn up(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, id: i32) {
+        App::up(self, Contact::Touch(id));
     }
 
-    fn motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: i32, _: (f64, f64)) {}
+    fn motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, id: i32, at: (f64, f64)) {
+        App::motion(self, Contact::Touch(id), at);
+    }
 
     fn shape(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: i32, _: f64, _: f64) {}
 
     fn orientation(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: i32, _: f64) {}
 
     fn cancel(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch) {
-        App::up(self);
+        App::cancel(self);
     }
 }
 
@@ -558,7 +791,9 @@ fn follow_focus(handle: &calloop::LoopHandle<'static, App>, again: u32) -> bool 
     use calloop::generic::Generic;
     use calloop::{Interest, Mode, PostAction};
     use std::io::Read;
-    let Ok(events) = sway::subscribe(&["window"]) else { return false };
+    let Ok(events) = sway::subscribe(&["window", "workspace"]) else {
+        return false;
+    };
     let mut buf: Vec<u8> = Vec::new();
     let next = handle.clone();
     handle
@@ -574,8 +809,21 @@ fn follow_focus(handle: &calloop::LoopHandle<'static, App>, again: u32) -> bool 
                 }
             };
             for (kind, body) in sway::split(&mut buf) {
-                let said = (kind == sway::EVENT_WINDOW).then(|| serde_json::from_slice(&body).ok()).flatten();
-                if let Some(target) = said.as_ref().and_then(focus_of) {
+                let Ok(said) = serde_json::from_slice::<serde_json::Value>(&body) else {
+                    continue;
+                };
+                if (kind == sway::EVENT_WORKSPACE && said["change"] == "focus")
+                    || (kind == sway::EVENT_WINDOW && said["change"] == "close" && said["container"]["id"] == app.board.target.id)
+                {
+                    app.cancel();
+                    app.board.unfollowed();
+                    if let Some(tree) = sway::Ipc::connect().ok().and_then(|mut i| i.tree().ok()) {
+                        app.board.focus(focused_in(&tree).unwrap_or_default());
+                    }
+                } else if let Some(target) = focus_of(&said) {
+                    if target.id != app.board.target.id {
+                        app.cancel();
+                    }
                     app.board.focus(target);
                     app.dirty = true;
                 }
@@ -583,8 +831,8 @@ fn follow_focus(handle: &calloop::LoopHandle<'static, App>, again: u32) -> bool 
             if !ended {
                 return Ok(PostAction::Continue);
             }
+            app.cancel();
             app.board.unfollowed();
-            app.dirty = true;
             if again > 0 {
                 follow(&next, &mut app.board, again - 1);
             } else {
@@ -632,11 +880,15 @@ pub fn run(pidfile: &str) -> Result<(), String> {
         app.free();
         return Err("the compositor has no seat to type on".into());
     }
+    app.path = pidfile.to_owned();
+    app.place = std::fs::read_to_string(format!("{pidfile}.place"))
+        .ok()
+        .and_then(|s| Place::parse(&s))
+        .unwrap_or_default();
     let _pid = PidFile::hold(pidfile)?;
     WaylandSource::new(conn.clone(), queue)
         .insert(handle.clone())
         .map_err(|e| format!("event loop: {}", e.error))?;
-    let stop = event_loop.get_signal();
     handle
         .insert_source(signals, |_, &mut (), app: &mut App| app.stop = true)
         .map_err(|e| format!("event loop: {}", e.error))?;
@@ -646,12 +898,18 @@ pub fn run(pidfile: &str) -> Result<(), String> {
     // showed nothing, #a5-touch-home)
     app.turn();
     let _ = conn.flush();
-    let ran = event_loop.run(None, &mut app, |app| {
-        app.turn();
-        if app.stop {
-            stop.stop();
+    let ran = loop {
+        let wait = app.board.repeat.as_ref().map(|timer| timer.wait());
+        if let Err(err) = event_loop.dispatch(wait, &mut app) {
+            break Err(err);
         }
-    });
+        if app.stop {
+            break Ok(());
+        }
+        app.pulse();
+        app.turn();
+        let _ = conn.flush();
+    };
     app.free();
     let _ = conn.flush();
     ran.map_err(|e| format!("the compositor is gone: {e}"))

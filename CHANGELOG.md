@@ -1,5 +1,14 @@
 # Changelog
 
+## vnext
+
+- drag the keyboard by its grip to float or snap it. tap the square to put it back at the foot.
+- home fits its search above or below the keyboard and leaves your choice of place alone.
+- the keyboard fits in 33% of the screen height and turns with the screen.
+- tap fn and then 1 through = for f1 through f12.
+- hold a letter, backspace or an arrow to repeat. lifting your finger stops it.
+- login draws the same keys and takes your answer in its own window.
+
 ## v0.232
 
 - the bundle leaves btop and tmux to you. terminal layouts use foot windows or run one app at a time.

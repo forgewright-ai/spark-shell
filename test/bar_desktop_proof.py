@@ -4110,6 +4110,12 @@ def docks(d):
         time.sleep(0.05)
     before = d.area(space)
     ok(before is not None and before[1] > 0, "the bar docked before the keyboard: the windows' area %s" % (before,), before)
+    # Only synthetic input, in the proof's own seat. Read raw bytes so the function key is observable.
+    heard = d.work / "keyboard-keys"
+    terminal = subprocess.Popen([d.real_foot, "--app-id", "proof-input", "sh", "-c", 'stty raw -echo && exec cat > "$1"', "sh", str(heard)],
+                                env=d.env, cwd=str(d.work), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    d.children.append(terminal)
+    target = wait_for(lambda: heard.exists() and (d.node(terminal.pid) or {}).get("focused") and d.sway_focus(), "the proof input window")
     said = d.shell("desktop", "keyboard", "screen", "on")
     if said.returncode != 0:   # the keyboard's own words from sway's log, beside the verb's
         try:
@@ -4130,6 +4136,57 @@ def docks(d):
         said_kb = ["no sway log"]
     ok(after is not None and after[3] <= before[3] - 100 and took <= 1.0,
        "the keyboard docked in %.2f s (at most 1): the windows' area %s, %s before" % (took, after, before), (took, after, before, said_kb))
+    if after and before:
+        # A headless 1920 x 1080 output has no EDID. The 65% layout has 16 units of 72 px.
+        height = before[3] - after[3]
+        # The layer is anchored to the output. The workspace rect can have outer gaps.
+        top = H - height
+        ok(0 < height * 100 <= H * 33, "the entire keyboard including the controls fits within 33 percent", height)
+        mid = before[1] + (top - before[1]) // 2
+        # Start the pointer part only once the keyboard has docked without any input.
+        d.pointer.close()
+        d.pointer = Pointer(d.env)
+        d.layout()
+        time.sleep(0.3)
+        d.shot("keyboard-ready")
+        d.click(1320, top + 16)
+        floated = settle(lambda: d.area(space) == before)
+        ok(floated and d.sway_focus() == target, "float leaves the terminal focused and restores the workspace", d.sway_focus())
+        if floated:
+            time.sleep(0.3)
+            d.move(432, mid + 16)
+            d.button(True)
+            d.move(12, mid + height // 2)
+            time.sleep(0.3)
+            d.shot("keyboard-preview")
+            d.button(False)
+            place = d.run / "spark-shell-bar.keyboard.place"
+            snapped = settle(lambda: place.exists() and place.read_text().startswith("left "))
+            ok(snapped and d.sway_focus() == target, "dragging the grip snaps left without taking focus", d.sway_focus())
+            if snapped:
+                time.sleep(0.3)
+                d.shot("keyboard-snapped")
+                # The grab is at the top. Releasing it at the middle puts the snapped top near that point.
+                bounds = d.run / "spark-shell-bar.keyboard.bounds"
+                y = before[1] + int(bounds.read_text().split()[1])
+                d.click(981, y + 16)
+                ok(settle(lambda: d.area(space) == after) and d.sway_focus() == target, "one tap redocks with focus intact", d.sway_focus())
+        if d.area(space) == after:
+            time.sleep(0.3)
+            row = (height - 34 - 5) // 5
+            d.click(1143, top + 34 + 4 * row + row // 2)
+            d.shot("keyboard-fn")
+            for _ in range(2):
+                d.click(1286, top + 34 + row // 2)
+            ok(settle(lambda: heard.read_bytes() == b"\x1b[24~="), "fn then = sends f12 once, then = to the same terminal", heard.stat().st_size)
+            d.move(546, top + 34 + 2 * row + row // 2)
+            d.button(True)
+            repeated = settle(lambda: heard.read_bytes().endswith(b"aaa"), 4)
+            d.button(False)
+            time.sleep(0.3)
+            size = heard.stat().st_size
+            time.sleep(0.3)
+            ok(repeated and heard.stat().st_size == size, "a held letter repeats and stops on release", size)
     said = d.shell("desktop", "keyboard", "screen", "off")
     at = time.time()
     while time.time() - at < 10 and d.area(space) != before:
@@ -4177,7 +4234,10 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, lambda number, _: sys.exit(128 + number))
     only = os.environ.get("BAR_PROOF_PARTS", "").split()   # the parts by name, for a run of some of them
-    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat, docks)), (Live, (live,))):
+    # Give keyboard input its own seat and output. The other checks change the devices,
+    # reload sway and add and remove outputs in their session.
+    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat)),
+                        (Desk, (docks,)), (Live, (live,))):
         parts = [part for part in parts if not only or part.__name__ in only]
         if parts:
             session(desk(evidence.resolve(), binary), parts)

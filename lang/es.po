@@ -12330,3 +12330,15 @@ msgstr "disposición de terminal %s -- %s"
 
 msgid "Start a timer: length is like 10m, 1h30m or 90s (24 hours at most), then its words; five at once at most. It rings at its end where our bar runs."
 msgstr "Inicia un temporizador de hasta 24 horas (10m, 1h30m o 90s) con un texto. Se admiten hasta cinco a la vez. Suena donde funciona la barra."
+
+msgid "float"
+msgstr "flotar"
+
+msgid "redock"
+msgstr "volver a fijar"
+
+msgid "types into %s"
+msgstr "escribe en %s"
+
+msgid "home fits around the floating keyboard"
+msgstr "inicio se ajusta al teclado flotante"

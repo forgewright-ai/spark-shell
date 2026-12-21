@@ -323,13 +323,18 @@ swaylock locks where it did not. The login screen asks every question an
 account's PAM stack has after the password. A touchscreen types a
 password on a keypad drawn by the login screen, the lock and the dialog;
 in the dialog, a tap on any line brings it, for a request or an answer.
-For every other app, an on-screen keyboard docks at the screen's foot
-and types into the window in focus: Super+k, the keyboard button the bar
-shows where a touchscreen is, or the keyboard page show and hide it. It
-is a 65% on a landscape screen and a 60% on a portrait one, at a real
-key's size where it fits; fn gives the arrows, home, end, page up and
-down, delete and the backtick. It keeps nothing typed; the lock and the
-password keypads stay its own.
+Super+k, the bar's keyboard button and the keyboard page show or hide the
+on-screen keyboard. It starts at the foot of the screen. Drag the grip on
+the left to move it. Hold near an edge to see where it will snap. Tap the
+square to float it or put it back at the foot. The down sign hides it.
+It remembers the last place that fits until you sign out.
+
+The keyboard takes up to 33% of the screen's height. It has a 65% layout
+across and a 60% layout upright. Tap fn, then a key from 1 through = for
+f1 through f12. The arrows, home, end, page up and down, delete and the
+backtick stay on fn too. Hold a letter, backspace or an arrow to repeat.
+Login draws the same keys in its own window and keeps a number pad for a
+pin. It takes your answer there and never uses the desktop's keyboard.
 
 ## Keys
 
