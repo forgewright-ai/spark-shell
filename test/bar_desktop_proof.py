@@ -2239,6 +2239,15 @@ def behavior(d):
 
     shipped = "pad due media lan bt wifi light mic out cpu memory temp disk"
     n, changes, line_x = len(d.opened()), len(d.log()), base["mic.name"][0] - cell
+    def cancel_move():
+        d.until(lambda st: st.keyboard and st.keyboard[1], "the drag can receive Escape")
+        d.key("Escape")
+        d.until(lambda st: st.keyboard and not st.keyboard[1], "Escape gives the keyboard back")
+
+    saved = d.settings.read_bytes()
+    pull(again.find("out.name").x - cell, base["mic.name"][0] + cell // 2, cancel_move)
+    d.away()
+    ok(saved == d.settings.read_bytes() and d.state().rects() == base, "Escape cancels the grip drag without saving")
     was = lined(line_x)
     showed = pull(again.find("out.name").x - cell, base["mic.name"][0] + cell // 2, lambda: lined(line_x))
     swapped = d.until(lambda s: s.find("out.name").x < s.find("mic.name").x and d.conf("BAR_ORDER") != shipped, "the volume before the microphone, by a drag")
