@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.233.2
 
 - unlock uses the same touch keyboard as login, including the number pad for a pin.
 - drag the floating keyboard by its band, or turn the band off in settings and use the grip.
