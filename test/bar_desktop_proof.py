@@ -4135,8 +4135,16 @@ def rails(d):
             width = s.bar().width
             area = (width if edge == "left" else 0, BAR, W - width, H - BAR)
             ok(settle(lambda: d.area() == area), "touch: the companion leaves the %s rail clear" % edge, (d.area(), area))
+            # Sway 1.9 assigns the corner to the newer dock, 1.10 to the older one.
+            # Tap Home inside its actual surface, including any row above it.
+            d.shot("corner-" + edge)
+            s = d.until(lambda st: st.bar() and st.bar().edge == edge and st.find("menu"), "Home beside the tray")
+            home = s.find("menu")
+            top = H - s.bar().height
+            ok(top in (0, BAR) and home.y == 0 and home.h >= 44,
+               "touch: Home starts at row %d on the %s rail" % (top, edge), (home.rect, top))
             before = len(d.opened())
-            d.finger.tap(width // 2 if edge == "left" else W - width // 2, BAR // 2)
+            d.finger.tap((0 if edge == "left" else W - width) + home.mid, top + home.y + home.h // 2)
             ok(settle(lambda: any(line.endswith("spark-shell dialog") for line in d.opened()[before:]), 10),
                "touch: Home opens at the %s corner beside the tray" % edge, d.opened()[before:])
         d.shell("bar", "top")
