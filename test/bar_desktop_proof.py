@@ -4178,6 +4178,11 @@ def rails(d):
         d.space = 1100, height
         s = d.until(lambda st: st.status == "ok" and st.bar().edge == "top" and st.bar().width == 1100 and st.parts(), "Top for drag")
         wait_for(lambda: d.area() == (0, BAR, 1100, height - BAR), "the resized workspace")
+        # Sway 1.9 clears pointer focus on any output configuration,
+        # including the wallpaper command a resize schedules asynchronously.
+        # Finish that work before starting either grab.
+        d.shell("desktop", "--screens")
+        wait_for(lambda: not any("--screens" in cmdline(pid) for pid in d.ours()), "the resize helpers to finish", 30)
         saved = d.settings.read_bytes()
         # Sway can commit the workspace size before the pointer has entered
         # the resized surface. Prove the grab in both cases: no guide alone
@@ -4193,10 +4198,17 @@ def rails(d):
             d.move(bare, 90)
             copied, detail = menu_seen(d, s.find("menu").x, 90 - BAR // 2)
             ok(copied, "the bar follows the pointer before the %d px drop" % height, detail)
-            d.move(1098, height * 2 // 3)
+            y = height * 2 // 3
+            d.move(1098, y)
             def guide():
-                return all(near(c, d.tones["accent"]) for c in d.grab(1097, 0, 3, height).colors())
-            ok(settle(guide, 1) == valid, "right guide matches available height %d" % height)
+                # The moving copy crosses the guide. Sway versions stack
+                # the two differently, so check both uninterrupted lengths.
+                strip = d.grab(1097, 0, 3, height)
+                start = y + BAR // 2
+                pieces = strip.part(0, 0, 3, y - BAR // 2), strip.part(0, start, 3, height - start)
+                lit = (near(c, d.tones["accent"]) for piece in pieces for c in piece.colors())
+                return all(lit) if valid else any(lit)
+            ok(settle(guide, 5 if valid else 1) == valid, "right guide matches available height %d" % height)
             d.shot("right-preview-%d" % height)
         finally:
             d.button(False)
