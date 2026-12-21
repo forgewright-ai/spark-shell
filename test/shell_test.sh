@@ -4485,6 +4485,8 @@ rc=0; out=$(dock desktop keyboard screen dock-home 700) || rc=$?
 _dki=0; while [ "$_dki" -lt 50 ] && { [ -s "$_dk/run/spark-shell-bar.keyboard" ] || [ "$(cat "$_dk/area_h")" != 1044 ]; }; do sleep 0.1; _dki=$((_dki + 1)); done
 { [ "$rc" = 3 ] && [ "$out" = 'too little room above the on-screen keyboard: 621 pixels' ] && [ ! -s "$_dk/run/spark-shell-bar.keyboard" ] && [ "$(cat "$_dk/area_h")" = 1044 ]; } || _dko="$_dko [short: rc=$rc $out; pid file '$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null)', room $(cat "$_dk/area_h")]"
 [ -z "$_dko" ] && ok "dock-home: the keyboard on and home fitted above its strip (621 of 764 pixels, centred); undock-home: off, and home's size and place back, but where the person moved it it stays; too little room is status 3 with the keyboard off again" || bad "dock-home" "$_dko"
+# The stand-in removes its pid file when stopped. Check that the same one still runs on systems without /proc too.
+dock_keyboard_still_on() { [ "$(cat "$_dk/run/spark-shell-bar.keyboard" 2>/dev/null)" = "$_dkp" ] && kill -0 "$_dkp" 2>/dev/null; }
 # A floating keyboard occupies y=36..336 without a sway strip. Home uses the clear space below it.
 dock desktop keyboard screen on >/dev/null
 _dkp=$(cat "$_dk/run/spark-shell-bar.keyboard")
@@ -4494,13 +4496,13 @@ printf '658 158 604 764' > "$_dk/home"
 dock desktop keyboard screen dock-home 200 >/dev/null
 _dkfit=$(cat "$_dk/home")
 dock desktop keyboard screen undock-home >/dev/null
-[ "$_dkfit" = '658 352 604 712' ] && lives "$_dkp" && [ "$(cat "$_dk/home")" = '658 158 604 764' ] \
+[ "$_dkfit" = '658 352 604 712' ] && dock_keyboard_still_on && [ "$(cat "$_dk/home")" = '658 158 604 764' ] \
     && ok "home keeps its first match clear of a floating keyboard and leaves it in place" || bad "floating keyboard" "$_dkfit"
 printf '%s 345 354\n' "$_dkp" > "$_dk/run/spark-shell-bar.keyboard.bounds"
 dock desktop keyboard screen dock-home 440 >/dev/null
 _dkfit=$(cat "$_dk/home")
 dock desktop keyboard screen undock-home >/dev/null
-[ "$_dkfit" = '658 52 604 440' ] && lives "$_dkp" \
+[ "$_dkfit" = '658 52 604 440' ] && dock_keyboard_still_on \
     && ok "a float in the middle leaves the search and the first match above it" || bad "middle keyboard" "$_dkfit"
 dock desktop keyboard screen off >/dev/null
 if [ -r /proc/self/cmdline ]; then   # a pid file left by a job that is gone, its pid another program's now: that one is never ended
