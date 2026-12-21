@@ -12346,7 +12346,7 @@ msgstr "inicio se ajusta al teclado flotante"
 msgid "a side needs spark-bar; the bar stays where it is"
 msgstr "la barra lateral requiere spark-bar. La barra sigue en su sitio"
 
-msgid "all(.[] | select(.active); .rect.height >= ([44,$h]|max)*6 and .rect.width >= $h*3)"
+msgid "too little room for a side bar; the bar stays where it is"
 msgstr "no hay espacio para una barra lateral. La barra sigue en su sitio"
 
 msgid "the tray needs swaybar; the bar stays where it is"
