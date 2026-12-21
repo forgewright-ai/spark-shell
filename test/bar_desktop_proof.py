@@ -4103,6 +4103,37 @@ def heat(d):
     d.shell("bar", "hide", "temp")
 
 
+def rails(d):
+    enter("rails", "four edges through spark-shell, one reservation, no rotation writes")
+    d.until(lambda s: s.status == "ok", "the initial bar")
+    terminal = d.terminal("rail-proof")
+    for edge in ("right", "left"):
+        result = d.shell("bar", edge)
+        ok(result.returncode == 0, "spark-shell bar " + edge, result.said)
+        saved = d.settings.read_bytes()
+        for width, height in ((760, 1200), (1200, 760), (760, 1200)):
+            d.sway("output", OUT, "mode", "%dx%d" % (width, height))
+            d.space = width, height
+            s = d.until(lambda st: st.status == "ok" and st.bar().edge == edge and st.bar().height == height, "upright rail")
+            thick = s.bar().width
+            area = (thick if edge == "left" else 0, 0, width - thick, height)
+            ok(settle(lambda: d.area() == area and d.node(terminal.pid)["rect"]["width"] == area[2]),
+               "%s reserves only its width at %dx%d" % (edge, width, height), (d.area(), area))
+            targets = s.targets()
+            ok(targets[0].id == "menu" and all(t.w == thick and t.h >= 44 and t.y >= 0 and t.y + t.h <= height for t in targets)
+               and all(a.y + a.h <= b.y for a, b in zip(targets, targets[1:])),
+               "upright targets fit in one column", s.rects())
+            ok(saved == d.settings.read_bytes(), "orientation changes leave the profile intact")
+        d.shot("rail-" + edge)
+    d.shell("bar", "bottom")
+    d.sway("output", OUT, "mode", "760x234")
+    d.space = 760, 234
+    saved = d.settings.read_bytes()
+    result = d.shell("bar", "right")
+    ok(result.returncode != 0 and saved == d.settings.read_bytes() and d.conf("BAR_POSITION") == "bottom",
+       "a rejected placement preserves the previous edge and profile", result.said)
+
+
 def docks(d):
     """The on-screen keyboard docks at once (#a5-touch-home): turned on with no event sent after it, the windows' area
     is shorter by its strip within a second, and whole again once it is off. It waited for a first event before."""
@@ -4240,7 +4271,7 @@ def main():
     # Give keyboard input its own seat and output. The other checks change the devices,
     # reload sway and add and remove outputs in their session.
     for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat)),
-                        (Desk, (docks,)), (Live, (live,))):
+                        (Desk, (docks,)), (Desk, (rails,)), (Live, (live,))):
         parts = [part for part in parts if not only or part.__name__ in only]
         if parts:
             session(desk(evidence.resolve(), binary), parts)
