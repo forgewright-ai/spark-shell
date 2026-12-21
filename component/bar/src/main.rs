@@ -13,7 +13,7 @@ const USAGE: &str = "spark-bar -- the desktop's status bar: home's menu, the wor
 
   --version  the version
 
-One bar on each output, along the top or the bottom, laid out in cells of
+One bar on each output, on the selected edge, laid out in cells of
 its font. From the left: home's menu, then ten places for the workspaces 1
 to 10, three cells each, in the glyph family's gauge pair: the full glyph
 where a workspace is, on any output, the light one where none is, the full
@@ -91,8 +91,8 @@ x, y, relative_x, relative_y, width, height; buttons 1 left, 2 middle, 3
 right, 4 wheel up, 5 wheel down), then output, the port of the screen whose
 bar it is: name is the module and instance its part,
 name (the sign), gauge, pct (the number) or text; the menu and the three
-dots send menu. A bar dragged by its own ground, where no target is, and
-let go in its screen's other half sends bar with the edge, top or bottom,
+dots open More. A bar dragged by its own ground, where no target is, and
+let go in its screen's other half sends bar with the edge, top, bottom, left or right,
 as its instance: spark-shell stands the bar there. Through the drag an
 accent line across the screen's other edge says the bar will land there,
 once the pointer is in that half. The pointer is a hand on a target, the
@@ -142,8 +142,11 @@ kept, no pointer and no keys, and a bar that had the keys gives them back
 first. When it shows another workspace its bar is back. A workspace with
 such a name has no place on any output's bar.
 
+On side rails Up/Down navigate, Left/Right adjust a level. Ctrl+Left
+moves earlier and Ctrl+Right moves later on every edge.
+
 spark-shell sets the look and the place in the environment: BAR_POSITION
-(top, the default, or bottom), BAR_FONT (a pango font, Monaspace Neon 12),
+(top by default, bottom, left or right), BAR_FONT (a pango font, Monaspace Neon 12),
 BAR_FG, BAR_ACCENT, BAR_MUTED, BAR_GROUND, BAR_LIT, BAR_ATTENTION,
 BAR_ALERT and BAR_INK (rrggbb), BAR_ALPHA (0 to 1), BAR_GAUGE_FULL and
 BAR_GAUGE_LIGHT (the gauge pair, a glyph each; the star family's without

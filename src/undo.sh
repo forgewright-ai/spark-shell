@@ -54,7 +54,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         bar:module|bar:move|bar:restore) pair_row "$(printf 'restore %s' "$(arrange_kept)")" "$(tl 'the bar as it was')" ;;   # the whole arrangement, as it is before the step
         bar:off) pair_row "on" "$(tl 'bar shown')" ;;
         bar:on) pair_row "off" "$(tl 'bar hidden')" ;;
-        bar:top|bar:bottom) case $(bar_place) in hidden) pair_row "off" "$(tl 'bar hidden')" ;; *) pair_row "$(printf '%s' "$BAR_POSITION")" "$(tl 'bar %s' "$(bar_place_words "$BAR_POSITION")")" ;; esac ;;
+        bar:top|bar:bottom|bar:left|bar:right) case $(bar_place) in hidden) pair_row "off" "$(tl 'bar hidden')" ;; *) pair_row "$(printf '%s' "$BAR_POSITION")" "$(tl 'bar %s' "$(bar_place_words "$BAR_POSITION")")" ;; esac ;;
         home:size) pair_row "$(printf 'size %s' "$HOME_TEXT")" "$(tl 'home size %s' "$HOME_TEXT")" ;;
         bar:text|bar:size) pair_row "$(printf 'size %s' "$BAR_TEXT")" "$(tl 'bar size %s' "$BAR_TEXT")" ;;
         bar:labels|bar:view) pair_row "$(printf 'view %s' "$BAR_SHOW")" "$(tl 'the bar shows %s' "$(tl "$BAR_SHOW")")" ;;
@@ -407,7 +407,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         display:brightness) case ${3%% screen=*} in up|down|[1-9]|[1-9][0-9]|100) ;; *) echo "$(tl 'display: brightness takes 1 to 100, up or down')"; return 1 ;; esac
             case $3 in *' screen='*) screen_port_ok "${3##* screen=}" || { echo "$(tl 'display: brightness takes a screen by its port')"; return 1; } ;; esac
             echo "$3"; return 0 ;;
-        bar:on|bar:off|bar:top|bar:bottom) echo ''; return 0 ;;   # set, never toggled
+        bar:on|bar:off|bar:top|bar:bottom|bar:left|bar:right) echo ''; return 0 ;;   # set, never toggled
         media:play|media:pause|media:toggle|media:next|media:previous|media:stop) echo ''; return 0 ;;   # the player says what it takes
         home:size) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'home: size takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;; esac ;;
         bar:text|bar:size) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'bar: size takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;; esac ;;

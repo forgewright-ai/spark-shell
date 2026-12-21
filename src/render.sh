@@ -37,7 +37,13 @@ esc() { case $1 in *[\\\&\|]*) printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g' ;; *) 
 bar_mode() { if [ "$DESKTOP_BAR" = yes ]; then echo dock; else echo invisible; fi; }   # sway bar mode: shown, or there but never drawn
 bar_tray_output() { if [ "$BAR_TRAY" = yes ]; then echo '*'; else echo none; fi; }   # sway's tray_output: every screen's bar, or none
 bar_place() { if [ "$DESKTOP_BAR" != yes ]; then echo hidden; else echo "$BAR_POSITION"; fi; }   # -> top, bottom or hidden: the one place the bar's section and its verb say
-bar_place_words() { case $1 in top) echo "$(tl 'at the top of the screen')" ;; bottom) echo "$(tl 'at the bottom of the screen')" ;; *) echo hidden ;; esac; }
+bar_horizontal() {
+    case $BAR_POSITION in
+        left|right) case $(bar_style BAR_HORIZONTAL top) in bottom) echo bottom ;; *) echo top ;; esac ;;
+        *) echo "$BAR_POSITION" ;;
+    esac
+}
+bar_place_words() { case $1 in left|right) tl "$1" ;; top) echo "$(tl 'at the top of the screen')" ;; bottom) echo "$(tl 'at the bottom of the screen')" ;; *) echo hidden ;; esac; }
 bar_font() {   # bar_font [SPEC] -- foot's FONT ("Face:size=N", or :pixelsize=N) in pango's words: "Face N", "Face Npx"; no size, 12
     _bf=${1:-$FONT}; face=${_bf%%:*}; opts=""; case $_bf in *:*) opts=${_bf#*:} ;; esac
     size=$(printf '%s' "$opts" | tr ':' '\n' | sed -n 's/^size=\([0-9.]*\)$/\1/p' | head -1)
@@ -83,7 +89,7 @@ render_expr() {   # -> the sed script that renders a template, one s command a l
     e="$e${NL}s|@FONT@|$(esc "$_ff")|g"
     e="$e${NL}s|@BAND_GLYPHS@|$(esc "$(winpad_buttons)")|g${NL}s|@BAND_MIC@|$(esc "$(winpad_mic)")|g"
     e="$e${NL}s|@BAR_MODE@|$(bar_mode)|g${NL}s|@BAR_FONT@|$(esc "$(bar_font "$_fs")")|g${NL}s|@BAR_LINE_FONT@|$(esc "$(bar_line_font "$_fs")")|g${NL}s|@TEXT_LINE_FONT@|$(esc "$(text_line_font "$_fs")")|g"
-    e="$e${NL}s|@BAR_POSITION@|$BAR_POSITION|g${NL}s|@BAR_TRAY@|$(bar_tray_output)|g"
+    e="$e${NL}s|@BAR_POSITION@|$(bar_horizontal)|g${NL}s|@BAR_TRAY@|$(bar_tray_output)|g"
     # the bar's lines in sway's config: spark-bar's start, or sway's own bar where spark-bar draws none; the tray's host with the first alone
     _rbh='/^@BAR_HOST@/d'
     if sparkbar_draws; then e="$e${NL}s|^@BAR_OWN@||${NL}/^@BAR_SWAY@/d"; [ "$BAR_TRAY" != yes ] || _rbh='s|^@BAR_HOST@||'

@@ -159,7 +159,7 @@ sparkbar_tray_one() {   # sparkbar_tray_one [PLACE] -- the host at its place, ma
     _sts=$(sparkbar_tray_screen) || return 0
     _sth=$(sparkbar_height); _stl=$(( ${_sts#* } - _sth * SPARKBAR_TRAY_SLOTS ))
     if [ "$_stl" -lt 0 ]; then wm_bar_end "$WM_TRAY"   # a screen narrower than the strip
-    else wm_tray_make "${_sts% *}" "$_stl" "$_sth" "$(( (_sth + 3) / 6 ))" "$BAR_POSITION" || return 0; fi   # the icons one and a half times the text, as the pad's are: 24 px in a bar of 36
+    else wm_tray_make "${_sts% *}" "$_stl" "$_sth" "$(( (_sth + 3) / 6 ))" "$(bar_horizontal)" || return 0; fi   # the icons one and a half times the text, as the pad's are: 24 px in a bar of 36
     printf '%s %s\n' "$_sts" "$_sth" > "$(sparkbar_file tray)"   # last: a maker that was ended before here leaves it to the next loop, which ends the hosts it left
 }
 sparkbar_tray_follow() {   # the status loop's: the host follows its screen's width and the bar's height; kept once for each, so nothing repeats

@@ -8132,8 +8132,8 @@ why|spark-shell on desktop installs gnome-keyring|true" ] \
         && ok "provide out, mic, passwords: what the page needs and is not there is a fault, in full ink over its muted reason" || bad "fault rows" "$_fk"
     printf 'DESKTOP_BAR=maybe\n' > "$HOME/.config/spark-shell/config"
     sh "$SH" status >/dev/null 2>&1 && bad "DESKTOP_BAR=maybe accepted" || ok "config: DESKTOP_BAR=maybe is refused"
-    _br=''; for _bk in BAR_POSITION=left BAR_TEXT=5 BAR_TEXT=big BAR_TRAY=maybe BAR_WORKSPACES=0 BAR_WORKSPACES=11; do printf '%s\n' "$_bk" > "$HOME/.config/spark-shell/config"; ! sh "$SH" status >/dev/null 2>&1 || _br="$_br $_bk"; done
-    [ -z "$_br" ] && ok "config: BAR_POSITION=left, BAR_TEXT=5 and big, BAR_TRAY=maybe, BAR_WORKSPACES=0 and 11 are refused" || bad "bar keys accepted" "$_br"
+    _br=''; for _bk in BAR_TEXT=5 BAR_TEXT=big BAR_TRAY=maybe BAR_WORKSPACES=0 BAR_WORKSPACES=11; do printf '%s\n' "$_bk" > "$HOME/.config/spark-shell/config"; ! sh "$SH" status >/dev/null 2>&1 || _br="$_br $_bk"; done
+    [ -z "$_br" ] && ok "config: BAR_TEXT=5 and big, BAR_TRAY=maybe, BAR_WORKSPACES=0 and 11 are refused" || bad "bar keys accepted" "$_br"
     printf 'BAR_WORKSPACES=numbers\n' > "$HOME/.config/spark-shell/config"
     st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 0 ] && ok "config: BAR_WORKSPACES=numbers, the glyph style before v0.135, is read (as the default 5)" || bad "old BAR_WORKSPACES" "st=$st $out"
@@ -13591,8 +13591,9 @@ if [ "$(uname -s)" != Darwin ]; then
     # auto first with its own size, then every size, one list whatever is in use (v0.166); the tray a switch, off
     mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/brows.json"
     jq -e '(.rows[0] | .id == "bar:show:top" and .text == "top" and .sign == "check" and .group == "place")
-        and (.rows[1] | .tool == {name: "bar_bottom", arguments: {}} and .group == "place") and (.rows[2] | .text == "hidden" and .tool == {name: "bar_off", arguments: {}})
-        and .rows[0].state == null and .rows[1].state == "at the bottom" and (.rows[2].state | startswith("hidden"))
+        and (.rows[1] | .tool == {name: "bar_bottom", arguments: {}} and .group == "place") and (.rows[2].tool.name == "bar_left" and .rows[3].tool.name == "bar_right")
+        and (.rows[4] | .text == "hidden" and .tool == {name: "bar_off", arguments: {}})
+        and .rows[0].state == null and .rows[1].state == "at the bottom" and (.rows[4].state | startswith("hidden"))
         and (.rows[] | select(.id == "bar:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.at == 0 and .step.values[0].sent == "auto" and (.step.values[0].shown | test("^auto [0-9]+$"))
             and .step.values[1].sent == "6" and .step.values[35].sent == "40" and .step.set == {name: "bar_size", arguments: {}} and .step.key == "size")
         and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 1, set: {name: "bar_view", arguments: {}}, key: "state", words: ["back", "next"], kind: "list"} and .more == [] and .columns == [])
@@ -13864,7 +13865,7 @@ for _gk in $(grep -oE '^(DIALOG|BAR|WINPAD|DISPLAY|HOME|PAD)_[A-Z_]+' "$REPO/con
     case $_gk in
         BAR_OVERFLOW|DIALOG_TALK) continue ;;   # the allow list: a narrow bar's order, and talk, which spark's voice gates
         BAR_GAUGES|BAR_HIDE|BAR_ORDER|BAR_PINS) [ "$_gmods" -gt 0 ] || continue; _gt='bar_module bar_move' ;;
-        BAR_SHOW) _gt=bar_view ;; HOME_SHOW) _gt=home_view ;; HOME_TEXT) _gt=home_size ;; PAD_SHOW) _gt=pad_view ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom' ;; BAR_TEXT) _gt=bar_size ;;
+        BAR_SHOW) _gt=bar_view ;; HOME_SHOW) _gt=home_view ;; HOME_TEXT) _gt=home_size ;; PAD_SHOW) _gt=pad_view ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom bar_left bar_right' ;; BAR_TEXT) _gt=bar_size ;;
         BAR_TRAY) _gt=bar_tray ;; BAR_WORKSPACES) _gt=bar_workspaces ;; DIALOG_ANIMATION) _gt=animations ;;
         DIALOG_ATTACH) _gt=home_attach ;; DIALOG_ATTACH_TYPES) _gt=home_types ;; DIALOG_MODEL) _gt=home_model ;;
         DIALOG_SEMANTIC) _gt=home_semantic ;; DIALOG_SPACING) _gt=home_spacing ;; DISPLAY_IDLE) _gt=display_idle ;; DISPLAY_LOCK) _gt=display_lock ;;

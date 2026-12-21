@@ -41,7 +41,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         touchpad) echo "$(panel_col touchpad)$(tl 'tap to click %s' "$(tl "$TOUCHPAD_TAP")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$TOUCHPAD_SCROLL")")" ;;
         keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"; fi ;;
         bar) if [ "$DESKTOP_BAR" != yes ]; then echo "$(panel_col bar)$(tl hidden)"
-            else case $BAR_POSITION in bottom) echo "$(panel_col bar)$(tl 'at the bottom')" ;; *) echo "$(panel_col bar)$(tl 'at the top')" ;; esac; fi ;;
+            else case $BAR_POSITION in left|right) echo "$(panel_col bar)$(tl "$BAR_POSITION")" ;; bottom) echo "$(panel_col bar)$(tl 'at the bottom')" ;; *) echo "$(panel_col bar)$(tl 'at the top')" ;; esac; fi ;;
         home) echo "$(panel_col home)$(tl 'apps, search and ask')" ;;
         media) media_title ;;
         notifications) if ! notify_up || [ -n "$(notify_other)" ]; then echo "$(panel_col notifications)$(notify_why_short)"
@@ -481,10 +481,11 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
     # (v0.193). A place is one word under its group, so the dialog sets the three side by side on one row (v0.161); the
     # state line keeps the words of a sentence. Then the pad's own group, the modules, and reset last
     _bpn=$(bar_place)
-    for _bp in top bottom hidden; do
+    for _bp in top bottom left right hidden; do
         _bpa=$_bp; [ "$_bp" != hidden ] || _bpa=off
         if [ "$_bp" = "$_bpn" ]; then printf '%s\t%s\tshow\tplace\n' "$PANEL_TICK" "$_bp"; else printf -- '-\t%s\t%s\tplace\n' "$_bp" "$_bpa"; fi
     done
+    case $BAR_POSITION:$BAR_TRAY in left:yes|right:yes) printf -- '-\t%s %s\tshow\t||||tray-edge\n' "$(tl 'system tray')" "$(tl "$(bar_horizontal)")" ;; esac
     printf -- '-\tsize\tshow\t||||size\n-\tworkspaces\tshow\t||||workspaces\n'
     [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ] || printf -- '-\tshow\tshow\t||||show\n'   # icons or names, the same row on three pages (#a5-cascade; text labels before)
     printf -- '-\tsystem tray\tshow\t||||tray\n-\tmotion\tshow\t||||motion\n'   # switches: the apps' icons at the bar's end; a number flowing to its new level
