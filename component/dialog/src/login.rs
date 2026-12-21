@@ -31,7 +31,7 @@ pub fn key_of(code: KeyCode, m: KeyModifiers) -> Option<Key> {
     })
 }
 
-/// Only the local greeter understands these keys. No credentials enter a virtual keyboard.
+/// Login and unlock handle these keys locally. No credentials enter a virtual keyboard.
 pub fn local_key(keys: &mut spark_keyboard::standard::Keys, does: spark_keyboard::standard::Does) -> Option<Key> {
     use spark_keyboard::standard::{Named, Stroke};
     let held = *keys;

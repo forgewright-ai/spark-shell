@@ -15,13 +15,6 @@ if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
 fi
 [ -r ~/.bashrc ] && . ~/.bashrc
 
-# The palette at a console login: the escapes spark-shell theme wrote,
-# then the cursor on (a quiet boot hides it). Nothing in an emulator.
-if [ "$TERM" = linux ] && [ -t 1 ]; then
-    [ -r ~/.config/spark-shell/console-colors ] && cat ~/.config/spark-shell/console-colors
-    printf '\033[?25h'
-fi
-
 # The palette at login: when theme.env changed since the last time,
 # spark-shell writes its own files again and never touches yours.
 # Otherwise it is one cksum.
@@ -37,6 +30,14 @@ if [[ $- == *i* ]] && [ -z "${WAYLAND_DISPLAY:-}" ] && [ "$(tty 2>/dev/null)" = 
     && grep -Eqx 'DESKTOP="?sway"?' "${XDG_CONFIG_HOME:-$HOME/.config}/spark-shell/config" 2>/dev/null \
     && command -v spark-shell >/dev/null 2>&1; then
     spark-shell desktop && exit
+fi
+
+# Keep the login screen's ground and hidden cursor through the handoff.
+# A plain console, including a desktop that failed to start, gets the
+# shell palette and cursor. Nothing in an emulator.
+if [ "$TERM" = linux ] && [ -t 1 ]; then
+    [ -r ~/.config/spark-shell/console-colors ] && cat ~/.config/spark-shell/console-colors
+    printf '\033[?25h'
 fi
 
 # The greeting: once per interactive login on a terminal, never for a

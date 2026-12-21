@@ -61,6 +61,7 @@ pub struct Lock {
     pub answered: bool,
     /// The secure keyboard: it comes on a touch, in its own panel at the screen's foot.
     pub keypad: Keypad,
+    pub keys: spark_keyboard::standard::Keys,
 }
 
 impl Lock {
@@ -77,6 +78,7 @@ impl Lock {
             talking: false,
             answered: false,
             keypad: Keypad::default(),
+            keys: Default::default(),
         }
     }
 
@@ -101,6 +103,7 @@ impl Lock {
         self.step = Step::None;
         self.note = None;
         self.answer.clear();
+        self.keys = Default::default();
         self.keypad = Keypad::default();
         self.talking = false;
         Some(Action::Rest)
@@ -204,6 +207,7 @@ impl Lock {
 
     /// A key of the keyboard (the real one): the panel goes, nothing else moves.
     pub fn typed(&mut self) {
+        self.keys = Default::default();
         self.keypad.shown = false;
     }
 
@@ -214,6 +218,7 @@ impl Lock {
 
     /// PAM's next turn: what run.rs does next, if anything.
     pub fn turn(&mut self, t: Turn) -> Option<Action> {
+        self.keys = Default::default();
         self.busy = None;
         if matches!(self.note, Some(Note::Plain(ref n)) if n == CHECKING) {
             self.note = None;
@@ -283,6 +288,7 @@ impl Lock {
         self.stage = Stage::Vault;
         self.answer.clear();
         self.note = None;
+        self.keys = Default::default();
         self.keypad.ask(false);
         self.step = Step::Field {
             prompt: VAULT.into(),
