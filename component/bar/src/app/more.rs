@@ -36,12 +36,12 @@ impl App {
             self.draw_keyer(oi);
             return;
         };
-        let (sw, sh) = self.outputs.info(&o.output).and_then(|i| i.logical_size).unwrap_or((o.width, 480));
+        let (sw, sh) = o.catcher.as_ref().and_then(|c| c.usable).unwrap_or((o.width, self.m.height.max(44)));
         let rows = Self::rows(&self.modules, &self.outs[oi].layout);
         let row = self.m.height.max(44);
         let cell = self.m.cell;
         let side = self.cfg.edge.side();
-        let w = (cell * 36).min(if side { sw - o.layout.width } else { sw }).max(1);
+        let w = (cell * 36).min(sw).max(1);
         let n = rows.len() + 1;
         let at = rows
             .iter()
@@ -49,9 +49,11 @@ impl App {
             .unwrap_or(if menu.selected == "bar" { n - 1 } else { 0 });
         menu.selected = rows.get(at).map_or("bar", |m| &m.name).into();
         menu.width = w;
-        menu.visible = n.min(((sh - self.m.height) / row - 1).max(1) as usize);
+        let slots = (sh / row).max(1);
+        let hint_row = i32::from(slots > 1);
+        menu.visible = n.min((slots - hint_row) as usize);
         menu.first = menu.first.min(n - menu.visible).clamp((at + 1).saturating_sub(menu.visible), at);
-        let h = row * (menu.visible as i32 + 1);
+        let h = (row * (menu.visible as i32 + hint_row)).min(sh);
         let scale = o.scale.max(1);
         let (bw, bh) = (w * scale, h * scale);
         let Ok((buf, data)) = self.pool.create_buffer(bw, bh, bw * 4, wl_shm::Format::Argb8888) else {
@@ -95,7 +97,9 @@ impl App {
             c.text(cell as f64, y, (w - right - cell).max(0) as f64, row as f64, &label, look.fg, focus, 1.);
             c.text((w - right) as f64, y, right as f64, row as f64, &value, look.fg, false, 1.);
         }
-        c.text(cell as f64, (h - row) as f64, (w - cell) as f64, row as f64, hint, look.muted, false, 1.);
+        if hint_row != 0 {
+            c.text(cell as f64, (h - row) as f64, (w - cell) as f64, row as f64, hint, look.muted, false, 1.);
+        }
         drop(c);
         if side {
             l.set_anchor(anchor(self.cfg.edge) | Anchor::TOP);
