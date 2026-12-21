@@ -2,6 +2,18 @@
 # rendered by spark-shell from templates/login/window -- spark-shell off login removes it
 # The login screen's window. When it closes (a login, or the window
 # gone), sway ends, and greetd starts the session or the screen again.
+# The desktop watcher is not running here. Recover before the form opens
+# and on hotplug while it is open. The subscription ends with this sway.
+recover() {
+    port=$(swaymsg -t get_outputs 2>/dev/null | jq -r -f /@LOGIN_ETC@/recover.jq 2>/dev/null) || return 0
+    [ -z "$port" ] || swaymsg -- output "$port" enable >/dev/null 2>&1 || :
+}
+if [ "${1:-}" = --watch ]; then
+    swaymsg -r -t subscribe -m '["output"]' 2>/dev/null | while IFS= read -r _; do recover; done
+    exit 0
+fi
+recover
+
 # The window opens on the main screen: the one Settings > Display named
 # (screens.conf's workspace 1, #135), else the one at 0 0 (screens.conf
 # sets the others beside it): sway opens a window where the focus is.

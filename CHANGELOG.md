@@ -1,5 +1,9 @@
 # Changelog
 
+## vnext
+
+- the built-in screen comes back at login and on the desktop when unplugging the last monitor leaves every screen off.
+
 ## v0.233
 
 - drag the keyboard by its grip to float or snap it. tap the square to put it back at the foot.

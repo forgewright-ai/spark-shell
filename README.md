@@ -126,7 +126,10 @@ An interrupted or timed-out operation may have changed state: inspect it
 before retrying. A failed undo remains available in the CLI journal.
 
 Screens sit edge to edge: one turned off, unplugged or resized leaves no
-gap, and one that comes back takes its place again. Each screen has its
+gap, and one that comes back takes its place again. If unplugging the
+last monitor or starting up leaves every screen disabled, login and the
+desktop turn one back on, preferring the built-in screen. This leaves
+your saved on/off choices alone. Each screen has its
 own brightness, through its backlight or DDC/CI (ddcutil). A screen can
 show another's picture through wl-mirror. Resolution, refresh rate,
 variable refresh rate and HDR are set apart, the last two only where the
