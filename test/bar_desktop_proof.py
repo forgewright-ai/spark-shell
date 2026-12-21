@@ -2877,8 +2877,8 @@ def accessibility(d):
     good, saw = seen(lambda: (lambda strip: (strip.part(0, 0, left, high).data == rest_strip.part(0, 0, left, high).data and strip.runs(inset, ground) == [plate_run], strip.runs(inset, ground)))(d.strip()))
     ok(good, "the plate does not change under the pointer: the menu and the run are the pixels they are at rest, and nothing is lit", saw)
     d.over(mark)
-    good, saw = seen(lambda: (lambda strip: (strip.box(mark.x + 1, 2 * inset + 1, lit) == (mark.x, inset, mark.w, high - 2 * inset), strip.box(mark.x + 1, 2 * inset + 1, lit)))(d.strip()))
-    ok(good, "the menu stands on a chip of the lit tone too, its width and half a cell at each side", saw)
+    good, saw = seen(lambda: (lambda strip: (strip.box(mark.x + 1, inset, lit) == (mark.x, inset, mark.w, high - 2 * inset), strip.box(mark.x + 1, inset, lit)))(d.strip()))
+    ok(good, "the menu stands on a chip of the lit tone too, its full hit width above the hamburger strokes", saw)
     d.away()
     # the keys' order, and their line
     d.shell("bar", "keys")
