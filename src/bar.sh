@@ -745,6 +745,7 @@ bar_click() {   # bar_click NAME INSTANCE BUTTON RELX WIDTH X [OUTPUT]; 4 and 5 
         # the bar dragged to its screen's other half and let go: it stands there, kept in the config. Run in a session
         # of its own: the bar it moves is this loop's own, and ends it
         bar:top:1|bar:bottom:1|bar:left:1|bar:right:1) apart sh "$REPO/spark-shell" bar "$2" </dev/null >/dev/null 2>&1 & ;;
+        bar:name:1) bar_panel_open bar ;;   # Bar settings in More
         bar:*) ;;
         menu:*:1) bar_panel_open '' ;;
         # the right button on a module of spark's bar, and F9 with the keys on it: home's bar section, where its row
