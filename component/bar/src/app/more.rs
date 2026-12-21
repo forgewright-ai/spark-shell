@@ -109,6 +109,9 @@ impl App {
             l.set_anchor(anchor(self.cfg.edge) | Anchor::LEFT);
             l.set_margin(0, 0, 0, (o.layout.targets[index].rect.x - w / 2).clamp(0, sw - w));
         }
+        // Keep the list above the transparent outside-click catcher. Sway
+        // versions differ in how they pick between surfaces on the same layer.
+        l.set_layer(Layer::Overlay);
         l.set_size(w as u32, h as u32);
         let surface = l.wl_surface();
         surface.set_input_region(None);

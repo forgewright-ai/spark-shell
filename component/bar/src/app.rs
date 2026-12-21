@@ -755,6 +755,7 @@ impl App {
         data[..4].fill(0);
         let surface = l.wl_surface().clone();
         surface.set_buffer_scale(1);
+        l.set_layer(Layer::Top);
         l.set_size(1, 1);
         if let Ok(region) = Region::new(&self.compositor) {
             surface.set_input_region(Some(region.wl_region()));
