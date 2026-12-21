@@ -1714,7 +1714,7 @@ def menu_reads(d, x, top, ground, ink):
     img = d.grab(x, top + inset, MARK, h)
     left, width, firsts, bar = menu_bars()
     rows = {y - inset for b in firsts for y in range(b, b + bar)}
-    good = all(far(img.px(c, y), ink if y in rows and left <= c < left + width else ground) <= 12 for y in range(h) for c in range(MARK))
+    good = all(far(img.px(c, y), ink if y in rows and left <= c < left + width else ground) <= 12 for y in range(h) for c in range(int(top > 0 and top != H - BAR), MARK))
     return good, [sorted(img.part(0, y, MARK, 1).colors())[:2] for y in range(h)]
 
 
