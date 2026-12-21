@@ -1,0 +1,15 @@
+binary 43cd838ab2d217fecb76216df9caeac0f7d108495946eab43f2fdf299a27d6ea
+received 3316030 registered
+native (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10580 kB', 'Pss:                5659 kB']
+received 3316030 sent
+click to activation 0.124 seconds
+received 3316030 registered
+integrated (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11372 kB', 'Pss:                6907 kB']
+received 3316030 sent
+click to activation 0.122 seconds
+after (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11400 kB', 'Pss:                6935 kB']
+stable True
+signals processed 3

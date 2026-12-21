@@ -1,0 +1,19 @@
+binary 43cd838ab2d217fecb76216df9caeac0f7d108495946eab43f2fdf299a27d6ea
+received 3255177 registered
+received 3255177 layout 1
+before (0, 0, 700, 1200) None 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11772 kB', 'Pss:                4689 kB']
+received 3255177 changed
+received 3255177 layout 2
+after (0, 0, 700, 1200) None 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11948 kB', 'Pss:                4753 kB']
+received 3255177 valid 2 clicked
+reopen (0, 0, 700, 1200) None 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               12128 kB', 'Pss:                4877 kB']
+disconnected (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 []
+mem ['Rss:               12128 kB', 'Pss:                4880 kB']
+registration tray-1 menu Some("/Menu") icon true retries 0
+layout 1 choices 1
+layout 1 choices 1
+event 2 reply 1
+layout 1 choices 1

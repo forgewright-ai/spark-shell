@@ -1,0 +1,98 @@
+binary 43cd838ab2d217fecb76216df9caeac0f7d108495946eab43f2fdf299a27d6ea
+native (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10580 kB', 'Pss:                4161 kB']
+inline (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11280 kB', 'Pss:                4699 kB']
+exported (0, 0, 700, 1200) None 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               12140 kB', 'Pss:                5393 kB']
+return (0, 0, 700, 1200) (6, 'con', 'org.keepassxc.KeePassXC', 'KeePassXC') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               12316 kB', 'Pss:                5515 kB']
+registration tray-1 menu Some("/MenuBar") icon true retries 0
+layout 1 choices 2
+event 3 reply 1
+rollback (0, 36, 700, 1164) (6, 'con', 'org.keepassxc.KeePassXC', 'KeePassXC') 1 []
+mem ['Rss:               11144 kB', 'Pss:                4824 kB']
+native-click (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               11144 kB', 'Pss:                4828 kB']
+handoff (0, 0, 700, 1200) (7, 'con', 'org.keepassxc.KeePassXC', 'KeePassXC') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11716 kB', 'Pss:                5402 kB']
+disabled (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 []
+mem ['Rss:               10864 kB', 'Pss:                5105 kB']
+baseline [('menu', (0, 0, 60, 44)), ('workspace:1', (0, 44, 60, 44)), ('workspace:2', (0, 88, 60, 44)), ('workspace:3', (0, 132, 60, 44)), ('workspace:4', (0, 176, 60, 44)), ('workspace:5', (0, 220, 60, 44)), ('lan.name', (0, 534, 60, 44)), ('bt.name', (0, 588, 60, 44)), ('wifi.name', (0, 642, 60, 44)), ('mic.name', (0, 696, 60, 44)), ('out.name', (0, 750, 60, 44)), ('out.gauge', (0, 794, 60, 44)), ('out.pct', (0, 838, 60, 44)), ('kb.name', (0, 892, 60, 44)), ('kb.text', (0, 936, 60, 44)), ('bat.name', (0, 980, 60, 44)), ('bat.text', (0, 1024, 60, 44)), ('clock.text', (0, 1068, 60, 44)), ('notifications.name', (0, 1112, 60, 44))]
+received 3217157 ready
+received 3217218 registered
+received 3217157 item joins
+received 3217157 host joins
+external (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11684 kB', 'Pss:                5373 kB']
+received 3217218 activated
+received 3217218 registered
+recovered (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11848 kB', 'Pss:                7475 kB']
+received 3217218 activated
+host joined 0 true
+registration tray-1 menu None icon true retries 0
+watcher 0 recovered true
+registration tray-1 menu None icon true retries 0
+received 3217218 scroll -120 vertical
+dbus-daemon[3195402]: [session uid=1000 pid=3195402 pidfd=4] Successfully activated service 'org.a11y.Bus'
+received 3219749 registered
+dbus-daemon[3219762]: Successfully activated service 'org.a11y.atspi.Registry'
+named-and-pixmap (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1112, 60, 44)), ('tray-2', (0, 1156, 60, 44))]
+mem ['Rss:               11848 kB', 'Pss:                5862 kB']
+received 3219749 context
+app-menu (0, 0, 700, 1200) (8, 'con', 'cmb-player.py', 'Tray item actions') 0 [('tray-1', (0, 1112, 60, 44)), ('tray-2', (0, 1156, 60, 44))]
+mem ['Rss:               11848 kB', 'Pss:                5570 kB']
+received 3219749 paused
+app-action (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1112, 60, 44)), ('tray-2', (0, 1156, 60, 44))]
+mem ['Rss:               11848 kB', 'Pss:                6421 kB']
+received 3221017 registered
+received 3221127 registered
+count-3 (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1068, 60, 44)), ('tray-3', (0, 1112, 60, 44)), ('tray-4', (0, 1156, 60, 44))]
+mem ['Rss:               11864 kB', 'Pss:                5591 kB']
+received 3221790 registered
+count-4 (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1024, 60, 44)), ('tray-3', (0, 1068, 60, 44)), ('tray-4', (0, 1112, 60, 44)), ('tray-5', (0, 1156, 60, 44))]
+mem ['Rss:               11864 kB', 'Pss:                5588 kB']
+received 3222278 registered
+received 3222344 registered
+received 3222475 registered
+received 3222560 registered
+count-8 (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 848, 60, 44)), ('tray-3', (0, 892, 60, 44)), ('tray-4', (0, 936, 60, 44)), ('tray-5', (0, 980, 60, 44)), ('tray-6', (0, 1024, 60, 44)), ('tray-7', (0, 1068, 60, 44)), ('tray-8', (0, 1112, 60, 44)), ('tray-9', (0, 1156, 60, 44))]
+mem ['Rss:               11904 kB', 'Pss:                6053 kB']
+compact (0, 0, 700, 740) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               11912 kB', 'Pss:                5665 kB']
+activation-only (0, 0, 700, 740) None 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               12644 kB', 'Pss:                6503 kB']
+received 3217218 activated
+list-secondary (0, 0, 700, 740) None 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               14444 kB', 'Pss:                8006 kB']
+received 3217218 secondary
+list-context (0, 0, 700, 740) None 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               14444 kB', 'Pss:                7401 kB']
+received 3217218 context
+stable (0, 0, 700, 740) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               14444 kB', 'Pss:                7355 kB']
+single-list (0, 0, 700, 740) None 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               14444 kB', 'Pss:                7299 kB']
+received 3217218 scroll -120 vertical
+received 3217218 scroll 120 vertical
+received 3217218 activated
+gone (0, 0, 700, 740) (5, 'con', 'foot', 'rail-proof') 0 []
+mem ['Rss:               14444 kB', 'Pss:                7229 kB']
+restored (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 []
+mem ['Rss:               14288 kB', 'Pss:                7071 kB']
+final [('menu', (0, 0, 60, 44)), ('workspace:1', (0, 44, 60, 44)), ('workspace:2', (0, 88, 60, 44)), ('workspace:3', (0, 132, 60, 44)), ('workspace:4', (0, 176, 60, 44)), ('workspace:5', (0, 220, 60, 44)), ('lan.name', (0, 534, 60, 44)), ('bt.name', (0, 588, 60, 44)), ('wifi.name', (0, 642, 60, 44)), ('mic.name', (0, 696, 60, 44)), ('out.name', (0, 750, 60, 44)), ('out.gauge', (0, 794, 60, 44)), ('out.pct', (0, 838, 60, 44)), ('kb.name', (0, 892, 60, 44)), ('kb.text', (0, 936, 60, 44)), ('bat.name', (0, 980, 60, 44)), ('bat.text', (0, 1024, 60, 44)), ('clock.text', (0, 1068, 60, 44)), ('notifications.name', (0, 1112, 60, 44))]
+same empty geometry True settings True
+COMBINED PASS
+host joined 0 true
+registration tray-1 menu None icon true retries 0
+watcher 0 recovered true
+registration tray-1 menu None icon true retries 0
+registration tray-2 menu None icon true retries 0
+registration tray-3 menu None icon true retries 0
+registration tray-4 menu None icon true retries 0
+registration tray-5 menu None icon true retries 0
+registration tray-6 menu None icon true retries 0
+registration tray-7 menu None icon true retries 0
+registration tray-8 menu None icon true retries 0
+registration tray-9 menu None icon true retries 0

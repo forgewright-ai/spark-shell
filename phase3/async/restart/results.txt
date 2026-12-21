@@ -1,0 +1,64 @@
+binary 43cd838ab2d217fecb76216df9caeac0f7d108495946eab43f2fdf299a27d6ea
+18395.021 received 3239814 registered
+18395.591 received 3240100 registered
+18395.591 received 3240100 busy
+18395.79 received 3240193 registered
+new registration to visible seconds 0.282
+18396.085 received 3240209 registered
+replacement (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1112, 60, 44)), ('tray-4', (0, 1156, 60, 44))]
+mem ['Rss:               11408 kB', 'Pss:                5101 kB']
+18397.157 received 3240209 activated
+18399.997 received 3240226 registered
+18399.998 received 3240227 registered
+18399.998 received 3240228 registered
+18399.998 received 3240229 registered
+18399.998 received 3240230 registered
+18399.998 received 3240231 registered
+18399.998 received 3240232 registered
+18400.011 received 3240233 registered
+18400.181 received 3240234 registered
+18400.425 received 3240235 registered
+18400.425 received 3240236 registered
+18400.425 received 3240237 registered
+18400.425 received 3240238 registered
+18400.425 received 3240239 registered
+18400.448 received 3240240 registered
+18400.448 received 3240241 registered
+18400.448 received 3240242 registered
+18400.448 received 3240243 registered
+18400.448 received 3240244 registered
+18400.448 received 3240245 registered
+held (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1112, 60, 44)), ('tray-4', (0, 1156, 60, 44))]
+mem ['Rss:               11508 kB', 'Pss:                5130 kB']
+18401.734 received 3240209 activated
+open (0, 0, 700, 1200) None 0 [('tray', (0, 1156, 60, 44))]
+mem ['Rss:               14112 kB', 'Pss:                6449 kB']
+frozen (0, 0, 700, 1200) None 0 [('tray', (0, 1156, 60, 44))]
+mem ['Rss:               14116 kB', 'Pss:                6506 kB']
+stable (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (0, 1156, 60, 44))]
+mem ['Rss:               15132 kB', 'Pss:                7162 kB']
+settled (0, 0, 700, 1250) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1162, 60, 44)), ('tray-4', (0, 1206, 60, 44))]
+mem ['Rss:               15132 kB', 'Pss:                7075 kB']
+18409.055 received 3240209 activated
+18409.187 received 3239814 activated
+empty (0, 0, 700, 1250) (5, 'con', 'foot', 'rail-proof') 0 []
+mem ['Rss:               15144 kB', 'Pss:                8362 kB']
+RESTART PASS
+ay-7 menu None icon true retries 0
+registration tray-8 menu None icon true retries 0
+registration tray-9 menu None icon true retries 0
+registration tray-10 menu None icon true retries 0
+registration tray-11 menu None icon true retries 0
+registration tray-12 menu None icon true retries 0
+registration tray-13 menu None icon true retries 0
+registration tray-14 menu None icon true retries 0
+registration tray-15 menu None icon true retries 0
+registration tray-16 menu None icon true retries 0
+registration tray-17 menu None icon true retries 0
+registration tray-18 menu None icon true retries 0
+registration tray-19 menu None icon true retries 0
+registration tray-20 menu None icon true retries 0
+registration tray-21 menu None icon true retries 0
+registration tray-22 menu None icon true retries 0
+registration tray-23 menu None icon true retries 0
+registration tray-24 menu None icon true retries 0

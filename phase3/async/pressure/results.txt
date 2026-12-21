@@ -1,0 +1,40 @@
+binary 43cd838ab2d217fecb76216df9caeac0f7d108495946eab43f2fdf299a27d6ea
+700 empty [('mic.name', (280, 0, 20, 36), 'records'), ('more', (370, 0, 10, 36), 'ok'), ('bat.name', (480, 0, 20, 36), 'wrong')]
+560 empty [('mic.name', (440, 0, 20, 36), 'records'), ('more', (490, 0, 10, 36), 'ok'), ('bat.name', (530, 0, 20, 36), 'wrong')]
+510 empty [('mic.name', (390, 0, 20, 36), 'records'), ('more', (440, 0, 10, 36), 'ok'), ('bat.name', (480, 0, 20, 36), 'wrong')]
+490 empty [('mic.name', (370, 0, 20, 36), 'records'), ('more', (420, 0, 10, 36), 'ok'), ('bat.name', (460, 0, 20, 36), 'wrong')]
+460 empty [('mic.name', (340, 0, 20, 36), 'records'), ('more', (390, 0, 10, 36), 'ok'), ('bat.name', (430, 0, 20, 36), 'wrong')]
+440 empty [('mic.name', (320, 0, 20, 36), 'records'), ('more', (370, 0, 10, 36), 'ok'), ('bat.name', (410, 0, 20, 36), 'wrong')]
+410 empty [('mic.name', (290, 0, 20, 36), 'records'), ('more', (340, 0, 10, 36), 'ok'), ('bat.name', (380, 0, 20, 36), 'wrong')]
+390 empty [('mic.name', (270, 0, 20, 36), 'records'), ('more', (320, 0, 10, 36), 'ok'), ('bat.name', (360, 0, 20, 36), 'wrong')]
+350 empty [('mic.name', (230, 0, 20, 36), 'records'), ('more', (280, 0, 10, 36), 'ok'), ('bat.name', (320, 0, 20, 36), 'wrong')]
+320 empty []
+received 3279634 registered
+received 3279653 registered
+received 3279665 registered
+received 3279666 registered
+received 3279670 registered
+received 3279672 registered
+received 3279674 registered
+received 3279678 registered
+700 busy [('mic.name', (226, 0, 20, 36), 'records'), ('more', (316, 0, 10, 36), 'ok'), ('bat.name', (426, 0, 20, 36), 'wrong'), ('tray', (656, 0, 44, 36), 'ok')]
+560 busy [('mic.name', (386, 0, 20, 36), 'records'), ('more', (436, 0, 10, 36), 'ok'), ('bat.name', (476, 0, 20, 36), 'wrong'), ('tray', (516, 0, 44, 36), 'ok')]
+510 busy [('mic.name', (336, 0, 20, 36), 'records'), ('more', (386, 0, 10, 36), 'ok'), ('bat.name', (426, 0, 20, 36), 'wrong'), ('tray', (466, 0, 44, 36), 'ok')]
+490 busy [('mic.name', (316, 0, 20, 36), 'records'), ('more', (366, 0, 10, 36), 'ok'), ('bat.name', (406, 0, 20, 36), 'wrong'), ('tray', (446, 0, 44, 36), 'ok')]
+460 busy [('mic.name', (286, 0, 20, 36), 'records'), ('more', (336, 0, 10, 36), 'ok'), ('bat.name', (376, 0, 20, 36), 'wrong'), ('tray', (416, 0, 44, 36), 'ok')]
+440 busy [('mic.name', (266, 0, 20, 36), 'records'), ('more', (316, 0, 10, 36), 'ok'), ('bat.name', (356, 0, 20, 36), 'wrong'), ('tray', (396, 0, 44, 36), 'ok')]
+410 busy [('mic.name', (236, 0, 20, 36), 'records'), ('more', (286, 0, 10, 36), 'ok'), ('bat.name', (326, 0, 20, 36), 'wrong'), ('tray', (366, 0, 44, 36), 'ok')]
+390 busy [('mic.name', (216, 0, 20, 36), 'records'), ('more', (266, 0, 10, 36), 'ok'), ('bat.name', (306, 0, 20, 36), 'wrong'), ('tray', (346, 0, 44, 36), 'ok')]
+350 busy [('mic.name', (176, 0, 20, 36), 'records'), ('more', (226, 0, 10, 36), 'ok'), ('bat.name', (266, 0, 20, 36), 'wrong'), ('tray', (306, 0, 44, 36), 'ok')]
+320 busy [('mic.name', (146, 0, 20, 36), 'records'), ('more', (196, 0, 10, 36), 'ok'), ('bat.name', (236, 0, 20, 36), 'wrong'), ('tray', (276, 0, 44, 36), 'ok')]
+minimum rail left [('menu', (0, 0, 60, 44)), ('workspace:1', (0, 44, 60, 44)), ('mic.name', (0, 88, 60, 44)), ('more', (0, 132, 60, 44)), ('bat.name', (0, 176, 60, 44)), ('tray', (0, 220, 60, 44))]
+minimum rail right [('menu', (0, 0, 60, 44)), ('workspace:1', (0, 44, 60, 44)), ('mic.name', (0, 88, 60, 44)), ('more', (0, 132, 60, 44)), ('bat.name', (0, 176, 60, 44)), ('tray', (0, 220, 60, 44))]
+PRESSURE PASS
+registration tray-1 menu None icon true retries 0
+registration tray-2 menu None icon true retries 0
+registration tray-4 menu None icon true retries 0
+registration tray-6 menu None icon true retries 0
+registration tray-8 menu None icon true retries 0
+registration tray-5 menu None icon true retries 0
+registration tray-7 menu None icon true retries 0
+registration tray-3 menu None icon true retries 0

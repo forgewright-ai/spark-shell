@@ -1,0 +1,30 @@
+binary 43cd838ab2d217fecb76216df9caeac0f7d108495946eab43f2fdf299a27d6ea
+received 3202019 registered
+native (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10572 kB', 'Pss:                4243 kB']
+received 3202829 registered
+received 3202829 busy
+received 3202019 activated
+native other app activation seconds 0.129
+received 3202829 resumed
+native-recovered (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10572 kB', 'Pss:                4324 kB']
+received 3202829 activated
+received 3202019 registered
+combined (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11380 kB', 'Pss:                4950 kB']
+received 3211347 registered
+received 3211347 busy
+received 3202019 activated
+combined other app activation seconds 0.126
+received 3211347 resumed
+combined-recovered (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1112, 60, 44)), ('tray-2', (0, 1156, 60, 44))]
+mem ['Rss:               11416 kB', 'Pss:                5172 kB']
+after 8s 2
+received 3211347 activated
+received 3211347 registered
+received 3202019 registered
+native-restored (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10576 kB', 'Pss:                4347 kB']
+received 3211347 activated
+received 3202019 activated

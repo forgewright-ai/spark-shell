@@ -1,0 +1,39 @@
+binary 43cd838ab2d217fecb76216df9caeac0f7d108495946eab43f2fdf299a27d6ea
+native (0, 36, 700, 1164) (5, 'con', 'foot', 'rail-proof') 1 []
+mem ['Rss:               10576 kB', 'Pss:                3778 kB']
+inline (0, 0, 700, 1200) (5, 'con', 'foot', 'rail-proof') 0 [('tray-1', (0, 1156, 60, 44))]
+mem ['Rss:               11276 kB', 'Pss:                4185 kB']
+received 3265669 registered
+received 3265858 registered
+received 3265951 registered
+received 3266103 registered
+received 3266223 registered
+received 3266441 registered
+received 3266564 registered
+list (0, 0, 700, 740) None 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               12456 kB', 'Pss:                4928 kB']
+primary (0, 0, 700, 740) (6, 'con', 'org.keepassxc.KeePassXC', 'KeePassXC') 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               13188 kB', 'Pss:                5275 kB']
+hidden (0, 0, 700, 740) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (0, 696, 60, 44))]
+mem ['Rss:               14272 kB', 'Pss:                6808 kB']
+keyboard (0, 0, 700, 496) (5, 'con', 'foot', 'rail-proof') 0 [('tray', (0, 452, 60, 44))]
+mem ['Rss:               14276 kB', 'Pss:                5882 kB']
+menu-list (0, 0, 700, 496) None 0 [('tray', (0, 452, 60, 44))]
+mem ['Rss:               14276 kB', 'Pss:                5845 kB']
+submenu (0, 0, 700, 496) None 0 [('tray', (0, 452, 60, 44))]
+mem ['Rss:               14276 kB', 'Pss:                5988 kB']
+opened (0, 0, 700, 496) (7, 'con', 'org.keepassxc.KeePassXC', 'KeePassXC') 0 [('tray', (0, 452, 60, 44))]
+mem ['Rss:               14276 kB', 'Pss:                5989 kB']
+unchanged True
+KEYS PASS
+registration tray-1 menu Some("/MenuBar") icon true retries 0
+registration tray-2 menu None icon true retries 0
+registration tray-3 menu None icon true retries 0
+registration tray-4 menu None icon true retries 0
+registration tray-5 menu None icon true retries 0
+registration tray-6 menu None icon true retries 0
+registration tray-7 menu None icon true retries 0
+registration tray-8 menu None icon true retries 0
+layout 1 choices 2
+event 3 reply 1
+The Wayland connection broke. Did the Wayland compositor die?

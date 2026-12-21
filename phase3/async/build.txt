@@ -1,0 +1,16 @@
+Base c6ffe527a987ce9c7cbcec98599da1a6e30a1c1d
+Source 3a675a08aa1c34a27b965ac20c816020006e67a2
+Tree ced24e69ccbdd3f76f198799739bcd271ef3354b
+x86_64 Debian 12 pinned release via test/bar_build.sh
+SHA256 43cd838ab2d217fecb76216df9caeac0f7d108495946eab43f2fdf299a27d6ea
+1463592
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+1556632
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+test result: ok. 193 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.48s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
