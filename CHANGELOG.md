@@ -2,6 +2,7 @@
 
 ## vnext
 
+- unlock uses the same touch keyboard as login, including the number pad for a pin.
 - drag the floating keyboard by its band, or turn the band off in settings and use the grip.
 - float, redock and hide are larger touch keys with their own signs.
 - the login keyboard has the desktop keyboard's solid background, including the space between keys.

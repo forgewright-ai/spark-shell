@@ -333,6 +333,8 @@ away. Drag the grip or the floating keyboard's band to move it. Hold
 near an edge to see where it will snap. Turn **floating keyboard band**
 off in **settings > keyboard** to use the grip alone.
 It remembers the last place that fits until you sign out.
+Login and unlock use the same keys in a fixed panel. A PIN prompt
+starts with a number pad. Both screens handle input locally.
 
 The keyboard takes up to 33% of the screen's height. It has a 65% layout
 across and a 60% layout upright. Tap fn, then a key from 1 through = for
