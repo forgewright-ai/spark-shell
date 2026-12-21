@@ -201,6 +201,7 @@ struct Pressed {
     module: Option<String>,
     /// The press is on the group's grip: it drags the whole group.
     group: bool,
+    borrowed_keys: bool,
     drag: bool,
     /// What a drop now would move; none while everything would stand as it does.
     to: Option<Move>,
@@ -966,6 +967,15 @@ impl App {
             return;
         };
         let Some(k) = self.kb.key(code) else { return };
+        if self.pointer.as_ref().and_then(|p| p.part.as_ref()).is_some_and(|h| h.drag) {
+            if k == bar::Key::Escape {
+                if self.pointer.as_mut().and_then(|p| p.part.take()).is_some_and(|h| h.borrowed_keys) {
+                    self.keys_off();
+                }
+                self.dirty = true;
+            }
+            return;
+        }
         if self.outs[oi].menu.is_some() {
             self.menu_input(oi, k, None);
             return;
@@ -1811,10 +1821,13 @@ impl App {
                 }
                 PointerEventKind::Leave { .. } => {
                     if let Some(p) = self.pointer.as_mut() {
-                        if p.part.take().is_some_and(|h| h.drag) {
-                            self.dirty = true;
-                        }
                         (p.out, p.held) = (None, None);
+                        if let Some(h) = p.part.take().filter(|h| h.drag) {
+                            self.dirty = true;
+                            if h.borrowed_keys {
+                                self.keys_off();
+                            }
+                        }
                     }
                     self.hover(None);
                 }
@@ -1841,8 +1854,13 @@ impl App {
                     // are the bar's own: a press on them stays a click however far the pointer goes
                     if let Some(held) = p.part.as_mut() {
                         let (dx, dy) = (ev.position.0 - held.at.0, ev.position.1 - held.at.1);
-                        held.drag |= held.id.is_empty() && held.module.is_some() && dx.hypot(dy) >= bar::DRAG_START;
+                        let begin = !held.drag && held.id.is_empty() && held.module.is_some() && dx.hypot(dy) >= bar::DRAG_START;
+                        held.drag |= begin;
                         if held.drag {
+                            if begin && self.keys.is_none() {
+                                held.borrowed_keys = true;
+                                self.take_keys(self.outs[oi].name.clone(), None);
+                            }
                             self.shape(Cursor::Grab);
                             self.drag_to(ev.position.0);
                             continue;
@@ -1882,6 +1900,7 @@ impl App {
                     });
                     if let Some(first) = grip {
                         let held = Pressed {
+                            borrowed_keys: false,
                             out: oi,
                             at: ev.position,
                             id: String::new(),
@@ -1905,6 +1924,7 @@ impl App {
                         let (t, name) = (&lay.targets[i], lay.part(i).map(|(m, _)| m.to_string()));
                         let movable = name.filter(|n| self.modules.iter().any(|m| m.name == *n && m.group != bar::TIME));
                         let held = Pressed {
+                            borrowed_keys: false,
                             out: oi,
                             at: ev.position,
                             id: t.id.clone(),
@@ -1954,6 +1974,9 @@ impl App {
                     // drop moves something
                     if let Some(held) = self.pointer.as_mut().and_then(|p| p.part.take()) {
                         if held.drag {
+                            if held.borrowed_keys {
+                                self.keys_off();
+                            }
                             self.dirty = true;
                             if let Some(mv) = held.to.filter(|_| {
                                 oi == held.out
