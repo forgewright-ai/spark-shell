@@ -97,6 +97,29 @@ def current(cache=False):
     return colors
 
 
+def desktop_ground(colors):
+    # The kernel exposes the VT before Sway returns to the wrapper.
+    # Refresh slot zero under graphics, never on a text console. If
+    # tty1 belongs to someone else the wrapper handles its own fd.
+    if (ETC != "/etc/spark-shell/login" or not os.getuid()
+            or os.environ.get("SPARK_LOGIN_VT") != "1" or not os.environ.get("SWAYSOCK")):
+        return
+    try:
+        import fcntl
+        fd = os.open("/dev/tty1", os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        try:
+            info = os.fstat(fd)
+            if info.st_uid != os.getuid() or not stat.S_ISCHR(info.st_mode) or info.st_rdev != os.makedev(4, 1):
+                return
+            mode = fcntl.ioctl(fd, 0x4B3B, bytes(4))  # KDGETMODE
+            if int.from_bytes(mode, sys.byteorder) == 1:  # KD_GRAPHICS
+                os.write(fd, b"\033]P0" + colors[:6].encode("ascii") + b"\033[2J\033[H\033[?25l")
+        finally:
+            os.close(fd)
+    except (OSError, ImportError):
+        pass
+
+
 def main(action, *args):
     uid = os.getuid()
     if action == "owner":
@@ -107,7 +130,9 @@ def main(action, *args):
         who = identity(uid)
         if not installed("colors").startswith(who + " "):
             raise ValueError
-        replace(f"{STORE}/{uid}/palette", checked(" ".join(args)), 0o644)
+        colors = checked(" ".join(args))
+        replace(f"{STORE}/{uid}/palette", colors, 0o644)
+        desktop_ground(colors)
     elif action == "initial":
         colors = checked(" ".join(args))
         replace(f"{STORE}/{uid}/palette", colors, 0o644)

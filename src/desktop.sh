@@ -957,9 +957,12 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     # Keep tty1 clean even if a child writes to stdout during teardown.
     # Other consoles still belong to their shells.
     if [ -n "$_managed_ground" ]; then
+        export SPARK_LOGIN_VT=1
         # shellcheck disable=SC2086
         wm_start $CONFIG_UNSET $_bus >"$log_dir/$WM_NAME.log" 2>&1 || st=$?
-        printf '%s\033[2J\033[H\033[?25l' "$_managed_ground"
+        # Apply may already have changed slot zero under Sway. Never
+        # replay the old login color when the compositor lets go.
+        printf '\033[2J\033[H\033[?25l'
     else
         # shellcheck disable=SC2086
         wm_start $CONFIG_UNSET $_bus 2>"$log_dir/$WM_NAME.log" || st=$?

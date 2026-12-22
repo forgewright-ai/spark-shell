@@ -11804,6 +11804,23 @@ palette.write_text("f"*65536)
 assert colors("session").stdout.strip() == saved
 assert colors("publish", *saved.split()).returncode == 0
 assert palette.read_text() == saved and policy.read_text() == original
+# No device is opened in this test. Only our own managed graphics VT can
+# be repainted before Sway lets go. Text mode and another owner are inert.
+import runpy, stat
+from unittest.mock import patch
+ground = runpy.run_path(str(etc / "colors.py"))["desktop_ground"]
+ground.__globals__["ETC"] = "/etc/spark-shell/login"
+with patch.dict(os.environ, SPARK_LOGIN_VT="1", SWAYSOCK="fixture"), patch("os.getuid", return_value=1000), \
+     patch("os.open", return_value=42) as opened, patch("os.close"), patch("os.fstat") as info, \
+     patch("fcntl.ioctl") as mode, patch("os.write") as write:
+    info.return_value.st_mode = stat.S_IFCHR
+    info.return_value.st_rdev = os.makedev(4, 1)
+    for uid, graphics in [(1001, 1), (1000, 0), (1000, 1)]:
+        info.return_value.st_uid = uid
+        mode.return_value = graphics.to_bytes(4, sys.byteorder)
+        ground(saved)
+    assert opened.call_args[0][0] == "/dev/tty1"
+    write.assert_called_once_with(42, b"\033]P0" + saved[:6].encode() + b"\033[2J\033[H\033[?25l")
 PY
     then ok "the greeter admits bounded readable colors only, refuses another account and keeps its last palette across malformed files, links and pipes"
     else bad "sign-in data boundary"; fi
