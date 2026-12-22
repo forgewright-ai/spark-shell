@@ -32,6 +32,7 @@
 - In full screen a setting's rows beside the list stand at one value
 - A long topic of help beside its key takes a third line where two do
 - Delete removes nothing while a folder is picked or a file is attached;
+- Ctrl+Z pressed while an action runs waits for it and keeps its undo.
 
 ## v0.234
 

@@ -8404,6 +8404,10 @@ impl App {
     /// drawn for it: a refusal lands in the reply row, a typed step's receipt too (#196).
     pub fn run(&mut self, step: Step) {
         if self.running.is_some() {
+            // an undo taken to run stays at hand: it waits as any step does, and is not lost
+            if step.who == Who::Undo && self.undo.is_none() {
+                self.undo = Some(step);
+            }
             return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
         }
         self.reply = None;

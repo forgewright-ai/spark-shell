@@ -2020,6 +2020,27 @@ fn delete_removes_nothing_while_a_folder_is_picked() {
     assert!(app.picking.is_some(), "the pick stays open");
 }
 
+#[test]
+fn undo_pressed_while_a_step_runs_waits_and_stays_at_hand() {
+    let (mut app, rx, calls) = started(vec![], vec![]);
+    with_pictures(&mut app, &rx);
+    light_row(&mut app, "report.pdf");
+    app.hint_key(HintKey::Trash);
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.undo.is_some()));
+    light_row(&mut app, "todo.txt");
+    app.hint_key(HintKey::Copy);
+    assert!(app.running.is_some());
+    let before = tool_calls(&calls).len();
+    app.undo_now();
+    assert_eq!(said(&app).as_deref(), Some("wait for the current action's result"));
+    assert_eq!(
+        app.undo.as_ref().map(|u| u.call.name.as_str()),
+        Some("files_restore"),
+        "the restore is still at hand"
+    );
+    assert_eq!(tool_calls(&calls).len(), before, "nothing more was sent");
+}
+
 // ---- v0.125.1: Space checks (#224); the rows' air (#223). F3 previews
 
 /// The rows of the list that take a check, by name, and whether each is checked.
