@@ -1,0 +1,7 @@
+(greetd:session): session opened for user proof(uid=1000) by (uid=0)
+(spark-shell-lock:auth): authentication failure; logname= uid=1000 euid=1000 tty= ruser= rhost=  user=proof
+(greetd:session): session closed for user proof
+(greetd-greeter:session): session opened for user _greetd(uid=1001) by (uid=0)
+(greetd:auth): authentication failure; logname= uid=0 euid=0 tty= ruser= rhost=  user=proof
+(greetd-greeter:session): session closed for user _greetd
+(greetd:session): session opened for user proof(uid=1000) by (uid=0)
