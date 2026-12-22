@@ -65,6 +65,10 @@ def native(program, *args, seconds=5):
         raise Refused(tr("the native print service did not answer")) from exc
     if result.returncode:
         said = (result.stdout + result.stderr).lower()
+        if program == "lpstat" and "operation not supported" in said:
+            raise Refused(tr("CUPS unsupported: use OS printer settings"))
+        if program == "lpstat" and "scheduler is not running" in said:
+            raise Refused(tr("CUPS unavailable: start or reconnect to CUPS"))
         if program == "lpstat" and any(phrase in said for phrase in ("no destinations added", "no system default destination")):
             return ""
         if any(phrase in said for phrase in ("forbidden", "not authorized", "unauthorized", "not-authorized")):

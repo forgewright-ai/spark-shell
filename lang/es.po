@@ -8876,6 +8876,21 @@ msgstr "impresoras: add admite una dirección y luego name= o driver="
 msgid "printers: option takes a printer, setting= and value="
 msgstr "impresoras: option admite una impresora, setting= y value="
 
+msgid "CUPS unavailable: start or reconnect to CUPS"
+msgstr "CUPS no disponible: inicia o reconecta CUPS"
+
+msgid "CUPS tools missing: install the CUPS client"
+msgstr "Faltan herramientas: instala el cliente CUPS"
+
+msgid "CUPS unavailable: check OS printer settings"
+msgstr "CUPS no disponible: revisa los ajustes de impresión"
+
+msgid "CUPS client missing"
+msgstr "Falta el cliente CUPS"
+
+msgid "CUPS unsupported: use OS printer settings"
+msgstr "CUPS no compatible: usa los ajustes de impresión"
+
 msgid "no print service answers"
 msgstr "ningún servicio de impresión responde"
 

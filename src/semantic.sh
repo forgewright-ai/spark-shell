@@ -131,7 +131,7 @@ mcp_off() {   # off: our lines off spark's MCP list; a server of yours stays
 }
 dialog_sections() {   # dialog_sections [FIRST] -> the providers the dialog starts, FIRST on top
     _dsn='spark|undo|glance|chat'; [ "${1:-}" != undo ] || _dsn='spark|glance|chat'   # undo is a page only where it is asked for
-    panel_sections "${1:-glance}" | grep -vxE "$_dsn" || :
+    panel_sections "${1:-glance}" dialog | grep -vxE "$_dsn" || :
 }
 cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or a section
     if [ "${SPARK_DIALOG_WINDOW:-}" = 1 ] && [ "${1:-}" != chat ] && [ -t 0 ] && [ -t 1 ]; then
