@@ -35,13 +35,14 @@ pub fn sum(text: &str, mark: char) -> Option<Calc> {
     worked(text, mark, false)
 }
 
-/// The sum worked out. On Home a number written wrong is a reason only beside an operator: alone it is no sum
-/// (192.0.2.249, a version, a dotted date), so no row stands over what the words find.
+/// The sum worked out. On Home a number written wrong is a reason only beside an operator, or where it is one number
+/// with a thousands mark (1,000): any other alone is no sum (192.0.2.249, a version, a dotted date), so no row
+/// stands over what the words find.
 fn worked(text: &str, mark: char, home: bool) -> Option<Calc> {
     let (tokens, bad) = tokens(text, mark)?;
     let operator = tokens.iter().any(Token::is_operator);
     if let Some(why) = bad {
-        return (operator || !home).then_some(Calc::Reason(why));
+        return (operator || !home || grouped(text.trim(), mark)).then_some(Calc::Reason(why));
     }
     if !operator {
         return None; // a lone number: no sum
@@ -107,6 +108,17 @@ fn searched(text: &str) -> bool {
         || (slashes.len() >= 3 && numbers(&slashes))
         || (bare.contains(' ') && numbers(&spaced))
         || (dotted.len() >= 3 && numbers(&dotted))
+}
+
+/// One number written with a thousands mark: one to three digits, then threes, and places after the decimal mark.
+fn grouped(text: &str, mark: char) -> bool {
+    let other = if mark == ',' { '.' } else { ',' };
+    let digits = |w: &str| w.chars().all(|c| c.is_ascii_digit());
+    let (whole, part) = text.split_once(mark).unwrap_or((text, ""));
+    let mut groups = whole.split(other);
+    let first = groups.next().unwrap_or("");
+    let rest: Vec<&str> = groups.collect();
+    (1..=3).contains(&first.len()) && digits(first) && !rest.is_empty() && rest.iter().all(|g| g.len() == 3 && digits(g)) && digits(part)
 }
 
 fn tr(msg: &str) -> String {
@@ -834,6 +846,7 @@ mod tests {
         assert_eq!(reason("99^99").as_deref(), Some("the power is too large"));
         assert_eq!(reason("sqrt -4").as_deref(), Some("a number below zero has no square root"));
         assert_eq!(reason("1,000 + 1").as_deref(), Some("leave the thousands mark out"));
+        assert_eq!(reason("1,000").as_deref(), Some("leave the thousands mark out"));
         assert!(reason(&format!("{} * 2", "9".repeat(31))).is_some(), "a number past 30 digits");
         assert!(
             reason(&format!("{} * {}", "9".repeat(20), "9".repeat(20))).is_some(),
@@ -1067,8 +1080,11 @@ mod tests {
             "192.0.2.249",
             "203.0.113.7",
             "0.231.9",
-            "1,000",
-            "1,000,000",
+            "1,00",
+            "1,0000",
+            "1,000,00",
+            "1234,000",
+            "1.000.5",
             "+1 555 123 4567",
             "555 123 4567",
             "+55 11 91234-5678",
@@ -1078,7 +1094,7 @@ mod tests {
         ] {
             assert_eq!(calc(text, '.'), None, "{text:?}");
         }
-        for text in ["19.12.2026", "0.231.9", "192.0.2.249", "1.000", "+19.12.2026", "+1 555 123 4567"] {
+        for text in ["19.12.2026", "0.231.9", "192.0.2.249", "1.00", "+19.12.2026", "+1 555 123 4567"] {
             assert_eq!(calc(text, ','), None, "{text:?} with a comma for the mark");
         }
         for (sum, want) in [
@@ -1099,6 +1115,12 @@ mod tests {
         assert_eq!(reason("192.0.2.249 - 192.0.2.1").as_deref(), Some("a number has one decimal mark at most"));
         assert_eq!(reason("1 + 2 3").as_deref(), Some("an operator is missing between two numbers"));
         assert_eq!(calc("1.000 + 1", ','), Some(Calc::Reason("leave the thousands mark out".into())));
+        // one number with a thousands mark still says why, as before
+        for text in ["1,000", "1,000,000", "12,345.67", "999,999"] {
+            assert_eq!(reason(text).as_deref(), Some("leave the thousands mark out"), "{text}");
+        }
+        assert_eq!(calc("1.000", ','), Some(Calc::Reason("leave the thousands mark out".into())));
+        assert_eq!(calc("1.234.567,89", ','), Some(Calc::Reason("leave the thousands mark out".into())));
         assert_eq!(sum("1,000", '.'), Some(Calc::Reason("leave the thousands mark out".into())));
         assert_eq!(sum("192.0.2.249", '.'), Some(Calc::Reason("a number has one decimal mark at most".into())));
     }
