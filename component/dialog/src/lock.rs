@@ -282,15 +282,185 @@ fn cover(img: &Image, w: u32, h: u32) -> Image {
     let (iw, ih) = (img.w as f64, img.h as f64);
     let k = (w as f64 / iw).max(h as f64 / ih);
     let (cw, ch) = ((w as f64 / k).round().max(1.0) as u32, (h as f64 / k).round().max(1.0) as u32);
-    let (x0, y0) = ((img.w.saturating_sub(cw)) / 2, (img.h.saturating_sub(ch)) / 2);
-    let mut rgba = Vec::with_capacity((cw * ch * 4) as usize);
-    for y in 0..ch.min(img.h) {
-        for x in 0..cw.min(img.w) {
-            rgba.extend_from_slice(&img.pixel(x0 + x, y0 + y));
+    img.centered_resize(cw, ch, w, h)
+}
+
+/// The greeter and its inert preview paint the same ground with the first
+/// card. Cache the fitted picture, including across password keystrokes.
+#[derive(Default)]
+pub struct Ground {
+    fitted: Option<((u32, u32), Vec<Step>)>,
+}
+
+fn device_color(key: &str, fallback: Rgb) -> Rgb {
+    std::env::var(key)
+        .ok()
+        .and_then(|s| crate::palette::hex(&s))
+        .map_or(fallback, |c| rgb(c, fallback))
+}
+
+impl Ground {
+    pub fn frame(&mut self, size: (u32, u32), art: bool, face: Vec<Step>) -> Vec<Step> {
+        if self.fitted.as_ref().is_none_or(|(old, _)| *old != size) {
+            let (w, h) = size;
+            let mut steps = vec![Step::Fill {
+                x: 0.,
+                y: 0.,
+                w: w as f64,
+                h: h as f64,
+                color: device_color("HEX_BG", [32, 36, 43]),
+            }];
+            if art && (1..=8192).contains(&w) && (1..=8192).contains(&h) && w * h <= 16_777_216 {
+                if let Some(image) = std::env::var_os("DEVICE_ART")
+                    .filter(|p| !p.is_empty())
+                    .and_then(|p| std::fs::read(p).ok())
+                    .and_then(|b| decode(&b))
+                {
+                    steps.push(Step::Picture {
+                        x: 0.,
+                        y: 0.,
+                        scale: 1.,
+                        pic: Arc::new(Pic::of(&cover(&image, w, h))),
+                    });
+                }
+            }
+            self.fitted = Some((size, steps));
+        }
+        let mut steps = self.fitted.as_ref().unwrap().1.clone();
+        steps.extend(face);
+        steps
+    }
+}
+
+/// A still of the installed animation. The saver itself supplies text and
+/// roles, as on the idle terminal. No user's program or file is opened here.
+fn saver_face(font: &Font, size: (f64, f64), data: &str) -> Option<Vec<Step>> {
+    let (lines, roles): (Vec<String>, Vec<String>) = serde_json::from_str(data).ok()?;
+    let cell = font.cell;
+    let mut steps = Vec::new();
+    let y = (size.1 - lines.len() as f64 * cell.h) * 0.5;
+    for (n, (line, style)) in lines.iter().zip(roles).enumerate() {
+        for (i, (c, k)) in line.chars().zip(style.chars()).enumerate() {
+            if c.is_whitespace() || c.is_control() {
+                continue;
+            }
+            let key = match k {
+                'a' => "HEX_ACCENT",
+                'm' => "PANEL_MUTED",
+                _ => "HEX_FG",
+            };
+            steps.push(Step::Text {
+                x: i as f64 * cell.w,
+                y: y + n as f64 * cell.h,
+                text: c.to_string(),
+                size: crate::draw::Size::Main,
+                color: device_color(key, [230; 3]),
+                bold: k == 'b',
+            });
         }
     }
-    let cut = Image::from_rgba(cw.min(img.w), ch.min(img.h), &rgba).unwrap_or_else(|| img.clone());
-    cut.resized(w, h)
+    Some(steps)
+}
+
+/// Idle's actual block clock and date arrive from clock_rows. Only Art has a
+/// plate. This function has no access to the session, input or credentials.
+fn idle_face(font: &Font, h: f64, clock: &str, date: &str, art: bool) -> Vec<Step> {
+    let mut steps = Vec::new();
+    let cell = font.cell;
+    let y = h - 8. * cell.h;
+    for (n, line) in clock.lines().take(5).enumerate().chain(std::iter::once((6, date))) {
+        let top = y + n as f64 * cell.h;
+        if art {
+            steps.push(Step::Fill {
+                x: cell.w,
+                y: top,
+                w: (line.chars().count() + 2) as f64 * cell.w,
+                h: cell.h,
+                color: device_color("HEX_BG", [32, 36, 43]),
+            });
+        }
+        steps.push(Step::Text {
+            x: 2. * cell.w,
+            y: top,
+            text: line.into(),
+            size: crate::draw::Size::Main,
+            color: device_color(if n == 6 { "HEX_FG" } else { "HEX_ACCENT" }, [230; 3]),
+            bold: false,
+        });
+    }
+    steps
+}
+
+/// Paint a single frame. The login and lock models never connect to greetd,
+/// start a worker, open a window or take input.
+pub fn device_frame(args: &[String]) -> Option<()> {
+    let [surface, output, size, spec, digits, date, saver] = args else {
+        return None;
+    };
+    let tty = output == "-" && surface == "idle";
+    let (w, h) = if tty {
+        let size = ratatui::crossterm::terminal::window_size().ok()?;
+        (u32::from(size.width), u32::from(size.height).saturating_sub(6))
+    } else {
+        let (w, h) = size.split_once('x')?;
+        (w.parse().ok()?, h.parse().ok()?)
+    };
+    if !(160..=8192).contains(&w) || !(160..=8192).contains(&h) || w * h > 10_000_000 {
+        return None;
+    }
+    let lib = Lib::open().ok()?;
+    let font = Font::new(&lib, spec, if surface == "idle" && w >= 900 && h >= 500 { 2.0 } else { 1.0 })?;
+    let cell = font.cell;
+    let pal = Palette::from_env();
+    let keyboard = keypad::keyboard_palette(|k| std::env::var(k).ok());
+    let clock = crate::machine::clock();
+    let (width, height) = (w as f64, h as f64);
+    let ask = Turn::Ask {
+        prompt: "password".into(),
+        shown: false,
+    };
+    let steps = match surface.as_str() {
+        "sign-in" => {
+            let mut login = spark_session::login::Login::new("computer", "Linux", Some("example"));
+            login.can_restart = true;
+            login.can_shutdown = true;
+            login.open();
+            login.turn(ask);
+            let c = card::login(&login, &clock, card::width(width / cell.w));
+            Layout::new(width, height, cell, &c, login.keypad, &login.keys).draw(&c, &pal, &keyboard, font.small_cell)
+        }
+        "lock" => {
+            let mut lock = Lock::new("example", "computer", "Linux");
+            lock.key(Key::Esc);
+            lock.turn(ask);
+            face(&lock, &pal, &keyboard, &clock, (width, height), cell, font.small_cell).0
+        }
+        "idle" if digits.starts_with('[') => saver_face(&font, (width, height), digits)?,
+        "idle" => idle_face(&font, height, digits, date, saver == "art"),
+        _ => return None,
+    };
+    let steps = Ground::default().frame((w, h), surface != "idle" || saver == "art", steps);
+    if !tty {
+        return paint::png(&lib, &font, w as i32, h as i32, &steps, output).then_some(());
+    }
+    let mut data = vec![0; (w * h * 4) as usize];
+    let px = Pixels {
+        data: &mut data,
+        w: w as i32,
+        h: h as i32,
+        stride: w as i32 * 4,
+        scale: 1.,
+    };
+    if !paint::paint(&lib, &font, px, &steps) {
+        return None;
+    }
+    for pixel in data.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    let image = Image::from_rgba(w, h, &data)?;
+    let (encoded, ..) = crate::sixel::show_with(&image, w, h, &crate::sixel::Viewport::FIT, 64)?;
+    print!("\x1b[H{encoded}");
+    Some(())
 }
 
 /// A helper run with what it reads on stdin, given `wait` to end: its stdout's first line and whether it ended with
@@ -1163,6 +1333,24 @@ mod tests {
             assert_eq!(l.take_answer().expose(), b"a");
             assert_eq!(activate(&mut l, key(letter), true), None);
             assert!(l.answer.is_empty());
+        }
+    }
+
+    #[test]
+    fn fitting_a_device_picture_samples_only_the_centered_area() {
+        for (w, h) in [(8, 4), (4, 8)] {
+            let rgba: Vec<u8> = (0..(w * h * 4)).map(|n| n as u8).collect();
+            let img = Image::from_rgba(w, h, &rgba).unwrap();
+            let mut crop = Vec::new();
+            for y in 0..4 {
+                for x in 0..4 {
+                    crop.extend_from_slice(&img.pixel(x + (w - 4) / 2, y + (h - 4) / 2));
+                }
+            }
+            let reference = Image::from_rgba(4, 4, &crop).unwrap();
+            for side in [2, 4, 7] {
+                assert_eq!(cover(&img, side, side), reference.resized(side, side));
+            }
         }
     }
 

@@ -1,0 +1,39 @@
+# A single read for login, lock and idle. The state is never shell input.
+device_read() {
+    DEVICE_CHOICE=none DEVICE_ART=''
+    # A syntactically valid but damaged palette could make a card unreadable.
+    # Match all eleven roles and the artwork digest to one installed entry.
+    if [ -f "$1/appearance" ] && [ -r "$1/catalog" ] &&
+        _record=$(LC_ALL=C awk '
+            FILENAME == ARGV[1] {
+                if (NF == 14 && $1 != "none") {
+                    roles = ""; for (i=2; i<=12; i++) roles = roles " " $i
+                    allowed["colors." $1 roles " -"] = 1
+                    if ($14 != "-") allowed["theme." $1 roles " " $14] = 1
+                }
+                next
+            }
+            { record = $0; count++ }
+            END { if (count != 1 || !(record in allowed)) exit 1; print record }
+        ' "$1/catalog" "$1/appearance" 2>/dev/null) &&
+        printf '%s\n' "$_record" | LC_ALL=C grep -Eq '^(colors|theme)\.[a-z0-9-]{1,40}( [0-9a-f]{6}){11} (-|[0-9a-f]{64})$'; then
+        read -r _choice _bg _fg _ac _mu _red _green _yellow _pb _hi _band _pm _sha <<EOF
+$_record
+EOF
+        case "$_choice:$_sha" in
+            theme.*:-) ;;
+            theme.*:*) if [ -f "$1/$_sha.png" ] && [ "$(sha256sum < "$1/$_sha.png" | cut -d' ' -f1)" = "$_sha" ]; then
+                    DEVICE_ART=$1/$_sha.png DEVICE_CHOICE=$_choice
+                fi ;;
+            colors.*:-) DEVICE_CHOICE=$_choice ;;
+        esac
+    fi
+    if [ "$DEVICE_CHOICE" = none ]; then
+        HEX_BG=20242b HEX_FG=e8eaed HEX_ACCENT=aac8ee HEX_MUTED=7a8390 HEX_ANSI_1=f08080 HEX_ANSI_2=a1cdac HEX_ANSI_3=efcc86
+        PANEL_BG=32353c PANEL_HI=44474d PANEL_BAND=505968 PANEL_MUTED=a0a7b0
+    else
+        HEX_BG=$_bg HEX_FG=$_fg HEX_ACCENT=$_ac HEX_MUTED=$_mu HEX_ANSI_1=$_red HEX_ANSI_2=$_green HEX_ANSI_3=$_yellow
+        PANEL_BG=$_pb PANEL_HI=$_hi PANEL_BAND=$_band PANEL_MUTED=$_pm
+    fi
+    export DEVICE_ART HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED
+}

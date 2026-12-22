@@ -76,13 +76,6 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
     let again = || Some(tr("you can add it again"));
     // the steps that act on one thing only
     let alone = match call.name.as_str() {
-        "theme_login" => Some((
-            tr("Use this theme on the login screen too?"),
-            tr("update login theme"),
-            Some(tr(
-                "the desktop already has the new theme. a terminal will ask for administrator approval to change the login screen for everyone.",
-            )),
-        )),
         "power_shutdown" => Some((tr("Shut the machine down?"), tr("shut down"), Some(tr("everything open closes")))),
         "power_restart" => Some((tr("Restart the machine?"), tr("restart"), Some(tr("everything open closes")))),
         "power_logout" => Some((tr("Log out?"), tr("log out"), Some(tr("every window closes")))),

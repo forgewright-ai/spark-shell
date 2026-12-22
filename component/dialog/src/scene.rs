@@ -470,7 +470,17 @@ pub fn size(app: &App, m: &Metrics, w: f64, h: f64) -> (u16, u16) {
         Kind::Calendar if wide(m, w) => ((g.bottom - g.top) / m.row()) as u16,
         Kind::Calendar => ((g.bottom - calendar_top(app, m, &g)) / m.row()) as u16,
     };
-    (g.grid_cols(m), rows.max(1) + crate::ui::head(app).content + crate::ui::BOTTOM)
+    let cols = if k == Kind::Grid && preview_middle(app, m, w) {
+        let (left, right) = frame::Frame::edges(m, w);
+        ((right - left) / m.cw).floor() as u16
+    } else {
+        g.grid_cols(m)
+    };
+    (cols, rows.max(1) + crate::ui::head(app).content + crate::ui::BOTTOM)
+}
+
+fn preview_middle(app: &App, m: &Metrics, w: f64) -> bool {
+    wide(m, w) && app.preview_key() && app.preview.as_ref().is_some_and(|pv| pv.origin.is_some())
 }
 
 /// An app's row: its height by the app spacing setting. The tightest is never under what a finger hits, and the other
@@ -926,6 +936,36 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     let in_columns = columns::draw(app, &mut pen, &g, &items, k);
     match k {
         _ if in_columns => {}
+        Kind::Grid if preview_middle(app, m, w) => {
+            let f = frame::Frame::new(&mut pen, &g);
+            let (items, sel, scroll, key) = app.preview.as_ref().unwrap().origin.as_ref().unwrap();
+            let hits = pen.hits.len();
+            let room = f.list.right - f.list.left - m.px(36.0);
+            let rows = rows_of(app, &pen, items, Shape::PAGE, room);
+            pen.column = Some(m.px(Shape::PAGE.pad) + choice::rhythm(app, m, items, room).column);
+            list(
+                &mut pen,
+                &rows,
+                ListSpec {
+                    area: f.list,
+                    lit: Some(*sel),
+                    shape: Shape::PAGE,
+                    scroll: *scroll,
+                    key: key.clone(),
+                },
+            );
+            pen.hits.truncate(hits);
+            // The viewer alone takes input. Use the same grid, fit and key row as a small window.
+            let width = f.page.to - f.page.from;
+            let cols = (width / m.cw).floor() as u16;
+            scene.grid = Some(GridBody {
+                x: f.page.from + (width - cols as f64 * m.cw) * 0.5,
+                y: g.grid_top(m),
+                cols,
+                rows: g.grid_rows(m),
+                clip: (f.page.from, g.top, width, g.bottom - g.top),
+            });
+        }
         Kind::Grid => {
             scene.grid = Some(GridBody {
                 x: g.grid_x(m),
@@ -3253,6 +3293,10 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
             key: key.clone(),
         },
     );
+    if crate::appearance::device(&app.view) || (candidate.is_none() && crate::appearance::gallery(&app.view)) {
+        // Browsing leaves the middle empty until Preview is requested.
+        return;
+    }
     let page_w = f.page.right - f.page.left;
     let lit_item = frame::shown(app, items);
     let lit_row = lit_item.as_ref().and_then(|(_, it)| Some((app.prov_of(it)?, app.row_ref(it)?)));

@@ -300,15 +300,6 @@ impl Face {
         }
     }
 
-    /// A second went by: a window the compositor gave no other size is drawn at the one it has. True when that is news.
-    fn settle(&mut self) -> bool {
-        match self {
-            #[cfg(target_os = "linux")]
-            Face::Own(w) => w.settle(),
-            Face::Term(_) => false,
-        }
-    }
-
     /// What a click at the cell (col, row), or the pixel `px` in a window, lands on: a key of the keyboard, else a
     /// place on the card.
     fn hit(&self, l: &Login, c: &Card, col: u16, row: u16, px: Option<(f64, f64)>) -> Option<Target> {
@@ -359,13 +350,13 @@ mod own {
     use spark_dialog::window::{self, Handle, Out, Setup};
     use std::sync::mpsc;
 
-    /// The login screen's own window. It maps clear, at the size it asked for, and the compositor then gives it its
-    /// screen's: the card is drawn for that size alone, so nothing of it ever moves.
+    /// Wait for the first configure and an actionable card before mapping.
     pub struct Window {
         pub(super) handle: Handle,
         pub(super) px: (u32, u32),
         keyboard: Palette,
-        settled: bool,
+        configured: bool,
+        ground: std::cell::RefCell<spark_dialog::lock::Ground>,
     }
 
     impl Window {
@@ -389,24 +380,20 @@ mod own {
                     Out::Drawn => return,
                 });
             })?;
-            handle.frame_clear(vec![], handle.px);
             let px = handle.px;
             let keyboard = keypad::keyboard_palette(|k| std::env::var(k).ok());
             Ok(Window {
                 handle,
                 px,
                 keyboard,
-                settled: false,
+                configured: false,
+                ground: Default::default(),
             })
         }
 
         pub fn sized(&mut self, w: u32, h: u32) {
-            self.settled |= (w, h) != self.handle.px;
+            self.configured = true;
             self.px = (w, h);
-        }
-
-        pub fn settle(&mut self) -> bool {
-            !std::mem::replace(&mut self.settled, true)
         }
 
         pub fn layout(&self, l: &Login, c: &Card) -> Layout {
@@ -414,11 +401,11 @@ mod own {
         }
 
         pub fn draw(&self, l: &Login, pal: &Palette, c: &Card) {
-            if !self.settled {
+            if !self.configured {
                 return;
             }
             let steps = self.layout(l, c).draw(c, pal, &self.keyboard, self.handle.small);
-            self.handle.frame_clear(steps, self.px);
+            self.handle.frame_clear(self.ground.borrow_mut().frame(self.px, true, steps), self.px);
         }
     }
 }
@@ -648,7 +635,9 @@ pub fn main() {
             dirty = true;
         }
         let c = card::login(&l, &last_clock, card::width(face.cols()));
-        if dirty {
+        // A saved name can start PAM before it has asked anything. Never
+        // present a fake field. Show device prompts and failures immediately.
+        if dirty && (l.view != login::View::Talk || !l.talking || l.step != login::Step::None || l.note.is_some() || l.busy.is_some()) {
             face.draw(&l, &pal, &c);
             dirty = false;
         }
@@ -692,7 +681,7 @@ pub fn main() {
             dirty = true;
         }
         match ev {
-            Ev::Tick => dirty |= face.settle(),
+            Ev::Tick => {}
             #[cfg(target_os = "linux")]
             Ev::Px(w, h) => {
                 face.sized(w, h);

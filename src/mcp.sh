@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the wire: the MCP server on stdio, one process on fd 3
 # sets: PROVIDE_POLL PROVIDE_WATCHED WANT_UNDO
-# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO ROW_KINDS ROW_SAID SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
+# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES LOGIN_ETC NL OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO ROOT ROW_KINDS ROW_SAID SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
 rpc_result_file() {   # ID [FILE] -- a result from a file or stdin, without copying it through a shell argument
@@ -380,6 +380,12 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
                 provide_vpn_recoveries "$_vpage" > "$TMP/vpn.page"
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/vpn.page")"
             else rpc_error "$1" -32002 'no VPN recovery page at that uri'; fi ;;
+        theme:resources/read:spark-shell://theme/rows/device|theme:resources/read:spark-shell://theme/rows/device/*|theme:resources/read:spark-shell://theme/device/*)
+            _apr=appearance_device; _apt=${3#spark-shell://theme/rows/}
+            case $3 in spark-shell://theme/device/*) _apr=appearance_device_preview; _apt=${3#spark-shell://theme/device/}; _apt=${_apt%'?full=1'} ;; esac
+            if provide_person_ok && "$_apr" "$_apt" > "$TMP/device.rows"; then
+                rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/device.rows")"
+            else rpc_error "$1" -32002 "system appearance unavailable"; fi ;;
         theme:resources/read:spark-shell://theme/rows/settings/?*)
             _aps=appearance_section; [ "${3#spark-shell://theme/rows/settings/}" != wallpaper ] || _aps=appearance_wallpaper   # the wallpaper's page holds the screens too
             if provide_rows theme | "$_aps" "${3#spark-shell://theme/rows/settings/}" > "$TMP/theme.section"; then
@@ -534,7 +540,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     if [ -n "$_tq" ] && printf '%s' "$_args" | jq -e --arg k "$_tq" 'type == "object" and has($k)' >/dev/null; then _protected=1; fi
     [ -z "$_protected" ] || provide_authorize "$1" "$_name" "$_args" || { rpc_error "$1" -32602 "$_name requires local human authorization for this call"; return 0; }
     [ "$_name" != notes_append ] || { provide_special "$1" provide_notes_append "$1" "$_args"; return 0; }
-    if [ "$_name" = theme_login ]; then provide_special "$1" provide_login_update "$1"; return 0; fi
+    if [ "$_name" = theme_device ]; then provide_special "$1" provide_device "$1" "$_args"; return 0; fi
     case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac
     case $_name in theme_keep|theme_let_go|theme_job|theme_job_stop) provide_special "$1" provide_exhibition_call "$1" "$_name" "$_args"; return 0 ;; esac
     [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
@@ -620,14 +626,18 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
     [ -n "$_quick$PANEL_ROW_MATCHED" ] || provide_in_use "$sec" "$_name" "${_arg:-$_act}" \
         || { provide_refuse "$1" "${_arg:-$_act} is not in the list now"; return 1; }
 }
-provide_login_update() {   # a person approved this step. Only the new terminal may ask for sudo.
-    if [ ! -f "$TMP/login.pending" ] || ! login_look_ready; then
-        provide_refuse "$1" "$(tl 'the login screen is not waiting for a theme update')"; return
+provide_device() {
+    _dc=$(printf '%s' "$2" | jq -er '.name')
+    _rev=$(printf '%s' "$2" | jq -er '.expected')
+    if ! provide_person_ok || ! (device_stage "$_dc") || [ "$(device_revision)" != "$_rev" ]; then
+        provide_refuse "$1" "$(tl 'appearance changed or unavailable. reopen and try again')"; return
     fi
-    rm -f "$TMP/login.pending"
-    if _answer=$(system_terminal 'spark-shell theme --login'); then
-        rpc_result "$1" "$(jq -cn '{status:"succeeded",opened:true} | {content:[{type:"text",text:tojson}],structuredContent:.,isError:false}')"
-    else provide_refuse "$1" "$_answer"; fi
+    if ! greetd_ours || [ ! -f "$ROOT/$LOGIN_ETC/apply.py" ]; then
+        provide_refuse "$1" "$(tl 'run spark-shell on login before changing system appearance')"; return
+    fi
+    if term_device_apply "$_dc" "$_rev" </dev/null >/dev/null 2>&1 && (device_read "$ROOT/$LOGIN_ETC"; [ "$DEVICE_CHOICE" = "$_dc" ]); then
+        rpc_result "$1" "$(jq -cn --arg r "$(tl 'updated for everyone. desktop themes unchanged')" '{status:"succeeded",receipt:$r}|{content:[{type:"text",text:tojson}],structuredContent:.,isError:false}')"
+    else provide_refuse "$1" "$(tl 'change not confirmed. check the selection and retry')"; fi
 }
 provide_palette_call() {
     _theme=$(printf '%s' "$3" | jq -r .name)
@@ -740,7 +750,6 @@ provide_call_step() {   # provide_call_step ID -- the step in a child, progress 
     fi
     export BT_BRIDGE
     rm -f "$TMP/opened" "$TMP/action.effect" "$TMP/call.rc"   # a step that ends early leaves no status: never the last call's
-    [ "$sec" != theme ] || rm -f "$TMP/login.pending"
     : > "$TMP/step.mark"   # reread settings only when the step wrote them
     PROVIDE_EFFECT=1; PANEL_JOURNAL=off   # the panel's recent picks and undo journal are its own
     if panel_step "$sec" "$_act" "$_g" > "$TMP/call.out" 2>&1; then _rc=0; else _rc=$?; fi
@@ -754,6 +763,9 @@ provide_call_step() {   # provide_call_step ID -- the step in a child, progress 
     return 0
 }
 provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, the undo, the palette and animation for the dialog to repaint, the effect, the rows
+    if [ "$_name" = theme_palette ] && provide_person_ok; then
+        _out=$(tl 'desktop updated. system unchanged')
+    fi
     _pal='null'; _trn='null'   # the palette now, for the dialog to repaint
     [ "$sec" != theme ] || { _trn=$(dialog_transitions); _trn=$(jq -cn --arg t "$_trn" '$t'); }   # and the animation: "" plays none
     if [ "$_name" = theme_preview ]; then   # a look: nothing to undo
@@ -770,14 +782,11 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
     if [ -z "$PROVIDE_INLINE_ROWS" ] || [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
     else provide_thumb_seen; provide_rows "$PROVIDE_PAGE" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
-    _login_update=false
-    if [ "$_name" = theme_palette ] && provide_person_ok && [ -f "$TMP/login.pending" ]; then _login_update=true; fi
-    rpc_result "$1" "$(jq -cn --argjson login "$_login_update" --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
+    rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
         --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" --slurpfile words "$(lang_json)" "$ROW_KINDS$ROW_SAID"'
         (if $o then {opened: true}
          else {receipt: $r} + (if $u == null then {} else {undo: $u} end) + (if $p == null then {} else {palette: $p} end)
             + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: ($rows[0] | kinded | sentenced($words[0]))} end) end)
-        + (if $login then {loginUpdate:true} else {} end)
         + (if $e[0] == null then {} else {effect: $e[0]} end)
         | . + {status:"succeeded"}
         | {content: [{type: "text", text: (del(.rows) | tojson)}], structuredContent: ., isError: false}')"

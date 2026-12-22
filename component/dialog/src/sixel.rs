@@ -158,16 +158,24 @@ impl Image {
     /// The picture stretched to w by h, each side on its own: a spectrogram fills its box, its time
     /// under the waveform's (each pixel the mean of the ones it covers, or the one under it).
     pub fn resized(&self, w: u32, h: u32) -> Image {
+        self.centered_resize(self.w, self.h, w, h)
+    }
+
+    /// Scale a centered source rectangle directly. A 4K login or lock picture
+    /// need not be copied into another 4K image before fitting the output.
+    pub(crate) fn centered_resize(&self, cw: u32, ch: u32, w: u32, h: u32) -> Image {
+        let (cw, ch) = (cw.clamp(1, self.w), ch.clamp(1, self.h));
+        let (left, top) = ((self.w - cw) / 2, (self.h - ch) / 2);
         let (w, h) = (w.max(1), h.max(1));
         let mut px = Vec::with_capacity((w * h) as usize);
         for y in 0..h {
-            let (y0, y1) = (y * self.h / h, ((y + 1) * self.h / h).max(y * self.h / h + 1).min(self.h));
+            let (y0, y1) = (y * ch / h, ((y + 1) * ch / h).max(y * ch / h + 1).min(ch));
             for x in 0..w {
-                let (x0, x1) = (x * self.w / w, ((x + 1) * self.w / w).max(x * self.w / w + 1).min(self.w));
+                let (x0, x1) = (x * cw / w, ((x + 1) * cw / w).max(x * cw / w + 1).min(cw));
                 let (mut sum, mut n) = ([0u32; 4], 0u32);
                 for sy in y0..y1 {
                     for sx in x0..x1 {
-                        let c = self.pixel(sx, sy);
+                        let c = self.pixel(left + sx, top + sy);
                         sum = [sum[0] + c[0] as u32, sum[1] + c[1] as u32, sum[2] + c[2] as u32, sum[3] + c[3] as u32];
                         n += 1;
                     }

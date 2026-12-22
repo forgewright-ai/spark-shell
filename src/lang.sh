@@ -51,8 +51,14 @@ lang_json() {   # lang_json -> the path of a JSON file of the language's words (
     [ -n "$LANG_FN" ] || _lgj=$STATE_DIR/lang/none.json
     if [ ! -f "$_lgj" ] || { [ -n "$LANG_FN" ] && [ "$LANG_DIR/$LANG_NOW.po" -nt "$_lgj" ]; }; then
         mkdir_private "$STATE_DIR/lang"
-        if [ -z "$LANG_FN" ]; then echo '{}' > "$_lgj"
-        elif awk -f "$LANG_DIR/po2json.awk" "$LANG_DIR/$LANG_NOW.po" > "$_lgj.$$"; then mv "$_lgj.$$" "$_lgj"; else rm -f "$_lgj.$$"; _lgj=$STATE_DIR/lang/none.json; echo '{}' > "$_lgj"; fi
+        # The Theme rows and their labels can request the same catalog
+        # from opposite ends of one pipeline. Both shells share $$.
+        _lgstage=$(mktemp "$_lgj.XXXXXX") || return 1
+        if [ -z "$LANG_FN" ]; then echo '{}' > "$_lgstage"
+        elif ! awk -f "$LANG_DIR/po2json.awk" "$LANG_DIR/$LANG_NOW.po" > "$_lgstage"; then
+            _lgj=$STATE_DIR/lang/none.json; echo '{}' > "$_lgstage"
+        fi
+        mv -f "$_lgstage" "$_lgj"
     fi
     printf '%s\n' "$_lgj"
 }

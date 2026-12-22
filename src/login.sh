@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # the gsettings color-scheme is yours: put back only while spark-shell's
 # sets: GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LIB LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
-# reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TAB TERM_LOGIN_CONF TMP WM_LOGIN_CONF WM_NAME
+# reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF TMP WM_LOGIN_CONF WM_NAME
 # last value still holds; an outside change takes it back
 portal_ready() {
     [ "$OS" != Darwin ] && notify_bus && command -v gsettings >/dev/null 2>&1 &&
@@ -149,7 +149,7 @@ LOGIN_FONTS=usr/share/fonts/spark-shell   # Monaspace Neon for the login screen'
 GREETD_CONF=etc/greetd/config.toml
 LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
-LOGIN_FILES="session window run $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq"
+LOGIN_FILES="session window run device catalog apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq"
 LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
 login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec NAME -- a record of a change spark-shell made
@@ -172,20 +172,19 @@ login_port() {   # -> spark's port for the screen's spark row, or nothing withou
     printf '%s' "$_p"
 }
 login_render() {   # -> the screen's files in $TMP/login, from template/login in the palette
-    login_stills_read
+    mkdir -p "$TMP/login"
     if [ "$(init_shape)" = systemd ]; then _pw=' --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"'
     else _pw=' --restart "/usr/bin/sudo -n /usr/bin/reboot" --shutdown "/usr/bin/sudo -n /usr/bin/poweroff"'; fi
     _p=$(login_port); [ -z "$_p" ] || _pw="$_pw --spark-port $_p"
     _pw=" --last /$LOGIN_STATE/last$_pw"   # the card is for the account that signed in last; Tab types another
     _d=off; ! desktop_wanted || _d=on
-    if wall_there; then _bg="/$LOGIN_ETC/wallpaper fill"; else _bg=$WALL_BG; fi
     # what root runs or reads takes these two alone: no line of the look's script is run over it
     _lrs="s|@LOGIN_ETC@|$LOGIN_ETC|g${NL}s|@LOGIN_ACCOUNT@|$(esc "$LOGIN_ACCOUNT")|g"
     _le="$EXPR${NL}$_lrs${NL}s|@LOGIN_LIB@|$LOGIN_LIB|g"
-    _le="$_le${NL}s|@LOGIN_DESKTOP@|$_d|g${NL}s|@LOGIN_ARGS@|$(esc "$_pw")|g${NL}s|@LOGIN_BG@|$(esc "$_bg")|g${NL}s|@PANEL_MUTED@|$PANEL_MUTED|g"
+    _le="$_le${NL}s|@LOGIN_DESKTOP@|$_d|g${NL}s|@LOGIN_ARGS@|$(esc "$_pw")|g${NL}s|@PANEL_MUTED@|$PANEL_MUTED|g"
     for f in $LOGIN_FILES config.toml sudoers login-boot; do
         if [ "$f" = screens.conf ]; then login_screens > "$TMP/login/$f"; continue; fi   # no template: the lines of your screens.conf
-        case $f in config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
+        case $f in device|catalog|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
         render_sed "$_lsc" "$REPO/template/login/$f" > "$TMP/login/$f"
         if grep -q '@[A-Z_0-9]*@' "$TMP/login/$f"; then
             printf 'spark-shell: template/login/%s: unrendered placeholder: %s\n' "$f" "$(grep -o '@[A-Z_0-9]*@' "$TMP/login/$f" | head -1)" >&2
@@ -196,52 +195,16 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
 # the screens' lines, word for word as spark-shell writes them in your screens.conf: the login account's sway takes no
 # other line of that file, so nothing written there by hand or by a monitor's name reaches it
 LOGIN_SCREEN_LINES='^(output "[A-Za-z0-9 ._:()+/,-]{1,120}" (scale [0-9]+([.][0-9]+)?|mode [0-9]{2,5}x[0-9]{2,5}(@[0-9.]{1,9}Hz)?|position -?[0-9]{1,5} -?[0-9]{1,5}|transform (normal|90|180|270)|enable|disable)|workspace 1 output "[A-Za-z0-9 ._:()+/,-]{1,120}"|input "[A-Za-z0-9._:()+/,-]{1,120}" map_to_output "[A-Za-z0-9 ._:()+/,-]{1,120}")$'
-login_screens() {   # -> the login screen's screens.conf: the screens sit and turn as the desktop's do, the main one too (its form goes there), and each shows the picture it has there
+login_screens() {   # -> the login screen's screens.conf: the screens sit and turn as the desktop's do, the main one too (its form goes there)
     echo '# rendered by spark-shell from your screens.conf -- the screens as the desktop has them; spark-shell off login removes it'
     [ ! -f "$SCREENS_CONF" ] || grep -E "$LOGIN_SCREEN_LINES" "$SCREENS_CONF" || :
-    login_still_lines
 }
-# the pictures: a screen that shows one of its own on the desktop (a turned screen's portrait, a panel) shows it here
-# too, copied beside the wallpaper as wallpaper.1 and on
-login_stills() {   # -> OUTPUT<tab>FILE for each such screen, by the running desktop's plan; false where no desktop runs, so no plan is known
-    wm_up || return 1
-    wall_there || return 0
-    art_screen_stills | while IFS="$TAB" read -r _lsn _lsf; do
-        _lsi=$(screen_rows | awk -F '\t' -v n="$_lsn" '$1 == n { print $2; exit }')
-        ! _lsi=$(screen_ref "$_lsi" "$_lsn") || printf '%s\t%s\n' "$_lsi" "$_lsf"
-    done
-}
-login_look() { printf '%s %s' "${THEME:-}" "${WALLPAPER:-}" | cksum | cut -d' ' -f1; }   # -> the look the pictures are of, as a number
-login_stills_read() {   # -> $TMP/login/stills: the pictures to copy; none with no desktop running
-    mkdir -p "$TMP/login"; login_stills > "$TMP/login/stills" || rm -f "$TMP/login/stills"
-}
-login_still_lines() {   # -> their lines in screens.conf. With no desktop running, the ones written before stay while the look is the one they were written for
-    if [ -f "$TMP/login/stills" ]; then
-        [ ! -s "$TMP/login/stills" ] || awk -F '\t' -v d="$LOGIN_ETC" -v l="$(login_look)" 'NR == 1 { print "# the pictures of look " l } { printf "output \"%s\" bg /%s/wallpaper.%d fill\n", $1, d, NR }' "$TMP/login/stills"
-    elif grep -qxF "# the pictures of look $(login_look)" "$ROOT/$LOGIN_ETC/screens.conf" 2>/dev/null; then
-        grep -E -e '^# the pictures of look ' -e '^output "[A-Za-z0-9 ._:()+/,-]{1,120}" bg /[a-z/-]*/wallpaper[.][0-9]+ fill$' "$ROOT/$LOGIN_ETC/screens.conf" || :
-    fi
-}
-login_stills_want() {   # -> N<tab>FILE for each picture that differs from its copy, N alone for a copy no screen shows
-    [ -f "$TMP/login/stills" ] || return 0
-    _lwn=0
-    while IFS="$TAB" read -r _ _lwf; do
-        _lwn=$((_lwn + 1)); cmp -s "$_lwf" "$ROOT/$LOGIN_ETC/wallpaper.$_lwn" || printf '%s\t%s\n' "$_lwn" "$_lwf"
-    done < "$TMP/login/stills"
-    for _lwf in "$ROOT/$LOGIN_ETC"/wallpaper.*; do [ ! -e "$_lwf" ] || [ "${_lwf##*.}" -le "$_lwn" ] || printf '%s\n' "${_lwf##*.}"; done
-}
-login_stills_put() {
-    login_stills_want > "$TMP/login/stills.want"
-    while IFS="$TAB" read -r _lpn _lpf; do
-        if [ -n "$_lpf" ]; then root_put "$_lpf" "$ROOT/$LOGIN_ETC/wallpaper.$_lpn"; else root_do rm -f "$ROOT/$LOGIN_ETC/wallpaper.$_lpn"; fi
-    done < "$TMP/login/stills.want"
-}
-login_screens_follow() {   # after a screen setting, and once a look's pictures are made: the login screen's copies now when root asks no password, else said in one line
+login_screens_follow() {   # only display geometry, never an account's artwork
     login_wanted && [ -f "$ROOT/$LOGIN_ETC/sway.conf" ] || return 0
     row_part=login
-    login_stills_read; login_screens > "$TMP/login/screens.conf"
-    [ -n "$(login_stills_want)" ] || ! cmp -s "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf" || return 0
-    if [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then login_stills_put; root_put "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf"
+    mkdir -p "$TMP/login"; login_screens > "$TMP/login/screens.conf"
+    ! cmp -s "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf" || return 0
+    if [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then root_put "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf"
     else echo "$(tl 'the login screen takes the screens at spark-shell on login (sudo)')"; fi
 }
 login_mode() { case $1 in session|window|run|login-boot) echo 0755 ;; sudoers) echo 0440 ;; *) echo 0644 ;; esac; }
@@ -267,63 +230,70 @@ login_fonts_put() {   # the copy under /usr/share/fonts, where the login screen'
     for _fo in $FACES_OTHER; do face_ours "$_fo" || continue; for _s in $NEON_STYLES; do _ff=$(face_file "$_fo" "$_s"); root_put "$(face_dir "$_fo")/$_ff" "$ROOT/$LOGIN_FONTS/$_ff"; done; done
     ! command -v fc-cache >/dev/null 2>&1 || root_do fc-cache -f "$ROOT/$LOGIN_FONTS" >/dev/null 2>&1 || :
 }
-login_files_differ() {   # [look] -> the screen's files that differ from what spark-shell would write, by name
+login_files_differ() {   # -> the screen's files that differ from what spark-shell would write, by name
     for f in $LOGIN_FILES; do
-        if [ "${1:-}" = look ]; then login_look_file "$f" || continue; fi
         cmp -s "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" || printf ' %s' "$f"
     done
-    if [ "${1:-}" != look ]; then
-        cmp -s "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" || printf ' spark-dialog'
-        cmp -s "$TMP/login/config.toml" "$ROOT/$GREETD_CONF" || printf ' config.toml'
-    fi
-    if wall_there; then cmp -s "$(wall_path)" "$ROOT/$LOGIN_ETC/wallpaper" || printf ' wallpaper'
-    elif [ -e "$ROOT/$LOGIN_ETC/wallpaper" ]; then printf ' wallpaper'; fi
-    [ -z "$(login_stills_want)" ] || printf ' pictures'
+    cmp -s "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" || printf ' spark-dialog'
+    cmp -s "$TMP/login/config.toml" "$ROOT/$GREETD_CONF" || printf ' config.toml'
     for _t in $POINTER_THEMES; do   # the pointer's copy, when the themes are drawn: the same version
         [ ! -d "$POINTER_DIR/$_t" ] || [ "$(cat "$ROOT/$LOGIN_ICONS/$_t/version" 2>/dev/null)" = "$(cat "$POINTER_DIR/$_t/version")" ] || printf ' %s' "$_t"
     done
     ! login_fonts_differ || printf ' fonts'   # Monaspace Neon's copy, when spark-shell installed it in your fonts
-    if [ "${1:-}" != look ] && [ "$DISTRO" = void ]; then
+    if [ "$DISTRO" = void ]; then
         sudoers_same || printf ' sudoers'
         cmp -s "$TMP/login/login-boot" "$ROOT/$LOGIN_LIB/login-boot" || printf ' login-boot'
     fi
 }
-login_look_file() { case $1 in run|"$WM_LOGIN_CONF"|"$TERM_LOGIN_CONF"|screens.conf) return 0 ;; *) return 1 ;; esac; }
-login_files_put() {   # [look] -- a theme change needs no new program, service, account or PAM setup
+login_files_put() {
     for f in $LOGIN_FILES; do
-        if [ "${1:-}" = look ]; then
-            login_look_file "$f" || continue
-            cmp -s "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" && continue
-        fi
         _m=$(login_mode "$f")
-        if [ "$_m" = 0755 ]; then root_swap "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m"; else root_put "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m"; fi
+        case $_m:$f in
+            0755:*|*:apply.py|*:catalog|*:device) root_swap "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m" ;;
+            *) root_put "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m" ;;
+        esac
     done
-    [ "${1:-}" = look ] || root_swap "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" 0755 "$(dialog_want_sha)"
-    if wall_there; then root_put "$(wall_path)" "$ROOT/$LOGIN_ETC/wallpaper"
-    else root_do rm -f "$ROOT/$LOGIN_ETC/wallpaper"; fi
-    login_stills_put
+    root_swap "$DIALOG_BIN" "$ROOT/$LOGIN_LIB/spark-dialog" 0755 "$(dialog_want_sha)"
+    for f in "$ROOT/$LOGIN_ETC"/wallpaper "$ROOT/$LOGIN_ETC"/wallpaper.*; do [ ! -f "$f" ] || root_do rm -f "$f"; done
     login_pointer_put
     login_fonts_put
 }
-login_look_ready() { login_wanted && greetd_ours && [ -f "$ROOT/$LOGIN_ETC/run" ] && greetd_here && login_account_here; }
+# shellcheck source=../template/login/device
+[ -z "${REPO:-}" ] || [ ! -r "$REPO/template/login/device" ] || . "$REPO/template/login/device"
+device_revision() {
+    if [ -f "$ROOT/$LOGIN_ETC/appearance" ]; then sha256sum < "$ROOT/$LOGIN_ETC/appearance"; else sha256sum < /dev/null; fi | cut -d' ' -f1
+}
+device_stage() {   # set the same palette for a preview and the authorization check
+    case $1 in none) _key=none ;; colors.*|theme.*) _key=${1#*.}; [ "$_key" != none ] || return 1 ;; *) return 1 ;; esac
+    case $_key in ''|*[!a-z0-9-]*) return 1 ;; esac
+    _row=$(awk -v k="$_key" '$1 == k' "$REPO/template/login/catalog")
+    [ -n "$_row" ] || return 1
+    read -r _key HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED _art _hash <<EOF
+$_row
+EOF
+    DEVICE_ART=''
+    case $1 in theme.*)
+        DEVICE_ART=$REPO/gallery/wallpaper/$_art.png
+        [ -f "$DEVICE_ART" ] && [ "$(sha256sum < "$DEVICE_ART" | cut -d' ' -f1)" = "$_hash" ] || return 1 ;;
+    esac
+    export DEVICE_ART HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED
+}
+device_apply() (
+    [ -z "$ROOT" ] && [ "$MODE" = apply ] && greetd_ours && [ -f "/$LOGIN_ETC/apply.py" ] &&
+        cmp -s "$REPO/template/login/catalog" "/$LOGIN_ETC/catalog" || { echo "$(tl 'run spark-shell on login before changing system appearance')"; exit 1; }
+    device_stage "$1" && [ "$2" = "$(device_revision)" ] || exit 1
+    echo "$(tl 'sign-in, lock & idle for everyone on this device')"
+    # sudo takes a password only from the controlling terminal. The helper
+    # receives bounded data on standard input and no path from this account.
+    /usr/bin/sudo -- /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" < "${DEVICE_ART:-/dev/null}" || exit 1
+    device_read "/$LOGIN_ETC"
+    [ "$DEVICE_CHOICE" = "$1" ]
+)
 login_console_ground() {   # the tty behind sway, only on a managed graphical login
     [ "$LOGIN" = yes ] && [ "$(tty 2>/dev/null)" = /dev/tty1 ] && greetd_ours || return 1
-    _ground=$(sed -n 's/^background=\([0-9A-Fa-f]\{6\}\)$/\1/p' "$ROOT/$LOGIN_ETC/foot.ini" 2>/dev/null) || return 1
-    [ "${#_ground}" = 6 ] || return 1
-    printf '\033]P0%s' "$_ground"
-}
-login_refresh() {   # theme --login: read the current look under the theme lock. Only the terminal talks to sudo.
-    pm_detect
-    login_look_ready || { echo "$(tl 'the login screen is not set up')"; return 1; }
-    theme_load; EXPR=$(render_expr)
-    login_render
-    if [ -n "$(login_files_differ look)" ]; then
-        [ "$MODE" = apply ] || return 0
-        root_can && root_sudo_once "$(tl 'update the login screen theme')" && login_look_ready || { echo "$(login_kept)"; return 1; }
-        login_files_put look
-        [ -z "$(login_files_differ look)" ] || { echo "$(login_kept)"; return 1; }
-    fi
-    echo "$(tl 'the login screen has the current theme')"
+    # The VT can appear before the old compositor returns. Keep its slot
+    # independent of an appearance changed while that VT was covered.
+    printf '\033]P020242b'
 }
 # /etc/sudoers.d is root's alone (0750): read as root, never asking (a
 # password asked for is the write's, after the would row)
@@ -457,17 +427,6 @@ login_keyring_off() {   # by the record: the marked lines out of greetd's PAM fi
     if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then root_do rm -f "$ROOT/$LOGIN_ETC/keyring.pam"; ok login "greetd's PAM file is as it was"
     else row todo login "greetd's PAM file keeps spark-shell's keyring lines -- spark-shell off login again"; fi
 }
-login_kept() { tl 'the login screen keeps its old look: run spark-shell on login at a terminal'; }   # what a look change says when the login screen could not follow
-login_kept_of() { printf '%s\n' "$1" | grep -Fx "$(login_kept)" || :; }   # login_kept_of LINES -> that line, where a run's lines hold it
-login_follow() {   # a change of look: the login screen takes it too, when it is on; where it could not (no root to write with), one line says so
-    login_wanted || return 0
-    theme_load; EXPR=$(render_expr)
-    login_screen_apply
-    [ "$MODE" = apply ] && dialog_ok && [ -n "$(login_files_differ)" ] || return 0
-    if login_look_ready && [ -f "$TMP/login/run" ] && [ -n "$(login_files_differ look)" ]; then : > "$TMP/login.pending"; fi
-    echo "$(login_kept)"
-}
-login_follow_said() { login_kept_of "$(login_follow 2>/dev/null)"; }   # the follow for a step with one receipt of its own: quiet but for that line
 login_screen_off() {   # by the records alone: the boot back to getty, the screen's files gone once greetd stopped
     [ "$OS" != Darwin ] && login_screen_traces || return 0
     row_part=login
@@ -500,8 +459,8 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
         if [ "$(cat "$TMP/rc.local")" = '#!/bin/sh' ]; then root_do rm -f "$ROOT/etc/rc.local"   # the one spark-shell made
         else root_put "$TMP/rc.local" "$ROOT/etc/rc.local"; fi
     fi
-    for f in $LOGIN_FILES wallpaper boot; do root_do rm -f "$ROOT/$LOGIN_ETC/$f"; done
-    for f in "$ROOT/$LOGIN_ETC"/wallpaper.*; do [ ! -e "$f" ] || root_do rm -f "$f"; done
+    for f in $LOGIN_FILES appearance wallpaper boot; do root_do rm -f "$ROOT/$LOGIN_ETC/$f"; done
+    for f in "$ROOT/$LOGIN_ETC"/wallpaper.* "$ROOT/$LOGIN_ETC"/*.png; do case "${f##*/}" in wallpaper.*) ;; *) printf '%s\n' "${f##*/}" | grep -Eq '^[0-9a-f]{64}\.png$' || continue ;; esac; [ ! -e "$f" ] || root_do rm -f "$f"; done
     for _t in $POINTER_THEMES; do root_do rm -rf "$ROOT/$LOGIN_ICONS/$_t"; done
     root_do rm -rf "$ROOT/$LOGIN_FONTS"
     root_do rm -f "$ROOT/$LOGIN_LIB/spark-dialog" "$ROOT/$LOGIN_LIB/login-boot" "$ROOT/$LOGIN_STATE/last" "$ROOT/$LOGIN_STATE/last.new"

@@ -3094,6 +3094,19 @@ fn a_picture_on_its_way_shows_the_bar_never_words() {
         uri: "spark-shell://theme/preview/nord".into(),
         page: None,
     });
+    // A late thumbnail must not open the preview on the Theme list.
+    let root = scene(&mut a, 600., 830.);
+    let bar = spark_dialog::progress::bar(spark_dialog::progress::Work::Read, &a.glyphs, a.frame);
+    assert!(!words(&root).iter().any(|t| t.0 == bar));
+    let uri = "spark-shell://theme/rows/gallery/nord";
+    a.view = View::Folder(0, uri.into());
+    a.folder = Some((
+        0,
+        uri.into(),
+        parse(json!({"title":"Nord","rows":[
+            {"id":"theme:apply:nord","text":"apply","page":"spark-shell://theme/preview/nord"}
+        ]})),
+    ));
     for (w, h) in [(600.0, 830.0), (1920.0, 1080.0)] {
         let s = scene(&mut a, w, h);
         assert!(!words(&s).iter().any(|t| t.0.contains("Loading")), "{w}: no words while it comes");
@@ -3958,4 +3971,109 @@ fn the_four_places_keep_the_last_line_and_keys_no_place_holds_go_to_the_panel() 
         "one key line, no second line over the places: {:?}",
         words(&s)
     );
+}
+
+#[test]
+fn device_appearance_stages_with_the_same_preview_and_never_runs_on_selection() {
+    use spark_dialog::app::HintKey;
+    let mut a = home();
+    let mut theme = Provider::new("theme");
+    theme.ready = true;
+    a.providers = vec![theme];
+    let uri = "spark-shell://theme/rows/device/colors";
+    let rows = json!({"title":"colors","rows":(["solarized-light","nord"].map(|id| json!({
+        "id":format!("theme:device:colors.{id}"),"text":id,"object":true,
+        "page":format!("spark-shell://theme/device/colors.{id}"),
+        "tool":{"name":"theme_device","arguments":{"name":format!("colors.{id}"),"expected":"example"}}
+    })))});
+    for (w, h) in [(540., 720.), (1366., 900.), (390., 844.)] {
+        a.view = View::Folder(0, uri.into());
+        a.folder = Some((0, uri.into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
+        a.list_keys = true;
+        a.in_list = true;
+        a.sel = 0;
+        let before = scene(&mut a, w, h);
+        assert!(before.pictures.is_empty());
+        a.down();
+        let down = scene(&mut a, w, h);
+        assert!(down.pictures.is_empty());
+        assert_eq!(before.lists[0].y, down.lists[0].y);
+        assert_eq!(a.sel, 1);
+        a.clicked(1, std::time::Instant::now());
+        assert!(!a.under_way());
+        let keys = a.key_places(1).unwrap();
+        assert_eq!(keys.third.actions, [HintKey::View]);
+        assert_eq!(keys.enter.actions, [HintKey::Enter]);
+        assert!(keys.actions.key.is_empty());
+        a.hint_key(HintKey::View);
+        assert_eq!(a.view, View::Preview);
+        let pv = a.preview.as_ref().unwrap();
+        assert_eq!(pv.files.len(), 3);
+        let preview_keys = a.key_places(1).unwrap();
+        assert!(preview_keys.actions.key.is_empty());
+        assert!(preview_keys.enter.key.is_empty());
+        assert_eq!(pv.uri(), "spark-shell://theme/device/sign-in/colors.nord");
+        assert!(pv.files.iter().all(|r| r.tool.is_none()));
+        a.hint_key(HintKey::Down);
+        assert_eq!(a.preview.as_ref().unwrap().uri(), "spark-shell://theme/device/idle/colors.nord");
+        a.hint_key(HintKey::Escape);
+        assert_eq!(a.view, View::Folder(0, uri.into()));
+        assert_eq!(a.sel, 1);
+        assert!(!a.under_way());
+    }
+}
+
+#[test]
+fn filtered_gallery_preview_returns_to_the_original_viewport() {
+    use spark_dialog::app::HintKey;
+    let mut a = home();
+    let mut theme = Provider::new("theme");
+    theme.ready = true;
+    a.providers = vec![theme];
+    let uri = "spark-shell://theme/rows/gallery";
+    let rows = json!({"title":"the gallery","rows":(["nord","tokyo night","tokyo day"].map(|id| json!({
+        "id":format!("theme:entry:{id}"),"text":id,"page":format!("spark-shell://theme/preview/{id}")
+    })))});
+    a.view = View::Folder(0, uri.into());
+    a.folder = Some((0, uri.into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
+    a.set_draft("tokyo");
+    a.in_list = true;
+    a.list_keys = true;
+    a.sel = 0;
+    a.scroll = 1;
+    a.hint_key(HintKey::View);
+    assert_eq!(a.view, View::Preview);
+    assert!(a.input.is_empty());
+    a.hint_key(HintKey::Down);
+    a.hint_key(HintKey::Escape);
+    assert_eq!(a.view, View::Folder(0, uri.into()));
+    assert_eq!(a.input, "tokyo");
+    assert_eq!((a.sel, a.scroll), (0, 1));
+}
+
+#[test]
+fn the_current_wallpaper_can_be_inspected_without_taking_focus_from_search() {
+    use spark_dialog::app::HintKey;
+    let mut a = home();
+    let mut theme = Provider::new("theme");
+    theme.ready = true;
+    theme.rows = spark_dialog::model::rows(
+        &json!({"title":"theme","rows":[
+            {"id":"theme:gallery:open","text":"the gallery","children":"spark-shell://theme/rows/gallery",
+             "page":"spark-shell://theme/current-wallpaper","columns":["nord"]}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![theme];
+    a.view = View::Section(0);
+    a.in_list = false;
+    a.list_keys = false;
+    a.sel = 0;
+    a.hint_key(HintKey::View);
+    assert_eq!(a.view, View::Preview);
+    a.hint_key(HintKey::Escape);
+    assert_eq!(a.view, View::Section(0));
+    assert!(!a.in_list);
+    assert_eq!(a.sel, 0);
 }

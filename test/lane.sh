@@ -80,7 +80,7 @@ SHARED='LAYOUT_ON MODE PROVIDE_CLIENT PULSE REFUSE_AS THEME_ENV TMP US VERBOSE Y
 text() { if [ -n "$1" ]; then git show "$1:$2" 2>/dev/null; else cat "$2" 2>/dev/null; fi; }
 # roots -- the text on stdin calls a root function or a way to root, fetches, runs git, or takes a name by alias or
 # unset. A word only shown to the person counts too: it is kept in a module that is guarded anyway
-roots() { grep -q -e root_do -e as_root -e root_put -e root_swap -e root_try -e sudo -e doas -e pkexec -e run0 -e 'curl ' -e wget -e 'git ' -e GIT_ -e 'alias ' -e 'unset -f'; }
+roots() { grep -q -e root_do -e as_root -e root_put -e root_swap -e root_try -e sudo -e term_device_apply -e doas -e pkexec -e run0 -e 'curl ' -e wget -e 'git ' -e GIT_ -e 'alias ' -e 'unset -f'; }
 # names MODULE [all] -- of the module on stdin, "MODULE<tab>NAME" a line: the functions it defines and the globals it
 # sets at source time; with all, each global it sets anywhere too
 names() {

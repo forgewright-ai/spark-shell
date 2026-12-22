@@ -806,6 +806,12 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("idle") => spark_dialog::idle::main(),
         Some("hold") => spark_dialog::hold::main(),
+        Some("device-preview") => {
+            if spark_dialog::lock::device_frame(&std::env::args().skip(2).collect::<Vec<_>>()).is_none() {
+                std::process::exit(1);
+            }
+            return;
+        }
         Some("lock") => spark_dialog::lock::main(),
         Some("pam") => spark_dialog::lock::worker(),
         Some("clip") => spark_dialog::clip::main(),
@@ -1905,6 +1911,7 @@ fn main() {
                 shown_icons.clear();
                 dirty = true;
             }
+            Ev::Term(Event::Key(_) | Event::Mouse(_) | Event::Paste(_)) if app.logging_out() => continue,
             Ev::Term(Event::Key(k)) if app.takes(&k) => {
                 // in a window of its own the dialog asks for the clipboard itself, where a terminal pasted for it:
                 // Ctrl+V or Ctrl+Shift+V the clipboard, Shift+Insert what the pointer last selected; a key a person

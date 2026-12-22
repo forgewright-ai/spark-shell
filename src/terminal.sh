@@ -1,5 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the terminal: the one module that names it (foot)
+# reads: REPO
 # sets: TERM_APP_PREFIX TERM_APP_RE TERM_CLIENT TERM_CONFIG_REL TERM_DIALOG_REL TERM_HEX TERM_LOGIN_CONF TERM_NAME TERM_OWN TERM_PALETTE_FORMATS
 TERM_NAME=foot
 TERM_PALETTE_FORMATS="env|$TERM_NAME|kitty|ghostty|alacritty"
@@ -40,3 +41,6 @@ term_security_section() { ! term_since 20 || echo '[security]'; }
 term_security() { ! term_since 20 || echo 'osc52=copy-enabled'; }
 term_version() { foot --version 2>/dev/null | sed -n 's/^foot version: \([0-9.]*\).*/\1/p'; }
 term_osc_bg() { printf '[%s]#%s' "$(awk -v a="$1" 'BEGIN { printf "%d", a * 100 + 0.5 }')" "$2"; }   # term_osc_bg ALPHA HEX -> its OSC 11 form: opacity in percent, then the color
+
+# Wait for this terminal only. No shell parses the staged choice.
+term_device_apply() { foot -e "$REPO/spark-shell" theme --device "$1" "$2"; }

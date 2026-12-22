@@ -1,5 +1,14 @@
 # Changelog
 
+## vnext
+
+- In Home, open Settings > Appearance > Theme. F3 previews the highlighted
+  choice. Esc returns to the same place.
+- Set sign-in, lock and idle together on a managed device. Choose none,
+  colors or a theme's own artwork. Desktop themes stay personal.
+- Logout stays pending while the desktop closes. Sign-in paints its
+  picture and form together.
+
 ## v0.234.1
 
 - The memory guard keeps a program only when the file it runs is the
