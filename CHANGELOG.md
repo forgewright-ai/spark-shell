@@ -39,6 +39,7 @@
 - "Delete for good" let go at its question keeps the undo that stood.
 - Home's 24-hour clock keeps its leading zero, "09:05", as the lock's does.
 - The calculator works a power in full and rounds once: 0.5^-50 is
+- The calc tool works out 100-25 and 12/4/2; it no longer says they are no
 
 ## v0.234
 

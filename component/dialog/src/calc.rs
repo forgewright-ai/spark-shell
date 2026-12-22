@@ -21,14 +21,23 @@ const MAX_DEPTH: usize = 32;
 /// The places a division, a square root or a product keeps: 1/3 shows twelve and no more.
 const PLACES: u32 = 12;
 
-/// The sum in `text`, read with `mark` as the decimal mark; none for text that is not a sum.
+/// The sum on Home's line, read with `mark` as the decimal mark; none for text that is not a sum, or that is typed
+/// to search (a date, a phone number).
 pub fn calc(text: &str, mark: char) -> Option<Calc> {
+    if searched(text) {
+        return None;
+    }
+    sum(text, mark)
+}
+
+/// The sum in `text`, whatever it looks like: the calc tool has no search to keep, so 100-25 is 75 there.
+pub fn sum(text: &str, mark: char) -> Option<Calc> {
     let tokens = match tokens(text, mark)? {
         Ok(t) => t,
         Err(why) => return Some(Calc::Reason(why)),
     };
-    if !tokens.iter().any(Token::is_operator) || searched(text) {
-        return None; // a lone number, 2024, a date or a phone number: a search, not a sum
+    if !tokens.iter().any(Token::is_operator) {
+        return None; // a lone number: no sum
     }
     if tokens
         .iter()
@@ -63,7 +72,7 @@ pub fn main() -> ! {
         eprintln!("{}", tr("a sum is 200 characters at most"));
         std::process::exit(1);
     }
-    match calc(text.trim(), '.') {
+    match sum(text.trim(), '.') {
         Some(Calc::Answer(a)) => {
             println!("{a}");
             std::process::exit(0)
@@ -782,6 +791,27 @@ mod tests {
         assert_eq!(reason("1.5^128").as_deref(), Some("the answer has more than 30 digits"));
         assert_eq!(reason("2^32").as_deref(), Some("the power is too large"));
         assert_eq!(reason("2^129").as_deref(), Some("the power is too large"));
+    }
+
+    /// The calc tool reads a sum Home keeps as a search (December review, dialog-rest-2).
+    #[test]
+    fn the_tool_reads_what_home_searches() {
+        for (text, want) in [
+            ("100-25", "75"),
+            ("2024-1999", "25"),
+            ("7-2-1", "4"),
+            ("12/4/2", "1.5"),
+            ("2024-12-11", "2001"),
+            ("12*7", "84"),
+        ] {
+            assert_eq!(sum(text, '.'), Some(Calc::Answer(want.into())), "{text}");
+        }
+        for text in ["100-25", "7-2-1", "12/4/2", "2024-12-11"] {
+            assert_eq!(calc(text, '.'), None, "Home searches {text}");
+        }
+        assert_eq!(sum("2024", '.'), None);
+        assert_eq!(sum("firefox", '.'), None);
+        assert_eq!(sum("5/0", '.'), Some(Calc::Reason("a number cannot be divided by zero".into())));
     }
 
     /// A thousand hostile lines: none runs anything (nothing here can), none shows an answer, each is done in a tenth
