@@ -12,6 +12,7 @@
 - Network with dhcpcd: undo no longer says the interface changed after
 - Wi-Fi on wpa_supplicant with a config folder only root enters: a join
 - VPN: the server of an imported OpenVPN profile can be changed; it was
+- VPN: a WireGuard peer's allowed networks can be changed when the
 
 ## v0.234
 

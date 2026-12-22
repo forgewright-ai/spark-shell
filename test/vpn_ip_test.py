@@ -82,6 +82,23 @@ class IP(unittest.TestCase):
             self.native.restore(result["undo"])
         self.assertFalse(entry["settings"]["ipv4"]["ignore-auto-routes"])
 
+    def test_allowed_networks_stored_with_host_bits_are_changed_and_restored_as_stored(self):
+        peer = self.native.entries["/profile/0"]["settings"]["wireguard"]["peers"][0]
+        peer["allowed-ips"] = ["192.0.2.1/24", "2001:db8::1/64"]
+        with self.assertRaises(vpn.Refused):   # a typed list stays strict
+            self.act("vpn_wireguard_routes", {"peer": KEY, "networks": "192.0.2.1/24"})
+        self.assertEqual(self.native.mutations, [])
+        result = self.act("vpn_wireguard_routes", {"peer": KEY, "networks": "198.51.100.0/24"})
+        stored = lambda: self.native.entries["/profile/0"]["settings"]["wireguard"]["peers"][0]["allowed-ips"]
+        self.assertEqual(stored(), ["198.51.100.0/24"])
+        self.assertEqual(self.native.restore(result["undo"])["status"], "succeeded")
+        self.assertEqual(stored(), ["192.0.2.1/24", "2001:db8::1/64"])
+        peer = self.native.entries["/profile/0"]["settings"]["wireguard"]["peers"][0]
+        peer["allowed-ips"] = ["192.0.2.1/24 up"]
+        self.native.entries["/profile/0"]["version"] += 1
+        with self.assertRaises(vpn.Refused):
+            self.act("vpn_wireguard_routes", {"peer": KEY, "networks": "198.51.100.0/24"})
+
     def tampered(self, tool, args, change, index=0):
         token = self.act(tool, args, index)["undo"]
         path = vpn.receipts() / (token.split(":")[1] + ".json")
