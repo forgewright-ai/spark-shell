@@ -11,6 +11,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import tempfile
 import socket
 import queue
@@ -3768,6 +3769,65 @@ class Archives(unittest.TestCase):
         with self.assertRaises(engine.Refused):
             engine.extract(str(d / "zeros.gz"), str(d))
         self.assertEqual(sorted(p.name for p in d.iterdir()), ["bomb.zip", "zeros.gz"])
+
+    def test_a_file_that_is_no_archive_never_reaches_bsdtar(self):
+        """bsdtar reads an mtree manifest too, whose members are this computer's files by path: one named .7z, .rar or
+        .zip, or packed in zstd, must not bring a private file into what is extracted."""
+        d = self.folder("manifest")
+        secret = self.root / "private-key"
+        secret.write_text("PRIVATE-BYTES\n")
+        manifest = ("#mtree\n./notes.txt type=file contents=%s\n" % secret).encode()
+
+        def nothing_private(where):
+            for p in where.rglob("*"):
+                if p.is_file() and p != secret:
+                    self.assertNotIn(b"PRIVATE-BYTES", p.read_bytes(), p)
+        for name in ("photos.7z", "photos.rar", "photos.zip", "photos.bin"):
+            with self.subTest(name):
+                (d / name).write_bytes(manifest)
+                for verb in ("list", "extract"):
+                    code, out = self.run_engine(verb, d / name, *([d] if verb == "extract" else []))
+                    self.assertEqual(code, 1, out)
+                    self.assertIn("it is not an archive this computer reads", out)
+                self.assertEqual([p.name for p in d.iterdir()], [name], "nothing made, no work folder left")
+                (d / name).unlink()
+        # a zip Python cannot unpack goes to bsdtar only when it begins as a zip: a manifest with a zip's end does not
+        engine = archive_engine()
+        zip_of(d / "tail.zip", [("a.txt", b"x")])
+        (d / "tail.zip").write_bytes(manifest + (d / "tail.zip").read_bytes())
+        with patch.object(engine, "zip_members", side_effect=NotImplementedError), self.assertRaises(engine.Refused) as refused:
+            engine.extract(str(d / "tail.zip"), str(d))
+        self.assertIn("not an archive", refused.exception.args[0])
+        (d / "tail.zip").unlink()
+        # packed in zstd: unpacked by Python or by a program that reads no format inside, never by bsdtar
+        packed = d / "photos.tar.zst"
+        try:
+            from compression import zstd
+            packed.write_bytes(zstd.compress(manifest))
+        except ImportError:
+            if not shutil.which("zstd"):
+                return
+            subprocess.run(["zstd", "-q", "-o", str(packed)], input=manifest, check=True)
+        for here in (engine.zstd_here, lambda: False):
+            with self.subTest(zstd_in_python=here is engine.zstd_here), patch.object(engine, "zstd_here", here):
+                try:
+                    engine.extract(str(packed), str(d))
+                except (engine.Refused, tarfile.TarError):
+                    pass
+                nothing_private(d)
+
+    def test_a_tar_in_zstd_is_read_without_python_s_zstd(self):
+        if not shutil.which("zstd"):
+            self.skipTest("no zstd program here")
+        d = self.folder("zstd")
+        tar_of(d / "pkg.tar", [("pkg", None), ("pkg/a.txt", b"hello")], "w")
+        subprocess.run(["zstd", "-q", "--rm", str(d / "pkg.tar"), "-o", str(d / "pkg.tar.zst")], check=True)
+        engine = archive_engine()
+        with patch.object(engine, "zstd_here", lambda: False):
+            self.assertIn(".tzst", engine.formats())
+            self.assertEqual(engine.listing(str(d / "pkg.tar.zst"))["files"], 1)
+            self.assertEqual(engine.extract(str(d / "pkg.tar.zst"), str(d))["made"], str(d / "pkg"))
+        self.assertEqual((d / "pkg/a.txt").read_text(), "hello")
 
     def test_links_inside_stay_links_and_mac_forks_stay_out(self):
         d = self.folder("links")

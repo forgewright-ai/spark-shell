@@ -9730,6 +9730,9 @@ msgstr "contém um link com mais de %s bytes"
 msgid "it holds a hard link to its own folder"
 msgstr "contém um link físico para a própria pasta"
 
+msgid "it is not an archive this computer reads"
+msgstr "não é um arquivo compactado que este computador leia"
+
 msgid "this kind of archive needs bsdtar (libarchive) to be read"
 msgstr "este tipo de arquivo compactado precisa do bsdtar (libarchive) para ser lido"
 

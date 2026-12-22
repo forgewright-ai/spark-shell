@@ -17,6 +17,7 @@
 - An encrypted drive with no partitions unlocks, mounts and locks like
 - The "starting NAME" card leaves when the program ends without a
 - Turning the desktop off works after Firefox or Thunderbird was
+- Files refuses a file that only claims to be an archive: named .7z or
 
 ## v0.234
 

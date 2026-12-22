@@ -9692,6 +9692,9 @@ msgstr "contiene un enlace de más de %s bytes"
 msgid "it holds a hard link to its own folder"
 msgstr "contiene un enlace duro a su propia carpeta"
 
+msgid "it is not an archive this computer reads"
+msgstr "no es un archivo comprimido que este equipo lea"
+
 msgid "this kind of archive needs bsdtar (libarchive) to be read"
 msgstr "este tipo de archivo comprimido necesita bsdtar (libarchive) para leerse"
 
