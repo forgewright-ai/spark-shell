@@ -735,6 +735,7 @@ impl App {
         if self.drag.as_ref().is_some_and(|d| !self.visible_on(d.out)) {
             self.drag = None;
         }
+        self.icon_drag = icon_in_sight(self.icon_drag, |out| self.visible_on(out));
         if self.hover.is_some_and(|(oi, _)| !self.visible_on(oi)) {
             self.hover = None;
         }
@@ -1271,6 +1272,7 @@ impl App {
         self.list = None;
         self.press = None;
         self.drag = None;
+        self.icon_drag = None;
         self.apply();
         self.write_state();
     }
@@ -2530,6 +2532,7 @@ impl OutputHandler for App {
         self.hover = None;
         self.press = None;
         self.drag = None;
+        self.icon_drag = None;
         self.list = None;
         // the keys were on the screen that went: given back, and a pad shown only for them goes again
         if self.keys.as_ref().is_some_and(|k| !self.outs.iter().any(|o| o.name == k.out)) {
@@ -2874,9 +2877,24 @@ fn mouse_holds(press: bool, drag: bool, finger: bool) -> bool {
     (press || drag) && !finger
 }
 
+/// An icon's drag while its pad is in sight; none once the pad went from under it, as a press and the pad's own drag
+/// are let go there: the release never comes, and the next click would move the icon.
+fn icon_in_sight(held: Option<(usize, usize)>, visible: impl Fn(usize) -> bool) -> Option<(usize, usize)> {
+    held.filter(|(out, _)| visible(*out))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// December review: a held icon is let go with the press and the pad's drag when its pad goes.
+    #[test]
+    fn a_held_icon_is_let_go_when_its_pad_goes() {
+        assert_eq!(icon_in_sight(Some((1, 4)), |out| out == 1), Some((1, 4)));
+        assert_eq!(icon_in_sight(Some((1, 4)), |out| out == 0), None, "the pad on its screen went");
+        assert_eq!(icon_in_sight(Some((0, 2)), |_| false), None, "the pad is hidden");
+        assert_eq!(icon_in_sight(None, |_| true), None);
+    }
 
     #[test]
     fn the_mouse_holds_through_a_drag_and_a_finger_is_not_followed() {
