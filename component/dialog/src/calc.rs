@@ -22,21 +22,28 @@ const MAX_DEPTH: usize = 32;
 const PLACES: u32 = 12;
 
 /// The sum on Home's line, read with `mark` as the decimal mark; none for text that is not a sum, or that is typed
-/// to search (a date, a phone number).
+/// to search (a date, a phone number, an address of digits and dots).
 pub fn calc(text: &str, mark: char) -> Option<Calc> {
     if searched(text) {
         return None;
     }
-    sum(text, mark)
+    worked(text, mark, true)
 }
 
 /// The sum in `text`, whatever it looks like: the calc tool has no search to keep, so 100-25 is 75 there.
 pub fn sum(text: &str, mark: char) -> Option<Calc> {
-    let tokens = match tokens(text, mark)? {
-        Ok(t) => t,
-        Err(why) => return Some(Calc::Reason(why)),
-    };
-    if !tokens.iter().any(Token::is_operator) {
+    worked(text, mark, false)
+}
+
+/// The sum worked out. On Home a number written wrong is a reason only beside an operator: alone it is no sum
+/// (192.0.2.249, a version, a dotted date), so no row stands over what the words find.
+fn worked(text: &str, mark: char, home: bool) -> Option<Calc> {
+    let (tokens, bad) = tokens(text, mark)?;
+    let operator = tokens.iter().any(Token::is_operator);
+    if let Some(why) = bad {
+        return (operator || !home).then_some(Calc::Reason(why));
+    }
+    if !operator {
         return None; // a lone number: no sum
     }
     if tokens
@@ -85,12 +92,21 @@ pub fn main() -> ! {
 
 /// Numbers joined by hyphens alone (2024-12-11, 555-1234), or three and more joined by slashes alone (12/11/2026):
 /// a date or a phone number typed to search, never a sum, so Enter still opens what the words find. 1/3 is a sum.
+/// So are numbers with a space between two of them and only spaces and hyphens among them (+1 555 123 4567), and
+/// three and more joined by dots alone (+1.555.123.4567), a plus before them or not: none of these is a sum that
+/// has an answer.
 fn searched(text: &str) -> bool {
     let t = text.trim();
     let numbers = |p: &[&str]| p.iter().all(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit()));
     let hyphens: Vec<&str> = t.split('-').collect();
     let slashes: Vec<&str> = t.split('/').collect();
-    (hyphens.len() >= 2 && numbers(&hyphens)) || (slashes.len() >= 3 && numbers(&slashes))
+    let bare = t.strip_prefix('+').unwrap_or(t);
+    let spaced: Vec<&str> = bare.split([' ', '-']).collect();
+    let dotted: Vec<&str> = bare.split('.').collect();
+    (hyphens.len() >= 2 && numbers(&hyphens))
+        || (slashes.len() >= 3 && numbers(&slashes))
+        || (bare.contains(' ') && numbers(&spaced))
+        || (dotted.len() >= 3 && numbers(&dotted))
 }
 
 fn tr(msg: &str) -> String {
@@ -119,8 +135,9 @@ impl Token {
 }
 
 /// The line as tokens: none when it holds a word that is not "of" or "sqrt", or a sign no sum has (it is words, not
-/// a sum); a reason when it is a sum written wrong (the other mark between digits, a number too long).
-fn tokens(text: &str, mark: char) -> Option<Result<Vec<Token>, String>> {
+/// a sum). Beside them, why a number in it is written wrong (the other mark between digits, a number too long); such
+/// a number is left out of the tokens.
+fn tokens(text: &str, mark: char) -> Option<(Vec<Token>, Option<String>)> {
     let other = if mark == ',' { '.' } else { ',' };
     let c: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
@@ -168,10 +185,7 @@ fn tokens(text: &str, mark: char) -> Option<Result<Vec<Token>, String>> {
             i += 1;
         }
     }
-    Some(match bad {
-        Some(why) => Err(why),
-        None => Ok(out),
-    })
+    Some((out, bad))
 }
 
 /// One number as typed: digits with at most one decimal mark; the other mark is a thousands mark, which the sum leaves out.
@@ -820,7 +834,6 @@ mod tests {
         assert_eq!(reason("99^99").as_deref(), Some("the power is too large"));
         assert_eq!(reason("sqrt -4").as_deref(), Some("a number below zero has no square root"));
         assert_eq!(reason("1,000 + 1").as_deref(), Some("leave the thousands mark out"));
-        assert_eq!(reason("1,000").as_deref(), Some("leave the thousands mark out"));
         assert!(reason(&format!("{} * 2", "9".repeat(31))).is_some(), "a number past 30 digits");
         assert!(
             reason(&format!("{} * {}", "9".repeat(20), "9".repeat(20))).is_some(),
@@ -1044,6 +1057,50 @@ mod tests {
         }
         assert_eq!(reason("-2^2^2").as_deref(), Some("no power of a power"));
         assert_eq!(reason("sqrt -4").as_deref(), Some("a number below zero has no square root"));
+    }
+
+    /// Text that is no sum shows no reason on Home (December review, dialog-rest-7): an address, a version, a dotted
+    /// date, a phone number. A sum written wrong still says why, and the tool says why for a lone number too.
+    #[test]
+    fn text_that_is_no_sum_shows_no_reason() {
+        for text in [
+            "192.0.2.249",
+            "203.0.113.7",
+            "0.231.9",
+            "1,000",
+            "1,000,000",
+            "+1 555 123 4567",
+            "555 123 4567",
+            "+55 11 91234-5678",
+            "11 91234-5678",
+            "+1.555.123.4567",
+            "12 34",
+        ] {
+            assert_eq!(calc(text, '.'), None, "{text:?}");
+        }
+        for text in ["19.12.2026", "0.231.9", "192.0.2.249", "1.000", "+19.12.2026", "+1 555 123 4567"] {
+            assert_eq!(calc(text, ','), None, "{text:?} with a comma for the mark");
+        }
+        for (sum, want) in [
+            ("10 - 3", "7"),
+            ("5 -3", "2"),
+            ("5 - 3", "2"),
+            ("1.5-2", "-0.5"),
+            ("1.5 - 2", "-0.5"),
+            ("+5 - 3", "2"),
+            ("1.5 + 2.5", "4"),
+            ("0.5 * 3", "1.5"),
+            ("1/3", "0.333333333333"),
+        ] {
+            assert_eq!(answer(sum).as_deref(), Some(want), "{sum}");
+        }
+        assert_eq!(reason("1,000 + 1").as_deref(), Some("leave the thousands mark out"));
+        assert_eq!(reason("1.2.3 + 1").as_deref(), Some("a number has one decimal mark at most"));
+        assert_eq!(reason("192.0.2.249 - 192.0.2.1").as_deref(), Some("a number has one decimal mark at most"));
+        assert_eq!(reason("1 + 2 3").as_deref(), Some("an operator is missing between two numbers"));
+        assert_eq!(calc("1.000 + 1", ','), Some(Calc::Reason("leave the thousands mark out".into())));
+        assert_eq!(sum("1,000", '.'), Some(Calc::Reason("leave the thousands mark out".into())));
+        assert_eq!(sum("192.0.2.249", '.'), Some(Calc::Reason("a number has one decimal mark at most".into())));
     }
 
     /// A thousand hostile lines: none runs anything (nothing here can), none shows an answer, each is done in a tenth
