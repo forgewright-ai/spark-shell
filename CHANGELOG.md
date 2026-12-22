@@ -22,6 +22,8 @@
 - Folders an archive holds files in but does not list are made like
 - An archive with a long name in Chinese, Japanese or another script
 - The bar's menu mark keeps even gaps between its three bars at every
+- A finger that drags a module or the bar now shows the drag: the dimmed
+- A right click or a swipe on "dismiss all" no longer dismisses the front
 
 ## v0.234
 
