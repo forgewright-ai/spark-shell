@@ -958,6 +958,7 @@ bar_follow() {   # bar_follow BEFORE -- the files, and the running session, as t
     layout_refit_soon   # the windows the keys placed take their places on the area the bar leaves them, once it stands
 }
 bar_side_ready() {
+    ! sparkbar_integrated_ready || return 0
     case $(bar_place) in left|right) ;; *) return 0 ;; esac
     wm_up || return 0
     sparkbar_wait
@@ -1075,7 +1076,7 @@ bar_tray_step() {   # bar_tray_step on|off -> the receipt
         bar_follow "$_btfailed" >/dev/null
         refuse_in bar "$(tl 'the tray could not start; the previous setting was restored')"
     fi
-    case $BAR_POSITION:$_btw in left:yes|right:yes) tl 'system tray %s' "$(bar_horizontal)"; return ;; esac
+    case $BAR_POSITION:$_btw in left:yes|right:yes) if ! sparkbar_integrated_ready; then tl 'system tray %s' "$(bar_horizontal)"; return; fi ;; esac
     if [ "$_btw" = yes ]; then echo "$(tl "tray on %s the apps' icons show at the bar's end" "$PANEL_SEP")"; else echo "$(tl 'tray off %s the apps keep running; their icons stay off the bar' "$PANEL_SEP")"; fi
 }
 bar_gauge_verb() {   # bar_gauge_verb WORD... -> _bgv gauge or ungauge and _bgn the modules, where the words are levels' names and at most a last on or off; 1 for a sentence

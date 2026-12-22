@@ -487,7 +487,7 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
         _bpa=$_bp; [ "$_bp" != hidden ] || _bpa=off
         if [ "$_bp" = "$_bpn" ]; then printf '%s\t%s\tshow\tplace\n' "$PANEL_TICK" "$_bp"; else printf -- '-\t%s\t%s\tplace\n' "$_bp" "$_bpa"; fi
     done
-    case $BAR_POSITION:$BAR_TRAY in left:yes|right:yes) printf -- '-\t%s %s\tshow\t||||tray-edge\n' "$(tl 'system tray')" "$(tl "$(bar_horizontal)")" ;; esac
+    case $BAR_POSITION:$BAR_TRAY in left:yes|right:yes) sparkbar_integrated_ready || printf -- '-\t%s %s\tshow\t||||tray-edge\n' "$(tl 'system tray')" "$(tl "$(bar_horizontal)")" ;; esac
     printf -- '-\tsize\tshow\t||||size\n-\tworkspaces\tshow\t||||workspaces\n'
     [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ] || printf -- '-\tshow\tshow\t||||show\n'   # icons or names, the same row on three pages (#a5-cascade; text labels before)
     printf -- '-\tsystem tray\tshow\t||||tray\n-\tmotion\tshow\t||||motion\n'   # switches: the apps' icons at the bar's end; a number flowing to its new level

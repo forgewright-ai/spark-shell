@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tray_standin.py SIDE -- a tray item for the bar proof: a StatusNotifierItem with a solid SIDE px icon and a
 10,000-character title, registered with the session's watcher (sway's tray host is one). Its menu is none and its
-actions do nothing; it runs until it is ended. 4096 makes the hostile one: its icon, 64 MB, is more than a session bus
+actions do nothing unless a receipt file and count are given; it runs until it is ended. 4096 makes the hostile one: its icon, 64 MB, is more than a session bus
 carries in one message. Test-only: dbus-python and gi, as lib/notifications.py loads them."""
 import os
 import sys
@@ -44,7 +44,9 @@ class Item(dbus.service.Object):
 
     @dbus.service.method(ITEM, in_signature="ii", out_signature="")
     def Activate(self, x, y):
-        pass
+        if len(sys.argv) == 4:
+            with open(sys.argv[2], "a") as receipt:
+                print(self.__dbus_object_path__, file=receipt)
 
     @dbus.service.method(ITEM, in_signature="ii", out_signature="")
     def SecondaryActivate(self, x, y):
@@ -64,9 +66,12 @@ def main():
     bus = dbus.SessionBus()
     name = "%s-%d-1" % (ITEM, os.getpid())
     held = dbus.service.BusName(name, bus)
-    Item(held, "/StatusNotifierItem")
-    bus.get_object("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher").RegisterStatusNotifierItem(
-        name, dbus_interface="org.kde.StatusNotifierWatcher")
+    watcher = bus.get_object("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher")
+    count = int(sys.argv[3]) if len(sys.argv) == 4 else 1
+    for i in range(count):
+        path = "/StatusNotifierItem" if count == 1 else "/Proof/%d" % i
+        Item(held, path)
+        watcher.RegisterStatusNotifierItem(name if count == 1 else path, dbus_interface="org.kde.StatusNotifierWatcher")
     print("registered", flush=True)
     GLib.MainLoop().run()
 

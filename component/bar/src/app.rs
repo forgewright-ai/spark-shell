@@ -275,7 +275,11 @@ fn size_bar(layer: &LayerSurface, edge: Edge, m: &Metrics) {
     layer.set_exclusive_zone(thick);
 }
 mod more;
+mod notifier;
+pub use notifier::available as tray_available;
+mod tray;
 pub struct App {
+    tray: tray::Tray,
     registry: RegistryState,
     outputs: OutputState,
     compositor: CompositorState,
@@ -375,6 +379,7 @@ impl App {
         // one cell: the width of "0" in the bar's font
         let m = Metrics::for_text(font.px, ruler.width(&lib, &font, "0"));
         Ok(App {
+            tray: tray::Tray::default(),
             registry: RegistryState::new(globals),
             outputs: OutputState::new(globals, qh),
             seats: SeatState::new(globals, qh),
@@ -634,6 +639,11 @@ impl App {
     /// Every bar laid out again by the pure half, and the state file with them.
     fn relayout(&mut self) {
         let mode = self.mode.as_deref().map(|name| bar::mode_words(name, self.mode_exit.as_deref()));
+        let primary = self
+            .outs
+            .iter()
+            .position(|o| o.name == self.cfg.prefs.tray_output && o.width > 0)
+            .or_else(|| self.outs.iter().position(|o| o.width > 0));
         for (oi, o) in self.outs.iter_mut().enumerate() {
             if o.width <= 0 {
                 continue;
@@ -650,7 +660,7 @@ impl App {
                 rest: &self.cfg.rest,
                 home_minimized: self.home_minimized,
             };
-            o.layout = bar::layout(&scene, &self.cfg.prefs, &self.m);
+            o.layout = self.tray.arrange(&scene, &self.cfg.prefs, &self.m, primary == Some(oi));
             // the pointer stays where it is: what is under it now
             o.hover = self.pointer.as_ref().filter(|p| p.out == Some(oi)).and_then(|p| o.layout.hit(p.pos.0, p.pos.1));
             // the keys stay on their target; once the keyboard has come, on the first when it is gone: while
@@ -964,6 +974,7 @@ impl App {
     /// changes, drawn at once.
     fn act(&mut self, press: Press) {
         match press.act {
+            Act::Send(click) if click.name.starts_with("tray") => self.tray_click(click),
             Act::Send(click) if click.name == bar::MORE => {
                 if let Some(oi) = self.outs.iter().position(|o| o.name == click.output && click.button == 1) {
                     self.open_more(oi);
@@ -1457,6 +1468,7 @@ impl App {
                 }
             }
         }
+        self.tray.paint(lay, data, bw, scale);
         Some((buffer, bw, bh, lay.moving(&view), lay.next_roll(&view)))
     }
 
@@ -1839,7 +1851,47 @@ impl App {
                     PointerEventKind::Press { button: BTN_LEFT, .. } => self.outs[oi].menu.as_mut().unwrap().press = Some(ev.position),
                     PointerEventKind::Release { button: BTN_LEFT, .. } => self.menu_release(oi, ev.position),
                     PointerEventKind::Leave { .. } => self.outs[oi].menu.as_mut().unwrap().press = None,
-                    PointerEventKind::Axis { vertical, .. } => self.menu_input(oi, if vertical.absolute > 0. { bar::Key::Down } else { bar::Key::Up }, None),
+                    PointerEventKind::Press {
+                        button: btn @ (BTN_MIDDLE | BTN_RIGHT),
+                        ..
+                    } => {
+                        if let Some(m) = self.outs[oi].menu.as_ref() {
+                            let i = m.first + ev.position.1 as usize / self.m.height.max(44) as usize;
+                            if let Some(row) = m.extra.get(i).filter(|row| row.id.starts_with("tray-") && i < m.first + m.visible) {
+                                if btn == BTN_RIGHT && row.branch {
+                                    self.menu_input(oi, bar::Key::Activate, Some((self.m.height.max(44) as f64, ev.position.1)));
+                                    continue;
+                                }
+                                let action = notifier::Action::Click(
+                                    row.id.clone(),
+                                    if btn == BTN_MIDDLE { 2 } else { 3 },
+                                    ev.position.0 as i32,
+                                    ev.position.1 as i32,
+                                );
+                                self.keys_off();
+                                self.send_tray(action);
+                            }
+                        }
+                    }
+                    PointerEventKind::Axis { vertical, .. } => {
+                        if vertical.absolute == 0. {
+                            continue;
+                        }
+                        let side = self.m.height.max(44) as f64;
+                        let on_icon = ev.position.0 < side
+                            && self.outs[oi].menu.as_ref().is_some_and(|m| {
+                                let at = (ev.position.1 / side) as usize;
+                                at < m.visible && m.extra.get(m.first + at).is_some_and(|r| r.id.starts_with("tray-"))
+                            });
+                        let down = vertical.absolute > 0.;
+                        let key = match (on_icon, down) {
+                            (true, true) => bar::Key::Left,
+                            (true, false) => bar::Key::Right,
+                            (false, true) => bar::Key::Down,
+                            (false, false) => bar::Key::Up,
+                        };
+                        self.menu_input(oi, key, on_icon.then_some(ev.position));
+                    }
                     _ => {}
                 }
                 continue;
