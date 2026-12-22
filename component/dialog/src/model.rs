@@ -652,12 +652,20 @@ const OWN_WORDS: [&str; 9] = [
 
 /// A row's fixed words in the person's language: its text (unless the row is the person's own), its columns and its group.
 fn said(r: &mut Row) {
-    use spark_theme::lang::tr;
+    said_by(r, &|words| spark_theme::lang::tr(words));
+}
+
+/// The same, by any catalog. A key row of the desktop's keeps its group in English: help matches a subject by its
+/// English name in every language (the page it opens) and translates it where it is drawn.
+fn said_by(r: &mut Row, tr: &dyn Fn(&str) -> String) {
     if !OWN_WORDS.iter().any(|p| r.id.starts_with(p)) {
         r.text = tr(&r.text);
     }
     for c in r.columns.iter_mut() {
         *c = tr(c);
+    }
+    if r.id.starts_with("about:key:") {
+        return;
     }
     if let Some(g) = r.group.as_mut() {
         *g = tr(g);
@@ -841,6 +849,34 @@ mod tests {
             json!({"n": "2"}),
             "the path is the pick's; a key in capitals or a value with a space is dropped"
         );
+    }
+
+    /// A desktop key row keeps its group in English in every language (December review, dialog-rest-3): help finds
+    /// the page of "windows" by that word. Its words, and every other row's group, are the catalog's.
+    #[test]
+    fn a_key_rows_group_stays_english() {
+        let mut r = rows(
+            r#"{"title":"about","rows":[
+                {"id":"about:key:0","text":"minimize the window","group":"windows","key":"Super+M"},
+                {"id":"about:open","text":"version","group":"windows","columns":["release unknown here"]},
+                {"id":"notes:a","text":"my note","group":"notes"}]}"#,
+        )
+        .unwrap();
+        let shout = |words: &str| words.to_uppercase();
+        for row in r.rows.iter_mut() {
+            said_by(row, &shout);
+        }
+        let got: Vec<(&str, Option<&str>)> = r.rows.iter().map(|x| (x.text.as_str(), x.group.as_deref())).collect();
+        assert_eq!(
+            got,
+            [
+                ("MINIMIZE THE WINDOW", Some("windows")),
+                ("VERSION", Some("WINDOWS")),
+                ("my note", Some("NOTES")),
+            ]
+        );
+        assert_eq!(r.rows[1].columns, ["RELEASE UNKNOWN HERE"]);
+        assert_eq!(crate::help::subject_page(r.rows[0].group.as_deref().unwrap()), Some(crate::help::Go::Windows));
     }
 
     #[test]

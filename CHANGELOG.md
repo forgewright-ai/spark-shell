@@ -46,6 +46,8 @@
 - In the calculator -2^2 is -4, as it is written by hand; (-2)^2 is 4.
 - Home shows no calculator line over an IP address, a version, a dotted
   date or a phone number typed to search.
+- In Spanish and Portuguese, a window or workspace key in help opens the
+  windows page again.
 
 ## v0.234
 
