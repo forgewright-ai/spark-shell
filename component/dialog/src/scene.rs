@@ -4983,6 +4983,35 @@ mod tests {
         assert!(p.hits.iter().all(|h| h.y + h.h <= 132.0), "no click on the ground under the last row drawn");
     }
 
+    /// December review, dialog-scene-6: "N more" counts a note or a fact on several lines once, and no air.
+    #[test]
+    fn the_more_line_counts_a_wrapped_note_and_a_wrapped_fact_once() {
+        let line = |h: f64, k: K| Row { h, pick: None, k };
+        let words = |t: &str| K::Words(t.to_string(), Size::Main, true, false);
+        let pair = |l: &str, v: &str| K::Pair(l.to_string(), v.to_string());
+        let mut rows = vec![line(44.0, help_row("first", "", false)), line(44.0, help_row("second", "", false))];
+        // a note of three lines between its two airs, then a fact of two lines, then a plain row
+        rows.push(line(8.0, words("")));
+        for t in ["a note that", "goes on for", "three lines"] {
+            rows.push(line(28.0, words(t)));
+        }
+        rows.push(line(8.0, words("")));
+        rows.push(line(30.0, pair("machine", "a long")));
+        rows.push(line(24.0, pair("", "value")));
+        rows.push(line(44.0, help_row("last", "", false)));
+        let more = |h: f64| {
+            let mut p = pen();
+            layout::list(&mut p, &rows, spec(area(400.0, h), Shape::PLACE));
+            said(&p).into_iter().map(|w| w.0).find(|w| w.ends_with(" more"))
+        };
+        // the foot under the two rows: the note, the fact and the last row follow
+        assert_eq!(more(88.0 + 24.0).as_deref(), Some("3 more"));
+        // the foot inside the note, its first line drawn: the note still goes on under it
+        assert_eq!(more(88.0 + 8.0 + 28.0 + 24.0).as_deref(), Some("3 more"));
+        // the foot inside the fact, its label drawn
+        assert_eq!(more(88.0 + 100.0 + 30.0 + 24.0).as_deref(), Some("2 more"));
+    }
+
     #[test]
     fn a_length_of_the_sheets_grows_with_the_text() {
         assert_eq!(Metrics::SHEET.px(44.0), 44.0);

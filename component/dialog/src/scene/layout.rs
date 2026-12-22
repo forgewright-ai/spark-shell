@@ -298,9 +298,18 @@ fn more_line(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
     let m = *pen.m;
     let mut y = area.top - off;
     let mut cut = vec![];
-    for r in rows {
+    for (at, r) in rows.iter().enumerate() {
+        let under = y > area.bottom + 0.5;
         y += r.h;
-        if y > area.bottom + 0.5 && !matches!(r.k, K::Gap(_) | K::Rule | K::Head(..)) {
+        // a note or a fact on several lines is one row to a person: its air and the lines after its first, where that
+        // one is under the foot too, are not counted again
+        let goes_on = match (&r.k, at.checked_sub(1).map(|b| &rows[b].k)) {
+            (K::Words(text, ..), _) if text.is_empty() => true,
+            (K::Words(..), Some(K::Words(before, ..))) => under && !before.is_empty(),
+            (K::Pair(label, _), Some(K::Pair(..))) => under && label.is_empty(),
+            _ => false,
+        };
+        if y > area.bottom + 0.5 && !goes_on && !matches!(r.k, K::Gap(_) | K::Rule | K::Head(..)) {
             cut.push(match &r.k {
                 K::One { name, .. } => name.as_str(),
                 _ => "",

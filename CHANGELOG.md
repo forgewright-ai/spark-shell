@@ -26,6 +26,7 @@
 - A right click or a swipe on "dismiss all" no longer dismisses the front
 - The screens with their workspaces, a month and a file's preview are
 - An action the column has no room to draw no longer takes a click on
+- "3 more" under a cut page counts a note or a fact on several lines
 
 ## v0.234
 
