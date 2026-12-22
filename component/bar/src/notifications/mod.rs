@@ -952,7 +952,10 @@ impl Stack {
     /// The pointer came over the stack, or moved on it.
     pub fn point(&mut self, x: f64, y: f64, now: u64, height: f64) -> Vec<Event> {
         if let Some(d) = self.drag.as_mut() {
-            d.dx = (x - d.at.0).max(0.0);
+            // "dismiss all" is no card: a press on it moves none aside
+            if d.part != Part::All {
+                d.dx = (x - d.at.0).max(0.0);
+            }
             d.moved |= (x - d.at.0).hypot(y - d.at.1) >= CLICK;
             if now > d.last.1 {
                 (d.before, d.last) = (d.last, (x, now));
@@ -998,6 +1001,10 @@ impl Stack {
     /// A button pressed: 1 holds the card for a click or a swipe, 2 dismisses every one, 3 the one under it.
     pub fn press(&mut self, x: f64, y: f64, button: u32, now: u64, height: f64) -> Vec<Event> {
         let Some((i, part)) = self.hit(x, y, now, height) else { return vec![] };
+        // "dismiss all" hits as the front card, and is none: the right button there dismisses no card
+        if part == Part::All && button == 3 {
+            return vec![];
+        }
         match button {
             1 => {
                 self.settle(now);
@@ -1037,6 +1044,11 @@ impl Stack {
                 Part::Card => self.act_default(i, now),
                 Part::All => self.dismiss_all(now),
             };
+        }
+        if d.part == Part::All {
+            // a press on "dismiss all" that moved away is no click, and no swipe of the front card
+            self.drag = None;
+            return vec![];
         }
         let took = now.saturating_sub(d.before.1).max(1) as f64;
         let speed = (d.last.0 - d.before.0) / took;
@@ -1620,6 +1632,31 @@ mod tests {
         one.inside = true;
         let h = one.size(1000).1;
         assert!(one.line_rect(&one.poses(1000), h).is_none(), "one card keeps its own close");
+    }
+
+    #[test]
+    fn dismiss_all_is_no_card_for_the_right_button_or_a_swipe() {
+        let on_all = |s: &Stack| {
+            let h = s.size(1000).1;
+            let (line, _) = s.line_rect(&s.poses(1000), h).expect("three cards open: the line stands");
+            let all = s.all_rect(&line);
+            (all.x + all.w / 2.0, all.y + all.h / 2.0, h)
+        };
+        // the right button on the words: the front card stays
+        let mut s = stack(3);
+        s.inside = true;
+        let (x, y, h) = on_all(&s);
+        assert_eq!(s.press(x, y, 3, 1000, h), vec![]);
+        assert_eq!(s.cards.len(), 3);
+        // the left button held on the words and moved past a swipe: no card moves aside, and none goes
+        s.press(x, y, 1, 1000, h);
+        s.point(x + SWIPE + 10.0, y, 1010, h);
+        assert_eq!(s.drag.map(|d| d.dx), Some(0.0), "no card is held aside");
+        assert_eq!(s.release(1020), vec![]);
+        assert!(s.drag.is_none() && s.cards.len() == 3, "{} cards", s.cards.len());
+        // a click on the words still dismisses every one
+        s.press(x, y, 1, 1030, h);
+        assert_eq!(s.release(1040).len(), 3);
     }
 
     #[test]
