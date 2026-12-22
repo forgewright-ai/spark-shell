@@ -45,7 +45,7 @@
   any new folder; they were closed to everyone but you.
 - An archive with a long name in Chinese, Japanese or another script
   of several bytes a character extracts; it said "File name too long".
-- The bar's menu mark keeps even gaps between its three bars at every
+- The bar's menu icon keeps even gaps between its three bars at every
   size, and its bars stay sharp.
 - A finger that drags a module or the bar now shows the drag: the dimmed
   module, the copy and the landing line.
@@ -53,7 +53,7 @@
   notification.
 - The screens with their workspaces, a month and a file's preview are
   drawn again where the page's foot cuts them, under their heading.
-- An action the column has no room to draw no longer takes a click on
+- An action the column has no space to draw no longer takes a click on
   the empty ground under the last one.
 - "3 more" under a cut page counts a note or a fact on several lines
   once, and no longer its lines and the air around it.
@@ -85,7 +85,7 @@
   date or a phone number typed to search.
 - In Spanish and Portuguese, a window or workspace key in help opens the
   windows page again.
-- Wi-Fi with wpa_supplicant: a WPA2 network that takes its password
+- Wi-Fi with wpa_supplicant: a network that takes its password
   with SHA-256 alone is joined; before, the join failed with the right
   password.
 - In Spanish and Portuguese, help's task chips show their keys again,
