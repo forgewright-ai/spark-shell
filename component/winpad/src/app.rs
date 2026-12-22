@@ -2056,6 +2056,11 @@ impl App {
         }
     }
 
+    /// The mouse holds a press or a drag: a finger that comes down meanwhile is not followed (touch.rs).
+    fn mouse_holds(&self) -> bool {
+        mouse_holds(self.press.is_some(), self.drag.is_some() || self.icon_drag.is_some(), self.finger_out.is_some())
+    }
+
     fn press(&mut self, oi: Option<usize>, pos: (f64, f64)) {
         let Some(oi) = oi else { return };
         let what = self.hit_at(oi, pos);
@@ -2569,7 +2574,15 @@ impl SeatHandler for App {
 
     fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, seat: WlSeat, capability: Capability) {
         match capability {
-            Capability::Pointer => self.pointer = None,
+            Capability::Pointer => {
+                self.pointer = None;
+                // the mouse's release never comes: what it held is let go, so a finger is followed again
+                if self.mouse_holds() {
+                    (self.press, self.drag, self.icon_drag) = (None, None, None);
+                    self.set_cursor(Cursor::Default);
+                    self.apply();
+                }
+            }
             Capability::Touch => {
                 self.touch = None;
                 // a finger held is let go; with none down, a mouse's press and drag stay as they are
@@ -2657,14 +2670,14 @@ impl TouchHandler for App {
     ) {
         if let Some(di) = self.deco_of(&surface) {
             // a title's marks: the finger follows the glyph surface it went down on (app/buttons.rs)
-            if let Some(act) = self.finger.down(id, p, self.press.is_some() && self.finger_out.is_none()) {
+            if let Some(act) = self.finger.down(id, p, self.mouse_holds()) {
                 self.finger_deco = Some(di);
                 self.deco_finger(di, act);
             }
             return;
         }
         let Some(oi) = self.out_of(&surface) else { return };
-        if let Some(act) = self.finger.down(id, p, self.press.is_some() && self.finger_out.is_none()) {
+        if let Some(act) = self.finger.down(id, p, self.mouse_holds()) {
             self.finger_out = Some(oi);
             self.touch_act(act);
         }
@@ -2855,9 +2868,30 @@ fn pin_app(it: &Item) -> String {
         .unwrap_or_default()
 }
 
+/// Whether the mouse holds the pad: a press, or the drag it became (the press is taken once it moves), with no
+/// finger down on the pad, whose own they would be.
+fn mouse_holds(press: bool, drag: bool, finger: bool) -> bool {
+    (press || drag) && !finger
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mouse_holds_through_a_drag_and_a_finger_is_not_followed() {
+        // a press, then the drag of the pad or of an icon it became: the press is gone by then
+        assert!(mouse_holds(true, false, false) && mouse_holds(false, true, false));
+        let mut finger = crate::touch::Finger::default();
+        assert_eq!(
+            finger.down(1, (5.0, 5.0), mouse_holds(false, true, false)),
+            None,
+            "no finger ends the mouse's drag"
+        );
+        // nothing held: the finger is followed, and what it holds is its own
+        assert!(!mouse_holds(false, false, false) && !mouse_holds(true, false, true) && !mouse_holds(false, true, true));
+        assert!(finger.down(1, (5.0, 5.0), mouse_holds(false, false, false)).is_some());
+    }
 
     #[test]
     fn a_state_file_outlives_its_bar_and_is_no_bar_then() {
