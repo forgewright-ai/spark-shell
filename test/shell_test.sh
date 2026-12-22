@@ -6532,6 +6532,22 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
     [ "$_l1 $_l2 $_l3 $_l4 $_l5 $_l6 | $_f1 $_f2" = '0 0 0 1 2 3 | 0 1' ] \
         && ok "battery: a look starts the countdown at the last level while it discharges, never while it charges or with the row off; a pid file of another program or another start never holds it back; a fall from 6 to 1 starts it" \
         || bad "battery look" "$_l1 $_l2 $_l3 $_l4 $_l5 $_l6 | $_f1 $_f2"
+    # the power page turns a switch off in a process of its own (the subshell): the loop that looks read the config
+    # before that, and its next look goes by the config as it is now, both ways. A countdown started by a look from
+    # before the switch never shuts down, and one that counts ends when the switch goes off
+    rm -f "$_be/started" "$_be/run/spark-shell-battery.warned" "$_be/systemctl.log"; bset 3 Discharging
+    XDG_CONFIG_HOME=$_be/config bsh '( bat_switch shutdown off; bat_switch warning off ) >/dev/null; bat_look' >/dev/null
+    _o1=$(started); _o2=none; [ ! -e "$_be/run/spark-shell-battery.warned" ] || _o2=warned
+    XDG_CONFIG_HOME=$_be/config bsh '( bat_switch shutdown on; bat_switch warning on ) >/dev/null; bat_look' >/dev/null
+    _o3=$(started); _o4=none; [ ! -e "$_be/run/spark-shell-battery.warned" ] || _o4=warned
+    XDG_CONFIG_HOME=$_be/config bsh '( bat_switch shutdown off ) >/dev/null; bat_end_run' >/dev/null; _o5=$(cat "$_be/systemctl.log" 2>/dev/null || :)
+    XDG_CONFIG_HOME=$_be/config bsh 'bat_switch shutdown on' >/dev/null
+    ( sleep 1; XDG_CONFIG_HOME=$_be/config bsh 'bat_switch shutdown off' >/dev/null ) & XDG_CONFIG_HOME=$_be/config bsh 'BATTERY_END_COUNT=8; bat_end_run' >/dev/null; wait
+    _o6=$(cat "$_be/systemctl.log" 2>/dev/null || :); _o7=none; [ ! -e "$_be/run/spark-shell-battery.end.pid" ] || _o7=pid
+    [ "$_o1 $_o2 $_o3 $_o4 [$_o5] [$_o6] $_o7" = '0 none 1 warned [] [] none' ] \
+        && ok "battery: the shut down and the warning turned off on the power page reach a loop that read the config before; turned on, they come back; a countdown started before the switch, or counting when it goes off, shuts nothing down" \
+        || bad "battery switches reach the loop" "$_o1 $_o2 $_o3 $_o4 [$_o5] [$_o6] $_o7"
+    rm -rf "$_be/config"; rm -f "$_be/started" "$_be/run/spark-shell-battery.end" "$_be/run/spark-shell-battery.end.pid"
     # the countdown: at its deadline the shut down, once; plugging in ends it with none; a cancel ends it and holds until
     # 5 points of charge above it; a deadline that passed while the machine slept shuts down at once, no fresh minute
     rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end" "$_be/state/spark-shell/battery.log"; bset 3 Discharging
