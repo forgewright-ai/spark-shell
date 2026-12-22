@@ -41,6 +41,8 @@
 - The calculator works a power in full and rounds once: 0.5^-50 is
 - The calc tool works out 100-25 and 12/4/2; it no longer says they are no
 - The calculator takes the square root of a number of 15 digits or more.
+- The calculator divides a number of 26 digits or more, and adds a long
+  number to one of many places, where the answer fits 30 digits.
 
 ## v0.234
 

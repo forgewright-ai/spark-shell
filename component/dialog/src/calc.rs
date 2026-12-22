@@ -429,6 +429,53 @@ fn cut(n: &mut Big, places: u32) {
     }
 }
 
+fn plus(a: &[u64], b: &[u64]) -> Big {
+    let mut out = Vec::with_capacity(a.len().max(b.len()) + 1);
+    let mut carry = 0u128;
+    for i in 0..a.len().max(b.len()) {
+        let t = *a.get(i).unwrap_or(&0) as u128 + *b.get(i).unwrap_or(&0) as u128 + carry;
+        out.push(t as u64);
+        carry = t >> 64;
+    }
+    if carry > 0 {
+        out.push(carry as u64);
+    }
+    out
+}
+
+/// a - b, where a is no less than b.
+fn less(a: &[u64], b: &[u64]) -> Big {
+    let mut out = Vec::with_capacity(a.len());
+    let mut borrow = false;
+    for (i, &x) in a.iter().enumerate() {
+        let (t, under) = x.overflowing_sub(*b.get(i).unwrap_or(&0));
+        let (t, again) = t.overflowing_sub(borrow as u64);
+        out.push(t);
+        borrow = under || again;
+    }
+    while out.last() == Some(&0) {
+        out.pop();
+    }
+    out
+}
+
+/// n / d, its whole part (d under 2^127), a bit at a time.
+fn over(n: &[u64], d: u128) -> Big {
+    let mut q = vec![0u64; n.len()];
+    let mut rem = 0u128;
+    for bit in (0..n.len() * 64).rev() {
+        rem = rem << 1 | (n[bit / 64] >> (bit % 64) & 1) as u128;
+        if rem >= d {
+            rem -= d;
+            q[bit / 64] |= 1 << (bit % 64);
+        }
+    }
+    while q.last() == Some(&0) {
+        q.pop();
+    }
+    q
+}
+
 /// n / 10, and the digit that falls off.
 fn tenth(n: &mut Big) -> u64 {
     let mut rem = 0u128;
@@ -449,13 +496,7 @@ fn settled(mut n: Big, mut scale: u32, minus: bool) -> Result<Dec, String> {
     if scale > PLACES {
         cut(&mut n, scale - PLACES - 1);
         if tenth(&mut n) >= 5 {
-            // one more: the limbs full of ones turn to zeros, and the first that is not takes the carry
-            let at = n.iter().position(|limb| *limb != u64::MAX).unwrap_or(n.len());
-            n[..at].fill(0);
-            match n.get_mut(at) {
-                Some(limb) => *limb += 1,
-                None => n.push(1),
-            }
+            n = plus(&n, &[1]);
         }
         scale = PLACES;
     }
@@ -519,8 +560,22 @@ impl Dec {
     }
 
     fn add(&self, other: &Dec) -> Result<Dec, String> {
-        let (a, b, scale) = self.aligned(other)?;
-        Dec::kept(a.checked_add(b).ok_or_else(too_large)?, scale)
+        if let Ok((a, b, scale)) = self.aligned(other) {
+            if let Some(sum) = a.checked_add(b) {
+                return Dec::kept(sum, scale);
+            }
+        }
+        // a long number and one of many places: past 128 bits at one scale, so added in full and rounded once
+        let scale = self.scale.max(other.scale);
+        let full = |d: &Dec| times(&big(d.coef.unsigned_abs()), &tens(scale - d.scale));
+        let (a, b) = (full(self), full(other));
+        if (self.coef < 0) == (other.coef < 0) {
+            settled(plus(&a, &b), scale, self.coef < 0)
+        } else if more(&b, &a) {
+            settled(less(&b, &a), scale, other.coef < 0)
+        } else {
+            settled(less(&a, &b), scale, self.coef < 0)
+        }
     }
 
     fn sub(&self, other: &Dec) -> Result<Dec, String> {
@@ -569,12 +624,15 @@ impl Dec {
         // self/other = (a / b) * 10^(other.scale - self.scale); worked at PLACES + 1 places, then rounded
         let places = PLACES + 1;
         let shift = places as i64 + other.scale as i64 - self.scale as i64;
-        let (num, den) = if shift >= 0 {
-            (self.coef.checked_mul(ten(shift as u32)?).ok_or_else(too_large)?, other.coef)
+        // a long dividend scaled up is past 128 bits, and so is a long answer at PLACES + 1 places: worked in full
+        let (a, b) = (self.coef.unsigned_abs(), other.coef.unsigned_abs());
+        let q = if shift >= 0 {
+            over(&times(&big(a), &tens(shift as u32)), b)
         } else {
-            (self.coef, other.coef.checked_mul(ten((-shift) as u32)?).ok_or_else(too_large)?)
+            // a / (b * 10^k) is (a / 10^k) / b in whole numbers
+            big(a / 10u128.pow((-shift) as u32) / b)
         };
-        Dec::kept(num / den, places)
+        settled(q, places, (self.coef < 0) != (other.coef < 0))
     }
 
     /// A whole power, its size bounded before it is worked out; a negative one divides.
@@ -889,6 +947,65 @@ mod tests {
             assert_eq!(answer(sum).as_deref(), Some(want), "{sum}");
         }
         assert_eq!(reason("sqrt -4").as_deref(), Some("a number below zero has no square root"));
+    }
+
+    /// A long number divided, or added to one of many places (December review, dialog-rest-5): an answer that fits
+    /// 30 digits is given, rounded once; none where it does not fit.
+    #[test]
+    fn long_numbers_divide_and_add() {
+        for (sum, want) in [
+            ("10000000000000000000000000000 / 2", Some("5000000000000000000000000000")),
+            ("-10000000000000000000000000000 / 2", Some("-5000000000000000000000000000")),
+            ("10000000000000000000000000000 / -2", Some("-5000000000000000000000000000")),
+            ("100000000000000000000000000000 / 3", None),
+            ("999999999999999999999999999999 / 3", Some("333333333333333333333333333333")),
+            ("100000000000000000000000000000 / 4", Some("25000000000000000000000000000")),
+            ("5 / 0.00000000000000000000000000005", Some("100000000000000000000000000000")),
+            ("1 / 0.000000000000000000000000000001", None),
+            ("0.000000000000000000000000000001 / 100000000000000000000000000000", Some("0")),
+            ("123456789012345678901234567890 / 1234567890", Some("100000000010000000001")),
+            ("123456789012345678901234567890 / 0.00000000000000000000000000001", None),
+            ("999999999999999999999999999999 / 7", Some("142857142857142857142857142857")),
+            ("1 / 3", Some("0.333333333333")),
+            ("-2 / 3", Some("-0.666666666667")),
+            ("10000000000000000000000000 / 0.3", None),
+            ("0.123456789012345678901234567891 / 0.000000000000000000000000000007", None),
+            ("100000000000000000 / 8", Some("12500000000000000")),
+            ("123456789012345678 / 1000", Some("123456789012345.678")),
+            ("0.000000000000000000000000000005 / 0.00000000000000001", Some("0.000000000001")),
+            ("-7 / 2", Some("-3.5")),
+            ("1 / 0.000000000001", Some("1000000000000")),
+            ("100000000000 + 0.000000000000000000000000000001", Some("100000000000")),
+            ("100000000000000000000000000000 + 0.0000000000001", Some("100000000000000000000000000000")),
+            ("100000000000000000000000000 + 0.0000000000005", None),
+            ("1000000000 + 0.000000000000500000000000000001", Some("1000000000.000000000001")),
+            ("1000000000 - 0.000000000000500000000000000001", Some("999999999.999999999999")),
+            ("-1000000000 + 0.000000000000499999999999999999", Some("-1000000000")),
+            ("-1000000000 - 0.000000000000500000000000000001", Some("-1000000000.000000000001")),
+            ("-1000000000 + 0.000000000000500000000000000001", Some("-999999999.999999999999")),
+            ("0.000000000000000000000000000001 + 123456789012345678", Some("123456789012345678")),
+            ("99999999999999999999 + 0.999999999999999999999999999999", Some("100000000000000000000")),
+            ("100000000000000000000000000000 - 0.000000000000000000000000000001", Some("100000000000000000000000000000")),
+            ("999999999999999999999999999999 + 0.0000000000004", Some("999999999999999999999999999999")),
+            ("999999999999999999999999999999 + 0.0000000000005", None),
+            ("0.0000000000004 + 0.0000000000004", Some("0.000000000001")),
+            ("0.1 + 0.2", Some("0.3")),
+            ("1000000000 - 999999999.999999999999499999999", Some("0.000000000001")),
+            ("999999999.999999999999499999999 - 1000000000", Some("-0.000000000001")),
+            ("1000000000 - 999999999.999999999999500000001", Some("0")),
+            ("99999999999999999999999999999 + 0.9999999999995", Some("100000000000000000000000000000")),
+            ("99999999999999999999999999999 + 0.9999999999994", None),
+            ("-99999999999999999999999999999 - 0.9999999999995", Some("-100000000000000000000000000000")),
+            ("0.9999999999995 - 100000000000000000000000000000", None),
+            ("0.000000000000000000000000000001 - 0.000000000000000000000000000001", Some("0")),
+            ("999999999999999999999999999999 + 999999999999999999999999999999", None),
+            ("999999999999999999999999999999 - 999999999999999999999999999998", Some("1")),
+        ] {
+            assert_eq!(answer(sum).as_deref(), want, "{sum}");
+            if want.is_none() {
+                assert_eq!(reason(sum).as_deref(), Some("the answer has more than 30 digits"), "{sum}");
+            }
+        }
     }
 
     /// A thousand hostile lines: none runs anything (nothing here can), none shows an answer, each is done in a tenth
