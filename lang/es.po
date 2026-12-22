@@ -12391,8 +12391,8 @@ msgstr "la pantalla de inicio de sesión tiene el tema actual"
 msgid "the login screen is not waiting for a theme update"
 msgstr "no hay cambios de tema pendientes para la pantalla de inicio de sesión"
 
-msgid "Use the desktop theme on the login screen. A terminal asks for administrator approval."
-msgstr "Usa el tema del escritorio en la pantalla de inicio de sesión. Una terminal pide autorización de administrador."
+msgid "An administrator chooses which account sets sign-in colors. Retrying an update does not open a terminal."
+msgstr "Solo cambiar qué cuenta proporciona los colores de inicio de sesión requiere autorización de administrador. Puedes reintentar la actualización sin abrir una terminal."
 
 msgid "floating keyboard band"
 msgstr "barra del teclado flotante"

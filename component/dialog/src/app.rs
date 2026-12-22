@@ -8788,7 +8788,9 @@ impl App {
                 // file back in the trash under a bare "undo" with no words (#208)
                 let undone = step.who == Who::Undo;
                 let name = step.call.name.as_str();
-                let says = step.typed || WORKSPACE_SAYS.contains(&name) || REMOVALS.contains(&name) || (undone && !batch_step);
+                // The desktop check mark cannot say what happened to the shared sign-in screen.
+                let shared_theme = matches!(name, "theme_palette" | "theme_login");
+                let says = shared_theme || step.typed || WORKSPACE_SAYS.contains(&name) || REMOVALS.contains(&name) || (undone && !batch_step);
                 if says && !self.opened {
                     let receipt = sc.get("receipt").and_then(Value::as_str).unwrap_or(text).to_string();
                     if privacy.text_safe(&receipt) {

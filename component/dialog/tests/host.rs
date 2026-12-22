@@ -2104,7 +2104,7 @@ fn a_theme_pick_never_prompts_for_system_changes() {
                     let answer = if v["params"]["name"] == "theme_login" {
                         json!({"status":"succeeded","opened":true})
                     } else {
-                        json!({"status":"succeeded","receipt":"light","palette":{"HEX_FG":"52636a","PANEL_BG":"fdf6e3"},"loginUpdate":pending})
+                        json!({"status":"succeeded","receipt":"light is on\nSign-in colors updated","palette":{"HEX_FG":"52636a","PANEL_BG":"fdf6e3"},"loginUpdate":pending})
                     };
                     send(result(&v["id"], json!({"content":[],"structuredContent":answer,"isError":false})));
                 }
@@ -2117,6 +2117,7 @@ fn a_theme_pick_never_prompts_for_system_changes() {
         app.enter();
         assert!(pump(&mut app, &rx, |a| a.palette.is_some()));
         assert_eq!(calls.lock().unwrap().len(), 1);
+        assert!(app.reply.as_ref().is_some_and(|r| r.text.contains("Sign-in colors updated")));
         assert_eq!(app.mode, Mode::Normal);
         assert_eq!(app.palette.as_ref().unwrap()["PANEL_BG"], "fdf6e3");
     }
