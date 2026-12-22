@@ -4850,6 +4850,115 @@ mod tests {
     use super::layout::{scrolled, whole_top};
     use super::*;
 
+    /// A pen on the sheets' measures, for a list drawn alone.
+    pub(super) fn pen() -> Pen<'static> {
+        Pen {
+            m: &Metrics::SHEET,
+            glyphs: crate::glyphs::STONE,
+            t: Tones {
+                ground: [0x10; 3],
+                ink: [0xf0; 3],
+                muted: [0x90; 3],
+                accent: [0x40, 0x80, 0xf0],
+                lit: [0x30; 3],
+                band: [0x30; 3],
+                alarm: [0xf0, 0x40, 0x40],
+                panel: [0x20; 3],
+                key: [0x60; 3],
+                lit_accent: [0x40, 0x80, 0xf0],
+                dim: [0x50; 3],
+            },
+            steps: vec![],
+            hits: vec![],
+            icons: vec![],
+            was: &[],
+            lists: vec![],
+            pictures: vec![],
+            column: None,
+            quiet: false,
+            over: vec![],
+            map: None,
+        }
+    }
+
+    /// The words a pen drew, each with its left edge and its line's top.
+    pub(super) fn said(pen: &Pen) -> Vec<(String, f64, f64)> {
+        pen.steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::Text { x, y, text, .. } => Some((text.clone(), *x, *y)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// A box `w` wide and `h` high at the corner, its words' edges 12 inside it.
+    pub(super) fn area(w: f64, h: f64) -> Area {
+        Area {
+            left: 0.0,
+            right: w,
+            top: 0.0,
+            bottom: h,
+            from: 0.0,
+            to: w,
+        }
+    }
+
+    fn spec(area: Area, shape: Shape) -> layout::ListSpec {
+        layout::ListSpec {
+            area,
+            lit: None,
+            shape,
+            scroll: 0,
+            key: String::new(),
+        }
+    }
+
+    /// December review, dialog-scene-1: a row that stops at the list's foot by itself is drawn though the foot cuts
+    /// it, and its heading with it; #398's whole-row rule had dropped both (the screens map, a file's preview).
+    #[test]
+    fn a_row_that_cuts_itself_at_the_foot_is_drawn_with_its_heading() {
+        let shown = |h: f64| Row {
+            h,
+            pick: None,
+            k: K::Shown {
+                picture: None,
+                lines: (0..20).map(|i| format!("line {i}")).collect(),
+                say: String::new(),
+                large: true,
+            },
+        };
+        let head = || Row {
+            h: 36.0,
+            pick: None,
+            k: K::Head("your screens".into(), None),
+        };
+        let mut p = pen();
+        layout::list(&mut p, &[head(), shown(140.0)], spec(area(400.0, 150.0), Shape::PAGE.still()));
+        let words: Vec<String> = said(&p).into_iter().map(|w| w.0).collect();
+        assert!(words.contains(&"your screens".to_string()), "the heading over a row the foot cuts: {words:?}");
+        assert!(words.contains(&"line 0".to_string()), "the row's first line: {words:?}");
+        assert!(!words.contains(&"line 5".to_string()), "what the foot would cut is left out: {words:?}");
+        // a row of words the foot cuts is still not drawn, nor a heading alone over it
+        let plain = Row {
+            h: 120.0,
+            pick: None,
+            k: K::Words("half a row".into(), Size::Main, false, false),
+        };
+        let mut p = pen();
+        layout::list(&mut p, &[head(), plain], spec(area(400.0, 150.0), Shape::PAGE.still()));
+        assert!(said(&p).is_empty(), "{:?}", said(&p));
+        // a row that cuts itself and starts under the foot leaves its heading out
+        let mut p = pen();
+        let air = Row {
+            h: 114.0,
+            pick: None,
+            k: K::Gap(114.0),
+        };
+        layout::list(&mut p, &[air, head(), shown(100.0)], spec(area(400.0, 150.0), Shape::PAGE.still()));
+        assert!(said(&p).is_empty(), "{:?}", said(&p));
+    }
+
     #[test]
     fn a_length_of_the_sheets_grows_with_the_text() {
         assert_eq!(Metrics::SHEET.px(44.0), 44.0);

@@ -24,6 +24,7 @@
 - The bar's menu mark keeps even gaps between its three bars at every
 - A finger that drags a module or the bar now shows the drag: the dimmed
 - A right click or a swipe on "dismiss all" no longer dismisses the front
+- The screens with their workspaces, a month and a file's preview are
 
 ## v0.234
 

@@ -198,19 +198,26 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         }
         let (top, h) = (y, row.h);
         y += h;
-        // a row is drawn whole or not at all (cyan, v0.231: half a row under "mais 3"); one taller than the box is cut
+        // a row is drawn whole or not at all (cyan, v0.231: half a row under "mais 3"); one taller than the box is cut,
+        // and so is one that stops at the list's foot by itself
         let whole = top >= area.top - 0.5 && top + h <= area.bottom + 0.5;
-        if top + h <= area.top || top >= area.bottom || (!whole && h <= view + 0.5) {
+        if top + h <= area.top || top >= area.bottom || (!whole && h <= view + 0.5 && !cuts_itself(&row.k)) {
             continue;
         }
-        // a heading is drawn only with a row of its own whole under it (cyan, v0.231: "network" alone over "14 more")
+        // a heading is drawn only with a row of its own whole under it (cyan, v0.231: "network" alone over "14 more"),
+        // or one that stops at the foot by itself, its top in view
         if matches!(row.k, K::Head(..)) {
             let mut below = y;
             let first = rows[at + 1..].iter().find(|r| {
                 below += r.h;
                 !matches!(r.k, K::Gap(_) | K::Rule)
             });
-            if first.is_some_and(|r| !matches!(r.k, K::Head(..))) && below > area.bottom + 0.5 {
+            let alone = first.is_some_and(|r| match &r.k {
+                K::Head(..) => false,
+                k if cuts_itself(k) => below - r.h >= area.bottom,
+                _ => below > area.bottom + 0.5,
+            });
+            if alone {
                 continue;
             }
         }
@@ -242,6 +249,12 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         more_line(pen, rows, area, shape, off);
     }
     off
+}
+
+/// A row that stops at its list's foot by itself: the screens and their workspaces leave out what the foot would cut,
+/// a month its last weeks, a file's picture or text what is past it. The list draws it though it is not whole.
+fn cuts_itself(k: &K) -> bool {
+    matches!(k, K::Desk(_) | K::Month(_) | K::Map(_) | K::Shown { .. })
 }
 
 /// "16 more" under a cut list: the rows whose foot is past the list's (line 070). A list of pages names them too, when
