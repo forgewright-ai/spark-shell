@@ -27,6 +27,7 @@
 - The screens with their workspaces, a month and a file's preview are
 - An action the column has no room to draw no longer takes a click on
 - "3 more" under a cut page counts a note or a fact on several lines
+- A setting found from home whose value opens a list draws its arrow
 
 ## v0.234
 

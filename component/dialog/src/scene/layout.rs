@@ -443,6 +443,7 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
                 x: c.x,
                 top: c.top,
                 area: c.area,
+                end: c.end,
                 pick: c.pick,
                 on: c.on,
             },

@@ -4906,7 +4906,7 @@ mod tests {
         }
     }
 
-    fn spec(area: Area, shape: Shape) -> layout::ListSpec {
+    pub(super) fn spec(area: Area, shape: Shape) -> layout::ListSpec {
         layout::ListSpec {
             area,
             lit: None,
