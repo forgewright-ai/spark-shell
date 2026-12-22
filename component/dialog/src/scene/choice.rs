@@ -762,8 +762,10 @@ mod tests {
         }
     }
 
+    type Words = Vec<(String, f64, f64)>;
+
     /// The row drawn alone in a list `w` wide: the words with their left edges, and the arrow's two edges.
-    fn drawn_in(k: K, w: f64) -> (Vec<(String, f64, f64)>, (f64, f64)) {
+    fn drawn_in(k: K, w: f64) -> (Words, (f64, f64)) {
         use super::super::tests::{area, pen, said, spec};
         let mut p = pen();
         let row = super::super::Row { h: 44.0, pick: None, k };
