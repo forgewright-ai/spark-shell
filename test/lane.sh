@@ -218,7 +218,7 @@ if [ "$lane" = fast ]; then
 fi
 # A standard change of one area asks for that area's jobs, not every job (CI's cut of 2026-12-19: a change to one
 # proof ran all 35 jobs). One area is proofs a job of ci.yml names, or the files of one leaf component, its pin line
-# among them: its own jobs, what uses its build (desktop, touch, the dialog's), and what those need. The fast paths
+# among them: the fast jobs, its own jobs, what uses its build (desktop, touch, the dialog's), and what those need. The fast paths
 # beside them add the fast jobs and the jobs that alone run a changed test, and keep the fast lane's size: over it,
 # every job. Anything else, a second component, a proof no job of the full list names (lint reads some, and runs
 # none), or a shared crate (theme, keyboard, session, which the leaves build on) asks for every job, as before; main
@@ -247,7 +247,9 @@ if [ "$lane" = standard ]; then
     fi
     if [ -z "$whole" ] && [ -n "$comp$proofs" ]; then
         extra=''; have=''
-        if [ -n "$fast_too" ]; then have=$FAST_JOBS; test_jobs; fi
+        # a component takes the fast rows too: the suite reads its source, and the pin lane counts on them (test/pin_round.py)
+        [ -z "$fast_too$comp" ] || have=$FAST_JOBS
+        [ -z "$fast_too" ] || test_jobs
         for p in $proofs; do for j in $(ci_jobs_running "$p"); do add_job "$j"; done; done
         if [ -n "$comp" ]; then
             for j in $(ci_jobs_running "component/$comp/"); do add_job "$j"; done

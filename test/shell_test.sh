@@ -10624,7 +10624,7 @@ for _lt in $(grep -oE 'test/[A-Za-z0-9_]+\.(py|sh)' "$REPO/.github/workflows/ci.
 done
 [ -z "$_lb" ] && ok "test/lane.sh: for every test ci.yml names, each job asked for comes with every job of the full list it needs" || bad "lane needs" "$_lb"
 # a standard change of one area asks for that area's jobs, not all 35 (CI's cut of 2026-12-19): one proof its own rows; one
-# leaf component, its pin line alone too, its build, its deny and what uses its build. A component beside the shell's
+# leaf component, its pin line alone too, the fast rows, its build, its deny and what uses its build. A component beside the shell's
 # catalogs, two components, a shared crate, a proof no job names or a helper every proof takes ask for every job
 _la() { printf '%s\n' "$@" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p'; }
 _lhas() { for _j in $2; do case $1 in *" $_j "*) ;; *) return 1 ;; esac; done; }
@@ -10642,10 +10642,10 @@ done
 [ -z "$_lb" ] && ok "test/lane.sh: the VPN switch, provider, proofs and workflow run the native VPN job" || bad "native VPN lane" "$_lb"
 _lb=''
 _lj=$(_la test/bar_desktop_proof.py); _lhas "$_lj" "desktop touch" && _lnot "$_lj" "linux macos debian dialog bar-deny" || _lb="$_lb [one proof: $_lj]"
-_lj=$(_la component/bar/src/main.rs); _lhas "$_lj" "bar bar-deny desktop touch" && _lnot "$_lj" "linux macos debian dialog ear-deny" || _lb="$_lb [bar: $_lj]"
+_lj=$(_la component/bar/src/main.rs); _lhas "$_lj" "debian fedora bar bar-deny desktop touch" && _lnot "$_lj" "linux macos ubuntu dialog ear-deny" || _lb="$_lb [bar: $_lj]"
 [ "$(_la component/bar/bar.env)" = "$_lj" ] || _lb="$_lb [bar's pin line alone: $(_la component/bar/bar.env)]"
-_lj=$(_la component/dialog/src/main.rs); _lhas "$_lj" "dialog dialog-build desktop" && _lnot "$_lj" "linux macos" || _lb="$_lb [dialog: $_lj]"
-[ -z "$_lb" ] && ok "test/lane.sh: one proof asks for its own rows; one leaf component, or its pin line alone, for its build, its deny and what uses its build; no suite row" || bad "lane by area" "$_lb"
+_lj=$(_la component/dialog/src/main.rs); _lhas "$_lj" "debian fedora dialog dialog-build desktop" && _lnot "$_lj" "linux macos" || _lb="$_lb [dialog: $_lj]"
+[ -z "$_lb" ] && ok "test/lane.sh: one proof asks for its own rows; one leaf component, or its pin line alone, for the fast rows, whose suite reads its source, its build, its deny and what uses its build" || bad "lane by area" "$_lb"
 _lb=''
 for _lc in "component/dialog/src/main.rs lang/es.po" test/desk.py component/theme/src/lib.rs "component/bar/src/main.rs component/ear/src/main.rs" test/touchscreen.py "test/bar_desktop_proof.py lib/apps.py"; do
     # shellcheck disable=SC2086   # the paths, a word each
