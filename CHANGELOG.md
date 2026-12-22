@@ -37,6 +37,7 @@
   sent to the trash: Ctrl+Z walks back to it.
 - An undo that gets no answer leaves the undo before it at hand.
 - "Delete for good" let go at its question keeps the undo that stood.
+- Home's 24-hour clock keeps its leading zero, "09:05", as the lock's does.
 
 ## v0.234
 
