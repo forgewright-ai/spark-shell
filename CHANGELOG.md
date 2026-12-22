@@ -7,6 +7,7 @@
 - off no longer asks for sudo once the network and firewall helpers are
 - Turning "shut down at low battery" or "low battery warning" off on the
 - In Brazilian Portuguese the day's name in home's and the clock's date
+- theme keep takes a whole exhibition while a work from an older release
 
 ## v0.234
 
