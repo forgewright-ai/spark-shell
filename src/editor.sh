@@ -1,6 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the editor: which one opens a text file, and the line sway runs to open it (files and notes call it)
 # sets: EDITORS_PLAIN
+# reads: NOTES_DIR
 editor_entry() {   # -> PROGRAM<tab>EXEC<tab>yes|no (runs in a terminal) for the text/plain desktop entry, read once; false without one
     if [ -z "${_EDITOR_ENTRY_SEEN:-}" ]; then
         _EDITOR_ENTRY_SEEN=yes; _EDITOR_ENTRY=''
@@ -33,5 +34,8 @@ editor_windowed() {   # -> 0 when the editor is a windowed application: no termi
 }
 editor_exec() {   # editor_exec FILE -> the exec line sway runs to open FILE in the editor; false with no editor
     _ex=$(editor_pick) || return 1
+    if [ "$_ex" = micro ] && [ -z "${EDITOR:-}" ] && [ -n "${NOTES_DIR:-}" ]; then
+        case $1 in "$NOTES_DIR"/*.md) _ex="env SPARK_NOTES_FILE='$1' micro" ;; esac
+    fi
     if editor_windowed; then printf "%s '%s'\n" "$_ex" "$1"; else printf '%s\n' "$(term_run "$_ex '$1'")"; fi
 }

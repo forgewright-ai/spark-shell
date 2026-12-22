@@ -12,6 +12,8 @@ pub struct Preference {
     pub category: Option<String>,
     pub hidden: bool,
     pub launch: String,
+    pub alias: Option<String>,
+    pub order: Option<u64>,
 }
 
 impl Preference {
@@ -139,6 +141,11 @@ impl Preferences {
                     category,
                     hidden,
                     launch: launch.into(),
+                    alias: p["alias"]
+                        .as_str()
+                        .filter(|s| !s.trim().is_empty() && !s.chars().any(char::is_control))
+                        .map(String::from),
+                    order: p["order"].as_u64(),
                 },
             );
         }
@@ -149,7 +156,12 @@ impl Preferences {
         let apps: BTreeMap<_, _> = self
             .apps
             .iter()
-            .map(|(id, p)| (id, json!({"category":p.category,"hidden":p.hidden,"launch":p.mode()})))
+            .map(|(id, p)| {
+                (
+                    id,
+                    json!({"category":p.category,"hidden":p.hidden,"launch":p.mode(),"alias":p.alias,"order":p.order}),
+                )
+            })
             .collect();
         let body = json!({"version":1,"categories":self.categories,"mappings":self.mappings,"apps":apps});
         let write = || -> std::io::Result<()> {

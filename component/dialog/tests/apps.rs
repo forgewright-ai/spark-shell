@@ -493,11 +493,12 @@ fn the_details_are_the_facts_then_the_steps_then_the_preferences() {
     assert_eq!(
         after,
         [
+            &Action::RenameApp(ID.into()),
             &Action::Visibility(ID.into()),
             &Action::ChooseCategory(ID.into()),
             &Action::ChooseLaunch(ID.into())
         ],
-        "the switch, then the two choices, and nothing else"
+        "rename, the switch, then the two choices"
     );
     act(&mut a, Action::Technical(ID.into()));
     assert_eq!(a.apps.page, Page::Technical(ID.into()));
@@ -691,7 +692,29 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
 }
 
 #[test]
-fn ctrl_and_an_arrow_move_the_lit_apps_category_and_a_dragged_name_takes_its_place() {
+fn rename_and_move_are_local_to_the_app_and_its_group() {
+    let mut a = app();
+    let id = "browser.desktop";
+    pick(&mut a, Action::Launch(id.into()));
+    a.in_list = true;
+    a.hint_key(HintKey::Rename);
+    a.set_draft("A browser");
+    a.enter();
+    pick(&mut a, Action::Launch(id.into()));
+    a.hint_key(HintKey::Place(Side::Below));
+    let saved = Preferences::load(&a.apps.path).unwrap();
+    assert_eq!(saved.apps[id].alias.as_deref(), Some("A browser"));
+    assert_eq!(saved.apps[id].order, Some(1));
+    assert_eq!(saved.apps["firefox.desktop"].order, Some(0));
+    assert_eq!(a.apps.entry(id).unwrap().name, "browser");
+    assert!(matches!(a.picks().get(a.sel),Some(Item::Apps(l)) if l.label=="a browser"));
+    a.hint_key(HintKey::Place(Side::Below));
+    assert_eq!(saved, Preferences::load(&a.apps.path).unwrap());
+    cleanup(&a);
+}
+
+#[test]
+fn ctrl_and_an_arrow_move_the_lit_group_and_a_dragged_name_takes_its_place() {
     // v0.169: in the list itself, the app lit stays lit where its group went; each move said with its undo
     let mut a = app();
     // Start with room to move Web both up and down.
@@ -699,14 +722,14 @@ fn ctrl_and_an_arrow_move_the_lit_apps_category_and_a_dragged_name_takes_its_pla
     a.apps.prefs.place("Web", "System").unwrap();
     let groups = |a: &App| -> Vec<String> { lines(a).iter().filter(|l| l.heading).map(|l| l.label.clone()).collect() };
     assert_eq!(groups(&a), ["development", "web", "other"]);
-    pick(&mut a, Action::Launch("firefox.desktop".into()));
+    pick(&mut a, Action::SetFilter(Some("Web".into())));
     a.in_list = true;
     a.hint_key(HintKey::Place(Side::Above));
     assert_eq!(groups(&a), ["web", "development", "other"]);
     assert_eq!(a.reply.as_ref().map(|r| (r.text.as_str(), r.undo)), Some(("web moved above development", true)));
     assert!(
-        matches!(a.picks().get(a.sel), Some(Item::Apps(l)) if l.action == Some(Action::Launch("firefox.desktop".into()))),
-        "the app stays lit"
+        matches!(a.picks().get(a.sel), Some(Item::Apps(l)) if l.action == Some(Action::SetFilter(Some("Web".into())))),
+        "the group stays lit"
     );
     a.hint_key(HintKey::Place(Side::Below));
     assert_eq!(groups(&a), ["development", "web", "other"]);
@@ -844,6 +867,7 @@ fn preferences_survive_updates_and_restart() {
             category: Some("Writing".into()),
             hidden: true,
             launch: "focus".into(),
+            ..Default::default()
         },
     );
     a.apps.prefs.save(&a.apps.path).unwrap();

@@ -260,7 +260,7 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
             _ => None,
         })
         .collect();
-    assert_eq!(keys, [&HintKey::Escape, &HintKey::Enter, &HintKey::Down]);
+    assert_eq!(keys, [&HintKey::Escape, &HintKey::Enter, &HintKey::Down, &HintKey::Right]);
     assert_eq!(word(&s, "close").2, Size::Small);
     assert!(fills(&s, LIT).contains(&(24.0, 752.0, 552.0, 1.0)), "the keys' rule");
     // a click: the line, a row by the pixel, a key
@@ -580,7 +580,7 @@ fn apps_are_rows_of_two_lines_under_their_categories_named_small() {
     assert!(s.lists[0].most > 0.0, "it scrolls");
     // a click on a heading shows the category alone; on a row, the row
     assert_eq!(s.hit(60.0, 115.0), Some(&Target::Head("system".into())));
-    assert_eq!(s.hit(300.0, 150.0), Some(&Target::Pick(0)));
+    assert_eq!(s.hit(300.0, 150.0), Some(&Target::Pick(1)));
     // the keys of a list with nothing lit: close and the move of a category, each chip its own key (v0.169); actions is
     // dimmed and takes no click until an app is lit
     let keys: Vec<&Target> = s.hits.iter().map(|h| &h.target).filter(|t| matches!(t, Target::Key(_))).collect();
@@ -614,7 +614,8 @@ fn a_list_keeps_its_place_a_drag_moves_it_and_the_lit_row_comes_into_view_when_i
     assert_eq!(build(&a, &nord(), &M, w, h, &dragged).lists[0].at.off, most);
     // the lit row changes: it comes into view, a part of the next row under it, which says the list goes on; the box's
     // top on a row's top, so the row under it shows 24 pixels or more (v0.176.3)
-    for _ in 0..10 {
+    let micro = a.picks().iter().position(|it| matches!(it, Item::Apps(l) if l.label=="micro")).unwrap();
+    for _ in 0..=micro {
         a.down();
     }
     let s = build(&a, &nord(), &M, w, h, &was(&first));
@@ -653,6 +654,7 @@ fn right_goes_in_a_level_and_left_goes_back_one() {
     assert_eq!(a.view, View::Home, "Left goes back a level");
     // an app lit in the list: Right shows its details, never opens the app; Left is the list again
     let mut a = apps();
+    a.down();
     a.down();
     a.down();
     a.right();
@@ -883,7 +885,7 @@ fn every_theme_list_is_a_page() {
 #[test]
 fn settings_are_rows_of_one_line_under_their_groups() {
     let mut a = home();
-    a.providers = ["out", "wifi", "theme", "notifications", "power"]
+    a.providers = ["out", "wifi", "theme", "home", "notifications", "power"]
         .iter()
         .map(|l| {
             let mut p = Provider::new(l);
@@ -898,8 +900,10 @@ fn settings_are_rows_of_one_line_under_their_groups() {
     let s = scene(&mut a, 600.0, 800.0);
     assert!(s.grid.is_none(), "settings are drawn in pixels");
     let heads: Vec<_> = words(&s).into_iter().filter(|w| w.3 == Size::Small && w.4).map(|w| w.0).collect();
-    assert_eq!(heads, ["look", "connect", "devices", "you"]);
-    assert_eq!(heading(&s, "look"), (48.0, 97.0 + 24.0 - M.sup), "look first (v0.166)");
+    assert_eq!(heads, ["appearance", "connect", "devices", "you"]);
+    assert_eq!(heading(&s, "appearance"), (48.0, 97.0 + 24.0 - M.sup), "appearance first");
+    assert_eq!(drawn(&s, "menu").len(), 2, "Home in Settings uses the same mark as the top menu");
+    assert!(words(&s).iter().any(|w| w.0 == "home dialog"));
     // v0.169: the first setting under its group, one line as home's: its name, then what it is set to in a column
     let name = words(&s).into_iter().find(|w| w.0 == "theme" && w.3 == Size::Main).expect("the theme setting");
     assert_eq!(name.1, 48.0, "its drawing in the margin, its name at 49 (line 063)");
@@ -1101,10 +1105,13 @@ fn a_bar_module_with_a_level_draws_its_options() {
             "step": {"values": values, "at": 1, "set": {"name": "bar_module", "arguments": {"name": name}}, "key": "to", "words": ["less", "more"]},
             "place": {"up": {"name": "bar_move", "arguments": {"name": name, "to": "left"}}, "down": {"name": "bar_move", "arguments": {"name": name, "to": "right"}}}})
     };
-    p.rows = spark_dialog::model::rows(&json!({"title": "bar", "rows": [module("bat", false), module("cpu", true)]}).to_string()).unwrap();
+    p.rows = spark_dialog::model::rows(
+        &json!({"title": "bar", "rows": [module("bat", false), module("cpu", true), module("bt",false),module("wifi",true)]}).to_string(),
+    )
+    .unwrap();
     let tool = |n: &str, props: serde_json::Value| json!({"name": n, "title": n, "description": n, "inputSchema": {"type": "object", "properties": props}, "annotations": {"destructiveHint": false}});
     p.tools = spark_dialog::model::tools(&json!({"tools": [
-        tool("bar_module", json!({"name": {"type": "string", "enum": ["bat", "cpu"]}, "to": {"type": "string", "enum": ["hidden", "shown", "pinned", "gauge"]}})),
+        tool("bar_module", json!({"name": {"type": "string", "enum": ["bat", "cpu","wifi","bt"]}, "to": {"type": "string", "enum": ["hidden", "shown", "pinned", "gauge"]}})),
         tool("bar_move", json!({"name": {"type": "string"}, "to": {"type": "string"}}))]}));
     a.providers = vec![p];
     a.view = View::Section(0);
@@ -1114,6 +1121,11 @@ fn a_bar_module_with_a_level_draws_its_options() {
     let opts = |row: usize| s.hits.iter().filter(|h| matches!(h.target, Target::Option(r, _) if r == row)).count();
     assert_eq!(opts(0), 2, "the battery: hidden and shown");
     assert_eq!(opts(1), 4, "the processor: hidden, shown, pinned and gauge");
+    let bt = a.providers[0].rows.rows[2].switch.as_ref().unwrap();
+    assert!(bt.on);
+    assert_eq!(bt.turn_off.arguments["to"], "hidden");
+    assert_eq!(bt.turn_on.arguments["to"], "shown");
+    assert!(opts(3) <= 1);
 }
 
 /// The bar's sizes as its provider lists them (v0.166): auto first, with its own size, then every size from 6 to 40.
@@ -1433,6 +1445,7 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
     );
     a.down();
     a.down();
+    a.down();
     a.apps_follow();
     let (serial, _) = a.apps.pending.clone().expect("the lit app's facts are asked for");
     a.apps
@@ -1484,7 +1497,8 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     (a.wide, a.pane_fits) = (true, true); // full screen: the details beside the list (line 089)
     a.down();
     a.down();
-    assert!(a.in_list && a.sel == 1, "foot is lit");
+    a.down();
+    assert!(a.in_list && a.sel == 2, "foot is lit");
     assert!(a.apps_details(), "the details key");
     let (serial, _) = a.apps.pending.clone().expect("its facts are asked for");
     a.apps
@@ -1546,9 +1560,9 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
     let _ = std::fs::remove_dir_all(back.apps.path.parent().unwrap());
     // Tab: the list holds the keys, the details stay and follow the lit app
     a.tab(false);
-    assert!(a.apps.pane && a.apps.page == Page::List && a.in_list && a.sel == 1 && a.list_keys);
+    assert!(a.apps.pane && a.apps.page == Page::List && a.in_list && a.sel == 2 && a.list_keys);
     let s = scene(&mut a, 1920.0, 1080.0);
-    assert_eq!(s.hit(100.0, 97.0 + 36.0 + 10.0), Some(&Target::Pick(0)), "the list's rows are picks again");
+    assert_eq!(s.hit(100.0, 97.0 + 36.0 + 10.0), Some(&Target::Pick(1)), "the list's rows are picks again");
     assert!(
         matches!(s.hit(x + 4.0, y + 8.0), Some(Target::PaneRow(0))),
         "a click on a details row takes the keys there"
@@ -1578,11 +1592,12 @@ fn a_click_on_a_row_of_the_details_never_acts_on_the_list_or_on_another_row() {
     (a.wide, a.pane_fits) = (true, true); // full screen: the details beside the list (line 089)
     a.down();
     a.down();
+    a.down();
     a.apps.pane = true;
     // the apps at work: the details do not open, and the click is no row of the list's
     a.apps.pending = Some((9, "catalog".into()));
     a.apps_pane_row(0, now);
-    assert_eq!((a.sel, &a.apps.page), (1, &Page::List), "foot is lit still");
+    assert_eq!((a.sel, &a.apps.page), (2, &Page::List), "foot is lit still");
     // the facts could not be read: read again is the first row, and gone once the read starts
     a.apps.pending = None;
     a.apps.asked = Some("foot.desktop".into());
@@ -1614,7 +1629,8 @@ fn an_apps_hidden_is_set_as_every_switch_is() {
     let mut a = apps();
     a.down();
     a.down();
-    assert!(a.in_list && a.sel == 1, "foot is lit");
+    a.down();
+    assert!(a.in_list && a.sel == 2, "foot is lit");
     assert!(a.apps_details(), "the details key");
     let hide = a
         .picks()
@@ -1666,6 +1682,7 @@ fn an_apps_details_open_while_details_are_read() {
     (a.wide, a.pane_fits) = (true, true); // full screen: the details beside the list (line 089)
     a.down();
     a.down();
+    a.down();
     a.apps.pane = true;
     a.apps_follow();
     let first = reading(&a).expect("the lit app's facts are asked for as the list holds the keys");
@@ -1710,10 +1727,11 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     a.voice_on = true;
     a.down();
     a.down();
+    a.down();
     assert!(a.apps_details());
     a.apps.pending = None;
     a.hint_key(HintKey::Tab); // the list, the details beside it
-    assert!(a.apps.pane && a.in_list && a.sel == 1 && a.apps.page == Page::List);
+    assert!(a.apps.pane && a.in_list && a.sel == 2 && a.apps.page == Page::List);
     a.hint_key(HintKey::PreviousControl);
     assert!(a.chip_focus.is_some(), "talk, the line's last control");
     let s = scene(&mut a, 1920.0, 1080.0);
@@ -1721,13 +1739,14 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     assert!(names.iter().any(|x| *x > 296.0), "foot's details stand beside the list still: {names:?}");
     for key in [HintKey::Down, HintKey::Up, HintKey::PageDown, HintKey::End, HintKey::Start] {
         a.hint_key(key);
-        assert!(a.sel == 1 && a.chip_focus.is_some(), "{key:?} moves no list behind a control");
+        assert!(a.sel == 2 && a.chip_focus.is_some(), "{key:?} moves no list behind a control");
     }
     // a click on a row of the details takes the keys from the control
     let (x, y, ..) = word(&s, "open");
     assert!(matches!(s.hit(x + 4.0, y + 8.0), Some(Target::PaneRow(_))));
     let mut clicked = apps();
     clicked.voice_on = true;
+    clicked.down();
     clicked.down();
     clicked.down();
     clicked.apps.pane = true;
@@ -1740,16 +1759,16 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     lit.down();
     lit.hint_key(HintKey::PreviousControl);
     assert!(lit.chip_focus.is_some());
-    lit.clicked(0, std::time::Instant::now());
+    lit.clicked(1, std::time::Instant::now());
     lit.hint_key(HintKey::Down);
-    assert!(lit.chip_focus.is_none() && lit.sel == 1);
+    assert!(lit.chip_focus.is_none() && lit.sel == 2);
     // a second click on another row that has come to the same place is the first on it
-    lit.clicked(1, std::time::Instant::now());
+    lit.clicked(2, std::time::Instant::now());
     lit.last_click.as_mut().unwrap().row = lit.pick_key(0);
-    lit.clicked(1, std::time::Instant::now());
+    lit.clicked(2, std::time::Instant::now());
     let opens = |a: &App| a.apps.pending.as_ref().is_some_and(|(_, op)| op == "launch");
     assert!(!opens(&lit), "it opens nothing");
-    lit.clicked(1, std::time::Instant::now());
+    lit.clicked(2, std::time::Instant::now());
     assert!(opens(&lit), "a double click on one row opens it");
     // from the line no app is lit, and a control lights none: the page shows the first app (v0.176.3)
     let mut line = apps();
@@ -1761,7 +1780,7 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     assert_eq!(words(&s).iter().filter(|w| w.0 == "bwatch").count(), 2);
     // Tab past the last control: the list again, on its app
     a.hint_key(HintKey::Tab);
-    assert!(a.chip_focus.is_none() && a.in_list && a.list_keys && a.sel == 1);
+    assert!(a.chip_focus.is_none() && a.in_list && a.list_keys && a.sel == 2);
     for a in [a, clicked, lit, line] {
         let _ = std::fs::remove_dir_all(a.apps.path.parent().unwrap());
     }
@@ -2172,7 +2191,7 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
 /// you do with it, each with its key. Nothing is shown or asked for until Space, which shows what the file shows on
 /// top of the panel; Space again hides it, and Esc leaves the list alone (line 110).
 #[test]
-fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_space() {
+fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_view() {
     let mut a = files();
     (a.in_list, a.sel, a.list_keys) = (true, 3, true); // diagram.png
     common::picture(&a, 600.0, 834.0, "103-files-keys"); // the four places, select the third (lines 103 and 112)
@@ -2181,7 +2200,7 @@ fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_space() {
     common::picture(&a, 600.0, 834.0, "113-files-panel");
     assert!(a.in_list && a.sel == 0, "on its first action");
     a.files_follow();
-    assert!(a.files.peek.is_none(), "nothing is asked for before Space");
+    assert!(a.files.peek.is_none(), "nothing is asked for before F3");
     let s = scene(&mut a, 600.0, 800.0);
     assert!(s.pictures.is_empty());
     let names: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "diagram.png").collect();
@@ -2195,12 +2214,12 @@ fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_space() {
     // the path line keeps the folder and what it holds, as the list alone has them (line 114)
     word(&s, "research");
     word(&s, "4 items \u{b7} 12 KB");
-    a.hint_key(HintKey::Select);
+    a.hint_key(HintKey::View);
     a.files_follow();
     assert_eq!(
         a.files.peek.as_ref().map(|p| p.uri.as_str()),
         Some("spark-shell://files/preview/diagram.png"),
-        "Space asks for what the file shows"
+        "F3 asks for what the file shows"
     );
     a.files.peek = Some(Peek {
         uri: "spark-shell://files/preview/diagram.png".into(),
@@ -2212,8 +2231,8 @@ fn a_files_actions_open_in_the_panel_and_what_it_shows_waits_for_space() {
     let s = scene(&mut a, 600.0, 800.0);
     assert!(s.pictures.len() == 1 && s.pictures[0].x >= 280.0, "on top of the panel: {:?}", s.pictures);
     word(&s, "hide");
-    a.hint_key(HintKey::Select);
-    assert!(scene(&mut a, 600.0, 800.0).pictures.is_empty(), "Space again hides it");
+    a.hint_key(HintKey::View);
+    assert!(scene(&mut a, 600.0, 800.0).pictures.is_empty(), "F3 again hides it");
     a.hint_key(HintKey::Escape);
     assert!(!a.files_panel() && !a.files.pane, "Esc: the list alone");
 }
@@ -2394,8 +2413,10 @@ fn the_scenes_are_painted_with_cairo_and_pango() {
     let mut lit = apps();
     lit.down();
     lit.down();
+    lit.down();
     shots.push(("scene-apps-lit", lit));
     let mut split = apps();
+    split.down();
     split.down();
     split.down();
     split.apps_details();
@@ -2477,7 +2498,7 @@ fn the_scenes_are_painted_with_cairo_and_pango() {
 }
 
 #[test]
-fn theme_wallpaper_follows_the_highlight_and_the_viewer_never_applies() {
+fn theme_list_stays_still_and_the_viewer_never_applies() {
     use spark_dialog::app::HintKey;
     use spark_dialog::files::Peek;
     use spark_dialog::preview;
@@ -2498,19 +2519,57 @@ fn theme_wallpaper_follows_the_highlight_and_the_viewer_never_applies() {
         uri: uri.into(),
         page: Some(pg),
     });
-    for width in [480.0, 1060.0] {
+    for enabled in [false, true] {
+        a.cfg.previews = enabled;
+        a.list_keys = true;
+        a.sel = 0;
+        for width in [480., 1060., 1920.] {
+            a.files_follow();
+            let before = scene(&mut a, width, 800.);
+            assert!(before.pictures.is_empty(), "{:?}", before.pictures);
+            let list = before.lists.first().unwrap();
+            let (y, scroll) = (list.y, list.at.off);
+            a.down();
+            let after = scene(&mut a, width, 800.);
+            assert!(after.pictures.is_empty());
+            assert_eq!((after.lists[0].y, after.lists[0].at.off), (y, scroll));
+            assert_eq!(a.sel, 1);
+            a.up();
+        }
+    }
+    a.sel = 1;
+    a.scroll = 1;
+    a.hint_key(HintKey::View);
+    assert_eq!(a.view, View::Preview);
+    a.hint_key(HintKey::Escape);
+    assert_eq!(a.view, View::Folder(0, gallery.into()));
+    assert_eq!((a.sel, a.scroll, a.in_list, a.list_keys), (1, 1, true, true));
+    // The work's own page still displays its centered poster.
+    let work = format!("{gallery}/nord");
+    let details = json!({"title":"nord","rows":[{"id":"theme:apply:nord","text":"apply","page":uri}]});
+    a.view = View::Folder(0, work.clone());
+    a.folder = Some((0, work, spark_dialog::model::rows(&details.to_string()).unwrap()));
+    a.sel = 0;
+    a.scroll = 0;
+    a.files.peek = Some(Peek {
+        uri: uri.into(),
+        page: Some(preview::page(uri, &json!({"title":"nord","picture":poster,"facts":["fjord"]}).to_string()).unwrap()),
+    });
+    a.cfg.previews = true;
+    for width in [480.0, 1060.0, 1920.0] {
         let s = scene(&mut a, width, 800.0);
+        if width == 1920. {
+            let p = &s.pictures[0];
+            assert!(p.x >= width * 0.25 && p.x + p.w <= width * 0.80 && p.w > 600., "{p:?}");
+        }
         let picture = s.pictures.first().unwrap();
         assert_eq!(picture.file, poster);
         assert!(picture.h > 60.0 && picture.w > 200.0);
         assert_eq!(s.hit(picture.x + 4.0, picture.y + 4.0), Some(&Target::Key(HintKey::View)));
         assert!(words(&s).iter().any(|w| w.0 == "fjord"));
     }
-    a.sel = 1;
-    assert!(
-        scene(&mut a, 600.0, 800.0).pictures.is_empty(),
-        "a late poster cannot appear under another name"
-    );
+    a.view = View::Folder(0, gallery.into());
+    a.folder = Some((0, gallery.into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
     a.sel = 0;
     a.hint_key(HintKey::View);
     assert_eq!(a.view, View::Preview);
@@ -3850,6 +3909,7 @@ fn a_switch_that_asks_puts_its_question() {
 #[test]
 fn in_a_window_an_apps_f9_is_the_panel_and_its_page_row_the_page() {
     let mut a = apps();
+    a.down();
     a.down();
     a.down();
     assert!(a.apps_details());

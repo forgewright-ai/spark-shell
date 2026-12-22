@@ -84,6 +84,7 @@ impl Entry {
 pub enum Form {
     AddCategory,
     RenameCategory(String),
+    RenameApp(String),
     AddMapping,
 }
 
@@ -117,6 +118,9 @@ pub enum Action {
     Categories,
     Category(String),
     Rename(String),
+    RenameApp(String),
+    MoveApp(String, bool),
+    Manage(String, bool),
     Delete(String),
     /// A category one place up (true) or down (false) the list (#233).
     MoveCategory(String, bool),
@@ -260,6 +264,10 @@ impl State {
             ..Preference::default()
         })
     }
+    pub fn label<'a>(&'a self, app: &'a Entry) -> &'a str {
+        self.prefs.apps.get(&app.id).and_then(|p| p.alias.as_deref()).unwrap_or(&app.name)
+    }
+
     pub fn entry(&self, id: &str) -> Option<&Entry> {
         self.entries.iter().find(|a| a.id == id)
     }
@@ -273,6 +281,7 @@ impl State {
         apps.sort_by_key(|a| {
             (
                 self.prefs.categories.iter().position(|c| *c == self.category_of(a)).unwrap_or(usize::MAX),
+                self.prefs.apps.get(&a.id).and_then(|p| p.order).unwrap_or(u64::MAX),
                 match a.name.as_str() {
                     "firefox" | "foot" => 0,
                     "thunderbird" | "micro" => 1,
@@ -296,7 +305,7 @@ impl State {
             if words.trim().is_empty() {
                 self.filter.as_ref().is_none_or(|c| *c == self.category_of(a))
             } else {
-                let text = format!("{} {} {} {}", a.name, a.display_name, a.generic_name, a.description).to_lowercase();
+                let text = format!("{} {} {} {} {}", self.label(a), a.name, a.display_name, a.generic_name, a.description).to_lowercase();
                 words.split_whitespace().all(|w| text.contains(w))
             }
         }))
@@ -329,7 +338,7 @@ impl State {
             if !self.preference(&a.id).hidden {
                 return false;
             }
-            let text = format!("{} {} {} {}", a.name, a.display_name, a.generic_name, a.description).to_lowercase();
+            let text = format!("{} {} {} {} {}", self.label(a), a.name, a.display_name, a.generic_name, a.description).to_lowercase();
             words.split_whitespace().all(|w| text.contains(w))
         }))
     }
@@ -452,6 +461,36 @@ impl State {
             Action::Hidden => out.navigation = Some(self.navigate(Page::Hidden, nav)),
             Action::Categories => out.navigation = Some(self.navigate(Page::Categories, nav)),
             Action::Category(name) => out.navigation = Some(self.navigate(Page::Category(name), nav)),
+            Action::Manage(id, remove) => {
+                let target = self
+                    .details
+                    .get(&id)
+                    .and_then(|d| d.get("manage"))
+                    .filter(|v| v.is_object())
+                    .ok_or_else(|| spark_theme::lang::tr("refresh Apps to check ownership"))?;
+                out.request = Some(json!({"op":"manage","action": if remove {"uninstall"} else {"upgrade"}, "id":id,"target":target}));
+            }
+            Action::RenameApp(id) => out.navigation = Some(self.navigate(Page::Form(Form::RenameApp(id)), nav)),
+            Action::MoveApp(id, up) => {
+                let category = self.category_of(self.entry(&id).ok_or("Unknown app")?);
+                let mut ids: Vec<_> = self
+                    .visible("")
+                    .into_iter()
+                    .filter(|a| self.category_of(a) == category)
+                    .map(|a| a.id.clone())
+                    .collect();
+                let at = ids.iter().position(|a| *a == id).ok_or("Unknown app")?;
+                let to = if up { at.checked_sub(1) } else { Some(at + 1).filter(|n| *n < ids.len()) };
+                let Some(to) = to else {
+                    return Err(spark_theme::lang::tr("already at the edge of this group"));
+                };
+                ids.swap(at, to);
+                let mut prefs = self.prefs.clone();
+                for (k, id) in ids.into_iter().enumerate() {
+                    Self::pref_mut(&mut prefs, &id, self.preference(&id)).order = Some(k as u64);
+                }
+                self.change(prefs, spark_theme::lang::tr("app moved"), &mut out)?;
+            }
             Action::Rename(name) => out.navigation = Some(self.navigate(Page::Form(Form::RenameCategory(name)), nav)),
             Action::AddCategory => out.navigation = Some(self.navigate(Page::Form(Form::AddCategory), nav)),
             Action::AddMapping => out.navigation = Some(self.navigate(Page::Form(Form::AddMapping), nav)),
@@ -479,6 +518,16 @@ impl State {
                         let mut prefs = self.prefs.clone();
                         prefs.add(&typed)?;
                         self.change(prefs, format!("{} added", typed.to_lowercase()), &mut out)?;
+                        out.navigation = self.back();
+                    }
+                    Page::Form(Form::RenameApp(id)) => {
+                        if typed.is_empty() || typed.chars().count() > 100 || typed.chars().any(char::is_control) {
+                            return Err(spark_theme::lang::tr("use an app name of 1 to 100 characters"));
+                        }
+                        let mut prefs = self.prefs.clone();
+                        let entry = self.entry(&id).ok_or("Unknown app")?;
+                        Self::pref_mut(&mut prefs, &id, self.preference(&id)).alias = (typed != entry.name).then_some(typed);
+                        self.change(prefs, spark_theme::lang::tr("app renamed"), &mut out)?;
                         out.navigation = self.back();
                     }
                     Page::Form(Form::RenameCategory(from)) => {
@@ -619,7 +668,7 @@ impl State {
                     .to_string();
                 self.details.insert(id, value);
             }
-            "launch" => return Ok(Some(scrub(value["message"].as_str().unwrap_or("launch outcome is unavailable")))),
+            "launch" | "manage" => return Ok(Some(scrub(value["message"].as_str().unwrap_or("launch outcome is unavailable")))),
             "copy" => return Ok(Some(self.copy_said.take().unwrap_or_else(|| "copied".into()))),
             _ => return Err(spark_theme::lang::tr("the apps answered something unknown")),
         }

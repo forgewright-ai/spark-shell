@@ -830,6 +830,26 @@ wait $!
         import base64
         return "spark-shell://files/rows/" + base64.urlsafe_b64encode(str(self.home.resolve()).encode()).decode().rstrip("=")
 
+    def test_folder_rows_carry_the_directory_timestamp_without_rounding(self):
+        import base64
+        folder = self.home / "sample"
+        folder.mkdir()
+        ns = 1700000000123456789
+        os.utime(folder, ns=(ns, ns))
+        uri = "spark-shell://files/rows/" + base64.urlsafe_b64encode(str(folder.resolve()).encode()).decode().rstrip("=")
+        before = folder.stat().st_mtime_ns
+        # Change the directory after find emits its listing, before the provider replies.
+        self.env.update(REAL_FIND=shutil.which("find"), SAMPLE=str(folder.resolve()))
+        shim = self.home / "no-root/find"
+        shim.write_text("""#!/bin/sh
+"$REAL_FIND" "$@" || exit 1
+if [ "$1" = "$SAMPLE" ]; then touch "$SAMPLE/late.txt"; fi
+""")
+        shim.chmod(0o755)
+        self.assertEqual(self.files_rows(uri)["mtime_ns"], str(before))
+        self.assertNotEqual(folder.stat().st_mtime_ns, before)
+        self.assertNotIn("mtime_ns", self.files_rows("spark-shell://files/rows"))
+
     def test_recent_is_one_row_on_files_home_with_its_count_and_the_trash_stays_in_view(self):
         """#a4-recent-folder: eight recent files and none. Home holds one recent row, first, with how many it holds, and
         the trash row with it; recent's own page lists them newest first, each with its folder, in no group."""

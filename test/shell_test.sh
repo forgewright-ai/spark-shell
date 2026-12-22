@@ -5946,6 +5946,24 @@ out=$(sh "$SH" reminders 2>&1); printf '%s\n' "$out" | grep -q "^  Sun 1 Mar 09:
 rc=0; out=$(sh "$SH" reminders delete test the garden hose 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell reminders: no unique reminder named test the garden hose; select it in Calendar' ] \
     && [ "$(sh "$SH" reminders delete "$u1" 2>&1)" = 'removed test the garden hose' ] && [ "$(grep -l 'garden hose' "$HOME"/calendar/*.ics | wc -l | tr -d ' ')" = 1 ] && ! grep -rq "$u1" "$HOME/calendar" \
     && ok "spark-shell reminders delete: a name two share is refused, the UID names one, and its file goes" || bad "reminders delete" "rc=$rc $out $(ls "$HOME/calendar")"
+# The dialog's Network page uses the existing wired interface and the kernel's link state.
+_lan=$(tmpd)
+mkdir -p "$_lan/class/net/eth0"
+lan_rows() {
+    sh -c '. "$1/src/sections.sh"
+        BAR_SYS=$2 ROOT=$2 OS=$3 PANEL_FACTS=1
+        tl() { fmt=$1; shift; printf "$fmt" "$@"; }
+        bar_wired() { echo eth0; }
+        bar_addr() { :; }
+        ip() { :; }
+        panel_rows_lan' sh "$REPO" "$_lan" "$1"
+}
+lan_rows Darwin | grep -q unsupported && lan_rows Linux | grep -q unavailable \
+    && ok "wired LAN distinguishes unsupported systems and unreadable carrier status" || bad "LAN availability"
+echo 0 > "$_lan/class/net/eth0/carrier"
+lan_rows Linux | grep -q 'no carrier' && ok "wired LAN shows a disconnected link" || bad "LAN disconnected"
+echo 1 > "$_lan/class/net/eth0/carrier"
+lan_rows Linux | grep -q 'wired link.*|connected|' && ok "wired LAN reports the connected link" || bad "LAN connected"
 # the timer and the stopwatch (#a5-timer): a length by rule; five at once and 24 hours at most; pause, more time, stop and its
 # undo; a file that does not read named and left; an end rung once by the bar's tick, saying how late; the stopwatch's laps, its
 # last, a clock set back and a file that does not read
@@ -5963,6 +5981,32 @@ _te0=$(sed -n 's/^END=//p' "$_tmd/timers/$_ti"); tmr timer_add "$_ti" 5 >/dev/nu
 [ "$(tmr panel_inverse clock timer-stop "$_ti")" = "timer-restore $_ti$(printf '\t')the timer is back" ] || _tm="$_tm [undo: $(tmr panel_inverse clock timer-stop "$_ti")]"
 tmr timer_stop "$_ti" >/dev/null; [ ! -e "$_tmd/timers/$_ti" ] || _tm="$_tm [stop]"
 [ "$(tmr timer_act timer-restore "$_ti" 2>&1)" = 'the timer is back' ] && [ -f "$_tmd/timers/$_ti" ] || _tm="$_tm [back]"
+# A deadline can pass while the bar is away. Reopen before the first tick.
+printf 'LENGTH=60\nEND=1\nWORDS=old\n' > "$_tmd/timers/$_ti"
+tmr timer_rows | grep -F "timer-again $_ti" | grep -q '|ended|' || _tm="$_tm [expired row]"
+tmr timer_ends | grep -qF "$_ti" && _tm="$_tm [expired countdown]"
+_live=$(tmr timer_start 5m fresh) || _tm="$_tm [expired timer counted]"
+tmr timer_again "$_ti" >/dev/null && _tm="$_tm [sixth on restart]"
+# A clock rollback puts a rung timer's original deadline in the future.
+_rung=$_tmd/timers/$_ti
+_future=$(( $(date +%s) + 3600 ))
+printf 'LENGTH=60\nEND=%s\nWORDS=old\nRUNG=%s\n' "$_future" "$_future" > "$_rung"
+tmr timer_add "$_ti" 1 >/dev/null && _tm="$_tm [sixth on add]"
+tmr timer_pause "$_ti" >/dev/null && _tm="$_tm [paused history]"
+grep -qx "RUNG=$_future" "$_rung" || _tm="$_tm [lost history]"
+tmr timer_stop "$_live" >/dev/null
+tmr timer_rows | grep -qF "$_live" && _tm="$_tm [removed timer listed]"
+printf 'LENGTH=60\nEND=%s\nWORDS=old\nRUNG=%s\n' "$_future" "$_future" > "$_rung"
+_before_add=$(date +%s)
+tmr timer_add "$_ti" 1 >/dev/null || _tm="$_tm [restart from history]"
+_added_end=$(tmr timer_value "$_rung" END)
+[ "$_added_end" -ge $((_before_add + 60)) ] && [ "$_added_end" -le $(( $(date +%s) + 60 )) ] && ! grep -q '^RUNG=' "$_rung" || _tm="$_tm [extended stale deadline]"
+tmr timer_pause "$_ti" >/dev/null
+_paused_left=$(tmr timer_value "$_rung" LEFT)
+tmr timer_add "$_ti" 5 >/dev/null
+[ "$(tmr timer_value "$_rung" LEFT)" = $((_paused_left + 300)) ] || _tm="$_tm [paused add]"
+printf 'LENGTH=60\nEND=1\nWORDS=old\n' > "$_rung"
+tmr timer_again "$_ti" >/dev/null && tmr timer_ends | grep -qF "$_ti" || _tm="$_tm [restart]"
 rm -f "$_tmd"/timers/t-*; tmr eval 'timer_start 1m a; timer_start 1m b' >/dev/null; _tn=0; for _tf in "$_tmd"/timers/t-*; do [ ! -e "$_tf" ] || _tn=$((_tn + 1)); done; [ "$_tn" = 2 ] || _tm="$_tm [two started in a second by one process: $_tn files]"
 rm -f "$_tmd"/timers/t-*; printf 'LENGTH=x\nEND=$(touch %s/ran)\n' "$_tmd" > "$_tmd/timers/t-1-1"
 _tb=$(tmr timer_files 2>&1); [ "$_tb" = 'a timer file does not read, and is left alone: t-1-1' ] && [ ! -e "$_tmd/ran" ] || _tm="$_tm [damaged: $_tb]"
@@ -6069,7 +6113,12 @@ ans 1 | jq -r '.result.content[0].text' | grep -qF 'no editor here: spark-shell 
     || _ne="$_ne [none: $(ans 1 | head -c 300) $_nec $(find "$HOME/notes" -name '*.md' | grep -c .)]"
 rm -f "$HOME/swaymsg.log"
 ( unset EDITOR VISUAL; SWAYSOCK=$H/sock PATH="$H/lx:$_nep/micro:$_nep"; export SWAYSOCK PATH; mcp notes "$(call 1 notes_new)" )
-grep -q "^-- exec foot -e micro '$(realpath "$HOME")/notes/[0-9 -]*\.md'$" "$HOME/swaymsg.log" || _ne="$_ne [micro: $(ans 1 | head -c 300) $(cat "$HOME/swaymsg.log" 2>&1)]"
+grep -qxF -- "-- exec foot -e python3 -I '$REPO/lib/micro_notes.py' blank '$(realpath "$HOME")/notes'" "$HOME/swaymsg.log" || _ne="$_ne [micro: $(ans 1 | head -c 300) $(cat "$HOME/swaymsg.log" 2>&1)]"
+PATH="$_nep/micro:$PATH" "$fixture_python" -I "$REPO/lib/micro_notes.py" blank "$HOME/notes"
+[ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] || _ne="$_ne [empty draft left behind]"
+printf '%s\n' '#!/bin/sh' '[ "$SPARK_NOTES_FILE" = "$1" ] && echo written > "$1"' > "$_nep/micro/micro"
+PATH="$_nep/micro:$PATH" "$fixture_python" -I "$REPO/lib/micro_notes.py" blank "$HOME/notes"
+grep -qx written "$HOME"/notes/*.md || _ne="$_ne [draft not saved]"
 find "$HOME/notes" -maxdepth 1 -name '[0-9][0-9][0-9][0-9]-*.md' -newer "$_nep/micro/micro" -exec rm -f {} +
 rm -rf "${_nep:?}"
 [ -z "$_ne" ] && ok "a new note with no editor here: no file made, the row names spark-shell on, which installs micro; with micro on PATH and no EDITOR, the note opens in micro" || bad "no editor" "$_ne"

@@ -129,6 +129,43 @@ def apply(action, settings, record):
     record.unlink()
 
 
+def blank_note(folder):
+    """Reserve the draft inside the editor session. Keep any file the writer touched."""
+    import subprocess
+    import time
+    directory = folder.resolve(strict=True)
+    directory.relative_to((Path.home() / "notes").resolve(strict=True))
+    stamp = time.strftime("%Y-%m-%d %H%M")
+    for number in range(1, 1001):
+        name = stamp + ("" if number == 1 else f" {number}") + ".md"
+        path = directory / name
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            break
+        except FileExistsError:
+            continue
+    else:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from spark_lang import tr
+        sys.exit(tr("No free draft name"))
+    before = os.fstat(fd)
+    try:
+        return subprocess.call(["micro", str(path)], env=dict(os.environ, SPARK_NOTES_FILE=str(path)))
+    finally:
+        try:
+            after = path.lstat()
+            if os.path.samestat(before, after) and not after.st_size and before.st_ctime_ns == after.st_ctime_ns:
+                path.unlink()
+        except FileNotFoundError:
+            pass
+        finally:
+            os.close(fd)
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["blank"]:
+    sys.exit(blank_note(Path(sys.argv[2])))
+
+
 if __name__ == "__main__":
     try:
         apply(sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3]))

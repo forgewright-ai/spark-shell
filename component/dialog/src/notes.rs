@@ -50,6 +50,9 @@ impl App {
         }
         let here = self.folder.as_ref().and_then(|(_, _, rows)| rows.here.clone());
         let (Some(here), Some(f)) = (here, self.files()) else { return };
+        if !self.providers[f].ready {
+            return;
+        }
         let uri = format!("spark-shell://files/rows/{}", crate::search::b64(&here));
         self.notes_floor = Some(here);
         self.view = View::Folder(f, uri.clone());

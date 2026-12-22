@@ -57,6 +57,8 @@ def render(folder, lang, local_es):
     # Upstream auto mode includes source code and skips plain text. Limit auto only.
     rule = "local function prose(b)\n" + """
     if b.Type.Scratch or b.Path == "" then return false end
+    -- Only auto checks use this predicate. Explicit spell checking stays available.
+    if import("os").Getenv("SPARK_NOTES_FILE") == b.Path then return false end
     local ft = b:FileType()
     return ft == "markdown" or ft == "text" or ft == "txt"
         or (ft == "unknown" and b.Path:lower():match("%.txt$"))

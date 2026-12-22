@@ -824,7 +824,7 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "theme" => "theme",
         "display" => "display",
         "bar" => "statusbar",
-        "home" => "apps",
+        "home" => "menu",
         "out" => "out",
         "wifi" => "wifi",
         "bt" => "bt",
@@ -1525,7 +1525,7 @@ impl Keys {
             // preview) the keys no place takes on a line of their own
             let mut groups: Vec<(f64, crate::ui::KeyGroup)> = places.more.iter().map(|g| (Keys::span(m, g), g.clone())).collect();
             // undo never adds a line, as below: the receipt's line names its key
-            if app.keys_in_panel() || (groups.len() == 1 && crate::ui::is_undo(&groups[0].1)) {
+            if groups.len() == 1 && crate::ui::is_undo(&groups[0].1) {
                 groups.clear();
             }
             return Keys {
@@ -1640,10 +1640,8 @@ impl Keys {
 }
 
 impl Keys {
-    /// The four places (line 096), each at its own quarter of the row, so none moves as the light moves; a key the lit
-    /// row does not take stays, dimmed, and a click on it does nothing (line 097). Each place is a target the band's
-    /// height (line 149). The keys no place holds stand on a line over them: the places keep the window's last line on
-    /// every page, as the light and the page change.
+    /// Pack visible chips from the left. Each hit spans the band. A short label yields to the
+    /// key if the remaining chips would otherwise collide. Extra actions occupy the line above.
     fn draw_places(&self, pen: &mut Pen, g: &Geo, places: &crate::key_row::Places) {
         let m = *pen.m;
         let t = pen.t;
@@ -1663,19 +1661,29 @@ impl Keys {
             let words = pen.fit(said, Size::Small, g.inset + self.room - x);
             pen.text(x, base, &words, Size::Small, t.ink, false);
         }
-        for (i, (slot, place)) in places.four().into_iter().enumerate() {
+        let mut next = g.inset;
+        let places = places.four();
+        let end = if said.is_some() { 2 } else { 4 };
+        for (i, (slot, place)) in places.into_iter().enumerate() {
             if said.is_some() && i >= 2 {
                 break;
             }
-            let start = g.inset + cell * i as f64;
+            if place.key.is_empty() {
+                continue;
+            }
+            let start = next;
             let live = place.live && !(self.taken && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
             let ink = if live { t.ink } else { t.dim };
             let mut x = start;
             let w = pen.width(&place.key, Size::Small) + m.px(16.0);
-            // a word too long for its quarter (a switch's "turn off" in large type, a narrow window) gives way whole and
-            // the chip stands alone, as a dim Enter's does: the places never move, and no word is cut. Esc's
-            // "back to settings" that does not fit says "back", and "back" gives way only where even it does not fit
-            let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= cell;
+            let reserve: f64 = places[i + 1..end]
+                .iter()
+                .filter(|(_, p)| !p.key.is_empty())
+                .map(|(_, p)| (pen.width(&p.key, Size::Small) + m.px(24.)).max(m.px(44.)))
+                .sum();
+            let room = g.inset + cell * end as f64 - start - reserve;
+            let gap = if reserve > 0. { m.px(8.) } else { 0. };
+            let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= cell.min(room - gap);
             let back;
             let word = if fits(&place.word) || slot != crate::key_row::Slot::Esc {
                 place.word.as_str()
@@ -1693,6 +1701,8 @@ impl Keys {
             }
             pen.text(x + m.px(8.0), base, &place.key, Size::Small, ink, false);
             // the place is one target; the two arrows split it, the left half Left and the right half Right
+            let cell = (x + w - start + m.px(16.0)).min(cell).max(x + w - start + gap).max(m.px(44.)).min(room.max(0.));
+            next += cell;
             let n = place.actions.len() as f64;
             for (i, action) in place.actions.iter().enumerate().filter(|_| live) {
                 pen.touch(start + cell * i as f64 / n, top, cell / n, band, Target::Key(*action));
@@ -2030,15 +2040,15 @@ fn of_row(r: &crate::model::Row) -> K {
 }
 
 /// A provider's row of a list of files as the row its list draws.
-fn file_row(r: &crate::model::Row, checks: &[String]) -> K {
+fn file_row(r: &crate::model::Row, checks: &[String], names: bool) -> K {
     // the row's own columns: its size (a folder's count), its day, its folder
     let col = |k: usize| r.columns.get(k).map(String::as_str).unwrap_or("");
     let what: Vec<&str> = [col(0), col(2)].into_iter().filter(|w| !w.is_empty()).collect();
     K::File {
         name: r.text.clone(),
         dir: r.id.starts_with("files:dir:"),
-        what: what.join(crate::ui::SEP),
-        when: col(1).to_string(),
+        what: if names { String::new() } else { what.join(crate::ui::SEP) },
+        when: if names { String::new() } else { col(1).to_string() },
         mark: Mark::of(r, checks),
         muted: r.muted,
         icon: file_icon(r),
@@ -2302,7 +2312,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Sub(s) => Some((one, plain(&s.name(app), String::new()))),
             Item::PlanUndo => Some((one, plain(&spark_theme::lang::tr("undo"), app.plan_undo_words()))),
             Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| (one, of_row(r))),
-            Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown()))),
+            Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_shown(), app.files.wide_names))),
             Item::Files(l) => {
                 let made = files_line(m, l);
                 if made.is_none() {
@@ -2373,7 +2383,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     let click = (!shape.narrow && app.view == View::Apps && app.apps.page == Page::List).then(|| l.label.clone());
                     Some((if click.is_some() { m.row() } else { m.px(36.0) }, K::Head(l.label.clone(), click)))
                 } else if let Some(a) = launch {
-                    let name = a.name.to_lowercase();
+                    let name = app.apps.label(a).to_lowercase();
                     if shape.two {
                         Some((app_row(m, app.apps.spacing), K::App(name, role(a), l.icon.clone(), a.id.clone())))
                     } else {
@@ -2529,7 +2539,7 @@ fn about_app(app: &App, pen: &Pen, id: &str, rows: Vec<Row>, room: f64, wide: bo
             pick: None,
             k: K::Name {
                 icon: app.apps.icon_of(a),
-                name: a.name.to_lowercase(),
+                name: app.apps.label(a).to_lowercase(),
                 what,
             },
         }];
@@ -2576,7 +2586,7 @@ fn about_app(app: &App, pen: &Pen, id: &str, rows: Vec<Row>, room: f64, wide: bo
     let mut out = vec![Row {
         h,
         pick: None,
-        k: K::Identity(app.apps.icon_of(a), a.name.to_lowercase(), lines),
+        k: K::Identity(app.apps.icon_of(a), app.apps.label(a).to_lowercase(), lines),
     }];
     let rule = || Row {
         h: m.px(17.0),
@@ -2916,7 +2926,7 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
     let m = *pen.m;
     let width = whole.right - whole.left;
     let height = whole.bottom - whole.top;
-    let side = width >= m.px(760.0);
+    let side = whole.from == 0.0 && width >= m.px(760.0);
     if height < m.px(180.0) && !side {
         return whole;
     }
@@ -2936,7 +2946,7 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
         (whole.left, whole.right, whole.top + m.px(4.0), whole)
     };
     let w = right - left;
-    let cap = if side {
+    let cap = if side || whole.from > 0.0 {
         height - m.px(110.0)
     } else {
         (height * 0.50 - m.px(10.0)).max(m.px(52.0))
@@ -3117,7 +3127,7 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     {
         return terminal_colors(app, pen, whole, shape);
     }
-    let candidate = crate::appearance::candidate(app).map(|(_, row)| row);
+    let candidate = crate::appearance::poster(app).map(|(_, row)| row);
     if wide(&m, g.w) {
         return page_framed(app, pen, g, items, shape, candidate);
     }
@@ -3232,7 +3242,16 @@ fn page_framed(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], shape: Shape, 
         ..f.page
     };
     if let Some(r) = candidate {
-        theme_poster(app, pen, below, r);
+        theme_poster(
+            app,
+            pen,
+            Area {
+                left: below.from + g.inset,
+                right: below.to - g.inset,
+                ..below
+            },
+            r,
+        );
         frame::acts(app, pen, &f, frame::bar_acts(app), &key);
         return;
     }
@@ -3950,7 +3969,7 @@ fn pane_rows(app: &App, m: &Metrics, pane: &files::Pane) -> Vec<Row> {
                     out.push(Row {
                         h: m.row(),
                         pick,
-                        k: file_row(r, &pane.checks),
+                        k: file_row(r, &pane.checks, app.files.wide_names),
                     });
                 }
             }

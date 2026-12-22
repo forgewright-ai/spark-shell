@@ -50,6 +50,48 @@ impl App {
         self.files_sort(crate::files::SortBy::after(&state));
     }
 
+    // Coalesce external directory changes on the existing UI tick. No redraw or
+    // provider call while metadata is unchanged, at most one read per pane.
+    pub(crate) fn files_changed(&mut self, now: std::time::Instant) {
+        let Some((p, uri)) = self.files_pane_view() else {
+            self.files.directories.clear();
+            self.files.probes.retain(|_, task| !task.is_finished());
+            return;
+        };
+        if self
+            .files
+            .checked_at
+            .is_some_and(|at| now.saturating_duration_since(at) < std::time::Duration::from_secs(1))
+            || self.files_page_open()
+            || self.picking.is_some()
+            || self.attaching.is_some()
+            || self.mode != Mode::Normal
+            || !self.files.folder_reads.is_empty()
+        {
+            return;
+        }
+        self.files.checked_at = Some(now);
+        let active = self.folder.as_ref().filter(|(_, u, _)| u == &uri).and_then(|(_, _, r)| r.here.clone());
+        let other = self.files.other.as_ref().and_then(Pane::here);
+        // A network mount can block stat indefinitely. Count even obsolete
+        // probes against the two-pane limit until they finish. Never wait for
+        // a running probe, and only refresh paths that are still visible.
+        let visible = |path: &String| active.as_ref() == Some(path) || other.as_ref() == Some(path);
+        self.files.directories.retain(|path, _| visible(path));
+        self.files.probes.retain(|path, task| visible(path) || !task.is_finished());
+        for path in [active.as_ref(), other.as_ref()].into_iter().flatten() {
+            if !self.files.directory_changed(path) {
+                continue;
+            }
+            if active.as_ref() == Some(path) {
+                self.refresh_folder(p, &uri);
+            }
+            if other.as_ref() == Some(path) {
+                self.files_refresh_other(p);
+            }
+        }
+    }
+
     pub fn files_pane_view(&self) -> Option<(usize, String)> {
         match &self.view {
             View::Folder(p, uri) if self.providers.get(*p).is_some_and(|x| x.label == "files") => Some((*p, uri.clone())),
@@ -194,6 +236,7 @@ impl App {
             rows.title.clone()
         };
         Some(Actions {
+            notes: self.notes_here().is_some(),
             row: if checked.is_empty() { row } else { None },
             checked,
             folder,
@@ -284,7 +327,7 @@ impl App {
                 _ => None,
             }
         } else if self.pixels {
-            crate::appearance::candidate(self)
+            crate::appearance::poster(self)
                 .and_then(|(p, r)| r.page.clone().map(|uri| (uri, p)))
                 .or_else(|| self.wide_page().filter(|_| self.cfg.previews))
         } else {
@@ -427,7 +470,7 @@ impl App {
         true
     }
 
-    /// Ctrl+Tab: the other pane, opening the second if there is none.
+    /// Ctrl+Tab hides or restores the passive pane. Tab switches focus.
     pub(crate) fn files_pane_key(&mut self) {
         if self.files_pane_view().is_none() {
             return self.refuse(&spark_theme::lang::tr("no other pane here"));
@@ -435,13 +478,24 @@ impl App {
         if self.files.page != Page::List {
             return self.refuse(&spark_theme::lang::tr("Esc goes back to the list first"));
         }
-        if self.files.other.is_none() {
+        let lit = self.files_lit_id();
+        if self.files.other.is_some() {
+            self.files.parked = self.files.other.take();
+            self.files_relight(lit);
+            return;
+        }
+        if self.files.parked.is_none() {
             return self.files_second_pane();
         }
         if self.col_w() < WIDTH {
             return self.refuse(&spark_theme::lang::tr("two panes need a window 60 cells wide"));
         }
-        self.files_pane();
+        self.files.other = self.files.parked.take();
+        self.files.pane = false;
+        self.files_relight(lit);
+        if let Some(p) = self.files() {
+            self.files_refresh_other(p);
+        }
     }
 
     /// A row's action on the menu: the list again with the page's own row lit by its id, or its set checked against
@@ -450,10 +504,17 @@ impl App {
         let Page::Actions(a) = &self.files.page else { return true };
         let on_row = |c: &Call| a.row.as_ref().is_some_and(|r| r.tool.iter().chain(r.more.iter()).any(|s| s == c));
         let aimed = match action {
-            Action::View | Action::CopyPath | Action::Transfer(_) | Action::Compress | Action::Check(_) => true,
+            Action::FullName | Action::View | Action::CopyPath | Action::Transfer(_) | Action::Compress | Action::Check(_) => true,
             Action::Open(uri) => a.row.as_ref().is_some_and(|r| r.children.as_ref() == Some(uri)),
             Action::Step(call) | Action::Ask(call, _) => on_row(call),
-            Action::CheckAll | Action::UncheckAll | Action::ClosePane | Action::OpenPane | Action::Answer(..) | Action::Pick => false,
+            Action::NewNote
+            | Action::NameWidth
+            | Action::CheckAll
+            | Action::UncheckAll
+            | Action::ClosePane
+            | Action::OpenPane
+            | Action::Answer(..)
+            | Action::Pick => false,
         };
         if !aimed {
             return true;
@@ -538,6 +599,34 @@ impl App {
             Action::CopyPath => {
                 self.files_to_list();
                 self.files_copy_path();
+            }
+            Action::NewNote => {
+                self.files_to_list();
+                if let Some(here) = self.notes_here() {
+                    self.notes_new_here(here);
+                }
+            }
+            Action::NameWidth => {
+                self.files_to_list();
+                self.files.wide_names = !self.files.wide_names;
+            }
+            Action::FullName => {
+                self.files_to_list();
+                let Some((_, mut row)) = self.lit_row() else { return };
+                row.page = Some("local:filename".into());
+                let title = spark_theme::lang::tr("full name");
+                let Some(mut pv) = crate::preview::Preview::new(p, &title, std::slice::from_ref(&row), &row.id) else {
+                    return;
+                };
+                pv.shown = Some(crate::preview::Page {
+                    uri: pv.uri(),
+                    title,
+                    lines: crate::ui::conversation_rows(&row.text, 20),
+                    ..Default::default()
+                });
+                self.preview = Some(pv);
+                self.preview_pages = 1;
+                self.go(View::Preview);
             }
             Action::ClosePane => {
                 self.files_to_list();
@@ -675,7 +764,7 @@ impl App {
         }
     }
 
-    fn files_toggle(&mut self, id: &str) {
+    pub(crate) fn files_toggle(&mut self, id: &str) {
         self.files_checks_here();
         match self.files.checks.iter().position(|c| c == id) {
             Some(i) => {
@@ -768,6 +857,7 @@ impl App {
         // the details beside the list stay through the folders, and go with the place
         if !matches!(self.view, View::Folder(..) | View::Preview | View::Conversation) {
             self.files.pane = false;
+            self.files.parked = None;
         }
     }
 
@@ -861,7 +951,7 @@ impl App {
         self.files_relight(lit);
     }
 
-    /// Ctrl+Tab, a click on the other pane: the other pane becomes active, the active one waits aside. False when
+    /// Tab, a click on the other pane: the other pane becomes active, the active one waits aside. False when
     /// nothing switched: no other pane, a page open, a pick or a question on.
     pub fn files_pane(&mut self) -> bool {
         let Some((p, uri)) = self.files_pane_view() else { return false };
@@ -993,6 +1083,11 @@ impl App {
         let mut rows = rows;
         if let (Some(floor), true) = (self.notes_floor.as_deref(), self.files() == Some(idx)) {
             crate::notes::floored(&mut rows, floor);
+        }
+        if self.files() == Some(idx) {
+            if let (Some(path), Some(time)) = (&rows.here, rows.directory_mtime) {
+                self.files.directories.entry(path.clone()).or_insert(time);
+            }
         }
         let ids: Vec<&str> = rows.rows.iter().map(|r| r.id.as_str()).collect();
         if to_other {

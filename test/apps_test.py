@@ -22,6 +22,46 @@ spec.loader.exec_module(apps)
 
 
 class Contracts(unittest.TestCase):
+    def test_software_actions_need_a_unique_current_export_and_confirmation(self):
+        from unittest.mock import patch, Mock
+        app = "org.example.Writer"
+        ident = app + ".desktop"
+        ref = "app/" + app + "/x86_64/stable"
+        with tempfile.TemporaryDirectory() as d, patch.dict(os.environ, XDG_DATA_HOME=d), \
+                patch.object(apps.shutil, "which", return_value="/mock"), patch.object(apps, "run") as run:
+            root = Path(d) / "flatpak"
+            deployment = root / ref / "commit"
+            launcher = root / "exports/share/applications" / ident
+            file = deployment / "export/share/applications" / ident
+            file.parent.mkdir(parents=True)
+            file.touch()
+            launcher.parent.mkdir(parents=True)
+            launcher.symlink_to(file)
+            self.assertIsNone(apps.managed_flatpak(str(file), ident, app))
+            run.return_value = (ref + "\torigin\n") * 2
+            self.assertIsNone(apps.managed_flatpak(str(launcher), ident, app))
+            run.side_effect = [ref + "\torigin", str(deployment)]
+            target = apps.managed_flatpak(str(launcher), ident, app)
+            self.assertEqual(target, {"ref": ref, "origin": "origin", "deployment": "commit"})
+            desktop = Mock()
+            data = {"id": ident, "action": "uninstall", "target": target}
+            with patch.object(apps, "Desktop", return_value=desktop), patch("builtins.input") as answer, \
+                    patch.object(apps.subprocess, "run") as command:
+                desktop.details.return_value = {"manage": target}
+                answer.return_value = ""
+                apps.manage(data)
+                command.assert_not_called()
+                answer.return_value = app
+                desktop.details.side_effect = [{"manage": target}, {"manage": None}]
+                with self.assertRaises(ValueError):
+                    apps.manage(data)
+                command.assert_not_called()
+                desktop.details.side_effect = None
+                for action, verb in [("uninstall", "uninstall"), ("upgrade", "update")]:
+                    apps.manage(dict(data, action=action))
+                    command.assert_called_once_with(["flatpak", verb, "--user", ref], check=True)
+                    command.reset_mock()
+
     def test_browser_and_mail_have_stable_names_and_network_first(self):
         for launcher, name, product in [
             ("firefox-esr", "Firefox ESR", "Firefox"),

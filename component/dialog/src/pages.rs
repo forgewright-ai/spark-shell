@@ -163,6 +163,7 @@ impl App {
             Page::Mappings => (tr("categories"), tr("mappings")),
             Page::Mapping(s) => (tr("mappings"), s.clone()),
             Page::Form(Form::AddCategory) => (tr("categories"), tr("new category")),
+            Page::Form(Form::RenameApp(_)) => (tr("apps"), tr("rename app")),
             Page::Form(Form::RenameCategory(_)) => (tr("categories"), tr("rename category")),
             Page::Form(Form::AddMapping) => (tr("mappings"), tr("add mapping")),
         };
@@ -213,7 +214,7 @@ mod tests {
         }
         let bar = PageId::of_section("bar").unwrap();
         assert_eq!(bar.trail(), vec![PageId::Home, PageId::Place(SETTINGS_DEST), bar]);
-        assert_eq!(bar.group(), Some("look"));
+        assert_eq!(bar.group(), Some("appearance"));
         // the merges (lines 137-143): a section taken in is on its page; battery and the firewall a level under one
         let mic = PageId::of_section("mic").unwrap();
         assert_eq!(mic.name(), "sound");
