@@ -14,7 +14,7 @@ import shutil
 import stat
 import tempfile
 
-from vpn import NM, ROOT, SETTINGS, Refused
+from vpn import NM, ROOT, SETTINGS, Denied, Refused
 from vpn_import import private_workspace
 
 
@@ -155,7 +155,10 @@ def unreferenced(native, folder, identifier):
     versions = {}
     for path in paths:
         native.check()
-        versions[path], settings = native.profile(path)
+        try:
+            versions[path], settings = native.profile(path)
+        except Denied:
+            continue  # another account's private profile: its files are in that account's home
         if settings.get('connection', {}).get('uuid') == identifier or refers(settings) or certificates(settings):
             return False
     native.check()
