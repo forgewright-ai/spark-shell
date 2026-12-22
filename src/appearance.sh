@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # sets: APPEARANCE_CURATION
-# reads: CONFIG_DIR CORE_DIR EXHIBITION_DIR FONT_FACES GALLERY_PUBLISH_MEANS GLYPH_FAMILIES OS PALETTE_DIR PANEL_SEP REPO SCENE_MAKE SCREEN_CALLED_JQ TAB TERM_NAME THEME_COLOR_WORDS THEME_KEYS THUMB_DIR TMP WALL_MEDIA_TYPES WALL_TYPES
+# reads: CONFIG_DIR CORE_DIR EXHIBITION_DIR FONT_FACES GALLERY_PUBLISH_MEANS GLYPH_FAMILIES LOGIN_ETC OS PALETTE_DIR PANEL_SEP REPO ROOT SCENE_MAKE SCREEN_CALLED_JQ TAB TERM_NAME THEME_COLOR_WORDS THEME_KEYS THUMB_DIR TMP WALL_MEDIA_TYPES WALL_TYPES
 appearance_gallery_entries() {   # the colors and the index go by file: a thousand themes pass what one argument holds. A row says a theme by its title (Mars Conquest); _label keeps the name the curation lists it by
     theme_chips theme > "$TMP/theme.chips"
     if [ "${1:-}" = plain ]; then : > "$TMP/theme.titles"; else theme_titles > "$TMP/theme.titles"; fi   # plain: the rows by their names, for a count of them

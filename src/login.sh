@@ -315,7 +315,7 @@ login_console_ground() {   # the tty behind sway, only on a managed graphical lo
 }
 # The administrator selects a single publisher. The account only owns a
 # data slot, outside the program and system configuration directories.
-login_colors() { python3 -IS "$ROOT/$LOGIN_ETC/colors.py" "$@"; }
+login_colors() { python3 -I -S "$ROOT/$LOGIN_ETC/colors.py" "$@"; }
 login_publish() {
     theme_load
     login_colors "$1" "$HEX_BG" "$HEX_FG" "$HEX_ACCENT" "$HEX_MUTED" "$HEX_ANSI_1" "$HEX_ANSI_2" "$PANEL_BG" "$PANEL_HI" "$PANEL_MUTED"
