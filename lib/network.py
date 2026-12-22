@@ -532,7 +532,7 @@ def changes(action, values, family="ipv4"):
         if values[0] == "auto":
             return {family + ".dns": "", family + ".ignore-auto-dns": "no"}
         try:
-            servers = [ipaddress.ip_address(x) for x in values[0].split(",")]
+            servers = [ipaddress.ip_address(x.strip()) for x in values[0].split(",")]
             if not 1 <= len(servers) <= 3 or any(x.version != version or x.is_unspecified or x.is_multicast or "%" in str(x) for x in servers):
                 raise ValueError()
         except ValueError as exc:

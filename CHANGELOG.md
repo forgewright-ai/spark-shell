@@ -13,6 +13,7 @@
 - Wi-Fi on wpa_supplicant with a config folder only root enters: a join
 - VPN: the server of an imported OpenVPN profile can be changed; it was
 - VPN: a WireGuard peer's allowed networks can be changed when the
+- VPN and network: a list of addresses or DNS servers may have a space
 
 ## v0.234
 

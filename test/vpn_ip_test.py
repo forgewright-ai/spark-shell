@@ -99,6 +99,17 @@ class IP(unittest.TestCase):
         with self.assertRaises(vpn.Refused):
             self.act("vpn_wireguard_routes", {"peer": KEY, "networks": "198.51.100.0/24"})
 
+    def test_a_space_after_a_comma_is_no_part_of_an_address(self):
+        profile = self.native.snapshot()[0]["id"]
+        for tool, args, key, expected in (
+                ("vpn_dns", {"family": "ipv4", "servers": "192.0.2.53, 198.51.100.53"}, "servers", ["192.0.2.53", "198.51.100.53"]),
+                ("vpn_wireguard_routes", {"peer": KEY, "networks": "192.0.2.0/24, 198.51.100.0/24"}, "networks",
+                 ["192.0.2.0/24", "198.51.100.0/24"]),
+                ("vpn_address", {"family": "ipv4", "method": "manual", "addresses": "192.0.2.10/24, 198.51.100.10/24",
+                                 "gateway": "none"}, "addresses", ["192.0.2.10/24", "198.51.100.10/24"])):
+            with self.subTest(tool=tool):
+                self.assertEqual(normalize(tool, {"profile": profile, **args})["value"][key], expected)
+
     def tampered(self, tool, args, change, index=0):
         token = self.act(tool, args, index)["undo"]
         path = vpn.receipts() / (token.split(":")[1] + ".json")
