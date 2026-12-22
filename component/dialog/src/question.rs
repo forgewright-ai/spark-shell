@@ -76,11 +76,19 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
     let again = || Some(tr("you can add it again"));
     // the steps that act on one thing only
     let alone = match call.name.as_str() {
-        "theme_login" => Some((
-            tr("Use this theme on the login screen too?"),
-            tr("update login theme"),
+        "theme_login" if call.arguments["mode"] == "retry" => Some((tr("Retry sign-in colors?"), tr("retry"), None)),
+        "theme_login" if call.arguments["mode"] == "follow" => Some((
+            tr("Use this account's theme at sign-in?"),
+            tr("use this account"),
             Some(tr(
-                "the desktop already has the new theme. a terminal will ask for administrator approval to change the login screen for everyone.",
+                "An administrator must approve once in a terminal. Everyone will see this account's colors on a solid background.",
+            )),
+        )),
+        "theme_login" => Some((
+            tr("Keep the current sign-in colors separate?"),
+            tr("keep separate"),
+            Some(tr(
+                "An administrator must approve in a terminal. Future desktop changes will leave sign-in alone.",
             )),
         )),
         "power_shutdown" => Some((tr("Shut the machine down?"), tr("shut down"), Some(tr("everything open closes")))),

@@ -12405,3 +12405,51 @@ msgstr "barra del teclado ESTADO"
 
 msgid "Show or hide the band for dragging the floating keyboard."
 msgstr "Muestra u oculta la barra para arrastrar el teclado flotante."
+
+msgid "Use this account's theme at sign-in?"
+msgstr "¿Usar el tema de esta cuenta al iniciar sesión?"
+
+msgid "Use this account's theme at sign-in"
+msgstr "Usar el tema de esta cuenta al iniciar sesión"
+
+msgid "use this account"
+msgstr "usar esta cuenta"
+
+msgid "An administrator must approve once in a terminal. Everyone will see this account's colors on a solid background."
+msgstr "Un administrador debe aprobarlo una vez en una terminal. Todos verán los colores de esta cuenta sobre un fondo liso."
+
+msgid "Keep the current sign-in colors separate?"
+msgstr "¿Mantener separados los colores actuales de inicio de sesión?"
+
+msgid "keep separate"
+msgstr "mantener separado"
+
+msgid "An administrator must approve in a terminal. Future desktop changes will leave sign-in alone."
+msgstr "Un administrador debe aprobarlo en una terminal. Los cambios posteriores del escritorio no afectarán al inicio de sesión."
+
+msgid "Sign-in unchanged. Retry in Theme > Sign-in."
+msgstr "El inicio de sesión no cambió. Vuelve a intentarlo en Tema > Inicio de sesión."
+
+msgid "Sign-in colors updated"
+msgstr "Colores de inicio de sesión actualizados"
+
+msgid "Sign-in uses separate colors"
+msgstr "El inicio de sesión usa colores propios"
+
+msgid "Sign-in"
+msgstr "Inicio de sesión"
+
+msgid "Separate"
+msgstr "Separado"
+
+msgid "Keep separate"
+msgstr "Mantener separado"
+
+msgid "Retry sign-in colors"
+msgstr "Volver a aplicar los colores de inicio de sesión"
+
+msgid "Retry sign-in colors?"
+msgstr "¿Volver a aplicar los colores de inicio de sesión?"
+
+msgid "retry"
+msgstr "volver a intentar"

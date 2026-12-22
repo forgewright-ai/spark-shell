@@ -1163,7 +1163,7 @@ fn main() {
                                     // layout in pixels: its own steps, and inside it the grid's rows of a place it has not drawn yet,
                                     // laid at the body's corner and kept inside the body's box
                                     // a window too small for the frame is the grid's too: it says to make the window larger
-                let alone = matches!(app.motion, Some((Reel::Open, _))) || !scene::fits(&m, window_px.0, window_px.1);
+                let alone = app.logging_out() || matches!(app.motion, Some((Reel::Open, _))) || !scene::fits(&m, window_px.0, window_px.1);
                 let mut steps;
                 let (mut ox, mut oy) = (0.0, 0.0);
                 let mut boxed = false;
@@ -1897,6 +1897,7 @@ fn main() {
                 shown_icons.clear();
                 dirty = true;
             }
+            Ev::Term(Event::Key(_) | Event::Mouse(_) | Event::Paste(_)) if app.logging_out() => continue,
             Ev::Term(Event::Key(k)) if app.takes(&k) => {
                 // in a window of its own the dialog asks for the clipboard itself, where a terminal pasted for it:
                 // Ctrl+V or Ctrl+Shift+V the clipboard, Shift+Insert what the pointer last selected; a key a person

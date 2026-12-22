@@ -20,8 +20,7 @@ recover
 main=$(sed -n 's/^workspace 1 output "\([A-Za-z0-9 ._:()+\/,-]*\)"$/\1/p' /@LOGIN_ETC@/screens.conf 2>/dev/null | head -1)
 [ -n "$main" ] || main=$(swaymsg -t get_outputs 2>/dev/null | jq -r '[.[] | select(.active != false and .rect.x == 0 and .rect.y == 0)] | first | .name // empty' 2>/dev/null || :)
 [ -z "$main" ] || swaymsg "focus output \"$main\"" >/dev/null 2>&1 || :
-# the pictures come first, so the screens go from black to whole, once
-sleep 0.2
+export SPARK_LOGIN_OUTPUT="$main"
 # a window of its own, drawn at its screen's size alone. Where it ends without a login (none opens, it went, or it
 # crashed), a terminal holds the form. After a login (the mark is written once greetd has the session), a crash on
 # the way out begins no other sign-in. The mark goes first: one left from before suppresses nothing

@@ -534,8 +534,21 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
     # so a look kept to change stood with no poster and under the name of its folder
     _asc=''; _ask=$(theme_kind "${THEME:-none}")
     if [ "$_ask" = look ]; then _asc=$(palette_chip "$THEME" 2>/dev/null) || _asc=''; _asy='not saved'; fi
-    jq -c --arg label "$(theme_title "${THEME:-none}")" --arg yours "$_asy" --arg chip "$_asc" --arg active "${THEME:-none}" '
-        .rows as $rows
+    _source=''; _me=''
+    if provide_person_ok && login_look_ready && [ -f "$ROOT/$LOGIN_ETC/colors.py" ]; then
+        _source=$(login_source)
+        _me=$(login_colors owner 2>/dev/null) || _me=''
+    fi
+    jq -c --slurpfile words "$(lang_json)" --arg source "$_source" --arg me "${_me#* }" --arg label "$(theme_title "${THEME:-none}")" --arg yours "$_asy" --arg chip "$_asc" --arg active "${THEME:-none}" '
+        def login($mode;$text;$who):
+            {id:("theme:signin:"+$mode), text:($words[0][$text] // $text), sign:"opens", columns:[$who],
+             tool:{name:"theme_login",arguments:{mode:$mode}}};
+        .rows += [if $me!="" then
+            (if $source==$me then login("retry";"Retry sign-in colors";$me)
+             else login("follow";"Use this account\u0027s theme at sign-in";$me) end),
+            (if $source!="" then login("separate";"Keep separate";$source) else empty end)
+            else empty end]
+        | .rows as $rows
         | ($chip | split(" ") | map(select(test("^#[0-9A-Fa-f]{6}$")))) as $own
         | def section($id;$text;$ids):
             [$ids[] as $id | $rows[] | select(.id==$id)] as $items
@@ -550,6 +563,8 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
                     (section("saver";"screensaver";[$rows[] | select(.group == "screensaver") | .id])
                      | .columns = [$rows[] | select(.group == "screensaver" and .sign == "check") | .text][0:1]),   # the one in use
                     section("type";"fonts and icons";["theme:row:font","theme:row:text-size","theme:row:icon-set"]),
+                    (section("signin";($words[0]["Sign-in"] // "Sign-in");["theme:signin:follow","theme:signin:retry","theme:signin:separate"])
+                     | .columns=[if $source=="" then ($words[0]["Separate"] // "Separate") else $source end]),
                     section("interface";"interface";["theme:row:transparency","theme:row:pointer","theme:row:dialog-motion"]),
                     section("gallery";"the gallery online";["theme:row:gallery-online"]),   # once a person said open
                     section("apps";"apps";["theme:row:app-firefox","theme:row:app-thunderbird"]),   # the two that can follow the theme

@@ -2052,6 +2052,9 @@ impl App {
             s.close_stdin();
         }
         if self.running.as_ref().is_some_and(|(p, _, _)| *p == idx) {
+            if self.logging_out() {
+                self.leave_confirmation();
+            }
             let step = self.running.take().map(|(_, _, s)| s);
             self.want_cancel();
             self.opened = false;
@@ -2501,12 +2504,10 @@ impl App {
                     .or(error)
                     .unwrap_or_else(|| spark_theme::lang::tr("not changed"));
                 let mut fresh = false;
-                let mut login = false;
                 if !refused {
                     if let Some(sc) = result.as_ref().and_then(|r| r.get("structuredContent")) {
                         let set = self.setting.as_ref().filter(|(q, p, ..)| *q == n && *p == idx);
                         if let Some((id, tool)) = set.map(|(_, _, id, call)| (id.clone(), call.name.clone())) {
-                            login = tool == "theme_palette" && sc["loginUpdate"] == true;
                             let privacy = result.as_ref().map(|r| gate::result_privacy(None, r)).unwrap_or_default();
                             self.trial_take(idx, &tool, sc, &privacy, Instant::now());
                             // a screen put at a place and a row moved in its list are moves, and a move is taken back
@@ -2530,9 +2531,6 @@ impl App {
                     }
                 }
                 self.set_done(idx, n, refused, &said, fresh);
-                if login {
-                    self.offer_login_theme(idx);
-                }
             }
         }
     }
@@ -2581,6 +2579,9 @@ impl App {
                 Kind::Call(_) => {
                     self.clear_pair(idx);
                     if self.running.as_ref().is_some_and(|(p, n, _)| *p == idx && *n == id) {
+                        if self.logging_out() {
+                            self.leave_confirmation();
+                        }
                         let step = self.running.take().map(|(_, _, s)| s);
                         self.want_cancel();
                         self.opened = false;
@@ -5815,6 +5816,9 @@ impl App {
     /// The Esc key: files being copied, moved or trashed stop after the file under way, wherever you are; only Esc and
     /// the x stop them (the dialog design notes). Then it goes back as every way back does.
     pub fn escape(&mut self) {
+        if self.logging_out() {
+            return;
+        }
         self.name_lit = None;
         if self.mode == Mode::Normal && self.files_stop_batch() {
             return;
@@ -6340,7 +6344,28 @@ impl App {
         }
     }
 
+    // Confirmation owns the page until the compositor accepts the request.
+    // The provider can still fail, time out or disappear.
+    pub fn logging_out(&self) -> bool {
+        self.running.as_ref().is_some_and(|(_, _, step)| self.is_logout(step))
+    }
+
+    fn is_logout(&self, step: &Step) -> bool {
+        step.call.name == "power_logout" && self.providers.get(step.prov).is_some_and(|p| p.label == "power")
+    }
+
+    fn leave_confirmation(&mut self) {
+        self.mode = Mode::Normal;
+        self.input.clear();
+        self.unstash();
+        self.hidden = false;
+        self.question_left();
+    }
+
     pub fn enter(&mut self) {
+        if self.logging_out() {
+            return;
+        }
         // a request taken, by the keypad's Enter or a keyboard's: the keypad goes, so the page it brings is read. A
         // refused one leaves the words and the page as they were, and the keypad with them
         let was = (self.mode == Mode::Normal).then(|| (self.view.clone(), self.input.clone()));
@@ -6376,10 +6401,15 @@ impl App {
                 return self.escape();
             }
             if let Mode::Confirm(step) = std::mem::replace(&mut self.mode, Mode::Normal) {
-                self.input.clear();
-                self.unstash();
-                self.hidden = false;
-                self.question_left();
+                if self.is_logout(&step) {
+                    self.mode = Mode::Confirm(step.clone());
+                    self.approved(step);
+                    if !self.logging_out() {
+                        self.leave_confirmation();
+                    }
+                    return;
+                }
+                self.leave_confirmation();
                 self.files_batch_approve(&step.call);
                 self.approved(step);
             }
@@ -8641,13 +8671,19 @@ impl App {
             &step.call.arguments,
             refused,
         );
+        if self.is_logout(&step) {
+            if !refused {
+                self.quit = Some(0);
+                return;
+            }
+            self.leave_confirmation();
+        }
         // a batch's step: its refusal is counted, never the queue's to stop; its receipt is the batch's one (the dialog design notes)
         let batch_step = self.files_batch_owns(&step.call);
         // a step its provider cancelled did nothing: a selection counts it as skipped (#a4-trash-select)
         let cancelled = refused && result.as_ref().and_then(|r| r.pointer("/structuredContent/status")).and_then(Value::as_str) == Some("cancelled");
         let mut outcome: Result<(), String> = Ok(());
         let mut fresh = false;
-        let mut login = false;
         if let Some(e) = output_error {
             self.opened = false;
             self.hidden = false;
@@ -8720,7 +8756,6 @@ impl App {
                 }
                 // the theme section's own palette, never another provider's
                 if self.providers[idx].label == "theme" {
-                    login = step.who == Who::Person && step.call.name == "theme_palette" && sc["loginUpdate"] == true;
                     if let Some(p) = sc.get("palette").and_then(Value::as_object) {
                         if p.values().all(|v| v.as_str().is_some_and(|s| privacy.text_safe(s))) {
                             self.wear_family(p);
@@ -8790,9 +8825,6 @@ impl App {
             self.files_step_skipped(&step);
         } else if batch_step {
             self.files_step_done(&step, outcome);
-        }
-        if login {
-            self.offer_login_theme(idx);
         }
         self.next_step();
     }
@@ -10611,24 +10643,6 @@ impl App {
     fn wear_family(&mut self, p: &Map<String, Value>) {
         if let Some(g) = p.get("GLYPH_FAMILY").and_then(Value::as_str).and_then(crate::glyphs::Glyphs::named) {
             self.glyphs = g;
-        }
-    }
-
-    /// A successful desktop change can leave the system login theme behind.
-    /// Only offer the fixed, separately approved action for the last pick.
-    fn offer_login_theme(&mut self, idx: usize) {
-        let provider = &self.providers[idx];
-        if provider.label != "theme"
-            || self.mode != Mode::Normal
-            || self.running.is_some()
-            || self.setting.is_some()
-            || !self.queue.is_empty()
-            || !provider.tools.iter().any(|t| t.name == "theme_login" && t.person && t.approval && t.opens)
-        {
-            return;
-        }
-        if let Some(call) = model::call(&json!({"name":"theme_login","arguments":{}})) {
-            self.pick_step(idx, call, &spark_theme::lang::tr("update login theme"));
         }
     }
 

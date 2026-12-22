@@ -434,11 +434,16 @@ each wallpaper and changes nothing. F3 opens the larger picture and
 Esc goes back. Enter on a work opens its details; choose **apply theme**
 there to use it.
 
-If the login screen needs administrator approval to use the new theme,
-settings offers **update login theme**. Approve in the terminal to use
-the theme for everyone at the next sign-in. Press Esc to leave the login
-screen as it is. Either way, the desktop keeps the new theme. To update
-the login screen later, run `spark-shell theme --login` in a terminal.
+The shared login screen keeps its own appearance by default. With managed
+login set up, choose **Theme > Sign-in > Use this account's theme at sign-in**
+and approve once in the terminal (or run `spark-shell theme --login-follow`).
+Everyone sees the selected account's colors on a solid background. Photos,
+fonts and programs stay separate. Sign-in shows which account is selected.
+
+Apply updates those colors without asking again. If only the desktop changed,
+retry in **Sign-in** or run `spark-shell theme --login` as the selected account.
+**Keep separate** (`spark-shell theme --login-separate`) freezes the current
+colors with administrator approval. Following colors requires Python 3.
 
 Each work identifies its source palette. Press F4 on a work to inspect the
 **Terminal palette**; select a color to copy its hex value, or choose
