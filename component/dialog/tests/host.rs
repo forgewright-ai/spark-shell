@@ -2091,7 +2091,7 @@ fn a_theme_pick_never_prompts_for_system_changes() {
             {"name":"theme_login","title":"update login theme","inputSchema":{"type":"object","properties":{},"additionalProperties":false},"annotations":{"destructiveHint":false},
              "_meta":{"spark-shell/person":true,"spark-shell/approval":true,"spark-shell/opens":true}}
         ]);
-        let rows = json!({"title":"theme","rows":[{"id":"theme:light","sign":"ring","text":"light","tool":{"name":"theme_palette","arguments":{"name":"light"}},"more":[],"columns":[],"children":null}],"short":[]});
+        let rows = json!({"title":"theme","rows":[{"id":"theme:light","quiet":!pending,"sign":"blank","text":"light","tool":{"name":"theme_palette","arguments":{"name":"light"}},"more":[],"columns":[],"children":null}],"short":[]});
         app.servers.push(stub(
             0,
             "theme",

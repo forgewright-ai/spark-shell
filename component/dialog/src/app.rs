@@ -2509,6 +2509,12 @@ impl App {
                         let set = self.setting.as_ref().filter(|(q, p, ..)| *q == n && *p == idx);
                         if let Some((id, tool)) = set.map(|(_, _, id, call)| (id.clone(), call.name.clone())) {
                             let privacy = result.as_ref().map(|r| gate::result_privacy(None, r)).unwrap_or_default();
+                            // Gallery Apply is an in-place setting. Its check mark covers the desktop only.
+                            if tool == "theme_palette" && self.providers[idx].label == "theme" {
+                                if let Some(receipt) = sc.get("receipt").and_then(Value::as_str).filter(|r| r.contains('\n') && privacy.text_safe(r)) {
+                                    self.reply(Mark::Done, receipt);
+                                }
+                            }
                             self.trial_take(idx, &tool, sc, &privacy, Instant::now());
                             // a screen put at a place and a row moved in its list are moves, and a move is taken back
                             // (a value set in place is not)
