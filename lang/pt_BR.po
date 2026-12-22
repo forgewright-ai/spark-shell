@@ -5360,6 +5360,9 @@ msgstr "as configurações de DNS da VPN nativa não podem ser recuperadas com s
 msgid "the native OpenVPN port cannot be safely recovered"
 msgstr "a porta OpenVPN nativa não pode ser recuperada com segurança"
 
+msgid "the native OpenVPN server cannot be safely recovered"
+msgstr "o servidor OpenVPN nativo não pode ser recuperado com segurança"
+
 msgid "the VPN recovery endpoint is invalid"
 msgstr "o ponto de extremidade de recuperação de VPN é inválido"
 
