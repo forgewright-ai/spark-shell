@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.234
 
 - put the bar on the left or right. winpad and the floating keyboard snap beside it.
 - home has a larger touch target on the bar. open more to reach controls that no longer fit.
