@@ -1517,9 +1517,10 @@ else
     printf '# rendered by spark-shell from templates/login/config.toml\n' > "$_ttyroot/etc/greetd/config.toml"
     printf 'background=fdf6e3\n' > "$_ttyroot/etc/spark-shell/login/foot.ini"
     printf 'DESKTOP=sway\nLOGIN=yes\n' > "$HOME/.config/spark-shell/config"
-    _frame=$(printf '\033]P0fdf6e3\033[2J\033[H\033[?25l')
+    _frame=$(printf '\033[2J\033[H\033[?25l')
+    _ground=$(printf '\033]P0fdf6e3')
     out=$(env -u WAYLAND_DISPLAY SPARK_SHELL_ROOT="$_ttyroot" TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1)
-    [ "$out" = "$_frame$_frame" ] && ok "managed tty1 keeps the login ground and hides the cursor on both sides of sway" || bad "desktop login ground" "$(printf '%s' "$out" | od -c)"
+    [ "$out" = "$_ground$_frame$_frame" ] && ok "managed tty1 clears and hides the cursor without replaying the old palette on exit" || bad "desktop login ground" "$(printf '%s' "$out" | od -c)"
     printf 'DESKTOP=sway\nDESKTOP_BAR=no\n' > "$HOME/.config/spark-shell/config"
     out=$(SWAYSOCK=/nonexistent sh "$SH" on terminal --yes)
     printf '%s\n' "$out" | grep -q '^ok     sway         reloaded' && ok "on: swaymsg reload when SWAYSOCK is set and sway's file changed" || bad "sway reload" "$out"
@@ -13555,7 +13556,7 @@ XDG_RUNTIME_DIR=$H/run scr desktop screen hdmi-a-1 main >/dev/null 2>&1 || :
 l1=$(grep -v '^#' "$lgn/screens.conf" 2>&1); cmp -s "$lgn/wallpaper.1" "$th_dir/study-night/test-tall.png" && [ ! -e "$lgn/wallpaper.2" ] && l2=copied || l2=$(ls "$lgn")
 { cat "$sc_f"; printf '%s\n' 'output "x" bg $(id) fill' 'output "Test Wide 1" scale 1; exec id' 'workspace 1 output "x; exec id"' 'exec id' 'output "Test Wide 1" position 0 0'; } > "$H/sc-bad"; cat "$H/sc-bad" > "$sc_f"
 XDG_RUNTIME_DIR=$H/run scr desktop screen hdmi-a-1 main >/dev/null 2>&1 || :
-l3=$(grep -v '^#' "$lgn/screens.conf" 2>&1 | grep -c '[$;]\|exec' || :); l4=$(grep -cxF 'output "Test Wide 1" position 0 0' "$lgn/screens.conf" || :)
+l3=$(sed '/^#/d;s/^for_window \[app_id="\^spark-login\$"\] //' "$lgn/screens.conf" 2>&1 | grep -c '[$;]\|exec' || :); l4=$(grep -cxF 'output "Test Wide 1" position 0 0' "$lgn/screens.conf" || :)
 echo 1 > "$HOME/screens"; XDG_RUNTIME_DIR=$H/run scr desktop screen hdmi-a-1 main >/dev/null 2>&1 || :
 l5=0; for l6 in "$lgn"/wallpaper.*; do [ ! -e "$l6" ] || l5=$((l5 + 1)); done; l6=$(grep -c ' bg ' "$lgn/screens.conf" || :)
 [ "$l1" = "$(printf 'workspace 1 output "Test Wide 1"\nfor_window [app_id="^spark-login$"] output "Test Tall 2" bg /etc/spark-shell/login/wallpaper.1 fill')" ] && [ "$l2" = copied ] \
