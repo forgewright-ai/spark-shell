@@ -6102,7 +6102,8 @@ impl App {
             _ => None,
         };
         // back from a preview or from a row's steps: that row lit again, so F3 and F9 go on from it (#169)
-        let lit = if self.view == View::Preview {
+        let from_preview = self.view == View::Preview;
+        let lit = if from_preview {
             self.stop_sound();
             self.preview.take().map(|pv| pv.row().id.clone())
         } else if matches!(self.view, View::Steps(_)) {
@@ -6145,6 +6146,14 @@ impl App {
                 self.refresh_folder(p, &uri);
             } else {
                 self.read_folder(p, &uri);
+            }
+        }
+        // An explicit gallery preview returns to the same viewport. The row
+        // identity still follows a change made inside the viewer.
+        if from_preview && crate::appearance::gallery(&self.view) {
+            if let Some((_, _, _, scroll, _)) = self.navigation.iter().find(|(view, ..)| *view == self.view) {
+                self.scroll = *scroll;
+                self.list_keys = true;
             }
         }
         let restore_position = lit.is_none();

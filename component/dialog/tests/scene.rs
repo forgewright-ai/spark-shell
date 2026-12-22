@@ -2498,7 +2498,7 @@ fn the_scenes_are_painted_with_cairo_and_pango() {
 }
 
 #[test]
-fn theme_wallpaper_follows_the_highlight_and_the_viewer_never_applies() {
+fn theme_list_stays_still_and_the_viewer_never_applies() {
     use spark_dialog::app::HintKey;
     use spark_dialog::files::Peek;
     use spark_dialog::preview;
@@ -2519,22 +2519,38 @@ fn theme_wallpaper_follows_the_highlight_and_the_viewer_never_applies() {
         uri: uri.into(),
         page: Some(pg),
     });
-    a.cfg.previews = false;
-    a.list_keys = true;
-    a.sel = 0;
-    for width in [480., 1060., 1920.] {
-        a.files_follow();
-        let before = scene(&mut a, width, 800.);
-        assert!(before.pictures.is_empty(), "{:?}", before.pictures);
-        let list = before.lists.first().unwrap();
-        let (y, scroll) = (list.y, list.at.off);
-        a.down();
-        let after = scene(&mut a, width, 800.);
-        assert!(after.pictures.is_empty());
-        assert_eq!((after.lists[0].y, after.lists[0].at.off), (y, scroll));
-        assert_eq!(a.sel, 1);
-        a.up();
+    for enabled in [false, true] {
+        a.cfg.previews = enabled;
+        a.list_keys = true;
+        a.sel = 0;
+        for width in [480., 1060., 1920.] {
+            a.files_follow();
+            let before = scene(&mut a, width, 800.);
+            assert!(before.pictures.is_empty(), "{:?}", before.pictures);
+            let list = before.lists.first().unwrap();
+            let (y, scroll) = (list.y, list.at.off);
+            a.down();
+            let after = scene(&mut a, width, 800.);
+            assert!(after.pictures.is_empty());
+            assert_eq!((after.lists[0].y, after.lists[0].at.off), (y, scroll));
+            assert_eq!(a.sel, 1);
+            a.up();
+        }
     }
+    a.sel = 1;
+    a.scroll = 1;
+    a.hint_key(HintKey::View);
+    assert_eq!(a.view, View::Preview);
+    a.hint_key(HintKey::Escape);
+    assert_eq!(a.view, View::Folder(0, gallery.into()));
+    assert_eq!((a.sel, a.scroll, a.in_list, a.list_keys), (1, 1, true, true));
+    // The work's own page still displays its centered poster.
+    let work = format!("{gallery}/nord");
+    let details = json!({"title":"nord","rows":[{"id":"theme:apply:nord","text":"apply","page":uri}]});
+    a.view = View::Folder(0, work.clone());
+    a.folder = Some((0, work, spark_dialog::model::rows(&details.to_string()).unwrap()));
+    a.sel = 0;
+    a.scroll = 0;
     a.files.peek = Some(Peek {
         uri: uri.into(),
         page: Some(preview::page(uri, &json!({"title":"nord","picture":poster,"facts":["fjord"]}).to_string()).unwrap()),
@@ -2552,11 +2568,8 @@ fn theme_wallpaper_follows_the_highlight_and_the_viewer_never_applies() {
         assert_eq!(s.hit(picture.x + 4.0, picture.y + 4.0), Some(&Target::Key(HintKey::View)));
         assert!(words(&s).iter().any(|w| w.0 == "fjord"));
     }
-    a.sel = 1;
-    assert!(
-        scene(&mut a, 600.0, 800.0).pictures.is_empty(),
-        "a late poster cannot appear under another name"
-    );
+    a.view = View::Folder(0, gallery.into());
+    a.folder = Some((0, gallery.into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
     a.sel = 0;
     a.hint_key(HintKey::View);
     assert_eq!(a.view, View::Preview);

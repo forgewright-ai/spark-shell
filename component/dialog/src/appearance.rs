@@ -88,7 +88,7 @@ pub(crate) fn terminal_palette(app: &App) -> Option<(usize, String)> {
 /// A list keeps its geometry while its selection moves. F3 still inspects
 /// the focused candidate even when automatic previews are disabled.
 pub(crate) fn poster(app: &App) -> Option<(usize, &Row)> {
-    if !app.cfg.previews && matches!(&app.view, View::Folder(_,uri) if browsing(uri) && !compositions(uri)) {
+    if matches!(&app.view, View::Folder(_,uri) if browsing(uri) && !compositions(uri)) {
         return None;
     }
     candidate(app)
