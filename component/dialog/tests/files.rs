@@ -4076,7 +4076,7 @@ fn home_with_recent() -> Value {
 fn virtual_places_and_long_names_do_not_depend_on_column_width() {
     let mut app = files_app();
     let mut rows = home_with_recent();
-    let name = "明日 é".repeat(18) + ".md";
+    let name = "\u{660e}\u{65e5} e\u{301}".repeat(18) + ".md";
     rows["rows"][2]["text"] = json!(name);
     at(&mut app, HOME, rows);
     let rows = &app.folder.as_ref().unwrap().2.rows;
