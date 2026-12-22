@@ -18,6 +18,7 @@
 - The "starting NAME" card leaves when the program ends without a
 - Turning the desktop off works after Firefox or Thunderbird was
 - Files refuses a file that only claims to be an archive: named .7z or
+- The card for an extract that did not finish says why in full, as "it
 
 ## v0.234
 

@@ -4249,6 +4249,23 @@ class ArchiveJobs(unittest.TestCase):
         self.assertEqual(self.said.read_text().count("\n"), 1)
         self.assertIn("big.txt.gz is ready", self.said.read_text())
 
+    def test_a_failed_job_s_notification_says_why_with_its_values_filled_in(self):
+        socket_path = self.root / "wayland-9"
+        socket_path.write_text("")
+        self.env["WAYLAND_DISPLAY"] = str(socket_path)
+        unsafe = self.work / "unsafe.tar.gz"
+        tar_of(unsafe, [("/etc/evil", b"x")])
+        job, proc = self.start(unsafe)
+        self.assertEqual(proc.wait(timeout=30), 0)
+        said = self.said.read_text()
+        self.assertIn("unsafe.tar.gz did not finish", said)
+        self.assertIn("it holds /etc/evil, an absolute path", said)
+        self.assertNotIn("%s", said)
+        job, proc = self.start(self.work / "gone.zip")   # no refusal of ours: the system's own words
+        self.assertEqual(proc.wait(timeout=30), 0)
+        self.assertIn("No such file", self.said.read_text())
+        self.assertNotIn("%s", self.said.read_text())
+
     def test_the_session_gone_stops_the_job_within_5_s_with_no_partial(self):
         socket_path = self.root / "wayland-9"
         socket_path.write_text("")

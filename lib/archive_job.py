@@ -150,6 +150,15 @@ def notify(summary, body):
         pass
 
 
+def reason(why):
+    """A record's why as a person reads it: its format in their language, the values it names filled in."""
+    fmt, *values = why.split('\t')
+    try:
+        return tr(fmt) % tuple(values)
+    except (TypeError, ValueError):
+        return ' '.join([tr(fmt), *values])
+
+
 def session_gone():
     name = os.environ.get('WAYLAND_DISPLAY')
     if not name:
@@ -238,7 +247,7 @@ def run(d, job, kind, args):
     write(d, job, rec)
     if not looked(d, job) and not why:
         said = {'done': tr('%s is ready'), 'failed': tr('%s did not finish'), 'stopped': tr('%s was stopped')}[rec['state']]
-        notify(said.replace('%s', rec['name'], 1), os.path.basename(rec.get('made', '')) or tr(rec.get('why', '').split('\t')[0]))
+        notify(said.replace('%s', rec['name'], 1), os.path.basename(rec.get('made', '')) or reason(rec.get('why', '')))
     return 0
 
 
