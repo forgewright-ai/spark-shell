@@ -33,6 +33,8 @@
 - A long topic of help beside its key takes a third line where two do
 - Delete removes nothing while a folder is picked or a file is attached;
 - Ctrl+Z pressed while an action runs waits for it and keeps its undo.
+- A setting changed on its own row no longer drops the undo of a file
+  sent to the trash: Ctrl+Z walks back to it.
 
 ## v0.234
 

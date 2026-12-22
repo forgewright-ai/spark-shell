@@ -2529,8 +2529,11 @@ impl App {
                                     Held::Picked { line, .. } => Some(line.clone()),
                                     _ => None,
                                 });
-                            if let Some(line) = moved {
+                            if let Some(line) = moved.filter(|_| sc.get("undo").is_some()) {
+                                // as a step's: a removal's undo at hand is put by, never written over
+                                self.undo_put_by();
                                 self.offer_undo(idx, &line, sc, &privacy);
+                                self.undo_next();
                             }
                         }
                         self.wear_theme(idx, sc);
