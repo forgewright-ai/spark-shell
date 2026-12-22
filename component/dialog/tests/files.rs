@@ -2007,6 +2007,19 @@ fn a_batch_purge_let_go_at_its_question_changes_nothing() {
     );
 }
 
+#[test]
+fn delete_removes_nothing_while_a_folder_is_picked() {
+    let (mut app, _rx, calls) = started(vec![], vec![]);
+    app.size = (50, HEIGHT);
+    app.hint_key(HintKey::Move);
+    assert!(app.picking.is_some() && app.in_list, "the pick is open: {:?}", said(&app));
+    app.hint_key(HintKey::Delete);
+    assert_eq!(said(&app).as_deref(), Some("finish this first: Enter picks, Esc cancels"));
+    assert!(app.running.is_none() && app.queue.is_empty() && app.files.batch.is_none());
+    assert!(tool_calls(&calls).is_empty(), "nothing went to the trash: {:?}", tool_calls(&calls));
+    assert!(app.picking.is_some(), "the pick stays open");
+}
+
 // ---- v0.125.1: Space checks (#224); the rows' air (#223). F3 previews
 
 /// The rows of the list that take a check, by name, and whether each is checked.

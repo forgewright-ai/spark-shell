@@ -5056,6 +5056,10 @@ impl App {
         if !self.delete_is_the_lists() {
             return false;
         }
+        // a folder pick or an attach holds the rows: Delete removes nothing under it, as F8 does not
+        if self.picking.is_some() || self.attaching.is_some() {
+            return self.key_held();
+        }
         if self.files_pane_view().is_some() {
             self.files_key(HintKey::Trash);
             return true;
