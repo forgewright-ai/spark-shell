@@ -639,7 +639,18 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
             specimen_at(pen, &placed.opt, x, y);
             m.px(TALL)
         } else {
-            word_at(pen, &placed.opt, x, y + m.px(28.0), !c.tail);
+            if c.tail {
+                // the value in use ends before its list's arrow and the air before it, in a list of any width
+                let reach = (m.px(16.0) * 12.0 / 16.0).round();
+                let room = at.end - reach - m.px(AIR) - x - placed.opt.unit_w(&m);
+                let cut = Opt {
+                    word: pen.fit(&placed.opt.word, placed.opt.size, room),
+                    ..placed.opt.clone()
+                };
+                word_at(pen, &cut, x, y + m.px(28.0), false);
+            } else {
+                word_at(pen, &placed.opt, x, y + m.px(28.0), true);
+            }
             m.row()
         };
         if let Some(n) = at.pick.filter(|_| !c.tail) {
@@ -781,6 +792,23 @@ mod tests {
         // and in a wide list at the row's cap
         let (_, arrow) = drawn_in(K::Choice(listed_row("speakers")), 1000.0);
         assert_eq!(arrow.1, super::super::ROW_MAX);
+    }
+
+    /// December review, dialog-scene-7: in a list wider than a row's cap the value in use is cut before the arrow, which
+    /// stands at the cap; it ran under and past it, cut only at the list's edge.
+    #[test]
+    fn a_long_value_ends_before_its_lists_arrow_in_a_wide_list() {
+        let value = "a sound device with a name that goes on and on past sixty cells of the row";
+        for w in [500.0, 1000.0] {
+            let (words, arrow) = drawn_in(K::Choice(listed_row(value)), w);
+            let (said, x, _) = words.iter().find(|w| w.0.starts_with("a sound")).expect("the value");
+            let end = x + cells(said) as f64 * 10.0;
+            assert!(end + 8.0 <= arrow.0, "{w}: the value ends at {end}, the arrow starts at {}: {said:?}", arrow.0);
+            assert!(said.ends_with('\u{2026}'), "{w}: cut with an ellipsis: {said:?}");
+        }
+        // a value that fits before the arrow stands whole
+        let (words, _) = drawn_in(K::Choice(listed_row("speakers")), 1000.0);
+        assert!(words.iter().any(|w| w.0 == "speakers"), "{words:?}");
     }
 
     #[test]

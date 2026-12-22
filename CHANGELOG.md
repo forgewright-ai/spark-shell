@@ -28,6 +28,7 @@
 - An action the column has no room to draw no longer takes a click on
 - "3 more" under a cut page counts a note or a fact on several lines
 - A setting found from home whose value opens a list draws its arrow
+- A long value before its list's arrow ends before the arrow in a wide
 
 ## v0.234
 
