@@ -88,6 +88,10 @@
 - Wi-Fi with wpa_supplicant: a WPA2 network that takes its password
   with SHA-256 alone is joined; before, the join failed with the right
   password.
+- In Spanish and Portuguese, help's task chips show their keys again,
+  and home counts the saved layouts.
+- An icon held on the pad is let go when the pad is hidden or its screen
+  goes; before, the next click moved it.
 
 ## v0.234
 
