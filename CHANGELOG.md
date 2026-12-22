@@ -40,6 +40,7 @@
 - Home's 24-hour clock keeps its leading zero, "09:05", as the lock's does.
 - The calculator works a power in full and rounds once: 0.5^-50 is
 - The calc tool works out 100-25 and 12/4/2; it no longer says they are no
+- The calculator takes the square root of a number of 15 digits or more.
 
 ## v0.234
 

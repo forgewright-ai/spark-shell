@@ -589,12 +589,13 @@ impl Dec {
         }
         // sqrt(coef / 10^scale) = sqrt(coef * 10^(2*PLACES - scale)) / 10^PLACES
         let up = 2 * PLACES as i64 - self.scale as i64;
-        let n = if up >= 0 {
-            self.coef.checked_mul(ten(up as u32)?).ok_or_else(too_large)?
+        // the number scaled up is past 128 bits from 15 digits on: the root is taken of all 256
+        let wide = if up >= 0 {
+            wide_mul(self.coef.unsigned_abs(), 10u128.pow(up as u32))
         } else {
-            self.coef / ten((-up) as u32)?
+            (0, (self.coef / ten((-up) as u32)?).unsigned_abs())
         };
-        Dec::kept(isqrt(n), PLACES)
+        Dec::kept(i128::try_from(wide_sqrt(wide)).map_err(|_| too_large())?, PLACES)
     }
 
     /// As the person reads it: the sign, the whole part, the language's mark and the places.
@@ -611,19 +612,16 @@ impl Dec {
     }
 }
 
-/// The whole square root of n (n at least 0), by Newton's steps in u128, where x + n / x cannot overflow.
-fn isqrt(n: i128) -> i128 {
-    let n = n.unsigned_abs();
-    if n < 2 {
-        return n as i128;
+/// The whole square root of a 256-bit number, a bit at a time from the top: the largest r whose square is no more.
+fn wide_sqrt(n: (u128, u128)) -> u128 {
+    let mut r = 0u128;
+    for bit in (0..128).rev() {
+        let t = r | 1 << bit;
+        if wide_mul(t, t) <= n {
+            r = t;
+        }
     }
-    let mut x = n;
-    let mut y = x / 2 + 1;
-    while y < x {
-        x = y;
-        y = (x + n / x) / 2;
-    }
-    x as i128
+    r
 }
 
 #[cfg(test)]
@@ -812,6 +810,30 @@ mod tests {
         assert_eq!(sum("2024", '.'), None);
         assert_eq!(sum("firefox", '.'), None);
         assert_eq!(sum("5/0", '.'), Some(Calc::Reason("a number cannot be divided by zero".into())));
+    }
+
+    /// The root of a long number (December review, dialog-rest-4): 15 digits and more are no longer refused.
+    #[test]
+    fn the_root_of_a_long_number() {
+        for (sum, want) in [
+            ("sqrt 10000000000000000", "100000000"),
+            ("sqrt 1000000000000000", "31622776.601683793319"),
+            ("sqrt 100000000000000000000000000000", "316227766016837.933199889354"),
+            ("sqrt 999999999999999999999999999999", "999999999999999.999999999999"),
+            ("sqrt 123456789012345678", "351364182.882014424028"),
+            ("sqrt 170141183460469", "13043817.825332773329"),
+            ("sqrt 2", "1.414213562373"),
+            ("sqrt 0.25", "0.5"),
+            ("sqrt 0", "0"),
+            ("sqrt 0.0000000000000000000000001", "0"),
+            ("sqrt 152415787532388367501905199875", "390404645889861.776247630479"),
+            ("sqrt 0.000000000000000000000001", "0.000000000001"),
+            ("sqrt 16", "4"),
+            ("sqrt(16) + 1", "5"),
+        ] {
+            assert_eq!(answer(sum).as_deref(), Some(want), "{sum}");
+        }
+        assert_eq!(reason("sqrt -4").as_deref(), Some("a number below zero has no square root"));
     }
 
     /// A thousand hostile lines: none runs anything (nothing here can), none shows an answer, each is done in a tenth
