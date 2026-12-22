@@ -202,10 +202,20 @@ impl ResultPrivacy {
     }
 
     pub fn text_safe(&self, text: &str) -> bool {
-        if self.incomplete || self.values.iter().any(|v| text.contains(v)) || result_privacy(None, &Value::String(text.into())).private {
+        // a credential as it stands, and as JSON writes it (a quote or a backslash escaped) in text that is no one
+        // JSON value
+        let held = |v: &String| text.contains(v.as_str()) || serde_json::to_string(v).is_ok_and(|e| text.contains(&e[1..e.len() - 1]));
+        if self.incomplete || self.values.iter().any(held) || result_privacy(None, &Value::String(text.into())).private {
             return false;
         }
-        !text.trim_start().starts_with(['{', '[']) || serde_json::from_str::<Value>(text).map(|value| self.value_safe(&value)).unwrap_or(true)
+        if !text.trim_start().starts_with(['{', '[']) {
+            return true;
+        }
+        // every JSON value the text holds, one after another; what does not parse was read above
+        serde_json::Deserializer::from_str(text)
+            .into_iter::<Value>()
+            .map_while(Result::ok)
+            .all(|value| self.value_safe(&value))
     }
 
     /// Inspect decoded strings, including object keys. Comparing serialized
@@ -729,6 +739,24 @@ mod path_tests {
             assert!(!privacy.text_safe(&value.to_string()));
         }
         assert!(privacy.value_safe(&json!({"rows":[{"text":"safe public status"}]})));
+    }
+
+    #[test]
+    fn an_escaped_credential_in_text_that_is_no_one_json_value_stays_private() {
+        let secret = "a\"b\\c";
+        let privacy = result_privacy(Some(&json!({"properties":{"entry":{"format":"password"}}})), &json!({"entry":secret}));
+        let echo = json!({"note":secret}).to_string();
+        for text in [
+            format!("{echo}\n{}", json!({"ok":true})),
+            format!("{}\n{echo}", json!({"ok":true})),
+            format!("{echo} done"),
+            format!("said: {echo}"),
+        ] {
+            assert!(!privacy.text_safe(&text), "{text}");
+        }
+        // words in brackets that are no JSON stay a plain receipt
+        assert!(privacy.text_safe("[done] 3 files copied"));
+        assert!(privacy.text_safe("{\"ok\":true}\n{\"ok\":false}"));
     }
 
     #[test]
