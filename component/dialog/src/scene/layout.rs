@@ -631,15 +631,15 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         (wx - m.air(VALUE_AIR) - nx).max(6.0 * m.cw)
     };
     let ink = if *muted { t.muted } else { t.ink };
-    // a row two rows high holds a name too long for one: cut at a word, the rest under it (line 164)
+    // a row two rows high or more holds a name too long for one: cut at a word, the rest under it, a line a row
+    // (line 164)
     if words.is_empty() && c.h >= 2.0 * m.row() && pen.width(name, Size::Main) > room {
-        let cut = pen.fit_words(name, Size::Main, room);
-        let first = cut.trim_end_matches('\u{2026}').trim_end();
-        let rest = name.strip_prefix(first).unwrap_or("").trim_start();
-        let half = m.row() / 2.0;
-        pen.text(nx, base - half, first, Size::Main, ink, c.bold);
-        let rest = pen.fit(rest, Size::Main, room);
-        pen.text(nx, base + half, &rest, Size::Main, ink, c.bold);
+        let lines = super::name_lines(&m, name, room, (c.h / m.row()).round() as usize);
+        let first = base - (lines.len() - 1) as f64 * m.row() / 2.0;
+        for (i, line) in lines.iter().enumerate() {
+            let line = pen.fit(line, Size::Main, room);
+            pen.text(nx, first + i as f64 * m.row(), &line, Size::Main, ink, c.bold);
+        }
         return;
     }
     let name = pen.fit(name, Size::Main, room);

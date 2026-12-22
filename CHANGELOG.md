@@ -30,6 +30,7 @@
 - A setting found from home whose value opens a list draws its arrow
 - A long value before its list's arrow ends before the arrow in a wide
 - In full screen a setting's rows beside the list stand at one value
+- A long topic of help beside its key takes a third line where two do
 
 ## v0.234
 

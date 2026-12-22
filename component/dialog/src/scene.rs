@@ -672,33 +672,7 @@ impl Pen<'_> {
     /// Words cut to a room in pixels at a whole part (the parts the middle dot joins) or, where one part alone is too
     /// long, at a word: an ellipsis where they are cut, never in the middle of a word.
     fn fit_words(&self, s: &str, size: Size, room: f64) -> String {
-        let n = (room / self.m.adv(size)).floor().max(0.0) as usize;
-        if cells(s) <= n {
-            return s.to_string();
-        }
-        let room = n.saturating_sub(1);
-        let mut kept = String::new();
-        for part in s.split(crate::ui::SEP) {
-            let next = if kept.is_empty() {
-                part.to_string()
-            } else {
-                format!("{}{}{}", kept, crate::ui::SEP, part)
-            };
-            if cells(&next) > room {
-                break;
-            }
-            kept = next;
-        }
-        if kept.is_empty() {
-            let head = cut(s, room);
-            let whole = s[head.len()..].starts_with(' ');
-            kept = if whole {
-                head.trim_end().to_string()
-            } else {
-                head.rsplit_once(' ').map_or(head.clone(), |(a, _)| a.trim_end().to_string())
-            };
-        }
-        format!("{kept}\u{2026}")
+        fit_words(self.m, s, size, room)
     }
     fn hit(&mut self, x: f64, y: f64, w: f64, h: f64, target: Target) {
         self.hits.push(Hit { x, y, w, h, target });
@@ -1965,16 +1939,71 @@ fn wide_column(app: &App, m: &Metrics, items: &[Item], width: f64) -> Option<f64
     Some(column.min((width - m.px(12.0)).min(m.px(ROW_MAX)) - widest).max(m.px(176.0)))
 }
 
+/// Words cut to a room in pixels at a whole part (the parts the middle dot joins) or, where one part alone is too
+/// long, at a word: an ellipsis where they are cut, never in the middle of a word.
+fn fit_words(m: &Metrics, s: &str, size: Size, room: f64) -> String {
+    let n = (room / m.adv(size)).floor().max(0.0) as usize;
+    if cells(s) <= n {
+        return s.to_string();
+    }
+    let room = n.saturating_sub(1);
+    let mut kept = String::new();
+    for part in s.split(crate::ui::SEP) {
+        let next = if kept.is_empty() {
+            part.to_string()
+        } else {
+            format!("{}{}{}", kept, crate::ui::SEP, part)
+        };
+        if cells(&next) > room {
+            break;
+        }
+        kept = next;
+    }
+    if kept.is_empty() {
+        let head = cut(s, room);
+        let whole = s[head.len()..].starts_with(' ');
+        kept = if whole {
+            head.trim_end().to_string()
+        } else {
+            head.rsplit_once(' ').map_or(head.clone(), |(a, _)| a.trim_end().to_string())
+        };
+    }
+    format!("{kept}\u{2026}")
+}
+
+/// A name on lines of `room` pixels, each cut at a word, `most` of them at most: the last holds what is left, which
+/// its row cuts where it is still too long.
+fn name_lines(m: &Metrics, name: &str, room: f64, most: usize) -> Vec<String> {
+    let mut out = vec![];
+    let mut rest = name;
+    while out.len() + 1 < most && cells(rest) as f64 * m.cw > room {
+        let cut = fit_words(m, rest, Size::Main, room);
+        let first = cut.trim_end_matches('\u{2026}').trim_end();
+        if first.is_empty() {
+            break;
+        }
+        out.push(first.to_string());
+        rest = rest.strip_prefix(first).unwrap_or("").trim_start();
+    }
+    out.push(rest.to_string());
+    out
+}
+
+/// The most lines a topic of help takes.
+const HELP_LINES: usize = 4;
+
 /// A row of help: what you do, and its key at the row's end, or none.
-/// A help row's height: one row, or two where its words and its key do not fit the row together (line 164).
+/// A help row's height: one row, or a row a line where its words and its key do not fit the row together (line 164):
+/// two, or as many as the words need in the room the row draws them in, so they stand whole.
 fn help_h(m: &Metrics, room: f64, words: &str, key: &str) -> f64 {
     let key_w = if key.is_empty() { 0.0 } else { cells(key) as f64 * m.sw + m.px(28.0) };
     let need = cells(words) as f64 * m.cw + key_w + m.px(48.0);
-    if need > room {
-        2.0 * m.row()
-    } else {
-        m.row()
+    if need <= room {
+        return m.row();
     }
+    // the row's words end at ROW_MAX from the list's edge, before the key and the chevron's room
+    let drawn = room.min(m.px(ROW_MAX - 24.0)) - key_w - m.px(20.0);
+    name_lines(m, words, drawn, HELP_LINES).len().max(2) as f64 * m.row()
 }
 
 fn help_row(words: &str, key: &str, muted: bool) -> K {
@@ -5010,6 +5039,37 @@ mod tests {
         assert_eq!(more(88.0 + 8.0 + 28.0 + 24.0).as_deref(), Some("3 more"));
         // the foot inside the fact, its label drawn
         assert_eq!(more(88.0 + 100.0 + 30.0 + 24.0).as_deref(), Some("2 more"));
+    }
+
+    /// December review, dialog-scene-4: a topic of help too long for two lines beside its key takes a third, whole;
+    /// its second line was cut where the word break left it more than the room.
+    #[test]
+    fn a_help_topic_takes_as_many_lines_as_it_needs() {
+        let m = Metrics::SHEET;
+        let long = "open the row under it; a file, a window or a copied entry is lit first, and a second click opens it";
+        let two = "move the light to the next row of the list, or the next list";
+        let lines_of = |words: &str, w: f64| {
+            let h = help_h(&m, w - 36.0, words, "click");
+            let mut p = pen();
+            let row = Row {
+                h,
+                pick: None,
+                k: help_row(words, "click", false),
+            };
+            layout::list(&mut p, &[row], spec(area(w, 400.0), Shape::PLACE.still()));
+            let lines: Vec<String> = said(&p).into_iter().map(|w| w.0).filter(|w| w != "click").collect();
+            (h / m.row(), lines)
+        };
+        for w in [640.0, 600.0, 480.0] {
+            let (rows, lines) = lines_of(long, w);
+            assert_eq!(lines.join(" "), long, "{w}: whole, on {rows} rows");
+            assert_eq!(rows, lines.len() as f64, "{w}: a row a line");
+        }
+        assert_eq!(lines_of(long, 600.0).0, 3.0);
+        // a topic that two lines hold keeps its two rows and its break
+        let (rows, lines) = lines_of(two, 600.0);
+        assert_eq!((rows, lines.join(" ").as_str(), lines.len()), (2.0, two, 2));
+        assert_eq!(help_h(&m, 564.0, "undo", "Ctrl+z"), m.row());
     }
 
     #[test]
