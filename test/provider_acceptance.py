@@ -3829,6 +3829,20 @@ class Archives(unittest.TestCase):
             self.assertEqual(engine.extract(str(d / "pkg.tar.zst"), str(d))["made"], str(d / "pkg"))
         self.assertEqual((d / "pkg/a.txt").read_text(), "hello")
 
+    def test_a_folder_the_archive_only_implies_is_made_as_any_new_folder(self):
+        """A zip written file by file lists no folders: they land with the mode a new folder gets, not the work's 700."""
+        d = self.folder("implied")
+        zip_of(d / "proj.zip", [("proj/readme.txt", b"hi"), ("proj/src/deep/a.c", b"int")])
+        zip_of(d / "two.zip", [("one/a.txt", b"a"), ("b.txt", b"b")])
+        old = os.umask(0o022)
+        try:
+            self.assertEqual(self.run_engine("extract", d / "proj.zip", d)[1]["made"], str(d / "proj"))
+            self.assertEqual(self.run_engine("extract", d / "two.zip", d)[1]["made"], str(d / "two"))
+        finally:
+            os.umask(old)
+        for made in ("proj", "proj/src", "proj/src/deep", "two", "two/one"):
+            self.assertEqual(oct((d / made).stat().st_mode & 0o777), oct(0o755), made)
+
     def test_links_inside_stay_links_and_mac_forks_stay_out(self):
         d = self.folder("links")
         tar_of(d / "x.tar", [("pkg", None), ("pkg/a.txt", b"x"), ("pkg/l", ("link", "a.txt")), ("pkg/h", ("hard", "pkg/a.txt"))], "w")

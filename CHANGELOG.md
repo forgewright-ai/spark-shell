@@ -19,6 +19,7 @@
 - Turning the desktop off works after Firefox or Thunderbird was
 - Files refuses a file that only claims to be an archive: named .7z or
 - The card for an extract that did not finish says why in full, as "it
+- Folders an archive holds files in but does not list are made like
 
 ## v0.234
 

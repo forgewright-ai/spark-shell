@@ -551,6 +551,11 @@ def extract(path, folder, progress=None):
                 os.utime(dest, (m.mtime, m.mtime))
             except (OSError, OverflowError):
                 pass
+        listed = {dest for dest, _m in dirs}
+        for key, kind in kinds.items():   # a folder the archive only implies: as a new folder is made here
+            dest = os.path.join(work, *key.split('/'))
+            if kind == 'dir' and dest not in listed:
+                os.chmod(dest, 0o777 & ~umask() | 0o700)
         if alone:
             src = os.path.join(work, top)
             made = place(src, folder, top, os.path.isdir(src) and not os.path.islink(src))
