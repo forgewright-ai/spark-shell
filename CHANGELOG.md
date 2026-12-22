@@ -3,6 +3,7 @@
 ## vnext
 
 - The memory guard keeps a program only when the file it runs is the
+- The memory guard never stops the screen hold, so the screen no
 
 ## v0.234
 

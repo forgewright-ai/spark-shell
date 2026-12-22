@@ -19,7 +19,7 @@ const FILE_MOST: usize = 4096; // a /proc file's start: stat, status, comm, stat
 const LIST_MOST: usize = 65536; // a cgroup.procs file
 const ROOT: u32 = 0; // the system's files are root's
 const OTHERS_WRITE: u32 = 0o022; // a file or folder its group or anyone may change
-/// What a kept script runs: the shells spark-shell's `#!/bin/sh` may be, and python3 for the notifications server.
+/// What a kept script runs: the shells spark-shell's `#!/bin/sh` may be, and python3 for the notifications server and the screen hold.
 const INTERPRETERS: [&[u8]; 8] = [b"sh", b"dash", b"bash", b"ash", b"busybox", b"mksh", b"ksh", b"python3"];
 
 /// One process the guard may stop: its pid, the tick it started at (with the pid, that process and no later

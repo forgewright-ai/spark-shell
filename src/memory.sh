@@ -8,7 +8,7 @@
 MEMORY_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-guard
 MEMORY_FLOOR_PERCENT=5     # the guard acts under this share of all memory (FLOOR_PARTS in component/guard/src/memory.rs)
 MEMORY_NOTICE_WINDOW=10    # seconds: stops this close to the first are one notification
-memory_scripts() { printf ' --script spark-shell=%s --script spark-notices=%s' "$REPO/spark-shell" "$REPO/lib/notifications.py"; }   # of the keep list, the scripts, each NAME=FILE: kept only where an interpreter runs that file; the rest must run a file of a kept name
+memory_scripts() { printf ' --script spark-shell=%s --script spark-notices=%s --script spark-hold=%s' "$REPO/spark-shell" "$REPO/lib/notifications.py" "$REPO/lib/screen_hold.py"; }   # of the keep list, the scripts, each NAME=FILE: kept only where an interpreter runs that file; the rest must run a file of a kept name
 memory_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-guard.pid"; }   # the running guard's pid
 memory_release_tag() {   # -> clone_tag when it pins a guard and its sources match; false otherwise
     _mgr=$(clone_tag) || return 1
