@@ -14,7 +14,7 @@ fn key_words(s: &spark_dialog::scene::Scene) -> Vec<(String, f64, f64, [u8; 3])>
 }
 
 #[test]
-fn the_four_places_stand_at_their_quarters_on_every_page() {
+fn the_key_strip_starts_at_the_margin_and_stays_in_order() {
     for (label, rows) in page_fixtures() {
         for (w, h) in PAGE_SIZES {
             let s = page_scene(&label, &rows, w, h);
@@ -29,15 +29,11 @@ fn the_four_places_stand_at_their_quarters_on_every_page() {
                 .unwrap_or_else(|| panic!("{label} {w}x{h}: no F9 in {keys:?}"));
             let inset = keys.iter().map(|k| k.1).fold(f64::MAX, f64::min);
             let room = w - 2.0 * inset;
-            // each place starts at its quarter: the first word at or after a quarter's start is there
-            for q in 0..4 {
-                let start = inset + room * q as f64 / 4.0;
-                assert!(
-                    keys.iter().any(|k| (k.1 - start).abs() < 1.0 || (k.1 - start - 8.0).abs() < 1.0),
-                    "{label} {w}x{h}: nothing at quarter {q} ({start}): {keys:?}"
-                );
+            assert!(esc.1 < inset + room / 4.0 && esc.1 < f9.1 && f9.1 < w - inset);
+            assert!(keys.windows(2).all(|k| k[0].1 < k[1].1));
+            if room > 850.0 {
+                assert!(f9.1 < inset + room * 0.75, "{label} {keys:?}");
             }
-            assert!(esc.1 < inset + room / 4.0 && f9.1 > inset + room * 3.0 / 4.0, "{label} {w}x{h}: {keys:?}");
         }
     }
 }

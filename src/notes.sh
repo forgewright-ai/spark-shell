@@ -49,6 +49,14 @@ note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in t
 notes_act() {   # notes_act new|open|add|find [ARG] -- a note's step, from a row, a tool or the terminal; new makes it in NOTES_FOLDER when set
     case $1 in
         new) wm_up && ! editor_pick >/dev/null && { editor_none_said; echo; return 1; }   # no editor: no empty file left behind
+            # The managed editor owns its draft until the session ends. An explicit editor keeps its own workflow.
+            if wm_up && [ -z "${EDITOR:-}" ] && [ "$(editor_pick)" = micro ] && command -v python3 >/dev/null 2>&1; then
+                notes_floor_make || return 1
+                _nd=$(notes_floor_ok "${NOTES_FOLDER:-.}") && [ -d "$_nd" ] || return 1
+                case $_nd$REPO in *[,\;\'\"]*) echo "$(tl 'the folder name cannot be passed to the terminal')"; return 1 ;; esac
+                wm_exec "$(term_run "python3 -I '$REPO/lib/micro_notes.py' blank '$_nd'")" >/dev/null 2>&1 || { echo "$(tl 'could not open %s' 'micro')"; return 1; }
+                : > "$TMP/opened"; echo "$(tl 'new note')"; return 0
+            fi
             _f=$(notes_new_file "${NOTES_FOLDER:-}" "$(date '+%Y-%m-%d %H%M').md") || { echo "$_f"; return 1; }
             note_open_file "$_f" "${_f##*/}" ;;
         open) _f=$(notes_note "$2") || { echo "$(tl 'no note is called %s in ~/notes' "$2")"; return 1; }; note_open_file "$_f" "${_f##*/}" ;;

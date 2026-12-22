@@ -177,20 +177,20 @@ fn a_row_with_nothing_to_show_offers_no_preview() {
 }
 
 #[test]
-fn space_shows_what_the_row_shows_and_hides_it_again() {
+fn view_shows_what_the_row_shows_and_hides_it_again() {
     let mut a = printers();
     // a row whose page is a preview, as a file's and a theme's are
     let shows = "spark-shell://printers/preview/cHJpbnRlcnM6cHJpbnRlcjpPZmZpY2U".to_string();
     a.providers[0].rows.rows[0].page = Some(shows.clone());
     a.hint_key(HintKey::Actions);
-    assert_eq!(a.panel_page(), None, "nothing is shown or asked for before Space (line 110)");
+    assert_eq!(a.panel_page(), None, "nothing is shown or asked for before F3 (line 110)");
     assert!(words(&drawn(&a)).iter().any(|w| w.0 == "preview"), "the panel offers it");
-    a.hint_key(HintKey::Char(' '));
+    a.hint_key(HintKey::View);
     assert_eq!(a.panel_page().map(|(uri, _)| uri), Some(shows));
     assert!(words(&drawn(&a)).iter().any(|w| w.0 == "hide"));
-    a.hint_key(HintKey::Char(' '));
-    assert_eq!(a.panel_page(), None, "Space again hides it");
-    a.hint_key(HintKey::Char(' '));
+    a.hint_key(HintKey::View);
+    assert_eq!(a.panel_page(), None, "F3 again hides it");
+    a.hint_key(HintKey::View);
     a.hint_key(HintKey::Escape);
     a.hint_key(HintKey::Actions);
     assert_eq!(a.panel_page(), None, "a panel opens with nothing shown");

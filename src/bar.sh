@@ -186,14 +186,20 @@ bar_wired() {   # -> the wired interfaces; type 1 is ethernet
 }
 bar_wireless() { for d in "$BAR_SYS"/class/net/*/wireless; do [ -d "$d" ] && basename "$(dirname "$d")"; done; return 0; }
 bar_lan() {   # -> "up ADDR", "down", or nothing
-    any=''; up=''
+    any=''; up=''; _blu=''
     for i in $(bar_wired); do
         any=1
-        [ "$(cat "$BAR_SYS/class/net/$i/carrier" 2>/dev/null)" = 1 ] || continue
+        case $(cat "$BAR_SYS/class/net/$i/carrier" 2>/dev/null) in
+            1) ;;
+            0) continue ;;
+            *) _blu=yes; continue ;;
+        esac
         up="up $(bar_addr "$i")"; break
     done
     [ -n "$any" ] || return 0
-    if [ -n "$up" ]; then printf '%s\n' "$up"; else echo down; fi
+    if [ -n "$up" ]; then printf '%s\n' "$up"
+    elif [ "${1:-}" = detail ] && [ -n "$_blu" ]; then echo unknown
+    else echo down; fi
 }
 bar_wifi_pct() {   # -> "PERCENT ADDR", else nothing
     for i in $(bar_wireless); do

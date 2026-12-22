@@ -32,7 +32,7 @@ def main(binary):
     cfg = os.path.join(home, ".config", "spark-shell", "config")
     with open(cfg, "w") as f:
         f.write("THEME=none\n")
-    env = {"HOME": home, "XDG_CONFIG_HOME": home + "/.config", "XDG_STATE_HOME": home + "/.local/state", "XDG_DATA_HOME": home + "/.local/share",
+    env = {"HOME": home, "XDG_CONFIG_HOME": home + "/.config", "XDG_STATE_HOME": home + "/.local/state", "XDG_DATA_HOME": home + "/.local/share", "XDG_DATA_DIRS": side + "/apps",
            "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "TERM": "xterm-256color", "LANG": "C.UTF-8",
            "HEX_FG": "c0caf5", "HEX_ACCENT": "7aa2f7", "PANEL_BG": "282a38", "PANEL_HI": "373a4b", "PANEL_MUTED": "7b84ae",
            "SPARK_SHELL_PROVIDE_POLL": "1", "SPARK_SHELL_NO_APPLY": "1", "SPARK_SHELL_PTS_DIR": home + "/pts",
@@ -546,14 +546,28 @@ def files(binary, env, home):
         time.sleep(0.3)
         os.write(fd, b"\r")
         assert wait_for(lambda: "hello.txt" in shown() and "thisfolder" in shown() and "trash" in shown()), "the home folder did not draw: " + screen.text()[-900:]
-        ok(True, "Files opens the home folder: home first, the folder, the fixture file with its size and the trash, then the folder's own row (#127, #130)")
-        os.write(fd, b"\x1b[B")       # Down: the first row, recent (#a4-recent-folder)
-        time.sleep(0.3)
+        ok(True, "Files opens the home folder with the fixture file and virtual places")
         os.write(fd, b"\x1b[B")       # Down: the folder
         time.sleep(0.3)
         os.write(fd, b"\x1b[B")       # Down: the file, lit
         # the key row's four places (#a6-home-redesign, line 103); F2 to F8 still act, and F9's actions list them
         assert wait_for(lambda: all(w in shown() for w in ("backEsc", "openEnter", "selSpace", "actionsF9"))), "the key bar did not show the file's keys: " + screen.text()[-600:]
+        os.write(fd, b" ")
+        assert wait_for(lambda: "1selected" in shown()), screen.text()
+        outside = os.path.join(home, "external.txt")
+        renamed = os.path.join(home, "moved.txt")
+        with open(outside, "w") as f:
+            f.write("created outside Files")
+        assert wait_for(lambda: "external.txt" in shown()), screen.text()
+        os.rename(outside, renamed)
+        assert wait_for(lambda: "moved.txt" in shown() and "external.txt" not in shown()), screen.text()
+        os.unlink(renamed)
+        assert wait_for(lambda: "moved.txt" not in shown() and "1selected" in shown()), screen.text()
+        os.write(fd, b"\x1b")       # clear checks. Space moved focus to the next row
+        assert wait_for(lambda: "1selected" not in shown()), screen.text()
+        os.write(fd, b"\x1b[A")
+        assert wait_for(lambda: "hello.txt" in "".join(screen.cells[35])), screen.text()
+        ok(True, "external create, rename and delete keep the selection and focus")
         seen.clear()
         os.write(fd, b"\x1b[20~")     # F9: its actions
         # read from the screen, not the bytes: a cell the row before held too is not sent again ("rename" over "hello.txt" keeps its e)
@@ -577,9 +591,7 @@ def files(binary, env, home):
         os.write(fd, b"\x7f")
         assert wait_for(lambda: "\u276fsearch" in shown() and "hello.txt" in shown()), "Backspace did not clear the v: " + screen.text()[-900:]
         ok(True, "v on a lit row types a letter and opens nothing")
-        os.write(fd, b"\x1b[B")       # typing took the keys to the prompt: Down three times lights the file again
-        time.sleep(0.3)
-        os.write(fd, b"\x1b[B")
+        os.write(fd, b"\x1b[B")       # typing took the keys to the prompt: Down two times lights the file again
         time.sleep(0.3)
         os.write(fd, b"\x1b[B")
         assert wait_for(lambda: "hello.txt" in re.sub(r"\s+", "", "".join(screen.cells[35]))), "the file was not lit again: " + screen.text()[-900:]
@@ -605,13 +617,13 @@ def files(binary, env, home):
         os.write(fd, b"second pane")
         assert wait_for(lambda: "newfolderF7" not in shown()), "typing did not narrow the actions: " + screen.text()[-900:]
         os.write(fd, b"\r")
-        assert wait_for(lambda: line() and twice("hello.txt") and "".join(screen.cells[CONTENT]).count("~") >= 2 and "recent" in status()), "the row did not open the second pane: " + screen.text()[-900:]
+        assert wait_for(lambda: line() and twice("hello.txt") and "".join(screen.cells[CONTENT]).count("~") >= 2 and "docs" in status()), "the row did not open the second pane: " + screen.text()[-900:]
         assert wait_for(lambda: not re.search(r"\bhome\b", screen.text())), "two panes at home keep a heading: " + screen.text()[-900:]
-        ok(True, "second pane, typed in the actions, opens it: the line between them, each pane's path on its first row, the bar on the second's first row (recent, #a4-recent-folder), no home heading")
+        ok(True, "second pane, typed in the actions, opens it: the line between them, each pane's path on its first row, the bar on the second's first row (docs), no home heading")
         os.write(fd, b"\t")            # Tab: the left pane, its bar where it was
         assert wait_for(lambda: "hello.txt" in status()), "Tab did not go to the left pane: " + screen.text()[-900:]
         os.write(fd, b"\t")            # Tab again: the right pane
-        assert wait_for(lambda: "recent" in status()), "Tab did not go to the right pane: " + screen.text()[-900:]
+        assert wait_for(lambda: "docs" in status()), "Tab did not go to the right pane: " + screen.text()[-900:]
         os.write(fd, b"\x1b[Z")        # Shift+Tab: the left pane again
         assert wait_for(lambda: "hello.txt" in status()), "Shift+Tab did not come back to the left pane: " + screen.text()[-900:]
         ok(True, "Tab changes the pane and Shift+Tab comes back, each pane's bar where it was")
@@ -630,10 +642,8 @@ def files(binary, env, home):
         assert wait_for(lambda: "closepane" in shown()), "F9 did not open the actions: " + screen.text()[-900:]
         os.write(fd, b"\x1b")
         assert wait_for(lambda: "closepane" not in shown() and "hello.txt" in status()), "Esc did not come back to the file: " + screen.text()[-900:]
-        os.write(fd, b"\t")            # the right pane, on recent, its first row
-        assert wait_for(lambda: "recent" in status()), "Tab did not go to the right pane: " + screen.text()[-900:]
-        os.write(fd, b"\x1b[B")       # Down: docs
-        assert wait_for(lambda: "docs" in status()), "Down did not light docs in the right pane: " + screen.text()[-900:]
+        os.write(fd, b"\t")            # the right pane, on docs, its first row
+        assert wait_for(lambda: "docs" in status()), "Tab did not go to the right pane: " + screen.text()[-900:]
         os.write(fd, b"\x1b[C")        # Right opens the lit folder, in its pane
         assert wait_for(lambda: "~/docs" in "".join(screen.cells[CONTENT])), "Right did not open docs in the right pane: " + screen.text()[-900:]
         os.write(fd, b"\t")

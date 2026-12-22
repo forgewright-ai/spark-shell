@@ -318,7 +318,7 @@ fn pane_at(app: &mut App, side: Side) {
         (false, Side::Left) => {}
         (false, Side::Right) => app.hint_key(HintKey::Pane),
         // the other pane stands at the side asked for: it takes the keys
-        (true, _) if app.files.other_side == side => app.hint_key(HintKey::Pane),
+        (true, _) if app.files.other_side == side => app.tab(false),
         (true, _) => {}
     }
 }
@@ -516,7 +516,9 @@ fn f9_opens_the_rows_actions_then_the_folders_and_every_door_goes_back_with_the_
             "new folder",
             "new file",
             "open in the system file manager",
-            "second pane"
+            "second pane",
+            "full name",
+            "widen names"
         ],
         "one order whatever the provider's, a blank row, the folder's; the second pane's row, close pane while two stand"
     );
@@ -544,6 +546,8 @@ fn f9_opens_the_rows_actions_then_the_folders_and_every_door_goes_back_with_the_
         ("new file", ""),
         ("open in the system file manager", ""),
         ("second pane", "Ctrl+Tab"),
+        ("full name", ""),
+        ("widen names", ""),
     ];
     assert_eq!(keys, want.map(|(a, b)| (a.to_string(), b.to_string())), "each row's key beside it");
     let check = app
@@ -617,7 +621,10 @@ fn a_folders_page_the_summary_rows_and_the_checked_sets() {
     app.enter();
     assert!(app.files_page_open());
     assert_eq!(app.subtitle(), "~");
-    assert_eq!(labels(&app), ["new folder", "new file", "open in the system file manager", "second pane"]);
+    assert_eq!(
+        labels(&app),
+        ["new folder", "new file", "open in the system file manager", "second pane", "widen names"]
+    );
     app.escape();
     app.hint_key(HintKey::Actions);
     assert_eq!(labels(&app)[0], "new folder");
@@ -657,7 +664,8 @@ fn a_folders_page_the_summary_rows_and_the_checked_sets() {
             "new folder",
             "new file",
             "open in the system file manager",
-            "second pane"
+            "second pane",
+            "widen names"
         ]
     );
     page_row(&mut app, "deselect all");
@@ -736,7 +744,7 @@ fn preview_and_a_step_from_the_page_act_on_the_row_and_come_back_to_the_list() {
 // ---- two panes
 
 #[test]
-fn two_panes_open_beside_the_first_switch_with_ctrl_tab_and_keep_each_panes_state() {
+fn two_panes_open_beside_the_first_switch_with_tab_and_keep_each_panes_state() {
     let mut app = files_app();
     assert!(app.cfg.keys.help().contains(&("pane", "Ctrl+Tab")), "a named action, in help");
     two_panes(&mut app);
@@ -755,7 +763,7 @@ fn two_panes_open_beside_the_first_switch_with_ctrl_tab_and_keep_each_panes_stat
     for c in "notes".chars() {
         app.typed(c);
     }
-    app.hint_key(HintKey::Pane);
+    app.tab(false);
     assert_eq!(app.files.other_side, Side::Left, "the panes swapped sides: the active is the right one now");
     assert_eq!(app.subtitle(), "~/pictures", "the header names the active pane's place");
     assert!(app.input.is_empty(), "the other pane's own words: none");
@@ -765,7 +773,7 @@ fn two_panes_open_beside_the_first_switch_with_ctrl_tab_and_keep_each_panes_stat
     light_row(&mut app, "holiday.jpg");
     app.typed(' ');
     assert_eq!(lit(&app).as_deref(), Some("photo-0412.jpg"));
-    app.hint_key(HintKey::Pane);
+    app.tab(false);
     assert_eq!(app.input, "notes", "back in the first pane: its words");
     assert_eq!(app.subtitle(), "~");
     assert!(app.files.checked("files:file:home:notes.md") && !app.files.checked("files:file::holiday.jpg"));
@@ -773,6 +781,12 @@ fn two_panes_open_beside_the_first_switch_with_ctrl_tab_and_keep_each_panes_stat
     assert_eq!(other.checks, vec!["files:file::holiday.jpg".to_string()], "the other pane's checks kept aside");
     assert_eq!(other.sel, 3, "its selection too");
     assert_eq!(app.prompts.restore(&View::Folder(0, PICS.into())), "", "and its own words, none");
+    app.hint_key(HintKey::Pane);
+    assert!(!app.two_panes());
+    assert_eq!(app.subtitle(), "~");
+    app.hint_key(HintKey::Pane);
+    assert_eq!(app.files.other.as_ref().unwrap().checks, other.checks);
+    assert_eq!(app.files.other.as_ref().unwrap().uri, PICS);
     // close pane closes it
     app.set_draft("");
     app.files_activate(Action::ClosePane);
@@ -1454,8 +1468,8 @@ fn rows_that_land_after_a_pane_switch_keep_the_lit_row_by_id_and_the_checks() {
     let (mut app, rx, _calls) = started(vec![], vec![]);
     two_panes(&mut app);
     app.typed(' '); // notes.md checked, report.pdf lit
-    app.hint_key(HintKey::Pane); // the other pane active: its read is on its way
-    app.hint_key(HintKey::Pane); // and back, before it landed: a read of this pane is on its way too
+    app.tab(false); // the other pane active: its read is on its way
+    app.tab(false); // and back, before it landed: a read of this pane is on its way too
     light_row(&mut app, "todo.txt");
     assert!(!app.files.folder_reads.is_empty(), "reads on their way: {:?}", app.files.folder_reads);
     assert!(pump(&mut app, &rx, |a| a.files.folder_reads.is_empty()), "every read landed");
@@ -2912,8 +2926,8 @@ fn the_system_file_manager_stands_in_the_menu_where_the_provider_offers_it() {
     app.hint_key(HintKey::Actions);
     let rows = labels(&app);
     assert_eq!(
-        rows[rows.len() - 4..],
-        ["new folder", "new file", "open in the system\u{2026}", "close pane"],
+        rows[rows.len() - 6..],
+        ["new folder", "new file", "open in the system\u{2026}", "close pane", "full name", "widen names"],
         "the words cut to the pane, as every row's are"
     );
     // the provider's first: the menu keeps its place for it all the same
@@ -2924,7 +2938,10 @@ fn the_system_file_manager_stands_in_the_menu_where_the_provider_offers_it() {
     at(&mut app, HOME, folder);
     light_row(&mut app, "this folder \u{b7} 3 folders \u{b7} 3 files \u{b7} 4.5 MB");
     app.hint_key(HintKey::Actions);
-    assert_eq!(labels(&app), ["new file", "new folder", "open in the system file manager", "second pane"]);
+    assert_eq!(
+        labels(&app),
+        ["new file", "new folder", "open in the system file manager", "second pane", "widen names"]
+    );
     // a file's reveal: after attach, wherever the provider wrote it, its row running the file's step
     let mut folder = home_rows();
     let step = json!({"name": "files_reveal", "said": "reveal in the system file manager"});
@@ -2946,7 +2963,7 @@ fn the_system_file_manager_stands_in_the_menu_where_the_provider_offers_it() {
     app.hint_key(HintKey::Actions);
     let rows = labels(&app);
     assert!(
-        !rows.iter().any(|l| l.contains("system file manager")) && rows.iter().rev().nth(1).map(String::as_str) == Some("new file"),
+        !rows.iter().any(|l| l.contains("system file manager")) && rows.iter().rev().nth(3).map(String::as_str) == Some("new file"),
         "{:?}",
         rows
     );
@@ -4056,12 +4073,34 @@ fn home_with_recent() -> Value {
 }
 
 #[test]
-fn recent_opens_as_a_folder_its_files_are_selected_as_any_and_esc_comes_back_to_its_row() {
+fn virtual_places_and_long_names_do_not_depend_on_column_width() {
+    let mut app = files_app();
+    let mut rows = home_with_recent();
+    let name = "明日 é".repeat(18) + ".md";
+    rows["rows"][2]["text"] = json!(name);
+    at(&mut app, HOME, rows);
+    let rows = &app.folder.as_ref().unwrap().2.rows;
+    assert_eq!(rows[rows.len() - 2].id, "files:recent");
+    assert_eq!(rows.last().unwrap().id, "files:trash");
+    assert_eq!(rows[rows.len() - 2].group, rows.last().unwrap().group);
+    light_row(&mut app, &name);
+    app.hint_key(HintKey::Actions);
+    page_row(&mut app, "widen names");
+    app.enter();
+    assert!(app.files.wide_names);
+    app.hint_key(HintKey::Actions);
+    page_row(&mut app, "full name");
+    app.enter();
+    assert_eq!(app.preview.as_ref().unwrap().shown.as_ref().unwrap().lines.concat(), name);
+}
+
+#[test]
+fn recent_opens_as_a_folder_its_files_are_selected_as_any_and_left_comes_back_to_its_row() {
     let (mut app, rx, _calls, gone) = started_gone(vec![], vec![]);
     gone.lock().unwrap().push("@recent".into());
     at(&mut app, HOME, home_with_recent());
     assert!(
-        !spark_dialog::files::in_folder(&app.folder.as_ref().unwrap().2.rows[0]),
+        !spark_dialog::files::in_folder(app.folder.as_ref().unwrap().2.rows.iter().find(|r| r.id == "files:recent").unwrap()),
         "recent is no name a copy runs into"
     );
     light_row(&mut app, "recent");
@@ -4080,7 +4119,7 @@ fn recent_opens_as_a_folder_its_files_are_selected_as_any_and_esc_comes_back_to_
     );
     app.escape(); // the check goes first
     assert!(!app.files_checks_any());
-    app.escape();
+    app.left();
     assert!(pump(&mut app, &rx, |a| matches!(&a.folder, Some((_, u, _)) if u == HOME)));
     assert_eq!(lit(&app).as_deref(), Some("recent"), "back at recent's row");
 }
@@ -4210,7 +4249,7 @@ fn the_dialogs_folder_read_asks_for_a_jobs_receipt_and_says_so() {
 /// lands with the list holding the keys and the folder you came from lit, so Up and Down move the light at once.
 #[test]
 fn every_way_back_to_a_folder_hands_the_list_the_keys_on_the_folder_you_came_from() {
-    for way in ["dotdot", "escape", "left", "arrow", "crumb"] {
+    for way in ["dotdot", "left", "arrow", "crumb"] {
         let (mut app, rx, _calls) = started(vec![], vec![]);
         app.pixels = true;
         light_row(&mut app, "documents");
@@ -4224,7 +4263,6 @@ fn every_way_back_to_a_folder_hands_the_list_the_keys_on_the_folder_you_came_fro
                 light_row(&mut app, "..");
                 app.enter();
             }
-            "escape" => app.escape(),
             "left" => app.left(),
             "arrow" => app.back_key(),  // the back arrow by the crumbs
             _ => app.files_go_to(HOME), // the crumb of your home

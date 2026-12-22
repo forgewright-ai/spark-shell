@@ -58,7 +58,11 @@ impl App {
     pub fn apps_activate(&mut self, action: Action) {
         let nav = self.apps_navigation();
         // a rename starts from the name as it is, so a letter can be changed (the dialog design notes)
-        let prefill = if let Action::Rename(name) = &action { Some(name.clone()) } else { None };
+        let prefill = match &action {
+            Action::Rename(name) => Some(name.clone()),
+            Action::RenameApp(id) => self.apps.entry(id).map(|a| self.apps.label(a).to_owned()),
+            _ => None,
+        };
         let (changed, back) = (self.apps.undo.clone(), matches!(action, Action::Undo(_)));
         match self.apps.activate(action, nav) {
             Ok(Outcome {
@@ -108,8 +112,15 @@ impl App {
         }
     }
 
-    /// F2 in apps: a category's rename, on its page or on its row among the categories; an app has no rename.
+    /// F2 renames the focused launcher locally or edits a category.
     pub(crate) fn apps_rename(&mut self) {
+        if matches!(self.apps.page, Page::List | Page::Hidden) && self.in_list {
+            if let Some(Item::Apps(line)) = self.picks().get(self.sel) {
+                if let Some(Action::Launch(id)) = &line.action {
+                    return self.apps_activate(Action::RenameApp(id.clone()));
+                }
+            }
+        }
         let name = match &self.apps.page {
             Page::Category(c) => Some(c.clone()),
             Page::Categories => match self.picks().get(self.sel).filter(|_| self.in_list) {
@@ -305,7 +316,11 @@ impl App {
         match self.picks().get(self.sel).filter(|_| self.in_list) {
             Some(Item::Apps(line)) => {
                 if let Some(action) = &line.action {
-                    self.apps_activate(action.clone());
+                    if line.heading {
+                        self.apps_heading(&line.label);
+                    } else {
+                        self.apps_activate(action.clone());
+                    }
                 }
             }
             // Enter is never silent (the dialog design notes)
@@ -359,7 +374,8 @@ impl App {
         if listing {
             keys.push(gap());
             keys.extend(pair("Actions", &[HintKey::Actions]));
-            if self.apps.page == Page::List && self.apps.filter.is_none() {
+            let group = matches!(self.picks().get(self.sel), Some(Item::Apps(l)) if l.heading);
+            if self.apps.page == Page::List && self.input.is_empty() && (opens || group && self.apps.filter.is_none()) {
                 keys.push(gap());
                 keys.extend(pair(
                     "Move",

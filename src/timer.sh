@@ -39,6 +39,7 @@ timer_files() {   # -> each timer's file that reads, the soonest end first; one 
     done | sort -n | cut -f2
 }
 timer_left() {   # timer_left FILE -> the seconds left now: 0 at or after its end
+    [ -z "$(timer_value "$1" RUNG)" ] || { printf 0; return; }  # a clock change cannot reactivate history
     _tle=$(timer_value "$1" END)
     if [ -n "$_tle" ]; then _tll=$((_tle - $(date +%s))); [ "$_tll" -gt 0 ] || _tll=0; printf '%s' "$_tll"
     else timer_value "$1" LEFT; fi
@@ -58,7 +59,10 @@ timer_file() {   # timer_file ID -- _tf its file, when it is one of ours and rea
     timer_id_ok "$1" && timer_ok "$_tf" || { echo "$(tl 'no timer is called %s now' "$1")"; return 1; }
 }
 timer_room() {   # false, saying so, while five timers run
-    [ "$(timer_files 2>/dev/null | grep -c . || :)" -lt 5 ] || { echo "$(tl 'five timers run already, the most there can be')"; return 1; }
+    _trc=$(timer_files 2>/dev/null | while IFS= read -r _trf; do
+        [ "$(timer_left "$_trf")" -le 0 ] || echo active
+    done | wc -l)
+    [ "$_trc" -lt 5 ] || { echo "$(tl 'five timers run already, the most there can be')"; return 1; }
 }
 timer_start() {   # timer_start LENGTH WORDS... -> the new timer's id; refused with the reason: not a length, over 24 hours, a sixth
     _tsl=$(timer_length "$1") || { echo "$(tl 'a length is like 10m, 1h30m or 90s, 24 hours at most')"; return 1; }
@@ -84,6 +88,7 @@ timer_pause() {   # timer_pause ID -- a running timer paused, a paused one going
 timer_add() {   # timer_add ID MINUTES -- one minute or five more; a paused timer keeps them too, an ended one runs again for them
     case $2 in 1|5) ;; *) echo "$(tl 'a timer takes one minute or five more')"; return 1 ;; esac
     timer_file "$1" || return 1
+    [ "$(timer_left "$_tf")" -gt 0 ] || timer_room || return 1
     _tal=$(( $(timer_value "$_tf" LENGTH) + $2 * 60 )); _tae=$(timer_value "$_tf" END)
     if [ -z "$_tae" ]; then
         _tan=$(( $(timer_value "$_tf" LEFT) + $2 * 60 ))
@@ -111,6 +116,7 @@ timer_restore() {   # timer_restore ID -- a stopped timer back as it was, while 
 }
 timer_again() {   # timer_again ID -- an ended timer started again, the same length
     timer_file "$1" || return 1
+    [ "$(timer_left "$_tf")" -gt 0 ] || timer_room || return 1
     _tgl=$(timer_value "$_tf" LENGTH)
     timer_put "$_tf" "$_tgl" "END=$(( $(date +%s) + _tgl ))" && echo "$(tl 'again, %s' "$(timer_words_left "$_tgl")")"
 }
@@ -146,7 +152,7 @@ timer_next() {   # -> SECONDS<tab>WORDS of the running timer to end next, for th
 }
 timer_ends() {   # -> {"ID": END} of each running timer: the calendar counts its time left down to END each second
     timer_files 2>/dev/null | while IFS= read -r _tef; do
-        _tee=$(timer_value "$_tef" END); [ -z "$_tee" ] || [ -n "$(timer_value "$_tef" RUNG)" ] || printf '%s\t%s\n' "${_tef##*/}" "$_tee"
+        _tee=$(timer_value "$_tef" END); [ -z "$_tee" ] || [ "$_tee" -le "$(date +%s)" ] || [ -n "$(timer_value "$_tef" RUNG)" ] || printf '%s\t%s\n' "${_tef##*/}" "$_tee"
     done | jq -Rn '[inputs | split("\t") | {key: .[0], value: (.[1] | tonumber)}] | from_entries'
 }
 timer_wait_end() {   # timer_wait_end END -- until END, so it rings at its own moment; then a fifth of a second at a time, 15
@@ -262,7 +268,7 @@ timer_rows() {   # the calendar's timers, under their heading: a new one, each w
     printf -- '-\t%s\ttimer-start\t%s||||timer-new\n' "$(tl 'new timer')" "$_trh"
     timer_files 2> "$TMP/timer.bad" | while IFS= read -r _trf; do
         _tri=${_trf##*/}; _trw=$(timer_value "$_trf" WORDS); [ -n "$_trw" ] || _trw=$(tl timer)
-        if [ -n "$(timer_value "$_trf" RUNG)" ]; then _tra="timer-again $_tri"; _trs=$(tl ended)
+        if [ "$(timer_left "$_trf")" -eq 0 ]; then _tra="timer-again $_tri"; _trs=$(tl ended)
         else _tra="timer-pause $_tri"; _trs=$(tl '%s left' "$(timer_words_left "$(timer_left "$_trf")")")
             [ -z "$(timer_value "$_trf" LEFT)" ] || _trs=$(tl 'paused, %s left' "$(timer_words_left "$(timer_left "$_trf")")"); fi
         printf -- '-\t%s\t%s\t%s|%s|||timer-%s\n' "$_trw" "$_tra" "$_trh" "$_trs" "$_tri"   # the time left a column: the calendar counts it down

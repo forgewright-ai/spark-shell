@@ -18,11 +18,11 @@ const ACTIONS: f64 = 60.0;
 /// What the row shows starts this far under the panel's top.
 const BOX: f64 = 0.0;
 
-/// "preview" or "hide" and Space's chip, ending at `right` on the line of `base`: Space shows what the row shows on
-/// top of the panel, and hides it again (line 110). -> its width, and a tap on it is Space.
-fn space_chip(pen: &mut Pen, right: f64, base: f64, shown: bool) -> f64 {
+/// "preview" or "hide" and View's chip, ending at `right` on the line of `base`: View shows what the row shows on
+/// top of the panel, and hides it again (line 110). -> its width, and a tap on it is View.
+fn preview_chip(app: &App, pen: &mut Pen, right: f64, base: f64, shown: bool) -> f64 {
     let m = *pen.m;
-    let key = crate::key_row::name(HintKey::Char(' '));
+    let key = app.cfg.keys.label(HintKey::View);
     let words = spark_theme::lang::trc("hint", if shown { "hide" } else { "preview" });
     let (pad, h) = (m.px(8.0), m.px(21.0));
     let kw = pen.width(key, Size::Small) + 2.0 * pad;
@@ -36,11 +36,11 @@ fn space_chip(pen: &mut Pen, right: f64, base: f64, shown: bool) -> f64 {
     let ww = pen.width(&words, Size::Small);
     pen.text(x - m.px(10.0) - ww, base, &words, Size::Small, muted, false);
     let w = right - (x - m.px(10.0) - ww);
-    pen.touch(x - m.px(10.0) - ww, top, w, h, Target::Key(HintKey::Char(' ')));
+    pen.touch(x - m.px(10.0) - ww, top, w, h, Target::Key(HintKey::View));
     w
 }
 
-/// What the panel shows: what its row shows when Space asks (`shown`; `shows` where the row has it to show), a name,
+/// What the panel shows: what its row shows when View asks (`shown`; `shows` where the row has it to show), a name,
 /// one line of facts, and the actions' rows, the one lit; `key` names its list.
 struct Sheet {
     shows: bool,
@@ -141,6 +141,7 @@ pub(super) fn draw_at(app: &App, pen: &mut Pen, g: &Geo, at: Place) {
         })
         .collect();
     let mark = sheet(
+        app,
         pen,
         g,
         at,
@@ -172,20 +173,12 @@ pub(super) fn files(app: &App, pen: &mut Pen, g: &Geo, at: Option<Place>, about:
     let m = *pen.m;
     let at = at.unwrap_or_else(|| place(pen, g));
     let shape = Shape::DETAILS;
-    let mut actions = rows_of(app, pen, items, shape, at.right - at.x);
-    // Space is the panel's own, what the file shows: select keeps its words and loses the chip (line 112)
-    let space = app.cfg.keys.label(HintKey::Select);
-    for r in actions.iter_mut() {
-        if let super::K::One { key, .. } = &mut r.k {
-            if key.as_str() == space {
-                key.clear();
-            }
-        }
-    }
+    let actions = rows_of(app, pen, items, shape, at.right - at.x);
     let facts = file_facts(app, &m, about, at.right - at.x);
     let row = about.row.as_ref().filter(|r| r.page.is_some() && about.checked.is_empty());
     let shown = row.filter(|_| app.panel_shows).map(|r| file_shown(app, &m, r, at.right - at.x, g.foot - g.top));
     sheet(
+        app,
         pen,
         g,
         at,
@@ -251,6 +244,7 @@ pub(super) fn app(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     });
     let name = app.apps.entry(&id).map_or(id.clone(), |e| e.name.to_lowercase());
     sheet(
+        app,
         pen,
         g,
         at,
@@ -269,7 +263,7 @@ pub(super) fn app(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 
 /// The panel drawn: its ground and its edge, the name and the facts, then the actions. -> where its actions' hits
 /// start, for the caller to aim them.
-fn sheet(pen: &mut Pen, g: &Geo, at: Place, s: Sheet) -> usize {
+fn sheet(app: &App, pen: &mut Pen, g: &Geo, at: Place, s: Sheet) -> usize {
     let m = *pen.m;
     let (top, bottom) = (g.top, g.foot);
     let edge = m.px(2.0).round();
@@ -308,7 +302,7 @@ fn sheet(pen: &mut Pen, g: &Geo, at: Place, s: Sheet) -> usize {
     let (accent, muted) = (pen.t.accent, pen.t.muted);
     let mut room = at.right - at.x;
     if s.shows {
-        room -= space_chip(pen, at.right, head + m.px(NAME), shown) + m.px(12.0);
+        room -= preview_chip(app, pen, at.right, head + m.px(NAME), shown) + m.px(12.0);
     }
     let name = pen.fit(&s.name, Size::Small, room);
     pen.text(at.x, head + m.px(NAME), &name, Size::Small, accent, true);

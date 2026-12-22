@@ -342,7 +342,7 @@ fn settings_holds_display_under_appearance() {
             _ => None,
         })
         .collect();
-    assert_eq!(order[..7], ["[look]", "theme", "display", "bar", "home window", "[devices]", "storage"]);
+    assert_eq!(order[..7], ["[appearance]", "theme", "display", "bar", "home dialog", "[devices]", "storage"]);
     // beside it in a wide window: the page as it is, its groups small
     a.sel = a
         .picks()

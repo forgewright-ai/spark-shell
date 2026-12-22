@@ -293,7 +293,7 @@ a copied password leaves the clipboard after 30 seconds, and no clipboard
 history keeps it. A model learns whether the keyring is locked and
 nothing else: no entry's name reaches it.
 
-Clipboard history is off until you turn it on in **settings > home window** or
+Clipboard history is off until you turn it on in **settings > home dialog** or
 with `spark-shell home clipboard on`. It keeps the last 50 texts you
 copied in `$XDG_STATE_HOME/spark-shell/clipboard`, mode 600, as plain
 text, until you remove them. A password manager's copy is never kept,

@@ -143,12 +143,24 @@ fn notes_stub(calls: Calls) -> Script {
 }
 
 /// Home with files (0) and notes (1) running.
-fn started() -> (App, std::sync::mpsc::Receiver<Incoming>, Calls) {
+fn starting() -> (App, std::sync::mpsc::Receiver<Incoming>, Calls) {
     let (mut app, rx, tx) = app_with(&["files", "notes"]);
     let calls: Calls = Arc::new(Mutex::new(vec![]));
     app.servers.push(stub(0, "files", files_stub(), tx.clone()));
     app.servers.push(stub(1, "notes", notes_stub(calls.clone()), tx));
     app.start();
+    (app, rx, calls)
+}
+
+#[test]
+fn home_opens_notes_before_the_first_provider_response() {
+    let (mut app, rx, _) = starting();
+    notes_page(&mut app, &rx);
+    assert!(app.reply.is_none(), "no provider request before initialize");
+}
+
+fn started() -> (App, std::sync::mpsc::Receiver<Incoming>, Calls) {
+    let (mut app, rx, calls) = starting();
     assert!(
         pump(&mut app, &rx, |a| a.providers.iter().all(|p| p.ready && !p.rows.rows.is_empty())),
         "the stubs never got ready"
@@ -254,8 +266,42 @@ fn the_notes_page_is_files_view_of_the_notes_folder_but_what_leaves_its_floor() 
             .filter(|l| !(LEAVE.contains(&l.as_str()) && (*row != "shop.md" || l.as_str() != "open in app")))
             .cloned()
             .collect();
-        assert_eq!(on[k], want, "{row}: files' F9 list without the rows that leave the floor");
-        assert!(files.len() > on[k].len() || *row == "shop.md", "{row}: files offers them");
+        assert!(on[k].contains(&"new note".into()));
+        assert_eq!(
+            on[k].iter().filter(|s| *s != "new note").cloned().collect::<Vec<_>>(),
+            want,
+            "{row}: files' F9 list without the rows that leave the floor"
+        );
+        assert!(files.len() >= on[k].len() || *row == "shop.md", "{row}: files offers them");
+    }
+}
+
+#[test]
+fn new_note_is_visible_and_immediate_from_the_prompt_list_and_actions() {
+    for focus in 0..3 {
+        let (mut app, rx, calls) = started();
+        notes_page(&mut app, &rx);
+        app.in_list = false;
+        if focus != 0 {
+            light(&mut app, "shop.md");
+        }
+        let places = app.key_places(1).unwrap();
+        assert!(places.more.iter().flatten().any(|(label, _, keys)| label == "F7" && keys == &[HintKey::New]));
+        if focus == 2 {
+            app.hint_key(HintKey::Actions);
+        }
+        app.hint_key(HintKey::New);
+        assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().iter().any(|c| c["name"] == "notes_new")));
+        assert_eq!(app.files.page, Page::List);
+        assert_eq!(
+            calls
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|c| c["name"] == "notes_new" && c["arguments"]["folder"] == FLOOR)
+                .count(),
+            1
+        );
     }
 }
 
@@ -353,4 +399,25 @@ fn opened_on_notes_the_page_is_files_view_of_the_notes_folder() {
     assert!(pump(&mut app, &rx, |a| landed(a, FLOOR)), "the notes page, not the notes section's rows");
     assert_eq!(app.notes_floor.as_deref(), Some(FLOOR));
     assert!(!texts(&app).iter().any(|t| t == ".."), "with its floor");
+}
+
+#[test]
+fn select_in_the_actions_and_the_preview_checks_the_same_note() {
+    for key in [HintKey::Actions, HintKey::View] {
+        let (mut app, rx, _) = started();
+        notes_page(&mut app, &rx);
+        let id = "files:file:shop.md";
+        let row = app.folder.as_mut().unwrap().2.rows.iter_mut().find(|r| r.id == id).unwrap();
+        row.page = Some("spark-shell://files/preview/shop".into());
+        light(&mut app, "shop.md");
+        app.hint_key(key);
+        if key == HintKey::View {
+            assert_eq!(app.view, View::Preview);
+        } else {
+            assert!(matches!(app.files.page, Page::Actions(_)));
+        }
+        app.hint_key(HintKey::Select);
+        assert!(pump(&mut app, &rx, |a| landed(a, FLOOR)));
+        assert!(app.files.checked(id), "{key:?}");
+    }
 }

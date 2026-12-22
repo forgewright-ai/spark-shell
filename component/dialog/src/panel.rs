@@ -118,10 +118,10 @@ impl App {
         true
     }
 
-    /// Space in files' panel: what the file shows, on top of the panel, or hidden again (lines 110 and 112). False
+    /// View in files' panel: what the file shows, on top of the panel, or hidden again (lines 110 and 112). False
     /// elsewhere: in the list Space selects.
     pub(crate) fn files_panel_key(&mut self, key: HintKey) -> bool {
-        if !self.files_panel() || !matches!(key, HintKey::Char(' ') | HintKey::Select) {
+        if !self.files_panel() || key != HintKey::View {
             return false;
         }
         self.panel_shows = !self.panel_shows;
@@ -137,7 +137,7 @@ impl App {
         uri.contains("/preview/") || read.is_some_and(|pg| pg.picture.is_some() || pg.sound.is_some() || !pg.lines.is_empty())
     }
 
-    /// The page the panel shows, while Space asked for it: the uri and whose it is.
+    /// The page the panel shows, while View asked for it: the uri and whose it is.
     pub fn panel_page(&self) -> Option<(String, usize)> {
         if !self.panel_shows {
             return None;
@@ -173,7 +173,7 @@ impl App {
                 self.act_step(step)
             }
             HintKey::Escape | HintKey::Actions => self.panel = None,
-            HintKey::Char(' ') | HintKey::Select => self.panel_shows = !self.panel_shows,
+            HintKey::View => self.panel_shows = !self.panel_shows,
             _ => {
                 self.panel = None;
                 return false;

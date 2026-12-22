@@ -169,12 +169,15 @@ impl State {
             self.row_actions(l, row, keys);
         }
         let start = l.rows.len();
+        if a.notes {
+            l.row(&spark_theme::lang::tr("new note"), Action::NewNote, &k(HintKey::New));
+        }
         // the folder's door to the system file manager closes its steps: the provider holds it to where one is
         // configured, so the step decides, never the tool's being listed
         let browse = |c: &&Call| c.name == "files_browse";
         for call in a.folder.iter().filter(|c| !browse(c)).chain(a.folder.iter().filter(browse)) {
             let (word, key) = match call.name.as_str() {
-                "files_new_folder" => ("new folder".to_string(), k(HintKey::New)),
+                "files_new_folder" => ("new folder".to_string(), if a.notes { String::new() } else { k(HintKey::New) }),
                 "files_new_text" => (spark_theme::lang::tr("new file").to_string(), String::new()),
                 _ => (words_of(call), String::new()),
             };
@@ -191,6 +194,14 @@ impl State {
         } else {
             l.row(&spark_theme::lang::tr("second pane"), Action::OpenPane, &k(HintKey::Pane));
         }
+        if a.checked.is_empty() && a.row.as_ref().is_some_and(super::in_folder) {
+            l.row(&spark_theme::lang::tr("full name"), Action::FullName, "");
+        }
+        l.row(
+            &spark_theme::lang::tr(if self.wide_names { "show file columns" } else { "widen names" }),
+            Action::NameWidth,
+            "",
+        );
         if start > 0 && l.rows.len() > start {
             l.rows.insert(start, Line::default());
         }

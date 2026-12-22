@@ -11713,8 +11713,77 @@ msgstr "con ratón"
 msgid "AI access"
 msgstr "acceso de la IA"
 
-msgid "home window"
-msgstr "ventana de inicio"
+msgid "rename app"
+msgstr "cambiar nombre de la aplicación"
+
+msgid "already at the edge of this group"
+msgstr "ya está en el límite del grupo"
+
+msgid "app moved"
+msgstr "aplicación movida"
+
+msgid "app renamed"
+msgstr "nombre de la aplicación cambiado"
+
+msgid "use an app name of 1 to 100 characters"
+msgstr "usa un nombre de 1 a 100 caracteres"
+
+msgid "show file columns"
+msgstr "mostrar columnas de archivos"
+
+msgid "widen names"
+msgstr "ampliar nombres"
+
+msgid "wired LAN"
+msgstr "red cableada"
+
+msgid "wired link"
+msgstr "enlace por cable"
+
+msgid "wired LAN unsupported on this system"
+msgstr "este sistema no admite la red cableada"
+
+msgid "wire %s: status unavailable"
+msgstr "cable %s: estado no disponible"
+
+msgid "the folder name cannot be passed to the terminal"
+msgstr "no se puede enviar el nombre de la carpeta al terminal"
+
+msgid "Hiding only changes the launcher. Confirm in Flatpak."
+msgstr "Ocultar solo cambia el lanzador. Confirma en Flatpak."
+
+msgid "To upgrade or uninstall, check ownership in your system software manager."
+msgstr "Para actualizar o desinstalar, verifica el paquete en el gestor de software del sistema."
+
+msgid "uninstall"
+msgstr "desinstalar"
+
+msgid "refresh Apps to check ownership"
+msgstr "actualiza las aplicaciones para comprobar el paquete"
+
+msgid "Installation changed or ownership unclear. Review it in Software."
+msgstr "La instalación cambió o no se pudo identificar el paquete. Revísalo en Software."
+
+msgid "Unknown package action"
+msgstr "Acción de paquete desconocida"
+
+msgid "Type the full app ID to continue, or Enter to cancel: "
+msgstr "Escribe el ID completo de la aplicación para continuar o pulsa Intro para cancelar: "
+
+msgid "Press Enter to close"
+msgstr "Pulsa Intro para cerrar"
+
+msgid "Review the Flatpak target in the terminal, then refresh Apps"
+msgstr "Revisa el paquete Flatpak en el terminal y actualiza las aplicaciones"
+
+msgid "No free draft name"
+msgstr "No hay nombres disponibles para el borrador"
+
+msgid "wired status unavailable"
+msgstr "estado de la red cableada no disponible"
+
+msgid "home dialog"
+msgstr "diálogo de inicio"
 
 msgid "a VPN needs NetworkManager, which does not run the network here"
 msgstr "una VPN necesita NetworkManager, que no gestiona la red aquí"
@@ -11722,8 +11791,8 @@ msgstr "una VPN necesita NetworkManager, que no gestiona la red aquí"
 msgid "%s: spark-shell on desktop sets it up"
 msgstr "%s: spark-shell on desktop lo configura"
 
-msgid "clipboard history is off: settings > home window turns it on"
-msgstr "el historial del portapapeles está apagado: configuración > ventana de inicio lo enciende"
+msgid "clipboard history is off: settings > home dialog turns it on"
+msgstr "el historial del portapapeles está apagado: configuración > diálogo de inicio lo enciende"
 
 msgctxt "hint"
 msgid "put back"

@@ -822,11 +822,7 @@ fn key_places(app: &App, pen: &mut Pen, drawn: &mut Drawn, places: &crate::key_r
     let last_y = keys_y(pen.h);
     // undo alone never adds a line: the receipt's line names its key, as in the window; a page of rows lists its other
     // keys with F9's actions, never on a line of their own (line 103)
-    let more: Vec<&KeyGroup> = places
-        .more
-        .iter()
-        .filter(|g| !app.keys_in_panel() && !(places.more.len() == 1 && is_undo(g)))
-        .collect();
+    let more: Vec<&KeyGroup> = places.more.iter().filter(|g| !(places.more.len() == 1 && is_undo(g))).collect();
     let (y, above) = if more.is_empty() { (last_y, None) } else { (last_y, Some(last_y - 1)) };
     if let Some(said) = &places.status {
         let x = 2 + 2 * cell;
@@ -839,8 +835,10 @@ fn key_places(app: &App, pen: &mut Pen, drawn: &mut Drawn, places: &crate::key_r
         if i >= shown {
             break;
         }
-        // at its quarter, or past the place before it where the line is too short for four quarters
-        let start = (2 + cell * i as u16).max(if i == 0 { 2 } else { end + 2 });
+        if place.key.is_empty() {
+            continue;
+        }
+        let start = end + 2;
         let live = place.live && !(app.trial_keys() && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
         let mut x = start;
         if !words[i].is_empty() {
@@ -852,7 +850,7 @@ fn key_places(app: &App, pen: &mut Pen, drawn: &mut Drawn, places: &crate::key_r
             pen.put(x, y, &format!(" {} ", place.key), pen.pal.muted, false, false)
         };
         // the place is one target; the two arrows split it, the left half Left and the right half Right
-        let (n, to) = (place.actions.len() as u16, x.max(start + cell.saturating_sub(1)).min(right));
+        let (n, to) = (place.actions.len() as u16, x.min(right));
         for (i, action) in place.actions.iter().enumerate().filter(|_| live && to > start) {
             let i = i as u16;
             drawn.keys.push((start + (to - start) * i / n, start + (to - start) * (i + 1) / n, y, *action));
@@ -1253,8 +1251,8 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         }
         Item::Folder(i) => {
             if let Some(row) = app.folder.as_ref().and_then(|(_, _, rows)| rows.rows.get(*i)) {
-                if pen.pane {
-                    pane_row(pen, row, y, lit, base, panes_wide(app));
+                if pen.pane || app.files.wide_names && app.files_pane_view().is_some() {
+                    pane_row(pen, row, y, lit, base, panes_wide(app), app.files.wide_names);
                 } else {
                     arrows = row_line(pen, row, y, lit, (widths, right, samples, chips, controls, base), opens);
                 }
@@ -1345,7 +1343,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
 fn page_line<A>(pen: &mut Pen, line: &PageLine<A>, y: u16, lit: bool, opens: bool) {
     let pal = pen.pal.clone();
     if line.heading {
-        pen.put(line.indent, y, &line.label, pal.muted, false, false);
+        pen.put(line.indent, y, &line.label, if lit { pal.fg } else { pal.muted }, false, false);
         return;
     }
     if line.title {
@@ -2042,7 +2040,7 @@ fn other_pane(app: &App, pen: &mut Pen, pane: &Pane, top: u16, bottom: u16) -> (
             }
             Item::Folder(i) => {
                 if let Some(row) = rows.rows.get(*i) {
-                    pane_row(pen, row, y, false, base, panes_wide(app));
+                    pane_row(pen, row, y, false, base, panes_wide(app), app.files.wide_names);
                     file_mark(pen, row, y, false, base, &pane.checks);
                 }
                 if let Some(n) = picks.iter().position(|x| *x == k) {
@@ -2090,7 +2088,7 @@ fn file_mark(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u1
 /// A row of a pane (the dialog design notes): its name, its size or count at the pane's right edge, two cells of
 /// air there; in a wide column the size stands before the date column. The name is cut in its middle where its row
 /// would overflow. The folder's summary is muted, and short in a narrower column.
-fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16, wide: bool) {
+fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16, wide: bool, names: bool) {
     let pal = pen.pal.clone();
     let edge = pen.w.saturating_sub(2);
     let room = edge.saturating_sub(base) as usize;
@@ -2100,6 +2098,10 @@ fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16
         return;
     }
     let ink = if row.muted { pal.muted } else { pal.fg };
+    if names {
+        pen.put(base, y, &crate::scrub::cut_middle(&row.text, room), ink, false, lit);
+        return;
+    }
     let Some(size) = row.columns.first().filter(|c| !c.is_empty()) else {
         pen.put(base, y, &ellipsis(&row.text, room), ink, false, lit);
         return;

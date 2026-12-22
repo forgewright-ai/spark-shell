@@ -195,7 +195,7 @@ impl App {
             if let crate::apps::Page::Form(form) = &self.apps.page {
                 return match form {
                     crate::apps::Form::AddCategory => spark_theme::lang::tr("a name for the category"),
-                    crate::apps::Form::RenameCategory(_) => spark_theme::lang::tr("new name"),
+                    crate::apps::Form::RenameCategory(_) | crate::apps::Form::RenameApp(_) => spark_theme::lang::tr("new name"),
                     crate::apps::Form::AddMapping => spark_theme::lang::tr("a desktop category, such as Network"),
                 };
             }
@@ -395,7 +395,7 @@ pub const SETTINGS: [(&str, &str, &str); 16] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
-    ("home", "home window", "apps, search and ask"),
+    ("home", "home dialog", "apps, search and ask"),
     ("wifi", "wi-fi", "networks"),
     ("bt", "bluetooth", "devices nearby"),
     ("lan", "network", "wired, VPN and firewall"),
@@ -420,7 +420,7 @@ pub const CLIPBOARD_SECTION: &str = "clipboard";
 /// The group a row of Settings sits under, its heading (#137).
 pub fn setting_group(label: &str) -> &'static str {
     match label {
-        "theme" | "display" | "bar" | "home" => "look",
+        "theme" | "display" | "bar" | "home" => "appearance",
         "wifi" | "bt" | "lan" => "connect",
         "out" | "storage" | "keyboard" | "printers" => "devices",
         _ => "you",
@@ -2318,6 +2318,14 @@ impl App {
                         self.relight(before);
                     }
                     self.workspace_follow(idx);
+                    // On a cold start Notes can name the floor before Files has initialized.
+                    if self.providers[idx].label == "files" {
+                        if let View::Folder(p, ref uri) = self.view {
+                            if uri == crate::notes::FOLDER {
+                                self.notes_arrive(p);
+                            }
+                        }
+                    }
                     if self.view == View::Section(idx) {
                         if let Some(root) = self.files_root(idx) {
                             // the section is its first folder: the same page, so a keypad up for it stays
@@ -2539,6 +2547,7 @@ impl App {
 
     /// The clock: rows read again when they changed, deadlines kept, the subscriptions fitted to the view.
     pub fn tick(&mut self, now: Instant) {
+        self.files_changed(now);
         if matches!(self.view, View::Apps | View::Home | View::Found(..)) && !self.apps.loaded && !self.apps.failed && self.apps.pending.is_none() {
             self.apps_request(json!({"op":"catalog"}));
         }
@@ -3536,7 +3545,9 @@ impl App {
             View::Folder(..) => {
                 // a page read slowly (system's check) says so, never a blank page (line 161)
                 let Some((p, _, rows)) = &self.folder else {
-                    self.text(&mut out, &spark_theme::lang::tr("loading\u{2026}"), true);
+                    if self.folder_coming().is_none_or(|(_, since)| since.elapsed() >= crate::ui::LAUNCH_FELT) {
+                        self.text(&mut out, &spark_theme::lang::tr("loading\u{2026}"), true);
+                    }
                     return out;
                 };
                 // a folder being picked for a step: the row that lands it here first, then the folders alone
@@ -3565,7 +3576,12 @@ impl App {
                 } else {
                     // what was typed, found, with no headings
                     for i in self.settings() {
-                        if self.word_in(SETTINGS[i].1) {
+                        let group = setting_group(SETTINGS[i].0);
+                        if self.word_in(SETTINGS[i].1)
+                            || self.word_in(&spark_theme::lang::trc("setting", SETTINGS[i].1))
+                            || self.word_in(&spark_theme::lang::tr(group))
+                            || (group == "appearance" && self.query().trim().eq_ignore_ascii_case("look"))
+                        {
                             list.push(Item::Setting(i));
                         }
                     }
@@ -4959,6 +4975,15 @@ impl App {
     /// The select key: in a files folder the selection (Space by default); elsewhere the key does what Space does (a
     /// switch flips, a space is typed) while it is Space, and says there is nothing to select once it is rebound.
     fn select_key(&mut self) {
+        if self.preview_key() && self.notes_floor.is_some() && self.picking.is_none() && self.attaching.is_none() {
+            // The folder may still be reloading on return. Select the previewed row by identity.
+            let id = self.preview.as_ref().filter(|p| crate::files::checkable(p.row())).map(|p| p.row().id.clone());
+            self.back_key();
+            if let Some(id) = id.filter(|_| self.files_pane_view().is_some()) {
+                self.files_toggle(&id);
+            }
+            return;
+        }
         if self.files_pane_view().is_some() && self.mode == Mode::Normal {
             // the selection while the list holds the keys: nothing typed, or the keys handed to the list by Down or a
             // click; with words typed Space is a letter of the search (#163), and a form's name takes a space
@@ -5075,6 +5100,9 @@ impl App {
     fn row_key_typed(&mut self, key: HintKey) -> bool {
         use HintKey::*;
         if !matches!(key, Rename | Open | Copy | Move | New | Trash | CopyPath | Actions | Select) {
+            return false;
+        }
+        if key == Select && self.preview_key() && self.notes_floor.is_some() {
             return false;
         }
         let Some(own) = self.cfg.keys.typed(key) else { return false };
@@ -5217,9 +5245,29 @@ impl App {
     }
 
     /// The keys that act on the lit row, or the folder on screen: each one says why where it cannot.
+    fn clock_shortcut(&self, key: HintKey) -> Option<(usize, &'static str)> {
+        if !self.is_calendar() || !self.input.is_empty() || self.mode != Mode::Normal {
+            return None;
+        }
+        let (tool, word) = match key {
+            HintKey::Copy => ("timer_start", "new timer"),
+            HintKey::Move => ("stopwatch_run", "stopwatch"),
+            _ => return None,
+        };
+        self.picks()
+            .iter()
+            .position(|it| self.row_ref(it).and_then(|r| r.tool.as_ref()).is_some_and(|c| c.name == tool))
+            .map(|n| (n, word))
+    }
+
     fn row_key(&mut self, key: HintKey) {
         if self.key_held() {
             return;
+        }
+        if let Some((at, _)) = self.clock_shortcut(key) {
+            self.sel = at;
+            self.in_list = true;
+            return self.enter();
         }
         if key == HintKey::Open {
             if let Some((p, uri)) = crate::appearance::terminal_palette(self) {
@@ -5819,6 +5867,24 @@ impl App {
         if self.mode == Mode::Normal && self.files_stop_batch() {
             return;
         }
+        // Esc leaves the browser in one step. Left and the .. row still navigate folders.
+        if let Some((p, _)) = self.files_pane_view() {
+            if self.mode == Mode::Normal
+                && !self.files_page_open()
+                && self.picking.is_none()
+                && self.attaching.is_none()
+                && self.chip_focus.is_none()
+                && self.pending.is_none()
+                && self.input.is_empty()
+                && self.staged.is_none()
+                && self.files.checks.is_empty()
+                && !(self.files.pane && !self.files_pane_wide && self.files_details_beside())
+            {
+                while matches!(self.came_from.last(), Some(View::Folder(q, _)) if *q == p) {
+                    self.came_from.pop();
+                }
+            }
+        }
         self.back_key();
     }
 
@@ -6248,7 +6314,7 @@ impl App {
         let v = match v {
             View::Section(p) if matches!(self.providers[p].label.as_str(), "window" | "layout") => View::Dest(WORKSPACE_DEST),
             // the notes page: files' view of the notes folder, once its provider has made and named it (crate::notes)
-            View::Section(p) if self.providers[p].label == "notes" => View::Folder(p, crate::notes::FOLDER.to_string()),
+            View::Section(p) if self.providers[p].label == "notes" && self.providers[p].ready => View::Folder(p, crate::notes::FOLDER.to_string()),
             View::Section(p) => self.files_root(p).map(|root| View::Folder(p, root)).unwrap_or(View::Section(p)),
             other => other,
         };
@@ -8984,8 +9050,7 @@ impl App {
 
     /// A click on a category's heading in the list of apps (the dialog design notes, v0.124.4): the list narrows to that
     /// category; on the heading of the category shown alone, it widens to all. `label` is the heading as drawn.
-    /// Ctrl+Up and Ctrl+Down over the apps: the lit app's category moves a place, or the lit category on the
-    /// categories page; the app stays lit where its group went (v0.169). False where no category is lit.
+    /// Ctrl+Up and Ctrl+Down move a group by its heading or an app within its group.
     pub(crate) fn apps_move_category(&mut self, side: Side) -> bool {
         use crate::apps::{Action, Page};
         if self.view != View::Apps || self.mode != Mode::Normal || !self.in_list || !matches!(side, Side::Above | Side::Below) {
@@ -8996,7 +9061,14 @@ impl App {
             _ => None,
         };
         let name = match (&self.apps.page, &lit) {
-            (Page::List, Some(Action::Launch(id))) if self.apps.filter.is_none() => self.apps.entry(id).map(|a| self.apps.category_of(a)),
+            (Page::List, Some(Action::Launch(id))) if self.input.is_empty() => {
+                self.apps_activate(Action::MoveApp(id.clone(), side == Side::Above));
+                if let Some(at) = self.picks().iter().position(|it| matches!(it, Item::Apps(l) if l.action == lit)) {
+                    self.sel = at;
+                }
+                return true;
+            }
+            (Page::List, Some(Action::SetFilter(Some(group)))) if self.apps.filter.is_none() && self.input.is_empty() => Some(group.clone()),
             (Page::Categories, Some(Action::Category(c))) => Some(c.clone()),
             _ => None,
         };
@@ -9464,6 +9536,7 @@ impl App {
                     Page::Mappings => "mappings".into(),
                     Page::Mapping(s) => s.clone(), // the desktop's own word, as it is spelled
                     Page::Form(Form::AddCategory) => spark_theme::lang::tr("new category"),
+                    Page::Form(Form::RenameApp(_)) => spark_theme::lang::tr("rename app"),
                     Page::Form(Form::RenameCategory(_)) => spark_theme::lang::tr("rename category"),
                     Page::Form(Form::AddMapping) => spark_theme::lang::tr("add mapping"),
                 }
@@ -9664,6 +9737,63 @@ impl App {
                 live: true,
                 ..places.third
             };
+        }
+        if self.mode == Mode::Normal && self.chip_focus.is_none() && !self.staged_now() && self.panel.is_none() {
+            let chip = |word: &str, action| key_row::Place {
+                word: spark_theme::lang::trc("hint", word),
+                key: self.cfg.keys.label(action).to_string(),
+                actions: vec![action],
+                live: true,
+            };
+            if self.view == View::Home && self.input.is_empty() && !changes && !self.picks().is_empty() {
+                places.third = chip("move", HintKey::Down);
+                if !places.actions.live {
+                    if opens {
+                        places.actions = chip("open", HintKey::Right);
+                    } else {
+                        places.actions.key.clear();
+                    }
+                }
+            } else if !changes && !places.third.live && (places.third.actions.is_empty() || places.third.actions == [HintKey::Left, HintKey::Right]) {
+                places.third.key.clear();
+            }
+        }
+        if self.keys_in_panel() {
+            places.more.clear();
+            let mut show = |word: &str, actions: &[HintKey]| {
+                if actions.iter().all(|a| !self.cfg.keys.label(*a).is_empty()) {
+                    places.more.push(vec![
+                        (format!("{} ", spark_theme::lang::trc("hint", word)), false, vec![]),
+                        (self.cfg.keys.labels(actions), true, actions.to_vec()),
+                    ]);
+                }
+            };
+            if self.panel.is_none() && self.chip_focus.is_none() && !self.files_page_open() && self.picking.is_none() && self.attaching.is_none() {
+                if crate::appearance::gallery(&self.view) && crate::appearance::candidate(self).is_some() {
+                    show("preview", &[HintKey::View]);
+                }
+                if self.notes_here().is_some() {
+                    show("new note", &[HintKey::New]);
+                    if self.lit_has_page() {
+                        show("preview", &[HintKey::View]);
+                    }
+                }
+                for k in [HintKey::Copy, HintKey::Move] {
+                    if let Some((_, word)) = self.clock_shortcut(k) {
+                        show(word, &[k]);
+                    }
+                }
+                if self.view == View::Apps && self.apps.page == crate::apps::Page::List && self.input.is_empty() {
+                    if let Some(Item::Apps(line)) = lit.as_ref() {
+                        if matches!(line.action, Some(crate::apps::Action::Launch(_))) {
+                            show("rename", &[HintKey::Rename]);
+                        }
+                        if !self.pixels && (line.heading && self.apps.filter.is_none() || matches!(line.action, Some(crate::apps::Action::Launch(_)))) {
+                            show("move", &[HintKey::Place(Side::Above), HintKey::Place(Side::Below)]);
+                        }
+                    }
+                }
+            }
         }
         Some(places)
     }
@@ -11433,7 +11563,9 @@ impl App {
         if let Some(t) = pv.filter(|pv| self.providers[pv.prov].label != "theme").and_then(|pv| pv.row().tool.as_ref()) {
             keys.push((verb_of(&t.name), vec![HintKey::Enter]));
         }
-        if !zoomed && own.is_some_and(|k| k.play) {
+        if self.notes_floor.is_some() && self.picking.is_none() && self.attaching.is_none() && pv.is_some_and(|p| crate::files::checkable(p.row())) {
+            keys.push(("Select", vec![HintKey::Select]));
+        } else if !zoomed && own.is_some_and(|k| k.play) {
             // a player's keys: Space plays and pauses, the arrows seek (#151)
             keys.push((
                 if pv.is_some_and(|pv| pv.playing.is_some()) { "Pause" } else { "Play " },

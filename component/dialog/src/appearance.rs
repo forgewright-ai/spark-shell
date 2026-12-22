@@ -85,6 +85,15 @@ pub(crate) fn terminal_palette(app: &App) -> Option<(usize, String)> {
     Some((p, format!("{PALETTES}{name}")))
 }
 
+/// A list keeps its geometry while its selection moves. F3 still inspects
+/// the focused candidate even when automatic previews are disabled.
+pub(crate) fn poster(app: &App) -> Option<(usize, &Row)> {
+    if !app.cfg.previews && matches!(&app.view, View::Folder(_,uri) if browsing(uri) && !compositions(uri)) {
+        return None;
+    }
+    candidate(app)
+}
+
 pub(crate) fn candidate(app: &App) -> Option<(usize, &Row)> {
     match &app.view {
         View::Section(p) if app.providers[*p].label == "theme" && app.input.is_empty() => app.providers[*p]

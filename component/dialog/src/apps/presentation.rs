@@ -64,7 +64,7 @@ impl Lines {
     /// An app's row (the dialog design notes): its name lowercase, and its role beside it, muted: the entry's GenericName,
     /// else its Comment with the period dropped (a comment that only repeats the name is dropped too), else nothing;
     /// cut with an ellipsis at the column's end, whole on the status row and in the details.
-    fn app(&mut self, a: &Entry) {
+    fn app(&mut self, a: &Entry, label: &str) {
         let role = if !a.generic_name.is_empty() {
             a.generic_name.clone()
         } else {
@@ -87,7 +87,7 @@ impl Lines {
             role
         };
         self.rows.push(Line {
-            label: cut_words(&a.name.to_lowercase(), (VALUE_X - 8) as usize),
+            label: cut_words(&label.to_lowercase(), (VALUE_X - 8) as usize),
             value,
             value_x,
             action: Some(Action::Launch(a.id.clone())),
@@ -260,7 +260,7 @@ impl State {
                         spark_theme::lang::tr("no app in this category")
                     });
                 }
-                self.grouped(&mut l, apps, air);
+                self.grouped(&mut l, apps, air, query.is_empty());
                 l.blank();
                 // the category filter is the headings' (the dialog design notes, v0.124.4): a click on one shows that
                 // category alone, Esc shows all; no filter row at the end of a list to scroll to
@@ -285,7 +285,7 @@ impl State {
                         spark_theme::lang::tr("no hidden app matches these words")
                     });
                 }
-                self.grouped(&mut l, hidden, air);
+                self.grouped(&mut l, hidden, air, false);
             }
             Page::Details(id) => {
                 let Some(app) = self.entry(id) else {
@@ -294,7 +294,7 @@ impl State {
                 };
                 // the name as a label: lowercase, as every name in a list is; the entry's own text is in the technical
                 // details (the dialog design notes)
-                l.title(&app.name.to_lowercase());
+                l.title(&self.label(app).to_lowercase());
                 l.note(&if app.description.is_empty() {
                     spark_theme::lang::tr("no description in its desktop entry").to_string()
                 } else {
@@ -321,11 +321,25 @@ impl State {
                 }
                 l.blank();
                 l.heading("preferences");
+                l.row("", &spark_theme::lang::tr("rename"), "", Some(Action::RenameApp(id.clone())));
                 let pref = self.preference(id);
                 l.switch(&spark_theme::lang::tr("hidden"), pref.hidden, Action::Visibility(id.clone()));
                 let category = pref.category.clone().unwrap_or_else(|| self.category_of(app));
                 l.choice("category", &category.to_lowercase(), Action::ChooseCategory(id.clone()));
                 l.choice("launch", &launch_name(pref.mode()), Action::ChooseLaunch(id.clone()));
+                if let Some(details) = self.details.get(id) {
+                    l.blank();
+                    l.heading(&spark_theme::lang::tr("software"));
+                    if details["manage"].is_object() {
+                        l.note(&spark_theme::lang::tr("Hiding only changes the launcher. Confirm in Flatpak."));
+                        l.row("", &spark_theme::lang::tr("upgrade"), "Flatpak", Some(Action::Manage(id.clone(), false)));
+                        l.row("", &spark_theme::lang::tr("uninstall"), "Flatpak", Some(Action::Manage(id.clone(), true)));
+                    } else {
+                        l.note(&spark_theme::lang::tr(
+                            "To upgrade or uninstall, check ownership in your system software manager.",
+                        ));
+                    }
+                }
                 if self.panel {
                     l.blank();
                     l.choice(&spark_theme::lang::tr("details"), "", Action::Page(id.clone()));
@@ -336,7 +350,7 @@ impl State {
                     l.note(&spark_theme::lang::tr("this application is no longer installed"));
                     return l.rows;
                 };
-                l.title(&app.name.to_lowercase());
+                l.title(&self.label(app).to_lowercase());
                 l.blank();
                 match self.details.get(id).and_then(|v| v["fields"].as_array()) {
                     Some(fields) => {
@@ -451,6 +465,7 @@ impl State {
             Page::Form(form) => {
                 l.title(&match form {
                     Form::AddCategory => spark_theme::lang::tr("new category"),
+                    Form::RenameApp(_) => spark_theme::lang::tr("rename app"),
                     Form::RenameCategory(_) => spark_theme::lang::tr("rename category"),
                     Form::AddMapping => spark_theme::lang::tr("add mapping"),
                 });
@@ -486,7 +501,7 @@ impl State {
     /// Apps under their categories' headings, a row of air between groups: the list's shape, and the hidden
     /// page's (the dialog design notes, v0.124.4). Airy, with icons (#232): a row of air between apps, two over a
     /// heading and one under it, so a heading stands further from the group above than the apps from each other.
-    fn grouped(&self, l: &mut Lines, apps: Vec<&Entry>, air: Air) {
+    fn grouped(&self, l: &mut Lines, apps: Vec<&Entry>, air: Air, focusable: bool) {
         let mut category = String::new();
         for a in apps {
             let group = self.category_of(a);
@@ -498,6 +513,9 @@ impl State {
                     }
                 }
                 l.heading(&group);
+                if focusable {
+                    l.rows.last_mut().unwrap().action = Some(Action::SetFilter(Some(group.clone())));
+                }
                 if air.heads {
                     l.blank();
                 }
@@ -505,7 +523,7 @@ impl State {
             } else if air.rows {
                 l.blank();
             }
-            l.app(a);
+            l.app(a, self.label(a));
         }
     }
 }

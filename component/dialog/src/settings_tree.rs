@@ -18,7 +18,7 @@ const HEADINGS: [(&str, &str); 14] = [
     ("out", "sound"),
     ("mic", "microphone"),
     ("media", "media"),
-    ("lan", "network"),
+    ("lan", "wired LAN"),
     ("vpn", "VPN"),
     ("firewall", "firewall"),
     ("keyboard", "keyboard"),

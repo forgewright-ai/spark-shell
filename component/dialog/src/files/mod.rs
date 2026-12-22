@@ -105,6 +105,7 @@ impl Conflicts {
 /// The actions page: of one row, of the folder alone (`..`, the summary row), or of the checked set.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Actions {
+    pub notes: bool,
     pub row: Option<Row>,
     pub checked: Vec<Row>,
     /// The folder's own actions: the summary row's steps, and the rows of the "this folder" group.
@@ -147,6 +148,9 @@ pub enum Action {
     CopyPath,
     /// The second pane closes.
     ClosePane,
+    NewNote,
+    NameWidth,
+    FullName,
     /// The second pane opens beside the first, as its key opens it.
     OpenPane,
     /// Copy, move or trash: the lit row to the other pane, or the selected set.
@@ -163,7 +167,7 @@ impl Action {
     /// Whether it goes to a page: the folder, the view, the folders to pick from. The rest act where they stand.
     pub fn opens_page(&self) -> bool {
         match self {
-            Action::Open(_) | Action::View => true,
+            Action::Open(_) | Action::View | Action::FullName => true,
             Action::Step(c) => crate::app::App::step_opens(c),
             _ => false,
         }
@@ -335,6 +339,10 @@ pub struct State {
     pub checks_uri: String,
     /// The other pane while two stand, and the side it is on.
     pub other: Option<Pane>,
+    parked: Option<Pane>,
+    pub wide_names: bool,
+    checked_at: Option<std::time::Instant>,
+    directories: std::collections::HashMap<String, std::time::SystemTime>,
     pub other_side: Side,
     pub batch: Option<Batch>,
     /// A batch's undo past the first step (App::undo): newest first.
@@ -358,6 +366,10 @@ impl Default for State {
             checks: vec![],
             checks_uri: String::new(),
             other: None,
+            parked: None,
+            wide_names: false,
+            checked_at: None,
+            directories: Default::default(),
             other_side: Side::Right,
             batch: None,
             undo_more: vec![],

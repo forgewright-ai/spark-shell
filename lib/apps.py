@@ -298,7 +298,8 @@ class Desktop:
                 arguments = "See the original command below"
             user_data = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))
             scope = "User" if Path(launcher).is_relative_to(user_data) else "System"
-            package = package_details(launcher)
+            target = managed_flatpak(launcher, ident, self.string(info, "X-Flatpak"))
+            package = ({"source": "Flatpak", "package": target["ref"]} if target else package_details(launcher))
             fields = [["Identity", ident], ["Package", package.get("package", "Unavailable")],
                       ["Executable", shutil.which(executable) or executable or "Unavailable"],
                       ["Arguments", arguments], ["Command", command or "Not declared (may use DBus activation)"],
@@ -323,7 +324,7 @@ class Desktop:
                 fields.append(["Processes", ", ".join(str(w["pid"]) for w in opened if w.get("pid")) or "None reported by Sway"])
             except (RuntimeError, OSError, subprocess.TimeoutExpired, ValueError):
                 fields.append(["Running windows", "Unavailable outside a supported Sway session"])
-            return {"id": ident, "version": package.get("version", "Unavailable"),
+            return {"id": ident, "manage": target, "version": package.get("version", "Unavailable"),
                     "installed": package.get("source", "Unavailable") + " / " + scope,
                     "source": package.get("source", "Desktop entry; package metadata unavailable"), "fields": fields}
         finally:
@@ -527,6 +528,61 @@ def draw_icon(source, px, cache, deadline):
                 pass
 
 
+def managed_flatpak(launcher, ident, app):
+    """Only an exact user export of one installed app ref is actionable."""
+    if not app or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:[.][A-Za-z0-9_-]+){2,}", app):
+        return None
+    if ident != app + ".desktop" or not shutil.which("flatpak") or not shutil.which("foot"):
+        return None
+    root = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "flatpak"
+    relative = Path("share/applications") / ident
+    if Path(launcher) != root / "exports" / relative:
+        return None
+    try:
+        refs = run(["flatpak", "list", "--user", "--app", "--columns=ref,origin"])
+        found = []
+        for line in refs.splitlines():
+            if line.startswith(app + "/"):
+                line = "app/" + line
+            if line.startswith("app/" + app + "/"):
+                found.append(line.split())
+        if len(found) != 1 or len(found[0]) != 2:
+            return None
+        ref, origin = found[0]
+        if not re.fullmatch(r"app/[A-Za-z0-9_.-]+/[A-Za-z0-9_]+/[A-Za-z0-9_.-]+", ref) or not re.fullmatch(r"[A-Za-z0-9_.-]+", origin):
+            return None
+        location = Path(run(["flatpak", "info", "--user", "--show-location", ref])).resolve(strict=True)
+        if location.parent != (root / ref).resolve(strict=True):
+            return None
+        actual = Path(launcher).resolve(strict=True)
+        if actual != location / "export" / relative or not actual.is_file():
+            return None
+        return {"ref": ref, "origin": origin, "deployment": location.name}
+    except (OSError, RuntimeError, subprocess.TimeoutExpired, ValueError):
+        return None
+
+
+def verify_operation(desktop, data):
+    if data.get("action") not in ("uninstall", "upgrade"):
+        raise ValueError(tr("Unknown package action"))
+    target = desktop.details(data.get("id")).get("manage")
+    if not target or target != data.get("target"):
+        raise ValueError(tr("Installation changed or ownership unclear. Review it in Software."))
+    return target
+
+
+def manage(data):
+    # A fresh terminal, never the provider's stdin. Only Flatpak makes changes.
+    desktop = Desktop()
+    target = verify_operation(desktop, data)
+    print(data["action"].capitalize(), target["ref"], "from", target["origin"], "(user installation)")
+    if input(tr("Type the full app ID to continue, or Enter to cancel: ")) != target["ref"].split("/")[1]:
+        return
+    verify_operation(desktop, data)
+    verb = "update" if data["action"] == "upgrade" else "uninstall"
+    subprocess.run(["flatpak", verb, "--user", target["ref"]], check=True)
+
+
 def package_details(launcher):
     """Read package metadata on demand; never run an application's --version."""
     try:
@@ -536,7 +592,10 @@ def package_details(launcher):
                 pkg = run(["xbps-query", "-p", "pkgver", owner])
                 return {"package": pkg, "version": pkg.rsplit("-", 1)[-1], "source": "XBPS"}
         elif shutil.which("dpkg-query"):
-            owner = run(["dpkg-query", "-S", launcher]).split(": ", 1)[0].split(", ")[0]
+            owners = run(["dpkg-query", "-S", launcher]).splitlines()
+            if len(owners) != 1 or not owners[0].endswith(": " + launcher):
+                return {}
+            owner = owners[0].split(": ", 1)[0]
             if re.fullmatch(r"[A-Za-z0-9_.+:-]+", owner):
                 version = run(["dpkg-query", "-W", "-f=${Version}", owner])
                 return {"package": owner, "version": version, "source": "Debian packages"}
@@ -576,6 +635,11 @@ def request(data):
         return desktop.catalog(px)
     if op == "details":
         return desktop.details(data.get("id"))
+    if op == "manage":
+        verify_operation(desktop, data)
+        subprocess.Popen(["foot", "-e", sys.executable, "-I", str(Path(__file__).resolve()), "--manage", json.dumps(data)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return {"message": tr("Review the Flatpak target in the terminal, then refresh Apps")}
     if op == "launch":
         return desktop.launch(data.get("id"), data.get("mode", "default"))
     raise ValueError("Unknown application operation")
@@ -656,6 +720,15 @@ if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "--tray-icon
         if icon and icon.stat().st_size <= 262144:
             with icon.open("rb") as stream:
                 tray_pixels(stream.read(262145))
+    sys.exit(0)
+
+
+if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--manage":
+    try:
+        manage(json.loads(sys.argv[2]))
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
+        print(error)
+    input(tr("Press Enter to close"))
     sys.exit(0)
 
 

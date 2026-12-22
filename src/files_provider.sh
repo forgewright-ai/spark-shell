@@ -161,7 +161,8 @@ files_empty() {   # -> one line: your home's trash emptied; a drive's own stays
     echo "$(tl 'the trash is empty: %s deleted for good' "$(files_num "$_fen")")"
 }
 files_recent_count() {   # -> how many recent files your home holds, in words: 0 files, 1 file, 8 files
-    _frk=$(files_recent | grep -c . || :)
+    # The badge needs only the capped count. Leave stat, sorting and row formatting until Recent opens.
+    _frk=$(files_walk "$(files_home_root)" f -mtime "-$FILES_RECENT_DAYS" 2>/dev/null | head -n "$FILES_RECENT_MAX" | grep -c . || :)
     case $_frk in 1) echo '1 file' ;; *) echo "$(files_num "${_frk:-0}") files" ;; esac
 }
 files_trash_count() {   # -> the things in your home's trash, in words: 2 files, empty

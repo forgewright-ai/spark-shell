@@ -940,7 +940,7 @@ fn a_step_run_from_a_folder_reads_the_folder_again() {
 }
 
 #[test]
-fn a_folder_drills_down_and_esc_walks_back() {
+fn a_folder_drills_down_and_esc_leaves_files() {
     let home = std::env::var("HOME").unwrap();
     let (mut app, rx, tx) = app_with(&["files"]);
     let calls = Arc::new(Mutex::new(vec![]));
@@ -959,8 +959,7 @@ fn a_folder_drills_down_and_esc_walks_back() {
         "a folder row opens its own rows"
     );
     app.escape();
-    assert!(matches!(app.view, View::Folder(0, _)), "Esc goes back one folder");
-    app.escape();
+
     assert_eq!(app.view, View::Home);
     app.escape();
     assert_eq!(app.quit, Some(0));
@@ -3190,7 +3189,9 @@ fn right_on_a_row_opens_its_steps_in_the_providers_words_and_enter_runs_one() {
             "show the first lines",
             "new folder",
             "open in the system file manager",
-            "second pane"
+            "second pane",
+            "full name",
+            "widen names"
         ]
     );
     app.sel = 7;
@@ -3358,10 +3359,10 @@ fn a_search_opens_the_rows_it_found() {
     );
     assert!(pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, _, r)| r.title == "find notes")));
     assert_eq!(tool_calls(&calls)[0]["name"], "files_find");
-    app.escape();
+    app.left();
     assert!(
         matches!(&app.view, View::Folder(0, u) if u.ends_with("aG9tZQ")),
-        "Esc goes back to the folder: {:?}",
+        "Left goes back to the folder: {:?}",
         app.view
     );
 }
@@ -3380,7 +3381,12 @@ fn settings_stand_in_groups_and_the_home_ends_with_system_help_and_power() {
             _ => None,
         })
         .collect();
-    assert_eq!(heads, vec!["look", "connect", "devices", "you"], "{:?}", items);
+    assert_eq!(heads, vec!["appearance", "connect", "devices", "you"], "{:?}", items);
+    for word in ["look", "appearance"] {
+        app.set_draft(word);
+        assert!(app.picks().iter().any(|it| matches!(it, Item::Setting(0))));
+    }
+    app.set_draft("");
     assert!(
         !items
             .iter()
@@ -5382,6 +5388,9 @@ fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
     assert!(!app.count_down(), "the same second says nothing new");
     app.view = View::Dest(CALENDAR_DEST);
     app.in_list = false;
+    app.hint_key(HintKey::Copy);
+    assert!(matches!(app.mode, Mode::Ask { .. }));
+    app.escape();
     typed(&mut app, "timer 10m tea");
     app.enter();
     assert!(!matches!(app.mode, Mode::Ask { .. }), "nothing is asked: {:?}", app.mode);
@@ -5407,6 +5416,9 @@ fn timer_typed_over_the_calendar_starts_one_and_a_key_a_step_wears_does_it() {
         json!({"name": "stopwatch_lap", "arguments": {}}),
         "F7, the key the new lap wears"
     );
+    app.hint_key(HintKey::Move);
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && seen.lock().unwrap().len() == 4));
+    assert_eq!(seen.lock().unwrap()[3]["name"], "stopwatch_run");
 }
 
 #[test]

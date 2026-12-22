@@ -331,7 +331,10 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
     // names that do not fit: the one in use, and the list's arrow (v0.190: "back none next" before)
     let short = vec![word(st.value(), st.at, true)];
     // up to four short words, less to more; more, or a long one, is a list behind the one in use (line 047)
-    if n > CHOICE_MOST || st.values.iter().any(|v| cells(&v.shown) > 14) {
+    if (st.set.name == "bar_view" || st.set.name == "bar_module" && st.set.arguments.get("name").and_then(|v| v.as_str()) == Some("wifi")) && n > 2
+        || n > CHOICE_MOST
+        || st.values.iter().any(|v| cells(&v.shown) > 14)
+    {
         return Some(Parts {
             tail: true,
             ..words(&row.text, short)
