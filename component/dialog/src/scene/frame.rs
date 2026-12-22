@@ -255,12 +255,14 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
             key: format!("{key}\u{1f}acts"),
         },
     );
+    // a row the list did not draw takes no click
+    let shown = super::layout::drawn(&m, &rows, area, STILL, off);
     let mut y = area.top - off;
-    for (r, t) in rows.iter().zip(targets) {
+    for ((r, t), shown) in rows.iter().zip(targets).zip(shown) {
         let (top, h) = (y, r.h);
         y += h;
         let (a, b) = (top.max(area.top), (top + h).min(area.bottom));
-        if let Some(t) = t.filter(|_| b > a) {
+        if let Some(t) = t.filter(|_| shown && b > a) {
             pen.hit(area.from, a, area.to - area.from, b - a, t);
         }
     }

@@ -2813,7 +2813,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                         key: named(&about, ""),
                     },
                 );
-                pane_targets(pen, &acts, at, off);
+                pane_targets(pen, &acts, at, still, off);
             }
             (false, Some(id)) if app.apps.root_lists() => {
                 let (root, query) = app
@@ -4358,7 +4358,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                     key,
                 },
             );
-            pane_targets(pen, &steps, right, off);
+            pane_targets(pen, &steps, right, shape, off);
         }
         return;
     }
@@ -4439,7 +4439,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                     key,
                 },
             );
-            pane_targets(pen, &steps, right, off);
+            pane_targets(pen, &steps, right, shape, off);
         }
         return;
     }
@@ -4477,7 +4477,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 key,
             },
         );
-        pane_targets(pen, &rows, area, off);
+        pane_targets(pen, &rows, area, shape, off);
     }
 }
 
@@ -4738,7 +4738,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     key,
                 },
             );
-            pane_targets(pen, &rows, right, off);
+            pane_targets(pen, &rows, right, shape, off);
         }
         return;
     }
@@ -4827,10 +4827,12 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 }
 
 /// The details beside a list that holds the keys: a click on one of their rows takes the keys there, on that row.
-fn pane_targets(pen: &mut Pen, rows: &[Row], area: Area, off: f64) {
+fn pane_targets(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
+    // a row the list did not draw takes no click
+    let shown = layout::drawn(pen.m, rows, area, shape, off);
     let mut y = area.top - off;
     let mut n = 0;
-    for r in rows {
+    for (r, shown) in rows.iter().zip(shown) {
         let (top, h) = (y, r.h);
         y += h;
         if !matches!(r.k, K::One { .. }) {
@@ -4839,7 +4841,7 @@ fn pane_targets(pen: &mut Pen, rows: &[Row], area: Area, off: f64) {
         let at = n;
         n += 1;
         let (a, b) = (top.max(area.top), (top + h).min(area.bottom));
-        if b > a {
+        if shown && b > a {
             pen.hit(area.from, a, area.to - area.from, b - a, Target::PaneRow(at));
         }
     }
@@ -4957,6 +4959,28 @@ mod tests {
         };
         layout::list(&mut p, &[air, head(), shown(100.0)], spec(area(400.0, 150.0), Shape::PAGE.still()));
         assert!(said(&p).is_empty(), "{:?}", said(&p));
+    }
+
+    /// December review, dialog-scene-3: a row the foot cuts is not drawn (#398), so its strip takes no click either.
+    #[test]
+    fn a_row_the_list_does_not_draw_takes_no_click() {
+        let rows: Vec<Row> = ["open", "rename", "move", "delete"]
+            .iter()
+            .map(|w| Row {
+                h: 44.0,
+                pick: None,
+                k: help_row(w, "", false),
+            })
+            .collect();
+        let (mut p, at, shape) = (pen(), area(400.0, 150.0), Shape::DETAILS.still());
+        let off = layout::list(&mut p, &rows, spec(at, shape));
+        let words: Vec<String> = said(&p).into_iter().map(|w| w.0).collect();
+        assert_eq!(words, ["open", "rename", "move"], "the fourth row is cut at the foot and not drawn");
+        assert_eq!(layout::drawn(p.m, &rows, at, shape, off), [true, true, true, false]);
+        pane_targets(&mut p, &rows, at, shape, off);
+        let rows_hit: Vec<&Target> = p.hits.iter().map(|h| &h.target).collect();
+        assert_eq!(rows_hit, [&Target::PaneRow(0), &Target::PaneRow(1), &Target::PaneRow(2)]);
+        assert!(p.hits.iter().all(|h| h.y + h.h <= 132.0), "no click on the ground under the last row drawn");
     }
 
     #[test]

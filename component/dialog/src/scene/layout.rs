@@ -159,13 +159,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     let m = *pen.m;
     let files = rows.iter().any(|r| matches!(r.k, K::File { .. }));
     let total: f64 = rows.iter().map(|r| r.h).sum();
-    // a list cut at its foot ends on one muted line that says how many rows follow (line 070); it keeps its room
-    // while the list is scrolled to its end, so nothing moves
-    let foot = if total > area.bottom - area.top && !shape.still && !files {
-        m.px(MORE_FOOT)
-    } else {
-        0.0
-    };
+    let foot = foot_of(&m, rows, area, shape);
     let area = Area {
         bottom: area.bottom - foot,
         ..area
@@ -191,6 +185,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
     let mut column = said.unwrap_or_else(|| page_column(pen, rows, shape));
+    let shown = in_view(rows, area, off);
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if files && (matches!(row.k, K::Head(..)) || at == 0) {
@@ -198,28 +193,8 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         }
         let (top, h) = (y, row.h);
         y += h;
-        // a row is drawn whole or not at all (cyan, v0.231: half a row under "mais 3"); one taller than the box is cut,
-        // and so is one that stops at the list's foot by itself
-        let whole = top >= area.top - 0.5 && top + h <= area.bottom + 0.5;
-        if top + h <= area.top || top >= area.bottom || (!whole && h <= view + 0.5 && !cuts_itself(&row.k)) {
+        if !shown[at] {
             continue;
-        }
-        // a heading is drawn only with a row of its own whole under it (cyan, v0.231: "network" alone over "14 more"),
-        // or one that stops at the foot by itself, its top in view
-        if matches!(row.k, K::Head(..)) {
-            let mut below = y;
-            let first = rows[at + 1..].iter().find(|r| {
-                below += r.h;
-                !matches!(r.k, K::Gap(_) | K::Rule)
-            });
-            let alone = first.is_some_and(|r| match &r.k {
-                K::Head(..) => false,
-                k if cuts_itself(k) => below - r.h >= area.bottom,
-                _ => below > area.bottom + 0.5,
-            });
-            if alone {
-                continue;
-            }
         }
         let on = row.pick.is_some() && row.pick == lit;
         lit_bar(pen, area, top, h, row.pick, on, quiet);
@@ -249,6 +224,66 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         more_line(pen, rows, area, shape, off);
     }
     off
+}
+
+/// The room of the "N more" line: a list cut at its foot ends on one muted line that says how many rows follow (line
+/// 070); it keeps its room while the list is scrolled to its end, so nothing moves.
+fn foot_of(m: &super::Metrics, rows: &[Row], area: Area, shape: Shape) -> f64 {
+    let files = rows.iter().any(|r| matches!(r.k, K::File { .. }));
+    let total: f64 = rows.iter().map(|r| r.h).sum();
+    if total > area.bottom - area.top && !shape.still && !files {
+        m.px(MORE_FOOT)
+    } else {
+        0.0
+    }
+}
+
+/// Which rows a list draws in `area`, scrolled by `off`, as list() does: what takes a row's click asks here, so a row
+/// not drawn takes none.
+pub(super) fn drawn(m: &super::Metrics, rows: &[Row], area: Area, shape: Shape, off: f64) -> Vec<bool> {
+    let area = Area {
+        bottom: area.bottom - foot_of(m, rows, area, shape),
+        ..area
+    };
+    in_view(rows, area, off)
+}
+
+/// The rows drawn in a list's box, the "N more" line's room already taken from it.
+fn in_view(rows: &[Row], area: Area, off: f64) -> Vec<bool> {
+    let view = area.bottom - area.top;
+    let mut y = area.top - off;
+    let mut out = Vec::with_capacity(rows.len());
+    for (at, row) in rows.iter().enumerate() {
+        let (top, h) = (y, row.h);
+        y += h;
+        // a row is drawn whole or not at all (cyan, v0.231: half a row under "mais 3"); one taller than the box is cut,
+        // and so is one that stops at the list's foot by itself
+        let whole = top >= area.top - 0.5 && top + h <= area.bottom + 0.5;
+        if top + h <= area.top || top >= area.bottom || (!whole && h <= view + 0.5 && !cuts_itself(&row.k)) {
+            out.push(false);
+            continue;
+        }
+        // a heading is drawn only with a row of its own whole under it (cyan, v0.231: "network" alone over "14 more"),
+        // or one that stops at the foot by itself, its top in view
+        if matches!(row.k, K::Head(..)) {
+            let mut below = y;
+            let first = rows[at + 1..].iter().find(|r| {
+                below += r.h;
+                !matches!(r.k, K::Gap(_) | K::Rule)
+            });
+            let alone = first.is_some_and(|r| match &r.k {
+                K::Head(..) => false,
+                k if cuts_itself(k) => below - r.h >= area.bottom,
+                _ => below > area.bottom + 0.5,
+            });
+            if alone {
+                out.push(false);
+                continue;
+            }
+        }
+        out.push(true);
+    }
+    out
 }
 
 /// A row that stops at its list's foot by itself: the screens and their workspaces leave out what the foot would cut,

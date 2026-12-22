@@ -25,6 +25,7 @@
 - A finger that drags a module or the bar now shows the drag: the dimmed
 - A right click or a swipe on "dismiss all" no longer dismisses the front
 - The screens with their workspaces, a month and a file's preview are
+- An action the column has no room to draw no longer takes a click on
 
 ## v0.234
 
