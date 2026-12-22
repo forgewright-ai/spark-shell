@@ -2047,6 +2047,7 @@ impl App {
             Act::Cancel => {
                 self.press = None;
                 self.drag = None;
+                self.icon_drag = None;
                 self.finger_out = None;
                 self.hover = None;
                 self.set_cursor(Cursor::Default);
