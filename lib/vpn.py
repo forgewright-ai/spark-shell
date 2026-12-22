@@ -325,8 +325,6 @@ def owned(settings, action, value):
         return {"endpoint": address}
     data = settings.get("vpn", {}).get("data", {})
     result = {key: str(data[key]) if key in data else None for key in ("remote", "port", "proto-tcp")}
-    if result["remote"] is not None:
-        host(result["remote"])
     if result["port"] is not None:
         try:
             port(int(result["port"]))
@@ -334,6 +332,12 @@ def owned(settings, action, value):
             raise Refused("the native OpenVPN port cannot be safely recovered") from None
     if result["proto-tcp"] not in (None, "yes", "no"):
         raise Refused("the native OpenVPN transport cannot be safely recovered")
+    if result["remote"] is not None:
+        # The manager's own form, "host:port" items in a list: checked as read, kept as stored.
+        try:
+            observed_remotes({key: item for key, item in result.items() if item is not None})
+        except Refused:
+            raise Refused("the native OpenVPN server cannot be safely recovered") from None
     return result
 
 
