@@ -114,12 +114,14 @@ lang_date() {   # lang_date FORMAT [DATE ARGS] -> date's words in the language: 
     _lgdo=$(LC_ALL=C date "$@" "+$_lgdg$_lgdq") || return 1
     _lgdr=''
     for _lgdw in $_lgdo; do
+        _lgdp=''   # what a translated format writes after a word ("%A, %d de %B"): set aside, so the word is found
+        while case $_lgdw in *[,.\;:]) : ;; *) false ;; esac; do _lgdp=${_lgdw#"${_lgdw%?}"}$_lgdp; _lgdw=${_lgdw%?}; done
         case $_lgdw in
             '~b'*'~') _lgn=${_lgdw#'~b'}; _lgn=${_lgn%'~'}; _lgn=${_lgn#0}; set -- $LANG_MON; shift $((_lgn - 1)); _lgt=$1 ;;
             '~a'*'~') _lgn=${_lgdw#'~a'}; _lgn=${_lgn%'~'}; set -- $LANG_DOW; shift "$_lgn"; _lgt=$1 ;;
             *) _lgt=$_lgdw; _tr "$_lgdw" || : ;;
         esac
-        _lgdr="${_lgdr:+$_lgdr }$_lgt"
+        _lgdr="${_lgdr:+$_lgdr }$_lgt$_lgdp"
     done
     printf '%s\n' "$_lgdr"
 }

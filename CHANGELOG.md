@@ -6,6 +6,7 @@
 - The memory guard never stops the screen hold, so the screen no
 - off no longer asks for sudo once the network and firewall helpers are
 - Turning "shut down at low battery" or "low battery warning" off on the
+- In Brazilian Portuguese the day's name in home's and the clock's date
 
 ## v0.234
 

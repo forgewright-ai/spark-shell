@@ -1271,6 +1271,8 @@ _lg=$(SPARK_LANG=pt_BR sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tln 
 [ "$_lg" = '1 nota 3 notas 0 nota' ] && ok "language: tln in Brazilian Portuguese counts 0 as one (1 nota, 3 notas, 0 nota)" || bad "language: plural pt_BR" "$_lg"
 _lg=$(SPARK_LANG=pt_BR sh "$SH" panel clock --list 2>&1 | sed -n 1p)
 printf '%s' "$_lg" | grep -Eq ' de [a-z]+ de [0-9]{4}' && ok "language: the clock's date reads in Brazilian Portuguese (day de month de year)" || bad "language: date pt_BR" "$_lg"
+_lg=$(TZ=UTC SPARK_LANG=pt_BR sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; when_said 1797595200 '%A %d %B %Y'; when_said 1797595200 '%A %d %B'" | paste -sd '|' -)   # noon of 2026-12-18, a Friday
+[ "$_lg" = 'sexta-feira, 18 de dezembro de 2026|sexta-feira, 18 de dezembro' ] && ok "language: a day's name before the comma of the Brazilian Portuguese date is translated too (sexta-feira, 18 de dezembro)" || bad "language: day name pt_BR" "$_lg"
 _lg=$(SPARK_LANG=pt_BR sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; lang_num '3.1 GB'")
 [ "$_lg" = '3,1 GB' ] && ok "language: a size in Brazilian Portuguese has the decimal comma (3,1 GB)" || bad "language: lang_num pt_BR" "$_lg"
 # a step that takes a typed yes takes it in the language the person reads: sim, si, yes; never another word
