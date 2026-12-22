@@ -106,6 +106,8 @@ impl Lock {
         self.keys = Default::default();
         self.keypad = Keypad::default();
         self.talking = false;
+        // the next talk starts with no answer given: a refusal before its first question asks nothing again
+        self.answered = false;
         Some(Action::Rest)
     }
 
@@ -381,6 +383,20 @@ mod tests {
         m.turn(Turn::Through);
         m.vault(true);
         assert_eq!(m.key(Key::Esc), Some(Action::Unlock), "Esc lets go and the vault stays closed");
+    }
+
+    #[test]
+    fn an_answer_let_go_with_esc_is_not_the_next_talks() {
+        let mut l = Lock::new("ada", "void", "Void Linux");
+        l.key(Key::Char('p'));
+        l.turn(ask("password"));
+        assert_eq!(l.key(Key::Enter), Some(Action::Answer));
+        l.take_answer();
+        assert_eq!(l.key(Key::Esc), Some(Action::Rest), "Esc while it checks");
+        // a new talk that PAM refuses before any question (a locked account): it is not begun again by itself
+        assert_eq!(l.key(Key::Esc), Some(Action::Begin));
+        assert_eq!(l.turn(Turn::Wrong), None);
+        assert!(!l.talking && !l.answered);
     }
 
     #[test]
