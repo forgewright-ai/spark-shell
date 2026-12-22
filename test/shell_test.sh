@@ -1521,6 +1521,23 @@ else
     _ground=$(printf '\033]P0fdf6e3')
     out=$(env -u WAYLAND_DISPLAY SPARK_SHELL_ROOT="$_ttyroot" TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1)
     [ "$out" = "$_ground$_frame$_frame" ] && ok "managed tty1 clears and hides the cursor without replaying the old palette on exit" || bad "desktop login ground" "$(printf '%s' "$out" | od -c)"
+    if [ -d /proc/$$ ]; then
+        cat > "$H/.local/bin/sway" <<'EOF'
+#!/bin/sh
+. "$LOGIN_TEST_SRC"
+wm_session() { return 0; }
+printf 'background=282828\n' > "$SPARK_SHELL_ROOT/etc/spark-shell/login/foot.ini"
+login_repaint
+for _i in 1 2 3 4 5; do
+    if grep -q P0282828 "$LOGIN_TEST_FRAME"; then touch "$HOME/repainted"; break; fi
+    sleep 1
+done
+EOF
+        env -u WAYLAND_DISPLAY LOGIN_TEST_SRC="$REPO/src/login.sh" LOGIN_TEST_FRAME="$H/frames" SPARK_SHELL_ROOT="$_ttyroot" TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop > "$H/frames" 2>&1
+        [ -f "$HOME/repainted" ] && [ "$(cat "$H/frames")" = "$_ground$_frame$(printf '\033]P0282828')$_frame$_frame" ] \
+            && ok "Apply changes the managed VT before Sway exits and cleanup never restores the old color" || bad "live login ground" "$(od -c "$H/frames")"
+        desktop_stubs
+    fi
     printf 'DESKTOP=sway\nDESKTOP_BAR=no\n' > "$HOME/.config/spark-shell/config"
     out=$(SWAYSOCK=/nonexistent sh "$SH" on terminal --yes)
     printf '%s\n' "$out" | grep -q '^ok     sway         reloaded' && ok "on: swaymsg reload when SWAYSOCK is set and sway's file changed" || bad "sway reload" "$out"
@@ -11805,23 +11822,6 @@ palette.write_text("f"*65536)
 assert colors("session").stdout.strip() == saved
 assert colors("publish", *saved.split()).returncode == 0
 assert palette.read_text() == saved and policy.read_text() == original
-# No device is opened in this test. Only our own managed graphics VT can
-# be repainted before Sway lets go. Text mode and another owner are inert.
-import runpy, stat
-from unittest.mock import patch
-ground = runpy.run_path(str(etc / "colors.py"))["desktop_ground"]
-ground.__globals__["ETC"] = "/etc/spark-shell/login"
-with patch.dict(os.environ, SPARK_LOGIN_VT="1", SWAYSOCK="fixture"), patch("os.getuid", return_value=1000), \
-     patch("os.open", return_value=42) as opened, patch("os.close"), patch("os.fstat") as info, \
-     patch("fcntl.ioctl") as mode, patch("os.write") as write:
-    info.return_value.st_mode = stat.S_IFCHR
-    info.return_value.st_rdev = os.makedev(4, 1)
-    for uid, graphics in [(1001, 1), (1000, 0), (1000, 1)]:
-        info.return_value.st_uid = uid
-        mode.return_value = graphics.to_bytes(4, sys.byteorder)
-        ground(saved)
-    assert opened.call_args[0][0] == "/dev/tty1"
-    write.assert_called_once_with(42, b"\033]P0" + saved[:6].encode() + b"\033[2J\033[H\033[?25l")
 PY
     then ok "the greeter admits bounded readable colors only, refuses another account and keeps its last palette across malformed files, links and pipes"
     else bad "sign-in data boundary"; fi

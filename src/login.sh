@@ -316,9 +316,17 @@ login_console_ground() {   # the tty behind sway, only on a managed graphical lo
 # The administrator selects a single publisher. The account only owns a
 # data slot, outside the program and system configuration directories.
 login_colors() { python3 -I -S "$ROOT/$LOGIN_ETC/colors.py" "$@"; }
+# Greetd may keep tty1 root-owned. Only the waiting session wrapper
+# has a writable descriptor. Ask it to reread the validated palette.
+login_repaint() {
+    wm_session || return 0
+    case ${SPARK_LOGIN_VT:-} in ''|0*|1|*[!0-9]*|????????*) return 0 ;; esac
+    [ -O "/proc/$SPARK_LOGIN_VT" ] && kill -WINCH "$SPARK_LOGIN_VT" 2>/dev/null || :
+}
 login_publish() {
     theme_load
-    login_colors "$1" "$HEX_BG" "$HEX_FG" "$HEX_ACCENT" "$HEX_MUTED" "$HEX_ANSI_1" "$HEX_ANSI_2" "$PANEL_BG" "$PANEL_HI" "$PANEL_MUTED"
+    login_colors "$1" "$HEX_BG" "$HEX_FG" "$HEX_ACCENT" "$HEX_MUTED" "$HEX_ANSI_1" "$HEX_ANSI_2" "$PANEL_BG" "$PANEL_HI" "$PANEL_MUTED" || return 1
+    [ "$1" != publish ] || login_repaint
 }
 login_source() {
     sed -n '1s/^[0-9][0-9]* \([a-zA-Z0-9_.-]*\) .*/\1/p' "$ROOT/$LOGIN_ETC/colors" 2>/dev/null || :
@@ -345,6 +353,7 @@ login_refresh() {
             login_colors freeze > "$TMP/colors" || { login_kept; return 1; }
         fi
         root_swap "$TMP/colors" "$ROOT/$LOGIN_ETC/colors" 0644
+        login_repaint
     fi
     if [ "$1" = --login-separate ]; then login_separate; else login_synced; fi
 }

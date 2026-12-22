@@ -957,9 +957,26 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     # Keep tty1 clean even if a child writes to stdout during teardown.
     # Other consoles still belong to their shells.
     if [ -n "$_managed_ground" ]; then
-        export SPARK_LOGIN_VT=1
-        # shellcheck disable=SC2086
-        wm_start $CONFIG_UNSET $_bus >"$log_dir/$WM_NAME.log" 2>&1 || st=$?
+        # A foreground wait defers traps until Sway exits. Wait explicitly
+        # so Apply can recolor the covered console before DRM releases it.
+        export SPARK_LOGIN_VT=$$
+        trap '_repaint=1' WINCH
+        {
+            # shellcheck disable=SC2086
+            wm_start $CONFIG_UNSET $_bus <&3 3<&- >"$log_dir/$WM_NAME.log" 2>&1 &
+            _wm=$!
+        } 3<&0
+        while :; do
+            _repaint=''
+            st=0; wait "$_wm" || st=$?
+            [ -n "$_repaint" ] && [ "$st" -gt 128 ] || break
+            _now=$(login_console_ground) || _now=''
+            if [ -n "$_now" ] && [ "$_now" != "$_managed_ground" ]; then
+                _managed_ground=$_now
+                printf '%s\033[2J\033[H\033[?25l' "$_managed_ground"
+            fi
+        done
+        trap - WINCH
         # Apply may already have changed slot zero under Sway. Never
         # replay the old login color when the compositor lets go.
         printf '\033[2J\033[H\033[?25l'
