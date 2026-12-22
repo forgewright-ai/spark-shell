@@ -1742,8 +1742,12 @@ impl App {
         if verb != Verb::Purge {
             self.files.clear_checks();
         }
-        // the batch's undo is its own: the undo standing before it is put by, so a refused step can never take it
-        self.undo_put_by();
+        // the batch's undo is its own: the undo standing before it is put by, so a refused step can never take it. A
+        // purge's stands until its question is answered yes: one let go changes nothing
+        let asks = verb == Verb::Purge && !steps.is_empty();
+        if !asks {
+            self.undo_put_by();
+        }
         let calls: Vec<(Call, String)> = steps.iter().map(|(s, n)| (s.call.clone(), n.clone())).collect();
         let mut batch = Batch::new(verb, dest_title, calls, skipped);
         batch.total += seeded.len();
@@ -1754,6 +1758,10 @@ impl App {
         }
         self.queue.extend(steps.into_iter().map(|(s, _)| s));
         self.next_step();
+        // a purge that asked nothing is under way
+        if asks && !matches!(self.mode, Mode::Confirm(_)) && self.files.batch.is_some() {
+            self.undo_put_by();
+        }
     }
 
     /// A batch purge's question answered yes: its other steps ask nothing more, and the checks go (#a4-trash-select).
@@ -1761,6 +1769,7 @@ impl App {
         if let Some(b) = self.files.batch.as_mut().filter(|b| b.owns(call) && b.verb == Verb::Purge) {
             b.approved = true;
             self.files.clear_checks();
+            self.undo_put_by();
         }
     }
 

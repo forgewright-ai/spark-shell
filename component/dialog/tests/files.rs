@@ -2074,6 +2074,36 @@ fn an_undo_with_no_answer_leaves_the_one_before_it_at_hand() {
     }
 }
 
+#[test]
+fn a_batch_purge_let_go_at_its_question_keeps_the_undo_at_hand() {
+    let (mut app, rx, _calls) = started(vec![], vec![]);
+    light_row(&mut app, "todo.txt");
+    app.hint_key(HintKey::Actions);
+    page_row(&mut app, "rename");
+    app.enter();
+    app.set_draft("later.txt");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.undo.is_some()));
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf", "c.zip"]));
+    check_all(&mut app, &["a.txt", "b.pdf", "c.zip"]);
+    app.hint_key(HintKey::Trash);
+    assert!(matches!(app.mode, Mode::Confirm(_)));
+    app.escape();
+    assert!(app.mode == Mode::Normal && app.files.batch.is_none());
+    assert_eq!(
+        app.undo.as_ref().map(|u| u.call.name.as_str()),
+        Some("files_rename"),
+        "the rename's undo still stands"
+    );
+    // answered yes, the batch takes its place as before
+    app.hint_key(HintKey::Trash);
+    assert!(matches!(app.mode, Mode::Confirm(_)));
+    app.in_list = true;
+    app.sel = app.picks().iter().position(|i| matches!(i, Item::Question(true))).expect("the verb's row");
+    app.enter();
+    assert!(app.undo.is_none(), "a purge under way lets the undo before it go");
+}
+
 // ---- v0.125.1: Space checks (#224); the rows' air (#223). F3 previews
 
 /// The rows of the list that take a check, by name, and whether each is checked.

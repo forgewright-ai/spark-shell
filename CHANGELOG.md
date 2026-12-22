@@ -36,6 +36,7 @@
 - A setting changed on its own row no longer drops the undo of a file
   sent to the trash: Ctrl+Z walks back to it.
 - An undo that gets no answer leaves the undo before it at hand.
+- "Delete for good" let go at its question keeps the undo that stood.
 
 ## v0.234
 
