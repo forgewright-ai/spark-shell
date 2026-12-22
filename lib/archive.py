@@ -404,6 +404,12 @@ def write_file(dest, m, budget, written, folder, progress=None):
         os.close(fd)
 
 
+def cut(name):
+    """NAME as a leftover of ours carries it: 200 bytes of it at most, whole characters, so the mark, the name and
+    the random part fit in the 255 bytes a file name may have."""
+    return os.fsencode(name)[:200].decode('utf-8', 'ignore')
+
+
 def sweep(folder, name):
     """Leftovers in the folder a job starts in, older than a day, removed: any with our mark, and v0.194's unmarked
     ones only for NAME, this job's own (its pattern is common enough to be a person's file). Only the person's own,
@@ -463,7 +469,7 @@ def extract(path, folder, progress=None):
     size is known only as it is written)."""
     closer, members, streamed = open_archive(path)
     budget = bomb_limit(path)
-    name = os.path.basename(path)[:200]
+    name = cut(os.path.basename(path))
     sweep(folder, name)
     work = tempfile.mkdtemp(prefix=MARK + name + '.', dir=folder)
     try:
@@ -583,11 +589,11 @@ def compress(folder, name, paths, progress=None):
                     total += os.lstat(os.path.join(top, n)).st_size
                 except OSError:
                     pass
-    sweep(folder, name[:200])   # first: old leftovers may be what frees the room
+    sweep(folder, cut(name))   # first: old leftovers may be what frees the room
     free = room(folder)
     if total + ROOM > free:
         raise Refused('it needs up to %s and the disk has %s free', human(total), human(free))
-    fd, part = tempfile.mkstemp(prefix=MARK + name[:200] + '.', dir=folder)
+    fd, part = tempfile.mkstemp(prefix=MARK + cut(name) + '.', dir=folder)
     lock = os.dup(fd)   # the same open file as the part: its lock lasts until the job ends
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     own = os.fstat(fd)

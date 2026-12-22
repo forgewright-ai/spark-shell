@@ -3843,6 +3843,21 @@ class Archives(unittest.TestCase):
         for made in ("proj", "proj/src", "proj/src/deep", "two", "two/one"):
             self.assertEqual(oct((d / made).stat().st_mode & 0o777), oct(0o755), made)
 
+    def test_a_long_name_in_another_script_is_extracted_and_compressed(self):
+        """80 characters of three bytes each and .zip: a name a folder takes, and with our mark before it one it does
+        not. The leftover's name is cut by bytes."""
+        d = self.folder("long")
+        name = "\u5199" * 80
+        zip_of(d / (name + ".zip"), [("a.txt", b"x"), ("b.txt", b"y")])
+        code, out = self.run_engine("extract", d / (name + ".zip"), d)
+        self.assertEqual((code, out["made"]), (0, str(d / name)), out)
+        code, out = self.run_engine("compress", d, name + " 2.zip", d / name)
+        self.assertEqual((code, out["made"]), (0, str(d / (name + " 2.zip"))), out)
+        self.assertFalse([p for p in d.iterdir() if p.name.startswith(".")], "no work file left")
+        engine = archive_engine()
+        self.assertEqual(engine.cut("a" * 300), "a" * 200)
+        self.assertEqual(engine.cut("\u5199" * 80), "\u5199" * 66, "whole characters")
+
     def test_links_inside_stay_links_and_mac_forks_stay_out(self):
         d = self.folder("links")
         tar_of(d / "x.tar", [("pkg", None), ("pkg/a.txt", b"x"), ("pkg/l", ("link", "a.txt")), ("pkg/h", ("hard", "pkg/a.txt"))], "w")

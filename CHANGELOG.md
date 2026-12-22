@@ -20,6 +20,7 @@
 - Files refuses a file that only claims to be an archive: named .7z or
 - The card for an extract that did not finish says why in full, as "it
 - Folders an archive holds files in but does not list are made like
+- An archive with a long name in Chinese, Japanese or another script
 
 ## v0.234
 

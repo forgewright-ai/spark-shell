@@ -204,7 +204,7 @@ def run(d, job, kind, args):
     if rec['state'] in FINAL:
         return 0   # stopped before it began
     # where it writes, and the name its leftover there carries: a dead job's partial is found by them
-    where, part = (args[1], os.path.basename(args[0])[:200]) if kind == 'extract' else (args[0], args[1][:200])
+    where, part = (args[1], archive.cut(os.path.basename(args[0]))) if kind == 'extract' else (args[0], archive.cut(args[1]))
     rec.update(where=rec.get('where') or where, part=part)   # the folder its record was made with, else the one it writes to
     write(d, job, rec)
     why = []
