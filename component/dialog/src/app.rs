@@ -2057,8 +2057,12 @@ impl App {
             self.opened = false;
             self.hidden = false;
             let why = format!("{} stopped before it answered, so it may or may not have happened", label);
+            let undo = step.as_ref().is_some_and(|s| s.who == Who::Undo);
             if step.is_some_and(|s| self.files_batch_broken(&s, &spark_theme::lang::tr("stopped before it answered, so it may or may not have happened"))) {
                 return;
+            }
+            if undo {
+                self.undo_next(); // the undo is spent either way: the one put by before it is at hand
             }
             self.refuse(&why);
             self.stop_queue();
@@ -2602,8 +2606,12 @@ impl App {
                             "no answer in {} s, so it may or may not have happened: look before you try again",
                             mcp::T_CALL.as_secs()
                         );
+                        let undo = step.as_ref().is_some_and(|s| s.who == Who::Undo);
                         if step.is_some_and(|s| self.files_batch_broken(&s, &why)) {
                             continue;
+                        }
+                        if undo {
+                            self.undo_next(); // the undo is spent either way: the one put by before it is at hand
                         }
                         self.refuse(&why);
                         self.stop_queue();

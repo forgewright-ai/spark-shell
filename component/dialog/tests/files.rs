@@ -2041,6 +2041,39 @@ fn undo_pressed_while_a_step_runs_waits_and_stays_at_hand() {
     assert_eq!(tool_calls(&calls).len(), before, "nothing more was sent");
 }
 
+#[test]
+fn an_undo_with_no_answer_leaves_the_one_before_it_at_hand() {
+    for timeout in [true, false] {
+        let (mut app, rx, _calls) = started(vec![], vec![]);
+        for name in ["report.pdf", "todo.txt"] {
+            light_row(&mut app, name);
+            app.hint_key(HintKey::Trash);
+            assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.undo.is_some()), "{name}");
+        }
+        assert_eq!(app.older.len(), 1, "the first restore is put by");
+        app.undo_now();
+        assert!(app.running.is_some() && app.undo.is_none());
+        if timeout {
+            app.tick(std::time::Instant::now() + spark_dialog::mcp::T_CALL + std::time::Duration::from_secs(1));
+        } else {
+            app.incoming(spark_dialog::mcp::Incoming::Gone(0, "it exited".into()));
+        }
+        assert!(app.running.is_none());
+        assert!(said(&app).is_some_and(|s| s.contains("may or may not have happened")), "{:?}", said(&app));
+        let path = app
+            .undo
+            .as_ref()
+            .and_then(|u| u.call.arguments.get("path"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        assert!(
+            path.ends_with("report.pdf") && app.older.is_empty(),
+            "timeout {timeout}: the older restore is at hand: {path:?}"
+        );
+    }
+}
+
 // ---- v0.125.1: Space checks (#224); the rows' air (#223). F3 previews
 
 /// The rows of the list that take a check, by name, and whether each is checked.

@@ -35,6 +35,7 @@
 - Ctrl+Z pressed while an action runs waits for it and keeps its undo.
 - A setting changed on its own row no longer drops the undo of a file
   sent to the trash: Ctrl+Z walks back to it.
+- An undo that gets no answer leaves the undo before it at hand.
 
 ## v0.234
 
