@@ -43,6 +43,7 @@
 - The calculator takes the square root of a number of 15 digits or more.
 - The calculator divides a number of 26 digits or more, and adds a long
   number to one of many places, where the answer fits 30 digits.
+- In the calculator -2^2 is -4, as it is written by hand; (-2)^2 is 4.
 
 ## v0.234
 

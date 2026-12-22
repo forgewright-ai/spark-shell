@@ -251,8 +251,16 @@ impl Parser {
         }
     }
 
-    /// power: a unary, and at most one ^ with a whole number after it; a power of a power is refused.
+    /// power: a unary, and at most one ^ with a whole number after it; a power of a power is refused. A minus before
+    /// it is taken of the whole power, as it is written by hand: -2^2 is -4, and (-2)^2 is 4.
     fn power(&mut self) -> Result<Term, String> {
+        if self.take(&Token::Minus) {
+            let (v, alone) = self.power()?;
+            return Ok((v.neg(), alone));
+        }
+        if self.take(&Token::Plus) {
+            return self.power();
+        }
         let (base, alone) = self.unary()?;
         if !self.take(&Token::Power) {
             return Ok((base, alone));
@@ -1006,6 +1014,36 @@ mod tests {
                 assert_eq!(reason(sum).as_deref(), Some("the answer has more than 30 digits"), "{sum}");
             }
         }
+    }
+
+    /// A minus before a power is taken of the whole power (December review, dialog-rest-6).
+    #[test]
+    fn a_minus_before_a_power() {
+        for (sum, want) in [
+            ("-2^2", "-4"),
+            ("-3^2", "-9"),
+            ("(-3)^2", "9"),
+            ("0 - 3^2", "-9"),
+            ("2 * -3^2", "-18"),
+            ("5 - -3^2", "14"),
+            ("--2^2", "4"),
+            ("+-3^2", "-9"),
+            ("-+3^2", "-9"),
+            ("-2^3", "-8"),
+            ("(-2)^3", "-8"),
+            ("-2^-2", "-0.25"),
+            ("2^-2", "0.25"),
+            ("-(2 + 1)^2", "-9"),
+            ("-sqrt 16", "-4"),
+            ("-7 / 2", "-3.5"),
+            ("-5 + 3", "-2"),
+            ("100 + -10%", "90"),
+            ("-50%", "-0.5"),
+        ] {
+            assert_eq!(answer(sum).as_deref(), Some(want), "{sum}");
+        }
+        assert_eq!(reason("-2^2^2").as_deref(), Some("no power of a power"));
+        assert_eq!(reason("sqrt -4").as_deref(), Some("a number below zero has no square root"));
     }
 
     /// A thousand hostile lines: none runs anything (nothing here can), none shows an answer, each is done in a tenth
