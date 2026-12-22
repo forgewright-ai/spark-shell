@@ -6511,6 +6511,12 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
     printf '[UPower]\nUsePercentageForPolicy=false\nTimeAction=120\n' > "$_be/root/etc/UPower/UPower.conf.d/90-local.conf"
     # its time (120) with the countdown (2 seconds here) and the margin (30): due at 152 seconds to empty, not 153
     _d3=$(bsh 'bat_end_due 20 152 && echo y || echo n; bat_end_due 20 153 && echo y || echo n; bat_end_due 3 && echo y || echo n' | paste -sd ' ' -)
+    # a level written with a decimal, as upower's own file has it (PercentageAction=2.0): 5.0 is 5, and 5.5 counts as 6
+    printf '[UPower]\nPercentageAction=5.0\n' > "$_be/root/etc/UPower/UPower.conf.d/90-local.conf"
+    _d4=$(bsh 'bat_upower; bat_end_due 6 && echo y || echo n; bat_end_due 7 && echo y || echo n' | paste -sd ' ' -)
+    printf '[UPower]\nPercentageAction=5.5\n' > "$_be/root/etc/UPower/UPower.conf.d/90-local.conf"
+    _d4="$_d4 | $(bsh 'bat_upower; bat_end_due 7 && echo y || echo n; bat_end_due 8 && echo y || echo n' | paste -sd ' ' -)"
+    [ "$_d4" = '5 - y n | 6 - y n' ] && ok "battery's last level: upower's percentage written with a decimal is read (5.0 is 5, 5.5 counts as 6)" || bad "battery last level, a decimal" "$_d4"
     rm -f "$_be/root/etc/UPower/UPower.conf" "$_be/root/etc/UPower/UPower.conf.d/90-local.conf"
     [ "$_d1 | $_d2 | $_d3" = 'y n | y n | y n y' ] \
         && ok "battery's last level: 3 percent and not 4; above upower's own percentage, read from its files and drop-ins (5: at 6); on upower's time policy, its time with the countdown and a margin before it (152 seconds with a 2 second countdown)" \

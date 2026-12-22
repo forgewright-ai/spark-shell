@@ -67,11 +67,12 @@ bat_upower() {   # -> "PERCENT SECONDS" where upower acts: its percentage, or "-
     [ -f "$_buc/UPower.conf" ] || [ -d "$_buc/UPower.conf.d" ] || return 0
     # shellcheck disable=SC2046   # the files in order, the drop-ins after the main one
     awk -F '=' '
+        function whole(x) { return (x ~ /^[0-9]+(\.[0-9]+)?$/) ? int(x) + (x > int(x)) : -1 }   # upower writes 2.0: a part of a percent counts as the next one
         /^[[:space:]]*\[/ { up = ($0 ~ /^[[:space:]]*\[UPower\]/); next }
         up && $1 ~ /^(UsePercentageForPolicy|PercentageAction|TimeAction)$/ { gsub(/[[:space:]]/, "", $2); v[$1] = $2 }
         END {
-            p = ("PercentageAction" in v && v["PercentageAction"] ~ /^[0-9]+$/) ? v["PercentageAction"] : 2
-            t = ("TimeAction" in v && v["TimeAction"] ~ /^[0-9]+$/) ? v["TimeAction"] : 120
+            p = whole(v["PercentageAction"]); if (p < 0) p = 2
+            t = whole(v["TimeAction"]); if (t < 0) t = 120
             if (tolower(v["UsePercentageForPolicy"]) == "false") print "-", t; else print p, "-"
         }' $(ls "$_buc/UPower.conf" "$_buc"/UPower.conf.d/*.conf 2>/dev/null)
 }
