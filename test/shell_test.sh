@@ -9559,6 +9559,19 @@ EOF
         && ok "system force: a running.py that exits 1 keeps the record, and force is still allowed" || bad "system force record, running.py failed" "$(printf '%s' "$_fqm" | paste -sd '|' -)"
     printf '%s\n' "$_fqm" | grep -qx 'unread end: what is left of spark-test-stubborn could not be read; record none; nothing of spark-test-stubborn is left to force: end it first rc=1' \
         && ok "system end: what is left not read (running.py exits 3) keeps no record, an earlier end's with it, and force is refused" || bad "system end, left unread" "$(printf '%s' "$_fqm" | paste -sd '|' -)"
+    # force, with a row's read taking the record away right after the KILL (its mend found every process ended): the
+    # force worked and says so. It read the record again after the signal, and said it could not be read
+    "$_fq/spark-test-stubborn" & _fq5=$!; fq_up "$_fq5" spark-test-stubborn
+    mkdir -p "$_fq/stub4/lib"
+    printf 'import os, subprocess, sys\nr = subprocess.run([sys.executable, "-I", "%s/lib/running.py"] + sys.argv[1:]).returncode\nif sys.argv[1:2] == ["signal"]:\n    for n in ("", ".name"):\n        try: os.remove("%s/spark-shell-end.left" + n)\n        except OSError: pass\nsys.exit(r)\n' "$REPO" "$_fq/run" > "$_fq/stub4/lib/running.py"
+    _fqf=$(sh -c 'REPO=$1; R=$2; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); XDG_RUNTIME_DIR=$R; BAR_PROC=/proc
+        system_end_plan spark-test-stubborn > /dev/null || echo "no plan"
+        mv "$TMP/end.plan" "$(system_kept end.left)"; echo spark-test-stubborn > "$(system_kept end.left.name)"
+        REPO=$R/../stub4; _e=$(system_act force spark-test-stubborn); _c=$?; REPO=$1
+        echo "$_e rc=$_c"; rm -rf "$TMP"' sh "$REPO" "$_fq/run" 2>&1 </dev/null) || :
+    _fqw=0; kill -9 "$_fq5" 2>/dev/null || :; wait "$_fq5" 2>/dev/null || _fqw=$?
+    [ "$_fqf" = 'spark-test-stubborn forced to end: 1 process rc=0' ] && [ "$_fqw" = 137 ] \
+        && ok "system force: a record a row's read removed right after the KILL is no failure: the force says it ended" || bad "system force, record gone after the signal" "$(printf '%s' "$_fqf" | paste -sd '|' -) wait=$_fqw"
     # space: home measured, the app caches left out, the trash taken out of its folder, a hidden folder viewed, not opened
     rm -rf "$H/.local/state/spark-shell/system/space"   # a measure an earlier test made (the words walk reads the space rows) is not this one's
     mkdir -p "$H/spacebig" "$H/.spacehid" "$H/.cache/mozilla" "$H/.local/share/Trash/files"
