@@ -6,7 +6,7 @@ files_home_state() {   # -> "11 items in ~": what your home holds at its top, on
     case $_fhn in 0) tl 'nothing in ~ yet' ;; 1) tl '1 item in ~' ;; *) tl '%s items in ~' "$_fhn" ;; esac; echo
 }
 provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: the roots', a folder's, the trash's, a search's; false when it names no folder files_ok allows
-    _fu=${1:-spark-shell://files/rows}; _fhere=''; _fst=''; FILES_N=0; FILES_B=0; FILES_D=0
+    _fu=${1:-spark-shell://files/rows}; _fhere=''; _fmtime=''; _fst=''; FILES_N=0; FILES_B=0; FILES_D=0
     [ ! -d "$FILES_THUMB_DIR" ] || rm -rf "$FILES_THUMB_DIR"   # an old cache, removed
     _ffm=''; ! files_manager_ok || _ffm=1   # browse and reveal only where a system file manager is configured
     echo '[]' > "$TMP/jobs.rows"; echo '[]' > "$TMP/jobs.told"
@@ -32,6 +32,9 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             files_is_root "$_fp" || printf 'files:up\037opens\037..\037%s\037\037\037\037\037\037up\037\n' "$(files_uri "$(dirname "$_fp")")" >> "$TMP/files.rows"
             # your home's recent files: one row, first among its folders, opening them (#a4-recent-folder)
             [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:recent\037opens\037recent\037spark-shell://files/rows/recent\037\037%s\037\037\037\037recentdir\037\n' "$(files_recent_count)" >> "$TMP/files.rows"
+            # Sample before enumeration so a change during the listing still triggers a refresh.
+            # Keep nanoseconds as text through jq. A missing timestamp never blocks the listing.
+            _fmtime=$(python3 -I -c 'import os, sys; print(os.stat(sys.argv[1]).st_mtime_ns)' "$_fp" 2>/dev/null) || _fmtime=''
             files_list "$_fp" "$_fg" "$_ffrom" >> "$TMP/files.rows"
             [ "${FILES_LEFT:-0}" -eq 0 ] || printf 'files:more\037opens\037the next page\037%s?from=%s\037\037%s more\037\037%s\037\037more\037\n' "$(files_uri "$_fp")" "$FILES_NEXT" "$(files_num "$FILES_LEFT")" "$_fg" >> "$TMP/files.rows"
             [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:trash\037opens\037trash\037spark-shell://files/rows/trash\037\037%s\037\037%s\037\037trashdir\037\n' "$(files_trash_count)" "$_fg" >> "$TMP/files.rows"   # the trash's row
@@ -41,7 +44,7 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             [ "$FILES_N" -eq 0 ] || { _fx="files"; [ "$FILES_N" != 1 ] || _fx="file"; _fw="${_fw:+$_fw $PANEL_SEP }$(files_num "$FILES_N") $_fx $PANEL_SEP $(files_size "$FILES_B")"; }
             printf 'files:here\037opens\037this folder %s %s\037\037%s\037\037\037\037\037here\037\n' "$PANEL_SEP" "${_fw:-empty}" "$_fp" >> "$TMP/files.rows" ;;
     esac
-    jq -Rn --arg t "$_ft" --arg here "$_fhere" --arg fm "$_ffm" --arg st "${_fst:-}" --arg ax "$(files_archive_suffixes)" --slurpfile jobs "$TMP/jobs.rows" --slurpfile told "$TMP/jobs.told" '
+    jq -Rn --arg t "$_ft" --arg here "$_fhere" --arg mtime "$_fmtime" --arg fm "$_ffm" --arg st "${_fst:-}" --arg ax "$(files_archive_suffixes)" --slurpfile jobs "$TMP/jobs.rows" --slurpfile told "$TMP/jobs.told" '
         def steps: (if $fm != "" then [{name: "files_reveal", said: "reveal in the system file manager"}] else [] end) + [{name: "files_rename", ask: ["name"], said: "rename"},
             {name: "files_move", pick: "to", said: "move to a folder"}, {name: "files_copy", pick: "to", said: "copy to a folder"}, {name: "files_trash", said: "trash"}];
         def opens: [{name: "files_app", said: "open in app"}, {name: "files_preview", said: "view"}, {name: "files_attach", said: "attach"}];
@@ -68,6 +71,7 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
               | with_entries(select(.value != null))] as $rows0
         | (if ($rows0[0].id // "") == "files:up" then [$rows0[0]] + $jobs[0] + $rows0[1:] else $jobs[0] + $rows0 end) as $rows
         | {title: $t, kinds: $kinds, rows: $rows, short: [$rows[] | select(.id | startswith("files:root:")) | .id]} + (if $here == "" then {} else {here: $here} end)
+          + (if $mtime == "" then {} else {mtime_ns: $mtime} end)
           + (if $st == "" then {} else {state: $st} end) + (if ($told[0] | length) > 0 then {told: $told[0][0]} else {} end)' "$TMP/files.rows"
 }
 files_urlenc() { printf '%s' "$1" | od -An -tx1 -v | tr -s ' \n' ' ' | awk '{ o = ""; for (i = 1; i <= NF; i++) { h = tolower($i); d = (index("0123456789abcdef", substr(h, 1, 1)) - 1) * 16 + index("0123456789abcdef", substr(h, 2, 1)) - 1; if ((d >= 48 && d <= 57) || (d >= 65 && d <= 90) || (d >= 97 && d <= 122) || d == 45 || d == 46 || d == 95 || d == 126 || d == 47) o = o sprintf("%c", d); else o = o "%" toupper(h) } printf "%s", o }'; }   # files_urlenc PATH -> the path as a.trashinfo writes it (RFC 2396: the unreserved and the slash as they are, every other byte %XX)

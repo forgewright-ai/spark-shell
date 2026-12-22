@@ -498,6 +498,8 @@ pub struct Rows {
     pub state: Option<String>,
     /// The folder these rows list, as a path: where a new file goes, and where a move or a copy lands when picked here.
     pub here: Option<String>,
+    /// Directory modification time immediately before the provider enumerated these rows.
+    pub directory_mtime: Option<std::time::SystemTime>,
     pub rows: Vec<Row>,
     pub short: Vec<String>,
     /// The desktop as it was before a row's look: what the light leaving the looks puts back (#183).
@@ -801,6 +803,11 @@ pub fn rows(text: &str) -> Option<Rows> {
             .map(scrub)
             .filter(|t| !t.is_empty())
             .map(|t| spark_theme::lang::tr(&t)),
+        directory_mtime: v
+            .get("mtime_ns")
+            .and_then(Value::as_str)
+            .and_then(|ns| ns.parse().ok())
+            .and_then(|ns| std::time::UNIX_EPOCH.checked_add(std::time::Duration::from_nanos(ns))),
         here: v
             .get("here")
             .and_then(Value::as_str)

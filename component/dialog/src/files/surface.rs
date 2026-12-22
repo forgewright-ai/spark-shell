@@ -1085,10 +1085,8 @@ impl App {
             crate::notes::floored(&mut rows, floor);
         }
         if self.files() == Some(idx) {
-            if let Some(path) = &rows.here {
-                if let Ok(time) = std::fs::metadata(path).and_then(|m| m.modified()) {
-                    self.files.directories.entry(path.clone()).or_insert(time);
-                }
+            if let (Some(path), Some(time)) = (&rows.here, rows.directory_mtime) {
+                self.files.directories.entry(path.clone()).or_insert(time);
             }
         }
         let ids: Vec<&str> = rows.rows.iter().map(|r| r.id.as_str()).collect();

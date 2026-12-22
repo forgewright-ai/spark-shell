@@ -398,7 +398,9 @@ impl State {
                 self.probes.insert(path.to_owned(), task);
             }
         }
-        sample.is_some_and(|time| self.directories.insert(path.to_owned(), time).is_some_and(|old| old != time))
+        // Without a listing timestamp, refresh once on the first successful
+        // sample to cover mutations between enumeration and that sample.
+        sample.is_some_and(|time| self.directories.insert(path.to_owned(), time) != Some(time))
     }
 
     pub fn form(&self) -> bool {

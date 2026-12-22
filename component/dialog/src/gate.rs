@@ -473,6 +473,7 @@ mod tests {
             Rows {
                 title: "wifi".into(),
                 here: None,
+                directory_mtime: None,
                 state: None,
                 rows: vec![row],
                 short: vec![],
@@ -781,6 +782,7 @@ mod path_tests {
             title: "~".into(),
             state: None,
             here: Some("/h".into()),
+            directory_mtime: None,
             rows: vec![Row {
                 id: "f".into(),
                 sign: "blank".into(),
