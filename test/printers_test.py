@@ -5,6 +5,8 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -384,6 +386,42 @@ class Provider(unittest.TestCase):
     def ok(self, got):
         self.assertNotIn("error", got)
         self.assertFalse(got.get("isError"), got)
+
+    def test_printing_keeps_both_sections_when_only_sane_is_installed(self):
+        # Exercise Home's actual provider list without consulting host printers or scanners.
+        bins = self.home / "scanner-only"
+        bins.mkdir()
+        for tool in ("grep", "paste"):
+            (bins / tool).symlink_to(shutil.which(tool))
+        (bins / "scanimage").write_text("#!/bin/sh\nexit 0\n")
+        (bins / "scanimage").chmod(0o755)
+        script = """
+            . ./src/panel.sh
+            . ./src/semantic.sh
+            PATH=$1
+            PANEL_BLOCKS=''
+            OS=Linux
+            dialog_sections
+        """
+        result = subprocess.run(["/bin/sh", "-ec", script, "sh", str(bins)], cwd=REPO, capture_output=True, text=True, check=True)
+        self.assertEqual([s for s in result.stdout.splitlines() if s in ("printers", "scanners")], ["printers", "scanners"])
+
+    def test_stopped_scheduler_explains_setup_instead_of_offering_a_queue(self):
+        from display_test import Provider as Host
+        (self.home / "bin/lpstat").write_text("#!/bin/sh\necho 'lpstat: Scheduler is not running.' >&2\nexit 1\n")
+        with Host(self, section="printers") as p:
+            rows = p.rows("spark-shell://printers/rows")["rows"]
+            self.assertEqual([row["id"] for row in rows], ["printers:why"])
+            self.assertIn("start or reconnect to CUPS", rows[0]["text"])
+            self.assertIsNone(rows[0]["tool"])
+
+    def test_unsupported_print_service_hands_off_to_system_settings(self):
+        from display_test import Provider as Host
+        (self.home / "bin/lpstat").write_text("#!/bin/sh\necho 'lpstat: Operation not supported' >&2\nexit 1\n")
+        with Host(self, section="printers") as p:
+            rows = p.rows("spark-shell://printers/rows")["rows"]
+            self.assertEqual([row["id"] for row in rows], ["printers:why"])
+            self.assertIn("use OS printer settings", rows[0]["text"])
 
     def test_pages_steps_and_tools(self):
         from display_test import Provider as Host

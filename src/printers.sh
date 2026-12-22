@@ -63,12 +63,20 @@ panel_rows_printers() {   # the queues, each with its steps, the jobs, then the 
     jq -r '.printers[] | select(.added == "") | ["-", (.name as $x | "add %s" | trf($x)), "add " + .uri, "found||"] | @tsv' "$TMP/printers.found" | scrub_text
 }
 printer_summary() {   # -> the section's line: one printer by its name and state, else how many
+    command -v lpstat >/dev/null 2>&1 || { tl "CUPS client missing"; echo; return 0; }
     printer_status > "$TMP/printers.json" 2>/dev/null || { echo "$(tl "no print service answers")"; return 0; }
     jq -r --slurpfile T "$(lang_json)" "$PRINTERS_JQ"'.default as $d | if (.queues | length) == 0 then "no printers" | tr
         elif (.queues | length) == 1 then .queues[0] | called + ", " + said($d) else (.queues | length | tostring) as $c | ("%s printers" | trf($c)) end' "$TMP/printers.json" | scrub_text
 }
 provide_printers_rows() {   # -> the printers section as the dialog shows it: a row a printer that opens its page, add a printer, the jobs
-    _ppe=''; printer_status > "$TMP/printers.json" 2> "$TMP/printers.error" || { _ppe=$(scrub_text < "$TMP/printers.error"); echo '{}' > "$TMP/printers.json"; }
+    _ppe=''
+    if ! command -v lpstat >/dev/null 2>&1; then
+        _ppe=$(tl 'CUPS tools missing: install the CUPS client')
+    elif ! printer_status > "$TMP/printers.json" 2> "$TMP/printers.error"; then
+        _ppe=$(scrub_text < "$TMP/printers.error")
+        [ -n "$_ppe" ] || _ppe=$(tl 'CUPS unavailable: check OS printer settings')
+    fi
+    [ -z "$_ppe" ] || echo '{}' > "$TMP/printers.json"
     jq -c --slurpfile T "$(lang_json)" --arg error "$_ppe" "$PRINTERS_JQ"'
         def scrub: '"$SCRUB_JQ"';
         .default as $d | (.queues // []) as $qs
