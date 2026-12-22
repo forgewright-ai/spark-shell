@@ -10405,6 +10405,12 @@ msgstr "nada recente ainda"
 msgid "Delete %s for good?"
 msgstr "Excluir definitivamente %s?"
 
+msgid "move earlier"
+msgstr "mover para o início"
+
+msgid "move later"
+msgstr "mover para o fim"
+
 msgid "its settings"
 msgstr "suas configurações"
 

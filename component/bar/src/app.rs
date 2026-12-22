@@ -135,7 +135,7 @@ struct Catcher {
     layer: LayerSurface,
     viewport: WpViewport,
     /// It was handed its size and is on the screen.
-    shown: bool,
+    usable: Option<(i32, i32)>,
 }
 
 impl Drop for Catcher {
@@ -146,6 +146,7 @@ impl Drop for Catcher {
 
 /// An output and its bar.
 struct Out {
+    menu: Option<more::Menu>,
     output: WlOutput,
     name: String,
     scale: i32,
@@ -200,6 +201,7 @@ struct Pressed {
     module: Option<String>,
     /// The press is on the group's grip: it drags the whole group.
     group: bool,
+    borrowed_keys: bool,
     drag: bool,
     /// What a drop now would move; none while everything would stand as it does.
     to: Option<Move>,
@@ -238,6 +240,7 @@ fn anchor(edge: Edge) -> Anchor {
     }
 }
 
+mod more;
 pub struct App {
     registry: RegistryState,
     outputs: OutputState,
@@ -684,7 +687,7 @@ impl App {
     /// sway hands the pointer to a surface that just came only when the pointer next moves, or when
     /// another layer comes after it, and so a button with no move before it reaches the catcher too.
     fn apply_keyers(&mut self) {
-        if self.keys.is_some() && self.outs.iter().any(|o| o.catcher.as_ref().is_some_and(|c| !c.shown)) {
+        if self.keys.is_some() && self.outs.iter().any(|o| o.catcher.as_ref().is_some_and(|c| c.usable.is_none())) {
             return;
         }
         for oi in 0..self.outs.len() {
@@ -719,6 +722,12 @@ impl App {
         };
         data[..4].fill(0);
         let surface = l.wl_surface().clone();
+        surface.set_buffer_scale(1);
+        l.set_layer(Layer::Top);
+        l.set_size(1, 1);
+        if let Ok(region) = Region::new(&self.compositor) {
+            surface.set_input_region(Some(region.wl_region()));
+        }
         if buffer.attach_to(&surface).is_ok() {
             surface.damage_buffer(0, 0, 1, 1);
             l.commit();
@@ -745,23 +754,27 @@ impl App {
                 .create_layer_surface(&self.qh, surface, Layer::Top, Some(NAMESPACE), Some(&self.outs[oi].output));
             layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
             layer.set_size(0, 0);
-            layer.set_exclusive_zone(-1);
+            // Follow the compositor's usable rectangle, excluding both bar and docked keyboard.
+            layer.set_exclusive_zone(0);
             layer.set_keyboard_interactivity(KeyboardInteractivity::None);
             if let Ok(region) = Region::new(&self.compositor) {
                 layer.wl_surface().set_input_region(Some(region.wl_region()));
             }
             layer.commit();
-            self.outs[oi].catcher = Some(Catcher { layer, viewport, shown: false });
+            self.outs[oi].catcher = Some(Catcher { layer, viewport, usable: None });
         }
     }
 
-    /// A catcher handed its size, the output's: shown, and the keyboard taken once every one is. One that
+    /// A catcher handed its usable size: shown, and the keyboard taken once every one is. One that
     /// cannot be shown is none, and the keys do not wait for it.
     fn draw_catcher(&mut self, oi: usize, (w, h): (u32, u32)) {
         if !self.show_catcher(oi, w as i32, h as i32) {
             self.outs[oi].catcher = None;
         }
         self.apply_keyers();
+        if self.outs[oi].menu.is_some() {
+            self.dirty = true;
+        }
     }
 
     /// A catcher on the screen at a size: it takes the pointer everywhere but on the bar, so a click on the
@@ -777,21 +790,13 @@ impl App {
         data[..4].fill(0);
         let surface = c.layer.wl_surface();
         c.viewport.set_destination(w, h);
-        if let Ok(region) = Region::new(&self.compositor) {
-            let bar = match self.cfg.edge {
-                Edge::Top => 0,
-                Edge::Bottom => h - self.m.height,
-            };
-            region.add(0, 0, w, h);
-            region.subtract(0, bar, w, self.m.height);
-            surface.set_input_region(Some(region.wl_region()));
-        }
+        surface.set_input_region(None);
         if buffer.attach_to(surface).is_err() {
             return false;
         }
         surface.damage_buffer(0, 0, 1, 1);
         c.layer.commit();
-        c.shown = true;
+        c.usable = Some((w, h));
         true
     }
 
@@ -837,8 +842,12 @@ impl App {
             .iter()
             .find(|o| o.name == name)
             .and_then(|o| o.layout.targets.first().map(|t| t.id.clone()));
+        self.take_keys(name, first);
+    }
+    fn take_keys(&mut self, name: String, first: Option<String>) {
         for o in &mut self.outs {
             o.focus = None;
+            o.menu = None;
         }
         let (asked, now) = self.keys_entry.ask(first);
         self.keys_asked_at = Some(Instant::now());
@@ -911,6 +920,7 @@ impl App {
         }
         for o in &mut self.outs {
             o.focus = None;
+            o.menu = None;
         }
         self.apply_keyers();
         self.apply_catchers();
@@ -922,6 +932,11 @@ impl App {
     /// changes, drawn at once.
     fn act(&mut self, press: Press) {
         match press.act {
+            Act::Send(click) if click.name == bar::MORE => {
+                if let Some(oi) = self.outs.iter().position(|o| o.name == click.output && click.button == 1) {
+                    self.open_more(oi);
+                }
+            }
             Act::Send(click) => {
                 if let Some(feed) = self.feed.as_mut() {
                     feed.click(&click);
@@ -949,6 +964,19 @@ impl App {
             return;
         };
         let Some(k) = self.kb.key(code) else { return };
+        if self.pointer.as_ref().and_then(|p| p.part.as_ref()).is_some_and(|h| h.drag) {
+            if k == bar::Key::Escape {
+                if self.pointer.as_mut().and_then(|p| p.part.take()).is_some_and(|h| h.borrowed_keys) {
+                    self.keys_off();
+                }
+                self.dirty = true;
+            }
+            return;
+        }
+        if self.outs[oi].menu.is_some() {
+            self.menu_input(oi, k, None);
+            return;
+        }
         match self.outs[oi].layout.key(self.focus_on(oi).unwrap_or(0), k, &self.levels) {
             KeyAct::Focus(i) => {
                 let o = &mut self.outs[oi];
@@ -1228,7 +1256,12 @@ impl App {
     fn hover(&mut self, at: Option<(usize, (f64, f64))>) {
         let mut changed = false;
         for (oi, o) in self.outs.iter_mut().enumerate() {
-            let now = at.filter(|(on, _)| *on == oi).and_then(|(_, pos)| o.layout.hit(pos.0, pos.1));
+            let now = at.filter(|(on, _)| *on == oi).and_then(|(_, pos)| {
+                o.layout.hit(pos.0, pos.1).or_else(|| {
+                    let g = o.layout.grip_at(pos.0, pos.1)?;
+                    (0..o.layout.targets.len()).find(|&i| o.layout.part(i).is_some_and(|(n, _)| g.modules.iter().any(|m| m == n)))
+                })
+            });
             changed |= now != o.hover;
             o.hover = now;
         }
@@ -1249,6 +1282,9 @@ impl App {
         self.dirty = false;
         for oi in 0..self.outs.len() {
             self.draw(oi);
+            if self.outs[oi].menu.is_some() && self.keys_entry.given() {
+                self.draw_more(oi);
+            }
         }
         // a dragged bar's copy shows what the bar shows
         self.draw_copy();
@@ -1464,7 +1500,11 @@ impl LayerShellHandler for App {
             return;
         }
         if let Some(oi) = self.outs.iter().position(|o| o.keyer.as_ref() == Some(layer)) {
-            self.draw_keyer(oi);
+            if self.outs[oi].menu.is_some() {
+                self.draw_more(oi);
+            } else {
+                self.draw_keyer(oi);
+            }
             return;
         }
         if let Some(oi) = self.outs.iter().position(|o| o.catcher.as_ref().is_some_and(|c| c.layer == *layer)) {
@@ -1498,6 +1538,9 @@ impl CompositorHandler for App {
         if let Some(oi) = self.out_of(surface) {
             self.outs[oi].waiting = false;
             self.draw(oi);
+            if self.outs[oi].menu.is_some() && self.keys_entry.given() {
+                self.draw_more(oi);
+            }
         }
     }
 
@@ -1522,6 +1565,7 @@ impl OutputHandler for App {
             rests,
             layer: None,
             keyer: None,
+            menu: None,
             catcher: None,
             width: 0,
             layout: Layout::default(),
@@ -1741,7 +1785,24 @@ impl App {
     /// The pointer's events on the bar: the mouse's, and a finger's as the left button's (#a4-touch).
     fn pointer_events(&mut self, events: &[PointerEvent]) {
         for ev in events {
+            if let Some(oi) = self
+                .outs
+                .iter()
+                .position(|o| o.menu.is_some() && o.keyer.as_ref().is_some_and(|k| k.wl_surface() == &ev.surface))
+            {
+                match ev.kind {
+                    PointerEventKind::Press { button: BTN_LEFT, .. } => self.outs[oi].menu.as_mut().unwrap().press = Some(ev.position),
+                    PointerEventKind::Release { button: BTN_LEFT, .. } => self.menu_release(oi, ev.position),
+                    PointerEventKind::Leave { .. } => self.outs[oi].menu.as_mut().unwrap().press = None,
+                    PointerEventKind::Axis { vertical, .. } => self.menu_input(oi, if vertical.absolute > 0. { bar::Key::Down } else { bar::Key::Up }, None),
+                    _ => {}
+                }
+                continue;
+            }
             if self.catches(&ev.surface) {
+                if self.outs.iter().any(|o| o.menu.is_some()) && !matches!(ev.kind, PointerEventKind::Press { .. }) {
+                    continue;
+                }
                 self.off_bar(ev);
                 continue;
             }
@@ -1759,10 +1820,13 @@ impl App {
                 }
                 PointerEventKind::Leave { .. } => {
                     if let Some(p) = self.pointer.as_mut() {
-                        if p.part.take().is_some_and(|h| h.drag) {
-                            self.dirty = true;
-                        }
                         (p.out, p.held) = (None, None);
+                        if let Some(h) = p.part.take().filter(|h| h.drag) {
+                            self.dirty = true;
+                            if h.borrowed_keys {
+                                self.keys_off();
+                            }
+                        }
                     }
                     self.hover(None);
                 }
@@ -1789,8 +1853,13 @@ impl App {
                     // are the bar's own: a press on them stays a click however far the pointer goes
                     if let Some(held) = p.part.as_mut() {
                         let (dx, dy) = (ev.position.0 - held.at.0, ev.position.1 - held.at.1);
-                        held.drag |= held.module.is_some() && dx.hypot(dy) >= bar::DRAG_START;
+                        let begin = !held.drag && held.id.is_empty() && held.module.is_some() && dx.hypot(dy) >= bar::DRAG_START;
+                        held.drag |= begin;
                         if held.drag {
+                            if begin && self.keys.is_none() {
+                                held.borrowed_keys = true;
+                                self.take_keys(self.outs[oi].name.clone(), None);
+                            }
                             self.shape(Cursor::Grab);
                             self.drag_to(ev.position.0);
                             continue;
@@ -1819,14 +1888,24 @@ impl App {
                         .then(|| self.outs[oi].layout.grip_at(ev.position.0, ev.position.1))
                         .flatten()
                         .and_then(|g| g.modules.first().cloned());
+                    let group = grip.is_some();
+                    let grip = grip.or_else(|| {
+                        self.outs[oi]
+                            .layout
+                            .module_grips
+                            .iter()
+                            .find(|g| button == 1 && g.rect.contains(ev.position.0, ev.position.1))
+                            .and_then(|g| g.modules.first().cloned())
+                    });
                     if let Some(first) = grip {
                         let held = Pressed {
+                            borrowed_keys: false,
                             out: oi,
                             at: ev.position,
                             id: String::new(),
                             inside: (0, 0),
                             module: Some(first),
-                            group: true,
+                            group,
                             drag: false,
                             to: None,
                             drawn: bar::Dragged::default(),
@@ -1844,6 +1923,7 @@ impl App {
                         let (t, name) = (&lay.targets[i], lay.part(i).map(|(m, _)| m.to_string()));
                         let movable = name.filter(|n| self.modules.iter().any(|m| m.name == *n && m.group != bar::TIME));
                         let held = Pressed {
+                            borrowed_keys: false,
                             out: oi,
                             at: ev.position,
                             id: t.id.clone(),
@@ -1893,11 +1973,24 @@ impl App {
                     // drop moves something
                     if let Some(held) = self.pointer.as_mut().and_then(|p| p.part.take()) {
                         if held.drag {
+                            if held.borrowed_keys {
+                                self.keys_off();
+                            }
                             self.dirty = true;
-                            if let Some(mv) = held.to {
+                            if let Some(mv) = held.to.filter(|_| {
+                                oi == held.out
+                                    && ev.position.1 >= 0.
+                                    && ev.position.1 < self.m.height as f64
+                                    && ev.position.0 >= 0.
+                                    && ev.position.0 < self.outs[oi].width as f64
+                            }) {
                                 self.moved(&mv);
                             }
-                        } else if let Some(out) = self.outs.get(held.out).filter(|_| !held.group) {
+                        } else if let Some(out) = self
+                            .outs
+                            .get(held.out)
+                            .filter(|o| !held.id.is_empty() && o.layout.hit(ev.position.0, ev.position.1) == o.layout.find(&held.id))
+                        {
                             let press = out.layout.click_on(&held.id, held.inside.0, held.inside.1, &self.levels);
                             self.act(press);
                         }

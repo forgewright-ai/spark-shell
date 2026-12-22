@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- home has a larger touch target on the bar. open more to reach controls that no longer fit.
+- drag a dotted grip or use the bar settings to move a control earlier or later.
+
 ## v0.233.2
 
 - unlock uses the same touch keyboard as login, including the number pad for a pin.

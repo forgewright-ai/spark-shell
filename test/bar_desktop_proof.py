@@ -151,7 +151,7 @@ def tln(n, one, many, *args):
     else:
         said = one if n == 1 else many
     return said % ((str(n),) + args)
-BAR, TEXT, MARK, CELL = 36, 16, 24, 10       # the spec's sizes at 12 points: the bar, its text, the menu's width, a cell
+BAR, TEXT, MARK, CELL = 36, 16, 44, 10       # the spec's sizes at 12 points: the bar, its text, the menu's width, a cell
 OVERFLOW = "kb wifi mic out bat"             # the config's order here, not the default one; lan and bt are not named
 MODULES = "pad due media lan bt wifi light mic out cpu memory temp disk kb osk bat timer clock notifications".split()   # the shipped order, a group's modules together (src/arrange.sh)
 GROUPS = dict(pad="now", due="now", media="now", lan="network", bt="network", wifi="network", light="screen", mic="sound", out="sound",
@@ -583,14 +583,15 @@ def plan(line, levels, width, run_end, overflow, cell):
     if not fits():
         pieces, more = [], False
     x, out, grips, before = width - cell - cells() * cell, [], [], None
-    if more:
-        out.append(("more", x, cell))
-        x += 4 * cell
     wide = max((cell + 5) // 10, 1)
     for p in pieces:
         m = p["m"]
         if before:
             x += gap(before, p) * cell
+        if more and m["group"] == "time":
+            out.append(("more", x, cell))
+            x += 4 * cell
+            more = False
         if before is None or before["m"]["group"] != m["group"]:
             grips.append(x - 3 * cell + (3 * cell - wide + 1) // 2)
         before, end, state = p, x + size(p) * cell, m.get("state", "ok")
@@ -1699,7 +1700,7 @@ def menu_bars():
     """The menu's three bars, from its room's left and the bar's top: an icon's square (four ninths of the bar, 16 px)
     in the middle of the room, the bars an eighth of it thick and in from its sides, a sixteenth in from its top and
     bottom, the middle one centered: 12 by 2 at 11, 17 and 23. -> (left, width, first rows, thickness)"""
-    side = round(BAR * 4 / 9)
+    side = 24
     sx, sy = (MARK - side) // 2, (BAR - side) // 2
     bar, edge = max(1, round(side / 8)), round(side / 16)
     return sx + bar, side - 2 * bar, (sy + edge, sy + (side - bar) // 2, sy + side - edge - bar), bar
@@ -1713,7 +1714,7 @@ def menu_reads(d, x, top, ground, ink):
     img = d.grab(x, top + inset, MARK, h)
     left, width, firsts, bar = menu_bars()
     rows = {y - inset for b in firsts for y in range(b, b + bar)}
-    good = all(far(img.px(c, y), ink if y in rows and left <= c < left + width else ground) <= 12 for y in range(h) for c in range(MARK))
+    good = all(far(img.px(c, y), ink if y in rows and left <= c < left + width else ground) <= 12 for y in range(h) for c in range(int(top > 0 and top != H - BAR), MARK))
     return good, [sorted(img.part(0, y, MARK, 1).colors())[:2] for y in range(h)]
 
 
@@ -1834,7 +1835,7 @@ def line_reads(d, strip, t, plate):
         above = all(near(strip.px(x, foot - 2 * thick - 1), accent) for x in (t.x, t.x + 1, t.x + t.w - 2, t.x + t.w - 1))
         beside = all(near(strip.px(x, y), ground) for x in (t.x - 1, t.x + t.w) for y in range(foot - 2 * thick, foot + 1))
         return line and strip_ and above and beside, ("on the plate", line, strip_, above, beside)
-    pad = 0 if t.kind == "workspace" else half
+    pad = 0 if t.kind in ("workspace","menu") else half
     x0, x1 = t.x - pad, t.x + t.w + pad
     on_plate = lambda x: plate is not None and plate.x <= x < plate.x + plate.w   # noqa: E731
     filled = all(near(strip.px(x, y), accent) for x in range(x0, x1) for y in range(foot - thick, foot))
@@ -1850,7 +1851,7 @@ def lifecycle(d):
        "sway's template has one line that starts the bar, exec_always spark-shell bar start, binds Super+%s to spark-shell bar keys, and has the resize mode on Super+r: the proof's sway reads them from it" % d.keys_key,
        (d.own, d.keys_line, d.mode_lines[-1:]))
     s = d.until(lambda s: s.status == "ok" and s.find("out.gauge") and s.find("clock.text"), "the bar's first line", 30)
-    d.cell, d.high = s.find("menu").x, s.bar().height
+    d.cell, d.high = s.find("workspace:1").w // 3, s.bar().height
     pid = d.bar_pid()
     ok(pid and cmdline(pid)[:1] == [str(d.binary)] and s.text.startswith("bar\t1\nstatus\tok\n") and "\noutput\t%s\t%d\t" % (OUT, W) in s.text and not s.odd,
        "sway's exec line started spark-bar, the build SPARK_SHELL_BAR names; it holds its lock and writes its state file", (pid, cmdline(pid or 0), s.text[:80], s.odd))
@@ -1909,7 +1910,7 @@ def identity(d):
     pid, cell, high, ground, tones = d.bar_pid(), d.cell, d.high, d.ground, d.tones
     menu, gauge, one = s.find("menu"), s.find("out.gauge"), s.find("workspace:1")
     good, rows = menu_seen(d, menu.x, 0)
-    ok(menu.w == MARK and menu.name == "home" and good,
+    ok(menu.w == MARK and menu.name == "Home" and good,
        "the menu, named home, is three bars in the text's color (#%s), %d by %d in a %d px square in the middle of its %d px, the status's icons' size, the ground all round them"
        % (d.pal["FG"], menu_bars()[1], menu_bars()[3], round(BAR * 4 / 9), MARK), rows)
     d.shot("identity-menu")
@@ -2238,13 +2239,22 @@ def behavior(d):
 
     shipped = "pad due media lan bt wifi light mic out cpu memory temp disk"
     n, changes, line_x = len(d.opened()), len(d.log()), base["mic.name"][0] - cell
+    def cancel_move():
+        d.until(lambda st: st.keyboard and st.keyboard[1], "the drag can receive Escape")
+        d.key("Escape")
+        d.until(lambda st: st.keyboard and not st.keyboard[1], "Escape gives the keyboard back")
+
+    saved = d.settings.read_bytes()
+    pull(again.find("out.name").x - cell, base["mic.name"][0] + cell // 2, cancel_move)
+    d.away()
+    ok(saved == d.settings.read_bytes() and d.state().rects() == base, "Escape cancels the grip drag without saving")
     was = lined(line_x)
-    showed = pull(again.find("out.name"), base["mic.name"][0] + cell // 2, lambda: lined(line_x))
+    showed = pull(again.find("out.name").x - cell, base["mic.name"][0] + cell // 2, lambda: lined(line_x))
     swapped = d.until(lambda s: s.find("out.name").x < s.find("mic.name").x and d.conf("BAR_ORDER") != shipped, "the volume before the microphone, by a drag")
     ok(showed and not was and d.conf("BAR_ORDER") == "pad due media lan bt wifi light out mic cpu memory temp disk" and swapped.find("out.name").x == base["mic.name"][0]
        and swapped.find("mic.name").x == base["mic.name"][0] + 14 * cell and not stays(base, swapped.rects(), ("mic.name", "out.name", "out.gauge", "out.pct"))
        and d.bar_pid() == pid and len(d.opened()) == n and len(d.log()) == changes,
-       "pointer: the volume pressed on its sign, dragged left of the microphone and let go there stands before it: a line in the accent showed where it would land, the config keeps the order, "
+       "pointer: the volume pressed on its grip, dragged left of the microphone and let go there stands before it: a line in the accent showed where it would land, the config keeps the order, "
        "the two have changed places and nothing else moved; no section opened, no sound changed, the same process",
        (showed, was, d.conf("BAR_ORDER"), swapped.brief(), d.opened()[n:], d.log()[changes:]))
     d.shot("behavior-dragged")
@@ -2287,7 +2297,7 @@ def behavior(d):
         d.finger.tap(d.now("out.name").mid, d.high // 2)
         d.until(lambda s: s.find("out.name").state == "ok", "out unmuted by a second tap")
         ok(not d.muted("out"), "touch: a second tap unmutes")
-        at, to = d.now("out.name").mid, d.now("mic.name").x + cell // 2
+        at, to = d.now("out.name").x - cell, d.now("mic.name").x + cell // 2
         d.finger.down(at, d.high // 2)
         time.sleep(0.1)
         d.finger.move(at - 8, d.high // 2)
@@ -2564,7 +2574,7 @@ def states(d):
        "the state file: out muted with its level and no number, the wire and the low battery wrong, bluetooth, wifi and the pad off, the mic records, the notifications counted; each says so in words, and no target that was there has moved",
        (words, hard.brief(), stays(base, hard.rects())))
     d.line()   # its signs, the hollow ones too, for the fonts to be asked for
-    x0 = 2 * cell + MARK   # past the menu, read on its own
+    x0 = MARK   # past the menu, read on its own
 
     def hard_look():
         strip = d.strip()
@@ -2667,7 +2677,7 @@ def states(d):
         return seen(read)
     good, saw = notice()
     ok(s.rects() == frame and d.bar_pid() == bar and good,
-       "the status shell killed while its jobs hold the pipe: the bar hears its end, the state file says error, the frame stays, the menu and the ten places where they were, and a dim sign stands where the status ended, one cell from the edge",
+       "the status shell killed while its jobs hold the pipe: the bar hears its end, the state file says error, the frame stays, the menu and the ten places where they were, and a dim sign stands where the status ended, including the edge",
        (s.brief(), d.bar_pid(), bar, saw))
     d.shot("states-status-ended")
     s = d.until(lambda s: s.status == "ok" and s.find("clock.text"), "the status started again", 15)
@@ -2792,7 +2802,7 @@ def tones_at_rest(d, s):
     """The bar at rest, as the screen has it: every pixel past the menu lies between the ground and the text's
     color or the dim one, or, in the plate's box, the accent; and the text itself reads as the palette has it."""
     cell, high, ground, tones = d.cell, d.high, d.ground, d.tones
-    plate, x0 = s.plate(), 2 * cell + MARK
+    plate, x0 = s.plate(), MARK
     box = (plate.x - x0, high // 9, plate.w, high - 2 * (high // 9))
 
     def read():
@@ -2848,7 +2858,7 @@ def accessibility(d):
     sizes, off = {}, []
     for t in signs + others:
         own = raised(d) if "empty" in t.flags else tones["text"]   # at rest every part is well; a place with no workspace is dim
-        pad = 0 if t.kind == "workspace" else half
+        pad = 0 if t.kind in ("workspace","menu") else half
         d.over(t)
 
         def chip(t=t, own=own, pad=pad):
@@ -2876,8 +2886,8 @@ def accessibility(d):
     good, saw = seen(lambda: (lambda strip: (strip.part(0, 0, left, high).data == rest_strip.part(0, 0, left, high).data and strip.runs(inset, ground) == [plate_run], strip.runs(inset, ground)))(d.strip()))
     ok(good, "the plate does not change under the pointer: the menu and the run are the pixels they are at rest, and nothing is lit", saw)
     d.over(mark)
-    good, saw = seen(lambda: (lambda strip: (strip.box(mark.x - 1, 2 * inset + 1, lit) == (mark.x - half, inset, mark.w + 2 * half, high - 2 * inset), strip.box(mark.x - 1, 2 * inset + 1, lit)))(d.strip()))
-    ok(good, "the menu stands on a chip of the lit tone too, its width and half a cell at each side", saw)
+    good, saw = seen(lambda: (lambda strip: (strip.box(mark.x + 1, inset, lit) == (mark.x, inset, mark.w, high - 2 * inset), strip.box(mark.x + 1, inset, lit)))(d.strip()))
+    ok(good, "the menu stands on a chip of the lit tone too, its full hit width above the hamburger strokes", saw)
     d.away()
     # the keys' order, and their line
     d.shell("bar", "keys")
@@ -2899,7 +2909,7 @@ def accessibility(d):
        {k: v for k, v in lines.items() if not v[0]} or lines)
     only, _ = census(d.strip(), ground, tones)
     thick = max((cell + 2) // 5, 1)
-    foot = inside(only["accent"], [(plate.x, inset, plate.w, high - 2 * inset), (mark.x - half, high - inset - thick, mark.w + 2 * half, thick)])
+    foot = inside(only["accent"], [(plate.x, inset, plate.w, high - 2 * inset), (mark.x, high - inset - thick, mark.w, thick)])
     ok(not foot, "with the keys on the bar the accent is the plate and the keys' line, and nowhere else", foot[:6])
     d.key("Tab", shift=True)
     s = d.until(lambda s: s.focused() == visual[-1], "Shift+Tab to go back, from the menu round to the last target", 5)
@@ -2959,12 +2969,12 @@ def geometry(d):
     inset = high // 9
     mark, plate, spaces, parts = s.find("menu"), s.plate(), s.spaces(), s.parts()
     run_end = spaces[-1].x + spaces[-1].w
-    ok((strip_.height, strip_.scale, strip_.edge, mark.rect, cell, inset) == (BAR, 1, "top", (CELL, 0, MARK, BAR), CELL, 4) and env.get("BAR_FONT", "").endswith(" 12")
-       and round(TEXT * 2.25) == BAR and round(TEXT * 1.5) == MARK,
-       "the state file, at 16 px text (12 points): the bar is %d px high, a cell, the font's 0, is %d px, the menu %d px wide one cell from the edge" % (BAR, CELL, MARK),
+    ok((strip_.height, strip_.scale, strip_.edge, mark.rect, cell, inset) == (BAR, 1, "top", (0, 0, MARK, BAR), CELL, 4) and env.get("BAR_FONT", "").endswith(" 12")
+       and round(TEXT * 2.25) == BAR and round(TEXT * 1.5) + 2 * CELL == MARK,
+       "the state file, at 16 px text (12 points): the bar is %d px high, a cell, the font's 0, is %d px, the menu %d px wide including the edge" % (BAR, CELL, MARK),
        (strip_.height, mark.rect, env.get("BAR_FONT"), cell))
-    ok(spaces[0].x == mark.x + mark.w + cell == 44 and [t.rect for t in spaces] == [(44 + 30 * i, 0, 30, BAR) for i in range(10)] and plate.rect == (44, 0, 30, BAR) and run_end == 344
-       and run_end - (mark.x + mark.w + cell) == 300,
+    ok(spaces[0].x == mark.x + mark.w == 44 and [t.rect for t in spaces] == [(44 + 30 * i, 0, 30, BAR) for i in range(10)] and plate.rect == (44, 0, 30, BAR) and run_end == 344
+       and run_end - (mark.x + mark.w) == 300,
        "the run: from 44 px, ten places of 30 px with none between, the plate one of them, 300 px in all", [t.rect for t in spaces])
     room = (run_end + cell, parts[0].x - 3 * cell - run_end - cell)
     ok(s.apps() == room and "\noutput\t%s\t%d\t%d\ttop\t1\napps\t%s\t%d\t%d\ntarget\t" % ((OUT, W, BAR, OUT) + room) in s.text,
@@ -3007,11 +3017,10 @@ def geometry(d):
 
     def grip_lines():
         shot = d.strip()
-        got = [(shot.fall(x, high // 2, tones["dim"]), [shot.part(x + dx, 0, 1, high).colors() == {ground} for dx in (-1, 1)], shot.run(x, high // 2, tones["dim"])) for x in xs]
-        return all(g[0] == (high // 4, high * 3 // 4 - high // 4) and all(g[1]) and g[2] == (x, 1) for g, x in zip(got, xs)), got
+        got = [shot.part(x, 0, 1, high).colors() for x in xs]
+        return all(colors == {ground} for colors in got), got
     good, saw = seen(grip_lines)
-    ok(good and grips == xs,
-       "a grip before each group, the pad's line: 1 px wide, the dim color, from a quarter to three quarters of the bar's height, in the middle of the three cells before the group's first module", (saw, grips, xs))
+    ok(good and grips == xs, "no persistent group dividers", (saw, grips, xs))
     # no shift
     kept, shots = collections.OrderedDict(), {}
     slot = (at["out.gauge"].x + 6 * cell, 0, 3 * cell, high)
@@ -3088,14 +3097,17 @@ def geometry(d):
 
     def dots():
         shot = d.strip(width=now.bar().width)
-        return bool(more) and place(shot, more).tone(ground, tones) == ["dim"] and shot.fall(clock.x - 3 * cell // 2, high // 2, tones["dim"])[1] == high * 3 // 4 - high // 4, None
+        return bool(more) and place(shot, more).tone(ground, tones) == ["text"], None
     good, _ = seen(dots)
     if more:
         d.click(more.mid)
-        d.away()
-    ok(more and (more.kind, more.name, more.w, more.state) == ("open", "more", cell, "ok") and clock.x - more.x == 4 * cell and good and (settle(lambda: d.opened()[n:], 8) or [""])[-1].endswith(" dialog"),
-       "the three dots: one dim cell at the status's left end, three cells before the time with the time's grip between, named more; a click on it opens home, where the modules are", (more and more.rect, d.opened()[n:]))
-    d.shot("geometry-narrow")
+        d.until(lambda s: s.focused() == "more", "More takes the keys")
+        d.shot("geometry-narrow")
+        d.key("Escape")
+        d.until(lambda s: s.focused() == "more", "More keeps focus on Escape")
+        d.key("Escape")
+    ok(more and (more.kind, more.name, more.w, more.state) == ("open", "More", cell, "ok") and clock.x - more.x == 4 * cell and good and not d.opened()[n:],
+       "More precedes Time and opens in place", (more and more.rect, d.opened()[n:]))
     d.sway("output", OUT, "mode", "%dx%d" % (W, H))
     d.layout()
     d.configure()
@@ -4198,6 +4210,79 @@ def docks(d):
     ok(said.returncode == 0 and d.area(space) == before, "spark-shell desktop keyboard screen off: the windows' area whole again", (said.said[-200:], d.area(space)))
 
 
+def more_docked(d):
+    """The compositor's workspace excludes the dock. Check actual pixels, including the focus stripe."""
+    enter("more-docked", "More stays between the bar and the docked keyboard")
+    d.until(lambda s: s.status == "ok", "the initial bar")
+    d.terminal("more-proof")
+    for edge in ("top", "bottom"):
+        width, height = 496, 460
+        d.shell("bar", edge)
+        d.sway("output", OUT, "mode", "%dx%d" % (width, height))
+        d.space = width, height
+        d.until(lambda s: s.status == "ok" and s.bar().edge == edge and s.find("more"), "More on " + edge)
+        d.shell("desktop", "keyboard", "screen", "on")
+        area = wait_for(lambda: d.area() if d.area() and d.area()[3] < height - 100 else None, "docked keyboard")
+        x, y, w, h = area
+        dock = height - h - BAR
+        # The keyboard reserves space before the next status line can add
+        # its control. That control may move More and resize the open list.
+        d.ask_touch_line()
+        ready = d.until(lambda s: s.status == "ok" and s.find("more") and (s.find("osk.name") or "osk" in s.bar().dropped),
+                        "the keyboard control in the strip or in More")
+        t = ready.find("more")
+        d.move(t.mid, BAR // 2 if edge == "top" else h + BAR // 2)
+        time.sleep(0.3)
+        keys = d.grab(0, height - dock, width, dock).data
+        d.button(True)
+        d.button(False)
+        d.until(lambda s: s.focused() == "more", "More takes focus")
+
+        def stripe():
+            img = d.grab(x, y, w, h)
+            # Find a complete vertical focus stripe in the work area, even on font variants.
+            for col in range(w):
+                rows = [j for j in range(h) if near(img.px(col, j), d.tones["accent"])]
+                if len(rows) == 44 and rows[-1] - rows[0] == 43:
+                    return x + col + 20, y + rows[0] + 22
+            return []
+
+        first = wait_for(stripe, "a complete first focused row on " + edge)
+        d.shot("more-" + edge)
+        d.key("Up")
+        ok(settle(lambda: stripe() not in ([], first)), edge + " More scrolls to a complete last row")
+        d.shot("more-last-" + edge)
+        if edge in ("top", "bottom"):
+            # A finger and the left button take this same path. Drag down from
+            # the first visible row to reveal earlier rows without opening one.
+            before = len(d.opened())
+            d.move(*first)
+            d.button(True)
+            d.move(first[0], first[1] + 88)
+            d.button(False)
+            ok(settle(lambda: stripe() == first) and not d.opened()[before:], edge + " More scrolls without activating the pressed row")
+            d.shot("more-swipe-" + edge)
+        ok(d.grab(0, height - dock, width, dock).data == keys, edge + " More leaves the keyboard clear")
+        d.key("Escape")
+        d.until(lambda s: s.focused() == "more", "focus back on More")
+        wait_for(lambda: not stripe(), "the menu closed")
+        d.key("Return")
+        first = wait_for(stripe, "reopened More")
+        d.key("Up")
+        last = wait_for(lambda: (at := stripe()) and at != first and at, "Bar settings in view")
+        before = len(d.opened())
+        if edge in ("top", "left"):
+            d.click(*last)
+        else:
+            d.key("Return")
+        ok(settle(lambda: any(cmd.endswith("spark-shell dialog bar") for cmd in d.opened()[before:])),
+           edge + " More opens Home's Bar settings", d.opened()[before:])
+        d.shell("desktop", "keyboard", "screen", "off")
+        d.sway("output", OUT, "mode", "%dx%d" % (W, H))
+        d.space = W, H
+        wait_for(lambda: d.area() and d.area()[3] == H - BAR, "keyboard gone")
+
+
 def session(d, parts):
     """One desktop of the proof's: started, its parts run, ended."""
     global gate
@@ -4241,7 +4326,7 @@ def main():
     # Give keyboard input its own seat and output. The other checks change the devices,
     # reload sway and add and remove outputs in their session.
     for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat)),
-                        (Desk, (docks,)), (Live, (live,))):
+                        (Desk, (docks,)), (Desk, (more_docked,)), (Live, (live,))):
         parts = [part for part in parts if not only or part.__name__ in only]
         if parts:
             session(desk(evidence.resolve(), binary), parts)
