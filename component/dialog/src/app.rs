@@ -4637,7 +4637,9 @@ impl App {
                             p.rows
                                 .rows
                                 .iter()
-                                .filter(|r| r.tool.as_ref().is_some_and(|t| t.name == tool) && (l != "layout" || saved_layout(r, &|w| spark_theme::lang::tr(w))))
+                                .filter(|r| {
+                                    r.tool.as_ref().is_some_and(|t| t.name == tool) && (l != "layout" || saved_layout(r, &|w| spark_theme::lang::tr(w)))
+                                })
                                 .map(|r| r.text.to_lowercase())
                                 .collect()
                         })
