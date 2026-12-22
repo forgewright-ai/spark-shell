@@ -1,6 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the editor: which one opens a text file, and the line sway runs to open it (files and notes call it)
 # sets: EDITORS_PLAIN
+# reads: NOTES_DIR
 editor_entry() {   # -> PROGRAM<tab>EXEC<tab>yes|no (runs in a terminal) for the text/plain desktop entry, read once; false without one
     if [ -z "${_EDITOR_ENTRY_SEEN:-}" ]; then
         _EDITOR_ENTRY_SEEN=yes; _EDITOR_ENTRY=''

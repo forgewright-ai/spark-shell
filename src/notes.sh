@@ -3,7 +3,7 @@
 # folders and the files; notes keeps the floor and its check, a new note, the short form, the search group and the
 # four tools. A note is named by its path under the notes folder, its title is its file name
 # sets: NOTES_DIR
-# reads: NL PANEL_SEP TMP
+# reads: NL PANEL_SEP REPO TMP
 NOTES_DIR=$HOME/notes
 notes_floor_make() {   # -> the notes folder there: made 0700 when missing, never changed when it is; false with the line when its name is taken by no folder
     [ ! -d "$NOTES_DIR" ] || return 0   # a link to a folder is one too
