@@ -36,7 +36,7 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
     [ "$MODE" != dry ] || theme_dry_takes "$@"
     themes_settle
     case ${1:-show} in
-        --login) [ "$#" = 1 ] || return 1; theme_locked login_refresh; return ;;
+        --login|--login-follow|--login-separate) [ "$#" = 1 ] || return 1; theme_locked login_refresh "$1"; return ;;
         show) [ $# -le 1 ] || refuse_in theme "show takes no word"; theme_show; return ;;
         list) [ $# -le 1 ] || refuse_in theme "list takes no word"; theme_list; return ;;
         export) if [ $# -gt 1 ] || [ -z "$(theme_kind export)" ]; then

@@ -105,7 +105,8 @@ power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
             echo "suspending"
             if [ "$_pt" = systemd ]; then systemctl suspend >/dev/null 2>&1; else sudo -n /usr/bin/zzz >/dev/null 2>&1; fi || { echo "$(tl 'the machine did not suspend')"; return 1; } ;;
         logout) wm_up || { echo "log out is the desktop's: Super+Shift+e"; return 1; }
-            echo "$(tl 'logging out')"; wm_exit >/dev/null 2>&1 || { echo "$(tl '%s did not exit' "$WM_NAME")"; return 1; } ;;
+            wm_exit >/dev/null 2>&1 || { echo "$(tl '%s did not exit' "$WM_NAME")"; return 1; }
+            echo "$(tl 'logging out')" ;;
         restart|shutdown) _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
             _pc=reboot; _pw=restarting; [ "$1" = restart ] || { _pc=poweroff; _pw="shutting down"; }
             if [ "$_pt" = systemd ]; then _po=$(systemctl "$_pc" 2>&1) || { echo "$(tl 'could not: %s' "$(printf '%s\n' "$_po" | grep . | tail -1 | scrub_text)")"; return 1; }   # logind refuses while another login is open

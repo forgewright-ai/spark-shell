@@ -226,7 +226,7 @@ tool_spec_sound() {   # the out and mic tools
 }
 tool_spec_theme() {   # the theme tools
     case $1 in
-        theme_login)       _ts=theme _ta=login _th=opa _tt='update login theme' _td='Use the desktop theme on the login screen. A terminal asks for administrator approval.' ;;
+        theme_login)       _ts=theme _ta=login _tp=mode _tk='follow|separate|retry' _th=opa _tt='update login theme' _td='An administrator chooses which account sets sign-in colors. Retrying an update does not open a terminal.' ;;
         theme_palette)     _ts=theme _ta='=' _tp=name _tk=${THEME_ENUM_NOW:-$(theme_enum)} _th=i _tt='theme NAME' _td='Use a palette everywhere, a saved theme, a look from the last ten, or none. A near name, heard or typed, is the nearest palette: groove box dark is gruvbox-dark.' ;;
         theme_copy_color)  _ts=theme _ta=copy-color _tp=name _tk=string _te='key:name' _th=f _tt='copy palette color' _td='Copy one hex color from a theme to the clipboard.' ;;
         theme_export_palette) _ts=theme _ta=export-palette _tp=name _tk=string _te="format:$TERM_PALETTE_FORMATS" _th=f _tt='export terminal palette' _td='Save a theme'"'"'s colors for the chosen terminal in the downloads folder.' ;;

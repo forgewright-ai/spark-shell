@@ -449,6 +449,18 @@ fn blit_rows(buf: &mut Buffer, part: &Buffer, x: u16, from: u16, to: u16) {
 /// resting on the window changes nothing drawn: a row lights by a key or a click, and its shape alone says
 /// where a click acts.
 pub fn draw(app: &App, pal: &Palette, clock: &str, buf: &mut Buffer) -> Drawn {
+    if app.logging_out() {
+        let (w, h) = (buf.area.width, buf.area.height);
+        let words = spark_theme::lang::tr("logging out");
+        let x = w.saturating_sub(cells(&words) as u16) / 2;
+        if w > 0 && h > 0 {
+            buf.set_string(x, h / 2, &words, Style::default().fg(pal.fg).bg(pal.surface));
+        }
+        return Drawn {
+            alone: true,
+            ..Drawn::default()
+        };
+    }
     draw_layout(app, pal, clock, buf)
 }
 

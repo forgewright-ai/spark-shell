@@ -12444,8 +12444,8 @@ msgstr "a tela de login está com o tema atual"
 msgid "the login screen is not waiting for a theme update"
 msgstr "não há atualização de tema pendente para a tela de login"
 
-msgid "Use the desktop theme on the login screen. A terminal asks for administrator approval."
-msgstr "Use o tema da área de trabalho na tela de login. Um terminal pede autorização de administrador."
+msgid "An administrator chooses which account sets sign-in colors. Retrying an update does not open a terminal."
+msgstr "Só é preciso autorização de administrador para mudar qual conta fornece as cores de entrada. Você pode tentar atualizar de novo sem abrir um terminal."
 
 msgid "floating keyboard band"
 msgstr "barra do teclado flutuante"
@@ -12458,3 +12458,51 @@ msgstr "barra do teclado ESTADO"
 
 msgid "Show or hide the band for dragging the floating keyboard."
 msgstr "Mostre ou oculte a barra para arrastar o teclado flutuante."
+
+msgid "Use this account's theme at sign-in?"
+msgstr "Usar o tema desta conta na tela de login?"
+
+msgid "Use this account's theme at sign-in"
+msgstr "Usar o tema desta conta na tela de login"
+
+msgid "use this account"
+msgstr "usar esta conta"
+
+msgid "An administrator must approve once in a terminal. Everyone will see this account's colors on a solid background."
+msgstr "Um administrador precisa aprovar uma vez no terminal. Todos verão as cores desta conta sobre um fundo liso."
+
+msgid "Keep the current sign-in colors separate?"
+msgstr "Manter as cores atuais da tela de login separadas?"
+
+msgid "keep separate"
+msgstr "manter separado"
+
+msgid "An administrator must approve in a terminal. Future desktop changes will leave sign-in alone."
+msgstr "Um administrador precisa aprovar no terminal. Alterações futuras da área de trabalho não afetarão a tela de login."
+
+msgid "Sign-in unchanged. Retry in Theme > Sign-in."
+msgstr "A tela de login não mudou. Tente de novo em Tema > Login."
+
+msgid "Sign-in colors updated"
+msgstr "Cores da tela de login atualizadas"
+
+msgid "Sign-in uses separate colors"
+msgstr "A tela de login usa cores próprias"
+
+msgid "Sign-in"
+msgstr "Login"
+
+msgid "Separate"
+msgstr "Separado"
+
+msgid "Keep separate"
+msgstr "Manter separado"
+
+msgid "Retry sign-in colors"
+msgstr "Tentar aplicar as cores de login novamente"
+
+msgid "Retry sign-in colors?"
+msgstr "Tentar aplicar as cores de login novamente?"
+
+msgid "retry"
+msgstr "tentar novamente"

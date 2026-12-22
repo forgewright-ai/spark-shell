@@ -911,6 +911,14 @@ layout_capture() {   # layout_capture screen|area|window [--wait N]
     # shellcheck disable=SC2088   # the path as you read it, a tilde and all
     echo "~/${_f#"$HOME"/}$_c"
 }
+layout_cleanup() {
+    sound_stop
+    memory_stop
+    semantic_stop
+    notify_stop
+    jobs_end
+    machine_rm now
+}
 layout_start() {   # layout_start PENDING -- sway on this console, PENDING a layout's words
     pending=$1
     [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
@@ -940,24 +948,54 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     # the console blank and its cursor hidden as sway takes it (#a2-sign-in-blink): what was printed here never shows again at the
     # logoff, and no cursor blinks between the two screens. Only here, past every refusal: a desktop that never starts keeps
     # its shell readable, the cursor back on every way out
+    _managed_ground=''
     if [ "${TERM:-}" = linux ]; then
-        login_console_ground || :
+        _managed_ground=$(login_console_ground) || _managed_ground=''
+        printf '%s' "$_managed_ground"
         printf '\033[2J\033[H\033[?25l'; CURSOR_AWAY=1   # core's EXIT trap shows it again, a signal too
     fi
-    # shellcheck disable=SC2086   # the -u words and the bus, split on purpose: sway and all it starts read the file, never a key from this login
-    wm_start $CONFIG_UNSET $_bus 2>"$log_dir/$WM_NAME.log" || st=$?
-    sound_stop
-    memory_stop
-    semantic_stop
-    notify_stop   # the server is this desktop's: the next one starts its own
-    jobs_end   # a job of this session stops, and what it wrote goes
-    machine_rm now
+    # Keep tty1 clean even if a child writes to stdout during teardown.
+    # Other consoles still belong to their shells.
+    if [ -n "$_managed_ground" ]; then
+        # A foreground wait defers traps until Sway exits. Wait explicitly
+        # so Apply can recolor the covered console before DRM releases it.
+        export SPARK_LOGIN_VT=$$
+        trap '_repaint=1' WINCH
+        {
+            # shellcheck disable=SC2086
+            wm_start $CONFIG_UNSET $_bus <&3 3<&- >"$log_dir/$WM_NAME.log" 2>&1 &
+            _wm=$!
+        } 3<&0
+        while :; do
+            _repaint=''
+            st=0; wait "$_wm" || st=$?
+            [ -n "$_repaint" ] && [ "$st" -gt 128 ] || break
+            _now=$(login_console_ground) || _now=''
+            if [ -n "$_now" ] && [ "$_now" != "$_managed_ground" ]; then
+                _managed_ground=$_now
+                printf '%s\033[2J\033[H\033[?25l' "$_managed_ground"
+            fi
+        done
+        trap - WINCH
+        # Apply may already have changed slot zero under Sway. Never
+        # replay the old login color when the compositor lets go.
+        printf '\033[2J\033[H\033[?25l'
+    else
+        # shellcheck disable=SC2086
+        wm_start $CONFIG_UNSET $_bus 2>"$log_dir/$WM_NAME.log" || st=$?
+    fi
+    if [ -n "$_managed_ground" ]; then
+        # Keep routine cleanup off tty1. A failed launch still returns a usable console.
+        layout_cleanup >>"$log_dir/$WM_NAME.log" 2>&1
+    else layout_cleanup; fi
     # a desktop that ran and then crashed ends the login as leaving it does: its screen may have been locked, and the
     # shell under it is open to whoever sits there. One that never came up keeps its shell, for the reason to be read
     [ "$st" = 0 ] || [ $(( $(date +%s) - _started )) -lt 10 ] || st=0
     if [ "${TERM:-}" = linux ]; then   # a desktop that ran: the console blank as the login screen comes back; one that never came up: the cursor back alone
         if [ "$st" != 0 ]; then printf '\033[?25h'
-        elif login_console_ground; then printf '\033[2J\033[H\033[?25l'
+        elif [ -n "$_managed_ground" ]; then
+            _now=$(login_console_ground) || _now=''
+            if [ -n "$_now" ] && [ "$_now" != "$_managed_ground" ]; then printf '%s\033[2J\033[H' "$_now"; fi
         else printf '\033[2J\033[H\033[?25h'; fi
         CURSOR_AWAY=''
     fi

@@ -15,11 +15,25 @@ if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
     [ -d "$XDG_RUNTIME_DIR" ] && [ -O "$XDG_RUNTIME_DIR" ] && [ ! -L "$XDG_RUNTIME_DIR" ] || { echo "spark-shell login: $XDG_RUNTIME_DIR belongs to another account" >&2; exit 1; }
     export XDG_RUNTIME_DIR
 fi
+config=/@LOGIN_ETC@/sway.conf
+unset SPARK_LOGIN_COLORS
+if [ -f /@LOGIN_ETC@/colors ]; then
+    set -f
+    # The helper emits nine RGB triples.
+    # A missing helper or unreadable data keeps the installed appearance.
+    set -- $(python3 -I -S /@LOGIN_ETC@/colors.py session 2>/dev/null)
+    if [ "$#" = 9 ]; then
+        config=$XDG_RUNTIME_DIR/login-colors.conf
+        export SPARK_LOGIN_COLORS="$*"
+    fi
+    set +f
+fi
 # The virtual console is briefly visible between the two sway sessions.
 # Its slot zero can be dark even for a light theme. Change only this tty.
 if [ -t 1 ] && [ -r /@LOGIN_ETC@/foot.ini ]; then
     ground=$(sed -n 's/^background=\([0-9A-Fa-f]\{6\}\)$/\1/p' /@LOGIN_ETC@/foot.ini)
+    [ -z "${SPARK_LOGIN_COLORS:-}" ] || ground=$1
     [ "${#ground}" != 6 ] || printf '\033]P0%s' "$ground"
 fi
 printf '\033[2J\033[H\033[?25l'
-exec sway -c /@LOGIN_ETC@/sway.conf >"$XDG_RUNTIME_DIR/login.log" 2>&1
+exec sway -c "$config" >"$XDG_RUNTIME_DIR/login.log" 2>&1

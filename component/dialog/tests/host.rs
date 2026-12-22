@@ -2081,17 +2081,17 @@ fn a_model_picked_is_reviewed_first_and_the_draft_waits() {
 }
 
 #[test]
-fn a_theme_pick_offers_login_only_as_a_separate_personal_step() {
-    for (pending, protected, accept) in [(false, true, false), (true, false, false), (true, true, false), (true, true, true)] {
+fn a_theme_pick_never_prompts_for_system_changes() {
+    for pending in [false, true] {
         let (mut app, rx, tx) = app_with(&["theme"]);
         let calls = Arc::new(Mutex::new(Vec::new()));
         let seen = calls.clone();
         let tools = json!([
             {"name":"theme_palette","title":"theme NAME","inputSchema":{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]},"annotations":{"destructiveHint":false}},
             {"name":"theme_login","title":"update login theme","inputSchema":{"type":"object","properties":{},"additionalProperties":false},"annotations":{"destructiveHint":false},
-             "_meta":{"spark-shell/person":true,"spark-shell/approval":protected,"spark-shell/opens":true}}
+             "_meta":{"spark-shell/person":true,"spark-shell/approval":true,"spark-shell/opens":true}}
         ]);
-        let rows = json!({"title":"theme","rows":[{"id":"theme:light","sign":"ring","text":"light","tool":{"name":"theme_palette","arguments":{"name":"light"}},"more":[],"columns":[],"children":null}],"short":[]});
+        let rows = json!({"title":"theme","rows":[{"id":"theme:light","quiet":!pending,"sign":"blank","text":"light","tool":{"name":"theme_palette","arguments":{"name":"light"}},"more":[],"columns":[],"children":null}],"short":[]});
         app.servers.push(stub(
             0,
             "theme",
@@ -2104,7 +2104,7 @@ fn a_theme_pick_offers_login_only_as_a_separate_personal_step() {
                     let answer = if v["params"]["name"] == "theme_login" {
                         json!({"status":"succeeded","opened":true})
                     } else {
-                        json!({"status":"succeeded","receipt":"light","palette":{"HEX_FG":"52636a","PANEL_BG":"fdf6e3"},"loginUpdate":pending})
+                        json!({"status":"succeeded","receipt":"light is on\nSign-in colors updated","palette":{"HEX_FG":"52636a","PANEL_BG":"fdf6e3"},"loginUpdate":pending})
                     };
                     send(result(&v["id"], json!({"content":[],"structuredContent":answer,"isError":false})));
                 }
@@ -2117,24 +2117,53 @@ fn a_theme_pick_offers_login_only_as_a_separate_personal_step() {
         app.enter();
         assert!(pump(&mut app, &rx, |a| a.palette.is_some()));
         assert_eq!(calls.lock().unwrap().len(), 1);
-        assert_eq!(
-            matches!(&app.mode, Mode::Confirm(step) if step.call.name == "theme_login"),
-            pending && protected
-        );
-        if pending && protected {
-            assert_eq!(app.sel, 1, "keep working is the safe default");
-            if accept {
-                app.sel = 0;
-            }
-            app.enter();
-            assert!(pump(&mut app, &rx, |a| a.running.is_none()));
-            let sent = calls.lock().unwrap();
-            assert_eq!(sent.len(), if accept { 2 } else { 1 });
-            if accept {
-                assert_eq!(sent[1]["name"], "theme_login");
-                assert_eq!(sent[1]["arguments"], json!({}));
-            }
-            assert_eq!(app.palette.as_ref().unwrap()["PANEL_BG"], "fdf6e3");
+        assert!(app.reply.as_ref().is_some_and(|r| r.text.contains("Sign-in colors updated")));
+        assert_eq!(app.mode, Mode::Normal);
+        assert_eq!(app.palette.as_ref().unwrap()["PANEL_BG"], "fdf6e3");
+    }
+}
+
+#[test]
+fn logout_keeps_the_question_until_acknowledged_and_restores_on_failure() {
+    for refused in [true, false] {
+        let (mut app, rx, tx) = app_with(&["power"]);
+        let tools =
+            json!([{"name":"power_logout","title":"power logout","inputSchema":{"type":"object","properties":{}},"annotations":{"destructiveHint":true}}]);
+        let rows = json!({"title":"power","rows":[{"id":"power:logout","sign":"blank","text":"logout","tool":{"name":"power_logout","arguments":{}},"more":[],"columns":[],"children":null}],"short":[]});
+        app.servers.push(stub(
+            0,
+            "power",
+            Box::new(move |v, send| {
+                if let Some(r) = ordinary("power", v, &tools, &rows) {
+                    return send(r);
+                }
+                if v["method"] == "tools/call" {
+                    send(result(
+                        &v["id"],
+                        json!({"content":[{"type":"text","text":"sway did not exit"}],"isError":refused}),
+                    ));
+                }
+            }),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        at_row(&mut app, View::Section(0), 0);
+        app.enter();
+        assert!(matches!(app.mode, Mode::Confirm(_)));
+        app.escape();
+        assert!(!app.logging_out());
+        app.enter();
+        app.sel = 0;
+        app.enter();
+        assert!(app.logging_out());
+        app.escape();
+        assert!(matches!(app.mode, Mode::Confirm(_)));
+        assert!(pump(&mut app, &rx, |a| a.running.is_none()));
+        assert_eq!(app.quit, (!refused).then_some(0));
+        if refused {
+            assert_eq!(app.mode, Mode::Normal);
+            assert_eq!(app.view, View::Section(0));
         }
     }
 }
