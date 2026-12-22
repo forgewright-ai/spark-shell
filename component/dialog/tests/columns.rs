@@ -240,3 +240,43 @@ fn a_heading_is_drawn_only_with_a_row_under_it() {
         }
     }
 }
+
+/// December review, dialog-scene-5: in full screen the lit setting's next level stands at one value stop, as its own
+/// page does: a plain row's words at the options' column, though an option's name is longer than 18 letters.
+#[test]
+fn the_next_level_keeps_one_value_stop_as_its_page_does() {
+    use spark_dialog::app::Item;
+    let mut a = bar_page();
+    let bar = a.view.clone();
+    let View::Section(p) = bar else { panic!("the bar's page") };
+    let switch = serde_json::json!({"on": true,
+        "turn_on": {"name": "bar_idle", "arguments": {"state": "on"}},
+        "turn_off": {"name": "bar_idle", "arguments": {"state": "off"}}});
+    let rows = serde_json::json!({"title": "bar", "rows": [
+        {"id": "bar:idle", "sign": "blank", "text": "keep the screen on while idle", "row_kind": "switch", "switch": switch},
+        {"id": "bar:name", "sign": "blank", "text": "computer name", "columns": ["ada-desk"], "row_kind": "text",
+         "tool": {"name": "system_hostname", "arguments": {}, "ask": ["name"]}}
+    ]});
+    a.providers[p].rows = spark_dialog::model::rows(&rows.to_string()).unwrap();
+    // the bar's own page: both at one stop
+    let (w, h) = (1920.0, 1080.0);
+    let stops = |s: &scene::Scene, from: f64| {
+        let at = |t: &str| words(s).into_iter().find(|w| w.0 == t && w.1 >= from).map(|w| w.1);
+        (at("ada-desk").expect("the name's value"), at("on").expect("the switch's word") - 3.0 * M.cw)
+    };
+    let page = at(&mut a, w, h);
+    let (value, option) = stops(&page, page.lists[0].x);
+    assert_eq!(value, option, "the page's one stop");
+    // the settings' list with the bar lit: its rows as the next level, in the third column
+    a.view = View::Dest(SETTINGS_DEST);
+    a.came_from = vec![View::Home];
+    a.sel = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Setting(i) if a.setting_view(*i) == Some(View::Section(p))))
+        .expect("bar among the settings");
+    let s = at(&mut a, w, h);
+    let third = s.lists.iter().map(|l| l.x).fold(0.0, f64::max);
+    let (value, option) = stops(&s, third);
+    assert_eq!(value, option, "the next level's one stop");
+}

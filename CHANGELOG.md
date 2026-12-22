@@ -29,6 +29,7 @@
 - "3 more" under a cut page counts a note or a fact on several lines
 - A setting found from home whose value opens a list draws its arrow
 - A long value before its list's arrow ends before the arrow in a wide
+- In full screen a setting's rows beside the list stand at one value
 
 ## v0.234
 
