@@ -429,6 +429,47 @@ fn cut(n: &mut Big, places: u32) {
     }
 }
 
+/// n / 10, and the digit that falls off.
+fn tenth(n: &mut Big) -> u64 {
+    let mut rem = 0u128;
+    for limb in n.iter_mut().rev() {
+        let t = rem << 64 | *limb as u128;
+        *limb = (t / 10) as u64;
+        rem = t % 10;
+    }
+    while n.last() == Some(&0) {
+        n.pop();
+    }
+    rem as u64
+}
+
+/// A number worked in full, `scale` places in it, as an answer: rounded to PLACES places once (half away from zero),
+/// the zeros taken off its end, and refused only if what is left is past MAX_DIGITS digits.
+fn settled(mut n: Big, mut scale: u32, minus: bool) -> Result<Dec, String> {
+    if scale > PLACES {
+        cut(&mut n, scale - PLACES - 1);
+        if tenth(&mut n) >= 5 {
+            // one more: the limbs full of ones turn to zeros, and the first that is not takes the carry
+            let at = n.iter().position(|limb| *limb != u64::MAX).unwrap_or(n.len());
+            n[..at].fill(0);
+            match n.get_mut(at) {
+                Some(limb) => *limb += 1,
+                None => n.push(1),
+            }
+        }
+        scale = PLACES;
+    }
+    while scale > 0 && !n.is_empty() {
+        let mut less = n.clone();
+        if tenth(&mut less) != 0 {
+            break;
+        }
+        (n, scale) = (less, scale - 1);
+    }
+    let coef = small(&n).and_then(|c| i128::try_from(c).ok()).ok_or_else(too_large)?;
+    Dec::kept(if minus { -coef } else { coef }, scale)
+}
+
 /// The digits of a whole number (0 has one).
 fn digits(n: i128) -> u32 {
     if n == 0 {
@@ -554,32 +595,32 @@ impl Dec {
             full = times(&full, &base);
         }
         let minus = self.coef < 0 && n % 2 == 1;
-        let signed = |q: u128| i128::try_from(q).map(|q| if minus { -q } else { q }).map_err(|_| too_large());
         let scale = self.scale * n as u32;
         if exponent.coef >= 0 {
-            if scale <= PLACES {
-                return Dec::kept(signed(small(&full).ok_or_else(too_large)?)?, scale);
-            }
-            // cut to PLACES + 1 places, then rounded as a division is
-            cut(&mut full, scale - PLACES - 1);
-            return Dec::kept(signed(small(&full).ok_or_else(too_large)?)?, PLACES + 1);
+            return settled(full, scale, minus);
         }
         if full.is_empty() {
             return Err(tr("a number cannot be divided by zero"));
         }
-        // 1 / (full / 10^scale) at PLACES + 1 places: the largest q with q * full no more than 10^(scale + PLACES + 1)
+        // 1 / (full / 10^scale) at PLACES + 1 places: the largest q with q * full no more than 10^(scale + PLACES + 1),
+        // found a bit at a time; an answer of 30 digits has 43 there, under 2^192
         let top = tens(scale + PLACES + 1);
-        let fits = |q: u128| !more(&times(&big(q), &full), &top);
-        if fits(1 << 127) {
+        let fits = |q: &[u64]| !more(&times(q, &full), &top);
+        if fits(&[0, 0, 0, 1]) {
             return Err(too_large());
         }
-        let mut q = 0u128;
-        for bit in (0..127).rev() {
-            if fits(q | 1 << bit) {
-                q |= 1 << bit;
+        let mut q = [0u64; 3];
+        for bit in (0..192).rev() {
+            q[bit / 64] |= 1 << (bit % 64);
+            if !fits(&q) {
+                q[bit / 64] &= !(1 << (bit % 64));
             }
         }
-        Dec::kept(signed(q)?, PLACES + 1)
+        let mut q = q.to_vec();
+        while q.last() == Some(&0) {
+            q.pop();
+        }
+        settled(q, PLACES + 1, minus)
     }
 
     /// The square root to PLACES places (rounded down).
@@ -780,10 +821,24 @@ mod tests {
             ("5^0", "1"),
             ("1^128", "1"),
             ("12.5^2", "156.25"),
+            ("10000000000000.0000001^2", "100000000000000000002000000"),
+            ("0.1^-29", "100000000000000000000000000000"),
+            ("0.5^-99", "633825300114114700748351602688"),
+            ("(-0.5)^-99", "-633825300114114700748351602688"),
+            ("0.999999999999^-1", "1.000000000001"),
+            ("0.2^-41", "45474735088646411895751953125"),
         ] {
             assert_eq!(answer(sum).as_deref(), Some(want), "{sum}");
         }
+        // a round up that carries past 64 bits, and past 128
+        let ones = u64::MAX as u128;
+        assert_eq!(settled(big(ones * 10 + 5), PLACES + 1, false), Ok(Dec::new(ones as i128 + 1, PLACES)));
+        assert_eq!(settled(big(ones * 10 + 4), PLACES + 1, true), Ok(Dec::new(-(ones as i128), PLACES)));
+        let wide = (1u128 << 90) - 1;
+        assert_eq!(settled(big(wide * 10 + 9), PLACES + 1, false), Ok(Dec::new(1 << 90, PLACES)));
         assert_eq!(reason("0^-1").as_deref(), Some("a number cannot be divided by zero"));
+        assert_eq!(reason("0.1^-30").as_deref(), Some("the answer has more than 30 digits"));
+        assert_eq!(reason("0.5^-100").as_deref(), Some("the answer has more than 30 digits"));
         assert_eq!(reason("0.1^-31").as_deref(), Some("the answer has more than 30 digits"));
         assert_eq!(reason("0.5^-128").as_deref(), Some("the answer has more than 30 digits"));
         assert_eq!(reason("1.5^128").as_deref(), Some("the answer has more than 30 digits"));
