@@ -82,20 +82,23 @@ timer_pause() {   # timer_pause ID -- a running timer paused, a paused one going
         timer_put "$_tf" "$_tpl" "END=$(( $(date +%s) + _tpn ))" && echo "$(tl 'going on, %s left' "$(timer_words_left "$_tpn")")"
         return
     fi
-    _tpn=$((_tpe - $(date +%s))); [ "$_tpn" -gt 0 ] || { echo "$(tl 'the timer has ended')"; return 1; }
+    _tpn=$(timer_left "$_tf"); [ "$_tpn" -gt 0 ] || { echo "$(tl 'the timer has ended')"; return 1; }
     timer_put "$_tf" "$_tpl" "LEFT=$_tpn" && echo "$(tl 'paused, %s left' "$(timer_words_left "$_tpn")")"
 }
 timer_add() {   # timer_add ID MINUTES -- one minute or five more; a paused timer keeps them too, an ended one runs again for them
     case $2 in 1|5) ;; *) echo "$(tl 'a timer takes one minute or five more')"; return 1 ;; esac
     timer_file "$1" || return 1
-    [ "$(timer_left "$_tf")" -gt 0 ] || timer_room || return 1
+    _tarem=$(timer_left "$_tf")
+    [ "$_tarem" -gt 0 ] || timer_room || return 1
     _tal=$(( $(timer_value "$_tf" LENGTH) + $2 * 60 )); _tae=$(timer_value "$_tf" END)
     if [ -z "$_tae" ]; then
         _tan=$(( $(timer_value "$_tf" LEFT) + $2 * 60 ))
         timer_put "$_tf" "$_tal" "LEFT=$_tan" && echo "$(tl 'paused, %s left' "$(timer_words_left "$_tan")")"
         return
     fi
-    _tan=$(date +%s); [ "$_tae" -gt "$_tan" ] || _tae=$_tan
+    _tan=$(date +%s)
+    # A rung timer is over even if the clock moved back before its deadline.
+    if [ "$_tarem" -eq 0 ] || [ "$_tae" -le "$_tan" ]; then _tae=$_tan; fi
     _tae=$((_tae + $2 * 60))
     timer_put "$_tf" "$_tal" "END=$_tae" && echo "$(tl '%s left' "$(timer_words_left $((_tae - _tan)))")"
 }

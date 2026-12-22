@@ -343,6 +343,7 @@ pub struct State {
     pub wide_names: bool,
     checked_at: Option<std::time::Instant>,
     directories: std::collections::HashMap<String, std::time::SystemTime>,
+    probes: std::collections::HashMap<String, std::thread::JoinHandle<Option<std::time::SystemTime>>>,
     pub other_side: Side,
     pub batch: Option<Batch>,
     /// A batch's undo past the first step (App::undo): newest first.
@@ -370,6 +371,7 @@ impl Default for State {
             wide_names: false,
             checked_at: None,
             directories: Default::default(),
+            probes: Default::default(),
             other_side: Side::Right,
             batch: None,
             undo_more: vec![],
@@ -383,6 +385,22 @@ impl Default for State {
 }
 
 impl State {
+    /// Consume the last completed sample and start the next one. An error
+    /// preserves the previous timestamp so recovery can still trigger a read.
+    fn directory_changed(&mut self, path: &str) -> bool {
+        if self.probes.get(path).is_some_and(|task| !task.is_finished()) {
+            return false;
+        }
+        let sample = self.probes.remove(path).and_then(|task| task.join().ok().flatten());
+        if self.probes.len() < 2 {
+            let dir = path.to_owned();
+            if let Ok(task) = std::thread::Builder::new().spawn(move || std::fs::metadata(dir).and_then(|m| m.modified()).ok()) {
+                self.probes.insert(path.to_owned(), task);
+            }
+        }
+        sample.is_some_and(|time| self.directories.insert(path.to_owned(), time).is_some_and(|old| old != time))
+    }
+
     pub fn form(&self) -> bool {
         matches!(self.page, Page::Form(_))
     }
@@ -641,6 +659,25 @@ pub fn name_of(path: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blocked_directory_samples_are_neither_waited_on_nor_duplicated() {
+        let mut state = State::default();
+        let (release, gate) = std::sync::mpsc::channel();
+        let blocked = std::thread::spawn(move || {
+            gate.recv_timeout(std::time::Duration::from_secs(5)).ok();
+            None
+        });
+        let id = blocked.thread().id();
+        state.probes.insert("slow".into(), blocked);
+        assert!(!state.directory_changed("slow"));
+        assert_eq!(state.probes["slow"].thread().id(), id);
+        assert!(!state.directory_changed("."));
+        assert!(!state.directory_changed("another"));
+        assert!(state.probes.contains_key("."));
+        assert!(!state.probes.contains_key("another"));
+        release.send(()).unwrap();
+    }
 
     #[test]
     fn sizes_read_and_write_in_the_providers_words() {

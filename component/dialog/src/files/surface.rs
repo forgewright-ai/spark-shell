@@ -55,6 +55,7 @@ impl App {
     pub(crate) fn files_changed(&mut self, now: std::time::Instant) {
         let Some((p, uri)) = self.files_pane_view() else {
             self.files.directories.clear();
+            self.files.probes.retain(|_, task| !task.is_finished());
             return;
         };
         if self
@@ -72,22 +73,23 @@ impl App {
         self.files.checked_at = Some(now);
         let active = self.folder.as_ref().filter(|(_, u, _)| u == &uri).and_then(|(_, _, r)| r.here.clone());
         let other = self.files.other.as_ref().and_then(Pane::here);
-        let mut current = std::collections::HashMap::new();
-        for (passive, path) in [(false, active), (true, other)] {
-            let Some(path) = path else { continue };
-            let Ok(time) = std::fs::metadata(&path).and_then(|m| m.modified()) else {
+        // A network mount can block stat indefinitely. Count even obsolete
+        // probes against the two-pane limit until they finish. Never wait for
+        // a running probe, and only refresh paths that are still visible.
+        let visible = |path: &String| active.as_ref() == Some(path) || other.as_ref() == Some(path);
+        self.files.directories.retain(|path, _| visible(path));
+        self.files.probes.retain(|path, task| visible(path) || !task.is_finished());
+        for path in [active.as_ref(), other.as_ref()].into_iter().flatten() {
+            if !self.files.directory_changed(path) {
                 continue;
-            };
-            if self.files.directories.get(&path).is_some_and(|old| *old != time) {
-                if passive {
-                    self.files_refresh_other(p)
-                } else {
-                    self.refresh_folder(p, &uri)
-                }
             }
-            current.insert(path, time);
+            if active.as_ref() == Some(path) {
+                self.refresh_folder(p, &uri);
+            }
+            if other.as_ref() == Some(path) {
+                self.files_refresh_other(p);
+            }
         }
-        self.files.directories = current;
     }
 
     pub fn files_pane_view(&self) -> Option<(usize, String)> {

@@ -5987,8 +5987,25 @@ tmr timer_rows | grep -F "timer-again $_ti" | grep -q '|ended|' || _tm="$_tm [ex
 tmr timer_ends | grep -qF "$_ti" && _tm="$_tm [expired countdown]"
 _live=$(tmr timer_start 5m fresh) || _tm="$_tm [expired timer counted]"
 tmr timer_again "$_ti" >/dev/null && _tm="$_tm [sixth on restart]"
+# A clock rollback puts a rung timer's original deadline in the future.
+_rung=$_tmd/timers/$_ti
+_future=$(( $(date +%s) + 3600 ))
+printf 'LENGTH=60\nEND=%s\nWORDS=old\nRUNG=%s\n' "$_future" "$_future" > "$_rung"
+tmr timer_add "$_ti" 1 >/dev/null && _tm="$_tm [sixth on add]"
+tmr timer_pause "$_ti" >/dev/null && _tm="$_tm [paused history]"
+grep -qx "RUNG=$_future" "$_rung" || _tm="$_tm [lost history]"
 tmr timer_stop "$_live" >/dev/null
 tmr timer_rows | grep -qF "$_live" && _tm="$_tm [removed timer listed]"
+printf 'LENGTH=60\nEND=%s\nWORDS=old\nRUNG=%s\n' "$_future" "$_future" > "$_rung"
+_before_add=$(date +%s)
+tmr timer_add "$_ti" 1 >/dev/null || _tm="$_tm [restart from history]"
+_added_end=$(tmr timer_value "$_rung" END)
+[ "$_added_end" -ge $((_before_add + 60)) ] && [ "$_added_end" -le $(( $(date +%s) + 60 )) ] && ! grep -q '^RUNG=' "$_rung" || _tm="$_tm [extended stale deadline]"
+tmr timer_pause "$_ti" >/dev/null
+_paused_left=$(tmr timer_value "$_rung" LEFT)
+tmr timer_add "$_ti" 5 >/dev/null
+[ "$(tmr timer_value "$_rung" LEFT)" = $((_paused_left + 300)) ] || _tm="$_tm [paused add]"
+printf 'LENGTH=60\nEND=1\nWORDS=old\n' > "$_rung"
 tmr timer_again "$_ti" >/dev/null && tmr timer_ends | grep -qF "$_ti" || _tm="$_tm [restart]"
 rm -f "$_tmd"/timers/t-*; tmr eval 'timer_start 1m a; timer_start 1m b' >/dev/null; _tn=0; for _tf in "$_tmd"/timers/t-*; do [ ! -e "$_tf" ] || _tn=$((_tn + 1)); done; [ "$_tn" = 2 ] || _tm="$_tm [two started in a second by one process: $_tn files]"
 rm -f "$_tmd"/timers/t-*; printf 'LENGTH=x\nEND=$(touch %s/ran)\n' "$_tmd" > "$_tmd/timers/t-1-1"
