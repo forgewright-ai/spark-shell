@@ -2,6 +2,7 @@
 
 ## vnext
 
+- put the bar on the left or right. winpad and the floating keyboard snap beside it.
 - home has a larger touch target on the bar. open more to reach controls that no longer fit.
 - drag a dotted grip or use the bar settings to move a control earlier or later.
 

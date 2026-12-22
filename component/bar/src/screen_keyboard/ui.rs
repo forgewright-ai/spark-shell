@@ -367,16 +367,20 @@ impl App {
         let rect = &out["rect"];
         let w = rect["width"].as_i64()? as i32;
         let h = rect["height"].as_i64()? as i32;
-        let top = ipc
+        // Sway has already applied all exclusive zones to this output's workspace.
+        // Use its logical rectangle for both the preview and the committed surface.
+        let area = ipc
             .workspaces()
             .ok()
             .and_then(|all| {
-                let ws = all.as_array()?.iter().find(|ws| ws["focused"] == true)?;
-                Some((ws["rect"]["y"].as_i64()? - rect["y"].as_i64()?) as i32)
+                let ws = &all.as_array()?.iter().find(|ws| ws["output"] == name && ws["visible"] == true)?["rect"];
+                let x = (ws["x"].as_i64()? - rect["x"].as_i64()?) as i32;
+                let y = (ws["y"].as_i64()? - rect["y"].as_i64()?) as i32;
+                let width = ws["width"].as_i64()? as i32;
+                let height = ws["height"].as_i64()? as i32;
+                (x >= 0 && y >= 0 && width > 0 && height > 0 && width <= w - x && height <= h - y).then_some(Rect::new(x, y, width, height))
             })
-            .unwrap_or(0)
-            .clamp(0, h / 2);
-        let area = Rect::new(0, top, w, h - top);
+            .unwrap_or(Rect::new(0, 0, w, h));
         Some((
             output,
             Screen {

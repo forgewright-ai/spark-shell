@@ -63,7 +63,13 @@ pub fn spans(layout: &Layout, modules: &[Module]) -> Vec<Span> {
         .filter_map(|m| {
             let lead = format!("{}.", m.name);
             let parts = layout.targets.iter().filter(|t| t.id.starts_with(&lead)).map(|t| t.rect);
-            let (x, right) = parts.fold((i32::MAX, i32::MIN), |(x, right), r| (x.min(r.x), right.max(r.right())));
+            let (x, right) = parts.fold((i32::MAX, i32::MIN), |(x, right), r| {
+                if layout.edge.side() {
+                    (x.min(r.y), right.max(r.y + r.h))
+                } else {
+                    (x.min(r.x), right.max(r.right()))
+                }
+            });
             (x < right).then(|| Span {
                 name: m.name.clone(),
                 group: m.group.clone(),

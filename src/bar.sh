@@ -744,7 +744,7 @@ bar_click() {   # bar_click NAME INSTANCE BUTTON RELX WIDTH X [OUTPUT]; 4 and 5 
         move:*) ;;
         # the bar dragged to its screen's other half and let go: it stands there, kept in the config. Run in a session
         # of its own: the bar it moves is this loop's own, and ends it
-        bar:top:1|bar:bottom:1) apart sh "$REPO/spark-shell" bar "$2" </dev/null >/dev/null 2>&1 & ;;
+        bar:top:1|bar:bottom:1|bar:left:1|bar:right:1) apart sh "$REPO/spark-shell" bar "$2" </dev/null >/dev/null 2>&1 & ;;
         bar:name:1) bar_panel_open bar ;;   # Bar settings in More
         bar:*) ;;
         menu:*:1) bar_panel_open '' ;;
@@ -957,10 +957,36 @@ bar_follow() {   # bar_follow BEFORE -- the files, and the running session, as t
     winpad_again
     layout_refit_soon   # the windows the keys placed take their places on the area the bar leaves them, once it stands
 }
-bar_where() {   # bar_where top|bottom
-    bar_desktop_here; _bwo=$(bar_shape)
+bar_side_ready() {
+    case $(bar_place) in left|right) ;; *) return 0 ;; esac
+    wm_up || return 0
+    sparkbar_wait
+    sparkbar_stands || return 1
+    [ "$BAR_TRAY" != yes ] || [ "$(wm_bar_running "$WM_TRAY" | wc -l)" -eq 1 ]
+}
+bar_where() {   # bar_where top|bottom|left|right
+    bar_desktop_here; _bwo=$(bar_shape); _bwp=$BAR_POSITION; _bwd=$DESKTOP_BAR
+    case $1 in
+        left|right)
+            _bwc=$(sparkbar_cmd) || refuse_in bar "$(tl 'a side needs spark-bar; the bar stays where it is')"
+            if wm_live && wm_here; then
+                wm_outputs | "$_bwc" rail-fits "$(sparkbar_height)" || refuse_in bar "$(tl 'too little room for a side bar; the bar stays where it is')"
+            fi
+            if [ "$BAR_TRAY" = yes ]; then
+                command -v swaybar >/dev/null 2>&1 || refuse_in bar "$(tl 'the tray needs swaybar; the bar stays where it is')"
+            fi
+            ;;
+    esac
+    case $1:$BAR_POSITION in left:top|left:bottom|right:top|right:bottom) config_set BAR_HORIZONTAL "$BAR_POSITION" ;; esac
     config_set BAR_POSITION "$1"; BAR_POSITION=$1; config_set DESKTOP_BAR yes; DESKTOP_BAR=yes; export BAR_POSITION DESKTOP_BAR
     bar_follow "$_bwo"
+    if ! bar_side_ready; then
+        _bwf=$(bar_shape)
+        config_set BAR_POSITION "$_bwp"; BAR_POSITION=$_bwp
+        config_set DESKTOP_BAR "$_bwd"; DESKTOP_BAR=$_bwd
+        bar_follow "$_bwf"
+        refuse_in bar "$(tl 'the side bar or its tray could not start; the previous placement was restored')"
+    fi
     echo "bar: shown $(bar_place_words "$1") (spark-shell bar off --desktop hides it)"
 }
 bar_size() {   # bar_size [auto|N|bigger|smaller]: the bar's text size, its height with it (bar text before v0.193)
@@ -1040,9 +1066,16 @@ bar_tray() {   # bar_tray [on|off]
 }
 bar_tray_step() {   # bar_tray_step on|off -> the receipt
     _btw=no; [ "$1" != on ] || _btw=yes
-    _bto=$(bar_shape)
+    _bto=$(bar_shape); _btprev=$BAR_TRAY
     config_set BAR_TRAY "$_btw" >/dev/null; BAR_TRAY=$_btw; export BAR_TRAY
     bar_follow "$_bto" >/dev/null
+    if [ "$_btw" = yes ] && ! bar_side_ready; then
+        _btfailed=$(bar_shape)
+        config_set BAR_TRAY "$_btprev"; BAR_TRAY=$_btprev
+        bar_follow "$_btfailed" >/dev/null
+        refuse_in bar "$(tl 'the tray could not start; the previous setting was restored')"
+    fi
+    case $BAR_POSITION:$_btw in left:yes|right:yes) tl 'system tray %s' "$(bar_horizontal)"; return ;; esac
     if [ "$_btw" = yes ]; then echo "$(tl "tray on %s the apps' icons show at the bar's end" "$PANEL_SEP")"; else echo "$(tl 'tray off %s the apps keep running; their icons stay off the bar' "$PANEL_SEP")"; fi
 }
 bar_gauge_verb() {   # bar_gauge_verb WORD... -> _bgv gauge or ungauge and _bgn the modules, where the words are levels' names and at most a last on or off; 1 for a sentence
@@ -1063,7 +1096,7 @@ bar_move_verb() {   # bar_move_verb WORD... -> 0 where the words are a move's: d
         *) return 1 ;;
     esac
 }
-cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [auto|N|bigger|smaller] | labels [on|off] | motion [on|off] | tray [on|off] | workspaces [COUNT] | pin [MODULE...] | unpin|hide|show MODULE... | gauge MODULE... [on|off] | move NAME WHERE [OTHER] | settings MODULE | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
+cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom|left|right | size [auto|N|bigger|smaller] | labels [on|off] | motion [on|off] | tray [on|off] | workspaces [COUNT] | pin [MODULE...] | unpin|hide|show MODULE... | gauge MODULE... [on|off] | move NAME WHERE [OTHER] | settings MODULE | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
     case ${1:-} in labels|show) config_mend ;; esac   # labels and show set BAR_SHOW again: a bad value of it does not stop them
     config_load
     # show icons, names or theme: the bar's one choice (#a5-cascade), no module having such a name; show MODULE goes on below
@@ -1083,7 +1116,7 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [aut
         light) shift; case ${1:-} in up|down) light_set "$1" >/dev/null || :; return ;; *) refuse_in bar "light takes up or down" ;; esac ;;
         panel) shift; cmd_panel "$@"; return ;;
         settings) shift; [ $# = 1 ] || refuse_in bar "settings takes one module: $(printf '%s' "$BAR_ENUM_SETTINGS" | sed 's/|/, /g')"; arrange_settings "$1"; return ;;
-        top|bottom) bar_where "$1"; return ;;
+        top|bottom|left|right) bar_where "$1"; return ;;
         size) shift; bar_size "$@"; return ;;
         text) shift; verb_moved 'bar text' 'bar size'; bar_size "$@"; return ;;   # bar size since v0.193, for one update
         labels|motion) [ $# -le 2 ] || refuse_in bar "$1 takes on or off"; bar_onoff_verb "$1" "${2:-}"; return ;;
@@ -1095,7 +1128,7 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [aut
         seen) return 0 ;;   # v0.169's mako config says it at each one it shows, until that mako ends: the server counts them now
         again) [ "$OS" = Darwin ] || { [ "${2:-}" = font ] && sparkbar_has_font; } || { sparkbar_again; layout_refit_soon; }; return 0 ;;   # the status loop's, apart from it: a new font, which a verb may have given the bar already
         on|off|'') ;;
-        -*) refuse_in bar "$1 is not a bar command: on, off, top, bottom, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want" ;;
+        -*) refuse_in bar "$(tl '%s is not a bar command: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want' "$1")" ;;
         *) [ "$OS" != Darwin ] || refuse_in bar "not on macOS, which has its own desktop"; bar_want "$*"; return ;;
     esac
     case ${LAYOUT_ON:-} in

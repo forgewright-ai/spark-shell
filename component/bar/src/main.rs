@@ -13,7 +13,7 @@ const USAGE: &str = "spark-bar -- the desktop's status bar: home's menu, the wor
 
   --version  the version
 
-One bar on each output, along the top or the bottom, laid out in cells of
+One bar on each output, on the selected edge, laid out in cells of
 its font. From the left: home's menu, then ten places for the workspaces 1
 to 10, three cells each, in the glyph family's gauge pair: the full glyph
 where a workspace is, on any output, the light one where none is, the full
@@ -33,16 +33,15 @@ cells rolls through them while its module is well, a cell each quarter of a
 second, after two seconds at rest at its start each round; one a cell or
 two too long, a module in another state, and every text with motion no,
 is cut and ends in an ellipsis. One cell stands between a module's parts, two
-between the modules of a group and three between groups. In the middle of
-those three stands the group's grip, the pad's: a dim line half the bar's
-height, the accent while the keys are on the group. Under the pointer a part stands on a chip of the lit tone
+between the modules of a group and three between groups. A movable group's dotted grip appears
+on hover or keyboard focus. Under the pointer a part stands on a chip of the lit tone
 and keeps its own color, a dim part's raised halfway to the text's; a
 place's chip is its three cells; the plate does not change.
 
 When the width is short every pinned control gives up its gauge, then its
 number; then whole modules go (BAR_OVERFLOW names the order; the modules it
 does not name go before, from the left) and three dots stand for them: a
-click on the dots opens home. Of the group time only the modules
+click on the dots opens More and its link to bar settings. Of the group time only the modules
 BAR_OVERFLOW names go. The menu, the workspaces, the clock and the
 notifications stay. What plays gives up its title first, for the pad's
 room; its sign, play and pause, goes only in the overflow order. Home's menu is three bars in an icon's square; while home is
@@ -90,18 +89,16 @@ Clicks go to its stdin as sway's bar writes them (name, instance, button,
 x, y, relative_x, relative_y, width, height; buttons 1 left, 2 middle, 3
 right, 4 wheel up, 5 wheel down), then output, the port of the screen whose
 bar it is: name is the module and instance its part,
-name (the sign), gauge, pct (the number) or text; the menu and the three
-dots send menu. A bar dragged by its own ground, where no target is, and
-let go in its screen's other half sends bar with the edge, top or bottom,
+name (the sign), gauge, pct (the number) or text; the menu opens Home and the
+three dots open More. A bar dragged by its own ground, where no target is, and
+let go in its screen's other half sends bar with the edge, top, bottom, left or right,
 as its instance: spark-shell stands the bar there. Through the drag an
 accent line across the screen's other edge says the bar will land there,
 once the pointer is in that half. The pointer is a hand on a target, the
 open hand on a grip, the arrow on the ground, and the holding hand through a
 drag. The left button on a module's sign, number or text waits for its
-release: let go where it went down it is the click, and moved six pixels
-first it drags the module, unless the module is of the group time. Moved
-from a group's grip it drags the whole group among the groups; the group
-time's grip drags nothing. What is dragged stays in its place,
+release. Drag from a dotted grip to move the module or its group. Escape
+cancels the move. The time group stays in place. What is dragged stays in its place,
 dim, a copy of it follows the pointer along the bar, and an accent line
 stands where it would land: inside its group the module takes a place among
 the group's modules, and past the group's reach the whole group takes one
@@ -142,8 +139,11 @@ kept, no pointer and no keys, and a bar that had the keys gives them back
 first. When it shows another workspace its bar is back. A workspace with
 such a name has no place on any output's bar.
 
+On side rails Up/Down navigate, Left/Right adjust a level. Ctrl+Left
+moves earlier and Ctrl+Right moves later on every edge.
+
 spark-shell sets the look and the place in the environment: BAR_POSITION
-(top, the default, or bottom), BAR_FONT (a pango font, Monaspace Neon 12),
+(top by default, bottom, left or right), BAR_FONT (a pango font, Monaspace Neon 12),
 BAR_FG, BAR_ACCENT, BAR_MUTED, BAR_GROUND, BAR_LIT, BAR_ATTENTION,
 BAR_ALERT and BAR_INK (rrggbb), BAR_ALPHA (0 to 1), BAR_GAUGE_FULL and
 BAR_GAUGE_LIGHT (the gauge pair, a glyph each; the star family's without
@@ -167,7 +167,7 @@ tabs:
   mode    NAME
   level   MODULE LEVEL
   rest    OUTPUT
-  output  NAME WIDTH HEIGHT top|bottom SCALE
+  output  NAME WIDTH HEIGHT top|bottom|left|right SCALE
   apps    OUTPUT X W
   target  OUTPUT ID X Y W H KIND STATE FLAGS NAME
   dropped OUTPUT ID
@@ -222,11 +222,13 @@ enum Ask {
     Run,
     Notifications,
     Keyboard(String),
+    RailFits(i32),
 }
 
 fn parse(args: &[String]) -> Result<Ask, String> {
     match args.first().map(String::as_str) {
         None => Ok(Ask::Run),
+        Some("rail-fits") if args.len() == 2 => Ok(Ask::RailFits(args[1].parse().unwrap_or_default())),
         Some("notifications") if args.len() == 1 => Ok(Ask::Notifications),
         Some("keyboard") if args.len() == 2 && !args[1].is_empty() => Ok(Ask::Keyboard(args[1].clone())),
         Some("-h" | "--help") => Ok(Ask::Help),
@@ -242,6 +244,24 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
     match parse(&args) {
+        Ok(Ask::RailFits(height)) => {
+            // Internal check for spark-shell bar left/right. Read fresh Sway output
+            // rectangles at commit time, including changes since a drag began.
+            let Ok(outputs) = serde_json::from_reader::<_, Vec<serde_json::Value>>(std::io::stdin().lock()) else {
+                return ExitCode::FAILURE;
+            };
+            let mut active = outputs.iter().filter(|o| o["active"] == true).peekable();
+            let fits = active.peek().is_some()
+                && active.all(|o| {
+                    let dim = |k: &str| o["rect"][k].as_i64().and_then(|n| i32::try_from(n).ok()).unwrap_or(0);
+                    spark_bar::bar::rail_fits(height, (dim("width"), dim("height")))
+                });
+            if fits {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
         Ok(Ask::Help) => {
             print!("{USAGE}");
             ExitCode::SUCCESS

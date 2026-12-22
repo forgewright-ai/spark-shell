@@ -3453,7 +3453,7 @@ def pad(d):
             box, grip = img.box(3, 2, lit), img.fall(2 + lead // 2, 2 + tool // 2, tones["dim"])
             sx, sy = 2 + lead + (tool - icon) // 2, 2 + (tool - icon) // 2
             square = img.run(sx + 1, sy, lit), img.fall(sx, sy + 1, lit)
-            return box == (2, 2, row, tool) and grip[1] == tool // 2 and square == ((sx, icon), (sy, icon)), (box, grip, square)
+            return box == (2, 2, row, tool) and grip[1] == 2 and square == ((sx, icon), (sy, icon)), (box, grip, square)
         return read
 
     def press(x, y):
@@ -3560,35 +3560,34 @@ def pad(d):
         line = follows(lambda s: not s.find("pad.name") and s.rects() == base)
         ok(not line.find("pad.name") and line.rects() == base and (d.bar_pid(), d.loop_pid()) == running,
            "on the bar again the pad says itself there: its module is gone from the bar's line, by the same status loop, and every target is where it was", (line.brief(), running, d.bar_pid(), d.loop_pid()))
-        # let go near the bar's edge and not on the bar: it docks at that edge, in a strip of its own
-        gap = int(env.get("WINPAD_GAP") or 8)   # the pad's margin off an edge: the desktop's outer gap, 8 px when none is set
+        # let go near the bar edge but off the bar: it overlays the inside of that edge
         before = below()
         press(gx, mid)
         began, saw = hold(gx, mid + 8, held(before))
         near_, saw2 = hold(gx, high + 30, lands(row))   # 30 px under the bar: within the 48 that take an edge, and not on the bar
         d.button(False)
         kept = placed(lambda p: p.startswith("top ")) or ""
-        strip_ = (free[0], free[1] + gap + tool, free[2], free[3] - gap - tool)
+        strip_ = free
         under = settle(lambda: d.area() == strip_, 10)
-        docked, saw3 = seen(floats(x0, high + gap))
+        docked, saw3 = seen(floats(x0, high))
         gone, saw4 = bare()
         ok(began and near_ and re.fullmatch(r"top (start|center|end|\d+)", kept) and under and docked and gone and d.pad_pid() == pid,
-           "dragged from the bar and let go %d px under it, near its edge and off the bar, the pad docks at that edge, not on the bar: WINPAD_PLACE=%s, the pad a row under the bar in a strip of its own, the windows' area beginning %d px lower, and nothing of it on the bar"
-           % (30, kept, gap + tool), (began, saw, near_, saw2, kept, d.area(), strip_, docked, saw3, gone, saw4))
+           "dragged from the bar and let go %d px under it, near its edge and off the bar, the pad docks at that edge, not on the bar: WINPAD_PLACE=%s, the pad a row under the bar with the same windows' area, and nothing of it on the bar"
+           % (30, kept), (began, saw, near_, saw2, kept, d.area(), strip_, docked, saw3, gone, saw4))
         line = follows(module_on)
         ok(module_on(line) and not stays(base, line.rects()) and (d.bar_pid(), d.loop_pid()) == running,
            "docked at the edge, off the bar, it is on the bar's line again: the module named pad, ok: pad, 1 windows, by the same status loop", (line.brief(), stays(base, line.rects()), running, d.bar_pid(), d.loop_pid()))
         d.shot("pad-docked")
         # from its strip under the bar, held on the bar: the strip stays through the drag, and the pad is shown on the bar
         # all the same; moved back under the bar and let go, it is docked where it was
-        press(x0 + lead // 2, high + gap + tool // 2)
-        up, saw = hold(gx, mid, held())
+        press(x0 + lead // 2, high + tool // 2)
+        up, saw = hold(gx, mid, held(before))
         down, saw2 = hold(gx, high + 30, lands(row))
         d.button(False)
-        redocked, saw3 = seen(floats(x0, high + gap))
+        redocked, saw3 = seen(floats(x0, high))
         done = saved()   # the pad's save of the same place: over before the verb below writes another
         ok(up and down and redocked and done and d.conf("WINPAD_PLACE") == kept and d.area() == strip_ and d.pad_pid() == pid,
-           "pressed on the docked pad's grip and moved up until the pointer is on the bar, the pad is shown on the bar, where it would land, the line of the accent at the screen's edge over it, and the strip it keeps under the bar is empty; moved back %d px under the bar and let go, it is docked where it was: WINPAD_PLACE=%s, the same strip"
+           "pressed on the docked pad's grip and moved up until the pointer is on the bar, the pad is shown on the bar, where it would land, the line of the accent at the screen's edge over it, and the workspace remains the same size; moved back %d px under the bar and let go, it is docked where it was: WINPAD_PLACE=%s, without another reservation"
            % (30, kept), (up, saw, down, saw2, redocked, saw3, done, d.conf("WINPAD_PLACE"), d.area(), strip_))
         # back on the bar by the verb, which starts the pad again there; its widths and its height as the config has them by default
         said = d.shell("desktop", "pad", "place", "bar", "0", "36", "0")
@@ -3787,6 +3786,20 @@ class Live(Desk):
         return wait_for(lambda: self.node(self.ruled.pid)["name"] == "RULED %d" % n, "the ruled window's title %d" % n)
 
 
+def tray_bus(d):
+    """A session bus at the address this sway was started with, so the tray's host reaches it. Its data folders are
+    empty: it finds no service file, so nothing on it is started by a name, and no notifications server comes up
+    while the tray's items run."""
+    none = d.work / "no-services"
+    none.mkdir(exist_ok=True)
+    bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--address=" + d.env["DBUS_SESSION_BUS_ADDRESS"]],
+                           env=dict(d.env, XDG_DATA_HOME=str(none), XDG_DATA_DIRS=str(none)),
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    d.children.append(bus)
+    wait_for(lambda: (d.work / "no-bus").exists(), "the tray's session bus")
+    return bus
+
+
 def live(d):
     """The bar hidden, shown, moved, and the tray switched, with no reload."""
     enter("live", "two screens, each with its own picture: the bar hidden, shown, moved and the tray switched reload nothing")
@@ -3862,19 +3875,6 @@ def live(d):
         settle(lambda: len(d.programs("swaybg")) == 1 and d.programs("swaybg") != was["drawer"] and d.pictures() == was["pictures"] and seen_there(), 15)
         settled()
 
-
-    def tray_bus():
-        """A session bus at the address this sway was started with, so the tray's host reaches it. Its data folders are
-        empty: it finds no service file, so nothing on it is started by a name, and no notifications server comes up
-        while the tray's items run."""
-        none = d.work / "no-services"
-        none.mkdir(exist_ok=True)
-        bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--address=" + d.env["DBUS_SESSION_BUS_ADDRESS"]],
-                               env=dict(d.env, XDG_DATA_HOME=str(none), XDG_DATA_DIRS=str(none)),
-                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        d.children.append(bus)
-        wait_for(lambda: (d.work / "no-bus").exists(), "the tray's session bus")
-        return bus
 
     def tray_items():
         """The tray with what an app puts in it (#a4-tray): a stand-in item, a hostile one, then a real app's icon across a
@@ -4049,12 +4049,19 @@ def live(d):
     reread()
     good, saw = hidden()
     ok(good and d.bars(False) == ["spark-line"], "a real reload with the bar hidden: the config's own bar runs the line, alone", (saw, d.lines.read_text()))
-    bus = tray_bus()   # before the host starts: it reaches the bus sway was started with
+    bus = tray_bus(d)   # before the host starts: it reaches the bus sway was started with
     said = verb("on", "--desktop")
     good, saw = stands("top", 1)
     ok(said.returncode == 0 and good, "spark-shell bar on --desktop after it: the bar and one host, and the config's bar that ran the line has ended", (said.said[-200:], saw))
     untouched("the bar shown after a reload, the tray on")
     tray_items()
+    said = verb("right")
+    host = settle(lambda: d.bars(True), 5) or []
+    conf = json.loads(d.sway("-r", "-t", "get_bar_config", host[0])) if host else {}
+    ok(said.returncode == 0 and len(host) == 1 and conf.get("mode") == "dock" and conf.get("position") == "top"
+       and conf.get("outputs") == [first["name"]] and not conf.get("gaps", {}).get("left"),
+       "the native companion uses the row Sway leaves beside the rail, with no inline gap to clip the app icons", (said.said[-200:], conf))
+    verb("top")
     said = verb("tray", "off")
     good, saw = stands("top", 0)
     ok(said.returncode == 0 and good and d.bar_env().get("BAR_TRAY_WIDTH") == "0", "spark-shell bar tray off: no host, and no strip of the bar's kept clear", (said.said[-200:], saw))
@@ -4110,6 +4117,114 @@ def heat(d):
     d.machine("class/hwmon/hwmon0/temp1_input", "47000\n")
     d.shell("bar", "unpin", "temp")
     d.shell("bar", "hide", "temp")
+
+
+def rails(d):
+    enter("rails", "four edges through spark-shell, one reservation, no rotation writes")
+    d.until(lambda s: s.status == "ok", "the initial bar")
+    terminal = d.terminal("rail-proof")
+    if TOUCH:
+        # The native companion and Home meet at the top corners. Keep the touchscreen's original
+        # mapped size for these taps, before the orientation checks change it.
+        bus = tray_bus(d)
+        d.touch_on()
+        d.shell("bar", "tray", "on")
+        for edge in ("right", "left"):
+            d.shell("bar", edge)
+            s = d.until(lambda st: st.status == "ok" and st.bar().edge == edge, "the rail beside the native tray")
+            width = s.bar().width
+            area = (width if edge == "left" else 0, BAR, W - width, H - BAR)
+            ok(settle(lambda: d.area() == area), "touch: the companion leaves the %s rail clear" % edge, (d.area(), area))
+            # Sway 1.9 assigns the corner to the newer dock, 1.10 to the older one.
+            # Tap Home inside its actual surface, including any row above it.
+            d.shot("corner-" + edge)
+            s = d.until(lambda st: st.bar() and st.bar().edge == edge and st.find("menu"), "Home beside the tray")
+            home = s.find("menu")
+            top = H - s.bar().height
+            ok(top in (0, BAR) and home.y == 0 and home.h >= 44,
+               "touch: Home starts at row %d on the %s rail" % (top, edge), (home.rect, top))
+            before = len(d.opened())
+            d.finger.tap((0 if edge == "left" else W - width) + home.mid, top + home.y + home.h // 2)
+            ok(settle(lambda: any(line.endswith("spark-shell dialog") for line in d.opened()[before:]), 10),
+               "touch: Home opens at the %s corner beside the tray" % edge, d.opened()[before:])
+        d.shell("bar", "top")
+        d.shell("bar", "tray", "off")
+        d.touch_off()
+        bus.terminate()
+        bus.wait(10)
+    for edge in ("right", "left"):
+        result = d.shell("bar", edge)
+        ok(result.returncode == 0, "spark-shell bar " + edge, result.said)
+        saved = d.settings.read_bytes()
+        for width, height in ((760, 1200), (1200, 760), (760, 1200)):
+            d.sway("output", OUT, "mode", "%dx%d" % (width, height))
+            d.space = width, height
+            s = d.until(lambda st: st.status == "ok" and st.bar().edge == edge and st.bar().height == height, "upright rail")
+            thick = s.bar().width
+            area = (thick if edge == "left" else 0, 0, width - thick, height)
+            ok(settle(lambda: d.area() == area and d.node(terminal.pid)["rect"]["width"] == area[2]),
+               "%s reserves only its width at %dx%d" % (edge, width, height), (d.area(), area))
+            targets = s.targets()
+            ok(targets[0].id == "menu" and all(t.w == thick and t.h >= 44 and t.y >= 0 and t.y + t.h <= height for t in targets)
+               and all(a.y + a.h <= b.y for a, b in zip(targets, targets[1:])),
+               "upright targets fit in one column", s.rects())
+            ok(saved == d.settings.read_bytes(), "orientation changes leave the profile intact")
+        d.shot("rail-" + edge)
+    # Try the very same side drag below and above the minimum. A rejected
+    # side must not fall through to Bottom, even below the horizontal midpoint.
+    d.shell("bar", "top")
+    for height, valid in ((234, False), (600, True)):
+        d.sway("output", OUT, "mode", "1100x%d" % height)
+        d.space = 1100, height
+        s = d.until(lambda st: st.status == "ok" and st.bar().edge == "top" and st.bar().width == 1100 and st.parts(), "Top for drag")
+        wait_for(lambda: d.area() == (0, BAR, 1100, height - BAR), "the resized workspace")
+        # Sway 1.9 clears pointer focus on any output configuration,
+        # including the wallpaper command a resize schedules asynchronously.
+        # Finish that work before starting either grab.
+        d.shell("desktop", "--screens")
+        wait_for(lambda: not any("--screens" in cmdline(pid) for pid in d.ours()), "the resize helpers to finish", 30)
+        saved = d.settings.read_bytes()
+        # Sway can commit the workspace size before the pointer has entered
+        # the resized surface. Prove the grab in both cases: no guide alone
+        # could also mean that the press missed the bar.
+        s = d.over(s.find("menu"))
+        end = s.spaces()[-1]
+        bare = (end.x + end.w + s.parts()[0].x) // 2
+        d.move(bare, BAR // 2)
+        d.until(lambda st: not st.hovered(), "pointer over the bar's ground")
+        d.button(True)
+        try:
+            d.move(bare, BAR // 2 + 8)
+            d.move(bare, 90)
+            copied, detail = menu_seen(d, s.find("menu").x, 90 - BAR // 2)
+            ok(copied, "the bar follows the pointer before the %d px drop" % height, detail)
+            y = height * 2 // 3
+            d.move(1098, y)
+            def guide():
+                # The moving copy crosses the guide. Sway versions stack
+                # the two differently, so check both uninterrupted lengths.
+                strip = d.grab(1097, 0, 3, height)
+                start = y + BAR // 2
+                pieces = strip.part(0, 0, 3, y - BAR // 2), strip.part(0, start, 3, height - start)
+                lit = (near(c, d.tones["accent"]) for piece in pieces for c in piece.colors())
+                return all(lit) if valid else any(lit)
+            ok(settle(guide, 5 if valid else 1) == valid, "right guide matches available height %d" % height)
+            d.shot("right-preview-%d" % height)
+        finally:
+            d.button(False)
+        if valid:
+            d.until(lambda st: st.bar() and st.bar().edge == "right", "the previewed rail commits")
+        else:
+            time.sleep(1)
+            ok(d.state().bar().edge == "top" and saved == d.settings.read_bytes(), "invalid side drag stays on Top")
+        d.shot("right-drop-%d" % height)
+    d.shell("bar", "bottom")
+    d.sway("output", OUT, "mode", "760x234")
+    d.space = 760, 234
+    saved = d.settings.read_bytes()
+    result = d.shell("bar", "right")
+    ok(result.returncode != 0 and saved == d.settings.read_bytes() and d.conf("BAR_POSITION") == "bottom",
+       "a rejected placement preserves the previous edge and profile", result.said)
 
 
 def docks(d):
@@ -4215,8 +4330,9 @@ def more_docked(d):
     enter("more-docked", "More stays between the bar and the docked keyboard")
     d.until(lambda s: s.status == "ok", "the initial bar")
     d.terminal("more-proof")
-    for edge in ("top", "bottom"):
-        width, height = 496, 460
+    for edge in ("top", "bottom", "left", "right"):
+        side = edge in ("left", "right")
+        width, height = (850, 520) if side else (496, 460)
         d.shell("bar", edge)
         d.sway("output", OUT, "mode", "%dx%d" % (width, height))
         d.space = width, height
@@ -4224,16 +4340,19 @@ def more_docked(d):
         d.shell("desktop", "keyboard", "screen", "on")
         area = wait_for(lambda: d.area() if d.area() and d.area()[3] < height - 100 else None, "docked keyboard")
         x, y, w, h = area
-        dock = height - h - BAR
+        dock = height - h - (0 if side else BAR)
         # The keyboard reserves space before the next status line can add
         # its control. That control may move More and resize the open list.
         d.ask_touch_line()
         ready = d.until(lambda s: s.status == "ok" and s.find("more") and (s.find("osk.name") or "osk" in s.bar().dropped),
                         "the keyboard control in the strip or in More")
         t = ready.find("more")
-        d.move(t.mid, BAR // 2 if edge == "top" else h + BAR // 2)
+        if side:
+            d.move(t.mid if edge == "left" else w + t.mid, t.y + t.h // 2)
+        else:
+            d.move(t.mid, BAR // 2 if edge == "top" else h + BAR // 2)
         time.sleep(0.3)
-        keys = d.grab(0, height - dock, width, dock).data
+        keys = d.grab(x, height - dock, w, dock).data
         d.button(True)
         d.button(False)
         d.until(lambda s: s.focused() == "more", "More takes focus")
@@ -4262,7 +4381,7 @@ def more_docked(d):
             d.button(False)
             ok(settle(lambda: stripe() == first) and not d.opened()[before:], edge + " More scrolls without activating the pressed row")
             d.shot("more-swipe-" + edge)
-        ok(d.grab(0, height - dock, width, dock).data == keys, edge + " More leaves the keyboard clear")
+        ok(d.grab(x, height - dock, w, dock).data == keys, edge + " More leaves the keyboard clear")
         d.key("Escape")
         d.until(lambda s: s.focused() == "more", "focus back on More")
         wait_for(lambda: not stripe(), "the menu closed")
@@ -4280,7 +4399,7 @@ def more_docked(d):
         d.shell("desktop", "keyboard", "screen", "off")
         d.sway("output", OUT, "mode", "%dx%d" % (W, H))
         d.space = W, H
-        wait_for(lambda: d.area() and d.area()[3] == H - BAR, "keyboard gone")
+        wait_for(lambda: d.area() and d.area()[3] == (H if side else H - BAR), "keyboard gone")
 
 
 def session(d, parts):
@@ -4326,7 +4445,7 @@ def main():
     # Give keyboard input its own seat and output. The other checks change the devices,
     # reload sway and add and remove outputs in their session.
     for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat)),
-                        (Desk, (docks,)), (Desk, (more_docked,)), (Live, (live,))):
+                        (Desk, (docks,)), (Desk, (more_docked,)), (Desk, (rails,)), (Live, (live,))):
         parts = [part for part in parts if not only or part.__name__ in only]
         if parts:
             session(desk(evidence.resolve(), binary), parts)

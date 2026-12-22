@@ -7842,10 +7842,10 @@ STUB
     sh "$SH" panel --list | grep -q "^  undo       transparency 50%	undo all$" && ok "undo: the transparency step's inverse names the percent it was" || bad "transparency undo" "$(sh "$SH" panel --list | grep undo)"
     # the bar: hide and show from the panel, remembered in the config and the render
     rm -f "$journal/undo"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel bar off 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = "bar hidden $SEP Super+space opens the dialog" ] && grep -q '^DESKTOP_BAR=no$' "$HOME/.config/spark-shell/config" && grep -q '^    mode invisible$' "$sway" && [ "$(sh "$SH" panel bar --list | sed -n 2,4p)" = "$(printf '  bar        top\tbar top\n  bar        bottom\tbar bottom\n%s bar        hidden\tbar show' "$TICK")" ] && sh "$SH" panel --list | grep -q "^  undo       bar shown	undo all$" \
+    [ "$st" -eq 0 ] && [ "$out" = "bar hidden $SEP Super+space opens the dialog" ] && grep -q '^DESKTOP_BAR=no$' "$HOME/.config/spark-shell/config" && grep -q '^    mode invisible$' "$sway" && [ "$(sh "$SH" panel bar --list | sed -n 2,6p)" = "$(printf '  bar        top\tbar top\n  bar        bottom\tbar bottom\n  bar        left\tbar left\n  bar        right\tbar right\n%s bar        hidden\tbar show' "$TICK")" ] && sh "$SH" panel --list | grep -q "^  undo       bar shown	undo all$" \
         && ok "panel bar off (the hidden row): DESKTOP_BAR=no, the bar invisible in the render, hidden the place checked, the undo says shown" || bad "bar off" "st=$st $out $(grep -n 'mode ' "$sway"; sh "$SH" panel bar --list)"
     st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel bar on 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'bar shown' ] && grep -q '^DESKTOP_BAR=yes$' "$HOME/.config/spark-shell/config" && grep -q '^    mode dock$' "$sway" && [ "$(sh "$SH" panel bar --list | sed -n 2p)" = "$TICK bar        top	bar show" ] && [ "$(sh "$SH" panel bar --list | sed -n 4p)" = "  bar        hidden	bar off" ] \
+    [ "$st" -eq 0 ] && [ "$out" = 'bar shown' ] && grep -q '^DESKTOP_BAR=yes$' "$HOME/.config/spark-shell/config" && grep -q '^    mode dock$' "$sway" && [ "$(sh "$SH" panel bar --list | sed -n 2p)" = "$TICK bar        top	bar show" ] && [ "$(sh "$SH" panel bar --list | sed -n 6p)" = "  bar        hidden	bar off" ] \
         && ok "panel bar on: back where it was, the top checked and hidden a step again" || bad "bar on" "st=$st $out $(sh "$SH" panel bar --list)"
     # the bar's place (top or bottom), its text size and the tray, from the panel
     rm -f "$journal/undo"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel bar bottom 2>&1) || st=$?
@@ -8145,8 +8145,8 @@ why|spark-shell on desktop installs gnome-keyring|true" ] \
         && ok "provide out, mic, passwords: what the page needs and is not there is a fault, in full ink over its muted reason" || bad "fault rows" "$_fk"
     printf 'DESKTOP_BAR=maybe\n' > "$HOME/.config/spark-shell/config"
     sh "$SH" status >/dev/null 2>&1 && bad "DESKTOP_BAR=maybe accepted" || ok "config: DESKTOP_BAR=maybe is refused"
-    _br=''; for _bk in BAR_POSITION=left BAR_TEXT=5 BAR_TEXT=big BAR_TRAY=maybe BAR_WORKSPACES=0 BAR_WORKSPACES=11; do printf '%s\n' "$_bk" > "$HOME/.config/spark-shell/config"; ! sh "$SH" status >/dev/null 2>&1 || _br="$_br $_bk"; done
-    [ -z "$_br" ] && ok "config: BAR_POSITION=left, BAR_TEXT=5 and big, BAR_TRAY=maybe, BAR_WORKSPACES=0 and 11 are refused" || bad "bar keys accepted" "$_br"
+    _br=''; for _bk in BAR_TEXT=5 BAR_TEXT=big BAR_TRAY=maybe BAR_WORKSPACES=0 BAR_WORKSPACES=11; do printf '%s\n' "$_bk" > "$HOME/.config/spark-shell/config"; ! sh "$SH" status >/dev/null 2>&1 || _br="$_br $_bk"; done
+    [ -z "$_br" ] && ok "config: BAR_TEXT=5 and big, BAR_TRAY=maybe, BAR_WORKSPACES=0 and 11 are refused" || bad "bar keys accepted" "$_br"
     printf 'BAR_WORKSPACES=numbers\n' > "$HOME/.config/spark-shell/config"
     st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 0 ] && ok "config: BAR_WORKSPACES=numbers, the glyph style before v0.135, is read (as the default 5)" || bad "old BAR_WORKSPACES" "st=$st $out"
@@ -8507,8 +8507,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 308 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 308 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 310 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 310 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 _tk=$(jq -rs '[.[] | select([.. | objects | select(has("row_kind"))] != []) | .name] | join(" ")' "$H/tools.all" 2>&1)
 [ -z "$_tk" ] && ok "provide: no tool on tools/list says a row_kind: a row's kind is for drawing, never for the model (#a6-home-redesign)" || bad "a row_kind on tools/list" "$_tk"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
@@ -13640,8 +13640,9 @@ if [ "$(uname -s)" != Darwin ]; then
     # auto first with its own size, then every size, one list whatever is in use (v0.166); the tray a switch, off
     mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/brows.json"
     jq -e '(.rows[0] | .id == "bar:show:top" and .text == "top" and .sign == "check" and .group == "place")
-        and (.rows[1] | .tool == {name: "bar_bottom", arguments: {}} and .group == "place") and (.rows[2] | .text == "hidden" and .tool == {name: "bar_off", arguments: {}})
-        and .rows[0].state == null and .rows[1].state == "at the bottom" and (.rows[2].state | startswith("hidden"))
+        and (.rows[1] | .tool == {name: "bar_bottom", arguments: {}} and .group == "place") and (.rows[2].tool.name == "bar_left" and .rows[3].tool.name == "bar_right")
+        and (.rows[4] | .text == "hidden" and .tool == {name: "bar_off", arguments: {}})
+        and .rows[0].state == null and .rows[1].state == "at the bottom" and (.rows[4].state | startswith("hidden"))
         and (.rows[] | select(.id == "bar:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.at == 0 and .step.values[0].sent == "auto" and (.step.values[0].shown | test("^auto [0-9]+$"))
             and .step.values[1].sent == "6" and .step.values[35].sent == "40" and .step.set == {name: "bar_size", arguments: {}} and .step.key == "size")
         and (.rows[] | select(.id == "bar:row:show") | .text == "show" and .step == {values: [{shown: "icons", sent: "icons"}, {shown: "names", sent: "names"}, {shown: "the theme\u0027s", sent: "theme"}], at: 1, set: {name: "bar_view", arguments: {}}, key: "state", words: ["back", "next"], kind: "list"} and .more == [] and .columns == [])
@@ -13913,7 +13914,7 @@ for _gk in $(grep -oE '^(DIALOG|BAR|WINPAD|DISPLAY|HOME|PAD)_[A-Z_]+' "$REPO/con
     case $_gk in
         BAR_OVERFLOW|DIALOG_TALK) continue ;;   # the allow list: a narrow bar's order, and talk, which spark's voice gates
         BAR_GAUGES|BAR_HIDE|BAR_ORDER|BAR_PINS) [ "$_gmods" -gt 0 ] || continue; _gt='bar_module bar_move' ;;
-        BAR_SHOW) _gt=bar_view ;; HOME_SHOW) _gt=home_view ;; HOME_TEXT) _gt=home_size ;; PAD_SHOW) _gt=pad_view ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom' ;; BAR_TEXT) _gt=bar_size ;;
+        BAR_SHOW) _gt=bar_view ;; HOME_SHOW) _gt=home_view ;; HOME_TEXT) _gt=home_size ;; PAD_SHOW) _gt=pad_view ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom bar_left bar_right' ;; BAR_TEXT) _gt=bar_size ;;
         BAR_TRAY) _gt=bar_tray ;; BAR_WORKSPACES) _gt=bar_workspaces ;; DIALOG_ANIMATION) _gt=animations ;;
         DIALOG_ATTACH) _gt=home_attach ;; DIALOG_ATTACH_TYPES) _gt=home_types ;; DIALOG_MODEL) _gt=home_model ;;
         DIALOG_SEMANTIC) _gt=home_semantic ;; DIALOG_SPACING) _gt=home_spacing ;; DISPLAY_IDLE) _gt=display_idle ;; DISPLAY_LOCK) _gt=display_lock ;;

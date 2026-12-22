@@ -41,7 +41,8 @@ impl App {
         let rows = Self::rows(&self.modules, &self.outs[oi].layout);
         let row = self.m.height.max(44);
         let cell = self.m.cell;
-        let w = (cell * 36).min(sw);
+        let side = self.cfg.edge.side();
+        let w = (cell * 36).min(sw).max(1);
         let n = rows.len() + 1;
         let at = rows
             .iter()
@@ -101,8 +102,13 @@ impl App {
             c.text(cell as f64, (h - row) as f64, (w - cell) as f64, row as f64, hint, look.muted, false, 1.);
         }
         drop(c);
-        l.set_anchor(anchor(self.cfg.edge) | Anchor::LEFT);
-        l.set_margin(0, 0, 0, (o.layout.targets[index].rect.x - w / 2).clamp(0, sw - w));
+        if side {
+            l.set_anchor(anchor(self.cfg.edge) | Anchor::TOP);
+            l.set_margin((o.layout.targets[index].rect.y - h / 2).clamp(0, (sh - h).max(0)), 0, 0, 0);
+        } else {
+            l.set_anchor(anchor(self.cfg.edge) | Anchor::LEFT);
+            l.set_margin(0, 0, 0, (o.layout.targets[index].rect.x - w / 2).clamp(0, sw - w));
+        }
         // Keep the list above the transparent outside-click catcher. Sway
         // versions differ in how they pick between surfaces on the same layer.
         l.set_layer(Layer::Overlay);

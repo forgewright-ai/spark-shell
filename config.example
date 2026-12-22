@@ -187,8 +187,8 @@ BAR_OVERFLOW=media due pad light bt lan wifi kb bat mic out
 # Settings > bar changes it.
 BAR_MOTION=yes
 
-# Where the bar sits: top or bottom. The notifications come in the right
-# corner by it. spark-shell bar top|bottom sets this.
+# Set the edge with spark-shell bar top|bottom|left|right. On a side,
+# the optional native tray keeps the last horizontal edge.
 BAR_POSITION=top
 
 # The bar's text size: auto (the text size on a screen of 1080 rows or

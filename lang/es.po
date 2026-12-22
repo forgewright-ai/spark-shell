@@ -12349,6 +12349,27 @@ msgstr "escribe en %s"
 msgid "home fits around the floating keyboard"
 msgstr "inicio se ajusta al teclado flotante"
 
+msgid "a side needs spark-bar; the bar stays where it is"
+msgstr "la barra lateral requiere spark-bar. La barra sigue en su sitio"
+
+msgid "too little room for a side bar; the bar stays where it is"
+msgstr "no hay espacio para una barra lateral. La barra sigue en su sitio"
+
+msgid "the tray needs swaybar; the bar stays where it is"
+msgstr "la bandeja requiere swaybar. La barra sigue en su sitio"
+
+msgid "the side bar or its tray could not start; the previous placement was restored"
+msgstr "no se pudo iniciar la barra lateral o su bandeja. Se restauró la posición anterior"
+
+msgid "the tray could not start; the previous setting was restored"
+msgstr "no se pudo iniciar la bandeja. Se restauró el ajuste anterior"
+
+msgid "system tray %s"
+msgstr "bandeja del sistema %s"
+
+msgid "%s is not a bar command: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, or words for what you want"
+msgstr "%s no es un comando de la barra: on, off, top, bottom, left, right, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, settings, keys, status, volume, panel, o describe lo que quieres"
+
 msgid "Use this theme on the login screen too?"
 msgstr "¿Usar este tema también en la pantalla de inicio de sesión?"
 

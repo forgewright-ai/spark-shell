@@ -563,6 +563,18 @@ impl App {
     fn place_on(&self, oi: usize) -> Place {
         match self.cfg.place {
             Place::Bar if self.bar_on(oi).is_none() => Place::default(),
+            Place::Dock(edge, _) if self.shared_edge(oi, edge) => {
+                // A dock with no room even for one window floats for this output only.
+                let (aw, ah) = self.outs[oi].area;
+                let m = &self.m;
+                let length = if edge.side() { ah } else { aw };
+                let minimum = m.lead + m.tool + 1 + m.ctl + 2 * m.gap;
+                if length > 0 && length < minimum {
+                    Place::Free(m.gap, m.gap)
+                } else {
+                    self.cfg.place
+                }
+            }
             place => place,
         }
     }
@@ -593,10 +605,10 @@ impl App {
             (Form::Bar, Some(bar)) => Want {
                 view: View::Icons,
                 band: false,
-                column: false,
+                column: bar.edge.side(),
                 bar: true,
-                w: bar.w,
-                h: 0,
+                w: if bar.edge.side() { bar.height } else { bar.w },
+                h: if bar.edge.side() { bar.w } else { 0 },
             },
             _ => Want {
                 view: self.cfg.view,
@@ -613,6 +625,7 @@ impl App {
     /// each side.
     fn room(&self, oi: usize, form: Form) -> (i32, i32) {
         match (form, self.bar_on(oi)) {
+            (Form::Bar, Some(bar)) if bar.edge.side() => (bar.height, bar.w),
             (Form::Bar, Some(bar)) => (bar.w, bar.height),
             _ => {
                 let (aw, ah) = self.outs[oi].area;
@@ -640,9 +653,15 @@ impl App {
     }
 
     /// The strip the pad keeps on a screen at its place: its edge and thickness. None on the bar.
+    fn shared_edge(&self, oi: usize, edge: Edge) -> bool {
+        self.bars.iter().any(|(name, b)| name == &self.outs[oi].name && b.edge == edge)
+    }
     fn strip_for(&self, oi: usize) -> Option<(Edge, i32)> {
         let place = self.place_on(oi);
         let Place::Dock(edge, _) = place else { return None };
+        if self.shared_edge(oi, edge) {
+            return None;
+        }
         let thick = pad::strip_thick(place, &self.layout_on(oi, Form::at(Some(edge))));
         (thick > 0).then_some((edge, thick))
     }
@@ -680,7 +699,7 @@ impl App {
                 }
             }
             Place::Dock(edge, _) => {
-                let over = pad::strip_thick(place, &lay);
+                let over = if self.shared_edge(oi, edge) { 0 } else { pad::strip_thick(place, &lay) };
                 // the label's room beside the pad, away from its edge, where the grip on that side is too
                 let thick = if edge.side() { lay.w + m.tip_room } else { lay.h + m.tip + pad::AIR };
                 Shape::Strip { edge, thick, over }
@@ -1035,6 +1054,7 @@ impl App {
             });
         }
         let m = self.m;
+        let shared = matches!(shape,Shape::Strip{edge,..} if self.shared_edge(oi,edge));
         let s = self.outs[oi].surf.as_mut().unwrap();
         if s.shape == Some(shape) && s.keys == Some(keys) {
             return;
@@ -1046,7 +1066,17 @@ impl App {
         // on the strip wherever sway put it, below a bar of any height at that edge, without being told.
         match shape {
             Shape::Strip { edge, thick, over } => {
-                let (anchor, size, margin) = frame(edge, thick, if over > 0 { -over } else { m.gap });
+                let (anchor, size, margin) = frame(
+                    edge,
+                    thick,
+                    if over > 0 {
+                        -over
+                    } else if shared {
+                        0
+                    } else {
+                        m.gap
+                    },
+                );
                 l.set_anchor(anchor);
                 l.set_size(size.0, size.1);
                 l.set_margin(margin.0, margin.1, margin.2, margin.3);
@@ -1538,6 +1568,12 @@ impl App {
         let bar = self.bar_on(oi).filter(|_| form == Form::Bar);
         // where the windows' area begins on a surface that reaches over the bar: under a bar at the top; a bar at
         // the bottom comes after the area's rows
+        let shift = match shape {
+            Shape::Full {
+                bar: Some((Edge::Left, far)), ..
+            } => far,
+            _ => 0,
+        };
         let lift = match shape {
             Shape::Full {
                 bar: Some((Edge::Top, far)), ..
@@ -1548,12 +1584,17 @@ impl App {
         let pad_at = match (shape, bar) {
             // on the bar, the surface over it: in the bar's room, on the bar's own rows; a move that holds the bar
             // shows the pad there too, as it will stand
-            (Shape::Full { bar: Some(_), .. } | Shape::Strip { .. }, Some(b)) => (b.x, if b.edge == Edge::Bottom { size.1 - lay.h } else { 0 }),
+            (Shape::Full { bar: Some(_), .. } | Shape::Strip { .. }, Some(b)) => match b.edge {
+                Edge::Top => (b.x, 0),
+                Edge::Bottom => (b.x, size.1 - lay.h),
+                Edge::Left => ((b.height - lay.w) / 2, b.x),
+                Edge::Right => (size.0 - (b.height + lay.w) / 2, b.x),
+            },
             // dragged: where the drag has it, in the windows' area; under a list: where it stands
             (Shape::Full { .. }, _) => {
                 let at = self.drag.as_ref().and_then(|d| d.pad);
                 let (x, y) = at.unwrap_or_else(|| pad::position(place, lay.w, lay.h, aw, ah, &m));
-                (x, y + lift)
+                (x + shift, y + lift)
             }
             (Shape::Strip { edge: Edge::Bottom, .. }, None) => (pad::position(place, lay.w, lay.h, size.0, ah, &m).0, size.1 - lay.h),
             (Shape::Strip { edge: Edge::Top, .. }, None) => (pad::position(place, lay.w, lay.h, size.0, ah, &m).0, 0),
@@ -1627,7 +1668,14 @@ impl App {
             // is; on the bar, where the pad has no edge, it is the accent while the pad has the keys
             let lr = lay.lead_rect(&m);
             let grip = if keys_here && lay.bar { look.accent } else { look.dim };
-            if lay.column {
+            if !lay.bar {
+                let x = ox + (lr.x + lr.w / 2) as f64;
+                let y = oy + (lr.y + lr.h / 2) as f64;
+                for offset in [-6., 0., 6.] {
+                    let (dx, dy) = if lay.column { (offset, 0.) } else { (0., offset) };
+                    c.fill(x + dx - 1., y + dy - 1., 2., 2., grip, 1.);
+                }
+            } else if lay.column {
                 let len = (lr.w / 2) as f64;
                 c.fill(ox + (lr.w as f64 - len) / 2.0, oy + (lr.y + lr.h / 2) as f64, len, 1.0, grip, 1.0);
             } else {
@@ -1649,7 +1697,7 @@ impl App {
                 );
             }
             // a lit cell's chip on the bar is the bar's own: the plate's height, a ninth of the bar in from its ends
-            let chip = if lay.bar { (lay.h as f64 / 9.0).round() } else { 0.0 };
+            let chip = if lay.bar { (lay.ch as f64 / 9.0).round() } else { 0.0 };
             let inset = (m.icon as f64 / 3.0).round();
             let side_px = m.icon as f64;
             for (i, (it, (app, (name, rest)))) in items.iter().zip(apps.iter().zip(&words)).enumerate() {
@@ -1920,7 +1968,12 @@ impl App {
                 // the bar holds the pad while the pointer is on the bar itself, counted into the windows' area from
                 // the bar's edge; else the edge from the pointer, never from the pad's outline, which the edge changes
                 let bar = self.bar_on(oi);
-                let into = |b: &BarAt| if b.edge == Edge::Bottom { ah as f64 - pos.1 } else { pos.1 };
+                let into = |b: &BarAt| match b.edge {
+                    Edge::Top => pos.1,
+                    Edge::Bottom => ah as f64 - pos.1,
+                    Edge::Left => pos.0,
+                    Edge::Right => aw as f64 - pos.0,
+                };
                 let on_bar = bar.is_some_and(|b| pad::drag_bar(on_bar, into(&b), b.height));
                 let near = if on_bar { None } else { pad::drag_edge(held, pos, aw, ah, &m) };
                 let form = if on_bar { Form::Bar } else { Form::at(near) };
@@ -1931,6 +1984,7 @@ impl App {
                     // on the bar the pad is shown where it lands, in the bar's own room, by a surface that reaches over
                     // the bar; one that does not (the bar came after the drag began) shows it here, at the bar's edge
                     // of the windows' area
+                    Some(b) if b.edge.side() => (if b.edge == Edge::Right { (aw - lay.w).max(0) } else { 0 }, b.x),
                     Some(b) => (b.x.min((aw - lay.w).max(0)), if b.edge == Edge::Bottom { (ah - lay.h).max(0) } else { 0 }),
                     None => {
                         // the pointer keeps its place on the pad; on a pad that took another form, the grip is under it
@@ -2358,7 +2412,11 @@ impl LayerShellHandler for App {
             Shape::Full { bar, .. } => {
                 // the bar under the surface is not the windows' area
                 let far = bar.map_or(0, |(_, far)| far);
-                self.outs[oi].area = (w, h - far);
+                self.outs[oi].area = if bar.is_some_and(|(edge, _)| edge.side()) {
+                    (w - far, h)
+                } else {
+                    (w, h - far)
+                };
                 (w, h)
             }
         };
@@ -2374,6 +2432,7 @@ impl LayerShellHandler for App {
             let at = match self.bar_on(oi).filter(|_| was == Form::Bar) {
                 // from the bar: the bar's edge of the windows' area; the pad itself is shown on the bar while the drag
                 // holds it
+                Some(b) if b.edge.side() => (if b.edge == Edge::Right { (w - lay.w).max(0) } else { 0 }, b.x),
                 Some(b) => (b.x, if b.edge == Edge::Bottom { (h - lay.h).max(0) } else { 0 }),
                 None => pad::position(self.place_on(oi), lay.w, lay.h, w, h, &self.m),
             };
@@ -2389,6 +2448,12 @@ impl LayerShellHandler for App {
                     over,
                 }) if was == Form::Bar => (0, h + over - thick),
                 Some(Shape::Strip { edge: Edge::Top, over, .. }) if was == Form::Bar => (0, -over),
+                Some(Shape::Strip { edge: Edge::Left, over, .. }) if was == Form::Bar => (-over, 0),
+                Some(Shape::Strip {
+                    edge: Edge::Right,
+                    thick,
+                    over,
+                }) if was == Form::Bar => (w + over - thick, 0),
                 Some(Shape::Strip { edge: Edge::Bottom, thick, .. }) => (0, h - gap - thick),
                 Some(Shape::Strip { edge: Edge::Top, .. }) => (0, gap),
                 Some(Shape::Strip { edge: Edge::Left, .. }) => (gap, 0),

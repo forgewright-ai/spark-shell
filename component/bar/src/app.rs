@@ -224,6 +224,7 @@ struct Held {
     /// The line at the screen's other edge, while a drop now would stand the bar there. It is the press's own, so
     /// it goes with it however the press ends.
     guide: Option<LayerSurface>,
+    guide_edge: Option<Edge>,
     /// The copy of the bar that follows the pointer while it is dragged, and the row its top stands at. The press's
     /// own too.
     copy: Option<(LayerSurface, i32)>,
@@ -237,9 +238,42 @@ fn anchor(edge: Edge) -> Anchor {
     match edge {
         Edge::Top => Anchor::TOP,
         Edge::Bottom => Anchor::BOTTOM,
+        Edge::Left => Anchor::LEFT,
+        Edge::Right => Anchor::RIGHT,
     }
 }
 
+fn landing(edge: Edge, pos: (f64, f64), screen: (i32, i32), m: &Metrics) -> Edge {
+    let (w, h) = screen;
+    let x = pos.0 as i32 + if edge == Edge::Right { w - m.thickness(edge) } else { 0 };
+    let y = pos.1 as i32 + if edge == Edge::Bottom { h - m.height } else { 0 };
+    if x.min(w - x) < y.min(h - y).min(w / 5) {
+        if x < w / 2 {
+            Edge::Left
+        } else {
+            Edge::Right
+        }
+    } else if y < h / 2 {
+        Edge::Top
+    } else {
+        Edge::Bottom
+    }
+}
+fn size_bar(layer: &LayerSurface, edge: Edge, m: &Metrics) {
+    let thick = m.thickness(edge);
+    let sides = if edge.side() {
+        Anchor::TOP | Anchor::BOTTOM
+    } else {
+        Anchor::LEFT | Anchor::RIGHT
+    };
+    layer.set_anchor(anchor(edge) | sides);
+    if edge.side() {
+        layer.set_size(thick as u32, 0)
+    } else {
+        layer.set_size(0, thick as u32)
+    }
+    layer.set_exclusive_zone(thick);
+}
 mod more;
 pub struct App {
     registry: RegistryState,
@@ -470,12 +504,11 @@ impl App {
         let m = Metrics::for_text(font.px, self.ruler.width(&self.lib, &font, "0"));
         std::mem::replace(&mut self.font, font).free(&self.lib);
         self.font_name = name.to_string();
-        let taller = m.height != self.m.height;
+        let taller = m.thickness(self.cfg.edge) != self.m.thickness(self.cfg.edge);
         self.m = m;
         if taller {
             for layer in self.outs.iter().filter_map(|o| o.layer.as_ref()) {
-                layer.set_size(0, self.m.height as u32);
-                layer.set_exclusive_zone(self.m.height);
+                size_bar(layer, self.cfg.edge, &self.m);
                 layer.commit();
             }
         }
@@ -673,9 +706,8 @@ impl App {
         let layer = self
             .layer_shell
             .create_layer_surface(&self.qh, surface, Layer::Bottom, Some(NAMESPACE), Some(&self.outs[oi].output));
-        layer.set_anchor(anchor(self.cfg.edge) | Anchor::LEFT | Anchor::RIGHT);
-        layer.set_size(0, self.m.height as u32);
-        layer.set_exclusive_zone(self.m.height);
+
+        size_bar(&layer, self.cfg.edge, &self.m);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
         layer.commit();
         self.outs[oi].layer = Some(layer);
@@ -1044,7 +1076,7 @@ impl App {
             .pointer
             .as_ref()
             .and_then(|p| p.part.as_ref())
-            .and_then(|h| Some((h.out, h.at.0, h.module.clone()?)))
+            .and_then(|h| Some((h.out, if self.cfg.edge.side() { h.at.1 } else { h.at.0 }, h.module.clone()?)))
         else {
             return;
         };
@@ -1055,7 +1087,11 @@ impl App {
         let group = spans.iter().find(|s| s.name == module).map(|s| s.group.clone()).unwrap_or_default();
         // a group's reach is half the room between two groups; the line stands in the middle of the room it lands in,
         // where a grip stands between two groups. A group held by its grip goes among the groups wherever it is let go
-        let (between, inside) = (bar::GROUP_GAP * cell / 2, bar::MODULE_GAP * cell / 2);
+        let (between, inside) = if out.layout.edge.side() {
+            (cell / 2, cell / 2)
+        } else {
+            (bar::GROUP_GAP * cell / 2, bar::MODULE_GAP * cell / 2)
+        };
         let to = if by_grip {
             arrange::landing_group(&spans, &group, x.round() as i32)
         } else {
@@ -1107,14 +1143,18 @@ impl App {
         self.shape(shape);
     }
 
-    /// A bar dragged by its ground and let go with the pointer at `y` in its own frame: at the other edge of its
-    /// screen, spark-shell is asked to stand the bar there, on every screen, and keeps the place.
-    fn drop_bar(&mut self, oi: usize, y: f64) {
-        let Some(screen) = self.outs.get(oi).and_then(|o| self.outputs.info(&o.output)).and_then(|i| i.logical_size) else {
-            return;
-        };
-        let to = bar::dropped(self.cfg.edge, y, self.m.height, screen.1);
-        if to != self.cfg.edge {
+    // A rejected side stays invalid, even in the lower half of the output.
+    fn destination(&self, oi: usize, pos: (f64, f64)) -> Option<Edge> {
+        let size = |o: &Out| self.outputs.info(&o.output)?.logical_size;
+        let to = landing(self.cfg.edge, pos, size(self.outs.get(oi)?)?, &self.m);
+        if to == self.cfg.edge || (to.side() && !self.outs.iter().all(|o| size(o).is_some_and(|r| bar::rail_fits(self.m.height, r)))) {
+            return None;
+        }
+        Some(to)
+    }
+
+    fn drop_bar(&mut self, oi: usize, pos: (f64, f64)) {
+        if let Some(to) = self.destination(oi, pos) {
             if let Some(feed) = self.feed.as_mut() {
                 feed.click(&bar::stand_at(to));
             }
@@ -1125,14 +1165,13 @@ impl App {
     /// pointer at `y`, in the bar's own frame, would stand the bar there, and none while the bar would stay. The
     /// line is a surface of its own on the overlay layer, the screen's outermost rows from side to side: it is
     /// over whatever is docked at that edge, moves no window and takes no pointer.
-    fn guide(&mut self, y: f64) {
+    fn guide(&mut self, pos: (f64, f64)) {
         let Some(held) = self.pointer.as_ref().and_then(|p| p.held.as_ref()) else {
             return;
         };
-        let (oi, shown) = (held.out, held.guide.is_some());
-        let screen = self.outs.get(oi).and_then(|o| self.outputs.info(&o.output)).and_then(|i| i.logical_size);
-        let to = screen.and_then(|screen| bar::guide_at(self.cfg.edge, y, self.m.height, screen.1));
-        if to.is_some() == shown {
+        let (oi, shown) = (held.out, held.guide_edge);
+        let to = self.destination(oi, pos);
+        if to == shown {
             return;
         }
         let guide = to.map(|to| {
@@ -1140,8 +1179,13 @@ impl App {
             let layer = self
                 .layer_shell
                 .create_layer_surface(&self.qh, surface, Layer::Overlay, Some(GUIDE_NAMESPACE), Some(&self.outs[oi].output));
-            layer.set_anchor(anchor(to) | Anchor::LEFT | Anchor::RIGHT);
-            layer.set_size(0, bar::GUIDE as u32);
+            if to.side() {
+                layer.set_anchor(anchor(to) | Anchor::TOP | Anchor::BOTTOM);
+                layer.set_size(bar::GUIDE as u32, 0);
+            } else {
+                layer.set_anchor(anchor(to) | Anchor::LEFT | Anchor::RIGHT);
+                layer.set_size(0, bar::GUIDE as u32);
+            }
             layer.set_exclusive_zone(-1);
             layer.set_keyboard_interactivity(KeyboardInteractivity::None);
             if let Ok(region) = Region::new(&self.compositor) {
@@ -1152,6 +1196,7 @@ impl App {
         });
         if let Some(held) = self.pointer.as_mut().and_then(|p| p.held.as_mut()) {
             held.guide = guide;
+            held.guide_edge = to;
         }
     }
 
@@ -1225,7 +1270,7 @@ impl App {
     }
 
     /// The guide handed its width, the screen's: the accent, whole, at its output's scale.
-    fn draw_guide(&mut self, w: i32) {
+    fn draw_guide(&mut self, w: i32, h: i32) {
         let Some(held) = self.pointer.as_ref().and_then(|p| p.held.as_ref()) else {
             return;
         };
@@ -1234,7 +1279,7 @@ impl App {
             return;
         }
         let scale = self.outs.get(held.out).map_or(1, |o| o.scale.max(1));
-        let (bw, bh) = (w * scale, bar::GUIDE * scale);
+        let (bw, bh) = (w * scale, h * scale);
         let Ok((buffer, data)) = self.pool.create_buffer(bw, bh, bw * 4, wl_shm::Format::Argb8888) else {
             return;
         };
@@ -1242,7 +1287,7 @@ impl App {
             let Some(c) = Canvas::new(&self.lib, &self.font, data, bw, bh, bw * 4, scale as f64) else {
                 return;
             };
-            c.fill(0.0, 0.0, w as f64, bar::GUIDE as f64, self.look.accent, 1.0);
+            c.fill(0.0, 0.0, w as f64, h as f64, self.look.accent, 1.0);
         }
         let surface = layer.wl_surface();
         surface.set_buffer_scale(scale);
@@ -1357,7 +1402,7 @@ impl App {
         let now = self.now();
         let o = &self.outs[oi];
         let (lay, look) = (&o.layout, &self.look);
-        let (w, h) = (o.width, self.m.height);
+        let (w, h) = (lay.width, lay.height);
         let (bw, bh) = (w * scale, h * scale);
         let Ok((buffer, data)) = self.pool.create_buffer(bw, bh, bw * 4, wl_shm::Format::Argb8888) else {
             eprintln!("spark-bar: no shared memory for a frame");
@@ -1483,7 +1528,7 @@ impl LayerShellHandler for App {
 
     fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface, configure: LayerSurfaceConfigure, _: u32) {
         if self.pointer.as_ref().and_then(|p| p.held.as_ref()).and_then(|h| h.guide.as_ref()) == Some(layer) {
-            self.draw_guide(configure.new_size.0 as i32);
+            self.draw_guide(configure.new_size.0 as i32, configure.new_size.1 as i32);
             return;
         }
         if self
@@ -1514,7 +1559,7 @@ impl LayerShellHandler for App {
         let Some(o) = self.outs.iter_mut().find(|o| o.layer.as_ref() == Some(layer)) else {
             return;
         };
-        o.width = configure.new_size.0 as i32;
+        o.width = if self.cfg.edge.side() { configure.new_size.1 } else { configure.new_size.0 } as i32;
         self.relayout();
     }
 }
@@ -1843,8 +1888,10 @@ impl App {
                         held.drag |= dx.hypot(dy) >= bar::DRAG_START;
                         if held.drag {
                             self.shape(Cursor::Grab);
-                            self.follow(ev.position.1);
-                            self.guide(ev.position.1);
+                            if !self.cfg.edge.side() {
+                                self.follow(ev.position.1);
+                            }
+                            self.guide(ev.position);
                             continue;
                         }
                     }
@@ -1861,7 +1908,7 @@ impl App {
                                 self.take_keys(self.outs[oi].name.clone(), None);
                             }
                             self.shape(Cursor::Grab);
-                            self.drag_to(ev.position.0);
+                            self.drag_to(if self.cfg.edge.side() { ev.position.1 } else { ev.position.0 });
                             continue;
                         }
                     }
@@ -1946,6 +1993,7 @@ impl App {
                                 at: ev.position,
                                 drag: false,
                                 guide: None,
+                                guide_edge: None,
                                 copy: None,
                                 copy_ready: false,
                             });
@@ -1980,9 +2028,9 @@ impl App {
                             if let Some(mv) = held.to.filter(|_| {
                                 oi == held.out
                                     && ev.position.1 >= 0.
-                                    && ev.position.1 < self.m.height as f64
+                                    && ev.position.1 < self.outs[oi].layout.height as f64
                                     && ev.position.0 >= 0.
-                                    && ev.position.0 < self.outs[oi].width as f64
+                                    && ev.position.0 < self.outs[oi].layout.width as f64
                             }) {
                                 self.moved(&mv);
                             }
@@ -2002,7 +2050,7 @@ impl App {
                         continue;
                     };
                     if held.drag {
-                        self.drop_bar(held.out, ev.position.1);
+                        self.drop_bar(held.out, ev.position);
                     }
                     self.hover(Some((oi, ev.position)));
                     self.point(oi, ev.position);

@@ -132,7 +132,7 @@ config_load() {
     : "${POINTER:=}"                        # the pointer: "NAME [SIZE]", a cursor theme's name and its size in pixels (24); empty: the spark pointer by palette
     : "${ALPHA:=0.95}"                      # foot over a picture: 0..1, 1 = opaque
     : "${DESKTOP_BAR:=yes}"                # the bar on the desktop: yes (shown) or no (hidden)
-    : "${BAR_POSITION:=top}"               # where the bar sits: top or bottom
+    : "${BAR_POSITION:=top}"               # where the bar sits: top, bottom, left or right
     : "${BAR_TEXT:=auto}"                  # the bar's text size: auto (the text size, larger on a screen of many pixels) or 6 to 40
     : "${HOME_TEXT:=auto}"                 # Home's text size (#a5-cascade part b, Decided 1): auto (the text size) or 6 to 40
     : "${BAR_TRAY:=no}"                    # the apps' own icons (the tray) at the bar's end: yes or no
@@ -145,7 +145,7 @@ config_load() {
     : "${LOGIN:=no}"                       # the login screen on tty1: yes or no
     case $WINDOWS in split|tabs|stacked) ;;
         *) echo "spark-shell: WINDOWS=$WINDOWS in $CONFIG: split, tabs or stacked" >&2; exit 1 ;; esac
-    case $BAR_POSITION in top|bottom) ;; *) echo "spark-shell: BAR_POSITION=$BAR_POSITION in $CONFIG: top or bottom" >&2; exit 1 ;; esac
+    case $BAR_POSITION in top|bottom|left|right) ;; *) BAR_POSITION=top ;; esac
     case $BAR_TEXT in auto|[6-9]|[1-3][0-9]|40) ;; *) echo "spark-shell: BAR_TEXT=$BAR_TEXT in $CONFIG: auto, or a size from 6 to 40" >&2; exit 1 ;; esac
     case $HOME_TEXT in auto|[6-9]|[1-3][0-9]|40) ;; *) config_bad HOME_TEXT auto "auto, or a size from 6 to 40" ;; esac   # home's verbs mend it
     case $BAR_WORKSPACES in [1-9]|10) ;; *[!0-9]*) BAR_WORKSPACES=5 ;;   # a word: the glyph style this key held before v0.135

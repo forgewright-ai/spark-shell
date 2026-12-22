@@ -119,13 +119,21 @@ pub enum Edge {
     #[default]
     Top,
     Bottom,
+    Left,
+    Right,
 }
 
+mod rail;
 impl Edge {
+    pub fn side(self) -> bool {
+        matches!(self, Self::Left | Self::Right)
+    }
     /// BAR_POSITION: bottom, or the top for anything else.
     pub fn parse(s: Option<&str>) -> Edge {
         match s.map(str::trim) {
             Some("bottom") => Edge::Bottom,
+            Some("left") => Edge::Left,
+            Some("right") => Edge::Right,
             _ => Edge::Top,
         }
     }
@@ -134,6 +142,8 @@ impl Edge {
         match self {
             Edge::Top => "top",
             Edge::Bottom => "bottom",
+            Edge::Left => "left",
+            Edge::Right => "right",
         }
     }
 }
@@ -1044,6 +1054,21 @@ pub struct Metrics {
     pub mark: i32,
 }
 
+/// One bar placement covers every output. The preview and the shell's final check
+/// both need six touch rows and space for the rail and its inward controls.
+pub fn rail_fits(height: i32, (w, h): (i32, i32)) -> bool {
+    height > 0 && w >= height.saturating_mul(3) && h >= height.max(44).saturating_mul(6)
+}
+
+#[test]
+fn rail_minimum_tracks_text_and_touch_size() {
+    assert!(!rail_fits(36, (1100, 234)));
+    assert!(rail_fits(36, (108, 264)));
+    assert!(!rail_fits(36, (107, 264)));
+    assert!(!rail_fits(54, (162, 323)));
+    assert!(rail_fits(54, (162, 324)));
+}
+
 impl Metrics {
     /// From the text's size in pixels and the width of "0" in the font: at 16 px, 36 high with a mark of 24.
     pub fn for_text(px: f64, zero: f64) -> Metrics {
@@ -1072,8 +1097,8 @@ impl Metrics {
 /// it. `height` is the bar's and `screen` the screen's.
 pub fn dropped(edge: Edge, y: f64, height: i32, screen: i32) -> Edge {
     let down = match edge {
-        Edge::Top => y,
-        Edge::Bottom => (screen - height) as f64 + y,
+        Edge::Top | Edge::Left => y,
+        Edge::Bottom | Edge::Right => (screen - height) as f64 + y,
     };
     if down >= screen as f64 / 2.0 {
         Edge::Bottom
@@ -1094,8 +1119,8 @@ pub fn guide_at(edge: Edge, y: f64, height: i32, screen: i32) -> Option<Edge> {
 /// the pointer in the bar's own frame, read as `dropped` reads it.
 pub fn follow_top(edge: Edge, y: f64, grab: f64, height: i32, screen: i32) -> i32 {
     let down = match edge {
-        Edge::Top => y,
-        Edge::Bottom => (screen - height) as f64 + y,
+        Edge::Top | Edge::Left => y,
+        Edge::Bottom | Edge::Right => (screen - height) as f64 + y,
     };
     ((down - grab).round() as i32).clamp(0, (screen - height).max(0))
 }
@@ -1524,6 +1549,9 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
                 pieces.push(piece);
             }
         }
+    }
+    if scene.edge.side() {
+        return rail::arrange(lay, scene, prefs, m, pieces);
     }
     // the pad's room, while it stands here: one cell after the run, then its grip and one cell (the pad's lengths at
     // the bar's text, 20 and 36 at 16 px, as the bar is 36 high: 14 ninths of the height, and 2 for their rounding)
@@ -1996,6 +2024,9 @@ impl Layout {
         if let Some(i) = self.targets.iter().position(|t| t.rect.contains(x, y)) {
             return Some(i);
         }
+        if self.edge.side() {
+            return None;
+        }
         let (px, reach) = (x.floor() as i32, REACH_CELLS * self.cell);
         let beside = |t: &Target| if px < t.rect.x { t.rect.x - px } else { px - t.rect.right() + 1 };
         self.targets
@@ -2020,12 +2051,19 @@ impl Layout {
 
     /// The plate's box over a slot: as wide, and in from the bar's top and bottom by a ninth of its height.
     pub fn boxed(&self, slot: Rect) -> Rect {
+        if self.edge.side() {
+            let side = (slot.h - 2 * self.inset).min(slot.w);
+            return Rect::new(slot.x + (slot.w - side) / 2, slot.y + self.inset, side, slot.h - 2 * self.inset);
+        }
         Rect::new(slot.x, self.inset, slot.w, self.height - 2 * self.inset)
     }
 
     /// The chip under a part the pointer is on, the plate's height: a place's own three cells, and no wider;
     /// any other part's width and half a cell at each side.
     pub fn chip(&self, t: &Target) -> Rect {
+        if self.edge.side() {
+            return Rect::new(t.rect.x, t.rect.y + self.inset, t.rect.w, t.rect.h - 2 * self.inset);
+        }
         let half = if matches!(t.what, What::Place { .. } | What::Menu { .. }) {
             0
         } else {
@@ -2122,6 +2160,17 @@ impl Layout {
     /// on such a gauge. After it the keyboard goes back, except on a toggle, to be switched again. Ctrl+Left
     /// and Ctrl+Right move the module a step, and F9 is the right button on it: its row in home.
     pub fn key(&self, focus: usize, k: Key, levels: &Levels) -> KeyAct {
+        let k = if self.edge.side() {
+            match k {
+                Key::Down => Key::Right,
+                Key::Up => Key::Left,
+                Key::Right => Key::Up,
+                Key::Left => Key::Down,
+                k => k,
+            }
+        } else {
+            k
+        };
         let n = self.targets.len();
         if n == 0 {
             return if k == Key::Escape { KeyAct::Leave } else { KeyAct::Nothing };
@@ -2165,7 +2214,7 @@ impl Layout {
     /// What a target shows, in its own tone, on its chip too; but a dim part on its chip is raised
     /// halfway to the text's color. A gauge's cells keep their tones there.
     fn show(&self, t: &Target, chip: bool, v: &View, out: &mut Vec<Draw>) {
-        let (cell, h) = (self.cell, self.height);
+        let (cell, h) = (self.cell, t.rect.h);
         let tone = if chip && t.tone == Tone::Dim { Tone::Raised } else { t.tone };
         let glyph = |rect: Rect, text: &str, tone: Tone, bold: bool, fit: bool, shift: f64| Draw::Glyph {
             rect,
@@ -2175,7 +2224,14 @@ impl Layout {
             fit,
             shift,
         };
-        let slot = |i: i32| Rect::new(t.rect.x + i * cell, 0, cell, h);
+        let cells = match &t.what {
+            What::Place { .. } => PLACE_CELLS,
+            What::Text { glyphs, .. } => glyphs.len() as i32,
+            What::Gauge { .. } => GAUGE_CELLS,
+            _ => t.rect.w / cell,
+        };
+        let start = if self.edge.side() { (t.rect.w - cells * cell) / 2 } else { 0 };
+        let slot = |i: i32| Rect::new(t.rect.x + start + i * cell, t.rect.y, cell, h);
         match &t.what {
             What::Menu { rect, minimized } => {
                 // three bars as the dialog's menu drawing: an eighth of the square thick and in from its sides, a
@@ -2221,7 +2277,7 @@ impl Layout {
                 }
             }
             What::Icon(name) => out.push(Draw::Icon {
-                rect: Rect::new(t.rect.x + (t.rect.w - self.icon) / 2, (h - self.icon) / 2, self.icon, self.icon),
+                rect: Rect::new(t.rect.x + (t.rect.w - self.icon) / 2, t.rect.y + (h - self.icon) / 2, self.icon, self.icon),
                 name: name.clone(),
                 tone,
             }),
@@ -2233,7 +2289,7 @@ impl Layout {
             }
             What::Number { module, level, x, unit } => {
                 // a digit's cell is as tall as the plate: one on its way is cut there, on a chip too
-                let digit = |i: i32| self.boxed(Rect::new(x + i * cell, 0, cell, h));
+                let digit = |i: i32| Rect::new(x + i * cell, t.rect.y + self.inset, cell, h - 2 * self.inset);
                 let flow = v.levels.flow(module, v.at).filter(|f| v.motion && f.to == *level);
                 let cells = flow.map_or_else(|| rolls(*level, *level, unit, 1.0), |f| rolls(f.from, f.to, unit, f.part));
                 for (i, rolling) in cells.iter().enumerate() {
@@ -2248,6 +2304,28 @@ impl Layout {
     /// What a drag draws over the bar: a copy of what is dragged, on a chip, as far from its place as the pointer
     /// has gone and never past the bar's ends; and over it a line in the accent where a drop now would land.
     fn show_drag(&self, d: &Dragged, dragged: &dyn Fn(&Target) -> bool, v: &View, out: &mut Vec<Draw>) {
+        if self.edge.side() {
+            let parts: Vec<_> = self.targets.iter().filter(|t| dragged(t)).collect();
+            if let (Some(a), Some(b)) = (parts.first(), parts.last()) {
+                let dy = d.dx.clamp(-a.rect.y, (self.height - b.rect.y - b.rect.h).max(-a.rect.y));
+                for t in parts {
+                    let mut copy = t.clone();
+                    copy.rect.y += dy;
+                    out.push(Draw::Fill {
+                        rect: copy.rect,
+                        tone: Tone::Lit,
+                    });
+                    self.show(&copy, true, v, out);
+                }
+            }
+            if let Some(y) = d.line {
+                out.push(Draw::Fill {
+                    rect: Rect::new(0, y, self.width, GUIDE),
+                    tone: Tone::Accent,
+                });
+            }
+            return;
+        }
         let parts: Vec<&Target> = self.targets.iter().filter(|t| dragged(t)).collect();
         if let (Some(first), Some(last)) = (parts.iter().map(|t| t.rect.x).min(), parts.iter().map(|t| t.rect.right()).max()) {
             let half = self.cell / 2;
@@ -2290,7 +2368,11 @@ impl Layout {
                 let dot = self.stroke();
                 for i in -1..=1 {
                     out.push(Draw::Fill {
-                        rect: Rect::new(g.line.x - dot / 2, (self.height - dot) / 2 + i * dot * 3, dot, dot),
+                        rect: if self.edge.side() {
+                            Rect::new((self.width - dot) / 2 + i * dot * 3, g.line.y - dot / 2, dot, dot)
+                        } else {
+                            Rect::new(g.line.x - dot / 2, (self.height - dot) / 2 + i * dot * 3, dot, dot)
+                        },
                         tone: if focused { Tone::Accent } else { Tone::Dim },
                     });
                 }
@@ -2526,7 +2608,11 @@ pub fn state_text(status: Status, mode: Option<&str>, levels: &Levels, resting: 
     for b in bars {
         let (l, name) = (b.layout, field(b.output));
         out += &format!("output\t{name}\t{}\t{}\t{}\t{}\n", l.width, l.height, l.edge.word(), b.scale);
-        out += &format!("apps\t{name}\t{}\t{}\n", l.apps.x, l.apps.w);
+        out += &format!(
+            "apps\t{name}\t{}\t{}\n",
+            if l.edge.side() { l.apps.y } else { l.apps.x },
+            if l.edge.side() { l.apps.h } else { l.apps.w }
+        );
         for (i, t) in l.targets.iter().enumerate() {
             let flags: Vec<&str> = [
                 (b.focus == Some(i), "focused"),
@@ -4424,8 +4510,31 @@ mod tests {
         assert_eq!((top.chip(part), top.line(part)), (bottom.chip(part), bottom.line(part)));
         assert_eq!(Edge::parse(Some("bottom")), Edge::Bottom);
         assert_eq!(Edge::parse(Some(" top ")), Edge::Top);
-        assert_eq!(Edge::parse(Some("left")), Edge::Top);
+        assert_eq!(Edge::parse(Some("left")), Edge::Left);
+        assert_eq!(Edge::parse(Some("right")), Edge::Right);
+        assert_eq!(Edge::parse(Some("invalid")), Edge::Top);
         assert_eq!(Edge::parse(None), Edge::Top);
+    }
+
+    #[test]
+    fn upright_rails_keep_the_same_order_and_actions() {
+        let modules = mods(SHEET);
+        let levels = levels_of(&modules);
+        for length in [400, 620, 760, 1200, 1800] {
+            let on = |edge| lay_on("A", length, edge, Status::Ok, &modules, &levels, &five(), None, &Prefs::default());
+            let l = on(Edge::Left);
+            assert_eq!(l.targets, on(Edge::Right).targets);
+            assert_eq!((l.width, l.height), (60, length));
+            assert!(l.targets.windows(2).all(|p| p[0].rect.y + p[0].rect.h <= p[1].rect.y));
+            for (i, t) in l.targets.iter().enumerate() {
+                let r = t.rect;
+                assert!(r.w >= 44 && r.h >= 44 && r.y >= 0 && r.y + r.h <= length);
+                assert_eq!(l.hit(20., (r.y + 20) as f64), Some(i));
+                assert_eq!(l.key(i, Key::Down, &levels), KeyAct::Focus((i + 1) % l.targets.len()));
+            }
+            assert!(l.apps.y + l.apps.h <= length);
+            assert!(l.find("clock.text").is_some() || l.find(MORE).is_some());
+        }
     }
 
     #[test]

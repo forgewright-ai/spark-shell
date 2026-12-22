@@ -154,7 +154,7 @@ winpad_edge_on() {   # winpad_edge_on SCREEN -> the edge the pad stands at there
     _wed=''; ! winpad_pid >/dev/null || _wed=$(awk -v o="$1" '$1 == "edge" && $2 == o { print $3; exit }' "$(winpad_state)" 2>/dev/null) || _wed=''
     case $_wed in top|bottom|left|right|none) printf '%s\n' "$_wed"; return 0 ;; esac
     case $WINPAD_PLACE in
-        bar) _wed=bottom; ! sparkbar_draws || _wed=$(bar_place); case $_wed in top|bottom) ;; *) _wed=bottom ;; esac ;;   # with no bar of spark's the pad stands at the bottom's middle
+        bar) _wed=bottom; ! sparkbar_draws || _wed=$(bar_place); case $_wed in top|bottom|left|right) ;; *) _wed=bottom ;; esac ;;   # with no bar of spark's the pad stands at the bottom's middle
         free\ *) _wed=none ;;
         *) _wed=${WINPAD_PLACE%% *} ;;
     esac

@@ -185,8 +185,12 @@ fn fit(want: &Want, room: (i32, i32), m: &Metrics) -> (i32, i32, i32) {
     let rh = room.1.max(top + ch + end_h);
     let w = if want.w <= 0 { rw } else { want.w.min(rw) };
     let h = if want.h <= 0 { rh } else { want.h.min(rh) };
-    let rows = if want.bar { 1 } else { ((h - top - end_h) / ch).max(1) };
-    (((w - left - end_w) / cw).max(1), rows, w - left - end_w)
+    let rows = if want.bar && !want.column { 1 } else { ((h - top - end_h) / ch).max(1) };
+    (
+        if want.bar && want.column { 1 } else { ((w - left - end_w) / cw).max(1) },
+        rows,
+        w - left - end_w,
+    )
 }
 
 /// How many cells a pad asked `want` holds in the room: past it, an app's windows fold into one (`group`).
@@ -209,7 +213,7 @@ pub fn layout(k: usize, want: &Want, room: (i32, i32), m: &Metrics) -> Layout {
     } else {
         k.min(fit_cols)
     };
-    let rows = if want.bar { 1 } else { (k + cols - 1) / cols };
+    let rows = if want.bar && !want.column { 1 } else { (k + cols - 1) / cols };
     let (_, ch, left, top, end_w, end_h) = parts(want, m);
     let cw = match want.view {
         View::Icons => m.tool,
@@ -363,13 +367,15 @@ pub fn bars(text: &str) -> Vec<(String, BarAt)> {
     for line in text.lines() {
         let f: Vec<&str> = line.split('\t').collect();
         match f.as_slice() {
-            ["output", name, _, height, edge, _] => {
+            ["output", name, width, height, edge, _] => {
                 let edge = match *edge {
                     "top" => Edge::Top,
                     "bottom" => Edge::Bottom,
+                    "left" => Edge::Left,
+                    "right" => Edge::Right,
                     _ => continue,
                 };
-                if let Some(h) = num(height).filter(|h| *h > 0) {
+                if let Some(h) = num(if edge.side() { width } else { height }).filter(|h| *h > 0) {
                     seen.push((name.to_string(), edge, h));
                 }
             }
@@ -1527,10 +1533,22 @@ mod tests {
         // a bar that says no room, an edge that is none of the two, a line that does not read: no bar there
         assert_eq!(bars("output\tA\t1920\t36\ttop\t1\n"), vec![]);
         assert_eq!(bars("apps\tA\t354\t906\n"), vec![]);
-        assert_eq!(bars("output\tA\t1920\t36\tleft\t1\napps\tA\t354\t906\n"), vec![]);
+        assert_eq!(bars("output\tA\t1920\t36\tsideways\t1\napps\tA\t354\t906\n"), vec![]);
         assert_eq!(bars("output\tA\t1920\t0\ttop\t1\napps\tA\t354\t906\n"), vec![]);
         assert_eq!(bars("output\tA\t1920\t36\ttop\t1\napps\tA\t-3\tmany\n"), vec![]);
         assert_eq!(bars(""), vec![]);
+        for (word, edge) in [("left", Edge::Left), ("right", Edge::Right)] {
+            let text = format!("output\tA\t60\t1280\t{word}\t1\napps\tA\t264\t206\n");
+            assert_eq!(
+                bars(&text)[0].1,
+                BarAt {
+                    edge,
+                    height: 60,
+                    x: 264,
+                    w: 206
+                }
+            );
+        }
         // the place's word
         assert_eq!(Place::parse("bar"), Some(Place::Bar));
         assert_eq!(Place::Bar.words(), "bar");

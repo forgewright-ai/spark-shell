@@ -486,7 +486,7 @@ panel_act_bar() {   # the bar steps: off, on, the place, the size, the text labe
         restore) arrange_restore "$_arg" ;;
         off) bar_desktop off desktop >/dev/null || return 1; echo "$(tl 'bar hidden') $PANEL_SEP $(tl '%s opens the dialog' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")" ;;
         on) bar_desktop on desktop >/dev/null || return 1; echo "$(tl 'bar shown')" ;;
-        top|bottom) bar_where "$_a" >/dev/null || return 1; echo "$(tl 'bar %s' "$(bar_place_words "$_a")")" ;;
+        top|bottom|left|right) bar_where "$_a" >/dev/null || return 1; echo "$(tl 'bar %s' "$(bar_place_words "$_a")")" ;;
         size|text) bar_size_step "$_arg" ;;   # text: bar size's name before v0.193
         labels) bar_labels_step "$_arg" ;;
         motion) bar_motion_step "$_arg" ;;
