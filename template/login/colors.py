@@ -1,29 +1,33 @@
 """Data only. Run as the desktop or greeter account, never via sudo."""
 import os
-from pathlib import Path
 import pwd
-import re
 import stat
 import sys
-import tempfile
 
-ETC = Path(__file__).resolve().parent
-ROOT = ETC.parents[2]
-STORE = ROOT / "var/lib/spark-shell-colors"
-POLICY = ETC / "colors"
-CACHE = ROOT / "var/lib/spark-shell-login/colors"
+# The greeter starts this before Sway. Keep its imports to built-ins and
+# frozen modules and read only installed files or a bounded palette.
+ETC = os.path.dirname(os.path.realpath(__file__))
+STATE = os.path.normpath(ETC + "/../../../var/lib")
+STORE = STATE + "/spark-shell-colors"
+CACHE = STATE + "/spark-shell-login/colors"
+
+
+def installed(name):
+    with open(ETC + "/" + name, encoding="utf-8") as stream:
+        return stream.read()
 
 
 def checked(text):
-    if not re.fullmatch(r"[a-fA-F0-9]{6}( [a-fA-F0-9]{6}){8}", text):
+    values = text.split(" ")
+    if len(values) != 9 or any(len(v) != 6 or v.strip("0123456789abcdefABCDEF") for v in values):
         raise ValueError
+
     # A syntactically valid but invisible card is not a usable fallback.
     def luminance(rgb):
         channels = [n / 255 for n in bytes.fromhex(rgb)]
         linear = [c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in channels]
         return sum(a * b for a, b in zip(linear, (.2126, .7152, .0722))) + .05
 
-    values = text.split()
     ink = luminance(values[1])
     for index in (0, 6):
         ground = luminance(values[index])
@@ -34,7 +38,7 @@ def checked(text):
 
 def identity(uid):
     name = pwd.getpwuid(uid).pw_name
-    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", name):
+    if not 1 <= len(name) <= 64 or not name.isascii() or any(not c.isalnum() and c not in "_.-" for c in name):
         raise ValueError
     return f"{uid} {name}"
 
@@ -53,22 +57,23 @@ def read(path, owner, prefix=""):
         return checked(text[len(prefix):])
 
 
-def put(path, colors, prefix=""):
-    checked(colors)
-    fd, tmp = tempfile.mkstemp(dir=path.parent)
+def replace(path, text, mode=0o600):
+    tmp = path + "." + os.urandom(12).hex()
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(fd, "wb") as stream:
-            stream.write((prefix + colors).encode("ascii"))
+            stream.write(text.encode("utf-8"))
             stream.flush()
-            os.fchmod(fd, 0o644)
+            os.fchmod(fd, mode)
             os.fsync(fd)
         os.replace(tmp, path)
-    finally:
-        Path(tmp).unlink(missing_ok=True)
+    except Exception:
+        os.unlink(tmp)
+        raise
 
 
 def current(cache=False):
-    uid, name, initial = POLICY.read_text("ascii").strip().split(" ", 2)
+    uid, name, initial = installed("colors").strip().split(" ", 2)
     checked(initial)
     prefix = f"{uid} {name} "
     if uid == "-":
@@ -76,7 +81,7 @@ def current(cache=False):
     try:
         if identity(int(uid)) != f"{uid} {name}":
             raise ValueError
-        colors = read(STORE / uid / "palette", int(uid))
+        colors = read(f"{STORE}/{uid}/palette", int(uid))
     except (ValueError, OSError, KeyError, OverflowError):
         if cache:
             try:
@@ -86,7 +91,7 @@ def current(cache=False):
         return initial
     if cache:
         try:
-            put(CACHE, colors, prefix)
+            replace(CACHE, prefix + colors)
         except OSError:
             pass
     return colors
@@ -100,12 +105,12 @@ def main(action, *args):
         print("- -", current())
     elif action == "publish":
         who = identity(uid)
-        if not POLICY.read_text("ascii").startswith(who + " "):
+        if not installed("colors").startswith(who + " "):
             raise ValueError
-        put(STORE / str(uid) / "palette", " ".join(args))
+        replace(f"{STORE}/{uid}/palette", checked(" ".join(args)), 0o644)
     elif action == "initial":
         colors = checked(" ".join(args))
-        put(STORE / str(uid) / "palette", colors)
+        replace(f"{STORE}/{uid}/palette", colors, 0o644)
         print(identity(uid), colors)
     elif action == "ground":
         print(current()[:6])
@@ -113,16 +118,16 @@ def main(action, *args):
         colors = current(True)
         # Only the six validated background digits reach Sway. Keep
         # placement and recovery, drop per-output picture overrides.
-        runtime = Path(os.environ["XDG_RUNTIME_DIR"])
-        screens = (ETC / "screens.conf").read_text().splitlines()
-        with tempfile.NamedTemporaryFile("w", dir=runtime, delete=False) as config:
-            for line in (ETC / "sway.conf").read_text().splitlines():
-                if line.startswith("output * bg "):
-                    line = f"output * bg #{colors[:6]} solid_color"
-                elif line.startswith("include "):
-                    line = "\n".join(s for s in screens if " bg " not in s)
-                print(line, file=config)
-        os.replace(config.name, runtime / "login-colors.conf")
+        config = []
+        for line in installed("sway.conf").splitlines():
+            if line.startswith("output * bg "):
+                line = f"output * bg #{colors[:6]} solid_color"
+            elif line.startswith("for_window ") and " bg " in line:
+                continue
+            elif line.startswith("include "):
+                line = "\n".join(s for s in installed("screens.conf").splitlines() if " bg " not in s)
+            config.append(line)
+        replace(os.environ["XDG_RUNTIME_DIR"] + "/login-colors.conf", "\n".join(config) + "\n")
         print(colors)
 
 

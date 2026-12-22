@@ -178,11 +178,17 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
     _p=$(login_port); [ -z "$_p" ] || _pw="$_pw --spark-port $_p"
     _pw=" --last /$LOGIN_STATE/last$_pw"   # the card is for the account that signed in last; Tab types another
     _d=off; ! desktop_wanted || _d=on
-    if wall_there; then _bg="/$LOGIN_ETC/wallpaper fill"; else _bg=$WALL_BG; fi
+    # Sway starts on the same ground as the console. Pictures belong
+    # to the mapped form (including its foot fallback), never an empty seat.
+    _picture=''
+    if wall_there; then
+        _bg="#$HEX_BG solid_color"
+        _picture="for_window [app_id=\"^spark-login$\"] output * bg /$LOGIN_ETC/wallpaper fill"
+    else _bg=$WALL_BG; fi
     # what root runs or reads takes these two alone: no line of the look's script is run over it
     _lrs="s|@LOGIN_ETC@|$LOGIN_ETC|g${NL}s|@LOGIN_ACCOUNT@|$(esc "$LOGIN_ACCOUNT")|g"
     _le="$EXPR${NL}$_lrs${NL}s|@LOGIN_LIB@|$LOGIN_LIB|g"
-    _le="$_le${NL}s|@LOGIN_DESKTOP@|$_d|g${NL}s|@LOGIN_ARGS@|$(esc "$_pw")|g${NL}s|@LOGIN_BG@|$(esc "$_bg")|g${NL}s|@PANEL_MUTED@|$PANEL_MUTED|g"
+    _le="$_le${NL}s|@LOGIN_DESKTOP@|$_d|g${NL}s|@LOGIN_ARGS@|$(esc "$_pw")|g${NL}s|@LOGIN_BG@|$(esc "$_bg")|g${NL}s|@LOGIN_PICTURE@|$(esc "$_picture")|g${NL}s|@PANEL_MUTED@|$PANEL_MUTED|g"
     for f in $LOGIN_FILES config.toml sudoers login-boot; do
         if [ "$f" = colors.py ]; then cp "$REPO/template/login/$f" "$TMP/login/$f"; continue; fi
         if [ "$f" = screens.conf ]; then login_screens > "$TMP/login/$f"; continue; fi   # no template: the lines of your screens.conf
@@ -200,7 +206,7 @@ LOGIN_SCREEN_LINES='^(output "[A-Za-z0-9 ._:()+/,-]{1,120}" (scale [0-9]+([.][0-
 login_screens() {   # -> the login screen's screens.conf: the screens sit and turn as the desktop's do, the main one too (its form goes there), and each shows the picture it has there
     echo '# rendered by spark-shell from your screens.conf -- the screens as the desktop has them; spark-shell off login removes it'
     [ ! -f "$SCREENS_CONF" ] || grep -E "$LOGIN_SCREEN_LINES" "$SCREENS_CONF" || :
-    login_still_lines
+    login_still_lines | sed 's/^output /for_window [app_id="^spark-login$"] output /'
 }
 # the pictures: a screen that shows one of its own on the desktop (a turned screen's portrait, a panel) shows it here
 # too, copied beside the wallpaper as wallpaper.1 and on
@@ -220,7 +226,7 @@ login_still_lines() {   # -> their lines in screens.conf. With no desktop runnin
     if [ -f "$TMP/login/stills" ]; then
         [ ! -s "$TMP/login/stills" ] || awk -F '\t' -v d="$LOGIN_ETC" -v l="$(login_look)" 'NR == 1 { print "# the pictures of look " l } { printf "output \"%s\" bg /%s/wallpaper.%d fill\n", $1, d, NR }' "$TMP/login/stills"
     elif grep -qxF "# the pictures of look $(login_look)" "$ROOT/$LOGIN_ETC/screens.conf" 2>/dev/null; then
-        grep -E -e '^# the pictures of look ' -e '^output "[A-Za-z0-9 ._:()+/,-]{1,120}" bg /[a-z/-]*/wallpaper[.][0-9]+ fill$' "$ROOT/$LOGIN_ETC/screens.conf" || :
+        sed 's/^for_window \[app_id="\^spark-login\$"\] //' "$ROOT/$LOGIN_ETC/screens.conf" | grep -E -e '^# the pictures of look ' -e '^output "[A-Za-z0-9 ._:()+/,-]{1,120}" bg /[a-z/-]*/wallpaper[.][0-9]+ fill$' || :
     fi
 }
 login_stills_want() {   # -> N<tab>FILE for each picture that differs from its copy, N alone for a copy no screen shows
@@ -237,7 +243,7 @@ login_stills_put() {
         if [ -n "$_lpf" ]; then root_put "$_lpf" "$ROOT/$LOGIN_ETC/wallpaper.$_lpn"; else root_do rm -f "$ROOT/$LOGIN_ETC/wallpaper.$_lpn"; fi
     done < "$TMP/login/stills.want"
 }
-login_screens_follow() {   # after a screen setting, and once a look's pictures are made: the login screen's copies now when root asks no password, else said in one line
+login_screens_follow() {   # after an explicit screen setting: the login screen's copies now when root asks no password, else said in one line
     login_wanted && [ -f "$ROOT/$LOGIN_ETC/sway.conf" ] || return 0
     row_part=login
     login_stills_read; login_screens > "$TMP/login/screens.conf"
@@ -309,7 +315,7 @@ login_console_ground() {   # the tty behind sway, only on a managed graphical lo
 }
 # The administrator selects a single publisher. The account only owns a
 # data slot, outside the program and system configuration directories.
-login_colors() { python3 -I "$ROOT/$LOGIN_ETC/colors.py" "$@"; }
+login_colors() { python3 -IS "$ROOT/$LOGIN_ETC/colors.py" "$@"; }
 login_publish() {
     theme_load
     login_colors "$1" "$HEX_BG" "$HEX_FG" "$HEX_ACCENT" "$HEX_MUTED" "$HEX_ANSI_1" "$HEX_ANSI_2" "$PANEL_BG" "$PANEL_HI" "$PANEL_MUTED"

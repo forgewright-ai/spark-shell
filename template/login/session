@@ -21,7 +21,7 @@ if [ -f /@LOGIN_ETC@/colors ]; then
     set -f
     # The helper emits nine RGB triples.
     # A missing helper or unreadable data keeps the installed appearance.
-    set -- $(python3 -I /@LOGIN_ETC@/colors.py session 2>/dev/null)
+    set -- $(python3 -IS /@LOGIN_ETC@/colors.py session 2>/dev/null)
     if [ "$#" = 9 ]; then
         config=$XDG_RUNTIME_DIR/login-colors.conf
         export SPARK_LOGIN_COLORS="$*"

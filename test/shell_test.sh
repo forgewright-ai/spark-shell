@@ -453,7 +453,7 @@ else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
-    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py|-I*/lib/micro_notes.py|-I*/lib/micro_spell.py|-I*/login/colors.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
+    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py|-I*/lib/micro_notes.py|-I*/lib/micro_spell.py|-IS*/login/colors.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
     cat > "$H/lx/systemctl" <<'EOF'
 #!/bin/sh
 st=${SPARK_SHELL_ROOT:-$HOME/root}/units
@@ -13541,7 +13541,7 @@ XDG_RUNTIME_DIR=$H/run scr desktop screen hdmi-a-1 main >/dev/null 2>&1 || :
 l3=$(grep -v '^#' "$lgn/screens.conf" 2>&1 | grep -c '[$;]\|exec' || :); l4=$(grep -cxF 'output "Test Wide 1" position 0 0' "$lgn/screens.conf" || :)
 echo 1 > "$HOME/screens"; XDG_RUNTIME_DIR=$H/run scr desktop screen hdmi-a-1 main >/dev/null 2>&1 || :
 l5=0; for l6 in "$lgn"/wallpaper.*; do [ ! -e "$l6" ] || l5=$((l5 + 1)); done; l6=$(grep -c ' bg ' "$lgn/screens.conf" || :)
-[ "$l1" = "$(printf 'workspace 1 output "Test Wide 1"\noutput "Test Tall 2" bg /etc/spark-shell/login/wallpaper.1 fill')" ] && [ "$l2" = copied ] \
+[ "$l1" = "$(printf 'workspace 1 output "Test Wide 1"\nfor_window [app_id="^spark-login$"] output "Test Tall 2" bg /etc/spark-shell/login/wallpaper.1 fill')" ] && [ "$l2" = copied ] \
     && [ "$l3" = 0 ] && [ "$l4" = 1 ] && [ "$l5" = 0 ] && [ "$l6" = 0 ] \
     && ok "login: each screen wears the picture it has on the desktop, a landscape screen showing the art the login's own; a screen gone takes its picture along; screens.conf's own lines alone reach the login account" \
     || bad "login pictures" "$l1 | $l2 | $l3 $l4 $l5 $l6 $(cat "$lgn/screens.conf" 2>&1)"

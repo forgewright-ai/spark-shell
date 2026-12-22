@@ -76,8 +76,8 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
     let again = || Some(tr("you can add it again"));
     // the steps that act on one thing only
     let alone = match call.name.as_str() {
-        "theme_login" if call.arguments["mode"] == "retry" => Some((tr("Retry sign-in colors?"), tr("retry"), None)),
-        "theme_login" if call.arguments["mode"] == "follow" => Some((
+        "theme_login" if arg("mode") == Some("retry") => Some((tr("Retry sign-in colors?"), tr("retry"), None)),
+        "theme_login" if arg("mode") == Some("follow") => Some((
             tr("Use this account's theme at sign-in?"),
             tr("use this account"),
             Some(tr(

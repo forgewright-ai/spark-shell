@@ -475,7 +475,8 @@ art_screens_follow() {   # each screen output * does not suit gets its own still
       _asn=0; while [ -z "$_asr" ] && [ "$_asb" != up ] && [ "$_asn" -lt 7 ] && [ "$(wm_background_pid || :)" = "$_asb" ]; do sleep 0.1; _asn=$((_asn + 1)); done   # none comes from a reload or a screen
       [ -n "$_asr" ] || [ ! -s "$TMP/screens" ] || wm_send "$(paste -sd ';' "$TMP/screens")" >/dev/null 2>&1 || :
       sleep 0.1; motion_raise   # it waits for the drawer these lines started to draw
-      login_screens_follow ) </dev/null >/dev/null 2>&1 3>&- 4<&- &   # each still starts the background drawer anew, over a loop already playing
+      # Making desktop art must never replace the system sign-in pictures.
+    ) </dev/null >/dev/null 2>&1 3>&- 4<&- &   # each still starts the background drawer anew, over a loop already playing
 }
 art_plan_same() { [ "$(art_screens; printf '%s %s\n' "${THEME:-}" "${WALLPAPER:-}")" = "$(cat "$(art_plan_file)" 2>/dev/null)" ]; }   # -> 0 when the screens, the theme and the wallpaper are as last drawn
 art_screens_changed() {   # on sway's output events: a screen came, went, moved or turned since the screens were last drawn, so every screen's still and loop again
