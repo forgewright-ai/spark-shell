@@ -70,7 +70,7 @@ def selection_identity(device, pid):
 
 
 def revalidate_interface(device, expected):
-    if isinstance(expected.get('incarnation'), list):  # a receipt from before v0.232 also holds the ctime
+    if isinstance(expected.get('incarnation'), list):  # an older receipt also holds the ctime
         expected = dict(expected, incarnation=expected['incarnation'][:2])
     if interface_identity(device) != expected:
         raise Refused('the selected native interface changed; refresh its settings')
