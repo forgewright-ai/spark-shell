@@ -105,7 +105,9 @@ def block(native, row, password, marker):
     if row["security"] == "open":
         values["key_mgmt"] = "NONE"
     else:
-        values.update(proto="RSN", key_mgmt="SAE" if row["security"] == "wpa3" else "WPA-PSK",
+        # An access point that takes the key with SHA-256 alone is not matched by WPA-PSK: both are named for it.
+        psk = "WPA-PSK WPA-PSK-SHA256" if "wpa-psk-sha256" in row.get("key_management", ()) else "WPA-PSK"
+        values.update(proto="RSN", key_mgmt="SAE" if row["security"] == "wpa3" else psk,
                       ieee80211w=dbus.Int32(2 if row["security"] == "wpa3" else 1))
         if row["security"] == "wpa3":
             # CCMP alone for the group's traffic, all that SAE allows. The service's own list holds TKIP too, and with it

@@ -258,6 +258,26 @@ class Joins(Live):
         self.assertEqual(self.station(), (3, both, [True, True, True, True]))
         self.assertEqual(self.service.names(self.service.file), ["Home", "Work", "Vault", "Both"])
 
+    def test_a_network_that_takes_the_key_with_sha256_alone_is_joined(self):
+        # December review, lib-network-2: the block named WPA-PSK alone, which such an access point does not take.
+        strict = self.service.point(b"Strict", "wpa2-sha256", key="synthetic strict key", level=-40)
+        self.open()
+        row = self.around(strict)
+        self.assertEqual((row["security"], row["key_management"], row["mutable"]), ("wpa2", ["wpa-psk-sha256"], True))
+        self.assertEqual(self.ask("join", row["id"], password="synthetic strict key")["status"], "succeeded")
+        changes = self.service.changes()
+        self.assertIn("SET_NETWORK 2 key_mgmt WPA-PSK WPA-PSK-SHA256", changes)
+        self.assertEqual(changes.count("SET_NETWORK 2 psk"), 1)
+        self.assertEqual((self.service.current, self.service.at), (2, strict))
+        self.assertEqual(self.service.file[2]["key_mgmt"], "WPA-PSK WPA-PSK-SHA256")
+        # a block of WPA-PSK alone is not one this access point takes
+        self.assertEqual(self.service.reach({"ssid": b"Strict", "key_mgmt": "WPA-PSK", "scan_ssid": 0, "bssid": None,
+                                             "key": "synthetic strict key"}), (None, False))
+        # the Cafe, which takes the plain way, is still written WPA-PSK alone
+        fresh = self.since()
+        self.join()
+        self.assertIn("SET_NETWORK 3 key_mgmt WPA-PSK", fresh())
+
     def test_a_64_digit_key_is_the_key_itself_and_a_bad_one_reaches_no_service(self):
         self.open()
         cafe = self.around(self.points["Cafe"])["id"]

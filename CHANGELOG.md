@@ -85,6 +85,9 @@
   date or a phone number typed to search.
 - In Spanish and Portuguese, a window or workspace key in help opens the
   windows page again.
+- Wi-Fi with wpa_supplicant: a WPA2 network that takes its password
+  with SHA-256 alone is joined; before, the join failed with the right
+  password.
 
 ## v0.234
 
