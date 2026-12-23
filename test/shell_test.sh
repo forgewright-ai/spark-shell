@@ -12020,7 +12020,7 @@ for color, prefix in [("fdf6e3", b"\033]P0fdf6e3"), ("2e3440", b"\033]P02e3440")
     master, slave = pty.openpty()
     try:
         subprocess.run(["sh", str(root/"session")], env=env, stdout=slave, check=True, timeout=30)
-        # bounded: an unbounded read of a session that wrote nothing held macOS's suite 40 min (2026-12-23, twice)
+        # bounded, so a session that writes nothing fails here in seconds instead of waiting on the pty
         got = os.read(master, 128) if select.select([master], [], [], 5)[0] else b"(nothing in 5 s)"
         assert got == prefix + b"\033[2J\033[H\033[?25l", (color, got)
     finally:
