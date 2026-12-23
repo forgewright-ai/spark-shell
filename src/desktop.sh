@@ -236,7 +236,7 @@ idle_colors() {   # the idle terminal alone, including animated savers and the t
 idle_device_frame() {
     [ -f "$ROOT/$LOGIN_ETC/device" ] || return 1
     device_read "$ROOT/$LOGIN_ETC"
-    [ "${DISPLAY_SAVER:-clock}" = art ] || [ "$1" != side ] || return 1
+    [ "${DISPLAY_SAVER:-clock}" = art ] && [ -n "$DEVICE_ART" ] || return 1   # only the device's artwork needs a picture; the terminal draws the clock at its own size
     _digits=''; _date=''
     if [ "$1" = clock ]; then _digits=$(clock_rows); _date=$(lang_date '%A %e %B' | tr -s ' '); fi
     "$DIALOG_BIN" device-preview idle - tty "$(bar_font "$(font_spec)")" "$_digits" "$_date" "$DISPLAY_SAVER" 2>/dev/null

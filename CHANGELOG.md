@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The idle clock is back to its full size where the login screen is
+  managed, with or without a theme's artwork. v0.235 drew it much smaller.
+
 ## v0.235.1
 
 - A choice, a file or an action picked while the last action has not
