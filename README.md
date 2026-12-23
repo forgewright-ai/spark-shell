@@ -94,8 +94,9 @@ with. On a laptop whose chip is newer, the desktop can end on a blank
 screen and the sound can have no card. Take all three from backports
 before `spark-shell on`. On Debian 13, as root:
 
-    echo 'deb http://deb.debian.org/debian trixie-backports main non-free-firmware' \
-        > /etc/apt/sources.list.d/backports.list
+    cat > /etc/apt/sources.list.d/backports.list <<'END'
+    deb http://deb.debian.org/debian trixie-backports main non-free-firmware
+    END
     apt update
     apt install -t trixie-backports linux-image-amd64 libgl1-mesa-dri \
         libegl-mesa0 libgbm1 mesa-vulkan-drivers \
