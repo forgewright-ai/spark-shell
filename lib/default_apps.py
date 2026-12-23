@@ -29,6 +29,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import struct
 import sys
 
 MARK = "/* rendered by spark-shell: the colors of your theme. Edit it and it is yours */\n"
@@ -230,22 +231,46 @@ def closed(fd):
         os.close(lock)
 
 
+PID_MOST = 2 ** 22   # the largest pid Linux gives (pid_max's ceiling); a longer number is not an app's
+FLOCK = "qqihh" if sys.platform == "darwin" else "hhqqi4x"   # struct flock: its fields' order is the system's
+
+
 def running(fd):
-    """Whether the app has the profile open now, read as closed() reads it and nothing made: its lock link, or its lock
-    file held."""
-    if linked_lock(fd):
-        return True
+    """Whether the app has the profile open now: True, False, or None when the lock cannot be read plainly (a broken or
+    odd link, a lock file that is a link or unreadable). Only asked: no lock taken, nothing made, and it never fails
+    the step that asks it."""
     try:
-        lock = os.open(".parentlock", os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=fd)
-    except OSError:
-        return False
-    try:
-        fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        return True
-    finally:
-        os.close(lock)
-    return False
+        try:
+            said = os.readlink("lock", dir_fd=fd)
+        except FileNotFoundError:
+            said = None
+        if said is not None:
+            pid = said.rpartition(":")[2]
+            if not pid.lstrip("+").isdigit() or len(pid) > 11 or int(pid.lstrip("+")) > PID_MOST:
+                return None
+            if not pid.startswith("+"):   # the link alone is the lock: ADDRESS:+PID is the lock file's companion
+                try:
+                    os.kill(int(pid), 0)
+                    return True
+                except ProcessLookupError:
+                    pass
+                except PermissionError:
+                    return True
+        try:
+            lock = os.open(".parentlock", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=fd)
+        except FileNotFoundError:
+            return False
+        try:
+            if not stat.S_ISREG(os.fstat(lock).st_mode):
+                return None
+            asked = struct.pack(FLOCK, 0, 0, 0, fcntl.F_WRLCK, 0) if sys.platform == "darwin" else \
+                struct.pack(FLOCK, fcntl.F_WRLCK, 0, 0, 0, 0)
+            got = struct.unpack(FLOCK, fcntl.fcntl(lock, fcntl.F_GETLK, asked))
+            return (got[3] if sys.platform == "darwin" else got[0]) != fcntl.F_UNLCK
+        finally:
+            os.close(lock)
+    except (OSError, ValueError, OverflowError, struct.error):
+        return None
 
 
 def linked_lock(fd):
@@ -482,7 +507,7 @@ class Keeper:
                     before, kept["files"] = kept["files"], put_look(fd, texts, kept["files"])
                     if kept["files"] != before:
                         worn.append(where)
-                        opened = opened or running(fd)
+                        opened = opened or running(fd) is True
             except FileNotFoundError:
                 why = "gone"
             except Refused as refused:

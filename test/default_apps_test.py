@@ -398,6 +398,43 @@ class Look(Case):
         (self.chrome.parent / "lock").symlink_to(f"127.0.0.1:{os.getpid()}")
         self.assertIs(self.run_verb("wear", colors=LIGHT)["open"], True)
 
+    def test_open_is_asked_without_taking_the_lock(self):
+        profile = self.chrome.parent
+        (profile / ".parentlock").touch()
+        fd = os.open(profile, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            with mock.patch.object(apps.fcntl, "lockf", side_effect=AssertionError("the lock was taken")):
+                self.assertIs(apps.running(fd), False)
+            os.unlink(profile / ".parentlock")
+            self.assertIs(apps.running(fd), False)
+            self.assertFalse((profile / ".parentlock").exists(), "nothing made")
+        finally:
+            os.close(fd)
+
+    def test_an_odd_lock_is_cannot_tell_and_the_step_goes_on(self):
+        profile = self.chrome.parent
+        odd = {"a huge pid": lambda: (profile / "lock").symlink_to("127.0.0.1:" + "9" * 40),
+               "a pid past pid_max": lambda: (profile / "lock").symlink_to("127.0.0.1:99999999"),
+               "no pid": lambda: (profile / "lock").symlink_to("127.0.0.1:abc"),
+               "a lock that is no link": lambda: (profile / "lock").write_text("x"),
+               "a lock file that is a link": lambda: (profile / ".parentlock").symlink_to(self.top / "elsewhere")}
+        if os.geteuid() != 0:   # root reads any file
+            odd["an unreadable lock file"] = lambda: ((profile / ".parentlock").touch(), (profile / ".parentlock").chmod(0))
+        for what, make in odd.items():
+            with self.subTest(what=what):
+                self.run_verb("wear", colors=DARK)
+                make()
+                try:
+                    said = self.run_verb("wear", colors=LIGHT)
+                finally:
+                    for path in (profile / "lock", profile / ".parentlock"):
+                        if not path.is_symlink() and path.exists():
+                            path.chmod(0o600)
+                        if path.is_symlink() or path.exists():
+                            path.unlink()
+                self.assertEqual((said["did"], said["open"], said["why"]), ("worn", False, ""))
+                self.assertEqual(self.run_verb("wear", colors=DARK)["why"], "", "the record kept: the look is still ours")
+
     def test_a_color_that_is_none_changes_nothing(self):
         before = self.picture()
         for bad in ("", "red", "#12345", "#1234567", "#12345g", "#123456;}", "#123456\n"):
