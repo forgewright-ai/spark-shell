@@ -3,7 +3,7 @@
 # where the person keeps them, in the theme's colors. This module names them and no other does; lib/default_apps.py is
 # what touches a profile, and says there which ones. Nothing is written system-wide: no policy, no autoconfig
 # sets: DEFAULT_APPS DEFAULT_APPS_PY DEFAULT_EDITOR LINK_SCHEMES
-# reads: CONFIG MIMEAPPS MODE PM REPO ROOT STATE_DIR TAB TMP
+# reads: CONFIG LANG_PICK MIMEAPPS MODE PM REPO ROOT STATE_DIR TAB TMP
 DEFAULT_APPS='firefox thunderbird'
 DEFAULT_EDITOR=mousepad   # installed with the desktop as they are, with no row of its own: its look is src/editor.sh's
 DEFAULT_APPS_PY=$REPO/lib/default_apps.py
