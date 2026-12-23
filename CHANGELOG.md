@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.234.3
 
 - In a language that writes 0,60, on Debian and Ubuntu, the bar and the
   sound page show the volume that plays; they showed 0%. A screen's
