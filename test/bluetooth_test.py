@@ -91,7 +91,7 @@ for target in Speaker speaker 00:11:22:33:44:55; do bt_act connect "$target" || 
 
     def test_discovery_from_a_restarted_daemon_is_refused(self):
         self.native.bus = SimpleNamespace(get_name_owner=lambda _: ":1.8")
-        with self.assertRaisesRegex(agent.DeviceFailure, "Bluetooth restarted"):
+        with self.assertRaisesRegex(agent.DeviceFailure, "bluetooth restarted"):
             self.native.snapshot()
 
     def test_disappearing_target_does_not_select_its_twin(self):
@@ -211,7 +211,7 @@ class NativeAgent(unittest.TestCase):
                 test.assertEqual(native.RequestPinCode(target), "aB12")
                 test.assertEqual(native.RequestPasskey(target), 42)
                 native.DisplayPasskey(target, 42, 0)
-                test.assertEqual(state["display"], "Type 000042 on the chosen device")
+                test.assertEqual(state["display"], "type 000042 on the chosen device")
                 native.Cancel()  # BlueZ dismisses a code after entry; this is not failure.
                 test.assertTrue(state["dismissed"])
                 state["done"]()
@@ -333,7 +333,7 @@ class PairingIdentity(unittest.TestCase):
     def test_a_restarted_daemon_never_receives_pair(self):
         target = self.native.snapshot()["devices"][0]
         old, self.native.owner = self.native.owner, ":1.8"
-        with self.assertRaisesRegex(agent.Rejected, "Bluetooth restarted"):
+        with self.assertRaisesRegex(agent.Rejected, "bluetooth restarted"):
             agent.pair(target["address"], adapter=target["adapter_path"], owner=old,
                        expected=target, bus_id=self.native.bus_id)
         self.assertEqual(self.events, [])

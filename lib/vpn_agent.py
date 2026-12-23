@@ -9,6 +9,7 @@ import threading
 import time
 import sys
 
+from spark_lang import tr
 from vpn import NM, ROOT, Refused, kind, settings_digest
 
 AGENT = NM + '.SecretAgent'
@@ -220,7 +221,7 @@ def agent(native, reference, values):
         if cleanup_failed:
             message = 'the native VPN credential agent cleanup is unconfirmed'
             if isinstance(pending, Refused):
-                pending.args = (str(pending) + '; ' + message,)
+                pending.args = (str(pending) + '; ' + tr(message),)
                 pending.status = 'unconfirmed'
             elif pending is None:
                 failure = Refused(message, 'unconfirmed')

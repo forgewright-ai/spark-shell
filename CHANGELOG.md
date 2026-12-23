@@ -9,6 +9,16 @@
 - Logout stays pending while the desktop closes. Sign-in paints its
   picture and form together.
 
+## v0.234.6
+
+- With the desktop in Spanish or Portuguese, a Wi-Fi, network, VPN,
+  firewall or Bluetooth step that is refused says why in that language.
+  It said it in English.
+- So does the line that says what a step did: a Wi-Fi join, a network,
+  VPN, firewall, Bluetooth or drive change, a scan, a file opened.
+- The questions of a Bluetooth pairing (the PIN, the passkey, allow)
+  are asked in Spanish or Portuguese too.
+
 ## v0.234.5
 
 - The memory guard keeps the desktop's own programs after an update

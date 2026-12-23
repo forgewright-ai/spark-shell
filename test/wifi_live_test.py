@@ -1512,5 +1512,41 @@ python3() {   # the real one, but a look a test answers itself ($T/says-keys, $T
         self.assertEqual((self.step("wifi_keys_apply", system="Darwin"), self.step("wifi_keys_check", system="Darwin")), ([], []))
 
 
+class Language(unittest.TestCase):
+    """A refusal and a receipt are said in the person's language; with none set they are the English the code is written in."""
+    SAID = ("import sys; sys.path.insert(0, sys.argv[1]); import network, wifi_live, wifi_profiles\n"
+            "print(wifi_profiles.Refused('join a network from a live native Wi-Fi session'))\n"
+            "print(wifi_live.KEPT)\n"
+            "print(wifi_live.UNKEPT[wifi_live.FIXED])\n"
+            "print(network.spoken('native network settings applied to eth0; set DNS explicitly for this static connection'))\n")
+
+    def said(self, **language):
+        environment = {k: v for k, v in os.environ.items()
+                       if k not in ("SPARK_UI_LANG", "SPARK_LANG", "SPARK_LANG_DIR", "LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG")}
+        done = subprocess.run([sys.executable, "-I", "-c", self.SAID, str(REPO / "lib")], env={**environment, **language},
+                              capture_output=True, text=True, timeout=30)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout.splitlines()
+
+    def test_spanish_is_said_in_spanish(self):
+        self.assertEqual(self.said(SPARK_UI_LANG="es"), [
+            "únete a una red desde una sesión Wi-Fi nativa en vivo",
+            "red Wi-Fi elegida conectada y guardada",
+            "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no admite cambios",
+            "ajustes de red nativos aplicados a eth0; define el DNS de forma explícita para esta conexión estática"])
+
+    def test_portuguese_has_every_sentence_too(self):
+        english = self.said()
+        for now, was in zip(self.said(SPARK_UI_LANG="pt_BR"), english):
+            self.assertNotEqual(now, was)
+
+    def test_no_language_is_english(self):
+        self.assertEqual(self.said(), [
+            "join a network from a live native Wi-Fi session",
+            "selected Wi-Fi network connected and saved",
+            "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file takes no changes",
+            "native network settings applied to eth0; set DNS explicitly for this static connection"])
+
+
 if __name__ == "__main__":
     unittest.main()

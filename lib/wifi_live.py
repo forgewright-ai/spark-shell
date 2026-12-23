@@ -40,12 +40,20 @@ KEYS_FOLDER = "/etc/wpa_supplicant"   # the service's own folder: the one spark-
 ACL = "system.posix_acl_default"
 # u::rwx,g::---,o::---, as the kernel keeps it: a file made in the folder is its owner's alone, whatever the maker's umask
 OWNER_ONLY = bytes.fromhex("02000000" "01000700ffffffff" "04000000ffffffff" "20000000ffffffff")
-KEPT = "selected Wi-Fi network connected and saved"
-FIXED = "as its file takes no changes"
-CHANGED = "as its file was changed outside"
-HIDDEN = "as its file cannot be looked at"
-OPENS = "as saving could open its file of keys to other accounts"
-UNKEPT = "; wpa_supplicant keeps it until it restarts, "
+KEPT = tr("selected Wi-Fi network connected and saved")
+# A change that was not written to the service's file, with why: a whole sentence each, as a catalog holds them.
+FIXED, CHANGED, HIDDEN, OPENS = "fixed", "changed", "hidden", "opens"
+UNKEPT = {   # a join
+    FIXED: tr("selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file takes no changes"),
+    CHANGED: tr("selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file was changed outside"),
+    HIDDEN: tr("selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file cannot be looked at"),
+    OPENS: tr("selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, "
+              "as saving could open its file of keys to other accounts")}
+UNFORGOTTEN = {   # a forget
+    FIXED: tr("selected Wi-Fi profile removed until wpa_supplicant restarts, as its file takes no changes"),
+    CHANGED: tr("selected Wi-Fi profile removed until wpa_supplicant restarts, as its file was changed outside"),
+    HIDDEN: tr("selected Wi-Fi profile removed until wpa_supplicant restarts, as its file cannot be looked at"),
+    OPENS: tr("selected Wi-Fi profile removed until wpa_supplicant restarts, as saving could open its file of keys to other accounts")}
 
 
 def request(native, method, *args):
@@ -535,7 +543,7 @@ def saving(native):
 
 
 def why(native):
-    """Why a change was not written to the service's file, for its receipt."""
+    """Why a change was not written to the service's file: the key of its receipt in UNKEPT and UNFORGOTTEN."""
     try:
         if str(request(native, "Setting")) == "0":
             return FIXED
@@ -666,7 +674,7 @@ def connect(native, folder, target, password, hidden=None):
         record["phase"] = "ready"
         save(folder, token, record)
         return {"status": "succeeded", "undo": token,
-                "receipt": KEPT if kept else "selected Wi-Fi network connected" + UNKEPT + why(native)}
+                "receipt": KEPT if kept else UNKEPT[why(native)]}
     except Exception as exc:
         if values is not None:
             values.clear()
@@ -689,7 +697,7 @@ def connect(native, folder, target, password, hidden=None):
 def recover(native, folder, token, record, wait=True):
     """Remove the joined block while it is provably this join's, then restore what was recorded."""
     if record["phase"] == "recovered":
-        return {"status": "succeeded", "receipt": "this Wi-Fi recovery was already completed"}
+        return {"status": "succeeded", "receipt": tr("this Wi-Fi recovery was already completed")}
     bind(native, record["device"])
     mine = owned(native, record)
     previous = record["previous"]
@@ -722,8 +730,8 @@ def recover(native, folder, token, record, wait=True):
     done(native)
     record["phase"] = "recovered"
     save(folder, token, record)
-    return {"status": "succeeded", "receipt": "previous Wi-Fi network is active; the joined network was removed"
-            if previous["network"] != "/" else "the joined Wi-Fi network was removed"}
+    return {"status": "succeeded", "receipt": tr("previous Wi-Fi network is active; the joined network was removed")
+            if previous["network"] != "/" else tr("the joined Wi-Fi network was removed")}
 
 
 def select(native, row):
@@ -775,7 +783,7 @@ def forget(native, row):
     request(native, "RemoveNetwork", native.dbus.ObjectPath(path))
     if kept and keep(native):
         return None
-    return "selected Wi-Fi profile removed until wpa_supplicant restarts, " + why(native)
+    return UNFORGOTTEN[why(native)]
 
 
 def disconnect(native, row):

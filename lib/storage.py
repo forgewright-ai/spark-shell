@@ -292,7 +292,7 @@ def unlock(target, secret):
     current = verify(clear["id"], True)
     if len(current["mounts"]) != 1:
         raise Refused("the volume has multiple mount points; choose one in the native file manager")
-    return {"status": "succeeded", "receipt": "volume unlocked and mounted", "mount": current["mounts"][0]}
+    return {"status": "succeeded", "receipt": tr("volume unlocked and mounted"), "mount": current["mounts"][0]}
 
 
 def lock(rows, item):
@@ -304,7 +304,7 @@ def lock(rows, item):
             mount_transition(clear, False)
         encrypted(item, "Lock")
         settled(item["id"], False)
-    return {"status": "succeeded", "receipt": "volume locked"}
+    return {"status": "succeeded", "receipt": tr("volume locked")}
 
 
 def mount_transition(item, mounted):
@@ -374,7 +374,7 @@ def act(action, target):
             raise Refused("power-off was requested, but ejection could not be confirmed", "unconfirmed") from exc
         if any(r["id"] == target or r["path"] == item["path"] for r in after):
             raise Refused("power-off was requested, but the device is still present; refresh the devices", "unconfirmed")
-        return {"status": "succeeded", "receipt": "drive ejection confirmed"}
+        return {"status": "succeeded", "receipt": tr("drive ejection confirmed")}
     if not item["filesystem"] or item["filesystem"] == ENCRYPTED:
         raise Refused("choose an unlocked native filesystem")
     if item["filesystem"] == LVM:
@@ -384,7 +384,7 @@ def act(action, target):
         _, item = revalidate(item)
         mount_transition(item, mounted)
     current = verify(target, mounted)
-    result = {"status": "succeeded", "receipt": "volume mounted" if mounted else "volume unmounted"}
+    result = {"status": "succeeded", "receipt": tr("volume mounted") if mounted else tr("volume unmounted")}
     if action == "open":
         if len(current["mounts"]) != 1:
             raise Refused("the volume has multiple mount points; choose one in the native file manager")

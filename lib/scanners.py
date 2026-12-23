@@ -20,6 +20,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
+from spark_lang import tr, trn  # noqa: E402
+
 FIND_SECONDS = 9      # SANE asks every backend in turn: about seven seconds on a Void box; the dialog reads for ten
 PAGE_SECONDS = 90     # one page at 300 dpi
 CALL_SECONDS = 108    # a whole call, its list and the scanner's options included: the dialog stops a step at 120 s
@@ -381,7 +384,7 @@ def photo(device, image_format, deadline):
         os.replace(part, target)
     finally:
         remove(part)
-    return {"receipt": "scanned to " + shown(target), "path": str(target)}
+    return {"receipt": tr("scanned to %s") % shown(target), "path": str(target)}
 
 
 def whole_jpeg(data):
@@ -466,7 +469,7 @@ def document(device, deadline):
 
 
 def stopped_words(stopped):
-    return "; the feeder stopped there: put the sheets left back and add a page" if stopped else ""
+    return tr("; the feeder stopped there: put the sheets left back and add a page") if stopped else ""
 
 
 def add_pages(device, deadline):
@@ -488,8 +491,8 @@ def add_pages(device, deadline):
         raise
     batch.update(pages=[p.name for p in pages], mark=mark_of(stat))
     save_batch(folder, batch)
-    added = "added 1 page to %s" % shown(target) if len(new) == 1 else "added %d pages to %s" % (len(new), shown(target))
-    return {"receipt": "%s, %d in all%s" % (added, len(pages), stopped_words(stopped)), "path": str(target), "pages": len(pages)}
+    added = trn(len(new), "added %s page to %s", "added %s pages to %s") % shown(target)
+    return {"receipt": tr("%s, %s in all") % (added, len(pages)) + stopped_words(stopped), "path": str(target), "pages": len(pages)}
 
 
 def save():
@@ -498,7 +501,7 @@ def save():
         raise Refused("no document is being scanned")
     shutil.rmtree(folder, ignore_errors=True)
     count = len(batch["pages"])
-    return {"receipt": "saved %s, %d %s" % (shown(batch["path"]), count, "page" if count == 1 else "pages"), "path": batch["path"]}
+    return {"receipt": tr("saved %s, %s") % (shown(batch["path"]), trn(count, "%s page", "%s pages")), "path": batch["path"]}
 
 
 def trash(path):
@@ -517,7 +520,7 @@ def discard():
         raise Refused("no document is being scanned")
     trash(batch["path"])
     shutil.rmtree(folder, ignore_errors=True)
-    return {"receipt": "moved %s to the trash" % shown(batch["path"])}
+    return {"receipt": tr("moved %s to the trash") % shown(batch["path"])}
 
 
 def batch_state():

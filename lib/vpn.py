@@ -18,6 +18,7 @@ import time
 import uuid
 
 from network import Refused, canonical_ip_settings, save, terminal_authentication
+from spark_lang import tr
 from wifi_session import Lifetime as NetworkLifetime, SessionEnded
 import vpn_ip
 
@@ -687,7 +688,7 @@ class Profiles:
     def configure(self, reference, action, value, folder=None):
         row, value, version, original, before, after, settings = self.configuration(reference, action, value)
         if before == after:
-            return {"status": "succeeded", "receipt": "native VPN settings already match"}
+            return {"status": "succeeded", "receipt": tr("native VPN settings already match")}
         folder = receipts() if folder is None else folder
         token = uuid.uuid4().hex
         record = {"version": 1, "phase": "pending", "dispatching": False,
@@ -713,7 +714,7 @@ class Profiles:
         self.check()
         record["phase"] = "ready"
         save(folder, token, record)
-        return {"status": "succeeded", "receipt": "saved native VPN " + action + " settings", "undo": "vpn-recovery:" + token}
+        return {"status": "succeeded", "receipt": tr("saved native VPN %s settings") % action, "undo": "vpn-recovery:" + token}
 
     def restoration(self, record):
         """Prepare guarded recovery with the same preservation checks as execution."""
@@ -723,13 +724,13 @@ class Profiles:
         current_marker = marker(settings)
         if record["phase"] == "restored":
             if current == record["before"] and current_marker == record["previous_marker"]:
-                return version, None, "previous native VPN settings already confirmed"
+                return version, None, tr("previous native VPN settings already confirmed")
             raise Refused("this VPN recovery receipt was already used; refresh the current settings")
         if not record["dispatching"]:
-            return version, None, "no native VPN update was dispatched"
+            return version, None, tr("no native VPN update was dispatched")
         if current_marker != record["marker"]:
             if current == record["before"] and current_marker == record["previous_marker"]:
-                return version, None, "previous native VPN settings already confirmed"
+                return version, None, tr("previous native VPN settings already confirmed")
             raise Refused("this VPN update is not the current native change; recovery preserves its settings")
         if current not in (record["before"], record["after"]):
             raise Refused("native VPN settings changed after this receipt; recovery preserves them")
@@ -758,7 +759,7 @@ class Profiles:
         self.check()
         record["phase"] = "restored"
         save(folder, token.split(":")[1], record)
-        return {"status": "succeeded", "receipt": "previous native VPN settings verified"}
+        return {"status": "succeeded", "receipt": tr("previous native VPN settings verified")}
 
     def recovery_available(self, record):
         """Read-only eligibility; restore always repeats these native checks."""

@@ -35,13 +35,22 @@ FIELDS = ("ipv4.method", "ipv4.addresses", "ipv4.gateway", "ipv4.dns", "ipv4.ign
 
 class Refused(Exception):
     def __init__(self, message, status="failed"):
-        super().__init__(message)
+        super().__init__(tr(message))   # said in the person's language; code reads the status, never these words
         self.status = status
 
 
 def unconfirmed(message, token):
     """Name the recovery receipt: only it reaches what an unconfirmed change left."""
-    return Refused(message + ("; recovery receipt " + token if token else ""), "unconfirmed")
+    return Refused(tr(message) + (tr("; recovery receipt %s") % token if token else ""), "unconfirmed")
+
+
+def spoken(receipt):
+    """The dhcpcd helper's receipt in the person's language: the helper says English, as root has no catalog."""
+    for lead in ("native network settings applied to ", "previous native network settings confirmed on "):
+        if receipt.startswith(lead):
+            device, mark, rest = receipt[len(lead):].partition("; ")
+            return tr(lead + "%s") % device + tr(mark + rest)
+    return tr(receipt)
 
 
 def native(*args):
@@ -485,15 +494,15 @@ def verify(device, uuid, expected, target=None, removed=(), require_lease=False)
         unrouted = family == "ipv6" and method in ("auto", "dhcp") and not entries(expected[family + ".addresses"])
         # A lease may hand the address just given up back; the applied method below confirms the change.
         if removed and method not in ("auto", "dhcp") and (entries(live[live_family + ".ADDRESS"]) | (ipv6_addresses(device, usable=False) if family == "ipv6" else set())) & set(removed):
-            reason = "the previous " + family.replace("ipv", "IPv") + " address is still present"
+            reason = tr("the previous %s address is still present") % family.replace("ipv", "IPv")
         elif (not addresses and method != "disabled" and not unrouted) or not entries(expected[family + ".addresses"]).issubset(addresses):
-            reason = "the live " + family.replace("ipv", "IPv") + " address could not be confirmed"
+            reason = tr("the live %s address could not be confirmed") % family.replace("ipv", "IPv")
         elif expected[family + ".method"] == "manual" and entries(expected[family + ".gateway"]) != entries(live[live_family + ".GATEWAY"]):
-            reason = "the live " + family.replace("ipv", "IPv") + " gateway could not be confirmed"
+            reason = tr("the live %s gateway could not be confirmed") % family.replace("ipv", "IPv")
         elif (expected[family + ".ignore-auto-dns"] == "yes" or expected[family + ".method"] == "manual") and {v.split("#", 1)[0] for v in entries(expected[family + ".dns"])} != {v.split("#", 1)[0] for v in entries(live[live_family + ".DNS"])}:
-            reason = "the live " + family.replace("ipv", "IPv") + " DNS servers could not be confirmed"
+            reason = tr("the live %s DNS servers could not be confirmed") % family.replace("ipv", "IPv")
         elif any(not policy_equal(expected[key], value) for key, value in policy.items()):
-            reason = "the applied " + family.replace("ipv", "IPv") + " method or DNS policy could not be confirmed"
+            reason = tr("the applied %s method or DNS policy could not be confirmed") % family.replace("ipv", "IPv")
         if not reason and require_lease and method in ("auto", "dhcp") and expected[family + ".ignore-auto-dns"] == "no":
             dns = lease_dns(target or identity(device, uuid), family)
             if dns is None or not dns.issubset(entries(live[live_family + ".DNS"])):
@@ -598,7 +607,7 @@ def recover_failed_activation(folder, token, record):
         raise Refused("previous native address attributes could not be confirmed")
     record["status"] = "rolled_back"
     save(folder, token, record)
-    return {"receipt": "previous native network settings confirmed on " + device}
+    return {"receipt": tr("previous native network settings confirmed on %s") % device}
 
 
 def apply(folder, device, uuid, before, after, target=None, addresses=None, require_lease=False):
@@ -609,7 +618,7 @@ def apply(folder, device, uuid, before, after, target=None, addresses=None, requ
     revalidate(device, uuid, target)
     if before == after:
         verify(device, uuid, after, target)
-        return {"receipt": "network settings already match"}
+        return {"receipt": tr("network settings already match")}
     token = hashlib.sha256(os.urandom(32)).hexdigest()
     require_lease = require_lease or before[family + ".method"] in ("auto", "dhcp") and lease_dns(target, family) is not None
     record = {"device": device, "uuid": uuid, "target": target, "before": before, "after": after, "ready": False,
@@ -668,12 +677,12 @@ def apply(folder, device, uuid, before, after, target=None, addresses=None, requ
                 retry = True
             if retry:
                 recover_failed_activation(folder, token, record)
-                raise Refused(str(exc) + "; previous settings restored") from exc
+                raise Refused(str(exc) + tr("; previous settings restored")) from exc
             current = read(uuid, family)
             if current == before and (previous_addresses is None or address_data(target, family) == previous_addresses):
-                raise Refused(str(exc) + "; previous profile settings remain") from exc
+                raise Refused(str(exc) + tr("; previous profile settings remain")) from exc
             if not ours(current, before, attempted):
-                raise Refused(str(exc) + "; the connection changed again, so inspect it in the native manager") from exc
+                raise Refused(str(exc) + tr("; the connection changed again, so inspect it in the native manager")) from exc
             revalidate(device, uuid, target)
             if previous_addresses is not None and address_data(target, family) != record["addresses_after"]:
                 raise Refused("native address attributes changed again; inspect recovery in the native manager")
@@ -692,12 +701,12 @@ def apply(folder, device, uuid, before, after, target=None, addresses=None, requ
             raise unconfirmed(str(recovery), token) from exc
         record["status"] = "rolled_back"
         save(folder, token, record)
-        raise Refused(str(exc) + "; previous settings restored") from exc
+        raise Refused(str(exc) + tr("; previous settings restored")) from exc
     record["after"] = attempted
     record["ready"] = True
     record["status"] = "succeeded"
     save(folder, token, record)
-    return {"receipt": "native network settings applied to " + device, "undo": token}
+    return {"receipt": tr("native network settings applied to %s") % device, "undo": token}
 
 
 def dhcpcd_helper():
@@ -792,7 +801,7 @@ def privileged_dhcp(options, action, device, values):
         command = ['pkexec', '--disable-internal-agent', *command]
     with terminal_authentication():
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                   text=True, env={**os.environ, 'LC_ALL': 'C'})
+                                   text=True, env={**os.environ, 'LC_ALL': 'C', 'SPARK_UI_LANG': 'en'})
         try:
             # The helper writes first once it runs elevated: the time a person
             # takes to authenticate is not taken from the operation's budget.
@@ -858,7 +867,8 @@ def dhcpcd(folder, action, device, values, check=False, interface=None):
         if action == 'show' or check:
             # Public ownership/configuration checks run without elevation.
             command = [sys.executable, "-I", str(helper), *options, action, device, *values]
-            result = subprocess.run(command, text=True, capture_output=True,
+            # The helper says English here as it does as root: its words are compared below, then said in the language.
+            result = subprocess.run(command, text=True, capture_output=True, env={**os.environ, "SPARK_UI_LANG": "en"},
                                     stdin=subprocess.DEVNULL, timeout=50)
         else:
             # Missing native authorization fails closed; a local pointer
@@ -887,6 +897,8 @@ def dhcpcd(folder, action, device, values, check=False, interface=None):
             save(folder, output["undo"], pointer)
         elif receipt:
             (folder / (receipt + ".json")).unlink(missing_ok=True)
+        if isinstance(output, dict) and isinstance(output.get("receipt"), str):
+            output["receipt"] = spoken(output["receipt"])
         return output
     except (ValueError, TypeError, KeyError) as exc:
         raise Refused("the native dhcpcd helper returned an invalid receipt") from exc
@@ -962,7 +974,7 @@ def run_locked(folder, action, device, values, check=False):
             if not record["ready"] and record.get("dispatching") is False:
                 if current != old:
                     raise Refused("native settings changed before this operation; recovery leaves them alone")
-                return {} if check else {"receipt": "no native update was dispatched"}
+                return {} if check else {"receipt": tr("no native update was dispatched")}
             if "addresses_after" in record:
                 expected_addresses = record["addresses_before"] if not record["ready"] and current == old else record["addresses_after"]
                 if address_data(target, family) != expected_addresses:
@@ -981,7 +993,7 @@ def run_locked(folder, action, device, values, check=False):
                     raise Refused(str(exc), "unconfirmed") from exc
                 record["status"] = "rolled_back"
                 save(folder, token, record)
-                return {"receipt": "previous native network settings confirmed on " + device}
+                return {"receipt": tr("previous native network settings confirmed on %s") % device}
             if uuid != record["uuid"] or (current != now and
                     (record["ready"] or not ours(current, old, now))):
                 raise Refused("network settings changed since this receipt; undo leaves those changes alone")
