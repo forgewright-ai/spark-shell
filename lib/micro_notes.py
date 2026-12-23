@@ -147,7 +147,7 @@ def blank_note(folder):
     else:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from spark_lang import tr
-        sys.exit(tr("No free draft name"))
+        sys.exit(tr("no free draft name"))
     before = os.fstat(fd)
     try:
         return subprocess.call(["micro", str(path)], env=dict(os.environ, SPARK_NOTES_FILE=str(path)))
