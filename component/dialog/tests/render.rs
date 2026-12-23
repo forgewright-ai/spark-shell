@@ -1036,6 +1036,24 @@ fn the_calendar_is_the_months_then_the_reminders() {
     render(&calendar_app(true), "calendar");
 }
 
+/// The time is the first row under the months, above the reminders (the owner, 2026-12-23: it stood under the
+/// reminders, the timers and the stopwatch, behind "5 more"); the rest keep their order.
+#[test]
+fn the_calendar_starts_with_the_time() {
+    let mut app = calendar_app(true);
+    let clock = app.providers.iter().position(|p| p.label == "clock").unwrap();
+    app.providers[clock].rows = model::rows(
+        &json!({"title": "clock", "rows": [
+            row("clock:row:timer-new", "blank", "new timer", Some(("timer_start", json!({}))), Some("timers")),
+            {"id": "clock:settings", "sign": "opens", "text": "time", "tool": null, "more": [], "columns": ["US/Central, synced"],
+             "children": "spark-shell://clock/rows/settings", "group": null}
+        ], "short": []})
+        .to_string(),
+    )
+    .unwrap();
+    render(&app, "calendar-time");
+}
+
 /// The app drawn in tokyonight-night: the buffer and each row's text.
 fn drawn(app: &App) -> (Buffer, spark_dialog::palette::Palette, Vec<String>) {
     let p = palette("tokyonight-night");

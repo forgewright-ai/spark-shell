@@ -1,4 +1,4 @@
-//! Settings in 16 pages (#a6-home-redesign, lines 136 to 145, the founder's merges of 2026-12-17): a merged page holds
+//! Settings in 17 pages (#a6-home-redesign, lines 136 to 145, the founder's merges of 2026-12-17): a merged page holds
 //! the sections it took in, each under its own name as a heading. Nothing is removed: every section keeps its rows,
 //! its tools and its gating; only the page it is shown on changes.
 use crate::app::{App, View, SETTINGS};
@@ -125,6 +125,13 @@ impl App {
         if label == "connections" {
             return Some(View::Connections);
         }
+        // date & time: the clock's settings, the page the Calendar's time row opens (one page, two doors)
+        if label == "clock" {
+            return self
+                .page_sections(label)
+                .first()
+                .map(|p| View::Folder(*p, "spark-shell://clock/rows/settings".into()));
+        }
         let all = self.page_sections(label);
         all.iter()
             .find(|p| !below(&self.providers[**p].label))
@@ -183,10 +190,10 @@ pub fn also(i: usize) -> String {
 mod tests {
     use super::*;
 
-    /// Line 136: 16 pages, and every section of today's 24 pages on one of them or under one.
+    /// Line 136: 16 pages, and date & time since 2026-12-23; every section of today's 24 pages on one of them or under one.
     #[test]
-    fn settings_are_sixteen_pages_holding_every_section() {
-        assert_eq!(SETTINGS.len(), 16);
+    fn settings_are_seventeen_pages_holding_every_section() {
+        assert_eq!(SETTINGS.len(), 17);
         let before = [
             "theme",
             "display",

@@ -142,7 +142,7 @@ fn a_sections_own_name_opens_where_it_is() {
 fn the_settings_foot_names_the_pages_cut() {
     let mut a = tree();
     a.view = View::Dest(SETTINGS_DEST);
-    let s = frame(&mut a, 600.0, 834.0);
+    let s = frame(&mut a, 600.0, 900.0);
     let foot = words(&s).into_iter().find(|w| w.0.contains(" more")).expect("a foot under the cut list");
     let (count, names) = foot.0.split_once(" more: ").unwrap_or_else(|| panic!("no names: {:?}", foot.0));
     let names: Vec<&str> = names.split(", ").collect();

@@ -85,6 +85,8 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
             tr("set up"),
             Some(tr("the network manager is installed and turned on")),
         )),
+        "clock_auto" if arg("state") == Some("off") => Some((tr("Set the time by hand?"), tr("turn off"), None)),
+        "clock_auto" => Some((tr("Set the time automatically?"), tr("turn on"), Some(tr("the clock syncs again")))),
         "bt_power" if arg("state") == Some("off") => Some((tr("Turn Bluetooth off?"), tr("turn off"), None)),
         "bt_power" => Some((tr("Turn Bluetooth on?"), tr("turn on"), None)),
         "lan_auto" | "wifi_auto" => Some((tr("Get the network address automatically?"), tr("change"), drops())),
@@ -133,6 +135,19 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
             heading: trf("Change the firewall rule %s?", &name_of(call, rows)?),
             verb: tr("change"),
             note: Some(trf("it becomes %s", &format!("{rule}, {port}, {through}"))),
+        });
+    }
+    // the clock set by hand: the date or the time it takes is the question
+    if let ("clock_date" | "clock_time", Some(to)) = (call.name.as_str(), arg("date").or_else(|| arg("time"))) {
+        let heading = if call.name == "clock_date" {
+            trf("Set the date to %s?", to)
+        } else {
+            trf("Set the time to %s?", to)
+        };
+        return Some(Question {
+            heading,
+            verb: tr("change"),
+            note: None,
         });
     }
     // the addresses: what will be set is the question

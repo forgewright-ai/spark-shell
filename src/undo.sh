@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- undo: the step and its journal
-# reads: ANIMATION_NAMES BAR_FULL BAR_SYS CONFIG FONT_FACES GLYPH_FAMILIES KB_RE KEPT_LAYOUTS LAYOUTS_DIR LAYOUT_LAST MODE OS ROOT STATE_DIR TAB THEME_COLOR_WORDS TMP US WALL_NAMES WORDS_TAKE YES
+# reads: ANIMATION_NAMES BAR_FULL BAR_SYS CONFIG FONT_FACES GLYPH_FAMILIES KB_RE KEPT_LAYOUTS LAYOUTS_DIR LAYOUT_LAST MODE OS REPO ROOT STATE_DIR TAB THEME_COLOR_WORDS TMP US WALL_NAMES WORDS_TAKE YES
 pair_row() { printf '%s\t%s\n' "$1" "$2"; }   # pair_row COMMAND WORDS -> one receipt line: the command, then what the person reads
 panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORDS" that takes the step back, or nothing
     _p=$1; _a=$2; shift 2; _arg=$*
@@ -24,6 +24,8 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         clock:format) pair_row "$(printf 'format %s' "$(time_pref CLOCK_FORMAT 24)")" "$(tl 'clock format restored')" ;;
         clock:week) pair_row "$(printf 'week %s' "$(time_pref WEEK_START sunday)")" "$(tl 'first weekday restored')" ;;
         clock:zone) _z=$(time_zone); time_zone_valid "$_z" && pair_row "$(printf 'zone %s' "$_z")" "$(tl 'time zone restored')" ;;
+        clock:auto) case $(time_auto_now) in on) pair_row 'auto on' "$(time_auto_said on)" ;; off) pair_row 'auto off' "$(time_auto_said off)" ;; esac ;;
+        clock:date|clock:time) [ "$(time_auto_now)" != off ] || pair_row 'auto on' "$(time_auto_said on)" ;;   # the time before is gone: undo sets it automatically again
         clock:timer-stop) timer_file "$_arg" >/dev/null && [ -z "$(timer_value "$_tf" RUNG)" ] && pair_row "$(printf 'timer-restore %s' "$_arg")" "$(tl 'the timer is back')" ;;   # an ended one's done has none
         mouse:*|touchpad:*|keyboard:repeat-delay|keyboard:repeat-rate|keyboard:caps|keyboard:compose)
             input_spec "$_p" "$_a" || return 0
@@ -165,7 +167,70 @@ time_zone_valid() {
     [ -f "$ROOT/usr/share/zoneinfo/$1" ] && [ "$(head -c 4 "$ROOT/usr/share/zoneinfo/$1")" = TZif ]
 }
 time_valid() {
-    case $1:$2 in format:12|format:24|week:sunday|week:monday) return 0 ;; zone:*) [ "$OS" != Darwin ] && time_zone_valid "$2" ;; *) return 1 ;; esac
+    case $1:$2 in format:12|format:24|week:sunday|week:monday) return 0 ;; zone:*) [ "$OS" != Darwin ] && time_zone_valid "$2" ;; auto:on|auto:off) [ "$OS" != Darwin ] ;;
+        date:*|time:*) [ "$OS" != Darwin ] && time_when "$1" "$2" >/dev/null ;; *) return 1 ;; esac
+}
+time_when() {   # time_when date|time VALUE -> the stamp a setter takes, or why not (exit 1): the time in the clock's 12 or 24 hours
+    _twf=$(time_pref CLOCK_FORMAT 24); _tws=0
+    _tw=$(python3 -I "$REPO/lib/clock.py" when "$1" "$2" "$_twf" 2>/dev/null) || _tws=$?
+    case $_tws:$1:$_twf in
+        0:*) printf '%s\n' "$_tw" ;;
+        3:date:*) echo "$(tl 'no such date: %s' "$2")"; return 1 ;;
+        3:time:*) echo "$(tl 'no such time: %s' "$2")"; return 1 ;;
+        *:date:*) echo "$(tl 'type the date as %s' "$(date +%Y-%m-%d)")"; return 1 ;;
+        *:time:12) echo "$(tl 'type the time as %s' '2:05 pm')"; return 1 ;;
+        *) echo "$(tl 'type the time as %s' '14:05')"; return 1 ;;
+    esac
+}
+time_auto_services='chronyd ntpd openntpd isc-ntpd'   # the runit services that keep the clock synced, as Void names them
+time_auto_now() {   # -> on | off | none: the machine sets its own time (timedatectl's NTP, or a sync service runit runs), or has no way to
+    if [ "$(init_shape)" = systemd ] && command -v timedatectl >/dev/null 2>&1; then
+        case $(timedatectl show -p CanNTP --value 2>/dev/null):$(timedatectl show -p NTP --value 2>/dev/null) in
+            yes:yes) echo on ;; yes:*) echo off ;; *) echo none ;;   # CanNTP no: no sync service is installed
+        esac; return
+    fi
+    if [ "$(init_shape)" = runit ]; then
+        _tan=none
+        for _tas in $time_auto_services; do
+            [ ! -e "$ROOT/var/service/$_tas" ] || { echo on; return; }
+            [ ! -d "$ROOT/etc/sv/$_tas" ] || _tan=off
+        done
+        echo "$_tan"; return
+    fi
+    echo none
+}
+time_auto_set() {   # time_auto_set on|off -- the native sync turned on (it syncs again as it starts) or off, as root
+    if [ "$(init_shape)" = systemd ] && command -v timedatectl >/dev/null 2>&1; then
+        if [ "$1" = on ]; then root_do timedatectl set-ntp true; else root_do timedatectl set-ntp false; fi; return
+    fi
+    for _tas in $time_auto_services; do
+        if [ "$1" = on ]; then
+            [ -d "$ROOT/etc/sv/$_tas" ] || continue
+            root_do mkdir -p "$ROOT/var/service" || return 1
+            [ -e "$ROOT/var/service/$_tas" ] || root_do ln -s "$ROOT/etc/sv/$_tas" "$ROOT/var/service/$_tas" || return 1
+            root_do sv up "$ROOT/var/service/$_tas" >/dev/null 2>&1 || :   # runit starts a new link by itself too
+            return 0
+        fi
+        [ -e "$ROOT/var/service/$_tas" ] || continue
+        root_do sv down "$ROOT/var/service/$_tas" >/dev/null 2>&1 || :
+        root_do rm -f "$ROOT/var/service/$_tas" || return 1
+    done
+    [ "$1" = off ]
+}
+time_set_now() {   # time_set_now STAMP -- the system clock and the hardware clock set to STAMP (YYYY-MM-DD HH:MM:SS), as root
+    if [ "$(init_shape)" = systemd ] && command -v timedatectl >/dev/null 2>&1; then root_do timedatectl set-time "$1"; return; fi   # it writes the hardware clock too
+    root_do date -s "$1" >/dev/null || return 1
+    ! command -v hwclock >/dev/null 2>&1 || root_do hwclock -w >/dev/null 2>&1 || :   # the next boot keeps it; a machine with no RTC has none
+}
+time_auto_said() { case $1 in on) tl 'the time is set automatically' ;; *) tl 'the time is set by hand' ;; esac; echo; }
+clock_set_rows() {   # the clock page's time rows: set automatically, a switch; the date and the time typed where it is off or cannot sync
+    _csa=$(time_auto_now)
+    case $_csa in
+        on) printf -- '-\t%s\tauto off\t||||auto\n' "$(tl 'set automatically')" ;;
+        off) printf -- '-\t%s\tauto on\t||||auto\n' "$(tl 'set automatically')" ;;
+        *) printf -- '-\t%s\tshow\t|%s|||auto\n' "$(tl 'set automatically')" "$(tl 'no way to sync here')" ;;
+    esac
+    [ "$_csa" = on ] || printf -- '-\t%s\tdate\t|%s|||date\n-\t%s\ttime\t|%s|||time\n' "$(tl 'date')" "$(date +%Y-%m-%d)" "$(tl 'time')" "$(clock_text)"
 }
 time_sync() { panel_cache time_sync 60 time_sync_probe; }   # once a minute: a probe can wait on the network
 time_sync_probe() {
@@ -199,6 +264,7 @@ time_sync_short() {   # -> "synced", "not synced", or nothing where no clock ser
     esac
 }
 time_setting() {
+    case $1 in date|time) [ "$OS" = Darwin ] || { _tst=$(time_when "$1" "$2") || { echo "$_tst"; return 1; }; } ;; esac   # a typed date or time: why not, in words
     time_valid "$1" "$2" || { echo "$(tl 'invalid time %s: %s' "$1" "$2")"; return 1; }
     if [ "$MODE" = dry ]; then echo "$(tl 'would set time %s %s' "$1" "$2")"; return; fi
     case $1 in
@@ -209,21 +275,34 @@ time_setting() {
             if [ "$(init_shape)" = systemd ] && command -v timedatectl >/dev/null 2>&1; then
                 root_do timedatectl set-timezone "$2" || return 1
             else root_do ln -sfn "$ROOT/usr/share/zoneinfo/$2" "$ROOT/etc/localtime" || return 1; fi ;;
+        auto)
+            [ "$(time_auto_now)" != none ] || { echo "$(tl 'this machine has no way to sync its clock')"; return 1; }
+            root_can || { echo "$(tl 'setting the time needs system permission: run spark-shell desktop time at a terminal')"; return 1; }
+            time_auto_set "$2" || return 1
+            panel_forget time_sync; bar_redraw; time_auto_said "$2"; return 0 ;;
+        date|time)
+            [ "$(time_auto_now)" != on ] || { echo "$(tl 'turn off set automatically first')"; return 1; }
+            root_can || { echo "$(tl 'setting the time needs system permission: run spark-shell desktop time at a terminal')"; return 1; }
+            time_set_now "$_tst" || return 1
+            bar_redraw; echo "$(tl 'time set to %s' "$_tst")"; return 0 ;;
     esac
     bar_redraw
     echo "time $1 $2"
 }
 layout_time() {
     case ${1:-} in
-        '') printf 'zone %s\nformat %s\nweek %s\n%s\n' "$(time_zone)" "$(time_pref CLOCK_FORMAT 24)" "$(time_pref WEEK_START sunday)" "$(time_sync)" ;;
-        format|week|zone)
+        '') printf 'zone %s\nformat %s\nweek %s\n%s\n' "$(time_zone)" "$(time_pref CLOCK_FORMAT 24)" "$(time_pref WEEK_START sunday)" "$(time_sync)"
+            [ "$OS" = Darwin ] || printf 'auto %s\n' "$(time_auto_now)" ;;
+        format|week|zone|auto|date|time)
             [ "$#" = 2 ] || refuse "$(tl 'time %s takes one value' "$1")"
+            case $1 in date|time) [ "$OS" = Darwin ] || { _ltw=$(time_when "$1" "$2") || refuse "$_ltw"; } ;; esac
             time_valid "$1" "$2" || refuse "$(tl 'invalid time %s: %s' "$1" "$2")"
-            if [ "$1" = zone ] && [ "$MODE" != dry ] && [ "$YES" != 1 ]; then
-                step_yes "change the system time zone to $2" || refuse "time zone unchanged (use --yes to confirm)"
-            fi
+            if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then case $1 in
+                zone) step_yes "change the system time zone to $2" || refuse "time zone unchanged (use --yes to confirm)" ;;
+                auto|date|time) step_yes "set the system clock: $1 $2" || refuse "time unchanged (use --yes to confirm)" ;;
+            esac; fi
             time_setting "$1" "$2" ;;
-        *) refuse "$(tl 'time takes format, week or zone')" ;;
+        *) refuse "$(tl 'time takes format, week, zone, auto, date or time')" ;;
     esac
 }
 
@@ -304,8 +383,12 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             screen_port_ok "$_trial_port" && [ "${#_trial_token}" = 16 ] || { echo "$(tl 'display %s takes a connected screen and its trial token' "$2")"; return 1; }
             case $_trial_token in *[!0-9a-f]*) echo "$(tl 'invalid display trial token')"; return 1 ;; esac
             printf '%s\n' "$3"; return 0 ;;
-        clock:format|clock:week|clock:zone)
+        clock:format|clock:week|clock:zone|clock:auto)
             time_valid "$2" "${3:-}" || { echo "$(tl 'invalid time %s' "$2")"; return 1; }
+            echo "$3"; return 0 ;;
+        clock:date|clock:time)
+            [ "$OS" != Darwin ] || { echo "$(tl 'invalid time %s' "$2")"; return 1; }
+            time_when "$2" "${3:-}" >/dev/null || { time_when "$2" "${3:-}"; return 1; }
             echo "$3"; return 0 ;;
         mouse:*|touchpad:*|keyboard:repeat-delay|keyboard:repeat-rate|keyboard:caps|keyboard:compose)
             if input_spec "$1" "$2" && input_valid "$input_key" "${3:-}"; then echo "$3"; return 0; fi

@@ -462,6 +462,8 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
                 [ "$3" != spark-shell://system/rows/running ] || provide_seen "$TMP/system.page" running
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/system.page")"
             else rpc_error "$1" -32002 "no tool page at that uri"; fi ;;
+        clock:resources/read:spark-shell://clock/rows/zones)
+            rpc_result "$1" "$(provide_zone_rows | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
         clock:resources/read:spark-shell://clock/rows/settings)
             rpc_result "$1" "$(provide_rows clock settings | jq -c --arg u "$3" '.rows |= map(select(.id | startswith("clock:row:timer-") | not)) | .short |= map(select(startswith("clock:row:timer-") | not)) | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;   # the timers are the calendar's own rows
         *:resources/read:"spark-shell://$sec/page/"?*)

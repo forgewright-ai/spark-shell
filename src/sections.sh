@@ -118,7 +118,8 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
             printf -- '-\t%s\tshow\t||||zone\n-\t%s\tshow\t||||sync\n' "$(tl 'zone %s' "$(time_zone)")" "$(time_sync)"
             for _v in 12 24; do printf -- '-\t%s\tformat %s\n' "$(tl '%s hour clock' "$_v")" "$_v"; done
             for _v in sunday monday; do printf -- '-\t%s\tweek %s\n' "$(tl 'week starts on %s' "$(tl "$_v")")" "$_v"; done
-            [ "$OS" = Darwin ] || printf -- '-\t%s\tzone\n' "$(tl 'change time zone')" ;;
+            [ "$OS" = Darwin ] || printf -- '-\t%s\tzone\n' "$(tl 'change time zone')"
+            [ "$OS" = Darwin ] || clock_set_rows ;;
         language) lang_rows ;;
         theme) panel_rows_theme "$@" ;;
         wallpapers) panel_rows_wallpapers "$@" ;;

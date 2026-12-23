@@ -9084,9 +9084,9 @@ mcp theme "$(rq 1 initialize '{"protocolVersion":"2025-06-18","capabilities":{},
 jq -e -s 'all(.[]; (.name | test("^[a-z][a-z0-9_]{0,63}$")) and (.title | test("^[a-z][a-z-]*( [a-z-]+| [A-Z]+)*$")) and (.title | length) <= 60)' "$H/tools.all" >/dev/null \
     && ok "provide: every tool name is lower case with underscores, every title a sentence of plain words with its argument in capitals, 60 at most" || bad "tool shapes" "$(jq -r '.name + " | " + .title' "$H/tools.all")"
 jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.destructiveHint | type) == "boolean" and (.idempotentHint | type) == "boolean" and .openWorldHint == false)' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove clock_zone files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close window_end window_force' ] \
+    && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove clock_auto clock_date clock_time clock_zone files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end system_force theme_delete vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close window_end window_force' ] \
     && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find bar_settings home_talk calc system_check system_measure about_open files_show files_attach files_find files_say' ] \
-    && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
+    && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone and the time set by hand or automatically; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system theme_publish window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
     && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock stopwatch_clear stopwatch_lap stopwatch_run storage_unlock system_clean_packages system_fix system_memory_guard system_update system_update_system theme_firefox theme_install theme_publish theme_thunderbird timer_again timer_restore vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
@@ -16305,6 +16305,37 @@ out=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"pr
 [ "$out" = "clock|12 hour/24 hour|12|clock_format|format|true
 week starts|sunday/monday|monday|clock_week|day|true" ] \
     && ok "provide clock: the clock's two pairs are a row each, its two sides beside the name and the one in use marked, as every choice is" || bad "clock pairs" "$out"
+# the time zone's list (the owner, 2026-12-23): every zone under zoneinfo here, the one in use checked with no step
+_ci='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}'
+out=$(printf '%s\n' "$_ci" '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/zones"}}' | L provide clock 2>/dev/null \
+    | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | .rows[] | [.id, .sign, (.tool.arguments.zone // "-")] | join("|")')
+[ "$out" = "clock:zone:Etc/GMT|blank|Etc/GMT
+clock:zone:Etc/UTC|check|-" ] && ok "provide clock: the time zone opens a list of the zones here, the one in use checked, a step on each other" || bad "clock zones" "$out"
+# no way to sync (no systemd, no runit): the row says so, and the date and the time are still typed
+out=$(printf '%s\n' "$_ci" '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://clock/rows/settings"}}' | L provide clock 2>/dev/null \
+    | jq -r 'select(.id == 2) | .result.contents[0].text | fromjson | .rows[] | select(.id | test("^clock:row:(auto|date|time)$")) | [.id, (.muted // false), (.columns | join(",")), (.tool.ask // [] | join(","))] | map(tostring) | join("|")')
+[ "$(printf '%s\n' "$out" | cut -d'|' -f1,2,4)" = "clock:row:auto|true|
+clock:row:date|false|date
+clock:row:time|false|time" ] && printf '%s\n' "$out" | grep -qx 'clock:row:auto|true|no way to sync here|' \
+    && ok "provide clock: where nothing syncs the clock, set automatically says so and the date and the time are typed" || bad "clock no sync" "$out"
+rc=0; out=$(L desktop time date 2026-02-30 --yes 2>&1) || rc=$?; rc2=0; out2=$(L desktop time time 14:05 --yes 2>&1) || rc2=$?
+[ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'no such date: 2026-02-30$' && [ "$rc2" = 1 ] && printf '%s' "$out2" | grep -q 'type the time as 2:05 pm$' \
+    && ok "time: a date that is no day and a time without am or pm on a 12 hour clock are refused in words" || bad "time typed refusals" "$rc $out | $rc2 $out2"
+# systemd: timedatectl says whether it syncs; set by hand only while it does not, and undo sets it automatically again
+mkdir -p "$H/root/run/systemd/system"; echo yes > "$HOME/ntp"
+printf '#!/bin/sh\necho "$*" >> "$HOME/timedatectl.args"\ncase "$*" in *CanNTP*) echo yes ;; *"-p NTP "*) cat "$HOME/ntp" ;; esac\n' > "$H/lx/timedatectl"; chmod +x "$H/lx/timedatectl"
+rc=0; out=$(L panel clock time '2:05 pm' 2>&1) || rc=$?
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q 'turn off set automatically first' && ! grep -q set-time "$HOME/timedatectl.args" \
+    && ok "time: the time is not set by hand while it is set automatically" || bad "time while synced" "$rc $out"
+_tj=$HOME/.local/state/spark-shell/panel/undo; rm -f "$_tj"
+L panel clock auto off >/dev/null 2>&1 || :
+grep -qx 'set-ntp false' "$HOME/timedatectl.args" && grep -q "^clock	auto on	" "$_tj" \
+    && ok "time: set automatically off is timedatectl set-ntp false, and its undo turns it on" || bad "time auto off" "$(cat "$HOME/timedatectl.args" "$_tj" 2>&1)"
+echo no > "$HOME/ntp"; rm -f "$_tj"
+L panel clock time '2:05 pm' >/dev/null 2>&1 || :
+grep -qx "set-time $(date +%Y-%m-%d) 14:05:00" "$HOME/timedatectl.args" && grep -q "^clock	auto on	" "$_tj" \
+    && ok "time: a time typed on a 12 hour clock is set by timedatectl on today's date, and undo sets the time automatically again" || bad "time set by hand" "$(cat "$HOME/timedatectl.args" "$_tj" 2>&1)"
+rm -rf "$H/root/run/systemd" "$HOME/ntp" "$HOME/timedatectl.args" "$_tj"   # the zone cases below are runit's
 rc=0; out=$(L desktop time format 13 2>&1) || rc=$?
 [ "$rc" = 1 ] && grep -qx 'CLOCK_FORMAT=12' "$HOME/.config/spark-shell/config" && ok "time: invalid presentation values leave preferences alone" || bad "time invalid format" "$out"
 # a config whose last line has no new line: a key added after it stands on a line of its own (it was glued onto the
