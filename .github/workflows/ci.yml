@@ -663,6 +663,9 @@ jobs:
           # and the files and their sizes name which download stood and whether it moved
           ( trap 'kill "$s" 2>/dev/null; exit 0' TERM; sleep 600 & s=$!; wait "$s"; echo '== the packages, ten minutes in: what runs'; for q in /proc/[0-9]*; do printf '%s ' "${q#/proc/}"; tr '\000' ' ' < "$q/cmdline" 2>/dev/null | cut -c1-200; echo; done; for t in 1 2; do echo "== apt's partial downloads, look $t"; ls -l /var/cache/apt/archives/partial/ /var/lib/apt/lists/partial/ 2>/dev/null; [ "$t" = 2 ] || { sleep 30 & s=$!; wait "$s"; }; done ) & watcher=$!
           pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p' "distro/$DISTRO.env" | tr '\n' ' ')
+          # the download alone first, 240 s a try, a slow mirror dropped by name (#448); a row with no mirror list: nothing
+          # shellcheck disable=SC2086   # the packages, a word each
+          sh test/apt_fetch.sh $pkgs
           rc=0; sh -c "$INSTALL $pkgs >/dev/null" || sh -c "$INSTALL $pkgs" || rc=$?
           kill "$watcher" 2>/dev/null || :; exit "$rc"   # the watcher goes with the install: a step waits on what holds its output
       - name: the install timed, the packages alone, in this container

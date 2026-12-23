@@ -1,0 +1,94 @@
+# A proof for #448, removed before the PR: test/apt_fetch.sh against a priority-1 mirror slowed to about 100 KB/s in
+# total on its .debs (/pool/), and against the same mirror at full speed. Red's pass: the first try cut at 240 s, the
+# second fetching again nothing the first finished, the install 0, dpkg --audit silent; at full speed nothing dropped.
+name: apt-proof
+on:
+  push:
+    branches: [worktree-apt-slow-mirror]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - throttle: '100000'
+          - throttle: ''
+    container:
+      image: mirror.gcr.io/library/ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c
+    env:
+      THROTTLE: ${{ matrix.throttle }}
+      INSTALL: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
+    steps:
+      - name: python3 for the proxy, from the archive as the row reads it
+        run: |
+          apt-get -o Acquire::Retries=3 update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 >/dev/null
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the proxy, the priority-1 mirror, its .debs slowed to THROTTLE bytes a second in all
+        run: |
+          cat > /tmp/proxy.py <<'PY'
+          import http.server, os, threading, time, urllib.error, urllib.request
+          RATE = int(os.environ.get("THROTTLE") or 0)
+          lock = threading.Lock(); clock = [time.monotonic()]
+          def wait(n):
+              if not RATE:
+                  return
+              with lock:
+                  clock[0] = max(clock[0], time.monotonic()) + n / RATE
+                  until = clock[0]
+              time.sleep(max(0.0, until - time.monotonic()))
+          class H(http.server.BaseHTTPRequestHandler):
+              protocol_version = "HTTP/1.1"
+              def log_message(self, *a):
+                  pass
+              def do_GET(self):
+                  req = urllib.request.Request("http://azure.archive.ubuntu.com" + self.path, headers={k: v for k, v in self.headers.items() if k.lower() in ("if-modified-since", "range")})
+                  try:
+                      r = urllib.request.urlopen(req, timeout=60)
+                  except urllib.error.HTTPError as e:
+                      self.send_response(e.code); self.send_header("Content-Length", "0"); self.end_headers(); return
+                  body = r.read()
+                  self.send_response(r.status)
+                  for k in ("Content-Type", "Last-Modified"):
+                      if r.headers.get(k):
+                          self.send_header(k, r.headers[k])
+                  self.send_header("Content-Length", str(len(body))); self.end_headers()
+                  slow = "/pool/" in self.path
+                  for i in range(0, len(body), 8192):
+                      if slow:
+                          wait(len(body[i:i + 8192]))
+                      self.wfile.write(body[i:i + 8192])
+          http.server.ThreadingHTTPServer(("127.0.0.1", 8080), H).serve_forever()
+          PY
+          nohup python3 -I /tmp/proxy.py > /tmp/proxy.log 2>&1 &
+          sleep 1
+          printf 'http://127.0.0.1:8080/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt
+          sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources
+          apt-get -o Acquire::Retries=3 update -qq
+      - name: test/apt_fetch.sh, as the row runs it, then the row's install
+        run: |
+          pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p' distro/debian.env | tr '\n' ' ')
+          mkdir -p /tmp/fetch
+          # shellcheck disable=SC2086   # the packages, a word each
+          APT_FETCH_LOG=/tmp/fetch sh test/apt_fetch.sh $pkgs | tee /tmp/fetch/said
+          for f in /tmp/fetch/try*; do echo "$f: $(wc -l < "$f") .debs"; done
+          rc=0; sh -c "$INSTALL $pkgs >/dev/null" || rc=$?
+          echo "install: $rc"; audit=$(dpkg --audit 2>&1 || :); echo "dpkg --audit: [$audit]"
+          bad=''
+          [ "$rc" = 0 ] || bad="$bad [install $rc]"
+          [ -z "$audit" ] || bad="$bad [dpkg --audit said something]"
+          if [ -n "$THROTTLE" ]; then
+              grep -qE '^apt fetch: dropped http://127\.0\.0\.1:8080/ubuntu/ after 24[0-9] s' /tmp/fetch/said || bad="$bad [the first try was not cut at 240 s]"
+              [ -s /tmp/fetch/try1 ] || bad="$bad [nothing finished in the first try: nothing to reuse]"
+              missing=$(grep -vxF -f /tmp/fetch/try2 /tmp/fetch/try1 || :)
+              [ -z "$missing" ] || bad="$bad [the second try fetched again or lost: $missing]"
+          else
+              ! grep -q '^apt fetch: dropped' /tmp/fetch/said || bad="$bad [a fast mirror was dropped]"
+              grep -q '^apt fetch: 1 tries' /tmp/fetch/said || bad="$bad [more than one try at full speed]"
+          fi
+          [ -z "$bad" ] && echo "apt proof (throttle '${THROTTLE}'): holds" || { echo "apt proof (throttle '${THROTTLE}'): FAILED$bad"; exit 1; }
