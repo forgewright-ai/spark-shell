@@ -15,11 +15,15 @@
 - Firefox and Thunderbird install with their Spanish and Brazilian
   Portuguese languages, so a later change asks for no password.
 - Firefox and Thunderbird open in the language you chose in
-  spark-shell. A change reaches a closed app when it next opens, and an
-  open one at your next login. Off gives back the language they had.
+  spark-shell. A change reaches a closed app when it next opens. An open
+  one takes it when you close it and start it again from home, or at your
+  next login. Off gives back the language they had.
 - mpv wears your theme: its on-screen controls and messages take the
   theme's colors from its next start. Options you set in mpv.conf or
   osc.conf stay yours.
+- After a theme or language change, one card names each open app that
+  takes it at its next start: mousepad and mpv too, beside Firefox and
+  Thunderbird.
 - Theme's own on sign-in, lock and idle applies the theme you wear to
   everyone in one step, with no list. Only an administrator can change it.
 - Sign-in refuses a theme whose text would not read on its background.

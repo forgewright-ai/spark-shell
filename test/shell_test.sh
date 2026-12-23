@@ -16253,6 +16253,11 @@ out=$(WAYLAND_DISPLAY=wayland-test SPARK_LANG=es L panel language use es 2>&1 ||
 ! grep -q '"es-ES"' "$daf/prefs.js" && [ "$(grep -c '^firefox|' "$H/notify.log" 2>/dev/null)" = 1 ] && [ "$(wc -l < "$H/notify.log" | tr -d ' ')" = 1 ] \
     && ok "default apps: a language chosen while firefox is open leaves its prefs, and one card names it" || bad "default apps language open" "$out | $(cat "$H/notify.log" 2>&1) | $(grep intl "$daf/prefs.js")"
 rm -f "$daf/lock" "$H/lx/notify-send"
+# closed, then started from home: it takes the language then, with no new login
+desktop_stubs; layout_stubs
+out=$(SWAYSOCK=/tmp/x SPARK_LANG=es L panel apps open firefox 2>&1 || :)
+[ "$out" = 'opened firefox' ] && grep -q '^exec firefox' "$H/.local/state/swaymsg.log" && grep -qx 'user_pref("intl.locale.requested", "es-ES");' "$daf/prefs.js" \
+    && ok "default apps: firefox closed since a language change takes it when home starts it" || bad "default apps language start" "$out | $(grep intl "$daf/prefs.js")"
 rm -rf "$H"
 
 # Home's view is the pictures' app where you chose none: its entry in the menu, and the default in the data

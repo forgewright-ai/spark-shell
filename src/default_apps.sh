@@ -112,7 +112,7 @@ default_apps_open_card() {   # after a theme or language step: one card that nam
     [ -s "$TMP/apps.open" ] || return 0
     notify_send --replaces x-spark-shell.apps "$(sed -n 1p "$TMP/apps.open")" "$(sed -n 2p "$TMP/apps.open")"
 }
-default_apps_speak() {   # spark-shell's language again in each profile whose row is on, written while the app is closed; an open app is named, and takes it at the next login
+default_apps_speak() {   # spark-shell's language again in each profile whose row is on, written while the app is closed; an open app is named, and takes it when home starts it again (default_app_start) or at the next login
     [ "$MODE" != dry ] && [ -s "$STATE_DIR/default-apps.json" ] || return 0
     for _daa in $DEFAULT_APPS; do
         default_app_py speak "$_daa" || :
@@ -120,6 +120,11 @@ default_apps_speak() {   # spark-shell's language again in each profile whose ro
         [ "$(printf '%s' "$_daj" | jq -r '.open // false' 2>/dev/null)" != true ] || apps_open_name "$(default_app_name "$_daa")"
     done
     apps_open_say language
+}
+default_app_start() {   # default_app_start NAME -- before home starts an app: firefox or thunderbird, closed now, takes the language chosen while it was open
+    case $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') in *firefox*) set -- firefox ;; *thunderbird*) set -- thunderbird ;; *) return 0 ;; esac
+    default_app_wanted "$1" && [ -s "$STATE_DIR/default-apps.json" ] || return 0
+    default_app_py speak "$1" >/dev/null 2>&1 || :
 }
 default_apps_off() {   # off desktop: the look gone; the apps, their profiles and what is in them stay
     [ -s "$STATE_DIR/default-apps.json" ] || return 0

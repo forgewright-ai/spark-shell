@@ -525,6 +525,7 @@ panel_app_open() {   # panel_app_open NAME -> the app opens here
     mv -f "$TMP/apps.gate" "$TMP/apps" 2>/dev/null || panel_apps_read "$TMP/apps"   # the gate's list, if any
     _n=$(sed -n "s/^\($(printf '%s' "$1" | sed 's/[.[\*^$]/\\&/g')\): .*/\1/Ip" "$TMP/apps" | head -1); [ -n "$_n" ] || { echo "$(tl 'no app named %s here' "$1")"; return 1; }
     _l=$(layout_launch "$_n" ''); ! layout_app_term "$_n" || _l=$(term_run "$_l")
+    default_app_start "$_n"   # a language chosen while it was open: its prefs now, as it is closed
     _wr=0; win_exec "$_l" || _wr=$?
     [ "$_wr" -ne 2 ] || { echo "$(tl 'could not open %s' "$_n")"; return 1; }
     # maybe a tab in an open app: not refused
