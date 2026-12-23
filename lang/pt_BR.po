@@ -13045,3 +13045,39 @@ msgstr "barra do teclado ESTADO"
 
 msgid "Show or hide the band for dragging the floating keyboard."
 msgstr "Mostre ou oculte a barra para arrastar o teclado flutuante."
+
+msgid "sign-in, lock & idle"
+msgstr "acesso, bloqueio e inatividade"
+
+msgid "theme's own"
+msgstr "do próprio tema"
+
+msgid "sign-in"
+msgstr "acesso"
+
+msgid "idle"
+msgstr "inatividade"
+
+msgid "applies to everyone. desktop themes stay unchanged."
+msgstr "vale para todos. os temas pessoais não mudam."
+
+msgid "run spark-shell on login before changing system appearance"
+msgstr "execute spark-shell on login antes de alterar a aparência do sistema"
+
+msgid "choose sign-in, lock & idle in theme"
+msgstr "escolha acesso, bloqueio e inatividade em tema"
+
+msgid "sign-in, lock & idle for everyone on this device"
+msgstr "acesso, bloqueio e inatividade para todos neste dispositivo"
+
+msgid "appearance changed or unavailable; reopen and try again"
+msgstr "a aparência mudou ou está indisponível; reabra e tente de novo"
+
+msgid "desktop updated. system unchanged"
+msgstr "só o tema pessoal mudou"
+
+msgid "updated for everyone. desktop themes unchanged"
+msgstr "salvo para todos. temas pessoais sem alterações"
+
+msgid "change not confirmed; check the selection and retry"
+msgstr "sem confirmação; confira a opção e tente de novo"

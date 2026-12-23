@@ -42,6 +42,8 @@ enum Ev {
     Drawn,
     /// The dialog's own window says its size in pixels, and where the pointer is, before the event it belongs to.
     Px(u32, u32),
+    #[cfg(target_os = "linux")]
+    Output,
     At(f64, f64),
     /// A finger came down on the dialog's own window, said before its button.
     Touch,
@@ -162,6 +164,7 @@ fn open_window(font: &str, title: &str, tx: mpsc::Sender<Ev>) -> Result<Window, 
         let _ = tx.send(match o {
             Out::Event(e) => Ev::Term(e),
             Out::Pixels(w, h) => Ev::Px(w, h),
+            Out::Output => Ev::Output,
             Out::Font(cell, small, ascent, big) => Ev::Font(cell, small, ascent, big),
             Out::At(x, y) => Ev::At(x, y),
             Out::Drawn => Ev::Drawn,
@@ -806,6 +809,12 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("idle") => spark_dialog::idle::main(),
         Some("hold") => spark_dialog::hold::main(),
+        Some("device-preview") => {
+            if spark_dialog::lock::device_frame(&std::env::args().skip(2).collect::<Vec<_>>()).is_none() {
+                std::process::exit(1);
+            }
+            return;
+        }
         Some("lock") => spark_dialog::lock::main(),
         Some("pam") => spark_dialog::lock::worker(),
         Some("clip") => spark_dialog::clip::main(),
@@ -1815,6 +1824,13 @@ fn main() {
                 app.faces.clear(); // the specimens are measured again too, and the picture of a file is laid by the cell
                 win_preview = None;
             }
+            #[cfg(target_os = "linux")]
+            Ev::Output => {
+                if app.refresh_device_preview() {
+                    win_preview = None;
+                    dirty = true;
+                }
+            }
             Ev::Px(w, h) => {
                 // the layout in pixels places by them: a frame at the new size, the pictures made again for it
                 window_px = (w as f64, h as f64);
@@ -1905,6 +1921,7 @@ fn main() {
                 shown_icons.clear();
                 dirty = true;
             }
+            Ev::Term(Event::Key(_) | Event::Mouse(_) | Event::Paste(_)) if app.logging_out() => continue,
             Ev::Term(Event::Key(k)) if app.takes(&k) => {
                 // in a window of its own the dialog asks for the clipboard itself, where a terminal pasted for it:
                 // Ctrl+V or Ctrl+Shift+V the clipboard, Shift+Insert what the pointer last selected; a key a person

@@ -2037,7 +2037,8 @@ fn undo_pressed_while_a_step_runs_waits_and_stays_at_hand() {
     }
     let before = tool_calls(&calls).len();
     assert_eq!(before, 2, "the trash and the copy were sent");
-    assert!(app.running.is_some());
+    let (server, id, _) = *app.running.as_ref().expect("copy is running");
+    let pending = app.servers[server].pending.len();
     app.undo_now();
     assert_eq!(said(&app).as_deref(), Some("wait for the current action's result"));
     assert_eq!(
@@ -2045,6 +2046,8 @@ fn undo_pressed_while_a_step_runs_waits_and_stays_at_hand() {
         Some("files_restore"),
         "the restore is still at hand"
     );
+    assert!(app.servers[server].pending.contains_key(&id), "copy stays pending");
+    assert_eq!(app.servers[server].pending.len(), pending, "nothing more was sent");
     assert_eq!(tool_calls(&calls).len(), before, "nothing more was sent");
 }
 

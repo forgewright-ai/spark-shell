@@ -1585,9 +1585,44 @@ else
     printf '# rendered by spark-shell from templates/login/config.toml\n' > "$_ttyroot/etc/greetd/config.toml"
     printf 'background=fdf6e3\n' > "$_ttyroot/etc/spark-shell/login/foot.ini"
     printf 'DESKTOP=sway\nLOGIN=yes\n' > "$HOME/.config/spark-shell/config"
-    _frame=$(printf '\033]P0fdf6e3\033[2J\033[H\033[?25l')
+    _frame=$(printf '\033]P020242b\033[2J\033[H\033[?25l')
     out=$(env -u WAYLAND_DISPLAY SPARK_SHELL_ROOT="$_ttyroot" TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1)
     [ "$out" = "$_frame$_frame" ] && ok "managed tty1 keeps the login ground and hides the cursor on both sides of sway" || bad "desktop login ground" "$(printf '%s' "$out" | od -c)"
+    # A missing log must never strand the signed-in shell under a locked desktop.
+    # The independent .now file proves cleanup ran even after the log folder went away.
+    _lost=$(tmpd)
+    mv "$H/.local/bin/sway" "$_lost/original"
+    cat > "$H/.local/bin/sway" <<'EOF'
+#!/bin/sh
+set -e
+: > "$SPARK_MACHINE_DIR/spark-shell.now"
+mv "$XDG_STATE_HOME/spark-shell" "$SPARK_MACHINE_DIR/gone"
+exit "$TEST_SWAY_STATUS"
+EOF
+    chmod +x "$H/.local/bin/sway"
+    cat > "$_lost/date" <<'EOF'
+#!/bin/sh
+if [ "$*" = +%s ]; then
+    if [ -d "$SPARK_MACHINE_DIR/gone" ]; then echo "$TEST_END"; else echo 100; fi
+else exec "$TEST_DATE" "$@"; fi
+EOF
+    chmod +x "$_lost/date"
+    lost_log() {   # sway status, time at exit, expected wrapper status [blocked]
+        _run=$(tmpd); st=0
+        # Also exercise a log that cannot be opened at startup (even by root).
+        [ "${4:-}" != blocked ] || mkdir -p "$_run/spark-shell/sway.log"
+        out=$(env -u WAYLAND_DISPLAY SPARK_SHELL_ROOT="$_ttyroot" TEST_TTY=/dev/tty1 TERM=linux \
+            XDG_STATE_HOME="$_run" SPARK_MACHINE_DIR="$_run" TEST_SWAY_STATUS="$1" TEST_END="$2" \
+            TEST_DATE="$(command -v date)" PATH="$_lost:$PATH" sh "$SH" desktop 2>&1) || st=$?
+        [ "$st" = "$3" ] && [ -d "$_run/gone" ] && [ ! -e "$_run/spark-shell.now" ] \
+            && { [ "$st" != 0 ] || [ "$out" = "$_frame$_frame" ]; } \
+            && ok "managed tty1: cleanup without the log folder, sway $1 at $2 returns $3" || bad "managed tty1 missing log" "$* returned $st, $(printf '%s' "$out" | od -c)"
+    }
+    lost_log 0 101 0
+    lost_log 37 114 0
+    lost_log 37 115 0 blocked
+    lost_log 37 101 37
+    mv "$_lost/original" "$H/.local/bin/sway"
     printf 'DESKTOP=sway\nDESKTOP_BAR=no\n' > "$HOME/.config/spark-shell/config"
     out=$(SWAYSOCK=/nonexistent sh "$SH" on terminal --yes)
     printf '%s\n' "$out" | grep -q '^ok     sway         reloaded' && ok "on: swaymsg reload when SWAYSOCK is set and sway's file changed" || bad "sway reload" "$out"
@@ -4362,6 +4397,15 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
     printf 'DESKTOP=sway\nDISPLAY_SAVER=clock\n' > "$HOME/.config/spark-shell/config"
     rm -f "$HOME/py.log"; out=$(PATH="$H/pyl:$H/clk:$H/lx:$PATH" sh "$SH" desktop idle --clock 2>&1)
     [ ! -s "$HOME/py.log" ] && printf '%s' "$out" | grep -q '38;5;16m' && ok "desktop idle --clock: DISPLAY_SAVER=clock never starts python3" || bad "idle clock default" "$out $(cat "$HOME/py.log" 2>&1)"
+    # The managed renderer paints a complete frame. Keep its previous minute visible until that write.
+    out=$(
+        eval "$(sed -n '/^idle_clock() {/,/^}$/p' "$REPO/src/desktop.sh")"
+        idle_colors() { :; }; bat_look() { :; }; idle_clock_end() { :; }
+        idle_device_frame() { printf frame; }
+        lang_date() { :; }; sleep() { return 1; }
+        ROOT=$H LOGIN_ETC=etc SAVER_OWN=clock DISPLAY_SAVER=clock idle_clock </dev/null
+    )
+    [ "$out" = "$(printf '\033[?25lframe')" ] && ok "idle: do not clear the last frame before rendering its replacement" || bad "idle cleared before render"
     rm -f "$HOME/py.log"; rc=0; out=$(PATH="$H/pyl:$H/clk:$H/lx:$PATH" sh "$SH" desktop idle --side 2>&1) || rc=$?
     [ "$rc" = 0 ] && [ ! -s "$HOME/py.log" ] && ! printf '%s' "$out" | grep -q '38;5;16m' && ok "desktop idle --side: with the clock alone, a screen beside the main one is the dimmed wallpaper, no clock (#177)" || bad "idle side clock" "rc=$rc $out"
     # check: a row for it, a warn with a remedy where a chosen saver cannot run
@@ -10722,7 +10766,7 @@ guarded|10|src/bar.sh README.md src/login.sh spark-shell
 CASES
 [ -z "$_lb" ] && ok "test/lane.sh: a small fix in the user's side of the shell, the tests or the words is fast, to 400 lines; a component, a template, a helper, a proof, the config's module and a path it does not name are standard; the workflows, the hooks, the signers, the gate and the tagging rule, the entry, on and off, the update, the gallery, what becomes root's file, what a build is made by and a module that acts as root are guarded, and guarded wins" || bad "lanes by path" "$_lb"
 # the modules the list guards, by name: one that joins them leaves the fast lane, so it is named here
-_lm='accounts console core default_apps devices dialog exhibition font gallery login mcp memory packages palette plan power quiet render seat semantic setup sound sparkbar storage undo voice winpad'
+_lm='accounts console core default_apps devices dialog exhibition font gallery login mcp memory packages palette plan power quiet render seat semantic setup sound sparkbar storage terminal undo voice winpad'
 _lb=''
 for _f in $_lm; do _lg=$(printf 'src/%s.sh\n' "$_f" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^lane=//p'); [ "$_lg" = guarded ] || _lb="$_lb [src/$_f.sh: $_lg]"; done
 _lg=$(for _f in "$REPO"/src/*.sh; do _f=${_f##*/}; case " $_lm config " in (*" ${_f%.sh} "*) ;; (*) echo "src/$_f" ;; esac; done | sh "$REPO/test/lane.sh" --paths | grep -v '^jobs=' | tr '\n' ' ')
@@ -11894,11 +11938,11 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run sway.conf foot.ini screens.conf recover.jq lost spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost spark-dialog config.toml sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run sway.conf foot.ini screens.conf recover.jq lost; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -11950,7 +11994,7 @@ EOF
         && ok "Void: a stack that holds the keyring's module already (an included file) gets no line of ours; the login screen's own stack is asked for first, then written" || bad "login keyring included" "$_kd | $_ko $(cat "$H/root/etc/pam.d/greetd")"
     rm -f "$H/root/etc/pam.d/greetd-greeter" "$le/greeter.pam"; printf '#%%PAM-1.0\nauth include system-auth\nsession include system-auth\n' > "$H/root/etc/pam.d/greetd"
     LC on login --yes >/dev/null 2>&1 || :; rm -f "$H/lx/gnome-keyring-daemon"   # the keyring's lines and greetd-greeter once more, recorded: off login below takes them away by the record
-    grep -q -- '--desktop off --last /var/lib/spark-shell-login/last --restart "/usr/bin/sudo -n /usr/bin/reboot" --shutdown "/usr/bin/sudo -n /usr/bin/poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" && grep -q '^export PANEL_BG=[0-9a-f]\{6\} ' "$le/run" \
+    grep -q -- '--desktop off --last /var/lib/spark-shell-login/last --restart "/usr/bin/sudo -n /usr/bin/reboot" --shutdown "/usr/bin/sudo -n /usr/bin/poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" && grep -q '^    device_read /etc/spark-shell/login$' "$le/run" \
         && [ -d "$H/root/var/lib/spark-shell-login" ] && [ "$(stat -c %a "$H/root/var/lib/spark-shell-login" 2>/dev/null || stat -f %Lp "$H/root/var/lib/spark-shell-login")" = 700 ] \
         && ok "Void: the run file: no desktop yet, the power keys through sudo, the palette, the last account kept in the screen's own folder" || bad "void run" "$(cat "$le/run"; ls -la "$H/root/var/lib" 2>&1)"
     [ "$(cat "$H/root/etc/sudoers.d/spark-shell-login")" = "$(sed -n '$p' "$REPO/template/login/sudoers" | sed 's/@LOGIN_ACCOUNT@/_greeter/')" ] || [ "$(sed -n '$p' "$H/root/etc/sudoers.d/spark-shell-login")" = '_greeter ALL=(root) NOPASSWD: /usr/bin/reboot "", /usr/bin/poweroff ""' ] \
@@ -11977,45 +12021,24 @@ EOF
     sh "$H/boot.sh" && [ -e "$le/greetd.on" ] && ok "Void: the hook at the next boot again changes nothing" || bad "void hook twice"
     : > "$HOME/greetd-running"
     out=$(LC status); printf '%s\n' "$out" | grep -q '^  login screen  *the login screen on tty1, the console login on tty2$' && ok "Void: status with greetd running" || bad "void status live" "$(printf '%s\n' "$out" | grep login)"
-    # a new palette reaches the screen; a program the screen runs is put in place by a rename, so a running one (a link held here) keeps its old file
-    ln "$le/run" "$H/run.held"
-    palette_fixture other '#123456'; LC theme other >/dev/null 2>&1 || :
-    grep -q '^export HEX_BG=282828 HEX_FG=ebdbb2 HEX_ACCENT=123456 ' "$le/run" && ok "Void: theme NAME writes the login screen's palette too" || bad "void theme follow" "$(grep HEX_BG "$le/run")"
-    ! grep -q 'HEX_ACCENT=123456' "$H/run.held" && [ -x "$le/run" ] && [ -z "$(find "$le" "$ll" -name '*.spark-shell-new')" ] \
-        && ok "Void: the screen's programs are replaced by a rename, never written over (Linux refuses a write to a running binary)" || bad "void swap" "$(ls -la "$le" "$ll")"
-    # no root to write with, as from home where sudo would ask a password and there is no terminal: the look changes, the
-    # login screen's files stay, and the change says so in one line, at the terminal and in the dialog's receipt; with a
-    # root again the screen follows and the line is not said
-    _lkl='the login screen keeps its old look: run spark-shell on login at a terminal'
-    palette_fixture kept '#654321'; _lks=$(cksum < "$le/run"); _lkt=0
-    _lk1=$(SPARK_SHELL_ROOT_NONE=1 LC theme kept 2>&1) || _lkt=$?
-    palette_fixture kept2 '#765432'; _lkp=0; _lk2=$(SPARK_SHELL_ROOT_NONE=1 LC panel theme kept2 2>&1) || _lkp=$?
-    _lk3=$(SPARK_SHELL_ROOT_NONE=1 LC panel theme text bigger 2>&1) || :
-    [ "$_lkt" = 0 ] && printf '%s\n' "$_lk1" | grep -qxF "$_lkl" && [ "$_lkp" = 0 ] && [ "$(printf '%s\n' "$_lk2" | sed -n 2p)" = "$_lkl" ] && [ "$(printf '%s\n' "$_lk2" | grep -c '')" = 2 ] \
-        && [ "$(printf '%s\n' "$_lk3" | tail -1)" = "$_lkl" ] && [ "$(cksum < "$le/run")" = "$_lks" ] \
-        && ok "Void: a look change with no root to write with says the login screen keeps its old look, and what to run: theme NAME at the terminal, and the dialog's receipt for a theme and a text size, a second line; the screen's files stay and the change ends 0" \
-        || bad "login kept said" "$_lkt $_lkp | $_lk1 | $_lk2 | $_lk3"
-    _lkc=$(cksum "$ll/spark-dialog" "$le/session" "$le/window" "$H/root/etc/greetd/config.toml" "$H/root/etc/pam.d/greetd" "$le/boot")
-    ! SPARK_SHELL_ROOT_NONE=1 LC theme --login >/dev/null 2>&1 && LC theme --login --dry-run >/dev/null && [ "$(cksum < "$le/run")" = "$_lks" ] \
-        && LC theme --login >/dev/null && grep -q 'HEX_ACCENT=765432' "$le/run" && SPARK_SHELL_ROOT_NONE=1 LC theme --login >/dev/null \
-        && [ "$_lkc" = "$(cksum "$ll/spark-dialog" "$le/session" "$le/window" "$H/root/etc/greetd/config.toml" "$H/root/etc/pam.d/greetd" "$le/boot")" ] \
-        && ok "a login theme retry needs approval only while stale and leaves the program, session, service and PAM alone" || bad "login theme retry" "$(grep HEX_BG "$le/run")"
-    # The dialog gets an offer. Its separate grant can only launch the fixed terminal command, once.
-    layout_stubs
-    ln -s "$fixture_python" "$H/.local/bin/python3"   # the client and the one-use grant use real python
+    # The login was set up from the same account. Subsequent desktop
+    # changes cannot implicitly replace any part of the shared appearance.
+    cp "$le/run" "$H/run.held"
+    palette_fixture other '#123456'; palette_fixture kept '#654321'
+    LC theme other >/dev/null 2>&1
+    SPARK_SHELL_ROOT_NONE=1 LC theme kept >/dev/null 2>&1
+    cmp -s "$le/run" "$H/run.held" && ! grep -q 'HEX_ACCENT' "$le/run" && [ ! -e "$le/appearance" ] \
+        && cmp -s "$le/catalog" "$C/template/login/catalog" && cmp -s "$le/apply.py" "$C/template/login/apply.py" \
+        && ok "Void: desktop themes leave the machine appearance untouched, with and without root" || bad "desktop isolation" "$(ls "$le")"
+    ln -s "$fixture_python" "$H/.local/bin/python3"
     _lkm() { SH=$C/spark-shell SPARK_SHELL_ROOT_NONE=1 SWAYSOCK=$H/sock PATH=$H/.local/bin:$H/lx:$H/login-bin mcp "$@"; }
-    _lkm theme "$(call 1 theme_login)"
-    jq -se '.[0].error.code == -32602' "$H/mcp.out" >/dev/null && ok "a client cannot open the login terminal" || bad "login theme grant" "$(tail -c 300 "$H/mcp.out")"
-    MCP_NATIVE=1 _lkm theme "$(call 1 theme_palette '{"name":"other"}')" "$(call 2 theme_login)" "$(call 3 theme_login)"
-    jq -se '.[0].result.structuredContent.loginUpdate and .[1].result.structuredContent.opened and .[2].result.isError' "$H/mcp.out" >/dev/null \
-        && grep -q 'HEX_ACCENT=765432' "$le/run" && grep -qxF "$C/spark-shell theme --login" "$HOME"/.local/state/spark-shell/system/run.* \
-        && ok "a personal theme pick offers a separate login update once, without changing login itself" || bad "login theme offer" "$(jq -c 'del(.result.structuredContent.rows,.result.structuredContent.palette,.result.content)' "$H/mcp.out" | tail -c 580) $(tail -c 160 "$H/mcp.err")"
-    rm -f "$H/.local/bin/python3"
+    _lkm theme "$(call 1 theme_device '{"name":"colors.nord","expected":"invalid"}')"
+    jq -se '.[0].error.code == -32602' "$H/mcp.out" >/dev/null && ok "a client cannot open the administrator terminal" || bad "device grant" "$(tail -c 300 "$H/mcp.out")"
+    MCP_NATIVE=1 _lkm theme "$(call 1 theme_palette '{"name":"other"}')"
+    jq -se '.[0].result.structuredContent | has("palette") and (has("loginUpdate")|not)' "$H/mcp.out" >/dev/null \
+        && cmp -s "$le/run" "$H/run.held" && ok "desktop Apply never offers a sign-in update" || bad "personal theme" "$(tail -c 250 "$H/mcp.out")"
+    rm -f "$H/.local/bin/python3" "$H/run.held"
     desktop_stubs
-    _lk4=$(LC panel theme kept 2>&1) || :
-    grep -q 'HEX_ACCENT=654321' "$le/run" && ! printf '%s\n' "$_lk4" | grep -qF "$_lkl" && [ "$(printf '%s\n' "$_lk4" | grep -c '')" = 1 ] \
-        && ok "Void: with a root again the login screen follows the theme and the receipt is its one line" || bad "login follows again" "$_lk4 $(grep HEX_BG "$le/run")"
-    rm -f "$H/run.held"
     # off login while greetd runs: the boot goes back, the files stay until it stopped
     out=$(LC off login 2>&1)
     ! LC theme --login >/dev/null 2>&1 && ok "a login theme retry cannot turn login on" || bad "login theme while off"
@@ -12158,7 +12181,7 @@ ls_d=$(tmpd); mkdir -p "$ls_d/bin" "$ls_d/run"
 printf '#!/bin/sh\necho "sway $*"\necho "[main.c:332] Found config * for output" >&2\n' > "$ls_d/bin/sway"; chmod +x "$ls_d/bin/sway"
 sed 's|@LOGIN_ETC@|etc/spark-shell/login|g' "$REPO/template/login/session" > "$ls_d/session"
 out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session" 2>&1)
-[ "$out" = "$(printf '\033[2J\033[H\033[?25l')" ] && grep -qx 'sway -c /etc/spark-shell/login/sway.conf' "$ls_d/run/login.log" && grep -q 'Found config' "$ls_d/run/login.log" \
+[ -z "$out" ] && grep -qx 'sway -c /etc/spark-shell/login/sway.conf' "$ls_d/run/login.log" && grep -q 'Found config' "$ls_d/run/login.log" \
     && ok "template/login/session: tty1 is cleared, its cursor hidden, and sway's words go to login.log, none on the screen" || bad "login session quiet" "$(printf '%s' "$out" | od -c | head -3) $(cat "$ls_d/run/login.log" 2>&1)"
 # sway that ends at once, as where Mesa has no driver for the card: words and the way out in place of a blank screen, and held for a key
 printf 'spark-shell: the login screen did not start.\n' > "$ls_d/lost"
@@ -12214,19 +12237,19 @@ if "$fixture_python" - "$ls_d" <<'PY'
 import os, pathlib, pty, select, subprocess, sys
 root = pathlib.Path(sys.argv[1])
 env = dict(os.environ, XDG_RUNTIME_DIR=str(root/"run"), PATH=str(root/"bin")+":"+os.environ["PATH"])
-for color, prefix in [("fdf6e3", b"\033]P0fdf6e3"), ("2e3440", b"\033]P02e3440"), ("invalid", b"")]:
+for color in ("fdf6e3", "2e3440", "invalid"):
     (root/"foot.ini").write_text("background="+color+"\n")
     master, slave = pty.openpty()
     try:
         subprocess.run(["sh", str(root/"session")], env=env, stdout=slave, check=True, timeout=30)
         # bounded, so a session that writes nothing fails here in seconds instead of waiting on the pty
         got = os.read(master, 128) if select.select([master], [], [], 5)[0] else b"(nothing in 5 s)"
-        assert got == prefix + b"\033[2J\033[H\033[?25l", (color, got)
+        assert got == b"\033]P020242b\033[2J\033[H\033[?25l", (color, got)
     finally:
         os.close(master)
         os.close(slave)
 PY
-then ok "the login tty uses the theme background through the handoff, only six hex digits accepted"; else bad "login tty ground"; fi
+then ok "the login tty stays on one safe ground after a light, dark or damaged previous profile"; else bad "login tty ground"; fi
 rm -rf "$ls_d"
 # the login window opens on the main screen (#116): the screen at 0 0 is focused before foot opens it
 lw_d=$(tmpd); mkdir -p "$lw_d/bin" "$lw_d/rt"
@@ -12358,7 +12381,7 @@ mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" "$(rq 2 
 # a page that came back with no text (once on macOS, 2026-12-14: jq stopped the suite) is an empty page here, and
 # the failure prints the four answers as they came
 y1=$(ans 1 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.id | startswith("theme:settings:")) | .text] | join("|")')
-_settings='wallpaper|screensaver|fonts and icons|interface|colors|your themes'   # seven places with the gallery (v0.193); a Mac has no desktop: no wallpaper, no screensaver
+_settings='wallpaper|screensaver|sign-in, lock & idle|fonts and icons|interface|colors|your themes'   # a Mac has no managed desktop
 [ "$(uname -s)" != Darwin ] || _settings='fonts and icons|interface|colors|your themes'
 y2=$(ans 2 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | .group + ":" + .text + ":" + ((.more // []) | map(.said) | join(","))] | join("|")')
 y3=$(ans 3 | jq -r '(.result.contents[0].text // "{\"rows\":[]}") | fromjson | [.rows[] | select(.group == "manage" and .tool) | .tool.name] | join(" ")')
@@ -13844,21 +13867,20 @@ grep -qx -- "DP-3:$th_dir/study-night/test-tall.png" "$H/lock3.args" && grep -qx
     && grep -qx -- "DP-3:$th_dir/study-night/test-tall.png" "$HOME/swaylock.args" && ! grep -q '^HDMI-A-1:' "$HOME/swaylock.args" \
     && grep -qx -- '--scaling' "$HOME/swaylock.args" && ! grep -q '\.mp4' "$H/lock3.args" "$HOME/swaylock.args" \
     && ok "desktop lock: each screen shows its own still, as the desktop does, a lone landscape screen the lock's own picture; one picture scaled to fill, never a loop" || bad "lock screens" "$(cat "$H/lock3.args" "$HOME/swaylock.args" 2>&1 | grep -n 'image\|:' | head)"
-# the login screen: each screen the picture it has on the desktop, copied for its account and named by the screen; they go with
-# the screen, and a line of screens.conf that is none of spark-shell's reaches no config of the login account
+# The managed login gets only the screen geometry, never desktop art.
 lgn=$H/root/etc/spark-shell/login; sc_f=$HOME/.config/spark-shell/screens.conf; cp "$sc_f" "$H/sc-before" 2>/dev/null || rm -f "$H/sc-before"
 mkdir -p "$lgn"; echo '# a login screen' > "$lgn/sway.conf"; printf 'LOGIN=yes\n' >> "$cfg"
 XDG_RUNTIME_DIR=$H/run scr desktop screen hdmi-a-1 main >/dev/null 2>&1 || :
-l1=$(grep -v '^#' "$lgn/screens.conf" 2>&1); cmp -s "$lgn/wallpaper.1" "$th_dir/study-night/test-tall.png" && [ ! -e "$lgn/wallpaper.2" ] && l2=copied || l2=$(ls "$lgn")
+l1=$(grep -v '^#' "$lgn/screens.conf" 2>&1)
 { cat "$sc_f"; printf '%s\n' 'output "x" bg $(id) fill' 'output "Test Wide 1" scale 1; exec id' 'workspace 1 output "x; exec id"' 'exec id' 'output "Test Wide 1" position 0 0'; } > "$H/sc-bad"; cat "$H/sc-bad" > "$sc_f"
 XDG_RUNTIME_DIR=$H/run scr desktop screen hdmi-a-1 main >/dev/null 2>&1 || :
 l3=$(grep -v '^#' "$lgn/screens.conf" 2>&1 | grep -c '[$;]\|exec' || :); l4=$(grep -cxF 'output "Test Wide 1" position 0 0' "$lgn/screens.conf" || :)
 echo 1 > "$HOME/screens"; XDG_RUNTIME_DIR=$H/run scr desktop screen hdmi-a-1 main >/dev/null 2>&1 || :
 l5=0; for l6 in "$lgn"/wallpaper.*; do [ ! -e "$l6" ] || l5=$((l5 + 1)); done; l6=$(grep -c ' bg ' "$lgn/screens.conf" || :)
-[ "$l1" = "$(printf 'workspace 1 output "Test Wide 1"\noutput "Test Tall 2" bg /etc/spark-shell/login/wallpaper.1 fill')" ] && [ "$l2" = copied ] \
+[ "$l1" = 'workspace 1 output "Test Wide 1"' ] && [ ! -e "$lgn/wallpaper.1" ] \
     && [ "$l3" = 0 ] && [ "$l4" = 1 ] && [ "$l5" = 0 ] && [ "$l6" = 0 ] \
-    && ok "login: each screen wears the picture it has on the desktop, a landscape screen showing the art the login's own; a screen gone takes its picture along; screens.conf's own lines alone reach the login account" \
-    || bad "login pictures" "$l1 | $l2 | $l3 $l4 $l5 $l6 $(cat "$lgn/screens.conf" 2>&1)"
+    && ok "login: only the intended geometry reaches the greeter, no desktop pictures or commands" \
+    || bad "login pictures" "$l1 | $l3 $l4 $l5 $l6 $(cat "$lgn/screens.conf" 2>&1)"
 # with the login screen on, a wallpaper and a text size from the command line end well: no detection ran there before the login
 # screen's step, which read an account never set and ended in status 2 after writing the config (v0.170)
 lw=0; lo1=$(XDG_RUNTIME_DIR=$H/run scr theme wallpaper "$th_dir/study-night/test-wide-1.png" 2>&1 </dev/null) || lw=$?
@@ -15614,8 +15636,7 @@ EOF
     _pn5=$(grep '"id":5' "$H/mcp2.out" | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")' 2>/dev/null || :)
     [ "$(ans 1 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not: Operation inhibited by another session.|true' ] \
         && [ "$(ans 2 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'could not: Operation inhibited by another session.|true' ] \
-        && [ "$(ans 3 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'logging out
-sway did not exit|true' ] \
+        && [ "$(ans 3 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'sway did not exit|true' ] \
         && [ "$(ans 4 | jq -r '[.result.content[0].text, (.result.isError | tostring)] | join("|")')" = 'suspending
 the machine did not suspend|true' ] \
         && [ "$_pn5" = 'suspend is not in the list now|true' ] \

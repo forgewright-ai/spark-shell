@@ -3,7 +3,7 @@
 Desktop), on a headless sway, the theme is Mars Conquest, whose wallpaper is a photo (WALLPAPER=picture), and pictures
 are drawn small through rsvg-convert alone (SPARK_SHELL_NO_THUMB, as on the owner's tablet, which has no
 gdk-pixbuf-thumbnailer). A 960 square preview, as the fallback once drew a wide photo, is planted in the theme
-previews first, under a name of the old kind. Home's theme page is opened: the preview it makes and shows is 960 wide
+previews first, under a name of the old kind. Home's theme page waits for F3: the preview it makes and shows is 960 wide
 in the photo's own shape, never the square (the owner, v0.221: the Cinematic Worlds previews stood small in empty
 bands). A picture of the page goes to EVIDENCE.
 
@@ -79,6 +79,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     d = desk.Desktop(REPO, {"dialog": dialog}, out / "desk", screens=((1280, 720, "normal"),), config=(("THEME", "nord"),))
     d.env["SPARK_SHELL_NO_THUMB"] = "1"
+    d.env["SPARK_SHELL_TEST_STATE"] = "1"
     thumbs = d.home / ".local/state/spark-shell/thumbs"
     (thumbs / "themes").mkdir(parents=True, exist_ok=True)
     planted = thumbs / "themes" / "mars-conquest-1-960.png"   # a preview of the old stamp: its name is no new one's
@@ -90,9 +91,28 @@ def main():
         d.shell("desktop", "home", "theme")
         d.home_seen()
         made = lambda: [p for p in (thumbs / "themes").glob("mars-conquest-*.png") if p != planted]
+
+        def page():
+            try:
+                return dict(line.split("=", 1) for line in (d.run / "spark-dialog.test-state").read_text().splitlines())
+            except OSError:
+                return {}
+
+        def ready():
+            state = page()
+            if state.get("view") == "section:theme" and state.get("state") == "ready" and int(state.get("rows", 0)):
+                return state["lit"], state["focus"]
+            return None
+
+        before = d.until(ready, "the current theme to be selected", 60)
+        ok(not made(), "Home waits for an explicit preview", made())
+        d.key("-k", "F3")
+        d.until(lambda: page().get("view") == "preview", "F3 to open the preview")
         d.until(made, "Mars Conquest's preview to be made", 60)
         time.sleep(3)   # the page draws the preview once it is read
         subprocess.run(["grim", str(out / "theme-page.png")], env=d.env, capture_output=True, timeout=30)
+        d.key("-k", "Escape")
+        d.until(lambda: ready() == before, "Esc to return to the same row")
         sizes = {str(p.relative_to(thumbs)): png_size(p) for p in thumbs.rglob("*.png")}
         print("  thumbs: %s" % sizes, flush=True)
         mine = [png_size(p) for p in made()]

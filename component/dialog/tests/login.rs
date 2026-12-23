@@ -280,6 +280,44 @@ fn typed(l: &mut Login, s: &str) {
 }
 
 #[test]
+fn a_silent_first_question_has_a_way_out_but_no_field() {
+    let mut l = Login::new("host", "Linux", Some("ada"));
+    l.can_restart = true;
+    l.can_shutdown = true;
+    assert_eq!(l.open(), Some(Action::Begin));
+    assert!(!l.prepare_card(true));
+    typed(&mut l, "x");
+    assert!(l.prepare_card(false));
+    let card = card::login(&l, CLOCK, card::WIDTH);
+    assert!(card.marks.iter().any(|m| matches!(m, card::Mark::Text { text, .. } if text == "waiting")));
+    let has = |hit| card.spots.iter().any(|s| s.hit == hit);
+    assert!(!has(Hit::Field) && !has(Hit::Key(Key::Enter)));
+    for key in [Key::Esc, Key::Tab, Key::F(11), Key::F(12)] {
+        assert!(has(Hit::Key(key)));
+    }
+    for (key, power) in [(Key::F(11), Power::Restart), (Key::F(12), Power::Shutdown)] {
+        assert_eq!(l.key(key), None);
+        assert_eq!(l.view, View::Confirm(power));
+        assert_eq!(l.key(Key::Esc), None);
+        assert_eq!(l.view, View::Talk);
+    }
+    typed(&mut l, "x");
+    assert!(!l.takes_paste());
+    assert_eq!(l.key(Key::Enter), None);
+    assert!(l.answer.is_empty());
+    assert_eq!(l.key(Key::Esc), Some(Action::Cancel));
+    assert_eq!(l.key(Key::Enter), Some(Action::Begin));
+    assert!(l.prepare_card(false), "a retry stays visible");
+    assert_eq!(l.key(Key::Tab), Some(Action::Cancel));
+    assert_eq!(l.view, View::Name);
+    assert_eq!(l.key(Key::Esc), Some(Action::Begin));
+    assert!(l.prepare_card(false));
+    l.turn(ask("password", false));
+    assert!(l.answer.is_empty());
+    assert!(card::login(&l, CLOCK, card::WIDTH).spots.iter().any(|s| s.hit == Hit::Field));
+}
+
+#[test]
 fn login_typing_the_password() {
     render(
         &|| {

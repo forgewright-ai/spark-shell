@@ -23,6 +23,7 @@ import struct
 import sys
 import tempfile
 import threading
+import time
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
@@ -43,7 +44,8 @@ def ok(cond, what, detail=""):
 
 class Greetd(threading.Thread):
     """greetd's side of its protocol, on a socket of the proof's own: a frame is a length in the machine's byte order,
-    then JSON. It asks one secret, takes CANARY for it, and records what it was asked, never the answer itself."""
+    then JSON. The first two connections never answer. The rest ask one secret, take CANARY for it,
+    and record what was asked, never the answer itself."""
 
     def __init__(self, path):
         super().__init__(daemon=True)
@@ -81,6 +83,11 @@ class Greetd(threading.Thread):
                 return
             kind = asked.get("type")
             if kind == "create_session":
+                if len(self.said("stall")) < 2:
+                    # A silent PAM module. Esc and Tab must each close the socket without an answer.
+                    self.heard.append(("stall", time.monotonic()))
+                    self.heard.append(("disconnected", conn.recv(1) == b""))
+                    return
                 self.heard.append((kind, asked.get("username")))
                 self.say(conn, type="auth_message", auth_message_type="secret", auth_message="Password:")
             elif kind == "post_auth_message_response":
@@ -199,9 +206,11 @@ def main():
 
     try:
         d.start()
+        last.write_text("prior\n")
         d.sway("exec %s" % card)
+        d.until(lambda: greetd.said("stall"), "the saved account to start a talk", 30)
         try:
-            d.until(lambda: any(w.get("focused") for w in window()), "the login card's window with the keys", 30)
+            d.until(lambda: any(w.get("focused") for w in window()), "the waiting card to map without a reply", 5)
         except desk.NotRun:
             print("  the card's own words (%s):\n%s" % (log, log.read_text() if log.exists() else "none: it was never started"), flush=True)
             print("  the windows: %r" % [(w.get("app_id"), w.get("name")) for w in d.windows()], flush=True)
@@ -209,6 +218,23 @@ def main():
             swaylog = d.out / "sway.log"
             print("  sway's last words:\n%s" % ("\n".join(swaylog.read_text(errors="replace").splitlines()[-25:]) if swaylog.exists() else "none"), flush=True)
             raise
+        elapsed = time.monotonic() - greetd.said("stall")[0]
+        ok(elapsed < 5 and not mark.exists(), "a silent greetd cannot keep the saved account hidden (%.2f s)" % elapsed)
+        d.sh("grim", str(out / "waiting.png"))
+        for key in ("F11", "F12"):
+            d.key("-k", key)
+            d.sh("grim", str(out / (key + ".png")))
+            d.key("-k", "Escape")  # back from confirmation, never agree to a power action
+        type_line("x")  # never a response before a real question
+        d.key("-k", "Escape")
+        heard("disconnected", 1, "Esc to close the silent talk")
+        d.key("-k", "Return")
+        heard("stall", 2, "Enter to retry")
+        d.key("-k", "Tab")
+        heard("disconnected", 2, "Tab to choose a different account")
+        ok(greetd.said("disconnected") == [True, True] and not greetd.said("start_session") and not mark.exists()
+           and last.read_text().strip() == "prior",
+           "Esc and Tab each cancel a silent talk without an answer or a session", greetd.heard)
         d.quiet()
         d.sh("grim", str(out / "card.png"))
         ok(len(window()) == 1 and not mark.exists(), "the card draws in a window of its own (spark-login), nobody signed in", (window(), mark.exists()))

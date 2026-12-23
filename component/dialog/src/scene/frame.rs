@@ -27,12 +27,14 @@ pub(super) struct Frame {
 }
 
 impl Frame {
+    pub(super) fn edges(m: &Metrics, w: f64) -> (f64, f64) {
+        (m.px(super::WIDE_LIST).min((w * 0.3625).round()), w - m.px(ACTS).min((w * 0.23).round()))
+    }
     /// The three areas of a wide window, the list's and the actions' grounds painted: each from the location line's
     /// rule to the keys', edge to edge.
     pub(super) fn new(pen: &mut Pen, g: &Geo) -> Frame {
         let m = *pen.m;
-        let l = m.px(super::WIDE_LIST).min((g.w * 0.3625).round());
-        let a = g.w - m.px(ACTS).min((g.w * 0.23).round());
+        let (l, a) = Self::edges(&m, g.w);
         let (top, bottom) = (g.top, g.bottom);
         let panel = pen.t.panel;
         pen.fill(0.0, top, l, g.foot - top, panel);

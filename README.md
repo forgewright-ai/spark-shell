@@ -472,18 +472,31 @@ language.
 
 ## Theme settings
 
-Open **settings > theme > The Gallery**: one list of 34 bundled themes under
-the headings of the exhibition **Cinematic Worlds** and the five sections of
-**The Permanent Collection**, then your own. Moving through the list shows
-each wallpaper and changes nothing. F3 opens the larger picture and
-Esc goes back. Enter on a work opens its details; choose **apply theme**
-there to use it.
+In **Home > settings**, choose **theme** under **appearance**. **The gallery**
+has 39 bundled works (34 in five permanent sections and five in Cinematic
+Worlds), followed by your own. Moving through the list only highlights a
+work. Press F3 to preview it and Esc to return to the same position.
+Enter opens details. **Apply theme** changes your desktop only.
 
-If the login screen needs administrator approval to use the new theme,
-settings offers **update login theme**. Approve in the terminal to use
-the theme for everyone at the next sign-in. Press Esc to leave the login
-screen as it is. Either way, the desktop keeps the new theme. To update
-the login screen later, run `spark-shell theme --login` in a terminal.
+**Sign-in, lock & idle** sets one appearance for everyone on a managed
+machine. **None** uses the built-in ground. **Colors** uses a palette on
+a solid ground. **Theme's own** adds that theme's still artwork on sign-in,
+lock and the Art saver. Choose from the 16 reviewed palettes in Chromatic
+Nocturnes and Light & Color Studies. Select a row, preview with F3 if
+wanted, then choose **apply**. The terminal runs sudo once. Esc before
+Apply makes no change. Your own desktop theme and idle settings stay
+independent. This does not change passwords, idle delays or locking.
+
+Upgrade managed sign-in with `spark-shell on login` at a terminal. An
+existing valid machine snapshot stays in use. Older installations copied
+a desktop without a separate machine choice, so they start with **none**.
+A damaged snapshot falls back to the built-in ground. An older version
+does not understand snapshots and can reinstall its desktop-derived
+login files. Keep the newer managed login installed to retain isolation.
+
+The other 23 works stay local until all four exhibitions are signed and
+verified online and existing selections, personal themes and Back history
+can be retained offline. Finish Line remains personal.
 
 Each work identifies its source palette. Press F4 on a work to inspect the
 **Terminal palette**; select a color to copy its hex value, or choose

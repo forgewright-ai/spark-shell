@@ -4,6 +4,9 @@ use crate::model::{Row, Rows};
 pub(crate) const GALLERY: &str = "spark-shell://theme/rows/gallery";
 pub(crate) const PALETTES: &str = "spark-shell://theme/rows/palette/";
 pub(crate) const EXPORTS: &str = "spark-shell://theme/rows/exports/";
+pub(crate) fn device(view: &View) -> bool {
+    matches!(view, View::Folder(_, uri) if uri.starts_with("spark-shell://theme/rows/device"))
+}
 pub(crate) const COLORS: &str = "spark-shell://theme/rows/colors";
 const LISTS: &str = "spark-shell://theme/rows/";
 
@@ -88,7 +91,7 @@ pub(crate) fn terminal_palette(app: &App) -> Option<(usize, String)> {
 /// A list keeps its geometry while its selection moves. F3 still inspects
 /// the focused candidate even when automatic previews are disabled.
 pub(crate) fn poster(app: &App) -> Option<(usize, &Row)> {
-    if matches!(&app.view, View::Folder(_,uri) if browsing(uri) && !compositions(uri)) {
+    if matches!(&app.view, View::Section(_)) || matches!(&app.view, View::Folder(_,uri) if browsing(uri) && !compositions(uri)) {
         return None;
     }
     candidate(app)
@@ -96,12 +99,15 @@ pub(crate) fn poster(app: &App) -> Option<(usize, &Row)> {
 
 pub(crate) fn candidate(app: &App) -> Option<(usize, &Row)> {
     match &app.view {
-        View::Section(p) if app.providers[*p].label == "theme" && app.input.is_empty() => app.providers[*p]
-            .rows
-            .rows
-            .iter()
-            .find(|r| r.id == "theme:gallery:open" && r.page.is_some())
-            .map(|r| (*p, r)),
+        View::Section(p) if app.providers[*p].label == "theme" && app.input.is_empty() => {
+            let Item::Row(_, index) = *app.picks().get(app.sel)? else { return None };
+            app.providers[*p]
+                .rows
+                .rows
+                .get(index)
+                .filter(|r| r.id == "theme:gallery:open" && r.page.is_some())
+                .map(|r| (*p, r))
+        }
         View::Folder(p, uri) if gallery(&app.view) => {
             let rows = &app.folder.as_ref().filter(|(_, u, _)| u == uri)?.2.rows;
             if browsing(uri) {

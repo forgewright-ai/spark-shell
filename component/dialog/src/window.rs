@@ -71,6 +71,8 @@ pub enum Out {
     Event(Event),
     /// The window's size in pixels, said before its size in cells: the layout in pixels places by them.
     Pixels(u32, u32),
+    /// Entered another output, or its layout changed even if the window kept its size.
+    Output,
     /// The face measured at another scale (Handle's cell, small, ascent and big), said before the size it makes.
     Font(Cell, Cell, (f64, f64), [(f64, f64); 5]),
     /// Where the pointer is, in pixels, said before the pointer's event it belongs to.
@@ -348,15 +350,15 @@ impl State {
         let pool = SlotPool::new((want.0 * want.1 * 4) as usize, &shm).map_err(|e| format!("shared memory: {e}"))?;
         // the compositor draws the frame and the band: the window is the dialog's content alone
         let window = xdg.create_window(compositor.create_surface(&qh), WindowDecorations::RequestServer, &qh);
+        let login = setup.app_id == "spark-login";
         window.set_app_id(setup.app_id);
         window.set_title(setup.title);
         handle
             .insert_source(cmds, |msg, &mut (), s: &mut State| match msg {
                 Msg::Msg(Cmd::Frame(steps, ground, size)) => {
-                    // The first clear buffer maps the login window. After that,
-                    // never submit a stale layout or repaint an identical card.
+                    // Never submit a stale layout or repaint an identical card.
                     if let Some(px) = size {
-                        if (!steps.is_empty() && px != s.px) || (s.committed && s.frame.as_ref().is_some_and(|(old, _)| old == &steps)) {
+                        if px != s.px || (s.committed && s.frame.as_ref().is_some_and(|(old, _)| old == &steps)) {
                             return;
                         }
                     }
@@ -451,6 +453,17 @@ impl State {
             state.want.0 = state.want.0.max((setup.cols as f64 * font.cell.w).ceil() as u32);
             font.free(&state.lib);
         }
+        // Sway may leave the initial toplevel size unspecified until
+        // it maps. Use the selected output's logical size for that frame.
+        if login {
+            let selected = std::env::var("SPARK_LOGIN_OUTPUT").ok();
+            let outputs = state.outputs.outputs().filter_map(|o| state.outputs.info(&o));
+            if let Some((w, h)) = outputs.max_by_key(|o| selected.is_some() && o.name == selected).and_then(|o| o.logical_size) {
+                if w > 0 && h > 0 {
+                    state.want = (w as u32, h as u32);
+                }
+            }
+        }
         state.px = state.want;
         // a first commit with nothing on it: the compositor answers with the size, and the first frame maps the window
         state.window.commit();
@@ -525,7 +538,7 @@ impl State {
     }
 
     /// Keep the last login buffer visible until the card and keys have been
-    /// laid out together for the new size. The initial clear buffer still maps it.
+    /// laid out together for the new size.
     fn reconfigure(&mut self) {
         if matches!(&self.frame, Some((steps, None)) if !steps.is_empty()) {
             self.frame = None;
@@ -745,7 +758,9 @@ impl CompositorHandler for State {
 
     fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: u32) {}
 
-    fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &WlOutput) {}
+    fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &WlOutput) {
+        (self.send)(Out::Output);
+    }
 
     fn surface_leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &WlOutput) {}
 }
@@ -757,7 +772,9 @@ impl OutputHandler for State {
 
     fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {}
 
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {}
+    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {
+        (self.send)(Out::Output);
+    }
 
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {}
 }

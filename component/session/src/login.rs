@@ -40,6 +40,8 @@ pub enum View {
 pub enum Step {
     /// Nothing yet: the talk is on its way, or there is none.
     None,
+    /// The greeter has shown the account, but PAM has not sent a question. No input field.
+    Pending,
     /// A question: its words, whether the answer is drawn as typed, whether it is a PIN.
     Field { prompt: String, shown: bool, pin: bool },
     /// A wait for a device.
@@ -161,6 +163,19 @@ impl Login {
         None
     }
 
+    /// Only the first frame may wait for the first question. Once a wait is
+    /// visible, discard type-ahead and take no answer until a real prompt arrives.
+    pub fn prepare_card(&mut self, opening: bool) -> bool {
+        if self.view == View::Talk && self.talking && self.step == Step::None && self.busy.is_none() {
+            if opening && self.note.is_none() {
+                return false;
+            }
+            self.answer.clear();
+            self.step = Step::Pending;
+        }
+        true
+    }
+
     /// The session greetd starts: always the shell when there is no desktop.
     pub fn session(&self) -> Session {
         if self.desktop {
@@ -231,7 +246,7 @@ impl Login {
     }
 
     fn talk_key(&mut self, k: Key) -> Option<Action> {
-        let typing = !matches!(self.step, Step::Wait(_));
+        let typing = !matches!(self.step, Step::Pending | Step::Wait(_));
         match k {
             Key::Tab | Key::BackTab => return self.another(),
             Key::Left | Key::Right if self.desktop => {
@@ -258,7 +273,7 @@ impl Login {
             Key::Esc => {
                 if !self.answer.is_empty() {
                     self.answer.clear();
-                } else if matches!(self.step, Step::Wait(_)) && self.talking {
+                } else if matches!(self.step, Step::Pending | Step::Wait(_)) && self.talking {
                     self.talking = false;
                     self.step = Step::None;
                     self.note = Some(Note::Plain(CANCELLED.into()));

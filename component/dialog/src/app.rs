@@ -2063,6 +2063,9 @@ impl App {
             s.close_stdin();
         }
         if self.running.as_ref().is_some_and(|(p, _, _)| *p == idx) {
+            if self.logging_out() {
+                self.leave_confirmation();
+            }
             let step = self.running.take().map(|(_, _, s)| s);
             self.want_cancel();
             self.opened = false;
@@ -2524,13 +2527,17 @@ impl App {
                     .or(error)
                     .unwrap_or_else(|| spark_theme::lang::tr("not changed"));
                 let mut fresh = false;
-                let mut login = false;
                 if !refused {
                     if let Some(sc) = result.as_ref().and_then(|r| r.get("structuredContent")) {
                         let set = self.setting.as_ref().filter(|(q, p, ..)| *q == n && *p == idx);
                         if let Some((id, tool)) = set.map(|(_, _, id, call)| (id.clone(), call.name.clone())) {
-                            login = tool == "theme_palette" && sc["loginUpdate"] == true;
                             let privacy = result.as_ref().map(|r| gate::result_privacy(None, r)).unwrap_or_default();
+                            // Gallery Apply is an in-place setting. Its check mark covers the desktop only.
+                            if tool == "theme_palette" && self.providers[idx].label == "theme" {
+                                if let Some(receipt) = sc.get("receipt").and_then(Value::as_str).filter(|r| r.contains('\n') && privacy.text_safe(r)) {
+                                    self.reply(Mark::Done, receipt);
+                                }
+                            }
                             self.trial_take(idx, &tool, sc, &privacy, Instant::now());
                             // a screen put at a place and a row moved in its list are moves, and a move is taken back
                             // (a value set in place is not)
@@ -2556,9 +2563,6 @@ impl App {
                     }
                 }
                 self.set_done(idx, n, refused, &said, fresh);
-                if login {
-                    self.offer_login_theme(idx);
-                }
             }
         }
     }
@@ -2608,6 +2612,9 @@ impl App {
                 Kind::Call(_) => {
                     self.clear_pair(idx);
                     if self.running.as_ref().is_some_and(|(p, n, _)| *p == idx && *n == id) {
+                        if self.logging_out() {
+                            self.leave_confirmation();
+                        }
                         let step = self.running.take().map(|(_, _, s)| s);
                         self.want_cancel();
                         self.opened = false;
@@ -5038,13 +5045,8 @@ impl App {
             self.files_page_key(HintKey::View);
             return;
         }
-        if free {
-            if let Some(id) = crate::appearance::candidate(self).map(|(_, r)| r.id.clone()) {
-                self.light_row(&id);
-                if self.open_preview() {
-                    return;
-                }
-            }
+        if free && self.open_theme_preview() {
+            return;
         }
         if free && !self.files_page_open() && self.lit_has_page() && self.open_preview() {
             return;
@@ -5891,6 +5893,9 @@ impl App {
     /// The Esc key: files being copied, moved or trashed stop after the file under way, wherever you are; only Esc and
     /// the x stop them (the dialog design notes). Then it goes back as every way back does.
     pub fn escape(&mut self) {
+        if self.logging_out() {
+            return;
+        }
         self.name_lit = None;
         if self.mode == Mode::Normal && self.files_stop_batch() {
             return;
@@ -6130,10 +6135,11 @@ impl App {
             _ => None,
         };
         // back from a preview or from a row's steps: that row lit again, so F3 and F9 go on from it (#169)
-        let from_preview = self.view == View::Preview;
-        let lit = if from_preview {
+        let lit = if self.view == View::Preview {
             self.stop_sound();
-            self.preview.take().map(|pv| pv.row().id.clone())
+            // Inspecting other surfaces or gallery works is transient. For a
+            // shared theme preview, use the exact pre-view navigation below.
+            self.preview.take().filter(|pv| pv.origin.is_none()).map(|pv| pv.row().id.clone())
         } else if matches!(self.view, View::Steps(_)) {
             self.steps_row.as_ref().map(|r| r.id.clone())
         } else {
@@ -6174,14 +6180,6 @@ impl App {
                 self.refresh_folder(p, &uri);
             } else {
                 self.read_folder(p, &uri);
-            }
-        }
-        // An explicit gallery preview returns to the same viewport. The row
-        // identity still follows a change made inside the viewer.
-        if from_preview && crate::appearance::gallery(&self.view) {
-            if let Some((_, _, _, scroll, _)) = self.navigation.iter().find(|(view, ..)| *view == self.view) {
-                self.scroll = *scroll;
-                self.list_keys = true;
             }
         }
         let restore_position = lit.is_none();
@@ -6443,7 +6441,28 @@ impl App {
         }
     }
 
+    // Confirmation owns the page until the compositor accepts the request.
+    // The provider can still fail, time out or disappear.
+    pub fn logging_out(&self) -> bool {
+        self.running.as_ref().is_some_and(|(_, _, step)| self.is_logout(step))
+    }
+
+    fn is_logout(&self, step: &Step) -> bool {
+        step.call.name == "power_logout" && self.providers.get(step.prov).is_some_and(|p| p.label == "power")
+    }
+
+    fn leave_confirmation(&mut self) {
+        self.mode = Mode::Normal;
+        self.input.clear();
+        self.unstash();
+        self.hidden = false;
+        self.question_left();
+    }
+
     pub fn enter(&mut self) {
+        if self.logging_out() {
+            return;
+        }
         // a request taken, by the keypad's Enter or a keyboard's: the keypad goes, so the page it brings is read. A
         // refused one leaves the words and the page as they were, and the keypad with them
         let was = (self.mode == Mode::Normal).then(|| (self.view.clone(), self.input.clone()));
@@ -6479,23 +6498,27 @@ impl App {
                 return self.escape();
             }
             if let Mode::Confirm(step) = std::mem::replace(&mut self.mode, Mode::Normal) {
-                self.input.clear();
-                self.unstash();
-                self.hidden = false;
-                self.question_left();
+                if self.is_logout(&step) {
+                    self.mode = Mode::Confirm(step.clone());
+                    self.approved(step);
+                    if !self.logging_out() {
+                        self.leave_confirmation();
+                    }
+                    return;
+                }
+                self.leave_confirmation();
                 self.files_batch_approve(&step.call);
                 self.approved(step);
             }
             return;
         }
         // a composition is looked at large, as F3 does: a picture is never applied
-        if self.mode == Mode::Normal && self.input.is_empty() && matches!(&self.view, View::Folder(_, uri) if crate::appearance::compositions(uri)) {
-            if let Some(id) = crate::appearance::candidate(self).map(|(_, r)| r.id.clone()) {
-                self.light_row(&id);
-                if self.open_preview() {
-                    return;
-                }
-            }
+        if self.mode == Mode::Normal
+            && self.input.is_empty()
+            && matches!(&self.view, View::Folder(_, uri) if crate::appearance::compositions(uri))
+            && self.open_theme_preview()
+        {
+            return;
         }
         // a value left empty: the form stands, as files' does, and says what it takes
         if self.prompt_form()
@@ -8748,13 +8771,19 @@ impl App {
             &step.call.arguments,
             refused,
         );
+        if self.is_logout(&step) {
+            if !refused {
+                self.quit = Some(0);
+                return;
+            }
+            self.leave_confirmation();
+        }
         // a batch's step: its refusal is counted, never the queue's to stop; its receipt is the batch's one (the dialog design notes)
         let batch_step = self.files_batch_owns(&step.call);
         // a step its provider cancelled did nothing: a selection counts it as skipped (#a4-trash-select)
         let cancelled = refused && result.as_ref().and_then(|r| r.pointer("/structuredContent/status")).and_then(Value::as_str) == Some("cancelled");
         let mut outcome: Result<(), String> = Ok(());
         let mut fresh = false;
-        let mut login = false;
         if let Some(e) = output_error {
             self.opened = false;
             self.hidden = false;
@@ -8827,7 +8856,6 @@ impl App {
                 }
                 // the theme section's own palette, never another provider's
                 if self.providers[idx].label == "theme" {
-                    login = step.who == Who::Person && step.call.name == "theme_palette" && sc["loginUpdate"] == true;
                     if let Some(p) = sc.get("palette").and_then(Value::as_object) {
                         if p.values().all(|v| v.as_str().is_some_and(|s| privacy.text_safe(s))) {
                             self.wear_family(p);
@@ -8860,7 +8888,9 @@ impl App {
                 // file back in the trash under a bare "undo" with no words (#208)
                 let undone = step.who == Who::Undo;
                 let name = step.call.name.as_str();
-                let says = step.typed || WORKSPACE_SAYS.contains(&name) || REMOVALS.contains(&name) || (undone && !batch_step);
+                // The desktop check mark cannot say what happened to the shared sign-in screen.
+                let shared_theme = matches!(name, "theme_palette" | "theme_device");
+                let says = shared_theme || step.typed || WORKSPACE_SAYS.contains(&name) || REMOVALS.contains(&name) || (undone && !batch_step);
                 if says && !self.opened {
                     let receipt = sc.get("receipt").and_then(Value::as_str).unwrap_or(text).to_string();
                     if privacy.text_safe(&receipt) {
@@ -8897,9 +8927,6 @@ impl App {
             self.files_step_skipped(&step);
         } else if batch_step {
             self.files_step_done(&step, outcome);
-        }
-        if login {
-            self.offer_login_theme(idx);
         }
         self.next_step();
     }
@@ -9241,6 +9268,9 @@ impl App {
     /// nothing is said there. An app: its name, what it is, its category, its launch choice. A file or a row: its
     /// name and its wide columns.
     pub fn selected_line(&self) -> Option<String> {
+        if crate::appearance::device(&self.view) {
+            return Some(spark_theme::lang::tr("applies to everyone. desktop themes stay unchanged."));
+        }
         // checks standing: their count and size, in place of the lit row's line (the dialog design notes)
         if let Some(line) = self.files_checked_line() {
             return Some(line);
@@ -9786,7 +9816,22 @@ impl App {
                 actions: vec![action],
                 live: true,
             };
-            if self.view == View::Home && self.input.is_empty() && !changes && !self.picks().is_empty() {
+            if crate::appearance::gallery(&self.view)
+                || crate::appearance::device(&self.view)
+                || matches!(self.view, View::Section(p) if self.providers[p].label=="theme" && self.providers[p].rows.rows.iter().any(|r| r.id=="theme:settings:device"))
+            {
+                if !places.actions.live {
+                    places.actions.key.clear();
+                }
+                if !changes
+                    && !self.cfg.keys.label(HintKey::View).is_empty()
+                    && (crate::appearance::candidate(self).is_some() || (crate::appearance::device(&self.view) && self.lit_has_page()))
+                {
+                    places.third = chip("preview", HintKey::View);
+                } else if !changes && !places.third.live {
+                    places.third.key.clear();
+                }
+            } else if self.view == View::Home && self.input.is_empty() && !changes && !self.picks().is_empty() {
                 places.third = chip("move", HintKey::Down);
                 if !places.actions.live {
                     if opens {
@@ -9810,9 +9855,6 @@ impl App {
                 }
             };
             if self.panel.is_none() && self.chip_focus.is_none() && !self.files_page_open() && self.picking.is_none() && self.attaching.is_none() {
-                if crate::appearance::gallery(&self.view) && crate::appearance::candidate(self).is_some() {
-                    show("preview", &[HintKey::View]);
-                }
                 if self.notes_here().is_some() {
                     show("new note", &[HintKey::New]);
                     if self.lit_has_page() {
@@ -9834,6 +9876,14 @@ impl App {
                         }
                     }
                 }
+            }
+        }
+        if self.view == View::Preview && self.preview.as_ref().is_some_and(|pv| pv.origin.is_some()) {
+            if !places.actions.live {
+                places.actions.key.clear();
+            }
+            if !places.enter.live {
+                places.enter.key.clear();
             }
         }
         Some(places)
@@ -10024,7 +10074,7 @@ impl App {
             {
                 add(&mut v, "Open", &[HintKey::Enter]);
                 if crate::appearance::candidate(self).is_some() {
-                    add(&mut v, "Wallpaper", &[HintKey::View]);
+                    add(&mut v, "Preview", &[HintKey::View]);
                 }
             }
             View::Folder(_, uri) if crate::appearance::gallery(&self.view) && crate::appearance::candidate(self).is_some() => {
@@ -10047,7 +10097,7 @@ impl App {
                 } else if crate::appearance::candidate(self).is_some_and(|(_, r)| r.sign != "check") {
                     add(&mut v, "Apply", &[HintKey::Enter]);
                 }
-                add(&mut v, "Wallpaper", &[HintKey::View]);
+                add(&mut v, "Preview", &[HintKey::View]);
                 if crate::appearance::terminal_palette(self).is_some() {
                     add(&mut v, "Palette", &[HintKey::Open]);
                 }
@@ -10070,6 +10120,14 @@ impl App {
             View::Folder(_, uri) if uri.starts_with(crate::appearance::EXPORTS) => {
                 if self.in_list {
                     add(&mut v, "Save", &[HintKey::Enter]);
+                }
+            }
+            View::Folder(_, _) if crate::appearance::device(&self.view) => {
+                if let Some(word) = self.lit_enter_word() {
+                    add(&mut v, word, &[HintKey::Enter]);
+                }
+                if self.lit_has_page() {
+                    add(&mut v, "Preview", &[HintKey::View]);
                 }
             }
             View::Folder(_, uri) if uri == crate::appearance::COLORS => {
@@ -10158,7 +10216,7 @@ impl App {
         let tool = r.tool.as_ref()?;
         Some(match tool.name.as_str() {
             "theme_palette" if r.sign == "check" => return None,
-            "theme_palette" => "Apply",
+            "theme_palette" | "theme_device" => "Apply",
             "theme_copy_color" => "Copy hex",
             "theme_export_palette" => "Save",
             "theme_color" => "Change",
@@ -10785,24 +10843,6 @@ impl App {
         }
     }
 
-    /// A successful desktop change can leave the system login theme behind.
-    /// Only offer the fixed, separately approved action for the last pick.
-    fn offer_login_theme(&mut self, idx: usize) {
-        let provider = &self.providers[idx];
-        if provider.label != "theme"
-            || self.mode != Mode::Normal
-            || self.running.is_some()
-            || self.setting.is_some()
-            || !self.queue.is_empty()
-            || !provider.tools.iter().any(|t| t.name == "theme_login" && t.person && t.approval && t.opens)
-        {
-            return;
-        }
-        if let Some(call) = model::call(&json!({"name":"theme_login","arguments":{}})) {
-            self.pick_step(idx, call, &spark_theme::lang::tr("update login theme"));
-        }
-    }
-
     /// A palette kept (#183): the dialog wears the colors its result carries, and a palette kept brings
     /// its animation; the theme section's own result only, plain colors only.
     fn wear_theme(&mut self, idx: usize, sc: &Value) {
@@ -11235,11 +11275,25 @@ impl App {
     /// The lit row's page, where it has one (#120; every kind of row since #169): the list it is in goes with it, so
     /// up and down go to the next of its kind; false where it has none.
     pub(crate) fn open_preview(&mut self) -> bool {
-        if !self.in_list || self.picking.is_some() || self.attaching.is_some() {
+        if !self.in_list {
+            return false;
+        }
+        let Some((p, row)) = self.lit_row() else { return false };
+        self.preview_row(p, row)
+    }
+
+    // The current wallpaper has a preview even when the search line has the keys.
+    // Do not light its row before go() records the original focus and scroll.
+    fn open_theme_preview(&mut self) -> bool {
+        let Some((p, row)) = crate::appearance::candidate(self) else { return false };
+        self.preview_row(p, row.clone())
+    }
+
+    fn preview_row(&mut self, p: usize, row: model::Row) -> bool {
+        if self.picking.is_some() || self.attaching.is_some() {
             return false;
         }
         let Some(it) = self.picks().get(self.sel).cloned() else { return false };
-        let Some((p, row)) = self.lit_row() else { return false };
         let (place, rows): (String, Vec<model::Row>) = match it {
             Item::Folder(_) => match &self.folder {
                 Some((_, _, rows)) => (rows.title.clone(), rows.rows.clone()),
@@ -11255,6 +11309,22 @@ impl App {
             return false;
         };
         if self.providers[p].label == "theme" {
+            if crate::appearance::device(&self.view) || crate::appearance::gallery(&self.view) || matches!(self.view, View::Section(_)) {
+                pv.origin = Some((self.picks(), self.sel, self.scroll, format!("page\u{1f}{:?}\u{1f}{}", self.view, self.input)));
+            }
+            if let Some(choice) = row.page.as_deref().and_then(|p| p.strip_prefix("spark-shell://theme/device/")) {
+                pv.files = ["sign-in", "idle", "lock"]
+                    .into_iter()
+                    .map(|surface| {
+                        let mut page = row.clone();
+                        page.text = spark_theme::lang::tr(surface);
+                        page.page = Some(format!("spark-shell://theme/device/{surface}/{choice}"));
+                        page.tool = None;
+                        page
+                    })
+                    .collect();
+                pv.at = 0;
+            }
             let viewed = &mut pv.files[pv.at];
             if viewed.id.starts_with("theme:apply:") {
                 viewed.text.clone_from(&place);
@@ -11264,11 +11334,26 @@ impl App {
                 }
             }
         }
-        // the words that filtered the folder go: in the preview Space plays and Esc goes back (#163)
-        self.set_input(String::new());
+        // The preview has its own empty prompt. Leave the theme filter in
+        // place until go() saves it in the folder's normal prompt history.
+        if pv.origin.is_none() {
+            self.set_input(String::new());
+        }
         self.preview = Some(pv);
         self.preview_pages = 1;
         self.go(View::Preview);
+        self.read_page();
+        true
+    }
+
+    /// The device preview is rendered to the shape of the focused output.
+    /// A window move or rotation keeps the current surface and list position.
+    pub fn refresh_device_preview(&mut self) -> bool {
+        let Some(pv) = self.preview.as_mut() else { return false };
+        if self.view != View::Preview || !pv.row().page.as_deref().is_some_and(|uri| uri.starts_with("spark-shell://theme/device/")) {
+            return false;
+        }
+        pv.shown = None;
         self.read_page();
         true
     }
@@ -11591,12 +11676,17 @@ impl App {
         // the page's own keys, or the last page's while the next file's is on its way: the row never
         // blinks between files (#166)
         let own = shown.map(crate::preview::Keys::of).or_else(|| pv.and_then(|pv| pv.keys));
+        let device = pv.is_some_and(|pv| pv.row().id.starts_with("theme:device:"));
         let mut keys: Vec<(&str, Vec<HintKey>)> = vec![(if zoomed { "Fit " } else { "Back" }, vec![HintKey::Escape])];
         if zoomed {
             keys.push(("Move", vec![HintKey::Left, HintKey::Up, HintKey::Down, HintKey::Right]));
         } else if pv.is_some_and(|pv| pv.files.len() > 1) {
             keys.push((
-                pv.map(|pv| thing_of(&self.providers[pv.prov].label)).unwrap_or("File"),
+                if device {
+                    "Screen"
+                } else {
+                    pv.map(|pv| thing_of(&self.providers[pv.prov].label)).unwrap_or("File")
+                },
                 vec![HintKey::Up, HintKey::Down],
             ));
         }
@@ -11617,7 +11707,7 @@ impl App {
         if !zoomed && own.is_some_and(|k| if k.picture { k.pages > 1 } else { pages > 1 }) {
             keys.push(("Page", vec![HintKey::Left, HintKey::Right]));
         }
-        if own.is_some_and(|k| k.picture) {
+        if !device && own.is_some_and(|k| k.picture) {
             keys.push(("Zoom", vec![HintKey::Char('+'), HintKey::Char('-')]));
             keys.push(("Turn", vec![HintKey::Char('<'), HintKey::Char('>')]));
         }

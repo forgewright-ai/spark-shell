@@ -109,6 +109,8 @@ impl Sound {
 /// shown, its page, and the page as it came.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Preview {
+    // The same list remains alongside an explicit Theme preview on wide screens.
+    pub(crate) origin: Option<(Vec<crate::app::Item>, usize, usize, String)>,
     pub prov: usize,
     /// The words of the list's place, for the header ("~/docs").
     pub place: String,
@@ -166,6 +168,7 @@ impl Preview {
         let files: Vec<Row> = rows.iter().filter(|r| r.page.is_some()).cloned().collect();
         let at = files.iter().position(|r| r.id == lit)?;
         Some(Preview {
+            origin: None,
             prov,
             place: place.to_string(),
             files,

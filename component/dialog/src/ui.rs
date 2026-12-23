@@ -1474,7 +1474,9 @@ fn preview(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn) -
         if pg.pages > 1 {
             facts.push(format!("page {} of {}", pg.page, pg.pages));
         }
-        facts.extend(pv.percent().map(|p| format!("{}%", p)));
+        if pv.origin.is_none() || pv.zoom.is_some() {
+            facts.extend(pv.percent().map(|p| format!("{}%", p)));
+        }
         if pv.turn > 0 {
             facts.push(format!("turned {}\u{b0}", pv.turn as u32 * 90));
         }
