@@ -332,11 +332,24 @@ open(sys.argv[2] + ".new", "wb").write(b); os.replace(sys.argv[2] + ".new", sys.
 device_admin() {   # root, or a member of wheel, sudo or admin: the plain refusal before sudo, which still decides
     [ "$(id -u)" = 0 ] || id -nG 2>/dev/null | tr ' ' '\n' | grep -qx -e wheel -e sudo -e admin
 }
-# DEVICE_REFRESH, root's script under that one sudo: ETC SOURCE "NAMES" COMMAND... -- each of NAMES (apply.py and device
-# alone) copied from SOURCE into ETC by a rename, 0644; then COMMAND runs, standard input still the picture's. A machine
-# set up before own themes gets them with no second password and no spark-shell on login
+# DEVICE_REFRESH, root's script under that one sudo: ETC "NAMES" APPLY DEVICE COMMAND... -- each of NAMES (apply.py and
+# device alone) written into ETC from its bytes, given as an argument (standard input is the picture's): both .new files
+# first, 0644, and only then both renamed; a write that fails removes them and nothing runs (exit 3). Then COMMAND runs.
+# A machine set up before own themes gets them with no second password and no spark-shell on login
 # shellcheck disable=SC2016   # root's sh expands them
-DEVICE_REFRESH='for f in $2; do case $f in apply.py|device) ;; *) exit 1 ;; esac; cp "$1/$f" "$0/.$f.new" && chmod 0644 "$0/.$f.new" && mv -f "$0/.$f.new" "$0/$f"; done; shift 2; exec "$@"'
+DEVICE_REFRESH='for f in $1; do case $f in apply.py) c=$2 ;; device) c=$3 ;; *) exit 3 ;; esac
+printf "%s" "$c" > "$0/.$f.new" && chmod 0644 "$0/.$f.new" || { rm -f "$0/.apply.py.new" "$0/.device.new" || :; exit 3; }; done
+for f in $1; do mv -f "$0/.$f.new" "$0/$f" || exit 3; done; shift 3; exec "$@"'
+# device_source FILE -> its bytes, read as you: a regular file, never through a link, 64 KiB at most and no NUL, so
+# they pass as an argument unchanged
+device_source() {
+    python3 -I -c 'import os, stat, sys
+fd = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+with os.fdopen(fd, "rb") as f:
+    b = f.read(65537)
+    if not stat.S_ISREG(os.fstat(f.fileno()).st_mode) or len(b) > 65536 or b"\0" in b: sys.exit(1)
+sys.stdout.buffer.write(b)' "$1" 2>/dev/null
+}
 device_apply() (
     [ -z "$ROOT" ] && [ "$MODE" = apply ] && greetd_ours && [ -f "/$LOGIN_ETC/apply.py" ] &&
         cmp -s "$REPO/template/login/catalog" "/$LOGIN_ETC/catalog" || { echo "$(tl 'run spark-shell on login before changing system appearance')"; exit 1; }
@@ -344,11 +357,16 @@ device_apply() (
     case $1 in own.*) for _lf in apply.py device; do cmp -s "$REPO/template/login/$_lf" "/$LOGIN_ETC/$_lf" || _stale="$_stale $_lf"; done ;; esac
     device_admin || { echo "$(tl 'only an administrator can change sign-in, lock & idle')"; exit 1; }
     device_stage "$1" && [ "$2" = "$(device_revision)" ] || exit 1
+    _sa=''; _sd=''
+    for _lf in $_stale; do   # $(...) drops a last newline: an x after the bytes keeps it
+        _lc=$(device_source "$REPO/template/login/$_lf" && printf x) || { echo "$(tl 'could not save system appearance.')"; exit 1; }
+        case $_lf in apply.py) _sa=${_lc%x} ;; device) _sd=${_lc%x} ;; esac
+    done
     echo "$(tl 'sign-in, lock & idle for everyone on this device')"
     # sudo takes a password only from the controlling terminal. The helper
     # receives bounded data on standard input and no path from this account.
     case $1 in
-        own.*) /usr/bin/sudo -- /bin/sh -ec "$DEVICE_REFRESH" "/$LOGIN_ETC" "$REPO/template/login" "$_stale" /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" \
+        own.*) /usr/bin/sudo -- /bin/sh -ec "$DEVICE_REFRESH" "/$LOGIN_ETC" "$_stale" "$_sa" "$_sd" /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" \
                    "$HEX_BG $HEX_FG $HEX_ACCENT $HEX_MUTED $HEX_ANSI_1 $HEX_ANSI_2 $HEX_ANSI_3 $PANEL_BG $PANEL_HI $PANEL_BAND $PANEL_MUTED" < "${DEVICE_ART:-/dev/null}" ;;
         *) /usr/bin/sudo -- /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" < "${DEVICE_ART:-/dev/null}" ;;
     esac || {
