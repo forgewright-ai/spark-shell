@@ -69,7 +69,10 @@ def transaction(method):
 
 
 def receipts():
-    return Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))) / "spark-shell/vpn"
+    base = os.environ.get("XDG_STATE_HOME") or ""
+    if not os.path.isabs(base):   # empty or relative is unset: never a folder under where this ran
+        base = str(Path.home() / ".local/state")
+    return Path(base) / "spark-shell/vpn"
 
 
 def read_receipt(folder, token, prefix):
