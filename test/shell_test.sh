@@ -3432,6 +3432,14 @@ rm -f "$H/fail"; : > "$H/log"
 L on terminal --yes >/dev/null
 grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && cmp -s "$H/root/etc/default/grub" "$H/grub.orig" \
     && ok "on: the pending update-grub runs again and the mark goes" || bad "rebuild retry" "$(cat "$H/log")"
+# a graphics card the kernel has no driver for, on a desktop machine: a quiet boot not on yet is held back, one that is on is kept up to date
+nocard() {   # nocard WORDS... -- spark-shell on such a machine
+    mkdir -p "$H/gsys/bus/pci/devices/0000:00:02.0"
+    for _nc in vendor=0x8086 class=0x030000 device=0xfd80; do echo "${_nc#*=}" > "$H/gsys/bus/pci/devices/0000:00:02.0/${_nc%%=*}"; done
+    printf 'DESKTOP=sway\n' >> "$HOME/.config/spark-shell/config"
+    SPARK_SHELL_SYS=$H/gsys L "$@" 2>&1 || :
+}
+held_back() { printf '%s\n' "$1" | grep -q '^todo   quiet        not turned on: the kernel has no driver running for this graphics card (8086:fd80) -- '; }
 # quiet boot, Void: marked lines at the end of three files, byte for byte back
 fresh
 console_stubs Linux
@@ -3450,6 +3458,12 @@ printf '%s\n' "$ck" | grep -q '^ok     quiet        login loud, boot quiet$' && 
 L quiet boot off >/dev/null
 [ "$(cat "$H/root/etc/default/grub")" = "$(printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5')" ] && cmp -s "$H/root/etc/rc.conf" "$H/rc.orig" && cmp -s "$H/root/etc/sv/agetty-tty1/conf" "$H/getty.orig" \
     && ok "quiet boot off (Void): the three files as they were (grub's lines, rc.conf and the getty's byte for byte)" || bad "void off" "$(cat "$H/root/etc/rc.conf")"
+out=$(nocard quiet boot on --yes); held_back "$out" && ! grep -q 'spark-shell-quiet' "$H/root/etc/default/grub" "$H/root/etc/rc.conf" "$H/root/etc/sv/agetty-tty1/conf" \
+    && ok "quiet boot on (Void), a card with no driver: held back, the three files as they were" || bad "void no card" "$out"
+L quiet boot on --yes >/dev/null; sed 's/^GRUB_TIMEOUT=2 #/GRUB_TIMEOUT=0 #/' "$H/root/etc/default/grub" > "$H/grub.old"; cp "$H/grub.old" "$H/root/etc/default/grub"; : > "$H/log"   # as an older version wrote it
+sed -i.bak '/^DESKTOP=/d' "$HOME/.config/spark-shell/config"; out=$(nocard quiet boot on --yes)
+! held_back "$out" && grep -qx 'GRUB_TIMEOUT=2 #spark-shell-quiet#' "$H/root/etc/default/grub" && ! grep -q '^GRUB_TIMEOUT=0' "$H/root/etc/default/grub" && grep -qx update-grub "$H/log" \
+    && ok "quiet boot on (Void), already on with no wait at the menu: such a card does not keep the two seconds from it" || bad "void on, no card" "$out $(cat "$H/root/etc/default/grub")"
 # quiet boot, Arch with a unified kernel image: the cmdline drop-in, the splash marked, loader.conf's wait
 fresh
 console_stubs Linux
@@ -3465,6 +3479,12 @@ L quiet boot on --yes >/dev/null
 L quiet boot off >/dev/null
 [ ! -e "$H/root/etc/cmdline.d/zz-spark-shell-quiet.conf" ] && cmp -s "$H/root/etc/mkinitcpio.d/linux.preset" "$H/preset.orig" && cmp -s "$H/root/boot/loader/loader.conf" "$H/loader.orig" \
     && [ "$(grep -c 'mkinitcpio -P' "$H/log")" = 2 ] && ok "quiet boot off (Arch UKI): the preset and loader.conf byte for byte, the image rebuilt" || bad "uki off" "$(cat "$H/root/boot/loader/loader.conf")"
+out=$(nocard quiet boot on --yes); held_back "$out" && [ ! -e "$H/root/etc/cmdline.d/zz-spark-shell-quiet.conf" ] && cmp -s "$H/root/etc/mkinitcpio.d/linux.preset" "$H/preset.orig" \
+    && ok "quiet boot on (Arch UKI), a card with no driver: held back, the preset as it was" || bad "uki no card" "$out"
+sed -i.bak '/^DESKTOP=/d' "$HOME/.config/spark-shell/config"; L quiet boot on --yes >/dev/null; cp "$H/preset.orig" "$H/root/etc/mkinitcpio.d/linux.preset"; : > "$H/log"   # the preset put back by an update
+out=$(nocard quiet boot on --yes); ! held_back "$out" && grep -q '^#spark-shell-quiet# default_options=' "$H/root/etc/mkinitcpio.d/linux.preset" && grep -qx 'mkinitcpio -P' "$H/log" \
+    && ok "quiet boot on (Arch UKI), already on and its preset put back by an update: such a card does not keep it from being finished" || bad "uki on, no card" "$out"
+sed -i.bak '/^DESKTOP=/d' "$HOME/.config/spark-shell/config"; L quiet boot off >/dev/null
 # the ESP is vfat: a chmod there fails, and quiet boot on still reaches mkinitcpio -P
 mkdir -p "$H/esp"
 printf '#!/bin/sh\nfor a; do case $a in %s/root/boot/*) echo "chmod: not permitted" >&2; exit 1 ;; esac; done\nexec /bin/chmod "$@"\n' "$H" > "$H/esp/chmod"; /bin/chmod +x "$H/esp/chmod"
