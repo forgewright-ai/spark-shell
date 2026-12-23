@@ -305,6 +305,7 @@ desktop_files() {   # the desktop's renders: foot's, the dialog's, sway's, the n
     user_dirs_apply
     mimeapps_apply
     mousepad_look   # the editor in the theme's colors (src/editor.sh)
+    mpv_look   # and mpv (src/media.sh)
     [ "$MODE" = dry ] || mkdir -p "$(wm_config_file).d"   # your own sway lines: the config reads the folder last
     [ "$MODE" = dry ] || [ -f "$SCREENS_CONF" ] || { mkdir -p "$CONFIG_DIR" && echo '# rendered by spark-shell: the screens, as spark-shell desktop screen set them' > "$SCREENS_CONF"; }   # the template includes it
     [ "$MODE" = dry ] || [ -f "$ART_STILLS_CONF" ] || { mkdir -p "$CONFIG_DIR" && art_stills_write < /dev/null; }   # and this, the screens' own stills

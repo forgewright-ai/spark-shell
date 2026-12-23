@@ -353,6 +353,7 @@ cmd_off() {   # cmd_off [desktop|login]
         mimeapps_off
         default_apps_off
         mousepad_off
+        mpv_look_off
         art_stills_off
         portal_off
         pointer_off
@@ -389,7 +390,7 @@ cmd_off() {   # cmd_off [desktop|login]
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
     micro_hand_back
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; mousepad_off; art_stills_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; mousepad_off; mpv_look_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
     old_greetd_off
@@ -512,7 +513,7 @@ off_would() {   # off_would [desktop|login]
         if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
         else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
     done
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; mousepad_off; art_stills_off; pointer_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; mousepad_off; mpv_look_off; art_stills_off; pointer_off; }
     old_greetd_off
     login_screen_off
     seat_off

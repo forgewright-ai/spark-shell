@@ -7,6 +7,9 @@
   Notes and text files open in it.
 - An update hands back what spark-shell set up for micro. micro itself
   and your own micro settings stay.
+- mpv wears your theme: its on-screen controls and messages take the
+  theme's colors from its next start. Options you set in mpv.conf or
+  osc.conf stay yours.
 
 ## v0.235.1
 
