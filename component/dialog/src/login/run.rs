@@ -377,7 +377,7 @@ mod own {
                     Out::At(x, y) => Ev::At(x, y),
                     Out::Touch => Ev::Touch,
                     Out::Cancel => Ev::Term(ratatui::crossterm::event::Event::FocusLost),
-                    Out::Drawn => return,
+                    Out::Drawn | Out::Output => return,
                 });
             })?;
             let px = handle.px;

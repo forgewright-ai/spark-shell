@@ -71,6 +71,8 @@ pub enum Out {
     Event(Event),
     /// The window's size in pixels, said before its size in cells: the layout in pixels places by them.
     Pixels(u32, u32),
+    /// Entered another output, or its layout changed even if the window kept its size.
+    Output,
     /// The face measured at another scale (Handle's cell, small, ascent and big), said before the size it makes.
     Font(Cell, Cell, (f64, f64), [(f64, f64); 5]),
     /// Where the pointer is, in pixels, said before the pointer's event it belongs to.
@@ -756,7 +758,9 @@ impl CompositorHandler for State {
 
     fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: u32) {}
 
-    fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &WlOutput) {}
+    fn surface_enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &WlOutput) {
+        (self.send)(Out::Output);
+    }
 
     fn surface_leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, _: &WlOutput) {}
 }
@@ -768,7 +772,9 @@ impl OutputHandler for State {
 
     fn new_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {}
 
-    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {}
+    fn update_output(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {
+        (self.send)(Out::Output);
+    }
 
     fn output_destroyed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlOutput) {}
 }

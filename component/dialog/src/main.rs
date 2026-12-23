@@ -42,6 +42,8 @@ enum Ev {
     Drawn,
     /// The dialog's own window says its size in pixels, and where the pointer is, before the event it belongs to.
     Px(u32, u32),
+    #[cfg(target_os = "linux")]
+    Output,
     At(f64, f64),
     /// A finger came down on the dialog's own window, said before its button.
     Touch,
@@ -162,6 +164,7 @@ fn open_window(font: &str, title: &str, tx: mpsc::Sender<Ev>) -> Result<Window, 
         let _ = tx.send(match o {
             Out::Event(e) => Ev::Term(e),
             Out::Pixels(w, h) => Ev::Px(w, h),
+            Out::Output => Ev::Output,
             Out::Font(cell, small, ascent, big) => Ev::Font(cell, small, ascent, big),
             Out::At(x, y) => Ev::At(x, y),
             Out::Drawn => Ev::Drawn,
@@ -1820,6 +1823,13 @@ fn main() {
                 }
                 app.faces.clear(); // the specimens are measured again too, and the picture of a file is laid by the cell
                 win_preview = None;
+            }
+            #[cfg(target_os = "linux")]
+            Ev::Output => {
+                if app.refresh_device_preview() {
+                    win_preview = None;
+                    dirty = true;
+                }
             }
             Ev::Px(w, h) => {
                 // the layout in pixels places by them: a frame at the new size, the pictures made again for it

@@ -4015,8 +4015,17 @@ fn device_appearance_stages_with_the_same_preview_and_never_runs_on_selection() 
         assert_eq!(pv.uri(), "spark-shell://theme/device/sign-in/colors.nord");
         assert!(pv.files.iter().all(|r| r.tool.is_none()));
         a.hint_key(HintKey::Down);
-        assert_eq!(a.preview.as_ref().unwrap().uri(), "spark-shell://theme/device/idle/colors.nord");
+        let idle = "spark-shell://theme/device/idle/colors.nord";
+        assert_eq!(a.preview.as_ref().unwrap().uri(), idle);
+        let pv = a.preview.as_mut().unwrap();
+        pv.shown = spark_dialog::preview::page(idle, r#"{"title":"idle","facts":["portrait"]}"#);
+        assert!(pv.shown.is_some());
+        assert!(a.refresh_device_preview());
+        let pv = a.preview.as_ref().unwrap();
+        assert_eq!(pv.uri(), idle);
+        assert!(pv.shown.is_none(), "a rotated screen needs its own picture");
         a.hint_key(HintKey::Escape);
+        assert!(!a.refresh_device_preview());
         assert_eq!(a.view, View::Folder(0, uri.into()));
         assert_eq!(a.sel, 1);
         assert!(!a.under_way());

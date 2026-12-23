@@ -11346,6 +11346,18 @@ impl App {
         true
     }
 
+    /// The device preview is rendered to the shape of the focused output.
+    /// A window move or rotation keeps the current surface and list position.
+    pub fn refresh_device_preview(&mut self) -> bool {
+        let Some(pv) = self.preview.as_mut() else { return false };
+        if self.view != View::Preview || !pv.row().page.as_deref().is_some_and(|uri| uri.starts_with("spark-shell://theme/device/")) {
+            return false;
+        }
+        pv.shown = None;
+        self.read_page();
+        true
+    }
+
     /// The page on screen asked of its provider; the answer replaces what is shown.
     fn read_page(&mut self) {
         let Some(pv) = self.preview.as_mut() else { return };
