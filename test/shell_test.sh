@@ -1575,10 +1575,11 @@ else
     st=0; out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1) || st=$?
     [ "$st" = 1 ] && printf '%s\n' "$out" | grep -qx 'spark-shell: the desktop did not start\.' && printf '%s\n' "$out" | grep -q '^  .*Failed to create renderer$' && printf '%s\n' "$out" | grep -qx '  spark-shell quiet boot off  .*' \
         && printf '%s\n' "$out" | grep -qxF "  All it said: $HOME/.local/state/spark-shell/sway.log" && ok "desktop: a sway that never came up: its last error, the log and the way out are on the console, never a blank screen" || bad "desktop lost" "st=$st $out"
-    printf '#!/bin/sh\nprintf "00:00:00.002 [ERROR] output \\033]0;evil\\007\\033[2Jname\\177 gone\\n" >&2\nexit 1\n' > "$H/.local/bin/sway"
+    printf '#!/bin/sh\nprintf "00:00:00.002 [ERROR] output \\033]0;evil\\007\\033[2Jname\\177 gone caf\\303\\251 \\377\\n" >&2\nexit 1\n' > "$H/.local/bin/sway"
     st=0; out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1) || st=$?
-    [ "$st" = 1 ] && printf '%s\n' "$out" | grep -qxF '  00:00:00.002 [ERROR] output ]0;evil[2Jname gone' && grep -q "$(printf '\033')" "$HOME/.local/state/spark-shell/sway.log" \
-        && ok "desktop: a sway that never came up: its error is on the console with no control character of its own" || bad "desktop lost scrub" "st=$st $(printf '%s\n' "$out" | grep -F '[ERROR]' | od -c | head -5)"
+    _dl=$(printf '%s\n' "$out" | LC_ALL=C sed -n '/\[ERROR\]/s/ [^ ]*$//p')   # the last word is the byte that is no text: jq turns it into a mark, tr keeps it
+    [ "$st" = 1 ] && [ "$_dl" = "$(printf '  00:00:00.002 [ERROR] output ]0;evil[2Jname gone caf\303\251')" ] && LC_ALL=C grep -aq "$(printf '\033')" "$HOME/.local/state/spark-shell/sway.log" \
+        && ok "desktop: a sway that never came up: its error is on the console with no control character of its own, an accent kept, though a byte of the log is no text" || bad "desktop lost scrub" "st=$st $(printf '%s' "$_dl" | od -c | head -5)"
     mv "$H/sway.keep" "$H/.local/bin/sway"
     _ttyroot=$(tmpd); mkdir -p "$_ttyroot/etc/spark-shell/login" "$_ttyroot/etc/greetd"
     printf '# rendered by spark-shell from templates/login/config.toml\n' > "$_ttyroot/etc/greetd/config.toml"
