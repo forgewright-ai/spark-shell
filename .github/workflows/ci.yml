@@ -595,13 +595,13 @@ jobs:
             distro: debian
             bar_lang: es_ES.UTF-8   # the bar's proof in Spanish on this row, its words read from lang/es.po; English on the others
             image: ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
-            prep: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
+            prep: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
             proof: dbus keepassxc qtwayland5
           - family: ubuntu-26.04   # sudo-rs and uutils' coreutils (#107)
             distro: debian
             image: ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c
-            prep: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
+            prep: printf 'http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && printf '%s' "$APT_BOUND" > /usr/local/bin/apt-bound && chmod 755 /usr/local/bin/apt-bound && apt-bound 60 apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o APT::Update::Error-Mode=any update -qq && apt-bound 60 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only git jq diffutils && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
             proof: dbus keepassxc qtwayland5
           - family: arch
@@ -642,6 +642,23 @@ jobs:
       INSTALL: ${{ matrix.install }}
       PROOF: ${{ matrix.proof }}
       BAR_LANG: ${{ matrix.bar_lang || 'C.UTF-8' }}
+      # Ubuntu's rows (#448): apt leaves a mirror that fails, not one that answers slowly, and a slow first mirror ran
+      # the prep past 10 minutes and the install past 20 on 2026-12-23. apt-bound LIMIT CMD... runs CMD with LIMIT
+      # seconds a try; when they run out, the first line of /etc/apt/mirrors.txt goes, said by name, and CMD runs again,
+      # apt keeping what it fetched and checked; the last mirror has no limit of its own. One copy: the prep writes it
+      # into the container (it runs before the checkout) and the prep and the install both use it
+      APT_BOUND: |
+        #!/bin/sh
+        limit=$1; shift; list=/etc/apt/mirrors.txt; try=0; rc=0
+        while :; do
+            try=$((try + 1)); t0=$(date +%s); rc=0
+            if [ "$(grep -c . "$list" 2>/dev/null || :)" -gt 1 ]; then timeout "$limit" "$@" || rc=$?; else "$@" || rc=$?; fi
+            [ -z "${APT_BOUND_LOG:-}" ] || ls -l --time-style=+%s /var/cache/apt/archives/*.deb 2>/dev/null | awk '{ print $6, $7 }' > "$APT_BOUND_LOG/try$try" || :
+            [ "$rc" = 124 ] || break
+            m=$(sed -n '1s/[[:space:]].*//p' "$list"); sed -i 1d "$list"
+            echo "apt-bound: dropped $m after $(( $(date +%s) - t0 )) s, its limit, try $try"
+        done
+        exit "$rc"
     steps:
       # the container's own start: its package lists and git. Under a minute as a rule. On Ubuntu it reads three
       # mirrors in order, the one inside GitHub's network first: apt moves on from a mirror that does not resolve or
@@ -663,6 +680,10 @@ jobs:
           # and the files and their sizes name which download stood and whether it moved
           ( trap 'kill "$s" 2>/dev/null; exit 0' TERM; sleep 600 & s=$!; wait "$s"; echo '== the packages, ten minutes in: what runs'; for q in /proc/[0-9]*; do printf '%s ' "${q#/proc/}"; tr '\000' ' ' < "$q/cmdline" 2>/dev/null | cut -c1-200; echo; done; for t in 1 2; do echo "== apt's partial downloads, look $t"; ls -l /var/cache/apt/archives/partial/ /var/lib/apt/lists/partial/ 2>/dev/null; [ "$t" = 2 ] || { sleep 30 & s=$!; wait "$s"; }; done ) & watcher=$!
           pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p' "distro/$DISTRO.env" | tr '\n' ' ')
+          # the download alone first, 240 s a try, a slow mirror dropped by name (#448): Ubuntu's rows, which have apt-bound
+          # shellcheck disable=SC2086   # the packages, a word each
+          # || : -- sh -e: a download that fails outright (not slow) leaves it to the install below, which fetches or says why
+          [ ! -x /usr/local/bin/apt-bound ] || apt-bound 240 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only $pkgs || :
           rc=0; sh -c "$INSTALL $pkgs >/dev/null" || sh -c "$INSTALL $pkgs" || rc=$?
           kill "$watcher" 2>/dev/null || :; exit "$rc"   # the watcher goes with the install: a step waits on what holds its output
       - name: the install timed, the packages alone, in this container
