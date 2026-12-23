@@ -37,3 +37,15 @@ EOF
     fi
     export DEVICE_ART HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED
 }
+# The screens' words before anyone signs in: the catalogs in DIR, in the system's language where the environment
+# names none or C (/etc/locale.conf, else Debian's /etc/default/locale, under ROOT). A value with any other
+# character is no language.
+device_lang() {   # device_lang DIR [ROOT]
+    SPARK_LANG_DIR=$1; export SPARK_LANG_DIR
+    case ${LC_ALL:-${LC_MESSAGES:-${LANGUAGE:-${LANG:-}}}} in ''|C|C.*|POSIX) ;; *) return 0 ;; esac
+    for _lf in "${2:-}/etc/locale.conf" "${2:-}/etc/default/locale"; do
+        [ -r "$_lf" ] || continue
+        _lv=$(LC_ALL=C sed -n 's/^[[:space:]]*\(export[[:space:]][[:space:]]*\)\{0,1\}LANG=["'\'']\{0,1\}\([A-Za-z0-9_.@-]\{1,40\}\)["'\'']\{0,1\}[[:space:]]*$/\2/p' "$_lf" | tail -1)
+        [ -z "$_lv" ] || { LANG=$_lv; export LANG; return 0; }
+    done
+}

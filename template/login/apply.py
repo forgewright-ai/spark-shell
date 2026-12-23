@@ -83,4 +83,4 @@ if __name__ == "__main__":
             raise ValueError("administrator required")
         commit(root, sys.argv[1], sys.argv[2], sys.stdin.buffer.read(524289))
     except (OSError, StopIteration, ValueError):
-        sys.exit("Could not save system appearance.")
+        sys.exit(3)   # spark-shell says it, in the person's language: root reads no catalog

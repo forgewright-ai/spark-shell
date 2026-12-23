@@ -4,5 +4,6 @@ unset DEVICE_ART
 if [ -r /@LOGIN_ETC@/device ]; then
     . /@LOGIN_ETC@/device
     device_read /@LOGIN_ETC@
+    device_lang /@LOGIN_ETC@
 fi
 exec /@LOGIN_LIB@/spark-dialog login "$@" --font "@BAR_FONT@" --desktop @LOGIN_DESKTOP@@LOGIN_ARGS@
