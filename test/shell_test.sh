@@ -12177,20 +12177,28 @@ _lsl=$(printf '%s\n' "$out" | sed -n '/\[ERROR\]/p')   # sed: GNU grep in the C 
 [ "$st" = 1 ] && [ "$_lsl" = "$(printf '00:00:00.002 [ERROR] output ]0;evil[2Jname\tgone caf\303\251')" ] && grep -q "$(printf '\033')" "$ls_d/run/login.log" \
     && ok "template/login/session: sway's error reaches tty1 with no control character of its own, a tab and an accent kept" || bad "login session lost scrub" "st=$st $(printf '%s' "$_lsl" | od -c | head -5)"
 if "$fixture_python" - "$ls_d" <<'PY'
-import os, pathlib, pty, select, signal, subprocess, sys, time
+import os, pathlib, pty, select, shutil, signal, subprocess, sys, time
 root = pathlib.Path(sys.argv[1])
 env = dict(os.environ, XDG_RUNTIME_DIR=str(root/"run"), PATH=str(root/"bin")+":"+os.environ["PATH"])
-def start():
+def start(sh="sh"):
     master, slave = pty.openpty()
-    p = subprocess.Popen(["sh", str(root/"session")], env=env, stdin=slave, stdout=slave, stderr=slave)
+    p = subprocess.Popen([sh, str(root/"session")], env=env, stdin=slave, stdout=slave, stderr=slave)
     os.close(slave)
     return master, p
-master, p = start()                                   # on a tty it waits for Enter: greetd does not start it over and over
-seen, end = b"", time.time() + 15
-while b"[Enter]" not in seen and time.time() < end:
-    if select.select([master], [], [], .2)[0]: seen += os.read(master, 4096)
-assert b"[Enter]" in seen and p.poll() is None, seen
+def held(sh="sh"):                                    # on a tty it waits for Enter: greetd does not start it over and over
+    master, p = start(sh)
+    seen, end = b"", time.time() + 15
+    while b"[Enter]" not in seen and time.time() < end:
+        if select.select([master], [], [], .2)[0]: seen += os.read(master, 4096)
+    assert b"[Enter]" in seen and p.poll() is None, seen
+    return master, p
+master, p = held()
 os.write(master, b"\n"); assert p.wait(15) == 1
+for sh in ["sh"] + [b for b in [shutil.which("bash")] if b]:   # greetd's signal ends that wait too, also where sh is bash
+    master, p = held(sh); time.sleep(.3)
+    p.send_signal(signal.SIGTERM)
+    try: p.wait(5)
+    except subprocess.TimeoutExpired: p.kill(); raise SystemExit(sh + ": still waits for Enter after greetd's signal")
 sway = root/"bin/sway"; pid = root/"sway.pid"
 sway.write_text('#!/bin/sh\necho $$ > "%s.new"; mv "%s.new" "%s"\n[ -t 0 ] || exit 1\nexec sleep 60\n' % (pid, pid, pid))
 master, p = start()                                   # greetd's signal ends sway with the script, and nothing is said of it
@@ -12208,7 +12216,7 @@ while select.select([master], [], [], .2)[0]:
     seen += got
 assert b"[Enter]" not in seen, seen
 PY
-then ok "template/login/session: on a tty the words stay until Enter; greetd's signal ends sway too, and sway keeps the tty as its input"
+then ok "template/login/session: on a tty the words stay until Enter or greetd's signal, in sh and in bash; that signal ends sway too, and sway keeps the tty as its input"
 else bad "login session held"; fi
 printf '#!/bin/sh\necho "sway $*"\n' > "$ls_d/bin/sway"
 # A tty shows the login ground between sessions, even when color zero of the shell is dark.
