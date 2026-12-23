@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The idle clock is large again where the login screen is managed and no
+  artwork is chosen. v0.235 drew it a few times smaller.
+
 ## v0.235.1
 
 - A choice, a file or an action picked while the last action has not
