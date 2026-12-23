@@ -14,7 +14,7 @@ Two parts.
             word of two letters or more that test/lang_leaks.allow does not name (names, numbers, paths, devices).
   source    String literals that read as prose, are not a msgid of lang/es.po, and sit outside tr()/trc()/trf()/trn()/tl/tln/spark_lang.tr:
             Rust (component/{dialog,session,keyboard,bar,winpad}/src, outside #[cfg(test)]), Python (lib/*.py: Refused(...),
-            raise X("..."), and a "receipt" value, which only tr() covers, as it does all of apps.py), sh (src/*.sh: echo/printf/row text).
+            raise X("..."), and a "receipt" value, which only tr() covers, as it does all of apps.py), sh (src/*.sh and template/login's sh: echo/printf/row text).
 
 What it cannot see: text built from pieces (format!("{} {}", a, b) counts its literal only), words that come from
 a command's own output, jq text that reaches the person through a variable, strings in JSON/templates/.desktop
@@ -514,7 +514,8 @@ def sh_leaks(path):
 
 def source_sh():
     res = {}
-    for p in sorted((REPO / "src").glob("*.sh")):
+    login = [p for p in sorted((REPO / "template" / "login").iterdir()) if p.read_bytes()[:9] == b"#!/bin/sh" or p.name == "device"]   # the login screen's own sh
+    for p in sorted((REPO / "src").glob("*.sh")) + login:
         found = sh_leaks(p)
         if found:
             res[str(p.relative_to(REPO))] = found

@@ -1329,13 +1329,13 @@ msgstr "Essa categoria já é a primeira"
 msgid "That category is last already"
 msgstr "Essa categoria já é a última"
 
-msgid "The restart did not run: %s"
+msgid "the restart did not run: %s"
 msgstr "a reinicialização não foi executada: %s"
 
-msgid "The shut down did not run: %s"
+msgid "the shut down did not run: %s"
 msgstr "o desligamento não foi executado: %s"
 
-msgid "Type yes, or Esc to go back."
+msgid "type yes, or Esc to go back."
 msgstr "digite sim, ou Esc para voltar."
 
 msgid "restarting."
@@ -9568,17 +9568,17 @@ msgstr "excluir permanentemente um arquivo ou pasta da lixeira: item, uma linha 
 msgid "empty the trash of your home folder: every file and folder in it is deleted for good"
 msgstr "esvaziar a lixeira da sua pasta pessoal: todos os arquivos e pastas dela são excluídos permanentemente"
 
-msgid "Wrong password."
-msgstr "Senha incorreta."
+msgid "wrong password."
+msgstr "senha incorreta."
 
-msgid "Wrong user name or password."
-msgstr "Nome de usuário ou senha incorretos."
+msgid "wrong user name or password."
+msgstr "nome de usuário ou senha incorretos."
 
-msgid "Checking."
-msgstr "Verificando."
+msgid "checking."
+msgstr "verificando."
 
-msgid "Cancelled. Nothing started."
-msgstr "Cancelado. Nada foi iniciado."
+msgid "cancelled. nothing started."
+msgstr "cancelado. nada foi iniciado."
 
 msgid "no palette named %s -- spark-shell theme list shows them"
 msgstr "nenhuma paleta chamada %s -- spark-shell theme list as mostra"

@@ -24,7 +24,7 @@
                                                                 ▏                                                                                                               
                                                                                                                                                                                 
                                                                                                                                                                                 
-                                                               ✗ Wrong user name or password.                                                                                   
+                                                               ✗ wrong user name or password.                                                                                   
                                                                                                                                                                                 
                                                                ● desktop    ○ shell                          ← →                                                                
                                                                                                                                                                                 

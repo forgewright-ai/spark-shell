@@ -558,7 +558,7 @@ mod tests {
         );
         assert!(words(&cards[2]).contains(&"place your finger on the reader".to_string()));
         assert!(cards[2].marks.iter().any(|m| matches!(m, Mark::Sign { sign: Sign::Finger, .. })));
-        assert!(words(&cards[3]).contains(&"Wrong password.".to_string()));
+        assert!(words(&cards[3]).contains(&"wrong password.".to_string()));
     }
 
     #[test]

@@ -89,9 +89,9 @@ pub enum Action {
     Power(Power),
 }
 
-pub const WRONG: &str = "Wrong user name or password.";
-pub const CANCELLED: &str = "Cancelled. Nothing started.";
-pub const CHECKING: &str = "Checking.";
+pub const WRONG: &str = "wrong user name or password.";
+pub const CANCELLED: &str = "cancelled. nothing started.";
+pub const CHECKING: &str = "checking.";
 
 pub struct Login {
     pub host: String,
@@ -337,7 +337,7 @@ impl Login {
                     ));
                     return Some(Action::Power(p));
                 }
-                self.note = Some(Note::Plain(spark_theme::lang::tr("Type yes, or Esc to go back.")));
+                self.note = Some(Note::Plain(spark_theme::lang::tr("type yes, or Esc to go back.")));
             }
             Key::Backspace => {
                 self.confirm.pop();
@@ -449,8 +449,8 @@ impl Login {
     /// A restart or a shut down that did not run.
     pub fn power_failed(&mut self, p: Power, why: &str) {
         let said = match p {
-            Power::Restart => spark_theme::lang::trf("The restart did not run: %s", why),
-            Power::Shutdown => spark_theme::lang::trf("The shut down did not run: %s", why),
+            Power::Restart => spark_theme::lang::trf("the restart did not run: %s", why),
+            Power::Shutdown => spark_theme::lang::trf("the shut down did not run: %s", why),
         };
         self.note = Some(Note::Wrong(one_line(&said)));
     }
