@@ -9594,6 +9594,12 @@ vfix 48 24 40; _v5=$(vsay); rm -rf "${_vd:?}"
     [ "$(rows 14 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]')" = v0.235.1 ] \
         && rows 15 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]' | grep -qx 'v0\.235\.1\(, released .*\)\{0,1\}' \
         && ok "system details and updates: spark-shell's release once, v0.235.1" || bad "system release" "$(rows 14 | jq -c '.rows[] | select(.id == "system:fact:spark-shell")') $(rows 15 | jq -c '.rows[0]')"
+    # a provider pins the release while the clone stays at its commit: an update moves the clone and leaves home running
+    _pvc=$H/pvclone; rm -rf "$_pvc"; mkdir -p "$_pvc"; git -C "$_pvc" init -q; echo 0.235 > "$_pvc/v"; git -C "$_pvc" add v; git -C "$_pvc" -c user.name=t -c user.email=t@t commit -qm a
+    _pvs=$(sh -c '. "$1/src/home.sh"; REPO=$2; clone_tag() { echo "v$(cat "$REPO/v")"; }
+        PANEL_VERSION_HEAD=$(panel_head); PANEL_VERSION_NOW=$(panel_version); PANEL_VERSION_READ=1; printf "%s " "$(panel_version)"
+        echo 0.235.1 > "$REPO/v"; git -C "$REPO" -c user.name=t -c user.email=t@t commit -qam b; panel_version' sh "$REPO" "$_pvc" 2>&1)
+    [ "$_pvs" = '0.235 0.235.1' ] && ok "panel_version: a provider says the release it started at, and the new one once the clone moved (v0.235.1 read v0.235 until home restarted)" || bad "panel_version stale" "$_pvs"
     # what the section keeps follows its name (v0.153): the folder named tools moves when the section first opens, and its
     # kept package count goes; another verb moves nothing, and once there is a folder named system, one named tools is left
     _tx=$H/statenames; mkdir -p "$_tx/spark-shell/tools/space" "$_tx/spark-shell/panel"; echo kept > "$_tx/spark-shell/tools/sbom"; echo 1 > "$_tx/spark-shell/panel/tools.packages"

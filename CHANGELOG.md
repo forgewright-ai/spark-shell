@@ -7,6 +7,8 @@
   the same way.
 - About and updates show spark-shell's release once, as v0.235.1.
   Since v0.182 they printed the number twice, as v0.2350.235.
+- After an update, about and updates show the new release. Before, a
+  home left running kept the old one until it restarted.
 - In about, the version is a plain fact. Before, it held the light and
   Enter opened about again over itself. The version row on system still
   opens about.
