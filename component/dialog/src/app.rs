@@ -4780,6 +4780,7 @@ impl App {
             && self.motion.is_none()
             && self.pending.is_none()
             && self.staged.is_none()
+            && self.first_pick_shows()
         {
             let n = self.picks().len();
             if n > 0 {
@@ -4788,6 +4789,13 @@ impl App {
                 self.sel = self.sel.min(n - 1);
             }
         }
+    }
+
+    /// The first row that can be lit shows with the page at its top. A page of facts taller than the window (about)
+    /// lights none at rest, so it opens at its top; Down lights that row and brings it into view.
+    fn first_pick_shows(&self) -> bool {
+        let items = self.items();
+        items.iter().position(|it| self.pickable_item(it)).is_none_or(|i| i < self.list_room() as usize)
     }
 
     /// An arrow while a step asks for a value (v0.172): a color's strips take it, and the prompt says the color they

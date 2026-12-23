@@ -2,6 +2,9 @@
 
 ## vnext
 
+- About opens at its top, the first group of facts in view. Down goes
+  to copy details. A page whose facts are taller than the window opens
+  the same way.
 - The sign-in screen speaks the system's language, and its preview in
   Theme matches it. The sign-in and lock cards translate every word,
   and the date follows the language's order.
