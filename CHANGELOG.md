@@ -14,6 +14,8 @@
 - An OpenVPN server can be changed to an IPv6 address; it was refused.
 - A Wi-Fi scan no longer makes the VPN list fail with "native VPN
   objects are changing".
+- Where the system hides other accounts' processes (hidepid), the
+  network page says so; it said the network owner changed.
 
 ## v0.234.3
 

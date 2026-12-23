@@ -3943,6 +3943,9 @@ msgstr "la identidad de la interfaz nativa no está disponible; actualiza sus aj
 msgid "the native network owner changed; refresh its settings"
 msgstr "el responsable de la red nativa cambió; actualiza sus ajustes"
 
+msgid "this system hides other accounts' processes, so dhcpcd's settings cannot be read here"
+msgstr "este sistema oculta los procesos de otras cuentas, así que los ajustes de dhcpcd no se pueden leer aquí"
+
 msgid "the native network socket is not root owned"
 msgstr "el socket de red nativo no es propiedad de root"
 

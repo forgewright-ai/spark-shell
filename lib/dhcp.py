@@ -65,6 +65,13 @@ def selection_identity(device, pid):
         if not started.isdecimal():
             raise ValueError()
         return dict(backend='dhcpcd', pid=pid, started=started, device=interface_identity(device))
+    except (PermissionError, FileNotFoundError) as exc:
+        # hidepid: /proc shows this account no process of root's, so dhcpcd is there and unseen.
+        try:
+            Path('/proc/1/stat').read_bytes()
+        except OSError:
+            raise Refused("this system hides other accounts' processes, so dhcpcd's settings cannot be read here") from exc
+        raise Refused('the native network owner changed; refresh its settings') from exc
     except (OSError, ValueError, IndexError) as exc:
         raise Refused('the native network owner changed; refresh its settings') from exc
 
