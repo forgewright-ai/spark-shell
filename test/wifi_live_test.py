@@ -349,19 +349,32 @@ class Joins(Live):
         self.assertFalse([c for c in changes if c in ("SAVE_CONFIG", "RECONFIGURE")])
         self.assertEqual((self.service.saves, self.service.names(self.service.file)), (0, ["Home", "Work"]))
 
-    def test_a_file_changed_outside_is_read_again_before_the_join_is_saved(self):
+    def test_a_join_never_reads_a_file_changed_outside_again_and_is_not_saved_over_it(self):
         self.open()
         self.service.edit(lambda: self.service.known(b"Guest", GUEST))
-        self.assertEqual(self.join()["receipt"], wifi_live.KEPT)
+        result = self.join()
+        self.assertEqual(result["receipt"], "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, "
+                                            "as its file was changed outside")
         changes = self.service.changes()
-        self.ordered(changes, "RECONFIGURE", "ADD_NETWORK", "SELECT_NETWORK 3", "SAVE_CONFIG")
-        self.assertEqual(changes.count("RECONFIGURE"), 1)
-        self.assertEqual(self.service.names(self.service.file), ["Home", "Work", "Guest", "Cafe"], "the edit is kept, the join added")
-        self.assertEqual(self.station(), (3, self.points["Cafe"], [True, True, True, True]))
-        # The file is this code's own writing now: the next change reads nothing again.
+        self.assertFalse([c for c in changes if c in ("SAVE_CONFIG", "RECONFIGURE")])
+        self.assertEqual(self.service.names(self.service.file), ["Home", "Work", "Guest"], "the edit stands")
+        self.assertEqual(self.station(), (2, self.points["Cafe"], [True, True, True]))
+        self.assertFalse(self.record(result["undo"])[0].get("kept"))
+
+    def test_a_join_that_fails_ends_no_link_and_drops_no_block_the_file_does_not_hold(self):
+        # the join read a changed file again before its receipt: the unsaved block and the link went, even on a wrong key
+        self.open()
+        self.service.update_config = 0
+        self.ask("join", self.around(self.points["Park"])["id"], password="")
+        self.service.update_config = 1
+        self.service.edit(lambda: None)
         fresh = self.since()
-        self.ask("forget", self.saved("Guest"))
-        self.assertEqual(fresh(), ["REMOVE_NETWORK 2", "SAVE_CONFIG"])
+        self.refused("the network did not accept the connection (check its password)" + RESTORED,
+                     "join", self.around(self.points["Cafe"])["id"], password="not the cafe's key")
+        self.assertNotIn("RECONFIGURE", fresh())
+        self.assertEqual(self.service.names(), ["Home", "Work", "Park"])
+        self.assertEqual(self.station()[:2], (2, self.points["Park"]))
+        self.assertEqual(self.service.saves, 0)
 
     def test_a_join_is_not_saved_over_a_file_changed_while_it_connected(self):
         # the file was looked at once, before the join; the save came up to 25 s later and wrote the service's
@@ -397,7 +410,7 @@ class Joins(Live):
         result = self.join()
         self.assertIn("until it restarts", result["receipt"])
         changes = self.service.changes()
-        self.assertEqual((changes[0], "SAVE_CONFIG" in changes, self.service.saves), ("RECONFIGURE", False, 0))
+        self.assertEqual(("RECONFIGURE" in changes, "SAVE_CONFIG" in changes, self.service.saves), (False, False, 0))
         self.assertEqual(self.station(), (2, self.points["Cafe"], [True, True, True]))
 
     def test_a_block_that_is_not_this_joins_is_never_chosen(self):
@@ -725,7 +738,7 @@ class Stopped(Live):
 
     def test_a_choice_whose_process_died_is_never_written_into_the_file(self):
         # Killed between the choice and its end, a request puts nothing back: the other networks stay disabled in the
-        # service's memory. Its note says that memory is not the file, so the file is read again before the next save.
+        # service's memory. Its note says that memory is not the file: a join after it is not saved and leaves the note.
         self.open()
         self.when("SELECT_NETWORK 1", self.native.observer.disconnected)
         self.refused("the selected network did not connect, and the previous Wi-Fi state was not confirmed; refresh the networks",
@@ -734,11 +747,11 @@ class Stopped(Live):
         self.assertEqual(wifi_live.noted("wpa-busy"), {"socket": self.native.owner})
         self.native, self.executor = session(self)   # the next dialog's session, on the same service
         fresh = self.since()
-        self.assertEqual(self.join()["receipt"], wifi_live.KEPT)
-        self.assertEqual(fresh()[0], "RECONFIGURE")
-        self.assertEqual([(b["priority"], b["disabled"]) for b in self.service.file], [(0, 0), (0, 0), (1, 0)])
-        self.assertEqual(self.station(), (2, self.points["Cafe"], [True, True, True]))
-        self.assertIsNone(wifi_live.noted("wpa-busy"))
+        self.assertIn("until it restarts", self.join()["receipt"])
+        self.assertFalse([c for c in fresh() if c in ("SAVE_CONFIG", "RECONFIGURE")])
+        self.assertEqual([(b["priority"], b["disabled"]) for b in self.service.file], [(0, 0), (0, 0)])
+        self.assertEqual(self.station()[:2], (2, self.points["Cafe"]))
+        self.assertEqual(wifi_live.noted("wpa-busy"), {"socket": self.native.owner})
         # A note of a service that has ended since names another socket: it says nothing of this one.
         network.save(wifi_live.ledger(), "wpa-busy", {"socket": "0:0:1"})
         fresh = self.since()

@@ -21,6 +21,10 @@
 - A cancelled or denied dhcpcd change leaves no recovery file behind.
 - A firewall change can be confirmed on a machine where Docker, libvirt,
   fail2ban or Tailscale also write firewall rules; it was always undone.
+- On wpa_supplicant, joining a network no longer makes the service read
+  its file again: a join that fails keeps your connection and the
+  networks not yet saved. After the file changed outside, the join is
+  kept until the service restarts, and the row says so.
 
 ## v0.234.3
 
