@@ -6839,10 +6839,13 @@ impl App {
             }
             Item::Here => {
                 // the folder shown is the one picked: the step waiting for it runs with it, and the list stays here.
-                // A copy or a move of files has its own queue, and is not a step run here
-                let own =
-                    |s: &Step| matches!(s.call.name.as_str(), "files_copy" | "files_move") && self.providers.get(s.prov).is_some_and(|p| p.label == "files");
-                if self.picking.as_ref().and_then(|pk| pk.step.as_ref()).is_some_and(|s| !own(s)) && self.pick_waits() {
+                // Several files copied or moved are a batch, which waits its turn in its own queue; one file is a step
+                let batch = self
+                    .files
+                    .pending
+                    .as_ref()
+                    .is_some_and(|(_, ts)| ts.iter().filter(|t| t.step.is_some()).count() > 1 || ts.iter().any(|t| t.refused.is_some()));
+                if !batch && self.picking.as_ref().is_some_and(|pk| pk.step.is_some()) && self.pick_waits() {
                     return;
                 }
                 let Some(pk) = self.picking.take() else { return };
