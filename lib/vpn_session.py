@@ -14,6 +14,7 @@ import time
 import uuid
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
+from spark_lang import tr
 from vpn import Lifetime, Refused
 from vpn_connections import Connections
 from vpn_recovery import discover
@@ -165,5 +166,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main(sys.argv[1:]))
     except Exception:
-        print(json.dumps({"status": "unconfirmed", "receipt": "the native VPN session is unavailable; refresh its state"}))
+        print(json.dumps({"status": "unconfirmed", "receipt": tr("the native VPN session is unavailable; refresh its state")}))
         sys.exit(1)

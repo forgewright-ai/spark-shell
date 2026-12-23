@@ -22,9 +22,16 @@ MAX_COMMANDS = 320
 RESTART = 85  # Linux ERESTART, including when the wire tests run on another OS
 
 
+try:
+    from spark_lang import tr
+except ImportError:   # the installed root helper has no catalog and speaks English
+    def tr(message):
+        return message
+
+
 class Refused(ValueError):
     def __init__(self, message, status='failed'):
-        super().__init__(message)
+        super().__init__(tr(message))   # said in the person's language; code reads the status, never these words
         self.status = status
 
 

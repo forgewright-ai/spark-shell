@@ -3,6 +3,7 @@ import re
 import time
 import uuid
 
+from spark_lang import tr
 from vpn import ACTIVE, NM, ROOT, SETTINGS, Denied, Profiles, Refused, kind, read_receipt, receipts, save, settings_digest, transaction
 
 
@@ -126,7 +127,7 @@ class Connections(Profiles):
     def disconnect(self, reference, folder=None):
         row, active, base = self.disconnection(reference)
         if active is None:
-            return {"status": "succeeded", "receipt": "the selected native VPN is already disconnected"}
+            return {"status": "succeeded", "receipt": tr("the selected native VPN is already disconnected")}
         folder = receipts() if folder is None else folder
         token, record = self.begin("disconnect", row, folder)
         if base is not None:
@@ -153,9 +154,9 @@ class Connections(Profiles):
         record["phase"] = "disconnected"
         save(folder, token, record)
         if any(a["profile"] == row["path"] for a in now):
-            return {"status": "partial", "receipt": "the selected VPN activation ended; a later native activation was preserved",
+            return {"status": "partial", "receipt": tr("the selected VPN activation ended; a later native activation was preserved"),
                     "recovery": self.recovery}
-        return {"status": "succeeded", "receipt": "the selected native VPN activation is disconnected", "recovery": self.recovery}
+        return {"status": "succeeded", "receipt": tr("the selected native VPN activation is disconnected"), "recovery": self.recovery}
 
     @transaction
     def remove(self, reference, folder=None):
@@ -185,8 +186,8 @@ class Connections(Profiles):
         record["phase"] = "removed"
         save(folder, token, record)
         return {"status": "partial" if replaced else "succeeded",
-                "receipt": ("the selected VPN profile was removed; a recreated native profile was preserved" if replaced else
-                            "the selected saved VPN profile was removed"), "recovery": self.recovery}
+                "receipt": (tr("the selected VPN profile was removed; a recreated native profile was preserved") if replaced else
+                            tr("the selected saved VPN profile was removed")), "recovery": self.recovery}
 
     def base_connection(self, path=None):
         path = str(self.get(ROOT, NM, "PrimaryConnection")) if path is None else path
@@ -273,7 +274,7 @@ class Connections(Profiles):
     def connect(self, reference, folder=None, credentials=None):
         row, active, target, settings, base = self.connection(reference, credentials)
         if active is not None:
-            return {"status": "succeeded", "receipt": "the selected native VPN is already active"}
+            return {"status": "succeeded", "receipt": tr("the selected native VPN is already active")}
         folder = receipts() if folder is None else folder
         token, record = self.begin("connect", row, folder)
         record["base"] = base
@@ -311,7 +312,7 @@ class Connections(Profiles):
         self.check()
         record["phase"] = "connected"
         save(folder, token, record)
-        return {"status": "succeeded", "receipt": "the native VPN is active with an assigned IP configuration",
+        return {"status": "succeeded", "receipt": tr("the native VPN is active with an assigned IP configuration"),
                 "peer_reachability": "unconfirmed", "recovery": self.recovery}
 
     def connecting_activation(self, record):
@@ -420,7 +421,7 @@ class Connections(Profiles):
     def reconnect(self, record, folder, token):
         target, settings = self.reconnection(record)
         if record['phase'] == 'recovered':
-            return {"status": "succeeded", "receipt": "the recovered native VPN remains active"}
+            return {"status": "succeeded", "receipt": tr("the recovered native VPN remains active")}
         if record['phase'] != 'reconnecting':
             # Write intent before dispatch. A lost activation reply can never
             # adopt a later native activation by UUID or automatically retry.
@@ -452,7 +453,7 @@ class Connections(Profiles):
         record["active_profile_version"] = self.activated_profile(target)
         record["phase"] = "recovered"
         save(folder, token, record)
-        return {"status": "succeeded", "receipt": "the original native VPN profile is active again",
+        return {"status": "succeeded", "receipt": tr("the original native VPN profile is active again"),
                 "peer_reachability": "unconfirmed"}
 
     @transaction
@@ -472,7 +473,7 @@ class Connections(Profiles):
         if not record["dispatching"]:
             record["phase"] = "recovered"
             save(folder, token.split(":")[1], record)
-            return {"status": "succeeded", "receipt": "no VPN activation was dispatched"}
+            return {"status": "succeeded", "receipt": tr("no VPN activation was dispatched")}
         path = record.get("activation")
         if not path:
             raise Refused("the VPN activation was not acknowledged; select its current native state before disconnecting", "unconfirmed")
@@ -507,8 +508,8 @@ class Connections(Profiles):
         record["phase"] = "recovered"
         save(folder, token.split(":")[1], record)
         if any(value["profile"] == target["path"] for value in current):
-            return {"status": "partial", "receipt": "the original VPN activation ended; a later native activation was preserved"}
-        return {"status": "succeeded", "receipt": "the original VPN activation ended; native base connections were preserved"}
+            return {"status": "partial", "receipt": tr("the original VPN activation ended; a later native activation was preserved")}
+        return {"status": "succeeded", "receipt": tr("the original VPN activation ended; native base connections were preserved")}
 
     def connection_recovery_available(self, record):
         """Read-only eligibility for offering a guarded native recovery."""

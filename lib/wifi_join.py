@@ -270,7 +270,7 @@ def wait_for(native, path, access_point=None, activation=None):
 def recover(native, folder, token, record):
     """Undo only the created profile while preserving later native choices."""
     if record["phase"] == "recovered":
-        return {"status": "succeeded", "receipt": "this Wi-Fi recovery was already completed"}
+        return {"status": "succeeded", "receipt": tr("this Wi-Fi recovery was already completed")}
     if record.get("manager", "nmcli") != native.manager:
         raise Refused("this Wi-Fi recovery receipt belongs to another network manager", "unconfirmed")
     if native.manager in ("wpa_cli", "iwctl"):
@@ -347,8 +347,8 @@ def recover(native, folder, token, record):
             raise Refused("the temporary Wi-Fi profile removal was not confirmed", "unconfirmed")
     record["phase"] = "recovered"
     save(folder, token, record)
-    return {"status": "succeeded", "receipt": "previous Wi-Fi profile is active; the created profile was removed" if previous else
-            "Wi-Fi is disconnected; the created profile was removed"}
+    return {"status": "succeeded", "receipt": tr("previous Wi-Fi profile is active; the created profile was removed") if previous else
+            tr("Wi-Fi is disconnected; the created profile was removed")}
 
 
 def connect(native, folder, target, password, hidden=None):
@@ -450,7 +450,7 @@ def connect(native, folder, target, password, hidden=None):
         bind(native, record["device"])
         record["phase"] = "ready"
         save(folder, token, record)
-        return {"status": "succeeded", "receipt": "selected Wi-Fi network connected and profile saved", "undo": token}
+        return {"status": "succeeded", "receipt": tr("selected Wi-Fi network connected and profile saved"), "undo": token}
     except Exception as exc:
         values.clear()
         try:

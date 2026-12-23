@@ -62,7 +62,7 @@ way_back() {   # the way to a machine that starts in text, a line each
 }
 desktop_lost() {   # desktop_lost LOG -- the desktop did not start: sway's own last errors, the likely reason and the way on
     printf '\n%s\n\n' "$(tl 'spark-shell: the desktop did not start.')"
-    grep -E '\[ERROR\]|rror:' "$1" 2>/dev/null | tail -3 | cut -c1-200 | sed 's/^/  /' || :
+    LC_ALL=C grep -aE '\[ERROR\]|rror:' "$1" 2>/dev/null | tail -3 | scrub_text | cut -c1-200 | sed 's/^/  /' || :   # sway's log can hold a window's own name: no escape of it reaches the console; -a: a byte that is no text makes the log binary to grep, its lines unseen
     GPU_ASKED=''; gpu_ask
     [ -z "$GPU_SAID" ] || printf '\n  %s\n  %s\n' "$GPU_SAID" "$(gpu_do)"
     printf '\n  %s\n\n' "$(tl 'All it said: %s' "$1")"

@@ -8,6 +8,7 @@ import stat
 import time
 import uuid
 
+from spark_lang import tr
 from vpn import Refused, endpoint, host
 from vpn_contract import review
 from vpn_import import identity, private_workspace, prepare, stage
@@ -217,7 +218,7 @@ class Imports:
             reference = "vpn-prepared:" + self.locator + ":" + token
             self.entries[token] = {"owner": owner, "lease": lease, "folder": folder, "connection": connection, "assets": assets,
                 "expires": time.monotonic() + 600, "attempted": False, "review": public_review}
-            return {"status": "succeeded", "receipt": "VPN import prepared for review; no native profile has been created",
+            return {"status": "succeeded", "receipt": tr("VPN import prepared for review; no native profile has been created"),
                     "prepared": reference, "review": public_review}
         except Refused:
             if owner is not None:
@@ -266,4 +267,4 @@ class Imports:
     def cancel(self, reference):
         token, _ = self.selected(reference)
         self.discard(token)
-        return {"status": "succeeded", "receipt": "the prepared VPN import was cancelled"}
+        return {"status": "succeeded", "receipt": tr("the prepared VPN import was cancelled")}

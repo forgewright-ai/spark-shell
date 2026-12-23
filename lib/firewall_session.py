@@ -16,6 +16,7 @@ import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from spark_lang import tr
 from firewall_client import observe
 from firewall_nft import Refused
 from wifi_session import request, serve_native
@@ -60,7 +61,7 @@ class Executor:
             self.ready.set()
 
     def observe(self):
-        failure = {'status': 'unconfirmed', 'receipt': 'firewall observation ended; close and reopen firewall to refresh'}
+        failure = {'status': 'unconfirmed', 'receipt': tr('firewall observation ended; close and reopen firewall to refresh')}
         try:
             observe(self.publish, self.check)
         except Refused as error:
@@ -75,18 +76,18 @@ class Executor:
 
     def dispatch(self, value, cancelled):
         if value != {'action': 'read'}:
-            return {'status': 'failed', 'receipt': 'firewall observation accepts only a status read'}
+            return {'status': 'failed', 'receipt': tr('firewall observation accepts only a status read')}
         if cancelled() or not self.lifetime.alive:
-            return {'status': 'cancelled', 'receipt': 'firewall status read cancelled'}
+            return {'status': 'cancelled', 'receipt': tr('firewall status read cancelled')}
         with self.lock:
             if not self.ready.is_set():
                 # Status reads never hold the provider while a person answers
                 # native authentication. Unsubscribe can close it immediately.
-                return {'status': 'pending', 'receipt': 'complete native authorization to read firewall status'}
+                return {'status': 'pending', 'receipt': tr('complete native authorization to read firewall status')}
             if self.error is not None:
                 return self.error
             if self.state is None or time.monotonic() - self.sampled > 10:
-                return {'status': 'unconfirmed', 'receipt': 'native firewall readback is delayed; current state is unconfirmed'}
+                return {'status': 'unconfirmed', 'receipt': tr('native firewall readback is delayed; current state is unconfirmed')}
             return self.state
 
     def close(self):
