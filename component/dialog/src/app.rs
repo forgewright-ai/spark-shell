@@ -6825,6 +6825,9 @@ impl App {
                     self.open_preview();
                     return;
                 }
+                if self.pick_waits() {
+                    return;
+                }
                 self.steps_row = None;
                 self.behind = None; // a step run from the list: the light is not kept on a row it may take away
                 if let Some(v) = self.came_from.pop() {
@@ -6835,7 +6838,13 @@ impl App {
                 self.pick_step(p, call, &row.text);
             }
             Item::Here => {
-                // the folder shown is the one picked: the step waiting for it runs with it, and the list stays here
+                // the folder shown is the one picked: the step waiting for it runs with it, and the list stays here.
+                // A copy or a move of files has its own queue, and is not a step run here
+                let own =
+                    |s: &Step| matches!(s.call.name.as_str(), "files_copy" | "files_move") && self.providers.get(s.prov).is_some_and(|p| p.label == "files");
+                if self.picking.as_ref().and_then(|pk| pk.step.as_ref()).is_some_and(|s| !own(s)) && self.pick_waits() {
+                    return;
+                }
                 let Some(pk) = self.picking.take() else { return };
                 let Some(mut step) = pk.step else { return };
                 let Some(here) = self.folder.as_ref().and_then(|(_, _, r)| r.here.clone()) else {
@@ -6933,6 +6942,15 @@ impl App {
                 let Some((p, uri, rows)) = self.folder.clone() else { return };
                 let Some(row) = rows.rows.get(i).cloned() else { return };
                 if row.back {
+                    // a name set in place waits its turn in set_value; one whose tool needs a grant is a step
+                    let step = match (uri.strip_prefix(VALUES), &row.tool) {
+                        (Some(_), Some(call)) => self.providers[p].tools.iter().any(|t| t.name == call.name && t.approval),
+                        (None, Some(_)) => true,
+                        _ => false,
+                    };
+                    if step && self.pick_waits() {
+                        return;
+                    }
                     // a pick among choices: back where the list was opened, and the change is said there
                     if let Some(v) = self.came_from.pop() {
                         self.go_back(v);
@@ -6968,6 +6986,9 @@ impl App {
                     let Some(path) = row.tool.as_ref().and_then(|t| t.arguments.get("path")).and_then(Value::as_str) else {
                         return;
                     };
+                    if self.pick_waits() {
+                        return;
+                    }
                     let mut arguments = pk.arguments.clone();
                     arguments.insert("path".into(), Value::String(path.to_string()));
                     self.picking = None;
@@ -8458,6 +8479,18 @@ impl App {
             .filter_map(|r| r.swatch.map(|c| (r.text.clone(), c)))
             .collect();
         crate::picker::Picker::new(was, row.and_then(|r| r.against), theirs)
+    }
+
+    /// A pick that leaves its list before its step runs, made while the last step has not answered: refused where it
+    /// stands, as run() would refuse it once the list had closed. The list, the light and the words stay, so Enter
+    /// picks it again when the answer is in; nothing is held to run later.
+    fn pick_waits(&mut self) -> bool {
+        if self.running.is_none() {
+            return false;
+        }
+        self.waited = true;
+        self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
+        true
     }
 
     /// A step: an argument asked when it lacks one; a typed yes when it is risky, then the call. Nothing is
