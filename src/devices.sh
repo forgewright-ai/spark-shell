@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- devices: wifi, bluetooth and sound, as their tools answer
 # sets: FIREWALL_RULE WIFI_KEYS_ACL WIFI_KEYS_FOLDER
-# reads: BAR_SHADE BAR_STEPS DISTRO MODE OS REPO ROOT STATE_DIR TAB TMP YES
+# reads: DISTRO MODE OS REPO ROOT STATE_DIR TAB TMP YES
 panel_lower() { printf '%s\n' "$*" | awk '{ print tolower($0) }'; }   # as awk lowers a list's names, so a name outside ASCII matches its own row
 network_permission_files() {   # fixed source/destination pairs; receipts never supply a root path
     printf '%s\n' \
@@ -249,15 +249,6 @@ firewall_rule_off() {   # firewall_rule_off [VERB] -- by the record only. VERB: 
         changed) firewall_rule_said preserved ;;
         *) row todo firewall "/$FIREWALL_RULE stays -- spark-shell ${1:-off} desktop again" ;;
     esac
-}
-panel_bars() { bar_bars_plain "$1"; }
-bar_bars_plain() {   # bar_bars_plain LEVEL (0-4) -> the four rising bars as text, the unlit ones as a light shade
-    i=1; out=''
-    for s in $BAR_STEPS; do
-        if [ "$i" -gt "$1" ]; then out="$out$BAR_SHADE"; else out="$out$(printf "$s")"; fi
-        i=$((i + 1))
-    done
-    printf '%s' "$out"
 }
 panel_secret() {   # panel_secret PROMPT -> what was typed, unseen; nothing when there is no terminal
     [ -t 0 ] || return 0

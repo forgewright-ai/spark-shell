@@ -13,10 +13,12 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
                 case $_n in 0) echo "$(panel_col scanners)$(tl 'no scanner found')" ;; *) echo "$(panel_col scanners)$(tln "$_n" '%s scanner' '%s scanners')" ;; esac
             else echo "$(panel_col scanners)$(tl 'no scanner answers')"; fi ;;
         lan) _l=$(bar_lan detail); case $_l in unknown) echo "$(panel_col lan)$(tl 'wired status unavailable')" ;; up*) _l=${_l#up }; echo "$(panel_col lan)$(tl 'connected')${_l:+ $PANEL_SEP $_l}" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
-        wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi)
+        wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi_pct)
             if [ -z "$_t" ]; then echo "$(panel_col wifi)$(tl 'not available')"
             elif [ -z "$_c" ]; then echo "$(panel_col wifi)$(tl 'not connected')"
-            else case $_w in *' '*) _a=${_w#* } ;; *) _a='' ;; esac; echo "$(panel_col wifi)$(panel_bars "${_w%% *}") $_c${_a:+ $PANEL_SEP $_a}"; fi ;;
+            else case $_w in *' '*) _a=${_w#* } ;; *) _a='' ;; esac
+                [ -z "${_w%% *}" ] || [ "${PANEL_FACTS:-}" = 1 ] || _c="${_w%% *}% $_c"   # the signal in words; home's page draws the bar's icon from the rows' signal
+                echo "$(panel_col wifi)$_c${_a:+ $PANEL_SEP $_a}"; fi ;;
         bt) _b=$(bar_bt); case $_b in name*) echo "$(panel_col bt)$PANEL_DOT ${_b#name }" ;; on) echo "$(panel_col bt)$(tl on) $PANEL_SEP $(tl 'nothing connected')" ;; off) echo "$(panel_col bt)$(tl off)" ;; *) echo "$(panel_col bt)$(tl 'no controller')" ;; esac ;;
         out|mic) if [ "$1" = out ]; then _o=$(snd_out); else _o=$(snd_mic); fi
             [ -n "$_o" ] || { echo "$(panel_col "$1")$(tl 'nothing found')"; return 0; }
@@ -208,12 +210,14 @@ panel_rows_wifi() {   # one row a network: the one in use, the saved ones in rea
     # its profile, never a second row to join it again. An access point is a saved profile's when it has its name and offers
     # its kind of security (.modes; any, where the manager does not tell): the open "Cafe" beside a saved protected one is
     # another network. One that tells no name is joined by name, from the row above, and is no row here.
+    # A network's signal is a plain value: words after its name ("Cafe 80%") for the panel's list and the model's brief; on
+    # home's page (PANEL_FACTS) a sixth field after the row's KEY, the rows' "signal", which the dialog draws as the bar's icon
     jq -r --slurpfile points "$TMP/wifi.points" --arg dot "$PANEL_DOT" --arg ring "$PANEL_RING" --arg tick "$PANEL_TICK" \
-        --arg full "${2:-}" --arg failed "$_wpe" --arg b0 "$(panel_bars 0)" --arg b1 "$(panel_bars 1)" --arg b2 "$(panel_bars 2)" \
-        --arg b3 "$(panel_bars 3)" --arg b4 "$(panel_bars 4)" '
+        --arg full "${2:-}" --arg failed "$_wpe" --arg facts "${PANEL_FACTS:-}" '
         def clean: '"$SCRUB_JQ"' | gsub("[\t\n\r]"; " ");
-        def step: ((. + 12) / 25) | floor | if . > 4 then 4 elif . < 0 then 0 else . end;   # the four bars: a signal that wavers inside a step moves no row
-        def bars: [$b0, $b1, $b2, $b3, $b4][step];
+        def step: ((. + 12) / 25) | floor | if . > 4 then 4 elif . < 0 then 0 else . end;   # a signal that wavers inside a step moves no row
+        def said: if $facts == "1" then "" else " " + (round | tostring) + "%" end;
+        def signal($e; $v): if $facts == "1" then $e + ("|" * (4 - ([($e | split("|") | length) - 1, 0] | max)) // "") + "|" + ($v | round | tostring) else $e end;
         def key: .id[-12:];
         def fits($p): .ssid_hex == $p.ssid_hex and ($p.modes == null or .security == "unsupported"
             or any(((.security_modes // []) + [.security])[]; . as $m | $p.modes | index($m) != null));
@@ -223,7 +227,7 @@ panel_rows_wifi() {   # one row a network: the one in use, the saved ones in rea
             | {rank: (if $p.connected then 0 elif $level != null or $failed != "" then 1 else 3 end), level: ($level // 0), name: $n,
                lines: (if ($p.mutable | not) then [[(if $p.connected then $dot else "-" end), $n + (if $p.connected then "" else " " + $tick + " saved" end), "show", "||||saved-" + ($p | key)]]
                        elif $p.connected then [[$dot, $n, "disconnect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
-                       elif $level != null then [[$ring, $n + " " + ($level | bars) + " " + $tick + " saved", "connect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
+                       elif $level != null then [[$ring, $n + ($level | said) + " " + $tick + " saved", "connect " + $p.id, signal(""; $level)], ["-", "forget " + $n, "forget " + $p.id]]
                        elif $failed != "" then [[$ring, $n + " " + $tick + " saved", "connect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
                        else [["-", $n + " " + $tick + " saved", "connect " + $p.id, "|not in reach"], ["-", "forget " + $n, "forget " + $p.id]] end)}] as $known
         | ($around | map(select((.connected | not) and (. as $a | any($saved[]; . as $p | $a | fits($p)) | not)))
@@ -231,8 +235,8 @@ panel_rows_wifi() {   # one row a network: the one in use, the saved ones in rea
         | (if $full == "full" then $near else $near[:3] end) as $shown
         | ($known | map(select(.rank < 3)) | sort_by(.rank, -(.level | step), .name) | .[].lines[]),
           ($shown[] | (.name | clean) as $n
-            | if .mutable then [$ring, $n + " " + (.strength | bars), "connect " + .id, (if .security == "open" then "|open" else "" end)]
-              else ["-", $n + " " + (.strength | bars), "show", "|" + (if (.why // "") != "" then .why elif .security == "enterprise" then "enterprise" elif .security == "unsupported" then "unsupported security" else "" end) + "|||near-" + key] end),
+            | if .mutable then [$ring, $n + (.strength | said), "connect " + .id, signal(if .security == "open" then "|open" else "" end; .strength)]
+              else ["-", $n + (.strength | said), "show", signal("|" + (if (.why // "") != "" then .why elif .security == "enterprise" then "enterprise" elif .security == "unsupported" then "unsupported security" else "" end) + "|||near-" + key; .strength)] end),
           (if ($near | length) == 0 and ($points[0] | any(.kind == "looking")) then ["-", "looking for networks", "show", "||||looking"] else empty end),
           (if ($near | length) > ($shown | length) then ["-", (($near | length) - ($shown | length) | tostring) + " more", "more"] else empty end),
           ($known | map(select(.rank == 3)) | sort_by(.name) | .[].lines[]),

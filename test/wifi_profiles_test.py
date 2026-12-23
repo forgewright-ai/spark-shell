@@ -173,7 +173,7 @@ TMP=$1; REPO=$2
 PANEL_DOT=@; PANEL_RING=o; PANEL_TICK=v
 SCRUB_JQ='gsub("[\u0000-\u0008\u000b-\u001f\u007f-\u009f]"; "")'
 scrub_text() { cat; }
-panel_bars() { printf '[%s]' "$1"; }
+PANEL_FACTS=${4:-}
 tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 wifi_tool() { echo nmcli; }
 wifi_if() { echo wlan0; }
@@ -184,17 +184,21 @@ wifi_access_points() { cat "$TMP/around.json"; }
 panel_rows_wifi wifi "${3:-}"
 """
 
-    def rows(self, saved, around, full=""):
-        """The page's lines as (text, action, column) for SAVED profiles and the access points AROUND."""
+    def lines(self, saved, around, full="", facts=""):
+        """The page's lines split at their tabs, for SAVED profiles and the access points AROUND; FACTS as home's page reads them."""
         import subprocess
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "saved.json").write_text(json.dumps(saved))
             (Path(folder) / "around.json").write_text(json.dumps(around))
-            got = subprocess.run(["sh", "-c", self.SCRIPT, "rows", folder, str(REPO), full], text=True, capture_output=True,
+            got = subprocess.run(["sh", "-c", self.SCRIPT, "rows", folder, str(REPO), full, facts], text=True, capture_output=True,
                                  cwd=folder, env={"PATH": os.environ["PATH"]}, timeout=20)
         self.assertEqual((got.returncode, got.stderr), (0, ""))
-        lines = [line.split("\t") for line in got.stdout.splitlines()]
+        return [line.split("\t") for line in got.stdout.splitlines()]
+
+    def rows(self, saved, around, full=""):
+        """The page's lines as (text, action, column) for SAVED profiles and the access points AROUND."""
+        lines = self.lines(saved, around, full)
         return [(line[1], line[2], (line[3:] or [""])[0].split("|")[1] if len(line) > 3 and "|" in line[3] else "") for line in lines[1:]]
 
     @staticmethod
@@ -214,32 +218,59 @@ panel_rows_wifi wifi "${3:-}"
         # with no words that a click tried to join. It is joined by name, from "join a hidden network".
         around = [self.point("Cafe", "wpa2", 80, "AA"), self.point("", "wpa2", 99, "BB"), self.point("", "wpa2", 98, "CC", raw=bytes(6)),
                   self.point("", "open", 97, "DD", raw=bytes(1))]
-        self.assertEqual(self.rows([], around), [("Cafe [3]", "connect wifi-ap:AA", "")])
+        self.assertEqual(self.rows([], around), [("Cafe 80%", "connect wifi-ap:AA", "")])
         many = around + [self.point(name, "wpa2", 50, name) for name in ("b", "c", "d")]
-        self.assertEqual([row[0] for row in self.rows([], many)], ["Cafe [3]", "b [2]", "c [2]", "1 more"])
+        self.assertEqual([row[0] for row in self.rows([], many)], ["Cafe 80%", "b 50%", "c 50%", "1 more"])
 
     def test_a_network_of_a_saved_name_and_another_security_is_another_network(self):
         # The first rows dropped every access point named as a saved profile: an open Cafe beside a saved
         # protected one was on no row, and could not be joined.
         saved = [self.profile("Cafe", ["wpa2"])]
-        open_cafe, kept = ("Cafe [3]", "connect wifi-ap:AA", "open"), "Cafe v saved"
+        open_cafe, kept = ("Cafe 80%", "connect wifi-ap:AA", "open"), "Cafe v saved"
         self.assertEqual(self.rows(saved, [self.point("Cafe", "open", 80, "AA")]),
                          [open_cafe, (kept, "connect wifi:Cafe", "not in reach"), ("forget Cafe", "forget wifi:Cafe", "")])
         # Its own access point in reach too: the saved one first, by its profile, and the open one still to join.
         self.assertEqual(self.rows(saved, [self.point("Cafe", "open", 80, "AA"), self.point("Cafe", "wpa2", 40, "BB")]),
-                         [("Cafe [2] v saved", "connect wifi:Cafe", ""), ("forget Cafe", "forget wifi:Cafe", ""), open_cafe])
+                         [("Cafe 40% v saved", "connect wifi:Cafe", ""), ("forget Cafe", "forget wifi:Cafe", ""), open_cafe])
         # An access point that offers both ways is the profile's, whichever of them the profile uses.
         both = self.point("Cafe", "wpa3", 60, "CC", security_modes=["wpa2", "wpa3"])
         for modes in (["wpa2"], ["wpa3"], ["wpa2", "enterprise"]):
             with self.subTest(modes=modes):
-                self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", modes)], [both])], ["Cafe [2] v saved", "forget Cafe"])
+                self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", modes)], [both])], ["Cafe 60% v saved", "forget Cafe"])
 
     def test_where_the_kind_is_not_told_a_saved_name_stands_for_every_access_point_of_it(self):
         around = [self.point("Cafe", "open", 80, "AA"), self.point("Cafe", "wpa2", 40, "BB")]
-        self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", None)], around)], ["Cafe [3] v saved", "forget Cafe"])
+        self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", None)], around)], ["Cafe 80% v saved", "forget Cafe"])
         # Security this code cannot name (WEP, WPA1 alone) may still be the profile's: never a second row for it.
         old = [self.point("Cafe", "unsupported", 80, "AA", mutable=False)]
-        self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", ["wpa2"])], old)], ["Cafe [3] v saved", "forget Cafe"])
+        self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", ["wpa2"])], old)], ["Cafe 80% v saved", "forget Cafe"])
+
+
+    def test_the_signal_is_a_plain_value_and_home_s_page_reads_it_apart_from_the_name(self):
+        # The page drew a staircase of blocks after a name; the dialog now draws the bar's Wi-Fi icon from a number.
+        # The panel's list and the model's brief keep the number in words; home's page gets the name alone and the
+        # number as a sixth field after the row's key, which provide_rows turns into the row's "signal".
+        saved, around = [self.profile("Home", ["wpa2"])], [self.point("Home", "wpa2", 71, "AA"), self.point("Cafe", "open", 30, "BB"),
+                                                            self.point("Corp", "enterprise", 55, "CC", mutable=False)]
+        self.assertEqual([row[0] for row in self.rows(saved, around)], ["Home 71% v saved", "forget Home", "Corp 55%", "Cafe 30%"])
+        home = {line[1]: line[3:] for line in self.lines(saved, around, facts="1")[1:]}
+        self.assertEqual(home, {"Home v saved": ["|||||71"], "forget Home": [], "Corp": ["|enterprise|||near-" + "wifi-ap:CC"[-12:] + "|55"],
+                                "Cafe": ["|open||||30"]})
+        for extras in ("|||||71", "|open||||30"):
+            self.assertEqual(len(extras.split("|")), 6, "GROUP|COLUMN|DATE|SUFFIX|KEY|SIGNAL")
+
+    def test_a_sixth_field_leaves_the_row_s_key_and_id_as_they_were(self):
+        import subprocess
+        script = r"""
+. "$1/src/rows.sh"
+US=$(printf '\037'); PANEL_DOT=@; PANEL_RING=o; PANEL_TICK=v; PANEL_CROSS=x; PANEL_GO='>'
+provide_row_line wifi - Corp show '|enterprise|||near-abc|55'
+provide_row_line wifi - Corp show '|enterprise|||near-abc'
+"""
+        got = subprocess.run(["sh", "-c", script, "line", str(REPO)], text=True, capture_output=True, env={"PATH": os.environ["PATH"]}, timeout=20)
+        self.assertEqual((got.returncode, got.stderr), (0, ""))
+        ids = [line.split("\x1f")[0] for line in got.stdout.splitlines()]
+        self.assertEqual(ids, ["wifi:row:near-abc", "wifi:row:near-abc"])
 
 
 class AccessPoints(unittest.TestCase):

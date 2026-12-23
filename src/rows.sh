@@ -655,6 +655,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     if [ "$1" = wifi ] && [ -n "$(wifi_tool)" ]; then   # a secured network not saved yet: its password is asked, masked
         _asks=$(wifi_access_points | jq -cs 'if length == 1 and (.[0] | type) == "array" then [.[0][] | select(.mutable and .security != "open") | .id] else [] end' 2>/dev/null) || _asks='[]'
     fi
+    _pr_signal=''; if [ "$1" = wifi ] && [ -n "$(wifi_tool)" ] && [ -n "$(wifi_connected)" ]; then _pr_signal=$(bar_wifi_pct); _pr_signal=${_pr_signal%% *}; fi   # the network in use: its signal, the header's icon
     PANEL_FACTS=1   # a fact is a name and its value on home's page; the panel's list and the model's brief keep their lines (line 154)
     _pr_network='{}'; _pr_full=$TMP/rows.network; rm -f "$_pr_full"
     case $1 in lan|wifi)   # the whole list read once: its settings rows' tools from it, then its rows (nmcli, ip each time)
@@ -670,11 +671,12 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     { if [ -s "$_pr_full" ]; then rows_plain < "$_pr_full"; else panel_rows "$1" full | rows_plain; fi | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'window:close '*|'layout:rename '*|'power:battery-'*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done
         [ "$1" != bat ] || panel_rows_battery | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do provide_row_line power "$_m" "$_t" "$_a" "$(tl 'low battery')|"; done   # the low battery switches are the battery's page's, their tools power's (line 084)
         grep "^$1:more$US" "$TMP/rows.short" || :; } \
-        | jq -Rn --arg s "$1" --arg u "spark-shell://$1/rows" --arg st "$(provide_title "$1")" --rawfile short "$TMP/rows.short" '
+        | jq -Rn --arg s "$1" --arg u "spark-shell://$1/rows" --arg st "$(provide_title "$1")" --arg signal "$_pr_signal" --rawfile short "$TMP/rows.short" '
             [inputs | split("\u001f") | {id: .[0], sign: .[1], text: .[2], tool: (if .[3] == "" then null else {name: .[3], arguments: (.[4] | fromjson)} end), more: [],
                 columns: ((.[5] // "") | split("|") | .[1:2] | map(select(. != ""))),
                 children: (if .[0] == ($s + ":more") then $u else null end), group: ((.[5] // "") | split("|") | .[0] | if . == "" or . == null then null else . end)}
                 + ((.[5] // "") | split("|") | .[2] // "" | if . == "" then {} else {date: .} end)
+                + ((.[5] // "") | split("|") | .[5] // "" | if test("^[0-9]+$") then {signal: tonumber} else {} end)   # a Wi-Fi network: its signal, 0 to 100
                 + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true, object: true} else {} end)   # a note, a reminder: its time at the end of its row (v0.169); an object, lit by a click (the click rule)
                 + (if .[3] == "window_focus" or .[3] == "layout_open" then {object: true} else {} end)   # a window, a layout: objects of the workspace place
                 + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no "))) or (.[0] | endswith(":row:why")) or ($s == "wifi" and (.[0] | endswith(":row:looking")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
@@ -682,7 +684,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
                     if ($id | startswith("spark-shell-")) then {more: ((if .[3] == "reminders_done" then [] else [{name:"reminders_done", arguments:{name:$id}, said:"done"}] end) + [{name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"remove"}])} else {} end   # done once: a row whose Enter is done lists it there
                    else {} end)] as $rows
-            | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}' \
+            | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}
+            + (if $signal == "" then {} else {signal: ($signal | tonumber)} end)' \
         | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --argjson speeds "$_pr_speeds" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg barshow "$BAR_SHOW" --arg own "${THEME_OWN:-}" --arg homeshow "$HOME_SHOW" --arg hometext "$HOME_TEXT" --arg homesize "$_pr_hsz" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson barst "$_pr_barst" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --arg barmotion "$BAR_MOTION" --argjson pad "$_pr_pad" --argjson home "$_pr_home" --argjson time "$_pr_time" --arg level "$_pr_level" --arg bat "$_pr_bat" --arg tick "$PANEL_TICK" --argjson clock "$_pr_clock" --arg apps "$_pr_apps" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
@@ -1106,7 +1109,7 @@ rows_plain() {   # stdin: panel_rows' lines -> the same scrubbed: all of them at
     : > "$TMP/rows.plain"
     if LC_ALL=C awk -v kept="$TMP/rows.plain" '{ print > kept; sub(/^[^\t]*\t/, "") } /[^ -~\t]/ { odd = 1 } END { close(kept); exit !odd }'; then scrub_text < "$TMP/rows.plain"; else cat "$TMP/rows.plain"; fi
 }
-provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN|DATE|SUFFIX|KEY] -> ID US SIGN US TEXT US TOOL US ARGUMENTS US EXTRAS; SUFFIX tells two rows with one step apart; KEY is a row's own id, SECTION:row:KEY, whatever its words say (v0.176). The parts are scrubbed already (rows_plain), not the line: the scrubber drops US
+provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN|DATE|SUFFIX|KEY|SIGNAL] -> ID US SIGN US TEXT US TOOL US ARGUMENTS US EXTRAS; SUFFIX tells two rows with one step apart; KEY is a row's own id, SECTION:row:KEY, whatever its words say (v0.176). The parts are scrubbed already (rows_plain), not the line: the scrubber drops US
     case $2 in "$PANEL_DOT") _sg="dot" ;; "$PANEL_RING") _sg="ring" ;; "$PANEL_TICK") _sg="check" ;; "$PANEL_CROSS") _sg="cross" ;; "$PANEL_GO") _sg="opens" ;; *) _sg="blank" ;; esac
     _tx=$3; _ac=$4; _id="$1:$_ac"; _tn=''; _ag='{}'
     if [ "$_ac" = show ]; then _id="$1:show:$_tx"
@@ -1119,7 +1122,7 @@ provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN
         esac
     fi
     _dt=''; _sx=''; _ky=''
-    case ${5:-} in *'|'*'|'*) _dx=${5#*|}; _dx=${_dx#*|}; _dt=${_dx%%|*}; case $_dx in *'|'*) _dx=${_dx#*|}; _sx=${_dx%%|*}; case $_dx in *'|'*) _ky=${_dx#*|} ;; esac ;; esac ;; esac   # the third, fourth and fifth fields, no cut: a group alone has no pipe
+    case ${5:-} in *'|'*'|'*) _dx=${5#*|}; _dx=${_dx#*|}; _dt=${_dx%%|*}; case $_dx in *'|'*) _dx=${_dx#*|}; _sx=${_dx%%|*}; case $_dx in *'|'*) _ky=${_dx#*|}; _ky=${_ky%%|*} ;; esac ;; esac ;; esac   # the third, fourth and fifth fields, no cut: a group alone has no pipe; a Wi-Fi network's signal is a sixth
     if [ -n "$_ky" ]; then _id="$1:row:$_ky"
     else
         [ -z "$_dt" ] || _id="$_id:$_dt"   # a dated row's id is its own (two reminders may share a name)

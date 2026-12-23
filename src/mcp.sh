@@ -319,7 +319,7 @@ provide_initialize() {   # provide_initialize ID PARAMS -- the client's name and
     [ "$(printf '%s' "$2" | jq -r '.capabilities.elicitation | type == "object"')" != true ] || CLIENT_ELICITATION=1
     # a title that asks the system (the scanners' SANE, 8 s on the box; Wi-Fi's and the VPN's network manager) waits for the
     # rows, which bring it, unless a fresh list is kept: the dialog gives initialize 5 s
-    _ititle=''; case $sec in scanners|wifi|vpn) ! panel_slow_fresh "$sec" ;; *) false ;; esac || _ititle=$(provide_title "$sec")
+    _ititle=''; case $sec in scanners|wifi|vpn) ! panel_slow_fresh "$sec" ;; *) false ;; esac || _ititle=$(PANEL_FACTS=1; provide_title "$sec")   # as home's page says it
     rpc_result "$1" "$(jq -cn --arg v "$PROVIDE_PROTOCOL" --arg n "$sec" --arg t "$_ititle" --arg ver "$(panel_version)" \
         '{protocolVersion: $v, capabilities: {tools: {}, resources: {subscribe: true}}, serverInfo: {name: $n, title: $t, version: $ver}}')"
 }

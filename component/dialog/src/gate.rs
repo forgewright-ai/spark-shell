@@ -540,11 +540,13 @@ mod tests {
             map: None,
             kind: None,
             state: None,
+            signal: None,
         };
         (
             vec![tool("wifi_connect", s), tool("out_level", lv)],
             Rows {
                 title: "wifi".into(),
+                signal: None,
                 here: None,
                 directory_mtime: None,
                 state: None,
@@ -911,6 +913,7 @@ mod path_tests {
         let rows = Rows {
             title: "~".into(),
             state: None,
+            signal: None,
             here: Some("/h".into()),
             directory_mtime: None,
             rows: vec![Row {
@@ -955,6 +958,7 @@ mod path_tests {
                 map: None,
                 kind: None,
                 state: None,
+                signal: None,
             }],
             short: vec![],
             look_back: None,

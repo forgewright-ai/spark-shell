@@ -28,6 +28,8 @@
   the date and the time; undo sets it automatically again.
 - In Calendar the time is the first row under the months. Settings has
   "date & time", which opens the same page.
+- Wi-Fi's page shows each network's signal with the bar's Wi-Fi icon, in
+  place of block characters. The panel and spark read it as a percent.
 
 ## v0.235.2
 

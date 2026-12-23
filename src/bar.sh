@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # ---------------------------------------------------------------- the bar
-# sets: BAR_BT BAR_BT_OFF BAR_CPU BAR_DEGREES BAR_DEV BAR_DISK BAR_DND BAR_DND_PLAIN BAR_DUE BAR_DUE_PLAIN BAR_FULL BAR_GAP BAR_GROUP_GAP BAR_KB BAR_KB_PLAIN BAR_LAN BAR_LIGHT BAR_MEMORY BAR_MIC BAR_MIC_OFF BAR_NOTE BAR_OUT BAR_OUT_OFF BAR_PAD BAR_PALETTE BAR_PID BAR_PLAY BAR_PLAY_OFF BAR_PROC BAR_SHADE BAR_STEPS BAR_SYS BAR_TEMP BAR_TIMER BAR_VITALS BAR_WIFI BAR_WS_ORDER
+# sets: BAR_BT BAR_BT_OFF BAR_CPU BAR_DEGREES BAR_DEV BAR_DISK BAR_DND BAR_DND_PLAIN BAR_DUE BAR_DUE_PLAIN BAR_FULL BAR_GAP BAR_GROUP_GAP BAR_KB BAR_KB_PLAIN BAR_LAN BAR_LIGHT BAR_MEMORY BAR_MIC BAR_MIC_OFF BAR_NOTE BAR_OUT BAR_OUT_OFF BAR_PAD BAR_PALETTE BAR_PID BAR_PLAY BAR_PLAY_OFF BAR_PROC BAR_SYS BAR_TEMP BAR_TIMER BAR_VITALS BAR_WIFI BAR_WS_ORDER
 # reads: BAR_ENUM_SETTINGS BAR_GROUPS BAR_MODULES BAR_TOGGLES CONFIG GLYPH_FAMILIES LANG_FN LAYOUT_ON OS PANEL_DOT PANEL_SEP PANEL_WARN REPO STATE_DIR TAB THEME_KEYS TMP WM_TRAY
 # spark's bar, or sway's own where it cannot run, reads `spark-shell bar status`:
 # i3bar JSON every 15 s and on SIGUSR1 to the pid in STATE_DIR/bar.pid
@@ -11,7 +11,6 @@ BAR_PID=$STATE_DIR/bar.pid
 BAR_GAP=14                            # px between blocks
 BAR_GROUP_GAP=28                      # px between groups
 BAR_FULL=$(printf '\342\226\210')     # U+2588 full block
-BAR_SHADE=$(printf '\342\226\221')    # U+2591 light shade
 BAR_LAN=$(printf '\342\207\205')      # U+21C5 up and down arrows
 BAR_WIFI=$(printf '\342\227\240')     # U+25E0 upper half circle
 BAR_BT=$(printf '\342\234\246')       # U+2726 black four-pointed star
@@ -73,7 +72,6 @@ roman() {   # roman N -> Roman numerals; N itself past 3999: banner's workspace 
 }
 # an earlier bar's workspace glyphs; still ours
 BAR_WS_ORDER=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/spark-shell}; BAR_WS_ORDER=${BAR_WS_ORDER:-$STATE_DIR}/ws-order
-BAR_STEPS='\342\226\202 \342\226\204 \342\226\206 \342\226\210'   # U+2582 2584 2586 2588
 
 bar_esc() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/\\/\\\\/g; s/"/\\"/g'; }   # pango, then JSON
 bar_span() { printf "<span foreground='#%s'>%s</span>" "$1" "$2"; }   # bar_span RRGGBB MARKUP
@@ -224,7 +222,6 @@ bar_wifi_pct() {   # -> "PERCENT ADDR", else nothing
     done
     return 0
 }
-bar_wifi() { _wp=$(bar_wifi_pct); [ -z "$_wp" ] || printf '%s %s\n' "$(( (${_wp%% *} + 12) / 25 ))" "${_wp#* }"; }   # -> "LEVEL ADDR" (0-4), else nothing
 bar_bt() {   # -> "name NAME", "on", "off", or nothing
     ls -d "$BAR_SYS"/class/bluetooth/hci* >/dev/null 2>&1 || return 0
     command -v bluetoothctl >/dev/null 2>&1 || { echo on; return; }
@@ -459,11 +456,11 @@ bar_fact_bt() {
         off) bar_sign "$BAR_BT_OFF" bt bt-off; bar_fact bt "$_bg" '' 0 off "$(tl 'bluetooth off')" ;;
     esac
 }
+bar_wifi_sign() { _wfi=wifi; [ "$1" -ge 67 ] 2>/dev/null || _wfi=wifi-fair; [ "$1" -ge 34 ] 2>/dev/null || _wfi=wifi-weak; }   # bar_wifi_sign PERCENT -> _wfi, the icon: three bands from 67, two from 34, the tip alone below (the dialog's signal.rs reads these numbers)
 bar_fact_wifi() {   # wifi: its signal a level the bar reads and cannot set, and its icon's bands lit by it; off, with no level, while it is not connected
     wifi=$(bar_wifi_pct)
     if [ -n "$wifi" ]; then
-        _wfi=wifi; [ "${wifi%% *}" -ge 67 ] 2>/dev/null || _wfi=wifi-fair; [ "${wifi%% *}" -ge 34 ] 2>/dev/null || _wfi=wifi-weak
-        bar_sign "$BAR_WIFI" wifi "$_wfi"; bar_fact wifi "$_bg" '' 0 ok "$(tl 'wifi %s%%' "${wifi%% *}")" "${wifi%% *}"
+        bar_wifi_sign "${wifi%% *}"; bar_sign "$BAR_WIFI" wifi "$_wfi"; bar_fact wifi "$_bg" '' 0 ok "$(tl 'wifi %s%%' "${wifi%% *}")" "${wifi%% *}"
     elif [ -n "$(bar_wireless)" ]; then bar_sign "$BAR_WIFI" wifi wifi-off; bar_fact wifi "$_bg" '' 0 off "$(tl 'wifi not connected')"; fi
 }
 # what plays, on spark's bar alone: the sign, hollow while it is paused, then the artist and the title in a window of
