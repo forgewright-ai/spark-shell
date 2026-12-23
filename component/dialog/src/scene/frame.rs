@@ -295,6 +295,7 @@ pub(super) fn act_row(app: &App, m: &Metrics, a: Act, checks: bool) -> (Row, Opt
                     tail: target.as_ref().is_some_and(|t| goes(app, t)),
                     accent: false,
                     key,
+                    signal: None,
                 },
             },
             target,
@@ -384,6 +385,7 @@ pub(super) fn named(m: &Metrics, name: &str, words: &str) -> Row {
             tail: false,
             accent: false,
             key: String::new(),
+            signal: None,
         },
     }
 }
@@ -1075,6 +1077,7 @@ fn help(app: &App, pen: &Pen, items: &[Item], n: usize, words: &str, key: &str) 
                     tail: false,
                     accent: false,
                     key: k.to_string(),
+                    signal: None,
                 },
             });
         }
@@ -1325,6 +1328,7 @@ pub(super) fn dest(app: &App, pen: &Pen, d: usize, room: f64) -> Look {
                     tail: false,
                     accent: false,
                     key: k,
+                    signal: None,
                 },
             })
             .collect(),

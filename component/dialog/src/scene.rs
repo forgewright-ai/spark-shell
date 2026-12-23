@@ -1318,12 +1318,24 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     // a hint the key row once said is the line's status: the key row holds keys only (line 101)
     let count = app.key_places(app.preview_pages.max(1)).and_then(|p| p.status).unwrap_or(count);
     let (place, mut sub) = (app.title(), if beside { String::new() } else { app.subtitle() });
-    let count = if holds && count.is_empty() { std::mem::take(&mut sub) } else { count };
+    let state = holds && count.is_empty();
+    let count = if state { std::mem::take(&mut sub) } else { count };
+    // the Wi-Fi network in use: the bar's icon for its signal before the state, a space after it
+    let signal = match app.view {
+        View::Section(p) if state && !count.is_empty() => app.providers.get(p).and_then(|pr| pr.rows.signal),
+        _ => None,
+    };
+    let mark = signal.map(|v| (crate::signal::icon(v), m.sup.round()));
+    let mark_w = mark.map_or(0.0, |(_, side)| side + m.sw);
     let right = g.w - g.inset;
     // a long state takes what the place's names leave, never less than half the line, and is cut at a word, never in one
     let names_w = pen.width(&spark_theme::lang::tr("home"), Size::Small) + pen.width(&place, Size::Small) + 8.0 * m.sw;
-    let count = pen.fit_words(&count, Size::Small, ((right - g.inset) / 2.0).max(right - g.inset - names_w).floor());
-    let said = pen.text_end(right, base, &count, Size::Small, t.muted, false);
+    let count = pen.fit_words(&count, Size::Small, ((right - g.inset) / 2.0).max(right - g.inset - names_w).floor() - mark_w);
+    let mut said = pen.text_end(right, base, &count, Size::Small, t.muted, false);
+    if let Some((drawing, side)) = mark {
+        said += mark_w;
+        pen.drawn(drawing, right - said, (base - m.sup / 2.0 - side / 2.0).round(), side, t.muted);
+    }
     if k == Kind::Files && app.files_pane_view().is_some() && app.folder.as_ref().is_some_and(|(_, _, rows)| rows.state.is_some()) {
         pen.touch(
             right - said - m.px(4.0),
@@ -1611,6 +1623,8 @@ enum K {
         /// Its words are a value a person typed, in the accent (line 050).
         accent: bool,
         key: String,
+        /// A Wi-Fi network's signal: the bar's icon for it after the name.
+        signal: Option<u8>,
     },
     /// Words that open nothing: their size, whether they are muted, bold.
     Words(String, Size, bool, bool),
@@ -1878,6 +1892,7 @@ fn help_row(words: &str, key: &str, muted: bool) -> K {
         tail: false,
         accent: false,
         key: key.to_string(),
+        signal: None,
     }
 }
 
@@ -1925,6 +1940,7 @@ fn of_row(r: &crate::model::Row) -> K {
         tail: false,
         accent: row_kind::of(r) == RowKind::Text,
         key: r.key.clone().unwrap_or_default(),
+        signal: r.signal,
     }
 }
 
@@ -1965,6 +1981,7 @@ fn files_line(m: &Metrics, l: &files::Line) -> Option<(f64, K)> {
             tail: false,
             accent: false,
             key: l.key.clone(),
+            signal: None,
         },
     ))
 }
@@ -2004,6 +2021,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         tail: false,
         accent: false,
         key: String::new(),
+        signal: None,
     };
     // the same with a sign before it, muted where it is not to be had
     let signed = |sign: &'static str, name: &str, muted: bool, words: String| K::One {
@@ -2017,6 +2035,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
         tail: false,
         accent: false,
         key: String::new(),
+        signal: None,
     };
     let mut k = 0;
     while k < items.len() {
@@ -2039,7 +2058,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 let (label, name, purpose) = SETTINGS[*i];
                 let words = crate::ui::setting_words(app, label, purpose);
                 // settings' own list (v0.161): two lines, as an app's row, its state under its name
-                let icon = setting_icon(label).map(Icon::Drawn);
+                // Wi-Fi's drawing is the bar's for the signal of the network in use, once its page has been read
+                let signal = app.providers.iter().find(|p| p.label == "wifi" && label == "wifi").and_then(|p| p.rows.signal);
+                let icon = signal.map(crate::signal::icon).or_else(|| setting_icon(label)).map(Icon::Drawn);
                 if shape.two {
                     Some((m.px(52.0), K::App(spark_theme::lang::trc("setting", name), words, icon, String::new())))
                 } else {
@@ -2056,6 +2077,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             tail: false,
                             accent: false,
                             key: String::new(),
+                            signal: None,
                         },
                     ))
                 }
@@ -2073,6 +2095,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     tail: true,
                     accent: false,
                     key: String::new(),
+                    signal: None,
                 },
             )),
             Item::Step(p, name) => app
@@ -2289,6 +2312,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                                 tail: false,
                                 accent: false,
                                 key: String::new(),
+                                signal: None,
                             },
                         ))
                     }
@@ -2338,6 +2362,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             tail: false,
                             accent: false,
                             key: l.key.clone(),
+                            signal: None,
                         },
                     ))
                 } else {

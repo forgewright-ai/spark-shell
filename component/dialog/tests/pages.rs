@@ -30,6 +30,55 @@ fn a_choices_value_stands_in_the_value_column() {
     }
 }
 
+/// Wi-Fi's page draws the bar's own icon for a signal (the owner, 2026-12-23: "WiFi is using glyphs let's change to our
+/// WiFi icon the same that we have at the bar"): after a network's name, on its line, in its words' color, and before
+/// the state of the network in use. No block glyph is drawn.
+#[test]
+fn wifi_draws_the_bar_s_icon_for_a_signal() {
+    let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == "wifi").expect("wifi's page");
+    for (w, h) in PAGE_SIZES {
+        // the header says the state the rows brought, as a read sets it
+        let mut a = page_app("wifi", &rows, w, h);
+        a.providers[0].title = a.providers[0].rows.state.clone().unwrap_or_default();
+        let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
+        let fair = drawn(&s, "wifi-fair");
+        assert_eq!(fair.len(), 2, "{w}x{h}: cafe and open, both at 40");
+        for ((x, y, color), name) in fair.iter().zip(["cafe", "open"]) {
+            let (nx, ny, _, ncolor) = word(&s, name);
+            assert!(
+                *x >= nx + 4.0 * 7.0 && *x < nx + 8.0 * 10.0,
+                "{w}x{h}: {name}'s icon {x} after its name at {nx}"
+            );
+            assert!((y - ny).abs() < 12.0, "{w}x{h}: {name}'s icon on its line: {y} against {ny}");
+            assert_eq!(*color, ncolor, "{w}x{h}: {name}'s icon in its words' color");
+        }
+        // the network in use, at 75, just before the state (a wide screen's parent list has settings' own wi-fi icon too)
+        let (sx, sy, _, scolor) = word(&s, "home \u{b7} 192.0.2.20");
+        let full: Vec<_> = drawn(&s, "wifi")
+            .into_iter()
+            .filter(|(x, y, _)| *x < sx && sx - x < 24.0 && (y - sy).abs() < 12.0)
+            .collect();
+        assert_eq!(full.len(), 1, "{w}x{h}: the bar's full icon before the state");
+        assert_eq!(full[0].2, scolor, "{w}x{h}: in the state's color");
+        assert!(
+            words(&s).iter().all(|(t, ..)| !t.chars().any(|c| ('\u{2581}'..='\u{2593}').contains(&c))),
+            "{w}x{h}: no block glyph"
+        );
+    }
+}
+
+/// A saved network in reach: the icon stands where the characters stood, between its name and "saved".
+#[test]
+fn wifi_draws_the_signal_between_a_name_and_saved() {
+    let rows = serde_json::json!({"title": "wifi", "rows": [
+        {"id": "wifi:connect wifi:home", "sign": "ring", "text": "home \u{2713} saved", "signal": 20, "tool": {"name": "wifi_connect", "arguments": {"name": "wifi:home"}}}
+    ]});
+    let s = page_scene("wifi", &rows.to_string(), 600.0, 834.0);
+    let (name, saved, icon) = (word(&s, "home"), word(&s, " \u{2713} saved"), drawn(&s, "wifi-weak"));
+    assert_eq!(icon.len(), 1);
+    assert!(name.0 + 4.0 * 7.0 <= icon[0].0 && icon[0].0 + 16.0 <= saved.0, "{name:?} {icon:?} {saved:?}");
+}
+
 /// A merged page names each section once: its first group's rows follow the section's heading, with no second
 /// heading over them (#395: input said "keyboard", then "layouts").
 #[test]

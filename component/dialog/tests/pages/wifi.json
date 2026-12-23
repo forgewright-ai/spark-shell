@@ -1,6 +1,7 @@
 {
   "title": "wifi",
-  "state": "\u2582\u2584\u2586\u2591 home \u00b7 192.0.2.20",
+  "state": "home \u00b7 192.0.2.20",
+  "signal": 75,
   "rows": [
     {
       "id": "wifi:network-settings wlan0",
@@ -27,7 +28,8 @@
     {
       "id": "wifi:row:near-2755b2dd8220",
       "sign": "blank",
-      "text": "cafe \u2582\u2584\u2591\u2591",
+      "text": "cafe",
+      "signal": 40,
       "tool": null,
       "more": [],
       "columns": [
@@ -40,7 +42,8 @@
     {
       "id": "wifi:row:near-dc71b9439001",
       "sign": "blank",
-      "text": "open \u2582\u2584\u2591\u2591",
+      "text": "open",
+      "signal": 40,
       "tool": null,
       "more": [],
       "columns": [

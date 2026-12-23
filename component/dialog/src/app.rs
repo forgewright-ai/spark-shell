@@ -7121,6 +7121,7 @@ impl App {
                 map: None,
                 kind: None,
                 state: None,
+                signal: None,
                 back: true,
                 choice: false,
                 object: false,

@@ -115,6 +115,8 @@ pub struct Row {
     pub kind: Option<crate::row_kind::RowKind>,
     /// A pick's page summary once it is the one in use: said at the key, before its provider reads the page again.
     pub state: Option<String>,
+    /// A Wi-Fi network's signal, 0 to 100: the bar's icon for it after the name (crate::signal).
+    pub signal: Option<u8>,
 }
 
 impl Row {
@@ -496,6 +498,8 @@ pub struct Rows {
     pub title: String,
     /// The section's state now, read again with every rows read: the dialog's subtitle.
     pub state: Option<String>,
+    /// The signal of the Wi-Fi network in use, 0 to 100: the bar's icon for it before the state (crate::signal).
+    pub signal: Option<u8>,
     /// The folder these rows list, as a path: where a new file goes, and where a move or a copy lands when picked here.
     pub here: Option<String>,
     /// Directory modification time immediately before the provider enumerated these rows.
@@ -672,6 +676,11 @@ fn said_by(r: &mut Row, tr: &dyn Fn(&str) -> String) {
     }
 }
 
+/// A signal, 0 to 100; none for any other value.
+fn signal(v: &Value) -> Option<u8> {
+    v.get("signal").and_then(Value::as_u64).filter(|n| *n <= 100).map(|n| n as u8)
+}
+
 /// The rows resource's JSON text.
 pub fn rows(text: &str) -> Option<Rows> {
     let v: Value = serde_json::from_str(text).ok()?;
@@ -762,6 +771,7 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .map(scrub)
                 .filter(|t| !t.is_empty())
                 .map(|t| spark_theme::lang::tr(&t)),
+            signal: signal(r),
         })
         .collect::<Vec<Row>>();
     let mut rows = rows;
@@ -805,6 +815,7 @@ pub fn rows(text: &str) -> Option<Rows> {
         .unwrap_or_default();
     Some(Rows {
         title: spark_theme::lang::tr(&s(&v, "title")),
+        signal: signal(&v),
         state: v
             .get("state")
             .and_then(Value::as_str)

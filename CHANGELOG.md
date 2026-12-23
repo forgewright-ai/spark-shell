@@ -2,6 +2,8 @@
 
 ## vnext
 
+- Wi-Fi's page shows each network's signal with the bar's Wi-Fi icon, in
+  place of block characters. The panel and spark read it as a percent.
 - The sign-in screen speaks the system's language, and its preview in
   Theme matches it. The sign-in and lock cards translate every word,
   and the date follows the language's order.
