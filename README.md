@@ -87,6 +87,47 @@ next update. `spark-shell update` moves forward again.
 family and no more: a screen, a keyboard and sound are a machine's
 proof. The desktop's own programs are built for x86_64 alone today.
 
+### A very new Intel laptop on Debian stable
+
+A stable release keeps the kernel, Mesa and the firmware it came out
+with. On a laptop whose chip is newer, the desktop can end on a blank
+screen and the sound can have no card. Take all three from backports
+before `spark-shell on`. On Debian 13, as root:
+
+    echo 'deb http://deb.debian.org/debian trixie-backports main non-free-firmware' \
+        > /etc/apt/sources.list.d/backports.list
+    apt update
+    apt install -t trixie-backports linux-image-amd64 libgl1-mesa-dri \
+        libegl-mesa0 libgbm1 mesa-vulkan-drivers \
+        firmware-intel-graphics firmware-sof-signed
+    reboot
+
+Then set up the parts one at a time: `spark-shell on desktop`, and once
+the desktop opens at a login on tty1, `spark-shell on login` and
+`spark-shell quiet boot on`.
+
+No sound card after that: `spark-shell check` says when the chip is
+there and its firmware is the likely cause. Where backports has none for
+it yet, Intel publishes the files in the releases of
+github.com/thesofproject/sof-bin: the folders `sof-ipc4` and
+`sof-ipc4-tplg` go into `/lib/firmware/intel`, then restart.
+spark-shell never fetches or installs firmware itself.
+
+If the screen stays blank, Ctrl+Alt+F2 opens the console login on tty2.
+Sign in there and go back to a machine that starts in text:
+
+    spark-shell off login
+    spark-shell quiet boot off
+    sudo reboot
+
+Where no console opens, do the same by hand from a rescue system, as
+root inside the installed one:
+
+    rm /etc/default/grub.d/zz-spark-shell-quiet.cfg
+    update-grub
+    systemctl disable greetd
+    systemctl enable getty@tty1
+
 ## Commands
 
 `spark-shell -h` lists every command. `spark-shell status` says what is
