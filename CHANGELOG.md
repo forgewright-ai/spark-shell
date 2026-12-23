@@ -2,8 +2,8 @@
 
 ## vnext
 
-- The idle clock is large again where the login screen is managed and no
-  artwork is chosen. v0.235 drew it a few times smaller.
+- The idle clock is back to its full size where the login screen is
+  managed, with or without a theme's artwork. v0.235 drew it much smaller.
 
 ## v0.235.1
 
