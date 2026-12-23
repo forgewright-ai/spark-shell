@@ -1625,7 +1625,7 @@ fn first_groups_and_apps_precede_alphabetic_neighbors() {
                 {"id":"mpv.desktop","name":"mpv","categories":["Utility"]},
                 {"id":"foot.desktop","name":"foot","categories":["Utility"]},
                 {"id":"browser.desktop","name":"abrowser","categories":["Network"]},
-                {"id":"micro.desktop","name":"micro","categories":["Utility"]},
+                {"id":"org.xfce.mousepad.desktop","name":"mousepad","categories":["Utility"]},
                 {"id":"thunderbird.desktop","name":"thunderbird","categories":["Network"]},
                 {"id":"firefox-esr.desktop","name":"firefox","categories":["Network"]},
                 {"id":"a.desktop","name":"aaa","categories":["Utility"]}
@@ -1634,6 +1634,6 @@ fn first_groups_and_apps_precede_alphabetic_neighbors() {
         .unwrap();
     assert_eq!(&a.apps.prefs.categories[..2], ["Web", "Utilities"]);
     let names: Vec<_> = a.apps.visible("").iter().map(|e| e.name.as_str()).collect();
-    assert_eq!(names, ["firefox", "thunderbird", "abrowser", "foot", "micro", "mpv", "aaa"]);
+    assert_eq!(names, ["firefox", "thunderbird", "abrowser", "foot", "mousepad", "mpv", "aaa"]);
     cleanup(&a);
 }

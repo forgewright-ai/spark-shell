@@ -7,7 +7,7 @@
     firefox               web browser                       
                                                             
   utilities                                                 
-    micro                 text editor                       
+    mousepad              text editor                       
                                                             
   system                                                    
     foot                  terminal                          

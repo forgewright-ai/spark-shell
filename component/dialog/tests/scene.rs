@@ -81,7 +81,7 @@ fn apps() -> App {
                 app("steam", "Steam", "Application for managing and playing games on Steam", "Network"),
                 app("aerc", "aerc", "Mail Client", "Office"),
                 app("mpv", "mpv Media Player", "Multimedia player", "AudioVideo"),
-                app("micro", "Micro", "Text Editor", "Utility"),
+                app("mousepad", "Mousepad", "Text Editor", "Utility"),
             ]}),
         )
         .unwrap();
@@ -614,12 +614,12 @@ fn a_list_keeps_its_place_a_drag_moves_it_and_the_lit_row_comes_into_view_when_i
     assert_eq!(build(&a, &nord(), &M, w, h, &dragged).lists[0].at.off, most);
     // the lit row changes: it comes into view, a part of the next row under it, which says the list goes on; the box's
     // top on a row's top, so the row under it shows 24 pixels or more (v0.176.3)
-    let micro = a.picks().iter().position(|it| matches!(it, Item::Apps(l) if l.label=="micro")).unwrap();
-    for _ in 0..=micro {
+    let mousepad = a.picks().iter().position(|it| matches!(it, Item::Apps(l) if l.label=="mousepad")).unwrap();
+    for _ in 0..=mousepad {
         a.down();
     }
     let s = build(&a, &nord(), &M, w, h, &was(&first));
-    let (_, y, ..) = word(&s, "micro");
+    let (_, y, ..) = word(&s, "mousepad");
     let bottom = y + M.up - 21.0 + 52.0;
     assert!(
         bottom + 24.0 <= 97.0 + view && bottom + 24.0 + 52.0 >= 97.0 + view,

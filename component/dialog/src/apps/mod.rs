@@ -284,7 +284,7 @@ impl State {
                 self.prefs.apps.get(&a.id).and_then(|p| p.order).unwrap_or(u64::MAX),
                 match a.name.as_str() {
                     "firefox" | "foot" => 0,
-                    "thunderbird" | "micro" => 1,
+                    "thunderbird" | "mousepad" => 1,
                     "mpv" => 2,
                     _ => 3,
                 },
