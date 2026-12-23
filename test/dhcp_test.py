@@ -320,6 +320,31 @@ class Authority(unittest.TestCase):
             native.run('show', 'eth0', [])
 
 
+class HiddenProcesses(unittest.TestCase):
+    """hidepid: /proc shows this account no process of root's."""
+    def identity(self, shown, error):
+        real = Path.read_text
+        def read_text(path, *args, **kwargs):
+            if str(path) == '/proc/123/stat':
+                raise error
+            return real(path, *args, **kwargs)
+        def read_bytes(path):
+            if str(path) == '/proc/1/stat' and not shown:
+                raise error
+            return b''
+        with patch.object(Path, 'read_text', read_text), patch.object(Path, 'read_bytes', read_bytes), \
+                patch.object(native, 'interface_identity', lambda _: {}):
+            native.selection_identity('eth0', 123)
+
+    def test_an_owner_this_account_cannot_see_is_not_called_changed(self):
+        for error in (PermissionError(13, 'denied'), FileNotFoundError(2, 'absent')):
+            with self.subTest(error=type(error).__name__):
+                with self.assertRaisesRegex(native.Refused, "hides other accounts' processes"):
+                    self.identity(False, error)
+                with self.assertRaisesRegex(native.Refused, 'owner changed; refresh its settings'):
+                    self.identity(True, error)
+
+
 class Recovery(unittest.TestCase):
     def setUp(self):
         self.original_owner = native.owner

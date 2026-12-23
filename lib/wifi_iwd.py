@@ -149,6 +149,9 @@ def connect(native, folder, target, password, hidden=None):
     # against the stricter WPA2 form unless the person chose WPA3 explicitly.
     wifi_join.check({**row, "security": "wpa2" if row["security"] == "psk" else row["security"]}, password)
     kind = "open" if row["security"] == "open" else "psk"
+    if kind == "psk" and len(password) == 64:
+        # iwd's agent is asked for a passphrase; it takes no key of 64 digits.
+        raise Refused("iwd takes a passphrase of 8 to 63 characters, not a 64 digit key")
     values = objects(native)
     before = station(values, native.device_path)
     if before[0] not in ("connected", "disconnected"):
@@ -290,9 +293,10 @@ def recover(native, folder, token, record):
             native.call(previous["network"], IWD + ".Network", "Connect")
     deadline = time.monotonic() + 20
     while True:
-        state, network = station(objects(native), native.device_path)
+        values = objects(native)   # one read a turn: a network can leave between two
+        state, network = station(values, native.device_path)
         if (network == previous["network"] if previous["network"] != "/" else
-                network == "/" or network_of(objects(native), network)["known"] != created):
+                network == "/" or (network_of(values, network) or {"known": "/"})["known"] != created):
             break
         if time.monotonic() >= deadline:
             raise Refused("the previous Wi-Fi state was not confirmed", "unconfirmed")

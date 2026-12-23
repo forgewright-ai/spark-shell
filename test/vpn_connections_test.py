@@ -39,6 +39,8 @@ class NativeConnections(Native, Connections):
             group, key = args
             if key == 'PrimaryConnection':
                 return self.primary
+            if key == 'Type':
+                return '802-3-ethernet' if path == '/active/base' else 'loopback' if path == '/active/lo' else 'wireguard'
             if key == 'SpecificObject':
                 return '/active/base'
             if key == 'Interface':
@@ -477,6 +479,25 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaisesRegex(vpn.Refused, 'already used'):
             self.native.restore_connection(token)
         self.assertEqual(len(self.native.mutations), count)
+
+    def test_a_wireguard_tunnel_that_is_the_primary_connection_reconnects_over_the_network_under_it(self):
+        self.native.activations.append({'path': '/active/lo', 'profile': '/profile/lo', 'state': 2, 'devices': ['/device/lo']})
+        self.native.connect(self.selected())
+        self.native.primary = self.native.activations[-1]['path']
+        token = self.native.disconnect(self.selected())['recovery']
+        self.native.primary = '/active/base'
+        self.assertEqual(self.native.restore_connection(token)['status'], 'succeeded')
+        self.assertEqual(self.native.mutations[-1][1], 'ActivateConnection')
+        self.assertTrue(self.native.snapshot()[0]['active'])
+
+    def test_a_primary_tunnel_over_two_networks_records_no_base(self):
+        self.native.activations.append({'path': '/active/wifi', 'profile': '/profile/wifi', 'state': 2, 'devices': ['/device/wifi']})
+        self.native.connect(self.selected())
+        self.native.primary = self.native.activations[-1]['path']
+        with patch.object(self.native, 'get', side_effect=lambda path, group, key, get=self.native.get:
+                          '802-11-wireless' if (path, key) == ('/active/wifi', 'Type') else get(path, group, key)):
+            token = self.native.disconnect(self.selected())['recovery']
+        self.refused('not recorded', token)
 
     def test_disconnect_without_a_base_remains_available_but_cannot_undo_blindly(self):
         self.native.connect(self.selected())

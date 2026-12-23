@@ -480,10 +480,13 @@ def verify(device, uuid, expected, target=None, removed=(), require_lease=False)
             addresses &= ipv6_addresses(device)
             if method != "link-local":
                 addresses = {entry for entry in addresses if not ipaddress.IPv6Interface(entry).ip.is_link_local}
+        # A LAN with no router advertisement and no DHCPv6 gives auto and dhcp
+        # no address beyond fe80::; the applied method below confirms the change.
+        unrouted = family == "ipv6" and method in ("auto", "dhcp") and not entries(expected[family + ".addresses"])
         # A lease may hand the address just given up back; the applied method below confirms the change.
         if removed and method not in ("auto", "dhcp") and (entries(live[live_family + ".ADDRESS"]) | (ipv6_addresses(device, usable=False) if family == "ipv6" else set())) & set(removed):
             reason = "the previous " + family.replace("ipv", "IPv") + " address is still present"
-        elif (not addresses and method != "disabled") or not entries(expected[family + ".addresses"]).issubset(addresses):
+        elif (not addresses and method != "disabled" and not unrouted) or not entries(expected[family + ".addresses"]).issubset(addresses):
             reason = "the live " + family.replace("ipv", "IPv") + " address could not be confirmed"
         elif expected[family + ".method"] == "manual" and entries(expected[family + ".gateway"]) != entries(live[live_family + ".GATEWAY"]):
             reason = "the live " + family.replace("ipv", "IPv") + " gateway could not be confirmed"
@@ -865,12 +868,18 @@ def dhcpcd(folder, action, device, values, check=False, interface=None):
         raise unconfirmed("the native dhcpcd helper did not answer; inspect its recovery receipt", receipt) from exc
     if result.returncode:
         try:
-            status = json.loads(result.stdout).get("status", "failed")
-        except (ValueError, AttributeError):
-            status = "failed"
-        message = result.stderr.strip() or "native dhcpcd permission is required"
+            status = json.loads(result.stdout)["status"]
+            if not isinstance(status, str):
+                raise ValueError()
+        except (ValueError, KeyError, TypeError):
+            # No answer of the helper's own: killed after it started, it may have written. A read wrote nothing.
+            status = "unconfirmed" if receipt else "failed"
+        message = result.stderr.strip() or ("the native dhcpcd helper did not answer; inspect its recovery receipt"
+                                            if status == "unconfirmed" else "native dhcpcd permission is required")
         if action == "show" and message == "dhcpcd does not own this interface":
             status = "absent"  # nothing to read here: the page shows what the interface holds
+        if status in ("failed", "cancelled") and receipt:
+            (folder / (receipt + ".json")).unlink(missing_ok=True)  # a cancel, a denial, a clean refusal: nothing to recover
         raise unconfirmed(message, receipt) if status == "unconfirmed" else Refused(message, status)
     try:
         output = json.loads(result.stdout)

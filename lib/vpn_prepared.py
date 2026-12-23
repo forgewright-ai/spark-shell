@@ -121,7 +121,10 @@ class Imports:
     """
     def __init__(self, native, locator, folder=None):
         self.native, self.locator = native, locator
-        self.folder = folder or Path(os.environ.get("XDG_STATE_HOME", str(Path.home()/".local/state"))) / "spark-shell/vpn-imports"
+        base = os.environ.get("XDG_STATE_HOME") or ""
+        if not os.path.isabs(base):   # empty or relative is unset: never a folder under where this ran
+            base = str(Path.home() / ".local/state")
+        self.folder = folder or Path(base) / "spark-shell/vpn-imports"
         self.entries = {}
 
     def expire(self):
