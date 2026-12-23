@@ -4,8 +4,8 @@
 
 - Apps shows Rename and its shortcut in Actions (F9). F2 still renames
   the selected app. Home keeps its shortcuts on one line as you move.
-- Settings shows VPN on Ethernet and Wi-Fi when NetworkManager runs,
-  regardless of the desktop language.
+- Where NetworkManager is unavailable, `spark-shell dialog vpn` explains
+  why it cannot open VPN and stops.
 
 ## v0.234.8
 

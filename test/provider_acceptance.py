@@ -2329,11 +2329,11 @@ panel_brief_sections
                     with self.subTest(wired=wired, wireless=wireless, carrier=carrier, nm=nm, lang=lang):
                         manager.unlink(missing_ok=True)
                         if nm != 'missing':
-                            # nmcli exits 8 without the daemon. Only its status is a contract.
+                            # Terse output is untranslated. nmcli exits 8 without a daemon.
                             manager.write_text("""#!/bin/sh
 [ "$*" = "-t -f RUNNING general" ] || exit 2
 [ "$MANAGER" = running ] || exit 8
-case $LANGUAGE in en) echo running ;; es) echo ejecutando ;; pt_BR) echo executando ;; esac
+echo running
 """)
                             manager.chmod(0o755)
                         out = subprocess.run(['sh', '-c', script], executable='/bin/sh',
