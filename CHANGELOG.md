@@ -37,6 +37,18 @@
 - The key bar shows a shortcut only with its word. On a narrow notes or
   files page, "[Space] [F7]" without words no longer shows: a shortcut
   that does not fit with its word stays in actions (F9).
+- About opens at its top, the first group of facts in view. Down goes
+  to copy details. A page whose facts are taller than the window opens
+  the same way.
+- About and updates show spark-shell's release once, as v0.235.1.
+  Since v0.182 they printed the number twice, as v0.2350.235.
+- After an update, about and updates show the new release. Before, a
+  home left running kept the old one until it restarted.
+- In about, the version is a plain fact. Before, it held the light and
+  Enter opened about again over itself. The version row on system still
+  opens about.
+- Thunderbird's buttons keep readable text under the pointer and when
+  pressed, on every bundled palette.
 
 ## v0.235.2
 

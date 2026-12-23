@@ -310,8 +310,9 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
         _tso=$(wm_outputs | jq -r '[.[] | select(.active) | .name + " " + (.current_mode.width | tostring) + "x" + (.current_mode.height | tostring)] | join(", ")')
     fi
     _tsk=$(spark_bin); _tskv=''; [ -z "$_tsk" ] || _tskv=$("$_tsk" --version 2>/dev/null | sed -n 's/.*spark \([0-9][0-9.]*\).*/\1/p' | head -1)
-    printf 'desktop\t%s\t%s\ndesktop\tscreens\t%s\ndesktop\tspark-shell\t%s\ndesktop\tspark-dialog\t%s\ndesktop\tspark\t%s\n' "$(tl 'sway')" "$_tss" "$_tso" "$(_tsv=$(panel_version); echo "${_tsv:+v$_tsv}${_tsv:-no release named}")" "$(system_dialog_version)" "$_tskv"
+    printf 'desktop\t%s\t%s\ndesktop\tscreens\t%s\ndesktop\tspark-shell\t%s\ndesktop\tspark-dialog\t%s\ndesktop\tspark\t%s\n' "$(tl 'sway')" "$_tss" "$_tso" "$(system_release)" "$(system_dialog_version)" "$_tskv"
 }
+system_release() { _srl=$(panel_version); if [ -n "$_srl" ]; then printf 'v%s\n' "$_srl"; else printf 'no release named\n'; fi; }   # -> vX.Y.Z, or no release named (v0.182 to v0.235.1 printed the number twice)
 system_dialog_version() { _tdv=$(sed -n 's/^version = "\(.*\)"$/v\1/p' "$REPO/component/dialog/Cargo.toml" 2>/dev/null | head -1); printf '%s\n' "$_tdv"; }   # -> the dialog's version as Cargo.toml pins it
 system_details_page() {   # -> the details' page: the machine's facts in three groups, then copy details
     system_details_facts | scrub_text | system_rows_of | jq -c --arg sep "$PANEL_SEP" --slurpfile T "$(lang_json)" '
@@ -329,7 +330,7 @@ system_details_text() {   # -> the system's facts as text, a group under its hea
 system_updates_page() {   # -> the updates page: the releases in use as facts, then update spark-shell and update system (v0.182)
     _tuv=$(panel_version); _tud=''
     [ -z "$_tuv" ] || _tud=$(release_day "$_tuv")
-    jq -n --arg sep "$PANEL_SEP" --arg v "${_tuv:+v$_tuv}${_tuv:-no release named}${_tud:+, released $_tud}" --arg dv "$(system_dialog_version)" \
+    jq -n --arg sep "$PANEL_SEP" --arg v "$(system_release)${_tud:+, released $_tud}" --arg dv "$(system_dialog_version)" \
         --arg sys "$(system_os PRETTY_NAME | scrub_text)${PM:+, $PM}" --arg up "$(pkg_upgrade_said)" --slurpfile T "$(lang_json)" '
         def tr: ($T[0][.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
@@ -728,7 +729,9 @@ provide_about_rows() {   # -> the about section's rows resource: the facts, proj
         | ([$all[] | select(.[0] != "voice")] | to_entries | map(.key as $i | .value as $r
             | row("about:key:" + ($i | tostring); $r[1]; null; []) | .group = $r[0] | .key = $r[2])) as $keys
         | ([$all[] | select(.[0] == "voice")][0] as $t | [row("about:voice"; "voice"; null; []) | .key = (if $voice == "yes" and $t != null then $t[2] else "" end)]) as $voice_row
-        | [(row("about:open"; ("version" | tr); {name: "about_open", arguments: {}, said: "open"}; [if $v == "" then ("release unknown here" | tr) else $v end]) | .sign = "opens")]
+        | (if $v == "" then ("release unknown here" | tr) else $v end) as $release
+        | [(row("about:open"; ("version" | tr); {name: "about_open", arguments: {}, said: "open"}; [$release]) | .sign = "opens"),
+           row("about:version"; ("version" | tr); null; [$release])]
           + (if $d == "" then [] else [row("about:released"; ("released" | tr); null; [$d])] end)
           + [row("about:installed"; ("installed" | tr); null; [$p]),
              (row("about:project"; "project"; {name: "about_site", arguments: {}, said: "open"}; ["github.com/forgewright-ai/spark-shell"]) | .sign = "opens" | .wide = [("opens in the browser" | tr)]),

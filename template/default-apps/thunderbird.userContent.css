@@ -184,17 +184,17 @@ li[data-server-type] > .container > .icon { --icon-color: var(--sp-dim) !importa
 :root {
   --button-background-color: var(--sp-hover) !important; --button-text-color: var(--sp-fg) !important;
   --button-border-color: var(--sp-line) !important;
-  --button-hover-background-color: var(--sp-hi) !important; --button-active-background-color: var(--sp-hi2) !important;
+  --button-hover-background-color: var(--sp-hi) !important; --button-active-background-color: var(--sp-hi) !important;
   --button-primary-background-color: var(--sp-hi) !important; --button-primary-text-color: var(--sp-fg) !important;
-  --button-primary-hover-background-color: var(--sp-hi2) !important; --button-primary-active-background-color: var(--sp-hi2) !important;
+  --button-primary-hover-background-color: var(--sp-hi) !important; --button-primary-active-background-color: var(--sp-hi) !important;
   --button-primary-border-color: transparent !important; --button-primary-shadow: none !important; --button-primary-hover-shadow: none !important;
-  --button-background-color-primary: var(--sp-hi) !important; --button-background-color-primary-hover: var(--sp-hi2) !important;
-  --button-background-color-primary-active: var(--sp-hi2) !important; --button-border-color-primary: transparent !important;
+  --button-background-color-primary: var(--sp-hi) !important; --button-background-color-primary-hover: var(--sp-hi) !important;
+  --button-background-color-primary-active: var(--sp-hi) !important; --button-border-color-primary: transparent !important;
   --button-text-color-primary: var(--sp-fg) !important;
   --primary-button-background: var(--sp-hi) !important; --primary-button-color: var(--sp-fg) !important;
-  --primary-button-background-hover: var(--sp-hi2) !important; --primary-button-background-active: var(--sp-hi2) !important;
+  --primary-button-background-hover: var(--sp-hi) !important; --primary-button-background-active: var(--sp-hi) !important;
   --primary-button-border: transparent !important;
-  --accent-button-background-hover: var(--sp-hi2) !important; --accent-button-background-active: var(--sp-hi2) !important;
+  --accent-button-background-hover: var(--sp-hi) !important; --accent-button-background-active: var(--sp-hi) !important;
   --accent-button-border: transparent !important;
   --toolbarbutton-header-bordercolor: transparent !important;
   --toolbarbutton-hover-bordercolor: transparent !important; --toolbarbutton-active-bordercolor: transparent !important;

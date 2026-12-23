@@ -3361,7 +3361,8 @@ impl App {
         let Some(p) = self.about_idx else { return };
         let rows = &self.providers[p].rows.rows;
         let at = |id: &str| rows.iter().position(|r| r.id == id);
-        match at("about:open") {
+        // the version a fact: the row that opens the about is system's short form and a search's, not a row here
+        match at("about:version").or_else(|| at("about:open")) {
             Some(i) => list.push(Item::Row(p, i)),
             None => list.push(Item::Text(format!("  {}", spark_theme::lang::tr("release unknown here")), true)),
         }
@@ -4797,6 +4798,7 @@ impl App {
             && self.motion.is_none()
             && self.pending.is_none()
             && self.staged.is_none()
+            && self.first_pick_shows()
         {
             let n = self.picks().len();
             if n > 0 {
@@ -4805,6 +4807,13 @@ impl App {
                 self.sel = self.sel.min(n - 1);
             }
         }
+    }
+
+    /// The first row that can be lit shows with the page at its top. A page of facts taller than the window (about)
+    /// lights none at rest, so it opens at its top; Down lights that row and brings it into view.
+    fn first_pick_shows(&self) -> bool {
+        let items = self.items();
+        items.iter().position(|it| self.pickable_item(it)).is_none_or(|i| i < self.list_room() as usize)
     }
 
     /// An arrow while a step asks for a value (v0.172): a color's strips take it, and the prompt says the color they

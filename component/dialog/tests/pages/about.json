@@ -19,6 +19,19 @@
       "row_kind": "does"
     },
     {
+      "id": "about:version",
+      "sign": "blank",
+      "text": "version",
+      "tool": null,
+      "more": [],
+      "columns": [
+        "0.231"
+      ],
+      "children": null,
+      "group": null,
+      "row_kind": "fact"
+    },
+    {
       "id": "about:released",
       "sign": "blank",
       "text": "released",

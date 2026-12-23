@@ -9454,7 +9454,7 @@ if [ "$(uname -s)" != Darwin ]; then
     tproc 4194404 0 0; tproc 4194405 "$(id -u)" 300 /usr/lib/firefox/firefox; tproc 4194406 "$(id -u)" 200 /usr/lib/firefox/firefox -contentproc
     tproc 4194407 "$(id -u)" 1 python3 /opt/notes-sync.py; tproc 4194408 "$(id -u)" 0 /usr/bin/swaybar -b bar-0
     tproc 4194409 "$(id -u)" 0 /usr/bin/foot --server   # the terminal's one process behind every window of it
-    (SPARK_SHELL_PROC=$TP; export SPARK_SHELL_PROC; mcp_person system "$(pinit spark-dialog)" "$(rq 1 resources/read '{"uri":"spark-shell://system/rows"}')" "$(rq 2 resources/read '{"uri":"spark-shell://system/rows/check"}')" \
+    (SPARK_SHELL_PROC=$TP PANEL_VERSION_READ=1 PANEL_VERSION_NOW=0.235.1; export SPARK_SHELL_PROC PANEL_VERSION_READ PANEL_VERSION_NOW; mcp_person system "$(pinit spark-dialog)" "$(rq 1 resources/read '{"uri":"spark-shell://system/rows"}')" "$(rq 2 resources/read '{"uri":"spark-shell://system/rows/check"}')" \
         "$(rq 3 resources/read '{"uri":"spark-shell://system/rows/check/passed"}')" "$(rq 4 resources/read '{"uri":"spark-shell://system/rows/running"}')" \
         "$(rq 5 resources/read "$(jq -cn --arg u "spark-shell://system/page/$(b64u system:program:firefox)" '{uri: $u}')")" \
         "$(call 6 system_end '{"name":"sway"}')" "$(call 7 system_end '{"name":"spark-dialog"}')" "$(call 8 system_end '{"name":"udevd"}')" "$(call 9 system_end '{"name":"nosuch"}')" \
@@ -9563,6 +9563,16 @@ vfix 48 24 40; _v5=$(vsay); rm -rf "${_vd:?}"
     [ "$(rows 14 | jq -c '[.rows[] | .group] | unique')" != '[null]' ] && rows 14 | jq -e 'any(.rows[]; .id == "system:copy-details" and .tool.name == "system_copy_details") and all(.rows[]; .group == null or .group == "hardware" or .group == "operating system" or .group == "desktop")' >/dev/null \
         && rows 15 | jq -e '[.rows[] | .id] | index("system:update") != null' >/dev/null \
         && ok "system details and updates: the facts under hardware, operating system and desktop, copy details; update spark-shell" || bad "system details" "$(rows 14) $(rows 15)"
+    # v0.182 to v0.235.1 printed the release twice, v0.2350.235 for 0.235
+    [ "$(rows 14 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]')" = v0.235.1 ] \
+        && rows 15 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]' | grep -qx 'v0\.235\.1\(, released .*\)\{0,1\}' \
+        && ok "system details and updates: spark-shell's release once, v0.235.1" || bad "system release" "$(rows 14 | jq -c '.rows[] | select(.id == "system:fact:spark-shell")') $(rows 15 | jq -c '.rows[0]')"
+    # a provider pins the release while the clone stays at its commit: an update moves the clone and leaves home running
+    _pvc=$H/pvclone; rm -rf "$_pvc"; mkdir -p "$_pvc"; git -C "$_pvc" init -q; echo 0.235 > "$_pvc/v"; git -C "$_pvc" add v; git -C "$_pvc" -c user.name=t -c user.email=t@t commit -qm a
+    _pvs=$(sh -c '. "$1/src/home.sh"; REPO=$2; clone_tag() { echo "v$(cat "$REPO/v")"; }
+        PANEL_VERSION_HEAD=$(panel_head); PANEL_VERSION_NOW=$(panel_version); PANEL_VERSION_READ=1; printf "%s " "$(panel_version)"
+        echo 0.235.1 > "$REPO/v"; git -C "$REPO" -c user.name=t -c user.email=t@t commit -qam b; panel_version' sh "$REPO" "$_pvc" 2>&1)
+    [ "$_pvs" = '0.235 0.235.1' ] && ok "panel_version: a provider says the release it started at, and the new one once the clone moved (v0.235.1 read v0.235 until home restarted)" || bad "panel_version stale" "$_pvs"
     # what the section keeps follows its name (v0.153): the folder named tools moves when the section first opens, and its
     # kept package count goes; another verb moves nothing, and once there is a folder named system, one named tools is left
     _tx=$H/statenames; mkdir -p "$_tx/spark-shell/tools/space" "$_tx/spark-shell/panel"; echo kept > "$_tx/spark-shell/tools/sbom"; echo 1 > "$_tx/spark-shell/panel/tools.packages"
@@ -11335,7 +11345,8 @@ mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH
 # the facts as this clone has them: the tag's day (none in a clone without tags), the path, the count of credited projects
 _tag=$(cd "$REPO" && git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//'); _day=''
 [ -z "$_tag" ] || _day=$(cd "$REPO" && LC_ALL=C git log -1 --format=%cd --date=format:'%e %b %Y' "v$_tag" 2>/dev/null | sed 's/^ *//')
-_want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/CREDITS.md")" --arg v "$_tag" '[["about:open", "version", (if $v == "" then ["release unknown here"] else [$v] end), null, null, "about_open", "opens"]]
+_want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/CREDITS.md")" --arg v "$_tag" '[["about:open", "version", (if $v == "" then ["release unknown here"] else [$v] end), null, null, "about_open", "opens"],
+     ["about:version", "version", (if $v == "" then ["release unknown here"] else [$v] end), null, null, null, "blank"]]
     + (if $d == "" then [] else [["about:released", "released", [$d], null, null, null, "blank"]] end)
     + [["about:installed", "installed", [$p], null, null, null, "blank"],
        ["about:project", "project", ["github.com/forgewright-ai/spark-shell"], ["opens in the browser"], null, "about_site", "opens"],
@@ -11348,7 +11359,7 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
     && [ "$(jq -r '.rows[] | select(.id == "about:voice") | .key' "$H/about.json")" = '' ] \
-    && ok "provide about: the facts by id (version, released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
+    && ok "provide about: the row that opens the about for system and a search, then the facts by id (version, a fact in the about's own page, released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
 # help's keys are the ones sway binds now (v0.176): your sway config and the files it includes, in sway's order. A key
 # rebound in config.d shows its new key, an action unbound stays with no key (help says not bound, #a4-help), and a
 # key another binding takes leaves its row

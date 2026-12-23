@@ -135,6 +135,34 @@ fn the_about_page_reads_version_released_installed_then_project_license_credits(
     assert!(ys.windows(2).all(|p| p[0] < p[1]), "top to bottom in that order: {ys:?}");
 }
 
+/// The owner's report of v0.235.1: the version row wore a chevron and held the light, and Enter opened the about over
+/// itself. In the about it is a fact: the rows that can be lit are project, license, credits and help. The row that
+/// opens the about stays the section's short form, for system and a search.
+#[test]
+fn the_about_pages_version_is_a_fact_not_a_row_that_opens_the_about() {
+    let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == "about").expect("the about page");
+    let mut a = page_app("about", &rows, 600.0, 834.0);
+    a.view = spark_dialog::app::View::About;
+    a.about_idx = Some(0);
+    let lit: Vec<String> = a
+        .picks()
+        .iter()
+        .map(|it| match it {
+            spark_dialog::app::Item::Row(p, r) => a.providers[*p].rows.rows[*r].text.clone(),
+            spark_dialog::app::Item::Dest(_) => "help".into(),
+            other => format!("{other:?}"),
+        })
+        .collect();
+    assert_eq!(lit, vec!["project", "license", "credits", "help"], "the version is no row to light");
+    let s = spark_dialog::scene::build(&a, &nord(), &M, 600.0, 834.0, &[]);
+    word(&s, "version");
+    assert_eq!(
+        a.providers[0].rows.short,
+        vec!["about:open".to_string()],
+        "the short form still opens the about"
+    );
+}
+
 /// Red's condition: the fixtures hold no machine's data.
 #[test]
 fn the_pages_hold_no_machine_data() {

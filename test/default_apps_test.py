@@ -725,6 +725,16 @@ class Data(unittest.TestCase):
         page += [("--in-content-button-text-color", f) for f in ("--in-content-button-background", "--in-content-button-background-hover",
                  "--in-content-button-background-active")]
         page += [("--in-content-item-selected-text", "--in-content-item-selected")]
+        # section 6's buttons in both templates: each text on its fill, at rest, under the pointer and pressed
+        six = [("--button-text-color", f) for f in ("--button-background-color", "--button-hover-background-color",
+               "--button-active-background-color")]
+        six += [("--button-primary-text-color", f) for f in ("--button-primary-background-color",
+                "--button-primary-hover-background-color", "--button-primary-active-background-color")]
+        six += [("--button-text-color-primary", f) for f in ("--button-background-color-primary",
+                "--button-background-color-primary-hover", "--button-background-color-primary-active")]
+        six += [("--primary-button-color", f) for f in ("--primary-button-background", "--primary-button-background-hover",
+                "--primary-button-background-active")]
+        buttons = {name: css[css.index("/* 6. buttons"):css.index("/* 7. ")] for name, css in (("userChrome", chrome), ("userContent", content))}
         palettes = sorted(REPO.glob("gallery/theme/*.env")) + sorted(REPO.glob("gallery/core/*/palette.env"))
         self.assertGreaterEqual(len(palettes), 30)
         worst = {}
@@ -742,6 +752,8 @@ class Data(unittest.TestCase):
             pairs += [("ground", f, 0, share(declared(hub, f), dark), 4.5) for f in ("--color-primary-default", "--color-primary-hover", "--color-primary-pressed")]
             pairs += [(t, "hover", share(declared(hub, t), dark), steps["hover"], 4.5) for t in ("--color-primary-pressed-light",
                       "--color-primary-default-dark", "--color-critical-pressed-light", "--color-success-pressed-light", "--color-text-base-dark")]
+            pairs += [(f"{t} ({name})", f, share(declared(css, t), dark), share(declared(css, f), dark), 4.5)
+                      for name, css in buttons.items() for t, f in six]
             pairs += [("--color-success-default-light", "ground", share(declared(hub, "--color-success-default-light"), dark), 0, 3.0)]
             for text_token, fill, on, under, need in pairs:
                 ratio = apps.contrast(color(on), color(under))
