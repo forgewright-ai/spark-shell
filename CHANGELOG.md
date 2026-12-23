@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- The sign-in screen speaks the system's language, and its preview in
+  Theme matches it. The sign-in and lock cards translate every word,
+  and the date follows the language's order.
+- Display calls its lock setting "lock screen". Spanish and Portuguese
+  use one word each for sign-in, lock screen and idle.
+
 ## v0.235.1
 
 - A choice, a file or an action picked while the last action has not

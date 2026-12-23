@@ -484,6 +484,21 @@ msgstr "%A %d de %B de %Y"
 msgid "%A %d %B"
 msgstr "%A %d de %B"
 
+msgid "%A %e %B"
+msgstr "%A, %e de %B"
+
+msgid "%A, %B %e"
+msgstr "%A, %e de %B"
+
+msgid "%a %d %b"
+msgstr "%a %d %b"
+
+msgid "%e %b %Y"
+msgstr "%e %b %Y"
+
+msgid "%d %b"
+msgstr "%d %b"
+
 msgid "January"
 msgstr "enero"
 
@@ -863,7 +878,7 @@ msgid "idle and lock"
 msgstr "inactividad y bloqueo"
 
 msgid "idle screen"
-msgstr "pantalla inactiva"
+msgstr "pantalla de inactividad"
 
 msgid "screensaver"
 msgstr "salvapantallas"
@@ -1110,6 +1125,9 @@ msgstr "abrir el inicio"
 msgid "desktop"
 msgstr "escritorio"
 
+msgid "shell"
+msgstr "terminal"
+
 msgid "lock the screen"
 msgstr "bloquear la pantalla"
 
@@ -1315,6 +1333,12 @@ msgstr "el apagado no se ejecutó: %s"
 
 msgid "Type yes, or Esc to go back."
 msgstr "escribe sí, o Esc para volver."
+
+msgid "restarting."
+msgstr "reiniciando."
+
+msgid "shutting down."
+msgstr "apagando."
 
 msgid "Use a category name of 1 to 40 characters; All apps is reserved"
 msgstr "usa un nombre de categoría de 1 a 40 caracteres; «todas las aplicaciones» está reservado"
@@ -1967,6 +1991,12 @@ msgstr "deshacer"
 msgid "unlock"
 msgstr "desbloquear"
 
+msgid "locked"
+msgstr "bloqueado"
+
+msgid "unlocked"
+msgstr "desbloqueado"
+
 msgid "talk is off: the talk row of home turns it on"
 msgstr "hablar está desactivado: la fila hablar de inicio lo activa"
 
@@ -2134,7 +2164,7 @@ msgid "the pointer's settings are the mouse's and the touchpad's: spark-shell de
 msgstr "los ajustes del puntero son los del ratón y del panel táctil: spark-shell desktop mouse o touchpad"
 
 msgid "idle takes off, or nothing: the idle screen now"
-msgstr "inactivo admite off o nada: la pantalla de inactividad ahora"
+msgstr "idle admite off o nada: la pantalla de inactividad ahora"
 
 msgid "not on macOS, which has its own desktop"
 msgstr "no en macOS, que tiene su propio escritorio"
@@ -7105,7 +7135,7 @@ msgid "could not open %s"
 msgstr "no se pudo abrir %s"
 
 msgid "idle %s"
-msgstr "inactiva %s"
+msgstr "inactividad %s"
 
 msgid "lan down"
 msgstr "lan sin conexión"
@@ -7693,13 +7723,16 @@ msgid "display %s takes minutes, 0 to 999 (0: never)"
 msgstr "display %s toma minutos, de 0 a 999 (0: nunca)"
 
 msgid "idle screen %s"
-msgstr "pantalla en reposo %s"
+msgstr "pantalla de inactividad %s"
 
-msgid "idle screen %s%s %s lock %s"
-msgstr "pantalla en reposo %s%s %s lock %s"
+msgid "lock screen %s"
+msgstr "pantalla de bloqueo %s"
+
+msgid "idle screen %s%s %s lock screen %s"
+msgstr "pantalla de inactividad %s%s %s pantalla de bloqueo %s"
 
 msgid "idle screen shows %s"
-msgstr "la pantalla en reposo muestra %s"
+msgstr "la pantalla de inactividad muestra %s"
 
 msgid "keyboard %s takes one value"
 msgstr "keyboard %s toma un valor"
@@ -7739,6 +7772,9 @@ msgstr "faltan los ajustes de %s y %s (spark-shell on)"
 
 msgid "the %s screensaver"
 msgstr "el protector de pantalla %s"
+
+msgid "%s screensaver"
+msgstr "protector de pantalla %s"
 
 msgid "the art, the clock over it"
 msgstr "la imagen, el reloj encima"
@@ -11320,7 +11356,7 @@ msgid "the screen is held by %s since %s"
 msgstr "%s retiene la pantalla desde las %s"
 
 msgid "its helper is not running, so the idle screen and the lock come up as usual"
-msgstr "su ayudante no está en marcha, así que la pantalla de reposo y el bloqueo aparecen como siempre"
+msgstr "su ayudante no está en marcha, así que la pantalla de inactividad y la pantalla de bloqueo aparecen como siempre"
 
 msgid "its helper ended and was started again, %s times"
 msgstr "su ayudante terminó y se inició de nuevo, %s veces"
@@ -11598,6 +11634,12 @@ msgstr "una contraseña (sudo)"
 
 msgid "password"
 msgstr "contraseña"
+
+msgid "password, to open your passwords"
+msgstr "contraseña, para abrir tus contraseñas"
+
+msgid "answer"
+msgstr "respuesta"
 
 msgid "way back"
 msgstr "vuelta atrás"
@@ -12990,6 +13032,9 @@ msgstr "el escritorio ya tiene el tema nuevo. una terminal pedirá autorización
 msgid "the login screen is not set up"
 msgstr "la pantalla de inicio de sesión no está configurada"
 
+msgid "greetd is not running"
+msgstr "greetd no está en marcha"
+
 msgid "update the login screen theme"
 msgstr "actualizar el tema de la pantalla de inicio de sesión"
 
@@ -13015,28 +13060,49 @@ msgid "Show or hide the band for dragging the floating keyboard."
 msgstr "Muestra u oculta la barra para arrastrar el teclado flotante."
 
 msgid "sign-in, lock & idle"
-msgstr "inicio de sesión, bloqueo e inactividad"
+msgstr "inicio de sesión, pantalla de bloqueo e inactividad"
 
 msgid "theme's own"
-msgstr "del propio tema"
+msgstr "arte del tema"
+
+msgid "another theme's colors"
+msgstr "colores de otro tema"
 
 msgid "sign-in"
 msgstr "inicio de sesión"
 
+msgid "computer"
+msgstr "equipo"
+
+msgid "example"
+msgstr "ejemplo"
+
 msgid "idle"
 msgstr "inactividad"
 
+msgid "lock screen"
+msgstr "pantalla de bloqueo"
+
 msgid "applies to everyone. desktop themes stay unchanged."
-msgstr "para todos. los temas personales no cambian."
+msgstr "se aplica a todos. los temas del escritorio no cambian."
 
 msgid "run spark-shell on login before changing system appearance"
 msgstr "ejecuta spark-shell on login antes de cambiar la apariencia del sistema"
 
+msgid "could not save system appearance."
+msgstr "no se pudo guardar la apariencia del sistema."
+
 msgid "choose sign-in, lock & idle in theme"
-msgstr "elige inicio de sesión, bloqueo e inactividad en tema"
+msgstr "elige inicio de sesión, pantalla de bloqueo e inactividad en configuración > apariencia > tema"
 
 msgid "sign-in, lock & idle for everyone on this device"
-msgstr "inicio de sesión, bloqueo e inactividad para todos en este dispositivo"
+msgstr "inicio de sesión, pantalla de bloqueo e inactividad para todos en este dispositivo"
+
+msgid "apply system appearance"
+msgstr "aplicar la apariencia del sistema"
+
+msgid "Apply one reviewed appearance for sign-in, lock and idle. Requires a local administrator."
+msgstr "Aplica una apariencia revisada al inicio de sesión, la pantalla de bloqueo y la inactividad. Requiere un administrador local."
 
 msgid "appearance changed or unavailable; reopen and try again"
 msgstr "la apariencia cambió o no está disponible; vuelve a abrir e inténtalo de nuevo"
@@ -13045,7 +13111,7 @@ msgid "desktop updated. system unchanged"
 msgstr "solo cambió tu tema personal"
 
 msgid "updated for everyone. desktop themes unchanged"
-msgstr "guardado para todos. temas personales sin cambios"
+msgstr "guardado para todos. temas del escritorio sin cambios"
 
 msgid "change not confirmed; check the selection and retry"
 msgstr "sin confirmar; revisa la selección y vuelve a intentar"
