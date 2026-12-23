@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
 # sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_SIDE_MOST LOCK_WAIT POINTER_SPEEDS
-# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
+# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET CONSOLE_COLORS KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
 on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
 runtime_dir() {
@@ -956,11 +956,14 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     # shell under it is open to whoever sits there. One that never came up keeps its shell, for the reason to be read
     [ "$st" = 0 ] || [ $(( $(date +%s) - _started )) -lt 10 ] || st=0
     if [ "${TERM:-}" = linux ]; then   # a desktop that ran: the console blank as the login screen comes back; one that never came up: the cursor back alone
-        if [ "$st" != 0 ]; then printf '\033[?25h'
+        if [ "$st" != 0 ]; then   # the shell's own colors, not the login's ground: these words are to be read
+            [ ! -r "$CONSOLE_COLORS" ] || cat "$CONSOLE_COLORS"
+            printf '\033[2J\033[H\033[?25h'
         elif login_console_ground; then printf '\033[2J\033[H\033[?25l'
         else printf '\033[2J\033[H\033[?25h'; fi
         CURSOR_AWAY=''
     fi
+    [ "$st" = 0 ] || desktop_lost "$log_dir/$WM_NAME.log"
     exit "$st"
 }
 

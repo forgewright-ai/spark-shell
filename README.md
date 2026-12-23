@@ -104,7 +104,9 @@ before `spark-shell on`. On Debian 13, as root:
 
 Then set up the parts one at a time: `spark-shell on desktop`, and once
 the desktop opens at a login on tty1, `spark-shell on login` and
-`spark-shell quiet boot on`.
+`spark-shell quiet boot on`. Both hold back where they find no working
+graphics driver, and `spark-shell check` says so. Neither sees every
+fault: a card can take a driver and still show nothing.
 
 No sound card after that: `spark-shell check` says when the chip is
 there and its firmware is the likely cause. Where backports has none for
@@ -120,8 +122,9 @@ Sign in there and go back to a machine that starts in text:
     spark-shell quiet boot off
     sudo reboot
 
-Where no console opens, do the same by hand from a rescue system, as
-root inside the installed one:
+Where no console opens, press Esc in the first two seconds of the boot
+for GRUB's menu and take the recovery entry under Advanced options, or
+start a rescue system. Then by hand, as root inside the installed one:
 
     rm /etc/default/grub.d/zz-spark-shell-quiet.cfg
     update-grub

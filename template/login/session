@@ -22,4 +22,26 @@ if [ -t 1 ] && [ -r /@LOGIN_ETC@/foot.ini ]; then
     [ "${#ground}" != 6 ] || printf '\033]P0%s' "$ground"
 fi
 printf '\033[2J\033[H\033[?25l'
-exec sway -c /@LOGIN_ETC@/sway.conf >"$XDG_RUNTIME_DIR/login.log" 2>&1
+# sway runs under this script, so a screen it could not start says so in
+# words. greetd's own signal reaches it, and it keeps tty1 as its input.
+started=$(date +%s)
+exec 3<&0
+sway -c /@LOGIN_ETC@/sway.conf <&3 3<&- >"$XDG_RUNTIME_DIR/login.log" 2>&1 &
+sway=$!
+ended=''
+trap 'ended=1; kill "$sway" 2>/dev/null' TERM HUP INT
+st=0
+wait "$sway" || st=$?
+while kill -0 "$sway" 2>/dev/null; do wait "$sway" || st=$?; done
+[ -z "$ended" ] || exit "$st"
+[ "$st" != 0 ] && [ $(($(date +%s) - started)) -lt 10 ] || exit "$st"
+printf '\033]R\033[2J\033[H\033[?25h'
+cat /@LOGIN_ETC@/lost
+printf '\n'
+grep -E '\[ERROR\]|rror:' "$XDG_RUNTIME_DIR/login.log" | tail -3 | cut -c1-200
+# held until a key: greetd would start it over and over, and then give up
+if [ -t 0 ]; then
+    printf '\n[Enter] '
+    read -r _ || :
+fi
+exit "$st"

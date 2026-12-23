@@ -14,6 +14,13 @@
 - A laptop with Intel sound hardware and no sound card: the sound page
   and check name its firmware as the likely cause, with the package to
   install. Nothing is fetched for you.
+- The login screen and quiet boot are not turned on over a graphics card
+  this machine has no working driver for: the row says what is missing
+  and how to get it, and check says it too.
+- A desktop or a login screen that does not start leaves its reason and
+  the way back to a text console on the screen, not a blank one.
+- Quiet boot on GRUB waits two seconds with the menu hidden: Esc opens
+  it. It started at once before, and UEFI machines could not reach it.
 
 ## v0.234.1
 

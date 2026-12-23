@@ -291,6 +291,8 @@ fi
 . "$REPO/src/font.sh"
 # shellcheck source=src/quiet.sh
 . "$REPO/src/quiet.sh"
+# shellcheck source=src/graphics.sh
+. "$REPO/src/graphics.sh"
 # shellcheck source=src/setup.sh
 . "$REPO/src/setup.sh"
 # shellcheck source=src/plan.sh
