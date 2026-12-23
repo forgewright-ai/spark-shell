@@ -4,6 +4,7 @@ is taken back. No browser runs: the folders are made as Firefox 162 and Thunderb
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import sys
@@ -490,6 +491,37 @@ class Data(unittest.TestCase):
         for file in (REPO / "template/default-apps").glob("*.css"):
             self.assertNotIn("about:blank", file.read_text())
             self.assertNotRegex(file.read_text(), r"@import|url\((?!\")|https?:")
+
+    def test_thunderbird_s_own_pages_take_the_page_and_its_parts(self):
+        """Each page Thunderbird draws with the window's tokens also gets the page ground, else a white page holds dark
+        fields: account setup, add-ons and import too."""
+        text = (REPO / "template/default-apps/thunderbird.userContent.css").read_text(encoding="ascii")
+        pages = ("about:preferences", "about:addressbook", "about:accountsettings", "about:accountsetup", "about:addons", "about:import")
+        blocks = {}
+        for chunk in text.split("@-moz-document ")[1:]:
+            head, _, body = chunk.partition("{")
+            for page in re.findall(r'url-prefix\("([^"]+)"\)', head):
+                blocks.setdefault(page, []).append(body)
+        for page in pages:
+            with self.subTest(page=page):
+                every = "".join(blocks.get(page, []))
+                self.assertIn("--in-content-page-background: var(--sp-bg)", every)
+                self.assertIn("html, body { background-color: @BG@ !important; color: @FG@ !important; }", every)
+                for role in ("--in-content-primary-button-background", "--in-content-primary-button-text-color", "--link-color",
+                             "--in-content-accent-color", "--in-content-border-color", "--in-content-deemphasized-text"):
+                    self.assertRegex(every, re.escape(role) + r": var\(--sp-(fg|soft|line|hi)\) !important")
+        setup = "".join(blocks["about:accountsetup"])
+        self.assertIn(".content-blocking-category.selected", setup)
+        self.assertNotRegex(setup, r"#45a1ff|rgba\(")
+
+    def test_each_app_s_look_in_a_dark_and_a_light_palette(self):
+        for colors in (DARK, LIGHT):
+            dress = apps.Dress("thunderbird", REPO / "template/default-apps", dict(zip(("bg", "fg", "accent"), colors)), "")
+            texts = dress.files()
+            content = texts[next(p for p in texts if p.endswith("userContent.css"))]
+            self.assertNotRegex(content, "@[A-Z]+@")
+            self.assertIn(f"html, body {{ background-color: {colors[0]} !important; color: {colors[1]} !important; }}", content)
+            self.assertIn(f"border-color: {colors[2]} !important", content)
 
 
 if __name__ == "__main__":

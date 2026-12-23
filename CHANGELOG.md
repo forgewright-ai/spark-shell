@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- Thunderbird's account setup, add-ons and import pages follow the theme.
+  Before, account setup showed a white page with dark fields and buttons.
+
 ## v0.235.1
 
 - A choice, a file or an action picked while the last action has not

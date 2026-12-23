@@ -1,5 +1,5 @@
-/* Thunderbird's settings, address book and account pages: the window's look, for those pages alone */
-@-moz-document url-prefix("about:preferences"), url-prefix("about:addressbook"), url-prefix("about:accountsettings"), url-prefix("chrome://messenger/content/multimessageview.xhtml") {
+/* Thunderbird's settings, address book, account, account setup, add-ons and import pages: the window's look, for those pages alone */
+@-moz-document url-prefix("about:preferences"), url-prefix("about:addressbook"), url-prefix("about:accountsettings"), url-prefix("about:accountsetup"), url-prefix("about:addons"), url-prefix("about:import"), url-prefix("chrome://messenger/content/multimessageview.xhtml") {
 /* Three colors come in: the ground, the text and the accent. Every other one is mixed from them.
    No font, no size, no light or dark. */
 
@@ -201,6 +201,15 @@ li[data-server-type] > .container > .icon { --icon-color: var(--sp-dim) !importa
   --toolbar-button-hover-border-color: transparent !important; --toolbar-button-active-border-color: transparent !important;
   --toolbarbutton-hover-background: var(--sp-hover) !important; --toolbar-button-hover-background-color: var(--sp-hover) !important;
   --toolbarbutton-icon-fill-attention: var(--sp-acc) !important;
+  /* the in-content pages' own button, field and text roles, else the system's accent with its own text color */
+  --in-content-primary-button-background: var(--sp-hi) !important; --in-content-primary-button-text-color: var(--sp-fg) !important;
+  --in-content-primary-button-background-hover: var(--sp-hi2) !important; --in-content-primary-button-background-active: var(--sp-hi2) !important;
+  --in-content-button-background: var(--sp-hover) !important; --in-content-button-text-color: var(--sp-fg) !important;
+  --in-content-button-background-hover: var(--sp-hi) !important; --in-content-button-background-active: var(--sp-hi2) !important;
+  --in-content-border-color: var(--sp-line) !important; --in-content-deemphasized-text: var(--sp-soft) !important;
+  --in-content-accent-color: var(--sp-fg) !important; --in-content-focus-outline-color: var(--sp-acc) !important;
+  --in-content-item-hover: var(--sp-hover) !important; --in-content-item-selected: var(--sp-hi) !important;
+  --in-content-item-selected-text: var(--sp-fg) !important;
 }
 
 /* 7. the three-pane header bars: on the ground, with a hairline under them and no shade */
@@ -337,7 +346,15 @@ progress, .progressmeter-statusbar { accent-color: var(--sp-acc) !important; }
   }
 }
 
-/* the settings, address book and account pages: their page ground, which the scoped chrome tokens do not reach */
-@-moz-document url-prefix("about:preferences"), url-prefix("about:addressbook"), url-prefix("about:accountsettings") {
+/* the settings, address book, account, account setup, add-ons and import pages: their page ground, which the scoped chrome tokens do not reach */
+@-moz-document url-prefix("about:preferences"), url-prefix("about:addressbook"), url-prefix("about:accountsettings"), url-prefix("about:accountsetup"), url-prefix("about:addons"), url-prefix("about:import") {
   html, body { background-color: @BG@ !important; color: @FG@ !important; }
+}
+
+/* account setup: the choices and the add-on note are drawn in fixed grays and blue, not in roles */
+@-moz-document url-prefix("about:accountsetup") {
+  .content-blocking-category, #installAddonInfo {
+    background-color: color-mix(in srgb, @FG@ 5%, @BG@) !important; border-color: color-mix(in srgb, @FG@ 11%, @BG@) !important;
+  }
+  .content-blocking-category.selected { background-color: color-mix(in srgb, @FG@ 12%, @BG@) !important; border-color: @ACCENT@ !important; }
 }
