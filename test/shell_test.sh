@@ -11980,6 +11980,16 @@ else
     _st=0; _o=$(LC on login --yes 2>&1) || _st=$?
     [ "$_st" -eq 0 ] && grep -qxF 'output "BOE 0x0BCA Unknown" position -1920 0' "$le/screens.conf" && ! grep -q mirror "$le/screens.conf" \
         && ok "Void: on login writes your screens into the login's screens.conf, the output lines alone (#116)" || bad "login screens" "st=$_st $_o $(cat "$le/screens.conf" 2>&1)"
+    # a program the screen runs is put in place by a rename (root_swap), never written over: Linux refuses a write to a
+    # running binary, and a running one keeps its file. run made to differ, a link held to it, on login again: the link
+    # keeps the old bytes, run is another file with the new, and no .spark-shell-new is left (lost in #431, #454)
+    printf '\n# stale\n' >> "$le/run"; ln -f "$le/run" "$H/run.held"
+    _st=0; _o=$(LC on login --yes 2>&1) || _st=$?
+    _ri=$(ls -i "$le/run" | awk '{ print $1 }'); _hi=$(ls -i "$H/run.held" | awk '{ print $1 }')
+    [ "$_st" -eq 0 ] && [ "$_ri" != "$_hi" ] && grep -q '^# stale$' "$H/run.held" && ! grep -q '^# stale$' "$le/run" && [ -x "$le/run" ] \
+        && [ -z "$(find "$le" "$ll" -name '*.spark-shell-new')" ] \
+        && ok "Void: the screen's programs are replaced by a rename, never written over (Linux refuses a write to a running binary)" || bad "void swap" "st=$_st $_ri $_hi $(ls -la "$le" "$ll" 2>&1)"
+    rm -f "$H/run.held"
     grep -q '^user = "_greeter"$' "$H/root/etc/greetd/config.toml" && grep -q '^command = "/etc/spark-shell/login/session"$' "$H/root/etc/greetd/config.toml" && grep -q agreety "$H/root/etc/greetd/config.toml.spark-shell-orig" \
         && ok "Void: greetd's config.toml is ours (the session as _greeter), the package's kept" || bad "void greetd conf" "$(cat "$H/root/etc/greetd/config.toml")"
     # the vault's door (A2): with gnome-keyring installed, greetd's PAM takes the keyring's module where its stack has none,
