@@ -1575,6 +1575,10 @@ else
     st=0; out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1) || st=$?
     [ "$st" = 1 ] && printf '%s\n' "$out" | grep -qx 'spark-shell: the desktop did not start\.' && printf '%s\n' "$out" | grep -q '^  .*Failed to create renderer$' && printf '%s\n' "$out" | grep -qx '  spark-shell quiet boot off  .*' \
         && printf '%s\n' "$out" | grep -qxF "  All it said: $HOME/.local/state/spark-shell/sway.log" && ok "desktop: a sway that never came up: its last error, the log and the way out are on the console, never a blank screen" || bad "desktop lost" "st=$st $out"
+    printf '#!/bin/sh\nprintf "00:00:00.002 [ERROR] output \\033]0;evil\\007\\033[2Jname\\177 gone\\n" >&2\nexit 1\n' > "$H/.local/bin/sway"
+    st=0; out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1) || st=$?
+    [ "$st" = 1 ] && printf '%s\n' "$out" | grep -qxF '  00:00:00.002 [ERROR] output ]0;evil[2Jname gone' && grep -q "$(printf '\033')" "$HOME/.local/state/spark-shell/sway.log" \
+        && ok "desktop: a sway that never came up: its error is on the console with no control character of its own" || bad "desktop lost scrub" "st=$st $(printf '%s\n' "$out" | grep -F '[ERROR]' | od -c | head -5)"
     mv "$H/sway.keep" "$H/.local/bin/sway"
     _ttyroot=$(tmpd); mkdir -p "$_ttyroot/etc/spark-shell/login" "$_ttyroot/etc/greetd"
     printf '# rendered by spark-shell from templates/login/config.toml\n' > "$_ttyroot/etc/greetd/config.toml"
@@ -12154,6 +12158,12 @@ sed "s|@LOGIN_ETC@|${ls_d#/}|g" "$REPO/template/login/session" > "$ls_d/session"
 st=0; out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session" < /dev/null 2>&1) || st=$?
 [ "$st" = 1 ] && printf '%s\n' "$out" | grep -q 'spark-shell: the login screen did not start\.$' && printf '%s\n' "$out" | grep -q 'Failed to create renderer$' && printf '%s' "$out" | od -An -c | tr -s ' \n' ' ' | grep -qF '033 [ ? 2 5 h' \
     && ok "template/login/session: a sway that never came up leaves its words, sway's last error and the cursor on tty1" || bad "login session lost" "st=$st $out"
+# a name from outside in sway's error: its escape and its C1 character stay off tty1, the words, a tab and an accent stay
+printf '#!/bin/sh\nprintf "00:00:00.002 [ERROR] output \\033]0;evil\\007\\033[2Jna\\302\\302\\233\\233me\\tgone\\177 caf\\303\\251\\n" >&2\nexit 1\n' > "$ls_d/bin/sway"
+st=0; out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session" < /dev/null 2>&1) || st=$?
+_lsl=$(printf '%s\n' "$out" | grep -F '[ERROR]') || _lsl=''
+[ "$st" = 1 ] && [ "$_lsl" = "$(printf '00:00:00.002 [ERROR] output ]0;evil[2Jname\tgone caf\303\251')" ] && grep -q "$(printf '\033')" "$ls_d/run/login.log" \
+    && ok "template/login/session: sway's error reaches tty1 with no control character of its own, a tab and an accent kept" || bad "login session lost scrub" "st=$st $(printf '%s' "$_lsl" | od -c | head -5)"
 if "$fixture_python" - "$ls_d" <<'PY'
 import os, pathlib, pty, select, signal, subprocess, sys, time
 root = pathlib.Path(sys.argv[1])

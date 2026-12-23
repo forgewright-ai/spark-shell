@@ -38,7 +38,8 @@ while kill -0 "$sway" 2>/dev/null; do wait "$sway" || st=$?; done
 printf '\033]R\033[2J\033[H\033[?25h'
 cat /@LOGIN_ETC@/lost
 printf '\n'
-grep -E '\[ERROR\]|rror:' "$XDG_RUNTIME_DIR/login.log" | tail -3 | cut -c1-200
+# a line of sway's log can hold a window's or an output's own name: no control character of it reaches tty1
+grep -E '\[ERROR\]|rror:' "$XDG_RUNTIME_DIR/login.log" | tail -3 | LC_ALL=C awk '{ while (gsub(/[\001-\010\013-\037\177]|\302[\200-\237]/, "")) ; print }' | cut -c1-200
 # held until a key: greetd would start it over and over, and then give up
 if [ -t 0 ]; then
     printf '\n[Enter] '
