@@ -3809,7 +3809,7 @@ msgstr "o pareamento expirou"
 msgid "the Bluetooth bus restarted; choose the device again"
 msgstr "o barramento do Bluetooth foi reiniciado; escolha o dispositivo de novo"
 
-msgid "Bluetooth restarted; choose the device again"
+msgid "bluetooth restarted; choose the device again"
 msgstr "o Bluetooth foi reiniciado; escolha o dispositivo de novo"
 
 msgid "the chosen device is missing or belongs to more than one adapter"
@@ -3818,7 +3818,7 @@ msgstr "o dispositivo escolhido não existe ou pertence a mais de um adaptador"
 msgid "the native Bluetooth bus identity is unavailable"
 msgstr "a identidade do barramento Bluetooth nativo não está disponível"
 
-msgid "Bluetooth restarted; refresh the devices"
+msgid "bluetooth restarted; refresh the devices"
 msgstr "o Bluetooth foi reiniciado; atualize os dispositivos"
 
 msgid "the selected Bluetooth target changed or disappeared; refresh the devices"
@@ -3827,7 +3827,7 @@ msgstr "o dispositivo Bluetooth selecionado mudou ou desapareceu; atualize os di
 msgid "choose a supported Bluetooth operation"
 msgstr "escolha uma operação de Bluetooth compatível"
 
-msgid "Bluetooth power is on or off"
+msgid "bluetooth power is on or off"
 msgstr "o Bluetooth está ativado ou desativado"
 
 msgid "pairing declined"
@@ -3851,8 +3851,8 @@ msgstr "o dispositivo foi pareado; o cancelamento interrompeu a confiança e a c
 msgid "choose a Bluetooth device first"
 msgstr "escolha primeiro um dispositivo Bluetooth"
 
-msgid "Bluetooth operation interrupted; refresh the devices"
-msgstr "Operação de Bluetooth interrompida; atualize os dispositivos"
+msgid "bluetooth operation interrupted; refresh the devices"
+msgstr "operação de Bluetooth interrompida; atualize os dispositivos"
 
 msgid "selected Bluetooth adapter off"
 msgstr "adaptador Bluetooth selecionado desligado"
@@ -3872,11 +3872,11 @@ msgstr "dispositivo Bluetooth selecionado desconectado"
 msgid "selected Bluetooth device connected"
 msgstr "dispositivo Bluetooth selecionado conectado"
 
-msgid "Bluetooth discovery refreshed"
-msgstr "Busca de Bluetooth atualizada"
+msgid "bluetooth discovery refreshed"
+msgstr "busca de Bluetooth atualizada"
 
-msgid "Bluetooth pairing failed; check the native service and permissions"
-msgstr "O pareamento Bluetooth falhou; verifique o serviço nativo e as permissões"
+msgid "bluetooth pairing failed; check the native service and permissions"
+msgstr "o pareamento Bluetooth falhou; verifique o serviço nativo e as permissões"
 
 msgid "pairing needs the native Python D-Bus bindings (spark-shell on desktop)"
 msgstr "o pareamento precisa das ligações D-Bus nativas do Python (spark-shell on desktop)"
@@ -3887,7 +3887,7 @@ msgstr "o pareamento não terminou"
 msgid "the native Bluetooth operation could not be confirmed"
 msgstr "não foi possível confirmar a operação de Bluetooth nativa"
 
-msgid "Bluetooth discovery changed; refresh the devices"
+msgid "bluetooth discovery changed; refresh the devices"
 msgstr "a descoberta de Bluetooth mudou; atualize os dispositivos"
 
 msgid "turn on a Bluetooth adapter before discovery"
@@ -3911,7 +3911,7 @@ msgstr "o serviço de Bluetooth nativo negou a permissão"
 msgid "pairing finished, but its device identity could not be confirmed"
 msgstr "o pareamento terminou, mas não foi possível confirmar a identidade do dispositivo"
 
-msgid "Bluetooth changed, but native readback was unavailable"
+msgid "bluetooth changed, but native readback was unavailable"
 msgstr "o Bluetooth mudou, mas a leitura nativa não estava disponível"
 
 msgid "the Bluetooth target disappeared before readback"
@@ -6764,20 +6764,20 @@ msgstr "uma senha nunca vai no endereço"
 msgid "native firewall authentication was cancelled"
 msgstr "a autenticação do firewall nativo foi cancelada"
 
-msgid "Current native policy adopted as a new baseline. Interrupted intent remains unconfirmed; historical undo is unavailable. No native policy was changed."
-msgstr "Política nativa atual adotada como nova base. A intenção interrompida continua não confirmada; o desfazer histórico não está disponível. Nenhuma política nativa foi alterada."
+msgid "current native policy adopted as a new baseline. interrupted intent remains unconfirmed; historical undo is unavailable. no native policy was changed."
+msgstr "política nativa atual adotada como nova base. a intenção interrompida continua não confirmada; o desfazer histórico não está disponível. nenhuma política nativa foi alterada."
 
-msgid "Native firewall absence verified; interrupted intent retained as unresolved history. No policy was activated."
-msgstr "Ausência do firewall nativo verificada; a intenção interrompida fica como histórico não resolvido. Nenhuma política foi ativada."
+msgid "native firewall absence verified; interrupted intent retained as unresolved history. no policy was activated."
+msgstr "ausência do firewall nativo verificada; a intenção interrompida fica como histórico não resolvido. nenhuma política foi ativada."
 
-msgid "Previous managed firewall policy verified."
-msgstr "Política anterior do firewall gerenciado verificada."
+msgid "previous managed firewall policy verified."
+msgstr "política anterior do firewall gerenciado verificada."
 
-msgid "Managed firewall policy confirmed."
-msgstr "Política do firewall gerenciado confirmada."
+msgid "managed firewall policy confirmed."
+msgstr "política do firewall gerenciado confirmada."
 
-msgid "Managed firewall trial applied; confirm before the recovery timer expires."
-msgstr "Teste do firewall gerenciado aplicado; confirme antes que o temporizador de recuperação expire."
+msgid "managed firewall trial applied; confirm before the recovery timer expires."
+msgstr "teste do firewall gerenciado aplicado; confirme antes que o temporizador de recuperação expire."
 
 msgid "native firewall work could not be verified"
 msgstr "o trabalho do firewall nativo não pôde ser verificado"

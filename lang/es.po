@@ -3805,8 +3805,8 @@ msgstr "se agotó el tiempo del emparejamiento"
 msgid "the Bluetooth bus restarted; choose the device again"
 msgstr "el bus de Bluetooth se reinició; elige el dispositivo de nuevo"
 
-msgid "Bluetooth restarted; choose the device again"
-msgstr "Bluetooth se reinició; elige el dispositivo de nuevo"
+msgid "bluetooth restarted; choose the device again"
+msgstr "bluetooth se reinició; elige el dispositivo de nuevo"
 
 msgid "the chosen device is missing or belongs to more than one adapter"
 msgstr "el dispositivo elegido falta o pertenece a más de un adaptador"
@@ -3814,8 +3814,8 @@ msgstr "el dispositivo elegido falta o pertenece a más de un adaptador"
 msgid "the native Bluetooth bus identity is unavailable"
 msgstr "la identidad del bus de Bluetooth nativo no está disponible"
 
-msgid "Bluetooth restarted; refresh the devices"
-msgstr "Bluetooth se reinició; actualiza los dispositivos"
+msgid "bluetooth restarted; refresh the devices"
+msgstr "bluetooth se reinició; actualiza los dispositivos"
 
 msgid "the selected Bluetooth target changed or disappeared; refresh the devices"
 msgstr "el dispositivo Bluetooth elegido cambió o desapareció; actualiza los dispositivos"
@@ -3823,8 +3823,8 @@ msgstr "el dispositivo Bluetooth elegido cambió o desapareció; actualiza los d
 msgid "choose a supported Bluetooth operation"
 msgstr "elige una operación de Bluetooth compatible"
 
-msgid "Bluetooth power is on or off"
-msgstr "Bluetooth está encendido o apagado"
+msgid "bluetooth power is on or off"
+msgstr "bluetooth está encendido o apagado"
 
 msgid "pairing declined"
 msgstr "emparejamiento rechazado"
@@ -3847,8 +3847,8 @@ msgstr "el dispositivo se emparejó; al cancelar se detuvieron la confianza y la
 msgid "choose a Bluetooth device first"
 msgstr "elige primero un dispositivo Bluetooth"
 
-msgid "Bluetooth operation interrupted; refresh the devices"
-msgstr "Operación de Bluetooth interrumpida; actualiza los dispositivos"
+msgid "bluetooth operation interrupted; refresh the devices"
+msgstr "operación de Bluetooth interrumpida; actualiza los dispositivos"
 
 msgid "selected Bluetooth adapter off"
 msgstr "adaptador Bluetooth elegido apagado"
@@ -3868,11 +3868,11 @@ msgstr "dispositivo Bluetooth elegido desconectado"
 msgid "selected Bluetooth device connected"
 msgstr "dispositivo Bluetooth elegido conectado"
 
-msgid "Bluetooth discovery refreshed"
-msgstr "Búsqueda de Bluetooth actualizada"
+msgid "bluetooth discovery refreshed"
+msgstr "búsqueda de Bluetooth actualizada"
 
-msgid "Bluetooth pairing failed; check the native service and permissions"
-msgstr "Falló el emparejamiento Bluetooth; revisa el servicio nativo y los permisos"
+msgid "bluetooth pairing failed; check the native service and permissions"
+msgstr "falló el emparejamiento Bluetooth; revisa el servicio nativo y los permisos"
 
 msgid "pairing needs the native Python D-Bus bindings (spark-shell on desktop)"
 msgstr "el emparejamiento necesita los enlaces D-Bus nativos de Python (spark-shell on desktop)"
@@ -3883,7 +3883,7 @@ msgstr "el emparejamiento no terminó"
 msgid "the native Bluetooth operation could not be confirmed"
 msgstr "no se pudo confirmar la operación de Bluetooth nativa"
 
-msgid "Bluetooth discovery changed; refresh the devices"
+msgid "bluetooth discovery changed; refresh the devices"
 msgstr "la detección de Bluetooth cambió; actualiza los dispositivos"
 
 msgid "turn on a Bluetooth adapter before discovery"
@@ -3907,8 +3907,8 @@ msgstr "el servicio de Bluetooth nativo denegó el permiso"
 msgid "pairing finished, but its device identity could not be confirmed"
 msgstr "el emparejamiento terminó, pero no se pudo confirmar la identidad del dispositivo"
 
-msgid "Bluetooth changed, but native readback was unavailable"
-msgstr "Bluetooth cambió, pero la lectura nativa no estaba disponible"
+msgid "bluetooth changed, but native readback was unavailable"
+msgstr "bluetooth cambió, pero la lectura nativa no estaba disponible"
 
 msgid "the Bluetooth target disappeared before readback"
 msgstr "el dispositivo Bluetooth desapareció antes de la lectura"
@@ -6760,20 +6760,20 @@ msgstr "una contraseña nunca va en la dirección"
 msgid "native firewall authentication was cancelled"
 msgstr "se canceló la autenticación del cortafuegos nativo"
 
-msgid "Current native policy adopted as a new baseline. Interrupted intent remains unconfirmed; historical undo is unavailable. No native policy was changed."
-msgstr "Política nativa actual adoptada como nueva base. La intención interrumpida sigue sin confirmar; el deshacer histórico no está disponible. No se cambió ninguna política nativa."
+msgid "current native policy adopted as a new baseline. interrupted intent remains unconfirmed; historical undo is unavailable. no native policy was changed."
+msgstr "política nativa actual adoptada como nueva base. la intención interrumpida sigue sin confirmar; el deshacer histórico no está disponible. no se cambió ninguna política nativa."
 
-msgid "Native firewall absence verified; interrupted intent retained as unresolved history. No policy was activated."
-msgstr "Ausencia del cortafuegos nativo verificada; la intención interrumpida se conserva como historial sin resolver. No se activó ninguna política."
+msgid "native firewall absence verified; interrupted intent retained as unresolved history. no policy was activated."
+msgstr "ausencia del cortafuegos nativo verificada; la intención interrumpida se conserva como historial sin resolver. no se activó ninguna política."
 
-msgid "Previous managed firewall policy verified."
-msgstr "Política anterior del cortafuegos gestionado verificada."
+msgid "previous managed firewall policy verified."
+msgstr "política anterior del cortafuegos gestionado verificada."
 
-msgid "Managed firewall policy confirmed."
-msgstr "Política del cortafuegos gestionado confirmada."
+msgid "managed firewall policy confirmed."
+msgstr "política del cortafuegos gestionado confirmada."
 
-msgid "Managed firewall trial applied; confirm before the recovery timer expires."
-msgstr "Prueba del cortafuegos gestionado aplicada; confirma antes de que venza el temporizador de recuperación."
+msgid "managed firewall trial applied; confirm before the recovery timer expires."
+msgstr "prueba del cortafuegos gestionado aplicada; confirma antes de que venza el temporizador de recuperación."
 
 msgid "native firewall work could not be verified"
 msgstr "no se pudo verificar el trabajo del cortafuegos nativo"

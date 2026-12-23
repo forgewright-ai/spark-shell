@@ -58,7 +58,7 @@ class Devices:
 
     def snapshot(self):
         if str(self.bus.get_name_owner("org.bluez")) != self.owner:
-            raise DeviceFailure("Bluetooth restarted; refresh the devices")
+            raise DeviceFailure("bluetooth restarted; refresh the devices")
         objects = self.call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
         adapters, devices = [], []
         def ref(kind, values):
@@ -77,7 +77,7 @@ class Devices:
                 continue
             adapter = by_path.get(str(value.get("Adapter")))
             if adapter is None:
-                raise DeviceFailure("Bluetooth discovery changed; refresh the devices", "unconfirmed")
+                raise DeviceFailure("bluetooth discovery changed; refresh the devices", "unconfirmed")
             address = str(value["Address"])
             devices.append({"id": ref("bt", [self.bus_id, self.owner, adapter["id"], str(path), address, str(value.get("AddressType", ""))]),
                 "path": str(path), "adapter": adapter["id"], "adapter_path": adapter["path"],
@@ -107,7 +107,7 @@ class Devices:
                 raise DeviceFailure("turn on a Bluetooth adapter before discovery")
             time.sleep(8)
             self.snapshot()
-            return {"status": "succeeded", "receipt": tr("Bluetooth discovery refreshed")}
+            return {"status": "succeeded", "receipt": tr("bluetooth discovery refreshed")}
         finally:
             for path in started:
                 try:
@@ -119,7 +119,7 @@ class Devices:
         if action not in ("connect", "disconnect", "remove", "pair", "power"):
             raise DeviceFailure("choose a supported Bluetooth operation")
         if action == "power" and value not in ("on", "off"):
-            raise DeviceFailure("Bluetooth power is on or off")
+            raise DeviceFailure("bluetooth power is on or off")
         item = self.selected(target, action == "power")
         item = self.selected(target, action == "power")
         if action == "pair":
@@ -151,7 +151,7 @@ class Devices:
             try:
                 current = self.snapshot()["adapters" if action == "power" else "devices"]
             except Exception as exc:
-                raise DeviceFailure("Bluetooth changed, but native readback was unavailable", "unconfirmed") from exc
+                raise DeviceFailure("bluetooth changed, but native readback was unavailable", "unconfirmed") from exc
             matches = [d for d in current if d["id"] == target]
             if action == "remove":
                 done = not matches or not (matches[0]["paired"] or matches[0]["trusted"] or matches[0]["connected"])
@@ -325,7 +325,7 @@ def pair(address, folder=None, adapter=None, owner=None, expected=None, bus_id=N
     if bus_id and str(dbus.Interface(bus.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus"), "org.freedesktop.DBus").GetId(timeout=5)) != bus_id:
         raise Rejected("the Bluetooth bus restarted; choose the device again")
     if owner and str(bus.get_name_owner("org.bluez")) != owner:
-        raise Rejected("Bluetooth restarted; choose the device again")
+        raise Rejected("bluetooth restarted; choose the device again")
     destination = owner or "org.bluez"
     objects = dbus.Interface(bus.get_object(destination, "/"), "org.freedesktop.DBus.ObjectManager").GetManagedObjects()
     paths = [path for path, interfaces in objects.items()
@@ -508,7 +508,7 @@ def main():
         except (DeviceFailure, Rejected) as exc:
             print(json.dumps({"status": getattr(exc, "status", "failed"), "receipt": tr(str(exc))}))   # BlueZ is told the English, the person reads the language
         except (KeyboardInterrupt, InterruptedError):
-            print(json.dumps({"status": "cancelled" if args.action in ("list", "scan") else "unconfirmed", "receipt": tr("Bluetooth operation interrupted; refresh the devices")}))
+            print(json.dumps({"status": "cancelled" if args.action in ("list", "scan") else "unconfirmed", "receipt": tr("bluetooth operation interrupted; refresh the devices")}))
         except Exception:
             print(json.dumps({"status": "unconfirmed", "receipt": tr("bluetooth is not available: no service is running")}))
         return 1
@@ -528,7 +528,7 @@ def main():
     except (Rejected, OSError) as exc:
         print(tr(str(exc)), file=sys.stderr)
     except Exception:
-        print(tr("Bluetooth pairing failed; check the native service and permissions"), file=sys.stderr)
+        print(tr("bluetooth pairing failed; check the native service and permissions"), file=sys.stderr)
     return 1
 
 

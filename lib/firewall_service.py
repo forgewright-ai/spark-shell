@@ -53,10 +53,10 @@ def operation(tool, arguments, check=lambda: None, preflight=False):
         refused = Refused('the managed firewall changed before final readback; retain its recovery receipt', 'unconfirmed')
         refused.receipt = receipt
         raise refused
-    messages = {'trial': tr('Managed firewall trial applied; confirm before the recovery timer expires.'),
-                'confirmed': tr('Managed firewall policy confirmed.'), 'recovered': tr('Previous managed firewall policy verified.'),
-                'reconciled': tr('Native firewall absence verified; interrupted intent retained as unresolved history. No policy was activated.'),
-                'adopted': tr('Current native policy adopted as a new baseline. Interrupted intent remains unconfirmed; historical undo is unavailable. No native policy was changed.')}
+    messages = {'trial': tr('managed firewall trial applied; confirm before the recovery timer expires.'),
+                'confirmed': tr('managed firewall policy confirmed.'), 'recovered': tr('previous managed firewall policy verified.'),
+                'reconciled': tr('native firewall absence verified; interrupted intent retained as unresolved history. no policy was activated.'),
+                'adopted': tr('current native policy adopted as a new baseline. interrupted intent remains unconfirmed; historical undo is unavailable. no native policy was changed.')}
     output = {'status': 'succeeded', 'receipt': messages[phase], 'operation': result['receipt'],
               'phase': phase, 'state': observed}
     if phase == 'trial' or phase == 'confirmed' and observed.get('undo_policy') is not None:
