@@ -12162,8 +12162,10 @@ try: os.kill(child, 0); raise SystemExit("sway outlived the session")
 except ProcessLookupError: pass
 seen = b""
 while select.select([master], [], [], .2)[0]:
-    try: seen += os.read(master, 4096)
+    try: got = os.read(master, 4096)
     except OSError: break
+    if not got: break
+    seen += got
 assert b"[Enter]" not in seen, seen
 PY
 then ok "template/login/session: on a tty the words stay until Enter; greetd's signal ends sway too, and sway keeps the tty as its input"
