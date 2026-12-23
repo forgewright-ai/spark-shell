@@ -6397,7 +6397,8 @@ spark-shell changes how this machine works:
                python-gobject xorg-xwayland xorg-xrandr mpv mpv-mpris playerctl
                mesa python-numpy wtype gnome-keyring nftables sane sane-airscan
                pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack
-               firefox thunderbird (sudo)
+               firefox firefox-i18n-pt-br firefox-i18n-es-es thunderbird
+               thunderbird-i18n-pt-br thunderbird-i18n-es-es (sudo)
   login        logging in on tty1 starts the desktop
                Alt+F2 is a plain shell
 
@@ -6426,9 +6427,9 @@ else printf '%s\n' "$out" | grep -q '^  packages' && bad "warning: a packages ro
 # not outrank the file of the release that runs now
 rc=0; out3=$(printf 'n\n' | PKG_DESKTOP='stale-one stale-two' A on desktop 2>&1) || rc=$?
 [ -z "$pk" ] || { printf '%s\n' "$out3" | grep -q "^  packages     ${pk%% *} " && ! printf '%s\n' "$out3" | grep -q 'stale-one' && ok "packages: the family's file decides, not a list the session exported before an update" || bad "stale package list" "$out3"; }
-ps=$(sed -n 's/^PKG_SOUND=//p' "$REPO/distro/void.env"); pe=$(sed -n 's/^PKG_EDITOR=//p' "$REPO/distro/void.env")
+ps=$(sed -n 's/^PKG_SOUND=//p' "$REPO/distro/void.env"); pe=$(sed -n 's/^PKG_EDITOR=//p' "$REPO/distro/void.env"); pbr=$(sed -n 's/^PKG_BROWSER=//p' "$REPO/distro/void.env"); pml=$(sed -n 's/^PKG_MAIL=//p' "$REPO/distro/void.env")
 rc=0; out=$(printf 'n\n' | A on desktop 2>&1) || rc=$?
-[ "$(printf '%s\n' "$out" | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '^               [a-z]')" -ge 1 ] && printf '%s\n' "$out" | sed -n '/^  packages /,/^  [a-z]/p' | tr '\n' ' ' | sed 's/  */ /g' | grep -q "${ps##* } firefox thunderbird $pe (sudo) " \
+[ "$(printf '%s\n' "$out" | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '^               [a-z]')" -ge 1 ] && printf '%s\n' "$out" | sed -n '/^  packages /,/^  [a-z]/p' | tr '\n' ' ' | sed 's/  */ /g' | grep -q "${ps##* } $pbr $pml $pe (sudo) " \
     && ok "warning: a long package list (Void's own, the browser, the mail app and the editor's) wraps under its column, within 80" || bad "warning wrap" "$out"
 # y and --yes go ahead; --dry-run never asks
 printf 'ID=fixture\n' > "$H/os-release"
