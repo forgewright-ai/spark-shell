@@ -2,6 +2,7 @@
 
     mpv_look.py on|off|dry|dry-off MPV_DIR [--bg=#RRGGBB --fg=... --accent=... --muted=...]
         -> a line per file changed, or that would change: PATH<TAB>written|removed
+    mpv_look.py running -> 0 when an mpv runs now
 
 Two marked blocks, the rest of each file untouched. script-opts/osc.conf: the stock OSC's colors (options mpv 0.39
 added; the five families ship 0.40 or later) and its box a little less clear, so its text reads over any frame.
@@ -131,7 +132,20 @@ def apply(action, mpv_dir, pairs_by_file):
     return said
 
 
+def running(proc=Path("/proc")):
+    """Whether an mpv runs now: it reads its colors when it starts, so an open one takes new ones at its next start."""
+    for comm in proc.glob("[0-9]*/comm"):
+        try:
+            if comm.read_text(encoding="utf-8", errors="replace").strip() == "mpv":
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def main(argv):
+    if argv == ["running"]:
+        return 0 if running() else 1
     if len(argv) < 2 or argv[0] not in ("on", "off", "dry", "dry-off"):
         print(__doc__, file=sys.stderr)
         return 2

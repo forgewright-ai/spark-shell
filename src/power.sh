@@ -304,7 +304,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
         power) power_act "$_a" "$_arg" ;;
         display) panel_act_display ;;
         clock) case $_a in timer-*|stopwatch-*) timer_act "$_a" "$_arg" ;; *) time_setting "$_a" "$_arg" ;; esac ;;   # the timers and the stopwatch (#a5-timer)
-        language) lang_setting "$_a" "$_arg" ;;
+        language) rm -f "$TMP/apps.open" "$TMP/apps.names"; lang_setting "$_a" "$_arg" || return 1; default_apps_open_card ;;   # an open firefox or thunderbird named
         mouse) input_setting mouse "$_a" "$_arg" ;;
         touchpad) input_setting touchpad "$_a" "$_arg" ;;
         keyboard) panel_act_keyboard ;;
@@ -398,8 +398,8 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
         firefox|thunderbird) default_app_step "$_a" "$_arg" ;;
-        theme) rm -f "$TMP/apps.open"; _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; default_apps_open_card; echo "$(tl '%s is on' "$_arg")" ;;   # an older spelling
-        *) rm -f "$TMP/apps.open"; _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; default_apps_open_card; echo "$(tl '%s is on' "$(theme_title "$_a")")" ;;   # a palette's name, said by its title; an open firefox or thunderbird named
+        theme) rm -f "$TMP/apps.open" "$TMP/apps.names"; _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; default_apps_open_card; echo "$(tl '%s is on' "$_arg")" ;;   # an older spelling
+        *) rm -f "$TMP/apps.open" "$TMP/apps.names"; _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; default_apps_open_card; echo "$(tl '%s is on' "$(theme_title "$_a")")" ;;   # a palette's name, said by its title; an open firefox or thunderbird named
     esac
 }
 panel_act_layout() {   # the layout steps: open, delete, restore, rename, back, new, save, add

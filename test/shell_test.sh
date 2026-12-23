@@ -16246,6 +16246,13 @@ for a in 'file:///etc/passwd' 'data:text/html,x' 'javascript:alert(1)' '--help' 
 sleep 0.5
 [ "$(sort "$H/opened")" = "$(printf '[%s]\n' 'HTTP://example.org' 'https://example.org/a?b=c&d;e' 'mailto:someone?subject=hi' | sort)" ] && grep -q '^launch=/.*/spark-shell desktop --link ${url}$' "$HOME/.config/foot/foot.ini" \
     && ok "the terminal's links: http, https and mailto open as one argument; a file, data or script address, a mail with a file attached, another app's scheme and an option open nothing" || bad "terminal links" "$(cat "$H/opened")"
+# a language chosen while firefox is open: its prefs wait, and one card names it, as after a change of theme
+ln -s "127.0.0.1:$$" "$daf/lock"   # firefox open: its lock link names a running process
+printf '#!/bin/sh\nprintf "%%s|" "$@" >> "%s/notify.log"; echo >> "%s/notify.log"\n' "$H" "$H" > "$H/lx/notify-send"; chmod +x "$H/lx/notify-send"; rm -f "$H/notify.log"
+out=$(WAYLAND_DISPLAY=wayland-test SPARK_LANG=es L panel language use es 2>&1 || :)
+! grep -q '"es-ES"' "$daf/prefs.js" && [ "$(grep -c '^firefox|' "$H/notify.log" 2>/dev/null)" = 1 ] && [ "$(wc -l < "$H/notify.log" | tr -d ' ')" = 1 ] \
+    && ok "default apps: a language chosen while firefox is open leaves its prefs, and one card names it" || bad "default apps language open" "$out | $(cat "$H/notify.log" 2>&1) | $(grep intl "$daf/prefs.js")"
+rm -f "$daf/lock" "$H/lx/notify-send"
 rm -rf "$H"
 
 # Home's view is the pictures' app where you chose none: its entry in the menu, and the default in the data

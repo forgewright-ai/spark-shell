@@ -92,6 +92,7 @@ mpv_look() {   # on desktop and a theme change, where mpv is installed
     while IFS=$TAB read -r _mlf _mlw; do
         case $_mlv in dry) row would look "$_mlf" ;; *) row render look "$_mlf" ;; esac
     done < "$TMP/mpv.look"
+    [ "$_mlv" = dry ] || [ ! -s "$TMP/mpv.look" ] || ! python3 -I "$MPV_LOOK_PY" running || apps_open_name mpv   # an open one: the step's card names it (default_apps_wear)
 }
 mpv_look_off() {   # off desktop: the blocks go, and a file left empty; your own lines and files stay
     command -v python3 >/dev/null 2>&1 || return 0

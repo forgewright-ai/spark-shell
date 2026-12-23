@@ -156,5 +156,17 @@ class Files(unittest.TestCase):
         self.assertEqual(bad.returncode, 1)
 
 
+class Running(unittest.TestCase):
+    def test_the_running_check_reads_the_process_names(self):
+        with tempfile.TemporaryDirectory() as temp:
+            proc = Path(temp) / "proc"
+            (proc / "12").mkdir(parents=True)
+            (proc / "12" / "comm").write_text("mpvpaper\n")
+            self.assertFalse(look.running(proc))
+            (proc / "40").mkdir()
+            (proc / "40" / "comm").write_text("mpv\n")
+            self.assertTrue(look.running(proc))
+
+
 if __name__ == "__main__":
     unittest.main()

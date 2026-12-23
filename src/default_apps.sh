@@ -83,21 +83,32 @@ default_apps_apply() {   # on's desktop: a profile for each one kept, where the 
     default_apps_speak
 }
 default_apps_wear() {   # the theme's colors again in each profile whose row is on; the open apps whose colors changed are named, in a row and in $TMP/apps.open for the step's card
-    _daws=''
-    [ "$MODE" != dry ] && [ -s "$STATE_DIR/default-apps.json" ] || return 0
-    for _daa in $DEFAULT_APPS; do
-        default_app_py wear "$_daa" || :
-        [ "$_dad" != worn ] || [ "$(printf '%s' "$_daj" | jq -r '.open' 2>/dev/null)" != true ] || _daws="$_daws${_daws:+ }$(default_app_name "$_daa")"
-        [ -z "$_daw" ] || row ok look "$(default_app_name "$_daa"): $(default_app_why "$_daw")"
-    done
-    [ -n "$_daws" ] || return 0
-    # shellcheck disable=SC2086   # the names, one word each
-    set -- $_daws
-    if [ "$#" = 1 ]; then printf '%s\n%s\n' "$1" "$(tl 'new colors on its next start')"
-    else printf '%s\n%s\n' "$(tl '%s and %s' "$1" "$2")" "$(tl 'new colors on their next start')"; fi > "$TMP/apps.open"
-    row ok look "$(sed -n 1p "$TMP/apps.open"): $(sed -n 2p "$TMP/apps.open")"
+    if [ "$MODE" != dry ] && [ -s "$STATE_DIR/default-apps.json" ]; then
+        for _daa in $DEFAULT_APPS; do
+            default_app_py wear "$_daa" || :
+            [ "$_dad" != worn ] || [ "$(printf '%s' "$_daj" | jq -r '.open' 2>/dev/null)" != true ] || apps_open_name "$(default_app_name "$_daa")"
+            [ -z "$_daw" ] || row ok look "$(default_app_name "$_daa"): $(default_app_why "$_daw")"
+        done
+    fi
+    apps_open_say colors   # with mousepad and mpv, named before by desktop_files
 }
-default_apps_open_card() {   # after a theme step: one card that names the open apps, which take the new colors on their next start; none else. A card wraps its words where a receipt line would cut them
+apps_open_name() { grep -qsxF "$1" "$TMP/apps.names" || printf '%s\n' "$1" >> "$TMP/apps.names"; }   # apps_open_name NAME -- an open app this step changed, for its card
+apps_open_say() {   # apps_open_say colors|language -- the open apps named, in a row and in $TMP/apps.open for the step's card; the names taken
+    [ -s "$TMP/apps.names" ] || return 0
+    _aok=$1
+    # shellcheck disable=SC2046   # the names, one word each
+    set -- $(cat "$TMP/apps.names"); rm -f "$TMP/apps.names"
+    case $# in 1) _aot=$1 ;; 2) _aot=$(tl '%s and %s' "$1" "$2") ;; *) _aot=$(tl '%s and %s more' "$1" $(($# - 1))) ;; esac
+    case $_aok:$# in
+        colors:1) _aob=$(tl 'new colors on its next start') ;;
+        colors:*) _aob=$(tl 'new colors on their next start') ;;
+        language:1) _aob=$(tl 'new language on its next start') ;;
+        *) _aob=$(tl 'new language on their next start') ;;
+    esac
+    printf '%s\n%s\n' "$_aot" "$_aob" > "$TMP/apps.open"
+    row ok look "$_aot: $_aob"
+}
+default_apps_open_card() {   # after a theme or language step: one card that names the open apps, which take the change on their next start; none else. A card wraps its words where a receipt line would cut them
     [ -s "$TMP/apps.open" ] || return 0
     notify_send --replaces x-spark-shell.apps "$(sed -n 1p "$TMP/apps.open")" "$(sed -n 2p "$TMP/apps.open")"
 }
@@ -106,8 +117,9 @@ default_apps_speak() {   # spark-shell's language again in each profile whose ro
     for _daa in $DEFAULT_APPS; do
         default_app_py speak "$_daa" || :
         [ -z "$_daw" ] || row ok look "$(default_app_name "$_daa"): $(default_app_why "$_daw")"
-        [ "$(printf '%s' "$_daj" | jq -r '.open // false' 2>/dev/null)" != true ] || row ok look "$(tl '%s is open: its language changes at your next login' "$(default_app_name "$_daa")")"
+        [ "$(printf '%s' "$_daj" | jq -r '.open // false' 2>/dev/null)" != true ] || apps_open_name "$(default_app_name "$_daa")"
     done
+    apps_open_say language
 }
 default_apps_off() {   # off desktop: the look gone; the apps, their profiles and what is in them stay
     [ -s "$STATE_DIR/default-apps.json" ] || return 0

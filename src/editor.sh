@@ -69,7 +69,7 @@ mousepad_look() {   # on desktop and a theme change: the scheme, the entry, the 
     else write_failed look "mousepad: $(tl 'the theme has a color that is not #rrggbb')"; fi
     mousepad_entry
     mousepad_settings on
-    [ -z "$_mpc" ] || [ "$MODE" = dry ] || ! python3 -I "$MOUSEPAD_PY" running || row ok look "$(tl '%s: the new colors from the next time it opens' mousepad)"
+    [ -z "$_mpc" ] || [ "$MODE" = dry ] || ! python3 -I "$MOUSEPAD_PY" running || apps_open_name mousepad   # the step's card names it (default_apps_wear)
 }
 mousepad_entry() {   # our desktop entry of mousepad: dark under a dark theme; the system's own under a light one
     _mpe=$(mousepad_data)/applications/$MOUSEPAD_ENTRY_ID
