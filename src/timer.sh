@@ -165,7 +165,7 @@ timer_wait_end() {   # timer_wait_end END -- until END, so it rings at its own m
     # early, or a clock set back, leaves the steps to finish
     _twn=$(date +%s.%N 2>/dev/null) || _twn=''
     case $_twn in *[!0-9.]*|''|*.*.*) ;; *.*)
-        _tws=$(awk -v e="$1" -v n="$_twn" 'BEGIN { d = e - n; if (d > 0 && d <= 3) printf "%.3f", d }')
+        _tws=$(LC_ALL=C awk -v e="$1" -v n="$_twn" 'BEGIN { d = e - n; if (d > 0 && d <= 3) printf "%.3f", d }')
         [ -z "$_tws" ] || sleep "$_tws" ;;
     esac
     _twe0=$(date +%s); _twet=0

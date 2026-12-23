@@ -346,7 +346,7 @@ input_valid() {
         MOUSE_SCROLL_SPEED|TOUCHPAD_SCROLL_SPEED) case $2 in 0.5|1|1.5|2|3) return 0 ;; esac ;;
         KEY_CAPS) case $2 in caps|control|escape) return 0 ;; esac ;;
         KEY_COMPOSE) case $2 in none|ralt|menu|rwin) return 0 ;; esac ;;
-        MOUSE_SPEED|TOUCHPAD_SPEED) [ ${#2} -le 32 ] && printf '%s\n' "$2" | awk '/^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$/ { if ($0 + 0 >= -1 && $0 + 0 <= 1) ok = 1 } END { exit !ok }' && return 0 ;;
+        MOUSE_SPEED|TOUCHPAD_SPEED) [ ${#2} -le 32 ] && printf '%s\n' "$2" | LC_ALL=C awk '/^-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$/ { if ($0 + 0 >= -1 && $0 + 0 <= 1) ok = 1 } END { exit !ok }' && return 0 ;;
         KEY_REPEAT_DELAY|KEY_REPEAT_RATE)
             case $2 in ''|*[!0-9]*|0[0-9]*) return 1 ;; esac
             if [ "$1" = KEY_REPEAT_DELAY ]; then [ "$2" -ge 100 ] && [ "$2" -le 2000 ] && return 0

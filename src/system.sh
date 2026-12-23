@@ -77,7 +77,7 @@ system_os() { sed -n "s/^$1=//p" "${SPARK_OS_RELEASE:-/etc/os-release}" 2>/dev/n
 system_space_state() { _tsh=$(storage_here); case $_tsh in *', '*) printf '%s\n' "${_tsh#*, }" ;; *) tl 'the system disk'; echo ;; esac; }   # -> "120.3 GB free"
 system_running_state() {   # -> "3.1 of 15 GB in use": the memory the running programs hold; the processes where no meminfo says it
     _trt=$(system_mem_kb MemTotal); _tra=$(system_mem_kb MemAvailable)
-    if [ -n "$_trt" ] && [ -n "$_tra" ]; then _trv=$(awk -v t="$_trt" -v a="$_tra" 'BEGIN { printf "%.1f %d", (t - a) / 1048576, t / 1048576 + 0.5 }'); tl '%s of %s GB in use' "$(lang_num "${_trv% *}")" "${_trv#* }"; echo; return 0; fi
+    if [ -n "$_trt" ] && [ -n "$_tra" ]; then _trv=$(LC_ALL=C awk -v t="$_trt" -v a="$_tra" 'BEGIN { printf "%.1f %d", (t - a) / 1048576, t / 1048576 + 0.5 }'); tl '%s of %s GB in use' "$(lang_num "${_trv% *}")" "${_trv#* }"; echo; return 0; fi
     _trn=0; for _trp in "$BAR_PROC"/[0-9]*; do [ ! -d "$_trp" ] || _trn=$((_trn + 1)); done; tln "$_trn" '%s process' '%s processes'; echo
 }
 system_mem_kb() { awk -v k="$1" '$1 == k ":" { print $2; exit }' "$BAR_PROC/meminfo" 2>/dev/null || :; }   # system_mem_kb MemTotal -> kB

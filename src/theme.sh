@@ -1091,9 +1091,9 @@ motion_raise() {   # our loops on top once the background drawer started anew (a
     _mrd=0; while [ -e "$(motion_want).deciding" ] && [ "$_mrd" -lt 20 ]; do sleep 0.1; _mrd=$((_mrd + 1)); done   # the loops wanted, once motion_follow has said them
     _mrp=''; [ ! -e "$(motion_want).put-off" ] || _mrp=1   # motion_follow put the start off until the drawer drew
     if _mrb=$(wm_background_pid) && _mrt=$(proc_ticks "$_mrb"); then
-        if [ $(($(awk -v h="$_mrh" '{ printf "%d", $1 * h }' /proc/uptime) - _mrt)) -lt $((3 * _mrh)) ]; then
+        if [ $(($(LC_ALL=C awk -v h="$_mrh" '{ printf "%d", $1 * h }' /proc/uptime) - _mrt)) -lt $((3 * _mrh)) ]; then
             wm_background_drawn "$_mrb" || :   # as soon as it drew: it waited 3 s, the most it takes, and the loop showed the still that long
-            _mrt=$(awk -v h="$_mrh" '{ printf "%d", $1 * h }' /proc/uptime)
+            _mrt=$(LC_ALL=C awk -v h="$_mrh" '{ printf "%d", $1 * h }' /proc/uptime)
         else _mrt=$((_mrt + 3 * _mrh)); fi
     elif [ -z "$_mrp" ]; then return 0
     fi
@@ -1141,9 +1141,9 @@ theme_transparency() {   # theme_transparency [N|more|less] -- 0 to 50, steps of
 alpha_step() {   # alpha_step N|more|less -> the receipt; 1 when refused
     case $1 in
         more) _d=-0.1 ;; less) _d=0.1 ;;
-        *) _d=$(awk -v n="$1" 'BEGIN { printf "%.2f", 1 - n / 100 }'); _d=$(awk -v a="$ALPHA" -v v="$_d" 'BEGIN { printf "%.2f", v - a }') ;;
+        *) _d=$(LC_ALL=C awk -v n="$1" 'BEGIN { printf "%.2f", 1 - n / 100 }'); _d=$(LC_ALL=C awk -v a="$ALPHA" -v v="$_d" 'BEGIN { printf "%.2f", v - a }') ;;
     esac
-    _new=$(awk -v a="$ALPHA" -v d="$_d" 'BEGIN { v = a + d; if (v > 1) v = 1; if (v < 0.5) v = 0.5; s = sprintf("%.2f", v); sub(/0$/, "", s); print s }')
+    _new=$(LC_ALL=C awk -v a="$ALPHA" -v d="$_d" 'BEGIN { v = a + d; if (v > 1) v = 1; if (v < 0.5) v = 0.5; s = sprintf("%.2f", v); sub(/0$/, "", s); print s }')
     ! config_is ALPHA "$_new" || { if [ "$1" = less ]; then echo "$(tl 'transparency is off already')"; elif [ "$1" = more ]; then echo "$(tl 'transparency stops at 50%')"; else echo "$(tl 'transparency is %s%% already' "$(transparency_of "$ALPHA")")"; fi; return 1; }
     config_set ALPHA "$_new" >/dev/null; ALPHA=$_new; export ALPHA; look_apply "transparency is $(transparency_of "$_new")%" || return 1
     _st=$(transparency_of "$_new"); if [ "$_st" -eq 0 ]; then echo "$(tl 'transparency off')"; else echo "$(tl 'transparency at %s%%' "$_st")"; fi

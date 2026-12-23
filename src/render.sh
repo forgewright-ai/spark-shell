@@ -68,7 +68,7 @@ text_line_font() { (BAR_TEXT=auto; bar_line_font "$@"); }   # text_line_font [SP
 bar_auto_size() {   # bar_auto_size SIZE ROWS -> SIZE as it is for 1080 rows or fewer (or none known), else SIZE times the square root of ROWS/1080, whole, 40 at most
     case $2 in ''|*[!0-9]*) printf '%s' "$1"; return 0 ;; esac
     [ "$2" -gt 1080 ] || { printf '%s' "$1"; return 0; }
-    awk -v n="$1" -v h="$2" 'BEGIN { s = int(n * sqrt(h / 1080) + 0.5); if (s > 40) s = 40; if (s < n) s = n; print s }'
+    LC_ALL=C awk -v n="$1" -v h="$2" 'BEGIN { s = int(n * sqrt(h / 1080) + 0.5); if (s > 40) s = 40; if (s < n) s = n; print s }'
 }
 bar_screen_rows() {   # -> the rows of the shortest screen on, its shorter side after sway's scale, from a running sway; nothing outside one
     wm_live && wm_here && command -v jq >/dev/null 2>&1 || return 0

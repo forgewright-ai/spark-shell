@@ -1,5 +1,20 @@
 # Changelog
 
+## vnext
+
+- In a language that writes 0,60, on Debian and Ubuntu, the bar and the
+  sound page show the volume that plays; they showed 0%. A screen's
+  scale under 1 is taken, and the transparency is kept in the config as
+  a number spark-shell reads again. The sizes you read keep the comma
+  of your language.
+- On Debian and Ubuntu, a desktop started from the login screen has the
+  language of the system also where greetd's PAM file does not read it:
+  on login adds one line there, off login takes it away, and check says
+  when it is missing.
+- A laptop with Intel sound hardware and no sound card: the sound page
+  and check name its firmware as the likely cause, with the package to
+  install. Nothing is fetched for you.
+
 ## v0.234.2
 
 - Tests and CI only; nothing you see changes.
