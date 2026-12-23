@@ -4,9 +4,13 @@
 selected where the file manager takes org.freedesktop.FileManager1)."""
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
+from spark_lang import tr  # noqa: E402
 
 
 def main():
@@ -24,7 +28,7 @@ def main():
         if args.platform == "Darwin":
             argv = ["open", "-R", str(args.path)]
         elif shown(args.path):
-            print(json.dumps({"receipt": "revealed " + args.path.name}))
+            print(json.dumps({"receipt": tr("revealed %s") % args.path.name}))
             return 0
         else:
             argv = ["xdg-open", str(args.path.parent)]
@@ -42,7 +46,7 @@ def main():
     except OSError:
         print("the native file handler could not start", file=sys.stderr)
         return 1
-    print(json.dumps({"receipt": ("revealed " if args.reveal else "opening requested for ") + args.path.name}))
+    print(json.dumps({"receipt": (tr("revealed %s") if args.reveal else tr("opening requested for %s")) % args.path.name}))
     return 0
 
 

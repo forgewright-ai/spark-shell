@@ -3847,6 +3847,30 @@ msgstr "el dispositivo se emparejó; al cancelar se detuvieron la confianza y la
 msgid "choose a Bluetooth device first"
 msgstr "elige primero un dispositivo Bluetooth"
 
+msgid "Bluetooth operation interrupted; refresh the devices"
+msgstr "Operación de Bluetooth interrumpida; actualiza los dispositivos"
+
+msgid "selected Bluetooth adapter off"
+msgstr "adaptador Bluetooth elegido apagado"
+
+msgid "selected Bluetooth adapter on"
+msgstr "adaptador Bluetooth elegido encendido"
+
+msgid "selected Bluetooth device paired and connected"
+msgstr "dispositivo Bluetooth elegido emparejado y conectado"
+
+msgid "selected Bluetooth pairing removed"
+msgstr "emparejamiento Bluetooth elegido quitado"
+
+msgid "selected Bluetooth device disconnected"
+msgstr "dispositivo Bluetooth elegido desconectado"
+
+msgid "selected Bluetooth device connected"
+msgstr "dispositivo Bluetooth elegido conectado"
+
+msgid "Bluetooth discovery refreshed"
+msgstr "Búsqueda de Bluetooth actualizada"
+
 msgid "Bluetooth pairing failed; check the native service and permissions"
 msgstr "Falló el emparejamiento Bluetooth; revisa el servicio nativo y los permisos"
 
@@ -4936,6 +4960,21 @@ msgstr "no se pudieron confirmar las direcciones IPv6 del kernel"
 msgid "the native connection changed during verification"
 msgstr "la conexión nativa cambió durante la verificación"
 
+msgid "; set DNS explicitly for this static connection"
+msgstr "; define el DNS de forma explícita para esta conexión estática"
+
+msgid "no native update was dispatched"
+msgstr "no se envió ninguna actualización nativa"
+
+msgid "previous native network settings confirmed on %s"
+msgstr "ajustes de red nativos anteriores confirmados en %s"
+
+msgid "native network settings applied to %s"
+msgstr "ajustes de red nativos aplicados a %s"
+
+msgid "network settings already match"
+msgstr "los ajustes de red ya coinciden"
+
 msgid "the applied %s method or DNS policy could not be confirmed"
 msgstr "no se pudo confirmar el método %s aplicado ni su política de DNS"
 
@@ -5535,6 +5574,75 @@ msgstr "la identidad de la activación de VPN nativa cambió"
 
 msgid "the native VPN did not reach its active state; inspect its recovery receipt"
 msgstr "la VPN nativa no llegó a su estado activo; revisa su recibo de recuperación"
+
+msgid "the native VPN session is unavailable; refresh its state"
+msgstr "la sesión de VPN nativa no está disponible; actualiza su estado"
+
+msgid "the prepared VPN import was cancelled"
+msgstr "se canceló la importación de VPN preparada"
+
+msgid "VPN import prepared for review; no native profile has been created"
+msgstr "Importación de VPN preparada para revisión; no se ha creado ningún perfil nativo"
+
+msgid "the created VPN profile was removed"
+msgstr "se quitó el perfil de VPN creado"
+
+msgid "the created VPN is absent; a later native profile was preserved"
+msgstr "la VPN creada no está; se conservó un perfil nativo posterior"
+
+msgid "the VPN profile is saved for this account and remains disconnected"
+msgstr "el perfil de VPN está guardado para esta cuenta y sigue desconectado"
+
+msgid "the original VPN activation ended; native base connections were preserved"
+msgstr "la activación de VPN original terminó; se conservaron las conexiones nativas de base"
+
+msgid "the original VPN activation ended; a later native activation was preserved"
+msgstr "la activación de VPN original terminó; se conservó una activación nativa posterior"
+
+msgid "no VPN activation was dispatched"
+msgstr "no se envió ninguna activación de VPN"
+
+msgid "the original native VPN profile is active again"
+msgstr "el perfil de VPN nativo original está activo de nuevo"
+
+msgid "the recovered native VPN remains active"
+msgstr "la VPN nativa recuperada sigue activa"
+
+msgid "the native VPN is active with an assigned IP configuration"
+msgstr "la VPN nativa está activa con una configuración IP asignada"
+
+msgid "the selected native VPN is already active"
+msgstr "la VPN nativa elegida ya está activa"
+
+msgid "the selected saved VPN profile was removed"
+msgstr "se quitó el perfil de VPN guardado elegido"
+
+msgid "the selected VPN profile was removed; a recreated native profile was preserved"
+msgstr "se quitó el perfil de VPN elegido; se conservó un perfil nativo creado de nuevo"
+
+msgid "the selected native VPN activation is disconnected"
+msgstr "la activación de VPN nativa elegida está desconectada"
+
+msgid "the selected VPN activation ended; a later native activation was preserved"
+msgstr "la activación de VPN elegida terminó; se conservó una activación nativa posterior"
+
+msgid "the selected native VPN is already disconnected"
+msgstr "la VPN nativa elegida ya está desconectada"
+
+msgid "no native VPN update was dispatched"
+msgstr "no se envió ninguna actualización de VPN nativa"
+
+msgid "previous native VPN settings already confirmed"
+msgstr "los ajustes de VPN nativos anteriores ya estaban confirmados"
+
+msgid "previous native VPN settings verified"
+msgstr "ajustes de VPN nativos anteriores verificados"
+
+msgid "saved native VPN %s settings"
+msgstr "ajustes de %s de la VPN nativa guardados"
+
+msgid "native VPN settings already match"
+msgstr "los ajustes de VPN nativos ya coinciden"
 
 msgid "the native VPN credential agent cleanup is unconfirmed"
 msgstr "no se confirmó la limpieza del agente de credenciales de la VPN nativa"
@@ -6523,6 +6631,84 @@ msgstr "la red no aceptó la conexión (revisa su contraseña)"
 msgid "the Wi-Fi join failed"
 msgstr "falló la unión a la red Wi-Fi"
 
+msgid "the native network state could not be confirmed"
+msgstr "no se pudo confirmar el estado de red nativo"
+
+msgid "the firewall session ended; refresh its native state before retrying"
+msgstr "la sesión del cortafuegos terminó; actualiza su estado nativo antes de reintentar"
+
+msgid "the VPN session ended; refresh its native state before retrying"
+msgstr "la sesión de VPN terminó; actualiza su estado nativo antes de reintentar"
+
+msgid "the Wi-Fi session ended; refresh its native state before retrying"
+msgstr "la sesión de Wi-Fi terminó; actualiza su estado nativo antes de reintentar"
+
+msgid "the Wi-Fi networks could not be read"
+msgstr "no se pudieron leer las redes Wi-Fi"
+
+msgid "Wi-Fi is disconnected; the created profile was removed"
+msgstr "Wi-Fi está desconectado; se quitó el perfil creado"
+
+msgid "previous Wi-Fi profile is active; the created profile was removed"
+msgstr "el perfil Wi-Fi anterior está activo; se quitó el perfil creado"
+
+msgid "the joined Wi-Fi profile was forgotten"
+msgstr "se olvidó el perfil Wi-Fi de la red a la que te uniste"
+
+msgid "previous Wi-Fi network is active; the joined profile was forgotten"
+msgstr "la red Wi-Fi anterior está activa; se olvidó el perfil de la red a la que te uniste"
+
+msgid "the joined Wi-Fi network was removed"
+msgstr "se quitó la red Wi-Fi a la que te uniste"
+
+msgid "previous Wi-Fi network is active; the joined network was removed"
+msgstr "la red Wi-Fi anterior está activa; se quitó la red a la que te uniste"
+
+msgid "this Wi-Fi recovery was already completed"
+msgstr "esta recuperación de Wi-Fi ya se completó"
+
+msgid "selected Wi-Fi profile removed"
+msgstr "perfil Wi-Fi elegido quitado"
+
+msgid "selected Wi-Fi profile disconnected"
+msgstr "perfil Wi-Fi elegido desconectado"
+
+msgid "selected Wi-Fi profile connected"
+msgstr "perfil Wi-Fi elegido conectado"
+
+msgid "selected Wi-Fi network connected; iwd saved it"
+msgstr "red Wi-Fi elegida conectada; iwd la guardó"
+
+msgid "selected Wi-Fi network connected and profile saved"
+msgstr "red Wi-Fi elegida conectada y perfil guardado"
+
+msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as saving could open its file of keys to other accounts"
+msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque guardar podría abrir su archivo de claves a otras cuentas"
+
+msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file cannot be looked at"
+msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo no se puede leer"
+
+msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file was changed outside"
+msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo se cambió desde fuera"
+
+msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file takes no changes"
+msgstr "perfil Wi-Fi elegido quitado hasta que wpa_supplicant se reinicie, porque su archivo no admite cambios"
+
+msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as saving could open its file of keys to other accounts"
+msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque guardar podría abrir su archivo de claves a otras cuentas"
+
+msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file cannot be looked at"
+msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no se puede leer"
+
+msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file was changed outside"
+msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo se cambió desde fuera"
+
+msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file takes no changes"
+msgstr "red Wi-Fi elegida conectada; wpa_supplicant la conserva hasta que se reinicie, porque su archivo no admite cambios"
+
+msgid "selected Wi-Fi network connected and saved"
+msgstr "red Wi-Fi elegida conectada y guardada"
+
 msgid "the network did not accept its saved key"
 msgstr "la red no aceptó su clave guardada"
 
@@ -6573,6 +6759,39 @@ msgstr "una contraseña nunca va en la dirección"
 
 msgid "native firewall authentication was cancelled"
 msgstr "se canceló la autenticación del cortafuegos nativo"
+
+msgid "Current native policy adopted as a new baseline. Interrupted intent remains unconfirmed; historical undo is unavailable. No native policy was changed."
+msgstr "Política nativa actual adoptada como nueva base. La intención interrumpida sigue sin confirmar; el deshacer histórico no está disponible. No se cambió ninguna política nativa."
+
+msgid "Native firewall absence verified; interrupted intent retained as unresolved history. No policy was activated."
+msgstr "Ausencia del cortafuegos nativo verificada; la intención interrumpida se conserva como historial sin resolver. No se activó ninguna política."
+
+msgid "Previous managed firewall policy verified."
+msgstr "Política anterior del cortafuegos gestionado verificada."
+
+msgid "Managed firewall policy confirmed."
+msgstr "Política del cortafuegos gestionado confirmada."
+
+msgid "Managed firewall trial applied; confirm before the recovery timer expires."
+msgstr "Prueba del cortafuegos gestionado aplicada; confirma antes de que venza el temporizador de recuperación."
+
+msgid "native firewall work could not be verified"
+msgstr "no se pudo verificar el trabajo del cortafuegos nativo"
+
+msgid "native firewall readback is delayed; current state is unconfirmed"
+msgstr "la relectura del cortafuegos nativo se retrasa; el estado actual no está confirmado"
+
+msgid "complete native authorization to read firewall status"
+msgstr "completa la autorización nativa para leer el estado del cortafuegos"
+
+msgid "firewall status read cancelled"
+msgstr "lectura del estado del cortafuegos cancelada"
+
+msgid "firewall observation accepts only a status read"
+msgstr "la observación del cortafuegos solo acepta una lectura de estado"
+
+msgid "firewall observation ended; close and reopen firewall to refresh"
+msgstr "la observación del cortafuegos terminó; cierra y vuelve a abrir el cortafuegos para actualizar"
 
 msgid "choose a firewall operation and every public argument shown by firewall --help"
 msgstr "elige una operación del cortafuegos y cada argumento público que muestra firewall --help"
@@ -10035,6 +10254,52 @@ msgstr "montado en %s, %s libres"
 
 msgid "the volume locked"
 msgstr "el volumen bloqueado"
+
+msgid "moved %s to the trash"
+msgstr "%s movido a la papelera"
+
+msgid "%s page"
+msgid_plural "%s pages"
+msgstr[0] "%s página"
+msgstr[1] "%s páginas"
+
+msgid "added %s page to %s"
+msgid_plural "added %s pages to %s"
+msgstr[0] "añadida %s página a %s"
+msgstr[1] "añadidas %s páginas a %s"
+
+msgid "saved %s, %s"
+msgstr "guardado %s, %s"
+
+msgid "%s, %s in all"
+msgstr "%s, %s en total"
+
+msgid "; the feeder stopped there: put the sheets left back and add a page"
+msgstr "; el alimentador se detuvo ahí: vuelve a poner las hojas que quedan y añade una página"
+
+msgid "scanned to %s"
+msgstr "escaneado en %s"
+
+msgid "opening requested for %s"
+msgstr "se pidió abrir %s"
+
+msgid "revealed %s"
+msgstr "%s mostrado"
+
+msgid "volume unmounted"
+msgstr "volumen desmontado"
+
+msgid "volume mounted"
+msgstr "volumen montado"
+
+msgid "drive ejection confirmed"
+msgstr "expulsión de la unidad confirmada"
+
+msgid "volume locked"
+msgstr "volumen bloqueado"
+
+msgid "volume unlocked and mounted"
+msgstr "volumen desbloqueado y montado"
 
 msgid "the administrator did not allow unlocking this volume"
 msgstr "el administrador no permitió desbloquear este volumen"

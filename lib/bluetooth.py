@@ -107,7 +107,7 @@ class Devices:
                 raise DeviceFailure("turn on a Bluetooth adapter before discovery")
             time.sleep(8)
             self.snapshot()
-            return {"status": "succeeded", "receipt": "Bluetooth discovery refreshed"}
+            return {"status": "succeeded", "receipt": tr("Bluetooth discovery refreshed")}
         finally:
             for path in started:
                 try:
@@ -162,9 +162,10 @@ class Devices:
             else:
                 done = matches[0]["connected"] == (action != "disconnect") and (action != "pair" or matches[0]["paired"])
             if done:
-                return {"status": "succeeded", "receipt": {"connect": "selected Bluetooth device connected",
-                    "disconnect": "selected Bluetooth device disconnected", "remove": "selected Bluetooth pairing removed",
-                    "pair": "selected Bluetooth device paired and connected", "power": "selected Bluetooth adapter " + str(value)}[action]}
+                return {"status": "succeeded", "receipt": {"connect": tr("selected Bluetooth device connected"),
+                    "disconnect": tr("selected Bluetooth device disconnected"), "remove": tr("selected Bluetooth pairing removed"),
+                    "pair": tr("selected Bluetooth device paired and connected"),
+                    "power": tr("selected Bluetooth adapter on") if value == "on" else tr("selected Bluetooth adapter off")}[action]}
             if time.monotonic() >= deadline:
                 raise DeviceFailure("the native Bluetooth state did not confirm the request", "unconfirmed")
             time.sleep(.1)
@@ -507,9 +508,9 @@ def main():
         except (DeviceFailure, Rejected) as exc:
             print(json.dumps({"status": getattr(exc, "status", "failed"), "receipt": tr(str(exc))}))   # BlueZ is told the English, the person reads the language
         except (KeyboardInterrupt, InterruptedError):
-            print(json.dumps({"status": "cancelled" if args.action in ("list", "scan") else "unconfirmed", "receipt": "Bluetooth operation interrupted; refresh the devices"}))
+            print(json.dumps({"status": "cancelled" if args.action in ("list", "scan") else "unconfirmed", "receipt": tr("Bluetooth operation interrupted; refresh the devices")}))
         except Exception:
-            print(json.dumps({"status": "unconfirmed", "receipt": "bluetooth is not available: no service is running"}))
+            print(json.dumps({"status": "unconfirmed", "receipt": tr("bluetooth is not available: no service is running")}))
         return 1
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("address", nargs="?")

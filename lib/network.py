@@ -44,6 +44,15 @@ def unconfirmed(message, token):
     return Refused(tr(message) + (tr("; recovery receipt %s") % token if token else ""), "unconfirmed")
 
 
+def spoken(receipt):
+    """The dhcpcd helper's receipt in the person's language: the helper says English, as root has no catalog."""
+    for lead in ("native network settings applied to ", "previous native network settings confirmed on "):
+        if receipt.startswith(lead):
+            device, mark, rest = receipt[len(lead):].partition("; ")
+            return tr(lead + "%s") % device + tr(mark + rest)
+    return tr(receipt)
+
+
 def native(*args):
     try:
         result = subprocess.run(["nmcli", "--wait", "15", "--colors", "no", *args],
@@ -598,7 +607,7 @@ def recover_failed_activation(folder, token, record):
         raise Refused("previous native address attributes could not be confirmed")
     record["status"] = "rolled_back"
     save(folder, token, record)
-    return {"receipt": "previous native network settings confirmed on " + device}
+    return {"receipt": tr("previous native network settings confirmed on %s") % device}
 
 
 def apply(folder, device, uuid, before, after, target=None, addresses=None, require_lease=False):
@@ -609,7 +618,7 @@ def apply(folder, device, uuid, before, after, target=None, addresses=None, requ
     revalidate(device, uuid, target)
     if before == after:
         verify(device, uuid, after, target)
-        return {"receipt": "network settings already match"}
+        return {"receipt": tr("network settings already match")}
     token = hashlib.sha256(os.urandom(32)).hexdigest()
     require_lease = require_lease or before[family + ".method"] in ("auto", "dhcp") and lease_dns(target, family) is not None
     record = {"device": device, "uuid": uuid, "target": target, "before": before, "after": after, "ready": False,
@@ -697,7 +706,7 @@ def apply(folder, device, uuid, before, after, target=None, addresses=None, requ
     record["ready"] = True
     record["status"] = "succeeded"
     save(folder, token, record)
-    return {"receipt": "native network settings applied to " + device, "undo": token}
+    return {"receipt": tr("native network settings applied to %s") % device, "undo": token}
 
 
 def dhcpcd_helper():
@@ -888,6 +897,8 @@ def dhcpcd(folder, action, device, values, check=False, interface=None):
             save(folder, output["undo"], pointer)
         elif receipt:
             (folder / (receipt + ".json")).unlink(missing_ok=True)
+        if isinstance(output, dict) and isinstance(output.get("receipt"), str):
+            output["receipt"] = spoken(output["receipt"])
         return output
     except (ValueError, TypeError, KeyError) as exc:
         raise Refused("the native dhcpcd helper returned an invalid receipt") from exc
@@ -963,7 +974,7 @@ def run_locked(folder, action, device, values, check=False):
             if not record["ready"] and record.get("dispatching") is False:
                 if current != old:
                     raise Refused("native settings changed before this operation; recovery leaves them alone")
-                return {} if check else {"receipt": "no native update was dispatched"}
+                return {} if check else {"receipt": tr("no native update was dispatched")}
             if "addresses_after" in record:
                 expected_addresses = record["addresses_before"] if not record["ready"] and current == old else record["addresses_after"]
                 if address_data(target, family) != expected_addresses:
@@ -982,7 +993,7 @@ def run_locked(folder, action, device, values, check=False):
                     raise Refused(str(exc), "unconfirmed") from exc
                 record["status"] = "rolled_back"
                 save(folder, token, record)
-                return {"receipt": "previous native network settings confirmed on " + device}
+                return {"receipt": tr("previous native network settings confirmed on %s") % device}
             if uuid != record["uuid"] or (current != now and
                     (record["ready"] or not ours(current, old, now))):
                 raise Refused("network settings changed since this receipt; undo leaves those changes alone")

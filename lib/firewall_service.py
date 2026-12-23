@@ -11,6 +11,7 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from spark_lang import tr
 from firewall_client import invoke
 from firewall_contract import normalize, prepare
 from firewall_journal import no_duplicates, invalid_constant
@@ -52,10 +53,10 @@ def operation(tool, arguments, check=lambda: None, preflight=False):
         refused = Refused('the managed firewall changed before final readback; retain its recovery receipt', 'unconfirmed')
         refused.receipt = receipt
         raise refused
-    messages = {'trial': 'Managed firewall trial applied; confirm before the recovery timer expires.',
-                'confirmed': 'Managed firewall policy confirmed.', 'recovered': 'Previous managed firewall policy verified.',
-                'reconciled': 'Native firewall absence verified; interrupted intent retained as unresolved history. No policy was activated.',
-                'adopted': 'Current native policy adopted as a new baseline. Interrupted intent remains unconfirmed; historical undo is unavailable. No native policy was changed.'}
+    messages = {'trial': tr('Managed firewall trial applied; confirm before the recovery timer expires.'),
+                'confirmed': tr('Managed firewall policy confirmed.'), 'recovered': tr('Previous managed firewall policy verified.'),
+                'reconciled': tr('Native firewall absence verified; interrupted intent retained as unresolved history. No policy was activated.'),
+                'adopted': tr('Current native policy adopted as a new baseline. Interrupted intent remains unconfirmed; historical undo is unavailable. No native policy was changed.')}
     output = {'status': 'succeeded', 'receipt': messages[phase], 'operation': result['receipt'],
               'phase': phase, 'state': observed}
     if phase == 'trial' or phase == 'confirmed' and observed.get('undo_policy') is not None:
@@ -105,7 +106,7 @@ if __name__ == '__main__':
         sys.exit(main(sys.argv[1:]))
     except (Refused, ValueError, TypeError, RecursionError, OSError) as error:
         result = {'status': getattr(error, 'status', 'unconfirmed'),
-                  'receipt': str(error) if isinstance(error, Refused) else 'native firewall work could not be verified'}
+                  'receipt': str(error) if isinstance(error, Refused) else tr('native firewall work could not be verified')}
         if getattr(error, 'receipt', None):
             result['recovery'] = error.receipt
         print(json.dumps(result))

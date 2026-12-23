@@ -198,8 +198,11 @@ def request(locator, value, domain="wifi"):
             conn.sendall(json.dumps(value).encode() + b"\n")
             return receive(conn, 2 * 1024 * 1024)
     except (OSError, ValueError, SessionEnded):
-        label = {"vpn": "VPN", "firewall": "firewall"}.get(domain, "Wi-Fi")
-        return {"status": "unconfirmed", "receipt": "the " + label + " session ended; refresh its native state before retrying"}
+        # a whole sentence each, as a catalog holds them
+        return {"status": "unconfirmed", "receipt": {
+            "vpn": tr("the VPN session ended; refresh its native state before retrying"),
+            "firewall": tr("the firewall session ended; refresh its native state before retrying")}.get(
+                domain, tr("the Wi-Fi session ended; refresh its native state before retrying"))}
 
 
 class Executor:
@@ -406,7 +409,7 @@ def serve_native(executor, folder, parent, domain, observe_events=True):
                     except SessionEnded as exc:
                         result = {"status": "unconfirmed", "receipt": str(exc)}
                     except Exception:
-                        result = {"status": "unconfirmed", "receipt": "the native network state could not be confirmed"}
+                        result = {"status": "unconfirmed", "receipt": tr("the native network state could not be confirmed")}
                     finally:
                         if isinstance(value, dict):
                             value.pop("password", None)
