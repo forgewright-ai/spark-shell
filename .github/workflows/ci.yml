@@ -682,7 +682,8 @@ jobs:
           pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p' "distro/$DISTRO.env" | tr '\n' ' ')
           # the download alone first, 240 s a try, a slow mirror dropped by name (#448): Ubuntu's rows, which have apt-bound
           # shellcheck disable=SC2086   # the packages, a word each
-          [ ! -x /usr/local/bin/apt-bound ] || apt-bound 240 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only $pkgs
+          # || : -- sh -e: a download that fails outright (not slow) leaves it to the install below, which fetches or says why
+          [ ! -x /usr/local/bin/apt-bound ] || apt-bound 240 env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only $pkgs || :
           rc=0; sh -c "$INSTALL $pkgs >/dev/null" || sh -c "$INSTALL $pkgs" || rc=$?
           kill "$watcher" 2>/dev/null || :; exit "$rc"   # the watcher goes with the install: a step waits on what holds its output
       - name: the install timed, the packages alone, in this container
