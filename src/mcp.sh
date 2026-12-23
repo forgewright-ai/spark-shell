@@ -764,7 +764,7 @@ provide_call_step() {   # provide_call_step ID -- the step in a child, progress 
 }
 provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, the undo, the palette and animation for the dialog to repaint, the effect, the rows
     if [ "$_name" = theme_palette ] && provide_person_ok; then
-        _out="$(tl 'desktop updated. system unchanged')$(default_apps_open_said)"
+        _out=$(tl 'desktop updated. system unchanged')
     fi
     _pal='null'; _trn='null'   # the palette now, for the dialog to repaint
     [ "$sec" != theme ] || { _trn=$(dialog_transitions); _trn=$(jq -cn --arg t "$_trn" '$t'); }   # and the animation: "" plays none

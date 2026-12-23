@@ -78,7 +78,7 @@ default_apps_apply() {   # on's desktop: a profile for each one kept, where the 
     done
     default_apps_wear
 }
-default_apps_wear() {   # the theme's colors again in each profile whose row is on; the open apps whose colors changed are named, in a row and in $TMP/apps.open for the step's receipt
+default_apps_wear() {   # the theme's colors again in each profile whose row is on; the open apps whose colors changed are named, in a row and in $TMP/apps.open for the step's card
     _daws=''
     [ "$MODE" != dry ] && [ -s "$STATE_DIR/default-apps.json" ] || return 0
     for _daa in $DEFAULT_APPS; do
@@ -89,10 +89,14 @@ default_apps_wear() {   # the theme's colors again in each profile whose row is 
     [ -n "$_daws" ] || return 0
     # shellcheck disable=SC2086   # the names, one word each
     set -- $_daws
-    if [ "$#" = 1 ]; then tl '%s: new colors on its next start' "$1"; else tl '%s and %s: new colors on their next start' "$1" "$2"; fi > "$TMP/apps.open"
-    row ok look "$(cat "$TMP/apps.open")"
+    if [ "$#" = 1 ]; then printf '%s\n%s\n' "$1" "$(tl 'new colors on its next start')"
+    else printf '%s\n%s\n' "$(tl '%s and %s' "$1" "$2")" "$(tl 'new colors on their next start')"; fi > "$TMP/apps.open"
+    row ok look "$(sed -n 1p "$TMP/apps.open"): $(sed -n 2p "$TMP/apps.open")"
 }
-default_apps_open_said() { [ ! -s "$TMP/apps.open" ] || printf '. %s' "$(cat "$TMP/apps.open")"; }   # -> ". firefox: new colors on its next start" after a theme change that reached an open app; nothing else
+default_apps_open_card() {   # after a theme step: one card that names the open apps, which take the new colors on their next start; none else. A card wraps its words where a receipt line would cut them
+    [ -s "$TMP/apps.open" ] || return 0
+    notify_send --replaces x-spark-shell.apps "$(sed -n 1p "$TMP/apps.open")" "$(sed -n 2p "$TMP/apps.open")"
+}
 default_apps_off() {   # off desktop: the look gone; the apps, their profiles and what is in them stay
     [ -s "$STATE_DIR/default-apps.json" ] || return 0
     for _daa in $DEFAULT_APPS; do

@@ -531,6 +531,32 @@ class Data(unittest.TestCase):
         self.assertIn(".content-blocking-category.selected", setup)
         self.assertNotRegex(setup, r"#45a1ff|rgba\(")
 
+    def test_the_open_apps_card_is_never_cut(self):
+        """The card after a theme change: its title the two names, cut past the card's 29 cells (bar notifications
+        Metrics 360 px wide, 10 px a cell, 24 px each side: 31 cells, the title 2 fewer); its body wrapped, 3 lines
+        shown closed. The longest case is both apps, in each language."""
+        def said(code, msgid):
+            if code == "en":
+                return msgid
+            text = (REPO / f"lang/{code}.po").read_text(encoding="utf-8")
+            found = re.search(r'^msgid "%s"\nmsgstr "(.*)"$' % re.escape(msgid), text, re.M)
+            self.assertIsNotNone(found, f"{code}: {msgid}")
+            return found.group(1)
+        for code in ("en", "es", "pt_BR"):
+            with self.subTest(code=code):
+                title = said(code, "%s and %s") % ("firefox", "thunderbird")
+                self.assertLessEqual(len(title), 29, title)
+                for body in (said(code, "new colors on its next start"), said(code, "new colors on their next start")):
+                    lines, line = [], ""
+                    for word in body.split():
+                        if line and len(line) + 1 + len(word) > 31:
+                            lines.append(line); line = word
+                        else:
+                            line = f"{line} {word}".strip()
+                    self.assertLessEqual(len(lines + [line]), 3, body)
+        script = (REPO / "src/default_apps.sh").read_text()
+        self.assertIn("notify_send --replaces x-spark-shell.apps", script)
+
     def test_the_account_hub_takes_the_palette(self):
         """Thunderbird 153 ESR and later set up an account in the account hub, a shadow tree over the window with its
         own light-dark roles and a light or dark picture behind its panel (accountHub.css, accountHubForms.css)."""
