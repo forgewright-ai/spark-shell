@@ -709,16 +709,17 @@ fn draw_column(app: &App, pal: &Palette, clock: &str, buf: &mut Buffer, chrome: 
 
 /// The places' words as the line has room for them: each whole while the places end by `right`, else the longest cut
 /// until they do, so a long word ("put in front") never pushes a key off the line.
-fn fitted_words(places: &[crate::key_row::Place], right: u16) -> Vec<String> {
-    let mut words: Vec<String> = places.iter().map(|p| p.word.clone()).collect();
+/// Only the row's own keys (Esc, Enter, Actions) are cut: any other place keeps its word whole (Places::footer).
+fn fitted_words(places: &[(crate::key_row::Place, bool)], right: u16) -> Vec<String> {
+    let mut words: Vec<String> = places.iter().map(|(p, _)| p.word.clone()).collect();
     loop {
         let mut end = 0;
-        for (i, p) in places.iter().enumerate() {
+        for (i, (p, _)) in places.iter().enumerate() {
             let start = end + 2;
             let word = cells(&words[i]) as u16;
             end = start + if word > 0 { word + 1 } else { 0 } + cells(&p.key) as u16 + 2;
         }
-        let Some(long) = (0..places.len()).max_by_key(|i| cells(&words[*i])) else {
+        let Some(long) = (0..places.len()).filter(|i| places[*i].1).max_by_key(|i| cells(&words[*i])) else {
             return words;
         };
         let len = cells(&words[long]);
@@ -741,10 +742,12 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
         pen.put(x, y, &cut_words(said, right.saturating_sub(x) as usize), pen.pal.fg, false, false);
         right = x;
     }
-    let places = places.footer(status, right as f64, |p| (cells(&p.key) + 4) as f64);
+    // a place's chip, and its word where `word`: a shortcut is on the strip with its word or not at all
+    let need = |p: &crate::key_row::Place, word: bool| (cells(&p.key) + 4 + if !word || p.word.is_empty() { 0 } else { cells(&p.word) + 1 }) as f64;
+    let places = places.footer(status, right as f64, need);
     let words = fitted_words(&places, right);
     let mut end = 0;
-    for (i, place) in places.iter().enumerate() {
+    for (i, (place, _)) in places.iter().enumerate() {
         let start = end + 2;
         let live = place.live && !(app.trial_keys() && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
         let mut x = start;

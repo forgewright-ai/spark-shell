@@ -2,7 +2,7 @@
 //! rows, key row and F9 lists as files at that folder, but `..` at the floor and the rows that leave it; F7 makes a
 //! note in the folder on screen; Left, the location line, the second pane and a pick stop at the floor.
 mod common;
-use common::{app_with, frame, ordinary, pump, result, stub, words, Script};
+use common::{app_with, chips_without_words, frame, ordinary, pump, result, stub, words, Script};
 use serde_json::{json, Value};
 use spark_dialog::app::{App, HintKey, Item, View, DESTS};
 use spark_dialog::files::Page;
@@ -409,9 +409,12 @@ fn select_in_the_actions_and_the_preview_checks_the_same_note() {
         let id = "files:file:shop.md";
         let row = app.folder.as_mut().unwrap().2.rows.iter_mut().find(|r| r.id == id).unwrap();
         row.page = Some("spark-shell://files/preview/shop".into());
+        app.pixels = true;
         light(&mut app, "shop.md");
         for (w, h) in [(540., 720.), (1366., 900.)] {
             let scene = frame(&mut app, w, h);
+            // a shortcut is on the strip with its word or not at all: at 540 pixels new note and preview stay in F9's list
+            assert_eq!(chips_without_words(&app, &scene), Vec::<String>::new(), "{w}x{h}");
             let chip = |k| {
                 scene
                     .hits
@@ -420,7 +423,12 @@ fn select_in_the_actions_and_the_preview_checks_the_same_note() {
                     .unwrap_or_else(|| panic!("{k:?} missing at {w}x{h}"))
             };
             let esc = chip(HintKey::Escape);
-            for key in [HintKey::New, HintKey::View] {
+            let shortcuts: &[HintKey] = if w < 1000. {
+                &[HintKey::Select]
+            } else {
+                &[HintKey::Select, HintKey::New, HintKey::View]
+            };
+            for &key in shortcuts {
                 let hit = chip(key);
                 assert_eq!((hit.y, hit.h), (esc.y, esc.h));
                 assert_eq!(scene.hit(hit.x + 1., hit.y + 1.), Some(&hit.target));
@@ -435,5 +443,50 @@ fn select_in_the_actions_and_the_preview_checks_the_same_note() {
         app.hint_key(HintKey::Select);
         assert!(pump(&mut app, &rx, |a| landed(a, FLOOR)));
         assert!(app.files.checked(id), "{key:?}");
+    }
+}
+
+#[test]
+fn every_chip_on_the_notes_strip_says_its_word_at_every_width() {
+    // the owner's photo of v0.235.1, a window 60 columns wide: "back [Esc] open [Enter] [Space] [F7] ... actions [F9]"
+    let (mut app, rx, _) = started();
+    notes_page(&mut app, &rx);
+    app.pixels = true;
+    light(&mut app, "shop.md");
+    for w in (400..=1400).step_by(20) {
+        let scene = frame(&mut app, w as f64, 720.);
+        assert_eq!(chips_without_words(&app, &scene), Vec::<String>::new(), "at {w}px");
+    }
+    let scene = frame(&mut app, 720., 720.);
+    let said: Vec<String> = words(&scene).into_iter().filter(|t| t.2 > 680.).map(|t| t.0).collect();
+    assert!(
+        said.windows(2).any(|p| p == ["select", "Space"]) && said.windows(2).any(|p| p == ["new note", "F7"]),
+        "{said:?}"
+    );
+}
+
+#[test]
+fn the_notes_strip_in_the_terminal_drops_a_shortcut_before_its_word() {
+    let (mut app, rx, _) = started();
+    notes_page(&mut app, &rx);
+    light(&mut app, "shop.md");
+    let p = common::palette("tokyonight-night");
+    for w in 40..=120u16 {
+        app.size = (w, 30);
+        let mut b = spark_dialog::grid::Buffer::empty(spark_dialog::grid::Rect::new(0, 0, w, 30));
+        let drawn = spark_dialog::ui::draw(&app, &p, "12:00", &mut b);
+        let y = spark_dialog::ui::keys_y(30);
+        let cell = |x: u16| b[(x, y)].symbol().to_string();
+        let mut shortcuts = 0;
+        for (from, to, _, key) in drawn
+            .keys
+            .iter()
+            .filter(|k| k.2 == y && matches!(k.3, HintKey::Select | HintKey::New | HintKey::View))
+        {
+            let place: String = (*from..*to).map(cell).collect();
+            assert!(place.split_whitespace().count() >= 2, "{w} columns: {key:?} without its word: {place:?}");
+            shortcuts += 1;
+        }
+        assert!(w < 72 || shortcuts == 2, "{w} columns: select and new note fit");
     }
 }

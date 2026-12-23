@@ -131,19 +131,31 @@ impl Place {
 impl Places {
     /// One strip in both renderers. Context shortcuts share the space before Actions.
     /// Prefer live bindings to placeholders, never split a key or add height on focus.
-    pub(crate) fn footer(self, status: bool, budget: f64, width: impl Fn(&Place) -> f64) -> Vec<Place> {
-        let mut row = vec![self.esc, self.enter];
+    /// Each place comes with whether it is the row's own (Esc, Enter, Actions). `width(place, word)` measures a place
+    /// with its word or its chip alone. A shortcut joins only where it and the row's own live keys keep their words: a
+    /// chip without a word says nothing. Only the row's own keep their chip where their words do not fit.
+    pub(crate) fn footer(self, status: bool, budget: f64, width: impl Fn(&Place, bool) -> f64) -> Vec<(Place, bool)> {
+        let mut row = vec![(self.esc, true), (self.enter, true)];
         if !status {
-            row.push(self.third);
-            row.extend(self.more.iter().filter(|g| !crate::ui::is_undo(g)).map(Place::from_group));
-            row.push(self.actions);
+            row.push((self.third, false));
+            row.extend(self.more.iter().filter(|g| !crate::ui::is_undo(g)).map(|g| (Place::from_group(g), false)));
+            row.push((self.actions, true));
         }
-        row.retain(|p| !p.key.is_empty());
-        while !row.is_empty() && row.iter().map(&width).sum::<f64>() > budget {
-            let spare = row.iter().rposition(|p| !p.live).or_else(|| {
-                row.iter()
-                    .rposition(|p| !matches!(p.actions.first(), Some(HintKey::Escape | HintKey::Enter | HintKey::Actions)))
-            });
+        row.retain(|(p, _)| !p.key.is_empty());
+        // a dimmed placeholder of the row's own gives its word first, then the shortcuts go, then the row's own words
+        let over = |row: &[(Place, bool)], words: bool| row.iter().map(|(p, own)| width(p, !own || (words && p.live))).sum::<f64>() > budget;
+        while over(&row, true) {
+            let Some(spare) = row
+                .iter()
+                .rposition(|(p, own)| !own && !p.live)
+                .or_else(|| row.iter().rposition(|(_, own)| !own))
+            else {
+                break;
+            };
+            row.remove(spare);
+        }
+        while !row.is_empty() && over(&row, false) {
+            let spare = row.iter().rposition(|(p, _)| !p.live);
             row.remove(spare.unwrap_or(row.len() - 1));
         }
         row

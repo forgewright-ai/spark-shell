@@ -2,6 +2,9 @@
 
 ## vnext
 
+- The key bar shows a shortcut only with its word. On a narrow notes or
+  files page, "[Space] [F7]" without words no longer shows: a shortcut
+  that does not fit with its word stays in actions (F9).
 - The sign-in screen speaks the system's language, and its preview in
   Theme matches it. The sign-in and lock cards translate every word,
   and the date follows the language's order.
