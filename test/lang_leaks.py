@@ -45,7 +45,11 @@ PROSE = re.compile(r"^[A-Za-z][A-Za-z'.,:;!?%()/&-]*(?: [A-Za-z0-9'.,:;!?%()/&{}
 PROSE_SH = re.compile(r"^[A-Za-z@][A-Za-z'.,:;!?%()/&@-]*(?: [A-Za-z0-9'.,:;!?%()/&{}$@\\-]+)+$")   # a sh line with a variable in it: @ stands for it   # two words or more
 UI_WORDS = set("""ok cancel close back open off on yes no settings home apps files search save delete remove apply next done
 retry quit lock restart sleep rename add edit copy paste share undo redo help about update install connect disconnect
-forget pair join scan allow deny continue skip reset enable disable""".split())
+forget pair join scan allow deny continue skip reset enable disable never locked unlocked ready shell desktop""".split())
+# the sign-in and lock cards draw what they are handed: there a literal that is a msgid is no cover
+# (tr() must say it), and one word is enough. The product's name and the signs' drawing names (Sign::name) are no words
+SCREEN_FILES = {"component/session/src/card.rs"}
+SCREEN_NAMES = {"spark", "lock", "finger", "token", "card"}
 # keys of a provider's JSON whose strings are not read by the person: ids, tool names, uris, colors
 SKIP_KEYS = {"id", "sign", "tool", "look", "children", "chip", "uri", "short", "arguments", "name", "mimeType", "key", "kind",
              "members", "page", "types", "type", "icon", "app", "exec", "path", "color", "palette", "value", "values", "keys", "step", "steps", "id_"}
@@ -318,6 +322,7 @@ def rust_tokens(src):
 
 def rust_leaks(path):
     toks = rust_tokens(path.read_text(encoding="utf-8"))
+    strict = str(path.relative_to(REPO)) in SCREEN_FILES
     out = []
     stack = []          # frames: (open char, callee name or "")
     skip_until = None   # brace depth at which a #[cfg(test)] module ends
@@ -350,10 +355,10 @@ def rust_leaks(path):
             nxt = toks[i + 1] if i + 1 < len(toks) else ("", "", 0)
             prv = toks[i - 1] if i else ("", "", 0)
             names = {c for o, c in stack if c}
-            if (prose_like(t) and not (names & COVER_CALLS) and not (stack and stack[-1][1] in QUIET_CALLS and stack[-1][0] == "(")
+            if ((prose_like(t) or strict and re.fullmatch(r"[a-z][a-z .'-]*[a-z.]", t)) and not (names & COVER_CALLS) and not (stack and stack[-1][1] in QUIET_CALLS and stack[-1][0] == "(")
                     and not (names & {"assert", "assert_eq", "assert_ne", "debug_assert", "panic", "expect", "unreachable", "eprintln", "eprint", "include_str", "concat"})
                     and nxt[1] not in ("=", "|") and prv[1] not in ("=", "!") and not (prv[0] == "op" and nxt[1] == ">")
-                    and not allowed(t)):
+                    and not (named(t) or t in SCREEN_NAMES if strict else allowed(t))):
                 out.append((ln, t))
         i += 1
     return out
