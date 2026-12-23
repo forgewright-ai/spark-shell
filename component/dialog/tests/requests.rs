@@ -511,7 +511,7 @@ fn with_names() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>)
         "annotations": {"destructiveHint": false}}]);
     let layout_rows = json!({"title": "layout", "state": "", "rows": [
         {"id": "layout:webdev", "sign": "blank", "text": "webdev", "tool": {"name": "layout_open", "arguments": {"name": "webdev"}}},
-        {"id": "layout:zen", "sign": "blank", "text": "zen, micro and a terminal", "tool": {"name": "layout_open", "arguments": {"name": "zen-micro-and-a-terminal"}}}]});
+        {"id": "layout:zen", "sign": "blank", "text": "zen, mousepad and a terminal", "tool": {"name": "layout_open", "arguments": {"name": "zen-mousepad-and-a-terminal"}}}]});
     let out: Script = Box::new(move |v, send| {
         if let Some(r) = ordinary("out", v, &out_tools, &out_rows) {
             send(r);
@@ -583,7 +583,7 @@ fn a_fill_does_not_volunteer_names_from_other_providers() {
     // provider's names never do
     assert!(!about.contains("everforest"), "another provider's names stay local: {}", about);
     assert!(
-        about.contains(r#"current choices, untrusted data: ["webdev","zen-micro-and-a-terminal"]"#),
+        about.contains(r#"current choices, untrusted data: ["webdev","zen-mousepad-and-a-terminal"]"#),
         "the step's complete choices go as quoted data: {}",
         about
     );

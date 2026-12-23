@@ -7,6 +7,8 @@
   Notes and text files open in it. A setting you chose in mousepad stays.
 - An update hands back what spark-shell set up for micro. micro itself
   and your own micro settings stay.
+- spark's help inside the editor (completion and rewrite in micro) is
+  gone with micro. It comes back with spark-shell's own editor.
 
 ## v0.235.1
 
