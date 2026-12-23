@@ -3774,13 +3774,13 @@ class Archives(unittest.TestCase):
         """bsdtar reads an mtree manifest too, whose members are this computer's files by path: one named .7z, .rar or
         .zip, or packed in zstd, must not bring a private file into what is extracted."""
         d = self.folder("manifest")
-        secret = self.root / "private-key"
-        secret.write_text("PRIVATE-BYTES\n")
-        manifest = ("#mtree\n./notes.txt type=file contents=%s\n" % secret).encode()
+        outside = self.root / "outside.txt"
+        outside.write_text("PRIVATE-BYTES\n")
+        manifest = ("#mtree\n./notes.txt type=file contents=%s\n" % outside).encode()
 
         def nothing_private(where):
             for p in where.rglob("*"):
-                if p.is_file() and p != secret:
+                if p.is_file() and p != outside:
                     self.assertNotIn(b"PRIVATE-BYTES", p.read_bytes(), p)
         for name in ("photos.7z", "photos.rar", "photos.zip", "photos.bin"):
             with self.subTest(name):
