@@ -20,6 +20,9 @@
 - mpv wears your theme: its on-screen controls and messages take the
   theme's colors from its next start. Options you set in mpv.conf or
   osc.conf stay yours.
+- Theme's own on sign-in, lock and idle applies the theme you wear to
+  everyone in one step, with no list. Only an administrator can change it.
+- Sign-in refuses a theme whose text would not read on its background.
 
 ## v0.235.2
 

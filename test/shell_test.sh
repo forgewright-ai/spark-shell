@@ -12296,6 +12296,29 @@ for color in ("fdf6e3", "2e3440", "invalid"):
 PY
 then ok "the login tty stays on one safe ground after a light, dark or damaged previous profile"; else bad "login tty ground"; fi
 rm -rf "$ls_d"
+# sign-in, lock & idle on a machine set up before own themes: the root step and its reader read as you (no link, a
+# regular file) and handed to root as bytes; root writes both, then renames both, then runs the step on the picture.
+# A write that fails leaves the installed files and runs nothing (exit 3); a name it does not know writes nothing
+dr_d=$(tmpd); mkdir -p "$dr_d/etc"
+eval "$(sed -n '/^DEVICE_REFRESH=/,/exec "\$@"'"'"'$/p' "$REPO/src/login.sh")"
+eval "$(awk 'index($0, "device_source() ") == 1 { p = 1 } p { print } p && /^}/ { exit }' "$REPO/src/login.sh")"
+printf 'old\n' > "$dr_d/etc/apply.py"; printf 'old\n' > "$dr_d/etc/device"
+_dra=$(device_source "$REPO/template/login/apply.py" && printf x) || _dra=''; _dra=${_dra%x}
+_drd=$(device_source "$REPO/template/login/device" && printf x) || _drd=''; _drd=${_drd%x}
+ln -s "$REPO/template/login/device" "$dr_d/link"; mkdir "$dr_d/dir"; printf 'a\0b' > "$dr_d/nul"
+_drr=''; for _drf in "$dr_d/link" "$dr_d/dir" "$dr_d/nul" "$dr_d/none"; do ! device_source "$_drf" >/dev/null || _drr="$_drr ${_drf##*/}"; done
+mkdir "$dr_d/etc/.device.new"   # the second write fails
+_drf=$(printf 'picture' | sh -ec "$DEVICE_REFRESH" "$dr_d/etc" " apply.py device" "$_dra" "$_drd" sh -c 'cat; echo ran' 2>&1) && _drf="rc=0 $_drf" || _drf="rc=$?:$_drf"
+_drfa=$(cat "$dr_d/etc/apply.py"); rmdir "$dr_d/etc/.device.new"
+_dro=$(printf 'picture' | sh -ec "$DEVICE_REFRESH" "$dr_d/etc" " apply.py device" "$_dra" "$_drd" cat 2>&1) || _dro="rc=$? $_dro"
+_drm=$(ls -l "$dr_d/etc/apply.py" | cut -c1-10)
+_drx=$(sh -ec "$DEVICE_REFRESH" "$dr_d/etc" " sudoers" x y echo ran 2>&1) && _drx="ran: $_drx" || _drx="rc=$?"
+[ -n "$_dra" ] && [ -z "$_drr" ] && [ "${_drf%%:*}" = rc=3 ] && [ "$_drfa" = old ] && [ "$_dro" = picture ] \
+    && cmp -s "$dr_d/etc/apply.py" "$REPO/template/login/apply.py" && cmp -s "$dr_d/etc/device" "$REPO/template/login/device" \
+    && [ "$_drm" = '-rw-r--r--' ] && [ -z "$(find "$dr_d/etc" -name '.*.new')" ] && [ "$_drx" = rc=3 ] && [ ! -e "$dr_d/etc/sudoers" ] \
+    && ok "theme's own on a machine set up before it: the root step and its reader read as you, put in by the same sudo byte for byte, then the step runs on the picture; a failed write runs nothing; a link or another name, nothing" \
+    || bad "device refresh" "refused:$_drr | fail:$_drf $_drfa | $_dro | $_drm | $_drx | $(ls -la "$dr_d/etc")"
+rm -rf "$dr_d"
 # the login window opens on the main screen (#116): the screen at 0 0 is focused before foot opens it
 lw_d=$(tmpd); mkdir -p "$lw_d/bin" "$lw_d/rt"
 lw_etc=${lw_d#/}/etc/spark-shell/login   # the script reads /@LOGIN_ETC@/screens.conf: a scratch path, never the machine's own

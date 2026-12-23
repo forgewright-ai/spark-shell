@@ -154,7 +154,7 @@ appearance_colors_from() {
     _mode=${1:-desktop}
     appearance_gallery_entries | jq -c --slurpfile T "$(lang_json)" --arg mode "$_mode" --arg current "${2:-}" --arg rev "${3:-}" --rawfile catalog "$REPO/template/login/catalog" '
         ($catalog | split("\n") | map(split(" ") | select(length>1) | {(.[0]):.}) | add) as $allowed |
-        {title: (if $mode=="desktop" then "another theme'"'"'s colors" elif $mode=="theme" then "theme'"'"'s own" else "colors" end | $T[0][.] // .), state:"", short:[],
+        {title: (if $mode=="desktop" then "another theme'"'"'s colors" else "colors" end | $T[0][.] // .), state:"", short:[],
         rows: [.rows[] | select(._twin | not) | (.id | ltrimstr("theme:entry:")) as $n |
             if $mode=="desktop" then {id: ("theme:colors:" + $n), text, group, chip, page, quiet: true, tool: {name: "theme_colors", arguments: {name: $n}}}
             else ._label as $key | select($allowed[$key] and $key!="none" and (._kind=="core" or ._kind=="palette")) |
@@ -169,16 +169,33 @@ appearance_device() (
     _rev=$(device_revision) || return 1
     device_read "$ROOT/$LOGIN_ETC"
     [ "$_rev" = "$(device_revision)" ] || return 1
+    # theme's own: the theme worn now, in one step: a reviewed one's catalog look, any other's own (own.NAME); kept
+    # as named, so a later desktop theme leaves the machine as it is until the row is picked again
+    _own=''
+    case $(theme_kind "${THEME:-none}") in shipped|bundled)
+        _own=$(theme_label "$THEME"); _own=$(awk -v k="$_own" '$1 == k && k != "none" {print ($13 == "-" ? "colors." : "theme.") k}' "$REPO/template/login/catalog") ;;
+    esac
+    [ -n "$_own" ] || case ${THEME:-none} in none) ;; *) _own=own.$THEME ;; esac
+    case $_own in ''|own.*) [ -z "$_own" ] || (device_stage_own "${_own#own.}" colors) || _own='' ;; *) (device_stage "$_own") || _own='' ;; esac   # the colors: a picture is drawn on Enter or F3
     case "$1" in
-        device/colors|device/theme) appearance_colors_from "${1#*/}" "$DEVICE_CHOICE" "$_rev" ;;
-        device) jq -cn --slurpfile T "$(lang_json)" --arg current "$DEVICE_CHOICE" --arg rev "$_rev" '
+        device/colors) appearance_colors_from "${1#*/}" "$DEVICE_CHOICE" "$_rev" ;;
+        device) jq -cn --slurpfile T "$(lang_json)" --arg current "$DEVICE_CHOICE" --arg rev "$_rev" --arg own "$_own" '
             def tr: $T[0][.] // .;
             {title:("sign-in, lock & idle"|tr),state:"",short:[],
              rows: [{id:"theme:device:none",text:("none"|tr),sign:(if $current=="none" then "check" else "blank" end),
                      page:"spark-shell://theme/device/none",object:true,tool:{name:"theme_device",arguments:{name:"none",expected:$rev}}},
                     ("colors","theme") as $k | {id:("theme:device:"+$k),text:(if $k=="theme" then "theme'"'"'s own" else $k end | tr),
                     sign:(if $current|startswith($k+".") then "check" else "opens" end),choice:true,children:("spark-shell://theme/rows/device/"+$k),
-                    columns:(if $current|startswith($k+".") then [$current|split(".")[1]] else [] end)}]}' ;;
+                    columns:(if $current|startswith($k+".") then [$current|split(".")[1]] else [] end)}]}
+            | (($current|startswith("theme.")) or ($current|startswith("own.")) or ($own != "" and $current == $own)) as $mine
+            | .rows |= map(
+                if .id == "theme:device:theme" then del(.choice, .children)
+                    + {sign:(if $mine then "check" else "blank" end),
+                       columns:[(if $mine then $current else $own end) | select(. != "") | split(".")[1]]}
+                    + (if $own == "" then {} else {page:("spark-shell://theme/device/"+$own),object:true,
+                       tool:{name:"theme_device",arguments:{name:$own,expected:$rev}}} end)
+                elif .id == "theme:device:colors" and $mine then .sign = "opens" | .columns = []
+                else . end)' ;;
         *) return 1 ;;
     esac
 )

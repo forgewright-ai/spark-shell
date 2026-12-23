@@ -490,9 +490,11 @@ Enter opens details. **Apply theme** changes your desktop only.
 
 **Sign-in, lock & idle** sets one appearance for everyone on a managed
 machine. **None** uses the built-in ground. **Colors** uses a palette on
-a solid ground. **Theme's own** adds that theme's still artwork on sign-in,
-lock and the Art saver. Choose from the 16 reviewed palettes in Chromatic
-Nocturnes and Light & Color Studies. Select a row, preview with F3 if
+a solid ground, from the 16 reviewed palettes in Chromatic Nocturnes and
+Light & Color Studies. **Theme's own** puts the theme you wear on sign-in,
+lock and the Art saver, in one step: its picture, up to 3840 by 2160,
+or its colors when it has none. It stays until an administrator picks
+the row again. Select a row, preview with F3 if
 wanted, then choose **apply**. The terminal runs sudo once. Esc before
 Apply makes no change. Your own desktop theme and idle settings stay
 independent. This does not change passwords, idle delays or locking.

@@ -761,6 +761,8 @@ jobs:
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/clipboard_desktop_proof.py'"
           # the notifications server's signals over a private session bus: each Notify closes once, nothing after its close, no app's word on another's id
           su ada -c "HOME=\$(mktemp -d) SPARK_SHELL_FENCE=ci python3 -I -W ignore::DeprecationWarning '$GITHUB_WORKSPACE/test/notifications_bus_test.py'"   # a scratch HOME, as the test refuses the real one
+          # sign-in, lock & idle: the root step's checks, the picture's, and a cinematic work's picture made a PNG by this family's rsvg-convert
+          su ada -c "HOME=\$(mktemp -d) python3 -I '$GITHUB_WORKSPACE/test/device_test.py' -v"
           # the lock before a sleep under logind, against a stand-in manager on a private bus: the lock runs before the delay is let go, and a lock that hangs is cut at its wait
           su ada -c "SPARK_SHELL_FENCE=ci python3 -I '$GITHUB_WORKSPACE/test/sleep_lock_test.py'"
           # the lock for real on this family's sway: no key reaches the session while it is up, a wrong password and a killed lock leave it locked, the right password through PAM unlocks. This container's PAM service for the lock asks for the proof's own word, written here and nowhere else

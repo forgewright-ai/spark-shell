@@ -13096,8 +13096,13 @@ msgstr "se aplica a todos. los temas del escritorio no cambian."
 msgid "run spark-shell on login before changing system appearance"
 msgstr "ejecuta spark-shell on login antes de cambiar la apariencia del sistema"
 
+msgid "only an administrator can change sign-in, lock & idle"
+msgstr "solo un administrador puede cambiar inicio de sesión, pantalla de bloqueo e inactividad"
 msgid "could not save system appearance."
 msgstr "no se pudo guardar la apariencia del sistema."
+
+msgid "the theme's text is too close to its background for sign-in"
+msgstr "el texto del tema está demasiado cerca de su fondo para el inicio de sesión"
 
 msgid "choose sign-in, lock & idle in theme"
 msgstr "elige inicio de sesión, pantalla de bloqueo e inactividad en configuración > apariencia > tema"
