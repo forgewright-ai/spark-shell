@@ -874,6 +874,8 @@ def dhcpcd(folder, action, device, values, check=False, interface=None):
         message = result.stderr.strip() or "native dhcpcd permission is required"
         if action == "show" and message == "dhcpcd does not own this interface":
             status = "absent"  # nothing to read here: the page shows what the interface holds
+        if status in ("failed", "cancelled") and receipt:
+            (folder / (receipt + ".json")).unlink(missing_ok=True)  # a cancel, a denial, a clean refusal: nothing to recover
         raise unconfirmed(message, receipt) if status == "unconfirmed" else Refused(message, status)
     try:
         output = json.loads(result.stdout)

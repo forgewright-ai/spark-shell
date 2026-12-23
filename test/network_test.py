@@ -125,6 +125,23 @@ class NativeRecovery(unittest.TestCase):
             self.assertEqual(list(self.folder.glob('*.json')), [])
             privileged.assert_not_called()
 
+    def test_a_cancel_a_denial_or_a_clean_refusal_leaves_no_dhcpcd_pointer(self):
+        import dhcp
+        answers = ((126, {"status": "cancelled"}, "native administrator authentication was cancelled", False),
+                   (127, {"status": "failed"}, "native administrator authentication was denied", False),
+                   (1, {"status": "failed"}, "dhcpcd does not own this interface", False),
+                   (1, {"status": "unconfirmed"}, "dhcpcd did not confirm the requested IPv4 settings", True))
+        for code, answer, words, kept in answers:
+            with self.subTest(code=code, status=answer["status"]), patch.object(dhcp, "require_mutation"), patch("network_root.installation"), \
+                    patch.object(network, "privileged_dhcp", return_value=subprocess.CompletedProcess([], code, json.dumps(answer), words)), \
+                    self.assertRaisesRegex(network.Refused, words) as caught:
+                network.dhcpcd(self.folder, "dns", "a" * 64, ["192.0.2.53"], interface="eth0")
+            left = [path.stem for path in self.folder.glob("*.json")]
+            self.assertEqual(len(left), int(kept))
+            if kept:
+                self.assertIn("recovery receipt " + left[0], str(caught.exception))
+                (self.folder / (left[0] + ".json")).unlink()
+
     def ipv6(self):
         self.public["ipv6"] = {"method": "manual",
             "address-data": [{"address": "2001:db8::5", "prefix": 64}],

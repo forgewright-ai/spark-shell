@@ -18,6 +18,7 @@
   network page says so; it said the network owner changed.
 - A WireGuard VPN that carries all traffic can be reconnected with undo
   after a disconnect; the undo was refused.
+- A cancelled or denied dhcpcd change leaves no recovery file behind.
 
 ## v0.234.3
 
