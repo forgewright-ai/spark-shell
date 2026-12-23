@@ -6441,6 +6441,10 @@ _rso() { env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK "$@" sh -c ". '$REPO/test
 _rs="$(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs1:$H/rs0:$PATH")"
 _rs="$_rs $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs2:$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both WAYLAND_DISPLAY=wayland-1 REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both SWAYSOCK=/nonexistent/sway.sock REPO="$REPO" PATH="$H/rs0:$PATH")"
 [ "$_rs" = 'offer none none none none none' ] && ok "restart offer: made at a terminal on both ends; not through a pipe, as root, with a second session logged in, or in a graphical session" || bad "restart offer" "$_rs"
+# its answer is read as every typed yes is: a bare Enter, or yes in the language the person reads, in any case; another word restarts nothing
+_rsa() { printf '%b\n' "$1" | env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs0:$PATH" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; YES=0; plan_parts_said() { :; }; login_wanted() { :; }; power_now() { echo \"ran \$1\"; }; plan_end" 2>&1 | grep -c 'ran restart$' || :; }
+_rs="$(_rsa SIM) $(_rsa Si) $(_rsa 's\0303\0255') $(_rsa YES) $(_rsa sim) $(_rsa '') $(_rsa n) $(_rsa nao)"
+[ "$_rs" = '1 1 1 1 1 1 0 0' ] && ok "restart offer: SIM, Si, si with its accent and YES restart as sim and a bare Enter do; n and another word do not" || bad "restart offer answer" "$_rs"
 
 rm -f "$H/sudo.log"
 fresh

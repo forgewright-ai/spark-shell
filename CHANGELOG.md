@@ -7,6 +7,8 @@
   dialog or a terminal you built yourself until the next login.
 - on login hands the login screen its folder again when the first try
   failed, so the screen keeps the account that signed in last.
+- "restart now?" after on takes YES, Si, SIM and si with its accent, as
+  the other questions do.
 
 ## v0.234.3
 
