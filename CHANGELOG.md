@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.234.6
 
 - With the desktop in Spanish or Portuguese, a Wi-Fi, network, VPN,
   firewall or Bluetooth step that is refused says why in that language.
