@@ -9481,7 +9481,7 @@ if [ "$(uname -s)" != Darwin ]; then
     tproc 4194404 0 0; tproc 4194405 "$(id -u)" 300 /usr/lib/firefox/firefox; tproc 4194406 "$(id -u)" 200 /usr/lib/firefox/firefox -contentproc
     tproc 4194407 "$(id -u)" 1 python3 /opt/notes-sync.py; tproc 4194408 "$(id -u)" 0 /usr/bin/swaybar -b bar-0
     tproc 4194409 "$(id -u)" 0 /usr/bin/foot --server   # the terminal's one process behind every window of it
-    (SPARK_SHELL_PROC=$TP; export SPARK_SHELL_PROC; mcp_person system "$(pinit spark-dialog)" "$(rq 1 resources/read '{"uri":"spark-shell://system/rows"}')" "$(rq 2 resources/read '{"uri":"spark-shell://system/rows/check"}')" \
+    (SPARK_SHELL_PROC=$TP PANEL_VERSION_READ=1 PANEL_VERSION_NOW=0.235.1; export SPARK_SHELL_PROC PANEL_VERSION_READ PANEL_VERSION_NOW; mcp_person system "$(pinit spark-dialog)" "$(rq 1 resources/read '{"uri":"spark-shell://system/rows"}')" "$(rq 2 resources/read '{"uri":"spark-shell://system/rows/check"}')" \
         "$(rq 3 resources/read '{"uri":"spark-shell://system/rows/check/passed"}')" "$(rq 4 resources/read '{"uri":"spark-shell://system/rows/running"}')" \
         "$(rq 5 resources/read "$(jq -cn --arg u "spark-shell://system/page/$(b64u system:program:firefox)" '{uri: $u}')")" \
         "$(call 6 system_end '{"name":"sway"}')" "$(call 7 system_end '{"name":"spark-dialog"}')" "$(call 8 system_end '{"name":"udevd"}')" "$(call 9 system_end '{"name":"nosuch"}')" \
@@ -9590,6 +9590,10 @@ vfix 48 24 40; _v5=$(vsay); rm -rf "${_vd:?}"
     [ "$(rows 14 | jq -c '[.rows[] | .group] | unique')" != '[null]' ] && rows 14 | jq -e 'any(.rows[]; .id == "system:copy-details" and .tool.name == "system_copy_details") and all(.rows[]; .group == null or .group == "hardware" or .group == "operating system" or .group == "desktop")' >/dev/null \
         && rows 15 | jq -e '[.rows[] | .id] | index("system:update") != null' >/dev/null \
         && ok "system details and updates: the facts under hardware, operating system and desktop, copy details; update spark-shell" || bad "system details" "$(rows 14) $(rows 15)"
+    # v0.182 to v0.235.1 printed the release twice, v0.2350.235 for 0.235
+    [ "$(rows 14 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]')" = v0.235.1 ] \
+        && rows 15 | jq -r '.rows[] | select(.id == "system:fact:spark-shell") | .columns[0]' | grep -qx 'v0\.235\.1\(, released .*\)\{0,1\}' \
+        && ok "system details and updates: spark-shell's release once, v0.235.1" || bad "system release" "$(rows 14 | jq -c '.rows[] | select(.id == "system:fact:spark-shell")') $(rows 15 | jq -c '.rows[0]')"
     # what the section keeps follows its name (v0.153): the folder named tools moves when the section first opens, and its
     # kept package count goes; another verb moves nothing, and once there is a folder named system, one named tools is left
     _tx=$H/statenames; mkdir -p "$_tx/spark-shell/tools/space" "$_tx/spark-shell/panel"; echo kept > "$_tx/spark-shell/tools/sbom"; echo 1 > "$_tx/spark-shell/panel/tools.packages"
