@@ -2030,7 +2030,14 @@ fn undo_pressed_while_a_step_runs_waits_and_stays_at_hand() {
     light_row(&mut app, "todo.txt");
     app.hint_key(HintKey::Copy);
     assert!(app.running.is_some());
+    // the stub records a call on its own thread: wait for the copy there, the app not fed, so the copy stays running
+    let end = Instant::now() + Duration::from_secs(10);
+    while tool_calls(&calls).len() < 2 && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(5));
+    }
     let before = tool_calls(&calls).len();
+    assert_eq!(before, 2, "the trash and the copy were sent");
+    assert!(app.running.is_some());
     app.undo_now();
     assert_eq!(said(&app).as_deref(), Some("wait for the current action's result"));
     assert_eq!(
