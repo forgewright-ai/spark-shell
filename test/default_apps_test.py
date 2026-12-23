@@ -613,6 +613,64 @@ class Data(unittest.TestCase):
             self.assertIn(f"color-scheme: {scheme} !important;", chrome, colors)
             self.assertNotIn("@SCHEME@", chrome)
 
+    def test_contrast_of_every_pair_on_every_bundled_palette(self):
+        """Each text-on-fill pair the Thunderbird rules make, read from the templates, at 4.5:1 or more on every bundled
+        palette (gallery/theme, gallery/core), dark and light; the success notice's edge, a line, at 3:1."""
+        self.assertAlmostEqual(apps.contrast((0, 0, 0), (1, 1, 1)), 21.0)
+        self.assertAlmostEqual(apps.contrast((0.5, 0.5, 0.5), (0.5, 0.5, 0.5)), 1.0)
+        steps = {"bg": 0, "surf": 5, "hover": 6, "line": 11, "hi": 12, "hi2": 20, "faint": 32, "dim": 50, "soft": 72, "fg": 100}
+        content = (REPO / "template/default-apps/thunderbird.userContent.css").read_text(encoding="ascii")
+        chrome = (REPO / "template/default-apps/thunderbird.userChrome.css").read_text(encoding="ascii")
+        hub = chrome[chrome.index("account-hub-container {"):]
+
+        def declared(text, token):
+            found = re.findall(re.escape(token) + r": ([^;]+?) !important;", text)
+            self.assertTrue(found, token)
+            return found[-1]
+
+        def share(value, dark):
+            """A declared value -> the share of the text color in it, the rest the ground."""
+            pair = re.fullmatch(r"light-dark\((.+), (var\(--sp-\w+\)|color-mix\(.+\))\)", value)
+            if pair:
+                return share(pair.group(2) if dark else pair.group(1), dark)
+            step = re.fullmatch(r"var\(--sp-(\w+)\)", value)
+            if step:
+                return steps[step.group(1)]
+            mixed = re.fullmatch(r"color-mix\(in srgb, var\(--sp-fg\) (\d+)%, var\(--sp-bg\)\)", value)
+            self.assertIsNotNone(mixed, value)
+            return int(mixed.group(1))
+
+        page = [("--in-content-page-color", "--in-content-page-background"), ("--in-content-deemphasized-text", "--in-content-page-background")]
+        page += [("--in-content-primary-button-text-color", f) for f in ("--in-content-primary-button-background",
+                 "--in-content-primary-button-background-hover", "--in-content-primary-button-background-active")]
+        page += [("--in-content-button-text-color", f) for f in ("--in-content-button-background", "--in-content-button-background-hover",
+                 "--in-content-button-background-active")]
+        page += [("--in-content-item-selected-text", "--in-content-item-selected")]
+        palettes = sorted(REPO.glob("gallery/theme/*.env")) + sorted(REPO.glob("gallery/core/*/palette.env"))
+        self.assertGreaterEqual(len(palettes), 30)
+        worst = {}
+        for file in palettes:
+            text = file.read_text(encoding="utf-8")
+            bg, fg = (apps.rgb(re.search(rf"^THEME_{k}=(#[0-9A-Fa-f]{{6}})", text, re.M).group(1)) for k in ("BG", "FG"))
+            dark = apps.luminance(bg) < 0.179
+
+            def color(n):
+                return tuple(f * n / 100 + b * (1 - n / 100) for f, b in zip(fg, bg))
+            pairs = [(t, f, share(declared(content, t), dark), share(declared(content, f), dark), 4.5) for t, f in page]
+            text_on = "--color-gray-05" if dark else "--color-gray-90"
+            fills = ("--color-gray-90", "--color-gray-70", "--color-gray-80") if dark else ("--color-white", "--color-ink-10", "--color-gray-10")
+            pairs += [(text_on, f, share(declared(hub, text_on), dark), share(declared(hub, f), dark), 4.5) for f in fills]
+            pairs += [("ground", f, 0, share(declared(hub, f), dark), 4.5) for f in ("--color-primary-default", "--color-primary-hover", "--color-primary-pressed")]
+            pairs += [(t, "hover", share(declared(hub, t), dark), steps["hover"], 4.5) for t in ("--color-primary-pressed-light",
+                      "--color-primary-default-dark", "--color-critical-pressed-light", "--color-success-pressed-light", "--color-text-base-dark")]
+            pairs += [("--color-success-default-light", "ground", share(declared(hub, "--color-success-default-light"), dark), 0, 3.0)]
+            for text_token, fill, on, under, need in pairs:
+                ratio = apps.contrast(color(on), color(under))
+                key = f"{text_token} on {fill}"
+                worst[key] = min(worst.get(key, (99, ""))[0], ratio), file.parent.name if file.name == "palette.env" else file.stem
+                self.assertGreaterEqual(ratio, need, f"{key} on {file}: {ratio:.2f}")
+        self.assertGreaterEqual(len(worst), 20)
+
     def test_each_app_s_look_in_a_dark_and_a_light_palette(self):
         for colors in (DARK, LIGHT):
             dress = apps.Dress("thunderbird", REPO / "template/default-apps", dict(zip(("bg", "fg", "accent"), colors)), "")

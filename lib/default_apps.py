@@ -306,6 +306,23 @@ def prefs_with(text, values):
 
 # --- the look and the seed
 
+def rgb(color):
+    """#RRGGBB -> its three channels, 0 to 1."""
+    return tuple(int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+
+
+def luminance(channels):
+    """WCAG 2 relative luminance of sRGB channels, 0 to 1."""
+    r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(one, other):
+    """WCAG 2 contrast ratio of two sRGB colors (channels 0 to 1), 1 to 21."""
+    light, dark = sorted((luminance(one), luminance(other)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
 class Dress:
     """What is put on a profile: the templates with the theme's three colors and the desktop's font, and the seed."""
 
@@ -329,13 +346,10 @@ class Dress:
     def scheme(self):
         """The ground's light or dark, for a part of an app that draws its own light or dark pair (Thunderbird's account
         hub): dark where the ground is nearer black than white (its relative luminance under 0.179)."""
-        def linear(c):
-            return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
         bg = self.colors.get("bg", "")
         if not COLOR.fullmatch(bg):
             return "light dark"
-        r, g, b = (linear(int(bg[i:i + 2], 16) / 255) for i in (1, 3, 5))
-        return "dark" if 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.179 else "light"
+        return "dark" if luminance(rgb(bg)) < 0.179 else "light"
 
     def seed(self):
         groups = json.loads((self.data / f"{self.app}.json").read_text(encoding="utf-8"))

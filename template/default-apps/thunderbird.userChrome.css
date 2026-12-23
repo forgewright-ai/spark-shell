@@ -330,7 +330,7 @@ progress, .progressmeter-statusbar { accent-color: var(--sp-acc) !important; }
 account-hub-container {
   color-scheme: @SCHEME@ !important;
   --color-white: light-dark(var(--sp-bg), var(--sp-fg)) !important;
-  --color-gray-05: light-dark(color-mix(in srgb, var(--sp-fg) 5%, var(--sp-bg)), color-mix(in srgb, var(--sp-fg) 95%, var(--sp-bg))) !important;
+  --color-gray-05: light-dark(color-mix(in srgb, var(--sp-fg) 5%, var(--sp-bg)), var(--sp-fg)) !important;
   --color-gray-10: light-dark(color-mix(in srgb, var(--sp-fg) 10%, var(--sp-bg)), color-mix(in srgb, var(--sp-fg) 90%, var(--sp-bg))) !important;
   --color-gray-30: light-dark(color-mix(in srgb, var(--sp-fg) 30%, var(--sp-bg)), color-mix(in srgb, var(--sp-fg) 70%, var(--sp-bg))) !important;
   --color-gray-60: light-dark(color-mix(in srgb, var(--sp-fg) 60%, var(--sp-bg)), var(--sp-line)) !important;
@@ -341,6 +341,11 @@ account-hub-container {
   --color-text-base-dark: var(--sp-fg) !important; --color-text-success-dark: var(--sp-fg) !important;
   --color-primary-default-dark: var(--sp-fg) !important; --color-surface-deep-dark: var(--sp-hi) !important;
   --color-primary-pressed-light: var(--sp-fg) !important; --color-critical-pressed-light: var(--sp-fg) !important;
-  --color-success-pressed-light: var(--sp-fg) !important; --color-success-default-light: var(--sp-line) !important;
+  --color-success-pressed-light: var(--sp-fg) !important; --color-success-default-light: var(--sp-soft) !important;
   --color-text-secondary-light: var(--sp-soft) !important;
+  /* the primary button and the chosen server: the page's ground as text on the text color, not on the accent, which
+     falls under 4.5:1 with it on some palettes; its hover and press stay within 89% (test/default_apps_test.py) */
+  --color-primary-default: var(--sp-fg) !important;
+  --color-primary-hover: color-mix(in srgb, var(--sp-fg) 94%, var(--sp-bg)) !important;
+  --color-primary-pressed: color-mix(in srgb, var(--sp-fg) 90%, var(--sp-bg)) !important;
 }
