@@ -12308,6 +12308,17 @@ for color in ("fdf6e3", "2e3440", "invalid"):
 PY
 then ok "the login tty stays on one safe ground after a light, dark or damaged previous profile"; else bad "login tty ground"; fi
 rm -rf "$ls_d"
+# sign-in, lock & idle on a machine set up before own themes: under the one sudo, root's script puts the new root step and
+# reader in by a rename, 0644, then runs the step with the picture still on its input; another name writes nothing
+dr_d=$(tmpd); _dr=$(sed -n "s/^DEVICE_REFRESH='\(.*\)'\$/\1/p" "$REPO/src/login.sh")
+printf 'old\n' > "$dr_d/apply.py"; printf 'old\n' > "$dr_d/device"; printf 'keep\n' > "$dr_d/catalog"
+_dro=$(printf 'picture' | sh -ec "$_dr" "$dr_d" "$REPO/template/login" " apply.py device" cat 2>&1) || _dro="rc=$? $_dro"
+_drm=$(ls -l "$dr_d/apply.py" | cut -c1-10)
+_drx=$(sh -ec "$_dr" "$dr_d" "$REPO/template/login" " sudoers" echo ran 2>&1) && _drx="ran: $_drx"
+[ -n "$_dr" ] && [ "$_dro" = picture ] && cmp -s "$dr_d/apply.py" "$REPO/template/login/apply.py" && cmp -s "$dr_d/device" "$REPO/template/login/device" \
+    && [ "$_drm" = '-rw-r--r--' ] && [ "$(cat "$dr_d/catalog")" = keep ] && [ -z "$(find "$dr_d" -name '.*.new')" ] && [ -z "$_drx" ] && [ ! -e "$dr_d/sudoers" ] \
+    && ok "theme's own on a machine set up before it: the root step and its reader put in by the same sudo, then the step runs on the picture; no other file" || bad "device refresh" "$_dro | $_drm | $_drx | $(ls -la "$dr_d")"
+rm -rf "$dr_d"
 # the login window opens on the main screen (#116): the screen at 0 0 is focused before foot opens it
 lw_d=$(tmpd); mkdir -p "$lw_d/bin" "$lw_d/rt"
 lw_etc=${lw_d#/}/etc/spark-shell/login   # the script reads /@LOGIN_ETC@/screens.conf: a scratch path, never the machine's own

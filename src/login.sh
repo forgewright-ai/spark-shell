@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # the gsettings color-scheme is yours: put back only while spark-shell's
-# sets: GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
-# reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF TMP WM_LOGIN_CONF WM_NAME
+# sets: DEVICE_REFRESH GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
+# reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF THUMB_DIR TMP WM_LOGIN_CONF WM_NAME
 # last value still holds; an outside change takes it back
 portal_ready() {
     [ "$OS" != Darwin ] && notify_bus && command -v gsettings >/dev/null 2>&1 &&
@@ -329,20 +329,23 @@ open(sys.argv[2] + ".new", "wb").write(b); os.replace(sys.argv[2] + ".new", sys.
 device_admin() {   # root, or a member of wheel, sudo or admin: the plain refusal before sudo, which still decides
     [ "$(id -u)" = 0 ] || id -nG 2>/dev/null | tr ' ' '\n' | grep -qx -e wheel -e sudo -e admin
 }
+# DEVICE_REFRESH, root's script under that one sudo: ETC SOURCE "NAMES" COMMAND... -- each of NAMES (apply.py and device
+# alone) copied from SOURCE into ETC by a rename, 0644; then COMMAND runs, standard input still the picture's. A machine
+# set up before own themes gets them with no second password and no spark-shell on login
+# shellcheck disable=SC2016   # root's sh expands them
+DEVICE_REFRESH='for f in $2; do case $f in apply.py|device) ;; *) exit 1 ;; esac; cp "$1/$f" "$0/.$f.new" && chmod 0644 "$0/.$f.new" && mv -f "$0/.$f.new" "$0/$f"; done; shift 2; exec "$@"'
 device_apply() (
     [ -z "$ROOT" ] && [ "$MODE" = apply ] && greetd_ours && [ -f "/$LOGIN_ETC/apply.py" ] &&
         cmp -s "$REPO/template/login/catalog" "/$LOGIN_ETC/catalog" || { echo "$(tl 'run spark-shell on login before changing system appearance')"; exit 1; }
-    case $1 in own.*)   # an own theme needs this version's root step and reader
-        cmp -s "$REPO/template/login/apply.py" "/$LOGIN_ETC/apply.py" && cmp -s "$REPO/template/login/device" "/$LOGIN_ETC/device" ||
-            { echo "$(tl 'run spark-shell on login before changing system appearance')"; exit 1; } ;;
-    esac
+    _stale=''   # an own theme needs this version's root step and reader: put in by the same sudo, before the step runs
+    case $1 in own.*) for _lf in apply.py device; do cmp -s "$REPO/template/login/$_lf" "/$LOGIN_ETC/$_lf" || _stale="$_stale $_lf"; done ;; esac
     device_admin || { echo "$(tl 'only an administrator can change sign-in, lock & idle')"; exit 1; }
     device_stage "$1" && [ "$2" = "$(device_revision)" ] || exit 1
     echo "$(tl 'sign-in, lock & idle for everyone on this device')"
     # sudo takes a password only from the controlling terminal. The helper
     # receives bounded data on standard input and no path from this account.
     case $1 in
-        own.*) /usr/bin/sudo -- /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" \
+        own.*) /usr/bin/sudo -- /bin/sh -ec "$DEVICE_REFRESH" "/$LOGIN_ETC" "$REPO/template/login" "$_stale" /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" \
                    "$HEX_BG $HEX_FG $HEX_ACCENT $HEX_MUTED $HEX_ANSI_1 $HEX_ANSI_2 $HEX_ANSI_3 $PANEL_BG $PANEL_HI $PANEL_BAND $PANEL_MUTED" < "${DEVICE_ART:-/dev/null}" || exit 1 ;;
         *) /usr/bin/sudo -- /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" < "${DEVICE_ART:-/dev/null}" || exit 1 ;;
     esac
