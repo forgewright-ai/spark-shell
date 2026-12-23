@@ -19,6 +19,8 @@
 - A WireGuard VPN that carries all traffic can be reconnected with undo
   after a disconnect; the undo was refused.
 - A cancelled or denied dhcpcd change leaves no recovery file behind.
+- A firewall change can be confirmed on a machine where Docker, libvirt,
+  fail2ban or Tailscale also write firewall rules; it was always undone.
 
 ## v0.234.3
 
