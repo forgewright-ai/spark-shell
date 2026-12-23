@@ -150,6 +150,14 @@ class Operations(unittest.TestCase):
                 self.endpoint()
         self.assertEqual(self.native.mutations, [])
 
+    def test_a_wifi_scan_is_no_change_to_the_vpn_session(self):
+        names = {entry["signal_name"] for entry in self.native.listeners}
+        self.assertFalse(names & {"AccessPointAdded", "AccessPointRemoved"})
+        self.assertLessEqual({"NewConnection", "Removed", "DeviceRemoved", "PropertiesChanged"}, names)
+        revision = self.native.observer.revision
+        self.native.emit("AccessPointAdded", "/org/freedesktop/NetworkManager/AccessPoint/7")
+        self.assertEqual(self.native.observer.revision, revision)
+
     def test_service_restart_monitor_loss_and_observer_restart_refuse_old_selection(self):
         for change in (lambda: self.native.emit("NameOwnerChanged", vpn.NM, ":1.7", ":1.8"),
                        lambda: self.native.observer.disconnected(),

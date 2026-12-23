@@ -63,8 +63,9 @@ class Lifetime:
                 self.listen(self.connection_removed, "Removed", "org.freedesktop.NetworkManager.Settings.Connection",
                             native.owner, path_keyword="path")
                 self.listen(self.device_changed, "DeviceRemoved", "org.freedesktop.NetworkManager", native.owner)
-                self.listen(self.changed, "AccessPointAdded", "org.freedesktop.NetworkManager.Device.Wireless", native.owner)
-                self.listen(self.changed, "AccessPointRemoved", "org.freedesktop.NetworkManager.Device.Wireless", native.owner)
+                if self.prefix == "wifi":  # a scan is no change to the VPN session that reuses this observer
+                    self.listen(self.changed, "AccessPointAdded", "org.freedesktop.NetworkManager.Device.Wireless", native.owner)
+                    self.listen(self.changed, "AccessPointRemoved", "org.freedesktop.NetworkManager.Device.Wireless", native.owner)
         except Exception:
             self.close()
             raise

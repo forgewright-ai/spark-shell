@@ -12,6 +12,8 @@
 - On a network with no IPv6 router, an IPv6 DNS change or automatic
   addressing is confirmed; it waited 15 seconds and failed.
 - An OpenVPN server can be changed to an IPv6 address; it was refused.
+- A Wi-Fi scan no longer makes the VPN list fail with "native VPN
+  objects are changing".
 
 ## v0.234.3
 
