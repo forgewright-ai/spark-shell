@@ -816,6 +816,7 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "notifications" => "flag",
         "power" => "power",
         "accounts" => "person",
+        "clock" => "calendar", // date & time: the calendar's own drawing, the page its time row opens
         "language" => "gear",
         "connections" => "plug",
         _ => return None,
@@ -5035,7 +5036,7 @@ mod tests {
         for id in ["lock", "logout", "suspend", "restart", "shutdown"] {
             names.extend(row_drawing(&format!("power:{id}")));
         }
-        assert_eq!(names.len(), 9 + 16 + 6 + 5);
+        assert_eq!(names.len(), 9 + 17 + 6 + 5);
         for n in names {
             assert!(crate::icons::shapes(n).is_some(), "{n:?} is drawn nowhere");
         }

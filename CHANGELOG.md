@@ -15,6 +15,8 @@
 - The clock's time zone opens a list of every zone on the machine, with
   the time there; type to narrow it. Turn off "set automatically" to type
   the date and the time; undo sets it automatically again.
+- In Calendar the time is the first row under the months. Settings has
+  "date & time", which opens the same page.
 
 ## v0.235.1
 

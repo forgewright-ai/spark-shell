@@ -264,6 +264,12 @@ msgstr "idioma e região"
 msgid "words, dates and units"
 msgstr "palavras, datas e unidades"
 
+msgid "date & time"
+msgstr "data e hora"
+
+msgid "time zone and the time"
+msgstr "fuso horário e o horário"
+
 msgid "voice input"
 msgstr "entrada de voz"
 

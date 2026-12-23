@@ -389,9 +389,9 @@ const WORKSPACE_SAYS: [&str; 13] = [
     "layout_restore",
     "layout_add",
 ];
-/// Settings: 16 pages in four groups (#a6-home-redesign, line 136): a section each, or several on one page
+/// Settings: 17 pages in four groups (#a6-home-redesign, line 136): a section each, or several on one page
 /// (settings_tree), then spark, which was connections. Each page by its first section's label.
-pub const SETTINGS: [(&str, &str, &str); 16] = [
+pub const SETTINGS: [(&str, &str, &str); 17] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
@@ -406,6 +406,7 @@ pub const SETTINGS: [(&str, &str, &str); 16] = [
     ("notifications", "notifications", "do not disturb, the last few"),
     ("power", "power", "lock, suspend, restart"),
     ("accounts", "accounts", "people, passwords, AI access"),
+    ("clock", "date & time", "time zone and the time"),
     ("language", "language & region", "words, dates and units"),
     ("connections", "spark", "tools, the model and talk"),
 ];
@@ -3620,12 +3621,28 @@ impl App {
                 }
             }
             View::Dest(d) if *d == CALENDAR_DEST => {
-                // the months are drawn above; under them the reminders, then the time (v0.169)
+                // the months are drawn above; under them the time first (the owner, 2026-12-23: it stood buried under the
+                // reminders and the timers), then the reminders, the timers and the stopwatch (v0.169)
+                let time = self.dest_sections(*d).into_iter().find_map(|p| {
+                    let rows = &self.providers[p].rows.rows;
+                    let i = rows.iter().position(|r| r.id == "clock:settings")?;
+                    (self.query().is_empty() || self.matches(p, &rows[i])).then_some(Item::Row(p, i))
+                });
+                list.extend(time.clone());
                 for p in self.dest_sections(*d) {
+                    let mut rows = vec![];
+                    self.section_rows(p, &mut rows, false);
+                    rows.retain(|it| Some(it) != time.as_ref());
+                    while matches!(rows.last(), Some(Item::Blank)) {
+                        rows.pop();
+                    }
+                    if rows.is_empty() {
+                        continue;
+                    }
                     if !list.is_empty() {
                         list.push(Item::Blank);
                     }
-                    self.section_rows(p, &mut list, false);
+                    list.extend(rows);
                 }
             }
             View::Dest(d) if *d == WORKSPACE_DEST => self.workspace_rows(&mut list),
