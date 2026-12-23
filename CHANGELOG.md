@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- Ten more lines start with a lowercase word: seven of Apps, one of
+  notes, and the two Bluetooth adapter entries of the undo list.
+- With the desktop in Spanish or Portuguese, Apps says why it refused
+  a launch in that language, and an app's technical details too. Both
+  were in English.
+
 ## v0.234.6
 
 - With the desktop in Spanish or Portuguese, a Wi-Fi, network, VPN,

@@ -204,7 +204,13 @@ impl ResultPrivacy {
     pub fn text_safe(&self, text: &str) -> bool {
         // a credential as it stands, and as JSON writes it (a quote or a backslash escaped) in text that is no one
         // JSON value
-        let held = |v: &String| text.contains(v.as_str()) || serde_json::to_string(v).is_ok_and(|e| text.contains(&e[1..e.len() - 1]));
+        // and as another writer escapes it: Python's json.dumps writes every character above 0x7f as \uXXXX
+        let plain = unescaped(text);
+        let held = |v: &String| {
+            text.contains(v.as_str())
+                || serde_json::to_string(v).is_ok_and(|e| text.contains(&e[1..e.len() - 1]))
+                || plain.as_deref().is_some_and(|p| p.contains(v.as_str()))
+        };
         if self.incomplete || self.values.iter().any(held) || result_privacy(None, &Value::String(text.into())).private {
             return false;
         }
@@ -231,6 +237,63 @@ impl ResultPrivacy {
         }
         !self.incomplete && !result_privacy(None, value).private && safe(self, value)
     }
+}
+
+/// The text with its JSON string escapes read once, for matching only; None where it holds none.
+/// A backslash that starts no escape stays as it is.
+fn unescaped(text: &str) -> Option<String> {
+    fn unit(s: &str) -> Option<u32> {
+        s.get(..4)
+            .filter(|h| h.bytes().all(|b| b.is_ascii_hexdigit()))
+            .and_then(|h| u32::from_str_radix(h, 16).ok())
+    }
+    if !text.contains('\\') {
+        return None;
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('\\') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at + 1..];
+        let Some(c) = rest.chars().next() else {
+            out.push('\\');
+            break;
+        };
+        let simple = match c {
+            '"' | '\\' | '/' => Some(c),
+            'n' => Some('\n'),
+            't' => Some('\t'),
+            'r' => Some('\r'),
+            'b' => Some('\u{8}'),
+            'f' => Some('\u{c}'),
+            _ => None,
+        };
+        if let Some(c) = simple {
+            out.push(c);
+            rest = &rest[1..];
+        } else if let Some(hi) = Some(c).filter(|c| *c == 'u').and_then(|_| unit(&rest[1..])) {
+            // a surrogate pair is one character
+            let low = rest
+                .get(5..7)
+                .filter(|s| *s == "\\u")
+                .and_then(|_| unit(&rest[7..]))
+                .filter(|lo| (0xdc00..0xe000).contains(lo));
+            match low.filter(|_| (0xd800..0xdc00).contains(&hi)) {
+                Some(lo) => {
+                    out.extend(char::from_u32(0x10000 + ((hi - 0xd800) << 10) + (lo - 0xdc00)));
+                    rest = &rest[11..];
+                }
+                None => {
+                    out.push(char::from_u32(hi).unwrap_or('\u{fffd}'));
+                    rest = &rest[5..];
+                }
+            }
+        } else {
+            out.push('\\');
+        }
+    }
+    out.push_str(rest);
+    Some(out)
 }
 
 pub fn result_privacy(schema: Option<&Value>, result: &Value) -> ResultPrivacy {
@@ -757,6 +820,45 @@ mod path_tests {
         // words in brackets that are no JSON stay a plain receipt
         assert!(privacy.text_safe("[done] 3 files copied"));
         assert!(privacy.text_safe("{\"ok\":true}\n{\"ok\":false}"));
+    }
+
+    #[test]
+    fn a_credential_another_writer_escaped_stays_private() {
+        // as Python's json.dumps writes them: lowercase hex, a surrogate pair for an astral character
+        for (secret, written) in [
+            ("caf\u{e9}-s3nha", r"caf\u00e9-s3nha"),
+            ("chave-\u{1f511}-9", r"chave-\ud83d\udd11-9"),
+            ("a\"\u{e9}\\b", r#"a\"\u00e9\\b"#),
+        ] {
+            let privacy = result_privacy(Some(&json!({"properties":{"entry":{"format":"password"}}})), &json!({"entry":secret}));
+            let echo = format!(r#"{{"note": "{written}"}}"#);
+            assert_eq!(serde_json::from_str::<Value>(&echo).unwrap()["note"], secret);
+            for text in [
+                format!("said: {echo}"),
+                format!("{echo} done"),
+                format!("{}\n{echo}", json!({"ok":true})),
+                written.to_string(),
+            ] {
+                assert!(!privacy.text_safe(&text), "{text}");
+            }
+            // the same echo inside a string of a result that is one JSON value
+            assert!(!privacy.value_safe(&json!({"content":[{"type":"text","text":format!("said: {echo}")}]})));
+        }
+        let privacy = result_privacy(Some(&json!({"properties":{"entry":{"format":"password"}}})), &json!({"entry":"caf\u{e9}"}));
+        // a backslash and the letter u as text is no escape, and a receipt that holds one reads as before
+        for text in [
+            r"wrote caf\\u00e9.txt",
+            r"C:\users\caf",
+            r"ends in a \",
+            r"half \u00",
+            r"lone \ud83d here",
+            "na\u{ef}ve \\u00e9",
+            "safe public status",
+        ] {
+            assert!(privacy.text_safe(text), "{text}");
+        }
+        assert_eq!(unescaped(r"a\\u00e9 \q \ud83d\udd11 \u00E9").as_deref(), Some("a\\u00e9 \\q \u{1f511} \u{e9}"));
+        assert_eq!(unescaped("no escapes"), None);
     }
 
     #[test]
