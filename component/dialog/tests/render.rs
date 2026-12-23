@@ -527,23 +527,24 @@ fn about() {
         text: "show me about".into(),
     }]; // the about is a page: the exchange is not drawn on it
     app.in_list = true;
-    app.sel = 1;
+    app.sel = 0;
     // the version, then project, license, credits and help, then where it is installed (the dialog design notes,
-    // v0.127): the release once, a name and its value, and no line of the dialog's crate (#395)
+    // v0.127): the release once, a name and its value, and no line of the dialog's crate (#395). The version is a
+    // fact, no row that opens the about over itself (v0.235.1)
     let label = |app: &App, it: &Item| match it {
         Item::Row(p, r) => app.providers[*p].rows.rows[*r].text.clone(),
         Item::Dest(d) => spark_dialog::app::DESTS[*d].name.to_string(),
         _ => String::new(),
     };
     let names: Vec<String> = app.picks().iter().map(|it| label(&app, it)).collect();
-    assert_eq!(names, vec!["version", "project", "license", "credits", "help"]);
+    assert_eq!(names, vec!["project", "license", "credits", "help"]);
     assert_eq!(app.selected_line().as_deref(), Some("project \u{b7} opens in the browser"));
     // Enter on the project opens the browser: its word is open, never dim (#395)
     let enter = app.key_places(1).map(|k| k.enter.word.clone());
     assert_eq!(enter.as_deref(), Some("open"), "Enter's word on the project");
     render(&app, "about");
     // the license is a page: Enter reads it, as Space does; Esc comes back with the row lit
-    app.sel = 2;
+    app.sel = 1;
     app.enter();
     assert_eq!(app.view, View::Preview);
     assert_eq!(app.preview.as_ref().map(|pv| pv.row().id.clone()).as_deref(), Some("about:license"));
@@ -551,7 +552,7 @@ fn about() {
     assert_eq!(app.view, View::About);
     assert_eq!(label(&app, &app.picks()[app.sel]), "license");
     // help is the dialog's own place
-    app.sel = 4;
+    app.sel = 3;
     app.enter();
     assert_eq!(app.view, View::Help);
 }

@@ -3360,7 +3360,8 @@ impl App {
         let Some(p) = self.about_idx else { return };
         let rows = &self.providers[p].rows.rows;
         let at = |id: &str| rows.iter().position(|r| r.id == id);
-        match at("about:open") {
+        // the version a fact: the row that opens the about is system's short form and a search's, not a row here
+        match at("about:version").or_else(|| at("about:open")) {
             Some(i) => list.push(Item::Row(p, i)),
             None => list.push(Item::Text(format!("  {}", spark_theme::lang::tr("release unknown here")), true)),
         }

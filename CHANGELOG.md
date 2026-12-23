@@ -7,6 +7,9 @@
   the same way.
 - About and updates show spark-shell's release once, as v0.235.1.
   Since v0.182 they printed the number twice, as v0.2350.235.
+- In about, the version is a plain fact. Before, it held the light and
+  Enter opened about again over itself. The version row on system still
+  opens about.
 - The sign-in screen speaks the system's language, and its preview in
   Theme matches it. The sign-in and lock cards translate every word,
   and the date follows the language's order.
