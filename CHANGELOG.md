@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- Apps shows Rename and its shortcut in Actions (F9). F2 still renames
+  the selected app. Home keeps its shortcuts on one line as you move.
+- The Network page in Settings shows VPN on wired and wireless systems alike.
+  If NetworkManager is unavailable, the page explains why.
+
 ## v0.234.1
 
 - The memory guard keeps a program only when the file it runs is the
