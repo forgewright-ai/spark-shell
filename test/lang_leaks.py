@@ -14,7 +14,7 @@ Two parts.
             word of two letters or more that test/lang_leaks.allow does not name (names, numbers, paths, devices).
   source    String literals that read as prose, are not a msgid of lang/es.po, and sit outside tr()/trc()/trf()/trn()/tl/tln/spark_lang.tr:
             Rust (component/{dialog,session,keyboard,bar,winpad}/src, outside #[cfg(test)]), Python (lib/*.py: Refused(...),
-            raise X("..."), and a "receipt" value, which only tr() covers), sh (src/*.sh: echo/printf/row text).
+            raise X("..."), and a "receipt" value, which only tr() covers, as it does all of apps.py), sh (src/*.sh: echo/printf/row text).
 
 What it cannot see: text built from pieces (format!("{} {}", a, b) counts its literal only), words that come from
 a command's own output, jq text that reaches the person through a variable, strings in JSON/templates/.desktop
@@ -370,6 +370,7 @@ def source_rust():
 
 
 HELPERS = {"dhcp.py"}   # run as root with no catalog, it says English: network.py says its receipt again in the language
+DIRECT = {"apps.py", "launch_watch.py"}   # the dialog draws their words as they come: only tr() covers them, a msgid alone does not
 
 
 def py_leaks(path):
@@ -395,10 +396,10 @@ def py_leaks(path):
 
     def texts(expr):
         for n in ast.walk(expr):
-            if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and not (direct and n.value in FORMS and covered(n)):
                 yield n.lineno, n.value
 
-    seen = set()
+    seen, direct = set(), path.name in DIRECT
     for node in ast.walk(tree):
         exprs, said = [], []
         if isinstance(node, ast.Call):
@@ -414,7 +415,7 @@ def py_leaks(path):
             if covered(e):
                 continue
             for ln, s in texts(e):
-                if (ln, s) not in seen and prose_like(s) and not allowed(s):
+                if (ln, s) not in seen and prose_like(s) and not (named(s) if direct else allowed(s)):
                     seen.add((ln, s))
                     out.append((ln, s))
         for e in said:

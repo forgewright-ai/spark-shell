@@ -11122,6 +11122,10 @@ _ut=$(printf 'pay\342\235\244\357\270\217pal'); [ "$(. "$REPO/src/rows.sh"; prin
 mkdir -p "$H/scrub.nojq"; for _uc in tr awk; do ln -sf "$(command -v "$_uc")" "$H/scrub.nojq/$_uc"; done
 _ut=$(printf 'pay\302\233\302\255\033pal\tx\351'); _uo=$(printf '%s\n' "$_ut" | PATH=$H/scrub.nojq "$(command -v sh)" -c '. "$1/src/rows.sh"; scrub_text' sh "$REPO") || _uo=failed
 [ "$_uo" = "$(printf 'paypal\tx\351')" ] && ok "scrub without jq: a C1 control leaves a row, its tab and its other bytes stay" || bad "scrub no jq" "$(printf '%s' "$_uo" | od -c)"
+# a control character split by another one is not joined back: what the first pass leaves is scrubbed again, in a row and in a file's name
+_ut=$(printf 'pay\302\033\233pal\342\342\200\256\200\256'); _uo=$(printf '%s\n' "$_ut" | PATH=$H/scrub.nojq "$(command -v sh)" -c '. "$1/src/rows.sh"; scrub_text' sh "$REPO") || _uo=failed
+_uf=$(. "$REPO/src/rows.sh"; printf 'pay\302\302\233\233pal\n' | LC_ALL=C awk "$SCRUB_AWK"' { print clean($0) }') || _uf=failed
+[ "$_uo" = paypal ] && [ "$_uf" = paypal ] && ok "scrub without jq: a control character split by another one leaves a row and a file's name whole" || bad "scrub split" "$(printf '%s | %s' "$_uo" "$_uf" | od -c)"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 printf 'buy bread\n' > "$H/notes.md"; printf 'x\000y' > "$H/blob.txt"; printf 'a' > "$H/pic.png"
 awk 'BEGIN { for (i = 0; i < 1601; i++) printf "0123456789" }' > "$H/long.md"; : > "$H/empty.md"; printf 'caf\351\n' > "$H/latin1.txt"

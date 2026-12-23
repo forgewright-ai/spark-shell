@@ -175,3 +175,4 @@ re:^ ?(swaylock|timeout) -- a command line for sway's idle and lock programs
 =what the theme includes -- search words for a page found by the line (subpages.rs), never drawn
 =time network ntp -- search words for a page found by the line (subpages.rs), never drawn
 =copied history paste -- search words for a page found by the line (subpages.rs), never drawn
+=Application request must be an object -- lib/apps.py's answer to a request that is no object: the dialog never sends one, and its test (apps/surface.rs) matches these words
