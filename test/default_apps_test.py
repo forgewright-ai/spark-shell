@@ -4,6 +4,7 @@ is taken back. No browser runs: the folders are made as Firefox 162 and Thunderb
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import sys
@@ -380,6 +381,60 @@ class Look(Case):
             self.assertNotIn(DARK[0], (self.chrome / name).read_text())
         self.assertEqual((self.chrome.parent / "prefs.js").read_bytes(), prefs)
 
+    def test_open_says_the_app_runs_while_its_colors_change(self):
+        lock = self.chrome.parent / ".parentlock"
+        self.assertFalse(lock.exists())
+        self.assertIs(self.run_verb("wear", colors=LIGHT)["open"], False)
+        self.assertFalse(lock.exists(), "the check makes no lock file")
+        lock.touch()
+        with subprocess.Popen([sys.executable, "-Ic", HOLDER, str(lock)], stdout=subprocess.PIPE) as holder:
+            holder.stdout.readline()
+            said = self.run_verb("wear", colors=DARK)
+            same = self.run_verb("wear", colors=DARK)
+            holder.kill()
+        self.assertEqual((said["did"], said["open"]), ("worn", True))
+        self.assertIn(DARK[0], (self.chrome / "userChrome.css").read_text())
+        self.assertEqual((same["did"], same["open"]), ("none", False), "nothing changed: nothing to say")
+        (self.chrome.parent / "lock").symlink_to(f"127.0.0.1:{os.getpid()}")
+        self.assertIs(self.run_verb("wear", colors=LIGHT)["open"], True)
+
+    def test_open_is_asked_without_taking_the_lock(self):
+        profile = self.chrome.parent
+        (profile / ".parentlock").touch()
+        fd = os.open(profile, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            with mock.patch.object(apps.fcntl, "lockf", side_effect=AssertionError("the lock was taken")):
+                self.assertIs(apps.running(fd), False)
+            os.unlink(profile / ".parentlock")
+            self.assertIs(apps.running(fd), False)
+            self.assertFalse((profile / ".parentlock").exists(), "nothing made")
+        finally:
+            os.close(fd)
+
+    def test_an_odd_lock_is_cannot_tell_and_the_step_goes_on(self):
+        profile = self.chrome.parent
+        odd = {"a huge pid": lambda: (profile / "lock").symlink_to("127.0.0.1:" + "9" * 40),
+               "a pid past pid_max": lambda: (profile / "lock").symlink_to("127.0.0.1:99999999"),
+               "no pid": lambda: (profile / "lock").symlink_to("127.0.0.1:abc"),
+               "a lock that is no link": lambda: (profile / "lock").write_text("x"),
+               "a lock file that is a link": lambda: (profile / ".parentlock").symlink_to(self.top / "elsewhere")}
+        if os.geteuid() != 0:   # root reads any file
+            odd["an unreadable lock file"] = lambda: ((profile / ".parentlock").touch(), (profile / ".parentlock").chmod(0))
+        for what, make in odd.items():
+            with self.subTest(what=what):
+                self.run_verb("wear", colors=DARK)
+                make()
+                try:
+                    said = self.run_verb("wear", colors=LIGHT)
+                finally:
+                    for path in (profile / "lock", profile / ".parentlock"):
+                        if not path.is_symlink() and path.exists():
+                            path.chmod(0o600)
+                        if path.is_symlink() or path.exists():
+                            path.unlink()
+                self.assertEqual((said["did"], said["open"], said["why"]), ("worn", False, ""))
+                self.assertEqual(self.run_verb("wear", colors=DARK)["why"], "", "the record kept: the look is still ours")
+
     def test_a_color_that_is_none_changes_nothing(self):
         before = self.picture()
         for bad in ("", "red", "#12345", "#1234567", "#12345g", "#123456;}", "#123456\n"):
@@ -490,6 +545,140 @@ class Data(unittest.TestCase):
         for file in (REPO / "template/default-apps").glob("*.css"):
             self.assertNotIn("about:blank", file.read_text())
             self.assertNotRegex(file.read_text(), r"@import|url\((?!\")|https?:")
+
+    def test_thunderbird_s_own_pages_take_the_page_and_its_parts(self):
+        """Each page Thunderbird draws with the window's tokens also gets the page ground, else a white page holds dark
+        fields: account setup, add-ons and import too."""
+        text = (REPO / "template/default-apps/thunderbird.userContent.css").read_text(encoding="ascii")
+        pages = ("about:preferences", "about:addressbook", "about:accountsettings", "about:accountsetup", "about:addons", "about:import")
+        blocks = {}
+        for chunk in text.split("@-moz-document ")[1:]:
+            head, _, body = chunk.partition("{")
+            for page in re.findall(r'url-prefix\("([^"]+)"\)', head):
+                blocks.setdefault(page, []).append(body)
+        for page in pages:
+            with self.subTest(page=page):
+                every = "".join(blocks.get(page, []))
+                self.assertIn("--in-content-page-background: var(--sp-bg)", every)
+                self.assertIn("html, body { background-color: @BG@ !important; color: @FG@ !important; }", every)
+                for role in ("--in-content-primary-button-background", "--in-content-primary-button-text-color", "--link-color",
+                             "--in-content-accent-color", "--in-content-border-color", "--in-content-deemphasized-text"):
+                    self.assertRegex(every, re.escape(role) + r": var\(--sp-(fg|soft|line|hi)\) !important")
+        setup = "".join(blocks["about:accountsetup"])
+        self.assertIn(".content-blocking-category.selected", setup)
+        self.assertNotRegex(setup, r"#45a1ff|rgba\(")
+
+    def test_the_open_apps_card_is_never_cut(self):
+        """The card after a theme change: its title the two names, cut past the card's 29 cells (bar notifications
+        Metrics 360 px wide, 10 px a cell, 24 px each side: 31 cells, the title 2 fewer); its body wrapped, 3 lines
+        shown closed. The longest case is both apps, in each language."""
+        def said(code, msgid):
+            if code == "en":
+                return msgid
+            text = (REPO / f"lang/{code}.po").read_text(encoding="utf-8")
+            found = re.search(r'^msgid "%s"\nmsgstr "(.*)"$' % re.escape(msgid), text, re.M)
+            self.assertIsNotNone(found, f"{code}: {msgid}")
+            return found.group(1)
+        for code in ("en", "es", "pt_BR"):
+            with self.subTest(code=code):
+                title = said(code, "%s and %s") % ("firefox", "thunderbird")
+                self.assertLessEqual(len(title), 29, title)
+                for body in (said(code, "new colors on its next start"), said(code, "new colors on their next start")):
+                    lines, line = [], ""
+                    for word in body.split():
+                        if line and len(line) + 1 + len(word) > 31:
+                            lines.append(line); line = word
+                        else:
+                            line = f"{line} {word}".strip()
+                    self.assertLessEqual(len(lines + [line]), 3, body)
+        script = (REPO / "src/default_apps.sh").read_text()
+        self.assertIn("notify_send --replaces x-spark-shell.apps", script)
+
+    def test_the_account_hub_takes_the_palette_through_its_host(self):
+        """Thunderbird 153 ESR and later set up an account in the account hub: a shadow tree under account-hub-container,
+        which the window's stylesheet reaches only through that host (inherited tokens and color-scheme). Its roles are
+        light-dark() pairs of the window's tokens and fixed grays (accountHub.css, accountHubForms.css)."""
+        text = (REPO / "template/default-apps/thunderbird.userChrome.css").read_text(encoding="ascii")
+        hub = text[text.index("/* 13. the account hub"):]
+        rules = hub.split("*/", 1)[1]
+        self.assertEqual(re.findall(r"^([^\s{][^{]*)\{", rules, re.M), ["account-hub-container "], "the host alone: no selector inside its tree")
+        self.assertIn("color-scheme: @SCHEME@ !important;", rules)
+        for token in ("--color-white", "--color-gray-05", "--color-gray-10", "--color-gray-30", "--color-gray-60", "--color-gray-70",
+                      "--color-gray-80", "--color-gray-90", "--color-ink-10", "--color-text-base-dark", "--color-primary-pressed-light",
+                      "--color-primary-default-dark", "--color-critical-pressed-light"):
+            self.assertRegex(rules, re.escape(token) + r": [^;]*var\(--sp-[a-z0-9]+\)[^;]* !important;", token)
+        for colors, scheme in ((DARK, "dark"), (LIGHT, "light"), (("#808080", "#000000", "#FFFFFF"), "light"), (("#5A5A5A", "#FFFFFF", "#000000"), "dark")):
+            dress = apps.Dress("thunderbird", REPO / "template/default-apps", dict(zip(("bg", "fg", "accent"), colors)), "")
+            chrome = next(v for k, v in dress.files().items() if k.endswith("userChrome.css"))
+            self.assertIn(f"color-scheme: {scheme} !important;", chrome, colors)
+            self.assertNotIn("@SCHEME@", chrome)
+
+    def test_contrast_of_every_pair_on_every_bundled_palette(self):
+        """Each text-on-fill pair the Thunderbird rules make, read from the templates, at 4.5:1 or more on every bundled
+        palette (gallery/theme, gallery/core), dark and light; the success notice's edge, a line, at 3:1."""
+        self.assertAlmostEqual(apps.contrast((0, 0, 0), (1, 1, 1)), 21.0)
+        self.assertAlmostEqual(apps.contrast((0.5, 0.5, 0.5), (0.5, 0.5, 0.5)), 1.0)
+        steps = {"bg": 0, "surf": 5, "hover": 6, "line": 11, "hi": 12, "hi2": 20, "faint": 32, "dim": 50, "soft": 72, "fg": 100}
+        content = (REPO / "template/default-apps/thunderbird.userContent.css").read_text(encoding="ascii")
+        chrome = (REPO / "template/default-apps/thunderbird.userChrome.css").read_text(encoding="ascii")
+        hub = chrome[chrome.index("account-hub-container {"):]
+
+        def declared(text, token):
+            found = re.findall(re.escape(token) + r": ([^;]+?) !important;", text)
+            self.assertTrue(found, token)
+            return found[-1]
+
+        def share(value, dark):
+            """A declared value -> the share of the text color in it, the rest the ground."""
+            pair = re.fullmatch(r"light-dark\((.+), (var\(--sp-\w+\)|color-mix\(.+\))\)", value)
+            if pair:
+                return share(pair.group(2) if dark else pair.group(1), dark)
+            step = re.fullmatch(r"var\(--sp-(\w+)\)", value)
+            if step:
+                return steps[step.group(1)]
+            mixed = re.fullmatch(r"color-mix\(in srgb, var\(--sp-fg\) (\d+)%, var\(--sp-bg\)\)", value)
+            self.assertIsNotNone(mixed, value)
+            return int(mixed.group(1))
+
+        page = [("--in-content-page-color", "--in-content-page-background"), ("--in-content-deemphasized-text", "--in-content-page-background")]
+        page += [("--in-content-primary-button-text-color", f) for f in ("--in-content-primary-button-background",
+                 "--in-content-primary-button-background-hover", "--in-content-primary-button-background-active")]
+        page += [("--in-content-button-text-color", f) for f in ("--in-content-button-background", "--in-content-button-background-hover",
+                 "--in-content-button-background-active")]
+        page += [("--in-content-item-selected-text", "--in-content-item-selected")]
+        palettes = sorted(REPO.glob("gallery/theme/*.env")) + sorted(REPO.glob("gallery/core/*/palette.env"))
+        self.assertGreaterEqual(len(palettes), 30)
+        worst = {}
+        for file in palettes:
+            text = file.read_text(encoding="utf-8")
+            bg, fg = (apps.rgb(re.search(rf"^THEME_{k}=(#[0-9A-Fa-f]{{6}})", text, re.M).group(1)) for k in ("BG", "FG"))
+            dark = apps.luminance(bg) < 0.179
+
+            def color(n):
+                return tuple(f * n / 100 + b * (1 - n / 100) for f, b in zip(fg, bg))
+            pairs = [(t, f, share(declared(content, t), dark), share(declared(content, f), dark), 4.5) for t, f in page]
+            text_on = "--color-gray-05" if dark else "--color-gray-90"
+            fills = ("--color-gray-90", "--color-gray-70", "--color-gray-80") if dark else ("--color-white", "--color-ink-10", "--color-gray-10")
+            pairs += [(text_on, f, share(declared(hub, text_on), dark), share(declared(hub, f), dark), 4.5) for f in fills]
+            pairs += [("ground", f, 0, share(declared(hub, f), dark), 4.5) for f in ("--color-primary-default", "--color-primary-hover", "--color-primary-pressed")]
+            pairs += [(t, "hover", share(declared(hub, t), dark), steps["hover"], 4.5) for t in ("--color-primary-pressed-light",
+                      "--color-primary-default-dark", "--color-critical-pressed-light", "--color-success-pressed-light", "--color-text-base-dark")]
+            pairs += [("--color-success-default-light", "ground", share(declared(hub, "--color-success-default-light"), dark), 0, 3.0)]
+            for text_token, fill, on, under, need in pairs:
+                ratio = apps.contrast(color(on), color(under))
+                key = f"{text_token} on {fill}"
+                worst[key] = min(worst.get(key, (99, ""))[0], ratio), file.parent.name if file.name == "palette.env" else file.stem
+                self.assertGreaterEqual(ratio, need, f"{key} on {file}: {ratio:.2f}")
+        self.assertGreaterEqual(len(worst), 20)
+
+    def test_each_app_s_look_in_a_dark_and_a_light_palette(self):
+        for colors in (DARK, LIGHT):
+            dress = apps.Dress("thunderbird", REPO / "template/default-apps", dict(zip(("bg", "fg", "accent"), colors)), "")
+            texts = dress.files()
+            content = texts[next(p for p in texts if p.endswith("userContent.css"))]
+            self.assertNotRegex(content, "@[A-Z]+@")
+            self.assertIn(f"html, body {{ background-color: {colors[0]} !important; color: {colors[1]} !important; }}", content)
+            self.assertIn(f"border-color: {colors[2]} !important", content)
 
 
 if __name__ == "__main__":

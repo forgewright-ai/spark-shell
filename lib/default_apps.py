@@ -29,6 +29,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import struct
 import sys
 
 MARK = "/* rendered by spark-shell: the colors of your theme. Edit it and it is yours */\n"
@@ -230,6 +231,48 @@ def closed(fd):
         os.close(lock)
 
 
+PID_MOST = 2 ** 22   # the largest pid Linux gives (pid_max's ceiling); a longer number is not an app's
+FLOCK = "qqihh" if sys.platform == "darwin" else "hhqqi4x"   # struct flock: its fields' order is the system's
+
+
+def running(fd):
+    """Whether the app has the profile open now: True, False, or None when the lock cannot be read plainly (a broken or
+    odd link, a lock file that is a link or unreadable). Only asked: no lock taken, nothing made, and it never fails
+    the step that asks it."""
+    try:
+        try:
+            said = os.readlink("lock", dir_fd=fd)
+        except FileNotFoundError:
+            said = None
+        if said is not None:
+            pid = said.rpartition(":")[2]
+            if not pid.lstrip("+").isdigit() or len(pid) > 11 or int(pid.lstrip("+")) > PID_MOST:
+                return None
+            if not pid.startswith("+"):   # the link alone is the lock: ADDRESS:+PID is the lock file's companion
+                try:
+                    os.kill(int(pid), 0)
+                    return True
+                except ProcessLookupError:
+                    pass
+                except PermissionError:
+                    return True
+        try:
+            lock = os.open(".parentlock", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=fd)
+        except FileNotFoundError:
+            return False
+        try:
+            if not stat.S_ISREG(os.fstat(lock).st_mode):
+                return None
+            asked = struct.pack(FLOCK, 0, 0, 0, fcntl.F_WRLCK, 0) if sys.platform == "darwin" else \
+                struct.pack(FLOCK, fcntl.F_WRLCK, 0, 0, 0, 0)
+            got = struct.unpack(FLOCK, fcntl.fcntl(lock, fcntl.F_GETLK, asked))
+            return (got[3] if sys.platform == "darwin" else got[0]) != fcntl.F_UNLCK
+        finally:
+            os.close(lock)
+    except (OSError, ValueError, OverflowError, struct.error):
+        return None
+
+
 def linked_lock(fd):
     """Whether the profile's lock link names a running process. ADDRESS:+PID was made beside the lock just taken, so
     it is left over; without the plus the link alone is the lock."""
@@ -263,6 +306,23 @@ def prefs_with(text, values):
 
 # --- the look and the seed
 
+def rgb(color):
+    """#RRGGBB -> its three channels, 0 to 1."""
+    return tuple(int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+
+
+def luminance(channels):
+    """WCAG 2 relative luminance of sRGB channels, 0 to 1."""
+    r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(one, other):
+    """WCAG 2 contrast ratio of two sRGB colors (channels 0 to 1), 1 to 21."""
+    light, dark = sorted((luminance(one), luminance(other)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
 class Dress:
     """What is put on a profile: the templates with the theme's three colors and the desktop's font, and the seed."""
 
@@ -279,8 +339,17 @@ class Dress:
             text = (self.data / f"{self.app}.{Path(path).name}").read_text(encoding="ascii")
             for name, color in self.colors.items():
                 text = text.replace(f"@{name.upper()}@", color)
+            text = text.replace("@SCHEME@", self.scheme())
             texts[path] = MARK + text + (FACE_RULE % self.mono if path == CHROME and self.mono else "")
         return texts
+
+    def scheme(self):
+        """The ground's light or dark, for a part of an app that draws its own light or dark pair (Thunderbird's account
+        hub): dark where the ground is nearer black than white (its relative luminance under 0.179)."""
+        bg = self.colors.get("bg", "")
+        if not COLOR.fullmatch(bg):
+            return "light dark"
+        return "dark" if luminance(rgb(bg)) < 0.179 else "light"
 
     def seed(self):
         groups = json.loads((self.data / f"{self.app}.json").read_text(encoding="utf-8"))
@@ -440,7 +509,9 @@ class Keeper:
         return why
 
     def wear(self):
-        worn, why = [], ""
+        """The look again in each profile that follows; open: one of those changed is in use now, so the app takes the
+        new colors on its next start."""
+        worn, why, opened = [], "", False
         texts = self.dress().files()
         for where, kept in self.record.profiles.items():
             if not kept["follows"]:
@@ -448,14 +519,15 @@ class Keeper:
             try:
                 with self.open(where) as fd:
                     before, kept["files"] = kept["files"], put_look(fd, texts, kept["files"])
-                if kept["files"] != before:
-                    worn.append(where)
+                    if kept["files"] != before:
+                        worn.append(where)
+                        opened = opened or running(fd) is True
             except FileNotFoundError:
                 why = "gone"
             except Refused as refused:
                 why = str(refused)
         self.record.keep()
-        return {"did": "worn" if worn else "none", "why": why}
+        return {"did": "worn" if worn else "none", "why": why, "open": opened}
 
     def follow(self, on):
         base, path = self.app.profile()
