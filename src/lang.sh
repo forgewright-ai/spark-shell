@@ -166,6 +166,7 @@ lang_setting() {   # lang_setting use CODE -- keep the language in the config; w
     winpad_again   # the pad takes its words when it starts (#261, red): started again, as a new look starts it
     lang_session   # the apps started from now on speak it
     ! desktop_wanted || { theme_load; mousepad_entry; mousepad_settings on; } >/dev/null 2>&1 || :   # mousepad's spelling in it
+    ! desktop_wanted || default_apps_speak >/dev/null 2>&1 || :   # firefox and thunderbird from their next start; an open one at the next login
     echo "language $2"
 }
 lang_locale() {   # lang_locale CODE -> the installed locale of the language (pt_BR.UTF-8), for LC_MESSAGES; 1 where none is: a locale named and not installed would put a program in C

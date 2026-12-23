@@ -19,7 +19,7 @@ default_app_py() {   # default_app_py VERB APP [on|off] -> _dad what it did and 
     _das=0
     _daj=$(python3 -I "$DEFAULT_APPS_PY" "$@" --home="$HOME" --config="${XDG_CONFIG_HOME:-$HOME/.config}" --state="$STATE_DIR" \
         --data="$REPO/template/default-apps" --root="${ROOT:-/}" --bg="#${HEX_BG:-}" --fg="#${HEX_FG:-}" --accent="#${HEX_ACCENT:-}" \
-        --mono="$(default_apps_mono)" 2>/dev/null) || _das=1
+        --mono="$(default_apps_mono)" --lang="${LANG_PICK:-auto}" 2>/dev/null) || _das=1
     _dad=$(printf '%s' "$_daj" | jq -r '.did // "failed"' 2>/dev/null) || _dad=''
     _daw=$(printf '%s' "$_daj" | jq -r '.why // ""' 2>/dev/null | scrub_text) || _daw=''
     [ -n "$_dad" ] || { _dad=failed; _das=1; }
@@ -80,6 +80,7 @@ default_apps_apply() {   # on's desktop: a profile for each one kept, where the 
         esac
     done
     default_apps_wear
+    default_apps_speak
 }
 default_apps_wear() {   # the theme's colors again in each profile whose row is on; the apps that changed are named, as an open one takes them when it opens again
     _daws=''
@@ -90,6 +91,14 @@ default_apps_wear() {   # the theme's colors again in each profile whose row is 
         [ -z "$_daw" ] || row ok look "$(default_app_name "$_daa"): $(default_app_why "$_daw")"
     done
     [ -z "$_daws" ] || row ok look "$(tl '%s: the new colors from the next time it opens' "$_daws")"
+}
+default_apps_speak() {   # spark-shell's language again in each profile whose row is on, written while the app is closed; an open app is named, and takes it at the next login
+    [ "$MODE" != dry ] && [ -s "$STATE_DIR/default-apps.json" ] || return 0
+    for _daa in $DEFAULT_APPS; do
+        default_app_py speak "$_daa" || :
+        [ -z "$_daw" ] || row ok look "$(default_app_name "$_daa"): $(default_app_why "$_daw")"
+        [ "$(printf '%s' "$_daj" | jq -r '.open // false' 2>/dev/null)" != true ] || row ok look "$(tl '%s is open: its language changes at your next login' "$(default_app_name "$_daa")")"
+    done
 }
 default_apps_off() {   # off desktop: the look gone; the apps, their profiles and what is in them stay
     [ -s "$STATE_DIR/default-apps.json" ] || return 0

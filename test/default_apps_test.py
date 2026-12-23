@@ -38,12 +38,12 @@ class Case(unittest.TestCase):
     def native(self):
         self.install("usr/lib/firefox/application.ini", "usr/lib/thunderbird/application.ini")
 
-    def run_verb(self, verb, app="firefox", *more, colors=DARK, config=None, mono="Monaspace Neon"):
+    def run_verb(self, verb, app="firefox", *more, colors=DARK, config=None, mono="Monaspace Neon", lang=None):
         done = subprocess.run(
             [sys.executable, "-I", str(REPO / "lib/default_apps.py"), verb, app, *more, f"--home={self.home}",
              f"--config={config or self.config}", f"--state={self.state}", f"--data={REPO / 'template/default-apps'}",
              f"--root={self.root}", f"--bg={colors[0]}", f"--fg={colors[1]}", f"--accent={colors[2]}",
-             f"--mono={mono}"], capture_output=True, text=True)
+             f"--mono={mono}", *([f"--lang={lang}"] if lang else [])], capture_output=True, text=True)
         self.assertEqual(done.stderr, "")
         return json.loads(done.stdout)
 
@@ -314,7 +314,8 @@ class Theirs(Case):
         before = self.picture(".parentlock")
         self.assertEqual(self.run_verb("follow", "firefox", "on")["did"], "on")
         self.assertTrue(self.run_verb("status")["follows"])
-        self.assertEqual(apps.prefs_of((self.profile / "prefs.js").read_text()), {"a.b": "1", apps.STYLESHEETS: "true"})
+        self.assertEqual(apps.prefs_of((self.profile / "prefs.js").read_text()),
+                         {"a.b": "1", apps.STYLESHEETS: "true", apps.LOCALE: '""', "intl.regional_prefs.use_os_locales": "true"})
         self.assertEqual(self.run_verb("follow", "firefox", "off")["did"], "off")
         after = self.picture(".parentlock")
         self.assertEqual({k: v[1] for k, v in after.items()}, {k: v[1] for k, v in before.items()})
@@ -424,11 +425,12 @@ class HandedBack(Case):
     def test_one_in_use_keeps_everything_but_the_look_and_is_ours_again(self):
         (self.profile / ".parentlock").touch()
         (self.profile / "places.sqlite").write_text("a bookmark")
-        prefs = (self.profile / "prefs.js").read_bytes()
+        prefs = apps.prefs_of((self.profile / "prefs.js").read_text())
         self.run_verb("off")
         self.assertFalse((self.profile / "chrome").exists())
         self.assertEqual((self.profile / "places.sqlite").read_text(), "a bookmark")
-        self.assertEqual((self.profile / "prefs.js").read_bytes(), prefs)
+        del prefs[apps.LOCALE], prefs["intl.regional_prefs.use_os_locales"]   # the language handed back, the rest as made
+        self.assertEqual(apps.prefs_of((self.profile / "prefs.js").read_text()), prefs)
         self.assertEqual(self.run_verb("make")["did"], "kept")
         self.assertEqual(self.run_verb("wear")["did"], "worn")
         self.assertTrue((self.profile / "chrome/userChrome.css").exists())
@@ -466,6 +468,82 @@ class HandedBack(Case):
         with mock.patch.object(apps, "read_at", return_value=None):
             self.assertFalse(apps.Keeper._as_made(self.home, ".mozilla/firefox", ours))
         self.assertTrue(apps.Keeper._as_made(self.home, ".mozilla/firefox", ours))
+
+
+class Language(Case):
+    """The app speaks spark-shell's language: asked for in the seed, written again at a change while the app is closed,
+    handed back by off."""
+    USE_OS = "intl.regional_prefs.use_os_locales"
+
+    def setUp(self):
+        super().setUp()
+        self.native()
+
+    def prefs(self, profile):
+        return apps.prefs_of((profile / "prefs.js").read_text())
+
+    def test_the_seed_asks_for_each_language(self):
+        for lang, asked in (("pt_BR", '"pt-BR"'), ("es", '"es-ES"'), ("en", '"en-US"'), ("auto", '""'), ("fr", '""')):
+            for app, folder in (("firefox", ".mozilla/firefox"), ("thunderbird", ".thunderbird")):
+                with self.subTest(lang=lang, app=app):
+                    self.run_verb("make", app, lang=lang)
+                    said = self.prefs(self.home / folder / apps.PROFILE)
+                    self.assertEqual((said[apps.LOCALE], said[self.USE_OS]), (asked, "true"))
+                    self.assertEqual(self.run_verb("off", app)["did"], "off")
+                    self.assertFalse((self.home / folder).exists(), "never opened: it goes whole")
+
+    def test_a_change_is_written_and_off_still_takes_a_profile_never_opened_whole(self):
+        self.run_verb("make", lang="en")
+        profile = self.home / ".mozilla/firefox" / apps.PROFILE
+        self.assertEqual(self.run_verb("speak", lang="pt_BR"), {"did": "spoken", "why": "", "open": False})
+        self.assertEqual(self.prefs(profile)[apps.LOCALE], '"pt-BR"')
+        self.assertEqual(self.run_verb("speak", lang="pt_BR")["did"], "none", "the same again writes nothing")
+        self.run_verb("off")
+        self.assertFalse((self.home / ".mozilla/firefox").exists())
+
+    def test_off_hands_back_the_language_of_one_in_use(self):
+        self.run_verb("make", lang="es")
+        profile = self.home / ".mozilla/firefox" / apps.PROFILE
+        (profile / "places.sqlite").write_text("a bookmark")
+        self.run_verb("off")
+        said = self.prefs(profile)
+        self.assertNotIn(apps.LOCALE, said)
+        self.assertNotIn(self.USE_OS, said)
+        self.assertIn(apps.STYLESHEETS, said)
+
+    def test_a_profile_of_yours_follows_and_comes_back_byte_for_byte(self):
+        profile = self.theirs(prefs='user_pref("a.b", 1);\nuser_pref("intl.locale.requested", "de");\n')
+        before = (profile / "prefs.js").read_bytes()
+        self.run_verb("speak", lang="pt_BR")
+        self.assertEqual((profile / "prefs.js").read_bytes(), before, "never written until its row")
+        self.run_verb("follow", "firefox", "on", lang="es")
+        self.assertEqual(self.prefs(profile)[apps.LOCALE], '"es-ES"')
+        self.run_verb("speak", lang="pt_BR")
+        self.assertEqual(self.prefs(profile)[apps.LOCALE], '"pt-BR"')
+        self.run_verb("follow", "firefox", "off")
+        self.assertEqual(self.prefs(profile), {"a.b": "1", apps.LOCALE: '"de"'})
+
+    def test_one_you_changed_in_the_app_is_yours(self):
+        profile = self.theirs()
+        self.run_verb("follow", "firefox", "on", lang="es")
+        text = (profile / "prefs.js").read_text().replace('"es-ES"', '"fr"')
+        (profile / "prefs.js").write_text(text)
+        self.run_verb("speak", lang="pt_BR")
+        self.assertEqual(self.prefs(profile)[apps.LOCALE], '"fr"')
+        self.run_verb("off")
+        self.assertEqual(self.prefs(profile)[apps.LOCALE], '"fr"')
+        self.assertNotIn(self.USE_OS, self.prefs(profile), "the one still as written is handed back")
+
+    def test_while_the_app_runs_nothing_is_written_and_the_next_one_does(self):
+        self.run_verb("make", lang="en")
+        profile = self.home / ".mozilla/firefox" / apps.PROFILE
+        with subprocess.Popen([sys.executable, "-c", HOLDER, str(profile / ".parentlock")], stdout=subprocess.PIPE, text=True) as holder:
+            holder.stdout.readline()
+            self.assertEqual(self.run_verb("speak", lang="pt_BR"), {"did": "none", "why": "", "open": True})
+            holder.kill()
+        self.assertEqual(self.prefs(profile)[apps.LOCALE], '"en-US"')
+        self.assertEqual(self.run_verb("speak", lang="pt_BR")["did"], "spoken")
+        self.assertEqual(self.prefs(profile)[apps.LOCALE], '"pt-BR"')
 
 
 class Data(unittest.TestCase):

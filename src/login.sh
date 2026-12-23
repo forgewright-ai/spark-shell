@@ -43,6 +43,7 @@ layout_portals() {
     portal_look
     mousepad_settings on >/dev/null 2>&1 || :   # its settings need this bus: the first login after on desktop sets them
     lang_session   # the language for what home and the bus start
+    default_apps_speak >/dev/null 2>&1 || :   # a language chosen while firefox or thunderbird was open
     vault_session   # the keyring answers on this session's bus too
     # the network drives saved to connect at login, from the keyring, in a process of their own: the network may come up late
     if ! netdrive_due; then :

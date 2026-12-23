@@ -9,6 +9,15 @@
     "calendar.agenda.days": 1,
     "mail.uifontsize": 0
   },
+  "language": {
+    "intl.regional_prefs.use_os_locales": true
+  },
+  "locale_requested": {
+    "auto": "",
+    "en": "en-US",
+    "es": "es-ES",
+    "pt_BR": "pt-BR"
+  },
   "mono_font": [
     "font.name.monospace.x-western",
     "font.name.monospace.x-unicode"

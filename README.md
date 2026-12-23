@@ -325,7 +325,9 @@ policy of its own.
 A profile you had before is never written until you turn on **Firefox**
 or **Thunderbird** in **settings > theme > apps**, with the app closed.
 Off puts back what was there. An open app takes a new theme when it
-opens again. Web and mail links go to them only where no other app here
+opens again. Both speak the language you chose in spark-shell and
+write dates and numbers as your system does. A closed app takes a new
+language when it next opens; an open one at your next login. Web and mail links go to them only where no other app here
 takes such links. `spark-shell off desktop` removes the colors and
 leaves the apps, the profiles and what is in them. `DESKTOP_BROWSER` and
 `DESKTOP_MAIL` in the config say whether each is installed.

@@ -12,6 +12,9 @@
   next app you start, with no new login.
 - Firefox and Thunderbird install with their Spanish and Brazilian
   Portuguese languages, so a later change asks for no password.
+- Firefox and Thunderbird open in the language you chose in
+  spark-shell. A change reaches a closed app when it next opens, and an
+  open one at your next login. Off gives back the language they had.
 
 ## v0.235.1
 

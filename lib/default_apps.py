@@ -11,13 +11,16 @@ own "current"; a pref is written only while this process holds the profile's own
     default_apps.py make APP      the profile, where the app is installed and has none
     default_apps.py wear APP      the look again, in every profile whose row is on
     default_apps.py follow APP on|off
-    default_apps.py off APP       the look gone; a profile the app never opened goes whole
+    default_apps.py speak APP     the language again (--lang), in every profile whose row is on and the app has closed
+    default_apps.py off APP       the look gone and the language handed back; a profile the app never opened goes whole
     default_apps.py status APP
     default_apps.py list            every app: its name, can, follows and why not, a line each with tabs between
 
 Each but list prints one JSON line: {"did": WORD, "why": CODE, ...}; 1 when it was refused or failed, with nothing half done.
 src/default_apps.sh says each code to the person.
-Paths and colors come as options: --home --config --state --data --root --bg --fg --accent --mono.
+Paths and colors come as options: --home --config --state --data --root --bg --fg --accent --mono, and spark-shell's
+language as --lang (auto, en, es, pt_BR): the app asks for it (intl.locale.requested, from its language packs) and
+writes dates and numbers as the system does.
 """
 import argparse
 import configparser
@@ -33,6 +36,7 @@ import sys
 
 MARK = "/* rendered by spark-shell: the colors of your theme. Edit it and it is yours */\n"
 STYLESHEETS = "toolkit.legacyUserProfileCustomizations.stylesheets"
+LOCALE = "intl.locale.requested"
 PROFILE = "spark-shell.default"
 PROFILES_INI = (f"[Profile0]\nName=default\nIsRelative=1\nPath={PROFILE}\nDefault=1\n\n"
                 "[General]\nStartWithLastProfile=1\nVersion=2\n")
@@ -261,13 +265,53 @@ def prefs_with(text, values):
     return "\n".join(lines) + "\n"
 
 
+# --- the language
+
+def language_prefs(data, app, lang):
+    """The prefs that put APP in spark-shell's language LANG (name: raw value), from its seed: intl.locale.requested
+    (empty under auto, which is the system's) and the ones beside it. A language the seed does not name is auto."""
+    groups = json.loads((Path(data) / f"{app}.json").read_text(encoding="utf-8"))
+    locales = groups["locale_requested"]
+    prefs = {name: json.dumps(value) for name, value in groups["language"].items()}
+    prefs[LOCALE] = json.dumps(locales.get(lang, locales["auto"]))
+    return prefs
+
+
+def speak_in(text, kept, want):
+    """prefs.js TEXT with the language WANT in place -> the new text, or None when nothing changes. Each pref's value
+    before the first write is kept in KEPT; one the person changed since spark-shell wrote it is theirs and stays."""
+    now, values = prefs_of(text), {}
+    for name, raw in want.items():
+        was = kept["prefs"].get(name)
+        if was is not None and now.get(name) != was["wrote"]:
+            continue
+        if now.get(name) == raw:
+            continue
+        if was is None:
+            kept["prefs"][name] = {"before": now.get(name), "wrote": raw}
+        else:
+            was["wrote"] = raw
+        values[name] = raw
+    return prefs_with(text, values) if values else None
+
+
+def unspeak_in(text, kept, names):
+    """prefs.js TEXT with each of NAMES spark-shell still holds put back as it was -> the new text, or None."""
+    now, back = prefs_of(text), {}
+    for name in names:
+        was = kept["prefs"].pop(name, None)
+        if was is not None and now.get(name) == was["wrote"]:
+            back[name] = was["before"]
+    return prefs_with(text, back) if back else None
+
+
 # --- the look and the seed
 
 class Dress:
     """What is put on a profile: the templates with the theme's three colors and the desktop's font, and the seed."""
 
-    def __init__(self, app, data, colors, mono):
-        self.app, self.data, self.mono = app, Path(data), mono if FACE.fullmatch(mono or "") else ""
+    def __init__(self, app, data, colors, mono, lang="auto"):
+        self.app, self.data, self.mono, self.lang = app, Path(data), mono if FACE.fullmatch(mono or "") else "", lang
         for color in colors.values():
             if not COLOR.fullmatch(color or ""):
                 raise Refused("color")
@@ -288,6 +332,7 @@ class Dress:
                  for name, value in groups[group].items()}
         if self.mono:
             prefs.update({name: json.dumps(self.mono) for name in groups["mono_font"]})
+        prefs.update(language_prefs(self.data, self.app, self.lang))
         return prefs
 
 
@@ -369,8 +414,8 @@ class Record:
 # --- the verbs
 
 class Keeper:
-    def __init__(self, app, record, dress):
-        self.app, self.record, self.dress = app, record, dress
+    def __init__(self, app, record, dress, speech=dict):
+        self.app, self.record, self.dress, self.speech = app, record, dress, speech
 
     def open(self, where):
         """A recorded profile's folder, from the app's own folder down."""
@@ -457,6 +502,37 @@ class Keeper:
         self.record.keep()
         return {"did": "worn" if worn else "none", "why": why}
 
+    def speak(self):
+        """The language again in each profile whose row is on, written while the app has it closed. open: one is in
+        use now, so it is left as it is until the next time this runs (at the next login)."""
+        spoken, why, opened = [], "", False
+        want = self.speech()
+        for where, kept in self.record.profiles.items():
+            if not kept["follows"]:
+                continue
+            try:
+                with self.open(where) as fd, closed(fd):
+                    text = read_at(fd, "prefs.js") or ""
+                    new = speak_in(text, kept, want)
+                    if new is not None:
+                        write_at(fd, "prefs.js", new)
+                        spoken.append(where)
+                        self._still_made(kept, text, new)
+            except FileNotFoundError:
+                why = "gone"
+            except Refused as refused:
+                opened = opened or str(refused) == "open"
+                why = "" if str(refused) == "open" else str(refused)
+        self.record.keep()
+        return {"did": "spoken" if spoken else "none", "why": why, "open": opened}
+
+    @staticmethod
+    def _still_made(kept, text, new):
+        """A profile made and never opened stays one that off removes whole: its prefs.js as now written."""
+        name = f"{PROFILE}/prefs.js"
+        if kept["made"] and kept.get("whole", {}).get(name) == digest(text):
+            kept["whole"][name] = digest(new)
+
     def follow(self, on):
         base, path = self.app.profile()
         where = str(base / path)
@@ -481,13 +557,19 @@ class Keeper:
             text = read_at(fd, "prefs.js") or ""
             before = prefs_of(text).get(STYLESHEETS)
             kept["files"] = put_look(fd, texts, kept["files"])
+            prefs, new = dict(kept["prefs"]), text
             if before != "true":
+                new = prefs_with(text, {STYLESHEETS: "true"})
+                prefs[STYLESHEETS] = {"before": before, "wrote": "true"}
+            spoken = {"prefs": prefs}
+            new = speak_in(new, spoken, self.speech()) or new
+            if new != text:
                 try:
-                    write_at(fd, "prefs.js", prefs_with(text, {STYLESHEETS: "true"}))
+                    write_at(fd, "prefs.js", new)
                 except BaseException:
                     take_look(fd, kept["files"])
                     raise
-                kept["prefs"] = {STYLESHEETS: {"before": before, "wrote": "true"}}
+            kept["prefs"] = spoken["prefs"]
 
     @staticmethod
     def _off(fd, kept):
@@ -513,6 +595,7 @@ class Keeper:
                     continue
                 with self.open(where) as fd:
                     take_look(fd, kept["files"])
+                    self._unspeak(fd, kept)
             except (FileNotFoundError, Refused):
                 pass
             kept["files"] = {}
@@ -520,6 +603,19 @@ class Keeper:
                 kept["follows"] = False
         self.record.keep()
         return {"did": "off", "why": ""}
+
+    def _unspeak(self, fd, kept):
+        """The language prefs handed back while the app has the profile closed; open, they wait for the next off."""
+        ours = set(self.speech())
+        names = [name for name in kept["prefs"] if name in ours]
+        if not names:
+            return
+        with closed(fd):
+            text = read_at(fd, "prefs.js") or ""
+            new = unspeak_in(text, kept, names)
+            if new is not None:
+                write_at(fd, "prefs.js", new)
+                self._still_made(kept, text, new)
 
     def _unmake(self, where, kept):
         """The app's folder removed while the app is closed and it holds the files made and no other, each as written."""
@@ -589,7 +685,8 @@ def act(verb, given, name):
     try:
         app = App(name, given.home, given.config or Path(given.home, ".config"), given.root or "/")
         keeper = Keeper(app, Record(given.state, name), lambda: Dress(
-            name, given.data, {"bg": given.bg, "fg": given.fg, "accent": given.accent}, given.mono))
+            name, given.data, {"bg": given.bg, "fg": given.fg, "accent": given.accent}, given.mono, given.lang),
+            lambda: language_prefs(given.data, name, given.lang))
         if verb == "follow":
             return keeper.follow(given.state_word == "on")
         return getattr(keeper, verb)()
@@ -601,11 +698,12 @@ def act(verb, given, name):
 
 def main(argv=None):
     take = argparse.ArgumentParser()
-    take.add_argument("verb", choices=("make", "wear", "follow", "off", "status", "list"))
+    take.add_argument("verb", choices=("make", "wear", "speak", "follow", "off", "status", "list"))
     take.add_argument("app", nargs="?", choices=sorted(FOLDERS))
     take.add_argument("state_word", nargs="?", choices=("on", "off"))
     for name in ("home", "config", "state", "data", "root", "bg", "fg", "accent", "mono"):
         take.add_argument("--" + name, default="")
+    take.add_argument("--lang", default="auto")
     given = take.parse_args(argv)
     if (given.verb == "list") == bool(given.app):
         take.error("list takes no app, every other verb one")
