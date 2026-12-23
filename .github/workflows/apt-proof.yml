@@ -67,7 +67,10 @@ jobs:
           PY
           nohup python3 -I /tmp/proxy.py > /tmp/proxy.log 2>&1 &
           sleep 1
-          printf 'http://127.0.0.1:8080/ubuntu/\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt
+          # throttled: the proxy is the priority-1 mirror; unthrottled: the row's own list, the proxy out of it (a proxy that
+          # reads each .deb whole before sending it is itself a slow mirror)
+          if [ -n "$THROTTLE" ]; then first='http://127.0.0.1:8080/ubuntu/'; else first='http://azure.archive.ubuntu.com/ubuntu/'; fi
+          printf '%s\tpriority:1\nhttp://mirrors.edge.kernel.org/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' "$first" > /etc/apt/mirrors.txt
           sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources
           apt-get -o Acquire::Retries=3 update -qq
       - name: test/apt_fetch.sh, as the row runs it, then the row's install
