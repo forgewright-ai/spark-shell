@@ -11098,6 +11098,10 @@ mcp notes "$@"
 [ "$(jq -s '[.[] | select(.error.code == -32602)] | length' "$H/mcp.out")" = "$_ui" ] || _ub="$_ub arguments:$(jq -c 'select(.error == null) | .id' "$H/mcp.out" | paste -sd, -)"
 _ut=$(printf 'pay\342\235\244\357\270\217pal'); [ "$(. "$REPO/src/rows.sh"; printf '%s\n' "$_ut" | scrub_text)" = "$_ut" ] && [ "$(. "$REPO/src/rows.sh"; printf '%s\n' "$_ut" | LC_ALL=C awk "$SCRUB_AWK"' { print clean($0) }')" = "$_ut" ] || _ub="$_ub emoji"
 [ -z "$_ub" ] && ok "scrub: each character no screen shows leaves a row and a file's name, and is refused in a step's argument; an emoji keeps its variation selector" || bad "scrub unseen" "$_ub"
+# without jq the rows lose the same: a C1 control and a soft hyphen go, a tab and a byte that is no UTF-8 stay
+mkdir -p "$H/scrub.nojq"; for _uc in tr awk; do ln -sf "$(command -v "$_uc")" "$H/scrub.nojq/$_uc"; done
+_ut=$(printf 'pay\302\233\302\255\033pal\tx\351'); _uo=$(printf '%s\n' "$_ut" | PATH=$H/scrub.nojq "$(command -v sh)" -c '. "$1/src/rows.sh"; scrub_text' sh "$REPO") || _uo=failed
+[ "$_uo" = "$(printf 'paypal\tx\351')" ] && ok "scrub without jq: a C1 control leaves a row, its tab and its other bytes stay" || bad "scrub no jq" "$(printf '%s' "$_uo" | od -c)"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 printf 'buy bread\n' > "$H/notes.md"; printf 'x\000y' > "$H/blob.txt"; printf 'a' > "$H/pic.png"
 awk 'BEGIN { for (i = 0; i < 1601; i++) printf "0123456789" }' > "$H/long.md"; : > "$H/empty.md"; printf 'caf\351\n' > "$H/latin1.txt"

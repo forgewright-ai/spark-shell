@@ -33,8 +33,9 @@ tool_args_json() {   # tool_args_json TOOL VALUE -> the call's arguments as JSON
     case $_tk:$_te:$2 in level:*|delta:*|alpha:*|minutes:*|speed:*|delay:*|*:?*:*) ;; *:*:*[!A-Za-z0-9._:+-]*) ;; *) printf '{"%s":"%s"}' "$_tp" "$2"; return 0 ;; esac
     tool_call_json "$1" "$2" | jq -c .arguments
 }
-scrub_text() {   # stdin -> the same lines scrubbed; C0 and DEL alone where there is no jq
-    if command -v jq >/dev/null 2>&1; then jq -Rr "$SCRUB_JQ" 2>/dev/null || :; else tr -d '\000-\010\013-\037\177'; fi
+scrub_text() {   # stdin -> the same lines scrubbed, a tab kept; where there is no jq, awk drops the same on each field
+    if command -v jq >/dev/null 2>&1; then jq -Rr "$SCRUB_JQ" 2>/dev/null || :
+    else LC_ALL=C tr -d '\000' | LC_ALL=C awk -F '\t' "$SCRUB_AWK"' BEGIN { OFS = "\t" } { for (i = 1; i <= NF; i++) $i = clean($i); print }'; fi   # awk reads no NUL
 }
 
 # tool_spec NAME -> _ts the section, _ta the panel's action (= takes the
