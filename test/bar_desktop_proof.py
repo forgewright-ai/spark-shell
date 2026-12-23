@@ -1700,13 +1700,17 @@ class Desk:
 
 
 def menu_bars():
-    """The menu's three bars, from its room's left and the bar's top: an icon's square (four ninths of the bar, 16 px)
-    in the middle of the room, the bars an eighth of it thick and in from its sides, a sixteenth in from its top and
-    bottom, the middle one centered: 12 by 2 at 11, 17 and 23. -> (left, width, first rows, thickness)"""
+    """The menu's three bars, from its room's left and the bar's top, as the bar places them (menu_bars in bar.rs): the
+    icon set's drawing (12 by 2 at 1, 7 and 13 of 16) in a 24 px square in the middle of the room, on whole pixels,
+    the two gaps equal: a bar's thickness takes the side's parity, so the middle one is centered: 18 by 4 at 8, 16
+    and 24. -> (left, width, first rows, thickness)"""
     side = 24
     sx, sy = (MARK - side) // 2, (BAR - side) // 2
-    bar, edge = max(1, round(side / 8)), round(side / 16)
-    return sx + bar, side - 2 * bar, (sy + edge, sy + (side - bar) // 2, sy + side - edge - bar), bar
+    unit = side / 16
+    inset, edge, bar = int(2 * unit + .5), int(unit + .5), max(1, int(2 * unit + .5))
+    if (side - bar) % 2:
+        bar += -1 if 2 * unit < bar and bar > 1 else 1
+    return sx + inset, side - 2 * inset, (sy + edge, sy + (side - bar) // 2, sy + side - edge - bar), bar
 
 
 def menu_reads(d, x, top, ground, ink):

@@ -236,8 +236,16 @@ fn clock(twelve: bool) -> String {
             tm.tm_mday,
             spark_dialog::calendar::month_short(tm.tm_mon as usize)
         );
-        // no leading zero on a twelve-hour hour: "9:05 AM"
-        format!("{} \u{b7} {}", day, hm.strip_prefix('0').unwrap_or(&hm))
+        format!("{} \u{b7} {}", day, hour_shown(&hm, twelve))
+    }
+}
+
+/// No leading zero on a twelve-hour hour, "9:05 AM"; a 24-hour time keeps its own, "09:05", as the lock's does.
+fn hour_shown(hm: &str, twelve: bool) -> &str {
+    if twelve {
+        hm.strip_prefix('0').unwrap_or(hm)
+    } else {
+        hm
     }
 }
 
@@ -2220,6 +2228,14 @@ fn main() {
 mod tests {
     use super::*;
     use ratatui::crossterm::event::{MouseButton, MouseEventKind};
+
+    #[test]
+    fn the_header_drops_the_zero_of_a_twelve_hour_time_alone() {
+        assert_eq!(hour_shown("09:05 AM", true), "9:05 AM");
+        assert_eq!(hour_shown("12:05 PM", true), "12:05 PM");
+        assert_eq!(hour_shown("09:05", false), "09:05");
+        assert_eq!(hour_shown("00:07", false), "00:07");
+    }
 
     #[test]
     fn a_press_off_the_line_and_the_keypad_takes_the_keypad_away() {

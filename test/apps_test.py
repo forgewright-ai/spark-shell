@@ -351,9 +351,9 @@ class LaunchWatch(unittest.TestCase):
         out, self.feed = [e for when, e in self.feed if when <= time.monotonic()], [(w, e) for w, e in self.feed if w > time.monotonic()]
         return out
 
-    def watch(self, pid, ids=("org.example.Slow",), over=lambda: False, none_after=1.5, most=4):
+    def watch(self, pid, ids=("org.example.Slow",), over=lambda: False, none_after=1.5, most=4, apart=()):
         w = launch_watch.Watch("slow", ids, pid, [7], lambda text, stay, body="": self.said.append((text + (" / " + body if body else ""), stay)),
-                               lambda: self.closed.append(True), self.events, over, none_after=none_after, most=most, tick=0.1)
+                               lambda: self.closed.append(True), self.events, over, none_after=none_after, most=most, tick=0.1, apart=apart)
         return w.run()
 
     def window(self, after, **con):
@@ -401,6 +401,16 @@ class LaunchWatch(unittest.TestCase):
     def test_a_clean_exit_with_nothing_left_closes_the_card(self):
         self.assertEqual(self.watch(self.start("exit 0")), "done")
         self.assertEqual((self.said, self.closed), ([("starting slow", True)], [True]))
+
+    def test_the_watcher_s_own_event_reader_is_no_process_of_the_launch(self):
+        """The real watcher has a child of its own for the whole watch, the compositor's event reader: a clean exit
+        with only that one left still closes the card, and a process the launch left still holds it."""
+        reader = self.start("sleep 30")
+        self.assertEqual(self.watch(self.start("exit 0"), apart=[reader]), "done")
+        self.assertEqual((self.said, self.closed), ([("starting slow", True)], [True]))
+        self.said, self.closed = [], []
+        self.assertEqual(self.watch(self.start("sleep 30 & exit 0"), apart=[reader]), "most")
+        self.assertEqual(self.said, [("starting slow", True), ("slow is still starting", True)])
 
     def test_the_session_ending_ends_the_watch(self):
         ends = time.monotonic() + 0.5

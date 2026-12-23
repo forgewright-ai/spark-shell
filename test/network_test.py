@@ -495,7 +495,8 @@ class Network(unittest.TestCase):
         self.assertEqual(self.settings["ipv4.addresses"], "192.0.2.8/24")
         self.assertEqual(self.settings["ipv4.method"], "manual")
         self.assertEqual((self.folder / (result["undo"] + ".json")).stat().st_mode & 0o777, 0o600)
-        dns = network.run(self.folder, "dns", self.selection, ["192.0.2.53,198.51.100.53"])
+        dns = network.run(self.folder, "dns", self.selection, ["192.0.2.53, 198.51.100.53"])
+        self.assertEqual(self.settings["ipv4.dns"], "192.0.2.53,198.51.100.53")
         self.assertEqual(self.settings["ipv4.ignore-auto-dns"], "yes")
         self.assertEqual(self.settings["ipv4.addresses"], "192.0.2.8/24")
         network.run(self.folder, "restore", dns["undo"], [])
@@ -503,6 +504,15 @@ class Network(unittest.TestCase):
         self.assertEqual(self.settings, self.original)
         network.run(self.folder, "address", self.selection, ["192.0.2.8/24", "none"])
         network.run(self.folder, "auto", self.selection, [])
+        self.assertEqual(self.settings, self.original)
+
+    def test_a_lease_of_the_address_just_given_up_is_accepted(self):
+        # The fake leases 192.0.2.10/24, as a router with a reservation does.
+        fixed = network.run(self.folder, "address", self.selection, ["192.0.2.10/24", "192.0.2.1"])
+        network.run(self.folder, "restore", fixed["undo"], [])
+        self.assertEqual(self.settings, self.original)
+        network.run(self.folder, "address", self.selection, ["192.0.2.10/24", "192.0.2.1"])
+        self.assertIn("undo", network.run(self.folder, "auto", self.selection, []))
         self.assertEqual(self.settings, self.original)
 
     def test_live_readback_waits_for_native_reapply(self):

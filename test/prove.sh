@@ -50,6 +50,8 @@ sh test/lane.sh | sed -n 's/^lane=/prove: CI will run this change in the lane /p
 # runs in the shared default (each saw "the suite stopped before its end", 2026-12-16). The claim is a folder beside
 # it, made or refused at once, with the run's pid; one whose run has ended is stale and taken over
 run="$out.run"
+# the folder PROVE_DIR is in, made first: a claim that could not be made there read as another run's
+mkdir -p "$(dirname "$out")" 2>/dev/null || { echo "prove: the folder of $out could not be made" >&2; exit 2; }
 if ! mkdir "$run" 2>/dev/null; then
     _pp=$(cat "$run/pid" 2>/dev/null || :)
     # a claim with no pid yet is a run between its mkdir and its write, not a stale one, unless it is a minute old

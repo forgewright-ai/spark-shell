@@ -11,6 +11,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import tempfile
 import socket
 import queue
@@ -3769,6 +3770,94 @@ class Archives(unittest.TestCase):
             engine.extract(str(d / "zeros.gz"), str(d))
         self.assertEqual(sorted(p.name for p in d.iterdir()), ["bomb.zip", "zeros.gz"])
 
+    def test_a_file_that_is_no_archive_never_reaches_bsdtar(self):
+        """bsdtar reads an mtree manifest too, whose members are this computer's files by path: one named .7z, .rar or
+        .zip, or packed in zstd, must not bring a private file into what is extracted."""
+        d = self.folder("manifest")
+        outside = self.root / "outside.txt"
+        outside.write_text("PRIVATE-BYTES\n")
+        manifest = ("#mtree\n./notes.txt type=file contents=%s\n" % outside).encode()
+
+        def nothing_private(where):
+            for p in where.rglob("*"):
+                if p.is_file() and p != outside:
+                    self.assertNotIn(b"PRIVATE-BYTES", p.read_bytes(), p)
+        for name in ("photos.7z", "photos.rar", "photos.zip", "photos.bin"):
+            with self.subTest(name):
+                (d / name).write_bytes(manifest)
+                for verb in ("list", "extract"):
+                    code, out = self.run_engine(verb, d / name, *([d] if verb == "extract" else []))
+                    self.assertEqual(code, 1, out)
+                    self.assertIn("it is not an archive this computer reads", out)
+                self.assertEqual([p.name for p in d.iterdir()], [name], "nothing made, no work folder left")
+                (d / name).unlink()
+        # a zip Python cannot unpack goes to bsdtar only when it begins as a zip: a manifest with a zip's end does not
+        engine = archive_engine()
+        zip_of(d / "tail.zip", [("a.txt", b"x")])
+        (d / "tail.zip").write_bytes(manifest + (d / "tail.zip").read_bytes())
+        with patch.object(engine, "zip_members", side_effect=NotImplementedError), self.assertRaises(engine.Refused) as refused:
+            engine.extract(str(d / "tail.zip"), str(d))
+        self.assertIn("not an archive", refused.exception.args[0])
+        (d / "tail.zip").unlink()
+        # packed in zstd: unpacked by Python or by a program that reads no format inside, never by bsdtar
+        packed = d / "photos.tar.zst"
+        try:
+            from compression import zstd
+            packed.write_bytes(zstd.compress(manifest))
+        except ImportError:
+            if not shutil.which("zstd"):
+                return
+            subprocess.run(["zstd", "-q", "-o", str(packed)], input=manifest, check=True)
+        for here in (engine.zstd_here, lambda: False):
+            with self.subTest(zstd_in_python=here is engine.zstd_here), patch.object(engine, "zstd_here", here):
+                try:
+                    engine.extract(str(packed), str(d))
+                except (engine.Refused, tarfile.TarError):
+                    pass
+                nothing_private(d)
+
+    def test_a_tar_in_zstd_is_read_without_python_s_zstd(self):
+        if not shutil.which("zstd"):
+            self.skipTest("no zstd program here")
+        d = self.folder("zstd")
+        tar_of(d / "pkg.tar", [("pkg", None), ("pkg/a.txt", b"hello")], "w")
+        subprocess.run(["zstd", "-q", "--rm", str(d / "pkg.tar"), "-o", str(d / "pkg.tar.zst")], check=True)
+        engine = archive_engine()
+        with patch.object(engine, "zstd_here", lambda: False):
+            self.assertIn(".tzst", engine.formats())
+            self.assertEqual(engine.listing(str(d / "pkg.tar.zst"))["files"], 1)
+            self.assertEqual(engine.extract(str(d / "pkg.tar.zst"), str(d))["made"], str(d / "pkg"))
+        self.assertEqual((d / "pkg/a.txt").read_text(), "hello")
+
+    def test_a_folder_the_archive_only_implies_is_made_as_any_new_folder(self):
+        """A zip written file by file lists no folders: they land with the mode a new folder gets, not the work's 700."""
+        d = self.folder("implied")
+        zip_of(d / "proj.zip", [("proj/readme.txt", b"hi"), ("proj/src/deep/a.c", b"int")])
+        zip_of(d / "two.zip", [("one/a.txt", b"a"), ("b.txt", b"b")])
+        old = os.umask(0o022)
+        try:
+            self.assertEqual(self.run_engine("extract", d / "proj.zip", d)[1]["made"], str(d / "proj"))
+            self.assertEqual(self.run_engine("extract", d / "two.zip", d)[1]["made"], str(d / "two"))
+        finally:
+            os.umask(old)
+        for made in ("proj", "proj/src", "proj/src/deep", "two", "two/one"):
+            self.assertEqual(oct((d / made).stat().st_mode & 0o777), oct(0o755), made)
+
+    def test_a_long_name_in_another_script_is_extracted_and_compressed(self):
+        """80 characters of three bytes each and .zip: a name a folder takes, and with our mark before it one it does
+        not. The leftover's name is cut by bytes."""
+        d = self.folder("long")
+        name = "\u5199" * 80
+        zip_of(d / (name + ".zip"), [("a.txt", b"x"), ("b.txt", b"y")])
+        code, out = self.run_engine("extract", d / (name + ".zip"), d)
+        self.assertEqual((code, out["made"]), (0, str(d / name)), out)
+        code, out = self.run_engine("compress", d, name + " 2.zip", d / name)
+        self.assertEqual((code, out["made"]), (0, str(d / (name + " 2.zip"))), out)
+        self.assertFalse([p for p in d.iterdir() if p.name.startswith(".")], "no work file left")
+        engine = archive_engine()
+        self.assertEqual(engine.cut("a" * 300), "a" * 200)
+        self.assertEqual(engine.cut("\u5199" * 80), "\u5199" * 66, "whole characters")
+
     def test_links_inside_stay_links_and_mac_forks_stay_out(self):
         d = self.folder("links")
         tar_of(d / "x.tar", [("pkg", None), ("pkg/a.txt", b"x"), ("pkg/l", ("link", "a.txt")), ("pkg/h", ("hard", "pkg/a.txt"))], "w")
@@ -4188,6 +4277,23 @@ class ArchiveJobs(unittest.TestCase):
         self.assertEqual(proc.wait(timeout=30), 0)
         self.assertEqual(self.said.read_text().count("\n"), 1)
         self.assertIn("big.txt.gz is ready", self.said.read_text())
+
+    def test_a_failed_job_s_notification_says_why_with_its_values_filled_in(self):
+        socket_path = self.root / "wayland-9"
+        socket_path.write_text("")
+        self.env["WAYLAND_DISPLAY"] = str(socket_path)
+        unsafe = self.work / "unsafe.tar.gz"
+        tar_of(unsafe, [("/etc/evil", b"x")])
+        job, proc = self.start(unsafe)
+        self.assertEqual(proc.wait(timeout=30), 0)
+        said = self.said.read_text()
+        self.assertIn("unsafe.tar.gz did not finish", said)
+        self.assertIn("it holds /etc/evil, an absolute path", said)
+        self.assertNotIn("%s", said)
+        job, proc = self.start(self.work / "gone.zip")   # no refusal of ours: the system's own words
+        self.assertEqual(proc.wait(timeout=30), 0)
+        self.assertIn("No such file", self.said.read_text())
+        self.assertNotIn("%s", self.said.read_text())
 
     def test_the_session_gone_stops_the_job_within_5_s_with_no_partial(self):
         socket_path = self.root / "wayland-9"

@@ -258,6 +258,26 @@ class Joins(Live):
         self.assertEqual(self.station(), (3, both, [True, True, True, True]))
         self.assertEqual(self.service.names(self.service.file), ["Home", "Work", "Vault", "Both"])
 
+    def test_a_network_that_takes_the_key_with_sha256_alone_is_joined(self):
+        # December review, lib-network-2: the block named WPA-PSK alone, which such an access point does not take.
+        strict = self.service.point(b"Strict", "wpa2-sha256", key="synthetic strict key", level=-40)
+        self.open()
+        row = self.around(strict)
+        self.assertEqual((row["security"], row["key_management"], row["mutable"]), ("wpa2", ["wpa-psk-sha256"], True))
+        self.assertEqual(self.ask("join", row["id"], password="synthetic strict key")["status"], "succeeded")
+        changes = self.service.changes()
+        self.assertIn("SET_NETWORK 2 key_mgmt WPA-PSK WPA-PSK-SHA256", changes)
+        self.assertEqual(changes.count("SET_NETWORK 2 psk"), 1)
+        self.assertEqual((self.service.current, self.service.at), (2, strict))
+        self.assertEqual(self.service.file[2]["key_mgmt"], "WPA-PSK WPA-PSK-SHA256")
+        # a block of WPA-PSK alone is not one this access point takes
+        self.assertEqual(self.service.reach({"ssid": b"Strict", "key_mgmt": "WPA-PSK", "scan_ssid": 0, "bssid": None,
+                                             "key": "synthetic strict key"}), (None, False))
+        # the Cafe, which takes the plain way, is still written WPA-PSK alone
+        fresh = self.since()
+        self.join()
+        self.assertIn("SET_NETWORK 3 key_mgmt WPA-PSK", fresh())
+
     def test_a_64_digit_key_is_the_key_itself_and_a_bad_one_reaches_no_service(self):
         self.open()
         cafe = self.around(self.points["Cafe"])["id"]
@@ -309,6 +329,25 @@ class Joins(Live):
         self.assertEqual(self.ask("restore", result["undo"])["receipt"], "previous Wi-Fi network is active; the joined network was removed")
         self.assertEqual(fresh(), ["REMOVE_NETWORK 2", "SELECT_NETWORK 0", "ENABLE_NETWORK 1"])
         self.assertEqual(self.station(), (0, self.points["Home"], [True, True]))
+
+    def test_a_file_that_cannot_be_looked_at_is_not_read_again_and_says_so(self):
+        # its folder lets in no account but its owner: the service is reached by its socket, its file is not seen
+        self.open()
+        stat_of = os.stat
+        def hidden(path, *args, **kwargs):
+            if str(path) == str(self.service.config):
+                raise PermissionError(13, "Permission denied")
+            return stat_of(path, *args, **kwargs)
+        with patch.object(os, "stat", hidden):
+            result = self.join()
+            self.assertEqual(result["receipt"], "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, "
+                                                "as its file cannot be looked at")
+            self.assertEqual(self.ask("forget", self.saved("Work")),
+                             {"status": "succeeded", "receipt": "selected Wi-Fi profile removed until wpa_supplicant restarts, "
+                                                                "as its file cannot be looked at"})
+        changes = self.service.changes()
+        self.assertFalse([c for c in changes if c in ("SAVE_CONFIG", "RECONFIGURE")])
+        self.assertEqual((self.service.saves, self.service.names(self.service.file)), (0, ["Home", "Work"]))
 
     def test_a_file_changed_outside_is_read_again_before_the_join_is_saved(self):
         self.open()

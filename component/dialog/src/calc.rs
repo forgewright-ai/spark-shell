@@ -21,14 +21,31 @@ const MAX_DEPTH: usize = 32;
 /// The places a division, a square root or a product keeps: 1/3 shows twelve and no more.
 const PLACES: u32 = 12;
 
-/// The sum in `text`, read with `mark` as the decimal mark; none for text that is not a sum.
+/// The sum on Home's line, read with `mark` as the decimal mark; none for text that is not a sum, or that is typed
+/// to search (a date, a phone number, an address of digits and dots).
 pub fn calc(text: &str, mark: char) -> Option<Calc> {
-    let tokens = match tokens(text, mark)? {
-        Ok(t) => t,
-        Err(why) => return Some(Calc::Reason(why)),
-    };
-    if !tokens.iter().any(Token::is_operator) || searched(text) {
-        return None; // a lone number, 2024, a date or a phone number: a search, not a sum
+    if searched(text) {
+        return None;
+    }
+    worked(text, mark, true)
+}
+
+/// The sum in `text`, whatever it looks like: the calc tool has no search to keep, so 100-25 is 75 there.
+pub fn sum(text: &str, mark: char) -> Option<Calc> {
+    worked(text, mark, false)
+}
+
+/// The sum worked out. On Home a number written wrong is a reason only beside an operator, or where it is one number
+/// with a thousands mark (1,000): any other alone is no sum (192.0.2.249, a version, a dotted date), so no row
+/// stands over what the words find.
+fn worked(text: &str, mark: char, home: bool) -> Option<Calc> {
+    let (tokens, bad) = tokens(text, mark)?;
+    let operator = tokens.iter().any(Token::is_operator);
+    if let Some(why) = bad {
+        return (operator || !home || grouped(text.trim(), mark)).then_some(Calc::Reason(why));
+    }
+    if !operator {
+        return None; // a lone number: no sum
     }
     if tokens
         .iter()
@@ -63,7 +80,7 @@ pub fn main() -> ! {
         eprintln!("{}", tr("a sum is 200 characters at most"));
         std::process::exit(1);
     }
-    match calc(text.trim(), '.') {
+    match sum(text.trim(), '.') {
         Some(Calc::Answer(a)) => {
             println!("{a}");
             std::process::exit(0)
@@ -76,12 +93,32 @@ pub fn main() -> ! {
 
 /// Numbers joined by hyphens alone (2024-12-11, 555-1234), or three and more joined by slashes alone (12/11/2026):
 /// a date or a phone number typed to search, never a sum, so Enter still opens what the words find. 1/3 is a sum.
+/// So are numbers with a space between two of them and only spaces and hyphens among them (+1 555 123 4567), and
+/// three and more joined by dots alone (+1.555.123.4567), a plus before them or not: none of these is a sum that
+/// has an answer.
 fn searched(text: &str) -> bool {
     let t = text.trim();
     let numbers = |p: &[&str]| p.iter().all(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit()));
     let hyphens: Vec<&str> = t.split('-').collect();
     let slashes: Vec<&str> = t.split('/').collect();
-    (hyphens.len() >= 2 && numbers(&hyphens)) || (slashes.len() >= 3 && numbers(&slashes))
+    let bare = t.strip_prefix('+').unwrap_or(t);
+    let spaced: Vec<&str> = bare.split([' ', '-']).collect();
+    let dotted: Vec<&str> = bare.split('.').collect();
+    (hyphens.len() >= 2 && numbers(&hyphens))
+        || (slashes.len() >= 3 && numbers(&slashes))
+        || (bare.contains(' ') && numbers(&spaced))
+        || (dotted.len() >= 3 && numbers(&dotted))
+}
+
+/// One number written with a thousands mark: one to three digits, then threes, and places after the decimal mark.
+fn grouped(text: &str, mark: char) -> bool {
+    let other = if mark == ',' { '.' } else { ',' };
+    let digits = |w: &str| w.chars().all(|c| c.is_ascii_digit());
+    let (whole, part) = text.split_once(mark).unwrap_or((text, ""));
+    let mut groups = whole.split(other);
+    let first = groups.next().unwrap_or("");
+    let rest: Vec<&str> = groups.collect();
+    (1..=3).contains(&first.len()) && digits(first) && !rest.is_empty() && rest.iter().all(|g| g.len() == 3 && digits(g)) && digits(part)
 }
 
 fn tr(msg: &str) -> String {
@@ -110,8 +147,9 @@ impl Token {
 }
 
 /// The line as tokens: none when it holds a word that is not "of" or "sqrt", or a sign no sum has (it is words, not
-/// a sum); a reason when it is a sum written wrong (the other mark between digits, a number too long).
-fn tokens(text: &str, mark: char) -> Option<Result<Vec<Token>, String>> {
+/// a sum). Beside them, why a number in it is written wrong (the other mark between digits, a number too long); such
+/// a number is left out of the tokens.
+fn tokens(text: &str, mark: char) -> Option<(Vec<Token>, Option<String>)> {
     let other = if mark == ',' { '.' } else { ',' };
     let c: Vec<char> = text.chars().collect();
     let mut out = Vec::new();
@@ -159,10 +197,7 @@ fn tokens(text: &str, mark: char) -> Option<Result<Vec<Token>, String>> {
             i += 1;
         }
     }
-    Some(match bad {
-        Some(why) => Err(why),
-        None => Ok(out),
-    })
+    Some((out, bad))
 }
 
 /// One number as typed: digits with at most one decimal mark; the other mark is a thousands mark, which the sum leaves out.
@@ -242,8 +277,16 @@ impl Parser {
         }
     }
 
-    /// power: a unary, and at most one ^ with a whole number after it; a power of a power is refused.
+    /// power: a unary, and at most one ^ with a whole number after it; a power of a power is refused. A minus before
+    /// it is taken of the whole power, as it is written by hand: -2^2 is -4, and (-2)^2 is 4.
     fn power(&mut self) -> Result<Term, String> {
+        if self.take(&Token::Minus) {
+            let (v, alone) = self.power()?;
+            return Ok((v.neg(), alone));
+        }
+        if self.take(&Token::Plus) {
+            return self.power();
+        }
         let (base, alone) = self.unary()?;
         if !self.take(&Token::Power) {
             return Ok((base, alone));
@@ -349,6 +392,159 @@ fn div_wide((hi, lo): (u128, u128), d: u128) -> Option<u128> {
     Some(q)
 }
 
+/// A whole number of any size, its low 64 bits first and no zero on top: a power is worked in full, rounded once.
+type Big = Vec<u64>;
+
+fn big(n: u128) -> Big {
+    let mut out = vec![n as u64, (n >> 64) as u64];
+    while out.last() == Some(&0) {
+        out.pop();
+    }
+    out
+}
+
+/// The number where it fits 128 bits.
+fn small(n: &[u64]) -> Option<u128> {
+    match *n {
+        [] => Some(0),
+        [a] => Some(a as u128),
+        [a, b] => Some(a as u128 | (b as u128) << 64),
+        _ => None,
+    }
+}
+
+fn times(a: &[u64], b: &[u64]) -> Big {
+    let mut out = vec![0u64; a.len() + b.len()];
+    for (i, &x) in a.iter().enumerate() {
+        let mut carry = 0u128;
+        for (j, &y) in b.iter().enumerate() {
+            let t = x as u128 * y as u128 + out[i + j] as u128 + carry;
+            out[i + j] = t as u64;
+            carry = t >> 64;
+        }
+        out[i + b.len()] = carry as u64;
+    }
+    while out.last() == Some(&0) {
+        out.pop();
+    }
+    out
+}
+
+/// Whether a is more than b.
+fn more(a: &[u64], b: &[u64]) -> bool {
+    if a.len() != b.len() {
+        return a.len() > b.len();
+    }
+    a.iter().rev().cmp(b.iter().rev()) == std::cmp::Ordering::Greater
+}
+
+/// 10^n.
+fn tens(n: u32) -> Big {
+    let mut out: Big = vec![1];
+    for _ in 0..n / 19 {
+        out = times(&out, &[10u64.pow(19)]);
+    }
+    times(&out, &[10u64.pow(n % 19)])
+}
+
+/// n / 10^places, its whole part.
+fn cut(n: &mut Big, places: u32) {
+    let steps = (0..places / 19).map(|_| 10u64.pow(19)).chain([10u64.pow(places % 19)]);
+    for d in steps {
+        let mut rem = 0u128;
+        for limb in n.iter_mut().rev() {
+            let t = rem << 64 | *limb as u128;
+            *limb = (t / d as u128) as u64;
+            rem = t % d as u128;
+        }
+        while n.last() == Some(&0) {
+            n.pop();
+        }
+    }
+}
+
+fn plus(a: &[u64], b: &[u64]) -> Big {
+    let mut out = Vec::with_capacity(a.len().max(b.len()) + 1);
+    let mut carry = 0u128;
+    for i in 0..a.len().max(b.len()) {
+        let t = *a.get(i).unwrap_or(&0) as u128 + *b.get(i).unwrap_or(&0) as u128 + carry;
+        out.push(t as u64);
+        carry = t >> 64;
+    }
+    if carry > 0 {
+        out.push(carry as u64);
+    }
+    out
+}
+
+/// a - b, where a is no less than b.
+fn less(a: &[u64], b: &[u64]) -> Big {
+    let mut out = Vec::with_capacity(a.len());
+    let mut borrow = false;
+    for (i, &x) in a.iter().enumerate() {
+        let (t, under) = x.overflowing_sub(*b.get(i).unwrap_or(&0));
+        let (t, again) = t.overflowing_sub(borrow as u64);
+        out.push(t);
+        borrow = under || again;
+    }
+    while out.last() == Some(&0) {
+        out.pop();
+    }
+    out
+}
+
+/// n / d, its whole part (d under 2^127), a bit at a time.
+fn over(n: &[u64], d: u128) -> Big {
+    let mut q = vec![0u64; n.len()];
+    let mut rem = 0u128;
+    for bit in (0..n.len() * 64).rev() {
+        rem = rem << 1 | (n[bit / 64] >> (bit % 64) & 1) as u128;
+        if rem >= d {
+            rem -= d;
+            q[bit / 64] |= 1 << (bit % 64);
+        }
+    }
+    while q.last() == Some(&0) {
+        q.pop();
+    }
+    q
+}
+
+/// n / 10, and the digit that falls off.
+fn tenth(n: &mut Big) -> u64 {
+    let mut rem = 0u128;
+    for limb in n.iter_mut().rev() {
+        let t = rem << 64 | *limb as u128;
+        *limb = (t / 10) as u64;
+        rem = t % 10;
+    }
+    while n.last() == Some(&0) {
+        n.pop();
+    }
+    rem as u64
+}
+
+/// A number worked in full, `scale` places in it, as an answer: rounded to PLACES places once (half away from zero),
+/// the zeros taken off its end, and refused only if what is left is past MAX_DIGITS digits.
+fn settled(mut n: Big, mut scale: u32, minus: bool) -> Result<Dec, String> {
+    if scale > PLACES {
+        cut(&mut n, scale - PLACES - 1);
+        if tenth(&mut n) >= 5 {
+            n = plus(&n, &[1]);
+        }
+        scale = PLACES;
+    }
+    while scale > 0 && !n.is_empty() {
+        let mut less = n.clone();
+        if tenth(&mut less) != 0 {
+            break;
+        }
+        (n, scale) = (less, scale - 1);
+    }
+    let coef = small(&n).and_then(|c| i128::try_from(c).ok()).ok_or_else(too_large)?;
+    Dec::kept(if minus { -coef } else { coef }, scale)
+}
+
 /// The digits of a whole number (0 has one).
 fn digits(n: i128) -> u32 {
     if n == 0 {
@@ -398,8 +594,22 @@ impl Dec {
     }
 
     fn add(&self, other: &Dec) -> Result<Dec, String> {
-        let (a, b, scale) = self.aligned(other)?;
-        Dec::kept(a.checked_add(b).ok_or_else(too_large)?, scale)
+        if let Ok((a, b, scale)) = self.aligned(other) {
+            if let Some(sum) = a.checked_add(b) {
+                return Dec::kept(sum, scale);
+            }
+        }
+        // a long number and one of many places: past 128 bits at one scale, so added in full and rounded once
+        let scale = self.scale.max(other.scale);
+        let full = |d: &Dec| times(&big(d.coef.unsigned_abs()), &tens(scale - d.scale));
+        let (a, b) = (full(self), full(other));
+        if (self.coef < 0) == (other.coef < 0) {
+            settled(plus(&a, &b), scale, self.coef < 0)
+        } else if more(&b, &a) {
+            settled(less(&b, &a), scale, other.coef < 0)
+        } else {
+            settled(less(&a, &b), scale, self.coef < 0)
+        }
     }
 
     fn sub(&self, other: &Dec) -> Result<Dec, String> {
@@ -448,12 +658,15 @@ impl Dec {
         // self/other = (a / b) * 10^(other.scale - self.scale); worked at PLACES + 1 places, then rounded
         let places = PLACES + 1;
         let shift = places as i64 + other.scale as i64 - self.scale as i64;
-        let (num, den) = if shift >= 0 {
-            (self.coef.checked_mul(ten(shift as u32)?).ok_or_else(too_large)?, other.coef)
+        // a long dividend scaled up is past 128 bits, and so is a long answer at PLACES + 1 places: worked in full
+        let (a, b) = (self.coef.unsigned_abs(), other.coef.unsigned_abs());
+        let q = if shift >= 0 {
+            over(&times(&big(a), &tens(shift as u32)), b)
         } else {
-            (self.coef, other.coef.checked_mul(ten((-shift) as u32)?).ok_or_else(too_large)?)
+            // a / (b * 10^k) is (a / 10^k) / b in whole numbers
+            big(a / 10u128.pow((-shift) as u32) / b)
         };
-        Dec::kept(num / den, places)
+        settled(q, places, (self.coef < 0) != (other.coef < 0))
     }
 
     /// A whole power, its size bounded before it is worked out; a negative one divides.
@@ -467,15 +680,39 @@ impl Dec {
         if n > 128 || (whole > 1 && (whole.ilog10() as u128 + 1) * n > MAX_DIGITS as u128 + 1) {
             return Err(tr("the power is too large"));
         }
-        let mut out = Dec::new(1, 0);
+        // worked in full and rounded once: a product rounded at every step loses a small base (0.5^-50)
+        let base = big(self.coef.unsigned_abs());
+        let mut full: Big = vec![1];
         for _ in 0..n {
-            out = out.mul(self)?;
+            full = times(&full, &base);
         }
-        if exponent.coef < 0 {
-            Dec::new(1, 0).div(&out)
-        } else {
-            Ok(out)
+        let minus = self.coef < 0 && n % 2 == 1;
+        let scale = self.scale * n as u32;
+        if exponent.coef >= 0 {
+            return settled(full, scale, minus);
         }
+        if full.is_empty() {
+            return Err(tr("a number cannot be divided by zero"));
+        }
+        // 1 / (full / 10^scale) at PLACES + 1 places: the largest q with q * full no more than 10^(scale + PLACES + 1),
+        // found a bit at a time; an answer of 30 digits has 43 there, under 2^192
+        let top = tens(scale + PLACES + 1);
+        let fits = |q: &[u64]| !more(&times(q, &full), &top);
+        if fits(&[0, 0, 0, 1]) {
+            return Err(too_large());
+        }
+        let mut q = [0u64; 3];
+        for bit in (0..192).rev() {
+            q[bit / 64] |= 1 << (bit % 64);
+            if !fits(&q) {
+                q[bit / 64] &= !(1 << (bit % 64));
+            }
+        }
+        let mut q = q.to_vec();
+        while q.last() == Some(&0) {
+            q.pop();
+        }
+        settled(q, PLACES + 1, minus)
     }
 
     /// The square root to PLACES places (rounded down).
@@ -485,12 +722,13 @@ impl Dec {
         }
         // sqrt(coef / 10^scale) = sqrt(coef * 10^(2*PLACES - scale)) / 10^PLACES
         let up = 2 * PLACES as i64 - self.scale as i64;
-        let n = if up >= 0 {
-            self.coef.checked_mul(ten(up as u32)?).ok_or_else(too_large)?
+        // the number scaled up is past 128 bits from 15 digits on: the root is taken of all 256
+        let wide = if up >= 0 {
+            wide_mul(self.coef.unsigned_abs(), 10u128.pow(up as u32))
         } else {
-            self.coef / ten((-up) as u32)?
+            (0, (self.coef / ten((-up) as u32)?).unsigned_abs())
         };
-        Dec::kept(isqrt(n), PLACES)
+        Dec::kept(i128::try_from(wide_sqrt(wide)).map_err(|_| too_large())?, PLACES)
     }
 
     /// As the person reads it: the sign, the whole part, the language's mark and the places.
@@ -507,19 +745,16 @@ impl Dec {
     }
 }
 
-/// The whole square root of n (n at least 0), by Newton's steps in u128, where x + n / x cannot overflow.
-fn isqrt(n: i128) -> i128 {
-    let n = n.unsigned_abs();
-    if n < 2 {
-        return n as i128;
+/// The whole square root of a 256-bit number, a bit at a time from the top: the largest r whose square is no more.
+fn wide_sqrt(n: (u128, u128)) -> u128 {
+    let mut r = 0u128;
+    for bit in (0..128).rev() {
+        let t = r | 1 << bit;
+        if wide_mul(t, t) <= n {
+            r = t;
+        }
     }
-    let mut x = n;
-    let mut y = x / 2 + 1;
-    while y < x {
-        x = y;
-        y = (x + n / x) / 2;
-    }
-    x as i128
+    r
 }
 
 #[cfg(test)]
@@ -646,6 +881,251 @@ mod tests {
         assert_eq!(calc("1,5 * 2", ','), Some(Calc::Answer("3".into())));
         assert_eq!(calc("1/4", ','), Some(Calc::Answer("0,25".into())));
         assert_eq!(calc("1.000 + 1", ','), Some(Calc::Reason("leave the thousands mark out".into())));
+    }
+
+    /// A power is worked in full and rounded once (December review, dialog-rest-1): a small base no longer sticks at
+    /// the twelfth place.
+    #[test]
+    fn a_power_is_rounded_once() {
+        for (sum, want) in [
+            ("0.5^-50", "1125899906842624"),
+            ("0.5^50", "0"),
+            ("0.5^40", "0.000000000001"),
+            ("0.5^39", "0.000000000002"),
+            ("0.1^-13", "10000000000000"),
+            ("0.1^12", "0.000000000001"),
+            ("0.1^13", "0"),
+            ("1.1^100", "13780.61233982227"),
+            ("1.5^64", "186140372879.473421546741"),
+            ("1.01^-128", "0.27981059554"),
+            ("0.9^-128", "719380.715991926535"),
+            ("0.999^128", "0.879797032764"),
+            ("1.000000000001^128", "1.000000000128"),
+            ("(-0.5)^3", "-0.125"),
+            ("(-0.5)^-3", "-8"),
+            ("(-2)^-2", "0.25"),
+            ("3^-3", "0.037037037037"),
+            ("7^-1", "0.142857142857"),
+            ("2^-2", "0.25"),
+            ("2^31", "2147483648"),
+            ("0^0", "1"),
+            ("0^5", "0"),
+            ("5^0", "1"),
+            ("1^128", "1"),
+            ("12.5^2", "156.25"),
+            ("10000000000000.0000001^2", "100000000000000000002000000"),
+            ("0.1^-29", "100000000000000000000000000000"),
+            ("0.5^-99", "633825300114114700748351602688"),
+            ("(-0.5)^-99", "-633825300114114700748351602688"),
+            ("0.999999999999^-1", "1.000000000001"),
+            ("0.2^-41", "45474735088646411895751953125"),
+        ] {
+            assert_eq!(answer(sum).as_deref(), Some(want), "{sum}");
+        }
+        // a round up that carries past 64 bits, and past 128
+        let ones = u64::MAX as u128;
+        assert_eq!(settled(big(ones * 10 + 5), PLACES + 1, false), Ok(Dec::new(ones as i128 + 1, PLACES)));
+        assert_eq!(settled(big(ones * 10 + 4), PLACES + 1, true), Ok(Dec::new(-(ones as i128), PLACES)));
+        let wide = (1u128 << 90) - 1;
+        assert_eq!(settled(big(wide * 10 + 9), PLACES + 1, false), Ok(Dec::new(1 << 90, PLACES)));
+        assert_eq!(reason("0^-1").as_deref(), Some("a number cannot be divided by zero"));
+        assert_eq!(reason("0.1^-30").as_deref(), Some("the answer has more than 30 digits"));
+        assert_eq!(reason("0.5^-100").as_deref(), Some("the answer has more than 30 digits"));
+        assert_eq!(reason("0.1^-31").as_deref(), Some("the answer has more than 30 digits"));
+        assert_eq!(reason("0.5^-128").as_deref(), Some("the answer has more than 30 digits"));
+        assert_eq!(reason("1.5^128").as_deref(), Some("the answer has more than 30 digits"));
+        assert_eq!(reason("2^32").as_deref(), Some("the power is too large"));
+        assert_eq!(reason("2^129").as_deref(), Some("the power is too large"));
+    }
+
+    /// The calc tool reads a sum Home keeps as a search (December review, dialog-rest-2).
+    #[test]
+    fn the_tool_reads_what_home_searches() {
+        for (text, want) in [
+            ("100-25", "75"),
+            ("2024-1999", "25"),
+            ("7-2-1", "4"),
+            ("12/4/2", "1.5"),
+            ("2024-12-11", "2001"),
+            ("12*7", "84"),
+        ] {
+            assert_eq!(sum(text, '.'), Some(Calc::Answer(want.into())), "{text}");
+        }
+        for text in ["100-25", "7-2-1", "12/4/2", "2024-12-11"] {
+            assert_eq!(calc(text, '.'), None, "Home searches {text}");
+        }
+        assert_eq!(sum("2024", '.'), None);
+        assert_eq!(sum("firefox", '.'), None);
+        assert_eq!(sum("5/0", '.'), Some(Calc::Reason("a number cannot be divided by zero".into())));
+    }
+
+    /// The root of a long number (December review, dialog-rest-4): 15 digits and more are no longer refused.
+    #[test]
+    fn the_root_of_a_long_number() {
+        for (sum, want) in [
+            ("sqrt 10000000000000000", "100000000"),
+            ("sqrt 1000000000000000", "31622776.601683793319"),
+            ("sqrt 100000000000000000000000000000", "316227766016837.933199889354"),
+            ("sqrt 999999999999999999999999999999", "999999999999999.999999999999"),
+            ("sqrt 123456789012345678", "351364182.882014424028"),
+            ("sqrt 170141183460469", "13043817.825332773329"),
+            ("sqrt 2", "1.414213562373"),
+            ("sqrt 0.25", "0.5"),
+            ("sqrt 0", "0"),
+            ("sqrt 0.0000000000000000000000001", "0"),
+            ("sqrt 152415787532388367501905199875", "390404645889861.776247630479"),
+            ("sqrt 0.000000000000000000000001", "0.000000000001"),
+            ("sqrt 16", "4"),
+            ("sqrt(16) + 1", "5"),
+        ] {
+            assert_eq!(answer(sum).as_deref(), Some(want), "{sum}");
+        }
+        assert_eq!(reason("sqrt -4").as_deref(), Some("a number below zero has no square root"));
+    }
+
+    /// A long number divided, or added to one of many places (December review, dialog-rest-5): an answer that fits
+    /// 30 digits is given, rounded once; none where it does not fit.
+    #[test]
+    fn long_numbers_divide_and_add() {
+        for (sum, want) in [
+            ("10000000000000000000000000000 / 2", Some("5000000000000000000000000000")),
+            ("-10000000000000000000000000000 / 2", Some("-5000000000000000000000000000")),
+            ("10000000000000000000000000000 / -2", Some("-5000000000000000000000000000")),
+            ("100000000000000000000000000000 / 3", None),
+            ("999999999999999999999999999999 / 3", Some("333333333333333333333333333333")),
+            ("100000000000000000000000000000 / 4", Some("25000000000000000000000000000")),
+            ("5 / 0.00000000000000000000000000005", Some("100000000000000000000000000000")),
+            ("1 / 0.000000000000000000000000000001", None),
+            ("0.000000000000000000000000000001 / 100000000000000000000000000000", Some("0")),
+            ("123456789012345678901234567890 / 1234567890", Some("100000000010000000001")),
+            ("123456789012345678901234567890 / 0.00000000000000000000000000001", None),
+            ("999999999999999999999999999999 / 7", Some("142857142857142857142857142857")),
+            ("1 / 3", Some("0.333333333333")),
+            ("-2 / 3", Some("-0.666666666667")),
+            ("10000000000000000000000000 / 0.3", None),
+            ("0.123456789012345678901234567891 / 0.000000000000000000000000000007", None),
+            ("100000000000000000 / 8", Some("12500000000000000")),
+            ("123456789012345678 / 1000", Some("123456789012345.678")),
+            ("0.000000000000000000000000000005 / 0.00000000000000001", Some("0.000000000001")),
+            ("-7 / 2", Some("-3.5")),
+            ("1 / 0.000000000001", Some("1000000000000")),
+            ("100000000000 + 0.000000000000000000000000000001", Some("100000000000")),
+            ("100000000000000000000000000000 + 0.0000000000001", Some("100000000000000000000000000000")),
+            ("100000000000000000000000000 + 0.0000000000005", None),
+            ("1000000000 + 0.000000000000500000000000000001", Some("1000000000.000000000001")),
+            ("1000000000 - 0.000000000000500000000000000001", Some("999999999.999999999999")),
+            ("-1000000000 + 0.000000000000499999999999999999", Some("-1000000000")),
+            ("-1000000000 - 0.000000000000500000000000000001", Some("-1000000000.000000000001")),
+            ("-1000000000 + 0.000000000000500000000000000001", Some("-999999999.999999999999")),
+            ("0.000000000000000000000000000001 + 123456789012345678", Some("123456789012345678")),
+            ("99999999999999999999 + 0.999999999999999999999999999999", Some("100000000000000000000")),
+            (
+                "100000000000000000000000000000 - 0.000000000000000000000000000001",
+                Some("100000000000000000000000000000"),
+            ),
+            ("999999999999999999999999999999 + 0.0000000000004", Some("999999999999999999999999999999")),
+            ("999999999999999999999999999999 + 0.0000000000005", None),
+            ("0.0000000000004 + 0.0000000000004", Some("0.000000000001")),
+            ("0.1 + 0.2", Some("0.3")),
+            ("1000000000 - 999999999.999999999999499999999", Some("0.000000000001")),
+            ("999999999.999999999999499999999 - 1000000000", Some("-0.000000000001")),
+            ("1000000000 - 999999999.999999999999500000001", Some("0")),
+            ("99999999999999999999999999999 + 0.9999999999995", Some("100000000000000000000000000000")),
+            ("99999999999999999999999999999 + 0.9999999999994", None),
+            ("-99999999999999999999999999999 - 0.9999999999995", Some("-100000000000000000000000000000")),
+            ("0.9999999999995 - 100000000000000000000000000000", None),
+            ("0.000000000000000000000000000001 - 0.000000000000000000000000000001", Some("0")),
+            ("999999999999999999999999999999 + 999999999999999999999999999999", None),
+            ("999999999999999999999999999999 - 999999999999999999999999999998", Some("1")),
+        ] {
+            assert_eq!(answer(sum).as_deref(), want, "{sum}");
+            if want.is_none() {
+                assert_eq!(reason(sum).as_deref(), Some("the answer has more than 30 digits"), "{sum}");
+            }
+        }
+    }
+
+    /// A minus before a power is taken of the whole power (December review, dialog-rest-6).
+    #[test]
+    fn a_minus_before_a_power() {
+        for (sum, want) in [
+            ("-2^2", "-4"),
+            ("-3^2", "-9"),
+            ("(-3)^2", "9"),
+            ("0 - 3^2", "-9"),
+            ("2 * -3^2", "-18"),
+            ("5 - -3^2", "14"),
+            ("--2^2", "4"),
+            ("+-3^2", "-9"),
+            ("-+3^2", "-9"),
+            ("-2^3", "-8"),
+            ("(-2)^3", "-8"),
+            ("-2^-2", "-0.25"),
+            ("2^-2", "0.25"),
+            ("-(2 + 1)^2", "-9"),
+            ("-sqrt 16", "-4"),
+            ("-7 / 2", "-3.5"),
+            ("-5 + 3", "-2"),
+            ("100 + -10%", "90"),
+            ("-50%", "-0.5"),
+        ] {
+            assert_eq!(answer(sum).as_deref(), Some(want), "{sum}");
+        }
+        assert_eq!(reason("-2^2^2").as_deref(), Some("no power of a power"));
+        assert_eq!(reason("sqrt -4").as_deref(), Some("a number below zero has no square root"));
+    }
+
+    /// Text that is no sum shows no reason on Home (December review, dialog-rest-7): an address, a version, a dotted
+    /// date, a phone number. A sum written wrong still says why, and the tool says why for a lone number too.
+    #[test]
+    fn text_that_is_no_sum_shows_no_reason() {
+        for text in [
+            "192.0.2.249",
+            "203.0.113.7",
+            "0.231.9",
+            "1,00",
+            "1,0000",
+            "1,000,00",
+            "1234,000",
+            "1.000.5",
+            "+1 555 123 4567",
+            "555 123 4567",
+            "+55 11 91234-5678",
+            "11 91234-5678",
+            "+1.555.123.4567",
+            "12 34",
+        ] {
+            assert_eq!(calc(text, '.'), None, "{text:?}");
+        }
+        for text in ["19.12.2026", "0.231.9", "192.0.2.249", "1.00", "+19.12.2026", "+1 555 123 4567"] {
+            assert_eq!(calc(text, ','), None, "{text:?} with a comma for the mark");
+        }
+        for (sum, want) in [
+            ("10 - 3", "7"),
+            ("5 -3", "2"),
+            ("5 - 3", "2"),
+            ("1.5-2", "-0.5"),
+            ("1.5 - 2", "-0.5"),
+            ("+5 - 3", "2"),
+            ("1.5 + 2.5", "4"),
+            ("0.5 * 3", "1.5"),
+            ("1/3", "0.333333333333"),
+        ] {
+            assert_eq!(answer(sum).as_deref(), Some(want), "{sum}");
+        }
+        assert_eq!(reason("1,000 + 1").as_deref(), Some("leave the thousands mark out"));
+        assert_eq!(reason("1.2.3 + 1").as_deref(), Some("a number has one decimal mark at most"));
+        assert_eq!(reason("192.0.2.249 - 192.0.2.1").as_deref(), Some("a number has one decimal mark at most"));
+        assert_eq!(reason("1 + 2 3").as_deref(), Some("an operator is missing between two numbers"));
+        assert_eq!(calc("1.000 + 1", ','), Some(Calc::Reason("leave the thousands mark out".into())));
+        // one number with a thousands mark still says why, as before
+        for text in ["1,000", "1,000,000", "12,345.67", "999,999"] {
+            assert_eq!(reason(text).as_deref(), Some("leave the thousands mark out"), "{text}");
+        }
+        assert_eq!(calc("1.000", ','), Some(Calc::Reason("leave the thousands mark out".into())));
+        assert_eq!(calc("1.234.567,89", ','), Some(Calc::Reason("leave the thousands mark out".into())));
+        assert_eq!(sum("1,000", '.'), Some(Calc::Reason("leave the thousands mark out".into())));
+        assert_eq!(sum("192.0.2.249", '.'), Some(Calc::Reason("a number has one decimal mark at most".into())));
     }
 
     /// A thousand hostile lines: none runs anything (nothing here can), none shows an answer, each is done in a tenth

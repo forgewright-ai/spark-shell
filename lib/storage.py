@@ -97,9 +97,11 @@ def snapshot():
             if kind == "drive":
                 result.append({**row, "filesystem": "", "mounts": []})
                 if row["filesystem"]:
-                    result.append({**row, "kind": "fs", "parent": drive,
-                        "id": identity("fs", [drive, *[node.get(key) for key in
-                            ("path", "maj:min", "uuid", "partuuid", "fstype", "size", "start")]])})
+                    whole = identity("fs", [drive, *[node.get(key) for key in
+                        ("path", "maj:min", "uuid", "partuuid", "fstype", "size", "start")]])
+                    result.append({**row, "kind": "fs", "parent": drive, "id": whole})
+                    if row["filesystem"] == ENCRYPTED:
+                        target = whole   # what it holds once unlocked is the volume's, not the drive's
             else:
                 result.append(row)
             for child in node.get("children") or []:

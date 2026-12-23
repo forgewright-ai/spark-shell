@@ -521,7 +521,8 @@ class Bus:
             return value.hex().encode()
         if key == "bssid" and isinstance(value, str) and re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", value):
             return value.encode()
-        if (key, value) in (("key_mgmt", "NONE"), ("key_mgmt", "WPA-PSK"), ("key_mgmt", "SAE"), ("proto", "RSN"), ("group", "CCMP")):
+        if (key, value) in (("key_mgmt", "NONE"), ("key_mgmt", "WPA-PSK"), ("key_mgmt", "WPA-PSK WPA-PSK-SHA256"), ("key_mgmt", "SAE"),
+                            ("proto", "RSN"), ("group", "CCMP")):
             return value.encode()
         if key == "id_str" and isinstance(value, str) and re.fullmatch(r"[0-9a-f]{32}", value):
             return b'"' + value.encode() + b'"'

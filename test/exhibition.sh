@@ -106,3 +106,11 @@ mkdir -p "$X/works/many"; i=0; while [ "$i" -lt 30 ]; do dd if=/dev/urandom of="
 rc=0; out=$(XS keep low-tide) || rc=$?
 case $out in *"the gallery's exhibition-v17 could not be fetched"*) ;; *) rc=said ;; esac
 [ "$rc" = 1 ] && [ "$(du -sk "$xs/exhibition.git" | cut -f1)" -le 2048 ] && ok "theme exhibition: a release past what a look may write is cut" || bad "exhibition limit" "rc=$rc $out"
+# an older release kept beside the one a keep reads (v99 sorts after v100): asking whether the first work's moving
+# pictures are ours reads every kept release, and the next work is still taken by the list of the release being kept
+rm -rf "$X/works/many" "$xd"; xlist; xpage; xtag 99; XS keep low-tide >/dev/null || :
+mv "$X/works/low-tide" "$X/works/high-noon"; mv "$X/works/high-noon/low-tide-landscape-1.png" "$X/works/high-noon/high-noon-landscape-1.png"; mv "$X/posters/low-tide.jpg" "$X/posters/high-noon.jpg"
+printf 'FORMAT=2\nPALETTE=picture\nWALLPAPER=picture\nPICTURE=high-noon-landscape-1.png\n' > "$X/works/high-noon/look.env"; xlist; xpage dawn open '"first-light", "high-noon"'; xtag 100
+rc=0; out=$(XS keep dawn) || rc=$?
+[ "$rc" = 0 ] && [ "$(ls "$xd/works" | tr '\n' ' ')" = 'first-light high-noon low-tide ' ] && [ "$(ls "$xd/releases" | tr '\n' ' ')" = 'exhibition-v100.git exhibition-v99.git ' ] && [ ! -e "$xd/.new" ] \
+    && ok "theme keep: an older release kept beside it does not change the list the rest of the keep reads" || bad "keep beside an older release" "rc=$rc $out $(ls "$xd/works" "$xd/releases" 2>&1 | tr '\n' ' ')"

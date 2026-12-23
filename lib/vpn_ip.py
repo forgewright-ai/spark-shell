@@ -13,11 +13,11 @@ def family(value):
     return value
 
 
-def address(value, version, network=False):
+def address(value, version, network=False, strict=True):
     try:
         if not isinstance(value, str) or len(value) > 64 or "%" in value:
             raise ValueError()
-        parsed = ipaddress.ip_network(value) if network else ipaddress.ip_interface(value)
+        parsed = ipaddress.ip_network(value, strict=strict) if network else ipaddress.ip_interface(value)
         ip = parsed.network_address if network else parsed.ip
         if parsed.version != version or ip.is_multicast or ip.is_loopback or not network and ip.is_unspecified:
             raise ValueError()
@@ -111,7 +111,12 @@ def validate_fields(action, value, fields):
     if not isinstance(fields, dict) or set(fields) != set(desired(action, value)):
         raise Refused("the VPN IP recovery fields are invalid")
     if action == "allowed-ips":
-        cidrs(fields["allowed-ips"], network=True)
+        # What the profile holds, kept as stored: WireGuard ignores host bits (192.0.2.1/24). Typed lists stay strict.
+        items = fields["allowed-ips"]
+        if not isinstance(items, list) or len(items) > 64:
+            raise Refused("a VPN IP list contains at most 64 entries")
+        for item in items:
+            address(item, 6 if isinstance(item, str) and ":" in item else 4, network=True, strict=False)
         return
     version = family(value["family"])
     if action == "route":

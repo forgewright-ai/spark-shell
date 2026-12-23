@@ -59,7 +59,7 @@ def wpa1(*suites):
 
 # What a network asks of a station: its radio elements, the privacy bit, and the ways in.
 SECURITY = {"open": (b"", False, {"open"}), "wep": (b"", True, {"wep"}), "wpa1": (wpa1(2), True, {"psk1"}),
-            "wpa2": (rsn(2), True, {"psk"}), "wpa2-sha256": (rsn(6), True, {"psk"}), "wpa3": (rsn(8), True, {"sae"}),
+            "wpa2": (rsn(2), True, {"psk"}), "wpa2-sha256": (rsn(6), True, {"psk256"}), "wpa3": (rsn(8), True, {"sae"}),
             "mixed": (wpa1(2) + rsn(2, 8), True, {"psk", "sae"}), "enterprise": (rsn(1), True, {"eap"})}
 
 
@@ -204,9 +204,11 @@ class Service:
 
     def reach(self, block):
         """(scan result, accepted) for the strongest access point this block would try, or (None, False)."""
-        way = {"NONE": "open", "WPA-PSK": "psk", "SAE": "sae"}.get(block["key_mgmt"])
+        # each way the block names: an access point is tried when it takes one of them, as the service matches them
+        ways = {{"NONE": "open", "WPA-PSK": "psk", "WPA-PSK-SHA256": "psk256", "SAE": "sae"}.get(w) for w in block["key_mgmt"].split()}
+        way = "open" if "open" in ways else None
         found = [(-point["level"], number) for number, point in self.points.items()
-                 if point["ssid"] == block["ssid"] and way in point["ways"]
+                 if point["ssid"] == block["ssid"] and ways & point["ways"]
                  and (not point["hidden"] or block["scan_ssid"]) and block["bssid"] in (None, point["bssid"])]
         if not found:
             return None, False

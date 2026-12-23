@@ -161,6 +161,11 @@ fn next_level(app: &App, pen: &mut Pen, area: Area, k: Kind, items: &[Item]) {
         Some(items) => (rows_of(app, pen, items, Shape::PAGE, room), vec![]),
         None => about(app, pen, &it, area, k, items),
     };
+    // one value stop a page (line 066), as the level's own page has it: a row with no options says its words at the
+    // options' column
+    if let Some(items) = &level {
+        pen.column = Some(m.px(Shape::PAGE.pad) + super::choice::rhythm(app, &m, items, room).column);
+    }
     let key = format!("columns\u{1f}next\u{1f}{:?}", app.view);
     let used = list(
         pen,

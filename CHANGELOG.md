@@ -1,5 +1,98 @@
 # Changelog
 
+## vnext
+
+- The memory guard keeps a program only when the file it runs is the
+  kept one. A copy named foot or sway is stopped like any other.
+- The memory guard never stops the screen hold, so the screen no
+  longer locks over a video when memory runs low.
+- off no longer asks for sudo once the network and firewall helpers are
+  removed; a dry run says "Nothing to do".
+- Turning "shut down at low battery" or "low battery warning" off on the
+  power page takes effect at once, a countdown that is running included.
+  Before, the bar kept the old setting until the next login.
+- In Brazilian Portuguese the day's name in home's and the clock's date
+  is translated: "sexta-feira, 18 de dezembro", not "Friday, ...".
+- theme keep takes a whole exhibition while a work from an older release
+  is still kept; it no longer stops after the first work.
+- Network: going back to automatic addresses works when the router
+  hands out the address the connection already had.
+- Network with dhcpcd: undo no longer says the interface changed after
+  the machine ran low on memory.
+- Wi-Fi on wpa_supplicant with a config folder only root enters: a join
+  or forget no longer drops the connection to read the file again, and
+  the receipt says the file cannot be looked at.
+- VPN: the server of an imported OpenVPN profile can be changed; it was
+  refused when the profile kept the server and its port together.
+- VPN: a WireGuard peer's allowed networks can be changed when the
+  profile holds one like 192.0.2.1/24.
+- VPN and network: a list of addresses or DNS servers may have a space
+  after each comma.
+- An encrypted drive with no partitions unlocks, mounts and locks like
+  any other; before, unlock said it could not confirm and lock did
+  nothing.
+- The "starting NAME" card leaves when the program ends without a
+  window, as an app that hands off to its open window does; it used to
+  stay ten minutes.
+- Turning the desktop off works after Firefox or Thunderbird was
+  removed or replaced by its snap or flatpak; it used to stop with an
+  error.
+- Files refuses a file that only claims to be an archive: named .7z or
+  .rar, it could copy a file of this computer into what was extracted.
+- The card for an extract that did not finish says why in full, as "it
+  needs 5.0 GB and the disk has 1.0 GB free"; it showed "%s" before.
+- Folders an archive holds files in but does not list are made like
+  any new folder; they were closed to everyone but you.
+- An archive with a long name in Chinese, Japanese or another script
+  of several bytes a character extracts; it said "File name too long".
+- The bar's menu icon keeps even gaps between its three bars at every
+  size, and its bars stay sharp.
+- A finger that drags a module or the bar now shows the drag: the dimmed
+  module, the copy and the landing line.
+- A right click or a swipe on "dismiss all" no longer dismisses the front
+  notification.
+- The screens with their workspaces, a month and a file's preview are
+  drawn again where the page's foot cuts them, under their heading.
+- An action the column has no space to draw no longer takes a click on
+  the empty ground under the last one.
+- "3 more" under a cut page counts a note or a fact on several lines
+  once, and no longer its lines and the air around it.
+- A setting found from home whose value opens a list draws its arrow
+  before the page's word at the row's end, not over it.
+- A long value before its list's arrow ends before the arrow in a wide
+  window too; it ran under and past it.
+- In full screen a setting's rows beside the list stand at one value
+  column, as on the setting's own page.
+- A long topic of help beside its key takes a third line where two do
+  not hold it; its second line was cut.
+- Delete removes nothing while a folder is picked or a file is attached;
+  it says to finish first, as F8 does.
+- Ctrl+Z pressed while an action runs waits for it and keeps its undo.
+- A setting changed on its own row no longer drops the undo of a file
+  sent to the trash: Ctrl+Z walks back to it.
+- An undo that gets no answer leaves the undo before it at hand.
+- "Delete for good" let go at its question keeps the undo that stood.
+- Home's 24-hour clock keeps its leading zero, "09:05", as the lock's does.
+- The calculator works a power in full and rounds once: 0.5^-50 is
+  1125899906842624, not 1000000000000.
+- The calc tool works out 100-25 and 12/4/2; it no longer says they are no
+  sum.
+- The calculator takes the square root of a number of 15 digits or more.
+- The calculator divides a number of 26 digits or more, and adds a long
+  number to one of many places, where the answer fits 30 digits.
+- In the calculator -2^2 is -4, as it is written by hand; (-2)^2 is 4.
+- Home shows no calculator line over an IP address, a version, a dotted
+  date or a phone number typed to search.
+- In Spanish and Portuguese, a window or workspace key in help opens the
+  windows page again.
+- Wi-Fi with wpa_supplicant: a network that takes its password
+  with SHA-256 alone is joined; before, the join failed with the right
+  password.
+- In Spanish and Portuguese, help's task chips show their keys again,
+  and home counts the saved layouts.
+- An icon held on the pad is let go when the pad is hidden or its screen
+  goes; before, the next click moved it.
+
 ## v0.234
 
 - put the bar on the left or right. winpad and the floating keyboard snap beside it.

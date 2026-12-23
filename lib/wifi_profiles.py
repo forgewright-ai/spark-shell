@@ -294,7 +294,7 @@ class Profiles:
             name = ssid.decode("utf-8", "replace")
             row = self.row(path, address, name, name, security, [self.device, ssid.hex(), privacy, rsn, wpa, mode])
             row.update(id=row["id"].replace("wifi:", "wifi-ap:", 1), kind="access-point",
-                       ssid_hex=ssid.hex(), security_modes=modes,
+                       ssid_hex=ssid.hex(), security_modes=modes, key_management=rsn,
                        strength=max(0, min(100, 2 * (int(values.get("Signal", -100)) + 100))),
                        connected=str(path) == current and state == "completed",
                        mutable=observer is not None and bool(ssid) and mode == "infrastructure"

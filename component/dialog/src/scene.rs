@@ -672,33 +672,7 @@ impl Pen<'_> {
     /// Words cut to a room in pixels at a whole part (the parts the middle dot joins) or, where one part alone is too
     /// long, at a word: an ellipsis where they are cut, never in the middle of a word.
     fn fit_words(&self, s: &str, size: Size, room: f64) -> String {
-        let n = (room / self.m.adv(size)).floor().max(0.0) as usize;
-        if cells(s) <= n {
-            return s.to_string();
-        }
-        let room = n.saturating_sub(1);
-        let mut kept = String::new();
-        for part in s.split(crate::ui::SEP) {
-            let next = if kept.is_empty() {
-                part.to_string()
-            } else {
-                format!("{}{}{}", kept, crate::ui::SEP, part)
-            };
-            if cells(&next) > room {
-                break;
-            }
-            kept = next;
-        }
-        if kept.is_empty() {
-            let head = cut(s, room);
-            let whole = s[head.len()..].starts_with(' ');
-            kept = if whole {
-                head.trim_end().to_string()
-            } else {
-                head.rsplit_once(' ').map_or(head.clone(), |(a, _)| a.trim_end().to_string())
-            };
-        }
-        format!("{kept}\u{2026}")
+        fit_words(self.m, s, size, room)
     }
     fn hit(&mut self, x: f64, y: f64, w: f64, h: f64, target: Target) {
         self.hits.push(Hit { x, y, w, h, target });
@@ -1965,16 +1939,71 @@ fn wide_column(app: &App, m: &Metrics, items: &[Item], width: f64) -> Option<f64
     Some(column.min((width - m.px(12.0)).min(m.px(ROW_MAX)) - widest).max(m.px(176.0)))
 }
 
+/// Words cut to a room in pixels at a whole part (the parts the middle dot joins) or, where one part alone is too
+/// long, at a word: an ellipsis where they are cut, never in the middle of a word.
+fn fit_words(m: &Metrics, s: &str, size: Size, room: f64) -> String {
+    let n = (room / m.adv(size)).floor().max(0.0) as usize;
+    if cells(s) <= n {
+        return s.to_string();
+    }
+    let room = n.saturating_sub(1);
+    let mut kept = String::new();
+    for part in s.split(crate::ui::SEP) {
+        let next = if kept.is_empty() {
+            part.to_string()
+        } else {
+            format!("{}{}{}", kept, crate::ui::SEP, part)
+        };
+        if cells(&next) > room {
+            break;
+        }
+        kept = next;
+    }
+    if kept.is_empty() {
+        let head = cut(s, room);
+        let whole = s[head.len()..].starts_with(' ');
+        kept = if whole {
+            head.trim_end().to_string()
+        } else {
+            head.rsplit_once(' ').map_or(head.clone(), |(a, _)| a.trim_end().to_string())
+        };
+    }
+    format!("{kept}\u{2026}")
+}
+
+/// A name on lines of `room` pixels, each cut at a word, `most` of them at most: the last holds what is left, which
+/// its row cuts where it is still too long.
+fn name_lines(m: &Metrics, name: &str, room: f64, most: usize) -> Vec<String> {
+    let mut out = vec![];
+    let mut rest = name;
+    while out.len() + 1 < most && cells(rest) as f64 * m.cw > room {
+        let cut = fit_words(m, rest, Size::Main, room);
+        let first = cut.trim_end_matches('\u{2026}').trim_end();
+        if first.is_empty() {
+            break;
+        }
+        out.push(first.to_string());
+        rest = rest.strip_prefix(first).unwrap_or("").trim_start();
+    }
+    out.push(rest.to_string());
+    out
+}
+
+/// The most lines a topic of help takes.
+const HELP_LINES: usize = 4;
+
 /// A row of help: what you do, and its key at the row's end, or none.
-/// A help row's height: one row, or two where its words and its key do not fit the row together (line 164).
+/// A help row's height: one row, or a row a line where its words and its key do not fit the row together (line 164):
+/// two, or as many as the words need in the room the row draws them in, so they stand whole.
 fn help_h(m: &Metrics, room: f64, words: &str, key: &str) -> f64 {
     let key_w = if key.is_empty() { 0.0 } else { cells(key) as f64 * m.sw + m.px(28.0) };
     let need = cells(words) as f64 * m.cw + key_w + m.px(48.0);
-    if need > room {
-        2.0 * m.row()
-    } else {
-        m.row()
+    if need <= room {
+        return m.row();
     }
+    // the row's words end at ROW_MAX from the list's edge, before the key and the chevron's room
+    let drawn = room.min(m.px(ROW_MAX - 24.0)) - key_w - m.px(20.0);
+    name_lines(m, words, drawn, HELP_LINES).len().max(2) as f64 * m.row()
 }
 
 fn help_row(words: &str, key: &str, muted: bool) -> K {
@@ -2813,7 +2842,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                         key: named(&about, ""),
                     },
                 );
-                pane_targets(pen, &acts, at, off);
+                pane_targets(pen, &acts, at, still, off);
             }
             (false, Some(id)) if app.apps.root_lists() => {
                 let (root, query) = app
@@ -4358,7 +4387,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                     key,
                 },
             );
-            pane_targets(pen, &steps, right, off);
+            pane_targets(pen, &steps, right, shape, off);
         }
         return;
     }
@@ -4439,7 +4468,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                     key,
                 },
             );
-            pane_targets(pen, &steps, right, off);
+            pane_targets(pen, &steps, right, shape, off);
         }
         return;
     }
@@ -4477,7 +4506,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
                 key,
             },
         );
-        pane_targets(pen, &rows, area, off);
+        pane_targets(pen, &rows, area, shape, off);
     }
 }
 
@@ -4738,7 +4767,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                     key,
                 },
             );
-            pane_targets(pen, &rows, right, off);
+            pane_targets(pen, &rows, right, shape, off);
         }
         return;
     }
@@ -4827,10 +4856,12 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
 }
 
 /// The details beside a list that holds the keys: a click on one of their rows takes the keys there, on that row.
-fn pane_targets(pen: &mut Pen, rows: &[Row], area: Area, off: f64) {
+fn pane_targets(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
+    // a row the list did not draw takes no click
+    let shown = layout::drawn(pen.m, rows, area, shape, off);
     let mut y = area.top - off;
     let mut n = 0;
-    for r in rows {
+    for (r, shown) in rows.iter().zip(shown) {
         let (top, h) = (y, r.h);
         y += h;
         if !matches!(r.k, K::One { .. }) {
@@ -4839,7 +4870,7 @@ fn pane_targets(pen: &mut Pen, rows: &[Row], area: Area, off: f64) {
         let at = n;
         n += 1;
         let (a, b) = (top.max(area.top), (top + h).min(area.bottom));
-        if b > a {
+        if shown && b > a {
             pen.hit(area.from, a, area.to - area.from, b - a, Target::PaneRow(at));
         }
     }
@@ -4849,6 +4880,197 @@ fn pane_targets(pen: &mut Pen, rows: &[Row], area: Area, off: f64) {
 mod tests {
     use super::layout::{scrolled, whole_top};
     use super::*;
+
+    /// A pen on the sheets' measures, for a list drawn alone.
+    pub(super) fn pen() -> Pen<'static> {
+        Pen {
+            m: &Metrics::SHEET,
+            glyphs: crate::glyphs::STONE,
+            t: Tones {
+                ground: [0x10; 3],
+                ink: [0xf0; 3],
+                muted: [0x90; 3],
+                accent: [0x40, 0x80, 0xf0],
+                lit: [0x30; 3],
+                band: [0x30; 3],
+                alarm: [0xf0, 0x40, 0x40],
+                panel: [0x20; 3],
+                key: [0x60; 3],
+                lit_accent: [0x40, 0x80, 0xf0],
+                dim: [0x50; 3],
+            },
+            steps: vec![],
+            hits: vec![],
+            icons: vec![],
+            was: &[],
+            lists: vec![],
+            pictures: vec![],
+            column: None,
+            quiet: false,
+            over: vec![],
+            map: None,
+        }
+    }
+
+    /// The words a pen drew, each with its left edge and its line's top.
+    pub(super) fn said(pen: &Pen) -> Vec<(String, f64, f64)> {
+        pen.steps
+            .iter()
+            .filter_map(|s| match s {
+                Step::Text { x, y, text, .. } => Some((text.clone(), *x, *y)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// A box `w` wide and `h` high at the corner, its words' edges 12 inside it.
+    pub(super) fn area(w: f64, h: f64) -> Area {
+        Area {
+            left: 0.0,
+            right: w,
+            top: 0.0,
+            bottom: h,
+            from: 0.0,
+            to: w,
+        }
+    }
+
+    pub(super) fn spec(area: Area, shape: Shape) -> layout::ListSpec {
+        layout::ListSpec {
+            area,
+            lit: None,
+            shape,
+            scroll: 0,
+            key: String::new(),
+        }
+    }
+
+    /// December review, dialog-scene-1: a row that stops at the list's foot by itself is drawn though the foot cuts
+    /// it, and its heading with it; #398's whole-row rule had dropped both (the screens map, a file's preview).
+    #[test]
+    fn a_row_that_cuts_itself_at_the_foot_is_drawn_with_its_heading() {
+        let shown = |h: f64| Row {
+            h,
+            pick: None,
+            k: K::Shown {
+                picture: None,
+                lines: (0..20).map(|i| format!("line {i}")).collect(),
+                say: String::new(),
+                large: true,
+            },
+        };
+        let head = || Row {
+            h: 36.0,
+            pick: None,
+            k: K::Head("your screens".into(), None),
+        };
+        let mut p = pen();
+        layout::list(&mut p, &[head(), shown(140.0)], spec(area(400.0, 150.0), Shape::PAGE.still()));
+        let words: Vec<String> = said(&p).into_iter().map(|w| w.0).collect();
+        assert!(words.contains(&"your screens".to_string()), "the heading over a row the foot cuts: {words:?}");
+        assert!(words.contains(&"line 0".to_string()), "the row's first line: {words:?}");
+        assert!(!words.contains(&"line 5".to_string()), "what the foot would cut is left out: {words:?}");
+        // a row of words the foot cuts is still not drawn, nor a heading alone over it
+        let plain = Row {
+            h: 120.0,
+            pick: None,
+            k: K::Words("half a row".into(), Size::Main, false, false),
+        };
+        let mut p = pen();
+        layout::list(&mut p, &[head(), plain], spec(area(400.0, 150.0), Shape::PAGE.still()));
+        assert!(said(&p).is_empty(), "{:?}", said(&p));
+        // a row that cuts itself and starts under the foot leaves its heading out
+        let mut p = pen();
+        let air = Row {
+            h: 114.0,
+            pick: None,
+            k: K::Gap(114.0),
+        };
+        layout::list(&mut p, &[air, head(), shown(100.0)], spec(area(400.0, 150.0), Shape::PAGE.still()));
+        assert!(said(&p).is_empty(), "{:?}", said(&p));
+    }
+
+    /// December review, dialog-scene-3: a row the foot cuts is not drawn (#398), so its strip takes no click either.
+    #[test]
+    fn a_row_the_list_does_not_draw_takes_no_click() {
+        let rows: Vec<Row> = ["open", "rename", "move", "delete"]
+            .iter()
+            .map(|w| Row {
+                h: 44.0,
+                pick: None,
+                k: help_row(w, "", false),
+            })
+            .collect();
+        let (mut p, at, shape) = (pen(), area(400.0, 150.0), Shape::DETAILS.still());
+        let off = layout::list(&mut p, &rows, spec(at, shape));
+        let words: Vec<String> = said(&p).into_iter().map(|w| w.0).collect();
+        assert_eq!(words, ["open", "rename", "move"], "the fourth row is cut at the foot and not drawn");
+        assert_eq!(layout::drawn(p.m, &rows, at, shape, off), [true, true, true, false]);
+        pane_targets(&mut p, &rows, at, shape, off);
+        let rows_hit: Vec<&Target> = p.hits.iter().map(|h| &h.target).collect();
+        assert_eq!(rows_hit, [&Target::PaneRow(0), &Target::PaneRow(1), &Target::PaneRow(2)]);
+        assert!(p.hits.iter().all(|h| h.y + h.h <= 132.0), "no click on the ground under the last row drawn");
+    }
+
+    /// December review, dialog-scene-6: "N more" counts a note or a fact on several lines once, and no air.
+    #[test]
+    fn the_more_line_counts_a_wrapped_note_and_a_wrapped_fact_once() {
+        let line = |h: f64, k: K| Row { h, pick: None, k };
+        let words = |t: &str| K::Words(t.to_string(), Size::Main, true, false);
+        let pair = |l: &str, v: &str| K::Pair(l.to_string(), v.to_string());
+        let mut rows = vec![line(44.0, help_row("first", "", false)), line(44.0, help_row("second", "", false))];
+        // a note of three lines between its two airs, then a fact of two lines, then a plain row
+        rows.push(line(8.0, words("")));
+        for t in ["a note that", "goes on for", "three lines"] {
+            rows.push(line(28.0, words(t)));
+        }
+        rows.push(line(8.0, words("")));
+        rows.push(line(30.0, pair("machine", "a long")));
+        rows.push(line(24.0, pair("", "value")));
+        rows.push(line(44.0, help_row("last", "", false)));
+        let more = |h: f64| {
+            let mut p = pen();
+            layout::list(&mut p, &rows, spec(area(400.0, h), Shape::PLACE));
+            said(&p).into_iter().map(|w| w.0).find(|w| w.ends_with(" more"))
+        };
+        // the foot under the two rows: the note, the fact and the last row follow
+        assert_eq!(more(88.0 + 24.0).as_deref(), Some("3 more"));
+        // the foot inside the note, its first line drawn: the note still goes on under it
+        assert_eq!(more(88.0 + 8.0 + 28.0 + 24.0).as_deref(), Some("3 more"));
+        // the foot inside the fact, its label drawn
+        assert_eq!(more(88.0 + 100.0 + 30.0 + 24.0).as_deref(), Some("2 more"));
+    }
+
+    /// December review, dialog-scene-4: a topic of help too long for two lines beside its key takes a third, whole;
+    /// its second line was cut where the word break left it more than the room.
+    #[test]
+    fn a_help_topic_takes_as_many_lines_as_it_needs() {
+        let m = Metrics::SHEET;
+        let long = "open the row under it; a file, a window or a copied entry is lit first, and a second click opens it";
+        let two = "move the light to the next row of the list, or the next list";
+        let lines_of = |words: &str, w: f64| {
+            let h = help_h(&m, w - 36.0, words, "click");
+            let mut p = pen();
+            let row = Row {
+                h,
+                pick: None,
+                k: help_row(words, "click", false),
+            };
+            layout::list(&mut p, &[row], spec(area(w, 400.0), Shape::PLACE.still()));
+            let lines: Vec<String> = said(&p).into_iter().map(|w| w.0).filter(|w| w != "click").collect();
+            (h / m.row(), lines)
+        };
+        for w in [640.0, 600.0, 480.0] {
+            let (rows, lines) = lines_of(long, w);
+            assert_eq!(lines.join(" "), long, "{w}: whole, on {rows} rows");
+            assert_eq!(rows, lines.len() as f64, "{w}: a row a line");
+        }
+        assert_eq!(lines_of(long, 600.0).0, 3.0);
+        // a topic that two lines hold keeps its two rows and its break
+        let (rows, lines) = lines_of(two, 600.0);
+        assert_eq!((rows, lines.join(" ").as_str(), lines.len()), (2.0, two, 2));
+        assert_eq!(help_h(&m, 564.0, "undo", "Ctrl+z"), m.row());
+    }
 
     #[test]
     fn a_length_of_the_sheets_grows_with_the_text() {

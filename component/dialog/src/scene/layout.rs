@@ -159,13 +159,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     let m = *pen.m;
     let files = rows.iter().any(|r| matches!(r.k, K::File { .. }));
     let total: f64 = rows.iter().map(|r| r.h).sum();
-    // a list cut at its foot ends on one muted line that says how many rows follow (line 070); it keeps its room
-    // while the list is scrolled to its end, so nothing moves
-    let foot = if total > area.bottom - area.top && !shape.still && !files {
-        m.px(MORE_FOOT)
-    } else {
-        0.0
-    };
+    let foot = foot_of(&m, rows, area, shape);
     let area = Area {
         bottom: area.bottom - foot,
         ..area
@@ -191,6 +185,7 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     // where a row has both a key and the chevron, every key keeps the chevron's room, so the keys stand in one line
     let beside = rows.iter().any(|r| matches!(&r.k, K::One { tail: true, key, .. } if !key.is_empty()));
     let mut column = said.unwrap_or_else(|| page_column(pen, rows, shape));
+    let shown = in_view(rows, area, off);
     let mut y = area.top - off;
     for (at, row) in rows.iter().enumerate() {
         if files && (matches!(row.k, K::Head(..)) || at == 0) {
@@ -198,21 +193,8 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
         }
         let (top, h) = (y, row.h);
         y += h;
-        // a row is drawn whole or not at all (cyan, v0.231: half a row under "mais 3"); one taller than the box is cut
-        let whole = top >= area.top - 0.5 && top + h <= area.bottom + 0.5;
-        if top + h <= area.top || top >= area.bottom || (!whole && h <= view + 0.5) {
+        if !shown[at] {
             continue;
-        }
-        // a heading is drawn only with a row of its own whole under it (cyan, v0.231: "network" alone over "14 more")
-        if matches!(row.k, K::Head(..)) {
-            let mut below = y;
-            let first = rows[at + 1..].iter().find(|r| {
-                below += r.h;
-                !matches!(r.k, K::Gap(_) | K::Rule)
-            });
-            if first.is_some_and(|r| !matches!(r.k, K::Head(..))) && below > area.bottom + 0.5 {
-                continue;
-            }
         }
         let on = row.pick.is_some() && row.pick == lit;
         lit_bar(pen, area, top, h, row.pick, on, quiet);
@@ -244,15 +226,90 @@ pub(super) fn list(pen: &mut Pen, rows: &[Row], spec: ListSpec) -> f64 {
     off
 }
 
+/// The room of the "N more" line: a list cut at its foot ends on one muted line that says how many rows follow (line
+/// 070); it keeps its room while the list is scrolled to its end, so nothing moves.
+fn foot_of(m: &super::Metrics, rows: &[Row], area: Area, shape: Shape) -> f64 {
+    let files = rows.iter().any(|r| matches!(r.k, K::File { .. }));
+    let total: f64 = rows.iter().map(|r| r.h).sum();
+    if total > area.bottom - area.top && !shape.still && !files {
+        m.px(MORE_FOOT)
+    } else {
+        0.0
+    }
+}
+
+/// Which rows a list draws in `area`, scrolled by `off`, as list() does: what takes a row's click asks here, so a row
+/// not drawn takes none.
+pub(super) fn drawn(m: &super::Metrics, rows: &[Row], area: Area, shape: Shape, off: f64) -> Vec<bool> {
+    let area = Area {
+        bottom: area.bottom - foot_of(m, rows, area, shape),
+        ..area
+    };
+    in_view(rows, area, off)
+}
+
+/// The rows drawn in a list's box, the "N more" line's room already taken from it.
+fn in_view(rows: &[Row], area: Area, off: f64) -> Vec<bool> {
+    let view = area.bottom - area.top;
+    let mut y = area.top - off;
+    let mut out = Vec::with_capacity(rows.len());
+    for (at, row) in rows.iter().enumerate() {
+        let (top, h) = (y, row.h);
+        y += h;
+        // a row is drawn whole or not at all (cyan, v0.231: half a row under "mais 3"); one taller than the box is cut,
+        // and so is one that stops at the list's foot by itself
+        let whole = top >= area.top - 0.5 && top + h <= area.bottom + 0.5;
+        if top + h <= area.top || top >= area.bottom || (!whole && h <= view + 0.5 && !cuts_itself(&row.k)) {
+            out.push(false);
+            continue;
+        }
+        // a heading is drawn only with a row of its own whole under it (cyan, v0.231: "network" alone over "14 more"),
+        // or one that stops at the foot by itself, its top in view
+        if matches!(row.k, K::Head(..)) {
+            let mut below = y;
+            let first = rows[at + 1..].iter().find(|r| {
+                below += r.h;
+                !matches!(r.k, K::Gap(_) | K::Rule)
+            });
+            let alone = first.is_some_and(|r| match &r.k {
+                K::Head(..) => false,
+                k if cuts_itself(k) => below - r.h >= area.bottom,
+                _ => below > area.bottom + 0.5,
+            });
+            if alone {
+                out.push(false);
+                continue;
+            }
+        }
+        out.push(true);
+    }
+    out
+}
+
+/// A row that stops at its list's foot by itself: the screens and their workspaces leave out what the foot would cut,
+/// a month its last weeks, a file's picture or text what is past it. The list draws it though it is not whole.
+fn cuts_itself(k: &K) -> bool {
+    matches!(k, K::Desk(_) | K::Month(_) | K::Map(_) | K::Shown { .. })
+}
+
 /// "16 more" under a cut list: the rows whose foot is past the list's (line 070). A list of pages names them too, when
 /// they fit on the line: "5 more: notifications, power" (line 136).
 fn more_line(pen: &mut Pen, rows: &[Row], area: Area, shape: Shape, off: f64) {
     let m = *pen.m;
     let mut y = area.top - off;
     let mut cut = vec![];
-    for r in rows {
+    for (at, r) in rows.iter().enumerate() {
+        let under = y > area.bottom + 0.5;
         y += r.h;
-        if y > area.bottom + 0.5 && !matches!(r.k, K::Gap(_) | K::Rule | K::Head(..)) {
+        // a note or a fact on several lines is one row to a person: its air and the lines after its first, where that
+        // one is under the foot too, are not counted again
+        let goes_on = match (&r.k, at.checked_sub(1).map(|b| &rows[b].k)) {
+            (K::Words(text, ..), _) if text.is_empty() => true,
+            (K::Words(..), Some(K::Words(before, ..))) => under && !before.is_empty(),
+            (K::Pair(label, _), Some(K::Pair(..))) => under && label.is_empty(),
+            _ => false,
+        };
+        if y > area.bottom + 0.5 && !goes_on && !matches!(r.k, K::Gap(_) | K::Rule | K::Head(..)) {
             cut.push(match &r.k {
                 K::One { name, .. } => name.as_str(),
                 _ => "",
@@ -386,6 +443,7 @@ fn draw_row(pen: &mut Pen, k: &K, c: &Placed) {
                 x: c.x,
                 top: c.top,
                 area: c.area,
+                end: c.end,
                 pick: c.pick,
                 on: c.on,
             },
@@ -573,15 +631,15 @@ fn one(pen: &mut Pen, c: &Placed, k: &K) {
         (wx - m.air(VALUE_AIR) - nx).max(6.0 * m.cw)
     };
     let ink = if *muted { t.muted } else { t.ink };
-    // a row two rows high holds a name too long for one: cut at a word, the rest under it (line 164)
+    // a row two rows high or more holds a name too long for one: cut at a word, the rest under it, a line a row
+    // (line 164)
     if words.is_empty() && c.h >= 2.0 * m.row() && pen.width(name, Size::Main) > room {
-        let cut = pen.fit_words(name, Size::Main, room);
-        let first = cut.trim_end_matches('\u{2026}').trim_end();
-        let rest = name.strip_prefix(first).unwrap_or("").trim_start();
-        let half = m.row() / 2.0;
-        pen.text(nx, base - half, first, Size::Main, ink, c.bold);
-        let rest = pen.fit(rest, Size::Main, room);
-        pen.text(nx, base + half, &rest, Size::Main, ink, c.bold);
+        let lines = super::name_lines(&m, name, room, (c.h / m.row()).round() as usize);
+        let first = base - (lines.len() - 1) as f64 * m.row() / 2.0;
+        for (i, line) in lines.iter().enumerate() {
+            let line = pen.fit(line, Size::Main, room);
+            pen.text(nx, first + i as f64 * m.row(), &line, Size::Main, ink, c.bold);
+        }
         return;
     }
     let name = pen.fit(name, Size::Main, room);

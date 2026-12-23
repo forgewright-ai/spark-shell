@@ -480,7 +480,8 @@ def verify(device, uuid, expected, target=None, removed=(), require_lease=False)
             addresses &= ipv6_addresses(device)
             if method != "link-local":
                 addresses = {entry for entry in addresses if not ipaddress.IPv6Interface(entry).ip.is_link_local}
-        if removed and (entries(live[live_family + ".ADDRESS"]) | (ipv6_addresses(device, usable=False) if family == "ipv6" else set())) & set(removed):
+        # A lease may hand the address just given up back; the applied method below confirms the change.
+        if removed and method not in ("auto", "dhcp") and (entries(live[live_family + ".ADDRESS"]) | (ipv6_addresses(device, usable=False) if family == "ipv6" else set())) & set(removed):
             reason = "the previous " + family.replace("ipv", "IPv") + " address is still present"
         elif (not addresses and method != "disabled") or not entries(expected[family + ".addresses"]).issubset(addresses):
             reason = "the live " + family.replace("ipv", "IPv") + " address could not be confirmed"
@@ -531,7 +532,7 @@ def changes(action, values, family="ipv4"):
         if values[0] == "auto":
             return {family + ".dns": "", family + ".ignore-auto-dns": "no"}
         try:
-            servers = [ipaddress.ip_address(x) for x in values[0].split(",")]
+            servers = [ipaddress.ip_address(x.strip()) for x in values[0].split(",")]
             if not 1 <= len(servers) <= 3 or any(x.version != version or x.is_unspecified or x.is_multicast or "%" in str(x) for x in servers):
                 raise ValueError()
         except ValueError as exc:

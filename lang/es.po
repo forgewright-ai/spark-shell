@@ -5356,6 +5356,9 @@ msgstr "los ajustes DNS de la VPN nativa no se pueden recuperar con seguridad"
 msgid "the native OpenVPN port cannot be safely recovered"
 msgstr "el puerto OpenVPN nativo no se puede recuperar con seguridad"
 
+msgid "the native OpenVPN server cannot be safely recovered"
+msgstr "el servidor OpenVPN nativo no se puede recuperar con seguridad"
+
 msgid "the VPN recovery endpoint is invalid"
 msgstr "el extremo de recuperación de VPN no es válido"
 
@@ -9691,6 +9694,9 @@ msgstr "contiene un enlace de más de %s bytes"
 
 msgid "it holds a hard link to its own folder"
 msgstr "contiene un enlace duro a su propia carpeta"
+
+msgid "it is not an archive this computer reads"
+msgstr "no es un archivo comprimido que este equipo lea"
 
 msgid "this kind of archive needs bsdtar (libarchive) to be read"
 msgstr "este tipo de archivo comprimido necesita bsdtar (libarchive) para leerse"

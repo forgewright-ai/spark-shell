@@ -140,6 +140,11 @@ def field_value(field, value):
         raise Refused("the VPN number is outside its supported range")
 
 
+def listed(text):
+    """A comma list as a person types it: a space after a comma is no part of an item."""
+    return [item.strip() for item in text.split(",")]
+
+
 def normalize(tool, arguments):
     field_value(schema(tool), arguments)
     action, settings = tool.removeprefix("vpn_"), None
@@ -150,7 +155,7 @@ def normalize(tool, arguments):
         action = 'connect-saved'
     elif action == "address":
         settings = validate("openvpn", action, {"family": 4 if arguments["family"] == "ipv4" else 6,
-            "method": arguments["method"], "addresses": [] if arguments["addresses"] == "none" else arguments["addresses"].split(","),
+            "method": arguments["method"], "addresses": [] if arguments["addresses"] == "none" else listed(arguments["addresses"]),
             "gateway": "" if arguments["gateway"] == "none" else arguments["gateway"]})
     elif action in ("route", "routing"):
         settings = {key: value for key, value in arguments.items() if key != "profile"}
@@ -161,7 +166,7 @@ def normalize(tool, arguments):
     elif action == "wireguard_routes":
         action = "allowed-ips"
         settings = validate("wireguard", action, {"peer": arguments["peer"],
-            "networks": [] if arguments["networks"] == "none" else arguments["networks"].split(",")})
+            "networks": [] if arguments["networks"] == "none" else listed(arguments["networks"])})
     elif action in ("prepare_wireguard", "prepare_openvpn"):
         action, settings = action.replace("_", "-"), dict(arguments)
     elif action == "prepare_import":
@@ -176,7 +181,7 @@ def normalize(tool, arguments):
     elif action == "dns":
         servers = arguments["servers"]
         settings = validate("openvpn", "dns", {"family": 4 if arguments["family"] == "ipv4" else 6,
-            "servers": "auto" if servers == "auto" else servers.split(",")})
+            "servers": "auto" if servers == "auto" else listed(servers)})
     return {"action": action, "target": target, "value": settings}
 
 

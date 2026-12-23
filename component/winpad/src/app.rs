@@ -735,6 +735,7 @@ impl App {
         if self.drag.as_ref().is_some_and(|d| !self.visible_on(d.out)) {
             self.drag = None;
         }
+        self.icon_drag = icon_in_sight(self.icon_drag, |out| self.visible_on(out));
         if self.hover.is_some_and(|(oi, _)| !self.visible_on(oi)) {
             self.hover = None;
         }
@@ -1271,6 +1272,7 @@ impl App {
         self.list = None;
         self.press = None;
         self.drag = None;
+        self.icon_drag = None;
         self.apply();
         self.write_state();
     }
@@ -2047,12 +2049,18 @@ impl App {
             Act::Cancel => {
                 self.press = None;
                 self.drag = None;
+                self.icon_drag = None;
                 self.finger_out = None;
                 self.hover = None;
                 self.set_cursor(Cursor::Default);
                 self.apply();
             }
         }
+    }
+
+    /// The mouse holds a press or a drag: a finger that comes down meanwhile is not followed (touch.rs).
+    fn mouse_holds(&self) -> bool {
+        mouse_holds(self.press.is_some(), self.drag.is_some() || self.icon_drag.is_some(), self.finger_out.is_some())
     }
 
     fn press(&mut self, oi: Option<usize>, pos: (f64, f64)) {
@@ -2524,6 +2532,7 @@ impl OutputHandler for App {
         self.hover = None;
         self.press = None;
         self.drag = None;
+        self.icon_drag = None;
         self.list = None;
         // the keys were on the screen that went: given back, and a pad shown only for them goes again
         if self.keys.as_ref().is_some_and(|k| !self.outs.iter().any(|o| o.name == k.out)) {
@@ -2568,7 +2577,15 @@ impl SeatHandler for App {
 
     fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, seat: WlSeat, capability: Capability) {
         match capability {
-            Capability::Pointer => self.pointer = None,
+            Capability::Pointer => {
+                self.pointer = None;
+                // the mouse's release never comes: what it held is let go, so a finger is followed again
+                if self.mouse_holds() {
+                    (self.press, self.drag, self.icon_drag) = (None, None, None);
+                    self.set_cursor(Cursor::Default);
+                    self.apply();
+                }
+            }
             Capability::Touch => {
                 self.touch = None;
                 // a finger held is let go; with none down, a mouse's press and drag stay as they are
@@ -2656,14 +2673,14 @@ impl TouchHandler for App {
     ) {
         if let Some(di) = self.deco_of(&surface) {
             // a title's marks: the finger follows the glyph surface it went down on (app/buttons.rs)
-            if let Some(act) = self.finger.down(id, p, self.press.is_some() && self.finger_out.is_none()) {
+            if let Some(act) = self.finger.down(id, p, self.mouse_holds()) {
                 self.finger_deco = Some(di);
                 self.deco_finger(di, act);
             }
             return;
         }
         let Some(oi) = self.out_of(&surface) else { return };
-        if let Some(act) = self.finger.down(id, p, self.press.is_some() && self.finger_out.is_none()) {
+        if let Some(act) = self.finger.down(id, p, self.mouse_holds()) {
             self.finger_out = Some(oi);
             self.touch_act(act);
         }
@@ -2854,9 +2871,45 @@ fn pin_app(it: &Item) -> String {
         .unwrap_or_default()
 }
 
+/// Whether the mouse holds the pad: a press, or the drag it became (the press is taken once it moves), with no
+/// finger down on the pad, whose own they would be.
+fn mouse_holds(press: bool, drag: bool, finger: bool) -> bool {
+    (press || drag) && !finger
+}
+
+/// An icon's drag while its pad is in sight; none once the pad went from under it, as a press and the pad's own drag
+/// are let go there: the release never comes, and the next click would move the icon.
+fn icon_in_sight(held: Option<(usize, usize)>, visible: impl Fn(usize) -> bool) -> Option<(usize, usize)> {
+    held.filter(|(out, _)| visible(*out))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// December review: a held icon is let go with the press and the pad's drag when its pad goes.
+    #[test]
+    fn a_held_icon_is_let_go_when_its_pad_goes() {
+        assert_eq!(icon_in_sight(Some((1, 4)), |out| out == 1), Some((1, 4)));
+        assert_eq!(icon_in_sight(Some((1, 4)), |out| out == 0), None, "the pad on its screen went");
+        assert_eq!(icon_in_sight(Some((0, 2)), |_| false), None, "the pad is hidden");
+        assert_eq!(icon_in_sight(None, |_| true), None);
+    }
+
+    #[test]
+    fn the_mouse_holds_through_a_drag_and_a_finger_is_not_followed() {
+        // a press, then the drag of the pad or of an icon it became: the press is gone by then
+        assert!(mouse_holds(true, false, false) && mouse_holds(false, true, false));
+        let mut finger = crate::touch::Finger::default();
+        assert_eq!(
+            finger.down(1, (5.0, 5.0), mouse_holds(false, true, false)),
+            None,
+            "no finger ends the mouse's drag"
+        );
+        // nothing held: the finger is followed, and what it holds is its own
+        assert!(!mouse_holds(false, false, false) && !mouse_holds(true, false, true) && !mouse_holds(false, true, true));
+        assert!(finger.down(1, (5.0, 5.0), mouse_holds(false, false, false)).is_some());
+    }
 
     #[test]
     fn a_state_file_outlives_its_bar_and_is_no_bar_then() {

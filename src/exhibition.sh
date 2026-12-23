@@ -151,12 +151,15 @@ exhibition_release_read() {   # exhibition_release_read GIT -> a kept release re
     for _xi in "$1"/objects/pack/*.idx; do gallery_git -C "$1" verify-pack "$_xi" >/dev/null 2>&1 || return 1; done
     _xg=$(exhibition_tag_in "$1") && exhibition_read "$1" "$_xg" >/dev/null
 }
-exhibition_ours() {   # -> SHA256<tab>BYTES of every moving picture a kept release vouches for, read from the signed release alone
+exhibition_ours() (   # -> SHA256<tab>BYTES of every moving picture a kept release vouches for, read from the signed release alone
+    # in a folder and a subshell of its own: a keep asks this of each work it takes, and goes on by the list and the
+    # tree of the release it read, which an older kept release read here would replace
+    TMP=$TMP/exhibition.ours; mkdir -p "$TMP" || exit 0
     for _xr in "$EXHIBITION_DIR"/releases/*.git; do
         exhibition_release_read "$_xr" || continue
         awk -F '\t' -v OFS='\t' '$3 ~ /\.(mp4|webp)$/ { print $4, $5 }' "$TMP/exhibition.list"
     done
-}
+)
 exhibition_kept() {   # exhibition_kept NAME -> the works kept here that NAME is: an exhibition's, as a kept release says, or the one work
     { for _xr in "$EXHIBITION_DIR"/releases/*.git; do exhibition_release_read "$_xr" && awk -F '\t' -v n="$1" '$1 == n && !seen[$2]++ { print $2 }' "$TMP/exhibition.list" || :; done; printf '%s\n' "$1"; } \
         | LC_ALL=C sort -u | while IFS= read -r _xo; do [ ! -f "$EXHIBITION_DIR/works/$_xo/look.env" ] || printf '%s\n' "$_xo"; done

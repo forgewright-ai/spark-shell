@@ -2,21 +2,24 @@
 //! (/proc/PID/comm, fifteen bytes at most): reading it never waits on the process, as its command line can.
 //! The desktop's own are never chosen: a name on the keep list, the guard, and the guard's ancestors, which
 //! are the session the desktop runs in. A name alone is not enough to be kept, as a process names itself:
-//! the file it runs (/proc/PID/exe) has a kept name too. A kept script runs an interpreter, so it is kept only
-//! where an interpreter runs the script's own file. Among the rest the kernel's own rank decides (/proc/PID/oom_score), so a program's hints
+//! the file it runs (/proc/PID/exe) is a kept one, by where it is and whose it is, and never by its name alone.
+//! A kept script runs an interpreter, so it is kept only where an interpreter runs the script's own file. Among the rest the kernel's own rank decides (/proc/PID/oom_score), so a program's hints
 //! are honored, and of two at one rank the larger goes first. Every user's processes are ranked: when the
 //! first is not the person's, stopping theirs would free little and end much, and it is left to the kernel.
 
 use crate::memory::{parse_number, read_into};
 use std::fmt::Write;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 const NAME_MOST: usize = 15; // the kernel cuts a name here
 const ANCESTORS_MOST: usize = 64; // no session is nested deeper
 const FILE_MOST: usize = 4096; // a /proc file's start: stat, status, comm, statm and oom_score fit
 const LIST_MOST: usize = 65536; // a cgroup.procs file
-/// What a kept script runs: the shells spark-shell's `#!/bin/sh` may be, and python3 for the notifications server.
+const ROOT: u32 = 0; // the system's files are root's
+const OTHERS_WRITE: u32 = 0o022; // a file or folder its group or anyone may change
+/// What a kept script runs: the shells spark-shell's `#!/bin/sh` may be, and python3 for the notifications server and the screen hold.
 const INTERPRETERS: [&[u8]; 8] = [b"sh", b"dash", b"bash", b"ash", b"busybox", b"mksh", b"ksh", b"python3"];
 
 /// One process the guard may stop: its pid, the tick it started at (with the pid, that process and no later
@@ -65,6 +68,8 @@ pub struct Programs {
     me: u32,
     own: i32,
     keep: Vec<Vec<u8>>,
+    files: Vec<PathBuf>,
+    system: u32,
     scripts: Vec<(Vec<u8>, PathBuf)>,
     pids: Vec<i32>,
     ancestors: Vec<i32>,
@@ -75,8 +80,19 @@ pub struct Programs {
 impl Programs {
     /// `list`, when given, is a cgroup's cgroup.procs: only its processes are looked at. `me` is the person,
     /// `own` the guard's pid, `keep` the names never stopped, `scripts` the ones of them that are scripts, each
-    /// NAME=FILE: the script's own file, which an interpreter has to run for the name to be kept.
-    pub fn new(proc: &Path, list: Option<PathBuf>, me: u32, own: i32, keep: &[String], scripts: &[String]) -> Programs {
+    /// NAME=FILE: the script's own file, which an interpreter has to run for the name to be kept. `places` are
+    /// the person's own folders of programs (their PATH, and the guard's folder): a file of a kept name in one
+    /// is a kept file, found once here.
+    pub fn new(proc: &Path, list: Option<PathBuf>, me: u32, own: i32, keep: &[String], scripts: &[String], places: &[PathBuf]) -> Programs {
+        let mut files: Vec<PathBuf> = Vec::new();
+        for place in places.iter().filter(|place| place.is_absolute()) {
+            for name in keep {
+                match std::fs::canonicalize(place.join(name)) {
+                    Ok(file) if !files.contains(&file) => files.push(file),
+                    _ => {}
+                }
+            }
+        }
         let cut = |name: &str| name.as_bytes()[..name.len().min(NAME_MOST)].to_vec();
         let scripts = scripts
             .iter()
@@ -93,6 +109,8 @@ impl Programs {
             me,
             own,
             keep: keep.iter().map(|name| cut(name)).collect(),
+            files,
+            system: ROOT,
             scripts,
             pids: Vec::with_capacity(4096),
             ancestors: Vec::with_capacity(ANCESTORS_MOST),
@@ -149,7 +167,7 @@ impl Programs {
         Some((rank, Whose::Person(program)))
     }
 
-    /// A kept name, on a process that runs a kept file, or on an interpreter that runs a kept script's own file.
+    /// A kept name, on a process proven to run a kept file, or on an interpreter that runs a kept script's own file.
     /// One whose file cannot be read (it gave up being looked into, as a keeper of secrets does) is kept by its
     /// name, unless the name is a script's: of the two mistakes, the guard makes the one that ends nothing of
     /// the desktop's.
@@ -203,17 +221,34 @@ impl Programs {
         self.keep.iter().any(|kept| kept == name)
     }
 
-    /// None where the kernel does not let the person read which file the process runs.
+    /// None where the kernel does not let the person read which file the process runs. A kept file is one of
+    /// the files found in the person's places, or a file of a kept name that only the system can have put
+    /// there. The link's path is another process's word where that process has mounts of its own, so the file
+    /// at the path has to be the file the process runs; one replaced by an update while it runs has no file at
+    /// its path to compare, and the system's own is kept still.
     fn runs_a_kept_file(&mut self, pid: i32) -> Option<bool> {
         let file = match self.link(pid, "exe") {
             Ok(file) => file,
             Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => return None,
             Err(_) => return Some(false),
         };
-        let Some(name) = file.file_name() else { return Some(false) };
+        let Ok(run) = std::fs::metadata(&self.path) else { return Some(false) }; // the file itself, through the link
+        let replaced = file.as_os_str().as_bytes().strip_suffix(b" (deleted)");
+        let file = replaced.map_or(file.as_path(), |path| Path::new(std::ffi::OsStr::from_bytes(path)));
+        let same = std::fs::metadata(file).is_ok_and(|at_path| at_path.dev() == run.dev() && at_path.ino() == run.ino());
+        if same && self.files.iter().any(|kept| kept == file) {
+            return Some(true);
+        }
+        let (Some(name), Some(folder)) = (file.file_name(), file.parent()) else {
+            return Some(false);
+        };
         let name = name.as_encoded_bytes();
-        let name = name.strip_suffix(b" (deleted)").unwrap_or(name); // replaced by an update while it runs
-        Some(self.on_keep_list(&name[..name.len().min(NAME_MOST)]))
+        if !(same || replaced.is_some()) || !self.on_keep_list(&name[..name.len().min(NAME_MOST)]) {
+            return Some(false);
+        }
+        let Ok(folder) = std::fs::metadata(folder) else { return Some(false) };
+        let systems = |of: &std::fs::Metadata| of.uid() == self.system && of.mode() & OTHERS_WRITE == 0;
+        Some(systems(&run) && folder.is_dir() && systems(&folder))
     }
 
     fn list_pids(&mut self) {
@@ -306,6 +341,7 @@ fn parse_pid(text: &[u8]) -> Option<i32> {
 mod tests {
     use super::*;
     use std::fs;
+    use std::os::unix::fs::PermissionsExt;
 
     const ME: u32 = 1000;
     const GUARD: i32 = 50;
@@ -318,7 +354,12 @@ mod tests {
             let dir = std::env::temp_dir().join(format!("spark-guard-{}-{test}", std::process::id()));
             let _ = fs::remove_dir_all(&dir);
             fs::create_dir_all(&dir).unwrap();
+            let dir = fs::canonicalize(dir).unwrap(); // as the kernel says a path, no link in it
             fs::create_dir_all(dir.join("install/own")).unwrap();
+            for folder in ["system", "home"] {
+                fs::create_dir_all(dir.join(folder)).unwrap();
+                fs::set_permissions(dir.join(folder), fs::Permissions::from_mode(0o755)).unwrap();
+            }
             fs::write(dir.join("install/own/notify.py"), "").unwrap();
             let proc = Proc(dir);
             proc.process(GUARD, "spark-guard", ME, 1, 0, 100);
@@ -350,7 +391,20 @@ mod tests {
             fs::write(dir.join("status"), format!("Name:\t{name}\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\n")).unwrap();
             fs::write(dir.join("oom_score"), format!("{score}\n")).unwrap();
             fs::write(dir.join("statm"), format!("9000 {resident} 100 1 0 500 0\n")).unwrap();
-            self.runs(pid, &format!("/usr/bin/{name}"));
+            self.runs(pid, &self.file("system", name));
+        }
+
+        /// A program's file in one of this /proc's folders: `system` stands for /usr/bin, `home` is the person's.
+        fn file(&self, folder: &str, name: &str) -> String {
+            let file = self.0.join(folder).join(name);
+            fs::write(&file, "").unwrap();
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+            file.display().to_string()
+        }
+
+        /// The user these tests run as, who owns every file made here.
+        fn owner(&self) -> u32 {
+            fs::metadata(&self.0).unwrap().uid()
         }
 
         /// The file a process runs, where it is not one of its own name.
@@ -367,7 +421,20 @@ mod tests {
 
         fn programs(&self, keep: &[&str]) -> Programs {
             let keep: Vec<String> = keep.iter().map(|name| name.to_string()).collect();
-            Programs::new(&self.0, None, ME, GUARD, &keep, &[format!("spark-notify={}", self.script().display())])
+            let scripts = [format!("spark-notify={}", self.script().display())];
+            let mut programs = Programs::new(&self.0, None, ME, GUARD, &keep, &scripts, &[self.0.join("home")]);
+            programs.system = self.owner(); // the files made here stand for the system's
+            programs
+        }
+
+        /// The same where no file made here is the system's: each is the person's own.
+        fn chosen_with_no_system_file(&self, keep: &[&str]) -> Result<String, Choice> {
+            let mut programs = self.programs(keep);
+            programs.system = self.owner().wrapping_add(1);
+            match programs.choose(&[]) {
+                Choice::Stop(program) => Ok(String::from_utf8_lossy(program.name()).into_owned()),
+                other => Err(other),
+            }
         }
 
         /// The name of the program to stop, or the choice that is none.
@@ -526,10 +593,34 @@ mod tests {
     fn a_kept_file_replaced_while_it_runs_is_still_kept() {
         let proc = Proc::new("deleted");
         proc.process(100, "sway", ME, 1, 999, 900000);
-        proc.runs(100, "/usr/bin/sway (deleted)");
+        proc.runs(100, &proc.file("system", "sway (deleted)"));
         proc.process(101, "pipewire-pulse", ME, 1, 998, 900000);
-        proc.runs(101, "/usr/bin/pipewire");
+        proc.runs(101, &proc.file("system", "pipewire"));
         assert_eq!(proc.chosen(&["sway", "pipewire", "pipewire-pulse"]), Err(Choice::Nothing));
+    }
+
+    #[test]
+    fn a_copy_named_as_a_kept_program_is_not_kept() {
+        let proc = Proc::new("copy");
+        fs::create_dir_all(proc.0.join("tmp")).unwrap();
+        proc.process(100, "foot", ME, 1, 999, 900000);
+        proc.runs(100, &proc.file("tmp", "foot")); // the person's own file, in no place of theirs
+        proc.process(101, "editor", ME, 1, 1, 10);
+        assert_eq!(proc.chosen_with_no_system_file(&["foot"]), stop("foot"));
+        fs::set_permissions(proc.0.join("tmp"), fs::Permissions::from_mode(0o1777)).unwrap();
+        assert_eq!(proc.chosen(&["foot"]), stop("foot")); // the system's file, in a folder anyone writes to
+        proc.runs(100, &proc.file("tmp", "foot (deleted)"));
+        assert_eq!(proc.chosen(&["foot"]), stop("foot")); // and said to be replaced
+    }
+
+    #[test]
+    fn a_kept_program_in_a_place_of_the_persons_is_kept() {
+        let proc = Proc::new("place");
+        proc.process(100, "foot", ME, 1, 999, 900000);
+        proc.runs(100, &proc.file("home", "foot")); // built by the person, on their PATH
+        assert_eq!(proc.chosen_with_no_system_file(&["foot"]), Err(Choice::Nothing));
+        proc.runs(100, &proc.file("home", "hog")); // another file of that place
+        assert_eq!(proc.chosen_with_no_system_file(&["foot"]), stop("foot"));
     }
 
     #[test]
@@ -574,7 +665,7 @@ mod tests {
         proc.process(101, "inside", ME, 1, 1, 10);
         let list = proc.0.join("cgroup.procs");
         fs::write(&list, "101\n").unwrap();
-        let mut programs = Programs::new(&proc.0, Some(list), ME, GUARD, &[], &[]);
+        let mut programs = Programs::new(&proc.0, Some(list), ME, GUARD, &[], &[], &[]);
         assert_eq!(the_one_to_stop(programs.choose(&[])).name(), b"inside");
     }
 

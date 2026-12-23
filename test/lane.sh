@@ -197,8 +197,8 @@ with_needs() {
         for j in $extra; do for n in $(ci_job_needs "$j"); do add_job "$n"; done; done
     done
 }
-if [ "$lane" = fast ]; then
-    have=$FAST_JOBS
+# test_jobs -- the jobs that alone run a changed test, for each one no fast job runs
+test_jobs() {
     IFS='
 '
     for p in $changed; do
@@ -210,13 +210,19 @@ if [ "$lane" = fast ]; then
         for j in $runs; do add_job "$j"; done
     done
     IFS=$old_ifs
+}
+if [ "$lane" = fast ]; then
+    have=$FAST_JOBS
+    test_jobs
     with_needs
 fi
 # A standard change of one area asks for that area's jobs, not every job (CI's cut of 2026-12-19: a change to one
 # proof ran all 35 jobs). One area is proofs a job of ci.yml names, or the files of one leaf component, its pin line
-# among them: its own jobs, what uses its build (desktop, touch, the dialog's), and what those need. The fast paths
-# beside them add the fast jobs. Anything else, a second component, a proof no job names, or a shared crate (theme,
-# keyboard, session, which the leaves build on) asks for every job, as before; main and a release always do
+# among them: the fast jobs, its own jobs, what uses its build (desktop, touch, the dialog's), and what those need. The fast paths
+# beside them add the fast jobs and the jobs that alone run a changed test, and keep the fast lane's size: over it,
+# every job. Anything else, a second component, a proof no job of the full list names (lint reads some, and runs
+# none), or a shared crate (theme, keyboard, session, which the leaves build on) asks for every job, as before; main
+# and a release always do
 if [ "$lane" = standard ]; then
     comp=''; proofs=''; whole=''; fast_too=''
     IFS='
@@ -229,15 +235,21 @@ if [ "$lane" = standard ]; then
                 if [ -n "$comp" ] && [ "$comp" != "$c" ]; then whole=$p; break; fi
                 comp=$c ;;
             test/*_proof.py|test/*_proof.sh|test/journeys.py|test/dialog_pty.py)
-                [ -n "$(ci_jobs_running "$p")" ] || { whole=$p; break; }
+                runs=''; for j in $(ci_jobs_running "$p"); do case $FULL_JOBS in *" $j "*) runs=1 ;; esac; done
+                [ -n "$runs" ] || { whole=$p; break; }
                 proofs="$proofs $p" ;;
             *) whole=$p; break ;;
         esac
     done
     IFS=$old_ifs
+    if [ -z "$whole" ] && [ -n "$fast_too" ] && [ "${lines:-0}" -gt "$FAST_LINES" ]; then
+        whole=1; why="$lines lines changed outside the tests and the changelog, more than $FAST_LINES"
+    fi
     if [ -z "$whole" ] && [ -n "$comp$proofs" ]; then
         extra=''; have=''
-        [ -z "$fast_too" ] || have=$FAST_JOBS
+        # a component takes the fast rows too: the suite reads its source, and the pin lane counts on them (test/pin_round.py)
+        [ -z "$fast_too$comp" ] || have=$FAST_JOBS
+        [ -z "$fast_too" ] || test_jobs
         for p in $proofs; do for j in $(ci_jobs_running "$p"); do add_job "$j"; done; done
         if [ -n "$comp" ]; then
             for j in $(ci_jobs_running "component/$comp/"); do add_job "$j"; done

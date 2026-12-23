@@ -9,8 +9,10 @@
 The archive is untrusted. A member with an absolute path or a '..' in it refuses the whole archive, and so do a link
 that leaves the folder, a password, and a size far past the archive's own (a zip bomb). Nothing is overwritten: the
 work is done in a hidden folder beside, and the result takes the first free name, NAME 2 when NAME is taken. Zip and
-tar (gz, bz2, xz, zst) are read here; 7z, rar and the rest through bsdtar (libarchive), when it is installed, as a tar
-stream read here with the same checks. A refusal is one line on stderr, exit 1.
+tar (gz, bz2, xz, zst) are read here; 7z, rar and a zip Python cannot unpack through bsdtar (libarchive), when it is
+installed, as a tar stream read here with the same checks. bsdtar is given a file only when it begins as one of those
+three: it reads any format it knows, an mtree manifest among them, whose members are files of this computer named by
+path. A refusal is one line on stderr, exit 1.
 """
 import errno
 import fcntl
@@ -169,7 +171,21 @@ def single_member(path, opener):
 
 def magic(path):
     with open(path, 'rb') as f:
-        return f.read(6)
+        return f.read(8)
+
+
+ZSTD = b'\x28\xb5\x2f\xfd'
+# what bsdtar may be given, by the bytes a file begins with: 7z, rar, a zip. Nothing else: see the top of this file
+BSDTAR_READS = (b'7z\xbc\xaf\x27\x1c', b'Rar!\x1a\x07', b'PK\x03\x04')
+
+
+def unzstd():
+    """A program that unpacks zstd to its output and reads no format inside: zstd, or libarchive's bsdcat."""
+    for name, args in (('zstd', ['-dc', '--']), ('bsdcat', ['--'])):
+        found = shutil.which(name)
+        if found:
+            return [found, *args]
+    return None
 
 
 def open_archive(path):
@@ -192,11 +208,11 @@ def open_archive(path):
         elif head[:6] == b'\xfd7zXZ\x00':
             import lzma
             compressed = lzma.open
-        elif head[:4] == b'\x28\xb5\x2f\xfd' and zstd_here():
+        elif head[:4] == ZSTD and zstd_here():
             from compression import zstd
             compressed = zstd.open
         is_tar = False
-        if head[:4] != b'\x28\xb5\x2f\xfd' or zstd_here():
+        if head[:4] != ZSTD or zstd_here():
             try:
                 is_tar = tarfile.is_tarfile(path)
             except (OSError, tarfile.TarError, EOFError):
@@ -215,20 +231,36 @@ def open_archive(path):
             t.close()   # a stream of zeros reads as an empty tar: it is one file compressed alone
         if compressed:
             return None, [single_member(path, compressed)], False
+    head = magic(path)
+    if head[:4] == ZSTD:   # no zstd in this Python: unpacked by a program, and the tar inside read here
+        tool = unzstd()
+        if not tool:
+            raise Refused('it is not an archive this computer reads')
+        return tar_stream([*tool, path])
+    if not head.startswith(BSDTAR_READS):
+        raise Refused('it is not an archive this computer reads')
     tar = bsdtar()
     if not tar:
         raise Refused('this kind of archive needs bsdtar (libarchive) to be read')
-    return tar_stream(tar, path)
+    return tar_stream([tar, '-cf', '-', '--format', 'pax', '@' + path])
 
 
 class Stream:
-    """bsdtar writing the archive's members as one tar stream, read here member by member."""
+    """A program writing the archive's members as one tar stream (bsdtar, or zstd unpacking a tar), read here member
+    by member."""
 
-    def __init__(self, tar, path):
+    def __init__(self, argv):
+        self.bsdtar = '-cf' in argv
         self.err = tempfile.TemporaryFile()
-        self.proc = subprocess.Popen([tar, '-cf', '-', '--format', 'pax', '@' + path], stdin=subprocess.DEVNULL,
-                                     stdout=subprocess.PIPE, stderr=self.err)
-        self.tar = tarfile.open(fileobj=self.proc.stdout, mode='r|')
+        self.proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=self.err)
+        try:
+            self.tar = tarfile.open(fileobj=self.proc.stdout, mode='r|')
+        except BaseException:
+            self.proc.stdout.close()
+            self.proc.kill()
+            self.proc.wait()
+            self.err.close()
+            raise
 
     def close(self):
         self.tar.close()
@@ -246,11 +278,14 @@ class Stream:
         if re.search('passphrase|encrypt|password', said, re.I):
             raise Refused('it has a password: password archives are not opened here')
         if code != 0:
-            raise Refused('bsdtar could not read it: %s', (said.strip().splitlines() or ['no reason given'])[-1][:200])
+            last = (said.strip().splitlines() or ['no reason given'])[-1][:200]
+            if not self.bsdtar:
+                raise tarfile.ReadError(last)
+            raise Refused('bsdtar could not read it: %s', last)
 
 
-def tar_stream(tar, path):
-    s = Stream(tar, path)
+def tar_stream(argv):
+    s = Stream(argv)
 
     def members():
         n = 0
@@ -369,6 +404,12 @@ def write_file(dest, m, budget, written, folder, progress=None):
         os.close(fd)
 
 
+def cut(name):
+    """NAME as a leftover of ours carries it: 200 bytes of it at most, whole characters, so the mark, the name and
+    the random part fit in the 255 bytes a file name may have."""
+    return os.fsencode(name)[:200].decode('utf-8', 'ignore')
+
+
 def sweep(folder, name):
     """Leftovers in the folder a job starts in, older than a day, removed: any with our mark, and v0.194's unmarked
     ones only for NAME, this job's own (its pattern is common enough to be a person's file). Only the person's own,
@@ -428,7 +469,7 @@ def extract(path, folder, progress=None):
     size is known only as it is written)."""
     closer, members, streamed = open_archive(path)
     budget = bomb_limit(path)
-    name = os.path.basename(path)[:200]
+    name = cut(os.path.basename(path))
     sweep(folder, name)
     work = tempfile.mkdtemp(prefix=MARK + name + '.', dir=folder)
     try:
@@ -516,6 +557,11 @@ def extract(path, folder, progress=None):
                 os.utime(dest, (m.mtime, m.mtime))
             except (OSError, OverflowError):
                 pass
+        listed = {dest for dest, _m in dirs}
+        for key, kind in kinds.items():   # a folder the archive only implies: as a new folder is made here
+            dest = os.path.join(work, *key.split('/'))
+            if kind == 'dir' and dest not in listed:
+                os.chmod(dest, 0o777 & ~umask() | 0o700)
         if alone:
             src = os.path.join(work, top)
             made = place(src, folder, top, os.path.isdir(src) and not os.path.islink(src))
@@ -543,11 +589,11 @@ def compress(folder, name, paths, progress=None):
                     total += os.lstat(os.path.join(top, n)).st_size
                 except OSError:
                     pass
-    sweep(folder, name[:200])   # first: old leftovers may be what frees the room
+    sweep(folder, cut(name))   # first: old leftovers may be what frees the room
     free = room(folder)
     if total + ROOM > free:
         raise Refused('it needs up to %s and the disk has %s free', human(total), human(free))
-    fd, part = tempfile.mkstemp(prefix=MARK + name[:200] + '.', dir=folder)
+    fd, part = tempfile.mkstemp(prefix=MARK + cut(name) + '.', dir=folder)
     lock = os.dup(fd)   # the same open file as the part: its lock lasts until the job ends
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     own = os.fstat(fd)
@@ -613,13 +659,12 @@ def compress(folder, name, paths, progress=None):
 
 
 def formats():
-    """The archive suffixes this computer extracts, a line of them: zip and tar always, zst with Python 3.14 or
-    bsdtar, 7z and rar with bsdtar."""
+    """The archive suffixes this computer extracts, a line of them: zip and tar always, zst with Python 3.14, zstd or
+    bsdcat, 7z and rar with bsdtar."""
     out = ['.zip', '.tar', '.tgz', '.tbz', '.tbz2', '.txz', '.gz', '.bz2', '.xz']
-    tar = bsdtar()
-    if zstd_here() or tar:
+    if zstd_here() or unzstd():
         out += ['.zst', '.tzst']
-    if tar:
+    if bsdtar():
         out += ['.7z', '.rar']
     return ' '.join(out)
 

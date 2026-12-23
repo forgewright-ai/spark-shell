@@ -20,7 +20,9 @@
 name: ci
 on:
   push:
-    branches: ['**', '!arc/**']   # never a tag: its commit ran already
+    # never a tag: its commit ran already. A push to arc/** starts no run:
+    # its pull request runs instead (the lint job's note)
+    branches: ['**', '!arc/**']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -52,7 +54,7 @@ jobs:
     # those pins alone, takes the pin lane (test/pin_round.py): the rows ran
     # on its parent, on the same files and the same builds, so only the
     # builds it pins run again, and hold their bytes to the new pins
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'arc/')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -157,8 +159,10 @@ jobs:
     # a privacy, ASCII, shellcheck or workflow finding costs this minute,
     # not a run on every slot. A pull request from a branch of this
     # repository is skipped whole: its push already ran, on the same
-    # commit, and the skip reaches every job through the needs.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    # commit, and the skip reaches every job through the needs. One from
+    # an arc/** branch runs: its push started no run (on, above), so this
+    # is the only run it has. plan, pins and green carry the same test.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'arc/')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -1273,7 +1277,7 @@ jobs:
     # result and this one's: in the fast lane the builds before it are
     # skipped, and a job left to the default would skip with them.
     needs: [dialog-build, wallpaper, winpad, guard, ear, bar]
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'arc/'))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -1377,10 +1381,11 @@ jobs:
     # the one name a ruleset on main can require: it needs every job above.
     # A job the plan asked for must have passed; one it did not ask for is
     # skipped, and that is its pass. lint, plan and pins are asked of every
-    # run. A pull request from this repository's own branch is the one run
-    # whose jobs are all skipped on purpose, and green skips with them.
+    # run. A pull request from this repository's own branch, arc/** apart,
+    # is the one run whose jobs are all skipped on purpose, and green skips
+    # with them.
     needs: [lint, plan, pins, linux, savers, debian, ubuntu, arch, void, fedora, opensuse, desktop, macos, dialog-build, dialog, wallpaper, wallpaper-deny, winpad, winpad-deny, guard, guard-deny, ear, ear-deny, bar, bar-deny, touch, vpn-native]
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'arc/'))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

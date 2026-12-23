@@ -1471,6 +1471,17 @@ pub struct App {
     cols_held: std::cell::RefCell<Option<(View, Vec<usize>, u16)>>,
 }
 
+/// A desktop key row is the one a task names: the task holds its English words, the row says them in the person's
+/// language.
+fn key_row_is(r: &model::Row, words: &str, tr: &dyn Fn(&str) -> String) -> bool {
+    r.text == tr(words)
+}
+
+/// A layout row is a saved layout: by its id, or by its group, which the row says in the person's language.
+fn saved_layout(r: &model::Row, tr: &dyn Fn(&str) -> String) -> bool {
+    r.id.starts_with("layout:open ") || r.group.as_deref() == Some(tr("layouts").as_str())
+}
+
 /// The page a module's "its settings" step names (#a5-bar-module-row); none for any other call, or one spark made
 /// with no page, which goes to the provider as the bar's settings verb.
 fn module_page(call: &Call) -> Option<String> {
@@ -2057,8 +2068,12 @@ impl App {
             self.opened = false;
             self.hidden = false;
             let why = format!("{} stopped before it answered, so it may or may not have happened", label);
+            let undo = step.as_ref().is_some_and(|s| s.who == Who::Undo);
             if step.is_some_and(|s| self.files_batch_broken(&s, &spark_theme::lang::tr("stopped before it answered, so it may or may not have happened"))) {
                 return;
+            }
+            if undo {
+                self.undo_next(); // the undo is spent either way: the one put by before it is at hand
             }
             self.refuse(&why);
             self.stop_queue();
@@ -2529,8 +2544,11 @@ impl App {
                                     Held::Picked { line, .. } => Some(line.clone()),
                                     _ => None,
                                 });
-                            if let Some(line) = moved {
+                            if let Some(line) = moved.filter(|_| sc.get("undo").is_some()) {
+                                // as a step's: a removal's undo at hand is put by, never written over
+                                self.undo_put_by();
                                 self.offer_undo(idx, &line, sc, &privacy);
+                                self.undo_next();
                             }
                         }
                         self.wear_theme(idx, sc);
@@ -2599,8 +2617,12 @@ impl App {
                             "no answer in {} s, so it may or may not have happened: look before you try again",
                             mcp::T_CALL.as_secs()
                         );
+                        let undo = step.as_ref().is_some_and(|s| s.who == Who::Undo);
                         if step.is_some_and(|s| self.files_batch_broken(&s, &why)) {
                             continue;
+                        }
+                        if undo {
+                            self.undo_next(); // the undo is spent either way: the one put by before it is at hand
                         }
                         self.refuse(&why);
                         self.stop_queue();
@@ -3154,7 +3176,7 @@ impl App {
             Some(Keyed::Desktop(words)) => self
                 .desktop_keys()
                 .into_iter()
-                .find(|r| r.text == words)
+                .find(|r| key_row_is(r, words, &|w| spark_theme::lang::tr(w)))
                 .and_then(|r| r.key.clone())
                 .map(|k| if k.is_empty() { spark_theme::lang::tr("not bound") } else { k })
                 .unwrap_or_default(),
@@ -4615,7 +4637,9 @@ impl App {
                             p.rows
                                 .rows
                                 .iter()
-                                .filter(|r| r.tool.as_ref().is_some_and(|t| t.name == tool) && (l != "layout" || r.group.as_deref() == Some("layouts")))
+                                .filter(|r| {
+                                    r.tool.as_ref().is_some_and(|t| t.name == tool) && (l != "layout" || saved_layout(r, &|w| spark_theme::lang::tr(w)))
+                                })
                                 .map(|r| r.text.to_lowercase())
                                 .collect()
                         })
@@ -5055,6 +5079,10 @@ impl App {
     fn delete_removes(&mut self) -> bool {
         if !self.delete_is_the_lists() {
             return false;
+        }
+        // a folder pick or an attach holds the rows: Delete removes nothing under it, as F8 does not
+        if self.picking.is_some() || self.attaching.is_some() {
+            return self.key_held();
         }
         if self.files_pane_view().is_some() {
             self.files_key(HintKey::Trash);
@@ -8400,6 +8428,10 @@ impl App {
     /// drawn for it: a refusal lands in the reply row, a typed step's receipt too (#196).
     pub fn run(&mut self, step: Step) {
         if self.running.is_some() {
+            // an undo taken to run stays at hand: it waits as any step does, and is not lost
+            if step.who == Who::Undo && self.undo.is_none() {
+                self.undo = Some(step);
+            }
             return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
         }
         self.reply = None;
@@ -11690,5 +11722,37 @@ mod pick_start_tests {
         assert_eq!(pick_start(&[], "spark-shell://files/rows/x"), None);
         // a root that is not the home folder is left as it is
         assert_eq!(pick_start(&["png".into()], "spark-shell://files/rows/aG9tZQ"), None);
+    }
+}
+
+#[cfg(test)]
+mod said_row_tests {
+    use super::*;
+
+    fn row(id: &str, text: &str, group: &str) -> model::Row {
+        let text = format!(r#"{{"title":"t","rows":[{{"id":"{id}","text":"{text}","group":"{group}"}}]}}"#);
+        model::rows(&text).unwrap().rows.remove(0)
+    }
+
+    /// A task's key is found in every language (December review, dialog-rest-3): the row says its words in the
+    /// person's language, the task holds them in English.
+    #[test]
+    fn a_task_finds_its_key_row_in_the_persons_language() {
+        let shout = |w: &str| w.to_uppercase();
+        let said = row("about:key:0", "MINIMIZE THE WINDOW", "windows");
+        assert!(key_row_is(&said, "minimize the window", &shout));
+        assert!(!key_row_is(&said, "lock the screen", &shout));
+        assert!(!key_row_is(&said, "minimize the window", &|w| w.to_string()), "the English words alone miss it");
+        assert!(key_row_is(&row("about:key:0", "minimize the window", "windows"), "minimize the window", &|w| w.to_string()));
+    }
+
+    /// Home counts the saved layouts in every language: by the group as the row says it, or by the row's id.
+    #[test]
+    fn a_saved_layout_is_one_in_the_persons_language() {
+        let shout = |w: &str| w.to_uppercase();
+        assert!(saved_layout(&row("layout:writing", "writing", "LAYOUTS"), &shout));
+        assert!(saved_layout(&row("layout:open writing", "writing", "another word"), &shout));
+        assert!(!saved_layout(&row("layout:add stat", "stat", "ALSO OPEN"), &shout));
+        assert!(saved_layout(&row("layout:writing", "writing", "layouts"), &|w| w.to_string()));
     }
 }

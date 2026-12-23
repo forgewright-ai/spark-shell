@@ -89,7 +89,7 @@ native_permissions_apply() {   # install one of the two fixed native helper sets
 }
 native_permissions_off() {   # remove only recorded files whose native contents still match
     case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
-    [ -d "$STATE_DIR/$_np_domain.helper" ] || return 0
+    [ -n "$(ls -A "$STATE_DIR/$_np_domain.helper" 2>/dev/null)" ] || return 0   # no folder, or one an earlier off emptied: nothing to ask root for
     need "$_np_domain" "remove the native $_np_domain helper and policy as installed (sudo)" && seat_root off "the $_np_domain helper" || return 0
     native_permission_files "$_np_domain" > "$TMP/$_np_domain.permissions"
     while read -r _np_src _np_dst; do
@@ -100,6 +100,7 @@ native_permissions_off() {   # remove only recorded files whose native contents 
         if root_do rm -f "$ROOT/$_np_dst"; then rm -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}" "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent"
         else row todo "$_np_domain" "/$_np_dst stays -- spark-shell off desktop again"; fi
     done < "$TMP/$_np_domain.permissions"
+    rmdir "$STATE_DIR/$_np_domain.helper" 2>/dev/null || :   # gone with its last record
 }
 network_permissions_apply() {
     [ "$OS" = Linux ] && command -v dhcpcd >/dev/null 2>&1 || return 0

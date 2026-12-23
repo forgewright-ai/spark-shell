@@ -85,6 +85,14 @@ fn usage() -> ! {
     exit(2);
 }
 
+/// The person's own folders of programs: their PATH, and the folder the guard is in, where the desktop's other
+/// programs are.
+fn places() -> Vec<PathBuf> {
+    let mut places: Vec<PathBuf> = std::env::var_os("PATH").map(|path| std::env::split_paths(&path).collect()).unwrap_or_default();
+    places.extend(std::env::current_exe().ok().and_then(|guard| guard.parent().map(Path::to_path_buf)));
+    places
+}
+
 impl Guard {
     fn new(args: &Args) -> Guard {
         let me = unsafe { libc::getuid() };
@@ -95,7 +103,7 @@ impl Guard {
         };
         Guard {
             memory,
-            programs: Programs::new(Path::new(&args.proc), list, me, own, &args.keep, &args.scripts),
+            programs: Programs::new(Path::new(&args.proc), list, me, own, &args.keep, &args.scripts, &places()),
             reading: [0; 4096],
             spared: Vec::with_capacity(SPARED_MOST),
             said_nothing: false,

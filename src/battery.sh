@@ -4,7 +4,7 @@
 # cancelled. A look runs from the bar's status line, the idle clock and the wake; no process of its own but the
 # countdown's while it runs. Nothing is said or done while it charges, with no battery, or for a device's battery
 # sets: BATTERY_END_COUNT BATTERY_END_FLOOR BATTERY_END_SPARE
-# reads: BAR_PROC BAR_SYS NOTIFY_S1 NOTIFY_STANDS_FOR OS PANEL_DOT REPO ROOT STATE_DIR
+# reads: BAR_PROC BAR_SYS CONFIG NOTIFY_S1 NOTIFY_STANDS_FOR OS PANEL_DOT REPO ROOT STATE_DIR
 BATTERY_END_COUNT=60    # seconds between the card and the shut down (SPARK_SHELL_BATTERY_COUNT, tests: a whole number, 1 or more)
 case ${SPARK_SHELL_BATTERY_COUNT:-} in ''|*[!0-9]*) ;; *) [ "$SPARK_SHELL_BATTERY_COUNT" -lt 1 ] || BATTERY_END_COUNT=$SPARK_SHELL_BATTERY_COUNT ;; esac   # 0 or junk: 60, never "now"
 BATTERY_END_FLOOR=3     # percent: the last level, where no upower acts sooner
@@ -67,11 +67,12 @@ bat_upower() {   # -> "PERCENT SECONDS" where upower acts: its percentage, or "-
     [ -f "$_buc/UPower.conf" ] || [ -d "$_buc/UPower.conf.d" ] || return 0
     # shellcheck disable=SC2046   # the files in order, the drop-ins after the main one
     awk -F '=' '
+        function whole(x) { return (x ~ /^[0-9]+(\.[0-9]+)?$/) ? int(x) + (x > int(x)) : -1 }   # upower writes 2.0: a part of a percent counts as the next one
         /^[[:space:]]*\[/ { up = ($0 ~ /^[[:space:]]*\[UPower\]/); next }
         up && $1 ~ /^(UsePercentageForPolicy|PercentageAction|TimeAction)$/ { gsub(/[[:space:]]/, "", $2); v[$1] = $2 }
         END {
-            p = ("PercentageAction" in v && v["PercentageAction"] ~ /^[0-9]+$/) ? v["PercentageAction"] : 2
-            t = ("TimeAction" in v && v["TimeAction"] ~ /^[0-9]+$/) ? v["TimeAction"] : 120
+            p = whole(v["PercentageAction"]); if (p < 0) p = 2
+            t = whole(v["TimeAction"]); if (t < 0) t = 120
             if (tolower(v["UsePercentageForPolicy"]) == "false") print "-", t; else print p, "-"
         }' $(ls "$_buc/UPower.conf" "$_buc"/UPower.conf.d/*.conf 2>/dev/null)
 }
@@ -104,8 +105,18 @@ bat_end_watch() {   # bat_end_watch "PERCENT STATUS SECONDS" -- the countdown st
     ! bat_end_running || return 0
     apart "$REPO/spark-shell" desktop power battery-end </dev/null >/dev/null 2>&1 &
 }
+bat_fresh() {   # the two switches as the config holds them now: a look runs in the bar's loop and the idle clock, which
+    # read the config when they started, and the power page writes it from a process of its own. No program is run
+    [ -r "$CONFIG" ] || return 0
+    while IFS='=' read -r _bfk _bfv || [ -n "$_bfk" ]; do
+        case $_bfk in BATTERY_WARNING|BATTERY_SHUTDOWN) ;; *) continue ;; esac
+        _bfv=${_bfv%"$(printf '\r')"}; case $_bfv in \"*\") _bfv=${_bfv#\"}; _bfv=${_bfv%\"} ;; esac
+        case $_bfk:$_bfv in BATTERY_WARNING:yes|BATTERY_WARNING:no) BATTERY_WARNING=$_bfv ;; BATTERY_SHUTDOWN:yes|BATTERY_SHUTDOWN:no) BATTERY_SHUTDOWN=$_bfv ;; esac
+    done < "$CONFIG"
+}
 bat_look() {   # a look at the battery: the warning and the last level, from one read
     [ "$OS" != Darwin ] || return 0
+    bat_fresh
     _blm=$(bat_machine)
     bat_warn "$_blm" || :
     bat_end_watch "$_blm" || :
@@ -121,6 +132,7 @@ bat_end_claim() {   # under the lock: two started at the same moment read the pi
     printf '%s %s\n' "$$" "$(bat_start_of "$$")" > "$(bat_end_pid_file)"
 }
 bat_end_run() {
+    bat_fresh; [ "${BATTERY_SHUTDOWN:-yes}" != no ] || return 0   # turned off since the look that started this one
     bat_end_take || return 0
     _bef=$(bat_end_file); _bek=$_bef.cancel; rm -f "$_bek"
     _bed=$(( $(date +%s) + BATTERY_END_COUNT ))
@@ -136,6 +148,12 @@ bat_end_run() {
         if [ -e "$_bek" ]; then echo "cancelled ${_bem%% *}" > "$_bef"; rm -f "$_bek" "$(bat_end_pid_file)"; bat_log "countdown cancelled" "${_bem%% *}"; return 0; fi
         # shellcheck disable=SC2086   # three words, split on purpose
         set -- $_bem
+        bat_fresh
+        if [ "${BATTERY_SHUTDOWN:-yes}" = no ]; then   # turned off on the power page while it counts
+            rm -f "$(bat_end_pid_file)"; bat_log "countdown ended: turned off" "${1:-}"
+            notify_send --replaces x-spark-shell.battery "$(tl 'The machine stays on')" "$(tl 'Battery at %s percent' "${1:-?}")"
+            return 0
+        fi
         if [ "${2:-}" != Discharging ] || ! bat_end_due "${1:-100}" "${3:-}"; then
             rm -f "$(bat_end_pid_file)"
             if [ "${2:-}" != Discharging ]; then bat_log "countdown ended: $(printf %s "${2:-no battery}" | tr "[:upper:]" "[:lower:]")" "${1:-}"; else bat_log "countdown ended: above the last level" "${1:-}"; fi

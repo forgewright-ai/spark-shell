@@ -43,6 +43,7 @@ OWNER_ONLY = bytes.fromhex("02000000" "01000700ffffffff" "04000000ffffffff" "200
 KEPT = "selected Wi-Fi network connected and saved"
 FIXED = "as its file takes no changes"
 CHANGED = "as its file was changed outside"
+HIDDEN = "as its file cannot be looked at"
 OPENS = "as saving could open its file of keys to other accounts"
 UNKEPT = "; wpa_supplicant keeps it until it restarts, "
 
@@ -104,7 +105,9 @@ def block(native, row, password, marker):
     if row["security"] == "open":
         values["key_mgmt"] = "NONE"
     else:
-        values.update(proto="RSN", key_mgmt="SAE" if row["security"] == "wpa3" else "WPA-PSK",
+        # An access point that takes the key with SHA-256 alone is not matched by WPA-PSK: both are named for it.
+        psk = "WPA-PSK WPA-PSK-SHA256" if "wpa-psk-sha256" in row.get("key_management", ()) else "WPA-PSK"
+        values.update(proto="RSN", key_mgmt="SAE" if row["security"] == "wpa3" else psk,
                       ieee80211w=dbus.Int32(2 if row["security"] == "wpa3" else 1))
         if row["security"] == "wpa3":
             # CCMP alone for the group's traffic, all that SAE allows. The service's own list holds TKIP too, and with it
@@ -516,6 +519,8 @@ def saving(native):
         return False, False
     if loaded(native):
         return True, False
+    if written(native) is None:
+        return False, False   # reading it again proves nothing about a file that cannot be looked at
     try:
         request(native, "Reconfigure")
     except Refused:
@@ -538,6 +543,8 @@ def why(native):
         return FIXED
     if opens(native):
         return OPENS
+    if written(native) is None:
+        return HIDDEN
     return FIXED if loaded(native) else CHANGED
 
 

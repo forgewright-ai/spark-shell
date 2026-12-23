@@ -58,6 +58,25 @@ class Assets(unittest.TestCase):
         vpn_assets.collect(self.root, self.native)
         self.assertTrue(self.credential.exists())
 
+    def test_another_accounts_private_profile_does_not_keep_a_removed_vpns_files(self):
+        import copy
+        import vpn
+        other = copy.deepcopy(self.native.entries[self.row['path']])
+        other['settings']['connection'].update(uuid='99999999-1111-2222-3333-444444444444', permissions=['user:other:'])
+        self.native.entries['/profile/other'] = other
+        call = self.native.call
+        def private(path, interface, method, *args):
+            if path == '/profile/other' and method == 'GetSettings':
+                raise vpn.Denied('the native VPN manager denied permission')
+            return call(path, interface, method, *args)
+        self.saved()
+        with patch.object(self.native, 'call', private):
+            vpn_assets.collect(self.root, self.native)
+            self.assertTrue(self.credential.exists(), 'its own profile is still there')
+            self.removed()
+            vpn_assets.collect(self.root, self.native)
+        self.assertFalse(self.folder.exists())
+
 
 if __name__ == '__main__':
     unittest.main()

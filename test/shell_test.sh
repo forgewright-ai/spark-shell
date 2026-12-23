@@ -1271,6 +1271,8 @@ _lg=$(SPARK_LANG=pt_BR sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tln 
 [ "$_lg" = '1 nota 3 notas 0 nota' ] && ok "language: tln in Brazilian Portuguese counts 0 as one (1 nota, 3 notas, 0 nota)" || bad "language: plural pt_BR" "$_lg"
 _lg=$(SPARK_LANG=pt_BR sh "$SH" panel clock --list 2>&1 | sed -n 1p)
 printf '%s' "$_lg" | grep -Eq ' de [a-z]+ de [0-9]{4}' && ok "language: the clock's date reads in Brazilian Portuguese (day de month de year)" || bad "language: date pt_BR" "$_lg"
+_lg=$(TZ=UTC SPARK_LANG=pt_BR sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; when_said 1797595200 '%A %d %B %Y'; when_said 1797595200 '%A %d %B'" | paste -sd '|' -)   # noon of 2026-12-18, a Friday
+[ "$_lg" = 'sexta-feira, 18 de dezembro de 2026|sexta-feira, 18 de dezembro' ] && ok "language: a day's name before the comma of the Brazilian Portuguese date is translated too (sexta-feira, 18 de dezembro)" || bad "language: day name pt_BR" "$_lg"
 _lg=$(SPARK_LANG=pt_BR sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; lang_num '3.1 GB'")
 [ "$_lg" = '3,1 GB' ] && ok "language: a size in Brazilian Portuguese has the decimal comma (3,1 GB)" || bad "language: lang_num pt_BR" "$_lg"
 # a step that takes a typed yes takes it in the language the person reads: sim, si, yes; never another word
@@ -6235,6 +6237,10 @@ rc=0; out=$(printf '\nn\n' | A on 2>&1) || rc=$?
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q '^  2 \[ \] desktop  ' && printf '%s\n' "$out" | grep -q '^  3 \[x\] login screen  ' && printf '%s\n' "$out" | grep -q '^  4 \[x\] quiet boot  ' \
     && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'Continue? [y/N] spark-shell: nothing was changed.' ] \
     && ok "screen: a later run's marks are the config's: the login screen and the quiet boot it holds kept, the desktop it does not dropped" || bad "screen config marks" "rc=$rc $out"
+printf 'DESKTOP=gnome\n' > "$HOME/.config/spark-shell/config"
+rc=0; out=$(printf '\nn\n' | A on 2>&1) || rc=$?
+[ "$rc" = 1 ] && [ "$out" = "spark-shell: DESKTOP=gnome in $HOME/.config/spark-shell/config: none or sway" ] \
+    && ok "screen: a config the run refuses says its own line before the screen, and nothing else" || bad "screen refused config" "rc=$rc $out"
 printf 'QUIET_BOOT=yes\n' > "$HOME/.config/spark-shell/config"
 out=$(printf '\nn\n' | A on 2>&1) || :
 printf '%s\n' "$out" | grep -q '^  4 \[x\] quiet boot  ' && printf '%s\n' "$out" | grep -q '^  3 \[ \] login screen  ' \
@@ -6505,6 +6511,12 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
     printf '[UPower]\nUsePercentageForPolicy=false\nTimeAction=120\n' > "$_be/root/etc/UPower/UPower.conf.d/90-local.conf"
     # its time (120) with the countdown (2 seconds here) and the margin (30): due at 152 seconds to empty, not 153
     _d3=$(bsh 'bat_end_due 20 152 && echo y || echo n; bat_end_due 20 153 && echo y || echo n; bat_end_due 3 && echo y || echo n' | paste -sd ' ' -)
+    # a level written with a decimal, as upower's own file has it (PercentageAction=2.0): 5.0 is 5, and 5.5 counts as 6
+    printf '[UPower]\nPercentageAction=5.0\n' > "$_be/root/etc/UPower/UPower.conf.d/90-local.conf"
+    _d4=$(bsh 'bat_upower; bat_end_due 6 && echo y || echo n; bat_end_due 7 && echo y || echo n' | paste -sd ' ' -)
+    printf '[UPower]\nPercentageAction=5.5\n' > "$_be/root/etc/UPower/UPower.conf.d/90-local.conf"
+    _d4="$_d4 | $(bsh 'bat_upower; bat_end_due 7 && echo y || echo n; bat_end_due 8 && echo y || echo n' | paste -sd ' ' -)"
+    [ "$_d4" = '5 - y n | 6 - y n' ] && ok "battery's last level: upower's percentage written with a decimal is read (5.0 is 5, 5.5 counts as 6)" || bad "battery last level, a decimal" "$_d4"
     rm -f "$_be/root/etc/UPower/UPower.conf" "$_be/root/etc/UPower/UPower.conf.d/90-local.conf"
     [ "$_d1 | $_d2 | $_d3" = 'y n | y n | y n y' ] \
         && ok "battery's last level: 3 percent and not 4; above upower's own percentage, read from its files and drop-ins (5: at 6); on upower's time policy, its time with the countdown and a margin before it (152 seconds with a 2 second countdown)" \
@@ -6528,6 +6540,22 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
     [ "$_l1 $_l2 $_l3 $_l4 $_l5 $_l6 | $_f1 $_f2" = '0 0 0 1 2 3 | 0 1' ] \
         && ok "battery: a look starts the countdown at the last level while it discharges, never while it charges or with the row off; a pid file of another program or another start never holds it back; a fall from 6 to 1 starts it" \
         || bad "battery look" "$_l1 $_l2 $_l3 $_l4 $_l5 $_l6 | $_f1 $_f2"
+    # the power page turns a switch off in a process of its own (the subshell): the loop that looks read the config
+    # before that, and its next look goes by the config as it is now, both ways. A countdown started by a look from
+    # before the switch never shuts down, and one that counts ends when the switch goes off
+    rm -f "$_be/started" "$_be/run/spark-shell-battery.warned" "$_be/systemctl.log"; bset 3 Discharging
+    XDG_CONFIG_HOME=$_be/config bsh '( bat_switch shutdown off; bat_switch warning off ) >/dev/null; bat_look' >/dev/null
+    _o1=$(started); _o2=none; [ ! -e "$_be/run/spark-shell-battery.warned" ] || _o2=warned
+    XDG_CONFIG_HOME=$_be/config bsh '( bat_switch shutdown on; bat_switch warning on ) >/dev/null; bat_look' >/dev/null
+    _o3=$(started); _o4=none; [ ! -e "$_be/run/spark-shell-battery.warned" ] || _o4=warned
+    XDG_CONFIG_HOME=$_be/config bsh '( bat_switch shutdown off ) >/dev/null; bat_end_run' >/dev/null; _o5=$(cat "$_be/systemctl.log" 2>/dev/null || :)
+    XDG_CONFIG_HOME=$_be/config bsh 'bat_switch shutdown on' >/dev/null
+    ( sleep 1; XDG_CONFIG_HOME=$_be/config bsh 'bat_switch shutdown off' >/dev/null ) & XDG_CONFIG_HOME=$_be/config bsh 'BATTERY_END_COUNT=8; bat_end_run' >/dev/null; wait
+    _o6=$(cat "$_be/systemctl.log" 2>/dev/null || :); _o7=none; [ ! -e "$_be/run/spark-shell-battery.end.pid" ] || _o7=pid
+    [ "$_o1 $_o2 $_o3 $_o4 [$_o5] [$_o6] $_o7" = '0 none 1 warned [] [] none' ] \
+        && ok "battery: the shut down and the warning turned off on the power page reach a loop that read the config before; turned on, they come back; a countdown started before the switch, or counting when it goes off, shuts nothing down" \
+        || bad "battery switches reach the loop" "$_o1 $_o2 $_o3 $_o4 [$_o5] [$_o6] $_o7"
+    rm -rf "$_be/config"; rm -f "$_be/started" "$_be/run/spark-shell-battery.end" "$_be/run/spark-shell-battery.end.pid"
     # the countdown: at its deadline the shut down, once; plugging in ends it with none; a cancel ends it and holds until
     # 5 points of charge above it; a deadline that passed while the machine slept shuts down at once, no fresh minute
     rm -f "$_be/systemctl.log" "$_be/run/spark-shell-battery.end" "$_be/state/spark-shell/battery.log"; bset 3 Discharging
@@ -9276,13 +9304,13 @@ else
         && ok "memory guard: its log takes a line each stop, each time nothing was left and the guard's end, with the time and the memory available then; a program's name in plain characters only" \
         || bad "memory guard log" "$_mgl"
     mg_start; _mgn=$(mg_said 4); _mgm=''
-    for _mgw in $(. "$REPO/src/compositor.sh"; . "$REPO/src/terminal.sh"; echo "$WM_OWN $TERM_OWN") spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices dbus-daemon pipewire wireplumber Xwayland xdg-desktop-portal gnome-keyring-daemon; do
+    for _mgw in $(. "$REPO/src/compositor.sh"; . "$REPO/src/terminal.sh"; echo "$WM_OWN $TERM_OWN") spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices spark-hold dbus-daemon pipewire wireplumber Xwayland xdg-desktop-portal gnome-keyring-daemon; do
         grep -qxF -- "$_mgw" "$MG/handed" 2>/dev/null || _mgm="$_mgm $_mgw"
     done
-    [ "$_mgo" = 0 ] && [ -z "$_mgm" ] && [ "$(grep -A1 -x -- '--script' "$MG/handed" | grep -v '^--' | paste -sd ' ' -)" = "spark-shell=$REPO/spark-shell spark-notices=$REPO/lib/notifications.py" ] \
+    [ "$_mgo" = 0 ] && [ -z "$_mgm" ] && [ "$(grep -A1 -x -- '--script' "$MG/handed" | grep -v '^--' | paste -sd ' ' -)" = "spark-shell=$REPO/spark-shell spark-notices=$REPO/lib/notifications.py spark-hold=$REPO/lib/screen_hold.py" ] \
         && [ "$_mgn" = "$(printf '%s\n' "${_mgh}Memory ran out|Stopped firefox to keep the desktop running.|" "${_mgh}Memory ran out|Stopped firefox and 1 more to keep the desktop running.|" \
             "${_mgh}Memory ran out|Stopped firefox and 2 more to keep the desktop running.|" "${_mgs}Memory is running out|Nothing of yours is left to stop.|" | sort)" ] \
-        && ok "memory guard: off starts nothing; on, the guard is handed the compositor's, the terminal's and the desktop's own names, the scripts among them said with their own files, and stops close together are one notification that counts them (v0.200)" \
+        && ok "memory guard: off starts nothing; on, the guard is handed the compositor's, the terminal's and the desktop's own names, the scripts among them said with their own files (the screen hold's too), and stops close together are one notification that counts them (v0.200)" \
         || bad "memory guard start" "off: $_mgo | not handed:${_mgm:- none} | $(cat "$MG/handed" 2>&1 | paste -sd ' ' -) | $_mgn"
     cp "$MG/cfg" "$_mgcf"
 fi
@@ -9555,6 +9583,19 @@ EOF
         && ok "system force: a running.py that exits 1 keeps the record, and force is still allowed" || bad "system force record, running.py failed" "$(printf '%s' "$_fqm" | paste -sd '|' -)"
     printf '%s\n' "$_fqm" | grep -qx 'unread end: what is left of spark-test-stubborn could not be read; record none; nothing of spark-test-stubborn is left to force: end it first rc=1' \
         && ok "system end: what is left not read (running.py exits 3) keeps no record, an earlier end's with it, and force is refused" || bad "system end, left unread" "$(printf '%s' "$_fqm" | paste -sd '|' -)"
+    # force, with a row's read taking the record away right after the KILL (its mend found every process ended): the
+    # force worked and says so. It read the record again after the signal, and said it could not be read
+    "$_fq/spark-test-stubborn" & _fq5=$!; fq_up "$_fq5" spark-test-stubborn
+    mkdir -p "$_fq/stub4/lib"
+    printf 'import os, subprocess, sys\nr = subprocess.run([sys.executable, "-I", "%s/lib/running.py"] + sys.argv[1:]).returncode\nif sys.argv[1:2] == ["signal"]:\n    for n in ("", ".name"):\n        try: os.remove("%s/spark-shell-end.left" + n)\n        except OSError: pass\nsys.exit(r)\n' "$REPO" "$_fq/run" > "$_fq/stub4/lib/running.py"
+    _fqf=$(sh -c 'REPO=$1; R=$2; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); XDG_RUNTIME_DIR=$R; BAR_PROC=/proc
+        system_end_plan spark-test-stubborn > /dev/null || echo "no plan"
+        mv "$TMP/end.plan" "$(system_kept end.left)"; echo spark-test-stubborn > "$(system_kept end.left.name)"
+        REPO=$R/../stub4; _e=$(system_act force spark-test-stubborn); _c=$?; REPO=$1
+        echo "$_e rc=$_c"; rm -rf "$TMP"' sh "$REPO" "$_fq/run" 2>&1 </dev/null) || :
+    _fqw=0; kill -9 "$_fq5" 2>/dev/null || :; wait "$_fq5" 2>/dev/null || _fqw=$?
+    [ "$_fqf" = 'spark-test-stubborn forced to end: 1 process rc=0' ] && [ "$_fqw" = 137 ] \
+        && ok "system force: a record a row's read removed right after the KILL is no failure: the force says it ended" || bad "system force, record gone after the signal" "$(printf '%s' "$_fqf" | paste -sd '|' -) wait=$_fqw"
     # space: home measured, the app caches left out, the trash taken out of its folder, a hidden folder viewed, not opened
     rm -rf "$H/.local/state/spark-shell/system/space"   # a measure an earlier test made (the words walk reads the space rows) is not this one's
     mkdir -p "$H/spacebig" "$H/.spacehid" "$H/.cache/mozilla" "$H/.local/share/Trash/files"
@@ -10624,7 +10665,7 @@ for _lt in $(grep -oE 'test/[A-Za-z0-9_]+\.(py|sh)' "$REPO/.github/workflows/ci.
 done
 [ -z "$_lb" ] && ok "test/lane.sh: for every test ci.yml names, each job asked for comes with every job of the full list it needs" || bad "lane needs" "$_lb"
 # a standard change of one area asks for that area's jobs, not all 35 (CI's cut of 2026-12-19): one proof its own rows; one
-# leaf component, its pin line alone too, its build, its deny and what uses its build. A component beside the shell's
+# leaf component, its pin line alone too, the fast rows, its build, its deny and what uses its build. A component beside the shell's
 # catalogs, two components, a shared crate, a proof no job names or a helper every proof takes ask for every job
 _la() { printf '%s\n' "$@" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p'; }
 _lhas() { for _j in $2; do case $1 in *" $_j "*) ;; *) return 1 ;; esac; done; }
@@ -10642,16 +10683,29 @@ done
 [ -z "$_lb" ] && ok "test/lane.sh: the VPN switch, provider, proofs and workflow run the native VPN job" || bad "native VPN lane" "$_lb"
 _lb=''
 _lj=$(_la test/bar_desktop_proof.py); _lhas "$_lj" "desktop touch" && _lnot "$_lj" "linux macos debian dialog bar-deny" || _lb="$_lb [one proof: $_lj]"
-_lj=$(_la component/bar/src/main.rs); _lhas "$_lj" "bar bar-deny desktop touch" && _lnot "$_lj" "linux macos debian dialog ear-deny" || _lb="$_lb [bar: $_lj]"
+_lj=$(_la component/bar/src/main.rs); _lhas "$_lj" "debian fedora bar bar-deny desktop touch" && _lnot "$_lj" "linux macos ubuntu dialog ear-deny" || _lb="$_lb [bar: $_lj]"
 [ "$(_la component/bar/bar.env)" = "$_lj" ] || _lb="$_lb [bar's pin line alone: $(_la component/bar/bar.env)]"
-_lj=$(_la component/dialog/src/main.rs); _lhas "$_lj" "dialog dialog-build desktop" && _lnot "$_lj" "linux macos" || _lb="$_lb [dialog: $_lj]"
-[ -z "$_lb" ] && ok "test/lane.sh: one proof asks for its own rows; one leaf component, or its pin line alone, for its build, its deny and what uses its build; no suite row" || bad "lane by area" "$_lb"
+_lj=$(_la component/dialog/src/main.rs); _lhas "$_lj" "debian fedora dialog dialog-build desktop" && _lnot "$_lj" "linux macos" || _lb="$_lb [dialog: $_lj]"
+[ -z "$_lb" ] && ok "test/lane.sh: one proof asks for its own rows; one leaf component, or its pin line alone, for the fast rows, whose suite reads its source, its build, its deny and what uses its build" || bad "lane by area" "$_lb"
 _lb=''
 for _lc in "component/dialog/src/main.rs lang/es.po" test/desk.py component/theme/src/lib.rs "component/bar/src/main.rs component/ear/src/main.rs" test/touchscreen.py "test/bar_desktop_proof.py lib/apps.py"; do
     # shellcheck disable=SC2086   # the paths, a word each
     [ "$(_la $_lc)" = "$_lfull" ] || _lb="$_lb [$_lc: $(_la $_lc)]"
 done
 [ -z "$_lb" ] && ok "test/lane.sh: the dialog beside the shell's catalogs, a helper every proof takes, a shared crate, two components and a proof no job names ask for every job" || bad "lane stays whole" "$_lb"
+# a fast path beside one area keeps the fast lane's rules: over its size every job, and a changed test no fast row runs
+# asks for the job that does. A proof lint alone reads is no area: no job runs it, so every job
+_ln() { _ll=$1; shift; printf '%s\n' "$@" | sh "$REPO/test/lane.sh" --paths --lines "$_ll" | sed -n 's/^jobs=//p'; }
+_lb=''
+[ "$(_ln 401 src/bar.sh test/bar_desktop_proof.py)" = "$_lfull" ] || _lb="$_lb [401 lines beside a proof: $(_ln 401 src/bar.sh test/bar_desktop_proof.py)]"
+_lj=$(_ln 400 src/bar.sh test/bar_desktop_proof.py); _lhas "$_lj" 'debian fedora desktop touch' && _lnot "$_lj" 'linux macos' || _lb="$_lb [400 lines beside a proof: $_lj]"
+_lj=$(_ln 401 test/bar_desktop_proof.py); _lhas "$_lj" 'desktop touch' && _lnot "$_lj" 'linux macos' || _lb="$_lb [a proof alone, 401 lines: $_lj]"
+_lj=$(_la test/saver_test.py test/journeys.py); _lhas "$_lj" 'debian fedora savers desktop' && _lnot "$_lj" 'linux macos' || _lb="$_lb [a test beside a proof: $_lj]"
+for _lc in test/wifi_proof.sh "src/bar.sh test/wifi_proof.sh" test/dhcp_proof.sh test/login_upgrade_proof.sh; do
+    # shellcheck disable=SC2086   # the paths, a word each
+    [ "$(_la $_lc)" = "$_lfull" ] || _lb="$_lb [$_lc: $(_la $_lc)]"
+done
+[ -z "$_lb" ] && ok "test/lane.sh: a fast path beside one area keeps the fast lane's size and runs a changed test's own job; a proof lint alone reads asks for every job" || bad "lane beside an area" "$_lb"
 # lint, plan, pins and green are never the lane's to skip: no one's if: reads the jobs the plan asks for, so a narrowed
 # lane keeps them (pins holds a moved pin line to its build)
 _lb=''
@@ -10659,6 +10713,16 @@ for _j in lint plan pins green; do
     awk -v j="  $_j:" '$0 == j { f = 1; next } f && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { exit } f && /^    if:/' "$REPO/.github/workflows/ci.yml" | grep -q 'outputs.jobs' && _lb="$_lb $_j"
 done
 [ -z "$_lb" ] && ok "ci.yml: lint, plan, pins and green run in every lane; no lane's jobs list can skip them" || bad "jobs every lane keeps" "$_lb"
+# a pull request from a branch of this repository is skipped, since its push ran. A push to arc/** starts no run, so
+# each job that carries the skip runs for a pull request from arc/**: without it nothing ran and green was skipped
+_lb=''; _lskip='github.event.pull_request.head.repo.full_name != github.repository'; _larc="$_lskip || startsWith(github.head_ref, 'arc/')"
+grep -q "^    branches: \['\*\*', '!arc/\*\*'\]" "$REPO/.github/workflows/ci.yml" || _lb="$_lb [the push filter]"
+for _j in lint plan pins green; do
+    _lg=$(awk -v j="  $_j:" '$0 == j { f = 1; next } f && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { exit } f && /^    if:/' "$REPO/.github/workflows/ci.yml")
+    case $_lg in *"$_larc"*) ;; *) _lb="$_lb [$_j]" ;; esac
+done
+[ "$(grep -cF "$_lskip" "$REPO/.github/workflows/ci.yml")" = "$(grep -cF "$_larc" "$REPO/.github/workflows/ci.yml")" ] || _lb="$_lb [a skip without arc/]"
+[ -z "$_lb" ] && ok "ci.yml: a pull request from an arc/** branch runs CI, as its push starts no run; lint, plan, pins and green run for it" || bad "arc pull request" "$_lb"
 # one name, one module: a function or a global that is another module's, or a function by a command's name, is said
 _lb=''; _ld=$(tmpd); mkdir "$_ld/src" "$_ld/test"; cp "$REPO/spark-shell" "$_ld/"; cp "$REPO"/src/*.sh "$_ld/src/"; cp "$REPO/test/lane.sh" "$REPO/test/modules_check.py" "$_ld/test/"
 _lg=$(sh "$_ld/test/lane.sh" --names | paste -sd, -); [ -z "$_lg" ] || _lb="$_lb [this tree: $_lg]"
@@ -10829,10 +10893,14 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
+# a PROVE_DIR whose folder cannot be made is said as that, never as another run using it
+st=0; out=$(PROVE_DIR=$_pd/kept/p1/run sh "$REPO/test/prove.sh" 2>&1) || st=$?
+case $out in *'another run'*) st=0 ;; esac
+[ "$st" -eq 2 ] && [ ! -e "$_pd/kept/p1" ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder that cannot be made: st=$st $out]"
 # seventeen of the desktop job's, old-server (this tree's shell against the release before the own steps' name, v0.219.2) and
 # notify-update (an update with the session running)
 [ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 19 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'proof old-server' && sh "$REPO/test/prove.sh" --list | grep -qx 'proof notify-update' && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
-[ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
+[ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched, and one that cannot be made is said" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'
 #!/bin/sh
@@ -15342,6 +15410,16 @@ the machine did not suspend|true' ] \
     nowrite "$H/.local/bin" "$hook"; out0=$(sh "$SH" on desktop --yes 2>&1 || :); nowrite "$H/.local/bin"
     printf '%s\n' "$out0" | grep -qx 'todo   lock         the sleep hook could not be written: Read-only file system -- spark-shell on desktop again' && [ ! -e "$hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] \
         && ok "runit: a sleep hook that cannot be written is a todo row with the reason, nothing recorded" || bad "sleep hook unwritable" "$(printf '%s' "$out0" | grep -i lock)"
+    # the second hook takes no write: the first, written a moment before, is taken back, since off goes by the record alone
+    nowrite "$H/.local/bin" "$wake_hook"; out0=$(sh "$SH" on desktop --yes 2>&1 || :)
+    printf '%s\n' "$out0" | grep -qx 'todo   lock         the sleep hook could not be written: Read-only file system -- spark-shell on desktop again' && [ ! -e "$hook" ] && [ ! -e "$wake_hook" ] && [ ! -e "$HOME/.local/state/spark-shell/power.sleep" ] \
+        && ok "runit: a wake hook that cannot be written takes the sleep hook back, nothing recorded" || bad "wake hook unwritable" "$(printf '%s' "$out0" | grep -i lock) $(ls -R "$H/root/etc/zzz.d" 2>&1)"
+    # and where it cannot be taken back it is recorded, so off desktop removes it
+    printf '#!/bin/sh\ncase " $* " in *" %s "*) [ ! -e "%s/norm" ] || exit 1 ;; esac\nexec %s "$@"\n' "$hook" "$H" "$(command -v rm)" > "$H/.local/bin/rm"; chmod +x "$H/.local/bin/rm"
+    : > "$H/norm"; out0=$(sh "$SH" on desktop --yes 2>&1 || :); "$(command -v rm)" -f "$H/norm" "$H/.local/bin/rm"; nowrite "$H/.local/bin"
+    [ -e "$hook" ] && [ ! -e "$wake_hook" ] && [ -s "$HOME/.local/state/spark-shell/power.sleep" ] \
+        && ok "runit: a sleep hook that stays after a failed write is recorded for off" || bad "sleep hook left unrecorded" "$(printf '%s' "$out0" | grep -i lock) $(ls -R "$H/root/etc/zzz.d" 2>&1)"
+    rm -f "$hook" "$HOME/.local/state/spark-shell/power.sleep"
     rm -f "$sud" "$HOME/.local/state/spark-shell/power.sudoers"
     out=$(sh "$SH" on desktop --yes 2>&1 || :)
     printf '%s\n' "$out" | grep -q '^ok     lock         the desktop locks before a lid or a sleep key suspends (/etc/zzz.d/suspend/spark-shell-lock-'"$(id -un)"')$' && [ -x "$hook" ] && sh -n "$hook" && ! grep -q '@[A-Z]*@' "$hook" \

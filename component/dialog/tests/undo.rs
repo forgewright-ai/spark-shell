@@ -143,3 +143,61 @@ fn ctrl_z_runs_the_undo_at_hand_and_the_key_bar_shows_it_only_while_one_is_held(
         "with none, Ctrl+Z does nothing"
     );
 }
+
+/// A page with a group of two picks whose tool answers with its undo, and a trashed file's restore at hand.
+fn picks_page() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>) {
+    use serde_json::json;
+    let pick = |id: &str, sign: &str, text: &str, value: &str| {
+        let tool = (sign != "check").then(|| json!({"name": "clock_format", "arguments": {"value": value}}));
+        json!({"id": id, "sign": sign, "text": text, "tool": tool, "more": [], "columns": [], "children": null, "group": "format"})
+    };
+    let rows = json!({"title": "clock", "rows": [pick("clock:12", "check", "12 hour", "12"), pick("clock:24", "blank", "24 hour", "24")], "short": []});
+    let tools = json!([{"name": "clock_format", "title": "clock format", "inputSchema": {"type": "object", "properties": {"value": {"type": "string"}}},
+        "annotations": {"destructiveHint": false}}]);
+    let (mut app, rx, tx) = app_with(&["clock"]);
+    let script: Script = Box::new(move |v, send| {
+        if let Some(r) = ordinary("clock", v, &tools, &rows) {
+            return send(r);
+        }
+        if v.get("method").and_then(serde_json::Value::as_str) == Some("tools/call") {
+            let sc = json!({"receipt": "24 hour", "undo": {"name": "clock_format", "arguments": {"value": "12"}}});
+            send(result(
+                &v["id"],
+                json!({"content": [{"type": "text", "text": "24 hour"}], "structuredContent": sc, "isError": false}),
+            ));
+        }
+    });
+    app.servers.push(stub(0, "clock", script, tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready
+        && !a.providers[0].tools.is_empty()
+        && a.providers[0].rows.rows.len() == 2));
+    app.view = View::Section(0);
+    app.pixels = true;
+    app.undo = held("notes.md is in the trash").undo;
+    app.reply = None;
+    let at = app
+        .picks()
+        .iter()
+        .position(|i| matches!(i, spark_dialog::app::Item::Row(0, _)))
+        .expect("the picks' row");
+    (app.in_list, app.sel, app.list_keys) = (true, at, true);
+    (app, rx)
+}
+
+#[test]
+fn a_pick_set_in_place_puts_a_removals_undo_by_and_never_writes_over_it() {
+    let (mut app, rx) = picks_page();
+    app.hint_key(HintKey::Right);
+    assert!(
+        pump(&mut app, &rx, |a| a.undo.as_ref().is_some_and(|u| u.call.name == "clock_format")),
+        "the pick's undo is at hand"
+    );
+    assert_eq!(app.older.len(), 1, "the file's restore is put by, not lost");
+    // a batch's other restores go with their head, so the pick's undo never runs as their batch
+    let (mut app, rx) = picks_page();
+    app.files.undo_more = app.undo.clone().into_iter().collect();
+    app.hint_key(HintKey::Right);
+    assert!(pump(&mut app, &rx, |a| a.undo.as_ref().is_some_and(|u| u.call.name == "clock_format")));
+    assert!(app.files.undo_more.is_empty() && app.older.len() == 1, "the batch's restores are put by whole");
+}

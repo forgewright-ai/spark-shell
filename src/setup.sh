@@ -96,7 +96,9 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
         [ -z "$(desktop_na)" ] || return 0   # refused next, before anything
     fi
     ask_terminal
-    if [ $# -eq 0 ]; then on_move; plan_screen; ask_continue; return 0; fi   # a plain on: a signed release first, then the parts as rows (src/plan.sh)
+    # a plain on: a signed release first, then the parts as rows (src/plan.sh). A config that cannot be read says its
+    # own line here, before the move: the screen reads it with no voice
+    if [ $# -eq 0 ]; then _owc=$(config_load 2>&1 >/dev/null) || { printf '%s\n' "$_owc" >&2; exit 1; }; on_move; plan_screen; ask_continue; return 0; fi
     if [ "$OS" = Darwin ]; then
         printf '%s\n' 'spark-shell replaces your shell files, installs packages and' \
             'a font, and changes the Terminal.app colors and font.' 'spark-shell on --dry-run shows every change.'

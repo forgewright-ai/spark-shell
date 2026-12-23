@@ -146,13 +146,14 @@ class Watch:
     """The watch itself: NAME the app's name as home says it, IDS its app id and X11 class, PID the program (0: none
     known), BEFORE the windows that were there. card(text, stay, body) and close() show it (the text short: a card is thirty
     cells wide, so what follows it goes on the line below); events(timeout) brings window
-    events; over() says the session ended; clock() the time."""
+    events; over() says the session ended; clock() the time. APART: the watcher's own children (the event reader), which
+    are no process of the launch."""
 
     def __init__(self, name, ids, pid, before, card, close, events, over, clock=time.monotonic,
-                 none_after=NONE_AFTER, most=MOST, tick=TICK):
+                 none_after=NONE_AFTER, most=MOST, tick=TICK, apart=()):
         self.name, self.ids, self.pid, self.before = name, {i for i in ids if i}, pid, set(before)
         self.card, self.close, self.events, self.over, self.clock = card, close, events, over, clock
-        self.none_after, self.most, self.tick = none_after, most, tick
+        self.none_after, self.most, self.tick, self.apart = none_after, most, tick, set(apart)
         self.status = None        # the program's exit, once reaped
         self.alive = pid > 0      # a process of the launch: the program, or one it left to this subreaper
         self.still = False
@@ -176,10 +177,30 @@ class Watch:
                 self.alive = False
                 return
             if pid == 0:
-                self.alive = True
+                self.alive = self.left()
                 return
             if pid == self.pid:
                 self.status = os.waitstatus_to_exitcode(st)
+
+    def left(self):
+        """Whether a child is left that is not one of the watcher's own; yes when /proc cannot say."""
+        if not self.apart:
+            return True
+        me = os.getpid()
+        try:
+            pids = [int(n) for n in os.listdir("/proc") if n.isdigit()]
+        except OSError:
+            return True
+        for pid in pids:
+            if pid in self.apart:
+                continue
+            try:
+                with open("/proc/%d/stat" % pid) as f:
+                    if int(f.read().rsplit(")", 1)[1].split()[1]) == me:
+                        return True
+            except (OSError, ValueError, IndexError):
+                continue
+        return False
 
     def run(self):
         """-> how it ended: window, failed, done, none, most or over."""
@@ -312,7 +333,7 @@ def main(argv):
         events = Events()
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
         Watch(app["name"].lower(), {app_id, app["wm_class"]}, pid, before, card.say, card.close, events.poll,
-              session_over).run()
+              session_over, apart={events.proc.pid}).run()
     except SystemExit:
         if card:
             card.close()

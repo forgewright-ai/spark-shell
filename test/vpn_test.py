@@ -342,6 +342,27 @@ class Operations(unittest.TestCase):
                 self.refused("receipt is unavailable|recovery fields are invalid|recovery endpoint is invalid|"
                              "DNS fields are invalid", token)
 
+    def test_an_endpoint_the_manager_stored_with_its_port_is_changed_and_restored_as_it_was(self):
+        for stored in ("vpn.example:1194", "a.example:1194, [2001:db8::1]:443:tcp"):
+            with self.subTest(stored=stored):
+                self.setUp()
+                data = self.native.entries["/profile/1"]["settings"]["vpn"]["data"]
+                data["remote"] = stored
+                del data["port"], data["proto-tcp"]
+                token = self.openvpn()["undo"]
+                now = self.native.entries["/profile/1"]["settings"]["vpn"]["data"]
+                self.assertEqual((now["remote"], now["port"], now["proto-tcp"]), ("new.example", "443", "yes"))
+                self.assertEqual(self.native.restore(token)["status"], "succeeded")
+                now = self.native.entries["/profile/1"]["settings"]["vpn"]["data"]
+                self.assertEqual((now["remote"], "port" in now, "proto-tcp" in now), (stored, False, False))
+        for stored in ("vpn.example:0", "--up /tmp/run", "a.example;b"):
+            with self.subTest(stored=stored):
+                self.setUp()
+                self.native.entries["/profile/1"]["settings"]["vpn"]["data"]["remote"] = stored
+                with self.assertRaisesRegex(vpn.Refused, "server cannot be safely recovered"):
+                    self.openvpn()
+                self.assertEqual(self.native.mutations, [])
+
     def test_unrecoverable_native_settings_are_never_changed(self):
         for change, action, value, pattern in (
                 (lambda e: e["settings"]["ipv6"].update(dns=[1]), "dns", {"family": 6, "servers": ["2001:db8::53"]},

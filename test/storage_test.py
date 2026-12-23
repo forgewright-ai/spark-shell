@@ -365,6 +365,33 @@ class Encrypted(unittest.TestCase):
         self.assertEqual([c[1] for c in self.mutations()], ["mount", "unmount", "power-off"])
         self.assertEqual(self.encrypted, [("/dev/sdd1", "Unlock"), ("/dev/sdd1", "Lock")])
 
+    def test_a_volume_on_a_whole_disk_is_unlocked_mounted_and_locked(self):
+        """LUKS on the disk itself, no partition table: what it holds is the volume's, as on a partition."""
+        whole = disk("/dev/sdf", "Vault", "5")
+        whole.update(fstype="crypto_LUKS", uuid="5", children=[], mountpoints=[])
+        self.devices.append(whole)
+        self.sequence["/dev/sdf"] = "boot:5"
+        self.volume = lambda path: whole
+        native = self.native
+
+        def mounts(*args):   # the unlocked volume is the disk's own child here
+            if args[0] == "udisksctl" and args[3].startswith("/dev/mapper/"):
+                self.calls.append(args)
+                whole["children"][0]["mountpoints"] = ["/media/Vault"] if args[1] == "mount" else []
+                return "mounted"
+            return native(*args)
+        with patch.object(storage, "native", mounts):
+            target = next(r["id"] for r in storage.snapshot() if r["path"] == "/dev/sdf" and r["kind"] == "fs")
+            self.assertEqual(storage.unlock(target, CANARY), {"status": "succeeded", "receipt": "volume unlocked and mounted", "mount": "/media/Vault"})
+            rows = storage.snapshot()
+            self.assertEqual([r["parent"] for r in rows if r["path"].startswith("/dev/mapper/")], [target])
+            self.assertEqual(storage.act("lock", target), {"status": "succeeded", "receipt": "volume locked"})
+            self.assertEqual(self.encrypted, [("/dev/sdf", "Unlock"), ("/dev/sdf", "Lock")])
+            self.assertEqual(whole["children"], [])
+            storage.unlock(target, CANARY)
+            self.assertEqual(storage.act("eject", self.target("/dev/sdf"))["status"], "succeeded")
+            self.assertEqual(self.encrypted[-1], ("/dev/sdf", "Lock"))
+
     def test_lock_and_unlock_take_only_an_encrypted_volume(self):
         self.devices.append(disk("/dev/sdb", "Photos", "1"))
         with self.assertRaisesRegex(storage.Refused, "encrypted volume"):

@@ -1092,6 +1092,23 @@ impl Metrics {
     }
 }
 
+/// The menu's three bars in a square of `side` device pixels: how far they stand in from its left and right,
+/// how thick each is, and where each one's top is. They follow the icon set's drawing (12 by 2 at 1, 7 and 13
+/// of 16) on whole pixels, the two gaps equal: a bar's thickness takes the side's parity, so the middle bar
+/// is in the middle. None for a square too small for three bars and two gaps.
+pub fn menu_bars(side: i32) -> Option<(i32, i32, [i32; 3])> {
+    let unit = side as f64 / crate::icons::BOX;
+    let (inset, edge) = ((2.0 * unit).round() as i32, unit.round() as i32);
+    let mut thick = ((2.0 * unit).round() as i32).max(1);
+    if (side - thick) % 2 != 0 {
+        thick += if 2.0 * unit < thick as f64 && thick > 1 { -1 } else { 1 };
+    }
+    let middle = (side - thick) / 2;
+    // a small square has no room for the set's margin above and below
+    let edge = if middle - edge - thick >= 1 { edge } else { 0 };
+    (middle - edge - thick >= 1 && side - 2 * inset >= 1).then_some((inset, thick, [edge, middle, side - edge - thick]))
+}
+
 /// Where a bar dragged by its ground is let go: the bottom with the pointer in the screen's lower half, else
 /// the top. `y` is the pointer in the bar's own frame, which a held button keeps past the bar: under 0 above
 /// it. `height` is the bar's and `screen` the screen's.
@@ -2275,16 +2292,14 @@ impl Layout {
         let slot = |i: i32| Rect::new(t.rect.x + start + i * cell, t.rect.y, cell, h);
         match &t.what {
             What::Menu { rect, minimized } => {
-                // three bars as the dialog's menu drawing: an eighth of the square thick and in from its sides, a
-                // sixteenth in from its top and bottom, 12 by 2 at y 1, 7 and 13 of 16
+                // the menu is the icon set's drawing, as the dialog draws it: three bars in its 16 box, scaled whole
+                // to the square, so every size keeps the same gaps (no rounding of the bars by hand)
                 let r = *rect;
-                let (bar, edge) = (((r.w as f64 / 8.0).round() as i32).max(1), (r.h as f64 / 16.0).round() as i32);
-                for y in [r.y + edge, r.y + (r.h - bar) / 2, r.y + r.h - edge - bar] {
-                    out.push(Draw::Fill {
-                        rect: Rect::new(r.x + bar, y, r.w - 2 * bar, bar),
-                        tone,
-                    });
-                }
+                out.push(Draw::Icon {
+                    rect: r,
+                    name: "menu".into(),
+                    tone,
+                });
                 if *minimized {
                     out.push(Draw::Badge { rect: r, chip });
                 }
@@ -3068,29 +3083,53 @@ mod tests {
     }
 
     #[test]
+    fn the_menus_bars_stand_on_whole_pixels_with_even_gaps() {
+        // three bar heights: the 16 px text's, a smaller and a larger one; the set's own box is 16
+        let side = |height| Metrics { cell: 8, height, mark: 18 }.icon();
+        assert_eq!((side(27), side(36), side(45)), (12, 16, 20));
+        assert_eq!(menu_bars(16), Some((2, 2, [1, 7, 13])), "the icon set's drawing as it is");
+        assert_eq!(menu_bars(12), Some((2, 2, [1, 5, 9])));
+        assert_eq!(menu_bars(20), Some((3, 2, [1, 9, 17])));
+        // every size, a fractional scale's too (16 at 1.5 is 24): equal gaps, the same room above and below
+        for s in 7..=64 {
+            let (inset, thick, [a, b, c]) = menu_bars(s).unwrap_or_else(|| panic!("no bars at {s}"));
+            assert_eq!(b - (a + thick), c - (b + thick), "gaps at {s}");
+            assert_eq!(a, s - (c + thick), "room above and below at {s}");
+            assert!(thick >= 1 && b - (a + thick) >= 1 && inset >= 0 && s - 2 * inset >= thick, "bars at {s}");
+        }
+        assert_eq!(menu_bars(3), None);
+    }
+
+    #[test]
     fn a_minimized_home_puts_the_pads_count_on_the_menu() {
         let mut l = sheet(1200);
         let levels = levels_of(&mods(SHEET));
-        let bars = |l: &Layout, hover: Option<usize>| {
+        let marks = |l: &Layout, hover: Option<usize>| {
             let f = l.frame(&View { hover, ..view(&levels) });
             f.into_iter()
-                .filter(|d| matches!(d, Draw::Badge { .. }) || matches!(d, Draw::Fill { rect, .. } if rect.x == 13))
+                .filter(|d| matches!(d, Draw::Badge { .. }) || matches!(d, Draw::Icon { name, .. } if name == "menu"))
                 .collect::<Vec<_>>()
         };
-        let three = [8, 16, 25].map(|y| fill(Rect::new(13, y, 18, 3), Tone::Text));
-        assert_eq!(bars(&l, None), three.to_vec(), "open: three bars, no count");
+        // the menu's drawing is the icon set's three bars, in the icon's square and the text's tone
+        assert_eq!(crate::icons::shapes("menu").map(<[_]>::len), Some(3));
+        let mark = vec![Draw::Icon {
+            rect: Rect::new(10, 6, 24, 24),
+            name: "menu".into(),
+            tone: Tone::Text,
+        }];
+        assert_eq!(marks(&l, None), mark, "open: the mark, no count");
         l.targets[0].what = What::Menu {
             rect: Rect::new(10, 6, 24, 24),
             minimized: true,
         };
-        let mut minimized = three.to_vec();
+        let mut minimized = mark.clone();
         minimized.push(Draw::Badge {
             rect: Rect::new(10, 6, 24, 24),
             chip: false,
         });
-        assert_eq!(bars(&l, None), minimized, "the count after the bars, over them");
+        assert_eq!(marks(&l, None), minimized, "the count after the mark, over it");
         // under the pointer the disc under the digit is the chip's color
-        let on_chip = bars(&l, Some(0));
+        let on_chip = marks(&l, Some(0));
         assert_eq!(
             on_chip.last(),
             Some(&Draw::Badge {
@@ -4171,15 +4210,17 @@ mod tests {
         assert_eq!((l.chip(target(&l, "workspace:1")).right(), l.chip(target(&l, "workspace:3")).x), (74, 104));
         // the plate does not change
         assert_eq!(over("workspace:2"), rest);
-        // the menu: a chip in the lit tone behind its three bars, in the text's tone
+        // the menu: a chip in the lit tone behind its mark, in the text's tone
         let f = over("menu");
         assert_eq!(
-            f[f.len() - 4..],
+            f[f.len() - 2..],
             [
                 fill(Rect::new(0, 4, 44, 28), Lit),
-                fill(Rect::new(13, 8, 18, 3), Text),
-                fill(Rect::new(13, 16, 18, 3), Text),
-                fill(Rect::new(13, 25, 18, 3), Text),
+                Draw::Icon {
+                    rect: Rect::new(10, 6, 24, 24),
+                    name: "menu".into(),
+                    tone: Text,
+                },
             ]
         );
         // a sign keeps its tone on its chip whatever it is: red for what is wrong, the attention color for what asks;

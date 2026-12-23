@@ -2007,6 +2007,103 @@ fn a_batch_purge_let_go_at_its_question_changes_nothing() {
     );
 }
 
+#[test]
+fn delete_removes_nothing_while_a_folder_is_picked() {
+    let (mut app, _rx, calls) = started(vec![], vec![]);
+    app.size = (50, HEIGHT);
+    app.hint_key(HintKey::Move);
+    assert!(app.picking.is_some() && app.in_list, "the pick is open: {:?}", said(&app));
+    app.hint_key(HintKey::Delete);
+    assert_eq!(said(&app).as_deref(), Some("finish this first: Enter picks, Esc cancels"));
+    assert!(app.running.is_none() && app.queue.is_empty() && app.files.batch.is_none());
+    assert!(tool_calls(&calls).is_empty(), "nothing went to the trash: {:?}", tool_calls(&calls));
+    assert!(app.picking.is_some(), "the pick stays open");
+}
+
+#[test]
+fn undo_pressed_while_a_step_runs_waits_and_stays_at_hand() {
+    let (mut app, rx, calls) = started(vec![], vec![]);
+    with_pictures(&mut app, &rx);
+    light_row(&mut app, "report.pdf");
+    app.hint_key(HintKey::Trash);
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.undo.is_some()));
+    light_row(&mut app, "todo.txt");
+    app.hint_key(HintKey::Copy);
+    assert!(app.running.is_some());
+    let before = tool_calls(&calls).len();
+    app.undo_now();
+    assert_eq!(said(&app).as_deref(), Some("wait for the current action's result"));
+    assert_eq!(
+        app.undo.as_ref().map(|u| u.call.name.as_str()),
+        Some("files_restore"),
+        "the restore is still at hand"
+    );
+    assert_eq!(tool_calls(&calls).len(), before, "nothing more was sent");
+}
+
+#[test]
+fn an_undo_with_no_answer_leaves_the_one_before_it_at_hand() {
+    for timeout in [true, false] {
+        let (mut app, rx, _calls) = started(vec![], vec![]);
+        for name in ["report.pdf", "todo.txt"] {
+            light_row(&mut app, name);
+            app.hint_key(HintKey::Trash);
+            assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.undo.is_some()), "{name}");
+        }
+        assert_eq!(app.older.len(), 1, "the first restore is put by");
+        app.undo_now();
+        assert!(app.running.is_some() && app.undo.is_none());
+        if timeout {
+            app.tick(std::time::Instant::now() + spark_dialog::mcp::T_CALL + std::time::Duration::from_secs(1));
+        } else {
+            app.incoming(spark_dialog::mcp::Incoming::Gone(0, "it exited".into()));
+        }
+        assert!(app.running.is_none());
+        assert!(said(&app).is_some_and(|s| s.contains("may or may not have happened")), "{:?}", said(&app));
+        let path = app
+            .undo
+            .as_ref()
+            .and_then(|u| u.call.arguments.get("path"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+        assert!(
+            path.ends_with("report.pdf") && app.older.is_empty(),
+            "timeout {timeout}: the older restore is at hand: {path:?}"
+        );
+    }
+}
+
+#[test]
+fn a_batch_purge_let_go_at_its_question_keeps_the_undo_at_hand() {
+    let (mut app, rx, _calls) = started(vec![], vec![]);
+    light_row(&mut app, "todo.txt");
+    app.hint_key(HintKey::Actions);
+    page_row(&mut app, "rename");
+    app.enter();
+    app.set_draft("later.txt");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.undo.is_some()));
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf", "c.zip"]));
+    check_all(&mut app, &["a.txt", "b.pdf", "c.zip"]);
+    app.hint_key(HintKey::Trash);
+    assert!(matches!(app.mode, Mode::Confirm(_)));
+    app.escape();
+    assert!(app.mode == Mode::Normal && app.files.batch.is_none());
+    assert_eq!(
+        app.undo.as_ref().map(|u| u.call.name.as_str()),
+        Some("files_rename"),
+        "the rename's undo still stands"
+    );
+    // answered yes, the batch takes its place as before
+    app.hint_key(HintKey::Trash);
+    assert!(matches!(app.mode, Mode::Confirm(_)));
+    app.in_list = true;
+    app.sel = app.picks().iter().position(|i| matches!(i, Item::Question(true))).expect("the verb's row");
+    app.enter();
+    assert!(app.undo.is_none(), "a purge under way lets the undo before it go");
+}
+
 // ---- v0.125.1: Space checks (#224); the rows' air (#223). F3 previews
 
 /// The rows of the list that take a check, by name, and whether each is checked.

@@ -649,9 +649,9 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
                 echo "$(tl '%s is still running after 5 seconds, %s of %s: force ends what is left' "$2" "$(grep -c '' "$(system_kept end.left)")" "$_ten")"; return 1; }
             rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"
             echo "$(tl '%s ended' "$2"): $(tln "$_ten" '%s process' '%s processes')$(system_end_also "$2" "$_tes")" ;;
-        force) _tfn=$(grep -c '' "$(system_kept end.left)")
-            _tes=$(system_end_signal KILL "$(system_kept end.left)")
-            cp "$(system_kept end.left)" "$TMP/end.forced"
+        force) cp "$(system_kept end.left)" "$TMP/end.forced" 2>/dev/null || { echo "$(tl 'nothing of %s is left to force: end it first' "$2")"; return 1; }   # its own copy first: once the KILL lands, a row's read may find all ended and take the record away
+            _tfn=$(grep -c '' "$TMP/end.forced")
+            _tes=$(system_end_signal KILL "$TMP/end.forced")
             _tewr=0; system_end_wait "$TMP/end.forced" 10 || _tewr=$?
             [ "$_tewr" != 2 ] || { rm -f "$(system_kept end.left)" "$(system_kept end.left.name)"; echo "$(tl 'what is left of %s could not be read' "$2")"; return 1; }
             [ "$_tewr" = 0 ] || { echo "$(tl '%s could not be forced: %s still running' "$2" "$(grep -c '' "$(system_kept end.left)")")"; return 1; }

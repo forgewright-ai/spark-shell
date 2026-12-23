@@ -59,7 +59,7 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 48 767 Small aeb5c2 false "7 more"
+text 48 767 Small aeb5c2 false "4 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
@@ -140,7 +140,7 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 48 767 Small aeb5c2 false "7 more"
+text 48 767 Small aeb5c2 false "4 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
@@ -221,7 +221,7 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 48 767 Small aeb5c2 false "7 more"
+text 48 767 Small aeb5c2 false "4 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
@@ -302,7 +302,7 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 48 767 Small aeb5c2 false "7 more"
+text 48 767 Small aeb5c2 false "4 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
@@ -383,7 +383,7 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 48 767 Small aeb5c2 false "7 more"
+text 48 767 Small aeb5c2 false "4 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
@@ -471,7 +471,7 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 48 767 Small aeb5c2 false "7 more"
+text 48 767 Small aeb5c2 false "4 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
@@ -559,7 +559,7 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 48 767 Small aeb5c2 false "7 more"
+text 48 767 Small aeb5c2 false "4 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
@@ -647,7 +647,7 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 48 767 Small aeb5c2 false "7 more"
+text 48 767 Small aeb5c2 false "4 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
@@ -735,7 +735,7 @@ text 48 653 Main d8dee9 false "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 48 767 Small aeb5c2 false "7 more"
+text 48 767 Small aeb5c2 false "4 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
@@ -821,7 +821,7 @@ text 48 653 Main d8dee9 true "computer name"
 text 328 657 Small 88c0d0 false "ada-desk"
 text 48 697 Main d8dee9 false "speed"
 text 328 701 Small aeb5c2 false "1000 Mb/s"
-text 48 767 Small aeb5c2 false "7 more"
+text 48 767 Small aeb5c2 false "4 more"
 fill 24 786 552 1 4c525e
 text 24 803 Small d8dee9 false "back"
 fill 60 800 37 21 4c525e
