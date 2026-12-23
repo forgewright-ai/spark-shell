@@ -3851,6 +3851,24 @@ msgstr "o dispositivo foi pareado; o cancelamento interrompeu a confiança e a c
 msgid "choose a Bluetooth device first"
 msgstr "escolha primeiro um dispositivo Bluetooth"
 
+msgid "allow the chosen device to use service %s?"
+msgstr "permitir que o dispositivo escolhido use o serviço %s?"
+
+msgid "allow pairing with the chosen device?"
+msgstr "permitir o pareamento com o dispositivo escolhido?"
+
+msgid "type %s on the chosen device"
+msgstr "digite %s no dispositivo escolhido"
+
+msgid "does the chosen device show %s?"
+msgstr "o dispositivo escolhido mostra %s?"
+
+msgid "enter the passkey shown by the chosen device"
+msgstr "digite a chave de acesso mostrada pelo dispositivo escolhido"
+
+msgid "enter the PIN shown by the chosen device"
+msgstr "digite o PIN mostrado pelo dispositivo escolhido"
+
 msgid "bluetooth operation interrupted; refresh the devices"
 msgstr "operação de Bluetooth interrompida; atualize os dispositivos"
 

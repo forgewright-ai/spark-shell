@@ -374,35 +374,35 @@ def pair(address, folder=None, adapter=None, owner=None, expected=None, bus_id=N
 
         @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="s")
         def RequestPinCode(self, path):
-            return self.ask(path, "pin", "Enter the PIN shown by the chosen device")
+            return self.ask(path, "pin", tr("enter the PIN shown by the chosen device"))
 
         @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="u")
         def RequestPasskey(self, path):
-            return dbus.UInt32(self.ask(path, "passkey", "Enter the passkey shown by the chosen device"))
+            return dbus.UInt32(self.ask(path, "passkey", tr("enter the passkey shown by the chosen device")))
 
         @dbus.service.method("org.bluez.Agent1", in_signature="ou", out_signature="")
         def RequestConfirmation(self, path, passkey):
-            self.ask(path, "confirm", "Does the chosen device show %06d?" % passkey)
+            self.ask(path, "confirm", tr("does the chosen device show %s?") % ("%06d" % passkey))
 
         @dbus.service.method("org.bluez.Agent1", in_signature="os", out_signature="")
         def DisplayPinCode(self, path, pin):
             self.check(path)
-            bridge.show("Type %s on the chosen device" % pin)
+            bridge.show(tr("type %s on the chosen device") % pin)
 
         @dbus.service.method("org.bluez.Agent1", in_signature="ouq", out_signature="")
         def DisplayPasskey(self, path, passkey, entered):
             self.check(path)
             # BlueZ repeats this callback for keys already entered; show once.
             if not entered:
-                bridge.show("Type %06d on the chosen device" % passkey)
+                bridge.show(tr("type %s on the chosen device") % ("%06d" % passkey))
 
         @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="")
         def RequestAuthorization(self, path):
-            self.ask(path, "confirm", "Allow pairing with the chosen device?")
+            self.ask(path, "confirm", tr("allow pairing with the chosen device?"))
 
         @dbus.service.method("org.bluez.Agent1", in_signature="os", out_signature="")
         def AuthorizeService(self, path, service):
-            self.ask(path, "confirm", "Allow the chosen device to use service %s?" % service)
+            self.ask(path, "confirm", tr("allow the chosen device to use service %s?") % service)
 
         @dbus.service.method("org.bluez.Agent1", in_signature="", out_signature="")
         def Cancel(self):

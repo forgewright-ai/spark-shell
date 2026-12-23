@@ -7,6 +7,8 @@
   It said it in English.
 - So does the line that says what a step did: a Wi-Fi join, a network,
   VPN, firewall, Bluetooth or drive change, a scan, a file opened.
+- The questions of a Bluetooth pairing (the PIN, the passkey, allow)
+  are asked in Spanish or Portuguese too.
 
 ## v0.234.5
 

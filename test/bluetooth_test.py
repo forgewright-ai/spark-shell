@@ -211,7 +211,7 @@ class NativeAgent(unittest.TestCase):
                 test.assertEqual(native.RequestPinCode(target), "aB12")
                 test.assertEqual(native.RequestPasskey(target), 42)
                 native.DisplayPasskey(target, 42, 0)
-                test.assertEqual(state["display"], "Type 000042 on the chosen device")
+                test.assertEqual(state["display"], "type 000042 on the chosen device")
                 native.Cancel()  # BlueZ dismisses a code after entry; this is not failure.
                 test.assertTrue(state["dismissed"])
                 state["done"]()
