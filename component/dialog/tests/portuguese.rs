@@ -129,3 +129,57 @@ fn the_firewall_page_says_its_rules_and_defaults_in_portuguese() {
         .collect();
     assert_eq!(said, ["entrada|bloqueado|", "sa\u{ed}da|permitido|", "adicionar uma regra||regras"]);
 }
+
+/// The sign-in and lock cards say every word in the language, the PAM question too, and the day in
+/// its order; the session choices and the keys stay on the card however long the words.
+#[test]
+fn the_sign_in_and_lock_cards_speak_portuguese() {
+    use spark_session::auth::Turn;
+    use spark_session::card::{self, Mark};
+    portuguese();
+    let words = |c: &card::Card| -> Vec<String> {
+        c.marks
+            .iter()
+            .filter_map(|m| match m {
+                Mark::Text { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let ask = || Turn::Ask {
+        prompt: "password".into(),
+        shown: false,
+    };
+    let mut l = spark_session::login::Login::new("void", "Void Linux", Some("ada"));
+    l.desktop = true;
+    l.spark = Some(true);
+    l.can_restart = true;
+    l.can_shutdown = true;
+    l.turn(ask());
+    for cols in [card::MIN_WIDTH, card::WIDTH] {
+        let c = card::login(&l, "09:41", cols);
+        let w = words(&c);
+        for want in ["senha", "área de trabalho", "terminal", "pronta", "reiniciar", "desligar"] {
+            assert!(cols < card::WIDTH || w.iter().any(|x| x == want), "{want} on the card: {w:?}");
+        }
+        assert!(
+            !w.iter()
+                .any(|x| ["password", "desktop", "shell", "ready", "restart", "shut down"].contains(&x.as_str())),
+            "{w:?}"
+        );
+        for m in &c.marks {
+            if let Mark::Text { col, text, big: false, .. } = m {
+                assert!(
+                    col + spark_session::auth::cells(text) as f64 <= cols,
+                    "{text:?} at {col} passes a {cols}-cell card"
+                );
+            }
+        }
+    }
+    let mut k = spark_session::lock::Lock::new("ada", "void", "Void Linux");
+    k.touched();
+    k.turn(ask());
+    let w = words(&card::lock(&k, "09:41", card::WIDTH));
+    assert!(w.contains(&"bloqueado".to_string()) && w.contains(&"senha".to_string()), "{w:?}");
+    assert_eq!(spark_dialog::machine::day(3, 11, 23), "quarta-feira, 23 de dezembro");
+}

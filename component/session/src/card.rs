@@ -229,7 +229,7 @@ impl Card {
         match step {
             Step::None | Step::Pending => {}
             Step::Field { prompt, shown: visible, .. } => {
-                self.text(INNER, PROMPT, &cut(prompt, self.room() as usize), Tone::Muted, false);
+                self.text(INNER, PROMPT, &cut(&prompt_said(prompt), self.room() as usize), Tone::Muted, false);
                 self.fill(INNER, FIELD, self.room(), 2.0, Tone::Lit);
                 let room = self.room() as usize - 3;
                 let t = if *visible { tail(shown, room) } else { BULLET.repeat(answer.min(room)) };
@@ -315,6 +315,15 @@ impl Card {
     }
 }
 
+/// PAM's question as the card says it: the plain password question and the card's own in the person's language,
+/// any other in PAM's words (a module's own question is its own).
+fn prompt_said(prompt: &str) -> String {
+    match prompt {
+        "password" | "answer" | crate::lock::VAULT => spark_theme::lang::tr(prompt),
+        _ => prompt.to_string(),
+    }
+}
+
 /// The end of a text that fits `n` cells: a field shows where the typing is.
 fn tail(s: &str, n: usize) -> String {
     let chars: Vec<char> = s.chars().collect();
@@ -339,7 +348,7 @@ pub fn width(cols: f64) -> f64 {
 /// The lock's card, `cols` wide (width()).
 pub fn lock(l: &Lock, clock: &str, cols: f64) -> Card {
     let mut c = Card::ground(cols, LOCK_ROWS);
-    c.band(if l.stage == Stage::Vault { "unlocked" } else { "locked" }, clock);
+    c.band(&spark_theme::lang::tr(if l.stage == Stage::Vault { "unlocked" } else { "locked" }), clock);
     c.title(&l.user, false, false);
     c.sub(&format!("{} \u{b7} {}", l.host, l.distro));
     // an answer PAM shows as typed (a code) is drawn as typed
@@ -389,10 +398,10 @@ pub fn login(l: &Login, clock: &str, cols: f64) -> Card {
         }
         View::Confirm(p) => {
             let (word, says) = match p {
-                Power::Restart => ("restart", spark_theme::lang::tr("type yes to restart")),
-                Power::Shutdown => ("shut down", spark_theme::lang::tr("type yes to shut down")),
+                Power::Restart => (spark_theme::lang::tr("restart"), spark_theme::lang::tr("type yes to restart")),
+                Power::Shutdown => (spark_theme::lang::tr("shut down"), spark_theme::lang::tr("type yes to shut down")),
             };
-            c.band(word, clock);
+            c.band(&word, clock);
             c.title(&l.host, false, false);
             c.sub(&l.distro);
             c.step(
@@ -413,20 +422,26 @@ pub fn login(l: &Login, clock: &str, cols: f64) -> Card {
         c.note(l.note.as_ref());
     }
     if l.desktop && l.view == View::Talk {
-        for (s, name, col) in [(Session::Desktop, "desktop", INNER), (Session::Shell, "shell", INNER + 13.0)] {
+        // the second choice stands after the first's words, however long the language makes them
+        let desktop = spark_theme::lang::tr("desktop");
+        let shell_col = INNER + 13.0_f64.max(cells(&desktop) as f64 + 4.0);
+        let mut end = INNER;
+        for (s, name, col) in [(Session::Desktop, desktop, INNER), (Session::Shell, spark_theme::lang::tr("shell"), shell_col)] {
             let on = l.session == s;
+            let name = cut(&name, (c.cols - INNER - col - 2.0).max(0.0) as usize);
             c.text(col, SESSION, if on { DOT } else { RING }, if on { Tone::Accent } else { Tone::Muted }, false);
-            c.text(col + 2.0, SESSION, name, if on { Tone::Fg } else { Tone::Muted }, false);
+            c.text(col + 2.0, SESSION, &name, if on { Tone::Fg } else { Tone::Muted }, false);
             c.spots.push(Spot {
                 col,
                 row: SESSION,
-                cols: 2.0 + cells(name) as f64,
+                cols: 2.0 + cells(&name) as f64,
                 rows: 1.0,
                 hit: Hit::Session(s),
             });
+            end = col + 2.0 + cells(&name) as f64;
         }
         let arrows = [("\u{2190} \u{2192}", "", Key::Right)];
-        c.keys((c.cols - INNER - Card::keys_width(&arrows)).max(INNER + 21.0), SESSION, &arrows);
+        c.keys((c.cols - INNER - Card::keys_width(&arrows)).max(INNER + 21.0).max(end + GAP), SESSION, &arrows);
     }
     let said: Vec<(&str, String, Key)> = match l.view {
         View::Name if l.user.is_empty() => vec![("Enter", spark_theme::lang::tr("continue"), Key::Enter)],
@@ -459,19 +474,23 @@ pub fn login(l: &Login, clock: &str, cols: f64) -> Card {
     };
     let hint: Vec<(&str, &str, Key)> = said.iter().map(|(k, w, e)| (*k, w.as_str(), *e)).collect();
     c.keys(INNER, LOGIN_HINT, &hint);
+    let mut foot = INNER + 16.0;
     if let Some(ready) = l.spark {
+        let said = spark_theme::lang::tr(if ready { "ready" } else { "off" });
         c.text(INNER, FOOT, if ready { DOT } else { RING }, if ready { Tone::Ok } else { Tone::Muted }, false);
         c.text(INNER + 2.0, FOOT, "spark", Tone::Fg, false);
-        c.text(INNER + 9.0, FOOT, if ready { "ready" } else { "off" }, Tone::Muted, false);
+        c.text(INNER + 9.0, FOOT, &said, Tone::Muted, false);
+        foot = foot.max(INNER + 9.0 + cells(&said) as f64 + GAP);
     }
+    let (restart, shutdown) = (spark_theme::lang::tr("restart"), spark_theme::lang::tr("shut down"));
     let mut power: Vec<(&str, &str, Key)> = vec![];
     if l.can_restart && l.view != View::Confirm(Power::Restart) {
-        power.push(("F11", "restart", Key::F(11)));
+        power.push(("F11", &restart, Key::F(11)));
     }
     if l.can_shutdown && l.view != View::Confirm(Power::Shutdown) {
-        power.push(("F12", "shut down", Key::F(12)));
+        power.push(("F12", &shutdown, Key::F(12)));
     }
-    c.keys((c.cols - INNER - Card::keys_width(&power)).max(INNER + 16.0), FOOT, &power);
+    c.keys((c.cols - INNER - Card::keys_width(&power)).max(foot), FOOT, &power);
     c
 }
 

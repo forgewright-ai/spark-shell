@@ -330,8 +330,8 @@ impl Login {
                 if matches!(self.confirm.to_lowercase().as_str(), "yes" | "si" | "s\u{ed}" | "sim") {
                     self.note = Some(Note::Plain(
                         match p {
-                            Power::Restart => "Restarting.",
-                            Power::Shutdown => "Shutting down.",
+                            Power::Restart => "restarting.",
+                            Power::Shutdown => "shutting down.",
                         }
                         .into(),
                     ));
