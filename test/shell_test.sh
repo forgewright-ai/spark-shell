@@ -12012,15 +12012,17 @@ out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session" 2>&1
 # A tty shows the login ground between sessions, even when color zero of the shell is dark.
 sed "s|@LOGIN_ETC@|${ls_d#/}|g" "$REPO/template/login/session" > "$ls_d/session"
 if "$fixture_python" - "$ls_d" <<'PY'
-import os, pathlib, pty, subprocess, sys
+import os, pathlib, pty, select, subprocess, sys
 root = pathlib.Path(sys.argv[1])
 env = dict(os.environ, XDG_RUNTIME_DIR=str(root/"run"), PATH=str(root/"bin")+":"+os.environ["PATH"])
 for color, prefix in [("fdf6e3", b"\033]P0fdf6e3"), ("2e3440", b"\033]P02e3440"), ("invalid", b"")]:
     (root/"foot.ini").write_text("background="+color+"\n")
     master, slave = pty.openpty()
     try:
-        subprocess.run(["sh", str(root/"session")], env=env, stdout=slave, check=True)
-        assert os.read(master, 128) == prefix + b"\033[2J\033[H\033[?25l"
+        subprocess.run(["sh", str(root/"session")], env=env, stdout=slave, check=True, timeout=30)
+        # bounded: an unbounded read of a session that wrote nothing held macOS's suite 40 min (2026-12-23, twice)
+        got = os.read(master, 128) if select.select([master], [], [], 5)[0] else b"(nothing in 5 s)"
+        assert got == prefix + b"\033[2J\033[H\033[?25l", (color, got)
     finally:
         os.close(master)
         os.close(slave)
