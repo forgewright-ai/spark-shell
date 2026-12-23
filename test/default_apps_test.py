@@ -381,6 +381,23 @@ class Look(Case):
             self.assertNotIn(DARK[0], (self.chrome / name).read_text())
         self.assertEqual((self.chrome.parent / "prefs.js").read_bytes(), prefs)
 
+    def test_open_says_the_app_runs_while_its_colors_change(self):
+        lock = self.chrome.parent / ".parentlock"
+        self.assertFalse(lock.exists())
+        self.assertIs(self.run_verb("wear", colors=LIGHT)["open"], False)
+        self.assertFalse(lock.exists(), "the check makes no lock file")
+        lock.touch()
+        with subprocess.Popen([sys.executable, "-Ic", HOLDER, str(lock)], stdout=subprocess.PIPE) as holder:
+            holder.stdout.readline()
+            said = self.run_verb("wear", colors=DARK)
+            same = self.run_verb("wear", colors=DARK)
+            holder.kill()
+        self.assertEqual((said["did"], said["open"]), ("worn", True))
+        self.assertIn(DARK[0], (self.chrome / "userChrome.css").read_text())
+        self.assertEqual((same["did"], same["open"]), ("none", False), "nothing changed: nothing to say")
+        (self.chrome.parent / "lock").symlink_to(f"127.0.0.1:{os.getpid()}")
+        self.assertIs(self.run_verb("wear", colors=LIGHT)["open"], True)
+
     def test_a_color_that_is_none_changes_nothing(self):
         before = self.picture()
         for bad in ("", "red", "#12345", "#1234567", "#12345g", "#123456;}", "#123456\n"):

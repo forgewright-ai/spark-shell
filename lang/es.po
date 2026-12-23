@@ -12166,8 +12166,10 @@ msgstr "firefox con los colores de tu tema, sin telemetría"
 msgid "thunderbird in the colors of your theme, its telemetry off"
 msgstr "thunderbird con los colores de tu tema, sin telemetría"
 
-msgid "%s: the new colors from the next time it opens"
-msgstr "%s: los nuevos colores desde la próxima vez que se abra"
+msgid "%s: new colors on its next start"
+msgstr "%s: colores nuevos en su próximo inicio"
+msgid "%s and %s: new colors on their next start"
+msgstr "%s y %s: colores nuevos en su próximo inicio"
 msgid "needs spark"
 msgstr "necesita spark"
 

@@ -230,6 +230,24 @@ def closed(fd):
         os.close(lock)
 
 
+def running(fd):
+    """Whether the app has the profile open now, read as closed() reads it and nothing made: its lock link, or its lock
+    file held."""
+    if linked_lock(fd):
+        return True
+    try:
+        lock = os.open(".parentlock", os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=fd)
+    except OSError:
+        return False
+    try:
+        fcntl.lockf(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return True
+    finally:
+        os.close(lock)
+    return False
+
+
 def linked_lock(fd):
     """Whether the profile's lock link names a running process. ADDRESS:+PID was made beside the lock just taken, so
     it is left over; without the plus the link alone is the lock."""
@@ -440,7 +458,9 @@ class Keeper:
         return why
 
     def wear(self):
-        worn, why = [], ""
+        """The look again in each profile that follows; open: one of those changed is in use now, so the app takes the
+        new colors on its next start."""
+        worn, why, opened = [], "", False
         texts = self.dress().files()
         for where, kept in self.record.profiles.items():
             if not kept["follows"]:
@@ -448,14 +468,15 @@ class Keeper:
             try:
                 with self.open(where) as fd:
                     before, kept["files"] = kept["files"], put_look(fd, texts, kept["files"])
-                if kept["files"] != before:
-                    worn.append(where)
+                    if kept["files"] != before:
+                        worn.append(where)
+                        opened = opened or running(fd)
             except FileNotFoundError:
                 why = "gone"
             except Refused as refused:
                 why = str(refused)
         self.record.keep()
-        return {"did": "worn" if worn else "none", "why": why}
+        return {"did": "worn" if worn else "none", "why": why, "open": opened}
 
     def follow(self, on):
         base, path = self.app.profile()

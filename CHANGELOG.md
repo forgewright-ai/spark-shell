@@ -2,6 +2,8 @@
 
 ## vnext
 
+- After a theme change, the receipt names an open firefox or thunderbird.
+  It takes the new colors on its next start.
 - Thunderbird's account setup, add-ons and import pages follow the theme.
   Before, account setup showed a white page with dark fields and buttons.
 

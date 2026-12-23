@@ -16172,6 +16172,16 @@ L theme face argon >/dev/null 2>&1 || :
 grep -q 'font-family: "Monaspace Argon"' "$daf/chrome/userChrome.css" && grep -q 'font-family: "Monaspace Argon"' "$dat/chrome/userChrome.css" && ! grep -q Monaspace "$daf/chrome/userContent.css" \
     && ok "default apps: the desktop's font is in both apps' menus and toolbars as soon as it changes, and in no page" || bad "default apps font" "$(tail -4 "$daf/chrome/userChrome.css")"
 rm -f "$H/lx/fc-list"
+# an open app is named after a change of theme, in its row and in the dialog's receipt; a closed one, or a change that changes nothing, is not
+ln -s "127.0.0.1:$$" "$daf/lock"   # firefox open: its lock link names a running process, as the app makes it; thunderbird closed
+out=$(L theme dracula 2>&1 || :); out2=$(L theme dracula 2>&1 || :)
+mv "$H/lx/python3" "$H/lx/python3.stub"
+PATH=$H/lx:$PATH mcp_person theme "$(pinit spark-dialog)" "$(call 1 theme_palette '{"name":"nord"}')"
+mv "$H/lx/python3.stub" "$H/lx/python3"; rm -f "$daf/lock"
+dar=$(ans 1 | jq -r '.result.structuredContent.receipt // empty')
+printf '%s\n' "$out" | grep -qx 'ok  *look  *firefox: new colors on its next start' && ! printf '%s\n' "$out" | grep -q 'thunderbird:' && ! printf '%s\n' "$out2" | grep -q 'next start' \
+    && case $dar in ?*'. firefox: new colors on its next start') true ;; *) false ;; esac \
+    && ok "default apps: a change of theme names the open app, which takes the new colors on its next start" || bad "default apps open" "$(printf '%s\n' "$out" | grep look) | $(printf '%s\n' "$out2" | grep look) | $dar | $(cut -c1-300 "$H/mcp.err")"
 st=0; out=$(L theme firefox off 2>&1) || st=$?
 [ "$st" = 0 ] && [ "$out" = 'firefox has its own colors from the next time it opens' ] && [ ! -e "$daf/chrome/userChrome.css" ] && [ "$(L theme firefox 2>&1)" = 'firefox follows the theme off' ] \
     && ok "theme firefox off: the look gone, said in one line" || bad "theme firefox off" "st=$st $out"

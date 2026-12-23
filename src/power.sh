@@ -398,8 +398,8 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
         firefox|thunderbird) default_app_step "$_a" "$_arg" ;;
-        theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")" ;;   # an older spelling
-        *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")" ;;   # a palette's name, said by its title
+        theme) rm -f "$TMP/apps.open"; _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")$(default_apps_open_said)" ;;   # an older spelling
+        *) rm -f "$TMP/apps.open"; _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")$(default_apps_open_said)" ;;   # a palette's name, said by its title; an open firefox or thunderbird named
     esac
 }
 panel_act_layout() {   # the layout steps: open, delete, restore, rename, back, new, save, add

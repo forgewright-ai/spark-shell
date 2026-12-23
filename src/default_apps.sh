@@ -78,16 +78,21 @@ default_apps_apply() {   # on's desktop: a profile for each one kept, where the 
     done
     default_apps_wear
 }
-default_apps_wear() {   # the theme's colors again in each profile whose row is on; the apps that changed are named, as an open one takes them when it opens again
+default_apps_wear() {   # the theme's colors again in each profile whose row is on; the open apps whose colors changed are named, in a row and in $TMP/apps.open for the step's receipt
     _daws=''
     [ "$MODE" != dry ] && [ -s "$STATE_DIR/default-apps.json" ] || return 0
     for _daa in $DEFAULT_APPS; do
         default_app_py wear "$_daa" || :
-        [ "$_dad" != worn ] || _daws="$_daws${_daws:+, }$(default_app_name "$_daa")"
+        [ "$_dad" != worn ] || [ "$(printf '%s' "$_daj" | jq -r '.open' 2>/dev/null)" != true ] || _daws="$_daws${_daws:+ }$(default_app_name "$_daa")"
         [ -z "$_daw" ] || row ok look "$(default_app_name "$_daa"): $(default_app_why "$_daw")"
     done
-    [ -z "$_daws" ] || row ok look "$(tl '%s: the new colors from the next time it opens' "$_daws")"
+    [ -n "$_daws" ] || return 0
+    # shellcheck disable=SC2086   # the names, one word each
+    set -- $_daws
+    if [ "$#" = 1 ]; then tl '%s: new colors on its next start' "$1"; else tl '%s and %s: new colors on their next start' "$1" "$2"; fi > "$TMP/apps.open"
+    row ok look "$(cat "$TMP/apps.open")"
 }
+default_apps_open_said() { [ ! -s "$TMP/apps.open" ] || printf '. %s' "$(cat "$TMP/apps.open")"; }   # -> ". firefox: new colors on its next start" after a theme change that reached an open app; nothing else
 default_apps_off() {   # off desktop: the look gone; the apps, their profiles and what is in them stay
     [ -s "$STATE_DIR/default-apps.json" ] || return 0
     for _daa in $DEFAULT_APPS; do
