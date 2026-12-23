@@ -15,7 +15,7 @@
 //! brings the secure keyboard, in its own panel at the foot: the card never
 //! moves for it.
 
-use crate::draw::{Pic, Rgb, Step};
+use crate::draw::{Cell, Pic, Rgb, Step};
 use crate::input;
 use crate::keypad::{
     self,
@@ -364,10 +364,9 @@ fn saver_face(font: &Font, size: (f64, f64), data: &str) -> Option<Vec<Step>> {
 
 /// Idle's actual block clock and date arrive from clock_rows. Only Art has a
 /// plate. This function has no access to the session, input or credentials.
-fn idle_face(font: &Font, h: f64, clock: &str, date: &str, art: bool) -> Vec<Step> {
+/// `y` is the clock's first row: the text clock's row h-7, its date on h-1.
+fn idle_face(cell: Cell, y: f64, clock: &str, date: &str, art: bool) -> Vec<Step> {
     let mut steps = Vec::new();
-    let cell = font.cell;
-    let y = h - 8. * cell.h;
     for (n, line) in clock.lines().take(5).enumerate().chain(std::iter::once((6, date))) {
         let top = y + n as f64 * cell.h;
         if art {
@@ -391,6 +390,24 @@ fn idle_face(font: &Font, h: f64, clock: &str, date: &str, art: bool) -> Vec<Ste
     steps
 }
 
+/// The idle terminal's cell in device pixels: its window over its columns and
+/// rows. None where the text clock would not fit (38 columns, 9 rows).
+fn term_cell(cols: u16, rows: u16, w: u16, h: u16) -> Option<Cell> {
+    (cols >= 38 && rows >= 9).then(|| Cell {
+        w: f64::from(w) / f64::from(cols),
+        h: f64::from(h) / f64::from(rows),
+    })
+}
+
+/// The face at the idle terminal's own size (twice the desktop font): the
+/// scale whose cell is the terminal's, and the font measured for it.
+fn idle_font(lib: &Lib, spec: &str, term: Cell) -> Option<(Font, f64)> {
+    let base = Font::new(lib, spec, 1.0)?;
+    let k = term.h / base.cell.h;
+    base.free(lib);
+    Some((Font::new(lib, spec, k)?, k))
+}
+
 /// Paint a single frame. The login and lock models never connect to greetd,
 /// start a worker, open a window or take input.
 pub fn device_frame(args: &[String]) -> Option<()> {
@@ -398,8 +415,10 @@ pub fn device_frame(args: &[String]) -> Option<()> {
         return None;
     };
     let tty = output == "-" && surface == "idle";
+    let mut term = None;
     let (w, h) = if tty {
         let size = ratatui::crossterm::terminal::window_size().ok()?;
+        term = Some((term_cell(size.columns, size.rows, size.width, size.height)?, f64::from(size.rows)));
         (u32::from(size.width), u32::from(size.height).saturating_sub(6))
     } else {
         let (w, h) = size.split_once('x')?;
@@ -409,7 +428,11 @@ pub fn device_frame(args: &[String]) -> Option<()> {
         return None;
     }
     let lib = Lib::open().ok()?;
-    let font = Font::new(&lib, spec, if surface == "idle" && w >= 900 && h >= 500 { 2.0 } else { 1.0 })?;
+    // the terminal's frame draws in its cells at scale k; a picture, in its own
+    let (font, k) = match term {
+        Some((cell, _)) => idle_font(&lib, spec, cell)?,
+        None => (Font::new(&lib, spec, if surface == "idle" && w >= 900 && h >= 500 { 2.0 } else { 1.0 })?, 1.),
+    };
     let cell = font.cell;
     let pal = Palette::from_env();
     let keyboard = keypad::keyboard_palette(|k| std::env::var(k).ok());
@@ -436,23 +459,33 @@ pub fn device_frame(args: &[String]) -> Option<()> {
             face(&lock, &pal, &keyboard, &clock, (width, height), cell, font.small_cell).0
         }
         "idle" if digits.starts_with('[') => saver_face(&font, (width, height), digits)?,
-        "idle" => idle_face(&font, height, digits, date, saver == "art"),
+        "idle" => match term {
+            Some((t, rows)) => {
+                let c = Cell { w: t.w / k, h: t.h / k };
+                idle_face(c, (rows - 8.) * c.h, digits, date, saver == "art")
+            }
+            None => idle_face(cell, height - 8. * cell.h, digits, date, saver == "art"),
+        },
         _ => return None,
     };
-    let steps = Ground::default().frame((w, h), surface != "idle" || saver == "art", steps);
     if !tty {
+        let steps = Ground::default().frame((w, h), surface != "idle" || saver == "art", steps);
         return paint::png(&lib, &font, w as i32, h as i32, &steps, output).then_some(());
     }
+    // the ground in device pixels, the clock over it in the terminal's cells
+    let ground = Ground::default().frame((w, h), saver == "art", Vec::new());
     let mut data = vec![0; (w * h * 4) as usize];
-    let px = Pixels {
-        data: &mut data,
-        w: w as i32,
-        h: h as i32,
-        stride: w as i32 * 4,
-        scale: 1.,
-    };
-    if !paint::paint(&lib, &font, px, &steps) {
-        return None;
+    for (steps, scale) in [(&ground, 1.), (&steps, k)] {
+        let px = Pixels {
+            data: &mut data,
+            w: w as i32,
+            h: h as i32,
+            stride: w as i32 * 4,
+            scale,
+        };
+        if !paint::paint(&lib, &font, px, steps) {
+            return None;
+        }
     }
     for pixel in data.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
@@ -1333,6 +1366,39 @@ mod tests {
             assert_eq!(l.take_answer().expose(), b"a");
             assert_eq!(activate(&mut l, key(letter), true), None);
             assert!(l.answer.is_empty());
+        }
+    }
+
+    /// The managed idle clock is the text clock's size and place: in a 1920 by 1080 terminal of 120 by 40 cells,
+    /// five rows from row 33 (h-7) at column 3, the date on row 39 (h-1), each glyph a terminal cell tall.
+    #[test]
+    fn the_idle_clock_keeps_the_terminals_cells() {
+        let term = term_cell(120, 40, 1920, 1080).expect("a cell");
+        assert_eq!((term.w, term.h), (16., 27.));
+        assert!(term_cell(37, 40, 1920, 1080).is_none() && term_cell(120, 8, 1920, 1080).is_none());
+        for k in [1., 1.5, 2.] {
+            let c = Cell { w: term.w / k, h: term.h / k };
+            let rows = |art| {
+                idle_face(c, (40. - 8.) * c.h, "1\n2\n3\n4\n5", "monday", art)
+                    .into_iter()
+                    .map(|s| match s {
+                        Step::Text { x, y, .. } => ('t', (x * k).round(), (y * k).round()),
+                        Step::Fill { x, y, h, .. } => ('f', (x * k).round(), ((y + h) * k).round()),
+                        _ => ('?', 0., 0.),
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let text: Vec<_> = [32., 33., 34., 35., 36., 38.].iter().map(|r| ('t', 32., r * 27.)).collect();
+            assert_eq!(rows(false), text, "scale {k}");
+            let plated = rows(true);
+            assert_eq!(plated.iter().filter(|s| s.0 == 't').cloned().collect::<Vec<_>>(), text);
+            assert!(plated.iter().filter(|s| s.0 == 'f').all(|s| s.1 == 16.), "the plate from column 2");
+        }
+        // with the libraries here, the face drawn at that scale is a terminal cell tall
+        let Ok(lib) = Lib::open() else { return };
+        if let Some((font, k)) = idle_font(&lib, "monospace 12", term) {
+            assert!((font.cell.h * k - term.h).abs() <= 1., "{} at {k}", font.cell.h);
+            font.free(&lib);
         }
     }
 
