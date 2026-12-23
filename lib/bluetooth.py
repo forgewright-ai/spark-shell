@@ -18,6 +18,9 @@ import sys
 import time
 import uuid
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
+from spark_lang import tr  # noqa: E402
+
 
 class Rejected(Exception):
     pass
@@ -502,7 +505,7 @@ def main():
             print(json.dumps(result))
             return 0
         except (DeviceFailure, Rejected) as exc:
-            print(json.dumps({"status": getattr(exc, "status", "failed"), "receipt": str(exc)}))
+            print(json.dumps({"status": getattr(exc, "status", "failed"), "receipt": tr(str(exc))}))   # BlueZ is told the English, the person reads the language
         except (KeyboardInterrupt, InterruptedError):
             print(json.dumps({"status": "cancelled" if args.action in ("list", "scan") else "unconfirmed", "receipt": "Bluetooth operation interrupted; refresh the devices"}))
         except Exception:
@@ -520,11 +523,11 @@ def main():
             raise Rejected("choose a Bluetooth device first")
         return pair(args.address, args.bridge)
     except ImportError:
-        print("pairing needs the native Python D-Bus bindings (spark-shell on desktop)", file=sys.stderr)
+        print(tr("pairing needs the native Python D-Bus bindings (spark-shell on desktop)"), file=sys.stderr)
     except (Rejected, OSError) as exc:
-        print(str(exc), file=sys.stderr)
+        print(tr(str(exc)), file=sys.stderr)
     except Exception:
-        print("Bluetooth pairing failed; check the native service and permissions", file=sys.stderr)
+        print(tr("Bluetooth pairing failed; check the native service and permissions"), file=sys.stderr)
     return 1
 
 

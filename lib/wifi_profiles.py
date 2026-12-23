@@ -41,7 +41,7 @@ def why_not(mutable, named, station, security, observer):
 
 class Refused(Exception):
     def __init__(self, message, status="failed", native=""):
-        super().__init__(message)
+        super().__init__(tr(message))   # said in the person's language; code reads the status, never these words
         self.status = status
         self.native = native   # the native error's name, where one told why
 

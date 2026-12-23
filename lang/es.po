@@ -3847,6 +3847,15 @@ msgstr "el dispositivo se emparejó; al cancelar se detuvieron la confianza y la
 msgid "choose a Bluetooth device first"
 msgstr "elige primero un dispositivo Bluetooth"
 
+msgid "Bluetooth pairing failed; check the native service and permissions"
+msgstr "Falló el emparejamiento Bluetooth; revisa el servicio nativo y los permisos"
+
+msgid "pairing needs the native Python D-Bus bindings (spark-shell on desktop)"
+msgstr "el emparejamiento necesita los enlaces D-Bus nativos de Python (spark-shell on desktop)"
+
+msgid "pairing did not finish"
+msgstr "el emparejamiento no terminó"
+
 msgid "the native Bluetooth operation could not be confirmed"
 msgstr "no se pudo confirmar la operación de Bluetooth nativa"
 
@@ -4927,6 +4936,24 @@ msgstr "no se pudieron confirmar las direcciones IPv6 del kernel"
 msgid "the native connection changed during verification"
 msgstr "la conexión nativa cambió durante la verificación"
 
+msgid "the applied %s method or DNS policy could not be confirmed"
+msgstr "no se pudo confirmar el método %s aplicado ni su política de DNS"
+
+msgid "the live %s DNS servers could not be confirmed"
+msgstr "no se pudieron confirmar los servidores DNS %s en uso"
+
+msgid "the live %s gateway could not be confirmed"
+msgstr "no se pudo confirmar la puerta de enlace %s en uso"
+
+msgid "the live %s address could not be confirmed"
+msgstr "no se pudo confirmar la dirección %s en uso"
+
+msgid "the previous %s address is still present"
+msgstr "la dirección %s anterior sigue presente"
+
+msgid "the renewed native DHCP DNS servers could not be confirmed"
+msgstr "no se pudieron confirmar los servidores DNS del DHCP nativo renovado"
+
 msgid "native address attributes changed; recovery leaves them alone"
 msgstr "los atributos de dirección nativos cambiaron; la recuperación los deja como están"
 
@@ -4950,6 +4977,33 @@ msgstr "instala el programa auxiliar de permisos de red nativo con spark-shell o
 
 msgid "the native dhcpcd helper did not answer; inspect its recovery receipt"
 msgstr "el programa auxiliar nativo de dhcpcd no respondió; revisa su recibo de recuperación"
+
+msgid "; the connection changed again, so inspect it in the native manager"
+msgstr "; la conexión cambió otra vez, así que revísala en el gestor nativo"
+
+msgid "; previous profile settings remain"
+msgstr "; se conservan los ajustes anteriores del perfil"
+
+msgid "; previous settings restored"
+msgstr "; se restauraron los ajustes anteriores"
+
+msgid "; recovery receipt %s"
+msgstr "; recibo de recuperación %s"
+
+msgid "the native network operation could not be confirmed"
+msgstr "no se pudo confirmar la operación de red nativa"
+
+msgid "network work stopped; inspect the recovery receipt before retrying"
+msgstr "el trabajo de red se detuvo; revisa el recibo de recuperación antes de reintentar"
+
+msgid "native administrator authentication was denied or no authentication agent is available"
+msgstr "se denegó la autenticación nativa de administrador o no hay un agente de autenticación disponible"
+
+msgid "native administrator authentication was cancelled"
+msgstr "se canceló la autenticación nativa de administrador"
+
+msgid "native dhcpcd permission is required"
+msgstr "se necesita el permiso nativo de dhcpcd"
 
 msgid "the native dhcpcd helper returned an invalid receipt"
 msgstr "el programa auxiliar nativo de dhcpcd devolvió un recibo no válido"
@@ -5481,6 +5535,15 @@ msgstr "la identidad de la activación de VPN nativa cambió"
 
 msgid "the native VPN did not reach its active state; inspect its recovery receipt"
 msgstr "la VPN nativa no llegó a su estado activo; revisa su recibo de recuperación"
+
+msgid "the native VPN credential agent cleanup is unconfirmed"
+msgstr "no se confirmó la limpieza del agente de credenciales de la VPN nativa"
+
+msgid "the native VPN operation could not be confirmed"
+msgstr "no se pudo confirmar la operación de VPN nativa"
+
+msgid "VPN recovery storage is unavailable"
+msgstr "el almacenamiento de recuperación de VPN no está disponible"
 
 msgid "the native VPN activation changed during verification"
 msgstr "la activación de VPN nativa cambió durante la verificación"
@@ -6052,6 +6115,9 @@ msgstr "iwd no puede confirmar WPA3 en una red oculta; elige WPA2 o únete con i
 msgid "iwd takes a passphrase of 8 to 63 characters, not a 64 digit key"
 msgstr "iwd acepta una frase de contraseña de 8 a 63 caracteres, no una clave de 64 dígitos"
 
+msgid "WPA2 needs an 8 to 63 character passphrase or a 64 digit hexadecimal key"
+msgstr "WPA2 necesita una frase de contraseña de 8 a 63 caracteres o una clave hexadecimal de 64 dígitos"
+
 msgid "native Wi-Fi changed; refresh the networks"
 msgstr "el Wi-Fi nativo cambió; actualiza las redes"
 
@@ -6210,6 +6276,9 @@ msgstr "el servicio nativo devolvió una red Wi-Fi distinta"
 
 msgid "the joined Wi-Fi network's removal was not confirmed"
 msgstr "no se confirmó la eliminación de la red Wi-Fi a la que te uniste"
+
+msgid "the joined Wi-Fi network was removed until wpa_supplicant restarts; forget it from the networks to take it out of its file"
+msgstr "la red Wi-Fi a la que te uniste se quitó hasta que wpa_supplicant se reinicie; olvídala desde las redes para quitarla de su archivo"
 
 msgid "the saved networks changed when their file was read again; refresh the networks"
 msgstr "las redes guardadas cambiaron al volver a leer su archivo; actualiza las redes"
@@ -6504,6 +6573,9 @@ msgstr "una contraseña nunca va en la dirección"
 
 msgid "native firewall authentication was cancelled"
 msgstr "se canceló la autenticación del cortafuegos nativo"
+
+msgid "choose a firewall operation and every public argument shown by firewall --help"
+msgstr "elige una operación del cortafuegos y cada argumento público que muestra firewall --help"
 
 msgid "native firewall authentication was denied or no agent is available"
 msgstr "se denegó la autenticación del cortafuegos nativo o no hay un agente disponible"
