@@ -79,7 +79,9 @@ def main():
     def calendar():
         """The calendar from anywhere, its rows read and nothing typed or asked: the words typed next go to its rows."""
         d.shell("desktop", "home", "clock")
-        if not _wait(lambda: page().get("view") == "dest:calendar" and page().get("state") == "ready" and page().get("mode") == "normal", 15):
+        # 45 s: at a cold start the clock section is read three times (its first read, a re-read once it counts stale, an
+        # updated notice's), about 17 s on a loaded Arch runner where 15 cut it twice (2026-12-23)
+        if not _wait(lambda: page().get("view") == "dest:calendar" and page().get("state") == "ready" and page().get("mode") == "normal", 45):
             missed("calendar")
 
     def started(words, name):
