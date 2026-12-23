@@ -12077,6 +12077,9 @@ EOF
     gnone='the kernel has no driver running for this graphics card (8086:fd80)'; gmesa='sway cannot draw on this graphics card with the drivers installed here'
     out=$(GC on login --yes); gheld "$out" 'login       ' "$gnone" && ok "Debian: a graphics card with no kernel driver: the login screen is not turned on, tty1 keeps its console login, and the row names backports" || bad "gpu login" "$out"
     out=$(GC quiet boot on --yes); gheld "$out" 'quiet       ' "$gnone" && ok "Debian: nor is a quiet boot, whose words and menu are the way back" || bad "gpu boot" "$out"
+    mkdir -p "$H/root/etc/default/grub.d"; gq=$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg; printf 'GRUB_TIMEOUT=0\nGRUB_TIMEOUT_STYLE=hidden\n' > "$gq"
+    out=$(GC quiet boot on --yes); grep -qx 'GRUB_TIMEOUT=2' "$gq" && ! printf '%s\n' "$out" | grep -q 'not turned on' && ok "Debian: a boot already quiet, with no wait at the menu, still gets its two seconds on such a card" || bad "gpu boot on already" "$out $(cat "$gq")"
+    rm -rf "$H/root/etc/default/grub.d"
     GC check | grep -qxF "FAIL   graphics     $gnone -- $gfix" && ok "check: a card with no driver is a FAIL with what to install" || bad "gpu check" "$(GC check | grep graphics)"
     mkdir -p "$gc/drm/card0" "$H/dev/dri"; : > "$H/dev/dri/renderD128"; cp "$H/.local/bin/sway" "$H/sway.keep"
     printf '#!/bin/sh\necho "$WLR_BACKENDS $WLR_RENDERER $WLR_RENDER_DRM_DEVICE" >> "$HOME/gpu.log"\necho "[ERROR] [sway/server.c:143] Failed to create renderer" >&2\nexit 1\n' > "$H/.local/bin/sway"; cp "$H/.local/bin/sway" "$H/lx/sway"

@@ -133,6 +133,14 @@ boot_quiet() {   # boot_quiet SHAPE -- is every trace of a quiet boot in place?
         *) return 1 ;;
     esac
 }
+boot_on() {   # boot_on SHAPE -- is a quiet boot of spark-shell's there, also one from an older version?
+    case $1 in
+        grub) [ -e "$ROOT/$GRUB_DROPIN" ] ;;
+        void) [ -n "$(marked "$ROOT/etc/default/grub" "$QUIET_MARK")" ] ;;
+        uki) [ -e "$ROOT/$CMDLINE_DROPIN" ] ;;
+        *) return 1 ;;
+    esac
+}
 boot_kind() { if [ "$1" = uki ]; then echo uki; else echo grub; fi; }
 loader_timeout() {   # loader_timeout N -- systemd-boot's menu wait, the file's first copy kept (root reads under /boot)
     _lc=$ROOT/$LOADER_CONF
@@ -156,7 +164,7 @@ boot_apply() {
         need quiet "boot: the last rebuild failed, run it again (sudo)" && root_ready quiet && boot_rebuilt "$kind" && ok quiet "boot: quiet after a reboot"
         return 0
     fi
-    ! { { desktop_wanted || login_wanted; } && gpu_held quiet; } || return 0   # its words and the menu are the way back
+    ! { ! boot_on "$shape" && { desktop_wanted || login_wanted; } && gpu_held quiet; } || return 0   # its words and the menu are the way back; one that is quiet already gets its two seconds
     changes=$((changes + 1))
     case $shape in
         grub) need quiet "boot: GRUB drop-in /$GRUB_DROPIN; update-grub (sudo)" || return 0 ;;
