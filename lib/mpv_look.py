@@ -10,7 +10,9 @@ mpv.conf: the OSD's colors and the ground around the video. Subtitles keep mpv's
 video, where no palette is sure to read. A block goes first in its file, so a line of yours below it wins, and an option you set anywhere in the file stays out of it.
 off takes the blocks away. A file that is a link is yours and stays. mpv reads both when it starts.
 """
+import os
 import re
+import stat
 import sys
 from pathlib import Path
 
@@ -110,7 +112,8 @@ def apply(action, mpv_dir, pairs_by_file):
         path = mpv_dir / rel
         if path.is_symlink() or (path.exists() and not path.is_file()):
             continue
-        before = path.read_text(encoding="utf-8") if path.exists() else ""
+        # bytes as they are: a person's line ends and a file in another encoding come back unchanged
+        before = path.read_bytes().decode("utf-8", "surrogateescape") if path.exists() else ""
         # mpv.conf ends a bare value at '#', so a color is quoted there; the OSC's reader takes a value as it stands
         after = merged(before, None if removing else pairs_by_file[rel], '"' if rel == "mpv.conf" else "")
         if after == before:
@@ -125,9 +128,14 @@ def apply(action, mpv_dir, pairs_by_file):
             path.unlink()
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
+        # the file's own mode kept, 0644 for a new one; the new file is made 0600 and given it before the text goes in
+        mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o644
         new = path.with_name(path.name + ".new")
-        new.write_text(after, encoding="utf-8")
-        new.chmod(0o644)
+        new.unlink(missing_ok=True)
+        fd = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        with os.fdopen(fd, "wb") as out:
+            os.fchmod(out.fileno(), mode)
+            out.write(after.encode("utf-8", "surrogateescape"))
         new.replace(path)
     return said
 

@@ -94,6 +94,33 @@ class Files(unittest.TestCase):
         self.assertEqual(sorted(w for _, w in said), ["removed", "removed"])
         self.assertFalse((self.dir / "mpv.conf").exists() or (self.dir / OSC).exists())
 
+    def test_a_0600_crlf_file_comes_back_byte_for_byte_with_its_mode(self):
+        mine = b"# mine\r\nvolume=50\r\n"
+        conf = self.dir / "mpv.conf"
+        conf.write_bytes(mine)
+        conf.chmod(0o600)
+        look.apply("on", self.dir, self.pairs)
+        self.assertEqual(conf.stat().st_mode & 0o777, 0o600, "on keeps the file's own mode")
+        self.assertTrue(conf.read_bytes().endswith(mine))
+        look.apply("off", self.dir, self.pairs)
+        self.assertEqual(conf.read_bytes(), mine)
+        self.assertEqual(conf.stat().st_mode & 0o777, 0o600)
+        self.assertEqual((self.dir / OSC).exists(), False)
+
+    def test_a_new_file_is_0644(self):
+        look.apply("on", self.dir, self.pairs)
+        self.assertEqual((self.dir / "mpv.conf").stat().st_mode & 0o777, 0o644)
+
+    def test_a_latin_1_file_round_trips_and_stops_nothing(self):
+        mine = "# caf\xe9\nvolume=50\n".encode("latin-1")
+        conf = self.dir / "mpv.conf"
+        conf.write_bytes(mine)
+        said = look.apply("on", self.dir, self.pairs)
+        self.assertEqual(sorted(w for _, w in said), ["written", "written"])
+        self.assertTrue(conf.read_bytes().endswith(mine))
+        look.apply("off", self.dir, self.pairs)
+        self.assertEqual(conf.read_bytes(), mine)
+
     def test_a_person_s_own_lines_and_options_stay(self):
         mine = "# mine\nosd-color='#ff0000'\nvolume=50\n[big]\nosd-font-size=60\n"
         (self.dir / "mpv.conf").write_text(mine, encoding="utf-8")
