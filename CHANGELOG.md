@@ -14,6 +14,7 @@
 - Thunderbird's new-account dialog (the account hub) follows the theme.
 - Theme's own on sign-in, lock and idle applies the theme you wear to
   everyone in one step, with no list. Only an administrator can change it.
+- Sign-in refuses a theme whose text would not read on its background.
 
 ## v0.235.1
 

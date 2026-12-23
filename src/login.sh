@@ -302,13 +302,14 @@ device_stage_own() {   # device_stage_own NAME [colors] -- a theme outside the c
     export DEVICE_ART HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED
 }
 # device_own_png PICTURE -> a PNG of it the root step takes: the picture itself, else drawn by rsvg-convert (pic_drawn)
-# to fit 3840 by 2160, or 2160 by 3840 when it stands, and kept with the thumbnails until the picture changes; never
+# to fit 3840 by 2160, or 2160 by 3840 when it stands, and kept with the thumbnails by its path, size and time; never
 # through a link. A JPEG of a cinematic work is 4 MB; its PNG at 3840 by 2160 is 5 to 13 MB
 device_own_png() {
     [ -f "$1" ] && [ ! -L "$1" ] || return 1
     ! device_picture "$1" "$TMP/device-own.check" || { printf '%s' "$1"; return 0; }
-    _dop=$THUMB_DIR/device-$(printf '%s' "$1" | cksum | cut -d' ' -f1).png
-    if [ ! -f "$_dop" ] || [ -n "$(find "$1" -newer "$_dop" 2>/dev/null)" ]; then
+    _dok=$(python3 -I -c 'import os, sys; s = os.stat(sys.argv[1]); print(sys.argv[1], s.st_size, s.st_mtime_ns)' "$1") || return 1
+    _dop=$THUMB_DIR/device-$(printf '%s' "$_dok" | cksum | cut -d' ' -f1).png   # its path, size and time: a picture put back with an older date is drawn again
+    if [ ! -f "$_dop" ]; then
         _dob=$(python3 -I "$REPO/lib/look.py" picture "$1" 2>/dev/null | awk 'NR == 1 && $2 > 0 && $3 > 0 {
             bw = $2 >= $3 ? 3840 : 2160; bh = $2 >= $3 ? 2160 : 3840; s = bw / $2; if (bh / $3 < s) s = bh / $3; if (s > 1) s = 1
             w = int($2 * s); h = int($3 * s); if (w > 0 && h > 0) printf "%dx%d", w, h }')
@@ -351,7 +352,11 @@ device_apply() (
                    "$HEX_BG $HEX_FG $HEX_ACCENT $HEX_MUTED $HEX_ANSI_1 $HEX_ANSI_2 $HEX_ANSI_3 $PANEL_BG $PANEL_HI $PANEL_BAND $PANEL_MUTED" < "${DEVICE_ART:-/dev/null}" ;;
         *) /usr/bin/sudo -- /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" < "${DEVICE_ART:-/dev/null}" ;;
     esac || {
-        [ "$?" != 3 ] || echo "$(tl 'could not save system appearance.')"; exit 1; }
+        case $? in
+            3) echo "$(tl 'could not save system appearance.')" ;;
+            4) echo "$(tl "the theme's text is too close to its background for sign-in")" ;;
+        esac
+        exit 1; }
     device_read "/$LOGIN_ETC"
     [ "$DEVICE_CHOICE" = "$1" ]
 )

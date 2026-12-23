@@ -31,6 +31,25 @@ def publish(folder, name, data):
 
 
 OWN_BYTES = 16777216
+# Text on the ground and on the cards: 4.5 to 1 (WCAG AA). The bundled
+# palettes' lowest is 5.16 (Solarized Light's text on its cards).
+LEGIBLE = 4.5
+PICTURES = re.compile(r"[0-9a-f]{64}\.png")
+
+
+class Unreadable(ValueError):
+    pass
+
+
+def contrast(a, b):
+    def luminance(color):
+        def channel(value):
+            value /= 255
+            return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
+        r, g, b = (int(color[i:i + 2], 16) for i in (0, 2, 4))
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    x, y = sorted((luminance(a), luminance(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
 
 
 def own_picture(picture):
@@ -54,6 +73,9 @@ def commit(folder, choice, expected, picture, own=None):
         if not re.fullmatch(r"own\.[A-Za-z0-9_-]{1,40}", choice) or own is None \
                 or not re.fullmatch(r"[0-9a-f]{6}(?: [0-9a-f]{6}){10}", own):
             raise ValueError("invalid palette")
+        roles = own.split()
+        if min(contrast(roles[1], roles[0]), contrast(roles[1], roles[7])) < LEGIBLE:
+            raise Unreadable("text too close to its ground")
         colors, digest = own, "-"
         if picture:
             own_picture(picture)
@@ -97,6 +119,13 @@ def commit(folder, choice, expected, picture, own=None):
         # Single commit point. Previous art remains available to in-flight readers.
         publish(folder, "appearance", f"{choice} {colors} {digest}\n".encode("ascii"))
         os.fsync(fd)
+        # Keep the picture in use and the one before it, for a reader
+        # already in flight; no other picture stays readable here.
+        before = current.split()[-1].decode("ascii", "replace") if current.split() else ""
+        for name in os.listdir(fd):
+            if PICTURES.fullmatch(name) and name not in (digest + ".png", before + ".png"):
+                os.unlink(name, dir_fd=fd)
+        os.fsync(fd)
     finally:
         os.close(fd)
 
@@ -110,5 +139,7 @@ if __name__ == "__main__":
         if os.geteuid() != 0 or len(sys.argv) not in (3, 4):
             raise ValueError("administrator required")
         commit(root, sys.argv[1], sys.argv[2], sys.stdin.buffer.read(OWN_BYTES + 1), *sys.argv[3:])
+    except Unreadable:
+        sys.exit(4)   # the text would not read on its ground: said in the person's language too
     except (OSError, StopIteration, ValueError):
         sys.exit(3)   # spark-shell says it, in the person's language: root reads no catalog

@@ -169,6 +169,60 @@ device_stage_own "$2" && printf '%s\n%s\n' "$DEVICE_ART" "$HEX_BG $HEX_FG $HEX_A
         read = subprocess.check_output(["sh", "-ec", '. "$1"; device_read "$2"; echo "$DEVICE_CHOICE $DEVICE_ART"', "sh",
                                         str(REPO / "template/login/device"), str(folder)], text=True).split()
         self.assertEqual(read, ["own.atlas-awakening", str(folder / f"{digest}.png")])
+        # a picture put back with an older date is drawn again, not taken from the cache
+        mine = home / "config/spark-shell/themes/mine"
+        mine.mkdir(parents=True)
+        shutil.copy(REPO / "gallery/theme/nord.env", mine / "palette.env")
+        (mine / "look.env").write_text("FORMAT=2\nPICTURE=p.jpg\n")
+        shutil.copy(REPO / "gallery/core/atlas-awakening/atlas-awakening-landscape-1.jpg", mine / "p.jpg")
+        stage_mine = stage.replace(". \"$REPO/src/palette.sh\";", 'CONFIG_DIR=$HOME/config/spark-shell; . "$REPO/src/palette.sh";')
+        first = Path(subprocess.check_output(["sh", "-c", stage_mine, "sh", str(REPO), "mine"], env=env, text=True, timeout=120).split()[0]).read_bytes()
+        when = (mine / "p.jpg").stat().st_mtime - 86400
+        shutil.copy(REPO / "gallery/core/mars-conquest/mars-conquest-landscape-1.jpg", mine / "p.jpg")
+        os.utime(mine / "p.jpg", (when, when))
+        second = Path(subprocess.check_output(["sh", "-c", stage_mine, "sh", str(REPO), "mine"], env=env, text=True, timeout=120).split()[0]).read_bytes()
+        self.assertNotEqual(hashlib.sha256(first).digest(), hashlib.sha256(second).digest())
+
+    def test_only_the_picture_in_use_and_the_one_before_stay(self):
+        import runpy
+        commit = runpy.run_path(str(REPO / "template/login/apply.py"))["commit"]
+        folder = self.home / "login"
+        folder.mkdir()
+        shutil.copy(REPO / "template/login/catalog", folder / "catalog")
+        (folder / "notes.png").write_bytes(b"not a picture of ours")
+        own = " ".join(next(line for line in (REPO / "template/login/catalog").read_text().splitlines() if line.startswith("nord ")).split()[1:12])
+        pictures = [tiny_png(n, 1) for n in (1, 2, 3)]
+        for picture in pictures:
+            commit(folder, "own.mine", hashlib.sha256((folder / "appearance").read_bytes() if (folder / "appearance").exists() else b"").hexdigest(),
+                   picture, own)
+        kept = sorted(p.name for p in folder.glob("*.png"))
+        self.assertEqual(kept, sorted([hashlib.sha256(p).hexdigest() + ".png" for p in pictures[1:]] + ["notes.png"]))
+        commit(folder, "colors.nord", hashlib.sha256((folder / "appearance").read_bytes()).hexdigest(), b"")
+        self.assertEqual(sorted(p.name for p in folder.glob("*.png")), sorted([hashlib.sha256(pictures[2]).hexdigest() + ".png", "notes.png"]))
+
+    def test_a_palette_whose_text_does_not_read_is_refused(self):
+        import runpy
+        helper = runpy.run_path(str(REPO / "template/login/apply.py"))
+        commit, unreadable = helper["commit"], helper["Unreadable"]
+        folder = self.home / "login"
+        folder.mkdir()
+        shutil.copy(REPO / "template/login/catalog", folder / "catalog")
+
+        def mix(a, b, p):   # panel_load's hex_mix: the cards' ground is the text 9 percent into the ground
+            return "".join("%02x" % (int(a[i:i + 2], 16) + int((int(b[i:i + 2], 16) - int(a[i:i + 2], 16)) * p / 100)) for i in (0, 2, 4))
+        walked = 0
+        for path in sorted(list((REPO / "gallery/theme").glob("*.env")) + list((REPO / "gallery/core").glob("*/palette.env"))):
+            keys = dict(line.split("=", 1) for line in path.read_text().splitlines() if line.startswith("THEME_"))
+            bg, fg = (keys["THEME_" + k].strip('"#').lower() for k in ("BG", "FG"))
+            roles = [bg, fg] + ["808080"] * 5 + [mix(bg, fg, 9)] + ["808080"] * 3
+            state = folder / "appearance"
+            commit(folder, "own.walk", hashlib.sha256(state.read_bytes() if state.exists() else b"").hexdigest(), b"", " ".join(roles))
+            walked += 1
+        self.assertGreater(walked, 30)
+        version = hashlib.sha256((folder / "appearance").read_bytes()).hexdigest()
+        for roles in (["777777"] * 11, ["ffffff", "eeeeee"] + ["000000"] * 9, ["000000", "ffffff"] + ["000000"] * 5 + ["f0f0f0"] + ["000000"] * 3):
+            with self.assertRaises(unreadable):
+                commit(folder, "own.flat", version, b"", " ".join(roles))
 
 
 if __name__ == "__main__":
