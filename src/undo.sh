@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- undo: the step and its journal
-# reads: ANIMATION_NAMES BAR_FULL BAR_SYS CONFIG FONT_FACES GLYPH_FAMILIES KB_RE KEPT_LAYOUTS LAYOUTS_DIR LAYOUT_LAST MODE OS REPO ROOT STATE_DIR TAB THEME_COLOR_WORDS TMP US WALL_NAMES WORDS_TAKE YES
+# reads: ANIMATION_NAMES BAR_FULL BAR_SYS CONFIG FONT_FACES GLYPH_FAMILIES KB_RE KEPT_LAYOUTS LAYOUTS_DIR LAYOUT_LAST MODE NL OS REPO ROOT STATE_DIR TAB THEME_COLOR_WORDS TMP US WALL_NAMES WORDS_TAKE YES
 pair_row() { printf '%s\t%s\n' "$1" "$2"; }   # pair_row COMMAND WORDS -> one receipt line: the command, then what the person reads
 panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORDS" that takes the step back, or nothing
     _p=$1; _a=$2; shift 2; _arg=$*
@@ -203,19 +203,37 @@ time_auto_set() {   # time_auto_set on|off -- the native sync turned on (it sync
     if [ "$(init_shape)" = systemd ] && command -v timedatectl >/dev/null 2>&1; then
         if [ "$1" = on ]; then root_do timedatectl set-ntp true; else root_do timedatectl set-ntp false; fi; return
     fi
-    for _tas in $time_auto_services; do
-        if [ "$1" = on ]; then
+    # runit: off keeps each service it takes down, with its link's target, so on brings back those and no other
+    _tar=$STATE_DIR/time-services
+    if [ "$1" = on ]; then
+        _tad=''
+        [ ! -f "$_tar" ] || while IFS=$TAB read -r _tas _tat; do
+            case " $time_auto_services " in *" $_tas "*) ;; *) continue ;; esac
+            case $_tat in "$ROOT/etc/sv/$_tas"|"/etc/sv/$_tas") ;; *) continue ;; esac   # a service's own folder, nothing else
             [ -d "$ROOT/etc/sv/$_tas" ] || continue
-            root_do mkdir -p "$ROOT/var/service" || return 1
-            [ -e "$ROOT/var/service/$_tas" ] || root_do ln -s "$ROOT/etc/sv/$_tas" "$ROOT/var/service/$_tas" || return 1
-            root_do sv up "$ROOT/var/service/$_tas" >/dev/null 2>&1 || :   # runit starts a new link by itself too
-            return 0
-        fi
-        [ -e "$ROOT/var/service/$_tas" ] || continue
+            time_auto_link "$_tas" "$_tat" || return 1; _tad=1
+        done < "$_tar"
+        rm -f "$_tar"
+        [ -z "$_tad" ] || return 0
+        for _tas in $time_auto_services; do   # nothing kept: the first one installed
+            [ -d "$ROOT/etc/sv/$_tas" ] || continue
+            time_auto_link "$_tas" "$ROOT/etc/sv/$_tas"; return
+        done
+        return 1
+    fi
+    _tak=''
+    for _tas in $time_auto_services; do
+        [ -e "$ROOT/var/service/$_tas" ] || [ -L "$ROOT/var/service/$_tas" ] || continue
+        _tak="$_tak$_tas$TAB$(readlink "$ROOT/var/service/$_tas" 2>/dev/null || printf '%s' "$ROOT/etc/sv/$_tas")$NL"
         root_do sv down "$ROOT/var/service/$_tas" >/dev/null 2>&1 || :
         root_do rm -f "$ROOT/var/service/$_tas" || return 1
     done
-    [ "$1" = off ]
+    [ -z "$_tak" ] || { mkdir_private "$STATE_DIR" && printf '%s' "$_tak" > "$_tar.new" && mv -f "$_tar.new" "$_tar"; } || :
+}
+time_auto_link() {   # time_auto_link NAME TARGET -- the runit service NAME on, its link to TARGET, as root
+    root_do mkdir -p "$ROOT/var/service" || return 1
+    [ -e "$ROOT/var/service/$1" ] || root_do ln -s "$2" "$ROOT/var/service/$1" || return 1
+    root_do sv up "$ROOT/var/service/$1" >/dev/null 2>&1 || :   # runit starts a new link by itself too
 }
 time_set_now() {   # time_set_now STAMP -- the system clock and the hardware clock set to STAMP (YYYY-MM-DD HH:MM:SS), as root
     if [ "$(init_shape)" = systemd ] && command -v timedatectl >/dev/null 2>&1; then root_do timedatectl set-time "$1"; return; fi   # it writes the hardware clock too

@@ -16426,6 +16426,15 @@ printf '%s' "$out" | grep -qx 'clock synced by chrony' && [ "$(cat "$HOME/chrony
     && ok "time: native sync is read from chrony with no name lookup (-n), once a minute: a lookup that times out held every clock row 5 s (#97)" || bad "time sync" "$out $(cat "$HOME/chronyc.args" 2>&1)"
 L desktop time zone Etc/UTC --yes --dry-run >/dev/null
 [ "$(readlink "$H/root/etc/localtime")" = "$H/root/usr/share/zoneinfo/Etc/GMT" ] && ok "time: dry-run does not change the native zone" || bad "time dry-run"
+# runit with two sync services installed: off takes down the one enabled, and on brings back that one, its link as it was
+mkdir -p "$H/root/etc/sv/chronyd" "$H/root/etc/sv/ntpd" "$H/root/var/service"; ln -s "$H/root/etc/sv/ntpd" "$H/root/var/service/ntpd"
+L panel clock auto off >/dev/null 2>&1 || :; _tso=$(ls "$H/root/var/service")
+L panel clock auto on >/dev/null 2>&1 || :
+[ -z "$_tso" ] && [ "$(readlink "$H/root/var/service/ntpd")" = "$H/root/etc/sv/ntpd" ] && [ ! -e "$H/root/var/service/chronyd" ] && [ ! -e "$HOME/.local/state/spark-shell/time-services" ] \
+    && ok "time: on runit, set automatically off then on brings back the service off took down, not the first one installed" || bad "time runit services" "$_tso | $(ls -l "$H/root/var/service" 2>&1)"
+rm -f "$H/root/var/service/ntpd"; L panel clock auto on >/dev/null 2>&1 || :
+[ "$(readlink "$H/root/var/service/chronyd")" = "$H/root/etc/sv/chronyd" ] && [ ! -e "$H/root/var/service/ntpd" ] \
+    && ok "time: on runit with nothing kept, set automatically on enables the first sync service installed" || bad "time runit first" "$(ls -l "$H/root/var/service" 2>&1)"
 rm -rf "$H"
 
 # Bluetooth uses the native services. Dry-run writes nothing; a service
