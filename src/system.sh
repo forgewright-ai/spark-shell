@@ -312,7 +312,7 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
     _tsk=$(spark_bin); _tskv=''; [ -z "$_tsk" ] || _tskv=$("$_tsk" --version 2>/dev/null | sed -n 's/.*spark \([0-9][0-9.]*\).*/\1/p' | head -1)
     printf 'desktop\t%s\t%s\ndesktop\tscreens\t%s\ndesktop\tspark-shell\t%s\ndesktop\tspark-dialog\t%s\ndesktop\tspark\t%s\n' "$(tl 'sway')" "$_tss" "$_tso" "$(system_release)" "$(system_dialog_version)" "$_tskv"
 }
-system_release() { _srl=$(panel_version); if [ -n "$_srl" ]; then printf 'v%s\n' "$_srl"; else printf 'no release named\n'; fi; }   # -> vX.Y.Z, or no release named (v0.182 to v0.235.1 printed the number twice)
+system_release() { _srl=$(panel_version); if [ -n "$_srl" ]; then printf 'v%s\n' "$_srl"; else tl 'no release named'; echo; fi; }   # -> vX.Y.Z, or no release named (v0.182 to v0.235.1 printed the number twice)
 system_dialog_version() { _tdv=$(sed -n 's/^version = "\(.*\)"$/v\1/p' "$REPO/component/dialog/Cargo.toml" 2>/dev/null | head -1); printf '%s\n' "$_tdv"; }   # -> the dialog's version as Cargo.toml pins it
 system_details_page() {   # -> the details' page: the machine's facts in three groups, then copy details
     system_details_facts | scrub_text | system_rows_of | jq -c --arg sep "$PANEL_SEP" --slurpfile T "$(lang_json)" '
