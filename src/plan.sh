@@ -187,7 +187,7 @@ plan_end() {   # after the screen: one line of what was set up, then the one nex
         [ "$YES" = 0 ] && plan_restart_can || return 0   # --yes asks nothing
         printf '%s' "$(tl 'restart now? [Y/n] ')"
         IFS= read -r _per || { echo; return 0; }
-        case $_per in ''|y|Y|yes|Yes|s|S|si|sim|Sim) power_now restart ;; esac
+        if [ -z "$_per" ] || answer_yes "$_per"; then power_now restart; fi
     elif desktop_wanted && ! wm_session; then echo "$(tl 'Log out and log in on the first console (tty1) to start the desktop.')"
     else echo "$(tl 'open a new shell (exec $SHELL): it reads your new shell files')"; fi
 }

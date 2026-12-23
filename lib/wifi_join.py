@@ -29,7 +29,10 @@ WAIT = 28  # NetworkManager gives a network 25 seconds, then gives it up: wait f
 
 
 def receipts():
-    return Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))) / "spark-shell/wifi"
+    base = os.environ.get("XDG_STATE_HOME") or ""
+    if not os.path.isabs(base):   # empty or relative is unset: never a folder under where this ran
+        base = str(Path.home() / ".local/state")
+    return Path(base) / "spark-shell/wifi"
 
 
 def load(folder, token):

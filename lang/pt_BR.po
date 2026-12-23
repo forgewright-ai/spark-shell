@@ -3947,6 +3947,9 @@ msgstr "a identidade da interface nativa não está disponível; atualize suas c
 msgid "the native network owner changed; refresh its settings"
 msgstr "o responsável pela rede nativa mudou; atualize suas configurações"
 
+msgid "this system hides other accounts' processes, so dhcpcd's settings cannot be read here"
+msgstr "este sistema oculta os processos de outras contas, então as configurações do dhcpcd não podem ser lidas aqui"
+
 msgid "the native network socket is not root owned"
 msgstr "o socket de rede nativo não pertence ao root"
 
@@ -6049,6 +6052,9 @@ msgstr "um perfil iwd salvo para esta rede existe de novo; ele foi preservado"
 
 msgid "iwd cannot confirm WPA3 on a hidden network; choose WPA2 or join it with iwctl"
 msgstr "o iwd não consegue confirmar WPA3 em uma rede oculta; escolha WPA2 ou entre nela com o iwctl"
+
+msgid "iwd takes a passphrase of 8 to 63 characters, not a 64 digit key"
+msgstr "o iwd aceita uma frase secreta de 8 a 63 caracteres, não uma chave de 64 dígitos"
 
 msgid "native Wi-Fi changed; refresh the networks"
 msgstr "o Wi-Fi nativo mudou; atualize as redes"

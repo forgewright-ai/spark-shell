@@ -6485,6 +6485,10 @@ _rso() { env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK "$@" sh -c ". '$REPO/test
 _rs="$(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs1:$H/rs0:$PATH")"
 _rs="$_rs $(_rso SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs2:$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both WAYLAND_DISPLAY=wayland-1 REPO="$REPO" PATH="$H/rs0:$PATH") $(_rso SPARK_SHELL_TEST_TTY=both SWAYSOCK=/nonexistent/sway.sock REPO="$REPO" PATH="$H/rs0:$PATH")"
 [ "$_rs" = 'offer none none none none none' ] && ok "restart offer: made at a terminal on both ends; not through a pipe, as root, with a second session logged in, or in a graphical session" || bad "restart offer" "$_rs"
+# its answer is read as every typed yes is: a bare Enter, or yes in the language the person reads, in any case; another word restarts nothing
+_rsa() { printf '%b\n' "$1" | env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK SPARK_SHELL_TEST_TTY=both REPO="$REPO" PATH="$H/rs0:$PATH" sh -c ". '$REPO/test/lang_fixture.sh'; . '$REPO/src/compositor.sh'; . '$REPO/src/setup.sh'; . '$REPO/src/plan.sh'; YES=0; plan_parts_said() { :; }; login_wanted() { :; }; power_now() { echo \"ran \$1\"; }; plan_end" 2>&1 | grep -c 'ran restart$' || :; }
+_rs="$(_rsa SIM) $(_rsa Si) $(_rsa 's\0303\0255') $(_rsa YES) $(_rsa sim) $(_rsa '') $(_rsa n) $(_rsa nao)"
+[ "$_rs" = '1 1 1 1 1 1 0 0' ] && ok "restart offer: SIM, Si, si with its accent and YES restart as sim and a bare Enter do; n and another word do not" || bad "restart offer answer" "$_rs"
 
 rm -f "$H/sudo.log"
 fresh
@@ -11957,6 +11961,18 @@ else
     _ko=$(LC on login --yes 2>&1 || :)
     [ "$(grep -c 'pam_gnome_keyring' "$H/root/etc/pam.d/greetd")" = 2 ] && printf '%s\n' "$_ko" | grep -q '^Nothing to do$' \
         && ok "Void: on login again adds no second pair of keyring lines: Nothing to do" || bad "login keyring twice" "$_ko $(cat "$H/root/etc/pam.d/greetd")"
+    # login_state_apply alone, on a root that is no test's: a chown that failed is run again by the next on login, and a folder that is the account's is left
+    mkdir -p "$H/lst"; cat > "$H/lst.sh" <<'EOF'
+REPO=$1; S=$2; . "$REPO/src/login.sh"
+ROOT=''; LOGIN_STATE=${S#/}/state; LOGIN_ACCOUNT=no-such-account
+need() { :; }; login_root() { :; }; ok() { printf 'ok '; }; row() { printf 'todo '; }
+root_do() { echo "$1" >> "$S/log"; case $1 in chown) [ ! -e "$S/refused" ] ;; *) "$@" ;; esac; }
+: > "$S/refused"; login_state_apply; rm -f "$S/refused"; login_state_apply
+LOGIN_ACCOUNT=$(id -un); login_state_apply; paste -sd ' ' "$S/log"
+EOF
+    _ko=$(sh "$H/lst.sh" "$REPO" "$H/lst" 2>&1) || :
+    [ "$_ko" = 'todo ok mkdir chown mkdir chown' ] && ok "on login: a folder of the login screen left root's by a chown that failed is handed over by the next run; one that is the account's is left" || bad "login state chown again" "$_ko"
+    rm -rf "$H/lst" "$H/lst.sh"
     printf '#%%PAM-1.0\nauth include system-auth\n' > "$H/root/etc/pam.d/greetd"; printf '#%%PAM-1.0\nauth required pam_unix.so\nauth optional pam_gnome_keyring.so\n' > "$H/root/etc/pam.d/system-auth"
     rm -f "$le/keyring.pam" "$le/greeter.pam" "$H/root/etc/pam.d/greetd-greeter"
     _ko=$(LC on login --dry-run 2>&1 || :); _kd=$_ko; _ko=$(LC on login --yes 2>&1 || :)
@@ -12561,6 +12577,30 @@ _oo=$(sh "$H/ours.sh" "$REPO" 2>&1) || :
 [ "$_oo" = 'yes hashed | link no | longer no | same size no hashed | placed yes hashed | changed no hashed ' ] \
     && ok "a moving picture is ours by its size, then its sha256: one of no listed size is refused unread, a link too, and the copy put in place is judged itself" || bad "gallery_ours" "$_oo"
 rm -rf "$H/ours" "$H/ours.sh" "$H/ours.again"
+# desktop network address alone, lib/network.py a stub: a plain interface name is asked of show (show6 for ipv6) and the
+# connection it names, never the plain name, goes to the check and to the change
+mkdir -p "$H/nw/lib"; cat > "$H/nw/lib/network.py" <<'EOF'
+import json, sys
+words = sys.argv[3:]
+with open(sys.argv[2] + ".log", "a") as log:
+    log.write(" ".join(words) + "\n")
+if words[0] in ("show", "show6"):
+    print(json.dumps({"target": ("net6:" if words[0] == "show6" else "net:") + words[1] + ":u1"}))
+elif words[0] != "--check":
+    print(json.dumps({"receipt": "changed"}))
+EOF
+cat > "$H/nw.sh" <<'EOF'
+REPO=$1; for m in "$REPO"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load
+REPO=$2; OS=Linux; MODE=act; YES=1; STATE_DIR=$TMP/state; BAR_SYS=$TMP/sys; PANEL_JOURNAL=off; REFUSE_AS=desktop
+mkdir -p "$STATE_DIR" "$BAR_SYS"
+layout_network address eth0 192.0.2.5/24 192.0.2.1; layout_network ipv6 address eth0 2001:db8::5/64 none
+layout_network address net:eth1:u2 192.0.2.6/24 none
+paste -sd '|' "$STATE_DIR/network.log"; rm -rf "$TMP"
+EOF
+_nw=$(sh "$H/nw.sh" "$REPO" "$H/nw" 2>&1 | paste -sd '~' -) || :
+[ "$_nw" = 'changed~changed~changed~show eth0|--check address net:eth0:u1 192.0.2.5/24 192.0.2.1|address net:eth0:u1 192.0.2.5/24 192.0.2.1|show6 eth0|--check address net6:eth0:u1 2001:db8::5/64 none|address net6:eth0:u1 2001:db8::5/64 none|--check address net:eth1:u2 192.0.2.6/24 none|address net:eth1:u2 192.0.2.6/24 none' ] \
+    && ok "desktop network address: a plain interface name becomes the connection show names (show6 for ipv6) for the check and the change; one named already is not asked again" || bad "network address reference" "$_nw"
+rm -rf "$H/nw" "$H/nw.sh"
 # a theme file (v0.165): export puts NAME.spark-theme in Downloads, its look as a shared theme sets it (no pointer, no text size) and its
 # picture with no metadata; install reads one as data alone (plain files in one folder, of the kinds a theme holds), checks it as the gallery's themes are, and wears it
 _xt=$(sed -n 's/^THEME=//p' "$cfg"); cp "$cfg" "$H/cfg.file"; mkdir -p "$th_dir/shore"; cp "$REPO/gallery/core/atlas-awakening/palette.env" "$th_dir/shore/palette.env"

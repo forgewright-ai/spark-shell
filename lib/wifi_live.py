@@ -609,7 +609,9 @@ def connect(native, folder, target, password, hidden=None):
     if hidden is not None:
         row = wifi_join.hidden_row(row, hidden)
     wifi_join.check(row, password)
-    kept, _ = saving(native)
+    # A join never reads the file again: that ends the current link and every block not yet in the file.
+    kept = str(request(native, "Setting")) != "0" and not opens(native) and loaded(native)
+    unsure = noted("wpa-busy") == {"socket": native.owner}   # an earlier change never finished: this join does not settle it
     before = state(native)
     if before[0] not in STEADY:
         raise Refused("the native Wi-Fi connection is still changing; refresh the networks")
@@ -653,7 +655,8 @@ def connect(native, folder, target, password, hidden=None):
             # the network's, so the machine roams and outlives a replaced router.
             request(native, "SetNetwork", path, "bssid", None)
         settle(native, path, {p: v["enabled"] for p, v in listed.items()})
-        done(native)
+        if not unsure:
+            done(native)
         if kept:
             record["phase"] = "persisting"
             save(folder, token, record)
@@ -672,6 +675,8 @@ def connect(native, folder, target, password, hidden=None):
             if stopped:
                 native.undoing()   # cancelled, or out of time: what it made is still taken back, at once
             recover(native, folder, token, record, wait=not stopped)
+            if unsure:
+                begin(native)
         except Exception:
             raise Refused(tr("the Wi-Fi join was not confirmed; inspect recovery receipt %s before retrying") % ("wifi-join:" + token),
                           "unconfirmed") from None

@@ -9,6 +9,36 @@
 - Logout stays pending while the desktop closes. Sign-in paints its
   picture and form together.
 
+## v0.234.5
+
+- The memory guard keeps the desktop's own programs after an update
+  replaced their files while they run. It could stop the bar, the
+  dialog or a terminal you built yourself until the next login.
+- on login hands the login screen its folder again when the first try
+  failed, so the screen keeps the account that signed in last.
+- "restart now?" after on takes YES, Si, SIM and si with its accent, as
+  the other questions do.
+- On a network with no IPv6 router, an IPv6 DNS change or automatic
+  addressing is confirmed; it waited 15 seconds and failed.
+- An OpenVPN server can be changed to an IPv6 address; it was refused.
+- A Wi-Fi scan no longer makes the VPN list fail with "native VPN
+  objects are changing".
+- Where the system hides other accounts' processes (hidepid), the
+  network page says so; it said the network owner changed.
+- A WireGuard VPN that carries all traffic can be reconnected with undo
+  after a disconnect; the undo was refused.
+- A cancelled or denied dhcpcd change leaves no recovery file behind.
+- A firewall change can be confirmed on a machine where Docker, libvirt,
+  fail2ban or Tailscale also write firewall rules; it was always undone.
+- On wpa_supplicant, joining a network no longer makes the service read
+  its file again: a join that fails keeps your connection and the
+  networks not yet saved. After the file changed outside, the join is
+  kept until the service restarts, and the row says so.
+- On wpa_supplicant, one answer the service never gave no longer makes
+  every later Wi-Fi change in that window fail.
+- On iwd, a 64 digit Wi-Fi key is turned down with the reason: iwd takes
+  a passphrase of 8 to 63 characters. It read as a wrong password.
+
 ## v0.234.4
 
 - Tests and CI only; nothing you see changes.

@@ -225,7 +225,7 @@ impl Programs {
     /// the files found in the person's places, or a file of a kept name that only the system can have put
     /// there. The link's path is another process's word where that process has mounts of its own, so the file
     /// at the path has to be the file the process runs; one replaced by an update while it runs has no file at
-    /// its path to compare, and the system's own is kept still.
+    /// its path to compare, so its path is taken: a kept file's own, or the system's.
     fn runs_a_kept_file(&mut self, pid: i32) -> Option<bool> {
         let file = match self.link(pid, "exe") {
             Ok(file) => file,
@@ -236,7 +236,7 @@ impl Programs {
         let replaced = file.as_os_str().as_bytes().strip_suffix(b" (deleted)");
         let file = replaced.map_or(file.as_path(), |path| Path::new(std::ffi::OsStr::from_bytes(path)));
         let same = std::fs::metadata(file).is_ok_and(|at_path| at_path.dev() == run.dev() && at_path.ino() == run.ino());
-        if same && self.files.iter().any(|kept| kept == file) {
+        if (same || replaced.is_some()) && self.files.iter().any(|kept| kept == file) {
             return Some(true);
         }
         let (Some(name), Some(folder)) = (file.file_name(), file.parent()) else {
@@ -619,8 +619,12 @@ mod tests {
         proc.process(100, "foot", ME, 1, 999, 900000);
         proc.runs(100, &proc.file("home", "foot")); // built by the person, on their PATH
         assert_eq!(proc.chosen_with_no_system_file(&["foot"]), Err(Choice::Nothing));
+        proc.runs(100, &proc.file("home", "foot (deleted)")); // replaced by an update while it runs
+        assert_eq!(proc.chosen_with_no_system_file(&["foot"]), Err(Choice::Nothing));
         proc.runs(100, &proc.file("home", "hog")); // another file of that place
         assert_eq!(proc.chosen_with_no_system_file(&["foot"]), stop("foot"));
+        proc.runs(100, &proc.file("home", "hog (deleted)"));
+        assert_eq!(proc.chosen_with_no_system_file(&["foot"]), stop("foot")); // and said to be replaced
     }
 
     #[test]

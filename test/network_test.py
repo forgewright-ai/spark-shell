@@ -125,6 +125,36 @@ class NativeRecovery(unittest.TestCase):
             self.assertEqual(list(self.folder.glob('*.json')), [])
             privileged.assert_not_called()
 
+    def test_a_cancel_a_denial_or_a_clean_refusal_leaves_no_dhcpcd_pointer(self):
+        import dhcp
+        answers = ((126, {"status": "cancelled"}, "native administrator authentication was cancelled", False),
+                   (127, {"status": "failed"}, "native administrator authentication was denied", False),
+                   (1, {"status": "failed"}, "dhcpcd does not own this interface", False),
+                   (1, {"status": "unconfirmed"}, "dhcpcd did not confirm the requested IPv4 settings", True))
+        for code, answer, words, kept in answers:
+            with self.subTest(code=code, status=answer["status"]), patch.object(dhcp, "require_mutation"), patch("network_root.installation"), \
+                    patch.object(network, "privileged_dhcp", return_value=subprocess.CompletedProcess([], code, json.dumps(answer), words)), \
+                    self.assertRaisesRegex(network.Refused, words) as caught:
+                network.dhcpcd(self.folder, "dns", "a" * 64, ["192.0.2.53"], interface="eth0")
+            left = [path.stem for path in self.folder.glob("*.json")]
+            self.assertEqual(len(left), int(kept))
+            if kept:
+                self.assertIn("recovery receipt " + left[0], str(caught.exception))
+                (self.folder / (left[0] + ".json")).unlink()
+
+    def test_a_helper_killed_after_it_started_keeps_its_dhcpcd_pointer(self):
+        import dhcp
+        for code, output, error in ((137, "\n", ""), (-9, "\n", ""), (1, "\nnot json", "stopped"), (1, "\n[]", ""), (1, '\n{"status": 1}', "")):
+            with self.subTest(code=code, output=output), patch.object(dhcp, "require_mutation"), patch("network_root.installation"), \
+                    patch.object(network, "privileged_dhcp", return_value=subprocess.CompletedProcess([], code, output, error)), \
+                    self.assertRaises(network.Refused) as caught:
+                network.dhcpcd(self.folder, "dns", "a" * 64, ["192.0.2.53"], interface="eth0")
+            left = [path.stem for path in self.folder.glob("*.json")]
+            self.assertEqual(caught.exception.status, "unconfirmed")
+            self.assertEqual(len(left), 1)
+            self.assertIn("recovery receipt " + left[0], str(caught.exception))
+            (self.folder / (left[0] + ".json")).unlink()
+
     def ipv6(self):
         self.public["ipv6"] = {"method": "manual",
             "address-data": [{"address": "2001:db8::5", "prefix": 64}],
@@ -835,6 +865,56 @@ class Network(unittest.TestCase):
             network.run(self.folder, "dns", self.selection, ["192.0.2.53"])
         self.assertEqual(self.settings, self.original)
         self.assertEqual(list(self.folder.glob("*.json")), [])
+
+
+class IPv6WithoutARouter(unittest.TestCase):
+    """A LAN with no router advertisement and no DHCPv6: fe80:: is all auto gets."""
+    def setUp(self):
+        Network.setUp(self)
+        keys = network.fields("ipv6")
+        self.original = dict(zip(keys, ("auto", "", "", "", "no")))
+        self.settings = self.original.copy()
+        self.live = self.original.copy()
+        self.selection = network.reference("eth0", self.target, "ipv6")
+        for mock in (patch.object(network, "native", self.native), patch.object(network, "VERIFY_IPV6_SECONDS", .02),
+                patch.object(network, "ipv6_addresses", lambda *_, **__: {"fe80::1c2d:3eff:fe4f:5a6b/64"}),
+                patch.object(network, "write", lambda uuid, values, target, before, *metadata: network.native(
+                    "connection", "modify", "path", target["connection"], *[v for key in keys for v in (key, values[key])])),
+                patch.object(network, "address_data", lambda *_: [dict(address=str(v.ip), prefix=v.network.prefixlen)
+                    for v in map(ipaddress.IPv6Interface, self.settings["ipv6.addresses"].replace(",", " ").split())]),
+                patch.object(network, "applied_policy", lambda *_: {key: self.live[key] for key in ("ipv6.method", "ipv6.ignore-auto-dns")})):
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def native(self, *args):
+        if args[:2] == ("-g", "GENERAL.CON-UUID"):
+            return UUID
+        if args[:3] == ("--escape", "no", "-g"):
+            if args[3].startswith("IP6."):
+                return {"IP6.ADDRESS": "fe80::1c2d:3eff:fe4f:5a6b/64", "IP6.GATEWAY": self.live["ipv6.gateway"],
+                        "IP6.DNS": self.live["ipv6.dns"]}[args[3]]
+            return self.settings[args[3]]
+        if args[:3] == ("connection", "modify", "path"):
+            self.settings = dict(zip(args[4::2], args[5::2]))
+            return ""
+        if args[:2] == ("device", "reapply"):
+            self.live = self.settings.copy()
+            return ""
+        raise AssertionError(args)
+
+    def test_a_dns_edit_is_confirmed_with_only_a_link_local_address_and_undone(self):
+        result = network.run(self.folder, "dns", self.selection, ["2001:db8::53"])
+        self.assertEqual(self.settings["ipv6.dns"], "2001:db8::53")
+        self.assertEqual(self.settings["ipv6.method"], "auto")
+        network.run(self.folder, "restore", result["undo"], [])
+        self.assertEqual(self.settings, self.original)
+        self.assertEqual(network.run(self.folder, "auto", self.selection, []), {"receipt": "network settings already match"})
+
+    def test_a_fixed_address_that_never_arrives_is_still_refused(self):
+        real = self.native
+        with patch.object(network, "native", lambda *args: "" if args[:2] == ("device", "reapply") else real(*args)), \
+                self.assertRaisesRegex(network.Refused, "live IPv6 address"):
+            network.run(self.folder, "address", self.selection, ["2001:db8::8/64", "none"])
 
 
 class Provider(unittest.TestCase):

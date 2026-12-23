@@ -112,6 +112,12 @@ class Connections(Profiles):
         base = None
         if active is not None:
             base_path = str(self.get(active["path"], ACTIVE, "SpecificObject")) if row["type"] == "openvpn" else str(self.get(ROOT, NM, "PrimaryConnection"))
+            if base_path == active["path"]:
+                # A tunnel that takes the default route is the primary connection itself:
+                # the base is the one other network under it, or none where that is unclear.
+                under = [a["path"] for a in self.active() if a["path"] != base_path and a["state"] == 2
+                         and str(self.get(a["path"], ACTIVE, "Type")) not in ("wireguard", "vpn", "tun", "loopback", "dummy")]
+                base_path = under[0] if len(under) == 1 else '/'
             if base_path != '/':
                 base = self.base_connection(base_path)
         return row, active, base

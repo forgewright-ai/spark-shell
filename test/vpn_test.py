@@ -150,6 +150,14 @@ class Operations(unittest.TestCase):
                 self.endpoint()
         self.assertEqual(self.native.mutations, [])
 
+    def test_a_wifi_scan_is_no_change_to_the_vpn_session(self):
+        names = {entry["signal_name"] for entry in self.native.listeners}
+        self.assertFalse(names & {"AccessPointAdded", "AccessPointRemoved"})
+        self.assertLessEqual({"NewConnection", "Removed", "DeviceRemoved", "PropertiesChanged"}, names)
+        revision = self.native.observer.revision
+        self.native.emit("AccessPointAdded", "/org/freedesktop/NetworkManager/AccessPoint/7")
+        self.assertEqual(self.native.observer.revision, revision)
+
     def test_service_restart_monitor_loss_and_observer_restart_refuse_old_selection(self):
         for change in (lambda: self.native.emit("NameOwnerChanged", vpn.NM, ":1.7", ":1.8"),
                        lambda: self.native.observer.disconnected(),
@@ -362,6 +370,14 @@ class Operations(unittest.TestCase):
                 with self.assertRaisesRegex(vpn.Refused, "server cannot be safely recovered"):
                     self.openvpn()
                 self.assertEqual(self.native.mutations, [])
+
+    def test_an_ipv6_openvpn_server_is_stored_in_brackets_and_restored(self):
+        token = self.native.configure(self.selected(1), "endpoint", {"host": "2001:db8::1", "port": 443, "transport": "tcp"})["undo"]
+        data = self.native.entries["/profile/1"]["settings"]["vpn"]["data"]
+        self.assertEqual(data["remote"], "[2001:db8::1]")
+        self.assertEqual(vpn.observed_remotes(data), [("[2001:db8::1]:443", "tcp")])
+        self.assertEqual(self.native.restore(token)["status"], "succeeded")
+        self.assertEqual(self.native.entries["/profile/1"]["settings"]["vpn"]["data"]["remote"], "vpn.example")
 
     def test_unrecoverable_native_settings_are_never_changed(self):
         for change, action, value, pattern in (

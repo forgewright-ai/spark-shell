@@ -125,6 +125,19 @@ class Lifecycle(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(Refused):
                 self.domain.select()
 
+    def test_another_programs_commit_keeps_an_active_trial_confirmable(self):
+        self.apply()
+        moved = observation(self.spec, active=True, generation=12)
+        self.assertEqual(moved['binding']['state'], self.applied['binding']['state'])
+        self.domain.observed.side_effect = None
+        self.domain.observed.return_value = moved
+        selected = self.domain.select()
+        self.assertTrue(selected['active'])
+        self.domain.observed.side_effect = [moved, moved, observation(self.spec, generation=13, confirmed=True)]
+        with patch.object(state, 'confirmation', return_value=['confirm']), patch.object(state, 'revalidate'):
+            self.assertEqual(self.domain.change('confirm', selected['reference'], 'c' * 64)['status'], 'confirmed')
+        self.native.transaction.assert_called_with(12, ['confirm'])
+
     def test_existing_unowned_table_is_not_adopted(self):
         self.domain.observed.return_value = self.applied
         with self.assertRaises(Refused):
