@@ -11,6 +11,7 @@
   the other questions do.
 - On a network with no IPv6 router, an IPv6 DNS change or automatic
   addressing is confirmed; it waited 15 seconds and failed.
+- An OpenVPN server can be changed to an IPv6 address; it was refused.
 
 ## v0.234.3
 

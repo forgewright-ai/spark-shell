@@ -363,6 +363,14 @@ class Operations(unittest.TestCase):
                     self.openvpn()
                 self.assertEqual(self.native.mutations, [])
 
+    def test_an_ipv6_openvpn_server_is_stored_in_brackets_and_restored(self):
+        token = self.native.configure(self.selected(1), "endpoint", {"host": "2001:db8::1", "port": 443, "transport": "tcp"})["undo"]
+        data = self.native.entries["/profile/1"]["settings"]["vpn"]["data"]
+        self.assertEqual(data["remote"], "[2001:db8::1]")
+        self.assertEqual(vpn.observed_remotes(data), [("[2001:db8::1]:443", "tcp")])
+        self.assertEqual(self.native.restore(token)["status"], "succeeded")
+        self.assertEqual(self.native.entries["/profile/1"]["settings"]["vpn"]["data"]["remote"], "vpn.example")
+
     def test_unrecoverable_native_settings_are_never_changed(self):
         for change, action, value, pattern in (
                 (lambda e: e["settings"]["ipv6"].update(dns=[1]), "dns", {"family": 6, "servers": ["2001:db8::53"]},

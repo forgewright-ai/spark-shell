@@ -349,7 +349,8 @@ def desired(protocol, action, value):
         return {"dns-data": [] if automatic else value["servers"], "ignore-auto-dns": not automatic}
     if protocol == "wireguard":
         return {"endpoint": endpoint({key: value[key] for key in ("host", "port")})}
-    return {"remote": value["host"], "port": str(value["port"]), "proto-tcp": "yes" if value["transport"] == "tcp" else "no"}
+    # The manager reads "host:port" items in remote, so an IPv6 address goes in brackets.
+    return {"remote": "[" + value["host"] + "]" if ":" in value["host"] else value["host"], "port": str(value["port"]), "proto-tcp": "yes" if value["transport"] == "tcp" else "no"}
 
 
 def validate_fields(protocol, action, value, fields):
