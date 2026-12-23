@@ -1571,6 +1571,11 @@ else
     [ "$st" -eq 0 ] && grep -q 'sway-stub' "$HOME/.local/state/spark-shell/sway.log" && printf '%s' "$out" | od -c | grep -q '033   \[   ?   2   5   h' \
         && case $_dc in *'033 [ 2 J 033 [ H 033 [ ? 2 5 l'*'033 [ 2 J 033 [ H 033 [ ? 2 5 h'*) true ;; *) false ;; esac \
         && ok "desktop: runs sway as a child, its stderr in sway.log; on TERM=linux the console cleared and the cursor hidden as sway takes it, cleared and the cursor back when it ends (#a2-sign-in-blink)" || bad "desktop run" "st=$st out=$_dc log=$(cat "$HOME/.local/state/spark-shell/sway.log" 2>&1)"
+    cp "$H/.local/bin/sway" "$H/sway.keep"; printf '#!/bin/sh\necho "00:00:00.002 [ERROR] [sway/server.c:143] Failed to create renderer" >&2\nexit 1\n' > "$H/.local/bin/sway"
+    st=0; out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1) || st=$?
+    [ "$st" = 1 ] && printf '%s\n' "$out" | grep -qx 'spark-shell: the desktop did not start\.' && printf '%s\n' "$out" | grep -q '^  .*Failed to create renderer$' && printf '%s\n' "$out" | grep -qx '  spark-shell quiet boot off  .*' \
+        && printf '%s\n' "$out" | grep -qxF "  All it said: $HOME/.local/state/spark-shell/sway.log" && ok "desktop: a sway that never came up: its last error, the log and the way out are on the console, never a blank screen" || bad "desktop lost" "st=$st $out"
+    mv "$H/sway.keep" "$H/.local/bin/sway"
     _ttyroot=$(tmpd); mkdir -p "$_ttyroot/etc/spark-shell/login" "$_ttyroot/etc/greetd"
     printf '# rendered by spark-shell from templates/login/config.toml\n' > "$_ttyroot/etc/greetd/config.toml"
     printf 'background=fdf6e3\n' > "$_ttyroot/etc/spark-shell/login/foot.ini"
@@ -3400,7 +3405,7 @@ mkdir -p "$H/root/etc/default"
 printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX_DEFAULT="quiet"\n' > "$H/root/etc/default/grub"; cp "$H/root/etc/default/grub" "$H/grub.orig"
 L quiet boot on --yes >/dev/null
 d=$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg
-[ "$(cat "$d")" = "GRUB_TIMEOUT=0
+[ "$(cat "$d")" = "GRUB_TIMEOUT=2
 GRUB_TIMEOUT_STYLE=hidden
 GRUB_CMDLINE_LINUX_DEFAULT=\"\$GRUB_CMDLINE_LINUX_DEFAULT quiet splash loglevel=3 systemd.show_status=false udev.log_level=3 fbcon=nodefer\"" ] \
     && cmp -s "$H/root/etc/default/grub" "$H/grub.orig" && grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
@@ -3432,7 +3437,7 @@ printf '# /etc/rc.conf\nKEYMAP="us"\n' > "$H/root/etc/rc.conf"; printf 'GETTY_AR
 cp "$H/root/etc/rc.conf" "$H/rc.orig"; cp "$H/root/etc/sv/agetty-tty1/conf" "$H/getty.orig"
 L quiet boot on --yes >/dev/null
 [ "$(grep -c ' #spark-shell-quiet#$' "$H/root/etc/default/grub")" = 3 ] && [ "$(grep -c ' #spark-shell-quiet#$' "$H/root/etc/rc.conf")" = 10 ] && [ "$(grep -c ' #spark-shell-quiet#$' "$H/root/etc/sv/agetty-tty1/conf")" = 2 ] \
-    && grep -qx 'GRUB_TIMEOUT=5' "$H/root/etc/default/grub" && grep -qx 'GRUB_TIMEOUT=0 #spark-shell-quiet#' "$H/root/etc/default/grub" && grep -qx update-grub "$H/log" \
+    && grep -qx 'GRUB_TIMEOUT=5' "$H/root/etc/default/grub" && grep -qx 'GRUB_TIMEOUT=2 #spark-shell-quiet#' "$H/root/etc/default/grub" && grep -qx update-grub "$H/log" \
     && ok "quiet boot on (Void): 3, 10 and 2 marked lines, nothing glued, update-grub" || bad "quiet boot void" "$(cat "$H/root/etc/default/grub")"
 sh -n "$H/root/etc/rc.conf" && sh -n "$H/root/etc/sv/agetty-tty1/conf" && ok "quiet boot on (Void): rc.conf and the getty's conf still parse" || bad "void lines parse"
 ck=$(L check || true)
@@ -6318,6 +6323,15 @@ rm -f "$_oy/.config/spark-shell/config"; ln -s "${SH%/*}/template/linux/.bashrc"
 printf '%s\n' "$_oyd" | grep -qE '^[a-z]+ +login ' && printf '%s\n' "$_oyd" | grep -q '/sway/config$' && [ -z "$_oyt" ] && [ -z "$_oyc" ] && [ -z "$_oys" ] \
     && ok "on --yes on a new machine: the screen's marks, the desktop and the login screen among them; on terminal the terminal alone; a machine set up before, by its config or its seat, no part it did not have" \
     || bad "on --yes defaults" "new: $_oyd | terminal: $_oyt | config: $_oyc | seat: $_oys | the new machine's plain run: $_oyw"
+# a card the kernel has no driver for: the desktop as before, and the login screen and quiet boot wait, each with the reason
+_oyg=$(tmpd); _oygc=$_oyg/sys/bus/pci/devices/0000:00:02.0; mkdir -p "$_oygc" "$_oyg/sys/class/drm/card0-HDMI-A-1" "$H/root/etc/default" "$H/root/usr/sbin"; echo connected > "$_oyg/sys/class/drm/card0-HDMI-A-1/status"
+echo 0x8086 > "$_oygc/vendor"; echo 0x030000 > "$_oygc/class"; echo 0xfd80 > "$_oygc/device"
+printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '#!/bin/sh\n' > "$H/root/usr/sbin/update-grub"; chmod +x "$H/root/usr/sbin/update-grub"
+_oygr=$(SPARK_SHELL_SYS=$_oyg/sys HOME=$_oyg XDG_CONFIG_HOME=$_oyg/.config XDG_STATE_HOME=$_oyg/.local/state XDG_DATA_HOME=$_oyg/.local/share L on --dry-run 2>&1 || :)
+printf '%s\n' "$_oygr" | grep -q '^skip   login        the kernel has no driver running for this graphics card (8086:fd80): ' && printf '%s\n' "$_oygr" | grep -q '^skip   boot         the kernel has no driver running for this graphics card (8086:fd80): ' \
+    && printf '%s\n' "$_oygr" | grep -q '/sway/config$' && ! printf '%s\n' "$_oygr" | grep -qE '^would +(login|boot|quiet) ' \
+    && ok "on --yes with a graphics card no driver runs: the desktop's files as before, the login screen and quiet boot skipped with the reason" || bad "on gpu plan" "$_oygr"
+rm -rf "$_oyg"; rm -f "$H/root/etc/default/grub" "$H/root/usr/sbin/update-grub"
 # no screen (a server, a cloud machine over ssh): none of the three unasked, each a skip row that names its own verb. A
 # boot spark-shell may quiet, so that row's reason is the screen too
 mkdir -p "$H/root/etc/default" "$H/root/usr/sbin"; printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"
@@ -11861,11 +11875,11 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run sway.conf foot.ini screens.conf recover.jq spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run sway.conf foot.ini screens.conf recover.jq lost spark-dialog config.toml sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run sway.conf foot.ini screens.conf recover.jq; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run sway.conf foot.ini screens.conf recover.jq lost; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -12027,6 +12041,27 @@ else
     [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] && [ "$(grep -n 'enable getty@tty1' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable greetd' "$H/log" | cut -d: -f1)" ] \
         && [ ! -e "$le" ] && [ ! -e "$H/root/var/lib/spark-shell-login" ] && grep -q agreety "$H/root/etc/greetd/config.toml" && ok "Debian: off login: getty@tty1 enabled first, greetd disabled, the files and the last account's folder gone" || bad "debian off" "$out $(cat "$H/log")"
     [ ! -e "$lf" ] && [ -f "$nf/MonaspaceNeon-Regular.otf" ] && ok "Debian: off login removes the login screen's copy of the font; yours stays" || bad "login font off" "$(ls -la "$lf" "$nf" 2>&1)"
+    # a card the kernel or Mesa has no driver for: neither the login screen nor a quiet boot is turned on over it, and each says what is missing
+    gd=$H/gsys; gc=$gd/bus/pci/devices/0000:00:02.0; mkdir -p "$gc"; echo 0x8086 > "$gc/vendor"; echo 0x030000 > "$gc/class"; echo 0xfd80 > "$gc/device"
+    gfix="install the kernel, Mesa and graphics firmware from your release's backports, and restart"
+    mkdir -p "$H/root/etc/default"; printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '#!/bin/sh\n' > "$H/root/usr/sbin/update-grub"; chmod +x "$H/root/usr/sbin/update-grub"
+    GC() { SPARK_SHELL_SYS=$gd LC "$@" 2>&1 || :; }
+    gheld() { printf '%s\n' "$1" | grep -qxF "todo   $2 not turned on: $3 -- $gfix, then spark-shell on" && [ ! -e "$H/root/units/greetd.service" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/etc/default/grub.d" ]; }
+    gnone='the kernel has no driver running for this graphics card (8086:fd80)'; gmesa='sway cannot draw on this graphics card with the drivers installed here'
+    out=$(GC on login --yes); gheld "$out" 'login       ' "$gnone" && ok "Debian: a graphics card with no kernel driver: the login screen is not turned on, tty1 keeps its console login, and the row names backports" || bad "gpu login" "$out"
+    out=$(GC quiet boot on --yes); gheld "$out" 'quiet       ' "$gnone" && ok "Debian: nor is a quiet boot, whose words and menu are the way back" || bad "gpu boot" "$out"
+    GC check | grep -qxF "FAIL   graphics     $gnone -- $gfix" && ok "check: a card with no driver is a FAIL with what to install" || bad "gpu check" "$(GC check | grep graphics)"
+    mkdir -p "$gc/drm/card0" "$H/dev/dri"; : > "$H/dev/dri/renderD128"; cp "$H/.local/bin/sway" "$H/sway.keep"
+    printf '#!/bin/sh\necho "$WLR_BACKENDS $WLR_RENDERER $WLR_RENDER_DRM_DEVICE" >> "$HOME/gpu.log"\necho "[ERROR] [sway/server.c:143] Failed to create renderer" >&2\nexit 1\n' > "$H/.local/bin/sway"; cp "$H/.local/bin/sway" "$H/lx/sway"
+    out=$(GC on login --yes); gheld "$out" 'login       ' "$gmesa" && [ "$(sort -u "$H/gpu.log")" = "headless gles2 $H/dev/dri/renderD128" ] \
+        && ok "Debian: a driver in the kernel and none in Mesa: sway, asked with no screen taken, says it has no renderer, and the login screen is not turned on" || bad "gpu mesa" "$out $(cat "$H/gpu.log" 2>&1)"
+    printf '#!/bin/sh\necho "[ERROR] Unable to open the config" >&2\nexit 1\n' > "$H/lx/sway"; cp "$H/lx/sway" "$H/.local/bin/sway"
+    ! GC check | grep -q ' graphics ' && ok "check: a sway stopped by anything but its renderer says nothing of the card" || bad "gpu other error" "$(GC check | grep graphics)"
+    rm -f "$H/lx/sway"; mv "$H/sway.keep" "$H/.local/bin/sway"
+    out=$(GC on login --yes); [ -e "$H/root/units/greetd.service" ] && ! GC check | grep -q ' graphics ' && grep -q 'spark-shell off login ' "$le/lost" && grep -qF "$gfix" "$le/lost" \
+        && ok "Debian: a card sway draws on: the login screen is turned on as before, its words for a failed start beside it" || bad "gpu good" "$out $(cat "$le/lost" 2>&1)"
+    rm -rf "$gc/drm"; out=$(GC on --yes); [ -e "$H/root/units/greetd.service" ] && ! printf '%s\n' "$out" | grep -q '^todo   login ' && ok "Debian: a login screen already on stays on where the driver goes away; check says it" || bad "gpu kept" "$out"
+    rm -rf "$H/dev/dri" "$gd"; LC off login >/dev/null 2>&1; LC quiet boot off --yes >/dev/null 2>&1; rm -f "$H/root/etc/default/grub" "$H/root/usr/sbin/update-grub"; : > "$H/log"
     # the system's language: Debian's PAM reads /etc/default/locale for a session, in the login stack greetd's file includes. A
     # greetd file without it started the desktop in C (a real Debian 13): there on login adds one line, marked and recorded
     lp=$H/root/etc/pam.d/greetd; mkdir -p "$H/root/etc/pam.d" "$H/root/etc/default"; printf 'LANG="pt_PT.UTF-8"\n' > "$H/root/etc/default/locale"
@@ -12094,6 +12129,48 @@ sed 's|@LOGIN_ETC@|etc/spark-shell/login|g' "$REPO/template/login/session" > "$l
 out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session" 2>&1)
 [ "$out" = "$(printf '\033[2J\033[H\033[?25l')" ] && grep -qx 'sway -c /etc/spark-shell/login/sway.conf' "$ls_d/run/login.log" && grep -q 'Found config' "$ls_d/run/login.log" \
     && ok "template/login/session: tty1 is cleared, its cursor hidden, and sway's words go to login.log, none on the screen" || bad "login session quiet" "$(printf '%s' "$out" | od -c | head -3) $(cat "$ls_d/run/login.log" 2>&1)"
+# sway that ends at once, as where Mesa has no driver for the card: words and the way out in place of a blank screen, and held for a key
+printf 'spark-shell: the login screen did not start.\n' > "$ls_d/lost"
+printf '#!/bin/sh\necho "00:00:00.002 [ERROR] [sway/server.c:143] Failed to create renderer" >&2\nexit 1\n' > "$ls_d/bin/sway"
+sed "s|@LOGIN_ETC@|${ls_d#/}|g" "$REPO/template/login/session" > "$ls_d/session"
+st=0; out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session" < /dev/null 2>&1) || st=$?
+[ "$st" = 1 ] && printf '%s\n' "$out" | grep -q 'spark-shell: the login screen did not start\.$' && printf '%s\n' "$out" | grep -q 'Failed to create renderer$' && printf '%s' "$out" | od -An -c | tr -s ' \n' ' ' | grep -qF '033 [ ? 2 5 h' \
+    && ok "template/login/session: a sway that never came up leaves its words, sway's last error and the cursor on tty1" || bad "login session lost" "st=$st $out"
+if "$fixture_python" - "$ls_d" <<'PY'
+import os, pathlib, pty, select, signal, subprocess, sys, time
+root = pathlib.Path(sys.argv[1])
+env = dict(os.environ, XDG_RUNTIME_DIR=str(root/"run"), PATH=str(root/"bin")+":"+os.environ["PATH"])
+def start():
+    master, slave = pty.openpty()
+    p = subprocess.Popen(["sh", str(root/"session")], env=env, stdin=slave, stdout=slave, stderr=slave)
+    os.close(slave)
+    return master, p
+master, p = start()                                   # on a tty it waits for Enter: greetd does not start it over and over
+seen, end = b"", time.time() + 15
+while b"[Enter]" not in seen and time.time() < end:
+    if select.select([master], [], [], .2)[0]: seen += os.read(master, 4096)
+assert b"[Enter]" in seen and p.poll() is None, seen
+os.write(master, b"\n"); assert p.wait(15) == 1
+sway = root/"bin/sway"; pid = root/"sway.pid"
+sway.write_text('#!/bin/sh\necho $$ > "%s.new"; mv "%s.new" "%s"\n[ -t 0 ] || exit 1\nexec sleep 60\n' % (pid, pid, pid))
+master, p = start()                                   # greetd's signal ends sway with the script, and nothing is said of it
+end = time.time() + 15
+while not pid.exists() and time.time() < end: time.sleep(.05)
+time.sleep(.3); child = int(pid.read_text()); os.kill(child, 0)
+p.send_signal(signal.SIGTERM); p.wait(15)
+try: os.kill(child, 0); raise SystemExit("sway outlived the session")
+except ProcessLookupError: pass
+seen = b""
+while select.select([master], [], [], .2)[0]:
+    try: got = os.read(master, 4096)
+    except OSError: break
+    if not got: break
+    seen += got
+assert b"[Enter]" not in seen, seen
+PY
+then ok "template/login/session: on a tty the words stay until Enter; greetd's signal ends sway too, and sway keeps the tty as its input"
+else bad "login session held"; fi
+printf '#!/bin/sh\necho "sway $*"\n' > "$ls_d/bin/sway"
 # A tty shows the login ground between sessions, even when color zero of the shell is dark.
 sed "s|@LOGIN_ETC@|${ls_d#/}|g" "$REPO/template/login/session" > "$ls_d/session"
 if "$fixture_python" - "$ls_d" <<'PY'
