@@ -4,8 +4,9 @@
 mod common;
 use common::{app_with, ordinary, pump, stub};
 use serde_json::json;
-use spark_dialog::app::{Step, View, Who, CALENDAR_DEST};
+use spark_dialog::app::{Staged, Step, View, Who, CALENDAR_DEST};
 use spark_dialog::model;
+use spark_dialog::reply::Mark;
 use std::sync::{Arc, Mutex};
 
 // #450's cause, found from the proof's picture: Enter on "timer 5m eggs" over the Calendar while the tea timer's own
@@ -151,4 +152,41 @@ fn words_that_found_a_row_go_with_the_pick_when_no_step_runs() {
     app.enter();
     assert!(app.running.is_some(), "the row's step did not run: {:?}", app.reply);
     assert_eq!(app.input, "", "the words stayed after the pick ran");
+}
+
+// Only an Enter that was itself refused gives words back. The wait note may still show from an earlier key: Enter on
+// the steps spark planned queues them and says nothing, and their text must not come back as words a person typed.
+#[test]
+fn planned_steps_queued_under_an_old_wait_note_leave_the_line_empty() {
+    let mut app = clock_with_a_step_running();
+    app.view = View::Section(0);
+    app.reply(Mark::Note, "wait for the current action's result");
+    let planned = Step {
+        contract: None,
+        prov: 0,
+        call: model::call(&json!({"name": "stopwatch_run", "arguments": {}})).unwrap(),
+        who: Who::Model,
+        line: "stopwatch".into(),
+        typed: false,
+    };
+    app.staged = Some(Staged {
+        text: "stopwatch".into(),
+        steps: vec![planned],
+        draft: String::new(),
+        changes: None,
+    });
+    app.set_draft("stopwatch");
+    app.in_list = false;
+    assert!(app.staged_now());
+    app.enter();
+    assert_eq!(app.input, "", "the plan's text came back as typed words");
+    assert_eq!(app.queue.len(), 1, "the planned step is queued once");
+    app.enter();
+    assert_eq!(app.input, "");
+    assert!(
+        app.queue.len() == 1 && app.queue.iter().all(|s| s.who == Who::Model),
+        "a second Enter queued or ran the step again: {:?}",
+        app.queue
+    );
+    assert!(matches!(&app.running, Some((0, 9999, _))), "the step running was replaced");
 }
