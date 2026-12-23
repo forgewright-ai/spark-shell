@@ -66,10 +66,13 @@ provide_vpn_rows() {
         }]} | .rows += $recovery[0].rows + $drafts[0].rows |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.profiles"
     elif vpn_here; then   # NetworkManager is here and did not answer this read
-        printf '%s\n' '{"title":"vpn","state":"not read","rows":[{"id":"vpn:unavailable","text":"the VPN profiles could not be read","muted":true,"tool":null,"more":[],"columns":[]}],"short":["vpn:unavailable"]}'
+        provide_vpn_unavailable "$(tl 'not read')" "$(tl 'the VPN profiles could not be read')"
     else   # a direct provider read, or the manager stopped after discovery
-        printf '%s\n' '{"title":"vpn","state":"not available here","rows":[{"id":"vpn:unavailable","text":"VPN needs access to NetworkManager","muted":true,"tool":null,"more":[],"columns":[]}],"short":["vpn:unavailable"]}'
+        provide_vpn_unavailable "$(tl 'not available here')" "$(tl 'VPN needs access to NetworkManager')"
     fi
+}
+provide_vpn_unavailable() {   # STATE TEXT -- the one quiet row, in the person's language; jq quotes the words
+    jq -cn --arg state "$1" --arg text "$2" '{title:"vpn",state:$state,rows:[{id:"vpn:unavailable",text:$text,muted:true,tool:null,more:[],columns:[]}],short:["vpn:unavailable"]}'
 }
 provide_vpn_drafts() {
     if ! provide_person_ok; then printf '%s\n' '{"rows":[]}'; return; fi

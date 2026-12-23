@@ -12302,6 +12302,9 @@ msgstr "não foi possível ler os perfis de VPN"
 msgid "VPN needs access to NetworkManager"
 msgstr "a VPN precisa de acesso ao NetworkManager"
 
+msgid "not read"
+msgstr "não lido"
+
 msgid "%s: spark-shell on desktop sets it up"
 msgstr "%s: spark-shell on desktop configura"
 
