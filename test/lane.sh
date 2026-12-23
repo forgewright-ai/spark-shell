@@ -179,14 +179,14 @@ ci_jobs_naming() {   # ci_jobs_naming PATH -> ci.yml's jobs that name PATH in th
 }
 ci_jobs_running() {   # ci_jobs_running PATH -> the jobs that run PATH: those naming it, or for a test module no job names,
     # those naming a test that imports it (#433: vpn_import_native.py runs only inside vpn_native_proof.py, and took the fast lane)
-    _cjr=$(ci_jobs_naming "$1")
+    _cjr=$(ci_jobs_naming "$1") || _cjr=''   # set -eu: a tree with no ci.yml (the suite's scratch repositories) names no job
     if [ -z "$_cjr" ]; then
         case $1 in
             test/*.py)
                 _cjm=$(basename "$1" .py)
                 for _cji in $(grep -lE "^[[:space:]]*(from $_cjm import|import $_cjm([[:space:],]|\$))" test/*.py 2>/dev/null); do
                     [ "$_cji" = "$1" ] || _cjr="$_cjr
-$(ci_jobs_naming "$_cji")"
+$(ci_jobs_naming "$_cji" || :)"
                 done ;;
         esac
     fi
