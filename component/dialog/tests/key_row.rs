@@ -368,11 +368,13 @@ fn every_chip_on_the_strip_says_its_word_on_every_page() {
             for sel in 0..n.min(6) {
                 (a.in_list, a.sel, a.list_keys) = (true, sel, true);
                 let s = spark_dialog::scene::build(&a, &nord(), &M, w, h, &[]);
-                // Esc, Enter and F9 stay with their chip alone where their word does not fit its quarter (#393)
+                // a shortcut joins only once the four places have their words; with none on the strip, Esc, Enter and
+                // F9 stay with their chip alone where their word does not fit its quarter (#393)
                 let places = a.key_places(1).expect("the key row");
                 let own = [places.esc.key, places.enter.key, places.actions.key];
-                let bare: Vec<String> = chips_without_words(&a, &s).into_iter().filter(|k| !own.contains(k)).collect();
-                assert_eq!(bare, Vec::<String>::new(), "{label} row {sel} at {w}px");
+                let shortcut = strip_has_shortcut(&a, &s);
+                let bare: Vec<String> = chips_without_words(&a, &s).into_iter().filter(|k| shortcut || !own.contains(k)).collect();
+                assert_eq!(bare, Vec::<String>::new(), "{label} row {sel} at {w}px, a shortcut on the strip: {shortcut}");
             }
         }
     }

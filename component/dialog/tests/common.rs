@@ -180,6 +180,24 @@ pub fn words(s: &Scene) -> Vec<(String, f64, f64, Size, [u8; 3])> {
         .collect()
 }
 
+/// Whether the key strip carries a shortcut beside its four places: a key of the row's other groups drawn on the line
+/// Esc is on.
+pub fn strip_has_shortcut(app: &App, s: &Scene) -> bool {
+    let Some(places) = app.key_places(app.preview_pages.max(1)) else {
+        return false;
+    };
+    let all = words(s);
+    let line = all.iter().filter(|w| w.0 == "Esc").map(|w| w.2).fold(f64::MIN, f64::max);
+    let four: Vec<String> = places.four().iter().map(|(_, p)| p.key.clone()).collect();
+    let more: Vec<String> = places
+        .more
+        .iter()
+        .map(|g| g.iter().filter(|(_, k, _)| *k).map(|(t, ..)| t.as_str()).collect::<Vec<_>>().join(" "))
+        .filter(|k| !k.is_empty() && !four.contains(k))
+        .collect();
+    all.iter().any(|w| w.2 == line && more.contains(&w.0))
+}
+
 /// The key strip's chips drawn with no word before them (the owner's photo of v0.235.1: "[Space] [F7]"): each chip
 /// on the strip has its word, or it is not on the strip. Empty when every chip that has a word says it.
 pub fn chips_without_words(app: &App, s: &Scene) -> Vec<String> {

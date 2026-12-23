@@ -1555,10 +1555,10 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
         chip.max(word + pen.width(&p.key, Size::Small) + m.px(32.))
     };
     let places = places.footer(status, budget, minimum);
-    let need: Vec<f64> = places.iter().map(|(p, own)| minimum(p, !own)).collect();
     let cell = room / places.len().max(4) as f64;
     // where shortcuts joined, every word fits (Places::footer): a place takes the room its word needs, past its share
     let shared = places.iter().any(|(_, own)| !own);
+    let need: Vec<f64> = places.iter().map(|(p, own)| minimum(p, shared || !own)).collect();
     let mut next = g.inset;
     for (i, (place, own)) in places.iter().enumerate() {
         let start = next;

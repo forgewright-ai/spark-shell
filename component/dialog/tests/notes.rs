@@ -2,7 +2,7 @@
 //! rows, key row and F9 lists as files at that folder, but `..` at the floor and the rows that leave it; F7 makes a
 //! note in the folder on screen; Left, the location line, the second pane and a pick stop at the floor.
 mod common;
-use common::{app_with, chips_without_words, frame, ordinary, pump, result, stub, words, Script};
+use common::{app_with, chips_without_words, frame, ordinary, pump, result, strip_has_shortcut, stub, words, Script};
 use serde_json::{json, Value};
 use spark_dialog::app::{App, HintKey, Item, View, DESTS};
 use spark_dialog::files::Page;
@@ -456,6 +456,14 @@ fn every_chip_on_the_notes_strip_says_its_word_at_every_width() {
     for w in (400..=1400).step_by(20) {
         let scene = frame(&mut app, w as f64, 720.);
         assert_eq!(chips_without_words(&app, &scene), Vec::<String>::new(), "at {w}px");
+        // a shortcut joins only in the room left once Enter and F9 have their words
+        if strip_has_shortcut(&app, &scene) {
+            let said: Vec<String> = words(&scene).into_iter().filter(|t| t.2 > 680.).map(|t| t.0).collect();
+            assert!(
+                said.windows(2).any(|p| p == ["open", "Enter"]) && said.windows(2).any(|p| p == ["actions", "F9"]),
+                "at {w}px: {said:?}"
+            );
+        }
     }
     let scene = frame(&mut app, 720., 720.);
     let said: Vec<String> = words(&scene).into_iter().filter(|t| t.2 > 680.).map(|t| t.0).collect();
@@ -488,5 +496,10 @@ fn the_notes_strip_in_the_terminal_drops_a_shortcut_before_its_word() {
             shortcuts += 1;
         }
         assert!(w < 72 || shortcuts == 2, "{w} columns: select and new note fit");
+        let line: String = (0..w).map(cell).collect();
+        assert!(
+            shortcuts == 0 || (line.contains("actions") && line.contains("open")),
+            "{w} columns: a shortcut before F9's and Enter's words: {line:?}"
+        );
     }
 }
