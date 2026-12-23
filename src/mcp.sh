@@ -635,7 +635,7 @@ provide_device() {
     if ! greetd_ours || [ ! -f "$ROOT/$LOGIN_ETC/apply.py" ]; then
         provide_refuse "$1" "$(tl 'run spark-shell on login before changing system appearance')"; return
     fi
-    if term_device_apply "$_dc" "$_rev" </dev/null >/dev/null 2>&1 && (device_read "$ROOT/$LOGIN_ETC"; [ "$DEVICE_CHOICE" = "$_dc" ]); then
+    if term_device_sudo "$_dc" "$_rev" </dev/null >/dev/null 2>&1 && (device_read "$ROOT/$LOGIN_ETC"; [ "$DEVICE_CHOICE" = "$_dc" ]); then
         rpc_result "$1" "$(jq -cn --arg r "$(tl 'updated for everyone. desktop themes unchanged')" '{status:"succeeded",receipt:$r}|{content:[{type:"text",text:tojson}],structuredContent:.,isError:false}')"
     else provide_refuse "$1" "$(tl 'change not confirmed. check the selection and retry')"; fi
 }

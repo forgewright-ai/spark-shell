@@ -42,5 +42,14 @@ term_security() { ! term_since 20 || echo 'osc52=copy-enabled'; }
 term_version() { foot --version 2>/dev/null | sed -n 's/^foot version: \([0-9.]*\).*/\1/p'; }
 term_osc_bg() { printf '[%s]#%s' "$(awk -v a="$1" 'BEGIN { printf "%d", a * 100 + 0.5 }')" "$2"; }   # term_osc_bg ALPHA HEX -> its OSC 11 form: opacity in percent, then the color
 
-# Wait for this terminal only. No shell parses the staged choice.
-term_device_apply() { foot -e "$REPO/spark-shell" theme --device "$1" "$2"; }
+# Only in the device provider's worker. Keep the terminal as a direct
+# child and end its prompt on cancel, even without /proc/.../children.
+term_device_sudo() {
+    foot -e "$REPO/spark-shell" theme --device "$1" "$2" &
+    _auth_terminal=$!
+    trap 'kill -TERM "$_auth_terminal" 2>/dev/null || :; wait "$_auth_terminal" 2>/dev/null || :; exit 1' HUP INT TERM
+    _auth_result=0
+    wait "$_auth_terminal" || _auth_result=$?
+    trap - HUP INT TERM
+    return "$_auth_result"
+}

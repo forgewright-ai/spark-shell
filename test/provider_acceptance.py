@@ -284,6 +284,36 @@ class Providers(unittest.TestCase):
 
         self.assertIn('human authorization', replies[8]['error']['message'])
 
+    def test_device_worker_closes_its_prompt_without_a_process_tree(self):
+        # A provider deadline can only signal the worker when the kernel
+        # exposes no /proc/PID/task/TID/children. Its terminal must end too.
+        terminal = self.home / "no-root/foot"
+        terminal.write_text("""#!/bin/sh
+trap 'touch "$HOME/closed"; exit 1' TERM
+touch "$HOME/prompt"
+while :; do sleep 1; done
+""")
+        terminal.chmod(0o755)
+        worker = subprocess.Popen(["sh", "-c", '. "$REPO/src/terminal.sh"; term_device_sudo colors.nord example'],
+                                  env=dict(self.env, REPO=str(REPO)), start_new_session=True)
+        try:
+            end = time.monotonic() + 10
+            while not (self.home / "prompt").exists() and worker.poll() is None and time.monotonic() < end:
+                time.sleep(.02)
+            self.assertTrue((self.home / "prompt").exists())
+            worker.terminate()
+            self.assertNotEqual(worker.wait(timeout=5), 0)
+            end = time.monotonic() + 5
+            while not (self.home / "closed").exists() and time.monotonic() < end:
+                time.sleep(.02)
+            self.assertTrue((self.home / "closed").exists())
+        finally:
+            try:
+                os.killpg(worker.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            worker.wait()
+
     def test_device_commit_is_data_only_bounded_and_atomic(self):
         import hashlib
         import runpy
