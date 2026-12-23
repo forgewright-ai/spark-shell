@@ -4403,3 +4403,67 @@ fn pictures_of_a_files_actions() {
     app.files_follow();
     common::picture(&app, w, h, "110-files-space");
 }
+
+// ---- a folder picked for a copy while the last step has not answered
+
+/// A step sent and not yet answered.
+fn a_step_running(app: &mut App) {
+    let last = Step {
+        contract: None,
+        prov: 0,
+        call: model::call(&json!({"name": "files_open", "arguments": {"path": "/data/me/notes.md"}})).unwrap(),
+        who: Who::Person,
+        line: "open".into(),
+        typed: false,
+    };
+    app.running = Some((0, 9999, last));
+}
+
+// One file goes as the provider's step: run() refused it after the pick had closed, and the copy was dropped.
+#[test]
+fn one_file_copied_here_while_a_step_runs_keeps_the_pick_open() {
+    let (mut app, rx, _calls) = started(vec![], vec![]);
+    app.hint_key(HintKey::Actions);
+    page_row(&mut app, "copy");
+    app.enter();
+    light_row(&mut app, "pictures");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, u, _)| u == PICS)), "pictures opened");
+    (app.in_list, app.sel) = (true, 0);
+    assert_eq!(app.picks()[0], Item::Here);
+    a_step_running(&mut app);
+    app.enter();
+    assert_eq!(said(&app).as_deref(), Some("wait for the current action's result"));
+    assert!(app.picking.is_some(), "the pick closed and the copy was dropped");
+    assert!(app.queue.is_empty() && app.files.batch.is_none(), "the copy was held to run later");
+    app.running = None;
+    app.enter();
+    assert!(app.picking.is_none());
+    assert!(
+        matches!(&app.running, Some((_, _, s)) if s.call.name == "files_copy"),
+        "the copy did not run: {:?}",
+        said(&app)
+    );
+}
+
+// Several files are a batch, which has its own queue and its own row: it waits its turn behind the step, as before.
+#[test]
+fn several_files_copied_here_while_a_step_runs_wait_as_a_batch() {
+    let (mut app, rx, _calls) = started(vec![], vec![]);
+    for name in ["report.pdf", "todo.txt"] {
+        light_row(&mut app, name);
+        app.hint_key(HintKey::Select);
+    }
+    app.hint_key(HintKey::Copy);
+    assert!(app.picking.is_some(), "a folder is being picked: {:?}", said(&app));
+    light_row(&mut app, "pictures");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, u, _)| u == PICS)), "pictures opened");
+    (app.in_list, app.sel) = (true, 0);
+    assert_eq!(app.picks()[0], Item::Here);
+    a_step_running(&mut app);
+    app.enter();
+    assert!(app.picking.is_none() && app.files.batch.is_some(), "the batch did not start: {:?}", said(&app));
+    assert!(app.queue.len() > 1 && app.queue.iter().all(|s| s.call.name == "files_copy"), "{:?}", app.queue);
+    assert!(matches!(&app.running, Some((_, 9999, _))), "the step running was replaced");
+}

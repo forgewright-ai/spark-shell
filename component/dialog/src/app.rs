@@ -6471,6 +6471,7 @@ impl App {
         let was = (self.mode == Mode::Normal).then(|| (self.view.clone(), self.input.clone()));
         // the steps spark put in the box are never a person's words: they are not given back
         let planned = self.staged_now();
+        let staged = self.staged.clone();
         self.waited = false;
         self.enter_now();
         // a step this Enter asked for, refused because the last one has not answered: the words typed for it come back,
@@ -6478,6 +6479,10 @@ impl App {
         if let Some((view, input)) = was.as_ref().filter(|_| self.waited && !planned) {
             if self.view == *view && self.input.is_empty() && !input.is_empty() {
                 self.set_input(input.clone());
+            }
+            // the line is as it was before this Enter: so is the record of what it was made of
+            if self.view == *view && self.input == *input && self.staged.is_none() {
+                self.staged = staged;
             }
         }
         if was.is_some_and(|(view, input)| self.mode == Mode::Normal && (self.view != view || self.input != input)) {
@@ -6825,6 +6830,9 @@ impl App {
                     self.open_preview();
                     return;
                 }
+                if self.pick_waits() {
+                    return;
+                }
                 self.steps_row = None;
                 self.behind = None; // a step run from the list: the light is not kept on a row it may take away
                 if let Some(v) = self.came_from.pop() {
@@ -6835,7 +6843,16 @@ impl App {
                 self.pick_step(p, call, &row.text);
             }
             Item::Here => {
-                // the folder shown is the one picked: the step waiting for it runs with it, and the list stays here
+                // the folder shown is the one picked: the step waiting for it runs with it, and the list stays here.
+                // Several files copied or moved are a batch, which waits its turn in its own queue; one file is a step
+                let batch = self
+                    .files
+                    .pending
+                    .as_ref()
+                    .is_some_and(|(_, ts)| ts.iter().filter(|t| t.step.is_some()).count() > 1 || ts.iter().any(|t| t.refused.is_some()));
+                if !batch && self.picking.as_ref().is_some_and(|pk| pk.step.is_some()) && self.pick_waits() {
+                    return;
+                }
                 let Some(pk) = self.picking.take() else { return };
                 let Some(mut step) = pk.step else { return };
                 let Some(here) = self.folder.as_ref().and_then(|(_, _, r)| r.here.clone()) else {
@@ -6933,6 +6950,15 @@ impl App {
                 let Some((p, uri, rows)) = self.folder.clone() else { return };
                 let Some(row) = rows.rows.get(i).cloned() else { return };
                 if row.back {
+                    // a name set in place waits its turn in set_value; one whose tool needs a grant is a step
+                    let step = match (uri.strip_prefix(VALUES), &row.tool) {
+                        (Some(_), Some(call)) => self.providers[p].tools.iter().any(|t| t.name == call.name && t.approval),
+                        (None, Some(_)) => true,
+                        _ => false,
+                    };
+                    if step && self.pick_waits() {
+                        return;
+                    }
                     // a pick among choices: back where the list was opened, and the change is said there
                     if let Some(v) = self.came_from.pop() {
                         self.go_back(v);
@@ -6968,6 +6994,9 @@ impl App {
                     let Some(path) = row.tool.as_ref().and_then(|t| t.arguments.get("path")).and_then(Value::as_str) else {
                         return;
                     };
+                    if self.pick_waits() {
+                        return;
+                    }
                     let mut arguments = pk.arguments.clone();
                     arguments.insert("path".into(), Value::String(path.to_string()));
                     self.picking = None;
@@ -8458,6 +8487,18 @@ impl App {
             .filter_map(|r| r.swatch.map(|c| (r.text.clone(), c)))
             .collect();
         crate::picker::Picker::new(was, row.and_then(|r| r.against), theirs)
+    }
+
+    /// A pick that leaves its list before its step runs, made while the last step has not answered: refused where it
+    /// stands, as run() would refuse it once the list had closed. The list, the light and the words stay, so Enter
+    /// picks it again when the answer is in; nothing is held to run later.
+    fn pick_waits(&mut self) -> bool {
+        if self.running.is_none() {
+            return false;
+        }
+        self.waited = true;
+        self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
+        true
     }
 
     /// A step: an argument asked when it lacks one; a typed yes when it is risky, then the call. Nothing is

@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- A choice, a file or an action picked while the last action has not
+  answered stays where it was picked. The dialog says to wait, and
+  Enter picks it again. Before, the list closed and nothing ran.
+
 ## v0.235
 
 - In Home, open Settings > Appearance > Theme. F3 previews the highlighted
