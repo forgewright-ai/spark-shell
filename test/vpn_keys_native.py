@@ -49,7 +49,7 @@ def exercise():
             try:
                 if (Path('/proc')/str(pid)/'stat').read_text().rsplit(')', 1)[1].split()[0] == 'Z':
                     break
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):   # gone, or going as its stat is read (ESRCH, #436's run)
                 break
             time.sleep(.02)
         else:

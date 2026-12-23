@@ -73,7 +73,7 @@ def stalled_bus(lookup, Refused, uuid):
                     while Path('/proc', str(peer[0]), 'stat').exists() and time.monotonic() < end:
                         try:
                             state = Path('/proc', str(peer[0]), 'stat').read_text().rpartition(') ')[2].split()[0]
-                        except FileNotFoundError:
+                        except (FileNotFoundError, ProcessLookupError):   # gone, or going as its stat is read (ESRCH)
                             break
                         if state == 'Z':
                             break
