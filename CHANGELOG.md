@@ -17,6 +17,9 @@
 - Firefox and Thunderbird open in the language you chose in
   spark-shell. A change reaches a closed app when it next opens, and an
   open one at your next login. Off gives back the language they had.
+- mpv wears your theme: its on-screen controls and messages take the
+  theme's colors from its next start. Options you set in mpv.conf or
+  osc.conf stay yours.
 
 ## v0.235.2
 

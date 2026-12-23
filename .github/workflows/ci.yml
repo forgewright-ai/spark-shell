@@ -301,6 +301,7 @@ jobs:
           python3 -I test/default_apps_test.py
           python3 -I test/editor_test.py
           python3 -I test/session_lang_test.py
+          python3 -I test/mpv_test.py
           python3 -I test/printers_test.py
           python3 -I test/scanners_test.py
           python3 -I test/storage_test.py -v   # each test by name, so a new one shows its own ok line
@@ -367,6 +368,7 @@ jobs:
           python3 -I test/install_test.py
           python3 -I test/default_apps_test.py   # as root too
           python3 -I test/editor_test.py   # as root too
+          python3 -I test/mpv_test.py   # as root too
           python3 test/bluetooth_test.py
           python3 test/provider_acceptance.py
   ubuntu:
