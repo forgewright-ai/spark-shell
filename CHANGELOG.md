@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- With the desktop in Spanish or Portuguese, a Wi-Fi, network, VPN,
+  firewall or Bluetooth step that is refused says why in that language.
+  It said it in English.
+- So does the line that says what a step did: a Wi-Fi join, a network,
+  VPN, firewall, Bluetooth or drive change, a scan, a file opened.
+
 ## v0.234.5
 
 - The memory guard keeps the desktop's own programs after an update
@@ -29,11 +37,6 @@
   every later Wi-Fi change in that window fail.
 - On iwd, a 64 digit Wi-Fi key is turned down with the reason: iwd takes
   a passphrase of 8 to 63 characters. It read as a wrong password.
-- With the desktop in Spanish or Portuguese, a Wi-Fi, network, VPN,
-  firewall or Bluetooth step that is refused says why in that language.
-  It said it in English.
-- So does the line that says what a step did: a Wi-Fi join, a network,
-  VPN, firewall, Bluetooth or drive change, a scan, a file opened.
 
 ## v0.234.4
 
