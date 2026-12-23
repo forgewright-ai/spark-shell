@@ -175,7 +175,7 @@ def check_po(code):
             fail("%s: empty msgstr for %r" % (path, current))
     # a translation that is its message word for word, two English words or more: left untranslated;
     # these few are command words and names, the same in every language
-    same_ok = {"animation %s %s none, %s", "pad band %s %s %s%s", "pad view %s %s %s%s", "spark-shell %s", "spark-shell panel: %s", "%s, micro, mpv"}
+    same_ok = {"animation %s %s none, %s", "pad band %s %s %s%s", "pad view %s %s %s%s", "spark-shell %s", "spark-shell panel: %s", "%s, mousepad, mpv"}
     for msgid, strs in forms.items():
         if strs == [msgid] and msgid not in same_ok and len(re.findall(r"\b[a-z]{3,}\b", re.sub(r"%[A-Za-z]", " ", msgid))) >= 2:
             fail("%s: %r is not translated: its msgstr is the message" % (path, msgid))
