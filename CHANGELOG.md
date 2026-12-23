@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.234.8
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.234.7
 
 - Ten more lines start with a lowercase word: seven of Apps, one of
