@@ -10722,6 +10722,10 @@ _lg=$(printf 'test/scanners_test.py\n' | sh "$REPO/test/lane.sh" --paths | sed -
 case $_lg in ' debian fedora '*) _lb='' ;; *) _lb=no ;; esac
 for _f in savers macos desktop winpad guard ear bar dialog-build; do case $_lg in *" $_f "*) ;; *) _lb="$_lb $_f" ;; esac; done
 [ -z "$_lb" ] && [ "$_lg2" = ' debian fedora ' ] && ok "test/lane.sh: a changed test that only savers, macos and desktop run asks for them beside the fast rows, and the builds desktop needs; shell_test.sh, a fast row's, asks nothing more" || bad "lane test jobs" "$_lg | $_lg2"
+# a test module no job names asks for the jobs of the tests that import it (#433: vpn_import_native.py runs only inside
+# vpn_native_proof.py, took the fast lane, and vpn-native never ran on its fix)
+_lg=$(printf 'test/vpn_import_native.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
+case $_lg in *' vpn-native '*) ok "test/lane.sh: a test module only an imported proof runs asks for that proof's job (vpn_import_native.py: vpn-native)" ;; *) bad "lane imported test" "$_lg" ;; esac
 # every test ci.yml names: each job its lane asks for has, in the same list, every job of the full list it needs (a job asked
 # without what it downloads fails at its download)
 _lfull=$(sed -n "s/^FULL_JOBS='\(.*\)'$/\1/p" "$REPO/test/lane.sh"); _lb=''

@@ -22,6 +22,10 @@
 - Quiet boot on GRUB waits two seconds with the menu hidden: Esc opens
   it. It started at once before, and newer machines could not reach it.
 
+## v0.234.2
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.234.1
 
 - The memory guard keeps a program only when the file it runs is the
