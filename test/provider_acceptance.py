@@ -418,6 +418,12 @@ while :; do sleep 1; done
             return json.loads(replies[i]["result"]["contents"][0]["text"])["rows"]
         self.assertEqual([r["text"] for r in rows(1)], ["none","colors","theme's own"])
         self.assertEqual(rows(1)[0]["sign"],"check")
+        own = rows(1)[2]   # the theme worn: one step, no second list
+        self.assertNotIn("children", own)
+        self.assertEqual(own["sign"], "blank")
+        self.assertEqual(own["columns"], ["solarized-light"])
+        self.assertEqual(own["page"], "spark-shell://theme/device/theme.solarized-light")
+        self.assertEqual(own["tool"], {"name":"theme_device","arguments":{"name":"theme.solarized-light","expected":hashlib.sha256(b"").hexdigest()}})
         for i, prefix in ((2,"colors"),(3,"theme")):
             choices = rows(i)
             self.assertEqual(len(choices),16)
@@ -429,6 +435,35 @@ while :; do sleep 1; done
         self.assertIn("on login", str(replies[5]))
         self.assertFalse(state.exists())
         self.assertEqual(config.read_text(),original)
+
+    def test_device_theme_own_lists_only_for_a_theme_the_machine_cannot_wear(self):
+        config = self.home / "config/spark-shell/config"
+        config.parent.mkdir(parents=True)
+        config.write_text("THEME=atlas-awakening\n")   # a bundled work with no reviewed sign-in look
+        machine = self.home / "root/etc/spark-shell/login"
+        machine.mkdir(parents=True)
+        catalog = (REPO / "template/login/catalog").read_text()
+        (machine / "catalog").write_text(catalog)
+        _, *colors, drawing, sha = next(line for line in catalog.splitlines() if line.startswith("nord ")).split()
+        (machine / f"{sha}.png").write_bytes((REPO / f"gallery/wallpaper/{drawing}.png").read_bytes())
+        (machine / "appearance").write_text(" ".join(["theme.nord", *colors, sha]) + "\n")
+        def own():
+            packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name":"test","version":"0"}),
+                       {"jsonrpc":"2.0","method":"notifications/initialized"}, rpc(1, "resources/read", uri="spark-shell://theme/rows/device")]
+            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "theme"], env=self.env,
+                                    input="".join(json.dumps(p)+"\n" for p in packets), text=True, capture_output=True, timeout=90)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            reply = next(m for m in map(json.loads, result.stdout.splitlines()) if m.get("id") == 1)
+            return json.loads(reply["result"]["contents"][0]["text"])["rows"][2]
+        row = own()
+        self.assertEqual(row["children"], "spark-shell://theme/rows/device/theme")
+        self.assertEqual(row["sign"], "check")
+        self.assertNotIn("tool", row)
+        config.write_text("THEME=dracula\n")   # worn now; the machine keeps nord until Enter
+        row = own()
+        self.assertEqual(row["sign"], "check")
+        self.assertEqual(row["columns"], ["nord"])
+        self.assertEqual(row["tool"]["arguments"]["name"], "theme.dracula")
 
     def test_desktop_apply_has_a_receipt_and_never_changes_the_device(self):
         config = self.home / "config/spark-shell/config"

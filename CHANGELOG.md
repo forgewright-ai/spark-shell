@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- Theme's own on sign-in, lock and idle applies the theme you wear in one
+  step, with no second list, when it is a reviewed one.
+
 ## v0.235.1
 
 - A choice, a file or an action picked while the last action has not
