@@ -53,6 +53,17 @@ def rpc(number, method, **params):
     return {"jsonrpc": "2.0", "id": number, "method": method, "params": params}
 
 
+def tiny_png(width=1, height=1):
+    """A valid PNG of one gray row per line, for the device's picture checks."""
+    import struct
+    import zlib
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    rows = b"".join(b"\0" + b"\x80" * width for _ in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
 def call(number, tool_name, **arguments):
     return rpc(number, "tools/call", name=tool_name, arguments=arguments)
 
@@ -370,12 +381,59 @@ while :; do sleep 1; done
         self.assertEqual(read_choice(), "colors.nord")
         commit(folder, "none", digest(state.read_bytes()), b"")
         self.assertEqual(state.read_bytes().split()[0], b"none")
+        # an administrator's own theme: a strict name, eleven checked colors, a bounded PNG or none
+        own = " ".join(before.decode().split()[1:12])
+        picture = tiny_png(4, 2)
+        commit(folder, "own.mine", digest(state.read_bytes()), picture, own)
+        self.assertEqual(state.read_text(), f"own.mine {own} {digest(picture)}\n")
+        self.assertEqual((folder / (digest(picture) + ".png")).read_bytes(), picture)
+        self.assertEqual(read_choice(), "own.mine")
+        commit(folder, "own.atlas-awakening", digest(state.read_bytes()), b"", own)
+        self.assertEqual(state.read_text().split()[-1], "-")
+        self.assertEqual(read_choice(), "own.atlas-awakening")
+        version = digest(state.read_bytes())
+        kept = state.read_bytes()
+        for key, data, colors in (("own.a.b", b"", own), ("own.", b"", own), ("own." + "a"*41, b"", own), ("own.$(id)", b"", own),
+                                  ("own.mine", b"", None), ("own.mine", b"", own.upper()), ("own.mine", b"", own.rsplit(" ", 1)[0]),
+                                  ("own.mine", b"", "#" + own), ("own.mine", b"", own + "\nx"), ("colors.nord", b"", own),
+                                  ("own.mine", b"GIF89a" + b"x"*64, own), ("own.mine", picture + b"x"*524288, own),
+                                  ("own.mine", tiny_png(3841, 1), own), ("own.mine", tiny_png(3000, 3000), own)):
+            with self.assertRaises((ValueError, StopIteration)):
+                commit(folder, key, version, data, colors)
+        self.assertEqual(state.read_bytes(), kept)
+        for bad in (kept.replace(b"own.atlas-awakening", b"own.a/b"), kept.replace(own.encode()[:6], b"zzzzzz", 1)):
+            state.write_bytes(bad)
+            self.assertEqual(read_choice(), "none")
+        state.write_bytes(kept.replace(b" -\n", b" " + b"0"*64 + b"\n"))   # a picture the folder does not hold
+        self.assertEqual(read_choice(), "none")
+        state.write_bytes(kept)
         original = state.read_bytes()
         state.rename(folder / "elsewhere")
         state.symlink_to(folder / "elsewhere")
         with self.assertRaises(ValueError):
             commit(folder, "colors.nord", digest(original), b"")
         self.assertEqual(state.read_bytes(), original)
+
+    def test_device_picture_is_a_bounded_png_never_through_a_link(self):
+        def picture(path):
+            copy = self.home / "copy.png"
+            copy.unlink(missing_ok=True)
+            ok = subprocess.run(["sh", "-c", 'eval "$(sed -n "$4" "$1")"; device_picture "$2" "$3"', "sh",
+                                 str(REPO / "src/login.sh"), str(path), str(copy), "/^device_picture() {/,/^}/p"]).returncode == 0
+            self.assertEqual(ok, copy.exists())
+            return ok
+        good = self.home / "good.png"
+        good.write_bytes(tiny_png(4, 2))
+        self.assertTrue(picture(good))
+        link = self.home / "link.png"
+        link.symlink_to(good)
+        big = self.home / "big.png"
+        big.write_bytes(tiny_png(4, 2) + b"x" * 524288)
+        wide = self.home / "wide.png"
+        wide.write_bytes(tiny_png(3841, 1))
+        jpeg = REPO / "gallery/core/atlas-awakening/atlas-awakening-landscape-1.jpg"
+        for bad in (link, big, wide, jpeg, self.home, self.home / "missing.png"):
+            self.assertFalse(picture(bad), bad)
 
     def test_device_catalog_matches_shipped_palettes_and_pictures(self):
         import hashlib
@@ -424,11 +482,11 @@ while :; do sleep 1; done
         self.assertEqual(own["columns"], ["solarized-light"])
         self.assertEqual(own["page"], "spark-shell://theme/device/theme.solarized-light")
         self.assertEqual(own["tool"], {"name":"theme_device","arguments":{"name":"theme.solarized-light","expected":hashlib.sha256(b"").hexdigest()}})
-        for i, prefix in ((2,"colors"),(3,"theme")):
-            choices = rows(i)
-            self.assertEqual(len(choices),16)
-            self.assertTrue(all(r["tool"]["name"]=="theme_device" for r in choices))
-            self.assertIn(prefix+".nord", [r["tool"]["arguments"]["name"] for r in choices])
+        choices = rows(2)
+        self.assertEqual(len(choices),16)
+        self.assertTrue(all(r["tool"]["name"]=="theme_device" for r in choices))
+        self.assertIn("colors.nord", [r["tool"]["arguments"]["name"] for r in choices])
+        self.assertIn("error", replies[3])
         self.assertTrue(all(r["tool"]["name"]=="theme_colors" for r in rows(4)))
         self.assertIn("result", replies[5], replies[5])
         self.assertTrue(replies[5]["result"]["isError"])
@@ -436,10 +494,37 @@ while :; do sleep 1; done
         self.assertFalse(state.exists())
         self.assertEqual(config.read_text(),original)
 
-    def test_device_theme_own_lists_only_for_a_theme_the_machine_cannot_wear(self):
+    def device_rows(self, *calls):
+        packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name":"test","version":"0"}),
+                   {"jsonrpc":"2.0","method":"notifications/initialized"}, rpc(1, "resources/read", uri="spark-shell://theme/rows/device"), *calls]
+        result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "theme"], env=self.env,
+                                input="".join(json.dumps(p)+"\n" for p in packets), text=True, capture_output=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        replies = {m["id"]: m for m in map(json.loads, result.stdout.splitlines()) if "id" in m}
+        return json.loads(replies[1]["result"]["contents"][0]["text"])["rows"], replies
+
+    def test_device_theme_own_is_the_worn_theme_in_one_step(self):
+        import hashlib
         config = self.home / "config/spark-shell/config"
-        config.parent.mkdir(parents=True)
-        config.write_text("THEME=atlas-awakening\n")   # a bundled work with no reviewed sign-in look
+        mine = self.home / "config/spark-shell/themes/mine"
+        mine.mkdir(parents=True)
+        (mine / "palette.env").write_text((REPO / "gallery/theme/nord.env").read_text())
+        (mine / "look.env").write_text("FORMAT=2\nPICTURE=mine.png\n")
+        (mine / "mine.png").write_bytes(tiny_png())
+        empty = hashlib.sha256(b"").hexdigest()
+        # a reviewed theme, a cinematic work (a JPEG: its colors), a work with a PNG, a person's own theme
+        for worn, stored in (("solarized-light", "theme.solarized-light"), ("core-dracula", "theme.dracula"),
+                             ("atlas-awakening", "own.atlas-awakening"), ("nightswim", "own.nightswim"), ("mine", "own.mine")):
+            config.write_text(f"THEME={worn}\n")
+            own = self.device_rows()[0][2]
+            self.assertEqual(own["text"], "theme's own")
+            self.assertNotIn("children", own, worn)   # no list behind it
+            self.assertNotEqual(own["sign"], "opens", worn)   # no >
+            self.assertEqual(own["columns"], [stored.split(".")[1]])
+            self.assertEqual(own["page"], "spark-shell://theme/device/" + stored)
+            self.assertEqual(own["tool"], {"name":"theme_device","arguments":{"name":stored,"expected":empty}})
+        rows, replies = self.device_rows(rpc(2, "resources/read", uri="spark-shell://theme/rows/device/theme"))
+        self.assertIn("error", replies[2])   # the list that row opened is gone
         machine = self.home / "root/etc/spark-shell/login"
         machine.mkdir(parents=True)
         catalog = (REPO / "template/login/catalog").read_text()
@@ -447,23 +532,29 @@ while :; do sleep 1; done
         _, *colors, drawing, sha = next(line for line in catalog.splitlines() if line.startswith("nord ")).split()
         (machine / f"{sha}.png").write_bytes((REPO / f"gallery/wallpaper/{drawing}.png").read_bytes())
         (machine / "appearance").write_text(" ".join(["theme.nord", *colors, sha]) + "\n")
-        def own():
-            packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name":"test","version":"0"}),
-                       {"jsonrpc":"2.0","method":"notifications/initialized"}, rpc(1, "resources/read", uri="spark-shell://theme/rows/device")]
-            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "theme"], env=self.env,
-                                    input="".join(json.dumps(p)+"\n" for p in packets), text=True, capture_output=True, timeout=90)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            reply = next(m for m in map(json.loads, result.stdout.splitlines()) if m.get("id") == 1)
-            return json.loads(reply["result"]["contents"][0]["text"])["rows"][2]
-        row = own()
-        self.assertEqual(row["children"], "spark-shell://theme/rows/device/theme")
-        self.assertEqual(row["sign"], "check")
-        self.assertNotIn("tool", row)
-        config.write_text("THEME=dracula\n")   # worn now; the machine keeps nord until Enter
-        row = own()
-        self.assertEqual(row["sign"], "check")
-        self.assertEqual(row["columns"], ["nord"])
-        self.assertEqual(row["tool"]["arguments"]["name"], "theme.dracula")
+        config.write_text("THEME=dracula\n")   # worn later: the machine keeps nord until the row is picked again
+        own = self.device_rows()[0][2]
+        self.assertEqual((own["sign"], own["columns"], own["tool"]["arguments"]["name"]), ("check", ["nord"], "theme.dracula"))
+
+    def test_device_refuses_a_person_who_is_not_an_administrator(self):
+        import hashlib
+        (self.home / "config/spark-shell").mkdir(parents=True)
+        (self.home / "config/spark-shell/config").write_text("THEME=nord\n")
+        greetd = self.home / "root/etc/greetd/config.toml"
+        greetd.parent.mkdir(parents=True)
+        greetd.write_text("# rendered by spark-shell from templates/login/config.toml\n")
+        machine = self.home / "root/etc/spark-shell/login"
+        machine.mkdir(parents=True)
+        shutil.copy(REPO / "template/login/apply.py", machine / "apply.py")
+        stub = self.home / "no-root/id"
+        stub.write_text(f"#!/bin/sh\ncase $1 in -u) echo 1000 ;; -nG|-Gn) echo people ;; *) exec {shutil.which('id')} \"$@\" ;; esac\n")
+        stub.chmod(0o755)
+        before = sorted(p.name for p in machine.iterdir())
+        _, replies = self.device_rows(rpc(2, "tools/call", name="theme_device",
+                                          arguments={"name":"theme.nord","expected":hashlib.sha256(b"").hexdigest()}))
+        self.assertTrue(replies[2]["result"]["isError"])
+        self.assertIn("only an administrator can change sign-in, lock & idle", str(replies[2]))
+        self.assertEqual(sorted(p.name for p in machine.iterdir()), before)   # nothing written
 
     def test_desktop_apply_has_a_receipt_and_never_changes_the_device(self):
         config = self.home / "config/spark-shell/config"

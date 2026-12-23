@@ -266,6 +266,7 @@ device_revision() {
     if [ -f "$ROOT/$LOGIN_ETC/appearance" ]; then sha256sum < "$ROOT/$LOGIN_ETC/appearance"; else sha256sum < /dev/null; fi | cut -d' ' -f1
 }
 device_stage() {   # set the same palette for a preview and the authorization check
+    case $1 in own.*) device_stage_own "${1#own.}"; return ;; esac
     case $1 in none) _key=none ;; colors.*|theme.*) _key=${1#*.}; [ "$_key" != none ] || return 1 ;; *) return 1 ;; esac
     case $_key in ''|*[!a-z0-9-]*) return 1 ;; esac
     _row=$(awk -v k="$_key" '$1 == k' "$REPO/template/login/catalog")
@@ -280,14 +281,56 @@ EOF
     esac
     export DEVICE_ART HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED
 }
+device_stage_own() {   # device_stage_own NAME -- a theme outside the catalog: its colors, and its picture where the root step takes it
+    case $1 in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac
+    [ "${#1}" -le 40 ] && theme_at "$1" && [ -n "$_tap" ] || return 1
+    _dso=$_tad
+    for _dsk in BG FG ACCENT MUTED ANSI_1 ANSI_2 ANSI_3; do
+        _dsv=$(palette_get "$_tap" "THEME_$_dsk" | tr -d '#' | tr 'ABCDEF' 'abcdef')
+        case $_dsv in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) eval "HEX_$_dsk=\$_dsv" ;; *) return 1 ;; esac
+    done
+    panel_load
+    DEVICE_ART=''; _dsp=''
+    if [ -n "$_dso" ]; then
+        _dsp=$(look_get "$_dso" PICTURE)
+        case $_dsp in ''|.*|*/*) _dsp=$(look_get "$_dso" WALLPAPER); case $_dsp in ''|*[!a-z0-9-]*) _dsp='' ;; *) _dsp=$REPO/gallery/wallpaper/$_dsp.png ;; esac ;;
+            *) _dsp=$_dso/$_dsp ;; esac
+    fi
+    [ -z "$_dsp" ] || ! device_picture "$_dsp" "$TMP/device-own.png" || DEVICE_ART=$TMP/device-own.png
+    export DEVICE_ART HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED
+}
+# device_picture FILE COPY -- COPY of FILE when the root step would take it: a PNG of 512 KiB at most, no side over
+# 3840 pixels and no more pixels than 3840 by 2160, opened without following a link; the root step checks the bytes again
+device_picture() {
+    python3 -I -c 'import os, sys
+fd = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+with os.fdopen(fd, "rb") as f:
+    if not __import__("stat").S_ISREG(os.fstat(f.fileno()).st_mode): sys.exit(1)
+    b = f.read(524289)
+w, h = int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
+if len(b) > 524288 or b[:8] != b"\x89PNG\r\n\x1a\n" or b[12:16] != b"IHDR" or not (0 < w <= 3840 and 0 < h <= 3840 and w * h <= 3840 * 2160): sys.exit(1)
+open(sys.argv[2] + ".new", "wb").write(b); os.replace(sys.argv[2] + ".new", sys.argv[2])' "$1" "$2" 2>/dev/null
+}
+device_admin() {   # root, or a member of wheel, sudo or admin: the plain refusal before sudo, which still decides
+    [ "$(id -u)" = 0 ] || id -nG 2>/dev/null | tr ' ' '\n' | grep -qx -e wheel -e sudo -e admin
+}
 device_apply() (
     [ -z "$ROOT" ] && [ "$MODE" = apply ] && greetd_ours && [ -f "/$LOGIN_ETC/apply.py" ] &&
         cmp -s "$REPO/template/login/catalog" "/$LOGIN_ETC/catalog" || { echo "$(tl 'run spark-shell on login before changing system appearance')"; exit 1; }
+    case $1 in own.*)   # an own theme needs this version's root step and reader
+        cmp -s "$REPO/template/login/apply.py" "/$LOGIN_ETC/apply.py" && cmp -s "$REPO/template/login/device" "/$LOGIN_ETC/device" ||
+            { echo "$(tl 'run spark-shell on login before changing system appearance')"; exit 1; } ;;
+    esac
+    device_admin || { echo "$(tl 'only an administrator can change sign-in, lock & idle')"; exit 1; }
     device_stage "$1" && [ "$2" = "$(device_revision)" ] || exit 1
     echo "$(tl 'sign-in, lock & idle for everyone on this device')"
     # sudo takes a password only from the controlling terminal. The helper
     # receives bounded data on standard input and no path from this account.
-    /usr/bin/sudo -- /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" < "${DEVICE_ART:-/dev/null}" || exit 1
+    case $1 in
+        own.*) /usr/bin/sudo -- /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" \
+                   "$HEX_BG $HEX_FG $HEX_ACCENT $HEX_MUTED $HEX_ANSI_1 $HEX_ANSI_2 $HEX_ANSI_3 $PANEL_BG $PANEL_HI $PANEL_BAND $PANEL_MUTED" < "${DEVICE_ART:-/dev/null}" || exit 1 ;;
+        *) /usr/bin/sudo -- /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" < "${DEVICE_ART:-/dev/null}" || exit 1 ;;
+    esac
     device_read "/$LOGIN_ETC"
     [ "$DEVICE_CHOICE" = "$1" ]
 )

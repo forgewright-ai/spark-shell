@@ -13070,6 +13070,9 @@ msgstr "vale para todos. os temas pessoais não mudam."
 msgid "run spark-shell on login before changing system appearance"
 msgstr "execute spark-shell on login antes de alterar a aparência do sistema"
 
+msgid "only an administrator can change sign-in, lock & idle"
+msgstr "só um administrador pode alterar acesso, bloqueio e inatividade"
+
 msgid "choose sign-in, lock & idle in theme"
 msgstr "escolha acesso, bloqueio e inatividade em tema"
 

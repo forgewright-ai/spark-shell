@@ -30,27 +30,50 @@ def publish(folder, name, data):
             Path(stream.name).unlink(missing_ok=True)
 
 
-def commit(folder, choice, expected, picture):
+def own_picture(picture):
+    # An administrator's own theme: a PNG no larger than the catalog's
+    # pictures, in bytes and in pixels, so the greeter decodes it in bounds.
+    if len(picture) > 524288 or picture[:8] != b"\x89PNG\r\n\x1a\n" or picture[12:16] != b"IHDR":
+        raise ValueError("unrecognized artwork")
+    width, height = int.from_bytes(picture[16:20], "big"), int.from_bytes(picture[20:24], "big")
+    if not (0 < width <= 3840 and 0 < height <= 3840 and width * height <= 3840 * 2160):
+        raise ValueError("unrecognized artwork")
+
+
+def commit(folder, choice, expected, picture, own=None):
     trusted(folder, True)
     trusted(folder / "catalog")
     kind, _, key = choice.partition(".")
-    if choice == "none":
-        key = "none"
-    elif kind not in ("theme", "colors") or key == "none":
-        raise ValueError("unknown choice")
-    row = next(line for line in (folder / "catalog").read_text("ascii").splitlines()
-               if line.partition(" ")[0] == key)
-    if not re.fullmatch(r"[a-z0-9-]{1,40}(?: [0-9a-f]{6}){11} (?:- -|[a-z]+ [0-9a-f]{64})", row):
-        raise ValueError("invalid palette")
-    _, colors = row.split(" ", 1)
-    colors, _, digest = colors.rsplit(" ", 2)
-    if kind == "theme":
-        if len(picture) > 524288 or hashlib.sha256(picture).hexdigest() != digest:
-            raise ValueError("unrecognized artwork")
-    elif picture:
-        raise ValueError("unexpected artwork")
+    if kind == "own":
+        # Outside the catalog the administrator's approval vouches for the
+        # theme. Root keeps a bounded name, eleven colors and a checked PNG.
+        if not re.fullmatch(r"own\.[A-Za-z0-9_-]{1,40}", choice) or own is None \
+                or not re.fullmatch(r"[0-9a-f]{6}(?: [0-9a-f]{6}){10}", own):
+            raise ValueError("invalid palette")
+        colors, digest = own, "-"
+        if picture:
+            own_picture(picture)
+            digest = hashlib.sha256(picture).hexdigest()
     else:
-        digest = "-"
+        if own is not None:
+            raise ValueError("unexpected palette")
+        if choice == "none":
+            key = "none"
+        elif kind not in ("theme", "colors") or key == "none":
+            raise ValueError("unknown choice")
+        row = next(line for line in (folder / "catalog").read_text("ascii").splitlines()
+                   if line.partition(" ")[0] == key)
+        if not re.fullmatch(r"[a-z0-9-]{1,40}(?: [0-9a-f]{6}){11} (?:- -|[a-z]+ [0-9a-f]{64})", row):
+            raise ValueError("invalid palette")
+        _, colors = row.split(" ", 1)
+        colors, _, digest = colors.rsplit(" ", 2)
+        if kind == "theme":
+            if len(picture) > 524288 or hashlib.sha256(picture).hexdigest() != digest:
+                raise ValueError("unrecognized artwork")
+        elif picture:
+            raise ValueError("unexpected artwork")
+        else:
+            digest = "-"
     # No names from the caller reach the filesystem. A late or competing
     # authorization must not silently overwrite a more recent choice.
     fd = os.open(folder, os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -79,8 +102,9 @@ if __name__ == "__main__":
         root = Path("/etc/spark-shell/login")
         for parent in root.parents:
             trusted(parent, True)
-        if os.geteuid() != 0 or len(sys.argv) != 3:
+        # sudo's own authorization admits only an administrator to this step.
+        if os.geteuid() != 0 or len(sys.argv) not in (3, 4):
             raise ValueError("administrator required")
-        commit(root, sys.argv[1], sys.argv[2], sys.stdin.buffer.read(524289))
+        commit(root, sys.argv[1], sys.argv[2], sys.stdin.buffer.read(524289), *sys.argv[3:])
     except (OSError, StopIteration, ValueError):
         sys.exit("Could not save system appearance.")
