@@ -159,7 +159,7 @@ fn the_sign_in_and_lock_cards_speak_portuguese() {
     for cols in [card::MIN_WIDTH, card::WIDTH] {
         let c = card::login(&l, "09:41", cols);
         let w = words(&c);
-        for want in ["senha", "área de trabalho", "terminal", "pronta", "reiniciar", "desligar"] {
+        for want in ["senha", "\u{e1}rea de trabalho", "terminal", "pronta", "reiniciar", "desligar"] {
             assert!(cols < card::WIDTH || w.iter().any(|x| x == want), "{want} on the card: {w:?}");
         }
         assert!(

@@ -504,6 +504,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
         else root_put "$TMP/rc.local" "$ROOT/etc/rc.local"; fi
     fi
     for f in $LOGIN_FILES appearance wallpaper boot; do root_do rm -f "$ROOT/$LOGIN_ETC/$f"; done
+    for f in "$ROOT/$LOGIN_ETC"/*.po; do [ ! -e "$f" ] || root_do rm -f "$f"; done   # a catalog an older version installed, dropped or renamed since
     for f in "$ROOT/$LOGIN_ETC"/wallpaper.* "$ROOT/$LOGIN_ETC"/*.png; do case "${f##*/}" in wallpaper.*) ;; *) printf '%s\n' "${f##*/}" | grep -Eq '^[0-9a-f]{64}\.png$' || continue ;; esac; [ ! -e "$f" ] || root_do rm -f "$f"; done
     for _t in $POINTER_THEMES; do root_do rm -rf "$ROOT/$LOGIN_ICONS/$_t"; done
     root_do rm -rf "$ROOT/$LOGIN_FONTS"
