@@ -65,8 +65,8 @@ plan_bytes() {   # -> what the marks fetch, the packages aside
 }
 plan_rows() {   # the screen: the nine rows, then the download, the password, the way back
     printf '%s\n\n' "$(tl 'spark-shell on sets up these parts of this machine:')"
-    if [ "$OS" = Darwin ]; then plan_line 1 "$(tl terminal)" "$(tl "your shell files, the prompt and micro; Terminal.app's colors and font; Monaspace, %s" "$(size_mb "$NEON_SIZE")")"
-    else plan_line 1 "$(tl terminal)" "$(tl 'your shell files, the prompt and micro in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"; fi
+    if [ "$OS" = Darwin ]; then plan_line 1 "$(tl terminal)" "$(tl "your shell files and the prompt; Terminal.app's colors and font; Monaspace, %s" "$(size_mb "$NEON_SIZE")")"
+    else plan_line 1 "$(tl terminal)" "$(tl 'your shell files and the prompt in your colors; the console colors; Monaspace, %s' "$(size_mb "$NEON_SIZE")")"; fi
     _plp=''; ! wallpaper_target >/dev/null 2>&1 || _plp="; $(tl "spark-shell's own programs, about %s" "$(size_mb "$PROGRAMS_SIZE")")"
     ! ( config_load; semantic_fetches ) >/dev/null 2>&1 || _plp="$_plp; $(tl 'the search model, %s' "$(size_mb "$SEMANTIC_SIZE")")"
     plan_line 2 "$(tl desktop)" "$(plan_says 2 "$(tl 'sway and %s; logging in on tty1 starts it' "$TERM_NAME")$_plp")"
@@ -77,7 +77,7 @@ plan_rows() {   # the screen: the nine rows, then the download, the password, th
     plan_line 7 "$(tl "the AI's voice")" "$(plan_why 7)"
     plan_line 8 "$(tl web)" "$(plan_says 8 "$(tl 'firefox in the colors of your theme, its telemetry off')")"
     plan_line 9 "$(tl web)" "$(plan_says 9 "$(tl 'thunderbird in the colors of your theme, its telemetry off')")"
-    [ "$PLAN_D" != yes ] || [ -n "$(plan_why 2)" ] || warn_wrap "$(tl utilities)" "$(tl '%s, micro, mpv' "$TERM_NAME")"
+    [ "$PLAN_D" != yes ] || [ -n "$(plan_why 2)" ] || warn_wrap "$(tl utilities)" "$(tl '%s, mousepad, mpv' "$TERM_NAME")"
     printf '\n'
     warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(lang_num "$(LC_ALL=C awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")")"
     [ "$OS" = Darwin ] || warn_wrap "$(tl password)" "$(tl 'one password (sudo)')"

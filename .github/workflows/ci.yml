@@ -260,7 +260,7 @@ jobs:
         # from, and one 403 from it failed the touch row's update (2026-12-12, run 48944201894, green on the rerun)
         run: |
           sudo find /etc/apt/sources.list.d -type f ! -name ubuntu.sources -delete
-          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=firefox-esr/firefox/p; s/^PKG_MAIL=//p' distro/debian.env) >/dev/null
+          sudo apt-get -o Acquire::Retries=3 update -qq >/dev/null && apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=firefox-esr/firefox/p; s/^PKG_MAIL=//p; s/^PKG_EDITOR=//p' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME
         run: |
           python3 -I test/held.py timeout --foreground 1500 sh test/shell_test.sh --parallel   # this row alone runs it beside held descriptors 8, 9 and 12 (#135, test/held.py); only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 39, so a hang says where it is (#172)
@@ -299,6 +299,7 @@ jobs:
           python3 -I test/battery_test.py
           python3 -I test/cleanup_test.py
           python3 -I test/default_apps_test.py
+          python3 -I test/editor_test.py
           python3 -I test/printers_test.py
           python3 -I test/scanners_test.py
           python3 -I test/storage_test.py -v   # each test by name, so a new one shows its own ok line
@@ -357,13 +358,14 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Debian (nothing installed)
-        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' distro/debian.env) >/dev/null
+        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p; s/^PKG_EDITOR=//p' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME
         run: |
           timeout --foreground 1500 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
           python3 test/apps_test.py
           python3 -I test/install_test.py
           python3 -I test/default_apps_test.py   # as root too
+          python3 -I test/editor_test.py   # as root too
           python3 test/bluetooth_test.py
           python3 test/provider_acceptance.py
   ubuntu:
@@ -386,7 +388,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/debian.env exists on Ubuntu 26.04 (nothing installed)
-        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=firefox-esr/firefox/p; s/^PKG_MAIL=//p' distro/debian.env) >/dev/null
+        run: apt-cache show $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=firefox-esr/firefox/p; s/^PKG_MAIL=//p; s/^PKG_EDITOR=//p' distro/debian.env) >/dev/null
       - name: the suite in a throwaway HOME
         run: |
           timeout --foreground 1500 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
@@ -417,7 +419,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/arch.env exists on Arch (nothing installed)
-        run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' distro/arch.env) >/dev/null
+        run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p; s/^PKG_EDITOR=//p' distro/arch.env) >/dev/null
       - name: the suite in a throwaway HOME, its half of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -459,7 +461,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/void.env exists on Void (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' distro/void.env); do xbps-query -R "$p" >/dev/null || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p; s/^PKG_EDITOR=//p' distro/void.env); do xbps-query -R "$p" >/dev/null || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME
         run: |
           timeout --foreground 1500 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 25 minutes, before the job's 32, so a hang says where it is (#172)
@@ -494,7 +496,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/fedora.env exists on Fedora (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' distro/fedora.env); do dnf -q repoquery --whatprovides "$p" 2>/dev/null | grep -q . || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p; s/^PKG_EDITOR=//p' distro/fedora.env); do dnf -q repoquery --whatprovides "$p" 2>/dev/null | grep -q . || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its half of the parts
         env:
           PARTS: ${{ matrix.parts }}
@@ -549,7 +551,7 @@ jobs:
         with:
           persist-credentials: false
       - name: every package name of distro/opensuse.env exists on Tumbleweed (nothing installed)
-        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
+        run: for p in $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p; s/^PKG_BROWSER=//p; s/^PKG_MAIL=//p; s/^PKG_EDITOR=//p' distro/opensuse.env); do zypper --non-interactive --no-refresh search --match-exact --provides "$p" >/dev/null 2>&1 || { echo "no package $p"; exit 1; }; done
       - name: the suite in a throwaway HOME, its half of the parts
         env:
           PARTS: ${{ matrix.parts }}

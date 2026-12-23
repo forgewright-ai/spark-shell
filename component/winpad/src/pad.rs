@@ -562,7 +562,6 @@ pub fn app_name(app: &str) -> String {
         "footclient" => "foot".into(),
         "firefox-esr" | "firefox_firefox" | "mozillafirefox" => "firefox".into(),
         "thunderbird_esr" | "thunderbird_thunderbird" | "mozillathunderbird" => "thunderbird".into(),
-        "micro-editor" => "micro".into(),
         DIALOG => words().home.clone(),
         _ => name,
     }

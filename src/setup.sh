@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN SEEN
-# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
+# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MICRO_RENDERED MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -352,6 +352,7 @@ cmd_off() {   # cmd_off [desktop|login]
         user_dirs_off
         mimeapps_off
         default_apps_off
+        mousepad_off
         art_stills_off
         portal_off
         pointer_off
@@ -387,9 +388,8 @@ cmd_off() {   # cmd_off [desktop|login]
     done
     # shellcheck disable=SC2046   # a list of paths, a word each
     hand_back $(off_renders)
-    micro_settings_off
-    micro_spell off
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; art_stills_off; }
+    micro_hand_back
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; mousepad_off; art_stills_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
     old_greetd_off
@@ -462,8 +462,8 @@ off_voice_key() {   # a bare off puts VOICE back to its default, so the next scr
     config_set VOICE yes
 }
 off_renders() {   # off_renders [desktop] -> the renders off hands back, off desktop's alone when asked: one list for the run and its dry run
-    # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
-    [ "${1:-}" = desktop ] || printf '%s ' "$RENDERED" .config/starship.toml .config/yazi/theme.toml .config/mako/config
+    # alsa: the bar's default card; yazi, mako and micro: renders no longer made, their .bak yours
+    [ "${1:-}" = desktop ] || printf '%s ' "$RENDERED" .config/starship.toml .config/yazi/theme.toml .config/mako/config "$MICRO_RENDERED"
     printf '%s ' "$DESKTOP_RENDERED" .config/starship-foot.toml .config/alsa/asoundrc
 }
 link_ours() { [ -L "$1" ] && case $(readlink "$1") in "$REPO"/*) return 0 ;; *) return 1 ;; esac; }   # link_ours PATH -- a link spark-shell made: only its own is handed back
@@ -502,8 +502,7 @@ off_would() {   # off_would [desktop|login]
             grep -q 'config/spark/hook\.' "$after" 2>/dev/null || row would rc "$rcf -- spark's hook line kept"
         fi
         list=$(off_renders)
-        micro_settings_off
-        micro_spell off
+        micro_hand_back
     fi
     for rel in $list; do
         p=$HOME/$rel
@@ -513,7 +512,7 @@ off_would() {   # off_would [desktop|login]
         if [ -e "$p.bak" ]; then row would restore "$p -- back from ${p##*/}.bak"
         else row would restore "$p -- removed (no ${p##*/}.bak: there was no file before)"; fi
     done
-    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; art_stills_off; pointer_off; }
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; default_apps_off; mousepad_off; art_stills_off; pointer_off; }
     old_greetd_off
     login_screen_off
     seat_off

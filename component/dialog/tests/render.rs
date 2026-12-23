@@ -421,7 +421,7 @@ fn a_long_list_says_how_many_rows_sit_below() {
         "terminal",
         "aerc",
         "stat",
-        "micro",
+        "mousepad",
         "mpv",
         "pyradio",
         "firefox",
@@ -1864,7 +1864,7 @@ fn apps_app() -> App {
                 {"id": "chromium.desktop", "name": "Chromium", "generic_name": "Web Browser", "categories": ["Network"]},
                 {"id": "aerc.desktop", "name": "aerc", "generic_name": "Mail Client", "categories": ["Office"]},
                 {"id": "mpv.desktop", "name": "mpv Media Player", "generic_name": "Multimedia player", "categories": ["AudioVideo"]},
-                {"id": "micro.desktop", "name": "micro", "generic_name": "Text Editor", "categories": ["Utility"]}
+                {"id": "org.xfce.mousepad.desktop", "name": "mousepad", "generic_name": "Text Editor", "categories": ["Utility"]}
             ]}),
         )
         .unwrap();

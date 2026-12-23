@@ -2,17 +2,18 @@
 # --- default apps (#a5-browser-mail): one browser and one mail app, Firefox and Thunderbird, installed with the desktop
 # where the person keeps them, in the theme's colors. This module names them and no other does; lib/default_apps.py is
 # what touches a profile, and says there which ones. Nothing is written system-wide: no policy, no autoconfig
-# sets: DEFAULT_APPS DEFAULT_APPS_PY LINK_SCHEMES
+# sets: DEFAULT_APPS DEFAULT_APPS_PY DEFAULT_EDITOR LINK_SCHEMES
 # reads: CONFIG MIMEAPPS MODE PM REPO ROOT STATE_DIR TAB TMP
 DEFAULT_APPS='firefox thunderbird'
+DEFAULT_EDITOR=mousepad   # installed with the desktop as they are, with no row of its own: its look is src/editor.sh's
 DEFAULT_APPS_PY=$REPO/lib/default_apps.py
 LINK_SCHEMES='firefox:http firefox:https thunderbird:mailto'   # what is handed to each, and nothing else (rule 5)
-default_app_name() { case $1 in firefox) echo firefox ;; thunderbird) echo thunderbird ;; esac; }   # default_app_name APP -> its name as a person reads it
+default_app_name() { case $1 in firefox) echo firefox ;; thunderbird) echo thunderbird ;; mousepad) echo mousepad ;; esac; }   # default_app_name APP -> its name as a person reads it
 default_app_wanted() {   # default_app_wanted APP -> 0 when the person keeps it: the browser's or the mail's row of on
     desktop_wanted || return 1
-    case $1 in firefox) [ "$DESKTOP_BROWSER" = yes ] ;; thunderbird) [ "$DESKTOP_MAIL" = yes ] ;; esac
+    case $1 in firefox) [ "$DESKTOP_BROWSER" = yes ] ;; thunderbird) [ "$DESKTOP_MAIL" = yes ] ;; mousepad) ;; esac
 }
-default_app_package() { case $1 in firefox) printf '%s' "$PKG_BROWSER" ;; thunderbird) printf '%s' "$PKG_MAIL" ;; esac; }   # default_app_package APP -> the family's package, after pm_detect
+default_app_package() { case $1 in firefox) printf '%s' "$PKG_BROWSER" ;; thunderbird) printf '%s' "$PKG_MAIL" ;; mousepad) printf '%s' "$PKG_EDITOR" ;; esac; }   # default_app_package APP -> the family's packages, after pm_detect
 default_app_py() {   # default_app_py VERB APP [on|off] -> _dad what it did and _daw why not; 1 when it was refused or failed
     mkdir_private "$STATE_DIR"
     _das=0
@@ -48,16 +49,18 @@ default_apps_mono() {   # -> the terminal's face, where the system lists it; els
     ! command -v fc-list >/dev/null 2>&1 || ! fc-list : family 2>/dev/null | tr ',' '\n' | grep -qxF "$_dam" || printf '%s' "$_dam"
 }
 default_apps_ask() { for _dak in DESKTOP_BROWSER DESKTOP_MAIL; do grep -q "^$_dak=" "$CONFIG" 2>/dev/null || eval "$_dak=yes"; done; }   # on desktop asks for both, unless the config says no to one
-default_apps_asked() { ( config_load; default_apps_ask; DESKTOP=sway; for _daa in $DEFAULT_APPS; do ! default_app_wanted "$_daa" || default_app_package "$_daa"; echo; done ) 2>/dev/null | paste -sd ' ' -; }   # -> the packages on desktop names before its question
+default_apps_asked() { ( config_load; default_apps_ask; DESKTOP=sway; for _daa in $DEFAULT_APPS $DEFAULT_EDITOR; do ! default_app_wanted "$_daa" || default_app_package "$_daa"; echo; done ) 2>/dev/null | paste -sd ' ' -; }   # -> the packages on desktop names before its question
+# shellcheck disable=SC2086   # the editor's packages, a word each
 default_apps_install() {   # on, after the desktop's packages: each one kept, by itself, so that one a family cannot give stops nothing
-    for _dai_app in $DEFAULT_APPS; do
+    for _dai_app in $DEFAULT_APPS $DEFAULT_EDITOR; do
         default_app_wanted "$_dai_app" || continue
-        _dap=$(default_app_package "$_dai_app"); _dan=$(default_app_name "$_dai_app")
+        _dap=$(default_app_package "$_dai_app"); _dan=$(default_app_name "$_dai_app"); _dam=''
+        for _dapp in $_dap; do pkg_installed "$_dapp" || _dam="$_dam${_dam:+ }$_dapp"; done   # the editor's are several: its spelling and dictionaries
         if [ -z "$_dap" ]; then row todo packages "$(tl '%s: no package for it is known here' "$_dan")"
-        elif pkg_installed "$_dap"; then ok packages "$_dan"
-        elif [ "$MODE" = dry ]; then row would packages "install $_dap ($PM, sudo)"
+        elif [ -z "$_dam" ]; then ok packages "$_dan"
+        elif [ "$MODE" = dry ]; then row would packages "install $_dam ($PM, sudo)"
         elif pkg_nobody; then row todo packages "$(tl '%s is still to install: spark-shell on at a terminal' "$_dan")"
-        elif pkg_run pkg_install "$_dap"; then ok packages "$_dan"
+        elif pkg_run pkg_install $_dam; then ok packages "$_dan"
         else row todo packages "$(tl '%s could not be installed, the rest goes on: %s' "$_dan" "$(pkg_said)")"; fi
     done
 }

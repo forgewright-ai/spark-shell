@@ -176,7 +176,7 @@ fn app(cur: &str, drawing: &str, thumbs: &str) -> App {
             row("apps:firefox", "opens", "firefox", Some(("apps_open", json!({"name": "firefox"}))), None),
             row("apps:stat", "opens", "stat", Some(("apps_open", json!({"name": "stat"}))), None),
             row("apps:aerc", "opens", "aerc", Some(("apps_open", json!({"name": "aerc"}))), None),
-            row("apps:micro", "opens", "micro", Some(("apps_open", json!({"name": "micro"}))), None),
+            row("apps:mousepad", "opens", "mousepad", Some(("apps_open", json!({"name": "mousepad"}))), None),
             row("apps:mpv", "opens", "mpv", Some(("apps_open", json!({"name": "mpv"}))), None),
             row("apps:pyradio", "opens", "pyradio", Some(("apps_open", json!({"name": "pyradio"}))), None),
             row("apps:less", "opens", "less", Some(("apps_open", json!({"name": "less"}))), None)
