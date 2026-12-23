@@ -596,6 +596,21 @@ class Joins(unittest.TestCase):
         self.assertIn("/profile/created", self.native.profiles)
 
 
+class StateFolder(unittest.TestCase):
+    def test_an_empty_or_relative_state_home_is_the_default_and_never_where_this_ran(self):
+        import vpn
+        import vpn_prepared
+        with tempfile.TemporaryDirectory() as home:
+            state = Path(home) / ".local/state/spark-shell"
+            for value in ("", "state", "./state"):
+                with self.subTest(value=value), patch.dict(os.environ, {"HOME": home, "XDG_STATE_HOME": value}):
+                    self.assertEqual(join.receipts(), state / "wifi")
+                    self.assertEqual(vpn.receipts(), state / "vpn")
+                    self.assertEqual(vpn_prepared.Imports(None, None).folder, state / "vpn-imports")
+            with patch.dict(os.environ, {"HOME": home, "XDG_STATE_HOME": home + "/elsewhere"}):
+                self.assertEqual(join.receipts(), Path(home) / "elsewhere/spark-shell/wifi")
+
+
 class Polling(unittest.TestCase):
     def test_an_active_connection_replaced_while_read_is_read_again(self):
         # another client's activation removes the active object between reading its path and its state (VM proof,

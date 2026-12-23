@@ -149,6 +149,9 @@ def connect(native, folder, target, password, hidden=None):
     # against the stricter WPA2 form unless the person chose WPA3 explicitly.
     wifi_join.check({**row, "security": "wpa2" if row["security"] == "psk" else row["security"]}, password)
     kind = "open" if row["security"] == "open" else "psk"
+    if kind == "psk" and len(password) == 64:
+        # iwd's agent is asked for a passphrase; it takes no key of 64 digits.
+        raise Refused("iwd takes a passphrase of 8 to 63 characters, not a 64 digit key")
     values = objects(native)
     before = station(values, native.device_path)
     if before[0] not in ("connected", "disconnected"):
@@ -214,7 +217,7 @@ def connect(native, folder, target, password, hidden=None):
         save(folder, token, record)
         if joined != kind:
             raise Refused("the hidden network is open, not protected", "unconfirmed")
-        return {"status": "succeeded", "receipt": "selected Wi-Fi network connected; iwd saved it", "undo": token}
+        return {"status": "succeeded", "receipt": tr("selected Wi-Fi network connected; iwd saved it"), "undo": token}
     except Exception as exc:
         passphrase.clear()
         try:
@@ -253,7 +256,7 @@ def wait_created(native, record):
 def recover(native, folder, token, record):
     """Forget only this join's profile, then reconnect the previous network."""
     if record["phase"] == "recovered":
-        return {"status": "succeeded", "receipt": "this Wi-Fi recovery was already completed"}
+        return {"status": "succeeded", "receipt": tr("this Wi-Fi recovery was already completed")}
     bind(native, record["device"])
     values = objects(native)
     saved = known(values)
@@ -290,9 +293,10 @@ def recover(native, folder, token, record):
             native.call(previous["network"], IWD + ".Network", "Connect")
     deadline = time.monotonic() + 20
     while True:
-        state, network = station(objects(native), native.device_path)
+        values = objects(native)   # one read a turn: a network can leave between two
+        state, network = station(values, native.device_path)
         if (network == previous["network"] if previous["network"] != "/" else
-                network == "/" or network_of(objects(native), network)["known"] != created):
+                network == "/" or (network_of(values, network) or {"known": "/"})["known"] != created):
             break
         if time.monotonic() >= deadline:
             raise Refused("the previous Wi-Fi state was not confirmed", "unconfirmed")
@@ -303,5 +307,5 @@ def recover(native, folder, token, record):
         raise Refused("a saved iwd profile for this network exists again; it was preserved", "unconfirmed")
     record["phase"] = "recovered"
     save(folder, token, record)
-    return {"status": "succeeded", "receipt": "previous Wi-Fi network is active; the joined profile was forgotten"
-            if previous["network"] != "/" else "the joined Wi-Fi profile was forgotten"}
+    return {"status": "succeeded", "receipt": tr("previous Wi-Fi network is active; the joined profile was forgotten")
+            if previous["network"] != "/" else tr("the joined Wi-Fi profile was forgotten")}

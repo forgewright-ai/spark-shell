@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- setup: on, off, status and check
 # sets: LAYOUT_SEEN SEEN
-# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
+# reads: APPS CONFIG CONFIG_DIR DESKTOP_RENDERED DIALOG_BIN DIALOG_URL DISTRO FAMILIES_SAID LAYOUTS_DIR LOGIN_ETC LOGIN_LOCALE MODE NEON NEON_OLD NEON_SIZE NEON_VERSION OS PKG_GUARD PLAN_SHOWN PM PROGRAMS_SIZE PROVIDE_SECTIONS RENDERED REPO SCREENS_CONF SEMANTIC_MODEL SEMANTIC_SIZE SPARK_CONFIG_DIR TERM_NAME THEME_ENV TMP VOICE_SIZE WM_NAME YES
 # `on` is the terminal seat, `on desktop` the seat and the desktop; `off
 # desktop` takes the desktop back, `off` everything. The nouns are desktop
 # and login; any other word is refused before a thing is touched.
@@ -55,7 +55,7 @@ on_warning_fetches() {   # the rows of what on desktop fetches besides the packa
         warn_wrap programs "spark-shell's own from its release (the dialog, bar and four more), $(size_mb "$PROGRAMS_SIZE"), sha256 checked"
         _owf=$((_owf + PROGRAMS_SIZE))
     fi
-    warn_wrap 'in all' "about $(awk -v b="$_owf" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }') to fetch, the packages aside"
+    warn_wrap 'in all' "about $(lang_num "$(LC_ALL=C awk -v b="$_owf" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')") to fetch, the packages aside"
 }
 on_warning_boot() {   # on_warning_boot [desktop|login] -- before the question: the login screen and quiet boot this run applies because the config holds them, not because it was asked now
     [ "$OS" != Darwin ] || return 0
@@ -653,7 +653,7 @@ cmd_check_lines() {   # the checks, a row each; false when one fails
     check_bar
     check_top
     memory_check
-    if [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ]; then sound_check; media_check; notify_check; portal_check; bt_check; storage_check; wifi_keys_check; firewall_check; power_check; fi
+    if [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ]; then check_graphics; sound_check; media_check; notify_check; portal_check; bt_check; storage_check; wifi_keys_check; firewall_check; power_check; fi
     [ "$fails" = 0 ]
 }
 check_rc() {   # the rc files are spark-shell's links
@@ -750,6 +750,7 @@ check_login() {   # the login screen takes tty1 at boot
         if [ -n "$_f" ]; then chk login fail "$(tl 'out of date:%s' "$_f")" "spark-shell on login"
         elif ! login_switched; then chk login fail "the login screen does not take tty1 at boot" "spark-shell on login"
         elif [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then chk login fail "$LOGIN_ACCOUNT is not in the _seatd group" "spark-shell on login"
+        elif login_locale_lost; then chk login warn "the desktop starts without the language of the system: nothing in greetd's PAM stack reads /$LOGIN_LOCALE" "spark-shell on login"
         else chk login ok "the login screen takes tty1 at boot, tty2 keeps the console login"; fi
     fi
 }

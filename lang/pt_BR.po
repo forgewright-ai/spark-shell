@@ -3707,25 +3707,25 @@ msgid "network %s"
 msgstr "rede %s"
 
 # --- python messages (lib/*.py): what a refusal says
-msgid "Unknown application operation"
+msgid "unknown application operation"
 msgstr "operação de aplicativo desconhecida"
 
-msgid "Window inspection requires the compositor session"
+msgid "window inspection requires the compositor session"
 msgstr "a inspeção de janelas exige a sessão do compositor"
 
-msgid "Cannot reliably order matching windows in separate groups; choose a window in Workspace or use Application default"
+msgid "cannot reliably order matching windows in separate groups; choose a window in Workspace or use Application default"
 msgstr "não é possível ordenar com segurança janelas correspondentes em grupos separados; escolha uma janela no espaço de trabalho ou use o padrão do aplicativo"
 
 msgid "Application request must be an object"
 msgstr "a solicitação do aplicativo deve ser um objeto"
 
-msgid "Application discovery needs the system GLib/GIO library"
+msgid "application discovery needs the system GLib/GIO library"
 msgstr "a descoberta de aplicativos precisa da biblioteca GLib/GIO do sistema"
 
-msgid "Invalid application identity"
+msgid "invalid application identity"
 msgstr "identidade de aplicativo inválida"
 
-msgid "This application is no longer available; refresh Apps"
+msgid "this application is no longer available; refresh Apps"
 msgstr "este aplicativo não está mais disponível; atualize Aplicativos"
 
 msgid "that is too much to copy"
@@ -3737,26 +3737,117 @@ msgstr "a área de transferência não aceitou"
 msgid "an icon's size is 8 to 256 pixels"
 msgstr "o tamanho de um ícone vai de 8 a 256 pixels"
 
-msgid "Application request is too large"
+msgid "application request is too large"
 msgstr "a solicitação do aplicativo é grande demais"
 
-msgid "This app does not declare a reliable window identity"
+msgid "this app does not declare a reliable window identity"
 msgstr "este aplicativo não declara uma identidade de janela confiável"
 
-msgid "Unknown launch preference"
+msgid "unknown launch preference"
 msgstr "preferência de inicialização desconhecida"
 
-msgid "Focus existing requires a working Sway session"
+msgid "focus existing requires a working Sway session"
 msgstr "focar o existente exige uma sessão do Sway em execução"
 
-msgid "The compositor could not focus this window"
+msgid "the compositor could not focus this window"
 msgstr "o compositor não conseguiu focar esta janela"
 
-msgid "Focus was requested, but could not be confirmed"
+msgid "focus was requested, but could not be confirmed"
 msgstr "o foco foi solicitado, mas não foi possível confirmar"
 
-msgid "This app does not declare a New window action"
+msgid "this app does not declare a New window action"
 msgstr "este aplicativo não declara uma ação de nova janela"
+
+# --- an app's technical details (lib/apps.py)
+msgid "identity"
+msgstr "identidade"
+
+msgid "package"
+msgstr "pacote"
+
+msgid "executable"
+msgstr "executável"
+
+msgid "arguments"
+msgstr "argumentos"
+
+msgid "launcher"
+msgstr "lançador"
+
+msgid "metadata source"
+msgstr "origem dos metadados"
+
+msgid "DBus activation"
+msgstr "ativação por DBus"
+
+msgid "window class"
+msgstr "classe da janela"
+
+msgid "access"
+msgstr "acesso"
+
+msgid "declared access"
+msgstr "acesso declarado"
+
+msgid "access source"
+msgstr "origem do acesso"
+
+msgid "running windows"
+msgstr "janelas abertas"
+
+msgid "unavailable"
+msgstr "indisponível"
+
+msgid "none declared"
+msgstr "nenhum declarado"
+
+msgid "see the original command below"
+msgstr "veja o comando original abaixo"
+
+msgid "not declared (may use DBus activation)"
+msgstr "não declarado (pode usar a ativação por DBus)"
+
+msgid "desktop entry via GIO; package data from %s"
+msgstr "entrada de área de trabalho via GIO; dados do pacote de %s"
+
+msgid "unavailable package manager"
+msgstr "um gerenciador de pacotes indisponível"
+
+msgid "yes"
+msgstr "sim"
+
+msgid "no"
+msgstr "não"
+
+msgid "declared"
+msgstr "declarado"
+
+msgid "not declared"
+msgstr "não declarado"
+
+msgid "not declared by desktop entries; this does not imply a sandbox or unrestricted access"
+msgstr "não declarado pelas entradas de área de trabalho; isso não implica um ambiente isolado nem acesso irrestrito"
+
+msgid "no permissions reported by Flatpak"
+msgstr "nenhuma permissão informada pelo Flatpak"
+
+msgid "Flatpak installed metadata; application behavior is not inferred"
+msgstr "metadados instalados do Flatpak; o comportamento do aplicativo não é inferido"
+
+msgid "Flatpak metadata unavailable"
+msgstr "metadados do Flatpak indisponíveis"
+
+msgid "untitled"
+msgstr "sem título"
+
+msgid "none reported by Sway"
+msgstr "nenhum informado pelo Sway"
+
+msgid "unavailable outside a supported Sway session"
+msgstr "indisponível fora de uma sessão do Sway compatível"
+
+msgid "desktop entry; package metadata unavailable"
+msgstr "entrada de área de trabalho; metadados do pacote indisponíveis"
 
 msgid "invalid native caller identity"
 msgstr "identidade nativa do chamador inválida"
@@ -3809,7 +3900,7 @@ msgstr "o pareamento expirou"
 msgid "the Bluetooth bus restarted; choose the device again"
 msgstr "o barramento do Bluetooth foi reiniciado; escolha o dispositivo de novo"
 
-msgid "Bluetooth restarted; choose the device again"
+msgid "bluetooth restarted; choose the device again"
 msgstr "o Bluetooth foi reiniciado; escolha o dispositivo de novo"
 
 msgid "the chosen device is missing or belongs to more than one adapter"
@@ -3818,7 +3909,7 @@ msgstr "o dispositivo escolhido não existe ou pertence a mais de um adaptador"
 msgid "the native Bluetooth bus identity is unavailable"
 msgstr "a identidade do barramento Bluetooth nativo não está disponível"
 
-msgid "Bluetooth restarted; refresh the devices"
+msgid "bluetooth restarted; refresh the devices"
 msgstr "o Bluetooth foi reiniciado; atualize os dispositivos"
 
 msgid "the selected Bluetooth target changed or disappeared; refresh the devices"
@@ -3827,7 +3918,7 @@ msgstr "o dispositivo Bluetooth selecionado mudou ou desapareceu; atualize os di
 msgid "choose a supported Bluetooth operation"
 msgstr "escolha uma operação de Bluetooth compatível"
 
-msgid "Bluetooth power is on or off"
+msgid "bluetooth power is on or off"
 msgstr "o Bluetooth está ativado ou desativado"
 
 msgid "pairing declined"
@@ -3851,10 +3942,61 @@ msgstr "o dispositivo foi pareado; o cancelamento interrompeu a confiança e a c
 msgid "choose a Bluetooth device first"
 msgstr "escolha primeiro um dispositivo Bluetooth"
 
+msgid "allow the chosen device to use service %s?"
+msgstr "permitir que o dispositivo escolhido use o serviço %s?"
+
+msgid "allow pairing with the chosen device?"
+msgstr "permitir o pareamento com o dispositivo escolhido?"
+
+msgid "type %s on the chosen device"
+msgstr "digite %s no dispositivo escolhido"
+
+msgid "does the chosen device show %s?"
+msgstr "o dispositivo escolhido mostra %s?"
+
+msgid "enter the passkey shown by the chosen device"
+msgstr "digite a chave de acesso mostrada pelo dispositivo escolhido"
+
+msgid "enter the PIN shown by the chosen device"
+msgstr "digite o PIN mostrado pelo dispositivo escolhido"
+
+msgid "bluetooth operation interrupted; refresh the devices"
+msgstr "operação de Bluetooth interrompida; atualize os dispositivos"
+
+msgid "selected Bluetooth adapter off"
+msgstr "adaptador Bluetooth selecionado desligado"
+
+msgid "selected Bluetooth adapter on"
+msgstr "adaptador Bluetooth selecionado ligado"
+
+msgid "selected Bluetooth device paired and connected"
+msgstr "dispositivo Bluetooth selecionado pareado e conectado"
+
+msgid "selected Bluetooth pairing removed"
+msgstr "pareamento Bluetooth selecionado removido"
+
+msgid "selected Bluetooth device disconnected"
+msgstr "dispositivo Bluetooth selecionado desconectado"
+
+msgid "selected Bluetooth device connected"
+msgstr "dispositivo Bluetooth selecionado conectado"
+
+msgid "bluetooth discovery refreshed"
+msgstr "busca de Bluetooth atualizada"
+
+msgid "bluetooth pairing failed; check the native service and permissions"
+msgstr "o pareamento Bluetooth falhou; verifique o serviço nativo e as permissões"
+
+msgid "pairing needs the native Python D-Bus bindings (spark-shell on desktop)"
+msgstr "o pareamento precisa das ligações D-Bus nativas do Python (spark-shell on desktop)"
+
+msgid "pairing did not finish"
+msgstr "o pareamento não terminou"
+
 msgid "the native Bluetooth operation could not be confirmed"
 msgstr "não foi possível confirmar a operação de Bluetooth nativa"
 
-msgid "Bluetooth discovery changed; refresh the devices"
+msgid "bluetooth discovery changed; refresh the devices"
 msgstr "a descoberta de Bluetooth mudou; atualize os dispositivos"
 
 msgid "turn on a Bluetooth adapter before discovery"
@@ -3878,7 +4020,7 @@ msgstr "o serviço de Bluetooth nativo negou a permissão"
 msgid "pairing finished, but its device identity could not be confirmed"
 msgstr "o pareamento terminou, mas não foi possível confirmar a identidade do dispositivo"
 
-msgid "Bluetooth changed, but native readback was unavailable"
+msgid "bluetooth changed, but native readback was unavailable"
 msgstr "o Bluetooth mudou, mas a leitura nativa não estava disponível"
 
 msgid "the Bluetooth target disappeared before readback"
@@ -3946,6 +4088,9 @@ msgstr "a identidade da interface nativa não está disponível; atualize suas c
 
 msgid "the native network owner changed; refresh its settings"
 msgstr "o responsável pela rede nativa mudou; atualize suas configurações"
+
+msgid "this system hides other accounts' processes, so dhcpcd's settings cannot be read here"
+msgstr "este sistema oculta os processos de outras contas, então as configurações do dhcpcd não podem ser lidas aqui"
 
 msgid "the native network socket is not root owned"
 msgstr "o socket de rede nativo não pertence ao root"
@@ -4928,6 +5073,39 @@ msgstr "não foi possível confirmar os endereços IPv6 do kernel"
 msgid "the native connection changed during verification"
 msgstr "a conexão nativa mudou durante a verificação"
 
+msgid "; set DNS explicitly for this static connection"
+msgstr "; defina o DNS explicitamente para esta conexão estática"
+
+msgid "no native update was dispatched"
+msgstr "nenhuma atualização nativa foi enviada"
+
+msgid "previous native network settings confirmed on %s"
+msgstr "configurações de rede nativas anteriores confirmadas em %s"
+
+msgid "native network settings applied to %s"
+msgstr "configurações de rede nativas aplicadas a %s"
+
+msgid "network settings already match"
+msgstr "as configurações de rede já coincidem"
+
+msgid "the applied %s method or DNS policy could not be confirmed"
+msgstr "o método %s aplicado ou a política de DNS não pôde ser confirmado"
+
+msgid "the live %s DNS servers could not be confirmed"
+msgstr "os servidores DNS %s em uso não puderam ser confirmados"
+
+msgid "the live %s gateway could not be confirmed"
+msgstr "o gateway %s em uso não pôde ser confirmado"
+
+msgid "the live %s address could not be confirmed"
+msgstr "o endereço %s em uso não pôde ser confirmado"
+
+msgid "the previous %s address is still present"
+msgstr "o endereço %s anterior ainda está presente"
+
+msgid "the renewed native DHCP DNS servers could not be confirmed"
+msgstr "os servidores DNS do DHCP nativo renovado não puderam ser confirmados"
+
 msgid "native address attributes changed; recovery leaves them alone"
 msgstr "os atributos de endereço nativos mudaram; a recuperação os mantém como estão"
 
@@ -4951,6 +5129,33 @@ msgstr "instale o programa auxiliar de permissões de rede nativo com spark-shel
 
 msgid "the native dhcpcd helper did not answer; inspect its recovery receipt"
 msgstr "o programa auxiliar nativo do dhcpcd não respondeu; verifique o recibo de recuperação dele"
+
+msgid "; the connection changed again, so inspect it in the native manager"
+msgstr "; a conexão mudou de novo, então verifique-a no gerenciador nativo"
+
+msgid "; previous profile settings remain"
+msgstr "; as configurações anteriores do perfil permanecem"
+
+msgid "; previous settings restored"
+msgstr "; as configurações anteriores foram restauradas"
+
+msgid "; recovery receipt %s"
+msgstr "; recibo de recuperação %s"
+
+msgid "the native network operation could not be confirmed"
+msgstr "a operação de rede nativa não pôde ser confirmada"
+
+msgid "network work stopped; inspect the recovery receipt before retrying"
+msgstr "o trabalho de rede parou; verifique o recibo de recuperação antes de tentar de novo"
+
+msgid "native administrator authentication was denied or no authentication agent is available"
+msgstr "a autenticação nativa de administrador foi negada ou nenhum agente de autenticação está disponível"
+
+msgid "native administrator authentication was cancelled"
+msgstr "a autenticação nativa de administrador foi cancelada"
+
+msgid "native dhcpcd permission is required"
+msgstr "a permissão nativa do dhcpcd é necessária"
 
 msgid "the native dhcpcd helper returned an invalid receipt"
 msgstr "o programa auxiliar nativo do dhcpcd devolveu um recibo inválido"
@@ -5482,6 +5687,84 @@ msgstr "a identidade da ativação de VPN nativa mudou"
 
 msgid "the native VPN did not reach its active state; inspect its recovery receipt"
 msgstr "a VPN nativa não chegou ao estado ativo; verifique o recibo de recuperação dela"
+
+msgid "the native VPN session is unavailable; refresh its state"
+msgstr "a sessão de VPN nativa não está disponível; atualize o estado dela"
+
+msgid "the prepared VPN import was cancelled"
+msgstr "a importação de VPN preparada foi cancelada"
+
+msgid "VPN import prepared for review; no native profile has been created"
+msgstr "Importação de VPN preparada para revisão; nenhum perfil nativo foi criado"
+
+msgid "the created VPN profile was removed"
+msgstr "o perfil de VPN criado foi removido"
+
+msgid "the created VPN is absent; a later native profile was preserved"
+msgstr "a VPN criada não está presente; um perfil nativo posterior foi preservado"
+
+msgid "the VPN profile is saved for this account and remains disconnected"
+msgstr "o perfil de VPN está salvo para esta conta e continua desconectado"
+
+msgid "the original VPN activation ended; native base connections were preserved"
+msgstr "a ativação de VPN original terminou; as conexões nativas de base foram preservadas"
+
+msgid "the original VPN activation ended; a later native activation was preserved"
+msgstr "a ativação de VPN original terminou; uma ativação nativa posterior foi preservada"
+
+msgid "no VPN activation was dispatched"
+msgstr "nenhuma ativação de VPN foi enviada"
+
+msgid "the original native VPN profile is active again"
+msgstr "o perfil de VPN nativo original está ativo de novo"
+
+msgid "the recovered native VPN remains active"
+msgstr "a VPN nativa recuperada continua ativa"
+
+msgid "the native VPN is active with an assigned IP configuration"
+msgstr "a VPN nativa está ativa com uma configuração de IP atribuída"
+
+msgid "the selected native VPN is already active"
+msgstr "a VPN nativa selecionada já está ativa"
+
+msgid "the selected saved VPN profile was removed"
+msgstr "o perfil de VPN salvo selecionado foi removido"
+
+msgid "the selected VPN profile was removed; a recreated native profile was preserved"
+msgstr "o perfil de VPN selecionado foi removido; um perfil nativo recriado foi preservado"
+
+msgid "the selected native VPN activation is disconnected"
+msgstr "a ativação de VPN nativa selecionada está desconectada"
+
+msgid "the selected VPN activation ended; a later native activation was preserved"
+msgstr "a ativação de VPN selecionada terminou; uma ativação nativa posterior foi preservada"
+
+msgid "the selected native VPN is already disconnected"
+msgstr "a VPN nativa selecionada já está desconectada"
+
+msgid "no native VPN update was dispatched"
+msgstr "nenhuma atualização de VPN nativa foi enviada"
+
+msgid "previous native VPN settings already confirmed"
+msgstr "as configurações de VPN nativas anteriores já estavam confirmadas"
+
+msgid "previous native VPN settings verified"
+msgstr "configurações de VPN nativas anteriores verificadas"
+
+msgid "saved native VPN %s settings"
+msgstr "configurações de %s da VPN nativa salvas"
+
+msgid "native VPN settings already match"
+msgstr "as configurações de VPN nativas já coincidem"
+
+msgid "the native VPN credential agent cleanup is unconfirmed"
+msgstr "a limpeza do agente de credenciais da VPN nativa não foi confirmada"
+
+msgid "the native VPN operation could not be confirmed"
+msgstr "a operação de VPN nativa não pôde ser confirmada"
+
+msgid "VPN recovery storage is unavailable"
+msgstr "o armazenamento de recuperação de VPN não está disponível"
 
 msgid "the native VPN activation changed during verification"
 msgstr "a ativação de VPN nativa mudou durante a verificação"
@@ -6050,6 +6333,12 @@ msgstr "um perfil iwd salvo para esta rede existe de novo; ele foi preservado"
 msgid "iwd cannot confirm WPA3 on a hidden network; choose WPA2 or join it with iwctl"
 msgstr "o iwd não consegue confirmar WPA3 em uma rede oculta; escolha WPA2 ou entre nela com o iwctl"
 
+msgid "iwd takes a passphrase of 8 to 63 characters, not a 64 digit key"
+msgstr "o iwd aceita uma frase secreta de 8 a 63 caracteres, não uma chave de 64 dígitos"
+
+msgid "WPA2 needs an 8 to 63 character passphrase or a 64 digit hexadecimal key"
+msgstr "o WPA2 precisa de uma frase secreta de 8 a 63 caracteres ou de uma chave hexadecimal de 64 dígitos"
+
 msgid "native Wi-Fi changed; refresh the networks"
 msgstr "o Wi-Fi nativo mudou; atualize as redes"
 
@@ -6208,6 +6497,9 @@ msgstr "o serviço nativo retornou uma rede Wi-Fi diferente"
 
 msgid "the joined Wi-Fi network's removal was not confirmed"
 msgstr "a remoção da rede Wi-Fi em que você entrou não foi confirmada"
+
+msgid "the joined Wi-Fi network was removed until wpa_supplicant restarts; forget it from the networks to take it out of its file"
+msgstr "a rede Wi-Fi em que você entrou foi removida até o wpa_supplicant reiniciar; esqueça-a nas redes para tirá-la do arquivo dele"
 
 msgid "the saved networks changed when their file was read again; refresh the networks"
 msgstr "as redes salvas mudaram quando o arquivo delas foi lido novamente; atualize as redes"
@@ -6452,6 +6744,84 @@ msgstr "a rede não aceitou a conexão (verifique a senha dela)"
 msgid "the Wi-Fi join failed"
 msgstr "a entrada na rede Wi-Fi falhou"
 
+msgid "the native network state could not be confirmed"
+msgstr "o estado de rede nativo não pôde ser confirmado"
+
+msgid "the firewall session ended; refresh its native state before retrying"
+msgstr "a sessão do firewall terminou; atualize o estado nativo dela antes de tentar de novo"
+
+msgid "the VPN session ended; refresh its native state before retrying"
+msgstr "a sessão de VPN terminou; atualize o estado nativo dela antes de tentar de novo"
+
+msgid "the Wi-Fi session ended; refresh its native state before retrying"
+msgstr "a sessão de Wi-Fi terminou; atualize o estado nativo dela antes de tentar de novo"
+
+msgid "the Wi-Fi networks could not be read"
+msgstr "não foi possível ler as redes Wi-Fi"
+
+msgid "Wi-Fi is disconnected; the created profile was removed"
+msgstr "O Wi-Fi está desconectado; o perfil criado foi removido"
+
+msgid "previous Wi-Fi profile is active; the created profile was removed"
+msgstr "o perfil Wi-Fi anterior está ativo; o perfil criado foi removido"
+
+msgid "the joined Wi-Fi profile was forgotten"
+msgstr "o perfil Wi-Fi da rede em que você entrou foi esquecido"
+
+msgid "previous Wi-Fi network is active; the joined profile was forgotten"
+msgstr "a rede Wi-Fi anterior está ativa; o perfil da rede em que você entrou foi esquecido"
+
+msgid "the joined Wi-Fi network was removed"
+msgstr "a rede Wi-Fi em que você entrou foi removida"
+
+msgid "previous Wi-Fi network is active; the joined network was removed"
+msgstr "a rede Wi-Fi anterior está ativa; a rede em que você entrou foi removida"
+
+msgid "this Wi-Fi recovery was already completed"
+msgstr "esta recuperação de Wi-Fi já foi concluída"
+
+msgid "selected Wi-Fi profile removed"
+msgstr "perfil Wi-Fi selecionado removido"
+
+msgid "selected Wi-Fi profile disconnected"
+msgstr "perfil Wi-Fi selecionado desconectado"
+
+msgid "selected Wi-Fi profile connected"
+msgstr "perfil Wi-Fi selecionado conectado"
+
+msgid "selected Wi-Fi network connected; iwd saved it"
+msgstr "rede Wi-Fi selecionada conectada; o iwd a salvou"
+
+msgid "selected Wi-Fi network connected and profile saved"
+msgstr "rede Wi-Fi selecionada conectada e perfil salvo"
+
+msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as saving could open its file of keys to other accounts"
+msgstr "perfil Wi-Fi selecionado removido até o wpa_supplicant reiniciar, pois salvar poderia abrir o arquivo de chaves dele para outras contas"
+
+msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file cannot be looked at"
+msgstr "perfil Wi-Fi selecionado removido até o wpa_supplicant reiniciar, pois o arquivo dele não pode ser lido"
+
+msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file was changed outside"
+msgstr "perfil Wi-Fi selecionado removido até o wpa_supplicant reiniciar, pois o arquivo dele foi alterado por fora"
+
+msgid "selected Wi-Fi profile removed until wpa_supplicant restarts, as its file takes no changes"
+msgstr "perfil Wi-Fi selecionado removido até o wpa_supplicant reiniciar, pois o arquivo dele não aceita mudanças"
+
+msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as saving could open its file of keys to other accounts"
+msgstr "rede Wi-Fi selecionada conectada; o wpa_supplicant a mantém até reiniciar, pois salvar poderia abrir o arquivo de chaves dele para outras contas"
+
+msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file cannot be looked at"
+msgstr "rede Wi-Fi selecionada conectada; o wpa_supplicant a mantém até reiniciar, pois o arquivo dele não pode ser lido"
+
+msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file was changed outside"
+msgstr "rede Wi-Fi selecionada conectada; o wpa_supplicant a mantém até reiniciar, pois o arquivo dele foi alterado por fora"
+
+msgid "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, as its file takes no changes"
+msgstr "rede Wi-Fi selecionada conectada; o wpa_supplicant a mantém até reiniciar, pois o arquivo dele não aceita mudanças"
+
+msgid "selected Wi-Fi network connected and saved"
+msgstr "rede Wi-Fi selecionada conectada e salva"
+
 msgid "the network did not accept its saved key"
 msgstr "a rede não aceitou a chave salva"
 
@@ -6494,7 +6864,7 @@ msgstr "conflito de teclas da área de trabalho: %s e %s"
 msgid "this screen cannot provide %s columns and %s rows (got %s)"
 msgstr "esta tela não consegue fornecer %s colunas e %s linhas (obteve %s)"
 
-msgid "Native command did not complete"
+msgid "native command did not complete"
 msgstr "o comando nativo não foi concluído"
 
 msgid "a password never goes in the address"
@@ -6502,6 +6872,42 @@ msgstr "uma senha nunca vai no endereço"
 
 msgid "native firewall authentication was cancelled"
 msgstr "a autenticação do firewall nativo foi cancelada"
+
+msgid "current native policy adopted as a new baseline. interrupted intent remains unconfirmed; historical undo is unavailable. no native policy was changed."
+msgstr "política nativa atual adotada como nova base. a intenção interrompida continua não confirmada; o desfazer histórico não está disponível. nenhuma política nativa foi alterada."
+
+msgid "native firewall absence verified; interrupted intent retained as unresolved history. no policy was activated."
+msgstr "ausência do firewall nativo verificada; a intenção interrompida fica como histórico não resolvido. nenhuma política foi ativada."
+
+msgid "previous managed firewall policy verified."
+msgstr "política anterior do firewall gerenciado verificada."
+
+msgid "managed firewall policy confirmed."
+msgstr "política do firewall gerenciado confirmada."
+
+msgid "managed firewall trial applied; confirm before the recovery timer expires."
+msgstr "teste do firewall gerenciado aplicado; confirme antes que o temporizador de recuperação expire."
+
+msgid "native firewall work could not be verified"
+msgstr "o trabalho do firewall nativo não pôde ser verificado"
+
+msgid "native firewall readback is delayed; current state is unconfirmed"
+msgstr "a releitura do firewall nativo está atrasada; o estado atual não está confirmado"
+
+msgid "complete native authorization to read firewall status"
+msgstr "conclua a autorização nativa para ler o estado do firewall"
+
+msgid "firewall status read cancelled"
+msgstr "leitura do estado do firewall cancelada"
+
+msgid "firewall observation accepts only a status read"
+msgstr "a observação do firewall aceita apenas uma leitura de estado"
+
+msgid "firewall observation ended; close and reopen firewall to refresh"
+msgstr "a observação do firewall terminou; feche e reabra o firewall para atualizar"
+
+msgid "choose a firewall operation and every public argument shown by firewall --help"
+msgstr "escolha uma operação do firewall e cada argumento público mostrado por firewall --help"
 
 msgid "native firewall authentication was denied or no agent is available"
 msgstr "a autenticação do firewall nativo foi negada ou nenhum agente está disponível"
@@ -6774,10 +7180,10 @@ msgstr "%s: valor de %s inválido"
 msgid "%s: select one unique audio device from the list"
 msgstr "%s: escolha um único dispositivo de áudio da lista"
 
-msgid "Bluetooth adapter off"
+msgid "bluetooth adapter off"
 msgstr "adaptador Bluetooth desligado"
 
-msgid "Bluetooth adapter on"
+msgid "bluetooth adapter on"
 msgstr "adaptador Bluetooth ligado"
 
 msgid "animation %s"
@@ -9996,6 +10402,52 @@ msgstr "montado em %s, %s livres"
 msgid "the volume locked"
 msgstr "o volume bloqueado"
 
+msgid "moved %s to the trash"
+msgstr "%s movido para a lixeira"
+
+msgid "%s page"
+msgid_plural "%s pages"
+msgstr[0] "%s página"
+msgstr[1] "%s páginas"
+
+msgid "added %s page to %s"
+msgid_plural "added %s pages to %s"
+msgstr[0] "%s página adicionada a %s"
+msgstr[1] "%s páginas adicionadas a %s"
+
+msgid "saved %s, %s"
+msgstr "%s salvo, %s"
+
+msgid "%s, %s in all"
+msgstr "%s, %s no total"
+
+msgid "; the feeder stopped there: put the sheets left back and add a page"
+msgstr "; o alimentador parou aí: recoloque as folhas que sobraram e adicione uma página"
+
+msgid "scanned to %s"
+msgstr "digitalizado em %s"
+
+msgid "opening requested for %s"
+msgstr "abertura de %s solicitada"
+
+msgid "revealed %s"
+msgstr "%s mostrado"
+
+msgid "volume unmounted"
+msgstr "volume desmontado"
+
+msgid "volume mounted"
+msgstr "volume montado"
+
+msgid "drive ejection confirmed"
+msgstr "ejeção da unidade confirmada"
+
+msgid "volume locked"
+msgstr "volume bloqueado"
+
+msgid "volume unlocked and mounted"
+msgstr "volume desbloqueado e montado"
+
 msgid "the administrator did not allow unlocking this volume"
 msgstr "o administrador não permitiu desbloquear este volume"
 
@@ -11019,8 +11471,8 @@ msgstr "%s ainda está iniciando"
 msgid "%s is starting; a card shows until its window opens"
 msgstr "%s está iniciando; um aviso aparece até a janela abrir"
 
-msgid "The desktop launcher refused this request"
-msgstr "O lançador da área de trabalho recusou este pedido"
+msgid "the desktop launcher refused this request"
+msgstr "o lançador da área de trabalho recusou este pedido"
 
 msgid "%s ended (status %s)"
 msgstr "%s terminou (status %s)"
@@ -11820,23 +12272,23 @@ msgstr "desinstalar"
 msgid "refresh Apps to check ownership"
 msgstr "atualize os aplicativos para verificar o pacote"
 
-msgid "Installation changed or ownership unclear. Review it in Software."
-msgstr "A instalação mudou ou não foi possível identificar o pacote. Confira em Software."
+msgid "installation changed or ownership unclear. review it in Software."
+msgstr "a instalação mudou ou não foi possível identificar o pacote. confira em Software."
 
-msgid "Unknown package action"
-msgstr "Ação de pacote desconhecida"
+msgid "unknown package action"
+msgstr "ação de pacote desconhecida"
 
-msgid "Type the full app ID to continue, or Enter to cancel: "
-msgstr "Digite o ID completo do aplicativo para continuar ou pressione Enter para cancelar: "
+msgid "type the full app ID to continue, or Enter to cancel: "
+msgstr "digite o ID completo do aplicativo para continuar ou pressione Enter para cancelar: "
 
-msgid "Press Enter to close"
-msgstr "Pressione Enter para fechar"
+msgid "press Enter to close"
+msgstr "pressione Enter para fechar"
 
-msgid "Review the Flatpak target in the terminal, then refresh Apps"
-msgstr "Confira o pacote Flatpak no terminal e atualize os aplicativos"
+msgid "review the Flatpak target in the terminal, then refresh Apps"
+msgstr "confira o pacote Flatpak no terminal e atualize os aplicativos"
 
-msgid "No free draft name"
-msgstr "Nenhum nome disponível para o rascunho"
+msgid "no free draft name"
+msgstr "nenhum nome disponível para o rascunho"
 
 msgid "wired status unavailable"
 msgstr "estado da rede cabeada indisponível"
@@ -11887,6 +12339,66 @@ msgstr "spark-shell on desktop instala o gnome-keyring"
 
 msgid "spark-shell on desktop installs PipeWire"
 msgstr "spark-shell on desktop instala o PipeWire"
+
+msgid "Intel sound hardware and no sound card: its firmware is likely older than the chip"
+msgstr "há hardware de som Intel e nenhuma placa de som: o firmware dele provavelmente é mais antigo que o chip"
+
+msgid "install a newer %s, from backports, or the files of Intel's sof-bin release, and restart"
+msgstr "instale um %s mais novo, dos backports, ou os arquivos da versão sof-bin da Intel, e reinicie"
+
+msgid "update the system, %s and the kernel with it, and restart"
+msgstr "atualize o sistema, com o %s e o kernel, e reinicie"
+
+msgid "Intel sound hardware and no sound card: its firmware is likely missing"
+msgstr "há hardware de som Intel e nenhuma placa de som: o firmware dele provavelmente está faltando"
+
+msgid "install %s and restart"
+msgstr "instale o %s e reinicie"
+
+msgid "install your system's Sound Open Firmware package and restart"
+msgstr "instale o pacote do Sound Open Firmware do seu sistema e reinicie"
+
+msgid "sway cannot draw on this graphics card with the drivers installed here"
+msgstr "o sway não consegue desenhar nesta placa de vídeo com os drivers instalados aqui"
+
+msgid "the kernel has no driver running for this graphics card (%s)"
+msgstr "o kernel não tem nenhum driver em uso para esta placa de vídeo (%s)"
+
+msgid "install the kernel, Mesa and graphics firmware from your release's backports, and restart"
+msgstr "instale o kernel, o Mesa e o firmware de vídeo dos backports da sua versão, e reinicie"
+
+msgid "update the system (the kernel, Mesa and the graphics firmware), and restart"
+msgstr "atualize o sistema (o kernel, o Mesa e o firmware de vídeo), e reinicie"
+
+msgid "not turned on: %s"
+msgstr "não foi ativado: %s"
+
+msgid "then spark-shell on"
+msgstr "depois spark-shell on"
+
+msgid "Ctrl+Alt+F2 opens a console login. There:"
+msgstr "Ctrl+Alt+F2 abre um login no console. Lá:"
+
+msgid "says what is wrong"
+msgstr "diz o que está errado"
+
+msgid "takes the login screen away"
+msgstr "tira a tela de login"
+
+msgid "brings the boot menu and its messages back"
+msgstr "traz de volta o menu de inicialização e as mensagens"
+
+msgid "spark-shell: the desktop did not start."
+msgstr "spark-shell: a área de trabalho não iniciou."
+
+msgid "All it said: %s"
+msgstr "Tudo o que ele disse: %s"
+
+msgid "spark-shell: the login screen did not start."
+msgstr "spark-shell: a tela de login não iniciou."
+
+msgid "The usual cause is a graphics card newer than the drivers here:"
+msgstr "A causa mais comum é uma placa de vídeo mais nova que os drivers daqui:"
 
 msgid "the exhibitions' floor (%s) names no release: remove it to start over"
 msgstr "o mínimo das exposições (%s) não indica nenhuma versão: remova-o para recomeçar"

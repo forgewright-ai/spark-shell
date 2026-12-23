@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # the sound on the desktop: PipeWire, WirePlumber and its PulseAudio
 # sets: BAR_ASOUNDRC LIGHT_GROUPS SOUND_ALSA SOUND_CONF SOUND_FILES SOUND_PW SOUND_PW_CONF SOUND_SHARE SOUND_SV
-# reads: BAR_PROC MODE NL OS REPO ROOT SPARK_CONFIG_DIR STATE_DIR TAB TMP
+# reads: BAR_PROC BAR_SYS DISTRO MODE NL OS REPO ROOT SPARK_CONFIG_DIR STATE_DIR TAB TMP
 BAR_ASOUNDRC=$HOME/.config/alsa/asoundrc   # ALSA reads it after ~/.asoundrc; ours only with the marker line
 # server. Under systemd the packages' user units start them; on runit
 # they run from boot under spark's supervisor, else beside sway. Void
@@ -245,7 +245,7 @@ wp_rows_now() {
              print star "\t" id "\t" d }' | tr -d '\000-\010\013-\037\177'
 }
 wp_default() { wp_rows "$1" | awk -F '\t' '$1 == 1 {print $3; exit}'; }
-wp_level() { read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null | awk '{printf "%d", $2 * 100 + 0.5}'; }   # wp_level @DEFAULT_AUDIO_SINK@|SOURCE@
+wp_level() { read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null | LC_ALL=C awk '{printf "%d", $2 * 100 + 0.5}'; }   # wp_level @DEFAULT_AUDIO_SINK@|SOURCE@
 wp_muted() { _wm=$(read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null) || return 1; case $_wm in 'Volume: '*) case $_wm in *MUTED*) echo 1 ;; *) echo 0 ;; esac ;; *) return 1 ;; esac; }
 wp_live() { read_once wp.graph wp_graph | awk '$0 == "Live" { f = 1 } END { print f ? 1 : 0 }'; }   # 1 while a program records, else 0
 # wp_routes Output|Input -> DEV<tab>SERIAL<tab>ROUTE<tab>PROFILE<tab>NOW<tab>CARD<tab>NODE<tab>SET<tab>NAME, a line a port
@@ -469,7 +469,7 @@ snd_set() {   # snd_set out|mic LEVEL|+5|-5|mute|muted|unmuted (mute toggles)
             case $1 in
                 mute) wpctl set-mute "$n" toggle ;; muted) wpctl set-mute "$n" 1 ;; unmuted) wpctl set-mute "$n" 0 ;;
                 +*|-*) wpctl set-volume -l 1.0 "$n" "${1#[+-]}%${1%"${1#?}"}" ;;
-                *) wpctl set-volume -l "$(awk -v v="$1" 'BEGIN { if (v > 100) printf "%.2f", v / 100; else printf "1.0" }')" "$n" "$1%" ;;   # above 100 only to keep a level another mixer set
+                *) wpctl set-volume -l "$(LC_ALL=C awk -v v="$1" 'BEGIN { if (v > 100) printf "%.2f", v / 100; else printf "1.0" }')" "$n" "$1%" ;;   # above 100 only to keep a level another mixer set
             esac ;;
         pactl) k=sink; n=@DEFAULT_SINK@; [ "$t" = out ] || { k=source; n=@DEFAULT_SOURCE@; }
             n=${SND_TARGET_ID:-$n}
@@ -507,6 +507,34 @@ snd_why() {   # snd_why out|mic LINES -> why it cannot be muted or set, from snd
     if [ "$1" = out ]; then _sl=$(printf '%s\n' "$2" | sed -n 2p); else _sl=$(printf '%s\n' "$2" | sed -n 4p); fi
     [ "$_sl" != - ] && [ -n "$_sl" ] || echo "$(tl '%s has no volume control here, so it cannot be muted or set' "$(printf '%s\n' "$2" | sed -n 1p)")"
 }
+# Intel's laptops since about 2019 play through a signal processor in the chip, whose firmware (Sound Open Firmware) is a
+# package of its own. A chip newer than that package, or no package, makes no sound card and nothing says why: Debian 13's
+# of January 2025 knows no chip of 2026. It is named here, never fetched
+snd_chip_silent() {   # -> 0 when an Intel sound chip is on the PCI bus and the kernel made no card but a USB one's
+    for _scp in "$BAR_SYS"/bus/pci/devices/*; do
+        _scv=''; _scc=''
+        { IFS= read -r _scv < "$_scp/vendor" && IFS= read -r _scc < "$_scp/class"; } 2>/dev/null || continue
+        case $_scv:$_scc in 0x8086:0x0401*|0x8086:0x0403*) ;; *) continue ;; esac
+        ! grep '^ *[0-9][0-9]* \[' "$BAR_PROC/asound/cards" 2>/dev/null | grep -qv 'USB-Audio'
+        return
+    done
+    return 1
+}
+snd_firmware_pkg() {   # -> the family's package of that firmware, or nothing (after pm_detect)
+    case ${DISTRO:-} in debian) echo firmware-sof-signed ;; fedora) echo alsa-sof-firmware ;; arch|void|opensuse) echo sof-firmware ;; esac
+}
+snd_firmware_why() (   # -> the likely cause, a line; then what to do, a line. Its own shell: the family read here stays here
+    [ -n "${DISTRO:-}" ] || pm_detect
+    _sfp=$(snd_firmware_pkg)
+    if [ -n "$_sfp" ] && pkg_installed "$_sfp"; then
+        echo "$(tl 'Intel sound hardware and no sound card: its firmware is likely older than the chip')"
+        if [ "$DISTRO" = debian ]; then echo "$(tl "install a newer %s, from backports, or the files of Intel's sof-bin release, and restart" "$_sfp")"
+        else echo "$(tl 'update the system, %s and the kernel with it, and restart' "$_sfp")"; fi
+    else
+        echo "$(tl 'Intel sound hardware and no sound card: its firmware is likely missing')"
+        if [ -n "$_sfp" ]; then echo "$(tl 'install %s and restart' "$_sfp")"; else echo "$(tl "install your system's Sound Open Firmware package and restart")"; fi
+    fi
+)
 snd_settable() {   # snd_settable out|mic -> 0, or why not and exit 1
     SND=${SND:-$(snd_tool)}
     if [ "$1" = out ]; then _so=$(snd_out); else _so=$(snd_mic); fi

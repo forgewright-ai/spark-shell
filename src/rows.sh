@@ -23,7 +23,7 @@ PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults f
 SCRUB_UNSEEN='\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2069\u3164\ufeff\uffa0\ufff9-\ufffb\udb40\udc00-\udb40\udc7f'   # what jq drops past C0, DEL and C1; the tag block as its surrogates
 SCRUB_JQ='gsub("[\u0000-\u0008\u000b-\u001f\u007f-\u009f'"$SCRUB_UNSEEN"']"; "")'
 # the same on UTF-8 bytes, for an awk under LC_ALL=C; a tab goes too
-SCRUB_AWK='function clean(s) { gsub(/[\001-\037\177]|\302[\200-\237\255]|\330\234|\341\205[\237\240]|\341\240\216|\342\200[\213-\217\250-\256]|\342\201[\240-\251]|\343\205\244|\357\273\277|\357\276\240|\357\277[\271-\273]|\363\240[\200\201][\200-\277]/, "", s); return s }'
+SCRUB_AWK='function clean(s) { while (gsub(/[\001-\037\177]|\302[\200-\237\255]|\330\234|\341\205[\237\240]|\341\240\216|\342\200[\213-\217\250-\256]|\342\201[\240-\251]|\343\205\244|\357\273\277|\357\276\240|\357\277[\271-\273]|\363\240[\200\201][\200-\277]/, "", s)) ; return s }'
 tool_args_json() {   # tool_args_json TOOL VALUE -> the call's arguments as JSON; a plain value without jq
     tool_spec "$1" || return 1
     if [ -z "$_tp" ]; then printf '{}'; return 0; fi
@@ -33,8 +33,9 @@ tool_args_json() {   # tool_args_json TOOL VALUE -> the call's arguments as JSON
     case $_tk:$_te:$2 in level:*|delta:*|alpha:*|minutes:*|speed:*|delay:*|*:?*:*) ;; *:*:*[!A-Za-z0-9._:+-]*) ;; *) printf '{"%s":"%s"}' "$_tp" "$2"; return 0 ;; esac
     tool_call_json "$1" "$2" | jq -c .arguments
 }
-scrub_text() {   # stdin -> the same lines scrubbed; C0 and DEL alone where there is no jq
-    if command -v jq >/dev/null 2>&1; then jq -Rr "$SCRUB_JQ" 2>/dev/null || :; else tr -d '\000-\010\013-\037\177'; fi
+scrub_text() {   # stdin -> the same lines scrubbed, a tab kept; where there is no jq, awk drops the same on each field
+    if command -v jq >/dev/null 2>&1; then jq -Rr "$SCRUB_JQ" 2>/dev/null || :
+    else LC_ALL=C tr -d '\000' | LC_ALL=C awk -F '\t' "$SCRUB_AWK"' BEGIN { OFS = "\t" } { for (i = 1; i <= NF; i++) $i = clean($i); print }'; fi   # awk reads no NUL
 }
 
 # tool_spec NAME -> _ts the section, _ta the panel's action (= takes the

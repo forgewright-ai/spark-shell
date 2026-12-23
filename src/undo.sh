@@ -99,7 +99,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         bt:connect) bt_targets | jq -e --arg id "$_arg" 'any(.devices[]; .id == $id and .connected)' >/dev/null \
             || pair_row "$(printf 'disconnect %s' "$_arg")" "$(tl 'bt %s off' "$_arg")" ;;   # connected already: no inverse
         bt:disconnect) pair_row "$(printf 'connect %s' "$_arg")" "$(tl 'bt %s' "$_arg")" ;;
-        bt:power) if [ "${_arg%% *}" = off ]; then pair_row "$(printf 'power on adapter=%s' "${_arg##* adapter=}")" "$(tl 'Bluetooth adapter on')"; else pair_row "$(printf 'power off adapter=%s' "${_arg##* adapter=}")" "$(tl 'Bluetooth adapter off')"; fi ;;
+        bt:power) if [ "${_arg%% *}" = off ]; then pair_row "$(printf 'power on adapter=%s' "${_arg##* adapter=}")" "$(tl 'bluetooth adapter on')"; else pair_row "$(printf 'power off adapter=%s' "${_arg##* adapter=}")" "$(tl 'bluetooth adapter off')"; fi ;;
         power:battery-warning|power:battery-shutdown) _bk=${_a#battery-}; _bn=$(bat_state "$_bk"); [ "$_bn" = "$_arg" ] || pair_row "$(printf '%s %s' "$_a" "$_bn")" "$(bat_said "$_bk" "$_bn")" ;;   # already as asked: no inverse
         notifications:do-not-disturb) _nd=off; ! notify_dnd || _nd=on; [ "$_nd" = "$_arg" ] || pair_row "$(printf 'do-not-disturb %s' "$_nd")" "$(tl 'do not disturb %s' "$_nd")" ;;   # already as asked: no inverse
         storage:connect|storage:disconnect|storage:forget|storage:login|storage:restore)   # the share put back whole: saved or not, at login or not, connected or not

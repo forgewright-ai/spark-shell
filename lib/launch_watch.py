@@ -277,14 +277,14 @@ def launch(ident, mode):
         context = d.gio.g_app_launch_context_new()
         if mode == "new":
             if not app["new_window"]:
-                raise RuntimeError("This app does not declare a New window action")
+                raise RuntimeError(tr("this app does not declare a New window action"))
             d.gio.g_desktop_app_info_launch_action(info, app["new_window"].encode(), context)
         else:
             error = C.POINTER(apps.GError)()
             ok = d.gio.g_desktop_app_info_launch_uris_as_manager(info, None, context, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD,
                                                                  None, None, on_pid, None, C.byref(error))
             if not ok:
-                message = d.text(error.contents.message) if error else "The desktop launcher refused this request"
+                message = d.text(error.contents.message) if error else tr("the desktop launcher refused this request")
                 if error:
                     d.glib.g_error_free(error)
                 raise RuntimeError(message)

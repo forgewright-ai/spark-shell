@@ -8,6 +8,7 @@ import os
 import re
 import uuid
 
+from spark_lang import tr
 from vpn import NM, ROOT, SETTINGS, Denied, Refused, kind, read_receipt, receipts, save, settings_digest, transaction
 from vpn_import import dbus_value
 
@@ -107,7 +108,7 @@ def create(native, connection, folder=None):
     native.profile_matches(record["target"], unchanged=True)
     record["phase"] = "created"
     save(folder, token, record)
-    return {"status": "succeeded", "receipt": "the VPN profile is saved for this account and remains disconnected",
+    return {"status": "succeeded", "receipt": tr("the VPN profile is saved for this account and remains disconnected"),
             "recovery": native.recovery, "uuid": identifier}
 
 
@@ -185,5 +186,5 @@ def recover(native, token, folder=None):
     record["phase"] = "removed"
     save(folder, token.split(":")[1], record)
     return {"status": "partial" if replaced else "succeeded",
-            "receipt": ("the created VPN is absent; a later native profile was preserved" if replaced else
-                        "the created VPN profile was removed")}
+            "receipt": (tr("the created VPN is absent; a later native profile was preserved") if replaced else
+                        tr("the created VPN profile was removed"))}

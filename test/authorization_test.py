@@ -41,6 +41,16 @@ class Requests(unittest.TestCase):
             with self.subTest(key=key), patch("builtins.open", no_tty), \
                     self.assertRaisesRegex(ValueError, "use native secure input"):
                 authorization.human_call("vpn", {"name": "vpn_import", "arguments": {key: "x"}})
+        for arguments in ({"psk": "x"}, {"passphrase": "x"}, {"wps_pin": "1"}, {"Code": "1"},
+                          {"options": {"password": "x"}}, {"rules": [{"port": 22}, {"more": [{"auth_token": "x"}]}]}):
+            with self.subTest(arguments=arguments), patch("builtins.open", no_tty), \
+                    self.assertRaisesRegex(ValueError, "use native secure input"):
+                authorization.human_call("wifi", {"name": "wifi_connect", "arguments": arguments})
+
+    def test_plain_nested_arguments_still_reach_the_prompt(self):
+        with patch("builtins.open", no_tty), self.assertRaises(NoPrompt):
+            authorization.human_call("firewall", {"name": "firewall_apply", "arguments": {
+                "inbound": [{"port": 22, "protocol": "tcp", "interface": "eth0"}], "target": "t", "receipt": "a" * 64}})
 
     def test_oversized_input_is_refused_before_parsing(self):
         request = json.dumps({"name": "firewall_status", "arguments": {}}).encode()

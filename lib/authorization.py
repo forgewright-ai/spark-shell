@@ -81,6 +81,9 @@ def refused(status, message):
             "content": [{"type": "text", "text": message}]}
 
 
+CREDENTIAL_WORDS = ("password", "passphrase", "psk", "token", "secret", "pin", "code", "private", "credential")
+
+
 def human_call(section, request, model=True, label=""):
     """A terminal host grants exactly the operation the person confirmed."""
     if (not section.isascii() or not section.isalpha() or not isinstance(request, dict)
@@ -92,9 +95,16 @@ def human_call(section, request, model=True, label=""):
     shown = " on the row labeled " + json.dumps(label[:256], ensure_ascii=True) + " (untrusted text)" if label else ""
     # This host never accepts credential fields. Those belong to native secure
     # entry, not a planner, a terminal proposal or its confirmation text.
-    if any(any(word in key.lower() for word in ("password", "secret", "token", "private", "credential"))
-           for key in request["arguments"]):
-        raise ValueError("use native secure input")
+    # The words are the dialog's own (gate.rs CREDENTIAL_WORDS) and this host's; a key at any depth counts.
+    pending = [request["arguments"]]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            if any(any(word in str(key).lower() for word in CREDENTIAL_WORDS) for key in value):
+                raise ValueError("use native secure input")
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
     try:
         with open("/dev/tty", "r") as answer, open("/dev/tty", "w") as prompt:
             # Only a line typed after the prompt, at the foreground, answers it.

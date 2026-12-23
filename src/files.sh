@@ -127,7 +127,7 @@ files_is_root() { files_roots | grep -qxF -- "$1"; }   # files_is_root PATH -> 0
 files_stat() {   # files_stat PATH -> "SIZE EPOCH" (GNU stat, else BSD's)
     stat -c '%s %Y' "$1" 2>/dev/null || stat -f '%z %m' "$1" 2>/dev/null || echo '0 0'
 }
-files_size() { _fz=$(awk -v n="$1" 'BEGIN { if (n < 1024) printf "%d B", n; else if (n < 1048576) printf "%d KB", n / 1024; else if (n < 1073741824) printf "%.1f MB", n / 1048576; else printf "%.1f GB", n / 1073741824 }'); lang_num "$_fz"; }   # files_size BYTES -> 14 KB, 2.1 MB
+files_size() { _fz=$(LC_ALL=C awk -v n="$1" 'BEGIN { if (n < 1024) printf "%d B", n; else if (n < 1048576) printf "%d KB", n / 1024; else if (n < 1073741824) printf "%.1f MB", n / 1048576; else printf "%.1f GB", n / 1073741824 }'); lang_num "$_fz"; }   # files_size BYTES -> 14 KB, 2.1 MB
 files_when() {   # files_when EPOCH -> today, yesterday, 18 Oct, or the year
     _fd=$(date -d "@$1" +%Y%m%d 2>/dev/null || date -r "$1" +%Y%m%d 2>/dev/null) || { echo ''; return 0; }
     _now=$(date +%s); _today=$(date +%Y%m%d); _yday=$(date -d "@$((_now - 86400))" +%Y%m%d 2>/dev/null || date -r "$((_now - 86400))" +%Y%m%d 2>/dev/null)

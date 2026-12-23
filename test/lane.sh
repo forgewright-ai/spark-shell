@@ -174,8 +174,23 @@ done
 IFS=$old_ifs
 if [ "$lane" = fast ] && [ "${lines:-0}" -gt "$FAST_LINES" ]; then lane=standard; why="$lines lines changed outside the tests and the changelog, more than $FAST_LINES"; fi
 # a test that no fast job runs asks for the jobs that do: the fast lane never leaves a changed test unrun (#82)
-ci_jobs_running() {   # ci_jobs_running PATH -> ci.yml's jobs that name PATH in their steps, one a line
-    awk -v p="$1" '/^jobs:/ { injobs = 1; next } injobs && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { job = $1; sub(/:$/, "", job); next } injobs && job != "" && index($0, p) { print job }' .github/workflows/ci.yml | sort -u
+ci_jobs_naming() {   # ci_jobs_naming PATH -> ci.yml's jobs that name PATH in their steps, one a line
+    awk -v p="$1" '/^jobs:/ { injobs = 1; next } injobs && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { job = $1; sub(/:$/, "", job); next } injobs && job != "" && index($0, p) { print job }' .github/workflows/ci.yml
+}
+ci_jobs_running() {   # ci_jobs_running PATH -> the jobs that run PATH: those naming it, or for a test module no job names,
+    # those naming a test that imports it (#433: vpn_import_native.py runs only inside vpn_native_proof.py, and took the fast lane)
+    _cjr=$(ci_jobs_naming "$1") || _cjr=''   # set -eu: a tree with no ci.yml (the suite's scratch repositories) names no job
+    if [ -z "$_cjr" ]; then
+        case $1 in
+            test/*.py)
+                _cjm=$(basename "$1" .py)
+                for _cji in $(grep -lE "^[[:space:]]*(from $_cjm import|import $_cjm([[:space:],]|\$))" test/*.py 2>/dev/null); do
+                    [ "$_cji" = "$1" ] || _cjr="$_cjr
+$(ci_jobs_naming "$_cji" || :)"
+                done ;;
+        esac
+    fi
+    printf '%s\n' "$_cjr" | sed '/^$/d' | sort -u
 }
 ci_job_needs() {   # ci_job_needs JOB -> the jobs in JOB's needs: [...] in ci.yml, one a line
     awk -v j="  $1:" '$0 == j { inj = 1; next } inj && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { exit } inj && /^    needs:/ { sub(/^    needs:[[:space:]]*\[/, ""); sub(/\].*/, ""); gsub(/[[:space:]]/, ""); n = split($0, a, ","); for (i = 1; i <= n; i++) print a[i]; exit }' .github/workflows/ci.yml

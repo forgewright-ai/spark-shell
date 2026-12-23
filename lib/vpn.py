@@ -18,6 +18,7 @@ import time
 import uuid
 
 from network import Refused, canonical_ip_settings, save, terminal_authentication
+from spark_lang import tr
 from wifi_session import Lifetime as NetworkLifetime, SessionEnded
 import vpn_ip
 
@@ -69,7 +70,10 @@ def transaction(method):
 
 
 def receipts():
-    return Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))) / "spark-shell/vpn"
+    base = os.environ.get("XDG_STATE_HOME") or ""
+    if not os.path.isabs(base):   # empty or relative is unset: never a folder under where this ran
+        base = str(Path.home() / ".local/state")
+    return Path(base) / "spark-shell/vpn"
 
 
 def read_receipt(folder, token, prefix):
@@ -349,7 +353,8 @@ def desired(protocol, action, value):
         return {"dns-data": [] if automatic else value["servers"], "ignore-auto-dns": not automatic}
     if protocol == "wireguard":
         return {"endpoint": endpoint({key: value[key] for key in ("host", "port")})}
-    return {"remote": value["host"], "port": str(value["port"]), "proto-tcp": "yes" if value["transport"] == "tcp" else "no"}
+    # The manager reads "host:port" items in remote, so an IPv6 address goes in brackets.
+    return {"remote": "[" + value["host"] + "]" if ":" in value["host"] else value["host"], "port": str(value["port"]), "proto-tcp": "yes" if value["transport"] == "tcp" else "no"}
 
 
 def validate_fields(protocol, action, value, fields):
@@ -683,7 +688,7 @@ class Profiles:
     def configure(self, reference, action, value, folder=None):
         row, value, version, original, before, after, settings = self.configuration(reference, action, value)
         if before == after:
-            return {"status": "succeeded", "receipt": "native VPN settings already match"}
+            return {"status": "succeeded", "receipt": tr("native VPN settings already match")}
         folder = receipts() if folder is None else folder
         token = uuid.uuid4().hex
         record = {"version": 1, "phase": "pending", "dispatching": False,
@@ -709,7 +714,7 @@ class Profiles:
         self.check()
         record["phase"] = "ready"
         save(folder, token, record)
-        return {"status": "succeeded", "receipt": "saved native VPN " + action + " settings", "undo": "vpn-recovery:" + token}
+        return {"status": "succeeded", "receipt": tr("saved native VPN %s settings") % action, "undo": "vpn-recovery:" + token}
 
     def restoration(self, record):
         """Prepare guarded recovery with the same preservation checks as execution."""
@@ -719,13 +724,13 @@ class Profiles:
         current_marker = marker(settings)
         if record["phase"] == "restored":
             if current == record["before"] and current_marker == record["previous_marker"]:
-                return version, None, "previous native VPN settings already confirmed"
+                return version, None, tr("previous native VPN settings already confirmed")
             raise Refused("this VPN recovery receipt was already used; refresh the current settings")
         if not record["dispatching"]:
-            return version, None, "no native VPN update was dispatched"
+            return version, None, tr("no native VPN update was dispatched")
         if current_marker != record["marker"]:
             if current == record["before"] and current_marker == record["previous_marker"]:
-                return version, None, "previous native VPN settings already confirmed"
+                return version, None, tr("previous native VPN settings already confirmed")
             raise Refused("this VPN update is not the current native change; recovery preserves its settings")
         if current not in (record["before"], record["after"]):
             raise Refused("native VPN settings changed after this receipt; recovery preserves them")
@@ -754,7 +759,7 @@ class Profiles:
         self.check()
         record["phase"] = "restored"
         save(folder, token.split(":")[1], record)
-        return {"status": "succeeded", "receipt": "previous native VPN settings verified"}
+        return {"status": "succeeded", "receipt": tr("previous native VPN settings verified")}
 
     def recovery_available(self, record):
         """Read-only eligibility; restore always repeats these native checks."""

@@ -41,7 +41,7 @@ def why_not(mutable, named, station, security, observer):
 
 class Refused(Exception):
     def __init__(self, message, status="failed", native=""):
-        super().__init__(message)
+        super().__init__(tr(message))   # said in the person's language; code reads the status, never these words
         self.status = status
         self.native = native   # the native error's name, where one told why
 
@@ -514,8 +514,8 @@ class Profiles:
             if time.monotonic() >= deadline:
                 raise Refused("the native Wi-Fi state did not confirm the request", "unconfirmed")
             time.sleep(.1)
-        return {"status": "succeeded", "receipt": receipt or {"connect": "selected Wi-Fi profile connected",
-                "disconnect": "selected Wi-Fi profile disconnected", "forget": "selected Wi-Fi profile removed"}[action]}
+        return {"status": "succeeded", "receipt": receipt or {"connect": tr("selected Wi-Fi profile connected"),
+                "disconnect": tr("selected Wi-Fi profile disconnected"), "forget": tr("selected Wi-Fi profile removed")}[action]}
 
     def standalone(self, action, row):
         if getattr(self, "observer", None) is None:
@@ -591,7 +591,7 @@ def main():
         print(json.dumps({"status": exc.status, "receipt": str(exc)}))
         return 1
     except Exception:
-        print(json.dumps({"status": "unconfirmed", "receipt": "the Wi-Fi networks could not be read"}))   # a page's row, in its words
+        print(json.dumps({"status": "unconfirmed", "receipt": tr("the Wi-Fi networks could not be read")}))   # a page's row, in its words
         return 1
 
 

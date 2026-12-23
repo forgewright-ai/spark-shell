@@ -4206,7 +4206,7 @@ class ArchiveJobs(unittest.TestCase):
         try:
             with open("/proc/%d/stat" % pid) as f:
                 return f.read().rsplit(") ", 1)[1].split()[0] == "Z"
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):   # gone, or going as its stat is read (ESRCH)
             return True
         except OSError:
             pass

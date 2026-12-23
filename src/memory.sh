@@ -60,7 +60,7 @@ memory_state() { if [ "$MEMORY_GUARD" = yes ]; then echo on; else echo off; fi; 
 memory_floor_said() {   # -> the floor in words: "acts under 5%, 0.8 GB"; nothing where the kernel does not say the total
     _mfk=$(awk '$1 == "MemTotal:" { print $2; exit }' "$BAR_PROC/meminfo" 2>/dev/null) || _mfk=''
     [ -n "$_mfk" ] || return 0
-    _mfg=$(awk -v k="$_mfk" -v p="$MEMORY_FLOOR_PERCENT" 'BEGIN { printf "%.1f", k * p / 100 / 1048576 }')
+    _mfg=$(LC_ALL=C awk -v k="$_mfk" -v p="$MEMORY_FLOOR_PERCENT" 'BEGIN { printf "%.1f", k * p / 100 / 1048576 }')
     tl 'acts under %s%%, %s GB' "$MEMORY_FLOOR_PERCENT" "$(lang_num "$_mfg")"; echo
 }
 memory_pid() {   # -> the running guard's pid, from its pid file; false when none runs, or the pid is another program now

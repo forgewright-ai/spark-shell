@@ -18,7 +18,7 @@ screen_ref() {   # screen_ref ID PORT -> the word a screen's lines go by: its id
     else return 1; fi
 }
 screen_send() { printf unconfirmed > "$TMP/action.status" || return 1; wm_output "\"$1\"" "$3" >/dev/null 2>&1 || { screen_port_ok "$2" && wm_output "$2" "$3" >/dev/null 2>&1; }; }   # screen_send REF PORT WORDS
-screen_scale_valid() { [ "${#1}" -le 16 ] && printf '%s\n' "$1" | awk '/^[0-9]+([.][0-9]+)?$/ && $0 + 0 > 0 {ok=1} END {exit !ok}'; }
+screen_scale_valid() { [ "${#1}" -le 16 ] && printf '%s\n' "$1" | LC_ALL=C awk '/^[0-9]+([.][0-9]+)?$/ && $0 + 0 > 0 {ok=1} END {exit !ok}'; }
 screen_setting() {   # screen_setting PORT scale|mode|transform VALUE -- _cmd what the compositor is told, _said the receipt; refused when that screen cannot
     case $2 in
         scale) screen_scale_valid "$3" || refuse "$(tl 'scale takes a positive decimal')"

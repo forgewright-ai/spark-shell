@@ -40,7 +40,7 @@ def run(argv, timeout=4, limit=131072):
     result = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                             errors="replace", timeout=timeout, check=False)
     if result.returncode:
-        raise RuntimeError(result.stderr.strip()[:500] or tr("Native command did not complete"))
+        raise RuntimeError(result.stderr.strip()[:500] or tr("native command did not complete"))
     return result.stdout[:limit].strip()
 
 
@@ -116,7 +116,7 @@ def windows(tree):
 
 def window_tree():
     if not compositor.session() or not compositor.here():
-        raise RuntimeError("Window inspection requires the compositor session")
+        raise RuntimeError(tr("window inspection requires the compositor session"))
     # Parsed whole: a cut tree is not JSON, and a busy desktop passes any limit.
     return json.loads(run(compositor.argv("-t", "get_tree"), limit=None))
 
@@ -151,7 +151,7 @@ def most_recent(app, tree):
         latest = next((w for w in windows(branches[0]) if w.get("app_id") != "spark-dialog"), None)
         if latest and latest["id"] in matches:
             return latest
-        raise RuntimeError("Cannot reliably order matching windows in separate groups; choose a window in Workspace or use Application default")
+        raise RuntimeError(tr("cannot reliably order matching windows in separate groups; choose a window in Workspace or use Application default"))
     return choose(tree)
 
 
@@ -169,7 +169,7 @@ class Desktop:
     def __init__(self):
         name = ctypes.util.find_library("gio-2.0")
         if not name:
-            raise RuntimeError("Application discovery needs the system GLib/GIO library")
+            raise RuntimeError(tr("application discovery needs the system GLib/GIO library"))
         self.gio = C.CDLL(name)
         self.glib = C.CDLL(ctypes.util.find_library("glib-2.0"))
         self.gobject = C.CDLL(ctypes.util.find_library("gobject-2.0"))
@@ -276,12 +276,12 @@ class Desktop:
 
     def entry(self, ident):
         if not isinstance(ident, str) or not ident.endswith(".desktop") or "/" in ident or any(ord(c) < 32 or ord(c) == 127 for c in ident):
-            raise ValueError("Invalid application identity")
+            raise ValueError(tr("invalid application identity"))
         info = self.gio.g_desktop_app_info_new(ident.encode())
         if not info or not self.gio.g_app_info_should_show(info):
             if info:
                 self.gobject.g_object_unref(info)
-            raise RuntimeError("This application is no longer available; refresh Apps")
+            raise RuntimeError(tr("this application is no longer available; refresh Apps"))
         return info
 
     def details(self, ident):
@@ -293,40 +293,40 @@ class Desktop:
             command = self.string(info, "Exec")
             try:
                 # Display only. GIO, not this parser, interprets Exec on launch.
-                arguments = " ".join(shlex.split(command)[1:]) or "None declared"
+                arguments = " ".join(shlex.split(command)[1:]) or tr("none declared")
             except ValueError:
-                arguments = "See the original command below"
+                arguments = tr("see the original command below")
             user_data = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))
-            scope = "User" if Path(launcher).is_relative_to(user_data) else "System"
+            scope = tr("user") if Path(launcher).is_relative_to(user_data) else tr("system")
             target = managed_flatpak(launcher, ident, self.string(info, "X-Flatpak"))
             package = ({"source": "Flatpak", "package": target["ref"]} if target else package_details(launcher))
-            fields = [["Identity", ident], ["Package", package.get("package", "Unavailable")],
-                      ["Executable", shutil.which(executable) or executable or "Unavailable"],
-                      ["Arguments", arguments], ["Command", command or "Not declared (may use DBus activation)"],
-                      ["Launcher", launcher], ["Metadata source", "Desktop entry via GIO; package data from " + package.get("source", "unavailable package manager")],
-                      ["Terminal", "Yes" if self.gio.g_desktop_app_info_get_boolean(info, b"Terminal") else "No"],
-                      ["DBus activation", "Declared" if self.gio.g_desktop_app_info_get_boolean(info, b"DBusActivatable") else "Not declared"],
-                      ["Window class", app["wm_class"] or "Not declared"],
-                      ["File types", self.string(info, "MimeType") or "Not declared"],
-                      ["Access", "Not declared by desktop entries; this does not imply a sandbox or unrestricted access"]]
+            fields = [[tr("identity"), ident], [tr("package"), package.get("package", tr("unavailable"))],
+                      [tr("executable"), shutil.which(executable) or executable or tr("unavailable")],
+                      [tr("arguments"), arguments], [tr("command"), command or tr("not declared (may use DBus activation)")],
+                      [tr("launcher"), launcher], [tr("metadata source"), tr("desktop entry via GIO; package data from %s") % package.get("source", tr("unavailable package manager"))],
+                      [tr("terminal"), tr("yes") if self.gio.g_desktop_app_info_get_boolean(info, b"Terminal") else tr("no")],
+                      [tr("DBus activation"), tr("declared") if self.gio.g_desktop_app_info_get_boolean(info, b"DBusActivatable") else tr("not declared")],
+                      [tr("window class"), app["wm_class"] or tr("not declared")],
+                      [tr("file types"), self.string(info, "MimeType") or tr("not declared")],
+                      [tr("access"), tr("not declared by desktop entries; this does not imply a sandbox or unrestricted access")]]
             flatpak = self.string(info, "X-Flatpak")
             if flatpak and re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_-]+){2,}", flatpak) and shutil.which("flatpak"):
                 try:
                     permissions = run(["flatpak", "info", "--show-permissions", flatpak])
-                    fields.append(["Declared access", permissions or "No permissions reported by Flatpak"])
-                    fields.append(["Access source", "Flatpak installed metadata; application behavior is not inferred"])
+                    fields.append([tr("declared access"), permissions or tr("no permissions reported by Flatpak")])
+                    fields.append([tr("access source"), tr("Flatpak installed metadata; application behavior is not inferred")])
                     package["source"] = "Flatpak"
                 except (RuntimeError, subprocess.TimeoutExpired):
-                    fields.append(["Declared access", "Flatpak metadata unavailable"])
+                    fields.append([tr("declared access"), tr("Flatpak metadata unavailable")])
             try:
                 opened = matching(app, window_tree())
-                fields.append(["Running windows", "\n".join(str(w.get("name") or "Untitled") for w in opened) or "None"])
-                fields.append(["Processes", ", ".join(str(w["pid"]) for w in opened if w.get("pid")) or "None reported by Sway"])
+                fields.append([tr("running windows"), "\n".join(str(w.get("name") or tr("untitled")) for w in opened) or tr("none")])
+                fields.append([tr("processes"), ", ".join(str(w["pid"]) for w in opened if w.get("pid")) or tr("none reported by Sway")])
             except (RuntimeError, OSError, subprocess.TimeoutExpired, ValueError):
-                fields.append(["Running windows", "Unavailable outside a supported Sway session"])
-            return {"id": ident, "manage": target, "version": package.get("version", "Unavailable"),
-                    "installed": package.get("source", "Unavailable") + " / " + scope,
-                    "source": package.get("source", "Desktop entry; package metadata unavailable"), "fields": fields}
+                fields.append([tr("running windows"), tr("unavailable outside a supported Sway session")])
+            return {"id": ident, "manage": target, "version": package.get("version", tr("unavailable")),
+                    "installed": package.get("source", tr("unavailable")) + " / " + scope,
+                    "source": package.get("source", tr("desktop entry; package metadata unavailable")), "fields": fields}
         finally:
             self.gobject.g_object_unref(info)
 
@@ -339,10 +339,10 @@ class Desktop:
                 before = matching(app, window_tree())
             except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired):
                 if mode == "focus":
-                    raise RuntimeError("Focus existing requires a working Sway session")
+                    raise RuntimeError(tr("focus existing requires a working Sway session"))
             if mode == "focus":
                 if not app["focus"]:
-                    raise RuntimeError("This app does not declare a reliable window identity")
+                    raise RuntimeError(tr("this app does not declare a reliable window identity"))
                 if before:
                     recent = most_recent(app, window_tree())
                     if recent is None:  # the last matching window closed during inspection
@@ -350,12 +350,12 @@ class Desktop:
                     target = int(recent["id"])
                     reply = json.loads(run(compositor.argv("[con_id=%d] focus" % target)))
                     if not all(r.get("success") for r in reply):
-                        raise RuntimeError("The compositor could not focus this window")
+                        raise RuntimeError(tr("the compositor could not focus this window"))
                     if not any(w["id"] == target and w.get("focused") for w in windows(window_tree())):
-                        raise RuntimeError("Focus was requested, but could not be confirmed")
+                        raise RuntimeError(tr("focus was requested, but could not be confirmed"))
                     return {"message": app["name"].lower() + " focused", "confirmed": True}
             elif mode not in ("default", "new"):
-                raise ValueError("Unknown launch preference")
+                raise ValueError(tr("unknown launch preference"))
             if self.gio.g_desktop_app_info_get_boolean(info, b"Terminal") and terminal_fallback():
                 os.environ["PATH"] = str(Path(__file__).resolve().parent / "shim") + os.pathsep + os.environ["PATH"]
                 os.environ["SPARK_APPS_TERMINAL_ID"] = ident.removesuffix(".desktop")
@@ -370,7 +370,7 @@ class Desktop:
             except ValueError:
                 said = {}
             if "error" in said or "pid" not in said:
-                raise RuntimeError(said.get("error") or tr("The desktop launcher refused this request"))
+                raise RuntimeError(said.get("error") or tr("the desktop launcher refused this request"))
             previous = {w["id"] for w in before}
             deadline = time.monotonic() + 1.5
             answer = None
@@ -564,10 +564,10 @@ def managed_flatpak(launcher, ident, app):
 
 def verify_operation(desktop, data):
     if data.get("action") not in ("uninstall", "upgrade"):
-        raise ValueError(tr("Unknown package action"))
+        raise ValueError(tr("unknown package action"))
     target = desktop.details(data.get("id")).get("manage")
     if not target or target != data.get("target"):
-        raise ValueError(tr("Installation changed or ownership unclear. Review it in Software."))
+        raise ValueError(tr("installation changed or ownership unclear. review it in Software."))
     return target
 
 
@@ -576,7 +576,7 @@ def manage(data):
     desktop = Desktop()
     target = verify_operation(desktop, data)
     print(data["action"].capitalize(), target["ref"], "from", target["origin"], "(user installation)")
-    if input(tr("Type the full app ID to continue, or Enter to cancel: ")) != target["ref"].split("/")[1]:
+    if input(tr("type the full app ID to continue, or Enter to cancel: ")) != target["ref"].split("/")[1]:
         return
     verify_operation(desktop, data)
     verb = "update" if data["action"] == "upgrade" else "uninstall"
@@ -618,11 +618,11 @@ def request(data):
     if data.get("op") == "copy":
         text = data.get("text")
         if not isinstance(text, str) or len(text) > 1048576:
-            raise ValueError("that is too much to copy")
+            raise ValueError(tr("that is too much to copy"))
         if not compositor.copy_here():
             raise RuntimeError(compositor.COPY_MISSING)
         if not compositor.copy(text):
-            raise RuntimeError("the clipboard did not take it")
+            raise RuntimeError(tr("the clipboard did not take it"))
         return {"copied": True}
     desktop = Desktop()
     op = data.get("op")
@@ -631,7 +631,7 @@ def request(data):
     if op == "catalog":
         px = data.get("icon_px")
         if px is not None and (not isinstance(px, int) or isinstance(px, bool) or not 8 <= px <= 256):
-            raise ValueError("an icon's size is 8 to 256 pixels")
+            raise ValueError(tr("an icon's size is 8 to 256 pixels"))
         return desktop.catalog(px)
     if op == "details":
         return desktop.details(data.get("id"))
@@ -639,10 +639,10 @@ def request(data):
         verify_operation(desktop, data)
         subprocess.Popen(["foot", "-e", sys.executable, "-I", str(Path(__file__).resolve()), "--manage", json.dumps(data)],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        return {"message": tr("Review the Flatpak target in the terminal, then refresh Apps")}
+        return {"message": tr("review the Flatpak target in the terminal, then refresh Apps")}
     if op == "launch":
         return desktop.launch(data.get("id"), data.get("mode", "default"))
-    raise ValueError("Unknown application operation")
+    raise ValueError(tr("unknown application operation"))
 
 
 def tray_pixels(png):
@@ -728,7 +728,7 @@ if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--manage":
         manage(json.loads(sys.argv[2]))
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
         print(error)
-    input(tr("Press Enter to close"))
+    input(tr("press Enter to close"))
     sys.exit(0)
 
 
@@ -736,7 +736,7 @@ if __name__ == "__main__":
     try:
         raw = sys.stdin.read(65537)
         if len(raw) > 65536:
-            raise ValueError("Application request is too large")
+            raise ValueError(tr("application request is too large"))
         result = request(json.loads(raw))
     except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as error:
         result = {"error": str(error)[:1000]}

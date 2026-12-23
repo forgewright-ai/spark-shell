@@ -14,7 +14,7 @@ Two parts.
             word of two letters or more that test/lang_leaks.allow does not name (names, numbers, paths, devices).
   source    String literals that read as prose, are not a msgid of lang/es.po, and sit outside tr()/trc()/trf()/trn()/tl/tln/spark_lang.tr:
             Rust (component/{dialog,session,keyboard,bar,winpad}/src, outside #[cfg(test)]), Python (lib/*.py: Refused(...),
-            raise X("...")), sh (src/*.sh: echo/printf/row text).
+            raise X("..."), and a "receipt" value, which only tr() covers, as it does all of apps.py), sh (src/*.sh: echo/printf/row text).
 
 What it cannot see: text built from pieces (format!("{} {}", a, b) counts its literal only), words that come from
 a command's own output, jq text that reaches the person through a variable, strings in JSON/templates/.desktop
@@ -78,6 +78,11 @@ FORMS, _RULE = parse_po(PO.read_text(encoding="utf-8"))
 def allowed(s):
     """On the allowlist, or already a catalog message (a literal that is a msgid is translated where it is shown)."""
     return s in EXACT or s in FORMS or any(r.search(s) for r in REGEX)
+
+
+def named(s):
+    """On the allowlist: a name, a number, a path."""
+    return s in EXACT or any(r.search(s) for r in REGEX)
 
 
 def has_english(s):
@@ -364,6 +369,10 @@ def source_rust():
     return res
 
 
+HELPERS = {"dhcp.py"}   # run as root with no catalog, it says English: network.py says its receipt again in the language
+DIRECT = {"apps.py", "launch_watch.py"}   # the dialog draws their words as they come: only tr() covers them, a msgid alone does not
+
+
 def py_leaks(path):
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -387,12 +396,12 @@ def py_leaks(path):
 
     def texts(expr):
         for n in ast.walk(expr):
-            if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and not (direct and n.value in FORMS and covered(n)):
                 yield n.lineno, n.value
 
-    seen = set()
+    seen, direct = set(), path.name in DIRECT
     for node in ast.walk(tree):
-        exprs = []
+        exprs, said = [], []
         if isinstance(node, ast.Call):
             f = node.func
             name = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
@@ -400,13 +409,23 @@ def py_leaks(path):
                 exprs = node.args[:1]
         elif isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call) and node.exc.args:
             exprs = node.exc.args[:1]
+        elif isinstance(node, ast.Dict) and path.name not in HELPERS:
+            said = [v for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant) and k.value == "receipt"]
         for e in exprs:
             if covered(e):
                 continue
             for ln, s in texts(e):
-                if (ln, s) not in seen and prose_like(s) and not allowed(s):
+                if (ln, s) not in seen and prose_like(s) and not (named(s) if direct else allowed(s)):
                     seen.add((ln, s))
                     out.append((ln, s))
+        for e in said:
+            # a receipt is printed as it is: no step after it reads the catalog, so a msgid alone does not cover it
+            keys = {id(k) for d in ast.walk(e) if isinstance(d, ast.Dict) for k in d.keys}   # a table's keys are not said
+            for n in ast.walk(e):
+                if (isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in keys and (n.lineno, n.value) not in seen
+                        and prose_like(n.value) and not covered(n) and not named(n.value)):
+                    seen.add((n.lineno, n.value))
+                    out.append((n.lineno, n.value))
     return sorted(out)
 
 

@@ -163,7 +163,7 @@ winpad_edge_on() {   # winpad_edge_on SCREEN -> the edge the pad stands at there
 winpad_owns() { winpad_pid >/dev/null || return 1; _wow=$(awk '$1 == "keys" && NF == 4 { print $2, $3, $4; exit }' "$(winpad_state)" 2>/dev/null) || _wow=''; [ -n "$_wow" ] && printf '%s\n' "$_wow"; }   # -> "SCREEN ID EDGE" while the pad has the keyboard; false when it has not
 winpad_order() {   # winpad_order WORDS -- the running pad told (keys.ID, step.DIR, release) and waited for until it says it did, a second at most; false when none runs or it did not answer
     winpad_pid >/dev/null || return 1
-    _wot=$$x$(awk '{ printf "%d", $1 * 100 }' /proc/uptime 2>/dev/null || echo 0)
+    _wot=$$x$(LC_ALL=C awk '{ printf "%d", $1 * 100 }' /proc/uptime 2>/dev/null || echo 0)
     wm_tick "spark-winpad.$1.$_wot" >/dev/null 2>&1 || return 1
     _woi=0; until grep -qx "done $_wot" "$(winpad_state)" 2>/dev/null; do _woi=$((_woi + 1)); [ "$_woi" -lt 50 ] || return 1; sleep 0.02; done
 }

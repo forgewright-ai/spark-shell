@@ -240,7 +240,7 @@ def inside():
                         assert real_uid == [str(uid)]*4 and real_gid == [str(gid)]*4, 'native VPN did not drop to the service account'
                         assert os.readlink(process/'root') == '/var/lib/openvpn/chroot', 'native VPN did not enter its chroot'
                         found.append(process.name)
-                    except FileNotFoundError:
+                    except (FileNotFoundError, ProcessLookupError):   # a process gone, or going as it is read (ESRCH)
                         continue
                 assert len(found) == 1, 'native OpenVPN service process is not uniquely identified'
         assert native.connect(selected(ovpn_path))['status'] == 'succeeded'

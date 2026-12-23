@@ -235,7 +235,9 @@ class Firewall:
             if (not self.same_lifetime(current['binding'], observed['binding'])
                     or layout(observed['snapshot']) != current['layout']):
                 raise Refused('the managed firewall changed outside this record; preserve native policy')
-            if observed['active'] and current['binding'] != observed['binding']:
+            # The generation counts every program's commits in this namespace
+            # (Docker, libvirt): only the owned state decides, and dispatch pins the fresh generation.
+            if observed['active'] and current['binding']['state'] != observed['binding']['state']:
                 raise Refused('the native firewall trial changed; wait for verified expiry or inspect native recovery', 'unconfirmed')
         observed['reference'] = 'firewall:' + digest({'binding': observed['binding'], 'journal': self.state})
         return observed

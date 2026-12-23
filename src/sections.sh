@@ -261,7 +261,10 @@ panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use
         printf -- '-\t%s\tshow\t||||own-file\n' "$(al_theirs_said "$_tf")"
     else
         snd_choices "$1" > "$TMP/snd.rows" || :
-        [ -s "$TMP/snd.rows" ] || { if [ "$1" = out ]; then printf -- '-\tno output found\tshow\t||||none\n'; else printf -- '-\tno microphone found\tshow\t||||none\n'; fi; }
+        if [ ! -s "$TMP/snd.rows" ] && snd_chip_silent; then   # a chip with no card: the likely reason under it, in place of nothing
+            if [ "$1" = out ]; then printf -- '-\tno output found\tshow\t||||fault\n'; else printf -- '-\tno microphone found\tshow\t||||fault\n'; fi
+            snd_firmware_why | while IFS= read -r _w; do printf -- '-\t%s\tshow\t||||why\n' "$_w"; done
+        elif [ ! -s "$TMP/snd.rows" ]; then if [ "$1" = out ]; then printf -- '-\tno output found\tshow\t||||none\n'; else printf -- '-\tno microphone found\tshow\t||||none\n'; fi; fi
         while IFS="$TAB" read -r n d ref; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tuse %s\n' "$PANEL_RING" "$n" "$ref"; fi; done < "$TMP/snd.rows"
     fi
     [ "$1" != out ] || snd_bt_silent | while IFS= read -r n; do printf -- '%s\t%s\tshow\n' "$PANEL_WARN" "$(tl '%s is connected and gives no sound: disconnect it and connect it again' "$n")"; done
@@ -281,7 +284,7 @@ panel_rows_bat() {   # the charge and its state, the time left, then health, cyc
     _f=$(bat_num energy_full); _fd=$(bat_num energy_full_design); [ -n "$_f" ] || { _f=$(bat_num charge_full); _fd=$(bat_num charge_full_design); }
     [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || bat_fact health "$(( _f * 100 / _fd ))% of new"
     _cy=$(bat_num cycle_count); [ -z "$_cy" ] || bat_fact cycles "$_cy"
-    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || bat_fact power "$(lang_num "$(awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')") W"
+    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || bat_fact power "$(lang_num "$(LC_ALL=C awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')") W"
 }
 bat_charge_rows() {   # bat_charge_rows PERCENT STATE -- the charge, its state, then the time left
     if [ "${PANEL_FACTS:-}" = 1 ]; then bat_fact charge "$1%"; bat_fact state "$2"
