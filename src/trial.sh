@@ -66,15 +66,15 @@ trial_apply() {   # trial_apply PORT KIND VALUE -- under the lock
 trial_in_use() {   # trial_in_use ROW KIND VALUE -> 0 when the screen has it already
     case $2 in
         mode) _tiu=$(printf '%s' "$1" | cut -f4); [ "$_tiu" = "$3" ] || [ "${_tiu%%@*}" = "$3" ] ;;
-        scale) awk -v a="$(printf '%s' "$1" | cut -f5)" -v b="$3" 'BEGIN { d = a - b; exit !(d < 0.005 && d > -0.005) }' ;;   # the compositor rounds a scale to a 120th
+        scale) LC_ALL=C awk -v a="$(printf '%s' "$1" | cut -f5)" -v b="$3" 'BEGIN { d = a - b; exit !(d < 0.005 && d > -0.005) }' ;;   # the compositor rounds a scale to a 120th
         *) _tiu=$(printf '%s' "$1" | cut -f11); [ "${_tiu:-normal}" = "$3" ] ;;
     esac
 }
 trial_words() {   # trial_words KIND VALUE -> 1920x1080 60 Hz, scale 150%, turned right
     case $1:$2 in
-        mode:*@*Hz) _twr=${2#*@}; printf '%s %s Hz' "${2%%@*}" "$(awk -v r="${_twr%Hz}" 'BEGIN { s = sprintf("%.2f", r); sub(/[.]?0+$/, "", s); print s }')" ;;
+        mode:*@*Hz) _twr=${2#*@}; printf '%s %s Hz' "${2%%@*}" "$(lang_num "$(LC_ALL=C awk -v r="${_twr%Hz}" 'BEGIN { s = sprintf("%.2f", r); sub(/[.]?0+$/, "", s); print s }')")" ;;
         mode:*) printf '%s' "$2" ;;
-        scale:*) awk -v s="$2" 'BEGIN { printf "scale %d%%", s * 100 + 0.5 }' ;;
+        scale:*) LC_ALL=C awk -v s="$2" 'BEGIN { printf "scale %d%%", s * 100 + 0.5 }' ;;
         transform:90) printf '%s' "$(tl 'turned right')" ;;
         transform:180) printf '%s' "$(tl 'upside down')" ;;
         transform:270) printf '%s' "$(tl 'turned left')" ;;

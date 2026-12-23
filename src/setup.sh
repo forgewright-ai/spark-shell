@@ -55,7 +55,7 @@ on_warning_fetches() {   # the rows of what on desktop fetches besides the packa
         warn_wrap programs "spark-shell's own from its release (the dialog, bar and four more), $(size_mb "$PROGRAMS_SIZE"), sha256 checked"
         _owf=$((_owf + PROGRAMS_SIZE))
     fi
-    warn_wrap 'in all' "about $(awk -v b="$_owf" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }') to fetch, the packages aside"
+    warn_wrap 'in all' "about $(lang_num "$(LC_ALL=C awk -v b="$_owf" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')") to fetch, the packages aside"
 }
 on_warning_boot() {   # on_warning_boot [desktop|login] -- before the question: the login screen and quiet boot this run applies because the config holds them, not because it was asked now
     [ "$OS" != Darwin ] || return 0

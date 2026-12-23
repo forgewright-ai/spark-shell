@@ -78,7 +78,7 @@ plan_rows() {   # the screen: the nine rows, then the download, the password, th
     plan_line 9 "$(tl web)" "$(plan_says 9 "$(tl 'thunderbird in the colors of your theme, its telemetry off')")"
     [ "$PLAN_D" != yes ] || [ -n "$(plan_why 2)" ] || warn_wrap "$(tl utilities)" "$(tl '%s, micro, mpv' "$TERM_NAME")"
     printf '\n'
-    warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")"
+    warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(lang_num "$(LC_ALL=C awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")")"
     [ "$OS" = Darwin ] || warn_wrap "$(tl password)" "$(tl 'one password (sudo)')"
     warn_wrap "$(tl 'way back')" "$(tl 'spark-shell off puts back what this run sets up; packages stay')"
     [ "$PM" != pacman ] || warn_wrap "$(tl upgrade)" "$(tl 'missing packages require a full system upgrade; pacman asks first')"

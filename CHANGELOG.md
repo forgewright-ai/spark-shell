@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- In a language that writes 0,60, on Debian and Ubuntu, the bar and the
+  sound page show the volume that plays; they showed 0%. A screen's
+  scale under 1 is taken, and the transparency is kept in the config as
+  a number spark-shell reads again. The sizes you read keep the comma
+  of your language.
+
 ## v0.234.1
 
 - The memory guard keeps a program only when the file it runs is the

@@ -271,7 +271,7 @@ files_page_pdf() {   # files_page_pdf PATH PAGE BASE PX -- page.json, BASE-PAGE.
     if [ -z "$_fpn" ] && grep -qi 'password' "$TMP/pdf.err"; then files_say "cannot view: this PDF is locked by a password, Enter opens it"; return 0; fi
     [ -n "$_fpn" ] && [ "$_fpn" -gt 0 ] || { files_say "cannot view: this PDF could not be read, Enter opens it"; return 0; }
     [ "$2" -le "$_fpn" ] || set -- "$1" "$_fpn" "$3" "$4"
-    _fpz=$(files_tool pdfinfo -f "$2" -l "$2" "$1" 2>/dev/null | awk '/^Page +[0-9]+ size:/ { printf "[%d,%d]", $4 * 96 / 72 + 0.5, $6 * 96 / 72 + 0.5; exit }')
+    _fpz=$(files_tool pdfinfo -f "$2" -l "$2" "$1" 2>/dev/null | LC_ALL=C awk '/^Page +[0-9]+ size:/ { printf "[%d,%d]", $4 * 96 / 72 + 0.5, $6 * 96 / 72 + 0.5; exit }')
     [ -f "$3-$2.png" ] || files_tool pdftoppm -f "$2" -l "$2" -png -scale-to "$4" -singlefile "$1" "$3-$2" >/dev/null 2>&1 \
         || { files_say "cannot view: this page could not be drawn, Enter opens it"; return 0; }
     [ -f "$3-$2.txt" ] || files_tool pdftotext -f "$2" -l "$2" -enc UTF-8 "$1" "$3-$2.txt" >/dev/null 2>&1 || rm -f "$3-$2.txt"
@@ -318,7 +318,7 @@ files_sound_stop() {
     read -r _fsj _fsb < "$TMP/sound.job"
     files_tool_end "$_fsj"; rm -f "$TMP/sound.job"
 }
-files_time() { awk -v s="$1" 'BEGIN { s = int(s + 0.5); h = int(s / 3600); m = int(s % 3600 / 60); if (h > 0) printf "%d:%02d:%02d", h, m, s % 60; else printf "%d:%02d", m, s % 60 }'; }   # files_time SECONDS -> 3:45, 1:02:03
+files_time() { LC_ALL=C awk -v s="$1" 'BEGIN { s = int(s + 0.5); h = int(s / 3600); m = int(s % 3600 / 60); if (h > 0) printf "%d:%02d:%02d", h, m, s % 60; else printf "%d:%02d", m, s % 60 }'; }   # files_time SECONDS -> 3:45, 1:02:03
 files_page_media() {   # files_page_media PATH sound|video BASE [PX] -- page.json
     command -v mpv >/dev/null 2>&1 || { files_say "cannot view: mpv is not installed, Enter opens it"; return 0; }
     # a field a line, the tags last: mpv 0.42 prints a control character as a question mark, so no separator but its own
@@ -355,13 +355,13 @@ files_page_media() {   # files_page_media PATH sound|video BASE [PX] -- page.jso
                else {play: {name: "files_open", arguments: $a, said: "play"}} end) + (if $z == null then {} else {size: $z} end)' > "$TMP/page.json"
         return 0
     fi
-    [ -z "$_fmr" ] || { _fmq=$(awk -v r="$_fmr" 'BEGIN { k = r / 1000; if (k == int(k)) printf "%d kHz", k; else printf "%.1f kHz", k }'); lang_num "$_fmq" >> "$TMP/page.lead"; echo >> "$TMP/page.lead"; }
+    [ -z "$_fmr" ] || { _fmq=$(LC_ALL=C awk -v r="$_fmr" 'BEGIN { k = r / 1000; if (k == int(k)) printf "%d kHz", k; else printf "%.1f kHz", k }'); lang_num "$_fmq" >> "$TMP/page.lead"; echo >> "$TMP/page.lead"; }
     case $_fmk in mp3|mp2|aac|opus|vorbis|wmav2|ac3|eac3|dca) _fml=lossy ;; *) _fml='' ;; esac
     [ -n "$_fml" ] || case $_fmb in u8*) echo '8 bit' ;; s16*) echo '16 bit' ;; s24*) echo '24 bit' ;;
         s32*) _fmn=$(audio_bits "$1"); if [ -n "$_fmn" ]; then echo "$_fmn bit"; elif [ "$_fmk" != alac ]; then echo '32 bit'; fi ;; float*) echo '32-bit float' ;; double*) echo '64-bit float' ;; esac >> "$TMP/page.lead"
     case $_fmc in 1) echo mono ;; 2) echo stereo ;; ''|0) ;; *) echo "$_fmc channels" ;; esac >> "$TMP/page.lead"
     case $_fmk in pcm_*) echo PCM ;; '') ;; *) printf '%s\n' "$_fmk" | tr 'a-z' 'A-Z' ;; esac >> "$TMP/page.lead"
-    [ -z "$_fml" ] || awk -v b="$(wc -c < "$1")" -v s="${_fms:-0}" 'BEGIN { if (s > 0) printf "%d kbps\n", b * 8 / s / 1000 + 0.5 }' >> "$TMP/page.lead"
+    [ -z "$_fml" ] || LC_ALL=C awk -v b="$(wc -c < "$1")" -v s="${_fms:-0}" 'BEGIN { if (s > 0) printf "%d kbps\n", b * 8 / s / 1000 + 0.5 }' >> "$TMP/page.lead"
     # the dialog polls for it
     [ -f "$3-sound.png" ] || files_sound_draw "$1" "$3"
     _fmp=$3-sound.png
@@ -414,7 +414,7 @@ files_play_video() {   # files_play_video PATH AT X Y W H -- X Y W H in terminal
     _fvp=$(term_dialog_pad)
     # sway's units: the corner, foot's padding, the frame scaled
     # shellcheck disable=SC2086   # numbers, split on purpose
-    _fvg=$(printf '%s %s %s %s %s %s\n' "$3 $4 $5 $6" ${_fvd% *} ${_fvp:-0 0} | awk -v s="${_fvs:-1}" '{ if (s <= 0) s = 1; printf "%d %d %d %d", $5 + $7 + $1 / s, $6 + $8 + $2 / s, $3 / s, $4 / s }')
+    _fvg=$(printf '%s %s %s %s %s %s\n' "$3 $4 $5 $6" ${_fvd% *} ${_fvp:-0 0} | LC_ALL=C awk -v s="${_fvs:-1}" '{ if (s <= 0) s = 1; printf "%d %d %d %d", $5 + $7 + $1 / s, $6 + $8 + $2 / s, $3 / s, $4 / s }')
     files_stop
     # shellcheck disable=SC2086   # MPV_SAFE is options, split on purpose
     # mpv left to itself fits the screen's width

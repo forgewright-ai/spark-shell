@@ -180,9 +180,9 @@ PARTS="base layout console screen bar providers theme+art state"
 [ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers theme+art+state"
 sections_of() {   # sections_of PART -- the sections a part holds
     case $1 in
-        base) echo "1 2 3 4 5 8 9 10 10b 13 14" ;;
+        base) echo "1 2 3 4 5 8 9 10 10b 10c 13 14" ;;
         layout) echo "15 16 17 18" ;;
-        base+layout) echo "1 2 3 4 5 8 9 10 10b 13 14 15 16 17 18" ;;
+        base+layout) echo "1 2 3 4 5 8 9 10 10b 10c 13 14 15 16 17 18" ;;
         console) echo "19" ;;
         screen) echo "19b" ;;
         bar) echo "20" ;;
@@ -1328,6 +1328,62 @@ case $_lg1 in *'new note'*) case $_lg2 in *'nueva nota'*) _lgok=1 ;; *) _lgok=''
 [ -n "$_lgok" ] && ok "language: a page that stands open answers in the language chosen since (new note, then nueva nota), no reopen" || bad "language: open page" "before: $_lg1; after: $_lg2; $(head -c 300 "$H/lglive/err")"
 [ -z "$_lgb" ] || { printf '%s' "$_lgb1" | grep -q '"label":"time ' && printf '%s' "$_lgb2" | grep -q '"label":"hora ' && ok "language: the bar's next line, asked for at once, says the language chosen (time, then hora)" || bad "language: open bar" "before: $_lgb1; after: $_lgb2; $(head -c 300 "$H/lglive/bar.err")"; }
 printf 'LANG_UI=en\n' > "$H/.config/spark-shell/config"; rm -f "$XDG_RUNTIME_DIR/spark-shell.lang"
+fi
+
+# --- 10c. a language that writes 0,60: what a program says and is told keeps its point -------------------
+if want 10c; then
+fresh
+# mawk alone reads and writes a number by the locale (gawk and busybox never do), and it is Debian's and Ubuntu's awk: there
+# wpctl's "Volume: 0.60" was 0 percent in pt_PT. The locale is made here, one with a comma and nothing else, from a map of
+# ASCII written beside it, so no language of the machine is needed
+if command -v mawk >/dev/null 2>&1 && command -v localedef >/dev/null 2>&1; then
+    mkdir -p "$H/comma/bin"
+    printf '%s\n' '<code_set_name> ANSI_X3.4-1968' '<mb_cur_min> 1' '<mb_cur_max> 1' '<escape_char> /' '<comment_char> %' CHARMAP '<U0000>..<U007F> /x00 ANY' 'END CHARMAP' > "$H/comma/map"
+    printf '%s\n' LC_NUMERIC 'decimal_point "<U002C>"' 'thousands_sep ""' 'grouping -1' 'END LC_NUMERIC' > "$H/comma/src"
+    localedef -c -f "$H/comma/map" -i "$H/comma/src" "$H/comma/comma" >/dev/null 2>&1 || :   # 1 with its warnings: the other parts are empty
+    ln -s "$(command -v mawk)" "$H/comma/bin/awk"
+    printf '#!/bin/sh\ncase $1 in get-volume) echo "Volume: 0.60" ;; set-volume) echo "$*" >> "%s" ;; esac\n' "$H/comma/asked" > "$H/comma/bin/wpctl"
+    printf '#!/bin/sh\necho "Page    1 size: 595.5 x 841.5 pts"\n' > "$H/comma/bin/pdfinfo"
+    printf '#!/bin/sh\necho "$1" >> "%s"\n' "$H/comma/slept" > "$H/comma/bin/sleep"
+    chmod +x "$H/comma/bin/wpctl" "$H/comma/bin/pdfinfo" "$H/comma/bin/sleep"
+    mkdir -p "$H/comma/root/etc/UPower"; printf '[UPower]\nUsePercentageForPolicy=true\nPercentageAction=2.0\n' > "$H/comma/root/etc/UPower/UPower.conf"
+    comma() { env -u LC_ALL -u LC_NUMERIC -u LANG LOCPATH="$H/comma" "$1=comma" PATH="$H/comma/bin:$PATH" sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; H=$2; eval "$3"' sh "$REPO" "$H" "$2" 2>&1; }   # comma VARIABLE COMMANDS -> what they print, the locale set by that variable
+    _cm=$(comma LC_ALL 'echo 0.60 | awk "{ printf \"%d %.2f\", \$1 * 100 + 0.5, 1.25 }"')
+    [ "$_cm" = '0 1,25' ] && ok "comma locale: mawk reads 0.60 as 0 and writes 1,25 in it, so what follows proves something" || bad "comma locale: not one" "$_cm"
+    for v in LC_ALL LC_NUMERIC LANG; do   # LC_ALL beats an LC_NUMERIC set for one program: all three
+        _cm=$(comma "$v" 'wp_level @DEFAULT_AUDIO_SINK@'); [ "$_cm" = 60 ] && ok "comma locale ($v): wpctl's 0.60 is 60 percent" || bad "comma locale ($v): volume" "$_cm"
+    done
+    rm -f "$H/comma/asked"; comma LC_ALL 'SND=wpctl; snd_set out 125; snd_set out 40' >/dev/null || :
+    _cm=$(cat "$H/comma/asked" 2>/dev/null); [ "$_cm" = 'set-volume -l 1.25 @DEFAULT_AUDIO_SINK@ 125%
+set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 40%' ] && ok "comma locale: wpctl is told its limit with a point" || bad "comma locale: set-volume" "$_cm"
+    _cm=$(comma LC_ALL 'ALPHA=0.9; config_is() { return 1; }; config_set() { echo "$1=$2" >&2; }; look_apply() { :; }; alpha_step 20; alpha_step more; alpha_step 0')
+    [ "$(printf '%s\n' "$_cm" | grep '^ALPHA=' | tr '\n' ' ')" = 'ALPHA=0.8 ALPHA=0.7 ALPHA=1.0 ' ] && printf '%s\n' "$_cm" | grep -q 'transparency at 20%' && ok "comma locale: the transparency is kept with a point" || bad "comma locale: alpha" "$_cm"
+    _cm=$(comma LC_ALL 'alpha_hex 0.85; echo; term_osc_bg 0.85 101010; echo; transparency_of 0.85')
+    [ "$_cm" = 'd9
+[85]#101010
+15' ] && ok "comma locale: the terminal's ground reads its transparency" || bad "comma locale: ground" "$_cm"
+    _cm=$(comma LC_ALL 'for s in 0.5 1.25 0.0 0; do if screen_scale_valid "$s"; then echo "$s"; fi; done; for s in 0.5 -0.25 1.5; do if input_valid MOUSE_SPEED "$s"; then echo "$s"; fi; done')
+    [ "$_cm" = '0.5
+1.25
+0.5
+-0.25' ] && ok "comma locale: a screen's scale and a pointer's speed are weighed whole" || bad "comma locale: scale, speed" "$_cm"
+    _cm=$(comma LC_ALL 'ROOT=$H/comma/root; bat_upower'); [ "$_cm" = '2 -' ] && ok "comma locale: upower's 2.0 percent is 2" || bad "comma locale: upower" "$_cm"
+    rm -f "$H/comma/slept"; comma LC_ALL 'date() { case $1 in +%s.%N) echo 100.250000000 ;; *) echo 102 ;; esac; }; timer_wait_end 102' >/dev/null || :
+    _cm=$(cat "$H/comma/slept" 2>/dev/null); [ "$_cm" = 1.750 ] && ok "comma locale: a timer sleeps a time sleep reads" || bad "comma locale: timer" "$_cm"
+    # what a person reads follows spark-shell's own language, never the locale of the awk
+    _cm=$(comma LC_ALL 'files_size 1610612736; echo; trial_words mode 1920x1080@59.94Hz; echo; trial_words mode 1920x1080@60.000Hz; echo; LANG_POINT=,; files_size 1610612736; echo; trial_words mode 1920x1080@59.94Hz')
+    [ "$_cm" = '1.5 GB
+1920x1080 59.94 Hz
+1920x1080 60 Hz
+1,5 GB
+1920x1080 59,94 Hz' ] && ok "comma locale: a size and a rate have the mark of spark-shell's language" || bad "comma locale: shown" "$_cm"
+elif [ "$(uname -s)" = Linux ] && command -v mawk >/dev/null 2>&1; then bad "comma locale: mawk is here and no localedef to make the locale with"
+else printf '  NOTICE: no mawk -- the comma-decimal locale not exercised (gawk and busybox read a point in every locale)\n'
+fi
+# held in every distro's run: an awk that writes a decimal, or reads the uptime's, says its locale
+_cm=$(sed 's/ # .*//' "$REPO"/src/*.sh | grep -E '(^|[^A-Za-z0-9_./-])awk ' | grep -E '%[.][1-9][0-9]*f|/proc/uptime' | grep -v 'LC_ALL=C awk' || :)
+[ -z "$_cm" ] && ok "every awk in src with a decimal to write runs in the C locale" || bad "an awk writes a decimal in the person's locale" "$_cm"
+
 fi
 
 # --- 13. spark's own palettes, when its clone is at hand -------------------

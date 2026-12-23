@@ -39,4 +39,4 @@ term_fill() { ! term_since 17 || echo 'resize-by-cells=no'; }   # the line that 
 term_security_section() { ! term_since 20 || echo '[security]'; }
 term_security() { ! term_since 20 || echo 'osc52=copy-enabled'; }
 term_version() { foot --version 2>/dev/null | sed -n 's/^foot version: \([0-9.]*\).*/\1/p'; }
-term_osc_bg() { printf '[%s]#%s' "$(awk -v a="$1" 'BEGIN { printf "%d", a * 100 + 0.5 }')" "$2"; }   # term_osc_bg ALPHA HEX -> its OSC 11 form: opacity in percent, then the color
+term_osc_bg() { printf '[%s]#%s' "$(LC_ALL=C awk -v a="$1" 'BEGIN { printf "%d", a * 100 + 0.5 }')" "$2"; }   # term_osc_bg ALPHA HEX -> its OSC 11 form: opacity in percent, then the color

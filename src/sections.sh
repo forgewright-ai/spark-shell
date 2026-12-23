@@ -281,7 +281,7 @@ panel_rows_bat() {   # the charge and its state, the time left, then health, cyc
     _f=$(bat_num energy_full); _fd=$(bat_num energy_full_design); [ -n "$_f" ] || { _f=$(bat_num charge_full); _fd=$(bat_num charge_full_design); }
     [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || bat_fact health "$(( _f * 100 / _fd ))% of new"
     _cy=$(bat_num cycle_count); [ -z "$_cy" ] || bat_fact cycles "$_cy"
-    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || bat_fact power "$(lang_num "$(awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')") W"
+    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || bat_fact power "$(lang_num "$(LC_ALL=C awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')") W"
 }
 bat_charge_rows() {   # bat_charge_rows PERCENT STATE -- the charge, its state, then the time left
     if [ "${PANEL_FACTS:-}" = 1 ]; then bat_fact charge "$1%"; bat_fact state "$2"

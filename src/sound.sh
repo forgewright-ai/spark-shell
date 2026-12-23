@@ -245,7 +245,7 @@ wp_rows_now() {
              print star "\t" id "\t" d }' | tr -d '\000-\010\013-\037\177'
 }
 wp_default() { wp_rows "$1" | awk -F '\t' '$1 == 1 {print $3; exit}'; }
-wp_level() { read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null | awk '{printf "%d", $2 * 100 + 0.5}'; }   # wp_level @DEFAULT_AUDIO_SINK@|SOURCE@
+wp_level() { read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null | LC_ALL=C awk '{printf "%d", $2 * 100 + 0.5}'; }   # wp_level @DEFAULT_AUDIO_SINK@|SOURCE@
 wp_muted() { _wm=$(read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null) || return 1; case $_wm in 'Volume: '*) case $_wm in *MUTED*) echo 1 ;; *) echo 0 ;; esac ;; *) return 1 ;; esac; }
 wp_live() { read_once wp.graph wp_graph | awk '$0 == "Live" { f = 1 } END { print f ? 1 : 0 }'; }   # 1 while a program records, else 0
 # wp_routes Output|Input -> DEV<tab>SERIAL<tab>ROUTE<tab>PROFILE<tab>NOW<tab>CARD<tab>NODE<tab>SET<tab>NAME, a line a port
@@ -469,7 +469,7 @@ snd_set() {   # snd_set out|mic LEVEL|+5|-5|mute|muted|unmuted (mute toggles)
             case $1 in
                 mute) wpctl set-mute "$n" toggle ;; muted) wpctl set-mute "$n" 1 ;; unmuted) wpctl set-mute "$n" 0 ;;
                 +*|-*) wpctl set-volume -l 1.0 "$n" "${1#[+-]}%${1%"${1#?}"}" ;;
-                *) wpctl set-volume -l "$(awk -v v="$1" 'BEGIN { if (v > 100) printf "%.2f", v / 100; else printf "1.0" }')" "$n" "$1%" ;;   # above 100 only to keep a level another mixer set
+                *) wpctl set-volume -l "$(LC_ALL=C awk -v v="$1" 'BEGIN { if (v > 100) printf "%.2f", v / 100; else printf "1.0" }')" "$n" "$1%" ;;   # above 100 only to keep a level another mixer set
             esac ;;
         pactl) k=sink; n=@DEFAULT_SINK@; [ "$t" = out ] || { k=source; n=@DEFAULT_SOURCE@; }
             n=${SND_TARGET_ID:-$n}
