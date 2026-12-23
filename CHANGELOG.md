@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.235.1
 
 - A choice, a file or an action picked while the last action has not
   answered stays where it was picked. The dialog says to wait, and
