@@ -6495,7 +6495,9 @@ if [ "$(uname)" != Darwin ] && [ -r /proc/self/stat ]; then
     printf '#!/bin/sh\necho "$*" >> "%s/systemctl.log"\n' "$_be" > "$_be/bin/systemctl"
     printf '#!/bin/sh\nexit 0\n' > "$_be/bin/notify-send"; chmod +x "$_be/bin/systemctl" "$_be/bin/notify-send"
     echo Battery > "$_beb/type"
-    bset() { echo "$1" > "$_beb/capacity"; echo "$2" > "$_beb/status"; }   # bset PERCENT STATUS
+    # bset PERCENT STATUS -- each file written aside and renamed into place: a loop polling it never reads one emptied and
+    # not yet written ("countdown ended: no battery, battery ?%" on Arch, 2026-12-23, as the case plugged in mid-countdown)
+    bset() { echo "$1" > "$_beb/capacity.new" && mv "$_beb/capacity.new" "$_beb/capacity"; echo "$2" > "$_beb/status.new" && mv "$_beb/status.new" "$_beb/status"; }
     bsh() {   # bsh 'COMMANDS' -> what they print, the modules loaded, starts said instead of made, the countdown 2 seconds
         SPARK_SHELL_SYS=$_be/sys SPARK_SHELL_PROC=/proc SPARK_SHELL_ROOT=$_be/root XDG_RUNTIME_DIR=$_be/run XDG_STATE_HOME=$_be/state WAYLAND_DISPLAY=wayland-9 PATH="$_be/bin:$PATH" \
             sh -c 'REPO=$1; B=$2; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; BATTERY_END_COUNT=2
