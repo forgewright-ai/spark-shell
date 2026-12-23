@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- The memory guard keeps the desktop's own programs after an update
+  replaced their files while they run. It could stop the bar, the
+  dialog or a terminal you built yourself until the next login.
+
 ## v0.234.3
 
 - In a language that writes 0,60, on Debian and Ubuntu, the bar and the
