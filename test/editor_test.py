@@ -126,6 +126,21 @@ class Settings(unittest.TestCase):
         self.assertEqual(store.values, fresh().values)
         self.assertFalse(self.record.exists())
 
+    def test_the_desktops_font_and_off_puts_mousepads_back(self):
+        store = fresh()
+        store.values[(look.VIEW, "use-default-monospace-font")] = "true"
+        store.values[(look.VIEW, "font-name")] = "'Monospace 10'"
+        before = dict(store.values)
+        look.settings("on", self.record, "en", store, "Monaspace Neon:size=13")
+        self.assertEqual(store.get(look.VIEW, "font-name"), "'Monaspace Neon 13'")
+        self.assertEqual(store.get(look.VIEW, "use-default-monospace-font"), "false")
+        look.settings("on", self.record, "en", store, "DejaVu Sans Mono")
+        self.assertEqual(store.get(look.VIEW, "font-name"), "'DejaVu Sans Mono 11'", "a new font follows; no size is 11")
+        look.settings("off", self.record, "en", store)
+        self.assertEqual(store.values, before)
+        for bad in ("Mono'; x", ":size=9", ""):
+            self.assertIsNone(look.pango_font(bad) if bad else None)
+
     def test_a_language_change_moves_spelling_and_keeps_the_value_from_before(self):
         store = fresh()
         look.settings("on", self.record, "en", store)

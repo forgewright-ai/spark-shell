@@ -333,7 +333,8 @@ leaves the apps, the profiles and what is in them. `DESKTOP_BROWSER` and
 
 `spark-shell on desktop` installs mousepad, with spelling and the
 dictionaries for English, Spanish and Brazilian Portuguese. Notes and
-text files open in it, with word wrap and spelling on. It wears your
+text files open in it in the desktop's font, with word wrap and spelling
+on. It wears your
 theme's colors and speaks the language you chose. An open mousepad
 takes a new theme or language when it starts again. `spark-shell off
 desktop` removes the colors and settings and leaves mousepad installed.

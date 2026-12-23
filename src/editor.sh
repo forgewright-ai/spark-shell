@@ -82,7 +82,7 @@ mousepad_entry() {   # our desktop entry of mousepad: started in spark-shell's l
     elif [ "$MODE" = dry ]; then row would restore "$_mpe"
     else rm -f "$_mpe"; row ok restore "$_mpe -- removed: mousepad follows the system"; fi
 }
-mousepad_settings() {   # mousepad_settings on|off -- its settings through gsettings on the session's bus: the scheme, word wrap, spelling in the language; off puts back what on changed
+mousepad_settings() {   # mousepad_settings on|off -- its settings through gsettings on the session's bus: the scheme, word wrap, spelling in the language, the desktop's font; off puts back what on changed
     command -v python3 >/dev/null 2>&1 && command -v gsettings >/dev/null 2>&1 && notify_bus || return 0
     _mpv=$1
     if [ "$1" = off ]; then [ -f "$STATE_DIR/mousepad.gsettings" ] || return 0
@@ -91,7 +91,7 @@ mousepad_settings() {   # mousepad_settings on|off -- its settings through gsett
         [ "$MODE" != dry ] || _mpv=dry
     fi
     mkdir_private "$STATE_DIR"
-    python3 -I "$MOUSEPAD_PY" settings "$_mpv" "$STATE_DIR/mousepad.gsettings" "${LANG_NOW:-en}" > "$TMP/mousepad.set" 2>/dev/null \
+    python3 -I "$MOUSEPAD_PY" settings "$_mpv" "$STATE_DIR/mousepad.gsettings" "${LANG_NOW:-en}" "$(font_spec 2>/dev/null)" > "$TMP/mousepad.set" 2>/dev/null \
         || { write_failed look "$(tl "could not change mousepad's settings")"; return 0; }
     while IFS=$TAB read -r _mpk _mpw; do
         case $_mpv in dry) row would look "mousepad: $_mpk $_mpw" ;; on) row ok look "mousepad: $_mpk $_mpw" ;; *) row ok restore "mousepad: $_mpk as before" ;; esac

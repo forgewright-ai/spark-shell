@@ -2,10 +2,10 @@
 
     mousepad_look.py scheme --bg=#RRGGBB --fg=... --accent=... --muted=... --ansi=#..,#..  (16)  -> the style scheme
     mousepad_look.py entry SYSTEM_ENTRY LANGUAGE dark|light   -> the desktop entry of ours, or nothing when none is needed
-    mousepad_look.py settings on|off|dry RECORD LANGUAGE      -> a line per setting changed, or that would be
+    mousepad_look.py settings on|off|dry RECORD LANGUAGE [FONT] -> a line per setting changed, or that would be
     mousepad_look.py running                                  -> 0 when a mousepad runs now
 
-The scheme is a GtkSourceView 4 style scheme from the palette. mousepad reads it when it starts. The entry starts
+The font is the desktop's own (font_spec), as foot draws it. The scheme is a GtkSourceView 4 style scheme from the palette. mousepad reads it when it starts. The entry starts
 mousepad in spark-shell's language (LANGUAGE) and, under a dark theme, GTK's dark variant (GTK_THEME): mousepad has
 no setting of its own for either. The settings go through gsettings; RECORD keeps the value each had before, and off
 puts that back while the setting still has spark-shell's value. One you changed since is yours and stays.
@@ -127,11 +127,24 @@ def show_list(items):
     return "[" + ", ".join("'%s'" % i for i in items) + "]" if items else "@as []"
 
 
-def wanted(language):
-    """(schema, key, value) spark-shell sets: its scheme, prose wrapped, spelling in the language."""
-    return [(VIEW, "color-scheme", "'%s'" % SCHEME_ID),
+def pango_font(spec):
+    """foot's font spec (Monaspace Neon:size=11) as a Pango name (Monaspace Neon 11); None for one it cannot say."""
+    family = spec.split(":")[0].strip()
+    size = re.search(r":size=([0-9]+(?:\.[0-9]+)?)", spec)
+    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9 _-]*$", family):
+        return None
+    return "%s %s" % (family, size.group(1) if size else "11")
+
+
+def wanted(language, font=""):
+    """(schema, key, value) spark-shell sets: its scheme, prose wrapped, spelling in the language, the desktop's font."""
+    keys = [(VIEW, "color-scheme", "'%s'" % SCHEME_ID),
             (VIEW, "word-wrap", "true"),
             (GSPELL, "default-language", "'%s'" % SPELL.get(language, "en_US"))]
+    name = pango_font(font) if font else None
+    if name:
+        keys += [(VIEW, "use-default-monospace-font", "false"), (VIEW, "font-name", "'%s'" % name)]
+    return keys
 
 
 class GSettings:
@@ -145,7 +158,7 @@ class GSettings:
         return subprocess.run(["gsettings", "set", schema, key, value], capture_output=True, timeout=10).returncode == 0
 
 
-def settings(action, record_path, language, store):
+def settings(action, record_path, language, store, font=""):
     """-> [(schema key, what)]: on sets spark-shell's values and keeps each prior one; off puts those back while the
     setting still has spark-shell's value; dry says what on would do. A key the person changed since is theirs."""
     record = {}
@@ -173,7 +186,7 @@ def settings(action, record_path, language, store):
             record_path.unlink()
         return said
     changed = False
-    for schema, key, value in wanted(language):
+    for schema, key, value in wanted(language, font):
         name = schema + " " + key
         now = store.get(schema, key)
         kept = record.get(name)
@@ -224,7 +237,7 @@ def main(argv):
         sys.stdout.write(text or "")
         return 0
     if argv[:1] == ["settings"] and argv[1] in ("on", "off", "dry"):
-        for name, what in settings(argv[1], Path(argv[2]), argv[3], GSettings()):
+        for name, what in settings(argv[1], Path(argv[2]), argv[3], GSettings(), argv[4] if len(argv) > 4 else ""):
             print(f"{name}\t{what}")
         return 0
     if argv[:1] == ["running"]:
