@@ -33,19 +33,30 @@ Exec=mousepad --opening-mode=window
 
 
 class Store:
-    """gsettings as a dict: a missing schema answers None."""
+    """gsettings as a dict: a missing schema answers None; a key set, by the person or by spark-shell, is chosen, as
+    Gio's user value says. refuse: the keys whose set fails; through: the keys whose set lands and still fails
+    (a timeout after the write)."""
 
-    def __init__(self, values):
-        self.values = dict(values)
+    def __init__(self, values, chosen=(), refuse=(), through=()):
+        self.values, self.user = dict(values), set(chosen)
+        self.refuse, self.through = set(refuse), set(through)
 
     def get(self, schema, key):
         return self.values.get((schema, key))
 
     def set(self, schema, key, value):
-        if (schema, key) not in self.values:
+        if (schema, key) not in self.values or key in self.refuse:
             return False
         self.values[(schema, key)] = value
-        return True
+        self.user.add((schema, key))
+        return key not in self.through
+
+    def chosen(self, schema, key):
+        return (schema, key) in self.user if (schema, key) in self.values else None
+
+    def person(self, schema, key, value):
+        self.values[(schema, key)] = value
+        self.user.add((schema, key))
 
 
 def fresh():
@@ -152,14 +163,72 @@ class Settings(unittest.TestCase):
     def test_a_setting_changed_by_the_person_is_theirs(self):
         store = fresh()
         look.settings("on", self.record, "en", store)
-        store.set(look.VIEW, "color-scheme", "'oblivion'")
-        store.set(look.PLUGINS, "enabled-plugins", "['other']")
+        store.person(look.VIEW, "color-scheme", "'oblivion'")
+        store.person(look.PLUGINS, "enabled-plugins", "['other']")
         look.settings("on", self.record, "en", store)
         self.assertEqual(store.get(look.VIEW, "color-scheme"), "'oblivion'", "on leaves it")
         look.settings("off", self.record, "en", store)
         self.assertEqual(store.get(look.VIEW, "color-scheme"), "'oblivion'", "off leaves it")
         self.assertEqual(store.get(look.VIEW, "word-wrap"), "false")
         self.assertEqual(store.get(look.PLUGINS, "enabled-plugins"), "['other']")
+
+    def test_a_persons_own_scheme_and_font_stay_through_on_a_theme_change_and_an_update(self):
+        store = fresh()
+        for key, value in (("use-default-monospace-font", "true"), ("font-name", "'Monospace 10'")):
+            store.values[(look.VIEW, key)] = value
+        store.person(look.VIEW, "color-scheme", "'kate'")
+        store.person(look.VIEW, "font-name", "'Iosevka 12'")
+        store.person(look.VIEW, "word-wrap", "false")   # the default's own value, chosen: still theirs
+        mine = dict(store.values)
+        for _ in range(3):   # on, then on again at a theme change, then on after an update
+            said = look.settings("on", self.record, "en", store, "Monaspace Neon:size=11")
+            self.assertFalse({name for name, _ in said} & {look.VIEW + " color-scheme", look.VIEW + " font-name",
+                                                           look.VIEW + " word-wrap", look.VIEW + " use-default-monospace-font"}, said)
+        for key in ("color-scheme", "font-name", "word-wrap", "use-default-monospace-font"):
+            self.assertEqual(store.get(look.VIEW, key), mine[(look.VIEW, key)], key)
+        look.settings("off", self.record, "en", store)
+        self.assertEqual(store.get(look.VIEW, "color-scheme"), "'kate'")
+
+    def test_not_known_whether_the_person_set_it_is_left_alone(self):
+        class Blind(Store):
+            def chosen(self, schema, key):
+                return None
+        store = Blind(fresh().values)
+        self.assertEqual(look.settings("on", self.record, "en", store), [])
+        self.assertEqual(store.values, fresh().values)
+
+    def test_each_prior_value_is_kept_before_its_set_and_a_timeout_keeps_it(self):
+        store = fresh()
+        store.through = {"word-wrap"}   # written, then the call timed out
+        store.refuse = {"default-language"}
+        look.settings("on", self.record, "pt_BR", store)
+        kept = json.loads(self.record.read_text())
+        self.assertEqual(kept[look.VIEW + " word-wrap"], {"prior": "false", "wanted": "true"})
+        self.assertEqual(kept[look.VIEW + " color-scheme"]["prior"], "'none'")
+        store.through, store.refuse = set(), set()
+        look.settings("off", self.record, "pt_BR", store)
+        self.assertEqual(store.get(look.VIEW, "word-wrap"), "false", "the set that timed out goes back too")
+        self.assertEqual(store.get(look.VIEW, "color-scheme"), "'none'")
+        self.assertFalse(self.record.exists())
+
+    def test_off_keeps_in_the_record_what_gsettings_refused(self):
+        store = fresh()
+        look.settings("on", self.record, "en", store)
+        store.refuse = {"color-scheme"}
+        said = look.settings("off", self.record, "en", store)
+        self.assertNotIn(look.VIEW + " color-scheme", {n for n, _ in said})
+        self.assertEqual(list(json.loads(self.record.read_text())), [look.VIEW + " color-scheme"])
+        store.refuse = set()
+        look.settings("off", self.record, "en", store)
+        self.assertEqual(store.get(look.VIEW, "color-scheme"), "'none'")
+        self.assertFalse(self.record.exists())
+
+    def test_a_trailing_new_line_is_refused(self):
+        with self.assertRaises(ValueError):
+            look.scheme("#101418\n", "#e0e4e8", "#88c0d0", "#5c6370", ANSI)
+        with self.assertRaises(ValueError):
+            look.entry(SYSTEM, "pt_BR\n", False)
+        self.assertIsNone(look.pango_font("Mono\n:size=9"))
 
     def test_dry_says_and_changes_nothing_and_no_schema_is_no_change(self):
         store = fresh()
@@ -234,6 +303,14 @@ class Micro(unittest.TestCase):
         self.assertEqual(json.loads(self.settings.read_text()), {"colorscheme": "monokai"})
         self.assertTrue(self.plugin.exists() and (self.spell / "aspell.lua").exists())
         self.assertEqual(sorted(p.name for p in self.state.iterdir()), [], "the records go: what stays is yours")
+
+    def test_a_private_settings_file_stays_private(self):
+        self.settings.write_text(json.dumps({"colorscheme": "spark-shell", "tabsize": 2}))
+        os.chmod(self.settings, 0o600)
+        (self.state / "micro.settings").write_text("key\n")
+        self.run_it()
+        self.assertEqual(json.loads(self.settings.read_text()), {"tabsize": 2})
+        self.assertEqual(self.settings.stat().st_mode & 0o777, 0o600)
 
     def test_a_link_is_never_written_through(self):
         target = self.home / "dotfiles.json"

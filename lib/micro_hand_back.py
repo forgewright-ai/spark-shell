@@ -9,8 +9,10 @@ the path, a tab, what happened. dry says the same and touches nothing.
 """
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
+import stat
 import sys
 
 SCHEME = "spark-shell"
@@ -37,8 +39,11 @@ def linked(*paths):
 
 
 def write_json(path, obj):
+    """obj in path's place in one step, with path's own mode (a settings.json of 0600 stays 0600)."""
+    mode = stat.S_IMODE(path.stat().st_mode)
     tmp = path.with_name(path.name + ".spark-shell")
     tmp.write_bytes((json.dumps(obj, ensure_ascii=False, indent=4) + "\n").encode())
+    os.chmod(tmp, mode)
     tmp.replace(path)
 
 

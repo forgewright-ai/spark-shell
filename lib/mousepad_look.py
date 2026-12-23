@@ -8,7 +8,8 @@
 The font is the desktop's own (font_spec), as foot draws it. The scheme is a GtkSourceView 4 style scheme from the palette. mousepad reads it when it starts. The entry starts
 mousepad in spark-shell's language (LANGUAGE) and, under a dark theme, GTK's dark variant (GTK_THEME): mousepad has
 no setting of its own for either. The settings go through gsettings; RECORD keeps the value each had before, and off
-puts that back while the setting still has spark-shell's value. One you changed since is yours and stays.
+puts that back while the setting still has spark-shell's value. A setting is changed only where you never set it
+(Gio's user value), or it has spark-shell's own earlier value: one you chose, before or since, stays.
 """
 import ast
 import json
@@ -19,8 +20,8 @@ import sys
 
 SCHEME_ID = "spark-shell"
 PLUGIN = "mousepad-plugin-gspell"
-HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
-LANGUAGE = re.compile(r"^[a-z]{2}(_[A-Z]{2})?$")
+HEX = re.compile(r"#[0-9a-fA-F]{6}")
+LANGUAGE = re.compile(r"[a-z]{2}(_[A-Z]{2})?")
 SPELL = {"en": "en_US", "es": "es_ES", "pt_BR": "pt_BR"}   # the dictionaries the families install (distro/*.env)
 VIEW = "org.xfce.mousepad.preferences.view"
 PLUGINS = "org.xfce.mousepad.state.application"
@@ -37,7 +38,7 @@ def scheme(bg, fg, accent, muted, ansi):
     """The palette as a GtkSourceView 4 style scheme: the text on the theme's ground, the code in the terminal's
     sixteen colors as foot shows them, and nothing named that the palette does not give."""
     colors = [bg, fg, accent, muted, *ansi]
-    if len(ansi) != 16 or not all(isinstance(c, str) and HEX.match(c) for c in colors):
+    if len(ansi) != 16 or not all(isinstance(c, str) and HEX.fullmatch(c) for c in colors):
         raise ValueError("color")
     line = mix(bg, fg, 0.06)
     styles = [
@@ -86,7 +87,7 @@ def entry(system, language, dark):
     None when neither is asked, so the system's own entry stands."""
     words = []
     if language:
-        if not LANGUAGE.match(language):
+        if not LANGUAGE.fullmatch(language):
             raise ValueError("language")
         words.append("LANGUAGE=" + language)
     if dark:
@@ -129,9 +130,9 @@ def show_list(items):
 
 def pango_font(spec):
     """foot's font spec (Monaspace Neon:size=11) as a Pango name (Monaspace Neon 11); None for one it cannot say."""
-    family = spec.split(":")[0].strip()
+    family = spec.split(":")[0].strip(" ")
     size = re.search(r":size=([0-9]+(?:\.[0-9]+)?)", spec)
-    if not re.match(r"^[A-Za-z0-9][A-Za-z0-9 _-]*$", family):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _-]*", family):
         return None
     return "%s %s" % (family, size.group(1) if size else "11")
 
@@ -147,73 +148,125 @@ def wanted(language, font=""):
     return keys
 
 
+FONT_KEYS = ("use-default-monospace-font", "font-name")
+
+
 class GSettings:
-    """gsettings itself; a test gives a dict in its place."""
+    """gsettings itself; a test gives a dict in its place. A refusal or a timeout is None, or False for a set."""
 
     def get(self, schema, key):
-        done = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True, timeout=10)
+        try:
+            done = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True, timeout=10)
+        except subprocess.SubprocessError:
+            return None
         return done.stdout.strip() if done.returncode == 0 else None
 
     def set(self, schema, key, value):
-        return subprocess.run(["gsettings", "set", schema, key, value], capture_output=True, timeout=10).returncode == 0
+        try:
+            return subprocess.run(["gsettings", "set", schema, key, value], capture_output=True, timeout=10).returncode == 0
+        except subprocess.SubprocessError:
+            return False
+
+    def chosen(self, schema, key):
+        """True when the person set the key, False when it holds mousepad's default unset, None when it cannot be told
+        (no python gi: each family's desktop installs it). gsettings get answers the same for both."""
+        try:
+            import gi
+            gi.require_version("Gio", "2.0")
+            from gi.repository import Gio
+            source = Gio.SettingsSchemaSource.get_default()
+            found = source.lookup(schema, True) if source else None
+            if found is None or not found.has_key(key):
+                return None
+            return Gio.Settings.new_full(found, None, None).get_user_value(key) is not None
+        except (ImportError, ValueError, AttributeError):
+            return None
+
+
+def keep(record_path, record):
+    """The record in its place in one step; none when it holds nothing."""
+    if not record:
+        record_path.unlink(missing_ok=True)
+        return
+    record_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tmp = record_path.with_name(record_path.name + ".new")
+    tmp.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(record_path)
 
 
 def settings(action, record_path, language, store, font=""):
-    """-> [(schema key, what)]: on sets spark-shell's values and keeps each prior one; off puts those back while the
-    setting still has spark-shell's value; dry says what on would do. A key the person changed since is theirs."""
+    """-> [(schema key, what)]: on sets spark-shell's values where the person never set the key, or it still has
+    spark-shell's own earlier value, each prior value kept in the record before its set; off puts back each that
+    still has spark-shell's value and keeps in the record what could not go back; dry says what on would do."""
     record = {}
     if record_path.is_file() and not record_path.is_symlink():
         try:
             record = json.loads(record_path.read_text(encoding="utf-8"))
         except ValueError:
             record = {}
+    if not isinstance(record, dict):
+        record = {}
     said, act = [], action != "dry"
     if action == "off":
         for name, kept in list(record.items()):
             schema, _, key = name.partition(" ")
             now = store.get(schema, key)
             if now is None:
-                continue
-            if kept.get("added"):
+                continue   # no answer: kept, for the next off
+            if isinstance(kept, dict) and kept.get("added"):
                 items = parse_list(now)
-                if kept["added"] in items:
-                    items.remove(kept["added"])
-                    if store.set(schema, key, show_list(items)):
-                        said.append((name, "back"))
-            elif "wanted" in kept and now == kept["wanted"] and store.set(schema, key, kept["prior"]):
-                said.append((name, "back"))
-        if record_path.exists():
-            record_path.unlink()
+                if kept["added"] not in items:
+                    del record[name]
+                elif store.set(schema, key, show_list([i for i in items if i != kept["added"]])):
+                    said.append((name, "back"))
+                    del record[name]
+            elif isinstance(kept, dict) and "wanted" in kept and now == kept["wanted"]:
+                if store.set(schema, key, kept["prior"]):
+                    said.append((name, "back"))
+                    del record[name]
+            else:
+                del record[name]   # changed since by the person: theirs
+            keep(record_path, record)
+        keep(record_path, record)
         return said
-    changed = False
-    for schema, key, value in wanted(language, font):
+
+    def free(schema, key, now):
+        kept = record.get(schema + " " + key)
+        if now is None:
+            return False
+        if isinstance(kept, dict) and now == kept.get("wanted"):
+            return True
+        return store.chosen(schema, key) is False   # never set by the person; None, not known, leaves it
+
+    keys = wanted(language, font)
+    now = {(schema, key): store.get(schema, key) for schema, key, _ in keys}
+    fonts_free = all(free(VIEW, k, now[(VIEW, k)]) for k in FONT_KEYS if (VIEW, k) in now)
+    for schema, key, value in keys:
         name = schema + " " + key
-        now = store.get(schema, key)
-        kept = record.get(name)
-        if now is None or now == value or (kept and kept.get("yours")):
+        current, kept = now[(schema, key)], record.get(name)
+        if current is None or current == value:
             continue
-        if kept and now != kept["wanted"]:
-            record[name] = {"yours": True}   # changed by the person since: theirs from now on
-            changed = True
+        if not free(schema, key, current) or (key in FONT_KEYS and not fonts_free):
+            if kept and act:
+                del record[name]   # the person's value now: off leaves it
+                keep(record_path, record)
             continue
         said.append((name, value))
-        if act and store.set(schema, key, value):
-            record[name] = {"prior": kept["prior"] if kept else now, "wanted": value}
-            changed = True
+        if not act:
+            continue
+        record[name] = {"prior": kept["prior"] if kept else current, "wanted": value}
+        keep(record_path, record)   # before the set, and kept after a refusal: one that timed out may have gone through,
+        if not store.set(schema, key, value):   # and off puts back only a key that has spark-shell's value
+            said.pop()
     name = PLUGINS + " enabled-plugins"
-    now = store.get(PLUGINS, "enabled-plugins")
-    if now is not None and name not in record:
-        items = parse_list(now)
-        if PLUGIN not in items:
-            said.append((name, PLUGIN))
-            if act and store.set(PLUGINS, "enabled-plugins", show_list(items + [PLUGIN])):
-                record[name] = {"added": PLUGIN}
-                changed = True
-    if act and changed:
-        record_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        tmp = record_path.with_name(record_path.name + ".new")
-        tmp.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
-        tmp.replace(record_path)
+    current = store.get(PLUGINS, "enabled-plugins")
+    if current is not None and name not in record and store.chosen(PLUGINS, "enabled-plugins") is False:
+        said.append((name, PLUGIN))
+        if act:
+            record[name] = {"added": PLUGIN}
+            keep(record_path, record)
+            if not store.set(PLUGINS, "enabled-plugins", show_list(parse_list(current) + [PLUGIN])):
+                said.pop()
     return said
 
 
