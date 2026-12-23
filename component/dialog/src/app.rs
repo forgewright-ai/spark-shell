@@ -1348,6 +1348,8 @@ pub struct App {
     /// What spark's page shows after a plan ran or an answer came (#a6-home-redesign, lines 120 and 122).
     pub spark_said: Option<crate::plan::Said>,
     pub running: Option<(usize, u64, Step)>,
+    /// A step was refused because another still runs: set by that refusal, read by the Enter that asked for it.
+    waited: bool,
     /// The dialog stepped aside for a step that puts a window in front: main.rs makes the window clear
     /// while this holds, and solid again when it ends (#196).
     pub hidden: bool,
@@ -1645,6 +1647,7 @@ impl App {
             staged: None,
             spark_said: None,
             running: None,
+            waited: false,
             hidden: false,
             stow: false,
             launch_wait: None,
@@ -6466,7 +6469,17 @@ impl App {
         // a request taken, by the keypad's Enter or a keyboard's: the keypad goes, so the page it brings is read. A
         // refused one leaves the words and the page as they were, and the keypad with them
         let was = (self.mode == Mode::Normal).then(|| (self.view.clone(), self.input.clone()));
+        // the steps spark put in the box are never a person's words: they are not given back
+        let planned = self.staged_now();
+        self.waited = false;
         self.enter_now();
+        // a step this Enter asked for, refused because the last one has not answered: the words typed for it come back,
+        // as a request's do (#450)
+        if let Some((view, input)) = was.as_ref().filter(|_| self.waited && !planned) {
+            if self.view == *view && self.input.is_empty() && !input.is_empty() {
+                self.set_input(input.clone());
+            }
+        }
         if was.is_some_and(|(view, input)| self.mode == Mode::Normal && (self.view != view || self.input != input)) {
             self.keypad_away();
         }
@@ -8455,6 +8468,7 @@ impl App {
             if step.who == Who::Undo && self.undo.is_none() {
                 self.undo = Some(step);
             }
+            self.waited = true;
             return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
         }
         self.reply = None;
@@ -8678,6 +8692,7 @@ impl App {
 
     fn call(&mut self, step: Step) {
         if self.running.is_some() {
+            self.waited = true;
             return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
         }
         // a step that puts a window in front: the dialog steps aside at once, and closes when it is done (#196)

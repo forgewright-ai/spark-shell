@@ -83,12 +83,17 @@ def main():
             missed("calendar")
 
     def started(words, name):
-        """WORDS typed over the calendar ready, and Enter once: the timer NAME's file is there."""
+        """WORDS typed over the calendar ready, and Enter once: the timer NAME's file is there, and its step answered.
+        The file is written before the answer comes, and words typed for the next step before it are refused (#450):
+        the answer is in when the calendar, read again with nothing typed, holds the timer's row."""
         calendar()
+        rows = int(page().get("rows") or 0)
         d.key(words)
         d.key("-k", "Return")
         if not _wait(lambda: by_words(name), 8):
             missed("start-" + name)
+        if not _wait(lambda: int(page().get("rows") or 0) > rows and page().get("state") == "ready" and page().get("mode") == "normal", 8):
+            missed("answer-" + name)
         return by_words(name)
 
     def closed():
