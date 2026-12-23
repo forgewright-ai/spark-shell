@@ -297,8 +297,20 @@ class Dress:
             text = (self.data / f"{self.app}.{Path(path).name}").read_text(encoding="ascii")
             for name, color in self.colors.items():
                 text = text.replace(f"@{name.upper()}@", color)
+            text = text.replace("@SCHEME@", self.scheme())
             texts[path] = MARK + text + (FACE_RULE % self.mono if path == CHROME and self.mono else "")
         return texts
+
+    def scheme(self):
+        """The ground's light or dark, for a part of an app that draws its own light or dark pair (Thunderbird's account
+        hub): dark where the ground is nearer black than white (its relative luminance under 0.179)."""
+        def linear(c):
+            return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+        bg = self.colors.get("bg", "")
+        if not COLOR.fullmatch(bg):
+            return "light dark"
+        r, g, b = (linear(int(bg[i:i + 2], 16) / 255) for i in (1, 3, 5))
+        return "dark" if 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.179 else "light"
 
     def seed(self):
         groups = json.loads((self.data / f"{self.app}.json").read_text(encoding="utf-8"))

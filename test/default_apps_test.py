@@ -557,21 +557,24 @@ class Data(unittest.TestCase):
         script = (REPO / "src/default_apps.sh").read_text()
         self.assertIn("notify_send --replaces x-spark-shell.apps", script)
 
-    def test_the_account_hub_takes_the_palette(self):
-        """Thunderbird 153 ESR and later set up an account in the account hub, a shadow tree over the window with its
-        own light-dark roles and a light or dark picture behind its panel (accountHub.css, accountHubForms.css)."""
+    def test_the_account_hub_takes_the_palette_through_its_host(self):
+        """Thunderbird 153 ESR and later set up an account in the account hub: a shadow tree under account-hub-container,
+        which the window's stylesheet reaches only through that host (inherited tokens and color-scheme). Its roles are
+        light-dark() pairs of the window's tokens and fixed grays (accountHub.css, accountHubForms.css)."""
         text = (REPO / "template/default-apps/thunderbird.userChrome.css").read_text(encoding="ascii")
         hub = text[text.index("/* 13. the account hub"):]
-        self.assertIn("account-hub-container, .account-hub-dialog, account-hub-select {", hub)
-        self.assertIn(".account-hub-view { background-image: none !important; background-color: var(--sp-bg) !important;", hub)
-        for role in ("--hub-input-bg-color", "--hub-button-color", "--hub-button-background", "--hub-account-button-background",
-                     "--hub-account-button-border-color", "--hub-account-primary-button-color",
-                     "--hub-account-primary-button-background", "--hub-account-secondary-button-color", "--hub-close-button-color",
-                     "--hub-border-color", "--hub-select-color", "--hub-menulist-background-color", "--hub-menulist-label-color"):
-            self.assertRegex(hub, re.escape(role) + r": (var\(--sp-[a-z0-9]+\)|transparent) !important;", role)
-        for part in (".config-option.selected .config-title", ".config-option .config-title", ".notification-bar:is("):
-            self.assertIn(part, hub)
-        self.assertNotRegex(hub.split("*/", 1)[1], r"light-dark|#[0-9a-fA-F]{3,6}\b|url\(")
+        rules = hub.split("*/", 1)[1]
+        self.assertEqual(re.findall(r"^([^\s{][^{]*)\{", rules, re.M), ["account-hub-container "], "the host alone: no selector inside its tree")
+        self.assertIn("color-scheme: @SCHEME@ !important;", rules)
+        for token in ("--color-white", "--color-gray-05", "--color-gray-10", "--color-gray-30", "--color-gray-60", "--color-gray-70",
+                      "--color-gray-80", "--color-gray-90", "--color-ink-10", "--color-text-base-dark", "--color-primary-pressed-light",
+                      "--color-primary-default-dark", "--color-critical-pressed-light"):
+            self.assertRegex(rules, re.escape(token) + r": [^;]*var\(--sp-[a-z0-9]+\)[^;]* !important;", token)
+        for colors, scheme in ((DARK, "dark"), (LIGHT, "light"), (("#808080", "#000000", "#FFFFFF"), "light"), (("#5A5A5A", "#FFFFFF", "#000000"), "dark")):
+            dress = apps.Dress("thunderbird", REPO / "template/default-apps", dict(zip(("bg", "fg", "accent"), colors)), "")
+            chrome = next(v for k, v in dress.files().items() if k.endswith("userChrome.css"))
+            self.assertIn(f"color-scheme: {scheme} !important;", chrome, colors)
+            self.assertNotIn("@SCHEME@", chrome)
 
     def test_each_app_s_look_in_a_dark_and_a_light_palette(self):
         for colors in (DARK, LIGHT):

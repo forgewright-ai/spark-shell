@@ -1,5 +1,5 @@
 /* Three colors come in: the ground, the text and the accent. Every other one is mixed from them.
-   No size, no light or dark; the font's one rule is added at the end where the system lists it. */
+   No size; light or dark for the account hub alone (13); the font's one rule is added at the end where the system lists it. */
 
 /* the palette and the steps mixed from it: one ramp from ground to text, and the accent */
 :root {
@@ -320,37 +320,27 @@ mail-address-pill[selected] { background-color: var(--sp-hi) !important; }
 progress, .progressmeter-statusbar { accent-color: var(--sp-acc) !important; }
 #status-bar, #statusbar { border-top: 1px solid var(--sp-line) !important; }
 
-/* 13. the account hub, the new-account dialog over the window (Thunderbird 141 and later, 153 ESR; 140 ESR keeps it off
-   and shows about:accountsetup, in userContent.css). It lives in a shadow tree that sets its own light-dark roles and draws
-   a light or dark picture behind the panel, so its roles are set again here, on its host and on its dialog. */
-account-hub-container, .account-hub-dialog, account-hub-select {
-  --hub-button-color: var(--sp-fg) !important; --hub-button-background: var(--sp-hover) !important;
-  --hub-account-button-background: transparent !important; --hub-account-button-background-hover: var(--sp-hover) !important;
-  --hub-account-button-background-hover-active: var(--sp-hi) !important; --hub-account-button-border-color: var(--sp-line) !important;
-  --hub-account-button-hover-active-color: var(--sp-line) !important; --hub-account-button-outline-focus: var(--sp-acc) !important;
-  --hub-account-primary-button-color: var(--sp-fg) !important; --hub-account-primary-button-background: var(--sp-hi) !important;
-  --hub-account-primary-button-background-hover: var(--sp-hi2) !important; --hub-account-primary-button-background-active: var(--sp-hi2) !important;
-  --hub-account-primary-button-background-focus: var(--sp-hi2) !important;
-  --hub-account-primary-button-border: transparent !important; --hub-account-primary-button-border-active: transparent !important;
-  --hub-account-secondary-button-color: var(--sp-fg) !important; --hub-account-secondary-button-background-hover: var(--sp-hover) !important;
-  --hub-account-secondary-button-background-active: var(--sp-hi) !important; --hub-account-secondary-button-background-focus: var(--sp-hover) !important;
-  --hub-close-button-color: var(--sp-fg) !important;
-  --hub-border-color: var(--sp-line) !important; --hub-divider-color: var(--sp-line) !important;
-  --hub-loader-background: var(--sp-bg) !important; --hub-loader-color: var(--sp-acc) !important;
-  --hub-input-bg-color: var(--sp-bg) !important; --hub-input-border-color: var(--sp-hi2) !important; --hub-select-color: var(--sp-fg) !important;
-  --hub-menulist-color: var(--sp-fg) !important; --hub-menulist-label-color: var(--sp-fg) !important;
-  --hub-menulist-background-color: var(--sp-hover) !important; --hub-menulist-background-color-hover-focus-open: var(--sp-bg) !important;
-  --hub-menulist-border-color: var(--sp-line) !important; --hub-menulist-border-color-hover-focus-open: var(--sp-hi2) !important;
-  --hub-menulist-outline-offset-color: var(--sp-acc) !important; --hub-menuitem-background-color-selected: var(--sp-hi) !important;
+/* 13. the account hub, the new-account dialog over the window (Thunderbird 153 ESR and later; 140 ESR keeps it off and
+   shows about:accountsetup, in userContent.css). It lives in a shadow tree, which these selectors do not reach: only its
+   host, account-hub-container, a child of the window's body. Inside, its roles are light-dark() pairs of the window's
+   own tokens and a few fixed grays, and its panel a light or a dark picture. So the host gets the palette's own light or
+   dark (the one place a stylesheet here says it; spark-shell reads it from the ground), and the gray ramp, ink and the
+   light and dark text tokens those pairs read, as steps from the ground to the text. Each fixed gray the hub keeps then
+   sits on the ground it was drawn for. */
+account-hub-container {
+  color-scheme: @SCHEME@ !important;
+  --color-white: light-dark(var(--sp-bg), var(--sp-fg)) !important;
+  --color-gray-05: light-dark(color-mix(in srgb, var(--sp-fg) 5%, var(--sp-bg)), color-mix(in srgb, var(--sp-fg) 95%, var(--sp-bg))) !important;
+  --color-gray-10: light-dark(color-mix(in srgb, var(--sp-fg) 10%, var(--sp-bg)), color-mix(in srgb, var(--sp-fg) 90%, var(--sp-bg))) !important;
+  --color-gray-30: light-dark(color-mix(in srgb, var(--sp-fg) 30%, var(--sp-bg)), color-mix(in srgb, var(--sp-fg) 70%, var(--sp-bg))) !important;
+  --color-gray-60: light-dark(color-mix(in srgb, var(--sp-fg) 60%, var(--sp-bg)), var(--sp-line)) !important;
+  --color-gray-70: light-dark(color-mix(in srgb, var(--sp-fg) 70%, var(--sp-bg)), var(--sp-surf)) !important;
+  --color-gray-80: light-dark(color-mix(in srgb, var(--sp-fg) 80%, var(--sp-bg)), var(--sp-hover)) !important;
+  --color-gray-90: light-dark(var(--sp-fg), var(--sp-hi)) !important;
+  --color-ink-10: var(--sp-hover) !important;
+  --color-text-base-dark: var(--sp-fg) !important; --color-text-success-dark: var(--sp-fg) !important;
+  --color-primary-default-dark: var(--sp-fg) !important; --color-surface-deep-dark: var(--sp-hi) !important;
+  --color-primary-pressed-light: var(--sp-fg) !important; --color-critical-pressed-light: var(--sp-fg) !important;
+  --color-success-pressed-light: var(--sp-fg) !important; --color-success-default-light: var(--sp-line) !important;
+  --color-text-secondary-light: var(--sp-soft) !important;
 }
-/* the panel: the ground, not the light or dark picture, with one hairline; the glow under it a faint accent */
-.account-hub-view { background-image: none !important; background-color: var(--sp-bg) !important; color: var(--sp-fg) !important;
-  border-color: var(--sp-line) !important; }
-.account-hub-dialog::after { background: color-mix(in srgb, var(--sp-acc) 35%, transparent) !important; }
-/* the server choice (IMAP, POP3): titles in the text color; the chosen one a tint with an accent edge, never accent-filled */
-.config-option .config-title { color: var(--sp-fg) !important; }
-.config-option.selected { border-color: var(--sp-acc) !important; }
-.config-option.selected .config-title { background-color: var(--sp-hi) !important; color: var(--sp-fg) !important; }
-.config-option.selected .config-text { background-color: var(--sp-bg) !important; color: var(--sp-fg) !important; }
-/* notices in the form: the text color on their tint; the edge keeps the kind */
-.notification-bar:is(.error, .success, .info, .warning) { color: var(--sp-fg) !important; }
