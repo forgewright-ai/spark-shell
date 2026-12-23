@@ -6416,8 +6416,9 @@ spark-shell changes how this machine works:
                python-gobject xorg-xwayland xorg-xrandr mpv mpv-mpris playerctl
                mesa python-numpy wtype gnome-keyring nftables sane sane-airscan
                pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack
-               firefox thunderbird mousepad gspell dconf hunspell-en_us
-               hunspell-es_es aspell-pt (sudo)
+               firefox firefox-i18n-pt-br firefox-i18n-es-es thunderbird
+               thunderbird-i18n-pt-br thunderbird-i18n-es-es mousepad gspell
+               dconf hunspell-en_us hunspell-es_es aspell-pt (sudo)
   login        logging in on tty1 starts the desktop
                Alt+F2 is a plain shell
 
@@ -6446,9 +6447,9 @@ else printf '%s\n' "$out" | grep -q '^  packages' && bad "warning: a packages ro
 # not outrank the file of the release that runs now
 rc=0; out3=$(printf 'n\n' | PKG_DESKTOP='stale-one stale-two' A on desktop 2>&1) || rc=$?
 [ -z "$pk" ] || { printf '%s\n' "$out3" | grep -q "^  packages     ${pk%% *} " && ! printf '%s\n' "$out3" | grep -q 'stale-one' && ok "packages: the family's file decides, not a list the session exported before an update" || bad "stale package list" "$out3"; }
-ps=$(sed -n 's/^PKG_SOUND=//p' "$REPO/distro/void.env"); pe=$(sed -n 's/^PKG_EDITOR=//p' "$REPO/distro/void.env")
+ps=$(sed -n 's/^PKG_SOUND=//p' "$REPO/distro/void.env"); pe=$(sed -n 's/^PKG_EDITOR=//p' "$REPO/distro/void.env"); pbr=$(sed -n 's/^PKG_BROWSER=//p' "$REPO/distro/void.env"); pml=$(sed -n 's/^PKG_MAIL=//p' "$REPO/distro/void.env")
 rc=0; out=$(printf 'n\n' | A on desktop 2>&1) || rc=$?
-[ "$(printf '%s\n' "$out" | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '^               [a-z]')" -ge 1 ] && printf '%s\n' "$out" | sed -n '/^  packages /,/^  [a-z]/p' | tr '\n' ' ' | sed 's/  */ /g' | grep -q "${ps##* } firefox thunderbird $pe (sudo) " \
+[ "$(printf '%s\n' "$out" | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '^               [a-z]')" -ge 1 ] && printf '%s\n' "$out" | sed -n '/^  packages /,/^  [a-z]/p' | tr '\n' ' ' | sed 's/  */ /g' | grep -q "${ps##* } $pbr $pml $pe (sudo) " \
     && ok "warning: a long package list (Void's own, the browser, the mail app and the editor's) wraps under its column, within 80" || bad "warning wrap" "$out"
 # y and --yes go ahead; --dry-run never asks
 printf 'ID=fixture\n' > "$H/os-release"
@@ -12200,6 +12201,14 @@ _pe=$(for _fam in arch debian fedora opensuse void; do printf '%s:%s/' "$_fam" "
 [ "$_pe" = 'arch:mousepad gspell dconf hunspell-en_us hunspell-es_es aspell-pt/debian:mousepad hunspell-en-us hunspell-pt-br hunspell-es/fedora:mousepad dconf hunspell-en-US hunspell-pt-BR hunspell-es-ES/opensuse:mousepad mousepad-lang dconf myspell-en_US myspell-pt_BR myspell-es/void:mousepad dconf hunspell-en hunspell-pt_BR hunspell-es/' ] \
     && ! grep -q '^PKG_[A-Z]*=.*\(micro\|aspell-en\)' "$REPO"/distro/*.env && ! grep -q 'micro\|aspell' "$REPO/distro/brewfile" \
     && ok "distro/*.env: the editor's packages, mousepad with three languages' dictionaries in each family; micro is installed by none" || bad "editor packages" "$_pe"
+# the browser's and the mail app's languages, pt_BR and es, installed with each so a later change asks no password (CI asks
+# each family's index for every name); Ubuntu takes the Debian file and its snaps, which hold every language
+_pl=$(for _fam in arch debian fedora opensuse void; do printf '%s:%s|%s/' "$_fam" "$(sed -n 's/^PKG_BROWSER=//p' "$REPO/distro/$_fam.env")" "$(sed -n 's/^PKG_MAIL=//p' "$REPO/distro/$_fam.env")"; done)
+_osu=$(mktemp); printf 'ID=ubuntu\nID_LIKE=debian\n' > "$_osu"
+_pu=$(SPARK_OS_RELEASE=$_osu sh -c 'REPO=$1; OS=Linux; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; pm_detect; printf "%s|%s|%s" "$DISTRO" "$PKG_BROWSER" "$PKG_MAIL"' sh "$REPO") || :; rm -f "$_osu"
+[ "$_pl" = 'arch:firefox firefox-i18n-pt-br firefox-i18n-es-es|thunderbird thunderbird-i18n-pt-br thunderbird-i18n-es-es/debian:firefox-esr firefox-esr-l10n-pt-br firefox-esr-l10n-es-es|thunderbird thunderbird-l10n-pt-br thunderbird-l10n-es-es/fedora:firefox firefox-langpacks|thunderbird/opensuse:MozillaFirefox MozillaFirefox-translations-common|MozillaThunderbird MozillaThunderbird-translations-common/void:firefox firefox-i18n-pt-BR firefox-i18n-es-ES|thunderbird thunderbird-i18n-pt-BR thunderbird-i18n-es-ES/' ] \
+    && [ "$_pu" = 'debian|firefox|thunderbird' ] \
+    && ok "distro/*.env: firefox and thunderbird with their pt_BR and es languages in each family; Ubuntu's snaps alone" || bad "language packs" "$_pl | $_pu"
 ! grep -v '^#' "$REPO/template/login/sway.conf" | grep -q fullscreen && grep -q '^gaps outer 0$' "$REPO/template/login/sway.conf" && grep -q '^alpha=0.0$' "$REPO/template/login/foot.ini" \
     && ok "template/login: the window fills the screen tiled, never fullscreen (foot draws a fullscreen background solid), clear over the wallpaper" || bad "login sway fullscreen"
 sw=$(grep ' idle ' "$REPO/template/login/sway.conf"); [ "$sw" = "exec /@LOGIN_LIB@/spark-dialog idle --timeout 300 'swaymsg \"output * power off\"' --resume 'swaymsg \"output * power on\"'" ] && ! grep -q swayidle "$REPO/template/login/sway.conf" \
@@ -16242,15 +16251,15 @@ st=0; out=$(L desktop home --file "$HOME/none.png" 2>&1) || st=$?
 [ "$st" -eq 1 ] && [ "$out" = "spark-shell desktop: $HOME/none.png is not a file" ] && ok "desktop home --file: a path that is no file is refused, one line, exit 1" || bad "home --file none" "st=$st $out"
 st=0; out=$(L desktop home --file "$(printf '%s/a\033b.png' "$HOME")" 2>&1) || st=$?
 [ "$st" -eq 1 ] && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$out" | grep -q 'control character' && ok "desktop home --file: a name with a control character is refused" || bad "home --file control" "st=$st $out"
-# mousepad, the editor, where installed: on desktop renders its style scheme from the palette, its entry started in the
-# language chosen, text and markdown opened in it; off desktop takes all three and leaves mousepad's own entry
+# mousepad, the editor, where installed: on desktop renders its style scheme from the palette, its entry dark under a
+# dark theme, text and markdown opened in it; off desktop takes all three and leaves mousepad's own entry
 mkdir -p "$H/root/usr/share/applications"; printf '[Desktop Entry]\nName=Mousepad\nExec=mousepad %%U\nType=Application\nMimeType=text/plain;\n' > "$H/root/usr/share/applications/org.xfce.mousepad.desktop"
 printf 'DESKTOP=sway\nLANG_UI=pt_BR\n' > "$HOME/.config/spark-shell/config"; rm -f "$pm"
 SPARK_LANG=pt_BR L on terminal --yes >/dev/null 2>&1 || :   # the suite's own SPARK_LANG=en outranks the config's language
 ms=$HOME/.local/share/gtksourceview-4/styles/spark-shell.xml; me=$HOME/.local/share/applications/org.xfce.mousepad.desktop
 grep -q '^<!-- rendered by spark-shell' "$ms" 2>/dev/null && grep -q '<style-scheme id="spark-shell"' "$ms" && grep -q '<style name="text" foreground="#[0-9a-f]\{6\}" background="#[0-9a-f]\{6\}"/>' "$ms" \
-    && grep -q '^Exec=env LANGUAGE=pt_BR \(GTK_THEME=Adwaita:dark \)\{0,1\}mousepad %U$' "$me" && grep -qx 'text/plain=org.xfce.mousepad.desktop' "$pm" && grep -qx 'text/markdown=org.xfce.mousepad.desktop' "$pm" \
-    && ok "on desktop: mousepad's scheme from the palette, its entry in the language chosen, text and markdown open in it" || bad "mousepad look" "$(grep -h 'name="text"\|^Exec=\|^text/' "$ms" "$me" "$pm" 2>&1)"
+    && { [ ! -e "$me" ] || grep -q '^Exec=env GTK_THEME=Adwaita:dark mousepad %U$' "$me"; } && ! grep -qs LANGUAGE "$me" && grep -qx 'text/plain=org.xfce.mousepad.desktop' "$pm" && grep -qx 'text/markdown=org.xfce.mousepad.desktop' "$pm" \
+    && ok "on desktop: mousepad's scheme from the palette, its entry dark only under a dark theme (the session says the language), text and markdown open in it" || bad "mousepad look" "$(cat "$ms" "$me" "$pm" 2>&1 | head -20)"
 L off desktop >/dev/null 2>&1 || :
 [ ! -e "$ms" ] && [ ! -e "$me" ] && [ -f "$H/root/usr/share/applications/org.xfce.mousepad.desktop" ] && ok "off desktop: mousepad's scheme and entry of ours go, its own entry stays" || bad "mousepad off" "$(ls -a "$HOME/.local/share/applications" "${ms%/*}" 2>&1)"
 rm -rf "$H"

@@ -12255,6 +12255,9 @@ msgstr "%s e %s"
 msgid "needs spark"
 msgstr "precisa do spark"
 
+msgid "%s is open: its language changes at your next login"
+msgstr "%s está aberto: o idioma muda no seu próximo login"
+
 msgid "Add the firewall rule %s?"
 msgstr "Adicionar a regra do firewall %s?"
 

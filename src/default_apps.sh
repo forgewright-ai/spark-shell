@@ -19,7 +19,7 @@ default_app_py() {   # default_app_py VERB APP [on|off] -> _dad what it did and 
     _das=0
     _daj=$(python3 -I "$DEFAULT_APPS_PY" "$@" --home="$HOME" --config="${XDG_CONFIG_HOME:-$HOME/.config}" --state="$STATE_DIR" \
         --data="$REPO/template/default-apps" --root="${ROOT:-/}" --bg="#${HEX_BG:-}" --fg="#${HEX_FG:-}" --accent="#${HEX_ACCENT:-}" \
-        --mono="$(default_apps_mono)" 2>/dev/null) || _das=1
+        --mono="$(default_apps_mono)" --lang="${LANG_PICK:-auto}" 2>/dev/null) || _das=1
     _dad=$(printf '%s' "$_daj" | jq -r '.did // "failed"' 2>/dev/null) || _dad=''
     _daw=$(printf '%s' "$_daj" | jq -r '.why // ""' 2>/dev/null | scrub_text) || _daw=''
     [ -n "$_dad" ] || { _dad=failed; _das=1; }
@@ -80,6 +80,7 @@ default_apps_apply() {   # on's desktop: a profile for each one kept, where the 
         esac
     done
     default_apps_wear
+    default_apps_speak
 }
 default_apps_wear() {   # the theme's colors again in each profile whose row is on; the open apps whose colors changed are named, in a row and in $TMP/apps.open for the step's card
     _daws=''
@@ -99,6 +100,14 @@ default_apps_wear() {   # the theme's colors again in each profile whose row is 
 default_apps_open_card() {   # after a theme step: one card that names the open apps, which take the new colors on their next start; none else. A card wraps its words where a receipt line would cut them
     [ -s "$TMP/apps.open" ] || return 0
     notify_send --replaces x-spark-shell.apps "$(sed -n 1p "$TMP/apps.open")" "$(sed -n 2p "$TMP/apps.open")"
+}
+default_apps_speak() {   # spark-shell's language again in each profile whose row is on, written while the app is closed; an open app is named, and takes it at the next login
+    [ "$MODE" != dry ] && [ -s "$STATE_DIR/default-apps.json" ] || return 0
+    for _daa in $DEFAULT_APPS; do
+        default_app_py speak "$_daa" || :
+        [ -z "$_daw" ] || row ok look "$(default_app_name "$_daa"): $(default_app_why "$_daw")"
+        [ "$(printf '%s' "$_daj" | jq -r '.open // false' 2>/dev/null)" != true ] || row ok look "$(tl '%s is open: its language changes at your next login' "$(default_app_name "$_daa")")"
+    done
 }
 default_apps_off() {   # off desktop: the look gone; the apps, their profiles and what is in them stay
     [ -s "$STATE_DIR/default-apps.json" ] || return 0
@@ -157,7 +166,8 @@ link_open() {   # link_open ADDRESS -- a web or mail address from the terminal t
         *[[:cntrl:][:space:]]*) ;;
         [Hh][Tt][Tt][Pp]://?*|[Hh][Tt][Tt][Pp][Ss]://?*|[Mm][Aa][Ii][Ll][Tt][Oo]:?*)
             ! link_attaches "$1" || { echo "$(tl 'a link cannot attach a file to a mail')" >&2; return 1; }
-            ( apart xdg-open "$1" >/dev/null 2>&1 </dev/null & ); return 0 ;;
+            # shellcheck disable=SC2046   # the language's words (lang_env), split on purpose
+            ( apart env $(lang_env) xdg-open "$1" >/dev/null 2>&1 </dev/null & ); return 0 ;;
     esac
     echo "$(tl 'only a web or a mail address opens from here')" >&2
     return 1

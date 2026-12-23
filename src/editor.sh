@@ -41,7 +41,7 @@ editor_is_mousepad() { [ -z "${EDITOR:-}" ] && editor_windowed && [ "$(editor_en
 
 # mousepad wears the theme: a GtkSourceView style scheme from the palette, chosen in its settings. It reads the scheme
 # when it starts, and one mousepad serves every window, so an open one takes new colors when it starts again. Its words
-# follow LANGUAGE, and GTK's dark variant GTK_THEME: a desktop entry of ours starts it with both
+# follow the session's LANGUAGE (lang_env); GTK's dark variant is GTK_THEME, which a desktop entry of ours starts it with
 MOUSEPAD_PY=$REPO/lib/mousepad_look.py
 MOUSEPAD_SCHEME_REL=gtksourceview-4/styles/spark-shell.xml
 MOUSEPAD_ENTRY_ID=org.xfce.mousepad.desktop
@@ -71,12 +71,11 @@ mousepad_look() {   # on desktop and a theme change: the scheme, the entry, the 
     mousepad_settings on
     [ -z "$_mpc" ] || [ "$MODE" = dry ] || ! python3 -I "$MOUSEPAD_PY" running || row ok look "$(tl '%s: the new colors from the next time it opens' mousepad)"
 }
-mousepad_entry() {   # our desktop entry of mousepad: started in spark-shell's language, dark under a dark theme; the system's own where neither is asked
+mousepad_entry() {   # our desktop entry of mousepad: dark under a dark theme; the system's own under a light one
     _mpe=$(mousepad_data)/applications/$MOUSEPAD_ENTRY_ID
     mousepad_ours "$_mpe" || { ok look "$_mpe is yours: kept as it is"; return 0; }
-    _mpl=''; [ "${LANG_UI:-auto}" = auto ] || _mpl=${LANG_NOW:-en}
     _mpd=light; ! theme_is_dark 2>/dev/null || _mpd=dark
-    _mpf=$(mousepad_system_entry) && python3 -I "$MOUSEPAD_PY" entry "$_mpf" "$_mpl" "$_mpd" > "$TMP/mousepad.new" 2>/dev/null || return 0
+    _mpf=$(mousepad_system_entry) && python3 -I "$MOUSEPAD_PY" entry "$_mpf" "$_mpd" > "$TMP/mousepad.new" 2>/dev/null || return 0
     if [ -s "$TMP/mousepad.new" ]; then mousepad_put "$_mpe" || :
     elif [ ! -f "$_mpe" ]; then :
     elif [ "$MODE" = dry ]; then row would restore "$_mpe"

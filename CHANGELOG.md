@@ -9,6 +9,14 @@
   and your own micro settings stay.
 - spark's help inside the editor (completion and rewrite in micro) is
   gone with micro. It comes back with spark-shell's own editor.
+- Apps you start on the desktop speak the language you chose in
+  spark-shell, not only spark-shell's own words. A change reaches the
+  next app you start, with no new login.
+- Firefox and Thunderbird install with their Spanish and Brazilian
+  Portuguese languages, so a later change asks for no password.
+- Firefox and Thunderbird open in the language you chose in
+  spark-shell. A change reaches a closed app when it next opens, and an
+  open one at your next login. Off gives back the language they had.
 
 ## v0.235.2
 
