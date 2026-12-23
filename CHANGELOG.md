@@ -25,6 +25,8 @@
   its file again: a join that fails keeps your connection and the
   networks not yet saved. After the file changed outside, the join is
   kept until the service restarts, and the row says so.
+- On wpa_supplicant, one answer the service never gave no longer makes
+  every later Wi-Fi change in that window fail.
 
 ## v0.234.3
 

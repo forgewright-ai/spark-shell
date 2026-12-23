@@ -251,8 +251,8 @@ class Events(threading.Thread):
 
     def ping(self):
         with self.mark:
-            self.sent += 1
             self.sock.send(b"PING")
+            self.sent += 1   # only a mark that left is waited for
             return self.sent
 
     def run(self):
@@ -272,7 +272,7 @@ class Events(threading.Thread):
                 text = data.decode("latin-1")
                 if text.startswith("PONG"):
                     with self.mark:
-                        self.seen += 1
+                        self.seen = min(self.seen + 1, self.sent)   # an answer that came late is no later mark's
                         self.mark.notify_all()
                 elif text.startswith("<"):
                     event = text[text.find(">") + 1:].strip()
@@ -299,6 +299,7 @@ class Events(threading.Thread):
             while self.seen < mine and not self.ended:
                 left = deadline - time.monotonic()
                 if left <= 0:
+                    self.seen = mine   # a mark that got no answer is given up: the next wait is for its own
                     raise Failed("the service's events stalled")
                 self.mark.wait(left)
             if self.ended:

@@ -772,6 +772,21 @@ class Events(Wired):
         self.assertFalse(get(bus, "Scanning"))
         self.assertEqual(self.service.changes(), [], "a scan changes no network")
 
+    def test_a_mark_the_service_never_answered_holds_up_no_later_wait(self):
+        # the marks were counted and never set level again: one lost answer stalled every wait after it
+        self.home()
+        bus = self.bus()
+        got = self.heard(bus, "BSSAdded")
+        self.service.mute = True
+        with self.assertRaisesRegex(wpa_ctrl.Failed, "stalled"):
+            bus.events.settle(.3)
+        self.service.mute = False
+        with self.service.lock:
+            self.service.tell("CTRL-EVENT-BSS-ADDED 9 02:00:00:00:00:09")
+        bus.events.settle(2)
+        self.assertEqual(got, [("BSSAdded", bus.device_path + "/BSSs/9")])
+        bus.events.settle(2)
+
     def test_a_receiver_taken_away_hears_nothing_more(self):
         self.home()
         bus = self.bus()
