@@ -227,7 +227,7 @@ impl Card {
     /// The step's place: its words over the field, then the field, a device's wait, or nothing.
     fn step(&mut self, step: &Step, answer: usize, shown: &str, busy: bool) {
         match step {
-            Step::None => {}
+            Step::None | Step::Pending => {}
             Step::Field { prompt, shown: visible, .. } => {
                 self.text(INNER, PROMPT, &cut(prompt, self.room() as usize), Tone::Muted, false);
                 self.fill(INNER, FIELD, self.room(), 2.0, Tone::Lit);
@@ -407,7 +407,11 @@ pub fn login(l: &Login, clock: &str, cols: f64) -> Card {
             );
         }
     }
-    c.note(l.note.as_ref());
+    if l.view == View::Talk && l.step == Step::Pending && l.note.is_none() {
+        c.text(INNER, NOTE, &spark_theme::lang::tr("waiting"), Tone::Muted, false);
+    } else {
+        c.note(l.note.as_ref());
+    }
     if l.desktop && l.view == View::Talk {
         for (s, name, col) in [(Session::Desktop, "desktop", INNER), (Session::Shell, "shell", INNER + 13.0)] {
             let on = l.session == s;
@@ -439,7 +443,7 @@ pub fn login(l: &Login, clock: &str, cols: f64) -> Card {
             ("Esc", spark_theme::lang::tr("back"), Key::Esc),
         ],
         View::Talk => match &l.step {
-            Step::Wait(_) => vec![
+            Step::Pending | Step::Wait(_) => vec![
                 ("Esc", spark_theme::lang::tr("cancel"), Key::Esc),
                 ("Tab", spark_theme::lang::tr("another account"), Key::Tab),
             ],

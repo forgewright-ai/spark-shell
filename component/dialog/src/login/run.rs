@@ -521,6 +521,14 @@ pub fn main() {
             std::thread::sleep(Duration::from_secs(5));
         });
     }
+    let mut face = match Face::open(&a, &tx) {
+        Ok(f) => f,
+        Err((code, why)) => {
+            eprintln!("spark-dialog login -- {}", why);
+            std::process::exit(code);
+        }
+    };
+    // Start the first tick after the window and its background have been prepared.
     {
         let tx = tx.clone();
         std::thread::spawn(move || loop {
@@ -530,15 +538,9 @@ pub fn main() {
             }
         });
     }
-    let mut face = match Face::open(&a, &tx) {
-        Ok(f) => f,
-        Err((code, why)) => {
-            eprintln!("spark-dialog login -- {}", why);
-            std::process::exit(code);
-        }
-    };
     let mut code = None;
     let mut dirty = true;
+    let mut opening = true;
     // the talk on now and its number: a turn of an older one is dropped
     let mut number = 0u64;
     let mut live: Option<Live> = None;
@@ -634,12 +636,14 @@ pub fn main() {
             last_clock = now;
             dirty = true;
         }
+        // The first tick bounds the wait for a saved account's prompt even if
+        // the clock text has not changed. Never hide an already visible card.
+        let ready = l.prepare_card(opening);
         let c = card::login(&l, &last_clock, card::width(face.cols()));
-        // A saved name can start PAM before it has asked anything. Never
-        // present a fake field. Show device prompts and failures immediately.
-        if dirty && (l.view != login::View::Talk || !l.talking || l.step != login::Step::None || l.note.is_some() || l.busy.is_some()) {
+        if dirty && ready {
             face.draw(&l, &pal, &c);
             dirty = false;
+            opening = false;
         }
         let ev = if let Some(timer) = &mut erase {
             match rx.recv_timeout(timer.wait()) {
@@ -681,7 +685,7 @@ pub fn main() {
             dirty = true;
         }
         match ev {
-            Ev::Tick => {}
+            Ev::Tick => opening = false,
             #[cfg(target_os = "linux")]
             Ev::Px(w, h) => {
                 face.sized(w, h);
