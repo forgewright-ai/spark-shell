@@ -85,6 +85,7 @@ power_check() {   # the power row of check
     else chk power ok "lock, log out, restart and shut down from the dialog (this machine cannot suspend)"; fi
 }
 sound_check() {   # the sound rows of check, on a desktop machine
+    if snd_chip_silent; then _scw=$(snd_firmware_why); chk sound warn "${_scw%%"$NL"*}" "${_scw#*"$NL"}"; fi
     if ! command -v pipewire >/dev/null 2>&1; then
         case $(snd_tool) in
             '') chk sound warn "no audio system found, so no out or mic block" "spark-shell on desktop" ;;

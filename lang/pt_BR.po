@@ -11885,6 +11885,24 @@ msgstr "spark-shell on desktop instala o gnome-keyring"
 msgid "spark-shell on desktop installs PipeWire"
 msgstr "spark-shell on desktop instala o PipeWire"
 
+msgid "Intel sound hardware and no sound card: its firmware is likely older than the chip"
+msgstr "há hardware de som Intel e nenhuma placa de som: o firmware dele provavelmente é mais antigo que o chip"
+
+msgid "install a newer %s, from backports, or the files of Intel's sof-bin release, and restart"
+msgstr "instale um %s mais novo, dos backports, ou os arquivos da versão sof-bin da Intel, e reinicie"
+
+msgid "update the system, %s and the kernel with it, and restart"
+msgstr "atualize o sistema, com o %s e o kernel, e reinicie"
+
+msgid "Intel sound hardware and no sound card: its firmware is likely missing"
+msgstr "há hardware de som Intel e nenhuma placa de som: o firmware dele provavelmente está faltando"
+
+msgid "install %s and restart"
+msgstr "instale o %s e reinicie"
+
+msgid "install your system's Sound Open Firmware package and restart"
+msgstr "instale o pacote do Sound Open Firmware do seu sistema e reinicie"
+
 msgid "the exhibitions' floor (%s) names no release: remove it to start over"
 msgstr "o mínimo das exposições (%s) não indica nenhuma versão: remova-o para recomeçar"
 

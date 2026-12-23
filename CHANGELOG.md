@@ -11,6 +11,9 @@
   language of the system also where greetd's PAM file does not read it:
   on login adds one line there, off login takes it away, and check says
   when it is missing.
+- A laptop with Intel sound hardware and no sound card: the sound page
+  and check name its firmware as the likely cause, with the package to
+  install. Nothing is fetched for you.
 
 ## v0.234.1
 
