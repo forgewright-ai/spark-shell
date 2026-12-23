@@ -149,7 +149,7 @@ class Contracts(unittest.TestCase):
         newer = {"id":2,"app_id":"org.example.Editor"}
         other = {"id":3,"app_id":"different"}
         tree = {"nodes":[{"id":10,"focus":[3,1],"nodes":[editor,other]}, newer],"focus":[10,2]}
-        with self.assertRaisesRegex(RuntimeError, "Cannot reliably order"):
+        with self.assertRaisesRegex(RuntimeError, "cannot reliably order"):
             apps.most_recent(record, tree)
         tree["nodes"][0]["focus"] = [1,3]
         self.assertEqual(apps.most_recent(record,tree)["id"],1)
@@ -245,9 +245,9 @@ class DesktopEntries(unittest.TestCase):
         details = self.call(op="details", id=launcher.name)
         self.assertEqual(details["id"], launcher.name)
         fields = dict(details["fields"])
-        self.assertEqual(fields["Launcher"], str(launcher))
-        self.assertTrue(fields["Access"].startswith("Not declared"))
-        self.assertEqual(details["version"], "Unavailable")
+        self.assertEqual(fields["launcher"], str(launcher))
+        self.assertTrue(fields["access"].startswith("not declared"))
+        self.assertEqual(details["version"], "unavailable")
         self.assertFalse(sentinel.exists())
         self.assertIn("error", self.call(op="details", id=str(launcher)))
 

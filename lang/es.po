@@ -3703,25 +3703,25 @@ msgid "network %s"
 msgstr "red %s"
 
 # --- python messages (lib/*.py): what a refusal says
-msgid "Unknown application operation"
+msgid "unknown application operation"
 msgstr "operación de aplicación desconocida"
 
-msgid "Window inspection requires the compositor session"
+msgid "window inspection requires the compositor session"
 msgstr "inspeccionar ventanas requiere la sesión del compositor"
 
-msgid "Cannot reliably order matching windows in separate groups; choose a window in Workspace or use Application default"
+msgid "cannot reliably order matching windows in separate groups; choose a window in Workspace or use Application default"
 msgstr "no se puede ordenar con fiabilidad ventanas iguales en grupos distintos; elige una ventana en el espacio de trabajo o usa la aplicación predeterminada"
 
 msgid "Application request must be an object"
 msgstr "la solicitud de la aplicación debe ser un objeto"
 
-msgid "Application discovery needs the system GLib/GIO library"
+msgid "application discovery needs the system GLib/GIO library"
 msgstr "descubrir aplicaciones necesita la biblioteca GLib/GIO del sistema"
 
-msgid "Invalid application identity"
+msgid "invalid application identity"
 msgstr "identidad de aplicación no válida"
 
-msgid "This application is no longer available; refresh Apps"
+msgid "this application is no longer available; refresh Apps"
 msgstr "esta aplicación ya no está disponible; actualiza Aplicaciones"
 
 msgid "that is too much to copy"
@@ -3733,26 +3733,117 @@ msgstr "el portapapeles no lo aceptó"
 msgid "an icon's size is 8 to 256 pixels"
 msgstr "el tamaño de un icono va de 8 a 256 píxeles"
 
-msgid "Application request is too large"
+msgid "application request is too large"
 msgstr "la solicitud de la aplicación es demasiado grande"
 
-msgid "This app does not declare a reliable window identity"
+msgid "this app does not declare a reliable window identity"
 msgstr "esta aplicación no declara una identidad de ventana fiable"
 
-msgid "Unknown launch preference"
+msgid "unknown launch preference"
 msgstr "preferencia de inicio desconocida"
 
-msgid "Focus existing requires a working Sway session"
+msgid "focus existing requires a working Sway session"
 msgstr "enfocar la existente requiere una sesión de Sway en marcha"
 
-msgid "The compositor could not focus this window"
+msgid "the compositor could not focus this window"
 msgstr "el compositor no pudo enfocar esta ventana"
 
-msgid "Focus was requested, but could not be confirmed"
+msgid "focus was requested, but could not be confirmed"
 msgstr "se pidió enfocar, pero no se pudo confirmar"
 
-msgid "This app does not declare a New window action"
+msgid "this app does not declare a New window action"
 msgstr "esta aplicación no declara una acción de ventana nueva"
+
+# --- an app's technical details (lib/apps.py)
+msgid "identity"
+msgstr "identidad"
+
+msgid "package"
+msgstr "paquete"
+
+msgid "executable"
+msgstr "ejecutable"
+
+msgid "arguments"
+msgstr "argumentos"
+
+msgid "launcher"
+msgstr "lanzador"
+
+msgid "metadata source"
+msgstr "origen de los metadatos"
+
+msgid "DBus activation"
+msgstr "activación por DBus"
+
+msgid "window class"
+msgstr "clase de ventana"
+
+msgid "access"
+msgstr "acceso"
+
+msgid "declared access"
+msgstr "acceso declarado"
+
+msgid "access source"
+msgstr "origen del acceso"
+
+msgid "running windows"
+msgstr "ventanas abiertas"
+
+msgid "unavailable"
+msgstr "no disponible"
+
+msgid "none declared"
+msgstr "ninguno declarado"
+
+msgid "see the original command below"
+msgstr "consulta el comando original más abajo"
+
+msgid "not declared (may use DBus activation)"
+msgstr "no declarado (puede usar la activación por DBus)"
+
+msgid "desktop entry via GIO; package data from %s"
+msgstr "entrada de escritorio vía GIO; datos del paquete de %s"
+
+msgid "unavailable package manager"
+msgstr "un gestor de paquetes no disponible"
+
+msgid "yes"
+msgstr "sí"
+
+msgid "no"
+msgstr "no"
+
+msgid "declared"
+msgstr "declarado"
+
+msgid "not declared"
+msgstr "no declarado"
+
+msgid "not declared by desktop entries; this does not imply a sandbox or unrestricted access"
+msgstr "no declarado por las entradas de escritorio; esto no implica un entorno aislado ni acceso sin restricciones"
+
+msgid "no permissions reported by Flatpak"
+msgstr "ningún permiso informado por Flatpak"
+
+msgid "Flatpak installed metadata; application behavior is not inferred"
+msgstr "metadatos instalados de Flatpak; no se infiere el comportamiento de la aplicación"
+
+msgid "Flatpak metadata unavailable"
+msgstr "metadatos de Flatpak no disponibles"
+
+msgid "untitled"
+msgstr "sin título"
+
+msgid "none reported by Sway"
+msgstr "ninguno informado por Sway"
+
+msgid "unavailable outside a supported Sway session"
+msgstr "no disponible fuera de una sesión de Sway compatible"
+
+msgid "desktop entry; package metadata unavailable"
+msgstr "entrada de escritorio; metadatos del paquete no disponibles"
 
 msgid "invalid native caller identity"
 msgstr "identidad del proceso que llama no válida"
