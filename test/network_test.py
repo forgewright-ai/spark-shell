@@ -142,6 +142,19 @@ class NativeRecovery(unittest.TestCase):
                 self.assertIn("recovery receipt " + left[0], str(caught.exception))
                 (self.folder / (left[0] + ".json")).unlink()
 
+    def test_a_helper_killed_after_it_started_keeps_its_dhcpcd_pointer(self):
+        import dhcp
+        for code, output, error in ((137, "\n", ""), (-9, "\n", ""), (1, "\nnot json", "stopped"), (1, "\n[]", ""), (1, '\n{"status": 1}', "")):
+            with self.subTest(code=code, output=output), patch.object(dhcp, "require_mutation"), patch("network_root.installation"), \
+                    patch.object(network, "privileged_dhcp", return_value=subprocess.CompletedProcess([], code, output, error)), \
+                    self.assertRaises(network.Refused) as caught:
+                network.dhcpcd(self.folder, "dns", "a" * 64, ["192.0.2.53"], interface="eth0")
+            left = [path.stem for path in self.folder.glob("*.json")]
+            self.assertEqual(caught.exception.status, "unconfirmed")
+            self.assertEqual(len(left), 1)
+            self.assertIn("recovery receipt " + left[0], str(caught.exception))
+            (self.folder / (left[0] + ".json")).unlink()
+
     def ipv6(self):
         self.public["ipv6"] = {"method": "manual",
             "address-data": [{"address": "2001:db8::5", "prefix": 64}],

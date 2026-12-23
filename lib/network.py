@@ -868,10 +868,14 @@ def dhcpcd(folder, action, device, values, check=False, interface=None):
         raise unconfirmed("the native dhcpcd helper did not answer; inspect its recovery receipt", receipt) from exc
     if result.returncode:
         try:
-            status = json.loads(result.stdout).get("status", "failed")
-        except (ValueError, AttributeError):
-            status = "failed"
-        message = result.stderr.strip() or "native dhcpcd permission is required"
+            status = json.loads(result.stdout)["status"]
+            if not isinstance(status, str):
+                raise ValueError()
+        except (ValueError, KeyError, TypeError):
+            # No answer of the helper's own: killed after it started, it may have written. A read wrote nothing.
+            status = "unconfirmed" if receipt else "failed"
+        message = result.stderr.strip() or ("the native dhcpcd helper did not answer; inspect its recovery receipt"
+                                            if status == "unconfirmed" else "native dhcpcd permission is required")
         if action == "show" and message == "dhcpcd does not own this interface":
             status = "absent"  # nothing to read here: the page shows what the interface holds
         if status in ("failed", "cancelled") and receipt:
