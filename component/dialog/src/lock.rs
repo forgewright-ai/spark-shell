@@ -444,7 +444,7 @@ pub fn device_frame(args: &[String]) -> Option<()> {
     };
     let steps = match surface.as_str() {
         "sign-in" => {
-            let mut login = spark_session::login::Login::new("computer", "Linux", Some("example"));
+            let mut login = spark_session::login::Login::new(&spark_theme::lang::tr("computer"), "Linux", Some(&spark_theme::lang::tr("example")));
             login.can_restart = true;
             login.can_shutdown = true;
             login.open();
@@ -453,7 +453,7 @@ pub fn device_frame(args: &[String]) -> Option<()> {
             Layout::new(width, height, cell, &c, login.keypad, &login.keys).draw(&c, &pal, &keyboard, font.small_cell)
         }
         "lock" => {
-            let mut lock = Lock::new("example", "computer", "Linux");
+            let mut lock = Lock::new(&spark_theme::lang::tr("example"), &spark_theme::lang::tr("computer"), "Linux");
             lock.key(Key::Esc);
             lock.turn(ask);
             face(&lock, &pal, &keyboard, &clock, (width, height), cell, font.small_cell).0

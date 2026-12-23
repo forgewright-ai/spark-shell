@@ -40,13 +40,16 @@ pub fn clock() -> String {
             let n = libc::strftime(b.as_mut_ptr() as *mut libc::c_char, b.len(), fmt.as_ptr() as *const libc::c_char, &tm);
             String::from_utf8_lossy(&b[..n]).into_owned()
         };
-        // the day's number with no leading zero: %-d is not every libc's
-        format!(
-            "{}, {} {} \u{b7} {}",
-            crate::calendar::weekday_name(tm.tm_wday as usize),
-            crate::calendar::month(tm.tm_mon as usize),
-            tm.tm_mday,
-            f(if crate::preferences::read().twelve { b"%I:%M %p\0" } else { b"%H:%M\0" })
-        )
+        let time = f(if crate::preferences::read().twelve { b"%I:%M %p\0" } else { b"%H:%M\0" });
+        format!("{} \u{b7} {time}", day(tm.tm_wday as usize, tm.tm_mon as usize, tm.tm_mday))
     }
+}
+
+/// The day in the language's order, "Sunday, October 18": a message with %A (the weekday, 0 for Sunday), %B (the
+/// month, 0 for January) and %e (the day's number, no leading zero: %-d is not every libc's).
+pub fn day(weekday: usize, month: usize, mday: i32) -> String {
+    spark_theme::lang::tr("%A, %B %e")
+        .replace("%A", &crate::calendar::weekday_name(weekday))
+        .replace("%B", &crate::calendar::month(month))
+        .replace("%e", &mday.to_string())
 }

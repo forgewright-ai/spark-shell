@@ -303,18 +303,18 @@ idle_restart() {
     wm_idle_stop "$REPO/spark-shell desktop lock"
     wm_exec "$(idle_exec)" >/dev/null 2>&1 || :
 }
-idle_words() { if [ "$1" = 0 ]; then echo never; elif [ "$1" = 1 ]; then echo "$(tl 'after 1 minute')"; else echo "$(tl 'after %s minutes' "$1")"; fi; }   # idle_words MINUTES
+idle_words() { if [ "$1" = 0 ]; then echo "$(tl never)"; elif [ "$1" = 1 ]; then echo "$(tl 'after 1 minute')"; else echo "$(tl 'after %s minutes' "$1")"; fi; }   # idle_words MINUTES
 layout_display() {   # layout_display [idle|lock N | saver [NAME] | brightness N|up|down [NAME]]
     case ${1:-} in
-        '') _sv=''; [ "$DISPLAY_SAVER" = clock ] || _sv=" $PANEL_SEP $DISPLAY_SAVER screensaver"
-            echo "$(tl 'idle screen %s%s %s lock %s' "$(idle_words "$DISPLAY_IDLE")" "$_sv" "$PANEL_SEP" "$(idle_words "$DISPLAY_LOCK")")"
+        '') _sv=''; [ "$DISPLAY_SAVER" = clock ] || _sv=" $PANEL_SEP $(tl '%s screensaver' "$DISPLAY_SAVER")"
+            echo "$(tl 'idle screen %s%s %s lock screen %s' "$(idle_words "$DISPLAY_IDLE")" "$_sv" "$PANEL_SEP" "$(idle_words "$DISPLAY_LOCK")")"
             [ "$OS" = Darwin ] || if wm_session; then light_levels | jq -r 'to_entries[] | "brightness \(.key) \(.value)%"'; else _b=$(light_get); [ -z "$_b" ] || echo "brightness $_b%"; fi ;;
         idle|lock) _k=DISPLAY_IDLE; [ "$1" = idle ] || _k=DISPLAY_LOCK
             case ${2:-} in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; never) set -- "$1" 0 ;; *) refuse "$(tl 'display %s takes minutes, 0 to 999 (0: never)' "$1")" ;; esac
             [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
             config_set "$_k" "$2" >/dev/null; eval "$_k=\$2"; export "${_k?}"
             desktop_file_apply; idle_restart
-            if [ "$1" = idle ]; then echo "$(tl 'idle screen %s' "$(idle_words "$2")")"; else echo "lock $(idle_words "$2")"; fi ;;
+            if [ "$1" = idle ]; then echo "$(tl 'idle screen %s' "$(idle_words "$2")")"; else echo "$(tl 'lock screen %s' "$(idle_words "$2")")"; fi ;;
         saver) verb_moved 'desktop display saver' 'theme saver'   # theme's since v0.193
             if [ -z "${2:-}" ]; then
                 for _x in $SAVER_OWN $SAVER_NAMES; do if [ "$_x" = "$DISPLAY_SAVER" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; done; return 0; fi

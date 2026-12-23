@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # the gsettings color-scheme is yours: put back only while spark-shell's
-# sets: GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
+# sets: GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LANGS LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
 # reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF TMP WM_LOGIN_CONF WM_NAME
 # last value still holds; an outside change takes it back
 portal_ready() {
@@ -150,7 +150,9 @@ LOGIN_FONTS=usr/share/fonts/spark-shell   # Monaspace Neon for the login screen'
 GREETD_CONF=etc/greetd/config.toml
 LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
-LOGIN_FILES="session window run device catalog apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost"
+LOGIN_LANGS=''   # the catalogs, beside the screen's files: it speaks the system's language (device_lang)
+for _llp in "${REPO:-.}"/lang/*.po; do [ ! -f "$_llp" ] || LOGIN_LANGS="$LOGIN_LANGS ${_llp##*/}"; done
+LOGIN_FILES="session window run device catalog apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost$LOGIN_LANGS"
 LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
 login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec NAME -- a record of a change spark-shell made
@@ -186,7 +188,7 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
     for f in $LOGIN_FILES config.toml sudoers login-boot; do
         if [ "$f" = screens.conf ]; then login_screens > "$TMP/login/$f"; continue; fi   # no template: the lines of your screens.conf
         if [ "$f" = lost ]; then login_lost > "$TMP/login/$f"; continue; fi   # nor here: words, in your language
-        case $f in device|catalog|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
+        case $f in device|catalog|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; *.po) cp "$REPO/lang/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
         render_sed "$_lsc" "$REPO/template/login/$f" > "$TMP/login/$f"
         if grep -q '@[A-Z_0-9]*@' "$TMP/login/$f"; then
             printf 'spark-shell: template/login/%s: unrendered placeholder: %s\n' "$f" "$(grep -o '@[A-Z_0-9]*@' "$TMP/login/$f" | head -1)" >&2
@@ -251,7 +253,7 @@ login_files_put() {
     for f in $LOGIN_FILES; do
         _m=$(login_mode "$f")
         case $_m:$f in
-            0755:*|*:apply.py|*:catalog|*:device) root_swap "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m" ;;
+            0755:*|*:apply.py|*:catalog|*:device|*:*.po) root_swap "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m" ;;
             *) root_put "$TMP/login/$f" "$ROOT/$LOGIN_ETC/$f" "$_m" ;;
         esac
     done
@@ -287,7 +289,8 @@ device_apply() (
     echo "$(tl 'sign-in, lock & idle for everyone on this device')"
     # sudo takes a password only from the controlling terminal. The helper
     # receives bounded data on standard input and no path from this account.
-    /usr/bin/sudo -- /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" < "${DEVICE_ART:-/dev/null}" || exit 1
+    /usr/bin/sudo -- /usr/bin/python3 -IS /etc/spark-shell/login/apply.py "$1" "$2" < "${DEVICE_ART:-/dev/null}" || {
+        [ "$?" != 3 ] || echo "$(tl 'could not save system appearance.')"; exit 1; }
     device_read "/$LOGIN_ETC"
     [ "$DEVICE_CHOICE" = "$1" ]
 )
@@ -501,6 +504,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
         else root_put "$TMP/rc.local" "$ROOT/etc/rc.local"; fi
     fi
     for f in $LOGIN_FILES appearance wallpaper boot; do root_do rm -f "$ROOT/$LOGIN_ETC/$f"; done
+    for f in "$ROOT/$LOGIN_ETC"/*.po; do [ ! -e "$f" ] || root_do rm -f "$f"; done   # a catalog an older version installed, dropped or renamed since
     for f in "$ROOT/$LOGIN_ETC"/wallpaper.* "$ROOT/$LOGIN_ETC"/*.png; do case "${f##*/}" in wallpaper.*) ;; *) printf '%s\n' "${f##*/}" | grep -Eq '^[0-9a-f]{64}\.png$' || continue ;; esac; [ ! -e "$f" ] || root_do rm -f "$f"; done
     for _t in $POINTER_THEMES; do root_do rm -rf "$ROOT/$LOGIN_ICONS/$_t"; done
     root_do rm -rf "$ROOT/$LOGIN_FONTS"

@@ -4325,7 +4325,7 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop display idle 0 
     && grep '^pkill ' "$HOME/swaymsg.log" | grep -q "^pkill -u $(id -u) -f ^swayidle .*spark-shell desktop lock\$" && grep -q "^-- exec swayidle -w timeout 900 " "$HOME/swaymsg.log" \
     && ok "desktop display idle 0: no idle screen; the render and the running desktop's swayidle (restarted, spark-shell's own alone, #196) follow" || bad "display idle 0" "rc=$rc $out $(cat "$HOME/swaymsg.log" 2>&1)"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop display lock 30 2>&1) || rc=$?
-[ "$rc" = 0 ] && [ "$out" = 'lock after 30 minutes' ] && grep -q "^exec swayidle -w timeout 1800 " "$swc" && ok "desktop display lock 30: the lock after 30 minutes" || bad "display lock 30" "rc=$rc $out"
+[ "$rc" = 0 ] && [ "$out" = 'lock screen after 30 minutes' ] && grep -q "^exec swayidle -w timeout 1800 " "$swc" && ok "desktop display lock 30: the lock after 30 minutes" || bad "display lock 30" "rc=$rc $out"
 # the native idle timers (A2): spark-dialog's own where the dialog is installed, the same minutes, no swayidle
 mkdir -p "$XDG_DATA_HOME/spark-shell"; printf '#!/bin/sh\nexit 0\n' > "$XDG_DATA_HOME/spark-shell/spark-dialog"; chmod +x "$XDG_DATA_HOME/spark-shell/spark-dialog"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; L on terminal --yes >/dev/null 2>&1 </dev/null || :
@@ -4355,14 +4355,14 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
     printf '#!/bin/sh\nexit 1\n' > "$H/clk/sleep"; printf '#!/bin/sh\necho "30 100"\n' > "$H/clk/stty"   # so the clock's loop ends after one drawing
     chmod +x "$H/nopy/python3" "$H/pyl/python3" "$H/clk/python3" "$H/clk/sleep" "$H/clk/stty"
     out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display 2>&1 | sed -n 1p)
-    [ "$out" = "idle screen after 10 minutes $dot lock after 15 minutes" ] && ok "desktop display: with no saver chosen the line reads as it always did" || bad "display default line" "$out"
+    [ "$out" = "idle screen after 10 minutes $dot lock screen after 15 minutes" ] && ok "desktop display: with no saver chosen the line reads as it always did" || bad "display default line" "$out"
     out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver 2>&1)
     [ "$out" = "$(printf '\342\234\223 clock\n  art\n  spark\n  starfield\n  drift')" ] && ok "theme saver: the savers listed, the one in use ticked, as the keyboard lists its layouts" || bad "saver list" "$out"
     rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver spark 2>&1) || rc=$?
     [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the spark screensaver' ] && grep -qx 'DISPLAY_SAVER=spark' "$HOME/.config/spark-shell/config" \
         && ok "theme saver spark: said in one line, kept in the config" || bad "saver set" "rc=$rc $out"
     out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display 2>&1 | sed -n 1p)
-    [ "$out" = "idle screen after 10 minutes $dot spark screensaver $dot lock after 15 minutes" ] && ok "desktop display: a chosen saver is named between the idle and the lock" || bad "display with saver" "$out"
+    [ "$out" = "idle screen after 10 minutes $dot spark screensaver $dot lock screen after 15 minutes" ] && ok "desktop display: a chosen saver is named between the idle and the lock" || bad "display with saver" "$out"
     [ "$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver 2>&1 | sed -n 3p)" = "$(printf '\342\234\223 spark')" ] && ok "theme saver: the tick moves to the one chosen" || bad "saver tick" "$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver 2>&1)"
     rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver nope 2>&1) || rc=$?
     [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: saver takes clock, art, spark, starfield or drift' ] && grep -qx 'DISPLAY_SAVER=spark' "$HOME/.config/spark-shell/config" \
@@ -4753,7 +4753,7 @@ j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri
 printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | .state == "2 screens" and .rows[0].move == {name: "display_position", arguments: {}}
         and ([.rows[0].screens[] | [.name, .text, .x, .w, .on, .main]] == [["eDP-1", "built-in screen", 0, 1920, true, false], ["HDMI-A-1", "Lenovo T24i-30", 1920, 1920, true, true]])
         and ([.rows[] | select(.group == "screens") | [.text, .columns[0] // "", .children]] == [["screens", "", null], ["built-in screen", "1920x1080", "spark-shell://display/rows/screen/eDP-1"], ["Lenovo T24i-30", "1920x1080 '"$dot"' main", "spark-shell://display/rows/screen/HDMI-A-1"]])
-        and ([.rows[] | select(.group == "idle and lock") | [.text, .step.set.name, .step.values[.step.at].sent]] == [["idle screen", "display_idle", "10"], ["lock", "display_lock", "15"]])
+        and ([.rows[] | select(.group == "idle and lock") | [.text, .step.set.name, .step.values[.step.at].sent]] == [["idle screen", "display_idle", "10"], ["lock screen", "display_lock", "15"]])
         and all(.rows[]; (.text | test("brighter|dimmer|after|never") | not) and .tool == null)' >/dev/null     && ok "display: the map and a row a screen, from the left, by their models, the main one said; the idle screen and the lock each a step, the screensaver theme's; no row for a value" || bad "display rows read" "$j"
 # a wl-mirror stand-in: the mirror row is there wherever wl-mirror is, so the rows are the same on every machine (the box has it, CI's containers do not)
 printf '#!/bin/sh\nexit 0\n' > "$H/lx/wl-mirror"; chmod +x "$H/lx/wl-mirror"
@@ -5997,7 +5997,7 @@ SPARK_SHELL_DEV=$H/dev SPARK_SHELL_SYS=$H/sysnone PATH="$H/lx:$PATH" sh "$SH" de
 # the dialog's display and keyboard sections
 rm -f "$HOME/brightness"
 rows=$(SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel display --list 2>&1)
-printf '%s\n' "$rows" | grep -q 'idle screen after 10 minutes	display show$' && printf '%s\n' "$rows" | grep -q 'lock after 15 minutes	display show$' && printf '%s\n' "$rows" | grep -q 'brighter	display brightness up$' && printf '%s\n' "$rows" | grep -qF "screen HDMI-A-1 $(printf '\302\267') T24i-30 $(printf '\302\267') 1920x1080 $(printf '\302\267') scale 1	display show" \
+printf '%s\n' "$rows" | grep -q 'idle screen after 10 minutes	display show$' && printf '%s\n' "$rows" | grep -q 'lock screen after 15 minutes	display show$' && printf '%s\n' "$rows" | grep -q 'brighter	display brightness up$' && printf '%s\n' "$rows" | grep -qF "screen HDMI-A-1 $(printf '\302\267') T24i-30 $(printf '\302\267') 1920x1080 $(printf '\302\267') scale 1	display show" \
     && ok "the dialog's display section: the minutes now, brighter and dimmer, a row per screen" || bad "display rows" "$rows"
 rows=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard --list 2>&1)
 printf '%s\n' "$rows" | grep -q 'br	keyboard use br$' && printf '%s\n' "$rows" | grep -q 'the next layout	keyboard next$' && ok "the dialog's keyboard section: the layouts, the one in use ticked, the others one Enter away, and the next" || bad "keyboard rows" "$rows"
@@ -6007,7 +6007,7 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard use 
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel display idle 5 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ "$out" = 'idle screen after 5 minutes' ] && grep -qx 'DISPLAY_IDLE=5' "$HOME/.config/spark-shell/config" && ok "the dialog: display idle 5 sets it, and says the idle screen, as the command does (#68)" || bad "display idle from dialog" "rc=$rc $out"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel display lock 20 2>&1) || rc=$?
-[ "$rc" = 0 ] && [ "$out" = 'lock after 20 minutes' ] && grep -qx 'DISPLAY_LOCK=20' "$HOME/.config/spark-shell/config" && ok "the dialog: display lock 20 says the lock (#68)" || bad "display lock from dialog" "rc=$rc $out"
+[ "$rc" = 0 ] && [ "$out" = 'lock screen after 20 minutes' ] && grep -qx 'DISPLAY_LOCK=20' "$HOME/.config/spark-shell/config" && ok "the dialog: display lock 20 says the lock (#68)" || bad "display lock from dialog" "rc=$rc $out"
 # notes: one Markdown file a note in ~/notes, the first line its name
 [ "$(NL notes add 'groceries for the weekend')" = 'new note: groceries for the weekend.md' ] && [ "$(cat "$HOME/notes/groceries for the weekend.md")" = 'groceries for the weekend' ] \
     && ok "notes add: a new note, its words its text, its first line its file name in ~/notes" || bad "notes add" "$(ls "$HOME/notes" 2>&1)"
@@ -11985,11 +11985,11 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po spark-dialog config.toml sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost es.po pt_BR.po; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -12055,12 +12055,12 @@ EOF
         && ok "Void: sudoers and the boot hook are rendered from the login's own two values, whatever the look's script holds" || bad "void render" "$_vs | $_vbo"
     # a program the screen runs goes in by a rename: Linux refuses a write to a running binary. A link held to each old file stands for the running one
     mkdir -p "$H/held"; _sw=''
-    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/catalog" "$le/apply.py" "$ll/spark-dialog" "$ll/login-boot"; do
+    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/catalog" "$le/apply.py" "$le/es.po" "$le/pt_BR.po" "$ll/spark-dialog" "$ll/login-boot"; do
         _sn=${f##*/}; [ -f "$f" ] || { _sw="$_sw $_sn:absent"; continue; }
         cp "$f" "$H/held/$_sn.want"; printf '# stale\n' >> "$f"; ln "$f" "$H/held/$_sn" || :
     done
     _so=$(LC on login --yes 2>&1 || :)
-    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/catalog" "$le/apply.py" "$ll/spark-dialog" "$ll/login-boot"; do
+    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/catalog" "$le/apply.py" "$le/es.po" "$le/pt_BR.po" "$ll/spark-dialog" "$ll/login-boot"; do
         _sn=${f##*/}
         cmp -s "$f" "$H/held/$_sn.want" && [ -f "$H/held/$_sn" ] && [ "$(tail -1 "$H/held/$_sn")" = '# stale' ] || _sw="$_sw $_sn"
     done
@@ -12111,10 +12111,11 @@ EOF
     rm -f "$HOME/greetd-running"; sh "$H/boot.sh"
     [ -L "$H/root/etc/runit/runsvdir/default/agetty-tty1" ] && [ ! -e "$H/root/etc/runit/runsvdir/default/greetd" ] && [ ! -e "$le/getty.off" ] && [ ! -e "$le/greetd.on" ] \
         && ok "Void: at the next boot the hook gives tty1 back to getty" || bad "void hook off" "$(ls -la "$H/root/etc/runit/runsvdir/default")"
+    printf 'msgid ""\nmsgstr ""\n' > "$le/xx.po"   # a catalog an older version installed and this one no longer ships
     out=$(LC off login 2>&1)
     [ ! -e "$le" ] && [ ! -e "$ll" ] && ! grep -q 'spark-shell-login' "$H/root/etc/rc.local" 2>/dev/null && grep -q agreety "$H/root/etc/greetd/config.toml" && [ ! -e "$H/root/etc/greetd/config.toml.spark-shell-orig" ] \
         && printf '%s\n' "$out" | grep -q "^ok     login        the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)$" \
-        && ok "Void: off login after it: every file gone, the package's config.toml back" || bad "void off" "$out $(find "$H/root/etc/spark-shell" "$H/root/usr/local" 2>&1)"
+        && ok "Void: off login after it: every file gone, a catalog no longer shipped too, the package's config.toml back" || bad "void off" "$out $(find "$H/root/etc/spark-shell" "$H/root/usr/local" 2>&1)"
     out=$(LC off login 2>&1); ! printf '%s\n' "$out" | grep -q '^\(ok\|todo\) *login' && ok "Void: off login twice: nothing left, nothing said" || bad "void off twice" "$out"
     # off desktop with the login screen on: that screen exists only to start this desktop, so it goes with it, said in the run and its dry run
     LC on login --yes >/dev/null 2>&1 || :
@@ -16191,6 +16192,19 @@ L theme face argon >/dev/null 2>&1 || :
 grep -q 'font-family: "Monaspace Argon"' "$daf/chrome/userChrome.css" && grep -q 'font-family: "Monaspace Argon"' "$dat/chrome/userChrome.css" && ! grep -q Monaspace "$daf/chrome/userContent.css" \
     && ok "default apps: the desktop's font is in both apps' menus and toolbars as soon as it changes, and in no page" || bad "default apps font" "$(tail -4 "$daf/chrome/userChrome.css")"
 rm -f "$H/lx/fc-list"
+# an open app is named after a change of theme: a row, and in the dialog one card, whose words wrap where a receipt line
+# would cut them; a closed one, or a change that changes nothing, is not named
+ln -s "127.0.0.1:$$" "$daf/lock"   # firefox open: its lock link names a running process, as the app makes it; thunderbird closed
+out=$(L theme dracula 2>&1 || :); out2=$(L theme dracula 2>&1 || :)
+mv "$H/lx/python3" "$H/lx/python3.stub"
+printf '#!/bin/sh\nprintf "%%s|" "$@" >> "%s/notify.log"; echo >> "%s/notify.log"\n' "$H" "$H" > "$H/lx/notify-send"; chmod +x "$H/lx/notify-send"; rm -f "$H/notify.log"
+WAYLAND_DISPLAY=wayland-test PATH=$H/lx:$PATH mcp_person theme "$(pinit spark-dialog)" "$(call 1 theme_palette '{"name":"nord"}')" "$(call 2 theme_palette '{"name":"nord"}')"
+mv "$H/lx/python3.stub" "$H/lx/python3"; rm -f "$daf/lock" "$H/lx/notify-send"
+dar=$(ans 1 | jq -r '.result.structuredContent.receipt // empty')
+printf '%s\n' "$out" | grep -qx 'ok  *look  *firefox: new colors on its next start' && ! printf '%s\n' "$out" | grep -q 'thunderbird:' && ! printf '%s\n' "$out2" | grep -q 'next start' \
+    && [ -n "$dar" ] && case $dar in *firefox*) false ;; *) true ;; esac \
+    && [ "$(grep -c 'firefox|new colors on its next start|$' "$H/notify.log" 2>/dev/null)" = 1 ] && [ "$(wc -l < "$H/notify.log" | tr -d ' ')" = 1 ] \
+    && ok "default apps: a change of theme names the open app in a row and one card, which takes the new colors on its next start" || bad "default apps open" "$(printf '%s\n' "$out" | grep look) | $(printf '%s\n' "$out2" | grep look) | $dar | $(cat "$H/notify.log" 2>&1) | $(cut -c1-300 "$H/mcp.err")"
 st=0; out=$(L theme firefox off 2>&1) || st=$?
 [ "$st" = 0 ] && [ "$out" = 'firefox has its own colors from the next time it opens' ] && [ ! -e "$daf/chrome/userChrome.css" ] && [ "$(L theme firefox 2>&1)" = 'firefox follows the theme off' ] \
     && ok "theme firefox off: the look gone, said in one line" || bad "theme firefox off" "st=$st $out"

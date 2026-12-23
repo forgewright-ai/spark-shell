@@ -98,7 +98,7 @@ power_lock_wake() {   # on waking: with no lock up, the lock first, whatever the
 }
 power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
     case $1 in
-        lock) "$REPO/spark-shell" desktop lock || return 1; echo "locked" ;;
+        lock) "$REPO/spark-shell" desktop lock || return 1; echo "$(tl locked)" ;;
         suspend) power_sleeps || { echo "$(tl 'this machine cannot suspend')"; return 1; }
             _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
             power_lock_before || { echo "$(tl 'the desktop could not be locked, so the machine did not suspend')"; return 1; }   # locked on waking, or no suspend
@@ -123,7 +123,7 @@ power_act() {   # power_act ACTION [ARG] -> one line; lock once the dialog close
             printf 'unconfirmed\n' > "$TMP/action.status"
             wm_exec "$REPO/spark-shell desktop power lock" >/dev/null 2>&1 || { echo "$(tl 'could not lock')"; return 1; }
             : > "$TMP/opened"
-            _pal=0; while [ "$_pal" -lt 28 ]; do wm_lock_up && { rm -f "$TMP/action.status"; echo "locked"; return 0; }; sleep 0.25; _pal=$((_pal + 1)); done
+            _pal=0; while [ "$_pal" -lt 28 ]; do wm_lock_up && { rm -f "$TMP/action.status"; echo "$(tl locked)"; return 0; }; sleep 0.25; _pal=$((_pal + 1)); done
             echo "$(tl 'the lock did not come up')"; return 1 ;;
         suspend) power_now suspend > "$TMP/suspend.out" 2>&1 || { cat "$TMP/suspend.out"; return 1; }
             echo "$(tl 'back from suspend')" ;;
@@ -398,8 +398,8 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
         firefox|thunderbird) default_app_step "$_a" "$_arg" ;;
-        theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")" ;;   # an older spelling
-        *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")" ;;   # a palette's name, said by its title
+        theme) rm -f "$TMP/apps.open"; _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; default_apps_open_card; echo "$(tl '%s is on' "$_arg")" ;;   # an older spelling
+        *) rm -f "$TMP/apps.open"; _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; default_apps_open_card; echo "$(tl '%s is on' "$(theme_title "$_a")")" ;;   # a palette's name, said by its title; an open firefox or thunderbird named
     esac
 }
 panel_act_layout() {   # the layout steps: open, delete, restore, rename, back, new, save, add
@@ -458,7 +458,7 @@ panel_act_display() {   # the display steps: the idle and lock minutes, the brig
         idle|lock) case $_arg in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; *) echo "$(tl '%s takes minutes, 0 to 999 (0: never)' "$_a")"; return 1 ;; esac
             _k=DISPLAY_IDLE; [ "$_a" = idle ] || _k=DISPLAY_LOCK
             config_set "$_k" "$_arg" >/dev/null; eval "$_k=\$_arg"; export "${_k?}"; desktop_file_apply; idle_restart
-            if [ "$_a" = idle ]; then echo "$(tl 'idle screen %s' "$(idle_words "$_arg")")"; else echo "lock $(idle_words "$_arg")"; fi ;;
+            if [ "$_a" = idle ]; then echo "$(tl 'idle screen %s' "$(idle_words "$_arg")")"; else echo "$(tl 'lock screen %s' "$(idle_words "$_arg")")"; fi ;;
         saver) saver_step "$_arg" ;;   # theme saver's since v0.193: the name before, for one update
         brightness) case $_arg in *' screen='*) light_set "${_arg%% *}" "${_arg##* screen=}" ;; *) light_set "$_arg" ;; esac ;;
         restore) display_locked screen_restore "$_arg" ;;

@@ -11370,7 +11370,7 @@ impl App {
                     .into_iter()
                     .map(|surface| {
                         let mut page = row.clone();
-                        page.text = spark_theme::lang::tr(surface);
+                        page.text = spark_theme::lang::tr(if surface == "lock" { "lock screen" } else { surface });
                         page.page = Some(format!("spark-shell://theme/device/{surface}/{choice}"));
                         page.tool = None;
                         page
