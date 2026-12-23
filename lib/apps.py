@@ -40,7 +40,7 @@ def run(argv, timeout=4, limit=131072):
     result = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                             errors="replace", timeout=timeout, check=False)
     if result.returncode:
-        raise RuntimeError(result.stderr.strip()[:500] or tr("Native command did not complete"))
+        raise RuntimeError(result.stderr.strip()[:500] or tr("native command did not complete"))
     return result.stdout[:limit].strip()
 
 
@@ -370,7 +370,7 @@ class Desktop:
             except ValueError:
                 said = {}
             if "error" in said or "pid" not in said:
-                raise RuntimeError(said.get("error") or tr("The desktop launcher refused this request"))
+                raise RuntimeError(said.get("error") or tr("the desktop launcher refused this request"))
             previous = {w["id"] for w in before}
             deadline = time.monotonic() + 1.5
             answer = None
@@ -564,10 +564,10 @@ def managed_flatpak(launcher, ident, app):
 
 def verify_operation(desktop, data):
     if data.get("action") not in ("uninstall", "upgrade"):
-        raise ValueError(tr("Unknown package action"))
+        raise ValueError(tr("unknown package action"))
     target = desktop.details(data.get("id")).get("manage")
     if not target or target != data.get("target"):
-        raise ValueError(tr("Installation changed or ownership unclear. Review it in Software."))
+        raise ValueError(tr("installation changed or ownership unclear. review it in Software."))
     return target
 
 
@@ -576,7 +576,7 @@ def manage(data):
     desktop = Desktop()
     target = verify_operation(desktop, data)
     print(data["action"].capitalize(), target["ref"], "from", target["origin"], "(user installation)")
-    if input(tr("Type the full app ID to continue, or Enter to cancel: ")) != target["ref"].split("/")[1]:
+    if input(tr("type the full app ID to continue, or Enter to cancel: ")) != target["ref"].split("/")[1]:
         return
     verify_operation(desktop, data)
     verb = "update" if data["action"] == "upgrade" else "uninstall"
@@ -639,7 +639,7 @@ def request(data):
         verify_operation(desktop, data)
         subprocess.Popen(["foot", "-e", sys.executable, "-I", str(Path(__file__).resolve()), "--manage", json.dumps(data)],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        return {"message": tr("Review the Flatpak target in the terminal, then refresh Apps")}
+        return {"message": tr("review the Flatpak target in the terminal, then refresh Apps")}
     if op == "launch":
         return desktop.launch(data.get("id"), data.get("mode", "default"))
     raise ValueError("Unknown application operation")
@@ -728,7 +728,7 @@ if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--manage":
         manage(json.loads(sys.argv[2]))
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
         print(error)
-    input(tr("Press Enter to close"))
+    input(tr("press Enter to close"))
     sys.exit(0)
 
 

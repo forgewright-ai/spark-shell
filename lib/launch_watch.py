@@ -284,7 +284,7 @@ def launch(ident, mode):
             ok = d.gio.g_desktop_app_info_launch_uris_as_manager(info, None, context, G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD,
                                                                  None, None, on_pid, None, C.byref(error))
             if not ok:
-                message = d.text(error.contents.message) if error else "The desktop launcher refused this request"
+                message = d.text(error.contents.message) if error else "the desktop launcher refused this request"
                 if error:
                     d.glib.g_error_free(error)
                 raise RuntimeError(message)

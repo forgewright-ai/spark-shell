@@ -9,6 +9,8 @@
   VPN, firewall, Bluetooth or drive change, a scan, a file opened.
 - The questions of a Bluetooth pairing (the PIN, the passkey, allow)
   are asked in Spanish or Portuguese too.
+- Ten more lines start with a lowercase word: seven of Apps, one of
+  notes, and the two Bluetooth adapter entries of the undo list.
 
 ## v0.234.5
 

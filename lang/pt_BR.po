@@ -6773,7 +6773,7 @@ msgstr "conflito de teclas da área de trabalho: %s e %s"
 msgid "this screen cannot provide %s columns and %s rows (got %s)"
 msgstr "esta tela não consegue fornecer %s colunas e %s linhas (obteve %s)"
 
-msgid "Native command did not complete"
+msgid "native command did not complete"
 msgstr "o comando nativo não foi concluído"
 
 msgid "a password never goes in the address"
@@ -7089,10 +7089,10 @@ msgstr "%s: valor de %s inválido"
 msgid "%s: select one unique audio device from the list"
 msgstr "%s: escolha um único dispositivo de áudio da lista"
 
-msgid "Bluetooth adapter off"
+msgid "bluetooth adapter off"
 msgstr "adaptador Bluetooth desligado"
 
-msgid "Bluetooth adapter on"
+msgid "bluetooth adapter on"
 msgstr "adaptador Bluetooth ligado"
 
 msgid "animation %s"
@@ -11380,8 +11380,8 @@ msgstr "%s ainda está iniciando"
 msgid "%s is starting; a card shows until its window opens"
 msgstr "%s está iniciando; um aviso aparece até a janela abrir"
 
-msgid "The desktop launcher refused this request"
-msgstr "O lançador da área de trabalho recusou este pedido"
+msgid "the desktop launcher refused this request"
+msgstr "o lançador da área de trabalho recusou este pedido"
 
 msgid "%s ended (status %s)"
 msgstr "%s terminou (status %s)"
@@ -12181,23 +12181,23 @@ msgstr "desinstalar"
 msgid "refresh Apps to check ownership"
 msgstr "atualize os aplicativos para verificar o pacote"
 
-msgid "Installation changed or ownership unclear. Review it in Software."
-msgstr "A instalação mudou ou não foi possível identificar o pacote. Confira em Software."
+msgid "installation changed or ownership unclear. review it in Software."
+msgstr "a instalação mudou ou não foi possível identificar o pacote. confira em Software."
 
-msgid "Unknown package action"
-msgstr "Ação de pacote desconhecida"
+msgid "unknown package action"
+msgstr "ação de pacote desconhecida"
 
-msgid "Type the full app ID to continue, or Enter to cancel: "
-msgstr "Digite o ID completo do aplicativo para continuar ou pressione Enter para cancelar: "
+msgid "type the full app ID to continue, or Enter to cancel: "
+msgstr "digite o ID completo do aplicativo para continuar ou pressione Enter para cancelar: "
 
-msgid "Press Enter to close"
-msgstr "Pressione Enter para fechar"
+msgid "press Enter to close"
+msgstr "pressione Enter para fechar"
 
-msgid "Review the Flatpak target in the terminal, then refresh Apps"
-msgstr "Confira o pacote Flatpak no terminal e atualize os aplicativos"
+msgid "review the Flatpak target in the terminal, then refresh Apps"
+msgstr "confira o pacote Flatpak no terminal e atualize os aplicativos"
 
-msgid "No free draft name"
-msgstr "Nenhum nome disponível para o rascunho"
+msgid "no free draft name"
+msgstr "nenhum nome disponível para o rascunho"
 
 msgid "wired status unavailable"
 msgstr "estado da rede cabeada indisponível"
