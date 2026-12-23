@@ -22,8 +22,8 @@ plan_base() {   # -> the six bases from the config, yes or no: desktop login qui
 plan_why() {   # plan_why N -> why row N cannot be had here, or nothing
     case $1 in
         2) desktop_na ;;
-        3) login_na ;;
-        4) boot_refusal "$(boot_shape)" ;;
+        3) _pwy=$(login_na); if [ -n "$_pwy" ]; then printf '%s\n' "$_pwy"; elif [ "$PLAN_BL" != yes ]; then plan_gpu; fi ;;
+        4) _pwy=$(boot_refusal "$(boot_shape)"); if [ -n "$_pwy" ]; then printf '%s\n' "$_pwy"; elif [ "$PLAN_BQ" != yes ] && [ "$PLAN_D" = yes ]; then plan_gpu; fi ;;
         5) _pwy=$(plan_voice_na); if [ -n "$_pwy" ]; then printf '%s\n' "$_pwy"
            elif [ "$PLAN_D" != yes ]; then echo "$(tl 'it needs the desktop (2)')"; fi ;;
         8|9) _pwy=$(desktop_na); if [ -n "$_pwy" ]; then printf '%s\n' "$_pwy"
@@ -31,6 +31,7 @@ plan_why() {   # plan_why N -> why row N cannot be had here, or nothing
         6|7) echo "$(tl 'cannot be had yet')" ;;
     esac
 }
+plan_gpu() { [ -z "$GPU_SAID" ] || printf '%s: %s\n' "$GPU_SAID" "$(gpu_do)"; }   # -> why a login screen or a quiet boot not on yet waits: this machine cannot draw
 plan_voice_na() { if [ -n "$(desktop_na)" ]; then desktop_na; elif ! wallpaper_target >/dev/null 2>&1; then echo "$(tl 'no speech build for this machine yet')"; fi; }   # -> why voice cannot be had here, whatever the desktop's mark
 plan_based() { case $1 in 2) echo "$PLAN_BD" ;; 3) echo "$PLAN_BL" ;; 4) echo "$PLAN_BQ" ;; 5) echo "$PLAN_BV" ;; 8) echo "$PLAN_BB" ;; 9) echo "$PLAN_BM" ;; esac; }   # plan_based N -> yes or no, row N's base: what the config says
 plan_get() { case $1 in 2) echo "$PLAN_D" ;; 3) echo "$PLAN_L" ;; 4) echo "$PLAN_Q" ;; 5) echo "$PLAN_V" ;; 8) echo "$PLAN_B" ;; 9) echo "$PLAN_M" ;; esac; }   # plan_get N -> yes or no, row N's mark
@@ -78,13 +79,14 @@ plan_rows() {   # the screen: the nine rows, then the download, the password, th
     plan_line 9 "$(tl web)" "$(plan_says 9 "$(tl 'thunderbird in the colors of your theme, its telemetry off')")"
     [ "$PLAN_D" != yes ] || [ -n "$(plan_why 2)" ] || warn_wrap "$(tl utilities)" "$(tl '%s, micro, mpv' "$TERM_NAME")"
     printf '\n'
-    warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")"
+    warn_wrap "$(tl 'in all')" "$(tl 'about %s to fetch, the packages aside' "$(lang_num "$(LC_ALL=C awk -v b="$(plan_bytes)" 'BEGIN { if (b < 950000000) printf "%d MB", (b + 500000) / 1000000; else printf "%.1f GB", b / 1000000000 }')")")"
     [ "$OS" = Darwin ] || warn_wrap "$(tl password)" "$(tl 'one password (sudo)')"
     warn_wrap "$(tl 'way back')" "$(tl 'spark-shell off puts back what this run sets up; packages stay')"
     [ "$PM" != pacman ] || warn_wrap "$(tl upgrade)" "$(tl 'missing packages require a full system upgrade; pacman asks first')"
 }
 plan_marks() {   # the rows' bases from the config, and their marks as the screen starts them
     PLAN_SHOWN=1
+    if [ "$OS" = Darwin ]; then GPU_SAID=''; else pm_detect; gpu_ask; fi
     set -- $(plan_base)
     PLAN_BD=$1; PLAN_BL=$2; PLAN_BQ=$3; PLAN_BV=$4; PLAN_BB=$5; PLAN_BM=$6
     # a machine set up before (a config, or the seat on with none: an update execs on --yes there): what it has

@@ -180,9 +180,9 @@ PARTS="base layout console screen bar providers theme+art state"
 [ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers theme+art+state"
 sections_of() {   # sections_of PART -- the sections a part holds
     case $1 in
-        base) echo "1 2 3 4 5 8 9 10 10b 13 14" ;;
+        base) echo "1 2 3 4 5 8 9 10 10b 10c 13 14" ;;
         layout) echo "15 16 17 18" ;;
-        base+layout) echo "1 2 3 4 5 8 9 10 10b 13 14 15 16 17 18" ;;
+        base+layout) echo "1 2 3 4 5 8 9 10 10b 10c 13 14 15 16 17 18" ;;
         console) echo "19" ;;
         screen) echo "19b" ;;
         bar) echo "20" ;;
@@ -1330,6 +1330,62 @@ case $_lg1 in *'new note'*) case $_lg2 in *'nueva nota'*) _lgok=1 ;; *) _lgok=''
 printf 'LANG_UI=en\n' > "$H/.config/spark-shell/config"; rm -f "$XDG_RUNTIME_DIR/spark-shell.lang"
 fi
 
+# --- 10c. a language that writes 0,60: what a program says and is told keeps its point -------------------
+if want 10c; then
+fresh
+# mawk alone reads and writes a number by the locale (gawk and busybox never do), and it is Debian's and Ubuntu's awk: there
+# wpctl's "Volume: 0.60" was 0 percent in pt_PT. The locale is made here, one with a comma and nothing else, from a map of
+# ASCII written beside it, so no language of the machine is needed
+if command -v mawk >/dev/null 2>&1 && command -v localedef >/dev/null 2>&1; then
+    mkdir -p "$H/comma/bin"
+    printf '%s\n' '<code_set_name> ANSI_X3.4-1968' '<mb_cur_min> 1' '<mb_cur_max> 1' '<escape_char> /' '<comment_char> %' CHARMAP '<U0000>..<U007F> /x00 ANY' 'END CHARMAP' > "$H/comma/map"
+    printf '%s\n' LC_NUMERIC 'decimal_point "<U002C>"' 'thousands_sep ""' 'grouping -1' 'END LC_NUMERIC' > "$H/comma/src"
+    localedef -c -f "$H/comma/map" -i "$H/comma/src" "$H/comma/comma" >/dev/null 2>&1 || :   # 1 with its warnings: the other parts are empty
+    ln -s "$(command -v mawk)" "$H/comma/bin/awk"
+    printf '#!/bin/sh\ncase $1 in get-volume) echo "Volume: 0.60" ;; set-volume) echo "$*" >> "%s" ;; esac\n' "$H/comma/asked" > "$H/comma/bin/wpctl"
+    printf '#!/bin/sh\necho "Page    1 size: 595.5 x 841.5 pts"\n' > "$H/comma/bin/pdfinfo"
+    printf '#!/bin/sh\necho "$1" >> "%s"\n' "$H/comma/slept" > "$H/comma/bin/sleep"
+    chmod +x "$H/comma/bin/wpctl" "$H/comma/bin/pdfinfo" "$H/comma/bin/sleep"
+    mkdir -p "$H/comma/root/etc/UPower"; printf '[UPower]\nUsePercentageForPolicy=true\nPercentageAction=2.0\n' > "$H/comma/root/etc/UPower/UPower.conf"
+    comma() { env -u LC_ALL -u LC_NUMERIC -u LANG LOCPATH="$H/comma" "$1=comma" PATH="$H/comma/bin:$PATH" sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; H=$2; eval "$3"' sh "$REPO" "$H" "$2" 2>&1; }   # comma VARIABLE COMMANDS -> what they print, the locale set by that variable
+    _cm=$(comma LC_ALL 'echo 0.60 | awk "{ printf \"%d %.2f\", \$1 * 100 + 0.5, 1.25 }"')
+    [ "$_cm" = '0 1,25' ] && ok "comma locale: mawk reads 0.60 as 0 and writes 1,25 in it, so what follows proves something" || bad "comma locale: not one" "$_cm"
+    for v in LC_ALL LC_NUMERIC LANG; do   # LC_ALL beats an LC_NUMERIC set for one program: all three
+        _cm=$(comma "$v" 'wp_level @DEFAULT_AUDIO_SINK@'); [ "$_cm" = 60 ] && ok "comma locale ($v): wpctl's 0.60 is 60 percent" || bad "comma locale ($v): volume" "$_cm"
+    done
+    rm -f "$H/comma/asked"; comma LC_ALL 'SND=wpctl; snd_set out 125; snd_set out 40' >/dev/null || :
+    _cm=$(cat "$H/comma/asked" 2>/dev/null); [ "$_cm" = 'set-volume -l 1.25 @DEFAULT_AUDIO_SINK@ 125%
+set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 40%' ] && ok "comma locale: wpctl is told its limit with a point" || bad "comma locale: set-volume" "$_cm"
+    _cm=$(comma LC_ALL 'ALPHA=0.9; config_is() { return 1; }; config_set() { echo "$1=$2" >&2; }; look_apply() { :; }; alpha_step 20; alpha_step more; alpha_step 0')
+    [ "$(printf '%s\n' "$_cm" | grep '^ALPHA=' | tr '\n' ' ')" = 'ALPHA=0.8 ALPHA=0.7 ALPHA=1.0 ' ] && printf '%s\n' "$_cm" | grep -q 'transparency at 20%' && ok "comma locale: the transparency is kept with a point" || bad "comma locale: alpha" "$_cm"
+    _cm=$(comma LC_ALL 'alpha_hex 0.85; echo; term_osc_bg 0.85 101010; echo; transparency_of 0.85')
+    [ "$_cm" = 'd9
+[85]#101010
+15' ] && ok "comma locale: the terminal's ground reads its transparency" || bad "comma locale: ground" "$_cm"
+    _cm=$(comma LC_ALL 'for s in 0.5 1.25 0.0 0; do if screen_scale_valid "$s"; then echo "$s"; fi; done; for s in 0.5 -0.25 1.5; do if input_valid MOUSE_SPEED "$s"; then echo "$s"; fi; done')
+    [ "$_cm" = '0.5
+1.25
+0.5
+-0.25' ] && ok "comma locale: a screen's scale and a pointer's speed are weighed whole" || bad "comma locale: scale, speed" "$_cm"
+    _cm=$(comma LC_ALL 'ROOT=$H/comma/root; bat_upower'); [ "$_cm" = '2 -' ] && ok "comma locale: upower's 2.0 percent is 2" || bad "comma locale: upower" "$_cm"
+    rm -f "$H/comma/slept"; comma LC_ALL 'date() { case $1 in +%s.%N) echo 100.250000000 ;; *) echo 102 ;; esac; }; timer_wait_end 102' >/dev/null || :
+    _cm=$(cat "$H/comma/slept" 2>/dev/null); [ "$_cm" = 1.750 ] && ok "comma locale: a timer sleeps a time sleep reads" || bad "comma locale: timer" "$_cm"
+    # what a person reads follows spark-shell's own language, never the locale of the awk
+    _cm=$(comma LC_ALL 'files_size 1610612736; echo; trial_words mode 1920x1080@59.94Hz; echo; trial_words mode 1920x1080@60.000Hz; echo; LANG_POINT=,; files_size 1610612736; echo; trial_words mode 1920x1080@59.94Hz')
+    [ "$_cm" = '1.5 GB
+1920x1080 59.94 Hz
+1920x1080 60 Hz
+1,5 GB
+1920x1080 59,94 Hz' ] && ok "comma locale: a size and a rate have the mark of spark-shell's language" || bad "comma locale: shown" "$_cm"
+elif [ "$(uname -s)" = Linux ] && command -v mawk >/dev/null 2>&1; then bad "comma locale: mawk is here and no localedef to make the locale with"
+else printf '  NOTICE: no mawk -- the comma-decimal locale not exercised (gawk and busybox read a point in every locale)\n'
+fi
+# held in every distro's run: an awk that writes a decimal, or reads the uptime's, says its locale
+_cm=$(sed 's/ # .*//' "$REPO"/src/*.sh | grep -E '(^|[^A-Za-z0-9_./-])awk ' | grep -E '%[.][1-9][0-9]*f|/proc/uptime' | grep -v 'LC_ALL=C awk' || :)
+[ -z "$_cm" ] && ok "every awk in src with a decimal to write runs in the C locale" || bad "an awk writes a decimal in the person's locale" "$_cm"
+
+fi
+
 # --- 13. spark's own palettes, when its clone is at hand -------------------
 if want 13; then
 if [ -n "${SPARK:-}" ] && ls "$SPARK"/themes/*.env >/dev/null 2>&1; then
@@ -1515,6 +1571,11 @@ else
     [ "$st" -eq 0 ] && grep -q 'sway-stub' "$HOME/.local/state/spark-shell/sway.log" && printf '%s' "$out" | od -c | grep -q '033   \[   ?   2   5   h' \
         && case $_dc in *'033 [ 2 J 033 [ H 033 [ ? 2 5 l'*'033 [ 2 J 033 [ H 033 [ ? 2 5 h'*) true ;; *) false ;; esac \
         && ok "desktop: runs sway as a child, its stderr in sway.log; on TERM=linux the console cleared and the cursor hidden as sway takes it, cleared and the cursor back when it ends (#a2-sign-in-blink)" || bad "desktop run" "st=$st out=$_dc log=$(cat "$HOME/.local/state/spark-shell/sway.log" 2>&1)"
+    cp "$H/.local/bin/sway" "$H/sway.keep"; printf '#!/bin/sh\necho "00:00:00.002 [ERROR] [sway/server.c:143] Failed to create renderer" >&2\nexit 1\n' > "$H/.local/bin/sway"
+    st=0; out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1) || st=$?
+    [ "$st" = 1 ] && printf '%s\n' "$out" | grep -qx 'spark-shell: the desktop did not start\.' && printf '%s\n' "$out" | grep -q '^  .*Failed to create renderer$' && printf '%s\n' "$out" | grep -qx '  spark-shell quiet boot off  .*' \
+        && printf '%s\n' "$out" | grep -qxF "  All it said: $HOME/.local/state/spark-shell/sway.log" && ok "desktop: a sway that never came up: its last error, the log and the way out are on the console, never a blank screen" || bad "desktop lost" "st=$st $out"
+    mv "$H/sway.keep" "$H/.local/bin/sway"
     _ttyroot=$(tmpd); mkdir -p "$_ttyroot/etc/spark-shell/login" "$_ttyroot/etc/greetd"
     printf '# rendered by spark-shell from templates/login/config.toml\n' > "$_ttyroot/etc/greetd/config.toml"
     printf 'background=fdf6e3\n' > "$_ttyroot/etc/spark-shell/login/foot.ini"
@@ -3379,7 +3440,7 @@ mkdir -p "$H/root/etc/default"
 printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5\nGRUB_CMDLINE_LINUX_DEFAULT="quiet"\n' > "$H/root/etc/default/grub"; cp "$H/root/etc/default/grub" "$H/grub.orig"
 L quiet boot on --yes >/dev/null
 d=$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg
-[ "$(cat "$d")" = "GRUB_TIMEOUT=0
+[ "$(cat "$d")" = "GRUB_TIMEOUT=2
 GRUB_TIMEOUT_STYLE=hidden
 GRUB_CMDLINE_LINUX_DEFAULT=\"\$GRUB_CMDLINE_LINUX_DEFAULT quiet splash loglevel=3 systemd.show_status=false udev.log_level=3 fbcon=nodefer\"" ] \
     && cmp -s "$H/root/etc/default/grub" "$H/grub.orig" && grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] \
@@ -3411,7 +3472,7 @@ printf '# /etc/rc.conf\nKEYMAP="us"\n' > "$H/root/etc/rc.conf"; printf 'GETTY_AR
 cp "$H/root/etc/rc.conf" "$H/rc.orig"; cp "$H/root/etc/sv/agetty-tty1/conf" "$H/getty.orig"
 L quiet boot on --yes >/dev/null
 [ "$(grep -c ' #spark-shell-quiet#$' "$H/root/etc/default/grub")" = 3 ] && [ "$(grep -c ' #spark-shell-quiet#$' "$H/root/etc/rc.conf")" = 10 ] && [ "$(grep -c ' #spark-shell-quiet#$' "$H/root/etc/sv/agetty-tty1/conf")" = 2 ] \
-    && grep -qx 'GRUB_TIMEOUT=5' "$H/root/etc/default/grub" && grep -qx 'GRUB_TIMEOUT=0 #spark-shell-quiet#' "$H/root/etc/default/grub" && grep -qx update-grub "$H/log" \
+    && grep -qx 'GRUB_TIMEOUT=5' "$H/root/etc/default/grub" && grep -qx 'GRUB_TIMEOUT=2 #spark-shell-quiet#' "$H/root/etc/default/grub" && grep -qx update-grub "$H/log" \
     && ok "quiet boot on (Void): 3, 10 and 2 marked lines, nothing glued, update-grub" || bad "quiet boot void" "$(cat "$H/root/etc/default/grub")"
 sh -n "$H/root/etc/rc.conf" && sh -n "$H/root/etc/sv/agetty-tty1/conf" && ok "quiet boot on (Void): rc.conf and the getty's conf still parse" || bad "void lines parse"
 ck=$(L check || true)
@@ -6306,6 +6367,15 @@ rm -f "$_oy/.config/spark-shell/config"; ln -s "${SH%/*}/template/linux/.bashrc"
 printf '%s\n' "$_oyd" | grep -qE '^[a-z]+ +login ' && printf '%s\n' "$_oyd" | grep -q '/sway/config$' && [ -z "$_oyt" ] && [ -z "$_oyc" ] && [ -z "$_oys" ] \
     && ok "on --yes on a new machine: the screen's marks, the desktop and the login screen among them; on terminal the terminal alone; a machine set up before, by its config or its seat, no part it did not have" \
     || bad "on --yes defaults" "new: $_oyd | terminal: $_oyt | config: $_oyc | seat: $_oys | the new machine's plain run: $_oyw"
+# a card the kernel has no driver for: the desktop as before, and the login screen and quiet boot wait, each with the reason
+_oyg=$(tmpd); _oygc=$_oyg/sys/bus/pci/devices/0000:00:02.0; mkdir -p "$_oygc" "$_oyg/sys/class/drm/card0-HDMI-A-1" "$H/root/etc/default" "$H/root/usr/sbin"; echo connected > "$_oyg/sys/class/drm/card0-HDMI-A-1/status"
+echo 0x8086 > "$_oygc/vendor"; echo 0x030000 > "$_oygc/class"; echo 0xfd80 > "$_oygc/device"
+printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '#!/bin/sh\n' > "$H/root/usr/sbin/update-grub"; chmod +x "$H/root/usr/sbin/update-grub"
+_oygr=$(SPARK_SHELL_SYS=$_oyg/sys HOME=$_oyg XDG_CONFIG_HOME=$_oyg/.config XDG_STATE_HOME=$_oyg/.local/state XDG_DATA_HOME=$_oyg/.local/share L on --dry-run 2>&1 || :)
+printf '%s\n' "$_oygr" | grep -q '^skip   login        the kernel has no driver running for this graphics card (8086:fd80): ' && printf '%s\n' "$_oygr" | grep -q '^skip   boot         the kernel has no driver running for this graphics card (8086:fd80): ' \
+    && printf '%s\n' "$_oygr" | grep -q '/sway/config$' && ! printf '%s\n' "$_oygr" | grep -qE '^would +(login|boot|quiet) ' \
+    && ok "on --yes with a graphics card no driver runs: the desktop's files as before, the login screen and quiet boot skipped with the reason" || bad "on gpu plan" "$_oygr"
+rm -rf "$_oyg"; rm -f "$H/root/etc/default/grub" "$H/root/usr/sbin/update-grub"
 # no screen (a server, a cloud machine over ssh): none of the three unasked, each a skip row that names its own verb. A
 # boot spark-shell may quiet, so that row's reason is the screen too
 mkdir -p "$H/root/etc/default" "$H/root/usr/sbin"; printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"
@@ -10696,6 +10766,10 @@ _lg=$(printf 'test/scanners_test.py\n' | sh "$REPO/test/lane.sh" --paths | sed -
 case $_lg in ' debian fedora '*) _lb='' ;; *) _lb=no ;; esac
 for _f in savers macos desktop winpad guard ear bar dialog-build; do case $_lg in *" $_f "*) ;; *) _lb="$_lb $_f" ;; esac; done
 [ -z "$_lb" ] && [ "$_lg2" = ' debian fedora ' ] && ok "test/lane.sh: a changed test that only savers, macos and desktop run asks for them beside the fast rows, and the builds desktop needs; shell_test.sh, a fast row's, asks nothing more" || bad "lane test jobs" "$_lg | $_lg2"
+# a test module no job names asks for the jobs of the tests that import it (#433: vpn_import_native.py runs only inside
+# vpn_native_proof.py, took the fast lane, and vpn-native never ran on its fix)
+_lg=$(printf 'test/vpn_import_native.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
+case $_lg in *' vpn-native '*) ok "test/lane.sh: a test module only an imported proof runs asks for that proof's job (vpn_import_native.py: vpn-native)" ;; *) bad "lane imported test" "$_lg" ;; esac
 # every test ci.yml names: each job its lane asks for has, in the same list, every job of the full list it needs (a job asked
 # without what it downloads fails at its download)
 _lfull=$(sed -n "s/^FULL_JOBS='\(.*\)'$/\1/p" "$REPO/test/lane.sh"); _lb=''
@@ -11845,11 +11919,11 @@ else
     mkdir -p "$H/root/etc/runit/runsvdir/default" "$H/root/etc/sv/greetd" "$H/root/etc/sv/agetty-tty1"
     ln -s /etc/sv/agetty-tty1 "$H/root/etc/runit/runsvdir/default/agetty-tty1"; : > "$H/root/usr/bin/greetd"
     out=$(LC on login --dry-run)
-    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq spark-dialog config.toml sudoers login-boot (sudo)\$" \
+    printf '%s\n' "$out" | grep -q '^would  config       LOGIN=yes' && printf '%s\n' "$out" | grep -q "^would  login        write the login screen's files: session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost spark-dialog config.toml sudoers login-boot (sudo)\$" \
         && [ ! -e "$le" ] && [ ! -e "$HOME/.config/spark-shell/config" ] && ok "Void: on login --dry-run says the config and the files, touches nothing" || bad "void login dry" "$out"
     st=0; out=$(LC on login --yes 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^LOGIN=yes$' "$HOME/.config/spark-shell/config" && ok "Void: on login writes LOGIN=yes" || bad "void login config" "st=$st $out"
-    for f in session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
+    for f in session window run device catalog apply.py sway.conf foot.ini screens.conf recover.jq lost; do [ -f "$le/$f" ] || bad "Void: on login: $f missing"; done
     [ -x "$le/session" ] && [ -x "$le/window" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -x "$ll/login-boot" ] && cmp -s "$ll/spark-dialog" "$H/stub-dialog" \
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
@@ -11990,6 +12064,54 @@ else
     [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] && [ "$(grep -n 'enable getty@tty1' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable greetd' "$H/log" | cut -d: -f1)" ] \
         && [ ! -e "$le" ] && [ ! -e "$H/root/var/lib/spark-shell-login" ] && grep -q agreety "$H/root/etc/greetd/config.toml" && ok "Debian: off login: getty@tty1 enabled first, greetd disabled, the files and the last account's folder gone" || bad "debian off" "$out $(cat "$H/log")"
     [ ! -e "$lf" ] && [ -f "$nf/MonaspaceNeon-Regular.otf" ] && ok "Debian: off login removes the login screen's copy of the font; yours stays" || bad "login font off" "$(ls -la "$lf" "$nf" 2>&1)"
+    # a card the kernel or Mesa has no driver for: neither the login screen nor a quiet boot is turned on over it, and each says what is missing
+    gd=$H/gsys; gc=$gd/bus/pci/devices/0000:00:02.0; mkdir -p "$gc"; echo 0x8086 > "$gc/vendor"; echo 0x030000 > "$gc/class"; echo 0xfd80 > "$gc/device"
+    gfix="install the kernel, Mesa and graphics firmware from your release's backports, and restart"
+    mkdir -p "$H/root/etc/default"; printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '#!/bin/sh\n' > "$H/root/usr/sbin/update-grub"; chmod +x "$H/root/usr/sbin/update-grub"
+    GC() { SPARK_SHELL_SYS=$gd LC "$@" 2>&1 || :; }
+    gheld() { printf '%s\n' "$1" | grep -qxF "todo   $2 not turned on: $3 -- $gfix, then spark-shell on" && [ ! -e "$H/root/units/greetd.service" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/etc/default/grub.d" ]; }
+    gnone='the kernel has no driver running for this graphics card (8086:fd80)'; gmesa='sway cannot draw on this graphics card with the drivers installed here'
+    out=$(GC on login --yes); gheld "$out" 'login       ' "$gnone" && ok "Debian: a graphics card with no kernel driver: the login screen is not turned on, tty1 keeps its console login, and the row names backports" || bad "gpu login" "$out"
+    out=$(GC quiet boot on --yes); gheld "$out" 'quiet       ' "$gnone" && ok "Debian: nor is a quiet boot, whose words and menu are the way back" || bad "gpu boot" "$out"
+    GC check | grep -qxF "FAIL   graphics     $gnone -- $gfix" && ok "check: a card with no driver is a FAIL with what to install" || bad "gpu check" "$(GC check | grep graphics)"
+    mkdir -p "$gc/drm/card0" "$H/dev/dri"; : > "$H/dev/dri/renderD128"; cp "$H/.local/bin/sway" "$H/sway.keep"
+    printf '#!/bin/sh\necho "$WLR_BACKENDS $WLR_RENDERER $WLR_RENDER_DRM_DEVICE" >> "$HOME/gpu.log"\necho "[ERROR] [sway/server.c:143] Failed to create renderer" >&2\nexit 1\n' > "$H/.local/bin/sway"; cp "$H/.local/bin/sway" "$H/lx/sway"
+    out=$(GC on login --yes); gheld "$out" 'login       ' "$gmesa" && [ "$(sort -u "$H/gpu.log")" = "headless gles2 $H/dev/dri/renderD128" ] \
+        && ok "Debian: a driver in the kernel and none in Mesa: sway, asked with no screen taken, says it has no renderer, and the login screen is not turned on" || bad "gpu mesa" "$out $(cat "$H/gpu.log" 2>&1)"
+    printf '#!/bin/sh\necho "[ERROR] Unable to open the config" >&2\nexit 1\n' > "$H/lx/sway"; cp "$H/lx/sway" "$H/.local/bin/sway"
+    ! GC check | grep -q ' graphics ' && ok "check: a sway stopped by anything but its renderer says nothing of the card" || bad "gpu other error" "$(GC check | grep graphics)"
+    rm -f "$H/lx/sway"; mv "$H/sway.keep" "$H/.local/bin/sway"
+    out=$(GC on login --yes); [ -e "$H/root/units/greetd.service" ] && ! GC check | grep -q ' graphics ' && grep -q 'spark-shell off login ' "$le/lost" && grep -qF "$gfix" "$le/lost" \
+        && ok "Debian: a card sway draws on: the login screen is turned on as before, its words for a failed start beside it" || bad "gpu good" "$out $(cat "$le/lost" 2>&1)"
+    rm -rf "$gc/drm"; out=$(GC on --yes); [ -e "$H/root/units/greetd.service" ] && ! printf '%s\n' "$out" | grep -q '^todo   login ' && ok "Debian: a login screen already on stays on where the driver goes away; check says it" || bad "gpu kept" "$out"
+    rm -rf "$H/dev/dri" "$gd"; LC off login >/dev/null 2>&1; LC quiet boot off --yes >/dev/null 2>&1; rm -f "$H/root/etc/default/grub" "$H/root/usr/sbin/update-grub"; : > "$H/log"
+    # the system's language: Debian's PAM reads /etc/default/locale for a session, in the login stack greetd's file includes. A
+    # greetd file without it started the desktop in C (a real Debian 13): there on login adds one line, marked and recorded
+    lp=$H/root/etc/pam.d/greetd; mkdir -p "$H/root/etc/pam.d" "$H/root/etc/default"; printf 'LANG="pt_PT.UTF-8"\n' > "$H/root/etc/default/locale"
+    printf '#%%PAM-1.0\nauth requisite pam_nologin.so\nsession required pam_env.so readenv=1\n#session required pam_env.so readenv=1 envfile=/etc/default/locale\n@include common-auth\n' > "$lp"; cp "$lp" "$H/greetd.pam"
+    printf 'auth required pam_unix.so\n' > "$H/root/etc/pam.d/common-auth"
+    mv "$H/root/etc/default/locale" "$H/locale.keep"; LC on login --yes >/dev/null 2>&1 || :; mv "$H/locale.keep" "$H/root/etc/default/locale"   # the screen's files in place first: a dry run ends at them
+    out=$(LC on login --dry-run 2>&1); printf '%s\n' "$out" | grep -q '^would  login        the desktop has the language of the system: one line in /etc/pam.d/greetd (sudo)$' && cmp -s "$lp" "$H/greetd.pam" \
+        && ok "Debian: a greetd PAM stack that reads no locale: on login --dry-run says the line, writes nothing" || bad "login locale dry" "$out"
+    printf '#!/bin/sh\nexit 0\n' > "$H/lx/gnome-keyring-daemon"; chmod +x "$H/lx/gnome-keyring-daemon"   # beside the keyring's two
+    out=$(LC on login --yes 2>&1 || :)
+    printf '%s\n' "$out" | grep -q '^ok     login        the desktop has the language of the system (/etc/pam.d/greetd reads /etc/default/locale)$' && [ -e "$le/locale.pam" ] && [ -e "$le/keyring.pam" ] \
+        && [ "$(tail -2 "$lp" | paste -sd '|' -)" = '# spark-shell: the desktop has the language of the system (spark-shell off login removes these lines)|session optional pam_env.so readenv=1 envfile=/etc/default/locale' ] \
+        && ok "Debian: on login adds the line that reads the system's language, under a mark, recorded, after the keyring's two" || bad "login locale" "$out $(cat "$lp")"
+    cp "$lp" "$H/greetd.pam2"; out=$(LC on login --yes 2>&1 || :); cmp -s "$lp" "$H/greetd.pam2" && ok "Debian: on login again adds no second line of the language" || bad "login locale twice" "$out"
+    cp "$H/greetd.pam" "$lp"; rm -f "$le/locale.pam"; out=$(LC check 2>&1 || :)   # the package's file put back by an update
+    printf '%s\n' "$out" | grep -q "^warn   login        the desktop starts without the language of the system: nothing in greetd's PAM stack reads /etc/default/locale -- spark-shell on login\$" && ok "Debian: check says a desktop that would start without the system's language" || bad "login locale check" "$(printf '%s\n' "$out" | grep login)"
+    LC on login --yes >/dev/null 2>&1 || :; out=$(LC off login 2>&1)
+    cmp -s "$lp" "$H/greetd.pam" && [ ! -e "$le" ] && ok "Debian: off login gives greetd's PAM file back byte for byte, the keyring's lines and the language's gone" || bad "login locale off" "$out $(cat "$lp")"
+    rm -f "$H/lx/gnome-keyring-daemon"
+    # greetd's own file on Debian and Ubuntu: it includes login, which reads the locale. And one a person added at its end
+    printf '#%%PAM-1.0\nsession       required   pam_env.so readenv=1 envfile=/etc/default/locale\n' > "$H/root/etc/pam.d/login"
+    for _ll in '@include login' 'session include login' 'session optional pam_env.so readenv=1 envfile=/etc/locale.conf'; do
+        printf '#%%PAM-1.0\n%s\n' "$_ll" > "$lp"; cp "$lp" "$H/greetd.pam"; out=$(LC on login --yes 2>&1 || :)
+        cmp -s "$lp" "$H/greetd.pam" && [ -d "$le" ] && [ ! -e "$le/locale.pam" ] && ok "Debian: a stack that reads the locale already ($_ll) gets no line of ours" || bad "login locale there ($_ll)" "$out $(cat "$lp")"
+    done
+    printf '#%%PAM-1.0\n@include common-auth\n' > "$lp"; cp "$lp" "$H/greetd.pam"; printf '# LANG=\n' > "$H/root/etc/default/locale"; LC on login --yes >/dev/null 2>&1 || :
+    cmp -s "$lp" "$H/greetd.pam" && ok "Debian: a system that names no language gets no line" || bad "login locale none" "$(cat "$lp")"
     # Fedora: systemd as Debian, the account greetd's package makes is greetd; openSUSE: greeter
     login_root fedora
     le=$H/root/etc/spark-shell/login; ll=$H/root/usr/local/lib/spark-shell
@@ -11998,6 +12120,8 @@ else
     [ "$st" -eq 0 ] && grep -q '^user = "greetd"$' "$H/root/etc/greetd/config.toml" && [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/units/getty@tty1.service" ] \
         && [ ! -e "$ll/login-boot" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && ! grep -q usermod "$H/log" \
         && ok "Fedora: the login screen as the greetd account, systemd's switch, no runit file, no sudoers, no group" || bad "fedora login" "st=$st $out $(cat "$H/log")"
+    mkdir -p "$H/root/etc/pam.d" "$H/root/etc/default"; printf 'LANG=pt_PT.UTF-8\n' > "$H/root/etc/default/locale"; printf '#%%PAM-1.0\nsession include system-auth\n' > "$H/root/etc/pam.d/greetd"; cp "$H/root/etc/pam.d/greetd" "$H/greetd.pam"
+    LC on login --yes >/dev/null 2>&1 || :; cmp -s "$H/root/etc/pam.d/greetd" "$H/greetd.pam" && ok "Fedora: its language comes from /etc/profile.d: greetd's PAM file is left alone" || bad "fedora locale" "$(cat "$H/root/etc/pam.d/greetd")"
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 at boot, tty2 keeps the console login$' && ok "Fedora: check says the login screen is set up" || bad "fedora check" "$(printf '%s\n' "$out" | grep login)"
     login_root opensuse
     mkdir -p "$H/root/run/systemd/system" "$H/root/units"; : > "$H/root/units/getty@tty1.service"; : > "$H/root/usr/bin/greetd"
@@ -12028,6 +12152,48 @@ sed 's|@LOGIN_ETC@|etc/spark-shell/login|g' "$REPO/template/login/session" > "$l
 out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session" 2>&1)
 [ -z "$out" ] && grep -qx 'sway -c /etc/spark-shell/login/sway.conf' "$ls_d/run/login.log" && grep -q 'Found config' "$ls_d/run/login.log" \
     && ok "template/login/session: tty1 is cleared, its cursor hidden, and sway's words go to login.log, none on the screen" || bad "login session quiet" "$(printf '%s' "$out" | od -c | head -3) $(cat "$ls_d/run/login.log" 2>&1)"
+# sway that ends at once, as where Mesa has no driver for the card: words and the way out in place of a blank screen, and held for a key
+printf 'spark-shell: the login screen did not start.\n' > "$ls_d/lost"
+printf '#!/bin/sh\necho "00:00:00.002 [ERROR] [sway/server.c:143] Failed to create renderer" >&2\nexit 1\n' > "$ls_d/bin/sway"
+sed "s|@LOGIN_ETC@|${ls_d#/}|g" "$REPO/template/login/session" > "$ls_d/session"
+st=0; out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session" < /dev/null 2>&1) || st=$?
+[ "$st" = 1 ] && printf '%s\n' "$out" | grep -q 'spark-shell: the login screen did not start\.$' && printf '%s\n' "$out" | grep -q 'Failed to create renderer$' && printf '%s' "$out" | od -An -c | tr -s ' \n' ' ' | grep -qF '033 [ ? 2 5 h' \
+    && ok "template/login/session: a sway that never came up leaves its words, sway's last error and the cursor on tty1" || bad "login session lost" "st=$st $out"
+if "$fixture_python" - "$ls_d" <<'PY'
+import os, pathlib, pty, select, signal, subprocess, sys, time
+root = pathlib.Path(sys.argv[1])
+env = dict(os.environ, XDG_RUNTIME_DIR=str(root/"run"), PATH=str(root/"bin")+":"+os.environ["PATH"])
+def start():
+    master, slave = pty.openpty()
+    p = subprocess.Popen(["sh", str(root/"session")], env=env, stdin=slave, stdout=slave, stderr=slave)
+    os.close(slave)
+    return master, p
+master, p = start()                                   # on a tty it waits for Enter: greetd does not start it over and over
+seen, end = b"", time.time() + 15
+while b"[Enter]" not in seen and time.time() < end:
+    if select.select([master], [], [], .2)[0]: seen += os.read(master, 4096)
+assert b"[Enter]" in seen and p.poll() is None, seen
+os.write(master, b"\n"); assert p.wait(15) == 1
+sway = root/"bin/sway"; pid = root/"sway.pid"
+sway.write_text('#!/bin/sh\necho $$ > "%s.new"; mv "%s.new" "%s"\n[ -t 0 ] || exit 1\nexec sleep 60\n' % (pid, pid, pid))
+master, p = start()                                   # greetd's signal ends sway with the script, and nothing is said of it
+end = time.time() + 15
+while not pid.exists() and time.time() < end: time.sleep(.05)
+time.sleep(.3); child = int(pid.read_text()); os.kill(child, 0)
+p.send_signal(signal.SIGTERM); p.wait(15)
+try: os.kill(child, 0); raise SystemExit("sway outlived the session")
+except ProcessLookupError: pass
+seen = b""
+while select.select([master], [], [], .2)[0]:
+    try: got = os.read(master, 4096)
+    except OSError: break
+    if not got: break
+    seen += got
+assert b"[Enter]" not in seen, seen
+PY
+then ok "template/login/session: on a tty the words stay until Enter; greetd's signal ends sway too, and sway keeps the tty as its input"
+else bad "login session held"; fi
+printf '#!/bin/sh\necho "sway $*"\n' > "$ls_d/bin/sway"
 # A tty shows the login ground between sessions, even when color zero of the shell is dark.
 sed "s|@LOGIN_ETC@|${ls_d#/}|g" "$REPO/template/login/session" > "$ls_d/session"
 if "$fixture_python" - "$ls_d" <<'PY'

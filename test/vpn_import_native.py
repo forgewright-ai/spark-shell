@@ -57,7 +57,7 @@ def worker_lifetime(root):
                 state = Path('/proc')/str(pid)/'stat'
                 if state.read_text().rsplit(')', 1)[1].split()[0] == 'Z':
                     break
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):   # gone, or going as its stat is read (ESRCH, v0.234.1's run)
                 break
             time.sleep(.02)
         else:

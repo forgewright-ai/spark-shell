@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # the gsettings color-scheme is yours: put back only while spark-shell's
-# sets: GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LIB LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
+# sets: GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LIB LOGIN_LOCALE LOGIN_LOCALE_MARK LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
 # reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TERM_LOGIN_CONF TMP WM_LOGIN_CONF WM_NAME
 # last value still holds; an outside change takes it back
 portal_ready() {
@@ -85,6 +85,7 @@ power_check() {   # the power row of check
     else chk power ok "lock, log out, restart and shut down from the dialog (this machine cannot suspend)"; fi
 }
 sound_check() {   # the sound rows of check, on a desktop machine
+    if snd_chip_silent; then _scw=$(snd_firmware_why); chk sound warn "${_scw%%"$NL"*}" "${_scw#*"$NL"}"; fi
     if ! command -v pipewire >/dev/null 2>&1; then
         case $(snd_tool) in
             '') chk sound warn "no audio system found, so no out or mic block" "spark-shell on desktop" ;;
@@ -149,7 +150,7 @@ LOGIN_FONTS=usr/share/fonts/spark-shell   # Monaspace Neon for the login screen'
 GREETD_CONF=etc/greetd/config.toml
 LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
-LOGIN_FILES="session window run device catalog apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq"
+LOGIN_FILES="session window run device catalog apply.py $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf recover.jq lost"
 LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
 login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec NAME -- a record of a change spark-shell made
@@ -184,6 +185,7 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
     _le="$_le${NL}s|@LOGIN_DESKTOP@|$_d|g${NL}s|@LOGIN_ARGS@|$(esc "$_pw")|g${NL}s|@PANEL_MUTED@|$PANEL_MUTED|g"
     for f in $LOGIN_FILES config.toml sudoers login-boot; do
         if [ "$f" = screens.conf ]; then login_screens > "$TMP/login/$f"; continue; fi   # no template: the lines of your screens.conf
+        if [ "$f" = lost ]; then login_lost > "$TMP/login/$f"; continue; fi   # nor here: words, in your language
         case $f in device|catalog|apply.py) cp "$REPO/template/login/$f" "$TMP/login/$f"; continue ;; config.toml|sudoers|login-boot) _lsc=$_lrs ;; *) _lsc=$_le ;; esac
         render_sed "$_lsc" "$REPO/template/login/$f" > "$TMP/login/$f"
         if grep -q '@[A-Z_0-9]*@' "$TMP/login/$f"; then
@@ -326,6 +328,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
         need login "the login screen on tty1, once spark-dialog is in place" || return 0
         row todo login "the login screen needs spark-dialog -- the dialog row says why"; acting=0; return 0
     fi
+    ! { ! login_switched && gpu_held login; } || return 0   # one that has tty1 already keeps it: check says it
     login_render
     _f=$(login_files_differ)
     if [ -z "$_f" ]; then ok login "the login screen's files are in place (/$LOGIN_ETC)"
@@ -347,6 +350,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     else return 0
     fi
     login_keyring_apply
+    login_locale_apply
     login_greeter_pam_apply
     login_state_apply
     # Void: the account takes the screen through seatd, as you do
@@ -396,6 +400,31 @@ login_keyring_apply() {   # on login's keyring row: greetd's PAM opens the vault
     if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then login_record keyring.pam; ok login "the login password opens the keyring (/$GREETD_PAM)"
     else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
 }
+# The system's language: Debian keeps it in /etc/default/locale, and PAM alone reads it for a session. Its greetd includes
+# the login stack, which does; a greetd file that does not (one kept from before, or another package's) starts the desktop
+# with no LANG, in C. There one line, marked and recorded as the keyring's two. The other families set the language in
+# /etc/profile.d, which greetd reads itself: theirs is left alone
+LOGIN_LOCALE=etc/default/locale
+LOGIN_LOCALE_MARK='# spark-shell: the desktop has the language of the system (spark-shell off login removes these lines)'
+login_locale_in() {   # login_locale_in [FILE DEPTH] -> 0 when a session line of greetd's PAM stack reads the system's language: its file, or one it includes, three deep
+    [ -f "$ROOT/${1:-$GREETD_PAM}" ] && [ "${2:-0}" -le 3 ] || return 1
+    awk '$1 ~ /^-?session$/ && /pam_env\.so/ && /envfile=\/etc\/(default\/locale|locale\.conf)([ \t]|$)/ { f = 1 } END { exit !f }' "$ROOT/${1:-$GREETD_PAM}" 2>/dev/null && return 0
+    for _lli in $(awk '($1 == "@include") { print $2 } ($1 ~ /^-?session$/ && ($2 == "include" || $2 == "substack")) { print $3 }' "$ROOT/${1:-$GREETD_PAM}" 2>/dev/null); do
+        case $_lli in */*|'') continue ;; esac
+        if (login_locale_in "etc/pam.d/$_lli" $((${2:-0} + 1))); then return 0; fi   # its own shell: the names of this turn stay
+    done
+    return 1
+}
+login_locale_lost() {   # -> 0 when the system names a language that a desktop started by greetd would not have
+    [ "$DISTRO" = debian ] && [ -f "$ROOT/$GREETD_PAM" ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?(LANG|LC_[A-Z]+)=.' "$ROOT/$LOGIN_LOCALE" 2>/dev/null && ! login_locale_in
+}
+login_locale_apply() {   # on login's language row: greetd's PAM reads the system's language, where nothing in its stack does
+    login_locale_lost || return 0
+    need login "the desktop has the language of the system: one line in /$GREETD_PAM (sudo)" && login_root on || return 0
+    { cat "$ROOT/$GREETD_PAM"; printf '%s\nsession optional pam_env.so readenv=1 envfile=/%s\n' "$LOGIN_LOCALE_MARK" "$LOGIN_LOCALE"; } > "$TMP/greetd.pam"
+    if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then login_record locale.pam; ok login "the desktop has the language of the system (/$GREETD_PAM reads /$LOGIN_LOCALE)"
+    else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
+}
 # The login screen's own session goes through greetd-greeter, where a family ships one (Debian's includes login). Where
 # none is shipped (Void) greetd takes its own file for it, and with gnome-keyring installed that started a keyring for
 # the login screen's account at each start: spark-shell writes greetd-greeter there, the system's login stack alone
@@ -427,6 +456,12 @@ login_keyring_off() {   # by the record: the marked lines out of greetd's PAM fi
     if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then root_do rm -f "$ROOT/$LOGIN_ETC/keyring.pam"; ok login "greetd's PAM file is as it was"
     else row todo login "greetd's PAM file keeps spark-shell's keyring lines -- spark-shell off login again"; fi
 }
+login_locale_off() {   # by the record: the marked line out of greetd's PAM file, the rest of it as it is
+    [ -e "$ROOT/$LOGIN_ETC/locale.pam" ] && [ -f "$ROOT/$GREETD_PAM" ] || return 0
+    awk -v m="$LOGIN_LOCALE_MARK" '$0 == m { skip = 1; next } skip && /pam_env\.so/ { skip = 0; next } { skip = 0; print }' "$ROOT/$GREETD_PAM" > "$TMP/greetd.pam"
+    if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then root_do rm -f "$ROOT/$LOGIN_ETC/locale.pam"; ok login "greetd's PAM file has no line of the language from spark-shell"
+    else row todo login "greetd's PAM file keeps spark-shell's language line -- spark-shell off login again"; fi
+}
 login_screen_off() {   # by the records alone: the boot back to getty, the screen's files gone once greetd stopped
     [ "$OS" != Darwin ] && login_screen_traces || return 0
     row_part=login
@@ -446,6 +481,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     fi
     root_do rm -f "$ROOT/$LOGIN_SUDOERS"
     login_keyring_off
+    login_locale_off
     login_greeter_pam_off
     if greetd_live || [ "$_pending" = 1 ]; then
         row todo login "the login screen runs until the next boot, then tty1 has the console login -- spark-shell off login again after it removes the rest"; acting=0

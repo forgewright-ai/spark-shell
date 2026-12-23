@@ -9,6 +9,32 @@
 - Logout stays pending while the desktop closes. Sign-in paints its
   picture and form together.
 
+## v0.234.3
+
+- In a language that writes 0,60, on Debian and Ubuntu, the bar and the
+  sound page show the volume that plays; they showed 0%. A screen's
+  scale under 1 is taken, and the transparency is kept in the config as
+  a number spark-shell reads again. The sizes you read keep the comma
+  of your language.
+- On Debian and Ubuntu, a desktop started from the login screen has the
+  language of the system also where greetd's PAM file does not read it:
+  on login adds one line there, off login takes it away, and check says
+  when it is missing.
+- A laptop with Intel sound hardware and no sound card: the sound page
+  and check name its firmware as the likely cause, with the package to
+  install. Nothing is fetched for you.
+- The login screen and quiet boot are not turned on over a graphics card
+  this machine has no working driver for: the row says what is missing
+  and how to get it, and check says it too.
+- A desktop or a login screen that does not start leaves its reason and
+  the way back to a text console on the screen, not a blank one.
+- Quiet boot on GRUB waits two seconds with the menu hidden: Esc opens
+  it. It started at once before, and newer machines could not reach it.
+
+## v0.234.2
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.234.1
 
 - The memory guard keeps a program only when the file it runs is the

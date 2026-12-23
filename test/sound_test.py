@@ -446,6 +446,45 @@ class Sound(unittest.TestCase):
         self.assertNotEqual(self.shell("bar", "volume", "up").returncode, 0)
         self.assertEqual(self.calls(), [], "nothing was set on it")
 
+    # --- an Intel sound chip and no card: the firmware is named, with what to do, and nothing is fetched
+    def chip(self, vendor="0x8086", kind="0x040100", cards="--- no soundcards ---\n"):
+        for n, v, c in (("0000:00:00.0", "0x8086", "0x060000"), ("0000:00:1f.3", vendor, kind)):
+            d = self.root / "sys/bus/pci/devices" / n
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "vendor").write_text(v + "\n")
+            (d / "class").write_text(c + "\n")
+        (self.root / "proc/asound").mkdir(exist_ok=True)
+        (self.root / "proc/asound/cards").write_text(cards)
+        self.put({}, {})
+
+    def said(self):
+        return [line.split("\t")[0].strip() for line in self.page()[1:]]
+
+    def test_an_intel_chip_with_no_card_names_its_firmware(self):
+        none, why = "out        no output found", "out        Intel sound hardware and no sound card: its firmware is likely "
+        self.chip()
+        self.assertEqual(self.said(), [none, why + "missing", "out        install your system's Sound Open Firmware package and restart"])
+        for family, package, tool in (("debian", "firmware-sof-signed", "dpkg-query"), ("arch", "sof-firmware", "pacman"), ("fedora", "alsa-sof-firmware", "rpm")):
+            (self.root / "os-release").write_text("ID=%s\n" % family)
+            self.stub(tool, "#!/bin/sh\nexit 1\n")
+            self.assertEqual(self.said(), [none, why + "missing", "out        install %s and restart" % package])
+            self.stub(tool, "#!/bin/sh\ncase \"$*\" in *%s) echo 'install ok installed' ;; *) exit 1 ;; esac\n" % package)
+            self.assertEqual(self.said()[1], why + "older than the chip")
+            self.assertIn(package, self.said()[2])
+        (self.root / "os-release").write_text("ID=debian\n")
+        self.assertIn("warn   sound        Intel sound hardware and no sound card: its firmware is likely older than the chip -- "
+                      "install a newer firmware-sof-signed, from backports, or the files of Intel's sof-bin release, and restart",
+                      self.shell("check").stdout.splitlines())
+
+    def test_a_usb_headset_beside_it_does_not_hide_it(self):
+        self.chip(kind="0x040380", cards=" 0 [Headset        ]: USB-Audio - USB Headset\n                      Maker USB Headset at usb-0000:00:14.0-2, full speed\n")
+        self.assertIn("likely missing", self.said()[1])
+
+    def test_no_firmware_is_blamed_without_that_chip_or_with_its_card(self):
+        for case in ({"vendor": "0x1022"}, {"kind": "0x030000"}, {"cards": " 0 [sofhdadsp      ]: sof-hda-dsp - sof-hda-dsp\n                      Maker Model\n"}):
+            self.chip(**case)
+            self.assertEqual(self.said(), ["out        no output found"], case)
+
 
 if __name__ == "__main__":
     unittest.main()

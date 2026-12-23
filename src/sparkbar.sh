@@ -56,7 +56,7 @@ sparkbar_pid() {   # -> the running bar's pid, from its lock; false when none ru
 }
 sparkbar_height() {   # -> the bar's height in pixels: 2.25 times its text's, 36 at 12 points (16 pixels)
     _sbh=$(bar_line_font); _sbh=${_sbh##* }
-    case $_sbh in *px) awk -v n="${_sbh%px}" 'BEGIN { printf "%d", n * 2.25 + 0.5 }' ;; *) awk -v n="$_sbh" 'BEGIN { printf "%d", n * 3 + 0.5 }' ;; esac
+    case $_sbh in *px) LC_ALL=C awk -v n="${_sbh%px}" 'BEGIN { printf "%d", n * 2.25 + 0.5 }' ;; *) LC_ALL=C awk -v n="$_sbh" 'BEGIN { printf "%d", n * 3 + 0.5 }' ;; esac
 }
 # the keeper: the bar again when it ends by itself, a crash; a stop on purpose (0) stays a stop, and so do wrong
 # arguments (2), a session that is gone and a bar that ends five times within a minute of its start, where sway's own

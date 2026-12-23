@@ -330,7 +330,7 @@ wall_word() {   # wall_word WORD -> default, a shipped name, #rrggbb or a readab
     case $_w in /*) ;; *) _w=$(CDPATH='' cd -- "$(dirname -- "$_w")" && pwd)/$(basename -- "$_w") ;; esac
     printf '%s' "$_w"
 }
-alpha_hex() { awk -v a="$1" 'BEGIN { printf "%02x", int(a * 255 + 0.5) }'; }   # alpha_hex 0.85 -> d9
+alpha_hex() { LC_ALL=C awk -v a="$1" 'BEGIN { printf "%02x", int(a * 255 + 0.5) }'; }   # alpha_hex 0.85 -> d9
 hex_mix() {   # hex_mix RRGGBB RRGGBB PERCENT -> rrggbb, the first PERCENT towards the second
     # shellcheck disable=SC2046   # three numbers each, split on purpose
     set -- $(hex_rgb "#$1") $(hex_rgb "#$2") "$3"
@@ -383,7 +383,7 @@ win_load() {
 }
 win_words() { case ${1:-split} in split) echo "$(tl 'side by side')" ;; *) echo "$1" ;; esac; }   # win_words WINDOWS -> the row's words
 win_said() { case ${1:-split} in tabs) echo "$(tl 'in tabs')" ;; *) win_words "$1" ;; esac; }   # win_said WINDOWS -> the words after "windows"
-transparency_of() { awk -v a="${1:-1}" 'BEGIN { printf "%d", (1 - a) * 100 + 0.5 }'; }   # transparency_of ALPHA -> a percent
+transparency_of() { LC_ALL=C awk -v a="${1:-1}" 'BEGIN { printf "%d", (1 - a) * 100 + 0.5 }'; }   # transparency_of ALPHA -> a percent
 
 # PANEL_PAD 0x0: the dialog draws the margins
 PANEL_KEYS="PANEL_SIZE PANEL_PAD PANEL_LOW PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED PANEL_INK PANEL_INK_URGENT PANEL_ATTENTION PANEL_FG"

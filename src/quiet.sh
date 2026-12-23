@@ -71,8 +71,8 @@ GRUB_DROPIN=etc/default/grub.d/zz-spark-shell-quiet.cfg
 CMDLINE_DROPIN=etc/cmdline.d/zz-spark-shell-quiet.conf
 LOADER_CONF=boot/loader/loader.conf
 BOOT_LOUD='"${SPARK_SHELL_BOOT_LOUD:-/run/spark-shell-boot-loud}"'
-grub_want() {
-    printf '%s\n' 'GRUB_TIMEOUT=0' 'GRUB_TIMEOUT_STYLE=hidden' "GRUB_CMDLINE_LINUX_DEFAULT=\"\$GRUB_CMDLINE_LINUX_DEFAULT $QUIET_WORDS\""
+grub_want() {   # hidden, and two seconds for a key: at 0 GRUB starts at once, and on UEFI it cannot see a Shift held before
+    printf '%s\n' 'GRUB_TIMEOUT=2' 'GRUB_TIMEOUT_STYLE=hidden' "GRUB_CMDLINE_LINUX_DEFAULT=\"\$GRUB_CMDLINE_LINUX_DEFAULT $QUIET_WORDS\""
 }
 rc_want() {
     printf '%s\n' '# spark-shell quiet boot on wrote these lines, spark-shell quiet boot off removes them' \
@@ -156,6 +156,7 @@ boot_apply() {
         need quiet "boot: the last rebuild failed, run it again (sudo)" && root_ready quiet && boot_rebuilt "$kind" && ok quiet "boot: quiet after a reboot"
         return 0
     fi
+    ! { { desktop_wanted || login_wanted; } && gpu_held quiet; } || return 0   # its words and the menu are the way back
     changes=$((changes + 1))
     case $shape in
         grub) need quiet "boot: GRUB drop-in /$GRUB_DROPIN; update-grub (sudo)" || return 0 ;;
@@ -179,7 +180,8 @@ boot_apply() {
             loader_timeout 0 ;;
     esac
     boot_rebuilt "$kind" || return 0
-    ok quiet "boot: quiet after a reboot (hold Shift or Space at boot for the menu)"
+    if [ "$kind" = uki ]; then ok quiet "boot: quiet after a reboot (hold Space at boot for the menu)"
+    else ok quiet "boot: quiet after a reboot (Esc in its first two seconds opens the menu)"; fi
 }
 boot_rebuilt() {   # boot_rebuilt grub|uki -- the rebuild, and for GRUB its artifact read back: grub.cfg carries the line
     boot_rebuild "$1" || return 1
