@@ -98,7 +98,7 @@ power_lock_wake() {   # on waking: with no lock up, the lock first, whatever the
 }
 power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
     case $1 in
-        lock) "$REPO/spark-shell" desktop lock || return 1; echo "locked" ;;
+        lock) "$REPO/spark-shell" desktop lock || return 1; echo "$(tl locked)" ;;
         suspend) power_sleeps || { echo "$(tl 'this machine cannot suspend')"; return 1; }
             _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
             power_lock_before || { echo "$(tl 'the desktop could not be locked, so the machine did not suspend')"; return 1; }   # locked on waking, or no suspend
@@ -123,7 +123,7 @@ power_act() {   # power_act ACTION [ARG] -> one line; lock once the dialog close
             printf 'unconfirmed\n' > "$TMP/action.status"
             wm_exec "$REPO/spark-shell desktop power lock" >/dev/null 2>&1 || { echo "$(tl 'could not lock')"; return 1; }
             : > "$TMP/opened"
-            _pal=0; while [ "$_pal" -lt 28 ]; do wm_lock_up && { rm -f "$TMP/action.status"; echo "locked"; return 0; }; sleep 0.25; _pal=$((_pal + 1)); done
+            _pal=0; while [ "$_pal" -lt 28 ]; do wm_lock_up && { rm -f "$TMP/action.status"; echo "$(tl locked)"; return 0; }; sleep 0.25; _pal=$((_pal + 1)); done
             echo "$(tl 'the lock did not come up')"; return 1 ;;
         suspend) power_now suspend > "$TMP/suspend.out" 2>&1 || { cat "$TMP/suspend.out"; return 1; }
             echo "$(tl 'back from suspend')" ;;

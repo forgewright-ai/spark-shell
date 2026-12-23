@@ -130,7 +130,7 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
                    else {row_kind: "choice", step: step([{shown: (if .auto == "*" then "all screens" else "automatic" end), sent: "auto"}] + [$on[] | .name as $p | {shown: (own as $d | called | if utf8bytelength <= 12 then . elif $d != "" and ($d | utf8bytelength) <= 12 and ([outs[] | select(own == $d)] | length) == 1 then $d else $p[0:12] end), sent: $p}];
                                     .screen; "display_touch"; {device: .id}; "screen"; ["back", "next"])} end) | row]
             + [minutes("idle"; "idle screen"; $idle; "display_idle"),
-               minutes("lock"; "lock"; $lock; "display_lock")])}
+               minutes("lock"; "lock screen"; $lock; "display_lock")])}
         | .short = [.rows[].id]' && _pdr=0 || _pdr=$?
     read_once_end; ROWS_READ=''
     return "$_pdr"
