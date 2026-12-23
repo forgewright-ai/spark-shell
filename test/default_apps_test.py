@@ -531,6 +531,22 @@ class Data(unittest.TestCase):
         self.assertIn(".content-blocking-category.selected", setup)
         self.assertNotRegex(setup, r"#45a1ff|rgba\(")
 
+    def test_the_account_hub_takes_the_palette(self):
+        """Thunderbird 153 ESR and later set up an account in the account hub, a shadow tree over the window with its
+        own light-dark roles and a light or dark picture behind its panel (accountHub.css, accountHubForms.css)."""
+        text = (REPO / "template/default-apps/thunderbird.userChrome.css").read_text(encoding="ascii")
+        hub = text[text.index("/* 13. the account hub"):]
+        self.assertIn("account-hub-container, .account-hub-dialog, account-hub-select {", hub)
+        self.assertIn(".account-hub-view { background-image: none !important; background-color: var(--sp-bg) !important;", hub)
+        for role in ("--hub-input-bg-color", "--hub-button-color", "--hub-button-background", "--hub-account-button-background",
+                     "--hub-account-button-border-color", "--hub-account-primary-button-color",
+                     "--hub-account-primary-button-background", "--hub-account-secondary-button-color", "--hub-close-button-color",
+                     "--hub-border-color", "--hub-select-color", "--hub-menulist-background-color", "--hub-menulist-label-color"):
+            self.assertRegex(hub, re.escape(role) + r": (var\(--sp-[a-z0-9]+\)|transparent) !important;", role)
+        for part in (".config-option.selected .config-title", ".config-option .config-title", ".notification-bar:is("):
+            self.assertIn(part, hub)
+        self.assertNotRegex(hub.split("*/", 1)[1], r"light-dark|#[0-9a-fA-F]{3,6}\b|url\(")
+
     def test_each_app_s_look_in_a_dark_and_a_light_palette(self):
         for colors in (DARK, LIGHT):
             dress = apps.Dress("thunderbird", REPO / "template/default-apps", dict(zip(("bg", "fg", "accent"), colors)), "")

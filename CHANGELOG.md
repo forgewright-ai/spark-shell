@@ -6,6 +6,7 @@
   It takes the new colors on its next start.
 - Thunderbird's account setup, add-ons and import pages follow the theme.
   Before, account setup showed a white page with dark fields and buttons.
+- Thunderbird's new-account dialog (the account hub) follows the theme.
 
 ## v0.235.1
 
