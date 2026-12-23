@@ -3267,8 +3267,50 @@ msgstr "sin dato de sincronización del reloj"
 msgid "changing the time zone needs system permission: run spark-shell desktop time zone at a terminal"
 msgstr "cambiar la zona horaria necesita permiso del sistema: ejecuta spark-shell desktop time zone en una terminal"
 
-msgid "time takes format, week or zone"
-msgstr "time admite format, week o zone"
+msgid "time takes format, week, zone, auto, date or time"
+msgstr "time admite format, week, zone, auto, date o time"
+
+msgid "no such date: %s"
+msgstr "esa fecha no existe: %s"
+
+msgid "no such time: %s"
+msgstr "esa hora no existe: %s"
+
+msgid "type the date as %s"
+msgstr "escribe la fecha como %s"
+
+msgid "type the time as %s"
+msgstr "escribe la hora como %s"
+
+msgid "the time is set automatically"
+msgstr "la hora se ajusta automáticamente"
+
+msgid "the time is set by hand"
+msgstr "la hora se ajusta a mano"
+
+msgid "set automatically"
+msgstr "ajustar automáticamente"
+
+msgid "no way to sync here"
+msgstr "no se puede sincronizar aquí"
+
+msgid "date"
+msgstr "fecha"
+
+msgid "this machine has no way to sync its clock"
+msgstr "esta máquina no puede sincronizar su reloj"
+
+msgid "setting the time needs system permission: run spark-shell desktop time at a terminal"
+msgstr "ajustar la hora necesita permiso del sistema: ejecuta spark-shell desktop time en una terminal"
+
+msgid "turn off set automatically first"
+msgstr "primero desactiva ajustar automáticamente"
+
+msgid "time set to %s"
+msgstr "hora ajustada a %s"
+
+msgid "no time zones on this machine"
+msgstr "no hay zonas horarias en esta máquina"
 
 msgid "choose an operation receipt"
 msgstr "elige un recibo de operación"
@@ -12005,6 +12047,21 @@ msgstr "¿Restaurar la unidad de red %s como estaba?"
 
 msgid "Set the time zone to %s?"
 msgstr "¿Cambiar la zona horaria a %s?"
+
+msgid "Set the time by hand?"
+msgstr "¿Ajustar la hora a mano?"
+
+msgid "Set the time automatically?"
+msgstr "¿Ajustar la hora automáticamente?"
+
+msgid "the clock syncs again"
+msgstr "el reloj se sincroniza de nuevo"
+
+msgid "Set the date to %s?"
+msgstr "¿Cambiar la fecha a %s?"
+
+msgid "Set the time to %s?"
+msgstr "¿Cambiar la hora a %s?"
 
 msgid "Delete the theme %s?"
 msgstr "¿Eliminar el tema %s?"

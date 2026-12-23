@@ -12,6 +12,9 @@
 - Thunderbird's account setup, add-ons and import pages follow the theme.
   Before, account setup showed a white page with dark fields and buttons.
 - Thunderbird's new-account dialog (the account hub) follows the theme.
+- The clock's time zone opens a list of every zone on the machine, with
+  the time there; type to narrow it. Turn off "set automatically" to type
+  the date and the time; undo sets it automatically again.
 
 ## v0.235.1
 
