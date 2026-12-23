@@ -14,13 +14,14 @@ list=/etc/apt/mirrors.txt
 [ -s "$list" ] || exit 0   # a row with no mirror list fetches as before
 try=0
 fetch() {   # fetch LIMIT -- one bounded download; LIMIT empty is none of our own
-    try=$((try + 1)); _t0=$(date +%s); _rc=0
-    if [ -n "$1" ]; then
-        timeout "$1" env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only "$@" >/dev/null 2>&1 || _rc=$?
+    try=$((try + 1)); _t0=$(date +%s); _rc=0; _lim=$1; shift   # the limit is the first word, never a package
+    if [ -n "$_lim" ]; then
+        timeout "$_lim" env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only "$@" >/tmp/apt-fetch.err 2>&1 || _rc=$?
     else
-        env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only "$@" >/dev/null 2>&1 || _rc=$?
+        env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq --download-only "$@" >/tmp/apt-fetch.err 2>&1 || _rc=$?
     fi
     _took=$(( $(date +%s) - _t0 ))
+    [ "$_rc" = 0 ] || [ "$_rc" = 124 ] || { echo "apt fetch: try $try ended $_rc, apt said:"; tail -5 /tmp/apt-fetch.err; }   # the install after says it again
     [ -z "${APT_FETCH_LOG:-}" ] || ls -l --time-style=+%s /var/cache/apt/archives/*.deb 2>/dev/null | awk '{ print $6, $7 }' > "$APT_FETCH_LOG/try$try" || :
 }
 drop() {   # drop -- the first mirror gone from the list, said with the seconds its try took

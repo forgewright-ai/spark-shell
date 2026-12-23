@@ -85,10 +85,13 @@ jobs:
           if [ -n "$THROTTLE" ]; then
               grep -qE '^apt fetch: dropped http://127\.0\.0\.1:8080/ubuntu/ after 24[0-9] s' /tmp/fetch/said || bad="$bad [the first try was not cut at 240 s]"
               [ -s /tmp/fetch/try1 ] || bad="$bad [nothing finished in the first try: nothing to reuse]"
+              ! grep -q '^apt fetch: try .* ended' /tmp/fetch/said || bad="$bad [a download failed, not cut]"
               missing=$(grep -vxF -f /tmp/fetch/try2 /tmp/fetch/try1 || :)
               [ -z "$missing" ] || bad="$bad [the second try fetched again or lost: $missing]"
           else
               ! grep -q '^apt fetch: dropped' /tmp/fetch/said || bad="$bad [a fast mirror was dropped]"
               grep -q '^apt fetch: 1 tries' /tmp/fetch/said || bad="$bad [more than one try at full speed]"
+              [ -s /tmp/fetch/try1 ] || bad="$bad [the download fetched no .deb at full speed]"
+              ! grep -q '^apt fetch: try .* ended' /tmp/fetch/said || bad="$bad [the download failed]"
           fi
           [ -z "$bad" ] && echo "apt proof (throttle '${THROTTLE}'): holds" || { echo "apt proof (throttle '${THROTTLE}'): FAILED$bad"; exit 1; }
