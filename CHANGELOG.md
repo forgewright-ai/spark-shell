@@ -5,6 +5,8 @@
 - The memory guard keeps the desktop's own programs after an update
   replaced their files while they run. It could stop the bar, the
   dialog or a terminal you built yourself until the next login.
+- on login hands the login screen its folder again when the first try
+  failed, so the screen keeps the account that signed in last.
 
 ## v0.234.3
 

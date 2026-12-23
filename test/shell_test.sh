@@ -11911,6 +11911,18 @@ else
     _ko=$(LC on login --yes 2>&1 || :)
     [ "$(grep -c 'pam_gnome_keyring' "$H/root/etc/pam.d/greetd")" = 2 ] && printf '%s\n' "$_ko" | grep -q '^Nothing to do$' \
         && ok "Void: on login again adds no second pair of keyring lines: Nothing to do" || bad "login keyring twice" "$_ko $(cat "$H/root/etc/pam.d/greetd")"
+    # login_state_apply alone, on a root that is no test's: a chown that failed is run again by the next on login, and a folder that is the account's is left
+    mkdir -p "$H/lst"; cat > "$H/lst.sh" <<'EOF'
+REPO=$1; S=$2; . "$REPO/src/login.sh"
+ROOT=''; LOGIN_STATE=${S#/}/state; LOGIN_ACCOUNT=no-such-account
+need() { :; }; login_root() { :; }; ok() { printf 'ok '; }; row() { printf 'todo '; }
+root_do() { echo "$1" >> "$S/log"; case $1 in chown) [ ! -e "$S/refused" ] ;; *) "$@" ;; esac; }
+: > "$S/refused"; login_state_apply; rm -f "$S/refused"; login_state_apply
+LOGIN_ACCOUNT=$(id -un); login_state_apply; paste -sd ' ' "$S/log"
+EOF
+    _ko=$(sh "$H/lst.sh" "$REPO" "$H/lst" 2>&1) || :
+    [ "$_ko" = 'todo ok mkdir chown mkdir chown' ] && ok "on login: a folder of the login screen left root's by a chown that failed is handed over by the next run; one that is the account's is left" || bad "login state chown again" "$_ko"
+    rm -rf "$H/lst" "$H/lst.sh"
     printf '#%%PAM-1.0\nauth include system-auth\n' > "$H/root/etc/pam.d/greetd"; printf '#%%PAM-1.0\nauth required pam_unix.so\nauth optional pam_gnome_keyring.so\n' > "$H/root/etc/pam.d/system-auth"
     rm -f "$le/keyring.pam" "$le/greeter.pam" "$H/root/etc/pam.d/greetd-greeter"
     _ko=$(LC on login --dry-run 2>&1 || :); _kd=$_ko; _ko=$(LC on login --yes 2>&1 || :)
