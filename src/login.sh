@@ -41,6 +41,7 @@ layout_portals() {
     fi
     theme_load
     portal_look
+    mousepad_settings on >/dev/null 2>&1 || :   # its settings need this bus: the first login after on desktop sets them
     vault_session   # the keyring answers on this session's bus too
     # the network drives saved to connect at login, from the keyring, in a process of their own: the network may come up late
     if ! netdrive_due; then :
@@ -515,9 +516,7 @@ render_all() {
     for rel in $RENDERED; do
         render_one "$REPO/template/$rel" "$HOME/$rel"
     done
-    micro_spell on
-    micro_settings_on
-    micro_notes_on
+    micro_hand_back scheme
     prompt_render
     if desktop_wanted; then desktop_apply; fi
 }

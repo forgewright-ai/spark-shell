@@ -64,9 +64,9 @@ WEB_APPS = {
 }
 
 
-UTILITIES = {"foot.desktop": "foot", "micro.desktop": "micro", "mpv.desktop": "mpv",
-             "io.mpv.mpv.desktop": "mpv", "micro-editor.desktop": "micro"}
-FIRST_APPS = ("firefox", "thunderbird", "foot", "micro", "mpv")
+UTILITIES = {"foot.desktop": "foot", "org.xfce.mousepad.desktop": "mousepad", "mpv.desktop": "mpv",
+             "io.mpv.mpv.desktop": "mpv", "mousepad.desktop": "mousepad"}
+FIRST_APPS = ("firefox", "thunderbird", "foot", "mousepad", "mpv")
 
 
 def first_pins(entries, browser, mail):

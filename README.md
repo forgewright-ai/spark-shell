@@ -329,6 +329,15 @@ takes such links. `spark-shell off desktop` removes the colors and
 leaves the apps, the profiles and what is in them. `DESKTOP_BROWSER` and
 `DESKTOP_MAIL` in the config say whether each is installed.
 
+## The editor
+
+`spark-shell on desktop` installs mousepad, with spelling and the
+dictionaries for English, Spanish and Brazilian Portuguese. Notes and
+text files open in it, with word wrap and spelling on. It wears your
+theme's colors and speaks the language you chose. An open mousepad
+takes a new theme or language when it starts again. `spark-shell off
+desktop` removes the colors and settings and leaves mousepad installed.
+
 ## Passwords and accounts
 
 Saved passwords live in the standard keyring (gnome-keyring's Secret
@@ -448,12 +457,6 @@ The settings live in `~/.config/spark-shell/config`. `config.example`
 lists every key with its default, and the commands write them.
 
 ## Language
-
-For notes and text files, micro checks spelling with the local aspell
-dictionary. Choose a language in settings, run `spark-shell on terminal`
-and reopen micro. To use another installed dictionary for one file, press
-Ctrl+e and enter `setlocal aspell.lang es` (or use `en` or `pt_BR`).
-Use `togglecheck` to turn checking on or off.
 
 Open **settings > language & region** to choose English, Spanish, Brazilian
 Portuguese or the system's language. Spark-shell reads `SPARK_LANG`, then

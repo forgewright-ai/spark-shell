@@ -11263,11 +11263,14 @@ msgstr "A tela não foi bloqueada"
 
 msgid "The machine woke with the session open. Super+Escape locks it."
 msgstr "A máquina acordou com a sessão aberta. Super+Escape bloqueia."
-msgid "could not set up micro for notes"
-msgstr "não foi possível configurar micro para notas"
+msgid "could not hand back what spark-shell set up for micro"
+msgstr "não foi possível devolver o que o spark-shell configurou para o micro"
 
-msgid "no editor here: spark-shell on installs micro, or set EDITOR in ~/.config/spark-shell/rc"
-msgstr "não há editor: spark-shell on instala o micro, ou defina EDITOR em ~/.config/spark-shell/rc"
+msgid "could not change mousepad's settings"
+msgstr "não foi possível mudar as configurações do mousepad"
+
+msgid "no editor here: spark-shell on desktop installs mousepad, or set EDITOR in ~/.config/spark-shell/rc"
+msgstr "não há editor: spark-shell on desktop instala o mousepad, ou defina EDITOR em ~/.config/spark-shell/rc"
 msgid "the notifications server did not answer: nothing changed"
 msgstr "o servidor de notificações não respondeu: nada mudou"
 
@@ -11583,14 +11586,11 @@ msgstr "ainda não há uma compilação de voz para esta máquina"
 msgid "spark-shell on sets up these parts of this machine:"
 msgstr "spark-shell on configura estas partes desta máquina:"
 
-msgid "could not set up spell checking in micro"
-msgstr "não foi possível configurar a verificação ortográfica no micro"
+msgid "your shell files and the prompt; Terminal.app's colors and font; Monaspace, %s"
+msgstr "seus arquivos do shell e o prompt; as cores e a fonte do Terminal.app; Monaspace, %s"
 
-msgid "your shell files, the prompt and micro; Terminal.app's colors and font; Monaspace, %s"
-msgstr "seus arquivos do shell, o prompt e micro; as cores e a fonte do Terminal.app; Monaspace, %s"
-
-msgid "your shell files, the prompt and micro in your colors; the console colors; Monaspace, %s"
-msgstr "seus arquivos do shell, o prompt e micro nas suas cores; as cores do console; Monaspace, %s"
+msgid "your shell files and the prompt in your colors; the console colors; Monaspace, %s"
+msgstr "seus arquivos do shell e o prompt nas suas cores; as cores do console; Monaspace, %s"
 
 msgid "spark-shell's own programs, about %s"
 msgstr "os programas próprios do spark-shell, cerca de %s"
@@ -12195,8 +12195,8 @@ msgstr "daqui só abre um endereço da web ou de e-mail"
 msgid "a link cannot attach a file to a mail"
 msgstr "um link não pode anexar um arquivo a um e-mail"
 
-msgid "%s, micro, mpv"
-msgstr "%s, micro, mpv"
+msgid "%s, mousepad, mpv"
+msgstr "%s, mousepad, mpv"
 
 msgid "firefox in the colors of your theme, its telemetry off"
 msgstr "firefox nas cores do seu tema, sem telemetria"

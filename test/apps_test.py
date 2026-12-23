@@ -85,12 +85,15 @@ class Contracts(unittest.TestCase):
 
     def test_first_pins_and_utilities(self):
         entries = [{"id": name + ".desktop"} for name in
-                   ("micro", "mpv", "foot", "firefox-esr", "net.thunderbird.Thunderbird", "footclient")]
+                   ("org.xfce.mousepad", "mpv", "foot", "firefox-esr", "net.thunderbird.Thunderbird", "footclient")]
         self.assertEqual(apps.first_pins(entries, True, True),
-                         ["firefox-esr", "net.thunderbird.Thunderbird", "foot", "micro", "mpv"])
-        self.assertEqual(apps.first_pins(entries, False, False), ["foot", "micro", "mpv"])
-        for name in ("foot", "micro", "mpv"):
+                         ["firefox-esr", "net.thunderbird.Thunderbird", "foot", "org.xfce.mousepad", "mpv"])
+        self.assertEqual(apps.first_pins(entries, False, False), ["foot", "org.xfce.mousepad", "mpv"])
+        for name in ("foot", "mpv"):
             self.assertEqual(apps.menu_entry(name + ".desktop", "Localized", ["System"]), (name, ["Utility", "System"]))
+        for launcher in ("org.xfce.mousepad", "mousepad"):
+            self.assertEqual(apps.menu_entry(launcher + ".desktop", "Mousepad", ["System"]), ("mousepad", ["Utility", "System"]))
+        self.assertNotIn("micro", apps.FIRST_APPS)
 
     def test_invalid_requests_are_data_errors(self):
         for data in ([], "text", 3, None):

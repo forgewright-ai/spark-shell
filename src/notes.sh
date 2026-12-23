@@ -3,7 +3,7 @@
 # folders and the files; notes keeps the floor and its check, a new note, the short form, the search group and the
 # four tools. A note is named by its path under the notes folder, its title is its file name
 # sets: NOTES_DIR
-# reads: NL PANEL_SEP REPO TMP
+# reads: NL PANEL_SEP TMP
 NOTES_DIR=$HOME/notes
 notes_floor_make() {   # -> the notes folder there: made 0700 when missing, never changed when it is; false with the line when its name is taken by no folder
     [ ! -d "$NOTES_DIR" ] || return 0   # a link to a folder is one too
@@ -49,13 +49,12 @@ note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in t
 notes_act() {   # notes_act new|open|add|find [ARG] -- a note's step, from a row, a tool or the terminal; new makes it in NOTES_FOLDER when set
     case $1 in
         new) wm_up && ! editor_pick >/dev/null && { editor_none_said; echo; return 1; }   # no editor: no empty file left behind
-            # The managed editor owns its draft until the session ends. An explicit editor keeps its own workflow.
-            if wm_up && [ -z "${EDITOR:-}" ] && [ "$(editor_pick)" = micro ] && command -v python3 >/dev/null 2>&1; then
+            # mousepad opens a path not made yet as an empty draft, made at its first save: a note left unwritten leaves no file
+            if wm_up && editor_is_mousepad; then
                 notes_floor_make || return 1
                 _nd=$(notes_floor_ok "${NOTES_FOLDER:-.}") && [ -d "$_nd" ] || return 1
-                case $_nd$REPO in *[,\;\'\"]*) echo "$(tl 'the folder name cannot be passed to the terminal')"; return 1 ;; esac
-                wm_exec "$(term_run "python3 -I '$REPO/lib/micro_notes.py' blank '$_nd'")" >/dev/null 2>&1 || { echo "$(tl 'could not open %s' 'micro')"; return 1; }
-                : > "$TMP/opened"; echo "$(tl 'new note')"; return 0
+                _nn="$(date '+%Y-%m-%d %H%M').md"; [ ! -e "$_nd/$_nn" ] && [ ! -L "$_nd/$_nn" ] || _nn=$(files_free "$_nd" "$_nn" file)
+                note_open_file "$_nd/$_nn" "$_nn"; return
             fi
             _f=$(notes_new_file "${NOTES_FOLDER:-}" "$(date '+%Y-%m-%d %H%M').md") || { echo "$_f"; return 1; }
             note_open_file "$_f" "${_f##*/}" ;;

@@ -156,7 +156,7 @@ theme_fixture() {   # theme_fixture ACCENT [MUTED] -- a theme.env as today's spa
         done
     } > "$HOME/.config/spark/theme.env"
 }
-RENDERS=".config/starship.toml .config/spark-shell/sgr.sh .config/micro/colorschemes/spark-shell.micro"
+RENDERS=".config/starship.toml .config/spark-shell/sgr.sh"
 
 SH=$REPO/spark-shell
 SPARK_SHELL_MOVED=1; export SPARK_SHELL_MOVED   # a plain on never moves the tree under test to a release; the update section's clones are moved
@@ -453,7 +453,7 @@ else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
-    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py|-I*/lib/micro_notes.py|-I*/lib/micro_spell.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
+    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py|-I*/lib/micro_hand_back.py|-I*/lib/mousepad_look.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
     cat > "$H/lx/systemctl" <<'EOF'
 #!/bin/sh
 st=${SPARK_SHELL_ROOT:-$HOME/root}/units
@@ -817,12 +817,6 @@ for rel in $RENDERS; do
     plain "$HOME/$rel" && ok "on: $rel is plain (no hex, ASCII)" || bad "on: $rel not plain" "$(grep -nE '#[0-9a-fA-F]{6}' "$HOME/$rel" | head -2)"
 done
 
-# micro wears the terminal's colors (the owner, 2026-12-13): a scheme of the sixteen names and the default ground, never
-# a color by value, named in a settings.json on made where there was none
-_mcs=$HOME/.config/micro/colorschemes/spark-shell.micro
-_mcbad=$(awk -F'"' '/^color-link / { n = split($2, w, /[ ,]+/); for (i = 1; i <= n; i++) if (w[i] !~ /^(default|bold|underline|italic|reverse|(bright)?(black|red|green|yellow|blue|magenta|cyan|white))$/) print NR ": " w[i] }' "$_mcs" 2>&1)
-[ -s "$_mcs" ] && [ -z "$_mcbad" ] && [ "$(grep -c '^color-link ' "$_mcs")" -ge 30 ] && [ "$(jq -r .colorscheme "$HOME/.config/micro/settings.json")" = spark-shell ] \
-    && ok "on: micro wears the terminal's sixteen colors: a scheme with no color by value, named in the settings.json on made" || bad "micro scheme" "$_mcbad | $(cat "$HOME/.config/micro/settings.json" 2>&1)"
 grep -q "EDITOR\|editor = " "$REPO/template/linux/.bashrc" "$REPO/template/macos/.zshrc" && bad "an editor is still configured" || ok "templates: no EDITOR, no git editor"
 # the window's title hook joins the hooks before it with one ';': zoxide 0.9 (Debian 13) ends its own with one, and
 # a second made every prompt say "syntax error near unexpected token ;;"
@@ -999,9 +993,6 @@ fi
 printf '%s\n' "$_offdry" | grep -qxF "would  rc           $HOME/.local/bin/spark-shell" && [ ! -e "$HOME/.local/bin/spark-shell" ] && [ ! -L "$HOME/.local/bin/spark-shell" ] \
     && ok "off: spark-shell's link on PATH is handed back, and off --dry-run says it would be" || bad "off PATH link" "$(ls -la "$HOME/.local/bin/spark-shell" 2>&1) | $(printf '%s\n' "$_offdry" | grep 'local/bin')"
 [ ! -e "$HOME/.config/spark-shell/sgr.sh" ] && ok "off: sgr.sh is gone (the prompt goes plain)" || bad "sgr removal"
-printf '%s\n' "$_offdry" | grep -q "^would  restore .*micro/settings.json -- removed (spark-shell made it)" \
-    && [ ! -e "$HOME/.config/micro/settings.json" ] && [ ! -e "$HOME/.config/micro/colorschemes/spark-shell.micro" ] \
-    && ok "off: micro's settings.json and scheme that on made are gone, and off --dry-run says so" || bad "off micro" "$(ls -R "$HOME/.config/micro" 2>&1)"
 printf '%s\n' "$out" | grep -q 'packages stay installed' && ok "off: packages stay, said so" || bad "off closing" "$out"
 
 # a second backup never takes the first's place: .bak stays the file off hands back, a later one sits beside it by its time
@@ -1021,78 +1012,39 @@ sh "$SH" off >/dev/null
 [ "$(cat "$HOME/.config/spark-shell/sgr.sh")" = 'first of mine' ] && ok "off: the first .bak comes back, the file you had before spark-shell" || bad "off first backup" "$(ls -la "$HOME"/.config/spark-shell/sgr.sh* 2>&1)"
 
 fresh
-# No editor or network. Read the installed copy, then check a language change and an edit.
-_spell=$HOME/.config/micro/plug/aspell
-_receipt=$H/spell-state
-_spell_run() { python3 -I "$REPO/lib/micro_spell.py" "$1" "$_spell" "$_receipt" "$2" debian; }
-if [ ! -e "$_spell" ]; then
-    mkdir -p "$H/tamper/lib" "$H/tamper/vendor/micro"
-    cp "$REPO/lib/micro_spell.py" "$H/tamper/lib/"
-    printf 'bad' > "$H/tamper/vendor/micro/micro-aspell-plugin-1.3.0.zip"
-    if python3 -I "$H/tamper/lib/micro_spell.py" on "$_spell" "$_receipt" en debian || [ -e "$_spell" ]; then
-        bad "micro: modified archive accepted"
-    else ok "micro: damaged archive refused before install"; fi
-    _spell_run on pt_BR >/dev/null
-    grep -qF '"lang", "pt_BR"' "$_spell/aspell.lua" && grep -qF 'check == "auto" and prose(buf)' "$_spell/aspell.lua" &&
-        grep -qF 'ft == "markdown"' "$_spell/aspell.lua" && grep -qF 'match("%.txt$")' "$_spell/aspell.lua" &&
-        [ -s "$_spell/LICENSE" ] && ok "micro: the verified plugin checks prose" || bad "micro spelling"
-    _spell_run on es >/dev/null
-    grep -qF '"lang", "es"' "$_spell/aspell.lua" && ok "micro: a new language reaches spelling" || bad "micro spelling switch"
-    _spell_run off es >/dev/null
-    [ ! -e "$_spell" ] && ok "micro: unmodified plugin removed" || bad "micro spelling off"
-    _spell_run on en >/dev/null
-    echo '-- mine' >> "$_spell/aspell.lua"
-    _spell_run off en >/dev/null
-    grep -qx -- '-- mine' "$_spell/aspell.lua" && ok "micro: edited plugin preserved" || bad "micro spelling edited"
-fi
-_dicts=$(. "$REPO/src/packages.sh"; for _fam in debian arch void fedora opensuse; do
-    for _lang in en pt_BR es; do printf '%s/' "$(spell_dictionary "$_fam" "$_lang")"; done
-done)
-[ "$_dicts" = 'aspell-en/aspell-pt-br/aspell-es/aspell-en/aspell-pt/aspell-es/aspell-en/aspell-pt_BR//aspell-en/aspell-pt_BR/aspell-es/aspell-en/aspell-pt_BR/aspell-es/' ] &&
-    ok "spell dictionaries: five families, three languages, local Spanish on Void" || bad "spell dictionaries" "$_dicts"
-
-# micro's settings of your own: on adds its colorscheme to a file that names none, and off takes back that line alone; a
-# colorscheme of yours is never touched, by on or by off
-fresh
+# an install from before v0.236, micro set up as on set it up then: on hands back each piece while it is as on left it,
+# says so, and keeps micro's folder; a second on finds nothing. The cases of each piece: test/editor_test.py
 theme_fixture '#ff5555'
-mkdir -p "$HOME/.config/micro"; printf '{\n    "tabsize": 4\n}\n' > "$HOME/.config/micro/settings.json"
-sh "$SH" on terminal --yes >/dev/null
-_mc1=$(jq -c -S 'del(.["ft:markdown"], .["ft:text"], .["ft:txt"])' "$HOME/.config/micro/settings.json")
-sh "$SH" off >/dev/null
-_mc2=$(jq -c -S . "$HOME/.config/micro/settings.json")
-printf '{"colorscheme": "monokai", "tabsize": 2}\n' > "$HOME/.config/micro/settings.json"
-_mco=$(sh "$SH" on terminal --yes)
-_mc3=$(jq -c -S 'del(.["ft:markdown"], .["ft:text"], .["ft:txt"])' "$HOME/.config/micro/settings.json")
-sh "$SH" off >/dev/null
-_mc4=$(jq -c -S . "$HOME/.config/micro/settings.json")
-[ "$_mc1" = '{"colorscheme":"spark-shell","tabsize":4}' ] && [ "$_mc2" = '{"tabsize":4}' ] && [ "$_mc3" = '{"colorscheme":"monokai","tabsize":2}' ] && [ "$_mc4" = "$_mc3" ] \
-    && printf '%s\n' "$_mco" | grep -q 'micro keeps your colorscheme, monokai' \
-    && ok "on and off: micro's settings.json of yours gets the colorscheme line and loses that alone; a colorscheme of yours is left, by both" || bad "micro settings of yours" "$_mc1 | $_mc2 | $_mc3 | $_mc4"
-_settings=$HOME/.config/micro/settings.json
-_plugin=$HOME/.config/micro/plug/sparknotes/sparknotes.lua
-printf '%s\n' '{"ft:go":{"ruler":true}}' > "$_settings"
-sh "$SH" on terminal --yes >/dev/null
-jq -e '."ft:markdown" == {softwrap:true,wordwrap:true,ruler:false,savecursor:true,saveundo:true,diffgutter:false,colorcolumn:0}
-    and ."ft:text" == ."ft:markdown" and ."ft:txt" == ."ft:text" and ."ft:go" == {ruler:true}
-    and (has("autosave") or has("ruler") | not)' "$_settings" >/dev/null &&
-    grep -qx 'local seconds = 4' "$_plugin" && grep -q 'b:SetOption("softwrap", "true")' "$_plugin" &&
-    ok "micro: prose options and timer, code unchanged" || bad "micro prose" "$(cat "$_settings")"
-sh "$SH" off >/dev/null
-[ "$(jq -c . "$_settings")" = '{"ft:go":{"ruler":true}}' ] && [ ! -f "$_plugin" ] && ok "micro: undo prose defaults" || bad "micro off"
-printf '%s\n' '{"autosave":0,"softwrap":false,"ft:markdown":{"ruler":true}}' > "$_settings"
-sh "$SH" on terminal --yes >/dev/null
-jq -e '."ft:markdown".ruler and (."ft:text" | has("softwrap") | not)' "$_settings" >/dev/null &&
-    grep -qx 'local seconds = 0' "$_plugin" && ok "micro: personal choices win" || bad "micro overrides"
-sh "$SH" off >/dev/null
-# a settings.json that is a link, into dotfiles or to nothing, is never written through (red on #258)
-printf '{"tabsize": 8}\n' > "$HOME/dotfiles-micro.json"
-ln -sf "$HOME/dotfiles-micro.json" "$HOME/.config/micro/settings.json"
-sh "$SH" on terminal --yes >/dev/null
-_mcl=$(cat "$HOME/dotfiles-micro.json")
-rm -f "$HOME/.config/micro/settings.json"; ln -s "$HOME/gone-micro.json" "$HOME/.config/micro/settings.json"
-sh "$SH" on terminal --yes >/dev/null
-[ "$_mcl" = '{"tabsize": 8}' ] && [ ! -e "$HOME/gone-micro.json" ] && [ -L "$HOME/.config/micro/settings.json" ] \
-    && ok "on: micro's settings.json as a link, to a file or to nothing, is left as it is: nothing written through it" || bad "micro settings link" "$_mcl | $(ls -la "$HOME"/gone-micro.json 2>&1)"
+_mcd=$HOME/.config/micro; _mst=$XDG_STATE_HOME/spark-shell
+_mcsum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+mkdir -p "$_mcd/colorschemes" "$_mcd/plug/sparknotes" "$_mcd/plug/aspell" "$_mst"
+printf '# rendered by spark-shell from templates/.config/micro/colorschemes/spark-shell.micro\ncolor-link default "default,default"\n' > "$_mcd/colorschemes/spark-shell.micro"
+printf '{\n    "colorscheme": "spark-shell",\n    "ft:markdown": {"softwrap": true, "wordwrap": true}\n}\n' > "$_mcd/settings.json"
+echo file > "$_mst/micro.settings"
+printf -- '-- sparknotes\n' > "$_mcd/plug/sparknotes/sparknotes.lua"
+printf '{"added": {"ft:markdown": {"new": true, "keys": ["softwrap", "wordwrap"]}}, "plugin": "%s"}\n' "$(_mcsum "$_mcd/plug/sparknotes/sparknotes.lua")" > "$_mst/micro.notes"
+printf -- '-- aspell\n' > "$_mcd/plug/aspell/aspell.lua"
+printf '{"aspell.lua": "%s"}\n' "$(_mcsum "$_mcd/plug/aspell/aspell.lua")" > "$_mst/micro.aspell"
+_mcy=$(sh "$SH" on terminal --dry-run 2>&1)
+_mco=$(sh "$SH" on terminal --yes 2>&1)
+_mcn=$(sh "$SH" on terminal --yes 2>&1)
+printf '%s\n' "$_mcy" | grep -q "^would  restore .*micro/settings.json -- removed (spark-shell made it)" \
+    && printf '%s\n' "$_mco" | grep -q "restore .*micro/plug/aspell -- removed (spark-shell made it)" \
+    && [ ! -e "$_mcd/settings.json" ] && [ ! -e "$_mcd/colorschemes/spark-shell.micro" ] && [ ! -e "$_mcd/plug/aspell" ] && [ ! -e "$_mcd/plug/sparknotes" ] \
+    && [ -d "$_mcd" ] && [ ! -e "$_mst/micro.settings" ] && [ ! -e "$_mst/micro.notes" ] && [ ! -e "$_mst/micro.aspell" ] && ! printf '%s\n' "$_mcn" | grep -q '\.config/micro' \
+    && ok "on, after an update: what spark-shell set up for micro is handed back, said first by --dry-run; micro's folder stays; a second on says nothing of micro" \
+    || bad "micro hand-back" "$(ls -R "$_mcd" "$_mst" 2>&1) | $(printf '%s\n' "$_mco" | grep micro)"
+# a settings.json of yours keeps all but the line on added; your own colorscheme, and a link, are left as they are
+mkdir -p "$_mcd"; printf '{"colorscheme": "spark-shell", "tabsize": 4}\n' > "$_mcd/settings.json"; echo key > "$_mst/micro.settings"
+sh "$SH" on terminal --yes >/dev/null 2>&1
+_mc1=$(jq -c -S . "$_mcd/settings.json")
+printf '{"colorscheme": "monokai"}\n' > "$_mcd/settings.json"; echo key > "$_mst/micro.settings"
+sh "$SH" off >/dev/null 2>&1
+_mc2=$(jq -c -S . "$_mcd/settings.json")
+printf '{"colorscheme": "spark-shell"}\n' > "$HOME/dotfiles-micro.json"; rm -f "$_mcd/settings.json"; ln -s "$HOME/dotfiles-micro.json" "$_mcd/settings.json"; echo file > "$_mst/micro.settings"
+sh "$SH" on terminal --yes >/dev/null 2>&1
+[ "$_mc1" = '{"tabsize":4}' ] && [ "$_mc2" = '{"colorscheme":"monokai"}' ] && [ -L "$_mcd/settings.json" ] && [ "$(jq -c . "$HOME/dotfiles-micro.json")" = '{"colorscheme":"spark-shell"}' ] \
+    && ok "on and off: micro's settings.json of yours loses the colorscheme line alone; your own colorscheme and a link stay" || bad "micro settings of yours" "$_mc1 | $_mc2 | $(ls -la "$_mcd")"
 
 # off removes nothing of yours (v0.153.1), as on does not: a render you changed since is kept beside it by its time, then
 # the file from before comes back; so is a file of your own that stands where a render was
@@ -6233,27 +6185,27 @@ out=$(unset TZ; SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes 2
 rm -f "$HOME/swaymsg.log"; out=$(SWAYSOCK=$H/sock EDITOR=true PATH="$H/lx:$PATH" sh "$SH" notes jabra </dev/null 2>&1)
 [ "$out" = 'opened jabra.md' ] && grep -qxF -- "-- exec foot -e true '$(realpath "$HOME")/notes/jabra.md'" "$HOME/swaymsg.log" && ok "spark-shell notes NAME: away from a terminal, the note opens in the desktop's" || bad "notes open command" "$out"
 # a fresh machine with no editor (the first Arch install of 2026-12-13): a new note makes no file and says what to do;
-# with micro on PATH and no EDITOR the note opens in micro (EDITORS_PLAIN, micro first)
-_ne=''; _nep=$H/noeditor; mkdir -p "$_nep/micro"
+# with mousepad the system's text application, the note opens in it at a path not made yet: an unwritten note leaves
+# no file. The entry's env words reach the exec (mousepad's language)
+_ne=''; _nep=$H/noeditor; mkdir -p "$_nep/mp"
 for _d in /usr/local/bin /usr/bin /bin; do for _x in "$_d"/*; do _b=${_x##*/}
-    case $_b in vi|vim|vim.*|nvi|nvim|ex|view|nano|rnano|micro|xdg-mime|ed|emacs*|mg|jed|joe|kak|hx|helix) continue ;; esac
+    case $_b in vi|vim|vim.*|nvi|nvim|ex|view|nano|rnano|micro|mousepad|xdg-mime|ed|emacs*|mg|jed|joe|kak|hx|helix) continue ;; esac
     [ -x "$_x" ] && [ ! -e "$_nep/$_b" ] && ln -s "$_x" "$_nep/$_b"; done; done
-printf '#!/bin/sh\nexit 0\n' > "$_nep/micro/micro"; chmod +x "$_nep/micro/micro"
+printf '#!/bin/sh\nexit 0\n' > "$_nep/mp/mousepad"
+printf '#!/bin/sh\n[ "$*" = "query default text/plain" ] && echo org.xfce.mousepad.desktop\n' > "$_nep/mp/xdg-mime"; chmod +x "$_nep/mp/mousepad" "$_nep/mp/xdg-mime"
 _nec=$(find "$HOME/notes" -name '*.md' | grep -c .)
 ( unset EDITOR VISUAL; SWAYSOCK=$H/sock PATH="$H/lx:$_nep"; export SWAYSOCK PATH; mcp notes "$(call 1 notes_new)" )
-ans 1 | jq -r '.result.content[0].text' | grep -qF 'no editor here: spark-shell on installs micro' && [ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] \
+ans 1 | jq -r '.result.content[0].text' | grep -qF 'no editor here: spark-shell on desktop installs mousepad' && [ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] \
     || _ne="$_ne [none: $(ans 1 | head -c 300) $_nec $(find "$HOME/notes" -name '*.md' | grep -c .)]"
+mkdir -p "$XDG_DATA_HOME/applications"
+printf '[Desktop Entry]\nName=Mousepad\nExec=env LANGUAGE=pt_BR mousepad %%U\nTerminal=false\nType=Application\n' > "$XDG_DATA_HOME/applications/org.xfce.mousepad.desktop"
 rm -f "$HOME/swaymsg.log"
-( unset EDITOR VISUAL; SWAYSOCK=$H/sock PATH="$H/lx:$_nep/micro:$_nep"; export SWAYSOCK PATH; mcp notes "$(call 1 notes_new)" )
-grep -qxF -- "-- exec foot -e python3 -I '$REPO/lib/micro_notes.py' blank '$(realpath "$HOME")/notes'" "$HOME/swaymsg.log" || _ne="$_ne [micro: $(ans 1 | head -c 300) $(cat "$HOME/swaymsg.log" 2>&1)]"
-PATH="$_nep/micro:$PATH" "$fixture_python" -I "$REPO/lib/micro_notes.py" blank "$HOME/notes"
-[ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] || _ne="$_ne [empty draft left behind]"
-printf '%s\n' '#!/bin/sh' '[ "$SPARK_NOTES_FILE" = "$1" ] && echo written > "$1"' > "$_nep/micro/micro"
-PATH="$_nep/micro:$PATH" "$fixture_python" -I "$REPO/lib/micro_notes.py" blank "$HOME/notes"
-grep -qx written "$HOME"/notes/*.md || _ne="$_ne [draft not saved]"
-find "$HOME/notes" -maxdepth 1 -name '[0-9][0-9][0-9][0-9]-*.md' -newer "$_nep/micro/micro" -exec rm -f {} +
-rm -rf "${_nep:?}"
-[ -z "$_ne" ] && ok "a new note with no editor here: no file made, the row names spark-shell on, which installs micro; with micro on PATH and no EDITOR, the note opens in micro" || bad "no editor" "$_ne"
+( unset EDITOR VISUAL; SWAYSOCK=$H/sock PATH="$H/lx:$_nep/mp:$_nep"; export SWAYSOCK PATH; mcp notes "$(call 1 notes_new)" )
+grep -q -- "^-- exec env LANGUAGE=pt_BR mousepad '$(realpath "$HOME")/notes/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9]*\.md'$" "$HOME/swaymsg.log" \
+    || _ne="$_ne [mousepad: $(ans 1 | head -c 300) $(cat "$HOME/swaymsg.log" 2>&1)]"
+[ "$(find "$HOME/notes" -name '*.md' | grep -c .)" = "$_nec" ] || _ne="$_ne [a draft file made before mousepad saved one]"
+rm -rf "${_nep:?}" "$XDG_DATA_HOME/applications/org.xfce.mousepad.desktop"
+[ -z "$_ne" ] && ok "a new note with no editor here: no file made, the row names spark-shell on desktop, which installs mousepad; in mousepad the note opens at a path made at its first save, in the entry's language" || bad "no editor" "$_ne"
 rc=0; out=$(sh "$SH" notes nothing like it 2>&1) || rc=$?; [ "$rc" = 1 ] && [ "$out" = 'spark-shell notes: no note is called nothing like it in ~/notes (spark-shell notes lists them)' ] && ok "spark-shell notes NAME: no such note, refused" || bad "notes refuse" "rc=$rc $out"
 out=$(sh "$SH" reminders add tomorrow 7:30pm feed the cat 2>&1); [ "$out" = 'reminder tomorrow 19:30 feed the cat' ] && ok "spark-shell reminders add: the day, the time, the words" || bad "reminders add command" "$out"
 out=$(sh "$SH" reminders 2>&1); printf '%s\n' "$out" | grep -q '^tomorrow$' && printf '%s\n' "$out" | grep -q '^  19:30  *feed the cat$' && printf '%s\n' "$out" | grep -q '^later$' \
@@ -6337,7 +6289,7 @@ rc=0; out=$(printf 'n\n' | A on 2>&1) || rc=$?
     && ok "screen: a plain on shows the parts as rows; a word that is no row's number is named and refused; no answer stops it (exit 1)" || bad "screen refused word" "rc=$rc $out"
 printf '%s\n' "$out" | grep -q '^  1 \[x\] terminal  ' && printf '%s\n' "$out" | grep -q '^  2 \[x\] desktop  ' && printf '%s\n' "$out" | grep -q '^  3 \[x\] login screen  ' \
     && printf '%s\n' "$out" | grep -qx '  6     local AI        cannot be had yet' && printf '%s\n' "$out" | grep -qx "  7     the AI's voice  cannot be had yet" \
-    && printf '%s\n' "$out" | grep -q '^  utilities  *foot, micro, mpv$' \
+    && printf '%s\n' "$out" | grep -q '^  utilities  *foot, mousepad, mpv$' \
     && printf '%s\n' "$out" | grep -qx '  8 \[x\] web             firefox in the colors of your theme, its telemetry off' && printf '%s\n' "$out" | grep -q '^  9 \[x\] web             thunderbird in the colors of your theme, its' \
     && printf '%s\n' "$out" | grep -qx '  password     one password (sudo)' && printf '%s\n' "$out" | grep -qx '  way back     spark-shell off puts back what this run sets up; packages stay' \
     && printf '%s\n' "$out" | grep -q '^  in all       about [0-9]* MB to fetch, the packages aside$' && [ "$(printf '%s\n' "$out" | sed '/^A number and Enter/,$d' | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] \
@@ -6474,10 +6426,10 @@ else printf '%s\n' "$out" | grep -q '^  packages' && bad "warning: a packages ro
 # not outrank the file of the release that runs now
 rc=0; out3=$(printf 'n\n' | PKG_DESKTOP='stale-one stale-two' A on desktop 2>&1) || rc=$?
 [ -z "$pk" ] || { printf '%s\n' "$out3" | grep -q "^  packages     ${pk%% *} " && ! printf '%s\n' "$out3" | grep -q 'stale-one' && ok "packages: the family's file decides, not a list the session exported before an update" || bad "stale package list" "$out3"; }
-ps=$(sed -n 's/^PKG_SOUND=//p' "$REPO/distro/void.env")
+ps=$(sed -n 's/^PKG_SOUND=//p' "$REPO/distro/void.env"); pe=$(sed -n 's/^PKG_EDITOR=//p' "$REPO/distro/void.env")
 rc=0; out=$(printf 'n\n' | A on desktop 2>&1) || rc=$?
-[ "$(printf '%s\n' "$out" | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '^               [a-z]')" -ge 1 ] && printf '%s\n' "$out" | sed -n '/^  packages /,/^  [a-z]/p' | tr '\n' ' ' | sed 's/  */ /g' | grep -q "${ps##* } firefox thunderbird (sudo) " \
-    && ok "warning: a long package list (Void's own) wraps under its column, within 80" || bad "warning wrap" "$out"
+[ "$(printf '%s\n' "$out" | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '^               [a-z]')" -ge 1 ] && printf '%s\n' "$out" | sed -n '/^  packages /,/^  [a-z]/p' | tr '\n' ' ' | sed 's/  */ /g' | grep -q "${ps##* } firefox thunderbird $pe (sudo) " \
+    && ok "warning: a long package list (Void's own, the browser, the mail app and the editor's) wraps under its column, within 80" || bad "warning wrap" "$out"
 # y and --yes go ahead; --dry-run never asks
 printf 'ID=fixture\n' > "$H/os-release"
 rc=0; out=$(printf '2\n3\n\ny\n' | A on 2>&1) || rc=$?
@@ -12217,10 +12169,16 @@ fi
     && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"
 keys_bad=''
 for f in "$REPO"/distro/*.env; do
-    [ "$(grep -o '^[A-Z_]*=' "$f" | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= PKG_BROWSER= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_LOGIN= PKG_MAIL= PKG_SHELL= PKG_SOUND= PM=' ] || keys_bad="$keys_bad ${f##*/}"
+    [ "$(grep -o '^[A-Z_]*=' "$f" | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= PKG_BROWSER= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_EDITOR= PKG_LOGIN= PKG_MAIL= PKG_SHELL= PKG_SOUND= PM=' ] || keys_bad="$keys_bad ${f##*/}"
     grep -q '^PKG_DESKTOP=.*\(librsvg\|rsvg-convert\)' "$f" || keys_bad="$keys_bad ${f##*/}:rsvg"
 done
-[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same ten keys in each, every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
+[ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same eleven keys in each, every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
+# the editor of each family: mousepad and a dictionary of each language (CI asks each family's index for every name);
+# micro and aspell are no family's own any more
+_pe=$(for _fam in arch debian fedora opensuse void; do printf '%s:%s/' "$_fam" "$(sed -n 's/^PKG_EDITOR=//p' "$REPO/distro/$_fam.env")"; done)
+[ "$_pe" = 'arch:mousepad gspell dconf hunspell-en_us hunspell-es_es aspell-pt/debian:mousepad hunspell-en-us hunspell-pt-br hunspell-es/fedora:mousepad dconf hunspell-en-US hunspell-pt-BR hunspell-es-ES/opensuse:mousepad mousepad-lang dconf myspell-en_US myspell-pt_BR myspell-es/void:mousepad dconf hunspell-en hunspell-pt_BR hunspell-es/' ] \
+    && ! grep -q '^PKG_[A-Z]*=.*\(micro\|aspell-en\)' "$REPO"/distro/*.env && ! grep -q 'micro\|aspell' "$REPO/distro/brewfile" \
+    && ok "distro/*.env: the editor's packages, mousepad with three languages' dictionaries in each family; micro is installed by none" || bad "editor packages" "$_pe"
 ! grep -v '^#' "$REPO/template/login/sway.conf" | grep -q fullscreen && grep -q '^gaps outer 0$' "$REPO/template/login/sway.conf" && grep -q '^alpha=0.0$' "$REPO/template/login/foot.ini" \
     && ok "template/login: the window fills the screen tiled, never fullscreen (foot draws a fullscreen background solid), clear over the wallpaper" || bad "login sway fullscreen"
 sw=$(grep ' idle ' "$REPO/template/login/sway.conf"); [ "$sw" = "exec /@LOGIN_LIB@/spark-dialog idle --timeout 300 'swaymsg \"output * power off\"' --resume 'swaymsg \"output * power on\"'" ] && ! grep -q swayidle "$REPO/template/login/sway.conf" \
@@ -16250,6 +16208,17 @@ st=0; out=$(L desktop home --file "$HOME/none.png" 2>&1) || st=$?
 [ "$st" -eq 1 ] && [ "$out" = "spark-shell desktop: $HOME/none.png is not a file" ] && ok "desktop home --file: a path that is no file is refused, one line, exit 1" || bad "home --file none" "st=$st $out"
 st=0; out=$(L desktop home --file "$(printf '%s/a\033b.png' "$HOME")" 2>&1) || st=$?
 [ "$st" -eq 1 ] && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$out" | grep -q 'control character' && ok "desktop home --file: a name with a control character is refused" || bad "home --file control" "st=$st $out"
+# mousepad, the editor, where installed: on desktop renders its style scheme from the palette, its entry started in the
+# language chosen, text and markdown opened in it; off desktop takes all three and leaves mousepad's own entry
+mkdir -p "$H/root/usr/share/applications"; printf '[Desktop Entry]\nName=Mousepad\nExec=mousepad %%U\nType=Application\nMimeType=text/plain;\n' > "$H/root/usr/share/applications/org.xfce.mousepad.desktop"
+printf 'DESKTOP=sway\nLANG_UI=pt_BR\n' > "$HOME/.config/spark-shell/config"; rm -f "$pm"
+L on terminal --yes >/dev/null 2>&1 || :
+ms=$HOME/.local/share/gtksourceview-4/styles/spark-shell.xml; me=$HOME/.local/share/applications/org.xfce.mousepad.desktop
+grep -q '^<!-- rendered by spark-shell' "$ms" 2>/dev/null && grep -q '<style-scheme id="spark-shell"' "$ms" && grep -q '<style name="text" foreground="#[0-9a-f]\{6\}" background="#[0-9a-f]\{6\}"/>' "$ms" \
+    && grep -q '^Exec=env LANGUAGE=pt_BR \(GTK_THEME=Adwaita:dark \)\{0,1\}mousepad %U$' "$me" && grep -qx 'text/plain=org.xfce.mousepad.desktop' "$pm" && grep -qx 'text/markdown=org.xfce.mousepad.desktop' "$pm" \
+    && ok "on desktop: mousepad's scheme from the palette, its entry in the language chosen, text and markdown open in it" || bad "mousepad look" "$(cat "$ms" "$me" "$pm" 2>&1 | head -20)"
+L off desktop >/dev/null 2>&1 || :
+[ ! -e "$ms" ] && [ ! -e "$me" ] && [ -f "$H/root/usr/share/applications/org.xfce.mousepad.desktop" ] && ok "off desktop: mousepad's scheme and entry of ours go, its own entry stays" || bad "mousepad off" "$(ls -a "$HOME/.local/share/applications" "${ms%/*}" 2>&1)"
 rm -rf "$H"
 
 # Native time settings: isolated files, root prefix and time service stubs.

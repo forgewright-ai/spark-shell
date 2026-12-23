@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- mousepad replaces micro as the editor. It installs with the desktop,
+  wears your theme and speaks your language, and checks spelling in it.
+  Notes and text files open in it.
+- An update hands back what spark-shell set up for micro. micro itself
+  and your own micro settings stay.
+
 ## v0.235.1
 
 - A choice, a file or an action picked while the last action has not
