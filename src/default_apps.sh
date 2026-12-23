@@ -148,7 +148,8 @@ link_open() {   # link_open ADDRESS -- a web or mail address from the terminal t
         *[[:cntrl:][:space:]]*) ;;
         [Hh][Tt][Tt][Pp]://?*|[Hh][Tt][Tt][Pp][Ss]://?*|[Mm][Aa][Ii][Ll][Tt][Oo]:?*)
             ! link_attaches "$1" || { echo "$(tl 'a link cannot attach a file to a mail')" >&2; return 1; }
-            ( apart xdg-open "$1" >/dev/null 2>&1 </dev/null & ); return 0 ;;
+            # shellcheck disable=SC2046   # the language's words (lang_env), split on purpose
+            ( apart env $(lang_env) xdg-open "$1" >/dev/null 2>&1 </dev/null & ); return 0 ;;
     esac
     echo "$(tl 'only a web or a mail address opens from here')" >&2
     return 1

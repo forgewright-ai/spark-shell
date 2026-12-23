@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- lang: the person's words, from lang/CODE.po (English is the key: a message with no entry says itself)
-# reads: CONFIG MODE PANEL_DOT REPO STATE_DIR
-# sets: LANG_DIR LANG_FN LANG_NOW LANG_POINT
+# reads: CONFIG MODE OS PANEL_DOT REPO STATE_DIR
+# sets: LANG_DIR LANG_FN LANG_NOW LANG_PICK LANG_POINT
 # The language is, in order: SPARK_LANG (a process's own word, as the suite sets it), LANG_UI in the config (en, es,
 # pt_BR or auto), then the first of LC_ALL, LC_MESSAGES, LANGUAGE and LANG that names a language with a catalog (a
 # region's own first: pt_BR.UTF-8 is pt_BR, es_MX.UTF-8 is es). No system locale
@@ -9,6 +9,14 @@
 LANG_DIR=$REPO/lang
 LANG_FN=''    # the generated catalog file; empty in English
 LANG_NOW=en
+LANG_PICK=''   # the language chosen here (LANG_UI or SPARK_LANG); empty when it follows the system
+# The session's LANGUAGE and LC_MESSAGES are for the apps it starts (lang_env). spark-shell and the tools it reads run in
+# the system's own, which sway's start kept in SPARK_SYS_* (SPARK_SYS_LOCALE=1 says it did; a variable the system had
+# not set is absent)
+if [ -n "${SPARK_SYS_LOCALE:-}" ]; then
+    if [ -n "${SPARK_SYS_LANGUAGE+x}" ]; then LANGUAGE=$SPARK_SYS_LANGUAGE; export LANGUAGE; else unset LANGUAGE; fi
+    if [ -n "${SPARK_SYS_LC_MESSAGES+x}" ]; then LC_MESSAGES=$SPARK_SYS_LC_MESSAGES; export LC_MESSAGES; else unset LC_MESSAGES; fi
+fi
 LANG_POINT=.   # the decimal mark of the language: a size or a measure goes through lang_num
 lang_have() {   # lang_have CODE -- a catalog for CODE is shipped; CODE is a language (es) or a language and its region (pt_BR)
     case $1 in [[:lower:]][[:lower:]]|[[:lower:]][[:lower:]]_[[:upper:]][[:upper:]]) [ -f "$LANG_DIR/$1.po" ] ;; *) return 1 ;; esac
@@ -36,7 +44,8 @@ lang_resolve() {   # lang_resolve -- sets LANG_NOW to the code in use now; no pr
         done < "$CONFIG"
         case $_lgr in [[:lower:]][[:lower:]]|[[:lower:]][[:lower:]]_[[:upper:]][[:upper:]]) ;; *) _lgr='' ;; esac
     fi
-    if [ -n "$_lgr" ]; then if lang_have "$_lgr"; then LANG_NOW=$_lgr; else LANG_NOW=en; fi; return 0; fi
+    if [ -n "$_lgr" ]; then if lang_have "$_lgr"; then LANG_NOW=$_lgr; else LANG_NOW=en; fi; LANG_PICK=$LANG_NOW; return 0; fi
+    LANG_PICK=''
     lang_from "${LC_ALL:-${LC_MESSAGES:-${LANGUAGE:-${LANG:-}}}}"
 }
 lang_build() {   # lang_build CODE -- sets _lgf to the generated catalog of CODE.po, in the state folder (made again when the .po is newer)
@@ -155,8 +164,47 @@ lang_setting() {   # lang_setting use CODE -- keep the language in the config; w
     { [ -n "${XDG_RUNTIME_DIR:-}" ] || mkdir_private "$STATE_DIR"; } && write_whole "$_lgk" printf '%s\n' "$LANG_NOW" || :
     LANG_SEEN=$LANG_NOW; bar_redraw
     winpad_again   # the pad takes its words when it starts (#261, red): started again, as a new look starts it
-    ! desktop_wanted || { theme_load; mousepad_entry; mousepad_settings on; } >/dev/null 2>&1 || :   # mousepad speaks it from its next start, its spelling too
+    lang_session   # the apps started from now on speak it
+    ! desktop_wanted || { theme_load; mousepad_entry; mousepad_settings on; } >/dev/null 2>&1 || :   # mousepad's spelling in it
     echo "language $2"
+}
+lang_locale() {   # lang_locale CODE -> the installed locale of the language (pt_BR.UTF-8), for LC_MESSAGES; 1 where none is: a locale named and not installed would put a program in C
+    case $1 in en) _lgz=en_US ;; es) _lgz=es_ES ;; *_*) _lgz=$1 ;; *) _lgz=${1}_$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]') ;; esac
+    command -v locale >/dev/null 2>&1 && locale -a 2>/dev/null | grep -qix "$_lgz\.utf-\{0,1\}8" || return 1
+    printf '%s.UTF-8' "$_lgz"
+}
+lang_safe() { case $1 in *[!A-Za-z0-9_.:@-]*) return 1 ;; esac; }   # lang_safe VALUE -- a locale value that stands as one word
+lang_env() {   # -> the words of env that start a program in the chosen language: LANGUAGE, and LC_MESSAGES where its locale is installed; under auto the system's own ones (-u for one it has not set). The -u words first, as env takes them
+    _lgu=''; _lga=''
+    if [ -n "$LANG_PICK" ]; then _lga="LANGUAGE=$LANG_PICK"
+    elif [ -n "${LANGUAGE+x}" ] && lang_safe "$LANGUAGE"; then _lga="LANGUAGE=$LANGUAGE"
+    else _lgu='-u LANGUAGE'; fi
+    if [ -n "$LANG_PICK" ] && _lgz=$(lang_locale "$LANG_PICK"); then _lga="$_lga LC_MESSAGES=$_lgz"
+    elif [ -n "${LC_MESSAGES+x}" ] && lang_safe "$LC_MESSAGES"; then _lga="$_lga LC_MESSAGES=$LC_MESSAGES"
+    else _lgu="$_lgu${_lgu:+ }-u LC_MESSAGES"; fi
+    printf '%s\n' "$_lgu${_lgu:+ }$_lga"
+}
+# shellcheck disable=SC2086   # the words, split on purpose: lang_safe keeps them plain
+lang_lines() { set -- $1; while [ $# -gt 0 ]; do case $1 in -u) printf -- '-%s\n' "$2"; shift 2 ;; *) printf '%s\n' "$1"; shift ;; esac; done; }   # lang_lines WORDS -> lang_env's words a line each: NAME=VALUE, or -NAME for one unset
+lang_sys_words() {   # -> the env words that keep the system's LANGUAGE and LC_MESSAGES for spark-shell, in the session sway starts
+    printf 'SPARK_SYS_LOCALE=1'
+    [ -z "${LANGUAGE+x}" ] || ! lang_safe "$LANGUAGE" || printf ' SPARK_SYS_LANGUAGE=%s' "$LANGUAGE"
+    [ -z "${LC_MESSAGES+x}" ] || ! lang_safe "$LC_MESSAGES" || printf ' SPARK_SYS_LC_MESSAGES=%s' "$LC_MESSAGES"
+    printf ' SPARK_SESSION_ENV=%s\n' "$(lang_env | tr ' ' ,)"
+}
+lang_session() {   # the session's language for the apps started from now on: the file home's launches read ($XDG_RUNTIME_DIR/spark-shell.env), and the bus's own list for an app it starts
+    [ "$OS" != Darwin ] && [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] || return 0
+    _lgw=$(lang_env)
+    write_whole "$XDG_RUNTIME_DIR/spark-shell.env" lang_lines "$_lgw" || :
+    notify_bus || return 0
+    _lgb=''
+    for _lgx in $(lang_lines "$_lgw"); do case $_lgx in -*) _lgb="$_lgb ${_lgx#-}=" ;; *) _lgb="$_lgb $_lgx" ;; esac; done
+    # shellcheck disable=SC2086
+    ! command -v dbus-update-activation-environment >/dev/null 2>&1 || dbus-update-activation-environment $_lgb >/dev/null 2>&1 || :
+    command -v systemctl >/dev/null 2>&1 || return 0
+    for _lgx in $_lgb; do
+        case $_lgx in *=) systemctl --user unset-environment "${_lgx%=}" >/dev/null 2>&1 || : ;; *) systemctl --user set-environment "$_lgx" >/dev/null 2>&1 || : ;; esac
+    done
 }
 lang_ask() {   # -> a sentence for a model's brief when the person reads another language, nothing in English
     case $LANG_NOW in

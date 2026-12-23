@@ -1,14 +1,14 @@
 """mousepad_look.py -- mousepad, the editor spark-shell installs with the desktop, in the theme and the language.
 
     mousepad_look.py scheme --bg=#RRGGBB --fg=... --accent=... --muted=... --ansi=#..,#..  (16)  -> the style scheme
-    mousepad_look.py entry SYSTEM_ENTRY LANGUAGE dark|light   -> the desktop entry of ours, or nothing when none is needed
+    mousepad_look.py entry SYSTEM_ENTRY dark|light            -> the desktop entry of ours, or nothing when none is needed
     mousepad_look.py settings on|off|dry RECORD LANGUAGE [FONT] -> a line per setting changed, or that would be
     mousepad_look.py running                                  -> 0 when a mousepad runs now
 
 The font is the desktop's own (font_spec), as foot draws it. The scheme is a GtkSourceView 4 style scheme from the palette. mousepad reads it when it starts. The entry starts
-mousepad in spark-shell's language (LANGUAGE) and, under a dark theme, GTK's dark variant (GTK_THEME): mousepad has
-no setting of its own for either. The settings go through gsettings; RECORD keeps the value each had before, and off
-puts that back while the setting still has spark-shell's value. One you changed since is yours and stays.
+mousepad, under a dark theme, in GTK's dark variant (GTK_THEME): mousepad has no setting of its own for it. Its words
+follow the session's LANGUAGE, as every app's do (src/lang.sh, lang_env). The settings go through gsettings; RECORD
+keeps the value each had before, and off puts that back while the setting still has spark-shell's value. One you changed since is yours and stays.
 """
 import ast
 import json
@@ -20,7 +20,6 @@ import sys
 SCHEME_ID = "spark-shell"
 PLUGIN = "mousepad-plugin-gspell"
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
-LANGUAGE = re.compile(r"^[a-z]{2}(_[A-Z]{2})?$")
 SPELL = {"en": "en_US", "es": "es_ES", "pt_BR": "pt_BR"}   # the dictionaries the families install (distro/*.env)
 VIEW = "org.xfce.mousepad.preferences.view"
 PLUGINS = "org.xfce.mousepad.state.application"
@@ -81,19 +80,15 @@ def scheme(bg, fg, accent, muted, ansi):
     return "\n".join(out) + "\n"
 
 
-def entry(system, language, dark):
-    """The system's desktop entry with each Exec started in spark-shell's language and, dark, GTK's dark variant;
-    None when neither is asked, so the system's own entry stands."""
+def entry(system, dark):
+    """The system's desktop entry with each Exec started in GTK's dark variant; None when the theme is light, so the
+    system's own entry stands. A LANGUAGE word an older spark-shell put there goes: the session says the language."""
     words = []
-    if language:
-        if not LANGUAGE.match(language):
-            raise ValueError("language")
-        words.append("LANGUAGE=" + language)
     if dark:
         words.append("GTK_THEME=Adwaita:dark")
     if not words:
         return None
-    out = ["# rendered by spark-shell: mousepad in your language and your theme's light or dark; off removes it"]
+    out = ["# rendered by spark-shell: mousepad in your theme's dark; off removes it"]
     for line in system.splitlines():
         if line.startswith("# rendered by spark-shell"):
             continue
@@ -233,7 +228,7 @@ def main(argv):
         sys.stdout.write(scheme(opts["bg"], opts["fg"], opts["accent"], opts["muted"], opts["ansi"].rstrip(",").split(",")))
         return 0
     if argv[:1] == ["entry"]:
-        text = entry(Path(argv[1]).read_text(encoding="utf-8"), argv[2], argv[3] == "dark")
+        text = entry(Path(argv[1]).read_text(encoding="utf-8"), argv[2] == "dark")
         sys.stdout.write(text or "")
         return 0
     if argv[:1] == ["settings"] and argv[1] in ("on", "off", "dry"):

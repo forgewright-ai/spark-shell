@@ -16208,15 +16208,15 @@ st=0; out=$(L desktop home --file "$HOME/none.png" 2>&1) || st=$?
 [ "$st" -eq 1 ] && [ "$out" = "spark-shell desktop: $HOME/none.png is not a file" ] && ok "desktop home --file: a path that is no file is refused, one line, exit 1" || bad "home --file none" "st=$st $out"
 st=0; out=$(L desktop home --file "$(printf '%s/a\033b.png' "$HOME")" 2>&1) || st=$?
 [ "$st" -eq 1 ] && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$out" | grep -q 'control character' && ok "desktop home --file: a name with a control character is refused" || bad "home --file control" "st=$st $out"
-# mousepad, the editor, where installed: on desktop renders its style scheme from the palette, its entry started in the
-# language chosen, text and markdown opened in it; off desktop takes all three and leaves mousepad's own entry
+# mousepad, the editor, where installed: on desktop renders its style scheme from the palette, its entry dark under a
+# dark theme, text and markdown opened in it; off desktop takes all three and leaves mousepad's own entry
 mkdir -p "$H/root/usr/share/applications"; printf '[Desktop Entry]\nName=Mousepad\nExec=mousepad %%U\nType=Application\nMimeType=text/plain;\n' > "$H/root/usr/share/applications/org.xfce.mousepad.desktop"
 printf 'DESKTOP=sway\nLANG_UI=pt_BR\n' > "$HOME/.config/spark-shell/config"; rm -f "$pm"
 L on terminal --yes >/dev/null 2>&1 || :
 ms=$HOME/.local/share/gtksourceview-4/styles/spark-shell.xml; me=$HOME/.local/share/applications/org.xfce.mousepad.desktop
 grep -q '^<!-- rendered by spark-shell' "$ms" 2>/dev/null && grep -q '<style-scheme id="spark-shell"' "$ms" && grep -q '<style name="text" foreground="#[0-9a-f]\{6\}" background="#[0-9a-f]\{6\}"/>' "$ms" \
-    && grep -q '^Exec=env LANGUAGE=pt_BR \(GTK_THEME=Adwaita:dark \)\{0,1\}mousepad %U$' "$me" && grep -qx 'text/plain=org.xfce.mousepad.desktop' "$pm" && grep -qx 'text/markdown=org.xfce.mousepad.desktop' "$pm" \
-    && ok "on desktop: mousepad's scheme from the palette, its entry in the language chosen, text and markdown open in it" || bad "mousepad look" "$(cat "$ms" "$me" "$pm" 2>&1 | head -20)"
+    && { [ ! -e "$me" ] || grep -q '^Exec=env GTK_THEME=Adwaita:dark mousepad %U$' "$me"; } && ! grep -qs LANGUAGE "$me" && grep -qx 'text/plain=org.xfce.mousepad.desktop' "$pm" && grep -qx 'text/markdown=org.xfce.mousepad.desktop' "$pm" \
+    && ok "on desktop: mousepad's scheme from the palette, its entry dark only under a dark theme (the session says the language), text and markdown open in it" || bad "mousepad look" "$(cat "$ms" "$me" "$pm" 2>&1 | head -20)"
 L off desktop >/dev/null 2>&1 || :
 [ ! -e "$ms" ] && [ ! -e "$me" ] && [ -f "$H/root/usr/share/applications/org.xfce.mousepad.desktop" ] && ok "off desktop: mousepad's scheme and entry of ours go, its own entry stays" || bad "mousepad off" "$(ls -a "$HOME/.local/share/applications" "${ms%/*}" 2>&1)"
 rm -rf "$H"

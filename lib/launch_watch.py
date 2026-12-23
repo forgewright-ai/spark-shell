@@ -31,7 +31,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python3 -I has no lib on its path
 import compositor  # noqa: E402
-from spark_lang import tr  # noqa: E402
+from spark_lang import session_env, tr  # noqa: E402
 
 NONE_AFTER = 120      # seconds: with no process of the launch alive by then, no window is coming
 MOST = 600            # seconds: the card's longest stay, a process alive or not
@@ -256,6 +256,7 @@ def lock_for(app_id):
 def launch(ident, mode):
     """The entry started here -> (the app's record, the program's pid or 0, the windows there before)."""
     import apps
+    session_env()   # the language chosen since the session started, for the program
     d = apps.Desktop()
     pids = []
     cb_type = C.CFUNCTYPE(None, C.c_void_p, C.c_int, C.c_void_p)

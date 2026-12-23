@@ -86,25 +86,27 @@ class Scheme(unittest.TestCase):
 
 
 class Entry(unittest.TestCase):
-    def test_language_and_dark_start_each_exec(self):
-        text = look.entry(SYSTEM, "pt_BR", True)
+    def test_dark_starts_each_exec_and_the_language_is_the_sessions(self):
+        text = look.entry(SYSTEM, True)
         self.assertTrue(text.startswith("# rendered by spark-shell"))
-        self.assertIn("Exec=env LANGUAGE=pt_BR GTK_THEME=Adwaita:dark mousepad %U", text)
-        self.assertIn("Exec=env LANGUAGE=pt_BR GTK_THEME=Adwaita:dark mousepad --opening-mode=window", text)
+        self.assertIn("Exec=env GTK_THEME=Adwaita:dark mousepad %U", text)
+        self.assertIn("Exec=env GTK_THEME=Adwaita:dark mousepad --opening-mode=window", text)
+        self.assertNotIn("LANGUAGE=", text)
         self.assertNotIn("DBusActivatable", text)
         self.assertIn("Name[pt_BR]=Mousepad", text)
 
     def test_rendered_again_the_words_are_not_doubled_and_the_systems_own_stay(self):
-        once = look.entry(SYSTEM.replace("Exec=mousepad %U", "Exec=env FOO=1 mousepad %U"), "es", True)
-        twice = look.entry(once, "en", False)
-        self.assertIn("Exec=env FOO=1 LANGUAGE=en mousepad %U", twice)
+        once = look.entry(SYSTEM.replace("Exec=mousepad %U", "Exec=env FOO=1 mousepad %U"), True)
+        twice = look.entry(once, True)
+        self.assertIn("Exec=env FOO=1 GTK_THEME=Adwaita:dark mousepad %U", twice)
         self.assertEqual(twice.count("# rendered by spark-shell"), 1)
 
-    def test_nothing_asked_is_no_entry_and_a_bad_language_is_refused(self):
-        self.assertIsNone(look.entry(SYSTEM, "", False))
-        self.assertIn("Exec=env GTK_THEME=Adwaita:dark mousepad %U", look.entry(SYSTEM, "", True))
-        with self.assertRaises(ValueError):
-            look.entry(SYSTEM, "pt_BR; rm -rf ~", False)
+    def test_an_older_entrys_language_word_goes(self):
+        older = SYSTEM.replace("Exec=mousepad %U", "Exec=env LANGUAGE=pt_BR GTK_THEME=Adwaita:dark mousepad %U")
+        self.assertIn("Exec=env GTK_THEME=Adwaita:dark mousepad %U", look.entry(older, True))
+
+    def test_a_light_theme_is_no_entry(self):
+        self.assertIsNone(look.entry(SYSTEM, False))
 
 
 class Settings(unittest.TestCase):

@@ -7,6 +7,9 @@
   Notes and text files open in it.
 - An update hands back what spark-shell set up for micro. micro itself
   and your own micro settings stay.
+- Apps you start on the desktop speak the language you chose in
+  spark-shell, not only spark-shell's own words. A change reaches the
+  next app you start, with no new login.
 
 ## v0.235.1
 

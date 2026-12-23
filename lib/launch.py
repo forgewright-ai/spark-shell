@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))   # started isolated (python3 -I), this file's folder is not on the path: its neighbors are
-from spark_lang import tr  # noqa: E402
+from spark_lang import session_env, tr  # noqa: E402
 
 
 def main():
@@ -32,6 +32,7 @@ def main():
             return 0
         else:
             argv = ["xdg-open", str(args.path.parent)]
+    session_env()   # the app that opens it speaks the language chosen since the session started
     try:
         child = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
