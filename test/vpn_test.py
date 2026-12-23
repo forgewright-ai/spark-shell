@@ -504,6 +504,7 @@ class Page(unittest.TestCase):
     """The VPN page a person reads: a name, its kind and its state. No identifier is among its words."""
     SCRIPT = r"""set -eu
 OS=Linux; TMP=$PAGE/tmp; REPO=$PAGE_REPO; SCRUB_JQ=.; PROVIDE_PERSON=${PERSON:-}
+SPARK_LANG=en; . "$REPO/test/lang_fixture.sh"   # tl, in English whatever the machine speaks
 . "$REPO/src/vpn.sh"
 vpn_request() { _action=$(jq -r .action); [ -e "$PAGE/$_action.json" ] && cat "$PAGE/$_action.json"; }
 provide_person_ok() { [ "$PROVIDE_PERSON" = 1 ]; }
