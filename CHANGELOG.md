@@ -30,6 +30,9 @@
   "date & time", which opens the same page.
 - Wi-Fi's page shows each network's signal with the bar's Wi-Fi icon, in
   place of block characters. The panel and spark read it as a percent.
+- The key bar shows a shortcut only with its word. On a narrow notes or
+  files page, "[Space] [F7]" without words no longer shows: a shortcut
+  that does not fit with its word stays in actions (F9).
 
 ## v0.235.2
 

@@ -1544,20 +1544,35 @@ fn contextual_keys(app: &App, pen: &mut Pen, g: &Geo) {
         let words = pen.fit(said, Size::Small, budget);
         pen.text(g.inset + budget, base, &words, Size::Small, t.ink, false);
     }
-    let minimum = |p: &crate::key_row::Place| (cells(&p.key) as f64 * m.sw + m.px(24.)).max(m.px(44.));
+    // a place's chip, and its word where `word`: a shortcut is on the strip with its word or not at all
+    let minimum = |p: &crate::key_row::Place, word: bool| {
+        let chip = (cells(&p.key) as f64 * m.sw + m.px(24.)).max(m.px(44.));
+        let word = if !word || p.word.is_empty() {
+            0.
+        } else {
+            pen.width(&p.word, Size::Small) + m.px(8.)
+        };
+        chip.max(word + pen.width(&p.key, Size::Small) + m.px(32.))
+    };
     let places = places.footer(status, budget, minimum);
+    let need: Vec<f64> = places.iter().map(|(p, own)| minimum(p, !own)).collect();
     let cell = room / places.len().max(4) as f64;
+    // where shortcuts joined, every word fits (Places::footer): a place takes the room its word needs, past its share
+    let shared = places.iter().any(|(_, own)| !own);
     let mut next = g.inset;
-    for (i, place) in places.iter().enumerate() {
+    for (i, (place, own)) in places.iter().enumerate() {
         let start = next;
         let live = place.live && !(app.trial_keys() && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
         let ink = if live { t.ink } else { t.dim };
         let mut x = start;
         let w = pen.width(&place.key, Size::Small) + m.px(16.0);
-        let reserve: f64 = places[i + 1..].iter().map(minimum).sum();
+        let reserve: f64 = need[i + 1..].iter().sum();
         let room = g.inset + budget - start - reserve;
         let gap = if reserve > 0. { m.px(8.) } else { 0. };
-        let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= cell.min(room - gap);
+        let fits = |word: &str| pen.width(word, Size::Small) + m.px(8.0) + w <= if shared { room - gap } else { cell.min(room - gap) };
+        if !own && !place.word.is_empty() && !fits(&place.word) {
+            continue;
+        }
         let back;
         let word = if fits(&place.word) || !place.actions.contains(&HintKey::Escape) {
             place.word.as_str()
