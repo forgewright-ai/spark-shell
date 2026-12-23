@@ -787,6 +787,20 @@ class Events(Wired):
         self.assertEqual(got, [("BSSAdded", bus.device_path + "/BSSs/9")])
         bus.events.settle(2)
 
+    def test_a_receiver_that_fails_ends_no_events_and_is_no_service_loss(self):
+        self.home()
+        bus = self.bus()
+        def failing(path):
+            raise KeyError(path)
+        bus.add_signal_receiver(failing, signal_name="BSSAdded")
+        got = self.heard(bus, "BSSAdded", "NameOwnerChanged", "Disconnected")
+        with self.service.lock:
+            self.service.tell("CTRL-EVENT-BSS-ADDED 9 02:00:00:00:00:09")
+        path = ask(bus, "AddNetwork", {"ssid": b"Cafe"})
+        ask(bus, "RemoveNetwork", path)   # a change the service confirms: its events settle
+        self.assertEqual(got, [("BSSAdded", bus.device_path + "/BSSs/9")])
+        self.assertTrue(bus.events.is_alive())
+
     def test_a_receiver_taken_away_hears_nothing_more(self):
         self.home()
         bus = self.bus()

@@ -402,7 +402,10 @@ class Bus:
         with self.lock:
             callbacks = list(self.receivers.get(name, []))
         for callback in callbacks:
-            callback(*args)
+            try:
+                callback(*args)
+            except Exception:
+                pass   # a receiver's own failure is not the service's end: the events go on
 
     def event(self, text):
         word, _, rest = text.partition(" ")
