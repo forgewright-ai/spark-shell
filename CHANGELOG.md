@@ -11,6 +11,10 @@
 - The rows about a missing sound card or graphics driver name what to
   install in plain words.
 
+## v0.234.8
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.234.7
 
 - Ten more lines start with a lowercase word: seven of Apps, one of
