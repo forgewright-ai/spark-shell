@@ -6471,6 +6471,7 @@ impl App {
         let was = (self.mode == Mode::Normal).then(|| (self.view.clone(), self.input.clone()));
         // the steps spark put in the box are never a person's words: they are not given back
         let planned = self.staged_now();
+        let staged = self.staged.clone();
         self.waited = false;
         self.enter_now();
         // a step this Enter asked for, refused because the last one has not answered: the words typed for it come back,
@@ -6478,6 +6479,10 @@ impl App {
         if let Some((view, input)) = was.as_ref().filter(|_| self.waited && !planned) {
             if self.view == *view && self.input.is_empty() && !input.is_empty() {
                 self.set_input(input.clone());
+            }
+            // the line is as it was before this Enter: so is the record of what it was made of
+            if self.view == *view && self.input == *input && self.staged.is_none() {
+                self.staged = staged;
             }
         }
         if was.is_some_and(|(view, input)| self.mode == Mode::Normal && (self.view != view || self.input != input)) {

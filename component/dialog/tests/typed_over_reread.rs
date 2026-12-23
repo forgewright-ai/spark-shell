@@ -289,3 +289,50 @@ fn words_that_found_a_step_by_meaning_stay_on_the_line_while_a_step_runs() {
         "the step running was replaced"
     );
 }
+
+// A refused pick leaves the line as it was before Enter, and what the line was made of with it: lines changed in the
+// box and then given back still know which of them were left as they stood.
+#[test]
+fn a_refused_pick_keeps_what_the_line_was_made_of() {
+    let mut app = clock_with_a_step_running();
+    app.view = View::Section(0);
+    let planned = Step {
+        contract: None,
+        prov: 0,
+        call: model::call(&json!({"name": "stopwatch_run", "arguments": {}})).unwrap(),
+        who: Who::Model,
+        line: "stopwatch".into(),
+        typed: false,
+    };
+    app.staged = Some(Staged {
+        text: "stopwatch\nstopwatch".into(),
+        steps: vec![planned.clone(), planned],
+        draft: String::new(),
+        changes: None,
+    });
+    app.set_draft("stopwatch\nstopwatch");
+    assert!(app.staged_now());
+    // one line deleted in the box: the words are the person's now, and they find the row
+    app.set_draft("stopwatch");
+    assert!(app.staged.is_some() && !app.staged_now());
+    let n = app
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Row(0, r) if app.providers[0].rows.rows[*r].id == "clock:stopwatch"))
+        .expect("the words found the row");
+    (app.in_list, app.sel) = (true, n);
+    app.enter();
+    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("wait for the current action's result"));
+    assert_eq!(app.input, "stopwatch", "the words were lost");
+    // the answer in, no row lit: Enter runs the line, the one left as it stood as it would have run before the pick
+    app.running = None;
+    app.in_list = false;
+    app.enter();
+    let ran = app.running.as_ref().map(|(_, _, s)| s.clone()).or_else(|| app.queue.front().cloned());
+    let ran = ran.unwrap_or_else(|| panic!("the line did not run: {:?} {:?}", app.reply, app.mode));
+    assert_eq!(
+        (ran.call.name.as_str(), ran.who),
+        ("stopwatch_run", Who::Model),
+        "the line left as it stood changed hands"
+    );
+}
