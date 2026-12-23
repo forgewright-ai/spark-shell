@@ -1574,7 +1574,7 @@ else
     cp "$H/.local/bin/sway" "$H/sway.keep"; printf '#!/bin/sh\necho "00:00:00.002 [ERROR] [sway/server.c:143] Failed to create renderer" >&2\nexit 1\n' > "$H/.local/bin/sway"
     st=0; out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1) || st=$?
     [ "$st" = 1 ] && printf '%s\n' "$out" | grep -qx 'spark-shell: the desktop did not start\.' && printf '%s\n' "$out" | grep -q '^  .*Failed to create renderer$' && printf '%s\n' "$out" | grep -qx '  spark-shell quiet boot off  .*' \
-        && printf '%s\n' "$out" | grep -qxF "  All it said: $HOME/.local/state/spark-shell/sway.log" && ok "desktop: a sway that never came up: its last error, the log and the way out are on the console, never a blank screen" || bad "desktop lost" "st=$st $out"
+        && printf '%s\n' "$out" | grep -qxF "  all it said: $HOME/.local/state/spark-shell/sway.log" && ok "desktop: a sway that never came up: its last error, the log and the way out are on the console, never a blank screen" || bad "desktop lost" "st=$st $out"
     printf '#!/bin/sh\nprintf "00:00:00.002 [ERROR] output \\033]0;evil\\007\\033[2Jname\\177 gone caf\\303\\251 \\377\\n" >&2\nexit 1\n' > "$H/.local/bin/sway"
     st=0; out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1) || st=$?
     _dl=$(printf '%s\n' "$out" | LC_ALL=C sed -n '/\[ERROR\]/s/ [^ ]*$//p')   # the last word is the byte that is no text: jq turns it into a mark, tr keeps it
@@ -3467,6 +3467,14 @@ rm -f "$H/fail"; : > "$H/log"
 L on terminal --yes >/dev/null
 grep -qx update-grub "$H/log" && [ ! -e "$HOME/.local/state/spark-shell/boot-rebuild" ] && cmp -s "$H/root/etc/default/grub" "$H/grub.orig" \
     && ok "on: the pending update-grub runs again and the mark goes" || bad "rebuild retry" "$(cat "$H/log")"
+# a graphics card the kernel has no driver for, on a desktop machine: a quiet boot not on yet is held back, one that is on is kept up to date
+nocard() {   # nocard WORDS... -- spark-shell on such a machine
+    mkdir -p "$H/gsys/bus/pci/devices/0000:00:02.0"
+    for _nc in vendor=0x8086 class=0x030000 device=0xfd80; do echo "${_nc#*=}" > "$H/gsys/bus/pci/devices/0000:00:02.0/${_nc%%=*}"; done
+    printf 'DESKTOP=sway\n' >> "$HOME/.config/spark-shell/config"
+    SPARK_SHELL_SYS=$H/gsys L "$@" 2>&1 || :
+}
+held_back() { printf '%s\n' "$1" | grep -q '^todo   quiet        not turned on: the kernel has no driver running for this graphics card (8086:fd80) -- '; }
 # quiet boot, Void: marked lines at the end of three files, byte for byte back
 fresh
 console_stubs Linux
@@ -3485,6 +3493,12 @@ printf '%s\n' "$ck" | grep -q '^ok     quiet        login loud, boot quiet$' && 
 L quiet boot off >/dev/null
 [ "$(cat "$H/root/etc/default/grub")" = "$(printf 'GRUB_DEFAULT=0\nGRUB_TIMEOUT=5')" ] && cmp -s "$H/root/etc/rc.conf" "$H/rc.orig" && cmp -s "$H/root/etc/sv/agetty-tty1/conf" "$H/getty.orig" \
     && ok "quiet boot off (Void): the three files as they were (grub's lines, rc.conf and the getty's byte for byte)" || bad "void off" "$(cat "$H/root/etc/rc.conf")"
+out=$(nocard quiet boot on --yes); held_back "$out" && ! grep -q 'spark-shell-quiet' "$H/root/etc/default/grub" "$H/root/etc/rc.conf" "$H/root/etc/sv/agetty-tty1/conf" \
+    && ok "quiet boot on (Void), a card with no driver: held back, the three files as they were" || bad "void no card" "$out"
+L quiet boot on --yes >/dev/null; sed 's/^GRUB_TIMEOUT=2 #/GRUB_TIMEOUT=0 #/' "$H/root/etc/default/grub" > "$H/grub.old"; cp "$H/grub.old" "$H/root/etc/default/grub"; : > "$H/log"   # as an older version wrote it
+sed -i.bak '/^DESKTOP=/d' "$HOME/.config/spark-shell/config"; out=$(nocard quiet boot on --yes)
+! held_back "$out" && grep -qx 'GRUB_TIMEOUT=2 #spark-shell-quiet#' "$H/root/etc/default/grub" && ! grep -q '^GRUB_TIMEOUT=0' "$H/root/etc/default/grub" && grep -qx update-grub "$H/log" \
+    && ok "quiet boot on (Void), already on with no wait at the menu: such a card does not keep the two seconds from it" || bad "void on, no card" "$out $(cat "$H/root/etc/default/grub")"
 # quiet boot, Arch with a unified kernel image: the cmdline drop-in, the splash marked, loader.conf's wait
 fresh
 console_stubs Linux
@@ -3500,6 +3514,12 @@ L quiet boot on --yes >/dev/null
 L quiet boot off >/dev/null
 [ ! -e "$H/root/etc/cmdline.d/zz-spark-shell-quiet.conf" ] && cmp -s "$H/root/etc/mkinitcpio.d/linux.preset" "$H/preset.orig" && cmp -s "$H/root/boot/loader/loader.conf" "$H/loader.orig" \
     && [ "$(grep -c 'mkinitcpio -P' "$H/log")" = 2 ] && ok "quiet boot off (Arch UKI): the preset and loader.conf byte for byte, the image rebuilt" || bad "uki off" "$(cat "$H/root/boot/loader/loader.conf")"
+out=$(nocard quiet boot on --yes); held_back "$out" && [ ! -e "$H/root/etc/cmdline.d/zz-spark-shell-quiet.conf" ] && cmp -s "$H/root/etc/mkinitcpio.d/linux.preset" "$H/preset.orig" \
+    && ok "quiet boot on (Arch UKI), a card with no driver: held back, the preset as it was" || bad "uki no card" "$out"
+sed -i.bak '/^DESKTOP=/d' "$HOME/.config/spark-shell/config"; L quiet boot on --yes >/dev/null; cp "$H/preset.orig" "$H/root/etc/mkinitcpio.d/linux.preset"; : > "$H/log"   # the preset put back by an update
+out=$(nocard quiet boot on --yes); ! held_back "$out" && grep -q '^#spark-shell-quiet# default_options=' "$H/root/etc/mkinitcpio.d/linux.preset" && grep -qx 'mkinitcpio -P' "$H/log" \
+    && ok "quiet boot on (Arch UKI), already on and its preset put back by an update: such a card does not keep it from being finished" || bad "uki on, no card" "$out"
+sed -i.bak '/^DESKTOP=/d' "$HOME/.config/spark-shell/config"; L quiet boot off >/dev/null
 # the ESP is vfat: a chmod there fails, and quiet boot on still reaches mkinitcpio -P
 mkdir -p "$H/esp"
 printf '#!/bin/sh\nfor a; do case $a in %s/root/boot/*) echo "chmod: not permitted" >&2; exit 1 ;; esac; done\nexec /bin/chmod "$@"\n' "$H" > "$H/esp/chmod"; /bin/chmod +x "$H/esp/chmod"
@@ -12105,13 +12125,16 @@ EOF
     [ ! -e "$lf" ] && [ -f "$nf/MonaspaceNeon-Regular.otf" ] && ok "Debian: off login removes the login screen's copy of the font; yours stays" || bad "login font off" "$(ls -la "$lf" "$nf" 2>&1)"
     # a card the kernel or Mesa has no driver for: neither the login screen nor a quiet boot is turned on over it, and each says what is missing
     gd=$H/gsys; gc=$gd/bus/pci/devices/0000:00:02.0; mkdir -p "$gc"; echo 0x8086 > "$gc/vendor"; echo 0x030000 > "$gc/class"; echo 0xfd80 > "$gc/device"
-    gfix="install the kernel, Mesa and graphics firmware from your release's backports, and restart"
+    gfix="install a newer kernel, Mesa and graphics firmware than your release came with, and restart"
     mkdir -p "$H/root/etc/default"; printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '#!/bin/sh\n' > "$H/root/usr/sbin/update-grub"; chmod +x "$H/root/usr/sbin/update-grub"
     GC() { SPARK_SHELL_SYS=$gd LC "$@" 2>&1 || :; }
     gheld() { printf '%s\n' "$1" | grep -qxF "todo   $2 not turned on: $3 -- $gfix, then spark-shell on" && [ ! -e "$H/root/units/greetd.service" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/etc/default/grub.d" ]; }
     gnone='the kernel has no driver running for this graphics card (8086:fd80)'; gmesa='sway cannot draw on this graphics card with the drivers installed here'
-    out=$(GC on login --yes); gheld "$out" 'login       ' "$gnone" && ok "Debian: a graphics card with no kernel driver: the login screen is not turned on, tty1 keeps its console login, and the row names backports" || bad "gpu login" "$out"
+    out=$(GC on login --yes); gheld "$out" 'login       ' "$gnone" && ok "Debian: a graphics card with no kernel driver: the login screen is not turned on, tty1 keeps its console login, and the row names what to install" || bad "gpu login" "$out"
     out=$(GC quiet boot on --yes); gheld "$out" 'quiet       ' "$gnone" && ok "Debian: nor is a quiet boot, whose words and menu are the way back" || bad "gpu boot" "$out"
+    mkdir -p "$H/root/etc/default/grub.d"; gq=$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg; printf 'GRUB_TIMEOUT=0\nGRUB_TIMEOUT_STYLE=hidden\n' > "$gq"
+    out=$(GC quiet boot on --yes); grep -qx 'GRUB_TIMEOUT=2' "$gq" && ! printf '%s\n' "$out" | grep -q 'not turned on' && ok "Debian: a boot already quiet, with no wait at the menu, still gets its two seconds on such a card" || bad "gpu boot on already" "$out $(cat "$gq")"
+    rm -rf "$H/root/etc/default/grub.d"
     GC check | grep -qxF "FAIL   graphics     $gnone -- $gfix" && ok "check: a card with no driver is a FAIL with what to install" || bad "gpu check" "$(GC check | grep graphics)"
     mkdir -p "$gc/drm/card0" "$H/dev/dri"; : > "$H/dev/dri/renderD128"; cp "$H/.local/bin/sway" "$H/sway.keep"
     printf '#!/bin/sh\necho "$WLR_BACKENDS $WLR_RENDERER $WLR_RENDER_DRM_DEVICE" >> "$HOME/gpu.log"\necho "[ERROR] [sway/server.c:143] Failed to create renderer" >&2\nexit 1\n' > "$H/.local/bin/sway"; cp "$H/.local/bin/sway" "$H/lx/sway"
@@ -12142,6 +12165,10 @@ EOF
     printf '%s\n' "$out" | grep -q "^warn   login        the desktop starts without the language of the system: nothing in greetd's PAM stack reads /etc/default/locale -- spark-shell on login\$" && ok "Debian: check says a desktop that would start without the system's language" || bad "login locale check" "$(printf '%s\n' "$out" | grep login)"
     LC on login --yes >/dev/null 2>&1 || :; out=$(LC off login 2>&1)
     cmp -s "$lp" "$H/greetd.pam" && [ ! -e "$le" ] && ok "Debian: off login gives greetd's PAM file back byte for byte, the keyring's lines and the language's gone" || bad "login locale off" "$out $(cat "$lp")"
+    # a file whose last line has no newline: that line stays whole, and off login still finds the marks
+    printf '#%%PAM-1.0\nsession required pam_unix.so' > "$lp"; LC on login --yes >/dev/null 2>&1 || :; cp "$lp" "$H/greetd.pam2"; out=$(LC off login 2>&1)
+    [ "$(sed -n 2p "$H/greetd.pam2")" = 'session required pam_unix.so' ] && [ "$(grep -c '' "$H/greetd.pam2")" = 7 ] && [ "$(cat "$lp")" = "$(printf '#%%PAM-1.0\nsession required pam_unix.so')" ] \
+        && ok "Debian: a greetd PAM file with no final newline keeps its last line whole, and off login takes the keyring's and the language's lines away" || bad "login pam no newline" "$out $(cat "$H/greetd.pam2") -- $(cat "$lp")"
     rm -f "$H/lx/gnome-keyring-daemon"
     # greetd's own file on Debian and Ubuntu: it includes login, which reads the locale. And one a person added at its end
     printf '#%%PAM-1.0\nsession       required   pam_env.so readenv=1 envfile=/etc/default/locale\n' > "$H/root/etc/pam.d/login"
@@ -12205,20 +12232,28 @@ _lsl=$(printf '%s\n' "$out" | sed -n '/\[ERROR\]/p')   # sed: GNU grep in the C 
 [ "$st" = 1 ] && [ "$_lsl" = "$(printf '00:00:00.002 [ERROR] output ]0;evil[2Jname\tgone caf\303\251')" ] && grep -q "$(printf '\033')" "$ls_d/run/login.log" \
     && ok "template/login/session: sway's error reaches tty1 with no control character of its own, a tab and an accent kept" || bad "login session lost scrub" "st=$st $(printf '%s' "$_lsl" | od -c | head -5)"
 if "$fixture_python" - "$ls_d" <<'PY'
-import os, pathlib, pty, select, signal, subprocess, sys, time
+import os, pathlib, pty, select, shutil, signal, subprocess, sys, time
 root = pathlib.Path(sys.argv[1])
 env = dict(os.environ, XDG_RUNTIME_DIR=str(root/"run"), PATH=str(root/"bin")+":"+os.environ["PATH"])
-def start():
+def start(sh="sh"):
     master, slave = pty.openpty()
-    p = subprocess.Popen(["sh", str(root/"session")], env=env, stdin=slave, stdout=slave, stderr=slave)
+    p = subprocess.Popen([sh, str(root/"session")], env=env, stdin=slave, stdout=slave, stderr=slave)
     os.close(slave)
     return master, p
-master, p = start()                                   # on a tty it waits for Enter: greetd does not start it over and over
-seen, end = b"", time.time() + 15
-while b"[Enter]" not in seen and time.time() < end:
-    if select.select([master], [], [], .2)[0]: seen += os.read(master, 4096)
-assert b"[Enter]" in seen and p.poll() is None, seen
+def held(sh="sh"):                                    # on a tty it waits for Enter: greetd does not start it over and over
+    master, p = start(sh)
+    seen, end = b"", time.time() + 15
+    while b"[Enter]" not in seen and time.time() < end:
+        if select.select([master], [], [], .2)[0]: seen += os.read(master, 4096)
+    assert b"[Enter]" in seen and p.poll() is None, seen
+    return master, p
+master, p = held()
 os.write(master, b"\n"); assert p.wait(15) == 1
+for sh in ["sh"] + [b for b in [shutil.which("bash")] if b]:   # greetd's signal ends that wait too, also where sh is bash
+    master, p = held(sh); time.sleep(.3)
+    p.send_signal(signal.SIGTERM)
+    try: p.wait(5)
+    except subprocess.TimeoutExpired: p.kill(); raise SystemExit(sh + ": still waits for Enter after greetd's signal")
 sway = root/"bin/sway"; pid = root/"sway.pid"
 sway.write_text('#!/bin/sh\necho $$ > "%s.new"; mv "%s.new" "%s"\n[ -t 0 ] || exit 1\nexec sleep 60\n' % (pid, pid, pid))
 master, p = start()                                   # greetd's signal ends sway with the script, and nothing is said of it
@@ -12236,7 +12271,7 @@ while select.select([master], [], [], .2)[0]:
     seen += got
 assert b"[Enter]" not in seen, seen
 PY
-then ok "template/login/session: on a tty the words stay until Enter; greetd's signal ends sway too, and sway keeps the tty as its input"
+then ok "template/login/session: on a tty the words stay until Enter or greetd's signal, in sh and in bash; that signal ends sway too, and sway keeps the tty as its input"
 else bad "login session held"; fi
 printf '#!/bin/sh\necho "sway $*"\n' > "$ls_d/bin/sway"
 # A tty shows the login ground between sessions, even when color zero of the shell is dark.

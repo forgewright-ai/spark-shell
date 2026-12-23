@@ -12343,17 +12343,17 @@ msgstr "spark-shell on desktop instala o gnome-keyring"
 msgid "spark-shell on desktop installs PipeWire"
 msgstr "spark-shell on desktop instala o PipeWire"
 
-msgid "Intel sound hardware and no sound card: its firmware is likely older than the chip"
-msgstr "há hardware de som Intel e nenhuma placa de som: o firmware dele provavelmente é mais antigo que o chip"
+msgid "intel sound hardware and no sound card: its firmware is likely older than the chip"
+msgstr "há hardware de som intel e nenhuma placa de som: o firmware dele provavelmente é mais antigo que o chip"
 
-msgid "install a newer %s, from backports, or the files of Intel's sof-bin release, and restart"
-msgstr "instale um %s mais novo, dos backports, ou os arquivos da versão sof-bin da Intel, e reinicie"
+msgid "install a newer %s than your release came with, and restart"
+msgstr "instale um %s mais novo que o da sua versão, e reinicie"
 
 msgid "update the system, %s and the kernel with it, and restart"
 msgstr "atualize o sistema, com o %s e o kernel, e reinicie"
 
-msgid "Intel sound hardware and no sound card: its firmware is likely missing"
-msgstr "há hardware de som Intel e nenhuma placa de som: o firmware dele provavelmente está faltando"
+msgid "intel sound hardware and no sound card: its firmware is likely missing"
+msgstr "há hardware de som intel e nenhuma placa de som: o firmware dele provavelmente está faltando"
 
 msgid "install %s and restart"
 msgstr "instale o %s e reinicie"
@@ -12367,8 +12367,8 @@ msgstr "o sway não consegue desenhar nesta placa de vídeo com os drivers insta
 msgid "the kernel has no driver running for this graphics card (%s)"
 msgstr "o kernel não tem nenhum driver em uso para esta placa de vídeo (%s)"
 
-msgid "install the kernel, Mesa and graphics firmware from your release's backports, and restart"
-msgstr "instale o kernel, o Mesa e o firmware de vídeo dos backports da sua versão, e reinicie"
+msgid "install a newer kernel, Mesa and graphics firmware than your release came with, and restart"
+msgstr "instale um kernel, um Mesa e um firmware de vídeo mais novos que os da sua versão, e reinicie"
 
 msgid "update the system (the kernel, Mesa and the graphics firmware), and restart"
 msgstr "atualize o sistema (o kernel, o Mesa e o firmware de vídeo), e reinicie"
@@ -12394,14 +12394,14 @@ msgstr "traz de volta o menu de inicialização e as mensagens"
 msgid "spark-shell: the desktop did not start."
 msgstr "spark-shell: a área de trabalho não iniciou."
 
-msgid "All it said: %s"
-msgstr "Tudo o que ele disse: %s"
+msgid "all it said: %s"
+msgstr "tudo o que ele disse: %s"
 
 msgid "spark-shell: the login screen did not start."
 msgstr "spark-shell: a tela de login não iniciou."
 
-msgid "The usual cause is a graphics card newer than the drivers here:"
-msgstr "A causa mais comum é uma placa de vídeo mais nova que os drivers daqui:"
+msgid "the usual cause is a graphics card newer than the drivers here:"
+msgstr "a causa mais comum é uma placa de vídeo mais nova que os drivers daqui:"
 
 msgid "the exhibitions' floor (%s) names no release: remove it to start over"
 msgstr "o mínimo das exposições (%s) não indica nenhuma versão: remova-o para recomeçar"

@@ -12305,17 +12305,17 @@ msgstr "spark-shell on desktop instala gnome-keyring"
 msgid "spark-shell on desktop installs PipeWire"
 msgstr "spark-shell on desktop instala PipeWire"
 
-msgid "Intel sound hardware and no sound card: its firmware is likely older than the chip"
-msgstr "hay hardware de sonido Intel y ninguna tarjeta de sonido: es probable que su firmware sea más antiguo que el chip"
+msgid "intel sound hardware and no sound card: its firmware is likely older than the chip"
+msgstr "hay hardware de sonido intel y ninguna tarjeta de sonido: es probable que su firmware sea más antiguo que el chip"
 
-msgid "install a newer %s, from backports, or the files of Intel's sof-bin release, and restart"
-msgstr "instala un %s más nuevo, desde backports, o los archivos de la versión sof-bin de Intel, y reinicia"
+msgid "install a newer %s than your release came with, and restart"
+msgstr "instala un %s más nuevo que el de tu versión, y reinicia"
 
 msgid "update the system, %s and the kernel with it, and restart"
 msgstr "actualiza el sistema, con %s y el kernel, y reinicia"
 
-msgid "Intel sound hardware and no sound card: its firmware is likely missing"
-msgstr "hay hardware de sonido Intel y ninguna tarjeta de sonido: es probable que falte su firmware"
+msgid "intel sound hardware and no sound card: its firmware is likely missing"
+msgstr "hay hardware de sonido intel y ninguna tarjeta de sonido: es probable que falte su firmware"
 
 msgid "install %s and restart"
 msgstr "instala %s y reinicia"
@@ -12329,8 +12329,8 @@ msgstr "sway no puede dibujar en esta tarjeta gráfica con los controladores ins
 msgid "the kernel has no driver running for this graphics card (%s)"
 msgstr "el kernel no tiene ningún controlador en marcha para esta tarjeta gráfica (%s)"
 
-msgid "install the kernel, Mesa and graphics firmware from your release's backports, and restart"
-msgstr "instala el kernel, Mesa y el firmware gráfico desde los backports de tu versión, y reinicia"
+msgid "install a newer kernel, Mesa and graphics firmware than your release came with, and restart"
+msgstr "instala un kernel, Mesa y firmware gráfico más nuevos que los de tu versión, y reinicia"
 
 msgid "update the system (the kernel, Mesa and the graphics firmware), and restart"
 msgstr "actualiza el sistema (el kernel, Mesa y el firmware gráfico), y reinicia"
@@ -12356,14 +12356,14 @@ msgstr "devuelve el menú de arranque y sus mensajes"
 msgid "spark-shell: the desktop did not start."
 msgstr "spark-shell: el escritorio no se inició."
 
-msgid "All it said: %s"
-msgstr "Todo lo que dijo: %s"
+msgid "all it said: %s"
+msgstr "todo lo que dijo: %s"
 
 msgid "spark-shell: the login screen did not start."
 msgstr "spark-shell: la pantalla de inicio de sesión no se inició."
 
-msgid "The usual cause is a graphics card newer than the drivers here:"
-msgstr "La causa habitual es una tarjeta gráfica más nueva que los controladores de aquí:"
+msgid "the usual cause is a graphics card newer than the drivers here:"
+msgstr "la causa habitual es una tarjeta gráfica más nueva que los controladores de aquí:"
 
 msgid "the exhibitions' floor (%s) names no release: remove it to start over"
 msgstr "el mínimo de las exposiciones (%s) no nombra ninguna versión: quítalo para empezar de nuevo"

@@ -392,11 +392,14 @@ login_keyring_in() {   # -> 0 when greetd's PAM stack names gnome-keyring's modu
     done
     return 1
 }
+login_pam_lines() {   # -> greetd's PAM file, its last line ended, for spark-shell's own lines to follow
+    cat "$ROOT/$GREETD_PAM"; [ -z "$(tail -c1 "$ROOT/$GREETD_PAM")" ] || echo
+}
 login_keyring_apply() {   # on login's keyring row: greetd's PAM opens the vault with the login password
     command -v gnome-keyring-daemon >/dev/null 2>&1 || return 0   # no keyring installed: nothing to open
     login_keyring_in && { ok login "the login password opens the keyring (/$GREETD_PAM)"; return 0; }
     need login "the login password opens the keyring: two lines in /$GREETD_PAM (sudo)" && login_root on || return 0
-    { cat "$ROOT/$GREETD_PAM"; printf '%s\n-auth optional pam_gnome_keyring.so\n-session optional pam_gnome_keyring.so auto_start\n' "$LOGIN_KEYRING_MARK"; } > "$TMP/greetd.pam"
+    { login_pam_lines; printf '%s\n-auth optional pam_gnome_keyring.so\n-session optional pam_gnome_keyring.so auto_start\n' "$LOGIN_KEYRING_MARK"; } > "$TMP/greetd.pam"
     if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then login_record keyring.pam; ok login "the login password opens the keyring (/$GREETD_PAM)"
     else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
 }
@@ -421,7 +424,7 @@ login_locale_lost() {   # -> 0 when the system names a language that a desktop s
 login_locale_apply() {   # on login's language row: greetd's PAM reads the system's language, where nothing in its stack does
     login_locale_lost || return 0
     need login "the desktop has the language of the system: one line in /$GREETD_PAM (sudo)" && login_root on || return 0
-    { cat "$ROOT/$GREETD_PAM"; printf '%s\nsession optional pam_env.so readenv=1 envfile=/%s\n' "$LOGIN_LOCALE_MARK" "$LOGIN_LOCALE"; } > "$TMP/greetd.pam"
+    { login_pam_lines; printf '%s\nsession optional pam_env.so readenv=1 envfile=/%s\n' "$LOGIN_LOCALE_MARK" "$LOGIN_LOCALE"; } > "$TMP/greetd.pam"
     if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then login_record locale.pam; ok login "the desktop has the language of the system (/$GREETD_PAM reads /$LOGIN_LOCALE)"
     else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
 }

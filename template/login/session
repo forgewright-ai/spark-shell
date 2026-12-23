@@ -29,6 +29,7 @@ trap 'ended=1; kill "$sway" 2>/dev/null' TERM HUP INT
 st=0
 wait "$sway" || st=$?
 while kill -0 "$sway" 2>/dev/null; do wait "$sway" || st=$?; done
+trap - TERM HUP INT   # from here a signal ends this script itself: a shell with a trap goes back to its read
 [ -z "$ended" ] || exit "$st"
 [ "$st" != 0 ] && [ $(($(date +%s) - started)) -lt 10 ] || exit "$st"
 printf '\033]R\033[2J\033[H\033[?25h'
