@@ -1,5 +1,16 @@
 # Changelog
 
+## vnext
+
+- off login takes its lines out of greetd's PAM file also where that
+  file had no newline at its end. One was left behind before.
+- A machine that boots quietly already gets the two seconds for Esc also
+  where its graphics card has no working driver. It was held back before.
+- The words a login screen that did not start leaves on the screen end
+  with greetd, also where sh is bash. They waited for Enter before.
+- The rows about a missing sound card or graphics driver name what to
+  install in plain words.
+
 ## v0.234.6
 
 - With the desktop in Spanish or Portuguese, a Wi-Fi, network, VPN,

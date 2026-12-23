@@ -41,7 +41,7 @@ gpu_ask() {   # sets GPU_SAID, once a run: why the desktop cannot draw here, or 
     ! command -v sway >/dev/null 2>&1 || GPU_ASKED=1   # asked again once the packages bring sway
 }
 gpu_do() {   # -> what brings a driver
-    if [ "${DISTRO:-}" = debian ]; then echo "$(tl "install the kernel, Mesa and graphics firmware from your release's backports, and restart")"
+    if [ "${DISTRO:-}" = debian ]; then echo "$(tl "install a newer kernel, Mesa and graphics firmware than your release came with, and restart")"
     else echo "$(tl 'update the system (the kernel, Mesa and the graphics firmware), and restart')"; fi
 }
 gpu_held() {   # gpu_held PART -> 0, with a todo row, where PART would hide a machine that cannot draw
@@ -65,12 +65,12 @@ desktop_lost() {   # desktop_lost LOG -- the desktop did not start: sway's own l
     LC_ALL=C grep -aE '\[ERROR\]|rror:' "$1" 2>/dev/null | tail -3 | scrub_text | cut -c1-200 | sed 's/^/  /' || :   # sway's log can hold a window's own name: no escape of it reaches the console; -a: a byte that is no text makes the log binary to grep, its lines unseen
     GPU_ASKED=''; gpu_ask
     [ -z "$GPU_SAID" ] || printf '\n  %s\n  %s\n' "$GPU_SAID" "$(gpu_do)"
-    printf '\n  %s\n\n' "$(tl 'All it said: %s' "$1")"
+    printf '\n  %s\n\n' "$(tl 'all it said: %s' "$1")"
     way_back
     echo
 }
 login_lost() {   # -> the words the login screen's session shows when sway did not start, a file of its own beside it
     printf '%s\n\n' "$(tl 'spark-shell: the login screen did not start.')"
-    printf '  %s\n  %s\n\n' "$(tl 'The usual cause is a graphics card newer than the drivers here:')" "$(gpu_do)"
+    printf '  %s\n  %s\n\n' "$(tl 'the usual cause is a graphics card newer than the drivers here:')" "$(gpu_do)"
     way_back
 }

@@ -527,11 +527,11 @@ snd_firmware_why() (   # -> the likely cause, a line; then what to do, a line. I
     [ -n "${DISTRO:-}" ] || pm_detect
     _sfp=$(snd_firmware_pkg)
     if [ -n "$_sfp" ] && pkg_installed "$_sfp"; then
-        echo "$(tl 'Intel sound hardware and no sound card: its firmware is likely older than the chip')"
-        if [ "$DISTRO" = debian ]; then echo "$(tl "install a newer %s, from backports, or the files of Intel's sof-bin release, and restart" "$_sfp")"
+        echo "$(tl 'intel sound hardware and no sound card: its firmware is likely older than the chip')"
+        if [ "$DISTRO" = debian ]; then echo "$(tl "install a newer %s than your release came with, and restart" "$_sfp")"
         else echo "$(tl 'update the system, %s and the kernel with it, and restart' "$_sfp")"; fi
     else
-        echo "$(tl 'Intel sound hardware and no sound card: its firmware is likely missing')"
+        echo "$(tl 'intel sound hardware and no sound card: its firmware is likely missing')"
         if [ -n "$_sfp" ]; then echo "$(tl 'install %s and restart' "$_sfp")"; else echo "$(tl "install your system's Sound Open Firmware package and restart")"; fi
     fi
 )

@@ -461,7 +461,7 @@ class Sound(unittest.TestCase):
         return [line.split("\t")[0].strip() for line in self.page()[1:]]
 
     def test_an_intel_chip_with_no_card_names_its_firmware(self):
-        none, why = "out        no output found", "out        Intel sound hardware and no sound card: its firmware is likely "
+        none, why = "out        no output found", "out        intel sound hardware and no sound card: its firmware is likely "
         self.chip()
         self.assertEqual(self.said(), [none, why + "missing", "out        install your system's Sound Open Firmware package and restart"])
         for family, package, tool in (("debian", "firmware-sof-signed", "dpkg-query"), ("arch", "sof-firmware", "pacman"), ("fedora", "alsa-sof-firmware", "rpm")):
@@ -472,8 +472,8 @@ class Sound(unittest.TestCase):
             self.assertEqual(self.said()[1], why + "older than the chip")
             self.assertIn(package, self.said()[2])
         (self.root / "os-release").write_text("ID=debian\n")
-        self.assertIn("warn   sound        Intel sound hardware and no sound card: its firmware is likely older than the chip -- "
-                      "install a newer firmware-sof-signed, from backports, or the files of Intel's sof-bin release, and restart",
+        self.assertIn("warn   sound        intel sound hardware and no sound card: its firmware is likely older than the chip -- "
+                      "install a newer firmware-sof-signed than your release came with, and restart",
                       self.shell("check").stdout.splitlines())
 
     def test_a_usb_headset_beside_it_does_not_hide_it(self):

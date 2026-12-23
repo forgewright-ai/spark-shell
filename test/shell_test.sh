@@ -1574,7 +1574,7 @@ else
     cp "$H/.local/bin/sway" "$H/sway.keep"; printf '#!/bin/sh\necho "00:00:00.002 [ERROR] [sway/server.c:143] Failed to create renderer" >&2\nexit 1\n' > "$H/.local/bin/sway"
     st=0; out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1) || st=$?
     [ "$st" = 1 ] && printf '%s\n' "$out" | grep -qx 'spark-shell: the desktop did not start\.' && printf '%s\n' "$out" | grep -q '^  .*Failed to create renderer$' && printf '%s\n' "$out" | grep -qx '  spark-shell quiet boot off  .*' \
-        && printf '%s\n' "$out" | grep -qxF "  All it said: $HOME/.local/state/spark-shell/sway.log" && ok "desktop: a sway that never came up: its last error, the log and the way out are on the console, never a blank screen" || bad "desktop lost" "st=$st $out"
+        && printf '%s\n' "$out" | grep -qxF "  all it said: $HOME/.local/state/spark-shell/sway.log" && ok "desktop: a sway that never came up: its last error, the log and the way out are on the console, never a blank screen" || bad "desktop lost" "st=$st $out"
     printf '#!/bin/sh\nprintf "00:00:00.002 [ERROR] output \\033]0;evil\\007\\033[2Jname\\177 gone caf\\303\\251 \\377\\n" >&2\nexit 1\n' > "$H/.local/bin/sway"
     st=0; out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1) || st=$?
     _dl=$(printf '%s\n' "$out" | LC_ALL=C sed -n '/\[ERROR\]/s/ [^ ]*$//p')   # the last word is the byte that is no text: jq turns it into a mark, tr keeps it
@@ -12070,12 +12070,12 @@ EOF
     [ ! -e "$lf" ] && [ -f "$nf/MonaspaceNeon-Regular.otf" ] && ok "Debian: off login removes the login screen's copy of the font; yours stays" || bad "login font off" "$(ls -la "$lf" "$nf" 2>&1)"
     # a card the kernel or Mesa has no driver for: neither the login screen nor a quiet boot is turned on over it, and each says what is missing
     gd=$H/gsys; gc=$gd/bus/pci/devices/0000:00:02.0; mkdir -p "$gc"; echo 0x8086 > "$gc/vendor"; echo 0x030000 > "$gc/class"; echo 0xfd80 > "$gc/device"
-    gfix="install the kernel, Mesa and graphics firmware from your release's backports, and restart"
+    gfix="install a newer kernel, Mesa and graphics firmware than your release came with, and restart"
     mkdir -p "$H/root/etc/default"; printf 'GRUB_TIMEOUT=5\n' > "$H/root/etc/default/grub"; printf '#!/bin/sh\n' > "$H/root/usr/sbin/update-grub"; chmod +x "$H/root/usr/sbin/update-grub"
     GC() { SPARK_SHELL_SYS=$gd LC "$@" 2>&1 || :; }
     gheld() { printf '%s\n' "$1" | grep -qxF "todo   $2 not turned on: $3 -- $gfix, then spark-shell on" && [ ! -e "$H/root/units/greetd.service" ] && [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/etc/default/grub.d" ]; }
     gnone='the kernel has no driver running for this graphics card (8086:fd80)'; gmesa='sway cannot draw on this graphics card with the drivers installed here'
-    out=$(GC on login --yes); gheld "$out" 'login       ' "$gnone" && ok "Debian: a graphics card with no kernel driver: the login screen is not turned on, tty1 keeps its console login, and the row names backports" || bad "gpu login" "$out"
+    out=$(GC on login --yes); gheld "$out" 'login       ' "$gnone" && ok "Debian: a graphics card with no kernel driver: the login screen is not turned on, tty1 keeps its console login, and the row names what to install" || bad "gpu login" "$out"
     out=$(GC quiet boot on --yes); gheld "$out" 'quiet       ' "$gnone" && ok "Debian: nor is a quiet boot, whose words and menu are the way back" || bad "gpu boot" "$out"
     mkdir -p "$H/root/etc/default/grub.d"; gq=$H/root/etc/default/grub.d/zz-spark-shell-quiet.cfg; printf 'GRUB_TIMEOUT=0\nGRUB_TIMEOUT_STYLE=hidden\n' > "$gq"
     out=$(GC quiet boot on --yes); grep -qx 'GRUB_TIMEOUT=2' "$gq" && ! printf '%s\n' "$out" | grep -q 'not turned on' && ok "Debian: a boot already quiet, with no wait at the menu, still gets its two seconds on such a card" || bad "gpu boot on already" "$out $(cat "$gq")"
@@ -12110,13 +12110,13 @@ EOF
     printf '%s\n' "$out" | grep -q "^warn   login        the desktop starts without the language of the system: nothing in greetd's PAM stack reads /etc/default/locale -- spark-shell on login\$" && ok "Debian: check says a desktop that would start without the system's language" || bad "login locale check" "$(printf '%s\n' "$out" | grep login)"
     LC on login --yes >/dev/null 2>&1 || :; out=$(LC off login 2>&1)
     cmp -s "$lp" "$H/greetd.pam" && [ ! -e "$le" ] && ok "Debian: off login gives greetd's PAM file back byte for byte, the keyring's lines and the language's gone" || bad "login locale off" "$out $(cat "$lp")"
-    rm -f "$H/lx/gnome-keyring-daemon"
-    # greetd's own file on Debian and Ubuntu: it includes login, which reads the locale. And one a person added at its end
-    printf '#%%PAM-1.0\nsession       required   pam_env.so readenv=1 envfile=/etc/default/locale\n' > "$H/root/etc/pam.d/login"
     # a file whose last line has no newline: that line stays whole, and off login still finds the marks
     printf '#%%PAM-1.0\nsession required pam_unix.so' > "$lp"; LC on login --yes >/dev/null 2>&1 || :; cp "$lp" "$H/greetd.pam2"; out=$(LC off login 2>&1)
     [ "$(sed -n 2p "$H/greetd.pam2")" = 'session required pam_unix.so' ] && [ "$(grep -c '' "$H/greetd.pam2")" = 7 ] && [ "$(cat "$lp")" = "$(printf '#%%PAM-1.0\nsession required pam_unix.so')" ] \
         && ok "Debian: a greetd PAM file with no final newline keeps its last line whole, and off login takes the keyring's and the language's lines away" || bad "login pam no newline" "$out $(cat "$H/greetd.pam2") -- $(cat "$lp")"
+    rm -f "$H/lx/gnome-keyring-daemon"
+    # greetd's own file on Debian and Ubuntu: it includes login, which reads the locale. And one a person added at its end
+    printf '#%%PAM-1.0\nsession       required   pam_env.so readenv=1 envfile=/etc/default/locale\n' > "$H/root/etc/pam.d/login"
     for _ll in '@include login' 'session include login' 'session optional pam_env.so readenv=1 envfile=/etc/locale.conf'; do
         printf '#%%PAM-1.0\n%s\n' "$_ll" > "$lp"; cp "$lp" "$H/greetd.pam"; out=$(LC on login --yes 2>&1 || :)
         cmp -s "$lp" "$H/greetd.pam" && [ -d "$le" ] && [ ! -e "$le/locale.pam" ] && ok "Debian: a stack that reads the locale already ($_ll) gets no line of ours" || bad "login locale there ($_ll)" "$out $(cat "$lp")"

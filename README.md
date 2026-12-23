@@ -91,8 +91,9 @@ proof. The desktop's own programs are built for x86_64 alone today.
 
 A stable release keeps the kernel, Mesa and the firmware it came out
 with. On a laptop whose chip is newer, the desktop can end on a blank
-screen and the sound can have no card. Take all three from backports
-before `spark-shell on`. On Debian 13, as root:
+screen and the sound can have no card. Install newer ones, which Debian
+builds for its stable release too, before `spark-shell on`. On Debian 13,
+as root:
 
     cat > /etc/apt/sources.list.d/backports.list <<'END'
     deb http://deb.debian.org/debian trixie-backports main non-free-firmware
@@ -110,8 +111,8 @@ graphics driver, and `spark-shell check` says so. Neither sees every
 fault: a card can take a driver and still show nothing.
 
 No sound card after that: `spark-shell check` says when the chip is
-there and its firmware is the likely cause. Where backports has none for
-it yet, Intel publishes the files in the releases of
+there and its firmware is the likely cause. Where Debian has none new
+enough yet, Intel publishes the files in the releases of
 github.com/thesofproject/sof-bin: the folders `sof-ipc4` and
 `sof-ipc4-tplg` go into `/lib/firmware/intel`, then restart.
 spark-shell never fetches or installs firmware itself.
