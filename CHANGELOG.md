@@ -15,6 +15,10 @@
   and check name its firmware as the likely cause, with the package to
   install. Nothing is fetched for you.
 
+## v0.234.2
+
+- Tests and CI only; nothing you see changes.
+
 ## v0.234.1
 
 - The memory guard keeps a program only when the file it runs is the
