@@ -16,6 +16,8 @@
   objects are changing".
 - Where the system hides other accounts' processes (hidepid), the
   network page says so; it said the network owner changed.
+- A WireGuard VPN that carries all traffic can be reconnected with undo
+  after a disconnect; the undo was refused.
 
 ## v0.234.3
 
