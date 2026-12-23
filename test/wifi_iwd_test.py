@@ -171,6 +171,26 @@ class Joins(unittest.TestCase):
         self.assertEqual(list(self.folder.iterdir()), [])
         self.assertEqual(self.native.connected, DEV + "/9")
 
+    def test_a_network_that_left_while_recovery_waited_ends_the_wait(self):
+        # the wait read the objects twice a turn: a network gone between the two raised, and the undo was not confirmed
+        self.native.connected = "/"
+        wifi_join.connect(self.native, self.folder, self.row("Cafe", "open")["id"], "")
+        token, _ = self.receipt()
+        actual, forgotten = self.native.call, []
+        def leaving(path, interface, method, *args):
+            value = actual(path, interface, method, *args)
+            if method == "Forget":
+                forgotten.append(path)
+            elif method == "GetManagedObjects" and forgotten:
+                # iwd still names the network on its station, and no longer lists it
+                value[DEV][IWD + ".Station"].update(State="connected", ConnectedNetwork=DEV + "/1")
+                del value[DEV + "/1"]
+            return value
+        with patch.object(self.native, "call", leaving):
+            result = wifi_join.recover(self.native, self.folder, token, wifi_join.load(self.folder, token))
+        self.assertEqual(result, {"status": "succeeded", "receipt": "the joined Wi-Fi profile was forgotten"})
+        self.assertEqual(forgotten, ["/known/1"])
+
     def test_profile_recreated_by_another_client_is_never_forgotten(self):
         wifi_join.connect(self.native, self.folder, self.row("Cafe", "open")["id"], "")
         token, _ = self.receipt()

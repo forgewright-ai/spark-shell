@@ -293,9 +293,10 @@ def recover(native, folder, token, record):
             native.call(previous["network"], IWD + ".Network", "Connect")
     deadline = time.monotonic() + 20
     while True:
-        state, network = station(objects(native), native.device_path)
+        values = objects(native)   # one read a turn: a network can leave between two
+        state, network = station(values, native.device_path)
         if (network == previous["network"] if previous["network"] != "/" else
-                network == "/" or network_of(objects(native), network)["known"] != created):
+                network == "/" or (network_of(values, network) or {"known": "/"})["known"] != created):
             break
         if time.monotonic() >= deadline:
             raise Refused("the previous Wi-Fi state was not confirmed", "unconfirmed")
