@@ -12034,6 +12034,20 @@ EOF
     cp "$H/window.keep" "$C/src/window.sh"; rm -f "$H/root/etc/sudoers.d/spark-shell-login"; LC on login --yes >/dev/null 2>&1 || :
     [ "$_vs" = '_greeter ALL=(root) NOPASSWD: /usr/bin/reboot "", /usr/bin/poweroff ""' ] && [ "$_vbo" = 'exit 0' ] \
         && ok "Void: sudoers and the boot hook are rendered from the login's own two values, whatever the look's script holds" || bad "void render" "$_vs | $_vbo"
+    # a program the screen runs goes in by a rename: Linux refuses a write to a running binary. A link held to each old file stands for the running one
+    mkdir -p "$H/held"; _sw=''
+    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/catalog" "$le/apply.py" "$ll/spark-dialog" "$ll/login-boot"; do
+        _sn=${f##*/}; [ -f "$f" ] || { _sw="$_sw $_sn:absent"; continue; }
+        cp "$f" "$H/held/$_sn.want"; printf '# stale\n' >> "$f"; ln "$f" "$H/held/$_sn" || :
+    done
+    _so=$(LC on login --yes 2>&1 || :)
+    for f in "$le/session" "$le/window" "$le/run" "$le/device" "$le/catalog" "$le/apply.py" "$ll/spark-dialog" "$ll/login-boot"; do
+        _sn=${f##*/}
+        cmp -s "$f" "$H/held/$_sn.want" && [ -f "$H/held/$_sn" ] && [ "$(tail -1 "$H/held/$_sn")" = '# stale' ] || _sw="$_sw $_sn"
+    done
+    [ -z "$_sw" ] && [ -x "$le/run" ] && [ -x "$ll/spark-dialog" ] && [ -z "$(find "$le" "$ll" -name '*.spark-shell-new')" ] \
+        && ok "Void: the screen's programs are replaced by a rename, never written over (a link held to each old file keeps its old bytes)" || bad "void swap" "$_sw | $_so $(ls -la "$le" "$ll")"
+    rm -rf "$H/held"
     grep -q '^_seatd:x:990:_greeter$' "$H/root/etc/group" && [ -e "$le/seatd.group" ] && ok "Void: _greeter joins _seatd, recorded" || bad "void seatd" "$(cat "$H/root/etc/group")"
     [ "$(cat "$le/boot")" = on ] && grep -q '/usr/local/lib/spark-shell/login-boot #spark-shell-login#$' "$H/root/etc/rc.local" \
         && [ -L "$H/root/etc/runit/runsvdir/default/agetty-tty1" ] && [ ! -e "$H/root/etc/runit/runsvdir/default/greetd" ] \
