@@ -1,9 +1,19 @@
 # Changelog
 
-## vnext
+## v0.235.2
 
 - The idle clock is back to its full size where the login screen is
   managed, with or without a theme's artwork. v0.235 drew it much smaller.
+- The sign-in screen speaks the system's language, and its preview in
+  Theme matches it. The sign-in and lock cards translate every word,
+  and the date follows the language's order.
+- Display calls its lock setting "lock screen". Spanish and Portuguese
+  use one word each for sign-in, lock screen and idle.
+- After a theme change, a card names an open firefox or thunderbird.
+  It takes the new colors on its next start.
+- Thunderbird's account setup, add-ons and import pages follow the theme.
+  Before, account setup showed a white page with dark fields and buttons.
+- Thunderbird's new-account dialog (the account hub) follows the theme.
 
 ## v0.235.1
 
