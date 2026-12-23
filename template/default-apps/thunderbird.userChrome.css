@@ -1,5 +1,5 @@
 /* Three colors come in: the ground, the text and the accent. Every other one is mixed from them.
-   No size, no light or dark; the font's one rule is added at the end where the system lists it. */
+   No size; light or dark for the account hub alone (13); the font's one rule is added at the end where the system lists it. */
 
 /* the palette and the steps mixed from it: one ramp from ground to text, and the accent */
 :root {
@@ -319,3 +319,33 @@ mail-address-pill[selected] { background-color: var(--sp-hi) !important; }
 /* 12. progress and the status bar: the accent for progress, nothing else colored */
 progress, .progressmeter-statusbar { accent-color: var(--sp-acc) !important; }
 #status-bar, #statusbar { border-top: 1px solid var(--sp-line) !important; }
+
+/* 13. the account hub, the new-account dialog over the window (Thunderbird 153 ESR and later; 140 ESR keeps it off and
+   shows about:accountsetup, in userContent.css). It lives in a shadow tree, which these selectors do not reach: only its
+   host, account-hub-container, a child of the window's body. Inside, its roles are light-dark() pairs of the window's
+   own tokens and a few fixed grays, and its panel a light or a dark picture. So the host gets the palette's own light or
+   dark (the one place a stylesheet here says it; spark-shell reads it from the ground), and the gray ramp, ink and the
+   light and dark text tokens those pairs read, as steps from the ground to the text. Each fixed gray the hub keeps then
+   sits on the ground it was drawn for. */
+account-hub-container {
+  color-scheme: @SCHEME@ !important;
+  --color-white: light-dark(var(--sp-bg), var(--sp-fg)) !important;
+  --color-gray-05: light-dark(color-mix(in srgb, var(--sp-fg) 5%, var(--sp-bg)), var(--sp-fg)) !important;
+  --color-gray-10: light-dark(color-mix(in srgb, var(--sp-fg) 10%, var(--sp-bg)), color-mix(in srgb, var(--sp-fg) 90%, var(--sp-bg))) !important;
+  --color-gray-30: light-dark(color-mix(in srgb, var(--sp-fg) 30%, var(--sp-bg)), color-mix(in srgb, var(--sp-fg) 70%, var(--sp-bg))) !important;
+  --color-gray-60: light-dark(color-mix(in srgb, var(--sp-fg) 60%, var(--sp-bg)), var(--sp-line)) !important;
+  --color-gray-70: light-dark(color-mix(in srgb, var(--sp-fg) 70%, var(--sp-bg)), var(--sp-surf)) !important;
+  --color-gray-80: light-dark(color-mix(in srgb, var(--sp-fg) 80%, var(--sp-bg)), var(--sp-hover)) !important;
+  --color-gray-90: light-dark(var(--sp-fg), var(--sp-hi)) !important;
+  --color-ink-10: var(--sp-hover) !important;
+  --color-text-base-dark: var(--sp-fg) !important; --color-text-success-dark: var(--sp-fg) !important;
+  --color-primary-default-dark: var(--sp-fg) !important; --color-surface-deep-dark: var(--sp-hi) !important;
+  --color-primary-pressed-light: var(--sp-fg) !important; --color-critical-pressed-light: var(--sp-fg) !important;
+  --color-success-pressed-light: var(--sp-fg) !important; --color-success-default-light: var(--sp-soft) !important;
+  --color-text-secondary-light: var(--sp-soft) !important;
+  /* the primary button and the chosen server: the page's ground as text on the text color, not on the accent, which
+     falls under 4.5:1 with it on some palettes; its hover and press stay within 89% (test/default_apps_test.py) */
+  --color-primary-default: var(--sp-fg) !important;
+  --color-primary-hover: color-mix(in srgb, var(--sp-fg) 94%, var(--sp-bg)) !important;
+  --color-primary-pressed: color-mix(in srgb, var(--sp-fg) 90%, var(--sp-bg)) !important;
+}

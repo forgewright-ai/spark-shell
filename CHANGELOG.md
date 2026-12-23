@@ -2,6 +2,16 @@
 
 ## vnext
 
+- The sign-in screen speaks the system's language, and its preview in
+  Theme matches it. The sign-in and lock cards translate every word,
+  and the date follows the language's order.
+- Display calls its lock setting "lock screen". Spanish and Portuguese
+  use one word each for sign-in, lock screen and idle.
+- After a theme change, a card names an open firefox or thunderbird.
+  It takes the new colors on its next start.
+- Thunderbird's account setup, add-ons and import pages follow the theme.
+  Before, account setup showed a white page with dark fields and buttons.
+- Thunderbird's new-account dialog (the account hub) follows the theme.
 - Theme's own on sign-in, lock and idle applies the theme you wear to
   everyone in one step, with no list. Only an administrator can change it.
 

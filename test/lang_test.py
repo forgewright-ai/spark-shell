@@ -47,6 +47,8 @@ def used():
                 add(m.group(1), where)
             for m in re.finditer(r"""\btln .*?\s'([^']+)' '([^']+)'""", line):
                 add(m.group(1), where)
+            for m in re.finditer(r"""\blang_date '([^']+)'""", line):   # the format is a message: its order and its words are the language's
+                add(m.group(1), where)
     for w in ("lan", "bt", "bt off", "wifi", "out", "mic", "brightness", "kb", "due", "pad", "cpu", "temp", "quiet", "new", "media", "notes", "memory", "disk"):
         add(w, "src/bar.sh bar_word: the words a bar in words draws")
     rust = [p for p in glob.glob(os.path.join(REPO, "component", "*", "src", "**", "*.rs"), recursive=True)]
@@ -60,6 +62,23 @@ def used():
                 add(unrust(m.group(1)), where)
             for m in re.finditer(r"""\btrn\([^,]+,\s*"((?:[^"\\]|\\.)*)",""", line):
                 add(unrust(m.group(1)), where)
+    # the sign-in and lock cards: a word the card draws reaches tr() as a value (a note, a const, an
+    # if's two words), never as tr("...") alone, so each literal inside tr(), Note::Plain() and Note::Wrong() and each
+    # const the card says is a message too
+    screens = sorted(glob.glob(os.path.join(REPO, "component", "session", "src", "*.rs"))) + sorted(glob.glob(os.path.join(REPO, "component", "dialog", "src", "login", "*.rs")))
+    for path in screens:
+        rel = os.path.relpath(path, REPO)
+        code = read(rel).split("#[cfg(test)]")[0]
+        for m in re.finditer(r"""\b(?:tr|Note::Plain|Note::Wrong)\(""", code):
+            depth, i = 1, m.end()
+            while depth and i < len(code):
+                depth += {"(": 1, ")": -1}.get(code[i], 0)
+                i += 1
+            for lit in re.findall(r'"((?:[^"\\]|\\.)*)"', code[m.end():i]):
+                if re.search(r"[a-z]", lit) and "{" not in lit:
+                    add(unrust(lit), "%s:%d" % (rel, code.count("\n", 0, m.start()) + 1))
+        for m in re.finditer(r"""^pub const (?:WRONG|CANCELLED|CHECKING|VAULT): &str = "([^"]+)";""", code, re.M):
+            add(m.group(1), "%s:%d" % (rel, code.count("\n", 0, m.start()) + 1))
     # the dialog's tables: a place's name and purpose, a setting's name and purpose, a group's heading
     app = read("component/dialog/src/app.rs")
     for m in re.finditer(r"""^\s*(?:name|purpose): "([^"]+)",$""", app, re.M):
@@ -154,6 +173,12 @@ def check_po(code):
         following = lines[i + 1] if i + 1 < len(lines) else ""
         if re.match(r'^msgstr(\[\d+\])? ""$', line) and not following.startswith('"') and current != "":
             fail("%s: empty msgstr for %r" % (path, current))
+    # a translation that is its message word for word, two English words or more: left untranslated;
+    # these few are command words and names, the same in every language
+    same_ok = {"animation %s %s none, %s", "pad band %s %s %s%s", "pad view %s %s %s%s", "spark-shell %s", "spark-shell panel: %s", "%s, micro, mpv"}
+    for msgid, strs in forms.items():
+        if strs == [msgid] and msgid not in same_ok and len(re.findall(r"\b[a-z]{3,}\b", re.sub(r"%[A-Za-z]", " ", msgid))) >= 2:
+            fail("%s: %r is not translated: its msgstr is the message" % (path, msgid))
     for msgid, strs in forms.items():
         if "msgid_plural" in text and len(strs) > 1 and len(strs) != nplurals:
             fail("%s: %r has %d forms, the header says %d" % (path, msgid, len(strs), nplurals))

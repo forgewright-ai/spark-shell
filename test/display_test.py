@@ -635,7 +635,7 @@ class Display(unittest.TestCase):
                 self.assertFalse(got.get("isError", True), got)
                 self.assertIn("%s=%s" % (key, value), (self.config / "config").read_text().splitlines())
             again = p.call("display_lock", minutes=999)
-            self.assertEqual(again["structuredContent"]["receipt"], "lock after 999 minutes", "the one in use again is a receipt")
+            self.assertEqual(again["structuredContent"]["receipt"], "lock screen after 999 minutes", "the one in use again is a receipt")
             before = (self.config / "config").read_text()
             for junk in ("20", "0", "08", "1000", "-1", "5;x", "", " 5", "5 ", "five", "1e1", 5.5, 1000, -1, True, None, ["5"]):
                 got = p.call("display_idle", minutes=junk)

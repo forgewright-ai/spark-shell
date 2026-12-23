@@ -41,7 +41,7 @@ pub enum Action {
     Unlock,
 }
 
-pub const WRONG: &str = "Wrong password.";
+pub const WRONG: &str = "wrong password.";
 /// The vault's question, in the card's own words.
 pub const VAULT: &str = "password, to open your passwords";
 

@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # sets: APPEARANCE_CURATION
-# reads: CONFIG_DIR CORE_DIR DIALOG_BIN EXHIBITION_DIR FONT_FACES GALLERY_PUBLISH_MEANS GLYPH_FAMILIES LOGIN_ETC OS PALETTE_DIR PANEL_SEP REPO ROOT SCENE_MAKE SCREEN_CALLED_JQ TAB TERM_NAME THEME_COLOR_WORDS THEME_KEYS THUMB_DIR TMP WALL_MEDIA_TYPES WALL_TYPES
+# reads: CONFIG_DIR CORE_DIR DIALOG_BIN EXHIBITION_DIR FONT_FACES GALLERY_PUBLISH_MEANS GLYPH_FAMILIES LANG_DIR LOGIN_ETC OS PALETTE_DIR PANEL_SEP REPO ROOT SCENE_MAKE SCREEN_CALLED_JQ TAB TERM_NAME THEME_COLOR_WORDS THEME_KEYS THUMB_DIR TMP WALL_MEDIA_TYPES WALL_TYPES
 appearance_gallery_entries() {   # the colors and the index go by file: a thousand themes pass what one argument holds. A row says a theme by its title (Mars Conquest); _label keeps the name the curation lists it by
     theme_chips theme > "$TMP/theme.chips"
     if [ "${1:-}" = plain ]; then : > "$TMP/theme.titles"; else theme_titles > "$TMP/theme.titles"; fi   # plain: the rows by their names, for a count of them
@@ -215,8 +215,11 @@ appearance_device_preview() (
             _still=$(python3 -I "$REPO/lib/saver.py" "$DISPLAY_SAVER" --json --frames 5 --size "$_grid" --date "$_date" 2>/dev/null | jq -ce '.frames[-1]') || _still=''
             [ -z "$_still" ] || _clock=$_still ;;
     esac
+    # the sign-in is drawn before anyone is known: in the system's language, as the screen speaks it (device_lang)
+    [ "$_which" != sign-in ] || { unset SPARK_UI_LANG SPARK_LANG LC_ALL LC_MESSAGES LANGUAGE LANG; device_lang "$LANG_DIR" "$ROOT"; }
     "${SPARK_SHELL_DIALOG:-$DIALOG_BIN}" device-preview "$_which" "$_out" "$_size" "$(bar_font "$(font_spec)")" "$_clock" "$_date" "$DISPLAY_SAVER" || return 1
-    jq -cn --arg title "$(tl "$_which")" --arg p "$_out" --arg sign "$(tl sign-in)" --arg idle "$(tl idle)" --arg lock "$(tl lock)" '{title:$title,picture:$p,full:true,facts:[$sign,$idle,$lock]}'
+    _wt=$_which; [ "$_wt" != lock ] || _wt='lock screen'   # the screen, a noun: lock alone is the verb in a catalog
+    jq -cn --arg title "$(tl "$_wt")" --arg p "$_out" --arg sign "$(tl sign-in)" --arg idle "$(tl idle)" --arg lock "$(tl 'lock screen')" '{title:$title,picture:$p,full:true,facts:[$sign,$idle,$lock]}'
 )
 # Wallpaper: the wallpaper and whether it moves; then each connected screen that shows something of its own (a
 # portrait screen, a second or a third one), by the name display gives it, with what it shows now and the way to give
