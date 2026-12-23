@@ -10,6 +10,8 @@
 - In about, the version is a plain fact. Before, it held the light and
   Enter opened about again over itself. The version row on system still
   opens about.
+- Thunderbird's buttons keep readable text under the pointer and when
+  pressed, on every bundled palette.
 - The sign-in screen speaks the system's language, and its preview in
   Theme matches it. The sign-in and lock cards translate every word,
   and the date follows the language's order.
