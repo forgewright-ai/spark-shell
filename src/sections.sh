@@ -366,10 +366,10 @@ panel_rows_window() {   # the arrangement, the captures, and (full) one row a wi
 }
 panel_rows_display() {   # the idle and lock minutes (the other picks in a full list), the brightness, then the screens; the screensaver is theme's (v0.193)
     for _k in idle lock; do   # the minutes now, then the other picks in a full list
-        if [ "$_k" = idle ]; then _v=$DISPLAY_IDLE; _w='idle screen'; else _v=$DISPLAY_LOCK; _w=lock; fi
-        printf '%s\t%s %s\tshow\n' "$PANEL_TICK" "$_w" "$(idle_words "$_v")"
+        if [ "$_k" = idle ]; then _v=$DISPLAY_IDLE; _w='idle screen %s'; else _v=$DISPLAY_LOCK; _w='lock screen %s'; fi
+        printf '%s\t%s\tshow\n' "$PANEL_TICK" "$(tl "$_w" "$(idle_words "$_v")")"
         [ "${2:-}" = full ] || continue
-        for _m in 5 10 15 30 60 0; do [ "$_m" = "$_v" ] || printf -- '-\t%s %s\t%s %s\n' "$_w" "$(idle_words "$_m")" "$_k" "$_m"; done
+        for _m in 5 10 15 30 60 0; do [ "$_m" = "$_v" ] || printf -- '-\t%s\t%s %s\n' "$(tl "$_w" "$(idle_words "$_m")")" "$_k" "$_m"; done
     done
     _b=$(light_get); [ -z "$_b" ] || printf -- '-\tbrightness %s%%\tshow\n-\t%s\tbrightness up\n-\t%s\tbrightness down\n' "$_b" "$(tl 'brighter')" "$(tl 'dimmer')"
     ! wm_session || screen_rows | while IFS="$TAB" read -r _n _id _on _md _sc _x _y _w _h _mo _; do   # short, for the dialog's width: the port, the model, the mode, the scale
