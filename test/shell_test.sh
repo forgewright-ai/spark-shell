@@ -12110,6 +12110,10 @@ EOF
     rm -f "$H/lx/gnome-keyring-daemon"
     # greetd's own file on Debian and Ubuntu: it includes login, which reads the locale. And one a person added at its end
     printf '#%%PAM-1.0\nsession       required   pam_env.so readenv=1 envfile=/etc/default/locale\n' > "$H/root/etc/pam.d/login"
+    # a file whose last line has no newline: that line stays whole, and off login still finds the marks
+    printf '#%%PAM-1.0\nsession required pam_unix.so' > "$lp"; LC on login --yes >/dev/null 2>&1 || :; cp "$lp" "$H/greetd.pam2"; out=$(LC off login 2>&1)
+    [ "$(sed -n 2p "$H/greetd.pam2")" = 'session required pam_unix.so' ] && [ "$(grep -c '' "$H/greetd.pam2")" = 7 ] && [ "$(cat "$lp")" = "$(printf '#%%PAM-1.0\nsession required pam_unix.so')" ] \
+        && ok "Debian: a greetd PAM file with no final newline keeps its last line whole, and off login takes the keyring's and the language's lines away" || bad "login pam no newline" "$out $(cat "$H/greetd.pam2") -- $(cat "$lp")"
     for _ll in '@include login' 'session include login' 'session optional pam_env.so readenv=1 envfile=/etc/locale.conf'; do
         printf '#%%PAM-1.0\n%s\n' "$_ll" > "$lp"; cp "$lp" "$H/greetd.pam"; out=$(LC on login --yes 2>&1 || :)
         cmp -s "$lp" "$H/greetd.pam" && [ -d "$le" ] && [ ! -e "$le/locale.pam" ] && ok "Debian: a stack that reads the locale already ($_ll) gets no line of ours" || bad "login locale there ($_ll)" "$out $(cat "$lp")"
