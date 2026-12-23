@@ -12979,8 +12979,8 @@ msgstr "escolha acesso, bloqueio e inatividade em tema"
 msgid "sign-in, lock & idle for everyone on this device"
 msgstr "acesso, bloqueio e inatividade para todos neste dispositivo"
 
-msgid "appearance changed or unavailable. reopen and try again"
-msgstr "a aparência mudou ou está indisponível. reabra e tente de novo"
+msgid "appearance changed or unavailable; reopen and try again"
+msgstr "a aparência mudou ou está indisponível; reabra e tente de novo"
 
 msgid "desktop updated. system unchanged"
 msgstr "só o tema pessoal mudou"
@@ -12988,5 +12988,5 @@ msgstr "só o tema pessoal mudou"
 msgid "updated for everyone. desktop themes unchanged"
 msgstr "salvo para todos. temas pessoais sem alterações"
 
-msgid "change not confirmed. check the selection and retry"
-msgstr "sem confirmação. confira a opção e tente de novo"
+msgid "change not confirmed; check the selection and retry"
+msgstr "sem confirmação; confira a opção e tente de novo"
