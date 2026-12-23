@@ -9,6 +9,8 @@
   failed, so the screen keeps the account that signed in last.
 - "restart now?" after on takes YES, Si, SIM and si with its accent, as
   the other questions do.
+- On a network with no IPv6 router, an IPv6 DNS change or automatic
+  addressing is confirmed; it waited 15 seconds and failed.
 
 ## v0.234.3
 

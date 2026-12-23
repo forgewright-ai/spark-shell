@@ -480,10 +480,13 @@ def verify(device, uuid, expected, target=None, removed=(), require_lease=False)
             addresses &= ipv6_addresses(device)
             if method != "link-local":
                 addresses = {entry for entry in addresses if not ipaddress.IPv6Interface(entry).ip.is_link_local}
+        # A LAN with no router advertisement and no DHCPv6 gives auto and dhcp
+        # no address beyond fe80::; the applied method below confirms the change.
+        unrouted = family == "ipv6" and method in ("auto", "dhcp") and not entries(expected[family + ".addresses"])
         # A lease may hand the address just given up back; the applied method below confirms the change.
         if removed and method not in ("auto", "dhcp") and (entries(live[live_family + ".ADDRESS"]) | (ipv6_addresses(device, usable=False) if family == "ipv6" else set())) & set(removed):
             reason = "the previous " + family.replace("ipv", "IPv") + " address is still present"
-        elif (not addresses and method != "disabled") or not entries(expected[family + ".addresses"]).issubset(addresses):
+        elif (not addresses and method != "disabled" and not unrouted) or not entries(expected[family + ".addresses"]).issubset(addresses):
             reason = "the live " + family.replace("ipv", "IPv") + " address could not be confirmed"
         elif expected[family + ".method"] == "manual" and entries(expected[family + ".gateway"]) != entries(live[live_family + ".GATEWAY"]):
             reason = "the live " + family.replace("ipv", "IPv") + " gateway could not be confirmed"
