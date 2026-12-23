@@ -4,6 +4,7 @@ import atexit
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -2324,19 +2325,25 @@ panel_brief_sections
             for carrier in (('0', '1') if wired else ('',)):
                 if wired:
                     (net / 'eth0/carrier').write_text(carrier)
-                for nm in ('missing', 'stopped', 'running'):
-                    with self.subTest(wired=wired, wireless=wireless, carrier=carrier, nm=nm):
+                for nm, lang in product(('missing', 'stopped', 'running'), ('en', 'es', 'pt_BR')):
+                    with self.subTest(wired=wired, wireless=wireless, carrier=carrier, nm=nm, lang=lang):
                         manager.unlink(missing_ok=True)
                         if nm != 'missing':
-                            manager.write_text('#!/bin/sh\n[ "$*" = "-t -f RUNNING general" ] && [ "$LC_ALL" = C ] || exit 1\necho ' + nm + '\n')
+                            # nmcli exits 8 without the daemon. Only its status is a contract.
+                            manager.write_text("""#!/bin/sh
+[ "$*" = "-t -f RUNNING general" ] || exit 2
+[ "$MANAGER" = running ] || exit 8
+case $LANGUAGE in en) echo running ;; es) echo ejecutando ;; pt_BR) echo executando ;; esac
+""")
                             manager.chmod(0o755)
                         out = subprocess.run(['sh', '-c', script], executable='/bin/sh',
                             env={**self.env, 'REPO': str(REPO), 'SPARK_SHELL_SYS': str(root), 'OS': 'Linux',
-                                 'STATE_DIR': str(self.home), 'DESKTOP': 'sway', 'PATH': str(tools)},
+                                 'STATE_DIR': str(self.home), 'DESKTOP': 'sway', 'PATH': str(tools),
+                                 'MANAGER': nm, 'LANGUAGE': lang, 'LANG_UI': lang},
                             check=True, capture_output=True, text=True, timeout=5)
                         home, rest = out.stdout.split('legacy\n')
                         panel, planner = rest.split('planner\n')
-                        self.assertEqual(home.splitlines().count('vpn'), 1)
+                        self.assertEqual(home.splitlines().count('vpn'), int(nm == 'running'))
                         self.assertEqual('lan' in home.splitlines(), wired)
                         self.assertEqual('wifi' in home.splitlines(), wireless)
                         for other in (panel, planner):
@@ -2368,9 +2375,8 @@ else shift; cmd_panel "$@"; fi
                 capture_output=True, text=True, timeout=5)
         linux = run('sections')
         self.assertEqual(linux.returncode, 0, linux.stderr)
-        # Home explains the unavailable manager within Network even if no interface runs.
         elsewhere = run('sections', manager='stopped').stdout.splitlines()
-        self.assertIn('vpn', elsewhere)
+        self.assertNotIn('vpn', elsewhere)
         self.assertIn('firewall', elsewhere)
         for section in ('vpn', 'firewall'):
             self.assertIn(section, linux.stdout.splitlines())

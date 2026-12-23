@@ -52,16 +52,16 @@ panel_blocks_here() {   # -> the bar's blocks this machine has, in the bar's ord
         echo "$p"
     done
 }
-# The planner and the legacy panel only offer VPN where NetworkManager runs.
-# Home reads the native provider directly. Its unavailable state belongs under Network too.
-vpn_here() { command -v nmcli >/dev/null 2>&1 && LC_ALL=C nmcli -t -f RUNNING general 2>/dev/null | grep -qx running; }
+# VPN profiles belong to NetworkManager. nmcli exits 8 if it is not running.
+# Its output is translated. Neither the interface nor its carrier matters.
+vpn_here() { command -v nmcli >/dev/null 2>&1 && nmcli -t -f RUNNING general >/dev/null 2>&1; }
 panel_sections() {   # panel_sections [FIRST] [dialog] -> the sections in order, FIRST on top, absent blocks left out (on macOS: spark and layout)
     _f=${1:-glance}; _here=" $(panel_blocks_here | paste -sd ' ' -) "
     [ "$_f" = glance ] || echo "$_f"
     # Printing must explain missing CUPS even when only the scanner tools are installed.
     for s in $PANEL_ORDER; do
         [ "$s" != "$_f" ] || continue
-        case $s in undo) [ -s "$PANEL_CACHE/undo" ] || continue ;; spark|layout|about|language|home) ;; vpn) [ "$OS" = Linux ] && { [ "${2:-}" = dialog ] || vpn_here; } || continue ;; firewall) [ "$OS" = Linux ] || continue ;; system) [ "$OS" != Darwin ] || continue ;; printers) [ "${2:-}" = dialog ] || command -v lpstat >/dev/null 2>&1 || continue ;; scanners) [ "$OS" = Linux ] && command -v scanimage >/dev/null 2>&1 || continue ;; apps) [ "$OS" != Darwin ] || continue ;; window|bar|display|keyboard|mouse|touchpad|notes|reminders|notifications|media|storage|power|passwords|accounts) [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || continue ;; *) case $_here in *" $s "*) ;; *) continue ;; esac ;; esac
+        case $s in undo) [ -s "$PANEL_CACHE/undo" ] || continue ;; spark|layout|about|language|home) ;; vpn) [ "$OS" = Linux ] && vpn_here || continue ;; firewall) [ "$OS" = Linux ] || continue ;; system) [ "$OS" != Darwin ] || continue ;; printers) [ "${2:-}" = dialog ] || command -v lpstat >/dev/null 2>&1 || continue ;; scanners) [ "$OS" = Linux ] && command -v scanimage >/dev/null 2>&1 || continue ;; apps) [ "$OS" != Darwin ] || continue ;; window|bar|display|keyboard|mouse|touchpad|notes|reminders|notifications|media|storage|power|passwords|accounts) [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || continue ;; *) case $_here in *" $s "*) ;; *) continue ;; esac ;; esac
         echo "$s"
     done
 }

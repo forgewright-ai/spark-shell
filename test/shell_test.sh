@@ -11516,16 +11516,16 @@ STUB
     sh "$C/spark-shell" dialog spark >/dev/null 2>&1; u2="$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1) $(grep -c 'provide spark$\|provide undo$' "$HOME/dialog.argv" || :)"
     [ "$u1" = 'undo 1' ] && [ "$u2" = 'spark 0' ] \
         && ok "dialog undo: its own page, its provider started once; dialog spark: the conversation, no provider" || bad "dialog undo and spark" "$u1 | $u2"
-    # Network includes VPN even when NetworkManager is unavailable. The planner stays gated above.
+    # Home and a direct opening both require NetworkManager for VPN. Firewall is independent.
     _nm=0; [ ! -e "$HOME/nm.on" ] || _nm=1; rm -f "$HOME/nm.on"
     sh "$C/spark-shell" dialog >/dev/null 2>&1; v0=$(grep -cx -- "$C/spark-shell provide vpn" "$HOME/dialog.argv" || :); f0=$(grep -cx -- "$C/spark-shell provide firewall" "$HOME/dialog.argv" || :)
-    : > "$HOME/dialog.argv"; st=0; out=$(sh "$C/spark-shell" dialog vpn 2>&1) || st=$?; v9=$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)
+    : > "$HOME/dialog.argv"; st=0; out=$(sh "$C/spark-shell" dialog vpn 2>&1) || st=$?; v9=$(grep -c -x -- --home "$HOME/dialog.argv" || :)
     touch "$HOME/nm.on"
     sh "$C/spark-shell" dialog >/dev/null 2>&1; v1=$(grep -cx -- "$C/spark-shell provide vpn" "$HOME/dialog.argv" || :)
     sh "$C/spark-shell" dialog vpn >/dev/null 2>&1; v2=$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)
     [ "$_nm" = 1 ] || rm -f "$HOME/nm.on"
-    [ "$v0" = 1 ] && [ "$f0" = 1 ] && [ "$v1" = 1 ] && [ "$v2" = vpn ] && [ "$st" -eq 0 ] && [ "$v9" = vpn ] && [ -z "$out" ] \
-        && ok "dialog: Network includes vpn and firewall with or without NetworkManager; dialog vpn still opens it directly" || bad "dialog vpn" "v0=$v0 f0=$f0 v1=$v1 v2=$v2 st=$st $out"
+    [ "$v0" = 0 ] && [ "$f0" = 1 ] && [ "$v1" = 1 ] && [ "$v2" = vpn ] && [ "$st" -eq 1 ] && [ "$v9" = 0 ] && [ -n "$out" ] \
+        && ok "dialog: VPN requires NetworkManager from Home and on direct entry, firewall does not" || bad "dialog vpn" "v0=$v0 f0=$f0 v1=$v1 v2=$v2 st=$st $out"
     sh "$C/spark-shell" dialog >/dev/null 2>&1; c1=$(grep -cx -- "$C/spark-shell provide clock" "$HOME/dialog.argv"); sh "$C/spark-shell" dialog clock >/dev/null 2>&1; c2=$(grep -cx -- "$C/spark-shell provide clock" "$HOME/dialog.argv")
     [ "$c1" = 1 ] && [ "$c2" = 1 ] && [ "$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)" = clock ] \
         && ok "dialog: the clock is started once however the dialog opens, so the Calendar opens from any view" || bad "dialog clock" "$c1 $c2 $(cat "$HOME/dialog.argv")"
