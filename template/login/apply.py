@@ -30,10 +30,14 @@ def publish(folder, name, data):
             Path(stream.name).unlink(missing_ok=True)
 
 
+OWN_BYTES = 16777216
+
+
 def own_picture(picture):
-    # An administrator's own theme: a PNG no larger than the catalog's
-    # pictures, in bytes and in pixels, so the greeter decodes it in bounds.
-    if len(picture) > 524288 or picture[:8] != b"\x89PNG\r\n\x1a\n" or picture[12:16] != b"IHDR":
+    # An administrator's own theme: a PNG of 16 MiB at most (a photo at
+    # 3840 by 2160 measured 5 to 13 MB) and no more pixels than the
+    # catalog's pictures, so the greeter decodes it in bounds.
+    if len(picture) > OWN_BYTES or picture[:8] != b"\x89PNG\r\n\x1a\n" or picture[12:16] != b"IHDR":
         raise ValueError("unrecognized artwork")
     width, height = int.from_bytes(picture[16:20], "big"), int.from_bytes(picture[20:24], "big")
     if not (0 < width <= 3840 and 0 < height <= 3840 and width * height <= 3840 * 2160):
@@ -105,6 +109,6 @@ if __name__ == "__main__":
         # sudo's own authorization admits only an administrator to this step.
         if os.geteuid() != 0 or len(sys.argv) not in (3, 4):
             raise ValueError("administrator required")
-        commit(root, sys.argv[1], sys.argv[2], sys.stdin.buffer.read(524289), *sys.argv[3:])
+        commit(root, sys.argv[1], sys.argv[2], sys.stdin.buffer.read(OWN_BYTES + 1), *sys.argv[3:])
     except (OSError, StopIteration, ValueError):
         sys.exit("Could not save system appearance.")

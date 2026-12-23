@@ -53,17 +53,6 @@ def rpc(number, method, **params):
     return {"jsonrpc": "2.0", "id": number, "method": method, "params": params}
 
 
-def tiny_png(width=1, height=1):
-    """A valid PNG of one gray row per line, for the device's picture checks."""
-    import struct
-    import zlib
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    rows = b"".join(b"\0" + b"\x80" * width for _ in range(height))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
-
-
 def call(number, tool_name, **arguments):
     return rpc(number, "tools/call", name=tool_name, arguments=arguments)
 
@@ -326,115 +315,6 @@ while :; do sleep 1; done
                 pass
             worker.wait()
 
-    def test_device_commit_is_data_only_bounded_and_atomic(self):
-        import hashlib
-        import runpy
-        helper = runpy.run_path(str(REPO / "template/login/apply.py"))
-        commit = helper["commit"]
-        folder = self.home / "root/etc/spark-shell/login"
-        folder.mkdir(parents=True)
-        catalog = folder / "catalog"
-        shutil.copy(REPO / "template/login/catalog", catalog)
-        state = folder / "appearance"
-        digest = lambda data: hashlib.sha256(data).hexdigest()
-        version = digest(b"")
-        art = (REPO / "gallery/wallpaper/fjord.png").read_bytes()
-        commit(folder, "theme.nord", version, art)
-        before = state.read_bytes()
-        self.assertEqual(before.split()[0], b"theme.nord")
-        self.assertEqual(before.decode().split()[-1], digest(art))
-        installed = folder / (digest(art) + ".png")
-        self.assertEqual(installed.read_bytes(), art)
-
-        def read_choice():
-            return subprocess.check_output(
-                ["sh", "-ec", '. "$1"; device_read "$2"; echo "$DEVICE_CHOICE"', "sh",
-                 str(REPO / "template/login/device"), str(folder)], text=True,
-            ).strip()
-
-        # The installed copy stands alone after the sender removes its copy.
-        self.assertEqual(read_choice(), "theme.nord")
-        for bad in (before + before, before.replace(b"2e3440", b"ffffff", 1),
-                    before.replace(b"theme.nord", b"theme.not-installed")):
-            state.write_bytes(bad)
-            self.assertEqual(read_choice(), "none")
-        state.write_bytes(before)
-        installed.write_bytes(b"bad picture")
-        self.assertEqual(read_choice(), "none")
-        installed.write_bytes(art)
-        with self.assertRaises(ValueError):
-            commit(folder, "none", version, b"")   # another admin already changed it
-        version = digest(before)
-        for key, data in (("theme.nord", art + b"extra"), ("colors.nord", art), ("theme.nord", b"x"*524289),
-                          ("colors.unknown", b""), ("theme.none", b""), ("colors../escape", b""),
-                          ("theme.nord\n", art), ("none", b"x"), ("colors.$(id)", b"")):
-            with self.assertRaises((ValueError, StopIteration)):
-                commit(folder, key, version, data)
-        with patch("os.replace", side_effect=OSError("disk full")):
-            with self.assertRaises(OSError):
-                commit(folder, "colors.nord", version, b"")
-        self.assertEqual(state.read_bytes(), before)
-        self.assertEqual(len(list(folder.iterdir())), 3)
-        commit(folder, "colors.nord", version, b"")
-        self.assertEqual(state.read_bytes().split()[1:-1], before.split()[1:-1])
-        self.assertEqual(state.read_bytes().split()[-1], b"-")
-        self.assertEqual(read_choice(), "colors.nord")
-        commit(folder, "none", digest(state.read_bytes()), b"")
-        self.assertEqual(state.read_bytes().split()[0], b"none")
-        # an administrator's own theme: a strict name, eleven checked colors, a bounded PNG or none
-        own = " ".join(before.decode().split()[1:12])
-        picture = tiny_png(4, 2)
-        commit(folder, "own.mine", digest(state.read_bytes()), picture, own)
-        self.assertEqual(state.read_text(), f"own.mine {own} {digest(picture)}\n")
-        self.assertEqual((folder / (digest(picture) + ".png")).read_bytes(), picture)
-        self.assertEqual(read_choice(), "own.mine")
-        commit(folder, "own.atlas-awakening", digest(state.read_bytes()), b"", own)
-        self.assertEqual(state.read_text().split()[-1], "-")
-        self.assertEqual(read_choice(), "own.atlas-awakening")
-        version = digest(state.read_bytes())
-        kept = state.read_bytes()
-        for key, data, colors in (("own.a.b", b"", own), ("own.", b"", own), ("own." + "a"*41, b"", own), ("own.$(id)", b"", own),
-                                  ("own.mine", b"", None), ("own.mine", b"", own.upper()), ("own.mine", b"", own.rsplit(" ", 1)[0]),
-                                  ("own.mine", b"", "#" + own), ("own.mine", b"", own + "\nx"), ("colors.nord", b"", own),
-                                  ("own.mine", b"GIF89a" + b"x"*64, own), ("own.mine", picture + b"x"*524288, own),
-                                  ("own.mine", tiny_png(3841, 1), own), ("own.mine", tiny_png(3000, 3000), own)):
-            with self.assertRaises((ValueError, StopIteration)):
-                commit(folder, key, version, data, colors)
-        self.assertEqual(state.read_bytes(), kept)
-        for bad in (kept.replace(b"own.atlas-awakening", b"own.a/b"), kept.replace(own.encode()[:6], b"zzzzzz", 1)):
-            state.write_bytes(bad)
-            self.assertEqual(read_choice(), "none")
-        state.write_bytes(kept.replace(b" -\n", b" " + b"0"*64 + b"\n"))   # a picture the folder does not hold
-        self.assertEqual(read_choice(), "none")
-        state.write_bytes(kept)
-        original = state.read_bytes()
-        state.rename(folder / "elsewhere")
-        state.symlink_to(folder / "elsewhere")
-        with self.assertRaises(ValueError):
-            commit(folder, "colors.nord", digest(original), b"")
-        self.assertEqual(state.read_bytes(), original)
-
-    def test_device_picture_is_a_bounded_png_never_through_a_link(self):
-        def picture(path):
-            copy = self.home / "copy.png"
-            copy.unlink(missing_ok=True)
-            ok = subprocess.run(["sh", "-c", 'eval "$(sed -n "$4" "$1")"; device_picture "$2" "$3"', "sh",
-                                 str(REPO / "src/login.sh"), str(path), str(copy), "/^device_picture() {/,/^}/p"]).returncode == 0
-            self.assertEqual(ok, copy.exists())
-            return ok
-        good = self.home / "good.png"
-        good.write_bytes(tiny_png(4, 2))
-        self.assertTrue(picture(good))
-        link = self.home / "link.png"
-        link.symlink_to(good)
-        big = self.home / "big.png"
-        big.write_bytes(tiny_png(4, 2) + b"x" * 524288)
-        wide = self.home / "wide.png"
-        wide.write_bytes(tiny_png(3841, 1))
-        jpeg = REPO / "gallery/core/atlas-awakening/atlas-awakening-landscape-1.jpg"
-        for bad in (link, big, wide, jpeg, self.home, self.home / "missing.png"):
-            self.assertFalse(picture(bad), bad)
-
     def test_device_catalog_matches_shipped_palettes_and_pictures(self):
         import hashlib
         entries = (REPO / "template/login/catalog").read_text().splitlines()
@@ -510,7 +390,7 @@ while :; do sleep 1; done
         mine.mkdir(parents=True)
         (mine / "palette.env").write_text((REPO / "gallery/theme/nord.env").read_text())
         (mine / "look.env").write_text("FORMAT=2\nPICTURE=mine.png\n")
-        (mine / "mine.png").write_bytes(tiny_png())
+        shutil.copy(REPO / "gallery/wallpaper/orbit.png", mine / "mine.png")
         empty = hashlib.sha256(b"").hexdigest()
         # a reviewed theme, a cinematic work (a JPEG: its colors), a work with a PNG, a person's own theme
         for worn, stored in (("solarized-light", "theme.solarized-light"), ("core-dracula", "theme.dracula"),

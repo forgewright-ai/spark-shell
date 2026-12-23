@@ -281,7 +281,7 @@ EOF
     esac
     export DEVICE_ART HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED
 }
-device_stage_own() {   # device_stage_own NAME -- a theme outside the catalog: its colors, and its picture where the root step takes it
+device_stage_own() {   # device_stage_own NAME [colors] -- a theme outside the catalog: its colors, and its picture as the root step takes it (colors: the colors alone)
     case $1 in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac
     [ "${#1}" -le 40 ] && theme_at "$1" && [ -n "$_tap" ] || return 1
     _dso=$_tad
@@ -291,24 +291,39 @@ device_stage_own() {   # device_stage_own NAME -- a theme outside the catalog: i
     done
     panel_load
     DEVICE_ART=''; _dsp=''
-    if [ -n "$_dso" ]; then
+    if [ -n "$_dso" ] && [ "${2:-}" != colors ]; then
         _dsp=$(look_get "$_dso" PICTURE)
         case $_dsp in ''|.*|*/*) _dsp=$(look_get "$_dso" WALLPAPER); case $_dsp in ''|*[!a-z0-9-]*) _dsp='' ;; *) _dsp=$REPO/gallery/wallpaper/$_dsp.png ;; esac ;;
             *) _dsp=$_dso/$_dsp ;; esac
     fi
-    [ -z "$_dsp" ] || ! device_picture "$_dsp" "$TMP/device-own.png" || DEVICE_ART=$TMP/device-own.png
+    [ -z "$_dsp" ] || ! _dsp=$(device_own_png "$_dsp") || ! device_picture "$_dsp" "$TMP/device-own.png" || DEVICE_ART=$TMP/device-own.png
     export DEVICE_ART HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 HEX_ANSI_3 PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED
 }
-# device_picture FILE COPY -- COPY of FILE when the root step would take it: a PNG of 512 KiB at most, no side over
+# device_own_png PICTURE -> a PNG of it the root step takes: the picture itself, else drawn by rsvg-convert (pic_drawn)
+# to fit 3840 by 2160, or 2160 by 3840 when it stands, and kept with the thumbnails until the picture changes; never
+# through a link. A JPEG of a cinematic work is 4 MB; its PNG at 3840 by 2160 is 5 to 13 MB
+device_own_png() {
+    [ -f "$1" ] && [ ! -L "$1" ] || return 1
+    ! device_picture "$1" "$TMP/device-own.check" || { printf '%s' "$1"; return 0; }
+    _dop=$THUMB_DIR/device-$(printf '%s' "$1" | cksum | cut -d' ' -f1).png
+    if [ ! -f "$_dop" ] || [ -n "$(find "$1" -newer "$_dop" 2>/dev/null)" ]; then
+        _dob=$(python3 -I "$REPO/lib/look.py" picture "$1" 2>/dev/null | awk 'NR == 1 && $2 > 0 && $3 > 0 {
+            bw = $2 >= $3 ? 3840 : 2160; bh = $2 >= $3 ? 2160 : 3840; s = bw / $2; if (bh / $3 < s) s = bh / $3; if (s > 1) s = 1
+            w = int($2 * s); h = int($3 * s); if (w > 0 && h > 0) printf "%dx%d", w, h }')
+        [ -n "$_dob" ] && mkdir_state "$THUMB_DIR" && pic_drawn "$1" "$_dob" meet "$_dop" || return 1
+    fi
+    printf '%s' "$_dop"
+}
+# device_picture FILE COPY -- COPY of FILE when the root step would take it: a PNG of 16 MiB at most, no side over
 # 3840 pixels and no more pixels than 3840 by 2160, opened without following a link; the root step checks the bytes again
 device_picture() {
     python3 -I -c 'import os, sys
 fd = os.open(sys.argv[1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
 with os.fdopen(fd, "rb") as f:
     if not __import__("stat").S_ISREG(os.fstat(f.fileno()).st_mode): sys.exit(1)
-    b = f.read(524289)
+    b = f.read(16777217)
 w, h = int.from_bytes(b[16:20], "big"), int.from_bytes(b[20:24], "big")
-if len(b) > 524288 or b[:8] != b"\x89PNG\r\n\x1a\n" or b[12:16] != b"IHDR" or not (0 < w <= 3840 and 0 < h <= 3840 and w * h <= 3840 * 2160): sys.exit(1)
+if len(b) > 16777216 or b[:8] != b"\x89PNG\r\n\x1a\n" or b[12:16] != b"IHDR" or not (0 < w <= 3840 and 0 < h <= 3840 and w * h <= 3840 * 2160): sys.exit(1)
 open(sys.argv[2] + ".new", "wb").write(b); os.replace(sys.argv[2] + ".new", sys.argv[2])' "$1" "$2" 2>/dev/null
 }
 device_admin() {   # root, or a member of wheel, sudo or admin: the plain refusal before sudo, which still decides

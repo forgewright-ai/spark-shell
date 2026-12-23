@@ -176,7 +176,7 @@ appearance_device() (
         _own=$(theme_label "$THEME"); _own=$(awk -v k="$_own" '$1 == k && k != "none" {print ($13 == "-" ? "colors." : "theme.") k}' "$REPO/template/login/catalog") ;;
     esac
     [ -n "$_own" ] || case ${THEME:-none} in none) ;; *) _own=own.$THEME ;; esac
-    [ -z "$_own" ] || (device_stage "$_own") || _own=''
+    case $_own in ''|own.*) [ -z "$_own" ] || (device_stage_own "${_own#own.}" colors) || _own='' ;; *) (device_stage "$_own") || _own='' ;; esac   # the colors: a picture is drawn on Enter or F3
     case "$1" in
         device/colors) appearance_colors_from "${1#*/}" "$DEVICE_CHOICE" "$_rev" ;;
         device) jq -cn --slurpfile T "$(lang_json)" --arg current "$DEVICE_CHOICE" --arg rev "$_rev" --arg own "$_own" '

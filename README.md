@@ -483,8 +483,8 @@ Enter opens details. **Apply theme** changes your desktop only.
 machine. **None** uses the built-in ground. **Colors** uses a palette on
 a solid ground, from the 16 reviewed palettes in Chromatic Nocturnes and
 Light & Color Studies. **Theme's own** puts the theme you wear on sign-in,
-lock and the Art saver, in one step: its artwork when it has a PNG of
-512 KB or less, else its colors. It stays until an administrator picks
+lock and the Art saver, in one step: its picture, up to 3840 by 2160,
+or its colors when it has none. It stays until an administrator picks
 the row again. Select a row, preview with F3 if
 wanted, then choose **apply**. The terminal runs sudo once. Esc before
 Apply makes no change. Your own desktop theme and idle settings stay
