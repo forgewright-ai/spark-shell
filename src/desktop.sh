@@ -952,6 +952,13 @@ layout_cleanup() {
     jobs_end
     machine_rm now
 }
+# Open the log once, before sway. Its directory can disappear while the desktop
+# is locked. Never reopen that path on the way out or return a cleanup error to tty1.
+layout_managed() {
+    wm_start "$@" >&3 2>&1 3>&- || st=$?
+    printf '%s\033[2J\033[H\033[?25l' "$_vt_ground"
+    layout_cleanup >&3 2>&1 3>&- || :
+}
 layout_start() {   # layout_start PENDING -- sway on this console, PENDING a layout's words
     pending=$1
     [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
@@ -990,9 +997,9 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     fi
     if [ -n "$_vt_ground" ]; then
         # shellcheck disable=SC2086
-        wm_start $CONFIG_UNSET $_bus >"$log_dir/$WM_NAME.log" 2>&1 || st=$?
-        printf '%s\033[2J\033[H\033[?25l' "$_vt_ground"
-        layout_cleanup >>"$log_dir/$WM_NAME.log" 2>&1
+        set -- $CONFIG_UNSET $_bus
+        # Only a failed redirection can take the fallback. The function records sway's status in st.
+        layout_managed "$@" 2>/dev/null 3>"$log_dir/$WM_NAME.log" || layout_managed "$@" 3>/dev/null
     else
         # shellcheck disable=SC2086
         wm_start $CONFIG_UNSET $_bus 2>"$log_dir/$WM_NAME.log" || st=$?

@@ -1522,6 +1522,41 @@ else
     _frame=$(printf '\033]P020242b\033[2J\033[H\033[?25l')
     out=$(env -u WAYLAND_DISPLAY SPARK_SHELL_ROOT="$_ttyroot" TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1)
     [ "$out" = "$_frame$_frame" ] && ok "managed tty1 keeps the login ground and hides the cursor on both sides of sway" || bad "desktop login ground" "$(printf '%s' "$out" | od -c)"
+    # A missing log must never strand the signed-in shell under a locked desktop.
+    # The independent .now file proves cleanup ran even after the log folder went away.
+    _lost=$(tmpd)
+    mv "$H/.local/bin/sway" "$_lost/original"
+    cat > "$H/.local/bin/sway" <<'EOF'
+#!/bin/sh
+set -e
+: > "$SPARK_MACHINE_DIR/spark-shell.now"
+mv "$XDG_STATE_HOME/spark-shell" "$SPARK_MACHINE_DIR/gone"
+exit "$TEST_SWAY_STATUS"
+EOF
+    chmod +x "$H/.local/bin/sway"
+    cat > "$_lost/date" <<'EOF'
+#!/bin/sh
+if [ "$*" = +%s ]; then
+    if [ -d "$SPARK_MACHINE_DIR/gone" ]; then echo "$TEST_END"; else echo 100; fi
+else exec "$TEST_DATE" "$@"; fi
+EOF
+    chmod +x "$_lost/date"
+    lost_log() {   # sway status, time at exit, expected wrapper status [blocked]
+        _run=$(tmpd); st=0
+        # Also exercise a log that cannot be opened at startup (even by root).
+        [ "${4:-}" != blocked ] || mkdir -p "$_run/spark-shell/sway.log"
+        out=$(env -u WAYLAND_DISPLAY SPARK_SHELL_ROOT="$_ttyroot" TEST_TTY=/dev/tty1 TERM=linux \
+            XDG_STATE_HOME="$_run" SPARK_MACHINE_DIR="$_run" TEST_SWAY_STATUS="$1" TEST_END="$2" \
+            TEST_DATE="$(command -v date)" PATH="$_lost:$PATH" sh "$SH" desktop 2>&1) || st=$?
+        [ "$st" = "$3" ] && [ -d "$_run/gone" ] && [ ! -e "$_run/spark-shell.now" ] \
+            && { [ "$st" != 0 ] || [ "$out" = "$_frame$_frame" ]; } \
+            && ok "managed tty1: cleanup without the log folder, sway $1 at $2 returns $3" || bad "managed tty1 missing log" "$* returned $st, $(printf '%s' "$out" | od -c)"
+    }
+    lost_log 0 101 0
+    lost_log 37 114 0
+    lost_log 37 115 0 blocked
+    lost_log 37 101 37
+    mv "$_lost/original" "$H/.local/bin/sway"
     printf 'DESKTOP=sway\nDESKTOP_BAR=no\n' > "$HOME/.config/spark-shell/config"
     out=$(SWAYSOCK=/nonexistent sh "$SH" on terminal --yes)
     printf '%s\n' "$out" | grep -q '^ok     sway         reloaded' && ok "on: swaymsg reload when SWAYSOCK is set and sway's file changed" || bad "sway reload" "$out"
