@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.235
 
 - In Home, open Settings > Appearance > Theme. F3 previews the highlighted
   choice. Esc returns to the same place.
@@ -8,6 +8,22 @@
   colors or a theme's own artwork. Desktop themes stay personal.
 - Logout stays pending while the desktop closes. Sign-in paints its
   picture and form together.
+- Apps shows Rename and its shortcut in Actions (F9). F2 still renames
+  the selected app. Home keeps its shortcuts on one line as you move.
+- Where NetworkManager is unavailable, `spark-shell dialog vpn` explains
+  why it cannot open VPN and stops.
+- Words typed and entered while the last action has not answered stay
+  on the line: a timer typed over the calendar, or the words that
+  found a row. The dialog says to wait, as before, and no longer
+  drops them.
+- off login takes its lines out of greetd's PAM file also where that
+  file had no newline at its end. One was left behind before.
+- A machine that boots quietly already gets the two seconds for Esc also
+  where its graphics card has no working driver. It was held back before.
+- The words a login screen that did not start leaves on the screen end
+  with greetd, also where sh is bash. They waited for Enter before.
+- The rows about a missing sound card or graphics driver name what to
+  install in plain words.
 
 ## v0.234.8
 
