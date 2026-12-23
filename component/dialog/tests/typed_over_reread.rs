@@ -18,15 +18,27 @@ fn words_typed_for_a_timer_while_a_step_runs_stay_on_the_line() {
     let tools = json!([{"name": "timer_start", "title": "timer start LENGTH", "inputSchema": {"type": "object", "properties": {"length": {"type": "string"}}, "required": ["length"]}, "annotations": {"destructiveHint": false}}]);
     let rows = json!({"title": "clock", "rows": [
         {"id": "clock:new", "sign": "opens", "text": "new timer", "tool": {"name": "timer_start", "arguments": {}, "ask": ["length"]}, "more": [], "columns": [], "children": null, "group": "timers"}]});
-    app.servers.push(stub(0, "clock", Box::new(move |v, send| {
-        if let Some(r) = ordinary("clock", v, &tools, &rows) {
-            send(r);
-        }
-    }), tx));
+    app.servers.push(stub(
+        0,
+        "clock",
+        Box::new(move |v, send| {
+            if let Some(r) = ordinary("clock", v, &tools, &rows) {
+                send(r);
+            }
+        }),
+        tx,
+    ));
     app.start();
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
     // the tea timer's step, sent and not yet answered
-    let tea = Step { contract: None, prov: 0, call: model::call(&json!({"name": "timer_start", "arguments": {"length": "10m tea"}})).unwrap(), who: Who::Person, line: "timer 10m tea".into(), typed: true };
+    let tea = Step {
+        contract: None,
+        prov: 0,
+        call: model::call(&json!({"name": "timer_start", "arguments": {"length": "10m tea"}})).unwrap(),
+        who: Who::Person,
+        line: "timer 10m tea".into(),
+        typed: true,
+    };
     app.running = Some((0, 9999, tea));
     app.view = View::Dest(CALENDAR_DEST);
     app.in_list = false;
@@ -34,7 +46,10 @@ fn words_typed_for_a_timer_while_a_step_runs_stay_on_the_line() {
         app.typed(c);
     }
     app.enter();
-    assert_eq!(app.input, "timer 5m eggs", "the words typed for the next timer were lost while the last step ran");
+    assert_eq!(
+        app.input, "timer 5m eggs",
+        "the words typed for the next timer were lost while the last step ran"
+    );
 }
 
 #[test]
@@ -70,6 +85,70 @@ fn words_typed_over_the_calendar_outlive_a_reread_of_its_section() {
         pump(&mut app, &rx, move |a| *reads.lock().unwrap() > before && !a.providers[0].reading)
     };
     assert!(landed, "the re-read never went out and came back");
-    assert_eq!(app.input, "timer 5m eggs", "the words typed over the Calendar were lost when the re-read landed");
+    assert_eq!(
+        app.input, "timer 5m eggs",
+        "the words typed over the Calendar were lost when the re-read landed"
+    );
     assert!(matches!(app.view, View::Dest(d) if d == CALENDAR_DEST), "the re-read moved the view");
+}
+
+/// A clock stub with a row that runs a step with nothing to ask, ready, and a step sent and not yet answered.
+fn clock_with_a_step_running() -> spark_dialog::app::App {
+    let (mut app, rx, tx) = app_with(&["clock"]);
+    let tools = json!([{"name": "stopwatch_run", "title": "stopwatch", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"destructiveHint": false}}]);
+    let rows = json!({"title": "clock", "rows": [
+        {"id": "clock:time", "text": "time", "line": "12:00"},
+        {"id": "clock:stopwatch", "sign": "runs", "text": "stopwatch", "tool": {"name": "stopwatch_run", "arguments": {}}, "more": [], "columns": [], "children": null}]});
+    app.servers.push(stub(
+        0,
+        "clock",
+        Box::new(move |v, send| {
+            if let Some(r) = ordinary("clock", v, &tools, &rows) {
+                send(r);
+            }
+        }),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    let last = Step {
+        contract: None,
+        prov: 0,
+        call: model::call(&json!({"name": "stopwatch_run", "arguments": {}})).unwrap(),
+        who: Who::Person,
+        line: "stopwatch".into(),
+        typed: false,
+    };
+    app.running = Some((0, 9999, last));
+    app
+}
+
+// The same loss on a row found by the words: Enter takes the words with the pick before the row's step is handed on,
+// and the step is refused while the last one runs.
+#[test]
+fn words_that_found_a_row_stay_on_the_line_while_a_step_runs() {
+    let mut app = clock_with_a_step_running();
+    app.view = View::Section(0);
+    for c in "stopw".chars() {
+        app.typed(c);
+    }
+    assert!(app.in_list, "the words lit no row");
+    app.enter();
+    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("wait for the current action's result"));
+    assert_eq!(app.input, "stopw", "the words that found the row were lost while the last step ran");
+    assert!(matches!(app.view, View::Section(0)), "the refusal moved the view");
+}
+
+// Only the refusal gives the words back: with no step running the pick takes them, as it always did.
+#[test]
+fn words_that_found_a_row_go_with_the_pick_when_no_step_runs() {
+    let mut app = clock_with_a_step_running();
+    app.running = None;
+    app.view = View::Section(0);
+    for c in "stopw".chars() {
+        app.typed(c);
+    }
+    app.enter();
+    assert!(app.running.is_some(), "the row's step did not run: {:?}", app.reply);
+    assert_eq!(app.input, "", "the words stayed after the pick ran");
 }

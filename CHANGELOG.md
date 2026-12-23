@@ -7,6 +7,10 @@
 - With the desktop in Spanish or Portuguese, Apps says why it refused
   a launch in that language, and an app's technical details too. Both
   were in English.
+- Words typed and entered while the last action has not answered stay
+  on the line: a timer typed over the calendar, or the words that
+  found a row. The dialog says to wait, as before, and no longer
+  drops them.
 
 ## v0.234.6
 

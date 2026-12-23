@@ -1752,6 +1752,11 @@ impl App {
         self.reply = Some(Reply::new(mark, text));
     }
 
+    /// Whether the reply row says a step waits for the one running.
+    fn told_to_wait(&self) -> bool {
+        self.reply.as_ref() == Some(&Reply::new(Mark::Note, &spark_theme::lang::tr("wait for the current action's result")))
+    }
+
     /// A refusal, in the reply row.
     pub fn refuse(&mut self, text: &str) {
         self.reply(Mark::Refused, text);
@@ -6447,7 +6452,14 @@ impl App {
         // a request taken, by the keypad's Enter or a keyboard's: the keypad goes, so the page it brings is read. A
         // refused one leaves the words and the page as they were, and the keypad with them
         let was = (self.mode == Mode::Normal).then(|| (self.view.clone(), self.input.clone()));
+        let busy = self.running.is_some();
         self.enter_now();
+        // a step refused because the last one has not answered: the words typed for it come back, as a request's do (#450)
+        if let Some((view, input)) = was.as_ref().filter(|_| busy && self.told_to_wait()) {
+            if self.view == *view && self.input.is_empty() && !input.is_empty() {
+                self.set_input(input.clone());
+            }
+        }
         if was.is_some_and(|(view, input)| self.mode == Mode::Normal && (self.view != view || self.input != input)) {
             self.keypad_away();
         }
