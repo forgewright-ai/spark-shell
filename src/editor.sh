@@ -87,7 +87,7 @@ mousepad_settings() {   # mousepad_settings on|off -- its settings through gsett
     _mpv=$1
     if [ "$1" = off ]; then [ -f "$STATE_DIR/mousepad.gsettings" ] || return 0
         if [ "$MODE" = dry ]; then row would restore "mousepad's settings"; return 0; fi
-    else gsettings list-keys org.xfce.mousepad.preferences.view >/dev/null 2>&1 || return 0
+    else gsettings list-schemas 2>/dev/null | grep -qx org.xfce.mousepad.preferences.view || return 0   # mousepad's own schema installed, by name
         [ "$MODE" != dry ] || _mpv=dry
     fi
     mkdir_private "$STATE_DIR"

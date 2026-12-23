@@ -6397,7 +6397,8 @@ spark-shell changes how this machine works:
                python-gobject xorg-xwayland xorg-xrandr mpv mpv-mpris playerctl
                mesa python-numpy wtype gnome-keyring nftables sane sane-airscan
                pipewire wireplumber pipewire-pulse pipewire-alsa pipewire-jack
-               firefox thunderbird (sudo)
+               firefox thunderbird mousepad gspell dconf hunspell-en_us
+               hunspell-es_es aspell-pt (sudo)
   login        logging in on tty1 starts the desktop
                Alt+F2 is a plain shell
 
@@ -16212,11 +16213,11 @@ st=0; out=$(L desktop home --file "$(printf '%s/a\033b.png' "$HOME")" 2>&1) || s
 # language chosen, text and markdown opened in it; off desktop takes all three and leaves mousepad's own entry
 mkdir -p "$H/root/usr/share/applications"; printf '[Desktop Entry]\nName=Mousepad\nExec=mousepad %%U\nType=Application\nMimeType=text/plain;\n' > "$H/root/usr/share/applications/org.xfce.mousepad.desktop"
 printf 'DESKTOP=sway\nLANG_UI=pt_BR\n' > "$HOME/.config/spark-shell/config"; rm -f "$pm"
-L on terminal --yes >/dev/null 2>&1 || :
+SPARK_LANG=pt_BR L on terminal --yes >/dev/null 2>&1 || :   # the suite's own SPARK_LANG=en outranks the config's language
 ms=$HOME/.local/share/gtksourceview-4/styles/spark-shell.xml; me=$HOME/.local/share/applications/org.xfce.mousepad.desktop
 grep -q '^<!-- rendered by spark-shell' "$ms" 2>/dev/null && grep -q '<style-scheme id="spark-shell"' "$ms" && grep -q '<style name="text" foreground="#[0-9a-f]\{6\}" background="#[0-9a-f]\{6\}"/>' "$ms" \
     && grep -q '^Exec=env LANGUAGE=pt_BR \(GTK_THEME=Adwaita:dark \)\{0,1\}mousepad %U$' "$me" && grep -qx 'text/plain=org.xfce.mousepad.desktop' "$pm" && grep -qx 'text/markdown=org.xfce.mousepad.desktop' "$pm" \
-    && ok "on desktop: mousepad's scheme from the palette, its entry in the language chosen, text and markdown open in it" || bad "mousepad look" "$(cat "$ms" "$me" "$pm" 2>&1 | head -20)"
+    && ok "on desktop: mousepad's scheme from the palette, its entry in the language chosen, text and markdown open in it" || bad "mousepad look" "$(grep -h 'name="text"\|^Exec=\|^text/' "$ms" "$me" "$pm" 2>&1)"
 L off desktop >/dev/null 2>&1 || :
 [ ! -e "$ms" ] && [ ! -e "$me" ] && [ -f "$H/root/usr/share/applications/org.xfce.mousepad.desktop" ] && ok "off desktop: mousepad's scheme and entry of ours go, its own entry stays" || bad "mousepad off" "$(ls -a "$HOME/.local/share/applications" "${ms%/*}" 2>&1)"
 rm -rf "$H"
