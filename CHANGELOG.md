@@ -20,7 +20,7 @@
 - A desktop or a login screen that does not start leaves its reason and
   the way back to a text console on the screen, not a blank one.
 - Quiet boot on GRUB waits two seconds with the menu hidden: Esc opens
-  it. It started at once before, and UEFI machines could not reach it.
+  it. It started at once before, and newer machines could not reach it.
 
 ## v0.234.1
 
