@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.234.1
 
 - The memory guard keeps a program only when the file it runs is the
   kept one. A copy named foot or sway is stopped like any other.
