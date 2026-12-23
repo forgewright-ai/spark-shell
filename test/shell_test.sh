@@ -12179,6 +12179,14 @@ _pe=$(for _fam in arch debian fedora opensuse void; do printf '%s:%s/' "$_fam" "
 [ "$_pe" = 'arch:mousepad gspell dconf hunspell-en_us hunspell-es_es aspell-pt/debian:mousepad hunspell-en-us hunspell-pt-br hunspell-es/fedora:mousepad dconf hunspell-en-US hunspell-pt-BR hunspell-es-ES/opensuse:mousepad mousepad-lang dconf myspell-en_US myspell-pt_BR myspell-es/void:mousepad dconf hunspell-en hunspell-pt_BR hunspell-es/' ] \
     && ! grep -q '^PKG_[A-Z]*=.*\(micro\|aspell-en\)' "$REPO"/distro/*.env && ! grep -q 'micro\|aspell' "$REPO/distro/brewfile" \
     && ok "distro/*.env: the editor's packages, mousepad with three languages' dictionaries in each family; micro is installed by none" || bad "editor packages" "$_pe"
+# the browser's and the mail app's languages, pt_BR and es, installed with each so a later change asks no password (CI asks
+# each family's index for every name); Ubuntu takes the Debian file and its snaps, which hold every language
+_pl=$(for _fam in arch debian fedora opensuse void; do printf '%s:%s|%s/' "$_fam" "$(sed -n 's/^PKG_BROWSER=//p' "$REPO/distro/$_fam.env")" "$(sed -n 's/^PKG_MAIL=//p' "$REPO/distro/$_fam.env")"; done)
+_osu=$(mktemp); printf 'ID=ubuntu\nID_LIKE=debian\n' > "$_osu"
+_pu=$(SPARK_OS_RELEASE=$_osu sh -c 'REPO=$1; OS=Linux; for m in "$1"/src/*.sh; do . "$m"; done 2>/dev/null; pm_detect; printf "%s|%s|%s" "$DISTRO" "$PKG_BROWSER" "$PKG_MAIL"' sh "$REPO") || :; rm -f "$_osu"
+[ "$_pl" = 'arch:firefox firefox-i18n-pt-br firefox-i18n-es-es|thunderbird thunderbird-i18n-pt-br thunderbird-i18n-es-es/debian:firefox-esr firefox-esr-l10n-pt-br firefox-esr-l10n-es-es|thunderbird thunderbird-l10n-pt-br thunderbird-l10n-es-es/fedora:firefox firefox-langpacks|thunderbird/opensuse:MozillaFirefox MozillaFirefox-translations-common|MozillaThunderbird MozillaThunderbird-translations-common/void:firefox firefox-i18n-pt-BR firefox-i18n-es-ES|thunderbird thunderbird-i18n-pt-BR thunderbird-i18n-es-ES/' ] \
+    && [ "$_pu" = 'debian|firefox|thunderbird' ] \
+    && ok "distro/*.env: firefox and thunderbird with their pt_BR and es languages in each family; Ubuntu's snaps alone" || bad "language packs" "$_pl | $_pu"
 ! grep -v '^#' "$REPO/template/login/sway.conf" | grep -q fullscreen && grep -q '^gaps outer 0$' "$REPO/template/login/sway.conf" && grep -q '^alpha=0.0$' "$REPO/template/login/foot.ini" \
     && ok "template/login: the window fills the screen tiled, never fullscreen (foot draws a fullscreen background solid), clear over the wallpaper" || bad "login sway fullscreen"
 sw=$(grep ' idle ' "$REPO/template/login/sway.conf"); [ "$sw" = "exec /@LOGIN_LIB@/spark-dialog idle --timeout 300 'swaymsg \"output * power off\"' --resume 'swaymsg \"output * power on\"'" ] && ! grep -q swayidle "$REPO/template/login/sway.conf" \

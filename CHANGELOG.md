@@ -10,6 +10,8 @@
 - Apps you start on the desktop speak the language you chose in
   spark-shell, not only spark-shell's own words. A change reaches the
   next app you start, with no new login.
+- Firefox and Thunderbird install with their Spanish and Brazilian
+  Portuguese languages, so a later change asks for no password.
 
 ## v0.235.1
 

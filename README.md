@@ -313,7 +313,8 @@ desktop proof's namespace fence and does not change the running desktop.
 ## The browser and the mail app
 
 `spark-shell on desktop` installs Firefox and Thunderbird from your
-system's packages (on Ubuntu, its snaps). Where an app has no profile
+system's packages (on Ubuntu, its snaps), with their Spanish and
+Brazilian Portuguese languages. Where an app has no profile
 yet, spark-shell makes one in your theme's colors and font with
 telemetry, studies, sponsored content and the new tab's ready-made
 shortcuts off; each of these is a setting you can change in the app.
