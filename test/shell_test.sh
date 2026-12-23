@@ -12550,6 +12550,30 @@ _oo=$(sh "$H/ours.sh" "$REPO" 2>&1) || :
 [ "$_oo" = 'yes hashed | link no | longer no | same size no hashed | placed yes hashed | changed no hashed ' ] \
     && ok "a moving picture is ours by its size, then its sha256: one of no listed size is refused unread, a link too, and the copy put in place is judged itself" || bad "gallery_ours" "$_oo"
 rm -rf "$H/ours" "$H/ours.sh" "$H/ours.again"
+# desktop network address alone, lib/network.py a stub: a plain interface name is asked of show (show6 for ipv6) and the
+# connection it names, never the plain name, goes to the check and to the change
+mkdir -p "$H/nw/lib"; cat > "$H/nw/lib/network.py" <<'EOF'
+import json, sys
+words = sys.argv[3:]
+with open(sys.argv[2] + ".log", "a") as log:
+    log.write(" ".join(words) + "\n")
+if words[0] in ("show", "show6"):
+    print(json.dumps({"target": ("net6:" if words[0] == "show6" else "net:") + words[1] + ":u1"}))
+elif words[0] != "--check":
+    print(json.dumps({"receipt": "changed"}))
+EOF
+cat > "$H/nw.sh" <<'EOF'
+REPO=$1; for m in "$REPO"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load
+REPO=$2; OS=Linux; MODE=act; YES=1; STATE_DIR=$TMP/state; BAR_SYS=$TMP/sys; PANEL_JOURNAL=off; REFUSE_AS=desktop
+mkdir -p "$STATE_DIR" "$BAR_SYS"
+layout_network address eth0 192.0.2.5/24 192.0.2.1; layout_network ipv6 address eth0 2001:db8::5/64 none
+layout_network address net:eth1:u2 192.0.2.6/24 none
+paste -sd '|' "$STATE_DIR/network.log"; rm -rf "$TMP"
+EOF
+_nw=$(sh "$H/nw.sh" "$REPO" "$H/nw" 2>&1 | paste -sd '~' -) || :
+[ "$_nw" = 'changed~changed~changed~show eth0|--check address net:eth0:u1 192.0.2.5/24 192.0.2.1|address net:eth0:u1 192.0.2.5/24 192.0.2.1|show6 eth0|--check address net6:eth0:u1 2001:db8::5/64 none|address net6:eth0:u1 2001:db8::5/64 none|--check address net:eth1:u2 192.0.2.6/24 none|address net:eth1:u2 192.0.2.6/24 none' ] \
+    && ok "desktop network address: a plain interface name becomes the connection show names (show6 for ipv6) for the check and the change; one named already is not asked again" || bad "network address reference" "$_nw"
+rm -rf "$H/nw" "$H/nw.sh"
 # a theme file (v0.165): export puts NAME.spark-theme in Downloads, its look as a shared theme sets it (no pointer, no text size) and its
 # picture with no metadata; install reads one as data alone (plain files in one folder, of the kinds a theme holds), checks it as the gallery's themes are, and wears it
 _xt=$(sed -n 's/^THEME=//p' "$cfg"); cp "$cfg" "$H/cfg.file"; mkdir -p "$th_dir/shore"; cp "$REPO/gallery/core/atlas-awakening/palette.env" "$th_dir/shore/palette.env"
