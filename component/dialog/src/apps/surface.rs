@@ -112,8 +112,19 @@ impl App {
         }
     }
 
+    /// The shortcut belongs to Rename in the app's actions, including the pane beside the list.
+    pub(crate) fn apps_item(&self, mut line: super::Line) -> Item {
+        if matches!(line.action, Some(Action::RenameApp(_))) {
+            line.key = self.cfg.keys.label(HintKey::Rename).to_string();
+        }
+        Item::Apps(line)
+    }
+
     /// F2 renames the focused launcher locally or edits a category.
     pub(crate) fn apps_rename(&mut self) {
+        if let Page::Details(id) = &self.apps.page {
+            return self.apps_activate(Action::RenameApp(id.clone()));
+        }
         if matches!(self.apps.page, Page::List | Page::Hidden) && self.in_list {
             if let Some(Item::Apps(line)) = self.picks().get(self.sel) {
                 if let Some(Action::Launch(id)) = &line.action {

@@ -59,7 +59,7 @@ pub struct Place {
 }
 
 /// The key row in its four places. A key the lit row does not take keeps its place, dimmed (line 097). The keys no
-/// place holds are chips in the actions panel (line 103), never a line of their own; a sentence said among the keys is
+/// place holds belong in Actions or share the strip as contextual shortcuts. A sentence said among the keys is
 /// the path line's status (line 101).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Places {
@@ -108,7 +108,47 @@ pub fn enter_said(word: &str) -> String {
     }
 }
 
+impl Place {
+    fn from_group(group: &Group) -> Self {
+        let word = group
+            .iter()
+            .filter(|(_, key, _)| !key)
+            .map(|(t, ..)| t.trim().to_lowercase())
+            .collect::<Vec<_>>()
+            .join(" ");
+
+        let key = group.iter().filter(|(_, key, _)| *key).map(|(t, ..)| t.as_str()).collect::<Vec<_>>().join(" ");
+        let actions = group.iter().flat_map(|(_, _, a)| a.iter().copied()).collect();
+        Place {
+            word,
+            key,
+            actions,
+            live: true,
+        }
+    }
+}
+
 impl Places {
+    /// One strip in both renderers. Context shortcuts share the space before Actions.
+    /// Prefer live bindings to placeholders, never split a key or add height on focus.
+    pub(crate) fn footer(self, status: bool, budget: f64, width: impl Fn(&Place) -> f64) -> Vec<Place> {
+        let mut row = vec![self.esc, self.enter];
+        if !status {
+            row.push(self.third);
+            row.extend(self.more.iter().filter(|g| !crate::ui::is_undo(g)).map(Place::from_group));
+            row.push(self.actions);
+        }
+        row.retain(|p| !p.key.is_empty());
+        while !row.is_empty() && row.iter().map(&width).sum::<f64>() > budget {
+            let spare = row.iter().rposition(|p| !p.live).or_else(|| {
+                row.iter()
+                    .rposition(|p| !matches!(p.actions.first(), Some(HintKey::Escape | HintKey::Enter | HintKey::Actions)))
+            });
+            row.remove(spare.unwrap_or(row.len() - 1));
+        }
+        row
+    }
+
     /// The places from the row's groups. `label` names a key as a person's keys give it; `takes` says whether the lit
     /// row takes a place's key; `enter` is Enter's word for the lit row where no group names one.
     pub fn of(groups: Vec<Group>, label: impl Fn(HintKey) -> String, takes: impl Fn(Slot) -> bool, enter: Option<String>) -> Places {
@@ -137,21 +177,11 @@ impl Places {
                 places.more.push(group);
                 continue;
             };
-            let word = group
-                .iter()
-                .filter(|(_, key, _)| !key)
-                .map(|(t, ..)| t.trim().to_lowercase())
-                .collect::<Vec<_>>()
-                .join(" ");
-            let word = if slot == Slot::Enter { enter_said(&word) } else { word };
-            let key = group.iter().filter(|(_, key, _)| *key).map(|(t, ..)| t.as_str()).collect::<Vec<_>>().join(" ");
-            let actions = group.iter().flat_map(|(_, _, a)| a.iter().copied()).collect();
-            *places.at_mut(slot) = Place {
-                word,
-                key,
-                actions,
-                live: true,
-            };
+            let mut place = Place::from_group(&group);
+            if slot == Slot::Enter {
+                place.word = enter_said(&place.word);
+            }
+            *places.at_mut(slot) = place;
         }
         if places.enter.actions.is_empty() {
             if let Some(word) = enter {

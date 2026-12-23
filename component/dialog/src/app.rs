@@ -3420,7 +3420,7 @@ impl App {
                 .apps
                 .lines_in(self.col_w(), self.query(), self.cfg.progress.then_some(self.frame), room)
                 .into_iter()
-                .map(Item::Apps)
+                .map(|l| self.apps_item(l))
                 .collect();
             let tail = self.elsewhere(&list);
             list.extend(tail);
@@ -9826,9 +9826,6 @@ impl App {
                 }
                 if self.view == View::Apps && self.apps.page == crate::apps::Page::List && self.input.is_empty() {
                     if let Some(Item::Apps(line)) = lit.as_ref() {
-                        if matches!(line.action, Some(crate::apps::Action::Launch(_))) {
-                            show("rename", &[HintKey::Rename]);
-                        }
                         if !self.pixels && (line.heading && self.apps.filter.is_none() || matches!(line.action, Some(crate::apps::Action::Launch(_)))) {
                             show("move", &[HintKey::Place(Side::Above), HintKey::Place(Side::Below)]);
                         }

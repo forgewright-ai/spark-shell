@@ -117,6 +117,10 @@ fn render_at(app: &App, name: &str, w: u16, h: u16) -> spark_dialog::ui::Drawn {
         let mut b = Buffer::empty(Rect::new(0, 0, w, h));
         assert_eq!(app.size, (w, h), "{}: the app is told the size it is drawn at", name);
         drawn = spark_dialog::ui::draw(app, &p, CLOCK, &mut b);
+        assert!(
+            drawn.keys.iter().all(|(_, _, y, _)| *y == spark_dialog::ui::keys_y(h)),
+            "{name}: shortcuts left the footer"
+        );
         if let Ok(dir) = std::env::var("RENDER_HTML") {
             let page = format!("<!doctype html><meta charset=utf-8><body style=\"margin:0;padding:28px;background:#111;font:16px 'DejaVu Sans Mono',Menlo,monospace\">{}</body>", common::html_runs(&b, &p, &format!("{} \u{b7} {} \u{b7} {}x{}", name, pal, w, h), "PICTURE"));
             std::fs::write(format!("{}/{}-{}.html", dir, name, pal), page).unwrap();
