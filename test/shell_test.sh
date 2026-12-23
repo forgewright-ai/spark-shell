@@ -12161,7 +12161,7 @@ st=0; out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session
 # a name from outside in sway's error: its escape and its C1 character stay off tty1, the words, a tab and an accent stay
 printf '#!/bin/sh\nprintf "00:00:00.002 [ERROR] output \\033]0;evil\\007\\033[2Jna\\302\\302\\233\\233me\\tgone\\177 caf\\303\\251\\n" >&2\nexit 1\n' > "$ls_d/bin/sway"
 st=0; out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session" < /dev/null 2>&1) || st=$?
-_lsl=$(printf '%s\n' "$out" | grep -F '[ERROR]') || _lsl=''
+_lsl=$(printf '%s\n' "$out" | sed -n '/\[ERROR\]/p')   # sed: GNU grep in the C locale calls the accent binary and prints no line
 [ "$st" = 1 ] && [ "$_lsl" = "$(printf '00:00:00.002 [ERROR] output ]0;evil[2Jname\tgone caf\303\251')" ] && grep -q "$(printf '\033')" "$ls_d/run/login.log" \
     && ok "template/login/session: sway's error reaches tty1 with no control character of its own, a tab and an accent kept" || bad "login session lost scrub" "st=$st $(printf '%s' "$_lsl" | od -c | head -5)"
 if "$fixture_python" - "$ls_d" <<'PY'
