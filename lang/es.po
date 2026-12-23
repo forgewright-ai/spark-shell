@@ -3292,7 +3292,7 @@ msgid "the time is set automatically"
 msgstr "la hora se ajusta automáticamente"
 
 msgid "the time is set by hand"
-msgstr "la hora se ajusta a mano"
+msgstr "la hora se ajusta manualmente"
 
 msgid "set automatically"
 msgstr "ajustar automáticamente"
@@ -3309,8 +3309,8 @@ msgstr "esta máquina no puede sincronizar su reloj"
 msgid "setting the time needs system permission: run spark-shell desktop time at a terminal"
 msgstr "ajustar la hora necesita permiso del sistema: ejecuta spark-shell desktop time en una terminal"
 
-msgid "turn off set automatically first"
-msgstr "primero desactiva ajustar automáticamente"
+msgid "turn off \"set automatically\" first"
+msgstr "primero desactiva «ajustar automáticamente»"
 
 msgid "time set to %s"
 msgstr "hora ajustada a %s"
@@ -12055,7 +12055,7 @@ msgid "Set the time zone to %s?"
 msgstr "¿Cambiar la zona horaria a %s?"
 
 msgid "Set the time by hand?"
-msgstr "¿Ajustar la hora a mano?"
+msgstr "¿Ajustar la hora manualmente?"
 
 msgid "Set the time automatically?"
 msgstr "¿Ajustar la hora automáticamente?"

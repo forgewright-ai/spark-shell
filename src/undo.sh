@@ -281,7 +281,7 @@ time_setting() {
             time_auto_set "$2" || return 1
             panel_forget time_sync; bar_redraw; time_auto_said "$2"; return 0 ;;
         date|time)
-            [ "$(time_auto_now)" != on ] || { echo "$(tl 'turn off set automatically first')"; return 1; }
+            [ "$(time_auto_now)" != on ] || { echo "$(tl 'turn off "set automatically" first')"; return 1; }
             root_can || { echo "$(tl 'setting the time needs system permission: run spark-shell desktop time at a terminal')"; return 1; }
             time_set_now "$_tst" || return 1
             bar_redraw; echo "$(tl 'time set to %s' "$_tst")"; return 0 ;;

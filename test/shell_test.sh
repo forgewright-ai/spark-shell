@@ -16348,7 +16348,7 @@ rc=0; out=$(L desktop time date 2026-02-30 --yes 2>&1) || rc=$?; rc2=0; out2=$(L
 mkdir -p "$H/root/run/systemd/system"; echo yes > "$HOME/ntp"
 printf '#!/bin/sh\necho "$*" >> "$HOME/timedatectl.args"\ncase "$*" in *CanNTP*) echo yes ;; *"-p NTP "*) cat "$HOME/ntp" ;; esac\n' > "$H/lx/timedatectl"; chmod +x "$H/lx/timedatectl"
 rc=0; out=$(L panel clock time '2:05 pm' 2>&1) || rc=$?
-[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q 'turn off set automatically first' && ! grep -q set-time "$HOME/timedatectl.args" \
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q 'turn off "set automatically" first' && ! grep -q set-time "$HOME/timedatectl.args" \
     && ok "time: the time is not set by hand while it is set automatically" || bad "time while synced" "$rc $out"
 _tj=$HOME/.local/state/spark-shell/panel/undo; rm -f "$_tj"
 L panel clock auto off >/dev/null 2>&1 || :
