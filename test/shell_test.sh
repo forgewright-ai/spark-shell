@@ -12023,6 +12023,33 @@ else
     [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] && [ "$(grep -n 'enable getty@tty1' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable greetd' "$H/log" | cut -d: -f1)" ] \
         && [ ! -e "$le" ] && [ ! -e "$H/root/var/lib/spark-shell-login" ] && grep -q agreety "$H/root/etc/greetd/config.toml" && ok "Debian: off login: getty@tty1 enabled first, greetd disabled, the files and the last account's folder gone" || bad "debian off" "$out $(cat "$H/log")"
     [ ! -e "$lf" ] && [ -f "$nf/MonaspaceNeon-Regular.otf" ] && ok "Debian: off login removes the login screen's copy of the font; yours stays" || bad "login font off" "$(ls -la "$lf" "$nf" 2>&1)"
+    # the system's language: Debian's PAM reads /etc/default/locale for a session, in the login stack greetd's file includes. A
+    # greetd file without it started the desktop in C (a real Debian 13): there on login adds one line, marked and recorded
+    lp=$H/root/etc/pam.d/greetd; mkdir -p "$H/root/etc/pam.d" "$H/root/etc/default"; printf 'LANG="pt_PT.UTF-8"\n' > "$H/root/etc/default/locale"
+    printf '#%%PAM-1.0\nauth requisite pam_nologin.so\nsession required pam_env.so readenv=1\n#session required pam_env.so readenv=1 envfile=/etc/default/locale\n@include common-auth\n' > "$lp"; cp "$lp" "$H/greetd.pam"
+    printf 'auth required pam_unix.so\n' > "$H/root/etc/pam.d/common-auth"
+    mv "$H/root/etc/default/locale" "$H/locale.keep"; LC on login --yes >/dev/null 2>&1 || :; mv "$H/locale.keep" "$H/root/etc/default/locale"   # the screen's files in place first: a dry run ends at them
+    out=$(LC on login --dry-run 2>&1); printf '%s\n' "$out" | grep -q '^would  login        the desktop has the language of the system: one line in /etc/pam.d/greetd (sudo)$' && cmp -s "$lp" "$H/greetd.pam" \
+        && ok "Debian: a greetd PAM stack that reads no locale: on login --dry-run says the line, writes nothing" || bad "login locale dry" "$out"
+    printf '#!/bin/sh\nexit 0\n' > "$H/lx/gnome-keyring-daemon"; chmod +x "$H/lx/gnome-keyring-daemon"   # beside the keyring's two
+    out=$(LC on login --yes 2>&1 || :)
+    printf '%s\n' "$out" | grep -q '^ok     login        the desktop has the language of the system (/etc/pam.d/greetd reads /etc/default/locale)$' && [ -e "$le/locale.pam" ] && [ -e "$le/keyring.pam" ] \
+        && [ "$(tail -2 "$lp" | paste -sd '|' -)" = '# spark-shell: the desktop has the language of the system (spark-shell off login removes these lines)|session optional pam_env.so readenv=1 envfile=/etc/default/locale' ] \
+        && ok "Debian: on login adds the line that reads the system's language, under a mark, recorded, after the keyring's two" || bad "login locale" "$out $(cat "$lp")"
+    cp "$lp" "$H/greetd.pam2"; out=$(LC on login --yes 2>&1 || :); cmp -s "$lp" "$H/greetd.pam2" && ok "Debian: on login again adds no second line of the language" || bad "login locale twice" "$out"
+    cp "$H/greetd.pam" "$lp"; rm -f "$le/locale.pam"; out=$(LC check 2>&1 || :)   # the package's file put back by an update
+    printf '%s\n' "$out" | grep -q "^warn   login        the desktop starts without the language of the system: nothing in greetd's PAM stack reads /etc/default/locale -- spark-shell on login\$" && ok "Debian: check says a desktop that would start without the system's language" || bad "login locale check" "$(printf '%s\n' "$out" | grep login)"
+    LC on login --yes >/dev/null 2>&1 || :; out=$(LC off login 2>&1)
+    cmp -s "$lp" "$H/greetd.pam" && [ ! -e "$le" ] && ok "Debian: off login gives greetd's PAM file back byte for byte, the keyring's lines and the language's gone" || bad "login locale off" "$out $(cat "$lp")"
+    rm -f "$H/lx/gnome-keyring-daemon"
+    # greetd's own file on Debian and Ubuntu: it includes login, which reads the locale. And one a person added at its end
+    printf '#%%PAM-1.0\nsession       required   pam_env.so readenv=1 envfile=/etc/default/locale\n' > "$H/root/etc/pam.d/login"
+    for _ll in '@include login' 'session include login' 'session optional pam_env.so readenv=1 envfile=/etc/locale.conf'; do
+        printf '#%%PAM-1.0\n%s\n' "$_ll" > "$lp"; cp "$lp" "$H/greetd.pam"; out=$(LC on login --yes 2>&1 || :)
+        cmp -s "$lp" "$H/greetd.pam" && [ -d "$le" ] && [ ! -e "$le/locale.pam" ] && ok "Debian: a stack that reads the locale already ($_ll) gets no line of ours" || bad "login locale there ($_ll)" "$out $(cat "$lp")"
+    done
+    printf '#%%PAM-1.0\n@include common-auth\n' > "$lp"; cp "$lp" "$H/greetd.pam"; printf '# LANG=\n' > "$H/root/etc/default/locale"; LC on login --yes >/dev/null 2>&1 || :
+    cmp -s "$lp" "$H/greetd.pam" && ok "Debian: a system that names no language gets no line" || bad "login locale none" "$(cat "$lp")"
     # Fedora: systemd as Debian, the account greetd's package makes is greetd; openSUSE: greeter
     login_root fedora
     le=$H/root/etc/spark-shell/login; ll=$H/root/usr/local/lib/spark-shell
@@ -12031,6 +12058,8 @@ else
     [ "$st" -eq 0 ] && grep -q '^user = "greetd"$' "$H/root/etc/greetd/config.toml" && [ -e "$H/root/units/greetd.service" ] && [ ! -e "$H/root/units/getty@tty1.service" ] \
         && [ ! -e "$ll/login-boot" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && ! grep -q usermod "$H/log" \
         && ok "Fedora: the login screen as the greetd account, systemd's switch, no runit file, no sudoers, no group" || bad "fedora login" "st=$st $out $(cat "$H/log")"
+    mkdir -p "$H/root/etc/pam.d" "$H/root/etc/default"; printf 'LANG=pt_PT.UTF-8\n' > "$H/root/etc/default/locale"; printf '#%%PAM-1.0\nsession include system-auth\n' > "$H/root/etc/pam.d/greetd"; cp "$H/root/etc/pam.d/greetd" "$H/greetd.pam"
+    LC on login --yes >/dev/null 2>&1 || :; cmp -s "$H/root/etc/pam.d/greetd" "$H/greetd.pam" && ok "Fedora: its language comes from /etc/profile.d: greetd's PAM file is left alone" || bad "fedora locale" "$(cat "$H/root/etc/pam.d/greetd")"
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login        the login screen takes tty1 at boot, tty2 keeps the console login$' && ok "Fedora: check says the login screen is set up" || bad "fedora check" "$(printf '%s\n' "$out" | grep login)"
     login_root opensuse
     mkdir -p "$H/root/run/systemd/system" "$H/root/units"; : > "$H/root/units/getty@tty1.service"; : > "$H/root/usr/bin/greetd"

@@ -7,6 +7,10 @@
   scale under 1 is taken, and the transparency is kept in the config as
   a number spark-shell reads again. The sizes you read keep the comma
   of your language.
+- On Debian and Ubuntu, a desktop started from the login screen has the
+  language of the system also where greetd's PAM file does not read it:
+  on login adds one line there, off login takes it away, and check says
+  when it is missing.
 
 ## v0.234.1
 
