@@ -410,6 +410,22 @@ fn select_in_the_actions_and_the_preview_checks_the_same_note() {
         let row = app.folder.as_mut().unwrap().2.rows.iter_mut().find(|r| r.id == id).unwrap();
         row.page = Some("spark-shell://files/preview/shop".into());
         light(&mut app, "shop.md");
+        for (w, h) in [(540., 720.), (1366., 900.)] {
+            let scene = frame(&mut app, w, h);
+            let chip = |k| {
+                scene
+                    .hits
+                    .iter()
+                    .find(|hit| hit.target == spark_dialog::scene::Target::Key(k) && hit.y >= h - 48.)
+                    .unwrap_or_else(|| panic!("{k:?} missing at {w}x{h}"))
+            };
+            let esc = chip(HintKey::Escape);
+            for key in [HintKey::New, HintKey::View] {
+                let hit = chip(key);
+                assert_eq!((hit.y, hit.h), (esc.y, esc.h));
+                assert_eq!(scene.hit(hit.x + 1., hit.y + 1.), Some(&hit.target));
+            }
+        }
         app.hint_key(key);
         if key == HintKey::View {
             assert_eq!(app.view, View::Preview);

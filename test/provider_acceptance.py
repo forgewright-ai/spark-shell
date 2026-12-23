@@ -4,6 +4,7 @@ import atexit
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 import importlib.util
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -2476,6 +2477,58 @@ raise SystemExit(1)
                 process.terminate(); process.wait(timeout=10)
             process.stdin.close(); reader.join(timeout=3); process.stdout.close()
 
+    def test_home_vpn_discovery_does_not_depend_on_wired_carrier_or_wifi(self):
+        script = """ . "$REPO/src/bar.sh"
+. "$REPO/src/panel.sh"
+. "$REPO/src/semantic.sh"
+. "$REPO/src/ask.sh"
+dialog_sections
+echo legacy
+panel_sections
+echo planner
+panel_brief_sections
+"""
+        # A restricted PATH makes the absent case independent of the test host.
+        tools = self.home / 'tools'
+        tools.mkdir()
+        for name in ('basename', 'cat', 'dirname', 'grep', 'ls', 'paste'):
+            (tools / name).symlink_to(shutil.which(name))
+        manager = tools / 'nmcli'
+        for wired, wireless in ((True, False), (False, True), (True, True), (False, False)):
+            root = self.home / f'sys-{wired}-{wireless}'
+            net = root / 'class/net'
+            if wireless:
+                (net / 'wlan0/wireless').mkdir(parents=True)
+            if wired:
+                (net / 'eth0/device').mkdir(parents=True)
+                (net / 'eth0/type').write_text('1\n')
+            for carrier in (('0', '1') if wired else ('',)):
+                if wired:
+                    (net / 'eth0/carrier').write_text(carrier)
+                for nm, lang in product(('missing', 'stopped', 'running'), ('en', 'es', 'pt_BR')):
+                    with self.subTest(wired=wired, wireless=wireless, carrier=carrier, nm=nm, lang=lang):
+                        manager.unlink(missing_ok=True)
+                        if nm != 'missing':
+                            # Terse output is untranslated. nmcli exits 8 without a daemon.
+                            manager.write_text("""#!/bin/sh
+[ "$*" = "-t -f RUNNING general" ] || exit 2
+[ "$MANAGER" = running ] || exit 8
+echo running
+""")
+                            manager.chmod(0o755)
+                        out = subprocess.run(['sh', '-c', script], executable='/bin/sh',
+                            env={**self.env, 'REPO': str(REPO), 'SPARK_SHELL_SYS': str(root), 'OS': 'Linux',
+                                 'STATE_DIR': str(self.home), 'DESKTOP': 'sway', 'PATH': str(tools),
+                                 'MANAGER': nm, 'LANGUAGE': lang, 'LANG_UI': lang},
+                            check=True, capture_output=True, text=True, timeout=5)
+                        home, rest = out.stdout.split('legacy\n')
+                        panel, planner = rest.split('planner\n')
+                        self.assertEqual(home.splitlines().count('vpn'), int(nm == 'running'))
+                        self.assertEqual('lan' in home.splitlines(), wired)
+                        self.assertEqual('wifi' in home.splitlines(), wireless)
+                        for other in (panel, planner):
+                            self.assertEqual('vpn' in other.splitlines(), nm == 'running')
+
     def test_connected_settings_start_without_sway_and_terminal_entry_keeps_native_forms(self):
         script = '''. "$REPO/src/panel.sh"
 . "$REPO/src/sections.sh"
@@ -2502,8 +2555,6 @@ else shift; cmd_panel "$@"; fi
                 capture_output=True, text=True, timeout=5)
         linux = run('sections')
         self.assertEqual(linux.returncode, 0, linux.stderr)
-        # VPN profiles are NetworkManager's: the section is listed where it runs the network, and nowhere as a page
-        # of one line about a manager the machine does not use (v0.179 to v0.183). The firewall needs none.
         elsewhere = run('sections', manager='stopped').stdout.splitlines()
         self.assertNotIn('vpn', elsewhere)
         self.assertIn('firewall', elsewhere)

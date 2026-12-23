@@ -692,6 +692,50 @@ fn categories_and_mappings_change_at_once_with_undo_and_a_form_types_in_the_prom
 }
 
 #[test]
+fn rename_has_its_bound_key_in_actions_and_never_a_second_footer() {
+    use spark_dialog::scene::Target;
+    for (w, h, wide) in [(540., 720., false), (1366., 900., true)] {
+        for (keys, label) in [("{}", "F2"), (r#"{"rename":"F6"}"#, "F6"), (r#"{"conversation":"F2"}"#, "")] {
+            let mut a = app();
+            a.cfg.keys = spark_dialog::keys::Bindings::from_json(keys).unwrap();
+            (a.pixels, a.wide, a.pane_fits) = (true, wide, wide);
+            pick(&mut a, Action::Launch(ID.into()));
+            let list = common::frame(&mut a, w, h);
+            let f9 = list.hits.iter().find(|hit| hit.target == Target::Key(HintKey::Actions)).expect("Actions");
+            for hit in &list.hits {
+                if let Target::Key(key) = hit.target {
+                    assert_ne!(key, HintKey::Rename);
+                    assert_eq!((hit.y, hit.h), (f9.y, f9.h));
+                }
+            }
+            assert_eq!(list.hit(f9.x + 1., f9.y + 1.), Some(&Target::Key(HintKey::Actions)));
+            a.hint_key(HintKey::Actions);
+            let actions = common::frame(&mut a, w, h);
+            let words = common::words(&actions);
+            let positions = |word: &str| words.iter().filter(|w| w.0 == word).map(|w| (w.1, w.2)).collect::<Vec<_>>();
+            let names = positions("rename");
+            assert_eq!(names.len(), 1);
+            if !label.is_empty() {
+                let binding = positions(label);
+                assert_eq!(binding.len(), 1);
+                assert!((names[0].1 - binding[0].1).abs() < 6.0 && binding[0].0 > names[0].0);
+                a.hint_key(HintKey::Rename);
+            } else {
+                assert!(positions("F2").is_empty());
+                pick(&mut a, Action::RenameApp(ID.into()));
+                a.enter();
+            }
+            assert!(a.apps.form());
+            assert_eq!(a.input, "Editor");
+            a.escape();
+            assert_eq!(a.apps.page, Page::Details(ID.into()));
+            assert!(!a.apps.path.exists());
+            cleanup(&a);
+        }
+    }
+}
+
+#[test]
 fn rename_and_move_are_local_to_the_app_and_its_group() {
     let mut a = app();
     let id = "browser.desktop";

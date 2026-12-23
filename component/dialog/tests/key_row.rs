@@ -27,6 +27,15 @@ fn the_key_strip_starts_at_the_margin_and_stays_in_order() {
                 .iter()
                 .find(|k| k.0 == "F9")
                 .unwrap_or_else(|| panic!("{label} {w}x{h}: no F9 in {keys:?}"));
+            // One band across every page, including note, clock and preview shortcuts.
+            let band = s.hits.iter().rev().find(|hit| hit.target == Target::Key(HintKey::Escape)).expect("Esc");
+            assert_eq!(band.y + band.h, h);
+            for hit in s.hits.iter().filter(|hit| hit.y >= h - 48.) {
+                if matches!(hit.target, Target::Key(_)) {
+                    assert_eq!((hit.y, hit.h), (band.y, band.h), "{label} {w}x{h} {hit:?}");
+                    assert!(hit.x >= 0. && hit.x + hit.w <= w, "{label} {w}x{h} {hit:?}");
+                }
+            }
             let inset = keys.iter().map(|k| k.1).fold(f64::MAX, f64::min);
             let room = w - 2.0 * inset;
             assert!(esc.1 < inset + room / 4.0 && esc.1 < f9.1 && f9.1 < w - inset);

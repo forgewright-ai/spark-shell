@@ -67,8 +67,8 @@ provide_vpn_rows() {
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.profiles"
     elif vpn_here; then   # NetworkManager is here and did not answer this read
         printf '%s\n' '{"title":"vpn","state":"not read","rows":[{"id":"vpn:unavailable","text":"the VPN profiles could not be read","muted":true,"tool":null,"more":[],"columns":[]}],"short":["vpn:unavailable"]}'
-    else   # asked for by name where the section is not listed (spark's own list holds every provider)
-        printf '%s\n' '{"title":"vpn","state":"not available here","rows":[{"id":"vpn:unavailable","text":"a VPN needs NetworkManager, which does not run the network here","muted":true,"tool":null,"more":[],"columns":[]}],"short":["vpn:unavailable"]}'
+    else   # a direct provider read, or the manager stopped after discovery
+        printf '%s\n' '{"title":"vpn","state":"not available here","rows":[{"id":"vpn:unavailable","text":"VPN needs access to NetworkManager","muted":true,"tool":null,"more":[],"columns":[]}],"short":["vpn:unavailable"]}'
     fi
 }
 provide_vpn_drafts() {

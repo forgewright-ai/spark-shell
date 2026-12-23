@@ -4,7 +4,7 @@
   "rows": [
     {
       "id": "vpn:unavailable",
-      "text": "a VPN needs NetworkManager, which does not run the network here",
+      "text": "VPN needs access to NetworkManager",
       "muted": true,
       "tool": null,
       "more": [],

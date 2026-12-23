@@ -12258,8 +12258,11 @@ msgstr "estado de la red cableada no disponible"
 msgid "home dialog"
 msgstr "diálogo de inicio"
 
-msgid "a VPN needs NetworkManager, which does not run the network here"
-msgstr "una VPN necesita NetworkManager, que no gestiona la red aquí"
+msgid "the VPN profiles could not be read"
+msgstr "no se pudieron leer los perfiles de VPN"
+
+msgid "VPN needs access to NetworkManager"
+msgstr "la VPN necesita acceso a NetworkManager"
 
 msgid "%s: spark-shell on desktop sets it up"
 msgstr "%s: spark-shell on desktop lo configura"

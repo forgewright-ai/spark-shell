@@ -51,15 +51,14 @@ pub fn head(app: &App) -> Head {
         content: top + 3,
     }
 }
-/// The bottom: air, the status row, the plain rule, a blank row, the key bar, its second line.
+/// The bottom: air, the status row, the plain rule, a blank row, the key bar, the bottom edge.
 pub const BOTTOM: u16 = 6;
 /// The status row: the last row above the rule, the one place a message is written (the reply, a note, the
 /// selected object's line).
 pub fn status_y(h: u16) -> u16 {
     h.saturating_sub(5)
 }
-/// The key bar: the view's keys, the last thing in the frame, as every terminal program places them; a second
-/// line under it when the keys need one.
+/// The one row of keys, just above the bottom edge.
 pub fn keys_y(h: u16) -> u16 {
     h.saturating_sub(2)
 }
@@ -708,136 +707,44 @@ fn draw_column(app: &App, pal: &Palette, clock: &str, buf: &mut Buffer, chrome: 
     drawn
 }
 
-/// The key bar: the view's keys, Esc first. Complete groups wrap together onto a second line when they need it,
-/// and keycaps are never clipped; secondary shortcuts remain in Help. The window's last row is its bottom edge
-/// (v0.124.5: no air of foot's own), so a bar that wraps takes the row of air above it, h-3 and h-2, and the last
-/// row stays empty at every size.
-fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
-    if let Some(places) = app.key_places(drawn.pages.max(1)) {
-        return key_places(app, pen, drawn, &places);
-    }
-    let right = pen.w.saturating_sub(2);
-    // the cells a group's words and keys take; a chip's closing cell of air may stand on the margin
-    let span = |parts: &[(String, bool, Vec<HintKey>)]| {
-        let width = parts.iter().map(|(t, k, _)| cells(t) + if *k { 2 } else { 0 }).sum::<usize>() as u16;
-        width - parts.last().is_some_and(|(_, k, _)| *k) as u16
-    };
-    let mut groups = key_groups(app, drawn.pages.max(1));
-    // does the bar need its second line: the first group that does not fit the first line, and would fit a line
-    let wraps_of = |groups: &[KeyGroup]| {
-        let mut x = 2u16;
-        let mut second = false;
-        for parts in groups {
-            let width = span(parts);
-            if x + width > right {
-                second = width <= right - 2;
-                break;
-            }
-            x += width + 2;
-        }
-        second
-    };
-    // the undo chip never adds a line: the receipt's line names its key, and nothing moves as an undo comes and goes
-    if groups.last().is_some_and(is_undo) && wraps_of(&groups) && !wraps_of(&groups[..groups.len() - 1]) {
-        groups.pop();
-    }
-    let wraps = wraps_of(&groups);
-    let last_y = keys_y(pen.h);
-    let (mut x, mut y) = (2, if wraps { last_y - 1 } else { last_y });
-    for parts in groups {
-        let width = span(&parts);
-        if x + width > right && y < last_y && width <= right - 2 {
-            x = 2;
-            y += 1;
-        }
-        if x + width > right {
-            // Explanatory text can end at a word; an action is shown whole or
-            // left to Help, never as a label without its configured key.
-            if parts.iter().all(|(_, k, _)| !k) {
-                let text = parts.iter().map(|(t, ..)| t.as_str()).collect::<String>();
-                pen.put(x, y, &cut_words(&text, right.saturating_sub(x) as usize), pen.pal.fg, false, false);
-            }
-            continue;
-        }
-        let group_start = x;
-        if app.trial_keys() && trials(&parts) {
-            x += width + 2; // the trial's for now: its place is kept
-            continue;
-        }
-        if inert(app, &parts) {
-            for (text, key, _) in parts {
-                let shown = if key { format!(" {text} ") } else { text.to_lowercase() };
-                x = pen.put(x, y, &shown, pen.pal.muted, false, false); // its place, dimmed, and no click
-            }
-            x += 2;
-            continue;
-        }
-        for (text, key, actions) in parts {
-            let start = x;
-            x = if key {
-                pen.chip(x, y, &text)
-            } else {
-                pen.put(x, y, &text.to_lowercase(), pen.pal.fg, false, false)
-            };
-            let n = actions.len() as u16;
-            for (i, action) in actions.into_iter().enumerate() {
-                let i = i as u16;
-                let a = if n == 1 { group_start } else { start + (x - start) * i / n };
-                drawn.keys.push((a, start + (x - start) * (i + 1) / n, y, action));
-            }
-        }
-        x += 2;
-    }
-}
-
-/// The key row's four places in cells, as the window draws them (line 096): each at its quarter of the line, a key the
-/// lit row does not take dimmed in its place and taken by no click; a sentence the builders said stands in the third
-/// and fourth quarters; the keys no place holds on the line above, where no actions list holds them.
 /// The places' words as the line has room for them: each whole while the places end by `right`, else the longest cut
 /// until they do, so a long word ("put in front") never pushes a key off the line.
-fn fitted_words(places: &crate::key_row::Places, shown: usize, cell: u16, right: u16) -> Vec<String> {
-    let four = places.four();
-    let mut words: Vec<String> = four.iter().map(|(_, p)| p.word.clone()).collect();
+fn fitted_words(places: &[crate::key_row::Place], right: u16) -> Vec<String> {
+    let mut words: Vec<String> = places.iter().map(|p| p.word.clone()).collect();
     loop {
         let mut end = 0;
-        for (i, (_, p)) in four.iter().enumerate().take(shown) {
-            let start = (2 + cell * i as u16).max(if i == 0 { 2 } else { end + 2 });
+        for (i, p) in places.iter().enumerate() {
+            let start = end + 2;
             let word = cells(&words[i]) as u16;
             end = start + if word > 0 { word + 1 } else { 0 } + cells(&p.key) as u16 + 2;
         }
-        let Some(long) = (0..shown).max_by_key(|i| cells(&words[*i])) else {
+        let Some(long) = (0..places.len()).max_by_key(|i| cells(&words[*i])) else {
             return words;
         };
         let len = cells(&words[long]);
-        if end <= right || len <= 2 {
+        if end <= right || len == 0 {
             return words;
         }
-        words[long] = cut_words(&words[long], len.saturating_sub((end - right) as usize).max(2));
+        let room = len.saturating_sub((end - right) as usize);
+        words[long] = if room < 3 { String::new() } else { cut_words(&words[long], room) };
     }
 }
 
-fn key_places(app: &App, pen: &mut Pen, drawn: &mut Drawn, places: &crate::key_row::Places) {
-    let right = pen.w.saturating_sub(2);
-    let cell = right.saturating_sub(2) / 4;
-    let last_y = keys_y(pen.h);
-    // undo alone never adds a line: the receipt's line names its key, as in the window; a page of rows lists its other
-    // keys with F9's actions, never on a line of their own (line 103)
-    let more: Vec<&KeyGroup> = places.more.iter().filter(|g| !(places.more.len() == 1 && is_undo(g))).collect();
-    let (y, above) = if more.is_empty() { (last_y, None) } else { (last_y, Some(last_y - 1)) };
+/// The same strip in the terminal, with a sentence at its end if there is one.
+fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
+    let Some(places) = app.key_places(drawn.pages.max(1)) else { return };
+    let y = keys_y(pen.h);
+    let mut right = pen.w.saturating_sub(2);
+    let status = places.status.is_some();
     if let Some(said) = &places.status {
-        let x = 2 + 2 * cell;
+        let x = 2 + right.saturating_sub(2) / 2;
         pen.put(x, y, &cut_words(said, right.saturating_sub(x) as usize), pen.pal.fg, false, false);
+        right = x;
     }
-    let shown = if places.status.is_some() { 2 } else { 4 };
-    let words = fitted_words(places, shown, cell, right);
+    let places = places.footer(status, right as f64, |p| (cells(&p.key) + 4) as f64);
+    let words = fitted_words(&places, right);
     let mut end = 0;
-    for (i, (_, place)) in places.four().into_iter().enumerate() {
-        if i >= shown {
-            break;
-        }
-        if place.key.is_empty() {
-            continue;
-        }
+    for (i, place) in places.iter().enumerate() {
         let start = end + 2;
         let live = place.live && !(app.trial_keys() && matches!(place.actions.first(), Some(HintKey::Enter | HintKey::Escape)));
         let mut x = start;
@@ -856,30 +763,6 @@ fn key_places(app: &App, pen: &mut Pen, drawn: &mut Drawn, places: &crate::key_r
             drawn.keys.push((start + (to - start) * i / n, start + (to - start) * (i + 1) / n, y, *action));
         }
         end = x;
-    }
-    let Some(y) = above else { return };
-    let mut x = 2;
-    for parts in more {
-        let width = parts.iter().map(|(t, k, _)| cells(t) + if *k { 2 } else { 1 }).sum::<usize>() as u16;
-        if x + width > right {
-            break;
-        }
-        let group_start = x;
-        for (text, key, actions) in parts {
-            let start = x;
-            x = if *key {
-                pen.chip(x, y, text)
-            } else {
-                pen.put(x, y, &text.trim_end().to_lowercase(), pen.pal.fg, false, false) + 1
-            };
-            let n = actions.len() as u16;
-            for (i, action) in actions.iter().enumerate() {
-                let i = i as u16;
-                let a = if n == 1 { group_start } else { start + (x - start) * i / n };
-                drawn.keys.push((a, start + (x - start) * (i + 1) / n, y, *action));
-            }
-        }
-        x += 2;
     }
 }
 
@@ -939,24 +822,9 @@ fn hint_words(t: &str) -> String {
     format!("{}{}", said, &t[t.trim_end().len()..])
 }
 
-/// Whether a group of the key bar is one of the keys a change on trial takes: Enter, Esc.
-pub(crate) fn trials(group: &KeyGroup) -> bool {
-    group
-        .iter()
-        .any(|(_, _, actions)| actions.iter().any(|a| matches!(a, HintKey::Enter | HintKey::Escape)))
-}
-
 /// The select chip's key on a page of files (#a4-space-hint): the action, never a key's name, so the chip says the
 /// key the person bound, and Space's own chip stays play and pause.
 pub(crate) const SELECT_CHIP: &str = "select";
-
-/// Whether a group of the key bar is drawn and taken as nothing (#a4-space-hint): select while the row lit on a page of
-/// files takes no check, actions while the row lit has none. It keeps its place, dimmed, and a click or a tap on it
-/// does nothing.
-pub(crate) fn inert(app: &App, group: &KeyGroup) -> bool {
-    let has = |key: HintKey| group.iter().any(|(_, _, actions)| actions.contains(&key));
-    (has(HintKey::Select) && app.files_pane_view().is_some() && !app.files_lit_checkable()) || (has(HintKey::Actions) && !app.actions_here())
-}
 
 /// The undo chip's key (#a4-trash-undo): the action, never a key's name, so the chip says the key the person bound.
 pub(crate) const UNDO_CHIP: &str = "undo";
