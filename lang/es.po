@@ -6049,6 +6049,9 @@ msgstr "vuelve a existir un perfil iwd guardado para esta red; se conservó"
 msgid "iwd cannot confirm WPA3 on a hidden network; choose WPA2 or join it with iwctl"
 msgstr "iwd no puede confirmar WPA3 en una red oculta; elige WPA2 o únete con iwctl"
 
+msgid "iwd takes a passphrase of 8 to 63 characters, not a 64 digit key"
+msgstr "iwd acepta una frase de contraseña de 8 a 63 caracteres, no una clave de 64 dígitos"
+
 msgid "native Wi-Fi changed; refresh the networks"
 msgstr "el Wi-Fi nativo cambió; actualiza las redes"
 

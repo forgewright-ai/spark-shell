@@ -149,6 +149,9 @@ def connect(native, folder, target, password, hidden=None):
     # against the stricter WPA2 form unless the person chose WPA3 explicitly.
     wifi_join.check({**row, "security": "wpa2" if row["security"] == "psk" else row["security"]}, password)
     kind = "open" if row["security"] == "open" else "psk"
+    if kind == "psk" and len(password) == 64:
+        # iwd's agent is asked for a passphrase; it takes no key of 64 digits.
+        raise Refused("iwd takes a passphrase of 8 to 63 characters, not a 64 digit key")
     values = objects(native)
     before = station(values, native.device_path)
     if before[0] not in ("connected", "disconnected"):

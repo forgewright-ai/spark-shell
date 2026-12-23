@@ -27,6 +27,8 @@
   kept until the service restarts, and the row says so.
 - On wpa_supplicant, one answer the service never gave no longer makes
   every later Wi-Fi change in that window fail.
+- On iwd, a 64 digit Wi-Fi key is turned down with the reason: iwd takes
+  a passphrase of 8 to 63 characters. It read as a wrong password.
 
 ## v0.234.3
 

@@ -160,6 +160,17 @@ class Joins(unittest.TestCase):
             self.native.connected = "/"
             self.refused("the network did not accept the connection \\(check its password\\)", "Cafe", "psk", "another wrong one")
 
+    def test_a_64_digit_key_is_refused_before_any_receipt_or_native_change(self):
+        # it passed as WPA2's own key, and iwd, asked for a passphrase, turned it down as a wrong password
+        for name, security in (("Cafe", "psk"), ("cafe", "psk")):
+            with self.subTest(name=name), self.assertRaisesRegex(
+                    wifi.Refused, "^iwd takes a passphrase of 8 to 63 characters, not a 64 digit key$") as failure:
+                wifi_join.connect(self.native, self.folder, self.row(name, security)["id"], "0123456789abcdef" * 4)
+            self.assertEqual(failure.exception.status, "failed")
+        self.assertEqual((self.native.calls, self.native.asked, self.native.agents), ([], [], []))
+        self.assertEqual(list(self.folder.iterdir()), [])
+        self.assertEqual(self.native.connected, DEV + "/9")
+
     def test_profile_recreated_by_another_client_is_never_forgotten(self):
         wifi_join.connect(self.native, self.folder, self.row("Cafe", "open")["id"], "")
         token, _ = self.receipt()
