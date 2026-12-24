@@ -114,7 +114,7 @@ fn change_is_live_on_every_row_the_arrows_change() {
 }
 
 /// A pick of words (rule B 3 and 5): Enter says open and opens its values as a list, a check on the one in use, lit,
-/// and each one its own tool (the bar's place); a look (the bar's size) does not open.
+/// each other one its own tool and the one in use none (the bar's place); a look (the bar's size) does not open.
 #[test]
 fn enter_opens_a_pick_as_a_list_and_a_look_stays() {
     let mut a = lit("bar", "place");
@@ -130,7 +130,7 @@ fn enter_opens_a_pick_as_a_list_and_a_look_stays() {
     assert_eq!(
         got,
         [
-            ("top", "check", Some("bar_top")),
+            ("top", "check", None),
             ("bottom", "blank", Some("bar_bottom")),
             ("hidden", "blank", Some("bar_off"))
         ]
@@ -165,6 +165,15 @@ fn enter_opens_a_pick_as_a_list_and_a_look_stays() {
     let p = a.key_places(1).expect("the four places");
     // the drawing's key bar says "use Enter"; line 099 retired "use" for "choose" in a list (cyan, v0.231), kept here
     assert!(p.enter.live && p.enter.word == "choose", "{:?}", p.enter);
+    // Enter on the one in use calls nothing and closes the list
+    a.hint_key(HintKey::Enter);
+    assert!(
+        a.folder.as_ref().is_none_or(|f| !f.1.starts_with(spark_dialog::app::VALUES)),
+        "the list closed: {:?}",
+        a.view
+    );
+    // a call here has no server, so it would say the part that does it stopped (scene.rs)
+    assert!(a.reply.is_none() && a.mode == spark_dialog::app::Mode::Normal, "no call: {:?}", a.reply);
     let a = lit("bar", "size");
     assert!(!a.key_places(1).unwrap().enter.live, "a look does not open");
 }

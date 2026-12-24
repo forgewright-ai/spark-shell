@@ -7106,8 +7106,8 @@ impl App {
                 sign: if k == st.at { "check" } else { "blank" }.to_string(), // as every list of choices marks the one in use
                 text: v.shown.clone(),
                 also: String::new(),
-                // the one in use keeps its call, so Enter uses it as the drawing has it and the list closes
-                tool: st.call_at(k),
+                // the one in use calls nothing: Enter on it goes back (a setter run for no change can repaint or ask)
+                tool: if k == st.at { None } else { st.call_at(k) },
                 more: vec![],
                 columns: vec![],
                 children: None,
@@ -11121,6 +11121,9 @@ impl App {
             }
         } else if let Some(sw) = &r.switch {
             return Some(spark_theme::lang::tr(if sw.on { "turn off" } else { "turn on" }));
+        } else if r.back {
+            // the one in use in an opened pick: Enter keeps it and goes back, calling nothing
+            "choose".to_string()
         } else {
             return None;
         };
