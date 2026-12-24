@@ -13121,3 +13121,10 @@ msgstr "abierto ahora: se retiran cuando se cierre"
 
 msgid "nothing on this machine opens that kind of file"
 msgstr "nada en esta máquina abre ese tipo de archivo"
+
+
+msgid "wear a theme first"
+msgstr "primero usa un tema"
+
+msgid "its colors cannot be read here"
+msgstr "aquí no se pueden leer sus colores"

@@ -384,6 +384,9 @@ while :; do sleep 1; done
             self.assertEqual(own["columns"], [stored.split(".")[1]])
             self.assertEqual(own["page"], "spark-shell://theme/device/" + stored)
             self.assertEqual(own["tool"], {"name":"theme_device","arguments":{"name":stored,"expected":empty}})
+        config.write_text("THEME=none\n")   # no theme worn: the row says why it cannot act, as a muted row does
+        own = self.device_rows()[0][2]
+        self.assertEqual((own.get("muted"), own["columns"], own.get("tool")), (True, ["wear a theme first"], None))
         rows, replies = self.device_rows(rpc(2, "resources/read", uri="spark-shell://theme/rows/device/theme"))
         self.assertIn("error", replies[2])   # the list that row opened is gone
         # a machine set to a reviewed work by v0.235 (theme.KEY): its row stays checked, and picking it sets own.NAME

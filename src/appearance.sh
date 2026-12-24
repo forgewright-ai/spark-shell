@@ -171,11 +171,11 @@ appearance_device() (
     [ "$_rev" = "$(device_revision)" ] || return 1
     # theme's own: the theme worn now, any kind, in one step (own.NAME); kept as named, so a later desktop theme
     # leaves the machine as it is until the row is picked again
-    _own=''
-    case ${THEME:-none} in none) ;; *) _own=own.$THEME; (device_stage_own "$THEME" colors) || _own='' ;; esac   # the colors: a picture is drawn on Enter or F3
+    _own=''; _ownw=$(tl 'wear a theme first')   # why the row cannot act, said in it as a muted row says
+    case ${THEME:-none} in none) ;; *) _own=own.$THEME; (device_stage_own "$THEME" colors) || { _own=''; _ownw=$(tl "its colors cannot be read here"); } ;; esac   # the colors: a picture is drawn on Enter or F3
     case "$1" in
         device/colors) appearance_colors_from "${1#*/}" "$DEVICE_CHOICE" "$_rev" ;;
-        device) jq -cn --slurpfile T "$(lang_json)" --arg current "$DEVICE_CHOICE" --arg rev "$_rev" --arg own "$_own" '
+        device) jq -cn --slurpfile T "$(lang_json)" --arg current "$DEVICE_CHOICE" --arg rev "$_rev" --arg own "$_own" --arg ownw "$_ownw" '
             def tr: $T[0][.] // .;
             {title:("sign-in"|tr),state:"",short:[],
              rows: [{id:"theme:device:none",text:("none"|tr),sign:(if $current=="none" then "check" else "blank" end),
@@ -188,8 +188,9 @@ appearance_device() (
                 if .id == "theme:device:theme" then del(.choice, .children)
                     + {sign:(if $mine then "check" else "blank" end),
                        columns:[(if $mine then $current else $own end) | select(. != "") | split(".")[1]]}
-                    + (if $own == "" then {} else {page:("spark-shell://theme/device/"+$own),object:true,
-                       tool:{name:"theme_device",arguments:{name:$own,expected:$rev}}} end)
+                    + (if $own != "" then {page:("spark-shell://theme/device/"+$own),object:true,
+                       tool:{name:"theme_device",arguments:{name:$own,expected:$rev}}}
+                       elif $mine then {} else {muted:true,columns:[$ownw]} end)
                 elif .id == "theme:device:colors" and $mine then .sign = "opens" | .columns = []
                 else . end)' ;;
         *) return 1 ;;
