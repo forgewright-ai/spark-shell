@@ -28,14 +28,14 @@
   reaches the sway that runs.
 - After a font change the receipt says open terminals show it once
   reopened.
-- In Spanish and Portuguese, the dialog shows a message that has a
+- In Spanish and Portuguese, home shows a message that has a
   context, such as an empty list, in your language.
 - Catalogs: only the listed plural rules are accepted, and arguments are filled in one pass.
 - The Spanish and Portuguese catalogs drop the entries no screen
   shows.
-- Older lines say log in and log out, never sign in.
+- Older lines say log in and log out.
 - The lock setting says the lock counts from the last use.
-- Translations can hold no hidden marks.
+- Translations can hold no hidden characters.
 
 ## v0.236
 
