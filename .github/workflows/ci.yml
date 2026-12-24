@@ -239,10 +239,9 @@ jobs:
         run: python3 -I test/held.py
       - name: no redirection after its file's open, no descriptor of 10 or more, in any sh file (#93)
         run: python3 -I test/shell_lint.py
-      - name: the last release's root helpers are ones this tree accepts, since update installs no root file (test/update_helpers_test.py)
+      - name: the root helpers of a machine that only updates are ones this tree accepts (test/update_helpers_test.py, its BASE)
         run: |
-          tag=$(git ls-remote --tags --refs origin 'v*' | sed 's,.*/,,' | grep -xE 'v[0-9]+(\.[0-9]+){1,2}' | sort -V | tail -1)
-          git fetch -q --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+          git fetch -q --depth 1 origin refs/tags/v0.179:refs/tags/v0.179
           python3 -I test/update_helpers_test.py
       - name: zizmor over .github/workflows
         # the workflows are code too: zizmor (its wheel pinned by its sha256,

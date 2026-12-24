@@ -1,32 +1,28 @@
 #!/usr/bin/env python3
 """The tree's code beside the root helpers an updated machine has. `spark-shell update` installs no root file (it ends
-in `on terminal --yes`), so after it the new code meets the helper files the last release's `on desktop` put under
-/usr/libexec. Each helper's own check, installation(), must accept that set.
+in `on terminal --yes`), so after it the new code meets the helper files of the release where `on desktop` last ran,
+however old. Each helper's own check, installation(), must accept that set.
 
-The set is read from the newest release tag here, its src/devices.sh; CI fetches that tag (ci.yml, lint). With no tag
-the cases skip, and in CI they fail."""
+The set is BASE's, read from its src/devices.sh; CI fetches that tag (ci.yml, lint). Not the newest release's: one
+release could add a file to the install list and the next one need it, and each would pass against the one before.
+With no tag the cases skip, and in CI they fail."""
 import importlib.util
 import os
 from pathlib import Path
-import re
 import subprocess
 import tempfile
 import unittest
 from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
+BASE = 'v0.179'   # the first release with the helper files of today. It moves only when update gains a step that installs root files
 FIX = ('%s: the tree refuses the helper files %s installs (%s). `spark-shell update` installs no root file, so an updated '
-       'machine loses this helper until `on desktop` runs again. Add a migration step to update, and teach this test of it, '
-       'or need no new file.')
+       'machine loses this helper until `on desktop` runs again. Need no new file; or give update a step that installs '
+       'root files, and only then move BASE here and the tag ci.yml fetches.')
 
 
 def git(*words):
     return subprocess.run(['git', '-C', str(REPO), *words], capture_output=True, text=True)
-
-
-def newest():
-    tags = [t for t in git('tag', '--list', 'v*').stdout.split() if re.fullmatch(r'v\d+(\.\d+){1,2}', t)]
-    return max(tags, key=lambda t: tuple(map(int, t[1:].split('.'))), default=None)
 
 
 def installed(devices, domain):
@@ -37,8 +33,9 @@ def installed(devices, domain):
     return [line.split(' ')[1] for line in said.stdout.splitlines()]
 
 
-def refusal(domain, files):
+def refusal(domain, files, needs=()):
     """What the tree's DOMAIN_root.installation() says of a root that holds FILES alone: None when it accepts them.
+    NEEDS: names its MODULES would have besides its own.
     Only root's ownership is let go, which a test cannot give: every path must still be a plain file."""
     spec = importlib.util.spec_from_file_location(domain + '_root_under_test', REPO / 'lib' / (domain + '_root.py'))
     helper = importlib.util.module_from_spec(spec)
@@ -55,7 +52,8 @@ def refusal(domain, files):
             path.write_text('')
             path.chmod(0o755 if path.name == domain + '_root.py' else 0o644)
         home = Path(folder) / str(helper.HELPER).lstrip('/')
-        with mock.patch.object(helper, 'trusted', trusted), mock.patch.object(helper, 'HELPER', home):
+        with mock.patch.object(helper, 'trusted', trusted), mock.patch.object(helper, 'HELPER', home), \
+                mock.patch.object(helper, 'MODULES', (*helper.MODULES, *needs)):
             try:
                 # network_root binds its path as a default when it is defined, firewall_root reads HELPER as it runs
                 helper.installation(home) if domain == 'network' else helper.installation()
@@ -65,24 +63,37 @@ def refusal(domain, files):
 
 
 class Updated(unittest.TestCase):
-    def accepts(self, domain):
-        tag = newest()
-        if tag is None:
+    def base(self, domain):
+        shown = git('show', BASE + ':src/devices.sh')
+        if shown.returncode:
             if os.environ.get('CI'):
-                self.fail('no release tag in this clone: ci.yml fetches the newest before this test')
-            self.skipTest('no release tag in this clone')
-        shown = git('show', tag + ':src/devices.sh')
-        self.assertEqual(shown.returncode, 0, shown.stderr)
+                self.fail('no tag %s in this clone: ci.yml fetches it before this test' % BASE)
+            self.skipTest('no tag %s in this clone' % BASE)
         files = installed(shown.stdout, domain)
         self.assertGreater(len(files), 2, files)
-        said = refusal(domain, files)
-        self.assertIsNone(said, FIX % (domain, tag, said))
+        return files
 
-    def test_the_network_helper_of_the_last_release_is_accepted(self):
+    def accepts(self, domain):
+        said = refusal(domain, self.base(domain))
+        self.assertIsNone(said, FIX % (domain, BASE, said))
+
+    def test_the_network_helper_of_the_base_is_accepted(self):
         self.accepts('network')
 
-    def test_the_firewall_helper_of_the_last_release_is_accepted(self):
+    def test_the_firewall_helper_of_the_base_is_accepted(self):
         self.accepts('firewall')
+
+    def test_a_file_one_release_installs_and_the_next_needs_is_refused(self):
+        """In the tree's install list and in MODULES, not in the base: a machine that ran `on desktop` since has it, one
+        that only updated does not."""
+        for domain, name, needs in (('network', 'newfile.py', 'newfile.py'), ('firewall', 'newfile.py', 'newfile')):
+            with self.subTest(domain=domain):
+                base = self.base(domain)
+                now = [*installed((REPO / 'src/devices.sh').read_text(), domain), 'usr/libexec/spark-shell/%s/%s' % (domain, name)]
+                self.assertIsNone(refusal(domain, now, (needs,)))
+                said = refusal(domain, base, (needs,))
+                self.assertIsNotNone(said)
+                self.assertIn(name, said)
 
 
 class Caught(unittest.TestCase):
