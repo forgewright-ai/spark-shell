@@ -80,7 +80,15 @@ fn the_sheet_as_pictures() {
     std::fs::create_dir_all(&dir).unwrap();
     for (label, rows) in sheet::PAGES {
         let (w, h) = (sheet::SIZE.0, sheet::SIZE.1.max(200.0 + 64.0 * sheet::signatures(rows).len() as f64));
-        let s = common::page_scene(label, rows, w, h);
-        assert!(paint::png(&lib, &font, w as i32, h as i32, &s.steps, &format!("{dir}/{label}-{lang}.png")));
+        // on the window's own ground, as the pages' pictures are: on white the sheet was hard to read
+        let mut steps = vec![spark_dialog::draw::Step::Fill {
+            x: 0.0,
+            y: 0.0,
+            w,
+            h,
+            color: [0x3d, 0x43, 0x4f],
+        }];
+        steps.extend(common::page_scene(label, rows, w, h).steps);
+        assert!(paint::png(&lib, &font, w as i32, h as i32, &steps, &format!("{dir}/{label}-{lang}.png")));
     }
 }
