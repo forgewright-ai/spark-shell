@@ -12640,12 +12640,6 @@ msgstr[0] "há %s dia"
 msgstr[1] "há %s dias"
 
 # --- a row's sentence (#a6-home-redesign, lines 131 and 157)
-msgid "the bar along the bottom of the screen."
-msgstr "a barra ao longo do pé da tela."
-
-msgid "no bar: the whole screen is for your windows. Super still opens home."
-msgstr "sem barra: a tela inteira é das suas janelas. Super ainda abre o início."
-
 msgid "how large the words and signs on the bar are; auto follows the text."
 msgstr "o tamanho das palavras e dos sinais da barra; auto segue o texto."
 
