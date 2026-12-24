@@ -83,6 +83,37 @@ fn title(app: &App, pen: &Pen, level: &crate::levels::Level) -> Option<(String, 
     })
 }
 
+/// The page's own name and sentence, as the path line names it and its row says it where it stands (rule B 10): never
+/// found by its row in the parent's list, where about, undo and the battery stand on no row.
+fn own_title(app: &App, pen: &Pen, level: Option<&crate::levels::Level>) -> (String, String) {
+    use crate::pages::PageId;
+    let name = app.path().map_or_else(|| app.title(), |p| p.here);
+    let what = match &app.view {
+        View::Section(p) => match PageId::of_section(&app.providers[*p].label) {
+            Some(PageId::Setting(i)) => crate::ui::setting_words(app, crate::app::SETTINGS[i].0, crate::app::SETTINGS[i].2),
+            Some(PageId::Under(_)) => app.below_words(*p),
+            _ => app
+                .dest_of(*p)
+                .filter(|d| crate::app::DESTS[*d].sections.first() == Some(&app.providers[*p].label.as_str()))
+                .map(|d| dest_words(app, d))
+                .unwrap_or_default(),
+        },
+        View::Dest(d) => dest_words(app, *d),
+        _ => String::new(),
+    };
+    if !what.is_empty() {
+        return (name, what);
+    }
+    // a page of the dialog's own (spark's): its row's words, where its row says its name
+    let found = level.and_then(|l| title(app, pen, l)).filter(|t| t.0 == name);
+    (name, found.map(|t| t.1).unwrap_or_default())
+}
+
+/// A place's words, as its row on home says them.
+fn dest_words(app: &App, d: usize) -> String {
+    app.dest_state(d).unwrap_or_else(|| spark_theme::lang::tr(crate::app::DESTS[d].purpose))
+}
+
 /// Whether a page at `n` columns stands where it stood beside its parent's list: at two, a page with no level under any
 /// row and no control's options lit, opened from a page of columns, keeps that list first and only the light moves
 /// (cyan, v0.231: the page jumped left and the right half stood empty). Its lit row's sentence is then the foot's, as
@@ -104,10 +135,9 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -
         return false;
     }
     if n == 3 {
-        if let Some(level) = app.parent_level() {
-            wide(app, pen, g, items, k, &level);
-            return true;
-        }
+        // every page, its parent's list at hand or not (rule B 10: the firewall stood on a flat ground)
+        wide(app, pen, g, items, k, app.parent_level().as_ref());
+        return true;
     }
     let in_place = in_place(app, n, items);
     let parent = if in_place { app.parent_level() } else { None };
@@ -172,10 +202,10 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) -
 /// Three columns as files' full screen draws them (rule B 10): its panes and grounds, the parent's list in the left one,
 /// the page's name and sentence large over its controls in the middle, the lit control's options in the right one, else
 /// the lit row's next level, else F9's panel.
-fn wide(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind, level: &crate::levels::Level) {
+fn wide(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind, level: Option<&crate::levels::Level>) {
     let m = *pen.m;
     let f = Frame::new(pen, g);
-    let (name, what) = title(app, pen, level).unwrap_or_default();
+    let (name, what) = own_title(app, pen, level);
     let look = frame::Look {
         name,
         what,
@@ -195,7 +225,9 @@ fn wide(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind, level: &crat
         Kind::Place => place_in(app, pen, page, items, format!("place\u{1f}{:?}\u{1f}{}", app.view, app.input)),
         _ => page_in(app, pen, page, items, false),
     }
-    parent_list(app, pen, f.list, level);
+    if let Some(level) = level {
+        parent_list(app, pen, f.list, level);
+    }
     frame::page(pen, &f, &look, &key);
     if app.panel().is_some() {
         let at = super::panel::column(pen, f.acts);

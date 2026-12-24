@@ -368,3 +368,37 @@ fn the_next_level_keeps_one_value_stop_as_its_page_does() {
     let (value, option) = stops(&s, third);
     assert_eq!(value, option, "the next level's one stop");
 }
+
+/// Rule B 10 on every page (cyan, 2026-12-24): landscape draws the frame whether or not the parent's list is at hand,
+/// and the large title is the page's own, not its row found in the parent's list. about and undo had no title, the
+/// battery no parent list and the firewall no panes at all.
+#[test]
+fn every_page_in_landscape_has_its_panes_and_its_own_title() {
+    let (w, h) = (1920.0, 1080.0);
+    for (label, name) in [("about", "about"), ("undo", "undo"), ("bat", "battery"), ("firewall", "firewall")] {
+        let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == label).unwrap();
+        let mut a = page_app(label, &rows, w, h);
+        let s = at(&mut a, w, h);
+        let shades = panes(&s);
+        assert!(
+            shades.iter().any(|p| p.0 == 0.0) && shades.iter().any(|p| p.0 == 1480.0),
+            "{label}: the left and right panes: {shades:?}"
+        );
+        assert!(
+            words(&s)
+                .iter()
+                .any(|t| t.0 == name && t.1 > 696.0 && t.1 < 1480.0 && matches!(t.3, Size::Title | Size::Title2 | Size::Title3)),
+            "{label}: its name large: {:?}",
+            words(&s).into_iter().filter(|t| t.1 > 696.0 && t.2 < 400.0).collect::<Vec<_>>()
+        );
+    }
+    // the battery with its parent at hand: power's list at the left, battery lit in it
+    let mut a = bar_page();
+    a.view = View::Section(a.providers.iter().position(|p| p.label == "bat").unwrap());
+    a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
+    let s = at(&mut a, w, h);
+    assert!(
+        words(&s).iter().any(|t| t.0 == "battery" && t.1 < 696.0 && t.2 > 90.0),
+        "battery in power's list"
+    );
+}
