@@ -12954,8 +12954,8 @@ msgstr "no se pudo escribir ahora: ejecuta spark-shell off de nuevo"
 msgid "minimized windows"
 msgstr "ventanas minimizadas"
 
-msgid "where the bar stands on the screen, or no bar at all."
-msgstr "dónde está la barra en la pantalla, o ninguna barra."
+msgid "where the bar stands on the screen, or no bar at all"
+msgstr "dónde está la barra en la pantalla, o ninguna barra"
 
 msgid "language"
 msgstr "idioma"

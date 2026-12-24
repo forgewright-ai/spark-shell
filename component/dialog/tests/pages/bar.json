@@ -58,7 +58,7 @@
         "at": 0,
         "kind": "pick"
       },
-      "line": "where the bar stands on the screen, or no bar at all."
+      "line": "where the bar stands on the screen, or no bar at all"
     },
     {
       "id": "bar:row:size",
