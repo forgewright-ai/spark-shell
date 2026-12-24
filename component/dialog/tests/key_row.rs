@@ -623,3 +623,20 @@ fn a_picks_pane_says_its_name_and_sentence_over_its_options() {
         }
     }
 }
+
+/// Rule B 4, the slot line: a look's slot is as wide as its caption and two letters, so a long caption never runs into
+/// the next ("the theme's neon", "the theme's stone").
+#[test]
+fn a_looks_caption_keeps_two_letters_before_the_next() {
+    let mut a = lit_sheet(include_str!("sheet/pick.json"), "icon set");
+    let s = frame(&mut a, 600.0, 834.0);
+    let ws = words(&s);
+    let at = ws.iter().find(|w| w.0 == "the theme's" && w.3 == spark_dialog::draw::Size::Small).expect("the caption");
+    let mut line: Vec<_> = ws.iter().filter(|w| w.2 == at.2 && w.3 == spark_dialog::draw::Size::Small && w.1 >= at.1).collect();
+    line.sort_by(|a, b| a.1.total_cmp(&b.1));
+    for pair in line.windows(2) {
+        let end = pair[0].1 + pair[0].0.chars().count() as f64 * M.sw;
+        assert!(pair[1].1 - end >= 2.0 * M.sw, "{:?} ends at {end}, {:?} starts at {}", pair[0].0, pair[1].0, pair[1].1);
+    }
+    assert!(line.len() >= 3, "{line:?}");
+}

@@ -342,10 +342,11 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, column: f64) ->
         Control::Switch(on) => (target + lines, laid(Laid::Switch(on), m.px(28.0))),
         Control::Pick(value) => (target + lines, laid(Laid::Pick(cut(&value), true), m.px(28.0))),
         Control::Look(samples) => {
-            // each sample as wide as it and its caption: a long caption ("the theme's") widens its own sample alone
+            // each sample as wide as it, or as its caption and two letters (rule B 4, the slot line): a long caption
+            // ("the theme's") widens its own sample alone and never runs into the next
             let own: Vec<f64> = samples
                 .iter()
-                .map(|o| m.px(PITCH).max(o.drawn(m).max(cells(&o.caption) as f64 * m.sw) + m.px(PART)))
+                .map(|o| m.px(PITCH).max((o.drawn(m) + m.px(PART)).max((cells(&o.caption) + 2) as f64 * m.sw)))
                 .collect();
             let pitch = own.iter().copied().fold(0.0, f64::max);
             // a window narrower than the stop and the samples (a phone's) has them under the name, from its edge, as
