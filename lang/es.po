@@ -884,7 +884,7 @@ msgid "idle and lock"
 msgstr "inactividad y bloqueo"
 
 msgid "idle screen"
-msgstr "pantalla en reposo"
+msgstr "pantalla inactiva"
 
 msgid "screensaver"
 msgstr "salvapantallas"
@@ -926,7 +926,7 @@ msgid "Caps Lock"
 msgstr "bloq mayús"
 
 msgid "compose key"
-msgstr "tecla compuesta"
+msgstr "tecla compose"
 
 msgid "speed"
 msgstr "velocidad"
@@ -10383,7 +10383,7 @@ msgid "clipboard"
 msgstr "portapapeles"
 
 msgid "clipboard history"
-msgstr "copias recientes"
+msgstr "portapapeles"
 
 msgid "nothing copied yet"
 msgstr "nada copiado todavía"
@@ -12154,7 +12154,7 @@ msgid "keyboard caps"
 msgstr "tecla Bloq Mayús:"
 
 msgid "keyboard compose"
-msgstr "tecla de composición:"
+msgstr "tecla compose:"
 msgid "entry removed"
 msgstr "entrada quitada"
 
@@ -12281,7 +12281,7 @@ msgid "%s: spark-shell on desktop sets it up"
 msgstr "%s: spark-shell on desktop lo configura"
 
 msgid "clipboard history is off: settings > home dialog turns it on"
-msgstr "el historial del portapapeles está apagado: configuración > diálogo de inicio lo enciende"
+msgstr "el portapapeles está apagado: configuración > diálogo de inicio lo enciende"
 
 msgctxt "hint"
 msgid "put back"
@@ -12779,7 +12779,7 @@ msgid "hide"
 msgstr "ocultar"
 
 msgid "show previews"
-msgstr "ver vistas previas"
+msgstr "vistas previas"
 
 msgid "pages"
 msgstr "páginas"

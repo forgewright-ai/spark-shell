@@ -675,7 +675,12 @@ const OWN_WORDS: [&str; 9] = [
 
 /// A row's fixed words in the person's language: its text (unless the row is the person's own), its columns and its group.
 fn said(r: &mut Row) {
+    // a row's name may have words of its own, apart from the same English elsewhere (pt_BR's bar workspaces)
+    let text = (!OWN_WORDS.iter().any(|p| r.id.starts_with(p))).then(|| spark_theme::lang::trc("row", &r.text));
     said_by(r, &|words| spark_theme::lang::tr(words));
+    if let Some(t) = text {
+        r.text = t;
+    }
 }
 
 /// The same, by any catalog. A key row of the desktop's keeps its group in English: help matches a subject by its

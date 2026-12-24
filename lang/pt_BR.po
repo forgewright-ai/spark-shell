@@ -24,7 +24,7 @@ msgid "browse your home"
 msgstr "explorar sua pasta pessoal"
 
 msgid "workspaces"
-msgstr "áreas de trabalho"
+msgstr "espaços de trabalho"
 
 msgid "windows and layouts"
 msgstr "janelas e layouts"
@@ -888,7 +888,7 @@ msgid "idle and lock"
 msgstr "inatividade e bloqueio"
 
 msgid "idle screen"
-msgstr "tela em repouso"
+msgstr "tela inativa"
 
 msgid "screensaver"
 msgstr "protetor de tela"
@@ -930,7 +930,7 @@ msgid "Caps Lock"
 msgstr "Caps Lock"
 
 msgid "compose key"
-msgstr "tecla de compor"
+msgstr "tecla compose"
 
 msgid "speed"
 msgstr "velocidade"
@@ -10421,7 +10421,7 @@ msgid "clipboard"
 msgstr "área de transferência"
 
 msgid "clipboard history"
-msgstr "cópias recentes"
+msgstr "itens copiados"
 
 msgid "nothing copied yet"
 msgstr "nada copiado ainda"
@@ -12192,7 +12192,7 @@ msgid "keyboard caps"
 msgstr "tecla Caps Lock:"
 
 msgid "keyboard compose"
-msgstr "tecla de composição:"
+msgstr "tecla compose:"
 msgid "entry removed"
 msgstr "entrada removida"
 
@@ -12319,7 +12319,7 @@ msgid "%s: spark-shell on desktop sets it up"
 msgstr "%s: spark-shell on desktop configura"
 
 msgid "clipboard history is off: settings > home dialog turns it on"
-msgstr "o histórico da área de transferência está desligado: configurações > diálogo de início o liga"
+msgstr "os itens copiados estão desligados: configurações > diálogo de início os liga"
 
 msgctxt "hint"
 msgid "put back"
@@ -12575,6 +12575,11 @@ msgid "exhibitions online"
 msgstr "exposições online"
 
 # --- settings in 16 pages, the firewall's last state (#a6-home-redesign, arc 3)
+# the name of the bar's row alone: "área de trabalho" is the desktop, "espaço de trabalho" one workspace
+msgctxt "row"
+msgid "workspaces"
+msgstr "áreas de trabalho"
+
 msgctxt "setting"
 msgid "input"
 msgstr "entrada"
