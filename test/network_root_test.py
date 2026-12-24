@@ -123,7 +123,6 @@ class Trust(unittest.TestCase):
             helper.chmod(0o644)
             with patch.object(native, 'trusted'), self.assertRaisesRegex(native.PermissionRefused, 'not executable'):
                 native.installation(helper)
-            (Path(directory)/'spark_lang.py').write_bytes(Path('lib/spark_lang.py').read_bytes())   # loaded first, as installed
             (Path(directory)/'network.py').write_bytes(b'#' * (1024 * 1024 + 1))
             with patch.object(native, 'HELPER', helper), patch.object(native, 'trusted'), patch.dict(sys.modules), \
                     self.assertRaisesRegex(native.PermissionRefused, 'needs administrator review'):

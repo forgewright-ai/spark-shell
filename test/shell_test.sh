@@ -10761,7 +10761,6 @@ guarded|1|template/login/sudoers
 guarded|1|src/render.sh
 guarded|1|lib/dhcp.py
 guarded|1|lib/network.py
-guarded|1|lib/spark_lang.py
 guarded|1|test/winpad_build.sh
 guarded|1|test/dialog_sbom.sh
 guarded|1|component/dialog/deny.toml

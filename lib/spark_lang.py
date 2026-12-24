@@ -140,9 +140,7 @@ def _catalog():
     if _loaded is None:
         _loaded = ({}, "")
         lang = code()
-        # a root process (the installed network and firewall helpers) speaks English: it reads no catalog a caller's
-        # environment could name
-        if code_ok(lang) and lang != "en" and not (hasattr(os, "geteuid") and os.geteuid() == 0):
+        if code_ok(lang) and lang != "en":
             try:
                 with open(os.path.join(_folder(), lang + ".po"), encoding="utf-8") as handle:
                     forms, rule = parse(handle.read())

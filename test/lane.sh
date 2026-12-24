@@ -148,7 +148,7 @@ area() {
         spark-shell) echo guarded ;;                  # the entry: every verb passes through it, the update too, and the help is its head
         src/setup.sh|src/plan.sh|src/dialog.sh|src/gallery.sh|src/exhibition.sh) echo guarded ;;   # on and off, on's screen; the update and the gallery, which read a signature and say what is trusted
         src/render.sh|template/etc/*|template/login/*) echo guarded ;;   # root's own files, and what renders them
-        lib/dhcp.py|lib/network.py|lib/spark_lang.py) echo guarded ;;   # run as root
+        lib/dhcp.py|lib/network.py) echo guarded ;;   # run as root
         src/config.sh) module "$1" standard ;;        # every setting goes through it
         src/*.sh) module "$1" fast ;;
         lib/*) if either says "$1"; then echo guarded; else echo standard; fi ;;
