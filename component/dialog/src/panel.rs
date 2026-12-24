@@ -58,18 +58,6 @@ impl App {
         (self.mode == Mode::Normal && p.view == self.view && lit.id == p.row.id).then_some(p)
     }
 
-    /// The name of the lit row of choices (the bar's "place"): the panel's title, never the choice in use. None on any
-    /// other row.
-    pub(crate) fn lit_choice_name(&self) -> Option<String> {
-        match self.picks().get(self.sel).filter(|_| self.in_list)? {
-            crate::app::Item::Row(p, r) => {
-                self.choice_group(*p, *r)?;
-                self.providers[*p].rows.rows[*r].group.clone()
-            }
-            _ => None,
-        }
-    }
-
     /// Whether the keys no place of the key row holds are listed with F9's actions, so the key row has its four places
     /// alone (line 103): on a page of rows, of files, of apps or home's. A preview keeps its keys on a line of their own.
     pub(crate) fn keys_in_panel(&self) -> bool {

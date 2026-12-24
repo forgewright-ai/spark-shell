@@ -58,9 +58,8 @@ fn every_row_of_a_merged_section_is_on_its_page_under_its_heading() {
             .collect();
         for s in sections.iter().filter(|s| !spark_dialog::settings_tree::below(s)) {
             let q = at(&a, s);
-            for (i, r) in a.providers[q].rows.rows.iter().enumerate() {
-                let one_of_a_choice = a.choice_group(q, i).is_some() && r.sign != "check";
-                if !one_of_a_choice && MOVED.iter().all(|(id, _)| *id != r.id) {
+            for r in a.providers[q].rows.rows.iter() {
+                if MOVED.iter().all(|(id, _)| *id != r.id) {
                     assert!(ids.contains(&r.id), "{label}: {} is not on the page", r.id);
                 }
             }
@@ -97,9 +96,8 @@ fn every_row_of_the_twenty_four_pages_is_on_some_page() {
         let sections: Vec<&str> = held(label).map(|h| h.to_vec()).unwrap_or_else(|| vec![label]);
         for s in sections {
             let Some(q) = a.providers.iter().position(|p| p.label == s) else { continue };
-            for (i, r) in a.providers[q].rows.rows.iter().enumerate() {
-                let one_of_a_choice = a.choice_group(q, i).is_some() && r.sign != "check";
-                assert!(one_of_a_choice || on_pages.contains(&r.id), "{s}: {} is on no page", r.id);
+            for r in a.providers[q].rows.rows.iter() {
+                assert!(on_pages.contains(&r.id), "{s}: {} is on no page", r.id);
             }
         }
     }

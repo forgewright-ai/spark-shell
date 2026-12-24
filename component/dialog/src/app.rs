@@ -925,39 +925,6 @@ pub enum Held {
     Placed(String, (i32, i32)),
     /// A row on its way to another place in its list (v0.171): nothing of it is shown before the rows come back.
     Moved,
-    /// A pick of a group taken in place: it is the one in use, and the page says its summary. What was in use and
-    /// the summary before are kept, so a refusal puts them back; `line` is the step's words for its undo.
-    Picked {
-        was: String,
-        group: Option<String>,
-        label: Option<String>,
-        summary: String,
-        line: String,
-    },
-}
-
-impl Held {
-    // A provider may replace ids during a pick. Prefer the original id, then a label unique in
-    // both versions of the same group. Never guess by position or change another group.
-    fn previous_pick(&self, rows: &[model::Row]) -> Option<usize> {
-        let Self::Picked {
-            was,
-            group: Some(group),
-            label,
-            ..
-        } = self
-        else {
-            return None;
-        };
-        let options = rows.iter().enumerate().filter(|(_, r)| r.group.as_ref() == Some(group));
-        if let Some((index, _)) = options.clone().find(|(_, r)| r.id == *was) {
-            return Some(index);
-        }
-        let label = label.as_ref()?;
-        let mut named = options.filter(|(_, r)| r.text == *label);
-        let (index, _) = named.next()?;
-        named.next().is_none().then_some(index)
-    }
 }
 
 /// How long a value set in place is held over the rows read after its call came back.
@@ -2543,8 +2510,14 @@ impl App {
                                 }
                             }
                             self.trial_take(idx, &tool, sc, &privacy, Instant::now());
-                            // a screen put at a place and a row moved in its list are moves, and a move is taken back
-                            // (a value set in place is not)
+                            // a screen put at a place and a row moved in its list are moves, and a move is taken back;
+                            // so is a pick's value with a tool of its own (the bar's place), as its row's was. Another
+                            // value set in place is not
+                            let own = |i: usize| {
+                                let row = self.providers[idx].rows.rows.iter().find(|r| r.id == id)?;
+                                let tool = row.step.as_ref()?.values.get(i)?.tool.as_ref()?;
+                                Some(self.step_line(idx, tool, &row.text))
+                            };
                             let moved = self
                                 .held
                                 .iter()
@@ -2552,7 +2525,7 @@ impl App {
                                 .and_then(|(_, _, held, _)| match held {
                                     Held::Placed(..) => Some(spark_theme::lang::tr("screen position")),
                                     Held::Moved => Some(spark_theme::lang::tr("the move")),
-                                    Held::Picked { line, .. } => Some(line.clone()),
+                                    Held::At(i) => own(*i),
                                     _ => None,
                                 });
                             if let Some(line) = moved.filter(|_| sc.get("undo").is_some()) {
@@ -2853,20 +2826,17 @@ impl App {
             if r.map.is_some() && (!self.pixels || !self.query().is_empty()) {
                 continue;
             }
-            // a group of a few short picks is one row in the layout in pixels (v0.161): the one in use stands for it,
-            // its group's name is the row's, and no heading stands over it
-            let choice = self.query().is_empty() && self.choice_group(p, i).is_some();
             if r.group != group {
                 if !rows.is_empty() {
                     rows.push(Item::Blank);
                 }
-                if let Some(g) = r.group.as_ref().filter(|_| !choice) {
+                // a group of one row that its name says needs no heading: a pick named by its group (the bar's place)
+                let all = &self.providers[p].rows.rows;
+                let named = r.step.is_some() && r.group.as_ref() == Some(&r.text) && all.get(i + 1).is_none_or(|n| n.group != r.group);
+                if let Some(g) = r.group.as_ref().filter(|_| !named) {
                     rows.push(Item::Heading(g.clone()));
                 }
                 group = r.group.clone();
-            }
-            if choice && r.sign != "check" {
-                continue;
             }
             rows.push(Item::Row(p, i));
         }
@@ -4428,8 +4398,7 @@ impl App {
         match i {
             Item::Apps(line) => line.action.is_some(),
             Item::Files(line) => line.action.is_some(),
-            // a group of picks shown as one row is lit by the one in use, which has no tool of its own (v0.161)
-            Item::Row(p, r) => Self::pickable(&self.providers[*p].rows.rows[*r]) || self.choice_group(*p, *r).is_some(),
+            Item::Row(p, r) => Self::pickable(&self.providers[*p].rows.rows[*r]),
             Item::Folder(i) => self
                 .folder
                 .as_ref()
@@ -10597,14 +10566,23 @@ impl App {
             return false;
         }
         let Some((prov, row)) = self.lit_row() else { return false };
-        let Some(st) = row.step else { return false };
+        let Some(st) = row.step.clone() else { return false };
         self.keep_lit = Some(row.id.clone());
         // the value beside, on the screen now and set behind it; an end of the list does nothing, its arrow
         // dimmed (#183); from a size's auto, the size beside auto's own
         if let Some((i, call)) = st.beside(up).and_then(|i| st.call_at(i).map(|c| (i, c))) {
-            self.set_value(prov, &row.id, Held::At(i), call);
+            self.set_at(prov, &row, i, call);
         }
         true
+    }
+
+    /// A value of a step set in place, shown at once; a value whose tool asks (a risky one) goes the way of every
+    /// step, with its question.
+    fn set_at(&mut self, p: usize, row: &model::Row, i: usize, call: Call) {
+        if self.providers[p].tools.iter().find(|t| t.name == call.name).is_some_and(|t| self.risky(t)) {
+            return self.pick_step(p, call, &row.text);
+        }
+        self.set_value(p, &row.id, Held::At(i), call);
     }
 
     /// A switch of the dialog's own, no provider's row: its name and whether it is on.
@@ -10696,68 +10674,22 @@ impl App {
         }
     }
 
-    /// The rows of a group of picks that a page shows as one row (C3, v0.161): two to five rows of one group, each a
-    /// pick of no list and no value of its own, one of them in use, the rest with a tool, and words short enough to
-    /// stand side by side. Only in the layout in pixels; none for any other row.
-    pub fn choice_group(&self, p: usize, r: usize) -> Option<Vec<usize>> {
-        if !self.pixels {
-            return None;
-        }
-        let rows = &self.providers.get(p)?.rows.rows;
-        let g = rows.get(r)?.group.clone()?;
-        let (mut start, mut end) = (r, r);
-        while start > 0 && rows[start - 1].group.as_ref() == Some(&g) {
-            start -= 1;
-        }
-        while end + 1 < rows.len() && rows[end + 1].group.as_ref() == Some(&g) {
-            end += 1;
-        }
-        let run: Vec<usize> = (start..=end).collect();
-        // the pick in use before one held in its place has no tool of its own until the rows are read again
-        let was = |i| self.held.iter().any(|h| h.0 == p && h.2.previous_pick(rows) == Some(i));
-        let pick = |i: usize| {
-            let x = &rows[i];
-            x.children.is_none()
-                && x.step.is_none()
-                && x.switch.is_none()
-                && !x.muted
-                && crate::scrub::cells(&x.text) <= 14
-                && (x.sign == "check" || (matches!(x.sign.as_str(), "" | "blank" | "-") && (x.tool.is_some() || was(i))))
-        };
-        let checked = run.iter().filter(|i| rows[**i].sign == "check").count();
-        let chars: usize = run.iter().map(|i| crate::scrub::cells(&rows[*i].text)).sum();
-        (run.len() >= 2 && run.len() <= 5 && checked == 1 && chars <= 24 && run.iter().copied().all(pick)).then_some(run)
-    }
-
-    /// Whether Left and Right choose a side of the lit row: a group of picks shown as one row, or a switch.
+    /// Whether Left and Right choose a side of the lit row: a switch.
     fn sides_lit(&self) -> bool {
         if !self.pixels || !self.in_list || !self.arrows_on_row() || self.mode != Mode::Normal {
             return false;
         }
         let Some(item) = self.picks().get(self.sel).cloned() else { return false };
-        matches!(item, Item::Row(p, r) if self.choice_group(p, r).is_some())
-            || self.own_switch(&item).is_some()
-            || self.row_ref(&item).is_some_and(|row| row.switch.is_some())
+        self.own_switch(&item).is_some() || self.row_ref(&item).is_some_and(|row| row.switch.is_some())
     }
 
-    /// Left or right on a row of one setting (C3, v0.161): a group of picks takes the one beside the one in use, a
-    /// switch its side (off at the left, on at the right, as its cells: line 046). False for any other row: a value's
-    /// step is step_value's.
+    /// Left or right on a switch (C3, v0.161): its side (off at the left, on at the right, as its cells: line 046).
+    /// False for any other row: a value's step is step_value's.
     fn choose_side(&mut self, up: bool) -> bool {
         if !self.sides_lit() {
             return false;
         }
         let Some(item) = self.picks().get(self.sel).cloned() else { return false };
-        if let Item::Row(p, r) = item {
-            if let Some(run) = self.choice_group(p, r) {
-                let at = run.iter().position(|i| *i == r).unwrap_or(0);
-                let next = if up { at + 1 } else { at.wrapping_sub(1) };
-                if let Some(k) = run.get(next).copied() {
-                    self.choose(p, k);
-                }
-                return true;
-            }
-        }
         let on = self.own_switch(&item).map(|(_, on)| on);
         if let Some(on) = on.or_else(|| self.row_ref(&item).and_then(|row| row.switch.as_ref()).map(|sw| sw.on)) {
             if on != up {
@@ -10768,50 +10700,13 @@ impl App {
         false
     }
 
-    /// A pick of a group shown as one row: its tool runs as Enter on its own row would, and the light stays on the row.
-    fn choose(&mut self, p: usize, k: usize) {
-        let row = self.providers[p].rows.rows[k].clone();
-        if row.sign == "check" {
-            return;
-        }
-        self.keep_lit = Some(row.id.clone());
-        let Some(call) = row.tool else { return };
-        // a pick that asks (a risky tool) goes the way of every step, with its question
-        if self.providers[p].tools.iter().find(|t| t.name == call.name).is_some_and(|t| self.risky(t)) {
-            return self.pick_step(p, call, &row.text);
-        }
-        // shown at once and held to its tool, as a switch's side is
-        let rows = &self.providers[p].rows.rows;
-        let previous = rows.iter().find(|r| r.group == row.group && r.sign == "check");
-        let label = previous.filter(|old| !old.text.is_empty() && rows.iter().filter(|r| r.group == row.group && r.text == old.text).count() == 1);
-        let held = Held::Picked {
-            was: previous.map(|r| r.id.clone()).unwrap_or_default(),
-            group: row.group,
-            label: label.map(|r| r.text.clone()),
-            summary: self.providers[p].title.clone(),
-            line: self.step_line(p, &call, &row.text),
-        };
-        self.set_value(p, &row.id, held, call);
-    }
-
-    /// A value let go of before it was set (refused, or its provider gone): a pick's old pick and summary come back
-    /// at once; any other value waits for the rows read again.
+    /// A value let go of before it was set (refused, or its provider gone): it waits for the rows read again.
     fn let_go(&mut self, p: usize, id: &str) {
-        let held = self.held.iter().position(|(hp, hid, _, _)| *hp == p && hid == id).map(|i| self.held.remove(i));
         self.held.retain(|(hp, hid, _, _)| !(*hp == p && hid == id));
-        if let Some((_, _, ref pick @ Held::Picked { ref group, ref summary, .. }, _)) = held {
-            let rows = &mut self.providers[p].rows.rows;
-            if let Some(index) = pick.previous_pick(rows) {
-                for (i, r) in rows.iter_mut().enumerate().filter(|(_, r)| r.group == *group) {
-                    r.sign = if i == index { "check" } else { "blank" }.to_string();
-                }
-            }
-            self.providers[p].title.clone_from(summary);
-        }
     }
 
-    /// A click on an option of a row of one setting (C3, v0.161), the row `n` among the picks: a group's pick `k`
-    /// (its place in the group), a switch's side (0 off, 1 on, as its cells: line 046), a value's index among its values.
+    /// A click on an option of a row of one setting (C3, v0.161), the row `n` among the picks: a switch's side (0 off,
+    /// 1 on, as its cells: line 046), a value's index among its values.
     pub fn option_at(&mut self, n: usize, k: usize) {
         // the lit setting's page beside the list of settings: the option is set there, and the list stays where it is
         if self.view == View::Dest(SETTINGS_DEST) {
@@ -10836,14 +10731,6 @@ impl App {
         }
         self.light(n);
         let Some(item) = self.picks().get(n).cloned() else { return };
-        if let Item::Row(p, r) = item {
-            if let Some(run) = self.choice_group(p, r) {
-                if let Some(i) = run.get(k).copied() {
-                    self.choose(p, i);
-                }
-                return;
-            }
-        }
         if self.own_switch(&item).is_some() {
             return self.own_set(&item, k == 1);
         }
@@ -10856,7 +10743,7 @@ impl App {
             if k != st.at {
                 if let Some(call) = st.call_at(k) {
                     self.keep_lit = Some(row.id.clone());
-                    self.set_value(p, &row.id, Held::At(k), call);
+                    self.set_at(p, &row, k, call);
                 }
             }
         }
@@ -11035,7 +10922,6 @@ impl App {
         let now = Instant::now();
         self.held.retain(|(_, _, _, until)| until.is_none_or(|u| u > now));
         let held: Vec<(String, Held)> = self.held.iter().filter(|h| h.0 == p).map(|h| (h.1.clone(), h.2.clone())).collect();
-        let mut summary = None;
         for (id, h) in held {
             let rows = &mut self.providers[p].rows.rows;
             let folder = self.folder.as_mut().filter(|(fp, _, _)| *fp == p).map(|(_, _, f)| &mut f.rows);
@@ -11059,18 +10945,6 @@ impl App {
                     }
                 }
                 Held::Moved => {}
-                // Apply a pending pick only while we can still put the old sign back.
-                Held::Picked { ref group, .. } => {
-                    if h.previous_pick(rows).is_none() {
-                        continue;
-                    }
-                    if let Some(r) = rows.iter().find(|r| r.id == id && r.group == *group) {
-                        summary = r.state.clone().or(summary);
-                        for r in rows.iter_mut().filter(|r| r.group == *group) {
-                            r.sign = if r.id == id { "check" } else { "blank" }.to_string();
-                        }
-                    }
-                }
                 Held::Checked => {
                     if rows.iter().any(|r| r.id == id) {
                         for r in rows.iter_mut().filter(|r| r.quiet) {
@@ -11085,9 +10959,6 @@ impl App {
                     }
                 }
             }
-        }
-        if let Some(st) = summary {
-            self.providers[p].title = st;
         }
     }
 

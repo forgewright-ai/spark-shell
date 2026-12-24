@@ -151,7 +151,8 @@ fn picks_page() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>)
         let tool = (sign != "check").then(|| json!({"name": "clock_format", "arguments": {"value": value}}));
         json!({"id": id, "sign": sign, "text": text, "tool": tool, "more": [], "columns": [], "children": null, "group": "format"})
     };
-    let rows = json!({"title": "clock", "rows": [pick("clock:12", "check", "12 hour", "12"), pick("clock:24", "blank", "24 hour", "24")], "short": []});
+    let week = json!({"id": "clock:week", "sign": "blank", "text": "week starts on", "columns": ["Sunday"]});
+    let rows = json!({"title": "clock", "rows": [pick("clock:12", "check", "12 hour", "12"), pick("clock:24", "blank", "24 hour", "24"), week], "short": []});
     let tools = json!([{"name": "clock_format", "title": "clock format", "inputSchema": {"type": "object", "properties": {"value": {"type": "string"}}},
         "annotations": {"destructiveHint": false}}]);
     let (mut app, rx, tx) = app_with(&["clock"]);
@@ -172,6 +173,7 @@ fn picks_page() -> (App, std::sync::mpsc::Receiver<spark_dialog::mcp::Incoming>)
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready
         && !a.providers[0].tools.is_empty()
         && a.providers[0].rows.rows.len() == 2));
+    assert!(app.providers[0].rows.rows[0].step.is_some(), "the group is one pick");
     app.view = View::Section(0);
     app.pixels = true;
     app.undo = held("notes.md is in the trash").undo;
