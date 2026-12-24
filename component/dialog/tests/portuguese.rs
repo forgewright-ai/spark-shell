@@ -190,3 +190,10 @@ fn the_sign_in_and_lock_cards_speak_portuguese() {
     assert!(w.contains(&"bloqueado".to_string()) && w.contains(&"senha".to_string()), "{w:?}");
     assert_eq!(spark_dialog::machine::day(3, 11, 23), "quarta-feira, 23 de dezembro");
 }
+
+/// The speed at its fastest, in the catalog's own spelling: the gauge keeps its control and its stop.
+#[test]
+fn the_fastest_speed_in_portuguese_keeps_its_gauge() {
+    portuguese();
+    sheet::fastest_in_use("muito rápida");
+}

@@ -654,25 +654,106 @@ fn a_looks_caption_keeps_two_letters_before_the_next() {
 }
 
 /// Rule B 1, one stop, one gauge length: a gauge row has no chevron, so its value runs to the row's edge and no gauge
-/// gives up a cell for a long value (pt_BR "muito rápida", 12 letters, took one off the mouse's speed).
+/// gives up a cell for a long value (pt_BR "muito rápida", 12 letters, took one off the mouse's speed). Words with
+/// accents weigh their letters, never their bytes: "muito rápida" in use draws as "muito rapida" does, and a provider
+/// that sends it itself keeps the control (the parser dropped a value past 12 bytes).
 #[test]
 fn a_gauge_keeps_its_length_beside_a_long_value() {
+    let drawn = |fastest: &str| {
+        let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == "mouse").unwrap();
+        let mut page: serde_json::Value = serde_json::from_str(&rows).unwrap();
+        for r in page["rows"].as_array_mut().unwrap() {
+            if r["text"] == "speed" {
+                r["step"]["values"][4]["shown"] = fastest.into();
+                r["step"]["at"] = 4.into();
+            }
+        }
+        let mut a = page_app("mouse", &page.to_string(), 600.0, 834.0);
+        let ws = words(&frame(&mut a, 600.0, 834.0));
+        let row = |name: &str| ws.iter().find(|w| w.0 == name).unwrap_or_else(|| panic!("{name}")).2;
+        let (speed, scroll) = (row("speed"), row("scroll speed"));
+        let value = ws
+            .iter()
+            .find(|w| w.0 == fastest && (w.2 - speed).abs() < 8.0)
+            .unwrap_or_else(|| panic!("{fastest}: no value on the speed row {ws:?}"))
+            .1;
+        let standard = ws
+            .iter()
+            .find(|w| w.0 == "standard" && (w.2 - scroll).abs() < 8.0)
+            .expect("scroll speed's value")
+            .1;
+        let cells = ws.iter().filter(|w| (w.2 - speed).abs() < 8.0 && w.1 >= 248.0 && w.1 < value).count();
+        (value, standard, cells)
+    };
+    for (real, plain) in [("muito rápida", "muito rapida"), ("muy rápida", "muy rapida")] {
+        let (value, standard, cells) = drawn(real);
+        assert_eq!(value, standard, "{real}: the two gauges end at one place");
+        assert_eq!(
+            (value, cells),
+            (drawn(plain).0, drawn(plain).2),
+            "{real} draws as {plain}: its stop and its length"
+        );
+    }
+}
+
+/// A pick whose words have accents draws as any other: its value in use at the stop with the chevron, and its list in
+/// the full screen pane with the check on that value (the bar's "automática", "número", "cabeçalho").
+#[test]
+fn a_pick_with_accents_draws_its_value_and_its_list() {
     let (_, rows) = page_fixtures().into_iter().find(|(l, _)| l == "mouse").unwrap();
     let mut page: serde_json::Value = serde_json::from_str(&rows).unwrap();
     for r in page["rows"].as_array_mut().unwrap() {
-        if r["text"] == "speed" {
-            r["step"]["values"][4]["shown"] = "muito rapida".into();
+        if r["text"] == "acceleration" {
+            r["step"]["values"] = serde_json::json!([
+                {"shown": "automática", "sent": "auto"},
+                {"shown": "número", "sent": "number"},
+                {"shown": "cabeçalho", "sent": "head"}
+            ]);
+            r["step"]["at"] = 0.into();
         }
     }
-    let mut a = page_app("mouse", &page.to_string(), 600.0, 834.0);
-    let s = frame(&mut a, 600.0, 834.0);
+    let mut a = page_app("mouse", &page.to_string(), 1920.0, 1080.0);
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Row(0, r) if a.providers[0].rows.rows[*r].text == "acceleration"))
+        .expect("acceleration");
+    (a.in_list, a.sel, a.list_keys) = (true, at, true);
+    let s = frame(&mut a, 1920.0, 1080.0);
     let ws = words(&s);
-    let value = |name: &str, v: &str| {
-        let row = ws.iter().find(|w| w.0 == name).unwrap_or_else(|| panic!("{name}"));
-        ws.iter()
-            .find(|w| w.0 == v && (w.2 - row.2).abs() < 8.0)
-            .unwrap_or_else(|| panic!("{name}: {v} {ws:?}"))
-            .1
-    };
-    assert_eq!(value("speed", "standard"), value("scroll speed", "standard"), "the two gauges end at one place");
+    let row = ws.iter().find(|w| w.0 == "acceleration" && w.1 < 1480.0).expect("the row");
+    let value = ws
+        .iter()
+        .find(|w| w.0 == "automática" && (w.2 - row.2).abs() < 8.0)
+        .unwrap_or_else(|| panic!("the value {ws:?}"));
+    assert_eq!(value.1 - row.1, 200.0, "the value at the stop");
+    let pane: Vec<_> = ws.iter().filter(|w| w.1 >= 1480.0).collect();
+    for word in ["automática", "número", "cabeçalho"] {
+        assert!(pane.iter().any(|w| w.0 == word), "{word} in the list: {pane:?}");
+    }
+    let check = pane.iter().find(|w| w.0 == "\u{2713}").unwrap_or_else(|| panic!("the check {pane:?}"));
+    let used = pane.iter().find(|w| w.0 == "automática").unwrap();
+    assert!((check.2 - used.2).abs() < 8.0, "the check on the value in use");
+}
+
+/// A look's caption with accents keeps its slot: two letters before the next caption, counted in letters.
+#[test]
+fn a_looks_caption_with_accents_keeps_its_slot() {
+    let sheet = include_str!("sheet/pick.json").replace(r#""shown": "the theme's""#, r#""shown": "padrão do tema""#);
+    let mut a = lit_sheet(&sheet, "icon set");
+    let ws = words(&frame(&mut a, 600.0, 834.0));
+    let at = ws
+        .iter()
+        .find(|w| w.0 == "padrão do tema" && w.3 == spark_dialog::draw::Size::Small)
+        .unwrap_or_else(|| panic!("the caption {ws:?}"));
+    let next = ws
+        .iter()
+        .filter(|w| w.2 == at.2 && w.3 == spark_dialog::draw::Size::Small && w.1 > at.1)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .expect("the next caption");
+    assert!(
+        next.1 - (at.1 + 14.0 * M.sw) >= 2.0 * M.sw,
+        "{next:?} starts {} after the caption",
+        next.1 - at.1
+    );
 }

@@ -375,12 +375,13 @@ fn specimen(v: &Value) -> Option<Specimen> {
 /// The room a row gives the value in use, in cells.
 pub const STEP_CELLS: usize = 16;
 
-/// The most bytes a step value's words have: a machine's name of a device whole (the drawer cuts it past 26 letters,
+/// The most letters a step value's words have: a machine's name of a device whole (the drawer cuts it past 26 letters,
 /// rule B 3; the list it opens shows it whole).
 const SHOWN_MOST: usize = 96;
 
 /// A step: every value as shown and as sent, the one in use, the tool and its argument; a value far too
-/// long, a list too long or an index past its end is no step. An amount's value is 12 bytes at most; a pick's
+/// long, a list too long or an index past its end is no step. Lengths are in letters, never bytes, so a word with
+/// an accent weighs what it reads. An amount's value is 12 letters at most; a pick's
 /// names open as a list of their own (v0.190), so a name may be SHOWN_MOST: a printer's "grayscale, 16 bit"
 /// (v0.192.3: the whole row was dropped, so paper size, paper type and color stood blank).
 fn step(v: Option<&Value>) -> Option<Step> {
@@ -391,7 +392,7 @@ fn step(v: Option<&Value>) -> Option<Step> {
             .and_then(|a| a.get(k))
             .and_then(Value::as_str)
             .map(scrub)
-            .filter(|w| !w.is_empty() && w.len() <= 12)
+            .filter(|w| !w.is_empty() && letters(w) <= 12)
             .unwrap_or_else(|| d.to_string())
     };
     let values: Vec<StepValue> = v
@@ -419,9 +420,9 @@ fn step(v: Option<&Value>) -> Option<Step> {
     let ok = !values.is_empty()
         && values.len() <= 64
         && at < values.len()
-        && values
-            .iter()
-            .all(|v| !v.shown.is_empty() && v.shown.len() <= SHOWN_MOST && !v.sent.is_empty() && v.sent.len() <= 32 && !v.sent.chars().any(char::is_control))
+        && values.iter().all(|v| {
+            !v.shown.is_empty() && letters(&v.shown) <= SHOWN_MOST && !v.sent.is_empty() && v.sent.len() <= 32 && !v.sent.chars().any(char::is_control)
+        })
         && set_ok;
     if !ok {
         return None;
@@ -436,7 +437,7 @@ fn step(v: Option<&Value>) -> Option<Step> {
         kind: StepKind::of(v.get("kind").and_then(Value::as_str), v.get("look").and_then(Value::as_str)),
     };
     // an amount keeps its values short; a pick's names are cut on its row (v0.192.3): both judged on the provider's English
-    if st.kind == StepKind::Amount && st.values.iter().any(|v| v.shown.len() > 12) {
+    if st.kind == StepKind::Amount && st.values.iter().any(|v| letters(&v.shown) > 12) {
         return None;
     }
     // the words the person reads come after the checks, which hold the provider's English; the step's key is the
@@ -449,6 +450,11 @@ fn step(v: Option<&Value>) -> Option<Step> {
     // a step's words have a context of their own: "back" is also Esc's word
     st.words = (spark_theme::lang::trc("step", &st.words.0), spark_theme::lang::trc("step", &st.words.1));
     Some(st)
+}
+
+/// How many letters words have: "muito rápida" is twelve, though thirteen bytes.
+fn letters(s: &str) -> usize {
+    s.chars().count()
 }
 
 /// A switch: its state and both calls.
@@ -1047,6 +1053,35 @@ mod tests {
         let r = rows(r#"{"rows":[{"id":"a","date":"2026-10-19"},{"id":"b","date":"2026-13-01"},{"id":"c","date":"19 Oct"},{"id":"d"}]}"#).unwrap();
         let d: Vec<Option<&str>> = r.rows.iter().map(|r| r.date.as_deref()).collect();
         assert_eq!(d, vec![Some("2026-10-19"), None, None, None]);
+    }
+
+    /// A step's limits count letters, never bytes: a provider's own words with accents ("muito rápida", twelve letters
+    /// and thirteen bytes) keep the row its control, and its words for less and more stay its own.
+    #[test]
+    fn a_steps_limits_count_letters_not_bytes() {
+        let step = |kind: &str, shown: &[&str], words: &str| {
+            let values: Vec<String> = shown.iter().enumerate().map(|(i, v)| format!(r#"{{"shown":"{v}","sent":"{i}"}}"#)).collect();
+            let text = format!(
+                r#"{{"rows":[{{"id":"a","step":{{"values":[{}],"at":0,"set":{{"name":"mouse_speed","arguments":{{}}}},"key":"value","words":{words},"kind":"{kind}"}}}}]}}"#,
+                values.join(",")
+            );
+            rows(&text).unwrap().rows[0].step.clone()
+        };
+        for fastest in ["muito rápida", "muy rápida"] {
+            let st = step("amount", &["lenta", fastest], r#"["más lento","más rápido"]"#).unwrap_or_else(|| panic!("{fastest}: no step"));
+            assert_eq!(st.values[1].shown, fastest);
+            assert_eq!(st.words, ("más lento".to_string(), "más rápido".to_string()), "its own words for less and more");
+        }
+        // a name of 90 letters, each with an accent: 180 bytes, within the 96 letters a pick's name may have
+        let long = "é".repeat(90);
+        assert!(
+            step("pick", &["automática", &long], r#"["a","b"]"#).is_some(),
+            "a long name with accents keeps its pick"
+        );
+        assert!(
+            step("amount", &["lenta", "muito rápida!"], r#"["a","b"]"#).is_none(),
+            "thirteen letters are past an amount's twelve"
+        );
     }
 
     /// #a4-size-step: a step is what its kind says, whatever words it shows: a size in Spanish is a size, a list

@@ -229,3 +229,10 @@ fn the_firewall_page_says_its_rules_and_defaults_in_spanish() {
         .collect();
     assert_eq!(said, ["entrada|bloqueado|", "salida|permitido|", "a\u{f1}adir una regla||reglas"]);
 }
+
+/// The speed at its fastest, in the catalog's own spelling: the gauge keeps its control and its stop.
+#[test]
+fn the_fastest_speed_in_spanish_keeps_its_gauge() {
+    spanish();
+    sheet::fastest_in_use("muy rápida");
+}

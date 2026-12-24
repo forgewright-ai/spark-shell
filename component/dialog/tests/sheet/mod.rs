@@ -178,3 +178,27 @@ pub fn controls_kept(lang: &str) {
         );
     }
 }
+
+/// The speed's fastest value in use, as the catalog says it ("muito rápida", "muy rápida"): the provider sends the
+/// English, the catalog's words come after the parser's checks, and the gauge ends where the touchpad's does.
+#[allow(dead_code)]
+pub fn fastest_in_use(word: &str) {
+    let amount = include_str!("amount.json");
+    let page = amount.replacen(r#""at": 2, "set": {"name": "mouse_speed""#, r#""at": 4, "set": {"name": "mouse_speed""#, 1);
+    assert_ne!(page, amount, "the mouse's speed on the sheet");
+    let s = page_scene("amount", &page, SIZE.0, 3000.0);
+    let ws = super::common::words(&s);
+    let value = ws.iter().find(|w| w.0 == word).unwrap_or_else(|| panic!("{word} drawn: {ws:?}"));
+    // the touchpad's speed: the next row of the same name, its value in the same color
+    let name = ws.iter().find(|w| w.1 == 48.0 && (w.2 - value.2).abs() < 8.0).expect("the row's name");
+    let twin = ws
+        .iter()
+        .find(|w| w.0 == name.0 && w.1 == 48.0 && w.2 > value.2 + 8.0)
+        .expect("the touchpad's speed");
+    let other = ws
+        .iter()
+        .filter(|w| (w.2 - twin.2).abs() < 8.0 && w.1 > 248.0 && w.4 == value.4)
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .expect("its value, after its gauge");
+    assert_eq!(value.1, other.1, "{word}: the two speeds' values at one place");
+}
