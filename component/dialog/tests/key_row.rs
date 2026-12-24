@@ -922,3 +922,45 @@ fn a_wrapped_sentence_in_the_pane_keeps_its_lines_24_apart() {
         assert_eq!(next.2 - ws[first].2, 24.0, "{w}x{h}: 24 apart");
     }
 }
+
+/// Light the item whose row has `id` among the picks, in the list.
+fn light_id(a: &mut spark_dialog::app::App, id: &str) {
+    let at = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, spark_dialog::app::Item::Row(p, r) if a.providers[*p].rows.rows[*r].id == id))
+        .unwrap_or_else(|| panic!("{id} among {:?}", a.picks()));
+    (a.in_list, a.sel) = (true, at);
+}
+
+/// Rule B 5 with words typed: a muted switch found by its name, on its page or by a search at home, is not turned by
+/// Enter, and no call leaves for it; the same switch live sends its call (here no provider runs, so the dialog says
+/// it could not be changed: the call left).
+#[test]
+fn a_muted_switch_found_by_words_is_not_turned() {
+    let (_, live) = page_fixtures().into_iter().find(|(l, _)| l == "bar").unwrap();
+    for (rows, turns) in [(bar_muted(), false), (live.clone(), true)] {
+        // on the bar's page, "band" typed
+        let mut a = page_app("bar", &rows, 1920.0, 1080.0);
+        for c in "band".chars() {
+            a.typed(c);
+        }
+        light_id(&mut a, "bar:row:pad-band");
+        a.enter();
+        assert_eq!(a.reply.is_some(), turns, "the bar's page, words typed: a call left {}", a.reply.is_some());
+        // at home, "band" typed: the setting found among every section
+        let mut h = tree_page("bar", 1920.0, 1080.0);
+        let bar = h.providers.iter().position(|p| p.label == "bar").unwrap();
+        h.providers[bar].rows = spark_dialog::model::rows(&rows).unwrap();
+        h.view = spark_dialog::app::View::Home;
+        h.came_from.clear();
+        for c in "band".chars() {
+            h.typed(c);
+        }
+        light_id(&mut h, "bar:row:pad-band");
+        let view = h.view.clone();
+        h.enter();
+        let acted = h.view != view || h.reply.is_some();
+        assert_eq!(acted, turns, "a search at home, Enter on band: acted {acted}");
+    }
+}

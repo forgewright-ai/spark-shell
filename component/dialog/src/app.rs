@@ -3934,7 +3934,7 @@ impl App {
     fn meaning_step(&self, item: &Item) -> Option<Step> {
         let Item::Row(p, r) = item else { return None };
         let row = self.providers[*p].rows.rows.get(*r)?;
-        if row.children.is_some() || row.pick.is_some() {
+        if row.children.is_some() || row.pick.is_some() || muted_setting(row) {
             return None;
         }
         let call = row.switch.as_ref().map(|s| s.flip()).or_else(|| row.tool.clone())?;
@@ -6492,8 +6492,8 @@ impl App {
     }
 
     fn enter_now(&mut self) {
-        // a muted setting: Enter neither turns it nor opens its list
-        if self.mode == Mode::Normal && self.input.is_empty() && self.lit_muted() {
+        // a muted setting: Enter neither turns it nor opens its list, words typed or none
+        if self.mode == Mode::Normal && self.lit_muted() {
             return;
         }
         // "timer 10m" typed over the calendar: the new timer's step takes the length and the words after it (#a5-timer)
@@ -10464,7 +10464,7 @@ impl App {
     /// The lit row and its provider, where the lit pick is a row.
     /// Whether the lit row is a muted setting: its control stands, dimmed, and no key or click changes it (rule B 5).
     fn lit_muted(&self) -> bool {
-        self.in_list && self.lit_row().is_some_and(|(_, r)| r.muted && (r.step.is_some() || r.switch.is_some()))
+        self.in_list && self.lit_row().is_some_and(|(_, r)| muted_setting(&r))
     }
 
     pub(crate) fn lit_row(&self) -> Option<(usize, model::Row)> {
@@ -10650,6 +10650,10 @@ impl App {
             return true;
         }
         let Some(row) = self.row_ref(item).cloned() else { return false };
+        // a muted switch turns by no way in: Enter, a click, the arrows, words typed (rule B 5)
+        if muted_setting(&row) {
+            return true;
+        }
         let Some(p) = self.prov_of(item) else { return false };
         // set in place only by a tool that asks nothing: one that asks (the firewall's) goes the way of every step,
         // with its question
@@ -10785,6 +10789,15 @@ impl App {
     /// and no value: each one asked while another is out waits its turn, and all are made.
     pub(crate) fn set_value(&mut self, p: usize, id: &str, held: Held, call: Call) {
         let moved = held == Held::Moved;
+        // a muted setting's value or side is never set, whatever way the call came (rule B 5); its moves still are
+        if !moved
+            && self
+                .providers
+                .get(p)
+                .is_some_and(|pr| pr.rows.rows.iter().any(|r| r.id == id && muted_setting(r)))
+        {
+            return;
+        }
         let step = Step {
             contract: None,
             prov: p,
@@ -11826,4 +11839,9 @@ mod said_row_tests {
         assert!(!saved_layout(&row("layout:add stat", "stat", "ALSO OPEN"), &shout));
         assert!(saved_layout(&row("layout:writing", "writing", "layouts"), &|w| w.to_string()));
     }
+}
+
+/// A setting muted now (rule B 5): its step or its switch stands, dimmed, and nothing sets it.
+fn muted_setting(r: &model::Row) -> bool {
+    r.muted && (r.step.is_some() || r.switch.is_some())
 }
