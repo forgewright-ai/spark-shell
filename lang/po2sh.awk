@@ -22,7 +22,7 @@ function flush(   n, i, k, ok, hl, line) {
         if (id == "" && !hasctx) {   # the header
             n = split(str[0], hl, "\n")
             for (i = 1; i <= n; i++) if (hl[i] ~ /^Plural-Forms:/ && (k = index(hl[i], "plural="))) {
-                rule = substr(hl[i], k + 7); sub(/;.*/, "", rule); gsub(/[ \t]/, "", rule); seen = 1
+                rule = substr(hl[i], k + 7); sub(/;.*/, "", rule); gsub(/[ \t]/, "", rule)
                 if (rule ~ /^\(.*\)$/) rule = substr(rule, 2, length(rule) - 2)
             }
         } else if (hasplural) {
@@ -43,7 +43,7 @@ function flush(   n, i, k, ok, hl, line) {
 /^"/ { v = unq($0); if (cur == "ctx") ctx = ctx v; else if (cur == "id") id = id v; else if (cur == "str") str[idx] = str[idx] v; next }
 END {
     flush()
-    if (!seen) rule = "n!=1"
+    if (rule == "") rule = "n!=1"
     if (rule == "n!=1") pl = "case $1 in 1) _lgpi=0 ;; *) _lgpi=1 ;; esac"
     else if (rule == "n>1") pl = "case $1 in 0|1|-*) _lgpi=0 ;; *) _lgpi=1 ;; esac"
     else if (rule == "0") pl = "_lgpi=0"

@@ -143,19 +143,30 @@ def _catalog():
         if code_ok(lang) and lang != "en":
             try:
                 with open(os.path.join(_folder(), lang + ".po"), encoding="utf-8") as handle:
-                    _loaded = parse(handle.read())
+                    forms, rule = parse(handle.read())
+                if plural_rule(rule):
+                    _loaded = (forms, rule)
             except OSError:
                 pass
     return _loaded
 
 
+# The plural rules a catalog may name, the same three in every reader (po2sh.awk, lang.rs): the rule's words without
+# spaces or tabs and without one pair of parentheses around them. No rule is n != 1; any other rule leaves the catalog
+# unread, so the words stay English.
+PLURAL_RULES = {"n!=1": lambda n: int(n != 1), "n>1": lambda n: int(n > 1), "0": lambda n: 0}
+
+
+def plural_rule(rule):
+    """The rule's key in PLURAL_RULES, or None for a rule no reader knows."""
+    flat = re.sub(r"[ \t]", "", rule)
+    flat = flat[1:-1] if flat[:1] == "(" and flat[-1:] == ")" else flat
+    flat = flat or "n!=1"
+    return flat if flat in PLURAL_RULES else None
+
+
 def _index(rule, n):
-    flat = rule.replace(" ", "").replace("(", "").replace(")", "")
-    if flat == "0":
-        return 0
-    if flat == "n>1":
-        return int(n > 1)
-    return int(n != 1)
+    return PLURAL_RULES[plural_rule(rule) or "n!=1"](n)
 
 
 def tr(message):

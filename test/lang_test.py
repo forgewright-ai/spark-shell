@@ -147,14 +147,7 @@ def unsafe(msgid, s):
 
 
 failures = []
-RULES = ("n!=1", "n>1", "0")
-
-
-def plural_rule(rule):
-    """The rule as po2sh.awk takes it (no spaces or tabs, one pair of parentheses around it at most), or None for any other."""
-    flat = re.sub(r"[ \t]", "", rule)
-    flat = flat[1:-1] if flat[:1] == "(" and flat[-1:] == ")" else flat
-    return flat if flat in RULES else None
+plural_rule = spark_lang.plural_rule
 
 
 def fail(text):
@@ -327,6 +320,46 @@ def generators():
 ODD_ARGS = ["cafe %s", "100%", "%d", "back\\", "it's \"q\"", "two\nlines", "%s%s", "%"]
 
 
+PLURAL_NUMBERS = (0, 1, 2, 5, 21, 101)
+PLURAL_FORMS = {"n != 1": (1, 0, 1, 1, 1, 1), "(n > 1)": (0, 0, 1, 1, 1, 1), "0": (0, 0, 0, 0, 0, 0), "": (1, 0, 1, 1, 1, 1)}
+
+
+def plurals():
+    """The three plural rules, and no rule as n != 1, give the same form for the same numbers in the shell and Python
+    (lang.rs has the same table in its tests; jq reads no plural)."""
+    bad = 0
+    with tempfile.TemporaryDirectory() as scratch:
+        po, cat = os.path.join(scratch, "xx.po"), os.path.join(scratch, "xx.sh")
+        for rule, want in PLURAL_FORMS.items():
+            with open(po, "w", encoding="utf-8") as handle:
+                handle.write('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=%s;\\n"\n' % rule)
+            with open(cat, "w", encoding="utf-8") as handle:
+                subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2sh.awk"), po], stdout=handle, check=True)
+            shell = subprocess.run(["sh", "-c", '. "$1"; shift; for n; do _lplural "$n"; printf "%s " "$_lgpi"; done', "sh", cat]
+                                   + [str(n) for n in PLURAL_NUMBERS], capture_output=True, text=True).stdout.split()
+            python = [spark_lang._index(rule, n) for n in PLURAL_NUMBERS]
+            if [int(x) for x in shell] != list(want) or python != list(want) or plural_rule(rule) is None:
+                bad += 1
+                fail("the plural rule %r: the shell says %r, Python %r, the contract %r" % (rule, shell, python, want))
+        # a rule no reader knows: Python reads no catalog, as the shell builds none
+        with open(po, "w", encoding="utf-8") as handle:
+            handle.write('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=n%%10==1;\\n"\n\nmsgid "yes"\nmsgstr "si"\n')
+        keep = {k: os.environ.get(k) for k in ("SPARK_UI_LANG", "SPARK_LANG_DIR")}
+        os.environ.update(SPARK_UI_LANG="xx", SPARK_LANG_DIR=scratch)
+        spark_lang._loaded = None
+        if spark_lang.tr("yes") != "yes":
+            bad += 1
+            fail("Python reads a catalog whose plural rule no reader knows")
+        spark_lang._loaded = None
+        for k, v in keep.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    if not bad:
+        print("ok    the plural rules give the same forms for %s in the shell and Python; another rule is no catalog" % (PLURAL_NUMBERS,))
+
+
 def one_pass():
     """Every reader fills a format's arguments in one pass: an argument holding %s, %d, %, a backslash, a quote or a
     newline comes out as it is and never takes the next one's place."""
@@ -397,6 +430,7 @@ def main():
     if "es" not in codes:
         fail("lang/es.po is missing")
     generators()
+    plurals()
     one_pass()
     refusals()
     seen = used()

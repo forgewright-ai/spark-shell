@@ -130,14 +130,9 @@ impl Catalog {
         cat
     }
 
-    /// The form a count takes: the rules spark-shell ships (n != 1, n > 1, one form); anything else, n != 1.
+    /// The form a count takes, by the catalog's rule (a catalog with another rule is never read: [`load`]).
     pub fn index(&self, n: u64) -> usize {
-        let r: String = self.rule.chars().filter(|c| !c.is_whitespace() && *c != '(' && *c != ')').collect();
-        match r.as_str() {
-            "0" => 0,
-            "n>1" => usize::from(n > 1),
-            _ => usize::from(n != 1),
-        }
+        plural_index(&self.rule, n).unwrap_or(usize::from(n != 1))
     }
 
     pub fn get(&self, msg: &str) -> Option<&str> {
@@ -191,13 +186,27 @@ fn shipped(code: &str) -> bool {
     std::env::var("SPARK_LANG_DIR").is_ok_and(|d| Path::new(&d).join(format!("{code}.po")).is_file())
 }
 
+/// The plural rules a catalog may name, the same three in every reader (po2sh.awk, spark_lang.py): the rule's words
+/// without spaces or tabs and without one pair of parentheses around them; no rule is n != 1. The form for N, or None
+/// for any other rule, which leaves the catalog unread so the words stay English.
+pub fn plural_index(rule: &str, n: u64) -> Option<usize> {
+    let flat: String = rule.chars().filter(|c| *c != ' ' && *c != '\t').collect();
+    let flat = flat.strip_prefix('(').and_then(|f| f.strip_suffix(')')).unwrap_or(&flat);
+    match flat {
+        "" | "n!=1" => Some(usize::from(n != 1)),
+        "n>1" => Some(usize::from(n > 1)),
+        "0" => Some(0),
+        _ => None,
+    }
+}
+
 fn load(code: &str) -> Option<Catalog> {
     if code == "en" || !code_ok(code) {
         return None;
     }
     let dir = std::env::var("SPARK_LANG_DIR").ok()?;
     let text = std::fs::read_to_string(Path::new(&dir).join(format!("{code}.po"))).ok()?;
-    Some(Catalog::parse(&text))
+    Some(Catalog::parse(&text)).filter(|c| plural_index(&c.rule, 0).is_some())
 }
 
 /// The words in use: the language's code and its catalog, none in English or where no catalog is read.
@@ -407,6 +416,23 @@ mod tests {
         assert_eq!(fill("%s and %s", &["one"]), "one and %s");
         assert_eq!(fill("no placeholder", &["x"]), "no placeholder");
         assert_eq!(fill_named("%Y %d%%", &[('Y', "2026")]), "2026 %d%%");
+    }
+
+    #[test]
+    fn the_plural_rules_are_the_three_every_reader_knows() {
+        let numbers = [0, 1, 2, 5, 21, 101];
+        for (rule, want) in [
+            ("n != 1", [1, 0, 1, 1, 1, 1]),
+            ("(n > 1)", [0, 0, 1, 1, 1, 1]),
+            ("0", [0, 0, 0, 0, 0, 0]),
+            ("", [1, 0, 1, 1, 1, 1]),
+        ] {
+            let got: Vec<Option<usize>> = numbers.iter().map(|n| plural_index(rule, *n)).collect();
+            assert_eq!(got, want.iter().map(|w| Some(*w)).collect::<Vec<_>>(), "{rule}");
+        }
+        for rule in ["n%10==1", "((n!=1))", "(n!=1", "n != 1 $(id -u)", "1"] {
+            assert_eq!(plural_index(rule, 2), None, "{rule}");
+        }
     }
 
     #[test]
