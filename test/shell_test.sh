@@ -1308,7 +1308,7 @@ if command -v mawk >/dev/null 2>&1 && command -v localedef >/dev/null 2>&1; then
     rm -f "$H/comma/asked"; comma LC_ALL 'SND=wpctl; snd_set out 125; snd_set out 40' >/dev/null || :
     _cm=$(cat "$H/comma/asked" 2>/dev/null); [ "$_cm" = 'set-volume -l 1.25 @DEFAULT_AUDIO_SINK@ 125%
 set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 40%' ] && ok "comma locale: wpctl is told its limit with a point" || bad "comma locale: set-volume" "$_cm"
-    _cm=$(comma LC_ALL 'ALPHA=0.9; config_is() { return 1; }; config_set() { echo "$1=$2" >&2; }; look_apply() { :; }; alpha_step 20; alpha_step more; alpha_step 0')
+    _cm=$(comma LC_ALL 'ALPHA=0.9; config_is() { return 1; }; own_keep() { echo "$2=$3" >&2; }; look_apply() { :; }; alpha_step 20; alpha_step more; alpha_step 0')
     [ "$(printf '%s\n' "$_cm" | grep '^ALPHA=' | tr '\n' ' ')" = 'ALPHA=0.8 ALPHA=0.7 ALPHA=1.0 ' ] && printf '%s\n' "$_cm" | grep -q 'transparency at 20%' && ok "comma locale: the transparency is kept with a point" || bad "comma locale: alpha" "$_cm"
     _cm=$(comma LC_ALL 'alpha_hex 0.85; echo; term_osc_bg 0.85 101010; echo; transparency_of 0.85')
     [ "$_cm" = 'd9
@@ -10618,6 +10618,39 @@ sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; config_show_renames
 grep -qx 'PAD_SHOW=names' "$_ocf" && grep -q '^THEME_OWN=.*PAD_SHOW' "$_ocf" || _sw="$_sw [on, no line: $(cat "$_ocf")]"
 [ -z "$_sw" ] && ok "the pad's old view is the person's (red, #201): a theme with PAD_SHOW=icons leaves WINPAD_VIEW=titles in names before spark-shell on, and after it, with a THEME_OWN line and without one, PAD_SHOW on THEME_OWN" || bad "pad show kept from a theme" "$_sw"
 rm -rf "$_oth"
+# every theme a whole look (v0.236.1): what a theme does not name takes spark-shell's default, never the last theme's; what
+# the person picked (THEME_OWN) stays through any theme, and "theme" gives it back. The face is checked off a Mac (Terminal.app's there)
+_wvt=$HOME/.config/spark-shell/themes/wholelook; mkdir -p "$_wvt"; cp "$REPO/gallery/theme/nord.env" "$_wvt/palette.env"
+printf 'FORMAT=2\nPALETTE=nord\nFACE=radon\nGLYPH_FAMILY=banner\nALPHA=0.8\nBAR_SHOW=names\nHOME_SHOW=names\nPAD_SHOW=names\n' > "$_wvt/look.env"
+_wvf() { sed -n "s/^$1=//p" "$_ocf"; }   # _wvf KEY -> its value in the config
+_wvl() { printf '%s/%s/%s/%s/%s' "$(_wvf GLYPH_FAMILY)" "$(_wvf ALPHA)" "$(_wvf BAR_SHOW)" "$(_wvf HOME_SHOW)" "$(_wvf PAD_SHOW)"; }   # -> the look's values a theme sets
+_wvd=''; [ "$(uname -s)" = Darwin ] || _wvd=1
+printf 'DESKTOP=sway\nTHEME=nord\nTHEME_OWN=\n' > "$_ocf"
+sh "$SH" theme the-sounding-gate >/dev/null 2>&1 || :; _wv1="$(_wvf FONT) $(_wvf ALPHA)"
+sh "$SH" theme gruvbox-dark >/dev/null 2>&1 || :; _wv2="$(_wvf FONT) $(_wvf ALPHA)"
+{ [ -n "$_wvd" ] || { _wv1=${_wv1##* }; _wv2=${_wv2##* }; }; } && [ "$_wv1" = "${_wvd:+Monaspace Radon:size=11 }0.90" ] && [ "$_wv2" = "${_wvd:+Monaspace Neon:size=11 }0.95" ] \
+    && ok "theme gruvbox-dark after The Sounding Gate (the owner's v0.236 report): its font and transparency are spark-shell's defaults, neon and 0.95, not radon and 0.90" || bad "font after a colors-only theme" "$_wv1 | $_wv2 | $(cat "$_ocf")"
+sh "$SH" theme wholelook >/dev/null 2>&1 || :; _wv3="$(_wvl) $(_wvf FONT)"
+sh "$SH" theme gruvbox-dark >/dev/null 2>&1 || :; _wv4="$(_wvl) $(_wvf FONT)"
+[ "${_wv3%% *}" = banner/0.8/names/names/names ] && [ "${_wv4%% *}" = stone/0.95/icons/icons/icons ] && { [ -z "$_wvd" ] || { [ "${_wv3#* }" = 'Monaspace Radon:size=11' ] && [ "${_wv4#* }" = 'Monaspace Neon:size=11' ]; }; } \
+    && ok "a colors-only theme after a theme that names them all: the icon set, the transparency, the bar's, the pad's and home's show and the font take spark-shell's defaults (stone, 0.95, icons, neon)" || bad "defaults after a colors-only theme" "$_wv3 | $_wv4"
+sh "$SH" theme wholelook >/dev/null 2>&1 || :; sh "$SH" theme core-dracula >/dev/null 2>&1 || :; _wv5="$(_wvl) $(_wvf FONT)"
+[ "${_wv5%% *}" = stone/0.95/icons/icons/icons ] && { [ -z "$_wvd" ] || [ "${_wv5#* }" = 'Monaspace Neon:size=11' ]; } \
+    && ok "a bundled theme that names no font (core-dracula) after one that does: spark-shell's defaults, neon and stone, not the last theme's" || bad "defaults after core-dracula" "$_wv5"
+sh "$SH" theme wholelook >/dev/null 2>&1 || :
+[ -z "$_wvd" ] || sh "$SH" theme face argon >/dev/null 2>&1 || :
+sh "$SH" theme family star >/dev/null 2>&1 || :; sh "$SH" theme transparency 30 >/dev/null 2>&1 || :
+sh "$SH" theme gruvbox-dark >/dev/null 2>&1 || :; _wv6="$(_wvl) $(_wvf FONT)"; sh "$SH" theme wholelook >/dev/null 2>&1 || :; _wv7="$(_wvl) $(_wvf FONT)"
+[ "${_wv6%% *}" = star/0.7/icons/icons/icons ] && [ "${_wv7%% *}" = star/0.7/names/names/names ] && [ "$(_wvf THEME_OWN)" = "${_wvd:+TEXT_FACE }GLYPH_FAMILY ALPHA" ] \
+    && { [ -z "$_wvd" ] || { [ "${_wv6#* }" = 'Monaspace Argon:size=11' ] && [ "${_wv7#* }" = 'Monaspace Argon:size=11' ]; }; } \
+    && ok "a font, an icon set and a transparency you picked stay yours through a colors-only theme and a theme with its own, on THEME_OWN" || bad "own look kept" "$_wv6 | $_wv7 | $(cat "$_ocf")"
+_wr1=$(sh "$SH" theme family theme 2>&1) || :; _wr2=$(sh "$SH" theme transparency theme 2>&1) || :; _wr3=''
+[ -z "$_wvd" ] || { _wr3=$(sh "$SH" theme face theme 2>&1) || :; }
+st=0; _wr4=$(sh "$SH" theme family theme 2>&1) || st=$?
+[ "$_wr1" = 'icon set follows the theme' ] && [ "$_wr2" = 'transparency follows the theme' ] && [ "$(_wvl)" = banner/0.8/names/names/names ] && [ "$(_wvf THEME_OWN)" = '' ] \
+    && [ "$st" = 1 ] && [ "$_wr4" = 'icon set follows the theme already' ] && { [ -z "$_wvd" ] || { [ "$_wr3" = 'font follows the theme' ] && [ "$(_wvf FONT)" = 'Monaspace Radon:size=11' ]; }; } \
+    && ok "theme family, theme transparency and theme face theme: each back to the theme's own value and off THEME_OWN, said; again, refused with why" || bad "own look follows" "$_wr1 | $_wr2 | $_wr3 | $st $_wr4 | $(cat "$_ocf")"
+printf 'DESKTOP=sway\nTHEME=nord\n' > "$_ocf"; rm -rf "$_wvt"
 printf 'DIALOG_ANIMATION=fireworks\n' >> "$HOME/.config/spark-shell/config"; st=0; o=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -ne 0 ] && printf '%s' "$o" | grep -q 'DIALOG_ANIMATION=fireworks' && ok "config: DIALOG_ANIMATION holds to none and the six (#122)" || bad "animation config" "$st $o"
 printf 'DESKTOP=sway\nTHEME=tokyonight-night\n' > "$HOME/.config/spark-shell/config"
@@ -14179,7 +14212,7 @@ if [ "$(uname -s)" != Darwin ]; then
     rm -f "$H/mcp.arr" "$H/mcp.arr2" "$H/brows2.json"
     sh "$SH" bar text auto >/dev/null 2>&1 || :
     sh "$SH" bar show names >/dev/null 2>&1 || :   # the bar in names to save (the bar's test above left it in icons)
-    sh "$SH" theme save barlook >/dev/null 2>&1; sh "$SH" bar show icons >/dev/null 2>&1 || :; sh "$SH" bar show theme >/dev/null 2>&1 || :; sh "$SH" theme family stone >/dev/null 2>&1; sh "$SH" theme barlook >/dev/null 2>&1
+    sh "$SH" theme save barlook >/dev/null 2>&1; sh "$SH" bar show icons >/dev/null 2>&1 || :; sh "$SH" bar show theme >/dev/null 2>&1 || :; sh "$SH" theme family theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme barlook >/dev/null 2>&1   # the family follows the theme: dracula's stone, then barlook's star
     grep -qx 'BAR_SHOW=names' "$th_dir/barlook/look.env" && grep -qx 'GLYPH_FAMILY=star' "$th_dir/barlook/look.env" && ! grep -q '^BAR_WORKSPACES=' "$th_dir/barlook/look.env" && grep -qx 'BAR_SHOW=names' "$cfg" && grep -qx 'GLYPH_FAMILY=star' "$cfg" \
         && ok "theme save keeps the bar's show and the glyph family, and the theme brings them back once the show follows it (#160, #248, #a5-cascade)" || bad "bar look kept" "$(cat "$th_dir/barlook/look.env" 2>&1; grep -E 'BAR_|GLYPH_' "$cfg")"
     # a theme saved before the families (#248): its BAR_WORKSPACES, whatever its value, is read without an error and changes nothing
@@ -14225,16 +14258,16 @@ if [ "$(uname -s)" != Darwin ]; then
         ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "theme:row:font") | [.step.values[] | .face // "none"] == ["Monaspace Neon", "none", "none", "none", "none"]' >/dev/null \
             && ok "provide theme rows: a typeface installed whole carries its family, one that lacks a style does not" || bad "faces here" "$(ans 1 | cut -c1-600)"
         rm -rf "$H/.local/share/fonts/monaspace-neon" "$H/.local/share/fonts/monaspace-argon"
-        sh "$SH" theme save facelook >/dev/null 2>&1; sh "$SH" theme face neon >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1
+        sh "$SH" theme save facelook >/dev/null 2>&1; sh "$SH" theme face theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1   # the face follows the theme: dracula's neon, then facelook's argon
         grep -qx 'FACE=argon' "$th_dir/facelook/look.env" && grep -qx 'TEXT_SIZE=12' "$th_dir/facelook/look.env" && ! grep -q '^FONT=' "$th_dir/facelook/look.env" && grep -qx 'FONT=Monaspace Argon:size=12' "$cfg" \
             && ok "theme save keeps the face and its size as FACE and TEXT_SIZE, and the theme brings them back (#247)" || bad "face kept" "$(cat "$th_dir/facelook/look.env"; grep FONT "$cfg")"
         { grep -v -e '^FACE=' -e '^TEXT_SIZE=' -e '^FORMAT=' "$th_dir/facelook/look.env"; printf 'FONT=Iosevka Term:size=15\n'; } > "$th_dir/facelook/look.env.new" && mv "$th_dir/facelook/look.env.new" "$th_dir/facelook/look.env"
         sh "$SH" theme text theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1   # the size follows the theme (#a5-cascade)
-        grep -qx 'FONT=Monaspace Argon:size=15' "$cfg" && ok "a theme of format 1 naming a face not of the five brings its size alone, the face in use kept (#247)" || bad "face size only" "$(grep FONT "$cfg")"
+        grep -qx 'FONT=Monaspace Neon:size=15' "$cfg" && ok "a theme of format 1 naming a face not of the five brings its size and spark-shell's face, neon (#247)" || bad "face size only" "$(grep FONT "$cfg")"
         { grep -v '^FONT=' "$th_dir/facelook/look.env"; printf 'FORMAT=2\nTEXT_SIZE=17\n'; } > "$th_dir/facelook/look.env.new" && mv "$th_dir/facelook/look.env.new" "$th_dir/facelook/look.env"
         sh "$SH" theme face xenon >/dev/null 2>&1; sh "$SH" theme text theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1
-        grep -qx 'FONT=Monaspace Xenon:size=17' "$cfg" && ok "a theme of format 2 with a size and no face: its size, the face in use kept (#247)" || bad "format 2 size only" "$(grep FONT "$cfg")"
-        sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete facelook </dev/null >/dev/null 2>&1
+        grep -qx 'FONT=Monaspace Xenon:size=17' "$cfg" && ok "a theme of format 2 with a size and no face: its size, the face you picked kept (#247)" || bad "format 2 size only" "$(grep FONT "$cfg")"
+        sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete facelook </dev/null >/dev/null 2>&1; sh "$SH" theme face theme >/dev/null 2>&1 || :
         sed -i.bak '/^FONT=/d' "$cfg"; rm -f "$cfg.bak"
     fi
     # the apps' icons (#230): a switch in Settings > home's apps (v0.193); a step with its undo, the same value again a
