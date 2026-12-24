@@ -453,7 +453,7 @@ else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
-    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py|-I*/lib/micro_hand_back.py|-I*/lib/mousepad_look.py|-I*/lib/mpv_look.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
+    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py|-I*/lib/default_apps.py|-I*/lib/micro_hand_back.py|-I*/lib/mousepad_look.py|-I*/lib/mpv_look.py|-I*/lib/clock.py) exec "%s" "$@" ;; esac\n[ "$1" != -I ] || shift\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
     cat > "$H/lx/systemctl" <<'EOF'
 #!/bin/sh
 st=${SPARK_SHELL_ROOT:-$HOME/root}/units

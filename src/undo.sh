@@ -173,6 +173,7 @@ time_valid() {
 time_when() {   # time_when date|time VALUE -> the stamp a setter takes, or why not (exit 1): the time in the clock's 12 or 24 hours
     _twf=$(time_pref CLOCK_FORMAT 24); _tws=0
     _tw=$(python3 -I "$REPO/lib/clock.py" when "$1" "$2" "$_twf" 2>/dev/null) || _tws=$?
+    [ -n "$_tw" ] || [ "$_tws" != 0 ] || _tws=2   # no stamp is no time to set: the clock is never set to nothing
     case $_tws:$1:$_twf in
         0:*) printf '%s\n' "$_tw" ;;
         3:date:*) echo "$(tl 'no such date: %s' "$2")"; return 1 ;;
