@@ -13003,4 +13003,4 @@ msgid "banner"
 msgstr "banner"
 
 msgid "auto %s"
-msgstr "automático %s"
+msgstr "auto %s"

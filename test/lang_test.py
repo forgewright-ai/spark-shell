@@ -13,9 +13,11 @@ import sys
 import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# names a translation keeps capitalized as their owners write them: a trademark, a key's label, a glyph family's
-# name (the localizer's names of 2026-12-23)
+# names a translation keeps capitalized as their owners write them: a key's label (the localizer's names of
+# 2026-12-23); the rest is lowercase in every language (the owner)
 PROPER = {"right Alt", "right Super"}
+# messages every language says as English does: auto is the industry word in each (the product review, 2026-12-24)
+KEPT = {"auto %s"}
 sys.path.insert(0, os.path.join(REPO, "lib"))
 import spark_lang  # noqa: E402
 
@@ -226,6 +228,9 @@ def check_po(code):
     for msgid, strs in forms.items():
         if strs == [msgid] and msgid not in same_ok and len(re.findall(r"\b[a-z]{3,}\b", re.sub(r"%[A-Za-z]", " ", msgid))) >= 2:
             fail("%s: %r is not translated: its msgstr is the message" % (path, msgid))
+    for msgid in KEPT:
+        if msgid in forms and forms[msgid] != [msgid]:
+            fail("%s: %r is said as English says it, its msgstr: %r" % (path, msgid, forms[msgid]))
     for msgid, strs in forms.items():
         if "msgid_plural" in text and len(strs) > 1 and len(strs) != nplurals:
             fail("%s: %r has %d forms, the header says %d" % (path, msgid, len(strs), nplurals))
