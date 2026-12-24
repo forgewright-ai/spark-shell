@@ -96,7 +96,7 @@ fn lit(label: &str, text: &str) -> spark_dialog::app::App {
 fn change_is_live_on_every_row_the_arrows_change() {
     for (label, text) in [
         ("bar", "size"),
-        ("bar", "top"),
+        ("bar", "place"),
         ("bar", "system tray"),
         ("bat", "warning"),
         ("bat", "shut down"),
@@ -111,6 +111,32 @@ fn change_is_live_on_every_row_the_arrows_change() {
     }
     let a = lit("firewall", "add a rule");
     assert!(!a.key_places(1).unwrap().third.live, "a row that asks for words takes no arrow");
+}
+
+/// A pick of words (rule B 3 and 5): Enter says open and opens its values as a list, a check on the one in use and
+/// each other one its own tool (the bar's place); a look (the bar's size) does not open.
+#[test]
+fn enter_opens_a_pick_as_a_list_and_a_look_stays() {
+    let mut a = lit("bar", "place");
+    let p = a.key_places(1).expect("the four places");
+    assert!(p.enter.live && p.enter.word == "open", "{:?}", p.enter);
+    assert!(p.third.live && p.third.word == "change", "{:?}", p.third);
+    a.hint_key(HintKey::Enter);
+    let rows = &a.folder.as_ref().expect("the list").2.rows;
+    let got: Vec<(&str, &str, Option<&str>)> = rows
+        .iter()
+        .map(|r| (r.text.as_str(), r.sign.as_str(), r.tool.as_ref().map(|t| t.name.as_str())))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("top", "check", None),
+            ("bottom", "blank", Some("bar_bottom")),
+            ("hidden", "blank", Some("bar_off"))
+        ]
+    );
+    let a = lit("bar", "size");
+    assert!(!a.key_places(1).unwrap().enter.live, "a look does not open");
 }
 
 /// Enter is named on a switch, which it turns over (line 099).
