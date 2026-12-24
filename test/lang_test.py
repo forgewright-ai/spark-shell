@@ -291,6 +291,48 @@ def generators():
         print("ok    po2sh.awk takes only the plural rules n != 1, n > 1 and 0")
 
 
+ODD_ARGS = ["cafe %s", "100%", "%d", "back\\", "it's \"q\"", "two\nlines", "%s%s", "%"]
+
+
+def one_pass():
+    """Every reader fills a format's arguments in one pass: an argument holding %s, %d, %, a backslash, a quote or a
+    newline comes out as it is and never takes the next one's place."""
+    bad = 0
+    fills = set()
+    for path in sorted(glob.glob(os.path.join(REPO, "src", "*.sh"))):
+        rel = os.path.relpath(path, REPO)
+        for number, line in enumerate(read(rel).splitlines(), 1):
+            fills.update(re.findall(r"def fill\(\$a\):[^\n]*", line))
+            if re.search(r'sub\("%[sd]"[^\n]*\|\s*sub\("%[sd]"|trf\([^()]*\)\s*\|\s*(?:trf|sub)\(', line):
+                bad += 1
+                fail("%s:%d fills a format's arguments one after another: use fill([...])" % (rel, number))
+    if len(fills) != 1:
+        bad += 1
+        fail("the jq programs define fill %d ways: %r" % (len(fills), sorted(fills)))
+    pairs = [(a, b) for a in ODD_ARGS for b in ODD_ARGS]
+    if fills:
+        program = fills.pop() + ' .[] | . as [$a, $b] | "%s joined %s" | fill([$a, $b])'
+        ran = subprocess.run(["jq", "-c", program], input=json.dumps(pairs), capture_output=True, text=True)
+        got = [json.loads(x) for x in ran.stdout.splitlines()]
+        if ran.returncode != 0 or got != ["%s joined %s" % p for p in pairs]:
+            bad += 1
+            fail("jq's fill: %r" % (ran.stderr or got[:4]))
+    with tempfile.TemporaryDirectory() as scratch:
+        script = ("REPO=$1 STATE_DIR=$2/state CONFIG=$2/none XDG_RUNTIME_DIR=$2 SPARK_LANG=es; mkdir_private() { mkdir -p \"$1\"; }\n"
+                  ". \"$REPO/src/lang.sh\"; lang_init; shift 2\n"
+                  "while [ $# -gt 0 ]; do tl '%s, %s' \"$1\" \"$2\"; printf '\\036'; tln 2 'added %s page to %s' 'added %s pages to %s' \"$1\"; printf '\\036'; shift 2; done")
+        args = [x for p in pairs for x in p]
+        ran = subprocess.run(["sh", "-c", script, "sh", REPO, scratch] + args, capture_output=True, text=True)
+        said = ran.stdout.split("\036")
+        pages = spark_lang.parse(read("lang/es.po"))[0]["added %s page to %s"][1]
+        want = [w for a, b in pairs for w in ("%s, %s" % (a, b), pages % ("2", a))]
+        if ran.returncode != 0 or said[:-1] != want:
+            bad += 1
+            fail("the shell's tl and tln: %r" % (ran.stderr or [(g, w) for g, w in zip(said, want) if g != w][:3]))
+    if not bad:
+        print("ok    jq's fill and the shell's tl keep %d pairs of odd arguments as they are" % len(pairs))
+
+
 def main():
     if "--missing" in sys.argv:   # the messages a catalog lacks, as .po entries to translate
         forms = spark_lang.parse(read("lang/es.po"))[0]
@@ -302,6 +344,7 @@ def main():
     if "es" not in codes:
         fail("lang/es.po is missing")
     generators()
+    one_pass()
     seen = used()
     print("ok    %d messages in the source" % len(seen))
     for code in codes:

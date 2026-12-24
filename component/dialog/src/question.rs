@@ -1,7 +1,7 @@
 //! The question a step asks before it runs, in plain words: what will happen to what, the choice, and what it costs. A
 //! step's command is never its question; a step with no words here keeps its own line.
 use serde_json::Value;
-use spark_theme::lang::{tr, trc, trf};
+use spark_theme::lang::{fill, tr, trc, trf};
 
 use crate::model::{Call, Row};
 
@@ -213,7 +213,7 @@ pub fn of(call: &Call, rows: &[&Row]) -> Option<Question> {
         "accounts_remove" => (trf("Remove the account %s?", n), tr("remove"), Some(tr("its home folder stays"))),
         "accounts_group_remove" => (trf("Remove the group %s?", n), tr("remove"), Some(tr("its members stay"))),
         "accounts_member_remove" => {
-            let heading = tr("Take %s out of the group %s?").replacen("%s", n, 1).replacen("%s", arg("group")?, 1);
+            let heading = fill(&tr("Take %s out of the group %s?"), &[n, arg("group")?]);
             (heading, tr("take out"), None)
         }
         "firewall_remove_rule" => (trf("Remove the firewall rule %s?", n), tr("remove"), None),

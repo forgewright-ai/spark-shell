@@ -155,3 +155,12 @@ fn a_question_says_the_values_it_sets() {
     let q = of(&call("accounts_remove", json!({"name": "ada", "home": "delete"})), &[]).unwrap();
     assert_eq!(q.heading, "Remove the account ada and its home folder?");
 }
+
+/// Each name stands in its own place, whatever it holds: a name with %s in it never takes the next name's place.
+#[test]
+fn a_question_fills_its_names_in_one_pass() {
+    for (who, group) in [("cafe %s", "wlan0"), ("100%", "%d"), ("back\\", "it's \"q\""), ("two\nlines", "%s%s")] {
+        let q = of(&call("accounts_member_remove", json!({"name": who, "group": group})), &[]).unwrap();
+        assert_eq!(q.heading, format!("Take {who} out of the group {group}?"));
+    }
+}

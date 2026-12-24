@@ -26,11 +26,10 @@ pub fn said(text: &str, now: u64) -> Option<String> {
     }
     let at: u64 = at.parse().ok()?;
     let ago = now.checked_sub(at)?;
-    Some(
-        spark_theme::lang::tr("%s, %s")
-            .replacen("%s", &spark_theme::lang::tr(word), 1)
-            .replacen("%s", &age(ago), 1),
-    )
+    Some(spark_theme::lang::fill(
+        &spark_theme::lang::tr("%s, %s"),
+        &[&spark_theme::lang::tr(word), &age(ago)],
+    ))
 }
 
 /// How long ago, in the words a person uses: "just now", "5 min ago", "2 h ago", "3 days ago".

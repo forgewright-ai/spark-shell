@@ -301,7 +301,7 @@ pub fn trn(n: u64, one: &str, many: &str) -> String {
         None if n == 1 => one.to_string(),
         None => many.to_string(),
     };
-    form.replacen("%s", &n.to_string(), 1)
+    fill(&form, &[&n.to_string()])
 }
 
 /// A number as the person writes it: the point between two digits is the language's decimal mark (the catalog's "decimal
@@ -327,7 +327,39 @@ pub fn num(text: &str) -> String {
 
 /// A message with one %s filled.
 pub fn trf(msg: &str, arg: &str) -> String {
-    tr(msg).replacen("%s", arg, 1)
+    fill(&tr(msg), &[arg])
+}
+
+/// A format with its %s filled from `args` in one pass over the format: an argument is never read again, so one that
+/// holds %s or %d comes out as it is. A %s past the last argument stays.
+pub fn fill(fmt: &str, args: &[&str]) -> String {
+    let mut parts = fmt.split("%s");
+    let mut out = String::with_capacity(fmt.len() + args.iter().map(|a| a.len()).sum::<usize>());
+    out.push_str(parts.next().unwrap_or(""));
+    for (i, part) in parts.enumerate() {
+        out.push_str(args.get(i).copied().unwrap_or("%s"));
+        out.push_str(part);
+    }
+    out
+}
+
+/// A format with named directives (%A, %B, ...) filled in one pass: each `(letter, value)` stands where %letter does, and
+/// a value is never read again. A directive not named stays as it is.
+pub fn fill_named(fmt: &str, args: &[(char, &str)]) -> String {
+    let mut out = String::with_capacity(fmt.len());
+    let mut chars = fmt.chars();
+    while let Some(c) = chars.next() {
+        if c == '%' {
+            let mut ahead = chars.clone();
+            if let Some(v) = ahead.next().and_then(|d| args.iter().find(|(k, _)| *k == d)).map(|(_, v)| *v) {
+                out.push_str(v);
+                chars = ahead;
+                continue;
+            }
+        }
+        out.push(c);
+    }
+    out
 }
 
 #[cfg(test)]
@@ -344,6 +376,21 @@ mod tests {
         assert_eq!(c.get_n("%s note", 0), Some("%s notas"));
         assert_eq!(c.get_n("%s note", 5), Some("%s notas"));
         assert_eq!(c.get("missing"), None);
+    }
+
+    #[test]
+    fn arguments_are_filled_in_one_pass() {
+        let odd = ["cafe %s", "100%", "%d", "back\\", "it's \"q\"", "two\nlines", "%s%s", "%A %B"];
+        for a in odd {
+            for b in odd {
+                assert_eq!(fill("%s joined %s", &[a, b]), format!("{a} joined {b}"));
+                assert_eq!(fill_named("%A, %B %e", &[('A', a), ('B', b), ('e', "7")]), format!("{a}, {b} 7"));
+            }
+            assert_eq!(trf("no such message: %s", a), format!("no such message: {a}"));
+        }
+        assert_eq!(fill("%s and %s", &["one"]), "one and %s");
+        assert_eq!(fill("no placeholder", &["x"]), "no placeholder");
+        assert_eq!(fill_named("%Y %d%%", &[('Y', "2026")]), "2026 %d%%");
     }
 
     #[test]
