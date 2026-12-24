@@ -372,12 +372,23 @@ fn pick_head(app: &App, pen: &Pen, area: Area, name: &str, at: Option<&str>) -> 
     };
     if let Some(said) = line.as_deref().map(str::trim).filter(|l| !l.is_empty()) {
         let cols = (room / m.cw).floor().max(10.0) as usize;
-        rows.extend(crate::ui::wrap(said, cols).into_iter().map(|l| Row {
-            h: m.row(),
-            pick: None,
-            k: K::Words(l, Size::Main, false, false),
-        }));
+        rows.extend(sentence(&m, crate::ui::wrap(said, cols)));
     }
+    rows
+}
+
+/// A sentence wrapped in a pane: its lines 24 apart, as a wrapped name's are, in the room one row takes and 24 more
+/// a line after the first.
+fn sentence(m: &Metrics, lines: Vec<String>) -> Vec<Row> {
+    let (line, air) = (m.px(24.0), ((m.row() - m.px(24.0)) / 2.0).max(0.0));
+    let gap = |h: f64| Row { h, pick: None, k: K::Gap(h) };
+    let mut rows = vec![gap(air)];
+    rows.extend(lines.into_iter().map(|l| Row {
+        h: line,
+        pick: None,
+        k: K::Words(l, Size::Main, false, false),
+    }));
+    rows.push(gap(air));
     rows
 }
 
@@ -429,11 +440,7 @@ fn about(app: &App, pen: &Pen, it: &Item, area: Area, k: Kind, items: &[Item]) -
     let said = line.as_deref().map(str::trim).filter(|l| !l.is_empty());
     let cols = (room / m.cw).floor().max(10.0) as usize;
     if let Some(said) = said {
-        rows.extend(crate::ui::wrap(said, cols).into_iter().map(|l| Row {
-            h: m.row(),
-            pick: None,
-            k: K::Words(l, Size::Main, false, false),
-        }));
+        rows.extend(sentence(&m, crate::ui::wrap(said, cols)));
     }
     let does = row.map(|(p, r)| frame::does(app, p, r)).unwrap_or_default();
     if !look.what.is_empty() && Some(look.what.as_str()) != said && !model_words(&look.what, &does) {
