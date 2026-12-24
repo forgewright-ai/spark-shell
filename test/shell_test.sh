@@ -16168,20 +16168,21 @@ mkdir -p "$HOME/.config/spark-shell" "$H/root/usr/lib/firefox" "$H/root/usr/lib/
 : > "$H/root/usr/lib/firefox/application.ini"; : > "$H/root/usr/lib/thunderbird/application.ini"
 printf 'DESKTOP=sway\nDESKTOP_BROWSER=yes\nDESKTOP_MAIL=yes\nTHEME=dracula\n' > "$HOME/.config/spark-shell/config"
 mzs=$HOME/.local/state/spark-shell; mzf=$HOME/.mozilla/firefox/x1y2z3.default-release; mzt=$HOME/.thunderbird/x1y2z3.default-release
-python3 -I "$REPO/test/mozilla_hand_back_test.py" --lay dark:own "$HOME" "$mzs" || bad "mozilla fixture" "not laid"
-ln -s "127.0.0.1:$$" "$mzt/lock"   # thunderbird open: its lock link names a running process, as the app makes it
-out=$(L on terminal --yes 2>&1 || :)
-[ ! -e "$mzf/chrome" ] && grep -qx 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", false);' "$mzf/prefs.js" && [ -f "$mzt/chrome/userChrome.css" ] \
-    && printf '%s\n' "$out" | grep -q 'restore .*firefox/x1y2z3.default-release -- the colors spark-shell wrote are gone$' \
-    && [ "$(jq -c 'keys' "$mzs/default-apps.json" 2>/dev/null)" = '["thunderbird"]' ] && grep -q '^DESKTOP_BROWSER=yes$' "$HOME/.config/spark-shell/config" \
-    && ok "on: firefox's profile without spark-shell's colors, its pref back to the person's; an open thunderbird kept for later" || bad "mozilla hand back on" "$out"
-out=$(L off desktop 2>&1 || :)   # still open at off: no login runs it again, so the row asks for off again
-printf '%s\n' "$out" | grep -q 'restore .*thunderbird/x1y2z3.default-release -- open now: close it and run spark-shell off again$' && [ -f "$mzt/chrome/userChrome.css" ] \
-    && ok "off desktop: an app still open keeps its colors, and the row says to close it and run off again" || bad "mozilla hand back off open" "$out"
-rm -f "$mzt/lock"
-L off desktop >/dev/null 2>&1 || :
-[ ! -e "$mzt/chrome" ] && [ ! -e "$mzs/default-apps.json" ] && [ -f "$mzt/prefs.js" ] && [ -f "$mzf/prefs.js" ] && [ -f "$H/root/usr/lib/thunderbird/application.ini" ] \
-    && ok "off desktop: the one kept is taken back once closed; the apps and the profiles stay" || bad "mozilla hand back off" "$(ls -aR "$HOME/.thunderbird" "$mzs" 2>&1 | head -20)"
+if python3 -I "$REPO/test/mozilla_hand_back_test.py" --lay dark:own "$HOME" "$mzs"; then   # the fixture laid, or this case fails alone
+    ln -s "127.0.0.1:$$" "$mzt/lock"   # thunderbird open: its lock link names a running process, as the app makes it
+    out=$(L on terminal --yes 2>&1 || :)
+    [ ! -e "$mzf/chrome" ] && grep -qx 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", false);' "$mzf/prefs.js" && [ -f "$mzt/chrome/userChrome.css" ] \
+        && printf '%s\n' "$out" | grep -q 'restore .*firefox/x1y2z3.default-release -- the colors spark-shell wrote are gone$' \
+        && [ "$(jq -c 'keys' "$mzs/default-apps.json" 2>/dev/null)" = '["thunderbird"]' ] && grep -q '^DESKTOP_BROWSER=yes$' "$HOME/.config/spark-shell/config" \
+        && ok "on: firefox's profile without spark-shell's colors, its pref back to the person's; an open thunderbird kept for later" || bad "mozilla hand back on" "$out"
+    out=$(L off desktop 2>&1 || :)   # still open at off: no login runs it again, so the row asks for off again
+    printf '%s\n' "$out" | grep -q 'restore .*thunderbird/x1y2z3.default-release -- open now: close it and run spark-shell off again$' && [ -f "$mzt/chrome/userChrome.css" ] \
+        && ok "off desktop: an app still open keeps its colors, and the row says to close it and run off again" || bad "mozilla hand back off open" "$out"
+    rm -f "$mzt/lock"
+    L off desktop >/dev/null 2>&1 || :
+    [ ! -e "$mzt/chrome" ] && [ ! -e "$mzs/default-apps.json" ] && [ -f "$mzt/prefs.js" ] && [ -f "$mzf/prefs.js" ] && [ -f "$H/root/usr/lib/thunderbird/application.ini" ] \
+        && ok "off desktop: the one kept is taken back once closed; the apps and the profiles stay" || bad "mozilla hand back off" "$(ls -aR "$HOME/.thunderbird" "$mzs" 2>&1 | head -20)"
+else bad "mozilla fixture" "not laid"; fi
 # the terminal's links: a web or a mail address, whole and alone; nothing else opens
 printf '#!/bin/sh\nfor a; do printf "%%s\\n" "[$a]"; done >> "%s/opened"\n' "$H" > "$H/lx/xdg-open"; chmod +x "$H/lx/xdg-open"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; L on terminal --yes >/dev/null 2>&1 || :   # foot's file, which names the link verb
