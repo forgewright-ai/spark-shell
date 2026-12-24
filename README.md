@@ -597,6 +597,56 @@ CI runs for a change. The suite,
 yours. Report a problem at
 https://github.com/forgewright-ai/spark-shell/issues.
 
+### Voice
+
+Every word a person reads follows this rule. English is plain ASCII.
+Spanish and Portuguese use their own letters and marks.
+
+1. One fact a line, present tense. Software is not a person.
+2. Lowercase. A question, a name and a key take a capital.
+3. No final period outside docs.
+4. No semicolons.
+5. Cause, then " -- fix" if you can act. Cuts drop the fix, never the
+   cause. In home the fix is a key or row, not a command.
+6. Unknown word: the usage line. Known word: its values, from one table.
+7. Fit the budget. Drop whole words, never abbreviate.
+8. What happened, not how. Keep any doubt.
+9. Never turn unknown into yes or no.
+10. One term per concept. Bans bind new text, not literals.
+11. A terminal command comes last, in full: "-- run spark-shell check".
+12. Press keys, select items, type text, turn on or off.
+13. Digits. Counts by msgid_plural with %d, never "(s)".
+14. Loss, sudo and administrator prompts keep the whole consequence.
+15. Never translate an argument or use it as a format. Code never
+    branches on words.
+16. Cover the hint. If nothing is lost, delete it.
+17. Check the claim against the code.
+
+Spanish says tu, Portuguese says voce. Screen readers and AI tools
+follow the same rule.
+
+Budgets in characters (provisional): status row or hint 53, key bar
+sentence 27, row name 18, row value 22, key bar word 7, card title 22,
+card body 50, terminal line 56, help description 40.
+
+Never say: please, sorry, successfully, simply, just, easily, our, we,
+its own, of yours, so that, wear, the look, lit, hand back, let go,
+sign-in, launch. Nor a success in view, progress or the typed command.
+
+Glossary: login screen, log in, log out, lock screen, idle screen,
+screen saver, home (not dialog or panel), settings, apps, folder,
+delete, remove, move to trash, forget, open (not launch), close,
+update, computer, system (the OS), device (hardware), you, users
+(accounts), select, press, turn on or off, selected (not lit),
+minimized windows (not pad).
+
+`python3 -I test/voice_check.py` checks rules 2 to 7, 10 and 13 and
+the letters. `test/voice.known` lists the messages that break them
+today; a new or changed message passes, and the list only shrinks.
+`test/voice.allow` holds the names and keys that take a capital,
+`test/voice.never` every form of each word never said, checked in
+this README, the help and what template/ prints too.
+
 ## License
 
 MIT, see `LICENSE`. `CREDITS.md` names the software spark-shell uses
