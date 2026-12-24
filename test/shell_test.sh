@@ -11498,6 +11498,21 @@ with tarfile.open(h + "/assets/rewrite.tar.bz2", "w:bz2") as t:
     printf '%s\n' "$out" | grep -q '^todo   dialog       this clone is past its release: the dialog comes with the next tag$' && ok "on: a dialog.env edited in the working copy is no release: the tag's own tree decides" || bad "dialog env edited" "$(printf '%s\n' "$out" | grep dialog)"
     out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on terminal --dry-run 2>&1 || :)
     printf '%s\n' "$out" | grep -q '^ok     dialog       ' && ok "on --dry-run: the dialog in place is ok" || bad "dialog ok" "$(printf '%s\n' "$out" | grep dialog)"
+    # a download that stalls (v0.236.1): every build is fetched through one helper, with a stall limit and two retries; update's
+    # on ends in 1, and one line names the builds the release pins that are not in place; check names a build that is not the pinned one
+    mkdir -p "$H/stallcurl"; printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/curl.log"\nexit 28\n' "$H" > "$H/stallcurl/curl"; chmod +x "$H/stallcurl/curl"; rm -f "$H/curl.log"
+    st=0; out=$(SPARK_SHELL_UPDATING=1 SPARK_SHELL_DIALOG_URL="file://$H/assets" PATH="$H/stallcurl:$PATH" sh "$C/spark-shell" on terminal --yes 2>&1) || st=$?
+    _sl=$(grep -cE 'spark-(wallpaper|bar|winpad|guard)-x86_64-linux-gnu' "$H/curl.log" 2>/dev/null || :)
+    _sn=$(grep -E 'spark-(wallpaper|bar|winpad|guard)-x86_64-linux-gnu' "$H/curl.log" 2>/dev/null | grep -vcF -- '--connect-timeout 30 --speed-limit 1024 --speed-time 60 --retry 2' || :)
+    [ "$_sl" = 4 ] && [ "$_sn" = 0 ] && printf '%s\n' "$out" | grep -q '^todo   bar          could not fetch spark-bar for v9.9 -- spark-shell on desktop again$' \
+        && ok "on: the wallpaper loop, the bar, the pad and the guard are fetched with a stall limit and two retries; a download that stalls is a todo row (v0.236.1)" || bad "builds stall limit" "[$_sl $_sn] $(cat "$H/curl.log" 2>&1) $(printf '%s\n' "$out" | grep -E '^todo')"
+    [ "$st" = 1 ] && [ "$(printf '%s\n' "$out" | tail -n 1)" = 'spark-shell update: spark-wallpaper, spark-bar, spark-winpad, spark-guard missing -- spark-shell on desktop again' ] \
+        && ok "update's on: a build the release pins that is not in place ends it in 1, one line naming each and the step that fetches them (v0.236.1)" || bad "update builds missing" "st=$st $(printf '%s\n' "$out" | tail -n 3)"
+    _bd=$(dirname "$bin"); printf '#!/bin/sh\n# a build before\n' > "$_bd/spark-bar"; cp "$_bd/spark-bar" "$_bd/spark-guard"; chmod +x "$_bd/spark-bar" "$_bd/spark-guard"
+    out=$(SPARK_SHELL_PROC=/proc SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" check 2>&1 || :); rm -f "$_bd/spark-bar" "$_bd/spark-guard"   # the guard's row reads the kernel's own meminfo
+    printf '%s\n' "$out" | grep -qxF 'warn   builds       spark-wallpaper is not installed, spark-bar is not the build its release pins, spark-winpad is not installed -- spark-shell on desktop' \
+        && printf '%s\n' "$out" | grep -qxF 'warn   memory       spark-guard is not the build its release pins, so nothing stops a program when memory runs out -- spark-shell on desktop' \
+        && ok "check: a bar and a guard that are not the builds the release pins, and the builds not installed, are said, each with the step that fetches them (v0.236.1)" || bad "check builds" "$(printf '%s\n' "$out" | grep -E '^[a-zA-Z]+ +(builds|memory) ')"
     printf '\n' >> "$C/component/theme/src/lib.rs"
     out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on terminal --dry-run 2>&1 || :)
     g checkout -q -- component/theme/src/lib.rs
